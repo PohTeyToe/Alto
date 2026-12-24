@@ -1,4 +1,4 @@
-// A copy of assistant-ui/board packages/cli/src/channel.ts at 22e45fadfd229dbf069b8444ff31d192b2d4c694: change it there, then pnpm -C packages/cli sync:board.
+// A copy of assistant-ui/board packages/cli/src/channel.ts at 641471384cc390b46cae493257918d7d2aeb584e: change it there, then pnpm -C packages/cli sync:board.
 /**
  * `board channel` (AUI-455, a trial): the board's events pushed into a Claude Code session through Claude Code's
  * channels (a research preview: https://code.claude.com/docs/en/channels-reference). A stdio MCP server that declares

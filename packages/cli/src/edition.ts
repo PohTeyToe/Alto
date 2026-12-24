@@ -3,8 +3,8 @@
  * (assistant-ui/board packages/cli/src/edition.ts) says "board" and what asks it; `pnpm -C packages/cli sync:board` leaves this one out.
  */
 
-/** `cli` is also the command, as the CLI's own lines name it. */
-export const edition: { cli: "board" | "alto" } = { cli: "alto" };
+/** `cli` is also the command, as the CLI's own lines name it. `marketplace`: its plugins' in Claude Code, and the line that adds it. */
+export const edition: { cli: "board" | "alto"; marketplace: { name: string; add: string } } = { cli: "alto", marketplace: { name: "alto", add: "alto setup" } };
 
 /** The Alto CLI runs this code. */
 export const alto = () => edition.cli === "alto";

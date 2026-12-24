@@ -1,4 +1,4 @@
-// A copy of assistant-ui/board packages/cli/src/join.ts at 22e45fadfd229dbf069b8444ff31d192b2d4c694: change it there, then pnpm -C packages/cli sync:board.
+// A copy of assistant-ui/board packages/cli/src/join.ts at 641471384cc390b46cae493257918d7d2aeb584e: change it there, then pnpm -C packages/cli sync:board.
 /**
  * A session with the board plugin is dormant until it joins (AUI-489; Simon: "install the plugin but have sessions be
  * dormant unless some sort of activation command runs"). With the plugin on for every session (scripts/install.sh turns
@@ -32,14 +32,15 @@
  * hears the board: the plugin's monitor, started by the skill, instead of a Monitor of its own.
  *
  * The Alto CLI (edition.ts; assistant-ui/alto packages/cli) has no dormant sessions: with the alto plugin, every session
- * follows the boards attached from its start (autoJoin says "alto"), but one the Board CLI runs (boardCliSession). The
+ * follows the boards attached from its start (autoJoin says "alto"), but one the Board CLI runs (cliOf). The
  * marks above still count there: a session that said goodbye is quiet until it registers again.
  */
 import { existsSync, readFileSync, readdirSync, rmSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { configDir, readJson, sessionState, writeJson } from "./config.ts";
 import { skillOf } from "./connect.ts";
-import { alto } from "./edition.ts";
+import { alto, edition } from "./edition.ts";
+import { ancestors } from "./proc.ts";
 
 /** Named agents by working directory: a new session started there attaches as that agent. */
 type NamedFile = Record<string, { id: string; name: string; bosun?: true }>;
@@ -70,14 +71,48 @@ const safe = (session: string) => session.replace(/[^A-Za-z0-9._-]/g, "_").slice
 const joinedFile = (session: string) => join(configDir(), "joined", `${safe(session)}.json`);
 const pluginFile = (session: string) => join(configDir(), "plugins", `${safe(session)}.json`);
 
+/** Whether the session this command runs in is the one process `runner` started (below). Asked once a process: its place doesn't change. */
+let started: boolean | undefined;
+const startedBy = (runner: string | undefined): boolean =>
+  (started ??= (() => {
+    const up = ancestors();
+    const own = up.findIndex((p) => HARNESS.test(p.name));
+    const at = up.findIndex((p) => String(p.pid) === runner);
+    if (own < 0 || at <= own || at - own > 2) return false;
+    return up.slice(0, own).every((p) => /^-?(sh|bash|dash|zsh)$/.test(p.name)) && up.slice(own + 1, at).every((p) => !HARNESS.test(p.name));
+  })());
+const HARNESS = /^(claude|codex|agy)$/;
+
 /**
- * A session the Board CLI runs, which the Alto CLI leaves alone so no session registers twice or runs two streams: a
- * named agent's (BOARD_AGENT or BOARD_JOIN=on, or a folder a standing agent registered in), unless ALTO_AGENT names that
- * same agent, which says the Alto CLI runs its session; and one the Board CLI's `board agent` started (BOARD_LAUNCH
- * without ALTO_LAUNCH, which `alto agent` sets beside it, agent.ts). An ALTO_AGENT a session inherited from the one that
- * launched it names another agent than its BOARD_AGENT, and counts for nothing.
+ * Which CLI runs this session on the boards: the one rule both CLIs ask, so exactly one runs a named agent's session, and
+ * nothing started inside it is ever taken for the agent. Each leaves alone a session that is the other's, or neither's.
+ *
+ * - A named agent's (BOARD_AGENT, BOARD_JOIN=on, or a folder a standing agent registered in) is the Board CLI's; the Alto
+ *   CLI's when ALTO_AGENT names the same agent as BOARD_AGENT.
+ * - Neither's: a session inside the agent's own. Everything started there inherits its environment and maybe its folder:
+ *   its shell and its sub-agents (the same process, so the agent's session), a builder's shell, and a coding agent run in
+ *   any of them, which is a session of its own: it would register as the agent, and say the agent's goodbye. So a runner
+ *   that starts a named agent says so in BOARD_AGENT_RUNNER (`<agent>:<its pid>`), and only the session it started is the
+ *   agent's: the first coding agent above this command is the runner's child, with at most one program of the runner's
+ *   between them. A child can inherit the words, not that place; one that outlived its session has lost the runner above
+ *   it. A runner's word about another agent (inherited by an agent launched under its own name) counts for nothing.
+ *   ALTO_AGENT needs a runner's word; without one, the Board CLI goes by the environment and the folder.
+ * - The Board CLI's `board agent` started it (BOARD_LAUNCH without ALTO_LAUNCH, which `alto agent` sets beside it).
+ * - Any other: the Alto CLI's from its start (undefined here), the Board CLI's once it joins by choice.
  */
-export const boardCliSession = (env: NodeJS.ProcessEnv, cwd: string) => !(env.ALTO_AGENT && env.ALTO_AGENT === env.BOARD_AGENT) && (!!env.BOARD_AGENT || env.BOARD_JOIN === "on" || (!!env.BOARD_LAUNCH && env.ALTO_LAUNCH !== "1") || !!namedFor(cwd));
+export function cliOf(env: NodeJS.ProcessEnv, cwd: string): "alto" | "board" | "neither" | undefined {
+  const agent = env.BOARD_AGENT;
+  const forAlto = !!agent && env.ALTO_AGENT === agent;
+  const [, named, runner] = /^(.*):(\d+)$/.exec(env.BOARD_AGENT_RUNNER ?? "") ?? [];
+  if (agent && (forAlto || named === agent) && !(named === agent && startedBy(runner))) return "neither";
+  if (forAlto) return "alto";
+  return agent || env.BOARD_JOIN === "on" || (env.BOARD_LAUNCH && env.ALTO_LAUNCH !== "1") || namedFor(cwd) ? "board" : undefined;
+}
+/** Whether this CLI leaves the session alone: the other's, or neither's. */
+const notMine = (env: NodeJS.ProcessEnv, cwd: string): boolean => {
+  const cli = cliOf(env, cwd);
+  return cli !== undefined && cli !== edition.cli;
+};
 
 /**
  * Why a session joins by itself, with no `board connect`: `board agent` started it, its environment says to (BOARD_JOIN=on,
@@ -85,7 +120,8 @@ export const boardCliSession = (env: NodeJS.ProcessEnv, cwd: string) => !(env.AL
  * CLI's: every session ("alto"), but a Board CLI session's.
  */
 export function autoJoin(env: NodeJS.ProcessEnv, cwd: string): "alto" | "launch" | "env" | "folder" | undefined {
-  if (alto()) return boardCliSession(env, cwd) ? undefined : "alto";
+  if (notMine(env, cwd)) return undefined;
+  if (alto()) return "alto";
   if (env.BOARD_LAUNCH) return "launch";
   if (env.BOARD_JOIN === "on") return "env";
   if (namedFor(cwd)) return "folder";
@@ -108,14 +144,14 @@ export const dropJoined = (session: string) => rmSync(joinedFile(session), { for
  * asked at each hook), or it joined before marks said why and BOARD_AGENT couldn't have been the reason. `here`: where
  * the session is now; its folder is the one it started in (startedIn).
  *
- * What it reads, each time it is asked: the environment (BOARD_LAUNCH, BOARD_JOIN, BOARD_AGENT, ALTO_LAUNCH: the
+ * What it reads, each time it is asked: the environment (BOARD_LAUNCH, BOARD_JOIN, BOARD_AGENT, BOARD_AGENT_RUNNER, ALTO_LAUNCH, ALTO_AGENT: the
  * harness's, fixed for the session), `joined/<session>.json` (`board connect`, a registration, `board leave`),
  * `plugins/<session>.json` (the folder it started in, noted at each start), `named.json` (a standing agent's folder,
  * added or removed at any time) and, for a session from before marks, `sessions/<session>.json`.
  */
 export function joinedOf(session: string, env: NodeJS.ProcessEnv, here: string): "joined" | "alto" | "launch" | "env" | "folder" | "registered" | undefined {
   const cwd = startedIn(session, here);
-  if (alto() && boardCliSession(env, cwd)) return undefined;
+  if (notMine(env, cwd)) return undefined;
   const mark = readJson<Mark | undefined>(joinedFile(session), undefined);
   if (mark?.by === "choice") return "joined";
   const auto = autoJoin(env, cwd);

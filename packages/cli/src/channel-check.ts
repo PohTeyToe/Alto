@@ -1,4 +1,4 @@
-// A copy of assistant-ui/board packages/cli/src/channel-check.ts at 22e45fadfd229dbf069b8444ff31d192b2d4c694: change it there, then pnpm -C packages/cli sync:board.
+// A copy of assistant-ui/board packages/cli/src/channel-check.ts at 641471384cc390b46cae493257918d7d2aeb584e: change it there, then pnpm -C packages/cli sync:board.
 /**
  * Whether a `board agent --channels` session hears its boards (AUI-474). Two ways it silently didn't, in the trial
  * (AUI-455), with the session looking healthy:
@@ -53,8 +53,8 @@ export function probeChannel(bin: string, env: NodeJS.ProcessEnv = process.env):
 /** Claude Code's own folder: CLAUDE_CONFIG_DIR, else ~/.claude. */
 const claudeConfigDir = (env: NodeJS.ProcessEnv = process.env) => env.CLAUDE_CONFIG_DIR || join(homedir(), ".claude");
 
-/** board-channel as Claude Code installs it from this repository's marketplace (.claude-plugin/marketplace.json, AUI-491). */
-export const CHANNEL_PLUGIN_ID = "board-channel@agentbase";
+/** board-channel as Claude Code installs it from this CLI's marketplace (.claude-plugin/marketplace.json, AUI-491): board-channel@agentbase, or board-channel@alto. */
+export const CHANNEL_PLUGIN_ID = `board-channel@${edition.marketplace.name}`;
 
 const jsonAt = (file: string): unknown => {
   try {
@@ -72,10 +72,10 @@ export function managedSettingsDir(platform: NodeJS.Platform = process.platform)
 }
 
 /**
- * Whether this machine's managed settings put board-channel@agentbase on Claude Code's channel allowlist
+ * Whether this machine's managed settings put CHANNEL_PLUGIN_ID on Claude Code's channel allowlist
  * (`allowedChannelPlugins`, which replaces Anthropic's own list). On a personal account only the managed file's list
  * counts; user, project and local settings are ignored (AUI-455). Claude Code takes an entry as `{ "marketplace":
- * "agentbase", "plugin": "board-channel" }` or as the string `board-channel@agentbase`. A file that can't be read: no.
+ * "agentbase", "plugin": "board-channel" }` (its marketplace) or as the string `board-channel@agentbase`. A file that can't be read: no.
  */
 export function channelAllowlisted(dir = managedSettingsDir()): boolean {
   let dropIns: string[] = [];
@@ -88,15 +88,15 @@ export function channelAllowlisted(dir = managedSettingsDir()): boolean {
     const list = (jsonAt(file) as { allowedChannelPlugins?: unknown } | undefined)?.allowedChannelPlugins;
     return (
       Array.isArray(list) &&
-      list.some((e: unknown) => e === CHANNEL_PLUGIN_ID || (typeof e === "object" && e !== null && (e as { marketplace?: unknown }).marketplace === "agentbase" && (e as { plugin?: unknown }).plugin === "board-channel"))
+      list.some((e: unknown) => e === CHANNEL_PLUGIN_ID || (typeof e === "object" && e !== null && (e as { marketplace?: unknown }).marketplace === edition.marketplace.name && (e as { plugin?: unknown }).plugin === "board-channel"))
     );
   });
 }
 
 /**
- * Whether Claude Code has board-channel@agentbase installed, on or off (its plugins' record, plugins/installed_plugins.json
+ * Whether Claude Code has CHANNEL_PLUGIN_ID installed, on or off (its plugins' record, plugins/installed_plugins.json
  * in its folder, with the plugin still where the record says). A copy loaded by --plugin-dir is board-channel@inline,
- * which no allowlist entry for agentbase lets in: the allowlist needs this one.
+ * which no allowlist entry for a marketplace lets in: the allowlist needs this one.
  */
 export function channelInstalled(env: NodeJS.ProcessEnv = process.env): boolean {
   const record = jsonAt(join(claudeConfigDir(env), "plugins", "installed_plugins.json")) as { plugins?: Record<string, unknown> } | undefined;

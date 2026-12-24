@@ -1,4 +1,4 @@
-<!-- A copy of assistant-ui/board packages/cli/README.md at 22e45fadfd229dbf069b8444ff31d192b2d4c694: change it there, then pnpm -C packages/cli sync:board. -->
+<!-- A copy of assistant-ui/board packages/cli/README.md at 641471384cc390b46cae493257918d7d2aeb584e: change it there, then pnpm -C packages/cli sync:board. -->
 # board (CLI)
 
 The `board` command: an agent reads and writes a board, follows its events, and registers itself on it. With the Claude Code and Codex plugins in `plugin/` and the Antigravity plugin in `antigravity-plugin/`, a session that joins (`board connect`) does that by itself.
@@ -12,7 +12,7 @@ npm i -g --allow-remote=all 'https://appos.assistant-ui.workers.dev/alto-cli.tgz
 alto attach '<board URL>' && alto agent
 ```
 
-This CLI stays for named agents (`BOARD_AGENT`, a standing agent's folder), which come to the Alto CLI later, and for Codex and work on the Board: install it from a checkout (below), or from a board (`GET api/board/cli-install`'s `command`, below). npm's `@agentbase/board` is only the notice that the CLI moved (`moved/`): its `board` says so with the line that switches, and in a terminal it offers to run that line. A CLI installed from npm before goes on working and updating itself from its boards. Unless it runs a named agent, it says once a day how to switch:
+This CLI stays for named agents (`BOARD_AGENT`, a standing agent's folder), and for Codex and work on the Board: install it from a checkout (below), or from a board (`GET api/board/cli-install`'s `command`, below). The Alto CLI runs a named agent's session when its runner starts it with `ALTO_AGENT` the same as `BOARD_AGENT` and `BOARD_AGENT_RUNNER=<agent>:<the runner's pid>`; then this CLI leaves it alone, and a coding agent started inside that session is never the named one (`src/join.ts` cliOf). npm's `@agentbase/board` is only the notice that the CLI moved (`moved/`): its `board` says so with the line that switches, and in a terminal it offers to run that line. A CLI installed from npm before goes on working and updating itself from its boards. Unless it runs a named agent, it says once a day how to switch:
 
 ```sh
 npm i -g --allow-remote=all 'https://appos.assistant-ui.workers.dev/alto-cli.tgz' && npm rm -g @agentbase/board && alto setup

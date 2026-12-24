@@ -1,4 +1,4 @@
-// A copy of assistant-ui/board packages/cli/src/cli.ts at 22e45fadfd229dbf069b8444ff31d192b2d4c694: change it there, then pnpm -C packages/cli sync:board.
+// A copy of assistant-ui/board packages/cli/src/cli.ts at 641471384cc390b46cae493257918d7d2aeb584e: change it there, then pnpm -C packages/cli sync:board.
 import { spawn } from "node:child_process";
 import { readFileSync, statSync, writeFileSync, writeSync } from "node:fs";
 import { basename, join, resolve } from "node:path";
@@ -14,7 +14,7 @@ import { envHarness, envSession, identityOf } from "./identity.ts";
 import { movedEndingRefusal } from "./moved-ending.ts";
 import { serveMcp } from "./mcp.ts";
 import { serveChannel } from "./channel.ts";
-import { channelWatch } from "./channel-check.ts";
+import { CHANNEL_PLUGIN_ID, channelWatch } from "./channel-check.ts";
 import { AGENT_SUBCOMMANDS, launches, runAgent, type Setup } from "./agent.ts";
 import { leave, rename } from "./presence.ts";
 import { addressOf, keepByCliUrl, pageCliUrl, resolveAddress } from "./address.ts";
@@ -360,7 +360,7 @@ ${JOIN_HELP}
                                    --channels (Claude Code, a trial): the board's events come through a Claude Code
                                    channel (board channel) instead of the plugin's monitor; Claude Code asks you to
                                    confirm the development channel at each start, and not with -p. When this
-                                   machine's managed settings allowlist board-channel@agentbase and Claude Code has
+                                   machine's managed settings allowlist ${CHANNEL_PLUGIN_ID} and Claude Code has
                                    it installed (it may be off: board agent turns it on for that run), it's named to
                                    Claude Code's --channels instead: no confirmation, -p too. Claude Code's own
                                    --channels goes after a --.

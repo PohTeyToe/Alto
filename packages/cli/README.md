@@ -45,8 +45,10 @@ attached, app tokens, sessions) and leaves the old folder as it was (`src/setup.
 The plugin (`plugin/`) is hooks plus one monitor, `command -v alto >/dev/null && exec alto stream || exit 0`, on for
 every session: a session follows the attached boards from its start, with no join step. A session the Board CLI runs
 is left alone, so none registers twice or runs two streams: a named agent's (`BOARD_AGENT` or `BOARD_JOIN=on`, or a folder a
-standing agent registered in) and one the Board CLI's `board agent` started (`src/join.ts` boardCliSession). A named agent's
-session is alto's when `ALTO_AGENT` names the same agent as `BOARD_AGENT`: the plugin's hooks and stream then run it.
+standing agent registered in) and one the Board CLI's `board agent` started (`src/join.ts` cliOf). A named agent's
+session is alto's when its runner starts it with `ALTO_AGENT` the same as `BOARD_AGENT` and `BOARD_AGENT_RUNNER=<agent>:<the
+runner's pid>`: the Board CLI then leaves it alone, and a coding agent started inside it is never the named one
+(`src/join.ts` cliOf).
 
 Codex and Antigravity get the same plugin: `alto setup --codex [--codex-home <dir>]` adds this package as Codex's
 marketplace (`.agents/plugins/marketplace.json`), turns alto@alto on and trusts its hooks
