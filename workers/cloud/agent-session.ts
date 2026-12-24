@@ -61,7 +61,7 @@ export class AgentSession extends DurableObject<Env> {
         available: (owner, max) => available(exports, owner, max),
         toOpen: (path, role, owner, origin) => fileToOpen({ path, role }, owner, origin, exports),
         ended: (f, session) => ended(exports, f, session.id),
-        turnEnded: (f, session, turn) => turnEnded(exports, f, session.id, turn),
+        turnEnded: (f, session, turn) => turnEnded(exports, f, session, turn),
       },
     };
     this.#core = new SessionCore(place);
@@ -255,11 +255,11 @@ async function ended(exports: any, f: OpenFile, id: string): Promise<void> {
   await appRunner(exports, keptDid(f.app), { className: ref.name, name: ref.key }).sessionEnded(await idFor(f, id));
 }
 
-/** Tells the file that started session `id` that its agent ended a turn (AppRunner.turnEnded: the app's onTurnEnded). */
-async function turnEnded(exports: any, f: OpenFile, id: string, turn: Turn): Promise<void> {
+/** Tells the file that started a session that its agent ended a turn (AppRunner.turnEnded: the app's onTurnEnded), while the session's owner has a role there. */
+async function turnEnded(exports: any, f: OpenFile, session: { id: string; owner: string }, turn: Turn): Promise<void> {
   const ref = parseLiveWorkerId(f.lw);
   if (!ref || ref.host !== "cloud") return;
-  await appRunner(exports, keptDid(f.app), { className: ref.name, name: ref.key }).turnEnded({ session: await idFor(f, id), turn: turn.turn, at: turn.at, status: turn.status });
+  await appRunner(exports, keptDid(f.app), { className: ref.name, name: ref.key }).turnEnded(session.owner, { session: await idFor(f, session.id), turn: turn.turn, at: turn.at, status: turn.status });
 }
 
 /** The id `f`'s app knows session `id` by. */

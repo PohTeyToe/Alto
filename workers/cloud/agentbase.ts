@@ -337,7 +337,8 @@ export class AgentbaseHost extends DurableObject<Env> {
     if (m.t === "session.turn") {
       // One session's turns in the order they ended, each answered before the next.
       const id = String(m.id);
-      const turn = (this.#turns.get(id) ?? Promise.resolve()).then(() => this.#turn(ws, m));
+      const known = Object.hasOwn(this.#sessions(), id);
+      const turn = (this.#turns.get(id) ?? Promise.resolve()).then(() => this.#turn(ws, m, known));
       this.#turns.set(id, turn);
       this.ctx.waitUntil(turn.then(() => void (this.#turns.get(id) === turn && this.#turns.delete(id))));
     }
@@ -349,8 +350,8 @@ export class AgentbaseHost extends DurableObject<Env> {
   /** Each session's turns being told now. */
   #turns = new Map<string, Promise<void>>();
 
-  /** A turn a session's agent ended, told to the file that started it. One that couldn't be is logged, and comes again on the host's next connect. */
-  async #turn(ws: WebSocket, m: Record<string, unknown>): Promise<void> {
+  /** A turn a session's agent ended, told to the file that started it (`known`: the session was this host's as it came). One that couldn't be is logged, and comes again on the host's next connect. */
+  async #turn(ws: WebSocket, m: Record<string, unknown>, known: boolean): Promise<void> {
     const id = str(m.id, 64);
     const turn = str(m.turn, 64);
     const status = TURN_STATUS.find((s) => s === m.status);
@@ -359,7 +360,7 @@ export class AgentbaseHost extends DurableObject<Env> {
     // The time is the computer's own; never one to come.
     const event: Turn = { turn, at: Math.min(m.at, Date.now()), status };
     try {
-      if (owner && this.#sessions()[id]) await twice(() => this.ctx.exports.AgentSession.getByName(id).turnEnded(owner, event));
+      if (owner && known) await twice(() => this.ctx.exports.AgentSession.getByName(id).turnEnded(owner, event));
       this.#send(ws, { t: "turn.ack", id, turn });
     } catch (e) {
       log("session-turn-failed", { error: errorKind(e) });
@@ -374,14 +375,15 @@ export class AgentbaseHost extends DurableObject<Env> {
     // The host has it: a start once it says any state, a stop once it says ended (also of a session forgotten here).
     this.#kv.put("pending", this.#pending().filter((p) => !(p.id === id && (p.t === "session.start" || state === "ended"))));
     const sessions = this.#sessions();
-    const s = sessions[id];
-    if (!s) return false;
+    if (!Object.hasOwn(sessions, id)) return false;
+    const s = sessions[id]!;
     // Its agent ended here, so the session ends in Alto and goes to Trash. The host forgets it.
     if (state === "ended") {
       delete sessions[id];
       const owner = this.#host()?.owner;
       // Its watchers hear it once Alto ended it, so a page that reads the sessions again finds it gone.
-      if (owner) this.ctx.waitUntil(this.#end(id, owner).then(() => this.#changed()));
+      // Turns it ended before are told first: an ended session tells no more.
+      if (owner) this.ctx.waitUntil((this.#turns.get(id) ?? Promise.resolve()).then(() => this.#end(id, owner)).then(() => this.#changed()));
     } else {
       const conversation = str(m.conversation, 64);
       const error = str(m.error, 300);

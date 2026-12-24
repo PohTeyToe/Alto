@@ -2658,18 +2658,24 @@ export class AppRunner extends DurableObject<Env> {
 
   /**
    * An agent of a session this file started ended a turn (agent-session.ts): the app's onTurnEnded({ session, turn, at,
-   * status }) runs, as onSessionEnded does. The same turn again, while it waits here, is one.
+   * status }) runs, as onSessionEnded does. The same turn again, while it waits here, is one. `user`: whose session it
+   * is; a turn of someone with no role here now, or past the minute's limit, is dropped.
    */
-  async turnEnded(event: TurnEndedEvent): Promise<void> {
-    await this.#tell("turn-ended", event);
+  async turnEnded(user: string, event: TurnEndedEvent): Promise<void> {
+    if (!this.#meta() || !this.#roleNow(user) || this.#over("turn-rate", 60_000, LIMITS.turnsPerMinute)) return;
+    await this.#tell("turn-ended", { ...event, user });
   }
 
-  async #tell(kind: SessionEventKind, event: SessionEvent) {
+  async #tell(kind: SessionEventKind, event: QueuedEvent) {
     // No file here (never made, or purged): nothing to tell, and nothing is written.
     if (!SESSION_ID.test(event.session) || !this.#meta()) return;
-    const queue = (this.#kv.get<SessionEvent[]>(`${kind}-queue`) ?? []).filter((e) => eventKey(e) !== eventKey(event));
+    const queue = this.#told(kind).filter((e) => eventKey(e) !== eventKey(event));
     this.#kv.put(`${kind}-queue`, [...queue, event].slice(-LIMITS.sessionEventQueue));
     await this.#deliverSessionEvents();
+  }
+  /** What waits for the app's handler of `kind`. */
+  #told(kind: SessionEventKind): QueuedEvent[] {
+    return this.#kv.get<QueuedEvent[]>(`${kind}-queue`) ?? [];
   }
 
   /** Delivers what agent sessions told the file, turns that ended before sessions that did. */
@@ -2681,31 +2687,33 @@ export class AppRunner extends DurableObject<Env> {
   /** The events with the app's handler now: another delivery that runs meanwhile leaves them to it. */
   #telling = new Set<string>();
 
-  /** Delivers one queue to the app's handler, oldest first; what it throws on stays queued. */
+  /**
+   * Delivers one queue to the app's handler, oldest first. What it throws on stays queued, a session's end until the
+   * handler takes it, a turn TURN_TRIES times: then the turns after it go on.
+   */
   async #deliverSessionQueue(kind: SessionEventKind, deliver: (facet: FacetStub, e: SessionEvent) => Promise<unknown>) {
-    const queue = this.#kv.get<SessionEvent[]>(`${kind}-queue`);
-    if (!queue?.length) return;
-    const meta = this.#deliverable();
-    if (!meta) return;
-    const sent: SessionEvent[] = [];
-    try {
-      for (const e of queue) {
-        const key = eventKey(e);
-        if (this.#telling.has(key)) continue;
+    for (const queued of this.#told(kind)) {
+      const meta = this.#deliverable();
+      if (!meta) return;
+      const key = eventKey(queued);
+      if (this.#telling.has(key)) continue;
+      const { user, tries = 0, ...event } = queued;
+      let left: QueuedEvent | undefined;
+      // Its person may have lost their role while it waited.
+      if (user === undefined || this.#roleNow(user)) {
         this.#telling.add(key);
         try {
-          await this.#withFacet((facet) => deliver(facet, e));
+          await this.#withFacet((facet) => deliver(facet, event));
+        } catch (err) {
+          if (err instanceof UpgradeFailed) throw err;
+          log(`${kind}-error`, { app: meta.app, message: err instanceof Error ? err.message : String(err) });
+          if (kind === "session-ended" || tries + 1 < TURN_TRIES) left = { ...queued, tries: tries + 1 };
         } finally {
           this.#telling.delete(key);
         }
-        sent.push(e);
       }
-    } catch (err) {
-      if (err instanceof UpgradeFailed) throw err;
-      log(`${kind}-error`, { app: meta.app, message: err instanceof Error ? err.message : String(err) });
-    } finally {
-      const now = this.#kv.get<SessionEvent[]>(`${kind}-queue`) ?? [];
-      if (sent.length) this.#kv.put(`${kind}-queue`, now.filter((e) => !sent.some((x) => eventKey(x) === eventKey(e))));
+      this.#kv.put(`${kind}-queue`, this.#told(kind).flatMap((e) => (eventKey(e) !== key ? [e] : left ? [left] : [])));
+      if (left) return;
     }
   }
 
@@ -3846,6 +3854,10 @@ export interface TurnEndedEvent extends SessionEndedEvent {
   status: "completed" | "failed" | "interrupted";
 }
 type SessionEvent = SessionEndedEvent | TurnEndedEvent;
+/** One that waits: whose session a turn's is, and how often the app's handler threw on it. */
+type QueuedEvent = SessionEvent & { user?: string; tries?: number };
+/** How often a turn's end is given to a handler that throws. */
+const TURN_TRIES = 5;
 type SessionEventKind = "session-ended" | "turn-ended";
 /** The same one, told again: a session ends once, and a turn has its own id. */
 const eventKey = (e: SessionEvent) => ("turn" in e ? `${e.session} ${e.turn}` : e.session);
