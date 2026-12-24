@@ -106,6 +106,7 @@ export function tail(options: TailerOptions): { close(): void } {
       const res = await fetch(`${options.url}/files/${encodeURIComponent(path)}/chunks`);
       return ((await res.json()) as { acked: number }).acked;
     });
+    let replayed = false;
     while (!closed) {
       const fd = openSync(abs, "r");
       let chunk: Buffer<ArrayBuffer>;
@@ -138,6 +139,11 @@ export function tail(options: TailerOptions): { close(): void } {
       s.acked = await post(path, s.acked!, chunk, { "prefix-digest": prefixDigest(prefix), ...(s.restart && { restart: "1" }) });
       // A replay request also means the host took the restart. Sending it again would reset the fold.
       s.restart = false;
+      // Branch changes can require many replays. Do one immediately and leave the rest for later looks.
+      if (s.acked === 0 && chunk.length > 0) {
+        if (replayed) return;
+        replayed = true;
+      }
     }
   };
 
