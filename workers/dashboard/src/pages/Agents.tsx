@@ -1074,9 +1074,9 @@ function CopyLine({ label, text, quiet }: { label: string; text: string; quiet?:
   );
 }
 
-/** A host's files by the names Alto shows them by here: the host itself keeps none. */
+/** A host's files by the names Alto shows them by here: the host itself keeps none. Nothing of the cloud's is asked for (no keys). */
 async function namedFilesOn(host: string): Promise<HostFile[]> {
-  const [files, here] = await Promise.all([filesOnHost(host), loadFileTree(liveWorkerHosts().filter((h) => h.id === host)).catch(() => undefined)]);
+  const [files, here] = await Promise.all([filesOnHost(host), loadFileTree(liveWorkerHosts().filter((h) => h.id === host), []).catch(() => undefined)]);
   return files.map((f) => {
     const known = here?.files.find((x) => x.liveWorker === f.id);
     return known ? { ...f, title: known.title, app: { ...f.app, name: known.app.name } } : f;
