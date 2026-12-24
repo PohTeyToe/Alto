@@ -28,6 +28,11 @@ if (join || check) {
   document.addEventListener("visibilitychange", () => {
     if (document.visibilityState === "hidden") away = true;
     // The invite's page looks again at Discord; the gate's page only loads again: joining may have ended in Safari.
-    else if (away) location.replace(check ? check.href : join!.dataset.back! + location.hash);
+    else if (away) {
+      const to = new URL(check ? check.href : join!.dataset.back! + location.hash, location.href);
+      // At a link with a #key that is this very address: replace() would only jump within the page.
+      if (to.href === location.href) location.reload();
+      else location.replace(to);
+    }
   });
 }
