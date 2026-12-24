@@ -5,6 +5,7 @@
 // Moved, a conversation is one of Chat's, where a message has a limit: long steps are cut and big pictures made smaller.
 // Its original goes along beside it, every message as it was (original.ts), and only then has the account all of it. A
 // move deletes nothing in this browser: that is the person's, and Chat says what they would lose.
+import { StatewireSendError } from "statewire";
 import type { ThreadMessage } from "@assistant-ui/react";
 import { CloudError } from "@alto-os/sdk";
 import { MAX_MESSAGE, type Attached, type Made, type Message, type Part } from "../backend/src/chat";
@@ -12,7 +13,7 @@ import type { Brought } from "../backend/src/host";
 import { cut, cutAll, cutOutput, cutTo } from "./assistant";
 import { attach } from "./files";
 import type { OldChatHere, OldChatsAsk, OldChatsHere } from "../../../workers/dashboard/src/lib/old-chats.ts";
-import type { Line } from "./original";
+import { NotReached, type Line } from "./original";
 
 /** One as Alto keeps it: each message with the one it follows. */
 interface Old {
@@ -137,7 +138,7 @@ export type NotMoved = { id: string; title: string; why: unknown };
  * the account has whole before `whole` says so. One that can't be moved doesn't keep the others back, but where nothing
  * gets through any more the rest isn't tried. Answers those that aren't there whole.
  */
-export async function moveOld(chats: Here[], to: { bring: (chat: Brought, messages: Message[], last: boolean) => Promise<{ had: boolean }>; keep: (chat: string, at: number, lines: Line[]) => Promise<string[]>; whole: (chat: string, at: number, sums: string[]) => Promise<void> }, tell: (done: number) => void): Promise<NotMoved[]> {
+export async function moveOld(chats: Here[], to: { bring: (chat: Brought, messages: Message[], last: boolean) => Promise<{ had: boolean }>; keep: (chat: string, at: number, lines: Line[]) => Promise<{ at: number; sums: string[] }>; whole: (chat: string, at: number, sums: string[]) => Promise<void> }, tell: (done: number) => void): Promise<NotMoved[]> {
   const not: NotMoved[] = [];
   for (const [i, { id }] of chats.entries()) {
     let title = "";
@@ -149,13 +150,16 @@ export async function moveOld(chats: Here[], to: { bring: (chat: Brought, messag
       await moveOne(old, to);
     } catch (why) {
       not.push({ id, title, why });
-      if ((why as { code?: unknown } | null)?.code === "no-answer") return [...not, ...chats.slice(i + 1).map(({ id }) => ({ id, title: "", why }))];
+      if (unreached(why)) return [...not, ...chats.slice(i + 1).map(({ id }) => ({ id, title: "", why }))];
     } finally {
       tell(i + 1);
     }
   }
   return not;
 }
+
+/** Whether nothing gets through to the account: a request never got there, or a command was lost with its connection. */
+const unreached = (e: unknown) => e instanceof NotReached || (e instanceof StatewireSendError && ["lost", "aborted", "expired"].includes(e.failure.fate));
 
 async function moveOne({ head, messages, lines }: NonNullable<Awaited<ReturnType<typeof chatOf>>>, to: Parameters<typeof moveOld>[1]): Promise<void> {
   let some: Message[] = [];
@@ -170,5 +174,6 @@ async function moveOne({ head, messages, lines }: NonNullable<Awaited<ReturnType
     size += n;
   }
   await to.bring(head, some, true);
-  await to.whole(head.id, head.at, await to.keep(head.id, head.at, lines));
+  const { at, sums } = await to.keep(head.id, head.at, lines);
+  await to.whole(head.id, at, sums);
 }

@@ -2,7 +2,8 @@
 // conversation as Chat shows it, where long steps are cut and big pictures made smaller (../../src/old.ts). So nothing of
 // one is lost by moving it, down to an answer that was written again.
 //
-// An original is of one moment: `at`, when the conversation was last added to in that browser. One that went on there
+// An original is of one moment: `at`, when the conversation was last added to in that browser (a little later, where only
+// its title or draft changed since). One that went on there
 // comes again with a later `at`, as an original of its own, and takes the older one's place only once it is here whole.
 //
 //   PUT /old/<chat>/<n>?at&message&size&sum&part   the owner, editors: line n of the original of `at`, in parts of PART

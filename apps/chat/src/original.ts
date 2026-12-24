@@ -70,10 +70,12 @@ async function written(value: unknown): Promise<Uint8Array<ArrayBuffer>> {
   return new TextEncoder().encode(text);
 }
 
-/** The account, which may not answer at all: the code says so, as an error of the conversation's own never does. */
+/** A request never got to the account: offline, signed out. So no other gets there now either, whatever it is about. */
+export class NotReached extends CloudError {}
+/** The account's answer. Without one, why: the SDK's own words where it has some. */
 const reach = (worker: LiveWorker, path: string, init?: RequestInit) =>
-  worker.fetch(path, init).catch((): never => {
-    throw new CloudError("no-answer", "Your account didn't answer.");
+  worker.fetch(path, init).catch((e: unknown): never => {
+    throw e instanceof CloudError ? new NotReached(e.code, e.message, e.status) : new NotReached("no-answer", "Your account didn't answer.");
   });
 
 /** How often a part is sent again when it doesn't get through. */
@@ -100,8 +102,28 @@ async function putLine(worker: LiveWorker, path: string, bytes: Uint8Array<Array
   throw new CloudError("missing", "A message didn't arrive whole.");
 }
 
-/** Sends a conversation's lines as they were at `at`, and answers their sums: the account has each whole then, as it worked out itself. */
-export async function keepOriginal(worker: LiveWorker, chat: string, at: number, lines: Line[]): Promise<string[]> {
+/**
+ * Sends a conversation's lines as they were at `at`, and answers their sums, and of when the account has them: each is
+ * there whole then, as it worked out itself. That is later than `at` where the account has another original of that time
+ * already: a new title or draft doesn't count as adding to a conversation, so its time stayed.
+ */
+export async function keepOriginal(worker: LiveWorker, chat: string, at: number, lines: Line[]): Promise<{ at: number; sums: string[] }> {
+  const had = await listed(worker, chat);
+  if (had.at >= at) {
+    if (await sameLines(had.lines, lines)) return { at: had.at, sums: had.lines.map((l) => l.sum) };
+    at = had.at + 1;
+  }
+  for (;; at++) {
+    try {
+      return { at, sums: await keepLines(worker, chat, at, lines) };
+    } catch (e) {
+      // One of that time was on its way already, and was cut off.
+      if (!(e instanceof CloudError && e.code === "other")) throw e;
+    }
+  }
+}
+
+async function keepLines(worker: LiveWorker, chat: string, at: number, lines: Line[]): Promise<string[]> {
   const there = new Map((await listed(worker, `${chat}?at=${at}`)).lines.map((l) => [l.n, l.sum]));
   const sums: string[] = [];
   for (const [n, { message, value }] of lines.entries()) {
@@ -123,10 +145,12 @@ export async function keepOriginal(worker: LiveWorker, chat: string, at: number,
   return sums;
 }
 
-/** Whether what the account has whole is of `at`, and has each of these lines and no other, as it works out now from what it has stored. Throws when it doesn't answer. */
-export async function accountHas(worker: LiveWorker, chat: string, at: number, lines: Line[]): Promise<boolean> {
-  const { at: of, lines: there } = await listed(worker, `${chat}?check`);
-  if (of !== at || !lines.length || there.length !== lines.length) return false;
+/** Whether the account has each of these lines whole and no other, as it works out now from what it has stored. Throws when it doesn't answer. */
+export const accountHas = async (worker: LiveWorker, chat: string, lines: Line[]): Promise<boolean> => sameLines((await listed(worker, `${chat}?check`)).lines, lines);
+
+/** Whether these are the lines the account named. The first says when the conversation was last added to, so that is compared too. */
+async function sameLines(there: Listed["lines"], lines: Line[]): Promise<boolean> {
+  if (!lines.length || there.length !== lines.length) return false;
   for (const [n, { message, value }] of lines.entries()) if (there[n]!.message !== message || there[n]!.sum !== hex(await crypto.subtle.digest("SHA-256", await written(value)))) return false;
   return true;
 }
@@ -137,7 +161,9 @@ async function get(worker: LiveWorker, path: string): Promise<Response> {
   const said = (await res.json().catch(() => null)) as { error?: string; message?: string } | null;
   throw new CloudError(said?.error ?? "error", said?.message ?? `The account answered ${res.status}.`, res.status);
 }
-const listed = async (worker: LiveWorker, chat: string) => (await get(worker, `/old/${chat}`)).json() as Promise<{ at: number; lines: { n: number; message: string; size: number; sum: string }[] }>;
+/** What the account has of one: of when, -1 for none, and its lines. */
+type Listed = { at: number; lines: { n: number; message: string; size: number; sum: string }[] };
+const listed = async (worker: LiveWorker, chat: string) => (await get(worker, `/old/${chat}`)).json() as Promise<Listed>;
 
 /** One message as it was. */
 export const originalOf = async (worker: LiveWorker, chat: string, message: string): Promise<ThreadMessage> => (untag(await (await get(worker, `/old/${chat}/m/${message}`)).json()) as { message: ThreadMessage }).message;

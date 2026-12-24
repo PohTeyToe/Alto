@@ -306,9 +306,11 @@ function Chats({ state, commands, connection, canEdit, worker }: { state: State;
   const [old, setOld] = useState<{ here: Here[]; asked: boolean; chats?: OldChat[]; moving?: { done: number; all: number } }>();
   const [reading, setReading] = useState<{ chat: OldChat; messages?: Message[]; failed?: string }>();
   const [dropping, setDropping] = useState<Here[]>();
+  /** Those a delete found otherwise here than in the account, though nothing was added: a new title, a new draft. */
+  const [changed, setChanged] = useState<readonly string[]>([]);
   const kind = ({ id, at }: Here): Kept => {
     const there = state.chats.find((c) => c.id === idOf(id));
-    return !there ? "here" : there.original === undefined ? "part" : there.original === at ? "whole" : "older";
+    return !there ? "here" : there.original === undefined ? "part" : there.original >= at && !changed.includes(id) ? "whole" : "older";
   };
   const toMove = old?.here.filter((c) => kind(c) !== "whole") ?? [];
   useEffect(() => {
@@ -330,6 +332,7 @@ function Chats({ state, commands, connection, canEdit, worker }: { state: State;
     const tell = (done: number) => setOld((o) => o && { ...o, asked: true, moving: { done, all: chats.length } });
     tell(0);
     const not = await moveOld(chats, { bring: commands.bring, keep: (chat, at, lines) => keepOriginal(worker, chat, at, lines), whole: commands.whole }, tell);
+    setChanged((ids) => ids.filter((id) => !chats.some((c) => c.id === id) || not.some((n) => n.id === id)));
     if (!not.length) setToasts([{ id: Date.now(), text: `Your account has ${chats.length === 1 ? "it" : `all ${chats.length}`} now, whole.` }]);
     else {
       const names = not.flatMap(({ title }) => (title ? [`“${title}”`] : []));
@@ -349,7 +352,10 @@ function Chats({ state, commands, connection, canEdit, worker }: { state: State;
       const said = kind(c);
       try {
         const now = said === "whole" ? await originalHere(c.id) : undefined;
-        const has = said === "here" || (now ? await accountHas(worker, idOf(c.id), now.at, now.lines) : said !== "whole" && (await readAll(worker, idOf(c.id))).length > 0);
+        // Gone already, in another tab.
+        if (said === "whole" && !now) continue;
+        const has = said === "here" || (now ? await accountHas(worker, idOf(c.id), now.lines) : (await readAll(worker, idOf(c.id))).length > 0);
+        if (now && !has) setChanged((ids) => [...ids, c.id]);
         if (!has || !(await dropOld(now ? { id: c.id, at: now.at } : c))) missing++;
         else if (reading?.chat.id === c.id) setReading(undefined);
       } catch {
@@ -461,7 +467,7 @@ function lost(kinds: Kept[]): string {
   const said = [
     say("here", "It is nowhere else, so it is gone for good.", (which) => `${which} ${are(which)} nowhere else, and gone for good.`),
     say("part", "Your account has it with long steps cut and big pictures made smaller. What is missing there is only here, and gone for good.", (which) => `${which} ${are(which)} in your account with long steps cut and big pictures made smaller: what is missing there is gone for good.`),
-    say("older", "It went on in this browser after it moved. What came after is only here, and gone for good.", (which) => `${which} went on in this browser after moving: what came after is gone for good.`),
+    say("older", "It changed in this browser after it moved. What changed is only here, and gone for good.", (which) => `${which} changed in this browser after moving: what changed is gone for good.`),
   ].filter(Boolean);
   return said.length ? said.join(" ") : n === 1 ? "Your account has all of it." : "Your account has all of them, whole.";
 }
@@ -476,7 +482,7 @@ function Past({ kind, busy, onMove, onOpen, onDrop }: { kind: Kept; busy: boolea
           : kind === "part"
             ? "Your account has this one with long steps cut and big pictures made smaller. All of it is only here."
             : kind === "older"
-              ? "This one went on in this browser after it moved. What came after is only here."
+              ? "This one changed in this browser after it moved. What changed is only here."
             : "Your account has all of this one. This is the copy in this browser."}
       </p>
       <p className="chat-ways">
