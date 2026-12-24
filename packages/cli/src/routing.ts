@@ -1,4 +1,4 @@
-// A copy of assistant-ui/board packages/cli/src/routing.ts at b3d3f3596639d4fe89de7bc11bbc51b017ede776: change it there, then pnpm -C packages/cli sync:board.
+// A copy of assistant-ui/board packages/cli/src/routing.ts at 22e45fadfd229dbf069b8444ff31d192b2d4c694: change it there, then pnpm -C packages/cli sync:board.
 /**
  * A board's routing rule: which new work it takes. The templates a new board can start from (`board attach` and `board
  * setup --routing-template <name>`, `board routing set --template <name>`), and each attached board's rule as `board

@@ -1,4 +1,4 @@
-// A copy of assistant-ui/board packages/cli/src/channel-gate.ts at b3d3f3596639d4fe89de7bc11bbc51b017ede776: change it there, then pnpm -C packages/cli sync:board.
+// A copy of assistant-ui/board packages/cli/src/channel-gate.ts at 22e45fadfd229dbf069b8444ff31d192b2d4c694: change it there, then pnpm -C packages/cli sync:board.
 /**
  * The owner's words first (LIFE-3889: Simon, Dec 18, "Yes, yours first"). Claude Code queues what a channel pushes while
  * its session is busy (a tool runs, or something already waits) and hands the queue over at the session's next step, in

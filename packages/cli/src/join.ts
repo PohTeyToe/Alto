@@ -1,4 +1,4 @@
-// A copy of assistant-ui/board packages/cli/src/join.ts at b3d3f3596639d4fe89de7bc11bbc51b017ede776: change it there, then pnpm -C packages/cli sync:board.
+// A copy of assistant-ui/board packages/cli/src/join.ts at 22e45fadfd229dbf069b8444ff31d192b2d4c694: change it there, then pnpm -C packages/cli sync:board.
 /**
  * A session with the board plugin is dormant until it joins (AUI-489; Simon: "install the plugin but have sessions be
  * dormant unless some sort of activation command runs"). With the plugin on for every session (scripts/install.sh turns
@@ -72,11 +72,12 @@ const pluginFile = (session: string) => join(configDir(), "plugins", `${safe(ses
 
 /**
  * A session the Board CLI runs, which the Alto CLI leaves alone so no session registers twice or runs two streams: a
- * named agent's (BOARD_AGENT or BOARD_JOIN=on, or a folder a standing agent registered in), which stays on the Board CLI until named
- * agents come to alto (assistant-ui/alto packages/cli, section 4), and one the Board CLI's `board agent` started (BOARD_LAUNCH
- * without ALTO_LAUNCH, which `alto agent` sets beside it, agent.ts).
+ * named agent's (BOARD_AGENT or BOARD_JOIN=on, or a folder a standing agent registered in), unless ALTO_AGENT names that
+ * same agent, which says the Alto CLI runs its session; and one the Board CLI's `board agent` started (BOARD_LAUNCH
+ * without ALTO_LAUNCH, which `alto agent` sets beside it, agent.ts). An ALTO_AGENT a session inherited from the one that
+ * launched it names another agent than its BOARD_AGENT, and counts for nothing.
  */
-export const boardCliSession = (env: NodeJS.ProcessEnv, cwd: string) => !!env.BOARD_AGENT || env.BOARD_JOIN === "on" || (!!env.BOARD_LAUNCH && env.ALTO_LAUNCH !== "1") || !!namedFor(cwd);
+export const boardCliSession = (env: NodeJS.ProcessEnv, cwd: string) => !(env.ALTO_AGENT && env.ALTO_AGENT === env.BOARD_AGENT) && (!!env.BOARD_AGENT || env.BOARD_JOIN === "on" || (!!env.BOARD_LAUNCH && env.ALTO_LAUNCH !== "1") || !!namedFor(cwd));
 
 /**
  * Why a session joins by itself, with no `board connect`: `board agent` started it, its environment says to (BOARD_JOIN=on,
