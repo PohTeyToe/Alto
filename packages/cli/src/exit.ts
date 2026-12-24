@@ -1,4 +1,4 @@
-// A copy of assistant-ui/board packages/cli/src/exit.ts at e75075de477e938e3aa3630bae33b78b9946686e: change it there, then pnpm -C packages/cli sync:board.
+// A copy of assistant-ui/board packages/cli/src/exit.ts at 701b5448fb07c29cb02fa362d2f6bf68080513a6: change it there, then pnpm -C packages/cli sync:board.
 /**
  * The one rule for whether a refused call is the caller's to act on (exit 2, which bin/failure-log.js doesn't log) or
  * a failure (exit 1, logged): the CLI's (client.ts), the board's own commands (apps/board src/actor/cli.ts) and the
