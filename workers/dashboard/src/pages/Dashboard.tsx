@@ -62,13 +62,13 @@ import {
 import { findOrCreateLiveFile, hiddenLiveWorkers, listLiveFiles, onLiveFilesChanged, removeAppsConfirm, type LiveFile } from "../lib/live-files";
 import { removeApps, takeRemoveFailure, useRemovals } from "../lib/remove-app";
 import { useHomeView } from "../lib/home-view";
-import { BUILTIN_APPS, STORE_ID } from "../lib/tab-ids";
+import { STORE, STORE_ID, STORE_PATH } from "../lib/tab-ids";
 import { hover, press, unhover, unpress, type OpenAt } from "../lib/opening";
 import { releaseLabel } from "../lib/swbn/release";
 import { askName, pickedApp, toggleChat, useAssistant } from "../lib/assistant";
 import { Tips, type TipShows } from "../components/Tips";
 import { fileName } from "../lib/shown-name";
-import { appGrid, dockGrid, homeGrid, homeGridCells, homeLook } from "../components/looks";
+import { dockGrid, homeGrid, homeLook } from "../components/looks";
 
 
 
@@ -93,7 +93,7 @@ const AppInfo = lazy(() => import("../components/AppInfo").then((m) => ({ defaul
 /** The most the dock holds before Ask Alto: its own icons and four more. On a phone its icons shrink to fit. */
 const DOCK_MAX = 7;
 /**
- * What the dock starts with, in this order: the App Store, and two of the store's apps, Browse and Alto examples.
+ * What the dock starts with, in this order: the store, and two of the store's apps, Browse and Alto examples.
  * Browse is for everyone, signed in or not (lib/public-apps.ts BROWSE_ENTRY); the other two are the store's members'.
  * After them, past a line, is Ask Alto (DOCK_END), or with an assistant picked (lib/assistant.ts), Ask and its name. Agents, Developer and Settings have no icon on Home, in
  * any view: Agents and Settings are in the account's menu, Developer is Create's and Quick Open's.
@@ -110,23 +110,23 @@ const DOCK_END = ["chat"];
  */
 const TUCKED = new Set(["files"]);
 /**
- * Every icon Home adds by itself, by its key: the App Store's, and the store's apps with one before they are here
- * (lib/public-apps.ts SLOTS). Each keeps its saved place while it isn't shown for now (while the catalog loads, the App
- * Store offline), so a drag meanwhile doesn't drop it (saveLayout). DOCKED only says where some of them start. It is no
+ * Every icon Home adds by itself, by its key: the store's own, and the store's apps with one before they are here
+ * (lib/public-apps.ts SLOTS). Each keeps its saved place while it isn't shown for now (while the catalog loads,
+ * offline), so a drag meanwhile doesn't drop it (saveLayout). DOCKED only says where some of them start. It is no
  * list of what can be removed: every app can (removeIcons).
  */
 const SHELL_KEYS = new Set([STORE_ID, ...Object.keys(SLOTS)]);
 /**
  * What a signed-out Home starts with, on the desktop (lib/public-apps.ts STARTERS: Stickies and Canvas): their folders
- * here are public, so they are for everyone, not only the App Store's members, and each entry is the catalog's. One is
- * there until the person has the app, which the first click adds. Removed, it stays off Home, and Explore puts it back.
+ * here are public, so they are for everyone, not only for who has the store, and each entry is the catalog's. One is
+ * there until the person has the app, which the first click adds. Removed, it stays off Home, and the store puts it back.
  */
 const starters = () => STARTERS.flatMap((raw) => catalogEntry(raw) ?? []);
 
 /**
  * Where Home's icons (`keys`) go: as last saved, each in the grid or the dock. One never placed goes to the end of the
  * grid, or to the dock if it is one of those the dock starts with (`docked`) and the dock has room. The saved layout also places the
- * icons hidden for now (the App Store offline): each comes back where it was (withHidden).
+ * icons hidden for now (the store's, offline): each comes back where it was (withHidden).
  */
 function placed(keys: string[], saved: SavedHome, docked: string[]): HomeLayout {
   const here = new Set(keys);
@@ -176,7 +176,7 @@ function withHidden(next: HomeLayout, saved: SavedHome, keep: (key: string) => b
 /**
  * Home: the person's apps, an icon and a name each, and a dock at the bottom. On a desktop the icons are a grid in
  * rows from the top left, over a dock at the bottom edge whose icons grow under the pointer, with a dot under
- * each one that is open. On a phone it is a phone's home screen: the icons four to a row, over the dock. The dock starts with DOCKED: the App Store for its members (src/store), and the store's
+ * each one that is open. On a phone it is a phone's home screen: the icons four to a row, over the dock. The dock starts with DOCKED: the store, for who has it, and its
  * Browse and Alto examples; and it ends with Ask Alto, past a line (DOCK_END). With nothing in it there is no dock, but while an icon is dragged. Trash is Browse's.
  * The Files app is the library's (TUCKED); Agents, Developer and Settings have no icon here. Every app can be removed,
  * for good, and Ask Alto hidden. A drag moves any other icon among the others, into the dock or
@@ -189,11 +189,11 @@ export function Dashboard() {
   const [kept, setSaved] = useState<SavedHome>({ order: [] });
   const view = useHomeView();
   /** Home isn't shown as it starts: View, in the picked apps' bar, has the kit's blue dot. */
-  const viewChanged = view.sets.length > 0 || view.show !== "grid" || view.sort !== "manual" || view.size !== "medium";
+  const viewChanged = view.show !== "grid" || view.sort !== "manual" || view.size !== "medium";
   /** The View button in the picked apps' bar, while its menu is open. */
   const [viewAt, setViewAt] = useState<HTMLElement | null>(null);
   const [dragged, setDragged] = useState<HomeLayout | null>(null);
-  /** The store's catalog, for the icons of its apps that aren't here (SLOTS), and for the View menu's Store. */
+  /** The store's catalog, for the icons of its apps that aren't here (SLOTS). */
   const [catalog, setCatalog] = useState<CatalogApp[]>();
   const [liveFiles, setLiveFiles] = useState<LiveFile[]>([]);
   const [liveWorkers, setLiveWorkers] = useState<Map<string, LiveWorkerEntry[]>>(new Map());
@@ -254,13 +254,13 @@ export function Dashboard() {
     document.addEventListener("keydown", onKey);
     return () => document.removeEventListener("keydown", onKey);
   }, []);
-  // The App Store: only for its members (workers/dashboard/store.ts).
+  // Who has the store's icon here: whoever the catalog loads for (workers/dashboard/store.ts).
   const store = useStoreAccess();
   // The store was Home's Store tab (/?tab=store) from Dec 14 to Dec 16, 2026: a link to it opens the store. This can go Jan 16, 2027.
   const [params] = useSearchParams();
   const wantsStore = store && params.get("tab") === "store";
   useEffect(() => {
-    if (wantsStore) navigate(`/apps/${STORE_ID}`, { replace: true });
+    if (wantsStore) navigate(STORE_PATH, { replace: true });
   }, [wantsStore]);
   const account = useAccount().status;
   // A signed-out Home starts with Welcome, a Canvas board that says what Alto is: once (lib/apps.ts welcomeHome).
@@ -384,7 +384,7 @@ export function Dashboard() {
     fail(removeFailure);
     takeRemoveFailure();
   }, [removeFailure]);
-  const { go, goFromHere, launch, openFromStore, storeList } = useOpenApp(fail);
+  const { go, goFromHere, launch, openFromStore } = useOpenApp(fail);
   // Home became the person's from their other devices (lib/home-sync.ts): said once, with the way back.
   useEffect(() => {
     void earlierHome().then((e) => {
@@ -436,7 +436,7 @@ export function Dashboard() {
   const notHere = new Map<string, CatalogApp>();
   /**
    * Open for the picked icons: a tab each, one that isn't here yet added first, and the last one shown. One of the
-   * shell's own pages (the App Store) is no tab: it opens when no app among them does.
+   * shell's own pages (the store) is no tab: it opens when no app among them does.
    */
   async function openPicked(ids: string[]) {
     const open = goFromHere();
@@ -480,7 +480,7 @@ export function Dashboard() {
     setSaved((was) => ({ ...was, hidden: [...(was.hidden ?? []).filter((k) => !ids.includes(k)), ...(hidden ? ids : [])] }));
     void setHomeHidden(ids, hidden).catch(fail);
   }
-  /** Whether an icon is one Home adds by itself, for what isn't here: the App Store, or an app until its first open. It keeps nothing, so Remove only takes it away. */
+  /** Whether an icon is one Home adds by itself, for what isn't here: the store, or an app until its first open. It keeps nothing, so Remove only takes it away. */
   const standsIn = (id: string) => id === STORE_ID || notHere.has(id);
   /**
    * Remove, for one icon or the picked ones: the apps here after one question, and with them the ones that only stand
@@ -497,8 +497,8 @@ export function Dashboard() {
     await drop();
     const one = others.length === 1 ? icons.get(others[0]!) : undefined;
     const detail = others.includes(STORE_ID)
-      ? `${touched() ? "Touch and hold" : "Right-click"} Home to open the App Store`
-      : `${others.some((id) => mayListFiles(notHere.get(id)?.id)) ? "Your files stay where they are. " : ""}${account === "signed-in" ? "Gone on all your devices. " : ""}${notHere.get(one?.key ?? "")?.away ? "A device that has it keeps it in its Library" : store ? "The App Store has it" : "Explore has it"}`;
+      ? `${touched() ? "Touch and hold" : "Right-click"} Home to show it again`
+      : `${others.some((id) => mayListFiles(notHere.get(id)?.id)) ? "Your files stay where they are. " : ""}${account === "signed-in" ? "Gone on all your devices. " : ""}${notHere.get(one?.key ?? "")?.away ? "A device that has it keeps it in its Library" : `${STORE.name} has it`}`;
     setAlert({ id: Date.now(), text: `${one?.name ?? `${others.length} apps`} removed`, detail: one || others.includes(STORE_ID) ? detail : "", action: { label: "Undo", run: () => setOff(others, false) } });
   }
   const assistant = useAssistant();
@@ -535,17 +535,11 @@ export function Dashboard() {
   const saved = renamed(kept, names);
   /** Whether an app with this DID is being removed: nothing stands in for it meanwhile, and it is off Home once it is gone (apps.ts removeApp). */
   const leaving = (did: string) => !!copyOf([...(apps?.values() ?? [])].filter((a) => removing.has(a.id)), did);
-  // The store's catalog, for the icons of its apps that aren't here (SLOTS), and for the View menu's Store.
-  // The set Home shows (the View menu's Store), which takes it over while there is one: the store's, only
-  // for its members (useHomeView drops it for anyone else).
-  const sets = view.sets;
-  const showAs = sets.length ? "sets" : view.show;
-  const showStore = sets.includes("store");
+  // The store's catalog, for the icons of its apps that aren't here (SLOTS).
   useEffect(() => {
     if (!store) return;
     let stale = false;
-    // One that can't be read is a store with nothing in it: the View menu's Store stops waiting for it.
-    void loadCatalog().then((list) => !stale && setCatalog(list), () => !stale && setCatalog((was) => was ?? []));
+    void loadCatalog().then((list) => !stale && setCatalog(list), () => {});
     return () => {
       stale = true;
     };
@@ -669,8 +663,9 @@ export function Dashboard() {
     notHere.set(key, entry);
     icons.set(key, { key, name: app.name, icon: entry.icon, appKey: app.did, description: app.description, open: () => openFromStore(entry) });
   }
-  if (store) icons.set(STORE_ID, { key: STORE_ID, ...BUILTIN_APPS.store, open: () => navigate(`/apps/${STORE_ID}`) });
-  // Removed, and in the App Store to add again: in no view here. With no App Store, Explore puts it back.
+  if (store) icons.set(STORE_ID, { key: STORE_ID, ...STORE, open: () => navigate(STORE_PATH) });
+  const storeHidden = store && !!saved.hidden?.includes(STORE_ID);
+  // Removed, and in the store to add again: in no view here.
   if (store) for (const key of [...icons.keys()]) if (standsIn(key) && saved.hidden?.includes(key)) icons.delete(key);
   icons.set("chat", { key: "chat", name: ask, ...(asked ? { icon: asked.icon, appKey: asked.key, face: "app" } : { appKey: "chat", face: true }), open: toggleChat });
   const chatHidden = !!saved.hidden?.includes("chat");
@@ -725,11 +720,6 @@ export function Dashboard() {
     void removeHomePins([key]).catch(fail);
     setAlert({ id: Date.now(), text: `${icons.get(key)?.name ?? pinName(pin)} removed from Home`, action: { label: "Undo", run: () => void addHomePin(pin).catch(fail) } });
   };
-  // The App Store's apps, for its members (the View menu's Store): a press opens the one here, or adds it first.
-  const inStore: AppsItem[] =
-    showStore && catalog
-      ? storeList(catalog, homeApps, "").items.map(({ app: c, open }) => ({ key: `store:${c.id}`, name: c.name, icon: c.icon, appKey: c.id, open }))
-      : [];
   // Each with its press with Shift or ⌘, which takes it in among the picked ones or lets it go.
   const iconsAt = (keys: string[]) =>
     keys.flatMap((k) => {
@@ -737,11 +727,10 @@ export function Dashboard() {
       const choose = pickable.current.includes(k) ? () => setPicked((was) => (was.includes(k) ? was.filter((id) => id !== k) : [...was, k])) : undefined;
       return [{ ...icons.get(k)!, selected: selected.includes(k), running: icons.get(k)!.running ?? running.has(icons.get(k)!.appKey), choose, menu: (x: number, y: number) => setMenu({ kind: "icon", key: k, x, y }) }];
     });
-  const notOnHome = inStore;
   /** What the tips' top tip has Home put up (components/Tips.tsx `shows`): its drop prompt, for Drop an app file. */
   const [tipShows, setTipShows] = useState<TipShows>();
-  /** What the page shows is still being read: the apps here, or with the View menu's Store on, the store's. Its skeleton stands for it (SkeletonReveal), and nothing says the page is empty meanwhile. */
-  const waiting = (!apps || (showStore && !catalog) || reloading) && !error;
+  /** The apps here are still being read. The page's skeleton stands for it (SkeletonReveal), and nothing says the page is empty meanwhile. */
+  const waiting = (!apps || reloading) && !error;
   // A pull from Home's top loads it again in place, the whole of it: its apps and files, every host's, and with them
   // its widgets, which go while it waits. The skeleton stays long enough to be seen (SkeletonReveal shows it after
   // 300 ms), so the pull always says it did something.
@@ -752,11 +741,11 @@ export function Dashboard() {
     void Promise.all([readHome.current(), new Promise((r) => setTimeout(r, 700))]).finally(() => setReloading(false));
   });
   /** How many icons the page shows, the dock's aside: with none, it says how apps get here (.home-empty). */
-  const onPage = showAs === "sets" ? notOnHome.length : layout.grid.length;
+  const onPage = layout.grid.length;
 
   // The files shown as widgets where Home's grid has them now: not in the dock or the list, which show icons.
   const fileWidgets: FileWidget[] =
-    apps && !waiting && showAs === "grid"
+    apps && !waiting && view.show === "grid"
       ? pins.flatMap((pin) => (pin.kind === "file" && pin.view && layout.grid.includes(pin.key) ? [{ key: pin.key, size: pin.view, show: () => pinShown(pin) }] : []))
       : [];
   // A drag moves an icon, or all the picked ones when it is one of them; a touch held still on an app opens its menu.
@@ -790,7 +779,7 @@ export function Dashboard() {
   const menuKey = menu?.kind === "icon" && icons.has(menu.key) ? menu.key : undefined;
   const menuIcon = menuKey ? icons.get(menuKey) : undefined;
   const menuApp = menuKey ? appOf(menuKey) : undefined;
-  /** Whether the icon is an app at all: one here, or one that isn't until its first open. The shell's own (the App Store, Ask Alto) are not. */
+  /** Whether the icon is an app at all: one here, or one that isn't until its first open. The shell's own (the store, Ask Alto) are not. */
   const menuIsApp = !!menuApp || (!!menuKey && notHere.has(menuKey));
   /** The file or folder it is, when it is one put on Home (lib/apps.ts HomePin). */
   const menuPin = menuKey ? pinOf(menuKey) : undefined;
@@ -874,9 +863,9 @@ export function Dashboard() {
       {/* Home's own shape once it is known, loading again (a pull): its icons and widgets where they are; until then, any. */}
       <SkeletonReveal
         loading={waiting}
-        skeleton={apps && showAs === "grid" ? <AppGrid items={iconsAt(layout.grid)} className={homeGrid} skeleton /> : <AppsSkeleton view={showAs === "list" ? "list" : "grid"} />}
+        skeleton={apps && view.show === "grid" ? <AppGrid items={iconsAt(layout.grid)} className={homeGrid} skeleton /> : <AppsSkeleton view={view.show} />}
       >
-        {!apps || waiting ? null : showAs === "list" ? (
+        {!apps || waiting ? null : view.show === "list" ? (
           // The same apps as rows in a card, each with what it does.
           // Home's apps as a list (the View menu), as aiellie.apps' Apps has it (apps/apps/src/app.css
           // .column, .apps-list): in a column down the middle, as rows in one card. A row is the app's icon, its name
@@ -885,15 +874,9 @@ export function Dashboard() {
           <div className="home-column [--row:36px] w-full max-w-160 my-0 mx-auto">
             <AppList items={iconsAt(layout.grid)} />
           </div>
-        ) : showAs === "grid" ? (
-          // Home's apps.
-          // Home's icons as the store takes Home's place, or gives it back: they come up into place.
-          <AppGrid items={iconsAt(layout.grid)} className={`${homeGrid} ${homeSwap}`} drag={drag} listRef={drag.grid} />
         ) : (
-          // With the View menu's Store on: the store's apps, in Home's place. None of them is the drag's.
-          <div key={sets[0]} className={`${appGrid} ${homeGridCells} ${homeSwap}`}>
-            <AppGrid items={notOnHome} className={homeGrid} label="Not on Home" />
-          </div>
+          // Home's icons, which come up into place as the list gives way to them.
+          <AppGrid items={iconsAt(layout.grid)} className={`${homeGrid} ${homeSwap}`} drag={drag} listRef={drag.grid} />
         )}
       </SkeletonReveal>
       {/* The files shown as widgets, themselves: each frame over its widget's card (components/FileWidgets.tsx). */}
@@ -972,16 +955,17 @@ export function Dashboard() {
           <MenuItem icon="git-branch" onClick={add.withAgents}>Build with agents</MenuItem>
           <MenuItem icon="file-01" onClick={add.fromFile}>App file…</MenuItem>
           <MenuItem icon="link-01" onClick={add.fromUrl}>Open by URL…</MenuItem>
-          {/* What may be off Home: the App Store, always here, and Ask Alto while it is hidden. */}
+          {/* What may be off Home: the store, always here, with the way back for its icon once that is removed; and Ask Alto while it is hidden. */}
           {(store || chatHidden) && <MenuSeparator />}
-          {store && <MenuItem icon="store-01" onClick={() => navigate(`/apps/${STORE_ID}`)}>App Store</MenuItem>}
+          {store && <MenuItem icon="store-01" onClick={() => navigate(STORE_PATH)}>{STORE.name}</MenuItem>}
+          {storeHidden && <MenuItem icon="home-01" onClick={() => setOff([STORE_ID], false)}>Show {STORE.name} on Home</MenuItem>}
           {chatHidden && <MenuItem icon="message-01" onClick={() => setOff(["chat"], false)}>Show {ask}</MenuItem>}
           {/* Then what a click on the ground can't say: every app picked, or none, and how they are shown. */}
           <MenuSeparator />
           <MenuItem icon="cursor-02" disabled={!pickable.current.length} onClick={() => setPicked(pickable.current)}>Select all</MenuItem>
           {selected.length > 0 && <MenuItem icon="cancel-01" onClick={() => setPicked([])}>Deselect</MenuItem>}
           <MenuSeparator />
-          <ViewRows noStore />
+          <ViewRows />
         </Menu>
       )}
       {/* On one of several picked icons: what the bar beside them does, for them all. */}
@@ -1066,7 +1050,7 @@ export function Dashboard() {
                   </MenuItem>
                 </>
               )}
-              {/* Every app has it, whoever made it. The App Store's page isn't an app that is uninstalled: only its icon goes. */}
+              {/* Every app has it, whoever made it. The store isn't an app that is uninstalled: only its icon goes. */}
               {(menuApp || standsIn(menuKey)) && (
                 <>
                   <MenuSeparator />

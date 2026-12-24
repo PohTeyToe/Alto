@@ -24,7 +24,6 @@ import { someIdeas } from "../lib/dev-ideas";
 import type { DevAppSummary } from "../lib/dev-store";
 import { hostLabel, unlisted, type HomeFile } from "../lib/files";
 import { hostsThat, useFiles } from "../lib/use-files";
-import type { StoreItem } from "../lib/use-open-app";
 import { toolWords, Why } from "./DevAsk";
 import { ShimmerText } from "alto-ui/kit/shimmer-text";
 import { pageSkeletonLines, pageSkeletonRow } from "../components/looks";
@@ -52,11 +51,11 @@ const chatPick = "w-70 max-h-[min(380px,var(--radix-dropdown-menu-content-availa
  * assistant-ui in the design system's parts: Composer (its card on a new thread, its one line under a conversation),
  * Attachment's chip, Message, ToolCall and ThinkingIndicator. A new thread offers requests to try, as pills, and its
  * composer names the model the assistant asks, over a menu of them. The composer's plus opens
- * Apps, Files and the Store as lists: the apps as Home has them (a draft is the app the thread is about), the files
- * as the Files app has them, over the device's own picker, and the store's apps as the App Store has them. The sidebar's Chat starts a new thread here and its Chats lists the others. The
+ * Apps and Files as lists: the apps as Home has them (a draft is the app the thread is about), the files
+ * as the Files app has them, over the device's own picker. The sidebar's Chat starts a new thread here and its Chats lists the others. The
  * app the thread is about (`appId`) runs in the right panel, which opens for it; the conversation stays here.
  */
-export function DevChat({ appId, apps, onApp, installed, onInstalled, onFile, store, opening, status, model, onModel, gateway }: {
+export function DevChat({ appId, apps, onApp, installed, onInstalled, onFile, status, model, onModel, gateway }: {
   appId: string | undefined;
   /** The dev apps, for Apps. */
   apps: DevAppSummary[] | null;
@@ -66,14 +65,7 @@ export function DevChat({ appId, apps, onApp, installed, onInstalled, onFile, st
   onInstalled: (id: string) => void;
   /** A pick of one of the person's files opens it in its app. */
   onFile: (file: HomeFile) => void;
-  /**
-   * The store's apps as the App Store lists them, from the catalog Developer already has (undefined while it loads, an
-   * Error when it couldn't, with Try again); missing for a person without the App Store.
-   */
-  store: { items: StoreItem[] | Error | undefined; retry: () => void } | undefined;
-  /** The store apps being added now. */
-  opening: string[];
-  /** Developer's last word on what it did: how opening a store app or a file went, here where it was asked for. */
+  /** Developer's last word on what it did: how opening a file went, here where it was asked for. */
   status: string | null;
   /** The model the assistant asks (lib/dev-models.ts), by id. */
   model: string;
@@ -133,11 +125,10 @@ export function DevChat({ appId, apps, onApp, installed, onInstalled, onFile, st
         <Menu label="Add" anchor={menu.anchor} onClose={() => setMenu(null)}>
           <MenuItem icon="grid-view" keepOpen onClick={() => show("apps")}>Apps</MenuItem>
           <MenuItem icon="folder-01" keepOpen onClick={() => show("files")}>Files</MenuItem>
-          {store && <MenuItem icon="store-01" keepOpen onClick={() => show("store")}>Store</MenuItem>}
         </Menu>
       )}
       {menu?.kind === "apps" && (
-        // A list the Chat page's plus leads to (Apps, Files, Store): a menu of a fixed width that scrolls past ten
+        // A list the Chat page's plus leads to (Apps, Files): a menu of a fixed width that scrolls past ten
         // rows or so.
         <Menu label="Apps" anchor={menu.anchor} className={chatPick} onClose={() => setMenu(null)}>
           {!apps?.length && !installed.length && <MenuItem disabled>No apps yet</MenuItem>}
@@ -156,7 +147,6 @@ export function DevChat({ appId, apps, onApp, installed, onInstalled, onFile, st
         </Menu>
       )}
       {menu?.kind === "files" && <FilesMenu anchor={menu.anchor} onClose={() => setMenu(null)} onUpload={() => upload.current?.click()} onFile={onFile} />}
-      {menu?.kind === "store" && store && <StoreMenu anchor={menu.anchor} onClose={() => setMenu(null)} store={store} opening={opening} />}
     </ThreadPrimitive.Root>
   );
 }
@@ -311,7 +301,7 @@ function Answer() {
 const Plain = ({ text }: TextMessagePartProps) => <>{text}</>;
 const Said = ({ text }: TextMessagePartProps) => <p>{text}</p>;
 
-type MenuKind = "add" | "apps" | "files" | "store";
+type MenuKind = "add" | "apps" | "files";
 
 /**
  * The models the assistant can ask: Claude's, which Alto calls itself, and ChatGPT's, which only the AI Gateway app
@@ -378,32 +368,6 @@ const MenuWait = ({ label }: { label: string }) => (
     ))}
   </SkeletonWait>
 );
-
-/** The store's apps as the App Store has them (useOpenApp's storeList): one opens its copy here, and is added first when there is none. */
-function StoreMenu({ anchor, onClose, store, opening }: { anchor: HTMLElement; onClose: () => void; store: { items: StoreItem[] | Error | undefined; retry: () => void }; opening: string[] }) {
-  const { items, retry } = store;
-  return (
-    <Menu label="Store" anchor={anchor} className={chatPick} onClose={onClose}>
-      {!items && <MenuWait label="Loading the store" />}
-      {items instanceof Error && <MenuItem disabled description={items.message}>Couldn&apos;t load the store</MenuItem>}
-      {items instanceof Error && <MenuItem icon="refresh" keepOpen onClick={retry}>Try again</MenuItem>}
-      {Array.isArray(items) && !items.length && <MenuItem disabled>Nothing in the store yet</MenuItem>}
-      {(Array.isArray(items) ? items : []).map(({ app, added, description, open }) => (
-        <MenuItem
-          key={app.id}
-          media={<AppIcon name={app.name} icon={app.icon} appKey={app.id} />}
-          description={opening.includes(app.id) ? "Opening…" : `${added ? "Added · " : ""}${description ?? ""}`}
-          disabled={opening.includes(app.id)}
-          // Open while it's added, so "Opening…" shows; how it went shows over the composer.
-          keepOpen
-          onClick={open}
-        >
-          {app.name}
-        </MenuItem>
-      ))}
-    </Menu>
-  );
-}
 
 /** What a tool was given or gave back, as ToolCall shows it: a string as it is, anything else as indented JSON. */
 function Code({ title, value }: { title: string; value: unknown }) {

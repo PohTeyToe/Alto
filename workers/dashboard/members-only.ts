@@ -10,6 +10,7 @@
 // live files by link, app backends by app token, agents' OAuth, files' addresses, and the files below.
 import type { Session } from "aui-auth";
 import { pageAt } from "./explore/pages";
+import { STORE_NAME } from "./src/name";
 import { isStoreMember, normalize } from "./store";
 
 /**
@@ -89,7 +90,7 @@ export function refusal(request: Request, session: Session | null | undefined, e
   }
   if (session) {
     const who = session.user.email ? escape(session.user.email) : "This account";
-    return page(403, `<p>Alto is private for now. ${who} has no access yet. Signed out, Alto works on this device.</p>\n<nav><a href="/explore">Explore</a><form method="post" action="/api/auth/logout"><button>Sign out</button></form></nav>`);
+    return page(403, `<p>Alto is private for now. ${who} has no access yet. Signed out, Alto works on this device.</p>\n<nav><a href="/explore">${STORE_NAME}</a><form method="post" action="/api/auth/logout"><button>Sign out</button></form></nav>`);
   }
   const url = new URL(request.url);
   const back = encodeURIComponent(url.pathname + url.search);

@@ -14,10 +14,10 @@ import { useNavigate } from "react-router";
 import apps from "virtual:store-apps";
 import { copyOf } from "../../app-moves";
 import { Explore as LandingPage, type InShell } from "../../explore/Explore";
-import type { App } from "../../explore/AppDetails";
+import type { App, Tool } from "../../explore/AppDetails";
 import type { Page } from "../../explore/pages";
 import { listApps, onAppsChanged, setHomeHidden, type AppSummary } from "../lib/apps";
-import { loadCatalog, storeApp, useStoreAccess, type CatalogApp } from "../lib/catalog";
+import { loadCatalog, loadUnpublished, storeApp, storeTools, type CatalogApp } from "../lib/catalog";
 import { useAccount } from "../lib/cloud";
 import { standInKeys } from "../lib/public-apps";
 import { say } from "../lib/say";
@@ -28,40 +28,79 @@ import { onThemeChanged, setTheme, shellScheme } from "../lib/theme";
 
 const failed = (e: unknown) => say(e instanceof Error ? e.message : String(e), true);
 
+/** Each app's tools as they were read, by its DID, so its details open again without another read. */
+const TOOLS = new Map<string, Promise<Tool[] | null>>();
+
 /**
- * The App Store behind Explore's list, for its members: an app's + adds it to the person's apps, right there, and says
- * so; one that is here has a tick, which opens it. Undefined for anyone else, whose + goes to Home or to sign-in as on
- * the landing page. The page's own list leaves out the apps offered to the team alone, so those come from the catalog,
- * which has them for the team (../../team-apps.ts).
+ * The store behind the page's list, signed in: an app's + adds it to the person's apps, right there, and says so; one that
+ * is here has a tick, which opens it. Undefined for a guest, whose + goes to Home or to sign-in as on the landing page.
+ * The page's own list is everyone's. What only the team sees is among it for whoever may read it, marked: the apps
+ * offered to the team alone, which the catalog has for the team (../../team-apps.ts), and the ones not published yet.
  */
 function useStore(): InShell["store"] {
-  const access = useStoreAccess();
+  const signedIn = useAccount().status === "signed-in";
   const { launch } = useOpenApp(failed);
   const [catalog, setCatalog] = useState<CatalogApp[]>();
+  const [unpublished, setUnpublished] = useState<CatalogApp[]>([]);
   const [mine, setMine] = useState<AppSummary[]>([]);
+  /** The apps being added now, by their DIDs. */
+  const [adding, setAdding] = useState<string[]>([]);
   useEffect(() => {
-    if (!access) return;
+    if (!signedIn) return;
     let stale = false;
+    // Neither is told of here: a + that needs the catalog reads it again, and says why it can't.
     void loadCatalog().then((list) => !stale && setCatalog(list), () => {});
+    void loadUnpublished().then((list) => !stale && setUnpublished(list), () => {});
     const read = () => void listApps().then((list) => !stale && setMine(list), () => {});
     read();
     const off = onAppsChanged(read);
     return () => {
       stale = true;
       off();
+      setCatalog(undefined);
+      setUnpublished([]);
     };
-  }, [access]);
+  }, [signedIn]);
   const more = useMemo(() => {
     const listed = new Set(apps.map((a) => a.did));
-    return (catalog ?? []).filter((c) => !listed.has(c.id)).map(({ id, name, category = "", description, needs, publisher, icon }) => ({ name, did: id, category, description, needs, publisher, icon }));
-  }, [catalog]);
-  if (!access || !catalog) return undefined;
-  const listed = (did: string) => catalog.find((c) => c.id === did);
+    const row = ({ id, name, category = "", description, needs, publisher, icon }: CatalogApp): App => ({ name, did: id, category, description, needs, publisher, icon, team: true });
+    return [
+      ...(catalog ?? []).filter((c) => !listed.has(c.id)).map(row),
+      // One with no build uploaded, and no copy here, has nothing to add.
+      ...unpublished.map((c) => ({ ...row(c), soon: !c.latest && !copyOf(mine, c.id) })),
+    ];
+  }, [catalog, unpublished, mine]);
+  if (!signedIn) return undefined;
+  const entry = (list: CatalogApp[], did: string) => [...list, ...unpublished].find((c) => c.id === did);
+  const add = async ({ did, name }: App) => {
+    if (adding.includes(did)) return;
+    setAdding((dids) => [...dids, did]);
+    say(`Adding ${name}…`);
+    try {
+      const c = entry(catalog ?? (await loadCatalog()), did);
+      if (!c) throw new Error(`${name} isn't open to your account yet.`);
+      await storeApp(c);
+      say(`${name} added`);
+    } catch (e) {
+      failed(e);
+    } finally {
+      setAdding((dids) => dids.filter((d) => d !== did));
+    }
+  };
   return {
     more,
-    has: ({ did }) => (listed(did) ? !!copyOf(mine, did) : undefined),
-    add: ({ did, name }) => void storeApp(listed(did)!).then(() => say(`${name} added`), failed),
+    catalog: catalog && "/apps/catalog.json",
+    adding: ({ did }) => adding.includes(did),
+    has: ({ did }) => !!copyOf(mine, did),
+    add: (app) => void add(app),
     open: ({ did }) => void launch(copyOf(mine, did)!.id),
+    tools: async ({ did }) => {
+      const c = entry(catalog ?? (await loadCatalog()), did);
+      if (!c) return null;
+      const read = TOOLS.get(did) ?? storeTools(c).catch(() => null);
+      TOOLS.set(did, read);
+      return read;
+    },
   };
 }
 

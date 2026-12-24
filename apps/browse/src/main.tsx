@@ -20,6 +20,7 @@ import { canMove, dropMoves, isDraft, ownsFile, pathTo } from "alto-ui/files";
 import { choosesAll } from "alto-ui/marquee";
 import { folderPicture, type FolderLook } from "alto-ui/folder";
 import { accountIn, addsLocations, appsOf, awaited, choicesIn, countOf, dropWord, dropWordOf, entriesIn, entryOf, facetsOf, favoritesIn, filters, findEntries, folderId, gathers, hasStore, hostLabel, inOrder, isTimed, items, isComing, joining, keepingWhile, keepsLooks, moveTargets, nearest, NO_FILTER, opensInTrash, passes, peopleComing, placeName, placeOf, samePlace, settled, sharedTargets, silentApps, sortsOf, unlisted, wayTo, withFavorite, type Entry, type FileEntry, type Made, type Order, type Place, type SortBy } from "./files";
+import { STORE_NAME } from "../../../workers/dashboard/src/name";
 import { LookFields, LookPicture } from "./look";
 import { Side, SideTabs } from "./side";
 import { PlaceTree } from "./tree";
@@ -285,7 +286,7 @@ function Bar({ trail, step, searching, setSearching, box }: { trail: { places: P
   if (short && (searching || b.query)) return <Search box={box} autoFocus={searching} onClose={() => setSearching(false)} />;
   const filtered = filters(b.filter);
   /** What only this page has. */
-  const own = b.openStore ? { label: "App Store", icon: Store01Icon, run: b.openStore } : b.place.at === "trash" && !b.query && b.trash.length > 0 ? { label: "Empty Trash", icon: Delete02Icon, run: b.emptyTrash } : undefined;
+  const own = b.openStore ? { label: STORE_NAME, icon: Store01Icon, run: b.openStore } : b.place.at === "trash" && !b.query && b.trash.length > 0 ? { label: "Empty Trash", icon: Delete02Icon, run: b.emptyTrash } : undefined;
   const add = (
     <>
       {own && tight && <IconButton icon={own.icon} label={own.label} onClick={own.run} />}
@@ -941,8 +942,8 @@ function App() {
       });
     },
     openSettings: () => void alto.openSettings().catch((e: unknown) => say(`Couldn't open Settings. ${why(e)}`, true)),
-    // Alto shows it beside this one, or in its place.
-    openStore: index && hasStore(index) && place.at === "apps" && !query.trim() ? () => void alto.files.openInApp("app:store").catch((e: unknown) => say(`Couldn't open the App Store. ${why(e)}`, true)) : undefined,
+    // Alto goes to its page, in this one's place.
+    openStore: index && hasStore(index) && place.at === "apps" && !query.trim() ? () => void alto.files.openInApp("app:store").catch((e: unknown) => say(`Couldn't open ${STORE_NAME}. ${why(e)}`, true)) : undefined,
     newFolder: keeps && (() => {
       // On a page that wouldn't show it, it says where it goes, and goes there.
       const there: Place = { at: "folder", host: keeps.id, folder: folderOn(keeps) };

@@ -58,13 +58,12 @@ import { takeStoreBoot } from "../lib/store-boot";
 import { opened, openingPath, ready, useOpenings } from "../lib/opening";
 import { PageSkeleton } from "../components/SkeletonReveal";
 import { getLiveFile, isAppItself, liveFileTitle, listLiveFiles, onLiveFilesChanged, removeAppConfirm, updateLiveFile, type LiveFile } from "../lib/live-files";
-import { isBuiltinId, isStartId, isStoreId, startId } from "../lib/tab-ids";
+import { isBuiltinId, isStartId, startId } from "../lib/tab-ids";
 import { forgetAiNotNow, frameAllowFor, grantsOf, onPermissionsChanged, requestPermission, withFileNetwork, type Grants } from "../lib/permissions";
 import { fileOnLocalNetwork } from "../lib/live-workers/saved-hosts";
 import { appUrl, cleanAppPath, moveFor, pageAt, pageStep } from "../lib/app-url";
 import { ErrorBoundary, errorText } from "../components/ErrorBoundary";
 import { StartPane } from "../start/StartPane";
-import { StorePane } from "../store/StorePane";
 import { ConfirmDialog } from "../components/HomeSheets";
 import { ForkButton } from "../components/ForkButton";
 import { Button, ghostButton } from "../components/Button";
@@ -149,7 +148,7 @@ function TabRoute({ id }: { id?: string }) {
 
 /** File `id` showed (its tab selected, or beside in the side window): Home's recent files and opening its app come back to it. */
 export function markOpened(id: string) {
-  // Built-in tabs (the App Store, start pages) are not live files.
+  // Built-in tabs (start pages) are not live files.
   if (isBuiltinId(id)) return;
   void getLiveFile(id).then((g) => {
     if (g) void updateLiveFile(g.id, { openedAt: Date.now() });
@@ -385,9 +384,7 @@ export function TabPane(props: PaneProps) {
 }
 
 function Pane({ id, active, side, behind }: PaneProps) {
-  return isStoreId(id) ? (
-    <StorePane id={id} active={active} side={side} />
-  ) : isStartId(id) ? (
+  return isStartId(id) ? (
     <StartPane id={id} active={active} side={side} />
   ) : (
     <AppPane id={id} active={active} side={side} behind={behind} />

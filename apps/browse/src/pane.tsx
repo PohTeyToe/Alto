@@ -55,6 +55,7 @@ import { createContext, Fragment, useContext, useEffect, useLayoutEffect, useRef
 import { createPortal, flushSync } from "react-dom";
 import { canMove, daysLeft, fileKind, formatSize, isDraft, ownsFile, pathTo } from "alto-ui/files";
 import { appAwaited, appFiles, appsOf, appUnlisted, authorOf, awaited, changedAt, countIn, countOf, didDocument, downloadsFiles, dropWord, dropWordOf, entryOf, favoritesIn, filesOf, filters, folderId, folderInOrder, groupsOf, hasLink, hostLabel, isCounted, items, keepsLooks, liveUrl, makesApps, moveTargets, onHome, takesOffHome, NO_FILTER, opensInTrash, peopleIn, placeName, placeOf, roleOf, ROLES, samePlace, sharedTargets, sharingOf, sharingUnknown, sortsOf, whereFile, whereIs, youIn, readTools, saysTools, toolName, toolsKnown, toolWords, trashUnread, unlisted, type Choices, type Entry, type FileEntry, type Filter, type Order, type Place, type SortBy, type AppTool, type ListedApp } from "./files";
+import { STORE_NAME } from "../../../workers/dashboard/src/name";
 import { sheetPicture } from "alto-ui/sheet";
 
 export type View = "icons" | "list" | "columns" | "gallery";
@@ -160,7 +161,7 @@ export interface Browse {
   emptyTrash: () => void;
   /** Opens Alto's Settings, over Browse. */
   openSettings: () => void;
-  /** Opens Alto's App Store, from Applications, for a person who has it. */
+  /** Opens Alto's store, from Applications, for a person who has it. */
   openStore: (() => void) | undefined;
   /** New, on every page: in this folder, or at the top of the host that keeps folders. Undefined with no such host here. */
   newFolder: (() => void) | undefined;
@@ -504,7 +505,7 @@ function PlaceItems() {
   return (
     <>
       <NewItems named />
-      {b.openStore && <Item icon={Store01Icon} onSelect={b.openStore}>Open App Store</Item>}
+      {b.openStore && <Item icon={Store01Icon} onSelect={b.openStore}>Open {STORE_NAME}</Item>}
       <Line />
       <Sub icon={VIEWS.find((v) => v.value === b.view)!.icon} label="View" width={180}>
         <ViewItems />
@@ -1548,7 +1549,7 @@ function Nothing() {
         <p>Apps you add to Alto show up here.</p>
         {b.openStore && (
           <button type="button" className="outline-btn" onClick={b.openStore}>
-            Open App Store
+            Open {STORE_NAME}
           </button>
         )}
       </>

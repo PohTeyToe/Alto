@@ -1,6 +1,6 @@
 // The explore page's directory, after the design system's Explore and Catalog: a title, then a tab per kind of thing
 // (apps, docs, demos), its items as catalog rows. Search is in the bar above (Explore.tsx).
-// Apps come first: every app the App Store lists (./store-apps.ts) by name: those to start with, then the rest. A press on one opens its details
+// Apps come first: every app the store lists (./store-apps.ts) by name: those to start with, then the rest. A press on one opens its details
 // in a sheet (AppDetails.tsx).
 import type { ReactNode } from "react";
 import type { App } from "./AppDetails";
@@ -9,9 +9,10 @@ import { demos as allDemos } from "./Demos";
 import { docCount } from "./Docs";
 import { IconButton, ListRow, Tabs } from "./ds";
 import type { Strings } from "./strings";
+import { STORE_NAME } from "../src/name";
 
 /** `open`: where an app's add button goes (Home, or sign-in first: the store is in Home; Explore.tsx open). `onDetails`: its row was pressed. `added`: whether an app is the person's already: its button is a tick, and opens it. */
-type Shows = { t: Strings; open: (app: App) => void; onDetails: (app: App) => void; added: (app: App) => boolean };
+type Shows = { t: Strings; open: (app: App) => void; onDetails: (app: App) => void; added: (app: App) => boolean; /** An app is being added: its button waits. */ adding: (app: App) => boolean };
 
 export type Tab = "apps" | "docs" | "demos";
 
@@ -33,7 +34,7 @@ export function Apps({ apps, tab, onTab, docs, demos, end, catalog, ...shows }: 
   const sorted = [...apps].sort((a, b) => a.name.localeCompare(b.name));
   const tabs = (
     <Tabs
-      label={t.explore}
+      label={STORE_NAME}
       items={[
         { value: "apps", label: counted(t.apps, apps.length) },
         { value: "docs", label: counted(t.docs, docCount) },
@@ -47,7 +48,7 @@ export function Apps({ apps, tab, onTab, docs, demos, end, catalog, ...shows }: 
     <div className="ex-explore" data-deploy-check="explore">
       <header className="ex-explore-head">
         <div className="ex-explore-intro">
-          <h1>{t.explore}</h1>
+          <h1>{STORE_NAME}</h1>
           <p>{t.exploreText}</p>
         </div>
         {end ? (
@@ -96,16 +97,16 @@ function Rows({ id, label, apps, ...shows }: Shows & { id: string; label: string
 }
 
 /** One app: the design system's ListRow, its icon as the media. The whole row opens its details, but for its button. */
-function Row({ app, t, open, onDetails, added }: Shows & { app: App }) {
-  const action = app.soon ? null : added(app) ? (
+function Row({ app, t, open, onDetails, added, adding }: Shows & { app: App }) {
+  const button = app.soon ? null : added(app) ? (
     <IconButton icon="tick-02" iconSize={18} label={`${t.added}: ${app.name}`} onClick={() => open(app)} />
   ) : (
-    <IconButton icon="add-01" iconSize={18} label={`${t.add} ${app.name}`} onClick={() => open(app)} />
+    <IconButton icon="add-01" iconSize={18} disabled={adding(app)} label={`${t.add} ${app.name}`} onClick={() => open(app)} />
   );
   return (
     <li className="ex-row">
       <button type="button" className="ex-row-open" aria-label={app.name} aria-haspopup="dialog" onClick={() => onDetails(app)} />
-      <ListRow title={app.name} description={app.description} media={<AppIcon name={app.name} {...(app.icon && { icon: app.icon })} size={36} />} action={action} />
+      <ListRow title={app.name} description={app.description} media={<AppIcon name={app.name} {...(app.icon && { icon: app.icon })} size={36} />} action={app.team ? <span className="ex-row-end"><span className="ex-app-soon">Team</span>{button}</span> : button} />
     </li>
   );
 }

@@ -14,7 +14,7 @@ import { useOpenedApps } from "../lib/opened-apps";
 import { CHAT_ENTRY } from "../lib/public-apps";
 import { useRemovals } from "../lib/remove-app";
 import { isAppItself } from "../lib/live-files";
-import { startId } from "../lib/tab-ids";
+import { STORE_PATH, startId } from "../lib/tab-ids";
 import { isUnread } from "../lib/cloud";
 import { deleteChat, listChats, type Chat } from "../lib/chats";
 import { listDevApps, onDevAppsChanged, promotedApp, type DevAppSummary } from "../lib/dev-store";
@@ -29,7 +29,7 @@ import { signIn } from "../lib/sign-in";
 import { useFiles } from "../lib/use-files";
 import { useKept } from "../lib/use-kept";
 import { useOpenApp } from "../lib/use-open-app";
-import { PRODUCT_NAME } from "../name";
+import { PRODUCT_NAME, STORE_NAME } from "../name";
 import { activeAppId } from "../pages/AppView";
 import { AgentDots } from "./AgentDots";
 import { AltoFace } from "./AltoFace";
@@ -227,8 +227,8 @@ function Places({ onHome, sheet, onPick }: { onHome: boolean; sheet?: boolean; o
           <SidebarItem media={<Icon name="library" />} selected={pathname === "/library" || pathname.startsWith("/library/")} {...to("/library")}>
             Library
           </SidebarItem>
-          <SidebarItem media={<Icon name="discover-circle" />} selected={pathname === "/explore"} {...to("/explore")}>
-            Explore
+          <SidebarItem media={<Icon name="discover-circle" />} selected={pathname === STORE_PATH} {...to(STORE_PATH)}>
+            {STORE_NAME}
           </SidebarItem>
         </>
       }

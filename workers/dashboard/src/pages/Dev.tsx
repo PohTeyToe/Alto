@@ -71,10 +71,8 @@ export function Dev() {
   const store = useStoreAccess();
   /** The repository's apps the store doesn't list yet: for members, as the store is. */
   const [unpublished, setUnpublished] = useState<CatalogApp[]>([]);
-  /** The store's apps, for their logos and Chat's Store: undefined while they load, an Error when they couldn't. */
-  const [catalog, setCatalog] = useState<CatalogApp[] | Error>();
-  /** Counts Chat's Store's Try again: each loads the catalog again. */
-  const [catalogTry, setCatalogTry] = useState(0);
+  /** The store's apps, for their logos. */
+  const [catalog, setCatalog] = useState<CatalogApp[]>([]);
   const [menu, setMenu] = useState<DevMenu | null>(null);
   const [creating, setCreating] = useState(false);
   /** Add's "Zip file…", open. */
@@ -83,7 +81,7 @@ export function Dev() {
   const [promoting, setPromoting] = useState<string | null>(null);
   const [status, setStatus] = useState<string | null>(null);
   const fail = (e: unknown) => setStatus(e instanceof Error ? e.message : String(e));
-  const { go, goFromHere, launch, opening, storeList } = useOpenApp(fail);
+  const { go, goFromHere, launch } = useOpenApp(fail);
   /** Saves the open app's unsaved text now (set by its editor). */
   const flush = useRef<() => Promise<void>>(async () => {});
   const appFile = useAppFilePicker();
@@ -156,16 +154,16 @@ export function Dev() {
 
   useEffect(() => {
     let stale = false;
-    setCatalog(undefined);
-    if (store) void loadCatalog().then((list) => !stale && setCatalog(list), (e: unknown) => !stale && setCatalog(e instanceof Error ? e : new Error(String(e))));
+    if (store) void loadCatalog().then((list) => !stale && setCatalog(list), () => {});
+    else setCatalog([]);
     return () => {
       stale = true;
     };
-  }, [store, catalogTry]);
+  }, [store]);
 
   // An app here shows its logo as the store has it now, not the one inside the build it runs,
   // which may be an older drawing. An app the store doesn't have keeps its own.
-  const logos = new Map([...(Array.isArray(catalog) ? catalog : []), ...unpublished].flatMap((c) => (c.icon ? [[c.id, c.icon] as const] : [])));
+  const logos = new Map([...catalog, ...unpublished].flatMap((c) => (c.icon ? [[c.id, c.icon] as const] : [])));
   const shownApps = homeApps.map((a) => ({ ...a, icon: logos.get(a.bundleId) ?? a.icon }));
 
   // What one app said doesn't follow the person to the next.
@@ -302,8 +300,6 @@ export function Dev() {
               installed={shownApps}
               onInstalled={(app) => navigate(`/dev/${app}`)}
               onFile={(f) => void openHomeFile(f).then(go, fail)}
-              store={store ? { items: Array.isArray(catalog) ? storeList(catalog, homeApps, "").items : catalog, retry: () => setCatalogTry((n) => n + 1) } : undefined}
-              opening={opening}
               status={status}
               model={assistant.model}
               gateway={assistant.gateway}

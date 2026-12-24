@@ -8,7 +8,6 @@ import { setDefaultHost } from "../lib/live-workers/saved-hosts";
 import { CLOUD } from "../lib/live-workers/model";
 import { grantsOf, requestPermission } from "../lib/permissions";
 import { shownName } from "../lib/shown-name";
-import { useStoreAccess } from "../lib/catalog";
 import { earlierHome, restoreEarlier } from "../lib/home-sync";
 import { setHomeView, useHomeView } from "../lib/home-view";
 import { applyUpdate, useInstall, usePwa } from "../lib/pwa";
@@ -245,40 +244,26 @@ export function AltoMenu({ anchor, side, sideOffset, align = "end", onHome, onCl
   );
 }
 
-const SETS = [{ value: "store", label: "Store", icon: "store-01" }] as const;
-
 const SHOWS = [
   { value: "grid", label: "Icons", icon: "grid-view" },
   { value: "list", label: "List", icon: "left-to-right-list-bullet" },
 ] as const;
 /**
  * What Home shows and how (lib/home-view.ts), as a menu's rows, after aiellie.apps' Apps (apps/apps/src/apps.tsx View).
- * First, for the App Store's members, its apps as a set: a row, checked while it is on: a press shows the set in Home's
- * place, and another puts Home back. (The library was one too: it is a page now, pages/Library.tsx.) Then a row a
- * setting, each with its choices in a menu beside it: as icons or a list; their order; and their icons' size. For the
- * View menu, and Home's own on its ground (pages/Dashboard.tsx), which opens the App Store itself, so it has no Store
- * row (`noStore`).
+ * A row a setting, each with its choices in a menu beside it: as icons or a list; their order; and their icons' size. For
+ * the View menu, and Home's own on its ground (pages/Dashboard.tsx).
  */
-export function ViewRows({ noStore }: { noStore?: boolean }) {
+export function ViewRows() {
   const view = useHomeView();
-  const { sets, sort, size } = view;
-  // The store is for its members: for anyone else it isn't offered, nor shown (pages/Dashboard.tsx).
-  const store = useStoreAccess();
+  const { sort, size } = view;
   // This device's Home from before it was joined with the person's others, for a while (lib/home-sync.ts).
   const [earlier, setEarlier] = useState(false);
   useEffect(() => void earlierHome().then((e) => setEarlier(!!e), () => {}), []);
   return (
     <>
-      {SETS.filter((s) => (store && !noStore) || s.value !== "store").map((s) => (
-        <MenuItem key={s.value} icon={s.icon} checked={sets[0] === s.value} onClick={() => setHomeView({ sets: sets[0] === s.value ? [] : [s.value] })}>
-          {s.label}
-        </MenuItem>
-      ))}
-      {store && !noStore && <MenuSeparator />}
       <MenuSub label="Show as" icon="grid-view">
         {SHOWS.map((s) => (
-          // Home's own: the other views are icons always.
-          <MenuItem key={s.value} icon={s.icon} checked={view.show === s.value} onClick={() => setHomeView({ show: s.value, sets: [] })}>
+          <MenuItem key={s.value} icon={s.icon} checked={view.show === s.value} onClick={() => setHomeView({ show: s.value })}>
             {s.label}
           </MenuItem>
         ))}
@@ -309,12 +294,12 @@ export function ViewRows({ noStore }: { noStore?: boolean }) {
 /** The View menu, under View in the picked apps' bar on Home (pages/Dashboard.tsx): Clear filters at its end puts Home back to how it starts. */
 export function ViewMenu({ anchor, align = "end", onClose }: { anchor: HTMLElement | null; align?: "start" | "end"; onClose: () => void }) {
   const view = useHomeView();
-  const changed = view.sets.length > 0 || view.show !== "grid" || view.sort !== "manual" || view.size !== "medium";
+  const changed = view.show !== "grid" || view.sort !== "manual" || view.size !== "medium";
   return (
     <Menu label="View" anchor={anchor} align={align} width={200} onClose={onClose}>
       <ViewRows />
       <MenuSeparator />
-      <MenuItem icon="cancel-01" disabled={!changed} onClick={() => setHomeView({ sets: [], show: "grid", sort: "manual", size: "medium" })}>
+      <MenuItem icon="cancel-01" disabled={!changed} onClick={() => setHomeView({ show: "grid", sort: "manual", size: "medium" })}>
         Clear filters
       </MenuItem>
     </Menu>

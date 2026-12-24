@@ -1,6 +1,6 @@
 // The App Store's catalog: apps published for Alto, as a static file the
-// dashboard serves (public/apps/catalog.json). Home lists it under its Store
-// tab (src/pages/Dashboard.tsx). Opening one adds it to your apps, served by
+// dashboard serves (public/apps/catalog.json). The store's page adds from
+// it (src/pages/Explore.tsx). Adding one adds it to your apps, served by
 // the store's host (storeApp, src/lib/hosted.ts): nothing is downloaded, and
 // it is signed, verified against its DID, and follows its manifest's update
 // feed like any app. Its sandbox keeps what it checked, so it opens offline
@@ -29,6 +29,7 @@ import { parseDid } from "./swbn/identity";
 import { parseMcpListing, type McpTool } from "./swbn/mcp-listing";
 import { bundleUrl } from "./bundle-url";
 import { parseUpdateManifest, pickUpdate, type UpdateEntry } from "./swbn/updates";
+import { STORE_NAME } from "../name";
 import { startStoreBoot } from "./store-boot";
 import { isStartId } from "./tab-ids";
 import { storeChecked } from "./updates";
@@ -132,9 +133,9 @@ export async function loadUnpublished(): Promise<CatalogApp[]> {
 export async function loadCatalog(path = CATALOG_URL): Promise<CatalogApp[]> {
   const abs = new URL(path, location.href).href;
   const res = await fetch(abs, { cache: "no-cache" });
-  if (res.status === 401) throw new Error("Sign in to Alto with your assistant-ui account to see the App Store.");
-  if (res.status === 403) throw new Error("The App Store is for verified @assistant-ui.com emails and a few listed others.");
-  if (!res.ok) throw new Error(`Couldn't load the App Store (${res.status}).`);
+  if (res.status === 401) throw new Error(`Sign in to Alto with your assistant-ui account to see ${STORE_NAME}.`);
+  if (res.status === 403) throw new Error("Adding apps is for verified @assistant-ui.com emails and a few listed others.");
+  if (!res.ok) throw new Error(`Couldn't load the apps (${res.status}).`);
   return parseCatalog(await res.json(), abs);
 }
 

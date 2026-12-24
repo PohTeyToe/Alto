@@ -1,4 +1,4 @@
-// Home's app grid, the App Store's list (src/store) and Home's sheets. Shared dialogs live in Dialog.tsx.
+// Home's apps, as a grid and as a list, and Home's sheets. Shared dialogs live in Dialog.tsx.
 import { useRef, useState } from "react";
 import { folderPicture, type FolderLook } from "alto-ui/folder";
 import { IconButton, ghostButton } from "./Button";
@@ -45,10 +45,6 @@ export interface AppsItem {
   appKey: string;
   /** Its state in a word, as a badge on its icon and before its line in the list: "Opening…". */
   status?: string;
-  /** A store app: in your apps already (a check) or not yet (a plus). */
-  added?: boolean;
-  /** The App Store's own entry while its icon is on Home: there is nothing to add or open, so its button only says so. */
-  onHome?: boolean;
   /** "Update available", with a badge. */
   update?: string;
   /** Picked on Home (a drag over the ground): ringed. */
@@ -57,11 +53,9 @@ export interface AppsItem {
   choose?: () => void;
   /** Open in a tab: a dot under it in the dock. */
   running?: boolean;
-  /** One line under the name, in the App Store's list (AppList). */
+  /** One line under the name, in the list (AppList). */
   description?: string;
   open: () => void;
-  /** In the App Store's list: a press on the card shows the app's details, and its button opens it. */
-  details?: () => void;
   /** A press that may become a click: starts what opening takes (src/lib/opening.ts). */
   press?: () => void;
   /** The press ended without a click. */
@@ -110,20 +104,8 @@ function Tile({ a }: { a: Pick<AppsItem, "name" | "icon" | "appKey" | "folder" |
   );
 }
 
-/** What a screen reader hears after an app's name: its waiting update, or whether a store app is in your apps. */
-const note = (a: AppsItem) => (a.update ? "Update available" : a.added === undefined ? undefined : a.added ? "Added" : "Not added");
-
-/** A store app's mark: a check once it is in your apps, a plus until then. */
-function AddedMark({ added, size }: { added?: boolean; size: number }) {
-  if (added === undefined) return null;
-  return (
-    // A store app's mark: a check once it is in your apps, a plus until then. At the end of its list row; on its
-    // icon's corner in a grid.
-    <span className="added-mark flex-none inline-flex items-center justify-center w-7 h-7 text-muted-foreground [.home-grid_&]:absolute [.home-grid_&]:top-3 [.home-grid_&]:left-[calc(50%_+_var(--icon)_/_2_-_12px)] [.home-grid_&]:w-4.5 [.home-grid_&]:h-4.5 [.home-grid_&]:rounded-[50%] [.home-grid_&]:bg-background [.home-grid_&]:[box-shadow:0_0_0_1px_var(--tile-edge)] [.home-grid_&]:text-foreground" aria-hidden>
-      <Icon name={added ? "tick-02" : "add-01"} size={size} />
-    </span>
-  );
-}
+/** What a screen reader hears after an app's name: its waiting update. */
+const note = (a: AppsItem) => (a.update ? "Update available" : undefined);
 
 /**
  * A long press on a phone opens a menu, like a right-click: a touch held 500 ms without moving calls `open`, and the
@@ -260,7 +242,6 @@ export function AppGrid({ items, end = [], className = "", label = "Apps", drag:
             ) : (
               <>
                 <Tile a={a} />
-                <AddedMark added={a.added} size={12} />
                 {a.update && <span className="update-badge absolute top-0 left-[calc(50%_+_var(--icon,72px)_/_2_-_10px)] w-3.5 h-3.5 border-2 border-background rounded-[50%] bg-badge [.home-grid_&]:top-3" aria-hidden="true" title={`Update available: ${a.update}`} />}
                 {!dock && <span className={appLabel}>{a.name}</span>}
                 {a.status && <span className="status-badge absolute top-[calc(var(--icon)_-_13px)] py-px px-1.5 rounded-full bg-background [box-shadow:0_0_0_1px_var(--tile-edge)] text-foreground text-[length:11px] leading-[14px] font-book [.home-grid_&]:top-[calc(var(--icon)_+_3px)]">{a.status}</span>}
@@ -279,20 +260,15 @@ export function AppGrid({ items, end = [], className = "", label = "Apps", drag:
 }
 
 /**
- * Apps as cards, in the App Store, each drawn as a chat's Settings item is (SettingsCard.tsx) with a border for its
- * ground: the 36px icon, the name, one line under it, and a button: Open once it is added, Add until then. The card
- * itself shows the app's details where an item has them. Two columns where there is room. Home's own list is the same
- * rows in one card: the icon, the name over what the app is, and at the row's end its menu.
+ * Home's apps as rows in one card: the icon, the name over what the app is, and at the row's end its menu.
  */
 export function AppList({ items, label = "Apps" }: { items: AppsItem[]; label?: string }) {
   const longPress = useLongPress();
   return (
-    // The App Store's apps as cards, each as the chat's Settings item (.settings-card) with a border for its ground: a
-    // 36px icon, the name and one muted line, then Open or Add.
     <ul className={appList} aria-label={label}>
       {items.map((a) => (
         <li key={a.key} className={a.selected ? `${appRow} is-selected [.home-column_.app-list>&.app-row]:bg-[color-mix(in_srgb,var(--kit-blue)_14%,transparent)] [.home-column_&.app-row]:[box-shadow:inset_0_0_0_1px_color-mix(in_srgb,var(--kit-blue)_30%,transparent)] [&.app-row]:bg-selected` : appRow}>
-          <button type="button" className="app-row-open [.home-column_&]:[--icon:var(--row)] [.home-column_&]:gap-3 [.home-column_&]:py-1.5 [.home-column_&]:pr-2 [.home-column_&]:pl-1.5 [.home-column_&:focus-visible]:outline-none gap-3 py-2.5 pr-0 pl-2.5 rounded-[inherit] focus-visible:[outline-offset:0] focus-visible:rounded-[inherit] [--icon:36px] flex-1 min-w-0 h-auto flex items-center border-none [background:none] text-foreground [font-family:inherit] text-[length:inherit] [font-style:inherit] leading-[inherit] font-normal text-left cursor-pointer [-webkit-touch-callout:none] select-none focus-visible:[outline:2px_solid_var(--ring)]" aria-description={note(a)} aria-pressed={a.details ? Boolean(a.selected) : undefined} {...openHandlers(a.details ? { ...a, open: a.details } : a, longPress)}>
+          <button type="button" className="app-row-open [.home-column_&]:[--icon:var(--row)] [.home-column_&]:gap-3 [.home-column_&]:py-1.5 [.home-column_&]:pr-2 [.home-column_&]:pl-1.5 [.home-column_&:focus-visible]:outline-none gap-3 py-2.5 pr-0 pl-2.5 rounded-[inherit] focus-visible:[outline-offset:0] focus-visible:rounded-[inherit] [--icon:36px] flex-1 min-w-0 h-auto flex items-center border-none [background:none] text-foreground [font-family:inherit] text-[length:inherit] [font-style:inherit] leading-[inherit] font-normal text-left cursor-pointer [-webkit-touch-callout:none] select-none focus-visible:[outline:2px_solid_var(--ring)]" aria-description={note(a)} {...openHandlers(a, longPress)}>
             <span className="app-row-media flex-none inline-flex">
               <Tile a={a} />
             </span>
@@ -307,11 +283,6 @@ export function AppList({ items, label = "Apps" }: { items: AppsItem[]; label?: 
               )}
             </span>
           </button>
-          {a.added !== undefined && (
-            <button type="button" className="button inline-flex items-center justify-center gap-1.5 h-auto py-1.5 px-4 border-0 rounded-full text-ui leading-ui font-book flex-none min-h-8 whitespace-nowrap [transition:background-color_150ms_ease-in-out] [&:is(:hover,_[aria-expanded='true']):not(:disabled)]:bg-foreground bg-muted text-inherit [&:hover:not(:disabled)]:bg-muted [&:hover:not(:disabled)]:[box-shadow:inset_0_0_0_100vmax_var(--hover)] focus-visible:[outline:2px_solid_var(--fg)] focus-visible:outline-offset-2 motion-reduce:[transition:none]! secondary" disabled={a.onHome} aria-label={a.onHome ? `${a.name} is on Home` : `${a.added ? "Open" : "Add"} ${a.name}`} onClick={a.open}>
-              {a.onHome ? "On Home" : a.added ? "Open" : "Add"}
-            </button>
-          )}
           {/* Home's rows: what a right-click opens, for a finger and for who doesn't know to right-click. */}
           {a.menu && (
             // Home's rows' menu button, the shell's IconButton: shown while the row is pointed at or has the focus,
@@ -334,7 +305,7 @@ export function AppList({ items, label = "Apps" }: { items: AppsItem[]; label?: 
   );
 }
 
-/** Apps while they load: placeholders in the shape of the list's rows (the App Store), or of the grid's icons and names (Home). */
+/** Apps while they load: placeholders in the shape of the list's rows, or of the grid's icons and names. */
 export function AppsSkeleton({ view }: { view: "list" | "grid" }) {
   const widths = [72, 96, 64, 88, 80, 104];
   return view === "grid" ? (

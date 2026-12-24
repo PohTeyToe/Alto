@@ -33,7 +33,7 @@ export interface ListedApp {
 }
 /** The apps here. Undefined from an older shell, which says neither them nor what is on Home. */
 export const appsOf = (index: FileIndex) => (index as { apps?: ListedApp[] }).apps;
-/** Whether the person has the App Store (the shell's `store`, in no SDK type yet). */
+/** Whether the person has the store (the shell's `store`, in no SDK type yet). */
 export const hasStore = (index: FileIndex) => (index as { store?: true }).store === true;
 /** Whether Alto's New app dialog opens from here (the shell's `newApp`, in no SDK type yet): an older shell has no way to it. */
 export const makesApps = (index: FileIndex) => (index as { newApp?: true }).newApp === true;

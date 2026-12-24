@@ -29,6 +29,7 @@ import { dbcrReturn } from "./lib/dbcr";
 import "./tailwind.css";
 import { appMessage } from "./components/looks";
 import { DOCS } from "./name";
+import { STORE_PATH } from "./lib/tab-ids";
 
 // The dev server's shell says so in the browser's tab.
 if (import.meta.env.DEV) document.title += " dev";
@@ -120,6 +121,8 @@ function start() {
                 {/* Home. */}
                 <Route index element={<Dashboard />} />
                 {/* An open file, then the page its app is on (src/lib/app-url.ts). */}
+                {/* The App Store's tab, until Dec 24, 2026. */}
+                <Route path="apps/store" element={<Navigate to={STORE_PATH} replace />} />
                 <Route path="apps/:id/*" element={<AppRoute />} />
                 <Route path="a/:did/:id" element={<ShareOpen />} />
                 <Route path="a/:did" element={<ShareOpen />} />
@@ -130,6 +133,8 @@ function start() {
                 <Route path="agents/hosts/:host" element={<Agents />} />
                 {/* All the person's apps and files (src/pages/Library.tsx). Reserved, as "agents" is. */}
                 <Route path="library/at/:host/:folder?" element={<Library />} />
+                {/* The unpublished apps are in the store, for who may see them. */}
+                <Route path="library/unpublished" element={<Navigate to={STORE_PATH} replace />} />
                 <Route path="library/:tab?" element={<Library />} />
                 {/* The files the person deleted (src/pages/Trash.tsx). Reserved too. */}
                 <Route path="trash" element={<Trash />} />

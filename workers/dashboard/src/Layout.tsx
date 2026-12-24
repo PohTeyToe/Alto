@@ -40,7 +40,7 @@ import { currentPick, onPicks } from "./lib/picker";
 import { saveTab } from "./lib/drafts";
 import { SaveDraft } from "./components/SaveDraft";
 import { Said } from "./components/Said";
-import { isBuiltinId } from "./lib/tab-ids";
+import { STORE_ID, STORE_PATH, isBuiltinId } from "./lib/tab-ids";
 import { AppHost, activeAppId, markOpened } from "./pages/AppView";
 import { withParam } from "./lib/app-url";
 import { abandon, abandonOpenings, cancelPreload, hover, openAt, preload, unhover } from "./lib/opening";
@@ -144,6 +144,8 @@ export function Layout() {
   useEffect(() => {
     const open = (e: Event) => {
       const id = (e as CustomEvent<string>).detail;
+      // Browse opens the store by its id, as when it was a tab.
+      if (id === STORE_ID) return void navigate(STORE_PATH);
       const from = activeAppId(window.location.pathname);
       if (openFromApp(id, { wide: isWide(), from })) return void openTab(id);
       openAt({ id }, navigate);

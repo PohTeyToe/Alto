@@ -303,6 +303,12 @@ main {
 .ex-row .hs-iconbtn {
   pointer-events: auto;
 }
+/* A team app's row: its mark, then its button. */
+.ex-row-end {
+  display: flex;
+  align-items: center;
+  gap: var(--space-8);
+}
 /* Focus is the hover look, as everywhere in the design system. */
 .ex-row-open:is(:hover, :focus-visible) + .hs-row .hs-row-title {
   text-decoration: underline;
@@ -528,6 +534,25 @@ body {
 .ex-app dd a {
   color: inherit;
   text-underline-offset: 3px;
+}
+/* A tool a row: its name over what it does. */
+.ex-app-tools {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.ex-app-tools li {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: var(--space-10, 10px) 0;
+  border-top: 1px solid var(--line);
+  overflow-wrap: anywhere;
+}
+.ex-app-tools span {
+  color: var(--ink-muted);
+  font-size: 13px;
+  line-height: 20px;
 }
 /* An app's sheet: the dialog along the right edge, which slides in and out over the scrim. */
 .ex-sheet {

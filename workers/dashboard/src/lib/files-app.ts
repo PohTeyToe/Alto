@@ -40,7 +40,7 @@ export const BROWSE_ASKS_AGAIN = 10;
 /** The first build of Browse that knows which of the cloud's apps are still being asked, and which didn't answer (`filesComing`, `silentDids`). To an older one the cloud isn't in until all are. */
 export const BROWSE_PARTS = 52;
 
-/** What the key of an app in alto.files.all() begins with, before its id here. The App Store's is STORE_ID. */
+/** What the key of an app in alto.files.all() begins with, before its id here. The store's is STORE_ID. */
 const APP = "app:";
 /** What Browse's New › App opens (alto.files.openInApp()): the shell's New app dialog. `newApp` in alto.files.all() says this shell has it. */
 export const NEW_APP = "app:new";
@@ -72,7 +72,7 @@ const BROWSE_WAIT_MS = 400;
 /**
  * alto.files.all(): every file on every host and the hosts' folders, read-only (a draft's `location` says it is one); not
  * the file apps' own (the caller's, `self`, and the other's). With them, the apps here but the file apps, which of it all is
- * on Home, in the grid or the dock, what of it is a favorite, and whether the person has the App Store. `soFar`: what is known within a moment,
+ * on Home, in the grid or the dock, what of it is a favorite, and whether the person has the store (shown in Browse's Applications). `soFar`: what is known within a moment,
  * each host still being asked or out of reach marked. Browse's also names who is in the shared cloud files (cloudPeople);
  * until that is known `peopleComing` says so, and Browse lists again. The cloud's state stays its files' own: Browse keeps
  * what it had of a host still being asked, so a rename or a delete wouldn't show. So `parts` doesn't call the cloud loading
