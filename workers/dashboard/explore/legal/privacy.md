@@ -18,6 +18,8 @@ Alto is made by AgentbaseAI Inc., a Delaware company in San Francisco. This page
 
 **Your files.** What you and your apps put in files, their names and folders, attachments, and who you share them with.
 
+**Your Home.** Which apps, and which files and folders in Alto's cloud, are on it, with their names and where they stand, and how Home is shown. Files and folders on a host you run yourself are left out. When you remove something, we keep only a code that tells your other devices it is gone.
+
 **Connections and keys.** The credentials for what you connect: GitHub, an Atmosphere account, other servers, AI keys.
 
 **Agents.** Which files your agents may open, a log of what they do there and of what happens in those files, and your messages to them. If you run agents on your own computer through Alto, also that computer's name and folders, and the agent's full log, with your prompts and what its tools printed.
