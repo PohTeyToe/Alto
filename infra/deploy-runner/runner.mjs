@@ -427,9 +427,10 @@ async function checkRelease({ checkout, step, out }) {
 }
 
 /**
- * The live site's CLI releases, as JSON for site.mjs's ALTO_CLI_LIVE: read once a deploy, so the build's pack and the
- * checker's compare with the same ones. Just after a deploy the site still answers with the release before for some
- * seconds, and two reads would pack two different releases. One that can't be read is left out, for both.
+ * The live CLI releases, as JSON for site.mjs's ALTO_CLI_LIVE, the same for the build's pack and the checker's: what the
+ * site answers, or what this runner last put live (state.cli) when that is newer. Just after a deploy the site still
+ * answers with the release before for some seconds, and an unchanged CLI would be signed as a new release. The site's is
+ * the newer one when somebody deployed from elsewhere since. One that is in neither is left out.
  */
 async function liveCli() {
   const read = async (path) => {
@@ -440,8 +441,27 @@ async function liveCli() {
       return undefined;
     }
   };
+  const newest = (name, site) => {
+    const kept = state.cli?.[name];
+    if (!kept || site?.build >= kept.build) return site;
+    log(`the site answers with ${name}'s release ${site?.build ?? "(none)"}, older than ${kept.build}, which this runner put live: compared with that one`);
+    return kept;
+  };
   const [alto, appos] = await Promise.all([read("alto-cli.json?names=alto-cli"), read("appos-cli.json")]);
-  return JSON.stringify({ "alto-cli": alto, "appos-cli": appos });
+  return JSON.stringify({ "alto-cli": newest("alto-cli", alto), "appos-cli": newest("appos-cli", appos) });
+}
+
+/** The CLI releases a deploy just put live, from what it deployed: the signed ones. */
+function deployedCli() {
+  const read = (name) => {
+    try {
+      const release = JSON.parse(plainFile(join(TREES.deployer.work, "run", "cli", `${name}.json`)).toString());
+      return release.signature && Number.isInteger(release.build) ? release : undefined;
+    } catch {
+      return undefined;
+    }
+  };
+  return { "alto-cli": read("alto-cli"), "appos-cli": read("appos-cli") };
 }
 
 async function deploy(reasons) {
@@ -608,7 +628,7 @@ async function deploy(reasons) {
       return;
     }
 
-    state = { ...state, deployed: sha, failed: undefined };
+    state = { ...state, deployed: sha, failed: undefined, cli: deployedCli() };
     saveState(state);
     const liveAt = Date.now();
     // The push of this sha, when its event came: GitHub's pushed_at is whole seconds, so push to live is ±1 s.
