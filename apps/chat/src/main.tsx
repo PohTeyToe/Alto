@@ -165,7 +165,17 @@ function Chats({ state, commands, connection, canEdit, worker }: { state: State;
   });
   const save = async (chat: string, message: Message) => {
     const { rev } = await commands.write(chat, message);
-    setHeld((all) => (all[chat] ? { ...all, [chat]: { ...all[chat], rev: Math.max(rev, all[chat].rev) } } : all));
+    // Up to date still only if this was the one change since: with another's in between, it is read again.
+    setHeld((all) => (all[chat]?.rev === rev - 1 ? { ...all, [chat]: { ...all[chat], rev } } : all));
+  };
+  /** Everything said in `chat` as the file has it, read again unless this page has it: nothing is asked on a part of it. */
+  const whole = async (chat: string): Promise<Message[]> => {
+    const have = now.current.held[chat];
+    const rev = now.current.state.chats.find((c) => c.id === chat)?.rev;
+    if (have && !have.failed && have.rev >= (rev ?? 0)) return have.messages;
+    const messages = await readAll(worker, chat);
+    setHeld((all) => ({ ...all, [chat]: { messages, rev: rev ?? 0 } }));
+    return messages;
   };
 
   /** Asks the model about `messages`, and keeps what it answers under `id`. */
@@ -180,7 +190,7 @@ function Chats({ state, commands, connection, canEdit, worker }: { state: State;
     const message = (extra: Partial<Answer>): Answer => ({ id, from: "assistant", parts: progress.parts, ...(progress.model && !sameModel(model, progress.model) && { model: progress.model }), ...extra });
     // One write at a time, the newest last; a failed one is made up for by the next, and the last one says so.
     let writing: Promise<unknown> = Promise.resolve();
-    const write = (extra: Partial<Answer>) => (writing = writing.then(() => save(chat, message(extra))));
+    const write = (extra: Partial<Answer>) => (writing = writing.catch(() => {}).then(() => save(chat, message(extra))));
     show();
     // Held as long as this page is there and answers, so another one here knows.
     let done = () => {};
@@ -221,7 +231,13 @@ function Chats({ state, commands, connection, canEdit, worker }: { state: State;
   async function ask(text: string, files: Attached[]): Promise<boolean> {
     const chat = !fresh && open ? open : newId();
     const message: Message = { id: newId(), from: "person", text, ...(files.length && { files }) };
-    const messages = [...(held[chat]?.messages ?? []), message];
+    let messages: Message[];
+    try {
+      messages = fresh ? [message] : [...(await whole(chat)), message];
+    } catch (e) {
+      setToasts([{ id: Date.now(), text: `Not sent: what was said before can't be read now. ${errorText(e)}`, problem: true }]);
+      return false;
+    }
     put(chat, message);
     go(chat);
     try {
@@ -240,8 +256,9 @@ function Chats({ state, commands, connection, canEdit, worker }: { state: State;
     return true;
   }
   /** The last answer again, in its place; or one where a page closed before there was any. */
-  const retry = () => {
-    const all = shown!.messages;
+  const retry = async () => {
+    const all = await whole(open!).catch(problem);
+    if (!all?.length) return;
     const last = all[all.length - 1]!;
     const before = last.from === "assistant" ? all.slice(0, -1) : all;
     if (last.from === "assistant") setHeld((h) => ({ ...h, [open!]: { ...h[open!]!, messages: before } }));
@@ -314,7 +331,7 @@ function Chats({ state, commands, connection, canEdit, worker }: { state: State;
               running={running}
               at={head?.at ?? Date.now()}
               canEdit={canEdit}
-              onRetry={retry}
+              onRetry={() => void retry()}
               onReload={() => (setHeld((all) => ({ ...all, [open!]: { ...all[open!]!, rev: -1, failed: undefined } })), setAgain((n) => n + 1))}
             />
           )}
