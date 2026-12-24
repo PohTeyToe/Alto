@@ -19,7 +19,7 @@ apps/ios/run.sh http://localhost:10031   # the same on a local Alto (pnpm dev, p
 - **Sign-in** (`SignIn.swift`) is in the system's browser sheet, not the web view. It is the hand-off an Alto on the Home
   Screen uses (`workers/dashboard/handoff.ts`): copy the code the sheet shows, close it, and paste the code in the app.
   The code can't come back by `alto://`: another app could start a hand-off and catch it.
-- **Links.** `alto://<path>` opens that page of Alto. Links to other sites open in a Safari sheet over the app.
+- **Links.** `alto://<path>` opens that page of Alto, if it is one `Origin.opens` lists: any app can send a link, and it opens signed in. Links to other sites open in a Safari sheet over the app.
 - **Files.** Pickers are the system's. A file an app hands over (a link with `download`) opens the share sheet, with Save to
   Files (`Downloads.swift`). A `.wbn` opened from Files, Mail or AirDrop runs, as one opened with Alto installed on a computer.
 - **Coming back.** The page comes back where it was when iOS ended the app, or the page's process, in the background. With

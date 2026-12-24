@@ -27,7 +27,6 @@ struct FileView: View {
       .navigationTitle(file.name)
       .navigationBarTitleDisplayMode(.inline)
       .toolbar(.hidden, for: .tabBar)
-      .sheet(item: $page.saved) { ShareSheet(url: $0.url) }
       .onAppear { page.open(file) }
       .onDisappear { page.close() }
   }
@@ -39,21 +38,12 @@ private struct WebPage: UIViewRepresentable {
   func updateUIView(_ view: WKWebView, context: Context) {}
 }
 
-private struct ShareSheet: UIViewControllerRepresentable {
-  let url: URL
-  func makeUIViewController(context: Context) -> UIActivityViewController { UIActivityViewController(activityItems: [url], applicationActivities: nil) }
-  func updateUIViewController(_ controller: UIActivityViewController, context: Context) {}
-}
-
 @Observable
-final class FilePage: NSObject, WKNavigationDelegate, WKUIDelegate, WKDownloadDelegate {
+final class FilePage: NSObject, WKNavigationDelegate, WKUIDelegate {
   enum State: Equatable { case loading, shown, failed(offline: Bool, message: String) }
-  struct Saved: Identifiable { let url: URL; var id: URL { url } }
 
   private(set) var state = State.loading
-  /// A file an app handed the person, to keep or send on.
-  var saved: Saved?
-  @ObservationIgnored private var downloads: [ObjectIdentifier: URL] = [:]
+  @ObservationIgnored private lazy var downloads = Downloads { [weak self] in self?.view.window }
   @ObservationIgnored private var opened: OpenFile?
   @ObservationIgnored private var shares = false
 
@@ -125,18 +115,6 @@ final class FilePage: NSObject, WKNavigationDelegate, WKUIDelegate, WKDownloadDe
     return nil
   }
 
-  func webView(_ view: WKWebView, navigationAction: WKNavigationAction, didBecome download: WKDownload) { download.delegate = self }
-  func webView(_ view: WKWebView, navigationResponse: WKNavigationResponse, didBecome download: WKDownload) { download.delegate = self }
-
-  func download(_ download: WKDownload, decideDestinationUsing response: URLResponse, suggestedFilename: String) async -> URL? {
-    let folder = URL.temporaryDirectory.appending(path: UUID().uuidString)
-    try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
-    let url = folder.appending(path: suggestedFilename)
-    downloads[ObjectIdentifier(download)] = url
-    return url
-  }
-
-  func downloadDidFinish(_ download: WKDownload) {
-    if let url = downloads.removeValue(forKey: ObjectIdentifier(download)) { saved = Saved(url: url) }
-  }
+  func webView(_ view: WKWebView, navigationAction: WKNavigationAction, didBecome download: WKDownload) { download.delegate = downloads }
+  func webView(_ view: WKWebView, navigationResponse: WKNavigationResponse, didBecome download: WKDownload) { download.delegate = downloads }
 }

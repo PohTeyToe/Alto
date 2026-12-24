@@ -9,10 +9,12 @@ final class ShellViewController: UIViewController {
   private var cover: LaunchCover? = LaunchCover()
   private lazy var offline = OfflineView { [weak self] in self?.retry() }
   private lazy var signIn = SignIn { [weak self] in self?.view.window }
-  private lazy var downloads = Downloads { [weak self] in self?.top }
+  private lazy var downloads = Downloads { [weak self] in self?.view.window }
   private let network = NWPathMonitor()
   private var watched: [NSKeyValueObservation] = []
 
+  /// An incoming link is about to load: the web view asks about it next (decidePolicyFor).
+  private var linking = false
   /// The page that didn't load, tried again when there is a connection.
   private var failed: URL?
   /// The page's process ended in the background: loaded again when the app is in front.
@@ -112,12 +114,6 @@ final class ShellViewController: UIViewController {
     return white < 0.5 ? .lightContent : .darkContent
   }
 
-  private var top: UIViewController {
-    var top: UIViewController = self
-    while let next = top.presentedViewController, !next.isBeingDismissed { top = next }
-    return top
-  }
-
   // MARK: Coming and going
 
   func stateToRestore() -> NSUserActivity? {
@@ -148,7 +144,9 @@ final class ShellViewController: UIViewController {
 
   func openLink(_ url: URL) {
     guard let page = Origin.page(for: url) else { return }
-    top.dismiss(animated: true)
+    topmost.dismiss(animated: true)
+    web.stopLoading()
+    linking = true
     web.load(URLRequest(url: page))
   }
 
@@ -177,12 +175,12 @@ final class ShellViewController: UIViewController {
   private func tell(_ title: String, _ message: String) {
     let alert = UIAlertController(title: title, message: message, preferredStyle: .alert)
     alert.addAction(UIAlertAction(title: "OK", style: .default))
-    top.present(alert, animated: true)
+    topmost.present(alert, animated: true)
   }
 
   private func openOutside(_ url: URL) {
     if url.scheme == "https" || url.scheme == "http" {
-      top.present(SFSafariViewController(url: url), animated: true)
+      topmost.present(SFSafariViewController(url: url), animated: true)
     } else if ["mailto", "tel", "sms", "facetime", "maps"].contains(url.scheme) {
       UIApplication.shared.open(url)
     }
@@ -199,6 +197,11 @@ extension ShellViewController: WKNavigationDelegate {
     if let frame = action.targetFrame, !frame.isMainFrame { return .allow }
     // A new window: createWebViewWith answers.
     guard action.targetFrame != nil else { return .allow }
+    // The address as WebKit reads it, which is the one it loads.
+    if linking {
+      linking = false
+      if !Origin.opens(url) { return .cancel }
+    }
     if Origin.owns(url), url.path() == "/api/auth/handoff/here" {
       // "Sign in here instead": accounts' page can't load in this web view.
       tell("Alto signs in with Safari here", "Tap Open Safari.")
@@ -296,7 +299,7 @@ extension ShellViewController: WKUIDelegate {
       let alert = UIAlertController(title: nil, message: message, preferredStyle: .alert)
       if cancel { alert.addAction(UIAlertAction(title: "Cancel", style: .cancel) { _ in answer.resume(returning: false) }) }
       alert.addAction(UIAlertAction(title: "OK", style: .default) { _ in answer.resume(returning: true) })
-      top.present(alert, animated: true)
+      topmost.present(alert, animated: true)
     }
   }
 }

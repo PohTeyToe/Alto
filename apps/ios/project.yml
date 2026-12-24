@@ -14,14 +14,14 @@ targets:
   Alto:
     type: application
     platform: iOS
-    sources: [Alto]
+    sources: [Alto, Shared]
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.alto-os.ios
         TARGETED_DEVICE_FAMILY: "1"
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
       configs:
-        # A debug build also runs a local Alto (run.sh --local).
+        # A debug build also runs a local Alto (run.sh http://localhost:10031).
         Debug: { ALTO_DEV_DOMAIN: localhost }
         Release: { ALTO_DEV_DOMAIN: alto-os.com }
     info:

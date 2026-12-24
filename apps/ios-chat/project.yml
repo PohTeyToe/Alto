@@ -19,7 +19,7 @@ targets:
   AltoChat:
     type: application
     platform: iOS
-    sources: [App]
+    sources: [App, ../ios/Shared]
     configFiles:
       Debug: App/Signing.xcconfig
       Release: App/Signing.xcconfig
