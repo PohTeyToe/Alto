@@ -240,10 +240,10 @@ The LiveWorker, whole (the manifest has `"apis": ["agents"]`, `"mcp": true` and
 
 ```ts
 import { DurableObject } from "cloudflare:workers";
-import { fileEvents, statewireFile, type AltoClaims, type FileEvents } from "@alto-os/sdk/statewire";
+import { canWrite, fileEvents, statewireFile, type AltoClaims, type FileEvents } from "@alto-os/sdk/statewire";
 import { resource } from "@assistant-ui/tap";
 import { useEffect } from "react";
-import { StatewireReject, useStatewireCommands, useStatewireState } from "statewire/host";
+import { StatewireReject, useStatewireCommands, useStatewireState, type StatewireHost } from "statewire/host";
 import { tool, useMcpEvent, useMcpServer } from "statewire/mcp";
 
 type Answer = { verdict: "pass" | "fail"; notes?: string };
@@ -259,12 +259,18 @@ const ReviewsHost = resource(({ kv, events }: { kv: Kv; events: FileEvents }) =>
     kv.put("asked", asked);
     state.asked = asked;
   };
+  /** Somebody who may only view the file changes nothing in it. */
+  const mayWrite = (ctx: StatewireHost.Ctx) => {
+    if (!canWrite(ctx)) throw new StatewireReject("Only the file's owner and editors ask for reviews and answer them.", { code: "forbidden" });
+  };
   const commands = useStatewireCommands({
     /** The page started this session for a review. */
     asked(session: string) {
+      mayWrite(this);
       keep({ [session]: null, ...kept() });
     },
     report(answer: Answer) {
+      mayWrite(this);
       const session = sessionOf(this.caller);
       const asked = kept();
       if (!session || asked[session] === undefined) throw new StatewireReject("Nobody asked this session for a review.");
