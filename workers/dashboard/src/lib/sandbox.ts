@@ -505,7 +505,7 @@ async function cloudRequest(
       return {};
     }
     case "alto:set-title": {
-      // The app names the file it runs, as a document names itself.
+      // The app names the file it runs, as a document names itself (alto.setTitle, whose comment in the SDK says when).
       let title = typeof msg.title === "string" ? msg.title.replace(/\s+/g, " ").trim().slice(0, 120) : "";
       // Someone else's file goes by its owner's name for it.
       if (!liveFile || !title || (await getLiveFile(liveFile.id))?.theirs) return {};

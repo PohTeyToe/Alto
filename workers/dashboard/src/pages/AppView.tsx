@@ -21,7 +21,8 @@ import { launch, launchLinks, openSettings, sandboxOrigin, type AccessProblem, t
 import { primeSalt, runsOn } from "../lib/origins";
 import { focusFrame } from "../lib/frame-focus";
 import { APPS, LIVE_FILES, META, transaction } from "../lib/db";
-import { hasFile, loadAccount, ownCloudTree, useAccount, type Account } from "../lib/cloud";
+import { loadAccount, useAccount, type Account } from "../lib/cloud";
+import { followEntry } from "../lib/drive-entry";
 import { signIn } from "../lib/sign-in";
 import { CLOUD, parseLiveWorkerId } from "../lib/live-workers/model";
 import {
@@ -845,32 +846,36 @@ function AppPane({ id, active, side, behind }: PaneProps) {
   // app's, by that update's name and icon.
   const shown = app ?? installed;
   const verified = identity ?? shown?.sandbox?.identity;
-  // A cloud file's tab shows its own address (src/lib/file-addresses.ts), once the cloud names it.
+  // A cloud file's tab shows its own name and address (src/lib/file-addresses.ts), once the cloud says them.
   const actor = liveFile?.actor;
   const extension = shown?.extension;
   useEffect(() => {
     if (!actor || parseLiveWorkerId(actor)?.host !== CLOUD) return;
-    let dead = false;
-    const before = getLiveFile(id);
-    void ownCloudTree(hasFile(actor)).then(({ files }) => {
-      const file = files.find((f) => f.id === actor);
-      // A file goes by its owner's name for it, now and after they rename it anywhere, in its tab and wherever else it shows.
-      // One of the person's own that was named here since the listing was asked for keeps that newer name.
-      if (file?.title)
-        void Promise.all([getLiveFile(id), before]).then(([g, was]) => {
-          const theirs = file.role !== "owner";
-          const title = theirs || !g?.title || g.title === was?.title ? file.title : g.title;
-          if (g && (g.title !== title || !!g.theirs !== theirs)) void updateLiveFile(id, { title, theirs });
-        });
-      const path = file?.path;
-      if (dead || !path) return;
-      const shownPath = extension && !path.toLowerCase().endsWith(`.${extension.toLowerCase()}`) ? `${path}.${extension}` : path;
-      setFileAddress(id, { path, shown: shownPath });
-      showInUrl(id, at.current, navigateNow.current, { push: false, state: atState.current });
+    /** Its name when last read: only another one than that is news. */
+    let last: string | undefined;
+    const entry = followEntry(actor, () => {
+      const before = getLiveFile(id);
+      return (file) => {
+        if (!file) return;
+        const { title: name, path } = file;
+        // A file goes by its owner's name for it, now and after they rename it anywhere, in its tab and wherever else it shows.
+        // One of the person's own that was named here since the listing was asked for keeps that newer name.
+        if (name) {
+          const news = name !== last;
+          last = name;
+          void Promise.all([getLiveFile(id), before]).then(([g, was]) => {
+            const theirs = file.role !== "owner";
+            const title = theirs || !g?.title || (news && g.title === was?.title) ? name : g.title;
+            if (g && (g.title !== title || !!g.theirs !== theirs)) void updateLiveFile(id, { title, theirs });
+          });
+        }
+        if (!path) return;
+        const shownPath = extension && !path.toLowerCase().endsWith(`.${extension.toLowerCase()}`) ? `${path}.${extension}` : path;
+        setFileAddress(id, { path, shown: shownPath });
+        showInUrl(id, at.current, navigateNow.current, { push: false, state: atState.current });
+      };
     });
-    return () => {
-      dead = true;
-    };
+    return entry.stop;
   }, [id, actor, extension]);
   useEffect(() => {
     if (!shown) return;

@@ -2331,7 +2331,10 @@ export const alto = {
     if (removedSeen?.length) void deliverRemoved([fn], removedSeen);
     else void getHello().catch(() => {});
   },
-  /** Names the file this frame runs, as Home and the tab show it. */
+  /**
+   * Names the file this frame runs, as Home and the tab show it. A name the person gave the file stands, and so does the
+   * owner's on a file shared with them: the call succeeds, and changes nothing they see.
+   */
   async setTitle(title: string): Promise<void> {
     await ask("alto:set-title", { title });
   },
