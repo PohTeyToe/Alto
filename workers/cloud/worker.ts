@@ -592,7 +592,7 @@ const HOME = "home";
 export class Drive extends DurableObject<Env> {
   #tree = new Tree(this.ctx.storage.sql);
   #home = new HomeRecords(this.ctx.storage.sql);
-  home(device: string, since: number, writes: HomeWrite[], expect: number | undefined, marks: boolean): HomeAnswer {
+  async home(device: string, since: number, writes: HomeWrite[], expect: number | undefined, marks: boolean): Promise<HomeAnswer> {
     const was = this.#home.rev();
     const answer = this.#home.sync(device, since, writes, expect, marks);
     if (answer.rev !== was) {
@@ -603,12 +603,23 @@ export class Drive extends DurableObject<Env> {
           // Closing: it reads when it is back.
         }
       }
+      await this.#forgetLater();
     }
     return answer;
   }
   /** What their Home keeps that it shouldn't (home-layout.ts strays), once this is awake and so has cleared what it had. */
-  homeStrays(): number {
+  async homeStrays(): Promise<number> {
+    await this.#forgetLater();
     return this.#home.strays();
+  }
+  /** The marks of icons removed from Home go when their time is over (home-layout.ts MARK_MS). */
+  async #forgetLater(): Promise<void> {
+    const at = this.#home.forgetAt();
+    if (at !== undefined && (await this.ctx.storage.getAlarm()) === null) await this.ctx.storage.setAlarm(at);
+  }
+  async alarm(): Promise<void> {
+    this.#home.forget(Date.now());
+    await this.#forgetLater();
   }
   /** GET /home/watch (shell-entry.ts, for the person alone): the socket only listens; a ping is answered without waking this. */
   async fetch(request: Request): Promise<Response> {

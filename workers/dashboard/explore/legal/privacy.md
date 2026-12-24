@@ -100,6 +100,7 @@ We are in the United States, and so is our sign-in database. Files in Alto's clo
 - **Files, connections and settings:** until you delete them or your account.
 - **Files in Trash:** 30 days, then they are deleted. You can also delete them at once.
 - **Files without an owner:** deleted after 90 days without anyone opening them.
+- **The code for something you removed from Home:** 90 days, with the time you removed it.
 - **Agent sessions:** until 30 days after they end, in Trash. You can also delete them at once.
 - **Server logs:** up to 7 days.
 - **Error reports:** as long as they help us fix or recognize a problem. There is no fixed date.

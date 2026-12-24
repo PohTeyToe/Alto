@@ -194,6 +194,7 @@ interface Answer {
   records: { k: string; v: unknown }[];
   moved?: true;
   refused?: string[];
+  whole?: true;
   marks?: true;
 }
 class Refused extends Error {}
@@ -310,16 +311,25 @@ async function sync(user: string, pull: number): Promise<void> {
       const sent = new Map(writes.map((w) => [w.k, w.at]));
       if (!sent.has("joined") && answer.records.some((r) => r.k === "joined" && JSON.stringify(r.v) !== JSON.stringify(now.records.joined))) await keepEarlier(tx, user, await local(tx, now));
       const home = await local(tx, now);
+      const records = unmarked(answer.records, now.records, home);
+      if (answer.whole) {
+        // Away longer than the account knows what was removed: what it doesn't have is gone, but for what the person put on Home here since.
+        const there = new Set(records.map((r) => r.k));
+        for (const k of Object.keys(now.records)) {
+          if (!k.startsWith("s|") || isHere(iconOf(k)) || there.has(k) || now.pending[k] !== undefined || now.records[k] === "gone") continue;
+          records.push({ k, v: "gone" });
+          for (const of of ["p", "a"]) delete now.pending[`${of}|${iconOf(k)}`];
+        }
+      }
       for (const k of answer.refused ?? []) refused.add(k);
-      for (const { k, v } of unmarked(answer.records, now.records, home)) {
-        if (refused.has(k)) continue;
-        if (now.pending[k] !== undefined && now.pending[k] !== sent.get(k)) continue;
+      for (const { k, v } of records) {
+        if (now.pending[k] !== undefined && (answer.whole || now.pending[k] !== sent.get(k))) continue;
         if (k.startsWith("s|") && v === "gone" && now.records[k] !== "gone") for (const twin of twins(home, iconOf(k))) now.records[`s|${twin}`] = "off";
         now.records[k] = v;
       }
-      for (const [k, at] of sent) if (now.pending[k] === at && !refused.has(k)) delete now.pending[k];
+      if (!answer.whole) for (const [k, at] of sent) if (now.pending[k] === at && !refused.has(k)) delete now.pending[k];
       if (refused.size) now.full ??= { since: Date.now() };
-      else if (writes.length) delete now.full;
+      else if (writes.length && !answer.whole) delete now.full;
       now.rev = answer.rev;
       if (answer.marks) now.marks = true;
       now.offset = offset;
