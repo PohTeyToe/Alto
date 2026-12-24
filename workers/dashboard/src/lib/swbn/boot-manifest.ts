@@ -71,14 +71,18 @@ function liveParts(html: string): { at: number; text: string }[] {
 }
 const liveHtml = (html: string) => liveParts(html).map((p) => p.text).join("");
 
-/** `html` with `added` right after its `<head>`, the one a browser reads (not one in a comment), or before all of it when it has none. */
-export function inHead(html: string, added: string): string {
+/** A page's doctype, with what may stand before it: anything else there, a tag above all, puts the page in quirks mode. */
+const DOCTYPE = /^(?:\s|<\?[^>]*>)*<!doctype[^>]*>/i;
+
+/** `html` with `added` right after its `<head>`, the one a browser reads (not one in a comment), or, with none or `atStart`, ahead of all but its doctype. */
+export function inHead(html: string, added: string, atStart = false): string {
   const parts = liveParts(html);
-  const head = openingTags(parts.map((p) => p.text).join(""), "head").next().value;
-  if (!head) return added + html;
-  // Where the tag ends in the live text, then in the page.
-  let left: number = head.end;
-  const part = parts.find((p) => left <= p.text.length || void (left -= p.text.length))!;
+  const live = parts.map((p) => p.text).join("");
+  const head = atStart ? undefined : openingTags(live, "head").next().value;
+  // Where that ends in the live text, then in the page.
+  let left = head?.end ?? DOCTYPE.exec(live)?.[0].length;
+  if (left === undefined) return added + html;
+  const part = parts.find((p) => left! <= p.text.length || void (left! -= p.text.length))!;
   return html.slice(0, part.at + left) + added + html.slice(part.at + left);
 }
 
@@ -107,11 +111,11 @@ export function manifestPath(html: string, primary: string): string | undefined 
   return undefined;
 }
 
-/** `html` with a link to the manifest at `path` where manifestPath finds it: in its head, or before all of it when the page has another link ahead of that. */
+/** `html` with a link to the manifest at `path` where manifestPath finds it: in its head, or at its start when the page has another link ahead of that. */
 export function linkManifest(html: string, path: string): string {
   const link = `<link rel="manifest" href="${path}">`;
   const linked = inHead(html, link);
-  return manifestPath(linked, "/") === path ? linked : link + html;
+  return manifestPath(linked, "/") === path ? linked : inHead(html, link, true);
 }
 
 /**
