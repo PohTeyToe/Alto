@@ -13,7 +13,7 @@ import { fileName as shownFile, shownName } from "./shown-name";
 import { accountResource, decisionPut, type Clicked, signedIn } from "./account-resource";
 import { refusalOf } from "./cloud-refusal";
 import { type ProviderCapability } from "./permissions";
-import { parseCustomUrl, type ConnectionAnswer, type ConnectionInfo } from "../../../cloud/connections";
+import { parseCustomUrl, readAnswer, type ConnectionAnswer, type ConnectionInfo } from "../../../cloud/connections";
 import { type ConnectionsInfo } from "./swbn/manifest";
 
 
@@ -129,7 +129,12 @@ export function takePolicy(provider: ProviderCapability, did: string, policy: Co
 /** One call of an app frame's through connection `id`, made by the cloud as the user. Throws ConnectionError when Alto won't make it. */
 export async function connectionCall(did: string, declared: ConnectionsInfo | undefined, id: string, request: unknown): Promise<ConnectionAnswer> {
   if (!(await signedIn())) throw new ConnectionError("not-connected", "Sign in to Alto first.");
-  return post<ConnectionAnswer>("/call", { app: did, declared: declared ?? {}, id, request });
+  const res = await call("/call", { method: "POST", body: JSON.stringify({ app: did, declared: declared ?? {}, id, request }) });
+  if (!res.ok) throw await failure(res);
+  const method = (request as { method?: unknown } | null | undefined)?.method;
+  const r = readAnswer(await res.text(), typeof method === "string" ? method : undefined);
+  if ("refused" in r) throw new ConnectionError(r.refused, r.message);
+  return r.ok;
 }
 
 /** The connections an app's page may use now. */

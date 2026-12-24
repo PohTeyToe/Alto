@@ -262,33 +262,89 @@ export async function answerOf(method: string, res: Response, keep: (name: strin
 }
 
 /**
- * The answer as the app gets it: its body read as text, refused past MAX_ANSWER ("too-large", in a provider's words or
- * a custom connection's). One cut off partway is noAnswer.
+ * An answer's body as text, a piece at a time: next() is undefined at its end, and throws a Refusal past MAX_ANSWER
+ * ("too-large", in a provider's words or a custom connection's) and when the body is cut off (noAnswer).
  */
+function textOf(answer: StreamedAnswer | ConnectionAnswer, refusals: Record<RefusalCode, string>) {
+  // A string: an account still on the version before bodies were passed on, for the minutes after a deploy.
+  let whole = typeof answer.body === "string" ? answer.body : "";
+  const reader = typeof answer.body === "string" ? undefined : answer.body?.getReader();
+  const decoder = new TextDecoder();
+  let size = 0;
+  let ended = !reader;
+  const cancel = async () => void (await reader?.cancel().catch(() => {}));
+  return {
+    cancel,
+    async next(): Promise<string | undefined> {
+      while (!ended) {
+        const { done, value } = await reader!.read().catch(() => {
+          throw noAnswer("method" in answer ? answer.method : undefined);
+        });
+        ended = done;
+        size += value?.byteLength ?? 0;
+        if (size > MAX_ANSWER) {
+          await cancel();
+          throw new Refusal("too-large", refusals["too-large"]);
+        }
+        const piece = decoder.decode(value, { stream: !done });
+        if (piece) return piece;
+      }
+      const rest = whole;
+      whole = "";
+      return rest || undefined;
+    },
+  };
+}
+
+/** The answer as the app gets it, its body read whole (textOf). */
 export async function textAnswer(r: StreamedResult | ConnectionResult, refusals: Record<RefusalCode, string> = CUSTOM_REFUSALS): Promise<ConnectionResult> {
   if ("refused" in r) return r;
-  const { status, headers, body } = r.ok;
-  // A string: an account still on the version before bodies were passed on, for the minutes after a deploy.
-  if (typeof body === "string") return { ok: { status, headers, body } };
-  const reader = body?.getReader();
-  const decoder = new TextDecoder();
-  let text = "";
-  let size = 0;
+  const pieces = textOf(r.ok, refusals);
+  let body = "";
   try {
-    while (reader) {
-      const { done, value } = await reader.read();
-      if (done) break;
-      size += value.byteLength;
-      if (size > MAX_ANSWER) {
-        await reader.cancel().catch(() => {});
-        return { refused: "too-large", message: refusals["too-large"] };
-      }
-      text += decoder.decode(value, { stream: true });
-    }
-  } catch {
-    return asRefused(noAnswer("method" in r.ok ? r.ok.method : undefined));
+    for (let piece; (piece = await pieces.next()) !== undefined; ) body += piece;
+  } catch (e) {
+    return asRefused(e);
   }
-  return { ok: { status, headers, body: text + decoder.decode() } };
+  return { ok: { status: r.ok.status, headers: r.ok.headers, body } };
+}
+
+/**
+ * A ConnectionAnswer as JSON, written as its body arrives, for a page: the entry it goes through serves many people from
+ * one memory, so it collects none. A refusal that comes once the JSON has begun (too large, cut off) ends it there,
+ * unfinished, and follows on a line of its own ({ refused, message }): no line end occurs inside JSON.stringify's
+ * strings, and a page that doesn't look for it fails to parse, so half an answer never passes for a whole one.
+ * readAnswer reads it. `late` hears of such a refusal.
+ */
+export function jsonAnswer(answer: StreamedAnswer | ConnectionAnswer, refusals: Record<RefusalCode, string> = CUSTOM_REFUSALS, late?: (code: RefusalCode) => void): ReadableStream<Uint8Array> {
+  const pieces = textOf(answer, refusals);
+  const utf8 = new TextEncoder();
+  return new ReadableStream<Uint8Array>({
+    start: (c) => c.enqueue(utf8.encode(`${JSON.stringify({ status: answer.status, headers: answer.headers }).slice(0, -1)},"body":"`)),
+    async pull(c) {
+      try {
+        const piece = await pieces.next();
+        c.enqueue(utf8.encode(piece === undefined ? '"}' : JSON.stringify(piece).slice(1, -1)));
+        if (piece === undefined) c.close();
+      } catch (e) {
+        const r = asRefused(e);
+        late?.(r.refused);
+        c.enqueue(utf8.encode(`\n${JSON.stringify(r)}`));
+        c.close();
+      }
+    },
+    cancel: pieces.cancel,
+  });
+}
+
+/** What jsonAnswer wrote for a `method` call: the answer, or the refusal it ended in. */
+export function readAnswer(text: string, method: string | undefined): ConnectionResult {
+  const end = text.indexOf("\n");
+  try {
+    return end < 0 ? { ok: JSON.parse(text) as ConnectionAnswer } : (JSON.parse(text.slice(end)) as { refused: RefusalCode; message: string });
+  } catch {
+    return asRefused(noAnswer(method));
+  }
 }
 
 /** OAuth tokens as Alto keeps them (sealed in the person's account). */

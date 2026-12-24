@@ -26,7 +26,7 @@ import { mintCall, mintDeploy, mintPublic, mintSign, mintSignParts, mintSignSecr
 import { MAX_DEPLOY_BYTES, MintError, parseMintPath } from "./mint-core";
 import { aiKeysSecret, isAiKey } from "./ai-keys";
 import { membersOnly, parseConnectionPolicy, type CustomInput } from "./connections-account";
-import { CUSTOM_ID, textAnswer, type ConnectionPolicy, type ConnectionsSummary, type CustomSummary, type RefusalCode } from "./connections";
+import { CUSTOM_ID, jsonAnswer, type ConnectionPolicy, type ConnectionResult, type ConnectionsSummary, type CustomSummary, type RefusalCode, type StreamedResult } from "./connections";
 import { providerOf } from "./providers";
 import { parseConnections } from "../dashboard/src/lib/swbn/manifest";
 import { type AiDecision, type AiSummary, type SpendLimit } from "../dashboard/src/lib/ai-spend";
@@ -43,7 +43,7 @@ import { TOKEN_LIFETIME_S, importSigningKey, isJkt, mintAppToken, type SigningKe
 import { closeBroker, cloudDbatStore, mintFor, openBroker, type MintResult, type Requester } from "./dbat";
 import type { By } from "./decided";
 import { isOldStore, type AppPerson } from "./people";
-import { fail, json } from "./answers";
+import { NO_STORE, fail, json } from "./answers";
 import { RECOVERY_LOG_PAGE } from "./recovery-log-page";
 import { agentsRoute } from "./agent-sessions-routes";
 import { agentbaseHostRoute, registerHost } from "./agentbase";
@@ -414,9 +414,14 @@ async function connectionsRoute(request: Request, path: string, user: string, en
       const { app, declared, id, request: call } = await body();
       if (typeof app !== "string" || !parseDid(app)) return fail("bad-did", "Name the app by its DID.", 400);
       const provider = typeof id === "string" ? providerOf(id) : undefined;
-      const r = await textAnswer(await account.call({ app: await storageDid(exports, app), declared: parseConnections(declared) }, id, call, true), provider?.refusals);
-      log("connection", { app, provider: provider?.id ?? "custom", via: "shell", ...("ok" in r ? { status: r.ok.status } : { refused: r.refused }) });
-      return "ok" in r ? json(r.ok) : refused(r);
+      const r: StreamedResult | ConnectionResult = await account.call({ app: await storageDid(exports, app), declared: parseConnections(declared) }, id, call, true);
+      const said = (what: { status: number } | { refused: RefusalCode }) => log("connection", { app, provider: provider?.id ?? "custom", via: "shell", ...what });
+      if ("refused" in r) {
+        said({ refused: r.refused });
+        return refused(r);
+      }
+      said({ status: r.ok.status });
+      return new Response(jsonAnswer(r.ok, provider?.refusals, (code) => said({ refused: code })), { headers: { "Content-Type": "application/json", ...NO_STORE } });
     }
     if (path === "/connections/list" && request.method === "POST") {
       const { app, declared } = await body();
