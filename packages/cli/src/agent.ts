@@ -1,4 +1,4 @@
-// A copy of assistant-ui/board packages/cli/src/agent.ts at 10e026ec9bf1b507967eca8213aac2946c161ab6: change it there, then pnpm -C packages/cli sync:board.
+// A copy of assistant-ui/board packages/cli/src/agent.ts at 2a7a143c5830481239d8a9f845d676bdcd771442: change it there, then pnpm -C packages/cli sync:board.
 /**
  * `board agent [--claude | --codex | --antigravity] [--channels] [<agent arguments>]`: a coding agent on the board. In a
  * terminal with no flag it asks which (AUI-488, @clack/prompts): Claude Code, Codex or Antigravity, each marked installed or not, the last one
@@ -45,7 +45,7 @@ import { goodbyeLaunch } from "./presence.ts";
 import { reinstallCommand } from "./update.ts";
 import { shellLine } from "./shell.ts";
 import { stoppedBy } from "./wake.ts";
-import { alto, cmd, edition } from "./edition.ts";
+import { alto, cmd } from "./edition.ts";
 
 /** The `board agent` subcommands that are the CLI's own; any other first argument launches a coding agent. */
 export const AGENT_SUBCOMMANDS = ["register", "list", "beat", "idle", "gone", "adopt", "assign", "name"];
@@ -58,9 +58,9 @@ export const PLUGIN_DIR = fileURLToPath(new URL("../plugin", import.meta.url));
  * the plugin's monitor. Its plugin (board-channel, beside the board plugin) declares the `board channel` server. Two
  * ways to load it (channelRoute):
  *
- * - "allowlist" (AUI-491): this machine's managed settings put board-channel (CHANNEL_PLUGIN_ID) on Claude Code's channel allowlist
+ * - "allowlist" (AUI-491): this machine's managed settings put board-channel@agentbase on Claude Code's channel allowlist
  *   (channel-check.ts channelAllowlisted) and Claude Code has that plugin installed (channelInstalled, e.g. turned off
- *   for the user: `claude plugin install <it> && claude plugin disable <it>`).
+ *   for the user: `claude plugin install board-channel@agentbase && claude plugin disable board-channel@agentbase`).
  *   It is turned on for this run only (`--settings` with enabledPlugins) and named to Claude Code's own `--channels`:
  *   no dialog at the start, and -p works too.
  * - "development", otherwise: the CLI's own copy, loaded by `--plugin-dir` (so `board-channel@inline`, which no
@@ -440,7 +440,7 @@ export async function runAgent(rest: string[], io: Out, options: AgentOptions): 
       // Allowlisted here but not installed: the development channel, and what would take the dialog away.
       if (channelAllowlisted(options.managedDir))
         io.err(
-          `${cmd("agent")} --channels: this machine's managed settings allowlist ${CHANNEL_PLUGIN_ID}, but Claude Code doesn't have it installed, so it's the development channel (a confirmation at the start). To use the allowlist: ${edition.marketplace.add}; claude plugin install ${CHANNEL_PLUGIN_ID} && claude plugin disable ${CHANNEL_PLUGIN_ID} (${cmd("agent")} turns it on for its own runs only).`,
+          `${cmd("agent")} --channels: this machine's managed settings allowlist ${CHANNEL_PLUGIN_ID}, but Claude Code doesn't have it installed, so it's the development channel (a confirmation at the start). To use the allowlist: claude plugin marketplace add assistant-ui/board; claude plugin install ${CHANNEL_PLUGIN_ID} && claude plugin disable ${CHANNEL_PLUGIN_ID} (${cmd("agent")} turns it on for its own runs only).`,
         );
     }
   }

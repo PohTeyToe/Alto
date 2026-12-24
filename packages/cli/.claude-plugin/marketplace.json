@@ -6,11 +6,6 @@
       "name": "alto",
       "source": "./plugin",
       "description": "Every session follows the boards you attached with alto attach: it registers on them, reports its sub-agents and gets their events."
-    },
-    {
-      "name": "board-channel",
-      "source": "./channel-plugin",
-      "description": "The attached boards' events pushed into a session through a Claude Code channel (alto channel). Off until a run turns it on."
     }
   ]
 }

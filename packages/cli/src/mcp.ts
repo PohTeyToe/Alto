@@ -1,4 +1,4 @@
-// A copy of assistant-ui/board packages/cli/src/mcp.ts at 10e026ec9bf1b507967eca8213aac2946c161ab6: change it there, then pnpm -C packages/cli sync:board.
+// A copy of assistant-ui/board packages/cli/src/mcp.ts at 2a7a143c5830481239d8a9f845d676bdcd771442: change it there, then pnpm -C packages/cli sync:board.
 /**
  * `board mcp`: a stdio MCP server with the board's events for harnesses that can't follow a stream. Two read tools,
  * `events` and `tasks`; no write tools (writes go through the CLI).
@@ -8,7 +8,7 @@ import { createInterface } from "node:readline";
 import { attached, type Attached } from "./boards.ts";
 import type { Identity } from "./client.ts";
 import { cwdSession, sessionState } from "./config.ts";
-import { namedFor, notTheAgent } from "./join.ts";
+import { namedFor } from "./join.ts";
 import { envSession, identityOf } from "./identity.ts";
 import { inboxClient, type InboxClient } from "./inbox.ts";
 import { newEvents } from "./stream.ts";
@@ -42,7 +42,6 @@ const TOOLS = [
  * there. None: no agent, and `events` refuses rather than read the member's whole lane.
  */
 export function mcpIdentity(cwd: string = process.cwd(), env: NodeJS.ProcessEnv = process.env): Identity {
-  if (notTheAgent(env, cwd)) return {};
   const own = envSession(env);
   if (own) return identityOf(own, env);
   if (env.BOARD_AGENT) return { agent: env.BOARD_AGENT };

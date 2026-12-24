@@ -1,4 +1,4 @@
-// A copy of assistant-ui/board packages/cli/src/cli.ts at 10e026ec9bf1b507967eca8213aac2946c161ab6: change it there, then pnpm -C packages/cli sync:board.
+// A copy of assistant-ui/board packages/cli/src/cli.ts at 2a7a143c5830481239d8a9f845d676bdcd771442: change it there, then pnpm -C packages/cli sync:board.
 import { spawn } from "node:child_process";
 import { readFileSync, statSync, writeFileSync, writeSync } from "node:fs";
 import { basename, join, resolve } from "node:path";
@@ -14,7 +14,7 @@ import { envHarness, envSession, identityOf } from "./identity.ts";
 import { movedEndingRefusal } from "./moved-ending.ts";
 import { serveMcp } from "./mcp.ts";
 import { serveChannel } from "./channel.ts";
-import { CHANNEL_PLUGIN_ID, channelWatch } from "./channel-check.ts";
+import { channelWatch } from "./channel-check.ts";
 import { AGENT_SUBCOMMANDS, launches, runAgent, type Setup } from "./agent.ts";
 import { leave, rename } from "./presence.ts";
 import { addressOf, keepByCliUrl, pageCliUrl, resolveAddress } from "./address.ts";
@@ -40,7 +40,7 @@ import { stoppedBy } from "./wake.ts";
 import { NOT_NEEDED, SKILL_STARTED, connectPrompt, connectStart, durationMs, hearingOf, listening, pausedLine } from "./connect.ts";
 import { claimPluginStream, pluginStreamAlive, streamAlive } from "./listening.ts";
 import { alto, edition, cmd } from "./edition.ts";
-import { HANDSHAKE, cliOf, joinedOf, markJoined, notTheAgent, pluginOf, saveNamed } from "./join.ts";
+import { joinedOf, markJoined, pluginOf, saveNamed } from "./join.ts";
 import { OneBoard, runAcross, runOnBoard, type Effects } from "./remote.ts";
 import { CLI_VERSION, forgetHeard, isUpdateRequired, movedLine, nudgeLine, updateLine, waitForUpdate } from "./update.ts";
 import { autoUpdate, cliName, newsLine, selfUpdate } from "./self-update.ts";
@@ -360,13 +360,11 @@ ${JOIN_HELP}
                                    --channels (Claude Code, a trial): the board's events come through a Claude Code
                                    channel (board channel) instead of the plugin's monitor; Claude Code asks you to
                                    confirm the development channel at each start, and not with -p. When this
-                                   machine's managed settings allowlist ${CHANNEL_PLUGIN_ID} and Claude Code has
+                                   machine's managed settings allowlist board-channel@agentbase and Claude Code has
                                    it installed (it may be off: board agent turns it on for that run), it's named to
                                    Claude Code's --channels instead: no confirmation, -p too. Claude Code's own
                                    --channels goes after a --.
   board agent register [--name <name>] [--named <id>] [--bosun]   Register this session (the plugin does it at start).
-  board whose [--json]             Whose session this is: a named agent's own, on the Board CLI or the Alto CLI, or one
-                                   started inside it, which can write for it but never be it (join.ts cliOf).
   board rename '<name>'            This session's agent's name on every attached board (a new session gets a random
                                    one), kept for its next sessions.
   board leave                      This session's agent disconnects now (its owner's sessions go to another agent;
@@ -503,7 +501,6 @@ const FLAGS: Record<string, readonly string[]> = {
   ping: ["board"],
   mcp: [],
   "mcp-headers": ["board"],
-  whose: [],
   channel: [],
   "install codex": ["codex-home"],
   codex: ["headless", "codex-home"],
@@ -516,15 +513,6 @@ const FLAGS: Record<string, readonly string[]> = {
 };
 const ALIASES: Record<string, string> = { "--help": "help", "-h": "help", "--version": "version" };
 const WITH_SUBCOMMANDS = new Set(["agent", "run", "routing", "attachment", "session", "project", "install", "dates"]);
-/**
- * Whether a command is its session being its agent (join.ts notTheAgent). The plugin's own monitor (`stream` alone) isn't
- * asked here: it waits quietly while its session isn't on the board. A program's stream (--json) reads for itself.
- */
-function asTheAgent(command: string, args: Args): boolean {
-  if (command === "agent") return ["register", "beat", "idle", "gone", "name"].includes(args._[0] ?? "");
-  if (command === "stream" || command === "monitor") return !has(args, "json") && ["for", "board", "from"].some((f) => has(args, f));
-  return ["connect", "leave", "rename", "events", "codex", "antigravity"].includes(command);
-}
 /** The commands this CLI has (run's cases), whose --help is HELP. Any other goes to the board (remote.ts). */
 export const LOCAL = new Set([...Object.keys(FLAGS).map((name) => name.split(" ")[0]!), ...WITH_SUBCOMMANDS, ...Object.keys(ALIASES), "hook"]);
 
@@ -2381,10 +2369,6 @@ async function boardHelp(io: Out, args: Args): Promise<void> {
 }
 
 async function run(command: string, args: Args, io: Out, argv: string[]): Promise<number> {
-  if (asTheAgent(command, args)) {
-    const why = notTheAgent();
-    if (why) throw new Usage(why);
-  }
   switch (command) {
     case "help":
     case "--help":
@@ -2785,14 +2769,6 @@ async function run(command: string, args: Args, io: Out, argv: string[]): Promis
       const id = args._[0] ?? `ping-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
       const { value } = await board.client.command<{ seq: number }>("lane.ping", { id });
       print(io, args, { board: board.prefix, id, seq: value.seq }, () => `${board.prefix}: ping ${id} at seq ${value.seq}`);
-      return 0;
-    }
-    case "whose": {
-      const whose = cliOf(process.env, process.cwd());
-      const agent = process.env.BOARD_AGENT;
-      print(io, args, { session: whose ?? null, ...(agent && { agent }), takes: HANDSHAKE }, () =>
-        whose === "neither" ? notTheAgent()! : whose ? `${agent ?? "A named agent"}'s session, on the ${whose === "alto" ? "Alto" : "Board"} CLI.` : "No named agent's session.",
-      );
       return 0;
     }
     case "mcp":

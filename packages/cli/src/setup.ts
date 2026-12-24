@@ -13,7 +13,7 @@
  *     run `board hook`, which would then be alto a second time in every session, so setup takes it out of Claude Code.
  *     While the Board CLI is the `board` on the PATH (a named agent's, a checkout's) the plugin is that CLI's and stays:
  *     it is dormant in a session that hasn't joined it, and a session it runs is one alto leaves alone (join.ts
- *     cliOf), so no session runs two streams.
+ *     boardCliSession), so no session runs two streams.
  * `setup.json` in the config folder says it ran, so attach runs it once.
  *
  * `alto setup --codex [--codex-home <dir>]` and `alto setup --antigravity` put the same plugin in those harnesses
