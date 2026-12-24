@@ -33,7 +33,7 @@ import type { DevicePush } from "../lib/push";
 import { errorLine, noticeLine } from "./looks";
 import { answerAgentAttachPrompt, answerAgentStartPrompt, lastPick, type AgentAttachPrompt, type AgentStartPrompt } from "../lib/agent-start";
 import { altoDesktop } from "../lib/alto-desktop";
-import { appOn, cantStart, PROVIDER_NAMES } from "../../../cloud/agent-sessions";
+import { appOn, appsOn, cantStart, PROVIDER_NAMES } from "../../../cloud/agent-sessions";
 import { listHosts, newFolderIn, type AgentbaseHostView } from "../lib/agent-sessions";
 
 const installAddress = "install-address block my-2 mx-0 py-2 px-2.5 border border-border rounded-sm not-italic font-normal text-caption leading-[1.5] font-mono wrap-anywhere whitespace-pre-wrap max-h-[8em] overflow-y-auto";
@@ -775,7 +775,7 @@ function AgentStartDialog({ prompt }: { prompt: AgentStartPrompt }) {
         </>
       )}
       {hosts && !hosts.length && <p className={noticeLine}>No computers yet. Set up {altoDesktop() ? "this Mac" : "a Mac"} on the Agents page, then try again.</p>}
-      {hosts && hosts.length > 0 && !online.length && <p className={noticeLine}>None of your computers is online. Open {altoDesktop() ? "Alto or Agentbase" : "Agentbase"} on one, then try again.</p>}
+      {hosts && hosts.length > 0 && !online.length && <p className={noticeLine}>None of your computers is online. Open {appsOn(...hosts)} on one, then try again.</p>}
       {online.length > 0 && (
         <form
           className="agent-start mt-4 flex flex-col gap-3 [&_label]:flex [&_label]:items-center [&_label]:gap-2"

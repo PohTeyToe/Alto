@@ -1,9 +1,9 @@
 // Agents (/agents, /agents/<id>): the person's agent sessions (workers/cloud/agent-session.ts). A session is one
 // MCP server they connect their own agent to (Claude Code, Codex, harness-launcher…); the files they open in it are the
-// agent's tools and events. Or a session whose agent runs on one of their Agentbase hosts (workers/cloud/agentbase.ts):
+// agent's tools and events. Or a session whose agent runs on one of their hosts (workers/cloud/agentbase.ts):
 // the hosts strip shows each, and its page shows the agent's log live (AgentTranscript), with a composer for the
 // person's messages and the channel the agent hears (the session's events, or some open files'). A host is a Mac running
-// Agentbase (harness-sdk's apps/agentbase-desktop), which GetMacApp offers for download.
+// Alto (harness-sdk's apps/alto-desktop) or Agentbase (apps/agentbase-desktop). GetMacApp offers the one lib/mac-app.ts picks.
 import { ALTO_INSTALL } from "../../../../packages/cli/src/connect.ts";
 import { Suspense, lazy, useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { Link, useLocation, useNavigate, useParams, useSearchParams } from "react-router";
@@ -22,7 +22,7 @@ import { loadFileTree } from "../lib/files";
 import { liveWorkerHosts, type HostFile } from "../lib/live-workers/hosts";
 import type { HostLogin } from "../lib/live-workers/host-client";
 import { filesOnHost, hostLogins } from "../lib/live-workers/saved-hosts";
-import { appOn, cantStart, PROVIDER_NAMES, sessionIdIn } from "../../../cloud/agent-sessions";
+import { appOn, appsOn, cantStart, PROVIDER_NAMES, sessionIdIn } from "../../../cloud/agent-sessions";
 import { addWithKey, addWithSignIn, hostConnections, loadCloudConnections, probeConnection, renewSignIn } from "../lib/connections-account";
 import {
   SESSION_APP,
@@ -521,7 +521,7 @@ function HostPage({ id }: { id: string }) {
         </p>
       </AgentsHead>
       {error && <p className={agentsError} role="alert">{error}</p>}
-      {h.online ? <StartOnHost host={h} /> : <p className={agentsEmpty}>Open {altoDesktop() ? "Alto or Agentbase" : "Agentbase"} on {h.name} to start an agent here.</p>}
+      {h.online ? <StartOnHost host={h} /> : <p className={agentsEmpty}>Open {appsOn(h)} on {h.name} to start an agent here.</p>}
       <h2 className={agentsSection}>Sessions</h2>
       {sessions && here.length === 0 && <p className={agentsEmpty}>None running.</p>}
       {here.length > 0 && (

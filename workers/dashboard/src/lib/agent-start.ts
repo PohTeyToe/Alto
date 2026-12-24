@@ -312,7 +312,7 @@ export async function agentsCall(app: InstalledApp, file: AgentsFile, msg: Recor
     const brief = typeof msg.brief === "string" && msg.brief.trim() ? msg.brief : undefined;
     const provider = msg.provider ?? "claude";
     if (typeof provider !== "string" || !(AGENT_PROVIDERS as readonly string[]).includes(provider)) throw new CloudError("bad-request", `alto.agents.start: provider is one of ${AGENT_PROVIDERS.join(", ")}.`);
-    if (!(provider in PROVIDER_NAMES)) throw new CloudError("unsupported", `Agentbase hosts don't run ${provider} yet, only ${Object.values(PROVIDER_NAMES).join(", ")}.`);
+    if (!(provider in PROVIDER_NAMES)) throw new CloudError("unsupported", `People's computers don't run ${provider} yet, only ${Object.values(PROVIDER_NAMES).join(", ")}.`);
     const choice = (what: "model" | "effort") => {
       const word = msg[what];
       if (word === undefined) return {};

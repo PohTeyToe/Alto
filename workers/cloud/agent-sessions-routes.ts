@@ -51,7 +51,7 @@ import { parseLiveWorkerId, type Role } from "../dashboard/src/lib/live-workers/
 import { cleanHandle } from "../dashboard/src/lib/handles";
 import { DESKTOP_APP } from "../dashboard/src/lib/cloud-headers";
 import { cleanText } from "../dashboard/src/lib/shown-name";
-import { SESSION_APP, SESSION_ID, aliasFrom, sessionPath, startAsSent } from "./agent-sessions";
+import { SESSION_APP, SESSION_ID, aliasFrom, sessionPath, startAsSent, appsOn } from "./agent-sessions";
 import { HOST_ID, WATCH_OWNER, WATCH_URL, deleteSession, errorKind, hostStartOf, hostViews, keepSession, liveSessions, registerHost, removeHost, trashSession } from "./agentbase";
 
 /** What a file's or connection's PATCH may carry. */
@@ -109,9 +109,9 @@ export async function agentsRoute(request: Request, path: string, user: string, 
       if (opens && !open) return fail("not-found", "Nothing there, or it isn't shared with you.", 404);
       const onHost = placed && exports.AgentbaseHost.getByName(placed.host);
       if (placed) {
-        const v: { online: boolean; name: string } | null = await onHost.view(user);
+        const v: { online: boolean; name: string; hello?: { confirms?: true; asks?: "terminal" | "agentbase" } } | null = await onHost.view(user);
         if (!v) return fail("no-host", "No such host.", 404);
-        if (!v.online) return fail("host-offline", `${v.name} is offline: open Agentbase on it.`, 409);
+        if (!v.online) return fail("host-offline", `${v.name} is offline: open ${appsOn(v)} on it.`, 409);
       }
       const id = placed?.id ?? `as_${randomId(16)}`;
       // Full: ended ones still noted give their places back, else the person ends one. (Undefined from a Workspace on the build before the refusal: noted.)
@@ -293,7 +293,7 @@ export async function agentsRoute(request: Request, path: string, user: string, 
   return fail("not-found", "No such call.", 404);
 }
 
-const browserOnly = () => fail("browser-only", "Agentbase hosts and their sessions are changed from Alto's Agents page in a browser, not a CLI's sign-in.", 403);
+const browserOnly = () => fail("browser-only", "Your computers and their sessions are changed from Alto's Agents page in a browser, not a CLI's sign-in.", 403);
 
 /** The file at an address (/<handle>/<folders>/<name>, or the full URL), as the Drive names it. */
 /** What to open in a session: a file by its app and LiveWorker, or by its address (path); the rest is optional. */

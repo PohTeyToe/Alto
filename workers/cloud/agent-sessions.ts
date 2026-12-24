@@ -40,6 +40,11 @@ export const isProvider = (name: unknown): name is string => typeof name === "st
 type HostSays = { providers?: { kind: string; installed: boolean }[]; confirms?: true; asks?: "terminal" | "agentbase"; choices?: true; runs?: string[] };
 /** The program on a host that runs its agents, by the name its person knows. */
 export const appOn = (hello: HostSays | undefined) => (hello?.confirms && !hello.asks ? "Alto" : "Agentbase");
+/** The one to open on these computers, by their last hellos: both by name for some of each, and for one never heard from. */
+export const appsOn = (...hosts: readonly { hello?: HostSays }[]) => {
+  const apps = new Set(hosts.flatMap((h) => (h.hello ? [appOn(h.hello)] : ["Alto", "Agentbase"])));
+  return apps.size === 1 ? [...apps][0]! : "Alto or Agentbase";
+};
 /**
  * Why a host wouldn't start this agent, or not as asked; undefined: it does. An older one would start another agent, or
  * on another model, and say nothing.
