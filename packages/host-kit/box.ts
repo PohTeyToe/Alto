@@ -6,7 +6,7 @@
 // its env.alto calls, through the binding the host gives the box as BOX_PLATFORM: the cloud's InstanceApi.
 import type { BlobInfo } from "../../workers/cloud/blobs";
 import { backendModules, isUnattached, noMethod } from "../../workers/cloud/runtime";
-import type { Role } from "../../workers/dashboard/src/lib/live-workers/model";
+import type { GrantRole, Role } from "../../workers/dashboard/src/lib/live-workers/model";
 import entry from "./box-entry.ts?raw";
 import { PLATFORM_CALLS, fromWire, toWire } from "./box-wire";
 import boxWire from "./box-wire.ts?raw";
@@ -36,11 +36,11 @@ export class NoMethodError extends Error {}
  * so check every argument as the cloud's InstanceApi does: a blob's key and size, a schedule's time, a notification.
  */
 export type BoxPlatform = { [Call in keyof BoxAnswers]?: (...args: never[]) => BoxAnswers[Call] | Promise<BoxAnswers[Call]> };
-/** What each call answers, as the cloud's does: `members` and `roles` leave the owner out. */
-type BoxAnswers = {
+/** What each call answers, as the cloud's does (kit.ts holds it to that): `members` and `roles` leave the owner out. */
+export type BoxAnswers = {
   profiles: { id: string; role: Role; name?: string; image?: string }[];
   people: { id: string; role: Role | null; name?: string; image?: string }[];
-  members: { owner: string; members: string[]; roles: Record<string, Role> };
+  members: { owner: string; members: string[]; roles: Record<string, GrantRole> };
   webhookUrl: string;
   signUrl: string | undefined;
   sealKey: string | undefined;

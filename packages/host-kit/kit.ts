@@ -224,6 +224,8 @@ export const verifyDeploy: typeof verifyCloudDeploy = async (...args) => {
 // values exported here, each one the kit's export satisfies, and the records a host reads or implements match theirs,
 // field for field and type for type
 // (AUI-518: nomOS read record.mcp, which the types left out; alto#211: HostSignIn.alwaysOn). A mismatch fails below.
+import type { AppRunner } from "../../workers/cloud/app-runner";
+import type { BoxAnswers } from "./box";
 type Same<A, B> = [A] extends [B] ? ([B] extends [A] ? true : false) : false;
 type Fields<A, B> = { [K in keyof A | keyof B]-?: K extends keyof A ? (K extends keyof B ? Same<A[K], B[K]> : false) : false };
 type AllSame<A, B> = false extends Fields<A, B>[keyof Fields<A, B>] ? false : true;
@@ -235,7 +237,14 @@ type Declared = typeof import("./alto-host-kit");
 type Public<T> = T extends abstract new (...args: infer P) => infer I ? { [K in Exclude<keyof T, "prototype">]: T[K] } & (new (...args: P) => { [K in keyof I]: I[K] }) : T;
 type Satisfies<A, B> = [Public<A>] extends [Public<B>] ? true : false;
 type ValuesSatisfy = { [K in keyof Kit & keyof Declared]: Satisfies<Kit[K], Declared[K]> }[keyof Kit & keyof Declared];
+/** What the cloud's AppRunner answers a box's call with. */
+type CloudAnswer<Call extends string> = `platform${Capitalize<Call>}` extends infer M extends keyof AppRunner ? (AppRunner[M] extends (...args: never[]) => infer A ? Awaited<A> : never) : never;
+/** Each call a box's host answers is the cloud's, and its answer too: one left unknown says nothing, and a blob's part may also come as a Uint8Array. */
+type AnswersMatch = {
+  [Call in keyof BoxAnswers]: unknown extends BoxAnswers[Call] ? true : Same<Call extends "blobPart" ? Uint8Array | CloudAnswer<Call> : CloudAnswer<Call extends "cancelSchedule" ? "cancel" : Call>, BoxAnswers[Call]>;
+}[keyof BoxAnswers];
 export type _KitTypesMatch = [
+  Holds<false extends AnswersMatch ? false : true>,
   Holds<Same<keyof Declared, keyof Kit>>,
   Holds<false extends ValuesSatisfy ? false : true>,
   Holds<AllSame<import("./alto-host-kit").LiveWorkerEntry, import("../../workers/dashboard/src/lib/live-workers/hosts").LiveWorkerEntry>>,

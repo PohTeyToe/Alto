@@ -110,6 +110,8 @@ const SEED = {
   general: { id: "general", name: "general", topic: "Talk about anything.", adminsOnly: false, forum: false, tags: [] as string[] },
   help: { id: "help", name: "help", topic: "Make a post to ask, and answer someone else's.", adminsOnly: false, forum: true, tags: ["question", "bug", "idea"] },
 };
+/** The same as they are kept, in their order. */
+const FIRST = Object.values(SEED).map((c, pos) => ({ ...c, category: null, pos, slow: 0 }));
 const NEW_NAME = "New community";
 /** What a community from before 0.0.7 says of #help: a channel of messages there, and it stays one. */
 const HELP_WAS = { topic: "Ask a question, and answer one.", welcome: "- **#help** is for questions: ask, and reply to answer one." };
@@ -213,8 +215,13 @@ export class Store {
    */
   halfSeeded(): boolean {
     if (!this.isNew() || this.#sql(`SELECT 1 FROM sqlite_sequence WHERE name = 'messages'`).length) return false;
-    const [r] = this.#sql(`SELECT (SELECT count(*) FROM community WHERE name = ? AND about = '') AS named, (SELECT count(*) FROM channels) AS channels`, NEW_NAME);
-    return Number(r!.named) === 1 && Number(r!.channels) === Object.keys(SEED).length;
+    if (!this.seeded()) return false;
+    const { community, channels } = this.state();
+    const asMade = (c: (typeof FIRST)[number]) => {
+      const now: Record<string, unknown> | undefined = channels.find((x) => x.id === c.id);
+      return !!now && Object.entries(c).every(([key, value]) => JSON.stringify(now[key]) === JSON.stringify(value));
+    };
+    return community.name === NEW_NAME && !community.about && FIRST.every(asMade);
   }
 
   /** A new community: its first channels, and the owner's welcome pinned in #welcome, which they have read. All of it, or nothing: call it in a transaction. A host that doesn't say who the owner is gets one without the welcome, and a file without it (halfSeeded) gets the rest once it does. */
@@ -222,9 +229,7 @@ export class Store {
     if (this.halfSeeded()) return owner ? this.#welcome(owner, now) : undefined;
     if (this.seeded()) return;
     this.#sql(`INSERT INTO community (one, name, about, welcome_channel, created_at) VALUES (1, ?, '', ?, ?)`, NEW_NAME, SEED.welcome.id, now);
-    this.addChannel({ ...SEED.welcome, category: null, pos: 0, slow: 0, at: now });
-    this.addChannel({ ...SEED.general, category: null, pos: 1, slow: 0, at: now });
-    this.addChannel({ ...SEED.help, category: null, pos: 2, slow: 0, at: now });
+    for (const c of FIRST) this.addChannel({ ...c, at: now });
     if (owner) this.#welcome(owner, now);
   }
 

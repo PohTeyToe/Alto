@@ -215,7 +215,7 @@ export type BoxPlatform = { [Call in keyof BoxAnswers]?: (...args: never[]) => B
 type BoxAnswers = {
   profiles: { id: string; role: Role; name?: string; image?: string }[];
   people: { id: string; role: Role | null; name?: string; image?: string }[];
-  members: { owner: string; members: string[]; roles: Record<string, Role> };
+  members: { owner: string; members: string[]; roles: Record<string, Exclude<Role, "owner">> };
   webhookUrl: string;
   signUrl: string | undefined;
   sealKey: string | undefined;
