@@ -562,6 +562,7 @@ export class SessionCore {
       this.#kv.put("meta", (left.length ? { ...rest, channel: keptChannel(left) } : rest) satisfies Meta);
     }
     for (const [k, ac] of this.#readers) if (k.startsWith(`${alias}\n`)) ac.abort();
+    if (f.kind) for (const e of f.events) this.#polling.delete(`${alias}\n${e.name}`);
     for (const [k] of this.#kv.list({ prefix: `cursor:${alias}\n` })) this.#kv.delete(k);
     this.#publish("session.file.closed", { file: alias });
     this.#listChanged();
@@ -747,6 +748,7 @@ export class SessionCore {
       this.#kv.delete(`file:${f.alias}`);
     }
     for (const [k] of this.#kv.list({ prefix: "cursor:" })) this.#kv.delete(k);
+    this.#polling.clear();
     for (const ac of this.#readers.values()) ac.abort();
     for (const g of this.#agents().revokeUser(m.owner)) this.#gone(g.id);
     // What ended is delivered before the streams close.
@@ -1072,24 +1074,24 @@ export class SessionCore {
     }
   }
 
-  /** Each polled connection event's next poll: when, and whether the connection asked for it (nextPollMs). */
-  #polling = new Map<string, { at: number; asked: boolean }>();
-  /** The connection events whose poll is running: one at a time each, so no event is relayed twice. */
-  #polls = new Set<string>();
+  /** One poll at a time per open connection event. Closing drops the object so a late poll can't reschedule a reopened event. */
+  #polling = new Map<string, { running: boolean; at: number; asked: boolean }>();
   /**
    * A connection's events: events/poll from the cursor kept here, again at once while it says hasMore (POLL_PAGES at
    * most), then not before its nextPollMs (at least MIN_POLL_MS; none: POLL_MS).
    */
   async #poll(f: OpenFile, event: string) {
     const key = `${f.alias}\n${event}`;
-    if (this.#polls.has(key) || Date.now() < (this.#polling.get(key)?.at ?? 0)) return;
-    this.#polls.add(key);
+    const poll = this.#polling.get(key) ?? { running: false, at: 0, asked: false };
+    if (poll.running || Date.now() < poll.at) return;
+    poll.running = true;
+    this.#polling.set(key, poll);
     let next: number | undefined;
     try {
       for (let page = 0; page < POLL_PAGES; page++) {
         const cursor = this.#kv.get<string>(`cursor:${key}`);
         const r = (await this.#connRpc(f, "events/poll", { name: event, ...(cursor ? { cursor } : {}) })) as { events?: { data?: unknown; _meta?: Record<string, unknown> }[]; cursor?: string; hasMore?: unknown; nextPollMs?: unknown };
-        if (this.#file(f.alias)?.at !== f.at) return;
+        if (this.#polling.get(key) !== poll) return;
         if (typeof r.nextPollMs === "number" && Number.isFinite(r.nextPollMs)) next = r.nextPollMs;
         // The first poll only places the cursor: events from before the connection opened aren't relayed.
         if (cursor)
@@ -1105,8 +1107,9 @@ export class SessionCore {
     } catch {
       // Tried again on the next keep.
     } finally {
-      this.#polls.delete(key);
-      this.#polling.set(key, next === undefined ? { at: Date.now() + POLL_MS, asked: false } : { at: Date.now() + Math.max(MIN_POLL_MS, next), asked: true });
+      poll.running = false;
+      poll.asked = next !== undefined;
+      poll.at = Date.now() + (next === undefined ? POLL_MS : Math.max(MIN_POLL_MS, next));
     }
   }
 
