@@ -40,6 +40,7 @@ import { createHash, createHmac, createSign, timingSafeEqual } from "node:crypto
 import { chmodSync, chownSync, closeSync, constants, existsSync, fstatSync, mkdirSync, openSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync, writeSync } from "node:fs";
 import { createServer } from "node:http";
 import { dirname, join } from "node:path";
+import { checksOf } from "./checks.mjs";
 
 const DATA = process.env.DATA_DIR ?? "/data";
 const LOGS = process.env.LOG_DIR ?? "/logs";
@@ -698,7 +699,7 @@ async function checksToken() {
   return appToken.token;
 }
 
-/** The run's check, and one for each push it took the place of: a skip, which passes. */
+/** The run's check, and one for each push it took the place of (checks.mjs). */
 async function report(record, reasons) {
   if (!appId || !appKey) return;
   const token = await checksToken();
@@ -719,16 +720,9 @@ async function report(record, reasons) {
     ...Object.entries(record.times).map(([k, v]) => `| ${k} | ${secs(v)} |`),
     ...Object.entries(record.parts).map(([k, v]) => `| ${k} | ${v.skipped ? "unchanged, " : ""}${secs(v.ms)} |`),
   ].join("\n");
-  const short = record.sha.slice(0, 8);
-  if (record.ok) {
-    const end = Date.parse(record.liveAt);
-    await post(record.sha, "success", `Live in ${secs(end - at(record.sha))}`, `${short} is live on ${LIVE_URL}.\n\n${phases}`, end);
-  } else if (record.superseded) await post(record.sha, "success", "Skipped: nothing to deploy", `A newer commit (${String(record.superseded).slice(0, 8)}) deploys in its place.`);
-  else if (record.error) await post(record.sha, "failure", `Failed at ${Object.keys(record.times).at(-1) ?? "start"}`, `${record.error}\n\nThe runner's log: ~/.alto-deploy-runner/logs/runner/${record.log} on the Mac mini.\n\n${phases}`);
-  // A push deployed already (its pre-push did, say) has its check.
-  const others = new Set(reasons.map((r) => r.after).filter((x) => x && x !== record.sha && x !== state.deployed && !recent.some((r) => r.sha === x && r.ok)));
-  const instead = record.ok ? `${short}, newer, deployed in its place.` : `${short}, newer, took its place: its Deploy check has the result.`;
-  for (const sha of others) await post(sha, "success", "Skipped: nothing to deploy", instead);
+  const liveAt = record.ok ? Date.parse(record.liveAt) : undefined;
+  const checks = checksOf(record, reasons, { recent, state, times: { live: record.ok && secs(liveAt - at(record.sha)), phases } });
+  for (const { sha, conclusion, title, summary } of checks) await post(sha, conclusion, title, summary, sha === record.sha ? liveAt : undefined);
 }
 /** Each part's time, and whether it was unchanged and skipped (deploy-worker.mjs's own line). */
 const summarize = (parts) => Object.entries(parts).map(([k, v]) => `${k} ${v.skipped ? "unchanged " : ""}${secs(v.ms)}`).join(", ");
