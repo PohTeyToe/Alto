@@ -29,17 +29,20 @@ export const previewPanel = "w-max max-w-[min(300px,calc(100vw_-_32px))] max-h-[
 export const barWords = "bar-words overflow-hidden text-ellipsis whitespace-nowrap max-desk:hidden";
 
 /**
- * One of the header's bars: the app kit's pill (packages/ui/src/kit/kit.css .pill, as Decks' bar has them), drawn
- * with the kit's own tokens (--kit-*, packages/ui/src/kit/shared.css). A solid surface under one soft shadow whose
- * first ring is its edge: no border, no glass. What's in it is 28px, 2px in, 2px apart, its icons 16px in the kit's
- * icon ink; under the pointer a control takes the kit's hover ground, and its press ground when pressed. The bars
- * are 6px apart (.header).
+ * A bar's surface: the app kit's pill (packages/ui/src/kit/kit.css .pill, as Decks' bar has them), drawn with the kit's
+ * own tokens (--kit-*, packages/ui/src/kit/shared.css). Solid, under one soft shadow whose first ring is its edge: no
+ * border, no glass. Its icons are 16px in the kit's icon ink.
  */
-export const floatBar = "float-bar flex-none h-8 flex items-center gap-0.5 py-0 px-0.5 rounded-full bg-(color:--bar-surface) [box-shadow:var(--bar-shadow)]";
+const bar = "float-bar flex-none h-8 flex items-center rounded-full bg-(color:--bar-surface) [box-shadow:var(--bar-shadow)]";
 
-/** One in the header: what it holds fills it, so under the pointer the bar itself lights up, and never a pill in it. */
-export const headerBar =
-  "float-bar flex-none h-8 flex items-center rounded-full bg-(color:--bar-surface) [box-shadow:var(--bar-shadow)] [&&>:is(button,a)]:h-8 [&&>:is(button,a):first-of-type]:rounded-l-full [&&>:is(button,a):not(:first-of-type)]:rounded-l-none [&&>:is(button,a):last-of-type]:rounded-r-full [&&>:is(button,a):not(:last-of-type)]:rounded-r-none [&&>:is(.icon-button,.header-avatar)]:w-8 max-desk:[&&>.bar-button]:w-8 desk:[&&>.bar-button]:pl-2.5 desk:[&&>.bar-button]:pr-3.5 desk:[&&>.home-tab]:pl-1.5 desk:[&&>.home-tab]:pr-3";
+/**
+ * A bar whose controls stand in it (a phone's Home and tabs, the video's): 28px, 2px in, 2px apart. Under the pointer a
+ * control takes the kit's hover ground, and its press ground when pressed.
+ */
+export const floatBar = `${bar} gap-0.5 py-0 px-0.5`;
+
+/** One of the header's, 6px apart (.header): what it holds fills it, so under the pointer the bar itself lights up, and never a pill in it. */
+export const headerBar = `${bar} [&&>:is(button,a)]:h-8 [&&>:is(button,a):first-of-type]:rounded-l-full [&&>:is(button,a):not(:first-of-type)]:rounded-l-none [&&>:is(button,a):last-of-type]:rounded-r-full [&&>:is(button,a):not(:last-of-type)]:rounded-r-none [&&>:is(.icon-button,.header-avatar)]:w-8 max-desk:[&&>.bar-button]:w-8 desk:[&&>.bar-button]:pl-2.5 desk:[&&>.bar-button]:pr-3.5 desk:[&&>.home-tab]:pl-1.5 desk:[&&>.home-tab]:pr-3`;
 
 /** What one of those bars holds, flat in a panel (the sidebar's top): no surface or edge, its icons as quiet as the panel's rows until the pointer is on one. */
 export const flatBar = "float-bar flex-none flex items-center gap-0.5 [--bar-icon:var(--kit-ink-2)] [&_button:hover]:[--bar-icon:var(--kit-ink)]";
