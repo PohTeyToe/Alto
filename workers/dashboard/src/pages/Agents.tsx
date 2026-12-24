@@ -54,6 +54,7 @@ import {
   setSessionLogin,
   type AgentSessionView,
   type SessionLogin,
+  type Switches,
   type Where,
 } from "../lib/agent-sessions";
 import { pin } from "../lib/file-agents";
@@ -1015,7 +1016,7 @@ const hostOf = (u: string) => {
 
 /** An open file or connection: its app, role, who opened it, its tools (switches behind the chevron) and Close. */
 /** `everywhere`: the personal host a connection is on, where its limits are its own, in every session. */
-function OpenRow({ f, app, ended, everywhere, onClose, onSwitch }: { f: SessionFile; app?: AppSummary; ended: boolean; everywhere?: string; onClose: () => void; onSwitch: (sw: { readOnly?: boolean; off?: string[]; was?: string[]; refresh?: true }) => void }) {
+function OpenRow({ f, app, ended, everywhere, onClose, onSwitch }: { f: SessionFile; app?: AppSummary; ended: boolean; everywhere?: string; onClose: () => void; onSwitch: (sw: Switches) => void }) {
   const [tools, setTools] = useState(false);
   /** The host's other connections to the same address: each has limits of its own. */
   const [twins, setTwins] = useState<{ id: string; label: string }[]>([]);

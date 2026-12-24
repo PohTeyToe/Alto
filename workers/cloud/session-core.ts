@@ -533,14 +533,16 @@ export class SessionCore {
    * that is off leaves tools/list, and a call to it is refused. refresh: its tools are read again first, since the
    * server or the app's build may have added or dropped some since it opened. off is the person's decision: it is kept
    * across listings as it is, so a tool a server leaves out of one tools/list and lists again later is still off (a
-   * name not listed matches nothing). A new off sets only the tools listed now, and with was (off as the page had it)
-   * only the ones that differ between the two, so a page that is behind undoes nothing.
-   * False: nothing open under that alias. A refusal: its tools couldn't be read, and it keeps the ones it had.
+   * name not listed matches nothing). off comes with was, off as the page had it: only the tools that differ
+   * between the two change, so a page that is behind undoes nothing.
+   * False: nothing open under that alias. A refusal: its tools couldn't be read, or off came without was, and nothing changed.
    */
   async setSwitches(user: string, alias: string, input: { readOnly?: unknown; off?: unknown; was?: unknown; refresh?: unknown }): Promise<boolean | { error: string; message: string; status: number }> {
     const m = this.#live();
     const opened = m?.owner === user ? this.#file(alias) : undefined;
     if (!opened) return false;
+    const { off, was } = input;
+    if (off !== undefined && !(Array.isArray(off) && Array.isArray(was))) return { error: "old-page", message: "Reload Alto, then set it again: off comes with was, the tools that were off.", status: 409 };
     let tools = opened.tools;
     if (input.refresh === true) {
       try {
@@ -552,16 +554,15 @@ export class SessionCore {
     // Closed (or closed and opened again) meanwhile: nothing to change.
     const f = this.#live() ? this.#file(alias) : undefined;
     if (!f || f.at !== opened.at) return false;
-    const next: OpenFile = { ...f, tools, ...(typeof input.readOnly === "boolean" || Array.isArray(input.off) ? { touched: true as const } : {}) };
+    const next: OpenFile = { ...f, tools, ...(typeof input.readOnly === "boolean" || off !== undefined ? { touched: true as const } : {}) };
     if (typeof input.readOnly === "boolean") {
       if (input.readOnly) next.readOnly = true;
       else delete next.readOnly;
     }
-    // A new off sets the tools listed now; one off that isn't listed now (the page can't show it) stays off.
-    if (Array.isArray(input.off)) {
+    // One off that isn't listed now (the page can't show it) stays off.
+    if (Array.isArray(off) && Array.isArray(was)) {
       const listed = (t: unknown) => tools.some((x) => x.name === t);
-      const { off, was } = input as { off: unknown[]; was?: unknown };
-      const said = (t: string) => listed(t) && (!Array.isArray(was) || off.includes(t) !== was.includes(t));
+      const said = (t: string) => listed(t) && off.includes(t) !== was.includes(t);
       next.off = [...new Set([...off.filter((t): t is string => typeof t === "string" && said(t)), ...(f.off ?? []).filter((t) => !said(t))])];
     }
     this.#kv.put(`file:${alias}`, next);

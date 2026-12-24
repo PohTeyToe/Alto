@@ -266,7 +266,6 @@ export async function agentsRoute(request: Request, path: string, user: string, 
     // One it doesn't know is refused, never answered as if it was done.
     const unknown = Object.keys(body).find((k) => !SWITCHES.has(k));
     if (unknown !== undefined) return fail("bad-request", `No switch "${unknown}".`, 400);
-    if (body.off !== undefined && !(Array.isArray(body.off) && Array.isArray(body.was))) return fail("old-page", "Reload Alto, then set it again: off comes with was, the tools that were off.", 409);
     const r: boolean | { error: string; message: string; status: number } = await stub.setSwitches(user, decodeURIComponent(file[1]!), body);
     if (typeof r === "object") return fail(r.error, r.message, r.status);
     return r ? await changed() : fail("not-open", "Nothing is open under that alias.", 404);
