@@ -225,6 +225,46 @@ added. A manifest without the field gets one, so every build declares its
 APIs. A call the build can't see (through a package `withAlto` doesn't read,
 say) fails with `"not-declared"`: add the entry it names.
 
+### Getting an answer from an agent
+
+An agent your app started (`alto.agents.start`) has the file open, so it
+answers through one of the file's MCP tools, and that tool's input schema is
+the format of the answer. Say in `brief` when to call it. Input that doesn't
+fit is refused before `execute` runs, and the agent sees why and tries again.
+
+```ts
+// the LiveWorker's Statewire host
+import type { AltoClaims } from "@alto-os/sdk/statewire";
+import { tool, useMcpEvent, useMcpServer } from "statewire/mcp";
+
+const missing = useMcpEvent({ description: "Your turn ended with no report: call report now.", payload: { type: "object", properties: { session: { type: "string" } }, required: ["session"] }, filter: (_params, { session }, subscriber) => (subscriber.claims as AltoClaims).session?.id === session });
+const mcp = useMcpServer({
+  name: "reviews",
+  tools: {
+    report: tool({
+      description: "Call this once, when the review is done.",
+      parameters: { type: "object", properties: { verdict: { type: "string", enum: ["pass", "fail"] }, notes: { type: "string" } }, required: ["verdict"] },
+      execute: (answer, { caller }) => commands.as(caller).report(answer),
+    }),
+  },
+  events: { missing },
+  eventStore: file.events.store,
+});
+
+// the page
+const session = await alto.agents.start({ name: "Review", brief: "Review the change in this folder. When you are done, call `session reviews report` with your verdict." });
+if (session) await commands.asked(session.id);
+```
+
+- `this.caller.claims.session.id` in the command says which session answers, by
+  the id `alto.agents.start` gave the page. Take an answer only from a session
+  the file asked (`asked`), and decide which of two counts: the first, say.
+- `onTurnEnded` says when the agent stopped. Where it comes and no answer did,
+  emit an event only that session hears (`missing` above), once: an agent that
+  still doesn't answer is for the person.
+- The answer is the agent's word. It may have read what others wrote in the
+  file, so show it as text, and check what it names before acting on it.
+
 ### Being the person's assistant
 
 An app with `"roles": ["assistant"]` and a home file (`"home": true`) can be

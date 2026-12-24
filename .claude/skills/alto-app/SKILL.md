@@ -87,6 +87,8 @@ on a page drawn with the kit. Read the four files below before you change them, 
   how it ended ("completed", "failed", "interrupted"), never what was said, and the same `turn` maybe twice.
   `end` answers "no-session" for a session not among the viewer's (ended, or someone else's): take that as ended.
   "forbidden" is one of theirs the app didn't start, still live: never take it as ended.
+- To get an answer from an agent the app started, give the file an MCP tool whose input schema is the answer's format, and
+  name it in `brief`; take it only from a session the file asked (`@alto-os/sdk`'s README, Getting an answer from an agent).
 - A new file's first contents (seeded channels, a welcome) and its tables hold only what the shipped commands can use:
   no table, column or kind of thing for a part not built yet, and no seeded text that points to one. The part adds them.
 - A change that removes a field's last reader removes the field and every writer of it too (old stored data may keep
