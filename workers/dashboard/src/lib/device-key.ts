@@ -1,12 +1,14 @@
 // This browser's key for starting agents, and what it signs. An Agentbase host starts an agent only when a device its
-// person trusted there signed the start (harness-sdk packages/agentbase/agentbase/src/devices.ts), so Alto's cloud,
-// which passes the start on, can't make or change one. The key is the shell's own (kept.ts shellKey), one per person
+// person trusted there signed the start (harness-sdk packages/agentbase/agentbase/src/devices.ts), so what passes
+// the start on can't make or change one. The key is the shell's own (kept.ts shellKey), one per person
 // and browser, and can't be read out; no app gets it or has anything signed with it but through Alto's start sheet. The
 // host knows it by its code, which the person types there.
 //
 // Signed (@statewire/signature, event `session.start`): the session's id, made here, the provider, the folder and the
 // first message, for that one host. What opens in the session, its name and later messages aren't.
-// So the cloud can't start an agent on a host that asks for this, and can still steer one that runs: what the person
+// So a host that asks for this runs no start that no browser of its person's made. That isn't proof against the cloud,
+// which serves this page: one taken over could have it sign. The question in Alto's app on the computer stops that one.
+// Nor does it cover an agent that runs: what the person
 // writes to it, and what its files say, reach it through the cloud unsigned. A start with no first message is signed as
 // such, and that agent hears everything it is told that way.
 import { formatCode, pairingCode, sign } from "@statewire/signature";
