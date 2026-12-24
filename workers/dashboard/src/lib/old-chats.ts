@@ -3,11 +3,13 @@
 // Chat asks for them with a message of its own, alto:old-chats, that the SDK doesn't have: any other app is refused
 // (sandbox.ts). All but the first need the person's press on what Chat offers, once a launch (`allowed`).
 //
-//   {}                        how many there are
+//   {}                        how many there are, and their ids
 //   { take: true }            what they are, the newest first
-//   { take: id }              one of them; with `move`, Chat may change the draft it is about from then on
-//   { drop: true } or { drop: id }   deletes all or one of them, and says how many are left. Chat drops one it moved only once
-//                             the account has it whole (apps/chat/src/old.ts).
+//   { take: id }              one of them, whole; with `move`, Chat may change the draft it is about from then on
+//   { drop, asked: true }     deletes one (an id), some (a list) or all of them (true), which the person said in Chat's
+//                             own question. Answers how many are left
+//   { drop }                  deletes nothing, and answers how many there are: Chat's builds 0.0.5 and 0.0.6 asked for this
+//                             by themselves after a move, which cut long steps. A move deletes nothing here
 import { deleteChat, getChat, listChats, type Chat } from "./chats";
 import { CloudError } from "./cloud";
 import { getDevApp, letIntoDraft } from "./dev-apps";
@@ -17,19 +19,19 @@ const CHAT = "did:web:alto-os.com:apps:chat";
 export const mayTakeChats = (did: string) => did === CHAT;
 
 const real = (c: Chat) => c.messages.length > 0;
-const count = async () => ({ count: (await listChats()).filter(real).length });
+const count = async () => {
+  const ids = (await listChats()).filter(real).map((c) => c.id);
+  return { count: ids.length, ids };
+};
 
-/** Those Chat took to move in this window: their copy here isn't deleted along with it, as a move may cut something. */
-const moved = new Set<string>();
-
-export async function oldChatsCall(did: string, { take, drop, move }: Record<string, unknown>, allowed: boolean): Promise<Record<string, unknown>> {
+export async function oldChatsCall(did: string, { take, drop, asked, move }: Record<string, unknown>, allowed: boolean): Promise<Record<string, unknown>> {
   if (take === undefined && drop === undefined) return count();
   if (!allowed) throw new CloudError("needs-user-gesture", "Conversations are read, moved or deleted only from your press.");
   if (drop !== undefined) {
-    if (typeof drop === "string") {
-      if (moved.has(drop)) throw new CloudError("keeps-copy", "This browser keeps its copy of a conversation that moved. Close Chat and open it again to delete it.");
-      await deleteChat(drop);
-    } else if (drop === true) for (const c of await listChats()) await deleteChat(c.id);
+    if (asked === true) {
+      const ids = drop === true ? (await listChats()).map((c) => c.id) : Array.isArray(drop) ? drop : [drop];
+      for (const id of ids) if (typeof id === "string") await deleteChat(id);
+    }
     return count();
   }
   if (take === true) {
@@ -40,7 +42,6 @@ export async function oldChatsCall(did: string, { take, drop, move }: Record<str
   const chat = typeof take === "string" ? await getChat(take) : undefined;
   if (!chat) return {};
   const draft = typeof chat.custom?.app === "string" ? await getDevApp(chat.custom.app) : undefined;
-  if (move === true) moved.add(chat.id);
   if (draft && move === true) await letIntoDraft(draft.id, did);
-  return { chat: { id: chat.id, title: chat.title, at: chat.at, messages: chat.messages, ...(draft && { made: { id: draft.id, name: draft.name } }) } };
+  return { chat: { id: chat.id, title: chat.title, custom: chat.custom, at: chat.at, messages: chat.messages, ...(draft && { made: { id: draft.id, name: draft.name } }) } };
 }
