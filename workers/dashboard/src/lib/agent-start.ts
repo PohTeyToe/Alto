@@ -29,7 +29,7 @@
 import { movedFromOf, type InstalledApp } from "./apps";
 import { authorLine } from "./publisher";
 import { CloudError } from "./cloud";
-import { attachInSession, closeInSession, endSession, listHosts, listSessions, onSessionsChanged, PROVIDER_NAMES, SessionError, startOnHost, type AgentbaseHostView, type AgentSessionView, type HostSessionView } from "./agent-sessions";
+import { attachInSession, closeInSession, endSession, listHosts, listSessions, onSessionsChanged, PROVIDER_NAMES, SessionError, startOnHost, type AgentbaseHostView, type SessionBrief, type HostSessionView } from "./agent-sessions";
 import { promptQueue } from "./prompt-queue";
 import { newApp, oldDid } from "../../app-moves";
 import { shownName } from "./shown-name";
@@ -110,7 +110,7 @@ const keepPick = (pick: { host: string; folder?: string }) => {
 };
 
 /** A session as the app sees it: where it runs and its agent's state from the person's hosts. */
-export function seen(s: AgentSessionView, hosts: AgentbaseHostView[], file: AgentsFile): AppAgentSession {
+export function seen(s: SessionBrief, hosts: AgentbaseHostView[], file: AgentsFile): AppAgentSession {
   const on = hosts.flatMap((h) => h.sessions.map((hs) => ({ h, hs }))).find((p) => p.hs.id === s.id);
   return {
     id: s.id,
@@ -143,10 +143,10 @@ export function appDids(app: Pick<InstalledApp, "bundleId" | "movedFrom" | "form
 }
 
 /** Whether a session's file is `file`. */
-export const isFile = (f: AgentSessionView["files"][number], file: AgentsFile) => !f.kind && f.lw === file.lw && (!file.app || file.app.includes(f.app));
+export const isFile = (f: SessionBrief["files"][number], file: AgentsFile) => !f.kind && f.lw === file.lw && (!file.app || file.app.includes(f.app));
 
 /** `s`, session `view` as the app of `file` sees it: by the id that app knows it by. */
-async function asApp(view: AgentSessionView, s: AppAgentSession, file: AgentsFile): Promise<AppAgentSession> {
+async function asApp(view: SessionBrief, s: AppAgentSession, file: AgentsFile): Promise<AppAgentSession> {
   const f = view.files.find((x) => isFile(x, file));
   return f?.own ? { ...s, id: await sessionIdIn(f.app, view.id) } : s;
 }
@@ -155,7 +155,7 @@ async function asApp(view: AgentSessionView, s: AppAgentSession, file: AgentsFil
  * The person's live sessions with `file` open, newest first, and each one's view. One the cloud can't read now is as it
  * was last read. `unknown`: the ids of those nothing is known of, which may have the file open too.
  */
-async function sessionsWith(file: AgentsFile): Promise<{ sessions: { view: AgentSessionView; seen: AppAgentSession }[]; unknown: string[] }> {
+async function sessionsWith(file: AgentsFile): Promise<{ sessions: { view: SessionBrief; seen: AppAgentSession }[]; unknown: string[] }> {
   const [live, hosts] = await Promise.all([listSessions(), listHosts()]);
   const sessions = await Promise.all(live.sessions.filter((s) => s.files.some((f) => isFile(f, file))).map(async (s) => ({ view: s, seen: await asApp(s, seen(s, hosts, file), file) })));
   return { sessions, unknown: live.unread };

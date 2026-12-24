@@ -52,7 +52,7 @@ import { FILE_TOKEN_TYPE, signPlatformJwt } from "./token";
 import { OAUTH } from "./oauth";
 import { SESSION_APP } from "./agent-sessions";
 import { DISCORD_REQUIRED } from "./discord";
-import { AGENTBASE_CLIENT } from "./session-core";
+import { AGENTBASE_CLIENT, type SessionCore } from "./session-core";
 import type { Role } from "../dashboard/src/lib/live-workers/model";
 
 export const HOST_ID = /^ah_[A-Za-z0-9_-]{22}$/;
@@ -653,17 +653,18 @@ export const twice = <T>(call: () => Promise<T>): Promise<T> => call().catch(cal
 export const errorKind = (e: unknown) => (e instanceof Error ? e.name : typeof e);
 
 /** A session as the Agents page lists it (SessionCore.view); one that couldn't be read now as it was last read, marked `unread`. */
-type ListedSession = { id: string; ended?: number; unread?: true; files: object[] };
-/** What a person's Workspace keeps of a session: its view, without what only its own page shows. */
-export type KeptSession = ListedSession;
+type ListedSession = SessionView | (KeptSession & { unread: true });
+type SessionView = NonNullable<ReturnType<SessionCore["view"]>>;
+/** What a person's Workspace keeps of a session: its view without its agents, its log's count and its files' tools, which nothing may take from a copy. */
+export type KeptSession = Omit<SessionView, "agents" | "logCount" | "files"> & { files: Omit<SessionView["files"][number], "off" | "tools" | "readOnlyTools" | "events">[] };
 
-const keptOf = ({ files, ...v }: ListedSession): KeptSession => ({ ...v, logCount: 0, agents: [], files: files.map((f) => ({ ...f, off: [], tools: [], readOnlyTools: [], events: [] })) }) as KeptSession;
+const keptOf = ({ agents: _a, logCount: _n, files, ...v }: SessionView): KeptSession => ({ ...v, files: files.map(({ off: _o, tools: _t, readOnlyTools: _r, events: _e, ...f }) => f) });
 
 /**
  * Keeps a session as it was just read, in its person's Workspace: for the list to show when the session can't be read
  * (liveSessions). `was`: what is kept of it now, when that is known. One that couldn't be kept is kept by the next read.
  */
-export async function keepSession(exports: any, user: string, v: ListedSession, was?: KeptSession): Promise<void> {
+export async function keepSession(exports: any, user: string, v: SessionView, was?: KeptSession): Promise<void> {
   const kept = keptOf(v);
   if (JSON.stringify(kept) === JSON.stringify(was)) return;
   await exports.Workspace.getByName(user).keepSession(kept).catch((e: unknown) => log("session-keep-failed", { error: errorKind(e) }));
@@ -679,7 +680,7 @@ export async function keepSession(exports: any, user: string, v: ListedSession, 
 export async function liveSessions(exports: any, user: string): Promise<{ sessions: ListedSession[]; unread: string[] }> {
   const noted: { id: string; kept?: KeptSession }[] = await exports.Workspace.getByName(user).notedSessions();
   let error: unknown;
-  const views: (ListedSession | null | undefined)[] = await Promise.all(noted.map(({ id }) => twice(() => exports.AgentSession.getByName(id).view(user) as Promise<ListedSession | null>).catch((e: unknown) => void (error = e))));
+  const views: (SessionView | null | undefined)[] = await Promise.all(noted.map(({ id }) => twice(() => exports.AgentSession.getByName(id).view(user) as Promise<SessionView | null>).catch((e: unknown) => void (error = e))));
   const failed = views.filter((v) => v === undefined).length;
   if (failed) log("session-read-failed", { sessions: failed, error: errorKind(error) });
   await Promise.all(
@@ -696,7 +697,7 @@ export async function liveSessions(exports: any, user: string): Promise<{ sessio
     }),
   );
   return {
-    sessions: views.flatMap((v, i) => (v === undefined ? (noted[i]!.kept ? [{ ...noted[i]!.kept!, unread: true as const }] : []) : v && v.ended === undefined ? [v] : [])),
+    sessions: views.flatMap((v, i): ListedSession[] => (v === undefined ? (noted[i]!.kept ? [{ ...noted[i]!.kept!, unread: true as const }] : []) : v && v.ended === undefined ? [v] : [])),
     unread: noted.flatMap(({ id, kept }, i) => (views[i] === undefined && !kept ? [id] : [])),
   };
 }

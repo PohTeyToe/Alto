@@ -276,7 +276,7 @@ function HostList() {
           <p className={agentsHint}>You put these back from Trash, or an agent connects to them by itself. End one you no longer need.</p>
           <ul className={agentsList}>
             {loose.map((v) => {
-              const connected = v.agents.filter((a) => a.connected).length;
+              const connected = v.unread ? 0 : v.agents.filter((a) => a.connected).length;
               return (
                 <li key={v.id}>
                   <Link className={agentsRow} to={`/agents/${v.id}`}>

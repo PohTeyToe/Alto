@@ -48,8 +48,6 @@ export interface AgentSessionView {
   ended?: number;
   /** Since when it is in Trash; one that ended before Trash took sessions goes there as its person's sessions are next read. */
   trashed?: number;
-  /** The cloud couldn't read it just now: it is as it was last read. listSessions alone says so. */
-  unread?: true;
   /** Its agent's log is kept (readTrace): it ran on a host, whether it does now or not. getSession alone says so. */
   trace?: true;
   /** "Agents can open files": files.open, and files.list's available files. */
@@ -119,8 +117,10 @@ async function call<T>(where: Where, path: string, init: { method?: string; body
 /** The aliases a session's channel carries, or undefined for every file's. */
 export const channelOf = (s: Pick<AgentSessionView, "channel">): string[] | undefined => (s.channel === undefined ? undefined : Array.isArray(s.channel) ? s.channel : [s.channel]);
 
-/** A session view, with where it runs. */
-export type PlacedSession = AgentSessionView & { where: Where };
+/** What is known of a session wherever it is listed: not its agents, its log's count or its files' tools, which are unknown of an unread one. */
+export type SessionBrief = Omit<AgentSessionView, "agents" | "logCount" | "files"> & { files: Omit<SessionFile, "off" | "tools" | "readOnlyTools" | "events">[] };
+/** A session as listSessions has it, with where it runs. `unread`: the cloud couldn't read it just now, and it is as it was last read. */
+export type PlacedSession = ((AgentSessionView & { unread?: undefined }) | (SessionBrief & { unread: true })) & { where: Where };
 
 /**
  * The person's live sessions in the cloud, newest first. One that isn't there ended: one the cloud couldn't read is
@@ -131,8 +131,8 @@ export interface LiveSessions {
   unread: string[];
 }
 export async function listSessions(): Promise<LiveSessions> {
-  const { sessions, unread = [] } = await call<{ sessions: AgentSessionView[]; unread?: string[] }>(undefined, "");
-  return { sessions: sessions.map((s) => ({ ...s, where: undefined })), unread };
+  const { sessions, unread = [] } = await call<{ sessions: Omit<PlacedSession, "where">[]; unread?: string[] }>(undefined, "");
+  return { sessions: sessions.map((s) => ({ ...s, where: undefined }) as PlacedSession), unread };
 }
 export const getSession = async (where: Where, id: string) => (await call<{ session: AgentSessionView }>(where, `/${id}`)).session;
 export const startSession = async (where: Where, name: string) => (await call<{ session: AgentSessionView }>(where, "", { method: "POST", body: name.trim() ? { name: name.trim() } : {} })).session;

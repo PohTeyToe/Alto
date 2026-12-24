@@ -1224,7 +1224,7 @@ async function sweepSessions(exports: any): Promise<void> {
   for (const user of people) {
     try {
       const { sessions, unread } = await liveSessions(exports, user);
-      if (unread.length || sessions.some((s) => s.unread)) failed++;
+      if (unread.length || sessions.some((s) => "unread" in s)) failed++;
     } catch {
       // The next person still gets their turn; what is left of this one's goes when their list is read.
       failed++;

@@ -107,8 +107,11 @@ function idOf(raw: string | undefined): string {
   return id;
 }
 
-type View = { id: string; name: string; url: string; at: number; ended?: number; unread?: true; files: { alias: string; name: string; role: string; tools: string[]; events: string[] }[]; agents: { name: string; connected: boolean }[] };
-const line = (s: View) => `${s.id}  ${s.name}${s.ended ? " (ended)" : ""}  ${s.files.length} files  ${s.agents.filter((a) => a.connected).length}/${s.agents.length} agents connected${s.unread ? " (can't be read right now)" : ""}\n    ${s.url}`;
+type View = { id: string; name: string; url: string; at: number; ended?: number; files: { alias: string; name: string; role: string; tools: string[]; events: string[] }[]; agents: { name: string; connected: boolean }[] };
+/** One Alto couldn't read just now, as it was last read: nothing of its agents. */
+type Unread = Omit<View, "agents" | "files"> & { unread: true; files: { alias: string; name: string; role: string }[] };
+const UNREAD = "can't be read right now";
+const line = (s: View | Unread) => `${s.id}  ${s.name}${s.ended ? " (ended)" : ""}  ${s.files.length} files  ${"unread" in s ? UNREAD : `${s.agents.filter((a) => a.connected).length}/${s.agents.length} agents connected`}\n    ${s.url}`;
 
 /**
  * How long a refresh may hold the grants' lock before it counts as left behind: under harness-launcher's 15 s limit on
@@ -232,8 +235,8 @@ export async function sessionCommand(argv: string[], io: Out): Promise<number> {
     }
     case "ls": {
       // `unread`: ids of those Alto can't read just now and keeps nothing of. One it keeps is listed as last read.
-      const { sessions, unread = [] } = (await call(at, "")) as { sessions: View[]; unread?: string[] };
-      const lines = [...sessions.map(line), ...unread.map((id) => `${id}  can't be read right now`)];
+      const { sessions, unread = [] } = (await call(at, "")) as { sessions: (View | Unread)[]; unread?: string[] };
+      const lines = [...sessions.map(line), ...unread.map((id) => `${id}  ${UNREAD}`)];
       io.out(json ? JSON.stringify({ sessions, ...(unread.length && { unread }) }) : lines.length ? lines.join("\n") : "No agent sessions. Start one: alto session new [name]");
       return 0;
     }
