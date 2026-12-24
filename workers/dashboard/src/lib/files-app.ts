@@ -28,7 +28,7 @@ import { removalOf, removeApps } from "./remove-app";
 import { isBrowseApp, mayListFiles, slotKeys } from "./public-apps";
 import { publisherLabel } from "./publisher";
 import { storeOpen } from "./catalog";
-import { say } from "./say";
+import { say, sayWhile } from "./say";
 import { fileName } from "./shown-name";
 import { STORE_ID } from "./tab-ids";
 
@@ -224,38 +224,54 @@ export async function forkListed(key: string, flow: (app: AppSummary) => Promise
 
 /** What Browse's Download a copy opens, before the file's key. `downloads` in alto.files.all() says this shell has it. */
 export const DOWNLOAD = "download:";
+/** The copies being made, by their file's key: asked for again, a file's starts over, as its host does (app-runner.ts #exportCall). */
+const copying = new Map<string, AbortController>();
 /**
  * Saves a copy of the person's own cloud file to this device, as a .zip that needs no Alto to read (workers/cloud/export.ts).
- * Answers once it starts to come: a large one takes longer than Browse waits, so how it ended is Alto's own to say.
+ * Answers once it is under way: a large one takes minutes, longer than Browse waits, so Alto itself says so meanwhile, and how it ended.
  */
 export async function downloadListed(key: string): Promise<void> {
-  const f = await findFile(key);
+  const stop = new AbortController();
+  // Finding the file can be slow too: a click never goes unanswered.
+  let found = () => {};
+  const slow = setTimeout(() => (found = sayWhile("Preparing a copy…", () => (stop.abort(), found()))), 500);
+  const f = await findFile(key).finally(() => (clearTimeout(slow), found()));
+  if (stop.signal.aborted) return;
   if (!f) throw gone();
   if (f.host !== CLOUD || !f.liveWorker) throw new CloudError("unsupported", "Only files in the Alto cloud can be downloaded yet.");
-  const copy = await fileCopy(f.app.bundleId, f.liveWorker);
-  const whole = async () => {
-    const zip = await copy.blob();
+  copying.get(key)?.abort();
+  copying.set(key, stop);
+  void saveCopy(f.app.bundleId, f.liveWorker, f.title, stop).finally(() => copying.get(key) === stop && copying.delete(key));
+}
+async function saveCopy(did: string, id: string, title: string, stop: AbortController): Promise<void> {
+  const over = sayWhile(`Preparing a copy of ${title}…`, () => stop.abort());
+  stop.signal.addEventListener("abort", over);
+  try {
+    const copy = await fileCopy(did, id, stop.signal);
+    const zip = await copy.blob().catch(() => undefined);
     // One cut off by a restart of the file's host ends like a whole one: only a whole .zip ends in its closing record
     // (workers/cloud/zip.ts).
-    const end = new DataView(await zip.slice(-22).arrayBuffer());
-    if (end.byteLength < 22 || end.getUint32(0) !== 0x504b0506) throw new Error("cut off");
-    return zip;
-  };
-  void whole().then(
-    (zip) => {
-      saveAs(zip, f.title);
-      say(`Downloaded a copy of ${f.title}.`);
-    },
-    () => say(`The download of ${f.title} was cut off. Try again.`, true),
-  );
+    const end = zip && new DataView(await zip.slice(-22).arrayBuffer());
+    if (stop.signal.aborted) return;
+    if (!zip || !end || end.byteLength < 22 || end.getUint32(0) !== 0x504b0506) return say(`The download of ${title} was cut off. Try again.`, true);
+    saveAs(zip, title);
+    // Whether the browser asks first, and what the person answers, no page can know.
+    say(`Your browser is saving the copy of ${title}.`);
+  } catch (e) {
+    if (!stop.signal.aborted) say(`Couldn't download ${title}. ${e instanceof CloudError ? e.message : "Alto's cloud didn't answer. Try again."}`, true);
+  } finally {
+    over();
+  }
 }
+/** How long a copy stays for the browser to save: Safari may ask the person first, who may be away. It holds it in memory, so a big one goes sooner. */
+const saveMs = (zip: Blob) => (zip.size > 100e6 ? 10 : 60) * 60_000;
 function saveAs(zip: Blob, title: string) {
   const url = URL.createObjectURL(zip);
   const a = document.createElement("a");
   a.href = url;
   a.download = `${title.replace(/[\\/:*?"<>|\x00-\x1f]+/g, " ").trim() || "File"}.zip`;
   a.click();
-  setTimeout(() => URL.revokeObjectURL(url), 60_000);
+  setTimeout(() => URL.revokeObjectURL(url), saveMs(zip));
 }
 
 /** What Browse's Info panel opens for an app's tools, before the app's key. `tools` in alto.files.all() says this shell has it. */

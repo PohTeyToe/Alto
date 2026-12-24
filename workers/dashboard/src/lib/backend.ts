@@ -644,7 +644,7 @@ export async function callByDid(did: string, id: string, call: "_purge" | "_open
   dropLiveWorkersCache(did);
 }
 /** That call itself: the cloud's answer, once it isn't a refusal. */
-async function askByDid(did: string, id: string, call: string, method: string, body?: unknown): Promise<Response> {
+async function askByDid(did: string, id: string, call: string, method: string, body?: unknown, signal?: AbortSignal): Promise<Response> {
   const url = backendUrl(`/actor/${id}/${call}`);
   if (!url) throw new CloudError("bad-path", "Not a file in the cloud.");
   const go = async (fresh = false) => {
@@ -656,6 +656,7 @@ async function askByDid(did: string, id: string, call: string, method: string, b
       credentials: "omit",
       cache: "no-store",
       redirect: "manual",
+      signal,
     });
   };
   let res = await go();
@@ -666,7 +667,7 @@ async function askByDid(did: string, id: string, call: string, method: string, b
 }
 
 /** A copy of a file as a .zip, for its owner (GET /actor/<id>/_export, workers/cloud/export.ts), as it starts to come. */
-export const fileCopy = (did: string, id: string): Promise<Response> => askByDid(did, id, "_export", "GET");
+export const fileCopy = (did: string, id: string, signal?: AbortSignal): Promise<Response> => askByDid(did, id, "_export", "GET", undefined, signal);
 
 /** The shell's Share sheet: a file's people, links and info, as its host answers them. Throws the host's refusal. */
 export async function shareCall<T>(app: BackendApp, id: string, call: "_info" | "_members" | "_links" | "_people" | "_openweb" | "_agents" | "_storage" | "_join", method = "GET", body?: unknown): Promise<T> {

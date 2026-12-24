@@ -878,8 +878,7 @@ function App() {
     putBackAll: (entries) => void run(() => each(entries, (e) => (e.kind === "trashed" ? restore(e.file) : undefined)), "Couldn't put them all back."),
     forkApp: ({ key, name }) => void run(() => alto.files.openInApp(`fork:${key}`), `Couldn't fork ${name}.`),
     download(f) {
-      say(`Preparing a copy of ${f.title}…`);
-      // Alto says when it is saved.
+      // Alto says that it is under way, and how it ended.
       alto.files.openInApp(`download:${f.key}`).catch((e: unknown) => say(`Couldn't download ${f.title}. ${why(e)}`, true));
     },
     share: (f) => void alto.files.share(f.key).catch((e: unknown) => say(`Couldn't share ${f.title}. ${why(e)}`, true)),
