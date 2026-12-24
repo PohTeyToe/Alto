@@ -50,7 +50,10 @@ export interface FilesOptions {
   /** The most a file's own SQLite may hold. */
   storageBytes: number;
   lookup?: Lookup;
+  /** altod's own lines about a file. */
   onLog?: (file: string, line: string) => void;
+  /** Each line the file's app prints. */
+  onAppLog?: (file: string, line: string) => void;
   /** Wakes the file (its /control/wake) at `at`, in place of any earlier time; null: not at all. */
   setWake: (file: string, at: number | null) => void;
   /**
@@ -361,7 +364,7 @@ function openFile(o: FilesOptions) {
         bindings: { [BOX_PLATFORM]: platform },
         outbound: boxOutbound(record.network, o.lookup),
         limits: o.limits,
-        onLog: (line) => o.onLog?.(id, line),
+        onLog: (line) => o.onAppLog?.(id, line),
       });
       try {
         const origins = [...originsOf(row.did)];

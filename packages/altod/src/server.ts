@@ -73,6 +73,9 @@ const RPC_BYTES = 1024 * 1024;
 /** The most of a request the host reads for a file's own fetch(). */
 const FETCH_BYTES = 16 * 1024 * 1024;
 const REPORTS_BYTES = 256 * 1024;
+/** What this log takes of the lines each file's app prints, and of each app's page errors, in LOG_MS from the first. */
+const LOG_BYTES = 256 * 1024;
+const LOG_MS = 5 * 60_000;
 /** The most files woken at once for their schedules. One box slot is left to people's calls. */
 const WAKES_AT_ONCE = 4;
 const CLASS_RE = /^[A-Z][A-Za-z0-9_]{0,63}$/;
@@ -140,6 +143,7 @@ async function startAltod(options: AltodOptions, startup: AsyncDisposableStack) 
   const print = options.log ?? ((line: string) => console.error(`[altod] ${line}`));
   // All of altod's and Pinboard's log lines go through here, as any of them may quote an app, a page or a site.
   const log = (line: string, error?: unknown) => print(printable(line) + (error === undefined ? "" : `: ${printableError(error)}`));
+  const appLog = createAppLog(log);
   const maxBoxes = options.maxBoxes ?? 32;
   const { dataDir } = options;
   const noOwner = new Error(
@@ -211,6 +215,7 @@ async function startAltod(options: AltodOptions, startup: AsyncDisposableStack) 
           storageBytes: options.storageBytes ?? DEFAULT_STORAGE_MB * 1024 * 1024,
           ...(options.lookup ? { lookup: options.lookup } : {}),
           onLog: options.onLog ?? ((file, line) => log(`${file}: ${line}`)),
+          onAppLog: options.onLog ?? appLog.line,
           setWake: wakes.set,
           appOrigins: (did) => [...(appOrigins.get(did) ?? [])].sort(),
         }),
@@ -648,7 +653,7 @@ async function startAltod(options: AltodOptions, startup: AsyncDisposableStack) 
         ];
       });
       store.addReports(app, now(), kept);
-      for (const r of kept) log(`page error in ${app}: ${r.code}: ${r.message}${r.count > 1 ? ` (x${r.count})` : ""}`);
+      for (const r of kept) appLog.line(`page error in ${app}`, `${r.code}: ${r.message}${r.count > 1 ? ` (x${r.count})` : ""}`);
       return json({ kept: kept.length }, 202);
     }
     if (head === "actor" && segments.length >= 2) return whileValid(await actor(request, app, segments.slice(1)), () => store.token(auth.hash) !== undefined);
@@ -729,6 +734,8 @@ async function startAltod(options: AltodOptions, startup: AsyncDisposableStack) 
         await closeAfterFailure(() => store.close());
         await closeAfterFailure(() => hold.close());
         throw e;
+      } finally {
+        appLog.close();
       }
       store.close();
       hold.close();
@@ -745,6 +752,34 @@ const UNPRINTABLE = /[\u0000-\u0008\u000a-\u001f\u007f-\u009f\u2028\u2029\u202a-
  */
 export function printable(text: string): string {
   return text.replace(UNPRINTABLE, (c) => `\\u${c.charCodeAt(0).toString(16).padStart(4, "0")}`);
+}
+
+/**
+ * The lines apps write to altod's log, each after whose it is (`from`). Past LOG_BYTES in LOG_MS the rest of `from`'s
+ * are dropped, and one line then says how many: nothing trims the log, and an app may print in a loop.
+ */
+function createAppLog(log: (line: string) => void) {
+  const recent = new Map<string, { left: number; dropped: number; timer: NodeJS.Timeout }>();
+  const end = (from: string) => {
+    const { dropped, timer } = recent.get(from)!;
+    clearTimeout(timer);
+    recent.delete(from);
+    if (dropped > 0) log(`${from}: ${dropped} more line${dropped === 1 ? "" : "s"} left out: at most ${LOG_BYTES / 1024} KB is logged in ${LOG_MS / 60_000} minutes.`);
+  };
+  return {
+    line(from: string, line: string) {
+      let r = recent.get(from);
+      if (!r) recent.set(from, (r = { left: LOG_BYTES, dropped: 0, timer: setTimeout(end, LOG_MS, from).unref() }));
+      const text = `${from}: ${line}`;
+      if (r.dropped === 0) r.left -= Buffer.byteLength(`[altod] ${printable(text)}\n`);
+      if (r.left < 0) r.dropped++;
+      else log(text);
+    },
+    /** Says now what was left out: altod is stopping. */
+    close() {
+      for (const from of [...recent.keys()]) end(from);
+    },
+  };
 }
 
 /** An error, safe to print: its message, which an app may have written, on one line, and its stack's own lines as they are. */
