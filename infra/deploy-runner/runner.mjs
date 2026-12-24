@@ -37,7 +37,7 @@
 // main's head on GitHub (scripts/deploy.mjs asks it); POST /prepush with a sha is the pre-push hook's.
 import { spawn } from "node:child_process";
 import { createHash, createHmac, createSign, timingSafeEqual } from "node:crypto";
-import { chmodSync, chownSync, closeSync, constants, existsSync, fstatSync, mkdirSync, openSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync, writeSync } from "node:fs";
+import { chmodSync, chownSync, closeSync, constants, existsSync, fstatSync, mkdirSync, openSync, readdirSync, readFileSync, readSync, renameSync, rmSync, writeFileSync, writeSync } from "node:fs";
 import { createServer } from "node:http";
 import { dirname, join } from "node:path";
 import { checksOf } from "./checks.mjs";
@@ -105,25 +105,32 @@ let state = readState();
 // it. Still, as when it was a bind mount, which OrbStack lets every user in the container write: a symlink the build planted at a log's path would have root's appends land in any file it names (this
 // script, deployer's tree). So the folder is held open, and each log is opened by name inside it, as openat would
 // (/proc/self/fd/<fd>/<name>), with O_NOFOLLOW: a symlink, at the file or at runs/, is refused, never followed. And
-// O_NONBLOCK, then only a regular file is written: a FIFO or a device planted there would hold root's open or write.
+// O_NONBLOCK, then only a regular file is read or written: a FIFO or a device planted there could hold root's open.
 const { O_APPEND, O_CREAT, O_DIRECTORY, O_NOFOLLOW, O_NONBLOCK, O_RDONLY, O_WRONLY } = constants;
 let logsFd;
-/** Appends `text` to the log at `rel` under LOGS ("runner.log", "runs/<sha>.log"). */
-function writeLog(rel, text) {
+function withLog(rel, flags, use) {
   logsFd ??= openSync(LOGS, O_RDONLY | O_DIRECTORY | O_NOFOLLOW);
   const at = rel.lastIndexOf("/");
   const folder = at < 0 ? undefined : openSync(`/proc/self/fd/${logsFd}/${rel.slice(0, at)}`, O_RDONLY | O_DIRECTORY | O_NOFOLLOW);
   try {
-    const fd = openSync(`/proc/self/fd/${folder ?? logsFd}/${rel.slice(at + 1)}`, O_WRONLY | O_CREAT | O_NOFOLLOW | O_NONBLOCK | O_APPEND, 0o644);
+    const path = `/proc/self/fd/${folder ?? logsFd}/${rel.slice(at + 1)}`;
+    const fd = openSync(path, flags | O_NOFOLLOW | O_NONBLOCK, 0o644);
     try {
-      if (!fstatSync(fd).isFile()) throw Object.assign(new Error(`logs/${rel} isn't a file`), { code: "ENOTFILE" });
-      writeSync(fd, text);
+      const stat = fstatSync(fd);
+      if (!stat.isFile())
+        throw Object.assign(new Error(`logs/${rel} isn't a file`), { code: "ENOTFILE" });
+      return use(fd, stat.size);
     } finally {
       closeSync(fd);
     }
   } finally {
     if (folder !== undefined) closeSync(folder);
   }
+}
+
+/** Appends `text` to the log at `rel` under LOGS ("runner.log", "runs/<sha>.log"). */
+function writeLog(rel, text) {
+  withLog(rel, O_WRONLY | O_CREAT | O_APPEND, (fd) => writeSync(fd, text));
 }
 // logs-end
 
@@ -255,12 +262,51 @@ async function remoteHead() {
   return sha;
 }
 
+const RECENT_LIMIT = 20;
+
+/** A deploy can change the check of a run before a restart. Keep the same runs as deploy does, newest first. */
+function readRecent() {
+  let lines;
+  try {
+    lines = withLog("runs.jsonl", O_RDONLY, (fd, size) => {
+      // Read at most the last MiB. The first line may start before it and the last append may lack its newline.
+      const tail = Buffer.alloc(Math.min(size, 1 << 20));
+      const start = size - tail.length;
+      let n = 0;
+      while (n < tail.length) {
+        const got = readSync(fd, tail, n, tail.length - n, start + n);
+        if (!got) break;
+        n += got;
+      }
+      const rows = tail.toString("utf8", 0, n).split("\n");
+      return rows.slice(start ? 1 : 0, -1);
+    });
+  } catch (e) {
+    if (e.code !== "ENOENT") log(`logs/runs.jsonl not read: ${e.code ?? e.message}`);
+    return [];
+  }
+  const runs = [];
+  while (lines.length && runs.length < RECENT_LIMIT) {
+    const line = lines.pop();
+    if (!line) continue;
+    try {
+      const run = JSON.parse(line);
+      if (typeof run?.sha !== "string") continue;
+      const reasons = run.reasons ?? [];
+      if (Array.isArray(reasons) && reasons.every(Boolean)) runs.push(run);
+    } catch {
+      // An append after an interrupted write can leave a broken line further back, too.
+    }
+  }
+  return runs;
+}
+
 // ---- Coalescing: one deploy at a time, at most one more queued, always of the newest main.
 let running = false;
 let dirty = false;
 let pending = []; // what asked since the deploy that's running started
 let current;
-const recent = [];
+const recent = readRecent();
 
 function kick(reason) {
   pending.push({ ...reason, at: Date.now() });
@@ -658,7 +704,7 @@ async function deploy(reasons) {
       log(`logs/runs.jsonl not written: ${e.code ?? e.message}`);
     }
     recent.unshift(record);
-    recent.length = Math.min(recent.length, 20);
+    recent.length = Math.min(recent.length, RECENT_LIMIT);
   }
 }
 
