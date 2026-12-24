@@ -102,7 +102,11 @@ interface Env {
   ALTO_SANDBOXES?: string;
   /** The bucket alto-built-files: every deploy's hashed files (keptFile). */
   BUILT_FILES?: Pick<NonNullable<Env["DOWNLOADS"]>, "get">;
-  /** The bucket alto-downloads: the Mac apps' downloads, under desktop/ and agentbase/ (macDownload). */
+  /**
+   * The bucket alto-downloads: the Mac apps' zips and manifests, which macDownload hands out. Each app's own script in
+   * harness-sdk uploads its folder: apps/alto-desktop/scripts/publish-release.mjs desktop/, and
+   * apps/agentbase-desktop/scripts/publish.mjs agentbase/.
+   */
   DOWNLOADS?: {
     get(key: string): Promise<{ body: ReadableStream; size: number; httpEtag: string; httpMetadata?: { contentType?: string }; json<T>(): Promise<T> } | null>;
     head(key: string): Promise<{ size: number; httpEtag: string; httpMetadata?: { contentType?: string } } | null>;
