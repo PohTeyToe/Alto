@@ -267,11 +267,11 @@ function Chats({ state, commands, connection, canEdit, worker }: { state: State;
   }
   /** The last answer again, in its place; or one where a page closed before there was any. */
   const retry = async () => {
-    const was = shown!.messages.at(-1)?.id;
+    const was = JSON.stringify(shown!.messages.at(-1));
     const all = (await read(open!, head?.rev ?? 0).catch(problem))?.messages;
     const last = all?.at(-1);
-    // Another device went on with it meanwhile: now it shows.
-    if (!all || !last || last.id !== was) return;
+    // Another device went on with it meanwhile, or finished that answer: now it shows, and nothing is written over it.
+    if (!all || !last || JSON.stringify(last) !== was) return;
     const before = last.from === "assistant" ? all.slice(0, -1) : all;
     if (last.from === "assistant") setHeld((h) => ({ ...h, [open!]: { ...h[open!]!, messages: before } }));
     void run(open!, before, last.from === "assistant" ? last.id : newId());
