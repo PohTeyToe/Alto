@@ -16,7 +16,8 @@
 //            -> platformRestored: today's rows back, the object ends again, and every connection with it
 //            -> the record done, SHUT gone
 //
-// finish goes on from wherever it broke off; a file already rewound stays shut until it did.
+// finish goes on from wherever it broke off. Until it did, the file is shut from its object's next start on, rewound or not;
+// cancel opens one that isn't rewound.
 import { WorkerEntrypoint } from "cloudflare:workers";
 import { parseLiveWorkerId } from "../dashboard/src/lib/live-workers/model";
 import { appRunner, storageDid, type StorageDid } from "./did-alias";
@@ -51,6 +52,8 @@ export interface RestoreRecord {
 
 type Bucket = Env["BLOBS"];
 const recordKey = (id: string) => `restores/${id}.json`;
+/** When restore `id` began (ms). */
+export const startedAt = (id: string) => Number(id.split("-")[0]);
 
 async function read<T>(bucket: Bucket, key: string): Promise<T | undefined> {
   const o = await bucket.get(key);
@@ -73,22 +76,18 @@ interface Shut {
   /** The file's instanceName. */
   name: string;
 }
-/** How long a file waits for it, when it starts. */
-const READ_MS = 1_000;
+/** What anyone hears who asks for that file. */
+export const RESTORING = "Alto is restoring this file to an earlier version. Try again in a few minutes.";
 
 export const readShut = (bucket: Bucket) => read<Shut>(bucket, SHUT);
 
-/** Whether the file `name` (instanceName) is being restored; undefined when the bucket doesn't say in time. */
+/** Whether the file `name` (instanceName) is being restored; undefined when the bucket can't say. */
 export async function isShut(bucket: Bucket, name: string): Promise<boolean | undefined> {
-  let timer: ReturnType<typeof setTimeout> | undefined;
   try {
-    const shut = await Promise.race([readShut(bucket), new Promise<never>((_, no) => (timer = setTimeout(() => no(new Error("timeout")), READ_MS)))]);
-    return shut?.name === name;
+    return (await readShut(bucket))?.name === name;
   } catch (e) {
     log("restore-shut-unread", { error: e instanceof Error ? e.name : "unknown" });
     return undefined;
-  } finally {
-    clearTimeout(timer);
   }
 }
 
@@ -124,7 +123,14 @@ export class RestoreEntry extends WorkerEntrypoint<Env> {
   async undo(id: string, by: string): Promise<string> {
     const was = await readRecord(this.env.BLOBS, id);
     if (!was.done || !was.before || was.failed) throw new Error(`Restore ${id} isn't done, or changed nothing.`);
-    return this.#start({ file: was.file, at: Number(id.split("-")[0]), by, bookmark: was.before, undoes: id });
+    return this.#start({ file: was.file, at: startedAt(id), by, bookmark: was.before, undoes: id });
+  }
+
+  /** Gives restore `id` up before it rewound the file, which opens as it is. */
+  async cancel(id: string): Promise<void> {
+    const record = await readRecord(this.env.BLOBS, id);
+    if (!(await this.#runner(record.file).platformRestoreCancel(id))) throw new Error(`Restore ${id} is past cancelling. Run: node scripts/restore.mjs finish ${id} (undo takes it back)`);
+    await this.#open(record);
   }
 
   async #start(what: Omit<RestoreRecord, "id">): Promise<string> {
@@ -157,6 +163,9 @@ export class RestoreEntry extends WorkerEntrypoint<Env> {
     const runner = () => this.#runner(record.file);
     // The object ends itself to take the rewind, so this call fails when it worked; it answers only that it couldn't begin.
     let failed: string | undefined = await runner().platformRewind(id).catch(() => undefined);
+    // Cancelled, or finished by another call, meanwhile.
+    const since = await readRecord(bucket, id);
+    if (since.done) return this.#open(since);
     for (let tries = 1; !failed; tries++) {
       // It ends the object after each of its steps, so that call fails too, and the next one says how it stands.
       const how: "restored" | "unchanged" | undefined = await runner()

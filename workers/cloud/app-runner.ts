@@ -47,7 +47,7 @@ import { shellOnlyCall } from "../dashboard/src/lib/shell-calls";
 import { EXPORTER, EXPORT_LIMITS, STORED, exportRefusal, readme, type ReaderStub, type SpoolStub, type Stored } from "./export";
 import { streamOf, zip, type ZipEntry } from "./zip";
 import { COPIER, COPIER_CLASS, copyDatabase, type CopierStub, type OwnCopierStub } from "./fork-copy";
-import { isShut, readRecord, readShut, writeRecord } from "./restore";
+import { RESTORING, isShut, readRecord, readShut, startedAt, writeRecord } from "./restore";
 import type { KeysRefusal } from "./app-store";
 import { AGENT_REFUSED } from "./names";
 import { isOldStore, type AppPerson } from "./people";
@@ -176,10 +176,13 @@ class FileGone extends Error {
 /** The supervisor's rows a restore keeps as they are (platformRewind): whose the file is, who may open it and how, and which agent sessions ended. */
 const KEPT_ROWS = ["meta", "grants", "grant-via", "join-cap", "ever", "link-secret", "links", "invites", "open-web", "hook", "connections", "agreed", "old-people", "profiles", "acl-rev", "ids", "session-ended-queue"];
 
+/** How long a file waits, as it starts, to hear whether it is being restored (#shut). */
+const SHUT_READ_MS = 1_000;
+
 /** The file is being taken back to an earlier moment (restore.ts). */
 class FileRestoring extends Error {
   constructor() {
-    super("Alto is restoring this file to an earlier version. Try again in a few minutes.");
+    super(RESTORING);
   }
 }
 
@@ -997,6 +1000,7 @@ export class AppRunner extends DurableObject<Env> {
    * halfway is finished), for the index to put right.
    */
   async platformPurge(now?: number): Promise<{ kept: number | null } | undefined> {
+    await this.#notRestoring();
     const meta = this.#meta();
     if (!meta) return undefined;
     if (!meta.purging && (meta.deleted === undefined || !trashExpired(meta.deleted, now ?? Date.now()))) {
@@ -1077,7 +1081,7 @@ export class AppRunner extends DurableObject<Env> {
         kv.delete("restore");
         return e instanceof Error ? e.message : String(e);
       }
-      return this.ctx.abort("Restoring this file.");
+      return this.ctx.abort(FACET_RESTARTED);
     });
   }
 
@@ -1085,24 +1089,29 @@ export class AppRunner extends DurableObject<Env> {
    * The object is at its moment: whose the file is and who may open it goes back to what it was just before (whoever was
    * removed since stays out, whoever came since stays in, an agent's or a link's end holds), and the app hears of
    * each change its data doesn't know. Then the object ends once more, and with it whatever connected since the rewind;
-   * the next call answers "restored". "unchanged": the object isn't rewound, though it ended `tries` times for it.
+   * the next call answers "restored". "unchanged": the object isn't rewound, though it ended `tries` times for it. Either
+   * answer stays in the mark, so one that got lost is given again.
    */
   async platformRestored(id: string, tries: number): Promise<"restored" | "unchanged"> {
     const kv = this.#kv;
-    const under = kv.get<{ id: string; done?: true }>("restore");
-    if (under?.id === id && under.done) return "restored";
+    const under = kv.get<{ id: string; done?: true; unchanged?: true }>("restore");
+    if (under?.id === id && under.done) return under.unchanged ? "unchanged" : "restored";
     if (under?.id === id) {
-      if (tries <= 3) this.ctx.abort("Restoring this file.");
-      kv.delete("restore");
+      if (tries <= 3) this.ctx.abort(FACET_RESTARTED);
+      kv.put("restore", { id, done: true, unchanged: true });
       return "unchanged";
     }
     log("restore-rewound", { id });
     const record = await readRecord(this.env.BLOBS, id);
     if (!record.carried) throw new Error(`Restore ${id} has no rows to put back.`);
     this.ctx.storage.transactionSync(() => {
+      // Agent sessions that ended since the restore began were told to this object as it is now (sessionEnded).
+      const ended = (kv.get<SessionEndedEvent[]>("session-ended-queue") ?? []).filter((e) => e.at >= startedAt(id));
       const was = this.#grants().grants;
       for (const k of [...KEPT_ROWS, ...[...kv.list({ prefix: AGENT_PREFIX })].map(([k]) => k)]) kv.delete(k);
       for (const [k, v] of record.carried!) kv.put(k, v);
+      const queued = (kv.get<SessionEndedEvent[]>("session-ended-queue") ?? []).filter((q) => !ended.some((e) => e.session === q.session));
+      if (ended.length) kv.put("session-ended-queue", [...queued, ...ended].slice(-LIMITS.sessionEndedQueue));
       const now = this.#grants().grants;
       for (const user of new Set([...Object.keys(was), ...Object.keys(now)])) {
         const [had, has] = [was[user], now[user]];
@@ -1119,7 +1128,22 @@ export class AppRunner extends DurableObject<Env> {
     kv.put("restore", { id, done: true });
     await this.ctx.storage.sync();
     this.#endFacet(FACET_RESTARTED);
-    return this.ctx.abort("Restoring this file.");
+    return this.ctx.abort(FACET_RESTARTED);
+  }
+
+  /** Ends restore `id` before its rewind, for good; false once the rewind may be set. One at a time with platformRewind. */
+  platformRestoreCancel(id: string): Promise<boolean> {
+    return this.ctx.blockConcurrencyWhile(async () => {
+      const record = await readRecord(this.env.BLOBS, id);
+      if (record.done || record.carried) return false;
+      await writeRecord(this.env.BLOBS, { ...record, done: Date.now(), failed: "It was cancelled." });
+      return true;
+    });
+  }
+
+  /** For a call that would answer from, or write to, rows a restore is about to put back: it fails instead. */
+  async #notRestoring(): Promise<void> {
+    if (await this.#shut()) throw new FileRestoring();
   }
 
   /** Whether the file is being restored; undefined until the bucket said so. */
@@ -1131,8 +1155,9 @@ export class AppRunner extends DurableObject<Env> {
   /**
    * Whether the file is being restored (restore.ts): it answers nobody and runs nothing until that is done. Read as the
    * object starts (constructor), and once that says no, never again: a restore ends the object. Only a file that is
-   * shut reads it again at each call, and so opens as soon as the restore is done. A bucket that doesn't answer shuts no
-   * file: the calls go ahead, each read after goes on beside them, and one that says yes after all ends what they opened.
+   * shut reads it again at each call, and so opens as soon as the restore is done. A bucket that doesn't answer in time
+   * shuts no file: the calls go ahead beside the read (a new one when it failed), and a yes that comes late still
+   * shuts the file and ends what they opened.
    */
   async #shut(): Promise<boolean> {
     if (this.#shutKnown === false || !this.#meta()) return false;
@@ -1142,7 +1167,12 @@ export class AppRunner extends DurableObject<Env> {
       this.#shutUnread = shut === undefined;
       this.#shutKnown = shut;
     });
-    if (!this.#shutUnread) await this.#shutRead;
+    if (!this.#shutUnread) {
+      let timer: ReturnType<typeof setTimeout> | undefined;
+      const late = new Promise<void>((done) => (timer = setTimeout(() => ((this.#shutUnread = true), done()), SHUT_READ_MS)));
+      await Promise.race([this.#shutRead, late]);
+      clearTimeout(timer);
+    }
     return this.#shutKnown === true;
   }
 
@@ -2551,7 +2581,8 @@ export class AppRunner extends DurableObject<Env> {
   }
 
   /** Whether this file is here, not deleted, and holds an open invite for `who`: one in their Home that still counts. */
-  platformInviteOpen(who: string): boolean {
+  async platformInviteOpen(who: string): Promise<boolean> {
+    await this.#notRestoring();
     const meta = this.#meta();
     return !!meta && meta.deleted === undefined && who in this.#invites();
   }
@@ -3305,6 +3336,7 @@ export class AppRunner extends DurableObject<Env> {
 
   /** Who is in the file now, owner first: for its connections' adders' Settings (membersOnly). Null for another app's. */
   async platformMemberIds(input: { app: string; className: string }): Promise<string[] | null> {
+    await this.#notRestoring();
     input = { ...input, app: await storageDid(this.ctx.exports, input.app) };
     const meta = this.#meta();
     if (!meta || meta.app !== input.app || meta.className !== input.className) return null;
@@ -3340,6 +3372,7 @@ export class AppRunner extends DurableObject<Env> {
 
   /** Why `user` may not add a connection for this file of `app`, if so: asked before anything is kept, and again on binding. */
   async platformConnectionRefusal(input: { app: string; className: string; user: string }): Promise<{ error: string; message: string } | null> {
+    if (await this.#shut()) return { error: "restoring", message: RESTORING };
     input = { ...input, app: await storageDid(this.ctx.exports, input.app) };
     const meta = this.#meta();
     const role = meta && meta.deleted === undefined && meta.app === input.app && meta.className === input.className ? this.#roleNow(input.user) : undefined;
@@ -3353,6 +3386,7 @@ export class AppRunner extends DurableObject<Env> {
    * owner takes off one somebody else added. Answers whether it was on the file and theirs to take off.
    */
   async platformConnectionUnbind(input: { id: string; user: string }): Promise<{ removed: boolean }> {
+    await this.#notRestoring();
     const meta = this.#meta();
     const by = this.#boundConnections()[input.id];
     if (!meta || by === undefined || (by !== input.user && meta.owner !== input.user)) return { removed: false };
@@ -3825,6 +3859,7 @@ export class AppRunner extends DurableObject<Env> {
     device?: string;
   } & ({ redirect: string; challenge: string } | { deviceCode: { hash: string; expiresAt: number } })): Promise<{ grant: string; secret: string; role: Role } | AgentRefusal> {
     input = { ...input, app: await storageDid(this.ctx.exports, input.app) };
+    if (await this.#shut()) return { error: "temporarily_unavailable", description: RESTORING };
     if (!this.#agentFile(input.app, input.className)) return { error: "access_denied", description: "You don't have access to this file." };
     const role = this.#roleNow(input.user);
     if (!role) return { error: "access_denied", description: "You don't have access to this file." };
@@ -3849,7 +3884,8 @@ export class AppRunner extends DurableObject<Env> {
   /** Whose grant a refresh token is, when it is the grant's current one for `client`: nothing rotates or is revoked. */
   async platformAgentUser(input: { app: string; className: string; grant: string; secret: string; client: string }): Promise<string | undefined> {
     input = { ...input, app: await storageDid(this.ctx.exports, input.app) };
-    if (!this.#agentFile(input.app, input.className)) return undefined;
+    // Nobody, while it is restored: the refresh that follows says why.
+    if ((await this.#shut()) || !this.#agentFile(input.app, input.className)) return undefined;
     return this.#agents().userOf(input.grant, input.secret, input.client);
   }
 
@@ -3861,6 +3897,8 @@ export class AppRunner extends DurableObject<Env> {
 
   /** Redeem or refresh at the grant store, with the person's role now; a grant it revoked on the way ends here. */
   async #agentTokens(input: { app: string; className: string; grant: string; secret: string; client: string; redirect?: unknown; verifier?: unknown; device?: true; resource?: string }, op: "redeem" | "refresh", invalid: string): Promise<AgentTokens | AgentRefusal> {
+    // "Try later": on invalid_grant a client drops its token.
+    if (await this.#shut()) return { error: "temporarily_unavailable", description: RESTORING };
     if (!this.#agentFile(input.app, input.className)) return { error: "invalid_grant", description: invalid };
     const agents = this.#agents();
     const args = { ...input, roleOf: (u: string) => this.#roleNow(u) };
@@ -3898,6 +3936,7 @@ export class AppRunner extends DurableObject<Env> {
    * in Trash), or isn't theirs.
    */
   async platformAgentOf(input: { app: string; className: string; user: string; grant: string }): Promise<(AgentView & { file: string }) | null> {
+    await this.#notRestoring();
     input = { ...input, app: await storageDid(this.ctx.exports, input.app) };
     const meta = this.#agentFile(input.app, input.className);
     const g = meta && this.#agents().list().find((v) => v.id === input.grant && v.user === input.user);
@@ -3907,6 +3946,7 @@ export class AppRunner extends DurableObject<Env> {
 
   /** The person ends one of their own agents here from the Accounts page: as the Share sheet's Revoke. True when one went. */
   async platformAgentEnd(input: { app: string; className: string; user: string; grant: string }): Promise<boolean> {
+    await this.#notRestoring();
     input = { ...input, app: await storageDid(this.ctx.exports, input.app) };
     const meta = this.#meta();
     if (!meta || meta.app !== input.app || meta.className !== input.className) return false;
@@ -3923,6 +3963,7 @@ export class AppRunner extends DurableObject<Env> {
    * True when one went.
    */
   async platformAgentRevoke(grant: string, client: string, proof: { secret: string } | { verified: true }): Promise<boolean> {
+    await this.#notRestoring();
     const g = await this.#agents().revokeWith(grant, client, proof);
     if (!g) return false;
     await this.#agentGone(g);

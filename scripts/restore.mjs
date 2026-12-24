@@ -3,6 +3,7 @@
 //   node scripts/restore.mjs run    <app DID> <file id> <time>   shows what it would do, asks, then restores
 //   node scripts/restore.mjs undo   <restore id>                 asks, then takes a restore back
 //   node scripts/restore.mjs finish <restore id>                 goes on with one that broke off
+//   node scripts/restore.mjs cancel <restore id>                 gives up one that broke off before the rewind
 // <file id>: cloud-<Class>-<key>. <time>: with its zone, 2026-12-20T17:30:00Z.
 //
 // It calls RestoreEntry (workers/cloud/restore.ts) through a remote service binding, with the Cloudflare login wrangler
@@ -15,8 +16,8 @@ import { getPlatformProxy } from "wrangler";
 
 const local = process.argv.includes("--local");
 const [what, ...args] = process.argv.slice(2).filter((a) => a !== "--local");
-if (args.length !== { run: 3, undo: 1, finish: 1 }[what]) {
-  console.error("usage: restore.mjs run <app DID> <file id> <time>, or undo|finish <restore id>");
+if (args.length !== { run: 3, undo: 1, finish: 1, cancel: 1 }[what]) {
+  console.error("usage: restore.mjs run <app DID> <file id> <time>, or undo|finish|cancel <restore id>");
   process.exit(2);
 }
 const at = what === "run" ? Date.parse(args[2]) : undefined;
@@ -58,7 +59,11 @@ try {
     console.log("Everything written to this file since that restore goes.");
     await confirm(args[0]);
     await finish(await RESTORE.undo(args[0], by));
-  } else await finish(args[0]);
+  } else if (what === "finish") await finish(args[0]);
+  else {
+    await RESTORE.cancel(args[0]);
+    console.log("Cancelled. The file is as it was.");
+  }
 } catch (e) {
   console.error(e instanceof Error ? e.message : String(e));
   process.exitCode = 1;

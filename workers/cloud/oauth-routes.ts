@@ -710,7 +710,7 @@ async function token(request: Request, deps: OAuthDeps): Promise<Response> {
   } else {
     return oauthError("unsupported_grant_type", "Alto takes authorization_code, refresh_token and the device grant.");
   }
-  if ("error" in answer) return oauthError(answer.error, answer.description);
+  if ("error" in answer) return oauthError(answer.error, answer.description, answer.error === "temporarily_unavailable" ? 503 : 400);
   const { signing } = await deps.keys();
   const { token: access } = await signPlatformJwt(
     signing,
