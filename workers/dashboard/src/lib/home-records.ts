@@ -10,13 +10,13 @@
 //   joined    when a device's own Home took the place of the account's, at its first sync
 //
 // An icon is named the same on every device: "app:" and its app's oldest DID, "pin:…" (apps.ts pinKey), "store" or
-// "chat"; one that only this browser has (a build made here, a file kept here) is "here:" and its id, and its records stay.
+// "chat"; one that only this browser has (a build made here, a file kept here or on a host of the person's own) is "here:" and its id, and its records stay.
 // Pure: home-sync.ts reads and writes.
 import { generateNKeysBetween } from "fractional-indexing";
 import { firstPartyDids, newApp, newDid, oldApp } from "../../app-moves";
 import keyMoves from "../../didkey-moves.json" with { type: "json" };
 import type { HomePin, InstalledApp, SavedHome } from "./apps";
-import { parseLiveWorkerId } from "./live-workers/model";
+import { goneMark, onOwnHost } from "./home-icons";
 import { SLOTS, STARTERS, standInKeys, starterKey } from "./public-apps";
 import { parseDid } from "./swbn/identity";
 
@@ -41,6 +41,15 @@ const APP = "app:";
 const HERE = "here:";
 /** Whether an icon is this browser's alone: its records are never sent. */
 export const isHere = (icon: string): boolean => icon.startsWith(HERE);
+/** Makes the records of icons on other hosts this browser's alone, those it had from when they were sent (Dec 24, 2026, till 6 AM PT). */
+export function keepHere(records: Records, pending: Record<string, unknown>): void {
+  for (const k of Object.keys(records)) {
+    if (!/^[spa]\|pin:/.test(k) || !onOwnHost(iconOf(k))) continue;
+    records[`${k.slice(0, 2)}${HERE}${iconOf(k)}`] ??= records[k];
+    delete records[k];
+    delete pending[k];
+  }
+}
 /** The icon a record is about. */
 export const iconOf = (record: string): string => record.slice(record.indexOf("|") + 1);
 
@@ -99,7 +108,7 @@ function keysOf(icon: string, here: ReadonlyMap<string, AppRecord>): string[] {
   if (!app) return [absent];
   return absent in SLOTS ? [absent, app.id] : [app.id, absent];
 }
-const pinIcon = (pin: HomePin) => (pin.kind === "folder" ? pin.key : parseLiveWorkerId(pin.id) ? pin.key : HERE + pin.key);
+const pinIcon = (pin: HomePin) => (onOwnHost(pin.key) ? HERE + pin.key : pin.key);
 const STARTER_ICONS = new Map(STARTERS.map((e) => [starterKey(e.id), appIcon(e.id)]));
 const SLOT_ICONS = new Map(Object.entries(SLOTS).map(([key, did]) => [key, appIcon(did)]));
 
@@ -224,6 +233,8 @@ export function changes(r: Records, local: LocalHome): { records: Records; arran
   // One new here goes to the grid's end, on every device, but for those the dock starts with (Dashboard.tsx DOCKED).
   const slots = [...SLOT_ICONS.values()];
   Object.assign(out, append(next, [...apps.keys(), ...pins.keys()].filter((i) => !placeOf(next, i) && !slots.includes(i))));
+  // One put back is said whole: of a removed one the account has only its mark.
+  for (const k of Object.keys(out)) if (k.startsWith("s|") && r[k] === "gone") for (const of of ["p", "a"]) { const rest = `${of}|${iconOf(k)}`; if (r[rest] !== undefined) out[rest] ??= r[rest]; }
   return { records: out, arranged };
 }
 
@@ -258,6 +269,14 @@ export function project(r: Records, local: LocalHome): SavedHome & { pins: HomeP
     if (i.startsWith(APP) && !apps.has(i) && state !== "gone" && what && !(absentKey(i) in SLOTS)) away.push({ key: absentKey(i), off: state === "off", app: what });
   }
   return { order, ...((dock.length || local.dock) && { dock }), hidden, ...(away.length && { away }), pins };
+}
+
+/** The account's records as this browser knows them, the marks of removed icons as those icons: one it never heard of is left out, as there is nothing here to remove. */
+export function unmarked(records: readonly { k: string; v: unknown }[], known: Records, local: LocalHome): { k: string; v: unknown }[] {
+  if (!records.some((r) => r.k.startsWith("s|#"))) return [...records];
+  const icons = new Set([...Object.keys(known).filter((k) => /^[spa]\|/.test(k)).map(iconOf), ...appsBy(local.apps).keys(), ...local.pins.map(pinIcon), ...SLOT_ICONS.values(), ...STARTER_ICONS.values(), "store", "chat"]);
+  const marks = new Map([...icons].map((i) => [`s|${goneMark(i)}`, `s|${i}`]));
+  return records.flatMap((r) => (!r.k.startsWith("s|#") ? [r] : marks.has(r.k) ? [{ k: marks.get(r.k)!, v: r.v }] : []));
 }
 
 /** Whether two Homes are the same to this browser. */

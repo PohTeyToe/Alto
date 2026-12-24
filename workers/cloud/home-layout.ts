@@ -1,17 +1,21 @@
 import { stands, type By } from "./decided";
 import type { Sql } from "./drive";
-import { CLOUD, parseLiveWorkerId } from "../dashboard/src/lib/live-workers/model";
+import { goneMark, onOwnHost } from "../dashboard/src/lib/home-icons";
 // One person's Home, the same on all their devices: small records, each about one thing of one icon (where it stands,
-// whether it is on Home, what it is), as the shell writes and reads them (workers/dashboard/src/lib/home-sync.ts). The
-// cloud knows none of what they say. Of two writes of one record the later stands, by when the person made it
-// (decided.ts), so a device that was offline undoes nothing done since. A record is never deleted: an icon taken off
-// Home is a record that says so, or an old device would bring it back.
+// whether it is on Home, what it is), as the shell writes and reads them (workers/dashboard/src/lib/home-sync.ts). Of two
+// writes of one record the later stands, by when the person made it (decided.ts), so a device that was offline undoes
+// nothing done since.
+//
+// What is kept (home-icons.ts): nothing of a file or a folder on another host, whatever a device sends. And an
+// icon that was removed leaves its mark alone, "s|#…", which old devices are told by, or one would bring it back.
 //
 // Pure over a Durable Object's SQL: it is in the person's Drive (worker.ts).
 
 export const HOME_LIMITS = {
-  /** Records one Home holds. */
+  /** Records one Home holds, three for each icon on it. Removed ones count for nothing. */
   records: 4000,
+  /** Removed icons it remembers, the latest: a device away since before them keeps its icon of one. */
+  removed: 20_000,
   /** In one request. */
   writes: 500,
   key: 700,
@@ -34,69 +38,129 @@ export interface HomeAnswer {
   records: HomeRecord[];
   /** `expect` wasn't the revision: nothing was written. */
   moved?: true;
+  /** The keys of the writes there was no room for: not kept, for the device to send again. */
+  refused?: string[];
+  /** It answers with marks (`sync`), which one a deploy hasn't reached yet doesn't. */
+  marks?: true;
 }
 
-/**
- * Whether a record is of a file or a folder on another host than this cloud (apps.ts pinKey), whose names are its
- * host's alone, as the privacy policy says: none is kept here, whatever a device sends.
- */
-const elsewhere = (k: string): boolean => {
-  const pin = /^\w+\|pin:(file|folder):(.*)$/s.exec(k);
-  return !!pin && (pin[1] === "file" ? parseLiveWorkerId(pin[2])?.host !== CLOUD : !pin[2]!.startsWith(`${CLOUD}:`));
-};
+const GONE = "gone";
+const iconOf = (k: string) => k.slice(k.indexOf("|") + 1);
+/** Whether a record is about an icon, rather than all of Home ("v|sort", "arranged"). */
+const ofIcon = (k: string) => /^[spa]\|/.test(k);
+/** The row that holds the revision, no device's to read. */
+const REV = "rev";
+/** Whether a record is of a file or a folder on another host, which is never kept: a shell from before Dec 24, 2026, 6 AM PT sends them. */
+const elsewhere = (k: string) => ofIcon(k) && onOwnHost(iconOf(k));
 
 export class HomeRecords {
   constructor(private readonly sql: Sql) {
     sql.exec(`CREATE TABLE IF NOT EXISTS home (k TEXT PRIMARY KEY, v TEXT NOT NULL, at INTEGER NOT NULL, device TEXT NOT NULL, clock INTEGER NOT NULL, rev INTEGER NOT NULL)`);
     sql.exec(`CREATE INDEX IF NOT EXISTS home_rev ON home (rev)`);
-    // Those kept in the first hour of Dec 24, 2026.
-    for (const { k } of sql.exec(`SELECT k FROM home WHERE k LIKE '%|pin:%'`).toArray()) if (elsewhere(k as string)) sql.exec(`DELETE FROM home WHERE k = ?`, k);
+    if (!this.rev() || this.#row(REV)) return;
+    // One from before Dec 24, 2026, 6 AM PT, which kept other hosts' files, and removed icons whole.
+    for (const k of this.#pins()) if (elsewhere(k)) sql.exec(`DELETE FROM home WHERE k = ?`, k);
+    for (const { k, at, device, clock, rev } of sql.exec(`SELECT * FROM home WHERE k LIKE 's|%' AND v = ?`, JSON.stringify(GONE)).toArray()) this.#remove(iconOf(k as string), [at, device, clock, rev]);
+    // A number of its own from here on, which only goes up: past any given out while it was the highest among the rows,
+    // which went back when the last of them was deleted.
+    this.#setRev(this.rev() + 100_000);
   }
 
   rev(): number {
     return Number(this.sql.exec(`SELECT max(rev) AS rev FROM home`).toArray()[0]?.rev ?? 0);
   }
+  #setRev(rev: number) {
+    this.sql.exec(`INSERT OR REPLACE INTO home (k, v, at, device, clock, rev) VALUES (?, '0', 0, '', 0, ?)`, REV, rev);
+  }
+
+  /** What this keeps against its rule, for the hourly check (worker.ts scheduled): anything of other hosts' files and folders, and removed icons with more than their mark. */
+  strays(): number {
+    return this.#pins().filter(elsewhere).length + Number(this.sql.exec(`SELECT count(*) AS n FROM home WHERE k LIKE 's|%' AND k NOT LIKE 's|#%' AND v = ?`, JSON.stringify(GONE)).toArray()[0]!.n);
+  }
 
   /**
    * Takes a device's writes and answers what changed since it last read (`since`), with what stands for each record it
-   * wrote. `expect`: only while Home is at that revision (a first sync, which writes after what it read).
+   * wrote. `expect`: only while Home is at that revision (a first sync, which writes after what it read). `marks`: the
+   * device knows a removed icon by its mark; a shell from before Dec 24, 2026, 6 AM PT doesn't, and isn't told of those.
    */
-  sync(device: string, since: number, writes: HomeWrite[], expect?: number): HomeAnswer {
+  sync(device: string, since: number, writes: HomeWrite[], expect: number | undefined, marks: boolean): HomeAnswer {
     const was = this.rev();
-    if (expect !== undefined && expect !== was) return { rev: was, records: this.#since(0), moved: true };
-    const rev = was + 1;
-    let room = HOME_LIMITS.records - Number(this.sql.exec(`SELECT count(*) AS n FROM home`).toArray()[0]!.n);
+    const tells = (r: HomeRecord) => marks || !r.k.startsWith("s|#");
+    if (expect !== undefined && expect !== was) return { rev: was, records: this.#since(0).filter(tells), moved: true, ...(marks && { marks }) };
     writes = writes.filter((w) => !elsewhere(w.k));
-    for (const w of writes) {
-      const held = this.sql.exec(`SELECT at, device, clock FROM home WHERE k = ?`, w.k).toArray()[0];
+    // Ahead of the account: its numbers went back once, and it may have missed any since. It reads the whole.
+    if (since > was) since = 0;
+    const rev = was + 1;
+    let room = HOME_LIMITS.records - Number(this.sql.exec(`SELECT count(*) AS n FROM home WHERE k NOT LIKE 's|#%'`).toArray()[0]!.n);
+    const refused: string[] = [];
+    // Whether an icon is on Home first, then what else there is of it; and of those, removals first, which make room.
+    const turn = (w: HomeWrite) => (!w.k.startsWith("s|") ? 2 : w.v === GONE ? 0 : 1);
+    for (const w of [...writes].sort((a, b) => turn(a) - turn(b))) {
+      const mark = ofIcon(w.k) ? `s|${goneMark(iconOf(w.k))}` : undefined;
+      const gone = mark ? this.#row(mark) : undefined;
+      // Of a removed icon nothing else is kept; one there was no room to put back waits whole.
+      if (gone && !w.k.startsWith("s|")) {
+        if (refused.includes(`s|${iconOf(w.k)}`)) refused.push(w.k);
+        continue;
+      }
+      const held = this.#row(w.k) ?? gone;
       const by: By = { device, clock: w.clock };
-      if (held ? !stands({ at: w.at, by }, { at: Number(held.at), by: { device: String(held.device), clock: Number(held.clock) } }, 0) : room-- <= 0) continue;
+      if (held && !stands({ at: w.at, by }, { at: Number(held.at), by: { device: String(held.device), clock: Number(held.clock) } }, 0)) continue;
+      if (w.k.startsWith("s|") && w.v === GONE) {
+        room += this.#remove(iconOf(w.k), [w.at, device, w.clock, rev]);
+        continue;
+      }
+      if (!this.#row(w.k) && room-- <= 0) {
+        room = 0;
+        refused.push(w.k);
+        continue;
+      }
+      if (gone) this.sql.exec(`DELETE FROM home WHERE k = ?`, mark);
       this.sql.exec(`INSERT OR REPLACE INTO home (k, v, at, device, clock, rev) VALUES (?, ?, ?, ?, ?, ?)`, w.k, JSON.stringify(w.v), w.at, device, w.clock, rev);
     }
+    if (this.rev() === rev) this.#setRev(rev);
     const records = new Map(this.#since(since).map((r) => [r.k, r]));
     for (const { k } of writes) {
-      const r = records.has(k) ? undefined : this.sql.exec(`SELECT k, v FROM home WHERE k = ?`, k).toArray()[0];
-      if (r) records.set(k, read(r));
+      for (const key of ofIcon(k) ? [k, `s|${goneMark(iconOf(k))}`] : [k]) {
+        const r = records.has(key) ? undefined : this.#row(key);
+        if (r) records.set(key, read(r));
+      }
     }
-    return { rev: this.rev(), records: [...records.values()] };
+    return { rev: this.rev(), records: [...records.values()].filter(tells), ...(refused.length && { refused }), ...(marks && { marks }) };
   }
 
+  /** Forgets a removed icon but for its mark, and the oldest marks past their limit. Answers how many records went. */
+  #remove(icon: string, by: unknown[]): number {
+    const of = ["s", "p", "a"].map((what) => `${what}|${icon}`);
+    const had = of.filter((k) => this.#row(k)).length;
+    this.sql.exec(`DELETE FROM home WHERE k IN (?, ?, ?)`, ...of);
+    this.sql.exec(`INSERT OR REPLACE INTO home (k, v, at, device, clock, rev) VALUES (?, ?, ?, ?, ?, ?)`, `s|${goneMark(icon)}`, JSON.stringify(GONE), ...by);
+    this.sql.exec(`DELETE FROM home WHERE k IN (SELECT k FROM home WHERE k LIKE 's|#%' ORDER BY at DESC LIMIT -1 OFFSET ?)`, HOME_LIMITS.removed);
+    return had;
+  }
+
+  #pins(): string[] {
+    return this.sql.exec(`SELECT k FROM home WHERE k LIKE '%|pin:%'`).toArray().map((r) => r.k as string);
+  }
+  #row(k: string) {
+    return this.sql.exec(`SELECT k, v, at, device, clock FROM home WHERE k = ?`, k).toArray()[0];
+  }
   #since(rev: number): HomeRecord[] {
-    return this.sql.exec(`SELECT k, v FROM home WHERE rev > ? ORDER BY k`, rev).toArray().map(read);
+    return this.sql.exec(`SELECT k, v FROM home WHERE rev > ? AND k != ? ORDER BY k`, rev, REV).toArray().map(read);
   }
 }
 const read = (r: Record<string, unknown>): HomeRecord => ({ k: r.k as string, v: JSON.parse(r.v as string) });
 
 /** What a device sends to POST /home, checked: `now` and each write's `at` on its own clock, taken as ages from the cloud's (never in the future). */
-export function homeWrites(body: unknown, now: number, maxAge: number): { device: string; since: number; writes: HomeWrite[]; expect?: number } | undefined {
-  const b = body as { device?: unknown; since?: unknown; now?: unknown; writes?: unknown; expect?: unknown } | null;
+export function homeWrites(body: unknown, now: number, maxAge: number): { device: string; since: number; writes: HomeWrite[]; expect?: number; marks: boolean } | undefined {
+  const b = body as { device?: unknown; since?: unknown; now?: unknown; writes?: unknown; expect?: unknown; marks?: unknown } | null;
   const whole = (n: unknown): n is number => Number.isSafeInteger(n) && (n as number) >= 0;
   if (!b || typeof b.device !== "string" || !/^[\w-]{8,64}$/.test(b.device) || !whole(b.since) || !whole(b.now) || !Array.isArray(b.writes) || b.writes.length > HOME_LIMITS.writes) return undefined;
   if (b.expect !== undefined && !whole(b.expect)) return undefined;
   const writes: HomeWrite[] = [];
   for (const w of b.writes as { k?: unknown; v?: unknown; at?: unknown }[]) {
-    if (typeof w?.k !== "string" || !w.k || w.k.length > HOME_LIMITS.key || w.v === undefined || !whole(w.at) || JSON.stringify(w.v).length > HOME_LIMITS.value) return undefined;
+    if (typeof w?.k !== "string" || !w.k || w.k === REV || w.k.startsWith("s|#") || w.k.length > HOME_LIMITS.key || w.v === undefined || !whole(w.at) || JSON.stringify(w.v).length > HOME_LIMITS.value) return undefined;
     writes.push({ k: w.k, v: w.v, clock: w.at, at: now - Math.min(Math.max(b.now - w.at, 0), maxAge) });
   }
-  return { device: b.device, since: b.since, writes, ...(b.expect !== undefined && { expect: b.expect as number }) };
+  return { device: b.device, since: b.since, writes, marks: b.marks === true, ...(b.expect !== undefined && { expect: b.expect as number }) };
 }

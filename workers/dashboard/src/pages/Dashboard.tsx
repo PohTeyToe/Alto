@@ -30,7 +30,7 @@ import { forkRefusal } from "../lib/fork";
 import { awayEntry, catalogEntry, loadCatalog, openStoreApp, storeApp, useStoreAccess, type CatalogApp } from "../lib/catalog";
 import { BROWSE_ENTRY, CANVAS_ENTRY, SLOTS, STARTERS, mayListFiles, slotKeys, standInKeys, starterKey } from "../lib/public-apps";
 import { appIcon } from "../lib/home-records";
-import { earlierHome, toldEarlier, restoreEarlier } from "../lib/home-sync";
+import { earlierHome, tellFull, toldEarlier, restoreEarlier } from "../lib/home-sync";
 import { openBrowse } from "../lib/open-browse";
 import { pressedInAlto } from "../lib/first-open";
 import { alreadyOffered } from "../lib/offered";
@@ -41,8 +41,8 @@ import { CloudError, useAccount, type CloudTrashed, type Invite } from "../lib/c
 import { signIn } from "../lib/sign-in";
 import { Toasts, type Toast } from "alto-ui/kit/toasts";
 import { onHostsChanged } from "../lib/live-workers/saved-hosts";
-import { liveWorkerHosts, type LiveWorkerEntry, type HostFile } from "../lib/live-workers/hosts";
-import { CLOUD, parseLiveWorkerId } from "../lib/live-workers/model";
+import type { LiveWorkerEntry, HostFile } from "../lib/live-workers/hosts";
+import { CLOUD } from "../lib/live-workers/model";
 import type { TrashEntry } from "../lib/backend";
 import {
   fileLocation,
@@ -392,6 +392,7 @@ export function Dashboard() {
       void toldEarlier();
       setAlert({ id: Date.now(), text: "Home is now the same on all your devices", detail: `${touched() ? "Touch and hold" : "Right-click"} Home for this device's earlier one`, action: { label: "Use earlier", run: () => void restoreEarlier().catch(fail) } });
     }, () => {});
+    void tellFull().then((full) => full && setAlert({ id: Date.now(), text: "Home is full", detail: "What you added last is on this device alone. Take something off Home to make room" }), () => {});
   }, [kept]);
 
   /** Taken at the press of an invite's Accept, what opens its file once it is accepted: as a joined one is (pages/ShareOpen.tsx), its app got first where it isn't here. Only while the person is still on Home, and it is the `last` they accepted. */
@@ -606,9 +607,6 @@ export function Dashboard() {
   }
   const openPin = (pin: HomePin) => void pinTab(pin).then(goFromHere(), fail);
   for (const pin of pins) {
-    // On a computer this browser doesn't know (the person's other devices do): nothing here could open it.
-    const host = pin.kind === "folder" ? pin.host : parseLiveWorkerId(pin.id)?.host;
-    if (host && host !== CLOUD && !liveWorkerHosts().some((h) => h.id === host)) continue;
     if (pin.kind === "folder") {
       const inside = [
         ...folders.filter((d) => d.host === pin.host && d.parent === pin.id).map((d) => ({ key: d.id, name: d.name, appKey: d.id, folder: { color: d.color } })),

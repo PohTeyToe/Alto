@@ -1233,7 +1233,7 @@ export class ShellEntry extends WorkerEntrypoint<Env> {
       if (!sent) return fail("bad-request", "Send { device, since, now, writes: [{ k, v, at }] }.", 400);
       // The page's sign-in may have changed since it wrote this down: another person's Home is never written.
       if (new URL(request.url).searchParams.get("as") !== user) return fail("other-user", "Someone else is signed in now.", 409);
-      return json(await this.ctx.exports.Drive.getByName(user).home(sent.device, sent.since, sent.writes, sent.expect));
+      return json(await this.ctx.exports.Drive.getByName(user).home(sent.device, sent.since, sent.writes, sent.expect, sent.marks));
     }
     if (path === "/home/watch" && request.method === "GET") return this.ctx.exports.Drive.getByName(user).fetch(new Request("https://drive.internal/home", { headers: { upgrade: request.headers.get("upgrade") ?? "" } }));
     // /token: the shell's, per app, bound to the key its page names (`jkt`), so it stands only with that key's proof

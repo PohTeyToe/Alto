@@ -592,9 +592,9 @@ const HOME = "home";
 export class Drive extends DurableObject<Env> {
   #tree = new Tree(this.ctx.storage.sql);
   #home = new HomeRecords(this.ctx.storage.sql);
-  home(device: string, since: number, writes: HomeWrite[], expect?: number): HomeAnswer {
+  home(device: string, since: number, writes: HomeWrite[], expect: number | undefined, marks: boolean): HomeAnswer {
     const was = this.#home.rev();
-    const answer = this.#home.sync(device, since, writes, expect);
+    const answer = this.#home.sync(device, since, writes, expect, marks);
     if (answer.rev !== was) {
       for (const ws of this.ctx.getWebSockets(HOME)) {
         try {
@@ -605,6 +605,10 @@ export class Drive extends DurableObject<Env> {
       }
     }
     return answer;
+  }
+  /** What their Home keeps that it shouldn't (home-layout.ts strays), once this is awake and so has cleared what it had. */
+  homeStrays(): number {
+    return this.#home.strays();
   }
   /** GET /home/watch (shell-entry.ts, for the person alone): the socket only listens; a ping is answered without waking this. */
   async fetch(request: Request): Promise<Response> {
@@ -728,6 +732,10 @@ export class Directory extends DurableObject<Env> {
   sweep(limit: number): string[] | null {
     const at = this.ctx.storage.kv.get<string | null>("sessions-swept");
     return at === null ? null : this.#dir.people(at ?? "", limit);
+  }
+  /** Everyone with a handle, by id, `limit` after `after`. */
+  people(after: string, limit: number): string[] {
+    return this.#dir.people(after, limit);
   }
   /** It is done up to this person, or, with null, over everyone. */
   swept(last: string | null): void {
@@ -1264,6 +1272,19 @@ async function sweepSessions(exports: any): Promise<void> {
   log(failed ? "session-sweep-failed" : "retention", { what: "agent-sessions", people: people.length, ...(failed ? { failed } : {}) });
 }
 
+/** Wakes everyone's Drive, which clears their Home of names that aren't ours to keep (home-layout.ts), and counts what is left. Until it said none is. */
+async function checkHomes(exports: any): Promise<void> {
+  let [people, strays, failed, after] = [0, 0, 0, ""];
+  for (;;) {
+    const users: string[] = await exports.Directory.getByName("all").people(after, 100);
+    if (!users.length) break;
+    after = users.at(-1)!;
+    people += users.length;
+    for (const n of await Promise.all(users.map((u) => exports.Drive.getByName(u).homeStrays().catch(() => undefined)))) n === undefined ? failed++ : (strays += n);
+  }
+  log("home-names", { people, strays, failed });
+}
+
 export { AppStore } from "./app-store";
 
 export { AppEntry } from "./app-entry";
@@ -1283,5 +1304,6 @@ export default {
     const r = await ctx.exports.OAuthClients.getByName("dcr").sweep();
     log("retention", { what: "oauth-registrations", ...r });
     await sweepSessions(ctx.exports);
+    await checkHomes(ctx.exports);
   },
 };

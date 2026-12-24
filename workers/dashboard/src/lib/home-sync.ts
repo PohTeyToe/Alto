@@ -14,13 +14,15 @@ import { WELCOME_FILE, invalidateApps, pinKey, listApps, movedFromOf, notifyApps
 import { accountNow, loadAccount, onAccountChanged } from "./cloud";
 import { APPS, LIVE_FILES, META, done, req, transaction } from "./db";
 import { setHomeView, viewNow, onHomeViewPicked, type HomeView } from "./home-view";
-import { appIcon, changes, isHere, iconOf, join, project, sameHome, twins, type LocalHome, type Records } from "./home-records";
+import { appIcon, changes, isHere, iconOf, join, keepHere, project, sameHome, twins, unmarked, type LocalHome, type Records } from "./home-records";
 import { unpressed } from "./first-open";
 import { parseLiveWorkerId } from "./live-workers/model";
 import type { LiveFile } from "./live-files";
 
 /** What this browser keeps of an account's Home. */
 interface Kept {
+  /** It has read the account's Home whole since that has marks for removed icons (home-icons.ts): Dec 24, 2026. */
+  marks?: true;
   /** The account's revision as last read; none until the first sync. */
   rev?: number;
   /** Every record, this browser's changes included, and those of the icons only it has. */
@@ -31,6 +33,8 @@ interface Kept {
   clock: number;
   /** The cloud's clock less this one's. */
   offset: number;
+  /** Since when the account has no room for some of them (home-layout.ts HOME_LIMITS); `told`: the person was told. */
+  full?: { since: number; told?: true };
   /** The first sync's: only while the account has nothing. */
   first?: true;
   /** The files and folders on Home that came from another device. */
@@ -64,6 +68,12 @@ const REMOVABLE_AT = 1797919065000;
 const fresh = (): Kept => ({ records: {}, pending: {}, clock: 0, offset: 0, received: [], foreign: [] });
 const get = <T>(tx: IDBTransaction, key: string) => req(tx.objectStore(META).get(key)) as Promise<T | undefined>;
 const put = (tx: Tx, key: string, value: unknown) => void tx.objectStore(META).put(value, key);
+
+const keptOf = async (tx: IDBTransaction, user: string) => {
+  const kept = await get<Kept>(tx, keptKey(user));
+  if (kept) keepHere(kept.records, kept.pending);
+  return kept;
+};
 
 /** A transaction on Home, and the apps there are as it began: read before it, as their records hold whole builds. */
 type Tx = IDBTransaction & { apps: AppSummary[] };
@@ -136,14 +146,14 @@ async function enter(user: string): Promise<void> {
   await onHome(async (tx) => {
     const active = await get<Active>(tx, ACTIVE);
     if (active?.user === user && !active.left) return { answer: undefined };
-    const kept = (await get<Kept>(tx, keptKey(user))) ?? fresh();
+    const kept = (await keptOf(tx, user)) ?? fresh();
     const home = await readHome(tx);
     if (active?.user === user) {
       // Back: what was away with them returns, before anything here is taken for a change of theirs.
       writeHome(tx, { ...home, pins: [...home.pins, ...(kept.left ?? []).filter((p) => !home.pins.some((q) => q.key === p.key))] });
       delete kept.left;
     } else if (active) {
-      const theirs = (await get<Kept>(tx, keptKey(active.user))) ?? fresh();
+      const theirs = (await keptOf(tx, active.user)) ?? fresh();
       const { apps } = tx;
       theirs.aside = { home: { ...home, hidden: (home.hidden ?? []).filter((k) => !parseLiveWorkerId(k)) }, apps: apps.map((a) => a.id) };
       put(tx, keptKey(active.user), theirs);
@@ -165,7 +175,7 @@ export async function leaveHome(): Promise<void> {
   await onHome(async (tx) => {
     const active = await get<Active>(tx, ACTIVE);
     if (!active || active.left) return { answer: undefined };
-    const kept = (await get<Kept>(tx, keptKey(active.user))) ?? fresh();
+    const kept = (await keptOf(tx, active.user)) ?? fresh();
     if (kept.rev !== undefined) await note(tx, kept);
     const here = new Set(((await req(tx.objectStore(LIVE_FILES).getAll())) as LiveFile[]).flatMap((f) => [f.id, ...(f.actor ? [f.actor] : [])]));
     const home = await readHome(tx);
@@ -183,6 +193,8 @@ interface Answer {
   rev: number;
   records: { k: string; v: unknown }[];
   moved?: true;
+  refused?: string[];
+  marks?: true;
 }
 class Refused extends Error {}
 async function post(user: string, body: object): Promise<{ answer: Answer; offset: number }> {
@@ -192,7 +204,7 @@ async function post(user: string, body: object): Promise<{ answer: Answer; offse
     credentials: "same-origin",
     cache: "no-store",
     headers: { "content-type": "application/json" },
-    body: JSON.stringify({ device: deviceId(), now: sent, ...body }),
+    body: JSON.stringify({ device: deviceId(), now: sent, marks: true, ...body }),
     signal: AbortSignal.timeout(20_000),
   });
   if (res.status === 409) void loadAccount(true);
@@ -224,9 +236,9 @@ async function first(user: string): Promise<void> {
   const { answer, offset } = await post(user, { since: 0, writes: [] });
   await onHome(async (tx) => {
     const active = await get<Active>(tx, ACTIVE);
-    const kept = await get<Kept>(tx, keptKey(user));
+    const kept = await keptOf(tx, user);
     if (active?.user !== user || active.left || !kept || kept.rev !== undefined) return { answer: undefined };
-    const account: Records = Object.fromEntries(answer.records.map((r) => [r.k, r.v]));
+    const account: Records = Object.fromEntries(unmarked(answer.records, {}, await local(tx, kept)).map((r) => [r.k, r.v]));
     const home = await local(tx, { ...kept, records: account });
     const at = arrangedAt(home);
     const held = account.arranged as Arranged | undefined;
@@ -239,6 +251,7 @@ async function first(user: string): Promise<void> {
     kept.records = { ...account };
     if (empty) kept.first = true;
     kept.rev = answer.rev;
+    if (answer.marks) kept.marks = true;
     write(kept, records, false);
     if (wins && at) {
       kept.records.arranged = { at: at + offset } satisfies Arranged;
@@ -259,13 +272,15 @@ async function sync(user: string, pull: number): Promise<void> {
   const read = () =>
     onHome(async (tx) => {
       const active = await get<Active>(tx, ACTIVE);
-      const kept = await get<Kept>(tx, keptKey(user));
+      const kept = await keptOf(tx, user);
       if (active?.user !== user || active.left || kept?.rev === undefined) return { answer: undefined };
       await note(tx, kept);
       const changed = await show(tx, kept);
       put(tx, keptKey(user), kept);
       return { changed, answer: kept };
     });
+  // What there was no room for waits for the next sync.
+  const refused = new Set<string>();
   for (;;) {
     const kept = await read();
     if (!kept) return;
@@ -273,15 +288,16 @@ async function sync(user: string, pull: number): Promise<void> {
     const writes: { k: string; v: unknown; at: number }[] = [];
     let size = 0;
     for (const [k, at] of Object.entries(kept.pending)) {
+      if (refused.has(k)) continue;
       size += k.length + JSON.stringify(kept.records[k]).length + 40;
       if (writes.length && (size > 400_000 || writes.length >= 400)) break;
       writes.push({ k, v: kept.records[k], at });
     }
-    if (!writes.length && pull <= kept.rev!) return;
+    if (!writes.length && kept.marks && pull <= kept.rev!) return;
     pull = 0;
-    const { answer, offset } = await post(user, { since: kept.rev, writes, ...(kept.first && { expect: 0 }) });
+    const { answer, offset } = await post(user, { since: kept.marks ? kept.rev : 0, writes, ...(kept.first && { expect: 0 }) });
     await onHome(async (tx) => {
-      const now = await get<Kept>(tx, keptKey(user));
+      const now = await keptOf(tx, user);
       const active = await get<Active>(tx, ACTIVE);
       if (!now || active?.user !== user || active.left) return { answer: undefined };
       if (answer.moved) {
@@ -292,15 +308,19 @@ async function sync(user: string, pull: number): Promise<void> {
       // What the person did here while it was on its way counts before what came back.
       await note(tx, now);
       const sent = new Map(writes.map((w) => [w.k, w.at]));
-      if (!sent.has("joined") && answer.records.some((r) => r.k === "joined")) await keepEarlier(tx, user, await local(tx, now));
+      if (!sent.has("joined") && answer.records.some((r) => r.k === "joined" && JSON.stringify(r.v) !== JSON.stringify(now.records.joined))) await keepEarlier(tx, user, await local(tx, now));
       const home = await local(tx, now);
-      for (const { k, v } of answer.records) {
+      for (const { k, v } of unmarked(answer.records, now.records, home)) {
         if (now.pending[k] !== undefined && now.pending[k] !== sent.get(k)) continue;
         if (k.startsWith("s|") && v === "gone" && now.records[k] !== "gone") for (const twin of twins(home, iconOf(k))) now.records[`s|${twin}`] = "off";
         now.records[k] = v;
       }
-      for (const [k, at] of sent) if (now.pending[k] === at) delete now.pending[k];
+      for (const k of answer.refused ?? []) refused.add(k);
+      for (const [k, at] of sent) if (now.pending[k] === at && !refused.has(k)) delete now.pending[k];
+      if (refused.size) now.full ??= { since: Date.now() };
+      else if (writes.length) delete now.full;
       now.rev = answer.rev;
+      if (answer.marks) now.marks = true;
       now.offset = offset;
       delete now.first;
       const changed = await show(tx, now);
@@ -308,6 +328,8 @@ async function sync(user: string, pull: number): Promise<void> {
       return { changed, answer: undefined };
     });
     if (answer.moved) return first(user).then(() => sync(user, 0));
+    // The cloud is of before marks still: the next sync asks again.
+    if (!answer.marks) return showView(user);
     await showView(user);
   }
 }
@@ -317,7 +339,7 @@ async function sync(user: string, pull: number): Promise<void> {
 const KIND = typeof screen !== "undefined" && Math.min(screen.width, screen.height) < 600 ? "phone" : "desktop";
 const viewRecords = (v: Pick<HomeView, "show" | "sort" | "size"> = { show: "grid", sort: "manual", size: "medium" }): Records => ({ "v|sort": v.sort, [`v|${KIND}`]: { show: v.show, size: v.size } });
 async function showView(user: string) {
-  const kept = await onHome(async (tx) => ({ answer: await get<Kept>(tx, keptKey(user)) }));
+  const kept = await onHome(async (tx) => ({ answer: await keptOf(tx, user) }));
   const now = viewNow();
   const sort = kept?.records["v|sort"] as HomeView["sort"] | undefined;
   const own = kept?.records[`v|${KIND}`] as Pick<HomeView, "show" | "size"> | undefined;
@@ -327,7 +349,7 @@ async function showView(user: string) {
 async function noteView(): Promise<void> {
   await onHome(async (tx) => {
     const active = await get<Active>(tx, ACTIVE);
-    const kept = active && !active.left ? await get<Kept>(tx, keptKey(active.user)) : undefined;
+    const kept = active && !active.left ? await keptOf(tx, active.user) : undefined;
     if (!active || kept?.rev === undefined) return { answer: undefined };
     const picked = Object.fromEntries(Object.entries(viewRecords(viewNow())).filter(([k, v]) => JSON.stringify(v) !== JSON.stringify(kept.records[k] ?? viewRecords()[k])));
     if (Object.keys(picked).length) write(kept, picked, false);
@@ -338,13 +360,25 @@ async function noteView(): Promise<void> {
   notifyAppsChanged();
 }
 
+/** How long the account has had no room before the person is told. */
+const FULL_MS = 10 * 60_000;
+/** Whether to tell the person that what they add to Home stays on this device, as their Home is full: once, until there was room again. */
+export const tellFull = (): Promise<boolean> =>
+  onHome(async (tx) => {
+    const active = await get<Active>(tx, ACTIVE);
+    const kept = active && !active.left ? await keptOf(tx, active.user) : undefined;
+    if (!active || !kept?.full || kept.full.told || Date.now() - kept.full.since < FULL_MS) return { answer: false };
+    put(tx, keptKey(active.user), { ...kept, full: { ...kept.full, told: true } });
+    return { answer: true };
+  });
+
 // --- The way back
 
 /** Whose Home is here now, and the ones before it that are theirs. */
 async function theirs(tx: IDBTransaction) {
   const active = await get<Active>(tx, ACTIVE);
   const all = await earliers(tx);
-  return { all, last: active?.left ? undefined : all.findLast((e) => e.user === active?.user) };
+  return { all, last: active?.left ? undefined : all.filter((e) => e.user === active?.user).at(-1) };
 }
 /** Whether this browser keeps a Home from before another took its place; `untold` until the person was told of it. */
 export async function earlierHome(): Promise<{ untold: boolean } | undefined> {
@@ -416,7 +450,7 @@ export function startHomeSync(): void {
         const user = account.user.id;
         await enter(user);
         listen(user);
-        const kept = await onHome(async (tx) => ({ answer: await get<Kept>(tx, keptKey(user)) }));
+        const kept = await onHome(async (tx) => ({ answer: await keptOf(tx, user) }));
         if (kept?.rev === undefined) await first(user);
         await sync(user, pull);
       } else if (account.status === "signed-out" || (account.status === "unavailable" && !account.unreachable)) {
