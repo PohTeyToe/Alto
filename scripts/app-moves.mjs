@@ -27,7 +27,7 @@ import { movedToEntry, newDid, newDocument, newFeedPath, NEW_HOST, NEW_KEYS, MOV
 import { checkMove, keysFromDidDocument, movedFromDidDocument, movedToFromDidDocument, parseDid, readDidDocument, verifyMoveProof } from "../workers/dashboard/src/lib/swbn/identity.ts";
 import { fetchDidDocument } from "../workers/dashboard/src/lib/swbn/did-fetch.ts";
 import { verifyBundle } from "../workers/dashboard/src/lib/swbn/verify.ts";
-import { MOVE_HOLD_MS, SET_TIMES } from "../workers/cloud/move-times.ts";
+import { MOVE_HOLD_HOURS, MOVE_HOLD_MS, SET_TIMES } from "../workers/cloud/move-times.ts";
 import { committedApps, logEntries } from "./committed-apps.mjs";
 import { newestBuild } from "./app-store.mjs";
 import { MINT_HOST, mintHeaders } from "../apps/mint/cli/sign-client.ts";
@@ -95,7 +95,7 @@ if (command === "keys") {
   const known = new Set(entries.map((e) => oldApp(e.from)));
   const atOnce = (app) => !known.has(app) && Object.hasOwn(SET_TIMES, app) && Date.now() >= Date.parse(SET_TIMES[app]) + MOVE_HOLD_MS;
   const when = (app) =>
-    committed.has(app) ? "committed already: it moved for good" : !movedToEntry(app) ? undefined : atOnce(app) ? "commits AT ONCE, for good, at the host's first check: taking the proof out cancels nothing" : "commits after 72 hours: taking the proof out before then cancels it";
+    committed.has(app) ? "committed already: it moved for good" : !movedToEntry(app) ? undefined : atOnce(app) ? "commits AT ONCE, for good, at the host's first check: taking the proof out cancels nothing" : `commits after ${MOVE_HOLD_HOURS} hours: taking the proof out before then cancels it`;
   const lost = [...committed].filter((app) => !movedToEntry(app));
   const gone = await documentsLost(committed);
   const notReady = [];

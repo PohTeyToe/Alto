@@ -1,8 +1,9 @@
 // When a move commits (did-moves.ts): how long it is held, and the times the Alto Recovery Log sets (recovery-log.ts). On
 // their own here, so scripts/app-moves.mjs reads them too: its dry-run says which apps' moves commit at once.
 
-/** How long both documents must keep pointing at each other before the move commits. 72 hours, and 3 more for the moves due Dec 24, 2026. */
-export const MOVE_HOLD_MS = 75 * 60 * 60 * 1000;
+/** How long both documents must keep pointing at each other before the move commits. */
+export const MOVE_HOLD_HOURS = 72;
+export const MOVE_HOLD_MS = MOVE_HOLD_HOURS * 60 * 60 * 1000;
 
 /**
  * Times the log sets on an app's first entry instead of the moment it writes it, by app folder. Each is a decision to
