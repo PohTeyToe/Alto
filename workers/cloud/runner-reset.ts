@@ -58,7 +58,8 @@ const READS = new Set(["GET", "HEAD"]);
 
 /**
  * The answer to a `method` request a reset or a dropped connection cut off: a read goes again in a second. Nothing here
- * knows how far any other got, so it may have been done, and doing it again may do it twice.
+ * knows how far any other got, so it may have been done, and doing it again may do it twice. A call relayed in a POST
+ * (a connection's) has its own method in the body: whoever relays it says the words (connections-account.ts).
  */
 export function cutAnswer(method: string): Response {
   const message = READS.has(method) ? "Alto was interrupted. Try again." : "Alto was interrupted. This may have gone through: check before you try again.";

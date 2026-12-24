@@ -126,12 +126,24 @@ export function takePolicy(provider: ProviderCapability, did: string, policy: Co
   });
 }
 
+/**
+ * Whether the cloud broke off under a connection's call rather than refuse it: cut off by a deploy (runner-reset.ts
+ * cutAnswer), an error of its own (shell-entry.ts), or a proxy's page on the way.
+ */
+async function brokeOff(res: Response): Promise<boolean> {
+  if (res.status < 500) return false;
+  const error = ((await res.clone().json().catch(() => null)) as { error?: unknown } | null)?.error;
+  return !error || error === "restarting" || error === "cloud-error";
+}
+
 /** One call of an app frame's through connection `id`, made by the cloud as the user. Throws ConnectionError when Alto won't make it. */
 export async function connectionCall(did: string, declared: ConnectionsInfo | undefined, id: string, request: unknown): Promise<ConnectionAnswer> {
   if (!(await signedIn())) throw new ConnectionError("not-connected", "Sign in to Alto first.");
   const res = await call("/call", { method: "POST", body: JSON.stringify({ app: did, declared: declared ?? {}, id, request }) }).catch(() => undefined);
-  if (res && !res.ok) throw await failure(res);
-  const r = await readAnswer(res, (request as { method?: unknown } | null | undefined)?.method);
+  // Its words go by our own POST, which carries a read too: readAnswer's go by the call's method.
+  const broke = !res || (await brokeOff(res));
+  if (!broke && !res.ok) throw await failure(res);
+  const r = await readAnswer(broke ? undefined : res, (request as { method?: unknown } | null | undefined)?.method);
   if ("refused" in r) throw new ConnectionError(r.refused, r.message);
   return r.ok;
 }
