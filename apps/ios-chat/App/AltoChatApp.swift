@@ -19,7 +19,7 @@ struct RootView: View {
       switch model.access {
       case .loading: Color(.systemBackground).ignoresSafeArea()
       case .signedOut: SignInView()
-      case .offline: OfflineView { await model.start() }
+      case .unreachable(let trouble): OfflineView(trouble: trouble) { await model.start() }
       case .signedIn: MainView()
       }
     }
@@ -89,14 +89,15 @@ struct SignInView: View {
 }
 
 struct OfflineView: View {
+  var trouble = Trouble.offline
   let retry: () async -> Void
   @State private var busy = false
 
   var body: some View {
     ContentUnavailableView {
-      Label("Can't reach Alto", systemImage: "wifi.slash")
+      if trouble == .offline { Label("Can't reach Alto", systemImage: "wifi.slash") } else { Label("Alto isn't answering", systemImage: "exclamationmark.triangle") }
     } description: {
-      Text("Check your internet connection, then try again.")
+      Text(trouble == .offline ? "Check your internet connection, then try again." : "Try again in a moment.")
     } actions: {
       Button("Try again") {
         busy = true

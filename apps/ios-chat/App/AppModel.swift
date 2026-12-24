@@ -4,7 +4,7 @@ import SwiftUI
 /// Who is signed in, their agents' chats, and which one is open.
 @Observable
 final class AppModel {
-  enum Access: Equatable { case loading, signedOut, signedIn(Person), offline }
+  enum Access: Equatable { case loading, signedOut, signedIn(Person), unreachable(Trouble) }
 
   static let name = Bundle.main.object(forInfoDictionaryKey: "CFBundleDisplayName") as? String ?? "Alto"
 
@@ -12,8 +12,8 @@ final class AppModel {
   private(set) var sessions: [AgentSession] = []
   private(set) var hosts: [Host] = []
   private(set) var loaded = false
-  /// The last read of the chats failed for want of a network: what shows may be old.
-  private(set) var offline = false
+  /// The last read of the chats failed: what shows may be old.
+  private(set) var trouble: Trouble?
   var signInError: String?
   /// A local Alto shows a code to paste, as it does to a Home Screen app: iOS ties no address there to this app.
   var asksCode = false
@@ -49,8 +49,10 @@ final class AppModel {
         await refresh()
       } else { access = .signedOut }
     } catch {
-      if case .signedIn = access { offline = true } else { access = error.isOffline ? .offline : .signedOut }
-      if !error.isOffline { signInError = error.localizedDescription }
+      switch error.trouble {
+      case .signedOut: access = .signedOut
+      case let trouble: if case .signedIn = access { self.trouble = trouble } else { access = .unreachable(trouble) }
+      }
     }
   }
 
@@ -65,11 +67,15 @@ final class AppModel {
       // A session no computer runs has no conversation to show (an MCP address for someone's own agent).
       sessions = all.sessions.filter { placement($0.id) != nil }.sorted { $0.at > $1.at }
       if open == nil { openID = sessions.first?.id }
-      offline = false
+      trouble = nil
       loaded = true
-    } catch let error as AltoServer.Failure where error.code == "sign-in-required" {
-      access = .signedOut
-    } catch { offline = error.isOffline }
+    } catch {
+      switch error.trouble {
+      case .signedOut: access = .signedOut
+      // Asked from a view that has gone: no answer to show.
+      case let trouble: if !Task.isCancelled { self.trouble = trouble }
+      }
+    }
   }
 
   /// Starts an agent with a first message, and opens its chat.

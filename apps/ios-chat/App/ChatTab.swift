@@ -13,7 +13,7 @@ struct ChatTab: View {
       Group {
         if let session = model.open, let chat = model.openChat {
           ChatView(session: session, chat: chat) { file = $0 }.id(session.id)
-        } else if model.loaded { NoChat { starting = true } } else if model.offline { OfflineView { await model.refresh() } } else { ProgressView() }
+        } else if model.loaded { NoChat { starting = true } } else if let trouble = model.trouble { OfflineView(trouble: trouble) { await model.refresh() } } else { ProgressView() }
       }
       .navigationTitle(model.open?.name ?? "Chat")
       .navigationBarTitleDisplayMode(.inline)

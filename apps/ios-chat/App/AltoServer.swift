@@ -146,7 +146,14 @@ extension URL {
   var originText: String { "\(scheme ?? "https")://\(host() ?? "")\(port.map { ":\($0)" } ?? "")" }
 }
 
+/// Why Alto gave nothing to show. Only its own word that nobody is signed in is a sign-out: a server error isn't.
+enum Trouble { case signedOut, offline, unanswered }
+
 extension Error {
+  var trouble: Trouble {
+    if self is URLError { return .offline }
+    return (self as? AltoServer.Failure)?.code == "sign-in-required" ? .signedOut : .unanswered
+  }
   /// No way to Alto from here, as opposed to an answer it gave.
-  var isOffline: Bool { self is URLError }
+  var isOffline: Bool { trouble == .offline }
 }

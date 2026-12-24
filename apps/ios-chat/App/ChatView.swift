@@ -34,7 +34,7 @@ struct ChatView: View {
     }
     .defaultScrollAnchor(.bottom)
     .scrollDismissesKeyboard(.interactively)
-    .overlay { if !chat.loaded { if model.offline { OfflineView { await read() } } else { ProgressView() } } }
+    .overlay { if !chat.loaded { if let trouble = model.trouble { OfflineView(trouble: trouble) { await read() } } else { ProgressView() } } }
     .safeAreaInset(edge: .bottom) { composer }
     .sheet(isPresented: $adding) { AddFileView(session: session) }
     // As often as Alto's own Agents page asks, and only while this chat is in front.
@@ -61,7 +61,7 @@ struct ChatView: View {
   private var composer: some View {
     VStack(alignment: .leading, spacing: 6) {
       if let error = chat.error { Text(error).font(.footnote).foregroundStyle(.red).padding(.horizontal, 8) }
-      else if model.offline { Text("Can't reach Alto. Showing what was here.").font(.footnote).foregroundStyle(.secondary).padding(.horizontal, 8) }
+      else if let trouble = model.trouble { Text("\(trouble == .offline ? "Can't reach Alto" : "Alto isn't answering"). Showing what was here.").font(.footnote).foregroundStyle(.secondary).padding(.horizontal, 8) }
       let files = session.files.filter { $0.opened != nil }
       if !files.isEmpty {
         ScrollView(.horizontal) {
