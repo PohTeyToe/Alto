@@ -46,7 +46,7 @@ type Selection = {
   text?: string;
 };
 /** A selection as a shown page gets it: with the app it is in. */
-type EmbeddedSelection = Selection & { app: { did: string; name: string } };
+export type EmbeddedSelection = Selection & { app: { did: string; name: string } };
 
 /** What launch() needs to run a frame as a shown page: who shows it, the selection there, and its height going back. */
 export type EmbedOf = {
@@ -260,6 +260,8 @@ export function serveEmbeds<App extends { embeddable?: string[] }>(host: HTMLIFr
   };
 
   return {
+    /** What is selected in the frame now, and as it changes. */
+    selected,
     handle(data: Record<string, unknown>) {
       if (data.type === "alto:selection") {
         const s = readSelection(data.selection, shell.cleanText);

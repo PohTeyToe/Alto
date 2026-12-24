@@ -6,10 +6,12 @@ import { setPinned, usePinned } from "../lib/pinned";
 import { Link, useLocation, useNavigate } from "react-router";
 import { Sidebar, SidebarAccount, SidebarGroup, SidebarItem, SidebarSection } from "alto-ui/kit/sidebar";
 import { useAccounts } from "../lib/accounts";
+import { pickedApp, useAssistant } from "../lib/assistant";
 import { downloadApp, getApp, listApps, onAppsChanged, type AppSummary } from "../lib/apps";
 import { forkRefusal } from "../lib/fork";
 import { LazyPart } from "./ErrorBoundary";
 import { useOpenedApps } from "../lib/opened-apps";
+import { CHAT_ENTRY } from "../lib/public-apps";
 import { useRemovals } from "../lib/remove-app";
 import { isAppItself } from "../lib/live-files";
 import { startId } from "../lib/tab-ids";
@@ -188,6 +190,7 @@ function Places({ onHome, sheet, onPick }: { onHome: boolean; sheet?: boolean; o
   const { pathname } = useLocation();
   const add = useAddMenu();
   const signedOut = useAccounts().cloud.status === "signed-out";
+  const assistant = useAssistant();
   const start = sheet && signedOut;
   const goHome = useGoHome();
   // A link, so it opens in a new browser tab as one does.
@@ -215,7 +218,8 @@ function Places({ onHome, sheet, onPick }: { onHome: boolean; sheet?: boolean; o
           )}
           {/* A new conversation with the assistant, which makes apps: the agent's two dots. One already begun is a row of Recents. */}
           <SidebarItem media={<AgentDots />} selected={pathname === "/chat"} {...to("/chat")}>
-            Chat
+            {/* While /chat is Alto's own chat, that is what it opens, whatever app is picked. */}
+            {CHAT_ENTRY && pickedApp(assistant) ? assistant!.name : "Chat"}
           </SidebarItem>
           <SidebarItem media={<Icon name="robot-01" />} badge="Beta" selected={pathname === "/agents" || pathname.startsWith("/agents/")} {...to("/agents")}>
             Agents
@@ -399,7 +403,7 @@ const KINDS: { value: Recent["kind"]; label: string }[] = [
   { value: "file", label: "Files" },
   { value: "app", label: "Apps" },
   { value: "draft", label: "Drafts" },
-  { value: "chat", label: "Chats" },
+  ...(CHAT_ENTRY ? [] : [{ value: "chat" as const, label: "Chats" }]),
 ];
 const DAY = 24 * 60 * 60 * 1000;
 const SINCE: { value: RecentsView["since"]; label: string; days: number }[] = [
@@ -462,7 +466,8 @@ function Recents() {
     return onAppsChanged(read);
   }, []);
   const [chats, setChats] = useState<Chat[]>([]);
-  const readChats = () => void listChats().then(setChats, () => {});
+  // Chat keeps its conversations itself.
+  const readChats = () => void (CHAT_ENTRY ? undefined : listChats().then(setChats, () => {}));
   useEffect(readChats, [pathname]);
   const [view, setView] = useKept<RecentsView>("alto:recents", { kinds: [], since: "any", group: "none", sort: "recent" });
   const filtered = view.kinds.length > 0 || view.since !== "any";

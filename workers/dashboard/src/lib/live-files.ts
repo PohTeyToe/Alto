@@ -8,11 +8,12 @@
 // live files share its storage. Apps keep them apart with alto.liveFile().id; the
 // app's first live file (`primary`) owns what the origin held before live files.
 import { keysOf, listApps, removeApp, replaced, sameInstall, type AppSummary, type InstalledApp } from "./apps";
+import { ROLE_WORD, assistantNow } from "./assistant";
 import { accountNow } from "./cloud";
 import { LIVE_FILES, META, REMOVED_PREFIX, committed, done, req, store } from "./db";
 import { parseLiveWorkerId } from "./live-workers/model";
 import { movePin, setPinned } from "./pinned";
-import { mayListFiles } from "./public-apps";
+import { CHAT_ENTRY, mayListFiles } from "./public-apps";
 import { fileName } from "./shown-name";
 import { tabMemo } from "./tab-memo";
 
@@ -301,11 +302,15 @@ export async function removeAppsConfirm(apps: { id: string; name: string; bundle
     // Files and Browse show every file there is, so it is said that none goes with them.
     ...apps.filter((a) => mayListFiles(a.bundleId)).map((a) => `The files ${a.name} lists stay where they are.`),
   ];
+  // The assistant (assistant.ts): its place goes back to Alto's chat.
+  const now = assistantNow();
+  const assistant = apps.find((a) => a.id === now?.app?.id);
+  const role = !assistant ? "" : now!.chat ? " Ask Alto adds it again." : ` ${assistant.name} is your ${ROLE_WORD}. After this, ${CHAT_ENTRY ? CHAT_ENTRY.name : "Alto's own chat"} is.`;
   const title = apps.length === 1 ? `Remove ${apps[0]!.name}?` : `Remove ${apps.length} apps?`;
   const everywhere = accountNow().status === "signed-in" ? ` ${apps.length === 1 ? "It leaves" : "They leave"} Home on all your devices.` : "";
   // Alone, one has nothing here but its view of them.
   const lister = apps.length === 1 && mayListFiles(apps[0]!.bundleId);
-  return { title, text: lister ? "Its settings on this device are deleted. Your files stay where they are." + everywhere : text.filter(Boolean).join(" ") + everywhere, action: "Remove", local };
+  return { title, text: (lister ? "Its settings on this device are deleted. Your files stay where they are." : text.filter(Boolean).join(" ")) + everywhere + role, action: "Remove", local };
 }
 
 const localIds = (files: LiveFile[]) => files.filter((f) => f.kind === "local").map((f) => f.id).sort();

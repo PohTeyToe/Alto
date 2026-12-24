@@ -6,6 +6,15 @@ Versions below 0.0.1 (0.0.50 and down) were published as `@assistant-ui/appos`, 
 0.0.1 still had `appos()`, `withAppOS` (with `AppOSPluginOptions` and `AppOSNextOptions`) and the `appos:` messages,
 `x-appos-*` headers and `/__appos/` paths; 0.0.2 renamed them.
 
+## 0.0.7
+
+- An app with `"roles": ["assistant"]` and a home file can be the person's assistant, once they pick it in Alto's Settings:
+  Alto shows it in a panel beside what they have open. While that is open, `alto.onAssistantContext(fn)` says which app and
+  file are in front (`AssistantContext`), and `alto.onSelection` what is selected there. Anywhere else neither is called.
+- For the person's assistant alone, for now: `alto.drafts` (`create`, `read`, `write`, `open`, `logs`, and the `alto.apis`
+  entry `"drafts"`) makes apps for them. Alto keeps each draft on their device, runs it on an origin of its own and hands
+  back what it logs; only they put a draft on Home. Any other app's call rejects with CloudError `"not-assistant"`.
+
 ## 0.0.6
 
 - `alto.setSelection` takes `{ label, address?, lines?, text? }`. `label` is new and says what is selected in a few words

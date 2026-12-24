@@ -28,7 +28,7 @@ import { getTabInfo, openTab, relaunchTab, useTabInfoVersion, useTabs } from "..
 import { PIN, WELCOME_FILE, addHomePin, downloadApp, getApp, getHomeLayout, getHomePins, listApps, movedFromOf, onAppsChanged, removeHomePins, setHomeHidden, setHomeLayout, setHomePinView, welcomeHome, type AppSummary, type HomePin, type SavedHome } from "../lib/apps";
 import { forkRefusal } from "../lib/fork";
 import { awayEntry, catalogEntry, loadCatalog, openStoreApp, storeApp, useStoreAccess, type CatalogApp } from "../lib/catalog";
-import { BROWSE_ENTRY, CANVAS_ENTRY, SLOTS, STARTERS, mayListFiles, slotKeys, standInKeys, starterKey } from "../lib/public-apps";
+import { BROWSE_ENTRY, CANVAS_ENTRY, CHAT_ENTRY, SLOTS, STARTERS, mayListFiles, slotKeys, standInKeys, starterKey } from "../lib/public-apps";
 import { appIcon } from "../lib/home-records";
 import { earlierHome, tellFull, toldEarlier, restoreEarlier } from "../lib/home-sync";
 import { openBrowse } from "../lib/open-browse";
@@ -65,7 +65,7 @@ import { useHomeView } from "../lib/home-view";
 import { BUILTIN_APPS, STORE_ID } from "../lib/tab-ids";
 import { hover, press, unhover, unpress, type OpenAt } from "../lib/opening";
 import { releaseLabel } from "../lib/swbn/release";
-import { toggleChat } from "../components/Sidebar";
+import { askName, pickedApp, toggleChat, useAssistant } from "../lib/assistant";
 import { Tips, type TipShows } from "../components/Tips";
 import { fileName } from "../lib/shown-name";
 import { appGrid, dockGrid, homeGrid, homeGridCells, homeLook } from "../components/looks";
@@ -95,7 +95,7 @@ const DOCK_MAX = 7;
 /**
  * What the dock starts with, in this order: the App Store, and two of the store's apps, Browse and Alto examples.
  * Browse is for everyone, signed in or not (lib/public-apps.ts BROWSE_ENTRY); the other two are the store's members'.
- * After them, past a line, is Ask Alto (DOCK_END). Agents, Developer and Settings have no icon on Home, in
+ * After them, past a line, is Ask Alto (DOCK_END), or with an assistant picked (lib/assistant.ts), Ask and its name. Agents, Developer and Settings have no icon on Home, in
  * any view: Agents and Settings are in the account's menu, Developer is Create's and Quick Open's.
  */
 const DOCKED = [STORE_ID, "browse", "examples"];
@@ -501,10 +501,13 @@ export function Dashboard() {
       : `${others.some((id) => mayListFiles(notHere.get(id)?.id)) ? "Your files stay where they are. " : ""}${account === "signed-in" ? "Gone on all your devices. " : ""}${notHere.get(one?.key ?? "")?.away ? "A device that has it keeps it in its Library" : store ? "The App Store has it" : "Explore has it"}`;
     setAlert({ id: Date.now(), text: `${one?.name ?? `${others.length} apps`} removed`, detail: one || others.includes(STORE_ID) ? detail : "", action: { label: "Undo", run: () => setOff(others, false) } });
   }
+  const assistant = useAssistant();
+  const ask = askName(assistant);
+  const asked = pickedApp(assistant);
   /** Ask Alto off the dock, or back in it: Home's own menu has the way back. */
   const hideChat = () => {
     setOff(["chat"], true);
-    setAlert({ id: Date.now(), text: "Ask Alto hidden", detail: `${touched() ? "Touch and hold" : "Right-click"} Home to show it again`, action: { label: "Undo", run: () => setOff(["chat"], false) } });
+    setAlert({ id: Date.now(), text: `${ask} hidden`, detail: `${touched() ? "Touch and hold" : "Right-click"} Home to show it again`, action: { label: "Undo", run: () => setOff(["chat"], false) } });
   };
 
   const appItem = (a: AppSummary): AppsItem => ({
@@ -524,7 +527,8 @@ export function Dashboard() {
 
   // The apps Home shows: every one here but those being removed (useRemovals), which go at once. Every icon built from
   // the apps starts from these.
-  const homeApps = [...(apps?.values() ?? [])].filter((a) => !removing.has(a.id));
+  // Chat is in the dock's end, whether it is here yet or not (Ask Alto).
+  const homeApps = [...(apps?.values() ?? [])].filter((a) => !removing.has(a.id) && a.bundleId !== CHAT_ENTRY?.id);
   // The app here each of SLOTS is, by its id: its icon keeps the slot's key, whatever a saved layout calls it.
   const inSlot = slotKeys(homeApps);
   const names = new Map([...inSlot, ...homeApps.map((a) => [appIcon(a.bundleId, movedFromOf(a)), inSlot.get(a.id) ?? a.id] as const)]);
@@ -668,7 +672,7 @@ export function Dashboard() {
   if (store) icons.set(STORE_ID, { key: STORE_ID, ...BUILTIN_APPS.store, open: () => navigate(`/apps/${STORE_ID}`) });
   // Removed, and in the App Store to add again: in no view here. With no App Store, Explore puts it back.
   if (store) for (const key of [...icons.keys()]) if (standsIn(key) && saved.hidden?.includes(key)) icons.delete(key);
-  icons.set("chat", { key: "chat", name: "Ask Alto", appKey: "chat", face: true, open: toggleChat });
+  icons.set("chat", { key: "chat", name: ask, ...(asked ? { icon: asked.icon, appKey: asked.key, face: "app" } : { appKey: "chat", face: true }), open: toggleChat });
   const chatHidden = !!saved.hidden?.includes("chat");
   // In the person's own order, or by name (the View menu): then a drag still moves an icon into the dock or
   // out of it, and one moved among the grid's others goes back to where its name puts it, their own order kept.
@@ -952,7 +956,7 @@ export function Dashboard() {
       {/* The dock: at the bottom of the pane while Home scrolls behind it. */}
       <div className="dock-area sticky bottom-2 z-1 mt-auto pt-4 flex flex-col items-center gap-3 pointer-events-none max-desk:bottom-3 max-desk:pt-8">
         {/* Empty until the apps and the saved layout are read, so the dock never shows icons the person moved out. */}
-        {/* Ask Alto, the dock's last icon: Alto's face, which opens the chat (components/Sidebar.tsx). */}
+        {/* Ask Alto, the dock's last icon: Alto's face, or the assistant's icon, which opens it (components/Sidebar.tsx). */}
         {/* Loading again (a pull), it is its skeleton, as the rest of Home is. */}
         {/* With nothing in it there is none, but while an icon is in hand: it can be dropped where the dock was. */}
         {(dockItems.length > 0 || dockEnd.length > 0 || dragging) && (
@@ -971,7 +975,7 @@ export function Dashboard() {
           {/* What may be off Home: the App Store, always here, and Ask Alto while it is hidden. */}
           {(store || chatHidden) && <MenuSeparator />}
           {store && <MenuItem icon="store-01" onClick={() => navigate(`/apps/${STORE_ID}`)}>App Store</MenuItem>}
-          {chatHidden && <MenuItem icon="message-01" onClick={() => setOff(["chat"], false)}>Show Ask Alto</MenuItem>}
+          {chatHidden && <MenuItem icon="message-01" onClick={() => setOff(["chat"], false)}>Show {ask}</MenuItem>}
           {/* Then what a click on the ground can't say: every app picked, or none, and how they are shown. */}
           <MenuSeparator />
           <MenuItem icon="cursor-02" disabled={!pickable.current.length} onClick={() => setPicked(pickable.current)}>Select all</MenuItem>

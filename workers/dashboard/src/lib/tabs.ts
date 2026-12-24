@@ -1,3 +1,4 @@
+import type { EmbeddedSelection } from "./embeds";
 import { useSyncExternalStore } from "react";
 import { isBuiltinId } from "./tab-ids";
 import { noteActivity, startWork } from "./work";
@@ -437,6 +438,11 @@ export interface TabInfo {
   error?: string;
   /** A build made on this machine (`alto push`, the Dev page): its tab says "dev". */
   dev?: boolean;
+  /** The app the tab runs, by its own name, and its file's title where it has one. None for a page of Alto's own. */
+  app?: { did: string; name: string };
+  fileTitle?: string;
+  /** A draft (pages/Dev.tsx), and the DIDs of the apps that may change it (alto.drafts). */
+  draft?: { id: string; by: string[] };
 }
 
 /**
@@ -470,6 +476,24 @@ export function useTabBadge(...ids: string[]): number {
   const sum = () => ids.reduce((n, id) => n + (badges.get(id) ?? 0), 0);
   return useSyncExternalStore(subscribeBadges, sum, sum);
 }
+
+/** What each tab's app says is selected in it (alto.setSelection), while its frame shows that page. */
+const selections = new Map<string, EmbeddedSelection>();
+const selectionListeners = new Set<() => void>();
+
+export function setTabSelection(id: string, selection: EmbeddedSelection | null) {
+  if ((selections.get(id) ?? null) === selection) return;
+  if (selection) selections.set(id, selection);
+  else selections.delete(id);
+  for (const l of selectionListeners) l();
+}
+
+function subscribeSelections(fn: () => void) {
+  selectionListeners.add(fn);
+  return () => selectionListeners.delete(fn);
+}
+
+export const useTabSelection = (id: string): EmbeddedSelection | undefined => useSyncExternalStore(subscribeSelections, () => selections.get(id), () => selections.get(id));
 
 /** Where a tab's next launch lands: a share link's, whose key no address may show (relaunchTab). Any other page is in the address (opening.ts openAt). */
 const startPaths = new Map<string, string>();

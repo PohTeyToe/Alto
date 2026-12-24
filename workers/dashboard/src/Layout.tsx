@@ -21,9 +21,10 @@ import { AgentItems, TabMenu, showAgent } from "./components/TabMenu";
 import { AgentDots } from "./components/AgentDots";
 import { PinnedAgents } from "./components/PinnedAgents";
 import { useFileAgents, useTabFile } from "./lib/file-agents";
-import { WithSidebar, useSidebar } from "./components/Sidebar";
+import { AssistantButton, WithSidebar, useSidebar } from "./components/Sidebar";
 import { SearchButton } from "./components/SearchButton";
 import { NavToggle, WithNavSidebar, useNavSidebar } from "./components/NavSidebar";
+import { askName, assistantNow, isAssistantKey, pickedApp, toggleChat, useAssistant } from "./lib/assistant";
 import { Wallpaper } from "./components/Wallpaper";
 import { HistoryButtons } from "./components/HistoryButtons";
 import { HeaderMenus } from "./components/HeaderMenus";
@@ -31,6 +32,8 @@ import { SkeletonWait } from "./components/SkeletonReveal";
 import { AddMenu, NewAppMenu, useNewApp } from "./components/NewApp";
 import { OPEN_FORK, OPEN_LIVE_FILE, OPEN_NEW_APP, OPEN_QUICK, OPEN_SETTINGS, OPEN_SHARE, type ForkAsk, type SettingsPane } from "./lib/sandbox";
 import { OPEN_AGENT_SESSION } from "./lib/agent-start";
+import { OPEN_DRAFT, type DraftShown } from "./lib/shell-actions";
+import { CHAT_ENTRY } from "./lib/public-apps";
 import { anyPrompt, onAnyPrompt } from "./lib/prompt-kinds";
 import { toggleTheme } from "./lib/theme";
 import { currentPick, onPicks } from "./lib/picker";
@@ -72,6 +75,9 @@ const phoneGround = "max-desk:before:content-[''] max-desk:before:absolute max-d
 /** Countermelody opens a file in a web view under a bar of its own, and names itself in the user agent (apps/ios-chat FileView): the shell draws no header there, nor its sidebar, whose toggle is in it. */
 const NATIVE_BAR = /\bAltoAgents\//.test(navigator.userAgent);
 
+/** The draft whose page the route is (pages/Dev.tsx), if any: what is in front there. */
+const draftAt = (pathname: string) => /^\/dev\/(dev-[^/]+)/.exec(pathname)?.[1];
+
 export function Layout() {
   const location = useLocation();
   const navigate = useNavigate();
@@ -86,9 +92,15 @@ export function Layout() {
   const windows = useWindows();
   const tabs = useTabs();
   const active = activeAppId(location.pathname);
-  // The sidebar is the chat with Alto, which Alto's face opens: Home's, in its dock, and the one in the corner of the other pages. Chat is that assistant's own page, and a draft has it in its corner, so there it is away.
-  const chatBar = useSidebar();
-  const chat = !/^\/(chat|dev)(\/|$)/.test(location.pathname);
+  // The sidebar is the person's assistant, or the chat with Alto, which its face opens: Home's, in its dock, and the one in the corner of the other pages. Where Alto's own chat is the page it is away, and with no app picked on a draft's too, whose corner has that chat.
+  const assistant = useAssistant();
+  const chat = !!CHAT_ENTRY || !(assistant ? /^\/chat(\/|$)/ : /^\/(chat|dev)(\/|$)/).test(location.pathname);
+  const chatBar = useSidebar(!chat);
+  const picked = pickedApp(assistant);
+  const phoneNow = useRef(chatBar.phone);
+  phoneNow.current = chatBar.phone;
+  const dockNow = useRef(chatBar.dock);
+  dockNow.current = chatBar.dock;
   const sidebar = chat ? chatBar : { ...chatBar, open: false, panel: false, popup: false };
   // Alto's own sidebar, in a left panel at the start: where to go (NavSidebar.tsx).
   const nav = useNavSidebar(sidebar.phone, NATIVE_BAR);
@@ -150,8 +162,17 @@ export function Layout() {
     // An app's alto.agents.show: that session's page in Agents.
     const agent = (e: Event) => navigate(`/agents/${encodeURIComponent((e as CustomEvent<string>).detail)}`);
     window.addEventListener(OPEN_AGENT_SESSION, agent);
+    // An app's alto.drafts: that draft's page.
+    const draft = (e: Event) => {
+      const { id, by } = (e as CustomEvent<DraftShown>).detail;
+      navigate(`/dev/${encodeURIComponent(id)}`);
+      // The assistant's own: its panel is beside it, where the conversation goes on. A phone has no beside.
+      if (assistantNow()?.did === by && !phoneNow.current) dockNow.current();
+    };
+    window.addEventListener(OPEN_DRAFT, draft);
     return () => {
       window.removeEventListener(OPEN_AGENT_SESSION, agent);
+      window.removeEventListener(OPEN_DRAFT, draft);
       window.removeEventListener(OPEN_LIVE_FILE, open);
       window.removeEventListener(OPEN_SETTINGS, settings);
       window.removeEventListener(OPEN_SHARE, share);
@@ -203,6 +224,17 @@ export function Layout() {
       document.removeEventListener("keydown", onKey);
       window.removeEventListener(OPEN_QUICK, asked);
     };
+  }, []);
+  // ⌘. or Ctrl+.: the assistant's panel, and again to close it. One pressed in an app that does nothing with it comes from
+  // its frame (sandbox.ts alto:assistant-key). With no assistant picked, the key is the browser's.
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (!isAssistantKey(e) || e.defaultPrevented || !assistantNow() || document.querySelector("dialog:modal")) return;
+      e.preventDefault();
+      if (!e.repeat) toggleChat();
+    };
+    document.addEventListener("keydown", onKey);
+    return () => document.removeEventListener("keydown", onKey);
   }, []);
   // ⌘S or Ctrl+S while focus is in the shell over an open app tab: Save for its file (lib/drafts.ts). One pressed in the
   // app comes from its frame (sandbox.ts alto:save-key).
@@ -264,8 +296,8 @@ export function Layout() {
   return (
     <AddMenu value={add}>
     <div data-deploy-check="shell" className={`shell fixed top-[var(--vv-top,0px)] left-0 right-0 h-[var(--vv-height,100dvh)] flex flex-col overflow-hidden bg-background ${NATIVE_BAR ? "[--header-h:0px]" : "[--header-h:calc(48px_+_var(--safe-top))]"} [--bar-surface:var(--kit-surface)] [--bar-shadow:var(--kit-shadow-pill)] [--bar-icon:var(--kit-icon)] [--bar-hover:var(--kit-hover)] [--bar-press:var(--kit-press)] ${inApp ? " in-app" : ""}${sidebar.panel ? " chat-docked" : ""}`}>
-      {/* The shell in panels: the header and the page, beside them the sidebar, which is the chat, and before them the one that goes places (NavSidebar.tsx). */}
-      <WithSidebar sidebar={sidebar}>
+      {/* The shell in panels: the header and the page, beside them the sidebar, which is the assistant or the chat, and before them the one that goes places (NavSidebar.tsx). */}
+      <WithSidebar sidebar={sidebar} tab={active ?? draftAt(location.pathname)}>
         <WithNavSidebar nav={nav} onHome={onHome}>
         {onHome && <Wallpaper />}
         {/* The header has no ground of its own, and a line only over what fills the page under it (`filled`): its bars float over the page, Home and then the open apps'
@@ -274,7 +306,7 @@ export function Layout() {
            with 8px around them. --header-h is the header's height, with the status bar's inset. On a phone its icons are flat, with no
            bar of their own: a page that scrolls under them fades out there (phoneGround), as its words ran through them. */}
         {!NATIVE_BAR && <header className={`header absolute top-0 left-0 right-0 z-10 h-[var(--header-h)] min-w-0 flex items-center gap-1.5 max-desk:gap-0.5 max-desk:[--bar-surface:transparent] max-desk:[--bar-shadow:none] pt-[var(--safe-top)] pr-[max(8px,var(--safe-right))] pb-0 pl-[max(8px,var(--safe-left))] pointer-events-none [&.header]:[&>*]:pointer-events-auto ${filled ? "[box-shadow:inset_0_-1px_var(--border)]" : chat && !onHome ? phoneGround : ""}`}>
-          {/* Bars that float over the page: the sidebar's toggle and Search, Back and Forward, Home and the open apps' tabs, then at the end Update (while a new version waits), Create (Home only), the agents pinned to the top bar (PinnedAgents), and the person, whose menu has Agents and Home's View and Help (HeaderMenus). While the sidebar is open it has its toggle, Search, Back and Forward, Home, Create and the person, and the header has the rest. A phone has fewer: no Back and Forward (its own back does that), Search at the end, and Home and the open apps under one button (PhoneTabs). */}
+          {/* Bars that float over the page: the sidebar's toggle and Search, Back and Forward, Home and the open apps' tabs, then at the end Update (while a new version waits), Create (Home only), the agents pinned to the top bar (PinnedAgents), over an open app the person's assistant (elsewhere its face has it), and the person, whose menu has Agents and Home's View and Help (HeaderMenus). While the sidebar is open it has its toggle, Search, Back and Forward, Home, Create and the person, and the header has the rest. A phone has fewer: no Back and Forward (its own back does that), Search at the end, and Home and the open apps under one button (PhoneTabs). */}
           {!nav.open && (
             <div className={headerBar}>
               <NavToggle nav={nav} />
@@ -304,6 +336,7 @@ export function Layout() {
               </div>
             )}
             <PinnedAgents />
+            {chat && inApp && <AssistantButton open={sidebar.open} />}
             <HeaderMenus onHome={onHome} nav={nav.open} phone={sidebar.phone} />
           </div>
         </header>}
@@ -333,16 +366,16 @@ export function Layout() {
         </main>
         </WithNavSidebar>
       </WithSidebar>
-      {/* Alto's face in the bottom right corner of the shell's own pages, but Home, whose dock has it, and Chat, which is the assistant's page: it opens the chat in its small panel over it (Sidebar.tsx). Not over an open app, nor while the chat is docked. */}
+      {/* The assistant in the bottom right corner of the shell's own pages, Alto's face or the app's icon, but Home, whose dock has it, and Chat, which is Alto's chat as a page: it opens the chat, or the app, in its small panel over it (Sidebar.tsx). Not over an open app, nor while the chat is docked. */}
       {chat && !onHome && !inApp && !sidebar.panel && (
         <button
           type="button"
-          className="chat-face fixed right-4 bottom-[calc(14px_+_var(--safe-bottom))] z-30 size-10 p-0 border-0 rounded-full bg-transparent [box-shadow:var(--kit-shadow-pill)] focus-visible:[outline:2px_solid_var(--ring)] focus-visible:outline-offset-2"
-          aria-label="Ask Alto"
+          className="chat-face fixed right-4 bottom-[calc(14px_+_var(--safe-bottom))] z-30 size-10 [--icon:40px] [&_.icon-tile]:rounded-full p-0 border-0 rounded-full bg-transparent [box-shadow:var(--kit-shadow-pill)] focus-visible:[outline:2px_solid_var(--ring)] focus-visible:outline-offset-2"
+          aria-label={askName(assistant)}
           aria-expanded={sidebar.popup}
           onClick={sidebar.toggle}
         >
-          <AltoFace size={40} />
+          {picked ? <AppIcon name={picked.name} icon={picked.icon} appKey={picked.key} /> : <AltoFace size={40} />}
         </button>
       )}
       {add.dialogs}

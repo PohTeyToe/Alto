@@ -38,8 +38,10 @@ import {
   type SharedConnection,
 } from "../lib/connections-account";
 import { stopVoice } from "../lib/capabilities/voice";
-import { ROLES, mayHoldRole, type RoleName, type RolesState } from "../lib/roles";
+import { CHAT_ENTRY } from "../lib/public-apps";
+import { ROLES, canHoldRole, type RoleName, type RolesState } from "../lib/roles";
 import { loadRoles, onRolesChanged, setRoleHolder } from "../lib/roles-account";
+import { shownName } from "../lib/shown-name";
 import type { SettingsPane } from "../lib/sandbox";
 import { SETTINGS_FINDS, type SettingsFind } from "../lib/settings-panes";
 import { bgColors, bgGradient } from "alto-ui/kit/bg-colors";
@@ -48,6 +50,7 @@ import { Icon } from "./Icon";
 import { DEVICE_PUSH_TEXT, PUSH_READY, loadCloudPush, loadPushDevices, removePushDevice, thisPushDeviceId, turnOffPush, turnOnPush, useDevicePush } from "../lib/push";
 import type { PushDeviceSummary } from "../../../cloud/push";
 import { ghostButton } from "./Button";
+import { ConfirmDialog } from "./HomeSheets";
 import { panelHandle, settingsAside, settingsDialog, settingsHead, settingsHint, settingsLead, settingsSaved, switchToggle } from "./looks";
 
 
@@ -464,7 +467,9 @@ const AI_GATEWAY_INSTALL = "/?install=/apps/aigateway/aigateway.wbn";
 
 /**
  * Roles (src/lib/roles.ts): for each OS role, the app that holds it for this person, changed here and nowhere else.
- * The list offers installed apps that declare the role, and of those only the ones Alto lists for it. Signed in only: the account keeps the choice, and the cloud sends each call to the holder.
+ * The list offers installed apps that declare the role and may hold it (canHoldRole). Signed in only: the account keeps
+ * the choice, and the cloud sends each AI call to the gateway's holder. An assistant is asked about once more, with what
+ * it will see.
  */
 function RolesSection() {
   const account = useAccount();
@@ -472,6 +477,8 @@ function RolesSection() {
   const [state, setState] = useState<RolesState | null>(null);
   const [apps, setApps] = useState<AppSummary[]>([]);
   const [error, setError] = useState<string>();
+  /** The app picked to be the assistant, until the person says yes. */
+  const [asking, setAsking] = useState<AppSummary>();
   // A change waits as a prompt's yes does: an app can open Settings, and a click meant for the app must not land here.
   const armed = useArmed();
   useEffect(() => {
@@ -498,8 +505,8 @@ function RolesSection() {
         state &&
         (Object.keys(ROLES) as RoleName[]).map((role) => {
           const holder = state.holders[role];
-          const declaring = apps.filter((a) => a.roles?.includes(role) && a.bundleId.startsWith("did:"));
-          const offered = declaring.filter((a) => mayHoldRole(role, a.bundleId));
+          // Chat is the one that comes with Alto: not twice.
+          const offered = apps.filter((a) => canHoldRole(role, a) && !(role === "assistant" && a.bundleId === CHAT_ENTRY?.id));
           const shown = holder && !offered.some((a) => a.bundleId === holder) ? (apps.find((a) => a.bundleId === holder)?.name ?? "An app not installed here") : undefined;
           return (
             <Fragment key={role}>
@@ -509,8 +516,12 @@ function RolesSection() {
                   label={ROLES[role].title}
                   value={holder ?? ""}
                   disabled={!armed}
-                  choices={[{ value: "", label: `${ROLES[role].builtIn} (built in)` }, ...offered.map((a) => ({ value: a.bundleId, label: a.name })), ...(shown ? [{ value: holder!, label: shown }] : [])]}
-                  onPick={(to) => done(setRoleHolder(role, to || null))}
+                  choices={[{ value: "", label: role === "assistant" && CHAT_ENTRY ? `${CHAT_ENTRY.name} (comes with Alto)` : `${ROLES[role].builtIn} (built in)` }, ...offered.map((a) => ({ value: a.bundleId, label: a.name })), ...(shown ? [{ value: holder!, label: shown }] : [])]}
+                  onPick={(to) => {
+                    const app = role === "assistant" && offered.find((a) => a.bundleId === to);
+                    if (app) setAsking(app);
+                    else done(setRoleHolder(role, to || null));
+                  }}
                 />
               </div>
               <p className={settingsHint}>
@@ -532,8 +543,30 @@ function RolesSection() {
           {error}
         </p>
       )}
+      {asking && (
+        <ConfirmDialog
+          {...assistantQuestion(asking)}
+          harmless
+          onClose={() => setAsking(undefined)}
+          onConfirm={() => {
+            done(setRoleHolder("assistant", asking.bundleId));
+            setAsking(undefined);
+          }}
+        />
+      )}
     </section>
   );
+}
+
+/** What picking `app` as the assistant asks: what it gets by it, and what it doesn't. */
+function assistantQuestion(app: AppSummary): { title: string; text: string; action: string } {
+  const name = shownName(app.name, app.bundleId);
+  const role = ROLES.assistant.title.toLowerCase();
+  return {
+    title: `Make ${name} your ${role}?`,
+    text: `${name} opens from the dock, the top bar and a key, in place of ${CHAT_ENTRY ? CHAT_ENTRY.name : "Alto's chat"}. While it is open, it sees which app and file you have in front, and what you select where the app says it, and it can send that to its own servers. It can't read or change a file until you let it in. It can make apps for you and change the ones it made: they are drafts, which run apart from your other apps and files, and none is on Home until you add it.`,
+    action: `Make ${role}`,
+  };
 }
 
 /**

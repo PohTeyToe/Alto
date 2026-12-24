@@ -40,6 +40,7 @@ import {
   setTabBadge,
   setTabInfo,
   setTabPath,
+  setTabSelection,
   syncVisibleTabs,
   takeStartPath,
   useAwakeTabs,
@@ -179,6 +180,8 @@ function tabInfoOf(
     ...(liveFile && !isAppItself(shown, liveFile, all) && { file: { bundleId: shown.bundleId, name: shown.name, extension: shown.extension } }),
     error: extra?.error ?? undefined,
     dev: isDevBuild(shown),
+    app: { did: shown.bundleId, name: shown.name },
+    fileTitle: liveFile?.title,
     title: [
       name,
       publisher,
@@ -758,6 +761,7 @@ function AppPane({ id, active, side, behind }: PaneProps) {
           } else showInUrl(id, at.current, navigateNow.current, step);
         },
         onBadge: (count) => setTabBadge(id, count),
+        onSelection: (selection) => setTabSelection(id, selection),
         // The new frame's allow is read as it loads: the grants first, as they are now.
         // The build too, as it is now: its origin no longer opens the one before.
         onRestart: () =>

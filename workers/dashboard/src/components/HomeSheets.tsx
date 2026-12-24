@@ -76,8 +76,8 @@ export interface AppsItem {
   folder?: FolderLook;
   /** A file on Home: its picture is its app's icon, small on a sheet, so it isn't taken for the app. */
   file?: true;
-  /** Ask Alto, at the dock's end: its picture is Alto's face. */
-  face?: true;
+  /** The assistant, at the dock's end: its picture is Alto's face, or the app's own ("app"). */
+  face?: true | "app";
   /**
    * A file or a folder shown as a widget (lib/apps.ts HomePin), as a phone's home screen has one: in Home's grid, a
    * card over several cells (`size`) with its name under it. A file's card is the file itself: its frame is laid over
@@ -90,7 +90,7 @@ export interface AppsItem {
 
 /** An item's picture: its app's icon; a folder's; or for a file, its app's icon on a sheet. */
 function Tile({ a }: { a: Pick<AppsItem, "name" | "icon" | "appKey" | "folder" | "file" | "face"> }) {
-  if (a.face)
+  if (a.face === true)
     return (
       <span className={`${iconTile} face-tile [&>svg]:block [&>svg]:w-[78%] [&>svg]:h-[78%]`} aria-hidden>
         <AltoFace size={52} />
@@ -98,7 +98,8 @@ function Tile({ a }: { a: Pick<AppsItem, "name" | "icon" | "appKey" | "folder" |
     );
   // A folder on Home (lib/apps.ts HomePin): the picture Browse has of one.
   if (a.folder) return <AppIcon name={a.name} icon={folderPicture(a.folder)} appKey={a.appKey} />;
-  const icon = <AppIcon name={a.name} icon={a.icon} appKey={a.appKey} />;
+  // The assistant is "Ask" and its name (lib/assistant.ts askName): without an icon, the letter is its name's.
+  const icon = <AppIcon name={a.face ? a.name.replace(/^Ask /, "") : a.name} icon={a.icon} appKey={a.appKey} />;
   return a.file ? (
     // A file on Home: its app's icon, small on a sheet, so it isn't taken for the app beside it.
     <span className={`${iconTile} file-tile [--sheet:var(--icon,72px)] bg-popover [box-shadow:inset_0_0_0_1px_var(--tile-edge)] [&>.icon-tile]:[--icon:calc(var(--sheet)_*_0.56)] [.dock_li_&>.icon-tile]:w-[56%] [.dock_li_&>.icon-tile]:[scale:none] [.dock_li_&>.icon-tile]:[translate:none]`} aria-hidden>
@@ -268,7 +269,7 @@ export function AppGrid({ items, end = [], className = "", label = "Apps", drag:
           </button>
         );
         return (
-          <li key={a.key} data-id={fixed ? undefined : a.key} data-widget={widget?.size} className={[fixed && "dock-end [.dock_li+&]:ml-2.5 [.dock_li+&::before]:content-[''] [.dock_li+&::before]:absolute [.dock_li+&::before]:-left-1.5 [.dock_li+&::before]:bottom-[5px] [.dock_li+&::before]:w-px [.dock_li+&::before]:h-9 [.dock_li+&::before]:bg-(color:--dock-line) [.dock_li.dock-end+&]:ml-0 [.dock_li.dock-end+&::before]:content-[none]", a.face && "dock-chat [&_.icon-tile.skeleton]:rounded-[50%]", a.selected && "is-selected [.home-column_.app-list>&.app-row]:bg-[color-mix(in_srgb,var(--kit-blue)_14%,transparent)] [.home-column_.app-list>&.app-row]:[box-shadow:inset_0_0_0_1px_color-mix(in_srgb,var(--kit-blue)_30%,transparent)] [.app-list>&.app-row]:bg-selected", a.running && "is-running [.dock_&::after]:content-[''] [.dock_&::after]:absolute [.dock_&::after]:left-[calc(50%_-_2px)] [.dock_&::after]:bottom-[calc(var(--dock-pad)_/_-2_-_2px)] [.dock_&::after]:w-1 [.dock_&::after]:h-1 [.dock_li&::after]:rounded-[50%] [.dock_&::after]:bg-ink-secondary", widget && "is-widget"].filter(Boolean).join(" ") || undefined}>
+          <li key={a.key} data-id={fixed ? undefined : a.key} data-widget={widget?.size} className={[fixed && "dock-end [.dock_li+&]:ml-2.5 [.dock_li+&::before]:content-[''] [.dock_li+&::before]:absolute [.dock_li+&::before]:-left-1.5 [.dock_li+&::before]:bottom-[5px] [.dock_li+&::before]:w-px [.dock_li+&::before]:h-9 [.dock_li+&::before]:bg-(color:--dock-line) [.dock_li.dock-end+&]:ml-0 [.dock_li.dock-end+&::before]:content-[none]", a.face && "dock-chat [&_.icon-tile.skeleton]:rounded-[50%]", a.face === "app" && "is-app", a.selected && "is-selected [.home-column_.app-list>&.app-row]:bg-[color-mix(in_srgb,var(--kit-blue)_14%,transparent)] [.home-column_.app-list>&.app-row]:[box-shadow:inset_0_0_0_1px_color-mix(in_srgb,var(--kit-blue)_30%,transparent)] [.app-list>&.app-row]:bg-selected", a.running && "is-running [.dock_&::after]:content-[''] [.dock_&::after]:absolute [.dock_&::after]:left-[calc(50%_-_2px)] [.dock_&::after]:bottom-[calc(var(--dock-pad)_/_-2_-_2px)] [.dock_&::after]:w-1 [.dock_&::after]:h-1 [.dock_li&::after]:rounded-[50%] [.dock_&::after]:bg-ink-secondary", widget && "is-widget"].filter(Boolean).join(" ") || undefined}>
             {dock ? <Tooltip trigger={button} offset={32} delay={0}>{a.name}</Tooltip> : button}
           </li>
         );

@@ -11,6 +11,9 @@ import { Menu, MenuItem, MenuSeparator } from "../components/Menu";
 import { Panels } from "../components/Panels";
 import { downloadApp, getApp, listApps, onAppsChanged, type AppSummary, type InstalledApp } from "../lib/apps";
 import { loadCatalog, loadUnpublished, useStoreAccess, type CatalogApp } from "../lib/catalog";
+import { changers } from "../lib/app-drafts";
+import { useAssistant } from "../lib/assistant";
+import { setTabInfo } from "../lib/tabs";
 import { createDevApp, forkToDraft, removeDevApp, zipToDraft } from "../lib/dev-apps";
 import { listDevApps, onDevAppsChanged, promotedApp, type DevAppSummary } from "../lib/dev-store";
 import { newFile, openHomeFile } from "../lib/files";
@@ -219,6 +222,14 @@ export function Dev() {
   const homeMenu = (appId: string, anchor: HTMLElement) => toggleMenu(anchor, { kind: "home", id: appId });
   const menuApp = menu?.kind === "app" ? apps?.find((a) => a.id === menu.id) : undefined;
   const menuHome = menu?.kind === "home" ? homeApps.find((a) => a.id === menu.id) : undefined;
+  // What is in front, for the assistant beside it (lib/assistant.ts).
+  const by = app && changers(app).join("\n");
+  useEffect(() => {
+    if (app) setTabInfo(app.id, { name: app.name, appKey: app.id, title: app.name, app: { did: app.signingKey, name: app.name }, draft: { id: app.id, by: changers(app) } });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [app?.id, app?.name, by]);
+  /** The app that is the person's assistant, whose panel is beside this; null: Alto's own chat is in the corner here. */
+  const held = useAssistant();
   const menuPromoted = menuApp && promotedApp(menuApp, installed);
 
   const devBar = app && (
@@ -240,7 +251,8 @@ export function Dev() {
           names={{ right: inChat ? "preview" : "code", bottom: "logs" }}
           // The code opens wide enough for its files beside the one open, and can be drawn out past the preview.
           sizes={{ right: ["520px", "280px", "75%"] }}
-          defaultOpen={{ right: true }}
+          // With the assistant's panel beside it, the app has the room and its code waits for its toggle.
+          defaultOpen={{ right: !held }}
           keep="alto:dev-panels"
           right={
             inChat ? (
@@ -312,10 +324,10 @@ export function Dev() {
             app && <DevPreview key={app.id} app={app} restart={restart} />
           )}
           {/* The Chat page's composer has that corner. */}
-          {!inChat && <DevGoo onOpen={() => setMenu(null)} onAdd={addMenu} />}
+          {!inChat && <DevGoo beside={!held} onOpen={() => setMenu(null)} onAdd={addMenu} />}
         </Panels>
         {/* On the Chat page the conversation is the page. */}
-        {!inChat && <DevAsk app={app ? { id: app.id, name: app.name } : undefined} onNew={assistant.startNew} />}
+        {!inChat && held === null && <DevAsk app={app ? { id: app.id, name: app.name } : undefined} onNew={assistant.startNew} />}
 
         {appFile.input}
         {menu?.kind === "add" && (
@@ -443,7 +455,9 @@ function ChatPreview({ app, restart, hidden }: { app: DevApp; restart: number; h
 }
 
 /** Add and Quick open as a gooey plus beside the assistant. */
-function DevGoo({ onOpen, onAdd }: {
+function DevGoo({ beside, onOpen, onAdd }: {
+  /** Alto's own chat is in the corner. */
+  beside: boolean;
   onOpen: () => void;
   onAdd: (anchor: HTMLElement) => void;
 }) {
@@ -451,6 +465,6 @@ function DevGoo({ onOpen, onAdd }: {
     { icon: "add-01", label: "Add", onClick: (plus) => plus && onAdd(plus) },
     { icon: "search-01", label: "Search", onClick: openQuickOpen },
   ];
-  return /* Developer's: beside the assistant's critter (.ask-ai, 48px at 16px from the right), level with its middle. */ <GooeyPlus className="dev-goo [&.dev-goo]:fixed right-19 bottom-[calc(30px_+_var(--safe-bottom))] z-30" label="Developer menu" actions={actions} onOpen={onOpen} />;
+  return /* Developer's: beside the assistant's critter (.ask-ai, 48px at 16px from the right), level with its middle; or in the app's panel, beside the assistant's face or icon while its panel is closed. */ <GooeyPlus className={`dev-goo ${beside ? "[&.dev-goo]:fixed right-19" : "[&.dev-goo]:absolute right-16"} bottom-[calc(30px_+_var(--safe-bottom))] z-30`} label="Developer menu" actions={actions} onOpen={onOpen} />;
 }
 

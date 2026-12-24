@@ -14,6 +14,7 @@ import { resumeRemovals } from "./lib/remove-app";
 import { db, storageBlocked } from "./lib/db";
 import { notice } from "./lib/stale-chunks";
 import { listApps } from "./lib/apps";
+import { CHAT_ENTRY } from "./lib/public-apps";
 import { keepDecisions } from "./lib/decisions";
 import { tellUnsaved } from "./lib/unsaved";
 import { listLiveFiles } from "./lib/live-files";
@@ -43,6 +44,7 @@ function DbcrCallback() {
 const PathOpen = lazy(() => import("./pages/PathOpen").then((m) => ({ default: m.PathOpen })));
 const FileOpen = lazy(() => import("./pages/FileOpen").then((m) => ({ default: m.FileOpen })));
 const Dev = lazy(() => import("./pages/Dev").then((m) => ({ default: m.Dev })));
+const ChatOpen = lazy(() => import("./pages/ChatOpen").then((m) => ({ default: m.ChatOpen })));
 const DevRun = lazy(() => import("./pages/DevRun").then((m) => ({ default: m.DevRun })));
 const ConnectionSignIn = lazy(() => import("./pages/ConnectionSignIn").then((m) => ({ default: m.ConnectionSignIn })));
 const ShareOpen = lazy(() => import("./pages/ShareOpen").then((m) => ({ default: m.ShareOpen })));
@@ -137,8 +139,8 @@ function start() {
                 <Route path="terms" element={<Explore page="terms" />} />
                 {/* The docs as someone types them (worker.ts redirects a page load the same way). */}
                 <Route path="docs/:slug?" element={<DocsMoved />} />
-                {/* Chat: a conversation with the assistant, and /chat/<thread> one already begun (src/pages/Dev.tsx). The same page as a draft's, so the assistant stays as it is across them. Reserved, as "agents" is. */}
-                <Route path="chat/:thread?" element={<Dev />} />
+                {/* Chat: the person's assistant in a tab (src/pages/ChatOpen.tsx), or while that app is switched off, Alto's own chat, and /chat/<thread> one already begun (src/pages/Dev.tsx). The same page as a draft's, so the assistant stays as it is across them. Reserved, as "agents" is. */}
+                <Route path="chat/:thread?" element={CHAT_ENTRY ? <ChatOpen /> : <Dev />} />
                 {/* Where Chat was: Developer's home, and /dev/chat. The drafts and the unpublished apps Developer listed are in Library. */}
                 <Route path="dev" element={<Navigate to="/chat" replace />} />
                 <Route path="dev/chat/:thread?" element={<ChatMoved />} />

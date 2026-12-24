@@ -24,7 +24,7 @@ import { SKILLS, type Skill } from "../lib/dev-skills";
 import { DEVICE, fileLocation, hostLabel, openHomeFile, unlisted, type FileTree, type HomeFile, type HostFolder } from "../lib/files";
 import { CLOUD } from "../lib/live-workers/model";
 import { useRemovals } from "../lib/remove-app";
-import { slotKeys, standInKeys } from "../lib/public-apps";
+import { CHAT_ENTRY, slotKeys, standInKeys } from "../lib/public-apps";
 import { listRepoApps, runRepoApp, type RepoApp } from "../lib/repo-apps";
 import { say } from "../lib/say";
 import { hostsThat, useFiles } from "../lib/use-files";
@@ -49,7 +49,7 @@ export function Library() {
   const { tab: named, host, folder } = useParams();
   // The unpublished apps are for the store's members, as the store is; the repository's own, for the dev server.
   const member = useStoreAccess();
-  const tabs = TABS.filter((t) => (member || t.value !== "unpublished") && (import.meta.env.DEV || t.value !== "repository"));
+  const tabs = TABS.filter((t) => (member || t.value !== "unpublished") && (!CHAT_ENTRY || t.value !== "skills") && (import.meta.env.DEV || t.value !== "repository"));
   const tab = tabs.find((t) => t.value === named)?.value ?? "all";
   return (
     // A column down the middle, as Explore's is: the title, a line about it, the tabs, and rows in two columns.

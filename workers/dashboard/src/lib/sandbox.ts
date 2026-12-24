@@ -35,6 +35,8 @@ import { askGone } from "./delete-question";
 import { requestOpenWeb } from "./open-web";
 import { requestInstall } from "./app-install";
 import { openApp } from "./files";
+import { startWork } from "./work";
+import { assistantNow, toggleChat, type Front } from "./assistant";
 import { requestStorage } from "./storage";
 import { agentsCall, appDids, OPEN_AGENT_SESSION, watchAgents, type AgentsWatch } from "./agent-start";
 import { MAX_FILE_BYTES, byteLength, liveFileUrl } from "../livefile/protocol";
@@ -64,7 +66,7 @@ import { ask as askKept, askKey, forgetKept, keep, keepKey } from "./kept";
 import { bootTarget, eraseTarget, formerOriginsOf, runsOn } from "./origins";
 import { ERASE_PATH, KEEP_LABEL } from "../../../sandbox/src/config";
 import { SDK_REQUESTS } from "./sdk-requests";
-import { serveEmbeds, type EmbedOf, type EmbedShell } from "./embeds";
+import { serveEmbeds, type EmbeddedSelection, type EmbedOf, type EmbedShell } from "./embeds";
 import { fileToEmbed } from "./embed-file";
 import { addShellPart, askToLeave } from "./dbcr";
 import { brokerHello, brokerHelloFor, connectHost, hostOffline } from "./dbat";
@@ -132,6 +134,7 @@ const NEEDS_REDIRECT_GESTURE = "A sign-in takes the tab only from the person's c
 const TAP_MS = 2 * 60_000;
 
 const NEEDS_SHARE_GESTURE = "The Share sheet opens only from the person's click or key press in the app, within a few seconds of it.";
+const NEEDS_DRAFT_GESTURE = "alto.drafts.open shows a draft only from the person's click or key press in the app, within a few seconds of it.";
 const NEEDS_SHOW_GESTURE = "alto.agents.show opens Agents only from the person's click or key press in the app, within a few seconds of it.";
 
 /**
@@ -173,6 +176,11 @@ const API_OF: Record<string, Api> = {
   "alto:agents-watch": "agents",
   "alto:agents-unwatch": "agents",
   "alto:agents-show": "agents",
+  "alto:drafts-create": "drafts",
+  "alto:drafts-read": "drafts",
+  "alto:drafts-write": "drafts",
+  "alto:drafts-open": "drafts",
+  "alto:drafts-logs": "drafts",
 };
 
 /** Throws `refuse(message)` when the app's manifest has alto.apis without `api`. */
@@ -219,6 +227,8 @@ async function cloudRequest(
   loadCurrent?: () => Promise<InstalledApp>,
   open: (id: string) => void = (id) => window.dispatchEvent(new CustomEvent(OPEN_LIVE_FILE, { detail: id })),
   agents?: AgentsWatch,
+  /** Whether the person sees the frame now. */
+  looking: () => boolean = () => true,
 ): Promise<Record<string, unknown>> {
   // A file another app shows (alto.embedFile) is read-only: its frame starts and reads, and changes nothing through
   // the shell either (no rename, no share, no new file). Its title is the file's own, so a set-title is let go quietly.
@@ -393,6 +403,14 @@ async function cloudRequest(
       if (!(await requestPermission(current, "agents"))) throw new CloudError("denied", `${current.name} isn't allowed to use your agent sessions. Allow it in Settings or App info.`);
       return agentsCall(current, { lw: actor, ...(named ? { app: appDids(current) } : {}) }, msg, agents);
     }
+    case "alto:drafts-create":
+    case "alto:drafts-read":
+    case "alto:drafts-write":
+    case "alto:drafts-open":
+    case "alto:drafts-logs":
+      // alto.drafts: apps the person's assistant makes for them (src/lib/app-drafts.ts). Not from inside another app's page: a draft takes the shell's own page.
+      if (embed) throw new CloudError("unavailable", "Drafts are made in the app itself, not in a page another app shows.");
+      return (await import("./app-drafts")).draftsCall(current, msg, looking);
     case "alto:storage": {
       // alto.requestStorage(bytes): more room for this frame's file's blobs, within what its host gives, once its owner
       // allows it in Alto's own prompt.
@@ -753,6 +771,10 @@ interface LaunchHandlers {
    * (alto.files.open(address), newLiveFile(), openLiveFile()) comes here, by its live file's id, not to a tab.
    */
   onOpenFile?: (id: string) => void;
+  /** What the app says is selected in it (alto.setSelection); null for nothing, and once its page goes. */
+  onSelection?: (selection: EmbeddedSelection | null) => void;
+  /** The frame is the assistant's, in its panel: its key was pressed there, which closes the panel. */
+  onAssistantKey?: () => void;
 }
 
 /**
@@ -782,6 +804,8 @@ interface LaunchOptions {
   liveFile?: LiveFile;
   /** The frame is a page another app shows (src/lib/embeds.ts): who, the selection there, and where its height goes. */
   embed?: EmbedOf;
+  /** The frame is the assistant's, in its panel: what it hears of what is in front (assistant.ts). No other frame has it. */
+  front?: Front;
   /** Keeps the hosting tab awake while background work (AI stream, voice capture, prompts/pickers) runs. */
   hold?: () => () => void;
   /** Whether the person can see the frame now. Default: whenever the window shows. */
@@ -892,6 +916,63 @@ async function keepOnBuild(target: InstalledApp, start: (app: InstalledApp, hold
   };
 }
 
+/** How a frame outside a tab's pane is doing: shown or not, or not opening and why. */
+type InBox = { loaded(on: boolean): void; fail(why: string): void };
+
+/**
+ * `app` in a frame of its own in `box`, with its grants, kept on its build: a page another app shows (`embed`), or with
+ * none a file to use, which a permission it is given starts again (`restart`).
+ */
+const frameIn = (box: HTMLElement, app: InstalledApp, embed: EmbedOf | undefined, on: InBox & { restart?(): void; key?(): void }, { hold, ...opts }: Pick<LaunchOptions, "startPath" | "liveFile" | "hold" | "front">) =>
+  keepOnBuild(
+    app,
+    async (target, hold) => {
+      const grants = await grantsOf(target.bundleId);
+      const frame = document.createElement("iframe");
+      frame.referrerPolicy = "no-referrer";
+      frame.title = target.name;
+      // Without the clipboard for a shown page: it can't ask for it, and nothing restarts it.
+      frame.allow = frameAllowFor(target.permissions, embed ? { ...grants, clipboard: undefined } : grants, target.apis);
+      box.append(frame);
+      // The assistant's own file, unread here: the panel says so, as its tab would, not what the app draws without it.
+      const onAccess = opts.front && ((_: AccessProblem | null, unread: boolean) => unread && on.fail("Alto can't open this file here."));
+      return { frame, stop: launch(frame, target, { onError: on.fail, onAppLoaded: () => on.loaded(true), onHide: () => on.loaded(false), ...(on.restart && { onRestart: on.restart }), onAccess, onAssistantKey: on.key }, { ...opts, ...(opts.liveFile && { liveFile: { ...opts.liveFile, did: target.bundleId } }), embed, hold }) };
+    },
+    { hold, onPause: () => on.loaded(false) },
+  );
+
+/** This device's live file `id` opened in `box` as its tab runs it, with the person's role: Browse's file to use, and the assistant's home file. */
+async function openToUse(box: HTMLElement, id: string | undefined, on: InBox & { key?(): void }, opts: Pick<LaunchOptions, "hold" | "front">): Promise<() => void> {
+  let ended = false;
+  let stop = () => {};
+  const run = async () => {
+    const liveFile = id === undefined ? undefined : await getLiveFile(id);
+    const target = liveFile && (await appForLaunch(liveFile.app));
+    if (!target) throw new CloudError("no-file", "That file is gone.");
+    const restart = () => {
+      stop();
+      on.loaded(false);
+      run().catch((e: unknown) => on.fail(told(e).message));
+    };
+    const end = await frameIn(box, target, undefined, { ...on, restart }, { ...opts, liveFile });
+    if (ended) end();
+    else stop = end;
+  };
+  await run();
+  return () => {
+    ended = true;
+    stop();
+  };
+}
+
+/** The assistant's panel (components/AssistantPanel.tsx): the app's home file in `box`, found or made as opening the app does, hearing `front`. `on.file`: its live file; `on.key`: the assistant's key was pressed in it. Answers what takes it away. */
+export async function showAssistant(box: HTMLElement, appId: string, front: Front, on: InBox & { file(id: string): void; key(): void }): Promise<() => void> {
+  const id = await openApp(appId);
+  if (!id) throw new CloudError("cancelled", "Nothing was opened.");
+  on.file(id);
+  return openToUse(box, id, on, { hold: startWork, front });
+}
+
 /** What Browse puts before a file's key, in place of an address, for the file to use and not only see. `opensHere` in alto.files.all() says this shell has it. */
 const USE = "use:";
 
@@ -906,41 +987,6 @@ const USE = "use:";
  * A page that didn't show goes to `app`'s log.
  */
 function embedShell(app: InstalledApp, hold?: () => () => void): EmbedShell<InstalledApp> {
-  // With no `embed` it is a file to use, which a permission it is given starts again (onRestart).
-  const frameIn = (box: HTMLDivElement, app: InstalledApp, embed: EmbedOf | undefined, on: { loaded(on: boolean): void; fail(why: string): void; restart?(): void }, opts: { startPath?: string; liveFile?: LiveFile }) => keepOnBuild(app, async (target, hold) => {
-    const grants = await grantsOf(target.bundleId);
-    const frame = document.createElement("iframe");
-    frame.referrerPolicy = "no-referrer";
-    frame.title = target.name;
-    // Without the clipboard for a shown page: it can't ask for it, and nothing restarts it.
-    frame.allow = frameAllowFor(target.permissions, embed ? { ...grants, clipboard: undefined } : grants, target.apis);
-    box.append(frame);
-    return { frame, stop: launch(frame, target, { onError: on.fail, onAppLoaded: () => on.loaded(true), onHide: () => on.loaded(false), ...(on.restart && { onRestart: on.restart }) }, { ...opts, ...(opts.liveFile && { liveFile: { ...opts.liveFile, did: target.bundleId } }), embed, hold }) };
-  }, { hold, onPause: () => on.loaded(false) });
-  /** The file Browse lists by this key, opened in `box` as pressing it on Home opens it in a tab. */
-  const openToUse = async (box: HTMLDivElement, key: string, on: { loaded(on: boolean): void; fail(why: string): void }): Promise<() => void> => {
-    const id = await liveFileToOpen(key);
-    let ended = false;
-    let stop = () => {};
-    const run = async () => {
-      const liveFile = id === undefined ? undefined : await getLiveFile(id);
-      const target = liveFile && (await appForLaunch(liveFile.app));
-      if (!target) throw new CloudError("no-file", "That file is gone.");
-      const restart = () => {
-        stop();
-        on.loaded(false);
-        run().catch((e: unknown) => on.fail(told(e).message));
-      };
-      const end = await frameIn(box, target, undefined, { ...on, restart }, { liveFile });
-      if (ended) end();
-      else stop = end;
-    };
-    await run();
-    return () => {
-      ended = true;
-      stop();
-    };
-  };
   return {
     async find(did) {
       // By its DID, or one it moved from or is to move to (did-moves.ts): the page names the app as it knew it.
@@ -948,10 +994,10 @@ function embedShell(app: InstalledApp, hold?: () => () => void): EmbedShell<Inst
       return (listed && (await appForLaunch(listed.id))) ?? null;
     },
     async mount(box, target, path, embed, on) {
-      return frameIn(box, target, embed, on, { startPath: path, liveFile: (await liveFilesOf(target.id))[0] });
+      return frameIn(box, target, embed, on, { startPath: path, liveFile: (await liveFilesOf(target.id))[0], hold });
     },
     async openFile(box, address, embed, on) {
-      if (isBrowseApp(app.bundleId) && address.startsWith(USE)) return openToUse(box, address.slice(USE.length), on);
+      if (isBrowseApp(app.bundleId) && address.startsWith(USE)) return openToUse(box, await liveFileToOpen(address.slice(USE.length)), on, { hold });
       const file = await fileToEmbed(address, {
         origin: location.origin,
         resolve: resolvePath,
@@ -968,7 +1014,7 @@ function embedShell(app: InstalledApp, hold?: () => () => void): EmbedShell<Inst
       const target = file.app;
       const kept = (await liveFilesOf(target.id)).find((g) => g.actor === file.actor);
       const liveFile: LiveFile = kept ?? { id: crypto.randomUUID(), app: target.id, did: target.bundleId, kind: "cloud", actor: file.actor, from: "file", createdAt: Date.now() };
-      return frameIn(box, target, embed, on, { liveFile });
+      return frameIn(box, target, embed, on, { liveFile, hold });
     },
     cleanText,
     report: (text) => pushLog(app.id, { level: "error", text, time: Date.now() }),
@@ -1028,8 +1074,8 @@ const movesGoing = new Map<string, Promise<boolean>>();
 export function launch(
   iframe: HTMLIFrameElement,
   app: InstalledApp,
-  { onError: shown, onAppLoaded, onHide, onLocation, onBadge, onRestart, onIdentity, onAccess, onOpenFile }: LaunchHandlers,
-  { startPath, persist = true, liveFile, embed, early, paints = false, hold, looked = () => document.visibilityState === "visible", seen: shows = Promise.resolve() }: LaunchOptions = {},
+  { onError: shown, onAppLoaded, onHide, onLocation, onBadge, onRestart, onIdentity, onAccess, onOpenFile, onSelection, onAssistantKey }: LaunchHandlers,
+  { startPath, persist = true, liveFile, embed, front, early, paints = false, hold, looked = () => document.visibilityState === "visible", seen: shows = Promise.resolve() }: LaunchOptions = {},
 ): () => void {
   // Settles once the person sees the frame (LaunchOptions.seen); stopped unseen, it is refused, ending every wait on it.
   let unseen = (_: Error) => {};
@@ -1290,6 +1336,18 @@ export function launch(
   // A shown page hears the selection of the app that shows it as it changes.
   const offSelection = embed?.selection.subscribe(() => frame.post({ type: "alto:selection", selection: embed.selection.get() }));
 
+  // The assistant's page asked for what is in front (alto.onAssistantContext, alto.onSelection): it hears each change of
+  // either from then on.
+  let offFront: (() => void) | undefined;
+  let sent: string[] = [];
+  const tellFront = () => {
+    const { context, selection } = front!.get();
+    const now = [JSON.stringify(context), JSON.stringify(selection)];
+    if (now[0] !== sent[0]) frame.post({ type: "alto:assistant-context", context });
+    if (now[1] !== sent[1]) frame.post({ type: "alto:selection", selection });
+    sent = now;
+  };
+
   /** The boot page's alto:ready: what it should load. */
   let bootGen = 0;
   const answerReady = async (gen: number) => {
@@ -1488,6 +1546,11 @@ export function launch(
         reply({ error: "needs-user-gesture", message: NEEDS_SHOW_GESTURE });
         return;
       }
+      // And a draft's page. A new one shows by itself as it is made (app-drafts.ts).
+      if (msg.type === "alto:drafts-open" && !clickedIn(iframe)) {
+        reply({ error: "needs-user-gesture", message: NEEDS_DRAFT_GESTURE });
+        return;
+      }
       if (waitsForPress(app, msg, liveFile?.actor)) {
         try {
           await pressed;
@@ -1501,7 +1564,7 @@ export function launch(
         // from there, over its page starting again. Without one, its link alone shares it (alto:share-file).
         const shares = (msg.type === "alto:share-sheet" && !msg.actor) || msg.type === "alto:share-file";
         const actor = shares ? await moveIn() : undefined;
-        if (!actor) return cloudRequest(app, liveFile, msg, embed, currentApp, onOpenFile, agentsWatch);
+        if (!actor) return cloudRequest(app, liveFile, msg, embed, currentApp, onOpenFile, agentsWatch, looked);
         await openShare(app.id, actor, liveFile && (liveFile.title || app.name));
         if (msg.type === "alto:share-file") throw new CloudError("moved", "This file is in your files now: share it in Alto's Share sheet.");
         return {};
@@ -1539,6 +1602,21 @@ export function launch(
           () => document.activeElement === document.body && iframe.focus(),
           () => {},
         );
+        break;
+      case "alto:assistant-context":
+        // Only the frame the shell put in the assistant's panel is told anything.
+        if (!front) break;
+        offFront ??= front.subscribe(tellFront);
+        sent = [];
+        tellFront();
+        break;
+      case "alto:assistant-key":
+        // From the app's page (inject.ts): ⌘. or Ctrl+. that the app did nothing with. An app may say it falsely: with
+        // no press in its frame it is dropped, as the save key is, and the assistant itself never opens its panel with
+        // it, from there or from a tab of its own. In the panel it closes it.
+        if (embed || !clickedIn(iframe)) break;
+        if (assistantNow()?.did === app.bundleId) onAssistantKey?.();
+        else if (assistantNow()) void showing(toggleChat).catch(() => {});
         break;
       case "alto:hold":
         if (!revealed && typeof data.hold === "string") {
@@ -1866,7 +1944,11 @@ export function launch(
         if (embed || app.remote) break;
         await pressed;
         if (disposed) break;
-        (embeds ??= serveEmbeds(iframe, { did: app.bundleId, name: app.name }, post, embedShell(app, hold))).handle(data as Record<string, unknown>);
+        if (!embeds) {
+          const { selected } = (embeds = serveEmbeds(iframe, { did: app.bundleId, name: app.name }, post, embedShell(app, hold)));
+          selected.subscribe(() => onSelection?.(selected.get()));
+        }
+        embeds.handle(data as Record<string, unknown>);
         break;
       case "alto:embed-size": {
         // A shown page's height (its body's), for the slot the app that shows it keeps.
@@ -2086,6 +2168,7 @@ export function launch(
     offApps();
     agentsWatch.unwatch();
     offSelection?.();
+    offFront?.();
     embeds?.dispose();
     clearInterval(tapWatch);
     clearTimeout(badgeTimer);

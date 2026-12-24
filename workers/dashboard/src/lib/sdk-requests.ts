@@ -35,4 +35,9 @@ export const SDK_REQUESTS: ReadonlySet<string> = new Set([
   "alto:agents-watch",
   "alto:agents-unwatch",
   "alto:agents-show",
+  "alto:drafts-create",
+  "alto:drafts-read",
+  "alto:drafts-write",
+  "alto:drafts-open",
+  "alto:drafts-logs",
 ]);

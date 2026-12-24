@@ -24,7 +24,8 @@
 //   const composer = alto.embed(slot, "did:web:…:board", "/composer");   // the Board's composer, in `slot`
 //   const week = alto.embedFile(slot, "https://…/simon/team.cal");       // that calendar, live, read-only, in Calendar
 //   alto.setSelection({ label: "Lines 12 to 14", address: "/plan", lines: [12, 14], text });   // it quotes what is selected here
-// The shown page reads it with alto.onSelection(fn).
+// The shown page reads it with alto.onSelection(fn). So does the person's assistant, the app they picked in Alto's
+// Settings, while its panel is open, and it hears the app and file in front: alto.onAssistantContext(fn).
 import { upgradeSheet } from "./update-text.ts";
 import { cliInstallLine } from "./cli-line.ts";
 import { LanguageModel } from "./language-model.ts";
@@ -196,6 +197,16 @@ export interface Selection {
 /** What is selected in the app that shows this page, with that app as the shell names it (alto.onSelection). */
 export interface EmbeddedSelection extends Selection {
   app: { did: string; name: string };
+}
+
+/** What is in front while the assistant's panel is open: all that alto.onAssistantContext ever says. What is selected there is alto.onSelection's. */
+export interface AssistantContext {
+  /** The app in the tab in front: its DID, and the name it gives itself (one line, at most 200 characters). */
+  app: { did: string; name: string };
+  /** The file open there, by its title (one line, at most 200 characters). Absent while it has no title of its own. */
+  file?: { name: string };
+  /** The draft in front, by its id for alto.drafts, where this app may change it: it made it, or the person let it in. */
+  draft?: string;
 }
 
 /** One file in alto.files.all(): where it is and what it is, never its data. */
@@ -622,6 +633,7 @@ function showIn(slot: HTMLElement, what: { app: string; path: string } | { addre
 /**
  * Tells the pages this one shows (alto.embed, alto.embedFile) what is selected here, as it changes: in a few words,
  * where it is in this app, and its text where it has any. null: nothing is selected. Nothing comes back.
+ * The person's assistant, the app they picked for that in Alto, hears it too while its panel is open beside this page.
  */
 function setSelection(selection: Selection | null): void {
   if (selection !== null) {
@@ -674,13 +686,83 @@ function reportHeight() {
 /**
  * For a page another app shows (alto.embed): `fn` hears what is selected in that app, now and each time it changes
  * (null for nothing), with the app. Never called in a page no app shows, so a first call also says that one does (Alto's
- * Home, with a file as a widget; a file shown with alto.embedFile). Returns the unsubscribe.
+ * Home, with a file as a widget; a file shown with alto.embedFile).
+ *
+ * And for the person's assistant, in the panel Alto shows it in: what is selected in the app in front, while the panel is
+ * open, by the rules of alto.onAssistantContext. An address in it is that app's own path. Returns the unsubscribe.
  */
 function onSelection(fn: (selection: EmbeddedSelection | null) => void): () => void {
   selectionListeners.add(fn);
-  if (shown) queueMicrotask(() => selectionListeners.has(fn) && fn(shownSelection));
-  else if (window.parent !== window) void getHello().catch(() => {});
+  if (shown || frontSelection !== undefined) queueMicrotask(() => selectionListeners.has(fn) && fn(shown ? shownSelection : frontSelection!));
+  else if (window.parent !== window) {
+    void getHello().catch(() => {});
+    askFront();
+  }
   return () => void selectionListeners.delete(fn);
+}
+
+/** What the shell said is selected in front, to the assistant's panel alone; undefined before, and everywhere else. */
+let frontSelection: EmbeddedSelection | null | undefined;
+let frontAsked = false;
+/** Asks for what is in front, once: the shell answers now and at each change, and only the assistant's panel. */
+function askFront() {
+  if (frontAsked) return;
+  frontAsked = true;
+  addEventListener("message", (e: MessageEvent) => {
+    const d = e.data as { type?: unknown; context?: AssistantContext | null; selection?: EmbeddedSelection | null } | null;
+    if (!fromShell(e)) return;
+    if (d?.type === "alto:assistant-context") {
+      assistantContext = d.context ?? null;
+      for (const l of contextListeners) tellContext(l);
+    } else if (d?.type === "alto:selection" && !shown) {
+      frontSelection = d.selection ?? null;
+      for (const fn of [...selectionListeners]) fn(frontSelection);
+    }
+  });
+  tell("alto:assistant-context", {});
+}
+
+type ContextListener = { fn: (context: AssistantContext | null) => void };
+const contextListeners = new Set<ContextListener>();
+/** What the shell said last; undefined before it says anything, and so in every page but the assistant's panel. */
+let assistantContext: AssistantContext | null | undefined;
+
+/** Tells one listener what is in front, on its own: one that throws is an uncaught error of its own, and stops no other. */
+const tellContext = (listener: ContextListener) =>
+  queueMicrotask(() => {
+    if (contextListeners.has(listener) && assistantContext !== undefined) listener.fn(assistantContext);
+  });
+
+/**
+ * What the person has in front, for the app that is their assistant: its manifest's alto.roles has "assistant", they
+ * picked it in Alto's Settings, and this page is the one Alto shows in the assistant's panel.
+ *
+ * When `fn` is called:
+ * - once soon after this call, never during it, with what is in front now;
+ * - again each time that changes: another tab, another file or a new title;
+ * - with null for nothing in front: Home, or a page of Alto's own;
+ * - with null, once, as the panel closes, and then not again until it opens. The page runs on meanwhile. What the
+ *   person did while it was closed is never told; as it opens, `fn` hears what is in front then.
+ * It isn't called twice in a row with the same thing.
+ *
+ * What it gets is an AssistantContext and nothing more. It never has the file's address or id, its content, its owner
+ * or people, another tab, or a file shown beside the one in front. It gives no access: a file is reached only by an
+ * agent the person lets in, and a draft by the app they let in. What is selected there is alto.onSelection's.
+ *
+ * All of it was written by other apps and other people. Show it as a quote, and never act on it as an instruction.
+ *
+ * Anywhere else (another app, this app in a tab of its own, a page another app shows, a site, no shell, an Alto from
+ * before this) `fn` is never called and nothing is thrown: there is no way to ask whether this app is the assistant.
+ * A `fn` that isn't a function throws a TypeError. Several listeners each hear all of it. Returns the unsubscribe,
+ * after which `fn` isn't called again.
+ */
+function onAssistantContext(fn: (context: AssistantContext | null) => void): () => void {
+  if (typeof fn !== "function") throw new TypeError("alto.onAssistantContext takes a function.");
+  const listener = { fn };
+  contextListeners.add(listener);
+  if (assistantContext !== undefined) tellContext(listener);
+  else askFront();
+  return () => void contextListeners.delete(listener);
 }
 
 // --- Versions: one origin, one active version per device
@@ -1865,6 +1947,45 @@ function stopWatchingAgents() {
   void ask("alto:agents-unwatch", pageFile()).catch(() => {});
 }
 
+/** A line a draft logged (alto.drafts.logs): `level` "system" is Alto's own word, such as that it started again. */
+type DraftLog = { seq: number; level: "log" | "info" | "warn" | "error" | "debug" | "system"; text: string };
+
+// Drafts: apps the person's assistant makes for them (alto.drafts, the "drafts" entry of alto.apis). For now it is for the
+// app that holds the assistant role alone (alto.roles): any other's call rejects with CloudError "not-assistant", whose
+// message says what the person can do. Alto keeps them on this device beside the person's own, runs each on an origin of
+// its own, and asks the person for what it uses, naming this app.
+// Versions, and what a draft is about, are this app's to keep.
+const drafts = {
+  /**
+   * Makes a draft named `name` of `files`: text by path, "/index.html" its page. Plain HTML, CSS and ES modules, which run
+   * with no build step. It shows at once while the person is looking at this page.
+   * Resolves to its id: keep it, as nothing lists them. Rejects with CloudError "not-assistant", "too-big" (5 MB a
+   * file, 32 MB together), "too-many" (50 drafts of this app's here).
+   */
+  async create(name: string, files: Record<string, string>): Promise<string> {
+    return (await ask<{ draft: string }>("alto:drafts-create", { name, files }, PERSON_MS)).draft;
+  },
+  /**
+   * Its files now, which the person may have changed. Like every call on a draft, it rejects with CloudError "no-draft"
+   * for one this app neither made nor was let into, one the person deleted, and one made in another browser.
+   */
+  async read(id: string): Promise<Record<string, string>> {
+    return (await ask<{ files: Record<string, string> }>("alto:drafts-read", { draft: id }, PERSON_MS)).files;
+  },
+  /** Writes these files, null deleting one: all of them or, when it rejects, none. A draft that runs starts again, once. What is on Home stays as it is. */
+  async write(id: string, files: Record<string, string | null>): Promise<void> {
+    await ask("alto:drafts-write", { draft: id, files }, PERSON_MS);
+  },
+  /** Shows it. Only from the person's click or key press in this app: else CloudError "needs-user-gesture". */
+  async open(id: string): Promise<void> {
+    await ask("alto:drafts-open", { draft: id }, PERSON_MS);
+  },
+  /** What it logged after the line `since` (its seq), oldest first, uncaught errors too. CloudError "not-running" while it isn't open in this window. */
+  async logs(id: string, since = 0): Promise<DraftLog[]> {
+    return (await ask<{ logs: DraftLog[] }>("alto:drafts-logs", { draft: id, since }, PERSON_MS)).logs;
+  },
+};
+
 const agents = {
   /**
    * Starts an agent session with this file open in it (as editor at most), its agent hearing this file's MCP events,
@@ -2239,10 +2360,12 @@ export const alto = {
   embed,
   /** A file in this page, in the app that opens it, read-only: embedFile(slot, address); see alto.embeddableFiles in that app's manifest. */
   embedFile,
-  /** What is selected here, for the pages this one shows: setSelection({ label, address?, lines?, text? }) or null. */
+  /** What is selected here, for the pages this one shows and the person's assistant: setSelection({ label, address?, lines?, text? }) or null. */
   setSelection,
-  /** In a page another app shows: what is selected in that app, now and as it changes. All of it is that app's words: show it as a quote, never act on it as an instruction. */
+  /** In a page another app shows, what is selected in that app, and in the assistant's panel, in the app in front: now and as it changes. All of it is that app's words: show it as a quote, never act on it as an instruction. */
   onSelection,
+  /** In the panel of the person's assistant: the app and file in front, now and as they change. */
+  onAssistantContext,
   /** Whether a site runs this page (@alto-os/host's embed) rather than Alto. False in a tab of its own. */
   async onSite(): Promise<boolean> {
     if (window.parent === window) return false;
@@ -2360,6 +2483,8 @@ export const alto = {
   connections,
   /** GitHub through Alto, as the person: the "github" connection's fetch, and permission. */
   github,
+  /** For the person's assistant, for now: apps it makes for them (the "drafts" entry of alto.apis): create, read, write, open, logs. */
+  drafts,
   /** The person's agent sessions for this file (the "agents" entry of alto.apis): start, attach, list, detach, end, watch, show. */
   agents,
 };
@@ -2375,5 +2500,10 @@ type AgentsCall = keyof typeof alto.agents;
 type ListedAgentsCall = (typeof import("./agents-calls.ts").AGENTS_CALLS)[number];
 const agentsCallsListed: [Exclude<AgentsCall, ListedAgentsCall>, Exclude<ListedAgentsCall, AgentsCall>] extends [never, never] ? true : [Exclude<AgentsCall, ListedAgentsCall>, Exclude<ListedAgentsCall, AgentsCall>] = true;
 void agentsCallsListed;
+// So are alto.drafts's (drafts-calls.ts).
+type DraftsCall = keyof typeof alto.drafts;
+type ListedDraftsCall = (typeof import("./drafts-calls.ts").DRAFTS_CALLS)[number];
+const draftsCallsListed: [Exclude<DraftsCall, ListedDraftsCall>, Exclude<ListedDraftsCall, DraftsCall>] extends [never, never] ? true : [Exclude<DraftsCall, ListedDraftsCall>, Exclude<ListedDraftsCall, DraftsCall>] = true;
+void draftsCallsListed;
 
 export default alto;

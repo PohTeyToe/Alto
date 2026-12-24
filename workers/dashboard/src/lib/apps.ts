@@ -138,6 +138,8 @@ export interface InstalledApp {
    * answers with the next. It outlives the origin's data. (Which builds may run there, the origin keeps itself.)
    */
   trust?: Trust;
+  /** A draft apps may change (alto.drafts), as it runs in Developer: what Alto calls them. Never on an app kept here. */
+  changedBy?: string;
   /**
    * A move of the app to another DID this device is carrying out: one the host committed (src/lib/did-moves.ts), or, to
    * a did:key, an app made here moving to its new key (src/lib/device-moves.ts). `error`: why its last try failed; and

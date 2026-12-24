@@ -5,7 +5,8 @@ import { Button, IconButton, ghostButton } from "../components/Button";
 import { IconSwap } from "../components/Icon";
 import { AppList, AppsSkeleton, type AppsItem } from "../components/HomeSheets";
 import { Panels, usePanels } from "../components/Panels";
-import { toggleChat } from "../components/Sidebar";
+import { askName, pickedApp, toggleChat, useAssistant } from "../lib/assistant";
+import { ROLES } from "../lib/roles";
 import { Skeleton, SkeletonReveal } from "../components/SkeletonReveal";
 import { copyOf } from "../../app-moves";
 import { getHomeLayout, listApps, onAppsChanged, setHomeHidden, type AppSummary } from "../lib/apps";
@@ -176,6 +177,7 @@ export function StorePane({ id, active, side }: { id: string; active: boolean; s
   const [query, setQuery] = useState("");
   const [searching, setSearching] = useState(false);
   const field = useRef<HTMLInputElement>(null);
+  const assistant = useAssistant();
   /** The app whose details the panel shows: the last one pressed, so it stays drawn while the panel closes. */
   const [shown, setShown] = useState<string>();
   const navigate = useNavigate();
@@ -248,7 +250,7 @@ export function StorePane({ id, active, side }: { id: string; active: boolean; s
   const builtin = [
     { ...own(STORE_ID, BUILTIN_APPS.store.name, BUILTIN_APPS.store.icon, "Apps to add to Alto. Right-click Home, or touch and hold it, to open it.", () => putOnHome([STORE_ID])), description: "Apps to add to Alto.", added: onHome, onHome },
     own("settings", "Settings", "/icons/settings.svg", "AI and voice, app permissions, your account and how Alto looks.", () => openSettings()),
-    own("assistant", "Assistant", "/icons/icon.svg", "Chat with Alto, in a panel beside what you have open.", toggleChat),
+    own("assistant", ROLES.assistant.title, pickedApp(assistant)?.icon ?? "/icons/icon.svg", `${pickedApp(assistant) ? askName(assistant) : "Chat with Alto"}, in a panel beside what you have open.`, toggleChat),
     ...(signedIn ? [own("agents", "Agents", "/icons/agents.svg", "Your coding agents' sessions in the cloud.", () => navigate("/agents"), "sign-in")] : []),
   ];
   const list = (needle: string) => {
