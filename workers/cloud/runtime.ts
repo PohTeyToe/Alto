@@ -6,6 +6,7 @@
 // handed to anyone else).
 import { AGENT_NAME } from "./auth";
 import { BLOB_LIMITS } from "./blobs";
+import { FIRST_ORIGIN } from "./egress";
 import { CLIENT_ID_NAME, CLIENT_SECRET_NAME } from "./oauth-signin";
 
 export const COMPATIBILITY_DATE = "2026-12-01";
@@ -1625,6 +1626,38 @@ for (let i = 0; i < ON.length; i++) {
 `;
 
 /**
+ * Source of alto-fetch.js, which runs before the app's code: its fetch() names the origin it was called for on a request
+ * with a cookie or a key, so the host can take those off once a redirect leaves that origin (egress.ts withoutKeys).
+ * The runtime still follows the redirects. It drops authorization there itself, so that alone needs no mark; nor does a
+ * request the runtime refuses, which it is handed as it came.
+ */
+const FETCH = String.raw`
+const { apply } = Reflect;
+const FETCH = globalThis.fetch;
+const KEYS = ["cookie", "proxy-authorization", "x-api-key", "x-goog-api-key", "api-key"];
+globalThis.fetch = function fetch(...args) {
+  try {
+    const [input, init] = args;
+    const headers = new Headers(init?.headers ?? (input instanceof Request ? input.headers : undefined));
+    if (KEYS.some((name) => headers.has(name))) {
+      headers.set("__FIRST_ORIGIN__", new URL(input instanceof Request ? input.url : input).origin);
+      args = [input, { __proto__: init ?? null, headers }];
+    }
+  } catch {
+    // Not a request: fetch says so.
+  }
+  return apply(FETCH, globalThis, args);
+};
+`.replace("__FIRST_ORIGIN__", FIRST_ORIGIN);
+
+/** An app server's modules: alto-server.js, the main one, answers as the app's own (server.js) once alto-fetch.js ran. */
+export const serverModules = (code: string): Record<string, { js: string }> => ({
+  "alto-server.js": { js: `import "./alto-fetch.js";\nexport * from "./server.js";\nexport { default } from "./server.js";\n` },
+  "alto-fetch.js": { js: FETCH },
+  "server.js": { js: code },
+});
+
+/**
  * A Worker Loader config as a version, for its loader id: the config as given, which callers pass without its bindings,
  * so any change to the modules, the generated exports, the quota, the compatibility date or flags or the limits starts
  * new isolates, and a warm one built from an older config is never reused. Nobody has to remember a bump.
@@ -1646,9 +1679,10 @@ export function configVersion(config: Record<string, unknown>): string {
  * The modules for one verified backend. `attachFirst`: the host attaches the facet (__altoAttach) before every call
  * into it, so a call that finds nothing attached is refused with FACET_UNATTACHED before the app's code runs, for the
  * host to attach it and call again; without it (a host that may call before attaching), such a call runs as it is.
+ * `dropsKeys`: the host passes each of the app's requests through egress.ts withoutKeys, so its fetch() may be marked for it.
  * `storageBytes`: the facet's storage quota, past which writes that grow it throw storage-full; none without it.
  */
-export function backendModules(code: string, classes: string[], options: { attachFirst?: boolean; storageBytes?: number } = {}): Record<string, { js: string }> {
+export function backendModules(code: string, classes: string[], options: { attachFirst?: boolean; dropsKeys?: boolean; storageBytes?: number } = {}): Record<string, { js: string }> {
   const exports = classes
     .map((c) => `export const ${c} = wrap(app[${JSON.stringify(c)}], ${JSON.stringify(c)});`)
     .join("\n");
@@ -1668,7 +1702,9 @@ export function backendModules(code: string, classes: string[], options: { attac
         // A function, so a `$` in a class name is the name's own, not a replacement pattern.
         .replace("__EXPORTS__", () => exports),
     },
-    "alto-prims.js": { js: PRIMS },
+    // Before anything else of the platform's, and so of the app's, runs.
+    "alto-prims.js": { js: options.dropsKeys ? `import "./alto-fetch.js";${PRIMS}` : PRIMS },
+    ...(options.dropsKeys ? { "alto-fetch.js": { js: FETCH } } : {}),
     "app.js": { js: code },
   };
 }

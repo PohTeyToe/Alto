@@ -360,7 +360,7 @@ function openFile(o: FilesOptions) {
       // An update may copy the whole file and more: refused, it would end half done and keep every call out, deletes included.
       const updating = !!row.ran && row.ran !== row.build;
       const box = await createSandbox({
-        ...boxModules(code, row.className, { storageBytes: updating ? updateRoom(row.build) : o.storageBytes }),
+        ...boxModules(code, row.className, { dropsKeys: true, storageBytes: updating ? updateRoom(row.build) : o.storageBytes }),
         files: boxDir(o.dataDir, id),
         bindings: { [BOX_PLATFORM]: platform },
         outbound: boxOutbound(record.network, o.lookup),

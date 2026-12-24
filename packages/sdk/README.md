@@ -203,6 +203,11 @@ sharing their files), `alto.server`, `alto.connections`, `alto.storage`,
 (`liveFile`, `liveText`), `setTitle`, `reportError`, updates, `restart`, `onRestart`,
 `openSettings`, `openExternal`, `embed` and `embedFile`.
 
+When an API redirects a server's or a LiveWorker's `fetch()` to another origin (`https://example.com` to
+`https://www.example.com` counts), these headers don't go along: `cookie`, `authorization`, `proxy-authorization`,
+`x-api-key`, `x-goog-api-key` and `api-key`. If an API redirects between two addresses of its own, call the final one,
+or fetch with `redirect: "manual"` and send the key to the `location` you expect.
+
 A manifest without `alto.apis` is from before it: Alto leaves every API open
 to it except `"notifications"` and `"agents"`, which an app gets only by listing them. `alto()` and `withAlto` fill the list in the built manifest: they add
 each API the app's code calls (`alto()` reads every module the build reads,

@@ -39,7 +39,7 @@ import { isStorePath } from "../dashboard/store";
 import { MANIFEST_MAX_BYTES, checkUpdateUrl, parseUpdateManifest, type UpdateEntry } from "../dashboard/src/lib/swbn/updates";
 import { BUNDLES_ORIGIN, BUNDLE_BY_HASH, bundleObject } from "../dashboard/src/lib/bundle-url";
 import { type InstanceTarget } from "./routing";
-import { checkEgress, type Network } from "./egress";
+import { checkEgress, withoutKeys, type Network } from "./egress";
 import { type GrantRole, type Role } from "../dashboard/src/lib/live-workers/model";
 import { OAuthClients } from "./oauth-clients";
 import { FileQuota, LiveFile } from "./livefile";
@@ -958,7 +958,7 @@ export class Gateway extends WorkerEntrypoint<Env> {
     // Redirects come back to the app, whose next fetch passes here again, so each hop is checked. Only the checked URL,
     // the method, headers and body go out: never the request's cf options (resolveOverride, cache keys), which would
     // send it somewhere or keep it in a way the check never saw.
-    const headers = new Headers(request.headers);
+    const headers = withoutKeys(new Headers(request.headers), url);
     for (const name of [...headers.keys()]) if (name.startsWith("cf-")) headers.delete(name);
     const body = request.method === "GET" || request.method === "HEAD" ? undefined : request.body;
     return fetch(url, { method: request.method, headers, body, redirect: "manual" });

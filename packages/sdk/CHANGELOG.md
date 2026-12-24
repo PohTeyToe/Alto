@@ -11,6 +11,11 @@ Versions below 0.0.1 (0.0.50 and down) were published as `@assistant-ui/appos`, 
 - `alto.files.purge(key)` is gone. Only Alto's own file apps could call it. `alto.files.emptyTrash([file])` deletes the file it is
   given (an entry of `trash()`), and only while it is still in Trash as it was listed. An app built with an SDK from before
   this that calls `purge` gets CloudError `"unsupported"`, and nothing is deleted.
+- For every app, whatever version it is built with: when a server's or a LiveWorker's `fetch()` is redirected to another
+  origin, `cookie`, `proxy-authorization`, `x-api-key`, `x-goog-api-key` and `api-key` no longer go along, as
+  `authorization` already didn't. An API that redirects between two addresses of its own (`https://example.com` to
+  `https://www.example.com`) then answers as if there were no key: call the final address, or fetch with
+  `redirect: "manual"` and send the key on yourself.
 
 ## 0.0.5
 
