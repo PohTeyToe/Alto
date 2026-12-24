@@ -657,11 +657,9 @@ export async function liveSessions(exports: any, user: string): Promise<{ id: st
   return views.filter((v): v is { id: string } => !!v && v.ended === undefined);
 }
 
-/** The person's hosts, each as AgentbaseHost.view says; a host gone is forgotten. */
+/** The person's hosts, each as AgentbaseHost.view says; a host gone is forgotten. Throws when they can't be read: none is an answer. */
 export async function hostViews(exports: any, user: string): Promise<HostView[]> {
-  const ws = exports.Workspace.getByName(user);
-  // Its Workspace may run the build before hosts for a few minutes after a deploy: none yet.
-  const ids: string[] = await ws.agentbaseHosts().catch(() => []);
+  const ids: string[] = await exports.Workspace.getByName(user).agentbaseHosts();
   const views = await Promise.all(ids.map((id) => exports.AgentbaseHost.getByName(id).view(user) as Promise<HostView | null>));
   for (const [i, v] of views.entries()) if (v === null) await forgetHostOf(exports, user, ids[i]!);
   return views.filter((v): v is HostView => v !== null);
