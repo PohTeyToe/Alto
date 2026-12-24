@@ -17,42 +17,66 @@ export interface BootManifestInfo {
   buildError?: string;
 }
 
-/**
- * `html` without what a browser never reads as the page's own elements: comments, <script> and <style> text (a
- * markup example in a text/plain script), and <template> contents, templates nested in templates included. What the
- * page's <link rel="manifest"> and <title> are looked up in.
- *
- * It ends at its last `>`, as no tag is whole after it, and so does the page it reads. That bounds the time: the page is the
- * app's, and may be made to be slow to search. A pattern that runs to a tag's `>` (`[^>]*>`, here and in what looks in
- * this) reads to the end at every `<link` or `<template` with none ahead (468 KB of them held a host up for 15 s); with one
- * always ahead, it takes all it has read, so each part is read once. The page's last one may be in what is left out here
- * (a comment at its end), so what is left is cut again.
- */
-export function liveHtml(page: string): string {
-  const toLastTag = (text: string) => text.slice(0, text.lastIndexOf(">") + 1);
-  const html = toLastTag(page);
-  let live = "";
-  let depth = 0;
-  let at = 0;
-  for (const m of html.matchAll(/<!--[\s\S]*?(?:-->|$)|<(script|style)(?=[\s/>])[\s\S]*?(?:<\/\1\s*>|$)|<(\/?)template(?=[\s/>])[^>]*>/gi)) {
-    if (!depth) live += html.slice(at, m.index);
-    at = m.index + m[0].length;
-    if (m[2] !== undefined) depth = m[2] ? Math.max(0, depth - 1) : depth + 1;
-  }
-  return toLastTag(depth ? live : live + html.slice(at));
+/** One opening tag: where it starts and ends in the page, and its text. */
+interface Tag {
+  at: number;
+  end: number;
+  text: string;
 }
 
 /**
- * The words of the page's own `<title>`: the first with nothing but words in it. Tag by tag, not in one pattern: that would
- * read to the same `>` again from every `<title` before it (468 KB took 16 s).
+ * The page's opening tags of these names (lowercase), in order, each up to its first `>`. What reads a page an app or a website
+ * made looks for its tags with this, never with a pattern such as `<link[^>]*>`: the page may be made to be slow to search,
+ * and with no `>` ahead that pattern reads to the page's end at every `<link` (468 KB of them held a host up for 15 s).
+ * This reads the page once: the first tag with no `>` ahead is its last.
  */
+export function* openingTags(html: string, ...names: string[]): Generator<Tag> {
+  const start = new RegExp(`<(?:${names.join("|")})(?=[\\s/>])`, "gi");
+  for (let m = start.exec(html); m; m = start.exec(html)) {
+    const end = html.indexOf(">", m.index) + 1;
+    if (!end) return;
+    yield { at: m.index, end, text: html.slice(m.index, end) };
+    start.lastIndex = end;
+  }
+}
+
+/**
+ * `html` without what a browser never reads as the page's own elements: comments, <script> and <style> text (a
+ * markup example in a text/plain script), and <template> contents, templates nested in templates included. What the
+ * page's <link rel="manifest"> and <title> are looked up in. Read once, as openingTags reads.
+ */
+function liveHtml(html: string): string {
+  const start = /<!--|<(script|style)(?=[\s/>])|<(\/?)template(?=[\s/>])/gi;
+  let live = "";
+  let depth = 0;
+  let at = 0;
+  for (let m = start.exec(html); m; m = start.exec(html)) {
+    const [opener, raw, slash] = m;
+    if (!depth) live += html.slice(at, m.index);
+    /** Where what it opens ends: a comment or a script that isn't closed takes the rest of the page. */
+    let end: number;
+    if (raw) {
+      const close = new RegExp(`</${raw}\\s*>`, "gi");
+      close.lastIndex = m.index + opener.length;
+      end = close.exec(html) ? close.lastIndex : html.length;
+    } else {
+      const [close, from] = slash === undefined ? ["-->", m.index + opener.length] : [">", m.index];
+      const found = html.indexOf(close, from);
+      end = found < 0 ? html.length : found + close.length;
+      if (slash !== undefined && found >= 0) depth = slash ? Math.max(0, depth - 1) : depth + 1;
+    }
+    at = start.lastIndex = end;
+  }
+  return depth ? live : live + html.slice(at);
+}
+
+/** The words of the page's own `<title>`: the first with nothing but words in it. */
 export function pageTitle(page: string): string | undefined {
   const html = liveHtml(page);
-  const words = /([^<]*)<\/title>/iy;
-  for (const tag of html.matchAll(/<title[^>]*>/gi)) {
-    words.lastIndex = tag.index + tag[0].length;
-    const found = words.exec(html);
-    if (found) return found[1];
+  for (const { end } of openingTags(html, "title")) {
+    const next = html.indexOf("<", end);
+    if (next < 0) return undefined;
+    if (html.slice(next, next + 8).toLowerCase() === "</title>") return html.slice(end, next);
   }
   return undefined;
 }
@@ -63,7 +87,7 @@ export function pageTitle(page: string): string | undefined {
  */
 export function manifestPath(html: string, primary: string): string | undefined {
   // An attribute is its own name, not the end of data-href.
-  for (const tag of liveHtml(html).match(/<link\b[^>]*>/gi) ?? []) {
+  for (const { text: tag } of openingTags(liveHtml(html), "link")) {
     const rel = /\srel\s*=\s*["']?([^"'>]+)/i.exec(tag)?.[1] ?? "";
     const href = /\shref\s*=\s*["']?([^"'\s>]+)/i.exec(tag)?.[1];
     if (href && rel.toLowerCase().split(/\s+/).includes("manifest")) return pathOfUrl(href.replace(/&amp;/g, "&"), primary);
