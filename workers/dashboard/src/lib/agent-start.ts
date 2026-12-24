@@ -31,7 +31,7 @@ import { authorLine } from "./publisher";
 import { CloudError } from "./cloud";
 import { attachInSession, closeInSession, endSession, listHosts, listSessions, onSessionsChanged, PROVIDER_NAMES, SessionError, startOnHost, type AgentbaseHostView, type SessionBrief, type HostSessionView } from "./agent-sessions";
 import { promptQueue } from "./prompt-queue";
-import { newApp, oldDid } from "../../app-moves";
+import { firstPartyDids } from "../../app-moves";
 import { shownName } from "./shown-name";
 import type { Asker } from "./delete-question";
 import { isChoice, sessionIdIn } from "../../../cloud/agent-sessions";
@@ -143,12 +143,11 @@ export interface AgentsFile {
 /**
  * Every DID a session may keep `app`'s files under: a session names a file's app by the DID its data is kept under
  * (workers/cloud/did-alias.ts storageDid), which for an app that moved is the one it moved from first. So its own, each
- * it ran as before (a committed move it followed: movedFrom), and for a first-party app on alto-os.com its old one
- * (app-moves.ts).
+ * it ran as before (a committed move it followed: movedFrom), and for a first-party app all it has had
+ * (app-moves.ts firstPartyDids).
  */
 export function appDids(app: Pick<InstalledApp, "bundleId" | "movedFrom" | "formerOrigins">): string[] {
-  const moved = newApp(app.bundleId);
-  return [...new Set([app.bundleId, ...movedFromOf(app), ...(moved !== undefined ? [oldDid(moved)] : [])])];
+  return [...new Set([app.bundleId, ...movedFromOf(app), ...firstPartyDids(app.bundleId)])];
 }
 
 /** Whether a session's file is `file`. */
