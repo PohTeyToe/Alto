@@ -1,10 +1,10 @@
-// A copy of assistant-ui/board packages/cli/src/address.ts at 5564f4310a456c15ac51c479f4116f26d32ea6ae: change it there, then pnpm -C packages/cli sync:board.
+// A copy of assistant-ui/board packages/cli/src/address.ts at 90769009c6122dc71e34f4e083580c8a513c70a1: change it there, then pnpm -C packages/cli sync:board.
 /**
  * A board by its file's address (AUI-432). Alto gives every file one: its owner's handle, its folders and its name on
- * the host's origin, `https://appos.assistant-ui.workers.dev/simon/Work/Team.board` (the extension is optional; Alto
- * docs/backend.md, "File paths"). The CLI talks to a board at its CLI URL (`<origin>/api/cloud/cli/app/<DID>/actor/<id>`),
- * so `board attach` resolves an address to that first: `GET <origin>/api/cloud/cli/path?p=<path>` with the device
- * login's access token answers `{ app, id, role }` to the file's owner and members, and 404 to anyone else.
+ * the host's origin, `https://appos.assistant-ui.workers.dev/simon/Work/Team.board` (the extension is optional). The
+ * CLI talks to a board at its CLI URL (`<origin>/api/cloud/cli/app/<DID>/actor/<id>`), so `board attach` resolves an
+ * address to that first: `GET <origin>/api/cloud/cli/path?p=<path>` with the device login's access token answers
+ * `{ app, id, role }` to the file's owner and members, and 404 to anyone else.
  *
  * The CLI URL is the board's permalink (AUI-453): it names the board by its id, which a rename, a move or a new handle
  * never changes, while the address then names nothing (Alto has no redirects). So boards.json keeps the CLI URL, never
