@@ -867,6 +867,8 @@ export declare function callbackPage(outcome: string): Response;
 export declare const SESSION_APP: "agent-session";
 /** A session's id: "as_" and 16 random bytes. */
 export declare const SESSION_ID: RegExp;
+/** Kit 52: the alias a session gives a file or connection by its name when none is asked for. */
+export declare function aliasFrom(name: string): string;
 /** The session's MCP server for clients that read the tool list only once: its URL + this. Same grants and tokens. */
 export declare const SESSION_STATIC_SUFFIX: "/static";
 
@@ -978,7 +980,11 @@ export interface SessionPlace {
     upstream(f: OpenFile, message: unknown, session: { id: string; owner: string; by?: { grant: string; client: string; name: string } }, signal?: AbortSignal): Promise<Response>;
     available(owner: string, max: number): Promise<{ file: string; name: string }[]>;
     toOpen(path: string, role: Role, owner: string, origin: string): Promise<FileToOpen | undefined>;
-    /** Tells a file the session had open that it ended (its app's onSessionEnded). Absent: nothing is told. */
+    /**
+     * Tells a file the session had open that it ended (its app's onSessionEnded). Asked once: the session keeps no file
+     * from then on, so keep the event with the file before trying, and deliver it, also after a restart, until the app
+     * took it. Absent: nothing is told.
+     */
     ended?(f: OpenFile, session: { id: string; owner: string }): Promise<void>;
   };
 }
@@ -1039,8 +1045,8 @@ export declare class SessionCore {
     }[];
     agents: { id: string; name: string; kind: "cimd" | "dcr" | "appos"; device?: string; at: number; used: number | undefined; connected: boolean }[];
   } | null;
-  /** handle: the person's, whom session.file.opened names as who opened it. */
-  openFile(user: string, input: FileToOpen, handle?: string): Promise<{ file: OpenFile } | SessionRefusal>;
+  /** handle: the person's, whom session.file.opened names as who opened it. Kit 52: `suggested`: nobody asked for this alias (aliasFrom made it), so the first free one of it opens: <alias>, <alias>-2, … */
+  openFile(user: string, input: FileToOpen & { suggested?: boolean }, handle?: string): Promise<{ file: OpenFile } | SessionRefusal>;
   openConnection(user: string, input: { alias?: string; connection: string }): Promise<{ file: OpenFile } | SessionRefusal>;
   closeFile(user: string, alias: string): boolean;
   /**
