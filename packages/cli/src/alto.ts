@@ -22,6 +22,7 @@ import { AntigravityError, CodexError, migrateConfig, setup, setupDone, setupHar
 import { CLI_VERSION } from "./update.ts";
 import { HOST_HELP, Refused, hostCommand, refusedByCaller, type Out } from "./host.ts";
 import { DRIVE_HELP, driveCommand } from "./drive.ts";
+import { autoUpdate } from "./self-update.ts";
 import { sessionCommand } from "./agent-session.ts";
 import { DEV_COMMANDS, DEV_HELP, runDevTool } from "./dev-tool.ts";
 import { callToolsWith, followLanesWith } from "./client.ts";
@@ -190,6 +191,8 @@ export async function alto(given: string[], io: Out = std): Promise<number> {
       return 0;
     }
   }
+  // At most once an hour, a newer CLI (self-update.ts). The Board module starts it itself for the commands that go to it.
+  if (!OWN.has(command) && !APPS.has(command)) autoUpdate();
   try {
     if (command === "host" || command === "hosts") return await hostCommand(command, rest, io);
     if (command === "drive") return await driveCommand(rest, io);

@@ -74,7 +74,9 @@ export async function agentsRoute(request: Request, path: string, user: string, 
   if (path === "/agents") {
     if (request.method === "GET") {
       const { sessions, unread } = await liveSessions(exports, user);
-      return json({ sessions, ...(unread.length ? { unread } : {}) });
+      // `agents: []` on an unread one, whose agents aren't known: a CLI from before Dec 24, 2026 and an Agents page opened
+      // before it read the field of every session. Nothing newer goes by it (`unread` says so). Remove that on Jan 24, 2027.
+      return json({ sessions: sessions.map((s) => ("unread" in s ? { ...s, agents: [] } : s)), ...(unread.length ? { unread } : {}) });
     }
     if (request.method === "POST") {
       const body = (await jsonBody(request)) as Record<string, unknown> | null;
