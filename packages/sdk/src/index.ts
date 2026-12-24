@@ -1896,7 +1896,8 @@ export interface AgentSession {
   /** The computer its agent runs on and the agent, as people call them ("Mac mini", "Claude Code"); "" for neither. */
   host: string;
   provider: string;
-  state: "starting" | "working" | "idle" | "ended" | "error";
+  /** "offline": Alto can't reach its computer now, where the agent may go on. What it does comes back with the computer; a short drop shows too, so wait a little before acting on it. */
+  state: "starting" | "working" | "idle" | "offline" | "ended" | "error";
   /** This app started it, from this file: the only kind it may end. */
   startedHere: boolean;
 }

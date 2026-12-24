@@ -344,8 +344,13 @@ export class AgentbaseHost extends DurableObject<Env> {
     }
   }
 
-  webSocketClose() {}
-  webSocketError() {}
+  /** The daemon went away, so its sessions read as offline (HostView.online): the pages that watch read again. A connection that dies unheard shows once ONLINE_MS passed without a ping. */
+  webSocketClose(ws: WebSocket) {
+    if (!this.ctx.getTags(ws).includes(WATCH)) this.#changed();
+  }
+  webSocketError(ws: WebSocket) {
+    this.webSocketClose(ws);
+  }
 
   /** Each session's turns being told now. */
   #turns = new Map<string, Promise<void>>();

@@ -42,7 +42,7 @@ export interface AppAgentSession {
   name: string;
   host: string;
   provider: string;
-  state: "starting" | "working" | "idle" | "ended" | "error";
+  state: "starting" | "working" | "idle" | "offline" | "ended" | "error";
   startedHere: boolean;
 }
 
@@ -109,6 +109,12 @@ const keepPick = (pick: { host: string; folder?: string }) => {
   }
 };
 
+/** A host session's state as the app hears it. While its computer is away, what it said last is only a guess: offline. A start that failed there stays so. */
+const stateOf = (h: AgentbaseHostView, hs: HostSessionView): AppAgentSession["state"] => {
+  const state = STATE[hs.state];
+  return h.online || state === "ended" || state === "error" ? state : "offline";
+};
+
 /** A session as the app sees it: where it runs and its agent's state from the person's hosts. */
 export function seen(s: SessionBrief, hosts: AgentbaseHostView[], file: AgentsFile): AppAgentSession {
   const on = hosts.flatMap((h) => h.sessions.map((hs) => ({ h, hs }))).find((p) => p.hs.id === s.id);
@@ -117,7 +123,7 @@ export function seen(s: SessionBrief, hosts: AgentbaseHostView[], file: AgentsFi
     name: s.name,
     host: on?.h.name ?? "",
     provider: on ? (PROVIDER_NAMES[on.hs.provider] ?? on.hs.provider) : "",
-    state: on ? STATE[on.hs.state] : "idle",
+    state: on ? stateOf(on.h, on.hs) : "idle",
     startedHere: s.startedBy?.lw === file.lw && (!file.app || file.app.includes(s.startedBy.app)),
   };
 }

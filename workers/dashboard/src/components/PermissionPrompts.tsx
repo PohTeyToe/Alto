@@ -831,7 +831,7 @@ function AgentStartDialog({ prompt }: { prompt: AgentStartPrompt }) {
 }
 
 /** A session as the attach picker names it: "Claude Code on Mac mini", or where it runs on no computer, its state. */
-const SESSION_STATE: Record<AgentAttachPrompt["sessions"][number]["state"], string> = { starting: "Starting", working: "Working", idle: "Idle", ended: "Ended", error: "Stopped" };
+const SESSION_STATE: Record<AgentAttachPrompt["sessions"][number]["state"], string> = { starting: "Starting", working: "Working", idle: "Idle", offline: "Offline", ended: "Ended", error: "Stopped" };
 
 /**
  * "Inbox wants to join an agent session": an app's alto.agents.attach (src/lib/agent-start.ts). The person picks one
@@ -888,7 +888,7 @@ function AgentAttachDialog({ prompt }: { prompt: AgentAttachPrompt }) {
             {prompt.sessions.map((s) => (
               <label key={s.id}>
                 <input type="radio" name="agent-session" checked={s.id === picked} onChange={() => setPicked(s.id)} /> {s.name}
-                <span className="text-muted-foreground">{s.provider && s.host ? `${s.provider} on ${s.host}` : SESSION_STATE[s.state]}</span>
+                <span className="text-muted-foreground">{s.provider && s.host ? `${s.provider} on ${s.host}${s.state === "offline" ? ", offline" : ""}` : SESSION_STATE[s.state]}</span>
               </label>
             ))}
           </fieldset>

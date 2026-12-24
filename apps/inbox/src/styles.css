@@ -48,7 +48,7 @@
   }
 }
 
-/* A session's dot: gray until known or while it waits, navy while it works, red when it failed, faint once ended. */
+/* A session's dot: gray until known or while it waits, faint while its computer is offline, navy while it works, red when it failed, faint too once ended. */
 .inbox-dot {
   flex: none;
   width: 8px;
@@ -57,6 +57,7 @@
   background: var(--ink-3);
 }
 .inbox-dot:not([data-state]),
+.inbox-dot[data-state="offline"],
 .inbox-dot[data-state="ended"] {
   background: var(--ink-4);
 }
