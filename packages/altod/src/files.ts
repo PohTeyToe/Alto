@@ -56,6 +56,8 @@ export interface FilesOptions {
   onScheduleError?: (file: string, line: string) => void;
   /** Wakes the file (its /control/wake) at `at`, in place of any earlier time; null: not at all. */
   setWake: (file: string, at: number | null) => void;
+  /** The file's box started and is up to date. */
+  onStarted?: (file: string) => void;
   /**
    * The origins an app's own page called it from, with a token of its own this host handed that origin (the door's
    * check): env.alto.origins has them beside the shells', so the app's page passes an origin check such as Statewire's.
@@ -453,6 +455,7 @@ function openFile(o: FilesOptions) {
             current = undefined;
             current = await start(row);
           }
+          o.onStarted?.(id);
         }
         calls++;
         return current.worker;

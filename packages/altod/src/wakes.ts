@@ -28,8 +28,8 @@ export function createWakes(o: {
   const next = new Map<string, number>();
   /** The files being woken. `asked`: what set() asked for since that wake began: "none" (cancelled), or a new time. */
   const waking = new Map<string, { asked?: "none" | number; ended: Promise<void> }>();
-  /** The files whose last wake failed: why, and how many tries in a row did. */
-  const failing = new Map<string, { why?: string; tries: number }>();
+  /** The files whose last wake failed: why, how many tries in a row did, and when the next may come. */
+  const failing = new Map<string, { why: string; tries: number; until: number }>();
   let timer: NodeJS.Timeout | undefined;
   let on = false;
 
@@ -64,27 +64,38 @@ export function createWakes(o: {
       if (typeof asked === "number") next.set(id, asked);
       return;
     }
-    const { why, tries } = failing.get(id) ?? { tries: 0 };
+    const before = failing.get(id);
+    const tries = before?.tries ?? 0;
     // Once for each reason, however often it is tried again.
-    if (failed.why !== why) {
+    if (failed.why !== before?.why) {
       const line = `its due schedules wait: ${failed.why}`;
       if (failed.busy) o.log(`${id}: ${line}`);
       else o.scheduleError(id, line);
     }
     if (asked === "none") return void failing.delete(id);
-    failing.set(id, { why: failed.why, tries: failed.busy ? tries : tries + 1 });
-    const delay = failed.busy ? BUSY_MS : Math.min(SCHEDULE_LIMITS.retryMs * 2 ** tries, SCHEDULE_LIMITS.retryMaxMs);
-    next.set(id, Math.max(asked ?? 0, o.now() + delay));
+    const until = o.now() + (failed.busy ? BUSY_MS : Math.min(SCHEDULE_LIMITS.retryMs * 2 ** tries, SCHEDULE_LIMITS.retryMaxMs));
+    failing.set(id, { why: failed.why, tries: failed.busy ? tries : tries + 1, until });
+    next.set(id, Math.max(asked ?? 0, until));
   }
 
   return {
-    /** Wakes `id` at `at`, in place of any earlier time; null: not at all. While it is being woken, that wake's end decides (after). */
+    /**
+     * Wakes `id` at `at`, in place of any earlier time, but one whose wakes fail no sooner than its next try; null: not
+     * at all. While it is being woken, that wake's end decides (after).
+     */
     set(id: string, at: number | null) {
       const running = waking.get(id);
       if (running) return void (running.asked = at ?? "none");
-      failing.delete(id);
-      if (at === null) next.delete(id);
-      else next.set(id, at);
+      if (at === null) {
+        failing.delete(id);
+        next.delete(id);
+      } else next.set(id, Math.max(at, failing.get(id)?.until ?? 0));
+      tick();
+    },
+    /** `id`'s box started, for a call say: if its wakes failed, what kept it from starting is over, and it wakes now. */
+    started(id: string) {
+      if (waking.has(id) || !failing.delete(id)) return;
+      next.set(id, o.now());
       tick();
     },
     start() {
