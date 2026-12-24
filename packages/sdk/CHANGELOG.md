@@ -8,6 +8,8 @@ Versions below 0.0.1 (0.0.50 and down) were published as `@assistant-ui/appos`, 
 
 ## 0.0.6
 
+- `alto.LanguageModel` sends a picture in the shape the AI SDK reads. Alto takes the older one again too, which it refused
+  from Dec 12 to Dec 24, 2026.
 - `alto.files.purge(key)` is gone. Only Alto's own file apps could call it. `alto.files.emptyTrash([file])` deletes the file it is
   given (an entry of `trash()`), and only while it is still in Trash as it was listed. An app built with an SDK from before
   this that calls `purge` gets CloudError `"unsupported"`, and nothing is deleted.
