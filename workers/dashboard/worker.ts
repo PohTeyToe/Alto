@@ -51,7 +51,7 @@ import { atprotoClientMetadata } from "../cloud/atproto-client";
 import { clientMetadata } from "./client-metadata";
 import { dbatRoute, endBrokerCookie, isDbatPath, syncBrokerCookie, type DbatCloud, type DbatDeps } from "./dbat";
 import { appPreflight, directAppOrigin, withAppCors } from "./app-direct";
-import { handoffRoute } from "./handoff";
+import { APP_SITE_ASSOCIATION, handoffRoute } from "./handoff";
 import { discordAuthRoute, discordGateOn, discordRefusal, type DiscordCloud } from "./discord-gate";
 import { DISCORD_GATE } from "../cloud/discord";
 import { HASHED_FILE } from "./built-files";
@@ -1269,6 +1269,7 @@ async function answer(request: Request, env: Env, ctx: Ctx): Promise<Response> {
             redeem: (id, key, code) => cloud.handoffRedeem(id, key, code),
           },
           auth: (r) => authRoute(r, env, ctx),
+          native: requestUrl.origin === ALTO_ORIGIN ? ALTO_ORIGIN : undefined,
         })
       : null;
     // Connect Discord and its callback (discord-gate.ts), for the beta gate.
@@ -1318,6 +1319,9 @@ async function answer(request: Request, env: Env, ctx: Ctx): Promise<Response> {
     const flow = cookieOf(request.headers.get("cookie"), FLOW_COOKIE);
     res = await cloud(new Request(new URL(`/api/cloud${pathname}${requestUrl.search}`, requestUrl), request), env, ctx, flow ? { [DBCR_FLOW_HEADER]: flow } : {});
     signInPage = true;
+  } else if (pathname === "/.well-known/apple-app-site-association") {
+    // Which iPhone apps are ours: iOS gives a sign-in's last address to no other (handoff.ts NATIVE_APPS).
+    res = Response.json(APP_SITE_ASSOCIATION, { headers: { "Cache-Control": "public, max-age=300" } });
   } else if (pathname === "/atproto-client.json") {
     // This shell as an atproto OAuth client: a person's server reads it when they connect their Atmosphere account.
     res = Response.json(atprotoClientMetadata(new URL(request.url).origin), { headers: { "Cache-Control": "public, max-age=300" } });

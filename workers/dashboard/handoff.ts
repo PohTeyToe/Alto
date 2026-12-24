@@ -40,6 +40,16 @@
 // has another hand-off's secret or none. (A first version had Safari show a code to confirm: whoever sent the link
 // chose what it showed. Then Safari asked for the app's code: two steps of copying before signing in.)
 //
+// A native app (NATIVE_APPS; apps/ios-chat) starts the same hand-off with app=1, and no code is copied. It opens /open in
+// the system's sign-in sheet, which has Safari's cookies, and accounts' answer goes to /app?code=… instead of the page
+// with the code. iOS hands that address to the app that opened the sheet, without loading it, only when
+// /.well-known/apple-app-site-association here names the app by its team and bundle id. The app then posts the code
+// with its own secret, as its page would. So another app that starts a hand-off and opens the sheet for it gets
+// nothing, and neither does whoever sends someone their /open link: there /app is a page that says to start again, and
+// its address has lost the code. Never a scheme of ours (alto…://): any app can claim one, and would be signed in as
+// the person after one Continue. /start can't tell which app asks and needn't: the address is fixed, on alto-os.com
+// alone (HandoffDeps.native). Elsewhere app=1 changes nothing.
+//
 // Each step is logged ({src: "alto", event: "handoff", step, h}, h a hash of the hand-off's name, never the name), so
 // a hand-off that stops shows where.
 import { requestOrigin, sanitizeReturnPath } from "aui-auth";
@@ -50,6 +60,12 @@ export const HANDOFF = "/api/auth/handoff";
 /** The pages' one script (script-src 'self'), built with the landing page from explore/handoff.ts. */
 export const HANDOFF_SCRIPT = `${EXPLORE}handoff.js`;
 const CALLBACK = "/api/auth/callback";
+/** Where a native app's hand-off ends: iOS gives this address to NATIVE_APPS alone. */
+const NATIVE_END = `${HANDOFF}/app`;
+/** Our iPhone apps as Apple names them, <team>.<bundle id>: Countermelody (apps/ios-chat) and Alto (apps/ios). */
+const NATIVE_APPS = ["NZVULU4565.com.alto-os.chat", "NZVULU4565.com.alto-os.ios"];
+/** /.well-known/apple-app-site-association. Apple keeps a copy for the phones, so a change takes up to a day. */
+export const APP_SITE_ASSOCIATION = { webcredentials: { apps: NATIVE_APPS } };
 /** A hand-off's name (the app's 16 random bytes, base64url), and aui-auth's state. */
 const NAME = /^[A-Za-z0-9_-]{16,64}$/;
 const COOKIE_SECONDS = 600;
@@ -77,10 +93,12 @@ export type HandoffDeps = {
   store: HandoffStore;
   /** aui-auth's own routes (/api/auth/login, /api/auth/callback), as worker.ts answers them. */
   auth(request: Request): Promise<Response | null>;
+  /** The origin a native app's hand-off ends at, when this is it. */
+  native?: string;
 };
 
-/** What a hand-off was started with: accounts' page for the flow, its state, and where the app goes after. */
-type Started = { authorize: string; state: string; back: string };
+/** What a hand-off was started with: accounts' page for the flow, its state, where the app goes after, and whether the app is a native one. */
+type Started = { authorize: string; state: string; back: string; native?: true };
 
 /**
  * The app's cookies (`wait`: its hand-off's name and secret; `pending`: one waits, for the pages' scripts, naming
@@ -210,7 +228,7 @@ export async function handoffRoute(request: Request, deps: HandoffDeps): Promise
     const secret = base64url(random(32));
     let begun: boolean;
     try {
-      begun = await deps.store.begin(id, JSON.stringify({ authorize: authorize.href, state, back } satisfies Started), await sha256(secret));
+      begun = await deps.store.begin(id, JSON.stringify({ authorize: authorize.href, state, back, ...(deps.native && form.get("app") === "1" && { native: true }) } satisfies Started), await sha256(secret));
     } catch {
       begun = false; // No record to hand off through (a cloud a deploy behind): the app signs in here.
     }
@@ -291,6 +309,12 @@ export async function handoffRoute(request: Request, deps: HandoffDeps): Promise
     return bound === "again" ? noStore(to) : noStore(to, setCookie(request, "ok", `${id}.${secret}`, COOKIE_SECONDS));
   }
 
+  // Loaded only where iOS didn't hand it to the app: the code leaves the address, and nothing shows it.
+  if (url.pathname === NATIVE_END) {
+    if (url.search) return noStore(new Response(null, { status: 303, headers: { Location: NATIVE_END } }));
+    return noStore(page(410, `<p>This sign-in didn't get back to the app. Close this page and start again in the app.</p>`));
+  }
+
   if (url.pathname === CALLBACK && method === "GET") {
     const ok = await secretOf(request, "ok");
     if (!ok) return null;
@@ -303,6 +327,7 @@ export async function handoffRoute(request: Request, deps: HandoffDeps): Promise
     const code = await deps.store.keep(ok.id, ok.key, url.search.slice(1), newCode());
     await log(code ? "callback-kept" : "callback-not-kept", ok.id, { error: url.searchParams.get("error") ?? "" });
     if (!code) return ended(setCookie(request, "ok", "", 0));
+    if (h.native && deps.native) return noStore(new Response(null, { status: 302, headers: { Location: `${deps.native}${NATIVE_END}?code=${code}` } }));
     return showCode(code);
   }
   return null;
