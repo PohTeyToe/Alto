@@ -310,12 +310,13 @@ async function sync(user: string, pull: number): Promise<void> {
       const sent = new Map(writes.map((w) => [w.k, w.at]));
       if (!sent.has("joined") && answer.records.some((r) => r.k === "joined" && JSON.stringify(r.v) !== JSON.stringify(now.records.joined))) await keepEarlier(tx, user, await local(tx, now));
       const home = await local(tx, now);
+      for (const k of answer.refused ?? []) refused.add(k);
       for (const { k, v } of unmarked(answer.records, now.records, home)) {
+        if (refused.has(k)) continue;
         if (now.pending[k] !== undefined && now.pending[k] !== sent.get(k)) continue;
         if (k.startsWith("s|") && v === "gone" && now.records[k] !== "gone") for (const twin of twins(home, iconOf(k))) now.records[`s|${twin}`] = "off";
         now.records[k] = v;
       }
-      for (const k of answer.refused ?? []) refused.add(k);
       for (const [k, at] of sent) if (now.pending[k] === at && !refused.has(k)) delete now.pending[k];
       if (refused.size) now.full ??= { since: Date.now() };
       else if (writes.length) delete now.full;

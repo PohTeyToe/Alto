@@ -127,6 +127,8 @@ export class HomeRecords {
         if (r) records.set(key, read(r));
       }
     }
+    // Of a refused one what the device says stands there, until there is room: not the mark of its removal.
+    for (const k of refused) for (const key of [k, `s|${goneMark(iconOf(k))}`]) records.delete(key);
     return { rev: this.rev(), records: [...records.values()].filter(tells), ...(refused.length && { refused }), ...(marks && { marks }) };
   }
 
