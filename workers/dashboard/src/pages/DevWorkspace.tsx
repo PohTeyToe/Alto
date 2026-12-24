@@ -11,7 +11,7 @@ import { buildFiles, bundleDevApp, createFile, deleteFile, getDevApp, renameFile
 import { codeKey, devIcon, onDevAppsChanged, type DevApp } from "../lib/dev-store";
 import { appBytes } from "../lib/hosted";
 import { clearLogs, getLogs, onLogs, pushLog, type LogEntry } from "../lib/logs";
-import { changers, makerOf } from "../lib/app-drafts";
+import { changerNames, makerName } from "../lib/draft-changers";
 import { newPlacement } from "../lib/origins";
 import { frameAllowFor, grantsOf } from "../lib/permissions";
 import { launch } from "../lib/sandbox";
@@ -93,7 +93,7 @@ export function DevBar({ app, promoted, status, onReload, onMenu, menuOpen }: {
   useEffect(() => {
     let gone = false;
     setMaker(undefined);
-    if (app.madeBy) void makerOf(app.madeBy).then((name) => !gone && setMaker(name), () => {});
+    void makerName(app).then((name) => !gone && setMaker(name), () => {});
     return () => void (gone = true);
   }, [app.madeBy]);
   return (
@@ -902,7 +902,7 @@ export function DevPreview({ app, restart }: { app: DevApp; restart: number }) {
         addedAt: app.createdAt,
         bundle,
         hash,
-        ...(changers(app).length && { changedBy: (await Promise.all(changers(app).map(makerOf))).join(" and ") }),
+        changedBy: await changerNames(app),
       };
       // Placed up front: a preview isn't stored, so bootTarget couldn't keep a placement it made.
       Object.assign(run, await newPlacement(run));

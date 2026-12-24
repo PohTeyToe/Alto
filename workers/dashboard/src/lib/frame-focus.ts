@@ -4,8 +4,11 @@
  * it), so the shell never saw that click (clickedIn in sandbox.ts) and the other app's sign-in was refused as not the
  * person's. Through its window, a click elsewhere moves the focus as the person's own click into the frame does. Its
  * blur first lets go of an element focus it may hold already (the browser's own return of focus to it).
+ *
+ * Behind an open dialog it does nothing: what is typed is the dialog's, whatever loads under it meanwhile.
  */
 export function focusFrame(frame: HTMLIFrameElement): void {
+  if (document.querySelector("dialog:modal")) return;
   if (document.activeElement === frame) frame.blur();
   frame.contentWindow?.focus();
 }

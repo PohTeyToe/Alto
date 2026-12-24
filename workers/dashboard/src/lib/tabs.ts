@@ -1,3 +1,4 @@
+import type { DevApp } from "./dev-store";
 import type { EmbeddedSelection } from "./embeds";
 import { useSyncExternalStore } from "react";
 import { isBuiltinId } from "./tab-ids";
@@ -441,8 +442,8 @@ export interface TabInfo {
   /** The app the tab runs, by its own name, and its file's title where it has one. None for a page of Alto's own. */
   app?: { did: string; name: string };
   fileTitle?: string;
-  /** A draft (pages/Dev.tsx), and the DIDs of the apps that may change it (alto.drafts). */
-  draft?: { id: string; by: string[] };
+  /** A draft (pages/Dev.tsx), with what says which apps may change it (draft-changers.ts). */
+  draft?: Pick<DevApp, "id" | "madeBy" | "letIn">;
 }
 
 /**

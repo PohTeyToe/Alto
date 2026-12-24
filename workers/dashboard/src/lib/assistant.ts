@@ -7,8 +7,8 @@ import { copyOf } from "../../app-moves";
 import { getApp, listApps, onAppsChanged, type AppSummary, type InstalledApp } from "./apps";
 import { catalogEntry, storeApp } from "./catalog";
 import { loadAccount, onAccount } from "./cloud";
-import { appDids } from "./agent-start";
 import { appNamed, committedMoves } from "./did-moves";
+import { mayChange } from "./draft-changers";
 import type { EmbeddedSelection } from "./embeds";
 import { ROLES, canHoldRole } from "./roles";
 import { CHAT_ENTRY } from "./public-apps";
@@ -179,8 +179,7 @@ export function useGlance(id: string | undefined, assistant: Pick<Assistant, "di
   const said = useTabSelection(id ?? "");
   const { did, name } = tab?.app ?? {};
   const file = tab?.fileTitle;
-  const mine = assistant.app ? appDids(assistant.app) : [assistant.did];
-  const draft = tab?.draft?.by.some((by) => mine.includes(by)) ? tab.draft.id : undefined;
+  const draft = tab?.draft && assistant.app && mayChange(assistant.app, tab.draft) ? tab.draft.id : undefined;
   return useMemo(() => {
     if (!did || name === undefined) return NOTHING;
     const app = { did, name: plainName(name, MAX_NAME) };

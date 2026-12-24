@@ -11,7 +11,6 @@ import { Menu, MenuItem, MenuSeparator } from "../components/Menu";
 import { Panels } from "../components/Panels";
 import { downloadApp, getApp, listApps, onAppsChanged, type AppSummary, type InstalledApp } from "../lib/apps";
 import { loadCatalog, loadUnpublished, useStoreAccess, type CatalogApp } from "../lib/catalog";
-import { changers } from "../lib/app-drafts";
 import { useAssistant } from "../lib/assistant";
 import { setTabInfo } from "../lib/tabs";
 import { createDevApp, forkToDraft, removeDevApp, zipToDraft } from "../lib/dev-apps";
@@ -223,9 +222,9 @@ export function Dev() {
   const menuApp = menu?.kind === "app" ? apps?.find((a) => a.id === menu.id) : undefined;
   const menuHome = menu?.kind === "home" ? homeApps.find((a) => a.id === menu.id) : undefined;
   // What is in front, for the assistant beside it (lib/assistant.ts).
-  const by = app && changers(app).join("\n");
+  const by = JSON.stringify([app?.madeBy, app?.letIn]);
   useEffect(() => {
-    if (app) setTabInfo(app.id, { name: app.name, appKey: app.id, title: app.name, app: { did: app.signingKey, name: app.name }, draft: { id: app.id, by: changers(app) } });
+    if (app) setTabInfo(app.id, { name: app.name, appKey: app.id, title: app.name, app: { did: app.signingKey, name: app.name }, draft: { id: app.id, madeBy: app.madeBy, letIn: app.letIn } });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [app?.id, app?.name, by]);
   /** The app that is the person's assistant, whose panel is beside this; null: Alto's own chat is in the corner here. */

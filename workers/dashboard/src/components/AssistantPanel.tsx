@@ -224,8 +224,7 @@ export default function AssistantPanel({ assistant, tab, slot, open, docked, onC
   }, [open]);
   useEffect(() => {
     const frame = box.current?.querySelector("iframe");
-    // Not from behind a dialog: picked in Settings, it opens under them, and they keep the keyboard.
-    if (open && loaded && frame && !document.querySelector("dialog:modal")) focusFrame(frame);
+    if (open && loaded && frame) focusFrame(frame);
   }, [open, loaded]);
 
   return (

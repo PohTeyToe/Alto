@@ -14,14 +14,13 @@
 // the role ends it at once, a write under way too; its drafts stay the person's, and it may change them again once it has
 // the role again. Each call reaches only the drafts this app made (DevApp.madeBy)
 // or the person let it into (DevApp.letIn): any other's id answers as one that isn't there. What a draft asks the person
-// names these apps (publisher.ts), as they may change it after a yes.
-import { appDids } from "./agent-start";
+// names these apps (draft-changers.ts, publisher.ts), as they may change it after a yes.
 import { assistantNow, isAssistant } from "./assistant";
 import { type InstalledApp } from "./apps";
 import { CloudError } from "./cloud";
-import { movedApp } from "./did-moves";
 import { createDevApp, getDevApp, MAX_FILE_CHARS, writeFiles } from "./dev-apps";
-import { listDevApps, type DevApp } from "./dev-store";
+import { listDevApps } from "./dev-store";
+import { madeBy, mayChange } from "./draft-changers";
 import { getLogs, runningApps } from "./logs";
 import { OPEN_DRAFT, type DraftShown } from "./shell-actions";
 import { normalizePath } from "./pack";
@@ -34,9 +33,6 @@ const MAX_NAME = 80;
 const MAX_CHARS = 32 * 1024 * 1024;
 
 const show = (id: string, by: string) => window.dispatchEvent(new CustomEvent<DraftShown>(OPEN_DRAFT, { detail: { id, by } }));
-
-/** The apps that may change a draft, by their DIDs. */
-export const changers = (d: Pick<DevApp, "madeBy" | "letIn">): string[] => [...(d.madeBy ? [d.madeBy] : []), ...(d.letIn ?? [])];
 
 const bad = (message: string) => new CloudError("bad-request", `alto.drafts: ${message}`);
 
@@ -78,8 +74,6 @@ export async function draftsCall(app: InstalledApp, msg: Record<string, unknown>
   const still = () => {
     if (assistantNow()?.did !== app.bundleId) throw notAssistant(app);
   };
-  const mine = appDids(app);
-  const made = (d: Pick<DevApp, "madeBy">) => !!d.madeBy && mine.includes(d.madeBy);
   if (msg.type === "alto:drafts-create") {
     const name = cleanText(msg.name, MAX_NAME);
     if (!name) throw bad("a draft needs a name.");
@@ -87,7 +81,7 @@ export async function draftsCall(app: InstalledApp, msg: Record<string, unknown>
     fits(files);
     // One at a time, in every tab, so none is made past the most.
     const id = await navigator.locks.request(`alto-drafts:${app.bundleId}`, async () => {
-      if ((await listDevApps()).filter(made).length >= MAX_DRAFTS) throw new CloudError("too-many", `${shownName(app.name, app.bundleId)} has ${MAX_DRAFTS} drafts here already. Delete some in the Library first.`);
+      if ((await listDevApps()).filter((d) => madeBy(app, d)).length >= MAX_DRAFTS) throw new CloudError("too-many", `${shownName(app.name, app.bundleId)} has ${MAX_DRAFTS} drafts here already. Delete some in the Library first.`);
       still();
       return (await createDevApp(name, "empty", { files, madeBy: app.bundleId })).id;
     });
@@ -97,7 +91,7 @@ export async function draftsCall(app: InstalledApp, msg: Record<string, unknown>
   // `draft`, not `id`: that names the request its reply answers.
   const id = typeof msg.draft === "string" ? msg.draft : "";
   const draft = await getDevApp(id);
-  if (!draft || !changers(draft).some((did) => mine.includes(did))) throw noDraft();
+  if (!draft || !mayChange(app, draft)) throw noDraft();
   switch (msg.type) {
     case "alto:drafts-read":
       return { files: draft.files };
@@ -112,9 +106,4 @@ export async function draftsCall(app: InstalledApp, msg: Record<string, unknown>
       return { logs: getLogs(id, { since: typeof msg.since === "number" ? msg.since : 0 }).map(({ seq, level, text }) => ({ seq, level, text })) };
     }
   }
-}
-/** What Alto calls an app that may change a draft; one removed since has no name left. */
-export async function makerOf(did: string): Promise<string> {
-  const maker = (await movedApp(did)).app;
-  return maker ? shownName(maker.name, maker.bundleId) : "an app you removed";
 }
