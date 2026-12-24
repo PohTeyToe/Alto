@@ -420,8 +420,8 @@ role. On the page's own calls it is `@alto-os/sdk` in that page that sends it, a
 around the file from changing it, not the file's own app.
 
 The token stays with the host: a file's `fetch()` never sees `authorization` or `dpop`, and an app's answer can't set
-`x-alto-*` headers. What an app writes (its log, its pages' error reports) reaches your terminal with control
-characters shown as escapes, so it can't write your clipboard or forge a log line.
+`x-alto-*` headers. What an app writes (its log, its errors, its pages' error reports) and a shell's address reach
+your terminal with control characters shown as escapes, so they can't write your clipboard or forge a log line.
 
 Known limits:
 

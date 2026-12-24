@@ -11,7 +11,7 @@ import { SandboxError } from "@assistant-ui/pinboard/sandbox";
 import { ALTOD, altodCommand } from "./commands.ts";
 import { MIN_PASSWORD, hashPassword } from "./password.ts";
 import { DEFAULT_STORAGE_MB, checkBoxes } from "./files.ts";
-import { closeAfterFailure, createAltod, DEFAULT_LIMITS } from "./server.ts";
+import { closeAfterFailure, createAltod, DEFAULT_LIMITS, printable } from "./server.ts";
 import { checkPlace, openStore, storePath } from "./store.ts";
 
 const PORT_USAGE = "--port must be an integer from 1 to 65535. Use decimal digits only.";
@@ -136,7 +136,7 @@ async function main(argv: string[]): Promise<number> {
         if (devices.length === 0) console.log("No Alto shell is signed in to this host.");
         const day = (t: number) => new Date(t).toISOString().slice(0, 16).replace("T", " ");
         for (const d of devices)
-          console.log(`${d.hash.slice(0, DEVICE_ID)}  ${d.clientId}  signed in ${day(d.created)}${d.used ? `, last used ${day(d.used)}` : ""}`);
+          console.log(`${d.hash.slice(0, DEVICE_ID)}  ${printable(d.clientId)}  signed in ${day(d.created)}${d.used ? `, last used ${day(d.used)}` : ""}`);
         return 0;
       }
       const id = positionals[0] ?? "";
@@ -147,7 +147,7 @@ async function main(argv: string[]): Promise<number> {
         return 1;
       }
       store.revokeToken(match[0]!.hash);
-      console.log(`altod: ${match[0]!.clientId} (${id}) is signed out of this host.`);
+      console.log(`altod: ${printable(match[0]!.clientId)} (${id}) is signed out of this host.`);
       return 0;
     } finally {
       store.close();
@@ -222,7 +222,7 @@ async function main(argv: string[]): Promise<number> {
     }
     const server = await listenFetch(
       { fetch: host.fetch },
-      { port, host: values.listen ?? "127.0.0.1" },
+      { port, host: values.listen ?? "127.0.0.1", log: host.log },
     ).catch(async (e: unknown) => {
       await closeAfterFailure(() => host.close());
       throw e;
