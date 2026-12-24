@@ -493,7 +493,7 @@ export class AppRunner extends DurableObject<Env> {
       // mid-request: the edge tries a read again (workers/cloud/runner-reset.ts). Not an error of the code's.
       if (isRestart(e) || isOldStore(e)) {
         log("runner-cut", { app: call.app, message: (e as Error).message.slice(0, 200) });
-        return resetAnswer();
+        return resetAnswer(request.method);
       }
       log("runner-error", { app: call.app, message: e instanceof Error ? e.stack : String(e) });
       return fail(e instanceof UpgradeFailed ? "upgrade-failed" : "backend-error", e instanceof Error ? e.message : String(e), 500);
@@ -3322,7 +3322,7 @@ export class AppRunner extends DurableObject<Env> {
       // A deploy's reset or a dropped connection: the sender retries a 503 (workers/cloud/runner-reset.ts).
       const cut = isRestart(e);
       log(cut ? "webhook-cut" : "webhook-error", { app: meta.app, message: e instanceof Error ? e.message.slice(0, cut ? 200 : undefined) : String(e) });
-      res = cut ? resetAnswer() : fail("backend-error", "The LiveWorker's webhook handler failed.", 500);
+      res = cut ? resetAnswer(request.method) : fail("backend-error", "The LiveWorker's webhook handler failed.", 500);
     }
     log("request", { app: meta.app, kind: "webhook", class: meta.className, status: res.status, ms: Date.now() - started });
     // The sender learns the status and a short body; nothing the app set in headers goes out. Only that much of the

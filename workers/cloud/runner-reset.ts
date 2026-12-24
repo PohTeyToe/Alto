@@ -51,19 +51,23 @@ export const FACET_RESTARTED = "The LiveWorker restarted; try again.";
 export const isRestart = (e: unknown): boolean =>
   isCodeReset(e) || isDropped(e) || (e instanceof Error && (e.message === FACET_UPGRADED || e.message === FACET_RESTARTED));
 
-/** The answer to a request a reset or a dropped connection cut off: try again in a second. */
-export function cutAnswer(): Response {
-  return Response.json({ error: "restarting", message: "Alto was interrupted. Try again." }, { status: 503, headers: { "Retry-After": "1", "Cache-Control": "no-store" } });
+const READS = new Set(["GET", "HEAD"]);
+
+/**
+ * The answer to a `method` request a reset or a dropped connection cut off: a read goes again in a second. Nothing here
+ * knows how far any other got, so it may have been done, and doing it again may do it twice.
+ */
+export function cutAnswer(method: string): Response {
+  const message = READS.has(method) ? "Alto was interrupted. Try again." : "Alto was interrupted. This may have gone through: check before you try again.";
+  return Response.json({ error: "restarting", message }, { status: 503, headers: { "Retry-After": "1", "Cache-Control": "no-store" } });
 }
 
 /** A runner's cutAnswer, marked for the edge (toRunner). */
-export function resetAnswer(): Response {
-  const res = cutAnswer();
+export function resetAnswer(method: string): Response {
+  const res = cutAnswer(method);
   res.headers.set(RUNNER_RESET, "1");
   return res;
 }
-
-const READS = new Set(["GET", "HEAD"]);
 
 /**
  * A request to an AppRunner: `stub` gives a new stub each time, `make` the request. A read that a reset or a dropped
@@ -77,7 +81,7 @@ export async function toRunner(stub: () => { fetch(request: Request): Promise<Re
       res = await stub().fetch(request);
     } catch (e) {
       if (!isCodeReset(e) && !isDropped(e)) throw e;
-      res = resetAnswer();
+      res = resetAnswer(request.method);
     }
     if (res.headers.get(RUNNER_RESET) === null) return res;
     console.log(JSON.stringify({ src: "alto-cloud", event: "runner-reset", method: request.method, attempt }));

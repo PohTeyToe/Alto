@@ -921,10 +921,10 @@ export class ShellEntry extends WorkerEntrypoint<Env> {
         log("sign-in-unavailable", { error: e.message.slice(0, 200) });
         return fail("sign-in-unavailable", "Alto couldn't check your sign-in just now. Try again.", 503);
       }
-      // A call Cloudflare dropped on the way (runner-reset.ts isDropped): the next try goes through.
+      // A call Cloudflare dropped on the way (runner-reset.ts isDropped).
       if (isDropped(e)) {
         log("shell-cut", { path: new URL(request.url).pathname });
-        return cutAnswer();
+        return cutAnswer(request.method);
       }
       log("shell-error", { path: new URL(request.url).pathname, error: e instanceof Error ? e.message.slice(0, 300) : String(e) });
       return fail("cloud-error", "The Alto cloud hit an error. Try again.", 500);

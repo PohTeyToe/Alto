@@ -759,7 +759,7 @@ async function toCloudApp(app: NonNullable<Env["CLOUD_APP"]>, request: Request):
   } catch (e) {
     if (!isDropped(e)) throw e;
     console.log(JSON.stringify({ src: "alto", event: "cloud-app-cut", method: request.method }));
-    return cutAnswer();
+    return cutAnswer(request.method);
   }
 }
 
