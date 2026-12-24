@@ -75,12 +75,6 @@ export class HomeRecords {
     this.sql.exec(`INSERT OR REPLACE INTO home (k, v, at, device, clock, rev) VALUES (?, '0', 0, '', 0, ?)`, REV, rev);
   }
 
-  /** What this keeps against its rule, for the hourly check (worker.ts scheduled): anything of other hosts' files and folders, and removed icons with more than their mark. */
-  strays(): number {
-    this.sql.exec(`UPDATE home SET device = '', clock = 0 WHERE k LIKE 's|#%'`);
-    return this.#pins().filter(elsewhere).length + Number(this.sql.exec(`SELECT count(*) AS n FROM home WHERE k LIKE 's|%' AND k NOT LIKE 's|#%' AND v = ?`, JSON.stringify(GONE)).toArray()[0]!.n);
-  }
-
   /**
    * Takes a device's writes and answers what changed since it last read (`since`), with what stands for each record it
    * wrote. `expect`: only while Home is at that revision (a first sync, which writes after what it read). `marks`: the
