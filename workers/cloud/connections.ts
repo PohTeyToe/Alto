@@ -252,16 +252,15 @@ export async function answerOf(res: Response, keep: (name: string) => boolean, t
 }
 
 /**
- * The answer as the app gets it: its body read as text, refused past MAX_ANSWER ("too-large"). `refusals`: the
- * provider's words. Without them it is a custom connection's, whose server stopping midway is "unavailable", as when
- * it doesn't answer; a provider's throws.
+ * The answer as the app gets it: its body read as text, refused past MAX_ANSWER ("too-large", in a provider's words or
+ * a custom connection's). One cut off partway is "unavailable", in words of its own: the call was made. What cut it off
+ * (the server, a deploy, the time limit) can't be told apart here, so the words name none.
  */
-export async function textAnswer(r: StreamedResult | ConnectionResult, refusals?: Record<RefusalCode, string>): Promise<ConnectionResult> {
+export async function textAnswer(r: StreamedResult | ConnectionResult, refusals: Record<RefusalCode, string> = CUSTOM_REFUSALS): Promise<ConnectionResult> {
   if ("refused" in r) return r;
   const { status, headers, body } = r.ok;
   // A string: an account still on the version before bodies were passed on, for the minutes after a deploy.
   if (typeof body === "string") return { ok: { status, headers, body } };
-  const refused = (code: RefusalCode) => ({ refused: code, message: (refusals ?? CUSTOM_REFUSALS)[code] });
   const reader = body?.getReader();
   const decoder = new TextDecoder();
   let text = "";
@@ -273,13 +272,12 @@ export async function textAnswer(r: StreamedResult | ConnectionResult, refusals?
       size += value.byteLength;
       if (size > MAX_ANSWER) {
         await reader.cancel().catch(() => {});
-        return refused("too-large");
+        return { refused: "too-large", message: refusals["too-large"] };
       }
       text += decoder.decode(value, { stream: true });
     }
-  } catch (e) {
-    if (refusals) throw e;
-    return refused("unavailable");
+  } catch {
+    return { refused: "unavailable", message: "The answer was cut off partway. The call may have gone through: check before you try again." };
   }
   return { ok: { status, headers, body: text + decoder.decode() } };
 }
