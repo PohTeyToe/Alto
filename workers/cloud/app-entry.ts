@@ -16,7 +16,7 @@ import { hostsText } from "../dashboard/src/lib/swbn/network";
 import { APP_PROTOCOL, API_PREFIX, BEARER_PROTOCOL, DPOP_PROTOCOL, OriginError, bearerOf, checkShell, parseTarget, proofOf, type InstanceTarget } from "./routing";
 import { proofKey } from "./auth";
 import { liveWorkerId, parseLiveWorkerId, type Role } from "../dashboard/src/lib/live-workers/model";
-import { parseResource, parseResourcePath, resourceMetadataUrl, underResource } from "./oauth";
+import { parseResource, parseResourcePath, resourceMetadataUrl, sha256B64, underResource } from "./oauth";
 import { COMPATIBILITY_DATE, configVersion, serverModules } from "./runtime";
 import { toRunner } from "./runner-reset";
 import { leaving, readRequestCapped } from "./bodies";
@@ -150,6 +150,9 @@ const DEVICE = /^[0-9a-f-]{36}$/;
 
 /** The shell's own query parameters on an app's WebSocket dial (src/lib/backend.ts), as the x-alto-client-* headers. */
 const CLIENT_PARAMS = new Set(["alto_v", "alto_b", "alto_h", ROLE_CAP_PARAM]);
+
+/** What a create may send as ?once=. */
+const ONCE = /^[A-Za-z0-9_-]{16,128}$/;
 
 export class AppEntry extends WorkerEntrypoint<Env> {
   async fetch(request: Request): Promise<Response> {
@@ -294,7 +297,12 @@ export class AppEntry extends WorkerEntrypoint<Env> {
         if (home) return json({ id: liveWorkerId({ host: "cloud", name: home.className, key: home.name }), name: home.className, role: "owner", home: true });
       }
       if (!(await isOffered(this.ctx.exports, claims.sub, claims.aud))) return fail("not-offered", NOT_OFFERED, 403);
-      instance = { kind: "actor", className: target.className, name: randomId(16), call: "_create", path: "/" };
+      // ?once=<an id the caller made up>: the same create sent again, after one whose answer never came (a deploy cut it
+      // off), finds the file the first one made. Its key is this person's alone, so no one else's id leads to it.
+      const once = url.searchParams.get("once");
+      if (once !== null && !ONCE.test(once)) return fail("bad-request", "once is 16 to 128 letters, digits, - or _.", 400);
+      const name = once === null ? randomId(16) : (await sha256B64(["once", claims.sub, app, target.className, once].join("\n"))).slice(0, 22);
+      instance = { kind: "actor", className: target.className, name, call: "_create", path: "/" };
       // Its Drive entry first, named after its app or what New was told (?name=), in ?folder= (the top when absent or
       // gone), or marked as an unsaved draft (?draft): a Drive that fails then fails the create before any file exists,
       // so no file is ever left unnamed.

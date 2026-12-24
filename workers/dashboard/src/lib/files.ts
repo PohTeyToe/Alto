@@ -8,6 +8,8 @@
 // file on the default host, made on first open; others open their last-used
 // file (or workspace), or a new one.
 import { noteAppOpened } from "./opened-apps";
+import { deviceId } from "./account-resource";
+import { bytesHash } from "./swbn/integrity";
 import { forksOf, mayFork } from "./file-fork";
 import { CLOUD, parseLiveWorkerId, type Role } from "./live-workers/model";
 import { askHostsAgain, liveWorkerHosts, defaultLiveWorkerHost, type LiveWorkerEntry, type LiveWorkerHost, type AppRef, type HostFile } from "./live-workers/hosts";
@@ -1002,9 +1004,14 @@ export async function moveToHost(app: InstalledApp, id: string): Promise<string 
     if (g.actor) return g.actor;
     // A file shared by link (alto.shareFile) and a workspace are already where they belong.
     if (g.kind !== "local" || g.live || g.actors) return undefined;
+    const make = (once?: string) => newLiveWorker(backendApp(app), cls, { ...(g.title ? { title: g.title } : {}), once });
     let actor: string;
     try {
-      actor = (await newLiveWorker(backendApp(app), cls, g.title ? { title: g.title } : {})).id;
+      // The same id every time this file is moved: the next open, after a move cut off midway, finds the LiveWorker it
+      // made. The device and the time are in it because an app's first file has the app's own id, everywhere and again.
+      const once = await bytesHash(new TextEncoder().encode(`${deviceId()}\n${g.id}\n${g.createdAt}`));
+      // That LiveWorker is in Trash since: another one.
+      actor = (await make(once).catch((e) => (e instanceof CloudError && e.code === "exists" ? make() : Promise.reject(e)))).id;
     } catch (e) {
       if (e instanceof CloudError && NO_HOST.has(e.code)) return undefined;
       throw e;

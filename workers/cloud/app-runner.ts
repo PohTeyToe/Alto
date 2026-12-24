@@ -527,7 +527,8 @@ export class AppRunner extends DurableObject<Env> {
       const refused = fromRefused(call.from, liveWorkerId({ host: "cloud", name: target.className, key: target.name }), target, request);
       if (refused) return refused;
     }
-    if (target.call === "_create" && meta) return fail("exists", "This live file exists already.", 409);
+    // Made already: only by the same create sent again (app-entry.ts ?once), so its owner gets the same answer.
+    if (target.call === "_create" && meta && (meta.deleted !== undefined || meta.owner !== user)) return fail("exists", "This live file exists already.", 409);
     if (!meta) {
       // Only alto.liveWorkers.create() makes a LiveWorker; any other path to one that doesn't exist finds nothing.
       if (target.call !== "_create") return fail("no-actor", "This live file does not exist.", 404);
