@@ -59,13 +59,6 @@ export class HomeRecords {
   constructor(private readonly sql: Sql) {
     sql.exec(`CREATE TABLE IF NOT EXISTS home (k TEXT PRIMARY KEY, v TEXT NOT NULL, at INTEGER NOT NULL, device TEXT NOT NULL, clock INTEGER NOT NULL, rev INTEGER NOT NULL)`);
     sql.exec(`CREATE INDEX IF NOT EXISTS home_rev ON home (rev)`);
-    if (!this.rev() || this.#row(REV)) return;
-    // One from before Dec 24, 2026, 6 AM PT, which kept other hosts' files, and removed icons whole.
-    for (const k of this.#pins()) if (elsewhere(k)) sql.exec(`DELETE FROM home WHERE k = ?`, k);
-    for (const { k, at, rev } of sql.exec(`SELECT * FROM home WHERE k LIKE 's|%' AND v = ?`, JSON.stringify(GONE)).toArray()) this.#remove(iconOf(k as string), Number(at), Number(rev));
-    // A number of its own from here on, which only goes up: past any given out while it was the highest among the rows,
-    // which went back when the last of them was deleted.
-    this.#setRev(this.rev() + 100_000);
   }
 
   rev(): number {
@@ -139,9 +132,6 @@ export class HomeRecords {
     return had;
   }
 
-  #pins(): string[] {
-    return this.sql.exec(`SELECT k FROM home WHERE k LIKE '%|pin:%'`).toArray().map((r) => r.k as string);
-  }
   #row(k: string) {
     return this.sql.exec(`SELECT k, v, at, device, clock FROM home WHERE k = ?`, k).toArray()[0];
   }
