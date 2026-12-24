@@ -32,7 +32,7 @@
 //
 // A host's session ends in Alto when the host says its agent ended.
 //
-// The socket carries JSON { t, … }. From the host: hello { version, platform, providers, folders, sessions },
+// The socket carries JSON { t, … }. From the host: hello { version, platform, providers, folders, sessions, confirms? },
 // session.state { id, state, conversation?, error? }, and the ping `{"t":"ping"}`, which the runtime answers
 // `{"t":"pong"}` without waking the object. To the host: session.start { id, provider, folder?, prompt? } and
 // session.stop { id }. A start or stop waits in `pending` until the host says the session's state, and goes again
@@ -95,6 +95,8 @@ export interface Hello {
   platform?: string;
   providers?: { kind: string; installed: boolean; version?: string }[];
   folders?: string[];
+  /** Each start waits there until the person says yes in Alto's app on it (harness-sdk's apps/alto-desktop, daemon/gate.ts). */
+  confirms?: true;
 }
 export interface HostView {
   id: string;
@@ -305,7 +307,7 @@ export class AgentbaseHost extends DurableObject<Env> {
     if (m.t === "hello") {
       const providers = Array.isArray(m.providers) ? m.providers.slice(0, 8).map((p: Record<string, unknown>) => ({ kind: str(p?.kind, 32) ?? "?", installed: p?.installed === true, ...(str(p?.version, 32) ? { version: str(p.version, 32) } : {}) })) : [];
       const folders = Array.isArray(m.folders) ? m.folders.slice(0, 16).flatMap((f) => (typeof f === "string" ? [f.slice(0, 512)] : [])) : [];
-      this.#kv.put("hello", { version: str(m.version, 32), platform: str(m.platform, 32), providers, folders } satisfies Hello);
+      this.#kv.put("hello", { version: str(m.version, 32), platform: str(m.platform, 32), providers, folders, ...(m.confirms === true ? { confirms: true as const } : {}) } satisfies Hello);
       if (Array.isArray(m.sessions)) for (const s of m.sessions.slice(0, MAX_SESSIONS)) this.#state(s as Record<string, unknown>);
       this.#changed();
       // What the host may have missed: each in order, on this socket.

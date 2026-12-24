@@ -113,6 +113,11 @@ const AgentTranscript = lazy(() => import("../components/AgentTranscript"));
 
 /** What the Agents page calls a session's agent state on a host. */
 const AGENT_STATE: Record<HostSessionView["state"], string> = { starting: "Starting", working: "Working", idle: "Idle", stopped: "Stopped", ended: "Ended", error: "Couldn't start" };
+/** A start this old on a computer that asks its person first is waiting for them. */
+const WAITS_MS = 60_000;
+/** A session's agent's state, as its host says it: a start nobody there has said yes to yet says so. */
+const stateOn = (h: AgentbaseHostView, s: HostSessionView) =>
+  s.state === "starting" && h.online && h.hello?.confirms && Date.now() - s.at > WAITS_MS ? `Waiting for a yes in Alto on ${h.name}` : AGENT_STATE[s.state];
 /** A host session's page: its agent's transcript (with the composer), or what is open in its session. */
 const SESSION_TABS = [
   { value: "transcript", label: "Transcript" },
@@ -383,7 +388,7 @@ function HostPage({ id }: { id: string }) {
               <Link className={agentsRow} to={`/agents/${hs.id}`}>
                 <span className={agentsRowName}>{v?.name ?? UNNAMED}</span>
                 <span className={agentsRowMeta}>
-                  {`${PROVIDER_NAMES[hs.provider] ?? hs.provider}: ${AGENT_STATE[hs.state]}`} · started {when(v?.at ?? hs.at)}
+                  {`${PROVIDER_NAMES[hs.provider] ?? hs.provider}: ${stateOn(h, hs)}`} · started {when(v?.at ?? hs.at)}
                   {unread ? ` · ${UNREAD}` : ""}
                   {hs.error ? ` · ${hs.error}` : ""}
                 </span>
@@ -666,7 +671,7 @@ function SessionPage({ id, where }: { id: string; where: Where }) {
               <Link className="agents-host-link text-inherit" to={`/agents/hosts/${onHost.host.id}`}>
                 {onHost.host.name}
               </Link>
-              {`${onHost.host.online ? "" : " (offline)"}: ${AGENT_STATE[onHost.session.state]} · started ${when(s.at)}`}
+              {`${onHost.host.online ? "" : " (offline)"}: ${stateOn(onHost.host, onHost.session)} · started ${when(s.at)}`}
             </span>
           </p>
         ) : (

@@ -37,8 +37,8 @@ const HANDOFF_PAGE = "/api/auth/handoff";
  * An installed Safari app's sign-in through Safari (workers/dashboard/handoff.ts), from the tap itself: iOS opens
  * another app only from a tap, so Safari opens now, at the hand-off this names, as /start records it for this app (a
  * keepalive post: it lands even as iOS sets the app aside). Then the app shows the page to paste Safari's code in; it
- * signs in here when there is no hand-off to be had, except in Alto Desktop, whose window can't: there the same page
- * says the sign-in didn't start, with Try again. From no tap (after a wait), Safari may not open: the page has
+ * signs in here when there is no hand-off to be had, except in Alto Desktop, whose window can't: there a page
+ * of its own (/api/auth/handoff/failed) says the sign-in didn't start, with Go back. From no tap (after a wait), Safari may not open: the page has
  * Open Safari.
  */
 function handOff(back: string) {
