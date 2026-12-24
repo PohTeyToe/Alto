@@ -6,11 +6,13 @@ import { appHash, isHosted, readHosted, saveHosted } from "./hosted";
 import { checkLoadedBuild } from "./loaded-build";
 import { hex, sha256, sha256Hex } from "./swbn/digest";
 import {
+  accountNow,
   CloudError,
   createLiveText,
   driveChange,
   filesUnread,
   loadAccount,
+  onAccount,
   resolvePath,
   signInPage,
 } from "./cloud";
@@ -80,7 +82,7 @@ async function keyOwner(): Promise<string | null> {
   return a.status === "loading" || (a.status === "unavailable" && a.unreachable) ? null : "";
 }
 
-/** Where each live file was opened from, when it was a share link: sign-in comes back there. */
+/** Where each live file was opened from, when it was a share link (ShareOpen.tsx): sign-in comes back there, and joins. */
 export const launchLinks = new Map<string, string>();
 
 /** Asks the shell's router to open a live file (Layout listens). */
@@ -1130,6 +1132,13 @@ export function launch(
     problem = next;
     onAccess?.(next);
   };
+  // Signed in since, from another tab: signed out is over, though the app may make no call whose answer says so.
+  let signedIn = accountNow().status === "signed-in";
+  const offAccount = onAccount(() => {
+    const was = signedIn;
+    signedIn = accountNow().status === "signed-in";
+    if (signedIn && !was && problem === "signed-out") found(null);
+  });
   // The person's role in each LiveWorker this frame's calls reached, as the last answer said (null: not on it). The
   // first role heard is no change; a role after none (granted) is, and so is none after anything.
   const roles = new Map<string, Role | null>();
@@ -2036,6 +2045,7 @@ export function launch(
   appFrames.set(app.id, mine.add(iframe));
   return () => {
     disposed = true;
+    offAccount();
     unseen(new CloudError("closed", "The app closed before it showed."));
     mine.delete(iframe);
     if (!mine.size && appFrames.get(app.id) === mine) appFrames.delete(app.id);

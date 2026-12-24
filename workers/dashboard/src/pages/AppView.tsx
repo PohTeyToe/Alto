@@ -415,6 +415,11 @@ function AppPane({ id, active, side, behind }: PaneProps) {
   const [identity, setIdentity] = useState<VerifiedSummary | null>(null);
   const [access, setAccess] = useState<AccessProblem | null>(null);
   const account = useAccount();
+  // Signed in since, from another tab: an app that had no file starts over, and asks for one again.
+  const retry = access === "needs-account" && account.status === "signed-in";
+  useEffect(() => {
+    if (retry) setGeneration((g) => g + 1);
+  }, [retry]);
   const navigate = useNavigate();
   const location = useLocation();
   const frame = useRef<HTMLIFrameElement>(null);
