@@ -2,6 +2,7 @@
 // permission dialog): the app's own words, so on one line and at most 40 characters, never a paragraph that reads as
 // Alto's. A name that reads as Alto's own says it isn't, unless the app
 // is Alto's, by its `did` (or, for an app that isn't signed, its URL, which never is). A name with no app behind it, as a file's, is plainName.
+import { LOOKALIKES } from "./lookalikes.ts";
 
 export function shownName(name: string, did: string): string {
   return readsAsAlto(oneLine(name)) && !ALTO_APP.test(did) ? `${plainName(name, 40 - NOT_ALTO.length)}${NOT_ALTO}` : plainName(name);
@@ -38,30 +39,19 @@ const drawn = (text: string) => text.replace(/[^\S\ufeff]/g, " ").replace(UNDRAW
 const NOT_ALTO = " (not by Alto)";
 /** Alto's own apps, by their DIDs, old and new: on its own hosts, its maker's (the Board), and its Mint store's. */
 const ALTO_APP = /^did:web:(alto-os\.com:apps:|appos\.assistant-ui\.workers\.dev:(apps:|shell:|mint:assistant-ui:)|assistant-ui\.com:apps:)[a-z0-9-]+$/;
-/**
- * Letters an eye takes for one of Alto's, once folded as readsAsAlto does: 0, 1 and |, small capitals, and every letter
- * of the Basic Multilingual Plane that Unicode's confusables.txt (18.0) draws like one, in any script.
- * A name counts only when all four letters read so, which a word of another script doesn't.
- */
-const ALIKE = new Map(
-  Object.entries({
-    a: "ɑαλаᗅᴀꓮꭤꭺ",
-    l: "1|ıłƚǀɨɩɪɫɭʟιіӏוןاٳߊᒪᛁᛅᛐⲓⳑⵊⵏꓡꓲꕯꞁꟾꮮ",
-    t: "ŧƫƭʈτтҭߠᴛᵵⱦⲧㄒ丅ꓔꔋꚍꭲꮏ",
-    o: "0øɵθοσϭоѳөօסةهھہۃەۿߋࡀଠഠတဝთჿᄋᆼዐፀᨲᩅᲂᴏᴑⲑⲟⴱⵁⵔꓳꚢꝋꬽꬾꭴꮎꮻ",
-  }).flatMap(([to, from]) => [...from].map((c) => [c, to] as const)),
-);
+/** What an eye takes for one of Alto's letters, in any script, by the letter it reads as (lookalikes.ts). */
+const ALIKE = new Map(Object.entries(LOOKALIKES).flatMap(([to, from]) => [...from].map((c) => [c, to] as const)));
 
 /** Whether a name's first word reads as Alto ("Alto", "AIto Security", "A l t o"): in Alto's own questions and notices it would pass for Alto. */
 function readsAsAlto(name: string): boolean {
-  const folded = [...name.normalize("NFKD").replace(/\p{M}/gu, "").replace(/I/g, "l").toLowerCase()].map((c) => ALIKE.get(c) ?? c).join("");
+  const folded = [...name.normalize("NFKD").replace(/\p{M}/gu, "")].map((c) => ALIKE.get(c) ?? c.toLowerCase()).join("");
   return /^[^a-z0-9]*(alto|a[^a-z0-9]l[^a-z0-9]t[^a-z0-9]o)(?![a-z0-9])/.test(folded);
 }
 
 /**
  * Text a person or a client typed, as Alto keeps it (a name in a token, a client's or device's name, a name in a
  * shared frame): one line, no characters that draw nothing (drawn), at most `max` characters.
- * Undefined when nothing is left. No imports: the cloud uses it too.
+ * Undefined when nothing is left. The cloud and altod use it too.
  */
 export function cleanText(v: unknown, max: number): string | undefined {
   if (typeof v !== "string") return undefined;
