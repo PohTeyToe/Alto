@@ -1,4 +1,4 @@
-// A copy of assistant-ui/board packages/cli/src/trust.ts at 701b5448fb07c29cb02fa362d2f6bf68080513a6: change it there, then pnpm -C packages/cli sync:board.
+// A copy of assistant-ui/board packages/cli/src/trust.ts at e75075de477e938e3aa3630bae33b78b9946686e: change it there, then pnpm -C packages/cli sync:board.
 /**
  * The keys of the owner's devices this machine trusts, and the check of their signatures (AUI-465; the owner: "even if
  * the backend gets hacked, I don't want someone to be able to send messages as me"). The list is harness-launcher's
@@ -305,11 +305,8 @@ const no = (why: Why): Verdict => ({ ok: false, why });
 /** What the words of `board` (a prefix, or `workspace`) are signed for: the MCP server of its file as attached here. */
 function audOf(board: string): string | undefined {
   const url = board === "workspace" ? personalInbox()?.url : boards()[board]?.url;
-  try {
-    return url ? wordsAudience(url, board) : undefined;
-  } catch {
-    return undefined;
-  }
+  // Words are signed for an http(s) URL only: the check throws on any other.
+  return url && URL.canParse(url) && /^https?:$/.test(new URL(url).protocol) ? wordsAudience(url, board) : undefined;
 }
 
 const REASONS: Record<StatewireSignature.VerifyReason, Why> = { malformed: "bad", invalid: "bad", unpaired: "unknown", "wrong-place": "elsewhere", stale: "stale", replayed: "replayed" };

@@ -10,9 +10,12 @@
  *     newer than the CLI on disk: by version, then by build stamp (scripts/stamp.mjs: the time of the commit that first
  *     packed this package; a deploy that packs the same package serves the live release again, scripts/site.mjs).
  *     Never an older one, whatever the site serves.
- *   - It installs the way npm's global install was made: `npm install --global --prefix <prefix> <package>`. A
- *     checkout's CLI updates with git pull and a build, and one from anywhere else (npx) with npm: neither updates
- *     itself (update.ts installOf).
+ *   - Only npm's global install updates itself. A checkout's CLI updates with git pull and a build, and one from
+ *     anywhere else (npx) with npm (update.ts installOf).
+ *   - The `alto` command is there throughout, however many agents run it: npm unpacks the release into a folder of its
+ *     own (`<prefix>/lib/alto-cli-releases/<build>-…`), it is loaded once to check it, and only then does
+ *     `<prefix>/lib/node_modules/alto-cli` become a link to it, by a rename. A release's folder never changes, so a
+ *     command keeps the code it started with. An update that fails or is killed before the rename leaves the CLI there was.
  *   - Quiet: the next command says it in one line on stderr, "alto updated to 0.1.1 (built Nov 27, 2:05 PM)", and nothing
  *     is said otherwise. An install that fails is said once for that CLI, and tried again a day later.
  *   - `alto update` does it now and says what it did. ALTO_AUTO_UPDATE=0 turns the background one off.
@@ -28,19 +31,21 @@
  *   - The package's name: an install under appos-cli moves to alto-cli once the site serves that, at the same version
  *     too (alto-cli installed beside it, taking the `alto` command; the alto-cli CLI then removes the old folder,
  *     retireOldPackage). Never back from alto-cli to appos-cli.
- *   - One update at a time: a lock in the config folder (update.lock), taken over once its holder is gone.
+ *   - One update at a time for an install, whatever config folders its commands use: a lock beside the releases, the
+ *     operating system's, so it ends with the process that holds it (takeLock).
  */
 import { execFile, spawn } from "node:child_process";
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
-import { basename, dirname, join } from "node:path";
-import { alive as isAlive } from "./proc.ts";
+import { existsSync, lstatSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, readlinkSync, renameSync, rmSync, statSync, symlinkSync, utimesSync, writeFileSync } from "node:fs";
+import { basename, dirname, join, relative, resolve } from "node:path";
+import { setTimeout as sleep } from "node:timers/promises";
+import { pathToFileURL } from "node:url";
 import { gunzipSync } from "node:zlib";
 import { isLoopback } from "./auth.ts";
 import { configDir, readJson, writeJson } from "./config.ts";
+import { RELEASES } from "./edition.ts";
 import { RELEASE_KEYS, sha256Of, verifyRelease } from "./release.ts";
 import { refreshPlugin, refreshShim, retireOldPackage } from "./setup.ts";
-import { CLI_DIR, autoUpdateOff, contractOnDisk, installOf, newerVersion, stampOnDisk, updateCommand } from "./update.ts";
+import { CLI_DIR, RUNNING_DIR, autoUpdateOff, contractOnDisk, installOf, newerVersion, stampOnDisk, updateCommand } from "./update.ts";
 
 /** An Alto CLI: its version (package.json), build stamp (dist/stamp.json) and the Board CLI contract it speaks. */
 type Cli = { version: string; stamp?: number; contract?: number };
@@ -62,15 +67,16 @@ const CHECK_EVERY_MS = 3600_000;
 const FORCED_EVERY_MS = 60_000;
 /** A failed install of one CLI is tried again (in the background) after a day. */
 const RETRY_FAILED_MS = 24 * 3600_000;
-/** A lock older than this is a holder that died mid-update. */
-const LOCK_STALE_MS = 10 * 60_000;
-/** A lock with nothing readable in it yet is one being written, until it is this old. */
-const BLANK_LOCK_MS = 10_000;
+/** The releases kept beside the current one, for the commands still running on them. */
+const KEPT_RELEASES = 3;
+/** By when a command that has started has loaded its code. */
+const LOADED_MS = 5_000;
 const MAX_PACKAGE_BYTES = 50 * 1024 * 1024;
 
 const checkFile = () => join(configDir(), "update-check.json");
 const newsFile = () => join(configDir(), "update-news.json");
-const lockFile = () => join(configDir(), "update.lock");
+/** Where an install under `prefix` keeps its releases, a folder each, and its update lock. */
+const releasesDir = (prefix: string) => join(prefix, "lib", RELEASES);
 
 /** a is newer than b: by version, then by stamp (an unstamped b is older than a stamped a); never of an older contract. */
 export function newer(a: Cli, b: Cli): boolean {
@@ -176,35 +182,23 @@ async function offerOf(site: string, fetcher: typeof fetch, own: string): Promis
 
 // ── One at a time ──
 
-const alive = (pid: unknown) => typeof pid === "number" && Number.isInteger(pid) && pid > 0 && isAlive(pid);
-
 /**
- * Takes the update lock: its release, or undefined while another process holds it (one that died gives it up). A lock
- * that can't be read yet is one being written (the create comes before its pid): held, until it is a few seconds old.
+ * Takes the update lock of the install under `prefix`: its release, or undefined while another process holds it. It is
+ * a SQLite transaction left open, so the operating system's lock on a file: a process that dies, however it does, holds
+ * it no longer. Throws when the install's folder can't be written.
  */
-function takeLock(now: number): (() => void) | undefined {
-  const file = lockFile();
-  for (let tries = 0; tries < 2; tries++) {
-    try {
-      mkdirSync(dirname(file), { recursive: true, mode: 0o700 });
-      writeFileSync(file, JSON.stringify({ pid: process.pid, at: now }), { flag: "wx", mode: 0o600 });
-      return () => {
-        if (readJson<{ pid?: unknown }>(file, {}).pid === process.pid) rmSync(file, { force: true });
-      };
-    } catch (error) {
-      if ((error as NodeJS.ErrnoException).code !== "EEXIST") return undefined;
-      const held = readJson<{ pid?: unknown; at?: unknown }>(file, {});
-      if (held.pid === undefined) {
-        let age = Infinity;
-        try {
-          age = now - statSync(file).mtimeMs;
-        } catch {}
-        if (age < BLANK_LOCK_MS) return undefined;
-      } else if (alive(held.pid) && typeof held.at === "number" && now - held.at < LOCK_STALE_MS) return undefined;
-      rmSync(file, { force: true });
-    }
+async function takeLock(prefix: string): Promise<(() => void) | undefined> {
+  const { DatabaseSync } = await import("node:sqlite");
+  mkdirSync(releasesDir(prefix), { recursive: true });
+  const db = new DatabaseSync(join(releasesDir(prefix), "update.lock"));
+  try {
+    db.exec("BEGIN EXCLUSIVE");
+  } catch (error) {
+    db.close();
+    if (/locked/.test(String(error))) return undefined;
+    throw error;
   }
-  return undefined;
+  return () => db.close();
 }
 
 // ── When ──
@@ -260,7 +254,7 @@ export function startUpdate(options: { force?: boolean } = {}): boolean {
   try {
     if (autoUpdateOff() || installOf(CLI_DIR).kind !== "npm") return false;
     if (!claimCheck(options.force ? FORCED_EVERY_MS : CHECK_EVERY_MS)) return false;
-    detached(process.execPath, [join(CLI_DIR, "bin/alto.js"), "update", "--background"]);
+    detached(process.execPath, [join(RUNNING_DIR, "bin/alto.js"), "update", "--background"]);
     return true;
   } catch {
     return false;
@@ -333,9 +327,16 @@ export async function selfUpdate(options: { background?: boolean } = {}): Promis
   const install = installOf(cliDir);
   if (install.kind === "checkout") return { done: "skipped", why: `This Alto CLI runs from a checkout (${install.root}), which doesn't update itself. Update it: ${updateCommand(cliDir)}`, notes };
   if (install.kind === "other") return { done: "skipped", why: `This Alto CLI isn't npm's global install (it runs from ${cliDir}), so it doesn't update itself. Update it: ${updateCommand(cliDir)}`, notes };
-  const release = takeLock(now);
+  let release: (() => void) | undefined;
+  try {
+    release = await takeLock(install.prefix);
+  } catch (error) {
+    return { done: "failed", why: `${releasesDir(install.prefix)} can't be written: ${error instanceof Error ? error.message : String(error)}`, notes };
+  }
   if (!release) return { done: "skipped", why: "Another alto command is updating this CLI now. Try again in a minute.", notes };
   try {
+    // An update killed as it made its link, over npm's own folder: this release's is put there.
+    if (RUNNING_DIR !== CLI_DIR && !existsSync(CLI_DIR)) await pointAt(install.prefix, CLI_DIR, RUNNING_DIR);
     const mine = onDisk(cliDir);
     if (!mine) return { done: "failed", why: `The CLI in ${cliDir} can't be read now (being installed?).`, notes };
     const fetcher = timed(20_000);
@@ -364,7 +365,7 @@ export async function selfUpdate(options: { background?: boolean } = {}): Promis
     }
     if (verified) {
       try {
-        await install_(verified.bytes, verified.to, install.prefix, target, moving);
+        await install_(verified, install.prefix, target);
       } catch (error) {
         miss = { why: error instanceof Error ? error.message : String(error), refused: false };
       }
@@ -419,21 +420,79 @@ async function download(offer: Offer, mine: Cli, mark: number, fetcher: typeof f
   return { bytes, to, build: offer.build, sha256: sha256Of(bytes) };
 }
 
+/** Puts a link at `path` by a rename: whoever opens the path finds the old one or the new one, never nothing. */
+function relink(path: string, target: string): void {
+  const next = `${path}.${process.pid}`;
+  rmSync(next, { force: true });
+  symlinkSync(relative(dirname(path), target), next);
+  renameSync(next, path);
+}
+
+const isLink = (path: string) => lstatSync(path, { throwIfNoEntry: false })?.isSymbolicLink() === true;
+
 /**
- * Installs these bytes (download's, verified) into `cliDir`, with no install scripts. `moving`: beside this CLI's folder,
- * under the package's new name, taking over the `alto` command this one's package links (--force: npm refuses to
- * replace another package's command otherwise). The old folder stays until the new CLI's first command (retireOldPackage).
+ * Makes the release in `dir` the install's CLI: `cliDir` links to it. A folder npm made there can't be replaced by a
+ * rename, so the first time it is set aside among the releases, the `alto` command running the new release already, and
+ * the commands that started before that given LOADED_MS to load.
  */
-async function install_(bytes: Uint8Array, to: Cli, prefix: string, cliDir: string, moving: boolean): Promise<void> {
-  const dir = mkdtempSync(join(tmpdir(), "alto-update-"));
+async function pointAt(prefix: string, cliDir: string, dir: string): Promise<void> {
+  const command = join(prefix, "bin/alto");
+  mkdirSync(dirname(command), { recursive: true });
+  if (isLink(cliDir)) {
+    // In use until now: commands may still be loading from it, so sweep takes it last.
+    const [replaced] = relative(releasesDir(prefix), resolve(dirname(cliDir), readlinkSync(cliDir))).split("/");
+    if (replaced && existsSync(join(releasesDir(prefix), replaced))) utimesSync(join(releasesDir(prefix), replaced), new Date(), new Date());
+  } else {
+    relink(command, join(dir, "bin/alto.js"));
+    if (existsSync(cliDir)) {
+      await sleep(LOADED_MS);
+      renameSync(cliDir, join(mkdtempSync(join(releasesDir(prefix), "npm-")), basename(cliDir)));
+    }
+  }
+  relink(cliDir, dir);
+  relink(command, join(cliDir, "bin/alto.js"));
+}
+
+/** Removes the releases but `current` and the KEPT_RELEASES others in use last. */
+function sweep(prefix: string, current: string): void {
+  const all = releasesDir(prefix);
+  const others = readdirSync(all, { withFileTypes: true })
+    .filter((e) => e.isDirectory() && e.name !== current)
+    .map((e) => ({ dir: join(all, e.name), at: statSync(join(all, e.name)).mtimeMs }))
+    .sort((a, b) => b.at - a.at);
+  for (const { dir } of others.slice(KEPT_RELEASES)) rmSync(dir, { recursive: true, force: true });
+}
+
+/** Loads the CLI in `dir`, everything it imports with it, in a process of its own; throws when it doesn't. */
+const loads = (dir: string): Promise<void> =>
+  new Promise((resolve, reject) => {
+    execFile(process.execPath, ["--input-type=module", "-e", "await import(process.argv[1])", pathToFileURL(join(dir, "dist/alto.js")).href], { timeout: 60_000 }, (error, _stdout, stderr) =>
+      error ? reject(new Error(`the new CLI doesn't start: ${(String(stderr).split("\n").find((l) => /Error/.test(l)) ?? error.message).slice(0, 200)}`)) : resolve(),
+    );
+  });
+
+/** Installs a verified release (download's) as `cliDir`, with no install scripts: in a folder of its own, checked, then linked. */
+async function install_({ bytes, to, build }: Verified, prefix: string, cliDir: string): Promise<void> {
+  const release = mkdtempSync(join(releasesDir(prefix), `${build}-`));
   try {
-    const file = join(dir, "alto-cli.tgz");
+    const file = join(release, "alto-cli.tgz");
     writeFileSync(file, bytes);
     // A local file, never the URL (npm 11 refuses a URL unless --allow-remote): --allow-file in case its default goes the same way.
-    await runNpm(["install", "--global", "--prefix", prefix, "--allow-file=all", "--ignore-scripts", "--no-audit", "--no-fund", "--loglevel=error", ...(moving ? ["--force"] : []), file]);
-  } finally {
-    rmSync(dir, { recursive: true, force: true });
+    await runNpm(["install", "--global", "--prefix", release, "--allow-file=all", "--ignore-scripts", "--no-audit", "--no-fund", "--loglevel=error", file]);
+    rmSync(file);
+    const dir = join(release, "lib/node_modules", basename(cliDir));
+    const got = onDisk(dir);
+    if (!got || got.version !== to.version || got.stamp !== to.stamp) throw new Error(`npm finished, but the CLI it installed is ${got ? cliName(got) : "unreadable"}`);
+    await loads(dir);
+    await pointAt(prefix, cliDir, dir);
+  } catch (error) {
+    // Kept once it is linked: the command may run from it.
+    if (!isLink(cliDir) || !readlinkSync(cliDir).includes(basename(release))) rmSync(release, { recursive: true, force: true });
+    throw error;
   }
-  const after = onDisk(cliDir);
-  if (!after || after.version !== to.version || after.stamp !== to.stamp) throw new Error(`npm finished, but the CLI in ${cliDir} is ${after ? cliName(after) : "unreadable"}`);
+  try {
+    sweep(prefix, basename(release));
+  } catch {
+    // Left for the next update.
+  }
 }
