@@ -72,11 +72,12 @@ function tgz(dir) {
 
 /**
  * Every relative import in the package's own scripts (bin/, the compiled dist/, the plugins'), and every file or folder
- * of this folder's they read by a URL relative to themselves, names one the package ships: a CLI whose bin imports a file left out of PACKAGE_FILES dies on its first line, and so can't update itself
+ * of this folder's they read by a URL relative to themselves or by where the CLI is installed, names one the package ships: a CLI whose bin imports a file left out of PACKAGE_FILES dies on its first line, and so can't update itself
  * (0.1.0 shipped bin/alto.js without the bin/failure-log.js it imports). Throws, naming each one, so the deploy fails.
  */
 function importsResolve(dir) {
   const missing = [];
+  const read = new Set();
   const scripts = readdirSync(dir, { recursive: true, withFileTypes: true }).filter((e) => e.isFile() && /\.(m?js|cjs)$/.test(e.name));
   for (const e of scripts) {
     const file = join(e.parentPath, e.name);
@@ -86,12 +87,18 @@ function importsResolve(dir) {
       if (relative(dir, target).startsWith("..") || !statSync(target, { throwIfNoEntry: false })?.isFile()) missing.push(`${relative(dir, file)} imports ${m[1]}`);
     }
     // A file or folder of this package's that it reads by its place beside it (new URL("../antigravity-plugin",
-    // import.meta.url)): one this folder has must ship. (The Board CLI's own, such as monitor-plugin, aren't here.)
-    for (const m of text.matchAll(/\bnew URL\(\s*["'](\.\.?\/[^"']*)["']\s*,\s*import\.meta\.url\s*\)/g)) {
-      const at = relative(dir, resolve(dirname(file), m[1]));
-      if (at && !at.startsWith("..") && statSync(join(cli, at), { throwIfNoEntry: false }) && !statSync(join(dir, at), { throwIfNoEntry: false })) missing.push(`${relative(dir, file)} reads ${m[1]}`);
+    // import.meta.url)) or where the CLI is installed (join(CLI_DIR, "antigravity-plugin")): one this folder has must
+    // ship. (The Board CLI's own, such as monitor-plugin, aren't here; package.json is written after this.)
+    const beside = [...text.matchAll(/\bnew URL\(\s*["'](\.\.?\/[^"']*)["']\s*,\s*import\.meta\.url\s*\)/g)].map((m) => relative(dir, resolve(dirname(file), m[1])));
+    const installed = [...text.matchAll(/\bjoin\(\s*CLI_DIR\s*,\s*["']([^"']+)["']\s*\)/g)].map((m) => m[1]);
+    for (const at of [...beside, ...installed]) {
+      read.add(`${relative(dir, file)} reads ${at}`);
+      if (at && at !== "package.json" && !at.startsWith("..") && statSync(join(cli, at), { throwIfNoEntry: false }) && !statSync(join(dir, at), { throwIfNoEntry: false })) missing.push(`${relative(dir, file)} reads ${at}`);
     }
   }
+  // The files that hand a plugin's folder to an agent: one not seen here spells it some way this doesn't look for.
+  const unseen = ["dist/agent.js reads plugin", "dist/agent.js reads channel-plugin", "dist/antigravity.js reads antigravity-plugin"].filter((line) => !read.has(line));
+  if (unseen.length) throw new Error(`importsResolve (scripts/site.mjs) no longer sees how the CLI names the folders it ships. Not found: ${unseen.join(", ")}.`);
   if (missing.length) throw new Error(`The package doesn't ship what its scripts import (add it to PACKAGE_FILES):\n  ${missing.join("\n  ")}`);
 }
 
