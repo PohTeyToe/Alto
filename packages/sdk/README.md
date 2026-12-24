@@ -11,7 +11,7 @@ const model = await alto.LanguageModel.create();
 console.log(await model.prompt("Hello"));
 ```
 
-`alto.LanguageModel` is how an app calls a model. The AI example shows it at work (https://alto-os.com/explore#docs/ai; for agents, https://alto-os.com/explore/docs/ai.md).
+`alto.LanguageModel` is how an app calls a model. The AI example shows it at work (https://alto-os.com/docs/ai; for agents, https://alto-os.com/explore/docs/ai.md).
 
 Alto shows an app once its page has first painted. An app that paints before
 it looks ready holds it off: `const show = alto.delayShow()` as it starts,

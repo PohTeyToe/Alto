@@ -1,7 +1,7 @@
 // The demos, under the docs (Docs.tsx): a carousel, a card a step of making an app and showing it on a
 // page (write it, pack it, embed it). A card shows the step three ways: how it runs (Preview), its files (Code: the
 // file tree beside the open file, the design system's AppExample) and what to ask a coding agent for it (Source).
-import { useEffect, useState, type ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import { Carousel } from "./Carousel";
 import { AppExample, Button, Icon, Message, SegmentedControl } from "./ds";
 import type { Strings } from "./strings";
@@ -113,11 +113,11 @@ export const demos: Demo[] = [
 
 type View = "preview" | "code" | "source";
 
-/** `shown`: the demo search picked, brought into view (a new object each pick). */
-export function Demos({ t, shown }: { t: Strings; shown: { slug: string } | undefined }) {
-  useEffect(() => {
-    if (shown) document.getElementById(`ex-demo-${shown.slug}`)?.scrollIntoView({ block: "nearest", inline: "start" });
-  }, [shown]);
+/** Where a demo is: its card under the docs. */
+const cardId = (demo: Demo) => `ex-demo-${demo.slug}`;
+export const demoPath = (demo: Demo) => `/docs#${cardId(demo)}`;
+
+export function Demos({ t }: { t: Strings }) {
   return (
     // No mouse drag: a card's code is text to select.
     <Carousel id="ex-demos" label={t.demos} t={t} className="ex-demo-cards" drag={false}>
@@ -132,7 +132,7 @@ function DemoCard({ demo, t }: { demo: Demo; t: Strings }) {
   const views: View[] = demo.preview ? ["preview", "code", "source"] : ["code", "source"];
   const [view, setView] = useState<View>(views[0]!);
   return (
-    <li id={`ex-demo-${demo.slug}`} className="ex-demo-card">
+    <li id={cardId(demo)} className="ex-demo-card">
       <header>
         <span className="ex-doc-icon">
           <Icon name={demo.icon} size={20} />

@@ -6,8 +6,8 @@ import { Button, Footer, Icon, IconButton, IconSwap, NavBar, SearchDialog } from
 import { AppDetails, AppSheet, type App, type Tool } from "./AppDetails";
 import { AppIcon } from "./AppIcon";
 import { Apps } from "./Apps";
-import { demos } from "./Demos";
-import { DocPage, Docs, docIcon, docName, docPath, plainPress } from "./Docs";
+import { demoPath, demos } from "./Demos";
+import { DocPage, Docs, docIcon, docName, docPath, plainPress, toHeading } from "./Docs";
 import { SearchPreview, type Found } from "./SearchPreview";
 import { docAt, isLegal, pageAt, type PAGES } from "./pages";
 import { LANGUAGES, choose, chosen, detected, setTheme, theme } from "./strings";
@@ -77,8 +77,6 @@ export function Explore({ shell }: { shell?: InShell }) {
   /** Whether an app is the person's already, which only the shell knows: its button is a tick, and opens it. */
   const added = (app: App) => shell?.store?.has(app) === true;
   const adding = (app: App) => shell?.store?.adding(app) === true;
-  /** The demo search picked, which the docs bring into view. */
-  const [demo, setDemo] = useState<{ slug: string }>();
   const [ownDark, setDark] = useState(() => !shell && theme() === "dark");
   const dark = shell ? shell.dark : ownDark;
   // The shell's page has no bar: its search opens from a button beside its title.
@@ -90,6 +88,8 @@ export function Explore({ shell }: { shell?: InShell }) {
   const doc = docs.find((d) => d.slug === docAt(path));
   /** To another of them, without a page load. */
   const turnTo = (to: string, replace = false) => {
+    // Already on that page, it is drawn; else the page goes there once it is.
+    if (to.includes("#")) toHeading(to.slice(to.indexOf("#")));
     if (shell) return shell.go(to, replace);
     history[replace ? "replaceState" : "pushState"](null, "", to);
     setPath(location.pathname);
@@ -158,8 +158,7 @@ export function Explore({ shell }: { shell?: InShell }) {
       else if ("app" in at) showDetails(at.app);
       else {
         // A demo is a card under the docs: there, from whichever page this is.
-        turnTo("/docs");
-        setDemo({ slug: at.demo.slug });
+        turnTo(demoPath(at.demo));
       }
     },
   };
@@ -197,7 +196,7 @@ export function Explore({ shell }: { shell?: InShell }) {
           <Apps apps={apps} t={t} open={open} onDetails={showDetails} added={added} adding={adding} end={shell && <IconButton icon="search-01" label={t.searchAlto} onClick={() => setFinding(true)} />} catalog={shell?.store?.catalog} />
         ) : page === "docs" ? (
           // One that isn't there is the list, as the worker's 404 for it says.
-          doc ? <DocPage doc={doc} t={t} go={turnTo} /> : <Docs t={t} go={turnTo} demo={demo} />
+          doc ? <DocPage doc={doc} t={t} go={turnTo} /> : <Docs t={t} go={turnTo} />
         ) : isLegal(page) ? (
           // In English in every language: the one text there is.
           <article data-deploy-check="legal" className="ex-prose ex-legal" lang="en" dangerouslySetInnerHTML={{ __html: legal[page].html }} />

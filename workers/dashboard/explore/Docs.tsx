@@ -23,11 +23,15 @@ export const docName = (doc: Doc) => (doc.group ? `${doc.group}: ${doc.title}` :
 /** Whether a press on a link is the page's to take: one that asks for a new tab is the browser's. */
 export const plainPress = (e: MouseEvent) => e.button === 0 && !e.metaKey && !e.ctrlKey && !e.shiftKey && !e.altKey;
 
+/** To what an address's #part names, where the page has it drawn: a heading, or a demo's card in its carousel. */
+export const toHeading = (hash: string) => document.getElementById(decodeURIComponent(hash.slice(1)))?.scrollIntoView({ inline: "start" });
+
 /** Where a page of the docs is. */
 export const docPath = (doc: Doc) => `/docs/${doc.slug}`;
 
-/** The docs' list. `go`: to another of the page's paths, without a page load. `demo`: the demo search picked, brought into view. */
-export function Docs({ t, go, demo }: { t: Strings; go: (path: string) => void; demo: { slug: string } | undefined }) {
+/** The docs' list. `go`: to another of the page's paths, without a page load. */
+export function Docs({ t, go }: { t: Strings; go: (path: string) => void }) {
+  useEffect(() => toHeading(location.hash), []);
   const labels = { concepts: t.docConcepts, api: t.docApi, examples: t.docExamples };
   return (
     <div className="ex-explore" data-deploy-check="docs">
@@ -60,7 +64,7 @@ export function Docs({ t, go, demo }: { t: Strings; go: (path: string) => void; 
           </Carousel>
         ) : null;
       })}
-        <Demos t={t} shown={demo} />
+        <Demos t={t} />
       </div>
     </div>
   );
@@ -69,7 +73,7 @@ export function Docs({ t, go, demo }: { t: Strings; go: (path: string) => void; 
 /** One page of the docs, in full, under the way back to the list. A link in it to another page (guides.ts data-doc) goes there without a page load. */
 export function DocPage({ doc, t, go }: { doc: Doc; t: Strings; go: (path: string) => void }) {
   // At the heading its link named, once it is drawn.
-  useEffect(() => document.getElementById(decodeURIComponent(location.hash.slice(1)))?.scrollIntoView(), [doc]);
+  useEffect(() => toHeading(location.hash), [doc]);
   return (
     <article
       className="ex-prose ex-doc"
