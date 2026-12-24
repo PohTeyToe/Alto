@@ -22,6 +22,7 @@ import {
   checkCustomRequest,
   customRefusal,
   needsRefresh,
+  noAnswer,
   parseCustomUrl,
   textAnswer,
   withCredential,
@@ -450,7 +451,7 @@ export class CustomConnections {
         return await this.#place.egress(req.url, { method: req.method, headers, body: req.body, signal: AbortSignal.timeout(CUSTOM_ANSWER_MS) });
       } catch (e) {
         if (e instanceof Refusal) throw e;
-        throw customRefusal("unavailable");
+        throw noAnswer(req.method);
       }
     };
     let res = await send(await this.#customAccess(row));
@@ -469,7 +470,7 @@ export class CustomConnections {
         throw customRefusal("reconnect");
       }
     }
-    return { ok: await answerOf(res, () => true) };
+    return { ok: await answerOf(req.method, res, () => true) };
   }
 
   /** The custom connections `caller` may use: those added for its app (for a LiveWorker, for its file), when it declares them. */

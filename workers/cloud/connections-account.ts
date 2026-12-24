@@ -260,12 +260,13 @@ export class ConnectionsAccount extends DurableObject<ConnectionsEnv> {
     if (!who || !this.#kv.get(this.#key(p.id, "token"))) throw refuse("not-connected");
     if (!policy) throw refuse("ask");
     if (!policy.allowed) throw refuse("denied");
-    const res = await session.send(p.check(request, grantedScopes(declared, policy.scopes), who)).catch((e) => {
+    const req = p.check(request, grantedScopes(declared, policy.scopes), who);
+    const res = await session.send(req).catch((e) => {
       // The provider no longer takes the sign-in: it is gone here too, and the user connects again.
       if (e instanceof Refusal && e.code === "reconnect") this.#forget(p);
       throw e;
     });
-    return { ok: await answerOf(res, p.answerHeader, () => refuse("too-large")) };
+    return { ok: await answerOf(req.method, res, p.answerHeader, () => refuse("too-large")) };
   }
 
   // --- Custom connections (custom-connections.ts)

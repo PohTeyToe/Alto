@@ -142,6 +142,14 @@ export const PROVIDER_REFUSALS: Record<"github" | "atproto", Record<RefusalCode,
 
 export const customRefusal = (code: RefusalCode, message = CUSTOM_REFUSALS[code]) => new Refusal(code, message);
 
+/**
+ * A `method` call that was sent, and whose answer never came, or came only in part: the time limit, a lost connection, a
+ * deploy. Nobody here knows how far it got, so only a read says to try again. Every kind of connection says it this way;
+ * the tables' own "unavailable" is for a sign-in, and for a call that was never sent.
+ */
+export const noAnswer = (method: string | undefined): Refusal =>
+  new Refusal("unavailable", method === "GET" || method === "HEAD" ? "The full answer never arrived. Try again." : "The full answer never arrived. The call may have gone through: check before you try again.");
+
 /** A refusal as a result; anything else is rethrown. */
 export const asRefused = (e: unknown): { refused: RefusalCode; message: string } => {
   if (e instanceof Refusal) return { refused: e.code, message: e.message };
@@ -228,6 +236,8 @@ export function checkCustomRequest(req: unknown, address: string): { method: str
  * serves all of the person's apps from one memory, so it passes bodies on and collects none; textAnswer reads one.
  */
 export interface StreamedAnswer {
+  /** The call's method, for noAnswer when the body is cut off. */
+  method: string;
   status: number;
   headers: Record<string, string>;
   body: ReadableStream<Uint8Array> | null;
@@ -236,10 +246,10 @@ export interface StreamedAnswer {
 export type StreamedResult = { ok: StreamedAnswer } | { refused: RefusalCode; message: string };
 
 /**
- * A service's answer to pass on: its status, the headers `keep` lets through (never Set-Cookie), and its body as it
+ * A service's answer to a `method` call, to pass on: its status, the headers `keep` lets through (never Set-Cookie), and its body as it
  * arrives. One that says it is over MAX_ANSWER is refused here ("too-large"); textAnswer counts the rest.
  */
-export async function answerOf(res: Response, keep: (name: string) => boolean, tooLarge: () => Refusal = () => customRefusal("too-large")): Promise<StreamedAnswer> {
+export async function answerOf(method: string, res: Response, keep: (name: string) => boolean, tooLarge: () => Refusal = () => customRefusal("too-large")): Promise<StreamedAnswer> {
   const headers: Record<string, string> = {};
   for (const [name, v] of res.headers) {
     if (name !== "set-cookie" && name !== "set-cookie2" && !HOP_HEADERS.has(name) && keep(name)) headers[name] = v;
@@ -248,13 +258,12 @@ export async function answerOf(res: Response, keep: (name: string) => boolean, t
     await res.body?.cancel().catch(() => {});
     throw tooLarge();
   }
-  return { status: res.status, headers, body: res.body };
+  return { method, status: res.status, headers, body: res.body };
 }
 
 /**
  * The answer as the app gets it: its body read as text, refused past MAX_ANSWER ("too-large", in a provider's words or
- * a custom connection's). One cut off partway is "unavailable", in words of its own: the call was made. What cut it off
- * (the server, a deploy, the time limit) can't be told apart here, so the words name none.
+ * a custom connection's). One cut off partway is noAnswer.
  */
 export async function textAnswer(r: StreamedResult | ConnectionResult, refusals: Record<RefusalCode, string> = CUSTOM_REFUSALS): Promise<ConnectionResult> {
   if ("refused" in r) return r;
@@ -277,7 +286,7 @@ export async function textAnswer(r: StreamedResult | ConnectionResult, refusals:
       text += decoder.decode(value, { stream: true });
     }
   } catch {
-    return { refused: "unavailable", message: "The answer was cut off partway. The call may have gone through: check before you try again." };
+    return asRefused(noAnswer("method" in r.ok ? r.ok.method : undefined));
   }
   return { ok: { status, headers, body: text + decoder.decode() } };
 }
