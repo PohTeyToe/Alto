@@ -1,7 +1,8 @@
 // The Agents page's calls (ShellEntry, as the signed-in person), and the same for `alto session` on the CLI's device
 // login (/cli/agents/…):
-//   GET    /agents                          { sessions: [view], unread?: [id] }  the person's sessions, newest first;
-//                                           unread: those that couldn't be read now, which may go on or not
+//   GET    /agents                          { sessions: [view], unread?: [id] }  the person's sessions, newest first.
+//                                           One that couldn't be read now is as it was last read, with unread: true;
+//                                           unread: the ids of those nothing is kept of
 //   POST   /agents { name? }                a new session: { session: view }
 //   GET    /agents/<id>                     { session: view }
 //   POST   /agents/<id>/end                 ends it: it goes to Trash, and is deleted for good after 30 days
@@ -45,7 +46,7 @@ import { parseLiveWorkerId, type Role } from "../dashboard/src/lib/live-workers/
 import { cleanHandle } from "../dashboard/src/lib/handles";
 import { cleanText } from "../dashboard/src/lib/shown-name";
 import { SESSION_APP, SESSION_ID, aliasFrom, sessionPath } from "./agent-sessions";
-import { HOST_ID, WATCH_OWNER, WATCH_URL, deleteSession, errorKind, hostStartOf, hostViews, liveSessions, removeHost, trashSession } from "./agentbase";
+import { HOST_ID, WATCH_OWNER, WATCH_URL, deleteSession, errorKind, hostStartOf, hostViews, keepSession, liveSessions, removeHost, trashSession } from "./agentbase";
 
 const RANK: Record<Role, number> = { viewer: 1, editor: 2, owner: 3 };
 /** A message to a session's agent, at most (characters). */
@@ -120,7 +121,9 @@ export async function agentsRoute(request: Request, path: string, user: string, 
         }
         log("agentbase-session-start", { provider: placed.provider });
       }
-      return json({ session: await session(id).view(user) }, 201);
+      const made = await session(id).view(user);
+      await keepSession(exports, user, made);
+      return json({ session: made }, 201);
     }
     return fail("method", "GET or POST.", 405);
   }
@@ -129,6 +132,12 @@ export async function agentsRoute(request: Request, path: string, user: string, 
   const id = m[1]!;
   const rest = m[2] ?? "";
   const stub = session(id);
+  /** What a change answers: the session after it, kept so for when it can't be read (an app that just had its file opened there finds it in the list). */
+  const changed = async () => {
+    const v = await stub.view(user);
+    if (v) await keepSession(exports, user, v);
+    return json({ session: v });
+  };
   // A session on a host, from the CLI: read only.
   if (cli && request.method !== "GET" && (await exports.AgentTrace.getByName(id).placement(user))) return browserOnly();
   if (rest === "" && request.method === "GET") {
@@ -148,7 +157,7 @@ export async function agentsRoute(request: Request, path: string, user: string, 
   if (rest === "/restore" && request.method === "POST") {
     const restored: boolean | "full" = await stub.restore(user);
     if (restored === "full") return fail("too-many", "You have as many agent sessions open as Alto keeps. End one on the Agents page, then put this one back.", 409);
-    return restored ? json({ session: await stub.view(user) }) : fail("no-session", "No such session in Trash.", 404);
+    return restored ? await changed() : fail("no-session", "No such session in Trash.", 404);
   }
   if (rest === "" && request.method === "PATCH") {
     const body = (await jsonBody(request)) as { name?: unknown; agentsOpen?: unknown; channel?: unknown; pinned?: unknown } | null;
@@ -161,7 +170,7 @@ export async function agentsRoute(request: Request, path: string, user: string, 
       if (r === undefined) return fail("try-again", "Alto is updating: try again in a minute.", 503);
       if (typeof r === "object") return fail(r.error, r.message, r.status);
       if (!r) return fail("no-session", "No such session, or it ended.", 404);
-      if (!name && typeof body.agentsOpen !== "boolean" && typeof body.pinned !== "boolean") return json({ session: await stub.view(user) });
+      if (!name && typeof body.agentsOpen !== "boolean" && typeof body.pinned !== "boolean") return await changed();
     }
     if (!name && typeof body?.agentsOpen !== "boolean" && typeof body?.pinned !== "boolean") return fail("bad-request", "Send { name }, { agentsOpen }, { pinned } or { channel }.", 400);
     if (name && !(await stub.rename(user, name))) return fail("no-session", "No such session, or it ended.", 404);
@@ -172,7 +181,7 @@ export async function agentsRoute(request: Request, path: string, user: string, 
       if (pinned === undefined) return fail("try-again", "Alto is updating: try again in a minute.", 503);
       if (!pinned) return fail("no-session", "No such session, or it ended.", 404);
     }
-    return json({ session: await stub.view(user) });
+    return await changed();
   }
   if (rest === "/end" && request.method === "POST") {
     if (!(await trashSession(exports, user, id))) return fail("no-session", "No such session, or it ended.", 404);
@@ -207,7 +216,7 @@ export async function agentsRoute(request: Request, path: string, user: string, 
     if (body?.hear === true) return attach(input);
     const r: { file: unknown } | { error: string; message: string; status: number } = await stub.openFile(user, input, await handle());
     if ("error" in r) return fail(r.error, r.message, r.status);
-    return json({ session: await stub.view(user) });
+    return await changed();
   }
   /**
    * alto.agents.attach: the file open in the session (as it is, when it is already), and its agent's channel carrying
@@ -230,14 +239,14 @@ export async function agentsRoute(request: Request, path: string, user: string, 
       if (heard === undefined) return fail("try-again", "Alto is updating: try again in a minute.", 503);
       return heard ? fail(heard.error, heard.message, heard.status) : fail("no-session", "No such session, or it ended.", 404);
     }
-    return json({ session: await stub.view(user) });
+    return await changed();
   }
   if (rest === "/connections" && request.method === "POST") {
     const body = (await jsonBody(request)) as { connection?: unknown; alias?: unknown } | null;
     if (typeof body?.connection !== "string") return fail("bad-request", "Send { connection, alias? }.", 400);
     const r: { file: unknown } | { error: string; message: string; status: number } = await stub.openConnection(user, { connection: body.connection, ...(typeof body.alias === "string" && body.alias ? { alias: body.alias } : {}) });
     if ("error" in r) return fail(r.error, r.message, r.status);
-    return json({ session: await stub.view(user) });
+    return await changed();
   }
   if (rest === "/log" && request.method === "GET") {
     const q = new URL(request.url).searchParams;
@@ -251,11 +260,11 @@ export async function agentsRoute(request: Request, path: string, user: string, 
     const body = (await jsonBody(request)) as { readOnly?: unknown; off?: unknown; refresh?: unknown } | null;
     const r: boolean | { error: string; message: string; status: number } = await stub.setSwitches(user, decodeURIComponent(file[1]!), body ?? {});
     if (typeof r === "object") return fail(r.error, r.message, r.status);
-    return r ? json({ session: await stub.view(user) }) : fail("not-open", "Nothing is open under that alias.", 404);
+    return r ? await changed() : fail("not-open", "Nothing is open under that alias.", 404);
   }
-  if (file && request.method === "DELETE") return (await stub.closeFile(user, decodeURIComponent(file[1]!))) ? json({ session: await stub.view(user) }) : fail("not-open", "No file is open under that alias.", 404);
+  if (file && request.method === "DELETE") return (await stub.closeFile(user, decodeURIComponent(file[1]!))) ? await changed() : fail("not-open", "No file is open under that alias.", 404);
   const agent = /^\/agents\/([^/]+)$/.exec(rest);
-  if (agent && request.method === "DELETE") return (await stub.disconnect(user, agent[1]!)) ? json({ session: await stub.view(user) }) : fail("no-agent", "No such agent.", 404);
+  if (agent && request.method === "DELETE") return (await stub.disconnect(user, agent[1]!)) ? await changed() : fail("no-agent", "No such agent.", 404);
   return fail("not-found", "No such call.", 404);
 }
 

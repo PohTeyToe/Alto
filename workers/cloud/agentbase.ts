@@ -652,27 +652,53 @@ export const twice = <T>(call: () => Promise<T>): Promise<T> => call().catch(cal
 /** An error by its class alone: its message can hold what people wrote. */
 export const errorKind = (e: unknown) => (e instanceof Error ? e.name : typeof e);
 
+/** A session as the Agents page lists it (SessionCore.view); one that couldn't be read now as it was last read, marked `unread`. */
+type ListedSession = { id: string; ended?: number; unread?: true; files: object[] };
+/** What a person's Workspace keeps of a session: its view, without what only its own page shows. */
+export type KeptSession = ListedSession;
+
+const keptOf = ({ files, ...v }: ListedSession): KeptSession => ({ ...v, logCount: 0, agents: [], files: files.map((f) => ({ ...f, off: [], tools: [], readOnlyTools: [], events: [] })) }) as KeptSession;
+
 /**
- * The person's sessions that go on, newest first, and `unread`: the ids of those that couldn't be read now, which may
- * go on or not. They are named, never left out as if they had ended, and never an error for all: one that is damaged
- * for good would take the others with it. One noted that ended goes to Trash, and one gone is forgotten.
+ * Keeps a session as it was just read, in its person's Workspace: for the list to show when the session can't be read
+ * (liveSessions). `was`: what is kept of it now, when that is known. One that couldn't be kept is kept by the next read.
  */
-export async function liveSessions(exports: any, user: string): Promise<{ sessions: { id: string }[]; unread: string[] }> {
-  const ids: string[] = await exports.Workspace.getByName(user).sessions();
+export async function keepSession(exports: any, user: string, v: ListedSession, was?: KeptSession): Promise<void> {
+  const kept = keptOf(v);
+  if (JSON.stringify(kept) === JSON.stringify(was)) return;
+  await exports.Workspace.getByName(user).keepSession(kept).catch((e: unknown) => log("session-keep-failed", { error: errorKind(e) }));
+}
+
+/**
+ * The person's sessions that go on, newest first. Only one that says it ended, or that is gone, is left out, so who
+ * reads the list may take one that isn't in it for ended. One that couldn't be read is in it as it was last read
+ * (`unread`), however long that lasts; `unread` beside the list has the ids of those nothing is kept of. Never an
+ * error for all: one that is damaged for good would take the others with it. One noted that ended goes to Trash, and
+ * one gone is forgotten.
+ */
+export async function liveSessions(exports: any, user: string): Promise<{ sessions: ListedSession[]; unread: string[] }> {
+  const noted: { id: string; kept?: KeptSession }[] = await exports.Workspace.getByName(user).notedSessions();
   let error: unknown;
-  const views: ({ id: string; ended?: number } | null | undefined)[] = await Promise.all(ids.map((id) => twice(() => exports.AgentSession.getByName(id).view(user) as Promise<{ id: string; ended?: number } | null>).catch((e: unknown) => void (error = e))));
-  const unread = ids.filter((_, i) => views[i] === undefined);
-  if (unread.length) log("session-read-failed", { sessions: unread.length, error: errorKind(error) });
-  for (const [i, v] of views.entries()) {
-    try {
-      if (v === null) await forgetGone(exports, user, ids[i]!);
-      else if (v?.ended !== undefined) await exports.AgentSession.getByName(ids[i]!).trash(user);
-    } catch (e) {
-      // It stays noted: the next read of the list tries again.
-      log("session-trash-failed", { error: errorKind(e) });
-    }
-  }
-  return { sessions: views.filter((v): v is { id: string } => !!v && v.ended === undefined), unread };
+  const views: (ListedSession | null | undefined)[] = await Promise.all(noted.map(({ id }) => twice(() => exports.AgentSession.getByName(id).view(user) as Promise<ListedSession | null>).catch((e: unknown) => void (error = e))));
+  const failed = views.filter((v) => v === undefined).length;
+  if (failed) log("session-read-failed", { sessions: failed, error: errorKind(error) });
+  await Promise.all(
+    views.map(async (v, i) => {
+      const { id, kept } = noted[i]!;
+      try {
+        if (v === null) await forgetGone(exports, user, id);
+        else if (v?.ended !== undefined) await exports.AgentSession.getByName(id).trash(user);
+        else if (v) await keepSession(exports, user, v, kept);
+      } catch (e) {
+        // It stays noted: the next read of the list tries again.
+        log("session-trash-failed", { error: errorKind(e) });
+      }
+    }),
+  );
+  return {
+    sessions: views.flatMap((v, i) => (v === undefined ? (noted[i]!.kept ? [{ ...noted[i]!.kept!, unread: true as const }] : []) : v && v.ended === undefined ? [v] : [])),
+    unread: noted.flatMap(({ id, kept }, i) => (views[i] === undefined && !kept ? [id] : [])),
+  };
 }
 
 /** The person's hosts, each as AgentbaseHost.view says; a host gone is forgotten. Throws when they can't be read: none is an answer. */

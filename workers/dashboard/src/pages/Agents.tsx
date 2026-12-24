@@ -118,7 +118,7 @@ const SESSION_TABS = [
   { value: "files", label: "Open files" },
 ] as const;
 
-/** A session the cloud couldn't read just now, and one this page never read the name of. */
+/** A session the cloud couldn't read just now, and one nothing is kept of. */
 const UNREAD = "Can't be read right now";
 const UNNAMED = "Agent session";
 
@@ -229,7 +229,7 @@ function HostList() {
   const hosts = now?.hosts;
   const placed = placements(hosts);
   const loose = now ? now.sessions.filter((v) => !placed.has(v.id)) : [];
-  const looseUnread = now ? now.unread.filter((u) => !placed.has(u.id)) : [];
+  const looseUnread = now ? now.unread.filter((u) => !placed.has(u)) : [];
   // How to get Agentbase, under the hosts: asked for here, or by the sidebar's Install (NavSidebar.tsx Install).
   const [asked, setAdding] = useState(false);
   const adding = asked || (useLocation().state as { get?: boolean } | null)?.get === true;
@@ -282,16 +282,16 @@ function HostList() {
                   <Link className={agentsRow} to={`/agents/${v.id}`}>
                     <span className={agentsRowName}>{v.name}</span>
                     <span className={agentsRowMeta}>
-                      {connected === 0 ? "No agents connected" : `${connected} ${connected === 1 ? "agent" : "agents"} connected`} · started {when(v.at)}
+                      {v.unread ? UNREAD : connected === 0 ? "No agents connected" : `${connected} ${connected === 1 ? "agent" : "agents"} connected`} · started {when(v.at)}
                     </span>
                   </Link>
                 </li>
               );
             })}
             {looseUnread.map((u) => (
-              <li key={u.id}>
-                <Link className={agentsRow} to={`/agents/${u.id}`}>
-                  <span className={agentsRowName}>{u.last?.name ?? UNNAMED}</span>
+              <li key={u}>
+                <Link className={agentsRow} to={`/agents/${u}`}>
+                  <span className={agentsRowName}>{UNNAMED}</span>
                   <span className={agentsRowMeta}>{UNREAD}</span>
                 </Link>
               </li>
@@ -320,8 +320,8 @@ function HostPage({ id }: { id: string }) {
   // Its sessions that run, as the cloud lists them, and those it couldn't read.
   const here = h.sessions.flatMap((hs) => {
     const v = sessions?.find((x) => x.id === hs.id);
-    const u = unreadSessions?.find((x) => x.id === hs.id);
-    return hs.state !== "ended" && (v || u) ? [{ hs, v: v ?? u?.last, unread: !!u }] : [];
+    const unread = v ? !!v.unread : !!unreadSessions?.includes(hs.id);
+    return hs.state !== "ended" && (v || unread) ? [{ hs, v, unread }] : [];
   });
   return (
     <>

@@ -8,7 +8,7 @@ import { getApp, onAppsChanged, type InstalledApp } from "./apps";
 import { getLiveFile, onLiveFilesChanged } from "./live-files";
 import { parseLiveWorkerId } from "./live-workers/model";
 import { isBuiltinId } from "./tab-ids";
-import { asLastRead, attachInSession, closeInSession, listHosts, listSessions, onSessionsChanged, setPinned, startOnHost, type AgentbaseHostView, type PlacedSession } from "./agent-sessions";
+import { attachInSession, closeInSession, listHosts, listSessions, onSessionsChanged, setPinned, startOnHost, type AgentbaseHostView, type PlacedSession } from "./agent-sessions";
 import { isFile, lastPick, seen, type AgentsFile, type AppAgentSession } from "./agent-start";
 
 /** A tab's file that runs as a LiveWorker (on any host): its app and its LiveWorker. Sessions open only the cloud's (inCloud). */
@@ -101,8 +101,8 @@ export function refresh(): Promise<void> {
   }
   reading = (async () => {
     try {
-      const [live, hosts] = await Promise.all([listSessions(), listHosts()]);
-      known = { sessions: asLastRead(live), hosts };
+      const [{ sessions }, hosts] = await Promise.all([listSessions(), listHosts()]);
+      known = { sessions, hosts };
       read = true;
       for (const l of listeners) l();
     } catch {

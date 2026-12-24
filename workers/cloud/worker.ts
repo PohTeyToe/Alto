@@ -43,7 +43,7 @@ import { checkEgress, type Network } from "./egress";
 import { type GrantRole, type Role } from "../dashboard/src/lib/live-workers/model";
 import { OAuthClients } from "./oauth-clients";
 import { FileQuota, LiveFile } from "./livefile";
-import { liveSessions } from "./agentbase";
+import { type KeptSession, liveSessions } from "./agentbase";
 import { HookRelay } from "./relay";
 import { RELAY_LIMITS } from "./relay-client";
 import { SignInRenewals } from "./renewals";
@@ -798,12 +798,24 @@ export class Workspace extends DurableObject<Env> {
   sessions(): string[] {
     return [...this.ctx.storage.kv.list<number>({ prefix: "session:" })].sort((a, b) => b[1] - a[1]).map(([k]) => k.slice("session:".length));
   }
+  /** The same, each with what is kept of it for when it can't be read (agentbase.ts keepSession). */
+  notedSessions(): { id: string; kept?: KeptSession }[] {
+    return this.sessions().map((id) => {
+      const kept = this.ctx.storage.kv.get<KeptSession>(`kept:${id}`);
+      return { id, ...(kept ? { kept } : {}) };
+    });
+  }
+  /** Only while it is among them: one that ended meanwhile leaves nothing here. */
+  keepSession(v: KeptSession): void {
+    if (this.ctx.storage.kv.get(`session:${v.id}`) !== undefined) this.ctx.storage.kv.put(`kept:${v.id}`, v);
+  }
   /** One of them ended: it is in Trash (AgentSession), and no longer counts. */
   trashSession(s: { id: string; name: string; deleted: number }): void {
     const kv = this.ctx.storage.kv;
     const at = kv.get<number>(`session:${s.id}`) ?? kv.get<{ at: number }>(`trashed:${s.id}`)?.at ?? Date.now();
     kv.put(`trashed:${s.id}`, { name: s.name, deleted: s.deleted, at });
     kv.delete(`session:${s.id}`);
+    kv.delete(`kept:${s.id}`);
   }
   /** Back from Trash, in its old place among them: false, and it stays there, at AGENT_SESSIONS. */
   restoreSession(id: string): boolean {
@@ -821,6 +833,7 @@ export class Workspace extends DurableObject<Env> {
   /** It was deleted for good. */
   forgetSession(id: string) {
     this.ctx.storage.kv.delete(`session:${id}`);
+    this.ctx.storage.kv.delete(`kept:${id}`);
     this.ctx.storage.kv.delete(`trashed:${id}`);
   }
 
@@ -1210,7 +1223,8 @@ async function sweepSessions(exports: any): Promise<void> {
   let failed = 0;
   for (const user of people) {
     try {
-      if ((await liveSessions(exports, user)).unread.length) failed++;
+      const { sessions, unread } = await liveSessions(exports, user);
+      if (unread.length || sessions.some((s) => s.unread)) failed++;
     } catch {
       // The next person still gets their turn; what is left of this one's goes when their list is read.
       failed++;

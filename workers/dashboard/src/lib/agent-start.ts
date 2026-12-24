@@ -29,7 +29,7 @@
 import { movedFromOf, type InstalledApp } from "./apps";
 import { authorLine } from "./publisher";
 import { CloudError } from "./cloud";
-import { asLastRead, attachInSession, closeInSession, endSession, listHosts, listSessions, onSessionsChanged, PROVIDER_NAMES, SessionError, startOnHost, type AgentbaseHostView, type AgentSessionView, type HostSessionView, type UnreadSession } from "./agent-sessions";
+import { attachInSession, closeInSession, endSession, listHosts, listSessions, onSessionsChanged, PROVIDER_NAMES, SessionError, startOnHost, type AgentbaseHostView, type AgentSessionView, type HostSessionView } from "./agent-sessions";
 import { promptQueue } from "./prompt-queue";
 import { newApp, oldDid } from "../../app-moves";
 import { shownName } from "./shown-name";
@@ -151,17 +151,18 @@ async function asApp(view: AgentSessionView, s: AppAgentSession, file: AgentsFil
   return f?.own ? { ...s, id: await sessionIdIn(f.app, view.id) } : s;
 }
 
-/** The person's live sessions with `file` open, newest first, and each one's view; `unknown`: the unread ones this page never read, which may have it open too. */
-async function sessionsWith(file: AgentsFile): Promise<{ sessions: { view: AgentSessionView; seen: AppAgentSession }[]; unknown: UnreadSession[] }> {
+/**
+ * The person's live sessions with `file` open, newest first, and each one's view. One the cloud can't read now is as it
+ * was last read. `unknown`: the ids of those nothing is known of, which may have the file open too.
+ */
+async function sessionsWith(file: AgentsFile): Promise<{ sessions: { view: AgentSessionView; seen: AppAgentSession }[]; unknown: string[] }> {
   const [live, hosts] = await Promise.all([listSessions(), listHosts()]);
-  const sessions = await Promise.all(asLastRead(live).filter((s) => s.files.some((f) => isFile(f, file))).map(async (s) => ({ view: s, seen: await asApp(s, seen(s, hosts, file), file) })));
-  return { sessions, unknown: live.unread.filter((u) => !u.last) };
+  const sessions = await Promise.all(live.sessions.filter((s) => s.files.some((f) => isFile(f, file))).map(async (s) => ({ view: s, seen: await asApp(s, seen(s, hosts, file), file) })));
+  return { sessions, unknown: live.unread };
 }
-/** What a watch tells: a session it never read isn't in it, and is told once it is read. The app takes none for ended by that. */
+/** What a watch tells. One nothing is known of isn't in it: it was never told, so the app takes it for no end. */
 const sessionsOf = async (file: AgentsFile) => (await sessionsWith(file)).sessions.map((s) => s.seen);
 
-/** A session unread this long is damaged, not busy: alto.agents.list goes on without it. */
-const DAMAGED_MS = 5 * 60_000;
 const unreadNow = () => new CloudError("try-again", "Alto can't read this agent session right now. Try again in a moment.");
 
 /** The ids an app may know session `sid` by: its own under any of its DIDs, or the session's. */
@@ -171,7 +172,7 @@ const idsOf = async (app: InstalledApp, sid: string) => [sid, ...(await Promise.
 async function sessionCalled(app: InstalledApp, file: AgentsFile, id: string) {
   const { sessions, unknown } = await sessionsWith(file);
   const found = sessions.find((s) => s.seen.id === id);
-  if (!found) for (const u of unknown) if ((await idsOf(app, u.id)).includes(id)) throw unreadNow();
+  if (!found) for (const u of unknown) if ((await idsOf(app, u)).includes(id)) throw unreadNow();
   return found;
 }
 
@@ -186,8 +187,7 @@ async function attach(app: InstalledApp, file: AgentsFile, id: string | undefine
   };
   const open = id !== undefined && (await sessionCalled(app, file, id));
   if (open) return join(open.view.id);
-  const [live, hosts] = await Promise.all([listSessions(), listHosts()]);
-  const sessions = asLastRead(live);
+  const [{ sessions }, hosts] = await Promise.all([listSessions(), listHosts()]);
   const all = sessions.map((s) => seen(s, hosts, file));
   // The session the app names may have closed the file since: by the id any of its DIDs knew it by.
   const known = id === undefined ? [] : await Promise.all(sessions.map(async (s) => ((await idsOf(app, s.id)).includes(id) ? s.id : undefined)));
@@ -257,9 +257,9 @@ const asCloudError = (e: unknown) => (e instanceof SessionError ? new CloudError
 export async function agentsCall(app: InstalledApp, file: AgentsFile, msg: Record<string, unknown>, frame?: AgentsWatch): Promise<Record<string, unknown>> {
   try {
     if (msg.type === "alto:agents-list") {
-      // Apps take one that isn't in it for ended, and let go of it: not said while one that may be the file's is unread.
+      // Apps take one that isn't in it for ended, and let go of it: never said while one that may be the file's is unknown.
       const { sessions, unknown } = await sessionsWith(file);
-      if (unknown.some((u) => Date.now() - u.since < DAMAGED_MS)) throw new CloudError("try-again", "Alto can't read all your agent sessions right now. Try again in a moment.");
+      if (unknown.length) throw new CloudError("try-again", "Alto can't read all your agent sessions right now. Try again in a moment.");
       return { sessions: sessions.map((s) => s.seen) };
     }
     if (msg.type === "alto:agents-watch") {
