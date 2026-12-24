@@ -93,6 +93,8 @@ const agentsRow = "agents-row flex flex-wrap items-center gap-[4px_12px] py-2.5 
 
 const agentsList = "agents-list list-none mt-0 mx-0 mb-2 p-0 flex flex-col gap-1";
 
+const agentsSection = "agents-section mt-6 mx-0 mb-2 text-ui font-book text-muted-foreground";
+
 const agentsHint = "agents-hint mt-1 mx-0 mb-2 text-muted-foreground text-ui";
 
 const agentsPageEmpty = "agents-page-empty flex-1 flex flex-col items-center justify-center gap-3 p-6 text-muted-foreground text-ui leading-ui text-center [animation:home-empty-in_400ms_cubic-bezier(0.215,0.61,0.355,1)_both] motion-reduce:[animation:none]!";
@@ -129,6 +131,20 @@ function useAgentbaseHosts(): [AgentbaseHostView[] | undefined, () => void] {
     return () => ((dead = true), clearInterval(t));
   }, [tick]);
   return [hosts, () => setTick((t) => t + 1)];
+}
+
+/** The person's live sessions, read again every SESSIONS_MS; undefined until the first answer. */
+const SESSIONS_MS = 15_000;
+function useLiveSessions(onError: (message: string) => void): AgentSessionView[] | undefined {
+  const [sessions, setSessions] = useState<AgentSessionView[]>();
+  useEffect(() => {
+    let dead = false;
+    const load = () => void listSessions(undefined).then((all) => !dead && setSessions(all), (e: Error) => !dead && onError(e.message));
+    load();
+    const t = setInterval(load, SESSIONS_MS);
+    return () => ((dead = true), clearInterval(t));
+  }, []);
+  return sessions;
 }
 
 /** Where each session on a host runs, by the session's id. */
@@ -206,9 +222,16 @@ function GetAgentbase() {
   );
 }
 
-/** The person's Agentbase hosts: machines of theirs that run coding agents for them. A host's page starts one. */
+/**
+ * The person's Agentbase hosts: machines of theirs that run coding agents for them. A host's page starts one, and lists
+ * its sessions. Under them, the live sessions on no host: put back from Trash, or made for an agent that connects by itself.
+ */
 function HostList() {
   const [hosts] = useAgentbaseHosts();
+  const [error, setError] = useState<string>();
+  const sessions = useLiveSessions(setError);
+  const placed = placements(hosts);
+  const loose = hosts && sessions ? sessions.filter((v) => !placed.has(v.id)) : [];
   // How to get Agentbase, under the hosts: asked for here, or by the sidebar's Install (NavSidebar.tsx Install).
   const [asked, setAdding] = useState(false);
   const adding = asked || (useLocation().state as { get?: boolean } | null)?.get === true;
@@ -248,33 +271,48 @@ function HostList() {
           })}
         </ul>
       )}
+      {error && <p className={agentsError} role="alert">{error}</p>}
+      {loose.length > 0 && (
+        <>
+          <h2 className={agentsSection}>Sessions on no host</h2>
+          <p className={agentsHint}>You put these back from Trash, or an agent connects to them by itself. End one you no longer need.</p>
+          <ul className={agentsList}>
+            {loose.map((v) => {
+              const connected = v.agents.filter((a) => a.connected).length;
+              return (
+                <li key={v.id}>
+                  <Link className={agentsRow} to={`/agents/${v.id}`}>
+                    <span className={agentsRowName}>{v.name}</span>
+                    <span className={agentsRowMeta}>
+                      {connected === 0 ? "No agents connected" : `${connected} ${connected === 1 ? "agent" : "agents"} connected`} · started {when(v.at)}
+                    </span>
+                  </Link>
+                </li>
+              );
+            })}
+          </ul>
+        </>
+      )}
     </>
   );
 }
 
 /**
  * One host: a new agent session on it, then its sessions that run. An ended session is in Trash, so none is listed; a
- * session of the older kind (an MCP URL an agent connects to) runs on no host and isn't listed here.
+ * session on no host is on the Agents page (HostList).
  */
 function HostPage({ id }: { id: string }) {
   const [hosts] = useAgentbaseHosts();
-  const [sessions, setSessions] = useState<Map<string, AgentSessionView>>();
   const [error, setError] = useState<string>();
+  const sessions = useLiveSessions(setError);
   const navigate = useNavigate();
-  useEffect(() => {
-    let dead = false;
-    const load = () => void listSessions(undefined).then((all) => !dead && setSessions(new Map(all.map((v) => [v.id, v]))), (e: Error) => !dead && setError(e.message));
-    load();
-    const t = setInterval(load, 15_000);
-    return () => ((dead = true), clearInterval(t));
-  }, []);
   const h = hosts?.find((x) => x.id === id);
   if (!hosts) return <AgentsHead />;
   if (!h) return <AgentsHead><p className={agentsPageEmpty}>No such host. It may have been removed.</p></AgentsHead>;
   const claude = h.hello?.providers?.find((p) => p.kind === "claude");
   // Its sessions that run, as the cloud lists them.
   const here = h.sessions.flatMap((hs) => {
-    const v = sessions?.get(hs.id);
+    const v = sessions?.find((x) => x.id === hs.id);
     return hs.state !== "ended" && v && v.ended === undefined ? [{ hs, v }] : [];
   });
   return (
@@ -301,7 +339,7 @@ function HostPage({ id }: { id: string }) {
       </AgentsHead>
       {error && <p className={agentsError} role="alert">{error}</p>}
       {h.online ? <StartOnHost host={h} /> : <p className={agentsEmpty}>Open Agentbase on {h.name} to start an agent here.</p>}
-      <h2 className="agents-section mt-6 mx-0 mb-2 text-ui font-book text-muted-foreground">Sessions</h2>
+      <h2 className={agentsSection}>Sessions</h2>
       {sessions && here.length === 0 && <p className={agentsEmpty}>None running.</p>}
       {here.length > 0 && (
         <ul className={agentsList}>
