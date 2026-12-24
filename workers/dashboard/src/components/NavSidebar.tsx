@@ -10,6 +10,7 @@ import { downloadApp, getApp, listApps, onAppsChanged, type AppSummary } from ".
 import { forkRefusal } from "../lib/fork";
 import { LazyPart } from "./ErrorBoundary";
 import { useOpenedApps } from "../lib/opened-apps";
+import { useRemovals } from "../lib/remove-app";
 import { isAppItself } from "../lib/live-files";
 import { startId } from "../lib/tab-ids";
 import { deleteChat, listChats, type Chat } from "../lib/chats";
@@ -444,7 +445,10 @@ function Recents() {
   // One put on Home is that app there, not a draft.
   const [installed, setInstalled] = useState<Set<string>>();
   // The apps here, and when each was opened as an app (lib/opened-apps.ts): one opened is in Recents.
-  const [apps, setApps] = useState<AppSummary[]>([]);
+  // Not one being removed, which is off Home and Library already.
+  const [listed, setApps] = useState<AppSummary[]>([]);
+  const { removing } = useRemovals();
+  const apps = useMemo(() => listed.filter((a) => !removing.has(a.id)), [listed, removing]);
   const opened = useOpenedApps();
   useEffect(() => {
     const read = () =>
