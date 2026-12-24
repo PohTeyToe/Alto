@@ -140,7 +140,7 @@ export async function loadCatalog(path = CATALOG_URL): Promise<CatalogApp[]> {
 }
 
 /** The newest build the app's feed lists: a file that never changes (a build's own .wbn, or the cloud's by hash). */
-async function newestBuild(c: CatalogApp): Promise<StoreCheck | undefined> {
+export async function newestBuild(c: CatalogApp): Promise<StoreCheck | undefined> {
   if (!c.feed) return undefined;
   try {
     const res = await fetch(c.feed, { cache: "no-cache", credentials: "same-origin" });

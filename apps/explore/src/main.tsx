@@ -1,7 +1,7 @@
 // Explore, the app: the store's list, an app's details in a sheet, and a search over them, in the landing page's own parts
 // (workers/dashboard/explore). The list is there at once from this build, then as alto-os.com has it now. Adding is
 // Alto's: this app names the one the person pressed, and hears which of its list they have.
-import { StrictMode, useEffect, useState } from "react";
+import { StrictMode, useEffect, useMemo, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { alto, CloudError } from "@alto-os/sdk";
 import built from "virtual:store-apps";
@@ -10,6 +10,7 @@ import "../../../workers/dashboard/explore/ds/bundle.css";
 import "../../../workers/dashboard/explore/explore.css";
 import "../../../workers/dashboard/explore/dark.css";
 import "./app.css";
+import { moreRows, toolsOf } from "./shell";
 import { AppDetails, AppSheet, type App } from "../../../workers/dashboard/explore/AppDetails";
 import { Apps } from "../../../workers/dashboard/explore/Apps";
 import { AppIcon } from "../../../workers/dashboard/explore/AppIcon";
@@ -22,7 +23,10 @@ const LIST = "https://alto-os.com/explore/list.json";
 const t = LANGUAGES.find((l) => l.code === detected)!.strings;
 
 function Explore() {
-  const [apps, setApps] = useState<App[]>(built);
+  const [list, setList] = useState<App[]>(built);
+  /** What Alto adds to it for this person. Undefined: not told, as before this app is their store. */
+  const [more, setMore] = useState<App[]>();
+  const apps = useMemo(() => [...list, ...(more ?? []).filter((m) => !list.some((a) => a.did === m.did))], [list, more]);
   const [here, setHere] = useState<ReadonlySet<string>>(new Set());
   /** The apps Alto is reading or asking about now, by their DIDs. */
   const [asking, setAsking] = useState<string[]>([]);
@@ -34,8 +38,18 @@ function Explore() {
     // Without it, the list this build came with stands.
     void fetch(LIST)
       .then((res) => (res.ok ? (res.json() as Promise<{ apps?: App[] }>) : undefined))
-      .then((list) => list?.apps?.length && setApps(list.apps), () => {});
+      .then((read) => read?.apps?.length && setList(read.apps), () => {});
   }, []);
+  // Picked as the store while it was open: asked again when the person is back in it.
+  const [turn, setTurn] = useState(0);
+  const told = !!more;
+  useEffect(() => {
+    if (told) return;
+    void moreRows().then((rows) => rows && setMore(rows));
+    const back = () => setTurn((n) => n + 1);
+    addEventListener("focus", back);
+    return () => removeEventListener("focus", back);
+  }, [told, turn]);
   useEffect(() => alto.onInstalled(apps.map((a) => a.did), (dids) => setHere(new Set(dids))), [apps]);
 
   const add = (app: App) => {
@@ -80,7 +94,7 @@ function Explore() {
         onClose={() => setFinding(false)}
       />
       <AppSheet open={detailed} onClose={() => setDetailed(false)} t={t}>
-        {detail && <AppDetails app={detail} t={t} added={added(detail)} adding={adding(detail)} add={() => add(detail)} />}
+        {detail && <AppDetails app={detail} t={t} added={added(detail)} adding={adding(detail)} add={() => add(detail)} tools={toolsOf} />}
       </AppSheet>
     </main>
   );

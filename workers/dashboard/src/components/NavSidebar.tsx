@@ -30,6 +30,7 @@ import { useFiles } from "../lib/use-files";
 import { useKept } from "../lib/use-kept";
 import { useOpenApp } from "../lib/use-open-app";
 import { useStorePlace } from "../lib/store-role";
+import { useTabInfo } from "../lib/tabs";
 import { PRODUCT_NAME } from "../name";
 import { activeAppId } from "../pages/AppView";
 import { AgentDots } from "./AgentDots";
@@ -193,6 +194,7 @@ function Places({ onHome, sheet, onPick }: { onHome: boolean; sheet?: boolean; o
   const signedOut = useAccounts().cloud.status === "signed-out";
   const assistant = useAssistant();
   const store = useStorePlace();
+  const front = useTabInfo(activeAppId(pathname) ?? "");
   const start = sheet && signedOut;
   const goHome = useGoHome();
   // A link, so it opens in a new browser tab as one does.
@@ -229,7 +231,8 @@ function Places({ onHome, sheet, onPick }: { onHome: boolean; sheet?: boolean; o
           <SidebarItem media={<Icon name="library" />} selected={pathname === "/library" || pathname.startsWith("/library/")} {...to("/library")}>
             Library
           </SidebarItem>
-          <SidebarItem media={<Icon name="discover-circle" />} selected={pathname === STORE_PATH} {...to(STORE_PATH)}>
+          {/* An app that is the store is this row alone, with its own icon, and not in Recents too. */}
+          <SidebarItem media={store.did ? <AppIcon name={store.name} icon={store.icon} appKey={store.appKey} /> : <Icon name="discover-circle" />} selected={pathname === STORE_PATH || (!!store.did && front?.app?.did === store.did && !front.file)} {...to(STORE_PATH)}>
             {store.name}
           </SidebarItem>
         </>
@@ -458,6 +461,7 @@ function Recents() {
   const { removing } = useRemovals();
   const apps = useMemo(() => listed.filter((a) => !removing.has(a.id)), [listed, removing]);
   const opened = useOpenedApps();
+  const store = useStorePlace().did;
   useEffect(() => {
     const read = () =>
       void listApps().then(
@@ -504,6 +508,7 @@ function Recents() {
       ...apps.flatMap((app): Recent[] => {
         const at = Math.min(opened[app.id]?.first ?? Infinity, ran.get(app.id)?.first ?? Infinity);
         const its = files.filter((f) => f.app.id === app.id && f.at);
+        if (app.bundleId === store) return [];
         const opensFile = !app.extension && its.length > 0 && !its.some(isApp);
         return at < Infinity && !opensFile && !pins.includes(appPin(app.id)) ? [{ kind: "app", at, used: Math.max(opened[app.id]?.last ?? 0, ran.get(app.id)?.last ?? 0), name: app.name, app }] : [];
       }),
@@ -518,7 +523,7 @@ function Recents() {
       .sort((a, b) => b.used - a.used)
       .slice(0, RECENTS)
       .sort((a, b) => (view.sort === "name" ? a.name.localeCompare(b.name) : b.at - a.at));
-  }, [files, isApp, drafts, installed, chats, view, pins, apps, opened]);
+  }, [files, isApp, drafts, installed, chats, view, pins, apps, opened, store]);
   const groups = useMemo(() => {
     if (view.group === "none") return undefined;
     const now = Date.now();

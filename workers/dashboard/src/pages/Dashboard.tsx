@@ -534,8 +534,8 @@ export function Dashboard() {
 
   // The apps Home shows: every one the person has here (not one only opened, lib/brought.ts) but those being removed (useRemovals), which go at once. Every icon built from
   // the apps starts from these.
-  // Chat is in the dock's end, whether it is here yet or not (Ask Alto), and Explore has the store's icon.
-  const homeApps = mine([...(apps?.values() ?? [])]).filter((a) => !removing.has(a.id) && a.bundleId !== CHAT_ENTRY?.id && a.bundleId !== EXPLORE_ENTRY?.id);
+  // Chat is in the dock's end, whether it is here yet or not (Ask Alto), and the app that is the store has the store's icon.
+  const homeApps = mine([...(apps?.values() ?? [])]).filter((a) => !removing.has(a.id) && a.bundleId !== CHAT_ENTRY?.id && a.bundleId !== EXPLORE_ENTRY?.id && !(store && a.bundleId === storePlace.did));
   // The app here each of SLOTS is, by its id: its icon keeps the slot's key, whatever a saved layout calls it.
   const inSlot = slotKeys(homeApps);
   const names = new Map([...inSlot, ...homeApps.map((a) => [appIcon(a.bundleId, movedFromOf(a)), inSlot.get(a.id) ?? a.id] as const)]);

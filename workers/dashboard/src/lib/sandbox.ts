@@ -167,6 +167,8 @@ const API_OF: Record<string, Api> = {
   "alto:open-grain": "files",
   "alto:share-file": "files",
   "alto:install": "install",
+  "alto:store-rows": "install",
+  "alto:store-tools": "install",
   "alto:agents-start": "agents",
   "alto:agents-list": "agents",
   "alto:agents-end": "agents",
@@ -383,6 +385,11 @@ async function cloudRequest(
       // By its DID (`did`): the person's store asks Alto to add it.
       return { app: msg.did !== undefined ? await addByDid(current, msg.did, msg.pressed === true, open) : await takeBundle(current, msg.bundle, msg.pressed === true, open) };
     }
+    // Alto's own Explore alone (store-lists.ts, which has everyone's list with it: read when it is asked for).
+    case "alto:store-rows":
+      return { apps: await (await import("./store-lists")).rowsFor(current) };
+    case "alto:store-tools":
+      return { tools: await (await import("./store-lists")).toolsFor(current, msg.did) };
     case "alto:agents-start":
     case "alto:agents-list":
     case "alto:agents-end":

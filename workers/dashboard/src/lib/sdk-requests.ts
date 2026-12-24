@@ -16,6 +16,9 @@ export const SDK_REQUESTS: ReadonlySet<string> = new Set([
   "alto:files-open-in",
   "alto:open-web",
   "alto:install",
+  // The Explore app's own (apps/explore/src/shell.ts): the SDK has no call for them.
+  "alto:store-rows",
+  "alto:store-tools",
   "alto:storage",
   "alto:files-close-open-web",
   "alto:files-do",

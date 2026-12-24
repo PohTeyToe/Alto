@@ -2485,7 +2485,7 @@ export const alto = {
   },
   /**
    * With a DID, for the person's store alone (its manifest's alto.roles has "store", and they picked it in Alto's
-   * Settings): asks Alto to add the app of that did:web or did:plc. Only from the person's press. Alto reads the newest build
+   * Settings): asks Alto to add the app of that did:web or did:plc, or of a did:key that Alto's own catalog lists. Only from the person's press. Alto reads the newest build
    * from the app's own feed, asks the person, and adds it without opening it; one they have opens. Rejects with "not-store" in any other
    * app, "declined" when they say no, and "no-build" when no build can be read.
    *

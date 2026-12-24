@@ -11,32 +11,28 @@ import "../../../../apps/examples/gallery/diagram.css?scoped";
 import "../../explore/dark.css?scoped";
 import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import { useLocation, useNavigate } from "react-router";
-import apps from "virtual:store-apps";
 import { copyOf } from "../../app-moves";
 import { Explore as LandingPage, type InShell } from "../../explore/Explore";
-import type { App, Tool } from "../../explore/AppDetails";
+import type { App } from "../../explore/AppDetails";
 import { listApps, onAppsChanged, setHomeHidden, type AppSummary } from "../lib/apps";
-import { loadCatalog, loadUnpublished, storeApp, storeTools, type CatalogApp } from "../lib/catalog";
+import { loadCatalog, loadUnpublished, storeApp, type CatalogApp } from "../lib/catalog";
 import { useAccount } from "../lib/cloud";
 import { mine as added } from "../lib/brought";
 import { addedByPerson } from "../lib/first-open";
 import { standInKeys } from "../lib/public-apps";
 import { say } from "../lib/say";
 import { signIn } from "../lib/sign-in";
+import { rowsBeside, toolsOf } from "../lib/store-lists";
 import { ConfirmDialog } from "../components/HomeSheets";
 import { useOpenApp } from "../lib/use-open-app";
 import { onThemeChanged, setTheme, shellScheme } from "../lib/theme";
 
 const failed = (e: unknown) => say(e instanceof Error ? e.message : String(e), true);
 
-/** Each app's tools as they were read, by its DID, so its details open again without another read. */
-const TOOLS = new Map<string, Promise<Tool[] | null>>();
-
 /**
  * The store behind the page's list, signed in: an app's + adds it to the person's apps, right there, and says so; one that
  * is here has a tick, which opens it. Undefined for a guest, whose + goes to Home or to sign-in as on the landing page.
- * The page's own list is everyone's. What only the team sees is among it for whoever may read it, marked: the apps
- * offered to the team alone, which the catalog has for the team (../../team-apps.ts), and the ones not published yet.
+ * The page's own list is everyone's. What only the team sees is among it for whoever may read it, marked (lib/store-lists.ts).
  */
 function useStore(): InShell["store"] {
   const signedIn = useAccount().status === "signed-in";
@@ -62,15 +58,7 @@ function useStore(): InShell["store"] {
       setUnpublished([]);
     };
   }, [signedIn]);
-  const more = useMemo(() => {
-    const listed = new Set(apps.map((a) => a.did));
-    const row = ({ id, name, category = "", description, needs, publisher, icon }: CatalogApp): App => ({ name, did: id, category, description, needs, publisher, icon, team: true });
-    return [
-      ...(catalog ?? []).filter((c) => !listed.has(c.id)).map(row),
-      // One with no build uploaded, and no copy here, has nothing to add.
-      ...unpublished.map((c) => ({ ...row(c), soon: !c.latest && !copyOf(mine, c.id) })),
-    ];
-  }, [catalog, unpublished, mine]);
+  const more = useMemo(() => rowsBeside(catalog ?? [], unpublished, mine), [catalog, unpublished, mine]);
   if (!signedIn) return undefined;
   const entry = (list: CatalogApp[], did: string) => [...list, ...unpublished].find((c) => c.id === did);
   const add = async ({ did, name }: App) => {
@@ -98,10 +86,7 @@ function useStore(): InShell["store"] {
     open: ({ did }) => void launch(copyOf(mine, did)!.id),
     tools: async ({ did }) => {
       const c = entry(catalog ?? (await loadCatalog()), did);
-      if (!c) return null;
-      const read = TOOLS.get(did) ?? storeTools(c).catch(() => null);
-      TOOLS.set(did, read);
-      return read;
+      return c ? toolsOf(c) : null;
     },
   };
 }

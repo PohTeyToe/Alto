@@ -17,6 +17,7 @@ import { addAsked, askToAdd, foundIn, haveOf, type Found } from "./add-question"
 import { fromDidFeeds } from "./app-source";
 import { installBundle, listApps, onAppsChanged, type AppSource, type AppSummary, type InstalledApp } from "./apps";
 import { mine } from "./brought";
+import { loadCatalog, newestBuild } from "./catalog";
 import { appNamed } from "./did-moves";
 import { openApp } from "./files";
 import { addedByPerson } from "./first-open";
@@ -29,7 +30,7 @@ import { shownName } from "./shown-name";
 import { storeRole } from "./store-role";
 import { parseDid } from "./swbn/identity";
 import { isSigned } from "./swbn/integrity";
-import { BUNDLE_MAX_BYTES } from "./swbn/updates";
+import { BUNDLE_MAX_BYTES, type UpdateEntry } from "./swbn/updates";
 import { compareReleases } from "./swbn/release";
 import { storeChecked } from "./updates";
 
@@ -83,15 +84,22 @@ export async function takeBundle(asker: InstalledApp, bytes: unknown, pressed: b
 
 /**
  * alto.install(did), for the person's store alone (store-role.ts), on their press there: Alto reads the DID's document and its
- * feed, takes the newest build, asks (add-question.ts), and adds it without opening it. One they have, which their store may
+ * feed (a did:key's from Alto's catalog), takes the newest build, asks (add-question.ts), and adds it without opening it. One they have, which their store may
  * know (watchInstalled), opens at once. A team app the cloud refuses them is a no, and Alto says why.
  */
 export async function addByDid(asker: InstalledApp, did: unknown, pressed: boolean, open: Open): Promise<{ name: string; did: string }> {
   await mustBeStore(asker);
   if (!pressed) throw new CloudError("needs-user-gesture", "Call alto.install(did) from the person's press.");
   const id = typeof did === "string" ? parseDid(did) : undefined;
-  if (!id || id.method === "key") throw new CloudError("bad-request", "Name the app by its did:web or did:plc.");
-  const got = await fromDidFeeds(id.id, async (entry) => (servedFrom(entry.src) ? { entry, read: await readHosted(entry.src, id.id) } : undefined)).catch(() => undefined);
+  if (!id) throw new CloudError("bad-request", "Name the app by its DID.");
+  const hosted = async (entry: UpdateEntry) => (servedFrom(entry.src) ? { entry, read: await readHosted(entry.src, id.id) } : undefined);
+  // A did:key has no document to name its feed: Alto knows it only for an app its own catalog lists.
+  const listed = async () => {
+    const c = (await loadCatalog()).find((a) => a.id === id.id);
+    const build = c && (await newestBuild(c));
+    return build && hosted(build.entry);
+  };
+  const got = await (id.method === "key" ? listed() : fromDidFeeds(id.id, hosted)).catch(() => undefined);
   if (!got || got.read.did !== id.id) throw new CloudError("no-build", "Alto couldn't read an app at this DID.");
   const { entry, read } = got;
   const found: Found = { did: read.did, name: read.name ?? "An app", icon: read.icon, manifest: read.manifest };

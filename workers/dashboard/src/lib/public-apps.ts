@@ -118,6 +118,10 @@ export const isBrowseApp = (did: string | undefined): boolean => isSlot("browse"
  */
 export const mayListFiles = (did: string | undefined): boolean => isBrowseApp(did) || isSlot("files", did);
 
+/** Explore's DID: the one app Alto hands the team's rows (store-lists.ts), whether or not EXPLORE_ENTRY is set. */
+const EXPLORE_DID = "did:web:alto-os.com:apps:explore";
+export const isExploreApp = (did: string | undefined): boolean => did === EXPLORE_DID;
+
 /**
  * Explore, the app (apps/explore) that is everyone's store until they pick another (store-role.ts), for someone signed in. The
  * one switch between it and the shell's own page (pages/Explore.tsx): undefined, and that page is there for everyone. Set,
