@@ -10,7 +10,7 @@
 import { keysOf, listApps, removeApp, replaced, sameInstall, type AppSummary, type InstalledApp } from "./apps";
 import { LIVE_FILES, META, REMOVED_PREFIX, committed, done, req, store } from "./db";
 import { parseLiveWorkerId } from "./live-workers/model";
-import { movePin } from "./pinned";
+import { movePin, setPinned } from "./pinned";
 import { mayListFiles } from "./public-apps";
 import { fileName } from "./shown-name";
 import { tabMemo } from "./tab-memo";
@@ -255,7 +255,7 @@ export type Eraser = (app: AppSummary) => Promise<void>;
  * the app is told at its next launch (alto.onLiveFileRemoved), since live files
  * share the origin. A cloud live file leaves this device; the LiveWorker stays on
  * its host. `created`: the createdAt of the file the person was asked about; a new file that took its id since (an
- * app's first file takes the app's id) is not it, and stays.
+ * app's first file takes the app's id) is not it, and stays. A file that goes is pinned no more, here and below.
  */
 export async function deleteLiveFile(id: string, erase: Eraser, created?: number): Promise<void> {
   const g = await getLiveFile(id);
@@ -269,6 +269,7 @@ export async function deleteLiveFile(id: string, erase: Eraser, created?: number
   });
   await committed((await store("readwrite", LIVE_FILES)).delete(id));
   invalidateLiveFilesCache();
+  setPinned(g.id, false);
   if (g.kind === "local" && app && !last) await noteRemoved(g.app, g.id);
   notifyLiveFilesChanged();
 }
@@ -372,6 +373,7 @@ export const wentFromHere = (liveWorker: string | undefined): boolean => liveWor
 export async function deleteLiveWorkerLiveFiles(liveWorker: string, erase: Eraser): Promise<void> {
   went.add(liveWorker);
   for (const g of await listLiveFiles()) if (g.actor === liveWorker) await deleteLiveFile(g.id, erase);
+  setPinned(liveWorker, false);
   notifyLiveFilesChanged();
 }
 
