@@ -48,16 +48,16 @@ export function useSidebar(away: boolean) {
 
 /**
  * The top bar's button for the assistant, over an open app (Layout puts it at the header's end): Home's dock and the
- * corner of the other pages have it themselves. None for Alto's own chat in the shell, which has no button there.
+ * corner of the other pages have it themselves. None for Alto's own chat in the shell, which has no button there but `always`.
  */
-export function AssistantButton({ open }: { open: boolean }) {
+export function AssistantButton({ open, always }: { open: boolean; always?: boolean }) {
   const assistant = useAssistant();
-  if (!assistant) return null;
-  const name = askName(assistant);
-  const picked = pickedApp(assistant);
+  if (!assistant && !always) return null;
+  const name = assistant ? askName(assistant) : "Ask Alto";
+  const picked = assistant && pickedApp(assistant);
   return (
     <div className={floatBar}>
-      <IconButton label={name} tip={name} shortcut="mod+." className="[--icon:18px] [&_.icon-tile]:rounded-xs" aria-pressed={open} onClick={toggleChat}>
+      <IconButton label={name} tip={name} shortcut={assistant ? "mod+." : undefined} className="[--icon:18px] [&_.icon-tile]:rounded-xs" aria-pressed={open} onClick={toggleChat}>
         {picked ? <AppIcon name={picked.name} icon={picked.icon} appKey={picked.key} /> : <AltoFace size={18} />}
       </IconButton>
     </div>

@@ -313,9 +313,22 @@ function DesktopAgents({ host }: { host: string | undefined }) {
 const THIS_MAC = "this";
 const NO_HOST = "none";
 
-/** Where a menu or a dialog may lie over the app's part: a grid of points of it, less the corner the assistant's face is in. */
+/** Where a menu, a dialog or the chat may lie over the app's part: a grid of points of it. */
 const GRID = [0.04, 0.27, 0.5, 0.73, 0.96];
-const POINTS = GRID.flatMap((x) => GRID.map((y) => [x, y] as const)).filter(([x, y]) => x < 0.9 || y < 0.9);
+const POINTS = GRID.flatMap((x) => GRID.map((y) => [x, y] as const));
+
+/** The least width the part keeps beside something, and the gap to it. */
+const ROOM = 380;
+const GAP = 12;
+/** Where what `top` is in begins: the outermost box around it that isn't around the part too. */
+function leftOf(top: Element, el: Element): number {
+  let left = Infinity;
+  for (let e: Element | null = top; e && !e.contains(el); e = e.parentElement) {
+    const box = e.getBoundingClientRect();
+    if (box.width > 0) left = Math.min(left, box.left);
+  }
+  return left;
+}
 
 /** The room for Alto Desktop's own part about this Mac. The app draws over this page there, so it steps aside while something of Alto's is over it. */
 function ThisMacPlace() {
@@ -336,11 +349,14 @@ function ThisMacPlace() {
       const el = ref.current;
       if (!el) return;
       const { x, y, width, height } = el.getBoundingClientRect();
-      const clear = POINTS.every(([px, py]) => {
+      // Up to what lies over it (the chat at the right, say), or nowhere when that leaves too little.
+      let end = x + width;
+      for (const [px, py] of POINTS) {
         const top = document.elementFromPoint(x + width * px, y + height * py);
-        return !top || top === el || top.contains(el);
-      });
-      say(clear && width > 0 && height > 0 ? { x, y, width, height } : null);
+        if (top && top !== el && !top.contains(el)) end = Math.min(end, leftOf(top, el) - GAP);
+      }
+      const room = end - x;
+      say(height > 0 && (room === width ? width > 0 : room >= ROOM) ? { x, y, width: room, height } : null);
     };
     look();
     return () => {
