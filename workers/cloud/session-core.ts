@@ -113,6 +113,8 @@ const FROM_FILES = `name IN ('file.event', 'session.called')`;
 const MAX_EVENT = 256 * 1024;
 /** Where the last event relayed of an open file's event is kept (its cursor): the next one's `after`. */
 const AFTER = "after:";
+/** How many places given out a session remembers of each event of a file: a loud one never costs a quiet one its own. */
+const KEPT_PLACES = 500;
 
 type Polled = { events?: PolledEvent[]; cursor?: string; hasMore?: unknown; truncated?: unknown; nextPollMs?: unknown };
 type PolledEvent = { eventId?: unknown; timestamp?: string; data?: unknown; _meta?: unknown };
@@ -376,6 +378,8 @@ export class SessionCore {
 
   #tables() {
     this.#sql.exec(`CREATE TABLE IF NOT EXISTS lane (seq INTEGER PRIMARY KEY, name TEXT NOT NULL, alias TEXT, event TEXT, data TEXT NOT NULL, meta TEXT, at TEXT NOT NULL)`);
+    this.#sql.exec(`CREATE TABLE IF NOT EXISTS places (seq INTEGER PRIMARY KEY AUTOINCREMENT, alias TEXT NOT NULL, event TEXT NOT NULL, cursor TEXT NOT NULL, UNIQUE (alias, event, cursor))`);
+    this.#sql.exec(`CREATE INDEX IF NOT EXISTS places_newest ON places (alias, event, seq)`);
     this.#sql.exec(`CREATE TABLE IF NOT EXISTS calls (id INTEGER PRIMARY KEY, at INTEGER NOT NULL, file TEXT NOT NULL, tool TEXT NOT NULL, by_name TEXT NOT NULL, by_grant TEXT NOT NULL, ok INTEGER NOT NULL, ms INTEGER NOT NULL, detail TEXT NOT NULL)`);
   }
 
@@ -552,7 +556,7 @@ export class SessionCore {
     this.#kv.put(`file:${file.alias}`, file);
     // Who opened it: an agent by its name, or the person (by their handle, when the caller knows it).
     const by = file.by !== undefined ? { kind: "agent", name: file.by } : { kind: "person", ...(handle ? { name: handle } : {}) };
-    this.#publish("session.file.opened", { file: file.alias, name: file.name, app: file.app, role: file.role, aud: file.aud, by });
+    this.#publish("session.file.opened", { file: file.alias, id: fileId(file), name: file.name, app: file.app, role: file.role, aud: file.aud, by });
     this.#listChanged();
     this.#keep();
     this.#place.log("session-file-opened", { tools: tools.length, events: events.length });
@@ -596,6 +600,7 @@ export class SessionCore {
     this.#stopReading(`${alias}\n`);
     if (f.kind) for (const e of f.events) this.#polling.delete(`${alias}\n${e.name}`);
     for (const prefix of ["cursor:", AFTER]) for (const [k] of this.#kv.list({ prefix: `${prefix}${alias}\n` })) this.#kv.delete(k);
+    this.#sql.exec(`DELETE FROM places WHERE alias = ?`, alias);
     this.#publish("session.file.closed", { file: alias });
     this.#listChanged();
     return true;
@@ -780,6 +785,7 @@ export class SessionCore {
       this.#kv.delete(`file:${f.alias}`);
     }
     for (const prefix of ["cursor:", AFTER]) for (const [k] of this.#kv.list({ prefix })) this.#kv.delete(k);
+    this.#sql.exec(`DELETE FROM places`);
     this.#polling.clear();
     this.#stopReading();
     for (const g of this.#agents().revokeUser(m.owner)) this.#gone(g.id);
@@ -973,21 +979,32 @@ export class SessionCore {
   #fileEvent(f: OpenFile, event: string, data: unknown, meta: Record<string, unknown>, cursor?: string) {
     const at = `${AFTER}${f.alias}\n${event}`;
     const after = this.#kv.get<string>(at);
-    if (cursor !== undefined) this.#kv.put(at, cursor);
+    if (cursor !== undefined) {
+      this.#kv.put(at, cursor);
+      this.#given(f, event, cursor);
+    }
     const e = passedOn(f, event, data, meta, { ...(cursor !== undefined && { cursor }), ...(after !== undefined && { after }) });
     if (e.tooLarge) this.#place.log("session-event-too-big", {});
     this.#publish("file.event", e.data, { alias: f.alias, event, meta: e._meta });
   }
 
+  /** Notes a place given out for this opening of a file: only from one of these is it read again (#readAgain). */
+  #given(f: OpenFile, event: string, cursor: string) {
+    this.#sql.exec(`INSERT OR IGNORE INTO places (alias, event, cursor) VALUES (?, ?, ?)`, f.alias, event, cursor);
+    this.#sql.exec(`DELETE FROM places WHERE alias = ? AND event = ? AND seq <= (SELECT seq FROM places WHERE alias = ? AND event = ? ORDER BY seq DESC LIMIT 1 OFFSET ${KEPT_PLACES})`, f.alias, event, f.alias, event);
+  }
+
   /**
    * An open file's events after `cursor`, one of theirs (alto/source), asked of the file itself: for whoever follows the
-   * session and finds one missing. They come as the lane has them, with the eventId they have there.
+   * session and finds one missing. They come as the lane has them, with the eventId they have there. Only from a place
+   * the session gave out since it opened the file: what came before that, or while it was closed, was never its to give.
    */
   async #readAgain(args: Record<string, unknown>, cursor: unknown, max: number) {
     const f = this.#files().find((x) => fileId(x) === args.id);
     const event = String(args.event ?? "");
     if (!f || !f.events.some((e) => e.name === event)) throw new RpcError(-32602, "No such event of an open file.");
     if (typeof cursor !== "string") throw new RpcError(-32602, "Send cursor: the last one you have of this event.");
+    if (!this.#sql.exec(`SELECT 1 FROM places WHERE alias = ? AND event = ? AND cursor = ?`, f.alias, event, cursor).toArray().length) return { events: [], cursor, truncated: true, hasMore: false };
     const params = { name: event, cursor, maxEvents: max };
     const r = (await (f.kind ? this.#connRpc(f, "events/poll", params) : this.#rpc(f, "events/poll", params))) as Polled;
     if (this.#file(f.alias)?.at !== f.at) throw new RpcError(-32602, "That file was closed.");
@@ -996,13 +1013,14 @@ export class SessionCore {
       events: (r.events ?? []).map((e) => {
         const at = placeOf(e);
         const { data, _meta } = passedOn(f, event, e.data, ownMeta(e), { ...(at !== undefined && { cursor: at }), after });
-        after = at ?? after;
+        if (at !== undefined) this.#given(f, event, (after = at));
         const row = this.#sql.exec(`SELECT seq, at FROM lane WHERE alias = ? AND event = ? AND json_extract(meta, '$."alto/source".cursor') = ?`, f.alias, event, at ?? null).toArray()[0] as { seq: number; at: string } | undefined;
         return { eventId: row ? `${this.#meta()!.id}.${row.seq}` : `${this.#meta()!.id}/${fileId(f)}/${event}/${after}`, name: "file.event", timestamp: row?.at ?? e.timestamp ?? new Date().toISOString(), data, _meta };
       }),
-      cursor: typeof r.cursor === "string" ? r.cursor : after,
+      cursor: after,
       truncated: r.truncated === true,
-      hasMore: r.hasMore === true,
+      // A server whose events name no place can't be read on from here: never the same page again.
+      hasMore: r.hasMore === true && after !== cursor,
     };
   }
 
@@ -1179,8 +1197,7 @@ export class SessionCore {
 
   /** The file no longer has all since `cursor`: what comes next names one nobody was given, so it is asked for (#readAgain). */
   #broken(f: OpenFile, event: string, cursor: string) {
-    const at = `${AFTER}${f.alias}\n${event}`;
-    if (this.#kv.get<string>(at) !== undefined) this.#kv.put(at, `?${cursor}`);
+    this.#kv.put(`${AFTER}${f.alias}\n${event}`, `?${cursor}`);
   }
 
   /** When the alarm comes next while files are open: KEEP_MS, or sooner when a connection asked to be polled sooner. */
