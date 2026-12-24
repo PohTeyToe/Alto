@@ -31,6 +31,14 @@ export interface SessionFile {
   events: string[];
 }
 
+/** A CLI's sign-in on a personal host, as a session there keeps it: the name the person gave it, its computer, since when. */
+export interface SessionLogin {
+  id: string;
+  agent: string;
+  device?: string;
+  at?: number;
+}
+
 export interface SessionAgent {
   id: string;
   name: string;
@@ -39,6 +47,8 @@ export interface SessionAgent {
   at: number;
   used?: number;
   connected: boolean;
+  /** On a personal host: the sign-in it connected with, also once that lapsed. */
+  login?: SessionLogin;
 }
 
 export interface AgentSessionView {
@@ -66,6 +76,8 @@ export interface AgentSessionView {
   pinned?: number;
   files: SessionFile[];
   agents: SessionAgent[];
+  /** On a personal host: the CLI sign-ins that may use this session. Absent from one that keeps no such list. */
+  logins?: SessionLogin[];
 }
 
 /** One relayed call, in the session's log. */
@@ -175,6 +187,8 @@ export const renameSession = async (where: Where, id: string, name: string) => (
 export const setPinned = async (id: string, pinned: boolean) => (await call<{ session: AgentSessionView }>(undefined, `/${id}`, { method: "PATCH", body: { pinned } })).session;
 export const setAgentsOpen = async (where: Where, id: string, agentsOpen: boolean) => (await call<{ session: AgentSessionView }>(where, `/${id}`, { method: "PATCH", body: { agentsOpen } })).session;
 export const disconnectAgent = async (where: Where, id: string, grant: string) => (await call<{ session: AgentSessionView }>(where, `/${id}/agents/${encodeURIComponent(grant)}`, { method: "DELETE" })).session;
+/** Lets a CLI's sign-in on a personal host use this session, or takes that back: its agents there are disconnected. */
+export const setSessionLogin = async (where: string, id: string, login: string, on: boolean) => (await call<{ session: AgentSessionView }>(where, `/${id}/logins/${encodeURIComponent(login)}`, { method: on ? "PUT" : "DELETE" })).session;
 
 /** A session on an Agentbase host, as the host's object keeps it (workers/cloud/agentbase.ts HostSession). */
 export interface HostSessionView {

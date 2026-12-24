@@ -10,7 +10,7 @@ import { Link, useLocation, useNavigate, useParams, useSearchParams } from "reac
 import { AppIcon } from "../components/AppIcon";
 import { Button, IconButton, ghostButton } from "../components/Button";
 import { Icon } from "../components/Icon";
-import { Menu, MenuItem } from "../components/Menu";
+import { Menu, MenuItem, MenuWords } from "../components/Menu";
 import { Tabs } from "../components/Tabs";
 import { listApps, onAppsChanged, type AppSummary } from "../lib/apps";
 import { dropCloudTreeCache, isUnread, ownCloudTree, UNREAD_WORDS, useAccount, WHOLE } from "../lib/cloud";
@@ -19,6 +19,8 @@ import { altoDesktop } from "../lib/alto-desktop";
 import { purgeAt } from "../lib/live-workers/model";
 import { signIn } from "../lib/sign-in";
 import type { HostFile } from "../lib/live-workers/hosts";
+import type { HostLogin } from "../lib/live-workers/host-client";
+import { hostLogins } from "../lib/live-workers/saved-hosts";
 import { addWithKey, addWithSignIn, hostConnections, loadCloudConnections, probeConnection } from "../lib/connections-account";
 import {
   SESSION_APP,
@@ -49,7 +51,9 @@ import {
   getSession,
   listSessions,
   openInSession,
+  setSessionLogin,
   type AgentSessionView,
+  type SessionLogin,
   type Where,
 } from "../lib/agent-sessions";
 import { pin } from "../lib/file-agents";
@@ -550,7 +554,7 @@ function SessionPage({ id, where }: { id: string; where: Where }) {
         ) : (
           <ul className={agentsRows}>
             {s.files.map((f) => (
-              <OpenRow key={f.alias} f={f} app={apps.get(f.app)} ended={ended} onClose={() => act(() => closeInSession(where, id, f.alias))} onSwitch={(sw) => act(() => setSwitches(where, id, f.alias, sw))} />
+              <OpenRow key={f.alias} f={f} app={apps.get(f.app)} ended={ended} everywhere={!!where && f.kind === "connection"} onClose={() => act(() => closeInSession(where, id, f.alias))} onSwitch={(sw) => act(() => setSwitches(where, id, f.alias, sw))} />
             ))}
           </ul>
         )}
@@ -704,6 +708,7 @@ function SessionPage({ id, where }: { id: string; where: Where }) {
           )}
         </Tabs>
       )}
+      {!ended && where && s.logins && <SessionLogins where={where} s={s} logins={s.logins} act={act} />}
       {!ended && !onHost && (
         <section className={agentsBlock} aria-labelledby="connect">
           <h2 id="connect">Connect</h2>
@@ -731,9 +736,9 @@ function SessionPage({ id, where }: { id: string; where: Where }) {
                 <li key={a.id} className={agentsItem}>
                   <div className={agentsItemMain}>
                     <span className={a.connected ? `${agentsDot} on [&.agents-dot]:bg-[#22a06b]` : agentsDot} aria-label={a.connected ? "Connected" : "Not connected"} />
-                    <span className={agentsItemName}>{a.name}</span>
+                    <span className={agentsItemName}>{a.login?.agent ?? a.name}</span>
                     <span className={agentsItemMeta}>
-                      {a.device ? `${a.device} · ` : ""}
+                      {a.login ? `${loginOf(a.login)} · ` : a.device ? `${a.device} · ` : ""}
                       {a.connected ? "Connected now" : a.used ? `Last seen ${when(a.used)}` : `Allowed ${when(a.at)}`}
                     </span>
                     <button className={`${ghostButton} ${agentsItemAction}`} onClick={() => act(() => disconnectAgent(where, id, a.id))}>
@@ -748,6 +753,80 @@ function SessionPage({ id, where }: { id: string; where: Where }) {
       )}
       {!traced && logBlock}
     </>
+  );
+}
+
+/** Which sign-in it is, beside its name: its computer, and since when. */
+const loginOf = (l: SessionLogin) => [l.device, l.at && `signed in ${when(l.at)}`].filter(Boolean).join(" · ");
+
+/** The CLI sign-ins that may use a session on a personal host, by the names the person gave them, and who else may. */
+function SessionLogins({ where, s, logins, act }: { where: string; s: AgentSessionView; logins: SessionLogin[]; act: (f: () => Promise<AgentSessionView>) => Promise<void> }) {
+  const [adding, setAdding] = useState(false);
+  const button = useRef<HTMLButtonElement>(null);
+  /** The host's sign-ins for agent sessions. */
+  const [all, setAll] = useState<HostLogin[]>();
+  const [error, setError] = useState<string>();
+  useEffect(() => {
+    let dead = false;
+    setError(undefined);
+    void hostLogins(where).then(
+      (ls) => !dead && setAll(ls.filter((l) => l.scopes?.includes("sessions:use"))),
+      (e: Error) => !dead && setError(e.message),
+    );
+    return () => void (dead = true);
+  }, [where, adding]);
+  const others = all?.filter((l) => !logins.some((x) => x.id === l.id)) ?? [];
+  const remove = (l: SessionLogin) => {
+    if (confirm(`Take ${l.agent} off "${s.name}"? Its agents here are disconnected.`)) void act(() => setSessionLogin(where, s.id, l.id, false));
+  };
+  return (
+    <section className={agentsBlock} aria-labelledby="logins">
+      <div className="agents-block-head flex items-center justify-between gap-2 [&.agents-block-head]:[&_h2]:m-0">
+        <h2 id="logins">Who can use it</h2>
+        <div className="agents-block-actions flex gap-0.5 [&_button.ghost]:gap-1 [&_button.ghost]:text-ui">
+          <button ref={button} className={ghostButton} aria-haspopup="menu" aria-expanded={adding} onClick={() => setAdding(!adding)}>
+            <Icon name="add-01" size={14} /> Sign-in
+          </button>
+        </div>
+        {adding && (
+          <Menu label="Add a sign-in" anchor={button.current} align="end" onClose={() => setAdding(false)}>
+            {others.map((l) => (
+              <MenuItem key={l.id} onClick={() => (setAdding(false), void act(() => setSessionLogin(where, s.id, l.id, true)))}>
+                {l.agent} · {loginOf(l)}
+              </MenuItem>
+            ))}
+            {others.length === 0 && (
+              <MenuWords>{all ? `No other sign-in on ${where}. Sign in on the agent's computer first: alto session login --host ${where}` : "Loading…"}</MenuWords>
+            )}
+          </Menu>
+        )}
+      </div>
+      <p className={agentsEmpty}>
+        These sign-ins on {where} can connect agents to this session, and open and close connections in it.
+      </p>
+      {error && <p className={agentsError} role="alert">{error}</p>}
+      {logins.length > 0 && (
+        <ul className={agentsRows}>
+          {logins.map((l) => {
+            const now = all?.find((x) => x.id === l.id);
+            return (
+              <li key={l.id} className={agentsItem}>
+                <div className={agentsItemMain}>
+                  <span className={agentsItemName}>{l.agent}</span>
+                  <span className={agentsItemMeta}>
+                    {loginOf({ ...l, at: l.at ?? now?.at })}
+                    {all && !now && " · expired, its agents stay connected"}
+                  </span>
+                  <button className={`${ghostButton} ${agentsItemAction}`} aria-label={`Remove ${l.agent}`} onClick={() => remove(l)}>
+                    Remove
+                  </button>
+                </div>
+              </li>
+            );
+          })}
+        </ul>
+      )}
+    </section>
   );
 }
 
@@ -933,7 +1012,8 @@ const hostOf = (u: string) => {
 };
 
 /** An open file or connection: its app, role, who opened it, its tools (switches behind the chevron) and Close. */
-function OpenRow({ f, app, ended, onClose, onSwitch }: { f: SessionFile; app?: AppSummary; ended: boolean; onClose: () => void; onSwitch: (sw: { readOnly?: boolean; off?: string[]; refresh?: true }) => void }) {
+/** `everywhere`: a connection on a personal host, whose limits are its own, in every session. */
+function OpenRow({ f, app, ended, everywhere, onClose, onSwitch }: { f: SessionFile; app?: AppSummary; ended: boolean; everywhere: boolean; onClose: () => void; onSwitch: (sw: { readOnly?: boolean; off?: string[]; refresh?: true }) => void }) {
   const [tools, setTools] = useState(false);
   // As the session relays them (workers/cloud/session-core.ts visible).
   const reads = f.readOnly || f.viewing === true;
@@ -968,6 +1048,7 @@ function OpenRow({ f, app, ended, onClose, onSwitch }: { f: SessionFile; app?: A
               Read tools again
             </button>
           </p>
+          {everywhere && <p className={agentsEmpty}>Applies to this connection in every session.</p>}
           <label>
             <input type="checkbox" checked={reads} disabled={f.viewing} onChange={(e) => onSwitch({ readOnly: e.target.checked })} /> Read-only tools only
             {f.viewing && <span className="agents-tool-writes text-muted-foreground text-[length:11px]">opened to view</span>}
