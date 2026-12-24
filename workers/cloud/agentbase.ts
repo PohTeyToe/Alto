@@ -34,7 +34,9 @@
 //
 // The socket carries JSON { t, … }. From the host: hello { version, platform, providers, folders, sessions, confirms?, devices? },
 // session.state { id, state, conversation?, error? }, and the ping `{"t":"ping"}`, which the runtime answers
-// `{"t":"pong"}` without waking the object. To the host: session.start { id, provider, folder?, prompt?,
+// `{"t":"pong"}` without waking the object; and session.turn { id, turn, at, status }, a turn its agent ended, which the
+// file that started the session hears (AgentSession.turnEnded), answered turn.ack { id, turn } once that file's runner has
+// it, or nobody is to: until then the host says it again on each connect. To the host: session.start { id, provider, folder?, prompt?,
 // signature? } and session.stop { id }. The signature is the person's device's, over the rest of the start (the
 // dashboard's device-key.ts): it goes on as it came, and the host alone checks it, against the devices trusted there
 // (hello's `devices`, their codes; none from a host that takes unsigned starts). A start or stop waits in `pending`
@@ -55,7 +57,7 @@ import { FILE_TOKEN_TYPE, signPlatformJwt } from "./token";
 import { OAUTH } from "./oauth";
 import { SESSION_APP, startAsSent } from "./agent-sessions";
 import { DISCORD_REQUIRED } from "./discord";
-import { AGENTBASE_CLIENT, type SessionCore } from "./session-core";
+import { AGENTBASE_CLIENT, type SessionCore, type Turn } from "./session-core";
 import type { Role } from "../dashboard/src/lib/live-workers/model";
 import { UNCONFIRMED_OWNER } from "./auth";
 import type { MembershipNow } from "./oauth-routes";
@@ -87,6 +89,7 @@ const SIGNATURE_MAX = 4096;
 const TOKEN_LIFE_MS = 30 * 24 * 60 * 60_000;
 
 export type HostState = "starting" | "working" | "idle" | "stopped" | "ended" | "error";
+const TURN_STATUS: readonly Turn["status"][] = ["completed", "failed", "interrupted"];
 const STATES: readonly HostState[] = ["starting", "working", "idle", "stopped", "ended", "error"];
 export interface HostSession {
   id: string;
@@ -331,10 +334,37 @@ export class AgentbaseHost extends DurableObject<Env> {
       return;
     }
     if (m.t === "session.state" && this.#state(m)) this.#changed();
+    if (m.t === "session.turn") {
+      // One session's turns in the order they ended, each answered before the next.
+      const id = String(m.id);
+      const turn = (this.#turns.get(id) ?? Promise.resolve()).then(() => this.#turn(ws, m));
+      this.#turns.set(id, turn);
+      this.ctx.waitUntil(turn.then(() => void (this.#turns.get(id) === turn && this.#turns.delete(id))));
+    }
   }
 
   webSocketClose() {}
   webSocketError() {}
+
+  /** Each session's turns being told now. */
+  #turns = new Map<string, Promise<void>>();
+
+  /** A turn a session's agent ended, told to the file that started it. One that couldn't be is logged, and comes again on the host's next connect. */
+  async #turn(ws: WebSocket, m: Record<string, unknown>): Promise<void> {
+    const id = str(m.id, 64);
+    const turn = str(m.turn, 64);
+    const status = TURN_STATUS.find((s) => s === m.status);
+    if (!id || !turn || !status || typeof m.at !== "number" || !Number.isFinite(m.at)) return;
+    const owner = this.#host()?.owner;
+    // The time is the computer's own; never one to come.
+    const event: Turn = { turn, at: Math.min(m.at, Date.now()), status };
+    try {
+      if (owner && this.#sessions()[id]) await twice(() => this.ctx.exports.AgentSession.getByName(id).turnEnded(owner, event));
+      this.#send(ws, { t: "turn.ack", id, turn });
+    } catch (e) {
+      log("session-turn-failed", { error: errorKind(e) });
+    }
+  }
 
   /** Keeps a session's state as its host said it. True when its watchers may hear now (an end: once Alto ended it). */
   #state(m: Record<string, unknown>): boolean {

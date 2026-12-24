@@ -11,6 +11,9 @@ Versions below 0.0.1 (0.0.50 and down) were published as `@assistant-ui/appos`, 
 - For every app, whatever version it is built with: when a server's or a LiveWorker's `fetch()` is redirected to another
   origin, only headers that can't carry a key go along (`accept`, `content-type`, `range` and the like; the README says
   which). Before, a key in a header Alto didn't know by name (`x-auth-token`, `apikey`) went to the other origin too.
+- A LiveWorker class's `onTurnEnded({ session, turn, at, status })` runs each time the agent of a session this file started
+  ends a turn: `status` is `"completed"`, `"failed"` or `"interrupted"`. Nothing the agent said comes along, and the same
+  `turn` may come twice. It works in every app, whatever version it is built with.
 
 ## 0.0.7
 

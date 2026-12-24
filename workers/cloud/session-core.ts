@@ -90,7 +90,16 @@ export interface SessionPlace {
      * can't take it yet: nothing is told.
      */
     ended?(f: OpenFile, session: { id: string; owner: string }): Promise<void>;
+    /** Tells the file that started the session that its agent ended a turn (Cloud: its app's onTurnEnded). */
+    turnEnded?(f: OpenFile, session: { id: string; owner: string }, turn: Turn): Promise<void>;
   };
+}
+
+/** A turn an agent ended: its id, when, and how ("completed" isn't that the task is done). */
+export interface Turn {
+  turn: string;
+  at: number;
+  status: "completed" | "failed" | "interrupted";
 }
 
 /** The files' events and the relayed calls the lane keeps, as statewire keeps per event, and their size in all. */
@@ -738,6 +747,18 @@ export class SessionCore {
     const told = ended ? await Promise.allSettled(open.map((f) => ended(f, { id: m.id, owner: m.owner }))) : [];
     this.#place.log("session-ended", { files: open.length, told: told.filter((t) => t.status === "fulfilled").length });
     return true;
+  }
+
+  /**
+   * Its agent ended a turn: told to the file that started the session (startedBy) while it is open here, and to no other,
+   * as it says when the person's agent works. Nothing of what was said goes along.
+   */
+  async turnEnded(user: string, turn: Turn): Promise<void> {
+    const m = this.#live();
+    if (!m || m.owner !== user || !m.startedBy) return;
+    const { app, lw } = m.startedBy;
+    const f = this.#files().find((x) => !x.kind && x.app === app && x.lw === lw);
+    if (f) await this.#place.files?.turnEnded?.(f, { id: m.id, owner: m.owner }, turn);
   }
 
   /** Whose ended session this is, and since when it is in Trash; undefined while it goes on, or when there is none. */

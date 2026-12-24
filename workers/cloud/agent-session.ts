@@ -24,7 +24,7 @@ import { log, type Call, type Env } from "./worker";
 import { errorKind } from "./agentbase";
 import { fileToOpen } from "./agent-sessions-routes";
 import { SESSION_APP, sessionIdIn } from "./agent-sessions";
-import { SessionCore, UpstreamError, type OpenFile, type SessionCaller, type SessionPlace, type SwitchesInput } from "./session-core";
+import { SessionCore, UpstreamError, type OpenFile, type SessionCaller, type SessionPlace, type SwitchesInput, type Turn } from "./session-core";
 
 export type { CallRow, OpenFile } from "./session-core";
 
@@ -61,6 +61,7 @@ export class AgentSession extends DurableObject<Env> {
         available: (owner, max) => available(exports, owner, max),
         toOpen: (path, role, owner, origin) => fileToOpen({ path, role }, owner, origin, exports),
         ended: (f, session) => ended(exports, f, session.id),
+        turnEnded: (f, session, turn) => turnEnded(exports, f, session.id, turn),
       },
     };
     this.#core = new SessionCore(place);
@@ -101,6 +102,11 @@ export class AgentSession extends DurableObject<Env> {
   disconnect(user: string, grant: string) {
     return this.#core.disconnect(user, grant);
   }
+  /** Its agent ended a turn, as its host says (agentbase.ts). */
+  turnEnded(user: string, turn: Turn): Promise<void> {
+    return this.#core.turnEnded(user, turn);
+  }
+
   /** Ends the session, whoever ends it, and moves it to its person's Trash. Again on an ended one: false, and nothing changes. */
   end(user: string): Promise<boolean> {
     return this.#inTurn(async () => {
@@ -247,6 +253,13 @@ async function ended(exports: any, f: OpenFile, id: string): Promise<void> {
   const ref = parseLiveWorkerId(f.lw);
   if (!ref || ref.host !== "cloud") return;
   await appRunner(exports, keptDid(f.app), { className: ref.name, name: ref.key }).sessionEnded(await idFor(f, id));
+}
+
+/** Tells the file that started session `id` that its agent ended a turn (AppRunner.turnEnded: the app's onTurnEnded). */
+async function turnEnded(exports: any, f: OpenFile, id: string, turn: Turn): Promise<void> {
+  const ref = parseLiveWorkerId(f.lw);
+  if (!ref || ref.host !== "cloud") return;
+  await appRunner(exports, keptDid(f.app), { className: ref.name, name: ref.key }).turnEnded({ session: await idFor(f, id), turn: turn.turn, at: turn.at, status: turn.status });
 }
 
 /** The id `f`'s app knows session `id` by. */

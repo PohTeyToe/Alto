@@ -203,8 +203,8 @@ export const LIMITS = {
   membersPerLiveWorker: 100,
   /** Access events waiting for an app that doesn't take them (oldest dropped). */
   accessQueue: 200,
-  /** Agent sessions' ends waiting for an app that doesn't take them yet (oldest dropped). */
-  sessionEndedQueue: 50,
+  /** Agent sessions' ends waiting for an app that doesn't take them yet, and as many turns' ends (oldest dropped). */
+  sessionEventQueue: 50,
   /** Webhook deliveries per LiveWorker per minute. */
   webhooksPerMinute: 120,
   /** Requests from the open web to one LiveWorker its owner opened. */

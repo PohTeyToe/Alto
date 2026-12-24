@@ -711,9 +711,9 @@ export class AppRunner extends DurableObject<Env> {
       }
     }
 
-    // What changed in who may come in, and the agent sessions that ended, reach the app before this request does.
+    // What changed in who may come in, and what agent sessions told the file, reach the app before this request does.
     await this.#deliverAccess();
-    await this.#deliverSessionEnds();
+    await this.#deliverSessionEvents();
     const me = await this.#idOf(user);
     const via = agent ? agent.via : call.session ? "mcp" : call.from ? "file" : call.via;
     if (request.method !== "GET" && request.method !== "HEAD") await this.#measure();
@@ -2653,31 +2653,59 @@ export class AppRunner extends DurableObject<Env> {
    * onSessionEnded({ session, at }) runs now, or before the next request reaches it, as onAccess does.
    */
   async sessionEnded(session: string): Promise<void> {
-    // No file here (never made, or purged): nothing to tell, and nothing is written.
-    if (!SESSION_ID.test(session) || !this.#meta()) return;
-    const queue = (this.#kv.get<SessionEndedEvent[]>("session-ended-queue") ?? []).filter((e) => e.session !== session);
-    this.#kv.put("session-ended-queue", [...queue, { session, at: Date.now() }].slice(-LIMITS.sessionEndedQueue));
-    await this.#deliverSessionEnds();
+    await this.#tell("session-ended", { session, at: Date.now() });
   }
 
-  /** Delivers queued session ends to the app's onSessionEnded, oldest first; one it throws on stays queued. */
-  async #deliverSessionEnds() {
-    const queue = this.#kv.get<SessionEndedEvent[]>("session-ended-queue");
+  /**
+   * An agent of a session this file started ended a turn (agent-session.ts): the app's onTurnEnded({ session, turn, at,
+   * status }) runs, as onSessionEnded does. The same turn again, while it waits here, is one.
+   */
+  async turnEnded(event: TurnEndedEvent): Promise<void> {
+    await this.#tell("turn-ended", event);
+  }
+
+  async #tell(kind: SessionEventKind, event: SessionEvent) {
+    // No file here (never made, or purged): nothing to tell, and nothing is written.
+    if (!SESSION_ID.test(event.session) || !this.#meta()) return;
+    const queue = (this.#kv.get<SessionEvent[]>(`${kind}-queue`) ?? []).filter((e) => eventKey(e) !== eventKey(event));
+    this.#kv.put(`${kind}-queue`, [...queue, event].slice(-LIMITS.sessionEventQueue));
+    await this.#deliverSessionEvents();
+  }
+
+  /** Delivers what agent sessions told the file, turns that ended before sessions that did. */
+  async #deliverSessionEvents() {
+    await this.#deliverSessionQueue("turn-ended", (facet, e) => facet.__altoTurnEnded(e));
+    await this.#deliverSessionQueue("session-ended", (facet, e) => facet.__altoSessionEnded(e));
+  }
+
+  /** The events with the app's handler now: another delivery that runs meanwhile leaves them to it. */
+  #telling = new Set<string>();
+
+  /** Delivers one queue to the app's handler, oldest first; what it throws on stays queued. */
+  async #deliverSessionQueue(kind: SessionEventKind, deliver: (facet: FacetStub, e: SessionEvent) => Promise<unknown>) {
+    const queue = this.#kv.get<SessionEvent[]>(`${kind}-queue`);
     if (!queue?.length) return;
     const meta = this.#deliverable();
     if (!meta) return;
-    const sent = new Set<string>();
+    const sent: SessionEvent[] = [];
     try {
       for (const e of queue) {
-        await this.#withFacet((facet) => facet.__altoSessionEnded(e));
-        sent.add(e.session);
+        const key = eventKey(e);
+        if (this.#telling.has(key)) continue;
+        this.#telling.add(key);
+        try {
+          await this.#withFacet((facet) => deliver(facet, e));
+        } finally {
+          this.#telling.delete(key);
+        }
+        sent.push(e);
       }
     } catch (err) {
       if (err instanceof UpgradeFailed) throw err;
-      log("session-ended-error", { app: meta.app, message: err instanceof Error ? err.message : String(err) });
+      log(`${kind}-error`, { app: meta.app, message: err instanceof Error ? err.message : String(err) });
     } finally {
-      const now = this.#kv.get<SessionEndedEvent[]>("session-ended-queue") ?? [];
-      if (sent.size) this.#kv.put("session-ended-queue", now.filter((e) => !sent.has(e.session)));
+      const now = this.#kv.get<SessionEvent[]>(`${kind}-queue`) ?? [];
+      if (sent.length) this.#kv.put(`${kind}-queue`, now.filter((e) => !sent.some((x) => eventKey(x) === eventKey(e))));
     }
   }
 
@@ -3513,9 +3541,9 @@ export class AppRunner extends DurableObject<Env> {
     const body = write ? await this.#streamIn(request, limit) : null;
     if (body === "over") return tooBig();
     if (write) await this.#changesFirst();
-    // What changed in who may come in, and the agent sessions that ended, reach the app before this request does.
+    // What changed in who may come in, and what agent sessions told the file, reach the app before this request does.
     await this.#deliverAccess();
-    await this.#deliverSessionEnds();
+    await this.#deliverSessionEvents();
     const url = new URL(request.url);
     url.pathname = call.target.path;
     const headers = appHeaders(request.headers, { authorization: true });
@@ -3812,3 +3840,12 @@ interface SessionEndedEvent {
   session: string;
   at: number;
 }
+/** What an app's onTurnEnded gets: the session it started, the turn (an id of its own), when it ended, and how. */
+export interface TurnEndedEvent extends SessionEndedEvent {
+  turn: string;
+  status: "completed" | "failed" | "interrupted";
+}
+type SessionEvent = SessionEndedEvent | TurnEndedEvent;
+type SessionEventKind = "session-ended" | "turn-ended";
+/** The same one, told again: a session ends once, and a turn has its own id. */
+const eventKey = (e: SessionEvent) => ("turn" in e ? `${e.session} ${e.turn}` : e.session);

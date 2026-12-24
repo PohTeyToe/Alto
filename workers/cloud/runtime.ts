@@ -26,6 +26,7 @@ export const RESERVED_METHODS = [
   "onWebhook",
   "onAccess",
   "onSessionEnded",
+  "onTurnEnded",
   "onMcp",
 ];
 
@@ -1230,6 +1231,13 @@ function wrap(Base, name) {
       if (this.#unattached()) return UNATTACHED_ANSWER;
       const app = this.#app;
       if (typeof app.onSessionEnded === "function") await run({ user: undefined, roles: [], sessionEnded: true }, () => app.onSessionEnded(event));
+      return true;
+    }
+    /** An agent of a session this file started ended a turn ({ session, turn, at, status }): the app's onTurnEnded(event) runs, as onSessionEnded does. */
+    async __altoTurnEnded(event) {
+      if (this.#unattached()) return UNATTACHED_ANSWER;
+      const app = this.#app;
+      if (typeof app.onTurnEnded === "function") await run({ user: undefined, roles: [], sessionEnded: true }, () => app.onTurnEnded(event));
       return true;
     }
     /**
