@@ -294,7 +294,8 @@ function openFile(o: FilesOptions) {
     });
     const platform = boxPlatform({
       profiles: () => people,
-      members: () => people.map(({ id, role }) => ({ id, role })),
+      // As the cloud's platformMembers: members and roles leave the owner out, and this host has nobody else.
+      members: () => ({ owner: owner.id, members: [], roles: {} }),
       sealKey: () => readFileSync(sealPath, "utf8"),
       blobPut: (key: unknown, bytes: Uint8Array, options?: { type?: unknown; append?: unknown }) => blobWrite(blobs.put(key, bytes, options)),
       blobHead: (key: unknown) => blobs.head(key),
