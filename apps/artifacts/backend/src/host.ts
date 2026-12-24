@@ -31,13 +31,16 @@ import { cleanTitle, htmlProblem, KINDS, MAX_CHARS, MAX_TITLE, titleProblem, typ
 
 /** The artifact as the page lists it. `at`: when it was last written. `version`: names this text of its HTML, and no other. */
 export type Artifact = { title: string; kind: Kind; at: number; version: string };
-export type State = { artifact: Artifact | null };
+/** `unfiled`: the artifact was given another title since the file was last named, so its owner's page has yet to name the file so. */
+export type State = { artifact: Artifact | null; unfiled: boolean };
 export type Commands = {
   /** What an empty file holds from now on. One already made answers as made. */
   make(title: string, kind: Kind, html: string): { version: string };
   /** `version`: the one `html` was changed from. Refused as `stale` when the artifact has another. */
   write(html: string, version: string): { version: string };
   rename(title: string): { title: string };
+  /** The file has this title as its name now. */
+  filed(title: string): void;
 };
 /** The artifact's HTML at a version: what the page asks for, and what an agent is given. */
 export type Page = { html: string; version: string };
@@ -53,6 +56,8 @@ export class Store {
   constructor(sql: Sql) {
     this.#sql = sql;
     sql(`CREATE TABLE IF NOT EXISTS artifact (one INTEGER PRIMARY KEY CHECK (one = 1), title TEXT NOT NULL, kind TEXT NOT NULL, html TEXT NOT NULL, version TEXT NOT NULL, at INTEGER NOT NULL)`);
+    // A row while the file's name is behind the title (State.unfiled).
+    sql(`CREATE TABLE IF NOT EXISTS unfiled (one INTEGER PRIMARY KEY CHECK (one = 1))`);
     this.given = new GivenTexts(sql, "html");
   }
 
@@ -77,8 +82,17 @@ export class Store {
     this.#sql(`UPDATE artifact SET html = ?, version = ?, at = ?`, html, version, at);
   }
 
-  rename(title: string) {
+  /** `filed`: the file was named so first. */
+  rename(title: string, filed: boolean) {
     this.#sql(`UPDATE artifact SET title = ?`, title);
+    this.file(filed);
+  }
+
+  file(filed: boolean) {
+    this.#sql(filed ? `DELETE FROM unfiled` : `INSERT OR IGNORE INTO unfiled (one) VALUES (1)`);
+  }
+  unfiled(): boolean {
+    return this.#sql(`SELECT one FROM unfiled`).length > 0;
   }
 }
 
@@ -130,7 +144,7 @@ export function kindOf(kind: unknown): Kind {
 }
 
 const ArtifactsHost = resource((file: File) => {
-  const [state] = useStatewireState<State>(() => ({ artifact: file.store.artifact() ?? null }));
+  const [state] = useStatewireState<State>(() => ({ artifact: file.store.artifact() ?? null, unfiled: file.store.unfiled() }));
   const changed = useMcpEvent({ description: "The artifact made, written or renamed, on the page or by an agent.", payload: CHANGED });
   const { emit } = changed;
   useEffect(() => file.events.attach({ changed: emit }), [file, emit]);
@@ -169,14 +183,22 @@ const ArtifactsHost = resource((file: File) => {
     },
     rename(title: string) {
       // The file itself asks for whoever renamed it, once it knows they may (index.ts rename).
-      if (this.caller !== commands.self) writer(this);
+      const filed = this.caller === commands.self;
+      if (!filed) writer(this);
       const artifact = made();
       const to = titleOf(title);
       if (artifact.title === to) return { title: to };
-      file.store.rename(to);
+      file.store.rename(to, filed);
       artifact.title = to;
+      state.unfiled = !filed;
       file.events.emit("changed", told(artifact, "renamed"), this.caller);
       return { title: to };
+    },
+    filed(title: string) {
+      writer(this);
+      if (made().title !== title) return;
+      file.store.file(true);
+      state.unfiled = false;
     },
   });
 
