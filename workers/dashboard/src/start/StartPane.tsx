@@ -466,7 +466,7 @@ export function StartPane({ id, active, side, onPick }: { id: string; active: bo
                 <MenuItem icon="information-circle" onClick={() => setInfo(true)}>
                   App info
                 </MenuItem>
-                <AppFileItems apart app={app} onDownload={() => void downloadApp(app.id).catch((e: unknown) => setFailed(why(e)))} onFork={() => void add.fork(app).catch((e: unknown) => setFailed(why(e)))} />
+                <AppFileItems app={app} onDownload={() => void downloadApp(app.id).catch((e: unknown) => setFailed(why(e)))} onFork={() => void add.fork(app).catch((e: unknown) => setFailed(why(e)))} />
               </Menu>
             )}
             {info && (

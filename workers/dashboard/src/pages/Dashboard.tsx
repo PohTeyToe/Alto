@@ -1029,7 +1029,6 @@ export function Dashboard() {
               )}
               {menuIsApp && (
                 <AppFileItems
-                  apart
                   app={menuApp}
                   onDownload={() => void appHere(menuKey).then((a) => downloadApp(a.id)).catch((e: Error) => setError({ title: `Could not save ${menuIcon.name}`, detail: e.message }))}
                   onFork={() => void appHere(menuKey).then((a) => add.fork(a)).catch(fail)}
