@@ -65,6 +65,7 @@ Before it, by itself: one restore at a time rests on R2 writing `restores/shut.j
    - The second account's log has no answer but "not a member" and "restoring", and no connection that opened.
    - The owner's connection was cut, and reconnects once the file is open.
    - From the logs, the gap: from `restore-rewound` to `restore-access-back`.
+   - A CLI that asked for the file with the device sign-in, and was approved just before, polls all the while: it hears `authorization_pending`, then gets its tokens once the file is open.
 5. `undo`. Expect "two" and B, and the second account still out.
 6. Delete the file for good. `run` again: expect "There is no such file".
 7. Write here what happened and how long the gap was, and take out the warning at the top.

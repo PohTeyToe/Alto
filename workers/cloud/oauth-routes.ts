@@ -651,7 +651,9 @@ async function token(request: Request, deps: OAuthDeps): Promise<Response> {
     // RFC 8628 §3.4-3.5: the device code is the proof, and it waits for the person until they decide.
     const deviceCode = f.get("device_code") ?? "";
     if (!DEVICE_CODE.test(deviceCode)) return oauthError("invalid_grant", "This device code is not valid.");
-    const polled: import("./oauth-clients").DevicePoll = await exports.OAuthClients.getByName("device").pollDevice(await sha256B64(deviceCode), client);
+    const devices = exports.OAuthClients.getByName("device");
+    const deviceId = await sha256B64(deviceCode);
+    const polled: import("./oauth-clients").DevicePoll = await devices.pollDevice(deviceId, client);
     if (polled.state !== "approved") {
       if (polled.state === "pending") return oauthError("authorization_pending", "Waiting for the person to approve.");
       if (polled.state === "slow_down") return oauthError("slow_down", `Ask at most every ${OAUTH.deviceIntervalS} seconds.`);
@@ -663,6 +665,11 @@ async function token(request: Request, deps: OAuthDeps): Promise<Response> {
     if (!runner) return oauthError("invalid_grant", "This device code is not valid.");
     secret = { app: made.app, id: made.lw, grant: made.grant };
     answer = await runner.stub.platformAgentRedeem({ app: made.app, className: runner.className, grant: made.grant, secret: deviceCode, client, device: true, ...(resource ? { resource } : {}) });
+    // Its file is being restored: the client polls on, as while it waits for the person, and any other answer would end it.
+    if ("error" in answer && answer.error === "temporarily_unavailable") {
+      await devices.againDevice(deviceId);
+      return oauthError("authorization_pending", answer.description);
+    }
   } else if (grantType === "authorization_code") {
     const code = named;
     const runner = code && await runnerOf(exports, code.app, code.id);

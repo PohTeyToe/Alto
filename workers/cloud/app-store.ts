@@ -91,6 +91,9 @@ export type KeysRefusal = { error: string; message: string; status: number };
 /** When an open upload ends unfinished. */
 const uploadEnds = (u: OpenUpload) => Math.min(u.at + UPLOAD_IDLE_MS, u.begun + UPLOAD_MS);
 
+/** When a file that couldn't be deleted for good is tried again. */
+const PURGE_RETRY_MS = 3600_000;
+
 /** The "secrets" row. Rows stored plain before Dec 13 were all sealed that day (none left by a count of every store). */
 interface StoredSecrets {
   rev: number;
@@ -205,10 +208,18 @@ export class AppStore extends DurableObject<Env> {
     const did = this.ctx.storage.kv.get<string>("did");
     const rows = this.ctx.storage.sql.exec(`SELECT class, name, owner, deleted FROM rooms WHERE deleted IS NOT NULL`).toArray();
     let n = 0;
+    let failed = 0;
     for (const r of rows) {
       if (!did || !trashExpired(r.deleted as number, now)) continue;
       const target: InstanceTarget = { kind: "actor", className: r.class as string, name: r.name as string, path: "/" };
-      const left: { kept: number | null } | undefined = await appRunner(this.ctx.exports, keptDid(did), target).platformPurge(now);
+      let left: { kept: number | null } | undefined;
+      try {
+        left = await appRunner(this.ctx.exports, keptDid(did), target).platformPurge(now);
+      } catch {
+        // One that can't go now (it is being restored, say) keeps no other here: tried again in an hour.
+        failed++;
+        continue;
+      }
       if (left) {
         // Restored, or deleted again, since this list was read or without this index hearing of it: the runner has it
         // right, unless the index heard something newer meanwhile.
@@ -220,16 +231,17 @@ export class AppStore extends DurableObject<Env> {
       n++;
     }
     if (n) log("trash-purged", { app: did, n });
-    await this.#arm();
+    if (failed) log("trash-purge-failed", { app: did, n: failed });
+    await this.#arm(failed ? Date.now() + PURGE_RETRY_MS : 0);
     return n;
   }
 
-  /** One alarm for two jobs: the next Trash purge and the next feed poll. */
-  async #arm() {
+  /** One alarm for two jobs: the next Trash purge (not before `purgeFrom`) and the next feed poll. */
+  async #arm(purgeFrom = 0) {
     const first = this.ctx.storage.sql.exec(`SELECT min(deleted) AS at FROM rooms WHERE deleted IS NOT NULL`).one().at as number | null;
     const feed = this.ctx.storage.kv.get<number>("feed-next");
     const uploads = this.#uploads().map(uploadEnds);
-    const at = [first === null ? undefined : purgeAt(first), feed, ...uploads].filter((t): t is number => t !== undefined);
+    const at = [first === null ? undefined : Math.max(purgeAt(first), purgeFrom), feed, ...uploads].filter((t): t is number => t !== undefined);
     if (at.length === 0) await this.ctx.storage.deleteAlarm();
     else await this.ctx.storage.setAlarm(Math.min(...at));
   }

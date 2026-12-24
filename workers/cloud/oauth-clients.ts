@@ -142,8 +142,8 @@ export class OAuthClients extends DurableObject {
 
   /**
    * The token endpoint asks after a device code (its hash, `id`) for `client`: still waiting, asked too soon after the
-   * last time (slow_down), denied, gone, or approved with the grant made of it. Denied and approved answer once: the
-   * row goes, so the code is spent.
+   * last time (slow_down), denied, gone, or approved with the grant made of it. Denied and approved answer once:
+   * the code is spent.
    */
   pollDevice(id: string, client: string): DevicePoll {
     const now = Date.now();
@@ -154,7 +154,14 @@ export class OAuthClients extends DurableObject {
       this.#sql.exec(`UPDATE device SET polled = ? WHERE id = ?`, now, id);
       return { state: soon ? "slow_down" : "pending" };
     }
-    this.#sql.exec(`DELETE FROM device WHERE id = ?`, id);
+    if (row.state === "spent") return { state: "expired" };
+    // Kept until it expires, so that againDevice can give it back.
+    this.#sql.exec(`UPDATE device SET state = 'spent' WHERE id = ?`, id);
     return row.state === "approved" ? { state: "approved", made: JSON.parse(row.made as string) as DeviceMade } : { state: "denied" };
+  }
+
+  /** An approved code whose file can't make its tokens now: the next poll gets it again. */
+  againDevice(id: string) {
+    this.#sql.exec(`UPDATE device SET state = 'approved' WHERE id = ? AND state = 'spent' AND made IS NOT NULL`, id);
   }
 }

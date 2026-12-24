@@ -81,13 +81,21 @@ export const RESTORING = "Alto is restoring this file to an earlier version. Try
 
 export const readShut = (bucket: Bucket) => read<Shut>(bucket, SHUT);
 
+/** How long one read of SHUT may take before it counts as failed. */
+const READ_MS = 10_000;
+
 /** Whether the file `name` (instanceName) is being restored; undefined when the bucket can't say. */
 export async function isShut(bucket: Bucket, name: string): Promise<boolean | undefined> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
   try {
-    return (await readShut(bucket))?.name === name;
+    // One that never answers would keep the next call from asking again.
+    const never = new Promise<never>((_, no) => (timer = setTimeout(() => no(new Error("timeout")), READ_MS)));
+    return (await Promise.race([readShut(bucket), never]))?.name === name;
   } catch (e) {
     log("restore-shut-unread", { error: e instanceof Error ? e.name : "unknown" });
     return undefined;
+  } finally {
+    clearTimeout(timer);
   }
 }
 
