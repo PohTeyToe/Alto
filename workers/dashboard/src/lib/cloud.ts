@@ -12,7 +12,7 @@ import { startWork } from "./work";
 import { HttpRangeSource } from "./swbn/range";
 import { BUNDLE_MAX_BYTES } from "./swbn/updates";
 import { bundleUrl } from "./bundle-url";
-import { readRefusal } from "./cloud-refusal";
+import { noAnswer, readRefusal } from "./cloud-refusal";
 import type { AppRef, HostFile } from "./live-workers/hosts";
 import { CLOUD, type Role } from "./live-workers/model";
 import { dpopProof, dpopThumbprint, newDpopKey } from "./live-workers/host-client";
@@ -244,9 +244,6 @@ export class CloudError extends Error {
     super(message);
   }
 }
-
-/** What to say when a request to the cloud got no answer at all: fetch's own words differ by browser ("Failed to fetch", "Load failed"). */
-export const noAnswer = () => (navigator.onLine ? "Alto can't reach the cloud right now. Try again in a moment." : "You're offline. Try again once you're connected.");
 
 async function cloudJson<T>(path: string, init: RequestInit = {}): Promise<T> {
   return cloudAnswer<T>(await fetch(`/api/cloud${path}`, { credentials: "same-origin", cache: "no-store", ...init }));

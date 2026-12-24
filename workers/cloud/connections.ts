@@ -339,11 +339,11 @@ export function jsonAnswer(answer: StreamedAnswer | ConnectionAnswer, refusals: 
 
 /**
  * What came back for a `method` call (as the app wrote it) that jsonAnswer answers: the answer, or the refusal it ended
- * in. It reads the response itself, which can break off after its 200; that, or no response at all, is noAnswer.
+ * in. It reads the response itself, which can break off after its 200: noAnswer.
  */
-export async function readAnswer(res: Response | undefined, method: unknown): Promise<ConnectionResult> {
+export async function readAnswer(res: Response, method: unknown): Promise<ConnectionResult> {
   try {
-    const text = await res!.text();
+    const text = await res.text();
     const end = text.indexOf("\n");
     return end < 0 ? { ok: JSON.parse(text) as ConnectionAnswer } : (JSON.parse(text.slice(end)) as { refused: RefusalCode; message: string });
   } catch {
