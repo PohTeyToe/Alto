@@ -1054,11 +1054,11 @@ export class AppRunner extends DurableObject<Env> {
     this.ctx.abort(new Error(FACET_RESTARTED));
   }
 
-  /** Logs one of the above, each at most once in RESET_EVERY_MS: every call of a stuck file comes by here. */
-  #sayStuck(event: string, app: string, message: string) {
+  /** Logs what every call of a file may come by, such as the above, at most once in RESET_EVERY_MS. `once`: what counts as the same; one of a few words, since they are kept. */
+  #sayStuck(event: string, app: string, message: string, once = message) {
     const said = this.#kv.get<Record<string, number>>("said-stuck") ?? {};
-    if (Date.now() - (said[message] ?? 0) < RESET_EVERY_MS) return;
-    this.#kv.put("said-stuck", { ...said, [message]: Date.now() });
+    if (Date.now() - (said[once] ?? 0) < RESET_EVERY_MS) return;
+    this.#kv.put("said-stuck", { ...said, [once]: Date.now() });
     log(event, { app, message });
   }
 
@@ -2747,7 +2747,7 @@ export class AppRunner extends DurableObject<Env> {
     // No file here (never made, or purged): nothing to tell, and nothing is written.
     if (!SESSION_ID.test(event.session) || !this.#meta()) return;
     const waiting = this.#sessionEvents();
-    if (!waiting.some((e) => sameEvent(e, event))) this.#keepSessionEvents([...waiting, event]);
+    if (!waiting.some((e) => sameEvent(e, event))) this.#keepSessionEvents([...waiting, { ...event, since: Date.now() }]);
     await this.#deliverSessionEvents();
   }
 
@@ -2768,7 +2768,9 @@ export class AppRunner extends DurableObject<Env> {
   /**
    * In order within each agent session: its turns, then its end. An event whose handler throws, or takes longer than
    * HANDLER_MS (its code goes on, and its answer counts no more), is tried again AGAIN_MS later at the earliest, TRIES
-   * times in all; then it is dropped. That session's next events wait for it, another's don't.
+   * times in all; then it is dropped. A call that a restart of the facet cut off isn't one of them: that says nothing
+   * about the handler. An app can throw an error that reads like one, so an event that waited WAITS_MS is dropped after
+   * any failed call. That session's next events wait for it, another's don't.
    */
   async #deliverWaiting() {
     for (;;) {
@@ -2776,8 +2778,9 @@ export class AppRunner extends DurableObject<Env> {
       const e = waiting.find((x, i) => (x.after ?? 0) <= Date.now() && !waiting.slice(0, i).some((y) => y.session === x.session));
       const meta = e && this.#deliverable();
       if (!meta) return;
-      const { kind, user, tries = 0, after: _, ...event } = e;
+      const { kind, user, tries = 0, after: _, since = Date.now(), ...event } = e;
       let failed = false;
+      let cut = false;
       // Its person may have lost their role while it waited.
       if (user === undefined || this.#roleNow(user))
         try {
@@ -2785,11 +2788,16 @@ export class AppRunner extends DurableObject<Env> {
         } catch (err) {
           if (err instanceof UpgradeFailed) throw err;
           failed = true;
-          log(kind === "turn" ? "turn-ended-error" : "session-ended-error", { app: meta.app, message: err instanceof Error ? err.message : String(err) });
+          cut = isRestart(err);
+          const said = kind === "turn" ? "turn-ended-error" : "session-ended-error";
+          const message = err instanceof Error ? err.message : String(err);
+          if (cut) this.#sayStuck(said, meta.app, message, said);
+          else log(said, { app: meta.app, message });
         }
-      const again = failed && tries + 1 < TRIES;
-      if (failed && !again) log(kind === "turn" ? "turn-ended-dropped" : "session-ended-dropped", { app: meta.app, tries: tries + 1 });
-      this.#keepSessionEvents(this.#sessionEvents().flatMap((x) => (!sameEvent(x, e) ? [x] : again ? [{ ...x, tries: tries + 1, after: Date.now() + AGAIN_MS }] : [])));
+      const tried = cut ? tries : tries + 1;
+      const again = failed && tried < TRIES && Date.now() - since < WAITS_MS;
+      if (failed && !again) log(kind === "turn" ? "turn-ended-dropped" : "session-ended-dropped", { app: meta.app, tries: tried });
+      this.#keepSessionEvents(this.#sessionEvents().flatMap((x) => (!sameEvent(x, e) ? [x] : again ? [{ ...x, tries: tried, after: Date.now() + AGAIN_MS, since }] : [])));
     }
   }
 
@@ -3929,14 +3937,16 @@ export interface TurnEndedEvent extends SessionEndedEvent {
   turn: string;
   status: "completed" | "failed" | "interrupted";
 }
-/** One that waits. `user`: whose session a turn's is. `tries`: how often the app's handler failed on it, and `after`: when it may have it again. */
-type SessionEvent = { kind: "turn" | "ended"; user?: string; tries?: number; after?: number; turn?: string; status?: string } & SessionEndedEvent;
+/** One that waits. `user`: whose session a turn's is. `tries`: how often the app's handler failed on it, `after`: when it may have it again, `since`: when it came here (its `at` is the computer's, and may be long before). */
+type SessionEvent = { kind: "turn" | "ended"; user?: string; tries?: number; after?: number; since?: number; turn?: string; status?: string } & SessionEndedEvent;
 /** The same one, told again: a session ends once, and a turn has its own id. */
 const sameEvent = (a: SessionEvent, b: SessionEvent) => a.kind === b.kind && a.session === b.session && a.turn === b.turn;
 /** How often a handler gets an event it fails on, how long it has for one, and how long it is left alone after it failed. */
 const TRIES = 5;
 const HANDLER_MS = 10_000;
 const AGAIN_MS = 60_000;
+/** An event the handler still fails on this long after it came is dropped, whatever the errors were. */
+const WAITS_MS = 24 * 60 * 60_000;
 /** How long what sessions told the file holds its requests up. */
 const REQUEST_MS = 1_500;
 /** What `work` answers, or a refusal once `ms` passed. */
