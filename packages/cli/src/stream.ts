@@ -1,4 +1,4 @@
-// A copy of assistant-ui/board packages/cli/src/stream.ts at a6ae71958a74bd7b9fe9162e259e16ff0eca53b6: change it there, then pnpm -C packages/cli sync:board.
+// A copy of assistant-ui/board packages/cli/src/stream.ts at 5564f4310a456c15ac51c479f4116f26d32ea6ae: change it there, then pnpm -C packages/cli sync:board.
 /**
  * `board stream`: the events lane of every attached board as lines an agent follows. The board plugin's monitor runs it
  * for the whole of a Claude Code session (`board codex` for a Codex one); an agent starts one itself only as `board connect` says (its Monitor on `board stream --for 29m`, connect.ts).
@@ -277,7 +277,7 @@ export async function stream(
     copy?: boolean;
     /**
      * The session whose own stream this is, for its restarts (the Alto CLI's, replay.ts, assistant-ui/alto packages/cli
-     * section 7): it keeps the lines it prints; one that starts again after another ran in the session prints the old
+     * README, "Restarts"): it keeps the lines it prints; one that starts again after another ran in the session prints the old
      * one's last lines first ([replay]), then what came while it was down (missed, or a recap past MISSED_MAX), then
      * what waits, every start.
      */
