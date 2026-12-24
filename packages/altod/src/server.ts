@@ -162,6 +162,7 @@ async function startAltod(options: AltodOptions, startup: AsyncDisposableStack) 
     sessions,
     signedIn: (request, sid) => appTokens.brokerCookies(request, sid),
     signedOut: (request) => appTokens.endCookies(request),
+    log,
   });
 
   // Pinboard's routes are never served: only this process calls them (worker.fetch below), so the attestation local

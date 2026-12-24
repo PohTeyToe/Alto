@@ -54,6 +54,15 @@ export interface ReportRow {
 /** The most error reports kept per app; the oldest go first. */
 const REPORTS_PER_APP = 200;
 const SQLITE_BUSY = 5;
+const SQLITE_FULL = 13;
+/** What opening a database again gives on a full disk: no room for its -shm. SQLite's own words are "disk I/O error". */
+const SQLITE_IOERR_SHMSIZE = 4874;
+
+/** Whether a write failed for want of room on the disk. */
+export function diskFull(e: unknown): boolean {
+  const { code, errcode } = e as { code?: string; errcode?: number };
+  return code === "ENOSPC" || errcode === SQLITE_FULL || errcode === SQLITE_IOERR_SHMSIZE;
+}
 
 export type Store = ReturnType<typeof openStore>;
 
@@ -381,7 +390,17 @@ function initializeStore(db: DatabaseSync) {
     },
     beginFileDeletion(id: string, did: string): boolean {
       // The trigger records the cleanup in the same transaction that takes the file out of view.
-      if (db.prepare("DELETE FROM files WHERE id = ? AND did = ?").run(id, did).changes) return true;
+      const remove = () => db.prepare("DELETE FROM files WHERE id = ? AND did = ?").run(id, did).changes !== 0;
+      let removed: boolean;
+      try {
+        removed = remove();
+      } catch (e) {
+        if (!diskFull(e)) throw e;
+        // Deleting is how the owner makes room: once checkpointed, the -wal is written over from its start, not grown.
+        db.exec("PRAGMA wal_checkpoint");
+        removed = remove();
+      }
+      if (removed) return true;
       return db.prepare("SELECT 1 FROM file_deletions WHERE id = ? AND did = ?").get(id, did) !== undefined;
     },
     pendingFileDeletions(): string[] {

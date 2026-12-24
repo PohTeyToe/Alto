@@ -41,6 +41,7 @@ export interface SignInOptions {
   signedIn?: (request: Request, sid: string) => Promise<string[]>;
   /** Cookies to set at sign-out. */
   signedOut?: (request: Request) => Promise<string[]>;
+  log: (line: string) => void;
 }
 
 interface Client {
@@ -374,7 +375,12 @@ export function createSignIn(options: SignInOptions) {
     const t = now();
     if (t - (lastUsed.get(hash) ?? 0) > 60_000) {
       lastUsed.set(hash, t);
-      store.usedToken(hash, t);
+      try {
+        store.usedToken(hash, t);
+      } catch (e) {
+        // Only `altod devices` shows it, so a full disk doesn't fail the call. The next try, and log line, is a minute away.
+        options.log(`could not record when a device was last used: ${(e as Error).message}`);
+      }
     }
     return { hash, row };
   }
