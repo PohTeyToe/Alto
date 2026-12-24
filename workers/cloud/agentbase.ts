@@ -192,8 +192,9 @@ export class AgentbaseHost extends DurableObject<Env> {
   /** As people and apps are told: a connection that dropped a moment ago doesn't count as away. */
   #online() {
     if (this.#socket()) return this.#connected();
-    // A deploy cuts the connection and says nothing here: found so, it counts from when it was last heard.
-    return (this.#kv.get<number>("away") ?? this.#left()) > Date.now() - AWAY_MS;
+    // A deploy cuts the connection and says nothing here, and the pings' times go with it: found so, it is away from now
+    // on, as nothing says how long it was quiet before. One never connected is offline.
+    return (this.#kv.get<number>("away") ?? (this.#kv.get("seen") === undefined ? 0 : this.#left(Date.now()))) > Date.now() - AWAY_MS;
   }
 
   /** A new host (ShellEntry, on the owner's device login). False when the id is taken. */
@@ -385,14 +386,14 @@ export class AgentbaseHost extends DurableObject<Env> {
   webSocketClose(ws: WebSocket) {
     // A removed host's: nothing is kept of it.
     if (!this.#host() || this.ctx.getTags(ws).includes(WATCH) || this.#daemons().some((d) => d !== ws)) return;
-    this.#left(this.ctx.getWebSocketAutoResponseTimestamp(ws)?.getTime());
-  }
-  /** It is away from now on, or since it was last heard when that is long ago: a sleeping computer's connection closes late. */
-  #left(pinged = 0): number {
-    const heard = Math.max(pinged, this.#kv.get<number>("seen") ?? 0);
-    const at = heard > Date.now() - ONLINE_MS ? Date.now() : heard;
-    this.#kv.put("away", at);
+    // Away from now on, or since it was last heard when that is long ago: a sleeping computer's connection closes late.
+    const heard = Math.max(this.ctx.getWebSocketAutoResponseTimestamp(ws)?.getTime() ?? 0, this.#kv.get<number>("seen") ?? 0);
     if (heard) this.#kv.put("seen", heard);
+    this.#left(heard > Date.now() - ONLINE_MS ? Date.now() : heard);
+  }
+  /** Notes since when it is away, and looks again once that makes it offline. */
+  #left(at: number): number {
+    this.#kv.put("away", at);
     void this.ctx.storage.setAlarm(Math.max(Date.now(), at + AWAY_MS) + 500);
     return at;
   }

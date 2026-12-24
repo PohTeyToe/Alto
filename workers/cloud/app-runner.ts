@@ -2767,8 +2767,8 @@ export class AppRunner extends DurableObject<Env> {
 
   /**
    * In order within each agent session: its turns, then its end. An event whose handler throws, or takes longer than
-   * HANDLER_MS (its code goes on, and its answer counts no more), is tried again AGAIN_MS later at the earliest, TRIES
-   * times in all; then it is dropped. A call that a restart of the facet cut off isn't one of them: that says nothing
+   * HANDLER_MS (its code goes on, and its answer counts no more), is tried again with the file's next request or session
+   * event, AGAIN_MS later at the earliest (no timer runs), TRIES times in all; then it is dropped. A call that a restart of the facet cut off isn't one of them: that says nothing
    * about the handler. An app can throw an error that reads like one, so an event that waited WAITS_MS is dropped after
    * any failed call. That session's next events wait for it, another's don't.
    */
@@ -3941,7 +3941,7 @@ export interface TurnEndedEvent extends SessionEndedEvent {
 type SessionEvent = { kind: "turn" | "ended"; user?: string; tries?: number; after?: number; since?: number; turn?: string; status?: string } & SessionEndedEvent;
 /** The same one, told again: a session ends once, and a turn has its own id. */
 const sameEvent = (a: SessionEvent, b: SessionEvent) => a.kind === b.kind && a.session === b.session && a.turn === b.turn;
-/** How often a handler gets an event it fails on, how long it has for one, and how long it is left alone after it failed. */
+/** How often a handler gets an event it fails on, how long it has for one, and how long it is left alone at least after it failed: it comes again with the file's next request or session event. */
 const TRIES = 5;
 const HANDLER_MS = 10_000;
 const AGAIN_MS = 60_000;
