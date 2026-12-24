@@ -23,16 +23,11 @@
 .chat-bar > .bar-side {
   min-width: 0;
 }
-/* A long name is cut inside the bar, however narrow. */
-.chat-bar > .bar-side:first-child {
-  flex: 0 1 auto;
-}
 .chat-bar > .bar-side:last-child {
   flex: none;
   max-width: 55%;
 }
 .chat-bar .pill.is-words {
-  flex: 0 1 auto;
   min-width: 0;
   max-width: 100%;
 }
