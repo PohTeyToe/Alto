@@ -163,15 +163,6 @@ final class ShellViewController: UIViewController {
     if loaded { work(web) } else { waiting.append(work) }
   }
 
-  // MARK: Sign-out
-
-  /// Sign-out goes on to accounts and back, which this web view may not show. The address carries accounts' proof of the
-  /// sign-in to end, so it is asked for here, without a page.
-  private func signOut(at accounts: URL, back: URL) async {
-    _ = try? await URLSession(configuration: .ephemeral).data(from: accounts)
-    web.load(URLRequest(url: back))
-  }
-
   private func tell(_ title: String, _ message: String) {
     let alert = UIAlertController(title: title, message: message, preferredStyle: .alert)
     alert.addAction(UIAlertAction(title: "OK", style: .default))
@@ -214,7 +205,8 @@ extension ShellViewController: WKNavigationDelegate {
     }
     let query = URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems
     if let back = query?.first(where: { $0.name == "post_logout_redirect_uri" })?.value.flatMap(URL.init(string:)), Origin.owns(back) {
-      Task { await signOut(at: url, back: back) }
+      // Signing out goes on to accounts, which this web view can't show and whose sign-in is the browser's.
+      signIn.signOut(at: url) { [weak self] in self?.web.load(URLRequest(url: back)) }
       return .cancel
     }
     if action.navigationType == .linkActivated || !["http", "https"].contains(url.scheme) {

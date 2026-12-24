@@ -1,8 +1,10 @@
+import AuthenticationServices
 import SwiftUI
 
 struct SettingsView: View {
   @Environment(AppModel.self) private var model
   @Environment(\.dismiss) private var dismiss
+  @Environment(\.webAuthenticationSession) private var sheet
 
   var body: some View {
     NavigationStack {
@@ -24,7 +26,7 @@ struct SettingsView: View {
         Section {
           Button("Sign out", role: .destructive) {
             Task {
-              await model.signOut()
+              await model.signOut(with: sheet)
               dismiss()
             }
           }

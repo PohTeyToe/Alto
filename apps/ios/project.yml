@@ -24,6 +24,11 @@ targets:
         # A debug build also runs a local Alto (run.sh http://localhost:10031).
         Debug: { ALTO_DEV_DOMAIN: localhost }
         Release: { ALTO_DEV_DOMAIN: alto-os.com }
+    entitlements:
+      path: Alto/Alto.entitlements
+      properties:
+        # Where a sign-out ends on alto-os.com comes to this app and no other (workers/dashboard/handoff.ts NATIVE_APPS).
+        com.apple.developer.associated-domains: [webcredentials:alto-os.com]
     info:
       path: Alto/Info.plist
       properties:

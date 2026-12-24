@@ -131,11 +131,11 @@ final class AppModel {
     } catch { signInError = error.isOffline ? "Can't reach Alto. Check your internet connection, then try again." : error.localizedDescription }
   }
 
-  /// Signs out here. With `sheet`, of accounts too, in the browser whose cookies hold that sign-in: without it the next
+  /// Signs out here, and of accounts in `sheet`, the browser whose cookies hold that sign-in: with it left, the next
   /// sign-in goes straight through to the same account.
-  func signOut(with sheet: WebAuthenticationSession? = nil) async {
+  func signOut(with sheet: WebAuthenticationSession) async {
     let answer = try? await server.form("/api/auth/logout", [:])
-    if let sheet, let accounts = answer?.value(forHTTPHeaderField: "Location").flatMap(URL.init(string:)), accounts.host() != server.origin.host() {
+    if let accounts = answer?.value(forHTTPHeaderField: "Location").flatMap(URL.init(string:)), accounts.host() != server.origin.host() {
       _ = try? await sheet.authenticate(using: accounts, callback: AltoServer.signedOut, additionalHeaderFields: [:])
     }
     await server.forget()

@@ -31,5 +31,19 @@ final class SignIn: NSObject, ASWebAuthenticationPresentationContextProviding {
     session.start()
   }
 
+  /// Ends accounts' own sign-in, whose cookies are the browser's: with it left, the next sign-in goes straight through to
+  /// the same account. accounts comes back to alto-os.com, an address iOS hands to this app alone, as alto-os.com and the
+  /// app name each other (project.yml, associated-domains; workers/dashboard/handoff.ts NATIVE_APPS). `done` runs then,
+  /// or once the person closes the sheet.
+  func signOut(at accounts: URL, done: @escaping @MainActor @Sendable () -> Void) {
+    session?.cancel()
+    let session = ASWebAuthenticationSession(url: accounts, callback: .https(host: "alto-os.com", path: "/api/auth/logout-complete")) { @Sendable _, _ in
+      Task { @MainActor in done() }
+    }
+    session.presentationContextProvider = self
+    self.session = session
+    if !session.start() { done() }
+  }
+
   func presentationAnchor(for session: ASWebAuthenticationSession) -> ASPresentationAnchor { window() ?? ASPresentationAnchor() }
 }
