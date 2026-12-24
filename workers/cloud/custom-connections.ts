@@ -121,7 +121,7 @@ const labelOf = (label: unknown, url: URL) => (typeof label === "string" && labe
 
 export class CustomConnections {
   readonly #place: CustomPlace;
-  /** One refresh at a time per connection: parallel calls near a token's end share it. */
+  /** One refresh at a time per sign-in of a connection (refreshKey): parallel calls near a token's end share it. */
   #refreshing = new Map<string, Promise<Tokens>>();
 
   constructor(place: CustomPlace) {
@@ -365,7 +365,7 @@ export class CustomConnections {
     this.#kv.delete(`former:${id}`);
     if (row.auth === "oauth" && row.secret) {
       // A refresh under way finishes first: it finds the row gone and ends the tokens it got (#customAccess).
-      await this.#refreshing.get(id)?.catch(() => undefined);
+      await this.#refreshing.get(refreshKey(row))?.catch(() => undefined);
       const secret = await this.#place.open(`${CUSTOM}:${id}`, row.secret).then((plain) => JSON.parse(plain) as OAuthSecret, () => undefined);
       if (secret) await this.#revoke(secret, secret.tokens);
     }
@@ -413,7 +413,9 @@ export class CustomConnections {
       if (force) throw signInAgain(row);
       return secret.tokens.access;
     }
-    let refreshing = this.#refreshing.get(row.id);
+    // One sign-in's: a call with the new one never gets what a refresh of the old one brings.
+    const key = refreshKey(row);
+    let refreshing = this.#refreshing.get(key);
     if (!refreshing) {
       refreshing = (async () => {
         const sdk = await import("@modelcontextprotocol/client");
@@ -439,8 +441,8 @@ export class CustomConnections {
         // Removed or signed in again meanwhile: what this got is kept nowhere, and ends with the sign-in it is of.
         else await this.#revoke(secret, tokens);
         return tokens;
-      })().finally(() => this.#refreshing.delete(row.id));
-      this.#refreshing.set(row.id, refreshing);
+      })().finally(() => this.#refreshing.delete(key));
+      this.#refreshing.set(key, refreshing);
     }
     return (await refreshing).access;
   }
@@ -498,8 +500,14 @@ export class CustomConnections {
     if (!row || row.app !== caller.app || (caller.liveWorker !== undefined && row.liveWorker !== caller.liveWorker)) throw customRefusal("not-found");
     const req = checkCustomRequest(request, row.url);
     if (caller.liveWorker !== undefined && caller.by) this.#noteUse(id, caller.by);
-    const send = async (token: string | undefined) => {
+    // A server's MCP session is its sign-in's: a server may run a call as whoever began the session it names. One begun
+    // before the person signed in again, as somebody else perhaps, never reaches the server: it is gone (404, MCP's
+    // word for a session to begin anew), for every agent session that has the connection open.
+    const session = req.headers.get(MCP_SESSION);
+    const gone = (by: CustomRow) => session !== null && !session.startsWith(sessionMark(by));
+    const send = async (by: CustomRow, token: string | undefined) => {
       const headers = withCredential(req.url, [new URL(row.url).hostname], req.headers, token);
+      if (session !== null) headers.set(MCP_SESSION, session.slice(sessionMark(by).length));
       try {
         return await this.#place.egress(req.url, { method: req.method, headers, body: req.body, signal: AbortSignal.timeout(CUSTOM_ANSWER_MS) });
       } catch (e) {
@@ -507,7 +515,9 @@ export class CustomConnections {
         throw noAnswer(req.method);
       }
     };
-    let res = await send(await this.#customAccess(row));
+    if (gone(row)) return sessionGone(req.method);
+    let by = row;
+    let res = await send(by, await this.#customAccess(by));
     // A sign-in's token the server no longer takes: one refresh, then the person signs in again.
     if (res.status === 401 && row.auth === "oauth") {
       await res.body?.cancel().catch(() => {});
@@ -515,15 +525,21 @@ export class CustomConnections {
       // token is tried as it is; only a row still the same is refreshed.
       const now = this.#customRow(id);
       if (!now) throw customRefusal("not-found");
+      // Signed in again since: so is the session this names from before.
+      if (gone(now)) return sessionGone(req.method);
       // By value: each read parses a new object. A seal takes a fresh iv, so iv and ct change with every refresh.
       const same = now.secret?.iv === row.secret?.iv && now.secret?.ct === row.secret?.ct;
-      res = await send(await this.#customAccess(now, same));
+      by = now;
+      res = await send(by, await this.#customAccess(by, same));
       if (res.status === 401) {
         await res.body?.cancel().catch(() => {});
         throw signInAgain(row);
       }
     }
-    return { ok: await answerOf(req.method, res, () => true) };
+    const answer = await answerOf(req.method, res, () => true);
+    const began = answer.headers[MCP_SESSION];
+    if (began) answer.headers[MCP_SESSION] = sessionMark(by) + began;
+    return { ok: answer };
   }
 
   /** The custom connections `caller` may use: those added for its app (for a LiveWorker, for its file), when it declares them. */
@@ -534,6 +550,15 @@ export class CustomConnections {
       .map((row) => ({ id: row.id, provider: CUSTOM, label: row.label, scopes: [], url: row.url }));
   }
 }
+
+const refreshKey = (row: CustomRow) => `${row.id} ${row.renewed ?? 0}`;
+const MCP_SESSION = "mcp-session-id";
+/**
+ * What an MCP session id begun with a connection's sign-in starts with, here and not at the server: when the person
+ * signed in again. Nothing for the first sign-in, so an id from before a renewal has no mark, or an older one.
+ */
+const sessionMark = (row: CustomRow) => (row.renewed === undefined ? "" : `${row.renewed}.`);
+const sessionGone = (method: string): StreamedResult => ({ ok: { method, status: 404, headers: {}, body: null } });
 
 /** What a server answers to a refresh of a sign-in that is over (RFC 6749, 5.2). */
 const SIGN_IN_OVER = new Set<string>(["invalid_grant", "invalid_client", "unauthorized_client"]);
