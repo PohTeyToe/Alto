@@ -203,7 +203,7 @@ export const LIMITS = {
   membersPerLiveWorker: 100,
   /** Access events waiting for an app that doesn't take them (oldest dropped). */
   accessQueue: 200,
-  /** Agent sessions' ends waiting for an app that doesn't take them yet, and as many turns' ends (oldest dropped). */
+  /** Agent sessions' and turns' ends waiting for an app that doesn't take them yet (the oldest dropped, turns first). */
   sessionEventQueue: 50,
   /** Turns a file hears per minute of the agents one person started from it (the rest dropped). */
   turnsPerMinute: 60,
