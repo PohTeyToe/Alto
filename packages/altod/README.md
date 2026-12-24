@@ -183,7 +183,8 @@ the app's writes, altod saves the completed build in the file's own host-side `h
 it in `altod.sqlite` fails, the call fails. Fix the storage error and retry. Even after a restart, the next call
 finishes recording that build before it reaches the app or upgrades to a newer build.
 
-If the hook throws, the call fails with `upgrade-failed` and the next attempt runs the hook again. The app's writes
+If the hook throws, the call fails with `upgrade-failed` and the next attempt runs the hook again. For an update that
+ran out of room, start altod with a higher `--storage-mb` first. The app's writes
 and the host's record are separate commits. If the host stops after an app write but before saving completion in
 `host.sqlite`, or that save itself fails, the hook can run again. Write hooks so repeating a step is safe.
 
