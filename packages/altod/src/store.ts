@@ -87,6 +87,10 @@ export function noRoomToOpen(e: unknown, dataDir: string): boolean {
   }
 }
 
+/** Why a database in `dir` didn't open: the disk is full, in words of altod's, or the error as it is. */
+const openingFailed = (e: unknown, dir: string) =>
+  noRoomToOpen(e, dir) ? new Error(`${(e as Error).message}: the disk with ${JSON.stringify(dir)} is full. Free some space there, then try again.`, { cause: e }) : e;
+
 export type Store = ReturnType<typeof openStore>;
 
 export const fileMinute = (at: number) => Math.floor(at / 60_000) * 60_000;
@@ -128,14 +132,20 @@ export function checkPlace(path: string, ifMissing?: Error): void {
  * left behind holds nothing. A start waits up to a second, so that one of several at once gets it.
  */
 export function holdFolder(dataDir: string): DatabaseSync {
-  const hold = new DatabaseSync(pathToFileURL(join(dataDir, "lock.sqlite")), { timeout: 1_000 });
+  let hold: DatabaseSync;
+  try {
+    hold = new DatabaseSync(pathToFileURL(join(dataDir, "lock.sqlite")), { timeout: 1_000 });
+  } catch (e) {
+    throw openingFailed(e, dataDir);
+  }
   try {
     // The transaction never writes, so its journal needn't be a file beside it.
     hold.exec("PRAGMA journal_mode = MEMORY; BEGIN EXCLUSIVE");
     return hold;
   } catch (e) {
+    const why = (e as { errcode?: number }).errcode === SQLITE_BUSY ? undefined : openingFailed(e, dataDir);
     hold.close();
-    if ((e as { errcode?: number }).errcode !== SQLITE_BUSY) throw e;
+    if (why) throw why;
     throw new Error(
       `Another altod is running on ${JSON.stringify(dataDir)}, or still stopping. Stop it before you start this one, or give this one a --data folder of its own.`,
     );
@@ -165,20 +175,20 @@ export function openStore(path: string, ifMissing?: Error, serving = false) {
     db = new DatabaseSync(at, { timeout: 1_000 });
   } catch (e) {
     if (ifMissing && !existsSync(path)) throw ifMissing;
-    throw e;
+    throw openingFailed(e, dir);
   }
   try {
     const store = initializeStore(db);
     if (serving) db.exec("PRAGMA busy_timeout = 0");
     return store;
   } catch (e) {
-    const full = noRoomToOpen(e, dir);
+    const why = openingFailed(e, dir);
     try {
       db.close();
     } catch {
       // Keep the original setup error if closing also fails.
     }
-    throw full ? new Error(`${(e as Error).message}: the disk with ${JSON.stringify(dir)} is full. Free some space there, then try again.`, { cause: e }) : e;
+    throw why;
   }
 }
 
