@@ -1025,7 +1025,7 @@ export declare class SessionCore {
   openConnection(user: string, input: { alias?: string; connection: string }): Promise<{ file: OpenFile } | SessionRefusal>;
   closeFile(user: string, alias: string): boolean;
   /** refresh: its tools are read again first; a refusal when they can't be (it keeps the ones it had). */
-  setSwitches(user: string, alias: string, input: { readOnly?: unknown; off?: unknown; refresh?: unknown }): Promise<boolean | SessionRefusal>;
+  setSwitches(user: string, alias: string, input: { readOnly?: unknown; off?: unknown; was?: unknown; refresh?: unknown }): Promise<boolean | SessionRefusal>;
   rename(user: string, name: string): boolean;
   setAgentsOpen(user: string, on: boolean): boolean;
   /** Pinned to Alto's top bar, or not. */

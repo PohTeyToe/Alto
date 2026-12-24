@@ -16,7 +16,7 @@
 //                                           hear: true (alto.agents.attach): open already is fine, and its agent's
 //                                           channel carries that file too
 //   DELETE /agents/<id>/files/<alias>       closes it (a file or a connection)
-//   PATCH  /agents/<id>/files/<alias> { readOnly?, off?, refresh? }   its switches: read-only tools only, tools off; refresh reads its tools again
+//   PATCH  /agents/<id>/files/<alias> { readOnly?, off? with was, refresh? }   its switches: read-only tools only, tools off (was: off as the page had it); refresh reads its tools again
 //   POST   /agents/<id>/connections { connection, alias? }  opens one of their connections for agent sessions
 //   GET    /agents/<id>/log[?before=|?after=]           the call log, newest first (only theirs: arguments may be private)
 //   DELETE /agents/<id>/agents/<grant>      Disconnect: revokes one agent's grant
@@ -47,6 +47,9 @@ import { cleanHandle } from "../dashboard/src/lib/handles";
 import { cleanText } from "../dashboard/src/lib/shown-name";
 import { SESSION_APP, SESSION_ID, aliasFrom, sessionPath } from "./agent-sessions";
 import { HOST_ID, WATCH_OWNER, WATCH_URL, deleteSession, errorKind, hostStartOf, hostViews, keepSession, liveSessions, removeHost, trashSession } from "./agentbase";
+
+/** What a file's or connection's PATCH may carry. */
+const SWITCHES = new Set(["readOnly", "off", "was", "refresh"]);
 
 const RANK: Record<Role, number> = { viewer: 1, editor: 2, owner: 3 };
 /** A message to a session's agent, at most (characters). */
@@ -259,8 +262,12 @@ export async function agentsRoute(request: Request, path: string, user: string, 
   }
   const file = /^\/files\/([^/]+)$/.exec(rest);
   if (file && request.method === "PATCH") {
-    const body = (await jsonBody(request)) as { readOnly?: unknown; off?: unknown; refresh?: unknown } | null;
-    const r: boolean | { error: string; message: string; status: number } = await stub.setSwitches(user, decodeURIComponent(file[1]!), body ?? {});
+    const body = ((await jsonBody(request)) ?? {}) as Record<string, unknown>;
+    // One it doesn't know is refused, never answered as if it was done.
+    const unknown = Object.keys(body).find((k) => !SWITCHES.has(k));
+    if (unknown !== undefined) return fail("bad-request", `No switch "${unknown}".`, 400);
+    if (body.off !== undefined && !(Array.isArray(body.off) && Array.isArray(body.was))) return fail("old-page", "Reload Alto, then set it again: off comes with was, the tools that were off.", 409);
+    const r: boolean | { error: string; message: string; status: number } = await stub.setSwitches(user, decodeURIComponent(file[1]!), body);
     if (typeof r === "object") return fail(r.error, r.message, r.status);
     return r ? await changed() : fail("not-open", "Nothing is open under that alias.", 404);
   }
