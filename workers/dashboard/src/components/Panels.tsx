@@ -224,7 +224,7 @@ function useSnapAnimation(skip: RefObject<boolean>) {
       const panel = el.querySelector<HTMLElement>(`:scope > [id="${id}"]`);
       if (!panel || previous[id] === undefined) continue;
       panel.getAnimations().forEach((animation) => animation.cancel());
-      panel.animate([{ flexGrow: previous[id] }, { flexGrow: layout[id] }], { duration: DURATION, easing: EASE_MOVE });
+      panel.animate([{ flexGrow: previous[id] / 100 }, { flexGrow: layout[id] / 100 }], { duration: DURATION, easing: EASE_MOVE });
     }
   };
 

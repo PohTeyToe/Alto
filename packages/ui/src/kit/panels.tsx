@@ -107,7 +107,7 @@ function useSnap(skip: RefObject<boolean>) {
       const panel = elementRef.current.querySelector(`:scope > [id="${id}"]`);
       if (!panel || was[id] === undefined) continue;
       panel.getAnimations().forEach((animation) => animation.cancel());
-      panel.animate([{ flexGrow: was[id] }, { flexGrow: layout[id]! }], { duration: DURATION, easing: EASE });
+      panel.animate([{ flexGrow: was[id] / 100 }, { flexGrow: layout[id]! / 100 }], { duration: DURATION, easing: EASE });
     }
   }
   return { elementRef, onLayoutChange };
