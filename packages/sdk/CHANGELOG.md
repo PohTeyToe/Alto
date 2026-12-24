@@ -12,8 +12,10 @@ Versions below 0.0.1 (0.0.50 and down) were published as `@assistant-ui/appos`, 
   ("3 shapes", "B2:D9"), so an app can say it for more than text. `address` is now a path in your app, starting with
   "/", and like `text` it may be left out: `alto.onSelection` can bring a selection with neither. An app built with an
   SDK from before this goes on working, and its selections get a label from Alto.
-- `alto.LanguageModel` sends a picture in the shape the AI SDK reads. Alto takes the older one again too, which it refused
-  from Dec 12 to Dec 24, 2026.
+- Pictures sent through `alto.LanguageModel` work again. Alto refused them from Dec 12 to Dec 24, 2026. Apps built with an
+  SDK from before this work again too, with no new build; this one sends a picture in the shape the AI SDK reads now.
+- `withAlto` (Next.js) puts the manifest link where browsers and Alto look for it, also when a page has the text `<head>` in
+  a comment, a script or a template.
 - `alto.files.purge(key)` is gone. Only Alto's own file apps could call it. `alto.files.emptyTrash([file])` deletes the file it is
   given (an entry of `trash()`), and only while it is still in Trash as it was listed. An app built with an SDK from before
   this that calls `purge` gets CloudError `"unsupported"`, and nothing is deleted.
