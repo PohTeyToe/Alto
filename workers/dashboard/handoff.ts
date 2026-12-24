@@ -50,6 +50,9 @@
 // the person after one Continue. /start can't tell which app asks and needn't: the address is fixed, on alto-os.com
 // alone (HandoffDeps.native). Elsewhere app=1 changes nothing.
 //
+// Alto Desktop (harness-sdk's apps/alto-desktop) starts it with desktop=1: its window hands /open to the Mac's default
+// browser, whichever that is, so its page says "your browser", and has no Sign in here: Google refuses inside an app.
+//
 // Each step is logged ({src: "alto", event: "handoff", step, h}, h a hash of the hand-off's name, never the name), so
 // a hand-off that stops shows where.
 import { requestOrigin, sanitizeReturnPath } from "aui-auth";
@@ -97,8 +100,8 @@ export type HandoffDeps = {
   native?: string;
 };
 
-/** What a hand-off was started with: accounts' page for the flow, its state, where the app goes after, and whether the app is a native one. */
-type Started = { authorize: string; state: string; back: string; native?: true };
+/** What a hand-off was started with: accounts' page for the flow, its state, where the app goes after, whether the app is a native one, and whether it is Alto Desktop, whose browser may be any. */
+type Started = { authorize: string; state: string; back: string; native?: true; desktop?: true };
 
 /**
  * The app's cookies (`wait`: its hand-off's name and secret; `pending`: one waits, for the pages' scripts, naming
@@ -187,17 +190,18 @@ function showCode(code: string, ...cookies: string[]): Response {
 function askCode(request: Request, id: string, h: Started, status = 200, left?: number): Response {
   const open = new URL(`${HANDOFF}/open?h=${id}`, requestOrigin(request)).href;
   const back = new URLSearchParams({ return: h.back });
-  const wrong = left === undefined ? "" : `<p>That isn't the code Safari showed. ${left === 1 ? "One more try." : `${left} more tries.`}</p>\n`;
+  const browser = h.desktop ? "your browser" : "Safari";
+  const wrong = left === undefined ? "" : `<p>That isn't the code ${browser} showed. ${left === 1 ? "One more try." : `${left} more tries.`}</p>\n`;
   return noStore(
     page(
       status,
-      `<p>Sign in with Safari, where you're already signed in. Then copy the code Safari shows and paste it here.</p>
+      `<p>Sign in with ${browser}, where you're already signed in. Then copy the code it shows and paste it here.</p>
 ${wrong}<form method="post" action="${HANDOFF}" style="display: flex; flex-direction: column; align-items: center; gap: 12px; width: 100%">
-<input id="code" name="code" required autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="Paste the code" aria-label="Code from Safari" style="box-sizing: border-box; width: 100%; height: 44px; padding: 0 12px; border: 0; border-radius: 10px; box-shadow: inset 0 0 0 1px var(--line); background: none; text-align: center; ${CODE_STYLE}">
+<input id="code" name="code" required autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="Paste the code" aria-label="Code from ${browser}" style="box-sizing: border-box; width: 100%; height: 44px; padding: 0 12px; border: 0; border-radius: 10px; box-shadow: inset 0 0 0 1px var(--line); background: none; text-align: center; ${CODE_STYLE}">
 <nav><button type="button" id="paste" hidden>Paste</button><button>Sign in</button></nav>
 </form>
-<nav style="margin-top: 16px"><a href="x-safari-${escape(open)}">Open Safari</a><a href="${HANDOFF}/here?${escape(back.toString())}">Sign in here instead</a><a href="${HANDOFF}/cancel?${escape(back.toString())}">Cancel</a></nav>
-<p style="${SMALL}">If Safari doesn't open, open this link there: ${escape(open)}</p>
+<nav style="margin-top: 16px"><a href="x-safari-${escape(open)}">Open ${browser}</a>${h.desktop ? "" : `<a href="${HANDOFF}/here?${escape(back.toString())}">Sign in here instead</a>`}<a href="${HANDOFF}/cancel?${escape(back.toString())}">Cancel</a></nav>
+<p style="${SMALL}">If ${h.desktop ? "it" : "Safari"} doesn't open, open this link there: ${escape(open)}</p>
 <script type="module" src="${HANDOFF_SCRIPT}"></script>`,
     ),
   );
@@ -228,7 +232,7 @@ export async function handoffRoute(request: Request, deps: HandoffDeps): Promise
     const secret = base64url(random(32));
     let begun: boolean;
     try {
-      begun = await deps.store.begin(id, JSON.stringify({ authorize: authorize.href, state, back, ...(deps.native && form.get("app") === "1" && { native: true }) } satisfies Started), await sha256(secret));
+      begun = await deps.store.begin(id, JSON.stringify({ authorize: authorize.href, state, back, ...(deps.native && form.get("app") === "1" && { native: true }), ...(form.get("desktop") === "1" && { desktop: true }) } satisfies Started), await sha256(secret));
     } catch {
       begun = false; // No record to hand off through (a cloud a deploy behind): the app signs in here.
     }

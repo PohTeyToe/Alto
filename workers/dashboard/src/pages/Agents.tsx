@@ -15,6 +15,7 @@ import { Tabs } from "../components/Tabs";
 import { listApps, onAppsChanged, type AppSummary } from "../lib/apps";
 import { dropCloudTreeCache, isUnread, ownCloudTree, UNREAD_WORDS, useAccount, WHOLE } from "../lib/cloud";
 import { AGENTBASE_ZIP, useAgentbaseBuild } from "../lib/agentbase-build";
+import { altoDesktop } from "../lib/alto-desktop";
 import { purgeAt } from "../lib/live-workers/model";
 import { signIn } from "../lib/sign-in";
 import type { HostFile } from "../lib/live-workers/hosts";
@@ -187,6 +188,17 @@ function AgentsHead({ children }: { children?: ReactNode }) {
 /** Whether this is a Mac, which Agentbase runs on: an iPad says it is one too, but has a touch screen. */
 const onMac = () => /Mac/.test(navigator.platform) && navigator.maxTouchPoints < 2;
 
+/** In Alto Desktop, this Mac becomes a host in the app's own window. */
+function ThisComputer({ onOpen }: { onOpen: () => void }) {
+  return (
+    <section className="agents-get flex flex-col items-start gap-3 my-4 mx-0 p-5 rounded-lg bg-subtle text-ui leading-ui [&_h2]:m-0 [&_h2]:text-[length:15px] [&_h2]:font-book [&_p]:m-0" aria-labelledby="this-computer">
+      <h2 id="this-computer">Run agents on this Mac</h2>
+      <p className="text-muted-foreground">Alto runs Claude Code on your Mac, in folders you allow, and asks you there before each agent starts. You follow and message them here.</p>
+      <Button onClick={onOpen}>Set up this Mac</Button>
+    </section>
+  );
+}
+
 /**
  * How a Mac becomes a host: download Agentbase, open it, sign in with Alto. The download shows only once a build is
  * published (its manifest answers); Gatekeeper's Open Anyway step, while the published build isn't notarized.
@@ -194,6 +206,8 @@ const onMac = () => /Mac/.test(navigator.platform) && navigator.maxTouchPoints <
  */
 function GetAgentbase() {
   const published = useAgentbaseBuild();
+  const desktop = altoDesktop();
+  if (desktop) return <ThisComputer onOpen={() => void desktop.openThisComputer()} />;
   if (published === undefined) return null;
   if (published === null) {
     return (
@@ -256,7 +270,7 @@ function HostList() {
             <>
               {" "}
               <button className={linkButton} onClick={() => setAdding(true)}>
-                Get Agentbase for Mac
+                {altoDesktop() ? "Set up this Mac" : "Get Agentbase for Mac"}
               </button>
             </>
           )}
