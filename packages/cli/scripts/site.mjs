@@ -140,8 +140,13 @@ async function pack() {
   }
 }
 
-/** The live site's release of `file` (alto-cli.json, or appos-cli.json beside it), or undefined when there's none to read. */
+/**
+ * The live site's release of `file` (alto-cli.json, or appos-cli.json beside it), or undefined when there's none to read.
+ * ALTO_CLI_LIVE, when set, is what the deploy runner read of both ({ "alto-cli": …, "appos-cli": … }): it packs a new
+ * release twice and compares, and for some seconds after a deploy the site answers with one release or the other.
+ */
 async function liveRelease(file) {
+  if (process.env.ALTO_CLI_LIVE) return JSON.parse(process.env.ALTO_CLI_LIVE)[file];
   const live = process.env.ALTO_CLI_LIVE_URL;
   if (!live) return undefined;
   const url = file === "alto-cli" ? live : new URL(`${file}.json`, live).href;

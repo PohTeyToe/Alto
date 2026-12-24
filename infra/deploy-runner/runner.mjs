@@ -426,6 +426,24 @@ async function checkRelease({ checkout, step, out }) {
   return names.length;
 }
 
+/**
+ * The live site's CLI releases, as JSON for site.mjs's ALTO_CLI_LIVE: read once a deploy, so the build's pack and the
+ * checker's compare with the same ones. Just after a deploy the site still answers with the release before for some
+ * seconds, and two reads would pack two different releases. One that can't be read is left out, for both.
+ */
+async function liveCli() {
+  const read = async (path) => {
+    try {
+      const res = await fetch(`${LIVE_URL}/${path}`, { cache: "no-store", signal: AbortSignal.timeout(5000) });
+      return res.ok ? await res.json() : undefined;
+    } catch {
+      return undefined;
+    }
+  };
+  const [alto, appos] = await Promise.all([read("alto-cli.json?names=alto-cli"), read("appos-cli.json")]);
+  return JSON.stringify({ "alto-cli": alto, "appos-cli": appos });
+}
+
 async function deploy(reasons) {
   const t0 = Date.now();
   const times = {};
@@ -518,7 +536,7 @@ async function deploy(reasons) {
     // key alone) and deploy (the two Cloudflare tokens alone) as deployer, from deployer's checkout, with the build's output
     // (ARTIFACTS and the CLI's release) copied in by root. The build's code can change its own tree, node_modules and
     // pnpm store, never deployer's: what runs with a secret is the commit's files and the lockfile's packages.
-    const base = { ALTO_DEPLOY_SHA: sha, CLOUDFLARE_ACCOUNT_ID: ACCOUNT };
+    const base = { ALTO_DEPLOY_SHA: sha, CLOUDFLARE_ACCOUNT_ID: ACCOUNT, ALTO_CLI_LIVE: await liveCli() };
     const step = async (name, as, env) => {
       current.phase = name;
       // Longer than deploy.mjs's own deadline (4 min), which kills its parts first.
