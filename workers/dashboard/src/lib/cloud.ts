@@ -443,7 +443,7 @@ export interface CloudTrashed {
 /** An agent session in the person's Trash (GET /actors' `trashedSessions`): it is no app's. */
 export type TrashedSession = { id: string; name: string; deleted: number };
 
-type CloudTree = { files: HostFile[]; folders: CloudFolder[]; trash: CloudTrashed[]; sessions: TrashedSession[] };
+type CloudTree = { files: HostFile[]; folders: CloudFolder[]; trash: CloudTrashed[]; /** Null: they couldn't be read. */ sessions: TrashedSession[] | null };
 
 /** The tree as far as it is read: the folders and trashed sessions at once, then each app's files as its store answers. */
 export interface CloudTreeSoFar extends CloudTree {
@@ -481,8 +481,8 @@ export function dropCloudTreeCache(): void {
   treeRead = undefined;
 }
 
-/** A line of GET /actors?parts (workers/cloud/file-list.ts): the first has the folders, the agent sessions in Trash (none from a cloud from before them) and the apps, each other one an app's files. */
-type TreeLine = { folders: CloudFolder[]; trashedSessions?: TrashedSession[]; apps: string[]; dids?: Record<string, string[]> } | { app: string; files: HostFile[]; trash: CloudTrashed[] } | { app: string; silent: true };
+/** A line of GET /actors?parts (workers/cloud/file-list.ts): the first has the folders, the agent sessions in Trash (null: unread) and the apps, each other one an app's files. */
+type TreeLine = { folders: CloudFolder[]; trashedSessions: TrashedSession[] | null; apps: string[]; dids?: Record<string, string[]> } | { app: string; files: HostFile[]; trash: CloudTrashed[] } | { app: string; silent: true };
 /** The cloud gives up on a store before this: with nothing heard for so long, the connection is gone. */
 const TREE_QUIET_MS = 20_000;
 
@@ -492,12 +492,12 @@ async function readTree(got: (tree: CloudTreeSoFar) => void): Promise<void> {
   const res = await signedInFetch("/api/cloud/actors?parts", { cache: "no-store" });
   if (!res.ok || !res.body || !res.headers.get("content-type")?.includes("ndjson")) {
     // A refusal, or a cloud from before the parts, for the minutes a deploy takes.
-    const { files, folders, trash, trashedSessions } = await cloudAnswer<{ files: HostFile[]; folders?: CloudFolder[]; trash?: CloudTrashed[]; trashedSessions?: TrashedSession[] }>(res);
-    return got({ files: files.map(abs), folders: folders ?? [], trash: (trash ?? []).map(abs), sessions: trashedSessions ?? [], apps: new Set(files.map((f) => f.app.did)), waiting: new Set(), silent: new Set() });
+    const { files, folders, trash, trashedSessions } = await cloudAnswer<{ files: HostFile[]; folders?: CloudFolder[]; trash?: CloudTrashed[]; trashedSessions?: TrashedSession[] | null }>(res);
+    return got({ files: files.map(abs), folders: folders ?? [], trash: (trash ?? []).map(abs), sessions: trashedSessions ?? null, apps: new Set(files.map((f) => f.app.did)), waiting: new Set(), silent: new Set() });
   }
   let tree: CloudTreeSoFar | undefined;
   const take = (line: TreeLine) => {
-    if ("folders" in line) tree = { files: [], folders: line.folders, trash: [], sessions: line.trashedSessions ?? [], apps: new Set(line.apps), ...(line.dids ? { dids: new Map(Object.entries(line.dids).flatMap(([app, all]) => all.map((did) => [did, app] as const))) } : {}), waiting: new Set(line.apps), silent: new Set() };
+    if ("folders" in line) tree = { files: [], folders: line.folders, trash: [], sessions: line.trashedSessions, apps: new Set(line.apps), ...(line.dids ? { dids: new Map(Object.entries(line.dids).flatMap(([app, all]) => all.map((did) => [did, app] as const))) } : {}), waiting: new Set(line.apps), silent: new Set() };
     else if (tree) {
       const waiting = new Set(tree.waiting);
       waiting.delete(line.app);
@@ -587,7 +587,7 @@ export async function cloudTree(user: string, enough: Enough): Promise<CloudTree
     look();
     read.whole.then(resolve, reject);
   });
-  return { files: tree.files.slice(), folders: tree.folders.slice(), trash: tree.trash.slice(), sessions: tree.sessions.slice() };
+  return { files: tree.files.slice(), folders: tree.folders.slice(), trash: tree.trash.slice(), sessions: tree.sessions && tree.sessions.slice() };
 }
 
 /** Who is in a shared cloud file, its owner first: the first few, of `peopleCount` (GET /api/cloud/actors/people). */
@@ -639,20 +639,18 @@ export async function ownCloudTree(enough: Enough): Promise<{
   named: Map<string, Pick<HostFile, "title" | "folder" | "path" | "draft">>;
   hostFolders: (CloudFolder & { host: typeof CLOUD })[];
   trash: CloudTrashed[];
-  sessions: TrashedSession[];
 }> {
   const acct = await loadAccount().catch(() => ({ status: "unavailable" as const, unreachable: true }));
   const signedIn = acct.status === "signed-in";
   const none: CloudTree = { files: [], folders: [], trash: [], sessions: [] };
   let unread = acct.status === "unavailable" && !!acct.unreachable;
-  const { files, folders, trash, sessions } = signedIn ? await cloudTree(acct.user.id, enough).catch(() => ((unread = true), none)) : none;
+  const { files, folders, trash } = signedIn ? await cloudTree(acct.user.id, enough).catch(() => ((unread = true), none)) : none;
   return {
     signedIn,
     unread,
     files,
     folders,
     trash,
-    sessions,
     named: new Map(files.map((f) => [f.id, { title: f.title, folder: f.folder, path: f.path, ...(f.draft ? { draft: true as const } : {}) }])),
     hostFolders: folders.map((f) => ({ ...f, host: CLOUD })),
   };

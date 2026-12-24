@@ -19,7 +19,7 @@ import { parseHostInput } from "./live-workers/host-client";
 import { CLOUD, purgeAt } from "./live-workers/model";
 import { addHost, loadHosts } from "./live-workers/saved-hosts";
 import { deleteAsk, leaveAsk, type DeletePrompt } from "./delete-question";
-import { canLeave, DEVICE, deleteFile, deleteKind, fileIndex, filesSoFar, findFile, hostsOf, leaveFile, liveFileForLiveWorker, loadFileTree, loadTrash, mustAnswer, openApp, openHomeFile, purgeFile, purgeFiles, restoreFile, savedName, type HomeFile } from "./files";
+import { canLeave, DEVICE, deleteFile, deleteKind, fileIndex, filesSoFar, findFile, hostsOf, leaveFile, liveFileForLiveWorker, loadFileTree, loadTrash, sessionsUnread, mustAnswer, openApp, openHomeFile, purgeFile, purgeFiles, restoreFile, savedName, type HomeFile } from "./files";
 import type { FileIndex, TrashedFile } from "../../../../packages/sdk/src/index.ts";
 import { createAnyFile, isCloudDraft } from "./picker";
 import { notifyLiveFilesChanged, removeAppConfirm, removeAppsConfirm, updateLiveFile, type Eraser } from "./live-files";
@@ -367,6 +367,7 @@ export async function filesChange(self: string, msg: Record<string, unknown>, op
     // What changes Trash reads it afresh.
     const now = op === "trash" ? undefined : await loadFileTree([]);
     if (now?.states.has(CLOUD)) throw filesUnread();
+    if (now?.sessionsUnread) throw sessionsUnread();
     const trash = now ? now.trash : await loadTrash();
     if (op === "trash") {
       const agents = trash.some((t) => t.session) ? await sessionIcon() : undefined;

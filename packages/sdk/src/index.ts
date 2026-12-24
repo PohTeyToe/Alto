@@ -1879,7 +1879,10 @@ const agents = {
   async attach(id?: string): Promise<AgentSession | null> {
     return (await ask<{ session: AgentSession | null }>("alto:agents-attach", { ...pageFile(), ...(id !== undefined ? { session: id } : {}) }, PERSON_MS)).session;
   },
-  /** The person's live sessions that have this file open, newest first. */
+  /**
+   * The person's live sessions that have this file open, newest first. One that isn't in it ended, or let go of the file.
+   * Rejects with CloudError "try-again" while Alto can't tell.
+   */
   async list(): Promise<AgentSession[]> {
     return (await ask<{ sessions: AgentSession[] }>("alto:agents-list", pageFile(), PERSON_MS)).sessions;
   },
@@ -1890,7 +1893,7 @@ const agents = {
   /**
    * Ends a session this app started from this file: its agent stops, and it is in the person's Trash for 30 days. Rejects
    * with CloudError "no-session" for one that isn't among list()'s (it ended, or isn't the person's), and "forbidden"
-   * for one of list()'s this app didn't start.
+   * for one of list()'s this app didn't start, "try-again" for one Alto can't read right now (it may still go on).
    */
   async end(id: string): Promise<void> {
     // Not `id`: that names the request its reply answers.

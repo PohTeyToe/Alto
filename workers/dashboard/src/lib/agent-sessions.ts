@@ -120,7 +120,35 @@ export const channelOf = (s: Pick<AgentSessionView, "channel">): string[] | unde
 /** A session view, with where it runs. */
 export type PlacedSession = AgentSessionView & { where: Where };
 
-export const listSessions = async (where: Where): Promise<PlacedSession[]> => (await call<{ sessions: AgentSessionView[] }>(where, "")).sessions.map((s) => ({ ...s, where }));
+/**
+ * A session the cloud couldn't read just now: it may go on or not, so nobody takes it for ended. `last`: as this page
+ * last read it. `since`: when this page first found it unread.
+ */
+export interface UnreadSession {
+  id: string;
+  since: number;
+  last?: PlacedSession;
+}
+/** The person's live sessions in the cloud, and those it couldn't read. */
+export interface LiveSessions {
+  sessions: PlacedSession[];
+  unread: UnreadSession[];
+}
+let lastRead = new Map<string, PlacedSession>();
+let unreadSince = new Map<string, number>();
+export async function listSessions(): Promise<LiveSessions> {
+  const got = await call<{ sessions: AgentSessionView[]; unread?: string[] }>(undefined, "");
+  const sessions = got.sessions.map((s) => ({ ...s, where: undefined }));
+  const unread = (got.unread ?? []).map((id): UnreadSession => {
+    const last = lastRead.get(id);
+    return { id, since: unreadSince.get(id) ?? Date.now(), ...(last ? { last } : {}) };
+  });
+  lastRead = new Map([...sessions, ...unread.flatMap((u) => u.last ?? [])].map((s) => [s.id, s]));
+  unreadSince = new Map(unread.map((u) => [u.id, u.since]));
+  return { sessions, unread };
+}
+/** The live sessions, an unread one as it was last read, newest first. */
+export const asLastRead = ({ sessions, unread }: LiveSessions): PlacedSession[] => [...sessions, ...unread.flatMap((u) => u.last ?? [])].sort((a, b) => b.at - a.at);
 export const getSession = async (where: Where, id: string) => (await call<{ session: AgentSessionView }>(where, `/${id}`)).session;
 export const startSession = async (where: Where, name: string) => (await call<{ session: AgentSessionView }>(where, "", { method: "POST", body: name.trim() ? { name: name.trim() } : {} })).session;
 export const endSession = async (where: Where, id: string) => void (await call(where, `/${id}/end`, { method: "POST", body: {} }));

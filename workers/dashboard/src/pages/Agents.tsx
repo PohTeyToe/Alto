@@ -118,6 +118,10 @@ const SESSION_TABS = [
   { value: "files", label: "Open files" },
 ] as const;
 
+/** A session the cloud couldn't read just now, and one this page never read the name of. */
+const UNREAD = "Can't be read right now";
+const UNNAMED = "Agent session";
+
 /** How often the hosts and sessions are read again. */
 const READ_MS = 10_000;
 
@@ -137,8 +141,8 @@ function useRead<T>(read: () => Promise<T>): { now?: T; error?: string } {
 /** The person's Agentbase hosts and their live sessions, read together: which sessions run on no host is known only from both. */
 const useHostsAndSessions = () =>
   useRead(async () => {
-    const [hosts, sessions] = await Promise.all([listHosts(), listSessions(undefined)]);
-    return { hosts, sessions };
+    const [hosts, live] = await Promise.all([listHosts(), listSessions()]);
+    return { hosts, ...live };
   });
 
 /** Where each session on a host runs, by the session's id. */
@@ -225,6 +229,7 @@ function HostList() {
   const hosts = now?.hosts;
   const placed = placements(hosts);
   const loose = now ? now.sessions.filter((v) => !placed.has(v.id)) : [];
+  const looseUnread = now ? now.unread.filter((u) => !placed.has(u.id)) : [];
   // How to get Agentbase, under the hosts: asked for here, or by the sidebar's Install (NavSidebar.tsx Install).
   const [asked, setAdding] = useState(false);
   const adding = asked || (useLocation().state as { get?: boolean } | null)?.get === true;
@@ -265,7 +270,7 @@ function HostList() {
         </ul>
       )}
       {error && <p className={agentsError} role="alert">{error}</p>}
-      {loose.length > 0 && (
+      {loose.length + looseUnread.length > 0 && (
         <>
           <h2 className={agentsSection}>Sessions on no host</h2>
           <p className={agentsHint}>You put these back from Trash, or an agent connects to them by itself. End one you no longer need.</p>
@@ -283,6 +288,14 @@ function HostList() {
                 </li>
               );
             })}
+            {looseUnread.map((u) => (
+              <li key={u.id}>
+                <Link className={agentsRow} to={`/agents/${u.id}`}>
+                  <span className={agentsRowName}>{u.last?.name ?? UNNAMED}</span>
+                  <span className={agentsRowMeta}>{UNREAD}</span>
+                </Link>
+              </li>
+            ))}
           </ul>
         </>
       )}
@@ -296,7 +309,7 @@ function HostList() {
  */
 function HostPage({ id }: { id: string }) {
   const { now, error: unread } = useHostsAndSessions();
-  const { hosts, sessions } = now ?? {};
+  const { hosts, sessions, unread: unreadSessions } = now ?? {};
   const [failed, setError] = useState<string>();
   const error = failed ?? unread;
   const navigate = useNavigate();
@@ -304,10 +317,11 @@ function HostPage({ id }: { id: string }) {
   if (!hosts) return <AgentsHead>{error ? <p className={agentsError} role="alert">{error}</p> : null}</AgentsHead>;
   if (!h) return <AgentsHead><p className={agentsPageEmpty}>No such host. It may have been removed.</p></AgentsHead>;
   const claude = h.hello?.providers?.find((p) => p.kind === "claude");
-  // Its sessions that run, as the cloud lists them.
+  // Its sessions that run, as the cloud lists them, and those it couldn't read.
   const here = h.sessions.flatMap((hs) => {
     const v = sessions?.find((x) => x.id === hs.id);
-    return hs.state !== "ended" && v && v.ended === undefined ? [{ hs, v }] : [];
+    const u = unreadSessions?.find((x) => x.id === hs.id);
+    return hs.state !== "ended" && (v || u) ? [{ hs, v: v ?? u?.last, unread: !!u }] : [];
   });
   return (
     <>
@@ -337,12 +351,13 @@ function HostPage({ id }: { id: string }) {
       {sessions && here.length === 0 && <p className={agentsEmpty}>None running.</p>}
       {here.length > 0 && (
         <ul className={agentsList}>
-          {here.map(({ hs, v }) => (
-            <li key={v.id}>
-              <Link className={agentsRow} to={`/agents/${v.id}`}>
-                <span className={agentsRowName}>{v.name}</span>
+          {here.map(({ hs, v, unread }) => (
+            <li key={hs.id}>
+              <Link className={agentsRow} to={`/agents/${hs.id}`}>
+                <span className={agentsRowName}>{v?.name ?? UNNAMED}</span>
                 <span className={agentsRowMeta}>
-                  {`${PROVIDER_NAMES[hs.provider] ?? hs.provider}: ${AGENT_STATE[hs.state]}`} · started {when(v.at)}
+                  {`${PROVIDER_NAMES[hs.provider] ?? hs.provider}: ${AGENT_STATE[hs.state]}`} · started {when(v?.at ?? hs.at)}
+                  {unread ? ` · ${UNREAD}` : ""}
                   {hs.error ? ` · ${hs.error}` : ""}
                 </span>
               </Link>

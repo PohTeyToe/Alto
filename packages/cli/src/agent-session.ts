@@ -231,8 +231,10 @@ export async function sessionCommand(argv: string[], io: Out): Promise<number> {
       return 0;
     }
     case "ls": {
-      const { sessions } = (await call(at, "")) as { sessions: View[] };
-      io.out(json ? JSON.stringify({ sessions }) : sessions.length ? sessions.map(line).join("\n") : "No agent sessions. Start one: alto session new [name]");
+      // `unread`: ids of those Alto couldn't read just now, which may go on or not.
+      const { sessions, unread = [] } = (await call(at, "")) as { sessions: View[]; unread?: string[] };
+      const lines = [...sessions.map(line), ...unread.map((id) => `${id}  can't be read right now`)];
+      io.out(json ? JSON.stringify({ sessions, ...(unread.length && { unread }) }) : lines.length ? lines.join("\n") : "No agent sessions. Start one: alto session new [name]");
       return 0;
     }
     case "new": {

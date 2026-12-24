@@ -1,6 +1,7 @@
 // The Agents page's calls (ShellEntry, as the signed-in person), and the same for `alto session` on the CLI's device
 // login (/cli/agents/…):
-//   GET    /agents                          { sessions: [view] }  the person's sessions, newest first
+//   GET    /agents                          { sessions: [view], unread?: [id] }  the person's sessions, newest first;
+//                                           unread: those that couldn't be read now, which may go on or not
 //   POST   /agents { name? }                a new session: { session: view }
 //   GET    /agents/<id>                     { session: view }
 //   POST   /agents/<id>/end                 ends it: it goes to Trash, and is deleted for good after 30 days
@@ -44,7 +45,7 @@ import { parseLiveWorkerId, type Role } from "../dashboard/src/lib/live-workers/
 import { cleanHandle } from "../dashboard/src/lib/handles";
 import { cleanText } from "../dashboard/src/lib/shown-name";
 import { SESSION_APP, SESSION_ID, aliasFrom, sessionPath } from "./agent-sessions";
-import { HOST_ID, WATCH_OWNER, WATCH_URL, deleteSession, hostStartOf, hostViews, liveSessions, removeHost, trashSession } from "./agentbase";
+import { HOST_ID, WATCH_OWNER, WATCH_URL, deleteSession, errorKind, hostStartOf, hostViews, liveSessions, removeHost, trashSession } from "./agentbase";
 
 const RANK: Record<Role, number> = { viewer: 1, editor: 2, owner: 3 };
 /** A message to a session's agent, at most (characters). */
@@ -70,7 +71,10 @@ export async function agentsRoute(request: Request, path: string, user: string, 
   if (host && request.method === "DELETE" && cli) return browserOnly();
   if (host && request.method === "DELETE") return (await removeHost(exports, user, host[1]!)) ? json({ removed: true }) : fail("no-host", "No such host.", 404);
   if (path === "/agents") {
-    if (request.method === "GET") return json({ sessions: await liveSessions(exports, user) });
+    if (request.method === "GET") {
+      const { sessions, unread } = await liveSessions(exports, user);
+      return json({ sessions, ...(unread.length ? { unread } : {}) });
+    }
     if (request.method === "POST") {
       const body = (await jsonBody(request)) as Record<string, unknown> | null;
       const name = cleanText(body?.name, 80) ?? defaultName();
@@ -91,11 +95,12 @@ export async function agentsRoute(request: Request, path: string, user: string, 
       const id = `as_${randomId(16)}`;
       // Full: ended ones still noted give their places back, else the person ends one. (Undefined from a Workspace on the build before the refusal: noted.)
       if ((await ws.noteSession(id)) === false) {
-        const live = (await liveSessions(exports, user)).length;
+        const { sessions, unread } = await liveSessions(exports, user);
+        const live = sessions.length + unread.length;
         if ((await ws.noteSession(id)) === false) return fail("too-many", `You have ${live} agent sessions open, as many as Alto keeps. End one you no longer need on the Agents page, then start a new one.`, 409);
       }
-      /** It never started: nothing of it is anyone's to keep. What couldn't be deleted now is logged, and tried again. */
-      const unstarted = () => deleteSession(exports, user, id).catch(() => {});
+      /** It never started: nothing of it is anyone's to keep. What couldn't be deleted now is logged, and stays among theirs or is tried again. */
+      const unstarted = () => deleteSession(exports, user, id).catch((e: unknown) => log("session-delete-failed", { error: errorKind(e) }));
       await session(id).create({ id, owner: user, name, origin, url: `${origin}${sessionPath(id)}`, ...(placed ? { agentsOpen: false } : {}), ...(open ? { startedBy: { app: open.app, lw: open.lw } } : {}) });
       // The file it starts from is open, and its agent hears that file, before the agent starts.
       if (open) {

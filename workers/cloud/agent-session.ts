@@ -20,6 +20,7 @@ import { addressPath } from "../dashboard/src/lib/address";
 import { parseLiveWorkerId, purgeAt, trashExpired, type Role } from "../dashboard/src/lib/live-workers/model";
 import { loggedAlarm } from "./alarm-error";
 import { log, type Call, type Env } from "./worker";
+import { errorKind } from "./agentbase";
 import { fileToOpen } from "./agent-sessions-routes";
 import { SESSION_APP, sessionIdIn } from "./agent-sessions";
 import { SessionCore, UpstreamError, type OpenFile, type SessionCaller, type SessionPlace } from "./session-core";
@@ -236,9 +237,6 @@ export class AgentSession extends DurableObject<Env> {
     return this.#core.serve(request, caller);
   }
 }
-
-/** An error by its class alone: its message can hold what people wrote. */
-const errorKind = (e: unknown) => (e instanceof Error ? e.name : typeof e);
 
 /**
  * Tells a file's app runner that session `id`, which had it open, ended (AppRunner.sessionEnded: the app's

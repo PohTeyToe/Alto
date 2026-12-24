@@ -210,7 +210,7 @@ interface Listed {
 interface CloudListed extends Listed {
   trash: (readonly [string, TrashEntry[]])[];
   trashElsewhere: CloudTrashed[];
-  sessions: TrashedSession[];
+  sessions: TrashedSession[] | null;
   folders: HostFolder[];
   /** The apps, by DID, whose files and Trash aren't in it: their store is still being asked, or (`silent`) it didn't answer. */
   late: ReadonlySet<string>;
@@ -364,7 +364,7 @@ function together(apps: AppSummary[], cloud: CloudListed | undefined, hosts: Lis
     actors,
     trash: new Map(cloud?.trash),
     trashElsewhere: cloud?.trashElsewhere ?? [],
-    sessions: cloud?.sessions ?? [],
+    sessions: cloud ? cloud.sessions : [],
     others: files.filter((f) => !installed.has(f.app.did)),
     named: new Map<string, HostName>(files.filter((f) => f.title || f.folder || f.path).map((f) => [f.id, { title: f.title, folder: f.folder, path: f.path, draft: f.draft, link: f.link }])),
     // Other hosts keep no folders yet.
@@ -1121,6 +1121,8 @@ export interface FileTree extends Missing {
   files: HomeFile[];
   folders: HostFolder[];
   trash: TrashFile[];
+  /** The agent sessions in Trash couldn't be read, and aren't in `trash`. */
+  sessionsUnread?: true;
 }
 
 /** What isn't in a listing: `cloud` and `hosts` as they have answered, each `over` once it has or was given up on. */
@@ -1137,8 +1139,8 @@ function missingOf(apps: AppSummary[], parts: { host: FileHost; value?: Listed; 
 
 async function treeOf(all: ReturnType<typeof together>, missing: Missing): Promise<FileTree> {
   const [apps, liveFiles, hidden] = await Promise.all([listApps(), listLiveFiles(), hiddenLiveWorkers()]);
-  const trash = trashFiles(apps, all.trash, all.trashElsewhere, all.sessions);
-  return { ...missing, files: homeFiles(apps, liveFiles, all.actors, new Set([...hidden, ...trash.map((t) => t.key)]), all.others, all.named), folders: all.folders, trash };
+  const trash = trashFiles(apps, all.trash, all.trashElsewhere, all.sessions ?? []);
+  return { ...missing, files: homeFiles(apps, liveFiles, all.actors, new Set([...hidden, ...trash.map((t) => t.key)]), all.others, all.named), folders: all.folders, trash, ...(all.sessions ? {} : { sessionsUnread: true as const }) };
 }
 
 /**
@@ -1209,11 +1211,19 @@ export function unlisted(tree: Missing | undefined, did?: string): string | unde
   return [hosts.length && filesUnread(hosts).message, apps && `Alto couldn't list the files of ${apps}.`].filter(Boolean).join(" ") || undefined;
 }
 
+/** Trash isn't said to be without the agent sessions that couldn't be read. */
+export const sessionsUnread = () => new CloudError("unreachable", "Alto couldn't read your agent sessions in Trash. Try again in a moment.");
+
 /** The cloud's Trash, from the round filesSoFar has going, else from the cloud alone: no other host keeps one. */
 export async function loadTrash(): Promise<TrashFile[]> {
   const apps = await listApps();
   const { trash, trashElsewhere, sessions, unread } = await (goingRound(roundOf(apps))?.cloud ?? askCloud(apps)).answer;
   if (unread) throw filesUnread();
+  if (!sessions) {
+    // Try again reads them, not the listing kept for a moment.
+    dropCloudTreeCache();
+    throw sessionsUnread();
+  }
   return trashFiles(apps, new Map(trash), trashElsewhere, sessions);
 }
 

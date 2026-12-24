@@ -2,6 +2,7 @@
 // and the Drives name and place them. A store nobody asked for hours can take seconds to its first answer, so the listing
 // comes in parts (?parts): a line for the person's folders, their agent sessions in Trash (which are no app's) and the
 // apps to wait for, then one for each app, as it is in.
+import { errorKind, twice } from "./agentbase";
 import { allDids, appStore, keptDid } from "./did-alias";
 import type { AppStore } from "./app-store";
 import type { Deployed } from "./deploy";
@@ -23,12 +24,12 @@ export async function listFiles(exports: any, user: string, accountHandle: strin
   const began = Date.now();
   const directory = exports.Directory.getByName("all");
   // Their handle starts their files' paths (claimed here the first time, as on /me).
-  const [noted, mine, handle, trashedSessions]: [string[], ReturnType<Drive["list"]>, string, ReturnType<Workspace["trashedSessions"]>] = await Promise.all([
+  const [noted, mine, handle, trashedSessions]: [string[], ReturnType<Drive["list"]>, string, ReturnType<Workspace["trashedSessions"]> | null] = await Promise.all([
     exports.Inbox.getByName(user).apps(),
     exports.Drive.getByName(user).list(),
     directory.claim(user, accountHandle),
-    // Its Workspace may run the build before sessions in Trash for a few minutes after a deploy: none yet.
-    exports.Workspace.getByName(user).trashedSessions().catch(() => []),
+    // Null: they couldn't be read, which Trash says (loadTrash). The files don't wait or fail for it.
+    twice(() => exports.Workspace.getByName(user).trashedSessions() as Promise<ReturnType<Workspace["trashedSessions"]>>).catch((e: unknown) => (log("sessions-trash-unread", { error: errorKind(e) }), null)),
   ]);
   // Noted under the DID the app's data is kept by; listed under its newest (did-alias.ts), which two may share.
   const apps = new Map<string, string[]>();

@@ -241,7 +241,7 @@ export class AgentbaseHost extends DurableObject<Env> {
     const h = this.#host();
     if (!h || h.owner !== owner) return false;
     // Its sessions end with it (their files are told), since no agent of theirs runs anywhere now.
-    await Promise.allSettled(Object.keys(this.#sessions()).map((id) => this.ctx.exports.AgentSession.getByName(id).end(owner)));
+    await Promise.all(Object.keys(this.#sessions()).map((id) => this.#end(id, owner)));
     for (const ws of this.ctx.getWebSockets()) {
       try {
         ws.close(REVOKED, "removed");
@@ -333,7 +333,7 @@ export class AgentbaseHost extends DurableObject<Env> {
       delete sessions[id];
       const owner = this.#host()?.owner;
       // Its watchers hear it once Alto ended it, so a page that reads the sessions again finds it gone.
-      if (owner) this.ctx.waitUntil(this.ctx.exports.AgentSession.getByName(id).end(owner).catch(() => {}).then(() => this.#changed()));
+      if (owner) this.ctx.waitUntil(this.#end(id, owner).then(() => this.#changed()));
     } else {
       const conversation = str(m.conversation, 64);
       const error = str(m.error, 300);
@@ -341,6 +341,11 @@ export class AgentbaseHost extends DurableObject<Env> {
     }
     this.#keepSessions(sessions);
     return state !== "ended";
+  }
+
+  /** Ends a session in Alto. One that couldn't be is logged, and goes on there: the Agents page lists it, on no host, where its person can end it. */
+  async #end(id: string, owner: string): Promise<void> {
+    await twice(() => this.ctx.exports.AgentSession.getByName(id).end(owner)).catch((e: unknown) => log("session-end-failed", { error: errorKind(e) }));
   }
 
   #ask(p: Pending) {
@@ -641,20 +646,33 @@ async function forgetGone(exports: any, user: string, id: string): Promise<void>
   await exports.Workspace.getByName(user).forgetSession(id);
 }
 
-/** The person's sessions that go on, newest first. One noted among them that ended goes to Trash, and one gone is forgotten. */
-export async function liveSessions(exports: any, user: string): Promise<{ id: string }[]> {
+/** What `call` answers, asked again at once where it failed: an object that restarts for a deploy fails what it was doing. */
+export const twice = <T>(call: () => Promise<T>): Promise<T> => call().catch(call);
+
+/** An error by its class alone: its message can hold what people wrote. */
+export const errorKind = (e: unknown) => (e instanceof Error ? e.name : typeof e);
+
+/**
+ * The person's sessions that go on, newest first, and `unread`: the ids of those that couldn't be read now, which may
+ * go on or not. They are named, never left out as if they had ended, and never an error for all: one that is damaged
+ * for good would take the others with it. One noted that ended goes to Trash, and one gone is forgotten.
+ */
+export async function liveSessions(exports: any, user: string): Promise<{ sessions: { id: string }[]; unread: string[] }> {
   const ids: string[] = await exports.Workspace.getByName(user).sessions();
-  const views: ({ id: string; ended?: number } | null | undefined)[] = await Promise.all(ids.map((id) => exports.AgentSession.getByName(id).view(user).catch(() => undefined)));
+  let error: unknown;
+  const views: ({ id: string; ended?: number } | null | undefined)[] = await Promise.all(ids.map((id) => twice(() => exports.AgentSession.getByName(id).view(user) as Promise<{ id: string; ended?: number } | null>).catch((e: unknown) => void (error = e))));
+  const unread = ids.filter((_, i) => views[i] === undefined);
+  if (unread.length) log("session-read-failed", { sessions: unread.length, error: errorKind(error) });
   for (const [i, v] of views.entries()) {
     try {
       if (v === null) await forgetGone(exports, user, ids[i]!);
       else if (v?.ended !== undefined) await exports.AgentSession.getByName(ids[i]!).trash(user);
     } catch (e) {
       // It stays noted: the next read of the list tries again.
-      log("session-trash-failed", { error: e instanceof Error ? e.name : typeof e });
+      log("session-trash-failed", { error: errorKind(e) });
     }
   }
-  return views.filter((v): v is { id: string } => !!v && v.ended === undefined);
+  return { sessions: views.filter((v): v is { id: string } => !!v && v.ended === undefined), unread };
 }
 
 /** The person's hosts, each as AgentbaseHost.view says; a host gone is forgotten. Throws when they can't be read: none is an answer. */
@@ -683,6 +701,7 @@ async function notMember(membership: (user: string) => Promise<Membership>, owne
   return m === "not-member" ? fail("not-a-member", "This host's owner isn't a member of Alto now.", 403) : fail("try-again", "Alto couldn't check membership just now: try again in a minute.", 503);
 }
 
+/** One that stays noted is forgotten when the hosts are next read. */
 const forgetHostOf = (exports: any, user: string, id: string) => exports.Workspace.getByName(user).forgetAgentbaseHost(id).catch(() => {});
 
 /** What POST /agents takes to start a session on a host, checked; a string says what is wrong. */
