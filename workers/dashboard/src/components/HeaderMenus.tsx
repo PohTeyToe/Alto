@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { useNavigate } from "react-router";
-import { notifications, signOut, type CloudNotice } from "../lib/cloud";
+import { isUnread, notifications, signOut, type CloudNotice } from "../lib/cloud";
 import { signIn } from "../lib/sign-in";
 import { useAccounts } from "../lib/accounts";
 import { appWithBundleId, type InstalledApp } from "../lib/apps";
@@ -54,8 +54,8 @@ export function HeaderMenus({ onHome, nav, phone }: { onHome: boolean; nav?: boo
     if (!onHome) setHelp(false);
   }, [onHome]);
   const first = accounts[0];
-  // Signed in nowhere, the person is a guest.
-  const who = first?.label ?? "Guest";
+  // Signed in nowhere, the person is a guest, unless that couldn't be read just now.
+  const who = first?.label ?? (isUnread(cloud) ? "Account" : "Guest");
   return (
     <>
       {cloud.status === "signed-out" && (
@@ -115,7 +115,7 @@ export function HeaderMenus({ onHome, nav, phone }: { onHome: boolean; nav?: boo
               <button
                 ref={button}
                 className="header-avatar flex items-center justify-center w-7 h-7 p-0 border-none rounded-full bg-transparent [transition:background-color_80ms_ease-out] [&_.avatar]:w-6 [&_.avatar]:h-6 [&_.avatar]:border-none [&_.avatar]:bg-foreground [&_.avatar]:text-background [&_.avatar]:text-[length:10px] [&&.header-avatar]:[&:is(:hover,_[aria-expanded='true'])]:bg-(color:--bar-hover) focus-visible:outline-none focus-visible:[box-shadow:0_0_0_2px_var(--muted)]"
-                aria-label={first ? `${PRODUCT_NAME} menu: ${first.label}` : `${PRODUCT_NAME} menu: not signed in`}
+                aria-label={first ? `${PRODUCT_NAME} menu: ${first.label}` : `${PRODUCT_NAME} menu: ${isUnread(cloud) ? "can't check your sign-in" : "not signed in"}`}
                 aria-haspopup="menu"
                 aria-expanded={open}
                 onClick={() => setOpen((o) => !o)}

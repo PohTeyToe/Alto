@@ -13,6 +13,7 @@ import { useOpenedApps } from "../lib/opened-apps";
 import { useRemovals } from "../lib/remove-app";
 import { isAppItself } from "../lib/live-files";
 import { startId } from "../lib/tab-ids";
+import { isUnread } from "../lib/cloud";
 import { deleteChat, listChats, type Chat } from "../lib/chats";
 import { listDevApps, onDevAppsChanged, promotedApp, type DevAppSummary } from "../lib/dev-store";
 import { newOf, openHomeFile, type HomeFile } from "../lib/files";
@@ -291,20 +292,22 @@ const failed = (e: unknown) => say(e instanceof Error ? e.message : String(e), t
 
 /** The person: the first signed-in account's face and name, or a guest's. A press opens Alto's menu over it, as the header's face does, with Help as rows beside it. */
 function Person({ onHome }: { onHome: boolean }) {
-  const first = useAccounts().accounts[0];
+  const { accounts, cloud } = useAccounts();
+  const first = accounts[0];
+  const unread = isUnread(cloud);
   const button = useRef<HTMLButtonElement>(null);
   const [open, setOpen] = useState(false);
   // The tips are Home's, and Install is the button beside the person.
   const help = useHelp({ tips: onHome, install: false });
-  const who = first?.label ?? "Guest";
+  const who = first?.label ?? (unread ? "Account" : "Guest");
   return (
     <>
       <SidebarAccount
         ref={button}
         name={who}
-        detail={first ? undefined : "Not signed in"}
+        detail={first ? undefined : unread ? "Can't check sign-in" : "Not signed in"}
         media={<Avatar label={who} image={first?.image} text={who.slice(0, 2)} />}
-        aria-label={first ? `${PRODUCT_NAME} menu: ${who}` : `${PRODUCT_NAME} menu: not signed in`}
+        aria-label={first ? `${PRODUCT_NAME} menu: ${who}` : `${PRODUCT_NAME} menu: ${unread ? "can't check your sign-in" : "not signed in"}`}
         aria-haspopup="menu"
         aria-expanded={open}
         onClick={() => setOpen((o) => !o)}

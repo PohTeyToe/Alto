@@ -65,6 +65,11 @@ export type Account =
   | { status: "signed-out" }
   | { status: "signed-in"; user: AccountUser };
 
+/** Whether who is signed in couldn't be read: nobody is said to be signed out then. It is read again by itself. */
+export const isUnread = (a: Account): boolean => a.status === "unavailable" && !!a.unreachable;
+/** What a page that needs the account says then. */
+export const UNREAD_WORDS = "Alto can't check your sign-in right now. It tries again by itself.";
+
 let account: Account = { status: "loading" };
 const listeners = new Set<() => void>();
 let loading: Promise<Account> | undefined;
@@ -122,6 +127,10 @@ function set(next: Account) {
 
 /** A sign-in that couldn't be read is read again by the next ask this long after. */
 const SESSION_RETRY_MS = 3_000;
+/** And by itself, waiting twice as long each time up to this: nothing on the page may ask again. */
+const SESSION_RETRY_MAX_MS = 30_000;
+let wait = SESSION_RETRY_MS;
+let rereading: ReturnType<typeof setTimeout> | undefined;
 
 async function readAccount(): Promise<Account> {
   try {
@@ -152,6 +161,11 @@ export function loadAccount(force = false): Promise<Account> {
     reading = false;
     readAt = Date.now();
     set(next);
+    clearTimeout(rereading);
+    if (next.status === "unavailable" && next.unreachable) {
+      rereading = setTimeout(() => void loadAccount(true), wait);
+      wait = Math.min(wait * 2, SESSION_RETRY_MAX_MS);
+    } else wait = SESSION_RETRY_MS;
     return next;
   });
   loading = run;
@@ -241,6 +255,8 @@ async function cloudAnswer<T>(res: Response): Promise<T> {
   const type = res.headers.get("content-type") ?? "";
   if (!type.includes("json")) throw new CloudError("unavailable", `The Alto cloud didn't answer as expected (${res.status}). Try again.`);
   const body = (await res.json()) as T & { error?: string; message?: string };
+  // The sign-in couldn't be read just now (worker.ts unread): as no answer at all, so what asks tries again.
+  if (res.status === 503 && body.error === "temporarily_unavailable") throw new CloudError("unreachable", body.message ?? noAnswer());
   if (!res.ok) throw new CloudError(body.error ?? "error", body.message ?? `Something went wrong (${res.status}). Try again.`);
   return body;
 }

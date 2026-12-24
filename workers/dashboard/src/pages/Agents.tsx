@@ -13,7 +13,7 @@ import { Icon } from "../components/Icon";
 import { Menu, MenuItem } from "../components/Menu";
 import { Tabs } from "../components/Tabs";
 import { listApps, onAppsChanged, type AppSummary } from "../lib/apps";
-import { dropCloudTreeCache, ownCloudTree, useAccount, WHOLE } from "../lib/cloud";
+import { dropCloudTreeCache, isUnread, ownCloudTree, UNREAD_WORDS, useAccount, WHOLE } from "../lib/cloud";
 import { AGENTBASE_ZIP, useAgentbaseBuild } from "../lib/agentbase-build";
 import { purgeAt } from "../lib/live-workers/model";
 import { signIn } from "../lib/sign-in";
@@ -159,7 +159,8 @@ export function Agents() {
         <AgentsHead>
           <h1>Agents</h1>
           <p className={agentsHint}>
-            Run coding agents on your Mac and follow them here. Sign in to start one. <button className={linkButton} onClick={() => signIn()}>Sign in</button>
+            Run coding agents on your Mac and follow them here.{" "}
+            {isUnread(account) ? UNREAD_WORDS : <>Sign in to start one. <button className={linkButton} onClick={() => signIn()}>Sign in</button></>}
           </p>
         </AgentsHead>
         <GetAgentbase />

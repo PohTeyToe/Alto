@@ -39,8 +39,8 @@ import { withoutCookies } from "../cloud/cookies";
 import { cutAnswer, isDropped } from "../cloud/runner-reset";
 import { batchFiles, HttpRangeSource, RangeBundle, readHead } from "./src/lib/swbn/range";
 import { hex } from "./src/lib/swbn/digest";
-import { renewOnce, withoutBody, type RenewalStore, type TokenNames } from "./renewal";
-import { signInUnsure } from "./sign-in-state";
+import { dropsToken, renewOnce, withoutBody, type RenewalStore, type TokenNames } from "./renewal";
+import { signInUnread, signInUnsure } from "./sign-in-state";
 import { parseGitAddress } from "./src/lib/address";
 import { parseResourcePath } from "../cloud/oauth";
 import { sessionOfPath } from "../cloud/agent-sessions";
@@ -219,12 +219,14 @@ type Ctx = { waitUntil(promise: Promise<unknown>): void };
  * settles. waitUntil keeps this request alive until its part is done, so a load it started always finishes.
  */
 function sessionOf(request: Request, env: Env, ctx: Ctx) {
-  const resolving = renewOnce(withoutBody(request), renewals(env), names(request, env), verifyFor(env, request), (r) => authFor(env, request).resolve(r), (r) => r.setCookies).then(({ result, setCookies }) => ({
+  const resolving = renewOnce(withoutBody(request), renewals(env), names(request, env), verifyFor(env, request), (r) => authFor(env, request).resolve(r), (r) => r.setCookies).then(({ result, setCookies, stale }) => ({
     ...result,
     // Only a browser's sign-in names a web session: a CLI's device login token, put in the cookie, signs nobody in.
     session: result.session?.principal.sessionId ? result.session : null,
     /** Resolved to someone with no web session: definitely no sign-in here, not one that couldn't be renewed. */
     resolvedWithoutWebSession: !!result.session && !result.session.principal.sessionId,
+    /** Who is signed in couldn't be read just now: answered with unread(), never as signed out. */
+    unread: signInUnread({ signedIn: !!result.session, stale, dropped: result.refused || dropsToken(setCookies, names(request, env)), hasTokenCookie: hasTokenCookie(request, names(request, env)) }),
     setCookies,
   }));
   ctx.waitUntil(resolving.catch(() => {}));
@@ -247,12 +249,25 @@ function renewals(env: Env): RenewalStore {
   };
 }
 
+/** The answer while who is signed in can't be read: ask again soon. */
+const unread = () =>
+  Response.json({ error: "temporarily_unavailable", message: "Alto can't check your sign-in right now. Try again in a moment." }, { status: 503, headers: { "Cache-Control": "no-store", "Retry-After": "5" } });
+
+/** Whether aui-auth's answer to /api/auth/session says nobody is signed in only because it couldn't be read. */
+async function sessionUnread(request: Request, env: Env, res: Response, setCookies: string[], stale: boolean): Promise<boolean> {
+  if (new URL(request.url).pathname !== "/api/auth/session" || !res.ok) return false;
+  const { user } = (await res.clone().json()) as { user: unknown };
+  const n = names(request, env);
+  return signInUnread({ signedIn: !!user, stale, dropped: dropsToken(setCookies, n), hasTokenCookie: hasTokenCookie(request, n) });
+}
+
 /** aui-auth's own routes (/api/auth/*), with renewals handled as for every other request. */
 async function authRoute(request: Request, env: Env, ctx: Ctx): Promise<Response | null> {
   const handling = renewOnce(request, renewals(env), names(request, env), verifyFor(env, request), (r) => authFor(env, request).handle(r), (res) => res?.headers.getSetCookie() ?? []);
   ctx.waitUntil(handling.catch(() => {}));
-  const { result: res, setCookies } = await handling;
-  if (!res) return null;
+  const { result, setCookies, stale } = await handling;
+  if (!result) return null;
+  const res = (await sessionUnread(request, env, result, setCookies, stale)) ? unread() : result;
   // Signed out (aui-auth answered its redirect): the broker cookie's sign-in ends too, its refresh cookies with it.
   if (env.CLOUD && request.method === "POST" && new URL(request.url).pathname === "/api/auth/logout" && res.status === 303) {
     setCookies.push(...(await endBrokerCookie(request, env.CLOUD)));
@@ -342,9 +357,10 @@ async function buildFiles(request: Request, did: string, hash: string, ctx: Ctx)
 
 /** A store path's answer: the file for a member, else 401 or 403. */
 async function storeFile(request: Request, env: Env, ctx: Ctx): Promise<Response> {
-  const { session, setCookies } = await sessionOf(request, env, ctx);
+  const { session, setCookies, unread: unknown } = await sessionOf(request, env, ctx);
   let res: Response;
-  if (!session) {
+  if (unknown) res = unread();
+  else if (!session) {
     res = Response.json({ error: "sign-in-required", message: "Sign in to see the App Store." }, { status: 401 });
   } else if (!isStoreMember(session, env.STORE_EXTRA_MEMBERS)) {
     res = Response.json(
@@ -606,7 +622,7 @@ async function shellFile(request: Request, env: Env, ctx: Ctx): Promise<Response
     if (!(res.headers.get("Content-Type") ?? "").startsWith("text/html")) return res;
   }
   // Before the Worker has its key (a new Worker's first deploy), nobody is signed in.
-  const { session, setCookies, refused = false, resolvedWithoutWebSession = false } = signInReady(env) ? await sessionOf(request, env, ctx) : { session: null, setCookies: [] };
+  const { session, setCookies, refused = false, resolvedWithoutWebSession = false, unread: unknown = false } = signInReady(env) ? await sessionOf(request, env, ctx) : { session: null, setCookies: [] };
   const members = env.ALTO_MEMBERS_ONLY ? refusal(request, session, env.STORE_EXTRA_MEMBERS, isPageLoad(request)) : null;
   // The beta gate (discord-gate.ts), for a signed-in member.
   const gate = members ? null : await discordRefusal(request, session, env, env.CLOUD, isPageLoad(request));
@@ -614,8 +630,9 @@ async function shellFile(request: Request, env: Env, ctx: Ctx): Promise<Response
   // The landing page's own: for someone signed in who may not have the shell, and for what reads a text without loading a page.
   if (atLanding && (!isPageLoad(request) || (session && no))) return withCookies(await landingPage(request, env), setCookies);
   // A guest: signed out at Home or one of those pages, or fetching what they run on (scripts, styles and fonts). Any
-  // other page of the shell asks a guest to sign in first, and comes back to it.
-  const guest = !session && (atHome || atLanding || nowhere || !isPageLoad(request));
+  // other page of the shell asks a guest to sign in first, and comes back to it. Someone whose sign-in couldn't be read
+  // just now gets the shell too, which says so and reads it again.
+  const guest = !session && (atHome || atLanding || nowhere || unknown || !isPageLoad(request));
   if (members && session) noteRefusedSignIn(request, session, env, ctx);
   // DBAT's broker cookie (dbat.ts), next to the sign-in on this host's own pages.
   // A sign-in that couldn't be renewed now (accounts unreachable) isn't a sign-out: its broker is left as it is.
@@ -805,11 +822,12 @@ async function cloud(request: Request, env: Env, ctx: Ctx, extra: Record<string,
   if ((write || upgrade) && request.headers.get("origin") !== url.origin) {
     return Response.json({ error: "cross-origin" }, { status: 403 });
   }
-  const { session, setCookies } = await sessionOf(request, env, ctx);
+  const { session, setCookies, unread: unknown } = await sessionOf(request, env, ctx);
   // Bundles stay public (share links, hosts and publish scripts read them), but for the hash of a store-only app's newest build.
   // So do apps' DID moves (workers/cloud/did-moves.ts): every device follows them, signed in or not;
   // and the Alto Recovery Log (workers/cloud/recovery-log.ts), which anyone may read and check.
   const open = url.pathname.startsWith("/api/cloud/bundles/") || url.pathname === "/api/cloud/did-moves" || /^\/api\/cloud\/recovery-log(\/|$)/.test(url.pathname);
+  if (unknown && !open) return withCookies(unread(), setCookies);
   const no = env.ALTO_MEMBERS_ONLY && !open ? refusal(request, session, env.STORE_EXTRA_MEMBERS, false) : null;
   if (no) {
     if (session) noteRefusedSignIn(request, session, env, ctx);

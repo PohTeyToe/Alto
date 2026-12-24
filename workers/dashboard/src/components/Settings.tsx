@@ -10,7 +10,7 @@ import { useIsMobile } from "./Panels";
 import { AiSpendRow } from "./SpendLimit";
 import { useArmed } from "./useArmed";
 import { loadCloudAi, onCloudAiChanged, removeCloudKey, saveCloudKey, type CloudAi } from "../lib/ai-account";
-import { useAccount } from "../lib/cloud";
+import { isUnread, UNREAD_WORDS, useAccount } from "../lib/cloud";
 import { signIn } from "../lib/sign-in";
 import { listApps, movedFromOf, onAppsChanged, type AppSummary } from "../lib/apps";
 import {
@@ -207,11 +207,12 @@ export function SettingsDialog({ pane, setting, onPane, onClose }: { pane: Setti
  * where there is one. Nothing until the account is read, so it never shows to someone signed in.
  */
 function SignedOut({ children }: { children: ReactNode }) {
-  const { status } = useAccount();
+  const account = useAccount();
+  const { status } = account;
   if (status === "loading" || status === "signed-in") return null;
   return (
     <div className="settings-empty grid flex-1 place-content-center justify-items-center gap-3 p-6 text-muted-foreground text-center text-balance [&>p]:max-w-[44ch] [&>p]:m-0">
-      <p>{children}</p>
+      <p>{isUnread(account) ? UNREAD_WORDS : children}</p>
       {status === "signed-out" && (
         <button type="button" onClick={() => void signIn()}>
           Sign in
