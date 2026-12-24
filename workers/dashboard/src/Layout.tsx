@@ -66,7 +66,7 @@ function paneAt(pathname: string): SettingsPane | undefined {
 /** What is under a phone's header where a page scrolls under it: that page's ground (Explore's is its own, explore/in-shell.css), solid behind the icons and gone just below them. */
 const phoneGround = "max-desk:before:content-[''] max-desk:before:absolute max-desk:before:inset-x-0 max-desk:before:top-0 max-desk:before:-bottom-2 max-desk:before:-z-1 max-desk:before:[background:linear-gradient(var(--page-ground,var(--bg))_70%,transparent)]";
 
-/** Countermelody opens a file in a web view under a bar of its own, and names itself in the user agent (apps/ios-chat FileView): the shell draws no header there. */
+/** Countermelody opens a file in a web view under a bar of its own, and names itself in the user agent (apps/ios-chat FileView): the shell draws no header there, nor its sidebar, whose toggle is in it. */
 const NATIVE_BAR = /\bAltoAgents\//.test(navigator.userAgent);
 
 export function Layout() {
@@ -85,7 +85,7 @@ export function Layout() {
   const chat = !/^\/(chat|dev)(\/|$)/.test(location.pathname);
   const sidebar = chat ? chatBar : { ...chatBar, open: false, panel: false, popup: false };
   // Alto's own sidebar, in a left panel at the start: where to go (NavSidebar.tsx).
-  const nav = useNavSidebar(sidebar.phone);
+  const nav = useNavSidebar(sidebar.phone, NATIVE_BAR);
   const signedOut = useAccount().status === "signed-out";
   const [wide, setWide] = useState(isWide);
   useEffect(() => {

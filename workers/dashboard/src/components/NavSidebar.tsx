@@ -55,9 +55,9 @@ const RECENTS = 20;
 /**
  * Alto's sidebar, in a left panel along the window's start: whether it is open, kept for this device. On a `phone` it is
  * a sheet instead, over any page, and going anywhere puts it away, as does what acts on the page under it: Tips, a pick
- * in View, the iOS install hint. ⌘B or Ctrl+B opens and closes it.
+ * in View, the iOS install hint. ⌘B or Ctrl+B opens and closes it. `away`: not there at all, and what is kept stays.
  */
-export function useNavSidebar(phone: boolean) {
+export function useNavSidebar(phone: boolean, away = false) {
   const { key } = useLocation();
   const [kept, set] = useKept("alto:nav-sidebar", true);
   const [up, setUp] = useState(false);
@@ -68,7 +68,7 @@ export function useNavSidebar(phone: boolean) {
     window.addEventListener(SHOW_IOS_HINT, away);
     return () => window.removeEventListener(SHOW_IOS_HINT, away);
   }, []);
-  const toggle = () => (phone ? setUp((was) => !was) : set((was) => !was));
+  const toggle = () => (away ? undefined : phone ? setUp((was) => !was) : set((was) => !was));
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.key?.toLowerCase() !== "b" || !(e.metaKey || e.ctrlKey) || e.altKey || e.shiftKey || e.defaultPrevented) return;
@@ -80,7 +80,7 @@ export function useNavSidebar(phone: boolean) {
     return () => document.removeEventListener("keydown", onKey);
   });
   // The toggle is in the sidebar while that is open and in the header while it isn't: the one pressed goes, so the other has the focus.
-  const open = !phone && kept;
+  const open = !phone && !away && kept;
   const pressed = useRef(false);
   const press = () => {
     pressed.current = !phone;
