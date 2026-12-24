@@ -36,7 +36,7 @@ import { FILE_KEY_HEADER } from "./src/livefile/protocol";
 import { cachedResponse, type CachedAsset } from "./src/lib/cached-asset";
 import { leaving, readRequestCapped } from "../cloud/bodies";
 import { withoutCookies } from "../cloud/cookies";
-import { cutAnswer, isDropped } from "../cloud/runner-reset";
+import { cutAnswer, isRestart } from "../cloud/runner-reset";
 import { batchFiles, HttpRangeSource, RangeBundle, readHead } from "./src/lib/swbn/range";
 import { hex } from "./src/lib/swbn/digest";
 import { dropsToken, renewOnce, withoutBody, type RenewalStore, type TokenNames } from "./renewal";
@@ -750,14 +750,14 @@ function appAnswer(answer: Response): Response {
 }
 
 /**
- * A request to the cloud's AppEntry. A call Cloudflare dropped on the way (workers/cloud/runner-reset.ts isDropped)
- * answers the retryable 503 the cloud answers for one; anything else throws as it came.
+ * A request to the cloud's AppEntry. A call a deploy or Cloudflare cut off (workers/cloud/runner-reset.ts
+ * isRestart) gets the 503 the cloud answers for one; anything else throws as it came.
  */
 async function toCloudApp(app: NonNullable<Env["CLOUD_APP"]>, request: Request): Promise<Response> {
   try {
     return await app.fetch(request);
   } catch (e) {
-    if (!isDropped(e)) throw e;
+    if (!isRestart(e)) throw e;
     console.log(JSON.stringify({ src: "alto", event: "cloud-app-cut", method: request.method }));
     return cutAnswer(request.method);
   }

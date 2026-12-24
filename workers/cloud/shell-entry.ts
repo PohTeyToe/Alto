@@ -16,7 +16,7 @@ import { accountsMembership } from "./accounts-membership";
 import { DISCORD_GATE, discordAccess, discordBegin, discordFinish, DISCORD_REQUIRED, type DiscordAccess, type DiscordFinishError, type DiscordStore } from "./discord";
 import { liveFileRoute } from "./livefile";
 import { relayRoute } from "./relay";
-import { cutAnswer, isDropped, toRunner } from "./runner-reset";
+import { cutAnswer, isRestart, toRunner } from "./runner-reset";
 import { leaving, readJson, readRequestCapped } from "./bodies";
 import { modelCall } from "./ai";
 import { MAX_AI_REQUEST } from "../dashboard/src/lib/ai-call";
@@ -922,8 +922,8 @@ export class ShellEntry extends WorkerEntrypoint<Env> {
         log("sign-in-unavailable", { error: e.message.slice(0, 200) });
         return fail("sign-in-unavailable", "Alto couldn't check your sign-in just now. Try again.", 503);
       }
-      // A call Cloudflare dropped on the way (runner-reset.ts isDropped).
-      if (isDropped(e)) {
+      // A call a deploy or Cloudflare cut off (runner-reset.ts isRestart).
+      if (isRestart(e)) {
         log("shell-cut", { path: new URL(request.url).pathname });
         return cutAnswer(request.method);
       }
