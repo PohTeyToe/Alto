@@ -127,8 +127,6 @@ export declare function backendModules(
   options?: {
     /** The host attaches the facet (__altoAttach) before every call; one that reaches it unattached is refused (the cloud's). */
     attachFirst?: boolean;
-    /** Kit 48: the host passes each of the app's requests through withoutKeys, so its fetch() may be marked for it. */
-    dropsKeys?: boolean;
     storageBytes?: number;
   },
 ): Record<string, { js: string }>;
@@ -188,9 +186,9 @@ export interface BoxedLiveWorker {
  * The modules, for a box, that run `className` out of `code` (a verified bundle's backend module), with `mainModule`
  * the one to start. The box runs Node 22.18 or later, which loads TypeScript, and starts in its own folder, where the
  * LiveWorker's storage is kept (liveworker.sqlite). Kit 45: `storageBytes`, its storage quota, as backendModules takes
- * it; none without it. Kit 48: `dropsKeys`, as backendModules takes it. The quota is checked in the box, beside the app's code, which can write its folder's files past it.
+ * it; none without it. It is checked in the box, beside the app's code, which can write its folder's files past it.
  */
-export declare function boxModules(code: string, className: string, options?: { dropsKeys?: boolean; storageBytes?: number }): { modules: Record<string, string>; mainModule: string };
+export declare function boxModules(code: string, className: string, options?: { storageBytes?: number }): { modules: Record<string, string>; mainModule: string };
 /**
  * The host's calls into a box that runs boxModules, through `fetch`, the box's own (a sandbox's box.fetch). The box is
  * attached with `attach` before the first call, and again after an attach that failed.
@@ -231,12 +229,6 @@ export type EgressVerdict =
  * another address.
  */
 export declare function checkEgress(url: URL, network: Network, lookup?: (host: string) => Promise<string[]>): Promise<EgressVerdict>;
-/**
- * Kit 48: the headers of a request from an app run with `dropsKeys`, as they go out to `url`: without the platform's mark
- * and, once a redirect has left the origin the app called, without cookie, authorization, proxy-authorization, x-api-key,
- * x-goog-api-key and api-key.
- */
-export declare function withoutKeys(headers: Headers, url: URL): Headers;
 /**
  * True for an address that isn't on the public internet (or isn't an address at all): loopback, private, link-local,
  * CGNAT and Tailscale, multicast, reserved, and IPv6 forms of them. checkEgress's address rule, for a host's own

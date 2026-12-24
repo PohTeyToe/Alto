@@ -17,7 +17,7 @@ import { APP_PROTOCOL, API_PREFIX, BEARER_PROTOCOL, DPOP_PROTOCOL, OriginError, 
 import { proofKey } from "./auth";
 import { liveWorkerId, parseLiveWorkerId, type Role } from "../dashboard/src/lib/live-workers/model";
 import { parseResource, parseResourcePath, resourceMetadataUrl, underResource } from "./oauth";
-import { COMPATIBILITY_DATE, configVersion, serverModules } from "./runtime";
+import { COMPATIBILITY_DATE, configVersion } from "./runtime";
 import { toRunner } from "./runner-reset";
 import { leaving, readRequestCapped } from "./bodies";
 import { ALTO_GATEWAY_KEY } from "./ai";
@@ -632,11 +632,11 @@ export class AppEntry extends WorkerEntrypoint<Env> {
     const secrets: { rev: number; values: Record<string, string> } = await store.secrets();
     // One Worker per user too: its AI gateway serves that user's calls with their key.
     const userTag = (await sha256Hex(new TextEncoder().encode(claims.sub))).slice(0, 32);
-    // The config, the platform's modules in it, but the app's code (its bundle's hash) and the bindings (the secrets' rev, the user) is in the id.
-    const config = { compatibilityDate: COMPATIBILITY_DATE, mainModule: "alto-server.js", limits: { cpuMs: LIMITS.cpuMs, subRequests: LIMITS.subRequests } };
-    const worker = this.env.LOADER.get(`alto-server:${configVersion({ ...config, modules: serverModules("") })}:${hash}:${secrets.rev}:${userTag}`, async () => ({
+    // The config but the code (its bundle's hash) and the bindings (the secrets' rev, the user) is in the id.
+    const config = { compatibilityDate: COMPATIBILITY_DATE, mainModule: "server.js", limits: { cpuMs: LIMITS.cpuMs, subRequests: LIMITS.subRequests } };
+    const worker = this.env.LOADER.get(`alto-server:${configVersion(config)}:${hash}:${secrets.rev}:${userTag}`, async () => ({
       ...config,
-      modules: serverModules(code),
+      modules: { "server.js": { js: code } },
       env: { AI_GATEWAY_API_KEY: ALTO_GATEWAY_KEY, ...secrets.values },
       globalOutbound: this.ctx.exports.Gateway({
         props: { allow: record.network, app: record.did, user: claims.sub, ...(record.apis ? { apis: record.apis } : {}) },
