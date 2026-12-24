@@ -18,3 +18,6 @@ export const OWN = new Set(["login", "logout", "whoami", "attach", "detach", "st
 
 /** The line that runs the Board command `line` ("attach <url>") in this CLI: every hint names a command through it. */
 export const cmd = (line: string) => `alto ${OWN.has(line.split(" ")[0]!) || line === "help" ? "" : "board "}${line}`;
+
+/** Where this CLI is installed, when its code runs from `running`: there. */
+export const installedDir = (running: string): string => running;

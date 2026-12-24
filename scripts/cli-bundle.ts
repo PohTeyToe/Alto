@@ -6,6 +6,8 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { build, type Plugin, type Rolldown } from "vite";
+// @ts-expect-error: a plain .mjs script, no types
+import { VERSION_LINE } from "../packages/cli/scripts/version-line.mjs";
 
 const CLI = join(import.meta.dirname, "../packages/cli");
 
@@ -14,15 +16,14 @@ const CLI = join(import.meta.dirname, "../packages/cli");
  * single file has none of: the version goes in at build time.
  */
 function version(): Plugin {
-  const read = `(JSON.parse(readFileSync(join(CLI_DIR, "package.json"), "utf8")) as { version: string }).version`;
   return {
     name: "alto-cli-version",
     enforce: "pre",
     transform(code, id) {
       if (!id.endsWith("/packages/cli/src/update.ts")) return;
-      if (!code.includes(read)) throw new Error("src/update.ts no longer reads its version as cli-bundle.ts expects.");
+      if (!VERSION_LINE.test(code)) throw new Error("src/update.ts no longer declares CLI_VERSION, which cli-bundle.ts gives its value.");
       const { version } = JSON.parse(readFileSync(join(CLI, "package.json"), "utf8")) as { version: string };
-      return code.replace(read, JSON.stringify(version));
+      return code.replace(VERSION_LINE, () => `export const CLI_VERSION: string = ${JSON.stringify(version)};`);
     },
   };
 }
