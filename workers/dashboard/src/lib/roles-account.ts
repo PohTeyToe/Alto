@@ -1,6 +1,7 @@
 // The person's OS roles in their Alto account (workers/cloud/roles.ts), for Settings' Roles section: which app holds
 // each one. Only Settings changes them; no app can.
 import { accountResource } from "./account-resource";
+import { refusalOf } from "./cloud-refusal";
 import type { RoleName, RolesState } from "./roles";
 
 const roles = accountResource<RolesState>("roles");
@@ -10,10 +11,7 @@ export const onRolesChanged = roles.onChanged;
 
 async function put(path: string, body: unknown): Promise<void> {
   const res = await roles.call(path, { method: "PUT", body: JSON.stringify(body) });
-  if (!res.ok) {
-    const b = (await res.json().catch(() => null)) as { message?: string } | null;
-    throw new Error(b?.message ?? `Something went wrong (${res.status}). Try again.`);
-  }
+  if (!res.ok) throw new Error((await refusalOf(res)).message);
   await roles.load(true);
 }
 

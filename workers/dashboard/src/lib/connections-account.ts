@@ -11,6 +11,7 @@
 import { authorLine, type PublisherOf } from "./publisher";
 import { fileName as shownFile, shownName } from "./shown-name";
 import { accountResource, decisionPut, type Clicked, signedIn } from "./account-resource";
+import { refusalOf } from "./cloud-refusal";
 import { type ProviderCapability } from "./permissions";
 import { parseCustomUrl, type ConnectionAnswer, type ConnectionInfo } from "../../../cloud/connections";
 import { type ConnectionsInfo } from "./swbn/manifest";
@@ -43,8 +44,8 @@ const connections = accountResource<CloudConnections>("connections");
 const call = connections.call;
 
 async function failure(res: Response): Promise<ConnectionError> {
-  const body = (await res.json().catch(() => null)) as { error?: string; message?: string } | null;
-  return new ConnectionError(body?.error ?? "unavailable", body?.message ?? `Something went wrong (${res.status}). Try again.`);
+  const { code, message } = await refusalOf(res);
+  return new ConnectionError(code, message);
 }
 
 /**

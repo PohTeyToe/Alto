@@ -31,6 +31,7 @@ import { parseMintPath } from "../cloud/mint-core";
 import { NEW_HOST, newDid, oldDocument, servedOnNew } from "./app-moves";
 import { appFileAt, catalogFor, feedPath, mayListNone, storeCatalog, uploadsFeed, type Upload } from "./store-uploads";
 import { BUNDLE_BY_HASH, BUNDLE_FILES, bundleUrl } from "./src/lib/bundle-url";
+import { CLOUD_ERROR, UNREAD_ERROR } from "./src/lib/cloud-refusal";
 import { CLIENT_IP_HEADER, isPlatformHeader } from "./src/lib/cloud-headers";
 import { FILE_KEY_HEADER } from "./src/livefile/protocol";
 import { cachedResponse, type CachedAsset } from "./src/lib/cached-asset";
@@ -251,7 +252,7 @@ function renewals(env: Env): RenewalStore {
 
 /** The answer while who is signed in can't be read: ask again soon. */
 const unread = () =>
-  Response.json({ error: "temporarily_unavailable", message: "Alto can't check your sign-in right now. Try again in a moment." }, { status: 503, headers: { "Cache-Control": "no-store", "Retry-After": "5" } });
+  Response.json({ error: UNREAD_ERROR, message: "Alto can't check your sign-in right now. Try again in a moment." }, { status: 503, headers: { "Cache-Control": "no-store", "Retry-After": "5" } });
 
 /** Whether aui-auth's answer to /api/auth/session says nobody is signed in only because it couldn't be read. */
 async function sessionUnread(request: Request, env: Env, res: Response, setCookies: string[], stale: boolean): Promise<boolean> {
@@ -847,7 +848,7 @@ async function cloud(request: Request, env: Env, ctx: Ctx, extra: Record<string,
   } catch (e) {
     // The cloud worker threw: say so as JSON the shell can read and retry, never a bare 500.
     console.error("cloud", url.pathname, e instanceof Error ? e.message : String(e));
-    res = Response.json({ error: "cloud-error", message: "The Alto cloud didn't answer. Try again." }, { status: 503, headers: { "Cache-Control": "no-store", "Retry-After": "2" } });
+    res = Response.json({ error: CLOUD_ERROR, message: "The Alto cloud didn't answer. Try again." }, { status: 503, headers: { "Cache-Control": "no-store", "Retry-After": "2" } });
   }
   if (res.ok && storeOnlyLatest(url.pathname) && !(session && isStoreMember(session, env.STORE_EXTRA_MEMBERS))) {
     const { version, build, did } = (await res.json()) as { version: string; build?: number; did: string };

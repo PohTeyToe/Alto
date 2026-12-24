@@ -12,6 +12,7 @@ import { startWork } from "./work";
 import { HttpRangeSource } from "./swbn/range";
 import { BUNDLE_MAX_BYTES } from "./swbn/updates";
 import { bundleUrl } from "./bundle-url";
+import { UNREAD_ERROR } from "./cloud-refusal";
 import type { AppRef, HostFile } from "./live-workers/hosts";
 import { CLOUD, type Role } from "./live-workers/model";
 import { dpopProof, dpopThumbprint, newDpopKey } from "./live-workers/host-client";
@@ -256,7 +257,7 @@ async function cloudAnswer<T>(res: Response): Promise<T> {
   if (!type.includes("json")) throw new CloudError("unavailable", `The Alto cloud didn't answer as expected (${res.status}). Try again.`);
   const body = (await res.json()) as T & { error?: string; message?: string };
   // The sign-in couldn't be read just now (worker.ts unread): as no answer at all, so what asks tries again.
-  if (res.status === 503 && body.error === "temporarily_unavailable") throw new CloudError("unreachable", body.message ?? noAnswer());
+  if (res.status === 503 && body.error === UNREAD_ERROR) throw new CloudError("unreachable", body.message ?? noAnswer());
   if (!res.ok) throw new CloudError(body.error ?? "error", body.message ?? `Something went wrong (${res.status}). Try again.`);
   return body;
 }

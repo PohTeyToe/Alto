@@ -14,6 +14,7 @@
 import { useEffect, useState } from "react";
 import { accountResource, decisionPut, type Clicked } from "./account-resource";
 import { loadAccount, notifications } from "./cloud";
+import { refusalOf } from "./cloud-refusal";
 import { META, committed, req, store } from "./db";
 import { isIos, isStandalone } from "./pwa";
 import { fromBase64 } from "./swbn/keys";
@@ -27,8 +28,8 @@ const push = accountResource<PushSummary>("push");
 const call = push.call;
 
 async function failure(res: Response): Promise<Error & { code: string }> {
-  const body = (await res.json().catch(() => null)) as { error?: string; message?: string } | null;
-  return Object.assign(new Error(body?.message ?? `Something went wrong (${res.status}). Try again.`), { code: body?.error ?? "unavailable" });
+  const { code, message } = await refusalOf(res);
+  return Object.assign(new Error(message), { code });
 }
 
 /** The account's push: the key devices subscribe with (null: not set up here), and each app's grant. Null signed out. */

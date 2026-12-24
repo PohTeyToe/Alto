@@ -5,6 +5,7 @@
 // one limit per app; signed out, the shell calls the provider with the key
 // on this device and meters locally (src/lib/ai-budget.ts).
 import { loadAccount } from "./cloud";
+import { refusalOf } from "./cloud-refusal";
 import { accountResource, decisionPut, type Clicked } from "./account-resource";
 import { moveSignedOutGrants } from "./permissions";
 import { flush } from "./grant-outbox";
@@ -17,13 +18,6 @@ import { DEFAULT_LIMIT, type AiDecision, type AppPolicy as CloudPolicy, type AiS
 const ai = accountResource<CloudAi>("ai");
 const call = ai.call;
 
-async function failure(res: Response): Promise<{ code: string; message: string }> {
-  const body = (await res.json().catch(() => null)) as { error?: string | { code?: string; type?: string; message?: string }; message?: string } | null;
-  // The gateway's errors name a code where Alto refuses the call, else only the gateway's type (workers/cloud/ai.ts).
-  if (typeof body?.error === "object") return { code: body.error.code ?? body.error.type ?? "provider", message: body.error.message ?? `Something went wrong (${res.status}). Try again.` };
-  return { code: body?.error ?? "unavailable", message: body?.message ?? `Something went wrong (${res.status}). Try again.` };
-}
-
 export const onCloudAiChanged = ai.onChanged;
 /** The account's AI: key saved?, policies and spend today. Null signed out. */
 export const loadCloudAi = ai.load;
@@ -31,7 +25,7 @@ export const loadCloudAi = ai.load;
 /** Saves the key in the account (encrypted there). Throws the cloud's refusal. */
 export async function saveCloudKey(key: string): Promise<void> {
   const res = await call("/key", { method: "PUT", body: JSON.stringify({ key }) });
-  if (!res.ok) throw new Error((await failure(res)).message);
+  if (!res.ok) throw new Error((await refusalOf(res)).message);
   await loadCloudAi(true);
 }
 
@@ -49,7 +43,7 @@ export async function removeCloudKey(): Promise<void> {
 export async function putAiPolicy(did: string, policy: AiDecision | { limit: SpendLimit } | null, as: string, clicked: Clicked): Promise<CloudPolicy | null> {
   const res = await call(...decisionPut("/apps", { [did]: policy }, as, clicked));
   if (!res.ok) {
-    const f = await failure(res);
+    const f = await refusalOf(res);
     throw Object.assign(new Error(f.message), { code: f.code });
   }
   const stands = standing<CloudPolicy>(await res.json().catch(() => null), did, policy && "allowed" in policy ? { limit: DEFAULT_LIMIT, ...policy } : null);
@@ -100,6 +94,7 @@ const CODES: Record<string, CapabilityError["code"]> = {
   "over-limit": "over-limit",
   "bad-request": "bad-request",
   rate_limit_exceeded: "rate-limited",
+  unavailable: "unavailable",
   invalid_request_error: "bad-request",
 };
 
@@ -138,7 +133,7 @@ export function cloudModel(did: string, hint: string | undefined): ShellModel {
         call("/call", { method: "POST", body: JSON.stringify({ app: did, model: hint, options: rest }), signal: abortSignal });
       const res = await send();
       if (!res.ok) {
-        const err = await failure(res);
+        const err = await refusalOf(res);
         throw new CapabilityError(CODES[err.code] ?? "provider", err.message);
       }
       return { stream: parseSse(res.body!) };
