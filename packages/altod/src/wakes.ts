@@ -22,6 +22,8 @@ export function createWakes(o: {
   /** Runs a file's due schedules. */
   wake: (id: string) => Promise<NotWoken | undefined>;
   log: (line: string) => void;
+  /** Logs a reason an app may have written: its onUpgrade's error, or its box's last lines. */
+  scheduleError: (id: string, line: string) => void;
 }) {
   const next = new Map<string, number>();
   const waking = new Map<string, Promise<void>>();
@@ -58,7 +60,10 @@ export function createWakes(o: {
     waiting.set(id, { why: failed.why, tries });
     next.set(id, o.now() + (failed.busy ? BUSY_MS : Math.min(SCHEDULE_LIMITS.retryMs * 2 ** (tries - 1), SCHEDULE_LIMITS.retryMaxMs)));
     // Once for each reason, however often it is tried again.
-    if (failed.why !== before?.why) o.log(`${id}: its due schedules wait: ${failed.why}`);
+    if (failed.why === before?.why) return;
+    const line = `its due schedules wait: ${failed.why}`;
+    if (failed.busy) o.log(`${id}: ${line}`);
+    else o.scheduleError(id, line);
   }
 
   return {

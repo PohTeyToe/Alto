@@ -54,6 +54,8 @@ export interface FilesOptions {
   onLog?: (file: string, line: string) => void;
   /** Each line the file's app prints. */
   onAppLog?: (file: string, line: string) => void;
+  /** Each try of a schedule that failed, with the app's error. */
+  onScheduleError?: (file: string, line: string) => void;
   /** Wakes the file (its /control/wake) at `at`, in place of any earlier time; null: not at all. */
   setWake: (file: string, at: number | null) => void;
   /**
@@ -290,8 +292,7 @@ function openFile(o: FilesOptions) {
     const schedules = schedulesIn(db, id, o, (_, { attempt, attempts, retryInMs, message }) => {
       // A handler cut off by a delete or by altod stopping didn't fail.
       if (stopped) return;
-      // The app wrote the message: it counts to what the app may log.
-      o.onAppLog?.(id, retryInMs === undefined ? `onSchedule failed ${attempts} times, so this schedule is dropped: ${message}` : `onSchedule failed (try ${attempt}, the next in ${Number(retryInMs) / 1000} s): ${message}`);
+      o.onScheduleError?.(id, retryInMs === undefined ? `onSchedule failed ${attempts} times, so this schedule is dropped: ${message}` : `onSchedule failed (try ${attempt}, the next in ${Number(retryInMs) / 1000} s): ${message}`);
     });
     const platform = boxPlatform({
       profiles: () => people,

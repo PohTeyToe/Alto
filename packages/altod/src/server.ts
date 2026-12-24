@@ -73,8 +73,10 @@ const RPC_BYTES = 1024 * 1024;
 /** The most of a request the host reads for a file's own fetch(). */
 const FETCH_BYTES = 16 * 1024 * 1024;
 const REPORTS_BYTES = 256 * 1024;
-/** What this log takes of the lines each file's app prints and the errors it throws, and of each app's page errors, in LOG_MS from the first. */
+/** What this log takes of the lines each file's app prints and its streams' errors, of each file's schedule errors, and of each app's page errors, in LOG_MS from the first. */
 const LOG_BYTES = 256 * 1024;
+/** The most of one such line, in characters: what Pinboard's sandbox cuts a printed line to. */
+const LOG_LINE = 16_384;
 const LOG_MS = 5 * 60_000;
 /** The most files woken at once for their schedules. One box slot is left to people's calls. */
 const WAKES_AT_ONCE = 4;
@@ -144,6 +146,8 @@ async function startAltod(options: AltodOptions, startup: AsyncDisposableStack) 
   // All of altod's and Pinboard's log lines go through here, as any of them may quote an app, a page or a site.
   const log = (line: string, error?: unknown) => print(printable(line) + (error === undefined ? "" : `: ${printableError(error)}`));
   const appLog = createAppLog(log);
+  // Apart from what the app prints, which would hide why its schedules failed.
+  const scheduleError = (id: string, line: string) => appLog.line(`schedule error in ${id}`, line);
   const maxBoxes = options.maxBoxes ?? 32;
   const { dataDir } = options;
   const noOwner = new Error(
@@ -163,6 +167,7 @@ async function startAltod(options: AltodOptions, startup: AsyncDisposableStack) 
     atOnce: Math.max(1, Math.min(WAKES_AT_ONCE, maxBoxes - 1)),
     wake: wakeFile,
     log,
+    scheduleError,
   });
   async function finishDeletion(id: string) {
     if (!parseHostLiveWorkerId(id)) throw new Error("Invalid file id in the deletion queue.");
@@ -216,6 +221,7 @@ async function startAltod(options: AltodOptions, startup: AsyncDisposableStack) 
           ...(options.lookup ? { lookup: options.lookup } : {}),
           onLog: options.onLog ?? ((file, line) => log(`${file}: ${line}`)),
           onAppLog: options.onLog ?? appLog.line,
+          onScheduleError: options.onLog ?? scheduleError,
           setWake: wakes.set,
           appOrigins: (did) => [...(appOrigins.get(did) ?? [])].sort(),
         }),
@@ -770,7 +776,7 @@ function createAppLog(log: (line: string) => void) {
     line(from: string, line: string) {
       let r = recent.get(from);
       if (!r) recent.set(from, (r = { left: LOG_BYTES, dropped: 0, timer: setTimeout(end, LOG_MS, from).unref() }));
-      const text = `${from}: ${line}`;
+      const text = `${from}: ${line.length > LOG_LINE ? `${line.slice(0, LOG_LINE)} [cut at ${LOG_LINE} characters]` : line}`;
       if (r.dropped === 0) r.left -= Buffer.byteLength(`[altod] ${printable(text)}\n`);
       if (r.left < 0) r.dropped++;
       else log(text);

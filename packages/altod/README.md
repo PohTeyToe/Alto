@@ -474,8 +474,9 @@ around the file from changing it, not the file's own app.
 The token stays with the host: a file's `fetch()` and `onMcp()` never see `authorization` or `dpop`, and an app's answer
 can't set `x-alto-*` headers. What an app writes (its log, its errors, its pages' error reports), a shell's address and
 what a device calls itself reach your terminal with control characters shown as escapes, so they can't write your
-clipboard or forge a log line. altod logs at most 256 KB in 5 minutes (76 MB a day) of what each file's app prints, and
-as much of each app's page errors, then says how many more lines it left out.
+clipboard or forge a log line. altod logs at most 256 KB in 5 minutes (76 MB a day) of what each file's app prints and
+its failed streams' errors, as much of why each file's schedules failed, and as much of each app's page errors, then
+says how many more lines it left out. A line of any of these is cut at 16384 characters.
 
 Known limits:
 
