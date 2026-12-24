@@ -17,6 +17,7 @@ import { personByHandle, shareLink, useAccount } from "../lib/cloud";
 import { leaveAsk } from "../lib/delete-question";
 import { appHash } from "../lib/hosted";
 import { deleteLiveWorkerLiveFiles, liveFilesOf, liveFileTitle } from "../lib/live-files";
+import { fileName } from "../lib/shown-name";
 import { parseLiveWorkerId, type GrantRole, type Role } from "../lib/live-workers/model";
 import { eraseAppData } from "../lib/sandbox";
 import { signIn } from "../lib/sign-in";
@@ -102,7 +103,7 @@ export function ShareSheet({ appId, liveWorker, title: given, onClose }: { appId
   const here = !liveWorker;
   const signedOut = useAccount().status === "signed-out";
   const [state, setState] = useState<State | null>(null);
-  const [title, setTitle] = useState(given ?? "");
+  const [title, setTitle] = useState(fileName(given) ?? "");
   const [error, setError] = useState("");
   const [note, setNote] = useState("");
   const [busy, setBusy] = useState(false);

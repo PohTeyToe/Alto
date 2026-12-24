@@ -12,6 +12,7 @@ import { LIVE_FILES, META, REMOVED_PREFIX, committed, done, req, store } from ".
 import { parseLiveWorkerId } from "./live-workers/model";
 import { movePin } from "./pinned";
 import { mayListFiles } from "./public-apps";
+import { fileName } from "./shown-name";
 import { tabMemo } from "./tab-memo";
 
 export interface LiveFile {
@@ -90,9 +91,9 @@ function sortRecent(liveFiles: LiveFile[]): LiveFile[] {
   return [...liveFiles].sort((a, b) => (b.openedAt ?? b.createdAt) - (a.openedAt ?? a.createdAt));
 }
 
-/** The title to show: the live file's own, else the app's name. */
+/** The title to show: the live file's own (fileName), else the app's name. */
 export function liveFileTitle(g: Pick<LiveFile, "title">, app: Pick<AppSummary, "name"> | undefined): string {
-  return g.title || app?.name || "Untitled";
+  return fileName(g.title) ?? (app?.name || "Untitled");
 }
 
 /** On this device alone: no host's, no workspace, and not shared by link. */

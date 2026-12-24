@@ -19,6 +19,7 @@ import { FILE_KEY_HEADER } from "../livefile/protocol";
 import { forgetKeys } from "./kept";
 import { useSyncExternalStore } from "react";
 import { SESSION_ANSWER_MS } from "../../startup";
+import { fileName } from "./shown-name";
 import { RETURN_HASH } from "./sign-in";
 
 /** How long a signed-in request waits for its answer to start before it is sent again. */
@@ -765,6 +766,7 @@ export interface Invite {
   by: string;
   /** The sender's handle, their verified account. */
   byHandle?: string;
+  /** The file's name, as it shows. */
   title?: string;
   at: number;
   expiresAt: number;
@@ -772,7 +774,7 @@ export interface Invite {
 
 /** The shares waiting on this person's answer: none where there is no cloud. */
 export async function invites(): Promise<Invite[]> {
-  return (await cloudJson<{ invites: Invite[] }>("/invites")).invites;
+  return (await cloudJson<{ invites: Invite[] }>("/invites")).invites.map((i) => ({ ...i, title: fileName(i.title) }));
 }
 
 /** Accepts (the file is theirs as the role it names) or declines (gone for both sides) one invite. */

@@ -10,6 +10,7 @@ import { checkIdentity, IdentityError, parseDid, PublisherUnavailableError, upda
 import { BUNDLE_MAX_BYTES, type UpdateEntry } from "../dashboard/src/lib/swbn/updates";
 import { releaseLess, releaseOf, type Deployed, storedDeployed } from "./deploy";
 import { sha256Hex } from "../dashboard/src/lib/swbn/digest";
+import { fileName } from "../dashboard/src/lib/shown-name";
 import { ROLE_HEADER, isPlatformHeader } from "../dashboard/src/lib/cloud-headers";
 import { compareReleases, releaseLabel, sameRelease, type Release } from "../dashboard/src/lib/swbn/release";
 import { addedHosts, hostsText } from "../dashboard/src/lib/swbn/network";
@@ -2134,7 +2135,7 @@ export class AppRunner extends DurableObject<Env> {
     }
     if (!put) return fail("too-many-invites", `They have ${LIMITS.invitesPendingFromOne} of your invites waiting already: wait for their answer.`, 429);
     this.#kv.put("invites", { ...this.#invites(), [who]: { role, at, expiresAt, ...(handle ? { handle } : {}), ...(profile?.name ? { name: profile.name } : {}) } });
-    if (!had) await inbox.add({ app: meta.app, key: inviteNoticeKey(meta.app, id), title: `${ownerHandle ? `@${ownerHandle}` : "Someone"} invited you to ${title ? `“${noticeText(title)}”` : "a file"}`, body: "Accept or decline it in Alto Home.", path: "/", at: now } satisfies Notice);
+    if (!had) await inbox.add({ app: meta.app, key: inviteNoticeKey(meta.app, id), title: `${ownerHandle ? `@${ownerHandle}` : "Someone"} invited you to ${fileName(title) ? `“${fileName(title)}”` : "a file"}`, body: "Accept or decline it in Alto Home.", path: "/", at: now } satisfies Notice);
     return undefined;
   }
 

@@ -28,6 +28,7 @@ import {
   type PickRequest,
   type Place,
 } from "../lib/picker";
+import { fileName } from "../lib/shown-name";
 import { ghostButton } from "./Button";
 
 const pickerLabel = "picker-label text-ui text-muted-foreground";
@@ -403,7 +404,7 @@ function PickerDialog({ pick }: { pick: PickRequest }) {
       );
     }
     const f = r.file;
-    const title = titleOf(f.id);
+    const title = fileName(titleOf(f.id)) ?? "Untitled";
     const label = `${title} on ${hostLabel(place!.host)}`;
     const role = tree?.named.get(f.id)?.draft ? "Draft" : roleWords(f.role);
     if (mode === "new" || mode === "save") {

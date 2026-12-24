@@ -987,7 +987,7 @@ export async function showFileIn(box: HTMLElement, appId: string, liveFile: Live
       const grants = await grantsOf(target.bundleId);
       const frame = document.createElement("iframe");
       frame.referrerPolicy = "no-referrer";
-      frame.title = liveFile.title ?? target.name;
+      frame.title = liveFileTitle(liveFile, target);
       // Nothing in it takes focus or a press: Home's own widget under it opens the file.
       frame.tabIndex = -1;
       frame.allow = frameAllowFor(target.permissions, { ...grants, clipboard: undefined }, target.apis);

@@ -52,6 +52,7 @@ import {
   type Where,
 } from "../lib/agent-sessions";
 import { pin } from "../lib/file-agents";
+import { fileName } from "../lib/shown-name";
 import { iconTile, monogramTile, switchToggle, agentsError, agentsEmpty, homeLook } from "../components/looks";
 
 const agentsOpenLook = "agents-open flex flex-wrap gap-2 items-center mt-3 [&_:is(input,_select)]:min-w-0 [&_:is(input,_select)]:[flex:1_1_160px] [&_:is(input,_select)]:py-1.5 [&_:is(input,_select)]:px-2.5 [&_:is(input,_select)]:border [&_:is(input,_select)]:border-input-line [&_:is(input,_select)]:rounded-sm [&_:is(input,_select)]:bg-transparent [&_:is(input,_select)]:text-inherit [&_:is(input,_select)]:[font-family:inherit] [&_:is(input,_select)]:text-[length:inherit] [&_:is(input,_select)]:[font-weight:inherit] [&_:is(input,_select)]:[font-style:inherit] [&_:is(input,_select)]:leading-[inherit]";
@@ -818,7 +819,7 @@ function OpenFile({ onOpen, onCancel, taken }: { onOpen: (f: { app: string; lw: 
         <option value="">{files ? "Choose a file" : unread ? "Can't reach your files right now" : "Loading your files…"}</option>
         {files?.map((f) => (
           <option key={f.id} value={f.id}>
-            {(f.title ?? f.name) + (f.app.name ? ` (${f.app.name})` : "")}
+            {(fileName(f.title) ?? f.name) + (f.app.name ? ` (${f.app.name})` : "")}
           </option>
         ))}
       </select>

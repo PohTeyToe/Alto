@@ -9,7 +9,7 @@
 // - Custom connections: a server the person chose, added in Alto's own dialog (ConnectionDialog) when an app asks
 //   (alto.connections.add), removed in Settings.
 import { authorLine, type PublisherOf } from "./publisher";
-import { shownName } from "./shown-name";
+import { fileName as shownFile, shownName } from "./shown-name";
 import { accountResource, decisionPut, type Clicked, signedIn } from "./account-resource";
 import { type ProviderCapability } from "./permissions";
 import { parseCustomUrl, type ConnectionAnswer, type ConnectionInfo } from "../../../cloud/connections";
@@ -197,7 +197,7 @@ export async function requestConnection(app: PublisherOf & { name: string; icon?
   const { oauth, signIn } = await post<{ oauth: boolean; signIn?: string }>("/custom/probe", full);
   // The person cancelled another of the app's dialogs while this one's probe ran.
   if (!mayAsk()) return null;
-  const [added] = await prompts.ask({ appName: shownName(app.name, app.bundleId), icon: app.icon, appKey: app.key, publisher: authorLine(app), host: url.hostname, ...(target.liveWorker && fileName ? { fileName } : {}), oauth, ...(signIn ? { signIn } : {}), target: full });
+  const [added] = await prompts.ask({ appName: shownName(app.name, app.bundleId), icon: app.icon, appKey: app.key, publisher: authorLine(app), host: url.hostname, ...(target.liveWorker && shownFile(fileName) ? { fileName: shownFile(fileName) } : {}), oauth, ...(signIn ? { signIn } : {}), target: full });
   return added;
 }
 

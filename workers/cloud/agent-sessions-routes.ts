@@ -280,7 +280,7 @@ export async function fileToOpen(ask: FileAsk, user: string, origin: string, exp
     if (found) {
       app = found.app;
       lw = found.lw;
-      name ??= found.name;
+      name ??= cleanText(found.name, 120);
     }
   } else if (typeof ask.app === "string" && typeof ask.lw === "string") {
     app = ask.app;

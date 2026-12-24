@@ -64,6 +64,7 @@ import { hover, press, unhover, unpress, type OpenAt } from "../lib/opening";
 import { releaseLabel } from "../lib/swbn/release";
 import { toggleChat } from "../components/Sidebar";
 import { Tips, type TipShows } from "../components/Tips";
+import { fileName } from "../lib/shown-name";
 import { appGrid, dockGrid, homeGrid, homeGridCells, homeLook } from "../components/looks";
 
 
@@ -623,7 +624,7 @@ export function Dashboard() {
     const what = app ? `${app.name} file` : "File";
     icons.set(pin.key, {
       key: pin.key,
-      name: f?.title ?? pin.name,
+      name: f?.title ?? fileName(pin.name) ?? what,
       icon: app?.icon,
       appKey: pin.app ?? pin.key,
       file: true,

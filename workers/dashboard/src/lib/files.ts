@@ -21,6 +21,7 @@ import { appManifest, installFrom, servedFrom } from "./hosted";
 import { alreadyOffered } from "./offered";
 import { askWithout, tellOther, type WithoutQuestion } from "./home-question";
 import { firstPartyDids } from "../../app-moves";
+import { fileName } from "./shown-name";
 import { say } from "./say";
 import { SO_FAR_MS } from "./so-far";
 import { parseUpdateManifest, pickUpdate } from "./swbn/updates";
@@ -39,7 +40,10 @@ export interface HomeFile {
   /** Its LiveWorker's id, or its live file's id for a file on this device. */
   key: string;
   app: AppSummary;
+  /** Its name as it shows (fileName), else its app's. */
   title: string;
+  /** Its name as it is, when it has one: what saves it uses this, not `title`. */
+  saved?: string;
   host: FileHost;
   /** The LiveWorker it is, if it is one. */
   liveWorker?: string;
@@ -113,7 +117,7 @@ export function homeFiles(
     const ref = parseLiveWorkerId(f.id);
     if (!ref || installed.has(f.app.did)) continue;
     const app = { id: "", key: f.app.did, bundleId: f.app.did, name: f.app.name ?? f.name, size: 0, addedAt: 0 } as AppSummary;
-    out.set(f.id, { key: f.id, app, title: f.title || app.name, host: ref.host, liveWorker: f.id, role: f.role, ...(f.home ? { home: true as const } : {}), install: f.app, ...hostFacts(f), ...placed(f) });
+    out.set(f.id, { key: f.id, app, ...titled(f.title, app), host: ref.host, liveWorker: f.id, role: f.role, ...(f.home ? { home: true as const } : {}), install: f.app, ...hostFacts(f), ...placed(f) });
   }
   for (const g of liveFiles) {
     const app = byId.get(g.app);
@@ -124,7 +128,7 @@ export function homeFiles(
     const at = g.openedAt ?? g.createdAt;
     const had = out.get(key);
     if (had && (had.at ?? 0) >= at) continue;
-    out.set(key, { key, app, title: g.title || app.name, host, ...(g.actor ? { liveWorker: g.actor } : {}), ...(g.actors ? { workspace: g.actors } : {}), liveFile: g, at });
+    out.set(key, { key, app, ...titled(g.title, app), host, ...(g.actor ? { liveWorker: g.actor } : {}), ...(g.actors ? { workspace: g.actors } : {}), liveFile: g, at });
   }
   for (const [appId, entries] of liveWorkers) {
     const app = byId.get(appId);
@@ -137,7 +141,7 @@ export function homeFiles(
       out.set(e.id, {
         key: e.id,
         app,
-        title: n?.title || had?.liveFile?.title || app.name,
+        ...titled(n?.title || had?.liveFile?.title, app),
         host: ref.host,
         liveWorker: e.id,
         role: e.role,
@@ -154,6 +158,8 @@ export function homeFiles(
   // Removed from Files here, or in the cloud's Trash.
   return [...out.values()].filter((f) => !f.liveWorker || (!inWorkspace.has(f.liveWorker) && !hidden.has(f.liveWorker))).sort(lastOpenedFirst);
 }
+/** A file's name, as it shows and as it is. */
+const titled = (saved: string | undefined, app: Pick<AppSummary, "name">, none = app.name): Pick<HomeFile, "title" | "saved"> => ({ title: fileName(saved) ?? none, ...(saved ? { saved } : {}) });
 const lastOpenedFirst = (a: HomeFile, b: HomeFile) => (b.at ?? 0) - (a.at ?? 0) || a.title.localeCompare(b.title) || a.key.localeCompare(b.key);
 
 /** What a host says of a file's storage, sharing and changes, whether or not its app is on this device. */
@@ -471,7 +477,7 @@ export async function deleteFile(f: HomeFile, erase: Eraser): Promise<void> {
   const app = await getApp(f.app.id);
   if (!app) throw new Error("That app is gone.");
   try {
-    await liveWorkerCall(backendApp(app), f.liveWorker, "_delete", { title: f.title });
+    await liveWorkerCall(backendApp(app), f.liveWorker, "_delete", { title: f.saved ?? f.title });
   } catch (e) {
     // Gone from its host already: only this device remembered it.
     if (!(e instanceof CloudError && e.code === "no-actor")) throw e;
@@ -508,7 +514,9 @@ export function onTrashChanged(changed: () => void): () => void {
 export interface TrashFile {
   key: string;
   app: AppSummary;
+  /** Its name as it shows, and as it is (HomeFile). */
   title: string;
+  saved?: string;
   deleted: number;
   /** Its app isn't on this device: `app` is a stand-in, and Restore installs it from here first (Delete now needs no app). */
   install?: AppRef;
@@ -524,11 +532,11 @@ export function trashFiles(apps: AppSummary[], trash: Map<string, TrashEntry[]>,
   const out: TrashFile[] = [];
   for (const [appId, entries] of trash) {
     const app = byId.get(appId);
-    if (app) for (const e of entries) out.push({ key: e.id, app, title: e.title || app.name, deleted: e.deleted });
+    if (app) for (const e of entries) out.push({ key: e.id, app, ...titled(e.title, app), deleted: e.deleted });
   }
   for (const e of elsewhere) {
     const app = { id: "", key: e.app.did, bundleId: e.app.did, name: NOT_HERE, size: 0, addedAt: 0 } as AppSummary;
-    out.push({ key: e.id, app, title: e.title || "Untitled", deleted: e.deleted, install: e.app });
+    out.push({ key: e.id, app, ...titled(e.title, app, "Untitled"), deleted: e.deleted, install: e.app });
   }
   for (const s of sessions) {
     const app = { id: "", key: SESSION_APP, bundleId: SESSION_APP, name: "Agent session", icon: "/icons/agents.svg", size: 0, addedAt: 0 } as AppSummary;
@@ -558,7 +566,7 @@ export async function restoreFile(t: TrashFile): Promise<void> {
   await liveWorkerCall(backendApp(app), t.key, "_restore");
   inTrash.delete(t.key);
   trashWords?.postMessage(null);
-  await createLiveFile(app, { kind: "cloud", actor: t.key, from: "home", ...(t.title !== app.name ? { title: t.title } : {}) });
+  await createLiveFile(app, { kind: "cloud", actor: t.key, from: "home", ...(t.saved !== undefined && t.saved !== app.name ? { title: t.saved } : {}) });
 }
 
 /**
@@ -621,7 +629,7 @@ export async function openHomeFile(f: HomeFile): Promise<string> {
   if (f.liveFile) return f.liveFile.id;
   const app = f.install ? await installRef(f.install, f.role !== "owner") : f.app;
   if (f.install) await pressedInAlto(app.id);
-  return liveFileForLiveWorker(app, f.liveWorker!, "home", f.title !== app.name ? f.title : undefined);
+  return liveFileForLiveWorker(app, f.liveWorker!, "home", f.saved !== app.name ? f.saved : undefined);
 }
 
 /** The class an app's new LiveWorkers are: the first its manifest declares. */
