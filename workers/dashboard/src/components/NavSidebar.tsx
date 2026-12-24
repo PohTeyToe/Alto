@@ -480,11 +480,12 @@ function Recents() {
   const shown = useMemo(() => {
     const now = Date.now();
     // When each app that keeps no files first ran here and last did, by what this device has of it (`isApp`).
+    // A home file on a host says only the last: its tab, come back to, is the app used, but it alone puts no app in Recents.
     const ran = new Map<string, { first: number; last: number }>();
     for (const f of files) {
-      if (!f.at || !isApp(f) || f.liveWorker) continue;
+      if (!f.at || !isApp(f)) continue;
       const was = ran.get(f.app.id);
-      ran.set(f.app.id, { first: Math.min(was?.first ?? Infinity, f.liveFile?.createdAt ?? f.at), last: Math.max(was?.last ?? 0, f.at) });
+      ran.set(f.app.id, { first: Math.min(was?.first ?? Infinity, f.liveWorker ? Infinity : (f.liveFile?.createdAt ?? f.at)), last: Math.max(was?.last ?? 0, f.at) });
     }
     const all: Recent[] = [
       ...files.flatMap((file): Recent[] => (file.at && !isApp(file) && !pins.includes(file.key) ? [{ kind: "file", at: changed(file), used: Math.max(file.at, changed(file)), name: file.title, file }] : [])),
