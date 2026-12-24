@@ -115,10 +115,10 @@ export function tail(options: TailerOptions): { close(): void } {
         const size = Number(bytes);
         const replaced = s.logId && (s.logId.dev !== dev || s.logId.ino !== ino);
         if (!s.logId || replaced) s.logId = { dev, ino };
-        // Remember the restart even if the log grows back while we wait for a complete line or retry.
+        // Keep the restart even if the log grows back before we retry a failed send.
         if (replaced || size < s.acked!) s.restart = true;
         if (s.restart) s.acked = 0;
-        if (size === s.acked) return;
+        else if (size === s.acked) return;
         let length = Math.min(CHUNK_MAX, size - s.acked!);
         chunk = readAt(fd, s.acked!, length);
         let end = chunk.lastIndexOf(0x0a) + 1;
@@ -128,7 +128,8 @@ export function tail(options: TailerOptions): { close(): void } {
           chunk = readAt(fd, s.acked!, length);
           end = chunk.lastIndexOf(0x0a) + 1;
         }
-        if (end === 0) return;
+        // An empty restart clears the old transcript before the first new line is complete.
+        if (end === 0 && !s.restart) return;
         chunk = chunk.subarray(0, end);
         prefix = readAt(fd, Math.max(0, s.acked! - PREFIX), Math.min(PREFIX, s.acked!));
       } finally {
