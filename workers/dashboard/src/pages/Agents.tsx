@@ -373,7 +373,7 @@ function HostPage({ id }: { id: string }) {
         </p>
       </AgentsHead>
       {error && <p className={agentsError} role="alert">{error}</p>}
-      {h.online ? <StartOnHost host={h} /> : <p className={agentsEmpty}>Open Agentbase on {h.name} to start an agent here.</p>}
+      {h.online ? <StartOnHost host={h} /> : <p className={agentsEmpty}>Open {altoDesktop() ? "Alto or Agentbase" : "Agentbase"} on {h.name} to start an agent here.</p>}
       <h2 className={agentsSection}>Sessions</h2>
       {sessions && here.length === 0 && <p className={agentsEmpty}>None running.</p>}
       {here.length > 0 && (

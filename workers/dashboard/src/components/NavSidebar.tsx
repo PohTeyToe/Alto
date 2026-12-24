@@ -328,7 +328,7 @@ function Update() {
 
 /**
  * Install: Alto (Chromium's install dialog, or on an iPhone the hint that says how), where this browser can install it
- * and hasn't; and Agentbase for Mac, once a build is published, by the Agents page's way to get it. One of the two alone
+ * and hasn't; and Agentbase for Mac, once a build is published, by the Agents page's way to get it, but not in Alto Desktop, which takes its place. One of the two alone
  * is a plain button that does it; both are a menu over the button; neither, nothing. `onPick`: a pick from the menu puts a phone's sheet away.
  */
 function Install({ onPick }: { onPick?: () => void }) {

@@ -149,8 +149,9 @@ function noStore(res: Response, ...cookies: string[]): Response {
   return res;
 }
 
-function ended(...cookies: string[]): Response {
-  return noStore(page(410, `<p>This sign-in has ended. Start it again in the Alto app.</p>`), ...cookies);
+/** `inApp`: shown in the app itself, which goes on from here. */
+function ended(inApp: boolean, ...cookies: string[]): Response {
+  return noStore(page(410, `<p>This sign-in has ended. Start it again in the Alto app.</p>${inApp ? `\n<nav><a href="/">Go to Home</a></nav>` : ""}`), ...cookies);
 }
 
 async function started(store: HandoffStore, id: string | null | undefined): Promise<(Started & { done: boolean }) | null> {
@@ -250,6 +251,15 @@ export async function handoffRoute(request: Request, deps: HandoffDeps): Promise
     return noStore(new Response(null, { status: 302, headers: { Location: to } }), ...appCookies(request, "", 0));
   }
 
+  // Alto Desktop's /start didn't work (src/lib/sign-in.ts): the browser it opened has nothing to continue.
+  if (url.pathname === `${HANDOFF}/failed` && method === "GET") {
+    const back = sanitizeReturnPath(url.searchParams.get("return"));
+    return noStore(
+      page(503, `<p>The sign-in didn't start. Close the page your browser opened, then go back and sign in again.</p>\n<nav><a href="${escape(back)}">Go back</a></nav>`),
+      ...appCookies(request, "", 0),
+    );
+  }
+
   // The app's page, and the code pasted in it: its own hand-off, by its cookie.
   if (url.pathname === HANDOFF) {
     if (method !== "GET" && method !== "POST") return Response.json({ error: "method_not_allowed" }, { status: 405 });
@@ -257,7 +267,7 @@ export async function handoffRoute(request: Request, deps: HandoffDeps): Promise
     const h = await started(deps.store, wait?.id);
     if (!wait || !h) {
       await log("page-ended", wait?.id, { cookie: !!wait });
-      return ended(...appCookies(request, "", 0));
+      return ended(true, ...appCookies(request, "", 0));
     }
     if (method === "GET") return askCode(request, wait.id, h);
     if (!sameOrigin()) return Response.json({ error: "cross_origin" }, { status: 403 });
@@ -265,23 +275,23 @@ export async function handoffRoute(request: Request, deps: HandoffDeps): Promise
     const got = await deps.store.redeem(wait.id, wait.key, CODE.test(typed) ? typed : "");
     if (!got) {
       await log("redeem-ended", wait.id);
-      return ended(...appCookies(request, "", 0));
+      return ended(true, ...appCookies(request, "", 0));
     }
     if (!("result" in got)) {
       await log("redeem-wrong", wait.id, { left: got.left });
-      return got.left > 0 ? askCode(request, wait.id, h, 400, got.left) : ended(...appCookies(request, "", 0));
+      return got.left > 0 ? askCode(request, wait.id, h, 400, got.left) : ended(true, ...appCookies(request, "", 0));
     }
     const res = await deps.auth(new Request(new URL(`${CALLBACK}?${got.result}`, url), { headers: request.headers }));
     const to = URL.parse(res?.headers.get("location") ?? "", url);
     // aui-auth's callback: to the return path when signed in, else to its error page with a fixed code.
     await log("finish", wait.id, { status: res?.status ?? 0, error: to?.searchParams.get("error") ?? "" });
-    if (!res) return ended(...appCookies(request, "", 0));
+    if (!res) return ended(true, ...appCookies(request, "", 0));
     return noStore(new Response(res.body, res), ...appCookies(request, "", 0));
   }
 
   if (url.pathname === `${HANDOFF}/open`) {
     const id = url.searchParams.get("h");
-    if (!id || !NAME.test(id)) return ended();
+    if (!id || !NAME.test(id)) return ended(false);
     // The warning reads no record: it needs only the name, and Safari may load it before the app's /start lands.
     if (method === "GET") {
       await log("open", id);
@@ -296,7 +306,7 @@ export async function handoffRoute(request: Request, deps: HandoffDeps): Promise
     const h = await started(deps.store, id);
     if (!h || h.done) {
       await log("continue-ended", id, { found: !!h });
-      return ended();
+      return ended(false);
     }
     const secret = base64url(random(32));
     const held = await secretOf(request, "ok");
@@ -307,7 +317,7 @@ export async function handoffRoute(request: Request, deps: HandoffDeps): Promise
       bound = null; // A cloud a deploy behind: no continuing.
     }
     await log(bound ? `continue${bound === "again" ? "-again" : ""}` : "continue-taken", id);
-    if (!bound) return ended();
+    if (!bound) return ended(false);
     const to = new Response(null, { status: 303, headers: { Location: h.authorize } });
     // The same Safari again (back from accounts, a second tap): on to accounts with the cookie it has.
     return bound === "again" ? noStore(to) : noStore(to, setCookie(request, "ok", `${id}.${secret}`, COOKIE_SECONDS));
@@ -330,7 +340,7 @@ export async function handoffRoute(request: Request, deps: HandoffDeps): Promise
     // Kept once, for this Safari's secret only; a reload here shows the same code.
     const code = await deps.store.keep(ok.id, ok.key, url.search.slice(1), newCode());
     await log(code ? "callback-kept" : "callback-not-kept", ok.id, { error: url.searchParams.get("error") ?? "" });
-    if (!code) return ended(setCookie(request, "ok", "", 0));
+    if (!code) return ended(false, setCookie(request, "ok", "", 0));
     if (h.native && deps.native) return noStore(new Response(null, { status: 302, headers: { Location: `${deps.native}${NATIVE_END}?code=${code}` } }));
     return showCode(code);
   }

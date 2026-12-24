@@ -37,7 +37,8 @@ const HANDOFF_PAGE = "/api/auth/handoff";
  * An installed Safari app's sign-in through Safari (workers/dashboard/handoff.ts), from the tap itself: iOS opens
  * another app only from a tap, so Safari opens now, at the hand-off this names, as /start records it for this app (a
  * keepalive post: it lands even as iOS sets the app aside). Then the app shows the page to paste Safari's code in; it
- * signs in here when there is no hand-off to be had. From no tap (after a wait), Safari may not open: the page has
+ * signs in here when there is no hand-off to be had, except in Alto Desktop, whose window can't: there the same page
+ * says the sign-in didn't start, with Try again. From no tap (after a wait), Safari may not open: the page has
  * Open Safari.
  */
 function handOff(back: string) {
@@ -45,7 +46,7 @@ function handOff(back: string) {
   leaving = true;
   setTimeout(() => (leaving = false), 10_000);
   const h = btoa(String.fromCharCode(...crypto.getRandomValues(new Uint8Array(16)))).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
-  const here = `/api/auth/login?return=${encodeURIComponent(back)}`;
+  const here = inDesktop() ? `${HANDOFF_PAGE}/failed?return=${encodeURIComponent(back)}` : `/api/auth/login?return=${encodeURIComponent(back)}`;
   const started = fetch(`${HANDOFF_PAGE}/start`, { method: "POST", keepalive: true, credentials: "same-origin", body: new URLSearchParams({ h, return: back, ...(inDesktop() && { desktop: "1" }) }) });
   location.href = `x-safari-${location.origin}${HANDOFF_PAGE}/open?h=${h}`;
   started.then(

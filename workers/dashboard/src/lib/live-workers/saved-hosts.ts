@@ -182,6 +182,8 @@ export async function finishAddHost(search: string): Promise<{ host: SavedHost; 
   const iss = q.get("iss");
   if ((iss !== null || pending.iss) && iss !== pending.url) throw new Error("That answer came from another host. Add the account again.");
   const error = q.get("error");
+  // Alto Desktop's word that the person closed the host's sign-in window (harness-sdk's apps/alto-desktop, rules.ts closedAnswer).
+  if (error === "closed") throw new Error(`The sign-in at ${new URL(pending.url).host} was closed before it was done. Add the account again to go on.`);
   if (error) throw new Error(error === "access_denied" ? "The host said no." : `The host refused: ${q.get("error_description") ?? error}.`);
   const key = await newDpopKey();
   const { token, account } = await redeemCode(pending.url, { code: q.get("code")!, verifier: pending.verifier, clientId: clientId(), redirectUri: redirectUri(), key });
