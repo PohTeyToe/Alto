@@ -301,6 +301,9 @@ function sseStream(onGone: () => void) {
   };
 }
 
+/** What setSwitches takes, unchecked: off never without was. */
+export type SwitchesInput = { readOnly?: unknown; refresh?: unknown } & ({ off: unknown; was: unknown } | { off?: undefined; was?: undefined });
+
 export class SessionCore {
   readonly #place: SessionPlace;
   readonly #kv: Kv;
@@ -537,7 +540,7 @@ export class SessionCore {
    * between the two change, so a page that is behind undoes nothing.
    * False: nothing open under that alias. A refusal: its tools couldn't be read, or off came without was, and nothing changed.
    */
-  async setSwitches(user: string, alias: string, input: { readOnly?: unknown; off?: unknown; was?: unknown; refresh?: unknown }): Promise<boolean | { error: string; message: string; status: number }> {
+  async setSwitches(user: string, alias: string, input: SwitchesInput): Promise<boolean | { error: string; message: string; status: number }> {
     const m = this.#live();
     const opened = m?.owner === user ? this.#file(alias) : undefined;
     if (!opened) return false;

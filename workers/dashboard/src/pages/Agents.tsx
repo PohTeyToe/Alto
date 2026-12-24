@@ -21,6 +21,7 @@ import { signIn } from "../lib/sign-in";
 import type { HostFile } from "../lib/live-workers/hosts";
 import type { HostLogin } from "../lib/live-workers/host-client";
 import { hostLogins } from "../lib/live-workers/saved-hosts";
+import { sessionIdIn } from "../../../cloud/agent-sessions";
 import { addWithKey, addWithSignIn, hostConnections, loadCloudConnections, probeConnection } from "../lib/connections-account";
 import {
   SESSION_APP,
@@ -555,7 +556,7 @@ function SessionPage({ id, where }: { id: string; where: Where }) {
         ) : (
           <ul className={agentsRows}>
             {s.files.map((f) => (
-              <OpenRow key={f.alias} f={f} app={apps.get(f.app)} ended={ended} everywhere={f.kind === "connection" ? where : undefined} onClose={() => act(() => closeInSession(where, id, f.alias))} onSwitch={(sw) => act(() => setSwitches(where, id, f.alias, sw))} />
+              <OpenRow key={f.alias} session={s.id} f={f} app={apps.get(f.app)} ended={ended} everywhere={f.kind === "connection" ? where : undefined} onClose={() => act(() => closeInSession(where, id, f.alias))} onSwitch={(sw) => act(() => setSwitches(where, id, f.alias, sw))} />
             ))}
           </ul>
         )}
@@ -1016,7 +1017,7 @@ const hostOf = (u: string) => {
 
 /** An open file or connection: its app, role, who opened it, its tools (switches behind the chevron) and Close. */
 /** `everywhere`: the personal host a connection is on, where its limits are its own, in every session. */
-function OpenRow({ f, app, ended, everywhere, onClose, onSwitch }: { f: SessionFile; app?: AppSummary; ended: boolean; everywhere?: string; onClose: () => void; onSwitch: (sw: Switches) => void }) {
+function OpenRow({ session, f, app, ended, everywhere, onClose, onSwitch }: { session: string; f: SessionFile; app?: AppSummary; ended: boolean; everywhere?: string; onClose: () => void; onSwitch: (sw: Switches) => void }) {
   const [tools, setTools] = useState(false);
   /** The host's other connections to the same address: each has limits of its own. */
   const [twins, setTwins] = useState<{ id: string; label: string }[]>([]);
@@ -1026,6 +1027,13 @@ function OpenRow({ f, app, ended, everywhere, onClose, onSwitch }: { f: SessionF
     void hostConnections(everywhere).then((cs) => !dead && setTwins(cs.filter((c) => c.id !== f.connection && c.url === f.url)), () => {});
     return () => void (dead = true);
   }, [tools, everywhere, f.connection, f.url]);
+  /** The session as the file's app knows it: an app that asks which session is which shows its last characters too. */
+  const [known, setKnown] = useState<string>();
+  useEffect(() => {
+    let dead = false;
+    if (!f.kind) void (f.own ? sessionIdIn(f.app, session) : Promise.resolve(session)).then((id) => !dead && setKnown(id));
+    return () => void (dead = true);
+  }, [f.kind, f.own, f.app, session]);
   // As the session relays them (workers/cloud/session-core.ts visible).
   const reads = f.readOnly || f.viewing === true;
   const on = f.tools.filter((t) => !f.off.includes(t) && (!reads || f.readOnlyTools.includes(t))).length;
@@ -1043,6 +1051,12 @@ function OpenRow({ f, app, ended, everywhere, onClose, onSwitch }: { f: SessionF
         <span className="agents-chip flex-none py-px px-1.5 rounded-full bg-muted text-muted-foreground text-[length:11px] leading-[16px]">{f.kind ? "Connection" : ROLE[f.role]}</span>
         <span className={agentsItemMeta}>
           {f.kind ? hostOf(f.url ?? "") : `opened by ${f.by ?? "you"}`} · {on === f.tools.length ? `${on} tools` : `${on} of ${f.tools.length} tools`}
+          {known && (
+            <span title={`${f.name} knows this session by an id that ends so.`}>
+              {" · session "}
+              <code>{known.slice(-6)}</code>
+            </span>
+          )}
         </span>
         {!ended && (
           <button className={`${ghostButton} ${agentsItemAction}`} onClick={onClose}>

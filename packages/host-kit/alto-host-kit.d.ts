@@ -987,6 +987,8 @@ export interface CallRow {
 type SessionRefusal = { error: string; message: string; status: number };
 type TokenAnswer = { user: string; role: Role; via: "mcp" | "cli" | "git"; resource: string; refresh: string } | { error: string; description: string };
 /** One agent session, as Alto Cloud runs it: its methods are the Durable Object's, its MCP server is serve(). */
+/** What SessionCore.setSwitches takes, unchecked: off never without was. */
+export type SwitchesInput = { readOnly?: unknown; refresh?: unknown } & ({ off: unknown; was: unknown } | { off?: undefined; was?: undefined });
 export declare class SessionCore {
   constructor(place: SessionPlace);
   create(input: { id: string; owner: string; name: string; origin: string; url: string }): boolean;
@@ -1024,8 +1026,12 @@ export declare class SessionCore {
   openFile(user: string, input: FileToOpen, handle?: string): Promise<{ file: OpenFile } | SessionRefusal>;
   openConnection(user: string, input: { alias?: string; connection: string }): Promise<{ file: OpenFile } | SessionRefusal>;
   closeFile(user: string, alias: string): boolean;
-  /** refresh: its tools are read again first; a refusal when they can't be (it keeps the ones it had). */
-  setSwitches(user: string, alias: string, input: { readOnly?: unknown; off?: unknown; was?: unknown; refresh?: unknown }): Promise<boolean | SessionRefusal>;
+  /**
+   * refresh: its tools are read again first; a refusal when they can't be (it keeps the ones it had). off comes with
+   * was, off as the page had it: only the tools that differ change. off without was is refused (409 "old-page"), and
+   * nothing changes.
+   */
+  setSwitches(user: string, alias: string, input: SwitchesInput): Promise<boolean | SessionRefusal>;
   rename(user: string, name: string): boolean;
   setAgentsOpen(user: string, on: boolean): boolean;
   /** Pinned to Alto's top bar, or not. */
