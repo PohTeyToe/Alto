@@ -12,7 +12,7 @@
 // the person chose the file, it must be newer than the installed release, and the prompt says it is an update. The very
 // bundle installed (Play pressed again), or one that isn't newer, only opens the app. The asking app hears the same
 // whether the app was here or not, and on which release.
-import { askToAdd, foundIn, haveOf, type Found } from "./add-question";
+import { addAsked, askToAdd, foundIn, haveOf, type Found } from "./add-question";
 import { installBundle, type AppSource, type AppSummary, type InstalledApp } from "./apps";
 import { openApp } from "./files";
 import { offered } from "./offered";
@@ -64,10 +64,9 @@ export async function takeBundle(asker: InstalledApp, bytes: unknown, pressed: b
     })().catch((e: unknown) => say(e instanceof Error ? e.message : String(e), true));
   } else {
     await mayHave();
-    const { here, have } = await haveOf(what);
-    if (!(await askToAdd(what, have, asker))) throw new CloudError("declined", `${what.name} wasn't installed.`);
+    if (!(await askToAdd(what, (await haveOf(what)).have, asker))) throw new CloudError("declined", `${what.name} wasn't installed.`);
     // It is installed, whether it opens now or not.
-    await show((have?.kind === "same" && here) || (await installBundle(bytes as ArrayBuffer, source)));
+    await show(await addAsked(what, () => installBundle(bytes as ArrayBuffer, source)));
   }
   return { name: what.name, did: what.did };
 }

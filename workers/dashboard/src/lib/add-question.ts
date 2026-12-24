@@ -15,7 +15,7 @@ import { authorLine, publisherLabel, type PublisherOf } from "./publisher";
 import { promptQueue } from "./prompt-queue";
 import { looksLike, shownName } from "./shown-name";
 import { isSigned } from "./swbn/integrity";
-import type { ManifestInfo } from "./swbn/manifest";
+import { declares, type AskedApi, type ManifestInfo } from "./swbn/manifest";
 import { hostsText } from "./swbn/network";
 import { compareReleases, releaseLabel } from "./swbn/release";
 
@@ -52,15 +52,17 @@ export const onAddPrompts = prompts.on;
 /** The dialog's answer; dismissed is a no. */
 export const answerAddPrompt = prompts.answer;
 
-const APIS: Partial<Record<string, string>> = { ai: "AI", microphone: "your microphone", notifications: "sending you notifications", agents: "your agent sessions" };
+const ASKED: Record<AskedApi, string> = { ai: "AI", microphone: "your microphone", notifications: "sending you notifications", agents: "your agent sessions" };
 const FRAME: Record<string, string> = { "clipboard-read": "your clipboard", "local-network": "your local network" };
 /** What the app may ask the person for, in their words, and what its server may reach. */
 function usesOf(m: ManifestInfo): string[] {
-  // A manifest from before alto.apis lists none, and may ask for these two.
-  const asks = [...(m.apis ?? ["ai", "microphone"]).map((a) => APIS[a]), ...(m.permissions ?? []).map((p) => FRAME[p]), m.connections && "access to accounts you connect"].filter((w): w is string => !!w);
+  const asks = [...(Object.keys(ASKED) as AskedApi[]).filter((api) => declares(m.apis, api)).map((api) => ASKED[api]), ...(m.permissions ?? []).map((p) => FRAME[p]), m.connections && "access to accounts you connect"].filter((w): w is string => !!w);
   const list = asks.length > 1 ? `${asks.slice(0, -1).join(", ")} and ${asks.at(-1)}` : asks[0];
   return [list ? `It may ask for ${list}.` : "It asks for nothing beyond its own files.", ...(m.network?.length ? [`Its server can reach ${hostsText(m.network === "public" ? ["public"] : m.network)}.`] : [])];
 }
+
+/** Whether `found` is a newer build of the very app that is here. */
+const isNewer = (found: Pick<Found, "did" | "manifest">, here: AppSummary) => here.bundleId === found.did && compareReleases(found.manifest, here) > 0;
 
 /** The app here that `found` is of, under any address it has, had or gets, and what the bundle is to it. One only opened (brought.ts) isn't the person's yet. */
 export async function haveOf(found: Pick<Found, "did" | "manifest">): Promise<{ here?: AppSummary; have?: AddPrompt["have"] }> {
@@ -68,8 +70,7 @@ export async function haveOf(found: Pick<Found, "did" | "manifest">): Promise<{ 
   const moves = await committedMoves().catch(() => new Map());
   const here = (await movedApp(found.did, moves)).app;
   if (!here || here.brought) return { here };
-  const newer = here.bundleId === found.did && compareReleases(found.manifest, here) > 0;
-  return { here, have: newer ? { kind: "update", from: releaseLabel(here), to: releaseLabel(found.manifest) } : { kind: "same" } };
+  return { here, have: isNewer(found, here) ? { kind: "update", from: releaseLabel(here), to: releaseLabel(found.manifest) } : { kind: "same" } };
 }
 
 /** Asks. `have`: what haveOf said. */
@@ -119,10 +120,18 @@ export async function addFromLink(url: string): Promise<AppSummary | undefined |
     add = () => installBundle(bytes, { kind: "url", value: url });
   }
   await offered(found.did);
-  const { here, have } = await haveOf(found);
-  if (!(await askToAdd(found, have))) return undefined;
-  // The build here is this one or newer, theirs or only opened: it is what opens, and it is theirs.
-  if (!here || (here.bundleId === found.did && compareReleases(found.manifest, here) > 0)) return add();
+  if (!(await askToAdd(found, (await haveOf(found)).have))) return undefined;
+  return addAsked(found, add);
+}
+
+/**
+ * After the question's yes: the app to open, now the person's. `add` brings the build in where the app isn't here or is
+ * older; where the one here is this build or newer, theirs or only opened, that one stays. Looked up again, as the
+ * question may have stood for a while.
+ */
+export async function addAsked(found: Found, add: () => Promise<AppSummary>): Promise<AppSummary> {
+  const { here } = await haveOf(found);
+  if (!here || isNewer(found, here)) return add();
   await addedByPerson(here.id);
   return here;
 }

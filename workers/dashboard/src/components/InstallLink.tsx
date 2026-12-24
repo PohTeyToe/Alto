@@ -4,7 +4,7 @@ import { installFromUrl } from "../lib/apps";
 import { openApp } from "../lib/files";
 import { openAt } from "../lib/opening";
 import { addFromLink } from "../lib/add-question";
-import { askToInstallFrom, installSource, onThisComputer } from "../lib/install-question";
+import { askToInstallFrom, installSource, isPrivateAddress } from "../lib/install-question";
 import { say } from "../lib/say";
 
 /**
@@ -24,7 +24,7 @@ export function InstallLink() {
     handled.current.add(installUrl);
     void (async () => {
       const at = installSource(installUrl);
-      const app = at && !onThisComputer(at) ? await addFromLink(at.href) : "unsigned";
+      const app = at && !isPrivateAddress(at) ? await addFromLink(at.href) : "unsigned";
       return app === "unsigned" ? ((await askToInstallFrom(installUrl, "link")) === "yes" ? installFromUrl(installUrl) : undefined) : app;
     })()
       .then((app) => app && openApp(app.id))

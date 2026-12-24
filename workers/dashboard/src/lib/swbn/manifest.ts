@@ -173,6 +173,8 @@ export interface ManifestInfo extends BootManifestInfo {
  */
 export const APIS = { ai: "asked", microphone: "asked", notifications: "asked", agents: "asked", drafts: "declared", files: "declared", install: "declared", "sign-in": "declared", "file-fetch": "declared" } as const;
 export type Api = keyof typeof APIS;
+/** The APIs an app's first call of asks the person for. */
+export type AskedApi = { [K in Api]: (typeof APIS)[K] extends "asked" ? K : never }[Api];
 
 /** alto.apis: the names it knows, once each; anything else is ignored (a newer Alto may know it). One that isn't a list declares none. */
 export function parseApis(v: unknown): Api[] {
