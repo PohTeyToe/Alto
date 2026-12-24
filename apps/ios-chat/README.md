@@ -21,4 +21,4 @@ The script builds the app and opens it in a simulator called `alto-ios-chat`, wh
 - **A file** (`FileView`) is Alto's page for it, at `/a/<app>/<file>`. The web view is limited to app-bound domains: without that, iOS gives a page no service workers and no Alto app opens. Apps get nothing from the native side.
 - **Apps** lists the apps the person has files in. It is not a store.
 
-The app's name is `ALTO_APP_NAME` in `project.yml`. The bundle id, `com.alto-os.chat`, has no name in it. The icon is a plain letter for now.
+The app's name is `ALTO_APP_NAME` in `project.yml`. The bundle id, `com.alto-os.chat`, has no name in it. The icon is a plain letter for now, in orange so it isn't taken for Alto's beside it.
