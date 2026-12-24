@@ -396,8 +396,6 @@ body {
 }
 /* A phone's bars: the pictures alone, each round. Its Home and tabs button keeps its app's name and its chevron. */
 
-/* On a desktop (the app window's frame is there only: .app-host). */
-
 /* A button's default look, in the base layer (src/tailwind.css): every class's rule wins over it, as before, and so do
    Tailwind's utilities and the reset inside .tw. */
 @layer base {
