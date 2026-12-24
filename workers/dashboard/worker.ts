@@ -32,7 +32,7 @@ import { parseMintPath } from "../cloud/mint-core";
 import { NEW_HOST, newDid, oldDocument, servedOnNew } from "./app-moves";
 import { appFileAt, catalogFor, feedPath, mayListNone, storeCatalog, uploadsFeed, type Upload } from "./store-uploads";
 import { BUNDLE_BY_HASH, BUNDLE_FILES, bundleUrl } from "./src/lib/bundle-url";
-import { CLIENT_IP_HEADER, isPlatformHeader } from "./src/lib/cloud-headers";
+import { DESKTOP_APP, CLIENT_IP_HEADER, isPlatformHeader } from "./src/lib/cloud-headers";
 import { FILE_KEY_HEADER } from "./src/livefile/protocol";
 import { cachedResponse, type CachedAsset } from "./src/lib/cached-asset";
 import { leaving, readRequestCapped } from "../cloud/bodies";
@@ -851,7 +851,7 @@ async function cloud(request: Request, env: Env, ctx: Ctx, extra: Record<string,
   // The Discord gate (discord-gate.ts): a dbcr page load gets its page, any other call its 403.
   const gate = open ? null : await discordRefusal(request, session, env, env.CLOUD, isPageLoad(request));
   if (gate) return withCookies(gate, setCookies);
-  const headers = pickHeaders(request, ["content-type", "content-length", ...(upgrade ? SOCKET_HEADERS : [])]);
+  const headers = pickHeaders(request, ["content-type", "content-length", DESKTOP_APP, ...(upgrade ? SOCKET_HEADERS : [])]);
   for (const [k, v] of Object.entries(extra)) headers.set(k, v);
   if (session) headers.set("Authorization", `Bearer ${session.accessToken}`);
   // Built before the call: a request this Worker can't make is its own fault, not a cloud that didn't answer.

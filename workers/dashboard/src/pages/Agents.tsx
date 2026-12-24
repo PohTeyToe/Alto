@@ -176,6 +176,7 @@ export function Agents() {
       </div>
     );
   }
+  if (!id && altoDesktop()?.placeThisMac) return <DesktopAgents host={host} />;
   return <div className={`${homeLook} agents`}>{host ? <HostPage key={host} id={host} /> : id ? <SessionPage key={`${query.get("on") ?? ""} ${id}`} id={id} where={query.get("on") ?? undefined} /> : <HostList />}</div>;
 }
 
@@ -196,12 +197,12 @@ function AgentsHead({ children }: { children?: ReactNode }) {
 /** Whether this is a Mac, which Agentbase runs on: an iPad says it is one too, but has a touch screen. */
 const onMac = () => /Mac/.test(navigator.platform) && navigator.maxTouchPoints < 2;
 
-/** In Alto Desktop, this Mac becomes a host in the app's own window. */
+/** In a copy of Alto Desktop from before its own part was in this tab, this Mac becomes a host in a window of the app's. */
 function ThisComputer({ onOpen }: { onOpen: () => void }) {
   return (
     <section className="agents-get flex flex-col items-start gap-3 my-4 mx-0 p-5 rounded-lg bg-subtle text-ui leading-ui [&_h2]:m-0 [&_h2]:text-[length:15px] [&_h2]:font-book [&_p]:m-0" aria-labelledby="this-computer">
       <h2 id="this-computer">Run agents on this Mac</h2>
-      <p className="text-muted-foreground">Alto runs Claude Code on your Mac, in folders you allow, and asks you there before each agent starts. You follow and message them here.</p>
+      <p className="text-muted-foreground">Alto runs Claude Code on your Mac, as you, and asks you there before each agent starts. You follow and message them here.</p>
       <Button onClick={onOpen}>Set up this Mac</Button>
     </section>
   );
@@ -215,7 +216,8 @@ function ThisComputer({ onOpen }: { onOpen: () => void }) {
 function GetAgentbase() {
   const published = useAgentbaseBuild();
   const desktop = altoDesktop();
-  if (desktop) return <ThisComputer onOpen={() => void desktop.openThisComputer()} />;
+  // A copy with its own part in this tab shows it once the person is signed in.
+  if (desktop) return desktop.openThisComputer ? <ThisComputer onOpen={() => void desktop.openThisComputer?.()} /> : null;
   if (published === undefined) return null;
   if (published === null) {
     return (
@@ -253,6 +255,100 @@ function GetAgentbase() {
       </ol>
     </section>
   );
+}
+
+/**
+ * Agents in Alto Desktop: the person's computers as tabs, this Mac first. What is under its tab the app draws itself
+ * (ThisMacPlace), so nothing of it is said here too; the others are as everywhere, and sessions on no host have a tab
+ * of their own while there are any.
+ */
+function DesktopAgents({ host }: { host: string | undefined }) {
+  const navigate = useNavigate();
+  const { now, error } = useRead(async () => {
+    const [hosts, live, info] = await Promise.all([listHosts(), listSessions(), altoDesktop()!.info()]);
+    return { hosts, live, own: info.host?.id };
+  });
+  const placed = placements(now?.hosts);
+  const loose = now ? now.live.sessions.filter((v) => !placed.has(v.id)) : [];
+  const looseUnread = now ? now.live.unread.filter((u) => !placed.has(u)) : [];
+  const own = now?.hosts.find((h) => h.id === now.own);
+  const others = now?.hosts.filter((h) => h.id !== now.own) ?? [];
+  const [onNone, setOnNone] = useState(false);
+  const some = loose.length + looseUnread.length > 0;
+  const at = host !== undefined && host !== now?.own ? host : onNone && some ? NO_HOST : THIS_MAC;
+  const tab = (name: string, online: boolean) => (
+    <span className="inline-flex items-center gap-2">
+      <span className={online ? `${agentsDot} on [&.agents-dot]:bg-[#22a06b]` : agentsDot} aria-label={online ? "Online" : "Offline"} />
+      {name}
+    </span>
+  );
+  return (
+    <div className="agents agents-desktop fills flex-1 min-w-0 min-h-0 flex flex-col pt-2">
+      <h1 className="mt-2 mx-6 mb-2 text-[length:22px] font-book">Agents</h1>
+      <Tabs
+        label="Your computers"
+        className="px-4 pb-2 border-b border-b-border"
+        items={[
+          { value: THIS_MAC, label: tab("This Mac", !!own?.online) },
+          ...others.map((h) => ({ value: h.id, label: tab(h.name, h.online) })),
+          ...(some ? [{ value: NO_HOST, label: "On no computer" }] : []),
+        ]}
+        value={at}
+        onChange={(next) => {
+          setOnNone(next === NO_HOST);
+          navigate(next === THIS_MAC || next === NO_HOST ? "/agents" : `/agents/hosts/${next}`);
+        }}
+        panelClass="flex-1 min-h-0 flex flex-col"
+      >
+        {at === THIS_MAC ? (
+          <ThisMacPlace />
+        ) : (
+          <div className={`${homeLook} flex-1 overflow-y-auto [&_.agents-crumbs]:hidden`}>{at === NO_HOST ? <LooseSessions loose={loose} unread={looseUnread} /> : <HostPage key={at} id={at} />}</div>
+        )}
+      </Tabs>
+      {error && <p className={`${agentsError} mx-6`} role="alert">{error}</p>}
+    </div>
+  );
+}
+const THIS_MAC = "this";
+const NO_HOST = "none";
+
+/** Where a menu or a dialog may lie over the app's part: a grid of points of it, less the corner the assistant's face is in. */
+const GRID = [0.04, 0.27, 0.5, 0.73, 0.96];
+const POINTS = GRID.flatMap((x) => GRID.map((y) => [x, y] as const)).filter(([x, y]) => x < 0.9 || y < 0.9);
+
+/** The room for Alto Desktop's own part about this Mac. The app draws over this page there, so it steps aside while something of Alto's is over it. */
+function ThisMacPlace() {
+  const ref = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const desktop = altoDesktop();
+    let last = "";
+    const say = (place: { x: number; y: number; width: number; height: number } | null) => {
+      const next = JSON.stringify(place);
+      if (next === last) return;
+      last = next;
+      void desktop?.placeThisMac?.(place).catch(() => {});
+    };
+    let frame = 0;
+    // The sidebar's drag, the window's size, a menu that opens: each frame, as nothing else says all of them.
+    const look = () => {
+      frame = requestAnimationFrame(look);
+      const el = ref.current;
+      if (!el) return;
+      const { x, y, width, height } = el.getBoundingClientRect();
+      const clear = POINTS.every(([px, py]) => {
+        const top = document.elementFromPoint(x + width * px, y + height * py);
+        return !top || top === el || top.contains(el);
+      });
+      say(clear && width > 0 && height > 0 ? { x, y, width, height } : null);
+    };
+    look();
+    return () => {
+      cancelAnimationFrame(frame);
+      say(null);
+    };
+  }, []);
+  return <div ref={ref} className="flex-1 min-h-0" role="region" aria-label="This Mac" />;
 }
 
 /**
@@ -305,35 +401,40 @@ function HostList() {
         </ul>
       )}
       {error && <p className={agentsError} role="alert">{error}</p>}
-      {loose.length + looseUnread.length > 0 && (
-        <>
-          <h2 className={agentsSection}>Sessions on no host</h2>
-          <p className={agentsHint}>You put these back from Trash, or an agent connects to them by itself. End one you no longer need.</p>
-          <ul className={agentsList}>
-            {loose.map((v) => {
-              const connected = v.unread ? 0 : v.agents.filter((a) => a.connected).length;
-              return (
-                <li key={v.id}>
-                  <Link className={agentsRow} to={`/agents/${v.id}`}>
-                    <span className={agentsRowName}>{v.name}</span>
-                    <span className={agentsRowMeta}>
-                      {v.unread ? UNREAD : connected === 0 ? "No agents connected" : `${connected} ${connected === 1 ? "agent" : "agents"} connected`} · started {when(v.at)}
-                    </span>
-                  </Link>
-                </li>
-              );
-            })}
-            {looseUnread.map((u) => (
-              <li key={u}>
-                <Link className={agentsRow} to={`/agents/${u}`}>
-                  <span className={agentsRowName}>{UNNAMED}</span>
-                  <span className={agentsRowMeta}>{UNREAD}</span>
-                </Link>
-              </li>
-            ))}
-          </ul>
-        </>
-      )}
+      {loose.length + looseUnread.length > 0 && <LooseSessions loose={loose} unread={looseUnread} />}
+    </>
+  );
+}
+
+/** The live sessions on no host: put back from Trash, or made for an agent that connects by itself. */
+function LooseSessions({ loose, unread: looseUnread }: { loose: Awaited<ReturnType<typeof listSessions>>["sessions"]; unread: string[] }) {
+  return (
+    <>
+      <h2 className={agentsSection}>Sessions on no host</h2>
+      <p className={agentsHint}>You put these back from Trash, or an agent connects to them by itself. End one you no longer need.</p>
+      <ul className={agentsList}>
+        {loose.map((v) => {
+          const connected = v.unread ? 0 : v.agents.filter((a) => a.connected).length;
+          return (
+            <li key={v.id}>
+              <Link className={agentsRow} to={`/agents/${v.id}`}>
+                <span className={agentsRowName}>{v.name}</span>
+                <span className={agentsRowMeta}>
+                  {v.unread ? UNREAD : connected === 0 ? "No agents connected" : `${connected} ${connected === 1 ? "agent" : "agents"} connected`} · started {when(v.at)}
+                </span>
+              </Link>
+            </li>
+          );
+        })}
+        {looseUnread.map((u) => (
+          <li key={u}>
+            <Link className={agentsRow} to={`/agents/${u}`}>
+              <span className={agentsRowName}>{UNNAMED}</span>
+              <span className={agentsRowMeta}>{UNREAD}</span>
+            </Link>
+          </li>
+        ))}
+      </ul>
     </>
   );
 }

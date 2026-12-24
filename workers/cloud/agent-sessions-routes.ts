@@ -23,6 +23,9 @@
 //   POST   /cli/agents/<id>/grant { device? }  the CLI only: a grant for appos-cli and its refresh token
 // and for sessions on the person's Agentbase hosts (agentbase.ts):
 //   GET    /agents/hosts                    { hosts: [view] }  their hosts, each online or not, with its sessions
+//   POST   /agents/hosts { name, platform } { id, token, name }  this Mac as a host, for Alto's app on it: its main process
+//                                           asks, on the sign-in in its window, and keeps the token. Never a page: the
+//                                           call carries DESKTOP_APP, a header no script in a browser can set
 //   DELETE /agents/hosts/<id>               removes one (its daemon stops dialing)
 //   GET    /agents/hosts/<id>/watch         a WebSocket that hears {"t":"changed"} each time one of its sessions' state
 //                                           changes (agentbase.ts): the shell's alto.agents.watch reads the sessions then
@@ -46,9 +49,10 @@ import { jsonBody, log } from "./worker";
 import { formatSecret } from "./oauth";
 import { parseLiveWorkerId, type Role } from "../dashboard/src/lib/live-workers/model";
 import { cleanHandle } from "../dashboard/src/lib/handles";
+import { DESKTOP_APP } from "../dashboard/src/lib/cloud-headers";
 import { cleanText } from "../dashboard/src/lib/shown-name";
 import { SESSION_APP, SESSION_ID, aliasFrom, sessionPath } from "./agent-sessions";
-import { HOST_ID, WATCH_OWNER, WATCH_URL, deleteSession, errorKind, hostStartOf, hostViews, keepSession, liveSessions, removeHost, trashSession } from "./agentbase";
+import { HOST_ID, WATCH_OWNER, WATCH_URL, deleteSession, errorKind, hostStartOf, hostViews, keepSession, liveSessions, registerHost, removeHost, trashSession } from "./agentbase";
 
 /** What a file's or connection's PATCH may carry. */
 const SWITCHES = new Set(["readOnly", "off", "was", "refresh"]);
@@ -67,6 +71,12 @@ export async function agentsRoute(request: Request, path: string, user: string, 
   /** The person's handle, which a file they open names as who opened it (session.file.opened); none when they have none. */
   const handle = async (): Promise<string | undefined> => ((await exports.Directory.getByName("all").handleOf(user)) as string | null) ?? undefined;
   if (path === "/agents/hosts" && request.method === "GET") return json({ hosts: await hostViews(exports, user) });
+  if (path === "/agents/hosts" && request.method === "POST") {
+    if (cli) return browserOnly();
+    // What comes back is the host's token, which outlives the person's sign-in: a page, even Alto's own, never gets one.
+    if (request.headers.get(DESKTOP_APP) !== "1") return fail("app-only", "Alto's app on the Mac adds it.", 403);
+    return registerHost(user, exports, (await jsonBody(request)) as { name?: unknown; platform?: unknown } | null);
+  }
   const watch = /^\/agents\/hosts\/([^/]+)\/watch$/.exec(path);
   if (watch && request.method === "GET") {
     if (cli) return browserOnly();

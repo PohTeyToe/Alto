@@ -20,7 +20,7 @@ import { deleteChat, listChats, type Chat } from "../lib/chats";
 import { listDevApps, onDevAppsChanged, promotedApp, type DevAppSummary } from "../lib/dev-store";
 import { newOf, openHomeFile, type HomeFile } from "../lib/files";
 import { useAgentbaseBuild } from "../lib/agentbase-build";
-import { altoDesktop } from "../lib/alto-desktop";
+import { altoDesktop, windowBar } from "../lib/alto-desktop";
 import { applyUpdate, SHOW_IOS_HINT, useInstall, usePwa } from "../lib/pwa";
 import { useGoHome } from "../lib/use-go-home";
 import { useHomeView } from "../lib/home-view";
@@ -130,7 +130,7 @@ export function WithNavSidebar({ nav, onHome, children }: { nav: ReturnType<type
           <div className={`${navLook} flex flex-col pt-[var(--safe-top)] pb-[var(--safe-bottom)] pl-[var(--safe-left)]`}>
             {there && (
               <>
-                <div className="flex-none flex items-center justify-between h-10 px-2">
+                <div className={`flex-none flex items-center justify-between h-10 px-2 ${windowBar}`}>
                   <div className="flex items-center gap-1">
                     <HistoryButtons flat />
                     <HomeLink small />

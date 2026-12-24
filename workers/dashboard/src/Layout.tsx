@@ -36,6 +36,7 @@ import { OPEN_DRAFT, type DraftShown } from "./lib/shell-actions";
 import { CHAT_ENTRY } from "./lib/public-apps";
 import { anyPrompt, onAnyPrompt } from "./lib/prompt-kinds";
 import { toggleTheme } from "./lib/theme";
+import { DRAGS, altoDesktop, windowBar } from "./lib/alto-desktop";
 import { currentPick, onPicks } from "./lib/picker";
 import { saveTab } from "./lib/drafts";
 import { SaveDraft } from "./components/SaveDraft";
@@ -297,7 +298,7 @@ export function Layout() {
   }, []);
   return (
     <AddMenu value={add}>
-    <div data-deploy-check="shell" className={`shell fixed top-[var(--vv-top,0px)] left-0 right-0 h-[var(--vv-height,100dvh)] flex flex-col overflow-hidden bg-background ${NATIVE_BAR ? "[--header-h:0px]" : "[--header-h:calc(48px_+_var(--safe-top))]"} [--bar-surface:var(--kit-surface)] [--bar-shadow:var(--kit-shadow-pill)] [--bar-icon:var(--kit-icon)] [--bar-hover:var(--kit-hover)] [--bar-press:var(--kit-press)] ${inApp ? " in-app" : ""}${sidebar.panel ? " chat-docked" : ""}`}>
+    <div data-deploy-check="shell" className={`shell fixed top-[var(--vv-top,0px)] left-0 right-0 h-[var(--vv-height,100dvh)] flex flex-col overflow-hidden bg-background ${NATIVE_BAR ? "[--header-h:0px]" : altoDesktop() ? "[--header-h:40px]" : "[--header-h:calc(48px_+_var(--safe-top))]"} [--bar-surface:var(--kit-surface)] [--bar-shadow:var(--kit-shadow-pill)] [--bar-icon:var(--kit-icon)] [--bar-hover:var(--kit-hover)] [--bar-press:var(--kit-press)] ${inApp ? " in-app" : ""}${sidebar.panel ? " chat-docked" : ""}`}>
       {/* The shell in panels: the header and the page, beside them the sidebar, which is the assistant or the chat, and before them the one that goes places (NavSidebar.tsx). */}
       <WithSidebar sidebar={sidebar} tab={active ?? draftAt(location.pathname)}>
         <WithNavSidebar nav={nav} onHome={onHome}>
@@ -307,7 +308,7 @@ export function Layout() {
            (.main's padding keeps their start clear), and an app's pane starts below (.app-host). The bars are 32px
            with 8px around them. --header-h is the header's height, with the status bar's inset. On a phone its icons are flat, with no
            bar of their own: a page that scrolls under them fades out there (phoneGround), as its words ran through them. */}
-        {!NATIVE_BAR && <header className={`header absolute top-0 left-0 right-0 z-10 h-[var(--header-h)] min-w-0 flex items-center gap-1.5 max-desk:gap-0.5 max-desk:[--bar-surface:transparent] max-desk:[--bar-shadow:none] pt-[var(--safe-top)] pr-[max(8px,var(--safe-right))] pb-0 pl-[max(8px,var(--safe-left))] pointer-events-none [&.header]:[&>*]:pointer-events-auto ${filled ? "[box-shadow:inset_0_-1px_var(--border)]" : chat && !onHome ? phoneGround : ""}`}>
+        {!NATIVE_BAR && <header className={`header absolute top-0 left-0 right-0 z-10 h-[var(--header-h)] min-w-0 flex items-center gap-1.5 max-desk:gap-0.5 max-desk:[--bar-surface:transparent] max-desk:[--bar-shadow:none] pt-[var(--safe-top)] pr-[max(8px,var(--safe-right))] pb-0 pl-[max(8px,var(--safe-left))] pointer-events-none [&.header]:[&>*]:pointer-events-auto ${nav.open ? DRAGS : windowBar} ${filled ? "[box-shadow:inset_0_-1px_var(--border)]" : chat && !onHome ? phoneGround : ""}`}>
           {/* Bars that float over the page: the sidebar's toggle and Search, Back and Forward, Home and the open apps' tabs, then at the end Update (while a new version waits), Create (Home only), the agents pinned to the top bar (PinnedAgents), over an open app the person's assistant (elsewhere its face has it), and the person, whose menu has Agents and Home's View and Help (HeaderMenus). While the sidebar is open it has its toggle, Search, Back and Forward, Home, Create and the person, and the header has the rest. A phone has fewer: no Back and Forward (its own back does that), Search at the end, and Home and the open apps under one button (PhoneTabs). */}
           {!nav.open && (
             <div className={headerBar}>

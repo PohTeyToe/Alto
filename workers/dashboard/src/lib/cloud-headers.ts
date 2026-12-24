@@ -33,3 +33,9 @@ export const roleCapOf = (request: Request): "viewer" | undefined =>
  * their caller from. Every host and the cloud drop any a client or an app sent; this is the one rule they share.
  */
 export const isPlatformHeader = (name: string): boolean => /^x-(?:alto|appos)-/i.test(name);
+
+/**
+ * Alto's app on a Mac (harness-sdk's apps/alto-desktop), from its main process. Browsers let no script set a header that
+ * starts with "Sec-", a page's or a service worker's, so a request with it isn't a page's.
+ */
+export const DESKTOP_APP = "sec-alto-app";

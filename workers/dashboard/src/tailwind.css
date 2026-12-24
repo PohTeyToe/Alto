@@ -784,3 +784,8 @@ textarea:focus-visible:where(:not(.explore-page *)) {
     transform: rotate(360deg);
   }
 }
+
+/* Alto Desktop: what lies over the bar that drags the window is there to press, not to drag by (lib/alto-desktop.ts DRAGS). */
+:is(dialog, [popover], [role="menu"], [role="listbox"]) {
+  -webkit-app-region: no-drag;
+}
