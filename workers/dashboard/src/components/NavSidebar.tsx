@@ -699,8 +699,7 @@ function Recents() {
           onClose={() => setTrashing(undefined)}
           onConfirm={() =>
             changeFile(trashing, "delete", deleteGuards(trashing))
-              // Gone, it is pinned no more.
-              .then(() => setPinned(trashing.key, false), failed)
+              .catch(failed)
               .then(() => setTrashing(undefined))
           }
         />
