@@ -8,14 +8,12 @@
 //
 //   pnpm -C packages/cli sync:board [<Board commit>]   (BOARD_REPO: a Board checkout, default ~/code/board; origin/main by default)
 //   node scripts/sync-board.mjs --check <dir>  exits 1 when the copy here isn't the packages/cli of the Board checkout at <dir>
-//   node scripts/sync-board.mjs --verify [<commit>]  exits 1 when a copy at <commit> (HEAD) isn't as this wrote it (board.json's SHA-256s), or its
-//                                          update.ts has no CLI_VERSION for the deploy's pack (version-line.mjs)
+//   node scripts/sync-board.mjs --verify [<commit>]  exits 1 when a copy at <commit> (HEAD) isn't as this wrote it (board.json's SHA-256s)
 import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { dirname, join, relative, resolve } from "node:path";
-import { VERSION_LINE } from "./version-line.mjs";
 
 const cli = resolve(import.meta.dirname, "..");
 const MANIFEST = join(cli, "board.json");
@@ -61,10 +59,6 @@ if (process.argv[2] === "--verify") {
     console.error(
       `The Board module was changed here: ${[...edited.map(([p]) => `${p} isn't as sync:board wrote it`), ...stray.map((p) => `${p} says it is a copy but board.json doesn't name it`)].join(", ")}. Change it in the Board (packages/cli), then pnpm -C packages/cli sync:board.`,
     );
-    process.exit(1);
-  }
-  if (!VERSION_LINE.test(read("src/update.ts"))) {
-    console.error("The Board's src/update.ts no longer declares `export const CLI_VERSION = …;`, which the deploy's pack gives its value (scripts/cli-bundle.ts): every deploy would stop. Declare it in the Board (packages/cli), then pnpm -C packages/cli sync:board.");
     process.exit(1);
   }
   process.exit(0);

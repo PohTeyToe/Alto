@@ -1,4 +1,4 @@
-// A copy of assistant-ui/board packages/cli/src/runs.ts at 701b5448fb07c29cb02fa362d2f6bf68080513a6: change it there, then pnpm -C packages/cli sync:board.
+// A copy of assistant-ui/board packages/cli/src/runs.ts at 60aecdafc31bf43306320f857e63c9a0c8a5ab9d: change it there, then pnpm -C packages/cli sync:board.
 /**
  * What a hook reads and decides on a board, run by the plugin's hooks (hooks.ts) and by the board's own hook tools
  * (apps/board/src/statewire/mcp.ts hookTools), which run this same code inside the board for the Alto CLI's hooks, so

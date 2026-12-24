@@ -1641,8 +1641,8 @@ importers:
         specifier: 2.5.0
         version: 2.5.0
       '@statewire/signature':
-        specifier: 0.2.0
-        version: 0.2.0
+        specifier: 0.3.0
+        version: 0.3.0
       aui-auth:
         specifier: 0.5.3
         version: 0.5.3(hono@4.13.26)(next@16.4.6(@opentelemetry/api@1.9.1)(@types/node@26.6.12)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(react@19.3.1)
@@ -3511,6 +3511,9 @@ packages:
 
   '@statewire/signature@0.2.0':
     resolution: {integrity: sha512-4UACH12XGDITzjf70zbgGGBTHiLjFJiZ+pWB3NBLV5RO2oo9HKyvxm7CGl2w+wgpphRFjsyWLYODmAvVfwv2fQ==}
+
+  '@statewire/signature@0.3.0':
+    resolution: {integrity: sha512-QdBWF9Bf6hdhE4SumZMk4oUSmEIwmp82Z3lU3vLk4fQhDZPVMihLUDkkAPYHCK0KDZWr6wu+TH1VDHr2XJzl8g==}
 
   '@swc/helpers@0.5.23':
     resolution: {integrity: sha512-5lSsMOTXURePglDfvuAQUqkGek9Hg2kksOYay2m0+XR++b2NWYL/4sWyuvVBIs8oKnJaxkdi9whaL/sqN13afw==}
@@ -7024,6 +7027,10 @@ snapshots:
   '@standard-schema/spec@1.1.0': {}
 
   '@statewire/signature@0.2.0':
+    dependencies:
+      canonicalize: 5.1.0
+
+  '@statewire/signature@0.3.0':
     dependencies:
       canonicalize: 5.1.0
 

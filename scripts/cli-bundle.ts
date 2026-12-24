@@ -5,36 +5,19 @@
 // (packages/cli/scripts/site.mjs), where an install runs its developer commands from it (src/dev-tool.ts).
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { build, type Plugin, type Rolldown } from "vite";
-// @ts-expect-error: a plain .mjs script, no types
-import { VERSION_LINE } from "../packages/cli/scripts/version-line.mjs";
+import { build, type Rolldown } from "vite";
 
 const CLI = join(import.meta.dirname, "../packages/cli");
 
-/**
- * The CLI reads its version from its package.json beside its files (src/update.ts, a copy of the Board CLI's), which a
- * single file has none of: the version goes in at build time.
- */
-function version(): Plugin {
-  return {
-    name: "alto-cli-version",
-    enforce: "pre",
-    transform(code, id) {
-      if (!id.endsWith("/packages/cli/src/update.ts")) return;
-      if (!VERSION_LINE.test(code)) throw new Error("src/update.ts no longer declares CLI_VERSION, which cli-bundle.ts gives its value.");
-      const { version } = JSON.parse(readFileSync(join(CLI, "package.json"), "utf8")) as { version: string };
-      return code.replace(VERSION_LINE, () => `export const CLI_VERSION: string = ${JSON.stringify(version)};`);
-    },
-  };
-}
-
 /** The bundled CLI's text. */
 export async function bundleCli(): Promise<string> {
+  const { version } = JSON.parse(readFileSync(join(CLI, "package.json"), "utf8")) as { version: string };
   const out = await build({
     configFile: false,
     logLevel: "warn",
     root: join(import.meta.dirname, ".."),
-    plugins: [version()],
+    // Its version, which the package reads from its package.json (src/update.ts): one file has none beside it.
+    define: { __CLI_VERSION__: JSON.stringify(version) },
     ssr: { noExternal: true, target: "node" },
     build: {
       ssr: join(CLI, "dev/one-file.mjs"),
