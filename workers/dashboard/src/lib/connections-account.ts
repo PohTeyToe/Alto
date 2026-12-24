@@ -68,18 +68,15 @@ async function cameThrough(res: Response | undefined): Promise<Response | undefi
 }
 
 /**
- * What a POST to /connections/… does: "reads" when sending it again does nothing twice (a sign-in only started is one),
- * else "writes". Every caller says, as the cloud can't tell from a POST: a cut-off write may have gone through, and a
- * cut-off read is told to try again (noAnswer).
+ * What a call does: "reads" when sending it again does nothing twice (a sign-in only started is one), else "writes".
+ * Every caller says, as a POST may be either: a cut-off write may have gone through, and a cut-off read is told to try
+ * again (noAnswer).
  */
 type Does = "reads" | "writes";
 
-/**
- * `host`: a saved host that runs agent sessions (saved-hosts.ts sessionHosts), whose own custom connections its
- * sessions open (`/alto-host/v1/connections/custom…`, the same bodies); none: the Alto account's.
- */
-async function post<T>(path: string, does: Does, body: unknown, host?: string): Promise<T> {
-  const sent = host ? await hostSessionCall(host, "POST", `/connections${path}`, body) : await call(path, { method: "POST", body: JSON.stringify(body) }).catch(() => undefined);
+/** What `sending` answered. The one place these calls are waited for: a lost connection never throws the browser's own error at anyone. */
+async function said<T>(does: Does, sending: Promise<Response>, host?: string): Promise<T> {
+  const sent = await sending.catch(() => undefined);
   if (host && sent?.status === 401) throw new ConnectionError("not-connected", `${host} no longer takes Alto's sign-in. Sign in to it again in Accounts.`);
   const answer = (await (await cameThrough(sent))?.json().catch(() => undefined)) as T | undefined;
   if (answer !== undefined) return answer;
@@ -87,12 +84,16 @@ async function post<T>(path: string, does: Does, body: unknown, host?: string): 
   throw new ConnectionError(code, message);
 }
 
+/**
+ * `host`: a saved host that runs agent sessions (saved-hosts.ts sessionHosts), whose own custom connections its
+ * sessions open (`/alto-host/v1/connections/custom…`, the same bodies); none: the Alto account's.
+ */
+const post = <T>(path: string, does: Does, body: unknown, host?: string): Promise<T> =>
+  said<T>(does, host ? hostSessionCall(host, "POST", `/connections${path}`, body) : call(path, { method: "POST", body: JSON.stringify(body) }), host);
+
 /** A host's custom connections for its agent sessions (`host`: as post's). */
 export async function hostConnections(host: string): Promise<{ id: string; label: string; url: string }[]> {
-  const res = await hostSessionCall(host, "GET", "/connections/custom");
-  if (!res.ok) throw await failure(res);
-  const { custom } = (await res.json()) as { custom: { id: string; label: string; url: string }[] };
-  return custom;
+  return (await said<{ custom: { id: string; label: string; url: string }[] }>("reads", hostSessionCall(host, "GET", "/connections/custom"), host)).custom;
 }
 
 export const onCloudConnectionsChanged = connections.onChanged;
@@ -119,8 +120,7 @@ export async function finishConnect(provider: ProviderCapability, code: string, 
 
 /** Disconnect: the provider ends Alto's authorization, and the account forgets the token. */
 export async function disconnect(provider: ProviderCapability): Promise<void> {
-  const res = await call(`/${provider}`, { method: "DELETE" });
-  if (!res.ok) throw await failure(res);
+  await said("writes", call(`/${provider}`, { method: "DELETE" }));
   await loadCloudConnections(true);
 }
 
@@ -131,9 +131,8 @@ export async function disconnect(provider: ProviderCapability): Promise<void> {
  * later decision stands there. Resolves with the decision that stands after. Throws the account's refusal.
  */
 export async function pushPolicy(provider: ProviderCapability, did: string, policy: ConnectionPolicy | null, as: string, clicked: Clicked): Promise<ConnectionPolicy | null> {
-  const res = await call(...decisionPut(`/${provider}/apps`, { [did]: policy }, as, clicked));
-  if (!res.ok) throw await failure(res);
-  const stands = standing<ConnectionPolicy>(await res.json().catch(() => null), did, policy);
+  // The same click sent again changes nothing (decided.ts).
+  const stands = standing<ConnectionPolicy>(await said("reads", call(...decisionPut(`/${provider}/apps`, { [did]: policy }, as, clicked))), did, policy);
   // The kept answer takes the decision that stands first: a failed read after it must not show it undone.
   takePolicy(provider, did, stands);
   void loadCloudConnections(true);
@@ -168,10 +167,9 @@ export async function connectionList(did: string, declared: ConnectionsInfo | un
 
 /** Removes a custom connection: from Settings, any of the person's, or one somebody else added for a file of theirs; from an app's page (`app`), one added for that app. */
 export async function removeConnection(id: string, app?: string): Promise<boolean> {
-  const res = await call(`/custom/${encodeURIComponent(id)}${app ? `?app=${encodeURIComponent(app)}` : ""}`, { method: "DELETE" });
-  if (!res.ok) throw await failure(res);
+  const { removed } = await said<{ removed: boolean }>("writes", call(`/custom/${encodeURIComponent(id)}${app ? `?app=${encodeURIComponent(app)}` : ""}`, { method: "DELETE" }));
   await loadCloudConnections(true);
-  return ((await res.json()) as { removed: boolean }).removed;
+  return removed;
 }
 
 // --- Adding a custom connection: Alto's own dialog (ConnectionDialog in src/components/PermissionPrompts.tsx).
