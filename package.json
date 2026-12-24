@@ -30,7 +30,7 @@
   },
   "dependencies": {
     "@ai-sdk/anthropic": "4.0.118",
-    "@assistant-ui/react": "0.15.38",
+    "@assistant-ui/react": "0.15.44",
     "@assistant-ui/tap": "0.9.29",
     "@atcute/identity-resolver": "3.0.0",
     "@atcute/oauth-node-client": "3.0.0",
