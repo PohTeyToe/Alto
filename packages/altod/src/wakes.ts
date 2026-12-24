@@ -25,10 +25,14 @@ export function createWakes(o: {
   /** Logs a reason an app may have written: its onUpgrade's error, or its box's last lines. */
   scheduleError: (id: string, line: string) => void;
 }) {
+  // A file is due (in `next`), being woken (in `waking`, never in `next`) or neither, when nothing of it is due. Beside
+  // that its last wake failed or it didn't (`failing`), and what is due says nothing of that: a failure ends only when a
+  // wake succeeds, the box starts (started) or the file is deleted (gone). What is asked for during a wake waits in
+  // `asked` for its end (after), so a file is never woken twice at once.
   const next = new Map<string, number>();
-  /** The files being woken. `asked`: what set() asked for since that wake began: "none" (cancelled), or a new time. */
-  const waking = new Map<string, { asked?: "none" | number; ended: Promise<void> }>();
-  /** The files whose last wake failed: why, how many tries in a row did, and when the next may come. */
+  /** `asked`: what was asked for since that wake began: a new time, "none" when nothing is due any more, or "gone". */
+  const waking = new Map<string, { asked?: number | "none" | "gone"; ended: Promise<void> }>();
+  /** Why, how many tries in a row failed, and when the next may come. */
   const failing = new Map<string, { why: string; tries: number; until: number }>();
   let timer: NodeJS.Timeout | undefined;
   let on = false;
@@ -58,8 +62,8 @@ export function createWakes(o: {
   }
 
   /** When a file wakes next, now that its wake ended: a failed one is tried again later each time, never before the time asked for since. */
-  function after(id: string, failed: NotWoken | undefined, asked: "none" | number | undefined) {
-    if (!failed) {
+  function after(id: string, failed: NotWoken | undefined, asked: number | "none" | "gone" | undefined) {
+    if (!failed || asked === "gone") {
       failing.delete(id);
       if (typeof asked === "number") next.set(id, asked);
       return;
@@ -72,30 +76,38 @@ export function createWakes(o: {
       if (failed.busy) o.log(`${id}: ${line}`);
       else o.scheduleError(id, line);
     }
-    if (asked === "none") return void failing.delete(id);
     const until = o.now() + (failed.busy ? BUSY_MS : Math.min(SCHEDULE_LIMITS.retryMs * 2 ** tries, SCHEDULE_LIMITS.retryMaxMs));
     failing.set(id, { why: failed.why, tries: failed.busy ? tries : tries + 1, until });
-    next.set(id, Math.max(asked ?? 0, until));
+    if (asked !== "none") next.set(id, Math.max(asked ?? 0, until));
   }
 
   return {
     /**
-     * Wakes `id` at `at`, in place of any earlier time, but one whose wakes fail no sooner than its next try; null: not
-     * at all. While it is being woken, that wake's end decides (after).
+     * Wakes `id` at `at`, in place of any earlier time, but one whose wakes fail no sooner than its next try; null:
+     * nothing of it is due.
      */
     set(id: string, at: number | null) {
       const running = waking.get(id);
-      if (running) return void (running.asked = at ?? "none");
-      if (at === null) {
-        failing.delete(id);
-        next.delete(id);
-      } else next.set(id, Math.max(at, failing.get(id)?.until ?? 0));
+      if (running) {
+        if (running.asked !== "gone") running.asked = at ?? "none";
+        return;
+      }
+      if (at === null) next.delete(id);
+      else next.set(id, Math.max(at, failing.get(id)?.until ?? 0));
       tick();
     },
-    /** `id`'s box started, for a call say: if its wakes failed, what kept it from starting is over, and it wakes now. */
+    /** `id`'s box started, for a call say: if its wakes failed, what kept it from starting is over, and what is due wakes it now. */
     started(id: string) {
-      if (waking.has(id) || !failing.delete(id)) return;
+      if (waking.has(id) || !failing.delete(id) || !next.has(id)) return;
       next.set(id, o.now());
+      tick();
+    },
+    /** `id` was deleted: nothing of it is kept, and it isn't woken again. */
+    gone(id: string) {
+      const running = waking.get(id);
+      if (running) running.asked = "gone";
+      failing.delete(id);
+      next.delete(id);
       tick();
     },
     start() {

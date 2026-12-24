@@ -172,7 +172,7 @@ async function startAltod(options: AltodOptions, startup: AsyncDisposableStack) 
   });
   async function finishDeletion(id: string) {
     if (!parseHostLiveWorkerId(id)) throw new Error("Invalid file id in the deletion queue.");
-    wakes.set(id, null);
+    wakes.gone(id);
     await activeFiles.get(id)?.close();
     await rm(boxDir(dataDir, id), { recursive: true, force: true });
     await rm(hostDir(dataDir, id), { recursive: true, force: true });
