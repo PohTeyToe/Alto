@@ -101,6 +101,7 @@ export const mayListFiles = (did: string | undefined): boolean => isBrowseApp(di
 /**
  * Chat, the app that is everyone's assistant until they pick another (assistant.ts): added by its first open, as Browse is.
  * The one switch between it and Alto's own chat in the shell (components/AltoChat.tsx, pages/DevChat.tsx): undefined, and
- * that chat is there as it was. Set, it is in FOR_EVERYONE and in the catalog too.
+ * that chat is there as it was. Set, it is in FOR_EVERYONE and in the catalog too, and the privacy policy says where each of
+ * the two keeps conversations (explore/legal/privacy.md). Unlisted, it is still offered to the App Store's members.
  */
 export const CHAT_ENTRY: (typeof BROWSE_ENTRY) | undefined = undefined;
