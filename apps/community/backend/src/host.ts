@@ -217,15 +217,15 @@ export class Store {
     return Number(r!.named) === 1 && Number(r!.channels) === Object.keys(SEED).length;
   }
 
-  /** A new community: its first channels, and the owner's welcome pinned in #welcome, which they have read. All of it, or nothing: call it in a transaction. One left half made gets the rest. */
-  seed(owner: string, now: number): void {
-    if (this.halfSeeded()) return this.#welcome(owner, now);
+  /** A new community: its first channels, and the owner's welcome pinned in #welcome, which they have read. All of it, or nothing: call it in a transaction. A host that doesn't say who the owner is gets one without the welcome, and a file without it (halfSeeded) gets the rest once it does. */
+  seed(owner: string | undefined, now: number): void {
+    if (this.halfSeeded()) return owner ? this.#welcome(owner, now) : undefined;
     if (this.seeded()) return;
     this.#sql(`INSERT INTO community (one, name, about, welcome_channel, created_at) VALUES (1, ?, '', ?, ?)`, NEW_NAME, SEED.welcome.id, now);
     this.addChannel({ ...SEED.welcome, category: null, pos: 0, slow: 0, at: now });
     this.addChannel({ ...SEED.general, category: null, pos: 1, slow: 0, at: now });
     this.addChannel({ ...SEED.help, category: null, pos: 2, slow: 0, at: now });
-    this.#welcome(owner, now);
+    if (owner) this.#welcome(owner, now);
   }
 
   #welcome(owner: string, now: number): void {
