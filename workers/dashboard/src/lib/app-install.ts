@@ -17,6 +17,7 @@ import { shownName } from "./shown-name";
 import { sha256Hex } from "./swbn/digest";
 import { installBundle, verifySigned, type AppSource, type AppSummary, type InstalledApp } from "./apps";
 import { openApp } from "./files";
+import { offered } from "./offered";
 import { findOrCreateLiveFile } from "./live-files";
 import { say } from "./say";
 import { readBundleMeta } from "./bundle-meta";
@@ -100,6 +101,8 @@ type Open = (id: string) => void;
  */
 export async function takeBundle(asker: InstalledApp, bytes: unknown, pressed: boolean, open: Open): Promise<{ name: string; did: string }> {
   const { here, ...what } = await describeBundle(bytes);
+  // As every other way an app is got: one offered to the team alone comes to nobody else.
+  await offered(what.did);
   const source: AppSource = { kind: "file", value: `${what.name}.wbn` };
   const show = (app: AppSummary) => openApp(app.id).then((id) => id && open(id), (e: unknown) => say(e instanceof Error ? e.message : String(e), true));
   const ask = async () => {
