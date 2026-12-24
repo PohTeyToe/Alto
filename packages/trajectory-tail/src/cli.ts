@@ -66,14 +66,19 @@ function buildViewer() {
 
 async function serveCommand(args: string[]) {
   const { values } = parseArgs({ args, options: { port: { type: "string", default: "4417" }, warm: { type: "string", multiple: true, default: [] }, subagents: { type: "boolean", default: false } } });
-  const warm = Object.fromEntries(
-    values.warm.map((w) => {
-      const at = w.indexOf("=");
-      if (at < 1) throw new Error(`--warm ${w}: <name>=<project folder | session JSON>`);
-      const source = w.slice(at + 1).replace(/^~(?=\/|$)/, homedir);
-      return [w.slice(0, at), resolve(source)];
-    }),
-  );
+  const warm: Record<string, string> = Object.create(null);
+  for (const w of values.warm) {
+    const at = w.indexOf("=");
+    if (at < 1) throw new Error(`--warm ${w}: <name>=<project folder | session JSON>`);
+    const name = w.slice(0, at);
+    const source = w.slice(at + 1);
+    if (!source)
+      throw new Error(
+        `--warm ${name}= requires a project folder or session JSON file. Use "." for the current folder.`,
+      );
+    if (name in warm) throw new Error(`Duplicate --warm name "${name}". Use each name only once.`);
+    warm[name] = resolve(source.replace(/^~(?=\/|$)/, homedir));
+  }
   buildViewer();
   const served = await serveTraces({ port: Number(values.port), stores, viewer, fonts, warm, subagents: values.subagents, token: process.env.TRAJECTORY_TAIL_TOKEN || undefined, log: (line) => process.stdout.write(`${line}\n`) });
   process.stdout.write(`trajectory-tail: serving at ${served.url}${Object.keys(warm).length ? ` (${Object.keys(warm).map((n) => `/${n}/`).join(", ")}, /<session id>/)` : " (/<session id>/)"}\n`);
