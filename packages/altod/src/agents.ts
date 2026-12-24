@@ -13,7 +13,7 @@ import {
   TOKEN_LIFETIME_S,
   TokenError,
   agentScopes,
-  bundleFile,
+  bundleManifest,
   checkShell,
   cliUrlApp,
   importSigningKey,
@@ -214,16 +214,8 @@ export async function createAgents(o: { store: Store; dataDir: string; origin: s
     const build = store.newestBuild(did);
     if (!build) return undefined;
     const bundle = await bundleForDownload(o, build.hash);
-    const bytes = bundle && new Uint8Array(await bundle.arrayBuffer());
-    const text = (path: string) => new TextDecoder().decode(bytes && bundleFile(bytes, path.replace(/^\/+/, "")));
-    // The manifest its page links, or where one is by default. A tag at a time: the page is the app's, and may be made to be slow to search.
-    const link = text("index.html").match(/<link\b[^<>]*>/gi)?.find((tag) => /\srel\s*=\s*["']?manifest\b/i.test(tag)) ?? "";
-    let manifest: { name?: unknown; short_name?: unknown } | undefined;
-    try {
-      manifest = JSON.parse(text(/\shref\s*=\s*["']?([^"'\s>]+)/i.exec(link)?.[1] ?? "manifest.webmanifest")) ?? undefined;
-    } catch {
-      // None that reads: "This app", beside its DID.
-    }
+    // None that reads: "This app", beside its DID.
+    const manifest = bundle && bundleManifest(new Uint8Array(await bundle.arrayBuffer()));
     return shownName(cleanText(manifest?.short_name, 80) ?? cleanText(manifest?.name, 80) ?? "", did);
   }
 
