@@ -1,4 +1,4 @@
-// A copy of assistant-ui/board packages/cli/src/proc.ts at 5a71edfe4fefc997be2495d08bb5780cb75cfe3c: change it there, then pnpm -C packages/cli sync:board.
+// A copy of assistant-ui/board packages/cli/src/proc.ts at b439f3df2e9d3a7f84ba4c329bf111e4c7c7e1a0: change it there, then pnpm -C packages/cli sync:board.
 /** Small process helpers the CLI's commands share: is a file a program, find one on the PATH, run one, is a pid alive. */
 import { spawn } from "node:child_process";
 import { accessSync, constants, statSync } from "node:fs";

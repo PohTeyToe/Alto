@@ -1,4 +1,4 @@
-// A copy of assistant-ui/board packages/cli/src/cli.ts at 5a71edfe4fefc997be2495d08bb5780cb75cfe3c: change it there, then pnpm -C packages/cli sync:board.
+// A copy of assistant-ui/board packages/cli/src/cli.ts at b439f3df2e9d3a7f84ba4c329bf111e4c7c7e1a0: change it there, then pnpm -C packages/cli sync:board.
 import { spawn } from "node:child_process";
 import { readFileSync, statSync, writeFileSync, writeSync } from "node:fs";
 import { basename, join, resolve } from "node:path";
@@ -317,7 +317,9 @@ Events
                                    The headers that sign in to your workspace's MCP server (<its URL>/api/workspace/mcp),
                                    or with --board to that board's (<its URL>/api/board/mcp): your sign-in's bearer,
                                    renewed near its end, as one JSON object; with BOARD_AGENT set, on a host whose
-                                   sign-in is an agent's, also x-board-agent naming it under that agent (nom/<agent>).
+                                   sign-in is an agent's, also x-board-agent naming it under that agent (nom/<agent>),
+                                   and for your workspace (not with --board) x-board-host, this computer's name, and
+                                   x-board-state, what BOARD_STATE says (signed-out or stuck: it can't answer).
                                    For a program that keeps its own MCP connection, such as a harness-launcher
                                    server's headersCommand (a session agent's). It
                                    prints a credential: hand it to a program, never to a log or a message.
@@ -2780,7 +2782,7 @@ async function run(command: string, args: Args, io: Out, argv: string[]): Promis
       // sign-in is an agent's, that name goes under it (`nom/<agent>`), as this CLI's own requests do, or the host refuses it.
       const agent = process.env.BOARD_AGENT;
       const there = agent ? agentAt(entry, agent) : undefined;
-      io.out(JSON.stringify({ authorization: `Bearer ${await bearer(entry)}`, ...(there && there !== agent && { "x-board-agent": there }), ...agentSays(agent) }));
+      io.out(JSON.stringify({ authorization: `Bearer ${await bearer(entry)}`, ...(there && there !== agent && { "x-board-agent": there }), ...(!named && agentSays(agent)) }));
       return 0;
     }
     case "channel":

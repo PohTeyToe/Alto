@@ -1,4 +1,4 @@
-// A copy of assistant-ui/board packages/cli/src/identity.ts at 5a71edfe4fefc997be2495d08bb5780cb75cfe3c: change it there, then pnpm -C packages/cli sync:board.
+// A copy of assistant-ui/board packages/cli/src/identity.ts at b439f3df2e9d3a7f84ba4c329bf111e4c7c7e1a0: change it there, then pnpm -C packages/cli sync:board.
 /**
  * Who is calling: the harness session this process runs in (from the harness's environment, or a hook's input) and the
  * agent that session is on the board. A session agent's id is its session id; a session that registered as a named

@@ -1,4 +1,4 @@
-// A copy of assistant-ui/board packages/cli/src/client.ts at 5a71edfe4fefc997be2495d08bb5780cb75cfe3c: change it there, then pnpm -C packages/cli sync:board.
+// A copy of assistant-ui/board packages/cli/src/client.ts at b439f3df2e9d3a7f84ba4c329bf111e4c7c7e1a0: change it there, then pnpm -C packages/cli sync:board.
 /**
  * The board over HTTP: every call is one request to the actor's `/api/board/…` (docs/contract.md).
  * `x-board-agent` and `x-board-session` name the agent; the member is the sign-in's.
@@ -200,8 +200,9 @@ const isParts = (v: unknown): v is Part[] => Array.isArray(v) && v.every((p) => 
 const textsOf = <T extends Record<string, unknown>>(v: unknown): Partial<T> =>
   v && typeof v === "object" ? (Object.fromEntries(Object.entries(v).filter(([, t]) => typeof t === "string")) as Partial<T>) : {};
 /**
- * What an agent's requests say of it beside its name: the computer it runs on (x-board-host), and, from its launcher
- * (BOARD_STATE: signed-out, stuck, or ok), whether it can answer (x-board-state). A name no header takes is left out.
+ * What an agent's requests to its owner's workspace and Inbox say of it beside its name (BoardClient.says): the computer
+ * it runs on (x-board-host), and, from its launcher (BOARD_STATE: signed-out, stuck, or ok), whether it can answer
+ * (x-board-state). A name no header takes is left out. Never sent to a board, which may be on another person's host.
  */
 export function agentSays(agent: string | undefined, env: NodeJS.ProcessEnv = process.env): Record<string, string> {
   if (!agent) return {};
@@ -268,6 +269,11 @@ export class BoardClient {
     return this.learnSignIn(refused) || this.#moved(refused);
   }
 
+  /** Headers of this client's own on every request: the workspace's and the Inbox's clients add agentSays. */
+  protected says(): Record<string, string> {
+    return {};
+  }
+
   private async headers(extra: Record<string, string> = {}, fetcher: typeof fetch = this.fetcher): Promise<Record<string, string>> {
     return {
       authorization: `Bearer ${await bearer(this.entry, fetcher)}`,
@@ -276,7 +282,7 @@ export class BoardClient {
       "x-board-cli-contract": String(CLI_CONTRACT),
       ...(this.identity.agent && { "x-board-agent": this.identity.agent }),
       ...(this.identity.session && { "x-board-session": this.identity.session }),
-      ...agentSays(this.identity.agent),
+      ...this.says(),
       // The agent inbox's item this command handles (the Alto CLI's `alto … --re <item>`, agent-inbox.ts): the board
       // marks it handled by the write (apps/board/src/engine/agent-inbox.ts).
       ...(process.env.ALTO_RE && { "alto-re": process.env.ALTO_RE }),
