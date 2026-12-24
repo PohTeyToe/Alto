@@ -44,3 +44,8 @@ minimumReleaseAgeExclude:
   # @assistant-ui/trajectory 0.1.2 (Dec 20 UTC), assistant-ui's own: the transcript tree keeps an edit's change and a
   # written file exactly as written (TREE_VERSION 2), so a copy from the popover is byte for byte. Can go after Dec 24.
   - "@assistant-ui/trajectory@0.1.2"
+  # @assistant-ui/trajectory 0.1.4 and the cmdfold 0.2.3 and unist-util-statepatch 0.1.1 it needs (Dec 24 UTC),
+  # assistant-ui's own: /react/tree draws a tree with no converter in its build. Can go after Dec 27.
+  - "@assistant-ui/trajectory@0.1.4"
+  - "cmdfold@0.2.3"
+  - "unist-util-statepatch@0.1.1"

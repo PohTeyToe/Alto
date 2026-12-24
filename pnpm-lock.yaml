@@ -21,8 +21,8 @@ importers:
         specifier: 0.9.28
         version: 0.9.28(@types/react@19.3.3)(react@19.3.1)
       '@assistant-ui/trajectory':
-        specifier: 0.1.2
-        version: 0.1.2(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(statewire@0.38.1(@modelcontextprotocol/server@2.5.0)(@types/react@19.3.3)(react@19.3.1)(ws@8.23.1))(supports-color@10.2.2)
+        specifier: 0.1.4
+        version: 0.1.4(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(statewire@0.38.1(@modelcontextprotocol/server@2.5.0)(@types/react@19.3.3)(react@19.3.1)(ws@8.23.1))(supports-color@10.2.2)
       '@atcute/identity-resolver':
         specifier: 3.0.0
         version: 3.0.0(@atcute/identity@3.0.0(@atcute/lexicons@3.0.0)(typescript@7.0.2))(@atcute/lexicons@3.0.0)(typescript@7.0.2)
@@ -1622,8 +1622,8 @@ importers:
         specifier: 0.9.28
         version: 0.9.28(@types/react@19.3.3)(react@19.3.1)
       '@assistant-ui/trajectory':
-        specifier: 0.1.2
-        version: 0.1.2(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(statewire@0.38.1(@modelcontextprotocol/server@2.5.0)(@types/react@19.3.3)(react@19.3.1)(ws@8.23.1))(supports-color@10.2.2)
+        specifier: 0.1.4
+        version: 0.1.4(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(statewire@0.38.1(@modelcontextprotocol/server@2.5.0)(@types/react@19.3.3)(react@19.3.1)(ws@8.23.1))(supports-color@10.2.2)
       alto-ui:
         specifier: workspace:*
         version: link:../ui
@@ -1637,8 +1637,8 @@ importers:
         specifier: 0.38.1
         version: 0.38.1(@modelcontextprotocol/server@2.5.0)(@types/react@19.3.3)(react@19.3.1)(ws@8.23.1)
       unist-util-statepatch:
-        specifier: 0.1.0
-        version: 0.1.0
+        specifier: 0.1.1
+        version: 0.1.1
     devDependencies:
       '@tailwindcss/vite':
         specifier: 4.3.5
@@ -1836,6 +1836,23 @@ packages:
       statewire:
         optional: true
 
+  '@assistant-ui/trajectory@0.1.4':
+    resolution: {integrity: sha512-dQkPy/5Xkn67kaZ25Cc2X2+k4mwzSk79m7Weh2o48y/4QKXcyWtk6FrV+CA7cT8YZ7TpeepDCCwFvKO12y8DqA==}
+    peerDependencies:
+      '@types/react': '*'
+      react: ^18 || ^19
+      react-dom: ^18 || ^19
+      statewire: ^0.38.0
+    peerDependenciesMeta:
+      '@types/react':
+        optional: true
+      react:
+        optional: true
+      react-dom:
+        optional: true
+      statewire:
+        optional: true
+
   '@atcute/client@6.0.0':
     resolution: {integrity: sha512-kMOvnYnfxT1AapQSdCw+qzxRk9JcVJ6yKVQa0gL6fpxd/WVklByvvJqx3JWw8KEBh7L51jCXMa239D8CP+tHVw==}
     peerDependencies:
@@ -1886,6 +1903,22 @@ packages:
     resolution: {integrity: sha512-CvlZdpED5dsu21yK0DfpXksJWt1zeW09lY49hp7P9cA5Qedx/QkwEs1PfluSJjijH9i94oT9LmtgGWlPY8ISzw==}
     engines: {node: '>=6.9.0'}
 
+  '@base-ui/react@1.10.0':
+    resolution: {integrity: sha512-2Q9d8oJc8kLosXENpQrEknEKWq21CRn/Ow9IPR1JeCWryZAse3mnfzLnKIhH4qbePSenfFP8rUuSG8lhCknBBg==}
+    peerDependencies:
+      '@date-fns/tz': ^1.2.0
+      '@types/react': ^17 || ^18 || ^19
+      date-fns: ^4.0.0
+      react: ^17 || ^18 || ^19
+      react-dom: ^17 || ^18 || ^19
+    peerDependenciesMeta:
+      '@date-fns/tz':
+        optional: true
+      '@types/react':
+        optional: true
+      date-fns:
+        optional: true
+
   '@base-ui/react@1.9.0':
     resolution: {integrity: sha512-S8CSYosASBKtpL8SWUfS78rFElfLijiCgA7oHOK22jCJ95FULsYyKwBNFOgudt0RA+/7yNc7F81bOvQnRgbBiQ==}
     engines: {node: '>=14.0.0'}
@@ -1905,6 +1938,16 @@ packages:
 
   '@base-ui/utils@0.5.0':
     resolution: {integrity: sha512-dYGGcEttjkYiMoa5nHm8vLaJ2UcuTWxo3BFAwOYXeRg/q7UVVvA6cacEIXEs3FgBfK1CGtW1ptElqs7wsx+t9A==}
+    peerDependencies:
+      '@types/react': ^17 || ^18 || ^19
+      react: ^17 || ^18 || ^19
+      react-dom: ^17 || ^18 || ^19
+    peerDependenciesMeta:
+      '@types/react':
+        optional: true
+
+  '@base-ui/utils@0.6.0':
+    resolution: {integrity: sha512-zLmpsv3so/UFg9AwCFWKUHKQFwltkotaozIlfOYgSqlyIwTyaMwHijpcLZicXcuxiz5hxeeIVBA4IGjoRQ/vhQ==}
     peerDependencies:
       '@types/react': ^17 || ^18 || ^19
       react: ^17 || ^18 || ^19
@@ -3905,6 +3948,10 @@ packages:
     resolution: {integrity: sha512-WZjFTlQyj6J733QxylWrOi/feTQsq5KHziqestcuYd15kWqrswYkZLVj2pgont+eeCa6MhDltUFXDTwTZMR6kQ==}
     hasBin: true
 
+  cmdfold@0.2.3:
+    resolution: {integrity: sha512-Axzty3TKw1iVfIFoDj8C0E5Zuf7UdlutMp745K8j9TRgKOiZeFQkAIRGuA//2tbBB+g1CEFETSx1Vi1hkKl9Tg==}
+    hasBin: true
+
   cn@0.5.2:
     resolution: {integrity: sha512-wm10E6iuJ37rALOw3D+3cfaXXZSLNMh2uxpQn3dNICqfJM59yXqgbA9/9Iiz155j5kYNLdK6WreNdW3NQtx3OQ==}
     engines: {node: '>=22'}
@@ -4384,6 +4431,15 @@ packages:
 
   lucide-react@1.93.0:
     resolution: {integrity: sha512-/G3G0jHhAYLAvx693YoDupWHSZlheTIF66t25dnhxi8vfd2DrT6DcsuF1toZyst6iQLLGDp15Q6PKDb7tdwoyQ==}
+    peerDependencies:
+      '@types/react': '*'
+      react: ^16.5.1 || ^17.0.0 || ^18.0.0 || ^19.0.0
+    peerDependenciesMeta:
+      '@types/react':
+        optional: true
+
+  lucide-react@1.94.0:
+    resolution: {integrity: sha512-24k8ZpNKUwjFWDVjNwywaE6Do7tWZNidqAk2oRWxvRd8u6xVOnmrcqUHpnwAJey76Kv3HHGZb0F/doLvuunJSQ==}
     peerDependencies:
       '@types/react': '*'
       react: ^16.5.1 || ^17.0.0 || ^18.0.0 || ^19.0.0
@@ -5139,8 +5195,8 @@ packages:
   unist-util-position@5.0.0:
     resolution: {integrity: sha512-fucsC7HjXvkB5R3kTCO7kUjRdrS0BJt3M/FPxmHMBOm8JQi2BsHAHFsy27E0EolP8rp0NzXsJ+jNPyDWvOJZPA==}
 
-  unist-util-statepatch@0.1.0:
-    resolution: {integrity: sha512-LC/VgD725YOsL8kWmFPISL2m1CdDQ9Jb0hub8N6hM6IS7X4jVltKLavdQQ2+3VYWWwEkdELohAomTYfPagv8xQ==}
+  unist-util-statepatch@0.1.1:
+    resolution: {integrity: sha512-NLh1iq7mK4nX28M7vKm+RB7yWD9ue573+Hzv69ZQ4ItD5V1jddQTFDpvZNS3QugPg/W7M8v9TA7dZAd33XpjLQ==}
 
   unist-util-stringify-position@4.0.0:
     resolution: {integrity: sha512-0ASV06AAoKCDkS2+xw5RXJywruurpbC4JZSm7nr7MOt1ojAzvyyaO+UxZf18j8FCF6kmzCZKcAgN/yu2gm2XgQ==}
@@ -5477,7 +5533,30 @@ snapshots:
       mdast-util-to-hast: 13.2.2
       micromark-extension-gfm: 3.0.0
       shiki: 4.6.1
-      unist-util-statepatch: 0.1.0
+      unist-util-statepatch: 0.1.1
+    optionalDependencies:
+      '@types/react': 19.3.3
+      react: 19.3.1
+      react-dom: 19.3.1(react@19.3.1)
+      statewire: 0.38.1(@modelcontextprotocol/server@2.5.0)(@types/react@19.3.3)(react@19.3.1)(ws@8.23.1)
+    transitivePeerDependencies:
+      - '@date-fns/tz'
+      - date-fns
+      - supports-color
+
+  '@assistant-ui/trajectory@0.1.4(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(statewire@0.38.1(@modelcontextprotocol/server@2.5.0)(@types/react@19.3.3)(react@19.3.1)(ws@8.23.1))(supports-color@10.2.2)':
+    dependencies:
+      '@base-ui/react': 1.10.0(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+      '@types/hast': 3.0.5
+      '@types/unist': 3.0.3
+      cmdfold: 0.2.3
+      lucide-react: 1.94.0(@types/react@19.3.3)(react@19.3.1)
+      mdast-util-from-markdown: 2.1.0(supports-color@10.2.2)
+      mdast-util-gfm: 3.1.0(supports-color@10.2.2)
+      mdast-util-to-hast: 13.2.2
+      micromark-extension-gfm: 3.0.0
+      shiki: 4.6.1
+      unist-util-statepatch: 0.1.1
     optionalDependencies:
       '@types/react': 19.3.3
       react: 19.3.1
@@ -5576,6 +5655,18 @@ snapshots:
 
   '@babel/runtime@7.29.17': {}
 
+  '@base-ui/react@1.10.0(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)':
+    dependencies:
+      '@babel/runtime': 7.29.17
+      '@base-ui/utils': 0.6.0(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+      '@floating-ui/react-dom': 2.1.9(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+      '@floating-ui/utils': 0.2.12
+      react: 19.3.1
+      react-dom: 19.3.1(react@19.3.1)
+      use-sync-external-store: 1.7.0(react@19.3.1)
+    optionalDependencies:
+      '@types/react': 19.3.3
+
   '@base-ui/react@1.9.0(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)':
     dependencies:
       '@babel/runtime': 7.29.17
@@ -5589,6 +5680,17 @@ snapshots:
       '@types/react': 19.3.3
 
   '@base-ui/utils@0.5.0(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)':
+    dependencies:
+      '@babel/runtime': 7.29.17
+      '@floating-ui/utils': 0.2.12
+      react: 19.3.1
+      react-dom: 19.3.1(react@19.3.1)
+      reselect: 5.3.0
+      use-sync-external-store: 1.7.0(react@19.3.1)
+    optionalDependencies:
+      '@types/react': 19.3.3
+
+  '@base-ui/utils@0.6.0(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)':
     dependencies:
       '@babel/runtime': 7.29.17
       '@floating-ui/utils': 0.2.12
@@ -7274,6 +7376,8 @@ snapshots:
 
   cmdfold@0.2.1: {}
 
+  cmdfold@0.2.3: {}
+
   cn@0.5.2: {}
 
   combined-stream@1.0.8:
@@ -7749,6 +7853,12 @@ snapshots:
       '@types/react': 19.3.3
 
   lucide-react@1.93.0(@types/react@19.3.3)(react@19.3.1):
+    dependencies:
+      react: 19.3.1
+    optionalDependencies:
+      '@types/react': 19.3.3
+
+  lucide-react@1.94.0(@types/react@19.3.3)(react@19.3.1):
     dependencies:
       react: 19.3.1
     optionalDependencies:
@@ -8809,7 +8919,7 @@ snapshots:
     dependencies:
       '@types/unist': 3.0.3
 
-  unist-util-statepatch@0.1.0:
+  unist-util-statepatch@0.1.1:
     dependencies:
       '@types/unist': 3.0.3
 
