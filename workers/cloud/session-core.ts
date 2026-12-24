@@ -111,6 +111,36 @@ const KEPT_OWN = 200;
 const FROM_FILES = `name IN ('file.event', 'session.called')`;
 /** The largest event of a file that is relayed: a bigger one is left out (an event says what changed, a tool gives it). */
 const MAX_EVENT = 256 * 1024;
+/** Where the last event relayed of an open file's event is kept (its cursor): the next one's `after`. */
+const AFTER = "after:";
+
+type Polled = { events?: PolledEvent[]; cursor?: string; hasMore?: unknown; truncated?: unknown; nextPollMs?: unknown };
+type PolledEvent = { eventId?: unknown; timestamp?: string; data?: unknown; _meta?: unknown };
+
+/** A file or connection by the name it keeps: its address may change (its app's DID, the host's domain), this doesn't. */
+export const fileId = (f: { lw: string; connection?: string }): string => f.connection ?? f.lw;
+
+/** An event's `_meta` without the subscription it came by. */
+const ownMeta = (e: { _meta?: unknown }): Record<string, unknown> => {
+  const own = e._meta && typeof e._meta === "object" ? { ...(e._meta as Record<string, unknown>) } : {};
+  delete own[SUBSCRIPTION_ID];
+  return own;
+};
+
+/** An open file's event as the session passes it on: what it says, and where it is from (`alto/source`). */
+function passedOn(f: OpenFile, event: string, data: unknown, meta: Record<string, unknown>, place: { cursor?: string; after?: string }) {
+  const source = { file: f.alias, event, id: fileId(f), aud: f.aud, ...place };
+  const whole = { data: { file: f.alias, event, data: data ?? {} }, _meta: { ...meta, "alto/source": source } };
+  if (JSON.stringify(whole).length <= MAX_EVENT) return { ...whole, tooLarge: false };
+  return { data: { file: f.alias, event, data: { tooLarge: true } }, _meta: { "alto/source": { ...source, tooLarge: true } }, tooLarge: true };
+}
+
+/**
+ * An event's place in its file's own events: its eventId, which every server reads on from that can (statewire's are its
+ * cursors); one that can't says that some were lost. None: whoever follows can't tell whether one is missing.
+ */
+const placeOf = (e: { eventId?: unknown }): string | undefined => (typeof e.eventId === "string" ? e.eventId : undefined);
+
 const SESSION_KEY = "mcp-session:";
 /**
  * Where a connection's MCP session id is kept: by the connection, never its alias, which another one with the same name
@@ -565,7 +595,7 @@ export class SessionCore {
     }
     this.#stopReading(`${alias}\n`);
     if (f.kind) for (const e of f.events) this.#polling.delete(`${alias}\n${e.name}`);
-    for (const [k] of this.#kv.list({ prefix: `cursor:${alias}\n` })) this.#kv.delete(k);
+    for (const prefix of ["cursor:", AFTER]) for (const [k] of this.#kv.list({ prefix: `${prefix}${alias}\n` })) this.#kv.delete(k);
     this.#publish("session.file.closed", { file: alias });
     this.#listChanged();
     return true;
@@ -749,7 +779,7 @@ export class SessionCore {
       if (keep) this.#kv.put(`kept:${f.alias}`, f);
       this.#kv.delete(`file:${f.alias}`);
     }
-    for (const [k] of this.#kv.list({ prefix: "cursor:" })) this.#kv.delete(k);
+    for (const prefix of ["cursor:", AFTER]) for (const [k] of this.#kv.list({ prefix })) this.#kv.delete(k);
     this.#polling.clear();
     this.#stopReading();
     for (const g of this.#agents().revokeUser(m.owner)) this.#gone(g.id);
@@ -935,11 +965,45 @@ export class SessionCore {
     }
   }
 
-  /** An occurrence of an open file's event: into the lane, unless it is over MAX_EVENT. */
-  #fileEvent(f: OpenFile, event: string, data: unknown, meta: Record<string, unknown>) {
-    const row = { file: f.alias, event, data: data ?? {} };
-    if (JSON.stringify(row).length + JSON.stringify(meta).length > MAX_EVENT) return this.#place.log("session-event-too-big", {});
-    this.#publish("file.event", row, { alias: f.alias, event, meta: { ...meta, "alto/source": { file: f.alias, event, aud: f.aud } } });
+  /**
+   * An occurrence of an open file's event, into the lane. `cursor`: its place in the file's own events; it goes along with
+   * the one relayed before it (`after`), so whoever follows sees that one is missing, and has it read again (#readAgain).
+   * One over MAX_EVENT comes without what it says.
+   */
+  #fileEvent(f: OpenFile, event: string, data: unknown, meta: Record<string, unknown>, cursor?: string) {
+    const at = `${AFTER}${f.alias}\n${event}`;
+    const after = this.#kv.get<string>(at);
+    if (cursor !== undefined) this.#kv.put(at, cursor);
+    const e = passedOn(f, event, data, meta, { ...(cursor !== undefined && { cursor }), ...(after !== undefined && { after }) });
+    if (e.tooLarge) this.#place.log("session-event-too-big", {});
+    this.#publish("file.event", e.data, { alias: f.alias, event, meta: e._meta });
+  }
+
+  /**
+   * An open file's events after `cursor`, one of theirs (alto/source), asked of the file itself: for whoever follows the
+   * session and finds one missing. They come as the lane has them, with the eventId they have there.
+   */
+  async #readAgain(args: Record<string, unknown>, cursor: unknown, max: number) {
+    const f = this.#files().find((x) => fileId(x) === args.id);
+    const event = String(args.event ?? "");
+    if (!f || !f.events.some((e) => e.name === event)) throw new RpcError(-32602, "No such event of an open file.");
+    if (typeof cursor !== "string") throw new RpcError(-32602, "Send cursor: the last one you have of this event.");
+    const params = { name: event, cursor, maxEvents: max };
+    const r = (await (f.kind ? this.#connRpc(f, "events/poll", params) : this.#rpc(f, "events/poll", params))) as Polled;
+    if (this.#file(f.alias)?.at !== f.at) throw new RpcError(-32602, "That file was closed.");
+    let after = cursor;
+    return {
+      events: (r.events ?? []).map((e) => {
+        const at = placeOf(e);
+        const { data, _meta } = passedOn(f, event, e.data, ownMeta(e), { ...(at !== undefined && { cursor: at }), after });
+        after = at ?? after;
+        const row = this.#sql.exec(`SELECT seq, at FROM lane WHERE alias = ? AND event = ? AND json_extract(meta, '$."alto/source".cursor') = ?`, f.alias, event, at ?? null).toArray()[0] as { seq: number; at: string } | undefined;
+        return { eventId: row ? `${this.#meta()!.id}.${row.seq}` : `${this.#meta()!.id}/${fileId(f)}/${event}/${after}`, name: "file.event", timestamp: row?.at ?? e.timestamp ?? new Date().toISOString(), data, _meta };
+      }),
+      cursor: typeof r.cursor === "string" ? r.cursor : after,
+      truncated: r.truncated === true,
+      hasMore: r.hasMore === true,
+    };
   }
 
   #publish(name: string, data: unknown, extra: { alias?: string; event?: string; meta?: unknown } = {}) {
@@ -1092,16 +1156,14 @@ export class SessionCore {
     try {
       for (let page = 0; page < POLL_PAGES; page++) {
         const cursor = this.#kv.get<string>(`cursor:${key}`);
-        const r = (await this.#connRpc(f, "events/poll", { name: event, ...(cursor ? { cursor } : {}) })) as { events?: { data?: unknown; _meta?: Record<string, unknown> }[]; cursor?: string; hasMore?: unknown; nextPollMs?: unknown };
+        const r = (await this.#connRpc(f, "events/poll", { name: event, ...(cursor ? { cursor } : {}) })) as Polled;
         if (this.#polling.get(key) !== poll) return;
         if (typeof r.nextPollMs === "number" && Number.isFinite(r.nextPollMs)) next = r.nextPollMs;
         // The first poll only places the cursor: events from before the connection opened aren't relayed.
-        if (cursor)
-          for (const e of r.events ?? []) {
-            const own = e._meta && typeof e._meta === "object" ? { ...e._meta } : {};
-            delete own[SUBSCRIPTION_ID];
-            this.#fileEvent(f, event, e.data, own);
-          }
+        if (cursor) {
+          if (r.truncated === true) this.#broken(f, event, cursor);
+          for (const e of r.events ?? []) this.#fileEvent(f, event, e.data, ownMeta(e), placeOf(e));
+        }
         if (typeof r.cursor !== "string" || r.cursor === cursor) break;
         this.#kv.put(`cursor:${key}`, r.cursor);
         if (!cursor || r.hasMore !== true) break;
@@ -1113,6 +1175,12 @@ export class SessionCore {
       poll.asked = next !== undefined;
       poll.at = Date.now() + (next === undefined ? POLL_MS : Math.max(MIN_POLL_MS, next));
     }
+  }
+
+  /** The file no longer has all since `cursor`: what comes next names one nobody was given, so it is asked for (#readAgain). */
+  #broken(f: OpenFile, event: string, cursor: string) {
+    const at = `${AFTER}${f.alias}\n${event}`;
+    if (this.#kv.get<string>(at) !== undefined) this.#kv.put(at, `?${cursor}`);
   }
 
   /** When the alarm comes next while files are open: KEEP_MS, or sooner when a connection asked to be polled sooner. */
@@ -1202,11 +1270,10 @@ export class SessionCore {
           if (msg.id !== undefined) return;
           const p = msg.params ?? {};
           if (msg.method === "notifications/events/active") {
+            if (cursor && p.truncated === true && stillOpen()) this.#broken(f, event, cursor);
             if (!cursor && typeof p.cursor === "string" && stillOpen()) this.#kv.put(`cursor:${key}`, p.cursor);
           } else if (msg.method === "notifications/events/event" && stillOpen()) {
-            const own = (p._meta && typeof p._meta === "object" ? { ...(p._meta as Record<string, unknown>) } : {}) as Record<string, unknown>;
-            delete own[SUBSCRIPTION_ID];
-            this.#fileEvent(f, event, p.data, own);
+            this.#fileEvent(f, event, p.data, ownMeta(p), placeOf(p));
             if (typeof p.cursor === "string") this.#kv.put(`cursor:${key}`, p.cursor);
           }
         }
@@ -1363,6 +1430,8 @@ export class SessionCore {
       case "events/poll": {
         const name = String(p.name ?? "");
         if (!this.#eventNames().has(name)) throw new RpcError(-32602, `Unknown event: ${name}`);
+        const args = p.arguments as Record<string, unknown> | undefined;
+        if (name === "file.event" && typeof args?.id === "string") return this.#readAgain(args, p.cursor, Math.min(100, Math.max(1, Number(p.maxEvents) || 100)));
         const start = this.#start(p.cursor);
         const max = Math.min(100, Math.max(1, Number(p.maxEvents) || 100));
         const epoch = this.#meta()!.id;
