@@ -1,8 +1,8 @@
 // Alto for members only (workers/dashboard/wrangler.jsonc ALTO_MEMBERS_ONLY, "1" for on; AUI-602): signing
 // in and the signed-in cloud routes are for App Store members (workers/dashboard/store.ts). Someone signed out is a
-// guest: Home (/), Explore (/explore), the privacy policy, the terms and the pages of what is on the device
+// guest: Home (/), Explore (/explore), the docs (/docs), the privacy policy, the terms and the pages of what is on the device
 // (src/lib/shell-paths.ts GUEST_PAGES) are the shell as it is with no account, with the code it runs on (worker.ts shellFile). Any other page of the shell offers a guest sign-in, and someone signed in who is
-// no member gets a page that says so (and at those three addresses the landing page's own), or 403 for a file. A CLI's sign-in is checked by the cloud, which the dashboard asks to (worker.ts
+// no member gets a page that says so (and at those addresses the landing page's own), or 403 for a file. A CLI's sign-in is checked by the cloud, which the dashboard asks to (worker.ts
 // membersOnly): 403 not-a-member.
 //
 // What programs fetch stays as it was, since no session reaches it and each has its own credential or is a signed,
@@ -32,7 +32,7 @@ export const EXPLORE = "/explore/";
 export function isLandingFile(pathname: string): boolean {
   return normalize(pathname).startsWith(EXPLORE);
 }
-/** One of the landing page's own pages (explore/pages.ts): /explore, the privacy policy and the terms. */
+/** One of the landing page's own pages (explore/pages.ts): /explore, the docs, the privacy policy and the terms. */
 export const isLandingPage = (pathname: string): boolean => pageAt(pathname) !== undefined;
 
 /**

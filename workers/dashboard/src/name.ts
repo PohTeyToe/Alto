@@ -7,8 +7,8 @@ export const STORE_NAME = "Explore";
 /** The examples gallery, the store's "Alto examples" (Mint store assistant-ui), opened by its DID; its Docs are
  * Alto's docs, a page at #/<slug>. */
 export const EXAMPLES_APP = "/a/did:web:appos.assistant-ui.workers.dev:mint:assistant-ui:examples";
-/** Alto's docs, readable signed out: Explore's Docs tab (explore/Explore.tsx); agents read them from /llms.txt. */
-export const DOCS = "/explore#docs";
+/** Alto's docs, readable signed out (explore/Docs.tsx); agents read them from /llms.txt. */
+export const DOCS = "/docs";
 /** Whether Alto's repository is open: on, the links to SOURCE show (Help, and the foot of Explore). Turn it on with the repository. */
 export const SOURCE_OPEN: boolean = false;
 export const SOURCE = "https://github.com/assistant-ui/alto";

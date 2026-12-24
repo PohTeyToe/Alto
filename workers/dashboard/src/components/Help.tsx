@@ -11,7 +11,7 @@ import { barGoo, headerBar } from "./looks";
 /**
  * Home's Help: an item in the account's menu (components/HeaderMenus.tsx) that lets out, from under the account's bar,
  * what tells how Alto works, as the gooey plus lets out its actions. Tips turns Home's tour on (components/Tips.tsx);
- * Docs opens Alto's docs (Explore's Docs, readable signed out) in a tab of its own; Video plays Alto's video in a dialog; Source on GitHub
+ * Docs opens Alto's docs (/docs, readable signed out) in a tab of its own; Video plays Alto's video in a dialog; Source on GitHub
  * shows once the repository is open (name.ts SOURCE_OPEN); and, where
  * this browser can install Alto as an app of its own, Install does: Chromium's install dialog, or on an iPhone the hint
  * that says how. While the tips are on, Tips is not among them: it is out in the header (TipsBar).

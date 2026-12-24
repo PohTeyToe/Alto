@@ -26,7 +26,7 @@ import { csp } from "./csp";
 import { WorkerEntrypoint } from "cloudflare:workers";
 import { isStoreMember, isStorePath, isTeam, normalize, STORE_PAGE } from "./store";
 import { EXPLORE, isLandingFile, isLandingPage, isProgramFile, membersOnly, refusal } from "./members-only";
-import { isLegal, pageAt } from "./explore/pages";
+import { pageAt, wordsAt } from "./explore/pages";
 import { SHELL_PAGES, isGuestPage, isNowhere } from "./src/lib/shell-paths";
 import { parseMintPath } from "../cloud/mint-core";
 import { NEW_HOST, newDid, oldDocument, servedOnNew } from "./app-moves";
@@ -621,11 +621,12 @@ async function shellFile(request: Request, env: Env, ctx: Ctx): Promise<Response
   const read = request.method === "GET" || request.method === "HEAD";
   // / is Home, the shell: for someone signed out too, as a guest.
   const atHome = pathname === "/" && read && isPageLoad(request);
-  // /explore, the privacy policy and the terms are for everyone. They are pages of the shell (src/pages/Explore.tsx) for
+  // /explore, the docs, the privacy policy and the terms are for everyone. They are pages of the shell (src/pages/Explore.tsx) for
   // whoever has it, a member or a guest; anyone else gets the landing page's own, which draws the same (explore/), and
-  // /explore/ is where its files are. The two texts are for whatever asks: a program that reads them says nothing of itself.
+  // /explore/ is where its files are. The texts are for whatever asks: a program that reads them says nothing of itself.
   const landing = pageAt(pathname);
-  const atLanding = landing !== undefined && read && (isPageLoad(request) || isLegal(landing));
+  const words = wordsAt(pathname);
+  const atLanding = landing !== undefined && read && (isPageLoad(request) || words !== undefined);
   // An address nothing can be at: the shell says so (src/pages/PathOpen.tsx), to a guest too.
   const nowhere = read && isPageLoad(request) && isNowhere(pathname);
   if (!membersOnly(env) && !discordGateOn(env) && !atLanding) return notFound(await appFile(request, env), nowhere);
@@ -655,7 +656,7 @@ async function shellFile(request: Request, env: Env, ctx: Ctx): Promise<Response
   // A page that is refused is the refusal's own plain page (members-only.ts page), as a file's is the refusal itself: not the landing page, which nobody signed out is shown in the shell's place.
   const answer = guest ? null : no;
   const shell = answer ?? notFound(await appFile(request, env), nowhere);
-  return withCookies(atLanding && isLegal(landing) && !answer ? await withWords(shell, request, env, landing) : shell, [...setCookies, ...broker]);
+  return withCookies(atLanding && words && !answer ? await withWords(shell, request, env, words) : shell, [...setCookies, ...broker]);
 }
 
 /** The shell's page as a 404, where nothing can be at the address (`nowhere`). A file that is there (/static/alto.mp4) is itself. */
@@ -663,18 +664,20 @@ const notFound = (res: Response, nowhere: boolean): Response =>
   nowhere && res.status === 200 && (res.headers.get("Content-Type") ?? "").startsWith("text/html") ? new Response(res.body, { status: 404, headers: res.headers }) : res;
 
 /**
- * The shell's page at the privacy policy or the terms, with the text in it too, as the landing page's own has it
- * (explore/legal.ts): whoever reads the page without running its scripts, as a provider's review of a sign-in may,
- * still reads all of it. The shell draws over nothing: the words are in a <noscript>.
+ * The shell's page at a text of ours (the docs, the privacy policy, the terms), with the text in it too, as the landing
+ * page's own has it (explore/words.ts): whoever reads the page without running its scripts, as a search engine or a
+ * provider's review of a sign-in may, still reads all of it. The shell draws over nothing: the words are in a <noscript>.
+ * `at`: the text's own page in that build. One the docs don't have is a 404, on which the shell shows their list.
  */
-async function withWords(shell: Response, request: Request, env: Env, page: "privacy" | "terms"): Promise<Response> {
+const DESCRIPTION = /<meta name="description"[^>]*>/;
+async function withWords(shell: Response, request: Request, env: Env, at: string): Promise<Response> {
   if (shell.status !== 200 || request.method !== "GET") return shell;
-  const own = await env.ASSETS.fetch(new Request(new URL(`${EXPLORE}${page}`, request.url)));
+  const own = await env.ASSETS.fetch(new Request(new URL(`${EXPLORE}${at}`, request.url)));
   const theirs = own.ok ? await own.text() : "";
   const words = /<article[\s\S]*<\/article>/.exec(theirs)?.[0];
   const title = /<title>[^<]*<\/title>/.exec(theirs)?.[0];
-  if (!words) return shell;
-  const html = (await shell.text()).replace('<div id="root"></div>', () => `<div id="root"></div><noscript>${words}</noscript>`).replace("<title>Alto</title>", () => title ?? "<title>Alto</title>");
+  if (!words) return notFound(shell, true);
+  const html = (await shell.text()).replace('<div id="root"></div>', () => `<div id="root"></div><noscript>${words}</noscript>`).replace("<title>Alto</title>", () => title ?? "<title>Alto</title>").replace(DESCRIPTION, () => DESCRIPTION.exec(theirs)?.[0] ?? "");
   const headers = new Headers(shell.headers);
   // Not the shell's own page any more: no cache takes one for the other.
   headers.delete("ETag");
@@ -687,9 +690,12 @@ async function withWords(shell: Response, request: Request, env: Env, page: "pri
  * someone signed in who may not have the shell, and for what reads a text without loading a page (shellFile).
  */
 async function landingPage(request: Request, env: Env): Promise<Response> {
-  // The privacy policy and the terms have pages of their own beside it, with their words in (explore/legal.ts).
-  const page = pageAt(new URL(request.url).pathname);
-  const res = await env.ASSETS.fetch(new Request(new URL(isLegal(page) ? `${EXPLORE}${page}` : EXPLORE, request.url)));
+  // A text has a page of its own beside it, with its words in (explore/words.ts).
+  const at = wordsAt(new URL(request.url).pathname);
+  let res = await env.ASSETS.fetch(new Request(new URL(`${EXPLORE}${at ?? ""}`, request.url)));
+  // The assets answer a file they don't have with the shell's page: a page the docs don't have is their list, as a 404.
+  const missing = at !== undefined && res.ok && !(await res.clone().text()).includes(`src="${EXPLORE}`);
+  if (missing) res = await env.ASSETS.fetch(new Request(new URL(`${EXPLORE}docs`, request.url)));
   if (!res.ok) return res;
   const headers = new Headers(res.headers);
   const link = extractShellLinks(await res.clone().text(), EXPLORE);
@@ -697,7 +703,7 @@ async function landingPage(request: Request, env: Env): Promise<Response> {
   // One page signed in, another signed out: no cache keeps either for the other.
   headers.delete("ETag");
   headers.set("Cache-Control", "private, no-cache");
-  return new Response(res.body, { status: 200, headers });
+  return new Response(res.body, { status: missing ? 404 : 200, headers });
 }
 
 /**
@@ -1386,13 +1392,9 @@ async function answer(request: Request, env: Env, ctx: Ctx): Promise<Response> {
   } else if (pathname === "/llms.txt") {
     // For agents: what Alto is, how to start, and the docs as Markdown (explore/guides.ts makes it with the docs).
     res = await env.ASSETS.fetch(new Request(new URL(`${EXPLORE}llms.txt`, request.url)));
-  } else if (/^\/docs(?:\/[\w-]*)?\/?$/i.test(pathname)) {
-    // The docs as someone types them: Explore's Docs, on that page of them (src/name.ts DOCS).
-    const slug = pathname.split("/")[2];
-    res = new Response(null, { status: 302, headers: { Location: `/explore#docs${slug ? `/${slug}` : ""}` } });
   } else if (pathname === "/robots.txt") {
     // Home itself and the icons, for the preview a site makes of a link to Alto (index.html og:image).
-    res = new Response("User-agent: *\nAllow: /$\nAllow: /icons/\nAllow: /explore\nAllow: /llms.txt\nAllow: /privacy\nAllow: /terms\nDisallow: /\n", { headers: { "Content-Type": "text/plain; charset=utf-8" } });
+    res = new Response("User-agent: *\nAllow: /$\nAllow: /icons/\nAllow: /explore\nAllow: /docs\nAllow: /llms.txt\nAllow: /privacy\nAllow: /terms\nDisallow: /\n", { headers: { "Content-Type": "text/plain; charset=utf-8" } });
   } else {
     res = await shellFile(request, env, ctx);
     // A top-level file this deploy doesn't have (/sitemap.xml, /AGENTS.md, /favicon.ico) is a 404, never the shell's page.

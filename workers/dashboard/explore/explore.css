@@ -159,10 +159,11 @@ main {
   padding: var(--space-48) var(--space-24) 96px;
   color: var(--ink);
 }
-/* The title and what it is, then the tabs (apps, docs, demos) over what they show. */
+/* The title and what it is, and at the row's end the shell's search. */
 .ex-explore-head {
   display: flex;
-  flex-direction: column;
+  align-items: end;
+  justify-content: space-between;
   gap: var(--space-16);
 }
 .ex-explore-intro {
@@ -170,18 +171,6 @@ main {
   flex-direction: column;
   gap: var(--space-4);
   min-width: 0;
-}
-/* How many there are, after a tab's word (Apps.tsx): quieter than the word, in figures that keep their width. */
-.ex-tab-count {
-  margin-left: 6px;
-  opacity: 0.55;
-  font-variant-numeric: tabular-nums;
-}
-/* On a phone the words alone fill the row in some languages, and nothing in it wraps or shrinks. */
-@container (max-width: 480px) {
-  .ex-tab-count {
-    display: none;
-  }
 }
 /* Under the apps: the list as data, a quiet link by its file's name. */
 .ex-catalog {
@@ -412,7 +401,7 @@ main {
   flex: none;
 }
 
-/* A dialog in the design system's look: a guide (Docs.tsx), and an app's sheet (.ex-sheet). */
+/* A dialog in the design system's look: an app's sheet (.ex-sheet). */
 .ex-details {
   box-sizing: border-box;
   width: calc(100% - var(--space-32));
@@ -605,8 +594,24 @@ body {
   }
 }
 
-/* Docs (Docs.tsx): a carousel a category, three cards a view (two, then one, as the page narrows), and the page
-   itself in a wider dialog. A card: its category's icon, its title, how it opens, and at its foot where it belongs and
+/* A page of the docs (Docs.tsx DocPage), and the way back over it. */
+.ex-doc {
+  max-width: 720px;
+  margin: 0 auto;
+  padding: var(--space-48) var(--space-24) 96px;
+}
+.ex-doc .ex-doc-back {
+  display: inline-block;
+  margin-bottom: var(--space-16);
+  color: var(--ink-muted);
+  text-decoration: none;
+}
+.ex-doc .ex-doc-back:is(:hover, :focus-visible) {
+  color: var(--ink);
+  text-decoration: underline;
+}
+
+/* The docs' list (Docs.tsx): a carousel a category, three cards a view (two, then one, as the page narrows). A card: its category's icon, its title, how it opens, and at its foot where it belongs and
    how long it takes. */
 .ex-doc-cards {
   --per: 3;
@@ -633,7 +638,7 @@ body {
   color: inherit;
   font: inherit;
   text-align: start;
-  cursor: pointer;
+  text-decoration: none;
 }
 .ex-doc-card:hover {
   box-shadow: inset 0 0 0 100vmax var(--hover);
@@ -694,9 +699,6 @@ body {
   .ex-doc-cards {
     --per: 1;
   }
-}
-.ex-reader {
-  max-width: 720px;
 }
 /* Demos (Demos.tsx): a carousel, a card a view. A card: what the step is and its three views' switch, then a window
    that shows the one picked. The window is the design system's AppExample without its own bar and edge. */

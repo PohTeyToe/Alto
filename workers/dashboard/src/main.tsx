@@ -28,7 +28,6 @@ import { ErrorBoundary, errorText } from "./components/ErrorBoundary";
 import { dbcrReturn } from "./lib/dbcr";
 import "./tailwind.css";
 import { appMessage } from "./components/looks";
-import { DOCS } from "./name";
 import { STORE_PATH } from "./lib/tab-ids";
 
 // The dev server's shell says so in the browser's tab.
@@ -54,11 +53,6 @@ const Authorize = lazy(() => import("./pages/Authorize").then((m) => ({ default:
 function ChatMoved() {
   const { thread } = useParams();
   return <Navigate to={thread ? `/chat/${thread}` : "/chat"} replace />;
-}
-/** /docs, and /docs/<slug>: Explore's Docs. */
-function DocsMoved() {
-  const { slug } = useParams();
-  return <Navigate to={`${DOCS}${slug ? `/${slug}` : ""}`} replace />;
 }
 const Agents = lazy(() => import("./pages/Agents").then((m) => ({ default: m.Agents })));
 const Explore = lazy(() => import("./pages/Explore").then((m) => ({ default: m.Explore })));
@@ -138,12 +132,11 @@ function start() {
                 <Route path="library/:tab?" element={<Library />} />
                 {/* The files the person deleted (src/pages/Trash.tsx). Reserved too. */}
                 <Route path="trash" element={<Trash />} />
-                {/* What there is for Alto, for everyone, and the privacy policy and the terms (src/pages/Explore.tsx). Reserved handles, as "agents" is. */}
-                <Route path="explore" element={<Explore page="explore" />} />
-                <Route path="privacy" element={<Explore page="privacy" />} />
-                <Route path="terms" element={<Explore page="terms" />} />
-                {/* The docs as someone types them (worker.ts redirects a page load the same way). */}
-                <Route path="docs/:slug?" element={<DocsMoved />} />
+                {/* What there is for Alto, for everyone, the docs, and the privacy policy and the terms (src/pages/Explore.tsx). Reserved handles, as "agents" is. */}
+                <Route path="explore" element={<Explore />} />
+                <Route path="privacy" element={<Explore />} />
+                <Route path="terms" element={<Explore />} />
+                <Route path="docs/:slug?" element={<Explore />} />
                 {/* Chat: the person's assistant in a tab (src/pages/ChatOpen.tsx), or while that app is switched off, Alto's own chat, and /chat/<thread> one already begun (src/pages/Dev.tsx). The same page as a draft's, so the assistant stays as it is across them. Reserved, as "agents" is. */}
                 <Route path="chat/:thread?" element={CHAT_ENTRY ? <ChatOpen /> : <Dev />} />
                 {/* Where Chat was: Developer's home, and /dev/chat. The drafts Developer listed are in Library, the unpublished apps in Explore. */}

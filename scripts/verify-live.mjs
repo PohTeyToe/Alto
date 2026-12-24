@@ -45,6 +45,7 @@ const BUILD = (process.env.ALTO_DEPLOY_SHA ?? "").slice(0, 12);
 const PAGES = {
   "/": { build: "shell", draws: ["home"] },
   "/explore": { build: "shell", draws: ["explore"] },
+  "/docs/what-is-alto": { build: "shell", draws: ["docs"] },
   // The landing page's build: the text, then its Explore.
   "/privacy": { build: "landing", program: true, draws: ["legal"], next: "/explore", then: ["explore"] },
   // Where a stranger is refused, at a link to a file in someone's account: the refusal's plain page (members-only.ts page).

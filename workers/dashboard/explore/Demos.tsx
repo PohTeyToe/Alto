@@ -1,4 +1,4 @@
-// The Demos tab of the explore page (Apps.tsx names it): a carousel, a card a step of making an app and showing it on a
+// The demos, under the docs (Docs.tsx): a carousel, a card a step of making an app and showing it on a
 // page (write it, pack it, embed it). A card shows the step three ways: how it runs (Preview), its files (Code: the
 // file tree beside the open file, the design system's AppExample) and what to ask a coding agent for it (Source).
 import { useEffect, useState, type ReactNode } from "react";
@@ -120,7 +120,7 @@ export function Demos({ t, shown }: { t: Strings; shown: { slug: string } | unde
   }, [shown]);
   return (
     // No mouse drag: a card's code is text to select.
-    <Carousel name={t.demos} t={t} className="ex-demo-cards" drag={false}>
+    <Carousel id="ex-demos" label={t.demos} t={t} className="ex-demo-cards" drag={false}>
       {demos.map((demo) => (
         <DemoCard key={demo.slug} demo={demo} t={t} />
       ))}
