@@ -448,7 +448,11 @@ async function startAltod(options: AltodOptions, startup: AsyncDisposableStack) 
       return json({ error: "host-busy", message: `This host runs at most ${maxBoxes} files at once, and all of them are in use. Try again once one is idle.` }, 503, { "retry-after": "1" });
     }
     if (res.headers.has(REFUSAL_HEADER)) res.headers.delete(REFUSAL_HEADER);
-    return withCors(res);
+    const answer = withCors(res);
+    // nginx holds an answer back until it has all of it or a buffer full, unless the answer says not to. On every one:
+    // only the app knows which are streams.
+    answer.headers.set("x-accel-buffering", "no");
+    return answer;
   }
 
   /**

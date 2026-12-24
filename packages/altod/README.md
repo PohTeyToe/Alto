@@ -330,6 +330,26 @@ port an app's page can't get its token and says the host can't be reached.
   }
   ```
 
+  nginx needs a certificate from elsewhere, such as certbot, whose paths these are. `/etc/nginx/conf.d/altod.conf`:
+
+  ```nginx
+  server {
+    listen 443 ssl http2;      # without http2, a browser's seventh live page waits for another to close
+    server_name altod.example.com;
+    ssl_certificate /etc/letsencrypt/live/altod.example.com/fullchain.pem;
+    ssl_certificate_key /etc/letsencrypt/live/altod.example.com/privkey.pem;
+    client_max_body_size 32m;  # the largest app build; nginx's own limit is 1 MB
+    location / {
+      proxy_pass http://127.0.0.1:8787;
+      proxy_http_version 1.1;  # or an answer cut short looks whole
+      proxy_read_timeout 1h;   # or a stream quiet for 60 seconds is cut
+    }
+  }
+  ```
+
+  Live updates need no setting: altod's answers from a file tell nginx not to hold them back (`X-Accel-Buffering: no`).
+  With either proxy, start altod with the name:
+
   ```sh
   node packages/altod/src/cli.ts start --origin https://altod.example.com --always-on
   ```
@@ -338,7 +358,8 @@ port an app's page can't get its token and says the host can't be reached.
   [Security model](#security-model)).
 
 altod answers as `--origin`, whatever address the proxy reached it at, so the proxy needs no extra headers. That's
-been run behind `tailscale serve`; Caddy hasn't been tried.
+been run behind `tailscale serve`, and behind Caddy 2.6.2 and nginx 1.24.0 with a self-signed certificate, not yet one
+from Let's Encrypt.
 
 ### 5. Keep it running
 
