@@ -66,6 +66,9 @@ interface ListedApp {
   forkable?: true;
 }
 
+/** The longest Browse shows no files for (Simon, Dec 24): what has answered by then shows, and Browse puts the rest after it. */
+const BROWSE_WAIT_MS = 400;
+
 /**
  * alto.files.all(): every file on every host and the hosts' folders, read-only (a draft's `location` says it is one); not
  * the file apps' own (the caller's, `self`, and the other's). With them, the apps here but the file apps, which of it all is
@@ -84,7 +87,7 @@ export async function allFiles(self: string, soFar = false, parts = false): Prom
   };
   // Asked for beside the listing, and read once that is here.
   people();
-  const [t, apps, { hidden }, pins, saved, favorites] = await Promise.all([soFar ? filesSoFar(parts) : loadFileTree(), listApps(), getHomeLayout(), getHomePins(), loadHosts(), getFavorites()]);
+  const [t, apps, { hidden }, pins, saved, favorites] = await Promise.all([soFar ? filesSoFar(parts, isBrowseApp(self) ? BROWSE_WAIT_MS : undefined) : loadFileTree(), listApps(), getHomeLayout(), getHomePins(), loadHosts(), getFavorites()]);
   const account = accountNow();
   const you = account.status === "signed-in" ? account.user : undefined;
   // Not another host's while the cloud's sign-in is unread.

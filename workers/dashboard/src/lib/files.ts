@@ -1150,19 +1150,19 @@ export async function loadFileTree(hosts = liveWorkerHosts(), keys?: readonly st
   return treeOf(together(apps, cloud, others), missingOf(apps, parts, cloud));
 }
 
-/** What the hosts have said within a moment. `parts`: with the files of the cloud's apps that are in, while others are asked. */
-async function listedSoFar(parts: boolean): Promise<{ listed: ReturnType<typeof together> } & Missing> {
+/** What the hosts have said within a moment, `wait`. `parts`: with the files of the cloud's apps that are in, while others are asked. */
+async function listedSoFar(parts: boolean, wait = SO_FAR_MS): Promise<{ listed: ReturnType<typeof together> } & Missing> {
   const apps = await listApps();
   const { cloud, hosts, ...asked } = currentRound(apps);
   const all = [cloud, ...hosts];
-  if (asked.ended === undefined) await Promise.race([Promise.allSettled(all.map((p) => p.answer)), new Promise((done) => setTimeout(done, SO_FAR_MS))]);
+  if (asked.ended === undefined) await Promise.race([Promise.allSettled(all.map((p) => p.answer)), new Promise((done) => setTimeout(done, wait))]);
   const now = cloud.value ?? (parts ? cloud.now() : undefined);
   return { listed: together(apps, now, hosts.flatMap((h) => h.value ?? [])), ...missingOf(apps, all, now) };
 }
 
 /** loadFileTree as far as it is known within a moment (listedSoFar): `states` has each host whose files aren't all in it. Ask again for those. */
-export async function filesSoFar(parts = true): Promise<FileTree> {
-  const { listed, ...missing } = await listedSoFar(parts);
+export async function filesSoFar(parts = true, wait?: number): Promise<FileTree> {
+  const { listed, ...missing } = await listedSoFar(parts, wait);
   return treeOf(listed, missing);
 }
 

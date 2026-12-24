@@ -19,7 +19,7 @@ import { createRoot } from "react-dom/client";
 import { canMove, dropMoves, isDraft, ownsFile, pathTo } from "alto-ui/files";
 import { choosesAll } from "alto-ui/marquee";
 import { folderPicture, type FolderLook } from "alto-ui/folder";
-import { accountIn, addsLocations, appsOf, awaited, choicesIn, countOf, dropWord, dropWordOf, entriesIn, entryOf, facetsOf, favoritesIn, filesComing, filters, findEntries, folderId, gathers, hasStore, hostLabel, hostsThat, inOrder, isTimed, items, keepingWhile, keepsLooks, moveTargets, nearest, NO_FILTER, opensInTrash, passes, peopleComing, placeName, placeOf, samePlace, sharedTargets, silentApps, sortsOf, unlisted, wayTo, withFavorite, type Entry, type FileEntry, type Order, type Place, type SortBy } from "./files";
+import { accountIn, addsLocations, appsOf, awaited, choicesIn, countOf, dropWord, dropWordOf, entriesIn, entryOf, facetsOf, favoritesIn, filters, findEntries, folderId, gathers, hasStore, hostLabel, inOrder, isTimed, items, isComing, joining, keepingWhile, keepsLooks, moveTargets, nearest, NO_FILTER, opensInTrash, passes, peopleComing, placeName, placeOf, samePlace, settled, sharedTargets, silentApps, sortsOf, unlisted, wayTo, withFavorite, type Entry, type FileEntry, type Order, type Place, type SortBy } from "./files";
 import { LookFields, LookPicture } from "./look";
 import { Side, SideTabs } from "./side";
 import { PlaceTree } from "./tree";
@@ -579,7 +579,7 @@ function App() {
     try {
       const listed = await alto.files.all();
       if (n !== reads.current) return;
-      setListed((was) => keepingWhile(listed, was));
+      setListed((was) => joining(keepingWhile(listed, was), was));
       setFailed(undefined);
     } catch (e) {
       if (n !== reads.current) return;
@@ -590,6 +590,7 @@ function App() {
   const load = useCallback(async () => {
     const n = ++trashReads.current;
     void alto.files.trash().catch(() => "failed" as const).then((files) => void (n === trashReads.current && setBinned(files)));
+    setListed(settled);
     await list();
   }, [list]);
   // A host was still being asked, or an app's files, or who is in the shared ones: again in a moment, until each has answered or been given up on.
@@ -597,7 +598,7 @@ function App() {
   const tries = useRef(0);
   useEffect(() => {
     if (!listed || failed) return;
-    const coming = hostsThat(listed, "loading").length > 0 || filesComing(listed).length > 0 || peopleComing(listed);
+    const coming = isComing(listed) || peopleComing(listed);
     if (!coming && !silentApps(listed)) return void (tries.current = 0);
     if (!coming && tries.current === 5) return;
     const again = setTimeout(list, coming ? 300 : 5000 * 2 ** tries.current++);
@@ -648,6 +649,7 @@ function App() {
   const folderOn = (host: { id: string }) => (place.at === "folder" && host.id === place.host ? place.folder : "");
 
   function go(next: Place, select = "") {
+    setListed(settled);
     setTrail((t) => (samePlace(t.places[t.at]!, next) ? t : { places: [...t.places.slice(0, t.at + 1), next], at: t.at + 1 }));
     setSelected(select);
     setQuery("");
@@ -667,6 +669,7 @@ function App() {
     return () => removeEventListener("popstate", moved);
   }, []);
   function step(by: number) {
+    setListed(settled);
     setTrail((t) => ({ ...t, at: Math.min(t.places.length - 1, Math.max(0, t.at + by)) }));
     setSelected("");
     setQuery("");
@@ -723,7 +726,10 @@ function App() {
     view: view === "columns" && narrow ? "list" : view,
     setView,
     order,
-    setOrder: ({ by, back }) => (isTimed(place) ? setTimed : setSort)(back ? `-${by}` : by),
+    setOrder({ by, back }) {
+      setListed(settled);
+      (isTimed(place) ? setTimed : setSort)(back ? `-${by}` : by);
+    },
     filter,
     setFilter,
     choices: choicesIn(facets, all),

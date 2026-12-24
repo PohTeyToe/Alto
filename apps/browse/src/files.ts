@@ -182,6 +182,32 @@ export function keepingWhile(next: FileIndex, was: FileIndex | undefined): FileI
   } as FileIndex;
 }
 
+/** What came after the rest while the person looked, by its id, and with which answer: 0 is what was there first. On the index as Browse keeps it. */
+const cameOf = (index: FileIndex) => (index as { came?: ReadonlyMap<string, number> }).came;
+/** Whether some host, or an app's store, is still being asked for its files. */
+export const isComing = (index: FileIndex) => hostsThat(index, "loading").length > 0 || filesComing(index).length > 0;
+
+/**
+ * `next`, which knows what of it came late: while files are still coming, the ones with a later answer go after what is there
+ * already, whatever the order (inOrder), so nothing the person is looking at moves. They stay there until the list is
+ * put in order again (settled).
+ */
+export function joining(next: FileIndex, was: FileIndex | undefined): FileIndex {
+  const had = was && cameOf(was);
+  if (!had && !isComing(next)) return next;
+  const idsOf = (index: FileIndex) => [...index.folders.map((d) => folderId(d.host, d.id)), ...index.files.map((f) => `file:${f.key}`)];
+  const came = new Map(had ?? idsOf(was ?? next).map((id) => [id, 0]));
+  const answer = Math.max(0, ...came.values()) + 1;
+  for (const id of idsOf(next)) if (!came.has(id)) came.set(id, answer);
+  return { ...next, came } as FileIndex;
+}
+/** `index` all in the order chosen: the person went somewhere, chose an order, or it is read again. */
+export function settled(index: FileIndex | undefined): FileIndex | undefined {
+  if (!index || !cameOf(index)) return index;
+  const { came: _, ...rest } = index as FileIndex & { came?: unknown };
+  return rest;
+}
+
 /** Whether a host keeps a folder's color and icon (the shell's `looks`, in no SDK type yet): an older shell drops them. */
 export const keepsLooks = (index: FileIndex, host: string) => (index.hosts.find((h) => h.id === host) as { looks?: true } | undefined)?.looks === true;
 
@@ -239,18 +265,20 @@ function amountOf(index: FileIndex, entry: Entry, by: SortBy): number | undefine
 }
 /**
  * Things in the order chosen. By kind they are locations, folders, apps, then files; by size too, as how much a folder holds is no
- * size to a file's. What it says nothing of comes last either way, and a tie goes by name.
+ * size to a file's. What it says nothing of comes last either way, and a tie goes by name. What came late is after all of it (joining).
  */
 export function inOrder(index: FileIndex, entries: Entry[], { by, back }: Order): Entry[] {
   const way = back ? -1 : 1;
   const parts = by === "kind" ? way : by === "size" ? 1 : 0;
+  const came = cameOf(index);
+  const late = (e: Entry) => came?.get(e.id) ?? 0;
   const kind = (e: Entry) => (by === "kind" && (e.kind === "file" || e.kind === "trashed") ? e.file.app.name : "");
   return entries
     .map((entry) => ({ entry, amount: amountOf(index, entry, by) }))
     .sort(({ entry: a, amount: x }, { entry: b, amount: y }) => {
       const amounts = x === y ? 0 : x === undefined ? 1 : y === undefined ? -1 : (y - x) * way;
       const rank = RANK[a.kind] - RANK[b.kind];
-      return rank * parts || amounts || byName(kind(a), kind(b)) * way || byName(a.name, b.name) * (by === "name" ? way : 1) || rank || a.id.localeCompare(b.id);
+      return late(a) - late(b) || rank * parts || amounts || byName(kind(a), kind(b)) * way || byName(a.name, b.name) * (by === "name" ? way : 1) || rank || a.id.localeCompare(b.id);
     })
     .map(({ entry }) => entry);
 }
