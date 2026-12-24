@@ -1773,8 +1773,8 @@ export class AppRunner extends DurableObject<Env> {
     while (this.#copying) await this.#copying.catch(() => {});
     await this.#keysHold(this.#mayRun().running);
     const { meta, running } = this.#mayRun();
-    if (this.#updateCut(running)) {
-      if (!this.#copying) await this.#measureCut(running);
+    if (this.#updateUnmeasured(running)) {
+      if (!this.#copying) await this.#measureForUpdate(running);
       return this.#facet();
     }
     const config = (code: string) => ({
@@ -1993,16 +1993,18 @@ export class AppRunner extends DurableObject<Env> {
   }
 
   /**
-   * Whether an earlier build's update never finished here, and `running` has no room of its own yet: a restart may have
-   * cut that update off, and then nothing measured what it left.
+   * Whether an update to `running` is due, with no room of its own yet, and what the file holds isn't known: nothing has
+   * measured it (a fork's copy, say), or an earlier build's update never finished, and a restart may have cut it off.
    */
-  #updateCut(running: Deployed): boolean {
+  #updateUnmeasured(running: Deployed): boolean {
+    if (!this.#updateDue(running)) return false;
     const set = this.#kv.get<{ bundleHash: string }>("update-room");
-    return !!set && set.bundleHash !== running.bundleHash && set.bundleHash !== this.#kv.get<Ran>("ran")?.bundleHash && this.#updateDue(running);
+    if (set?.bundleHash === running.bundleHash) return false;
+    return this.#kv.get<number>("size") === undefined || (!!set && set.bundleHash !== this.#kv.get<Ran>("ran")?.bundleHash);
   }
 
   /** Measures the file with no app code running, and sets `running`'s room by that before anything starts it. */
-  #measureCut(running: Deployed): Promise<void> {
+  #measureForUpdate(running: Deployed): Promise<void> {
     return this.#asCopier(async (copier) => {
       void this.#sized(await copier.size());
       this.#updateRoom(running);
@@ -2017,7 +2019,10 @@ export class AppRunner extends DurableObject<Env> {
   #updateRoom(running: Deployed): number {
     const set = this.#kv.get<{ bundleHash: string; bytes: number }>("update-room");
     if (set?.bundleHash === running.bundleHash) return set.bytes;
-    const bytes = Math.max(LIMITS.updateBytes, (this.#kv.get<number>("size") ?? 0) + LIMITS.updateSpareBytes);
+    const size = this.#kv.get<number>("size");
+    // #facet measured it first (#updateUnmeasured).
+    if (size === undefined) throw new Error("This file isn't measured yet.");
+    const bytes = Math.max(LIMITS.updateBytes, size + LIMITS.updateSpareBytes);
     this.#kv.put("update-room", { bundleHash: running.bundleHash, bytes });
     return bytes;
   }
