@@ -113,11 +113,8 @@ const AgentTranscript = lazy(() => import("../components/AgentTranscript"));
 
 /** What the Agents page calls a session's agent state on a host. */
 const AGENT_STATE: Record<HostSessionView["state"], string> = { starting: "Starting", working: "Working", idle: "Idle", stopped: "Stopped", ended: "Ended", error: "Couldn't start" };
-/** A start this old on a computer that asks its person first is waiting for them. */
-const WAITS_MS = 60_000;
 /** A session's agent's state, as its host says it: a start nobody there has said yes to yet says so. */
-const stateOn = (h: AgentbaseHostView, s: HostSessionView) =>
-  s.state === "starting" && h.online && h.hello?.confirms && Date.now() - s.at > WAITS_MS ? `Waiting for a yes in Alto on ${h.name}` : AGENT_STATE[s.state];
+const stateOn = (h: AgentbaseHostView, s: HostSessionView) => (s.waits && h.online ? `Waiting for a yes in Alto on ${h.name}` : AGENT_STATE[s.state]);
 /** A host session's page: its agent's transcript (with the composer), or what is open in its session. */
 const SESSION_TABS = [
   { value: "transcript", label: "Transcript" },

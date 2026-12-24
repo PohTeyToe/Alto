@@ -98,6 +98,8 @@ export interface Hello {
   /** Each start waits there until the person says yes in Alto's app on it (harness-sdk's apps/alto-desktop, daemon/gate.ts). */
   confirms?: true;
 }
+/** `waits`: its start waits there for the person's yes: the host asks for one, and hasn't said a state yet. */
+export type HostSessionView = HostSession & { waits?: true };
 export interface HostView {
   id: string;
   name: string;
@@ -105,7 +107,7 @@ export interface HostView {
   online: boolean;
   lastSeen?: number;
   hello?: Hello;
-  sessions: HostSession[];
+  sessions: HostSessionView[];
   at: number;
 }
 /** `previousHash`: the token the last rotation replaced, good until the next. `tokenAt`: that rotation (else `at`). */
@@ -192,6 +194,8 @@ export class AgentbaseHost extends DurableObject<Env> {
     if (!h || h.owner !== owner) return null;
     const hello = this.#kv.get<Hello>("hello");
     const seen = this.#lastSeen();
+    // A host that asks its person first says nothing of a start until they answered.
+    const waiting = new Set(hello?.confirms ? this.#pending().flatMap((p) => (p.t === "session.start" ? [p.id] : [])) : []);
     return {
       id: h.id,
       name: h.name,
@@ -199,7 +203,9 @@ export class AgentbaseHost extends DurableObject<Env> {
       online: this.#online(),
       ...(seen ? { lastSeen: seen } : {}),
       ...(hello ? { hello } : {}),
-      sessions: Object.values(this.#sessions()).sort((a, b) => b.at - a.at),
+      sessions: Object.values(this.#sessions())
+        .sort((a, b) => b.at - a.at)
+        .map((s) => (waiting.has(s.id) ? { ...s, waits: true as const } : s)),
       at: h.at,
     };
   }

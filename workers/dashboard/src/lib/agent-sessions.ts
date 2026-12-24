@@ -185,6 +185,8 @@ export interface HostSessionView {
   conversation?: string;
   error?: string;
   at: number;
+  /** Its start waits for the person's yes on that computer. */
+  waits?: true;
 }
 
 /** One of the person's Agentbase hosts (workers/cloud/agentbase.ts HostView). */
@@ -194,7 +196,7 @@ export interface AgentbaseHostView {
   platform: string;
   online: boolean;
   lastSeen?: number;
-  hello?: { version?: string; providers?: { kind: string; installed: boolean; version?: string }[]; folders?: string[]; confirms?: true };
+  hello?: { version?: string; providers?: { kind: string; installed: boolean; version?: string }[]; folders?: string[] };
   sessions: HostSessionView[];
   at: number;
 }
