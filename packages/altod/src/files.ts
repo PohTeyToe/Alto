@@ -35,8 +35,6 @@ export interface BoxLimits {
 export interface ActiveFile {
   /** Stops it at once, for its deletion. */
   close: () => Promise<void>;
-  /** Stops it once it has no call or open stream. Resolves when its box is gone and its slot is free. */
-  evict: () => Promise<void>;
 }
 
 export interface FilesOptions {
@@ -234,8 +232,6 @@ function openFile(o: FilesOptions) {
         },
       };
     }
-    // Stop handlers run last-registered first, so this one is last: Pinboard frees the slot right after it, before setImmediate.
-    const gone = new Promise<void>((resolve) => ctx.onStop(() => void setImmediate(resolve)));
     const owner = o.store.owner();
     if (!owner) throw new Error(`altod has no owner in ${o.dataDir}. Run: ${altodCommand("init", o.dataDir)}`);
     const own = hostDir(o.dataDir, id);
@@ -484,10 +480,6 @@ function openFile(o: FilesOptions) {
         await stop();
         closeDb();
         ctx.abort();
-      },
-      evict() {
-        ctx.windDown();
-        return gone;
       },
     });
     ctx.onStop(() => stop().finally(() => o.activeFiles.delete(id)));

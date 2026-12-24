@@ -227,6 +227,8 @@ async function startAltod(options: AltodOptions, startup: AsyncDisposableStack) 
         }),
         idleTimeoutMs: options.idleTimeoutMs ?? 5 * 60_000,
         maxInstances: maxBoxes,
+        // The file idle longest gives up its slot, and its box is gone before the next file's starts.
+        closeIdleAtCapacity: true,
         sweepIntervalMs: options.sweepIntervalMs ?? 5_000,
       },
     },
@@ -248,45 +250,12 @@ async function startAltod(options: AltodOptions, startup: AsyncDisposableStack) 
     }
   }
 
-  /** How many calls and open streams each file has now; one with none isn't in it. */
-  const inUse = new Map<string, number>();
-
-  /**
-   * Every call to a file. When all box slots are taken, the file idle longest gives up its slot, and its box is gone
-   * before this file's starts. With none idle, Pinboard's refusal is the answer. Pinboard refuses before it reads the
-   * request, so the same one can go again.
-   */
+  /** Every call to a file. One whose answer breaks off midway says so in the file's log. */
   async function callFile(id: string, request: Request): Promise<Response> {
-    inUse.set(id, (inUse.get(id) ?? 0) + 1);
-    const ended = () => {
-      const left = inUse.get(id)! - 1;
-      if (left > 0) return void inUse.set(id, left);
-      inUse.delete(id);
-      // To the end of activeFiles: its first file not in use is then the one idle longest.
-      const file = activeFiles.get(id);
-      if (!file) return;
-      activeFiles.delete(id);
-      activeFiles.set(id, file);
-    };
-    let res: Response;
-    try {
-      while ((res = await worker.fetch(request)).headers.get(REFUSAL_HEADER) === CAPACITY_REFUSAL) {
-        const idle = [...activeFiles].find(([other]) => !inUse.has(other));
-        if (!idle) break;
-        await idle[1].evict();
-      }
-    } catch (e) {
-      ended();
-      throw e;
-    }
-    if (!res.body) {
-      ended();
-      return res;
-    }
-    // Settles once the body has ended, failed or been cancelled, and Pinboard counts it as over too.
+    const res = await worker.fetch(request);
+    if (!res.body) return res;
     const { readable, writable } = new TransformStream<Uint8Array, Uint8Array>();
-    void res.body.pipeTo(writable).then(ended, (e: unknown) => {
-      ended();
+    void res.body.pipeTo(writable).catch((e: unknown) => {
       // A box altod stopped (its file deleted or moved to a new build) is no fault.
       if (e instanceof SandboxError && e.code !== "stopped") appLog.line(id, `an answer was cut short: ${e.message}`);
     });
