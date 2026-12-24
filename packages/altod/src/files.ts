@@ -109,10 +109,10 @@ function commitsOf(path: string): string {
   return `${counter} ${wal ? `${wal.size} ${wal.mtimeMs}` : ""}`;
 }
 
-/** Which file is at `path` now, for one put in its place to be told from it; undefined when it is gone or empty. */
+/** Identifies the nonempty regular file at `path`, if any, so we can tell when it's been replaced. */
 function dataAt(path: string): string | undefined {
   const s = statSync(path, { throwIfNoEntry: false });
-  return s?.size ? `${s.dev}:${s.ino}` : undefined;
+  return s?.isFile() && s.size > 0 ? `${s.dev}:${s.ino}` : undefined;
 }
 
 /** A file's schedules, by the shared rules, in its host SQLite. */
@@ -124,7 +124,7 @@ export async function armSchedules(o: Pick<FilesOptions, "dataDir" | "now" | "se
   const path = join(hostDir(o.dataDir, id), HOST_DATABASE);
   // Until its wake is set, however that fails.
   o.unarmed.add(id);
-  // The file was never opened, or this is gone or empty (checkData): nothing may be made in its place.
+  // As in checkData, require a nonempty regular file so SQLite can't create a new database here.
   if (!dataAt(path)) return;
   const db = new DatabaseSync(path, { timeout: LOCK_MS });
   try {
@@ -228,7 +228,7 @@ function checkData(o: FilesOptions, { id, ran }: FileRow, open?: DatabaseIdentit
   // Once it opens again its schedules may be others.
   o.unarmed.add(id);
   if (!missing.length) throw new FileError("box-stopped", "This file's data was replaced on this host. Call it again to open what is there now.", 503);
-  o.onLog?.(id, `Did not open this file, because its data is missing. Gone or empty: ${missing.join(", ")}. Stop altod first, then replace the file's whole boxes/${id} and host/${id} folders from a backup (README, "Attachment storage and backups").`);
+  o.onLog?.(id, `Did not open this file because its data is missing. Expected a nonempty regular file at ${missing.join(", ")}. Stop altod first, then replace the file's whole boxes/${id} and host/${id} folders from a backup (README, "Attachment storage and backups").`);
   throw new FileError("data-missing", "This file's data is missing on this host, so it can't open. Stop altod first, then replace the file's boxes/<id> and host/<id> folders from a backup; altod's log says what is missing.", 409);
 }
 
