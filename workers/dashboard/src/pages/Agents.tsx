@@ -477,7 +477,8 @@ function HostPage({ id }: { id: string }) {
   const here = h.sessions.flatMap((hs) => {
     const v = sessions?.find((x) => x.id === hs.id);
     const unread = v ? !!v.unread : !!unreadSessions?.includes(hs.id);
-    return hs.state !== "ended" && (v || unread) ? [{ hs, v, unread }] : [];
+    // An ended one still live in Alto couldn't be ended there yet: it stays in sight, and its person can end it.
+    return v || unread ? [{ hs, v, unread }] : [];
   });
   return (
     <>

@@ -1239,7 +1239,7 @@ function wrap(Base, name) {
     }
     /**
      * An agent session that had this file open ended ({ session, at }: its id, as alto.agents names it): the app's
-     * onSessionEnded(event) runs, with no caller. Throwing keeps the event queued, as onAccess's.
+     * onSessionEnded(event) runs, with no caller. Throwing, or not done in 10 s, keeps the event queued, for 5 tries in all.
      */
     async __altoSessionEnded(event) {
       if (this.#unattached()) return UNATTACHED_ANSWER;
@@ -1247,7 +1247,7 @@ function wrap(Base, name) {
       if (typeof app.onSessionEnded === "function") await run({ user: undefined, roles: [], sessionEnded: true }, () => app.onSessionEnded(event));
       return true;
     }
-    /** An agent of a session this file started ended a turn ({ session, turn, at, status }): the app's onTurnEnded(event) runs, as onSessionEnded does. */
+    /** An agent of a session this file started ended a turn ({ session, turn, at, status }): the app's onTurnEnded(event) runs, as onSessionEnded does, and before that session's end. */
     async __altoTurnEnded(event) {
       if (this.#unattached()) return UNATTACHED_ANSWER;
       const app = this.#app;

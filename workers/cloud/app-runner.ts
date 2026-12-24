@@ -2751,41 +2751,45 @@ export class AppRunner extends DurableObject<Env> {
     await this.#deliverSessionEvents();
   }
 
-  #delivering = false;
+  /** The delivery that runs now, if one does, and since when. */
+  #delivering: { done: Promise<void>; since: number } | undefined;
 
   /**
-   * Gives the app's handlers what waits, one at a time and in order, so none runs before the one it follows ended. One
-   * that throws waits for the file's next request, and what follows it too, TRIES times; then it is dropped. A call that a
-   * restart of the facet cut off isn't one of them: that says nothing about the handler. Called while
-   * another call delivers, it leaves all of it to that one: it can come from the handler itself.
+   * Gives the app's handlers what waits, before a request goes on. One delivery runs at a time, one handler call after
+   * the other, and holds requests up for its first REQUEST_MS, however many come.
    */
   async #deliverSessionEvents() {
-    if (this.#delivering) return;
-    this.#delivering = true;
-    try {
-      for (let e = this.#sessionEvents()[0]; e; e = this.#sessionEvents()[0]) {
-        const meta = this.#deliverable();
-        if (!meta) return;
-        const { kind, user, tries = 0, ...event } = e;
-        let failed = false;
-        let cut = false;
-        // Its person may have lost their role while it waited.
-        if (user === undefined || this.#roleNow(user))
-          try {
-            await this.#withFacet((facet) => (kind === "turn" ? facet.__altoTurnEnded(event) : facet.__altoSessionEnded(event)));
-          } catch (err) {
-            if (err instanceof UpgradeFailed) throw err;
-            failed = true;
-            cut = isRestart(err);
-            log(kind === "turn" ? "turn-ended-error" : "session-ended-error", { app: meta.app, message: err instanceof Error ? err.message : String(err) });
-          }
-        const tried = cut ? tries : tries + 1;
-        const again = failed && tried < TRIES[kind];
-        this.#keepSessionEvents(this.#sessionEvents().flatMap((x) => (!sameEvent(x, e) ? [x] : again ? [{ ...x, tries: tried }] : [])));
-        if (again) return;
-      }
-    } finally {
-      this.#delivering = false;
+    const { done, since } = (this.#delivering ??= { done: this.#deliverWaiting().finally(() => (this.#delivering = undefined)), since: Date.now() });
+    await within(Math.max(0, since + REQUEST_MS - Date.now()), done).catch((e: unknown) => {
+      if (e instanceof UpgradeFailed) throw e;
+    });
+  }
+
+  /**
+   * In order within each agent session: its turns, then its end. An event whose handler throws, or takes longer than
+   * HANDLER_MS (its code goes on, and its answer counts no more), is tried again AGAIN_MS later at the earliest, TRIES
+   * times in all; then it is dropped. That session's next events wait for it, another's don't.
+   */
+  async #deliverWaiting() {
+    for (;;) {
+      const waiting = this.#sessionEvents();
+      const e = waiting.find((x, i) => (x.after ?? 0) <= Date.now() && !waiting.slice(0, i).some((y) => y.session === x.session));
+      const meta = e && this.#deliverable();
+      if (!meta) return;
+      const { kind, user, tries = 0, after: _, ...event } = e;
+      let failed = false;
+      // Its person may have lost their role while it waited.
+      if (user === undefined || this.#roleNow(user))
+        try {
+          await within(HANDLER_MS, this.#withFacet((facet) => (kind === "turn" ? facet.__altoTurnEnded(event) : facet.__altoSessionEnded(event))));
+        } catch (err) {
+          if (err instanceof UpgradeFailed) throw err;
+          failed = true;
+          log(kind === "turn" ? "turn-ended-error" : "session-ended-error", { app: meta.app, message: err instanceof Error ? err.message : String(err) });
+        }
+      const again = failed && tries + 1 < TRIES;
+      if (failed && !again) log(kind === "turn" ? "turn-ended-dropped" : "session-ended-dropped", { app: meta.app, tries: tries + 1 });
+      this.#keepSessionEvents(this.#sessionEvents().flatMap((x) => (!sameEvent(x, e) ? [x] : again ? [{ ...x, tries: tries + 1, after: Date.now() + AGAIN_MS }] : [])));
     }
   }
 
@@ -3925,9 +3929,19 @@ export interface TurnEndedEvent extends SessionEndedEvent {
   turn: string;
   status: "completed" | "failed" | "interrupted";
 }
-/** One that waits. `user`: whose session a turn's is. `tries`: how often the app's handler threw on it. */
-type SessionEvent = { kind: "turn" | "ended"; user?: string; tries?: number; turn?: string; status?: string } & SessionEndedEvent;
+/** One that waits. `user`: whose session a turn's is. `tries`: how often the app's handler failed on it, and `after`: when it may have it again. */
+type SessionEvent = { kind: "turn" | "ended"; user?: string; tries?: number; after?: number; turn?: string; status?: string } & SessionEndedEvent;
 /** The same one, told again: a session ends once, and a turn has its own id. */
 const sameEvent = (a: SessionEvent, b: SessionEvent) => a.kind === b.kind && a.session === b.session && a.turn === b.turn;
-/** How often a handler that throws gets one: what comes after it waits meanwhile. */
-const TRIES = { turn: 5, ended: 20 };
+/** How often a handler gets an event it fails on, how long it has for one, and how long it is left alone after it failed. */
+const TRIES = 5;
+const HANDLER_MS = 10_000;
+const AGAIN_MS = 60_000;
+/** How long what sessions told the file holds its requests up. */
+const REQUEST_MS = 1_500;
+/** What `work` answers, or a refusal once `ms` passed. */
+function within<T>(ms: number, work: Promise<T>): Promise<T> {
+  let timer: ReturnType<typeof setTimeout>;
+  const late = new Promise<never>((_, fail) => (timer = setTimeout(() => fail(new Error(`Not done in ${ms / 1000} s.`)), ms)));
+  return Promise.race([work, late]).finally(() => clearTimeout(timer));
+}

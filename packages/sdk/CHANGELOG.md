@@ -14,8 +14,11 @@ Versions below 0.0.1 (0.0.50 and down) were published as `@assistant-ui/appos`, 
 - A LiveWorker class's `onTurnEnded({ session, turn, at, status })` runs each time the agent of a session this file started
   ends a turn: `status` is `"completed"`, `"failed"` or `"interrupted"`. Nothing the agent said comes along, and the same
   `turn` may come twice. It works in every app, whatever version it is built with.
-- An `alto.agents` session's `state` can be `"offline"`: Alto can't reach the computer its agent runs on, asleep or
-  disconnected. Before, it went on saying what the computer said last, such as `"working"`. Apps built with an older SDK
+- `onSessionEnded` and `onTurnEnded` of one agent session come in order. A handler that throws, or takes longer than 10
+  seconds, gets the same event again a minute later at the earliest, five times at most. Before, a session's end came
+  again without end. In every app, too.
+- An `alto.agents` session's `state` can be `"offline"`: Alto hasn't reached the computer its agent runs on for half a
+  minute. Before, it went on saying what the computer said last, such as `"working"`. Apps built with an older SDK
   hear it too, so one with a fixed list of states needs the new one.
 - `alto.agents.start` takes `model` and `effort`, in the agent's own words ("opus", "high"). Alto's sheet shows them, and
   the person may change or clear them. Left out, the agent runs on its own choice, as before.
