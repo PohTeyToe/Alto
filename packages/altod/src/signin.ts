@@ -181,9 +181,8 @@ export function createSignIn(options: SignInOptions) {
       if (r.origin !== url.origin || r.hash) throw new Error("a redirect_uri isn't on the client_id's origin.");
       redirectUris.push(u);
     }
-    // The site's own words: one short line, nothing invisible in it (cleanText leaves the letters that draw nothing).
-    const named = typeof doc.client_name === "string" ? doc.client_name.replace(/\p{Default_Ignorable_Code_Point}/gu, "") : "";
-    const name = cleanText(named, 60) ?? url.host;
+    // The site's own words: one short line, nothing invisible in it.
+    const name = cleanText(doc.client_name, 60) ?? url.host;
     const client = { id: clientId, name, origin: url.origin, redirectUris };
     clients.delete(clientId);
     if (clients.size >= MAX_CLIENTS) clients.delete(clients.keys().next().value!);

@@ -20,6 +20,7 @@
 // (the same page asks), temporarily_unavailable.
 import { cookieOf } from "../cloud/cookies";
 import { fetchCimd } from "./src/lib/cimd";
+import { cleanText } from "./src/lib/shown-name";
 import { CLICK_ARMING_SCRIPT } from "./src/lib/click-arming";
 import { isChain, parseDid, provesOrigin } from "./src/lib/swbn/identity";
 import { loopback, webOrigin } from "./src/lib/web-origin";
@@ -219,8 +220,6 @@ async function mint(request: Request, deps: DbatDeps, via: "refresh" | "broker")
 // ---- Pages
 
 const esc = (s: string) => s.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
-/** A name from a CIMD, as shown: printable, one line, at most 60 characters. */
-const shownName = (v: unknown) => (typeof v === "string" ? v.replace(/[\u0000-\u001f\u007f-\u009f​-‏‪-‮⁦-⁩]/g, "").replace(/\s+/g, " ").trim().slice(0, 60) : "");
 
 function page(
   title: string,
@@ -416,7 +415,7 @@ async function signin(request: Request, deps: DbatDeps): Promise<Response> {
     return new Response(null, { status: 303, headers: h });
   };
   if (own || (await deps.cloud.dbatApproved(session.accessToken, id.origin, deps.members).catch(() => false))) return go(back);
-  const name = shownName(doc?.client_name) || id.host;
+  const name = cleanText(doc?.client_name, 60) ?? id.host;
   if (form) {
     // Allow, from the page below only: same-origin by fetch metadata, and its form token, which a cross-site page
     // neither sends (SameSite=Strict) nor reads.
