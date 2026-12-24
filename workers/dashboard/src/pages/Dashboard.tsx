@@ -1027,14 +1027,13 @@ export function Dashboard() {
                   {selected.includes(menuKey) ? "Deselect" : "Select"}
                 </MenuItem>
               )}
-              {menuIsApp && !menuApp?.remote && (
-                <>
-                  <MenuSeparator />
-                  <AppFileItems
-                    onDownload={() => void appHere(menuKey).then((a) => downloadApp(a.id)).catch((e: Error) => setError({ title: `Could not save ${menuIcon.name}`, detail: e.message }))}
-                    onFork={() => void appHere(menuKey).then((a) => add.fork(a)).catch(fail)}
-                  />
-                </>
+              {menuIsApp && (
+                <AppFileItems
+                  apart
+                  app={menuApp}
+                  onDownload={() => void appHere(menuKey).then((a) => downloadApp(a.id)).catch((e: Error) => setError({ title: `Could not save ${menuIcon.name}`, detail: e.message }))}
+                  onFork={() => void appHere(menuKey).then((a) => add.fork(a)).catch(fail)}
+                />
               )}
               {/* A file or a folder keeps nothing here: off Home it is where it was, and Browse puts it back. */}
               {menuPin && (
