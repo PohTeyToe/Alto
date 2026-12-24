@@ -78,7 +78,7 @@
     "playwright": "1.66.1",
     "shell-quote": "1.12.0",
     "tailwindcss": "4.3.5",
-    "typescript": "7.0.2",
+    "typescript": "7.1.2",
     "unkernel": "0.3.0-261130-3ef745b",
     "vite": "8.4.5",
     "wrangler": "4.172.1"
