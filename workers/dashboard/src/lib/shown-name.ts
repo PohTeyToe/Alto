@@ -44,7 +44,9 @@ const ALIKE = new Map(Object.entries(LOOKALIKES).flatMap(([to, from]) => [...fro
 
 /** Whether a name's first word reads as Alto ("Alto", "AIto Security", "A l t o"): in Alto's own questions and notices it would pass for Alto. */
 function readsAsAlto(name: string): boolean {
-  const folded = [...name.normalize("NFKD").replace(/\p{M}/gu, "")].map((c) => ALIKE.get(c) ?? c.toLowerCase()).join("");
+  const folded = [...name.normalize("NFKD").replace(/\p{M}/gu, "")]
+    .map((c) => ALIKE.get(c) ?? ALIKE.get(c.toLowerCase()) ?? c.toLowerCase())
+    .join("");
   return /^[^a-z0-9]*(alto|a[^a-z0-9]l[^a-z0-9]t[^a-z0-9]o)(?![a-z0-9])/.test(folded);
 }
 

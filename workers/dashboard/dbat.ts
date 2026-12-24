@@ -383,7 +383,7 @@ function backTo(raw: string | null, id: URL, doc: Cimd | undefined, host: URL): 
 }
 
 /** Where Alto's own shell runs, now and before it moved (app-moves.ts): only there is a site that names itself Alto Alto. */
-const ALTO_SITES = ["https://alto-os.com", "https://www.alto-os.com", "https://appos.assistant-ui.workers.dev"];
+const ALTO_SITES = ["https://alto-os.com", "https://appos.assistant-ui.workers.dev"];
 
 const refused = (message: string, status = 400) => page("Can't continue", `<h1>Can't continue</h1><p>${esc(message)}</p>`, { status });
 
