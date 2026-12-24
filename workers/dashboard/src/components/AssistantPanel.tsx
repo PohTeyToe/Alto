@@ -264,6 +264,7 @@ export default function AssistantPanel({ assistant, tab, slot, open, byPress, do
         {signedOut ? (
           <div className={appMessage}>
             <p>Sign in to talk to {assistant.chat ? "Alto" : name}. Your conversations are kept in your account.</p>
+            {assistant.chat && open && <EarlierChats />}
             <button type="button" className={ghostButton} onClick={() => signIn()}>
               Sign in
             </button>
@@ -285,4 +286,15 @@ export default function AssistantPanel({ assistant, tab, slot, open, byPress, do
       </div>
     </div>
   );
+}
+
+/** Signed out, that this browser still has conversations of Alto's earlier chat: Chat, which lists them, opens only signed in. */
+function EarlierChats() {
+  const [any, setAny] = useState(false);
+  useEffect(() => {
+    let current = true;
+    import("../lib/old-chats").then(({ hasOldChats }) => hasOldChats()).then((has) => current && setAny(has), () => {});
+    return () => void (current = false);
+  }, []);
+  return any && <p>Your earlier conversations are still in this browser. Sign in to move them to your account.</p>;
 }

@@ -28,6 +28,8 @@ export type OldChatsAsk = { take?: undefined; drop?: undefined } | { take: true 
 export type OldChatsHere = { here: OldChatHere[]; refused?: true };
 
 const real = (c: Chat) => c.messages.length > 0;
+/** Whether this browser has any. */
+export const hasOldChats = async (): Promise<boolean> => (await listChats()).some(real);
 /** `count`: what Chat's builds to 0.0.9 read. */
 const count = async (): Promise<OldChatsHere & { count: number }> => {
   const here = (await listChats()).filter(real).map(({ id, at }) => ({ id, at }));
