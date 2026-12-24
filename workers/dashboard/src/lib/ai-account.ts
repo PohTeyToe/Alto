@@ -44,7 +44,7 @@ export async function putAiPolicy(did: string, policy: AiDecision | { limit: Spe
   const res = await call(...decisionPut("/apps", { [did]: policy }, as, clicked));
   if (!res.ok) {
     const f = await refusalOf(res);
-    throw Object.assign(new Error(f.message), { code: f.code });
+    throw Object.assign(new Error(f.message), f);
   }
   const stands = standing<CloudPolicy>(await res.json().catch(() => null), did, policy && "allowed" in policy ? { limit: DEFAULT_LIMIT, ...policy } : null);
   takeAiPolicy(did, stands);

@@ -35,6 +35,8 @@ export class ConnectionError extends Error {
   constructor(
     readonly code: string,
     message: string,
+    /** The account said no, rather than nothing (cloud-refusal.ts). */
+    readonly answered = false,
   ) {
     super(message);
   }
@@ -44,8 +46,8 @@ const connections = accountResource<CloudConnections>("connections");
 const call = connections.call;
 
 async function failure(res: Response): Promise<ConnectionError> {
-  const { code, message } = await refusalOf(res);
-  return new ConnectionError(code, message);
+  const { code, message, answered } = await refusalOf(res);
+  return new ConnectionError(code, message, answered);
 }
 
 /**

@@ -73,17 +73,20 @@ function aiApp(app: string): boolean {
   return !!parseDid(app) || normalizeAppUrl(app) === app;
 }
 
-/** How each refusal answers (workers/cloud/connections.ts): what the shell tells the person, or the app. */
+/**
+ * How each refusal answers (workers/cloud/connections.ts): what the shell tells the person, or the app. Only
+ * "unavailable" may work when asked again: the shell reads any 5xx but 501 and 507 as no answer (src/lib/cloud-refusal.ts).
+ */
 const REFUSAL_STATUS: Record<RefusalCode, number> = {
   "bad-request": 400,
-  "not-configured": 503,
+  "not-configured": 501,
   "not-connected": 403,
   "not-declared": 403,
   ask: 403,
   denied: 403,
   scope: 403,
   reconnect: 403,
-  "too-large": 502,
+  "too-large": 413,
   unavailable: 502,
   "no-caller": 403,
   "not-found": 404,
@@ -243,7 +246,7 @@ async function aiRoute(request: Request, path: string, user: string, env: Env, e
     if (path === "/ai/key" && request.method === "PUT") {
       const { key } = await body();
       if (!isAiKey(key)) return fail("bad-key", "That doesn't look like an Anthropic API key (sk-ant-…).", 400);
-      if (!aiKeysSecret(env)) return fail("unavailable", "This cloud can't store AI keys yet.", 503);
+      if (!aiKeysSecret(env)) return fail("unavailable", "This cloud can't store AI keys yet.", 501);
       const saved = await account.setKey(user, key);
       log("ai-key-saved", {});
       return json(saved);
@@ -473,7 +476,7 @@ async function connectionsRoute(request: Request, path: string, user: string, en
       return json(out);
     }
     if (m![2] === "/connect" && request.method === "POST") {
-      if (!aiKeysSecret(env)) return fail("unavailable", `This cloud can't keep ${provider.label} sign-ins yet.`, 503);
+      if (!aiKeysSecret(env)) return fail("unavailable", `This cloud can't keep ${provider.label} sign-ins yet.`, 501);
       const { code, state, iss, account: as } = await body();
       if (code === undefined && state === undefined) {
         if (!fromShell()) return fail("bad-origin", `Connect ${provider.label} from Alto's own page.`, 403);

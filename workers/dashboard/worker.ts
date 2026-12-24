@@ -31,7 +31,6 @@ import { parseMintPath } from "../cloud/mint-core";
 import { NEW_HOST, newDid, oldDocument, servedOnNew } from "./app-moves";
 import { appFileAt, catalogFor, feedPath, mayListNone, storeCatalog, uploadsFeed, type Upload } from "./store-uploads";
 import { BUNDLE_BY_HASH, BUNDLE_FILES, bundleUrl } from "./src/lib/bundle-url";
-import { CLOUD_ERROR, UNREAD_ERROR } from "./src/lib/cloud-refusal";
 import { CLIENT_IP_HEADER, isPlatformHeader } from "./src/lib/cloud-headers";
 import { FILE_KEY_HEADER } from "./src/livefile/protocol";
 import { cachedResponse, type CachedAsset } from "./src/lib/cached-asset";
@@ -252,7 +251,7 @@ function renewals(env: Env): RenewalStore {
 
 /** The answer while who is signed in can't be read: ask again soon. */
 const unread = () =>
-  Response.json({ error: UNREAD_ERROR, message: "Alto can't check your sign-in right now. Try again in a moment." }, { status: 503, headers: { "Cache-Control": "no-store", "Retry-After": "5" } });
+  Response.json({ error: "temporarily_unavailable", message: "Alto can't check your sign-in right now. Try again in a moment." }, { status: 503, headers: { "Cache-Control": "no-store", "Retry-After": "5" } });
 
 /** Whether aui-auth's answer to /api/auth/session says nobody is signed in only because it couldn't be read. */
 async function sessionUnread(request: Request, env: Env, res: Response, setCookies: string[], stale: boolean): Promise<boolean> {
@@ -848,7 +847,7 @@ async function cloud(request: Request, env: Env, ctx: Ctx, extra: Record<string,
   } catch (e) {
     // The cloud worker threw: say so as JSON the shell can read and retry, never a bare 500.
     console.error("cloud", url.pathname, e instanceof Error ? e.message : String(e));
-    res = Response.json({ error: CLOUD_ERROR, message: "The Alto cloud didn't answer. Try again." }, { status: 503, headers: { "Cache-Control": "no-store", "Retry-After": "2" } });
+    res = Response.json({ error: "cloud-error", message: "The Alto cloud didn't answer. Try again." }, { status: 503, headers: { "Cache-Control": "no-store", "Retry-After": "2" } });
   }
   if (res.ok && storeOnlyLatest(url.pathname) && !(session && isStoreMember(session, env.STORE_EXTRA_MEMBERS))) {
     const { version, build, did } = (await res.json()) as { version: string; build?: number; did: string };
@@ -1263,7 +1262,7 @@ async function answer(request: Request, env: Env, ctx: Ctx): Promise<Response> {
     (pathname.startsWith("/api/cloud/") && !pathname.startsWith("/api/cloud/bundles/") && !isFilesPath(pathname) && !isSecretsPath(pathname) && !isStoreUploadPath(pathname));
   if (needsSignIn && !signInReady(env)) {
     // The dashboard shows no sign-in (and apps no cloud) until then.
-    res = Response.json({ error: "sign-in-not-configured" }, { status: 503 });
+    res = Response.json({ error: "sign-in-not-configured" }, { status: 501 });
   } else if (pathname.startsWith("/api/cloud/app/")) {
     // App code's answer: never a cookie at this origin (the cloud drops them too), a WebSocket's 101 included. An app's
     // own call with its DBAT token (app-direct.ts): CORS for its origin, after the app's own headers were sorted.
@@ -1318,14 +1317,14 @@ async function answer(request: Request, env: Env, ctx: Ctx): Promise<Response> {
   } else if (pathname.startsWith("/api/")) {
     res = new Response("Not found\n", { status: 404 });
   } else if (Object.hasOwn(OAUTH_PUBLIC, pathname) || (pathname.startsWith(RESOURCE_METADATA) && pathname.length > RESOURCE_METADATA.length)) {
-    res = signInReady(env) ? await oauth(request, env) : Response.json({ error: "sign-in-not-configured" }, { status: 503 });
+    res = signInReady(env) ? await oauth(request, env) : Response.json({ error: "sign-in-not-configured" }, { status: 501 });
   } else if (pathname === "/.well-known/oauth-protected-resource") {
     // Protected resource metadata (RFC 9728): who signs people in for this origin's APIs. A CLI given a URL here
     // (a LiveWorker's CLI URL) reads the issuer from it, as it takes a personal host, which names none, for its own.
     const iss = issuerOf(env, request);
     res = iss
       ? Response.json({ resource: new URL(request.url).origin, authorization_servers: [new URL(iss).origin] }, { headers: { "Cache-Control": "public, max-age=300" } })
-      : Response.json({ error: "sign-in-not-configured" }, { status: 503 });
+      : Response.json({ error: "sign-in-not-configured" }, { status: 501 });
   } else if (request.method === "GET" && /^\/dbcr\/[^/]+\/(start|callback)$/.test(pathname)) {
     // Host-owned sign-in (workers/cloud/oauth-signin.ts): the way to a provider's page for an app's file, and the way
     // back with its code, which the cloud routes to the file's backend. With the session, as /api/cloud, and the flow
@@ -1349,7 +1348,7 @@ async function answer(request: Request, env: Env, ctx: Ctx): Promise<Response> {
   } else if (isStorePath(pathname)) {
     res = signInReady(env)
       ? await storeFile(request, env, ctx)
-      : Response.json({ error: "sign-in-not-configured" }, { status: 503 });
+      : Response.json({ error: "sign-in-not-configured" }, { status: 501 });
   } else if (parseMintPath(pathname)) {
     // Before files' addresses: "mint" is a reserved handle (src/lib/handles.ts), so no file is at these paths.
     res = await mintFile(request, env);
