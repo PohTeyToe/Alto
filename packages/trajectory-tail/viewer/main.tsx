@@ -29,8 +29,8 @@ const transport = StatewireHttp<State, Commands>({ url: new URL(".", location.hr
 const tokens = (n: number | undefined) => (n === undefined ? "–" : n >= 1e6 ? `${(n / 1e6).toFixed(1)}M` : n >= 1e3 ? `${Math.round(n / 1e3)}K` : String(n));
 
 function App() {
-  const client = useStatewire<State, Commands>({ transport });
-  const state = client.state as State | undefined;
+  const client = useStatewire<State | undefined, Commands>({ transport });
+  const state = client.state;
   const documents = client.documents;
   const connected = client.connection.status === "connected";
   const [shown, setShown] = useState(CHUNKS_SHOWN);
