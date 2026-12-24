@@ -1,6 +1,6 @@
 # The CLI's release keys
 
-An installed Alto CLI updates itself only to a release that one of the keys in `src/release.ts` signed. There are two:
+An installed Alto CLI updates itself only to a release that one of the keys in `src/release.ts` signed. There is room for two:
 
 - **The first key** (`FIRST_KEY`) signs every release. Its private half is the deploy runner's `ALTO_CLI_RELEASE_KEY`.
 - **The backup key** (`BACKUP_KEY`) signs nothing. Its private half is offline. It is there for the day the first key is
@@ -23,7 +23,8 @@ your own account. Use a vault that no service account and no agent can read.
 
    The terminal shows the public half and its fingerprint. Neither is secret.
 2. In `src/release.ts`, set `BACKUP_KEY` to the public half, in quotes, and write its fingerprint and today's date in the
-   comment above it. The deploy fails if the value isn't an Ed25519 key, or is the first key again.
+   comment above it. In the same commit, say that both keys are pinned in that file's header, in the README's Updates
+   paragraph and at the top of this page. The deploy fails if the value isn't an Ed25519 key, or is the first key again.
 3. Check that what 1Password holds is what the file pins:
 
    ```sh

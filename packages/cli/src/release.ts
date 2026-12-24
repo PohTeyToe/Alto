@@ -7,9 +7,9 @@
  *   - What is signed: one line of JSON, `["appos-cli-release/1", name, version, stamp, build, sha256]`: the package's
  *     name, version and build stamp (null when it has none), the release's build number (its commit's time, as the deploy
  *     runner that made it sets it: one per release, counting up) and the SHA-256 of the .tgz's exact bytes. Ed25519.
- *   - Two keys: the one the deploy signs with, and a backup kept offline that signs nothing until the first is lost or
- *     leaked. An installed CLI takes a release either one signed, so it can still be moved to a CLI with other keys.
- *     Making the backup, and replacing the first key with it: docs/release-keys.md.
+ *   - One key is pinned so far: the one the deploy signs with. There is room for a backup, kept offline, that signs
+ *     nothing until the first is lost or leaked: an installed CLI takes a release either one signed, so it can still be
+ *     moved to a CLI with other keys. Making it, and replacing the first key with it: docs/release-keys.md.
  */
 import { createHash, createPublicKey, sign, verify, type KeyObject } from "node:crypto";
 

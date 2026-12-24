@@ -5,6 +5,7 @@
 //   node scripts/backup-key.mjs check   reads the private half from a pipe, and says whether src/release.ts pins it
 import { createPrivateKey, generateKeyPairSync } from "node:crypto";
 import { readFileSync } from "node:fs";
+import { isatty } from "node:tty";
 import { RELEASE_KEYS, fingerprint, releaseKeyOf, signRelease, verifyRelease } from "../src/release.ts";
 
 const said = (key) => `Public half:  ${releaseKeyOf(key)}\nFingerprint:  ${fingerprint(releaseKeyOf(key))}`;
@@ -19,10 +20,12 @@ if (mode === "make") {
   process.stdout.write(privateKey.export({ type: "pkcs8", format: "pem" }));
   console.error(said(privateKey));
 } else if (mode === "check") {
-  if (process.stdin.isTTY) stop("Pipe the private half in (docs/release-keys.md).");
+  // Never process.stdin: touching it makes the pipe non-blocking, and reading a key still on its way (op asks first) fails.
+  if (isatty(0)) stop("Pipe the private half in (docs/release-keys.md).");
+  const pem = readFileSync(0);
   let key;
   try {
-    key = createPrivateKey(readFileSync(0));
+    key = createPrivateKey(pem);
   } catch {
     stop("That isn't a private key.");
   }
