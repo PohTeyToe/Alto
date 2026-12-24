@@ -248,7 +248,7 @@ export function Layout() {
   }, []);
   return (
     <AddMenu value={add}>
-    <div data-deploy-check="shell" className={`shell fixed top-[var(--vv-top,0px)] left-0 right-0 h-[var(--vv-height,100dvh)] flex flex-col overflow-hidden bg-background [--header-h:calc(48px_+_var(--safe-top))] [--chrome-border:color-mix(in_srgb,var(--border)_60%,var(--bg))] [--chrome-inner-border:color-mix(in_srgb,var(--border)_50%,var(--bg))] [--chrome-shadow:0_1px_2px_rgb(0_0_0_/_0.04),0_8px_24px_rgb(0_0_0_/_0.06)] [--tab-surface:var(--bg)] [--bar-surface:var(--kit-surface)] [--bar-shadow:var(--kit-shadow-pill)] [--bar-icon:var(--kit-icon)] [--bar-hover:var(--kit-hover)] [--bar-press:var(--kit-press)] ${inApp ? " in-app" : ""}${sidebar.panel ? " chat-docked" : ""}`}>
+    <div data-deploy-check="shell" className={`shell fixed top-[var(--vv-top,0px)] left-0 right-0 h-[var(--vv-height,100dvh)] flex flex-col overflow-hidden bg-background [--header-h:calc(48px_+_var(--safe-top))] [--chrome-border:color-mix(in_srgb,var(--border)_60%,var(--bg))] [--chrome-inner-border:color-mix(in_srgb,var(--border)_50%,var(--bg))] [--chrome-shadow:0_1px_2px_rgb(0_0_0_/_0.04),0_8px_24px_rgb(0_0_0_/_0.06)] [--bar-surface:var(--kit-surface)] [--bar-shadow:var(--kit-shadow-pill)] [--bar-icon:var(--kit-icon)] [--bar-hover:var(--kit-hover)] [--bar-press:var(--kit-press)] ${inApp ? " in-app" : ""}${sidebar.panel ? " chat-docked" : ""}`}>
       {/* The shell in panels: the header and the page, beside them the sidebar, which is the chat, and before them the one that goes places (NavSidebar.tsx). */}
       <WithSidebar sidebar={sidebar}>
         <WithNavSidebar nav={nav} onHome={onHome}>
@@ -256,8 +256,7 @@ export function Layout() {
         {/* The header has no ground or line of its own: its bars float over the page, Home and then the open apps'
            tabs at its start, New app, the pinned agents, Search and the account at its end. Home and Developer scroll under them
            (.main's padding keeps their start clear), and an app's pane starts below (.app-host). The bars are 32px
-           with 8px around them; in an app on a desktop, the active tab is 42px and runs down into the app window's
-           frame. --header-h is the header's height, with the status bar's inset. On a phone its icons are flat, with no
+           with 8px around them. --header-h is the header's height, with the status bar's inset. On a phone its icons are flat, with no
            bar of their own: a page that scrolls under them fades out there (phoneGround), as its words ran through them. */}
         <header className={`header absolute top-0 left-0 right-0 z-10 h-[var(--header-h)] min-w-0 flex items-center gap-1.5 max-desk:gap-0.5 max-desk:[--bar-surface:transparent] max-desk:[--bar-shadow:none] pt-[var(--safe-top)] pr-[max(8px,var(--safe-right))] pb-0 pl-[max(8px,var(--safe-left))] pointer-events-none [&.header]:[&>*]:pointer-events-auto ${chat && !onHome && !inApp ? phoneGround : ""}`}>
           {/* Bars that float over the page: the sidebar's toggle, Back and Forward, Home and the open apps' tabs, then at the end Update (while a new version waits), Create (Home only), the agents pinned to the top bar (PinnedAgents), Search and the person, whose menu has Agents and Home's View and Help (HeaderMenus). While the sidebar is open it has its toggle, Back and Forward, Home, Create, Search and the person, and the header has the rest. A phone has fewer: no Back and Forward (its own back does that), and Home and the open apps under one button (PhoneTabs). */}
@@ -635,8 +634,7 @@ function AppTab({ id, active, reorder, onMenu }: { id: string; active: boolean; 
       {/* A draft's Save, at the tab's end as its agent is, and as level with its name. */}
       <SaveDraft id={id} file={file} name={name} className="absolute top-1 right-2.5 [.app-tab:has(.app-tab-agent)_&]:right-8" />
       {agent && (
-        // The tab's agent: its mark, at the tab's end, before where Close and the tools show (--agent-w moves them). On
-        // the shown tab in an app, level with its icon and name, above the 10px it runs down into the window.
+        // The tab's agent: its mark, at the tab's end, before where Close and the tools show (--agent-w moves them).
         <button
           type="button"
           className="app-tab-agent flex-none w-5 h-5 mr-0.5 p-0 inline-flex items-center justify-center border-none rounded-[50%] bg-transparent hover:bg-hover focus-visible:[outline:2px_solid_var(--ring)]"
