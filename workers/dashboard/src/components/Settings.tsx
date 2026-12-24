@@ -38,6 +38,7 @@ import {
   type SharedConnection,
 } from "../lib/connections-account";
 import { stopVoice } from "../lib/capabilities/voice";
+import { appByDid } from "../lib/agent-start";
 import { CHAT_ENTRY } from "../lib/public-apps";
 import { ROLES, canHoldRole, type RoleName, type RolesState } from "../lib/roles";
 import { loadRoles, onRolesChanged, setRoleHolder } from "../lib/roles-account";
@@ -507,16 +508,19 @@ function RolesSection() {
           const holder = state.holders[role];
           // Chat is the one that comes with Alto: not twice.
           const offered = apps.filter((a) => canHoldRole(role, a) && !(role === "assistant" && a.bundleId === CHAT_ENTRY?.id));
-          const shown = holder && !offered.some((a) => a.bundleId === holder) ? (apps.find((a) => a.bundleId === holder)?.name ?? "An app not installed here") : undefined;
+          // The account has the DID it was picked under; it may have moved since.
+          const held = holder && appByDid(apps, holder);
+          const value = held ? held.bundleId : (holder ?? "");
+          const shown = value && !offered.some((a) => a.bundleId === value) ? (held ? held.name : "An app not installed here") : undefined;
           return (
             <Fragment key={role}>
               <div className={settingsRow}>
                 <span>{ROLES[role].title}</span>
                 <Choice
                   label={ROLES[role].title}
-                  value={holder ?? ""}
+                  value={value}
                   disabled={!armed}
-                  choices={[{ value: "", label: role === "assistant" && CHAT_ENTRY ? `${CHAT_ENTRY.name} (comes with Alto)` : `${ROLES[role].builtIn} (built in)` }, ...offered.map((a) => ({ value: a.bundleId, label: a.name })), ...(shown ? [{ value: holder!, label: shown }] : [])]}
+                  choices={[{ value: "", label: role === "assistant" && CHAT_ENTRY ? `${CHAT_ENTRY.name} (comes with Alto)` : `${ROLES[role].builtIn} (built in)` }, ...offered.map((a) => ({ value: a.bundleId, label: a.name })), ...(shown ? [{ value, label: shown }] : [])]}
                   onPick={(to) => {
                     const app = role === "assistant" && offered.find((a) => a.bundleId === to);
                     if (app) setAsking(app);

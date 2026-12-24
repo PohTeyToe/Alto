@@ -216,7 +216,7 @@ async function removeAppTimed(request: Removal & Kept): Promise<void> {
   const marks: [EraseMark | "check" | "records", number][] = [["check", started]];
   const mark = (step: (typeof marks)[number][0]) => marks.push([step, performance.now()]);
   let failed = false;
-  const did = (await getApp(id))?.bundleId;
+  const was = await getApp(id);
   try {
     await removeAppWithFiles(id, async (app) => {
       // Kept before anything goes: whoever goes on with it, or says it failed, knows.
@@ -225,7 +225,7 @@ async function removeAppTimed(request: Removal & Kept): Promise<void> {
       mark("records");
     }, { install }, local, begun);
     // The account out of reach: it keeps the role, which reads as none where the app isn't.
-    if (did) void removedAssistant(did).catch(() => {});
+    if (was) void removedAssistant(was).catch(() => {});
   } catch (e) {
     if ((e as { code?: unknown } | null)?.code === "replaced") throw e;
     failed = true;

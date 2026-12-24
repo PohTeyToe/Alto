@@ -7,7 +7,7 @@ import { copyOf } from "../../app-moves";
 import { getApp, listApps, onAppsChanged, type AppSummary } from "./apps";
 import { catalogEntry, storeApp } from "./catalog";
 import { loadAccount, onAccount } from "./cloud";
-import { appDids } from "./agent-start";
+import { appByDid, appDids } from "./agent-start";
 import type { EmbeddedSelection } from "./embeds";
 import { ROLES, canHoldRole } from "./roles";
 import { CHAT_ENTRY } from "./public-apps";
@@ -47,7 +47,8 @@ const listeners = new Set<() => void>();
 /** Who it is now: undefined until the account and the apps say, null for Alto's own chat in the shell. */
 function who(): Assistant | null | undefined {
   if (holder === undefined || ((holder || CHAT_ENTRY) && !apps)) return undefined;
-  const picked = holder ? apps!.find((a) => a.bundleId === holder && canHoldRole("assistant", a)) : undefined;
+  // The account has the DID the app was picked under; it may have moved since.
+  const picked = holder ? appByDid(apps!.filter((a) => canHoldRole("assistant", a)), holder) : undefined;
   if (picked) return { did: picked.bundleId, app: picked, name: shownName(picked.name, picked.bundleId) };
   if (!CHAT_ENTRY) return null;
   const app = copyOf(apps!, CHAT_ENTRY.id);
@@ -143,9 +144,9 @@ export const askName = (assistant: Assistant | null | undefined) => `Ask ${picke
 /** Reads the role from the account again, as the panel opens: one taken away on another device is out. */
 export const recheckAssistant = () => void (current && readHolder(true));
 
-/** The app with this DID was removed here: were it the assistant they picked, none is again, on every device. */
-export async function removedAssistant(did: string): Promise<void> {
-  if (holder === did) await setRoleHolder("assistant", null);
+/** This app was removed here: were it the assistant they picked, under any DID it had, none is again, on every device. */
+export async function removedAssistant(app: Parameters<typeof appDids>[0]): Promise<void> {
+  if (holder && appDids(app).includes(holder)) await setRoleHolder("assistant", null);
 }
 
 // --- The glance: what the assistant sees of what the person has in front, while its panel is open. This is all of it.

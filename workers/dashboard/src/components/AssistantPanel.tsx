@@ -133,7 +133,7 @@ function LetInDraft({ id, name, app, did }: { id: string; name: string; app: str
         </button>
       }
     >
-      Let {app} read, change and delete all of {name}'s code
+      {app} can then change {name}'s code, and with it reach what {name} keeps. {name} asks you again for AI and anything else you allowed it.
     </Tooltip>
   );
 }

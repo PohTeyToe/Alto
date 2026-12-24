@@ -7,6 +7,7 @@ import { labelForId } from "./swbn/identity";
 import { innerBundle } from "./swbn/integrity";
 import { readWbn } from "./swbn/wbn";
 import { codeKey, DEV_ICON, newDevAppId, notify, store, type DevApp } from "./dev-store";
+import { endGrants } from "./permissions";
 import { forgetKept } from "./use-kept";
 import { platformFields } from "./swbn/platform-key.ts";
 
@@ -289,10 +290,19 @@ export async function writeFiles(id: string, files: Record<string, string | null
   notify({ id, kind: "file" });
 }
 
-/** Lets the app `did` read and change the dev app's files (alto.drafts). */
+/**
+ * Lets the app `did` read and change the dev app's files (alto.drafts). What the person allowed the draft was for the code
+ * it had, not for this app's: it ends first, and the draft, which starts again, asks for each with this app's name.
+ */
 export async function letIntoDraft(id: string, did: string): Promise<void> {
-  await change(id, (app) => void (app.letIn = [...new Set([...(app.letIn ?? []), did])]));
-  notify({ id, kind: "updated" });
+  const draft = await getDevApp(id);
+  if (!draft || draft.madeBy === did || draft.letIn?.includes(did)) return;
+  await endGrants(draft.signingKey);
+  await change(id, (app) => {
+    app.letIn = [...new Set([...(app.letIn ?? []), did])];
+    app.updatedAt = Date.now();
+  });
+  notify({ id, kind: "file" });
 }
 
 /** Makes an empty file, leaving one already at that path as it is. The dev app as it is now, to show. */
