@@ -6,6 +6,12 @@ Versions below 0.0.1 (0.0.50 and down) were published as `@assistant-ui/appos`, 
 0.0.1 still had `appos()`, `withAppOS` (with `AppOSPluginOptions` and `AppOSNextOptions`) and the `appos:` messages,
 `x-appos-*` headers and `/__appos/` paths; 0.0.2 renamed them.
 
+## 0.0.9
+
+- For every app, whatever version it is built with: a server's and a LiveWorker's requests no longer carry headers that
+  say who or where the caller is (`cf-*`, `x-forwarded-*`, `x-real-ip` and the like). A page's, an agent's or a webhook
+  sender's own headers, signatures among them, still arrive.
+
 ## 0.0.8
 
 - For every app, whatever version it is built with: when a server's or a LiveWorker's `fetch()` is redirected to another

@@ -22,13 +22,13 @@ import { RELAY_LIMITS } from "./relay-client";
 import { loggedAlarm } from "./alarm-error";
 import { randomId, timingSafeEqual } from "./b64";
 import { RelayQueue } from "./relay-queue.ts";
-import { isPlatformHeader } from "../dashboard/src/lib/cloud-headers";
+import { isPlatformHeader, isProxyHeader } from "../dashboard/src/lib/cloud-headers";
 import { readJson, readRequestCapped } from "./bodies";
 import { fail, json } from "./answers";
 
 
-/** Headers of the sender that reach the LiveWorker: its own, never credentials or anything the platform sets. */
-const DROPPED = /^(authorization|cookie|host|content-length|connection|cf-.*|x-forwarded-.*|x-real-ip)$/i;
+/** What of a sender's headers never reaches the LiveWorker, beside the platform's and a proxy's: credentials for this cloud, and what is about this connection. */
+const DROPPED = /^(authorization|cookie|host|content-length|connection)$/i;
 
 
 
@@ -121,7 +121,7 @@ export class HookRelay extends DurableObject {
     const n = rate?.minute === minute ? rate.n + 1 : 1;
     this.ctx.storage.kv.put("rate", { minute, n });
     if (n > RELAY_LIMITS.perMinute) return { status: 429, error: "rate-limited" };
-    if (!this.#queue.add(headers.filter(([k]) => !DROPPED.test(k) && !isPlatformHeader(k)), body)) return { status: 429, error: "backlog" };
+    if (!this.#queue.add(headers.filter(([k]) => !DROPPED.test(k) && !isPlatformHeader(k) && !isProxyHeader(k)), body)) return { status: 429, error: "backlog" };
     // Unpulled deliveries go after keepMs even if no sender comes again (alarm).
     await this.#arm();
     for (const wake of this.#waiters) wake();

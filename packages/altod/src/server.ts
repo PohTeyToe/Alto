@@ -38,7 +38,7 @@ import {
 } from "./kit.ts";
 import { createSessions } from "./session.ts";
 import { cors, createSignIn, readBytes, type Authorized } from "./signin.ts";
-import { ROLE_CAP_HEADER, roleCapOf } from "../../../workers/dashboard/src/lib/cloud-headers.ts";
+import { ROLE_CAP_HEADER, isProxyHeader, roleCapOf } from "../../../workers/dashboard/src/lib/cloud-headers.ts";
 import { releaseLabel } from "../../../workers/dashboard/src/lib/swbn/release.ts";
 import { checkPlace, fileMinute, holdFolder, openStore, storePath, type FileRow, type Store } from "./store.ts";
 import { createWakes, type NotWoken } from "./wakes.ts";
@@ -95,8 +95,6 @@ function isMcpPath(first: string): boolean {
     return false;
   }
 }
-/** What a proxy in front of altod says of who is calling: their address, login, name or photo. A list to drop, as an app's page may send any header of its own. */
-const FROM_PROXY = /^(forwarded|x-(original-)?forwarded-.*|x-real-ip|(true|x|x-cluster|fastly|fly)-client-ip|tailscale-.*|cf-.*|(x-)?remote-(user|name|email|groups)|x-(auth-request|authentik)-.*)$/;
 /** What a stream whose sign-in has ended fails with. */
 const SIGN_IN_ENDED = new Error("The sign-in this answer was streaming to has ended.");
 
@@ -428,7 +426,7 @@ async function startAltod(options: AltodOptions, startup: AsyncDisposableStack) 
     // a caller, and so is the agent.
     const headers = new Headers(request.headers);
     for (const k of ["authorization", "dpop", "cookie", "host", AGENT_HEADER]) headers.delete(k);
-    for (const k of Array.from(headers.keys())) if (k.startsWith("pinboard-") || k.startsWith("pinned-") || FROM_PROXY.test(k)) headers.delete(k);
+    for (const k of Array.from(headers.keys())) if (k.startsWith("pinboard-") || k.startsWith("pinned-") || isProxyHeader(k)) headers.delete(k);
     if (agent) headers.set(AGENT_HEADER, agent.agent);
     // The file's own path, as the shell sent it (already free of dot segments): never decoded and encoded again, which
     // would turn %252e%252e into a ".." the internal URL resolves. The URL it makes must stay inside this file.

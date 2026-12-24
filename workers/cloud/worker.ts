@@ -35,7 +35,7 @@ import type { EndedWhy } from "./agent-sessions";
 import { DurableObject, WorkerEntrypoint } from "cloudflare:workers";
 import { type Membership } from "./auth";
 import { fetchDidDocument, readCapped } from "../dashboard/src/lib/swbn/did-fetch";
-import { isPlatformHeader } from "../dashboard/src/lib/cloud-headers";
+import { isPlatformHeader, isProxyHeader } from "../dashboard/src/lib/cloud-headers";
 import { isStorePath } from "../dashboard/store";
 import { MANIFEST_MAX_BYTES, checkUpdateUrl, parseUpdateManifest, type UpdateEntry } from "../dashboard/src/lib/swbn/updates";
 import { BUNDLES_ORIGIN, BUNDLE_BY_HASH, bundleObject } from "../dashboard/src/lib/bundle-url";
@@ -1226,14 +1226,14 @@ export function safeDecode(s: string): string {
 }
 
 /**
- * A request's headers as app code may see them: no cookie, nothing the platform sets (x-alto-*), and no
- * Authorization unless `authorization` (the open web's own: a caller's credential for the app, not Alto's).
+ * A request's headers as app code may see them: no cookie, nothing the platform sets (x-alto-*), nothing Cloudflare adds
+ * about who is calling, such as their address, and no Authorization unless `authorization` (the open web's own: a caller's credential for the app, not Alto's).
  */
 export function appHeaders(from: Headers, keep: { authorization?: boolean } = {}): Headers {
   const headers = new Headers();
   for (const [k, v] of from) {
     const name = k.toLowerCase();
-    if (name === "cookie" || isPlatformHeader(name) || (name === "authorization" && !keep.authorization)) continue;
+    if (name === "cookie" || isPlatformHeader(name) || isProxyHeader(name) || (name === "authorization" && !keep.authorization)) continue;
     headers.set(k, v);
   }
   return headers;

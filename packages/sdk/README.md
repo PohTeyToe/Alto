@@ -156,6 +156,10 @@ file of a bundle, the server's code is public: secrets go in `alto secrets`,
 which its LiveWorkers get as `env` too (a Next app's `.env` files, else the
 app's `.env` or `--env <file>`).
 
+An app's server and LiveWorkers never get a visitor's address. They see the
+headers a page, an agent or a webhook's sender set, but none that says where the
+request came from (`cf-connecting-ip`, `x-forwarded-for` and the like).
+
 ## Running it in dev mode
 
 `alto dev <dir>` (the Alto CLI) builds the app, signs it with a dev key of its
