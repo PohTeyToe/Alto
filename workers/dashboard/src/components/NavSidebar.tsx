@@ -169,7 +169,7 @@ export function WithNavSidebar({ nav, onHome, children }: { nav: ReturnType<type
               if ((e.target as Element).closest(".sidebar-item > :is(a, button), .sidebar-foot button:not([aria-haspopup])")) setSheet(false);
             }}
           >
-            <Places onHome={onHome} sheet />
+            <Places onHome={onHome} sheet onPick={() => setSheet(false)} />
           </div>
         </PanelSheet>
       )}
@@ -183,7 +183,7 @@ export function WithNavSidebar({ nav, onHome, children }: { nav: ReturnType<type
  * Alto's menu. In a phone's `sheet`, whose header has the name and Search; signed out, Create and Log in are under the
  * person there, each as wide as the sheet, as the landing page's menu has them.
  */
-function Places({ onHome, sheet }: { onHome: boolean; sheet?: boolean }) {
+function Places({ onHome, sheet, onPick }: { onHome: boolean; sheet?: boolean; onPick?: () => void }) {
   const navigate = useNavigate();
   const { pathname } = useLocation();
   const add = useAddMenu();
@@ -239,7 +239,7 @@ function Places({ onHome, sheet }: { onHome: boolean; sheet?: boolean }) {
           <div className="flex items-center gap-1 [&>.sidebar-account]:flex-1 [&>.sidebar-account]:min-w-0">
             <Person onHome={onHome} />
             <Update />
-            <Install />
+            <Install onPick={onPick} />
           </div>
           {/* Signed out, in a phone's sheet: Create and Log in under them, each as wide as the sheet. */}
           {start && (
@@ -325,9 +325,9 @@ function Update() {
 /**
  * Install: Alto (Chromium's install dialog, or on an iPhone the hint that says how), where this browser can install it
  * and hasn't; and Agentbase for Mac, once a build is published, by the Agents page's way to get it. One of the two alone
- * is a plain button that does it; both are a menu over the button; neither, nothing.
+ * is a plain button that does it; both are a menu over the button; neither, nothing. `onPick`: a pick from the menu puts a phone's sheet away.
  */
-function Install() {
+function Install({ onPick }: { onPick?: () => void }) {
   const navigate = useNavigate();
   const install = useInstall();
   const build = useAgentbaseBuild();
@@ -346,7 +346,7 @@ function Install() {
       {open && !only && (
         <Menu label={label} anchor={button.current} side="top" align="end" onClose={() => setOpen(false)}>
           {actions.map((a) => (
-            <MenuItem key={a.label} media={a.media} onClick={a.run}>
+            <MenuItem key={a.label} media={a.media} onClick={() => (a.run(), onPick?.())}>
               {a.label}
             </MenuItem>
           ))}

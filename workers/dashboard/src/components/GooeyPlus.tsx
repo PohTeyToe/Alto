@@ -18,8 +18,8 @@ export interface GooeyAction {
 export function GooeyPlus({ actions, label, onOpen, toward = "left", className = "", open: held, onClose }: {
   /** Nearest the plus first. */
   actions: GooeyAction[];
-  /** Which way the actions run from the plus: left for one at the page's right, right for one at its left, down for one in the header. */
-  toward?: "left" | "right" | "down";
+  /** Which way the actions run from the plus: left for one at the page's right, down for one in the header. */
+  toward?: "left" | "down";
   /** The plus's accessible name. */
   label: string;
   /** The actions are on their way out: a menu one of them opened from the plus closes. */
@@ -60,18 +60,16 @@ export function GooeyPlus({ actions, label, onOpen, toward = "left", className =
   }, [held]);
 
   const nth = (i: number) => ({ "--i": i + 1 }) as CSSProperties;
-  // Names on the actions' side, where the page's edge is on the other; beside a column of them, toward the page.
+  // Beside a column of actions their names are toward the page.
   const column = toward === "down";
-  const side = toward === "down" ? "left" : toward;
   return (
     // The gooey plus: the design system's, with its sizes, times and curves. A plus whose actions split off it like
     // droplets, 46px apiece. The blobs are the ink, run together by the filter; the buttons over them carry the
-    // glyphs. Mirrored: the shell's plus is at the right of the page, so they run to the left. One at the page's left
-    // (toward="right"): its actions run to the right, as the design system's own do. One in the header
+    // glyphs. Mirrored: the shell's plus is at the right of the page, so they run to the left. One in the header
     // (toward="down"): its actions drop down under it, over the page, so none covers a bar beside it.
     <div
       ref={root}
-      className={`goo [--size:36px] [--step:-46px] relative flex-none w-[var(--size)] h-[var(--size)] [&_button]:absolute [&_button]:top-0 [&_button]:right-0 [&_button]:w-[var(--size)] [&_button]:h-[var(--size)] [&_button]:rounded-[50%] [&_button]:flex [&_button]:items-center [&_button]:justify-center [&_button]:p-0 [&_button]:border-0 [&_button]:[background:none] [&_button]:text-[var(--goo-glyph,var(--bg))] [&_button]:font-normal [&_button:focus-visible]:[outline:2px_solid_var(--ring)] [&_button:focus-visible]:outline-offset-2 motion-reduce:[&_svg]:[transition:none]! data-[toward=right]:[--step:46px] [&[data-toward='right']_:is(.goo-blob,_button)]:left-0 [&[data-toward='right']_:is(.goo-blob,_button)]:right-auto data-[toward=down]:[--step:46px] [&[data-toward='down'][data-open]_:is(.goo-blob:not(.goo-blob-main),_.goo-action)]:[transform:translateY(calc(var(--i)_*_var(--step)))] ${className}`.trim()}
+      className={`goo [--size:36px] [--step:-46px] relative flex-none w-[var(--size)] h-[var(--size)] [&_button]:absolute [&_button]:top-0 [&_button]:right-0 [&_button]:w-[var(--size)] [&_button]:h-[var(--size)] [&_button]:rounded-[50%] [&_button]:flex [&_button]:items-center [&_button]:justify-center [&_button]:p-0 [&_button]:border-0 [&_button]:[background:none] [&_button]:text-[var(--goo-glyph,var(--bg))] [&_button]:font-normal [&_button:focus-visible]:[outline:2px_solid_var(--ring)] [&_button:focus-visible]:outline-offset-2 motion-reduce:[&_svg]:[transition:none]! data-[toward=down]:[--step:46px] [&[data-toward='down'][data-open]_:is(.goo-blob:not(.goo-blob-main),_.goo-action)]:[transform:translateY(calc(var(--i)_*_var(--step)))] ${className}`.trim()}
       // With no plus to name them, the actions are a group by that name.
       role={held === undefined ? undefined : "group"}
       aria-label={held === undefined ? undefined : label}
@@ -89,7 +87,7 @@ export function GooeyPlus({ actions, label, onOpen, toward = "left", className =
           </filter>
         </defs>
       </svg>
-      <div className="goo-blobs absolute top-0 right-0 w-[calc(var(--size)_-_var(--n)_*_var(--step))] h-[var(--size)] pointer-events-none [filter:url(#goo-filter)] [.goo[data-toward='right']_&]:left-0 [.goo[data-toward='right']_&]:right-auto [.goo[data-toward='right']_&]:w-[calc(var(--size)_+_var(--n)_*_var(--step))] [.goo[data-toward='down']_&]:w-[var(--size)] [.goo[data-toward='down']_&]:h-[calc(var(--size)_+_var(--n)_*_var(--step))]" aria-hidden>
+      <div className="goo-blobs absolute top-0 right-0 w-[calc(var(--size)_-_var(--n)_*_var(--step))] h-[var(--size)] pointer-events-none [filter:url(#goo-filter)] [.goo[data-toward='down']_&]:w-[var(--size)] [.goo[data-toward='down']_&]:h-[calc(var(--size)_+_var(--n)_*_var(--step))]" aria-hidden>
         {actions.map((a, i) => (
           <span key={a.label} className="goo-blob absolute top-0 right-0 w-[var(--size)] h-[var(--size)] rounded-[50%] bg-[var(--goo-ink,var(--solid))] [transform:scale(0.7)] [transition:transform_400ms_cubic-bezier(0.22,1,0.36,1)] [transition-delay:calc((var(--n)_-_var(--i))_*_40ms)] [.goo[data-open]_&:not(.goo-blob-main)]:[transform:translateX(calc(var(--i)_*_var(--step)))] [.goo[data-open]_&:not(.goo-blob-main)]:[transition-timing-function:cubic-bezier(0.34,1.36,0.64,1)] [.goo[data-open]_&:not(.goo-blob-main)]:[transition-delay:calc((var(--i)_-_1)_*_40ms)] motion-reduce:[transition:none]!" style={nth(i)} />
         ))}
@@ -97,7 +95,7 @@ export function GooeyPlus({ actions, label, onOpen, toward = "left", className =
       </div>
       {held === undefined && (
         <Tooltip
-          side={side}
+          side="left"
           trigger={
             <button ref={plus} type="button" className="goo-toggle z-1 [&>svg]:[transition:transform_250ms_cubic-bezier(0.22,1,0.36,1)] [.goo[data-open]_&>svg]:[transform:rotate(45deg)]" aria-expanded={open} aria-label={label} onClick={() => (open || onOpen?.(), setOpen(!open))}>
               <Icon name="add-01" size={18} />
@@ -110,7 +108,7 @@ export function GooeyPlus({ actions, label, onOpen, toward = "left", className =
       {actions.map((a, i) => (
         <Tooltip
           key={a.label}
-          side={column ? side : undefined}
+          side={column ? "left" : undefined}
           trigger={
             <button
               type="button"
