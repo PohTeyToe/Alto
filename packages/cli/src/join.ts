@@ -1,4 +1,4 @@
-// A copy of assistant-ui/board packages/cli/src/join.ts at 641471384cc390b46cae493257918d7d2aeb584e: change it there, then pnpm -C packages/cli sync:board.
+// A copy of assistant-ui/board packages/cli/src/join.ts at 10e026ec9bf1b507967eca8213aac2946c161ab6: change it there, then pnpm -C packages/cli sync:board.
 /**
  * A session with the board plugin is dormant until it joins (AUI-489; Simon: "install the plugin but have sessions be
  * dormant unless some sort of activation command runs"). With the plugin on for every session (scripts/install.sh turns
@@ -39,7 +39,7 @@ import { existsSync, readFileSync, readdirSync, rmSync, statSync } from "node:fs
 import { join } from "node:path";
 import { configDir, readJson, sessionState, writeJson } from "./config.ts";
 import { skillOf } from "./connect.ts";
-import { alto, edition } from "./edition.ts";
+import { alto, cmd, edition } from "./edition.ts";
 import { ancestors } from "./proc.ts";
 
 /** Named agents by working directory: a new session started there attaches as that agent. */
@@ -108,6 +108,22 @@ export function cliOf(env: NodeJS.ProcessEnv, cwd: string): "alto" | "board" | "
   if (forAlto) return "alto";
   return agent || env.BOARD_JOIN === "on" || (env.BOARD_LAUNCH && env.ALTO_LAUNCH !== "1") || namedFor(cwd) ? "board" : undefined;
 }
+/** What a runner says to start a named agent's session on the Alto CLI (cliOf): `whose` names them, so a runner can check that this CLI takes what it sends. */
+export const HANDSHAKE = ["ALTO_AGENT", "BOARD_AGENT_RUNNER"] as const;
+
+/**
+ * Why this session can't be the agent its environment names, or undefined when it can. Asked wherever a session becomes
+ * the agent or speaks for its presence: a registration (hooks.ts register, `connect`, `agent register`), its beats and
+ * goodbyes, its name, and its place on the lanes (`stream`, `events`, the channel, the MCP server). Writing for the agent
+ * (a reply, a note, a step) isn't being it: its shell, its sub-agents and its builders do that.
+ */
+export function notTheAgent(env: NodeJS.ProcessEnv = process.env, cwd = process.cwd()): string | undefined {
+  const cli = cliOf(env, cwd);
+  if (cli === "neither") return `This session isn't ${env.BOARD_AGENT}'s own: it was started inside it, or without its runner, so it can't join the boards, hear them or say goodbye as ${env.BOARD_AGENT}. It can still write for it (${cmd("reply")}, ${cmd("note")}, ${cmd("step")}).`;
+  if (cli === "alto" && !alto()) return `The Alto CLI runs ${env.BOARD_AGENT}'s session: use alto board there.`;
+  return undefined;
+}
+
 /** Whether this CLI leaves the session alone: the other's, or neither's. */
 const notMine = (env: NodeJS.ProcessEnv, cwd: string): boolean => {
   const cli = cliOf(env, cwd);

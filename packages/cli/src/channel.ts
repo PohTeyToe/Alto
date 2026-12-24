@@ -1,4 +1,4 @@
-// A copy of assistant-ui/board packages/cli/src/channel.ts at 641471384cc390b46cae493257918d7d2aeb584e: change it there, then pnpm -C packages/cli sync:board.
+// A copy of assistant-ui/board packages/cli/src/channel.ts at 10e026ec9bf1b507967eca8213aac2946c161ab6: change it there, then pnpm -C packages/cli sync:board.
 /**
  * `board channel` (AUI-455, a trial): the board's events pushed into a Claude Code session through Claude Code's
  * channels (a research preview: https://code.claude.com/docs/en/channels-reference). A stdio MCP server that declares
@@ -30,6 +30,7 @@ import { attached, boardFor, type Attached } from "./boards.ts";
 import type { Identity } from "./client.ts";
 import { sessionState } from "./config.ts";
 import { envSession, identityOf } from "./identity.ts";
+import { notTheAgent } from "./join.ts";
 import { inboxClient, personalInbox } from "./inbox.ts";
 import type { Message } from "./protocol.ts";
 import { stream, type Lanes } from "./stream.ts";
@@ -101,6 +102,7 @@ export function channelMessage(brief: Brief & { session?: string; followsUp?: { 
  * rather than read as the session's id before the hook says it is a named agent.
  */
 export function channelIdentity(env: NodeJS.ProcessEnv = process.env): Identity | undefined {
+  if (notTheAgent(env)) return undefined;
   const session = envSession(env);
   if (!env.BOARD_AGENT && !(session && sessionState(session))) return undefined;
   return identityOf(session, env);
