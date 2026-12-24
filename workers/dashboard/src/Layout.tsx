@@ -73,7 +73,8 @@ export function Layout() {
   const location = useLocation();
   const navigate = useNavigate();
   const inApp = Boolean(activeAppId(location.pathname));
-  // An open app or a draft's workspace (pages/DevWorkspace.tsx) fills what is under the header: a line parts them.
+  // An open app, a draft's workspace (pages/DevWorkspace.tsx) or one alto dev runs fills what is under the header, to the
+  // edges: a line parts them, and the page itself never scrolls, so it keeps no room for a scrollbar.
   const filled = inApp || /^\/dev\/[^/]/.test(location.pathname);
   // Home is the page, or behind Settings at one of its addresses: its wallpaper is behind the header and the page.
   const onHome = location.pathname.replace(/\/+$/, "") === "" || paneAt(location.pathname) !== undefined;
@@ -296,7 +297,7 @@ export function Layout() {
            anywhere. .main doesn't bounce under Home either, so only the pull moves it. Only on Home (.home-dashboard,
            pages/Dashboard.tsx), not every .home: an agent's session (pages/Agents.tsx) is a .home too, and a pull
            there is its own. */}
-        <main className={`main [&:has(.home-dashboard)]:[overscroll-behavior-y:none] relative flex-1 min-h-0 flex overflow-x-hidden overflow-y-auto [scrollbar-gutter:stable] [overscroll-behavior:contain] [-webkit-overflow-scrolling:touch] pt-[var(--header-h)] pr-[var(--safe-right)] pb-[var(--safe-bottom)] pl-[var(--safe-left)] ${inApp ? " in-app [&.in-app]:overflow-hidden [&.in-app]:[scrollbar-gutter:auto]" : ""}`}>
+        <main className={`main [&:has(.home-dashboard)]:[overscroll-behavior-y:none] relative flex-1 min-h-0 flex overflow-x-hidden overflow-y-auto [scrollbar-gutter:stable] [overscroll-behavior:contain] [-webkit-overflow-scrolling:touch] pt-[var(--header-h)] pr-[var(--safe-right)] pb-[var(--safe-bottom)] pl-[var(--safe-left)] ${filled ? " filled [&.filled]:overflow-hidden [&.filled]:[scrollbar-gutter:auto]" : ""}`}>
           {/* A page that fails (a lazy page whose download failed) stops alone: the open apps beside it stay. Going elsewhere clears it. */}
           <ErrorBoundary
             resetOn={location.pathname}
