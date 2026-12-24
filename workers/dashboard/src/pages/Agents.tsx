@@ -118,34 +118,28 @@ const SESSION_TABS = [
   { value: "files", label: "Open files" },
 ] as const;
 
-/** The person's Agentbase hosts, read again every HOSTS_MS; undefined until the first answer. */
-const HOSTS_MS = 10_000;
-function useAgentbaseHosts(): [AgentbaseHostView[] | undefined, () => void] {
-  const [hosts, setHosts] = useState<AgentbaseHostView[]>();
-  const [tick, setTick] = useState(0);
-  useEffect(() => {
-    let dead = false;
-    const load = () => void listHosts().then((h) => !dead && setHosts(h), () => !dead && setHosts((h) => h ?? []));
-    load();
-    const t = setInterval(load, HOSTS_MS);
-    return () => ((dead = true), clearInterval(t));
-  }, [tick]);
-  return [hosts, () => setTick((t) => t + 1)];
-}
+/** How often the hosts and sessions are read again. */
+const READ_MS = 10_000;
 
-/** The person's live sessions, read again every SESSIONS_MS; undefined until the first answer. */
-const SESSIONS_MS = 15_000;
-function useLiveSessions(onError: (message: string) => void): AgentSessionView[] | undefined {
-  const [sessions, setSessions] = useState<AgentSessionView[]>();
+/** What `read` answers, read again every READ_MS. A read that fails leaves the last answer (undefined before the first) and says why in `error`. */
+function useRead<T>(read: () => Promise<T>): { now?: T; error?: string } {
+  const [state, setState] = useState<{ now?: T; error?: string }>({});
   useEffect(() => {
     let dead = false;
-    const load = () => void listSessions(undefined).then((all) => !dead && setSessions(all), (e: Error) => !dead && onError(e.message));
+    const load = () => void read().then((now) => !dead && setState({ now }), (e: Error) => !dead && setState((was) => ({ ...was, error: e.message })));
     load();
-    const t = setInterval(load, SESSIONS_MS);
+    const t = setInterval(load, READ_MS);
     return () => ((dead = true), clearInterval(t));
   }, []);
-  return sessions;
+  return state;
 }
+
+/** The person's Agentbase hosts and their live sessions, read together: which sessions run on no host is known only from both. */
+const useHostsAndSessions = () =>
+  useRead(async () => {
+    const [hosts, sessions] = await Promise.all([listHosts(), listSessions(undefined)]);
+    return { hosts, sessions };
+  });
 
 /** Where each session on a host runs, by the session's id. */
 const placements = (hosts: AgentbaseHostView[] | undefined) => new Map((hosts ?? []).flatMap((h) => h.sessions.map((s) => [s.id, { host: h, session: s }] as const)));
@@ -227,11 +221,10 @@ function GetAgentbase() {
  * its sessions. Under them, the live sessions on no host: put back from Trash, or made for an agent that connects by itself.
  */
 function HostList() {
-  const [hosts] = useAgentbaseHosts();
-  const [error, setError] = useState<string>();
-  const sessions = useLiveSessions(setError);
+  const { now, error } = useHostsAndSessions();
+  const hosts = now?.hosts;
   const placed = placements(hosts);
-  const loose = hosts && sessions ? sessions.filter((v) => !placed.has(v.id)) : [];
+  const loose = now ? now.sessions.filter((v) => !placed.has(v.id)) : [];
   // How to get Agentbase, under the hosts: asked for here, or by the sidebar's Install (NavSidebar.tsx Install).
   const [asked, setAdding] = useState(false);
   const adding = asked || (useLocation().state as { get?: boolean } | null)?.get === true;
@@ -302,12 +295,13 @@ function HostList() {
  * session on no host is on the Agents page (HostList).
  */
 function HostPage({ id }: { id: string }) {
-  const [hosts] = useAgentbaseHosts();
-  const [error, setError] = useState<string>();
-  const sessions = useLiveSessions(setError);
+  const { now, error: unread } = useHostsAndSessions();
+  const { hosts, sessions } = now ?? {};
+  const [failed, setError] = useState<string>();
+  const error = failed ?? unread;
   const navigate = useNavigate();
   const h = hosts?.find((x) => x.id === id);
-  if (!hosts) return <AgentsHead />;
+  if (!hosts) return <AgentsHead>{error ? <p className={agentsError} role="alert">{error}</p> : null}</AgentsHead>;
   if (!h) return <AgentsHead><p className={agentsPageEmpty}>No such host. It may have been removed.</p></AgentsHead>;
   const claude = h.hello?.providers?.find((p) => p.kind === "claude");
   // Its sessions that run, as the cloud lists them.
@@ -421,7 +415,7 @@ function SessionPage({ id, where }: { id: string; where: Where }) {
     void f().then(show, (e: Error) => setFileError(e.message));
   };
   const navigate = useNavigate();
-  const [agentbase] = useAgentbaseHosts();
+  const { now: agentbase } = useRead(listHosts);
   const onHost = where ? undefined : placements(agentbase).get(id);
   useEffect(() => {
     let dead = false;
