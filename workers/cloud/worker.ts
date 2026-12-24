@@ -625,9 +625,8 @@ export class Drive extends DurableObject<Env> {
     return this.#tree.list();
   }
   /** A file they just made: named after its app (or what its maker asked for), the first free name at the top, or an unsaved draft. */
-  add(app: string, id: string, base: string, folder: string = ROOT, opts?: { draft?: boolean }): DriveFile & { added: boolean } {
-    const added = !this.#tree.get(app, id);
-    return { ...this.#tree.add(app, id, base, Date.now(), folder, opts), added };
+  add(app: string, id: string, base: string, folder: string = ROOT, opts?: { draft?: boolean }): DriveFile {
+    return this.#tree.add(app, id, base, Date.now(), folder, opts);
   }
   /** Files' names and paths (folders' names, then the file's), for someone they're shared with. */
   names(ids: { app: string; id: string }[]): ((DriveFile & { path?: string[] }) | null)[] {

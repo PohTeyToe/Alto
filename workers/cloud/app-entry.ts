@@ -279,8 +279,6 @@ export class AppEntry extends WorkerEntrypoint<Env> {
       return json({ allowed: true });
     }
     let instance: InstanceTarget;
-    /** This create made the file's Drive entry, so it may take it away again (unmake): never one that was there. */
-    let added = false;
     if (target.kind === "create") {
       // A new LiveWorker in the cloud with a fresh key, owned by the caller.
       if (request.method !== "POST") return fail("method", "POST.", 405);
@@ -311,7 +309,7 @@ export class AppEntry extends WorkerEntrypoint<Env> {
       const id = liveWorkerId({ host: "cloud", name: instance.className, key: instance.name });
       const draft = url.searchParams.has("draft") && !url.searchParams.has("home");
       try {
-        ({ added } = await this.ctx.exports.Drive.getByName(claims.sub).add(app, id, baseName(url.searchParams.get("name"), instance.className), url.searchParams.get("folder") ?? ROOT, draft ? { draft: true } : undefined));
+        await this.ctx.exports.Drive.getByName(claims.sub).add(app, id, baseName(url.searchParams.get("name"), instance.className), url.searchParams.get("folder") ?? ROOT, draft ? { draft: true } : undefined);
       } catch {
         log("drive-add-failed", { app: claims.aud });
         return fail("drive-unavailable", "Couldn't make the file. Try again.", 503);
@@ -336,11 +334,11 @@ export class AppEntry extends WorkerEntrypoint<Env> {
     // Nothing the frame sent about identity reaches the app.
     const headers = forwardedHeaders(request);
     headers.set("x-alto-call", JSON.stringify(call));
-    // No file after all (the runner wrote no room): its Drive entry goes, so the name is free again.
+    // No file after all: its Drive entry goes, so the name is free again. A file in Trash is one, and keeps its entry; so
+    // does one whose store can't say.
     const unmake = async () => {
-      if (!added) return;
-      const made: Role | null = await appStore(this.ctx.exports, app).roleOf(instance.className, instance.name, claims.sub).catch(() => "owner" as const);
-      if (made) return;
+      if (target.kind !== "create") return;
+      if (await appStore(this.ctx.exports, app).hasFile(instance.className, instance.name).catch(() => true)) return;
       await this.ctx.exports.Drive.getByName(claims.sub)
         .forget(app, liveWorkerId({ host: "cloud", name: instance.className, key: instance.name }))
         .catch(() => log("drive-forget-failed", { app: claims.aud }));
