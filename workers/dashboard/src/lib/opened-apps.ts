@@ -10,8 +10,9 @@ export type Opened = { first: number; last: number };
 const listeners = new Set<() => void>();
 let opened: Readonly<Record<string, Opened>> | undefined;
 
-function read(): Readonly<Record<string, Opened>> {
-  if (opened) return opened;
+/** `again`: before a change, as another window may have made one since (heard only while Recents shows here). */
+function read(again = false): Readonly<Record<string, Opened>> {
+  if (opened && !again) return opened;
   try {
     const kept: unknown = JSON.parse(localStorage.getItem(KEY) ?? "{}");
     opened =
@@ -24,7 +25,8 @@ function read(): Readonly<Record<string, Opened>> {
           )
         : {};
   } catch {
-    opened = {};
+    // Storage blocked: what this page has.
+    opened ??= {};
   }
   return opened;
 }
@@ -45,12 +47,13 @@ function subscribe(fn: () => void): () => void {
 }
 
 /** When each app was first and last opened, by its id. */
-export const useOpenedApps = (): Readonly<Record<string, Opened>> => useSyncExternalStore(subscribe, read);
+export const useOpenedApps = (): Readonly<Record<string, Opened>> => useSyncExternalStore(subscribe, () => read());
 
 /** The app was opened now. */
 export function noteAppOpened(appId: string) {
   const now = Date.now();
-  opened = { ...read(), [appId]: { first: read()[appId]?.first ?? now, last: now } };
+  const all = read(true);
+  opened = { ...all, [appId]: { first: all[appId]?.first ?? now, last: now } };
   try {
     localStorage.setItem(KEY, JSON.stringify(opened));
   } catch {
