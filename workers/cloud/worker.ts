@@ -67,6 +67,7 @@ import { HandleError } from "../dashboard/src/lib/handles";
 import { importUrlKey } from "./signed-url";
 import { cleanImage, generatePlatformKey, importSigningKey, importVerifyingKey, type SigningKey, type VerifyingKey } from "./token";
 import { fail } from "./answers";
+import { FILE_STORAGE_BYTES } from "./runtime";
 import type { By } from "./decided";
 import { MAX_DEVICES, decidePush, pushGone, pushPayload, sendPush, vapidErrorCode, vapidKey, type PushDevice, type PushPolicy } from "./push";
 
@@ -170,12 +171,12 @@ export const LIMITS = {
   /** Apps ShellEntry GET /actors lists one user's LiveWorkers of (the most recent). */
   appsPerUser: 200,
   /** A facet's SQLite; above it, writes that grow it are refused (runtime.ts sealCtx). */
-  storageBytes: 256 * 1024 * 1024,
+  storageBytes: FILE_STORAGE_BYTES,
   /**
    * The same while an update runs (a new build's constructor and onUpgrade): room for a full file to copy itself, and
    * storageBytes more. A file an earlier update left bigger has updateSpareBytes above its size (AppRunner #updateRoom).
    */
-  updateBytes: 3 * 256 * 1024 * 1024,
+  updateBytes: 3 * FILE_STORAGE_BYTES,
   updateSpareBytes: 64 * 1024 * 1024,
   /** Per invocation of app code. */
   cpuMs: 5000,

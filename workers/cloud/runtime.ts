@@ -1644,6 +1644,9 @@ for (let i = 0; i < ON.length; i++) {
 }
 `;
 
+/** A file's own SQLite: past it, writes that grow it are refused (sealCtx). One number for the cloud and altod's default. */
+export const FILE_STORAGE_BYTES = 256 * 1024 * 1024;
+
 /**
  * Source of alto-fetch.js, which runs before the app's code: its fetch() names the origin it was called for on a request
  * with a cookie or a key, so the host can take those off once a redirect leaves that origin (egress.ts withoutKeys).

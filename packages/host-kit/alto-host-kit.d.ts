@@ -115,6 +115,8 @@ export declare function releaseLess(a: Release | undefined, b: Release | undefin
 
 // --- The actor wrapper (workers/cloud/runtime.ts)
 export declare const RESERVED_METHODS: string[];
+/** What a file's own SQLite may hold in Alto's cloud, in bytes: a `storageBytes` to take. */
+export declare const FILE_STORAGE_BYTES: number;
 /**
  * "alto.js" (the wrapper, exporting each class, and the main module), "alto-prims.js" (the built-ins it imports) and
  * "app.js" (the app's module): load every module it returns. `storageBytes`: the storage limit, past which a write
