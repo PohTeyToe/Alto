@@ -1,34 +1,38 @@
-// The Mac app that runs a person's agents, as worker.ts macDownload hands it out: Alto, once a build of it is there that
-// Apple has notarized, and until then the last build of Agentbase, whose place it takes. Each has a zip that is always
-// the newest build's, and a manifest.
+// Alto for Mac, which runs a person's agents on it, as worker.ts macDownload hands it out: there once a build of it is
+// that Apple has notarized. Until then it is coming soon, and nothing else is offered in its place.
 import { useEffect, useState } from "react";
+import { altoDesktop } from "./alto-desktop";
 
 export interface MacApp {
-  name: "Alto" | "Agentbase";
-  /** Its download. */
+  /** Its download: always the newest build's. */
   zip: string;
   size: number;
-  /** Apple has checked it: macOS opens it without the Open Anyway step. */
-  notarized: boolean;
 }
 
-const read = async (name: MacApp["name"], at: string): Promise<MacApp | null> => {
-  const res = await fetch(`${at}.json`, { cache: "no-store" });
+const AT = "/desktop/Alto-mac";
+const read = async (): Promise<MacApp | null> => {
+  const res = await fetch(`${AT}.json`, { cache: "no-store" });
   const m = res.ok ? ((await res.json()) as { size?: unknown; notarized?: unknown } | null) : null;
-  return m && typeof m.size === "number" ? { name, zip: `${at}.zip`, size: m.size, notarized: m.notarized === true } : null;
+  return m?.notarized === true && typeof m.size === "number" ? { zip: `${AT}.zip`, size: m.size } : null;
 };
-const newest = async () => {
-  const alto = await read("Alto", "/desktop/Alto-mac").catch(() => null);
-  return alto?.notarized ? alto : read("Agentbase", "/agentbase/Agentbase-mac").catch(() => null);
-};
+/** Read once a page: more than one place asks. */
+let reading: Promise<MacApp | null> | undefined;
 
-/** The one people get now: undefined while it's read, null when there is none. */
+/** The download people get now: undefined while it's read, null while there is none. */
 export function useMacApp(): MacApp | null | undefined {
   const [app, setApp] = useState<MacApp | null>();
   useEffect(() => {
     let dead = false;
-    void newest().then((a) => !dead && setApp(a));
+    void (reading ??= read().catch(() => null)).then((a) => !dead && setApp(a));
     return () => void (dead = true);
   }, []);
   return app;
+}
+
+export const COMING_SOON = "Alto for Mac is coming soon";
+/** What someone with no computer to run agents on can do about it; undefined while it's read. */
+export function useSetUpWords(): string | undefined {
+  const app = useMacApp();
+  if (altoDesktop()) return "Set up this Mac on the Agents page";
+  return app === undefined ? undefined : app ? "Set up a Mac on the Agents page" : COMING_SOON;
 }

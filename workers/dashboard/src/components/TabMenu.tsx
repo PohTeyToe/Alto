@@ -2,7 +2,7 @@
 // (Layout.tsx PhoneTabs) has the same agent rows for the tab shown.
 import { Menu, MenuItem, MenuSeparator, MenuSub } from "./Menu";
 import { AgentDots } from "./AgentDots";
-import { altoDesktop } from "../lib/alto-desktop";
+import { useSetUpWords } from "../lib/mac-app";
 import { addToSession, removeFromSession, startWithFile, type FileAgents, type TabFile } from "../lib/file-agents";
 import type { AppSummary } from "../lib/apps";
 import { addBrought, broughtFrom } from "../lib/brought";
@@ -23,6 +23,7 @@ const run = (work: Promise<unknown>, what: string) => void work.catch((e: unknow
  */
 export function AgentItems({ file, agents, name }: { file: TabFile; agents: FileAgents; name: string }) {
   const { attached, others, hosts } = agents;
+  const setUp = useSetUpWords();
   return (
     <>
       <MenuSub label="Add agent" icon="robot-01">
@@ -38,7 +39,7 @@ export function AgentItems({ file, agents, name }: { file: TabFile; agents: File
           </MenuItem>
         ))}
         {!others.length && !hosts.length && (
-          <MenuItem disabled description={`Set up ${altoDesktop() ? "this Mac" : "a Mac"} on the Agents page`}>
+          <MenuItem disabled description={setUp}>
             No sessions or computers online
           </MenuItem>
         )}

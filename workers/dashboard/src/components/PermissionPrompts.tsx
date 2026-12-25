@@ -32,7 +32,7 @@ import { answerConnectPrompt, type ConnectPrompt } from "../lib/dbat";
 import type { DevicePush } from "../lib/push";
 import { errorLine, noticeLine } from "./looks";
 import { answerAgentAttachPrompt, answerAgentStartPrompt, lastPick, type AgentAttachPrompt, type AgentStartPrompt } from "../lib/agent-start";
-import { altoDesktop } from "../lib/alto-desktop";
+import { useSetUpWords } from "../lib/mac-app";
 import { appOn, appsOn, cantStart, PROVIDER_NAMES } from "../../../cloud/agent-sessions";
 import { listHosts, newFolderIn, type AgentbaseHostView } from "../lib/agent-sessions";
 
@@ -741,6 +741,7 @@ function AgentStartDialog({ prompt }: { prompt: AgentStartPrompt }) {
     answered.current = true;
     answerAgentStartPrompt(id, session);
   };
+  const setUp = useSetUpWords();
   const online = hosts?.filter((h) => h.online) ?? [];
   const picked = online.find((h) => h.id === host);
   /** An older one would start the agent on another model than this sheet says: it gets none, and the sheet says so. */
@@ -774,7 +775,7 @@ function AgentStartDialog({ prompt }: { prompt: AgentStartPrompt }) {
           <blockquote className={installAddress}>{prompt.brief}</blockquote>
         </>
       )}
-      {hosts && !hosts.length && <p className={noticeLine}>No computers yet. Set up {altoDesktop() ? "this Mac" : "a Mac"} on the Agents page, then try again.</p>}
+      {hosts && !hosts.length && <p className={noticeLine}>No computers yet. {setUp && `${setUp}.`}</p>}
       {hosts && hosts.length > 0 && !online.length && <p className={noticeLine}>None of your computers is online. Open {appsOn(...hosts)} on one, then try again.</p>}
       {online.length > 0 && (
         <form

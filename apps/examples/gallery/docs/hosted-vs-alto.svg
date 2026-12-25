@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 400" role="img" aria-labelledby="hva-title hva-desc">
   <title id="hva-title">Hosted web apps compared with Alto</title>
-  <desc id="hva-desc">On the left, each vendor runs its app, its login and billing, your data and its AI keys. On the right, apps are signed files; the Alto shell runs each in its own sandbox and provides AI, voice, permissions and spend limits; your files live as LiveWorkers on a host you pick, and your agents reach them through MCP, from Alto's app on your Mac or any MCP client.</desc>
+  <desc id="hva-desc">On the left, each vendor runs its app, its login and billing, your data and its AI keys. On the right, apps are signed files; the Alto shell runs each in its own sandbox and provides AI, voice, permissions and spend limits; your files live as LiveWorkers on a host you pick, and your agents reach them through MCP, from your Mac or any MCP client.</desc>
   <style>
     .t { fill: var(--fg, #1c1c1e); font: 600 15px system-ui, sans-serif; }
     .l { fill: var(--fg, #1c1c1e); font: 13px system-ui, sans-serif; }

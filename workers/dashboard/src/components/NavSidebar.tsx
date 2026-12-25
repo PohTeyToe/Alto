@@ -335,7 +335,7 @@ function Update() {
 
 /**
  * Install: Alto (Chromium's install dialog, or on an iPhone the hint that says how), where this browser can install it
- * and hasn't; and the Mac app that runs agents, once a build is published (lib/mac-app.ts), by the Agents page's way to get it, but not in Alto Desktop itself. One of the two alone
+ * and hasn't; and Alto for Mac, once a build is out (lib/mac-app.ts), by the Agents page's way to get it, but not in Alto Desktop itself. One of the two alone
  * is a plain button that does it; both are a menu over the button; neither, nothing. `onPick`: a pick from the menu puts a phone's sheet away.
  */
 function Install({ onPick }: { onPick?: () => void }) {
@@ -346,7 +346,7 @@ function Install({ onPick }: { onPick?: () => void }) {
   const [open, setOpen] = useState(false);
   const actions = [
     install && { label: `Install ${PRODUCT_NAME}`, media: <AltoFace size={16} />, run: install },
-    mac && !altoDesktop() && { label: `Get ${mac.name} for Mac`, media: <Icon name="robot-01" />, run: () => void navigate("/agents", { state: { get: true } }) },
+    mac && !altoDesktop() && { label: "Get Alto for Mac", media: <Icon name="robot-01" />, run: () => void navigate("/agents", { state: { get: true } }) },
   ].filter((a) => !!a);
   if (!actions.length) return null;
   const only = actions.length === 1 ? actions[0]! : undefined;
