@@ -552,6 +552,20 @@ function HostPage({ id }: { id: string }) {
   );
 }
 
+/** Beside every code that is typed on a computer. */
+const CODE_WARNING = "Take it only from this page: never type a code that an app, a message or somebody else gives you.";
+
+/** This browser's own code, and what to do with it on a computer (`lead`): nobody ever has to read it off the computer. `children`: what comes of it. */
+function OwnCode({ lead, shown, children }: { lead: ReactNode; shown: string; children?: ReactNode }) {
+  return (
+    <>
+      <p className="m-0">{lead}</p>
+      <p className="my-1 font-mono text-[length:18px] select-text">{shown}</p>
+      <p className="m-0 text-muted-foreground">{children} {CODE_WARNING}</p>
+    </>
+  );
+}
+
 /**
  * This browser, set up to start agents on a computer that has each start confirmed on the device it comes from: first
  * the passkey, then the code to type there, which is made of both. Nothing once it is on that list and set up; for one
@@ -571,8 +585,8 @@ function SetUpBrowser({ host, why }: { host: AgentbaseHostView; why: string }) {
   }, []);
   const starts = own && startsOf(host.hello, own);
   const offers = !own?.code && !without;
-  const code = starts === "new" && !offers ? own?.shown : undefined;
-  // the computer is told of what the code is made of, again whenever this is open
+  const code = starts && starts !== "ready" && without !== undefined && !offers ? own?.shown : undefined;
+  // the computer is told of what the code shown here is made of, so that it finds it when it is typed there
   useEffect(() => {
     if (code) void tellHosts().catch(say);
   }, [code]);
@@ -587,18 +601,13 @@ function SetUpBrowser({ host, why }: { host: AgentbaseHostView; why: string }) {
   };
   /** What to do about it, for each way its starts still ask there. */
   const next: Record<typeof starts, () => ReactNode> = {
-    listed: () => <p className="m-0 text-muted-foreground">This browser is on that computer's list. Each of its starts is asked about there. {whereToChange(host.hello)}</p>,
+    listed: () => <OwnCode lead={<>This browser is on that computer's list. Each of its starts is asked about there. {whereToChange(host.hello)}</>} shown={own.shown} />,
     new: () => (
-      <>
-        <p className="m-0">{why} {whereToAdd(host.hello)}, and type this code:</p>
-        <p className="my-1 font-mono text-[length:18px] select-text">{code}</p>
-        <p className="m-0 text-muted-foreground">
-          {own.code
-            ? "Then you confirm each start here, with Face ID, Touch ID or this device's password."
-            : "Without a confirmation here, that computer asks you there about each start, unless you choose otherwise as you add it."}{" "}
-          Only this page ever shows such a code: never type one that an app, a message or somebody else gives you.
-        </p>
-      </>
+      <OwnCode lead={<>{why} {whereToAdd(host.hello)}, and type this code:</>} shown={own.shown}>
+        {own.code
+          ? "Then you confirm each start here, with Face ID, Touch ID or this device's password."
+          : "Without a confirmation here, that computer asks you there about each start, unless you choose otherwise as you add it."}
+      </OwnCode>
     ),
   };
   return (
@@ -645,7 +654,7 @@ function CodeToCompare({ id, host }: { id: string; host: AgentbaseHostView }) {
       <p className="m-0 text-muted-foreground">This browser's code</p>
       <p className="mt-0.5 mb-1 font-mono text-[length:18px] select-text">{code.shown}</p>
       <p className="m-0">Say yes only if that computer shows the same code.</p>
-      {!host.hello?.added && <p className="mt-1 mb-0 text-muted-foreground">A yes is for this start alone. {whereToAdd(host.hello)}, and type this code: then this browser starts agents in the folders you allowed there without asking.</p>}
+      {!host.hello?.added && <p className="mt-1 mb-0 text-muted-foreground">A yes is for this start alone. {whereToAdd(host.hello)}, and type this code: then this browser starts agents in the folders you allowed there without asking. {CODE_WARNING}</p>}
     </div>
   );
 }
@@ -1421,10 +1430,7 @@ function SignedComposer({ on, host }: { on: { id: string; host: string }; host: 
           {host.hello?.added ? (
             <SetUpBrowser host={host} why="This browser isn't on that computer's list yet, so it can't write to this agent." />
           ) : (
-            <>
-              <p className="m-0">This browser isn't on {host.name}'s list yet, so it can't write to this agent. You add it once: {lowerFirst(whereToAdd(host.hello))}, and type this code:</p>
-              <p className="my-1 font-mono text-[length:18px] select-text">{code.shown}</p>
-            </>
+            <OwnCode lead={<>This browser isn't on that computer's list yet, so it can't write to this agent. You add it once: {lowerFirst(whereToAdd(host.hello))}, and type this code:</>} shown={code.shown} />
           )}
           <p className="m-0 text-muted-foreground">Not there right now? Write your message all the same: it stays here, in this browser, and you can send it once the code is typed there.</p>
         </div>

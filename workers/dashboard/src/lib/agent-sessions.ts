@@ -323,7 +323,7 @@ export const startsOf = (hello: AgentbaseHostView["hello"], own: ThisDevice): "r
   if (!hello?.added) return undefined;
   const entry = hello.added.find(({ kid }) => kid === own.kid);
   if (entry?.starts === "alone" || confirmsOn(hello, own)) return "ready";
-  return entry && (!own.code || own.code === entry.code) ? "listed" : "new";
+  return entry && entry.code === own.code ? "listed" : "new";
 };
 /** Whether that computer takes a confirmation by the passkey this browser has now. One made anew counts only once its code is typed there. */
 const confirmsOn = (hello: AgentbaseHostView["hello"], { kid, code }: ThisDevice): boolean =>
@@ -337,11 +337,11 @@ export const whereToAdd = (hello: AgentbaseHostView["hello"]): string =>
       ? "In Alto's app on that computer, open Agents and find Devices"
       : "In Agentbase on that computer, open Settings, Devices";
 
-/** Where on a computer the person changes whether a browser on its list is asked about there. */
+/** Where on a computer the person changes whether a browser on its list is asked about there: said right before that browser's code, which its own page shows, so that nobody picks one off the computer's list. */
 export const whereToChange = (hello: AgentbaseHostView["hello"]): string =>
   hello?.asks === "terminal"
-    ? "To change that, run harness-launcher devices in a terminal there: it lists this browser's code. Then run harness-launcher devices add with that code."
-    : "To change that, use this browser's switch under Devices in Alto's app there.";
+    ? "To change that, run harness-launcher devices add in a terminal on that computer, and type this code:"
+    : "To change that, open Agents in Alto's app on that computer. Under Devices, use the switch of the one with exactly this code:";
 
 /**
  * A new session whose agent (`provider`, Claude Code when none) the host starts, with `prompt` as its first message, on `model` and `effort`.
