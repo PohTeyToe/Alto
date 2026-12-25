@@ -39,6 +39,10 @@ export interface InstalledApp {
    * unsigned .wbn that this device signed. Missing on older installs.
    */
   provenance?: Provenance;
+  /** The DID of the app on alto.town it is published as (components/PublishDialog.tsx). Only this device knows. */
+  publishedAs?: string;
+  /** The random number of its first publish, from before it is sent until `publishedAs` is known. */
+  publishing?: string;
   name: string;
   /** Icon as a data: URL, from the bundle. Missing means use a monogram. */
   icon?: string;
@@ -1068,6 +1072,8 @@ export async function updateApp(
       | "movedFrom"
       | "fromLink"
       | "brought"
+      | "publishedAs"
+      | "publishing"
     >
   > & { updates?: Partial<UpdateState> },
   { notify = false, when }: { notify?: boolean; when?: (app: InstalledApp) => boolean } = {},

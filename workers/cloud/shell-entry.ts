@@ -793,7 +793,8 @@ export class ShellEntry extends WorkerEntrypoint<Env> {
 
   /**
    * The shell's Publish (mint.ts, alto.town). GET /publish: the person's public name and what they published. POST
-   * /publish?source=&name= with the app's .wbn: publishes it, or its next build. DELETE /publish?app=: takes it off. Both
+   * /publish?app= with the app's .wbn: publishes its next build, or with ?once=&name= a new app (mint.ts publishApp). DELETE
+   * /publish?app=: takes it off. Both
    * name whom the page asked for, ?as=: another tab may have signed someone else in since, and a publish can't be undone.
    */
   async #publish(request: Request, user: string): Promise<Response> {
@@ -807,7 +808,7 @@ export class ShellEntry extends WorkerEntrypoint<Env> {
       if (!bytes) return fail("too-big", `An app of over ${MAX_DEPLOY_BYTES >> 20} MB can't be published yet.`, 413);
       const over = await overBuilds(this.ctx.exports, user, bytes.length);
       if (over) return over;
-      return json(await publishApp(this.ctx.exports, user, { bytes, source: q.get("source") ?? "", name: q.get("name") ?? undefined }));
+      return json(await publishApp(this.ctx.exports, user, { bytes, app: q.get("app") ?? undefined, once: q.get("once") ?? undefined, name: q.get("name") ?? undefined }));
     } catch (e) {
       if (e instanceof MintError) return fail(e.code, e.message, e.status);
       throw e;
