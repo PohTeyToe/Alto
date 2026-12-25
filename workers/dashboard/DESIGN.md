@@ -117,6 +117,15 @@ What `src/tailwind.css` keeps as CSS, and why:
 - The one state the code sets on the root, `.app-reordering` while something is dragged: it holds the grabbing cursor
   on every element, which no element's utilities can say for the others.
 
+## Dock and tab motion
+
+On Home the Dock magnifies the icon under the pointer and its neighbors. Measure the resting slots and move the
+buttons and glass together so labels and click targets follow the pictures. A drag clears the magnification before
+the slots change. Touch keeps the icons at rest.
+
+The open app tabs and pill tabs share a reflection on hover. When the selection changes, only the fill slides.
+Labels, close buttons and focus stay in place. Keyboard selection and reduced motion skip the slide.
+
 ## Where the shell keeps its own
 
 - The dark values are the shell's: Base's Alto set has light values only.
