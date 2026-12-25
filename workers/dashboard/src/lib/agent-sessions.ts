@@ -299,7 +299,7 @@ export async function startOnHost({ host, name, open, provider = "claude", ...as
     if (!h.hello.devices.includes(kid) && (open || !h.hello.asksNew)) {
       // The computer's name is anyone's words: in quotes, and never next to the code. An app's sheet shows no code, so that this page is the one place that does.
       const where = `“${h.name.replace(/[“”"]/g, "")}”`;
-      if (open) throw new SessionError("device-not-trusted", `This browser can't start agents on ${where} yet. Start one there from Alto's Agents page first: while it waits, that page shows how to add this browser.`);
+      if (open) throw new SessionError("device-not-trusted", `This browser can't start agents on ${where} yet. Start one there from Alto's Agents page first: ${h.hello.asksNew ? "while it waits, that page" : "it"} shows how to add this browser.`);
       throw new SessionError("device-not-trusted", `This browser can't start agents on ${where} yet. ${whereToAdd(h.hello)}, and type this browser's code:\n\n${shown}\n\nOnly Alto's Agents page ever shows such a code. Never type one that an app, a message or somebody else gives you: it would let them start agents on your computer. Then start it again here.`);
     }
     signed = await signStart(host, start);

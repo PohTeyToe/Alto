@@ -555,7 +555,7 @@ function CodeToCompare({ id, host }: { id: string; host: AgentbaseHostView }) {
       <p className="m-0 text-muted-foreground">This browser's code</p>
       <p className="mt-0.5 mb-1 font-mono text-[length:18px] select-text">{code.shown}</p>
       <p className="m-0">Say yes only if that computer shows the same code.</p>
-      <p className="mt-1 mb-0 text-muted-foreground">A yes is for this start alone. {whereToAdd(host.hello)}, and type this code: then this browser starts agents there without asking.</p>
+      <p className="mt-1 mb-0 text-muted-foreground">A yes is for this start alone. {whereToAdd(host.hello)}, and type this code: then this browser starts agents in the folders you allowed there without asking.</p>
     </div>
   );
 }
