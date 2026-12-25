@@ -21,7 +21,7 @@ import { addressPath } from "../dashboard/src/lib/address";
 import { parseLiveWorkerId, purgeAt, trashExpired, type Role } from "../dashboard/src/lib/live-workers/model";
 import { loggedAlarm } from "./alarm-error";
 import { log, type Call, type Env } from "./worker";
-import { errorKind } from "./agentbase";
+import { errorKind, twice } from "./agentbase";
 import { fileToOpen } from "./agent-sessions-routes";
 import { SESSION_APP, sessionIdIn, type EndedWhy } from "./agent-sessions";
 import { SessionCore, UpstreamError, type OpenFile, type SessionCaller, type SessionPair, type SessionPlace, type SwitchesInput, type Turn } from "./session-core";
@@ -249,20 +249,29 @@ export class AgentSession extends DurableObject<Env> {
 }
 
 /**
+ * Tells `f`'s app runner what happened in a session. A runner that ends just then cuts the call off, so it is made again
+ * at once, on the next one: nobody else comes again before the file's next request (AppRunner #orEnd). The same event
+ * again, while it waits there, is one.
+ */
+async function tellRunner(exports: any, f: OpenFile, tell: (runner: any) => Promise<void>): Promise<void> {
+  const ref = parseLiveWorkerId(f.lw);
+  if (!ref || ref.host !== "cloud") return;
+  await twice(() => tell(appRunner(exports, keptDid(f.app), { className: ref.name, name: ref.key })));
+}
+
+/**
  * Tells a file's app runner that session `id`, which had it open, ended (AppRunner.sessionEnded: the app's
  * onSessionEnded). A runner on the build before it has no such call, and the file isn't told.
  */
 async function ended(exports: any, f: OpenFile, id: string): Promise<void> {
-  const ref = parseLiveWorkerId(f.lw);
-  if (!ref || ref.host !== "cloud") return;
-  await appRunner(exports, keptDid(f.app), { className: ref.name, name: ref.key }).sessionEnded(await idFor(f, id));
+  const session = await idFor(f, id);
+  await tellRunner(exports, f, (runner) => runner.sessionEnded(session));
 }
 
 /** Tells the file that started a session that its agent ended a turn (AppRunner.turnEnded: the app's onTurnEnded), while the session's owner has a role there. */
 async function turnEnded(exports: any, f: OpenFile, session: { id: string; owner: string }, turn: Turn): Promise<void> {
-  const ref = parseLiveWorkerId(f.lw);
-  if (!ref || ref.host !== "cloud") return;
-  await appRunner(exports, keptDid(f.app), { className: ref.name, name: ref.key }).turnEnded(session.owner, { session: await idFor(f, session.id), turn: turn.turn, at: turn.at, status: turn.status });
+  const event = { session: await idFor(f, session.id), turn: turn.turn, at: turn.at, status: turn.status };
+  await tellRunner(exports, f, (runner) => runner.turnEnded(session.owner, event));
 }
 
 /** The id `f`'s app knows session `id` by. */
