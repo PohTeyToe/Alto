@@ -2,6 +2,7 @@
 // gone, and what a page says while it opens or is offline. They are drawn with kit.css. Opening, placing, the keyboard and
 // the roles of popups are UI SDK's. The Kit app (apps/kit) shows each in use.
 import { alto, type LiveWorker } from "@alto-os/sdk";
+import { Cancel01Icon } from "@hugeicons/core-free-icons";
 import { AlertDialog, AlertDialogBackdrop, AlertDialogClose, AlertDialogContent, AlertDialogDescription, AlertDialogTitle } from "@ui-sdk/react/alert-dialog";
 import { Dialog as DialogRoot, DialogBackdrop, DialogContent, DialogDescription, DialogTitle } from "@ui-sdk/react/dialog";
 import { Menu as MenuRoot, MenuCheckboxItem, MenuContent, MenuItem, MenuSub, MenuSubContent, MenuSubTrigger, MenuTrigger } from "@ui-sdk/react/menu";
@@ -375,8 +376,9 @@ export function ChoiceField<T extends string>({ label, value, text, icon, option
 /**
  * A panel beside what it is about, or a sheet under it on a narrow page (`sheet`, else by the window's width; `top` is where
  * the sheet starts). Escape closes it. The page leaves it its room: it floats over what is there. `actions` go before Close.
+ * `left`: at the window's left side, where it comes in from, so a page can have one open at each side.
  */
-export function Panel({ name, sheet, top = "40%", actions, onClose, children }: { name: string; sheet?: boolean; top?: number | string; actions?: ReactNode; onClose: () => void; children: ReactNode }) {
+export function Panel({ name, sheet, left, top = "40%", actions, onClose, children }: { name: string; sheet?: boolean; left?: boolean; top?: number | string; actions?: ReactNode; onClose: () => void; children: ReactNode }) {
   const narrow = useNarrow();
   const node = useRef<HTMLElement>(null);
   useLayoutEffect(() => {
@@ -393,11 +395,12 @@ export function Panel({ name, sheet, top = "40%", actions, onClose, children }: 
     onClose();
   }
   return (
-    <aside ref={node} className={cx("panel", (sheet ?? narrow) && "is-sheet")} style={{ "--top": typeof top === "number" ? `${top}px` : top } as CSSProperties} tabIndex={-1} aria-label={name} onKeyDown={onKeyDown}>
+    <aside ref={node} className={cx("panel", (sheet ?? narrow) ? "is-sheet" : left && "is-left")} style={{ "--top": typeof top === "number" ? `${top}px` : top } as CSSProperties} tabIndex={-1} aria-label={name} onKeyDown={onKeyDown}>
       <header className="panel-head">
         <h2>{name}</h2>
         {actions}
-        <IconButton icon="close" label="Close" onClick={onClose} />
+        {/* Hugeicons' cross, not the kit's own heavier one: it stands beside the panel's actions, whose icons are theirs. */}
+        <IconButton icon={Cancel01Icon} label="Close" onClick={onClose} />
       </header>
       <div className="panel-body">
         <div className="panel-parts">{children}</div>

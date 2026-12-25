@@ -489,14 +489,19 @@ button.page-icon:is(:hover, :focus-visible, [data-open]) {
   background: color-mix(in srgb, var(--danger-soft) 50%, transparent);
 }
 
-/* Beside the settings' panel the page keeps to the room that is left, so the panel covers none of it. Under a sheet
-   (a narrow window) it stays as it is. */
+/* Beside a panel the page keeps to the room that is left, so the panel covers none of it: the settings' or who is
+   here at its right, the person's pages at its left, or both. Under a sheet (a narrow window) it stays as it is. */
 @media (min-width: 721px) {
   .page {
-    transition: padding-right 300ms var(--ease);
+    transition:
+      padding-right 300ms var(--ease),
+      padding-left 300ms var(--ease);
   }
   .page[data-panel] {
     padding-right: 312px;
+  }
+  .page[data-listing] {
+    padding-left: 312px;
   }
 }
 /* What they set: the size of the page's words, and how wide the column is. */
@@ -608,45 +613,29 @@ button.page-icon:is(:hover, :focus-visible, [data-open]) {
   }
 }
 
-/* The person's pages, in the app's dialog: rows as a menu's, with the page's icon, its title, and a pin on a pinned
-   one. The page this is has the ground. */
-.page-list {
+/* The person's pages, in the app's panel: the kit's sidebar rows under its folding labels, a step in for each level a
+   page is under another. A page's icon is its emoji, or the plain page's. */
+.page-rows {
   display: grid;
-  gap: 1px;
-  margin: 0 -8px;
-}
-.page-row {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  min-height: 36px;
-  padding: 0 8px;
-  border-radius: 12px;
-  text-align: start;
-}
-button.page-row:is(:hover, :focus-visible, [aria-current]) {
-  background: var(--hover);
+  gap: 2px;
 }
 .page-row-icon {
   display: grid;
   place-items: center;
   flex: none;
-  width: 20px;
-  height: 20px;
+  width: 16px;
+  height: 16px;
   color: var(--ink-2);
-  font-size: 16px;
-  line-height: 20px;
+  font-size: 14px;
+  line-height: 16px;
 }
-.page-row-name {
-  flex: 1;
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.page-row > svg:last-child {
-  flex: none;
-  color: var(--ink-3);
+/* While the list is on its way: rows as high as the ones to come. */
+.page-wait {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 32px;
+  padding: 0 10px;
 }
 .page-list-none {
   height: 144px;

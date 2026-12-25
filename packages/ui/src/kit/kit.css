@@ -789,6 +789,16 @@ button.field:is(:hover, :focus-visible, [data-open]) {
     translate: calc(100% + 8px) 0;
   }
 }
+.panel.is-left {
+  right: auto;
+  left: 8px;
+  animation-name: panel-left;
+}
+@keyframes panel-left {
+  from {
+    translate: calc(-100% - 8px) 0;
+  }
+}
 .panel.is-sheet {
   z-index: 35;
   top: var(--top);
