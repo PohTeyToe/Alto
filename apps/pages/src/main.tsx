@@ -9,6 +9,7 @@
 // never waits. Nothing is kept here.
 import "./styles.css";
 import {
+  Add01Icon,
   ArrowUp02Icon,
   CheckListIcon,
   ClipboardIcon,
@@ -797,6 +798,10 @@ function Sheet({ file, state, canEdit, send, say, onDuplicate, onDelete, editor:
               Delete
             </Item>
           </Menu>
+          {/* A blank page of the person's own, in its own tab: Alto makes it, as its New does. */}
+          <div className="pill">
+            <IconButton icon={Add01Icon} label="New page" onClick={() => void alto.newLiveFile().catch((e: unknown) => say(errorText(e), true))} />
+          </div>
         </div>
         <div className="bar-side">
           {canEdit ? (
