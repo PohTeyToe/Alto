@@ -1907,8 +1907,8 @@ async function githubPermission(owner: string, repo: string): Promise<GithubPerm
 const github = { fetch: githubFetch, permission: githubPermission };
 
 // Agent sessions for the file this frame runs (alto.agents, the "agents" entry of alto.apis): the person's sessions on
-// their Agentbase hosts, as the shell answers for them. The app sees only sessions with its file open, never a host's
-// id, a folder, a token or what the agent did; Alto's own sheet picks the host, the agent and the folder.
+// their computers, as the shell answers for them. The app sees only sessions with its file open, never a computer's
+// id, a folder, a token or what the agent did; Alto's own sheet picks the computer, the agent and the folder.
 
 /** One of the person's agent sessions that has this frame's file open. */
 export interface AgentSession {
@@ -2015,9 +2015,9 @@ const agents = {
    * and `brief` its first words. Alto asks first: once per app for "agents", then in its own sheet each time, where the
    * person picks the computer, the agent and the folder and sees `name` and `brief`. `provider`: the agent the sheet
    * offers first (Claude Code when none). `model` and `effort`: what it runs on, in that agent's own words ("opus", "high"),
-   * its own choice when left out. The person may change or clear all three there, and a computer whose Agentbase is from
+   * its own choice when left out. The person may change or clear all three there, and a computer whose app is from
    * before Dec 24, 2026 takes neither. Resolves to the session, or null when they
-   * cancel. Rejects with CloudError "unsupported" for a provider no Agentbase host runs yet (Claude Code and Codex today).
+   * cancel. Rejects with CloudError "unsupported" for a provider no computer runs yet (Claude Code and Codex today).
    * The app's agent hears it through the file's own MCP events, and answers through its tools (alto.mcp).
    */
   async start(opts: { name?: string; brief?: string; provider?: "claude" | "codex" | "antigravity"; model?: string; effort?: string } = {}): Promise<AgentSession | null> {

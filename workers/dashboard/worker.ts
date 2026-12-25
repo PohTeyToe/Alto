@@ -103,9 +103,8 @@ interface Env {
   /** The bucket alto-built-files: every deploy's hashed files (keptFile). */
   BUILT_FILES?: Pick<NonNullable<Env["DOWNLOADS"]>, "get">;
   /**
-   * The bucket alto-downloads: the Mac apps' zips and manifests, which macDownload hands out. Each app's own script in
-   * harness-sdk uploads its folder: apps/alto-desktop/scripts/publish-release.mjs desktop/, and
-   * apps/agentbase-desktop/scripts/publish.mjs agentbase/.
+   * The bucket alto-downloads, which macDownload hands out: desktop/ holds Alto for Mac's builds and the manifest that
+   * names the newest, once it is released; agentbase/ keeps Agentbase's last build, which nothing updates any more.
    */
   DOWNLOADS?: {
     get(key: string): Promise<{ body: ReadableStream; size: number; httpEtag: string; httpMetadata?: { contentType?: string }; json<T>(): Promise<T> } | null>;
@@ -948,7 +947,7 @@ async function mintFile(request: Request, env: Env): Promise<Response> {
 async function agentbase(request: Request, env: Env): Promise<Response> {
   if (!env.CLOUD) return Response.json({ error: "no-cloud" }, { status: 404 });
   if (fromBrowser(request)) {
-    return Response.json({ error: "browser", message: "This route is for Agentbase hosts." }, { status: 403, headers: { "Cache-Control": "no-store" } });
+    return Response.json({ error: "browser", message: "This route is for the computers that run agents." }, { status: 403, headers: { "Cache-Control": "no-store" } });
   }
   const headers = pickHeaders(request, ["authorization", "content-type", "content-length", "offset", "prefix-digest", "complete", "restart", ...SOCKET_HEADERS]);
   // The cloud checks the host's owner is still a member where its token reaches past the host's own routes.
@@ -1200,7 +1199,7 @@ function dbatDeps(request: Request, env: Env, ctx: Ctx, cloud: DbatCloud): DbatD
   };
 }
 
-/** The Mac apps people download, by their folder in the site and in the bucket: Alto (harness-sdk's apps/alto-desktop) and Agentbase, whose place it takes (apps/agentbase-desktop); installed copies of it still update from here. */
+/** The Mac apps people download, by their folder in the site and in the bucket: Alto, and Agentbase, whose place it takes. */
 const MAC_APPS: Record<string, string> = { desktop: "Alto", agentbase: "Agentbase" };
 /** /<folder>/<name>-mac.zip, a build's own zip, or the manifest that names the newest (each app's src/release.ts). */
 const MAC_FILE = /^\/(desktop|agentbase)\/((Alto|Agentbase)-mac(-[0-9a-f]{16})?\.(?:zip|json))$/;

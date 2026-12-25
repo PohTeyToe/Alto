@@ -17,7 +17,7 @@ The script builds the app and opens it in a simulator called `alto-ios-chat`, wh
 
 - **Sign-in** (`AppModel.signIn`) opens Alto's own sign-in in the system's sheet, which has Safari's cookies and passkeys, and takes the answer back at an https address of alto-os.com, which iOS gives to no other app (`workers/dashboard/handoff.ts` says why it is never a scheme). A local Alto has no such address: there a Debug build asks for the code the sheet shows.
 - **The sign-in** (`AltoServer`) is Alto's web session. The app keeps it in the Keychain, gives an open file's page a copy, and takes back what the page renews: Alto accepts each refresh token once.
-- **Chats** are the person's agent sessions on their Agentbase hosts, read as the Agents page reads them (`workers/cloud/agent-sessions-routes.ts`). `Transcript` reads the messages out of the agent's own log.
+- **Chats** are the person's agent sessions on their computers, read as the Agents page reads them (`workers/cloud/agent-sessions-routes.ts`). `Transcript` reads the messages out of the agent's own log.
 - **A file** (`FileView`) is Alto's page for it, at `/a/<app>/<file>`. The web view is limited to app-bound domains: without that, iOS gives a page no service workers and no Alto app opens. Apps get nothing from the native side.
 - **Apps** lists the apps the person has files in. It is not a store.
 

@@ -1,6 +1,6 @@
-// The Mac app that runs a person's agents, as its release job publishes it (worker.ts macDownload): Alto (harness-sdk's
-// apps/alto-desktop), once a build of it is there that Apple has notarized, and until then Agentbase
-// (apps/agentbase-desktop), whose place it takes. Each has a zip that is always the newest build's, and a manifest.
+// The Mac app that runs a person's agents, as worker.ts macDownload hands it out: Alto, once a build of it is there that
+// Apple has notarized, and until then the last build of Agentbase, whose place it takes. Each has a zip that is always
+// the newest build's, and a manifest.
 import { useEffect, useState } from "react";
 
 export interface MacApp {
