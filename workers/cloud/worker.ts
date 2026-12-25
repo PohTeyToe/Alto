@@ -802,6 +802,11 @@ export class Directory extends DurableObject<Env> {
   swept(last: string | null, of = "sessions-swept"): void {
     this.ctx.storage.kv.put(of, last);
   }
+  /** Whom tidyAll is to try again, each with how often it did; with `next`, who that is from now on. */
+  tidyAgain(next?: Record<string, number>): Record<string, number> {
+    if (next) this.ctx.storage.kv.put("tidy-again", next);
+    return this.ctx.storage.kv.get<Record<string, number>>("tidy-again") ?? {};
+  }
   /** The handles of those of `users` who have one: the Share sheet shows each person's. */
   handlesOf(users: string[]): Record<string, string> {
     const out: Record<string, string> = {};
@@ -1341,28 +1346,39 @@ const OLD_COUNTS = [
   "7e7ce1e97f71a11394c9b6f4d300505db6d2bfefecc0548af82583993d829e8b",
   "938b6ef236cf4fca4d18534bb85b14719c6446d4459a2544215f0bbe34550e65",
 ];
+/** Whoever a call failed for is tried again on the next runs, this many in all. */
+const TIDY_TRIES = 5;
+/** Not a person: OLD_COUNTS, after everyone. */
+const COUNTS = "counts";
 async function tidyAll(exports: any): Promise<void> {
   const dir = exports.Directory.getByName("all");
   const people: string[] | null = await dir.sweep(TIDY_PEOPLE, "tidied");
-  if (!people) return;
-  let [files, failed] = [0, 0];
-  const each = <T>(run: Promise<T>) => run.catch(() => void failed++);
-  for (const user of people) {
-    await Promise.all(["AiAccount", "GithubAccount", "Inbox"].map((of) => each(exports[of].getByName(user).tidy())));
-    // The browser is noted since Dec 21, 2026.
-    const made = (await each(exports.Drive.getByName(user).madeSince(Date.UTC(2026, 11, 21)) as Promise<{ app: string; id: string }[]>)) ?? [];
-    for (let i = 0; i < made.length; i += 20) {
-      await Promise.all(made.slice(i, i + 20).map((f) => {
-        const ref = parseLiveWorkerId(f.id);
-        return ref && each(appRunner(exports, keptDid(f.app), { className: ref.name, name: ref.key }).wakeForMaker());
-      }));
+  const again: Record<string, number> = await dir.tidyAgain();
+  const now = [...Object.keys(again), ...(people ?? []), ...(people?.length === 0 ? [COUNTS] : [])];
+  let files = 0;
+  const failed: Record<string, number> = {};
+  const errors: string[] = [];
+  for (const who of now) {
+    const before = errors.length;
+    const each = <T>(run: () => Promise<T>) => (async () => run())().catch((e: unknown) => void errors.push((e instanceof Error ? `${e.name}: ${e.message}` : String(e)).slice(0, 200)));
+    if (who === COUNTS) for (const id of OLD_COUNTS) await each(() => exports.FileQuota.get(exports.FileQuota.idFromString(id)).tidy());
+    else {
+      await Promise.all(["AiAccount", "GithubAccount", "Inbox"].map((of) => each(() => exports[of].getByName(who).tidy())));
+      // The browser is noted since Dec 21, 2026.
+      const made = (await each(() => exports.Drive.getByName(who).madeSince(Date.UTC(2026, 11, 21)) as Promise<{ app: string; id: string }[]>)) ?? [];
+      for (let i = 0; i < made.length; i += 20) {
+        await Promise.all(made.slice(i, i + 20).map((f) => {
+          const ref = parseLiveWorkerId(f.id);
+          return ref && each(() => appRunner(exports, keptDid(f.app), { className: ref.name, name: ref.key }).wakeForMaker());
+        }));
+      }
+      files += made.length;
     }
-    files += made.length;
+    if (errors.length > before) failed[who] = (again[who] ?? 0) + 1;
   }
-  // The counts by network (livefile.ts FileQuota) there were on Dec 24, 2026: each goes if its last is a day old.
-  if (!people.length) for (const id of OLD_COUNTS) await each((async () => exports.FileQuota.get(exports.FileQuota.idFromString(id)).tidy())());
-  await dir.swept(people.at(-1) ?? null, "tidied");
-  log("tidied", { people: people.length, files, failed });
+  await dir.tidyAgain(Object.fromEntries(Object.entries(failed).filter(([, tries]) => tries < TIDY_TRIES)));
+  if (people) await dir.swept(people.at(-1) ?? null, "tidied");
+  if (now.length) log("tidied", { people: now.length, files, failed: Object.keys(failed).length, ...(errors.length ? { errors: [...new Set(errors)].slice(0, 5) } : {}) });
 }
 
 export { AppStore } from "./app-store";
