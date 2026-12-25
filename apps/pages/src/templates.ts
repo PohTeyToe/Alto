@@ -1,6 +1,6 @@
 // The pages a person can start from: each a name, an icon and what it is for, and its writing as lines of Markdown
 // (clip.ts reads a line as a block, the same way it reads pasted lines). A list's mark alone ("-", "1.", "- [ ]") is an
-// empty row of that list, and an empty line an empty line of text to write on. Picking one fills an empty page, or
+// empty row of that list, and an empty line an empty line of text to write on. The first is the guide to the app itself. Picking one fills an empty page, or
 // starts a new page when this one has writing on it (main.tsx).
 import { fromText, type Loose } from "./clip";
 
@@ -13,6 +13,48 @@ export interface Template {
 }
 
 export const TEMPLATES: Template[] = [
+  {
+    name: "Guide to Pages",
+    icon: "📖",
+    about: "Everything Pages does, on one page you can try things out on.",
+    text: `Pages is a page of writing per file. This page is the guide: everything the app does, in one place. It is a page like any other, so try things out right here.
+## Writing
+Click anywhere and type. **Enter** starts a new block: a paragraph, a heading, a row of a list, a quote, a code block or a divider.
+- Type \`/\` for commands: a menu of every kind of block, and Templates.
+- Markdown works as you type. At the start of a line, then a space: \`#\` for a heading, \`-\` for a bullet, \`1.\` for a number, \`[ ]\` for a to-do, \`>\` for a quote. Three backticks make a code block and \`---\` a divider.
+- Select some words and a bar appears: **bold**, *italic*, <u>underline</u>, ~~strikethrough~~, \`code\` and [links](https://alto-os.com).
+## Blocks
+- [x] Tick a to-do by clicking its box, like this one
+- [ ] Hover over a block and drag the grip at its left to move it
+- [ ] Click the grip for Turn into, Duplicate and Delete
+- **Tab** sets a list's row in
+  - like this, and **Shift Tab** brings it back out.
+> A quote stands apart from the rest, with a line beside it.
+\`\`\`
+Code keeps its spacing and its letters.
+const pages = "one per file";
+\`\`\`
+---
+## Highlighting blocks
+Drag from the empty space beside the page to draw a band over several blocks. The same bar comes up for all of them, with Duplicate and Delete. **Backspace** deletes them, **Esc** lets go, and copying takes them whole.
+## The page itself
+- **Title, icon and cover.** Hover just above the title for Add icon and Add cover. A cover can move: turn on Motion where you pick it.
+- **Pin.** A pinned page comes first in your list of pages.
+- **Headings.** The dashes at the right edge are this page's headings. Hover to see their names, and click one to go there.
+- **Undo and redo** take back your own changes, never someone else's.
+## The bar
+- **The app's icon**, at the far left, lists all your pages. Click one to open it.
+- **The page's name** opens its menu: New page (blank, from a template, or from a Markdown file), Rename, the icon and cover, Duplicate, Copy as Markdown, Download (as Markdown, a web page or plain text), Commands and Delete.
+- **Settings** has text size, full width, spell check and the dark theme, with Clear page and Delete page at the bottom.
+- **Here** shows who has the page open right now. Click it to see them.
+- **Share** invites people and sets who the page's link lets in.
+## Templates
+An empty page offers **Templates** and **Import**. Each template is shown as the page it makes. On an empty page a template fills that page; on a page with writing it opens a new one. Typing \`/templates\` opens them too.
+## Together
+A page is live for everyone on it: what others write appears as they type. Agents can read and edit it too, by the same rules as people. Changes to different blocks all stay; when two people change the same block, the later one wins.
+## Every command
+Press **⌘ /** (Ctrl / on Windows) for the full list of commands and keyboard shortcuts.`,
+  },
   {
     name: "Meeting notes",
     icon: "🗓️",
@@ -164,6 +206,21 @@ What are we trying to work out?
   },
 ];
 
-/** A template's writing as blocks, with no ids yet. */
-export const templateBlocks = (template: Template): Loose[] =>
-  template.text.split("\n").flatMap((line) => (line ? fromText(/^(-|\d+\.|- \[[ x]\]|>)$/.test(line) ? `${line} ` : line) : [{ kind: "text" as const, text: "" }]));
+/**
+ * A template's writing as blocks, with no ids yet: a line each, and the lines between two fences of three backticks
+ * one block of code.
+ */
+export function templateBlocks(template: Template): Loose[] {
+  const lines = template.text.split("\n");
+  const out: Loose[] = [];
+  for (let i = 0; i < lines.length; i++) {
+    const line = lines[i]!;
+    const close = line === "```" ? lines.indexOf("```", i + 1) : -1;
+    if (close > 0) {
+      out.push({ kind: "code", text: lines.slice(i + 1, close).join("\n") });
+      i = close;
+    } else if (!line) out.push({ kind: "text", text: "" });
+    else out.push(...fromText(/^(-|\d+\.|- \[[ x]\]|>)$/.test(line) ? `${line} ` : line));
+  }
+  return out;
+}
