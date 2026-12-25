@@ -1323,9 +1323,9 @@ export class ShellEntry extends WorkerEntrypoint<Env> {
     if (as !== null && as !== user) return fail("other-user", "Someone else is signed in here now. This change waits for its own account.", 409);
     // Agent sessions (agent-session.ts): the Agents page's, or alto session on the CLI's device login.
     // agentbase login: this person's machine becomes one of their Agentbase hosts (agentbase.ts), on their device login.
-    if (path === "/cli/agentbase/hosts" && request.method === "POST") return registerHost(user, this.ctx.exports, (await jsonBody(request)) as { name?: unknown; platform?: unknown } | null);
+    if (path === "/cli/agentbase/hosts" && request.method === "POST") return registerHost(this.env, user, this.ctx.exports, (await jsonBody(request)) as { name?: unknown; platform?: unknown } | null);
     if (path === "/agents" || path.startsWith("/agents/") || path === "/cli/agents" || path.startsWith("/cli/agents/")) {
-      return agentsRoute(request, path.startsWith("/cli/") ? path.slice(4) : path, user, path.startsWith("/cli/"), { origin: shellOrigins(this.env)[0] ?? "", exports: this.ctx.exports });
+      return agentsRoute(request, path.startsWith("/cli/") ? path.slice(4) : path, user, path.startsWith("/cli/"), { origin: shellOrigins(this.env)[0] ?? "", exports: this.ctx.exports, env: this.env });
     }
     if (path === "/ai" || path.startsWith("/ai/")) return aiRoute(request, path, user, this.env, this.ctx.exports, (p) => this.ctx.waitUntil(p));
     // The other shells this person let open their apps with this account (/dbat/signin's Allow): GET lists them, DELETE { origin } takes one back.

@@ -122,6 +122,8 @@ export interface Env {
    */
   ALTO_VAPID_KEY?: string;
   APPOS_VAPID_KEY?: string;
+  /** Who may connect a computer (agentbase.ts mayAddHost). */
+  ALTO_HOST_OWNERS?: string;
   /**
    * Alto's own Discord application, for the Discord gate (discord.ts DiscordEnv): its id, its OAuth client secret, and its bot's token,
    * which checks who is in Alto's server and adds people to it. Unset: nobody can connect, and checks keep what's kept.

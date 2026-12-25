@@ -240,7 +240,9 @@ export interface TraceRow {
   text: string;
 }
 
-export const listHosts = async () => (await call<{ hosts: AgentbaseHostView[] }>(undefined, "/hosts")).hosts;
+/** `mayAdd`: whether the person may connect another (workers/cloud/agentbase.ts mayAddHost). */
+export const readHosts = () => call<{ hosts: AgentbaseHostView[]; mayAdd?: boolean }>(undefined, "/hosts");
+export const listHosts = async () => (await readHosts()).hosts;
 export const removeHost = async (id: string) => void (await call(undefined, `/hosts/${encodeURIComponent(id)}`, { method: "DELETE" }));
 /** Where an agent works when no folder is picked, for an empty folder field: a new folder in the host's first, by its end when it is long. */
 export const newFolderIn = (host: AgentbaseHostView | undefined): string => {

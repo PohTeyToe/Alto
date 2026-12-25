@@ -22,7 +22,7 @@ import { loadFileTree } from "../lib/files";
 import { liveWorkerHosts, type HostFile } from "../lib/live-workers/hosts";
 import type { HostLogin } from "../lib/live-workers/host-client";
 import { filesOnHost, hostLogins } from "../lib/live-workers/saved-hosts";
-import { appOn, appsOn, cantStart, PROVIDER_NAMES, sessionIdIn } from "../../../cloud/agent-sessions";
+import { HOSTS_CLOSED, appOn, appsOn, cantStart, PROVIDER_NAMES, sessionIdIn } from "../../../cloud/agent-sessions";
 import { addWithKey, addWithSignIn, hostConnections, loadCloudConnections, probeConnection, renewSignIn } from "../lib/connections-account";
 import {
   SESSION_APP,
@@ -36,6 +36,7 @@ import {
   setAgentsOpen,
   setSwitches,
   listHosts,
+  readHosts,
   newFolderIn,
   removeHost,
   startOnHost,
@@ -155,8 +156,8 @@ function useRead<T>(read: () => Promise<T>): { now?: T; error?: string } {
 /** The person's Agentbase hosts and their live sessions, read together: which sessions run on no host is known only from both. */
 const useHostsAndSessions = () =>
   useRead(async () => {
-    const [hosts, live] = await Promise.all([listHosts(), listSessions()]);
-    return { hosts, ...live };
+    const [{ hosts, mayAdd }, live] = await Promise.all([readHosts(), listSessions()]);
+    return { hosts, mayAdd, ...live };
   });
 
 /** Where each session on a host runs, by the session's id. */
@@ -215,9 +216,10 @@ function ThisComputer({ onOpen }: { onOpen: () => void }) {
 
 /**
  * How a Mac becomes a host: download Alto for Mac (lib/mac-app.ts), open it, sign in. Until a build of it is out, that it is
- * coming. Anywhere else than on a Mac, it says to come back on one.
+ * coming. Anywhere else than on a Mac, it says to come back on one. `mayAdd`: the person may connect a computer; to anyone
+ * else, and signed out, the app is Alto in a window.
  */
-function GetMacApp() {
+function GetMacApp({ mayAdd = false }: { mayAdd?: boolean }) {
   const app = useMacApp();
   const desktop = altoDesktop();
   // A copy with its own part in this tab shows it once the person is signed in.
@@ -226,14 +228,16 @@ function GetMacApp() {
   if (app === null || !onMac()) {
     return (
       <section className="agents-get my-4 mx-0 p-5 rounded-lg bg-subtle text-ui leading-ui text-muted-foreground" aria-label="Alto for Mac">
-        {app ? "Alto for Mac runs coding agents like Claude Code on a Mac, and you start, follow and message them here. To get it, open this page on your Mac." : `${COMING_SOON}.`}
+        {!app ? `${COMING_SOON}.` : mayAdd ? "Alto for Mac runs coding agents like Claude Code on a Mac, and you start, follow and message them here. To get it, open this page on your Mac." : `Alto for Mac is Alto in a window of its own. To get it, open this page on your Mac. ${HOSTS_CLOSED}`}
       </section>
     );
   }
   return (
     <section className="agents-get flex flex-col gap-3 my-4 mx-0 p-5 rounded-lg bg-subtle text-ui leading-ui [&_h2]:m-0 [&_h2]:text-[length:15px] [&_h2]:font-book [&_p]:m-0" aria-labelledby="get-mac-app">
       <h2 id="get-mac-app">Get Alto for Mac</h2>
-      <p className="text-muted-foreground">Alto in a window of its own, and coding agents like Claude Code on your Mac: you start, follow and message them here. It asks you there before an agent starts from anywhere else.</p>
+      <p className="text-muted-foreground">
+        {mayAdd ? "Alto in a window of its own, and coding agents like Claude Code on your Mac: you start, follow and message them here. It asks you there before an agent starts from anywhere else." : "Alto in a window of its own."}
+      </p>
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
         <a className="inline-flex items-center gap-1.5 min-h-8 py-1.5 px-4 rounded-full bg-solid text-background font-book no-underline whitespace-nowrap [transition:background-color_150ms_ease-in-out] hover:bg-foreground focus-visible:[outline:2px_solid_var(--fg)] focus-visible:outline-offset-2 motion-reduce:[transition:none]!" href={app.zip} download>
           <Icon name="download-01" />
@@ -244,8 +248,9 @@ function GetMacApp() {
       <ol className="m-0 pl-5 flex flex-col gap-1 [&_li]:pl-1">
         <li>Unzip it, move Alto to Applications and open it.</li>
         <li>Choose Log in: your browser opens and brings you back signed in.</li>
-        <li>Open Agents and choose Use this Mac. It says what is still missing, such as Claude Code, and installs it.</li>
+        {mayAdd && <li>Open Agents and choose Use this Mac. It says what is still missing, such as Claude Code, and installs it.</li>}
       </ol>
+      {!mayAdd && <p className="text-muted-foreground">{HOSTS_CLOSED}</p>}
     </section>
   );
 }
@@ -392,7 +397,7 @@ function HostList() {
           )}
         </p>
       </AgentsHead>
-      {hosts && (hosts.length === 0 || adding) && <GetMacApp />}
+      {hosts && (hosts.length === 0 || adding) && <GetMacApp mayAdd={now?.mayAdd} />}
       {hosts && hosts.length > 0 && (
         <ul className={agentsList}>
           {hosts.map((h) => {
