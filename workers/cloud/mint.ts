@@ -82,7 +82,7 @@ interface MintEnv {
 
 /** The AppStore's side, as Mint uses it (workers/cloud/worker.ts). */
 interface AppStoreStub {
-  put(bytes: Uint8Array, did: string, options?: { frontendOnly?: boolean }): Promise<{ bundleHash: string; version: string; build?: number }>;
+  put(bytes: Uint8Array, did: string, options?: { frontendOnly?: boolean; by?: string }): Promise<{ bundleHash: string; version: string; build?: number }>;
 }
 
 /** An app as Mint lists it. */
@@ -766,7 +766,7 @@ export class MintStore extends DurableObject<MintEnv> {
     let hash: string;
     try {
       const signed = await signBundle(stamped.wbn, urls.did, [await this.#signer(slug)]);
-      hash = (await this.#keep(urls.did, signed)).bundleHash;
+      hash = (await this.#keep(urls.did, signed, user)).bundleHash;
     } catch (e) {
       // A refused first deploy leaves no app behind, unless another deploy took a build number since.
       if (!known) sql.exec(`DELETE FROM apps WHERE slug = ? AND next_build = ?`, slug, build + 1);
@@ -1340,7 +1340,7 @@ export class MintStore extends DurableObject<MintEnv> {
     const old = innerBundle(new Uint8Array(await kept.arrayBuffer()));
     const stamped = restamp(old, { did: urls.did, build, feed: urls.feed });
     const signed = await signBundle(stamped.wbn, urls.did, [await this.#signer(target.app)]);
-    const record = await this.#keep(urls.did, signed);
+    const record = await this.#keep(urls.did, signed, user);
     const d: Deployment = { id: newDeploymentId(), app: target.app, build, version: target.version, hash: record.bundleHash, created: Date.now(), by: user, rollbackOf: target.rollbackOf ?? target.id };
     if (target.note) d.note = target.note;
     this.#insert(d, stamped);
@@ -1348,13 +1348,13 @@ export class MintStore extends DurableObject<MintEnv> {
   }
 
   /** Has the cloud's AppStore verify the signed build (the sandbox's own checks, against our DID document) and keep it. */
-  async #keep(did: string, signed: Uint8Array) {
+  async #keep(did: string, signed: Uint8Array, by: string) {
     try {
       // Kept whether or not it has a backend: Mint's builds are served by hash from here.
       // An app that moved to another DID builds there now; one that moved here keeps its store under the old DID.
       const to = await movedTo((this.ctx as unknown as { exports: any }).exports, did);
       if (to) throw new Error(`This app moved to ${to}.`);
-      return await (await this.#appStore(did)).put(signed, did, { frontendOnly: true });
+      return await (await this.#appStore(did)).put(signed, did, { frontendOnly: true, by });
     } catch (e) {
       throw new MintError("refused", `The cloud refused the build: ${e instanceof Error ? e.message : String(e)}`, 400);
     }

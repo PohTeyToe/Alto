@@ -2,6 +2,7 @@
 // quota on Nov 24 2026 with nothing said until every write failed.
 import { fileName } from "../dashboard/src/lib/shown-name";
 import type { Notice } from "./worker";
+import { amount, ownerFull } from "./person-storage";
 
 /** The share of the quota at which a file's owner hears it is filling. */
 const STORAGE_WARN = 0.8;
@@ -31,6 +32,23 @@ export function storageNotice(file: { app: string; id: string; name?: string; pa
     title: `${name ? `“${name}”` : "A live file"} is ${Math.round((size / limit) * 100)}% full`,
     body: `${mb(size)} of ${mb(limit)} MB. Once full, it takes nothing new until something in it is removed.`,
     ...(file.path ? { path: file.path } : {}),
+    at,
+  };
+}
+
+/** The Inbox key of the notice on everything a person keeps (Workspace #storageNotice). */
+export const allStorageKey = "storage all";
+/**
+ * The person's one notice that their whole storage fills up, and in its place, that it is full: an app's own words when
+ * a write is refused may not say so. It opens Settings, Accounts, where what they use shows. `app`: whose file filled it.
+ */
+export function allStorageNotice(app: string, used: number, limit: number, full: boolean, at: number): Notice {
+  return {
+    app,
+    key: allStorageKey,
+    title: full ? "Your Alto storage is full" : `Your Alto storage is ${Math.floor((used / limit) * 100)}% full`,
+    body: full ? ownerFull({ used, limit }, true) : `${amount(used)} of ${amount(limit)} used. Once full, nothing new fits until you delete files and empty Trash.`,
+    path: "/accounts",
     at,
   };
 }

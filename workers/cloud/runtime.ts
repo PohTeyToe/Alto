@@ -334,6 +334,8 @@ function makeOAuth(state, later) {
 // SELECT), or a whole storage.transaction(), checked as it ends.
 const STORAGE_BYTES = __STORAGE_BYTES__;
 const STORAGE_FULL = "storage-full: This live file is over its " + ((STORAGE_BYTES / 1048576) | 0) + " MB storage quota. Remove something from it first.";
+// How big the file may grow while its owner's storage is full (person-storage.ts): small ones still can.
+const SMALL_BYTES = 1048576;
 
 /**
  * A stand-in for one of the runtime's objects (ctx, storage, sql, kv, a transaction): each of its methods and accessors,
@@ -438,15 +440,18 @@ function readCursor(cursor) {
 
 /**
  * The ctx the app's class gets: ctx with storage as a sealed, capped stand-in (seal), so the app never holds the real
- * storage, and so can't write around the quota (quota(): its bytes now). ctx.facets is left out: a facet's own facets
+ * storage, and so can't write around the quota (quota(): its bytes now; full(): why it may not grow at all past SMALL_BYTES, if so). ctx.facets is left out: a facet's own facets
  * would be storage of their own, outside it.
  */
-function sealCtx(ctx, acceptWebSocket, quota) {
+function sealCtx(ctx, acceptWebSocket, quota, full) {
   const storage = ctx.storage;
   const sql = storage.sql;
   const size = sizeReader(sql);
   const check = (before) => {
-    if (size() > quota() && size() > before) throw new ERROR(STORAGE_FULL);
+    if (size() <= before) return;
+    if (size() > quota()) throw new ERROR(STORAGE_FULL);
+    const why = full();
+    if (why && size() > SMALL_BYTES) throw new ERROR("storage-full: " + why);
   };
   const transactionSync = storage.transactionSync;
   const transaction = storage.transaction;
@@ -1197,7 +1202,7 @@ function wrap(Base, name) {
         const room = own(ctx.props, "room");
         state.room = typeof room === "number" && DATE_NOW() - own(ctx.props, "at") < ROOM_MS ? room : 0;
         state.upgrades = 0;
-        sealed = sealCtx(ctx, accept, () => state.room || STORAGE_BYTES);
+        sealed = sealCtx(ctx, accept, () => state.room || STORAGE_BYTES, () => (state.room ? undefined : state.full));
       } else {
         // A host without a quota (app-stub, a host-kit host that sets none) still seals storage, for its rewind alone.
         const storage = seal(read(REAL.storage, ctx, "storage"), { ...NO_REWIND, ...NO_ALARM }, forward);
@@ -1391,9 +1396,14 @@ function wrap(Base, name) {
       if (!this.#state.upgrades) this.#state.room = 0;
       this.#state.platform = platform;
       this.#state.info = info;
+      this.#state.full = own(info, "full");
       this.#state.asked = DATE_NOW();
       this.#state.attached?.();
       return true;
+    }
+    // Why the file may not grow past SMALL_BYTES now (its owner's storage is full), or undefined once it may again.
+    __altoFull(why) {
+      this.#state.full = why;
     }
     async fetch(request) {
       if (this.#unattached()) return new Response(UNATTACHED, { status: 503, headers: { [UNATTACHED_HEADER]: "1" } });

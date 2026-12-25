@@ -136,6 +136,8 @@ export class AppStore extends DurableObject<Env> {
     for (const col of ["deleted INTEGER", "title TEXT", "size INTEGER", "open_web INTEGER", "updated INTEGER", "storage INTEGER", "link_until INTEGER"]) {
       if (!has.has(col.split(" ")[0]!)) sql.exec(`ALTER TABLE rooms ADD COLUMN ${col}`);
     }
+    // Who uploaded each build, signed in, and its size (person-storage.ts): none for one from before Dec 25, 2026, or from a feed.
+    sql.exec(`CREATE TABLE IF NOT EXISTS uploaded (hash TEXT PRIMARY KEY, user TEXT NOT NULL, bytes INTEGER NOT NULL)`);
     this.#people = new People(sql, (user) => this.#knew(user));
   }
 
@@ -220,7 +222,7 @@ export class AppStore extends DurableObject<Env> {
         ...(typeof r.deleted === "number" ? { deleted: r.deleted } : {}),
       })),
       shared,
-      known: this.#people.has(user) || this.#knew(user),
+      known: this.#people.has(user) || this.#knew(user) || sql.exec(`SELECT 1 FROM uploaded WHERE user = ? LIMIT 1`, user).toArray().length > 0,
     };
   }
 
@@ -241,6 +243,7 @@ export class AppStore extends DurableObject<Env> {
     const sql = this.ctx.storage.sql;
     sql.exec(`DELETE FROM homes WHERE owner = ?`, user);
     sql.exec(`DELETE FROM accepted WHERE owner = ? OR user = ?`, user, user);
+    sql.exec(`DELETE FROM uploaded WHERE user = ?`, user);
     this.#people.forget(user);
     forgetNetwork(this.ctx.storage.kv, user);
   }
@@ -767,18 +770,18 @@ export class AppStore extends DurableObject<Env> {
    * now) and stores it by its hash (verify.ts bundleHash). Storing changes no
    * instance: each instance decides on its own upgrades (AppRunner).
    */
-  async put(bytes: Uint8Array, did: string, { frontendOnly = false, list = false }: { frontendOnly?: boolean; list?: boolean } = {}): Promise<Deployed> {
+  async put(bytes: Uint8Array, did: string, { frontendOnly = false, list = false, by = "" }: { frontendOnly?: boolean; list?: boolean; by?: string } = {}): Promise<Deployed> {
     const result = await verifyDeploy(bytes, undefined, { fetcher: didFetcher(this.env, this.ctx.exports), frontendOnly });
-    return this.#keep(result, did, bytes, list);
+    return this.#keep(result, did, bytes, list, by);
   }
 
   /**
    * Stores a verified bundle: into BUNDLES, where it is served, before it is recorded, so a recorded bundle is always
    * there. Kept here: its record and its backend's code. `bundle` is its bytes, or, for one sent in parts, the size of
    * its object staged in BLOBS. With `list` (an App Store upload), one the feed would refuse is refused before anything
-   * is kept.
+   * is kept. `by`: the signed-in person whose upload it is, for their storage.
    */
-  async #keep(result: Omit<DeployResult, "bundle">, did: string, bundle: Uint8Array | number, list = false): Promise<Deployed> {
+  async #keep(result: Omit<DeployResult, "bundle">, did: string, bundle: Uint8Array | number, list = false, by = ""): Promise<Deployed> {
     if (result.record.did !== did) throw new DeployError(`This bundle is ${result.record.did}, not ${did}.`, "wrong-app");
     if (list) this.#listable({ build: result.record.build, hash: result.record.bundleHash });
     const existing = this.get(result.record.bundleHash);
@@ -801,9 +804,27 @@ export class AppStore extends DurableObject<Env> {
       record.bundleHash,
       JSON.stringify(record),
     );
+    if (by) {
+      this.ctx.storage.sql.exec(`INSERT OR REPLACE INTO uploaded (hash, user, bytes) VALUES (?, ?, ?)`, record.bundleHash, by, typeof bundle === "number" ? bundle : bundle.length);
+      this.#tellUploaded([by]);
+    }
     this.#raiseServerFloor(record);
     log("bundle-stored", { app: did, hash: record.bundleHash.slice(0, 16), version: record.version });
     return record;
+  }
+
+  /** Tells each uploader's Workspace what their builds here take now (person-storage.ts), best effort: the next one says it anew. */
+  #tellUploaded(users: string[]) {
+    for (const user of new Set(users)) {
+      const bytes = this.ctx.storage.sql.exec(`SELECT coalesce(sum(bytes), 0) AS n FROM uploaded WHERE user = ?`, user).one().n as number;
+      this.ctx.waitUntil(this.ctx.exports.Workspace.getByName(user).storageSet(user, "builds", this.ctx.id.toString(), bytes).catch(() => {}));
+    }
+  }
+  /** Forgets a build whose bytes are deleted. */
+  #dropBuild(hash: string) {
+    const sql = this.ctx.storage.sql;
+    for (const t of ["chunks", "bundles"]) sql.exec(`DELETE FROM ${t} WHERE hash = ?`, hash);
+    this.#tellUploaded(sql.exec(`DELETE FROM uploaded WHERE hash = ? RETURNING user`, hash).toArray().map((r) => r.user as string));
   }
 
   /** Puts a verified bundle in BUNDLES: its bytes, or, for one sent in parts, its object in BLOBS as a stream. */
@@ -937,7 +958,7 @@ export class AppStore extends DurableObject<Env> {
         };
         const result = await verifyDeployRange({ read }, { fetcher: didFetcher(this.env, this.ctx.exports), frontendOnly });
         if (result.record.bundleHash !== hash) throw new DeployError("This is not the bundle the upload was started for.", "verify");
-        return await this.#keep(result, did, size, list);
+        return await this.#keep(result, did, size, list, by);
       } finally {
         // Copied to BUNDLES once verified, or not recorded (it failed a check, or the same bundle came whole meanwhile):
         // either way nothing reads the staged object again.
@@ -1096,8 +1117,7 @@ export class AppStore extends DurableObject<Env> {
     this.#feedChanged(did);
     for (const { did: of, bundleHash: hash } of records) {
       await this.env.BUNDLES.delete(bundleObject(of, hash));
-      sql.exec(`DELETE FROM chunks WHERE hash = ?`, hash);
-      sql.exec(`DELETE FROM bundles WHERE hash = ?`, hash);
+      this.#dropBuild(hash);
     }
     // What a DID that moved here had published before its move is in a store of its own still, its bytes public too.
     const kept = await storageDid(this.ctx.exports, did);
@@ -1119,8 +1139,7 @@ export class AppStore extends DurableObject<Env> {
     const records = sql.exec(`SELECT record FROM bundles`).toArray().map((r) => JSON.parse(r.record as string) as Deployed);
     for (const { did: of, bundleHash: hash } of records) {
       await this.env.BUNDLES.delete(bundleObject(of, hash));
-      sql.exec(`DELETE FROM chunks WHERE hash = ?`, hash);
-      sql.exec(`DELETE FROM bundles WHERE hash = ?`, hash);
+      this.#dropBuild(hash);
     }
     this.ctx.storage.kv.delete("store-feed");
     return { hashes: records.map((r) => r.bundleHash), files: this.fileCount() };
@@ -1174,8 +1193,7 @@ export class AppStore extends DurableObject<Env> {
       this.#raiseServerFloor(b);
       // Under the DID it is a build of: a moved app's from before are the old one's.
       await this.env.BUNDLES.delete(bundleObject(b.did, b.hash));
-      sql.exec(`DELETE FROM chunks WHERE hash = ?`, b.hash);
-      sql.exec(`DELETE FROM bundles WHERE hash = ?`, b.hash);
+      this.#dropBuild(b.hash);
     }
     if (go.length) log("bundles-pruned", { app: did, n: go.length, builds: go.map((b) => releaseLabel(b.release)) });
   }
@@ -1224,7 +1242,7 @@ export class AppStore extends DurableObject<Env> {
           record = await this.putParts(did, hash!, q.get("upload") ?? undefined, etags as string[], { frontendOnly: publish, list: publish, proven: () => proven(Number(q.get("size")), hash!), by: publish ? "" : (q.get("by") ?? "") });
         } else {
           if (publish && !(await proven(body!.length, await wholeHash(body!)))) return fail("no-proof", "Sign the upload with the app's key, now (pnpm app publish does).", 403);
-          record = await this.put(body!, did, { frontendOnly: publish, list: publish });
+          record = await this.put(body!, did, { frontendOnly: publish, list: publish, by: publish ? "" : (q.get("by") ?? "") });
         }
         if (publish) return json(this.#list(record, did));
         return json({ hash: record.bundleHash, version: record.version, build: record.build });

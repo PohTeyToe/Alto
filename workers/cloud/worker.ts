@@ -54,7 +54,8 @@ import { readJson } from "./bodies";
 import { gatewayResponse, isAltoGatewayCall, refusalResponse, type CallBudget, type Refusal } from "./ai";
 import { declares, notDeclared, type Api } from "../dashboard/src/lib/swbn/manifest";
 import { AiAccount } from "./ai-account";
-import { storageDid } from "./did-alias";
+import { appRunner, appStore, storageDid, type StorageDid } from "./did-alias";
+import type { StoreAbout } from "./app-store";
 import { aiByRole } from "./roles";
 import { listedHolders, type RoleName, type RolesState } from "../dashboard/src/lib/roles";
 import { MintStore, mintOrigin, mintPublic } from "./mint";
@@ -74,6 +75,8 @@ import { fail } from "./answers";
 import { FILE_STORAGE_BYTES } from "./runtime";
 import { aiKeysSecret } from "./ai-keys";
 import { loggedAlarm } from "./alarm-error";
+import { allStorageKey, allStorageNotice, storageWarning } from "./storage-warning";
+import { AllStorage, PersonStorage, RECOUNT_MS, STORAGE, buildsFull, fileKey, ownerFull, type StorageKind, type StorageUse } from "./person-storage";
 import { forget, wakeBy, type By } from "./decided";
 import { MAX_DEVICES, decidePush, pushGone, pushPayload, sendPush, vapidErrorCode, vapidKey, type PushDevice, type PushPolicy } from "./push";
 
@@ -239,13 +242,20 @@ const spendToday = (exports: any, user: string, what: "newFilesPerDay" | "buildB
 
 /** The refusal when `user` sent more bytes of builds today than LIMITS.buildBytesPerDay with these `bytes`; undefined when they fit, and then they are counted. */
 export async function overBuilds(exports: any, user: string, bytes: number): Promise<Response | undefined> {
+  const use: StorageUse | undefined = await exports.Workspace.getByName(user).storage(user, "builds").catch(() => undefined);
+  if (use?.limit != null && use.used + bytes > use.limit) return fail("quota", buildsFull(use), 507);
   if (await spendToday(exports, user, "buildBytesPerDay", bytes)) return undefined;
   log("over-day-limit", { what: "buildBytesPerDay" });
   return fail("quota", `At most ${LIMITS.buildBytesPerDay / 1024 ** 3} GB of builds a day. Try again tomorrow.`, 507);
 }
 
-/** The refusal when `user` made LIMITS.newFilesPerDay files today; undefined while they may make one more, and then it is counted. */
+/**
+ * The refusal when `user`'s storage is full, or they made LIMITS.newFilesPerDay files today; undefined while they may
+ * make one more, and then it is counted.
+ */
 export async function overFiles(exports: any, user: string): Promise<Response | undefined> {
+  const use: StorageUse | undefined = await exports.Workspace.getByName(user).storage(user, "files").catch(() => undefined);
+  if (use?.limit != null && use.used >= use.limit) return fail("quota", ownerFull(use, true), 507);
   if (await spendToday(exports, user, "newFilesPerDay", 1)) return undefined;
   log("over-day-limit", { what: "newFilesPerDay" });
   return fail("quota", `At most ${LIMITS.newFilesPerDay} new files a day. Try again tomorrow.`, 507);
@@ -787,6 +797,7 @@ export type DriveOp =
 export class Directory extends DurableObject<Env> {
   #dir = new HandleDirectory(this.ctx.storage.sql, this.env.ALTO_TEAM_NAMES, aiKeysSecret(this.env));
   #discord = new DiscordLinks(this.ctx.storage.sql);
+  #stored = new AllStorage(this.ctx.storage.sql, this.ctx.storage.kv);
   // Accounts being deleted (closing.ts), for the operator (operator.ts) and ShellEntry's check.
   #closings = new Closings(this.ctx.storage.sql);
   closings(): Closing[] {
@@ -830,6 +841,17 @@ export class Directory extends DurableObject<Env> {
   forgetPerson(user: string, apps: string[]): void {
     this.#dir.forget(user, apps);
     this.#discord.forget(user);
+    this.#stored.forget(user);
+  }
+  // How much each person keeps here (person-storage.ts), as their Workspace last told it.
+  storageNote(user: string, files: number, builds: number): void {
+    if (!this.#closings.shut(user)) this.#stored.note(user, files, builds, this.memberNow(user, "") === true);
+  }
+  storageUncounted(limit: number): string[] {
+    return this.#stored.uncounted(limit);
+  }
+  storageHour() {
+    return this.#stored.hour(Date.now());
   }
   userByEmail(email: string): string | null {
     return this.#dir.userByEmail(email);
@@ -925,7 +947,18 @@ const AGENT_SESSIONS = 100;
 /** The Agentbase hosts a person's Workspace lists. */
 const AGENTBASE_HOSTS = 50;
 
-/** One person's own bookkeeping: their webhook relays' count, and pointers to the files they let an agent into. */
+/** A count of everything a person keeps, under way: the apps left, and how many of the first one's files are done. */
+interface StorageCount {
+  user: string;
+  started: number;
+  apps?: string[];
+  from?: number;
+  missed?: number;
+}
+/** The files one round of it asks. */
+const COUNTED_AT_ONCE = 200;
+
+/** One person's own bookkeeping: how much they keep, their webhook relays' count, and pointers to the files they let an agent into. */
 export class Workspace extends DurableObject<Env> {
   /** Deletes all of it: the account is being deleted (operator.ts). */
   async wipe(): Promise<void> {
@@ -968,6 +1001,121 @@ export class Workspace extends DurableObject<Env> {
 
   relayGone(id: string): void {
     this.ctx.storage.kv.delete(`relay:${id}`);
+  }
+
+  // --- How much they keep here (person-storage.ts). `user`: whose Workspace this is.
+
+  #stored = new PersonStorage(this.ctx.storage.kv);
+  /** Whether they are on the team, which has no limit: asked again after a minute. */
+  #team?: { is: boolean; at: number };
+  async #limit(user: string): Promise<number | null> {
+    if (!this.#team || Date.now() - this.#team.at > 60_000) this.#team = { is: (await this.ctx.exports.Directory.getByName("all").memberNow(user, "")) === true, at: Date.now() };
+    return this.#team.is ? null : STORAGE.bytes;
+  }
+  async storage(user: string, kind: StorageKind): Promise<StorageUse> {
+    const limit = await this.#limit(user);
+    return { used: this.#stored.total(kind), limit };
+  }
+  /**
+   * `key` (a file, or a store's builds of theirs) holds `bytes` now. With `ask` it would once they are added: `ok` false,
+   * and nothing noted, when they don't fit. Either way what they use, for the file to know whether more fits.
+   */
+  async storageSet(user: string, kind: StorageKind, key: string, bytes: number, ask = false): Promise<StorageUse & { ok: boolean }> {
+    const limit = await this.#limit(user);
+    // Nothing awaits from here to the write: another file's ask sees this one's.
+    const now = Date.now();
+    const s = this.#stored;
+    const had = s.has(kind, key);
+    if (ask && limit !== null && bytes > had && s.total(kind) - had + bytes > limit) {
+      log("storage-full", { kind });
+      if (kind === "files") this.#storageNotice(user, key, s.total(kind), limit, true);
+      // Before anyone is told that twice: rows of files that are gone, if there are any.
+      void this.countStorage(user, 86_400_000);
+      return { ok: false, used: s.total(kind), limit };
+    }
+    // Until everything they had is counted, a file that tells its size for the first time may be an old one.
+    s.set(kind, key, bytes, now, this.ctx.storage.kv.get("storage-counted") === undefined && !had && !ask);
+    const grew = s.grewPast(limit === null ? STORAGE.teamDayBytes : STORAGE.dayBytes, now);
+    if (grew !== undefined) console.error(JSON.stringify({ src: "alto-cloud", event: "storage-person-grew", message: "One person added unusually much to their storage today", user, grew, used: s.total(kind), team: limit === null }));
+    if (kind === "files") this.#storageNotice(user, key, s.total(kind), limit);
+    this.#tellAll(user);
+    void this.countStorage(user, RECOUNT_MS);
+    return { ok: true, used: s.total(kind), limit };
+  }
+  /** Their notice that it fills up (storage-warning.ts): one when it does, one when it is full or something was `refused`, none once there is room again. */
+  #storageNotice(user: string, key: string, used: number, limit: number | null, refused = false) {
+    const kv = this.ctx.storage.kv;
+    const said = kv.get<"filling" | "full">("storage-said");
+    const next = limit === null ? "clear" : storageWarning(used, limit, said !== undefined);
+    const inbox = this.ctx.exports.Inbox.getByName(user);
+    if (next === "clear") {
+      if (!said) return;
+      kv.delete("storage-said");
+      this.ctx.waitUntil(inbox.remove(allStorageKey).catch(() => {}));
+      return;
+    }
+    // A single thing too big for what is left says so where it was refused: this is for a storage that is filling.
+    const say = limit !== null && used / limit >= 0.8 && (refused || used >= limit) ? "full" : next === "warn" ? "filling" : undefined;
+    if (!say || said === "full" || say === said) return;
+    kv.put("storage-said", say);
+    this.ctx.waitUntil(inbox.add(allStorageNotice(key.split("\n")[0]!, used, limit!, say === "full", Date.now())).catch(() => {}));
+  }
+  #toldAll?: { all: number; at: number };
+  /** The Directory's row of it: at once for a change of 10 MB, else with the first change after 10 minutes. */
+  #tellAll(user: string, now = false) {
+    const [files, builds] = [this.#stored.total("files"), this.#stored.total("builds")];
+    const was = this.#toldAll;
+    if (!now && was && Math.abs(files + builds - was.all) < 10 * 1024 ** 2 && Date.now() - was.at < 600_000) return;
+    this.#toldAll = { all: files + builds, at: Date.now() };
+    this.ctx.waitUntil(this.ctx.exports.Directory.getByName("all").storageNote(user, files, builds).catch(() => (this.#toldAll = was)));
+  }
+  /** Counts everything they have (alarm), unless that was done within `every`, or is under way. */
+  async countStorage(user: string, every = 0): Promise<void> {
+    const kv = this.ctx.storage.kv;
+    if (kv.get("storage-count") || Date.now() - (kv.get<number>("storage-counted") ?? 0) < every) return;
+    kv.put("storage-count", { user, started: Date.now() } satisfies StorageCount);
+    await this.ctx.storage.setAlarm(Date.now() + 1000);
+  }
+  alarm(): Promise<void> {
+    return loggedAlarm("Workspace", () => this.#count());
+  }
+  /** One round: COUNTED_AT_ONCE files of one app, each asked what it holds. An app or a file that doesn't answer keeps the rows it has. */
+  async #count(): Promise<void> {
+    const kv = this.ctx.storage.kv;
+    const c = kv.get<StorageCount>("storage-count");
+    if (!c) return;
+    const x = this.ctx.exports;
+    if (!c.apps) {
+      const [noted, drive]: [string[], { files: { app: string }[] }] = await Promise.all([x.Inbox.getByName(c.user).apps(), x.Drive.getByName(c.user).list()]);
+      c.apps = [...new Set(await Promise.all([...noted, ...drive.files.map((f) => f.app), ...this.#stored.apps()].filter((app) => app.startsWith("did:")).map((app) => storageDid(x, app))))];
+    }
+    const app = c.apps[0] as StorageDid | undefined;
+    if (app) {
+      const about: StoreAbout | undefined = await appStore(x, app).about(c.user).catch(() => undefined);
+      const from = c.from ?? 0;
+      const owned = about?.owned ?? [];
+      for (let i = from; i < Math.min(owned.length, from + COUNTED_AT_ONCE); i += 20) {
+        await Promise.all(owned.slice(i, i + 20).map((f) => appRunner(x, app, f).platformStored(c.user).catch(() => void (c.missed = (c.missed ?? 0) + 1))));
+      }
+      if (from + COUNTED_AT_ONCE < owned.length) c.from = from + COUNTED_AT_ONCE;
+      else {
+        if (about) this.#stored.keepOnly(app, new Set(owned.map((f) => fileKey({ app, ...f }))), c.started, Date.now());
+        c.apps.shift();
+        delete c.from;
+      }
+    }
+    // Wiped meanwhile: the account is being deleted (operator.ts).
+    if (!kv.get("storage-count")) return;
+    if (c.apps.length) {
+      kv.put("storage-count", c);
+      await this.ctx.storage.setAlarm(Date.now());
+      return;
+    }
+    this.#stored.sum();
+    kv.put("storage-counted", Date.now());
+    kv.delete("storage-count");
+    if (c.missed) log("storage-count-missed", { files: c.missed });
+    this.#tellAll(c.user, true);
   }
 
   /**
@@ -1444,6 +1592,15 @@ async function sweepSessions(exports: any): Promise<void> {
   log(failed ? "session-sweep-failed" : "retention", { what: "agent-sessions", people: people.length, ...(failed ? { failed } : {}) });
 }
 
+/** Everyone's storage once an hour (person-storage.ts): a line, an error line when it grew fast, and a first count of whoever has none. */
+async function storageHour(exports: any): Promise<void> {
+  const dir = exports.Directory.getByName("all");
+  const { fast, ...now }: ReturnType<AllStorage["hour"]> = await dir.storageHour();
+  log("storage-total", now);
+  if (fast) console.error(JSON.stringify({ src: "alto-cloud", event: "storage-all-grew", message: "Everyone's storage together grew unusually fast in 24 hours", ...now }));
+  for (const user of (await dir.storageUncounted(200)) as string[]) await exports.Workspace.getByName(user).countStorage(user).catch(() => {});
+}
+
 export { AppStore } from "./app-store";
 
 export { AppEntry } from "./app-entry";
@@ -1467,5 +1624,6 @@ export default {
     const r = await ctx.exports.OAuthClients.getByName("dcr").sweep();
     log("retention", { what: "oauth-registrations", ...r });
     await sweepSessions(ctx.exports);
+    await storageHour(ctx.exports);
   },
 };

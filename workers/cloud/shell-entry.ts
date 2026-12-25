@@ -1106,7 +1106,7 @@ export class ShellEntry extends WorkerEntrypoint<Env> {
         const over = await overBuilds(this.ctx.exports, by, Math.min(Number(request.headers.get("content-length")) || BUNDLE_MAX_BYTES, BUNDLE_MAX_BYTES));
         if (over) return over;
         return store.fetch(
-          new Request(`https://store/put?did=${encodeURIComponent(did)}`, {
+          new Request(`https://store/put?did=${encodeURIComponent(did)}&by=${encodeURIComponent(by)}`, {
             method: "POST",
             body: request.body,
             headers: { "content-length": request.headers.get("content-length") ?? "" },
@@ -1270,6 +1270,8 @@ export class ShellEntry extends WorkerEntrypoint<Env> {
       if (!parseDid(app)) return fail("bad-did", "Name the app by its DID.", 400);
       return (await isOffered(this.ctx.exports, user, app)) ? json({ offered: true }) : fail("not-offered", NOT_OFFERED, 403);
     }
+    // What they keep here, and the most they may (person-storage.ts).
+    if (path === "/storage" && request.method === "GET") return json(await this.ctx.exports.Workspace.getByName(user).storage(user, "files"));
     if (path === "/me/handle" && request.method === "PUT") {
       const body = (await jsonBody(request)) as { handle?: unknown } | null;
       const r: { handle?: string; error?: { code: string; message: string; status: number } } = await this.ctx.exports.Directory.getByName("all").set(user, body?.handle);

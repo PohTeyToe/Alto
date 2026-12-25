@@ -29,6 +29,7 @@ import { FACET_BUDGET, FacetBudget } from "./facet-budget";
 import { CallUnrun, FACET_RESTARTED, FACET_UPGRADED, RUNNER_RESET, isOldObject, isRestart, resetAnswer, toRunner } from "./runner-reset";
 import { cappedStream, leaving, readRequestCapped, readTextStart } from "./bodies";
 import { MAX_AI_REQUEST } from "../dashboard/src/lib/ai-call";
+import { fileKey, ownerFull, type StorageUse } from "./person-storage";
 import { BLOB_LIMITS, BlobError, Blobs, type BlobInfo, type BlobObjects, type BlobRoom } from "./blobs";
 import { mintCall } from "./mint";
 import { MintError } from "./mint-core";
@@ -1201,6 +1202,7 @@ export class AppRunner extends DurableObject<Env> {
           if (whole) stays = "Its attachments couldn't be deleted.";
         });
     if (stays) return { notEnded, stays };
+    await this.#tellStored({ gone: meta });
     this.#blobStore = undefined;
     try {
       this.ctx.facets.delete("app");
@@ -1819,13 +1821,16 @@ export class AppRunner extends DurableObject<Env> {
       const over = await overFiles(this.ctx.exports, meta.owner);
       if (over) return over;
       to = { app, className: meta.className, name: randomId(16) };
+      // The copy's whole size at once, before anything is copied.
+      const use: (StorageUse & { ok: boolean }) | undefined = await this.ctx.exports.Workspace.getByName(meta.owner).storageSet(meta.owner, "files", fileKey(to), await this.#stored(), true).catch(() => undefined);
+      if (use && !use.ok) return fail("quota", ownerFull(use, true), 507);
       const target = this.#runner(to);
       const named = await this.#idsOf([meta.owner, ...Object.keys(this.#ever()), ...(this.#kv.get<string[]>("old-people") ?? [])]);
       // Another app gets the owner's id alone (people.ts), before anything there is about them.
       const own = named[meta.owner]!;
       const ids = app === meta.app ? named : { [meta.owner]: own };
       if (app !== meta.app) await this.#store(app).adoptPerson(meta.owner, own);
-      const began: boolean = await target.platformForkBegin(to, meta.owner, record, from, this.#kv.get<Ran>("ran") ?? null, (await this.#blobs()).room().bytes, ids);
+      const began: boolean = await target.platformForkBegin(to, meta.owner, record, from, this.#kv.get<Ran>("ran") ?? null, (await this.#blobs()).room().bytes, ids, this.#kv.get<number>("size"));
       if (!began) return fail("exists", "This live file exists already.", 409);
       try {
         const sink: CopySink = {
@@ -1858,8 +1863,10 @@ export class AppRunner extends DurableObject<Env> {
   }
 
   /** A fork's first step, on the new file's runner: it is `to`, `owner`'s, on the build `record`, with the room and the "ran" build of the file it is copied from. False if a file is here already. */
-  async platformForkBegin(to: FileName, owner: string, record: Deployed, from: FileName, ran: Ran | null, room: number, ids: Record<string, string> = {}): Promise<boolean> {
+  async platformForkBegin(to: FileName, owner: string, record: Deployed, from: FileName, ran: Ran | null, room: number, ids: Record<string, string> = {}, size?: number): Promise<boolean> {
     if (this.#meta()) return false;
+    // For its owner's storage, until it is measured itself (#updateUnmeasured wants that done, so not "size").
+    if (size !== undefined) this.#kv.put("copied-size", size);
     // The copied data names people as the app it comes from does: in a duplicate they all keep those ids, in a fork of the
     // app its owner alone (people.ts).
     this.#kv.put("ids", ids);
@@ -2290,6 +2297,8 @@ export class AppRunner extends DurableObject<Env> {
           origins: shellOrigins(this.env),
           // env.alto.host: the cloud's one host service, Mint's, for the Mint app (platformHostCall).
           ...(this.#isMint(meta.app) ? { hostCalls: "answers" } : {}),
+          // Its owner's storage is full: the runtime keeps its database from growing.
+          full: this.#kv.get<string>("stored-full"),
         };
         try {
           await facet.__altoAttach(this.ctx.exports.InstanceApi({ props: { name: this.#name() } }), info);
@@ -2320,6 +2329,7 @@ export class AppRunner extends DurableObject<Env> {
     this.#budget.charge();
     try {
       await this.#withFacet((facet) => facet.__altoSize());
+      if (this.#kv.get("stored-full")) void this.#recheckFull();
       return true;
     } catch (e) {
       if (!(e instanceof FileGone || e instanceof BuildRefused || e instanceof FileRestoring)) throw e;
@@ -2567,6 +2577,7 @@ export class AppRunner extends DurableObject<Env> {
    * (assistant-ui/alto#69).
    */
   async #measure() {
+    if (this.#kv.get("stored-full")) await this.#recheckFull();
     if (this.#writes++ % 25 === 0 && this.#running()) {
       await this.#sized(Number(await this.#withFacet((facet) => facet.__altoSize())));
     }
@@ -2579,6 +2590,61 @@ export class AppRunner extends DurableObject<Env> {
     this.#kv.put("size", size);
     await this.#store(meta.app).setSize(meta.className, meta.name, size).catch(() => {});
     await this.#storageWarning(meta, size).catch(() => {});
+    await this.#tellStored();
+  }
+
+  // --- What it counts for in its owner's storage (person-storage.ts)
+
+  /** Everything the file holds: its attachments, those being written too, and its database as last measured. */
+  async #stored(): Promise<number> {
+    return (await this.#blobs()).held() + (this.#kv.get<number>("size") ?? this.#kv.get<number>("copied-size") ?? 0);
+  }
+  /** One at a time, so what its owner's Workspace hears last is the newest. */
+  #telling: Promise<unknown> = Promise.resolve();
+  /** What it heard last, from this instance: each wake says it anew, so a restore's (restore.ts) older size is told too. */
+  #storedTold?: number;
+  /**
+   * Tells its owner's Workspace what the file holds, if it said something else last (or `again`). With `ask`, before bytes
+   * that `held` counts already are written: why they may not be, or undefined. When the Workspace can't be asked they
+   * may: the next word sets it right. `gone`: the file is being deleted for good.
+   */
+  #tellStored({ ask = false, again = false, gone }: { ask?: boolean; again?: boolean; gone?: Meta } = {}): Promise<string | undefined> {
+    const run = this.#telling.then(async () => {
+      const meta = gone ?? this.#meta();
+      // A fork under way was counted whole before it began.
+      if (!meta || (!gone && (meta.forking || meta.purging))) return undefined;
+      const bytes = gone ? 0 : await this.#stored();
+      if (bytes === this.#storedTold && !again && !gone) return undefined;
+      const use: StorageUse & { ok: boolean } = await this.ctx.exports.Workspace.getByName(meta.owner).storageSet(meta.owner, "files", fileKey(meta), bytes, ask);
+      if (gone || this.#meta()?.purging) return undefined;
+      const full = use.limit !== null && use.used >= use.limit ? ownerFull(use) : undefined;
+      if (full !== this.#kv.get("stored-full")) {
+        if (full) this.#kv.put("stored-full", full);
+        else this.#kv.delete("stored-full");
+        // Not while it starts: its attach says it (#attach).
+        if (this.#attached) void this.#withFacet((facet) => facet.__altoFull(full)).catch(() => {});
+      }
+      if (!use.ok) return ownerFull(use);
+      this.#storedTold = bytes;
+      return undefined;
+    });
+    const told = run.catch((e: unknown) => {
+      if (!isRestart(e)) log("storage-tell-failed", { message: e instanceof Error ? e.message : String(e) });
+      return undefined;
+    });
+    this.#telling = told;
+    return told;
+  }
+  #fullChecked = 0;
+  /** While its owner's storage is full: whether it still is, asked every 10 seconds at most. */
+  async #recheckFull(): Promise<void> {
+    if (Date.now() - this.#fullChecked < 10_000) return;
+    this.#fullChecked = Date.now();
+    await this.#tellStored({ again: true });
+  }
+  /** The count of all its owner has (Workspace #count): tells what it holds, whatever it said last. */
+  async platformStored(owner: string): Promise<void> {
+    if (this.#meta()?.owner === owner) await this.#tellStored({ again: true });
   }
 
   /**
@@ -3237,6 +3303,7 @@ export class AppRunner extends DurableObject<Env> {
       most: LIMITS.blobRoomBytes,
       atomic: (fn) => this.ctx.storage.transactionSync(fn),
       log: (event, fields) => console.error(JSON.stringify({ src: "alto-cloud", event, ...fields })),
+      admit: () => this.#tellStored({ ask: true }),
     });
     return this.#blobStore;
   }
@@ -3283,7 +3350,12 @@ export class AppRunner extends DurableObject<Env> {
   async platformBlobPut(key: unknown, bytes: unknown, options: unknown) {
     // Sent before the app ended (#purge): it would stay in the bucket after everything else is gone.
     if (this.#meta()?.purging) throw new FileGone();
-    return this.#blobCall((b) => b.put(key, bytes, (options ?? {}) as { type?: unknown; append?: unknown }));
+    try {
+      return await this.#blobCall((b) => b.put(key, bytes, (options ?? {}) as { type?: unknown; append?: unknown }));
+    } finally {
+      // Smaller than before, or it failed after it was counted.
+      void this.#tellStored();
+    }
   }
   platformBlobHead(key: unknown) {
     return this.#blobCall((b) => b.head(key));
@@ -3292,8 +3364,10 @@ export class AppRunner extends DurableObject<Env> {
     const part = await this.#blobCall((b) => b.part(key, n));
     return part ? (part.buffer.slice(part.byteOffset, part.byteOffset + part.byteLength) as ArrayBuffer) : null;
   }
-  platformBlobDelete(key: unknown) {
-    return this.#blobCall((b) => b.delete(key));
+  async platformBlobDelete(key: unknown) {
+    const deleted = await this.#blobCall((b) => b.delete(key));
+    void this.#tellStored();
+    return deleted;
   }
   platformBlobList(options: unknown) {
     return this.#blobCall((b) => b.list((options ?? {}) as { after?: unknown; limit?: unknown }));

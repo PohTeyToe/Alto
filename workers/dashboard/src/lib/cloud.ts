@@ -757,6 +757,9 @@ export async function setMyHandle(handle: string): Promise<string> {
   return next;
 }
 
+/** What the person's files take in the Alto cloud, in bytes, and the most they may (null: no limit; workers/cloud/person-storage.ts). */
+export const myStorage = (): Promise<{ used: number; limit: number | null }> => cloudJson("/storage");
+
 /** What the person published on alto.town, and under which name (workers/cloud/mint.ts). */
 export const publishing = (): Promise<Publishing> => cloudJson("/publish");
 
