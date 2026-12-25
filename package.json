@@ -70,7 +70,7 @@
     "dompurify": "3.5.2",
     "esbuild-wasm": "0.28.2",
     "fflate": "0.8.4",
-    "isomorphic-git": "1.45.14",
+    "isomorphic-git": "1.45.16",
     "just-bash": "3.6.5",
     "lucide-react": "1.94.0",
     "marked": "18.4.2",
