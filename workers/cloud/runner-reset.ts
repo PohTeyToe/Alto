@@ -61,6 +61,12 @@ const OWN_ENDS = new Set([FACET_UPGRADED, FACET_RESTARTED]);
 export const isRestart = (e: unknown): boolean =>
   isCodeReset(e) || isDropped(e) || (e instanceof Error && OWN_ENDS.has(messageOf(e)));
 
+/**
+ * One of our Durable Objects still runs the version before the caller's, for the minutes a deploy takes: it lacks a
+ * method the caller has. Workers' own words for that, whole: an app's "… is not a function" is the app's error.
+ */
+export const isOldObject = (e: unknown): boolean => e instanceof Error && /^(?:TypeError: )?The RPC receiver does not implement the method "\w+"\.$/.test(messageOf(e));
+
 const READS = new Set(["GET", "HEAD"]);
 
 /**

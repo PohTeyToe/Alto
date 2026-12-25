@@ -18,7 +18,7 @@ import { proofKey } from "./auth";
 import { liveWorkerId, parseLiveWorkerId, type Role } from "../dashboard/src/lib/live-workers/model";
 import { parseResource, parseResourcePath, resourceMetadataUrl, sha256B64, underResource } from "./oauth";
 import { COMPATIBILITY_DATE, configVersion, serverModules } from "./runtime";
-import { toRunner } from "./runner-reset";
+import { isOldObject, toRunner } from "./runner-reset";
 import { leaving, readRequestCapped } from "./bodies";
 import { ALTO_GATEWAY_KEY } from "./ai";
 import { ROOT, baseName, fileAt } from "./drive";
@@ -27,7 +27,7 @@ import { SIG_PARAM, canonicalPath, checkSig, sealAnswer, signedAnswer } from "./
 import { withoutCookies } from "./cookies";
 import { FILE_TOKEN_TYPE, TOKEN_ISSUER, TokenError, carriesPlatformToken, peekTokenType, verifyFileToken, verifyAppToken } from "./token";
 import { NO_STORE, fail, json } from "./answers";
-import { isOldStore, type AppPerson } from "./people";
+import type { AppPerson } from "./people";
 import type { AppStore, KeysRefusal } from "./app-store";
 import { sessionOfPath, sessionPath, sessionTokenFits } from "./agent-sessions";
 import { AGENT_REFUSED } from "./names";
@@ -159,7 +159,7 @@ export class AppEntry extends WorkerEntrypoint<Env> {
     // Every answer here is app code's or carries it: none sets a cookie at Alto's origin (cookies.ts).
     const answer = () =>
       this.#answer(request).catch((e: unknown) => {
-        if (!isOldStore(e)) throw e;
+        if (!isOldObject(e)) throw e;
         return fail("try-again", "Alto is being updated. Try again in a moment.", 503);
       });
     return withoutCookies(await leaving(request, answer, () => streamedOn.has(request)));

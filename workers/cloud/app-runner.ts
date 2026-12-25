@@ -26,7 +26,7 @@ import { Schedules } from "./schedules";
 import { storageNotice, storageNoticeKey, storageWarning } from "./storage-warning";
 import { appNoticeKey, noticeRecipient, noticeText } from "./push";
 import { FACET_BUDGET, FacetBudget } from "./facet-budget";
-import { FACET_RESTARTED, FACET_UPGRADED, RUNNER_RESET, isRestart, resetAnswer, toRunner } from "./runner-reset";
+import { FACET_RESTARTED, FACET_UPGRADED, RUNNER_RESET, isOldObject, isRestart, resetAnswer, toRunner } from "./runner-reset";
 import { cappedStream, leaving, readRequestCapped, readTextStart } from "./bodies";
 import { MAX_AI_REQUEST } from "../dashboard/src/lib/ai-call";
 import { BLOB_LIMITS, BlobError, Blobs, type BlobInfo, type BlobObjects, type BlobRoom } from "./blobs";
@@ -50,7 +50,7 @@ import { COPIER, COPIER_CLASS, copyDatabase, type CopierStub, type OwnCopierStub
 import { RESTORING, isShut, readRecord, readShut, startedAt, writeRecord } from "./restore";
 import type { KeysRefusal } from "./app-store";
 import { AGENT_REFUSED } from "./names";
-import { isOldStore, type AppPerson } from "./people";
+import type { AppPerson } from "./people";
 import { LIMITS, TooBig, appHeaders, didFetcher, getPublic, inviteNoticeKey, isAgentCall, jsonBody, feedFailure, listedKey, log, overFiles, readFeeds, shellOrigins, signedOut, urlKey, withoutPlatformHeaders, type Call, type Env, type Invite, type Notice, type Profile, type R2BucketLike } from "./worker";
 
 /** One LiveWorker's objects in the bucket: under a prefix only its supervisor knows how to name. */
@@ -430,9 +430,7 @@ export class AppRunner extends DurableObject<Env> {
 
   /** `user` said yes to the app knowing who they are: joined, took an invite, shared this file or opened it to the web. */
   async #agree(user: string): Promise<void> {
-    await this.#store(this.#meta()!.app)
-      .agree(user)
-      .catch((e: unknown) => (isOldStore(e) ? undefined : Promise.reject(e)));
+    await this.#store(this.#meta()!.app).agree(user);
   }
 
   /** `people` as the app may know them: by its own ids, with the names and pictures of those who said yes. */
@@ -520,9 +518,9 @@ export class AppRunner extends DurableObject<Env> {
       if (e instanceof BuildRefused) return fail(e.refusal.error, e.refusal.message, e.refusal.status);
       if (e instanceof FileGone) return fail("no-actor", e.message, 404);
       if (e instanceof FileRestoring) return fail("restoring", e.message, 503);
-      // A deploy reset this object, Cloudflare dropped its connection, or its facet was replaced for a new build,
-      // mid-request: the edge tries a read again (workers/cloud/runner-reset.ts). Not an error of the code's.
-      if (isRestart(e) || isOldStore(e)) {
+      // A deploy reset this object or hasn't reached one it calls, Cloudflare dropped its connection, or its facet was
+      // replaced for a new build, mid-request: the edge tries a read again (workers/cloud/runner-reset.ts). Not an error of the code's.
+      if (isRestart(e) || isOldObject(e)) {
         log("runner-cut", { app: call.app, message: (e as Error).message.slice(0, 200) });
         return resetAnswer(request.method);
       }
@@ -1643,11 +1641,7 @@ export class AppRunner extends DurableObject<Env> {
       // Another app gets the owner's id alone (people.ts), before anything there is about them.
       const own = named[meta.owner]!;
       const ids = app === meta.app ? named : { [meta.owner]: own };
-      if (app !== meta.app) {
-        await this.#store(app)
-          .adoptPerson(meta.owner, own)
-          .catch((e: unknown) => (isOldStore(e) ? undefined : Promise.reject(e)));
-      }
+      if (app !== meta.app) await this.#store(app).adoptPerson(meta.owner, own);
       const began: boolean = await target.platformForkBegin(to, meta.owner, record, from, this.#kv.get<Ran>("ran") ?? null, (await this.#blobs()).room().bytes, ids);
       if (!began) return fail("exists", "This live file exists already.", 409);
       try {

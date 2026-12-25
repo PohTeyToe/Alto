@@ -13,7 +13,7 @@ import { build } from "esbuild-wasm";
 
 const bundled = (
   await build({
-    stdin: { contents: `export * from "./workers/cloud/runtime.ts"; export { FIRST_ORIGIN, KEPT_HEADERS, withoutKeys } from "./workers/cloud/egress.ts";`, resolveDir: process.cwd() },
+    stdin: { contents: `export * from "./workers/cloud/runtime.ts"; export { FIRST_ORIGIN, KEPT_HEADERS, withoutKeys } from "./workers/cloud/egress.ts"; export { isOldObject } from "./workers/cloud/runner-reset.ts";`, resolveDir: process.cwd() },
     bundle: true,
     write: false,
     format: "esm",
@@ -22,7 +22,7 @@ const bundled = (
     logLevel: "error",
   })
 ).outputFiles[0].text;
-const { backendModules, serverModules, CLOUD_BACKEND, COMPATIBILITY_DATE, COMPATIBILITY_FLAGS, FIRST_ORIGIN, KEPT_HEADERS, withoutKeys } = await import(`data:text/javascript;base64,${Buffer.from(bundled).toString("base64")}`);
+const { backendModules, serverModules, CLOUD_BACKEND, COMPATIBILITY_DATE, COMPATIBILITY_FLAGS, FIRST_ORIGIN, KEPT_HEADERS, withoutKeys, isOldObject } = await import(`data:text/javascript;base64,${Buffer.from(bundled).toString("base64")}`);
 
 // An app as a deploy stores it: one Durable Object class, which alto.js wraps and re-exports.
 const app = `import { DurableObject } from "cloudflare:workers";\nexport class App extends DurableObject {}\n`;
@@ -214,7 +214,8 @@ const probe = `export default {
     const seen = await s.__altoRpc("seen", [], { user: "owner-1", roles: ["owner"] });
     if (seen.realCtx) failures.push("app code was handed the runtime's real ctx through Object.prototype.get");
     if (seen.restore) failures.push("app code can schedule a rewind of its storage (onNextSessionRestoreBookmark), which rewinds its supervisor's too");
-    return Response.json({ failures });
+    const missing = await s.missing().then(() => "nothing", (e) => e.message);
+    return Response.json({ failures, missing });
   },
 };`;
 // Both ways the runtime seals an app's ctx: with a storage quota (sealCtx) and without one (wrap's own seal, which
@@ -252,7 +253,10 @@ for (const [mode, options] of [["with a storage quota", { storageBytes: 1 << 20 
   try {
     const text = await (await hostileMf.dispatchFetch("http://check/")).text();
     try {
-      failures = JSON.parse(text).failures;
+      const said = JSON.parse(text);
+      failures = said.failures;
+      // Workers' words for a method an object lacks: by them a call into one a deploy hasn't reached yet is tried again.
+      if (said.missing && !isOldObject(new Error(said.missing))) failures.push(`isOldObject (workers/cloud/runner-reset.ts) doesn't know what Workers says of a missing method: ${said.missing}`);
     } catch {
       failures = [`the hostile app's check didn't run: ${text.slice(0, 500)}`];
     }
@@ -262,7 +266,7 @@ for (const [mode, options] of [["with a storage quota", { storageBytes: 1 << 20 
     await hostileMf.dispose().catch(() => {});
   }
   if (failures.length) {
-    console.error(`A hostile app gets past the runtime (${mode}):\n  ${failures.join("\n  ")}`);
+    console.error(`The runtime with a hostile app isn't as it should be (${mode}):\n  ${failures.join("\n  ")}`);
     process.exit(1);
   }
 }

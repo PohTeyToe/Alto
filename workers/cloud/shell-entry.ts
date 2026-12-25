@@ -43,7 +43,7 @@ import { MAX_PERF, MAX_PERF_BYTES, readPerfReports, reportVersion } from "../das
 import { TOKEN_LIFETIME_S, importSigningKey, isJkt, mintAppToken, type SigningKey } from "./token";
 import { closeBroker, cloudDbatStore, mintFor, openBroker, type MintResult, type Requester } from "./dbat";
 import type { By } from "./decided";
-import { isOldStore, type AppPerson } from "./people";
+import type { AppPerson } from "./people";
 import { NO_STORE, fail, json } from "./answers";
 import { RECOVERY_LOG_PAGE } from "./recovery-log-page";
 import { agentsRoute } from "./agent-sessions-routes";
@@ -597,8 +597,6 @@ export class ShellEntry extends WorkerEntrypoint<Env> {
         try {
           return ((await store.peopleOf([sub])) as Record<string, AppPerson>)[sub]!.id;
         } catch (e) {
-          // As before ids, for the minutes a deploy takes to reach the app's store.
-          if (isOldStore(e)) return undefined;
           if (tries === 3) throw e;
         }
       }
