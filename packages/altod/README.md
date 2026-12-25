@@ -246,7 +246,8 @@ altod, start the new one once, with the files' data in place, before you put fol
 then, and for a file that never ran, altod can't tell that they are older, and the app's newer code runs on data it
 never updated. After it, a file with such folders doesn't open (`data-unknown`, 409): restore the whole data folder of
 that copy instead. To bring back only the one file, start altod on that whole folder once, stop it, and take the file's
-folders from there.
+folders from there. Either way, that start runs every schedule in the copy that is past due, for all its files, so what
+those do outside altod, such as sending a message, can happen a second time.
 
 When restoring an older backup, a complete attachment can be read even if another attachment is missing parts.
 Restore the missing parts to their original folder and restart altod. The next attachment read migrates the recovered bytes.
