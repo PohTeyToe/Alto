@@ -367,15 +367,6 @@ export class Tree {
   }
 
   /**
-   * The file a path names, with nothing under it: locate's answer when no segment is left over, so a page's path and
-   * an agent's address name the same file.
-   */
-  resolve(segments: string[]): { app: string; id: string } | undefined {
-    const hit = this.locate(segments);
-    return hit && hit.rest.length === 0 ? { app: hit.app, id: hit.id } : undefined;
-  }
-
-  /**
    * The file a URL path reaches, and what is under it: folders' names lead to the first segment that names a file
    * (as it is, or without its extension), and the segments after it are a path inside that file ("…/plan/mcp",
    * "…/plan.git/info/refs"). Files and folders share a folder's names, so there is one answer. Undefined when the
@@ -432,7 +423,6 @@ export async function fileAtAddress(exports: any, address: string): Promise<{ ap
   } catch {
     return undefined;
   }
-  const owner: string | null = await exports.Directory.getByName("all").userOf(handle, true);
-  const hit: { app: string; id: string } | null = owner ? await exports.Drive.getByName(owner).resolve(segments.slice(1)) : null;
-  return hit ? { ...hit, name: segments.at(-1)! } : undefined;
+  const at = await fileAt(exports, handle, segments.slice(1));
+  return at && !at.hit.rest.length ? { app: at.hit.app, id: at.hit.id, name: segments.at(-1)! } : undefined;
 }

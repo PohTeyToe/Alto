@@ -323,7 +323,6 @@ export async function agentsRoute(request: Request, path: string, user: string, 
 
 const browserOnly = () => fail("browser-only", "Your computers and their sessions are changed from Alto's Agents page in a browser, not a CLI's sign-in.", 403);
 
-/** The file at an address (/<handle>/<folders>/<name>, or the full URL), as the Drive names it. */
 /** What to open in a session: a file by its app and LiveWorker, or by its address (path); the rest is optional. */
 export interface FileAsk {
   app?: unknown;
