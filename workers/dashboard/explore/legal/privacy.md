@@ -16,7 +16,7 @@ Alto is made by AgentbaseAI Inc., a Delaware company in San Francisco. This page
 
 **Your account.** You sign in with an assistant-ui account. It holds your name, email address, picture, and how you sign in (password as a hash, passkey, Google or Apple). It also records each sign-in: time, IP address, browser, city and country. Alto keeps your email, name, picture, handle and the organizations you belong to. Your handle starts as the part of your email before the @, and you can change it.
 
-**Your files.** What you and your apps put in files, their names and folders, attachments, and who you share them with. Also who was on a file before, when it was made and last changed, and who last had it open and when.
+**Your files.** What you and your apps put in files, their names and folders, attachments, and who you share them with. Also who was on a file before, when it was made and last changed, and who last had it open and when. We also keep count of how much you store.
 
 **Your conversations with Chat.** Chat is Alto's assistant. In your account we keep what you write to it and what it answers, the pictures and text files you attach, and the steps it took to make an app, with parts of that app's code. You can delete a conversation in Chat.
 
