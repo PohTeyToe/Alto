@@ -143,7 +143,8 @@ function publisher(trace: Trace, state: State, host: StatewireHost.StateHost, bl
   const publishOnce = async () => {
     const logs = trace.logs();
     const log = logs.find((l) => !l.sub);
-    // The sub-agents' steps reach the session's only through what they fold onto its calls (a running task's words).
+    // The sub-agents' steps reach the page only through what they fold onto the session's calls (a running task's words)
+    // and in the totals (totalsOf below).
     let subagents = false;
     for (const l of logs) if (l !== log && l.ingest.fold.takeChanges().changed.size) subagents = true;
     if (!log) return;
