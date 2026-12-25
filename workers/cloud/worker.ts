@@ -1390,6 +1390,7 @@ export { AgentbaseHost, AgentTrace } from "./agentbase";
 export { DidMoves } from "./did-moves";
 export { RecoveryLog } from "./recovery-log";
 export { RestoreEntry } from "./restore";
+export { KeyMovesEntry } from "./key-moves-entry";
 
 /**
  * `search` without the parameters `names` holds (by name as URLSearchParams reads it), the rest byte for byte and in

@@ -20,6 +20,7 @@
 // committed() unsettled), and devices hear of a commit SETTLE_MS later, so every isolate maps a DID before any device
 // runs it. If DidMoves can't be read and this isolate never read it, the call fails (and is retried), rather than put
 // a moved app's data under the wrong name.
+import type { Deployed } from "./deploy";
 import type { DidMove } from "./did-moves";
 import { instanceName } from "./routing";
 
@@ -87,6 +88,8 @@ interface Known {
   back: Map<string, string>;
   /** A move's `from` to its `to`. */
   forward: Map<string, string>;
+  /** The private moves (own-moves.ts), by both their DIDs: the old one of each. */
+  hidden: Map<string, string>;
 }
 
 // Only settled values live across requests (a promise from one request can't settle in another).
@@ -96,7 +99,7 @@ async function moves(exports: any): Promise<Known> {
   if (known && Date.now() - known.at < FRESH_MS && Date.now() >= known.at) return known;
   try {
     const list: DidMove[] = await exports.DidMoves.getByName("all").committed(false);
-    known = { at: Date.now(), back: new Map(list.map((m) => [m.to, m.from])), forward: new Map(list.map((m) => [m.from, m.to])) };
+    known = { at: Date.now(), back: new Map(list.map((m) => [m.to, m.from])), forward: new Map(list.map((m) => [m.from, m.to])), hidden: new Map(list.flatMap((m) => (m.own ? ([[m.from, m.from], [m.to, m.from]] as const) : []))) };
   } catch (e) {
     if (!known) throw e;
   }
@@ -115,11 +118,30 @@ export async function storageDid(exports: any, did: string): Promise<StorageDid>
   return keptDid(follow((await moves(exports)).back, did));
 }
 
-/** The newest DID of `did`'s app: itself, unless it moved. What devices are told. */
-export async function publicDid(exports: any, did: string): Promise<string> {
+/**
+ * The newest DID of `did`'s app: itself, unless it moved. What devices are told: `user` names the person where they may
+ * have nothing to do with the app's files, who then isn't told of a private move (hears).
+ */
+export async function publicDid(exports: any, did: string, user?: string): Promise<string> {
   if (!did.startsWith("did:")) return did;
-  return follow((await moves(exports)).forward, did);
+  const known = await moves(exports);
+  if (user !== undefined && known.hidden.has(did) && !(await hears(exports, known, user, did))) return did;
+  return follow(known.forward, did);
 }
+
+/**
+ * The newest build of the app `did` names, or null. A did:key's is one signed as that did:key, so nobody who knows only
+ * its old DID learns of a private move from it, and one who is told the new DID gets a build that runs as it (AppStore.adopt
+ * brings it before the move commits). A DID that moved in public answers with its app's newest, under its newest DID.
+ */
+export async function latestOf(exports: any, did: string): Promise<Deployed | null> {
+  const store = await storeOf(exports, did);
+  const { hidden, forward } = await moves(exports);
+  return store.latest(hidden.has(did) || (did.startsWith("did:key:") && !forward.has(did)) ? did : undefined);
+}
+
+/** Whether `user` is told of the private move `did` is in: they made the app, or have a file of it (own-moves.ts). */
+const hears = (exports: any, known: Known, user: string, did: string): Promise<boolean> => exports.DidMoves.getByName("all").tellsOwn(user, known.hidden.get(did));
 
 /** Every DID the app kept under `did` has had since, its newest last: what a device may still run it as. */
 export async function allDids(exports: any, did: StorageDid): Promise<string[]> {
@@ -129,23 +151,29 @@ export async function allDids(exports: any, did: StorageDid): Promise<string[]> 
   return out;
 }
 
-/** Where `did`'s app moved, when it did: such a DID takes no new deployments or secrets. */
-export async function movedTo(exports: any, did: string): Promise<string | undefined> {
-  return (await moves(exports)).forward.get(did);
+/**
+ * Where `did`'s app moved, when it did: such a DID takes no new deployments or secrets. `told`: whether `user` ("" for
+ * nobody known) may hear where to, which only a private move keeps from anyone.
+ */
+export async function movedTo(exports: any, did: string, user = ""): Promise<{ to: string; told: boolean } | undefined> {
+  const known = await moves(exports);
+  const to = known.forward.get(did);
+  return to === undefined ? undefined : { to, told: !known.hidden.has(did) || (user !== "" && (await hears(exports, known, user, did))) };
 }
 
 /**
  * A person's decisions by app, as their account keeps them (each under its app's storage DID), for their devices: under
  * every DID of the app, so a device still on the old DID and one on the new read the same. One kept under a DID that
- * has since moved onto another's storage is set aside, like that DID's data.
+ * has since moved onto another's storage is set aside, like that DID's data. A private move only if `user` hears of it.
  */
-export async function forDevices<T>(exports: any, byApp: Record<string, T>): Promise<Record<string, T>> {
-  const { back, forward } = await moves(exports);
+export async function forDevices<T>(exports: any, user: string, byApp: Record<string, T>): Promise<Record<string, T>> {
+  const known = await moves(exports);
+  const { back, forward, hidden } = known;
   const out: Record<string, T> = {};
   for (const [did, v] of Object.entries(byApp)) {
     if (back.has(did)) continue;
     out[did] = v;
-    for (let at = did, i = 0; i < MAX_HOPS && forward.has(at); i++) out[(at = forward.get(at)!)] = v;
+    for (let at = did, i = 0; i < MAX_HOPS && forward.has(at) && (!hidden.has(at) || (await hears(exports, known, user, at))); i++) out[(at = forward.get(at)!)] = v;
   }
   return out;
 }

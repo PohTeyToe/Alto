@@ -10,6 +10,8 @@ import { InstallLink } from "./components/InstallLink";
 import { PwaPrompts, UpdateBar } from "./components/PwaPrompts";
 import { AllowSheet, DbatBroker, useAllowWanted } from "./lib/dbat";
 import { useAccount } from "./lib/cloud";
+import type { DidMove } from "./lib/did-moves";
+import { markSeen, moveId, useNewMoves } from "./lib/own-moves";
 import { closeTab, getTabInfo, getTabs, lastUsedTab, openTab, reorderTabs, useIsAwake, useTabBadge, useTabInfo, useTabs } from "./lib/tabs";
 import { closeSide, isWide, openFromApp, pruneSide, setMain, sideId, useWindows } from "./lib/windows";
 import { useGoHome } from "./lib/use-go-home";
@@ -54,6 +56,7 @@ const TabTools = lazy(() => import("./components/TabTools").then((m) => ({ defau
 const FilePicker = lazy(() => import("./components/FilePicker").then((m) => ({ default: m.FilePicker })));
 const ShareSheet = lazy(() => import("./components/ShareSheet").then((m) => ({ default: m.ShareSheet })));
 const PermissionPrompts = lazy(() => import("./components/PermissionPrompts").then((m) => ({ default: m.PermissionPrompts })));
+const KeyMoves = lazy(() => import("./components/KeyMoves").then((m) => ({ default: m.KeyMoves })));
 const VoiceNotice = lazy(() => import("./components/VoiceNotice").then((m) => ({ default: m.VoiceNotice })));
 const AgentBridge = lazy(() => import("./components/AgentBridge").then((m) => ({ default: m.AgentBridge })));
 const QuickOpen = lazy(() => import("./components/QuickOpen").then((m) => ({ default: m.QuickOpen })));
@@ -109,6 +112,11 @@ export function Layout() {
   // Alto's own sidebar, in a left panel at the start: where to go (NavSidebar.tsx).
   const nav = useNavSidebar(sidebar.phone, NATIVE_BAR);
   const signedOut = useAccount().status === "signed-out";
+  // Kept as they were when shown: one stopped there stays in the list, saying so.
+  const newMoves = useNewMoves();
+  const [movesShown, setMovesShown] = useState<DidMove[]>();
+  const more = newMoves.filter((m) => !movesShown?.some((s) => moveId(s) === moveId(m)));
+  if (more.length) setMovesShown([...(movesShown ?? []), ...more]);
   const [wide, setWide] = useState(isWide);
   useEffect(() => {
     const resize = () => setWide(isWide());
@@ -399,6 +407,17 @@ export function Layout() {
       {voiceShown && (
         <LazyPart>
           <VoiceNotice />
+        </LazyPart>
+      )}
+      {movesShown && (
+        <LazyPart>
+          <KeyMoves
+            moves={movesShown}
+            onClose={() => {
+              markSeen(movesShown);
+              setMovesShown(undefined);
+            }}
+          />
         </LazyPart>
       )}
       {picking && (

@@ -1355,7 +1355,7 @@ export class MintStore extends DurableObject<MintEnv> {
       // Kept whether or not it has a backend: Mint's builds are served by hash from here.
       // An app that moved to another DID builds there now; one that moved here keeps its store under the old DID.
       const to = await movedTo((this.ctx as unknown as { exports: any }).exports, did);
-      if (to) throw new Error(`This app moved to ${to}.`);
+      if (to) throw new Error(`This app moved to ${to.to}.`);
       return await (await this.#appStore(did)).put(signed, did, { frontendOnly: true });
     } catch (e) {
       throw new MintError("refused", `The cloud refused the build: ${e instanceof Error ? e.message : String(e)}`, 400);

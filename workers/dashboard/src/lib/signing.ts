@@ -39,6 +39,16 @@ export async function getSigner(did: string): Promise<Signer | undefined> {
   return record && signerOf(record);
 }
 
+/** Signs a build as `did`'s key as the very build it is, its number kept: another key's build of it (device-moves.ts). Its next one is above it. */
+export async function signSameBuild(bytes: Uint8Array, did: string): Promise<Uint8Array> {
+  const build = (await import("./pack")).ownBuild(bytes);
+  const keys = await store("readwrite", KEYS);
+  const record = (await req(keys.get(did))) as StoredKey | undefined;
+  if (!record) throw new Error("The signing key for this app is not on this device.");
+  if (build !== undefined && build > (record.build ?? 0)) await committed(keys.put({ ...record, build }));
+  return signWithKey(bytes, did);
+}
+
 /** Deletes the key of `did` and its build counter: an app made with it is gone, and nothing signs as it again. */
 export async function deleteKey(did: string): Promise<void> {
   await committed((await store("readwrite", KEYS)).delete(did));

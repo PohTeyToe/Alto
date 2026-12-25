@@ -8,7 +8,7 @@
 // per scan, resumably (InstalledApp.moving says one is under way). The old copy is placed first (origins.ts bootTarget),
 // so the carry reads the origin it runs on: one still on its legacy label is carried to its new one (relabel) first, and
 // until that succeeds the move waits for the next scan.
-//   1. the new DID's newest build, from the feed its document names, checked as signed by the new DID (verifySigned);
+//   1. the new DID's newest build, from the feed its document names (a did:key's from the cloud), checked as signed by the new DID (verifySigned);
 //   2. staged on the new DID's origin for this Alto (newPlacement), which checks it again;
 //   3. the app's data carried there from its old origin (the boot page's alto:carry, workers/sandbox/src/carry.ts):
 //      copied, then checked all there, while the old copy keeps it;
@@ -23,7 +23,9 @@
 // (workers/sandbox/src/carry.ts), which covers a frame that was open before the follow started.
 //
 // An app made on this device before Dec 19, 2026 moves to a new did:key here alone, with no host's word: device-moves.ts,
-// which shares this one's lock and its last step.
+// which shares this one's lock and its last step. One with data in the cloud waits the same 72 hours first, and its move is
+// told only to its maker and the people its files are shared with (own-moves.ts). Its maker's browser, which has the key,
+// moves it there; every other device follows here, with the build of the new did:key that the cloud has.
 //
 // An app with a cloud backend needs nothing more here: once the move commits, Alto Cloud runs the new DID on the old
 // one's LiveWorkers, store and Drive entries (workers/cloud/did-alias.ts), before any device hears of it.
@@ -44,6 +46,9 @@ import { freeEverywhere, letGo } from "./let-go";
 import { moveLiveFiles } from "./live-files";
 import { canMoveFrom, canMoveTo, movedToFromDidDocument, parseDid, readDidDocument, updateFeedsFromDidDocument, type MoveOp } from "./swbn/identity";
 import { parseUpdateManifest, pickUpdate } from "./swbn/updates";
+import { hasKey } from "./signing";
+import { fetchCloudBundle, latestCloudBundleOrThrow } from "./cloud";
+import { ownMoves } from "./own-moves";
 import { DEV_ORIGINS } from "./remote-apps";
 import { appsOnSavedHosts } from "./live-workers/saved-hosts";
 import { removalOf } from "./remove-app";
@@ -52,7 +57,8 @@ import { removalOf } from "./remove-app";
 export interface DidMove {
   from: string;
   to: string;
-  state: "pending" | "committed" | "cancelled";
+  /** "stopped": one told to its maker alone (own-moves.ts), which they stopped. */
+  state: "pending" | "committed" | "cancelled" | "stopped";
   proof?: string;
   /** A did:key's move: the op its key signed. */
   op?: MoveOp;
@@ -61,27 +67,34 @@ export interface DidMove {
   /** Pending: when it commits if both documents keep pointing. Committed or cancelled: when it did. */
   at: number;
   why?: string;
+  /** One told only to this person (ownMoves), committed: the cloud has a build of the app as `to`. */
+  build?: true;
 }
 
 const MOVES_URL = "/api/cloud/did-moves";
 
-/** The committed moves, by old DID. */
+/**
+ * The committed moves, by old DID: the public ones, and those told to this person alone that a device can follow. Throws
+ * when either wasn't said: an app under its new DID may be one that is here already.
+ */
 export async function committedMoves(): Promise<Map<string, DidMove>> {
-  const res = await fetch(MOVES_URL, { credentials: "omit" });
+  const [res, own] = await Promise.all([fetch(MOVES_URL, { credentials: "omit" }), ownMoves()]);
   if (!res.ok) throw new Error(`The host answered ${res.status}.`);
+  if (!own) throw new Error("The cloud didn't say which apps moved.");
   const { moves } = (await res.json()) as { moves?: DidMove[] };
-  return new Map((Array.isArray(moves) ? moves : []).filter((m) => m?.state === "committed").map((m) => [m.from, m]));
+  return new Map([...(Array.isArray(moves) ? moves : []), ...own.filter((m) => m.build)].filter((m) => m?.state === "committed").map((m) => [m.from, m]));
 }
 
 /**
  * Where `did`'s move stands, for App info. Its document is read here, in the browser; only one that says AltoMovedTo
  * is asked of the host (which reads both documents again first), so the host learns nothing of apps that aren't moving.
- * Otherwise a committed move from the public list, which is all a did:key's says here: it has no document to ask by.
+ * Otherwise a committed move from the lists. A did:key has no document to ask by: its move is in one of them, or, of an
+ * app made here and still waiting, in what the cloud tells its maker (ownMoves).
  * Undefined: no move, or nobody can say now.
  */
 export async function moveStatus(did: string): Promise<DidMove | undefined> {
   if (!canMoveFrom(did)) return undefined;
-  if (parseDid(did)?.method === "key") return (await committedMoves().catch(() => undefined))?.get(did);
+  if (parseDid(did)?.method === "key") return (await ownMoves())?.find((m) => m.from === did) ?? (await committedMoves().catch(() => undefined))?.get(did);
   const doc = await readDidDocument(did);
   if (doc.doc === undefined || !movedToFromDidDocument(doc.doc, did)) return (await committedMoves().catch(() => undefined))?.get(did);
   const res = await fetch(`${MOVES_URL}?from=${encodeURIComponent(did)}`, { credentials: "omit" }).catch(() => undefined);
@@ -185,8 +198,8 @@ export async function followMoves(): Promise<boolean> {
   const elsewhere = apps.some((a) => a.moving ?? moves.has(a.bundleId)) ? await appsElsewhere() : undefined;
   for (const summary of apps) {
     const move = summary.moving ?? moves.get(summary.bundleId);
-    // To a did:key: an app made here, moving to its new key (device-moves.ts).
-    if (move && !canMoveTo(move.to)) continue;
+    // An app made here, moving to the new key this browser holds: device-moves.ts.
+    if (summary.moving && !canMoveTo(summary.moving.to) && (await hasKey(summary.moving.to))) continue;
     const app = move && (await getApp(summary.id));
     if (!move || !app || holdsBack(app, elsewhere)) continue;
     // The new DID installed here already, as an app of its own: its copy has run, and isn't this one's to overwrite.
@@ -231,6 +244,26 @@ export async function carryOver(id: string, url: string, ask: { type: "alto:carr
   }
 }
 
+/** The newest build in the feed `did`'s document names. */
+async function feedBuild(did: string): Promise<Uint8Array> {
+  const doc = await readDidDocument(did);
+  if (!doc.reached) throw new Error(`Couldn't read ${did}'s document.`);
+  const feed = updateFeedsFromDidDocument(doc.doc, did)[0];
+  if (!feed) throw new Error(`${did}'s document names no update feed.`);
+  const { publishedFetch } = await import("./updates");
+  const listed = parseUpdateManifest(JSON.parse(new TextDecoder().decode(await publishedFetch("manifest", feed))), feed, DEV_ORIGINS);
+  const entry = pickUpdate(listed, undefined);
+  if (!entry) throw new Error(`${did}'s feed lists no build.`);
+  return publishedFetch("bundle", entry.src);
+}
+
+/** The newest build the cloud has of the did:key `did`, which has no document and so no feed. */
+export async function cloudBuild(did: string): Promise<Uint8Array> {
+  const latest = await latestCloudBundleOrThrow(did);
+  if (!latest) throw new Error(`The cloud has no build of ${did}.`);
+  return new Uint8Array(await fetchCloudBundle(did, latest.hash));
+}
+
 /** Follows the app `id` from `from` to `to` (steps 1-4 at the top). Records a failure on the app; true when it only was in use after all. */
 async function follow(id: string, { from, to, proof, op }: Pick<DidMove, "from" | "to" | "proof" | "op">): Promise<boolean> {
   const stored = await getApp(id);
@@ -247,17 +280,9 @@ async function follow(id: string, { from, to, proof, op }: Pick<DidMove, "from" 
     const app = old.app;
     if (await onLegacyLabel(app)) throw new Error("Its data is still on its legacy label: it moves once that's carried to its new one.");
     // 1. The new DID's newest build.
-    const doc = await readDidDocument(to);
-    if (!doc.reached) throw new Error(`Couldn't read ${to}'s document.`);
-    const feed = updateFeedsFromDidDocument(doc.doc, to)[0];
-    if (!feed) throw new Error(`${to}'s document names no update feed.`);
-    const { publishedFetch } = await import("./updates");
-    const listed = parseUpdateManifest(JSON.parse(new TextDecoder().decode(await publishedFetch("manifest", feed))), feed, DEV_ORIGINS);
-    const entry = pickUpdate(listed, undefined);
-    if (!entry) throw new Error(`${to}'s feed lists no build.`);
-    const bytes = await publishedFetch("bundle", entry.src);
+    const bytes = parseDid(to)?.method === "key" ? await cloudBuild(to) : await feedBuild(to);
     const verified = await verifySigned(bytes);
-    if (verified.identity.id !== to) throw new Error(`${to}'s feed serves a build signed as ${verified.identity.id}.`);
+    if (verified.identity.id !== to) throw new Error(`${to}'s newest build is signed as ${verified.identity.id}.`);
     const bundle = bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength) as ArrayBuffer;
     // 2. Staged on the new DID's origin, which checks it again.
     const next = { ...app, bundleId: to, ...(await newPlacement({ bundleId: to, remote: undefined })) };
