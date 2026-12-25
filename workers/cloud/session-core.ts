@@ -33,7 +33,7 @@ import { sha256B64, newSecret, type ClientKind, type Via } from "./oauth";
 import type { Role } from "../dashboard/src/lib/live-workers/model";
 import type { ConnectionAnswer } from "./connections";
 import { AGENT_REFUSED } from "./names";
-import { MCP_VERSIONS, SESSION_EVENTS, STATIC_SUFFIX, aliasFrom, aliasRefusal, logDetail, occurrenceFor, rpcAnswerOf, seqOf, splitTool, type EndedWhy, type LaneRow } from "./agent-sessions";
+import { MCP_VERSIONS, SESSION_EVENTS, STATIC_SUFFIX, aliasFrom, aliasRefusal, fileId, logDetail, occurrenceFor, passedOn, rpcAnswerOf, seqOf, splitTool, type EndedWhy, type LaneRow } from "./agent-sessions";
 
 /** A Durable Object's SQLite as the session uses it (ctx.storage.sql; on Node, the host kit's durable-sql.ts). */
 export interface SessionSql {
@@ -109,8 +109,6 @@ const KEPT_CHARS = 16 * 1024 * 1024;
 const KEPT_OWN = 200;
 /** The lane's rows an open file's app can make many of. */
 const FROM_FILES = `name IN ('file.event', 'session.called')`;
-/** The largest event of a file that is relayed: a bigger one is left out (an event says what changed, a tool gives it). */
-const MAX_EVENT = 256 * 1024;
 /** Where the last event relayed of an open file's event is kept (its cursor): the next one's `after`. */
 const AFTER = "after:";
 /** How many places given out a session remembers of each event of a file: a loud one never costs a quiet one its own. */
@@ -119,23 +117,12 @@ const KEPT_PLACES = 500;
 type Polled = { events?: PolledEvent[]; cursor?: string; hasMore?: unknown; truncated?: unknown; nextPollMs?: unknown };
 type PolledEvent = { eventId?: unknown; timestamp?: string; data?: unknown; _meta?: unknown };
 
-/** A file or connection by the name it keeps: its address may change (its app's DID, the host's domain), this doesn't. */
-export const fileId = (f: { lw: string; connection?: string }): string => f.connection ?? f.lw;
-
 /** An event's `_meta` without the subscription it came by. */
 const ownMeta = (e: { _meta?: unknown }): Record<string, unknown> => {
   const own = e._meta && typeof e._meta === "object" ? { ...(e._meta as Record<string, unknown>) } : {};
   delete own[SUBSCRIPTION_ID];
   return own;
 };
-
-/** An open file's event as the session passes it on: what it says, and where it is from (`alto/source`). */
-function passedOn(f: OpenFile, event: string, data: unknown, meta: Record<string, unknown>, place: { cursor?: string; after?: string }) {
-  const source = { file: f.alias, event, id: fileId(f), aud: f.aud, ...place };
-  const whole = { data: { file: f.alias, event, data: data ?? {} }, _meta: { ...meta, "alto/source": source } };
-  if (JSON.stringify(whole).length <= MAX_EVENT) return { ...whole, tooLarge: false };
-  return { data: { file: f.alias, event, data: { tooLarge: true } }, _meta: { "alto/source": { ...source, tooLarge: true } }, tooLarge: true };
-}
 
 /**
  * An event's place in its file's own events: its eventId, which every server reads on from that can (statewire's are its

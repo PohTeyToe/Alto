@@ -146,9 +146,27 @@ export function splitTool(name: string): { alias: string; tool: string } | undef
   return { alias: name.slice(0, dot), tool: name.slice(dot + 1) };
 }
 
+/** The largest event of a file that is relayed whole: a bigger one comes without what it says (an event says what changed, a tool gives it). */
+const MAX_EVENT = 256 * 1024;
+
+/** A file or connection by the name it keeps: its address may change (its app's DID, the host's domain), this doesn't. */
+export const fileId = (f: { lw: string; connection?: string }): string => f.connection ?? f.lw;
+
+/** An open file's event as the session passes it on: what it says, and where it is from (`alto/source`). */
+export function passedOn(f: { lw: string; connection?: string; alias: string; aud: string }, event: string, data: unknown, meta: Record<string, unknown>, place: { cursor?: string; after?: string }) {
+  const source = { file: f.alias, event, id: fileId(f), aud: f.aud, ...place };
+  const whole = { data: { file: f.alias, event, data: data ?? {} }, _meta: { ...meta, "alto/source": source } };
+  if (JSON.stringify(whole).length <= MAX_EVENT) return { ...whole, tooLarge: false };
+  return { data: { file: f.alias, event, data: { tooLarge: true } }, _meta: { "alto/source": { ...source, tooLarge: true } }, tooLarge: true };
+}
+
+/** What an agent is told of passedOn's fields, and of reading again (session-core.ts #readAgain). */
+const FILE_EVENT =
+  "Every open file's events, now and opened later: { file: <alias>, event, data }. _meta is the file event's own (a signature stays as signed) plus _meta[\"alto/source\"] = { file, event, id, aud, cursor?, after?, tooLarge? }. id names the file, whatever its address. cursor is the event's place in the file's own events, and after the cursor of the one before it (none on the first since the file was opened). An after that isn't the last cursor you got means you missed some: call events/poll with name \"file.event\", arguments { id, event } and cursor: the last one you got; truncated: true says some are gone. tooLarge: true (also data's only field) means the event was over 256 KB and came without its data: read what changed with the file's tools.";
+
 /** The session's own events (events/list), beside one <alias>.<event> per open file's event. */
 export const SESSION_EVENTS: Record<string, string> = {
-  "file.event": "Every open file's events, now and opened later: { file: <alias>, event, data }. _meta is the file event's own (a signature stays as signed) plus _meta[\"alto/source\"] = { file, event, aud }.",
+  "file.event": FILE_EVENT,
   "session.file.opened": "A file was opened in the session: { file: <alias>, id, name, app, role, aud, by }. id names the file, whatever its address (alto/source's id); aud is the file's stable MCP URL, which its signed events name. by is who opened it: { kind: \"person\", name?: <their handle> } or { kind: \"agent\", name }. Its tools are <alias>.<tool>.",
   "session.file.closed": "A file was closed: { file: <alias> }. Its tools are gone and none of its events follow.",
   "session.ended": "The session ended: every grant on it is revoked and every file closed.",
