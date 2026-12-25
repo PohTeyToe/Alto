@@ -80,8 +80,7 @@ export async function otherOf(of: Placed): Promise<Placed | null> {
     if (e.code === "no-session" || e.code === "not-found") return null;
     throw e;
   });
-  // A server says only what is open of its own: a file it lists by another's id could have that one closed.
-  const other: Placed | null = session && { where, session: { ...session, files: session.files.filter((f) => f.kind || parseLiveWorkerId(f.lw)?.host === pair.host) }, ...(as !== undefined && { as }) };
+  const other: Placed | null = session && { where, session, ...(as !== undefined && { as }) };
   return other && goTogether(of, other) ? seenFrom(other, of.session) : null;
 }
 /** `p` with what its files were opened with in the session that goes with it, as that one lists them now. */

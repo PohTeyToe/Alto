@@ -5,7 +5,7 @@
 import type { BesideFile } from "../../../cloud/agent-sessions";
 import type { SessionPair } from "../../../cloud/session-core";
 import { readRefusal } from "./cloud-refusal";
-import { SIGN_IN_ENDED } from "./live-workers/model";
+import { CLOUD, SIGN_IN_ENDED, parseLiveWorkerId } from "./live-workers/model";
 import { hostSessionCall } from "./live-workers/saved-hosts";
 import { deviceCode, signStart } from "./device-key";
 import { appOn, startAsSent, type EndedWhy, type HostStart } from "../../../cloud/agent-sessions";
@@ -122,6 +122,8 @@ export class SessionError extends Error {
   }
 }
 
+/** A session in an answer. A server lists only files of its own: one by another's id could have that file closed (session-pair.ts closeFile), so it is left out wherever a session is read. */
+type Listing = { files?: { lw: string; kind?: string }[] };
 /**
  * Where a session runs: undefined for Alto Cloud, else a saved host's id (its name, home.example.com) whose metadata says
  * it runs agent sessions (saved-hosts.ts sessionHosts). A host's are the same calls, the shell's own, with its token.
@@ -144,6 +146,8 @@ async function call<T>(where: Where, path: string, init: { method?: string; body
     const { code, message } = readRefusal(res.status, body ?? { message: `${where ?? "The Alto cloud"} answered ${res.status}.` }, "try-again");
     throw new SessionError(code, message);
   }
+  const { session, sessions } = body as { session?: Listing; sessions?: Listing[] };
+  for (const l of [...(session ? [session] : []), ...(sessions ?? [])]) if (l.files) l.files = l.files.filter((f) => f.kind || parseLiveWorkerId(f.lw)?.host === (where ?? CLOUD));
   return body;
 }
 
