@@ -36,8 +36,8 @@ importers:
         specifier: 1.1.11
         version: 1.1.11(react@19.3.1)
       '@statewire/signature':
-        specifier: 0.2.0
-        version: 0.2.0
+        specifier: 0.3.0
+        version: 0.3.0
       '@ui-sdk/core':
         specifier: 0.1.0-beta.26
         version: 0.1.0-beta.26
@@ -3502,9 +3502,6 @@ packages:
 
   '@standard-schema/spec@1.1.0':
     resolution: {integrity: sha512-l2aFy5jALhniG5HgqrD6jXLi/rUWrKvqN/qJx6yoJsgKhblVd+iqqU4RCXavm/jPityDo5TCvKMnpjKnOriy0w==}
-
-  '@statewire/signature@0.2.0':
-    resolution: {integrity: sha512-4UACH12XGDITzjf70zbgGGBTHiLjFJiZ+pWB3NBLV5RO2oo9HKyvxm7CGl2w+wgpphRFjsyWLYODmAvVfwv2fQ==}
 
   '@statewire/signature@0.3.0':
     resolution: {integrity: sha512-QdBWF9Bf6hdhE4SumZMk4oUSmEIwmp82Z3lU3vLk4fQhDZPVMihLUDkkAPYHCK0KDZWr6wu+TH1VDHr2XJzl8g==}
@@ -7086,10 +7083,6 @@ snapshots:
   '@speed-highlight/core@1.2.24': {}
 
   '@standard-schema/spec@1.1.0': {}
-
-  '@statewire/signature@0.2.0':
-    dependencies:
-      canonicalize: 5.1.0
 
   '@statewire/signature@0.3.0':
     dependencies:
