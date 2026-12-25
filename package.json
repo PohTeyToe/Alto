@@ -37,7 +37,7 @@
     "@alto-os/sdk": "workspace:*",
     "alto-ui": "workspace:*",
     "@assistant-ui/trajectory": "0.1.4",
-    "aui-auth": "0.5.3",
+    "aui-auth": "0.5.4",
     "@statewire/signature": "0.2.0",
     "pdfjs-dist": "6.5.438",
     "react": "19.3.1",

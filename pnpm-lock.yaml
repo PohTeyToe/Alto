@@ -48,8 +48,8 @@ importers:
         specifier: workspace:*
         version: link:packages/ui
       aui-auth:
-        specifier: 0.5.3
-        version: 0.5.3(hono@4.13.27)(next@16.4.6(@opentelemetry/api@1.9.1)(@types/node@26.6.12)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(react@19.3.1)
+        specifier: 0.5.4
+        version: 0.5.4(hono@4.13.27)(next@16.4.6(@opentelemetry/api@1.9.1)(@types/node@26.6.12)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(react@19.3.1)
       diagrammatic:
         specifier: 0.0.4
         version: 0.0.4(@types/react@19.3.4)(react@19.3.1)
@@ -1635,8 +1635,8 @@ importers:
         specifier: 0.3.0
         version: 0.3.0
       aui-auth:
-        specifier: 0.5.3
-        version: 0.5.3(hono@4.13.27)(next@16.4.6(@opentelemetry/api@1.9.1)(@types/node@26.6.12)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(react@19.3.1)
+        specifier: 0.5.4
+        version: 0.5.4(hono@4.13.27)(next@16.4.6(@opentelemetry/api@1.9.1)(@types/node@26.6.12)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(react@19.3.1)
       toolport:
         specifier: 0.4.4
         version: 0.4.4
@@ -3904,8 +3904,8 @@ packages:
   asynckit@0.4.0:
     resolution: {integrity: sha512-Oei9OH4tRh0YqU3GxhX79dM/mwVgvbZJaSNaRk+bshkj0S5cfHcgYakreBjrHwatXKbz+IoIdYLxrKim2MjW0Q==}
 
-  aui-auth@0.5.3:
-    resolution: {integrity: sha512-Pu7SGtRhCXR5lYlWtx1qIpgIgXm6Ff7mQmqDdFcaRWLBhEBFKKsAEoymCQvf32ZHxFL5jdX+6emDylcr/X/XBQ==}
+  aui-auth@0.5.4:
+    resolution: {integrity: sha512-fvYykSd0i+j/4S/CzLgHTGNFxUTfOT4/CCcExTFkAh6r022j2+yjcf3uLq03Uf9UyM7S3mRyFfEiZVh/9dEiVw==}
     peerDependencies:
       hono: '>=4'
       next: '>=16.3'
@@ -7383,7 +7383,7 @@ snapshots:
 
   asynckit@0.4.0: {}
 
-  aui-auth@0.5.3(hono@4.13.27)(next@16.4.6(@opentelemetry/api@1.9.1)(@types/node@26.6.12)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(react@19.3.1):
+  aui-auth@0.5.4(hono@4.13.27)(next@16.4.6(@opentelemetry/api@1.9.1)(@types/node@26.6.12)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(react@19.3.1):
     dependencies:
       authical: 0.0.4
     optionalDependencies:
