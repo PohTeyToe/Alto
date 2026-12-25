@@ -2474,6 +2474,7 @@ export const alto = {
    * Opens a web page (https) as a new top-level page with no opener: sign-in pages, docs, anything outside the
    * app. Only from the person's tap, click or key press in the app (CloudError "needs-user-gesture"). A popup the app's sandboxed frame opens inherits the sandbox,
    * and browsers won't show pages that send Cross-Origin-Opener-Policy there; the shell opens it instead.
+   * In Safari and Firefox, which don't say where a press was, Alto may ask the person first; this resolves then too, whatever they say.
    * Outside Alto it opens the page itself.
    */
   async openExternal(url: string): Promise<void> {

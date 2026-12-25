@@ -35,7 +35,7 @@ import { requestOpenWeb } from "./open-web";
 import { addByDid, takeBundle, watchInstalled } from "./app-install";
 import { openApp } from "./files";
 import { startWork } from "./work";
-import { assistantNow, toggleChat, type Front } from "./assistant";
+import { assistantNow, closeChat, toggleChat, type Front } from "./assistant";
 import { requestStorage } from "./storage";
 import { agentsCall, appDids, OPEN_AGENT_SESSION, watchAgents, type AgentsWatch } from "./agent-start";
 import { MAX_FILE_BYTES, byteLength, liveFileUrl } from "../livefile/protocol";
@@ -43,9 +43,10 @@ import { serveLiveFile } from "../livefile/serve";
 import { logFromMessage, markRunning, pushLog } from "./logs";
 import { appForLaunch, noteOpen, updateNow } from "./updates";
 import { whenQuiet } from "./build-moves";
+import { externalUrl, openExternal } from "./external-link";
 import { firstPress, framePresses, mayBePressed, type Press, pressedIn, pressedInAlto, TELLS_PRESS, unpressed, waitsForPress } from "./first-open";
 import { holds } from "./let-go";
-import { askDropChats, askReadChats, askStart } from "./press-question";
+import { askDropChats, askLink, askReadChats, askStart } from "./press-question";
 import { say } from "./say";
 import { alreadyOffered } from "./offered";
 import { PRODUCT_NAME } from "../name";
@@ -1572,6 +1573,9 @@ export function launch(
    * token may wait for the Allow sheet, whose tap moves the focus away. It counts within TAP_MS, once.
    */
   let tappedAt = 0;
+  /** Until when no link is asked about: while "Open this link?" is up, and for a minute after the second no in a row. */
+  let linksQuiet = 0;
+  let linkNos = 0;
   /** Chat's calls about the person's old conversations (old-chats.ts), in this launch. */
   let chatsCall: ReturnType<typeof import("./old-chats").oldChats> | undefined;
   const tapWatch = declares(app.apis, "sign-in") ? setInterval(() => clickedIn(iframe) && (tappedAt = Date.now()), 250) : undefined;
@@ -1685,8 +1689,9 @@ export function launch(
         break;
       case "alto:save-key":
         // From the app's page (inject.ts): ⌘S or Ctrl+S that the app did nothing with. An app may say it falsely: with no
-        // press in its frame (it loads out of sight, or another tab is shown) it is dropped.
-        if (embed || !liveFile || !clickedIn(iframe)) break;
+        // press in its frame (it loads out of sight, or another tab is shown) it is dropped. Where the browser doesn't say
+        // where a press was, a likely one will do: it saves the app's own file, as the person sees.
+        if (embed || !liveFile || !(TELLS_PRESS ? presses.now() : clickedIn(iframe))) break;
         void showing(() => saveTab(liveFile.id)).then(
           () => document.activeElement === document.body && iframe.focus(),
           () => {},
@@ -1718,10 +1723,11 @@ export function launch(
       case "alto:assistant-key":
         // From the app's page (inject.ts): ⌘. or Ctrl+. that the app did nothing with. An app may say it falsely: with
         // no press in its frame it is dropped, as the save key is, and the assistant itself never opens its panel with
-        // it, from there or from a tab of its own. In the panel it closes it.
-        if (embed || !clickedIn(iframe)) break;
+        // it, from there or from a tab of its own. In the panel it closes it. Open, the panel says which app and file are in
+        // front, so only a sure press opens it; a likely one closes it.
+        if (embed || !(TELLS_PRESS ? presses.now() : clickedIn(iframe) || mayBePressed(toldAt))) break;
         if (assistantNow()?.did === app.bundleId) onAssistantKey?.();
-        else if (assistantNow()) void showing(toggleChat).catch(() => {});
+        else if (assistantNow()) void presses.settled().then(() => showing(presses.now() ? toggleChat : closeChat)).catch(() => {});
         break;
       case "alto:hold":
         if (!revealed && typeof data.hold === "string") {
@@ -2189,7 +2195,20 @@ export function launch(
     },
     onDocumentLoad: () => embeds?.reset(),
     onAppLoad,
-    refuseOpen: () => refusal(clickedIn(iframe), NEEDS_OPEN_GESTURE),
+    refuseOpen: () => refusal(presses.here() || (!TELLS_PRESS && (clickedIn(iframe) || mayBePressed(toldAt))), NEEDS_OPEN_GESTURE),
+    // At once from a press that is surely here, as the browser opens a page only then. Else Alto asks, and its Open is the press.
+    openExternal: (value) => {
+      if (presses.here()) return openExternal(value);
+      const url = externalUrl(value);
+      if (url && performance.now() >= linksQuiet) {
+        linksQuiet = Infinity;
+        void seen
+          .then(() => !disposed && askLink(app, url, () => openExternal(url)))
+          .then((yes) => (linkNos = yes ? 0 : linkNos + 1), () => {})
+          .finally(() => (linksQuiet = linkNos < 2 ? 0 : performance.now() + 60_000));
+      }
+      return !!url;
+    },
     // What still waits for a press as the frame goes ends with it.
     onMessage: (type, data, event, post) => void onMessage(type, data, event, post).catch((e: unknown) => disposed || Promise.reject(e)),
   };

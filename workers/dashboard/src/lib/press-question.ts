@@ -13,8 +13,10 @@ export interface PressPrompt {
   icon?: string;
   appKey: string;
   by: string;
-  /** `list`: what it is about, by names Alto itself has for them. */
-  ask: { heading: string; text: string; list?: string[]; yes: string };
+  /** What its yes does in the very press, as a page opens only from one. */
+  go?: () => void;
+  /** `address`: a whole one, as text in a box of its own. `list`: what it is about, by names Alto itself has for them. */
+  ask: { heading: string; text: string; address?: string; list?: string[]; yes: string };
   answer: (yes: boolean) => void;
 }
 
@@ -25,9 +27,9 @@ export const onPressPrompts = prompts.on;
 export const answerPressPrompt = prompts.answer;
 
 /** Asks about `app`, by the name Alto shows it by; whether they said yes. */
-async function askAbout(app: InstalledApp, ask: (name: string) => PressPrompt["ask"]): Promise<boolean> {
+async function askAbout(app: InstalledApp, ask: (name: string) => PressPrompt["ask"], go?: () => void): Promise<boolean> {
   const name = shownName(app.name, app.bundleId);
-  const [yes] = await prompts.ask({ name, icon: app.icon, appKey: app.key, by: authorLine(app), ask: ask(name) });
+  const [yes] = await prompts.ask({ name, icon: app.icon, appKey: app.key, by: authorLine(app), ask: ask(name), go });
   return yes;
 }
 
@@ -38,6 +40,10 @@ export const askStart = (app: InstalledApp): Promise<boolean> =>
     const opened = by ? `${shownName(by.name, by.did)} opened it.` : "You opened it from a link.";
     return { heading: `Start ${name}?`, text: `${opened} After you start it, it can connect to its server and ask you for access to things.`, yes: "Start" };
   });
+
+/** "Open this link?": `open` runs in the press on Open. */
+export const askLink = (app: InstalledApp, url: string, open: () => void): Promise<boolean> =>
+  askAbout(app, (name) => ({ heading: "Open this link?", text: `${name} asks to open this page in a new tab:`, address: url, yes: "Open" }), open);
 
 /** Whether Chat may read the old conversations. */
 export const askReadChats = (chat: InstalledApp): Promise<boolean> =>

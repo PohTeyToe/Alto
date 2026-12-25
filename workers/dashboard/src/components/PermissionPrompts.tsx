@@ -38,7 +38,8 @@ import { useSetUpWords } from "../lib/mac-app";
 import { appOn, appsOn, cantStart, PROVIDER_NAMES } from "../../../cloud/agent-sessions";
 import { newFolderIn, readHosts, type AgentbaseHostView } from "../lib/agent-sessions";
 
-const installAddress = "install-address block my-2 mx-0 py-2 px-2.5 border border-border rounded-sm not-italic font-normal text-caption leading-[1.5] font-mono wrap-anywhere whitespace-pre-wrap max-h-[8em] overflow-y-auto";
+/** An address. As tall as the longest host (253 characters) needs on a small phone: its end, which says whose it is, is never below the fold. */
+const installAddress = "install-address block my-2 mx-0 py-2 px-2.5 border border-border rounded-sm not-italic font-normal text-caption leading-[1.5] font-mono wrap-anywhere whitespace-pre-wrap max-h-[18em] overflow-y-auto";
 
 const promptNote = "notice text-muted-foreground m-0";
 
@@ -618,11 +619,13 @@ function PressDialog({ prompt }: { prompt: PressPrompt }) {
   const answer = (yes: boolean) => {
     if (answered.current) return;
     answered.current = true;
+    if (yes) prompt.go?.();
     answerPressPrompt(prompt.id, yes);
   };
   return (
     <Dialog onClose={() => answer(false)} heading={prompt.ask.heading} icon={<AppIcon name={prompt.name} icon={prompt.icon} appKey={prompt.appKey} />} description={<p>{prompt.by}</p>}>
       <p className={noticeLine}>{prompt.ask.text}</p>
+      {prompt.ask.address && <code className={installAddress}>{prompt.ask.address}</code>}
       {prompt.ask.list && (
         <ul className={`${noticeLine} text-foreground! list-none p-0`}>
           {prompt.ask.list.map((line, i) => (

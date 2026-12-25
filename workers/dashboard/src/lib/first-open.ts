@@ -91,6 +91,12 @@ export interface FramePresses {
   now(): Press | undefined;
   /** The last one, however long ago. */
   latest(): Press | undefined;
+  /**
+   * Whether one counts at this very moment, as far as that can be told at once, for what can't wait for settled(): a web
+   * link. Never for signing, opening an app or telling one of a press: where the browser doesn't say, a press in Alto's bar
+   * a moment before, which Alto's own listener hasn't heard yet, passes as the app's.
+   */
+  here(): boolean;
   /** The next one. Rejects with `signal`'s reason. */
   next(signal: AbortSignal): Promise<Press>;
   stop(): void;
@@ -117,6 +123,7 @@ export function framePresses(iframe: HTMLIFrameElement): FramePresses {
     press = new Press(at);
     for (const tell of [...waiting]) tell(press);
   };
+  const now = () => (press && performance.now() - press.last <= ACTIVATION_MS ? press : undefined);
   const stop = TELLS_PRESS ? undefined : watch(iframe, pressed);
   return {
     // The word is from when the message was sent, and a page can hold its own up by flooding the shell: heard after the
@@ -126,8 +133,13 @@ export function framePresses(iframe: HTMLIFrameElement): FramePresses {
       if (activation?.isActive && (event as MessageEvent & { userActivation?: { isActive: boolean } | null }).userActivation?.isActive === true) pressed();
     },
     settled: () => new Promise((resolve) => (TELLS_PRESS ? resolve() : void setTimeout(resolve, SOON_MS + LOOK_MS + 50))),
-    now: () => (press && performance.now() - press.last <= ACTIVATION_MS ? press : undefined),
+    now,
     latest: () => press,
+    here: () => {
+      if (TELLS_PRESS) return now() !== undefined;
+      seeSole();
+      return sole === iframe && !!activation?.isActive && none > shellInput;
+    },
     next: (signal) =>
       new Promise((resolve, reject) => {
         const end = () => (waiting.delete(tell), signal.removeEventListener("abort", gone));
