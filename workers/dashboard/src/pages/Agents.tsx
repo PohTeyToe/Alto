@@ -43,6 +43,7 @@ import {
   startOnHost,
   startsOf,
   isStartedHere,
+  yesLetsWrite,
   signOpened,
   type Picked,
   addLine,
@@ -1079,7 +1080,7 @@ function SessionPage({ id, where }: { id: string; where: Where }) {
         {onHost && !ended && onHost.session.waits && onHost.host.online && onHost.host.hello?.asksNew && (
           <>
             <CodeToCompare id={id} host={onHost.host} />
-            {isStartedHere(id) && <SetUpBrowser host={onHost.host} why={onHost.host.hello?.approvers ? "A yes is for this agent alone, which this browser may then write to." : "A yes there is for this start alone."} />}
+            {isStartedHere(id) && <SetUpBrowser host={onHost.host} why={yesLetsWrite(onHost.host.hello, id) ? "A yes is for this agent alone, which this browser may then write to." : "A yes there is for this start alone."} />}
           </>
         )}
         {inTrash && (
@@ -1407,8 +1408,7 @@ function SignedComposer({ on, host, session }: { on: { id: string; host: string 
     return () => clearInterval(t);
   }, [id]);
   const unlisted = code !== undefined && host.hello?.devices !== undefined && !host.hello.devices.includes(code.kid) && session.writer !== code.key;
-  // on a server the yes to a start lets the browser that asked for it write, too
-  const comes = unlisted && session.waits && host.hello?.approvers !== undefined;
+  const comes = unlisted && session.waits && yesLetsWrite(host.hello, id);
   // until its code is known, this browser may be one that is not on the list
   const canSend = code !== undefined && !unlisted;
   const run = async (f: () => Promise<unknown>) => {

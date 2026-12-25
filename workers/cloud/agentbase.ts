@@ -175,7 +175,7 @@ export interface Hello {
   signs?: true;
   /** It starts an agent on the model and effort asked for. One from before would leave them out unsaid, so it is never sent any. */
   choices?: true;
-  /** The agents it starts, by provider; none: Claude Code alone. */
+  /** The agents it starts, by provider; none: Claude Code alone. alto-launcher lists only what is installed, here and in `providers`. */
   runs?: string[];
 }
 /** `waits`: its start waits there for the person's yes: the host asks for one, and hasn't said a state yet. */

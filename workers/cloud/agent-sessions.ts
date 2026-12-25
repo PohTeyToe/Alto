@@ -42,10 +42,10 @@ export const isProvider = (name: unknown): name is string => typeof name === "st
 type HostSays = { providers?: { kind: string; installed: boolean }[]; confirms?: true; asksNew?: true; asks?: "terminal" | "agentbase"; choices?: true; runs?: string[] };
 /** The program on a host that runs its agents, by the name its person knows. */
 export const appOn = (hello: HostSays | undefined) => (hello?.asks === "terminal" && hello.asksNew ? "alto-launcher" : hello?.confirms && !hello.asks ? "Alto" : "Agentbase");
-/** The one to open on these computers, by their last hellos: both by name for some of each, and for one never heard from. */
+/** The one to open on these computers, by their last hellos: each by name for some of each, and Alto and Agentbase for one never heard from. */
 export const appsOn = (...hosts: readonly { hello?: HostSays }[]) => {
   const apps = new Set(hosts.flatMap((h) => (h.hello ? [appOn(h.hello)] : ["Alto", "Agentbase"])));
-  return apps.size === 1 ? [...apps][0]! : "Alto or Agentbase";
+  return [...apps].join(" or ");
 };
 /**
  * Why a host wouldn't start this agent, or not as asked; undefined: it does. An older one would start another agent, or
@@ -55,8 +55,11 @@ export const cantStart = (host: { name: string; hello?: HostSays }, { provider, 
   const { name, hello } = host;
   const agent = isProvider(provider) ? PROVIDER_NAMES[provider] : provider;
   const app = appOn(hello);
-  if (provider !== "claude" && !hello?.runs?.includes(provider)) return `${name} can’t run ${agent} yet. Update ${app} on it.`;
-  if (hello?.providers?.some((p) => p.kind === provider && !p.installed)) return `${agent} isn’t installed on ${name}. ${app === "alto-launcher" ? "Run alto-launcher setup" : `Install it in ${app}`} there.`;
+  // it names only what is installed there, so what is missing isn't too old for it. Without `providers` nothing is known of that
+  if (app === "alto-launcher") {
+    if (hello?.providers && !hello.runs?.includes(provider)) return `${agent} isn’t installed on ${name}. Run alto-launcher setup ${provider} there.`;
+  } else if (provider !== "claude" && !hello?.runs?.includes(provider)) return `${name} can’t run ${agent} yet. Update ${app} on it.`;
+  if (hello?.providers?.some((p) => p.kind === provider && !p.installed)) return `${agent} isn’t installed on ${name}. Install it in ${app} there.`;
   if ((model || effort) && !hello?.choices) return `${name} can’t start an agent on a model or effort you pick yet. Update ${app} on it, or leave both empty.`;
   return undefined;
 };

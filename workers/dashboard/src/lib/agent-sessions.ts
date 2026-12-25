@@ -393,6 +393,8 @@ const startedBefore = (): unknown[] => {
   }
 };
 export const isStartedHere = (id: string): boolean => startedHere.has(id) || startedBefore().includes(id);
+/** Whether a yes to this session's start lets this browser write to its agent: on a server, the one that asked for it, and no other. */
+export const yesLetsWrite = (hello: AgentbaseHostView["hello"], id: string): boolean => hello?.approvers !== undefined && isStartedHere(id);
 /** The person's words to the session's agent: session.message, which its channel carries. */
 export const sendMessage = async (id: string, text: string) => void (await call(undefined, `/${id}/messages`, { method: "POST", body: { text } }));
 /** What the session's agent's channel carries: open files' events (their aliases), or null for the session's own and every file's. */
