@@ -247,13 +247,14 @@ export default function AssistantPanel({ assistant, tab, slot, open, byPress, do
         onClose();
       }}
     >
-      <div className={`assistant-head flex-none flex items-center gap-2 pl-3 [--icon:20px] ${docked ? "h-[var(--header-h)] pt-[var(--safe-top)] pr-[max(8px,var(--safe-right))]" : "h-12 pr-2"}`}>
+      {/* The line is inside the head's height, as in Alto's header beside it, so the two meet. */}
+      <div className={`assistant-head flex-none flex items-center gap-2 pl-3 [--icon:20px] [box-shadow:inset_0_-1px_var(--border)] ${docked ? "h-[var(--header-h)] pt-[var(--safe-top)] pr-[max(8px,var(--safe-right))]" : "h-12 pr-2"}`}>
         {assistant.own ? <AltoFace size={20} /> : app && <AppIcon name={app.name} icon={app.icon} appKey={app.key} />}
         <span className={`${panelTitle} px-0! flex-1`}>{name}</span>
         {onDock && <IconButton icon="sidebar-right" label="Open in side panel" tip="Open in side panel" size="sm" onClick={onDock} />}
         <IconButton icon={docked ? "sidebar-right" : "cancel-01"} label={`Close ${name}`} tip="Close" size="sm" onClick={onClose} />
       </div>
-      <div className="assistant-line flex-none flex items-center gap-2 h-8 pl-3 pr-2 border-t border-t-line text-ui text-muted-foreground">
+      <div className="assistant-line flex-none flex items-center gap-2 h-8 pl-3 pr-2 text-ui text-muted-foreground">
         <Sees glance={glance} inside={inside || !!context?.draft} />
         {file && context && agents.length > 0 && !inside && <LetIn key={file.lw} file={file} name={context.file?.name ?? context.app.name} app={name} sessions={agents} />}
         {draft && context && !context.draft && app?.apis?.includes("drafts") && <LetInDraft key={draft.id} id={draft.id} name={context.app.name} app={name} did={app.bundleId} />}
