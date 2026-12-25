@@ -12,7 +12,7 @@ import { altodCommand } from "./commands.ts";
 import { createAppTokens } from "./dbat.ts";
 import { b64url, replayStore } from "./dpop.ts";
 import { systemLookup, type Lookup } from "./egress.ts";
-import { AGENT_HEADER, CAPACITY_REFUSAL, DEFAULT_STORAGE_MB, REFUSAL_HEADER, armSchedules, boxDir, fileObject, hostDir, type ActiveFile, type BoxLimits } from "./files.ts";
+import { AGENT_HEADER, CAPACITY_REFUSAL, DEFAULT_STORAGE_MB, REFUSAL_HEADER, armSchedules, boxDir, boxLog, fileObject, hostDir, type ActiveFile, type BoxLimits } from "./files.ts";
 import {
   APP_HEADER,
   BLOB_LIMITS,
@@ -73,7 +73,7 @@ const RPC_BYTES = 1024 * 1024;
 /** The most of a request the host reads for a file's own fetch(). */
 const FETCH_BYTES = 16 * 1024 * 1024;
 const REPORTS_BYTES = 256 * 1024;
-/** What this log takes of the lines each file's app prints and its streams' errors, of each file's schedule errors, and of each app's page errors, in LOG_MS from the first. */
+/** What this log takes of the lines each file's app prints and its boxes' errors, of each file's schedule errors, and of each app's page errors, in LOG_MS from the first. */
 const LOG_BYTES = 256 * 1024;
 /** The most of one such line, in characters: what Pinboard's sandbox cuts a printed line to. */
 const LOG_LINE = 16_384;
@@ -261,7 +261,7 @@ async function startAltod(options: AltodOptions, startup: AsyncDisposableStack) 
     const { readable, writable } = new TransformStream<Uint8Array, Uint8Array>();
     void res.body.pipeTo(writable).catch((e: unknown) => {
       // A box altod stopped (its file deleted or moved to a new build) is no fault.
-      if (e instanceof SandboxError && e.code !== "stopped") appLog.line(id, `an answer was cut short: ${e.message}`);
+      if (e instanceof SandboxError && e.code !== "stopped") appLog.line(id, `an answer was cut short: ${boxLog(e)}`);
     });
     return new Response(readable, res);
   }

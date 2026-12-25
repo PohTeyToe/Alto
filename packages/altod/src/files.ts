@@ -61,7 +61,7 @@ export interface FilesOptions {
   lookup?: Lookup;
   /** altod's own lines about a file. */
   onLog?: (file: string, line: string) => void;
-  /** Each line the file's app prints. */
+  /** Each line the file's app prints, and each error of its box (boxLog). */
   onAppLog?: (file: string, line: string) => void;
   /** Each try of a schedule that failed, with the app's error. */
   onScheduleError?: (file: string, line: string) => void;
@@ -502,6 +502,8 @@ function openFile(o: FilesOptions) {
       return (db.prepare("SELECT bytes FROM update_room").get()!.bytes as number) + o.storageBytes;
     };
 
+    const logEnd = (e: SandboxError) => o.onAppLog?.(id, `its box ended: ${boxLog(e)}`);
+
     const start = async (row: FileRow): Promise<Live> => {
       const from = finishUpgrade(row);
       const build = await keptBuild(o, row.build);
@@ -528,6 +530,10 @@ function openFile(o: FilesOptions) {
         outbound: boxOutbound(record.network, o.lookup),
         limits: o.limits,
         onLog: (line) => o.onAppLog?.(id, line),
+      }).catch((e: unknown) => {
+        if (!(e instanceof SandboxError)) throw e;
+        logEnd(e);
+        throw forCaller(e);
       });
       try {
         if (recovering) await checkBoxPages(boxDb, o.storageBytes, updating);
@@ -535,8 +541,10 @@ function openFile(o: FilesOptions) {
         // A box that ended on its own (a crash, a limit) says so with a SandboxError other than its handler's.
         const send = (r: Request) =>
           box.fetch(r).catch((e: unknown) => {
-            if (e instanceof SandboxError && e.code !== "handler-error") live.dead = true;
-            throw e;
+            if (!(e instanceof SandboxError)) throw e;
+            if (e.code !== "handler-error") live.dead = true;
+            else o.onAppLog?.(id, `a call failed: ${boxLog(e)}`);
+            throw forCaller(e);
           });
         // Each wrapper attaches lazily. Order just those calls so a slow attach can't undo a later addition.
         let attaching: Promise<unknown> = Promise.resolve();
@@ -551,7 +559,11 @@ function openFile(o: FilesOptions) {
           boxedLiveWorker(fetch, attachOf(record, row, owner.id, origins));
         const worker = attach(origins);
         const live: Live = { box, build: row.build, origins, attach, dead: false, updating, worker };
-        void box.stopped.then(() => (live.dead = true));
+        // Once, however many calls it ended.
+        void box.stopped.then((e) => {
+          live.dead = true;
+          if (e.code !== "stopped") logEnd(e);
+        });
         if (!row.ran) {
           noteData(db, o.store, row.build);
           finishUpgrade(row);
@@ -744,10 +756,27 @@ function appAnswer(res: Response): Response {
 const messageOf = (e: unknown) => (e instanceof Error ? e.message : String(e));
 
 /**
- * A write over the storage quota: it has the platform's code (the cloud's storage-full), also when the app's fetch() or
- * constructor let it through, which Pinboard gives as its own words and the error's stack.
+ * A box's error as a caller may hear it: Pinboard's own sentence, or the words of the error the app's constructor or
+ * fetch() threw, as the cloud gives them. Pinboard's message goes on with the last lines the box printed, about other
+ * calls too, or with the app's error as its stack, which has this computer's paths: those are for altod's log (boxLog).
  */
-const STORAGE_FULL = /^(?:the box's fetch handler threw: Error: )?storage-full: (.*)/;
+function forCaller(e: SandboxError): SandboxError {
+  // Not the app's doing but this computer's (a folder, Node's own files), told with its paths.
+  if (e.code === "invalid-options" || (e.code === "start-failed" && e.cause)) return new SandboxError(e.code, "altod couldn't start it, and altod's log says why.");
+  const said = e.message
+    // Node starts the error of an import that fails with where it is: the path, the line of code and carets under it.
+    .replace(/^(the box couldn't load \S+: )file:.*\n.*\n\s*\^+\n+/, "$1")
+    // The folder the box's code is in while it runs. Only from a word's start: an app writes these, as long as it likes.
+    .replace(/(?<![^\s'"])[^\s'"]*\/pinboard-sandbox-\w+\//g, "");
+  const words = e.code === "handler-error" ? said.replace(/^the box's fetch handler threw: (?:\w*Error(?: \[\w+\])?: )?/, "").split("\n    at ")[0] : said.split("\n")[0];
+  return new SandboxError(e.code, words!);
+}
+
+/** A box's error for altod's log: whole, but for the lines the box printed, which are there already (onAppLog). */
+export const boxLog = ({ message }: SandboxError) => (/^the box(?:'s process ended| ran out of heap)/.test(message) ? message.split("\n")[0]! : message);
+
+/** A write over the storage quota, which the app let through: it has the platform's code (the cloud's storage-full). */
+const STORAGE_FULL = /^storage-full: (.*)/;
 
 /** What the shell gets for a call that failed: the app's own error, the box's end, or the file's. */
 function answer(e: unknown, appCode: string, appStatus: number): Response {

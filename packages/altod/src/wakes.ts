@@ -22,7 +22,7 @@ export function createWakes(o: {
   /** Runs a file's due schedules. */
   wake: (id: string) => Promise<NotWoken | undefined>;
   log: (line: string) => void;
-  /** Logs a reason an app may have written: its onUpgrade's error, or its box's last lines. */
+  /** Logs a reason an app may have written: its onUpgrade's error, or why its module doesn't load. */
   scheduleError: (id: string, line: string) => void;
 }) {
   // A file is due (in `next`), being woken (in `waking`, never in `next`) or neither, when nothing of it is due. Beside
