@@ -38,7 +38,8 @@ the real cloud, ending a real Google sign-in, an app's own token being refused.
    its name. Their own data in the account still goes.
 7. Read the list under `NOT ENDED THERE`, at the end: sign-ins whose provider (GitHub, their Atmosphere server, Google, a
    server they added) didn't say it ended them, or where a run stopped before anyone knew. Tell the person to remove Alto
-   there. The record keeps the list, of every run: `due` shows it again. Once they were told, `told <id>` empties it.
+   there. The record keeps the list, of every run: `due` shows it again. Once the account is deleted and
+   they were told, `told <id>` empties it.
 8. The sign-in account, if it goes too: the accounts dashboard, People, the person, Delete account. It refuses while they
    are the only owner of an organization with other members or projects. Until then a device of theirs may still be signed
    in: Alto stays shut to it.

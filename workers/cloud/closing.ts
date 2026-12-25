@@ -68,9 +68,13 @@ export class Closings {
     if (why === undefined && Object.hasOwn(all, place)) return;
     this.sql.exec(`UPDATE closings SET endings = ? WHERE user = ?`, JSON.stringify({ ...all, [place]: why ?? NOT_KNOWN }), user);
   }
-  /** The person was told where to remove Alto themselves: the list goes. */
-  told(user: string): void {
-    this.sql.exec(`UPDATE closings SET endings = NULL WHERE user = ? AND done IS NOT NULL`, user);
+  /** Whether anything is written down of the sign-ins at `place`. */
+  knows(user: string, place: string): boolean {
+    return Object.hasOwn(endingsOf(this.sql.exec(`SELECT endings FROM closings WHERE user = ?`, user).toArray()[0] ?? {}), place);
+  }
+  /** The person was told where to remove Alto themselves: the list goes. False when the account isn't deleted yet: a run may still add to it. */
+  told(user: string): boolean {
+    return this.sql.exec(`UPDATE closings SET endings = NULL WHERE user = ? AND done IS NOT NULL RETURNING user`, user).toArray().length > 0;
   }
   finish(user: string, by: string, skipped: string[], now: number): void {
     const left = this.of(user)?.notEnded ?? {};

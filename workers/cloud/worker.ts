@@ -810,8 +810,11 @@ export class Directory extends DurableObject<Env> {
   closingEnding(user: string, place: string, why?: string): void {
     this.#closings.ending(user, place, why);
   }
-  closingTold(user: string): void {
-    this.#closings.told(user);
+  closingKnows(user: string, place: string): boolean {
+    return this.#closings.knows(user, place);
+  }
+  closingTold(user: string): boolean {
+    return this.#closings.told(user);
   }
   closingFinish(user: string, by: string, skipped: string[]): void {
     this.#closings.finish(user, by, skipped, Date.now());

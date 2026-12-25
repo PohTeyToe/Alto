@@ -32,6 +32,7 @@ import { deleteSession, removeHost } from "./agentbase";
 import { SESSION_APP } from "./agent-sessions";
 import { personStore } from "./town";
 import type { ConnectionsSummary } from "./connections";
+import type { Purged } from "./app-runner";
 import type { StoreAbout } from "./app-store";
 import type { About } from "./handles";
 import { readShut } from "./restore";
@@ -138,10 +139,7 @@ export class Operator extends WorkerEntrypoint<Env> {
       };
       const skip = new Set(Array.isArray(b!.skip) ? b!.skip.filter((s): s is string => typeof s === "string") : []);
       if (b!.op === "plan") return json(await this.#plan(user, all(), { names: b!.names === true, skip }));
-      if (b!.op === "told") {
-        await this.#dir.closingTold(user);
-        return json({ told: true });
-      }
+      if (b!.op === "told") return (await this.#dir.closingTold(user)) ? json({ told: true }) : fail("not-deleted", "The list stays: this account isn't deleted yet, and a run may still add to it. Tell them once it is.", 409);
       if (b!.op === "cancel") return (await this.#dir.closingCancel(user)) ? json({ cancelled: true }) : fail("too-late", "Nothing to cancel: nobody asked, or deleting may have begun.", 409);
       const by = b!.by;
       if (typeof by !== "string" || !by) return fail("bad-request", "Say who runs this (by).", 400);
@@ -343,16 +341,24 @@ export class Operator extends WorkerEntrypoint<Env> {
     if (at.part === "files") {
       for (const { store, did: app, about } of await this.#apps(user, all, skip)) {
         let gone = 0;
-        for (const f of about.owned.filter((f) => skip.has(nameOf(app!, f)))) await this.#dir.closingEnding(user, nameOf(app!, f), "the file was left out: what it is signed in to stays so");
+        for (const f of about.owned.filter((f) => skip.has(nameOf(app!, f)))) {
+          const place = nameOf(app!, f);
+          // A run that tried it wrote down how they ended.
+          if (await this.#dir.closingKnows(user, place)) continue;
+          const holds: boolean | null = await within<boolean>(() => appRunner(x, app!, f).platformSignsIn()).catch(() => null);
+          await this.#dir.closingEnding(user, place, holds === false ? "" : holds ? "the file was left out: what it is signed in to stays so" : "the file was left out and doesn't answer: nobody knows whether it is signed in anywhere");
+        }
         for (const f of about.owned.filter((f) => !skip.has(nameOf(app!, f)))) {
           if (gone === BATCH) return to({ part: "files" });
           try {
             // As Trash's own purge (AppStore.purge): the file, its attachments, invites, connections and sign-ins, then its rows.
             const place = nameOf(app!, f);
             await this.#dir.closingEnding(user, place);
-            const notEnded: number | null = await within(() => appRunner(x, app!, f).platformPurgeOf(user), PURGE_MS);
+            const purged: Purged | null = await within(() => appRunner(x, app!, f).platformPurgeOf(user), PURGE_MS);
             // Null: an earlier run had it gone, and wrote down what it knew.
-            if (notEnded !== null) await this.#dir.closingEnding(user, place, notEnded ? `${notEnded} of the sign-ins in it, Google's usually` : "");
+            const notEnded = purged?.notEnded;
+            if (purged) await this.#dir.closingEnding(user, place, notEnded ? `${notEnded} of the sign-ins in it, Google's usually` : "");
+            if (purged?.stays) throw new Error(purged.stays);
             await store.forget(f.className, f.name);
             await x.Drive.getByName(user).forget(app, `cloud-${f.className}-${f.name}`);
             did.push(`file ${place}${notEnded ? `: ${notEnded} of its sign-ins NOT ended there` : ""}`);

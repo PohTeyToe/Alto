@@ -306,6 +306,12 @@ const BLANK_KNOWN_MS = 7 * 86400_000;
 /** The person has every file of the app they may own (AppStore.claimLiveWorker); those in Trash don't count. */
 const full = () => `You have ${LIMITS.liveWorkersPerUser} files of this app, the most you can own. Blank drafts count too. Move some to Trash, then try again.`;
 
+/** How deleting a file went: how many sign-ins in it no provider said it ended, and why the file is still here, if it is. */
+export interface Purged {
+  notEnded: number;
+  stays?: string;
+}
+
 /** The most blob parts one _fork call copies (each a read and a write of up to 1 MB): the call after goes on. */
 const FORK_PARTS = 100;
 /** A fork left unfinished this long is deleted. */
@@ -1104,11 +1110,16 @@ export class AppRunner extends DurableObject<Env> {
     return true;
   }
 
+  /** Whether the file may hold a sign-in: its build declares it, or one was made here by a build that did ("signed-in"). */
+  platformSignsIn(): boolean {
+    const running = this.#running();
+    return !!running && (declares(running.apis, "sign-in") || this.#kv.get("signed-in") === true);
+  }
+
   /** Ends the sign-ins the file holds (env.alto.oauth) at their providers, as it is deleted: best effort, for SIGN_OUT_MS. Answers how many weren't ended there, 1 when it can't say. */
   async #signOutAll(): Promise<number> {
     const running = this.#running();
-    // "signed-in": one was made here, by a build that declared it, if this one doesn't.
-    if (!running || (!declares(running.apis, "sign-in") && !this.#kv.get("signed-in"))) return 0;
+    if (!running || !this.platformSignsIn()) return 0;
     let timer: ReturnType<typeof setTimeout> | undefined;
     const late = new Promise<never>((_, no) => (timer = setTimeout(() => no(new Error("The provider took too long.")), SIGN_OUT_MS)));
     this.#signingOut = true;
@@ -1148,9 +1159,10 @@ export class AppRunner extends DurableObject<Env> {
 
   /**
    * Its owner's account is deleted (operator.ts): it goes for good now, in Trash or not. Answers how many of its sign-ins
-   * (env.alto.oauth) their provider didn't say it ended; null when the file is gone already, and nobody knows here any more.
+   * (env.alto.oauth) their provider didn't say it ended, and why it is still here if it is; null when the file is gone already,
+   * and nobody knows here any more.
    */
-  async platformPurgeOf(owner: string): Promise<number | null> {
+  async platformPurgeOf(owner: string): Promise<Purged | null> {
     await this.#notRestoring();
     const meta = this.#meta();
     if (!meta) return null;
@@ -1161,10 +1173,10 @@ export class AppRunner extends DurableObject<Env> {
 
   /**
    * Deletes this LiveWorker and its data for good. Its caller checked that it may, with nothing awaited since: the mark
-   * is written before anything else, so no restore gets in while the rest goes. `whole`: it throws, and the file is still there,
-   * when its attachments can't go.
+   * is written before anything else, so no restore gets in while the rest goes. `whole`: the file stays when its attachments
+   * can't go (`stays`), to be deleted again.
    */
-  async #purge(meta: Meta, whole = false): Promise<number> {
+  async #purge(meta: Meta, whole = false): Promise<Purged> {
     this.#kv.put("meta", { ...meta, purging: true } satisfies Meta);
     // Its sign-ins end at their providers, while its app can still say which they are.
     const notEnded = meta.forking ? 0 : await this.#signOutAll();
@@ -1176,15 +1188,17 @@ export class AppRunner extends DurableObject<Env> {
     this.#stopFacet();
     // Its files go with it (best effort: a bucket that doesn't answer must not keep the LiveWorker alive): all there is under
     // its prefix, whatever the index says, which a restore may have taken back to before some of them (restore.ts).
+    let stays: string | undefined;
     if (this.#meta())
       await this.#blobs()
         .then((b) => b.idle())
         .then(async () => deleteAllUnder(this.env.BLOBS, await this.#blobPrefix()))
         .catch((e) => {
           log("blobs-clear-error", { message: e instanceof Error ? e.message : String(e) });
-          // Nothing else would find them again: the file stays, to be deleted again.
-          if (whole) throw new Error("Its attachments couldn't be deleted.");
+          // Nothing else would find them again.
+          if (whole) stays = "Its attachments couldn't be deleted.";
         });
+    if (stays) return { notEnded, stays };
     this.#blobStore = undefined;
     try {
       this.ctx.facets.delete("app");
@@ -1194,7 +1208,7 @@ export class AppRunner extends DurableObject<Env> {
     this.#dropSpool(this.#kv.get<string>("exporting"));
     await this.ctx.storage.deleteAlarm();
     await this.ctx.storage.deleteAll();
-    return notEnded;
+    return { notEnded };
   }
 
   // --- Taking the file back to an earlier moment, by whoever runs the cloud: restore.ts's RestoreEntry alone calls these
