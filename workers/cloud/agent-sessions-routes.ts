@@ -136,7 +136,7 @@ export async function agentsRoute(request: Request, path: string, user: string, 
       if (opens && !open) return fail("not-found", "Nothing there, or it isn't shared with you.", 404);
       const onHost = placed && exports.AgentbaseHost.getByName(placed.host);
       if (placed) {
-        const v: { online: boolean; name: string; hello?: { confirms?: true; asks?: "terminal" | "agentbase" } } | null = await onHost.view(user);
+        const v: { online: boolean; name: string; hello?: { confirms?: true; asksNew?: true; asks?: "terminal" | "agentbase" } } | null = await onHost.view(user);
         if (!v) return fail("no-host", "No such host.", 404);
         if (!v.online) return fail("host-offline", `${v.name} is offline: open ${appsOn(v)} on it.`, 409);
       }

@@ -134,7 +134,7 @@ const AGENT_STATE: Record<HostSessionView["state"], string> = { starting: "Start
 const timeOf = (at: number) => new Date(at).toLocaleString(undefined, { hour: "numeric", minute: "2-digit", ...(new Date(at).toDateString() !== new Date().toDateString() ? { month: "short", day: "numeric" } : {}) });
 /** A session's agent's state, as its host says it: a start nobody there has said yes to yet says so, and so does one at its usage limit. */
 const stateOn = (h: AgentbaseHostView, s: HostSessionView) =>
-  s.waits && h.online ? (h.hello?.asks === "terminal" ? `Waiting for your yes on ${h.name}` : `Waiting for your yes in ${appOn(h.hello)} on ${h.name}`) : s.waitsUntil && s.waitsUntil > Date.now() && s.state !== "error" ? `Usage limit reached, waits until ${timeOf(s.waitsUntil)}` : AGENT_STATE[s.state];
+  s.waits && h.online ? (h.hello?.asks === "terminal" ? `Waiting for your yes in a terminal on ${h.name}` : `Waiting for your yes in ${appOn(h.hello)} on ${h.name}`) : s.waitsUntil && s.waitsUntil > Date.now() && s.state !== "error" ? `Usage limit reached, waits until ${timeOf(s.waitsUntil)}` : AGENT_STATE[s.state];
 /** A host session's page: its agent's transcript (with the composer), or what is open in its session. */
 const SESSION_TABS = [
   { value: "transcript", label: "Transcript" },
@@ -1073,7 +1073,7 @@ function SessionPage({ id, where }: { id: string; where: Where }) {
         )}
         {onHost && !ended && onHost.session.waits && onHost.host.online && onHost.host.hello?.asks === "terminal" && (
           <p className="mt-1 mb-0 text-muted-foreground text-[length:12px]">
-            In a terminal there: <code className="font-mono">harness-launcher starts</code>
+            In a terminal there: <code className="font-mono">alto-launcher starts</code>
           </p>
         )}
         {onHost && !ended && onHost.session.waits && onHost.host.online && onHost.host.hello?.asksNew && (
