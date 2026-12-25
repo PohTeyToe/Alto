@@ -192,7 +192,7 @@ function AgentsHead({ children }: { children?: ReactNode }) {
   return (
     // The Agents tab: agent sessions, their files and the agents connected to them.
     <header className="agents-head mb-4 [&_h1]:mt-2 [&_h1]:mx-0 [&_h1]:mb-1 [&_h1]:text-[length:22px] [&_h1]:font-book">
-      <nav className="agents-crumbs flex gap-1.5 text-ui text-muted-foreground [&_a]:text-inherit" aria-label="Where you are">
+      <nav className="agents-crumbs flex gap-1.5 text-ui text-muted-foreground [&_a]:text-inherit [&_a]:no-underline [&_a]:hover:text-foreground" aria-label="Where you are">
         <Link to="/">Home</Link>
         <span aria-hidden>/</span>
         <Link to="/agents">Agents</Link>
