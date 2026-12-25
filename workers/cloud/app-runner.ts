@@ -1792,6 +1792,8 @@ export class AppRunner extends DurableObject<Env> {
             gone = true;
             break;
           }
+          // Given up meanwhile (#purge).
+          if (!this.#forking(from) || this.#meta()!.purging) return null;
           await mine.adoptPart(info.key, part, bytes);
         }
         if (gone) await mine.dropParts(info.key, part);
@@ -3115,7 +3117,9 @@ export class AppRunner extends DurableObject<Env> {
       throw e;
     }
   }
-  platformBlobPut(key: unknown, bytes: unknown, options: unknown) {
+  async platformBlobPut(key: unknown, bytes: unknown, options: unknown) {
+    // Sent before the app ended (#purge): it would stay in the bucket after everything else is gone.
+    if (this.#meta()?.purging) throw new FileGone();
     return this.#blobCall((b) => b.put(key, bytes, (options ?? {}) as { type?: unknown; append?: unknown }));
   }
   platformBlobHead(key: unknown) {
