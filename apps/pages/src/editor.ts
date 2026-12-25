@@ -319,6 +319,8 @@ export class Editor {
     );
     editor.update(() => this.#build([START]), { tag: REMOTE, discrete: true });
     editor.setRootElement(root);
+    // The first row has its element only now: it is dressed here, or an empty page's line would never say what it is for.
+    this.#dress();
     this.editable(true);
   }
 
@@ -823,8 +825,8 @@ export class Editor {
     this.#opts.onSelect();
   }
 
-  /** The "/" and what was typed after it become a block of `kind`: this one if it holds nothing else, else a new one under it. */
-  pick(kind: Kind) {
+  /** The "/" and what was typed after it become a block of `kind`: this one if it holds nothing else, else a new one under it. With no kind they are only taken out. */
+  pick(kind?: Kind) {
     const s = this.slash;
     const i = s ? this.#index(s.id) : -1;
     if (!s || i < 0) return;
@@ -833,6 +835,11 @@ export class Editor {
     const b = blocks[i]!;
     const runs = runsOf(b);
     const rest = [...slice(runs, 0, s.from), ...slice(runs, s.from + 1 + s.query.length)];
+    // With no kind, what was picked is something the page does: only the "/" and what was typed after it go.
+    if (!kind) {
+      blocks[i] = withRuns(b, rest);
+      return this.#rebuild(blocks, caret(b.id, s.from));
+    }
     const id = this.#opts.id();
     if (kind === "divider") {
       // A line to go on typing under it.

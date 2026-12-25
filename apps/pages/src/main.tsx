@@ -44,12 +44,13 @@ import {
   TextUnderlineIcon,
   Undo02Icon,
   Unlink02Icon,
+  Upload01Icon,
 } from "@hugeicons/core-free-icons";
 import { alto, CloudError, type AppFile, type LiveWorker } from "@alto-os/sdk";
 import { cloudTransport } from "@alto-os/sdk/statewire";
 import { useAppName } from "alto-ui/app-name";
 import { copyText } from "alto-ui/clipboard";
-import { ChoiceField, Confirm, Dialog, Fold, Icon, IconButton, Item, keys, LikeButton, Line, Menu, Panel, Pop, Skeleton, SkeletonReveal, Sub, Switch, Tip, Toasts, useBack, Waiting, type AnyIcon, type Toast } from "alto-ui/kit";
+import { ChoiceField, Confirm, Dialog, Fold, Icon, IconButton, Item, keys, LikeButton, Line, Menu, Panel, Pop, Skeleton, SkeletonReveal, Sub, Switch, Tip, Toasts, useBack, useNarrow, Waiting, type AnyIcon, type Toast } from "alto-ui/kit";
 import { BACKGROUNDS, Bg } from "alto-ui/kit/bg";
 import { setDark, useDark } from "alto-ui/kit/theme";
 import { useCanWrite } from "alto-ui/live";
@@ -59,7 +60,7 @@ import { createRoot } from "react-dom/client";
 import { StatewireClient, useStatewire, type Statewire } from "statewire";
 import { apply, diff, MAX, readEdit, type Edit, type Kind } from "../backend/src/doc";
 import type { About, Commands, State } from "../backend/src/host";
-import { toDocument, toPlain, toText } from "./clip";
+import { fromText, toDocument, toPlain, toText } from "./clip";
 import { Editor } from "./editor";
 import { BIT, fromMarkdown, linkOf, plain, type Mark } from "./inline";
 import { templateBlocks, TEMPLATES, type Template } from "./templates";
@@ -84,6 +85,8 @@ const KINDS: { kind: Kind; label: string; icon: AnyIcon; find?: string }[] = [
   { kind: "code", label: "Code", icon: SourceCodeIcon, find: "pre snippet" },
   { kind: "divider", label: "Divider", icon: SolidLine01Icon, find: "line rule hr" },
 ];
+/** What the "/" menu offers after the blocks: things the page does. */
+const DOES: { kind: "templates"; label: string; icon: AnyIcon; find: string }[] = [{ kind: "templates", label: "Templates", icon: LayoutTemplateIcon, find: "template start page" }];
 /** A block that holds words can become any of these. */
 const TURNS = KINDS.filter((k) => k.kind !== "divider");
 
@@ -145,6 +148,7 @@ const COMMANDS: { name: string; rows: { label: string; keys?: string; type?: str
     rows: [
       { label: "Undo", keys: "mod+z" },
       { label: "Redo", keys: "mod+shift+z" },
+      { label: "Templates", type: "/templates" },
       { label: "Commands", keys: "mod+/" },
     ],
   },
@@ -488,8 +492,9 @@ function Outline({ heads, reading, onGo }: { heads: Head[]; reading?: string; on
 /**
  * `say`: a line for the person, about what was just done or, as a `problem`, what went wrong. `onDuplicate`, `onDelete`:
  * what the page's menu does with the file itself. `onMake`: a new page that starts as this edit, opened in its tab.
+ * `onShare`: Alto's Share sheet, which the button at the bar's end opens.
  */
-function Sheet({ file, state, canEdit, send, say, onDuplicate, onDelete, onMake, editor: held }: { file: string; state: State; canEdit: boolean; send: (edit: Edit) => void; say: (text: string, problem?: boolean) => void; onDuplicate: () => void; onDelete: () => void; onMake: (edit: Edit) => void; editor: { current: Editor | undefined } }) {
+function Sheet({ file, state, canEdit, send, say, onDuplicate, onDelete, onMake, onShare, editor: held }: { file: string; state: State; canEdit: boolean; send: (edit: Edit) => void; say: (text: string, problem?: boolean) => void; onDuplicate: () => void; onDelete: () => void; onMake: (edit: Edit) => void; onShare: () => void; editor: { current: Editor | undefined } }) {
   const root = useRef<HTMLDivElement>(null);
   const title = useRef<HTMLTextAreaElement>(null);
   const [, redraw] = useReducer((n: number) => n + 1, 0);
@@ -535,7 +540,9 @@ function Sheet({ file, state, canEdit, send, say, onDuplicate, onDelete, onMake,
   const [commands, setCommands] = useState(false);
   /** The question before the page's blocks go. */
   const [clearing, setClearing] = useState(false);
-  const [templates, setTemplates] = useState(false);
+  /** The templates' dialog: for this page (it is filled while it is empty), or for a new one whatever is on this one. */
+  const [templates, setTemplates] = useState<false | "here" | "new">(false);
+  const tight = useNarrow();
   // The list of commands opens from anywhere on the page.
   useEffect(() => {
     const key = (e: KeyboardEvent) => {
@@ -550,11 +557,17 @@ function Sheet({ file, state, canEdit, send, say, onDuplicate, onDelete, onMake,
   const blocks = state.order.flatMap((id) => state.blocks[id] ?? []);
   const editor = held.current;
   const slash = canEdit ? editor?.slash : undefined;
-  const found = slash ? KINDS.filter((k) => `${k.label} ${k.kind} ${k.find}`.toLowerCase().includes(slash.query.trim().toLowerCase())) : [];
+  const found = slash ? [...KINDS, ...DOES].filter((k) => `${k.label} ${k.kind} ${k.find}`.toLowerCase().includes(slash.query.trim().toLowerCase())) : [];
+  /** A row of the "/" menu, picked: a block of its kind, or what the page does, with the "/" taken out first. */
+  const choose = (k: (typeof found)[number]) => {
+    if (k.kind !== "templates") return held.current?.pick(k.kind);
+    held.current?.pick();
+    setTemplates("here");
+  };
   const at = Math.min(row, found.length - 1);
 
   // What the editor asks of the page reads the page as it is now.
-  const now = { send, found, at, slash };
+  const now = { send, found, at, slash, choose };
   const latest = useRef(now);
   latest.current = now;
 
@@ -564,11 +577,11 @@ function Sheet({ file, state, canEdit, send, say, onDuplicate, onDelete, onMake,
       onChange: (edit) => latest.current.send(edit),
       onSelect: redraw,
       onKey(e) {
-        const { found, at, slash } = latest.current;
+        const { found, at, slash, choose } = latest.current;
         if (!slash || !found.length || e.metaKey || e.ctrlKey || e.altKey) return false;
         if (e.key === "ArrowDown") setRow((at + 1) % found.length);
         else if (e.key === "ArrowUp") setRow((at + found.length - 1) % found.length);
-        else if (e.key === "Enter" || e.key === "Tab") made.pick(found[at]!.kind);
+        else if (e.key === "Enter" || e.key === "Tab") choose(found[at]!);
         else if (e.key === "Escape") made.dismiss();
         else return false;
         return true;
@@ -723,13 +736,33 @@ function Sheet({ file, state, canEdit, send, say, onDuplicate, onDelete, onMake,
   /** Nothing is written on the page: there is nothing to clear. */
   const blank = blocks.every((b) => b.kind === "text" && !b.text);
   /**
-   * Starts a page from a template: this one while nothing is written on it (with the template's name and icon where
+   * A file of Markdown or plain text from the person's computer, as a page's writing: this page's while it is empty, or
+   * a new page's (`fresh`, as the menu's New page asks). Its first heading, or its name, is the title of a page with none.
+   */
+  const chooser = useRef<HTMLInputElement>(null);
+  const fresh = useRef(false);
+  const chooseFile = (anew: boolean) => ((fresh.current = anew), chooser.current?.click());
+  async function bring(picked: File | undefined) {
+    if (!picked) return;
+    if (picked.size > MAX.chars) return say("That file is too long for one page.");
+    const made = fromText(await picked.text());
+    if (!made.length) return say("That file has no writing in it.");
+    const anew = fresh.current || !blank || !canEdit;
+    const headed = (anew || !state.title) && made[0]!.kind === "h1" && made.length > 1;
+    const title = (headed ? plain(fromMarkdown(made[0]!.text)) : picked.name.replace(/\.[^.]+$/, "")).slice(0, MAX.title);
+    const written = headed ? made.slice(1) : made;
+    if (anew) return onMake({ title, ...diff([], written.map((b) => ({ id: newId(), ...b }))) });
+    editor?.fill(written);
+    if (!state.title) send({ title });
+  }
+  /**
+   * Starts a page from a template: a new one when that was asked for (the menu's New page), else this one while nothing is written on it (with the template's name and icon where
    * the page has none), else a new page, so what is written here stays.
    */
   function start(t: Template) {
     setTemplates(false);
     const made = templateBlocks(t);
-    if (!blank || !canEdit) return onMake({ title: t.name, icon: t.icon, ...diff([], made.map((b) => ({ id: newId(), ...b }))) });
+    if (templates === "new" || !blank || !canEdit) return onMake({ title: t.name, icon: t.icon, ...diff([], made.map((b) => ({ id: newId(), ...b }))) });
     editor?.fill(made);
     send({ ...(!state.title && { title: t.name }), ...(!state.icon && { icon: t.icon }) });
   }
@@ -880,6 +913,17 @@ function Sheet({ file, state, canEdit, send, say, onDuplicate, onDelete, onMake,
             }}
           />
           <div ref={root} className="doc" role="textbox" aria-multiline aria-label="Page" aria-readonly={!canEdit} spellCheck={prefs.spell} data-refocus />
+          {/* An empty page, in the look of Alto's Home when empty: two ways to start, a template or a file of the person's. */}
+          {blank && canEdit && (
+            <div className="blank">
+              <button type="button" className="outline-btn" onClick={() => setTemplates("here")}>
+                Templates
+              </button>
+              <button type="button" className="outline-btn" onClick={() => chooseFile(false)}>
+                Import
+              </button>
+            </div>
+          )}
         </article>
       </main>
       {/* After the page, which fades under it: so its buttons are over the page, and take the presses. */}
@@ -915,6 +959,19 @@ function Sheet({ file, state, canEdit, send, say, onDuplicate, onDelete, onMake,
               </button>
             }
           >
+            {/* A page of the person's own, in its own tab: blank (Alto makes it, as its New does), from a template, or from a file. */}
+            <Sub icon={Add01Icon} label="New page" width={188}>
+              <Item icon={File01Icon} onSelect={() => void alto.newLiveFile().catch((e: unknown) => say(errorText(e), true))}>
+                Blank page
+              </Item>
+              <Item icon={LayoutTemplateIcon} onSelect={() => setTemplates("new")}>
+                Templates
+              </Item>
+              <Item icon={Upload01Icon} onSelect={() => chooseFile(true)}>
+                Import
+              </Item>
+            </Sub>
+            <Line />
             {canEdit && (
               <>
                 <Item icon={PencilEdit02Icon} onSelect={() => ((renaming.current = true), go(title.current))}>
@@ -954,12 +1011,6 @@ function Sheet({ file, state, canEdit, send, say, onDuplicate, onDelete, onMake,
                 Plain text
               </Item>
             </Sub>
-            {/* Alto's sheet: there is none to open where the page runs on its own, as in the stub. */}
-            {window.parent !== window && (
-              <Item icon={Share08Icon} onSelect={() => void alto.share().catch((e: unknown) => say(errorText(e), true))}>
-                Share…
-              </Item>
-            )}
             <Item icon={KeyboardIcon} shortcut="mod+/" onSelect={() => setCommands(true)}>
               Commands
             </Item>
@@ -968,11 +1019,6 @@ function Sheet({ file, state, canEdit, send, say, onDuplicate, onDelete, onMake,
               Delete
             </Item>
           </Menu>
-          {/* A blank page of the person's own, in its own tab: Alto makes it, as its New does. */}
-          <div className="pill">
-            <IconButton icon={Add01Icon} label="New page" onClick={() => void alto.newLiveFile().catch((e: unknown) => say(errorText(e), true))} />
-            <IconButton icon={LayoutTemplateIcon} label="Templates" onClick={() => setTemplates(true)} />
-          </div>
         </div>
         <div className="bar-side">
           {canEdit ? (
@@ -999,6 +1045,19 @@ function Sheet({ file, state, canEdit, send, say, onDuplicate, onDelete, onMake,
               </p>
             </>
           )}
+          {/* Alto's Share sheet, from the bar's end, as Canvas has it: the word beside its icon, or the icon alone in a narrow bar. */}
+          {tight ? (
+            <div className="pill">
+              <IconButton icon={Share08Icon} label="Share" onClick={onShare} />
+            </div>
+          ) : (
+            <Tip label="Share">
+              <button type="button" className="pill is-words" onClick={onShare}>
+                <Icon name={Share08Icon} />
+                <span>Share</span>
+              </button>
+            </Tip>
+          )}
         </div>
       </header>
 
@@ -1006,7 +1065,7 @@ function Sheet({ file, state, canEdit, send, say, onDuplicate, onDelete, onMake,
         {() => (
         <div className="menu floats" role="listbox" aria-label="Blocks" style={under(live!, Math.min(found.length * 29 + 12, 320))} onMouseDown={(e) => e.preventDefault()}>
           {found.map((k, i) => (
-            <div key={k.kind} className="mi" role="option" aria-selected={i === at} data-highlighted={i === at || undefined} onPointerMove={() => i !== at && setRow(i)} onClick={() => editor!.pick(k.kind)}>
+            <div key={k.kind} className="mi" role="option" aria-selected={i === at} data-highlighted={i === at || undefined} onPointerMove={() => i !== at && setRow(i)} onClick={() => choose(k)}>
               <Icon name={k.icon} size={16} />
               <span className="mi-text">{k.label}</span>
             </div>
@@ -1156,7 +1215,9 @@ function Sheet({ file, state, canEdit, send, say, onDuplicate, onDelete, onMake,
           </section>
         </Panel>
       )}
-      <Dialog open={templates} onOpenChange={setTemplates} title="Templates" about={blank && canEdit ? "Pick one to start this page with." : "Pick one to start a new page with."} width={520}>
+      {/* The file Import reads, picked in the browser's own dialog. */}
+      <input ref={chooser} type="file" accept=".md,.markdown,.txt,text/markdown,text/plain" hidden onChange={(e) => (void bring(e.target.files?.[0]), (e.target.value = ""))} />
+      <Dialog open={!!templates} onOpenChange={(open) => !open && setTemplates(false)} title="Templates" about={templates === "here" && blank && canEdit ? "Pick one to start this page with." : "Pick one to start a new page with."} width={520}>
         <div className="templates">
           {TEMPLATES.map((t) => (
             <button key={t.name} type="button" className="template" onClick={() => start(t)}>
@@ -1232,6 +1293,8 @@ function Page({ worker, onSettled }: { worker: LiveWorker; onSettled: () => void
       .finally(() => unsent.current--);
   }
 
+  const share = () => void alto.share().catch((e: unknown) => said(errorText(e)));
+
   /** This page's file among the person's, as Alto's file calls name it. */
   async function mine() {
     const file = (await alto.files.list()).find((f) => f.actor === worker.id);
@@ -1278,7 +1341,7 @@ function Page({ worker, onSettled }: { worker: LiveWorker; onSettled: () => void
   return (
     <>
       {/* Until its state comes there is the skeleton (App); Waiting says why it can't come. */}
-      {state ? <Sheet file={worker.id} state={state} canEdit={canEdit} send={send} say={said} onDuplicate={duplicate} onDelete={remove} onMake={make} editor={editor} /> : connection.degraded && <Waiting connection={connection} worker={worker} what="page" />}
+      {state ? <Sheet file={worker.id} state={state} canEdit={canEdit} send={send} say={said} onDuplicate={duplicate} onDelete={remove} onMake={make} onShare={share} editor={editor} /> : connection.degraded && <Waiting connection={connection} worker={worker} what="page" />}
       <Toasts connection={connection} canEdit={canEdit} toasts={toasts} onClose={(id) => setToasts((all) => all.filter((t) => t.id !== id))} />
     </>
   );
