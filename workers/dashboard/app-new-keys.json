@@ -1,7 +1,16 @@
 {
+  "aigateway": "z82LkyqreaiQzLqcr2NsUQMpDZnt3XQDeHgcnBYyB5sjwr3t6XacV7Zh9skFzyUJYu74aSc",
+  "bakeoff": "z82Lm1sQKjtAQVdoiW4mkG8wsZKatAsoJgCD8buC5rvDUWwLMfaysLCdxyU7JptXve3C9Qd",
   "baseline": "z82Lktj48K8URPdqDvA4G97pkSkowYTdAgQtwUhML1qXX951uCs92HCEuUmi4UYPm5YpCx6",
   "browse": "z82Lm3NjuSVRjyKZ12qxBY1VdciZvEyJp6G9TRj8VcDqBGfFaFVZqCytNXELj9N4gwHpngJ",
+  "calendar": "z82Lm59cfVZLiBBPJJNhFps1JRG7o8mkKAcyoGjwUFRMtRpcwiNwuy1z5MPCpUVHHsrP4qV",
   "canvas": "z82LkrRMVfRmtUX92Hvp1PEvUYk8hYdZhZX2MwMotvJLscRBRDyKEjBZa25oxt552kMvmzx",
+  "docs": "z82LkzkuL4JcqSzHRSidqxLZhf7vUxStEKMMojEsAAVKQxtgSkYptiTe5aj4Ru4nwocQxG5",
+  "files": "z82LkmCj1S9DdqZ4sMdgo88BKS6BXJd9wWx9LSphDN93e4DxjrjYx9uxuJPwKbUEmuYMEwF",
+  "frame": "z82LkvNKmrZE5awHQ8j54ywa7Cyp9MajTDWnnzghHTmKAFquMmJXQpo6gUtpqnpN6Fc2161",
   "lightbox": "z82Lm4DyrYYeHMUUGKZR5QZYv2cnRe6TA2J1VxgpDVbam1U2FdcFQE63vR4niWfKZFmfYd6",
+  "markdown": "z82Lm2ZCFe7XX45DqtgkkHebpLoEHESD28KNcibxzjWEsZ55no1ih6Jia7dKsE9EnLXsYyA",
+  "shiplog": "z82Lkty7Dtj2urvsXTQbLfoQAjN82T8eYpp5scWTK7pikT7VPdfVzgxrqVxw5o8dztHtKkz",
+  "slides": "z82LkoL3qNcGHrEnUSiuVu3ZAZu5MeYrN6TKahWtgxjAb8TAp3MWMogKsNqdk5uoBGvpUoP",
   "stickies": "z82LkncP8x9WwVdwZiWC3r7JCHNaxvMmAmyRMHiotB5TRmQrHmopBQApi98UkgNGfc8oa9S"
 }
