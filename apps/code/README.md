@@ -118,7 +118,8 @@ one transaction; `src/terminal-fs.ts` has the rest):
 
 | Who does what | What the file holds |
 | --- | --- |
-| A program appends, the editor saves later | Both, the append at the end (a disk would keep the save alone) |
+| A program appends, the editor saves within a second | Both, the append at the end (a disk would keep the save alone) |
+| A program appends, the editor saves after that | The editor's save, as on a disk: with the append if the editor had loaded it |
 | The editor saves, a program appends later | Both, the append at the file's real end |
 | A program writes in the middle, the editor saves later | The editor's save |
 | The editor saves, a program writes in the middle later | That write, made to the saved text |

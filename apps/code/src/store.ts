@@ -24,7 +24,13 @@ export interface Entry {
   mtime: number;
   size: number;
   data?: Uint8Array;
+  /** A file's own, from when it was made, through writes and renames; none on a file from before files had one. */
+  id: string | undefined;
 }
+
+/** What tells one file from another: its id, and its creation time for a file without one (files made together share that). */
+export type FileIdentity = Pick<Entry, "id" | "ctime">;
+export const sameFile = (a: FileIdentity, b: FileIdentity) => (a.id && b.id ? a.id === b.id : a.ctime === b.ctime);
 
 /** Named as vscode.FileSystemError's factories, which extension.ts maps them to. */
 export type StoreErrorCode = "FileNotFound" | "FileExists" | "FileNotADirectory" | "FileIsADirectory" | "NoPermissions" | "NotEmpty";
@@ -44,7 +50,7 @@ const SECRETS = "secrets";
 /** The files store's index on Entry.type. */
 const BY_TYPE = "type";
 
-const ROOT: Entry = { type: DIRECTORY, ctime: 0, mtime: 0, size: 0 };
+const ROOT: Entry = { type: DIRECTORY, ctime: 0, mtime: 0, size: 0, id: undefined };
 
 export function openStore(): Promise<IDBDatabase> {
   return new Promise((resolve, reject) => {
@@ -119,7 +125,7 @@ async function entryOf(db: IDBDatabase, path: string): Promise<Entry> {
 }
 
 /** A file's or folder's type, times and size, without a file's bytes. */
-export async function stat(db: IDBDatabase, path: string): Promise<Omit<Entry, "data">> {
+export async function stat(db: IDBDatabase, path: string): Promise<Omit<Entry, "data" | "id">> {
   const { type, ctime, mtime, size } = await entryOf(db, path);
   return { type, ctime, mtime, size };
 }
@@ -146,7 +152,7 @@ export async function createDirectory(db: IDBDatabase, path: string): Promise<vo
     if (await get(files, path)) throw new StoreError("FileExists", path);
     await directory(files, parentOf(path));
     const now = Date.now();
-    await request(files.put({ type: DIRECTORY, ctime: now, mtime: now, size: 0 } satisfies Entry, path));
+    await request(files.put({ type: DIRECTORY, ctime: now, mtime: now, size: 0, id: undefined } satisfies Entry, path));
   });
 }
 
@@ -159,17 +165,17 @@ export async function ensureDirectory(db: IDBDatabase, path: string): Promise<vo
       const dir = at < 0 ? path : path.slice(0, at);
       const entry = await get(files, dir);
       if (entry && entry.type !== DIRECTORY) throw new StoreError("FileNotADirectory", dir);
-      if (!entry) await request(files.put({ type: DIRECTORY, ctime: now, mtime: now, size: 0 } satisfies Entry, dir));
+      if (!entry) await request(files.put({ type: DIRECTORY, ctime: now, mtime: now, size: 0, id: undefined } satisfies Entry, dir));
       if (at < 0) return;
     }
   });
 }
 
 /** A file's bytes with its times. */
-export async function readFileEntry(db: IDBDatabase, path: string): Promise<{ data: Uint8Array; ctime: number; mtime: number }> {
+export async function readFileEntry(db: IDBDatabase, path: string): Promise<{ data: Uint8Array; mtime: number } & FileIdentity> {
   const entry = await entryOf(db, path);
   if (entry.type === DIRECTORY) throw new StoreError("FileIsADirectory", path);
-  return { data: entry.data ?? new Uint8Array(), ctime: entry.ctime, mtime: entry.mtime };
+  return { data: entry.data ?? new Uint8Array(), id: entry.id, ctime: entry.ctime, mtime: entry.mtime };
 }
 
 export async function readFile(db: IDBDatabase, path: string): Promise<Uint8Array> {
@@ -188,7 +194,7 @@ export async function writeFile(db: IDBDatabase, path: string, data: Uint8Array,
     const now = Date.now();
     // Later than what it replaces, as writeInto's.
     const mtime = existing ? Math.max(now, existing.mtime + 1) : now;
-    await request(files.put({ type: FILE, ctime: existing?.ctime ?? now, mtime, size: data.byteLength, data } satisfies Entry, path));
+    await request(files.put({ type: FILE, ctime: existing?.ctime ?? now, mtime, size: data.byteLength, data, id: existing ? existing.id : crypto.randomUUID() } satisfies Entry, path));
     return !existing;
   });
 }
@@ -226,13 +232,13 @@ export function withWrites(data: Uint8Array, writes: FileWrite[]): Uint8Array {
  * Makes `writes` to the file at `path` that was read as `from`, as one disk would have it whoever else wrote meanwhile:
  * a write goes onto what the file holds now, unless the file was saved after it (the later one stays); an append is
  * undone only by a later cut of the same program's, it goes to the end. Resolves the file as it is then, or undefined, with nothing written, when it's
- * gone: deleted, or another file made in its place (its ctime tells). `data` is `from` with the writes made to it.
+ * gone: deleted, or another file made in its place. `data` is `from` with the writes made to it.
  */
-export async function writeInto(db: IDBDatabase, path: string, from: Pick<Entry, "ctime" | "mtime" | "size">, writes: FileWrite[], data: Uint8Array): Promise<Entry | undefined> {
+export async function writeInto(db: IDBDatabase, path: string, from: FileIdentity & Pick<Entry, "mtime" | "size">, writes: FileWrite[], data: Uint8Array): Promise<Entry | undefined> {
   return transact(db, [FILES], "readwrite", async (t) => {
     const files = t.objectStore(FILES);
     const entry = await get(files, path);
-    if (entry?.type !== FILE || entry.ctime !== from.ctime) return undefined;
+    if (entry?.type !== FILE || !sameFile(entry, from)) return undefined;
     if (entry.mtime !== from.mtime || entry.size !== from.size) {
       const cut = writes.map((write) => write.at < entry.mtime && "size" in write).lastIndexOf(true);
       const due = writes.filter((write, i) => write.at >= entry.mtime || (i > cut && !("size" in write) && write.offset === undefined));
@@ -240,7 +246,7 @@ export async function writeInto(db: IDBDatabase, path: string, from: Pick<Entry,
       data = withWrites(entry.data ?? new Uint8Array(), due);
     }
     // Later than what it replaces, whatever the clock says: a time and size seen before mean the same bytes.
-    const written: Entry = { type: FILE, ctime: entry.ctime, mtime: Math.max(Date.now(), entry.mtime + 1), size: data.length, data };
+    const written: Entry = { type: FILE, ctime: entry.ctime, mtime: Math.max(Date.now(), entry.mtime + 1), size: data.length, data, id: entry.id };
     await request(files.put(written, path));
     return written;
   });
@@ -328,8 +334,8 @@ export async function writeSeed(db: IDBDatabase, name: string, files: Map<string
     for (const path of files.keys()) {
       for (let at = path.indexOf("/"); at >= 0; at = path.indexOf("/", at + 1)) dirs.add(`${root}/${path.slice(0, at)}`);
     }
-    for (const dir of dirs) await request(store.put({ type: DIRECTORY, ctime: now, mtime: now, size: 0 } satisfies Entry, dir));
-    for (const [path, data] of files) await request(store.put({ type: FILE, ctime: now, mtime: now, size: data.byteLength, data } satisfies Entry, `${root}/${path}`));
+    for (const dir of dirs) await request(store.put({ type: DIRECTORY, ctime: now, mtime: now, size: 0, id: undefined } satisfies Entry, dir));
+    for (const [path, data] of files) await request(store.put({ type: FILE, ctime: now, mtime: now, size: data.byteLength, data, id: crypto.randomUUID() } satisfies Entry, `${root}/${path}`));
     await request(t.objectStore(SEEDS).put(hash, name));
   });
 }

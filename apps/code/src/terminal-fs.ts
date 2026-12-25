@@ -16,7 +16,7 @@
 // here, never from its page cache. Mapped reads (git's of a big file) go through the page cache all the same, which is
 // why the version alone isn't enough.
 import type { Fs, FsAttr, FsFile } from "unkernel";
-import { CHANGED, type ChangeType, CREATED, createDirectory, DELETED, DIRECTORY, FILE, type FileWrite, readDirectory, readFileEntry, remove, rename, stat, StoreError, type StoreErrorCode, withWrites, writeFile, writeInto } from "./store";
+import { CHANGED, type ChangeType, CREATED, createDirectory, DELETED, DIRECTORY, FILE, type FileIdentity, type FileWrite, readDirectory, readFileEntry, remove, rename, sameFile, stat, StoreError, type StoreErrorCode, withWrites, writeFile, writeInto } from "./store";
 
 const ERRNO: Record<StoreErrorCode, string> = { FileNotFound: "ENOENT", FileExists: "EEXIST", FileNotADirectory: "ENOTDIR", FileIsADirectory: "EISDIR", NoPermissions: "EACCES", NotEmpty: "ENOTEMPTY" };
 
@@ -40,7 +40,7 @@ interface Open {
   ctime: number;
   mtime: number;
   /** The file in the store that the copy is of, less `writes`, and when that was last checked. */
-  stored: { ctime: number; mtime: number; size: number };
+  stored: FileIdentity & { mtime: number; size: number };
   checked: number;
   refs: number;
   /** What the guest did to the copy and the store hasn't yet. */
@@ -67,7 +67,7 @@ const MISSING_MS = 5000;
 /** git maps files over this size rather than reading them. */
 const MAPPED = 32 * 1024;
 
-const storedOf = (entry: { ctime: number; mtime: number; data?: Uint8Array }) => ({ ctime: entry.ctime, mtime: entry.mtime, size: entry.data?.length ?? 0 });
+const storedOf = (entry: FileIdentity & { mtime: number; data?: Uint8Array }) => ({ id: entry.id, ctime: entry.ctime, mtime: entry.mtime, size: entry.data?.length ?? 0 });
 
 export type Change = { change: ChangeType; path: string };
 
@@ -125,7 +125,7 @@ export function storeFs(db: IDBDatabase, root: string, changed: (changes: Change
       throw error;
     });
     if (busy() || file.path !== path) return;
-    if (entry?.ctime !== file.stored.ctime) return miss(file);
+    if (!entry || !sameFile(entry, file.stored)) return miss(file);
     if (entry.mtime === file.stored.mtime && entry.data.length === file.stored.size) return;
     Object.assign(file, { buffer: entry.data, size: entry.data.length, mtime: entry.mtime, stored: storedOf(entry) });
   };
@@ -293,7 +293,7 @@ export function storeFs(db: IDBDatabase, root: string, changed: (changes: Change
           if (open.get(file.path) === file) open.delete(file.path);
           file.path = path;
           // Opened by its new name before this was heard, it's the same file: each copy's writes go into it (writeInto).
-          if (other?.stored.ctime === file.stored.ctime) continue;
+          if (other && sameFile(other.stored, file.stored)) continue;
           if (other) drop(other);
           open.set(path, file);
           continue;
@@ -301,7 +301,7 @@ export function storeFs(db: IDBDatabase, root: string, changed: (changes: Change
         // Found missing before this was heard: it's this one if the store has it there.
         void readFileEntry(db, path).then(
           async (entry) => {
-            if (file.gone || file.missing === undefined || entry.ctime !== file.stored.ctime) return;
+            if (file.gone || file.missing === undefined || !sameFile(entry, file.stored)) return;
             file.path = path;
             file.missing = undefined;
             if (file.refs && !open.has(path)) open.set(path, file);
