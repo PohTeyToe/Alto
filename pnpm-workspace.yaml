@@ -30,3 +30,7 @@ minimumReleaseAgeExclude:
   - "@assistant-ui/trajectory@0.1.4"
   - "cmdfold@0.2.3"
   - "unist-util-statepatch@0.1.1"
+# unkernel: its 9p server drops O_APPEND when an open creates the file; Code's terminal-fs.ts needs it to append at a
+# file's real end. Its JavaScript only, not the kernel, whose source is kept as it's published (apps/code/linux/source.ts).
+patchedDependencies:
+  unkernel: patches/unkernel.patch

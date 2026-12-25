@@ -186,8 +186,62 @@ export async function writeFile(db: IDBDatabase, path: string, data: Uint8Array,
     if (existing && options.create && !options.overwrite) throw new StoreError("FileExists", path);
     await directory(files, parentOf(path));
     const now = Date.now();
-    await request(files.put({ type: FILE, ctime: existing?.ctime ?? now, mtime: now, size: data.byteLength, data } satisfies Entry, path));
+    // Later than what it replaces, as writeInto's.
+    const mtime = existing ? Math.max(now, existing.mtime + 1) : now;
+    await request(files.put({ type: FILE, ctime: existing?.ctime ?? now, mtime, size: data.byteLength, data } satisfies Entry, path));
     return !existing;
+  });
+}
+
+/** One change to an open file's bytes, and when it was made: bytes written at `offset`, or at the end when it has none, or a cut (or zeros) to `size`. */
+export type FileWrite = { at: number } & ({ offset?: number; data: Uint8Array } | { size: number });
+
+/** `data` with `writes` made to it, in their order. */
+export function withWrites(data: Uint8Array, writes: FileWrite[]): Uint8Array {
+  let size = data.length;
+  let buffer = data;
+  const resize = (to: number) => {
+    if (to > buffer.length || buffer === data) {
+      const grown = new Uint8Array(to > buffer.length ? Math.max(to, buffer.length * 2) : buffer.length);
+      grown.set(buffer.subarray(0, Math.min(size, to)));
+      buffer = grown;
+    } else if (to < size) {
+      buffer.fill(0, to, size);
+    }
+    size = to;
+  };
+  for (const write of writes) {
+    if ("size" in write) {
+      resize(write.size);
+      continue;
+    }
+    const start = write.offset ?? size;
+    resize(Math.max(size, start + write.data.length));
+    buffer.set(write.data, start);
+  }
+  return buffer.slice(0, size);
+}
+
+/**
+ * Makes `writes` to the file at `path` that was read as `from`, as one disk would have it whoever else wrote meanwhile:
+ * a write goes onto what the file holds now, unless the file was saved after it (the later one stays); an append is
+ * never undone, it goes to the end. Resolves the file as it is then, or undefined, with nothing written, when it's
+ * gone: deleted, or another file made in its place (its ctime tells). `data` is `from` with the writes made to it.
+ */
+export async function writeInto(db: IDBDatabase, path: string, from: Pick<Entry, "ctime" | "mtime" | "size">, writes: FileWrite[], data: Uint8Array): Promise<Entry | undefined> {
+  return transact(db, [FILES], "readwrite", async (t) => {
+    const files = t.objectStore(FILES);
+    const entry = await get(files, path);
+    if (entry?.type !== FILE || entry.ctime !== from.ctime) return undefined;
+    if (entry.mtime !== from.mtime || entry.size !== from.size) {
+      const due = writes.filter((write) => write.at >= entry.mtime || (!("size" in write) && write.offset === undefined));
+      if (!due.length) return entry;
+      data = withWrites(entry.data ?? new Uint8Array(), due);
+    }
+    // Later than what it replaces, whatever the clock says: a time and size seen before mean the same bytes.
+    const written: Entry = { type: FILE, ctime: entry.ctime, mtime: Math.max(Date.now(), entry.mtime + 1), size: data.length, data };
+    await request(files.put(written, path));
+    return written;
   });
 }
 

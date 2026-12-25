@@ -3,7 +3,7 @@
 // Development Host opens no folder, and gets one of its own, which its built-in extension's file system answers for.
 import type { OptionModule } from "../options";
 import { linuxShells } from "../linux";
-import type { ChangeType } from "../store";
+import { type ChangeType, CREATED, DELETED } from "../store";
 import { inFolder, serveStore, type StoreChange } from "../store-bridge";
 import { serveTerminals } from "../terminal";
 
@@ -22,20 +22,25 @@ export default (({ db, folder }): StorePortOptions => {
   const root = folder === undefined ? DEV_HOST_FOLDER : `/${folder}`;
   const { port1, port2 } = new MessageChannel();
   const tell = (change: ChangeType, path: string) => port1.postMessage({ type: "changed", change, path } satisfies StoreChange);
+  // What the guest changes in the folder, for the extension to report to the Explorer.
+  const linux = linuxShells(db, root, (change, path) => {
+    tell(change, path);
+    others.postMessage([{ change, path }]);
+  });
+  // An editor's change here or in another window: a rename is its two together (store-bridge.ts changesOf).
+  const heard = ([from, to]: { change: ChangeType; path: string }[]) => {
+    if (from?.change === DELETED && to?.change === CREATED) linux.moved(from.path, to.path);
+  };
   // Another window (another tab on this folder) changes the same files: what it changed, for this extension to report too.
   const others = new BroadcastChannel(CHANGES_CHANNEL);
   others.onmessage = ({ data }: MessageEvent<{ change: ChangeType; path: string }[]>) => {
+    heard(data);
     for (const { change, path } of data) if (inFolder(path, root)) tell(change, path);
   };
-  const share = (changes: { change: ChangeType; path: string }[]) => others.postMessage(changes);
-  serveStore(port1, db, root, share);
-  // What the guest changes in the folder, for the extension to report to the Explorer.
-  serveTerminals(
-    port1,
-    linuxShells(db, root, (change, path) => {
-      tell(change, path);
-      share([{ change, path }]);
-    }),
-  );
+  serveStore(port1, db, root, (changes) => {
+    heard(changes);
+    others.postMessage(changes);
+  });
+  serveTerminals(port1, linux.spawn);
   return { messagePorts: new Map([[EXTENSION_ID, port2]]) };
 }) satisfies OptionModule;

@@ -1,17 +1,22 @@
 // The window's folder as the terminal's Linux sees it at /workspace (linux.ts): an unkernel Fs, which its kernel
 // serves to the guest over 9p, on the page's store.ts. Paths come normalised, with no "." or "..", so a guest path
-// joined to the folder never leaves it. The store keeps whole files, so an open file is read once and written back
-// when the guest syncs or closes it, and within a second of a write while it stays open (the editor sees a log grow,
-// and a save there isn't undone by a close much later); every fid on one path shares that copy. The extension's file system reports its
-// own changes, so the guest's are reported here (`changed`), for the page to pass on (options/store-port.ts).
+// joined to the folder never leaves it. The extension's file system reports its own changes, so the guest's are reported
+// here (`changed`), for the page to pass on (options/store-port.ts).
 //
-// The editor changes files too, and Linux's 9p client gets a file wrong that grows on this side: it takes everything
-// past the size it first saw for zeros (netfs's zero_point, which a refreshed size doesn't move; Linux 7.3.8). So a
-// file that grew here gets another inode number, for the guest to start on it afresh, and every file has version 0:
-// the guest then reads an open one from here, never from its page cache. Mapped reads (git's of a big file) go through
-// the page cache all the same, which is why the version alone isn't enough.
+// The guest and the editor (this window's, or another's) share the store as programs share a disk: each write counts
+// from when it was made, an append goes to the file's end as it is then, and a deleted file stays deleted for whoever
+// has it open. The store keeps whole files, so writing each of the guest's through would store the whole file each
+// time. An open file is read once instead, into a copy every fid on its path shares, and the guest's writes to it are
+// kept as writes, for up to a second or until it syncs or closes the file. writeInto (store.ts) then makes them to
+// whatever the file holds by then: that one place decides who wins.
+//
+// Linux's 9p client gets a file wrong that grows on this side: it takes everything past the size it first saw for zeros
+// (netfs's zero_point, which a refreshed size doesn't move; Linux 7.3.8). So a file that grew here gets another inode
+// number, for the guest to start on it afresh, and every file has version 0: the guest then reads an open one from
+// here, never from its page cache. Mapped reads (git's of a big file) go through the page cache all the same, which is
+// why the version alone isn't enough.
 import type { Fs, FsAttr, FsFile } from "unkernel";
-import { CHANGED, type ChangeType, CREATED, createDirectory, DELETED, DIRECTORY, type Entry, FILE, readDirectory, readFileEntry, remove, rename, stat, StoreError, type StoreErrorCode, writeFile } from "./store";
+import { CHANGED, type ChangeType, CREATED, createDirectory, DELETED, DIRECTORY, FILE, type FileWrite, readDirectory, readFileEntry, remove, rename, stat, StoreError, type StoreErrorCode, withWrites, writeFile, writeInto } from "./store";
 
 const ERRNO: Record<StoreErrorCode, string> = { FileNotFound: "ENOENT", FileExists: "EEXIST", FileNotADirectory: "ENOTDIR", FileIsADirectory: "EISDIR", NoPermissions: "EACCES", NotEmpty: "ENOTEMPTY" };
 
@@ -34,12 +39,13 @@ interface Open {
   size: number;
   ctime: number;
   mtime: number;
-  /** What the store had when the copy was read (stampOf; "" since the copy was written back), and when that was last checked. */
-  stamp: string;
+  /** The file in the store that the copy is of, less `writes`, and when that was last checked. */
+  stored: { ctime: number; mtime: number; size: number };
   checked: number;
   refs: number;
-  dirty: boolean;
-  /** Removed or replaced while open: nothing is written back. */
+  /** What the guest did to the copy and the store hasn't yet. */
+  writes: FileWrite[];
+  /** Removed or replaced while open: nothing more is stored. */
   gone: boolean;
   /** A rename of it (or over it) under way: settles once its path and `gone` are final. */
   moving?: Promise<void>;
@@ -57,12 +63,19 @@ const WRITE_BACK_MS = 1000;
 /** git maps files over this size rather than reading them. */
 const MAPPED = 32 * 1024;
 
-const stampOf = (stored: { data: Uint8Array; ctime: number; mtime: number }) => `${stored.ctime} ${stored.mtime} ${stored.data.length}`;
+const storedOf = (entry: { ctime: number; mtime: number; data?: Uint8Array }) => ({ ctime: entry.ctime, mtime: entry.mtime, size: entry.data?.length ?? 0 });
+
+export interface StoreFs extends Fs {
+  /** The editor renamed `from`, a file or a folder, to `to` (store paths): what the guest has open there goes along. */
+  moved(from: string, to: string): void;
+}
 
 /** The folder `root` of the store in `db` as an Fs. `changed` hears each change the guest makes, by store path. */
-export function storeFs(db: IDBDatabase, root: string, changed: (type: ChangeType, path: string) => void): Fs {
+export function storeFs(db: IDBDatabase, root: string, changed: (type: ChangeType, path: string) => void): StoreFs {
   const at = (path: string) => (path === "/" ? root : root + path);
+  /** Open files by path; one that's gone is only in `held`. */
   const open = new Map<string, Open>();
+  const held = new Set<Open>();
   /** By path, up to where the guest knows a file has bytes, and the inode number it has since it grew here (unkernel derives one from the path until then). */
   const known = new Map<string, { size: number; ino?: number }>();
   let lastIno = 0;
@@ -78,43 +91,69 @@ export function storeFs(db: IDBDatabase, root: string, changed: (type: ChangeTyp
     return { type: "file", size, mtimeMs: mtime, ctimeMs: ctime, version: 0, ino };
   };
 
-  /** Reads an open file's copy again when the file changed here; not while it holds writes of the guest's. */
+  /** An open file was removed or replaced: whoever has it open keeps the copy, and its path is free. */
+  const drop = (file: Open) => {
+    file.gone = true;
+    clearTimeout(file.timer);
+    if (open.get(file.path) === file) open.delete(file.path);
+  };
+
+  /** Reads an open file's copy again when the file changed here; not while it holds writes of the guest's (flush does then). */
   const renew = async (file: Open) => {
-    if (file.dirty || file.gone || file.moving || file.writing || Date.now() - file.checked < TRUSTED_MS) return;
+    const busy = () => file.writes.length > 0 || file.gone || file.moving !== undefined || file.writing !== undefined;
+    if (busy() || Date.now() - file.checked < TRUSTED_MS) return;
     file.checked = Date.now();
     const { path } = file;
-    // Deleted here: the guest keeps what it has open.
-    const stored = await readFileEntry(db, path).catch(() => undefined);
-    if (!stored || file.dirty || file.gone || file.moving || file.writing || file.path !== path || stampOf(stored) === file.stamp) return;
-    Object.assign(file, { buffer: stored.data, size: stored.data.length, ctime: stored.ctime, mtime: stored.mtime, stamp: stampOf(stored) });
+    const entry = await readFileEntry(db, path).catch((error) => {
+      if (error instanceof StoreError) return undefined;
+      throw error;
+    });
+    if (busy() || file.path !== path) return;
+    if (entry?.ctime !== file.stored.ctime) return drop(file);
+    if (entry.mtime === file.stored.mtime && entry.data.length === file.stored.size) return;
+    Object.assign(file, { buffer: entry.data, size: entry.data.length, mtime: entry.mtime, stored: storedOf(entry) });
   };
 
   const flush = async (file: Open): Promise<void> => {
     // A rename under way decides where it's written, or whether: wait for it, then write at the path it leaves. A
-    // write under way may be of older bytes, and may fail: wait for it, then write what it left.
+    // write under way may fail and leave its writes: wait for it, then make what's left.
     while (file.moving || file.writing) await (file.moving ?? file.writing);
-    if (!file.dirty || file.gone) return;
+    if (!file.writes.length || file.gone) return;
     clearTimeout(file.timer);
     file.timer = undefined;
-    file.dirty = false;
-    file.stamp = "";
     // The path it's written at: a rename may move the file on while the write is under way.
-    const { path } = file;
-    const written = guard(() => writeFile(db, path, file.buffer.slice(0, file.size), { create: true, overwrite: true }));
-    file.writing = written.then(
-      () => (file.writing = undefined),
-      () => {
-        file.writing = undefined;
-        file.dirty = true;
-      },
-    );
-    changed((await written) ? CREATED : CHANGED, path);
+    const { path, writes } = file;
+    file.writes = [];
+    const data = file.buffer.slice(0, file.size);
+    const written = writeInto(db, path, file.stored, writes, data);
+    let done!: () => void;
+    file.writing = new Promise((resolve) => (done = resolve));
+    try {
+      const entry = await written;
+      if (!entry) return drop(file);
+      file.stored = storedOf(entry);
+      file.checked = Date.now();
+      if (!file.writes.length) file.mtime = entry.mtime;
+      if (entry.data !== data) {
+        // Somebody else wrote it too: the copy is what it holds now, with what the guest did meanwhile.
+        file.buffer = withWrites(entry.data ?? new Uint8Array(), file.writes);
+        file.size = file.buffer.length;
+      }
+      changed(CHANGED, path);
+    } catch (error) {
+      file.writes = [...writes, ...file.writes];
+      throw error;
+    } finally {
+      file.writing = undefined;
+      done();
+    }
   };
 
-  /** The guest changed the file's copy. */
-  const touch = (file: Open) => {
-    file.mtime = Date.now();
-    file.dirty = true;
+  /** The guest did `write` to the file's copy. */
+  const note = (file: Open, write: FileWrite) => {
+    file.mtime = write.at;
+    if (file.gone) return;
+    file.writes.push(write);
     // One that fails is tried again, and reported, when the guest syncs or closes the file.
     file.timer ??= setTimeout(() => {
       file.timer = undefined;
@@ -131,11 +170,11 @@ export function storeFs(db: IDBDatabase, root: string, changed: (type: ChangeTyp
       file.buffer.fill(0, size, file.size);
     }
     file.size = size;
-    touch(file);
   };
   /** The guest cut or extended the file: past `size`, and past what it knew, it takes it for zeros. */
   const truncate = (file: Open, size: number) => {
     resize(file, size);
+    note(file, { at: Date.now(), size });
     const guest = known.get(file.path);
     if (guest && size < guest.size) guest.size = size;
   };
@@ -143,7 +182,7 @@ export function storeFs(db: IDBDatabase, root: string, changed: (type: ChangeTyp
   /** Every open file at `path` or under it. */
   const openUnder = (path: string) => [...open.values()].filter((file) => file.path === path || file.path.startsWith(`${path}/`));
 
-  const handle = (file: Open, append = false): FsFile => {
+  const handle = (file: Open, append: boolean): FsFile => {
     // The guest goes on with the inode it opened, whatever number the path has since.
     const ino = known.get(file.path)?.ino;
     return {
@@ -153,14 +192,14 @@ export function storeFs(db: IDBDatabase, root: string, changed: (type: ChangeTyp
       },
       async write(offset, data) {
         await renew(file);
-        // The guest's end may be from before the editor's last save.
         const start = append ? file.size : offset;
-        const end = start + data.length;
-        if (end > file.size) resize(file, end);
+        if (start + data.length > file.size) resize(file, start + data.length);
         file.buffer.set(data, start);
-        touch(file);
+        // A copy: `data` may be a view of the message it came in.
+        note(file, { at: Date.now(), offset: append ? undefined : offset, data: data.slice() });
+        // Where the guest takes it to have gone.
         const guest = known.get(file.path);
-        if (guest && end > guest.size) guest.size = end;
+        if (guest && offset + data.length > guest.size) guest.size = offset + data.length;
         return data.length;
       },
       async getattr() {
@@ -173,43 +212,58 @@ export function storeFs(db: IDBDatabase, root: string, changed: (type: ChangeTyp
       fsync: () => flush(file),
       async close() {
         await flush(file);
-        if (--file.refs === 0 && open.get(file.path) === file) open.delete(file.path);
+        if (--file.refs) return;
+        held.delete(file);
+        if (open.get(file.path) === file) open.delete(file.path);
       },
     };
   };
 
-  /** The file at `path`, open, from the copy already open there or else the store (`data`, when known). */
-  const acquire = async (path: string, data?: Uint8Array): Promise<Open> => {
+  /** The file at `path`, open, from the copy already open there or else the store. */
+  const acquire = async (path: string): Promise<Open> => {
+    const before = open.get(path);
+    if (before) await renew(before);
     let file = open.get(path);
     if (!file) {
-      const now = Date.now();
-      const stored = data ? { data, ctime: now, mtime: now } : await guard(() => readFileEntry(db, path));
+      const checked = Date.now();
+      const entry = await guard(() => readFileEntry(db, path));
       // Another open of this path may have made its copy during the read: share that one.
       file = open.get(path);
       if (!file) {
-        file = { path, buffer: stored.data, size: stored.data.length, ctime: stored.ctime, mtime: stored.mtime, stamp: stampOf(stored), checked: now, refs: 0, dirty: false, gone: false };
+        file = { path, buffer: entry.data, size: entry.data.length, ctime: entry.ctime, mtime: entry.mtime, stored: storedOf(entry), checked, refs: 0, writes: [], gone: false };
         open.set(path, file);
       }
     }
     file.refs++;
+    held.add(file);
     return file;
   };
 
   const forget = (path: string) => {
-    for (const file of openUnder(path)) {
-      file.gone = true;
-      open.delete(file.path);
-    }
+    for (const file of openUnder(path)) drop(file);
   };
 
   return {
+    moved(from, to) {
+      // Those still there first: one that's gone never takes the place of another.
+      for (const file of [...held].sort((a, b) => Number(a.gone) - Number(b.gone))) {
+        if (file.path !== from && !file.path.startsWith(`${from}/`)) continue;
+        const path = to + file.path.slice(from.length);
+        const other = open.get(path);
+        // One found gone before this was heard is open again; if it was another file, its ctime tells (writeInto).
+        if (other && file.gone) continue;
+        if (other) drop(other);
+        if (open.get(file.path) === file) open.delete(file.path);
+        file.path = path;
+        file.gone = false;
+        open.set(path, file);
+      }
+    },
     async getattr(path) {
       const full = at(path);
       const file = open.get(full);
-      if (file) {
-        await renew(file);
-        return fileAttr(full, file);
-      }
+      if (file) await renew(file);
+      if (file && !file.gone) return fileAttr(full, file);
       const entry = await guard(() => stat(db, full));
       return entry.type === DIRECTORY ? { type: "dir", mtimeMs: entry.mtime, ctimeMs: entry.ctime } : fileAttr(full, entry);
     },
@@ -222,14 +276,14 @@ export function storeFs(db: IDBDatabase, root: string, changed: (type: ChangeTyp
       if (flags.truncate) truncate(file, 0);
       return handle(file, flags.append);
     },
-    async create(path, _mode) {
+    async create(path, _mode, { append }) {
       const full = at(path);
       await guard(() => writeFile(db, full, new Uint8Array(), { create: true, overwrite: false }));
       // A new file: a copy still open from a file that was here before (moved or deleted outside this Fs) isn't its.
       forget(full);
       known.set(full, { size: 0, ino: known.get(full)?.ino });
       changed(CREATED, full);
-      return handle(await acquire(full, new Uint8Array()));
+      return handle(await acquire(full), append);
     },
     async mkdir(path, _mode) {
       await guard(() => createDirectory(db, at(path)));
@@ -288,7 +342,7 @@ export function storeFs(db: IDBDatabase, root: string, changed: (type: ChangeTyp
       if (attr.size === undefined) return void (await guard(() => stat(db, full)));
       const file = await acquire(full);
       truncate(file, attr.size);
-      await handle(file).close!();
+      await handle(file, false).close!();
     },
   };
 }
