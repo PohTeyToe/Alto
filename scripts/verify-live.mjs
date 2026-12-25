@@ -52,6 +52,7 @@ const PAGES = {
   "/explore": { build: "landing", draws: ["explore"] },
   // A text too, but the browser loads what people get: the shell's page with the words put in (worker.ts withWords).
   "/docs/what-is-alto": { build: "landing", draws: ["docs"] },
+  "/mac": { build: "landing", draws: ["mac"] },
   // The landing page's build: the text, then its Explore.
   "/privacy": { build: "landing", program: true, draws: ["legal"], next: "/explore", then: ["explore"] },
   // Where a stranger is refused, at a link to a file in someone's account: the refusal's plain page (members-only.ts page).

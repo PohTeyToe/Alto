@@ -8,7 +8,7 @@ import { Icon } from "./components/Icon";
 import { ErrorBoundary, LazyPart, errorText } from "./components/ErrorBoundary";
 import { DropToInstall } from "./components/DropToInstall";
 import { InstallLink } from "./components/InstallLink";
-import { PwaPrompts, UpdateBar } from "./components/PwaPrompts";
+import { UpdateBar } from "./components/UpdateBar";
 import { AllowSheet, DbatBroker, useAllowWanted } from "./lib/dbat";
 import { useAccount } from "./lib/cloud";
 import { closeTab, getTabInfo, getTabs, lastUsedTab, openTab, reorderTabs, useIsAwake, useTabBadge, useTabInfo, useTabs } from "./lib/tabs";
@@ -389,7 +389,6 @@ export function Layout() {
       <DropToInstall />
       <Said />
       <InstallLink />
-      <PwaPrompts />
       <DbatBroker />
       <AllowSheet />
       {prompting && (

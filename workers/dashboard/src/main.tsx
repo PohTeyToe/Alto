@@ -135,8 +135,9 @@ function start() {
                 <Route path="library/:tab?" element={<Library />} />
                 {/* The files the person deleted (src/pages/Trash.tsx). Reserved too. */}
                 <Route path="trash" element={<Trash />} />
-                {/* What there is for Alto, for everyone, the docs, and the privacy policy and the terms (src/pages/Explore.tsx). Reserved handles, as "agents" is. */}
+                {/* What there is for Alto, for everyone, the docs, Alto for Mac, and the privacy policy and the terms (src/pages/Explore.tsx). Reserved handles, as "agents" is. */}
                 <Route path="explore" element={<StoreOpen />} />
+                <Route path="mac" element={<Explore />} />
                 <Route path="privacy" element={<Explore />} />
                 <Route path="terms" element={<Explore />} />
                 <Route path="docs/:slug?" element={<Explore />} />

@@ -642,7 +642,7 @@ async function shellFile(request: Request, env: Env, ctx: Ctx): Promise<Response
   const read = request.method === "GET" || request.method === "HEAD";
   // / is Home, the shell: for someone signed out too, as a guest.
   const atHome = pathname === "/" && read && isPageLoad(request);
-  // /explore, the docs, the privacy policy and the terms are for everyone. They are pages of the shell (src/pages/Explore.tsx) for
+  // /explore, the docs, Alto for Mac, the privacy policy and the terms are for everyone. They are pages of the shell (src/pages/Explore.tsx) for
   // whoever has it, a member or a guest; anyone else gets the landing page's own, which draws the same (explore/), and
   // /explore/ is where its files are. The texts are for whatever asks: a program that reads them says nothing of itself.
   const landing = pageAt(pathname);
@@ -692,7 +692,9 @@ const notFound = (res: Response, nowhere: boolean): Response =>
  * provider's review of a sign-in may, still reads all of it. The shell draws over nothing: the words are in a <noscript>.
  * `at`: the text's own page in that build. One the docs don't have is a 404, on which the shell shows their list.
  */
-const DESCRIPTION = /<meta name="description"[^>]*>/;
+/** What a page says of itself in its head, for a search engine and for the preview of a link: its own in place of the shell's. */
+const SAYS = /<meta (?:name="description"|property="og:(?:title|description|image|image:alt)")[^>]*>/g;
+const saysWhat = (tag: string) => /(?:name|property)="[^"]*"/.exec(tag)![0];
 async function withWords(shell: Response, request: Request, env: Env, at: string): Promise<Response> {
   if (shell.status !== 200 || request.method !== "GET") return shell;
   const own = await env.ASSETS.fetch(new Request(new URL(`${EXPLORE}${at}`, request.url)));
@@ -700,7 +702,8 @@ async function withWords(shell: Response, request: Request, env: Env, at: string
   const words = /<article[\s\S]*<\/article>/.exec(theirs)?.[0];
   const title = /<title>[^<]*<\/title>/.exec(theirs)?.[0];
   if (!words) return notFound(shell, true);
-  const html = (await shell.text()).replace('<div id="root"></div>', () => `<div id="root"></div><noscript>${words}</noscript>`).replace("<title>Alto</title>", () => title ?? "<title>Alto</title>").replace(DESCRIPTION, () => DESCRIPTION.exec(theirs)?.[0] ?? "");
+  const says = new Map((theirs.match(SAYS) ?? []).map((tag) => [saysWhat(tag), tag]));
+  const html = (await shell.text()).replace('<div id="root"></div>', () => `<div id="root"></div><noscript>${words}</noscript>`).replace("<title>Alto</title>", () => title ?? "<title>Alto</title>").replace(SAYS, (tag) => says.get(saysWhat(tag)) ?? tag);
   const headers = new Headers(shell.headers);
   // Not the shell's own page any more: no cache takes one for the other.
   headers.delete("ETag");
@@ -1424,7 +1427,7 @@ async function answer(request: Request, env: Env, ctx: Ctx): Promise<Response> {
     res.headers.set("Access-Control-Allow-Origin", "*");
   } else if (pathname === "/robots.txt") {
     // Home itself and the icons, for the preview a site makes of a link to Alto (index.html og:image).
-    res = new Response("User-agent: *\nAllow: /$\nAllow: /icons/\nAllow: /explore\nAllow: /docs\nAllow: /llms.txt\nAllow: /privacy\nAllow: /terms\nDisallow: /\n", { headers: { "Content-Type": "text/plain; charset=utf-8" } });
+    res = new Response("User-agent: *\nAllow: /$\nAllow: /icons/\nAllow: /explore\nAllow: /docs\nAllow: /mac\nAllow: /llms.txt\nAllow: /privacy\nAllow: /terms\nDisallow: /\n", { headers: { "Content-Type": "text/plain; charset=utf-8" } });
   } else {
     res = await shellFile(request, env, ctx);
     // A top-level file this deploy doesn't have (/sitemap.xml, /AGENTS.md, /favicon.ico) is a 404, never the shell's page.

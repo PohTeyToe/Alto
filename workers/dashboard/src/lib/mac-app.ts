@@ -6,8 +6,10 @@ import { altoDesktop } from "./alto-desktop";
 
 export interface MacApp {
   /** Its download: always the newest build's. */
-  zip: string;
+  file: string;
   size: number;
+  /** A disk image, out of which Alto is dragged into Applications; else a zip. */
+  image: boolean;
 }
 
 const AT = "/desktop/Alto-mac";
@@ -16,8 +18,10 @@ const read = async (): Promise<MacApp | null> => {
   const res = await fetch(`${AT}.json`, { cache: "no-store" });
   if (res.status === 404) return null;
   if (!res.ok) throw new Error(`${AT}.json answered ${res.status}`);
-  const m = (await res.json()) as { size?: unknown; notarized?: unknown };
-  return m.notarized === true && typeof m.size === "number" ? { zip: `${AT}.zip`, size: m.size } : null;
+  const m = (await res.json()) as { size?: unknown; notarized?: unknown; dmg?: { file?: unknown; size?: unknown } };
+  if (m.notarized !== true) return null;
+  if (typeof m.dmg?.file === "string" && typeof m.dmg.size === "number") return { file: `${AT}.dmg`, size: m.dmg.size, image: true };
+  return typeof m.size === "number" ? { file: `${AT}.zip`, size: m.size, image: false } : null;
 };
 
 /** The last answer; undefined before the first. A read that failed changes nothing. */
@@ -54,6 +58,11 @@ export function useMacApp(): MacApp | null | undefined {
   }, []);
   return useSyncExternalStore(subscribe, () => known);
 }
+
+/** On a Mac, where it runs. (An iPad says it is one, and has touch.) */
+export const onMac = () => /Mac/.test(navigator.platform) && navigator.maxTouchPoints < 2;
+/** Its page (explore/Mac.tsx): the one place that has the download. */
+export const MAC_PAGE = "/mac";
 
 export const COMING_SOON = "Alto for Mac is coming soon";
 /** What someone with no computer to run agents on can do about it; undefined while it's read. `mayAdd`: they may connect one (agent-sessions.ts readHosts). */

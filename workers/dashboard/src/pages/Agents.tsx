@@ -16,7 +16,7 @@ import { Menu, MenuItem, MenuWords } from "../components/Menu";
 import { Tabs } from "../components/Tabs";
 import { listApps, onAppsChanged, type AppSummary } from "../lib/apps";
 import { dropCloudTreeCache, isUnread, ownCloudTree, UNREAD_WORDS, useAccount, WHOLE } from "../lib/cloud";
-import { COMING_SOON, useMacApp } from "../lib/mac-app";
+import { COMING_SOON, MAC_PAGE, onMac, useMacApp } from "../lib/mac-app";
 import { THIS_MAC_PATH, altoDesktop } from "../lib/alto-desktop";
 import { CLOUD, SIGN_IN_ENDED, parseLiveWorkerId, purgeAt } from "../lib/live-workers/model";
 import { OTHER_ACCOUNT, closeFile, endBoth, inPlace, noAnswer, openBeside, openedWith, otherNow, useOther, whyNot, type Placed } from "../lib/session-pair";
@@ -202,8 +202,6 @@ function AgentsHead({ children }: { children?: ReactNode }) {
 }
 
 /** Whether this is a Mac, which the app is for: an iPad says it is one too, but has a touch screen. */
-const onMac = () => /Mac/.test(navigator.platform) && navigator.maxTouchPoints < 2;
-
 /** In a copy of Alto Desktop from before its own part was in this tab, this Mac becomes a host in a window of the app's. */
 function ThisComputer({ onOpen }: { onOpen: () => void }) {
   return (
@@ -216,11 +214,12 @@ function ThisComputer({ onOpen }: { onOpen: () => void }) {
 }
 
 /**
- * How a Mac becomes a host: download Alto for Mac (lib/mac-app.ts), open it, sign in. Until a build of it is out, that it is
+ * How a Mac becomes a host: get Alto for Mac on its page (explore/Mac.tsx), open it, sign in. Until a build of it is out, that it is
  * coming. Anywhere else than on a Mac, it says to come back on one. `mayAdd`: the person may connect a computer; to anyone
  * else, and signed out, the app is Alto in a window.
  */
 function GetMacApp({ mayAdd = false }: { mayAdd?: boolean }) {
+  const navigate = useNavigate();
   const app = useMacApp();
   const desktop = altoDesktop();
   // A copy with its own part in this tab shows it once the person is signed in.
@@ -231,28 +230,25 @@ function GetMacApp({ mayAdd = false }: { mayAdd?: boolean }) {
   if (app === null || !onMac()) {
     return (
       <section className="agents-get my-4 mx-0 p-5 rounded-lg bg-subtle text-ui leading-ui text-muted-foreground" aria-label="Alto for Mac">
-        {!app ? `${COMING_SOON}.` : mayAdd ? "Alto for Mac runs coding agents like Claude Code on a Mac, and you start, follow and message them here. To get it, open this page on your Mac." : `Alto for Mac is Alto in a window of its own. To get it, open this page on your Mac. ${HOSTS_CLOSED}`}
+        {!app ? `${COMING_SOON}.` : mayAdd ? "Alto for Mac runs coding agents like Claude Code on a Mac, and you start, follow and message them here. To get it, open alto-os.com/mac on it." : `Alto for Mac is Alto in a window of its own. To get it, open alto-os.com/mac on your Mac. ${HOSTS_CLOSED}`}
       </section>
     );
   }
   return (
     <section className="agents-get flex flex-col gap-3 my-4 mx-0 p-5 rounded-lg bg-subtle text-ui leading-ui [&_h2]:m-0 [&_h2]:text-[length:15px] [&_h2]:font-book [&_p]:m-0" aria-labelledby="get-mac-app">
-      <h2 id="get-mac-app">Get Alto for Mac</h2>
+      <h2 id="get-mac-app">Alto for Mac</h2>
       <p className="text-muted-foreground">
         {mayAdd ? "Alto in a window of its own, and coding agents like Claude Code on your Mac: you start, follow and message them here. It asks you there before an agent starts from anywhere else." : "Alto in a window of its own."}
       </p>
-      <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-        <a className="inline-flex items-center gap-1.5 min-h-8 py-1.5 px-4 rounded-full bg-solid text-background font-book no-underline whitespace-nowrap [transition:background-color_150ms_ease-in-out] hover:bg-foreground focus-visible:[outline:2px_solid_var(--fg)] focus-visible:outline-offset-2 motion-reduce:[transition:none]!" href={app.zip} download>
-          <Icon name="download-01" />
-          Download for Mac
-        </a>
-        <span className="text-muted-foreground">Apple silicon, macOS 13.5 or later · {Math.round(app.size / 1e6)} MB</span>
-      </div>
-      <ol className="m-0 pl-5 flex flex-col gap-1 [&_li]:pl-1">
-        <li>Unzip it, move Alto to Applications and open it.</li>
-        <li>Choose Log in: your browser opens and brings you back signed in.</li>
-        {mayAdd && <li>Open Agents and choose Use this Mac. It says what is still missing, such as Claude Code, and installs it.</li>}
-      </ol>
+      <Button className="self-start" onClick={() => void navigate(MAC_PAGE)}>
+        Get Alto for Mac
+      </Button>
+      {mayAdd && (
+        <ol className="m-0 pl-5 flex flex-col gap-1 [&_li]:pl-1">
+          <li>Open Alto and choose Log in: your browser opens and brings you back signed in.</li>
+          <li>Open Agents and choose Use this Mac. It says what is still missing, such as Claude Code, and installs it.</li>
+        </ol>
+      )}
       {!mayAdd && <p className="text-muted-foreground">{HOSTS_CLOSED}</p>}
     </section>
   );
@@ -380,7 +376,7 @@ function HostList() {
   const placed = placements(hosts);
   const loose = now ? now.sessions.filter((v) => !placed.has(v.id)) : [];
   const looseUnread = now ? now.unread.filter((u) => !placed.has(u)) : [];
-  // How to get the Mac app, under the hosts: asked for here, or by the sidebar's Install (NavSidebar.tsx Install).
+  // How to get the Mac app, under the hosts: asked for here, or by the sidebar's Install until Dec 25, 2026 (a tab kept from before).
   const [asked, setAdding] = useState(false);
   const mac = useMacApp();
   const adding = asked || (useLocation().state as { get?: boolean } | null)?.get === true;
@@ -393,9 +389,15 @@ function HostList() {
           {hosts && hosts.length > 0 && !adding && (altoDesktop() ? now?.mayAdd : mac) && (
             <>
               {" "}
-              <button className={linkButton} onClick={() => setAdding(true)}>
-                {altoDesktop() ? "Set up this Mac" : now?.mayAdd ? "Set up a Mac" : "Get Alto for Mac"}
-              </button>
+              {altoDesktop() || now?.mayAdd ? (
+                <button className={linkButton} onClick={() => setAdding(true)}>
+                  {altoDesktop() ? "Set up this Mac" : "Set up a Mac"}
+                </button>
+              ) : (
+                <Link className={linkButton} to={MAC_PAGE}>
+                  Get Alto for Mac
+                </Link>
+              )}
             </>
           )}
         </p>
