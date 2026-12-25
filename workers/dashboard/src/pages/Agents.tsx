@@ -665,7 +665,7 @@ function CodeToCompare({ id, host }: { id: string; host: AgentbaseHostView }) {
     <div className="mt-3 text-ui">
       <p className="m-0 text-muted-foreground">This browser's code</p>
       <p className="mt-0.5 mb-1 font-mono text-[length:18px] select-text">{code.shown}</p>
-      <p className="m-0">Say yes only if that computer shows the same code.</p>
+      <p className="m-0">Say yes only if the question shows the same code.</p>
       {!host.hello?.added &&
         (addLine(host.hello, code.shown) ? (
           <div className="mt-2">
@@ -1079,7 +1079,7 @@ function SessionPage({ id, where }: { id: string; where: Where }) {
         {onHost && !ended && onHost.session.waits && onHost.host.online && onHost.host.hello?.asksNew && (
           <>
             <CodeToCompare id={id} host={onHost.host} />
-            {isStartedHere(id) && <SetUpBrowser host={onHost.host} why="A yes there is for this start alone." />}
+            {isStartedHere(id) && <SetUpBrowser host={onHost.host} why={onHost.host.hello?.approvers ? "A yes is for this agent alone, which this browser may then write to." : "A yes there is for this start alone."} />}
           </>
         )}
         {inTrash && (
