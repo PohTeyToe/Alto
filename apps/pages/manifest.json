@@ -1,0 +1,17 @@
+{
+  "name": "Pages",
+  "short_name": "Pages",
+  "description": "A page to write on, one per file: headings, lists, to-dos, quotes and code, with links and bold where you want them. Live for everyone on it and for their agents.",
+  "start_url": "/",
+  "display": "standalone",
+  "icons": [{ "src": "/icon.svg", "sizes": "any", "type": "image/svg+xml" }],
+  "alto": {
+    "apis": ["files"],
+    "did": "did:web:alto-os.com:apps:pages",
+    "extension": "pages",
+    "update": "https://alto-os.com/apps/pages/feed.json",
+    "actors": { "Pages": { "main": "backend.js" } },
+    "mcp": true,
+    "mcpListing": "mcp.json"
+  }
+}

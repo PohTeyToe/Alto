@@ -1,0 +1,297 @@
+/* The look is the kit's (alto-ui/kit.css, .claude/skills/alto-app/design.md). Below is only Pages' own: the page of writing, which is the person's and has its own sizes, and what floats over it. */
+@import "alto-ui/kit.css";
+
+/* One column on the ground, clear of the bar; what scrolls fades out under it. Under the last block there is room to press, and to keep the line being written off the window's edge. */
+.page {
+  height: 100%;
+  overflow-y: auto;
+  padding: 88px 16px 40vh;
+  cursor: text;
+  -webkit-mask-image: linear-gradient(transparent 16px, #000 60px);
+  mask-image: linear-gradient(transparent 16px, #000 60px);
+}
+/* Beside the column there is room for a block's grip. */
+.sheet {
+  max-width: 800px;
+  margin: 0 auto;
+  padding: 0 40px;
+}
+
+.title {
+  display: block;
+  width: 100%;
+  margin-bottom: 8px;
+  overflow: hidden;
+  resize: none;
+  font: 500 32px/40px var(--font);
+  letter-spacing: -0.02em;
+}
+.title::placeholder {
+  color: var(--ink-4);
+}
+
+/* The blocks. The space between two is inside them, so the pointer is always on one. */
+.doc {
+  min-height: 30px;
+  font: 400 15px/24px var(--font);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  user-select: text;
+  -webkit-user-select: text;
+}
+.blk {
+  position: relative;
+  padding: 3px 0;
+  scroll-margin: 96px 0 64px;
+}
+.blk[data-kind="h1"] {
+  padding-top: 28px;
+  font: 500 26px/32px var(--font);
+  letter-spacing: -0.015em;
+}
+.blk[data-kind="h2"] {
+  padding-top: 22px;
+  font: 500 21px/28px var(--font);
+  letter-spacing: -0.01em;
+}
+.blk[data-kind="h3"] {
+  padding-top: 14px;
+  font: 500 17px/24px var(--font);
+}
+.blk:first-child {
+  padding-top: 3px;
+}
+
+/* A list's row: what marks it is drawn in the room before its words, a step further in for each step it is set in. */
+.blk[data-indent="1"] {
+  --in: 24px;
+}
+.blk[data-indent="2"] {
+  --in: 48px;
+}
+.blk[data-indent="3"] {
+  --in: 72px;
+}
+.blk[data-indent="4"] {
+  --in: 96px;
+}
+.blk:is([data-kind="bullet"], [data-kind="number"], [data-kind="todo"]) {
+  padding-left: calc(28px + var(--in, 0px));
+}
+.blk:is([data-kind="bullet"], [data-kind="number"])::before {
+  position: absolute;
+  left: var(--in, 0px);
+  width: 22px;
+  color: var(--ink-2);
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  user-select: none;
+  -webkit-user-select: none;
+}
+.blk[data-kind="bullet"]::before {
+  content: "•";
+  width: 17px;
+}
+.blk[data-kind="number"]::before {
+  content: attr(data-n) ".";
+}
+/* A to-do's box, 16px in a 24px line. A press on it is the editor's (editor.ts). */
+.blk[data-kind="todo"]::before {
+  content: "";
+  position: absolute;
+  top: 7px;
+  left: calc(var(--in, 0px) + 4px);
+  width: 16px;
+  height: 16px;
+  border-radius: 5px;
+  box-shadow: inset 0 0 0 1.5px var(--ink-3);
+  cursor: pointer;
+}
+.doc[contenteditable="false"] .blk[data-kind="todo"]::before {
+  cursor: default;
+}
+/* Ticked, it is filled, and its tick is cut out of it: the kit's check (kit/icons.tsx), in the ground's own color. */
+.blk[data-kind="todo"][data-checked]::before {
+  background: var(--solid);
+  box-shadow: none;
+  -webkit-mask:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='-2 -2 24 24'%3E%3Cpath d='M4.05 11.325L8.4 15.675L15.8 4.8' fill='none' stroke='%23000' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center / contain no-repeat,
+    linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='-2 -2 24 24'%3E%3Cpath d='M4.05 11.325L8.4 15.675L15.8 4.8' fill='none' stroke='%23000' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center / contain no-repeat exclude,
+    linear-gradient(#000 0 0);
+}
+.blk[data-kind="todo"][data-checked] {
+  color: var(--ink-3);
+  text-decoration: line-through;
+}
+
+.blk[data-kind="quote"] {
+  padding-left: 16px;
+  box-shadow: inset 2px 0 0 var(--ink);
+}
+/* Code stands on a card, as the kit's does. */
+.blk[data-kind="code"] {
+  margin: 6px 0;
+  padding: 12px 16px;
+  border-radius: 16px;
+  background: var(--surface);
+  box-shadow: var(--shadow-card);
+  font: 400 12.5px/20px var(--mono);
+  tab-size: 2;
+}
+/* A divider holds no caret, so it is outlined while it is what is selected. */
+.blk[data-kind="divider"] {
+  padding: 11px 0;
+  cursor: default;
+}
+.blk > hr {
+  height: 1px;
+  margin: 0;
+  border: 0;
+  background: var(--line-2);
+}
+.blk.is-picked > hr {
+  background: var(--navy);
+  box-shadow: 0 0 0 0.5px var(--navy);
+}
+
+/* The marks on words. Bold is the heavier of the kit's two weights. */
+.blk :is(strong, b) {
+  font-weight: 500;
+}
+.blk[data-kind^="h"] :is(strong, b) {
+  font-weight: 600;
+}
+.blk code {
+  padding: 2px 5px;
+  border-radius: 6px;
+  background: var(--track);
+  font: 400 0.87em/1 var(--mono);
+}
+.blk a {
+  color: var(--blue);
+  text-decoration: underline;
+  text-decoration-color: color-mix(in srgb, var(--blue), transparent 60%);
+  text-underline-offset: 3px;
+}
+.doc[contenteditable="false"] a {
+  cursor: pointer;
+}
+
+/* What an empty block says it is for, on its one line: the page's first line, and each kind that isn't plain text. */
+.blk[data-empty]::after {
+  position: absolute;
+  bottom: 3px;
+  left: 0;
+  max-width: 100%;
+  overflow: hidden;
+  color: var(--ink-4);
+  white-space: nowrap;
+  pointer-events: none;
+}
+.blk[data-empty]:is([data-kind="bullet"], [data-kind="number"], [data-kind="todo"])::after {
+  left: calc(28px + var(--in, 0px));
+}
+.blk[data-empty]:is([data-kind="quote"], [data-kind="code"])::after {
+  left: 16px;
+}
+.blk[data-empty][data-kind="code"]::after {
+  bottom: 12px;
+}
+.doc[contenteditable="true"] > .blk[data-kind="text"][data-empty]:only-child::after {
+  content: "Write, or press / for headings and lists";
+}
+.doc[contenteditable="false"] > .blk[data-kind="text"][data-empty]:only-child::after {
+  content: "Nothing here yet.";
+}
+.doc[contenteditable="true"] > .blk[data-kind="h1"][data-empty]::after {
+  content: "Heading 1";
+}
+.doc[contenteditable="true"] > .blk[data-kind="h2"][data-empty]::after {
+  content: "Heading 2";
+}
+.doc[contenteditable="true"] > .blk[data-kind="h3"][data-empty]::after {
+  content: "Heading 3";
+}
+.doc[contenteditable="true"] > .blk:is([data-kind="bullet"], [data-kind="number"])[data-empty]::after {
+  content: "List";
+}
+.doc[contenteditable="true"] > .blk[data-kind="todo"][data-empty]::after {
+  content: "To-do";
+}
+.doc[contenteditable="true"] > .blk[data-kind="quote"][data-empty]::after {
+  content: "Quote";
+}
+.doc[contenteditable="true"] > .blk[data-kind="code"][data-empty]::after {
+  content: "Code";
+}
+
+/* What floats over the page, placed from where the selection is (main.tsx). */
+.floats {
+  position: fixed;
+  z-index: 20;
+  animation: floats-in 150ms var(--ease);
+}
+@keyframes floats-in {
+  from {
+    opacity: 0;
+    scale: 0.97;
+  }
+}
+.menu.floats {
+  width: 240px;
+  max-height: 320px;
+}
+.menu.floats > .mi {
+  gap: 10px;
+}
+/* The marks' pill and a link's: centred on the selection, and never past the window's edge. `--w` is its own width. */
+.marks,
+.linked {
+  left: clamp(8px + var(--w, 0px) / 2, var(--x), 100vw - 8px - var(--w, 0px) / 2);
+  translate: -50% 0;
+}
+.linked > .tb {
+  max-width: 260px;
+}
+.linked > .tb > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.link-field {
+  width: min(300px, 100vw - 28px);
+  margin: 6px;
+  padding-right: 2px;
+}
+
+/* The grip beside the block under the pointer, and the line where a dragged block would land. */
+.grip {
+  position: fixed;
+  z-index: 10;
+}
+.grip > .ib {
+  color: var(--ink-3);
+  cursor: grab;
+}
+.drop {
+  position: fixed;
+  z-index: 10;
+  height: 2px;
+  border-radius: 1px;
+  background: var(--navy);
+  pointer-events: none;
+}
+
+@media (max-width: 720px) {
+  .page {
+    padding: 72px 16px 50vh;
+  }
+  .sheet {
+    padding: 0 4px;
+  }
+  .title {
+    font: 500 28px/34px var(--font);
+  }
+}
