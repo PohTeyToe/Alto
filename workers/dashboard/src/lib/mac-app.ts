@@ -28,11 +28,15 @@ const read = async (): Promise<MacApp | null> => {
 let known: MacApp | null | undefined;
 let reading: Promise<void> | undefined;
 const listeners = new Set<() => void>();
-/** Asks, unless a build is known or someone is asking already. */
-const ask = () => {
-  if (known || reading || document.visibilityState !== "visible") return;
+/**
+ * Asks, unless someone is asking already. Again each time, never from memory: a new build is a zip alone until its disk
+ * image is out, and the image's address answers 404 meanwhile.
+ */
+export const askMacApp = () => {
+  if (reading || document.visibilityState !== "visible") return;
   reading = read()
     .then((app) => {
+      if (known && app && known.file === app.file && known.size === app.size) return;
       known = app;
       listeners.forEach((fn) => fn());
     })
@@ -51,7 +55,7 @@ const subscribe = (fn: () => void) => {
 export function useMacApp(): MacApp | null | undefined {
   useEffect(() => {
     // A listener of this place's own: the page keeps one per function, so a shared one would go with the first place that closes.
-    const again = () => ask();
+    const again = () => askMacApp();
     again();
     document.addEventListener("visibilitychange", again);
     return () => document.removeEventListener("visibilitychange", again);

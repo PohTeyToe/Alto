@@ -2,7 +2,7 @@
 // (../src/lib/mac-app.ts): the sidebar's button and the Agents page lead here.
 import { useEffect, useState } from "react";
 import { altoDesktop } from "../src/lib/alto-desktop";
-import { onMac, useMacApp } from "../src/lib/mac-app";
+import { askMacApp, onMac, useMacApp, type MacApp } from "../src/lib/mac-app";
 import { Button, Icon } from "./ds";
 import { MAC_NEEDS, MAC_NOTE, MAC_TEXT, MAC_TITLE } from "./mac-words";
 
@@ -32,7 +32,8 @@ export function AltoForMac({ dark }: { dark: boolean }) {
 /** The download where it runs, and elsewhere the way to it. */
 function Get() {
   const app = useMacApp();
-  const [started, setStarted] = useState(false);
+  /** What the person took: the steps are that file's, whatever is out by the time they come back. */
+  const [started, setStarted] = useState<MacApp>();
   const [copied, setCopied] = useState(false);
   useEffect(() => {
     if (!copied) return;
@@ -55,7 +56,7 @@ function Get() {
     );
   return (
     <div className="mac-get">
-      <a className="mac-download" href={app.file} download onClick={() => setStarted(true)}>
+      <a className="mac-download" href={app.file} download onPointerEnter={askMacApp} onFocus={askMacApp} onClick={() => setStarted(app)}>
         <Icon name="download-01" size={20} />
         Download
       </a>
@@ -64,7 +65,7 @@ function Get() {
       </p>
       {started && (
         <ol className="mac-steps" role="status">
-          {app.image ? (
+          {started.image ? (
             <>
               <li>Open Alto.dmg in your Downloads.</li>
               <li>Drag Alto into Applications.</li>
