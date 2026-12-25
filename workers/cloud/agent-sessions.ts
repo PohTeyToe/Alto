@@ -3,6 +3,8 @@
 // resource), and open their files in it: each open file's own MCP server (alto.mcp, its /mcp) is relayed, its tools as
 // <alias>.<tool> and its events into the session's one lane, so one cursor orders them all.
 
+import { parseLiveWorkerId } from "../dashboard/src/lib/live-workers/model";
+import { cleanText } from "../dashboard/src/lib/shown-name";
 import { toBase64Url } from "../dashboard/src/lib/swbn/keys";
 
 /** The `app` an OAuth code, refresh token or access token names for a session (oauth.ts formatSecret, the token's `app`): never a DID. */
@@ -229,6 +231,63 @@ export function occurrenceFor(name: string, row: LaneRow, epoch: string, channel
   }
   if (row.name === "file.event" && row.alias !== null && name === `${row.alias}.${row.event}`) return { ...base, data: (JSON.parse(row.data) as { data: unknown }).data };
   return undefined;
+}
+
+// --- The files a file lists beside itself (a workspace, its boards)
+
+/** The tool that lists them: read-only, with `_meta["alto/files"]`, as Alto's CLI reads it too (packages/cli/src/mcp-app.ts). */
+export const listerOf = <T extends { name: string; annotations?: Record<string, unknown>; _meta?: Record<string, unknown> }>(tools: readonly T[]): T | undefined =>
+  tools.find((t) => typeof t._meta?.["alto/files"] === "string" && t.annotations?.readOnlyHint === true);
+
+/** A file another one lists: its id, on whichever host, and the name it goes by there. Only a proposal: anyone who may write to the listing file may have put it there. */
+export interface BesideFile {
+  id: string;
+  name: string;
+}
+/** More than a session has places for. */
+const MAX_BESIDE = 100;
+const BESIDE_MS = 10_000;
+const BESIDE_BYTES = 1024 * 1024;
+
+/**
+ * The files the one behind `post` (its MCP server) lists beside itself, each once and never itself (`lw`); none when it lists none. What it says is
+ * checked by whoever shows it: each file's own host says whose it is, what it is called and what the person may do there.
+ * Throws when it doesn't answer.
+ */
+export async function filesBeside(lw: string, post: (message: unknown, signal: AbortSignal) => Promise<Response>): Promise<BesideFile[]> {
+  const signal = AbortSignal.timeout(BESIDE_MS);
+  const ask = async (method: string, params: unknown): Promise<unknown> => {
+    const res = await post({ jsonrpc: "2.0", id: 1, method, params }, signal);
+    const text = await textUpTo(res, BESIDE_BYTES);
+    const answer = text === undefined ? undefined : rpcAnswerOf(text, res.headers.get("content-type"), 1);
+    if (!answer || answer.error) throw new Error(answer?.error?.message ?? `The file answered ${res.status}.`);
+    return answer.result;
+  };
+  const { tools = [] } = ((await ask("tools/list", {})) ?? {}) as { tools?: { name: string; annotations?: Record<string, unknown>; _meta?: Record<string, unknown> }[] };
+  const lister = listerOf(Array.isArray(tools) ? tools : []);
+  if (!lister) return [];
+  const { structuredContent } = ((await ask("tools/call", { name: lister.name, arguments: {} })) ?? {}) as { structuredContent?: { files?: unknown } };
+  const listed = Array.isArray(structuredContent?.files) ? (structuredContent.files as { id?: unknown; name?: unknown }[]) : [];
+  const files = new Map<string, BesideFile>();
+  for (const f of listed) if (typeof f?.id === "string" && f.id !== lw && !files.has(f.id) && parseLiveWorkerId(f.id)) files.set(f.id, { id: f.id, name: typeof f.name === "string" ? cleanText(f.name, 60) ?? "" : "" });
+  return [...files.values()].slice(0, MAX_BESIDE);
+}
+
+/** An answer's text, at most `max` bytes of it as they arrive (its length may not be declared); undefined past that. */
+export async function textUpTo(res: Response, max: number): Promise<string | undefined> {
+  if (!res.body) return "";
+  const reader = res.body.getReader();
+  const dec = new TextDecoder();
+  let text = "";
+  for (let n = 0; ; ) {
+    const { value, done } = await reader.read();
+    if (done) return text + dec.decode();
+    if ((n += value.length) > max) {
+      await reader.cancel().catch(() => {});
+      return undefined;
+    }
+    text += dec.decode(value, { stream: true });
+  }
 }
 
 /** A cursor's seq in this session's lane (`<epoch>.<seq>`), or null when it isn't one of its cursors. */

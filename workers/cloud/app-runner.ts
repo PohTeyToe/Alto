@@ -628,6 +628,10 @@ export class AppRunner extends DurableObject<Env> {
       if (isMember) roles = [capRole(call.session.role, roles[0]!)];
       isOwner = false;
     }
+    if (call.beside) {
+      if (target.call !== undefined || target.path !== "/mcp") return fail("forbidden", "Only a file's MCP server says what belongs with it.", 403);
+      isOwner = false;
+    }
     // A file another app shows (alto.embedFile): a viewer at most, so nothing done in its frame changes it. Not its
     // owner either, for the platform's own calls (Trash, sharing, the web, room, upgrade).
     if (call.cap && isMember) {
@@ -760,7 +764,7 @@ export class AppRunner extends DurableObject<Env> {
     await this.#deliverAccess();
     await this.#deliverSessionEvents();
     const me = await this.#idOf(user);
-    const via = agent ? agent.via : call.session ? "mcp" : call.from ? "file" : call.via;
+    const via = agent ? agent.via : call.session || call.beside ? "mcp" : call.from ? "file" : call.via;
     if (request.method !== "GET" && request.method !== "HEAD") await this.#measure();
     if (target.call === "_oauth") return this.#oauthCall(request, meta, call, isOwner);
     if (target.call === "_rpc") {
@@ -1321,7 +1325,7 @@ export class AppRunner extends DurableObject<Env> {
     const client: Release = { version, build };
     // A CLI carries no bundle: the build the LiveWorker runs serves it, and it never starts one (#followFeeds may have moved it to its feed's newest).
     // The host's own call for an OS role (Call.serving) carries none either, nor another file's call (Call.from).
-    if ((call.via === "cli" || call.agent || call.serving || call.session || call.from) && !hash) {
+    if ((call.via === "cli" || call.agent || call.serving || call.session || call.beside || call.from) && !hash) {
       if (this.#running()) return;
       return fail("not-started", "Open this file in Alto once; a CLI can't start its LiveWorker.", 409);
     }

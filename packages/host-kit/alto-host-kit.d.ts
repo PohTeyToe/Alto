@@ -972,10 +972,11 @@ export interface OpenFile {
   own?: true;
   by?: string;
   unasked?: true;
+  with?: string;
   touched?: true;
   aud: string;
   at: number;
-  tools: { name: string; title?: string; description?: string; inputSchema?: unknown; outputSchema?: unknown; annotations?: Record<string, unknown> }[];
+  tools: { name: string; title?: string; description?: string; inputSchema?: unknown; outputSchema?: unknown; annotations?: Record<string, unknown>; _meta?: Record<string, unknown> }[];
   events: { name: string; description?: string; payloadSchema?: unknown }[];
 }
 export interface FileToOpen {
@@ -1068,7 +1069,7 @@ export declare class SessionCore {
     agents: { id: string; name: string; kind: "cimd" | "dcr" | "appos"; device?: string; at: number; used: number | undefined; connected: boolean }[];
   } | null;
   /** handle: the person's, whom session.file.opened names as who opened it. Kit 52: `suggested`: nobody asked for this alias (aliasFrom made it), so the first free one of it opens: <alias>, <alias>-2, … */
-  openFile(user: string, input: FileToOpen & { suggested?: boolean }, handle?: string): Promise<{ file: OpenFile } | SessionRefusal>;
+  openFile(user: string, input: FileToOpen & { suggested?: boolean; with?: string }, handle?: string): Promise<{ file: OpenFile } | SessionRefusal>;
   openConnection(user: string, input: { alias?: string; connection: string }): Promise<{ file: OpenFile } | SessionRefusal>;
   closeFile(user: string, alias: string): boolean;
   /**

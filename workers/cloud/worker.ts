@@ -1257,6 +1257,12 @@ export interface Call {
    */
   session?: { id: string; role: Role; grant?: string; client?: string; name?: string };
   /**
+   * The shell's reading of the files this one lists as belonging with it (agent-sessions.ts filesBeside), before its
+   * person opens it in an agent session: to /mcp alone, as an agent's call is, so the app's code reaches no other file,
+   * connection or service through it. The file isn't told of any session. Never from a client.
+   */
+  beside?: true;
+  /**
    * Another file of the same app calling this one's fetch() as the person whose request it serves (app-runner.ts
    * fromRefused): `file`, the calling file's LiveWorker id; `chain`, the files the request passed through before it,
    * first first; `depth`, how many such calls deep this one is (1 for a call made while serving the person's own
@@ -1269,8 +1275,8 @@ export interface Call {
  * Whether `call` is an agent's: its grant on the file (agent), or an agent session's relay (session), whether one of
  * the session's agents made it or the session itself did, listing what the file offers for them.
  */
-export function isAgentCall(call: Pick<Call, "agent" | "session">): boolean {
-  return !!call.agent || !!call.session;
+export function isAgentCall(call: Pick<Call, "agent" | "session" | "beside">): boolean {
+  return !!call.agent || !!call.session || !!call.beside;
 }
 
 // --- AppEntry: requests an app made through its backend handle (through the dashboard worker)

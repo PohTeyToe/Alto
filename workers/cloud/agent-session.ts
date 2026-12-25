@@ -75,7 +75,7 @@ export class AgentSession extends DurableObject<Env> {
   view(user: string) {
     return this.#core.view(user);
   }
-  openFile(user: string, input: { alias: string; suggested?: boolean; app: string; lw: string; name: string; role: Role; viewing?: true; aud: string }, handle?: string) {
+  openFile(user: string, input: { alias: string; suggested?: boolean; app: string; lw: string; name: string; role: Role; viewing?: true; aud: string; with?: string }, handle?: string) {
     return this.#core.openFile(user, input, handle);
   }
   openConnection(user: string, input: { alias?: string; connection: string }) {
@@ -277,9 +277,21 @@ async function upstream(exports: any, f: OpenFile, message: unknown, session: { 
     client: {},
     session: { id: await idFor(f, session.id), role: f.role, ...(session.by ?? {}) },
   };
+  return ask(exports, f, target, call, message, signal);
+}
+
+/** One request to the MCP server of a file of `user`'s, for the shell alone, before any session has it open (Call.beside). */
+export async function askBeside(exports: any, f: { app: string; lw: string }, user: string, message: unknown, signal: AbortSignal): Promise<Response> {
+  const ref = parseLiveWorkerId(f.lw)!;
+  const target = { kind: "actor" as const, className: ref.name, name: ref.key, path: "/mcp" };
+  return ask(exports, f, target, { app: f.app, user, target, client: {}, beside: true }, message, signal);
+}
+
+/** `message` posted to a file's /mcp through its app runner. */
+function ask(exports: any, f: { app: string; lw: string }, target: Call["target"], call: Call, message: unknown, signal?: AbortSignal): Promise<Response> {
   const body = JSON.stringify(message);
   return toRunner(
-    // The file's app as fileToOpen mapped it (did-alias.ts) when the session opened it.
+    // The file's app as fileToOpen mapped it (did-alias.ts) when it was opened.
     () => appRunner(exports, keptDid(f.app), target),
     () =>
       new Request(`https://alto-cloud.internal/v1/actor/${f.lw}/mcp`, {

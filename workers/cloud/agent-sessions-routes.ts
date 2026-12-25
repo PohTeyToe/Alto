@@ -15,6 +15,10 @@
 //                                           opens one of their files in it (path: its address, for the CLI)
 //                                           hear: true (alto.agents.attach): open already is fine, and its agent's
 //                                           channel carries that file too
+//                                           with: <lw> (the person, in Alto: never a CLI): one the open file <lw> lists; it
+//                                           closes with that one, and "Agents can open files" goes off
+//   GET    /agents/beside?app=&lw=          the files a file of theirs lists beside itself: { files: [{ id, name }] }, on
+//                                           whichever hosts, as it says: the page asks each one's own host about it
 //   DELETE /agents/<id>/files/<alias>       closes it (a file or a connection)
 //   PATCH  /agents/<id>/files/<alias> { readOnly?, off? with was, refresh? }   its switches: read-only tools only, tools off (was: off as the page had it); refresh reads its tools again
 //   POST   /agents/<id>/connections { connection, alias? }  opens one of their connections for agent sessions
@@ -51,7 +55,8 @@ import { parseLiveWorkerId, type Role } from "../dashboard/src/lib/live-workers/
 import { cleanHandle } from "../dashboard/src/lib/handles";
 import { DESKTOP_APP } from "../dashboard/src/lib/cloud-headers";
 import { cleanText } from "../dashboard/src/lib/shown-name";
-import { SESSION_APP, SESSION_ID, aliasFrom, sessionPath, startAsSent, appsOn } from "./agent-sessions";
+import { SESSION_APP, SESSION_ID, aliasFrom, filesBeside, sessionPath, startAsSent, appsOn } from "./agent-sessions";
+import { askBeside } from "./agent-session";
 import { HOST_ID, WATCH_OWNER, WATCH_URL, deleteSession, errorKind, hostStartOf, hostViews, keepSession, liveSessions, mayAddHost, registerHost, removeHost, trashSession } from "./agentbase";
 
 /** What a file's or connection's PATCH may carry. */
@@ -70,6 +75,17 @@ export async function agentsRoute(request: Request, path: string, user: string, 
   const session = (id: string) => exports.AgentSession.getByName(id);
   /** The person's handle, which a file they open names as who opened it (session.file.opened); none when they have none. */
   const handle = async (): Promise<string | undefined> => ((await exports.Directory.getByName("all").handleOf(user)) as string | null) ?? undefined;
+  if (path === "/agents/beside" && request.method === "GET") {
+    if (cli) return browserOnly();
+    const q = new URL(request.url).searchParams;
+    const file = await fileToOpen({ app: q.get("app"), lw: q.get("lw") }, user, origin, exports);
+    if (!file) return fail("not-found", "Nothing there, or it isn't shared with you.", 404);
+    try {
+      return json({ files: await filesBeside(file.lw, (message, signal) => askBeside(exports, file, user, message, signal)) });
+    } catch {
+      return fail("no-answer", `${file.name} didn't say which files belong with it. Try again.`, 502);
+    }
+  }
   if (path === "/agents/hosts" && request.method === "GET") return json({ hosts: await hostViews(exports, user), mayAdd: mayAddHost(deps.env, user) });
   if (path === "/agents/hosts" && request.method === "POST") {
     if (cli) return browserOnly();
@@ -232,11 +248,12 @@ export async function agentsRoute(request: Request, path: string, user: string, 
     return json({ refresh_token: formatSecret({ kind: "rt", app: SESSION_APP, id, grant: made.grant, secret: made.refresh }), url: `${origin}${sessionPath(id)}` });
   }
   if (rest === "/files" && request.method === "POST") {
-    const body = (await jsonBody(request)) as (FileAsk & { hear?: unknown }) | null;
+    const body = (await jsonBody(request)) as (FileAsk & { hear?: unknown; with?: unknown }) | null;
+    if (cli && body?.with !== undefined) return browserOnly();
     const input = await fileToOpen(body ?? {}, user, origin, exports);
     if (!input) return fail("not-found", "Nothing there, or it isn't shared with you.", 404);
     if (body?.hear === true) return attach(input);
-    const r: { file: unknown } | { error: string; message: string; status: number } = await stub.openFile(user, input, await handle());
+    const r: { file: unknown } | { error: string; message: string; status: number } = await stub.openFile(user, { ...input, ...(typeof body?.with === "string" ? { with: body.with } : {}) }, await handle());
     if ("error" in r) return fail(r.error, r.message, r.status);
     return await changed();
   }
