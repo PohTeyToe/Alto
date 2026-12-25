@@ -2,6 +2,7 @@
 // shell's own signIn(), once only and keeping the #fragment. The Discord gate's page (discord-gate.ts) keeps the #fragment
 // the same way on its way to Discord, and looks again when someone comes back from the invite or from another window.
 // Built with the landing page, whose files are for everyone.
+import { altoDesktop } from "../src/lib/alto-desktop";
 import { keepHash, leave, resumeHandoff, signIn } from "../src/lib/sign-in";
 
 resumeHandoff();
@@ -11,10 +12,21 @@ document.getElementById("sign-in")?.addEventListener("click", (e) => {
   signIn();
 });
 
+/**
+ * Alto for Mac's window goes to no other website, and Discord comes back to the browser it began in: there it begins and ends
+ * in the person's browser. The app hands that every address but alto-os.com's own, and www leads to it.
+ */
+const inBrowser = (to: URL) => {
+  to.searchParams.set("return", "/");
+  return `https://www.alto-os.com${to.pathname}${to.search}`;
+};
+
 const join = document.querySelector<HTMLAnchorElement>("a#join");
 join?.addEventListener("click", (e) => {
   e.preventDefault();
   const to = new URL(join.href);
+  // not leave(): this page stays, and a second press opens the browser again
+  if (altoDesktop() && to.pathname !== "/api/auth/login") return location.assign(inBrowser(to));
   // The link's key is for the file's page, which Discord comes back to, not for the pages on the way.
   keepHash(join.dataset.back! + location.hash);
   // Signed out, the way starts at sign-in, which an installed app does through Safari.
@@ -25,8 +37,8 @@ join?.addEventListener("click", (e) => {
 const check = document.querySelector<HTMLAnchorElement>("a#check");
 if (join || check) {
   let away = false;
-  document.addEventListener("visibilitychange", () => {
-    if (document.visibilityState === "hidden") away = true;
+  const look = (isAway: boolean) => {
+    if (isAway) away = true;
     // The invite's page looks again at Discord; the gate's page only loads again: joining may have ended in Safari.
     else if (away) {
       const to = new URL(check ? check.href : join!.dataset.back! + location.hash, location.href);
@@ -34,5 +46,8 @@ if (join || check) {
       if (to.href === location.href) location.reload();
       else location.replace(to);
     }
-  });
+  };
+  document.addEventListener("visibilitychange", () => look(document.visibilityState === "hidden"));
+  // a Mac's window beside the browser is never hidden
+  if (altoDesktop()) for (const event of ["blur", "focus"]) addEventListener(event, () => look(event === "blur"));
 }

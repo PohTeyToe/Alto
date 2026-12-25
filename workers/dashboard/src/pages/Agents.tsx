@@ -154,8 +154,8 @@ const SOON_MS = 3_000;
 const READ_MAX_MS = 15_000;
 
 /** What `read` answers, read again every READ_MS, or SOON_MS while `isSoon` says so. A read that fails leaves the last answer (undefined before the first) and says why in `error`. */
-function useRead<T>(read: () => Promise<T>, isSoon: (now: T) => boolean = () => false): { now?: T; error?: string } {
-  const [state, setState] = useState<{ now?: T; error?: string }>({});
+function useRead<T>(read: () => Promise<T>, isSoon: (now: T) => boolean = () => false): { now?: T; error?: string; code?: string } {
+  const [state, setState] = useState<{ now?: T; error?: string; code?: string }>({});
   useEffect(() => {
     let dead = false;
     let next: ReturnType<typeof setTimeout> | undefined;
@@ -167,7 +167,7 @@ function useRead<T>(read: () => Promise<T>, isSoon: (now: T) => boolean = () => 
         soon = isSoon(now);
         if (!dead) setState({ now });
       } catch (e) {
-        if (!dead) setState((was) => ({ ...was, error: (e as Error).message }));
+        if (!dead) setState((was) => ({ ...was, error: (e as Error).message, code: (e as { code?: string }).code }));
       }
       if (!dead) next = setTimeout(load, soon ? SOON_MS : READ_MS);
     };
@@ -175,6 +175,24 @@ function useRead<T>(read: () => Promise<T>, isSoon: (now: T) => boolean = () => 
     return () => ((dead = true), clearTimeout(next));
   }, []);
   return state;
+}
+
+/** Alto's Discord gate, once more: on to `return` for someone who is in, else its page, whose button joins (workers/dashboard/discord-gate.ts). */
+const DISCORD_CHECK = "/api/auth/discord/check?return=/agents";
+/** Why it couldn't be read, with the way in for someone who isn't in Alto's Discord yet. */
+function ReadError({ error, code, className = "" }: { error?: string; code?: string; className?: string }) {
+  if (!error) return null;
+  return (
+    <p className={`${agentsError} ${className}`} role="alert">
+      {code === "discord-required" ? (
+        <>
+          Alto is new, and joining its Discord is the way in. <a className={linkButton} href={DISCORD_CHECK}>Join the Discord</a>
+        </>
+      ) : (
+        error
+      )}
+    </p>
+  );
 }
 
 /** The person's Agentbase hosts and their live sessions, read together: which sessions run on no host is known only from both. */
@@ -283,7 +301,7 @@ function GetMacApp({ mayAdd = false }: { mayAdd?: boolean }) {
  */
 function DesktopAgents({ host }: { host: string | undefined }) {
   const navigate = useNavigate();
-  const { now, error } = useRead(async () => {
+  const { now, error, code } = useRead(async () => {
     const [hosts, live, info] = await Promise.all([listHosts(), listSessions(), altoDesktop()!.info()]);
     return { hosts, live, own: info.host?.id };
   });
@@ -330,7 +348,7 @@ function DesktopAgents({ host }: { host: string | undefined }) {
           <div className={`${homeLook} flex-1 overflow-y-auto [&_.agents-crumbs]:hidden`}>{at === NO_HOST ? <LooseSessions loose={loose} unread={looseUnread} /> : <HostPage key={at} id={at} />}</div>
         )}
       </Tabs>
-      {error && <p className={`${agentsError} mx-6`} role="alert">{error}</p>}
+      <ReadError error={error} code={code} className="mx-6" />
     </div>
   );
 }
@@ -393,7 +411,7 @@ function ThisMacPlace() {
  * its sessions. Under them, the live sessions on no host: put back from Trash, or made for an agent that connects by itself.
  */
 function HostList() {
-  const { now, error } = useHostsAndSessions();
+  const { now, error, code } = useHostsAndSessions();
   const hosts = now?.hosts;
   const placed = placements(hosts);
   const loose = now ? now.sessions.filter((v) => !placed.has(v.id)) : [];
@@ -443,7 +461,7 @@ function HostList() {
           })}
         </ul>
       )}
-      {error && <p className={agentsError} role="alert">{error}</p>}
+      <ReadError error={error} code={code} />
       {loose.length + looseUnread.length > 0 && <LooseSessions loose={loose} unread={looseUnread} />}
     </>
   );
