@@ -213,8 +213,9 @@ export function mergeCalls(a: SessionCall[], b: SessionCall[]): SessionCall[] {
 /** The log's page size (agent-session.ts log()). */
 export const LOG_PAGE = 200;
 export const renameSession = async (where: Where, id: string, name: string) => (await call<{ session: AgentSessionView }>(where, `/${id}`, { method: "PATCH", body: { name } })).session;
-/** Pins the session to the top bar (components/PinnedAgents.tsx), or unpins it: a session in Alto's cloud only. */
+/** The session on another server that goes with this one, or none any more (session-pair.ts). */
 export const setPair = async (where: Where, id: string, pair: SessionPair | null, as?: string) => (await call<{ session: AgentSessionView }>(where, `/${id}`, { as, method: "PATCH", body: { pair } })).session;
+/** Pins the session to the top bar (components/PinnedAgents.tsx), or unpins it: a session in Alto's cloud only. */
 export const setPinned = async (id: string, pinned: boolean) => (await call<{ session: AgentSessionView }>(undefined, `/${id}`, { method: "PATCH", body: { pinned } })).session;
 export const setAgentsOpen = async (where: Where, id: string, agentsOpen: boolean) => (await call<{ session: AgentSessionView }>(where, `/${id}`, { method: "PATCH", body: { agentsOpen } })).session;
 export const disconnectAgent = async (where: Where, id: string, grant: string) => (await call<{ session: AgentSessionView }>(where, `/${id}/agents/${encodeURIComponent(grant)}`, { method: "DELETE" })).session;

@@ -361,3 +361,13 @@ export function pairOf(v: unknown): { host: string; id: string; as?: string } | 
  * Alto can match (session-pair.ts markOf), so this server isn't told which file of theirs it is.
  */
 export const PAIR_MARK = /^pair:[A-Za-z0-9_-]{43}$/;
+
+/**
+ * What closing `f` closes, of the open `files`: it, the files opened with it, and those opened with them (`with` names the
+ * file; never a connection's). One rule for a session's own files and for the page's list of two that go together.
+ */
+export function closesWith<F extends { lw: string; with?: string; kind?: string }>(f: F, files: readonly F[]): F[] {
+  const takes = [f];
+  for (const t of takes) if (!t.kind) takes.push(...files.filter((o) => o.with === t.lw && !takes.includes(o)));
+  return takes;
+}

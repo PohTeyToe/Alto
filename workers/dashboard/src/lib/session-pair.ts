@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
-import { closeInSession, endSession, getSession, listSessions, openInSession, purgeSession, setPair, startSession, type AgentSessionView } from "./agent-sessions";
-import { PAIR_MARK } from "../../../cloud/agent-sessions";
+import { closeInSession, endSession, getSession, listSessions, openInSession, purgeSession, setPair, startSession, type AgentSessionView, type SessionFile } from "./agent-sessions";
+import { PAIR_MARK, closesWith } from "../../../cloud/agent-sessions";
 import { loadAccount } from "./cloud";
 import { CLOUD, parseLiveWorkerId } from "./live-workers/model";
 import { sessionHosts } from "./live-workers/saved-hosts";
@@ -9,8 +9,9 @@ import { sessionHosts } from "./live-workers/saved-hosts";
  * Two sessions that go together, one on each of two of the person's servers, so an agent can have files of both: the
  * page shows them as one list. Neither server reaches the other or has a key to it: this shell, signed in to both,
  * opens, closes and ends on each. They are a pair only while both say so, which only the person's own shell can make
- * them. A server is told of the other session its server's name and its id, and nothing of what is in it: not its name,
- * and of a file there that one here was opened with only a mark (markOf).
+ * them. A server is told of the other session its server's name and its id, and, when that is the cloud's, the person's Alto
+ * account id (`as`). Nothing of what is in it: not its name, and of a file there that one here was opened with only a
+ * mark (markOf).
  */
 export interface Placed {
   where: string | undefined;
@@ -167,17 +168,21 @@ export async function openBeside(of: Placed, lw: string, files: ToOpen[], joins?
 }
 
 /**
- * Closes one file, and those opened with it on the other server, which its own doesn't reach. `other`: the session there;
- * an error: it couldn't be read. Says what is, or may be, still open.
+ * Closes one file and every one that closes with it (closesWith), on either server: neither reaches the other's.
+ * `other`: the session there; an error: it couldn't be read. Says what is, or may be, still open.
  */
 export async function closeWith(at: Placed, alias: string, other: Placed | null | (Error & { code?: string })): Promise<{ session: AgentSessionView; left: string[] }> {
   const f = at.session.files.find((x) => x.alias === alias);
   const left: string[] = [];
-  if (other instanceof Error) {
-    if (f && !f.kind) left.push(`What was opened with ${f.name} ${inPlace(at.session.pair?.host)} is still open: ${whyNot(other)}`);
-  } else {
-    for (const o of f && !f.kind && other ? other.session.files.filter((x) => x.with === f.lw) : [])
-      await closeInSession(other!.where, other!.session.id, o.alias, other!.as).catch((e: Error & { code?: string }) => e.code !== "not-open" && left.push(`${o.name} is still open ${inPlace(other!.where)}: ${whyNot(e)}`));
+  const shut = async (p: Placed, o: SessionFile) => {
+    await closeInSession(p.where, p.session.id, o.alias, p.as).catch((e: Error & { code?: string }) => e.code !== "not-open" && left.push(`${o.name} is still open ${inPlace(p.where)}: ${whyNot(e)}`));
+  };
+  if (f && other instanceof Error) {
+    const names = closesWith(f, at.session.files).filter((x) => !x.kind).map((x) => x.name);
+    if (names.length) left.push(`What was opened with ${names.join(" or ")} ${inPlace(at.session.pair?.host)} is still open: ${whyNot(other)}`);
+  } else if (f && other && !(other instanceof Error)) {
+    // Each server closes what was opened with a file there; what was opened with one across is this page's to close.
+    for (const o of closesWith(f, [...at.session.files, ...other.session.files])) if (o !== f) await shut(other.session.files.includes(o) ? other : at, o);
   }
   return { session: await closeInSession(at.where, at.session.id, alias, at.as), left };
 }

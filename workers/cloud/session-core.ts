@@ -33,7 +33,7 @@ import { sha256B64, newSecret, type ClientKind, type Via } from "./oauth";
 import type { Role } from "../dashboard/src/lib/live-workers/model";
 import type { ConnectionAnswer } from "./connections";
 import { AGENT_REFUSED } from "./names";
-import { MCP_VERSIONS, SESSION_EVENTS, STATIC_SUFFIX, aliasFrom, aliasRefusal, fileId, MAX_FILES, PAIR_MARK, listerOf, logDetail, occurrenceFor, passedOn, rpcAnswerOf, seqOf, splitTool, textUpTo, type EndedWhy, type LaneRow } from "./agent-sessions";
+import { MCP_VERSIONS, SESSION_EVENTS, STATIC_SUFFIX, aliasFrom, aliasRefusal, fileId, MAX_FILES, PAIR_MARK, closesWith, listerOf, logDetail, occurrenceFor, passedOn, rpcAnswerOf, seqOf, splitTool, textUpTo, type EndedWhy, type LaneRow } from "./agent-sessions";
 
 /** A Durable Object's SQLite as the session uses it (ctx.storage.sql; on Node, the host kit's durable-sql.ts). */
 export interface SessionSql {
@@ -607,7 +607,7 @@ export class SessionCore {
     if (!m || m.owner !== user) return false;
     const f = this.#file(alias);
     if (!f) return false;
-    const takes = this.#closesWith(f);
+    const takes = closesWith(f, this.#files().filter((x) => x.alias !== f.alias));
     if (unlessLimited && takes.some((x) => !x.kind && limited(x))) return "limited";
     this.#kv.delete(`file:${alias}`);
     this.#dropSession(f);
@@ -626,14 +626,6 @@ export class SessionCore {
     this.#listChanged();
     for (const other of takes) if (other.alias !== alias) this.closeFile(user, other.alias);
     return true;
-  }
-
-  /** What closing `f` closes: it, the files opened with it, and those opened with them. */
-  #closesWith(f: OpenFile): OpenFile[] {
-    const takes = [f];
-    const files = f.kind ? [] : this.#files();
-    for (const t of takes) takes.push(...files.filter((o) => o.with === t.lw && o.app === t.app && !takes.some((x) => x.alias === o.alias)));
-    return takes;
   }
 
   /** The tools a file's or connection's MCP server lists now, as the session relays them. */
@@ -1546,7 +1538,7 @@ export class SessionCore {
       const f = typeof args.alias === "string" ? this.#file(args.alias) : undefined;
       if (!f) return textResult("Nothing is open under that alias.", true);
       if (f.kind) return textResult("A connection is the person's to close, in Alto.", true);
-      const theirs = this.#closesWith(f).find(personsToClose);
+      const theirs = closesWith(f, this.#files().filter((x) => x.alias !== f.alias)).find(personsToClose);
       if (theirs === f) return textResult(`${f.alias} is the person's to close, in Alto: they opened it, or set limits on it.`, true);
       if (theirs) return textResult(`Closing ${f.alias} would close ${theirs.alias} too, which is the person's to close, in Alto: they opened it, or set limits on it.`, true);
       this.closeFile(this.#meta()!.owner, f.alias);
