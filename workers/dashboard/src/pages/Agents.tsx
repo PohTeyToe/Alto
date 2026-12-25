@@ -1140,6 +1140,7 @@ function OpenFile({ where, logins, onOpen, onCancel, session }: { where: Where; 
   // Off until the list is whole, and a moment after it came: a press meant for the button before it opens nothing it didn't show.
   const [ready, setReady] = useState("");
   useEffect(() => {
+    setReady("");
     if (!beside || !pick) return;
     const t = setTimeout(() => setReady(pick), ticks.offered ? 700 : 0);
     return () => clearTimeout(t);
@@ -1170,7 +1171,7 @@ function OpenFile({ where, logins, onOpen, onCancel, session }: { where: Where; 
         <option value="viewer">Can view</option>
       </select>
       {alias && taken.includes(alias) && <span className={agentsError}>Taken</span>}
-      <Button type="submit" disabled={!chosen || ready !== pick || ticks.tooMany}>
+      <Button type="submit" disabled={!chosen || !beside || ready !== pick || ticks.tooMany}>
         {ticks.chosen.length ? `Open ${ticks.chosen.length + 1} files` : "Open"}
       </Button>
       <button type="button" className={ghostButton} onClick={onCancel}>

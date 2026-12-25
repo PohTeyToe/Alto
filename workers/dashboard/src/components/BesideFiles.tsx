@@ -87,20 +87,22 @@ export function useBeside(where: string | undefined, root: { app: string; lw: st
   const [got, setGot] = useState<{ of: string; r: BesideRead | "unread" }>();
   const app = root?.app;
   const lw = root?.lw;
+  /** What was read is of this file and account alone. */
+  const key = `${account} ${lw}`;
   useEffect(() => {
     if (!app || !lw) return;
     let dead = false;
     const load = async () => {
       const listed = await filesBeside(where, { app, lw });
       const files = !listed.length ? [] : (own ?? (where ? await namedFilesOn(where) : (await ownCloudTree(WHOLE)).files));
-      if (!dead) setGot({ of: lw, r: read(listed, { app, lw }, files, account) });
+      if (!dead) setGot({ of: key, r: read(listed, { app, lw }, files, account) });
     };
-    const go = () => void load().catch(() => !dead && setGot((was) => (was?.of === lw ? was : { of: lw, r: "unread" })));
+    const go = () => void load().catch(() => !dead && setGot((was) => (was?.of === key ? was : { of: key, r: "unread" })));
     go();
     const t = again ? setInterval(() => document.visibilityState === "visible" && go(), 60_000) : undefined;
     return () => ((dead = true), clearInterval(t));
   }, [where, app, lw, own, again, account]);
-  return got && got.of === lw ? got.r : undefined;
+  return got && got.of === key ? got.r : undefined;
 }
 
 /** A host's files by the names Alto shows them by here: the host itself keeps none. Nothing of the cloud's is asked for (no keys). */

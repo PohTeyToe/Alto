@@ -256,8 +256,11 @@ const BESIDE_BYTES = 1024 * 1024;
  */
 export async function filesBeside(lw: string, post: (message: unknown, signal: AbortSignal) => Promise<Response>): Promise<BesideFile[]> {
   const signal = AbortSignal.timeout(BESIDE_MS);
+  // An answer that never begins: not every place ends the call by the signal.
+  const late = new Promise<never>((_, no) => signal.addEventListener("abort", () => no(signal.reason), { once: true }));
+  late.catch(() => {});
   const ask = async (method: string, params: unknown): Promise<unknown> => {
-    const res = await post({ jsonrpc: "2.0", id: 1, method, params }, signal);
+    const res = await Promise.race([post({ jsonrpc: "2.0", id: 1, method, params }, signal), late]);
     const text = await textUpTo(res, BESIDE_BYTES, signal);
     const answer = text === undefined ? undefined : rpcAnswerOf(text, res.headers.get("content-type"), 1);
     if (!answer || answer.error) throw new Error(answer?.error?.message ?? `The file answered ${res.status}.`);
