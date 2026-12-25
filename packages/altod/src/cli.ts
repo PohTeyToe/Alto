@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// altod init | start | passwd | devices | revoke: an Alto host on this machine. See README.md.
+// altod init | start | passwd | devices | revoke | trust-copy: an Alto host on this machine. See README.md.
 import { randomBytes } from "node:crypto";
 import { lstatSync, mkdirSync } from "node:fs";
 import { homedir } from "node:os";
@@ -10,7 +10,7 @@ import { listenFetch } from "@assistant-ui/pinboard/node";
 import { SandboxError } from "@assistant-ui/pinboard/sandbox";
 import { ALTOD, altodCommand } from "./commands.ts";
 import { MIN_PASSWORD, hashPassword } from "./password.ts";
-import { DEFAULT_STORAGE_MB, checkBoxes } from "./files.ts";
+import { DEFAULT_STORAGE_MB, checkBoxes, trustCopy } from "./files.ts";
 import { closeAfterFailure, createAltod, DEFAULT_LIMITS, printable } from "./server.ts";
 import { checkPlace, openStore, storePath } from "./store.ts";
 
@@ -37,6 +37,9 @@ Run it as: ${ALTOD} <command>
       Lists the Alto shells and the agents signed in to this host.
   revoke <device> [--data <dir>]
       Signs one of them out: <device> is its id from the devices command.
+  trust-copy <file> [--yes] [--data <dir>]
+      Opens a file whose folders you put back from a copy that doesn't say which build of its app it is
+      from. Only for a copy made after the app's last update here; it asks first (--yes: it doesn't).
 
   --data defaults to ~/Library/Application Support/altod on macOS, and $XDG_DATA_HOME/altod
   (~/.local/share/altod) on Linux. When both altod and apposd folders exist, a database
@@ -108,10 +111,11 @@ async function main(argv: string[]): Promise<number> {
       "call-ms": { type: "string" },
       "max-boxes": { type: "string" },
       "storage-mb": { type: "string" },
+      yes: { type: "boolean" },
       help: { type: "boolean", short: "h" },
     },
     strict: true,
-    allowPositionals: command === "revoke",
+    allowPositionals: command === "revoke" || command === "trust-copy",
   });
   if (values.help || !command || command === "help" || command === "--help" || command === "-h") {
     console.log(USAGE);
@@ -120,7 +124,7 @@ async function main(argv: string[]): Promise<number> {
   // Unknown commands are refused before any host data is looked at.
   const deviceCommand = command === "devices" || command === "revoke";
   const passwordCommand = command === "init" || command === "passwd";
-  if (!deviceCommand && !passwordCommand && command !== "start")
+  if (!deviceCommand && !passwordCommand && command !== "trust-copy" && command !== "start")
     throw new Usage(`Unknown command ${JSON.stringify(command)}.\n\n${USAGE}`);
   const port = Number(values.port);
   if (command === "start" && (!/^\d+$/.test(values.port) || port < 1 || port > 65535))
@@ -163,6 +167,25 @@ async function main(argv: string[]): Promise<number> {
       match[0]!.end();
       console.log(`altod: ${match[0]!.what} (${id}) is signed out of this host.`);
       return 0;
+    } finally {
+      store.close();
+    }
+  } else if (command === "trust-copy") {
+    const [file] = positionals;
+    if (!file || positionals.length !== 1) throw new Usage(`Name one file by its id, as altod's log does: ${altodCommand("trust-copy <file>", values.data)}`);
+    const store = openStore(db, noOwner);
+    try {
+      const sure = async (release: string) => {
+        console.error(
+          `The last update altod ran on ${printable(file)} was to version ${printable(release)} of its app. Go on only if the copy you put back was made after that. If it is older, that update never runs on it: the app's newer code then works on data in an older form, and can damage it or fail. Keep the copy until you have seen the file work.`,
+        );
+        if (values.yes) return true;
+        if (!process.stdin.isTTY) throw new Usage("No terminal to ask on: pass --yes if the copy is from after that update.");
+        return (await ask("Is the copy from after that update? Type yes: ")).trim().toLowerCase() === "yes";
+      };
+      const trusted = await trustCopy(store, dataDir, file, sure);
+      console.log(trusted ? `altod: ${printable(file)} opens again at its next call.` : "altod: nothing changed.");
+      return trusted ? 0 : 1;
     } finally {
       store.close();
     }

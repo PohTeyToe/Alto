@@ -34,6 +34,8 @@ export interface FileRow {
   build: string;
   /** The build whose onUpgrade last ran, or the first build that ran: null until a box started. */
   ran: string | null;
+  /** Names the note in the file's own host.sqlite that says the same (files.ts finishUpgrade): null until there is one. */
+  ranMark: string | null;
   home: boolean;
   created: number;
   updated: number;
@@ -212,7 +214,7 @@ export function openStore(path: string, ifMissing?: Error, serving = false) {
  * table a host made before must get goes here (an ALTER), never into a CREATE above, which a host that has the table
  * skips. Each runs once, in a transaction with its new user_version.
  */
-const MIGRATIONS: string[] = [];
+const MIGRATIONS: string[] = ["ALTER TABLE files ADD COLUMN ran_mark TEXT"];
 
 function migrate(db: DatabaseSync) {
   const version = (db.prepare("PRAGMA user_version").get() as { user_version: number }).user_version;
@@ -265,6 +267,7 @@ function initializeStore(db: DatabaseSync) {
     className: r.class as string,
     build: r.build as string,
     ran: (r.ran as string | null) ?? null,
+    ranMark: (r.ran_mark as string | null) ?? null,
     home: r.home === 1,
     created: r.created as number,
     updated: r.updated as number,
@@ -478,8 +481,8 @@ function initializeStore(db: DatabaseSync) {
     setBuild(id: string, build: string) {
       db.prepare("UPDATE files SET build = ? WHERE id = ?").run(build, id);
     },
-    setRan(id: string, ran: string) {
-      db.prepare("UPDATE files SET ran = ? WHERE id = ?").run(ran, id);
+    setRan(id: string, ran: string, mark: string) {
+      db.prepare("UPDATE files SET ran = ?, ran_mark = ? WHERE id = ?").run(ran, mark, id);
     },
     touch(id: string, at: number) {
       // The shell lists whole minutes. The first commit in a newer minute must survive a restart.

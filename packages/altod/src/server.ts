@@ -245,9 +245,10 @@ async function startAltod(options: AltodOptions, startup: AsyncDisposableStack) 
   });
   startup.defer(() => worker.close());
   worker.start();
+  const onLog = options.onLog ?? ((file: string, line: string) => log(`${file}: ${line}`));
   for (const file of store.files()) {
     try {
-      await armSchedules({ dataDir, now, setWake: wakes.set, unarmed }, file);
+      await armSchedules({ store, dataDir, now, setWake: wakes.set, unarmed, onLog }, file);
     } catch (e) {
       log(`${file.id}: could not read its schedules: ${e instanceof Error ? e.message : String(e)}`);
     }
@@ -598,6 +599,7 @@ async function startAltod(options: AltodOptions, startup: AsyncDisposableStack) 
         className,
         build: hash,
         ran: null,
+        ranMark: null,
         home: url.searchParams.has("home"),
         created: at,
         updated: at,

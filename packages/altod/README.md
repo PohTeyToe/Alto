@@ -187,10 +187,10 @@ agents use such a tool.
 
 ### Recovering an upgrade
 
-An app can finish `onUpgrade` before altod can record the build in `altod.sqlite`. To keep a retry from repeating
-the app's writes, altod saves the completed build in the file's own host-side `host.sqlite` first. If recording
+The build a file's data is from is noted in the file's own host-side `host.sqlite`, and `altod.sqlite` has it too. An app
+can finish `onUpgrade` before altod can record the build in `altod.sqlite`, so the note is written first. If recording
 it in `altod.sqlite` fails, the call fails. Fix the storage error and retry. Even after a restart, the next call
-finishes recording that build before it reaches the app or upgrades to a newer build.
+finishes recording that build before it reaches the app or upgrades to a newer build, and doesn't repeat the app's writes.
 
 If the hook throws, the call fails with `upgrade-failed` and the next attempt runs the hook again. For an update that
 ran out of room, start altod with a higher `--storage-mb` first. The app's writes
@@ -219,9 +219,10 @@ the folder's place.** Each part holds what no other does:
 
 - `altod.sqlite` (`apposd.sqlite` in an older folder): the owner, the sign-ins, the list of files and the builds' records.
 - `boxes/<id>/`: what the app saved in the file, in `liveworker.sqlite`.
-- `host/<id>/`: `host.sqlite` (the file's schedules and its attachments' index), `blobs/` (the attachments' bytes) and
-  `seal-key`, without which the app can't read what it sealed. Restore `host.sqlite` and `blobs/` together, from the same
-  copy. A schedule that was pending in the backup is pending again, and runs at the next start if it is past due.
+- `host/<id>/`: `host.sqlite` (the file's schedules, its attachments' index and which build its data is from),
+  `blobs/` (the attachments' bytes) and `seal-key`, without which the app can't read what it sealed. Restore
+  `host.sqlite` and `blobs/` together, from the same copy. A schedule that was pending in the backup is pending again,
+  and runs at the next start if it is past due.
 - `builds/`: the apps' code. Without it, a file opens again once a shell sends its build, or a newer one.
 
 If a file has run and its `liveworker.sqlite`, `host.sqlite` or `seal-key` is gone, empty or not a regular file, altod doesn't
@@ -233,9 +234,23 @@ is missing.
 `-journal`, or recent writes in `-wal` and `-shm`, and an old one left there is written into the restored database and can
 damage it.
 
-Restore a file's folders alone only from a copy made after its app's last update. Which build the file's data was last
-updated by is in `altod.sqlite`, so with older folders the app's newer code would run on data it never updated. From an
-older copy, restore the whole data folder.
+A file's two folders say which build of the app its data is from. With folders from before an update, the next call runs
+that update's `onUpgrade` on them again. With folders from a newer build than the file is on, altod moves the file to that
+build, or, where it doesn't have it, answers `build-gone` (409) until an Alto that runs that build sends it: an older build
+never runs on them. Folders copied from another altod work the same way. Take both folders from the same copy. After
+running an older altod on this data folder, start the new one once before you copy a file's folders: the older one doesn't
+note its updates in them.
+
+A copy made by an altod from before December 25, 2026 doesn't say which build it is from. After you update such an
+altod, start the new one once, with the files' data in place, before you put folders from an older copy back. Until
+then, and for a file that never ran, altod can't tell that they are older, and the app's newer code runs on data it
+never updated. After it, a file with such folders doesn't open (`data-unknown`, 409):
+
+- If the copy was made after the app's last update here, run `altod trust-copy <file>`, with the file's id from altod's log
+  and the same `--data` as `altod start`. It says which version that update was to, and asks. If the copy is older after all, that update never runs on it, and
+  the app can damage the data or fail.
+- If it is older, or you don't know, restore the whole data folder of that copy instead. To bring back only the one file,
+  start altod on that whole folder once, stop it, and take the file's folders from there.
 
 When restoring an older backup, a complete attachment can be read even if another attachment is missing parts.
 Restore the missing parts to their original folder and restart altod. The next attachment read migrates the recovered bytes.
