@@ -41,6 +41,7 @@ import {
   newFolderIn,
   removeHost,
   startOnHost,
+  isStartedHere,
   sendMessage,
   setChannel,
   endedWhy,
@@ -62,6 +63,7 @@ import {
   type Switches,
   type Where,
 } from "../lib/agent-sessions";
+import { deviceCode } from "../lib/device-key";
 import { pin } from "../lib/file-agents";
 import { iconTile, monogramTile, switchToggle, agentsError, agentsEmpty, homeLook, agentsHint } from "../components/looks";
 
@@ -528,6 +530,32 @@ function HostPage({ id }: { id: string }) {
   );
 }
 
+/**
+ * While a start waits for a yes on a computer that asks about browsers it doesn't know: the code of the browser that
+ * made it, to compare with the one the computer shows. Another browser's start isn't told by this one's code.
+ */
+function CodeToCompare({ id, host }: { id: string; host: AgentbaseHostView }) {
+  const [code, setCode] = useState<{ kid: string; shown: string }>();
+  useEffect(() => {
+    let dead = false;
+    void deviceCode().then(
+      (own) => !dead && setCode(own),
+      () => {},
+    );
+    return () => void (dead = true);
+  }, []);
+  if (!isStartedHere(id))
+    return <p className="mt-3 mb-0 text-ui">Another browser or phone started this. Say yes only if {host.name} shows the same code as Alto's page there.</p>;
+  if (!code || host.hello?.devices?.includes(code.kid)) return null;
+  return (
+    <div className="mt-3 text-ui">
+      <p className="m-0 text-muted-foreground">This browser's code</p>
+      <p className="mt-0.5 mb-1 font-mono text-[length:18px] select-text">{code.shown}</p>
+      <p className="m-0">Say yes only if {host.name} shows the same code.</p>
+    </div>
+  );
+}
+
 /** Starts an agent on the host (Claude Code, or another it runs, picked here), in a folder of its own there unless one is named, with a first message. */
 function StartOnHost({ host }: { host: AgentbaseHostView }) {
   const [prompt, setPrompt] = useState("");
@@ -885,6 +913,7 @@ function SessionPage({ id, where }: { id: string; where: Where }) {
             {status}
           </p>
         )}
+        {onHost && !ended && onHost.session.waits && onHost.host.online && onHost.host.hello?.asksNew && <CodeToCompare id={id} host={onHost.host} />}
         {inTrash && (
           <div className="agents-trashed flex flex-wrap gap-2 mt-3">
             <Button onClick={putBack}>Put back</Button>

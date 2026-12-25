@@ -277,8 +277,9 @@ export const newFolderIn = (host: AgentbaseHostView | undefined): string => {
  *
  * A host that starts agents only for devices trusted there (its hello's `devices`) gets the start signed by this
  * browser's key, under a session id made here. One that asks the person about a browser it doesn't know (`asksNew`) gets
- * that one's start too, and shows its code; at any other, such a browser is refused before anything is made, with the
- * code to type there (on the Agents page alone). A host without `devices` gets the start unsigned.
+ * that one's start too, from the Agents page: the session's page shows the code to compare with the one it asks with. At
+ * any other, and from an app, such a browser is refused before anything is made, with the code to type there (on the
+ * Agents page alone). A host without `devices` gets the start unsigned.
  */
 export async function startOnHost({ host, name, open, provider = "claude", ...asked }: { host: string; name?: string; open?: { app: string; lw: string; role: "editor" } } & Partial<HostStart>): Promise<AgentSessionView> {
   const start = startAsSent({ provider, ...asked });
@@ -286,7 +287,7 @@ export async function startOnHost({ host, name, open, provider = "claude", ...as
   let signed = {};
   if (h?.hello?.devices) {
     const { kid, shown } = await deviceCode();
-    if (!h.hello.devices.includes(kid) && !h.hello.asksNew) {
+    if (!h.hello.devices.includes(kid) && (open || !h.hello.asksNew)) {
       // The computer's name is anyone's words: in quotes, and never next to the code. An app's sheet shows no code, so that this page is the one place that does.
       const where = `“${h.name.replace(/[“”"]/g, "")}”`;
       if (open) throw new SessionError("device-not-trusted", `This browser can't start agents on ${where} yet. Start one there from Alto's Agents page first: it shows how to allow this browser.`);
@@ -296,8 +297,28 @@ export async function startOnHost({ host, name, open, provider = "claude", ...as
     }
     signed = await signStart(host, start);
   }
-  return (await call<{ session: AgentSessionView }>(undefined, "", { method: "POST", body: { host, ...start, ...(name ? { name } : {}), ...(open ? { open } : {}), ...signed } })).session;
+  const made = (await call<{ session: AgentSessionView }>(undefined, "", { method: "POST", body: { host, ...start, ...(name ? { name } : {}), ...(open ? { open } : {}), ...signed } })).session;
+  startedHere.add(made.id);
+  try {
+    localStorage.setItem(STARTED_KEY, JSON.stringify([...startedBefore(), made.id].slice(-STARTED_KEPT)));
+  } catch {
+    // Storage off: until the page is loaded again.
+  }
+  return made;
 }
+/** The last sessions this browser started, so that a start's page can say whose code its computer asks with. */
+const STARTED_KEY = "alto-agent-started";
+const STARTED_KEPT = 50;
+const startedHere = new Set<string>();
+const startedBefore = (): unknown[] => {
+  try {
+    const kept: unknown = JSON.parse(localStorage.getItem(STARTED_KEY) ?? "[]");
+    return Array.isArray(kept) ? kept : [];
+  } catch {
+    return [];
+  }
+};
+export const isStartedHere = (id: string): boolean => startedHere.has(id) || startedBefore().includes(id);
 /** The person's words to the session's agent: session.message, which its channel carries. */
 export const sendMessage = async (id: string, text: string) => void (await call(undefined, `/${id}/messages`, { method: "POST", body: { text } }));
 /** What the session's agent's channel carries: open files' events (their aliases), or null for the session's own and every file's. */
