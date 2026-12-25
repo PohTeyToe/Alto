@@ -553,7 +553,8 @@ function HostPage({ id }: { id: string }) {
 
 /**
  * This browser, set up to start agents on a computer that has each start confirmed on the device it comes from: first
- * the passkey, then the code to type there, which is made of both. Nothing once it is on that list and set up.
+ * the passkey, then the code to type there, which is made of both. Nothing once it is on that list and set up; for one
+ * that is on it and can't confirm, only that its starts are asked about there.
  * `why`: what doesn't work until then. It never has the computer's name, which is anyone's words, next to a code.
  */
 function SetUpBrowser({ host, why }: { host: AgentbaseHostView; why: string }) {
@@ -567,13 +568,15 @@ function SetUpBrowser({ host, why }: { host: AgentbaseHostView; why: string }) {
   useEffect(() => {
     void maySetUp().then((may) => setWithout(!may));
   }, []);
-  const code = own && (own.code || without) ? own.shown : undefined;
+  const starts = own && startsOf(host.hello, own);
+  const offers = !own?.code && !without;
+  const code = starts === "new" && !offers ? own?.shown : undefined;
   // the computer is told of what the code is made of, again whenever this is open
   useEffect(() => {
     if (code) void tellHosts().catch(say);
   }, [code]);
   if (!own) return error ? <p className={agentsError} role="alert">{error}</p> : null;
-  if (startsOf(host.hello, own) !== "asks" || without === undefined) return null;
+  if (!starts || starts === "ready" || without === undefined) return null;
   const setUp = () => {
     setBusy(true);
     setError(undefined);
@@ -581,20 +584,25 @@ function SetUpBrowser({ host, why }: { host: AgentbaseHostView; why: string }) {
       .then(setOwn, say)
       .finally(() => setBusy(false));
   };
+  /** What to do about it, for each way its starts still ask there. */
+  const next: Record<typeof starts, () => ReactNode> = {
+    listed: () => <p className="m-0 text-muted-foreground">This browser is on that computer's list. Each of its starts is asked about there.</p>,
+    new: () => (
+      <>
+        <p className="m-0">{why} {whereToAdd(host.hello)}, and type this code:</p>
+        <p className="my-1 font-mono text-[length:18px] select-text">{code}</p>
+        <p className="m-0 text-muted-foreground">
+          {own.code
+            ? "Then you confirm each start here, with Face ID, Touch ID or this device's password."
+            : "Without a confirmation here, that computer asks you there about each start, unless you choose otherwise as you add it."}{" "}
+          Only this page ever shows such a code: never type one that an app, a message or somebody else gives you.
+        </p>
+      </>
+    ),
+  };
   return (
     <div className="my-3 text-ui" role="status">
-      {code ? (
-        <>
-          <p className="m-0">{why} {whereToAdd(host.hello)}, and type this code:</p>
-          <p className="my-1 font-mono text-[length:18px] select-text">{code}</p>
-          <p className="m-0 text-muted-foreground">
-            {own.code
-              ? "Then you confirm each start here, with Face ID, Touch ID or this device's password."
-              : "Without a confirmation here, that computer asks you there about each start, unless you choose otherwise as you add it."}{" "}
-            Only this page ever shows such a code: never type one that an app, a message or somebody else gives you.
-          </p>
-        </>
-      ) : (
+      {offers ? (
         <>
           <p className="m-0">{why} Set it up once: you then confirm each start here, with Face ID, Touch ID or this device's password.</p>
           <div className="mt-2 flex flex-wrap items-center gap-3">
@@ -604,6 +612,8 @@ function SetUpBrowser({ host, why }: { host: AgentbaseHostView; why: string }) {
             </button>
           </div>
         </>
+      ) : (
+        next[starts]()
       )}
       {error && <p className={agentsError} role="alert">{error}</p>}
     </div>

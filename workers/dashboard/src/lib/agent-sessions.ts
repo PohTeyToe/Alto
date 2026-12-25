@@ -316,11 +316,14 @@ export async function attachPicked(id: string, file: { app: string; lw: string; 
 
 /**
  * What this browser's starts do on a computer that knows confirmations: "ready" when they run once confirmed here, or with
- * none by the person's choice there; "asks" when each asks there, as it isn't set up; undefined for an older computer.
+ * none by the person's choice there. Each asks there while it is "listed", by the code this browser has now (typing that
+ * again changes nothing), or "new", when that code isn't on the list. undefined for an older computer.
  */
-export const startsOf = (hello: AgentbaseHostView["hello"], own: ThisDevice): "ready" | "asks" | undefined => {
+export const startsOf = (hello: AgentbaseHostView["hello"], own: ThisDevice): "ready" | "listed" | "new" | undefined => {
   if (!hello?.added) return undefined;
-  return hello.added.some(({ kid, starts }) => kid === own.kid && starts === "alone") || confirmsOn(hello, own) ? "ready" : "asks";
+  const entry = hello.added.find(({ kid }) => kid === own.kid);
+  if (entry?.starts === "alone" || confirmsOn(hello, own)) return "ready";
+  return entry && (!own.code || own.code === entry.code) ? "listed" : "new";
 };
 /** Whether that computer takes a confirmation by the passkey this browser has now. One made anew counts only once its code is typed there. */
 const confirmsOn = (hello: AgentbaseHostView["hello"], { kid, code }: ThisDevice): boolean =>
