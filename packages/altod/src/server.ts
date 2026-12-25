@@ -7,7 +7,7 @@ import { createWorker } from "@assistant-ui/pinboard";
 import { SandboxError } from "@assistant-ui/pinboard/sandbox";
 import { Hono } from "hono";
 import { createAgents, signInEnded, type AgentCaller } from "./agents.ts";
-import { bundleForDownload, keepBundle, keptBuild } from "./bundles.ts";
+import { buildName, bundleForDownload, keepBundle, keptBuild } from "./bundles.ts";
 import { altodCommand } from "./commands.ts";
 import { createAppTokens } from "./dbat.ts";
 import { b64url, replayStore } from "./dpop.ts";
@@ -560,10 +560,13 @@ async function startAltod(options: AltodOptions, startup: AsyncDisposableStack) 
     const head = segments[0];
     if (head === "token" && segments.length === 1 && method === "DELETE") return signIn.revoke(auth);
     if (head === "files" && segments.length === 1 && method === "GET") {
+      // Once per build and one at a time, as a name's first read takes its whole bundle.
+      const names = new Map<string, string | undefined>();
+      for (const hash of new Set(store.files().map((f) => f.build))) names.set(hash, await buildName({ store, dataDir }, hash));
       return json({
         files: store.files().map((f) => {
           const build = store.build(f.build);
-          return { ...entry(f), app: { did: f.did, src: build?.record.update ?? bundleUrl(f.build), bundle: bundleUrl(f.build) } };
+          return { ...entry(f), app: { did: f.did, name: names.get(f.build), src: build?.record.update ?? bundleUrl(f.build), bundle: bundleUrl(f.build) } };
         }),
       });
     }

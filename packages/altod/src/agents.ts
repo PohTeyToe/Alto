@@ -4,7 +4,7 @@
 // The sign-in itself is the kit's singleUserAuth over altod.sqlite; this is what altod puts around it. A login names one
 // app, and is good for its files' /agent and /mcp alone (server.ts agentCall).
 import { randomBytes, randomInt } from "node:crypto";
-import { bundleForDownload } from "./bundles.ts";
+import { buildName } from "./bundles.ts";
 import { hostKey } from "./dbat.ts";
 import { b64url, sha256 } from "./dpop.ts";
 import {
@@ -13,7 +13,6 @@ import {
   TOKEN_LIFETIME_S,
   TokenError,
   agentScopes,
-  bundleManifest,
   checkShell,
   cliUrlApp,
   importSigningKey,
@@ -212,11 +211,8 @@ export async function createAgents(o: { store: Store; dataDir: string; origin: s
   /** The app's name as Alto shows it, from the signed manifest of the build of it kept last. Undefined when this host keeps none. */
   async function nameOf(did: string): Promise<string | undefined> {
     const build = store.newestBuild(did);
-    if (!build) return undefined;
-    const bundle = await bundleForDownload(o, build.hash);
     // None that reads: "This app", beside its DID.
-    const manifest = bundle && bundleManifest(new Uint8Array(await bundle.arrayBuffer()));
-    return shownName(cleanText(manifest?.short_name, 80) ?? cleanText(manifest?.name, 80) ?? "", did);
+    return build && shownName((await buildName(o, build.hash)) ?? "", did);
   }
 
   /** The request in a link, with its app's name, or the page that says why it can't be approved. */
