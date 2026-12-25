@@ -1,7 +1,8 @@
 // Pages' LiveWorker (alto.actors.Pages): one page of writing. Its data lives in the LiveWorker's own SQLite, and one
 // Statewire host per file (host.ts) serves both doors:
 //
-//   Through Alto, signed in (the browser): /sw/stream and /sw/frames, the file's state over Statewire, and its command
+//   Through Alto, signed in (the browser): /sw/stream and /sw/frames, the file's state over Statewire, and its command;
+//     and, by the page's liveWorker.call, `about` (what the app's list of pages shows of this one)
 //   Through Alto, signed in, for agents: the file's address + /mcp, the host's MCP server, which the manifest declares
 //     (alto.mcp) and the platform hands to onMcp(). The Alto CLI reaches the same tools: `alto attach <link>`,
 //     then `alto pages <tool>`.
@@ -12,7 +13,7 @@ import { DurableObject } from "cloudflare:workers";
 import { fileEvents } from "@alto-os/sdk/statewire";
 import type { StatewireHost } from "statewire/host";
 import type { Page } from "./doc";
-import { pagesHost, Store } from "./host";
+import { pagesHost, Store, type About } from "./host";
 
 /** The least time between two `changed` events: the browser edits as a person types. */
 const CHANGED_MS = 1000;
@@ -49,6 +50,11 @@ export class Pages extends DurableObject {
   /** The file's name where its host keeps none: the page's title. */
   title(): string | undefined {
     return this.#page.title() || undefined;
+  }
+
+  /** What the list of the person's pages shows of this one, for anyone on it. */
+  about(): About {
+    return this.#page.about();
   }
 
   /** The file's MCP server: the platform's /mcp, with who calls. */

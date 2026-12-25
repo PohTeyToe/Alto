@@ -22,6 +22,8 @@ import { tool, useMcpEvent, useMcpServer } from "statewire/mcp";
 import { apply, KINDS, MAX, readEdit, type Block, type Edit, type Page } from "./doc";
 
 export type State = Page;
+/** What a list of the person's pages shows of one: the LiveWorker's `about`. */
+export type About = Pick<Page, "title" | "icon" | "pinned">;
 export type Commands = {
   edit(edit: Edit): { blocks: number };
 };
@@ -42,6 +44,12 @@ export class Store {
 
   title(): string {
     return String(this.#sql(`SELECT title FROM page`)[0]?.title ?? "");
+  }
+
+  /** What a list of pages shows of this one. */
+  about(): About {
+    const [row] = this.#sql(`SELECT title, icon, pinned FROM page`);
+    return { title: String(row?.title ?? ""), icon: String(row?.icon ?? ""), pinned: !!row?.pinned };
   }
 
   read(): Page {

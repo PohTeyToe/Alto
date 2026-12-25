@@ -752,6 +752,14 @@ export class Editor {
     this.#rebuild([line, ...this.blocks], caret(line.id, 0));
   }
 
+  /** Everything on the page becomes these blocks, as one change of this person's, with the caret at the start. */
+  fill(blocks: Loose[]) {
+    if (!this.#editable || !blocks.length) return;
+    const next = blocks.map((b) => ({ id: this.#opts.id(), ...b }));
+    this.choose([]);
+    this.#rebuild(next, next[0]!.kind === "divider" ? undefined : caret(next[0]!.id, 0));
+  }
+
   // Whole blocks
 
   /**

@@ -296,7 +296,7 @@ function ask<T>(type: string, data: Record<string, unknown> = {}, timeoutMs?: nu
     logLevel: "warn",
     server: { strictPort: false },
     resolve: { alias: [{ find: /^@alto-os\/sdk$/, replacement: join(repo, "scripts/app-stub-client.ts") }] },
-    define: { __ALTO_STUB_ACTOR__: JSON.stringify(className !== undefined), __ALTO_STUB_START__: JSON.stringify(manifest.alto.startPage === true) },
+    define: { __ALTO_STUB_ACTOR__: JSON.stringify(className !== undefined), __ALTO_STUB_CLASS__: JSON.stringify(className ?? ""), __ALTO_STUB_START__: JSON.stringify(manifest.alto.startPage === true) },
     plugins: [backendReactShim(), cloudflareWorkers, facetModules, shellAsks, shellDoor, ...(className ? [doors] : [])],
   });
   const { PROVIDER_REFUSALS, CUSTOM_REFUSALS } = await server.ssrLoadModule(join(repo, "workers/cloud/connections.ts"));

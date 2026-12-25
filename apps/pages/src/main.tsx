@@ -15,6 +15,7 @@ import {
   ClipboardIcon,
   Copy01Icon,
   Delete02Icon,
+  Download01Icon,
   DragDropVerticalIcon,
   File01Icon,
   Heading01Icon,
@@ -22,6 +23,7 @@ import {
   Heading03Icon,
   Image01Icon,
   KeyboardIcon,
+  LayoutTemplateIcon,
   LeftToRightListBulletIcon,
   LeftToRightListNumberIcon,
   Link02Icon,
@@ -43,23 +45,24 @@ import {
   Undo02Icon,
   Unlink02Icon,
 } from "@hugeicons/core-free-icons";
-import { alto, CloudError, type LiveWorker } from "@alto-os/sdk";
+import { alto, CloudError, type AppFile, type LiveWorker } from "@alto-os/sdk";
 import { cloudTransport } from "@alto-os/sdk/statewire";
 import { useAppName } from "alto-ui/app-name";
 import { copyText } from "alto-ui/clipboard";
-import { ChoiceField, Dialog, Fold, Icon, IconButton, Item, keys, LikeButton, Line, Menu, Pop, Skeleton, SkeletonReveal, Sub, Switch, Tip, Toasts, useBack, Waiting, type AnyIcon, type Toast } from "alto-ui/kit";
+import { ChoiceField, Confirm, Dialog, Fold, Icon, IconButton, Item, keys, LikeButton, Line, Menu, Panel, Pop, Skeleton, SkeletonReveal, Sub, Switch, Tip, Toasts, useBack, Waiting, type AnyIcon, type Toast } from "alto-ui/kit";
 import { BACKGROUNDS, Bg } from "alto-ui/kit/bg";
-import { ThemeToggle, useDark } from "alto-ui/kit/theme";
+import { setDark, useDark } from "alto-ui/kit/theme";
 import { useCanWrite } from "alto-ui/live";
 import { useMarquee } from "alto-ui/marquee";
 import { useCallback, useEffect, useLayoutEffect, useReducer, useRef, useState, type CSSProperties, type FormEvent, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
 import { createRoot } from "react-dom/client";
 import { StatewireClient, useStatewire, type Statewire } from "statewire";
 import { apply, diff, MAX, readEdit, type Edit, type Kind } from "../backend/src/doc";
-import type { Commands, State } from "../backend/src/host";
-import { toText } from "./clip";
+import type { About, Commands, State } from "../backend/src/host";
+import { toDocument, toPlain, toText } from "./clip";
 import { Editor } from "./editor";
 import { BIT, fromMarkdown, linkOf, plain, type Mark } from "./inline";
+import { templateBlocks, TEMPLATES, type Template } from "./templates";
 
 const errorText = (e: unknown) => (e instanceof CloudError || e instanceof Error ? e.message : String(e));
 
@@ -228,6 +231,13 @@ function measured(sheet: HTMLElement, adds: boolean): Shape {
   return { cover: !!sheet.querySelector(".cover"), icon: !!sheet.querySelector(".page-icon"), adds, title: wide, col: sheet.querySelector(".doc")!.clientWidth, rows };
 }
 
+/** Hands the person a file of `text`: a link with `download`, which Alto lets an app's frame press. */
+function download(name: string, type: string, text: string) {
+  const url = URL.createObjectURL(new Blob([text], { type }));
+  Object.assign(document.createElement("a"), { href: url, download: name.replace(/[/\\:*?"<>|]/g, "-") }).click();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
 const coarse = matchMedia("(pointer: coarse)");
 /** Too narrow for anything beside the column (styles.css). */
 const narrow = matchMedia("(max-width: 720px)");
@@ -317,6 +327,136 @@ function Float({ show, children }: { show: boolean; children: () => ReactNode })
   ) : null;
 }
 
+/** One of the person's pages, as their list shows it: its file, and what the page says of itself (its name while it can't be asked). */
+type Listed = About & { file: AppFile };
+const LISTED = "pages.list";
+/** The list as it was last read on this device: shown at once the next time, while it is read again. */
+function listKept(): Listed[] | undefined {
+  try {
+    const kept = JSON.parse(localStorage.getItem(LISTED) ?? "null") as Listed[] | null;
+    return Array.isArray(kept) && kept.every((p) => typeof p?.file?.address === "string") ? kept : undefined;
+  } catch {
+    return undefined;
+  }
+}
+/** Pinned pages first, then the one opened or changed last. */
+async function listPages(): Promise<Listed[]> {
+  const files = await alto.files.list();
+  const pages = await Promise.all(
+    files.map(async (file): Promise<Listed> => {
+      const named = { file, title: file.name, icon: "", pinned: false };
+      if (!file.actor) return named;
+      // One that can't be asked is still listed, by its file's name.
+      try {
+        const about = await (await alto.liveWorkers.open(file.actor)).call<About>("about");
+        return { file, ...about, title: about.title || file.name };
+      } catch {
+        return named;
+      }
+    }),
+  );
+  const at = (p: Listed) => p.file.openedAt ?? p.file.updatedAt ?? 0;
+  return pages.sort((a, b) => Number(b.pinned) - Number(a.pinned) || at(b) - at(a) || a.title.localeCompare(b.title));
+}
+
+/**
+ * The person's pages, in the dialog the app's own button opens: a press opens one in its tab. `here`: the page this is.
+ * What was listed last shows at once and is read again; with nothing kept yet, rows wait in its place.
+ */
+function PageList({ here, onDone }: { here: string; onDone: () => void }) {
+  const [pages, setPages] = useState(listKept);
+  const [failed, setFailed] = useState<string>();
+  useEffect(() => {
+    let gone = false;
+    listPages().then(
+      (read) => {
+        if (gone) return;
+        setPages(read);
+        try {
+          localStorage.setItem(LISTED, JSON.stringify(read));
+        } catch {
+          // It is read again the next time.
+        }
+      },
+      (e: unknown) => !gone && setFailed(errorText(e)),
+    );
+    return () => void (gone = true);
+  }, []);
+  if (!pages && failed)
+    return (
+      <div className="alone page-list-none" role="alert">
+        <p>{failed}</p>
+      </div>
+    );
+  return (
+    <SkeletonReveal
+      loading={!pages}
+      skeleton={
+        <div className="page-list">
+          {[52, 38, 64, 44].map((width) => (
+            <div key={width} className="page-row">
+              <Skeleton width={20} height={20} radius={6} />
+              <Skeleton width={`${width}%`} />
+            </div>
+          ))}
+        </div>
+      }
+    >
+      <div className="page-list">
+        {pages?.map((p) => (
+          <button
+            key={p.file.address}
+            type="button"
+            className="page-row"
+            aria-current={p.file.actor === here || undefined}
+            onClick={() => {
+              onDone();
+              if (p.file.actor !== here) void alto.files.open(p.file.address).catch(() => {});
+            }}
+          >
+            <span className="page-row-icon" aria-hidden>
+              {p.icon || <Icon name={File01Icon} />}
+            </span>
+            <span className="page-row-name">{p.title || "Untitled"}</span>
+            {p.pinned && <Icon name={PinIcon} size={14} />}
+          </button>
+        ))}
+      </div>
+    </SkeletonReveal>
+  );
+}
+
+/**
+ * A template as the page it makes, small: its icon, its name as the title, and its blocks in the page's own styles, so
+ * the picture is what picking it gives. Only to look at.
+ */
+function TemplateLook({ template }: { template: Template }) {
+  /** The number the next numbered row gets, for each depth, as the editor counts them. */
+  const counts: number[] = [];
+  return (
+    <span className="template-look" aria-hidden>
+      <span className="template-sheet">
+        <span className="template-mark">{template.icon}</span>
+        <span className="template-title">{template.name}</span>
+        <span className="doc">
+          {templateBlocks(template).map((b, i) => {
+            const depth = b.indent ?? 0;
+            if (b.kind === "number") {
+              counts[depth] = (counts[depth] ?? 0) + 1;
+              counts.length = depth + 1;
+            } else counts.length = b.kind === "bullet" || b.kind === "todo" ? Math.min(counts.length, depth) : 0;
+            return (
+              <span key={i} className="blk" data-kind={b.kind} data-indent={depth || undefined} data-checked={b.checked ? "" : undefined} data-n={b.kind === "number" ? counts[depth] : undefined}>
+                {plain(fromMarkdown(b.text)) || "\u200b"}
+              </span>
+            );
+          })}
+        </span>
+      </span>
+    </span>
+  );
+}
+
 type Head = { id: string; level: number; text: string };
 /**
  * The page's headings at its edge, a dash each: longer for a longer name and for a first-level heading, dark for the
@@ -347,9 +487,9 @@ function Outline({ heads, reading, onGo }: { heads: Head[]; reading?: string; on
 
 /**
  * `say`: a line for the person, about what was just done or, as a `problem`, what went wrong. `onDuplicate`, `onDelete`:
- * what the page's menu does with the file itself.
+ * what the page's menu does with the file itself. `onMake`: a new page that starts as this edit, opened in its tab.
  */
-function Sheet({ file, state, canEdit, send, say, onDuplicate, onDelete, editor: held }: { file: string; state: State; canEdit: boolean; send: (edit: Edit) => void; say: (text: string, problem?: boolean) => void; onDuplicate: () => void; onDelete: () => void; editor: { current: Editor | undefined } }) {
+function Sheet({ file, state, canEdit, send, say, onDuplicate, onDelete, onMake, editor: held }: { file: string; state: State; canEdit: boolean; send: (edit: Edit) => void; say: (text: string, problem?: boolean) => void; onDuplicate: () => void; onDelete: () => void; onMake: (edit: Edit) => void; editor: { current: Editor | undefined } }) {
   const root = useRef<HTMLDivElement>(null);
   const title = useRef<HTMLTextAreaElement>(null);
   const [, redraw] = useReducer((n: number) => n + 1, 0);
@@ -393,6 +533,9 @@ function Sheet({ file, state, canEdit, send, say, onDuplicate, onDelete, editor:
   const [prefs, setPrefs] = usePrefs();
   const [settings, setSettings] = useState(false);
   const [commands, setCommands] = useState(false);
+  /** The question before the page's blocks go. */
+  const [clearing, setClearing] = useState(false);
+  const [templates, setTemplates] = useState(false);
   // The list of commands opens from anywhere on the page.
   useEffect(() => {
     const key = (e: KeyboardEvent) => {
@@ -575,6 +718,21 @@ function Sheet({ file, state, canEdit, send, say, onDuplicate, onDelete, editor:
   }
 
   const gripped = grip && blocks.find((b) => b.id === grip.id);
+  /** What the page is called where a file of it is saved. */
+  const named = state.title || "Untitled";
+  /** Nothing is written on the page: there is nothing to clear. */
+  const blank = blocks.every((b) => b.kind === "text" && !b.text);
+  /**
+   * Starts a page from a template: this one while nothing is written on it (with the template's name and icon where
+   * the page has none), else a new page, so what is written here stays.
+   */
+  function start(t: Template) {
+    setTemplates(false);
+    const made = templateBlocks(t);
+    if (!blank || !canEdit) return onMake({ title: t.name, icon: t.icon, ...diff([], made.map((b) => ({ id: newId(), ...b }))) });
+    editor?.fill(made);
+    send({ ...(!state.title && { title: t.name }), ...(!state.icon && { icon: t.icon }) });
+  }
 
   // A level is counted from the page's shallowest heading: a page of second headings alone has them at the edge.
   const headed = blocks.filter((b) => b.kind === "h1" || b.kind === "h2" || b.kind === "h3");
@@ -597,6 +755,7 @@ function Sheet({ file, state, canEdit, send, say, onDuplicate, onDelete, editor:
         className="page"
         data-size={prefs.size === "default" ? undefined : prefs.size}
         data-wide={prefs.wide || undefined}
+        data-panel={settings || undefined}
         onPointerMove={hover}
         onPointerLeave={(e) => !gripOpen && !drop && !(e.relatedTarget instanceof Element && e.relatedTarget.closest(".grip")) && setGrip(undefined)}
         onScroll={() => {
@@ -724,7 +883,7 @@ function Sheet({ file, state, canEdit, send, say, onDuplicate, onDelete, editor:
         </article>
       </main>
       {/* After the page, which fades under it: so its buttons are over the page, and take the presses. */}
-      {heads.length > 0 && (
+      {heads.length > 0 && !settings && (
         <Outline
           heads={heads}
           reading={reading}
@@ -784,6 +943,17 @@ function Sheet({ file, state, canEdit, send, say, onDuplicate, onDelete, editor:
             >
               Copy as Markdown
             </Item>
+            <Sub icon={Download01Icon} label="Download" width={188}>
+              <Item end=".md" onSelect={() => download(`${named}.md`, "text/markdown", `# ${named}\n\n${toText(blocks)}\n`)}>
+                Markdown
+              </Item>
+              <Item end=".html" onSelect={() => download(`${named}.html`, "text/html", toDocument(named, blocks))}>
+                Web page
+              </Item>
+              <Item end=".txt" onSelect={() => download(`${named}.txt`, "text/plain", `${named}\n\n${toPlain(blocks)}\n`)}>
+                Plain text
+              </Item>
+            </Sub>
             {/* Alto's sheet: there is none to open where the page runs on its own, as in the stub. */}
             {window.parent !== window && (
               <Item icon={Share08Icon} onSelect={() => void alto.share().catch((e: unknown) => say(errorText(e), true))}>
@@ -801,6 +971,7 @@ function Sheet({ file, state, canEdit, send, say, onDuplicate, onDelete, editor:
           {/* A blank page of the person's own, in its own tab: Alto makes it, as its New does. */}
           <div className="pill">
             <IconButton icon={Add01Icon} label="New page" onClick={() => void alto.newLiveFile().catch((e: unknown) => say(errorText(e), true))} />
+            <IconButton icon={LayoutTemplateIcon} label="Templates" onClick={() => setTemplates(true)} />
           </div>
         </div>
         <div className="bar-side">
@@ -811,7 +982,7 @@ function Sheet({ file, state, canEdit, send, say, onDuplicate, onDelete, editor:
                 <Tip label={state.pinned ? "Unpin" : "Pin"}>
                   <LikeButton icon={PinIcon} liked={state.pinned} label={state.pinned ? "Unpin page" : "Pin page"} onChange={(pinned) => send({ pinned })} />
                 </Tip>
-                <IconButton icon={Settings01Icon} label="Settings" onClick={() => setSettings(true)} />
+                <IconButton icon={Settings01Icon} label="Settings" on={settings} onClick={() => setSettings((open) => !open)} />
               </div>
             <div className="pill">
               <IconButton icon={Undo02Icon} label="Undo" shortcut="mod+z" disabled={!editor?.canUndo} onClick={() => editor?.undo()} />
@@ -821,7 +992,7 @@ function Sheet({ file, state, canEdit, send, say, onDuplicate, onDelete, editor:
           ) : (
             <>
               <div className="pill">
-                <IconButton icon={Settings01Icon} label="Settings" onClick={() => setSettings(true)} />
+                <IconButton icon={Settings01Icon} label="Settings" on={settings} onClick={() => setSettings((open) => !open)} />
               </div>
               <p className="pill is-words">
                 <span>View only</span>
@@ -941,29 +1112,64 @@ function Sheet({ file, state, canEdit, send, say, onDuplicate, onDelete, editor:
         )}
       </Float>
       <Dialog open={about} onOpenChange={setAbout} title={name}>
-        {/* What goes here isn't decided yet: the room for it, so the dialog has its shape. */}
-        <div className="about-room" />
+        <PageList here={file} onDone={() => setAbout(false)} />
       </Dialog>
-      <Dialog open={settings} onOpenChange={setSettings} title="Settings" about="How pages look for you, on this device." width={380}>
-        <div className="settings">
-          <div className="setting">
-            <span>Text size</span>
-            <ChoiceField label="Text size" value={prefs.size} options={[...SIZES]} onChange={(size) => setPrefs({ size })} />
-          </div>
-          <label className="setting">
-            Full width
-            <Switch label="Full width" on={prefs.wide} onChange={(wide) => setPrefs({ wide })} />
-          </label>
-          <label className="setting">
-            Check spelling
-            <Switch label="Check spelling" on={prefs.spell} onChange={(spell) => setPrefs({ spell })} />
-          </label>
-          <div className="setting">
-            <span>Theme</span>
-            <ThemeToggle />
-          </div>
+      {/* The settings, in the kit's panel beside the page, as Canvas has its own. They are this device's. */}
+      {settings && (
+        <Panel name="Settings" top="auto" onClose={() => setSettings(false)}>
+          <section className="panel-part">
+            <div className="panel-name">
+              <h3>Page</h3>
+            </div>
+            <label className="panel-named">
+              <span>Text size</span>
+              <ChoiceField label="Text size" value={prefs.size} options={[...SIZES]} onChange={(size) => setPrefs({ size })} />
+            </label>
+            <label className="panel-switch">
+              Full width
+              <Switch label="Full width" on={prefs.wide} onChange={(wide) => setPrefs({ wide })} />
+            </label>
+            <label className="panel-switch">
+              Check spelling
+              <Switch label="Check spelling" on={prefs.spell} onChange={(spell) => setPrefs({ spell })} />
+            </label>
+          </section>
+          <section className="panel-part">
+            <div className="panel-name">
+              <h3>Alto</h3>
+            </div>
+            <label className="panel-switch">
+              Dark theme
+              <Switch label="Dark theme" on={dark} onChange={setDark} />
+            </label>
+          </section>
+          {/* What empties the page or takes it away, kept at the panel's foot. */}
+          <section className="panel-part settings-foot">
+            {canEdit && (
+              <button type="button" className="outline-btn" aria-disabled={blank || undefined} onClick={blank ? undefined : () => setClearing(true)}>
+                Clear page
+              </button>
+            )}
+            <button type="button" className="outline-btn is-danger" onClick={onDelete}>
+              Delete page
+            </button>
+          </section>
+        </Panel>
+      )}
+      <Dialog open={templates} onOpenChange={setTemplates} title="Templates" about={blank && canEdit ? "Pick one to start this page with." : "Pick one to start a new page with."} width={520}>
+        <div className="templates">
+          {TEMPLATES.map((t) => (
+            <button key={t.name} type="button" className="template" onClick={() => start(t)}>
+              <TemplateLook template={t} />
+              <span className="template-name">{t.name}</span>
+              <span className="template-about">{t.about}</span>
+            </button>
+          ))}
         </div>
       </Dialog>
+      <Confirm open={clearing} onOpenChange={setClearing} title="Clear this page?" action="Clear" onAction={() => editor?.remove(blocks.map((b) => b.id))}>
+        Everything written on it goes, for everyone on it. Its title, icon and cover stay, and Undo brings the writing back.
+      </Confirm>
       <Dialog open={commands} onOpenChange={setCommands} title="Commands" about="What the keyboard does on a page. What is in the box is typed: at a line's start and then a space, or around the words." width={440}>
         <div className="commands">
           {COMMANDS.map((group) => (
@@ -1042,24 +1248,26 @@ function Page({ worker, onSettled }: { worker: LiveWorker; onSettled: () => void
       .catch((e: unknown) => (e instanceof CloudError && e.code === "cancelled" ? undefined : said(errorText(e))))
       .finally(() => (busy.current = false));
   };
-  /** Another file with what this page holds now, opened in its own tab. Who this one is shared with, and its pin, stay with it. */
-  const duplicate = () =>
+  /** Another file of the person's that starts as `edit`, opened in its own tab. */
+  const make = (edit: Edit) =>
     once(async () => {
-      const now = page.current;
-      if (!now) return;
       const { id } = await alto.liveWorkers.create("Pages");
       const client = new StatewireClient<State | undefined, Commands>({ transport: cloudTransport<State, Commands>(await alto.liveWorkers.open(id)) });
-      const title = `${now.title || "Untitled"} copy`.slice(0, MAX.title);
       try {
         await client.until();
-        await client.commands.edit({ title, ...(now.icon && { icon: now.icon }), ...(now.cover && { cover: now.cover, coverMotion: now.coverMotion }), ...diff([], now.order.flatMap((b) => now.blocks[b] ?? [])) });
+        await client.commands.edit(edit);
       } finally {
         client.dispose();
       }
-      const copy = (await alto.files.list()).find((f) => f.actor === id);
-      if (!copy) throw new Error(`${title} was made, but didn't open. Find it in your files.`);
-      await alto.files.open(copy.address);
+      const made = (await alto.files.list()).find((f) => f.actor === id);
+      if (!made) throw new Error(`${edit.title || "The page"} was made, but didn't open. Find it in your files.`);
+      await alto.files.open(made.address);
     });
+  /** A copy of what this page holds now. Who this one is shared with, and its pin, stay with it. */
+  const duplicate = () => {
+    const now = page.current;
+    if (now) make({ title: `${now.title || "Untitled"} copy`.slice(0, MAX.title), ...(now.icon && { icon: now.icon }), ...(now.cover && { cover: now.cover, coverMotion: now.coverMotion }), ...diff([], now.order.flatMap((b) => now.blocks[b] ?? [])) });
+  };
   // Alto asks the person first, saying what Delete does to this file, and closes the page once it is gone.
   const remove = () =>
     once(async () => {
@@ -1070,7 +1278,7 @@ function Page({ worker, onSettled }: { worker: LiveWorker; onSettled: () => void
   return (
     <>
       {/* Until its state comes there is the skeleton (App); Waiting says why it can't come. */}
-      {state ? <Sheet file={worker.id} state={state} canEdit={canEdit} send={send} say={said} onDuplicate={duplicate} onDelete={remove} editor={editor} /> : connection.degraded && <Waiting connection={connection} worker={worker} what="page" />}
+      {state ? <Sheet file={worker.id} state={state} canEdit={canEdit} send={send} say={said} onDuplicate={duplicate} onDelete={remove} onMake={make} editor={editor} /> : connection.degraded && <Waiting connection={connection} worker={worker} what="page" />}
       <Toasts connection={connection} canEdit={canEdit} toasts={toasts} onClose={(id) => setToasts((all) => all.filter((t) => t.id !== id))} />
     </>
   );

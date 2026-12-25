@@ -31,9 +31,16 @@
 .page-name {
   max-width: 280px;
 }
+/* In a bar with little room the name is cut short, then gone, and then the arrow: the icon is what stays. */
 .page-name > span:first-child {
+  flex: none;
   font-size: 15px;
   line-height: 18px;
+}
+@media (max-width: 340px) {
+  .page-name > svg:last-child {
+    display: none;
+  }
 }
 .page-name > svg:last-child {
   margin: 0 -4px 0 -2px;
@@ -395,19 +402,49 @@ button.page-icon:is(:hover, :focus-visible, [data-open]) {
   text-align: right;
 }
 
-/* The settings: a row each, its name on the left and what sets it on the right, a hairline between two. */
-.setting {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 16px;
-  min-height: 44px;
+/* The panel's foot: its buttons, side by side and as wide as each other, stay at the bottom of the panel however
+   little is over them (the panel's body leaves that room under its parts). In a sheet they follow the settings. */
+.settings-foot {
+  position: absolute;
+  right: 16px;
+  bottom: 16px;
+  left: 16px;
+  flex-direction: row;
 }
-.setting + .setting {
-  border-top: 1px solid var(--line);
+.settings-foot > .outline-btn {
+  flex: 1;
+  min-width: 0;
 }
-.setting > .field {
-  width: 132px;
+.is-sheet .settings-foot {
+  position: static;
+}
+/* As a sheet the panel is as high as its settings (its `top` is auto), and never higher than the room under the bar. */
+.panel.is-sheet:has(.settings-foot) {
+  max-height: calc(100% - 61px);
+}
+.outline-btn[aria-disabled] {
+  color: var(--ink-4);
+  cursor: default;
+}
+.outline-btn[aria-disabled]:is(:hover, :focus-visible) {
+  background: none;
+}
+.outline-btn.is-danger {
+  color: var(--danger);
+}
+.outline-btn.is-danger:is(:hover, :focus-visible) {
+  background: color-mix(in srgb, var(--danger-soft) 50%, transparent);
+}
+
+/* Beside the settings' panel the page keeps to the room that is left, so the panel covers none of it. Under a sheet
+   (a narrow window) it stays as it is. */
+@media (min-width: 721px) {
+  .page {
+    transition: padding-right 300ms var(--ease);
+  }
+  .page[data-panel] {
+    padding-right: 312px;
+  }
 }
 /* What they set: the size of the page's words, and how wide the column is. */
 .page[data-size="small"] .doc {
@@ -422,8 +459,117 @@ button.page-icon:is(:hover, :focus-visible, [data-open]) {
   max-width: none;
 }
 
-.about-room {
-  height: 200px;
+/* The templates: cards two across, each its icon, its name and a line on what it is for. */
+.templates {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+.template {
+  display: grid;
+  align-content: start;
+  gap: 2px;
+  padding: 8px 8px 12px;
+  border-radius: 16px;
+  text-align: start;
+}
+.template:is(:hover, :focus-visible) {
+  background: var(--hover);
+}
+.template > :is(.template-name, .template-about) {
+  padding: 0 4px;
+}
+/* The picture of its page: the page itself at half its size, cut off where the card ends and fading out there. */
+.template-look {
+  display: block;
+  height: 168px;
+  margin-bottom: 8px;
+  overflow: hidden;
+  border-radius: 10px;
+  background: var(--surface);
+  box-shadow: inset 0 0 0 1px var(--line);
+  pointer-events: none;
+}
+.template-sheet {
+  display: block;
+  width: 200%;
+  padding: 28px 32px 0;
+  transform: scale(0.5);
+  transform-origin: 0 0;
+  -webkit-mask-image: linear-gradient(#000 260px, transparent 336px);
+  mask-image: linear-gradient(#000 260px, transparent 336px);
+}
+.template-mark {
+  display: block;
+  margin-bottom: 4px;
+  font-size: 40px;
+  line-height: 48px;
+}
+.template-title {
+  display: block;
+  margin-bottom: 8px;
+  font: 500 32px/40px var(--font);
+}
+.template-sheet > .doc,
+.template-sheet .blk {
+  display: block;
+}
+.template-name {
+  font-weight: 500;
+}
+.template-about {
+  color: var(--ink-2);
+  font-size: 12px;
+  line-height: 17px;
+}
+@media (max-width: 480px) {
+  .templates {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* The person's pages, in the app's dialog: rows as a menu's, with the page's icon, its title, and a pin on a pinned
+   one. The page this is has the ground. */
+.page-list {
+  display: grid;
+  gap: 1px;
+  margin: 0 -8px;
+}
+.page-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 36px;
+  padding: 0 8px;
+  border-radius: 12px;
+  text-align: start;
+}
+button.page-row:is(:hover, :focus-visible, [aria-current]) {
+  background: var(--hover);
+}
+.page-row-icon {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 20px;
+  height: 20px;
+  color: var(--ink-2);
+  font-size: 16px;
+  line-height: 20px;
+}
+.page-row-name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.page-row > svg:last-child {
+  flex: none;
+  color: var(--ink-3);
+}
+.page-list-none {
+  height: 144px;
 }
 
 .title {

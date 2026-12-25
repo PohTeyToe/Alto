@@ -93,3 +93,39 @@ export function toHtml(blocks: Loose[]): string {
   shut(0);
   return out;
 }
+
+/** Blocks as plain text, a line each: no marks on the words, a list's rows with a dot, their number or a box, set in as they are. */
+export function toPlain(blocks: Loose[]): string {
+  /** The number the next numbered row gets, for each depth. */
+  const counts: number[] = [];
+  return blocks
+    .map((b) => {
+      const depth = b.indent ?? 0;
+      if (b.kind === "number") {
+        counts[depth] = (counts[depth] ?? 0) + 1;
+        counts.length = depth + 1;
+      } else counts.length = LISTS.includes(b.kind) ? Math.min(counts.length, depth) : 0;
+      const mark = b.kind === "bullet" ? "\u2022 " : b.kind === "number" ? `${counts[depth]}. ` : b.kind === "todo" ? (b.checked ? "[x] " : "[ ] ") : "";
+      return b.kind === "divider" ? "\u2014\u2014\u2014" : "  ".repeat(depth) + mark + (b.kind === "code" ? b.text : plain(fromMarkdown(b.text)));
+    })
+    .join("\n");
+}
+
+/** A page as an HTML document that reads well opened by itself: its title, then its blocks (toHtml). */
+export function toDocument(title: string, blocks: Loose[]): string {
+  return `<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>${safe(title)}</title>
+<style>
+  body { max-width: 720px; margin: 48px auto; padding: 0 24px; font: 16px/1.6 system-ui, sans-serif; color: #171717; }
+  blockquote { margin: 0; padding-left: 14px; border-left: 2px solid currentColor; }
+  pre { padding: 12px 16px; border-radius: 12px; background: #f3f3f3; overflow-x: auto; }
+  li:has(> input) { list-style: none; margin-left: -1.4em; }
+</style>
+<h1>${safe(title)}</h1>
+${toHtml(blocks)}
+</html>
+`;
+}
