@@ -2891,7 +2891,8 @@ export class AppRunner extends DurableObject<Env> {
    * the minute's limit, is dropped.
    */
   async turnEnded(user: string, event: TurnEndedEvent): Promise<void> {
-    if (!this.#meta() || !this.#roleNow(user) || this.#over(`turn-rate:${user}`, 60_000, LIMITS.turnsPerMinute)) return;
+    // While the file is restored its list may be an old one: the turn waits, and #deliverWaiting asks today's.
+    if (!this.#meta() || (!(await this.#shut()) && !this.#roleNow(user)) || this.#over(`turn-rate:${user}`, 60_000, LIMITS.turnsPerMinute)) return;
     await this.#tell({ kind: "turn", ...event, user });
   }
 

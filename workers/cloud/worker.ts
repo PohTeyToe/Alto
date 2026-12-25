@@ -131,7 +131,7 @@ export interface Env {
 /** The little of R2 the blob store and the bundles sent in parts use. */
 export interface R2BucketLike {
   put(key: string, value: ArrayBuffer | Uint8Array | ReadableStream, options?: { httpMetadata?: Record<string, string>; onlyIf?: Headers }): Promise<unknown>;
-  get(key: string, options?: { range: { offset: number; length?: number } }): Promise<{ size: number; body: ReadableStream<Uint8Array>; arrayBuffer(): Promise<ArrayBuffer> } | null>;
+  get(key: string, options?: { range: { offset: number; length?: number } }): Promise<{ size: number; httpEtag: string; body: ReadableStream<Uint8Array>; arrayBuffer(): Promise<ArrayBuffer> } | null>;
   head(key: string): Promise<{ size: number } | null>;
   delete(keys: string | string[]): Promise<void>;
   createMultipartUpload(key: string): Promise<R2UploadLike>;

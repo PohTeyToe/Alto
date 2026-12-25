@@ -33,7 +33,7 @@ It shows the file and asks you to type its id and the time. Keep the id it print
 For a few seconds the file is shut: everyone gets "Alto is restoring this file", its schedules wait, and what was connected is cut off. Only one restore runs at a time.
 
 - **The way back,** for 30 days: `node scripts/restore.mjs undo <id>` makes the file what it was just before the restore. What was written after the restore goes.
-- **If it breaks off,** the file is shut, or will be the next time it starts. `node scripts/restore.mjs finish <id>` goes on from there. Never run `finish` twice at once. If the file isn't rewound yet, `node scripts/restore.mjs cancel <id>` gives it up instead, and says so when it is too late. No other restore begins before one of the two.
+- **If it breaks off,** the file is shut, or will be the next time it starts. `node scripts/restore.mjs finish <id>` goes on from there. If the file isn't rewound yet, `node scripts/restore.mjs cancel <id>` gives it up instead, and says so when it is too late. No other restore begins before one of the two.
 - **If it says nothing was changed,** the file is open again as it was. Try again, or another time.
 
 The logs have `restore-started`, `restore-rewound`, `restore-access-back` and `restore-done`. Between the second and the third the file has the old list of who may open it, and answers nobody. If the bucket takes over a second to answer the file as it starts then, or fails (`restore-shut-unread`), the file opens with the old list until the bucket answers, or the restore is done. Both cut off whoever got in, but what they wrote stays: look for it. The restore needs the same bucket, so wait until it answers, and run `finish`. The record, `restores/<id>.json` in `appos-blobs`, stays: `undo` needs it.
@@ -55,7 +55,7 @@ The logs have `restore-started`, `restore-rewound`, `restore-access-back` and `r
 
 With a made-up file and two accounts kept for tests, never a person's, in an app that has text, sharing, attachments and a live connection. About 25 minutes, most of it waiting. It touches that one file only.
 
-Before it, by itself: one restore at a time rests on R2 writing `restores/shut.json` only if it isn't there. With another key, write it 20 times at once with `If-None-Match: *`, and again while it is there: one write in all is stored. Repeat 10 times, and delete the key.
+Before it, by itself: one restore at a time rests on R2 writing `restores/shut.json` only if nobody else has since. With another key, write it 20 times at once with `If-None-Match: *`, then 20 times at once with `If-Match` and the etag it had: one write is stored each time. Repeat 10 times, and delete the key.
 
 1. As the owner: write "one", add attachment A, share the file with the second account as an editor. Wait five minutes. Note the time, with its zone.
 2. Write "two", delete A, add attachment B, remove the second account. Wait five minutes.

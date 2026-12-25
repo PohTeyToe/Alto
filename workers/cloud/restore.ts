@@ -7,14 +7,14 @@
 // A file is one Durable Object (AppRunner). Cloudflare rewinds all of it at once: the app's data (its facet's storage is
 // part of the object's history) and the supervisor's own rows, who may open the file among them. A rewind of those would
 // let back in whoever was removed since, so they are put back as they were just before it. What must outlive the rewind
-// is in the BLOBS bucket: a record per restore, and SHUT, which names the one file being restored. Every file reads SHUT
+// is in the BLOBS bucket: a record per restore, and SHUT, which names the one file being restored, or none. Every file reads SHUT
 // once, as its object starts (AppRunner #shut), beside what a start does anyway. The rewind ends the object, so the one that
 // starts rewound reads it before it answers anybody or hands the app anything, and does neither until its rows are back:
 //
 //   start    SHUT written, if no other restore holds it, and the record
 //   finish   -> platformRewind: today's rows into the record, the rewind set, the object ends
 //            -> platformRestored: today's rows back, the object ends again, and every connection with it
-//            -> the record done, SHUT gone
+//            -> the record done, SHUT names none
 //
 // finish goes on from wherever it broke off. Until it did, the file is shut from its object's next start on, rewound or not;
 // cancel opens one that isn't rewound.
@@ -79,7 +79,15 @@ interface Shut {
 /** What anyone hears who asks for that file. */
 export const RESTORING = "Alto is restoring this file to an earlier version. Try again in a few minutes.";
 
-export const readShut = (bucket: Bucket) => read<Shut>(bucket, SHUT);
+export const readShut = async (bucket: Bucket): Promise<Shut | undefined> => (await atShut(bucket)).shut;
+
+/** SHUT now, and `write`: writes it anew unless anybody else has since. */
+async function atShut(bucket: Bucket): Promise<{ shut?: Shut; write(next: Shut | null): Promise<unknown> }> {
+  const o = await bucket.get(SHUT);
+  const shut = o ? (JSON.parse(new TextDecoder().decode(await o.arrayBuffer())) as Shut | null) : null;
+  const onlyIf = new Headers(o ? { "If-Match": o.httpEtag } : { "If-None-Match": "*" });
+  return { ...(shut ? { shut } : {}), write: (next) => bucket.put(SHUT, new TextEncoder().encode(JSON.stringify(next)), { onlyIf }) };
+}
 
 /** How long one read of SHUT may take before it counts as failed. */
 const READ_MS = 10_000;
@@ -146,8 +154,8 @@ export class RestoreEntry extends WorkerEntrypoint<Env> {
     const id = `${Date.now()}-${crypto.randomUUID().slice(0, 8)}`;
     await writeRecord(bucket, { id, ...what });
     // One at a time, whatever the file: a second would take the rows of a file half restored for today's.
-    const shut: Shut = { id, name: instanceName(what.file.app, what.file) };
-    await bucket.put(SHUT, new TextEncoder().encode(JSON.stringify(shut)), { onlyIf: new Headers({ "If-None-Match": "*" }) });
+    const now = await atShut(bucket);
+    if (!now.shut) await now.write({ id, name: instanceName(what.file.app, what.file) });
     const holds = (await readShut(bucket))?.id;
     if (holds !== id) throw new Error(`Nothing was changed: restore ${holds} isn't finished. Run: node scripts/restore.mjs finish ${holds}`);
     log("restore-started", { id, app: what.file.app, class: what.file.className, at: what.at, by: what.by, ...(what.undoes ? { undoes: what.undoes } : {}) });
@@ -196,7 +204,9 @@ export class RestoreEntry extends WorkerEntrypoint<Env> {
   }
 
   async #open(record: RestoreRecord) {
-    if ((await readShut(this.env.BLOBS))?.id === record.id) await this.env.BLOBS.delete(SHUT);
+    // Another call may open it at the same time, and the next restore begin at once: that one's SHUT stays.
+    const now = await atShut(this.env.BLOBS);
+    if (now.shut?.id === record.id) await now.write(null);
     return record;
   }
 }
