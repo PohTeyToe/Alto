@@ -1205,23 +1205,26 @@ function dbatDeps(request: Request, env: Env, ctx: Ctx, cloud: DbatCloud): DbatD
 
 /** The Mac apps people download, by their folder in the site and in the bucket: Alto, and Agentbase, whose place it takes. */
 const MAC_APPS: Record<string, string> = { desktop: "Alto", agentbase: "Agentbase" };
-/** /<folder>/<name>-mac.zip, a build's own zip, or the manifest that names the newest (each app's src/release.ts). */
-const MAC_FILE = /^\/(desktop|agentbase)\/((Alto|Agentbase)-mac(-[0-9a-f]{16})?\.(?:zip|json))$/;
+/** /<folder>/<name>-mac.zip or .dmg, a build's own of either, or the manifest that names the newest (each app's src/release.ts). */
+const MAC_FILE = /^\/(desktop|agentbase)\/((Alto|Agentbase)-mac(-[0-9a-f]{16})?\.(zip|dmg|json))$/;
 
 /**
- * GET or HEAD of those, for anyone: the Agents page's download, and installed apps' updates. <name>-mac.zip is the newest
- * build's zip, the one <name>-mac.json names; each build's own zip keeps.
+ * GET or HEAD of those, for anyone: the download people get, and installed apps' updates. <name>-mac.zip is the newest
+ * build's zip, the one <name>-mac.json names as `file`, and <name>-mac.dmg its disk image, `dmg.file` there, if it has
+ * one; each build's own keep.
  */
 async function macDownload(request: Request, env: Env, pathname: string): Promise<Response> {
   const notFound = () => Response.json({ error: "not-found" }, { status: 404 });
-  const [, folder, name, app, build] = MAC_FILE.exec(pathname) ?? [];
-  if (!folder || !name || MAC_APPS[folder] !== app || (build && name.endsWith(".json")) || !env.DOWNLOADS) return notFound();
+  const [, folder, name, app, build, kind] = MAC_FILE.exec(pathname) ?? [];
+  if (!folder || !name || MAC_APPS[folder] !== app || (build && kind === "json") || !env.DOWNLOADS) return notFound();
   if (request.method !== "GET" && request.method !== "HEAD") return new Response(null, { status: 405, headers: { Allow: "GET, HEAD" } });
   let file = name;
-  if (name === `${app}-mac.zip`) {
+  if (!build && kind !== "json") {
     const manifest = await env.DOWNLOADS.get(`${folder}/${app}-mac.json`);
-    const named = manifest && (await manifest.json<{ file?: unknown }>()).file;
-    if (typeof named !== "string" || !named.endsWith(".zip") || MAC_FILE.exec(`/${folder}/${named}`)?.[3] !== app) return notFound();
+    const newest = manifest && (await manifest.json<{ file?: unknown; dmg?: { file?: unknown } }>());
+    const named = kind === "zip" ? newest?.file : newest?.dmg?.file;
+    const [, , , of, , as] = (typeof named === "string" && MAC_FILE.exec(`/${folder}/${named}`)) || [];
+    if (typeof named !== "string" || of !== app || as !== kind) return notFound();
     file = named;
   }
   const key = `${folder}/${file}`;
@@ -1229,14 +1232,14 @@ async function macDownload(request: Request, env: Env, pathname: string): Promis
   const object = request.method === "HEAD" ? await env.DOWNLOADS.head(key) : download;
   if (!object) return notFound();
   const headers = new Headers({
-    "Content-Type": object.httpMetadata?.contentType ?? (file.endsWith(".json") ? "application/json" : "application/zip"),
+    "Content-Type": object.httpMetadata?.contentType ?? { json: "application/json", zip: "application/zip", dmg: "application/x-apple-diskimage" }[kind!]!,
     "Content-Length": String(object.size),
     ETag: object.httpEtag,
-    // A build's own zip never changes; the newest one and the manifest do.
-    "Cache-Control": file === name && file.endsWith(".zip") ? "public, max-age=31536000, immutable" : "no-cache",
+    // A build's own never change; the newest ones and the manifest do.
+    "Cache-Control": build ? "public, max-age=31536000, immutable" : "no-cache",
     "X-Content-Type-Options": "nosniff",
   });
-  if (file.endsWith(".zip")) headers.set("Content-Disposition", `attachment; filename="${app}.zip"`);
+  if (kind !== "json") headers.set("Content-Disposition", `attachment; filename="${app}.${kind}"`);
   return new Response(download?.body ?? null, { headers });
 }
 
