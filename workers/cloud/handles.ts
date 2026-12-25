@@ -1,7 +1,9 @@
 // Handles: each person's unique, URL-safe name on this host, the one other people
 // invite them by and the first segment of their files' paths. The id stays what the platform keys
-// everything by; a handle only points at it, and can change, once every RENAME_MS. A handle is never someone else's
-// after: files' addresses, git remotes and apps' DIDs still name it, and go on (worker.ts Directory userOf).
+// everything by; a handle only points at it, and can change, once every RENAME_MS. One that was public on alto.town, or
+// that an app was made under, is never someone else's after: links and apps' DIDs have it. Any other is free again
+// RENAME_MS after it was given up; until someone takes it, files' addresses and git remotes that name it go on (worker.ts
+// Directory userOf).
 //
 // A person's first sign-in claims one from their email's local part ("simon@…" → "simon", then "simon-2", …), which the
 // auth adapter derives (handleFrom).
@@ -37,7 +39,7 @@ export class Directory {
   constructor(private readonly sql: Sql, team = "") {
     this.#team = namesOf(team);
     sql.exec(`CREATE TABLE IF NOT EXISTS handles (handle TEXT PRIMARY KEY, user TEXT NOT NULL UNIQUE, created INTEGER NOT NULL)`);
-    // `until`: RENAME_MS after it was given up; past that it is its person's too.
+    // `until`: past it anyone may take the handle, unless it is in `names`.
     sql.exec(`CREATE TABLE IF NOT EXISTS released (handle TEXT PRIMARY KEY, user TEXT NOT NULL, until INTEGER NOT NULL)`);
     // `confirmed`: when its person made the handle public (confirm), null until then. `app`: when an app was first made
     // under it, whose DID has it for good (nameApp), null when none was.
@@ -110,9 +112,20 @@ export class Directory {
     return this.sql.exec(`SELECT user FROM handles WHERE user > ? ORDER BY user LIMIT ?`, after, limit).toArray().map((r) => r.user as string);
   }
 
-  /** Who changed away from a handle: it stays theirs. */
+  /** Who changed away from a handle: it still leads to them, until someone takes it. */
   #retiredBy(handle: string): string | null {
     return (this.sql.exec(`SELECT user FROM released WHERE handle = ?`, handle).toArray()[0]?.user as string | undefined) ?? null;
+  }
+
+  /** Whether a handle nobody has is kept from `user`: someone else gave it up under RENAME_MS ago, or it was public, or an app was made under it. */
+  #keptFrom(user: string, handle: string, now: number): boolean {
+    return this.sql.exec(`SELECT 1 FROM released WHERE handle = ? AND user <> ? AND (until > ? OR handle IN (SELECT handle FROM names))`, handle, user, now).toArray().length > 0;
+  }
+
+  /** `handle` is `user`'s from now on. */
+  #take(user: string, handle: string, now: number): void {
+    this.sql.exec(`DELETE FROM released WHERE handle = ?`, handle);
+    this.sql.exec(`INSERT INTO handles (handle, user, created) VALUES (?, ?, ?)`, handle, user, now);
   }
 
   handleOf(user: string): string | null {
@@ -162,24 +175,23 @@ export class Directory {
     const base = suggested && HANDLE_RE.test(suggested) && !RESERVED.has(suggested) && !(isKeptBack(suggested) && this.#notTheirs(suggested, user)) ? suggested : "user";
     for (let n = 1; ; n++) {
       const h = n === 1 ? base : `${base.slice(0, 32 - String(n).length - 1).replace(/-$/, "")}-${n}`;
-      if (this.userOf(h) || this.#notTheirs(h, user) || (this.#retiredBy(h) ?? user) !== user) continue;
-      this.sql.exec(`DELETE FROM released WHERE handle = ?`, h);
-      this.sql.exec(`INSERT INTO handles (handle, user, created) VALUES (?, ?, ?)`, h, user, now);
+      if (this.userOf(h) || this.#notTheirs(h, user) || this.#keptFrom(user, h, now)) continue;
+      this.#take(user, h, now);
       return h;
     }
   }
 
   /**
-   * Changes the person's handle, at most once in RENAME_MS. Refused when someone else has it or ever had it, and when it
-   * isn't theirs to take (#notTheirs). The old one stays theirs, to take back too. Someone whose handle is itself kept
-   * back, from before it was, may always change it.
+   * Changes the person's handle, at most once in RENAME_MS. Refused when someone else has it, when it is kept from them
+   * (#keptFrom), and when it isn't theirs to take (#notTheirs). They may take the old one back while nobody has. Someone
+   * whose handle is itself kept back, from before it was, may always change it.
    */
   set(user: string, raw: unknown, now: number): string {
     const h = cleanHandle(raw);
     const holder = this.userOf(h);
     if (holder === user) return h;
     if (this.#notTheirs(h, user)) throw new HandleError(`@${h} is kept back, as it could be taken for a company, for Alto or for its team. Pick another.`, "reserved", 409);
-    if (holder || (this.#retiredBy(h) ?? user) !== user) throw new HandleError(`@${h} is taken.`, "handle-taken", 409);
+    if (holder || this.#keptFrom(user, h, now)) throw new HandleError(`@${h} is taken.`, "handle-taken", 409);
     const old = this.handleOf(user);
     if (old) {
       this.sql.exec(`DELETE FROM renames WHERE at <= ?`, now - RENAME_MS);
@@ -191,9 +203,8 @@ export class Directory {
       this.sql.exec(`INSERT INTO renames (user, at) VALUES (?, ?)`, user, now);
       this.sql.exec(`INSERT OR REPLACE INTO released (handle, user, until) VALUES (?, ?, ?)`, old, user, now + RENAME_MS);
     }
-    this.sql.exec(`DELETE FROM released WHERE handle = ?`, h);
     this.sql.exec(`DELETE FROM handles WHERE user = ?`, user);
-    this.sql.exec(`INSERT INTO handles (handle, user, created) VALUES (?, ?, ?)`, h, user, now);
+    this.#take(user, h, now);
     // A public name leads to the new one, which is public with it.
     if (old && this.holder(old)?.confirmed) this.confirm(user, h, now);
     return h;
