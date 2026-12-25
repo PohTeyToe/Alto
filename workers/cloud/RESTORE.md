@@ -40,7 +40,7 @@ For the worst case: a bug, a deploy or a mistake lost or broke a file's data in 
 
 `restore-started`, `restore-rewound`, `restore-access-back`, `restore-done`. Between the second and the third the file has the old list of who may open it, and answers nobody. If the bucket takes over a second to answer the file as it starts then, or fails (`restore-shut-unread`), the file opens with the old list until the bucket answers or the restore is done. Both cut off whoever got in, but what they wrote stays: look for it. The record, `restores/<id>.json` in `appos-blobs`, stays: `undo` needs it.
 
-**Expect error lines while a restore or undo runs,** for a few seconds and from that file only: "A critical section within this Durable Object awaited a Promise that apparently will never complete", "The LiveWorker restarted; try again.", and answers with 503. They are the file ending itself on purpose, and none of the calls cut off by the first one ran. The same lines at another time, or from another file, are a real error.
+**Expect error lines while a restore or undo runs,** for a few seconds, from that file and from the entry in front of it (AppEntry, which names no file): "A critical section within this Durable Object awaited a Promise that apparently will never complete", "The LiveWorker restarted; try again.", and answers with 503. They are the file ending itself on purpose, and none of the calls cut off by the first one ran. The same lines at another time, or from another file, are a real error.
 
 ## Rehearsed, Dec 24, 2026
 
