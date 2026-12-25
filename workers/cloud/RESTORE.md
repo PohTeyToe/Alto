@@ -4,7 +4,18 @@ For the worst case: a bug, a deploy or a mistake lost or broke a file's data in 
 
 ## What to do
 
-1. **Find the file.** Its link in Alto has the app's DID and its id: `/a/<DID>/cloud-<Class>-<key>`.
+1. **Find the file:** its app's DID and its id (`cloud-<Class>-<key>`). An open file's address has neither. Its owner's file tree has both:
+
+   ```sh
+   umask 077; export CLOUDFLARE_ACCOUNT_ID=5c52327048f352f85fb041947c406ab4
+   cf durable-objects export --worker appos-cloud --class Drive --name <owner's user id> -o drive.sqlite
+   sqlite3 -readonly drive.sqlite "select app, id, name from files where name like '%<part of its name>%'"
+   rm drive.sqlite
+   ```
+
+   The first part of the file's address is its owner's handle. The `handles` table of the object `all` of class `Directory` has the user id for it, and everybody else's too: read that one row and delete the export.
+
+   A link from Share (`/a/<DID>/<id>`) has both as well, with the DID encoded (`did%3A…`), which `run` takes too. Don't turn link access on to get one.
 2. **Find the moment,** just before the damage. Worker logs go back 7 days: search `appos-cloud` for the app's DID and `upgraded`, `actor-trashed` or `runner-error`. If a deploy did it, take the minute before.
 3. **Ask the owner,** and have everyone close the file, or their page may send its newer changes again. **Everything written since that moment goes.**
 4. **Restore,** in an up-to-date Alto checkout with packages installed, signed in to Cloudflare (`npx wrangler login`):
@@ -40,7 +51,7 @@ For the worst case: a bug, a deploy or a mistake lost or broke a file's data in 
 
 `restore-started`, `restore-rewound`, `restore-access-back`, `restore-done`. Between the second and the third the file has the old list of who may open it, and answers nobody. If the bucket takes over a second to answer the file as it starts then, or fails (`restore-shut-unread`), the file opens with the old list until the bucket answers or the restore is done. Both cut off whoever got in, but what they wrote stays: look for it. The record, `restores/<id>.json` in `appos-blobs`, stays: `undo` needs it.
 
-**Expect error lines while a restore or undo runs,** for a few seconds, from that file and from the entry in front of it (AppEntry, which names no file): "A critical section within this Durable Object awaited a Promise that apparently will never complete", "The LiveWorker restarted; try again.", and answers with 503. They are the file ending itself on purpose, and none of the calls cut off by the first one ran. The same lines at another time, or from another file, are a real error.
+**Expect error lines while a restore or undo runs,** for a few seconds, from that file and from the entry in front of it (AppEntry, which names no file): "A critical section within this Durable Object awaited a Promise that apparently will never complete", "The LiveWorker restarted; try again.", and answers with 503. They are the file ending itself on purpose, and none of the calls cut off by the first one ran. At any other time the first one is a real error, of ours or of an app whose own code hangs. The other two also come from ordinary restarts and deploys (`runner-cut`, `facet-restarted`; `runner-reset.ts` says when): look into them only if they go on.
 
 ## Rehearsed, Dec 24, 2026
 

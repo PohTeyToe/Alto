@@ -20,6 +20,12 @@ if (args.length !== { run: 3, undo: 1, finish: 1, cancel: 1 }[what]) {
   console.error("usage: restore.mjs run <app DID> <file id> <time>, or undo|finish|cancel <restore id>");
   process.exit(2);
 }
+// As a link from Share has it: did%3Aweb%3A….
+if (what === "run" && /^did%3A/i.test(args[0])) args[0] = decodeURIComponent(args[0]);
+if (what === "run" && !args[0].startsWith("did:")) {
+  console.error("Give the app's DID, such as did:web:alto-os.com:apps:stickies.");
+  process.exit(2);
+}
 const at = what === "run" ? Date.parse(args[2]) : undefined;
 if (what === "run" && (!/(Z|[+-]\d\d:\d\d)$/.test(args[2]) || Number.isNaN(at))) {
   console.error("Give the time with its zone, such as 2026-12-20T17:30:00Z.");
