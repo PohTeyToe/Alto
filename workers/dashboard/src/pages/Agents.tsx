@@ -64,7 +64,7 @@ import {
   type Switches,
   type Where,
 } from "../lib/agent-sessions";
-import { beginAgain, isOver, lookAtCommands, sendCommand, type Sent } from "../lib/agent-commands";
+import { beginAgain, dropCommand, sayHello, isOver, lookAtCommands, sendCommand, type Sent } from "../lib/agent-commands";
 import { sawOf } from "../lib/agent-said";
 import { deviceCode } from "../lib/device-key";
 import { pin } from "../lib/file-agents";
@@ -1159,8 +1159,8 @@ function Composer({ id }: { id: string }) {
 }
 
 /** What became of a message, for the person. Alto passes the answer on, and could say so of one it kept. */
-const fateOf = ({ answer }: Sent): string =>
-  answer === undefined ? "Sent" : answer.state === "received" ? "Alto says received" : answer.state === "waits" ? "Waits for one before it" : `Not taken: ${answer.why.text}`;
+const fateOf = ({ answer, error }: Sent): string =>
+  answer === undefined ? (error ? `Not sent yet, Alto tries again: ${error}` : "Sent") : answer.state === "received" ? "Alto says received" : answer.state === "waits" ? "Waits for one before it" : answer.why.code === "begin-again" ? "Not taken" : `Not taken: ${answer.why.text}`;
 const LOOK_MS = 3_000;
 
 /**
@@ -1198,14 +1198,20 @@ function SignedComposer({ on, host }: { on: { id: string; host: string }; host: 
     e?.preventDefault();
     if (text.trim()) void say(text.trim()).then((ok) => ok && setText(""));
   };
-  if (code && host.hello?.devices && !host.hello.devices.includes(code.kid))
+  const unlisted = code !== undefined && host.hello?.devices !== undefined && !host.hello.devices.includes(code.kid);
+  useEffect(() => {
+    if (unlisted) void sayHello(id, on.host).catch((e: Error) => setError(e.message));
+  }, [unlisted, id, on.host]);
+  if (unlisted)
     return (
       <div className="mt-3 text-ui">
         <p className="m-0">Add this browser to write to this agent. {whereToAdd(host.hello)}, and type this code:</p>
         <p className="mt-0.5 mb-1 font-mono text-[length:18px] select-text">{code.shown}</p>
+        {error && <p className={agentsError} role="alert">{error}</p>}
       </div>
     );
-  const words = sent.filter((s) => s.own.event === "message").slice(-5);
+  // what was received is in the transcript: only the newest still says so
+  const words = sent.filter((s) => s.own.event === "message").filter((s, i, all) => i === all.length - 1 || s.answer?.state !== "received").slice(-5);
   const newest = [...sent].reverse();
   const lost = newest.find((s) => s.answer?.state === "refused" && s.answer.why.code === "begin-again" && s.answer.value);
   const begun = lost && sent.some((s) => s.own.event === "begin again" && s.at > lost.at);
@@ -1220,7 +1226,7 @@ function SignedComposer({ on, host }: { on: { id: string; host: string }; host: 
               <span className="min-w-0 truncate">{s.own.event === "message" && s.own.text}</span>
               <span className="flex-none text-muted-foreground">{fateOf(s)}</span>
               {s.answer?.state === "refused" && (
-                <button type="button" className={`flex-none ${linkButton}`} onClick={() => void (s.own.event === "message" && say(s.own.text))}>
+                <button type="button" className={`flex-none ${linkButton}`} onClick={() => void (s.own.event === "message" && say(s.own.text).then((ok) => ok && dropCommand(id, s.command).then(look)))}>
                   Send again
                 </button>
               )}

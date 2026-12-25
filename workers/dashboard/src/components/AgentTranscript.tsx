@@ -54,6 +54,17 @@ function traceFold() {
   };
 }
 
+/** What this person signed for the agent, as their computer handed it over (harness-launcher's channel), is theirs, under their device's name there. */
+function saidByPerson(step: Step): Step {
+  for (const e of Object.values(step.extensions ?? {})) {
+    const c = (e as { channel?: { attributes?: Record<string, string>; body?: string } } | undefined)?.channel;
+    const { server, event, trust, signer } = c?.attributes ?? {};
+    if (c?.body && server === "person" && event === "message" && trust === "signed" && signer)
+      return { ...step, source: "user", content: [{ type: "text", text: c.body }], extensions: { ...step.extensions, "com.assistant-ui.message": { via: { label: signer, channel: "harness-launcher" } } } };
+  }
+  return step;
+}
+
 /** The log's transcript tree now: a step the fold didn't change since keeps its node. */
 function treeOf(log: Log): TrajectoryNode | undefined {
   const { fold, nodes } = log;
@@ -67,7 +78,7 @@ function treeOf(log: Log): TrajectoryNode | undefined {
   const context = treeContext(doc);
   const children = fold.steps.map((s, i) => {
     let node = nodes.get(s);
-    if (!node) nodes.set(s, (node = stepToTree(s, i, entry, context)));
+    if (!node) nodes.set(s, (node = stepToTree(saidByPerson(s), i, entry, context)));
     return node;
   });
   return (log.tree = { ...(headerOf(entry) as TrajectoryNode), totals: totalsOf(doc), children });

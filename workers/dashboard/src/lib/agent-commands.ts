@@ -33,6 +33,8 @@ export interface Sent {
   data: unknown;
   signature: unknown;
   answer?: CommandAnswer;
+  /** Why Alto doesn't have it yet. */
+  error?: string;
 }
 /** `last`: the hash of the last one signed; "" before any. */
 type Chain = { n: number; last: string; sent: Sent[] };
@@ -80,11 +82,26 @@ const make = async (at: string, session: string, host: string, { event, ...own }
   return sent;
 };
 
-const post = async (session: string, { command, own, data, signature }: Sent) => {
-  const res = await fetch(`/api/cloud/agents/${session}/commands`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ command, event: own.event, data, signature }) });
-  if (res.ok) return;
-  const no = (await res.json().catch(() => null)) as { message?: string } | null;
-  throw new Error(no?.message ?? `Alto answered ${res.status}. It is sent again by itself.`);
+/** Lets the computer know this browser's key, so that its code can be added there. It asks for nothing. */
+export const sayHello = async (session: string, host: string): Promise<void> => {
+  const key = await deviceKey();
+  const signature = await sign(key, { aud: `https://alto-os.com/agentbase/hosts/${host}`, event: "session.hello", to: { session }, data: {} });
+  // one for each browser: a newer one takes its place
+  await fetch(`/api/cloud/agents/${session}/commands`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ command: `hello-${signature.kid}`, event: "hello", data: {}, signature }) });
+};
+
+/** Hands it to Alto; the one it couldn't, with why. It goes again with the next look. */
+const post = async (session: string, { error: _, ...sent }: Sent): Promise<Sent> => {
+  const { command, own, data, signature } = sent;
+  const res = await fetch(`/api/cloud/agents/${session}/commands`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ command, event: own.event, data, signature }) }).catch(() => undefined);
+  if (res?.ok) return sent;
+  const no = (await res?.json().catch(() => null)) as { message?: string } | null | undefined;
+  return { ...sent, error: no?.message ?? (res ? `Alto answered ${res.status}.` : "Alto can't be reached.") };
+};
+
+const noted = async (at: string, now: readonly Sent[]) => {
+  const chain = await read(at);
+  await write(at, { ...chain, sent: chain.sent.map((s) => now.find((o) => o.command === s.command) ?? s) });
 };
 
 /** Signs a command and sends it. It is kept first: one that couldn't be sent goes again with the next look. */
@@ -92,8 +109,16 @@ export const sendCommand = (session: string, host: string, own: Own): Promise<Se
   locked(session, async (at) => {
     const chain = await read(at);
     const sent = await make(at, session, host, own, chain, chain.n + 1, chain.last);
-    await post(session, sent);
-    return sent;
+    const now = await post(session, sent);
+    if (now.error) await noted(at, [now]);
+    return now;
+  });
+
+/** Sent anew as another: this one is over, and shown no more. */
+export const dropCommand = (session: string, command: string): Promise<void> =>
+  locked(session, async (at) => {
+    const chain = await read(at);
+    await write(at, { ...chain, sent: chain.sent.filter((s) => s.command !== command) });
   });
 
 /** The computer lost its record of this browser: a new beginning, by its value. What wasn't received before is sent anew by the person. */
@@ -118,8 +143,10 @@ export const lookAtCommands = (session: string): Promise<Sent[]> =>
     const known = new Map(commands.map((c) => [c.command, c.answer]));
     const sent = chain.sent.map((s) => (isOver(s) || !known.get(s.command) ? s : { ...s, answer: known.get(s.command)! }));
     await write(at, { ...chain, sent });
-    for (const s of sent) if (!isOver(s) && (!known.has(s.command) || s.answer)) await post(session, s).catch(() => {});
-    return sent;
+    const now: Sent[] = [];
+    for (const s of sent) now.push(!isOver(s) && (!known.has(s.command) || s.answer) ? await post(session, s) : s);
+    await noted(at, now);
+    return now;
   });
 
 /** A file's name as the computer takes it: one line, nothing invisible, 80 characters. */
