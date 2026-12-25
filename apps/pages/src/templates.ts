@@ -2,7 +2,7 @@
 // (clip.ts reads a line as a block, the same way it reads pasted lines). A list's mark alone ("-", "1.", "- [ ]") is an
 // empty row of that list, and an empty line an empty line of text to write on. The first is the guide to the app itself. Picking one fills an empty page, or
 // starts a new page when this one has writing on it (main.tsx).
-import { fromText, type Loose } from "./clip";
+import { fenceKind, fromText, type Loose } from "./clip";
 
 export interface Template {
   name: string;
@@ -19,7 +19,7 @@ export const TEMPLATES: Template[] = [
     about: "Everything Pages does, on one page you can try things out on.",
     text: `Pages is a page of writing per file. This page is the guide: everything the app does, in one place. It is a page like any other, so try things out right here.
 ## Writing
-Click anywhere and type. **Enter** starts a new block: a paragraph, a heading, a row of a list, a quote, a code block or a divider.
+Click anywhere and type. **Enter** starts a new block: a paragraph, a heading, a row of a list, a quote, a code block, a sandbox or a divider.
 - Type \`/\` for commands: a menu of every kind of block, and Templates.
 - Markdown works as you type. At the start of a line, then a space: \`#\` for a heading, \`-\` for a bullet, \`1.\` for a number, \`[ ]\` for a to-do, \`>\` for a quote. Three backticks make a code block and \`---\` a divider.
 - Select some words and a bar appears: **bold**, *italic*, <u>underline</u>, ~~strikethrough~~, \`code\` and [links](https://alto-os.com).
@@ -34,6 +34,20 @@ Click anywhere and type. **Enter** starts a new block: a paragraph, a heading, a
 Code keeps its spacing and its letters.
 const pages = "one per file";
 \`\`\`
+A **sandbox** is a small web page: its HTML is the block's code, and the page shows it right above. It is drawn without its scripts until you press **Run**.
+\`\`\`html sandbox
+<button>Pressed 0 times</button>
+
+<style>
+  body { font: 15px/1.5 system-ui; padding: 8px 16px; }
+</style>
+
+<script>
+  let presses = 0;
+  const button = document.querySelector("button");
+  button.onclick = () => (button.textContent = "Pressed " + ++presses + " times");
+</script>
+\`\`\`
 ---
 ## Highlighting blocks
 Drag from the empty space beside the page to draw a band over several blocks. The same bar comes up for all of them, with Duplicate and Delete. **Backspace** deletes them, **Esc** lets go, and copying takes them whole.
@@ -43,9 +57,10 @@ Drag from the empty space beside the page to draw a band over several blocks. Th
 - **Headings.** The dashes at the right edge are this page's headings. Hover to see their names, and click one to go there.
 - **Undo and redo** take back your own changes, never someone else's.
 ## The bar
-- **The app's icon**, at the far left, lists all your pages. Click one to open it.
+- **The app's icon**, at the far left, opens App info: what Pages is, who it is by, what it may use and where its updates come from.
+- **The sidebar button** beside it lists all your pages, each with a menu of its own. Click one to open it.
 - **The page's name** opens its menu: New page (blank, from a template, or from a Markdown file), Rename, the icon and cover, Duplicate, Copy as Markdown, Download (as Markdown, a web page or plain text), Commands and Delete.
-- **Settings** has text size, full width, spell check and the dark theme, with Clear page and Delete page at the bottom.
+- **Settings** has text size, full width, spell check, the glass look and the dark theme, with Clear page and Delete page at the bottom.
 - **Here** shows who has the page open right now. Click it to see them.
 - **Share** invites people and sets who the page's link lets in.
 ## Templates
@@ -208,16 +223,16 @@ What are we trying to work out?
 
 /**
  * A template's writing as blocks, with no ids yet: a line each, and the lines between two fences of three backticks
- * one block of code.
+ * one block of code, or a sandbox where the first fence says `html sandbox`.
  */
 export function templateBlocks(template: Template): Loose[] {
   const lines = template.text.split("\n");
   const out: Loose[] = [];
   for (let i = 0; i < lines.length; i++) {
     const line = lines[i]!;
-    const close = line === "```" ? lines.indexOf("```", i + 1) : -1;
+    const close = /^```(html sandbox)?$/.test(line) ? lines.indexOf("```", i + 1) : -1;
     if (close > 0) {
-      out.push({ kind: "code", text: lines.slice(i + 1, close).join("\n") });
+      out.push({ kind: fenceKind(line), text: lines.slice(i + 1, close).join("\n") });
       i = close;
     } else if (!line) out.push({ kind: "text", text: "" });
     else out.push(...fromText(/^(-|\d+\.|- \[[ x]\]|>)$/.test(line) ? `${line} ` : line));

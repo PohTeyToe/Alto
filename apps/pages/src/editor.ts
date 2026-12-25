@@ -51,7 +51,7 @@ import {
   type PointType,
   type TextFormatType,
 } from "lexical";
-import { apply, diff, LISTS, MAX, same, type Block, type Edit, type Kind } from "../backend/src/doc";
+import { apply, CODES, diff, LISTS, MAX, same, type Block, type Edit, type Kind } from "../backend/src/doc";
 import { fromText, toHtml, toText, type Loose } from "./clip";
 import { BIT, fromMarkdown, length, linkAt, linkOf, plain, slice, tidy, toMarkdown, type Mark, type Run } from "./inline";
 
@@ -83,15 +83,17 @@ const FORMATS: [Mark, TextFormatType][] = [
 const parsed = new WeakMap<object, Run[]>();
 function runsOf(b: Loose): Run[] {
   let runs = parsed.get(b);
-  if (!runs) parsed.set(b, (runs = b.kind === "divider" ? [] : b.kind === "code" ? tidy([{ text: b.text, marks: 0 }]) : fromMarkdown(b.text)));
+  if (!runs) parsed.set(b, (runs = b.kind === "divider" ? [] : CODES.includes(b.kind) ? tidy([{ text: b.text, marks: 0 }]) : fromMarkdown(b.text)));
   return runs;
 }
 const len = (b: Block) => length(runsOf(b));
 /** Whether a block's text is words that take marks and links: not code, and not a rule. */
-const worded = (b: Block) => b.kind !== "code" && b.kind !== "divider";
+const worded = (b: Block) => !CODES.includes(b.kind) && b.kind !== "divider";
+/** The language Lexical's code node has when it is a sandbox: how the two kinds of code are told apart in its tree. */
+const SANDBOX = "sandbox";
 const loose = (kind: Kind, runs: Run[], more: { checked?: boolean; indent?: number } = {}): Loose => ({
   kind,
-  text: kind === "divider" ? "" : kind === "code" ? plain(runs) : toMarkdown(runs),
+  text: kind === "divider" ? "" : CODES.includes(kind) ? plain(runs) : toMarkdown(runs),
   ...(kind === "todo" && more.checked && { checked: true as const }),
   ...(LISTS.includes(kind) && more.indent ? { indent: Math.min(more.indent, MAX.indent) } : {}),
 });
@@ -180,7 +182,7 @@ function $rows(): { key: NodeKey; block: Loose }[] {
     const key = node.getKey();
     if ($isListNode(node)) list(node, 0);
     else if ($isHorizontalRuleNode(node)) rows.push({ key, block: loose("divider", []) });
-    else if ($isCodeNode(node)) rows.push({ key, block: loose("code", [{ text: node.getTextContent(), marks: 0 }]) });
+    else if ($isCodeNode(node)) rows.push({ key, block: loose(node.getLanguage() === SANDBOX ? "sandbox" : "code", [{ text: node.getTextContent(), marks: 0 }]) });
     else if ($isHeadingNode(node)) rows.push({ key, block: loose(node.getTag() === "h1" ? "h1" : node.getTag() === "h2" ? "h2" : "h3", $runs(node)) });
     else if ($isQuoteNode(node)) rows.push({ key, block: loose("quote", $runs(node)) });
     else if ($isElementNode(node)) rows.push({ key, block: loose("text", $runs(node)) });
@@ -199,7 +201,7 @@ function $nodes<B extends Loose>(blocks: B[], made: (node: LexicalNode, block: B
   for (const b of blocks) {
     if (!LISTS.includes(b.kind)) {
       lists = [];
-      const node = b.kind === "divider" ? $createHorizontalRuleNode() : (b.kind === "code" ? $createCodeNode() : b.kind === "quote" ? $createQuoteNode() : b.kind === "text" ? $createParagraphNode() : $createHeadingNode(b.kind as "h1" | "h2" | "h3")).append(...$inline(runsOf(b)));
+      const node = b.kind === "divider" ? $createHorizontalRuleNode() : (b.kind === "sandbox" ? $createCodeNode(SANDBOX) : b.kind === "code" ? $createCodeNode() : b.kind === "quote" ? $createQuoteNode() : b.kind === "text" ? $createParagraphNode() : $createHeadingNode(b.kind as "h1" | "h2" | "h3")).append(...$inline(runsOf(b)));
       out.push(node);
       made(node, b);
       continue;
@@ -621,9 +623,9 @@ export class Editor {
     const kind = parts.every((p) => p.b.kind === parts[0]!.b.kind) ? parts[0]!.b.kind : undefined;
     if (range.collapsed) {
       const b = parts[0]!.b;
-      return { collapsed: true, marks: b.kind === "code" ? 0 : this.#marks, href: linkAt(runsOf(b), range.from.at)?.href, kind, ids };
+      return { collapsed: true, marks: CODES.includes(b.kind) ? 0 : this.#marks, href: linkAt(runsOf(b), range.from.at)?.href, kind, ids };
     }
-    const runs = parts.flatMap((p) => (p.b.kind === "code" ? [] : slice(runsOf(p.b), p.from, p.to)));
+    const runs = parts.flatMap((p) => (CODES.includes(p.b.kind) ? [] : slice(runsOf(p.b), p.from, p.to)));
     const href = runs[0]?.href;
     return { collapsed: false, marks: runs.length ? runs.reduce((all, run) => all & run.marks, ~0) : 0, href: runs.every((run) => run.href === href) ? href : undefined, kind, ids };
   }
@@ -738,7 +740,7 @@ export class Editor {
   /** The caret at the page's start, or its end. At the end, a page that ends in a rule or code gets a line to type on. */
   focus(end = false) {
     const last = this.blocks.at(-1)!;
-    if (end && this.#editable && (last.kind === "divider" || last.kind === "code")) {
+    if (end && this.#editable && (last.kind === "divider" || CODES.includes(last.kind))) {
       const line = made(this.#opts.id(), "text", []);
       return this.#rebuild([...this.blocks, line], caret(line.id, 0));
     }
@@ -806,7 +808,7 @@ export class Editor {
   #slashed(prev: Block[]) {
     const at = this.#at && samePos(this.#at.anchor, this.#at.focus) ? this.#at.focus : undefined;
     const b = at && this.#block(at.id);
-    const text = b && b.kind !== "code" ? plain(runsOf(b)) : undefined;
+    const text = b && !CODES.includes(b.kind) ? plain(runsOf(b)) : undefined;
     const s = this.slash;
     if (s) {
       const query = at?.id === s.id && text ? text.slice(s.from + 1, at.at) : "";
@@ -825,8 +827,8 @@ export class Editor {
     this.#opts.onSelect();
   }
 
-  /** The "/" and what was typed after it become a block of `kind`: this one if it holds nothing else, else a new one under it. With no kind they are only taken out. */
-  pick(kind?: Kind) {
+  /** The "/" and what was typed after it become a block of `kind`: this one if it holds nothing else, else a new one under it. With no kind they are only taken out. `text`: what the new block starts with, as plain words. */
+  pick(kind?: Kind, text = "") {
     const s = this.slash;
     const i = s ? this.#index(s.id) : -1;
     if (!s || i < 0) return;
@@ -847,12 +849,13 @@ export class Editor {
       blocks.splice(i, 1, ...(length(rest) ? [withRuns(b, rest)] : []), made(id, "divider", []), line);
       return this.#rebuild(blocks, caret(line.id, 0));
     }
+    const first: Run[] = text ? [{ text, marks: 0 }] : [];
     if (!length(rest)) {
-      blocks[i] = made(b.id, kind, [], b);
+      blocks[i] = made(b.id, kind, first, b);
       return this.#rebuild(blocks, caret(b.id, 0));
     }
     blocks[i] = withRuns(b, rest);
-    blocks.splice(i + 1, 0, made(id, kind, [], LISTS.includes(b.kind) ? b : {}));
+    blocks.splice(i + 1, 0, made(id, kind, first, LISTS.includes(b.kind) ? b : {}));
     this.#rebuild(blocks, caret(id, 0));
   }
 
@@ -889,7 +892,7 @@ export class Editor {
     if (!at || !b) return;
     if (key === "tab") {
       // In code it is two spaces, in a list it sets the row in. Anywhere else it is the keyboard's way out of the page.
-      if (b.kind === "code") return take(() => this.#editor.update(() => void $getSelection()?.insertText("  ")));
+      if (CODES.includes(b.kind)) return take(() => this.#editor.update(() => void $getSelection()?.insertText("  ")));
       if (LISTS.includes(b.kind)) return take(() => this.#editor.dispatchCommand(e.shiftKey ? OUTDENT_CONTENT_COMMAND : INDENT_CONTENT_COMMAND, undefined));
       return;
     }

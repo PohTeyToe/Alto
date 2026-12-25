@@ -35,6 +35,8 @@ import {
   PanelLeftOpenIcon,
   PencilEdit02Icon,
   PinIcon,
+  PlayIcon,
+  ReloadIcon,
   QuoteDownIcon,
   Redo02Icon,
   Settings01Icon,
@@ -42,6 +44,8 @@ import {
   SmileIcon,
   SolidLine01Icon,
   SourceCodeIcon,
+  SourceCodeSquareIcon,
+  StopIcon,
   TextBoldIcon,
   TextFontIcon,
   TextIcon,
@@ -59,12 +63,13 @@ import { copyText } from "alto-ui/clipboard";
 import { Avatar, ChoiceField, Confirm, Dialog, Fold, Icon, IconButton, Item, keys, LikeButton, Line, Menu, NumberPop, Panel, Pop, SidebarItem, SidebarSection, Skeleton, SkeletonReveal, Sub, Switch, Tip, Toasts, useBack, useNarrow, Waiting, type AnyIcon, type Toast } from "alto-ui/kit";
 import { BACKGROUNDS, Bg } from "alto-ui/kit/bg";
 import { isDark, setDark, useDark } from "alto-ui/kit/theme";
+import { radioKeys } from "alto-ui/keys";
 import { useCanWrite } from "alto-ui/live";
 import { useMarquee } from "alto-ui/marquee";
 import { useCallback, useEffect, useId, useLayoutEffect, useReducer, useRef, useState, type CSSProperties, type FormEvent, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
 import { createRoot } from "react-dom/client";
 import { StatewireClient, useStatewire, type Statewire } from "statewire";
-import { apply, diff, MAX, readEdit, type Edit, type Kind } from "../backend/src/doc";
+import { apply, CODES, diff, MAX, readEdit, type Block, type Edit, type Kind } from "../backend/src/doc";
 import type { About, Commands, State } from "../backend/src/host";
 import { fromText, toDocument, toPlain, toText } from "./clip";
 import { Editor } from "./editor";
@@ -89,12 +94,27 @@ const KINDS: { kind: Kind; label: string; icon: AnyIcon; find?: string }[] = [
   { kind: "todo", label: "To-do list", icon: CheckListIcon, find: "todo task checkbox" },
   { kind: "quote", label: "Quote", icon: QuoteDownIcon, find: "blockquote" },
   { kind: "code", label: "Code", icon: SourceCodeIcon, find: "pre snippet" },
+  { kind: "sandbox", label: "Sandbox", icon: SourceCodeSquareIcon, find: "html preview live run demo embed" },
   { kind: "divider", label: "Divider", icon: SolidLine01Icon, find: "line rule hr" },
 ];
 /** What the "/" menu offers after the blocks: things the page does. */
 const DOES: { kind: "templates"; label: string; icon: AnyIcon; find: string }[] = [{ kind: "templates", label: "Templates", icon: LayoutTemplateIcon, find: "template start page" }];
 /** A block that holds words can become any of these. */
 const TURNS = KINDS.filter((k) => k.kind !== "divider");
+/** What a sandbox picked from the "/" menu starts with: enough to see what its three parts do. */
+const STARTER = `<h1>Hello</h1>
+<p>Change this, and the preview follows.</p>
+<button>Pressed 0 times</button>
+
+<style>
+  body { font: 15px/1.5 system-ui; padding: 8px 16px; }
+</style>
+
+<script>
+  let presses = 0;
+  const button = document.querySelector("button");
+  button.onclick = () => (button.textContent = \`Pressed \${++presses} times\`);
+</script>`;
 
 const MARKS: { mark: Mark; label: string; icon: AnyIcon; shortcut: string }[] = [
   { mark: "bold", label: "Bold", icon: TextBoldIcon, shortcut: "mod+b" },
@@ -570,7 +590,7 @@ function TemplateLook({ template }: { template: Template }) {
             } else counts.length = b.kind === "bullet" || b.kind === "todo" ? Math.min(counts.length, depth) : 0;
             return (
               <span key={i} className="blk" data-kind={b.kind} data-indent={depth || undefined} data-checked={b.checked ? "" : undefined} data-n={b.kind === "number" ? counts[depth] : undefined}>
-                {plain(fromMarkdown(b.text)) || "\u200b"}
+                {(CODES.includes(b.kind) ? b.text : plain(fromMarkdown(b.text))) || "\u200b"}
               </span>
             );
           })}
@@ -854,6 +874,109 @@ function About({ onCommands, say }: { onCommands: () => void; say: (text: string
   );
 }
 
+/**
+ * A sandbox's head and its preview, which lie over the top of its block. The head has the two tabs, Preview and Code:
+ * one shows at a time, and the block is as high as the one that shows (styles.css, by the block's data-view). The
+ * preview is the block's HTML drawn in a frame. That HTML is code this app doesn't trust (anyone who edits the page
+ * writes it, and so do agents), so it is written into the sandboxed frame inside /frame.html, which says why there are
+ * two. A frame has an origin of its own but not a thread: a script that never ends holds this page up too. So it is
+ * shown with no script, following the code as it is typed, until the person presses Run; then that code runs, and goes
+ * on running as it was until they press Run again or Stop. `caret`: the caret is in the block's code, which shows it.
+ * `place`: tells the block which tab shows now.
+ */
+function Sandbox({ id, code, caret, place }: { id: string; code: string; caret: boolean; place: () => void }) {
+  const dark = useDark();
+  const outer = useRef<HTMLIFrameElement>(null);
+  const [loaded, setLoaded] = useState(false);
+  const [view, setView] = useState<"preview" | "code">("preview");
+  // The caret come into the code shows the code: the keyboard never writes where nothing is seen.
+  useEffect(() => {
+    if (caret) setView("code");
+  }, [caret]);
+  useLayoutEffect(place, [view]);
+  /** The code that is running since Run was pressed; undefined while it is only shown. `runs` counts the presses, so the same code starts again. */
+  const [ran, setRan] = useState<string>();
+  const [runs, setRuns] = useState(0);
+  // Shown, it follows the code a moment after the last key: a frame drawn again at every key flickers.
+  const [shown, setShown] = useState(code);
+  useEffect(() => {
+    const later = setTimeout(() => setShown(code), 300);
+    return () => clearTimeout(later);
+  }, [code]);
+  const html = ran ?? shown;
+  const running = ran !== undefined;
+  useEffect(() => {
+    const page = loaded ? outer.current?.contentDocument : undefined;
+    const inner = page?.querySelector("iframe");
+    if (!page || !inner) return;
+    // Both frames in the page's own light or dark, so the card shows through where the HTML sets no ground.
+    const scheme = dark ? "dark" : "light";
+    page.documentElement.style.colorScheme = scheme;
+    // Never with allow-same-origin: with scripts it would be no sandbox.
+    inner.setAttribute("sandbox", running ? "allow-scripts allow-forms" : "");
+    inner.srcdoc = `<!doctype html><meta charset="utf-8"><meta name="color-scheme" content="${scheme}">${html}`;
+  }, [loaded, html, running, runs, dark]);
+  // What runs is there to be looked at.
+  const run = () => (setRan(code), setRuns(runs + 1), setView("preview"));
+  const scripted = /<script[\s>]/i.test(code);
+  const views = ["preview", "code"] as const;
+  return (
+    <div className="sandbox" data-for={id} data-view={view}>
+      <div className="sandbox-head">
+        {/* The kit's Segments, with words where it has icons. */}
+        <div className="seg" role="radiogroup" aria-label="Sandbox" onKeyDown={(e) => radioKeys(e, (i) => setView(views[i]!))}>
+          {views.map((v) => (
+            <button key={v} type="button" role="radio" tabIndex={v === view ? 0 : -1} aria-checked={v === view} onClick={() => setView(v)}>
+              {v === "preview" ? "Preview" : "Code"}
+            </button>
+          ))}
+        </div>
+        <span className="sandbox-note">{running ? (ran === code ? "Running" : "Edited since it ran") : scripted ? "Scripts are off" : ""}</span>
+        <IconButton icon={running ? ReloadIcon : PlayIcon} label={running ? "Run again" : "Run"} onClick={run} />
+        {running && <IconButton icon={StopIcon} label="Stop" onClick={() => setRan(undefined)} />}
+      </div>
+      {/* It stays, hidden, under the code: what runs goes on running. */}
+      <iframe ref={outer} className="sandbox-frame" title="Sandbox preview" src="/frame.html" onLoad={() => setLoaded(true)} />
+    </div>
+  );
+}
+
+/**
+ * The heads and previews of the page's sandboxes. Each lies over the top of its block, in the room the block's padding
+ * keeps for it (styles.css), so the code under it stays the editor's own text and the frame lasts while the editor
+ * draws its rows again. They are placed from where their blocks are, and tell their blocks which tab shows, again
+ * whenever the page's rows change or its size does. `at`: the block the caret is in.
+ */
+function Sandboxes({ editor, root, blocks, at }: { editor: Editor | undefined; root: { current: HTMLDivElement | null }; blocks: Block[]; at?: string }) {
+  const layer = useRef<HTMLDivElement>(null);
+  const place = () => {
+    const base = layer.current?.getBoundingClientRect();
+    if (!base) return;
+    for (const el of layer.current!.children as HTMLCollectionOf<HTMLElement>) {
+      const row = editor?.el(el.dataset.for!);
+      el.hidden = !row;
+      if (!row) continue;
+      if (row.dataset.view !== el.dataset.view) row.dataset.view = el.dataset.view;
+      const box = row.getBoundingClientRect();
+      Object.assign(el.style, { top: `${box.top - base.top}px`, left: `${box.left - base.left}px`, width: `${box.width}px` });
+    }
+  };
+  useLayoutEffect(place);
+  useEffect(() => {
+    if (!root.current) return;
+    const rows = new MutationObserver(place);
+    rows.observe(root.current, { childList: true, subtree: true, characterData: true });
+    const size = new ResizeObserver(place);
+    size.observe(root.current);
+    return () => (rows.disconnect(), size.disconnect());
+  }, [editor]);
+  return (
+    <div ref={layer} className="sandboxes">
+      {blocks.map((b) => b.kind === "sandbox" && <Sandbox key={b.id} id={b.id} code={b.text} caret={b.id === at} place={place} />)}
+    </div>
+  );
+}
+
 /** Someone who has the page open now: their name and picture where Alto gives them, their color among the others, and whether they are this page's own person. */
 type Person = { id: string; name?: string; image?: string; color: string; write: boolean; me: boolean };
 
@@ -987,7 +1110,7 @@ function Sheet({ file, state, canEdit, people, send, say, onDuplicate, onDelete,
   const found = slash ? [...KINDS, ...DOES].filter((k) => `${k.label} ${k.kind} ${k.find}`.toLowerCase().includes(slash.query.trim().toLowerCase())) : [];
   /** A row of the "/" menu, picked: a block of its kind, or what the page does, with the "/" taken out first. */
   const choose = (k: (typeof found)[number]) => {
-    if (k.kind !== "templates") return held.current?.pick(k.kind);
+    if (k.kind !== "templates") return held.current?.pick(k.kind, k.kind === "sandbox" ? STARTER : "");
     held.current?.pick();
     setTemplates("here");
   };
@@ -1098,8 +1221,8 @@ function Sheet({ file, state, canEdit, people, send, say, onDuplicate, onDelete,
   const whole = !!chosen?.whole;
   const picked = whole ? blocks.filter((b) => chosen!.ids.includes(b.id)) : [];
   const turned = whole ? picked.filter((b) => b.kind !== "divider").map((b) => b.id) : chosen?.ids;
-  const worded = !whole || picked.some((b) => b.kind !== "code" && b.kind !== "divider");
-  const marking = canEdit && !!chosen && !chosen.collapsed && !!box && !slash && !dragging && (whole ? !gripOpen && !band.rect : chosen.kind !== "code" && chosen.kind !== "divider");
+  const worded = !whole || picked.some((b) => !CODES.includes(b.kind) && b.kind !== "divider");
+  const marking = canEdit && !!chosen && !chosen.collapsed && !!box && !slash && !dragging && (whole ? !gripOpen && !band.rect : !(chosen.kind && CODES.includes(chosen.kind)) && chosen.kind !== "divider");
   const linked = canEdit && !!chosen?.collapsed && !!chosen.href && !!live && !slash;
   const kind = KINDS.find((k) => k.kind === chosen?.kind);
 
@@ -1119,7 +1242,8 @@ function Sheet({ file, state, canEdit, people, send, say, onDuplicate, onDelete,
     const el = document.elementFromPoint(page.left + 4, e.clientY)?.closest<HTMLElement>(".blk");
     if (!el?.dataset.id) return setGrip(undefined);
     const style = getComputedStyle(el);
-    const top = el.getBoundingClientRect().top + parseFloat(style.paddingTop) + (parseFloat(style.lineHeight) - 28) / 2;
+    // A sandbox's first line is under its preview: its grip is beside its head, at the top of its card.
+    const top = el.getBoundingClientRect().top + (el.dataset.kind === "sandbox" ? 6 : parseFloat(style.paddingTop) + (parseFloat(style.lineHeight) - 28) / 2);
     if (grip?.id !== el.dataset.id || grip.top !== top) setGrip({ id: el.dataset.id, top, left: page.left - 30 });
   }
 
@@ -1360,6 +1484,7 @@ function Sheet({ file, state, canEdit, people, send, say, onDuplicate, onDelete,
               else if (e.key === "Enter" || (e.key === "ArrowDown" && end)) editor?.focus();
             }}
           />
+          <Sandboxes editor={editor} root={root} blocks={blocks} at={chosen?.collapsed && !chosen.whole ? chosen.ids[0] : undefined} />
           <div ref={root} className="doc" role="textbox" aria-multiline aria-label="Page" aria-readonly={!canEdit} spellCheck={prefs.spell} data-refocus />
           {/* An empty page, in the look of Alto's Home when empty: two ways to start, a template or a file of the person's. */}
           {blank && canEdit && (
@@ -1974,7 +2099,7 @@ function Wait({ shape }: { shape?: Shape }) {
               row.kind === "divider" ? (
                 <hr key={i} className="blk" />
               ) : (
-                <div key={i} className="blk" data-kind={row.kind} data-indent={row.indent}>
+                <div key={i} className="blk" data-kind={row.kind} data-indent={row.indent} data-view={row.kind === "sandbox" ? "preview" : undefined}>
                   {Array.from({ length: row.lines }, (_, line) => (
                     <span key={line} className="wait-line">
                       {(line < row.lines - 1 || row.last > 0) && <Skeleton width={`${line < row.lines - 1 ? 100 : row.last}%`} height="0.7em" />}

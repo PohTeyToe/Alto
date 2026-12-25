@@ -98,8 +98,8 @@ const BLOCK = {
   type: "object",
   properties: {
     id: { type: "string", description: "1 to 64 letters, digits, - or _. Make one up for a new block." },
-    kind: { type: "string", enum: [...KINDS], description: "text is a paragraph; bullet, number and todo are rows of a list; divider is a line across the page." },
-    text: { type: "string", description: `Its words. ${INLINE} A code block's are plain, with its line breaks. A divider has none.` },
+    kind: { type: "string", enum: [...KINDS], description: "text is a paragraph; bullet, number and todo are rows of a list; divider is a line across the page; sandbox is an HTML page shown running over its code." },
+    text: { type: "string", description: `Its words. ${INLINE} A code block's are plain, with its line breaks. A sandbox's are its HTML, plain too, with any style and script elements it needs: it is shown without scripts until a person presses Run. A divider has none.` },
     checked: { type: "boolean", description: "A ticked to-do (kind todo)." },
     indent: { type: "integer", description: `How far in a list's row is set, 0 to ${MAX.indent} (bullet, number, todo).` },
   },

@@ -9,10 +9,14 @@
 //   **bold**   *italic*   <u>underline</u>   ~~struck~~   `code`   [words](https://example.com)
 //
 // A backslash before one of \ * ~ ` [ ] < writes it plainly, and a line break inside a block is "\n". A code block's
-// words are plain: nothing in them is a mark.
+// words are plain: nothing in them is a mark. So are a sandbox's, which are an HTML page: the page shows it over its
+// code, with its scripts running once a person presses Run.
 
-export const KINDS = ["text", "h1", "h2", "h3", "bullet", "number", "todo", "quote", "code", "divider"] as const;
+export const KINDS = ["text", "h1", "h2", "h3", "bullet", "number", "todo", "quote", "code", "sandbox", "divider"] as const;
 export type Kind = (typeof KINDS)[number];
+
+/** The kinds whose text is code, kept as it is typed: no marks, no links. */
+export const CODES: readonly Kind[] = ["code", "sandbox"];
 
 /** The kinds that are rows of a list: they can be set in, under the row above. */
 export const LISTS: readonly Kind[] = ["bullet", "number", "todo"];
@@ -20,7 +24,7 @@ export const LISTS: readonly Kind[] = ["bullet", "number", "todo"];
 export type Block = {
   id: string;
   kind: Kind;
-  /** Its words, as inline Markdown; a code block's are plain. A divider's is "". */
+  /** Its words, as inline Markdown; a code block's and a sandbox's are plain. A divider's is "". */
   text: string;
   /** A ticked to-do. */
   checked?: true;
