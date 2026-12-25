@@ -1119,11 +1119,28 @@ function AgentChannel({ s, onChange }: { s: AgentSessionView; onChange: (aliases
   );
 }
 
+/**
+ * What the person writes to a session's agent, kept in this browser until it is sent. While their sign-in can't be read,
+ * they are still who they were. `readOnly`: nobody is known yet, or any more, so nothing typed could be kept. `sent`:
+ * those words went; what was typed since stays.
+ */
+function useWords(session: string) {
+  const account = useAccount();
+  const [known, setKnown] = useState<string>();
+  const person = account.status === "signed-in" ? account.user.id : account.status === "signed-out" ? undefined : known;
+  if (person !== known) setKnown(person);
+  const key = draftKey(person, session);
+  const [text, setText] = useKept(key, "");
+  const sent = (words: string) => {
+    if (key) forgetKept(key, words);
+    setText((was) => (was === words ? "" : was));
+  };
+  return { text, setText, sent, readOnly: key === undefined };
+}
+
 /** Words to a host session's agent: they reach it through its channel (session.message), as it works or once it is idle. */
 function Composer({ id }: { id: string }) {
-  const account = useAccount();
-  const draft = draftKey(account.status === "signed-in" ? account.user.id : undefined, id);
-  const [text, setText] = useKept(draft, "");
+  const { text, setText, sent: wordsSent, readOnly } = useWords(id);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string>();
   const send = async (e?: FormEvent) => {
@@ -1133,8 +1150,7 @@ function Composer({ id }: { id: string }) {
     setError(undefined);
     try {
       await sendMessage(id, text);
-      (draft && forgetKept(draft));
-      setText("");
+      wordsSent(text);
     } catch (err) {
       setError((err as Error).message);
     }
@@ -1146,6 +1162,7 @@ function Composer({ id }: { id: string }) {
         aria-label="Message to the agent"
         placeholder="Message the agent"
         value={text}
+        readOnly={readOnly}
         rows={2}
         onChange={(e) => setText(e.target.value)}
         onKeyDown={(e) => {
@@ -1225,9 +1242,7 @@ const HELLO_MS = 5 * 60_000;
  */
 function SignedComposer({ on, host }: { on: { id: string; host: string }; host: AgentbaseHostView }) {
   const { id } = on;
-  const account = useAccount();
-  const draft = draftKey(account.status === "signed-in" ? account.user.id : undefined, id);
-  const [text, setText] = useKept(draft, "");
+  const { text, setText, sent: wordsSent, readOnly } = useWords(id);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string>();
   const [sent, setSent] = useState<Sent[]>([]);
@@ -1257,7 +1272,7 @@ function SignedComposer({ on, host }: { on: { id: string; host: string }; host: 
   const say = async (words: string) => run(async () => sendCommand(id, on.host, { event: "message", text: words, ...(await sawOf(id)) }));
   const send = (e?: FormEvent) => {
     e?.preventDefault();
-    if (text.trim() && canSend) void say(text.trim()).then((ok) => ok && ((draft && forgetKept(draft)), setText("")));
+    if (text.trim() && canSend) void say(text.trim()).then((ok) => ok && wordsSent(text));
   };
   useEffect(() => {
     if (!unlisted) return;
@@ -1318,6 +1333,7 @@ function SignedComposer({ on, host }: { on: { id: string; host: string }; host: 
         aria-label="Message to the agent"
         placeholder="Message the agent"
         value={text}
+        readOnly={readOnly}
         rows={2}
         onChange={(e) => setText(e.target.value)}
         onKeyDown={(e) => {

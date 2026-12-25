@@ -245,11 +245,30 @@ export function signOut() {
   const pushEnded = import("./push").then((m) => m.endPushForSignOut()).catch(() => {});
   // What the account alone has on Home goes with it (home-sync.ts).
   const left = import("./home-sync").then((m) => m.leaveHome()).catch(() => {});
-  // And what was written to agents (agent-commands.ts).
-  const words = import("./agent-commands").then((m) => m.forgetWords()).catch(() => {});
+  // And what was written to agents.
+  try {
+    localStorage.setItem(LEFT, "1");
+  } catch {
+    // Storage off: then there are no drafts either.
+  }
+  const words = forgetLeft().catch(() => {});
   void Promise.race([Promise.all([pushEnded, left, words]), new Promise((r) => setTimeout(r, SIGN_OUT_PUSH_MS))]).then(() => form.submit());
 }
 const SIGN_OUT_PUSH_MS = 1_500;
+/** A sign-out that hasn't forgotten yet what the person left here: it may be cut off, by a request that holds a lock (agent-commands.ts). */
+const LEFT = "alto-signed-out";
+const forgetLeft = async () => {
+  await (await import("./agent-commands")).forgetWords();
+  localStorage.removeItem(LEFT);
+};
+/** As a page starts: does the rest of a sign-out that was cut off. A sign-in that only ended leaves no mark. */
+export const finishSignOut = (): void => {
+  try {
+    if (localStorage.getItem(LEFT)) void forgetLeft().catch(() => {});
+  } catch {
+    // Storage off: nothing is left.
+  }
+};
 
 // --- Bundles
 
