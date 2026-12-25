@@ -59,7 +59,7 @@ On Dec 24, 2026, as `alto-restore-rehearsal`: this Worker's code with its own Du
 - **The gap**, from `restore-rewound` to `restore-access-back`: 50, 71 and 67 ms. The file was shut for about 2 seconds in all.
 - **The second person never got in**, by request or WebSocket, also with the restore broken off for 20 seconds with the old list in the file.
 - **The owner's WebSocket** was cut, and opened again as the restore was done.
-- **At the moment of the rewind**, requests already waiting at the file fail once with an error that isn't "Alto is restoring this file".
+- **At the moment of the rewind**, requests already waiting at the file failed once with Cloudflare's "A critical section within this Durable Object awaited a Promise that apparently will never complete". That is the object ending itself on purpose, and nothing hangs: it answered again 0.8 seconds later. None of such a call ran, so it can be made again.
 - **A CLI's device sign-in**, approved before, heard `authorization_pending` and got its tokens right after.
 - A second restore was refused, naming the first. So were a time before the file was made, and a file deleted for good.
 - **R2's conditional writes**: of 20 at once, one was stored, 10 times out of 10, with `If-None-Match: *` and with `If-Match`; one with an old etag never.

@@ -36,7 +36,7 @@ declare module "cloudflare:workers" {
     storage: DurableObjectStorage;
     exports: any;
     /** Resets this object: its calls end with `reason`, and the next one makes it anew. */
-    abort(reason?: unknown): void;
+    abort(reason?: unknown): never;
     facets: {
       get(name: string, startup: () => Promise<{ class: unknown; id?: unknown }> | { class: unknown; id?: unknown }): FacetStub;
       abort(name: string, reason: unknown): void;
@@ -49,7 +49,6 @@ declare module "cloudflare:workers" {
     getWebSocketAutoResponseTimestamp(ws: WebSocket): Date | null;
     waitUntil(p: Promise<unknown>): void;
     blockConcurrencyWhile<T>(fn: () => Promise<T>): Promise<T>;
-    abort(reason?: string): never;
   }
   export class DurableObject<Env = unknown> {
     ctx: DurableObjectState;
