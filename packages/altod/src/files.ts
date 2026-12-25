@@ -459,7 +459,7 @@ function openFile(o: FilesOptions) {
       await schedules.arm();
       o.unarmed.delete(id);
     }
-    const platform = boxPlatform({
+    const offered = {
       profiles: () => people,
       // As the cloud's platformMembers: members and roles leave the owner out, and this host has nobody else.
       members: () => ({ owner: owner.id, members: [], roles: {} }),
@@ -471,7 +471,21 @@ function openFile(o: FilesOptions) {
       blobList: (options?: { after?: unknown; limit?: unknown }) => blobs.list(options),
       schedule: (at: unknown, data: unknown, options?: unknown) => schedules.schedule(at, data, options),
       cancelSchedule: (schedule: unknown) => schedules.cancel(schedule),
-    });
+    };
+    /** A call of `offered` as the box makes it: a file error stays in the log, as the app may pass on what a call says. */
+    const pathless = ([name, call]: [string, (...args: never[]) => unknown]) => [
+      name,
+      async (...args: never[]) => {
+        try {
+          return await call(...args);
+        } catch (e) {
+          if (!(e instanceof Error) || !("path" in e)) throw e;
+          o.onAppLog?.(id, `${name} failed: ${e.message}`);
+          throw new Error("altod couldn't read or write this file's data, and altod's log says why.");
+        }
+      },
+    ];
+    const platform = boxPlatform(Object.fromEntries(Object.entries(offered).map(pathless)));
     /** Who a call is for: the owner, or a viewer when the call says it is one at most (a file shown inside another app). */
     const callerOf = (request: Request) => ({ user: owner.id, roles: [roleCapOf(request) ?? "owner"] });
 
