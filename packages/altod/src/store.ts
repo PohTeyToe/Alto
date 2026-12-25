@@ -1,7 +1,8 @@
 // altod's own records, in one SQLite file beside (never inside) the boxes' folders: who owns this host, the shells
 // signed in to it, the builds it keeps, and each LiveWorker file.
 import { randomUUID } from "node:crypto";
-import { closeSync, existsSync, lstatSync, openSync, readFileSync, readSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { constants as fsConstants, closeSync, existsSync, fstatSync, lstatSync, openSync, readFileSync, readSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { open } from "node:fs/promises";
 import { constants } from "node:os";
 import { basename, dirname, join } from "node:path";
 import { pathToFileURL } from "node:url";
@@ -112,11 +113,13 @@ export const MIN_PAGE_BYTES = 512;
 
 /**
  * The start of a database's header, read without SQLite; undefined for a file too short to have one. Never of one this
- * process has open in SQLite: closing the file here would drop the locks SQLite holds on it.
+ * process has open in SQLite: closing the file here would drop the locks SQLite holds on it. An app may have put
+ * something else in its database's place; opening a pipe would wait for ever.
  */
 export function headerOf(path: string): Buffer | undefined {
-  const fd = openSync(path, "r");
+  const fd = openSync(path, fsConstants.O_RDONLY | fsConstants.O_NONBLOCK);
   try {
+    if (!fstatSync(fd).isFile()) return;
     const header = Buffer.alloc(28);
     if (readSync(fd, header, 0, header.length, 0) === header.length) return header;
   } finally {
@@ -134,52 +137,120 @@ function pageSizeOf(path: string): number | undefined {
  * Whether the database at `path` ends partway through a page that is lost: it reads as zeroes, not as an error. SQLite
  * has two ways to bring such a page back. It rolls a -journal back at the first read, so look again after one. A -wal
  * keeps the page until it is checkpointed. Look before SQLite opens the file: closing checkpoints too, which would fill
- * lost pages with zeroes up to a whole one, and nothing would tell the damage any more.
+ * lost pages with zeroes up to a whole one, and nothing would tell the damage any more. Only for altod's own databases:
+ * it reads the -wal whole, at once. A box's app writes its own: boxEndsShort.
  */
-export function endsShort(path: string, pageSize = pageSizeOf(path)): boolean {
-  if (!pageSize) return false;
-  const { size } = statSync(path);
-  return size % pageSize !== 0 && !walHolds(`${path}-wal`, Math.floor(size / pageSize) + 1, pageSize);
+function endsShort(path: string, pageSize = pageSizeOf(path)): boolean {
+  const first = pageSize && shortPage(path, pageSize);
+  if (!first) return false;
+  const wal = existsSync(`${path}-wal`) ? readFileSync(`${path}-wal`) : Buffer.alloc(0);
+  const pages = walPages(pageSize!, wal.subarray(0, WAL_HEADER));
+  pages?.add(wal.subarray(WAL_HEADER));
+  return !pages?.holdFrom(first);
 }
 
 /**
- * Whether the commits in a -wal hold each of the database's pages from `first` on, read as SQLite recovers it
- * (https://sqlite.org/walformat.html): its frames, up to the last commit before one that isn't whole.
+ * endsShort for a box's database. Its app can write anything there, so altod reads the -wal in pieces, lets its other
+ * work go on between them, and throws WalTooBig past `most` bytes. Its size alone says little: SQLite writes a -wal over
+ * from its start and leaves the rest.
  */
-function walHolds(path: string, first: number, pageSize: number): boolean {
-  const wal = existsSync(path) ? readFileSync(path) : Buffer.alloc(0);
-  if (wal.length < 32 || wal.readUInt32BE(8) !== pageSize) return false;
+export async function boxEndsShort(path: string, most: number): Promise<boolean> {
+  const pageSize = pageSizeOf(path);
+  // 512 to 65536, a power of two; anything else is no database.
+  if (!pageSize || pageSize < MIN_PAGE_BYTES || pageSize & (pageSize - 1)) return true;
+  const first = shortPage(path, pageSize);
+  if (!first) return false;
+  // Neither a link out of the box's folder nor a pipe that never answers.
+  const wal = await open(`${path}-wal`, fsConstants.O_RDONLY | fsConstants.O_NOFOLLOW | fsConstants.O_NONBLOCK).catch((e: NodeJS.ErrnoException) => {
+    // None, a link, a socket. Any other error says nothing about the database.
+    if (["ENOENT", "ELOOP", "ENXIO"].includes(e.code ?? "")) return undefined;
+    throw e;
+  });
+  if (!wal) return true;
+  try {
+    const stat = await wal.stat();
+    if (!stat.isFile()) return true;
+    const header = Buffer.alloc(WAL_HEADER);
+    await wal.read(header, 0, WAL_HEADER, 0);
+    const pages = walPages(pageSize, header);
+    const piece = Buffer.alloc(Math.ceil(WAL_PIECE / (WAL_FRAME + pageSize)) * (WAL_FRAME + pageSize));
+    for (let at = WAL_HEADER; pages && at < stat.size; at += piece.length) {
+      if (at > most) throw new WalTooBig();
+      const { bytesRead } = await wal.read(piece, 0, piece.length, at);
+      if (!pages.add(piece.subarray(0, bytesRead))) break;
+    }
+    return !pages?.holdFrom(first);
+  } finally {
+    await wal.close();
+  }
+}
+
+/** A box's -wal is bigger than altod reads. */
+export class WalTooBig extends Error {}
+
+/** The page a database ends partway through, counted from 1; undefined when it ends with a whole one. */
+function shortPage(path: string, pageSize: number): number | undefined {
+  const { size } = statSync(path);
+  return size % pageSize ? Math.floor(size / pageSize) + 1 : undefined;
+}
+
+const WAL_HEADER = 32;
+/** What comes before each page in a -wal. */
+const WAL_FRAME = 24;
+/** How much of a box's -wal altod checks in one go: a few milliseconds' work. */
+const WAL_PIECE = 1024 * 1024;
+
+/**
+ * The pages a -wal's commits hold, read as SQLite recovers it (https://sqlite.org/walformat.html): its frames, up to
+ * the last commit before one that isn't whole. undefined for a header that isn't one of a database with this page size.
+ */
+function walPages(pageSize: number, header: Buffer) {
+  if (header.length < WAL_HEADER || header.readUInt32BE(8) !== pageSize) return;
   // The last bit of its first number says how the numbers its checksums add up are stored.
-  const read = (wal.readUInt32BE(0) & 1 ? wal.readUInt32BE : wal.readUInt32LE).bind(wal);
+  const bigEndian = header.readUInt32BE(0) & 1;
   let [a, b] = [0, 0];
-  const add = (from: number, to: number) => {
-    for (let i = from; i < to; i += 8) {
-      a = (a + read(i) + b) >>> 0;
-      b = (b + read(i + 4) + a) >>> 0;
+  const sum = (from: Buffer) => {
+    for (let i = 0; i < from.length; i += 8) {
+      a = (a + (bigEndian ? from.readUInt32BE(i) : from.readUInt32LE(i)) + b) >>> 0;
+      b = (b + (bigEndian ? from.readUInt32BE(i + 4) : from.readUInt32LE(i + 4)) + a) >>> 0;
     }
   };
-  const holds = (at: number) => wal.readUInt32BE(at) === a && wal.readUInt32BE(at + 4) === b;
-  add(0, 24);
-  if (!holds(24)) return false;
-  const pages = new Set<number>();
-  let uncommitted: number[] = [];
+  const holds = (from: Buffer, at: number) => from.readUInt32BE(at) === a && from.readUInt32BE(at + 4) === b;
+  sum(header.subarray(0, 24));
+  if (!holds(header, 24)) return;
+  const salts = header.subarray(16, 24);
+  /** Each page's first frame, counted from 1. */
+  const pages = new Map<number, number>();
+  let frames = 0;
+  let committed = 0;
   let last = 0;
-  for (let at = 32; at + 24 + pageSize <= wal.length; at += 24 + pageSize) {
-    add(at, at + 8);
-    add(at + 24, at + 24 + pageSize);
-    // The -wal is written over from its start: a frame with other salts is from before.
-    if (!wal.subarray(at + 8, at + 16).equals(wal.subarray(16, 24)) || !holds(at + 16)) break;
-    uncommitted.push(wal.readUInt32BE(at));
-    // A commit's last frame says how many pages the database has with it.
-    const total = wal.readUInt32BE(at + 4);
-    if (!total) continue;
-    last = total;
-    for (const page of uncommitted) pages.add(page);
-    uncommitted = [];
-  }
-  // SQLite never writes the page at 1 GiB, where its locks are.
-  for (let page = first; page <= last; page++) if (!pages.has(page) && page !== 2 ** 30 / pageSize + 1) return false;
-  return last > 0;
+  return {
+    /** Takes the next frames; false once one isn't whole, as nothing after it counts. */
+    add(piece: Buffer): boolean {
+      const size = WAL_FRAME + pageSize;
+      for (let at = 0; at < piece.length; at += size) {
+        const frame = piece.subarray(at, at + size);
+        // The -wal is written over from its start: a frame with other salts is from before.
+        if (frame.length < size || !frame.subarray(8, 16).equals(salts)) return false;
+        sum(frame.subarray(0, 8));
+        sum(frame.subarray(WAL_FRAME));
+        if (!holds(frame, 16)) return false;
+        frames += 1;
+        const page = frame.readUInt32BE(0);
+        if (!pages.has(page)) pages.set(page, frames);
+        // A commit's last frame says how many pages the database has with it.
+        const total = frame.readUInt32BE(4);
+        if (total) [last, committed] = [total, frames];
+      }
+      return true;
+    },
+    /** Whether they hold each of the database's pages from `first` on. */
+    holdFrom(first: number): boolean {
+      // SQLite never writes the page at 1 GiB, where its locks are.
+      for (let page = first; page <= last; page++) if (!(pages.get(page)! <= committed) && page !== 2 ** 30 / pageSize + 1) return false;
+      return last > 0;
+    },
+  };
 }
 
 /**
@@ -190,8 +261,8 @@ export const rollsBack = (path: string): boolean => existsSync(`${path}-journal`
 
 /** Refuses a database that ends short (endsShort). `db`: it is open there, and its first read rolls a -journal back. */
 export function checkPages(path: string, db?: DatabaseSync): void {
-  const open = db?.prepare("SELECT page_size FROM pragma_page_size, pragma_schema_version").get();
-  if (endsShort(path, open?.page_size as number | undefined))
+  const opened = db?.prepare("SELECT page_size FROM pragma_page_size, pragma_schema_version").get();
+  if (endsShort(path, opened?.page_size as number | undefined))
     throw new Error(
       `${JSON.stringify(path)} ends partway through a page. Stop altod and restore from a backup (README, "Attachment storage and backups").`,
     );

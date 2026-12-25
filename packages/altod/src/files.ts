@@ -20,8 +20,9 @@ import { boxOutbound, type Lookup } from "./egress.ts";
 import { BOX_PLATFORM, Blobs, FILE_STORAGE_BYTES, NoMethodError, Schedules, boxModules, boxPlatform, boxedLiveWorker, fileBlobObjects, releaseLess, releaseOf, type BoxedLiveWorker, type Deployed, type ScheduleRuntime } from "./kit.ts";
 import {
   MIN_PAGE_BYTES,
+  WalTooBig,
+  boxEndsShort,
   checkPages,
-  endsShort,
   headerOf,
   noRoomToOpen,
   rollsBack,
@@ -96,14 +97,18 @@ const BOX_DATABASE = "liveworker.sqlite";
 /** The most a file's own SQLite may hold, in MB, unless the owner says otherwise (--storage-mb): the cloud's. */
 export const DEFAULT_STORAGE_MB = FILE_STORAGE_BYTES / 1024 / 1024;
 
-/** Only the box opens the app's database with SQLite. The host reads its bytes. */
-function checkBoxPages(path: string) {
-  if (!headerOf(path)?.readUInt16BE(16) || endsShort(path))
-    throw new FileError(
-      "box-start-failed",
-      `${BOX_DATABASE} ends partway through a page. Stop altod and restore the file's folders from a backup.`,
-      503,
-    );
+/**
+ * Only the box opens the app's database with SQLite. The host reads its bytes, and of what the app may have put beside
+ * it no more than one commit that rewrites the whole database needs: its pages, and a few bytes for each. `room`: the
+ * most it may hold.
+ */
+async function checkBoxPages(path: string, room: number) {
+  const refused = (why: string) => new FileError("box-start-failed", `${BOX_DATABASE} ends partway through a page${why}`, 503);
+  const short = await boxEndsShort(path, room * 1.1).catch((e: unknown) => {
+    if (!(e instanceof WalTooBig)) throw e;
+    throw refused(`, and its -wal is too big to check for the rest. Start altod with a higher --storage-mb, or stop it and restore the file's folders from a backup.`);
+  });
+  if (short) throw refused(". Stop altod and restore the file's folders from a backup.");
 }
 
 /**
@@ -512,11 +517,12 @@ function openFile(o: FilesOptions) {
       const code = await readFile(codePath(o.dataDir, row.build), "utf8");
       // A rollback journal can repair a short last page. The box opens SQLite before it accepts its first call.
       const recovering = row.ran && rollsBack(boxDb);
-      if (row.ran && !recovering) checkBoxPages(boxDb);
       // An update may copy the whole file and more: refused, it would end half done and keep every call out, deletes included.
       const updating = !!row.ran && row.ran !== row.build;
+      const room = updating ? updateRoom(row.build) : o.storageBytes;
+      if (row.ran && !recovering) await checkBoxPages(boxDb, room);
       const box = await createSandbox({
-        ...boxModules(code, row.className, { dropsKeys: true, storageBytes: updating ? updateRoom(row.build) : o.storageBytes }),
+        ...boxModules(code, row.className, { dropsKeys: true, storageBytes: room }),
         files: boxDir(o.dataDir, id),
         bindings: { [BOX_PLATFORM]: platform },
         outbound: boxOutbound(record.network, o.lookup),
@@ -524,7 +530,7 @@ function openFile(o: FilesOptions) {
         onLog: (line) => o.onAppLog?.(id, line),
       });
       try {
-        if (recovering) checkBoxPages(boxDb);
+        if (recovering) await checkBoxPages(boxDb, room);
         const origins = [...originsOf(row.did)];
         // A box that ended on its own (a crash, a limit) says so with a SandboxError other than its handler's.
         const send = (r: Request) =>
