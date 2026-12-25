@@ -1109,8 +1109,9 @@ export class AppRunner extends DurableObject<Env> {
     return true;
   }
 
-  /** Whether the file may hold a sign-in: its build declares it, or one was made here by a build that did ("signed-in"). */
-  platformSignsIn(): boolean {
+  /** Whether the file may hold a sign-in: its build declares it, or one was made here by a build that did ("signed-in"). Null when the file is gone: nobody knows any more. */
+  platformSignsIn(): boolean | null {
+    if (!this.#meta()) return null;
     const running = this.#running();
     return !!running && (declares(running.apis, "sign-in") || this.#kv.get("signed-in") === true);
   }

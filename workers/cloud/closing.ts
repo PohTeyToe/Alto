@@ -27,13 +27,13 @@ export interface Closing {
   /** Each sign-in's place whose provider didn't say it ended it, with why: they remove Alto there themselves. */
   notEnded: Record<string, string>;
 }
-/** Why a sign-in may not have ended, from before it is tried until its answer is here: a run that stops between leaves this. */
+/** What is said of a place whose ending was tried and not answered: a run that stops between leaves it null. */
 const NOT_KNOWN = "the run stopped meanwhile, so nobody knows";
 
 export class Closings {
   constructor(private readonly sql: Sql) {
     sql.exec(`CREATE TABLE IF NOT EXISTS closings (user TEXT PRIMARY KEY, asked INTEGER NOT NULL, locked INTEGER, done INTEGER, by TEXT, pass TEXT, skipped TEXT)`);
-    // Added after the table: place to why, and "" for one that ended, until the account is done.
+    // Added after the table: place to why, "" for one that ended, until the account is done, and null while it isn't known.
     if (!sql.exec(`SELECT 1 FROM pragma_table_info('closings') WHERE name = 'endings'`).toArray().length) sql.exec(`ALTER TABLE closings ADD COLUMN endings TEXT`);
   }
   of(user: string): Closing | null {
@@ -66,18 +66,20 @@ export class Closings {
     if (!row) throw new Error("This account isn't being deleted.");
     const all = endingsOf(row);
     if (why === undefined && Object.hasOwn(all, place)) return;
-    this.sql.exec(`UPDATE closings SET endings = ? WHERE user = ?`, JSON.stringify({ ...all, [place]: why ?? NOT_KNOWN }), user);
+    this.sql.exec(`UPDATE closings SET endings = ? WHERE user = ?`, JSON.stringify({ ...all, [place]: why ?? null }), user);
   }
-  /** Whether anything is written down of the sign-ins at `place`. */
-  knows(user: string, place: string): boolean {
-    return Object.hasOwn(endingsOf(this.sql.exec(`SELECT endings FROM closings WHERE user = ?`, user).toArray()[0] ?? {}), place);
+  /** What is written down of the sign-ins at `place`: null when a try's answer never came, undefined when there was none. */
+  endingOf(user: string, place: string): string | null | undefined {
+    const all = endingsOf(this.sql.exec(`SELECT endings FROM closings WHERE user = ?`, user).toArray()[0] ?? {});
+    return Object.hasOwn(all, place) ? all[place] : undefined;
   }
   /** The person was told where to remove Alto themselves: the list goes. False when the account isn't deleted yet: a run may still add to it. */
   told(user: string): boolean {
     return this.sql.exec(`UPDATE closings SET endings = NULL WHERE user = ? AND done IS NOT NULL RETURNING user`, user).toArray().length > 0;
   }
   finish(user: string, by: string, skipped: string[], now: number): void {
-    const left = this.of(user)?.notEnded ?? {};
+    const row = this.sql.exec(`SELECT endings FROM closings WHERE user = ?`, user).toArray()[0] ?? {};
+    const left = Object.fromEntries(Object.entries(endingsOf(row)).filter(([, why]) => why !== ""));
     this.sql.exec(`UPDATE closings SET done = ?, by = ?, pass = NULL, skipped = ?, endings = ? WHERE user = ? AND done IS NULL`, now, by, JSON.stringify(skipped), JSON.stringify(left), user);
   }
   /** Lets a deleted account in again, empty. False when it isn't deleted. */
@@ -94,7 +96,7 @@ export class Closings {
   }
 }
 
-const endingsOf = (r: Record<string, unknown>): Record<string, string> => (r.endings ? JSON.parse(r.endings as string) : {});
+const endingsOf = (r: Record<string, unknown>): Record<string, string | null> => (r.endings ? JSON.parse(r.endings as string) : {});
 const read = (r: Record<string, unknown>): Closing => ({
   user: r.user as string,
   asked: r.asked as number,
@@ -103,7 +105,7 @@ const read = (r: Record<string, unknown>): Closing => ({
   by: r.by as string | null,
   pass: r.pass ? JSON.parse(r.pass as string) : {},
   skipped: r.skipped ? JSON.parse(r.skipped as string) : [],
-  notEnded: Object.fromEntries(Object.entries(endingsOf(r)).filter(([, why]) => why)),
+  notEnded: Object.fromEntries(Object.entries(endingsOf(r)).filter(([, why]) => why !== "").map(([place, why]) => [place, why ?? NOT_KNOWN])),
 });
 
 /** Why deleting may not start now, or undefined when it may. */

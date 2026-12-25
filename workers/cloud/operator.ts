@@ -343,10 +343,12 @@ export class Operator extends WorkerEntrypoint<Env> {
         let gone = 0;
         for (const f of about.owned.filter((f) => skip.has(nameOf(app!, f)))) {
           const place = nameOf(app!, f);
-          // A run that tried it wrote down how they ended.
-          if (await this.#dir.closingKnows(user, place)) continue;
-          const holds: boolean | null = await within<boolean>(() => appRunner(x, app!, f).platformSignsIn()).catch(() => null);
-          await this.#dir.closingEnding(user, place, holds === false ? "" : holds ? "the file was left out: what it is signed in to stays so" : "the file was left out and doesn't answer: nobody knows whether it is signed in anywhere");
+          // A run that tried it wrote down how they ended, or null: its answer never came, and some of them may have.
+          const had: string | null | undefined = await this.#dir.closingEndingOf(user, place);
+          if (typeof had === "string") continue;
+          const holds: boolean | null = await within<boolean | null>(() => appRunner(x, app!, f).platformSignsIn()).catch(() => null);
+          if (holds === false) await this.#dir.closingEnding(user, place, "");
+          else if (had === undefined) await this.#dir.closingEnding(user, place, holds ? "the file was left out: what it is signed in to stays so" : "the file was left out and doesn't answer: nobody knows whether it is signed in anywhere");
         }
         for (const f of about.owned.filter((f) => !skip.has(nameOf(app!, f)))) {
           if (gone === BATCH) return to({ part: "files" });
