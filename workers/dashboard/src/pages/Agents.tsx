@@ -1121,7 +1121,9 @@ function AgentChannel({ s, onChange }: { s: AgentSessionView; onChange: (aliases
 
 /** Words to a host session's agent: they reach it through its channel (session.message), as it works or once it is idle. */
 function Composer({ id }: { id: string }) {
-  const [text, setText] = useKept(draftKey(id), "");
+  const account = useAccount();
+  const draft = draftKey(account.status === "signed-in" ? account.user.id : undefined, id);
+  const [text, setText] = useKept(draft, "");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string>();
   const send = async (e?: FormEvent) => {
@@ -1131,7 +1133,7 @@ function Composer({ id }: { id: string }) {
     setError(undefined);
     try {
       await sendMessage(id, text);
-      forgetKept(draftKey(id));
+      (draft && forgetKept(draft));
       setText("");
     } catch (err) {
       setError((err as Error).message);
@@ -1223,7 +1225,9 @@ const HELLO_MS = 5 * 60_000;
  */
 function SignedComposer({ on, host }: { on: { id: string; host: string }; host: AgentbaseHostView }) {
   const { id } = on;
-  const [text, setText] = useKept(draftKey(id), "");
+  const account = useAccount();
+  const draft = draftKey(account.status === "signed-in" ? account.user.id : undefined, id);
+  const [text, setText] = useKept(draft, "");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string>();
   const [sent, setSent] = useState<Sent[]>([]);
@@ -1253,7 +1257,7 @@ function SignedComposer({ on, host }: { on: { id: string; host: string }; host: 
   const say = async (words: string) => run(async () => sendCommand(id, on.host, { event: "message", text: words, ...(await sawOf(id)) }));
   const send = (e?: FormEvent) => {
     e?.preventDefault();
-    if (text.trim() && canSend) void say(text.trim()).then((ok) => ok && (forgetKept(draftKey(id)), setText("")));
+    if (text.trim() && canSend) void say(text.trim()).then((ok) => ok && ((draft && forgetKept(draft)), setText("")));
   };
   useEffect(() => {
     if (!unlisted) return;

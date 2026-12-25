@@ -93,21 +93,23 @@ const make = async (at: string, session: string, host: string, { event, ...own }
 };
 
 const DRAFT = "alto-agent-draft ";
-/** Where a person's unsent words to a session's agent are kept (use-kept.ts). */
-export const draftKey = (session: string) => `${DRAFT}${session}`;
+/** Where a person's unsent words to a session's agent are kept (use-kept.ts); none before it is known who they are. */
+export const draftKey = (user: string | undefined, session: string) => user && `${DRAFT}${user} ${session}`;
 
 /**
- * Signed out: the next person at this computer reads nothing that was written to an agent here, sent or not. The numbers
- * stay, since no number is ever signed twice: one that was still under way is passed over with the next command.
+ * Signed out, or somebody else signed in: they read nothing that was written to an agent here, sent or not. `but`: the
+ * person whose words stay. The numbers stay, since no number is ever signed twice: one that was still under way is
+ * passed over with the next command.
  */
-export const forgetWords = async (): Promise<void> => {
+export const forgetWords = async (but?: string): Promise<void> => {
+  const isTheirs = (key: string) => but !== undefined && key.startsWith(`${but} `);
   try {
-    for (const key of Object.keys(localStorage)) if (key.startsWith(DRAFT)) localStorage.removeItem(key);
+    for (const key of Object.keys(localStorage)) if (key.startsWith(DRAFT) && !isTheirs(key.slice(DRAFT.length))) localStorage.removeItem(key);
   } catch {
     // Nothing was kept.
   }
   const keys = await run("readonly", (s) => s.getAllKeys());
-  for (const at of keys as string[])
+  for (const at of (keys as string[]).filter((key) => !isTheirs(key)))
     await navigator.locks.request(`alto-agent-commands ${at}`, async () => {
       const chain = await read(at);
       const under = chain.sent.filter((s) => !isOver(s) || isGap(s));

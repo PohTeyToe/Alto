@@ -179,6 +179,21 @@ export function loadAccount(force = false): Promise<Account> {
 /** Calls `fn` each time the sign-in is read, until the page goes. */
 export const onAccountChanged = (fn: () => void): void => void listeners.add(fn);
 
+/**
+ * Calls `fn` with the id of whoever is signed in, at once and each time it is another: what somebody before them left
+ * here can go. A sign-in that only ended, and comes back as the same person, changes nothing.
+ */
+export const onPerson = (fn: (user: string) => void): void => {
+  let last: string | undefined;
+  const look = () => {
+    if (account.status !== "signed-in" || account.user.id === last) return;
+    last = account.user.id;
+    fn(last);
+  };
+  look();
+  onAccountChanged(look);
+};
+
 /** Calls `fn` as the sign-in state changes, read here or told by another tab; reads it when nothing has yet. */
 export const onAccount = (fn: () => void) => {
   listeners.add(fn);

@@ -20,7 +20,7 @@ import { keepDecisions } from "./lib/decisions";
 import { tellUnsaved } from "./lib/unsaved";
 import { listLiveFiles } from "./lib/live-files";
 import { startHomeSync } from "./lib/home-sync";
-import { loadAccount } from "./lib/cloud";
+import { loadAccount, onPerson } from "./lib/cloud";
 import { restoreReturnHash, resumeHandoff } from "./lib/sign-in";
 import { syncAi } from "./lib/ai-account";
 import { fileShellError, watchShellErrors } from "./lib/error-filing";
@@ -176,11 +176,11 @@ function start() {
     startUpdateChecks();
     void startHosts();
     startHomeSync();
+    // What somebody before them wrote to agents here goes, however their sign-in ended.
+    onPerson((user) => void import("./lib/agent-commands").then((m) => m.forgetWords(user)).catch(() => {}));
     // Signed in: this device's AI key and each app's AI grant and limit reach the account.
     void loadAccount().then((a) => {
       if (a.status === "signed-in") void syncAi();
-      // Signed out in another tab, or by the sign-in's end: as signOut does it.
-      if (a.status === "signed-out") void import("./lib/agent-commands").then((m) => m.forgetWords()).catch(() => {});
     });
     // This device's notifications: only for who is signed in here, and closed once their notice is gone.
     void import("./lib/push").then((m) => m.startPush()).catch(() => {});
