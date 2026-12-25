@@ -31,6 +31,7 @@ import { movedFromOf, type InstalledApp } from "./apps";
 import { authorLine } from "./publisher";
 import { CloudError } from "./cloud";
 import { attachInSession, attachPicked, endSession, listHosts, listSessions, onSessionsChanged, SessionError, startOnHost, type AgentbaseHostView, type SessionBrief, type HostSessionView } from "./agent-sessions";
+import { findLiveWorkerLiveFile, liveFileTitle } from "./live-files";
 import { closeFile, tellLeft } from "./session-pair";
 import { promptQueue } from "./prompt-queue";
 import { firstPartyDids } from "../../app-moves";
@@ -152,6 +153,12 @@ export function appDids(app: Pick<InstalledApp, "bundleId" | "movedFrom" | "form
   return [...new Set([app.bundleId, ...movedFromOf(app), ...firstPartyDids(app.bundleId)])];
 }
 
+/** `file` as a session opens it: by the name the person sees on its tab, when it has one here. */
+async function asOpened(app: InstalledApp, file: AgentsFile) {
+  const tab = await findLiveWorkerLiveFile(app.id, file.lw);
+  return { app: app.bundleId, lw: file.lw, ...(tab ? { name: liveFileTitle(tab, app) } : {}), role: "editor" as const };
+}
+
 /** Whether a session's file is `file`. */
 export const isFile = (f: SessionBrief["files"][number], file: AgentsFile) => !f.kind && f.lw === file.lw && (!file.app || file.app.includes(f.app));
 
@@ -193,7 +200,7 @@ async function sessionCalled(app: InstalledApp, file: AgentsFile, id: string) {
 async function attach(app: InstalledApp, file: AgentsFile, id: string | undefined): Promise<AppAgentSession | null> {
   /** `picked`: the person chose it just now. A session Alto says has the file open is joined, and nothing is signed for it. */
   const join = async (sid: string, picked = false) => {
-    const view = await (picked ? attachPicked : attachInSession)(sid, { app: app.bundleId, lw: file.lw, role: "editor" });
+    const view = await (picked ? attachPicked : attachInSession)(sid, await asOpened(app, file));
     return asApp(view, seen(view, await listHosts().catch(() => []), file), file);
   };
   const open = id !== undefined && (await sessionCalled(app, file, id));
@@ -212,7 +219,7 @@ async function attach(app: InstalledApp, file: AgentsFile, id: string | undefine
 /** Alto's sheet for a new session from `file`: the session the person started there, or null. */
 async function askToStart(app: InstalledApp, file: AgentsFile, name: string, brief: string | undefined, wants: Pick<AgentStartPrompt, "provider" | "model" | "effort">): Promise<AppAgentSession | null> {
   const start: AgentStartPrompt["start"] = async ({ host, folder, ...agent }) => {
-    const made = await startOnHost({ host, ...agent, prompt: brief ?? "", name, ...(folder ? { folder } : {}), open: { app: app.bundleId, lw: file.lw, role: "editor" } });
+    const made = await startOnHost({ host, ...agent, prompt: brief ?? "", name, ...(folder ? { folder } : {}), open: await asOpened(app, file) });
     keepPick({ host, ...(folder ? { folder } : {}) });
     // Its host and state as the person's hosts say them now: just asked to start, it is starting.
     return asApp(made, seen(made, await listHosts().catch(() => []), file), file);

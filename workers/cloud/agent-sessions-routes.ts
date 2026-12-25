@@ -125,7 +125,7 @@ export async function agentsRoute(request: Request, path: string, user: string, 
       const opens = body?.open !== undefined;
       if ((placed || opens) && cli) return browserOnly();
       const asked = (typeof body?.open === "object" && body.open ? body.open : {}) as FileAsk;
-      const open = opens ? await fileToOpen({ app: asked.app, lw: asked.lw, role: asked.role }, user, origin, exports) : undefined;
+      const open = opens ? await fileToOpen({ app: asked.app, lw: asked.lw, name: asked.name, role: asked.role }, user, origin, exports) : undefined;
       if (opens && !open) return fail("not-found", "Nothing there, or it isn't shared with you.", 404);
       const onHost = placed && exports.AgentbaseHost.getByName(placed.host);
       if (placed) {

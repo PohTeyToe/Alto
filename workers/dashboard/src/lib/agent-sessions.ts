@@ -193,7 +193,7 @@ export const filesBeside = async (where: Where, f: { app: string; lw: string }):
 export const openInSession = async (where: Where, id: string, file: { app: string; lw: string; name: string; alias?: string; role?: string; with?: string }, as?: string) =>
   (await call<{ session: AgentSessionView }>(where, `/${id}/files`, { as, method: "POST", body: file })).session;
 /** alto.agents.attach (agent-start.ts): the file open in the session, as it is when it is already, and its agent hearing it. */
-export const attachInSession = async (id: string, file: { app: string; lw: string; role: "editor" }) =>
+export const attachInSession = async (id: string, file: { app: string; lw: string; name?: string; role: "editor" }) =>
   (await call<{ session: AgentSessionView }>(undefined, `/${id}/files`, { method: "POST", body: { ...file, hear: true } })).session;
 /** Closes a file on its own server alone: session-pair.ts's closeFile is the whole close, and the only caller. */
 export const closeInSession = async (where: Where, id: string, alias: string, as?: string) => (await call<{ session: AgentSessionView }>(where, `/${id}/files/${encodeURIComponent(alias)}`, { as, method: "DELETE" })).session;
@@ -292,7 +292,7 @@ export const signsOn = async (id: string): Promise<{ id: string; host: string } 
   return h?.hello?.signs ? { id, host: h.id } : undefined;
 };
 /** attachInSession after the person picked the session for this file (a sheet of Alto's), and its computer told so. */
-export async function attachPicked(id: string, file: { app: string; lw: string; role: "editor" }): Promise<AgentSessionView> {
+export async function attachPicked(id: string, file: { app: string; lw: string; name?: string; role: "editor" }): Promise<AgentSessionView> {
   const v = await attachInSession(id, file);
   const on = await signsOn(id);
   if (on) await signOpened(on, v, [file.lw]);
@@ -317,7 +317,7 @@ export const whereToAdd = (hello: AgentbaseHostView["hello"]): string =>
  * any other, and from an app, such a browser is refused before anything is made, with the code to type there (on the
  * Agents page alone). A host without `devices` gets the start unsigned.
  */
-export async function startOnHost({ host, name, open, provider = "claude", ...asked }: { host: string; name?: string; open?: { app: string; lw: string; role: "editor" } } & Partial<HostStart>): Promise<AgentSessionView> {
+export async function startOnHost({ host, name, open, provider = "claude", ...asked }: { host: string; name?: string; open?: { app: string; lw: string; name?: string; role: "editor" } } & Partial<HostStart>): Promise<AgentSessionView> {
   const start = startAsSent({ provider, ...asked });
   const h = (await listHosts()).find((x) => x.id === host);
   let signed = {};

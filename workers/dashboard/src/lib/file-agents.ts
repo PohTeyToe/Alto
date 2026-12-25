@@ -5,7 +5,7 @@
 // alto.agents.start and attach do.
 import { useCallback, useEffect, useSyncExternalStore } from "react";
 import { getApp, onAppsChanged, type InstalledApp } from "./apps";
-import { getLiveFile, onLiveFilesChanged } from "./live-files";
+import { getLiveFile, liveFileTitle, onLiveFilesChanged } from "./live-files";
 import { parseLiveWorkerId } from "./live-workers/model";
 import { isBuiltinId } from "./tab-ids";
 import { attachPicked, listSessions, onSessionsChanged, readHosts, setPinned, startOnHost, type AgentbaseHostView, type PlacedSession } from "./agent-sessions";
@@ -16,6 +16,8 @@ import { isFile, lastPick, seen, type AgentsFile, type AppAgentSession } from ".
 export interface TabFile {
   app: InstalledApp;
   lw: string;
+  /** As its tab shows it. */
+  name: string;
 }
 
 /** The file tab `id` runs, as a TabFile; undefined for a built-in tab, a file on this device only or a workspace. */
@@ -24,7 +26,7 @@ async function tabFile(id: string): Promise<TabFile | undefined> {
   const g = await getLiveFile(id);
   if (g?.kind !== "cloud" || !g.actor || g.actors) return undefined;
   const app = await getApp(g.app);
-  return app ? { app, lw: g.actor } : undefined;
+  return app ? { app, lw: g.actor, name: liveFileTitle(g, app) } : undefined;
 }
 
 /** Each tab's file as last read, so a component that reads it next (the tab's menu) has it from its first paint. */
@@ -181,7 +183,7 @@ export function useFileAgents(file: TabFile | null): FileAgents | null {
 
 /** The file open in session `id` (as editor at most), its agent hearing it too, as alto.agents.attach does. */
 export async function addToSession(file: TabFile, id: string): Promise<void> {
-  await attachPicked(id, { app: file.app.bundleId, lw: file.lw, role: "editor" });
+  await attachPicked(id, { app: file.app.bundleId, lw: file.lw, name: file.name, role: "editor" });
   await refresh();
 }
 
@@ -191,7 +193,7 @@ export async function addToSession(file: TabFile, id: string): Promise<void> {
  */
 export async function startWithFile(file: TabFile, host: string, name: string): Promise<string> {
   const last = lastPick();
-  const made = await startOnHost({ host, prompt: "", name, ...(last.host === host && last.folder ? { folder: last.folder } : {}), open: { app: file.app.bundleId, lw: file.lw, role: "editor" } });
+  const made = await startOnHost({ host, prompt: "", name, ...(last.host === host && last.folder ? { folder: last.folder } : {}), open: { app: file.app.bundleId, lw: file.lw, name: file.name, role: "editor" } });
   await refresh();
   return made.id;
 }
