@@ -668,18 +668,16 @@ export class MintStore extends DurableObject<MintEnv> {
   /**
    * Signs `bytes` as the next build of `app` (or of a new one, named after `title` but none of `taken`) and offers it. A
    * first publish may come twice, its answer lost (a browser sends it again by itself): `once` says it is the same. It is
-   * on the app's own row, so where that goes (a first build refused) nothing is left that could name another app.
+   * on the app's own row for as long as that is there: a dialog opened before the app was published sends it however much
+   * later. Where the row goes (a first build refused), nothing is left that could name another app.
    */
   publish(user: string, town: string, title: string, app: string | { once: string }, bytes: Uint8Array, taken: string[]): Promise<Answer<string>> {
     return answer(async () => {
-      const sql = this.ctx.storage.sql;
       const once = typeof app === "string" ? null : app.once;
-      const before = once === null ? app : sql.exec(`SELECT slug FROM apps WHERE once = ?`, once).toArray()[0]?.slug;
+      const before = once === null ? app : this.ctx.storage.sql.exec(`SELECT slug FROM apps WHERE once = ?`, once).toArray()[0]?.slug;
       const slug = (before as string | undefined) ?? appSlug(title, (s) => taken.includes(s) || !!this.#appRow(s));
       // Its row is there, with `once`, before anything awaits (#deploy): two calls at once never make two apps of one.
       const { deployment } = await this.#deploy(user, slug, bytes, undefined, town, once);
-      // The device names it by its name now, so it had the answer.
-      if (once === null) sql.exec(`UPDATE apps SET once = NULL WHERE slug = ?`, slug);
       await this.#promote(user, slug, deployment.id);
       this.#list(slug, true);
       return slug;

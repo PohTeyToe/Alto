@@ -80,7 +80,8 @@ export default function PublishDialog({ app, onClose }: { app: Pick<AppSummary, 
         const once = full.publishing ?? crypto.randomUUID();
         await updateApp(app.id, { publishing: once });
         const now = await publishApp(state!.user, bytes, { once }, asksName ? wanted : undefined);
-        const all = [...new Set([...as, now.published])];
+        // Beside what another tab's dialog noted since this one opened.
+        const all = [...new Set([(await getApp(app.id))?.publishedAs ?? [], now.published].flat())];
         await updateApp(app.id, { publishedAs: all }, { notify: true });
         setAs(all);
         return now;
