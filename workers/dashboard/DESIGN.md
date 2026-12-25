@@ -64,7 +64,8 @@ off the system.
 | `--success` | `--os-success-ink` | #047857 | #34d399 |
 
 Corners: `--radius-xs` 5px, `--radius-sm` 7px, `--radius-md` 10px, `--radius-lg` 16px (every panel: a menu, a card, a
-popover), `--radius-xl` 20px (a dialog, the composer), `--radius-full` for every control.
+popover), `--radius-xl` 20px (a dialog, the composer), `--radius-widget` 22px (Home's widgets, Start's file tiles),
+`--radius-full` for every control.
 
 Shadow: only what floats. `--menu-shadow` and `--dialog-shadow` are a hairline ring under two soft layers, as the
 Alto layer draws them.
@@ -83,7 +84,7 @@ The theme is the shell's tokens. Colours by name: shadcn's for the ones it has (
 `--danger-solid`), the shell's own for the rest (`text-ink-subtle`, `bg-subtle`, `border-line`, `bg-hover`,
 `bg-danger-soft`...), and the kit's shared ones as `kit-*`. Steps are 4px (`p-4` is 16px). Type by its names
 (`text-ui leading-ui`, `text-caption`), weights `font-normal` (400), `font-book` (450) and `font-medium` (500),
-corners `rounded-xs` to `rounded-xl` and `rounded-full`, shadows `shadow-menu` and `shadow-dialog`. `dark:` is
+corners by the tokens above (`rounded-lg`), shadows `shadow-menu` and `shadow-dialog`. `dark:` is
 `data-theme="dark"`; a colour that differs in the dark can also be one `light-dark()` value. Breakpoints are where the
 layouts change: `max-desk:` is a phone or a narrow window (760px and under), `desk:` the rest; `max-xs:`, `max-sm:`,
 `max-md:`, `max-lg:` are 480, 520, 560 and 600px and under. Hover that a touch screen must not keep is `hover:`, or

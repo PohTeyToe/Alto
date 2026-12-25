@@ -130,6 +130,7 @@ export async function openShare(appId: string, liveWorker: string, title?: strin
 }
 
 const NEEDS_GESTURE = "Settings opens only from the person's click or key press in the app, within a few seconds of it.";
+const LINKS_QUIET = "Alto already asks the person about a link, or they said no twice in a row: it asks again a minute after that.";
 const NEEDS_OPEN_GESTURE = "A web page opens only from the person's click or key press in the app, within a few seconds of it.";
 const NEEDS_SIGN_IN_GESTURE = "Alto's sign-in opens only from the person's click or key press in the app, within a few seconds of it.";
 const NEEDS_REDIRECT_GESTURE = "A sign-in takes the tab only from the person's click or key press in the app.";
@@ -1573,6 +1574,16 @@ export function launch(
    * token may wait for the Allow sheet, whose tap moves the focus away. It counts within TAP_MS, once.
    */
   let tappedAt = 0;
+  let keyCounted = false;
+  /**
+   * Counts, once a launch, whether the app's page sends the browser's word with its keys (inject.ts): one served by an
+   * older service worker doesn't. For when Alto may ask for that word.
+   */
+  const countKey = (event: MessageEvent) => {
+    if (!TELLS_PRESS || keyCounted) return;
+    keyCounted = true;
+    fileShellCount((event as MessageEvent & { userActivation?: unknown }).userActivation ? "app-key/told" : "app-key/old", 1);
+  };
   /** Until when no link is asked about: while "Open this link?" is up, and for a minute after the second no in a row. */
   let linksQuiet = 0;
   let linkNos = 0;
@@ -1691,6 +1702,7 @@ export function launch(
         // From the app's page (inject.ts): ⌘S or Ctrl+S that the app did nothing with. An app may say it falsely: with no
         // press in its frame (it loads out of sight, or another tab is shown) it is dropped.
         if (embed || !liveFile || !clickedIn(iframe)) break;
+        countKey(event);
         void showing(() => saveTab(liveFile.id)).then(
           () => document.activeElement === document.body && iframe.focus(),
           () => {},
@@ -1724,6 +1736,7 @@ export function launch(
         // no press in its frame it is dropped, as the save key is, and the assistant itself never opens its panel with
         // it, from there or from a tab of its own. In the panel it closes it.
         if (embed || !clickedIn(iframe)) break;
+        countKey(event);
         if (assistantNow()?.did === app.bundleId) onAssistantKey?.();
         else if (assistantNow()) void showing(toggleChat).catch(() => {});
         break;
@@ -2193,12 +2206,16 @@ export function launch(
     },
     onDocumentLoad: () => embeds?.reset(),
     onAppLoad,
-    refuseOpen: () => refusal(presses.here() || (!TELLS_PRESS && (clickedIn(iframe) || mayBePressed(toldAt))), NEEDS_OPEN_GESTURE),
+    refuseOpen: () => {
+      if (presses.here()) return refusal(true, NEEDS_OPEN_GESTURE);
+      const likely = !TELLS_PRESS && (clickedIn(iframe) || mayBePressed(toldAt));
+      return likely && performance.now() < linksQuiet ? { error: "rate-limited", message: LINKS_QUIET } : refusal(likely, NEEDS_OPEN_GESTURE);
+    },
     // At once from a press that is surely here, as the browser opens a page only then. Else Alto asks, and its Open is the press.
     openExternal: (value) => {
       if (presses.here()) return openExternal(value);
       const url = externalUrl(value);
-      if (url && performance.now() >= linksQuiet) {
+      if (url) {
         linksQuiet = Infinity;
         void seen
           .then(() => !disposed && askLink(app, url, () => openExternal(url)))

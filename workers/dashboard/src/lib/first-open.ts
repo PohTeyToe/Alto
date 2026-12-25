@@ -108,7 +108,8 @@ export interface FramePresses {
  * the whole page, and a frame can take the focus itself. So a press is known by the browser's own word: Alto's script in
  * the app's page posts alto:pressed with includeUserActivation on each press (workers/sandbox/src/inject.ts), and the
  * browser says of any message sent that way whether the person just pressed in the frame it is from. The page can repeat
- * it, never make it up. Windows of one app count as one, and a press in an app that a page has inside itself
+ * it, never make it up. A message that itself needs a press (alto:save-key) is sent that way too: a check here can only be as
+ * strict as what the page's script tells, and an older script may still run once after a release. Windows of one app count as one, and a press in an app that a page has inside itself
  * (@alto-os/host) counts for that page too; one Alto shows over it (embeds.ts) is a frame beside it, and doesn't.
  *
  * Where the browser says nothing of the kind (Safari, Firefox), what Alto's page knows itself does (Watch below): alto:pressed
