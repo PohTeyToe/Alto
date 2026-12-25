@@ -950,7 +950,7 @@ export class MintStore extends DurableObject<MintEnv> {
    */
   async #current(h: Held, listed = false): Promise<HeldKey> {
     const keys = keysOf(h);
-    if (keys.length === 1) return keys[0]!;
+    if (keys.length === 1 && !listed) return keys[0]!;
     const { keys: now, reached } = await allowedKeys(parseDid(h.did)!, this.#didFetcher());
     if (!reached) throw new MintError("unread", `Mint couldn't read ${h.did}'s DID document, so it can't tell which of the app's keys is in use. Try again.`, 503);
     const current = keys.find((k) => now.includes(formOf(k)));
@@ -1027,7 +1027,7 @@ export class MintStore extends DurableObject<MintEnv> {
   heldCarry(user: string, did: string, to: string): Promise<Answer<{ key: string }>> {
     return answer(async () => {
       const h = await this.#movingTo(user, did, to);
-      const pkcs8 = await openKey(await keysKey(aiKeysSecret(this.env)), heldSeal(did), (await this.#current(h, true)).sealed);
+      const pkcs8 = await openKey(await keysKey(aiKeysSecret(this.env)), heldSeal(did), (await this.#current(h)).sealed);
       console.log(JSON.stringify({ src: "alto-cloud", event: "mint-key-carried", did, to }));
       return { key: pkcs8 };
     });
