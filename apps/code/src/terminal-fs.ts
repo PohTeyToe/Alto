@@ -45,8 +45,10 @@ interface Open {
   refs: number;
   /** What the guest did to the copy and the store hasn't yet. */
   writes: FileWrite[];
-  /** Removed or replaced while open: nothing more is stored. */
+  /** The guest removed or replaced it while open: nothing more is stored. */
   gone: boolean;
+  /** When it wasn't in the store any more: deleted on this side, or renamed with the word of it (moved) still on its way. */
+  missing?: number;
   /** A rename of it (or over it) under way: settles once its path and `gone` are final. */
   moving?: Promise<void>;
   /** Its bytes on their way to the store. */
@@ -59,21 +61,25 @@ interface Open {
 const TRUSTED_MS = 1000;
 /** How soon a write is in the store when the file stays open. */
 const WRITE_BACK_MS = 1000;
+/** How long a missing file's writes are kept for the word that it was renamed, which another window sends. */
+const MISSING_MS = 5000;
 
 /** git maps files over this size rather than reading them. */
 const MAPPED = 32 * 1024;
 
 const storedOf = (entry: { ctime: number; mtime: number; data?: Uint8Array }) => ({ ctime: entry.ctime, mtime: entry.mtime, size: entry.data?.length ?? 0 });
 
+export type Change = { change: ChangeType; path: string };
+
 export interface StoreFs extends Fs {
-  /** The editor renamed `from`, a file or a folder, to `to` (store paths): what the guest has open there goes along. */
+  /** Something else than the guest renamed `from`, a file or a folder, to `to` (store paths): what the guest has open there goes along. */
   moved(from: string, to: string): void;
 }
 
-/** The folder `root` of the store in `db` as an Fs. `changed` hears each change the guest makes, by store path. */
-export function storeFs(db: IDBDatabase, root: string, changed: (type: ChangeType, path: string) => void): StoreFs {
+/** The folder `root` of the store in `db` as an Fs. `changed` hears each change the guest makes, by store path; a rename's two come together. */
+export function storeFs(db: IDBDatabase, root: string, changed: (changes: Change[]) => void): StoreFs {
   const at = (path: string) => (path === "/" ? root : root + path);
-  /** Open files by path; one that's gone is only in `held`. */
+  /** Open files by path; one that's gone or missing is only in `held`. */
   const open = new Map<string, Open>();
   const held = new Set<Open>();
   /** By path, up to where the guest knows a file has bytes, and the inode number it has since it grew here (unkernel derives one from the path until then). */
@@ -91,17 +97,27 @@ export function storeFs(db: IDBDatabase, root: string, changed: (type: ChangeTyp
     return { type: "file", size, mtimeMs: mtime, ctimeMs: ctime, version: 0, ino };
   };
 
-  /** An open file was removed or replaced: whoever has it open keeps the copy, and its path is free. */
-  const drop = (file: Open) => {
-    file.gone = true;
+  /** An open file isn't at its path any more: whoever has it open keeps the copy, and the path is free. */
+  const release = (file: Open) => {
     clearTimeout(file.timer);
+    file.timer = undefined;
     if (open.get(file.path) === file) open.delete(file.path);
   };
+  /** The guest removed or replaced it. */
+  const drop = (file: Open) => {
+    file.gone = true;
+    release(file);
+  };
+  /** The store doesn't have it. */
+  const miss = (file: Open) => {
+    file.missing = Date.now();
+    release(file);
+  };
 
-  /** Reads an open file's copy again when the file changed here; not while it holds writes of the guest's (flush does then). */
-  const renew = async (file: Open) => {
-    const busy = () => file.writes.length > 0 || file.gone || file.moving !== undefined || file.writing !== undefined;
-    if (busy() || Date.now() - file.checked < TRUSTED_MS) return;
+  /** Reads an open file's copy again when the file changed here (`now`: without trusting it for a while); not while it holds writes of the guest's (flush does then). */
+  const renew = async (file: Open, now = false) => {
+    const busy = () => file.writes.length > 0 || file.gone || file.missing !== undefined || file.moving !== undefined || file.writing !== undefined;
+    if (busy() || (!now && Date.now() - file.checked < TRUSTED_MS)) return;
     file.checked = Date.now();
     const { path } = file;
     const entry = await readFileEntry(db, path).catch((error) => {
@@ -109,7 +125,7 @@ export function storeFs(db: IDBDatabase, root: string, changed: (type: ChangeTyp
       throw error;
     });
     if (busy() || file.path !== path) return;
-    if (entry?.ctime !== file.stored.ctime) return drop(file);
+    if (entry?.ctime !== file.stored.ctime) return miss(file);
     if (entry.mtime === file.stored.mtime && entry.data.length === file.stored.size) return;
     Object.assign(file, { buffer: entry.data, size: entry.data.length, mtime: entry.mtime, stored: storedOf(entry) });
   };
@@ -118,7 +134,7 @@ export function storeFs(db: IDBDatabase, root: string, changed: (type: ChangeTyp
     // A rename under way decides where it's written, or whether: wait for it, then write at the path it leaves. A
     // write under way may fail and leave its writes: wait for it, then make what's left.
     while (file.moving || file.writing) await (file.moving ?? file.writing);
-    if (!file.writes.length || file.gone) return;
+    if (!file.writes.length || file.gone || file.missing !== undefined) return;
     clearTimeout(file.timer);
     file.timer = undefined;
     // The path it's written at: a rename may move the file on while the write is under way.
@@ -126,11 +142,18 @@ export function storeFs(db: IDBDatabase, root: string, changed: (type: ChangeTyp
     file.writes = [];
     const data = file.buffer.slice(0, file.size);
     const written = writeInto(db, path, file.stored, writes, data);
+    let again = false;
     let done!: () => void;
     file.writing = new Promise((resolve) => (done = resolve));
     try {
       const entry = await written;
-      if (!entry) return drop(file);
+      if (!entry) {
+        file.writes = [...writes, ...file.writes];
+        // Renamed since: its writes go there, once this one is over.
+        if (file.path === path) miss(file);
+        else again = true;
+        return;
+      }
       file.stored = storedOf(entry);
       file.checked = Date.now();
       if (!file.writes.length) file.mtime = entry.mtime;
@@ -139,21 +162,38 @@ export function storeFs(db: IDBDatabase, root: string, changed: (type: ChangeTyp
         file.buffer = withWrites(entry.data ?? new Uint8Array(), file.writes);
         file.size = file.buffer.length;
       }
-      changed(CHANGED, path);
+      changed([{ change: CHANGED, path }]);
     } catch (error) {
       file.writes = [...writes, ...file.writes];
       throw error;
     } finally {
       file.writing = undefined;
       done();
+      if (again) await flush(file);
     }
+  };
+
+  /** The open file the guest means by `path` now, if it's still the one the store has there: a name is looked up afresh, whoever has it open. */
+  const lookUp = async (path: string): Promise<Open | undefined> => {
+    const file = open.get(path);
+    if (!file) return undefined;
+    // Writes that can't be stored now stay in the copy.
+    await flush(file).catch(() => {});
+    await renew(file, true);
+    return open.get(path);
   };
 
   /** The guest did `write` to the file's copy. */
   const note = (file: Open, write: FileWrite) => {
     file.mtime = write.at;
-    if (file.gone) return;
+    // `moving`: what would replace it may fail, and it stays.
+    if (file.gone && !file.moving) return;
+    if (file.missing !== undefined && Date.now() - file.missing > MISSING_MS) {
+      file.writes = [];
+      return;
+    }
     file.writes.push(write);
+    if (file.missing !== undefined) return;
     // One that fails is tried again, and reported, when the guest syncs or closes the file.
     file.timer ??= setTimeout(() => {
       file.timer = undefined;
@@ -213,7 +253,8 @@ export function storeFs(db: IDBDatabase, root: string, changed: (type: ChangeTyp
       async close() {
         await flush(file);
         if (--file.refs) return;
-        held.delete(file);
+        if (file.missing !== undefined && file.writes.length) setTimeout(() => held.delete(file), MISSING_MS);
+        else held.delete(file);
         if (open.get(file.path) === file) open.delete(file.path);
       },
     };
@@ -221,8 +262,7 @@ export function storeFs(db: IDBDatabase, root: string, changed: (type: ChangeTyp
 
   /** The file at `path`, open, from the copy already open there or else the store. */
   const acquire = async (path: string): Promise<Open> => {
-    const before = open.get(path);
-    if (before) await renew(before);
+    await lookUp(path);
     let file = open.get(path);
     if (!file) {
       const checked = Date.now();
@@ -245,25 +285,35 @@ export function storeFs(db: IDBDatabase, root: string, changed: (type: ChangeTyp
 
   return {
     moved(from, to) {
-      // Those still there first: one that's gone never takes the place of another.
-      for (const file of [...held].sort((a, b) => Number(a.gone) - Number(b.gone))) {
-        if (file.path !== from && !file.path.startsWith(`${from}/`)) continue;
+      for (const file of [...held]) {
+        if (file.gone || (file.path !== from && !file.path.startsWith(`${from}/`))) continue;
         const path = to + file.path.slice(from.length);
-        const other = open.get(path);
-        // One found gone before this was heard is open again; if it was another file, its ctime tells (writeInto).
-        if (other && file.gone) continue;
-        if (other) drop(other);
-        if (open.get(file.path) === file) open.delete(file.path);
-        file.path = path;
-        file.gone = false;
-        open.set(path, file);
+        if (file.missing === undefined) {
+          const other = open.get(path);
+          if (open.get(file.path) === file) open.delete(file.path);
+          file.path = path;
+          // Opened by its new name before this was heard, it's the same file: each copy's writes go into it (writeInto).
+          if (other?.stored.ctime === file.stored.ctime) continue;
+          if (other) drop(other);
+          open.set(path, file);
+          continue;
+        }
+        // Found missing before this was heard: it's this one if the store has it there.
+        void readFileEntry(db, path).then(
+          async (entry) => {
+            if (file.gone || file.missing === undefined || entry.ctime !== file.stored.ctime) return;
+            file.path = path;
+            file.missing = undefined;
+            if (file.refs && !open.has(path)) open.set(path, file);
+            await flush(file);
+          },
+        ).catch(() => {});
       }
     },
     async getattr(path) {
       const full = at(path);
-      const file = open.get(full);
-      if (file) await renew(file);
-      if (file && !file.gone) return fileAttr(full, file);
+      const file = await lookUp(full);
+      if (file) return fileAttr(full, file);
       const entry = await guard(() => stat(db, full));
       return entry.type === DIRECTORY ? { type: "dir", mtimeMs: entry.mtime, ctimeMs: entry.ctime } : fileAttr(full, entry);
     },
@@ -282,12 +332,12 @@ export function storeFs(db: IDBDatabase, root: string, changed: (type: ChangeTyp
       // A new file: a copy still open from a file that was here before (moved or deleted outside this Fs) isn't its.
       forget(full);
       known.set(full, { size: 0, ino: known.get(full)?.ino });
-      changed(CREATED, full);
+      changed([{ change: CREATED, path: full }]);
       return handle(await acquire(full), append);
     },
     async mkdir(path, _mode) {
       await guard(() => createDirectory(db, at(path)));
-      changed(CREATED, at(path));
+      changed([{ change: CREATED, path: at(path) }]);
     },
     async remove(path, dir) {
       const full = at(path);
@@ -295,7 +345,7 @@ export function storeFs(db: IDBDatabase, root: string, changed: (type: ChangeTyp
       // may land in it, or a file take its place, after a check here).
       await guard(() => remove(db, full, { recursive: false, type: dir ? DIRECTORY : FILE }));
       forget(full);
-      changed(DELETED, full);
+      changed([{ change: DELETED, path: full }]);
     },
     async rename(from, to) {
       const [source, target] = [at(from), at(to)];
@@ -333,8 +383,10 @@ export function storeFs(db: IDBDatabase, root: string, changed: (type: ChangeTyp
         for (const file of [...replaced, ...moved]) if (file.moving === settled) file.moving = undefined;
         settle();
       }
-      changed(DELETED, source);
-      changed(CREATED, target);
+      changed([
+        { change: DELETED, path: source },
+        { change: CREATED, path: target },
+      ]);
     },
     async setattr(path, attr) {
       const full = at(path);

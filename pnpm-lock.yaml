@@ -5,7 +5,7 @@ settings:
   excludeLinksFromLockfile: false
 
 patchedDependencies:
-  unkernel: 640ab7a94ef17b2ce45e0037b5db8cbdd221febb711994977f1cb6c3b17d7786
+  unkernel: df128ae41e968e259976845fb04f076456603d0861ba7b17bfcc48bbdf551268
 
 importers:
 
@@ -158,7 +158,7 @@ importers:
         version: 7.1.2
       unkernel:
         specifier: 0.3.0-261211-8c60aa6
-        version: 0.3.0-261211-8c60aa6(patch_hash=640ab7a94ef17b2ce45e0037b5db8cbdd221febb711994977f1cb6c3b17d7786)
+        version: 0.3.0-261211-8c60aa6(patch_hash=df128ae41e968e259976845fb04f076456603d0861ba7b17bfcc48bbdf551268)
       vite:
         specifier: 8.4.5
         version: 8.4.5(@types/node@26.6.12)(esbuild@0.28.2)(jiti@2.7.0)(yaml@2.9.1)
@@ -9398,7 +9398,7 @@ snapshots:
       unist-util-is: 6.0.1
       unist-util-visit-parents: 6.1.0
 
-  unkernel@0.3.0-261211-8c60aa6(patch_hash=640ab7a94ef17b2ce45e0037b5db8cbdd221febb711994977f1cb6c3b17d7786): {}
+  unkernel@0.3.0-261211-8c60aa6(patch_hash=df128ae41e968e259976845fb04f076456603d0861ba7b17bfcc48bbdf551268): {}
 
   use-callback-ref@1.3.3(@types/react@19.3.4)(react@19.3.1):
     dependencies:

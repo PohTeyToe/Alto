@@ -1,13 +1,17 @@
 diff --git a/dist/_chunks/core.mjs b/dist/_chunks/core.mjs
-index f405e8ca5955cfc0c12becd21d6e01fe5bd6e22d..8149bb5e07682271ddcb29f01183c7e0b2ddd203 100644
+index f405e8ca5955cfc0c12becd21d6e01fe5bd6e22d..e64ead3616822cd17a1c84bd77a44d6ddac8133e 100644
 --- a/dist/_chunks/core.mjs
 +++ b/dist/_chunks/core.mjs
-@@ -7143,7 +7143,7 @@ var Session = class {
- 					append: false
+@@ -7140,10 +7140,10 @@ var Session = class {
+ 				let how = {
+ 					read: true,
+ 					write: true,
+-					append: false
++					append: (flags & O_APPEND) !== 0
  				};
  				try {
 -					file = await this.#open(f, state, this.#need("create")(path, mode & 4095), false);
-+					file = await this.#open(f, state, this.#need("create")(path, mode & 4095, { append: (flags & O_APPEND) !== 0 }), false);
++					file = await this.#open(f, state, this.#need("create")(path, mode & 4095, { append: how.append }), false);
  				} catch (e) {
  					if (flags & O_EXCL || e?.code !== "EEXIST") throw e;
  					const a = await fs.getattr(path);

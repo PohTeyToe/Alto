@@ -112,6 +112,26 @@ needs JSPI (Chrome and Edge 137 or later) and runs on one CPU, since the app's
 frame isn't cross-origin isolated. Files keep no modes, so `chmod +x` doesn't
 stick.
 
+Linux and the editor share the folder's files as two programs share a disk: a
+write counts from when it was made (`writeInto` in `src/store.ts` decides, in
+one transaction; `src/terminal-fs.ts` has the rest):
+
+| Who does what | What the file holds |
+| --- | --- |
+| A program appends, the editor saves later | Both, the append at the end (a disk would keep the save alone) |
+| The editor saves, a program appends later | Both, the append at the file's real end |
+| A program writes in the middle, the editor saves later | The editor's save |
+| The editor saves, a program writes in the middle later | That write, made to the saved text |
+| A program rewrites the whole file after the editor's save | The program's |
+| The editor saves last, during a program's rewrite | The editor's save |
+| Deleted in the editor while a program has it open | It stays deleted; a program that opens the name makes a new file |
+| Deleted and made again in the editor | The new file; the program's writes to the old one go nowhere |
+| Renamed in the editor, or in another window | The program goes on in the renamed file |
+| Made longer in the editor | Linux reads all of it, git's mapped reads included |
+
+What a program writes is in the store within a second, or once it syncs or
+closes the file.
+
 The distro image is `linux/code.erofs` in the bundle: Alpine 3.24 aarch64
 with git, Node.js and npm, built by `node apps/code/linux/image.ts apps/code/linux.json`
 (`apps/code/linux/image.ts`, Docker on an arm64 host) into `public/linux/`

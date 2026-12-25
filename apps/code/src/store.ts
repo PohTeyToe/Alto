@@ -225,7 +225,7 @@ export function withWrites(data: Uint8Array, writes: FileWrite[]): Uint8Array {
 /**
  * Makes `writes` to the file at `path` that was read as `from`, as one disk would have it whoever else wrote meanwhile:
  * a write goes onto what the file holds now, unless the file was saved after it (the later one stays); an append is
- * never undone, it goes to the end. Resolves the file as it is then, or undefined, with nothing written, when it's
+ * undone only by a later cut of the same program's, it goes to the end. Resolves the file as it is then, or undefined, with nothing written, when it's
  * gone: deleted, or another file made in its place (its ctime tells). `data` is `from` with the writes made to it.
  */
 export async function writeInto(db: IDBDatabase, path: string, from: Pick<Entry, "ctime" | "mtime" | "size">, writes: FileWrite[], data: Uint8Array): Promise<Entry | undefined> {
@@ -234,7 +234,8 @@ export async function writeInto(db: IDBDatabase, path: string, from: Pick<Entry,
     const entry = await get(files, path);
     if (entry?.type !== FILE || entry.ctime !== from.ctime) return undefined;
     if (entry.mtime !== from.mtime || entry.size !== from.size) {
-      const due = writes.filter((write) => write.at >= entry.mtime || (!("size" in write) && write.offset === undefined));
+      const cut = writes.map((write) => write.at < entry.mtime && "size" in write).lastIndexOf(true);
+      const due = writes.filter((write, i) => write.at >= entry.mtime || (i > cut && !("size" in write) && write.offset === undefined));
       if (!due.length) return entry;
       data = withWrites(entry.data ?? new Uint8Array(), due);
     }
