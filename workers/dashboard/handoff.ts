@@ -201,7 +201,7 @@ function askContinue(id: string, takes?: string, back?: string, link = false): R
   );
 }
 
-/** Safari's last page: the code to paste in the app. With `back` it goes there first, but not in Safari on a Mac (explore/handoff.ts), and shows the code when nothing took it. */
+/** Safari's last page: the code to paste in the app. With `back` it goes there first, except in Safari for an app that takes only the form (explore/handoff.ts), and shows the code when nothing took it. */
 function showCode(code: string, back?: string, link = false): Response {
   const going = !back
     ? ""
