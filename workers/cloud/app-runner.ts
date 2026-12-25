@@ -391,7 +391,29 @@ export class AppRunner extends DurableObject<Env> {
     }
     // A download cut off with the instance before this one.
     this.#dropSpool(this.#kv.get<string>("exporting"));
+    this.#dropCopies();
     void this.#shut();
+  }
+
+  /**
+   * Alto kept copies of files before updates for a few hours on Dec 24, 2026: each a facet of its own, listed here, beside
+   * what the app was told since. They go as the file next starts: within 30 days by the alarm set when one was made, but one cut off
+   * while being made set none. So this can go after Jan 24, 2027, once `file-copies-dropped` has stopped showing up in the logs.
+   */
+  #dropCopies() {
+    const copies = this.#kv.get<{ id: string }[]>("copies");
+    const cutOff = this.#kv.get<string[]>("copies-gone");
+    if (!copies && !cutOff && this.#kv.get("told") === undefined && this.#kv.get("ran-kept") === undefined) return;
+    for (const id of [...(copies ?? []).map((c) => c.id), ...(cutOff ?? [])]) {
+      try {
+        this.ctx.facets.delete(`copy:${id}`);
+      } catch {
+        // It was never made.
+      }
+    }
+    for (const [key] of this.#kv.list({ prefix: "told:" })) this.#kv.delete(key);
+    for (const key of ["told", "copy-tries", "ran-kept", "copies-gone", "copies"]) this.#kv.delete(key);
+    log("file-copies-dropped", { app: this.#meta()?.app, copies: copies?.length ?? 0 });
   }
 
   // --- People's ids (people.ts): the account's on this side, the app's own on the app's. What goes into the facet, and
