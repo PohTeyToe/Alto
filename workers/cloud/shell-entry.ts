@@ -486,7 +486,8 @@ async function connectionsRoute(request: Request, path: string, user: string, en
     if (!m![2] && request.method === "DELETE") {
       const revokeFailed = await account.disconnect(provider.id);
       log("connection-disconnected", { provider: provider.id, ...(revokeFailed && { revokeFailed }) });
-      return json({});
+      // The page hears that the provider didn't confirm, never why.
+      return json(revokeFailed ? { unconfirmed: true } : {});
     }
     if (m![2] === "/connect" && request.method === "POST") {
       if (!aiKeysSecret(env)) return fail("unavailable", `This cloud can't keep ${provider.label} sign-ins yet.`, 501);

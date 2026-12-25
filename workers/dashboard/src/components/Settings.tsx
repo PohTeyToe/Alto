@@ -593,6 +593,8 @@ function ProviderSection({ id, title, hint, handle }: { id: ProviderCapability; 
   const [error, setError] = useState<string>();
   const [busy, setBusy] = useState(false);
   const [as, setAs] = useState("");
+  /** Disconnected here, and the provider didn't confirm that it ended Alto's authorization. */
+  const [unconfirmed, setUnconfirmed] = useState(false);
   const location = useLocation();
   const navigate = useNavigate();
   const finishing = useRef(false);
@@ -617,6 +619,7 @@ function ProviderSection({ id, title, hint, handle }: { id: ProviderCapability; 
   }, [location.pathname, location.search, signedIn, navigate, id, name]);
   const act = (fn: () => Promise<void>) => {
     setBusy(true);
+    setUnconfirmed(false);
     fn().then(
       () => setError(undefined),
       (e: unknown) => setError(e instanceof Error ? e.message : String(e)),
@@ -634,7 +637,7 @@ function ProviderSection({ id, title, hint, handle }: { id: ProviderCapability; 
             {p.connected.avatar && <img src={p.connected.avatar} alt="" draggable={false} width={20} height={20} style={{ borderRadius: "50%" }} />}
             <span>@{p.connected.login}</span>
           </span>
-          <button type="button" className={ghostButton} disabled={busy} onClick={() => act(() => disconnect(id))}>
+          <button type="button" className={ghostButton} disabled={busy} onClick={() => act(async () => setUnconfirmed(!(await disconnect(id))))}>
             Disconnect
           </button>
         </div>
@@ -662,6 +665,17 @@ function ProviderSection({ id, title, hint, handle }: { id: ProviderCapability; 
       {p?.connected && p.install && (
         <p className={settingsHint}>
           For private repos, <a href={p.install} target="_blank" rel="noreferrer">install Alto's GitHub App</a> on their owner.
+        </p>
+      )}
+      {unconfirmed && p && !p.connected && (
+        <p className={settingsHint} role="status">
+          Disconnected. Alto may still be authorized at {name}.
+          {id === "github" && (
+            <>
+              {" "}
+              You can revoke it there under <a href="https://github.com/settings/apps/authorizations" target="_blank" rel="noreferrer">Authorized GitHub Apps</a>.
+            </>
+          )}
         </p>
       )}
       {error && (

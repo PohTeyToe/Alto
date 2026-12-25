@@ -80,10 +80,11 @@ export async function finishConnect(provider: ProviderCapability, code: string, 
   return login;
 }
 
-/** Disconnect: the account asks the provider to end Alto's authorization, and forgets the token either way. */
-export async function disconnect(provider: ProviderCapability): Promise<void> {
+/** Disconnect: the account asks the provider to end Alto's authorization, and forgets the token either way. Resolves with whether the provider confirmed it. */
+export async function disconnect(provider: ProviderCapability): Promise<boolean> {
   // Read again after a failure too: it may be gone all the same.
-  await connections.call("repeatable", `/${provider}`, { method: "DELETE" }).finally(() => loadCloudConnections(true));
+  const answer = await connections.call<{ unconfirmed?: true }>("repeatable", `/${provider}`, { method: "DELETE" }).finally(() => loadCloudConnections(true));
+  return !answer.unconfirmed;
 }
 
 /**
