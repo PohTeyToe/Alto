@@ -342,6 +342,9 @@ function Chats({ state, commands, connection, canEdit, worker }: { state: State;
   const onlyHere = old?.here.filter((c) => kind(c) === "here") ?? [];
   // Once some have moved, those the account has whole; before, all of them.
   const whole = old?.here.filter(isIn) ?? [];
+  /** The one a link was for, while it is only in this browser. Alto gives its title only from a press, so that is what Show it is. */
+  const [link, setLink] = useState(named);
+  const linked = link ? onlyHere.find((c) => idOf(c.id) === link) : undefined;
   const toDrop = whole.length ? whole : (old?.here ?? []);
   useEffect(() => {
     if (canEdit) void hereOld().then((here) => here.length && setOld({ here, asked: !!kept("old-chats") }), () => {});
@@ -378,6 +381,11 @@ function Chats({ state, commands, connection, canEdit, worker }: { state: State;
     go(undefined);
     setReading({ chat });
     readOld(chat.id).then((messages) => setReading((r) => (r?.chat === chat ? { chat, messages } : r)), (e: unknown) => setReading((r) => (r?.chat === chat ? { chat, failed: errorText(e) } : r)));
+  };
+  const showLinked = async ({ id }: Here) => {
+    const chat = (await oldAgain(true))?.find((c) => c.id === id);
+    if (chat) readOne(chat);
+    setLink(undefined);
   };
   async function move(chats: Here[]) {
     keep("old-chats", "asked");
@@ -474,7 +482,15 @@ function Chats({ state, commands, connection, canEdit, worker }: { state: State;
             </>
           ) : fresh ? (
             <Hello canEdit={canEdit} onPick={(text) => void ask(text, [])}>
-              {old && !old.asked && onlyHere.length > 0 && (
+              {linked && !old?.moving ? (
+                <Notice icon={Clock01Icon} title="This link is for a conversation from Alto's earlier chat">
+                  <p>It is only in this browser. You can read it here, and move it to your account.</p>
+                  <p className="chat-ways">
+                    <button type="button" className="outline-btn" onClick={() => void showLinked(linked).catch(problem)}>Show it</button>
+                    <button type="button" className="muted-btn" onClick={() => setLink(undefined)}>Not now</button>
+                  </p>
+                </Notice>
+              ) : old && !old.asked && onlyHere.length > 0 && (
                 <Notice icon={Clock01Icon} title={`Move your ${conversations(onlyHere.length)} from Alto's earlier chat here?`}>
                   <p>They are only in this browser. Moved to your account, they are on all your devices, with every step and picture. This browser keeps its copy until you delete it.</p>
                   <p className="chat-ways">
