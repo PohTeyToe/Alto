@@ -193,7 +193,7 @@ export async function addToSession(file: TabFile, id: string): Promise<void> {
  */
 export async function startWithFile(file: TabFile, host: string, name: string): Promise<string> {
   const last = lastPick();
-  const made = await startOnHost({ host, prompt: "", name, ...(last.host === host && last.folder ? { folder: last.folder } : {}), open: { app: file.app.bundleId, lw: file.lw, name: file.name, role: "editor" } });
+  const made = await startOnHost({ host, known: known.hosts.find((h) => h.id === host), prompt: "", name, ...(last.host === host && last.folder ? { folder: last.folder } : {}), open: { app: file.app.bundleId, lw: file.lw, name: file.name, role: "editor" } });
   await refresh();
   return made.id;
 }

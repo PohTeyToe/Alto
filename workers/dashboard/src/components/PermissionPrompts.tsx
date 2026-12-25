@@ -823,7 +823,7 @@ function AgentStartDialog({ prompt }: { prompt: AgentStartPrompt }) {
     if (!picked || cant) return;
     setBusy(true);
     setError(undefined);
-    prompt.start({ host: picked.id, provider, ...(folder.trim() ? { folder: folder.trim() } : {}), ...(chooses && model.trim() ? { model: model.trim() } : {}), ...(chooses && effort.trim() ? { effort: effort.trim() } : {}) }).then(
+    prompt.start({ host: picked, provider, ...(folder.trim() ? { folder: folder.trim() } : {}), ...(chooses && model.trim() ? { model: model.trim() } : {}), ...(chooses && effort.trim() ? { effort: effort.trim() } : {}) }).then(
       (session) => answer(prompt.id, session),
       (e: unknown) => {
         setError(e instanceof Error ? e.message : String(e));

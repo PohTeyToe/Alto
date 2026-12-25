@@ -8,7 +8,8 @@ import { readRefusal } from "./cloud-refusal";
 import { CLOUD, SIGN_IN_ENDED, parseLiveWorkerId } from "./live-workers/model";
 import { hostSessionCall } from "./live-workers/saved-hosts";
 import { noteStart, sendCommand, shownNameOf, nameRefused, outcomeOf, refusedOpens, type Sent } from "./agent-commands";
-import { deviceCode, signStart } from "./device-key";
+import { deviceCode, signStart, type ThisDevice } from "./device-key";
+import type { AddedDevice } from "../../../cloud/agentbase";
 import { appOn, startAsSent, type EndedWhy, type HostStart } from "../../../cloud/agent-sessions";
 
 export interface SessionFile {
@@ -253,7 +254,7 @@ export interface AgentbaseHostView {
   platform: string;
   online: boolean;
   lastSeen?: number;
-  hello?: { version?: string; providers?: { kind: string; installed: boolean; version?: string }[]; folders?: string[]; confirms?: true; asks?: "terminal" | "agentbase"; devices?: string[]; asksNew?: true; signs?: true; choices?: true; runs?: string[] };
+  hello?: { version?: string; providers?: { kind: string; installed: boolean; version?: string }[]; folders?: string[]; confirms?: true; asks?: "terminal" | "agentbase"; devices?: string[]; added?: AddedDevice[]; asksNew?: true; signs?: true; choices?: true; runs?: string[] };
   sessions: HostSessionView[];
   at: number;
 }
@@ -313,6 +314,16 @@ export async function attachPicked(id: string, file: { app: string; lw: string; 
   return v;
 }
 
+/**
+ * What this browser's starts do on a computer that knows confirmations: "ready" when they run once confirmed here, or with
+ * none by the person's choice there; "asks" when each asks there, as it isn't set up; undefined for an older computer.
+ */
+export const startsOf = (hello: AgentbaseHostView["hello"], own: ThisDevice): "ready" | "asks" | undefined => {
+  if (!hello?.added) return undefined;
+  const one = hello.added.find(({ kid }) => kid === own.kid);
+  return one?.starts === "alone" || (one?.starts === "confirmed" && one.code === own.code) ? "ready" : "asks";
+};
+
 /** Where on a computer the person adds a browser's code to its list, as the start of a sentence. */
 export const whereToAdd = (hello: AgentbaseHostView["hello"]): string =>
   hello?.asks === "terminal"
@@ -330,10 +341,13 @@ export const whereToAdd = (hello: AgentbaseHostView["hello"]): string =>
  * that one's start too, from the Agents page: the session's page shows the code to compare with the one it asks with. At
  * any other, and from an app, such a browser is refused before anything is made, with the code to type there (on the
  * Agents page alone). A host without `devices` gets the start unsigned.
+ *
+ * One whose list says that this browser's starts are `confirmed` has the person confirm it here, unless it is to ask
+ * there (`asksThere`). `known`: the host as the page has it, since Safari asks for Face ID only right after the press.
  */
-export async function startOnHost({ host, name, open, provider = "claude", ...asked }: { host: string; name?: string; open?: { app: string; lw: string; name?: string; role: "editor" } } & Partial<HostStart>): Promise<AgentSessionView> {
+export async function startOnHost({ host, name, open, known, asksThere, provider = "claude", ...asked }: { host: string; name?: string; open?: { app: string; lw: string; name?: string; role: "editor" }; known?: AgentbaseHostView; asksThere?: boolean } & Partial<HostStart>): Promise<AgentSessionView> {
   const start = startAsSent({ provider, ...asked });
-  const h = (await listHosts()).find((x) => x.id === host);
+  const h = known ?? (await listHosts()).find((x) => x.id === host);
   let signed = {};
   if (h?.hello?.devices) {
     const { kid, shown } = await deviceCode();
@@ -343,7 +357,7 @@ export async function startOnHost({ host, name, open, provider = "claude", ...as
       if (open) throw new SessionError("device-not-trusted", `This browser can't start agents on ${where} yet. Start one there from Alto's Agents page first: ${h.hello.asksNew ? "while it waits, that page" : "it"} shows how to add this browser.`);
       throw new SessionError("device-not-trusted", `This browser can't start agents on ${where} yet. ${whereToAdd(h.hello)}, and type this browser's code:\n\n${shown}\n\nOnly Alto's Agents page ever shows such a code. Never type one that an app, a message or somebody else gives you: it would let them start agents on your computer. Then start it again here.`);
     }
-    signed = await signStart(host, start);
+    signed = await signStart(host, start, !asksThere && h.hello.added?.find((one) => one.kid === kid)?.starts === "confirmed");
   }
   const { id, signature } = signed as { id?: string; signature?: unknown };
   // The start is number 0 of what this browser signs for its agent: kept first, as every command is.

@@ -41,6 +41,7 @@ import {
   newFolderIn,
   removeHost,
   startOnHost,
+  startsOf,
   isStartedHere,
   signOpened,
   type Picked,
@@ -68,7 +69,7 @@ import {
 import { beginAgain, draftKey, dropCommand, nameRefused, refusalOf, refusedOpens, sayHello, isOver, lookAtCommands, sendCommand, type Sent } from "../lib/agent-commands";
 import { sawOf } from "../lib/agent-said";
 import { forgetKept, useKept } from "../lib/use-kept";
-import { deviceCode } from "../lib/device-key";
+import { deviceCode, makePasskey, mayConfirm, NotConfirmed, tellHosts, thisDevice, type ThisDevice } from "../lib/device-key";
 import { pin } from "../lib/file-agents";
 import { iconTile, monogramTile, switchToggle, agentsError, agentsEmpty, homeLook, agentsHint } from "../components/looks";
 
@@ -536,6 +537,61 @@ function HostPage({ id }: { id: string }) {
 }
 
 /**
+ * This browser, set up to start agents on a computer that has each start confirmed on the device it comes from: first
+ * the passkey, then the code to type there, which is made of both. Nothing once it is on that list and set up.
+ * `why`: what doesn't work until then. It never has the computer's name, which is anyone's words, next to a code.
+ */
+function SetUpBrowser({ host, why }: { host: AgentbaseHostView; why: string }) {
+  const [own, setOwn] = useState<ThisDevice>();
+  const [without, setWithout] = useState(!mayConfirm());
+  const [error, setError] = useState<string>();
+  const [busy, setBusy] = useState(false);
+  const say = (e: Error) => setError(e.message);
+  useEffect(() => void thisDevice().then(setOwn, say), []);
+  const code = own && (own.code || without) ? own.shown : undefined;
+  // the computer is told of what the code is made of, again whenever this is open
+  useEffect(() => {
+    if (code) void tellHosts().catch(say);
+  }, [code]);
+  if (!own) return error ? <p className={agentsError} role="alert">{error}</p> : null;
+  if (startsOf(host.hello, own) !== "asks") return null;
+  const setUp = () => {
+    setBusy(true);
+    setError(undefined);
+    void makePasskey()
+      .then(setOwn, say)
+      .finally(() => setBusy(false));
+  };
+  return (
+    <div className="my-3 text-ui" role="status">
+      {code ? (
+        <>
+          <p className="m-0">{why} {whereToAdd(host.hello)}, and type this code:</p>
+          <p className="my-1 font-mono text-[length:18px] select-text">{code}</p>
+          <p className="m-0 text-muted-foreground">
+            {own.code
+              ? "Then you confirm each start here, with Face ID, Touch ID or this device's password."
+              : "Without a confirmation here, that computer asks you there about each start, unless you choose otherwise as you add it."}{" "}
+            Only this page ever shows such a code: never type one that an app, a message or somebody else gives you.
+          </p>
+        </>
+      ) : (
+        <>
+          <p className="m-0">{why} Set it up once: you then confirm each start here, with Face ID, Touch ID or this device's password.</p>
+          <div className="mt-2 flex flex-wrap items-center gap-3">
+            <Button type="button" disabled={busy} onClick={setUp}>Set up this browser</Button>
+            <button type="button" disabled={busy} className={linkButton} onClick={() => setWithout(true)}>
+              This device can't do that
+            </button>
+          </div>
+        </>
+      )}
+      {error && <p className={agentsError} role="alert">{error}</p>}
+    </div>
+  );
+}
+
+/**
  * While a start waits for a yes on a computer that asks about browsers it doesn't know: the code of the browser that
  * made it, to compare with the one the computer shows. Another browser's start isn't told by this one's code. The
  * computer's name isn't said here: it is anyone's words, and never stands next to a code.
@@ -559,7 +615,7 @@ function CodeToCompare({ id, host }: { id: string; host: AgentbaseHostView }) {
       <p className="m-0 text-muted-foreground">This browser's code</p>
       <p className="mt-0.5 mb-1 font-mono text-[length:18px] select-text">{code.shown}</p>
       <p className="m-0">Say yes only if that computer shows the same code.</p>
-      <p className="mt-1 mb-0 text-muted-foreground">A yes is for this start alone. {whereToAdd(host.hello)}, and type this code: then this browser starts agents in the folders you allowed there without asking.</p>
+      {!host.hello?.added && <p className="mt-1 mb-0 text-muted-foreground">A yes is for this start alone. {whereToAdd(host.hello)}, and type this code: then this browser starts agents in the folders you allowed there without asking.</p>}
     </div>
   );
 }
@@ -574,20 +630,29 @@ function StartOnHost({ host }: { host: AgentbaseHostView }) {
   const navigate = useNavigate();
   const runs = Object.keys(PROVIDER_NAMES).filter((kind) => !cantStart(host, { provider: kind }));
   const provider = runs.includes(picked) ? picked : (runs[0] ?? "claude");
-  const start = async (e: FormEvent) => {
-    e.preventDefault();
+  const [unconfirmed, setUnconfirmed] = useState(false);
+  const start = async (asksThere = false) => {
     setBusy(true);
     setError(undefined);
+    setUnconfirmed(false);
     try {
-      const s = await startOnHost({ host: host.id, provider, prompt, ...(folder.trim() ? { folder: folder.trim() } : {}) });
+      const s = await startOnHost({ host: host.id, known: host, asksThere, provider, prompt, ...(folder.trim() ? { folder: folder.trim() } : {}) });
       navigate(`/agents/${s.id}`);
     } catch (err) {
       setError((err as Error).message);
+      setUnconfirmed(err instanceof NotConfirmed);
       setBusy(false);
     }
   };
   return (
-    <form className={agentsStart} onSubmit={start}>
+    <form
+      className={agentsStart}
+      onSubmit={(e) => {
+        e.preventDefault();
+        void start();
+      }}
+    >
+      <SetUpBrowser host={host} why="Each start from this browser is asked about on that computer." />
       <textarea aria-label="First message" placeholder="What should the agent do?" value={prompt} required rows={3} onChange={(e) => setPrompt(e.target.value)} />
       <div className={agentsNew}>
         <input aria-label="Folder" placeholder={newFolderIn(host)} value={folder} onChange={(e) => setFolder(e.target.value)} />
@@ -604,7 +669,16 @@ function StartOnHost({ host }: { host: AgentbaseHostView }) {
           Start {PROVIDER_NAMES[provider]}
         </Button>
       </div>
-      {error && <p className={`${agentsError} whitespace-pre-line`} role="alert">{error}</p>}
+      {error && (
+        <p className={`${agentsError} whitespace-pre-line`} role="alert">
+          {error}{" "}
+          {unconfirmed && (
+            <button type="button" disabled={busy || !prompt.trim()} className={linkButton} onClick={() => void start(true)}>
+              Ask on {host.name} instead
+            </button>
+          )}
+        </p>
+      )}
     </form>
   );
 }
@@ -928,7 +1002,12 @@ function SessionPage({ id, where }: { id: string; where: Where }) {
             In a terminal there: <code className="font-mono">{onHost.host.hello.asksNew ? "harness-launcher" : "agentbase"} starts</code>
           </p>
         )}
-        {onHost && !ended && onHost.session.waits && onHost.host.online && onHost.host.hello?.asksNew && <CodeToCompare id={id} host={onHost.host} />}
+        {onHost && !ended && onHost.session.waits && onHost.host.online && onHost.host.hello?.asksNew && (
+          <>
+            <CodeToCompare id={id} host={onHost.host} />
+            {isStartedHere(id) && <SetUpBrowser host={onHost.host} why="A yes there is for this start alone." />}
+          </>
+        )}
         {inTrash && (
           <div className="agents-trashed flex flex-wrap gap-2 mt-3">
             <Button onClick={putBack}>Put back</Button>
@@ -1293,8 +1372,14 @@ function SignedComposer({ on, host }: { on: { id: string; host: string }; host: 
     <form className={`${agentsStart} agents-composer`} onSubmit={send}>
       {unlisted && (
         <div className="mb-2 text-ui" role="status">
-          <p className="m-0">This browser isn't on {host.name}'s list yet, so it can't write to this agent. You add it once: {lowerFirst(whereToAdd(host.hello))}, and type this code:</p>
-          <p className="my-1 font-mono text-[length:18px] select-text">{code.shown}</p>
+          {host.hello?.added ? (
+            <SetUpBrowser host={host} why="This browser isn't on that computer's list yet, so it can't write to this agent." />
+          ) : (
+            <>
+              <p className="m-0">This browser isn't on {host.name}'s list yet, so it can't write to this agent. You add it once: {lowerFirst(whereToAdd(host.hello))}, and type this code:</p>
+              <p className="my-1 font-mono text-[length:18px] select-text">{code.shown}</p>
+            </>
+          )}
           <p className="m-0 text-muted-foreground">Not there right now? Write your message all the same: it stays here, in this browser, and you can send it once the code is typed there.</p>
         </div>
       )}

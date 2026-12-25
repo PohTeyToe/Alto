@@ -69,7 +69,7 @@ export interface AgentStartPrompt extends Asker {
   model?: string;
   effort?: string;
   /** Starts the session with what was picked; throws what went wrong, which the sheet shows. */
-  start: (pick: { host: string; provider: string; folder?: string; model?: string; effort?: string }) => Promise<AppAgentSession>;
+  start: (pick: { host: AgentbaseHostView; provider: string; folder?: string; model?: string; effort?: string }) => Promise<AppAgentSession>;
   /** The sheet's answer: the session it started, or null when the person cancelled. */
   answer: (session: AppAgentSession | null) => void;
 }
@@ -218,8 +218,9 @@ async function attach(app: InstalledApp, file: AgentsFile, id: string | undefine
 
 /** Alto's sheet for a new session from `file`: the session the person started there, or null. */
 async function askToStart(app: InstalledApp, file: AgentsFile, name: string, brief: string | undefined, wants: Pick<AgentStartPrompt, "provider" | "model" | "effort">): Promise<AppAgentSession | null> {
-  const start: AgentStartPrompt["start"] = async ({ host, folder, ...agent }) => {
-    const made = await startOnHost({ host, ...agent, prompt: brief ?? "", name, ...(folder ? { folder } : {}), open: await asOpened(app, file) });
+  const start: AgentStartPrompt["start"] = async ({ host: known, folder, ...agent }) => {
+    const host = known.id;
+    const made = await startOnHost({ host, known, ...agent, prompt: brief ?? "", name, ...(folder ? { folder } : {}), open: await asOpened(app, file) });
     keepPick({ host, ...(folder ? { folder } : {}) });
     // Its host and state as the person's hosts say them now: just asked to start, it is starting.
     return asApp(made, seen(made, await listHosts().catch(() => []), file), file);

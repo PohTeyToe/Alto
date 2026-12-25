@@ -32,12 +32,12 @@
 //
 // A host's session ends in Alto when the host says its agent ended.
 //
-// The socket carries JSON { t, … }. From the host: hello { version, platform, providers, folders, sessions, confirms?, devices?, asksNew?, choices?, runs?, asks? },
+// The socket carries JSON { t, … }. From the host: hello { version, platform, providers, folders, sessions, confirms?, devices?, added?, asksNew?, choices?, runs?, asks? },
 // session.state { id, state, conversation?, error?, waitsUntil?, why? }, and the ping `{"t":"ping"}`, which the runtime answers
 // `{"t":"pong"}` without waking the object; and session.turn { id, turn, at, status }, a turn its agent ended, which the
 // file that started the session hears (AgentSession.turnEnded), answered turn.ack { id, turn } once that file's runner has
 // it, or nobody is to: until then the host says it again on each connect. To the host: session.start { id, provider, folder?, prompt?,
-// model?, effort?, signature? } and session.stop { id }. The signature is the person's device's, over the rest of the start (the
+// model?, effort?, signature?, confirmation? }, session.stop { id } and device { key, passkey? }, a browser its person may add there. The signature is the person's device's, over the rest of the start (the
 // dashboard's device-key.ts): it goes on as it came, and the host alone checks it, against the devices trusted there
 // (hello's `devices`, their codes; none from a host that takes unsigned starts). A start or stop waits in `pending`
 // until the host says the session's state, and goes again on its next hello: a socket can die without either side
@@ -113,6 +113,36 @@ export interface HostSession {
   waitsUntil?: number;
   at: number;
 }
+/**
+ * A device on a host's list: `starts` "confirmed" when each of its starts is confirmed on it with its passkey (`code`:
+ * the device's with that), "alone" when its signature is enough, "asks" when the host asks its person about each.
+ */
+export interface AddedDevice {
+  kid: string;
+  starts: "asks" | "confirmed" | "alone";
+  code?: string;
+}
+const STARTS: readonly unknown[] = ["asks", "confirmed", "alone"];
+const addedOf = (list: unknown): AddedDevice[] | undefined =>
+  Array.isArray(list)
+    ? list.slice(0, 256).flatMap((d: Record<string, unknown> | null) => {
+        const [kid, code] = [str(d?.kid, 32), str(d?.code, 32)];
+        return kid && STARTS.includes(d?.starts) ? [{ kid, starts: d!.starts as AddedDevice["starts"], ...(code ? { code } : {}) }] : [];
+      })
+    : undefined;
+/** A browser of the person's, and the passkey it confirms starts with: each host is told, so that the code typed there finds them. */
+export interface NewDevice {
+  key: string;
+  passkey?: string;
+}
+/** How many of them a host is told on each connect: the last ones. */
+const DEVICES_KEPT = 10;
+/** A P-384 or P-256 public key as its raw point, in base64url; the host checks the rest. */
+export const deviceOf = (body: Record<string, unknown> | null): NewDevice | undefined => {
+  const isKey = (key: unknown, chars: number): key is string => typeof key === "string" && key.length === chars && /^[A-Za-z0-9_-]+$/.test(key);
+  if (!body || !isKey(body.key, 130) || (body.passkey !== undefined && !isKey(body.passkey, 87))) return undefined;
+  return { key: body.key, ...(body.passkey !== undefined ? { passkey: body.passkey as string } : {}) };
+};
 export interface Hello {
   version?: string;
   platform?: string;
@@ -124,6 +154,8 @@ export interface Hello {
   asks?: "terminal" | "agentbase";
   /** The codes of the devices it starts agents for; none: it takes unsigned starts. */
   devices?: string[];
+  /** What a start of each of `devices` needs; a host that says it knows confirmations (session.start's `confirmation`). */
+  added?: AddedDevice[];
   /** A start signed by a device that isn't among `devices` waits there for the person's yes; else it refuses it unasked. */
   asksNew?: true;
   /** What a person sends an agent goes there signed, and it takes nothing else in their name. */
@@ -171,7 +203,12 @@ const answerOf = (m: Record<string, unknown>): CommandAnswer | undefined => {
   if (m.state === "refused") return { state: "refused", why: { code: str(why?.code, 40) ?? "unknown", text: str(why?.text, 300) ?? "" }, ...(value ? { value } : {}) };
   return undefined;
 };
-type Pending = ({ t: "session.start"; id: string; signature?: unknown } & HostStart) | { t: "session.stop"; id: string };
+/** Who asked for a start, for the host alone to check: the device's signature, and the person's confirmation on it. */
+interface Proof {
+  signature?: unknown;
+  confirmation?: unknown;
+}
+type Pending = ({ t: "session.start"; id: string } & Proof & HostStart) | { t: "session.stop"; id: string };
 
 /** A host token: `<host id>.<secret>`; the host keeps the secret's hash. */
 const parseToken = (request: Request) => {
@@ -278,7 +315,7 @@ export class AgentbaseHost extends DurableObject<Env> {
   }
 
   /** Starts a session's agent on this host: only its owner's, only while it is online. */
-  start(owner: string, s: { id: string; signature?: unknown } & HostStart): { ok: true } | { error: string; message: string; status: number } {
+  start(owner: string, s: { id: string } & Proof & HostStart): { ok: true } | { error: string; message: string; status: number } {
     const h = this.#host();
     if (!h || h.owner !== owner) return { error: "no-host", message: "No such host.", status: 404 };
     if (!this.#connected()) return { error: "host-offline", message: `${h.name} isn't connected right now. Try again in a moment, or open ${appsOn({ hello: this.#kv.get<Hello>("hello") })} on it.`, status: 409 };
@@ -289,6 +326,20 @@ export class AgentbaseHost extends DurableObject<Env> {
     this.#keepSessions(sessions);
     this.#ask({ t: "session.start", ...s });
     return { ok: true };
+  }
+
+  /** Tells the host of a browser that its person may add there: now, and on its next connects. It adds nothing. */
+  device(owner: string, d: NewDevice): boolean {
+    const h = this.#host();
+    if (!h || h.owner !== owner) return false;
+    const kept = [...this.#devices().filter((one) => one.key !== d.key || (one.passkey && one.passkey !== d.passkey)), d].slice(-DEVICES_KEPT);
+    this.#kv.put("devices", kept);
+    const ws = this.#socket();
+    if (ws) this.#send(ws, { t: "device", ...d });
+    return true;
+  }
+  #devices(): NewDevice[] {
+    return this.#kv.get<NewDevice[]>("devices") ?? [];
   }
 
   /** A session's commands, oldest first. */
@@ -416,10 +467,12 @@ export class AgentbaseHost extends DurableObject<Env> {
       const providers = Array.isArray(m.providers) ? m.providers.slice(0, 8).map((p: Record<string, unknown>) => ({ kind: str(p?.kind, 32) ?? "?", installed: p?.installed === true, ...(str(p?.version, 32) ? { version: str(p.version, 32) } : {}) })) : [];
       const folders = Array.isArray(m.folders) ? m.folders.slice(0, 16).flatMap((f) => (typeof f === "string" ? [f.slice(0, 512)] : [])) : [];
       const devices = Array.isArray(m.devices) ? m.devices.slice(0, 256).flatMap((d) => (typeof d === "string" ? [d.slice(0, 32)] : [])) : undefined;
+      const added = addedOf(m.added);
       const runs = Array.isArray(m.runs) ? m.runs.slice(0, 8).filter(isProvider) : undefined;
-      const hello = { version: str(m.version, 32), platform: str(m.platform, 32), providers, folders, ...(m.confirms === true ? { confirms: true as const } : {}), ...(devices ? { devices } : {}), ...(m.asksNew === true ? { asksNew: true as const } : {}), ...(m.signs === true ? { signs: true as const } : {}), ...(m.choices === true ? { choices: true as const } : {}), ...(runs ? { runs } : {}), ...(m.asks === "terminal" || m.asks === "agentbase" ? { asks: m.asks } : {}) } satisfies Hello;
+      const hello = { version: str(m.version, 32), platform: str(m.platform, 32), providers, folders, ...(m.confirms === true ? { confirms: true as const } : {}), ...(devices ? { devices } : {}), ...(added ? { added } : {}), ...(m.asksNew === true ? { asksNew: true as const } : {}), ...(m.signs === true ? { signs: true as const } : {}), ...(m.choices === true ? { choices: true as const } : {}), ...(runs ? { runs } : {}), ...(m.asks === "terminal" || m.asks === "agentbase" ? { asks: m.asks } : {}) } satisfies Hello;
       this.#kv.put("hello", hello);
       if (Array.isArray(m.sessions)) for (const s of m.sessions.slice(0, MAX_SESSIONS)) this.#state(s as Record<string, unknown>);
+      if (added) for (const d of this.#devices()) this.#send(ws, { t: "device", ...d });
       // What the host may have missed: each in order, on this socket.
       for (const p of this.#pending()) {
         // It may have gone back to an older version since. Not installed doesn't end a start that waits: an agent is gone for a
@@ -946,8 +999,11 @@ async function notMember(membership: (user: string) => Promise<MembershipNow>, o
 /** One that stays noted is forgotten when the hosts are next read. */
 const forgetHostOf = (exports: any, user: string, id: string) => exports.Workspace.getByName(user).forgetAgentbaseHost(id).catch(() => {});
 
+/** What of a start only the host checks. */
+export const proofOf = ({ signature, confirmation }: Proof): Proof => ({ ...(signature !== undefined ? { signature } : {}), ...(confirmation !== undefined ? { confirmation } : {}) });
+
 /** What POST /agents takes to start a session on a host, checked; a string says what is wrong. */
-export function hostStartOf(body: Record<string, unknown>): ({ host: string; id?: string; signature?: unknown } & HostStart) | string {
+export function hostStartOf(body: Record<string, unknown>): ({ host: string; id?: string } & Proof & HostStart) | string {
   if (typeof body.host !== "string" || !HOST_ID.test(body.host)) return "Name the host by its id.";
   const provider = body.provider ?? "claude";
   if (!isProvider(provider)) return `provider is one of ${Object.keys(PROVIDER_NAMES).join(", ")}.`;
@@ -959,6 +1015,7 @@ export function hostStartOf(body: Record<string, unknown>): ({ host: string; id?
   if (effort === undefined || (effort && !isChoice(effort))) return "effort is a level's name, as the agent knows it.";
   if (body.id !== undefined && (typeof body.id !== "string" || !SESSION_ID.test(body.id))) return "id is a new session's id.";
   if (body.signature !== undefined && (body.id === undefined || JSON.stringify(body.signature).length > SIGNATURE_MAX)) return "A signed start sends its session's id and one signature.";
-  const signed = { ...(body.id !== undefined ? { id: body.id as string } : {}), ...(body.signature !== undefined ? { signature: body.signature } : {}) };
+  if (body.confirmation !== undefined && (body.signature === undefined || JSON.stringify(body.confirmation).length > SIGNATURE_MAX)) return "A confirmation comes with a signed start.";
+  const signed = { ...(body.id !== undefined ? { id: body.id as string } : {}), ...proofOf(body) };
   return { host: body.host, ...startAsSent({ provider, folder: body.folder, prompt: body.prompt, model, effort }), ...signed };
 }
