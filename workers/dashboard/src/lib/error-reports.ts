@@ -47,7 +47,9 @@ export type ShellCode = (typeof SHELL_CODES)[number];
  * a new key, without their key here, with something in the cloud, and failed at the last try. And where the browser doesn't
  * say which frame was pressed (first-open.ts framePresses), how often a likely press for alto.install was surely the app's
  * ("heard") or not ("unsure", so Alto asked). And the apps a device has twice, under an address each, so that the old copy
- * can't follow its move (did-moves.ts), once a day per browser.
+ * can't follow its move (did-moves.ts), once a day per browser. And, once a launch where the browser does say it, whether
+ * an app's save or assistant key came with the browser's word ("told") or from an older script without it ("old",
+ * sandbox.ts countKey).
  */
 export const COUNT_CODES = ["install-press/safari-heard", "install-press/safari-unsure", "install-press/firefox-heard", "install-press/firefox-unsure", "old-key-apps/installed", "old-key-apps/moved", "old-key-apps/no-key", "old-key-apps/cloud", "old-key-apps/failed", "moved-twice/apps", "app-key/told", "app-key/old"] as const;
 export type CountCode = (typeof COUNT_CODES)[number];
