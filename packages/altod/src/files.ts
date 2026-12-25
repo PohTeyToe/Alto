@@ -99,12 +99,13 @@ export const DEFAULT_STORAGE_MB = FILE_STORAGE_BYTES / 1024 / 1024;
 
 /**
  * Only the box opens the app's database with SQLite. The host reads its bytes, and of what the app may have put beside
- * it no more than one commit that rewrites the whole database needs: its pages, and a few bytes for each. `room`: the
- * most it may hold.
+ * it no more than one commit that rewrites the whole database needs: its pages, and a few bytes for each. How much that
+ * is comes from the owner's limit alone, never from the file, whose length the app sets. An update may write twice the
+ * file and the limit (updateRoom), and a file within its limit makes that three times the limit.
  */
-async function checkBoxPages(path: string, room: number) {
+async function checkBoxPages(path: string, storageBytes: number, updating: boolean) {
   const refused = (why: string) => new FileError("box-start-failed", `${BOX_DATABASE} ends partway through a page${why}`, 503);
-  const short = await boxEndsShort(path, room * 1.1).catch((e: unknown) => {
+  const short = await boxEndsShort(path, storageBytes * (updating ? 3 : 1) * 1.1).catch((e: unknown) => {
     if (!(e instanceof WalTooBig)) throw e;
     throw refused(`, and its -wal is too big to check for the rest. Start altod with a higher --storage-mb, or stop it and restore the file's folders from a backup.`);
   });
@@ -519,10 +520,9 @@ function openFile(o: FilesOptions) {
       const recovering = row.ran && rollsBack(boxDb);
       // An update may copy the whole file and more: refused, it would end half done and keep every call out, deletes included.
       const updating = !!row.ran && row.ran !== row.build;
-      const room = updating ? updateRoom(row.build) : o.storageBytes;
-      if (row.ran && !recovering) await checkBoxPages(boxDb, room);
+      if (row.ran && !recovering) await checkBoxPages(boxDb, o.storageBytes, updating);
       const box = await createSandbox({
-        ...boxModules(code, row.className, { dropsKeys: true, storageBytes: room }),
+        ...boxModules(code, row.className, { dropsKeys: true, storageBytes: updating ? updateRoom(row.build) : o.storageBytes }),
         files: boxDir(o.dataDir, id),
         bindings: { [BOX_PLATFORM]: platform },
         outbound: boxOutbound(record.network, o.lookup),
@@ -530,7 +530,7 @@ function openFile(o: FilesOptions) {
         onLog: (line) => o.onAppLog?.(id, line),
       });
       try {
-        if (recovering) await checkBoxPages(boxDb, room);
+        if (recovering) await checkBoxPages(boxDb, o.storageBytes, updating);
         const origins = [...originsOf(row.did)];
         // A box that ended on its own (a crash, a limit) says so with a SandboxError other than its handler's.
         const send = (r: Request) =>

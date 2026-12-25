@@ -241,8 +241,8 @@ that rollback nothing is changed on disk. A short page in `liveworker.sqlite` gi
 `host.sqlite` gives `host-error` (500) with the path in the log. These length checks can't detect damage that leaves a
 file the same size or bring back data a previous restore lost.
 
-The app itself writes the `-wal` of `liveworker.sqlite`, so altod reads at most a tenth more of it than the file may
-hold (`--storage-mb`). If that doesn't settle it, the file stays closed and the error says so.
+The app itself writes the `-wal` of `liveworker.sqlite`, so altod reads at most a tenth more of it than `--storage-mb`,
+or than three times that during an update. If that doesn't settle it, the file stays closed and the error says so.
 
 **Stop altod before you restore any of this**, also for a file it doesn't open. Then replace the file's whole folders,
 `boxes/<id>/` and `host/<id>/`, not single files in them: SQLite keeps an unfinished write beside a database, in
