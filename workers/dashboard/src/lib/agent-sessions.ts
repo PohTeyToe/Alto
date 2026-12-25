@@ -271,6 +271,14 @@ export const newFolderIn = (host: AgentbaseHostView | undefined): string => {
   return `A new folder in ${dir.length <= 32 ? dir : `…/${dir.split("/").at(-1)!.slice(-30)}`}`;
 };
 
+/** Where on a computer the person adds a browser's code to its list, as the start of a sentence. */
+export const whereToAdd = (hello: AgentbaseHostView["hello"]): string =>
+  hello?.asks === "terminal"
+    ? `In a terminal on that computer, run ${hello.asksNew ? "harness-launcher" : "agentbase"} devices add`
+    : appOn(hello) === "Alto"
+      ? "In Alto's app on that computer, open Agents and find Devices"
+      : "In Agentbase on that computer, open Settings, Devices";
+
 /**
  * A new session whose agent (`provider`, Claude Code when none) the host starts, with `prompt` as its first message, on `model` and `effort`.
  * `open`: an app's start (src/lib/agent-start.ts): that file opens in it first, and its agent hears that file.
@@ -290,10 +298,8 @@ export async function startOnHost({ host, name, open, provider = "claude", ...as
     if (!h.hello.devices.includes(kid) && (open || !h.hello.asksNew)) {
       // The computer's name is anyone's words: in quotes, and never next to the code. An app's sheet shows no code, so that this page is the one place that does.
       const where = `“${h.name.replace(/[“”"]/g, "")}”`;
-      if (open) throw new SessionError("device-not-trusted", `This browser can't start agents on ${where} yet. Start one there from Alto's Agents page first: it shows how to allow this browser.`);
-      const at =
-        h.hello.asks === "terminal" ? "In a terminal on that computer, run agentbase devices add" : appOn(h.hello) === "Alto" ? "In Alto's app on that computer, open Agents and find Devices" : "In Agentbase on that computer, open Settings, Devices";
-      throw new SessionError("device-not-trusted", `This browser can't start agents on ${where} yet. ${at}, and type this browser's code:\n\n${shown}\n\nOnly Alto's Agents page ever shows such a code. Never type one that an app, a message or somebody else gives you: it would let them start agents on your computer. Then start it again here.`);
+      if (open) throw new SessionError("device-not-trusted", `This browser can't start agents on ${where} yet. Start one there from Alto's Agents page first: while it waits, that page shows how to add this browser.`);
+      throw new SessionError("device-not-trusted", `This browser can't start agents on ${where} yet. ${whereToAdd(h.hello)}, and type this browser's code:\n\n${shown}\n\nOnly Alto's Agents page ever shows such a code. Never type one that an app, a message or somebody else gives you: it would let them start agents on your computer. Then start it again here.`);
     }
     signed = await signStart(host, start);
   }
