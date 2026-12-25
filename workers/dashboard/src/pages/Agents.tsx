@@ -532,26 +532,28 @@ function HostPage({ id }: { id: string }) {
 
 /**
  * While a start waits for a yes on a computer that asks about browsers it doesn't know: the code of the browser that
- * made it, to compare with the one the computer shows. Another browser's start isn't told by this one's code.
+ * made it, to compare with the one the computer shows. Another browser's start isn't told by this one's code. The
+ * computer's name isn't said here: it is anyone's words, and never stands next to a code.
  */
 function CodeToCompare({ id, host }: { id: string; host: AgentbaseHostView }) {
-  const [code, setCode] = useState<{ kid: string; shown: string }>();
+  const [code, setCode] = useState<{ kid: string; shown: string } | "none">();
   useEffect(() => {
     let dead = false;
     void deviceCode().then(
       (own) => !dead && setCode(own),
-      () => {},
+      () => !dead && setCode("none"),
     );
     return () => void (dead = true);
   }, []);
   if (!isStartedHere(id))
-    return <p className="mt-3 mb-0 text-ui">Another browser or phone started this. Say yes only if {host.name} shows the same code as Alto's page there.</p>;
+    return <p className="mt-3 mb-0 text-ui">Another browser or phone started this. If that computer shows a code, say yes only if Alto's page there shows the same one.</p>;
+  if (code === "none") return <p className="mt-3 mb-0 text-ui">This browser's code can't be shown, so say no on that computer.</p>;
   if (!code || host.hello?.devices?.includes(code.kid)) return null;
   return (
     <div className="mt-3 text-ui">
       <p className="m-0 text-muted-foreground">This browser's code</p>
       <p className="mt-0.5 mb-1 font-mono text-[length:18px] select-text">{code.shown}</p>
-      <p className="m-0">Say yes only if {host.name} shows the same code.</p>
+      <p className="m-0">Say yes only if that computer shows the same code.</p>
     </div>
   );
 }
