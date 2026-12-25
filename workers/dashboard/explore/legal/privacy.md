@@ -66,13 +66,13 @@ We don't make automated decisions about you that have legal or similarly serious
 - Connections: GitHub, your Atmosphere server, and any server you add receive the requests apps make through them.
 - Notifications travel, encrypted, through your browser's push service, such as Apple's or Google's.
 
-**People you share with.** They see the file, and your name, picture and handle. Anyone signed in to Alto who knows your handle can see your name and picture. A file you open to the web can be read by anyone. Some files have no owner: anyone with the link can read and change them.
+**People you share with.** They see the file, and your name, picture and handle. The file's owner sees which agents you let into it. Whoever added a server to it sees how often you used it, and when last. Anyone signed in to Alto who knows your handle can see your name and picture. A file you open to the web can be read by anyone. Some files have no owner: anyone with the link can read and change them.
 
 **The law, or a new owner.** We hand over information when the law requires it, or to protect people or our rights. If Alto is sold or merged, your information may go with it, under this policy. For Google data, we would ask you first.
 
 ## Apps made by others
 
-Anyone can make an app for Alto. We don't review them all. An app you use gets your Alto ID, name, picture, and role in the file, the same for others in that file, and everything in the files you use with it. It gets more only if you allow it, such as using your AI key or GitHub. Alto doesn't give apps your email address or your keys.
+Anyone can make an app for Alto. We don't review them all. An app you use gets your Alto ID, name, picture, and role in the file, the same for others who are or were in that file, and everything in the files you use with it. It gets more only if you allow it, such as using your AI key or GitHub. Alto doesn't give apps your email address or your keys.
 
 An app can send what it reads to its own servers or to others. App info shows which websites its backend may reach. What its maker does with your information is covered by their policy, not this one.
 
@@ -108,6 +108,7 @@ We are in the United States, and so is our sign-in database. Files in Alto's clo
 - **Apps you publish:** for good, also after you delete your account, since other people's files run on them. You can take them out of the store.
 - **Short notes:** which browser you decided a permission in, about an hour, and when, 30 days; which browser made a new file, about a week.
 - **A handle you gave up:** for good, so that nobody else can take it.
+- **That you were on someone's file:** your name and picture, as long as the file, also after you leave, so that what you wrote there keeps its author.
 - **Agent sessions:** until 30 days after they end, in Trash. You can also delete them at once.
 - **Server logs:** up to 7 days.
 - **Error reports:** as long as they help us fix or recognize a problem. There is no fixed date.
