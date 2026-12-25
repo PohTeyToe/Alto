@@ -98,7 +98,7 @@ export const sayHello = async (session: string, host: string): Promise<void> => 
 };
 
 /** Alto won't take it, however often it is sent: it never reaches the computer. */
-export const ALTO_REFUSED = "alto-refused";
+const ALTO_REFUSED = "alto-refused";
 /** Hands it to Alto; the one it couldn't, with why. It goes again with the next look, unless Alto won't ever take it. */
 const post = async (session: string, { error: _, ...sent }: Sent): Promise<Sent> => {
   const { command, own, data, signature } = sent;
@@ -163,9 +163,19 @@ export const dropCommand = (session: string, command: string): Promise<void> =>
 export const beginAgain = (session: string, host: string, value: string): Promise<void> =>
   locked(session, async (at) => {
     const chain = await read(at);
-    const lost = chain.sent.map((s) => (isOver(s) ? { ...s, passed: true as const } : { ...s, answer: { state: "refused" as const, why: { code: "begin-again", text: "" } } }));
+    const lost = chain.sent.map((s) => (isOver(s) ? { ...s, passed: true as const } : { ...s, answer: { state: "refused" as const, why: { code: "begin-again", text: LOST } } }));
     await post(session, await make(at, session, host, { event: "begin again", value }, { ...chain, sent: lost }, 0, ""));
   });
+
+const LOST = "it lost its record of what you sent";
+/** Who didn't take a command, and why, as a page says it: Alto itself, or the computer, of which only Alto tells. */
+export const refusalOf = ({ answer }: Sent): { by: "alto" | "computer"; why: string } | undefined =>
+  answer?.state !== "refused" ? undefined : answer.why.code === ALTO_REFUSED ? { by: "alto", why: answer.why.text } : { by: "computer", why: answer.why.code === "begin-again" ? LOST : answer.why.text };
+/** The same of a file's name, in one sentence. */
+export const nameRefused = (s: Sent & { own: { event: "open"; file: CommandFile } }, computer: string): string => {
+  const no = refusalOf(s);
+  return `${no?.by === "alto" ? "Alto" : `Alto says ${computer}`} didn't take the name of ${s.own.file.name}${no?.why ? `: ${no.why}` : ""}.`;
+};
 
 /** Answered for good. */
 export const isOver = ({ answer }: Sent) => answer !== undefined && answer.state !== "waits";

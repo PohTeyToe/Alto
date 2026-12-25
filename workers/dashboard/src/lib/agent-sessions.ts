@@ -7,7 +7,7 @@ import type { SessionPair } from "../../../cloud/session-core";
 import { readRefusal } from "./cloud-refusal";
 import { CLOUD, SIGN_IN_ENDED, parseLiveWorkerId } from "./live-workers/model";
 import { hostSessionCall } from "./live-workers/saved-hosts";
-import { noteStart, sendCommand, shownNameOf, outcomeOf, refusedOpens, type Sent } from "./agent-commands";
+import { noteStart, sendCommand, shownNameOf, nameRefused, outcomeOf, refusedOpens, type Sent } from "./agent-commands";
 import { deviceCode, signStart } from "./device-key";
 import { appOn, startAsSent, type EndedWhy, type HostStart } from "../../../cloud/agent-sessions";
 
@@ -297,7 +297,7 @@ const signOpenedAway = async (on: { id: string; host: string }, v: AgentSessionV
   const sent = await signOpened(on, v, picked);
   void outcomeOf(on.id, on.host, sent).then((now) => {
     for (const s of refusedOpens(now ?? []))
-      if (s.answer?.state === "refused") window.alert(`${s.own.file.name} is open for the agent, but Alto says its computer didn't take the file's name: ${s.answer.why.text}. The session's page in Agents shows how to send it again.`);
+      window.alert(`${s.own.file.name} is open for the agent. ${nameRefused(s, "its computer")} The session's page in Agents shows how to send it again.`);
   }, () => {});
 };
 /** The computer a session's agent runs on, when what the person sends there has to be signed. */

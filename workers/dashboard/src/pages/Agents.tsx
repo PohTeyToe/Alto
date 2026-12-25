@@ -19,7 +19,7 @@ import { dropCloudTreeCache, isUnread, ownCloudTree, UNREAD_WORDS, useAccount, W
 import { COMING_SOON, MAC_PAGE, onMac, useMacApp } from "../lib/mac-app";
 import { THIS_MAC_PATH, altoDesktop } from "../lib/alto-desktop";
 import { CLOUD, SIGN_IN_ENDED, parseLiveWorkerId, purgeAt } from "../lib/live-workers/model";
-import { OTHER_ACCOUNT, closePicked, endBoth, inPlace, noAnswer, openBeside, openedWith, otherNow, useOther, whyNot, type Placed } from "../lib/session-pair";
+import { OTHER_ACCOUNT, closeFile, endBoth, inPlace, noAnswer, openBeside, openedWith, otherNow, useOther, whyNot, type Placed } from "../lib/session-pair";
 import { signIn } from "../lib/sign-in";
 import { type HostFile } from "../lib/live-workers/hosts";
 import type { HostLogin } from "../lib/live-workers/host-client";
@@ -65,7 +65,7 @@ import {
   type Switches,
   type Where,
 } from "../lib/agent-sessions";
-import { ALTO_REFUSED, beginAgain, dropCommand, refusedOpens, sayHello, isOver, lookAtCommands, sendCommand, type Sent } from "../lib/agent-commands";
+import { beginAgain, dropCommand, nameRefused, refusalOf, refusedOpens, sayHello, isOver, lookAtCommands, sendCommand, type Sent } from "../lib/agent-commands";
 import { sawOf } from "../lib/agent-said";
 import { deviceCode } from "../lib/device-key";
 import { pin } from "../lib/file-agents";
@@ -654,7 +654,7 @@ function SessionPage({ id, where }: { id: string; where: Where }) {
   const close = (at: Placed, file: SessionFile) => {
     setFileError(undefined);
     return act(async () => {
-      const done = await closePicked(at.where, at.session.id, file, at.as);
+      const done = await closeFile(at.where, at.session.id, file, at.as);
       if (done.left.length) setFileError(done.left.join(" "));
       again();
       return at.where === where ? done.session : getSession(where, id);
@@ -1159,8 +1159,12 @@ function Composer({ id }: { id: string }) {
 }
 
 /** What became of a message, for the person. Alto passes the answer on, and could say so of one it kept. */
-const fateOf = ({ answer, error }: Sent): string =>
-  answer === undefined ? (error ? `Not sent yet, Alto tries again: ${error}` : "Sent") : answer.state === "received" ? "Alto says received" : answer.state === "waits" ? "Waits for one before it" : answer.why.code === "begin-again" ? "Alto says not taken" : `${answer.why.code === ALTO_REFUSED ? "Not taken" : "Alto says not taken"}: ${answer.why.text}`;
+const fateOf = (s: Sent): string => {
+  const no = refusalOf(s);
+  if (no) return `${no.by === "alto" ? "Not taken" : "Alto says not taken"}: ${no.why}`;
+  if (!s.answer) return s.error ? `Not sent yet, Alto tries again: ${s.error}` : "Sent";
+  return s.answer.state === "received" ? "Alto says received" : "Waits for one before it";
+};
 /**
  * The files the person opened whose signed name the agent's computer didn't take: the agent can use them, and hears of
  * them without their name. Each with why, and a way to sign it anew.
@@ -1181,7 +1185,7 @@ function RefusedOpens({ on, host, files }: { on: { id: string; host: string }; h
     <div className={agentsError} role="alert">
       {refused.map((s) => (
         <p key={s.command} className="m-0">
-          Alto says {host.name} didn't take the name of {s.own.file.name}: {s.answer?.state === "refused" && s.answer.why.text}. The agent can use the file, but hears of it without its name.{" "}
+          {nameRefused(s, host.name)} The agent can use the file, but hears of it without its name.{" "}
           {s.answer?.state === "refused" && s.answer.why.code === "unlisted" && `First add this browser there: Transcript shows its code. `}
           <button
             type="button"

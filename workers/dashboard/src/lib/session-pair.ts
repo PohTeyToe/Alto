@@ -186,8 +186,25 @@ export const otherNow = (of: Placed): Promise<Placed | null | (Error & { code?: 
  * `left`: what is, or may be, still open on the other server, for the person: a caller shows it on the page that lists
  * those files, or tells them where that is (tellLeft). Whatever else closed the first file (a CLI, an agent, a session
  * that ended), that page lists what it left there as such (openedWith).
+ * The agent's computer is told of all that closed, whoever closes: a person, or an app that detaches its agent.
  */
 export async function closeFile(where: string | undefined, id: string, file: Pick<SessionFile, "lw" | "kind" | "connection">, as?: string): Promise<{ session: AgentSessionView; left: string[] }> {
+  const before = where ? [] : (await getSession(where, id, as)).files.map(fileId);
+  const done = await closeOn(where, id, file, as);
+  if (!where) await tellClosed(id, [...new Set([fileId(file), ...before])].filter((one) => !done.session.files.some((f) => fileId(f) === one)));
+  return done;
+}
+const fileId = (f: Pick<SessionFile, "lw" | "connection">) => f.connection ?? f.lw;
+/** The agent's computer, signed, when it takes that alone. The files are closed by now: a computer that isn't told only keeps their names. */
+const tellClosed = async (id: string, files: readonly string[]): Promise<void> => {
+  try {
+    const on = await signsOn(id);
+    if (on) for (const file of files) await sendCommand(on.id, on.host, { event: "close", file });
+  } catch {
+    // Not signed in any more, or nothing can be kept here.
+  }
+};
+async function closeOn(where: string | undefined, id: string, file: Pick<SessionFile, "lw" | "kind" | "connection">, as?: string): Promise<{ session: AgentSessionView; left: string[] }> {
   const now = async (): Promise<Placed> => ({ where, session: await getSession(where, id, as), ...(as !== undefined && { as }) });
   const other = await otherNow(await now());
   // Read again: the other server may have taken seconds, and a name be another file's since.
@@ -208,17 +225,6 @@ export async function closeFile(where: string | undefined, id: string, file: Pic
     for (const o of closesWith(f, [...at.session.files, ...other.session.files])) if (o !== f) await shut(other.session.files.includes(o) ? other : at, o);
   }
   return { session: await closeInSession(where, id, f.alias, as), left };
-}
-/** closeFile for the person: the agent's computer is told too, signed, when it takes that alone, of all that closed. Every way they close a file goes through this. */
-export async function closePicked(where: string | undefined, id: string, file: Pick<SessionFile, "lw" | "kind" | "connection">, as?: string): Promise<{ session: AgentSessionView; left: string[] }> {
-  const on = where ? undefined : await signsOn(id);
-  if (!on) return closeFile(where, id, file, as);
-  const idOf = (f: Pick<SessionFile, "lw" | "connection">) => f.connection ?? f.lw;
-  const before = (await getSession(where, id, as)).files.map(idOf);
-  const done = await closeFile(where, id, file, as);
-  const open = new Set(done.session.files.map(idOf));
-  for (const one of before) if (!open.has(one)) await sendCommand(on.id, on.host, { event: "close", file: one });
-  return done;
 }
 /** Tells the person what closeFile left, away from the page that lists it. */
 export const tellLeft = (left: string[]) => void (left.length && window.alert(`${left.join(" ")} Once it can be reached, close them on the session's page in Agents.`));
