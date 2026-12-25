@@ -402,6 +402,54 @@ button.page-icon:is(:hover, :focus-visible, [data-open]) {
   text-align: right;
 }
 
+/* Who is here, in the bar: a dot each in their color, a little over one another, as Canvas has them. */
+.here-dots {
+  display: inline-flex;
+  align-items: center;
+}
+.here-dots > span {
+  width: 8px;
+  height: 8px;
+  border-radius: 999px;
+  box-shadow: 0 0 0 1.5px var(--surface);
+}
+.here-dots > span + span {
+  margin-left: -3px;
+}
+/* And in the panel: a row each, the face ringed in the same color, the name, and what they can do. */
+.here-list {
+  display: grid;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.here-list > li {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 40px;
+}
+.here-face {
+  flex: none;
+  border-radius: 999px;
+  box-shadow:
+    0 0 0 2px var(--surface),
+    0 0 0 3.5px var(--color);
+}
+.here-name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.here-list small {
+  flex: none;
+  color: var(--ink-3);
+  font-size: 12px;
+}
+
 /* The panel's foot: its buttons, side by side and as wide as each other, stay at the bottom of the panel however
    little is over them (the panel's body leaves that room under its parts). In a sheet they follow the settings. */
 .settings-foot {

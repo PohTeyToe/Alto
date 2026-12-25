@@ -50,7 +50,7 @@ import { alto, CloudError, type AppFile, type LiveWorker } from "@alto-os/sdk";
 import { cloudTransport } from "@alto-os/sdk/statewire";
 import { useAppName } from "alto-ui/app-name";
 import { copyText } from "alto-ui/clipboard";
-import { ChoiceField, Confirm, Dialog, Fold, Icon, IconButton, Item, keys, LikeButton, Line, Menu, Panel, Pop, Skeleton, SkeletonReveal, Sub, Switch, Tip, Toasts, useBack, useNarrow, Waiting, type AnyIcon, type Toast } from "alto-ui/kit";
+import { Avatar, ChoiceField, Confirm, Dialog, Fold, Icon, IconButton, Item, keys, LikeButton, Line, Menu, NumberPop, Panel, Pop, Skeleton, SkeletonReveal, Sub, Switch, Tip, Toasts, useBack, useNarrow, Waiting, type AnyIcon, type Toast } from "alto-ui/kit";
 import { BACKGROUNDS, Bg } from "alto-ui/kit/bg";
 import { setDark, useDark } from "alto-ui/kit/theme";
 import { useCanWrite } from "alto-ui/live";
@@ -461,6 +461,9 @@ function TemplateLook({ template }: { template: Template }) {
   );
 }
 
+/** Someone who has the page open now: their name and picture where Alto gives them, their color among the others, and whether they are this page's own person. */
+type Person = { id: string; name?: string; image?: string; color: string; write: boolean; me: boolean };
+
 type Head = { id: string; level: number; text: string };
 /**
  * The page's headings at its edge, a dash each: longer for a longer name and for a first-level heading, dark for the
@@ -492,9 +495,10 @@ function Outline({ heads, reading, onGo }: { heads: Head[]; reading?: string; on
 /**
  * `say`: a line for the person, about what was just done or, as a `problem`, what went wrong. `onDuplicate`, `onDelete`:
  * what the page's menu does with the file itself. `onMake`: a new page that starts as this edit, opened in its tab.
- * `onShare`: Alto's Share sheet, which the button at the bar's end opens.
+ * `onShare`: Alto's Share sheet, which the button at the bar's end opens. `people`: who has the page open now, this
+ * person first.
  */
-function Sheet({ file, state, canEdit, send, say, onDuplicate, onDelete, onMake, onShare, editor: held }: { file: string; state: State; canEdit: boolean; send: (edit: Edit) => void; say: (text: string, problem?: boolean) => void; onDuplicate: () => void; onDelete: () => void; onMake: (edit: Edit) => void; onShare: () => void; editor: { current: Editor | undefined } }) {
+function Sheet({ file, state, canEdit, people, send, say, onDuplicate, onDelete, onMake, onShare, editor: held }: { file: string; state: State; canEdit: boolean; people: Person[]; send: (edit: Edit) => void; say: (text: string, problem?: boolean) => void; onDuplicate: () => void; onDelete: () => void; onMake: (edit: Edit) => void; onShare: () => void; editor: { current: Editor | undefined } }) {
   const root = useRef<HTMLDivElement>(null);
   const title = useRef<HTMLTextAreaElement>(null);
   const [, redraw] = useReducer((n: number) => n + 1, 0);
@@ -536,7 +540,9 @@ function Sheet({ file, state, canEdit, send, say, onDuplicate, onDelete, onMake,
   /** The dialog the app's icon opens. */
   const [about, setAbout] = useState(false);
   const [prefs, setPrefs] = usePrefs();
-  const [settings, setSettings] = useState(false);
+  /** The panel beside the page: its settings, or who is here. One at a time. */
+  const [side, setSide] = useState<"settings" | "people">();
+  const settings = side === "settings";
   const [commands, setCommands] = useState(false);
   /** The question before the page's blocks go. */
   const [clearing, setClearing] = useState(false);
@@ -788,7 +794,7 @@ function Sheet({ file, state, canEdit, send, say, onDuplicate, onDelete, onMake,
         className="page"
         data-size={prefs.size === "default" ? undefined : prefs.size}
         data-wide={prefs.wide || undefined}
-        data-panel={settings || undefined}
+        data-panel={!!side || undefined}
         onPointerMove={hover}
         onPointerLeave={(e) => !gripOpen && !drop && !(e.relatedTarget instanceof Element && e.relatedTarget.closest(".grip")) && setGrip(undefined)}
         onScroll={() => {
@@ -927,7 +933,7 @@ function Sheet({ file, state, canEdit, send, say, onDuplicate, onDelete, onMake,
         </article>
       </main>
       {/* After the page, which fades under it: so its buttons are over the page, and take the presses. */}
-      {heads.length > 0 && !settings && (
+      {heads.length > 0 && !side && (
         <Outline
           heads={heads}
           reading={reading}
@@ -1028,7 +1034,7 @@ function Sheet({ file, state, canEdit, send, say, onDuplicate, onDelete, onMake,
                 <Tip label={state.pinned ? "Unpin" : "Pin"}>
                   <LikeButton icon={PinIcon} liked={state.pinned} label={state.pinned ? "Unpin page" : "Pin page"} onChange={(pinned) => send({ pinned })} />
                 </Tip>
-                <IconButton icon={Settings01Icon} label="Settings" on={settings} onClick={() => setSettings((open) => !open)} />
+                <IconButton icon={Settings01Icon} label="Settings" on={settings} onClick={() => setSide(settings ? undefined : "settings")} />
               </div>
             <div className="pill">
               <IconButton icon={Undo02Icon} label="Undo" shortcut="mod+z" disabled={!editor?.canUndo} onClick={() => editor?.undo()} />
@@ -1038,12 +1044,28 @@ function Sheet({ file, state, canEdit, send, say, onDuplicate, onDelete, onMake,
           ) : (
             <>
               <div className="pill">
-                <IconButton icon={Settings01Icon} label="Settings" on={settings} onClick={() => setSettings((open) => !open)} />
+                <IconButton icon={Settings01Icon} label="Settings" on={settings} onClick={() => setSide(settings ? undefined : "settings")} />
               </div>
               <p className="pill is-words">
                 <span>View only</span>
               </p>
             </>
+          )}
+          {/* Who has the page open now, this person too: a dot each and how many. A press lists them in the panel beside the page. */}
+          {people.length > 0 && (
+            <Tip label="Who is here">
+              <button type="button" className="pill is-words" aria-label={`${people.length} here`} aria-pressed={side === "people"} onClick={() => setSide(side === "people" ? undefined : "people")}>
+                <span className="here-dots" aria-hidden>
+                  {people.slice(0, 4).map((p) => (
+                    <span key={p.id} style={{ background: p.color }} />
+                  ))}
+                </span>
+                <span>
+                  <NumberPop value={people.length} />
+                  {!tight && " here"}
+                </span>
+              </button>
+            </Tip>
           )}
           {/* Alto's Share sheet, from the bar's end, as Canvas has it: the word beside its icon, or the icon alone in a narrow bar. */}
           {tight ? (
@@ -1175,7 +1197,7 @@ function Sheet({ file, state, canEdit, send, say, onDuplicate, onDelete, onMake,
       </Dialog>
       {/* The settings, in the kit's panel beside the page, as Canvas has its own. They are this device's. */}
       {settings && (
-        <Panel name="Settings" top="auto" onClose={() => setSettings(false)}>
+        <Panel name="Settings" top="auto" onClose={() => setSide(undefined)}>
           <section className="panel-part">
             <div className="panel-name">
               <h3>Page</h3>
@@ -1228,6 +1250,23 @@ function Sheet({ file, state, canEdit, send, say, onDuplicate, onDelete, onMake,
           ))}
         </div>
       </Dialog>
+      {side === "people" && (
+        <Panel name="Here now" top="auto" onClose={() => setSide(undefined)}>
+          <section className="panel-part">
+            <ul className="here-list">
+              {people.map((p) => (
+                <li key={p.id}>
+                  <span className="here-face" style={{ "--color": p.color } as CSSProperties}>
+                    <Avatar name={p.name ?? (p.me ? "You" : undefined)} image={p.image} size={28} />
+                  </span>
+                  <span className="here-name">{p.me ? (p.name ? `${p.name} (you)` : "You") : (p.name ?? "Someone")}</span>
+                  <small>{p.write ? "Can edit" : "View only"}</small>
+                </li>
+              ))}
+            </ul>
+          </section>
+        </Panel>
+      )}
       <Confirm open={clearing} onOpenChange={setClearing} title="Clear this page?" action="Clear" onAction={() => editor?.remove(blocks.map((b) => b.id))}>
         Everything written on it goes, for everyone on it. Its title, icon and cover stay, and Undo brings the writing back.
       </Confirm>
@@ -1256,7 +1295,37 @@ function Sheet({ file, state, canEdit, send, say, onDuplicate, onDelete, onMake,
 /** `onSettled`: the page has the file's state, or its word on why it can't come. */
 function Page({ worker, onSettled }: { worker: LiveWorker; onSettled: () => void }) {
   const [transport] = useState(() => cloudTransport<State, Commands>(worker));
-  const { state, commands, connection } = useStatewire<State | undefined, Commands>({ transport, optimistic });
+  const { state, commands, connection, setContext } = useStatewire<State | undefined, Commands>({ transport, optimistic });
+  // This page says it is here as it attaches (the host's contextChanged): `tab` is its own name for itself, so it knows
+  // which of the people on the page it is.
+  const [tab] = useState(newId);
+  useEffect(() => {
+    try {
+      setContext("default", { tab });
+    } catch {
+      // Not said: the page is on nobody's list of who is here, its own too.
+    }
+  }, [setContext, tab]);
+  // Their names and pictures, asked of Alto when someone comes whose name isn't known yet. Asked once each: one Alto
+  // has no name for stays without.
+  const [known, setKnown] = useState<Record<string, { name?: string; image?: string }>>({});
+  const peers = state?.peers ?? [];
+  const unknown = [...new Set(peers.map((p) => p.user))].filter((u) => u && !(u in known)).join(" ");
+  useEffect(() => {
+    if (!unknown) return;
+    let gone = false;
+    const asked = Object.fromEntries(unknown.split(" ").map((u) => [u, {}]));
+    worker.profiles().then(
+      (list) => !gone && setKnown((k) => ({ ...asked, ...k, ...Object.fromEntries(list.map((p) => [p.id, { name: p.name, image: p.image }])) })),
+      () => !gone && setKnown((k) => ({ ...asked, ...k })),
+    );
+    return () => void (gone = true);
+  }, [unknown, worker]);
+  /** The people here: one each however many pages they have it open in, this page's own person first. */
+  const self = peers.find((p) => p.id === tab)?.user;
+  const people: Person[] = [];
+  for (const p of peers) if (!people.some((x) => x.id === p.user)) people.push({ id: p.user, ...known[p.user], color: p.color, write: p.write, me: p.user === self });
+  people.sort((a, b) => Number(b.me) - Number(a.me));
   const canEdit = useCanWrite(worker);
   const [toasts, setToasts] = useState<Toast[]>([]);
   const editor = useRef<Editor>(undefined);
@@ -1341,7 +1410,7 @@ function Page({ worker, onSettled }: { worker: LiveWorker; onSettled: () => void
   return (
     <>
       {/* Until its state comes there is the skeleton (App); Waiting says why it can't come. */}
-      {state ? <Sheet file={worker.id} state={state} canEdit={canEdit} send={send} say={said} onDuplicate={duplicate} onDelete={remove} onMake={make} onShare={share} editor={editor} /> : connection.degraded && <Waiting connection={connection} worker={worker} what="page" />}
+      {state ? <Sheet file={worker.id} state={state} canEdit={canEdit} people={people} send={send} say={said} onDuplicate={duplicate} onDelete={remove} onMake={make} onShare={share} editor={editor} /> : connection.degraded && <Waiting connection={connection} worker={worker} what="page" />}
       <Toasts connection={connection} canEdit={canEdit} toasts={toasts} onClose={(id) => setToasts((all) => all.filter((t) => t.id !== id))} />
     </>
   );
