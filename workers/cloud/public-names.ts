@@ -20,7 +20,7 @@ const PLATFORM =
 /** Well-known names someone would be taken for: nobody has one, alone or with a number, another of them or a word of these lists beside it. */
 const KNOWN =
   "adobe airbnb airtable alibaba amazon amex android anthropic apple asana atlassian aws azure binance bitbucket chase chatgpt chrome " +
-  "claude cloudflare codex coinbase cursor databricks datadog deepmind discord disney docusign dropbox ebay facebook fedex figma firefox " +
+  "claude cloudflare codex coinbase copilot cursor databricks datadog deepmind discord disney docusign dropbox ebay facebook fedex figma firefox " +
   "gemini github gitlab gmail google hubspot ibm icloud instagram intercom intuit jira kraken linear linkedin mastercard meta metamask " +
   "microsoft mozilla netflix netlify nike notion nvidia openai oracle outlook paypal perplexity pinterest reddit revolut robinhood " +
   "salesforce samsung shopify signal slack snapchat sony spotify square stripe supabase telegram tesla tiktok trello twilio twitch " +
