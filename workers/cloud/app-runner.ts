@@ -3002,7 +3002,7 @@ export class AppRunner extends DurableObject<Env> {
     const queue = this.#kv.get<AccessEvent[]>("access-queue");
     if (!queue?.length) return;
     const meta = this.#deliverable();
-    if (!meta) return;
+    if (!meta || (await this.#shut())) return;
     // By rev (each event has its own): another request may queue or deliver meanwhile, so positions shift.
     const sent = new Set<number>();
     try {

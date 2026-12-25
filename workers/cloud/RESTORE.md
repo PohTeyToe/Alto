@@ -2,7 +2,7 @@
 
 For whoever runs Alto Cloud, by hand, for the worst case: a bug, a deploy or a mistake lost or broke a file's data. One file at a time, up to 30 days back. Nothing in Alto shows it, and no app, owner or agent on a file can do it: `restore.ts` says why. Anybody with our Cloudflare login can, an agent on a computer that has it too.
 
-**Never rehearsed on Cloudflare.** Local development has no history to restore from. Do the rehearsal below before you count on this.
+**Rehearsed on Dec 24, 2026** on Cloudflare, in a Worker of its own with made-up data (below). Not yet used on a file in production.
 
 ## 1. Find the file and the moment
 
@@ -47,27 +47,21 @@ The logs have `restore-started`, `restore-rewound`, `restore-access-back` and `r
 | **Rights the app keeps in its own data** | As they were then, too: Alto can't tell them from other data. Example: a name an agent session had on the Board and its owner took back returns. Take it away again. |
 | **Name, folder, Trash** | As now. |
 | **The app's build** | The one of that moment, or the last one if that was pruned. It then updates as any file does, and `onUpgrade` runs again. |
-| **Attachments** | Not brought back. One deleted since is still gone: the app finds nothing there. One replaced since may show its newer content. One added since stays in `appos-blobs`, where no file names it, under the prefix `run` prints as `attachments`. |
+| **Attachments** | Not brought back. One deleted since is still gone: the app lists it, and reading it fails ("An attachment part is missing"). One replaced since may show its newer content. One added since stays in `appos-blobs`, where no file names it, even once the file is deleted for good, under the prefix `run` prints as `attachments`. |
 | **A file deleted for good** | Can't be brought back with this. |
 | **Other files, other services** | An app that wrote to another file, GitHub or a mailbox doesn't take that back. |
 
 ## The rehearsal
 
-With a made-up file and two accounts kept for tests, never a person's, in an app that has text, sharing, attachments and a live connection. About 25 minutes, most of it waiting. It touches that one file only.
+On Dec 24, 2026, as `alto-restore-rehearsal`: this Worker's code with its own Durable Objects and bucket, no address and no secret, deleted afterwards. A small app with text, attachments, a schedule and a WebSocket; an owner and a second person, removed after the moment restored to. Both kept asking for the file, and dialing its WebSocket, several times a second. What was seen:
 
-Before it, by itself: one restore at a time rests on R2 writing `restores/shut.json` only if nobody else has since. With another key, write it 20 times at once with `If-None-Match: *`, then 20 times at once with `If-Match` and the etag it had: one write is stored each time. Repeat 10 times, and delete the key.
+- **The app's own data goes back with the rest**, and `undo` brings the later state back. Three runs, one through `scripts/restore.mjs`.
+- **The gap**, from `restore-rewound` to `restore-access-back`: 50, 71 and 67 ms. The file was shut for about 2 seconds in all.
+- **The second person never got in**, by request or WebSocket, also with the restore broken off for 20 seconds with the old list in the file.
+- **The owner's WebSocket** was cut, and opened again as the restore was done.
+- **At the moment of the rewind**, requests already waiting at the file fail once with an error that isn't "Alto is restoring this file".
+- **A CLI's device sign-in**, approved before, heard `authorization_pending` and got its tokens right after.
+- A second restore was refused, naming the first. So were a time before the file was made, and a file deleted for good.
+- **R2's conditional writes**: of 20 at once, one was stored, 10 times out of 10, with `If-None-Match: *` and with `If-Match`; one with an old etag never.
 
-1. As the owner: write "one", add attachment A, share the file with the second account as an editor. Wait five minutes. Note the time, with its zone.
-2. Write "two", delete A, add attachment B, remove the second account. Wait five minutes.
-3. As the second account, ask for the file and open its live connection (a WebSocket, or the app's event stream) several times a second, and log each answer with its time. As the owner, keep one live connection open. Go on through steps 4 and 5.
-4. `run` to a time before the file was made: refused. `run` to the noted time, and meanwhile `run` again in a second terminal: refused, naming the first.
-   - Expect "one", A listed and empty, B gone from the file, and the second account still out.
-   - The second account's log has no answer but "not a member" and "restoring", and no connection that opened.
-   - The owner's connection was cut, and reconnects once the file is open.
-   - From the logs, the gap: from `restore-rewound` to `restore-access-back`.
-   - A CLI that asked for the file with the device sign-in, and was approved just before, polls all the while: it hears `authorization_pending`, then gets its tokens once the file is open.
-5. `undo`. Expect "two" and B, and the second account still out.
-6. Delete the file for good. `run` again: expect "There is no such file".
-7. Write here what happened and how long the gap was, and take out the warning at the top.
-
-Stop at the first step that differs. The file is made up, so nothing needs saving. Only this can show that the app's own data goes back with the rest.
+Not seen: a file in production, opened in Alto's own page by people who signed in. To do it again after a change here, use a Worker and bucket of its own the same way, never `appos-cloud`.
