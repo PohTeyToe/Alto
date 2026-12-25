@@ -1,4 +1,4 @@
-// A copy of assistant-ui/board packages/cli/src/signing.ts at 3d33a9d835d400d0a8d65c2d5cb5c1b8b3434b74: change it there, then pnpm -C packages/cli sync:board.
+// A copy of assistant-ui/board packages/cli/src/signing.ts at 8d858d35e6496d510abb5950e81ff86b0d8ae4a3: change it there, then pnpm -C packages/cli sync:board.
 /**
  * Signed owner words (AUI-465, AUI-738): what a device signs and how a signature is read. Pure WebCrypto, no Node: the
  * board's page signs with it (apps/board/src/ui/device-key.ts) and this CLI checks with it (trust.ts), so both read the

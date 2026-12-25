@@ -1,4 +1,4 @@
-// A copy of assistant-ui/board packages/cli/src/trust.ts at 3d33a9d835d400d0a8d65c2d5cb5c1b8b3434b74: change it there, then pnpm -C packages/cli sync:board.
+// A copy of assistant-ui/board packages/cli/src/trust.ts at 8d858d35e6496d510abb5950e81ff86b0d8ae4a3: change it there, then pnpm -C packages/cli sync:board.
 /**
  * The keys of the owner's devices this machine trusts, and the check of their signatures (AUI-465; the owner: "even if
  * the backend gets hacked, I don't want someone to be able to send messages as me"). The list is harness-launcher's
@@ -518,8 +518,14 @@ const approvalNotes = (text: string) => {
   const reason = approvalReason(text);
   return noted(`${isYes(text) ? "Approved" : "Rejected"}${reason ? `: ${reason}` : ""}`);
 };
-/** A person's words as the board's note has them: whole, or cut at 4,000 characters as it cuts them now, or with their pasted marks closed. */
-const noted = (words: string) => [words.slice(0, 4000), clipPasted(words, 4000)];
+/**
+ * A person's words as the board's note has them: whole, or cut at 4,000 characters as it cuts them now, or with their
+ * pasted marks closed. A cut after a space loses the space where the note, or the message it is posted as, is stored.
+ */
+const noted = (words: string) => {
+  const cut = words.slice(0, 4000);
+  return [cut, cut.trimEnd(), clipPasted(words, 4000)];
+};
 /**
  * A choice's words as the board writes its outcome note (the board's task-ops.ts decided): each option by its label, any
  * other words as they are. An option said as a list prints it, "Tuesday (recommended)", is that option, and the board

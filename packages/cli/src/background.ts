@@ -1,4 +1,4 @@
-// A copy of assistant-ui/board packages/cli/src/background.ts at 3d33a9d835d400d0a8d65c2d5cb5c1b8b3434b74: change it there, then pnpm -C packages/cli sync:board.
+// A copy of assistant-ui/board packages/cli/src/background.ts at 8d858d35e6496d510abb5950e81ff86b0d8ae4a3: change it there, then pnpm -C packages/cli sync:board.
 /**
  * A Claude Code sub-agent's own background work, read from its transcript. Claude Code fires SubagentStop at the end of
  * every turn of a sub-agent, also when the turn ends to wait on work the sub-agent started in the background (a test run,

@@ -1,4 +1,4 @@
-// A copy of assistant-ui/board packages/cli/src/stream.ts at 3d33a9d835d400d0a8d65c2d5cb5c1b8b3434b74: change it there, then pnpm -C packages/cli sync:board.
+// A copy of assistant-ui/board packages/cli/src/stream.ts at 8d858d35e6496d510abb5950e81ff86b0d8ae4a3: change it there, then pnpm -C packages/cli sync:board.
 /**
  * `board stream`: the events lane of every attached board as lines an agent follows. The board plugin's monitor runs it
  * for the whole of a Claude Code session (`board codex` for a Codex one); an agent starts one itself only as `board connect` says (its Monitor on `board stream --for 29m`, connect.ts).
@@ -103,18 +103,24 @@ export function lines(events: Brief[]): string[] {
 /** The most tasks and conversations one answer reads at a time. */
 const READS_AT_ONCE = 8;
 
+type Reads = Pick<BoardClient, "task" | "conversation">;
+
 /**
- * A board's tasks and conversations for one answer: each read once however many events are about it, READS_AT_ONCE at a
- * time. An answer can hold thousands of events (`board events --since 0`), and a read per event stopped a board (LIFE-4163).
+ * A board's tasks and conversations, READS_AT_ONCE at a time: a lane can bring thousands of events at once (`board
+ * events --since 0`, a stream that was down), and a read for each stopped a board (LIFE-4163).
+ *
+ * `once`: for events that are all here already: each is read once. Else, for a lane that goes on, an event shares a
+ * read only until it starts: one under way may have the task as it was before the event.
  */
-function readsOnce(client: BoardClient): Pick<BoardClient, "task" | "conversation"> {
+function readsOf(client: BoardClient, once: boolean): Reads {
   const waiting: (() => void)[] = [];
   let going = 0;
-  const once = <T>(read: (key: string) => Promise<T>) => {
+  const shared = <T>(read: (key: string) => Promise<T>) => {
     const made = new Map<string, Promise<T>>();
     const run = async (key: string) => {
       if (going >= READS_AT_ONCE) await new Promise<void>((go) => waiting.push(go));
       else going++;
+      if (!once) made.delete(key);
       try {
         return await read(key);
       } finally {
@@ -124,17 +130,24 @@ function readsOnce(client: BoardClient): Pick<BoardClient, "task" | "conversatio
         else going--;
       }
     };
-    return (key: string) => made.get(key) ?? (made.set(key, run(key)), made.get(key)!);
+    return (key: string) => {
+      const there = made.get(key);
+      if (there) return there;
+      // In the map before it runs: it takes itself out as it starts, which can be at once.
+      const read = Promise.resolve().then(() => run(key));
+      made.set(key, read);
+      return read;
+    };
   };
-  return { task: once((key) => client.task(key)), conversation: once((key) => client.conversation(key)) };
+  return { task: shared((key) => client.task(key)), conversation: shared((key) => client.conversation(key)) };
 }
 
 /**
  * The messages that replies answer, for one board: those the lane brought, else read from the reply's conversation
  * (an agent's own messages never come back on its lane, and the owner's reply is most often to one of them).
- * `reads`: how a task or a conversation is read, the board's client unless said (readsOnce).
+ * `reads`: how a task or a conversation is read (readsOf).
  */
-function repliesOf(board: Attached, reads: Pick<BoardClient, "task" | "conversation"> = board.client) {
+function repliesOf(board: Attached, reads: Reads) {
   const known = new Map<string, Pick<Message, "id" | "by" | "text">>();
   const keep = (m: Pick<Message, "id" | "by" | "text">) => {
     if (known.size > 5000) known.clear();
@@ -364,7 +377,7 @@ export async function stream(
     let from: number | "now" = options.from ?? (options.json ? undefined : position(board.prefix, key)) ?? "now";
     let announced = false;
     let wait = options.retryMs ?? 1000;
-    const replies = repliesOf(board);
+    const replies = repliesOf(board, readsOf(board.client, false));
     const inbox = board.client instanceof InboxClient;
     // People's names, for message events only (an Inbox has only its owner): read at the first message, kept NAMES_MS.
     // A connection lasts about a minute, so reading them per connection was a whole document every minute.
@@ -697,7 +710,7 @@ export async function newEvents(boards: Attached[], options: { since?: number; w
         move(board, got, from);
         got.events = shown;
         const names = got.events.some((e) => e.type === "message") ? await peopleOf(board) : undefined;
-        const replies = repliesOf(board, readsOnce(board.client));
+        const replies = repliesOf(board, readsOf(board.client, true));
         for (const event of got.events) replies.seen(event);
         return Promise.all(got.events.map(async (event) => brief(event, board.prefix, names, await replies.context(event))));
       } catch (error) {
