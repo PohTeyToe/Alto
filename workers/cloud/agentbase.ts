@@ -152,7 +152,7 @@ export interface Hello {
   folders?: string[];
   /** Each start waits there until the person says yes in Alto's app on it (harness-sdk's apps/alto-desktop, daemon/gate.ts). */
   confirms?: true;
-  /** Where it asks, when not in Alto's app: in Agentbase's, or in a terminal (`agentbase starts`). */
+  /** Where it asks, when not in Alto's app: in Agentbase's, or in a terminal (`harness-launcher starts`). */
   asks?: "terminal" | "agentbase";
   /** The codes of the devices it starts agents for; none: it takes unsigned starts. */
   devices?: string[];

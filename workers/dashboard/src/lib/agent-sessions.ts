@@ -329,19 +329,12 @@ export const startsOf = (hello: AgentbaseHostView["hello"], own: ThisDevice): "r
 const confirmsOn = (hello: AgentbaseHostView["hello"], { kid, code }: ThisDevice): boolean =>
   code !== undefined && !!hello?.added?.some((one) => one.kid === kid && one.starts === "confirmed" && one.code === code);
 
-/** Where on a computer the person adds a browser's code to its list, as the start of a sentence. */
-export const whereToAdd = (hello: AgentbaseHostView["hello"]): string =>
-  hello?.asks === "terminal"
-    ? `In a terminal on that computer, run ${hello.asksNew ? "harness-launcher" : "agentbase"} devices add`
-    : appOn(hello) === "Alto"
-      ? "In Alto's app on that computer, open Agents and find Devices"
-      : "In Agentbase on that computer, open Settings, Devices";
+/** The whole line that puts a browser on the list of a computer without a window, or makes its choice anew: `shown` is that browser's code, as its own page has it. */
+export const addLine = (hello: AgentbaseHostView["hello"], shown: string): string | undefined => (hello?.asks === "terminal" ? `harness-launcher devices add ${shown}` : undefined);
 
-/** Where on a computer the person changes whether a browser on its list is asked about there: said right before that browser's code, which its own page shows, so that nobody picks one off the computer's list. */
-export const whereToChange = (hello: AgentbaseHostView["hello"]): string =>
-  hello?.asks === "terminal"
-    ? "To change that, run harness-launcher devices add in a terminal on that computer, and type this code:"
-    : "To change that, open Agents in Alto's app on that computer. Under Devices, use the switch of the one with exactly this code:";
+/** Where on a computer with a window the person types a browser's code, as the start of a sentence. */
+export const whereToAdd = (hello: AgentbaseHostView["hello"]): string =>
+  appOn(hello) === "Alto" ? "In Alto's app on that computer, open Agents and find Devices" : "In Agentbase on that computer, open Settings, Devices";
 
 /**
  * A new session whose agent (`provider`, Claude Code when none) the host starts, with `prompt` as its first message, on `model` and `effort`.

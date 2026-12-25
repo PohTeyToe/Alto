@@ -45,8 +45,8 @@ import {
   isStartedHere,
   signOpened,
   type Picked,
+  addLine,
   whereToAdd,
-  whereToChange,
   sendMessage,
   setChannel,
   endedWhy,
@@ -555,12 +555,17 @@ function HostPage({ id }: { id: string }) {
 /** Beside every code that is typed on a computer. */
 const CODE_WARNING = "Take it only from this page: never type a code that an app, a message or somebody else gives you.";
 
-/** This browser's own code, and what to do with it on a computer (`lead`): nobody ever has to read it off the computer. `children`: what comes of it. */
-function OwnCode({ lead, shown, children }: { lead: ReactNode; shown: string; children?: ReactNode }) {
+/**
+ * This browser's own code after what it is for (`lead`), and what to do with it on a computer: the whole line to run in a
+ * terminal, or where to type it (`where`, when not in the usual place). Nobody ever has to read it off the computer.
+ * `children`: what comes of it.
+ */
+function OwnCode({ host, lead, where, shown, children }: { host: AgentbaseHostView; lead: string; where?: string; shown: string; children?: ReactNode }) {
+  const line = addLine(host.hello, shown);
   return (
     <>
-      <p className="m-0">{lead}</p>
-      <p className="my-1 font-mono text-[length:18px] select-text">{shown}</p>
+      <p className="m-0">{lead} {line ? "Run this in a terminal on that computer:" : (where ?? `${whereToAdd(host.hello)}, and type this code:`)}</p>
+      <p className={`my-1 font-mono ${line ? "select-all [overflow-wrap:anywhere]" : "select-text text-[length:18px]"}`}>{line ?? shown}</p>
       <p className="m-0 text-muted-foreground">{children} {CODE_WARNING}</p>
     </>
   );
@@ -568,8 +573,8 @@ function OwnCode({ lead, shown, children }: { lead: ReactNode; shown: string; ch
 
 /**
  * This browser, set up to start agents on a computer that has each start confirmed on the device it comes from: first
- * the passkey, then the code to type there, which is made of both. Nothing once it is on that list and set up; for one
- * that is on it and can't confirm, only that its starts are asked about there, and where to change that.
+ * the passkey, then its code for that computer, which is made of both. For one that is on the list and whose starts are
+ * asked about there all the same: its code too, with which to change that. Nothing once its starts need no yes there.
  * `why`: what doesn't work until then. It never has the computer's name, which is anyone's words, next to a code.
  */
 function SetUpBrowser({ host, why }: { host: AgentbaseHostView; why: string }) {
@@ -601,9 +606,16 @@ function SetUpBrowser({ host, why }: { host: AgentbaseHostView; why: string }) {
   };
   /** What to do about it, for each way its starts still ask there. */
   const next: Record<typeof starts, () => ReactNode> = {
-    listed: () => <OwnCode lead={<>This browser is on that computer's list. Each of its starts is asked about there. {whereToChange(host.hello)}</>} shown={own.shown} />,
+    listed: () => (
+      <OwnCode
+        host={host}
+        lead="This browser is on that computer's list, and each of its starts is asked about there. You can change that."
+        where="In Alto's app on that computer, open Agents. Under Devices, use the switch of the one with exactly this code:"
+        shown={own.shown}
+      />
+    ),
     new: () => (
-      <OwnCode lead={<>{why} {whereToAdd(host.hello)}, and type this code:</>} shown={own.shown}>
+      <OwnCode host={host} lead={why} shown={own.shown}>
         {own.code
           ? "Then you confirm each start here, with Face ID, Touch ID or this device's password."
           : "Without a confirmation here, that computer asks you there about each start, unless you choose otherwise as you add it."}
@@ -654,7 +666,7 @@ function CodeToCompare({ id, host }: { id: string; host: AgentbaseHostView }) {
       <p className="m-0 text-muted-foreground">This browser's code</p>
       <p className="mt-0.5 mb-1 font-mono text-[length:18px] select-text">{code.shown}</p>
       <p className="m-0">Say yes only if that computer shows the same code.</p>
-      {!host.hello?.added && <p className="mt-1 mb-0 text-muted-foreground">A yes is for this start alone. {whereToAdd(host.hello)}, and type this code: then this browser starts agents in the folders you allowed there without asking. {CODE_WARNING}</p>}
+      {!host.hello?.added && <p className="mt-1 mb-0 text-muted-foreground">A yes is for this start alone. {addLine(host.hello, code.shown) ? `In a terminal on that computer, run ${addLine(host.hello, code.shown)}` : `${whereToAdd(host.hello)}, and type this code`}: then this browser starts agents in the folders you allowed there without asking. {CODE_WARNING}</p>}
     </div>
   );
 }
@@ -1054,7 +1066,7 @@ function SessionPage({ id, where }: { id: string; where: Where }) {
         )}
         {onHost && !ended && onHost.session.waits && onHost.host.online && onHost.host.hello?.asks === "terminal" && (
           <p className="mt-1 mb-0 text-muted-foreground text-[length:12px]">
-            In a terminal there: <code className="font-mono">{onHost.host.hello.asksNew ? "harness-launcher" : "agentbase"} starts</code>
+            In a terminal there: <code className="font-mono">harness-launcher starts</code>
           </p>
         )}
         {onHost && !ended && onHost.session.waits && onHost.host.online && onHost.host.hello?.asksNew && (
@@ -1363,7 +1375,6 @@ function RefusedOpens({ on, host, files }: { on: { id: string; host: string }; h
   );
 }
 
-const lowerFirst = (text: string) => text[0]!.toLowerCase() + text.slice(1);
 /** The files ticked beside another, by the names shown there. */
 const namesOf = (beside: readonly Beside[]): Picked => Object.fromEntries(beside.map((b) => [b.file.id, nameOf(b.file)]));
 
@@ -1430,7 +1441,7 @@ function SignedComposer({ on, host }: { on: { id: string; host: string }; host: 
           {host.hello?.added ? (
             <SetUpBrowser host={host} why="This browser isn't on that computer's list yet, so it can't write to this agent." />
           ) : (
-            <OwnCode lead={<>This browser isn't on that computer's list yet, so it can't write to this agent. You add it once: {lowerFirst(whereToAdd(host.hello))}, and type this code:</>} shown={code.shown} />
+            <OwnCode host={host} lead="This browser isn't on that computer's list yet, so it can't write to this agent. You add it once." shown={code.shown} />
           )}
           <p className="m-0 text-muted-foreground">Not there right now? Write your message all the same: it stays here, in this browser, and you can send it once the code is typed there.</p>
         </div>
