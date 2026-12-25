@@ -60,6 +60,7 @@ import { didFetcher, type R2BucketLike } from "./worker";
 import { verifyBundle } from "../dashboard/src/lib/swbn/verify";
 import { readManifest } from "../dashboard/src/lib/swbn/manifest";
 import { findWbnManifest } from "../dashboard/src/lib/swbn/boot-manifest";
+import { platformFields } from "../dashboard/src/lib/swbn/platform-key";
 import { bundleMcpListingError } from "../dashboard/src/lib/swbn/mcp-listing";
 import { partsProof } from "../dashboard/src/lib/swbn/parts";
 import { compressP384, formatKey, fromBase64, parseJwk, toBase64Url, toMultikey, type PublicKey } from "../dashboard/src/lib/swbn/keys";
@@ -106,9 +107,6 @@ export interface Links {
 }
 
 const storeName = (slug: string) => `s:${slug}`;
-
-/** How long a first publish is known when it is sent again. */
-const FIRST_MS = 24 * 3600_000;
 
 /** An app as alto.town shows it to anyone: production's own words, the author's, as text to escape. */
 export interface ShownApp {
@@ -318,13 +316,16 @@ export async function publishing(exports: any, user: string): Promise<Publishing
  */
 export async function publishApp(exports: any, user: string, input: { bytes: Uint8Array; app?: string; once?: string; name?: string }): Promise<Publishing & { published: string }> {
   if (!input.app && !/^[\w-]{16,64}$/.test(input.once ?? "")) throw new MintError("no-app", "Say which published app this is: reload Alto and try again.");
-  let title: string | undefined;
+  let manifest: { name?: unknown } | undefined;
   try {
-    title = str((findWbnManifest(innerBundle(input.bytes)) as { name?: unknown } | undefined)?.name)?.trim();
+    manifest = findWbnManifest(innerBundle(input.bytes)) as typeof manifest;
   } catch {
     throw new MintError("not-a-bundle", "That isn't a Web Bundle (.wbn).");
   }
+  const title = str(manifest?.name)?.trim();
   if (!title) throw new MintError("no-name", "The app's manifest needs a name.");
+  // The shell takes it out first (PublishDialog.tsx): which app on the device it is, the cloud isn't told.
+  if (platformFields(manifest)?.did !== undefined) throw new MintError("names-itself", "Reload Alto, then publish again.");
   const mine = personStore(exports, user);
   // Refused before a new name is taken: a handle changes only once in 30 days.
   await unwrap(mine.mayDeploy(input.app, true));
@@ -576,6 +577,11 @@ export class MintStore extends DurableObject<MintEnv> {
     if (!sql.exec(`SELECT 1 FROM pragma_table_info('apps') WHERE name = 'unlisted'`).toArray().length) sql.exec(`ALTER TABLE apps ADD COLUMN unlisted INTEGER`);
     if (!sql.exec(`SELECT 1 FROM pragma_table_info('apps') WHERE name = 'town'`).toArray().length) sql.exec(`ALTER TABLE apps ADD COLUMN town TEXT`);
     if (!sql.exec(`SELECT 1 FROM pragma_table_info('apps') WHERE name = 'down'`).toArray().length) sql.exec(`ALTER TABLE apps ADD COLUMN down INTEGER`);
+    if (!sql.exec(`SELECT 1 FROM pragma_table_info('apps') WHERE name = 'once'`).toArray().length) {
+      sql.exec(`ALTER TABLE apps ADD COLUMN once TEXT`);
+      // It was kept here for some hours of Dec 24, 2026.
+      ctx.storage.kv.delete("firsts");
+    }
     // Until Dec 25, 2026: the did:key of the app on its person's device.
     if (sql.exec(`SELECT 1 FROM pragma_table_info('apps') WHERE name = 'source'`).toArray().length) sql.exec(`ALTER TABLE apps DROP COLUMN source`);
     sql.exec(`CREATE TABLE IF NOT EXISTS keys (app TEXT PRIMARY KEY, private_pkcs8 BLOB NOT NULL, public_raw BLOB NOT NULL, created INTEGER NOT NULL)`);
@@ -655,20 +661,19 @@ export class MintStore extends DurableObject<MintEnv> {
 
   /**
    * Signs `bytes` as the next build of `app` (or of a new one, named after `title` but none of `taken`) and offers it. A
-   * first publish may come twice, its answer lost (a browser sends it again by itself): `once` says it is the same.
+   * first publish may come twice, its answer lost (a browser sends it again by itself): `once` says it is the same. It is
+   * on the app's own row, so where that goes (a first build refused) nothing is left that could name another app.
    */
   publish(user: string, town: string, title: string, app: string | { once: string }, bytes: Uint8Array, taken: string[]): Promise<Answer<string>> {
     return answer(async () => {
-      let slug: string;
-      if (typeof app === "string") slug = app;
-      else {
-        const kv = this.ctx.storage.kv;
-        const firsts = Object.fromEntries(Object.entries(kv.get<Record<string, { slug: string; at: number }>>("firsts") ?? {}).filter(([, f]) => f.at > Date.now() - FIRST_MS));
-        // Noted before anything awaits, so two calls at once never make two apps of one.
-        slug = firsts[app.once]?.slug ?? appSlug(title, (s) => taken.includes(s) || !!this.#appRow(s));
-        kv.put("firsts", { ...firsts, [app.once]: { slug, at: Date.now() } });
-      }
-      const { deployment } = await this.#deploy(user, slug, bytes, undefined, town);
+      const sql = this.ctx.storage.sql;
+      const once = typeof app === "string" ? null : app.once;
+      const before = once === null ? app : sql.exec(`SELECT slug FROM apps WHERE once = ?`, once).toArray()[0]?.slug;
+      const slug = (before as string | undefined) ?? appSlug(title, (s) => taken.includes(s) || !!this.#appRow(s));
+      // Its row is there, with `once`, before anything awaits (#deploy): two calls at once never make two apps of one.
+      const { deployment } = await this.#deploy(user, slug, bytes, undefined, town, once);
+      // The device names it by its name now, so it had the answer.
+      if (once === null) sql.exec(`UPDATE apps SET once = NULL WHERE slug = ?`, slug);
       await this.#promote(user, slug, deployment.id);
       this.#list(slug, true);
       return slug;
@@ -738,8 +743,8 @@ export class MintStore extends DurableObject<MintEnv> {
     return answer(() => this.#deploy(user, app, bytes, note, town));
   }
 
-  /** `town`: the person's name, which a new app of theirs is under for good. */
-  async #deploy(user: string, app: unknown, bytes: Uint8Array, note?: unknown, town: string | null = null) {
+  /** `town`: the person's name, which a new app of theirs is under for good. `once`: a new app's first publish (publish). */
+  async #deploy(user: string, app: unknown, bytes: Uint8Array, note?: unknown, town: string | null = null, once: string | null = null) {
     this.#store(user);
     const slug = checkSlug("app", app);
     const text = typeof note === "string" ? note.replace(/\s+/g, " ").trim().slice(0, MAX_NOTE) : "";
@@ -753,7 +758,7 @@ export class MintStore extends DurableObject<MintEnv> {
     const build = known ? known.next_build : 1;
     const stamped = restamp(innerBundle(bytes), { did: urls.did, build, feed: urls.feed });
     if (known) sql.exec(`UPDATE apps SET next_build = ? WHERE slug = ?`, build + 1, slug);
-    else sql.exec(`INSERT INTO apps (slug, name, description, created, next_build, town) VALUES (?, ?, ?, ?, ?, ?)`, slug, stamped.name, stamped.description ?? null, now, build + 1, town);
+    else sql.exec(`INSERT INTO apps (slug, name, description, created, next_build, town, once) VALUES (?, ?, ?, ?, ?, ?, ?)`, slug, stamped.name, stamped.description ?? null, now, build + 1, town, once);
     let hash: string;
     try {
       const signed = await signBundle(stamped.wbn, urls.did, [await this.#signer(slug)]);

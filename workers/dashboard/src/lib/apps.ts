@@ -39,9 +39,12 @@ export interface InstalledApp {
    * unsigned .wbn that this device signed. Missing on older installs.
    */
   provenance?: Provenance;
-  /** The DID of the app on alto.town it is published as (components/PublishDialog.tsx). Only this device knows. */
-  publishedAs?: string;
-  /** The random number of its first publish, from before it is sent until `publishedAs` is known. */
+  /**
+   * The DIDs of the apps on alto.town it is published as (components/PublishDialog.tsx), one for each account that published
+   * it from here: a DID is one person's. Only this device knows. One DID alone from before Dec 25, 2026.
+   */
+  publishedAs?: string[] | string;
+  /** The random number of its first publish, the same whenever it is sent again and in every account's store. */
   publishing?: string;
   name: string;
   /** Icon as a data: URL, from the bundle. Missing means use a monogram. */
