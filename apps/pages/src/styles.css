@@ -70,14 +70,39 @@
   overflow: hidden;
   cursor: default;
 }
-.wait > .sheet {
+/* The skeleton is the page's own elements with bars for words, so each is where it will be: the icon's room and the
+   title's line as high as theirs, and a line of a block as high as a line of its words. */
+.wait-icon {
   display: grid;
-  justify-items: start;
-  gap: 14px;
-  padding-top: 36px;
+  place-items: center;
+  width: 64px;
+  height: 64px;
+  margin: 0 0 4px -6px;
 }
-.wait > .sheet > :first-child {
-  margin-bottom: 10px;
+.wait-title {
+  display: flex;
+  align-items: center;
+  height: 40px;
+  margin-bottom: 8px;
+}
+.wait-title > .skeleton {
+  max-width: 100%;
+}
+.wait-line {
+  display: flex;
+  align-items: center;
+  height: 1lh;
+}
+/* What marks a row is quiet with it: a to-do's box and a quote's line in the bars' tone, no dots or numbers. */
+.wait .blk:is([data-kind="bullet"], [data-kind="number"])::before {
+  content: none;
+}
+.wait .blk[data-kind="todo"]::before {
+  background: var(--press);
+  box-shadow: none;
+}
+.wait .blk[data-kind="quote"] {
+  border-left-color: var(--press);
 }
 
 /* Over the title: the cover, a card as wide as the column; the icon; and the buttons that add either, which wait until
@@ -216,6 +241,160 @@ button.page-icon:is(:hover, :focus-visible, [data-open]) {
   box-shadow: 0 0 0 1px var(--ink-3);
 }
 
+/* The headings at the page's right edge, level with its middle: a dash each. With the pointer on them, or the keyboard
+   in them, their names come beside the dashes, as the kit's menu looks: its corner, its 6px of room, and a row's corner
+   that much smaller, so the two curves run together. It stands in the room the column keeps at its side, which a
+   narrow page doesn't have: none is drawn there. */
+.outline {
+  position: absolute;
+  top: 50%;
+  right: 0;
+  z-index: 15;
+  translate: 0 -50%;
+}
+/* A dash's row is all of the rail's width and as high as from one dash to the next, so a press never falls between
+   two. The dashes end together at the window's side. */
+.outline-dashes {
+  display: flex;
+  flex-direction: column;
+  padding: 12px 0;
+}
+.outline-dashes > span {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  width: 54px;
+  height: 10px;
+  padding: 0 14px;
+  cursor: pointer;
+}
+.outline-dashes > span::after {
+  content: "";
+  width: var(--w);
+  height: 2px;
+  border-radius: 1px;
+  background: var(--ink-4);
+  transition: background-color 150ms ease-out;
+}
+.outline-dashes > span[data-over]::after {
+  background: var(--ink-2);
+}
+.outline-dashes > span[data-on]::after {
+  background: var(--ink);
+}
+.outline-names {
+  position: absolute;
+  top: 50%;
+  /* Beside the dashes: the rail's own room at its side is between the two, so the pointer crosses nothing else. */
+  right: calc(100% - 4px);
+  display: flex;
+  flex-direction: column;
+  width: 232px;
+  max-height: min(480px, 100vh - 120px);
+  overflow-y: auto;
+  padding: 6px;
+  border-radius: var(--kit-menu-radius);
+  background: var(--glass);
+  box-shadow: var(--shadow-menu);
+  -webkit-backdrop-filter: var(--kit-menu-blur);
+  backdrop-filter: var(--kit-menu-blur);
+  scrollbar-width: none;
+  translate: 4px -50%;
+  opacity: 0;
+  visibility: hidden;
+  transition:
+    opacity 150ms ease-out,
+    translate 150ms var(--ease),
+    visibility 0s 150ms;
+}
+.outline:is(:hover, :focus-within) > .outline-names {
+  translate: 0 -50%;
+  opacity: 1;
+  visibility: visible;
+  transition-delay: 0s;
+}
+.outline-names > button {
+  flex: none;
+  overflow: hidden;
+  min-height: 28.57px;
+  padding: 0 8px 0 calc(8px + (var(--level) - 1) * 12px);
+  border-radius: calc(var(--kit-menu-radius) - 6px);
+  color: var(--ink-3);
+  font: 400 13px/18px var(--font);
+  text-align: start;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  --level: 1;
+}
+.outline-names > button[data-level="2"] {
+  --level: 2;
+}
+.outline-names > button[data-level="3"] {
+  --level: 3;
+}
+.outline-names > button:is([data-over], :focus-visible) {
+  background: var(--hover);
+  color: var(--ink);
+}
+.outline-names > button[aria-current] {
+  background: var(--hover);
+  color: var(--ink);
+}
+/* One row has the ground at a time: the one being read, until the pointer is on another. */
+.outline-names:has([data-over]) > button[aria-current]:not([data-over]) {
+  background: none;
+}
+@media (max-width: 720px) {
+  .outline {
+    display: none;
+  }
+}
+/* A heading the rail goes to stops under the bar, not behind it. */
+.blk:is([data-kind="h1"], [data-kind="h2"], [data-kind="h3"]) {
+  scroll-margin-top: 72px;
+}
+/* The commands: groups of rows, a command's name with what is typed for it and its keys at the row's end. */
+.commands {
+  display: grid;
+  gap: 16px;
+  max-height: min(60vh, 520px);
+  margin-right: -8px;
+  padding-right: 8px;
+  overflow-y: auto;
+  scrollbar-width: thin;
+}
+.commands h3 {
+  margin: 0 0 2px;
+  color: var(--ink-3);
+  font: 500 12px/18px var(--font);
+}
+.command {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 32px;
+}
+.command + .command {
+  border-top: 1px solid var(--line);
+}
+.command > span {
+  flex: 1;
+}
+.command > code {
+  padding: 1px 6px;
+  border-radius: 6px;
+  background: var(--hover);
+  color: var(--ink-2);
+  font: 400 12px/18px var(--mono);
+  white-space: pre;
+}
+.command > kbd {
+  min-width: 44px;
+  color: var(--ink-3);
+  font: 400 13px/18px var(--font);
+  text-align: right;
+}
+
 /* The settings: a row each, its name on the left and what sets it on the right, a hairline between two. */
 .setting {
   display: flex;
@@ -326,7 +505,9 @@ button.page-icon:is(:hover, :focus-visible, [data-open]) {
 .blk[data-kind="number"]::before {
   content: attr(data-n) ".";
 }
-/* A to-do's box, 16px in a 24px line. A press on it is the editor's (editor.ts). */
+/* A to-do's box is Base's checkbox, drawn on the row itself (its words are the editor's, so it can hold no button):
+   16px with a 5px corner in a 24px line, its ground and edge turning ink over 150ms, and a little smaller while it is
+   pressed. A press on it is the editor's (editor.ts). */
 .blk[data-kind="todo"]::before {
   content: "";
   position: absolute;
@@ -335,24 +516,52 @@ button.page-icon:is(:hover, :focus-visible, [data-open]) {
   width: 16px;
   height: 16px;
   border-radius: 5px;
+  background: var(--surface);
   box-shadow: inset 0 0 0 1.5px var(--ink-3);
   cursor: pointer;
-  transition: background-color 80ms ease-out;
+  transition:
+    background-color 150ms ease-in-out,
+    box-shadow 150ms ease-in-out,
+    scale 150ms cubic-bezier(0.215, 0.61, 0.355, 1);
+}
+.blk[data-kind="todo"][data-pressing]::before {
+  scale: 0.94;
 }
 .doc[contenteditable="false"] .blk[data-kind="todo"]::before {
   cursor: default;
 }
-/* Ticked, it is filled, and its tick is cut out of it: the kit's check (kit/icons.tsx), in the ground's own color. */
 .blk[data-kind="todo"][data-checked]::before {
   background: var(--solid);
-  box-shadow: none;
-  -webkit-mask:
-    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='-2 -2 24 24'%3E%3Cpath d='M4.05 11.325L8.4 15.675L15.8 4.8' fill='none' stroke='%23000' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center / contain no-repeat,
-    linear-gradient(#000 0 0);
-  -webkit-mask-composite: xor;
-  mask:
-    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='-2 -2 24 24'%3E%3Cpath d='M4.05 11.325L8.4 15.675L15.8 4.8' fill='none' stroke='%23000' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center / contain no-repeat exclude,
-    linear-gradient(#000 0 0);
+  box-shadow: inset 0 0 0 1.5px var(--solid);
+}
+/* Its tick is Base's too: the same stroke, drawn from its start over 250ms once the box has begun to fill (80ms), and
+   taken back faster. A stroke can't be drawn on a row's own layer, so it is uncovered from the left instead. An empty
+   row's second layer is what says "To-do" (below) until it is ticked. */
+.doc .blk[data-kind="todo"]:is(:not([data-empty]), [data-checked])::after {
+  content: "";
+  position: absolute;
+  top: calc(3px + (1lh - 12px) / 2);
+  bottom: auto;
+  left: calc(var(--in, 0px) + 6px);
+  width: 12px;
+  height: 12px;
+  max-width: none;
+  background: var(--on-solid);
+  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Cpath d='M2.6 6.3 5 8.6l4.5-5.1' fill='none' stroke='%23000' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center / contain no-repeat;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Cpath d='M2.6 6.3 5 8.6l4.5-5.1' fill='none' stroke='%23000' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center / contain no-repeat;
+  clip-path: inset(0 100% 0 0);
+  opacity: 0;
+  pointer-events: none;
+  transition:
+    clip-path 150ms ease-in-out,
+    opacity 80ms ease-in-out;
+}
+.doc .blk[data-kind="todo"][data-checked]::after {
+  clip-path: inset(0);
+  opacity: 1;
+  transition:
+    clip-path 250ms cubic-bezier(0.22, 1, 0.36, 1) 80ms,
+    opacity 0s linear 80ms;
 }
 .blk[data-kind="todo"][data-checked] {
   color: var(--ink-3);
@@ -494,7 +703,7 @@ code.blk {
 .doc[contenteditable="true"] .blk:is([data-kind="bullet"], [data-kind="number"])[data-empty]::after {
   content: "List";
 }
-.doc[contenteditable="true"] .blk[data-kind="todo"][data-empty]::after {
+.doc[contenteditable="true"] .blk[data-kind="todo"][data-empty]:not([data-checked])::after {
   content: "To-do";
 }
 .doc[contenteditable="true"] .blk[data-kind="quote"][data-empty]::after {
@@ -601,5 +810,8 @@ code.blk {
   }
   .title {
     font: 500 28px/34px var(--font);
+  }
+  .wait-title {
+    height: 34px;
   }
 }

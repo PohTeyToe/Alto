@@ -61,7 +61,8 @@ export type Sel = { anchor: Pos; focus: Pos };
 /** A "/" being typed after: where it is, and what was typed since. */
 export type Slash = { id: string; from: number; query: string };
 /** What is selected, for the controls: the marks all of it has, its link, and its blocks' kind if they share one. */
-export type Chosen = { collapsed: boolean; marks: number; href?: string; kind?: Kind; ids: string[] };
+/** `whole`: it is blocks picked whole, not a stretch of the text. */
+export type Chosen = { collapsed: boolean; marks: number; href?: string; kind?: Kind; ids: string[]; whole?: true };
 
 /** The line a page with no blocks shows, so there is somewhere to type. It is kept with the first edit. */
 const START: Block = { id: "start", kind: "text", text: "" };
@@ -86,6 +87,8 @@ function runsOf(b: Loose): Run[] {
   return runs;
 }
 const len = (b: Block) => length(runsOf(b));
+/** Whether a block's text is words that take marks and links: not code, and not a rule. */
+const worded = (b: Block) => b.kind !== "code" && b.kind !== "divider";
 const loose = (kind: Kind, runs: Run[], more: { checked?: boolean; indent?: number } = {}): Loose => ({
   kind,
   text: kind === "divider" ? "" : kind === "code" ? plain(runs) : toMarkdown(runs),
@@ -582,6 +585,11 @@ export class Editor {
 
   /** Where the selection is on the screen: its box, or the caret's. */
   rect(): DOMRect | undefined {
+    if (this.picks.length) {
+      const boxes = this.picks.flatMap((id) => this.el(id)?.getBoundingClientRect() ?? []);
+      const [left, top, right, bottom] = [Math.min(...boxes.map((b) => b.left)), Math.min(...boxes.map((b) => b.top)), Math.max(...boxes.map((b) => b.right)), Math.max(...boxes.map((b) => b.bottom))];
+      return boxes.length ? new DOMRect(left, top, right - left, bottom - top) : undefined;
+    }
     const s = getSelection();
     if (!s?.rangeCount || !this.#at || !this.#root.contains(s.focusNode)) return undefined;
     const range = s.getRangeAt(0);
@@ -596,6 +604,12 @@ export class Editor {
 
   /** What the selection is made of, for the controls. */
   chosen(): Chosen | undefined {
+    if (this.picks.length) {
+      const picked = this.blocks.filter((b) => this.picks.includes(b.id));
+      const runs = picked.flatMap((b) => (worded(b) ? runsOf(b) : []));
+      const href = runs[0]?.href;
+      return { collapsed: false, whole: true, marks: runs.length ? runs.reduce((all, run) => all & run.marks, ~0) : 0, href: runs.every((run) => run.href === href) ? href : undefined, kind: picked.every((b) => b.kind === picked[0]!.kind) ? picked[0]!.kind : undefined, ids: this.picks };
+    }
     const sel = this.#sel();
     if (!sel) return undefined;
     const range = this.#range(sel);
@@ -646,13 +660,25 @@ export class Editor {
     this.#opts.onSelect();
   }
 
+  /** A change to the words of every block that is picked whole. They stay picked. */
+  #whole(change: (runs: Run[]) => Run[]) {
+    if (!this.#editable) return;
+    this.#rebuild(this.blocks.map((b) => (this.picks.includes(b.id) && worded(b) ? withRuns(b, change(runsOf(b))) : b)));
+    this.#root.focus({ preventScroll: true });
+  }
+
   /** Puts a mark on what is selected, or takes it off if all of it has it. With nothing selected, it is for what is typed next. */
   mark(mark: Mark) {
+    if (this.picks.length) {
+      const off = !!(this.chosen()!.marks & BIT[mark]);
+      return this.#whole((runs) => runs.map((run) => ({ ...run, marks: off ? run.marks & ~BIT[mark] : run.marks | BIT[mark] })));
+    }
     this.#act(() => this.#editor.dispatchCommand(FORMAT_TEXT_COMMAND, FORMATS.find(([m]) => m === mark)![1]));
   }
 
   /** Makes what is selected a link to `href`, or with none takes its link off. With nothing selected, it is the link the caret is in. */
   link(href: string | undefined) {
+    if (this.picks.length) return this.#whole((runs) => runs.map(({ href: _, ...run }) => (href ? { ...run, href } : run)));
     this.#act(() => $toggleLink(href ?? null));
   }
 
@@ -660,7 +686,10 @@ export class Editor {
   turn(kind: Kind, ids = this.chosen()?.ids ?? [], toggle = false) {
     if (!this.#editable || !ids.length || kind === "divider") return;
     const to = toggle && ids.every((id) => this.#block(id)?.kind === kind) ? "text" : kind;
-    this.#rebuild(this.blocks.map((b) => (ids.includes(b.id) ? retype(b, to) : b)), this.#sel() ?? caret(ids[0]!, 0));
+    // Blocks picked whole stay picked, with no caret.
+    const whole = this.picks.length > 0;
+    this.#rebuild(this.blocks.map((b) => (ids.includes(b.id) ? retype(b, to) : b)), whole ? undefined : (this.#sel() ?? caret(ids[0]!, 0)));
+    if (whole) this.#root.focus({ preventScroll: true });
   }
 
   /** Ticks a to-do, or unticks it. */
@@ -683,15 +712,25 @@ export class Editor {
     if (rest.some((one, i) => one !== this.blocks[i])) this.#rebuild(rest);
   }
 
-  remove(id: string) {
-    if (this.#block(id) && this.#editable) this.#rebuild(this.blocks.filter((b) => b.id !== id));
+  /** Deletes these blocks. The caret goes to the end of the one before them. */
+  remove(ids: string[]) {
+    const i = this.blocks.findIndex((b) => ids.includes(b.id));
+    if (i < 0 || !this.#editable) return;
+    const rest = this.blocks.filter((b) => !ids.includes(b.id));
+    const near = rest[Math.max(i - 1, 0)];
+    this.choose([]);
+    this.#rebuild(rest, near && near.kind !== "divider" ? caret(near.id, i ? len(near) : 0) : undefined);
   }
 
-  duplicate(id: string) {
-    const i = this.#index(id);
-    if (i < 0 || !this.#editable) return;
-    const copy = { ...this.blocks[i]!, id: this.#opts.id() };
-    this.#rebuild([...this.blocks.slice(0, i + 1), copy, ...this.blocks.slice(i + 1)], copy.kind === "divider" ? undefined : caret(copy.id, len(copy)));
+  /** A copy of each of these blocks, together under the last of them. Copies of blocks picked whole are what is picked then. */
+  duplicate(ids: string[]) {
+    const copies = this.blocks.filter((b) => ids.includes(b.id)).map((b) => ({ ...b, id: this.#opts.id() }));
+    const last = copies.at(-1);
+    if (!last || !this.#editable) return;
+    const i = this.blocks.map((b) => ids.includes(b.id)).lastIndexOf(true);
+    const whole = this.picks.length > 0;
+    this.#rebuild([...this.blocks.slice(0, i + 1), ...copies, ...this.blocks.slice(i + 1)], whole || last.kind === "divider" ? undefined : caret(last.id, len(last)));
+    if (whole) this.choose(copies.map((b) => b.id));
   }
 
   /** The caret at the page's start, or its end. At the end, a page that ends in a rule or code gets a line to type on. */
@@ -737,14 +776,7 @@ export class Editor {
   #pickedKey(e: KeyboardEvent): boolean {
     const ids = this.picks;
     if (e.key === "Escape") return this.choose([]), true;
-    if (e.key === "Backspace" || e.key === "Delete") {
-      const i = this.#index(ids[0]!);
-      const rest = this.blocks.filter((b) => !ids.includes(b.id));
-      const near = rest[Math.max(i - 1, 0)];
-      this.choose([]);
-      this.#rebuild(rest, near && near.kind !== "divider" ? caret(near.id, i ? len(near) : 0) : undefined);
-      return true;
-    }
+    if (e.key === "Backspace" || e.key === "Delete") return this.remove(ids), true;
     if (e.key === "Enter" || e.key === "ArrowUp" || e.key === "ArrowDown") {
       const up = e.key === "ArrowUp";
       const b = this.#block(up ? ids[0]! : ids.at(-1)!)!;
@@ -964,6 +996,9 @@ export class Editor {
       const start = box.left + parseFloat(getComputedStyle(el).paddingLeft);
       if (e.clientX >= start || e.clientX < start - 28) return;
       e.preventDefault();
+      // The box is a little smaller while the button is down (the styles), as a checkbox is.
+      el.dataset.pressing = "";
+      addEventListener("mouseup", () => delete this.el(b.id)?.dataset.pressing, { once: true });
       this.check(b.id);
     }
   }
