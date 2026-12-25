@@ -1,7 +1,7 @@
 import { Fragment, useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import { Dialog, dialogActions } from "./Dialog";
 import { folderPicture } from "alto-ui/folder";
-import { composing, radioKeys } from "alto-ui/keys";
+import { commitFirst, composing, radioKeys } from "alto-ui/keys";
 import { AppIcon } from "./AppIcon";
 import { HostIcon } from "./Glyph";
 import { Icon } from "./Icon";
@@ -564,7 +564,7 @@ function PickerDialog({ pick }: { pick: PickRequest }) {
                       onKeyDown={(e) => {
                         // Enter and Esc while an input method composes are its own.
                         if (composing(e)) return;
-                        if (e.key === "Enter") (e.preventDefault(), void makeFolder(e.currentTarget.value));
+                        if (e.key === "Enter" && !commitFirst(e)) (e.preventDefault(), void makeFolder(e.currentTarget.value));
                         if (e.key === "Escape") (e.preventDefault(), e.stopPropagation(), (e.currentTarget.dataset.dropped = "1"), setMaking(false));
                       }}
                       // Leaving it makes the folder, unless Esc dropped it or Cancel is closing the dialog.

@@ -25,7 +25,7 @@ import { History } from "lucide-react";
 import { DiffRows, LineCounts, lineDiff, patchLines, tally, type DiffLine } from "alto-ui/diff";
 import { keep, kept } from "alto-ui/kept";
 import { Offline } from "alto-ui/live";
-import { composing } from "alto-ui/keys";
+import { commitFirst, composing } from "alto-ui/keys";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { flushSync } from "react-dom";
 import { createRoot } from "react-dom/client";
@@ -318,7 +318,7 @@ function AskForm({ p, field, busy }: { p: Proposal; field: Asking; busy?: boolea
           // Enter and Esc while an input method composes are its own.
           if (composing(e)) return;
           if (e.key === "Escape") patch({ asking: undefined });
-          if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) e.currentTarget.form?.requestSubmit();
+          if (e.key === "Enter" && (e.metaKey || e.ctrlKey) && !commitFirst(e)) e.currentTarget.form?.requestSubmit();
         }}
       />
       <div className="flex flex-wrap gap-2">
@@ -533,7 +533,7 @@ function RuleForm({ s }: { s: BlueprintShown }) {
         onKeyDown={(e) => {
           if (composing(e)) return;
           if (e.key === "Escape") patch({ rule: undefined, failed: undefined });
-          if (e.key === "Enter") {
+          if (e.key === "Enter" && !commitFirst(e)) {
             e.preventDefault();
             e.currentTarget.form?.requestSubmit();
           }
