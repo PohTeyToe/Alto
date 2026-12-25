@@ -6,14 +6,37 @@
   scrollbar-color: var(--line-2) transparent;
 }
 
-/* One column on the ground, clear of the bar; what scrolls fades out under it. Under the last block there is room to press, and to keep the line being written off the window's edge. */
+/* Glass: what floats over the page is see-through, with the page blurred under it. The kit's menus are so already
+   (its --glass); here they are lighter still, and the bar's pills, the panels, dialogs, popovers and notices are of the
+   same glass. A notice of a problem keeps its own red ground. */
+:root {
+  --glass: color-mix(in srgb, var(--surface) 62%, transparent);
+  --glass-blur: blur(24px) saturate(1.6);
+}
+.pill,
+.panel,
+.dialog,
+.confirm,
+.pop,
+.toast:not(.is-problem) {
+  background: var(--glass);
+  -webkit-backdrop-filter: var(--glass-blur);
+  backdrop-filter: var(--glass-blur);
+}
+.menu,
+.outline-names {
+  -webkit-backdrop-filter: var(--glass-blur);
+  backdrop-filter: var(--glass-blur);
+}
+
+/* One column on the ground, clear of the bar; what scrolls goes on under the bar's glass, and fades out only at the window's very edge. Under the last block there is room to press, and to keep the line being written off the window's edge. */
 .page {
   height: 100%;
   overflow-y: auto;
   padding: 80px 16px 40vh;
   cursor: text;
-  -webkit-mask-image: linear-gradient(transparent 16px, #000 60px);
-  mask-image: linear-gradient(transparent 16px, #000 60px);
+  -webkit-mask-image: linear-gradient(transparent 0, #000 10px);
+  mask-image: linear-gradient(transparent 0, #000 10px);
 }
 /* Beside the column there is room for a block's grip. */
 .sheet {
@@ -59,15 +82,21 @@
   padding: 0;
 }
 
-/* The app's icon, a button of its own before the name. */
-.app-btn {
-  justify-content: center;
-  width: 32px;
-  padding: 0;
-}
-.app-btn > img {
+/* The app's icon, in the window's lower left corner: the icon alone, with no ground or edge of its own. It moves over
+   for the panel of pages, and in a narrow window that panel's sheet covers it. */
+.app-mark {
+  position: absolute;
+  bottom: 12px;
+  left: 14px;
   width: 20px;
   height: 20px;
+  pointer-events: none;
+  transition: left 300ms var(--ease);
+}
+@media (min-width: 721px) {
+  .page[data-listing] ~ .app-mark {
+    left: 326px;
+  }
 }
 
 /* The page waits behind its own shape, which fades into it (the kit's SkeletonReveal): both fill the window. */

@@ -30,6 +30,8 @@ import {
   LeftToRightListNumberIcon,
   MoreHorizontalIcon,
   Link02Icon,
+  PanelLeftCloseIcon,
+  PanelLeftOpenIcon,
   PencilEdit02Icon,
   PinIcon,
   QuoteDownIcon,
@@ -1078,13 +1080,14 @@ function Sheet({ file, state, canEdit, people, send, say, onDuplicate, onDelete,
           onGo={goTo}
         />
       )}
+      {/* The app's own mark, in the window's lower left corner: only to look at. It steps aside for the panel of pages. */}
+      <img className="app-mark" src="/icon.svg" alt="" aria-hidden />
       <header className="bar">
         <div className="bar-side">
-          <Tip label={name}>
-            <button type="button" className="pill app-btn" aria-label={name} aria-pressed={listing} onClick={() => (setListing(!listing), tight && !listing && setSide(undefined))}>
-              <img src="/icon.svg" alt="" />
-            </button>
-          </Tip>
+          {/* The panel of the person's pages, at the left. Its icon says what a press does, and it is tinted while the panel is open, as a button that is on. */}
+          <div className="pill">
+            <IconButton swap icon={listing ? PanelLeftCloseIcon : PanelLeftOpenIcon} label={listing ? `Hide ${name}` : `Show ${name}`} on={listing} onClick={() => (setListing(!listing), tight && !listing && setSide(undefined))} />
+          </div>
           <Menu
             label="Page"
             width={220}
