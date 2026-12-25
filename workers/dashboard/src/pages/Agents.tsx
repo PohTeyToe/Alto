@@ -1118,7 +1118,6 @@ function AgentChannel({ s, onChange }: { s: AgentSessionView; onChange: (aliases
   );
 }
 
-/** Words to a host session's agent: they reach it through its channel (session.message), as it works or once it is idle. */
 /** What a person wrote to a session's agent and hasn't sent: kept in this browser, also while it can't write there yet. */
 function useDraft(id: string): [string, (text: string) => void] {
   const key = `alto-agent-draft ${id}`;
@@ -1143,6 +1142,7 @@ function useDraft(id: string): [string, (text: string) => void] {
   ];
 }
 
+/** Words to a host session's agent: they reach it through its channel (session.message), as it works or once it is idle. */
 function Composer({ id }: { id: string }) {
   const [text, setText] = useDraft(id);
   const [busy, setBusy] = useState(false);
@@ -1272,9 +1272,11 @@ function SignedComposer({ on, host }: { on: { id: string; host: string }; host: 
   const say = async (words: string) => run(async () => sendCommand(id, on.host, { event: "message", text: words, ...(await sawOf(id)) }));
   const send = (e?: FormEvent) => {
     e?.preventDefault();
-    if (text.trim() && !unlisted) void say(text.trim()).then((ok) => ok && setText(""));
+    if (text.trim() && canSend) void say(text.trim()).then((ok) => ok && setText(""));
   };
   const unlisted = code !== undefined && host.hello?.devices !== undefined && !host.hello.devices.includes(code.kid);
+  // until its code is known, this browser may be one that is not on the list
+  const canSend = code !== undefined && !unlisted;
   useEffect(() => {
     if (!unlisted) return;
     // a computer that was away takes none that is older than 15 minutes
@@ -1306,7 +1308,7 @@ function SignedComposer({ on, host }: { on: { id: string; host: string }; host: 
               <span className="min-w-0 truncate">{s.own.event === "message" && s.own.text}</span>
               <span className="flex-none text-muted-foreground">{fateOf(s)}</span>
               {s.answer?.state === "refused" && (
-                <button type="button" className={`flex-none ${linkButton}`} onClick={() => void (s.own.event === "message" && say(s.own.text).then((ok) => ok && dropCommand(id, s.command).then(look)))}>
+                <button type="button" disabled={!canSend} className={`flex-none ${linkButton}`} onClick={() => void (s.own.event === "message" && say(s.own.text).then((ok) => ok && dropCommand(id, s.command).then(look)))}>
                   Send again
                 </button>
               )}
@@ -1341,7 +1343,7 @@ function SignedComposer({ on, host }: { on: { id: string; host: string }; host: 
         }}
       />
       <div className={agentsNew}>
-        <Button icon="arrow-up-02" type="submit" disabled={busy || unlisted || !text.trim()}>
+        <Button icon="arrow-up-02" type="submit" disabled={busy || !canSend || !text.trim()}>
           Send
         </Button>
       </div>
