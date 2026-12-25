@@ -1,4 +1,4 @@
-// A copy of assistant-ui/board packages/cli/src/cli.ts at 8d858d35e6496d510abb5950e81ff86b0d8ae4a3: change it there, then pnpm -C packages/cli sync:board.
+// A copy of assistant-ui/board packages/cli/src/cli.ts at 46e5a595c0d3a053e316c5e72028081c5f8698a0: change it there, then pnpm -C packages/cli sync:board.
 import { spawn } from "node:child_process";
 import { readFileSync, statSync, writeFileSync, writeSync } from "node:fs";
 import { basename, join, resolve } from "node:path";
@@ -10,6 +10,7 @@ import { BoardClient, Refused, agentAt, agentSays, refusedByCaller } from "./cli
 import { boards, configDir, dropSessionState, forgetPositions, position, readJson, saveBoards, sessionState, updateSessionState, type BoardEntry } from "./config.ts";
 import { register, registerWith, runHook } from "./hooks.ts";
 import { stepForRun } from "./runs.ts";
+import { shellWord } from "./shell.ts";
 import { envHarness, envSession, identityOf } from "./identity.ts";
 import { movedEndingRefusal } from "./moved-ending.ts";
 import { serveMcp } from "./mcp.ts";
@@ -1035,7 +1036,7 @@ async function datesCommand(io: Out, args: Args): Promise<number> {
       ...(moved.length
         ? [sub === "remove" ? "These keep their time as a plain date:" : "Moved with it:", ...moved.map((m) => `  ${m.key}  ${m.until ? `to ${m.day ?? date?.date ?? m.until}${m.was ? ` (was ${m.was})` : ""}` : `stays ${m.was ?? m.from}`}`), "Each task's agent is asked to check it still holds."]
         : sub === "set" && r.changed && !r.was
-          ? [`Nothing follows it yet: ${cmd("snooze")} <KEY> --until '${dateName}'`]
+          ? [`Nothing follows it yet: ${cmd("snooze")} <KEY> --until ${shellWord(dateName)}`]
           : []),
       ...failed.map((f) => `${f.board}: not told (${f.error}). Run this again to ${sub === "remove" ? "free" : "move"} what follows it there.`),
       ...pending.map((p) => `${p.board}: not told yet (${p.why}); your workspace tells it on your next request.`),
@@ -1417,7 +1418,7 @@ async function sessionDoc(io: Out, args: Args, client: WorkspaceClient): Promise
     session = (await sessionView(client, id)).session ?? notOpen();
   } else {
     const body = fileOf("text-file");
-    if (body === undefined) throw new Usage(`Give the section's lines on stdin or in a file: ${cmd("session")} doc --edit-section '${section}' --text-file -   (an empty file: the section goes). Nothing was written.`);
+    if (body === undefined) throw new Usage(`Give the section's lines on stdin or in a file: ${cmd("session")} doc --edit-section ${shellWord(section!)} --text-file -   (an empty file: the section goes). Nothing was written.`);
     const words = read(body);
     const view = await sessionView(client, id);
     session = view.session ?? notOpen();
