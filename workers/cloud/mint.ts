@@ -276,7 +276,6 @@ export async function mintDeploy(exports: any, user: string, input: { app: strin
   // Refused before a new name is taken: a handle changes only once in 30 days.
   await unwrap(mine.mayDeploy(input.app));
   const name = await publicName(exports, user, first ? input.store : undefined);
-  await exports.Directory.getByName("all").nameApp(user, name);
   await mine.init(user);
   return unwrap(mine.deploy(user, input.app, input.bytes, input.note, name));
 }
@@ -328,7 +327,6 @@ export async function publishApp(exports: any, user: string, input: { bytes: Uin
   // Refused before a new name is taken: a handle changes only once in 30 days.
   await unwrap(mine.mayDeploy(undefined, input.source));
   const name = await publicName(exports, user, input.name);
-  await exports.Directory.getByName("all").nameApp(user, name);
   await mine.init(user);
   // One name means one app to its person, in the store they have from before too (mintCall).
   const old = await oldStore(exports, user);

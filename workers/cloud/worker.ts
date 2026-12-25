@@ -801,9 +801,6 @@ export class Directory extends DurableObject<Env> {
   confirm(user: string, handle: string): void {
     this.#dir.confirm(user, handle, Date.now());
   }
-  nameApp(user: string, handle: string): void {
-    this.#dir.nameApp(user, handle, Date.now());
-  }
   noteMembership(user: string, m: Membership): void {
     this.#dir.noteMembership(user, m, Date.now());
   }

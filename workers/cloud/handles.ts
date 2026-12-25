@@ -37,11 +37,17 @@ export class Directory {
   constructor(private readonly sql: Sql, team = "") {
     this.#team = namesOf(team);
     sql.exec(`CREATE TABLE IF NOT EXISTS handles (handle TEXT PRIMARY KEY, user TEXT NOT NULL UNIQUE, created INTEGER NOT NULL)`);
-    // `until`: RENAME_MS after it was given up; past that it is its person's too.
-    sql.exec(`CREATE TABLE IF NOT EXISTS released (handle TEXT PRIMARY KEY, user TEXT NOT NULL, until INTEGER NOT NULL)`);
-    // `confirmed`: when its person made the handle public (confirm), null until then. `app`: when an app was first made
-    // under it, whose DID has it for good (nameApp), null when none was.
-    sql.exec(`CREATE TABLE IF NOT EXISTS names (handle TEXT PRIMARY KEY, user TEXT NOT NULL, confirmed INTEGER, app INTEGER)`);
+    // Handles someone changed away from: theirs for good.
+    sql.exec(`CREATE TABLE IF NOT EXISTS released (handle TEXT PRIMARY KEY, user TEXT NOT NULL)`);
+    // Handles their person made public (confirm), and when. Which ones apps are under, the apps say (mint.ts AppRow town).
+    sql.exec(`CREATE TABLE IF NOT EXISTS names (handle TEXT PRIMARY KEY, user TEXT NOT NULL, confirmed INTEGER)`);
+    // Tables from before Dec 25, 2026 have a column each that nothing reads, and handles that were never public in `names`.
+    const has = (table: string, column: string) => sql.exec(`SELECT 1 FROM pragma_table_info('${table}') WHERE name = '${column}'`).toArray().length > 0;
+    if (has("released", "until")) sql.exec(`ALTER TABLE released DROP COLUMN until`);
+    if (has("names", "app")) {
+      sql.exec(`DELETE FROM names WHERE confirmed IS NULL`);
+      sql.exec(`ALTER TABLE names DROP COLUMN app`);
+    }
     sql.exec(`CREATE TABLE IF NOT EXISTS renames (user TEXT NOT NULL, at INTEGER NOT NULL)`);
     sql.exec(`CREATE TABLE IF NOT EXISTS membership (user TEXT PRIMARY KEY, staff INTEGER NOT NULL, email TEXT, verified INTEGER NOT NULL, at INTEGER NOT NULL)`);
     // Added after the table (a JSON list of org ids, null before a sign-in kept it).
@@ -127,19 +133,13 @@ export class Directory {
   holder(handle: string): Holder | null {
     const user = this.userOf(handle) ?? this.#retiredBy(handle);
     const current = user && this.handleOf(user);
-    return current ? { user, current, confirmed: this.sql.exec(`SELECT 1 FROM names WHERE handle = ? AND confirmed IS NOT NULL`, handle).toArray().length > 0 } : null;
+    return current ? { user, current, confirmed: this.sql.exec(`SELECT 1 FROM names WHERE handle = ?`, handle).toArray().length > 0 } : null;
   }
 
   /** Makes `handle`, the person's, public from now on. */
   confirm(user: string, handle: string, now: number): void {
     if (this.holder(handle)?.user !== user) return;
-    this.sql.exec(`INSERT INTO names (handle, user, confirmed) VALUES (?, ?, ?) ON CONFLICT (handle) DO UPDATE SET confirmed = COALESCE(names.confirmed, excluded.confirmed)`, handle, user, now);
-  }
-
-  /** An app is made under `handle`, the person's: before it is, so no app's DID ever has a handle this doesn't know of. */
-  nameApp(user: string, handle: string, now: number): void {
-    if (this.holder(handle)?.user !== user) return;
-    this.sql.exec(`INSERT INTO names (handle, user, app) VALUES (?, ?, ?) ON CONFLICT (handle) DO UPDATE SET app = COALESCE(names.app, excluded.app)`, handle, user, now);
+    this.sql.exec(`INSERT INTO names (handle, user, confirmed) VALUES (?, ?, ?) ON CONFLICT (handle) DO NOTHING`, handle, user, now);
   }
 
   /** Whether `handle` is kept back (public-names.ts) or a name of someone on Alto's team, and `user` isn't on it. */
@@ -189,7 +189,7 @@ export class Directory {
         throw new HandleError(`A handle changes at most once in 30 days: yours can change again from ${next} UTC.`, "handle-renames", 409);
       }
       this.sql.exec(`INSERT INTO renames (user, at) VALUES (?, ?)`, user, now);
-      this.sql.exec(`INSERT OR REPLACE INTO released (handle, user, until) VALUES (?, ?, ?)`, old, user, now + RENAME_MS);
+      this.sql.exec(`INSERT OR REPLACE INTO released (handle, user) VALUES (?, ?)`, old, user);
     }
     this.sql.exec(`DELETE FROM released WHERE handle = ?`, h);
     this.sql.exec(`DELETE FROM handles WHERE user = ?`, user);
