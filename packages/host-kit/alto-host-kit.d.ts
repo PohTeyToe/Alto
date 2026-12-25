@@ -699,7 +699,6 @@ export declare class Blobs {
   delete(key: unknown): Promise<boolean>;
   /** A page of at most `limit` (1,000), oldest first; `after` is the last blob of the page before. */
   list(options?: { after?: unknown; limit?: unknown }): BlobInfo[];
-  clear(): Promise<void>;
   /** Retry pending deletes when opening a file, even if the app only lists attachments. */
   retryTrashOnOpen(): Promise<void>;
   /** Wait for startup and writes before closing the index. */
