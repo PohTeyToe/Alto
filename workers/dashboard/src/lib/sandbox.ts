@@ -43,7 +43,7 @@ import { serveLiveFile } from "../livefile/serve";
 import { logFromMessage, markRunning, pushLog } from "./logs";
 import { appForLaunch, noteOpen, updateNow } from "./updates";
 import { whenQuiet } from "./build-moves";
-import { firstPress, nextPress, pressedIn, unpressed, waitsForPress } from "./first-open";
+import { firstPress, framePresses, nextPress, pressedIn, unpressed, waitsForPress } from "./first-open";
 import { holds } from "./let-go";
 import { alreadyOffered } from "./offered";
 import { PRODUCT_NAME } from "../name";
@@ -65,7 +65,7 @@ import { ask as askKept, askKey, forgetKept, keep, keepKey } from "./kept";
 import { bootTarget, eraseTarget, formerOriginsOf, runsOn } from "./origins";
 import { ERASE_PATH, KEEP_LABEL } from "../../../sandbox/src/config";
 import { SDK_REQUESTS } from "./sdk-requests";
-import { Presses, signWords } from "./sign-words";
+import { Signs, signWords } from "./sign-words";
 import { serveEmbeds, type EmbeddedSelection, type EmbedOf, type EmbedShell } from "./embeds";
 import { fileToEmbed } from "./embed-file";
 import { addShellPart, askToLeave } from "./dbcr";
@@ -142,6 +142,10 @@ const NEEDS_SHOW_GESTURE = "alto.agents.show opens Agents only from the person's
  * in a frame gives it to every frame above, for a few seconds) and the focus is in that frame, not elsewhere in the
  * shell; on a touch screen Safari moves no focus, and first-open.ts pressedIn tells. A browser without
  * navigator.userActivation goes by the focus alone.
+ *
+ * Good enough for what the person then sees and can refuse. A press in the shell counts too, once the frame has the
+ * focus, and a frame can take that itself: what must follow a press in this very app goes by first-open.ts
+ * framePresses.
  */
 function clickedIn(iframe: HTMLIFrameElement): boolean {
   const activation = (navigator as Navigator & { userActivation?: { isActive: boolean } }).userActivation;
@@ -1535,11 +1539,12 @@ export function launch(
   /** The person pressed what Chat offers for their old conversations (old-chats.ts), in this launch. */
   let takesChats = false;
   const tapWatch = declares(app.apis, "sign-in") ? setInterval(() => clickedIn(iframe) && (tappedAt = Date.now()), 250) : undefined;
-  /** The person's presses in an app that may have their words signed (sign-words.ts). */
-  const presses = declares(app.apis, "agents") && !embed ? new Presses() : undefined;
-  // A browser that can't tell a press has nothing signed.
-  const pressWatch = presses && "userActivation" in navigator ? setInterval(() => presses.see(clickedIn(iframe), Date.now()), 250) : undefined;
+  /** The person's presses in this app. */
+  const presses = framePresses(iframe);
+  /** What may be signed of their words in it (sign-words.ts). */
+  const signs = declares(app.apis, "agents") && !embed ? new Signs() : undefined;
   const onMessage = async (type: string, data: Record<string, unknown>, event: MessageEvent, post: (msg: unknown, transfer?: Transferable[]) => void): Promise<void> => {
+    presses.hear(event);
     if (SDK_REQUESTS.has(type)) {
       // The @alto-os/sdk SDK in the frame (packages/sdk). Answers go
       // to this app's own origin only.
@@ -1565,11 +1570,11 @@ export function launch(
       // The person's words, signed for the file they are in: the one the app names, of its own, else the one it runs.
       if (msg.type === "alto:sign") {
         if (embed) return reply({ error: "read-only", message: READ_ONLY });
-        if (!presses) return reply({ error: "not-declared", message: notDeclared("agents") });
-        presses.see(clickedIn(iframe) && pressWatch !== undefined, Date.now());
+        if (!signs) return reply({ error: "not-declared", message: notDeclared("agents") });
         const file = typeof msg.file === "string" ? msg.file : (liveFile?.actor ?? "");
         if (!file || !(await ownFile(app.id, liveFile, file))) return reply({ error: "no-file", message: "That isn't one of this app's files." });
-        return signWords({ event: msg.event, to: msg.to, data: msg.data }, file, presses).then(reply, (e: unknown) => reply(told(e)));
+        await presses.settled();
+        return signWords({ event: msg.event, to: msg.to, data: msg.data }, file, () => signs.take(presses.latest())).then(reply, (e: unknown) => reply(told(e)));
       }
       // Chat's alone, on the person's own home file: in one shared with them it would be giving their conversations away.
       if (msg.type === "alto:old-chats") {
@@ -2231,7 +2236,7 @@ export function launch(
     for (const off of watches.values()) off();
     embeds?.dispose();
     clearInterval(tapWatch);
-    clearInterval(pressWatch);
+    presses.stop();
     clearTimeout(badgeTimer);
     stopCapPorts();
     clearTimeout(timer);

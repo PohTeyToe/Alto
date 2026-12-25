@@ -201,6 +201,22 @@ function altoAgent(parent: string | null, cleanPath: typeof appPath, tokenKey: s
 
   // Slow spots (slow-spots.ts), as alto:perf-report for the shell to file (workers/dashboard/src/lib/perf-reports.ts).
   slowSpots((report) => post({ type: "alto:perf-report", report }));
+  // Each press of the person's in this page, for the shell (first-open.ts framePresses): sent with includeUserActivation,
+  // so the browser itself says that it was here. A finger's press counts as it lifts. Not of every key while they type.
+  let keyTold = -Infinity;
+  const pressed = (e: Event) => {
+    if (!e.isTrusted) return;
+    if (e.type === "keydown") {
+      if (e.timeStamp - keyTold < 1000) return;
+      keyTold = e.timeStamp;
+    }
+    try {
+      window.parent.postMessage({ type: "alto:pressed" }, { targetOrigin: target, includeUserActivation: true } as WindowPostMessageOptions);
+    } catch {
+      // Detached; nothing to do.
+    }
+  };
+  for (const type of ["pointerdown", "pointerup", "keydown"]) window.addEventListener(type, pressed, { capture: true, passive: true });
   // ⌘S or Ctrl+S that the app does nothing with is the shell's (alto:save-key): it never opens the browser's own "Save
   // page", which would save the shell's page. So is ⌘. or Ctrl+. (alto:assistant-key), which opens the person's assistant,
   // and does what the browser does with it where the shell has none. The last word goes to a listener added while the key is on its way, after every one of the app's own: they see

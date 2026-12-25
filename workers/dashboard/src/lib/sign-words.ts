@@ -4,14 +4,13 @@
 //
 // The shell doesn't judge the words: an app the person opened can have words signed that they never wrote, for a file of
 // its own alone. So a computer takes words only for the files its person listed there, and this signs only for a while
-// after they pressed something in the app, and only so often (Presses).
+// after they pressed something in the app, and only so often (Signs).
 import { isSignature, sign, type StatewireSignature } from "@statewire/signature";
 import { deviceKey } from "./device-key";
+import type { Press } from "./first-open";
 
 /** How long after the person's last press in the app its words are still signed: a send may wait for the network. */
 const PRESS_MS = 2 * 60_000;
-/** Longer than one press keeps a page active in any browser: active for longer, the person pressed again. */
-const ACTIVE_MS = 6000;
 /** The most signed from one press: one send may carry several answers. */
 const PER_PRESS = 10;
 const BURST = 5;
@@ -19,27 +18,20 @@ const BURST_MS = 10_000;
 /** The most the words and their place may come to, as JSON. */
 const MAX_BYTES = 64 * 1024;
 
-/** What the shell sees of the person's presses in an app, and how much may be signed for them. */
-export class Presses {
-  #from = -Infinity;
-  #last = -Infinity;
+/** How much is signed for the person's presses in one app. */
+export class Signs {
+  #press: Press | undefined;
   #left = 0;
   #signed: number[] = [];
 
-  /** Told a few times a second whether the person just pressed in the app. */
-  see(pressed: boolean, now: number): void {
-    if (!pressed) return;
-    this.#last = now;
-    // Two presses within ACTIVE_MS can't be told from one in which the page moved the focus away and back.
-    if (now - this.#from <= ACTIVE_MS) return;
-    this.#from = now;
-    this.#left = PER_PRESS;
-  }
-
-  /** Takes one signature; false when none may be made now. */
-  take(now: number): boolean {
+  /** Takes one signature on `press`, their last in the app's own frame (first-open.ts); false when none may be made now. */
+  take(press: Press | undefined, now = performance.now()): boolean {
+    if (press !== this.#press) {
+      this.#press = press;
+      this.#left = PER_PRESS;
+    }
     this.#signed = this.#signed.filter((at) => now - at < BURST_MS);
-    if (now - this.#last > PRESS_MS || this.#left <= 0 || this.#signed.length >= BURST) return false;
+    if (!press || now - press.last > PRESS_MS || this.#left <= 0 || this.#signed.length >= BURST) return false;
     this.#left--;
     this.#signed.push(now);
     return true;
@@ -58,8 +50,8 @@ const isPlace = (to: unknown): to is Record<string, string> => {
 
 const refuse = (error: string, message: string) => ({ error, message });
 
-/** Answers alto:sign for `file`, one of the app's own. */
-export async function signWords(asked: { event?: unknown; to?: unknown; data?: unknown }, file: string, presses: Presses): Promise<{ signature: StatewireSignature.Signature } | { error: string; message: string }> {
+/** Answers alto:sign for `file`, one of the app's own. `take`: whether one more may be made now. */
+export async function signWords(asked: { event?: unknown; to?: unknown; data?: unknown }, file: string, take: () => boolean): Promise<{ signature: StatewireSignature.Signature } | { error: string; message: string }> {
   const { event } = asked;
   const aud = signedFile(file);
   if (!aud) return refuse("bad-request", "Alto can't sign for this file: its id has other characters than letters, digits, dots, dashes and underscores.");
@@ -78,7 +70,7 @@ export async function signWords(asked: { event?: unknown; to?: unknown; data?: u
   }
   if (!isPlace(to)) return refuse("bad-request", "Say where the words belong: to, up to 16 names, each with a text of up to 500 characters.");
   const key = await deviceKey();
-  if (!presses.take(Date.now())) return refuse("needs-user-gesture", "Alto signs only what the person just sent: soon after they press something in the app, and a few at a time.");
+  if (!take()) return refuse("needs-user-gesture", "Alto signs only what the person just sent: soon after they press something in the app, and a few at a time.");
   const signature = await sign(key, { aud, event, to, data });
   return isSignature(signature) ? { signature } : refuse("bad-request", "These words and their place can't be signed.");
 }
