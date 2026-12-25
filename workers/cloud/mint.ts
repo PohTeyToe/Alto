@@ -64,7 +64,7 @@ import { bundleMcpListingError } from "../dashboard/src/lib/swbn/mcp-listing";
 import { partsProof } from "../dashboard/src/lib/swbn/parts";
 import { compressP384, formatKey, fromBase64, parseJwk, toBase64Url, toMultikey, type PublicKey } from "../dashboard/src/lib/swbn/keys";
 import { allowedKeys, movedFromDidDocument, moveStatement, parseDid, readDidDocument, signMoveOp, type MoveOp } from "../dashboard/src/lib/swbn/identity";
-import { cleanHandle } from "../dashboard/src/lib/handles";
+import { cleanHandle, HandleError } from "../dashboard/src/lib/handles";
 import { readPayload, SecretsError } from "./secrets";
 
 interface MintEnv {
@@ -198,9 +198,16 @@ async function oldStore(exports: any, user: string): Promise<{ slug: string; sto
 async function publicName(exports: any, user: string, wanted?: string): Promise<string> {
   const names = exports.Directory.getByName("all");
   if (wanted !== undefined) {
+    let handle: string;
+    try {
+      handle = cleanHandle(wanted);
+    } catch (e) {
+      if (e instanceof HandleError) throw new MintError(e.code, e.message, e.status);
+      throw e;
+    }
     // Before it is theirs: Alto's team may have one as a handle.
-    if (!(await names.mayPublish(user, wanted.trim().replace(/^@/, "").toLowerCase()))) throw new MintError("reserved", `Nothing is published under ${wanted}, as it could be taken for a company, for Alto or for its team. Pick another name.`, 409);
-    const r: { error?: { code: string; message: string; status: number } } = await names.set(user, wanted);
+    if (!(await names.mayPublish(user, handle))) throw new MintError("reserved", `Nothing is published under ${handle}, as it could be taken for a company, for Alto or for its team. Pick another name.`, 409);
+    const r: { error?: { code: string; message: string; status: number } } = await names.set(user, handle);
     if (r.error) throw new MintError(r.error.code, r.error.message, r.error.status);
   }
   const name: string | null = await names.handleOf(user);

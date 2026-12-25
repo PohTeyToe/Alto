@@ -149,7 +149,7 @@ export class Directory {
 
   /** Whether `user` may publish under `handle`: not one kept back, theirs already or not, and a name of the team's only on it. */
   mayPublish(user: string, handle: string): boolean {
-    return !isKeptBack(handle) && !this.#notTheirs(handle, user);
+    return HANDLE_RE.test(handle) && !isKeptBack(handle) && !this.#notTheirs(handle, user);
   }
 
   /**
