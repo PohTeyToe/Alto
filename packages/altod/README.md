@@ -394,7 +394,7 @@ out and after a reboot. `journalctl --user -u altod` shows its log.
 
 ### Size it to the machine
 
-Each running file is a Node process of its own, held under `--box-memory-mb` (256), and at most `--max-boxes` (32)
+Each running file is a Node process of its own, held under `--box-memory-mb` (384), and at most `--max-boxes` (32)
 run at once. On a small VM, pick `--max-boxes` so the two multiplied fit in its memory beside altod itself: on a
 2 GB VM, `--max-boxes 4`. When every slot is taken and another file is called, the file that has been idle longest,
 with no call and no open stream, gives up its slot. The call waits for that box to be gone, then starts its own. The
@@ -455,7 +455,7 @@ Run `node packages/altod/src/cli.ts help` (or `--help`, `-h`) to list the comman
   reach it from the browser. Leave it off for a public address.
 - `--listen` (127.0.0.1) and `--port` (8787): where it listens. For `--port`, enter a number from 1 to 65535 using
   only decimal digits. Keep it on 127.0.0.1 behind a proxy on the same machine.
-- `--box-memory-mb` (256) limits each box's resident memory, and `--call-ms` (30000) how long a box can take to load
+- `--box-memory-mb` (384) limits each box's resident memory, and `--call-ms` (30000) how long a box can take to load
   the app or answer a call. Pinboard's sandbox sets what they may be. `start` runs an empty box with them first, and
   won't serve if the sandbox refuses them or the box can't load and answer within them, saying why.
 - `--max-boxes` (32): how many files run at once.

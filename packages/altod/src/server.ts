@@ -67,7 +67,7 @@ export interface AltodOptions {
 }
 
 /** callMs: over the 25 seconds an agent's wait_for_events may take, as a call past it stops the file's box for everyone on it. */
-export const DEFAULT_LIMITS: BoxLimits = { callMs: 30_000, memoryMb: 256 };
+export const DEFAULT_LIMITS: BoxLimits = { callMs: 30_000, memoryMb: 384 };
 /** The cloud's cap on an RPC's body. */
 const RPC_BYTES = 1024 * 1024;
 /** The most of a request the host reads for a file's own fetch(). */
