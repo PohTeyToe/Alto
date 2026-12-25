@@ -190,6 +190,7 @@ export const openInSession = async (where: Where, id: string, file: { app: strin
 /** alto.agents.attach (agent-start.ts): the file open in the session, as it is when it is already, and its agent hearing it. */
 export const attachInSession = async (id: string, file: { app: string; lw: string; role: "editor" }) =>
   (await call<{ session: AgentSessionView }>(undefined, `/${id}/files`, { method: "POST", body: { ...file, hear: true } })).session;
+/** Closes a file on its own server alone: session-pair.ts's closeFile is the whole close, and the only caller. */
 export const closeInSession = async (where: Where, id: string, alias: string, as?: string) => (await call<{ session: AgentSessionView }>(where, `/${id}/files/${encodeURIComponent(alias)}`, { as, method: "DELETE" })).session;
 export const openConnection = async (where: Where, id: string, connection: string, alias?: string) =>
   (await call<{ session: AgentSessionView }>(where, `/${id}/connections`, { method: "POST", body: { connection, ...(alias ? { alias } : {}) } })).session;

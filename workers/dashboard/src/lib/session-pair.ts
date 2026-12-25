@@ -77,7 +77,7 @@ export async function otherOf(of: Placed): Promise<Placed | null> {
   return other && goTogether(of, other) ? seenFrom(other, of.session) : null;
 }
 /** `p` with what its files were opened with in the session that goes with it, as that one lists them now. */
-export const seenFrom = async (p: Placed, from: AgentSessionView): Promise<Placed> => ({ ...p, session: await unmarked(p.session, from) });
+const seenFrom = async (p: Placed, from: AgentSessionView): Promise<Placed> => ({ ...p, session: await unmarked(p.session, from) });
 
 /** The person's servers that run sessions, but the one this session is on. */
 export const otherPlaces = async (where: string | undefined): Promise<(string | undefined)[]> => [undefined, ...(await sessionHosts())].filter((w) => w !== where);
@@ -167,11 +167,19 @@ export async function openBeside(of: Placed, lw: string, files: ToOpen[], joins?
   return { opened, failed };
 }
 
+/** The session that goes with `of`, before a change that has to reach both. An error: it can't be read, or not within 10 seconds. */
+export const otherNow = (of: Placed): Promise<Placed | null | (Error & { code?: string })> =>
+  of.session.pair && of.session.ended === undefined ? Promise.race([otherOf(of), new Promise<never>((_, late) => setTimeout(() => late(new Error("No answer.")), 10_000))]).catch((e: Error) => e) : Promise.resolve(null);
+
 /**
- * Closes one file and every one that closes with it (closesWith), on either server: neither reaches the other's.
- * `other`: the session there; an error: it couldn't be read. Says what is, or may be, still open.
+ * Closes file `alias` of session `id` and every one that closes with it (closesWith), on either server: neither reaches
+ * the other's. The one way to close a file: closeInSession alone closes on its own server and says nothing of the other.
+ * `left`: what is, or may be, still open there, in sentences for the person.
  */
-export async function closeWith(at: Placed, alias: string, other: Placed | null | (Error & { code?: string })): Promise<{ session: AgentSessionView; left: string[] }> {
+export async function closeFile(where: string | undefined, id: string, alias: string, as?: string): Promise<{ session: AgentSessionView; left: string[] }> {
+  const read: Placed = { where, session: await getSession(where, id, as), ...(as !== undefined && { as }) };
+  const other = await otherNow(read);
+  const at = other && !(other instanceof Error) ? await seenFrom(read, other.session) : read;
   const f = at.session.files.find((x) => x.alias === alias);
   const left: string[] = [];
   const shut = async (p: Placed, o: SessionFile) => {
@@ -181,10 +189,10 @@ export async function closeWith(at: Placed, alias: string, other: Placed | null 
     const names = closesWith(f, at.session.files).filter((x) => !x.kind).map((x) => x.name);
     if (names.length) left.push(`What was opened with ${names.join(" or ")} ${inPlace(at.session.pair?.host)} is still open: ${whyNot(other)}`);
   } else if (f && other && !(other instanceof Error)) {
-    // Each server closes what was opened with a file there; what was opened with one across is this page's to close.
+    // Each server closes what was opened with a file there; what was opened with one across is this shell's to close.
     for (const o of closesWith(f, [...at.session.files, ...other.session.files])) if (o !== f) await shut(other.session.files.includes(o) ? other : at, o);
   }
-  return { session: await closeInSession(at.where, at.session.id, alias, at.as), left };
+  return { session: await closeInSession(where, id, alias, as), left };
 }
 
 /**

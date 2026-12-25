@@ -29,7 +29,8 @@
 import { movedFromOf, type InstalledApp } from "./apps";
 import { authorLine } from "./publisher";
 import { CloudError } from "./cloud";
-import { attachInSession, closeInSession, endSession, listHosts, listSessions, onSessionsChanged, SessionError, startOnHost, type AgentbaseHostView, type SessionBrief, type HostSessionView } from "./agent-sessions";
+import { attachInSession, endSession, listHosts, listSessions, onSessionsChanged, SessionError, startOnHost, type AgentbaseHostView, type SessionBrief, type HostSessionView } from "./agent-sessions";
+import { closeFile } from "./session-pair";
 import { promptQueue } from "./prompt-queue";
 import { firstPartyDids } from "../../app-moves";
 import { shownName } from "./shown-name";
@@ -304,7 +305,8 @@ export async function agentsCall(app: InstalledApp, file: AgentsFile, msg: Recor
       const id = typeof msg.session === "string" ? msg.session : "";
       const view = (await sessionCalled(app, file, id))?.view;
       const open = view?.files.find((f) => isFile(f, file));
-      if (view && open) await closeInSession(undefined, view.id, open.alias);
+      // What stays open on the person's other server is theirs to know, not the app's.
+      if (view && open) await closeFile(undefined, view.id, open.alias);
       return {};
     }
     const name = typeof msg.name === "string" && msg.name.trim() ? msg.name.trim().slice(0, NAME_MAX) : shownName(app.name, app.bundleId);

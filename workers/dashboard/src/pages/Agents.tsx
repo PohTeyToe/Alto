@@ -19,7 +19,7 @@ import { dropCloudTreeCache, isUnread, ownCloudTree, UNREAD_WORDS, useAccount, W
 import { COMING_SOON, useMacApp } from "../lib/mac-app";
 import { THIS_MAC_PATH, altoDesktop } from "../lib/alto-desktop";
 import { CLOUD, SIGN_IN_ENDED, parseLiveWorkerId, purgeAt } from "../lib/live-workers/model";
-import { OTHER_ACCOUNT, closeWith, inPlace, openBeside, otherOf, seenFrom, useOther, whyNot, type Placed } from "../lib/session-pair";
+import { OTHER_ACCOUNT, closeFile, inPlace, openBeside, otherNow, useOther, whyNot, type Placed } from "../lib/session-pair";
 import { signIn } from "../lib/sign-in";
 import { type HostFile } from "../lib/live-workers/hosts";
 import type { HostLogin } from "../lib/live-workers/host-client";
@@ -642,19 +642,13 @@ function SessionPage({ id, where }: { id: string; where: Where }) {
   };
   /** The session on another of the person's servers that goes with this one, whose files are in the same list. */
   const { other, mine, error: otherError, again } = useOther(s && { where, session: s });
-  /** The same, read now: before a change that has to reach both. An error: it can't be. */
-  const otherNow = async (): Promise<Placed | null | (Error & { code?: string })> =>
-    s?.pair && s.ended === undefined
-      ? Promise.race([otherOf({ where, session: s }), new Promise<never>((_, late) => setTimeout(() => late(new Error("No answer.")), 10_000))]).catch((e: Error) => e)
-      : null;
   const close = (at: Placed, alias: string) => {
     setFileError(undefined);
     return act(async () => {
-      const here = at.where === where;
-      const done = await closeWith(at, alias, here ? await otherNow() : await seenFrom({ where, session: await getSession(where, id) }, at.session));
+      const done = await closeFile(at.where, at.session.id, alias, at.as);
       if (done.left.length) setFileError(done.left.join(" "));
       again();
-      return here ? done.session : getSession(where, id);
+      return at.where === where ? done.session : getSession(where, id);
     });
   };
   const account = useAccount();
@@ -728,7 +722,7 @@ function SessionPage({ id, where }: { id: string; where: Where }) {
     const stops = onHost ? `Its agent on ${onHost.host.name} stops.` : "Every agent is disconnected.";
     const then = where ? "This can't be undone." : "The session is in Trash for 30 days, then deleted for good.";
     void act(async () => {
-      const there = await otherNow();
+      const there = await otherNow({ where, session: s });
       const both =
         there instanceof Error
           ? `Its part ${inPlace(s.pair!.host)} goes on, with what is open there: ${whyNot(there)} `

@@ -8,7 +8,8 @@ import { getApp, onAppsChanged, type InstalledApp } from "./apps";
 import { getLiveFile, onLiveFilesChanged } from "./live-files";
 import { parseLiveWorkerId } from "./live-workers/model";
 import { isBuiltinId } from "./tab-ids";
-import { attachInSession, closeInSession, listSessions, onSessionsChanged, readHosts, setPinned, startOnHost, type AgentbaseHostView, type PlacedSession } from "./agent-sessions";
+import { attachInSession, listSessions, onSessionsChanged, readHosts, setPinned, startOnHost, type AgentbaseHostView, type PlacedSession } from "./agent-sessions";
+import { closeFile } from "./session-pair";
 import { isFile, lastPick, seen, type AgentsFile, type AppAgentSession } from "./agent-start";
 
 /** A tab's file that runs as a LiveWorker (on any host): its app and its LiveWorker. Sessions open only the cloud's (inCloud). */
@@ -226,10 +227,11 @@ export async function pin(id: string, on: boolean): Promise<void> {
   await refresh();
 }
 
-/** The file closed in session `id`, as alto.agents.detach does: nothing else changes there. */
+/** The file closed in session `id`, as alto.agents.detach does; the person is told what is still open on their other server. */
 export async function removeFromSession(file: TabFile, id: string): Promise<void> {
   const f = asFile(file);
   const open = known.sessions.find((s) => s.id === id)?.files.find((x) => isFile(x, f));
-  if (open) await closeInSession(undefined, id, open.alias);
+  const left = open ? (await closeFile(undefined, id, open.alias)).left : [];
   await refresh();
+  if (left.length) window.alert(left.join(" "));
 }
