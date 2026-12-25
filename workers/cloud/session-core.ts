@@ -1564,7 +1564,7 @@ export class SessionCore {
     const batch = recent.slice(0, WAIT_MAX_EVENTS);
     const hasMore = recent.length > batch.length;
     const truncated = start.truncated || recent.length < rows.length;
-    if (batch.length || truncated || ms === 0)
+    if (batch.length || truncated || ms === 0 || signal.aborted)
       return {
         events: batch.flatMap((r) => occurrenceFor("file.event", r, epoch) ?? []),
         cursor: this.#cursor(hasMore ? batch.at(-1)!.seq : this.#head()),
@@ -1575,10 +1575,13 @@ export class SessionCore {
       const found: unknown[] = [];
       let last = 0;
       let done = false;
+      let batchTimer: ReturnType<typeof setTimeout> | undefined;
       const finish = () => {
         if (done) return;
         done = true;
         clearTimeout(timer);
+        clearTimeout(batchTimer);
+        signal.removeEventListener("abort", finish);
         this.#listeners.delete(listener);
         const full = found.length >= WAIT_MAX_EVENTS;
         resolve({ events: found, cursor: this.#cursor(full ? last : this.#head()), ...(full ? { hasMore: true as const } : {}) });
@@ -1593,7 +1596,7 @@ export class SessionCore {
           last = r.seq;
           // Answers early, with whatever else the same moment brings.
           if (found.length >= WAIT_MAX_EVENTS) finish();
-          else if (found.length === 1) setTimeout(finish, 0);
+          else if (found.length === 1) batchTimer = setTimeout(finish, 0);
         },
         close: finish,
       };
