@@ -39,6 +39,8 @@ export interface Sent {
 /** `last`: the hash of the last one signed; "" before any. */
 type Chain = { n: number; last: string; sent: Sent[] };
 const KEPT = 50;
+/** How long Alto may take to answer: the lock is held meanwhile, and what it didn't take goes again by itself. */
+const ASK_MS = 15_000;
 
 const db = connection(() => {
   const req = indexedDB.open(nameFor("alto-agent-commands"), 1);
@@ -87,13 +89,13 @@ export const sayHello = async (session: string, host: string): Promise<void> => 
   const key = await deviceKey();
   const signature = await sign(key, { aud: `https://alto-os.com/agentbase/hosts/${host}`, event: "session.hello", to: { session }, data: {} });
   // one for each browser: a newer one takes its place
-  await fetch(`/api/cloud/agents/${session}/commands`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ command: `hello-${signature.kid}`, event: "hello", data: {}, signature }) });
+  await fetch(`/api/cloud/agents/${session}/commands`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ command: `hello-${signature.kid}`, event: "hello", data: {}, signature }), signal: AbortSignal.timeout(ASK_MS) });
 };
 
 /** Hands it to Alto; the one it couldn't, with why. It goes again with the next look. */
 const post = async (session: string, { error: _, ...sent }: Sent): Promise<Sent> => {
   const { command, own, data, signature } = sent;
-  const res = await fetch(`/api/cloud/agents/${session}/commands`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ command, event: own.event, data, signature }) }).catch(() => undefined);
+  const res = await fetch(`/api/cloud/agents/${session}/commands`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ command, event: own.event, data, signature }), signal: AbortSignal.timeout(ASK_MS) }).catch(() => undefined);
   if (res?.ok) return sent;
   const no = (await res?.json().catch(() => null)) as { message?: string } | null | undefined;
   return { ...sent, error: no?.message ?? (res ? `Alto answered ${res.status}.` : "Alto can't be reached.") };
@@ -137,8 +139,8 @@ export const lookAtCommands = (session: string): Promise<Sent[]> =>
   locked(session, async (at) => {
     const chain = await read(at);
     if (chain.sent.every(isOver)) return chain.sent;
-    const res = await fetch(`/api/cloud/agents/${session}/commands`, { cache: "no-store" });
-    if (!res.ok) return chain.sent;
+    const res = await fetch(`/api/cloud/agents/${session}/commands`, { cache: "no-store", signal: AbortSignal.timeout(ASK_MS) }).catch(() => undefined);
+    if (!res?.ok) return chain.sent;
     const { commands } = (await res.json()) as { commands: { command: string; answer?: CommandAnswer }[] };
     const known = new Map(commands.map((c) => [c.command, c.answer]));
     const sent = chain.sent.map((s) => (isOver(s) || !known.get(s.command) ? s : { ...s, answer: known.get(s.command)! }));

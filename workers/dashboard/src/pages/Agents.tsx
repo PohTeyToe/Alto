@@ -43,6 +43,7 @@ import {
   startOnHost,
   isStartedHere,
   signOpened,
+  type Picked,
   whereToAdd,
   sendMessage,
   setChannel,
@@ -629,13 +630,13 @@ function SessionPage({ id, where }: { id: string; where: Where }) {
   /** Why opening a file or connection failed: shown under the list, next to what it is about. */
   const [fileError, setFileError] = useState<string>();
   /** `ids`: what the person picked, which its agent's computer is told signed, when it takes nothing else. */
-  const openWith = (f: () => Promise<AgentSessionView>, ids: readonly string[]) => {
+  const openWith = (f: () => Promise<AgentSessionView>, picked: Picked) => {
     setOpening(false);
     setFileError(undefined);
     void f()
       .then(async (v) => {
         show(v);
-        if (signs) await signOpened(signs, v, ids);
+        if (signs) await signOpened(signs, v, picked);
       })
       .catch((e: Error) => setFileError(e.message));
   };
@@ -769,8 +770,8 @@ function SessionPage({ id, where }: { id: string; where: Where }) {
             </div>
           )}
         </div>
-        {!ended && opensFiles && opening === "file" && <OpenFile where={where} logins={s.logins} onCancel={() => setOpening(false)} onOpen={(file, beside, offered, joins) => openWith(() => openInSession(where, id, file).then((v) => openTicked(v, file.lw, beside, offered, joins)), [file.lw, ...beside.map((b) => b.file.id)])} session={s} other={other} shut={otherError?.code === OTHER_ACCOUNT ? s.pair?.host : undefined} />}
-        {!ended && opening === "connection" && <OpenConnection where={where} onCancel={() => setOpening(false)} onOpen={(connection, alias) => openWith(() => openConnection(where, id, connection, alias), [connection])} />}
+        {!ended && opensFiles && opening === "file" && <OpenFile where={where} logins={s.logins} onCancel={() => setOpening(false)} onOpen={(file, beside, offered, joins) => openWith(() => openInSession(where, id, file).then((v) => openTicked(v, file.lw, beside, offered, joins)), { [file.lw]: file.name, ...namesOf(beside) })} session={s} other={other} shut={otherError?.code === OTHER_ACCOUNT ? s.pair?.host : undefined} />}
+        {!ended && opening === "connection" && <OpenConnection where={where} onCancel={() => setOpening(false)} onOpen={(connection, alias, name) => openWith(() => openConnection(where, id, connection, alias), { [connection]: name })} />}
         {s.files.length === 0 && !other?.session.files.length ? (
           <p className={agentsEmpty}>
             {ended
@@ -785,7 +786,7 @@ function SessionPage({ id, where }: { id: string; where: Where }) {
           <ul className={agentsRows}>
             {(mine ?? s).files.map((f) => (
               <OpenRow key={f.alias} session={s.id} f={f} app={apps.get(f.app)} ended={ended} everywhere={f.kind === "connection" ? where : undefined} conns={f.kind ? conns : undefined} onRenewed={() => (setConnsRead((n) => n + 1), void act(() => setSwitches(where, id, f.alias, { refresh: true })))} onClose={() => close({ where, session: mine ?? s }, f)} onSwitch={(sw) => act(() => setSwitches(where, id, f.alias, sw))} from={openedWith(f, inBoth, whole && !ended)} place={other ? inPlace(where) : undefined}>
-                {f.lists && !ended && <NotOpenBeside where={where} f={f} session={s} other={other} onOpen={(beside, offered, joins) => openWith(() => openTicked(s, f.lw, beside, offered, joins), beside.map((b) => b.file.id))} />}
+                {f.lists && !ended && <NotOpenBeside where={where} f={f} session={s} other={other} onOpen={(beside, offered, joins) => openWith(() => openTicked(s, f.lw, beside, offered, joins), namesOf(beside))} />}
               </OpenRow>
             ))}
             {other?.session.files.map((f) => (
@@ -1161,7 +1162,11 @@ function Composer({ id }: { id: string }) {
 /** What became of a message, for the person. Alto passes the answer on, and could say so of one it kept. */
 const fateOf = ({ answer, error }: Sent): string =>
   answer === undefined ? (error ? `Not sent yet, Alto tries again: ${error}` : "Sent") : answer.state === "received" ? "Alto says received" : answer.state === "waits" ? "Waits for one before it" : answer.why.code === "begin-again" ? "Not taken" : `Not taken: ${answer.why.text}`;
+/** The files ticked beside another, by the names shown there. */
+const namesOf = (beside: readonly Beside[]): Picked => Object.fromEntries(beside.map((b) => [b.file.id, nameOf(b.file)]));
+
 const LOOK_MS = 3_000;
+const HELLO_MS = 5 * 60_000;
 
 /**
  * Words to an agent on a computer that takes only what this person's browser signed (lib/agent-commands.ts). Each of
@@ -1200,7 +1205,12 @@ function SignedComposer({ on, host }: { on: { id: string; host: string }; host: 
   };
   const unlisted = code !== undefined && host.hello?.devices !== undefined && !host.hello.devices.includes(code.kid);
   useEffect(() => {
-    if (unlisted) void sayHello(id, on.host).catch((e: Error) => setError(e.message));
+    if (!unlisted) return;
+    // a computer that was away takes none that is older than 15 minutes
+    const hello = () => void sayHello(id, on.host).catch((e: Error) => setError(e.message));
+    hello();
+    const t = setInterval(hello, HELLO_MS);
+    return () => clearInterval(t);
   }, [unlisted, id, on.host]);
   if (unlisted)
     return (
@@ -1587,7 +1597,7 @@ function SignedOutHost({ host }: { host: string }) {
  * Open a connection: one of the person's connections for their agent sessions (Settings lists them), or a new one, added
  * here with the server's own sign-in or a key, in Alto: neither ever passes through an agent.
  */
-function OpenConnection({ where, onOpen, onCancel }: { where: Where; onOpen: (connection: string, alias?: string) => void; onCancel: () => void }) {
+function OpenConnection({ where, onOpen, onCancel }: { where: Where; onOpen: (connection: string, alias: string | undefined, name: string) => void; onCancel: () => void }) {
   const [mine, setMine] = useState<SessionConnection[]>();
   const [pick, setPick] = useState("");
   const chosen = mine?.find((c) => c.id === pick);
@@ -1616,7 +1626,7 @@ function OpenConnection({ where, onOpen, onCancel }: { where: Where; onOpen: (co
       setBusy(false);
     }
   };
-  const added = (id: string) => onOpen(id, alias || undefined);
+  const added = (id: string) => onOpen(id, alias || undefined, label.trim() || hostOf(url));
   if (adding) {
     return (
       <form
@@ -1667,7 +1677,7 @@ function OpenConnection({ where, onOpen, onCancel }: { where: Where; onOpen: (co
       onSubmit={(e) => {
         e.preventDefault();
         const c = mine?.find((x) => x.id === pick);
-        if (c) onOpen(c.id, alias || undefined);
+        if (c) onOpen(c.id, alias || undefined, c.label);
       }}
     >
       <select aria-label="Connection" value={pick} onChange={(e) => (e.target.value === "+" ? setAdding(true) : setPick(e.target.value))} required>

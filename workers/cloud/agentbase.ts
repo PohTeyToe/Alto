@@ -309,7 +309,7 @@ export class AgentbaseHost extends DurableObject<Env> {
     // Sent again after a refusal, such as one that waits for a missing one: asked again, and answered as the computer has it.
     const one: SessionCommand = { ...c, at: had?.at ?? Date.now(), ...(had?.answer ? { answer: had.answer } : {}) };
     const kept = (had ? all.map((o) => (o === had ? one : o)) : [...all, one]).slice(-COMMANDS_KEPT);
-    if (JSON.stringify(kept).length > COMMANDS_MAX) return "full";
+    if (new TextEncoder().encode(JSON.stringify(kept)).length > COMMANDS_MAX) return "full";
     this.#kv.put(`commands:${id}`, kept);
     const ws = this.#socket();
     if (ws && this.#sessions()[id]!.state !== "starting") this.#command(ws, id, one);
