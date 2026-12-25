@@ -891,6 +891,13 @@ export declare const SESSION_APP: "agent-session";
 export declare const SESSION_ID: RegExp;
 /** Kit 52: the alias a session gives a file or connection by its name when none is asked for. */
 export declare function aliasFrom(name: string): string;
+/** Kit 53: a file another one lists as belonging with it: its id, on whichever host, and the names it goes by there. */
+export interface BesideFile {
+  id: string;
+  names: string[];
+}
+/** Kit 53: the files the one behind `post` (its MCP server, as an agent's call that names no session) lists beside itself. Only a proposal. Throws when it doesn't answer. */
+export declare function filesBeside(lw: string, post: (message: unknown, signal: AbortSignal) => Promise<Response>): Promise<BesideFile[]>;
 /** The session's MCP server for clients that read the tool list only once: its URL + this. Same grants and tokens. */
 export declare const SESSION_STATIC_SUFFIX: "/static";
 
@@ -1070,7 +1077,7 @@ export declare class SessionCore {
     }[];
     agents: { id: string; name: string; kind: "cimd" | "dcr" | "appos"; device?: string; at: number; used: number | undefined; connected: boolean }[];
   } | null;
-  /** handle: the person's, whom session.file.opened names as who opened it. Kit 52: `suggested`: nobody asked for this alias (aliasFrom made it), so the first free one of it opens: <alias>, <alias>-2, … */
+  /** handle: the person's, whom session.file.opened names as who opened it. Kit 53: `with`: a file of its app open here, by its id, which lists it: it closes with that one. Kit 52: `suggested`: nobody asked for this alias (aliasFrom made it), so the first free one of it opens: <alias>, <alias>-2, … */
   openFile(user: string, input: FileToOpen & { suggested?: boolean; with?: string }, handle?: string): Promise<{ file: OpenFile } | SessionRefusal>;
   openConnection(user: string, input: { alias?: string; connection: string }): Promise<{ file: OpenFile } | SessionRefusal>;
   closeFile(user: string, alias: string): boolean;
