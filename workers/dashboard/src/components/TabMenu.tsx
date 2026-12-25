@@ -5,6 +5,7 @@ import { AgentDots } from "./AgentDots";
 import { appsOn } from "../../../cloud/agent-sessions";
 import { useSetUpWords } from "../lib/mac-app";
 import { addToSession, removeFromSession, startWithFile, type FileAgents, type TabFile } from "../lib/file-agents";
+import { NotConfirmed } from "../lib/device-key";
 import type { AppSummary } from "../lib/apps";
 import { addBrought, broughtFrom } from "../lib/brought";
 import { OPEN_AGENT_SESSION, type AppAgentSession } from "../lib/agent-start";
@@ -17,6 +18,16 @@ export const showAgent = (id: string) => window.dispatchEvent(new CustomEvent(OP
 
 /** What went wrong adding or removing an agent, said once the menu is gone. */
 const run = (work: Promise<unknown>, what: string) => void work.catch((e: unknown) => window.alert(`${what}: ${e instanceof Error ? e.message : String(e)}`));
+
+/** A new session on `h`. Not confirmed here, that computer can ask in place of this one: never a dead end. */
+const startOn = async (file: TabFile, h: { id: string; name: string }, name: string) => {
+  try {
+    await startWithFile(file, h.id, name);
+  } catch (e) {
+    if (!(e instanceof NotConfirmed)) throw e;
+    if (window.confirm(`${e.message} Ask on ${h.name} instead?`)) await startWithFile(file, h.id, name, true);
+  }
+};
 
 /**
  * A file's agent rows: Add agent (one of the person's other live sessions, or a new one on one of their online
@@ -35,7 +46,7 @@ export function AgentItems({ file, agents, name }: { file: TabFile; agents: File
         ))}
         {others.length > 0 && hosts.length > 0 && <MenuSeparator />}
         {hosts.map((h) => (
-          <MenuItem key={h.id} icon="computer" onClick={() => run(startWithFile(file, h.id, name), `Couldn't start a session on ${h.name}`)}>
+          <MenuItem key={h.id} icon="computer" onClick={() => run(startOn(file, h, name), `Couldn't start a session on ${h.name}`)}>
             New session on {h.name}
           </MenuItem>
         ))}

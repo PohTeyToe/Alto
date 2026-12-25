@@ -34,6 +34,7 @@ import { answerConnectPrompt, type ConnectPrompt } from "../lib/dbat";
 import type { DevicePush } from "../lib/push";
 import { errorLine, noticeLine } from "./looks";
 import { answerAgentAttachPrompt, answerAgentStartPrompt, lastPick, type AgentAttachPrompt, type AgentStartPrompt } from "../lib/agent-start";
+import { NotConfirmed } from "../lib/device-key";
 import { useSetUpWords } from "../lib/mac-app";
 import { appOn, appsOn, cantStart, PROVIDER_NAMES } from "../../../cloud/agent-sessions";
 import { newFolderIn, readHosts, type AgentbaseHostView } from "../lib/agent-sessions";
@@ -819,14 +820,18 @@ function AgentStartDialog({ prompt }: { prompt: AgentStartPrompt }) {
   /** An older one would start the agent on another model than this sheet says: it gets none, and the sheet says so. */
   const chooses = picked?.hello?.choices === true;
   const cant = picked && cantStart(picked, { provider });
-  const start = () => {
+  /** Not confirmed here: the computer picked can ask instead. */
+  const [unconfirmed, setUnconfirmed] = useState(false);
+  const start = (asksThere = false) => {
     if (!picked || cant) return;
     setBusy(true);
     setError(undefined);
-    prompt.start({ host: picked, provider, ...(folder.trim() ? { folder: folder.trim() } : {}), ...(chooses && model.trim() ? { model: model.trim() } : {}), ...(chooses && effort.trim() ? { effort: effort.trim() } : {}) }).then(
+    setUnconfirmed(false);
+    prompt.start({ host: picked, asksThere, provider, ...(folder.trim() ? { folder: folder.trim() } : {}), ...(chooses && model.trim() ? { model: model.trim() } : {}), ...(chooses && effort.trim() ? { effort: effort.trim() } : {}) }).then(
       (session) => answer(prompt.id, session),
       (e: unknown) => {
         setError(e instanceof Error ? e.message : String(e));
+        setUnconfirmed(e instanceof NotConfirmed);
         setBusy(false);
       },
     );
@@ -917,6 +922,11 @@ function AgentStartDialog({ prompt }: { prompt: AgentStartPrompt }) {
             <button type="button" className="ghost" onClick={() => answer(prompt.id, null)}>
               Cancel
             </button>
+            {unconfirmed && picked && (
+              <button type="button" className="ghost" disabled={busy} onClick={() => start(true)}>
+                Ask on {picked.name}
+              </button>
+            )}
             <button type="submit" disabled={!armed || busy || !picked || !!cant}>
               Start
             </button>

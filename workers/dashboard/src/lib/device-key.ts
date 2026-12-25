@@ -87,7 +87,14 @@ export async function tellHosts(): Promise<void> {
 }
 
 const bytesOf = (text: string) => new Uint8Array(fromBase64(text));
-export const mayConfirm = () => typeof PublicKeyCredential === "function";
+/**
+ * What this browser can confirm with: "here" for Face ID, Touch ID or the device's password; "elsewhere" for a security
+ * key or a phone alone, as in Alto's own window on a Mac; "nothing" for a browser that knows no passkeys.
+ */
+export const confirmsWith = async (): Promise<"here" | "elsewhere" | "nothing"> => {
+  if (typeof PublicKeyCredential !== "function") return "nothing";
+  return (await PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable().catch(() => false)) ? "here" : "elsewhere";
+};
 const RAW_P256 = 65;
 const CONFIRM_MS = 2 * 60_000;
 
@@ -116,7 +123,7 @@ export async function makePasskey(): Promise<ThisDevice> {
   return deviceWith(await publicKeyOf(await deviceKey()), passkey);
 }
 
-/** The person didn't confirm the start: nothing was sent. */
+/** The start wasn't confirmed here, whatever the reason: nothing was sent, and the computer can ask instead (startOnHost's `asksThere`). */
 export class NotConfirmed extends Error {}
 
 async function confirmStart(browserKey: string, signed: Uint8Array<ArrayBuffer>): Promise<unknown> {
@@ -127,7 +134,7 @@ async function confirmStart(browserKey: string, signed: Uint8Array<ArrayBuffer>)
     ((await navigator.credentials
       .get({ publicKey: { challenge, rpId: location.hostname, allowCredentials: [{ type: "public-key", id: bytesOf(passkey.id) }], userVerification: "required", timeout: CONFIRM_MS } })
       .catch(() => null)) as PublicKeyCredential | null);
-  if (!got) throw new NotConfirmed("You didn't confirm this start, so nothing was sent.");
+  if (!got) throw new NotConfirmed("This start wasn't confirmed, so nothing was sent.");
   const { authenticatorData, clientDataJSON, signature } = got.response as AuthenticatorAssertionResponse;
   const text = (part: ArrayBuffer) => toBase64Url(new Uint8Array(part));
   return { kind: "passkey", authenticatorData: text(authenticatorData), clientDataJSON: text(clientDataJSON), sig: text(signature) };

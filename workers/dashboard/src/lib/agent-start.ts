@@ -69,7 +69,7 @@ export interface AgentStartPrompt extends Asker {
   model?: string;
   effort?: string;
   /** Starts the session with what was picked; throws what went wrong, which the sheet shows. */
-  start: (pick: { host: AgentbaseHostView; provider: string; folder?: string; model?: string; effort?: string }) => Promise<AppAgentSession>;
+  start: (pick: { host: AgentbaseHostView; provider: string; folder?: string; model?: string; effort?: string; asksThere?: boolean }) => Promise<AppAgentSession>;
   /** The sheet's answer: the session it started, or null when the person cancelled. */
   answer: (session: AppAgentSession | null) => void;
 }

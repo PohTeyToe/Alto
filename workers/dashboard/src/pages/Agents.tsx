@@ -69,7 +69,7 @@ import {
 import { beginAgain, draftKey, dropCommand, nameRefused, refusalOf, refusedOpens, sayHello, isOver, lookAtCommands, sendCommand, type Sent } from "../lib/agent-commands";
 import { sawOf } from "../lib/agent-said";
 import { forgetKept, useKept } from "../lib/use-kept";
-import { deviceCode, makePasskey, mayConfirm, NotConfirmed, tellHosts, thisDevice, type ThisDevice } from "../lib/device-key";
+import { deviceCode, confirmsWith, makePasskey, NotConfirmed, tellHosts, thisDevice, type ThisDevice } from "../lib/device-key";
 import { pin } from "../lib/file-agents";
 import { iconTile, monogramTile, switchToggle, agentsError, agentsEmpty, homeLook, agentsHint } from "../components/looks";
 
@@ -543,18 +543,26 @@ function HostPage({ id }: { id: string }) {
  */
 function SetUpBrowser({ host, why }: { host: AgentbaseHostView; why: string }) {
   const [own, setOwn] = useState<ThisDevice>();
-  const [without, setWithout] = useState(!mayConfirm());
+  /** Whether its own code is enough: this browser can't confirm by itself, or the person says so. */
+  const [without, setWithout] = useState<boolean>();
+  const [other, setOther] = useState(false);
   const [error, setError] = useState<string>();
   const [busy, setBusy] = useState(false);
   const say = (e: Error) => setError(e.message);
   useEffect(() => void thisDevice().then(setOwn, say), []);
+  useEffect(() => {
+    void confirmsWith().then((how) => {
+      setWithout(how !== "here");
+      setOther(how === "elsewhere");
+    });
+  }, []);
   const code = own && (own.code || without) ? own.shown : undefined;
   // the computer is told of what the code is made of, again whenever this is open
   useEffect(() => {
     if (code) void tellHosts().catch(say);
   }, [code]);
   if (!own) return error ? <p className={agentsError} role="alert">{error}</p> : null;
-  if (startsOf(host.hello, own) !== "asks") return null;
+  if (startsOf(host.hello, own) !== "asks" || without === undefined) return null;
   const setUp = () => {
     setBusy(true);
     setError(undefined);
@@ -574,6 +582,11 @@ function SetUpBrowser({ host, why }: { host: AgentbaseHostView; why: string }) {
               : "Without a confirmation here, that computer asks you there about each start, unless you choose otherwise as you add it."}{" "}
             Only this page ever shows such a code: never type one that an app, a message or somebody else gives you.
           </p>
+          {!own.code && other && (
+            <button type="button" disabled={busy} className={`mt-1 ${linkButton}`} onClick={setUp}>
+              Confirm with a security key or a phone instead
+            </button>
+          )}
         </>
       ) : (
         <>
@@ -631,6 +644,16 @@ function StartOnHost({ host }: { host: AgentbaseHostView }) {
   const runs = Object.keys(PROVIDER_NAMES).filter((kind) => !cantStart(host, { provider: kind }));
   const provider = runs.includes(picked) ? picked : (runs[0] ?? "claude");
   const [unconfirmed, setUnconfirmed] = useState(false);
+  /** Counts the passkeys made anew here, for one that is gone from the device: its code is shown to type on the computer. */
+  const [anew, setAnew] = useState(0);
+  const setUpAnew = () =>
+    void makePasskey().then(
+      () => {
+        setError(undefined);
+        setAnew(anew + 1);
+      },
+      (e: Error) => setError(e.message),
+    );
   const start = async (asksThere = false) => {
     setBusy(true);
     setError(undefined);
@@ -652,7 +675,7 @@ function StartOnHost({ host }: { host: AgentbaseHostView }) {
         void start();
       }}
     >
-      <SetUpBrowser host={host} why="Each start from this browser is asked about on that computer." />
+      <SetUpBrowser key={anew} host={host} why="Each start from this browser is asked about on that computer." />
       <textarea aria-label="First message" placeholder="What should the agent do?" value={prompt} required rows={3} onChange={(e) => setPrompt(e.target.value)} />
       <div className={agentsNew}>
         <input aria-label="Folder" placeholder={newFolderIn(host)} value={folder} onChange={(e) => setFolder(e.target.value)} />
@@ -673,9 +696,15 @@ function StartOnHost({ host }: { host: AgentbaseHostView }) {
         <p className={`${agentsError} whitespace-pre-line`} role="alert">
           {error}{" "}
           {unconfirmed && (
-            <button type="button" disabled={busy || !prompt.trim()} className={linkButton} onClick={() => void start(true)}>
-              Ask on {host.name} instead
-            </button>
+            <>
+              <button type="button" disabled={busy || !prompt.trim()} className={linkButton} onClick={() => void start(true)}>
+                Ask on {host.name} instead
+              </button>
+              , or{" "}
+              <button type="button" disabled={busy} className={linkButton} onClick={setUpAnew}>
+                set this browser up again
+              </button>
+            </>
           )}
         </p>
       )}

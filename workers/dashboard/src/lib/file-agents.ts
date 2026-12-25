@@ -191,9 +191,9 @@ export async function addToSession(file: TabFile, id: string): Promise<void> {
  * A new session on `host` with the file open, as alto.agents.start makes one, named `name`: in the folder last picked
  * there (the start sheet's), else a new one in the host's folder. Its agent gets no first words; it hears the file.
  */
-export async function startWithFile(file: TabFile, host: string, name: string): Promise<string> {
+export async function startWithFile(file: TabFile, host: string, name: string, asksThere = false): Promise<string> {
   const last = lastPick();
-  const made = await startOnHost({ host, known: known.hosts.find((h) => h.id === host), prompt: "", name, ...(last.host === host && last.folder ? { folder: last.folder } : {}), open: { app: file.app.bundleId, lw: file.lw, name: file.name, role: "editor" } });
+  const made = await startOnHost({ host, asksThere, known: known.hosts.find((h) => h.id === host), prompt: "", name, ...(last.host === host && last.folder ? { folder: last.folder } : {}), open: { app: file.app.bundleId, lw: file.lw, name: file.name, role: "editor" } });
   await refresh();
   return made.id;
 }
