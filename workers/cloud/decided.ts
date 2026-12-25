@@ -8,7 +8,7 @@
 // access away beats giving it, and of two limits the lower wins. A device never makes a decision newer than its click. A page from before devices were
 // named (Dec 22, 2026) sends the time alone: against those, the later one stands, as it always did.
 
-/** The device a decision was made on and the click's time on its clock; none from an older page. */
+/** The device a decision was made on and the click's time on its clock; none from an older page. Whatever keeps it is named in the privacy policy (workers/dashboard/explore/legal/privacy.md). */
 export interface By {
   device: string;
   clock: number;

@@ -26,7 +26,7 @@ Alto is made by AgentbaseAI Inc., a Delaware company in San Francisco. This page
 
 **Agents.** Which files your agents may open, a log of what they do there and of what happens in those files, and your messages to them. If you run agents on your own computer through Alto, also that computer's name and folders, and the agent's full log, with your prompts and what its tools printed.
 
-**Settings and notices.** What you allowed each app, other sites you let open your apps, your invites, recent notices from apps, and the devices you turned notifications on for.
+**Settings and notices.** What you allowed each app, and when and in which of your browsers you last decided it, other sites you let open your apps, your invites, recent notices from apps, and the devices you turned notifications on for.
 
 **Logs and error reports.** Our servers log requests, with your IP address, browser, and the page asked for. We also count some requests by IP address to stop abuse. When something breaks or is slow, Alto sends us the error message, the app, and the page's path. We don't add your name, but these can contain a handle, a file name, or words an app put there.
 
