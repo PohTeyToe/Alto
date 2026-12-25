@@ -48,12 +48,12 @@ export function amount(bytes: number): string {
   return `${Math.round((bytes / GB) * 100) / 100} GB`;
 }
 
-/** What someone reads when nothing more fits. `own`: the person themselves asked; else a guest or an agent may read it. */
-export function ownerFull(u: StorageUse, own = false): string {
-  const whose = own ? "your Alto storage" : "the Alto storage of this file's owner";
-  const why = u.used < (u.limit ?? 0) ? `This doesn't fit in ${whose}` : `${whose[0]!.toUpperCase()}${whose.slice(1)} is full`;
-  return `${why}: ${amount(u.used)} of ${amount(u.limit ?? 0)} used. Deleting files, and then emptying Trash, makes room.`;
+/** What the person themselves reads when nothing more fits. */
+export function ownerFull(u: StorageUse): string {
+  return `${u.used < (u.limit ?? 0) ? "This doesn't fit in your Alto storage" : "Your Alto storage is full"}: ${amount(u.used)} of ${amount(u.limit ?? 0)} used. Deleting files, and then emptying Trash, makes room.`;
 }
+/** What a file's app is told, which a guest or an agent may read: never how much its owner keeps, which is of their other files too. */
+export const OWNER_FULL = "The Alto storage of this file's owner is full. It takes nothing new until they delete files and empty Trash.";
 
 export const buildsFull = (u: StorageUse): string =>
   `The builds you keep in Alto use ${amount(u.used)} of ${amount(u.limit ?? 0)}, so this one doesn't fit. Write to contact@assistant-ui.com for more room.`;

@@ -29,7 +29,7 @@ import { FACET_BUDGET, FacetBudget } from "./facet-budget";
 import { CallUnrun, FACET_RESTARTED, FACET_UPGRADED, RUNNER_RESET, isOldObject, isRestart, resetAnswer, toRunner } from "./runner-reset";
 import { cappedStream, leaving, readRequestCapped, readTextStart } from "./bodies";
 import { MAX_AI_REQUEST } from "../dashboard/src/lib/ai-call";
-import { fileKey, ownerFull, type StorageUse } from "./person-storage";
+import { OWNER_FULL, fileKey, ownerFull, type StorageUse } from "./person-storage";
 import { BLOB_LIMITS, BlobError, Blobs, type BlobInfo, type BlobObjects, type BlobRoom } from "./blobs";
 import { mintCall } from "./mint";
 import { MintError } from "./mint-core";
@@ -1823,7 +1823,7 @@ export class AppRunner extends DurableObject<Env> {
       to = { app, className: meta.className, name: randomId(16) };
       // The copy's whole size at once, before anything is copied.
       const use: (StorageUse & { ok: boolean }) | undefined = await this.ctx.exports.Workspace.getByName(meta.owner).storageSet(meta.owner, "files", fileKey(to), await this.#stored(), true).catch(() => undefined);
-      if (use && !use.ok) return fail("quota", ownerFull(use, true), 507);
+      if (use && !use.ok) return fail("quota", ownerFull(use), 507);
       const target = this.#runner(to);
       const named = await this.#idsOf([meta.owner, ...Object.keys(this.#ever()), ...(this.#kv.get<string[]>("old-people") ?? [])]);
       // Another app gets the owner's id alone (people.ts), before anything there is about them.
@@ -2595,42 +2595,43 @@ export class AppRunner extends DurableObject<Env> {
 
   // --- What it counts for in its owner's storage (person-storage.ts)
 
-  /** Everything the file holds: its attachments, those being written too, and its database as last measured. */
+  /** Everything the file holds: its attachments, those let in and still being written too, and its database as last measured. */
   async #stored(): Promise<number> {
-    return (await this.#blobs()).held() + (this.#kv.get<number>("size") ?? this.#kv.get<number>("copied-size") ?? 0);
+    return (await this.#blobs()).counted() + (this.#kv.get<number>("size") ?? this.#kv.get<number>("copied-size") ?? 0);
   }
   /** One at a time, so what its owner's Workspace hears last is the newest. */
   #telling: Promise<unknown> = Promise.resolve();
   /** What it heard last, from this instance: each wake says it anew, so a restore's (restore.ts) older size is told too. */
   #storedTold?: number;
   /**
-   * Tells its owner's Workspace what the file holds, if it said something else last (or `again`). With `ask`, before bytes
-   * that `held` counts already are written: why they may not be, or undefined. When the Workspace can't be asked they
-   * may: the next word sets it right. `gone`: the file is being deleted for good.
+   * Tells its owner's Workspace what the file holds, if it said something else last (or `again`). With `ask`, that many
+   * bytes more, before they are written: why they may not be, or undefined once `admitted` was called, in this turn of
+   * the line, so the next word has them. When the Workspace can't be asked they may: the next word sets it right. `gone`: the file is being deleted for good.
    */
-  #tellStored({ ask = false, again = false, gone }: { ask?: boolean; again?: boolean; gone?: Meta } = {}): Promise<string | undefined> {
+  #tellStored({ ask = 0, admitted, again = false, gone }: { ask?: number; admitted?: () => void; again?: boolean; gone?: Meta } = {}): Promise<string | undefined> {
     const run = this.#telling.then(async () => {
       const meta = gone ?? this.#meta();
       // A fork under way was counted whole before it began.
-      if (!meta || (!gone && (meta.forking || meta.purging))) return undefined;
-      const bytes = gone ? 0 : await this.#stored();
-      if (bytes === this.#storedTold && !again && !gone) return undefined;
-      const use: StorageUse & { ok: boolean } = await this.ctx.exports.Workspace.getByName(meta.owner).storageSet(meta.owner, "files", fileKey(meta), bytes, ask);
+      if (!meta || (!gone && (meta.forking || meta.purging))) return void admitted?.();
+      const bytes = gone ? 0 : (await this.#stored()) + ask;
+      if (!ask && bytes === this.#storedTold && !again && !gone) return undefined;
+      const use: StorageUse & { ok: boolean } = await this.ctx.exports.Workspace.getByName(meta.owner).storageSet(meta.owner, "files", fileKey(meta), bytes, ask > 0);
+      if (use.ok) admitted?.();
       if (gone || this.#meta()?.purging) return undefined;
-      const full = use.limit !== null && use.used >= use.limit ? ownerFull(use) : undefined;
+      const full = use.limit !== null && use.used >= use.limit ? OWNER_FULL : undefined;
       if (full !== this.#kv.get("stored-full")) {
         if (full) this.#kv.put("stored-full", full);
         else this.#kv.delete("stored-full");
         // Not while it starts: its attach says it (#attach).
         if (this.#attached) void this.#withFacet((facet) => facet.__altoFull(full)).catch(() => {});
       }
-      if (!use.ok) return ownerFull(use);
+      if (!use.ok) return OWNER_FULL;
       this.#storedTold = bytes;
       return undefined;
     });
     const told = run.catch((e: unknown) => {
       if (!isRestart(e)) log("storage-tell-failed", { message: e instanceof Error ? e.message : String(e) });
-      return undefined;
+      return void admitted?.();
     });
     this.#telling = told;
     return told;
@@ -3303,7 +3304,7 @@ export class AppRunner extends DurableObject<Env> {
       most: LIMITS.blobRoomBytes,
       atomic: (fn) => this.ctx.storage.transactionSync(fn),
       log: (event, fields) => console.error(JSON.stringify({ src: "alto-cloud", event, ...fields })),
-      admit: () => this.#tellStored({ ask: true }),
+      admit: (bytes, admitted) => this.#tellStored({ ask: bytes, admitted }),
     });
     return this.#blobStore;
   }

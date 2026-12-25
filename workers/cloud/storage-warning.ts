@@ -47,7 +47,7 @@ export function allStorageNotice(app: string, used: number, limit: number, full:
     app,
     key: allStorageKey,
     title: full ? "Your Alto storage is full" : `Your Alto storage is ${Math.floor((used / limit) * 100)}% full`,
-    body: full ? ownerFull({ used, limit }, true) : `${amount(used)} of ${amount(limit)} used. Once full, nothing new fits until you delete files and empty Trash.`,
+    body: full ? ownerFull({ used, limit }) : `${amount(used)} of ${amount(limit)} used. Once full, nothing new fits until you delete files and empty Trash.`,
     path: "/accounts",
     at,
   };

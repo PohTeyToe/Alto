@@ -255,7 +255,7 @@ export async function overBuilds(exports: any, user: string, bytes: number): Pro
  */
 export async function overFiles(exports: any, user: string): Promise<Response | undefined> {
   const use: StorageUse | undefined = await exports.Workspace.getByName(user).storage(user, "files").catch(() => undefined);
-  if (use?.limit != null && use.used >= use.limit) return fail("quota", ownerFull(use, true), 507);
+  if (use?.limit != null && use.used >= use.limit) return fail("quota", ownerFull(use), 507);
   if (await spendToday(exports, user, "newFilesPerDay", 1)) return undefined;
   log("over-day-limit", { what: "newFilesPerDay" });
   return fail("quota", `At most ${LIMITS.newFilesPerDay} new files a day. Try again tomorrow.`, 507);

@@ -115,17 +115,18 @@ export class Blobs {
   readonly #most: number;
   readonly #atomic: (fn: () => void) => void;
   readonly #log: BlobLog;
-  readonly #admit?: () => Promise<string | undefined>;
+  readonly #admit?: (bytes: number, admitted: () => void) => Promise<string | undefined>;
 
   /**
    * `most`: the most room, in bytes, this host gives one LiveWorker when its owner allows it (the cloud: 20 GB; a host
    * that keeps files on its own disk: what its disk allows). Absent, the host gives none past the 1 GB every
    * LiveWorker has. `atomic`: runs its statements as one transaction (Durable Objects: transactionSync); without it,
    * they run one by one. `log`: where Blobs reports trash it couldn't delete (the host's own log, once per sweep).
-   * `admit`: asked before a put that adds bytes writes them, with `held` counting them already: why they may not be
-   * added (the cloud: its owner's storage is full), which the put fails `full` with; undefined when they may.
+   * `admit`: asked before a put that adds `bytes` writes them: why they may not be added (the cloud: its owner's storage
+   * is full), which the put fails `full` with; undefined when they may, and then it called `admitted`, from which on
+   * counted() has them.
    */
-  constructor(runtime: { exec: BlobExec; objects: BlobObjects; now?: () => number; most?: number; atomic?: (fn: () => void) => void; log?: BlobLog; admit?: () => Promise<string | undefined> }) {
+  constructor(runtime: { exec: BlobExec; objects: BlobObjects; now?: () => number; most?: number; atomic?: (fn: () => void) => void; log?: BlobLog; admit?: (bytes: number, admitted: () => void) => Promise<string | undefined> }) {
     this.#exec = runtime.exec;
     this.#objects = runtime.objects;
     this.#now = runtime.now ?? Date.now;
@@ -165,9 +166,11 @@ export class Blobs {
    * each LiveWorker one Blobs, as #serial needs too.
    */
   #held = { bytes: 0, count: 0 };
-  /** Every blob's bytes, those of puts still writing too. */
-  held(): number {
-    return this.#totals().bytes + this.#held.bytes;
+  /** The part of #held.bytes that `admit` let in: a put still waiting for its answer isn't among them. */
+  #admitted = 0;
+  /** Every blob's bytes, those of admitted puts still writing too. */
+  counted(): number {
+    return this.#totals().bytes + this.#admitted;
   }
 
   // One version per opened key, shared by all its readers. Part names are reused and two replacements can have
@@ -337,8 +340,9 @@ export class Blobs {
     const hold = { bytes: Math.max(0, size - (existing?.size ?? 0)), count: existing ? 0 : 1 };
     this.#held.bytes += hold.bytes;
     this.#held.count += hold.count;
+    let admitted = 0;
     try {
-      const no = hold.bytes ? await this.#admit?.() : undefined;
+      const no = hold.bytes ? await this.#admit?.(hold.bytes, () => (admitted ||= ((this.#admitted += hold.bytes), hold.bytes))) : undefined;
       if (no) throw new BlobError("full", no);
       const type = typeof options.type === "string" && TYPE.test(options.type) && options.type.length <= 100 ? options.type : (base?.type ?? "application/octet-stream");
       const part = base ? base.parts : 0;
@@ -365,6 +369,7 @@ export class Blobs {
       return { key, size, type, parts: part + 1, at };
     } finally {
       this.#held.bytes -= hold.bytes;
+      this.#admitted -= admitted;
       this.#held.count -= hold.count;
     }
   }
