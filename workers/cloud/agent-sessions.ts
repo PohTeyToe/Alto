@@ -39,8 +39,8 @@ export const PROVIDER_NAMES: Readonly<Record<string, string>> = { claude: "Claud
 export const isProvider = (name: unknown): name is string => typeof name === "string" && Object.hasOwn(PROVIDER_NAMES, name);
 
 /** What a host said of itself in its last hello, as far as it decides what it starts (agentbase.ts Hello). */
-type HostSays = { providers?: { kind: string; installed: boolean }[]; confirms?: true; asksNew?: true; asks?: "terminal" | "agentbase"; choices?: true; runs?: string[] };
-/** The program on a host that runs its agents, by the name its person knows. */
+type HostSays = { platform?: string; providers?: { kind: string; installed: boolean }[]; confirms?: true; asksNew?: true; asks?: "terminal" | "agentbase"; choices?: true; runs?: string[] };
+/** The program on a host that runs its agents, by the name its person knows. alto-launcher: a server's, or a Mac's without Alto's window. */
 export const appOn = (hello: HostSays | undefined) => (hello?.asks === "terminal" && hello.asksNew ? "alto-launcher" : hello?.confirms && !hello.asks ? "Alto" : "Agentbase");
 /** The one to open on these computers, by their last hellos: each by name for some of each, and Alto and Agentbase for one never heard from. */
 export const appsOn = (...hosts: readonly { hello?: HostSays }[]) => {
@@ -57,7 +57,9 @@ export const cantStart = (host: { name: string; hello?: HostSays }, { provider, 
   const app = appOn(hello);
   // it names only what is installed there, so what is missing isn't too old for it. Without `providers` nothing is known of that
   if (app === "alto-launcher") {
-    if (hello?.providers && !hello.runs?.includes(provider)) return `${agent} isn’t installed on ${name}. Run alto-launcher setup ${provider} there.`;
+    // setup is for Linux alone; its two steps work anywhere, also where a host doesn't say what it is
+    const steps = hello?.platform === "linux" ? `alto-launcher setup ${provider}` : `alto-launcher install ${provider}, then alto-launcher login ${provider}`;
+    if (hello?.providers && !hello.runs?.includes(provider)) return `${agent} isn’t installed on ${name}. Run ${steps} there.`;
   } else if (provider !== "claude" && !hello?.runs?.includes(provider)) return `${name} can’t run ${agent} yet. Update ${app} on it.`;
   if (hello?.providers?.some((p) => p.kind === provider && !p.installed)) return `${agent} isn’t installed on ${name}. Install it in ${app} there.`;
   if ((model || effort) && !hello?.choices) return `${name} can’t start an agent on a model or effort you pick yet. Update ${app} on it, or leave both empty.`;
