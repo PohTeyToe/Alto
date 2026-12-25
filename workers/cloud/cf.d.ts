@@ -50,6 +50,8 @@ declare module "cloudflare:workers" {
     waitUntil(p: Promise<unknown>): void;
     blockConcurrencyWhile<T>(fn: () => Promise<T>): Promise<T>;
   }
+  /** An object whose methods its receiver calls back over RPC. */
+  export class RpcTarget {}
   export class DurableObject<Env = unknown> {
     ctx: DurableObjectState;
     env: Env;

@@ -670,11 +670,11 @@ async function askByDid(did: string, id: string, call: string, method: string, b
 /** A copy of a file as a .zip, for its owner (GET /actor/<id>/_export, workers/cloud/export.ts), as it starts to come. */
 export const fileCopy = (did: string, id: string, signal?: AbortSignal): Promise<Response> => askByDid(did, id, "_export", "GET", undefined, signal);
 
-/** The shell's Share sheet: a file's people, links and info, as its host answers them. Throws the host's refusal. */
-export async function shareCall<T>(app: BackendApp, id: string, call: "_info" | "_members" | "_links" | "_people" | "_openweb" | "_agents" | "_storage" | "_join", method = "GET", body?: unknown): Promise<T> {
+/** The shell's Share and History sheets: a file's people, links, info and copies, as its host answers them. Throws the host's refusal. */
+export async function shareCall<T>(app: BackendApp, id: string, call: "_info" | "_members" | "_links" | "_people" | "_openweb" | "_agents" | "_storage" | "_join" | "_history", method = "GET", body?: unknown): Promise<T> {
   if (method !== "GET") dropWarmedInfo(id);
   const res = await actorCall(app, id, call, method, body);
-  // Closing to the web, members, links, room: the person's own change, so the file list is read again.
+  // Closing to the web, members, links, room, a restore: the person's own change, so the file list is read again.
   if (res.ok && method !== "GET") dropLiveWorkersCache(app.did);
   const out = (await res.json().catch(() => null)) as (T & { error?: string; message?: string }) | null;
   if (!res.ok || !out) throw refusal(res, out);

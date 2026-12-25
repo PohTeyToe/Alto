@@ -13,7 +13,7 @@ import { bytesHash } from "./swbn/integrity";
 import { forksOf, mayFork } from "./file-fork";
 import { CLOUD, parseLiveWorkerId, type Role } from "./live-workers/model";
 import { signedOutOf } from "./live-workers/saved-hosts";
-import { askHostsAgain, liveWorkerHosts, defaultLiveWorkerHost, type LiveWorkerEntry, type LiveWorkerHost, type AppRef, type HostFile } from "./live-workers/hosts";
+import { askHostsAgain, keepsHistory, liveWorkerHosts, defaultLiveWorkerHost, type LiveWorkerEntry, type LiveWorkerHost, type AppRef, type HostFile } from "./live-workers/hosts";
 import { getApp, listApps, type AppSummary, type InstalledApp } from "./apps";
 import { pressedInAlto } from "./first-open";
 import { liveWorkerCall, backendApp, listLiveWorkers, listTrash, liveWorkersByHost, newLiveWorker, callByDid, type HostList, type TrashEntry } from "./backend";
@@ -28,6 +28,7 @@ import { firstPartyDids } from "../../app-moves";
 import { fileName } from "./shown-name";
 import { say } from "./say";
 import { SO_FAR_MS } from "./so-far";
+import { keepsCopies } from "../../../cloud/history";
 import { parseUpdateManifest, pickUpdate } from "./swbn/updates";
 import { canMakeOnHosts, classesOf, createFile, lastPlace, newHosts } from "./picker";
 import { noteDraft, startsAsDraft, takeBlank } from "./drafts";
@@ -1061,6 +1062,12 @@ export function fileUrl(f: Pick<HomeFile, "path" | "host" | "app">, origin: stri
   return `${origin}${f.path}${ext && !f.path.toLowerCase().endsWith(`.${ext}`) ? `.${ext}` : ""}`;
 }
 
+/** The shell and the host agree on which apps keep history. Only the file's owner sees it. */
+export function hasHistory(f: HomeFile): boolean {
+  if (!keepsHistory(f.host) || !f.liveWorker || f.role !== "owner" || f.workspace || f.install) return false;
+  return keepsCopies({ did: f.app.bundleId, network: f.app.network ?? [], connections: f.app.connections });
+}
+
 /** Whether anyone but the person can open a file: people on it, a link that works, or it is someone else's. Another host's word on links isn't taken. */
 export const isShared = (f: HomeFile): boolean => !!(f.liveFile?.live || f.shared || (f.host === CLOUD && f.link) || (f.role && f.role !== "owner"));
 
@@ -1108,6 +1115,7 @@ export function fileIndex(
       ...(f.role ? { role: f.role } : {}),
       ...(f.folder ? { folder: f.folder } : {}),
       ...(fileUrl(f, location.origin) ? { url: fileUrl(f, location.origin) } : {}),
+      ...(hasHistory(f) ? { history: true as const } : {}),
       // The installed forks of its app, for a file that can be forked (alto.files.fork).
       ...(mayFork(f) && forksOf(f.app, apps).length ? { forks: forksOf(f.app, apps).map((a) => ({ did: a.bundleId, name: a.name })) } : {}),
     })),

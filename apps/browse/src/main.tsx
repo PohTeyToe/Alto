@@ -898,6 +898,7 @@ function App() {
       alto.files.openInApp(`download:${f.key}`).catch((e: unknown) => say(`Couldn't download ${f.title}. ${why(e)}`, true));
     },
     share: (f) => void alto.files.share(f.key).catch((e: unknown) => say(`Couldn't share ${f.title}. ${why(e)}`, true)),
+    history: (f) => void alto.files.history(f.key).catch((e: unknown) => say(`Couldn't show the history of ${f.title}. ${why(e)}`, true)),
     copyLink(listed) {
       // Its address now: the list may have changed under an open menu (a folder renamed).
       const f = index?.files.find((x) => x.key === listed.key);

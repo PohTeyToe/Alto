@@ -19,7 +19,7 @@ import { parseHostInput } from "./live-workers/host-client";
 import { CLOUD, purgeAt } from "./live-workers/model";
 import { addHost, loadHosts } from "./live-workers/saved-hosts";
 import { deleteAsk, leaveAsk, type DeletePrompt } from "./delete-question";
-import { canLeave, DEVICE, deleteFile, deleteKind, fileIndex, filesSoFar, findFile, hostsOf, leaveFile, liveFileForLiveWorker, loadFileTree, loadTrash, SESSIONS_UNREAD, mustAnswer, openApp, openHomeFile, purgeFiles, restoreFile, savedName, type HomeFile } from "./files";
+import { canLeave, DEVICE, deleteFile, deleteKind, fileIndex, filesSoFar, findFile, hasHistory, hostsOf, leaveFile, liveFileForLiveWorker, loadFileTree, loadTrash, SESSIONS_UNREAD, mustAnswer, openApp, openHomeFile, purgeFiles, restoreFile, savedName, type HomeFile } from "./files";
 import type { FileIndex, TrashedFile } from "../../../../packages/sdk/src/index.ts";
 import { createAnyFile, isCloudDraft } from "./picker";
 import { notifyLiveFilesChanged, removeAppConfirm, removeAppsConfirm, updateLiveFile, type Eraser } from "./live-files";
@@ -374,6 +374,8 @@ interface FilesOps {
   erase: Eraser;
   /** Opens the shell's Share sheet on a cloud file of an app on this device, a draft once it is saved. */
   share(appId: string, liveWorker: string, title: string): Promise<void>;
+  /** Opens the shell's History sheet on a file the person owns, on a host that keeps its history. */
+  history(appId: string, liveWorker: string, title: string): void;
   /** Opens a live file in its app's tab. */
   open(liveFile: string): void;
   /** Alto's own question to the file's owner before a copy of it goes into `fork`, a fork of its app. */
@@ -390,7 +392,7 @@ function owned(f: HomeFile, what: string): string {
 }
 
 /**
- * alto.files.rename / move / delete / share / fork / trash / restore / emptyTrash / addToHome, and folders (mkdir, folder,
+ * alto.files.rename / move / delete / share / history / fork / trash / restore / emptyTrash / addToHome, and folders (mkdir, folder,
  * rmdir), for the Files app only. A file is named by the key alto.files.all() gave it. Throws a CloudError the app shows.
  * `own`: any other app, on one of its own files (src/lib/sandbox.ts gives its key): rename, move, delete and share alone.
  */
@@ -526,6 +528,12 @@ export async function filesChange(self: string, msg: Record<string, unknown>, op
       // Throws while the cloud can't say whether it is a draft. What then opens isn't waited for: the person takes their time.
       await isCloudDraft(f.liveWorker);
       void ops.share(f.app.id, f.liveWorker, savedName(f));
+      return {};
+    }
+    case "history": {
+      // The host holds to it too (workers/cloud/history.ts).
+      if (!hasHistory(f) || !f.liveWorker) throw new CloudError("unsupported", `Alto shows you no history of ${f.title}.`);
+      ops.history(f.app.id, f.liveWorker, f.title);
       return {};
     }
     case "fork": {

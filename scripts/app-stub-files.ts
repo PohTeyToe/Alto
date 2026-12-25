@@ -67,6 +67,8 @@ const index: FileIndex & { apps: ReturnType<typeof listed>[]; store: true; newAp
     { key: "cloud-recipes", ...changed(now - 9 * DAY), title: "Recipes", app: app("Recipes"), ...cloud, role: "owner", install: true, ...remove },
   ],
 };
+// As the shell says it: the person's own files in the cloud have a History sheet (alto.files.history).
+for (const f of index.files) if (f.host === "cloud" && f.role === "owner" && !f.install) f.history = true;
 let trash: TrashedFile[] = [{ key: "cloud-old-draft", title: "Old draft", app: app("Slides"), host: "cloud", deleted: now - 3 * DAY, purgeAt: now + 27 * DAY }];
 let made = 0;
 
