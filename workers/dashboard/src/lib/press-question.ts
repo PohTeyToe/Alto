@@ -23,13 +23,11 @@ export const onPressPrompts = prompts.on;
 /** The dialog's answer; dismissed is a no. */
 export const answerPressPrompt = prompts.answer;
 
-const QUESTIONS = {
-  start: (name: string) => ({ heading: `Start ${name}?`, text: "You opened it from a link. After you start it, it can connect to its server and ask you for access to things.", yes: "Start" }),
-};
-
-/** Asks the person about `app`; whether they said yes. */
-export async function askPress(app: InstalledApp, what: keyof typeof QUESTIONS): Promise<boolean> {
+/** "Start Snake?", for an app a link or another app opened; whether they said yes. */
+export async function askStart(app: InstalledApp): Promise<boolean> {
   const name = shownName(app.name, app.bundleId);
-  const [yes] = await prompts.ask({ name, icon: app.icon, appKey: app.key, by: authorLine(app), ask: QUESTIONS[what](name) });
+  const by = app.brought?.by;
+  const opened = by ? `${shownName(by.name, by.did)} opened it.` : "You opened it from a link.";
+  const [yes] = await prompts.ask({ name, icon: app.icon, appKey: app.key, by: authorLine(app), ask: { heading: `Start ${name}?`, text: `${opened} After you start it, it can connect to its server and ask you for access to things.`, yes: "Start" } });
   return yes;
 }

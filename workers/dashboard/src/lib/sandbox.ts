@@ -45,7 +45,7 @@ import { appForLaunch, noteOpen, updateNow } from "./updates";
 import { whenQuiet } from "./build-moves";
 import { firstPress, framePresses, type Press, pressedIn, pressedInAlto, TELLS_PRESS, unpressed, waitsForPress } from "./first-open";
 import { holds } from "./let-go";
-import { askPress } from "./press-question";
+import { askStart } from "./press-question";
 import { alreadyOffered } from "./offered";
 import { PRODUCT_NAME } from "../name";
 import { appVisible } from "./pwa";
@@ -1105,20 +1105,30 @@ export function launch(
   const pressed = waiting ? firstPress(presses, app, abort.signal) : Promise.resolve();
   pressed.catch(() => {});
   /**
-   * Something waits for the first press, in a browser that doesn't say where a press was: where the person seems to have
-   * pressed here and it isn't sure (another app is in sight too), Alto asks, once a launch. A no: a sure press still counts.
+   * The one way to wait for that press. In a browser that doesn't say where a press was, one here may not be sure (another
+   * app is in sight too): then Alto asks, so that no wait is without an end the person can see. After a no, a press asks
+   * again once something else waits, or after a minute.
    */
+  const started = (): Promise<void> => {
+    if (waiting && !TELLS_PRESS && !settled) {
+      // Not while the question is up.
+      if (quietUntil !== Infinity) quietUntil = 0;
+      unsure ??= setInterval(askStarted, 500);
+    }
+    return pressed;
+  };
   let unsure: ReturnType<typeof setInterval> | undefined;
-  const askIfUnsure = () => {
-    if (!waiting || TELLS_PRESS || unsure) return;
-    unsure = setInterval(() => {
-      if (presses.latest()) return clearInterval(unsure);
-      if (!pressedIn(iframe)) return;
-      clearInterval(unsure);
-      void presses.settled().then(async () => {
-        if (!presses.latest() && !disposed && (await showing(() => askPress(app, "start")))) await pressedInAlto(app.id, true);
-      }).catch(() => {});
-    }, 500);
+  let quietUntil = 0;
+  let settled = false;
+  void pressed.then(() => ((settled = true), clearInterval(unsure)), () => {});
+  const askStarted = () => {
+    if (performance.now() < quietUntil || !pressedIn(iframe)) return;
+    quietUntil = Infinity;
+    void presses.settled()
+      // Pressed here for sure, or started elsewhere, meanwhile.
+      .then(() => showing(async () => !settled && !presses.latest() && unpressed(await getApp(app.id)) && (await askStart(app)) && pressedInAlto(app.id, true)))
+      .catch(() => {})
+      .finally(() => (quietUntil = performance.now() + 60_000));
   };
   let stopMove: (() => void) | undefined;
   // A press in a file someone shared with the person is their yes to its app knowing who they are, as Join is: a sure
@@ -1618,9 +1628,8 @@ export function launch(
         (msg as { pressed?: boolean }).pressed = (msg as { did?: unknown }).did === undefined ? !!press?.spend() : !!press || likely;
       }
       if (waitsForPress(app, msg, liveFile?.actor)) {
-        askIfUnsure();
         try {
-          await pressed;
+          await started();
         } catch {
           return;
         }
@@ -1804,7 +1813,7 @@ export function launch(
               );
             },
             embed?.role,
-            pressed,
+            started,
           ),
         );
         post({ type: "alto:backend:reply", id: typeof id === "string" ? id : "" });
@@ -1833,7 +1842,7 @@ export function launch(
         // permission check, and its prompt, run on the first request.
         const port = event.ports[0];
         if (!port) break;
-        await pressed;
+        await started();
         const a = await currentApp();
         if (disposed) {
           port.close();
@@ -1856,7 +1865,7 @@ export function launch(
       case "alto:voice": {
         const port = event.ports[0];
         if (!port) break;
-        await pressed;
+        await started();
         const [a, voice] = await Promise.all([currentApp(), waited(import("./capabilities/voice")).catch(() => undefined)]);
         if (!voice) {
           port.postMessage({ event: "error", code: "unavailable", message: CHUNK_FAILED });
@@ -1891,7 +1900,7 @@ export function launch(
         //   remove { id }           one this app added; { removed }
         const msg = event.data as { id?: unknown; op?: unknown; connection?: unknown; request?: unknown; url?: unknown; label?: unknown; liveWorker?: unknown };
         const reply = (body: Record<string, unknown>) => post({ type: `${data.type}:reply`, id: typeof msg.id === "string" ? msg.id : "", ...body });
-        await pressed;
+        await started();
         const a = await currentApp();
         const declared = a.remote ? undefined : a.connections;
         const { op, connection: id } = msg;
@@ -1973,7 +1982,7 @@ export function launch(
           reply({ error: "bad-request", message: "Unknown capability." });
           break;
         }
-        if (msg.request) await pressed;
+        if (msg.request) await started();
         const a = await currentApp();
         // "ai" and "microphone" only for an app that lists them in alto.apis (or has none): a call to one it doesn't
         // list fails, as the API itself does.
@@ -2025,7 +2034,7 @@ export function launch(
         // Another app's page shown in this one, and what is selected here (src/lib/embeds.ts). One level only.
         // Which apps the person has, and which files they may open, show in what it answers.
         if (embed || app.remote) break;
-        await pressed;
+        await started();
         if (disposed) break;
         if (!embeds) {
           const { selected } = (embeds = serveEmbeds(iframe, { did: app.bundleId, name: app.name }, post, embedShell(app, hold)));
