@@ -107,6 +107,18 @@ export function storePath(dataDir: string): string {
 }
 const OLD_DB = "apposd.sqlite";
 
+/** The smallest SQLite page. On Unix, SQLite treats even a one-byte file as a new database. */
+export const MIN_PAGE_BYTES = 512;
+
+/** Read first so SQLite can roll back an interrupted write. A page still cut short can read as zeroes. */
+export function checkPages(db: DatabaseSync, path: string): void {
+  const pageSize = db.prepare("SELECT page_size FROM pragma_page_size").get()!.page_size as number;
+  if (statSync(path).size % pageSize !== 0)
+    throw new Error(
+      `${JSON.stringify(path)} ends partway through a page. Stop altod and restore from a backup (README, "Attachment storage and backups").`,
+    );
+}
+
 /**
  * The checks before altod opens the database at `path`: its folder is one this account owns with mode 0700, and the
  * file, if there, a regular one with no symbolic or hard links. Throws why not (`ifMissing` for a missing folder or file).
@@ -180,21 +192,31 @@ export function openStore(path: string, ifMissing?: Error, serving = false) {
   const present = (name: string) => lstatSync(join(dir, name), { throwIfNoEntry: false });
   // An empty apposd.sqlite can hide an owner in altod.sqlite: no command picks one (even opening it for setup writes a
   // schema), and each says how to recover (README, "Keep the host's database").
-  if (present(OLD_DB) && present("altod.sqlite")) {
+  const old = present(OLD_DB);
+  const current = present("altod.sqlite");
+  if (old && current) {
     throw new Error(
       `${JSON.stringify(dir)} holds both apposd.sqlite and altod.sqlite, so altod can't tell which is this host. Stop all hosts and back up the folder, keeping both files. Then, in a copy of the whole folder, move out the database you don't want with its -wal, -shm and -journal files. For a new host, pass --data with an empty folder. To check the copy: ${altodCommand("devices", "<copy>")}`,
     );
   }
+  // Two init commands can both start with no database. One can see the other's first, empty file.
+  const creating = !ifMissing && basename(path) !== OLD_DB;
+  const existing = old ?? current;
+  if (existing && existing.size < MIN_PAGE_BYTES && !(creating && existing.size === 0))
+    throw new Error(
+      `${JSON.stringify(path)} is too short to be a database. Stop altod and restore the whole data folder from a backup. For a new host, pass --data with an empty folder.`,
+    );
   let db: DatabaseSync;
   try {
     const at = pathToFileURL(path);
-    if (ifMissing || basename(path) === OLD_DB) at.searchParams.set("mode", "rw");
+    if (!creating) at.searchParams.set("mode", "rw");
     db = new DatabaseSync(at, { timeout: 1_000 });
   } catch (e) {
     if (ifMissing && !existsSync(path)) throw ifMissing;
     throw openingFailed(e, dir);
   }
   try {
+    checkPages(db, path);
     const store = initializeStore(db);
     if (serving) db.exec("PRAGMA busy_timeout = 0");
     return store;

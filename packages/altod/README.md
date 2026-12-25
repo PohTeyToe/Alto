@@ -225,9 +225,19 @@ the folder's place.** Each part holds what no other does:
   and runs at the next start if it is past due.
 - `builds/`: the apps' code. Without it, a file opens again once a shell sends its build, or a newer one.
 
-If a file has run and its `liveworker.sqlite`, `host.sqlite` or `seal-key` is gone, empty or not a regular file, altod doesn't
-open it, and makes nothing in its place: its calls get `data-missing` (409), its schedules wait, and the log names what
-is missing.
+If the host's database (`altod.sqlite` or, on older hosts, `apposd.sqlite`) is shorter than one SQLite page or
+ends partway through a page after recovery, altod stops before setting up tables. Restore the whole data folder.
+For a new host, use `init` with an empty folder.
+
+If a file has run, altod refuses to open it when `liveworker.sqlite`, `host.sqlite` or `seal-key` is missing or isn't a
+regular file. The same goes for a database shorter than SQLite's smallest page (512 bytes) or a `seal-key` that
+isn't exactly 43 bytes long. Calls get `data-missing` (409), schedules wait, and the log names the affected path.
+altod leaves the files in place.
+
+When opening either database, altod lets SQLite recover an interrupted write first. If the last page still ends
+early, the file stays closed and its schedules wait. A short page in `liveworker.sqlite` gives `box-start-failed`
+(503), and one in `host.sqlite` gives `host-error` (500) with the path in the log. These length checks can't detect
+damage that leaves a file the same size or bring back data a previous restore lost.
 
 **Stop altod before you restore any of this**, also for a file it doesn't open. Then replace the file's whole folders,
 `boxes/<id>/` and `host/<id>/`, not single files in them: SQLite keeps an unfinished write beside a database, in

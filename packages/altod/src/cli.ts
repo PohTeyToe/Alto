@@ -170,7 +170,7 @@ async function main(argv: string[]): Promise<number> {
     }
   } else if (passwordCommand) {
     // Check for an owner before asking for input. Even an empty new database would hide an older host.
-    let store = hasDatabase ? openStore(db, command === "init" ? undefined : noOwner) : undefined;
+    let store = hasDatabase ? openStore(db, noOwner) : undefined;
     try {
       const existing = store?.owner();
       if (command === "init" && existing) throw alreadyOwned(existing.name, values.data);

@@ -9,7 +9,7 @@ import { randomBytes } from "node:crypto";
 import { closeSync, existsSync, mkdirSync, openSync, readFileSync, readSync, statSync, writeFileSync } from "node:fs";
 import { mkdtemp, readFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { basename, join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { pinned, type Pinboard } from "@assistant-ui/pinboard";
 import { SandboxError, createSandbox, type Sandbox } from "@assistant-ui/pinboard/sandbox";
@@ -18,7 +18,14 @@ import { codePath, keptBuild } from "./bundles.ts";
 import { altodCommand } from "./commands.ts";
 import { boxOutbound, type Lookup } from "./egress.ts";
 import { BOX_PLATFORM, Blobs, FILE_STORAGE_BYTES, NoMethodError, Schedules, boxModules, boxPlatform, boxedLiveWorker, fileBlobObjects, releaseLess, releaseOf, type BoxedLiveWorker, type Deployed, type ScheduleRuntime } from "./kit.ts";
-import { noRoomToOpen, transaction, type FileRow, type Store } from "./store.ts";
+import {
+  MIN_PAGE_BYTES,
+  checkPages,
+  noRoomToOpen,
+  transaction,
+  type FileRow,
+  type Store,
+} from "./store.ts";
 import { isPlatformHeader, roleCapOf } from "../../../workers/dashboard/src/lib/cloud-headers.ts";
 
 /** On an agent's call to a file, from server.ts alone (it drops a caller's own): the agent's name. */
@@ -86,6 +93,28 @@ const BOX_DATABASE = "liveworker.sqlite";
 /** The most a file's own SQLite may hold, in MB, unless the owner says otherwise (--storage-mb): the cloud's. */
 export const DEFAULT_STORAGE_MB = FILE_STORAGE_BYTES / 1024 / 1024;
 
+/** Only the box opens the app's database with SQLite. The host reads two fields in its header. */
+function boxHeader(path: string) {
+  const fd = openSync(path, "r");
+  try {
+    const header = Buffer.alloc(28);
+    if (readSync(fd, header, 0, header.length, 0) === header.length) return header;
+  } finally {
+    closeSync(fd);
+  }
+}
+
+function checkBoxPages(path: string) {
+  // SQLite stores 65536 as 1 in the two bytes at offset 16.
+  const size = boxHeader(path)?.readUInt16BE(16);
+  if (!size || statSync(path).size % (size === 1 ? 65536 : size) !== 0)
+    throw new FileError(
+      "box-start-failed",
+      `${BOX_DATABASE} ends partway through a page. Stop altod and restore the file's folders from a backup.`,
+      503,
+    );
+}
+
 /**
  * Where a box's SQLite is in its commits: its header's change counter, which SQLite bumps on each commit and never on a
  * read or a rollback, and its -wal's size and time, should the app have turned WAL on. Read without a lock, so the box's
@@ -93,15 +122,9 @@ export const DEFAULT_STORAGE_MB = FILE_STORAGE_BYTES / 1024 / 1024;
  */
 function commitsOf(path: string): string {
   // None yet counts as the first commit: the table the box makes for its kv when it first starts isn't a change.
-  let counter = "1";
+  let counter = 1;
   try {
-    const fd = openSync(path, "r");
-    try {
-      const b = Buffer.alloc(4);
-      if (readSync(fd, b, 0, 4, 24) === 4) counter = String(b.readUInt32BE(0));
-    } finally {
-      closeSync(fd);
-    }
+    counter = boxHeader(path)?.readUInt32BE(24) ?? 1;
   } catch {
     // None yet: the box hasn't started.
   }
@@ -109,10 +132,13 @@ function commitsOf(path: string): string {
   return `${counter} ${wal ? `${wal.size} ${wal.mtimeMs}` : ""}`;
 }
 
-/** Identifies the nonempty regular file at `path`, if any, so we can tell when it's been replaced. */
+/** Identifies a file's database or sealing key so we can tell when it's been replaced. */
 function dataAt(path: string): string | undefined {
   const s = statSync(path, { throwIfNoEntry: false });
-  return s?.isFile() && s.size > 0 ? `${s.dev}:${s.ino}` : undefined;
+  if (!s?.isFile()) return;
+  // The 32-byte key is 43 bytes in base64url. Each database must hold at least one page.
+  if (basename(path) === SEAL_KEY ? s.size !== 43 : s.size < MIN_PAGE_BYTES) return;
+  return `${s.dev}:${s.ino}`;
 }
 
 /** A file's schedules, by the shared rules, in its host SQLite. */
@@ -122,8 +148,14 @@ const schedulesIn = (db: DatabaseSync, id: string, o: Pick<FilesOptions, "now" |
 /** A file's host SQLite. In its journal mode a commit can be undone by a power cut unless the folder is synced too (EXTRA). */
 function openHostDb(path: string): DatabaseSync {
   const db = new DatabaseSync(path, { timeout: LOCK_MS });
-  db.exec("PRAGMA synchronous = EXTRA");
-  return db;
+  try {
+    db.exec("PRAGMA synchronous = EXTRA");
+    checkPages(db, path);
+    return db;
+  } catch (e) {
+    db.close();
+    throw e;
+  }
 }
 
 /** Which build a file's data is from: the one whose onUpgrade ran on it last, or the first that ran. */
@@ -185,11 +217,13 @@ export async function armSchedules(o: Pick<FilesOptions, "store" | "dataDir" | "
   const path = join(hostDir(o.dataDir, id), HOST_DATABASE);
   // Until its wake is set, however that fails.
   o.unarmed.add(id);
-  // As in checkData, require a nonempty regular file so SQLite can't create a new database here.
+  // As in checkData, don't let SQLite create a new database here.
   if (!dataAt(path)) {
     // One that never ran has none yet.
     if (!ran) return;
-    throw new Error(`expected a nonempty regular file at ${path}. They don't run until the file's data is restored.`);
+    throw new Error(
+      `expected a regular database file of at least ${MIN_PAGE_BYTES} bytes at ${path}. Schedules wait until the file's data is restored.`,
+    );
   }
   const db = openHostDb(path);
   try {
@@ -273,10 +307,9 @@ interface DatabaseIdentities {
 
 /**
  * Refuses a file that has run and has lost a piece of its data (a backup without one of its folders, a disk that isn't
- * mounted): opened, it would get a new, empty one in its place, as if nothing were wrong. SQLite also takes an empty
- * file, as a cut-off copy can leave, for a new database. Every altod has made all three before it recorded `ran`, so
- * neither a crash nor a file from an older one brings this. Refuses one whose databases aren't the ones in `open` (by
- * dataAt) as well: what it has open is no longer the file's.
+ * mounted): opened, it would get a new, empty one in its place, as if nothing were wrong. Every altod has made all
+ * three before it recorded `ran`, so neither a crash nor a file from an older one brings this. Refuses one whose
+ * databases aren't the ones in `open` (by dataAt) as well: what it has open is no longer the file's.
  */
 function checkData(o: FilesOptions, { id, ran }: FileRow, open?: DatabaseIdentities) {
   if (!ran) return;
@@ -289,8 +322,15 @@ function checkData(o: FilesOptions, { id, ran }: FileRow, open?: DatabaseIdentit
   // Once it opens again its schedules may be others.
   o.unarmed.add(id);
   if (!missing.length) throw new FileError("box-stopped", "This file's data was replaced on this host. Call it again to open what is there now.", 503);
-  o.onLog?.(id, `Did not open this file because its data is missing. Expected a nonempty regular file at ${missing.join(", ")}. Stop altod first, then replace the file's whole boxes/${id} and host/${id} folders from a backup (README, "Attachment storage and backups").`);
-  throw new FileError("data-missing", "This file's data is missing on this host, so it can't open. Stop altod first, then replace the file's boxes/<id> and host/<id> folders from a backup; altod's log says what is missing.", 409);
+  o.onLog?.(
+    id,
+    `Did not open this file because its data is missing or incomplete at ${missing.join(", ")}. Stop altod first, then replace the file's whole boxes/${id} and host/${id} folders from a backup (README, "Attachment storage and backups").`,
+  );
+  throw new FileError(
+    "data-missing",
+    "This file's data is missing or incomplete on this host, so it can't open. Stop altod first, then replace the file's boxes/<id> and host/<id> folders from a backup. altod's log names the affected paths.",
+    409,
+  );
 }
 
 interface Live {
@@ -478,6 +518,9 @@ function openFile(o: FilesOptions) {
         throw new FileError("build-gone", "This file's data is from a newer build of the app than this host has. Open it from an Alto that runs that build; it sends the build.", 409);
       }
       const code = await readFile(codePath(o.dataDir, row.build), "utf8");
+      // A rollback journal can repair a short last page. The box opens SQLite before it accepts its first call.
+      const recovering = row.ran && existsSync(`${boxDb}-journal`);
+      if (row.ran && !recovering) checkBoxPages(boxDb);
       // An update may copy the whole file and more: refused, it would end half done and keep every call out, deletes included.
       const updating = !!row.ran && row.ran !== row.build;
       const box = await createSandbox({
@@ -489,6 +532,7 @@ function openFile(o: FilesOptions) {
         onLog: (line) => o.onAppLog?.(id, line),
       });
       try {
+        if (recovering) checkBoxPages(boxDb);
         const origins = [...originsOf(row.did)];
         // A box that ended on its own (a crash, a limit) says so with a SandboxError other than its handler's.
         const send = (r: Request) =>
