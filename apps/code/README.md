@@ -5,13 +5,13 @@ did:web:appos.assistant-ui.workers.dev:apps:code: both DID documents come from
 `workers/dashboard/public/apps/code/did.json`, `workers/dashboard/app-moves.ts`) is Code-OSS, the MIT core of VS Code,
 built from source: Microsoft's own web build is licensed for development
 devices only. `node apps/code/workbench/build.ts`
-clones the pinned tag (1.148.0, pinned there) into
+clones the pinned tag (1.151.1, pinned there) into
 `~/.cache/alto/vscode-<version>` (or uses `VSCODE_SRC`), applies
 `apps/code/workbench/patches/`, runs `gulp vscode-web-min` with the Node in
 its `.nvmrc` (through fnm) and copies the build, trimmed
 (`apps/code/workbench/trim.ts`), into `apps/code/public/vscode/`
 (gitignored), which `vite build` puts in the bundle. The signed bundle is
-106 MiB, under the 128 MiB the local relay takes (`scripts/relay.ts`), with
+111 MiB, under the 128 MiB the local relay takes (`scripts/relay.ts`), with
 TypeScript's language features, the extension runner's esbuild and the
 terminal's Linux in; Mermaid, HTML's language server, Markdown math, the Agents
 window, tree-sitter and KaTeX are out. The patches apply in name order;
@@ -96,7 +96,7 @@ guest changed, for the Explorer. With no process host on the web the workbench
 never opens a default profile itself (Ctrl+` only shows the panel, and New
 Terminal asks which profile), so the extension binds Ctrl+` (while there's no
 terminal) and Ctrl+Shift+` to its New Linux Terminal. The kernel ships gzipped
-in `linux/` (12.7 MB, 4.8 MB gzipped) next to its licenses (`LICENSE`, GPL-2.0, for
+in `linux/` (13.3 MB, 5.0 MB gzipped) next to its licenses (`LICENSE`, GPL-2.0, for
 Linux and BusyBox; `LICENSE-MIT` for unkernel's SDK; `THIRD-PARTY.md`) and
 `SOURCE.md`, which names the complete corresponding source and carries the
 GPL-2.0 written offer (`linux/vite.ts` puts them there, from
@@ -129,7 +129,7 @@ says so in its terminal.
 
 In the App Store, as "Code". Release: `pnpm app publish code`, signed by
 the key Mint holds for it.
-At 106 MiB the app goes to the App Store in parts (`pnpm app publish code`,
+At 111 MiB the app goes to the App Store in parts (`pnpm app publish code`,
 `workers/dashboard/src/lib/swbn/parts.ts`) and opens read by Range: the image is
 downloaded whole the first time the guest reads it, then kept on the device. Build the
 workbench (`node apps/code/workbench/build.ts`) and the image (`node apps/code/linux/image.ts apps/code/linux.json`)
