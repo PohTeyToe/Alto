@@ -1119,8 +1119,32 @@ function AgentChannel({ s, onChange }: { s: AgentSessionView; onChange: (aliases
 }
 
 /** Words to a host session's agent: they reach it through its channel (session.message), as it works or once it is idle. */
+/** What a person wrote to a session's agent and hasn't sent: kept in this browser, also while it can't write there yet. */
+function useDraft(id: string): [string, (text: string) => void] {
+  const key = `alto-agent-draft ${id}`;
+  const [text, setText] = useState(() => {
+    try {
+      return localStorage.getItem(key) ?? "";
+    } catch {
+      return "";
+    }
+  });
+  return [
+    text,
+    (now) => {
+      setText(now);
+      try {
+        if (now) localStorage.setItem(key, now);
+        else localStorage.removeItem(key);
+      } catch {
+        // Storage off: kept while the page is open.
+      }
+    },
+  ];
+}
+
 function Composer({ id }: { id: string }) {
-  const [text, setText] = useState("");
+  const [text, setText] = useDraft(id);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string>();
   const send = async (e?: FormEvent) => {
@@ -1208,6 +1232,7 @@ function RefusedOpens({ on, host, files }: { on: { id: string; host: string }; h
   );
 }
 
+const lowerFirst = (text: string) => text[0]!.toLowerCase() + text.slice(1);
 /** The files ticked beside another, by the names shown there. */
 const namesOf = (beside: readonly Beside[]): Picked => Object.fromEntries(beside.map((b) => [b.file.id, nameOf(b.file)]));
 
@@ -1220,7 +1245,7 @@ const HELLO_MS = 5 * 60_000;
  */
 function SignedComposer({ on, host }: { on: { id: string; host: string }; host: AgentbaseHostView }) {
   const { id } = on;
-  const [text, setText] = useState("");
+  const [text, setText] = useDraft(id);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string>();
   const [sent, setSent] = useState<Sent[]>([]);
@@ -1247,7 +1272,7 @@ function SignedComposer({ on, host }: { on: { id: string; host: string }; host: 
   const say = async (words: string) => run(async () => sendCommand(id, on.host, { event: "message", text: words, ...(await sawOf(id)) }));
   const send = (e?: FormEvent) => {
     e?.preventDefault();
-    if (text.trim()) void say(text.trim()).then((ok) => ok && setText(""));
+    if (text.trim() && !unlisted) void say(text.trim()).then((ok) => ok && setText(""));
   };
   const unlisted = code !== undefined && host.hello?.devices !== undefined && !host.hello.devices.includes(code.kid);
   useEffect(() => {
@@ -1258,14 +1283,6 @@ function SignedComposer({ on, host }: { on: { id: string; host: string }; host: 
     const t = setInterval(hello, HELLO_MS);
     return () => clearInterval(t);
   }, [unlisted, id, on.host]);
-  if (unlisted)
-    return (
-      <div className="mt-3 text-ui">
-        <p className="m-0">Add this browser to write to this agent. {whereToAdd(host.hello)}, and type this code:</p>
-        <p className="mt-0.5 mb-1 font-mono text-[length:18px] select-text">{code.shown}</p>
-        {error && <p className={agentsError} role="alert">{error}</p>}
-      </div>
-    );
   // what was received is in the transcript: only the newest still says so
   const words = sent.filter((s) => s.own.event === "message" && !s.hidden).filter((s, i, all) => i === all.length - 1 || s.answer?.state !== "received").slice(-5);
   const newest = [...sent].reverse();
@@ -1275,6 +1292,13 @@ function SignedComposer({ on, host }: { on: { id: string; host: string }; host: 
   const missing = stuck?.answer?.state === "waits" ? stuck.answer.missing.filter((n: number) => !sent.some((s) => s.n === n && !isOver(s))) : [];
   return (
     <form className={`${agentsStart} agents-composer`} onSubmit={send}>
+      {unlisted && (
+        <div className="mb-2 text-ui" role="status">
+          <p className="m-0">This browser isn't on {host.name}'s list yet, so it can't write to this agent. You add it once: {lowerFirst(whereToAdd(host.hello))}, and type this code:</p>
+          <p className="my-1 font-mono text-[length:18px] select-text">{code.shown}</p>
+          <p className="m-0 text-muted-foreground">Not there right now? Write your message all the same: it stays here, in this browser, and you can send it once the code is typed there.</p>
+        </div>
+      )}
       {words.length > 0 && (
         <ul className="agents-sent m-0 mb-2 p-0 list-none text-ui">
           {words.map((s) => (
@@ -1317,7 +1341,7 @@ function SignedComposer({ on, host }: { on: { id: string; host: string }; host: 
         }}
       />
       <div className={agentsNew}>
-        <Button icon="arrow-up-02" type="submit" disabled={busy || !text.trim()}>
+        <Button icon="arrow-up-02" type="submit" disabled={busy || unlisted || !text.trim()}>
           Send
         </Button>
       </div>
