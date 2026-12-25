@@ -230,7 +230,9 @@ export function signOut() {
   const pushEnded = import("./push").then((m) => m.endPushForSignOut()).catch(() => {});
   // What the account alone has on Home goes with it (home-sync.ts).
   const left = import("./home-sync").then((m) => m.leaveHome()).catch(() => {});
-  void Promise.race([Promise.all([pushEnded, left]), new Promise((r) => setTimeout(r, SIGN_OUT_PUSH_MS))]).then(() => form.submit());
+  // And what was written to agents (agent-commands.ts).
+  const words = import("./agent-commands").then((m) => m.forgetWords()).catch(() => {});
+  void Promise.race([Promise.all([pushEnded, left, words]), new Promise((r) => setTimeout(r, SIGN_OUT_PUSH_MS))]).then(() => form.submit());
 }
 const SIGN_OUT_PUSH_MS = 1_500;
 

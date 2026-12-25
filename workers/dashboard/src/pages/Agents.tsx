@@ -65,8 +65,9 @@ import {
   type Switches,
   type Where,
 } from "../lib/agent-sessions";
-import { beginAgain, dropCommand, nameRefused, refusalOf, refusedOpens, sayHello, isOver, lookAtCommands, sendCommand, type Sent } from "../lib/agent-commands";
+import { beginAgain, draftKey, dropCommand, nameRefused, refusalOf, refusedOpens, sayHello, isOver, lookAtCommands, sendCommand, type Sent } from "../lib/agent-commands";
 import { sawOf } from "../lib/agent-said";
+import { forgetKept, useKept } from "../lib/use-kept";
 import { deviceCode } from "../lib/device-key";
 import { pin } from "../lib/file-agents";
 import { iconTile, monogramTile, switchToggle, agentsError, agentsEmpty, homeLook, agentsHint } from "../components/looks";
@@ -1118,33 +1119,9 @@ function AgentChannel({ s, onChange }: { s: AgentSessionView; onChange: (aliases
   );
 }
 
-/** What a person wrote to a session's agent and hasn't sent: kept in this browser, also while it can't write there yet. */
-function useDraft(id: string): [string, (text: string) => void] {
-  const key = `alto-agent-draft ${id}`;
-  const [text, setText] = useState(() => {
-    try {
-      return localStorage.getItem(key) ?? "";
-    } catch {
-      return "";
-    }
-  });
-  return [
-    text,
-    (now) => {
-      setText(now);
-      try {
-        if (now) localStorage.setItem(key, now);
-        else localStorage.removeItem(key);
-      } catch {
-        // Storage off: kept while the page is open.
-      }
-    },
-  ];
-}
-
 /** Words to a host session's agent: they reach it through its channel (session.message), as it works or once it is idle. */
 function Composer({ id }: { id: string }) {
-  const [text, setText] = useDraft(id);
+  const [text, setText] = useKept(draftKey(id), "");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string>();
   const send = async (e?: FormEvent) => {
@@ -1154,6 +1131,7 @@ function Composer({ id }: { id: string }) {
     setError(undefined);
     try {
       await sendMessage(id, text);
+      forgetKept(draftKey(id));
       setText("");
     } catch (err) {
       setError((err as Error).message);
@@ -1245,7 +1223,7 @@ const HELLO_MS = 5 * 60_000;
  */
 function SignedComposer({ on, host }: { on: { id: string; host: string }; host: AgentbaseHostView }) {
   const { id } = on;
-  const [text, setText] = useDraft(id);
+  const [text, setText] = useKept(draftKey(id), "");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string>();
   const [sent, setSent] = useState<Sent[]>([]);
@@ -1257,8 +1235,11 @@ function SignedComposer({ on, host }: { on: { id: string; host: string }; host: 
     const t = setInterval(() => document.visibilityState === "visible" && look(), LOOK_MS);
     return () => clearInterval(t);
   }, [id]);
+  const unlisted = code !== undefined && host.hello?.devices !== undefined && !host.hello.devices.includes(code.kid);
+  // until its code is known, this browser may be one that is not on the list
+  const canSend = code !== undefined && !unlisted;
   const run = async (f: () => Promise<unknown>) => {
-    if (busy) return false;
+    if (busy || !canSend) return false;
     setBusy(true);
     setError(undefined);
     const ok = await f().then(
@@ -1272,11 +1253,8 @@ function SignedComposer({ on, host }: { on: { id: string; host: string }; host: 
   const say = async (words: string) => run(async () => sendCommand(id, on.host, { event: "message", text: words, ...(await sawOf(id)) }));
   const send = (e?: FormEvent) => {
     e?.preventDefault();
-    if (text.trim() && canSend) void say(text.trim()).then((ok) => ok && setText(""));
+    if (text.trim() && canSend) void say(text.trim()).then((ok) => ok && (forgetKept(draftKey(id)), setText("")));
   };
-  const unlisted = code !== undefined && host.hello?.devices !== undefined && !host.hello.devices.includes(code.kid);
-  // until its code is known, this browser may be one that is not on the list
-  const canSend = code !== undefined && !unlisted;
   useEffect(() => {
     if (!unlisted) return;
     // a computer that was away takes none that is older than 15 minutes
@@ -1319,7 +1297,7 @@ function SignedComposer({ on, host }: { on: { id: string; host: string }; host: 
       {lost && !begun && lost.answer?.state === "refused" && (
         <p className="m-0 mb-2 text-ui">
           That computer lost its record of what you sent.{" "}
-          <button type="button" className={linkButton} onClick={() => void run(() => beginAgain(id, on.host, (lost.answer as { value: string }).value))}>
+          <button type="button" disabled={busy || !canSend} className={linkButton} onClick={() => void run(() => beginAgain(id, on.host, (lost.answer as { value: string }).value))}>
             Start over with it
           </button>
         </p>
@@ -1327,7 +1305,7 @@ function SignedComposer({ on, host }: { on: { id: string; host: string }; host: 
       {missing.length > 0 && (
         <p className="m-0 mb-2 text-ui">
           {missing.length === 1 ? "A message" : `${missing.length} messages`} before this one never arrived there.{" "}
-          <button type="button" className={linkButton} onClick={() => void run(() => sendCommand(id, on.host, { event: "go on", missing }))}>
+          <button type="button" disabled={busy || !canSend} className={linkButton} onClick={() => void run(() => sendCommand(id, on.host, { event: "go on", missing }))}>
             Go on without
           </button>
         </p>

@@ -13,7 +13,7 @@ import type { CommandAnswer } from "../../../cloud/agentbase";
 import { MESSAGE_MAX } from "../../../cloud/agent-sessions";
 import { loadAccount } from "./cloud";
 import { connection } from "./db.ts";
-import { deviceKey } from "./device-key";
+import { deviceCode, deviceKey } from "./device-key";
 import { nameFor } from "./storage-move";
 import { toBase64Url } from "./swbn/keys";
 
@@ -60,11 +60,14 @@ async function run<T>(mode: IDBTransactionMode, fn: (s: IDBObjectStore) => IDBRe
     tx.onerror = tx.onabort = () => reject(tx.error ?? new Error("This browser can't keep what you send. Allow Alto to store data here, or use another browser."));
   });
 }
-/** A session's record is this person's: another who signs in here has their own. */
+/**
+ * A session's record is this person's, and this browser's key's: another who signs in here has their own, and a new key
+ * (signing out drops the old one, cloud.ts) begins at 1, as the computer counts it.
+ */
 const placeOf = async (session: string) => {
   const account = await loadAccount();
   if (account.status !== "signed-in") throw new Error("Sign in to Alto first.");
-  return `${account.user.id} ${session}`;
+  return `${account.user.id} ${session} ${(await deviceCode()).kid}`;
 };
 const read = async (at: string): Promise<Chain> => (await run("readonly", (s) => s.get(at) as IDBRequest<Chain | undefined>)) ?? { n: 0, last: "", sent: [] };
 const write = (at: string, chain: Chain) => run("readwrite", (s) => s.put({ ...chain, sent: chain.sent.slice(-KEPT) }, at));
@@ -87,6 +90,30 @@ const make = async (at: string, session: string, host: string, { event, ...own }
   const sent: Sent = { command: `${n}-${randomId(12)}`, n, at: Date.now(), own: { event, ...own } as Own, data, signature };
   await write(at, { n, last: await hashOf(signature), sent: [...chain.sent, sent] });
   return sent;
+};
+
+const DRAFT = "alto-agent-draft ";
+/** Where a person's unsent words to a session's agent are kept (use-kept.ts). */
+export const draftKey = (session: string) => `${DRAFT}${session}`;
+
+/**
+ * Signed out: the next person at this computer reads nothing that was written to an agent here, sent or not. The numbers
+ * stay, since no number is ever signed twice: one that was still under way is passed over with the next command.
+ */
+export const forgetWords = async (): Promise<void> => {
+  try {
+    for (const key of Object.keys(localStorage)) if (key.startsWith(DRAFT)) localStorage.removeItem(key);
+  } catch {
+    // Nothing was kept.
+  }
+  const keys = await run("readonly", (s) => s.getAllKeys());
+  for (const at of keys as string[])
+    await navigator.locks.request(`alto-agent-commands ${at}`, async () => {
+      const chain = await read(at);
+      const under = chain.sent.filter((s) => !isOver(s) || isGap(s));
+      const answer = { state: "refused" as const, why: { code: ALTO_REFUSED, text: "" } };
+      await write(at, { ...chain, sent: under.map(({ command, n, at, own }) => ({ command, n, at, own: { event: "go on", missing: own.event === "go on" ? own.missing : [] }, data: null, signature: null, answer, hidden: true })) });
+    });
 };
 
 /** Lets the computer know this browser's key, so that its code can be added there. It asks for nothing. */
