@@ -1,4 +1,4 @@
-// A copy of assistant-ui/board packages/cli/src/trust.ts at 67a5e37a013e565fe6685d819126d3165e07e692: change it there, then pnpm -C packages/cli sync:board.
+// A copy of assistant-ui/board packages/cli/src/trust.ts at 87f5b1d1c89f213ad21b3de0f7935c9803e3c61c: change it there, then pnpm -C packages/cli sync:board.
 /**
  * The keys of the owner's devices this machine trusts, and the check of their signatures (AUI-465; the owner: "even if
  * the backend gets hacked, I don't want someone to be able to send messages as me"). The list is harness-launcher's
@@ -32,6 +32,7 @@ import { personalInbox } from "./inbox.ts";
 import type { By, Message, Step } from "./protocol.ts";
 import { printable } from "./remote.ts";
 import type { SessionMessage } from "./session.ts";
+import { plainPasted } from "./pasted.ts";
 import { WORDS_EVENT, askedOf, isLegacy, placeOf, samePlace, signedText, signedWordsOf, wordsAudience, type Signature } from "./signing.ts";
 import { QUESTION_CHANGED, unmarked, type Check } from "./text.ts";
 
@@ -420,7 +421,7 @@ export function checkAnswer(step: AnswerStep, key: string, board: string, conver
       const m = (await conversation())?.find((x) => x.id === id);
       if (!m || m.sig === undefined || m.step?.id !== step.id) return undefined;
       const verdict = await checkMessage({ ...m, task: key }, board, { quoted: step });
-      if (verdict.ok && typeof carried?.text === "string" && signedText(carried.text) !== signedText(m.text)) return { verdict: no("changed") };
+      if (verdict.ok && typeof carried?.text === "string" && signedText(plainPasted(carried.text)) !== signedText(plainPasted(m.text))) return { verdict: no("changed") };
       return { verdict, words: signedText(m.text) };
     },
   });
@@ -519,8 +520,9 @@ const approvalNote = (text: string) => {
 };
 /**
  * A choice's words as the board writes its outcome note (the board's task-ops.ts decided): each option by its label, any
- * other words as they are. An option said as a list prints it, "Tuesday (recommended)", is that option; a board from
- * before that kept those words as they were, so that note says them just as well: both, and nothing else.
+ * other words as they are. An option said as a list prints it, "Tuesday (recommended)", is that option, and the board
+ * keeps those words as the note; the Board's builds 708 and 709 wrote the option's label there, and their answers stay:
+ * both, and nothing else.
  */
 function chosen(text: string, raw: unknown): string[] {
   const options = (Array.isArray(raw) ? raw : []) as { id?: unknown; label?: unknown }[];

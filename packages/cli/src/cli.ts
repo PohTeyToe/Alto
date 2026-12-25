@@ -1,4 +1,4 @@
-// A copy of assistant-ui/board packages/cli/src/cli.ts at 67a5e37a013e565fe6685d819126d3165e07e692: change it there, then pnpm -C packages/cli sync:board.
+// A copy of assistant-ui/board packages/cli/src/cli.ts at 87f5b1d1c89f213ad21b3de0f7935c9803e3c61c: change it there, then pnpm -C packages/cli sync:board.
 import { spawn } from "node:child_process";
 import { readFileSync, statSync, writeFileSync, writeSync } from "node:fs";
 import { basename, join, resolve } from "node:path";
@@ -46,6 +46,7 @@ import { CLI_VERSION, forgetHeard, isUpdateRequired, movedLine, nudgeLine, updat
 import { autoUpdate, cliName, newsLine, selfUpdate } from "./self-update.ts";
 import { INBOX, NEXT, UNVERIFIED_ASK, clip, inInbox, inboxText, isGone, memberName, projectPath, resolveProject, stepText, taskLine, threadText, type Check } from "./text.ts";
 import { clock } from "./when.ts";
+import { plainPasted } from "./pasted.ts";
 import { CODE_USAGE, commandText, devicesText, findDevice, pairCommand, pairText, tellPaired, unpairCommand } from "./pairing.ts";
 import { answerOf, byAgent, checkAgentMessage, checkEcho, checkMessage, checkOf, checkSessionMessage, checking, inPerson, pairedKeys, notePosted, signedFileHash, unverified } from "./trust.ts";
 import { normalCode, sha256 } from "./signing.ts";
@@ -1475,7 +1476,7 @@ async function placeEntry(io: Out, args: Args, inbox: InboxClient, entry: InboxE
   const board = boardFor({ ...(target && { key: target }), board: flag(args, "board") });
   let key = target && fullKey(target, board);
   const placed = entry.placement;
-  const title = key ? undefined : need(flag(args, "new") ?? (entry.text.split("\n").find((l) => l.trim()) ?? "").trim().slice(0, 120), "a title");
+  const title = key ? undefined : need(flag(args, "new") ?? (plainPasted(entry.text).split("\n").find((l) => l.trim()) ?? "").trim().slice(0, 120), "a title");
   // A task made for it (--new), here or by the workspace's inbox.place: taken back off if the copy is elsewhere.
   let made: string | undefined;
   // Where the workspace reaches the board itself (its inbox.place, AUI-1140), it copies and posts; a board it can't

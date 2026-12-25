@@ -1,10 +1,11 @@
-// A copy of assistant-ui/board packages/cli/src/text.ts at 67a5e37a013e565fe6685d819126d3165e07e692: change it there, then pnpm -C packages/cli sync:board.
+// A copy of assistant-ui/board packages/cli/src/text.ts at 87f5b1d1c89f213ad21b3de0f7935c9803e3c61c: change it there, then pnpm -C packages/cli sync:board.
 /** How the CLI prints a board: one line per task, a task with its steps, an event as one short sentence. */
 // ".ts", as in every file here but the tests (node-loads.test.ts): the board app loads this file as it is under Node
 // too (apps/board/src/actor/cli.ts, `board dev-server`); tsc writes ".js" (tsconfig rewriteRelativeImportExtensions).
 import { cmd } from "./edition.ts";
 import { Usage } from "./args.ts";
 import { when } from "./when.ts";
+import { clipPasted } from "./pasted.ts";
 import { DANGLING_MS, isOffline, type Agent, type BosunCondition, type BosunState, type DocumentResponse, type BoardEvent, type By, type LogEntry, type Message, type MessageMode, type Run, type Step, type Task, type TaskRow } from "./protocol.ts";
 
 /** The mark after a recommended option where options are listed, and a text without it (the board's own: board-engine's board.ts). */
@@ -17,9 +18,10 @@ export const unmarked = (text: string): string => {
 /** The board's Inbox: the conversation that is no task's. */
 export const INBOX = "INBOX";
 
+/** A text on one line, cut to `max` characters and "…" (what was pasted in it stays marked whole: pasted.ts). */
 export const clip = (text: string, max: number) => {
   const line = text.replace(/\s+/g, " ").trim();
-  return line.length <= max ? line : `${line.slice(0, Math.max(0, max - 1))}…`;
+  return clipPasted(line, Math.max(1, max));
 };
 
 export const stepText = (step: Pick<Step, "data" | "type">): string => {
@@ -480,7 +482,7 @@ function messageBrief(base: Omit<Brief, "text">, data: Record<string, any>, name
   const by = m.by ?? "board";
   const author = names.by(by);
   const full = typeof m.text === "string" ? m.text : "";
-  const clipped = full.length > MESSAGE_TEXT ? `${full.slice(0, MESSAGE_TEXT - 1)}…` : full;
+  const clipped = clipPasted(full, MESSAGE_TEXT);
   // Speech, transcribed: the agent reads it as such (a word that makes no sense was likely misheard).
   const spoken = m.dictated ? `${DICTATED} ${clipped}` : clipped;
   // What it answers, quoted (the agent's own messages aren't on its lane), and its files: read before answering.
