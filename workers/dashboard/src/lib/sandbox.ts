@@ -35,7 +35,7 @@ import { requestOpenWeb } from "./open-web";
 import { addByDid, takeBundle, watchInstalled } from "./app-install";
 import { openApp } from "./files";
 import { startWork } from "./work";
-import { assistantNow, closeChat, toggleChat, type Front } from "./assistant";
+import { assistantNow, toggleChat, type Front } from "./assistant";
 import { requestStorage } from "./storage";
 import { agentsCall, appDids, OPEN_AGENT_SESSION, watchAgents, type AgentsWatch } from "./agent-start";
 import { MAX_FILE_BYTES, byteLength, liveFileUrl } from "../livefile/protocol";
@@ -1689,9 +1689,8 @@ export function launch(
         break;
       case "alto:save-key":
         // From the app's page (inject.ts): ⌘S or Ctrl+S that the app did nothing with. An app may say it falsely: with no
-        // press in its frame (it loads out of sight, or another tab is shown) it is dropped. Where the browser doesn't say
-        // where a press was, a likely one will do: it saves the app's own file, as the person sees.
-        if (embed || !liveFile || !(TELLS_PRESS ? presses.now() : clickedIn(iframe))) break;
+        // press in its frame (it loads out of sight, or another tab is shown) it is dropped.
+        if (embed || !liveFile || !clickedIn(iframe)) break;
         void showing(() => saveTab(liveFile.id)).then(
           () => document.activeElement === document.body && iframe.focus(),
           () => {},
@@ -1723,11 +1722,10 @@ export function launch(
       case "alto:assistant-key":
         // From the app's page (inject.ts): ⌘. or Ctrl+. that the app did nothing with. An app may say it falsely: with
         // no press in its frame it is dropped, as the save key is, and the assistant itself never opens its panel with
-        // it, from there or from a tab of its own. In the panel it closes it. Open, the panel says which app and file are in
-        // front, so only a sure press opens it; a likely one closes it.
-        if (embed || !(TELLS_PRESS ? presses.now() : clickedIn(iframe) || mayBePressed(toldAt))) break;
+        // it, from there or from a tab of its own. In the panel it closes it.
+        if (embed || !clickedIn(iframe)) break;
         if (assistantNow()?.did === app.bundleId) onAssistantKey?.();
-        else if (assistantNow()) void presses.settled().then(() => showing(presses.now() ? toggleChat : closeChat)).catch(() => {});
+        else if (assistantNow()) void showing(toggleChat).catch(() => {});
         break;
       case "alto:hold":
         if (!revealed && typeof data.hold === "string") {
