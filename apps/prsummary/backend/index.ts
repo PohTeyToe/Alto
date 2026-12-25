@@ -113,7 +113,7 @@ export class Summaries extends DurableObject<Env> {
     this.#mcp ??= mcpTools(
       {
         name: "prsummary",
-        instructions: "One-page summaries of GitHub pull requests, written in the PR Summaries page. list_summaries lists them; get_summary reads one PR's, whole.",
+        instructions: "One-page summaries of GitHub pull requests, written on this app's page. list_summaries lists them; get_summary reads one PR's, whole.",
         tools: {
           list_summaries: tool({
             description: "Every summary, newest first: ref (owner/repo#123), title, url, headSha (the commit it read) and at (when written, ms). get_summary has its Markdown.",

@@ -216,12 +216,14 @@ export class ConnectionsAccount extends DurableObject<ConnectionsEnv> {
     }
   }
 
-  /** Disconnects: the provider ends Alto's authorization (best effort), and the token is gone from here either way. */
-  async disconnect(provider: string): Promise<void> {
+  /** Disconnects: the provider ends Alto's authorization (best effort), and the token is gone from here either way. Answers why the provider's part failed, for the log. */
+  async disconnect(provider: string): Promise<string | undefined> {
     const p = providerOf(provider);
-    if (!p) return;
-    await this.#session(p)?.end().catch(() => {});
+    if (!p) return undefined;
+    // The error's name only: its message may quote the kept token.
+    const failed = await this.#session(p)?.end().catch((e) => (e instanceof Error ? e.name : "unknown"));
     this.#forget(p);
+    return failed;
   }
 
   /**

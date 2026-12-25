@@ -484,8 +484,8 @@ async function connectionsRoute(request: Request, path: string, user: string, en
     const provider = m ? providerOf(m[1]!) : undefined;
     if (!provider) return fail("not-found", "Not found", 404);
     if (!m![2] && request.method === "DELETE") {
-      await account.disconnect(provider.id);
-      log("connection-disconnected", { provider: provider.id });
+      const revokeFailed = await account.disconnect(provider.id);
+      log("connection-disconnected", { provider: provider.id, ...(revokeFailed && { revokeFailed }) });
       return json({});
     }
     if (m![2] === "/connect" && request.method === "POST") {

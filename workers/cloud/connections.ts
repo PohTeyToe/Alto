@@ -407,8 +407,8 @@ export interface ProviderSession {
   finish(query: URLSearchParams): Promise<Who>;
   /** One checked request, sent as the person. Throws "reconnect" when the provider no longer takes the sign-in. */
   send(request: CheckedRequest): Promise<Response>;
-  /** Asks the provider to end the sign-in. Best effort: whether it did isn't known (@atcute's revoke() says nothing of a server it couldn't reach). */
-  end(): Promise<void>;
+  /** Asks the provider to end the sign-in. Best effort: answers why it failed, for the log and never with a token, where that is known (GitHub; @atcute's revoke() doesn't say). */
+  end(): Promise<string | undefined>;
 }
 
 /**

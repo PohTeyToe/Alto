@@ -250,9 +250,9 @@ const exchangeCode = (app: OAuthApp, code: string, redirectUri: string) => token
 /** New tokens for ones near their end (GitHub rotates the refresh token too). */
 const refreshTokens = (app: OAuthApp, refresh: string) => tokenCall(app, { grant_type: "refresh_token", refresh_token: refresh });
 
-/** Ends the user's authorization of Alto's App at GitHub: every token it gave Alto stops working. Best effort. */
-async function revokeGrant(app: OAuthApp, access: string): Promise<void> {
-  await fetch(`${GITHUB_API}/applications/${encodeURIComponent(app.clientId)}/grant`, {
+/** Ends the user's authorization of Alto's App at GitHub: every token it gave Alto stops working. Best effort: answers why it failed, if it did. */
+async function revokeGrant(app: OAuthApp, access: string): Promise<string | undefined> {
+  const res = await fetch(`${GITHUB_API}/applications/${encodeURIComponent(app.clientId)}/grant`, {
     method: "DELETE",
     headers: {
       authorization: `Basic ${btoa(`${app.clientId}:${app.clientSecret}`)}`,
@@ -261,7 +261,11 @@ async function revokeGrant(app: OAuthApp, access: string): Promise<void> {
       "user-agent": "Alto",
     },
     body: JSON.stringify({ access_token: access }),
-  });
+  }).catch(() => undefined);
+  if (!res) return "unreachable";
+  await res.body?.cancel().catch(() => {});
+  // 404: GitHub no longer knows the token.
+  return res.status === 204 || res.status === 404 ? undefined : `status ${res.status}`;
 }
 
 /** Who the token signs in as: their login, id and avatar (never an email). */
@@ -344,7 +348,7 @@ function githubSession(store: SessionStore, env: ProviderEnv): ProviderSession |
     },
     async end() {
       const t = JSON.parse((await store.get("token").catch(() => undefined)) ?? "null") as Tokens | null;
-      if (t) await revokeGrant(app, t.access);
+      return t ? revokeGrant(app, t.access) : undefined;
     },
   };
 }

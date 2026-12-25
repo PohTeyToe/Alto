@@ -174,7 +174,9 @@ function session(store: SessionStore, f: typeof fetch): ProviderSession {
     },
     async end() {
       const k = await kept();
+      // revoke() says nothing of a server that refused or couldn't be reached.
       if (k) await client(k.origin).revoke(k.session.tokenSet.sub);
+      return undefined;
     },
   };
 }
