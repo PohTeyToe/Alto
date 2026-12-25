@@ -512,8 +512,8 @@ export class AppRunner extends DurableObject<Env> {
     // The DID this file's data is kept under (did-alias.ts): an app that moved to another DID still names its files by
     // the one they were made under, whichever its caller named.
     const call: KeptCall = { ...asked, app: await storageDid(this.ctx.exports, asked.app) };
-    // The platform's own calls that change something wait for it. The rest goes ahead: the app itself is reached only
-    // once it is known (#withFacet), and what a read found out is answered only then.
+    // The platform's own calls that change something wait for it. The rest goes ahead: the app starts only
+    // once it is known (#facet), and what a read found out is answered only then.
     const waits = request.method !== "GET" && request.method !== "HEAD" && call.target?.call !== undefined && call.target.call !== "_rpc";
     if (waits && (await shut)) return restoring();
     const res = await this.#handle(request, call).catch((e) => {
@@ -1976,7 +1976,10 @@ export class AppRunner extends DurableObject<Env> {
   async #facet(): Promise<FacetStub> {
     // A fork or a download is reading this file's database (#asCopier): the app starts again once it is done.
     while (this.#copying) await this.#copying.catch(() => {});
-    await this.#keysHold(this.#mayRun().running);
+    // Whether the file is being restored, asked beside the keys: known before the app starts, and nothing waits between its
+    // attach and the call it is for.
+    const [shut] = await Promise.all([this.#shut(), this.#keysHold(this.#mayRun().running)]);
+    if (shut) throw new FileRestoring();
     const { meta, running } = this.#mayRun();
     if (this.#updateUnmeasured(running)) {
       if (!this.#copying) await this.#measureForUpdate(running);
@@ -2264,7 +2267,6 @@ export class AppRunner extends DurableObject<Env> {
    * reset 5 minutes later. If the one started here answers unattached too, the object starts anew (#startAnew).
    */
   async #withFacet<T>(fn: (facet: FacetStub) => Promise<T>): Promise<T> {
-    const shut = this.#shut();
     for (let turn = 0; ; turn++) {
       // The build #facet starts or keeps. One switched to while it started (#upgradeTo) gets a facet of its own on the
       // next turn: the new build's onUpgrade must run on its code, never on the facet of the build before it.
@@ -2273,11 +2275,6 @@ export class AppRunner extends DurableObject<Env> {
       do {
         running = this.#mayRun().running;
         facet = await this.#facet();
-        // Asked beside the facet's start, before anything reaches it.
-        if (await shut) {
-          this.#endFacet(FACET_RESTARTED);
-          throw new FileRestoring();
-        }
       } while (this.#mayRun().running.bundleHash !== running.bundleHash);
       const which = this.#budget.facet;
       const ended = this.#ended;
