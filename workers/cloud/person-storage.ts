@@ -48,7 +48,7 @@ export function amount(bytes: number): string {
   return `${Math.round((bytes / GB) * 100) / 100} GB`;
 }
 
-/** What the person themselves reads when nothing more fits. */
+/** What the person themselves reads when nothing more fits, where no app does: a copy they asked Alto for, and their notice. */
 export function ownerFull(u: StorageUse): string {
   return `${u.used < (u.limit ?? 0) ? "This doesn't fit in your Alto storage" : "Your Alto storage is full"}: ${amount(u.used)} of ${amount(u.limit ?? 0)} used. Deleting files, and then emptying Trash, makes room.`;
 }
@@ -66,8 +66,9 @@ export const refusedText = (what: "owner" | "file", own: boolean): string =>
       ? "That wasn't saved: your Alto storage is full. Deleting files, and then emptying Trash, makes room."
       : "That wasn't saved: the Alto storage of this file's owner is full.";
 
-export const buildsFull = (u: StorageUse): string =>
-  `The builds you keep in Alto use ${amount(u.used)} of ${amount(u.limit ?? 0)}, so this one doesn't fit. Write to contact@assistant-ui.com for more room.`;
+/** The same where the person makes a file or sends a build: an app may do it for them (alto.liveWorkers.create()), and reads the answer. */
+export const YOURS_FULL = "Your Alto storage is full. Deleting files, and then emptying Trash, makes room.";
+export const BUILDS_FULL = `This build doesn't fit in the ${amount(STORAGE.bytes)} Alto keeps of the builds you send. Write to contact@assistant-ui.com for more room.`;
 
 interface Kv {
   get<T>(key: string): T | undefined;

@@ -76,7 +76,7 @@ import { FILE_STORAGE_BYTES } from "./runtime";
 import { aiKeysSecret } from "./ai-keys";
 import { loggedAlarm } from "./alarm-error";
 import { allStorageKey, allStorageNotice, storageWarning } from "./storage-warning";
-import { AllStorage, PersonStorage, RECOUNT_MS, STORAGE, amount, buildsFull, fileKey, ownerFull, type StorageKind, type StorageUse } from "./person-storage";
+import { AllStorage, PersonStorage, RECOUNT_MS, STORAGE, BUILDS_FULL, YOURS_FULL, amount, fileKey, type StorageKind, type StorageUse } from "./person-storage";
 import { forget, wakeBy, type By } from "./decided";
 import { MAX_DEVICES, decidePush, pushGone, pushPayload, sendPush, vapidErrorCode, vapidKey, type PushDevice, type PushPolicy } from "./push";
 
@@ -243,7 +243,7 @@ const spendToday = (exports: any, user: string, what: "newFilesPerDay" | "buildB
 /** The refusal when `user` sent more bytes of builds today than LIMITS.buildBytesPerDay with these `bytes`; undefined when they fit, and then they are counted. */
 export async function overBuilds(exports: any, user: string, bytes: number): Promise<Response | undefined> {
   const use: StorageUse | undefined = await exports.Workspace.getByName(user).storage(user, "builds").catch(() => undefined);
-  if (use?.limit != null && use.used + bytes > use.limit) return fail("quota", buildsFull(use), 507);
+  if (use?.limit != null && use.used + bytes > use.limit) return fail("quota", BUILDS_FULL, 507);
   if (await spendToday(exports, user, "buildBytesPerDay", bytes)) return undefined;
   log("over-day-limit", { what: "buildBytesPerDay" });
   return fail("quota", `At most ${LIMITS.buildBytesPerDay / 1024 ** 3} GB of builds a day. Try again tomorrow.`, 507);
@@ -255,7 +255,7 @@ export async function overBuilds(exports: any, user: string, bytes: number): Pro
  */
 export async function overFiles(exports: any, user: string): Promise<Response | undefined> {
   const use: StorageUse | undefined = await exports.Workspace.getByName(user).storage(user, "files").catch(() => undefined);
-  if (use?.limit != null && use.used >= use.limit) return fail("quota", ownerFull(use), 507);
+  if (use?.limit != null && use.used >= use.limit) return fail("quota", YOURS_FULL, 507);
   if (await spendToday(exports, user, "newFilesPerDay", 1)) return undefined;
   log("over-day-limit", { what: "newFilesPerDay" });
   return fail("quota", `At most ${LIMITS.newFilesPerDay} new files a day. Try again tomorrow.`, 507);
@@ -1041,7 +1041,7 @@ export class Workspace extends DurableObject<Env> {
     // Until everything they had is counted, a file that tells its size for the first time may be an old one.
     s.set(kind, key, bytes, now, this.ctx.storage.kv.get("storage-counted") === undefined && !had && !ask);
     const grew = s.grewPast(limit === null ? STORAGE.teamDayBytes : STORAGE.dayBytes, now);
-    if (grew !== undefined) console.error(JSON.stringify({ src: "alto-cloud", event: "storage-person-error", message: `${limit === null ? "Someone on the team" : "One person"} added unusually much to their storage today\n${user}: ${amount(grew)} today, ${amount(s.total("files"))} of files and ${amount(s.total("builds"))} of builds now` }));
+    if (grew !== undefined) console.error(JSON.stringify({ src: "alto-cloud", event: "storage-person-error", message: `${limit === null ? "Someone on the team" : "One person"} added unusually much to their storage today (${user}: ${amount(grew)} today, ${amount(s.total("files"))} of files and ${amount(s.total("builds"))} of builds now)` }));
     if (kind === "files") this.#storageNotice(user, key, s.total(kind), limit);
     this.#tellAll(user);
     void this.countStorage(user, RECOUNT_MS);
@@ -1605,7 +1605,7 @@ async function storageHour(exports: any): Promise<void> {
   const dir = exports.Directory.getByName("all");
   const { fast, ...now }: ReturnType<AllStorage["hour"]> = await dir.storageHour();
   log("storage-total", now);
-  if (fast) console.error(JSON.stringify({ src: "alto-cloud", event: "storage-all-error", message: `Everyone's storage together grew unusually fast in 24 hours\n${amount(now.grew)} more: ${amount(now.files)} of files and ${amount(now.builds)} of builds of ${now.people} people now` }));
+  if (fast) console.error(JSON.stringify({ src: "alto-cloud", event: "storage-all-error", message: `Everyone's storage together grew unusually fast in 24 hours (${amount(now.grew)} more: ${amount(now.files)} of files and ${amount(now.builds)} of builds of ${now.people} people now)` }));
   for (const user of (await dir.storageUncounted(200)) as string[]) await exports.Workspace.getByName(user).countStorage(user).catch(() => {});
 }
 
