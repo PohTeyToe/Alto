@@ -21,7 +21,7 @@
 //
 // Runs from source on Node 24+ (type stripping): `node packages/trajectory-tail/src/cli.ts watch`.
 import { spawnSync } from "node:child_process";
-import { existsSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { isAbsolute, join, resolve } from "node:path";
 import { parseArgs } from "node:util";
@@ -43,7 +43,19 @@ function sessionOf(arg: string): Found {
   if (isAbsolute(arg) || arg.endsWith(".jsonl")) {
     const log = resolve(arg);
     const roots: [string, Found["kind"]][] = [[projects, kinds["claude-code"]], [stores.antigravity, kinds["antigravity-cli"]], ...stores.codexHomes().map((h): [string, Found["kind"]] => [h, kinds.codex])];
-    for (const [root, kind] of roots) if (log.startsWith(`${root}/`) && kind.roleOf(log.slice(root.length + 1))?.log) return { kind, root, log };
+    for (const [root, kind] of roots) {
+      if (!log.startsWith(`${root}/`)) continue;
+      const role = kind.roleOf(log.slice(root.length + 1));
+      if (!role?.log) continue;
+      if (role.role !== "main")
+        throw new Error(
+          `${log} is a subagent log. Watch the parent session with \`trajectory-tail watch ${role.session} --subagents\`.`,
+        );
+      const file = statSync(log, { throwIfNoEntry: false });
+      if (file && !file.isFile())
+        throw new Error(`${log} isn't a regular file. Pass a session ID or log file.`);
+      return { kind, root, log };
+    }
     throw new Error(`${log} isn't a session log in Claude Code's, Antigravity's or Codex's folders`);
   }
   const found = findSession(stores, arg);
