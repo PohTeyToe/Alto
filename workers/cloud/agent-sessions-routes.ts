@@ -16,8 +16,8 @@
 //                                           hear: true (alto.agents.attach): open already is fine, and its agent's
 //                                           channel carries that file too
 //                                           with: <lw> (the person, in Alto: never a CLI): one the open file <lw> lists; it
-//                                           closes with that one, and "Agents can open files" goes off
-//   GET    /agents/beside?app=&lw=          the files a file of theirs lists beside itself: { files: [{ id, name }] }, on
+//                                           closes with that one
+//   GET    /agents/beside?app=&lw=          the files a file of theirs lists beside itself: { files: [{ id, names }] }, on
 //                                           whichever hosts, as it says: the page asks each one's own host about it
 //   DELETE /agents/<id>/files/<alias>       closes it (a file or a connection)
 //   PATCH  /agents/<id>/files/<alias> { readOnly?, off? with was, refresh? }   its switches: read-only tools only, tools off (was: off as the page had it); refresh reads its tools again

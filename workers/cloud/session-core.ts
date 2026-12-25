@@ -471,7 +471,7 @@ export class SessionCore {
    * role on the file; `role` is at most that. The alias is the session's to pick: `alias` as asked, or with `suggested`
    * (made from the file's name, nobody asked for it), the first of it, <alias>-2, … that is free here. `handle`: the
    * person's, whom session.file.opened names as who opened it. `with`: a file of its app open here, which lists it: it
-   * closes with that one, and agents open no files by themselves in the session from then on, as the person ticked which.
+   * closes with that one. A file that lists others turns off "Agents can open files": the person ticks which of them come with it.
    */
   async openFile(user: string, input: { alias: string; suggested?: boolean; app: string; lw: string; name: string; role: Role; viewing?: true; aud: string; with?: string }, handle?: string): Promise<{ file: OpenFile } | { error: string; message: string; status: number }> {
     if (this.#files().some((f) => !f.kind && f.app === input.app && f.lw === input.lw)) return { error: "open-already", message: "This file is open in this session already.", status: 409 };
@@ -479,7 +479,7 @@ export class SessionCore {
     const beside = () => file.with === undefined || this.#files().some((f) => !f.kind && f.app === file.app && f.lw === file.with);
     if (!beside()) return { error: "not-open", message: "The file that lists this one isn't open in this session.", status: 409 };
     const r = await this.#open(user, { ...file, at: Date.now(), tools: [], events: [] }, handle, () => (beside() ? "" : "The file that lists this one was closed meanwhile."), suggested);
-    if (file.with !== undefined && "file" in r) this.setAgentsOpen(user, false);
+    if ("file" in r && !r.file.kind && listerOf(r.file.tools)) this.setAgentsOpen(user, false);
     return r;
   }
 

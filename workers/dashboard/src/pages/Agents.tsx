@@ -8,6 +8,7 @@ import { ALTO_INSTALL } from "../../../../packages/cli/src/connect.ts";
 import { Suspense, lazy, useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { Link, useLocation, useNavigate, useParams, useSearchParams } from "react-router";
 import { AppIcon } from "../components/AppIcon";
+import { BesideTicks, namedFilesOn, rememberBeside, useBeside, type Beside } from "../components/BesideFiles";
 import { SignInAgain } from "../components/SignInAgain";
 import { Button, IconButton, ghostButton } from "../components/Button";
 import { Icon } from "../components/Icon";
@@ -19,10 +20,9 @@ import { COMING_SOON, useMacApp } from "../lib/mac-app";
 import { THIS_MAC_PATH, altoDesktop } from "../lib/alto-desktop";
 import { SIGN_IN_ENDED, purgeAt } from "../lib/live-workers/model";
 import { signIn } from "../lib/sign-in";
-import { loadFileTree } from "../lib/files";
-import { liveWorkerHosts, type HostFile } from "../lib/live-workers/hosts";
+import { type HostFile } from "../lib/live-workers/hosts";
 import type { HostLogin } from "../lib/live-workers/host-client";
-import { filesOnHost, hostLogins, signInAgain } from "../lib/live-workers/saved-hosts";
+import { hostLogins, signInAgain } from "../lib/live-workers/saved-hosts";
 import { HOSTS_CLOSED, PROVIDER_NAMES, appOn, appsOn, cantStart, sessionIdIn } from "../../../cloud/agent-sessions";
 import { type SessionConnection, addWithKey, addWithSignIn, hostConnections, loadCloudConnections, probeConnection } from "../lib/connections-account";
 import {
@@ -64,7 +64,7 @@ import {
 } from "../lib/agent-sessions";
 import { pin } from "../lib/file-agents";
 import { fileName } from "../lib/shown-name";
-import { iconTile, monogramTile, switchToggle, agentsError, agentsEmpty, homeLook } from "../components/looks";
+import { iconTile, monogramTile, switchToggle, agentsError, agentsEmpty, homeLook, agentsHint } from "../components/looks";
 
 const agentsOpenLook = "agents-open flex flex-wrap gap-2 items-center mt-3 [&_:is(input,_select)]:min-w-0 [&_:is(input,_select)]:[flex:1_1_160px] [&_:is(input,_select)]:py-1.5 [&_:is(input,_select)]:px-2.5 [&_:is(input,_select)]:border [&_:is(input,_select)]:border-input-line [&_:is(input,_select)]:rounded-sm [&_:is(input,_select)]:bg-transparent [&_:is(input,_select)]:text-inherit [&_:is(input,_select)]:[font-family:inherit] [&_:is(input,_select)]:text-[length:inherit] [&_:is(input,_select)]:[font-weight:inherit] [&_:is(input,_select)]:[font-style:inherit] [&_:is(input,_select)]:leading-[inherit]";
 
@@ -106,7 +106,6 @@ const agentsList = "agents-list list-none mt-0 mx-0 mb-2 p-0 flex flex-col gap-1
 
 const agentsSection = "agents-section mt-6 mx-0 mb-2 text-ui font-book text-muted-foreground";
 
-const agentsHint = "agents-hint mt-1 mx-0 mb-2 text-muted-foreground text-ui";
 
 const agentsPageEmpty = "agents-page-empty flex-1 flex flex-col items-center justify-center gap-3 p-6 text-muted-foreground text-ui leading-ui text-center [animation:home-empty-in_400ms_cubic-bezier(0.215,0.61,0.355,1)_both] motion-reduce:[animation:none]!";
 
@@ -600,6 +599,17 @@ function SessionPage({ id, where }: { id: string; where: Where }) {
     setFileError(undefined);
     void f().then(show, (e: Error) => setFileError(e.message));
   };
+  /** The files ticked beside `lw`, one after the other: what one's host refuses is said, and the others open. */
+  const openBeside = async (v: AgentSessionView, lw: string, beside: Beside[]): Promise<AgentSessionView> => {
+    const failed: string[] = [];
+    for (const { file, role } of beside) {
+      const name = nameOfFile(file);
+      await openInSession(where, id, { app: file.app.did, lw: file.id, name, role, with: lw }).then((next) => (v = next), (e: Error) => failed.push(`${name} isn't open: ${e.message}`));
+    }
+    rememberBeside(lw, beside.map((b) => b.file.id).filter((lw) => v.files.some((f) => f.lw === lw)));
+    if (failed.length) setFileError(failed.join(" "));
+    return v;
+  };
   const navigate = useNavigate();
   const { now: agentbase } = useRead(listHosts);
   const onHost = where ? undefined : placements(agentbase).get(id);
@@ -691,7 +701,7 @@ function SessionPage({ id, where }: { id: string; where: Where }) {
             </div>
           )}
         </div>
-        {!ended && opensFiles && opening === "file" && <OpenFile where={where} logins={s.logins} onCancel={() => setOpening(false)} onOpen={(file) => openWith(() => openInSession(where, id, file))} taken={s.files.map((f) => f.alias)} />}
+        {!ended && opensFiles && opening === "file" && <OpenFile where={where} logins={s.logins} onCancel={() => setOpening(false)} onOpen={(file, beside) => openWith(() => openInSession(where, id, file).then((v) => openBeside(v, file.lw, beside)))} session={s} />}
         {!ended && opening === "connection" && <OpenConnection where={where} onCancel={() => setOpening(false)} onOpen={(connection, alias) => openWith(() => openConnection(where, id, connection, alias))} />}
         {s.files.length === 0 ? (
           <p className={agentsEmpty}>
@@ -706,7 +716,9 @@ function SessionPage({ id, where }: { id: string; where: Where }) {
         ) : (
           <ul className={agentsRows}>
             {s.files.map((f) => (
-              <OpenRow key={f.alias} session={s.id} f={f} app={apps.get(f.app)} ended={ended} everywhere={f.kind === "connection" ? where : undefined} conns={f.kind ? conns : undefined} onRenewed={() => (setConnsRead((n) => n + 1), void act(() => setSwitches(where, id, f.alias, { refresh: true })))} onClose={() => act(() => closeInSession(where, id, f.alias))} onSwitch={(sw) => act(() => setSwitches(where, id, f.alias, sw))} />
+              <OpenRow key={f.alias} session={s.id} f={f} app={apps.get(f.app)} ended={ended} everywhere={f.kind === "connection" ? where : undefined} conns={f.kind ? conns : undefined} onRenewed={() => (setConnsRead((n) => n + 1), void act(() => setSwitches(where, id, f.alias, { refresh: true })))} onClose={() => act(() => closeInSession(where, id, f.alias))} onSwitch={(sw) => act(() => setSwitches(where, id, f.alias, sw))} from={f.with ? s.files.find((x) => x.lw === f.with)?.name : undefined}>
+                {f.lists && !ended && <NotOpenBeside where={where} f={f} session={s} onOpen={(beside) => openWith(() => openBeside(s, f.lw, beside))} />}
+              </OpenRow>
             ))}
           </ul>
         )}
@@ -719,7 +731,7 @@ function SessionPage({ id, where }: { id: string; where: Where }) {
           <label className="agents-setting flex items-center justify-between gap-3 mt-2 mx-0 mb-0 pt-2.5 px-0 pb-0 border-t border-t-line text-body cursor-pointer">
             <span>
               Agents can open files
-              <span className="agents-setting-hint block text-muted-foreground text-ui">Any of yours, read-only unless they ask for more, never beyond your own access.</span>
+              <span className="agents-setting-hint block text-muted-foreground text-ui">Any of yours, read-only unless they ask for more, never beyond your own access.{s.files.some((f) => f.lists) && ` Also those ${s.files.find((f) => f.lists)!.name} lists, without asking you.`}</span>
             </span>
             <input type="checkbox" role="switch" className={switchToggle} checked={s.agentsOpen} onChange={(e) => act(() => setAgentsOpen(where, id, e.target.checked))} />
           </label>
@@ -1102,21 +1114,15 @@ function CopyLine({ label, text, quiet }: { label: string; text: string; quiet?:
   );
 }
 
-/** A host's files by the names Alto shows them by here: the host itself keeps none. Nothing of the cloud's is asked for (no keys). */
-async function namedFilesOn(host: string): Promise<HostFile[]> {
-  const [files, here] = await Promise.all([filesOnHost(host), loadFileTree(liveWorkerHosts().filter((h) => h.id === host), []).catch(() => undefined)]);
-  return files.map((f) => {
-    const known = here?.files.find((x) => x.liveWorker === f.id);
-    return known ? { ...f, title: known.title, app: { ...f.app, name: known.app.name } } : f;
-  });
-}
-const labelOf = (f: HostFile) => (fileName(f.title) ?? f.name) + (f.app.name ? ` (${f.app.name})` : "");
+const nameOfFile = (f: HostFile) => fileName(f.title) ?? f.name;
+const labelOf = (f: HostFile) => nameOfFile(f) + (f.app.name ? ` (${f.app.name})` : "");
 
 /**
  * Opens one of the person's files in the session: the cloud's in a cloud session, a host's own in that host's (`where`),
  * which says who can use it then (`logins`).
  */
-function OpenFile({ where, logins, onOpen, onCancel, taken }: { where: Where; logins?: SessionLogin[]; onOpen: (f: { app: string; lw: string; name: string; alias?: string; role?: string }) => void; onCancel: () => void; taken: string[] }) {
+function OpenFile({ where, logins, onOpen, onCancel, session }: { where: Where; logins?: SessionLogin[]; onOpen: (f: { app: string; lw: string; name: string; alias?: string; role?: string }, beside: Beside[]) => void; onCancel: () => void; session: AgentSessionView }) {
+  const taken = session.files.map((f) => f.alias);
   const [files, setFiles] = useState<HostFile[]>();
   const [unread, setUnread] = useState(false);
   const [pick, setPick] = useState("");
@@ -1128,6 +1134,8 @@ function OpenFile({ where, logins, onOpen, onCancel, taken }: { where: Where; lo
   }, [where]);
   const chosen = files?.find((f) => f.id === pick);
   const name = chosen ? (chosen.title ?? chosen.name) : "";
+  const beside = useBeside(where, chosen && { app: chosen.app.did, lw: chosen.id }, files);
+  const ticks = useTicks(beside, session, 1, true);
   // The alias the session picks when none is typed: the name's, or the next free one (inbox-2), as the cloud picks it.
   const base = aliasFrom(name);
   let suggested = base;
@@ -1137,7 +1145,7 @@ function OpenFile({ where, logins, onOpen, onCancel, taken }: { where: Where; lo
       className={agentsOpenLook}
       onSubmit={(e) => {
         e.preventDefault();
-        if (chosen) onOpen({ app: chosen.app.did, lw: chosen.id, name, ...(alias ? { alias } : {}), ...(role === "viewer" ? { role: "viewer" } : {}) });
+        if (chosen) onOpen({ app: chosen.app.did, lw: chosen.id, name, ...(alias ? { alias } : {}), ...(role === "viewer" ? { role: "viewer" } : ticks.offered ? { role: chosen.role } : {}) }, ticks.chosen);
       }}
     >
       <select aria-label="File" value={pick} onChange={(e) => setPick(e.target.value)} required>
@@ -1154,12 +1162,21 @@ function OpenFile({ where, logins, onOpen, onCancel, taken }: { where: Where; lo
         <option value="viewer">Can view</option>
       </select>
       {alias && taken.includes(alias) && <span className={agentsError}>Taken</span>}
-      <Button type="submit" disabled={!chosen}>
-        Open
+      <Button type="submit" disabled={!chosen || ticks.tooMany}>
+        {ticks.chosen.length ? `Open ${ticks.chosen.length + 1} files` : "Open"}
       </Button>
       <button type="button" className={ghostButton} onClick={onCancel}>
         Cancel
       </button>
+      {beside === "unread" && <p className={`${agentsHint} basis-full`}>{name} didn't say which files belong with it. You can open them later.</p>}
+      {beside && beside !== "unread" && ticks.offered && (
+        <div className="basis-full">
+          <p className="m-0 text-ui">{name} lists these files. The agent gets the ones you tick.</p>
+          <BesideTicks read={beside} where={where} {...ticks} />
+          {ticks.tooMany && <p className={agentsError}>A session holds {MOST_OPEN} files and connections: untick some.</p>}
+          <p className={agentsHint}>Closing {name} closes them too.{!where && session.agentsOpen && " Agents in this session stop opening files by themselves."}</p>
+        </div>
+      )}
       {where && (
         <div className={agentsHint} data-who>
           {logins?.length ? "These sign-ins can use the file here:" : "No sign-in can use this session yet. One you add can use the file here."}
@@ -1177,6 +1194,51 @@ function OpenFile({ where, logins, onOpen, onCancel, taken }: { where: Where; lo
         </div>
       )}
     </form>
+  );
+}
+
+/** Files and connections in one session, as the session itself caps them (workers/cloud/session-core.ts). */
+const MOST_OPEN = 30;
+/** Which of the files listed beside one are ticked: those known in advance, when `ahead`; else what the person ticks. */
+function useTicks(read: ReturnType<typeof useBeside>, session: AgentSessionView, more: number, ahead: boolean) {
+  const [by, setBy] = useState<Record<string, boolean>>({});
+  const open = new Set(session.files.map((f) => f.lw));
+  const files = read && read !== "unread" ? read.files.filter((b) => !open.has(b.file.id)) : [];
+  const chosen = files.filter((b) => by[b.file.id] ?? (ahead && b.known));
+  return {
+    files,
+    offered: !!read && read !== "unread" && (files.length > 0 || read.elsewhere + read.barred > 0),
+    chosen,
+    ticked: new Set(chosen.map((b) => b.file.id)),
+    onTick: (id: string, on: boolean) => setBy((was) => ({ ...was, [id]: on })),
+    tooMany: session.files.length + more + chosen.length > MOST_OPEN,
+  };
+}
+
+/** Files an open one lists that aren't open here: nothing opens by itself, the person ticks each (AgentSession.openFile). */
+function NotOpenBeside({ where, f, session, onOpen }: { where: Where; f: SessionFile; session: AgentSessionView; onOpen: (beside: Beside[]) => void }) {
+  const read = useBeside(where, f, undefined, true);
+  const ticks = useTicks(read, session, 0, false);
+  const [shown, setShown] = useState(false);
+  if (!read || read === "unread" || !ticks.files.length) return null;
+  const n = ticks.files.length;
+  return (
+    <div className="ml-7 mb-2 text-ui">
+      <span>
+        {n === 1 ? "1 file" : `${n} files`} {f.name} lists {n === 1 ? "isn't" : "aren't"} open here.
+      </span>{" "}
+      <button type="button" className={ghostButton} aria-expanded={shown} onClick={() => setShown(!shown)}>
+        {shown ? "Hide" : "Show"}
+      </button>
+      {shown && (
+        <form onSubmit={(e) => (e.preventDefault(), setShown(false), onOpen(ticks.chosen))}>
+          <BesideTicks read={read} where={where} {...ticks} />
+          <Button type="submit" disabled={!ticks.chosen.length || ticks.tooMany}>
+            {ticks.chosen.length > 1 ? `Open ${ticks.chosen.length} files` : "Open"}
+          </Button>
+        </form>
+      )}
+    </div>
   );
 }
 
@@ -1199,7 +1261,7 @@ const hostOf = (u: string) => {
 
 /** An open file or connection: its app, role, who opened it, its tools (switches behind the chevron) and Close. */
 /** `everywhere`: the personal host a connection is on, where its limits are its own, in every session. */
-function OpenRow({ session, f, app, ended, everywhere, conns, onRenewed, onClose, onSwitch }: { session: string; f: SessionFile; app?: AppSummary; ended: boolean; everywhere?: string; conns?: SessionConnection[]; onRenewed: () => void; onClose: () => void; onSwitch: (sw: Switches) => void }) {
+function OpenRow({ session, f, app, ended, everywhere, conns, onRenewed, onClose, onSwitch, from, children }: { session: string; f: SessionFile; app?: AppSummary; ended: boolean; everywhere?: string; conns?: SessionConnection[]; onRenewed: () => void; onClose: () => void; onSwitch: (sw: Switches) => void; from?: string; children?: ReactNode }) {
   const [tools, setTools] = useState(false);
   const conn = conns?.find((c) => c.id === f.connection);
   /** The host's other connections to the same address: each has limits of its own. */
@@ -1233,7 +1295,7 @@ function OpenRow({ session, f, app, ended, everywhere, conns, onRenewed, onClose
           </span>
         ) : (
           <span className={agentsItemMeta}>
-            {f.kind ? hostOf(f.url ?? "") : `opened by ${f.by ?? "you"}`} · {on === f.tools.length ? `${on} tools` : `${on} of ${f.tools.length} tools`}
+            {f.kind ? hostOf(f.url ?? "") : from ? `opened with ${from}` : `opened by ${f.by ?? "you"}`} · {on === f.tools.length ? `${on} tools` : `${on} of ${f.tools.length} tools`}
             {known && (
               <span title={`${f.name} knows this session by an id that ends so.`}>
                 {" · session "}
@@ -1248,6 +1310,7 @@ function OpenRow({ session, f, app, ended, everywhere, conns, onRenewed, onClose
           </button>
         )}
       </div>
+      {children}
       {tools && !ended && (
         <div className="agents-tools flex flex-col gap-1 mt-0 mr-0 mb-2.5 ml-7 text-ui [&_label]:flex [&_label]:items-center [&_label]:gap-1.5 [&_input]:m-0 [&_input]:accent-foreground">
           <p className={agentsEmpty}>

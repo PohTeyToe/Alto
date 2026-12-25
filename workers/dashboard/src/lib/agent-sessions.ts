@@ -2,6 +2,7 @@
 // (host-client.ts, alto_agent_sessions): the person's agent sessions, the files open in each, and the agents connected
 // to each. And their Agentbase hosts (workers/cloud/agentbase.ts): machines that run an agent for a session, whose
 // log comes back here (readTrace).
+import type { BesideFile } from "../../../cloud/agent-sessions";
 import { readRefusal } from "./cloud-refusal";
 import { SIGN_IN_ENDED } from "./live-workers/model";
 import { hostSessionCall } from "./live-workers/saved-hosts";
@@ -24,6 +25,10 @@ export interface SessionFile {
   app: string;
   /** The agent that opened it; none: the person did. */
   by?: string;
+  /** The file it was opened with, by its id: it closes with that one. */
+  with?: string;
+  /** It lists files of its app that belong with it (filesBeside). */
+  lists?: true;
   /** Its app knows the session by an id of its own (workers/cloud/agent-sessions.ts sessionIdIn). */
   own?: true;
   lw: string;
@@ -166,8 +171,17 @@ export const endSession = async (where: Where, id: string) => void (await call(w
 export const restoreSession = async (id: string) => (await call<{ session: AgentSessionView }>(undefined, `/${id}/restore`, { method: "POST", body: {} })).session;
 /** Deletes a session in Trash for good. `trashed`: since when it was there as the person was asked; refused if it was put back since. */
 export const purgeSession = async (id: string, trashed?: number) => void (await call(undefined, `/${id}${trashed === undefined ? "" : `?deleted=${trashed}`}`, { method: "DELETE" }));
+/** The files one of the person's lists beside itself, as it says; none where its host doesn't read that yet. Throws when it didn't answer. */
+export const filesBeside = async (where: Where, f: { app: string; lw: string }): Promise<BesideFile[]> => {
+  try {
+    return (await call<{ files: BesideFile[] }>(where, `/beside?${new URLSearchParams({ app: f.app, lw: f.lw })}`)).files ?? [];
+  } catch (e) {
+    if ((e as { code?: string }).code === "no-answer") throw e;
+    return [];
+  }
+};
 /** Opens a file in the session: under `alias` when the person gave one, else the session picks one free from its name. */
-export const openInSession = async (where: Where, id: string, file: { app: string; lw: string; name: string; alias?: string; role?: string }) =>
+export const openInSession = async (where: Where, id: string, file: { app: string; lw: string; name: string; alias?: string; role?: string; with?: string }) =>
   (await call<{ session: AgentSessionView }>(where, `/${id}/files`, { method: "POST", body: file })).session;
 /** alto.agents.attach (agent-start.ts): the file open in the session, as it is when it is already, and its agent hearing it. */
 export const attachInSession = async (id: string, file: { app: string; lw: string; role: "editor" }) =>
@@ -374,3 +388,5 @@ function watchHosts(changed: () => void): () => void {
     for (const ws of sockets.values()) ws.close();
   };
 }
+
+export type { BesideFile };

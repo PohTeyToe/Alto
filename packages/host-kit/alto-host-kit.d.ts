@@ -1059,6 +1059,8 @@ export declare class SessionCore {
       url?: string;
       by?: string;
       own?: true;
+      with?: string;
+      lists?: true;
       readOnly: boolean;
       viewing?: true;
       off: string[];

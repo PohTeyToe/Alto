@@ -110,6 +110,7 @@ export const pageWait = "page-wait flex-1 min-w-0";
 
 export const activeLook = "active [&:is(.home-tab,_.app-tab)]:bg-selected [.app-host.active_&]:visible";
 
+export const agentsHint = "agents-hint mt-1 mx-0 mb-2 text-muted-foreground text-ui";
 export const agentsError = "agents-error text-danger text-ui";
 
 export const agentsEmpty = "agents-empty mt-1 mx-0 mb-2 text-muted-foreground text-ui [.agents-tools_&]:mt-0 [.agents-tools_&]:mx-0 [.agents-tools_&]:mb-1";
