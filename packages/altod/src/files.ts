@@ -530,14 +530,6 @@ function openFile(o: FilesOptions) {
         outbound: boxOutbound(record.network, o.lookup),
         limits: o.limits,
         onLog: (line) => o.onAppLog?.(id, line),
-      }).catch((e: unknown) => {
-        // Pinboard can throw a filesystem error directly while preparing the box.
-        const error =
-          e instanceof SandboxError
-            ? e
-            : new SandboxError("start-failed", messageOf(e), { cause: e });
-        logEnd(error);
-        throw forCaller(error);
       });
       try {
         if (recovering) await checkBoxPages(boxDb, o.storageBytes, updating);
@@ -647,6 +639,15 @@ function openFile(o: FilesOptions) {
         }
         calls++;
         return current.worker;
+      }).catch((e: unknown) => {
+        if (e instanceof FileError) throw e;
+        // A filesystem error can come from any step before the box runs.
+        const error =
+          e instanceof SandboxError
+            ? e
+            : new SandboxError("start-failed", messageOf(e), { cause: e });
+        logEnd(error);
+        throw forCaller(error);
       });
       try {
         return await run(worker);
@@ -768,24 +769,22 @@ const messageOf = (e: unknown) => (e instanceof Error ? e.message : String(e));
 
 /**
  * A box's error as a caller may hear it: Pinboard's own sentence, or the words of the error the app's constructor or
- * fetch() threw, as the cloud gives them. Pinboard's message goes on with the last lines the box printed, about other
- * calls too, or with the app's error as its stack, which has this computer's paths: those are for altod's log (boxLog).
+ * fetch() threw, as the cloud gives them. Its stack, which has this computer's paths, and the last lines the box printed,
+ * about other calls too, are for altod's log (boxLog).
  */
 function forCaller(e: unknown): unknown {
   if (!(e instanceof SandboxError)) return e;
+  const { code, sentence, thrown, cause } = e;
   // Not the app's doing but this computer's (a folder, Node's own files), told with its paths.
-  if (e.code === "invalid-options" || (e.code === "start-failed" && e.cause)) return new SandboxError(e.code, "altod couldn't start it, and altod's log says why.");
-  const said = e.message
-    // Node starts the error of an import that fails with where it is: the path, the line of code and carets under it.
-    .replace(/^(the box couldn't load \S+: )file:.*\n.*\n\s*\^+\n+/, "$1")
-    // The folder the box's code is in while it runs. Only from a word's start: an app writes these, as long as it likes.
-    .replace(/(?<![^\s'"])[^\s'"]*\/pinboard-sandbox-\w+\//g, "");
-  const words = e.code === "handler-error" ? said.replace(/^the box's fetch handler threw: (?:\w*Error(?: \[\w+\])?: )?/, "").split("\n    at ")[0] : said.split("\n")[0];
-  return new SandboxError(e.code, words!);
+  if (code === "invalid-options" || (code === "start-failed" && cause)) return new SandboxError(code, "altod couldn't start it, and altod's log says why.");
+  if (!thrown) return new SandboxError(code, sentence);
+  if (code === "handler-error") return new SandboxError(code, thrown.message);
+  const { name, message } = thrown;
+  return new SandboxError(code, `${sentence}: ${name ? `${name}: ` : ""}${message.split("\n")[0]}`);
 }
 
 /** A box's error for altod's log: whole, but for the lines the box printed, which are there already (onAppLog). */
-export const boxLog = ({ message }: SandboxError) => (/^the box(?:'s process ended| ran out of heap)/.test(message) ? message.split("\n")[0]! : message);
+export const boxLog = ({ message, sentence, lastLines }: SandboxError) => (lastLines ? sentence : message);
 
 /** A write over the storage quota, which the app let through: it has the platform's code (the cloud's storage-full). */
 const STORAGE_FULL = /^storage-full: (.*)/;
