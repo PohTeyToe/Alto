@@ -21,6 +21,8 @@ allowBuilds:
 # minimumReleaseAgeExclude as name@version.
 minimumReleaseAge: 4320
 minimumReleaseAgeExclude:
+  # tw-shimmer 0.4.16 (Dec 25 UTC), assistant-ui's own: ShimmerText's band shows whole on a word narrower than it. Can go after Dec 28.
+  - "tw-shimmer@0.4.16"
   # @assistant-ui/pinboard 0.21.7 (Dec 24 UTC), assistant-ui's own: closeIdleAtCapacity, which altod's box slots use. Can go after Dec 27.
   - "@assistant-ui/pinboard@0.21.7"
   # @assistant-ui/trajectory 0.1.4 and the cmdfold 0.2.3 and unist-util-statepatch 0.1.1 it needs (Dec 24 UTC),
