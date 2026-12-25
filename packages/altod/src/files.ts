@@ -20,7 +20,6 @@ import { boxOutbound, type Lookup } from "./egress.ts";
 import { BOX_PLATFORM, Blobs, FILE_STORAGE_BYTES, NoMethodError, Schedules, boxModules, boxPlatform, boxedLiveWorker, fileBlobObjects, releaseLess, releaseOf, type BoxedLiveWorker, type Deployed, type ScheduleRuntime } from "./kit.ts";
 import { noRoomToOpen, transaction, type FileRow, type Store } from "./store.ts";
 import { isPlatformHeader, roleCapOf } from "../../../workers/dashboard/src/lib/cloud-headers.ts";
-import { releaseLabel } from "../../../workers/dashboard/src/lib/swbn/release.ts";
 
 /** On an agent's call to a file, from server.ts alone (it drops a caller's own): the agent's name. */
 export const AGENT_HEADER = "x-alto-agent";
@@ -165,7 +164,7 @@ function settleBuild(db: DatabaseSync, store: Store, row: FileRow): DataNote | u
   const left = db.prepare("SELECT build FROM pending_upgrade").get() as { build: string } | undefined;
   // The folders are from before the note, and the row is about the data they replaced. A file that never had one takes the row's word.
   if (!note && !left && row.ranMark)
-    throw new FileError("data-unknown", `This file's data was put back from a copy that doesn't say which build of the app it is from, so it can't open. If the copy is from after the app's last update here, run altod trust-copy ${row.id} (with the --data that altod starts with, if any). If not, altod's README says how to restore it ("Attachment storage and backups").`, 409);
+    throw new FileError("data-unknown", 'This file\'s data was put back from a copy that doesn\'t say which build of the app it is from, so it can\'t open. altod\'s README says how to restore such a copy ("Attachment storage and backups").', 409);
   const ran = left?.build ?? (note && note.mark !== row.ranMark ? note.build : row.ran);
   if (!ran) return undefined;
   if (left || note?.build !== ran) note = noteData(db, store, ran);
@@ -175,35 +174,6 @@ function settleBuild(db: DatabaseSync, store: Store, row: FileRow): DataNote | u
     row.ranMark = note.mark;
   }
   return note;
-}
-
-/**
- * For a file refused as data-unknown: the owner's word (`sure`, asked with the release) that the copy put back is from after
- * the last update altod ran on it, so the data gets the note of the file's row. False when the owner isn't sure; throws for
- * a file that isn't refused so.
- */
-export async function trustCopy(store: Store, dataDir: string, id: string, sure: (release: string) => Promise<boolean>): Promise<boolean> {
-  const row = store.file(id);
-  if (!row) throw new Error(`there is no file ${id} on this host.`);
-  const path = join(hostDir(dataDir, id), HOST_DATABASE);
-  const readme = `altod's README says how to restore it ("Attachment storage and backups"). Nothing was changed.`;
-  if (!row.ran) throw new Error(`${id} never ran on this host, so altod can't tell which build of its app its data is from. If you put a copy's folders back for it, ${readme}`);
-  if (!dataAt(path)) throw new Error(`expected a nonempty regular file at ${path}. Put the copy's folders back first.`);
-  const release = releaseLabel(releaseOf(store.build(row.ran)?.record ?? { version: "unknown" }));
-  const db = openHostDb(path);
-  try {
-    db.exec(NOTE_TABLES);
-    const noted = () => db.prepare("SELECT 1 FROM data_note UNION ALL SELECT 1 FROM pending_upgrade").get() !== undefined;
-    if (noted()) throw new Error(`altod knows which build of its app ${id}'s data is from. Nothing was changed.`);
-    if (!row.ranMark)
-      throw new Error(`altod can't tell yet which build of its app ${id}'s data is from. Its next start takes the data for version ${release}'s, which altod last updated the file to. If you put back a copy from before that update, don't start altod on it: ${readme}`);
-    if (!(await sure(release))) return false;
-    // Another altod's write may have come meanwhile.
-    if (!noted()) store.setRan(id, row.ran, noteData(db, store, row.ran).mark);
-    return true;
-  } finally {
-    db.close();
-  }
 }
 
 /**

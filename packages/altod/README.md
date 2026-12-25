@@ -244,13 +244,9 @@ note its updates in them.
 A copy made by an altod from before December 25, 2026 doesn't say which build it is from. After you update such an
 altod, start the new one once, with the files' data in place, before you put folders from an older copy back. Until
 then, and for a file that never ran, altod can't tell that they are older, and the app's newer code runs on data it
-never updated. After it, a file with such folders doesn't open (`data-unknown`, 409):
-
-- If the copy was made after the app's last update here, run `altod trust-copy <file>`, with the file's id from altod's log
-  and the same `--data` as `altod start`. It says which version that update was to, and asks. If the copy is older after all, that update never runs on it, and
-  the app can damage the data or fail.
-- If it is older, or you don't know, restore the whole data folder of that copy instead. To bring back only the one file,
-  start altod on that whole folder once, stop it, and take the file's folders from there.
+never updated. After it, a file with such folders doesn't open (`data-unknown`, 409): restore the whole data folder of
+that copy instead. To bring back only the one file, start altod on that whole folder once, stop it, and take the file's
+folders from there.
 
 When restoring an older backup, a complete attachment can be read even if another attachment is missing parts.
 Restore the missing parts to their original folder and restart altod. The next attachment read migrates the recovered bytes.

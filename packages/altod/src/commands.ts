@@ -9,7 +9,7 @@ export const ALTOD = `node ${quoted(fileURLToPath(new URL("cli.ts", import.meta.
 
 /** A command to paste in any folder. `data` is the folder it was given, or "<copy>", which the reader fills in. */
 export function altodCommand(
-  command: "init" | 'init --name "Your Name"' | "start" | "passwd" | "devices" | "revoke <device>" | "trust-copy <file>",
+  command: "init" | 'init --name "Your Name"' | "start" | "passwd" | "devices" | "revoke <device>",
   data?: string,
 ): string {
   const base = `${ALTOD} ${command}`;
