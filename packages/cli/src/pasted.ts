@@ -1,15 +1,20 @@
-// A copy of assistant-ui/board packages/cli/src/pasted.ts at 87f5b1d1c89f213ad21b3de0f7935c9803e3c61c: change it there, then pnpm -C packages/cli sync:board.
+// A copy of assistant-ui/board packages/cli/src/pasted.ts at 3d33a9d835d400d0a8d65c2d5cb5c1b8b3434b74: change it there, then pnpm -C packages/cli sync:board.
 /**
  * The pasted parts of a person's message as an agent reads them: each between PASTED_OPEN and PASTED_CLOSE, what they
  * typed outside. The page keeps the parts as runs of the text (`pasted`, as it keeps dictated ones: board-ui's
  * shared/transcribed.ts); this is their one written form, in the protocol's `text` and in what the person's device signs
- * (signing.ts), so the marks are signed with the words and an agent on any CLI, or over MCP, reads them.
+ * (signing.ts), so the marks are signed with the words and an agent on any CLI, or over MCP, reads them. That marked
+ * text is the one a person's words are passed on as, everywhere: only where people read them do the page
+ * (apps/board/src/ui/adapter/words.ts) and a notice (engine.ts) take the marks out, so a place that forgets shows a tag, and never
+ * hands an agent pasted words as the person's own. Text is cut with clipPasted (or clip, clipLine: they use it).
  *
  * In a marked text every other `<pasted>` or `</pasted>` has its `<` written `&lt;`, so what was pasted can neither end
  * its mark nor open another: in any case, with spaces in it, or with characters nobody sees (a zero-width space). A text
  * with nothing pasted is left exactly as it is.
  *
- * Pure, with no imports: the page, the board and this CLI all use it, and must write the same bytes.
+ * Pure, with no imports: the page, the board and the CLI all use it, and must write the same bytes. The one file is
+ * packages/board-engine/src/nomos/packages/domain/src/pasted.ts; packages/cli/src/pasted.ts is it again, for
+ * the CLI, which stands alone: board-engine's build writes that one (scripts/build.mjs). Change the engine's.
  */
 export const PASTED_OPEN = "<pasted>";
 export const PASTED_CLOSE = "</pasted>";
@@ -80,9 +85,26 @@ export const plainPasted = (marked: string): string => {
   return words === marked ? marked : unescaped(words);
 };
 
-/** A marked text cut to `max` characters and "…": never inside a tag, and a mark the cut leaves open is closed after it. */
+/**
+ * A marked text cut to at most `max` characters, "…" at its end: never inside a tag, and a mark the cut leaves open is
+ * closed after it (within `max` too: what checks a length counts the marks).
+ */
 export function clipPasted(marked: string, max: number): string {
   if (marked.length <= max) return marked;
-  const cut = marked.slice(0, max - 1).replace(marked.includes(PASTED_OPEN) ? /<\/?[a-z]{0,6}$/ : /$/, "");
-  return `${cut}…${cut.lastIndexOf(PASTED_OPEN) > cut.lastIndexOf(PASTED_CLOSE) ? PASTED_CLOSE : ""}`;
+  const at = (n: number) => {
+    const cut = marked.slice(0, Math.max(0, n));
+    return marked.includes(PASTED_OPEN) ? cut.replace(/<\/?[a-z]{0,6}$/, "").trimEnd() : cut.trimEnd();
+  };
+  const whole = closed(at(max - 1));
+  return whole.length <= max ? whole : closed(at(max - 1 - PASTED_CLOSE.length));
 }
+/** A cut text with its "…", its last mark closed when the cut left it open. */
+export const closed = (cut: string): string => `${cut}…${cut.lastIndexOf(PASTED_OPEN) > cut.lastIndexOf(PASTED_CLOSE) ? PASTED_CLOSE : ""}`;
+
+/**
+ * A text cut at 4,000 characters with no care for its marks, its last one left open: closed. So the board cuts the note
+ * of an answer (task-ops.ts decided: installed CLIs check it word for word; a message of it loses the spaces at its
+ * end), and a description in a list, with "…" after it. Any other text is as it stands: a person may have typed such a tag.
+ */
+export const mended = (text: string): string =>
+  ((text.length >= 3990 && text.length <= 4000) || (text.length > 4000 && text.endsWith("…"))) && text.lastIndexOf(PASTED_OPEN) > text.lastIndexOf(PASTED_CLOSE) ? closed(text.replace(/(?:<\/?[a-z]{0,6}|…)$/, "").trimEnd()) : text;
