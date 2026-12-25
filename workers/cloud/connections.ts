@@ -32,8 +32,9 @@ export class Refusal extends Error {
   constructor(
     readonly code: RefusalCode,
     message: string,
+    options?: ErrorOptions,
   ) {
-    super(message);
+    super(message, options);
   }
 }
 
@@ -392,7 +393,10 @@ export interface CheckedRequest {
 /** The two sealed rows the account keeps for a provider: the sign-in, and the sign-ins under way. */
 export interface SessionStore {
   get(name: "token" | "states"): Promise<string | undefined>;
-  put(name: "token" | "states", plain: string): Promise<void>;
+  /** What is kept now, by a mark of its own that each put() changes; undefined when nothing is. */
+  row(name: "token" | "states"): string | undefined;
+  /** Keeps it; with `over`, only in that row's place (row()). */
+  put(name: "token" | "states", plain: string, over?: string): Promise<void>;
   delete(name: "token" | "states"): void;
 }
 
@@ -407,8 +411,12 @@ export interface ProviderSession {
   finish(query: URLSearchParams): Promise<Who>;
   /** One checked request, sent as the person. Throws "reconnect" when the provider no longer takes the sign-in. */
   send(request: CheckedRequest): Promise<Response>;
-  /** Asks the provider to end the sign-in. Best effort: answers why it failed, for the log and never with a token, where that is known (GitHub; @atcute's revoke() doesn't say). */
-  end(): Promise<string | undefined>;
+  /**
+   * Asks the provider to end the sign-in, until `signal` ends the wait. Reads what is kept before its first await: the
+   * account forgets it right after the call. Best effort: answers why the provider
+   * didn't confirm it, for the log and never with a token, or undefined when it did (or nothing was kept).
+   */
+  end(signal: AbortSignal): Promise<string | undefined>;
 }
 
 /**

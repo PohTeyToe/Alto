@@ -47,6 +47,9 @@ import { checkEgress } from "./egress";
 import { PROVIDERS, providerOf } from "./providers";
 import type { ConnectionsInfo } from "../dashboard/src/lib/swbn/manifest";
 
+/** How long a provider gets to end a sign-in the person disconnects. */
+const END_MS = 10_000;
+
 interface ConnectionsEnv {
   ALTO_AI_KEYS_SECRET?: string;
   APPOS_AI_KEYS_SECRET?: string;
@@ -125,7 +128,11 @@ export class ConnectionsAccount extends DurableObject<ConnectionsEnv> {
         if (typeof sealed?.iv !== "string" || typeof sealed.ct !== "string" || !this.#kv.get<string>("user")) return undefined;
         return this.#open(bound(name), sealed);
       },
-      put: async (name, plain) => this.#kv.put(this.#key(p.id, name), await this.#seal(bound(name), plain)),
+      row: (name) => this.#kv.get<Sealed>(this.#key(p.id, name))?.iv,
+      put: async (name, plain, over) => {
+        const sealed = await this.#seal(bound(name), plain);
+        if (over === undefined || store.row(name) === over) this.#kv.put(this.#key(p.id, name), sealed);
+      },
       delete: (name) => void this.#kv.delete(this.#key(p.id, name)),
     };
     s = p.session(store, this.env, async (input, init) => {
@@ -220,10 +227,13 @@ export class ConnectionsAccount extends DurableObject<ConnectionsEnv> {
   async disconnect(provider: string): Promise<string | undefined> {
     const p = providerOf(provider);
     if (!p) return undefined;
+    const signal = AbortSignal.timeout(END_MS);
+    const late = new Promise<string>((ok) => signal.addEventListener("abort", () => ok(`no answer in ${END_MS / 1000} s`)));
     // The error's name only: its message may quote the kept token.
-    const failed = await this.#session(p)?.end().catch((e) => (e instanceof Error ? e.name : "unknown"));
+    const ended = this.#session(p)?.end(signal).catch((e) => (e instanceof Error ? e.name : "unknown"));
+    // Forgotten before the provider answers, so no call goes out with it and a new sign-in stays: end() has read it.
     this.#forget(p);
-    return failed;
+    return Promise.race([ended, late]);
   }
 
   /**

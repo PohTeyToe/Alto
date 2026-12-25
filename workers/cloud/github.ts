@@ -220,7 +220,7 @@ function tokensOf(body: unknown): Tokens {
   const b = body as { access_token?: unknown; expires_in?: unknown; refresh_token?: unknown; refresh_token_expires_in?: unknown; error?: unknown; error_description?: unknown } | null;
   if (!b || typeof b.access_token !== "string" || !b.access_token) {
     const why = typeof b?.error_description === "string" ? b.error_description : typeof b?.error === "string" ? b.error : "no token";
-    throw refusal(b?.error === "bad_verification_code" || b?.error === "bad_refresh_token" ? "reconnect" : "unavailable", `GitHub refused the sign-in: ${why}.`);
+    throw new Refusal(b?.error === "bad_verification_code" || b?.error === "bad_refresh_token" ? "reconnect" : "unavailable", `GitHub refused the sign-in: ${why}.`, { cause: b?.error });
   }
   return {
     access: b.access_token,
@@ -250,8 +250,12 @@ const exchangeCode = (app: OAuthApp, code: string, redirectUri: string) => token
 /** New tokens for ones near their end (GitHub rotates the refresh token too). */
 const refreshTokens = (app: OAuthApp, refresh: string) => tokenCall(app, { grant_type: "refresh_token", refresh_token: refresh });
 
-/** Ends the user's authorization of Alto's App at GitHub: every token it gave Alto stops working. Best effort: answers why it failed, if it did. */
-async function revokeGrant(app: OAuthApp, access: string): Promise<string | undefined> {
+/**
+ * Ends the user's authorization of Alto's App at GitHub: every token it gave Alto stops working, the refresh token too.
+ * GitHub finds the authorization by `access`, which must still be valid: 404 means it wasn't, and the authorization may
+ * stand. Best effort: answers why it failed, if it did.
+ */
+async function revokeGrant(app: OAuthApp, access: string, signal: AbortSignal): Promise<string | undefined> {
   const res = await fetch(`${GITHUB_API}/applications/${encodeURIComponent(app.clientId)}/grant`, {
     method: "DELETE",
     headers: {
@@ -261,11 +265,11 @@ async function revokeGrant(app: OAuthApp, access: string): Promise<string | unde
       "user-agent": "Alto",
     },
     body: JSON.stringify({ access_token: access }),
+    signal,
   }).catch(() => undefined);
   if (!res) return "unreachable";
   await res.body?.cancel().catch(() => {});
-  // 404: GitHub no longer knows the token.
-  return res.status === 204 || res.status === 404 ? undefined : `status ${res.status}`;
+  return res.status === 204 ? undefined : `status ${res.status}`;
 }
 
 /** Who the token signs in as: their login, id and avatar (never an email). */
@@ -298,19 +302,22 @@ function githubSession(store: SessionStore, env: ProviderEnv): ProviderSession |
     return Object.fromEntries(Object.entries(all).filter(([, s]) => now - s.at < CONNECT_TTL_MS));
   };
   let refreshing: Promise<Tokens> | undefined;
-  /** A token to call with now, refreshed first when it is near its end. */
-  const access = async () => {
-    const t = JSON.parse((await store.get("token")) ?? "null") as Tokens | null;
-    if (!t) throw refuse("not-connected");
-    if (!needsRefresh(t)) return t.access;
+  /** `t`, renewed. Kept only over the row it was read from (`row`): not once the person disconnected or signed in anew. */
+  const renewed = (t: Tokens, row: string | undefined): Promise<Tokens> => {
     if (!t.refresh || (t.refreshExpiresAt !== undefined && t.refreshExpiresAt < Date.now())) throw refuse("reconnect");
-    refreshing ??= refreshTokens(app, t.refresh)
+    return (refreshing ??= refreshTokens(app, t.refresh)
       .then(async (next) => {
-        await store.put("token", JSON.stringify(next));
+        await store.put("token", JSON.stringify(next), row);
         return next;
       })
-      .finally(() => (refreshing = undefined));
-    return (await refreshing).access;
+      .finally(() => (refreshing = undefined)));
+  };
+  /** A token to call with now, refreshed first when it is near its end. */
+  const access = async () => {
+    const row = store.row("token");
+    const t = JSON.parse((await store.get("token")) ?? "null") as Tokens | null;
+    if (!t) throw refuse("not-connected");
+    return needsRefresh(t) ? (await renewed(t, row)).access : t.access;
   };
   return {
     async start(redirectUri) {
@@ -346,9 +353,21 @@ function githubSession(store: SessionStore, env: ProviderEnv): ProviderSession |
       }
       return res;
     },
-    async end() {
-      const t = JSON.parse((await store.get("token").catch(() => undefined)) ?? "null") as Tokens | null;
-      return t ? revokeGrant(app, t.access) : undefined;
+    async end(signal) {
+      const row = store.row("token");
+      const t = JSON.parse((await store.get("token")) ?? "null") as Tokens | null;
+      if (!t) return undefined;
+      let token = t.access;
+      try {
+        if (needsRefresh(t)) token = (await renewed(t, row)).access;
+      } catch (e) {
+        if (!(e instanceof Refusal)) throw e;
+        // GitHub's own code for it (bad_refresh_token, incorrect_client_credentials) says more than Alto's.
+        return `refresh: ${typeof e.cause === "string" && /^[a-z_]{1,60}$/.test(e.cause) ? e.cause : e.code}`;
+      }
+      // Signed in again meanwhile: ending the authorization would end that too.
+      if (store.row("token") !== undefined) return "signed in again";
+      return revokeGrant(app, token, signal);
     },
   };
 }

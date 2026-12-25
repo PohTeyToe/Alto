@@ -87,17 +87,21 @@ function session(store: SessionStore, f: typeof fetch): ProviderSession {
   /** The client of one shell origin: each origin is its own client_id, since a client's redirect is on its own origin. */
   const client = (origin: string) => {
     let c = clients.get(origin);
-    if (c) return c;
-    c = new OAuthClient({
+    if (!c) clients.set(origin, (c = newClient(origin, f)));
+    return c;
+  };
+  /** `ending`: a sign-in taken out of the row, for the client that ends it. */
+  const newClient = (origin: string, via: typeof fetch, ending?: StoredSession) =>
+    new OAuthClient({
       metadata: atprotoClientMetadata(origin),
       actorResolver: actors,
-      fetch: f,
+      fetch: via,
       stores: {
         // One sign-in per person: the row is it, whatever id (the DID) the library names it by.
         sessions: {
-          get: async () => (await kept())?.session,
+          get: async () => ending ?? (await kept())?.session,
           set: async (_id, s) => store.put("token", JSON.stringify({ origin, session: s } satisfies Kept)),
-          delete: () => store.delete("token"),
+          delete: () => (ending ? (ending = undefined) : store.delete("token")),
           clear() {},
         },
         states: {
@@ -114,9 +118,6 @@ function session(store: SessionStore, f: typeof fetch): ProviderSession {
         },
       },
     });
-    clients.set(origin, c);
-    return c;
-  };
   return {
     async start(redirectUri, account) {
       const origin = new URL(redirectUri).origin;
@@ -172,11 +173,22 @@ function session(store: SessionStore, f: typeof fetch): ProviderSession {
       }
       return res;
     },
-    async end() {
+    async end(signal) {
       const k = await kept();
-      // revoke() says nothing of a server that refused or couldn't be reached.
-      if (k) await client(k.origin).revoke(k.session.tokenSet.sub);
-      return undefined;
+      if (!k) return undefined;
+      // revoke() keeps every failure to itself, so a client of its own watches the one POST it makes (sent again when
+      // the server wants another DPoP nonce): none is made to a server that names no revocation endpoint.
+      let failed: string | undefined = "not asked";
+      const watched: typeof fetch = async (input, init) => {
+        const req = new Request(input, init);
+        if (req.method !== "POST") return f(req);
+        failed = "unreachable";
+        const res = await f(req);
+        failed = res.ok ? undefined : `status ${res.status}`;
+        return res;
+      };
+      await newClient(k.origin, watched, k.session).revoke(k.session.tokenSet.sub, { signal });
+      return failed;
     },
   };
 }
