@@ -19,7 +19,7 @@ import { dropCloudTreeCache, isUnread, ownCloudTree, UNREAD_WORDS, useAccount, W
 import { COMING_SOON, useMacApp } from "../lib/mac-app";
 import { THIS_MAC_PATH, altoDesktop } from "../lib/alto-desktop";
 import { CLOUD, SIGN_IN_ENDED, parseLiveWorkerId, purgeAt } from "../lib/live-workers/model";
-import { OTHER_ACCOUNT, closeFile, inPlace, openBeside, otherNow, useOther, whyNot, type Placed } from "../lib/session-pair";
+import { OTHER_ACCOUNT, closeFile, endBoth, inPlace, noAnswer, openBeside, openedWith, otherNow, useOther, whyNot, type Placed } from "../lib/session-pair";
 import { signIn } from "../lib/sign-in";
 import { type HostFile } from "../lib/live-workers/hosts";
 import type { HostLogin } from "../lib/live-workers/host-client";
@@ -52,7 +52,6 @@ import {
   type SessionCall,
   type SessionFile,
   disconnectAgent,
-  endSession,
   purgeSession,
   restoreSession,
   getSession,
@@ -641,11 +640,11 @@ function SessionPage({ id, where }: { id: string; where: Where }) {
     return getSession(where, id);
   };
   /** The session on another of the person's servers that goes with this one, whose files are in the same list. */
-  const { other, mine, error: otherError, again } = useOther(s && { where, session: s });
-  const close = (at: Placed, alias: string) => {
+  const { other, mine, whole, error: otherError, again } = useOther(s && { where, session: s });
+  const close = (at: Placed, file: SessionFile) => {
     setFileError(undefined);
     return act(async () => {
-      const done = await closeFile(at.where, at.session.id, alias, at.as);
+      const done = await closeFile(at.where, at.session.id, file, at.as);
       if (done.left.length) setFileError(done.left.join(" "));
       again();
       return at.where === where ? done.session : getSession(where, id);
@@ -725,14 +724,12 @@ function SessionPage({ id, where }: { id: string; where: Where }) {
       const there = await otherNow({ where, session: s });
       const both =
         there instanceof Error
-          ? `Its part ${inPlace(s.pair!.host)} goes on, with what is open there: ${whyNot(there)} `
+          ? `Its part ${inPlace(s.pair!.host)} would go on, with what is open there: ${noAnswer(there)} To end both, end this one once it can be reached. `
           : there
             ? `Its part ${inPlace(there.where)} ends too${where || there.where === undefined ? "" : " and can't be put back"}. `
             : "";
       if (!confirm(`End "${s.name}"? ${stops} ${both}${then}`)) return;
-      // The other one first: this page, which shows both, stays until it is done.
-      if (there && !(there instanceof Error)) await endSession(there.where, there.session.id, there.as);
-      await endSession(where, id);
+      await endBoth({ where, session: s }, there instanceof Error ? null : there);
       dropCloudTreeCache();
       navigate("/agents");
     });
@@ -741,6 +738,8 @@ function SessionPage({ id, where }: { id: string; where: Where }) {
   const purge = () => {
     if (confirm(`Delete "${s.name}" forever? Its transcript and its log are deleted for good. This can't be undone.`)) void act(async () => (await purgeSession(id, s.trashed), dropCloudTreeCache(), navigate("/agents")));
   };
+  /** What is open in this session and the one that goes with it. */
+  const inBoth = [...(mine ?? s).files, ...(other?.session.files ?? [])];
   const filesBlock = (
       <section className={agentsBlock} aria-labelledby="files">
         <div className="agents-block-head flex items-center justify-between gap-2 [&.agents-block-head]:[&_h2]:m-0">
@@ -773,12 +772,12 @@ function SessionPage({ id, where }: { id: string; where: Where }) {
         ) : (
           <ul className={agentsRows}>
             {(mine ?? s).files.map((f) => (
-              <OpenRow key={f.alias} session={s.id} f={f} app={apps.get(f.app)} ended={ended} everywhere={f.kind === "connection" ? where : undefined} conns={f.kind ? conns : undefined} onRenewed={() => (setConnsRead((n) => n + 1), void act(() => setSwitches(where, id, f.alias, { refresh: true })))} onClose={() => close({ where, session: mine ?? s }, f.alias)} onSwitch={(sw) => act(() => setSwitches(where, id, f.alias, sw))} from={openedWith(f, mine ?? s, other)} place={other ? inPlace(where) : undefined}>
+              <OpenRow key={f.alias} session={s.id} f={f} app={apps.get(f.app)} ended={ended} everywhere={f.kind === "connection" ? where : undefined} conns={f.kind ? conns : undefined} onRenewed={() => (setConnsRead((n) => n + 1), void act(() => setSwitches(where, id, f.alias, { refresh: true })))} onClose={() => close({ where, session: mine ?? s }, f)} onSwitch={(sw) => act(() => setSwitches(where, id, f.alias, sw))} from={openedWith(f, inBoth, whole && !ended)} place={other ? inPlace(where) : undefined}>
                 {f.lists && !ended && <NotOpenBeside where={where} f={f} session={s} other={other} onOpen={(beside, offered, joins) => openWith(() => openTicked(s, f.lw, beside, offered, joins))} />}
               </OpenRow>
             ))}
             {other?.session.files.map((f) => (
-              <OpenRow key={`${other.session.id} ${f.alias}`} session={other.session.id} f={f} app={apps.get(f.app)} ended={ended} everywhere={f.kind === "connection" ? other.where : undefined} onRenewed={again} onClose={() => close(other, f.alias)} onSwitch={(sw) => act(async () => (await setSwitches(other.where, other.session.id, f.alias, sw, other.as), again()))} from={openedWith(f, mine ?? s, other)} place={inPlace(other.where)} />
+              <OpenRow key={`${other.session.id} ${f.alias}`} session={other.session.id} f={f} app={apps.get(f.app)} ended={ended} everywhere={f.kind === "connection" ? other.where : undefined} onRenewed={again} onClose={() => close(other, f)} onSwitch={(sw) => act(async () => (await setSwitches(other.where, other.session.id, f.alias, sw, other.as), again()))} from={openedWith(f, inBoth, whole && !ended)} place={inPlace(other.where)} />
             ))}
           </ul>
         )}
@@ -1278,8 +1277,6 @@ function OpenFile({ where, logins, onOpen, onCancel, session, other, shut }: { w
   );
 }
 
-/** The name of the file `f` was opened with, in this session or the one that goes with it. */
-const openedWith = (f: SessionFile, s: AgentSessionView, other: Placed | null | undefined) => (f.with ? [...s.files, ...(other?.session.files ?? [])].find((x) => x.lw === f.with)?.name : undefined);
 const sessionPath = (p: Placed) => `/agents/${p.session.id}${p.where ? `?on=${encodeURIComponent(p.where)}` : ""}`;
 
 /** Which of the files listed beside `root` are ticked: those opened with it before, and what the person ticks. None in advance without `root`: they joined later. */
@@ -1387,7 +1384,7 @@ function OpenRow({ session, f, app, ended, everywhere, conns, onRenewed, onClose
           </span>
         ) : (
           <span className={agentsItemMeta}>
-            {f.kind ? hostOf(f.url ?? "") : from ? `opened with ${from}` : `opened by ${f.by ?? "you"}`}{place && !signedOut ? ` · ${place}` : ""} · {on === f.tools.length ? `${on} tools` : `${on} of ${f.tools.length} tools`}
+            {f.kind ? hostOf(f.url ?? "") : from ?? `opened by ${f.by ?? "you"}`}{place && !signedOut ? ` · ${place}` : ""} · {on === f.tools.length ? `${on} tools` : `${on} of ${f.tools.length} tools`}
           </span>
         )}
         {!ended && (

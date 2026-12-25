@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 import { closeInSession, endSession, getSession, listSessions, openInSession, purgeSession, setPair, startSession, type AgentSessionView, type SessionFile } from "./agent-sessions";
 import { PAIR_MARK, closesWith } from "../../../cloud/agent-sessions";
 import { loadAccount } from "./cloud";
-import { CLOUD, parseLiveWorkerId } from "./live-workers/model";
+import { CLOUD, SIGN_IN_ENDED, parseLiveWorkerId } from "./live-workers/model";
 import { sessionHosts } from "./live-workers/saved-hosts";
 
 /**
@@ -25,6 +25,13 @@ const whereOf = (place: string) => (place === CLOUD ? undefined : place);
 export const inPlace = (place: string | undefined) => (place === undefined || place === CLOUD ? "in Alto's cloud" : `on ${place}`);
 /** Why a call to a server failed, in a sentence: its own words, or that it gave none. */
 export const whyNot = (e: Error & { code?: string }) => (e.code ? e.message : "it didn't answer. Try again.");
+/** The same of a server that keeps something open: asking again right now is no use there. Never that server's own words, which could say anything in Alto's name. */
+export const noAnswer = (e: Error & { code?: string }) => {
+  if (e instanceof PairError) return e.message;
+  if (e.code === SIGN_IN_ENDED) return "you're signed out of it.";
+  // What Alto calls a server that is down, or that it hasn't reached since the page was opened (readRefusal, hostSessionCall).
+  return !e.code || e.code === "try-again" || e.code === "not-connected" ? "it didn't answer." : "it refused.";
+};
 /** What the cloud's session of a pair is called: the other one's name is private to its server. */
 const NEUTRAL_NAME = "With a session on another server";
 
@@ -73,7 +80,8 @@ export async function otherOf(of: Placed): Promise<Placed | null> {
     if (e.code === "no-session" || e.code === "not-found") return null;
     throw e;
   });
-  const other: Placed | null = session && { where, session, ...(as !== undefined && { as }) };
+  // A server says only what is open of its own: a file it lists by another's id could have that one closed.
+  const other: Placed | null = session && { where, session: { ...session, files: session.files.filter((f) => f.kind || parseLiveWorkerId(f.lw)?.host === pair.host) }, ...(as !== undefined && { as }) };
   return other && goTogether(of, other) ? seenFrom(other, of.session) : null;
 }
 /** `p` with what its files were opened with in the session that goes with it, as that one lists them now. */
@@ -172,34 +180,63 @@ export const otherNow = (of: Placed): Promise<Placed | null | (Error & { code?: 
   of.session.pair && of.session.ended === undefined ? Promise.race([otherOf(of), new Promise<never>((_, late) => setTimeout(() => late(new Error("No answer.")), 10_000))]).catch((e: Error) => e) : Promise.resolve(null);
 
 /**
- * Closes file `alias` of session `id` and every one that closes with it (closesWith), on either server: neither reaches
- * the other's. The one way to close a file: closeInSession alone closes on its own server and says nothing of the other.
- * `left`: what is, or may be, still open there, in sentences for the person.
+ * Closes a file of session `id` and every one that closes with it (closesWith), on either server: neither reaches the
+ * other's. The one way to close a file: closeInSession alone closes on its own server and says nothing of the other.
+ * `file`: as the caller last saw it. It goes by its id (`lw`, a connection's `connection`): its alias may be another's by now.
+ * `left`: what is, or may be, still open on the other server, for the person: a caller shows it on the page that lists
+ * those files, or tells them where that is (tellLeft). Whatever else closed the first file (a CLI, an agent, a session
+ * that ended), that page lists what it left there as such (openedWith).
  */
-export async function closeFile(where: string | undefined, id: string, alias: string, as?: string): Promise<{ session: AgentSessionView; left: string[] }> {
-  const read: Placed = { where, session: await getSession(where, id, as), ...(as !== undefined && { as }) };
-  const other = await otherNow(read);
+export async function closeFile(where: string | undefined, id: string, file: Pick<SessionFile, "lw" | "kind" | "connection">, as?: string): Promise<{ session: AgentSessionView; left: string[] }> {
+  const now = async (): Promise<Placed> => ({ where, session: await getSession(where, id, as), ...(as !== undefined && { as }) });
+  const other = await otherNow(await now());
+  // Read again: the other server may have taken seconds, and a name be another file's since.
+  const read = await now();
   const at = other && !(other instanceof Error) ? await seenFrom(read, other.session) : read;
-  const f = at.session.files.find((x) => x.alias === alias);
+  const f = at.session.files.find((x) => (file.kind ? x.kind && x.connection === file.connection : !x.kind && x.lw === file.lw));
+  // Closed already, by whatever else.
+  if (!f) return { session: read.session, left: [] };
   const left: string[] = [];
   const shut = async (p: Placed, o: SessionFile) => {
-    await closeInSession(p.where, p.session.id, o.alias, p.as).catch((e: Error & { code?: string }) => e.code !== "not-open" && left.push(`${o.name} is still open ${inPlace(p.where)}: ${whyNot(e)}`));
+    await closeInSession(p.where, p.session.id, o.alias, p.as).catch((e: Error & { code?: string }) => e.code !== "not-open" && left.push(`${o.name} is still open ${inPlace(p.where)}: ${noAnswer(e)}`));
   };
-  if (f && other instanceof Error) {
+  if (other instanceof Error) {
     const names = closesWith(f, at.session.files).filter((x) => !x.kind).map((x) => x.name);
-    if (names.length) left.push(`What was opened with ${names.join(" or ")} ${inPlace(at.session.pair?.host)} is still open: ${whyNot(other)}`);
-  } else if (f && other && !(other instanceof Error)) {
+    if (names.length) left.push(`Files opened with ${names.join(" or ")} may still be open ${inPlace(at.session.pair?.host)}: ${noAnswer(other)}`);
+  } else if (other) {
     // Each server closes what was opened with a file there; what was opened with one across is this shell's to close.
     for (const o of closesWith(f, [...at.session.files, ...other.session.files])) if (o !== f) await shut(other.session.files.includes(o) ? other : at, o);
   }
-  return { session: await closeInSession(where, id, alias, as), left };
+  return { session: await closeInSession(where, id, f.alias, as), left };
+}
+/** Tells the person what closeFile left, away from the page that lists it. */
+export const tellLeft = (left: string[]) => void (left.length && window.alert(`${left.join(" ")} Once it can be reached, close them on the session's page in Agents.`));
+
+/** Ends a session and the one that goes with it, `there` (otherNow); the other first, so the page that shows both stays until it is done. */
+export async function endBoth(of: Placed, there: Placed | null): Promise<void> {
+  const part = there && (await endSession(there.where, there.session.id, there.as).then(() => undefined, (e: Error & { code?: string }) => (e.code === "no-session" ? undefined : e)));
+  if (part) throw new Error(`Nothing was ended. Its part ${inPlace(there!.where)} can't be: ${noAnswer(part)}`);
+  await endSession(of.where, of.session.id).catch((e: Error & { code?: string }) => {
+    throw there ? new Error(`Its part ${inPlace(there.where)} ended, but this one didn't: ${noAnswer(e)} End it again.`) : e;
+  });
+}
+
+/**
+ * What `f`, open in one of a pair, was opened with, in the words of its row; undefined: with nothing. `files`: all that
+ * is open in both; `whole`: both were read. A first file closed by anything but this shell leaves the ones across open.
+ */
+export function openedWith(f: SessionFile, files: readonly SessionFile[], whole: boolean): string | undefined {
+  if (!f.with) return undefined;
+  const root = files.find((x) => x.lw === f.with);
+  return root ? `opened with ${root.name}` : whole ? "left open: what it was opened with is closed" : "opened with another file";
 }
 
 /**
  * The session that goes with `of`, read with it: undefined while it is read, or when it couldn't be (`error`; then as last
- * read, if it was); null for none. `mine`: `of` with what its own files were opened with there.
+ * read, if it was); null for none. `mine`: `of` with what its own files were opened with there. `whole`: each is matched
+ * with the other, so a file whose first one isn't in either was left open.
  */
-export function useOther(of: Placed | undefined): { other?: Placed | null; mine?: AgentSessionView; error?: Error & { code?: string }; again: () => void } {
+export function useOther(of: Placed | undefined): { other?: Placed | null; mine?: AgentSessionView; whole: boolean; error?: Error & { code?: string }; again: () => void } {
   const [got, setGot] = useState<{ of: string; other?: Placed | null; error?: Error }>();
   const [n, setN] = useState(0);
   const session = of?.session;
@@ -221,13 +258,14 @@ export function useOther(of: Placed | undefined): { other?: Placed | null; mine?
   const now = got?.of === key ? got : undefined;
   const read = key ? now?.other : of ? null : undefined;
   // Each as the other lists it now: a file opened since either was read is matched too.
-  const [seen, setSeen] = useState<{ session: AgentSessionView; read: Placed; mine: AgentSessionView; other: Placed }>();
+  const [seen, setSeen] = useState<{ key: string; mine: AgentSessionView; other: Placed }>();
   useEffect(() => {
     if (!session || !read) return;
     let dead = false;
-    void Promise.all([unmarked(session, read.session), seenFrom(read, session)]).then(([mine, other]) => !dead && setSeen({ session, read, mine, other }));
+    void Promise.all([unmarked(session, read.session), seenFrom(read, session)]).then(([mine, other]) => !dead && setSeen({ key, mine, other }));
     return () => void (dead = true);
-  }, [session, read]);
-  const matched = seen && seen.session === session && seen.read === read ? seen : undefined;
-  return { other: matched?.other ?? read, mine: matched?.mine ?? session, ...(key && now?.error ? { error: now.error } : {}), again };
+  }, [key, session, read]);
+  // Until a new read is matched, the last one that was: else each would show a moment without its marks read.
+  const matched = key && read && seen?.key === key ? seen : undefined;
+  return { other: matched?.other ?? read, mine: matched?.mine ?? session, whole: read === null || !!matched, ...(key && now?.error ? { error: now.error } : {}), again };
 }

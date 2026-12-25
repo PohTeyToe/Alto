@@ -13,7 +13,8 @@
 //           only through Alto's picker (AgentAttachDialog), which lists all the person's live sessions to the person
 //           alone: the app learns only the one they pick (with an id, that one is picked first). Cancel answers null.
 //   list    the person's live sessions with the file open, each with its agent's state on its host.
-//   detach  the file closed in that session, nothing else (a session without it open: nothing to do).
+//   detach  the file closed in that session, and the files opened with it, on either of the person's servers (a session
+//           without it open: nothing to do).
 //   end     only a session started from this file (startedBy), which goes to Trash: "no-session" for one that
 //           isn't among list's (it ended, or isn't the person's), "forbidden" for one of list's it didn't start.
 //   watch   list's sessions as they change: the frame hears `alto:agents` with them all each time they differ, while it
@@ -30,7 +31,7 @@ import { movedFromOf, type InstalledApp } from "./apps";
 import { authorLine } from "./publisher";
 import { CloudError } from "./cloud";
 import { attachInSession, endSession, listHosts, listSessions, onSessionsChanged, SessionError, startOnHost, type AgentbaseHostView, type SessionBrief, type HostSessionView } from "./agent-sessions";
-import { closeFile } from "./session-pair";
+import { closeFile, tellLeft } from "./session-pair";
 import { promptQueue } from "./prompt-queue";
 import { firstPartyDids } from "../../app-moves";
 import { shownName } from "./shown-name";
@@ -305,8 +306,11 @@ export async function agentsCall(app: InstalledApp, file: AgentsFile, msg: Recor
       const id = typeof msg.session === "string" ? msg.session : "";
       const view = (await sessionCalled(app, file, id))?.view;
       const open = view?.files.find((f) => isFile(f, file));
-      // What stays open on the person's other server is theirs to know, not the app's.
-      if (view && open) await closeFile(undefined, view.id, open.alias);
+      // What stays open on the person's other server they are told, and the app isn't. Its answer doesn't wait for them.
+      if (view && open) {
+        const { left } = await closeFile(undefined, view.id, open);
+        setTimeout(() => tellLeft(left));
+      }
       return {};
     }
     const name = typeof msg.name === "string" && msg.name.trim() ? msg.name.trim().slice(0, NAME_MAX) : shownName(app.name, app.bundleId);

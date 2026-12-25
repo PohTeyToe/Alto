@@ -2040,7 +2040,10 @@ const agents = {
   async list(): Promise<AgentSession[]> {
     return (await ask<{ sessions: AgentSession[] }>("alto:agents-list", pageFile(), PERSON_MS)).sessions;
   },
-  /** Closes this file in that session, nothing else: its agent no longer reads or hears it. One without it: nothing. */
+  /**
+   * Closes this file in that session, and the files the person opened there with it: its agent no longer reads or hears
+   * them. One without it: nothing.
+   */
   async detach(id: string): Promise<void> {
     await ask("alto:agents-detach", { ...pageFile(), session: id }, PERSON_MS);
   },
