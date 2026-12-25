@@ -830,6 +830,31 @@ code.blk {
 .doc .u.s {
   text-decoration: underline line-through;
 }
+/* A heading the rail went to, for a moment: the ground of what is selected around its words, a little past them at
+   either side, holding and then fading. It is behind the words, and takes no press. */
+.blk[data-flash]::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  inset: calc(var(--flash-top, 3px) - 3px) -6px 0;
+  border-radius: 6px;
+  background: var(--pick);
+  pointer-events: none;
+  animation: flash 1500ms ease-out both;
+}
+@keyframes flash {
+  0% {
+    opacity: 0;
+  }
+  10%,
+  55% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+
 /* A block picked whole, by the band: on the ground of what is selected, a little past its words at either side. */
 .blk.is-chosen {
   border-radius: 4px;

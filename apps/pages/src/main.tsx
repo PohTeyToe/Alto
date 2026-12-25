@@ -895,6 +895,24 @@ function Sheet({ file, state, canEdit, people, send, say, onDuplicate, onDelete,
   // A level is counted from the page's shallowest heading: a page of second headings alone has them at the edge.
   const headed = blocks.filter((b) => b.kind === "h1" || b.kind === "h2" || b.kind === "h3");
   const shallowest = Math.min(...headed.map((b) => Number(b.kind[1])));
+  /**
+   * Goes to a heading the rail named, and marks it for a moment so the eye finds it: the ground of what is selected,
+   * around its words (the styles' data-flash), which fades away.
+   */
+  const flashed = useRef<{ el: HTMLElement; timer: ReturnType<typeof setTimeout> }>(undefined);
+  function goTo(id: string) {
+    const el = editor?.el(id);
+    if (!el) return;
+    el.scrollIntoView({ block: "start", behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
+    const was = flashed.current;
+    if (was) (clearTimeout(was.timer), delete was.el.dataset.flash);
+    // The mark is around the words, under the room a heading keeps over itself.
+    el.style.setProperty("--flash-top", getComputedStyle(el).paddingTop);
+    // Read between taking the mark off and putting it on, so one pressed twice is marked again from the start.
+    void el.offsetWidth;
+    el.dataset.flash = "";
+    flashed.current = { el, timer: setTimeout(() => (delete el.dataset.flash, el.style.removeProperty("--flash-top")), 1600) };
+  }
   const heads: Head[] = headed.map((b) => ({ id: b.id, level: Number(b.kind[1]) - shallowest + 1, text: plain(fromMarkdown(b.text)) }));
   /**
    * The heading being read: the last one at the top of the window or above it, or the first while none is. A page
@@ -1057,7 +1075,7 @@ function Sheet({ file, state, canEdit, people, send, say, onDuplicate, onDelete,
         <Outline
           heads={heads}
           reading={reading}
-          onGo={(id) => editor?.el(id)?.scrollIntoView({ block: "start", behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" })}
+          onGo={goTo}
         />
       )}
       <header className="bar">
