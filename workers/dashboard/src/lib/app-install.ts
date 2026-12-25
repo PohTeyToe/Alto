@@ -20,7 +20,7 @@ import { mine } from "./brought";
 import { loadCatalog, newestBuild } from "./catalog";
 import { appNamed } from "./did-moves";
 import { openApp } from "./files";
-import { addedByPerson } from "./first-open";
+import { addedByPerson, type Press } from "./first-open";
 import { installBuild, readBuild } from "./hosted";
 import { offered } from "./offered";
 import { findOrCreateLiveFile } from "./live-files";
@@ -82,12 +82,16 @@ export async function takeBundle(asker: InstalledApp, bytes: unknown, pressed: b
   return { name: what.name, did: what.did };
 }
 
+/** How long after a press the app it asked for may still open by itself: later, the person is on to something else. */
+const SOON_MS = 10_000;
+
 /**
- * alto.install(did), for the person's store alone (store-role.ts), on their press there: Alto reads the DID's document and its
- * feed (a did:key's from Alto's catalog), takes the newest build, asks (add-question.ts), and adds it without opening it. One they have, which their store may
- * know (watchInstalled), opens at once. A team app the cloud refuses them is a no, and Alto says why.
+ * alto.install(did), for the person's store alone (store-role.ts), on their press there: Alto takes the newest build from the
+ * feed its own catalog names, else from the feeds in the DID's document, asks (add-question.ts), and adds the app without
+ * opening it. One they have, which their store may know (watchInstalled), opens at once on a sure press (first-open.ts
+ * framePresses), else once they say so. A team app the cloud refuses them is a no, and Alto says why.
  */
-export async function addByDid(asker: InstalledApp, did: unknown, pressed: boolean, open: Open): Promise<{ name: string; did: string }> {
+export async function addByDid(asker: InstalledApp, did: unknown, pressed: boolean, open: Open, press: Press | undefined): Promise<{ name: string; did: string }> {
   await mustBeStore(asker);
   if (!pressed) throw new CloudError("needs-user-gesture", "Call alto.install(did) from the person's press.");
   const id = typeof did === "string" ? parseDid(did) : undefined;
@@ -110,6 +114,9 @@ export async function addByDid(asker: InstalledApp, did: unknown, pressed: boole
   });
   const { here, have } = await haveOf(found);
   if (here && have?.kind === "same") {
+    // One press, one app, and soon: another, or one whose feed took long, is asked about.
+    const soon = press && performance.now() - press.began <= SOON_MS;
+    if (!(soon && press.spend()) && !(await askToAdd(found, have, asker))) throw declined();
     const tab = await openApp(here.id);
     if (tab) open(tab);
   } else {

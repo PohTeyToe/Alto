@@ -43,7 +43,7 @@ import { serveLiveFile } from "../livefile/serve";
 import { logFromMessage, markRunning, pushLog } from "./logs";
 import { appForLaunch, noteOpen, updateNow } from "./updates";
 import { whenQuiet } from "./build-moves";
-import { firstPress, framePresses, nextPress, pressedIn, unpressed, waitsForPress } from "./first-open";
+import { firstPress, framePresses, nextPress, type Press, pressedIn, unpressed, waitsForPress } from "./first-open";
 import { holds } from "./let-go";
 import { alreadyOffered } from "./offered";
 import { PRODUCT_NAME } from "../name";
@@ -242,6 +242,8 @@ async function cloudRequest(
   agents?: AgentsWatch,
   /** Whether the person sees the frame now. */
   looking: () => boolean = () => true,
+  /** The press alto:install comes from. */
+  press?: Press,
 ): Promise<Record<string, unknown>> {
   // A file another app shows (alto.embedFile) is read-only: its frame starts and reads, and changes nothing through
   // the shell either (no rename, no share, no new file). Its title is the file's own, so a set-title is let go quietly.
@@ -392,7 +394,7 @@ async function cloudRequest(
     case "alto:install": {
       // alto.install(bundle): the app opens in a tab, or Alto asks first (src/lib/app-install.ts).
       // By its DID (`did`): the person's store asks Alto to add it.
-      return { app: msg.did !== undefined ? await addByDid(current, msg.did, msg.pressed === true, open) : await takeBundle(current, msg.bundle, msg.pressed === true, open) };
+      return { app: msg.did !== undefined ? await addByDid(current, msg.did, msg.pressed === true, open, press) : await takeBundle(current, msg.bundle, msg.pressed === true, open) };
     }
     // Alto's own Explore alone (store-lists.ts, which has everyone's list with it: read when it is asked for).
     case "alto:store-rows":
@@ -1097,8 +1099,6 @@ export function launch(
   const abort = new AbortController();
   // An app a link brought waits for the person's first press in it for whatever needs one (first-open.ts).
   const waiting = unpressed(app);
-  /** The person's last press here has opened an app this one handed over (alto:install). */
-  let handed = false;
   const pressed = waiting ? firstPress(iframe, app, abort.signal) : Promise.resolve();
   pressed.catch(() => {});
   let stopMove: (() => void) | undefined;
@@ -1588,16 +1588,15 @@ export function launch(
         reply({ error: "needs-user-gesture", message: NEEDS_DRAFT_GESTURE });
         return;
       }
-      // Whether the person pressed in it, which the browser says only now: the shell's word, over any of the page's.
-      // One press opens one app: until the next, another is asked about first.
+      // The person's press it comes from, told as it arrives: the shell's word, over any of the page's. One press opens one
+      // app (Press.spend); without one, or for another app, Alto asks first (app-install.ts).
+      let press: Press | undefined;
       if (msg.type === "alto:install") {
-        const bundle = (msg as { did?: unknown }).did === undefined;
-        const pressed = clickedIn(iframe) && !(bundle && handed);
-        (msg as { pressed?: boolean }).pressed = pressed;
-        if (bundle && pressed) {
-          handed = true;
-          void nextPress(iframe, abort.signal).then(() => (handed = false), () => {});
-        }
+        const likely = clickedIn(iframe);
+        await presses.settled();
+        press = presses.now();
+        // A bundle opens at once. By its DID (the person's store), only Alto's reading says whether an app opens or is asked about: a likely press is enough to ask.
+        (msg as { pressed?: boolean }).pressed = (msg as { did?: unknown }).did === undefined ? !!press?.spend() : !!press || likely;
       }
       if (waitsForPress(app, msg, liveFile?.actor)) {
         try {
@@ -1612,7 +1611,7 @@ export function launch(
         // from there, over its page starting again. Without one, its link alone shares it (alto:share-file).
         const shares = (msg.type === "alto:share-sheet" && !msg.actor) || msg.type === "alto:share-file";
         const actor = shares ? await moveIn() : undefined;
-        if (!actor) return cloudRequest(app, liveFile, msg, embed, currentApp, onOpenFile, agentsWatch, looked);
+        if (!actor) return cloudRequest(app, liveFile, msg, embed, currentApp, onOpenFile, agentsWatch, looked, press);
         await openShare(app.id, actor, liveFile && (liveFile.title || app.name));
         if (msg.type === "alto:share-file") throw new CloudError("moved", "This file is in your files now: share it in Alto's Share sheet.");
         return {};
