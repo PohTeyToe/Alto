@@ -19,12 +19,12 @@ import { dropCloudTreeCache, isUnread, ownCloudTree, UNREAD_WORDS, useAccount, W
 import { COMING_SOON, MAC_PAGE, onMac, useMacApp } from "../lib/mac-app";
 import { THIS_MAC_PATH, altoDesktop } from "../lib/alto-desktop";
 import { CLOUD, SIGN_IN_ENDED, parseLiveWorkerId, purgeAt } from "../lib/live-workers/model";
-import { OTHER_ACCOUNT, closeFile, endBoth, inPlace, noAnswer, openBeside, openedWith, otherNow, useOther, whyNot, type Placed } from "../lib/session-pair";
+import { OTHER_ACCOUNT, closePicked, endBoth, inPlace, noAnswer, openBeside, openedWith, otherNow, useOther, whyNot, type Placed } from "../lib/session-pair";
 import { signIn } from "../lib/sign-in";
 import { type HostFile } from "../lib/live-workers/hosts";
 import type { HostLogin } from "../lib/live-workers/host-client";
 import { hostLogins, signInAgain } from "../lib/live-workers/saved-hosts";
-import { HOSTS_CLOSED, MAX_FILES, PROVIDER_NAMES, appOn, appsOn, cantStart, closesWith, sessionIdIn } from "../../../cloud/agent-sessions";
+import { HOSTS_CLOSED, MAX_FILES, PROVIDER_NAMES, appOn, appsOn, cantStart, sessionIdIn } from "../../../cloud/agent-sessions";
 import { type SessionConnection, addWithKey, addWithSignIn, hostConnections, loadCloudConnections, probeConnection } from "../lib/connections-account";
 import {
   SESSION_APP,
@@ -65,7 +65,7 @@ import {
   type Switches,
   type Where,
 } from "../lib/agent-sessions";
-import { beginAgain, dropCommand, sayHello, isOver, lookAtCommands, sendCommand, type Sent } from "../lib/agent-commands";
+import { beginAgain, dropCommand, refusedOpens, sayHello, isOver, lookAtCommands, sendCommand, type Sent } from "../lib/agent-commands";
 import { sawOf } from "../lib/agent-said";
 import { deviceCode } from "../lib/device-key";
 import { pin } from "../lib/file-agents";
@@ -654,9 +654,7 @@ function SessionPage({ id, where }: { id: string; where: Where }) {
   const close = (at: Placed, file: SessionFile) => {
     setFileError(undefined);
     return act(async () => {
-      const shut = at.where === where ? [file, ...closesWith(file, at.session.files).filter((x) => x.lw !== file.lw)] : [];
-      const done = await closeFile(at.where, at.session.id, file, at.as);
-      if (signs) for (const f of shut) await sendCommand(signs.id, signs.host, { event: "close", file: f.connection ?? f.lw });
+      const done = await closePicked(at.where, at.session.id, file, at.as);
       if (done.left.length) setFileError(done.left.join(" "));
       again();
       return at.where === where ? done.session : getSession(where, id);
@@ -799,6 +797,7 @@ function SessionPage({ id, where }: { id: string; where: Where }) {
             {fileError}
           </p>
         )}
+        {signs && !ended && <RefusedOpens on={signs} host={onHost!.host} files={s.files} />}
         {other && !ended && !other.session.agents.some((a) => a.connected) && (
           <p className={agentsHint} data-other>
             No agent is connected {inPlace(other.where)} yet, so none can use what is open there. <Link className="text-inherit" to={sessionPath(other)}>Connect one</Link>
@@ -1162,6 +1161,49 @@ function Composer({ id }: { id: string }) {
 /** What became of a message, for the person. Alto passes the answer on, and could say so of one it kept. */
 const fateOf = ({ answer, error }: Sent): string =>
   answer === undefined ? (error ? `Not sent yet, Alto tries again: ${error}` : "Sent") : answer.state === "received" ? "Alto says received" : answer.state === "waits" ? "Waits for one before it" : answer.why.code === "begin-again" ? "Not taken" : `Not taken: ${answer.why.text}`;
+/**
+ * The files the person opened whose signed name the agent's computer didn't take: the agent can use them, and hears of
+ * them without their name. Each with why, and a way to sign it anew.
+ */
+function RefusedOpens({ on, host, files }: { on: { id: string; host: string }; host: AgentbaseHostView; files: readonly SessionFile[] }) {
+  const [sent, setSent] = useState<Sent[]>([]);
+  const [error, setError] = useState<string>();
+  const [busy, setBusy] = useState(false);
+  const look = () => void lookAtCommands(on.id, on.host).then(setSent, (e: Error) => setError(e.message));
+  useEffect(() => {
+    look();
+    const t = setInterval(() => document.visibilityState === "visible" && look(), LOOK_MS);
+    return () => clearInterval(t);
+  }, [on.id, on.host]);
+  const refused = refusedOpens(sent).filter((s) => files.some((f) => (f.connection ?? f.lw) === s.own.file.id));
+  if (!refused.length && !error) return null;
+  return (
+    <div className={agentsError} role="alert">
+      {refused.map((s) => (
+        <p key={s.command} className="m-0">
+          {host.name} didn't take the name of {s.own.file.name}: {s.answer?.state === "refused" && s.answer.why.text}. The agent can use the file, but hears of it without its name.{" "}
+          {s.answer?.state === "refused" && s.answer.why.code === "unlisted" && `First add this browser there: Transcript shows its code. `}
+          <button
+            type="button"
+            className={linkButton}
+            disabled={busy}
+            onClick={() => {
+              setBusy(true);
+              void sendCommand(on.id, on.host, s.own)
+                .then(() => dropCommand(on.id, s.command))
+                .catch((e: Error) => setError(e.message))
+                .finally(() => (setBusy(false), look()));
+            }}
+          >
+            Send it again
+          </button>
+        </p>
+      ))}
+      {error}
+    </div>
+  );
+}
+
 /** The files ticked beside another, by the names shown there. */
 const namesOf = (beside: readonly Beside[]): Picked => Object.fromEntries(beside.map((b) => [b.file.id, nameOf(b.file)]));
 
@@ -1179,7 +1221,7 @@ function SignedComposer({ on, host }: { on: { id: string; host: string }; host: 
   const [error, setError] = useState<string>();
   const [sent, setSent] = useState<Sent[]>([]);
   const [code, setCode] = useState<{ kid: string; shown: string }>();
-  const look = () => void lookAtCommands(id).then(setSent, (e: Error) => setError(e.message));
+  const look = () => void lookAtCommands(id, on.host).then(setSent, (e: Error) => setError(e.message));
   useEffect(() => {
     void deviceCode().then(setCode, (e: Error) => setError(e.message));
     look();
@@ -1221,7 +1263,7 @@ function SignedComposer({ on, host }: { on: { id: string; host: string }; host: 
       </div>
     );
   // what was received is in the transcript: only the newest still says so
-  const words = sent.filter((s) => s.own.event === "message").filter((s, i, all) => i === all.length - 1 || s.answer?.state !== "received").slice(-5);
+  const words = sent.filter((s) => s.own.event === "message" && !s.hidden).filter((s, i, all) => i === all.length - 1 || s.answer?.state !== "received").slice(-5);
   const newest = [...sent].reverse();
   const lost = newest.find((s) => s.answer?.state === "refused" && s.answer.why.code === "begin-again" && s.answer.value);
   const begun = lost && sent.some((s) => s.own.event === "begin again" && s.at > lost.at);

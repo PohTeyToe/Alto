@@ -9,7 +9,7 @@ import { getLiveFile, liveFileTitle, onLiveFilesChanged } from "./live-files";
 import { parseLiveWorkerId } from "./live-workers/model";
 import { isBuiltinId } from "./tab-ids";
 import { attachPicked, listSessions, onSessionsChanged, readHosts, setPinned, startOnHost, type AgentbaseHostView, type PlacedSession } from "./agent-sessions";
-import { closeFile, tellLeft } from "./session-pair";
+import { closePicked, tellLeft } from "./session-pair";
 import { isFile, lastPick, seen, type AgentsFile, type AppAgentSession } from "./agent-start";
 
 /** A tab's file that runs as a LiveWorker (on any host): its app and its LiveWorker. Sessions open only the cloud's (inCloud). */
@@ -235,7 +235,7 @@ export async function pin(id: string, on: boolean): Promise<void> {
 export async function removeFromSession(file: TabFile, id: string): Promise<void> {
   const f = asFile(file);
   const open = known.sessions.find((s) => s.id === id)?.files.find((x) => isFile(x, f));
-  const left = open ? (await closeFile(undefined, id, open)).left : [];
+  const left = open ? (await closePicked(undefined, id, open)).left : [];
   await refresh();
   tellLeft(left);
 }

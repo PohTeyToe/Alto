@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
-import { closeInSession, endSession, getSession, listSessions, openInSession, purgeSession, setPair, startSession, type AgentSessionView, type SessionFile } from "./agent-sessions";
+import { closeInSession, endSession, getSession, listSessions, openInSession, purgeSession, setPair, signsOn, startSession, type AgentSessionView, type SessionFile } from "./agent-sessions";
 import { PAIR_MARK, closesWith } from "../../../cloud/agent-sessions";
+import { sendCommand } from "./agent-commands";
 import { loadAccount } from "./cloud";
 import { CLOUD, SIGN_IN_ENDED, parseLiveWorkerId } from "./live-workers/model";
 import { sessionHosts } from "./live-workers/saved-hosts";
@@ -207,6 +208,17 @@ export async function closeFile(where: string | undefined, id: string, file: Pic
     for (const o of closesWith(f, [...at.session.files, ...other.session.files])) if (o !== f) await shut(other.session.files.includes(o) ? other : at, o);
   }
   return { session: await closeInSession(where, id, f.alias, as), left };
+}
+/** closeFile for the person: the agent's computer is told too, signed, when it takes that alone, of all that closed. Every way they close a file goes through this. */
+export async function closePicked(where: string | undefined, id: string, file: Pick<SessionFile, "lw" | "kind" | "connection">, as?: string): Promise<{ session: AgentSessionView; left: string[] }> {
+  const on = where ? undefined : await signsOn(id);
+  if (!on) return closeFile(where, id, file, as);
+  const idOf = (f: Pick<SessionFile, "lw" | "connection">) => f.connection ?? f.lw;
+  const before = (await getSession(where, id, as)).files.map(idOf);
+  const done = await closeFile(where, id, file, as);
+  const open = new Set(done.session.files.map(idOf));
+  for (const one of before) if (!open.has(one)) await sendCommand(on.id, on.host, { event: "close", file: one });
+  return done;
 }
 /** Tells the person what closeFile left, away from the page that lists it. */
 export const tellLeft = (left: string[]) => void (left.length && window.alert(`${left.join(" ")} Once it can be reached, close them on the session's page in Agents.`));

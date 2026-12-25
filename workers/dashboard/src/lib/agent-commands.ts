@@ -10,6 +10,7 @@ import { cleanText } from "./shown-name";
 import { sign } from "@statewire/signature";
 import { randomId } from "../../../cloud/b64";
 import type { CommandAnswer } from "../../../cloud/agentbase";
+import { MESSAGE_MAX } from "../../../cloud/agent-sessions";
 import { loadAccount } from "./cloud";
 import { connection } from "./db.ts";
 import { deviceKey } from "./device-key";
@@ -35,6 +36,10 @@ export interface Sent {
   answer?: CommandAnswer;
   /** Why Alto doesn't have it yet. */
   error?: string;
+  /** Refused, and the computer was told to go on without its number. */
+  passed?: true;
+  /** Sent anew. */
+  hidden?: true;
 }
 /** `last`: the hash of the last one signed; "" before any. */
 type Chain = { n: number; last: string; sent: Sent[] };
@@ -92,12 +97,16 @@ export const sayHello = async (session: string, host: string): Promise<void> => 
   await fetch(`/api/cloud/agents/${session}/commands`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ command: `hello-${signature.kid}`, event: "hello", data: {}, signature }), signal: AbortSignal.timeout(ASK_MS) });
 };
 
-/** Hands it to Alto; the one it couldn't, with why. It goes again with the next look. */
+/** Alto won't take it, however often it is sent: it never reaches the computer. */
+const ALTO_REFUSED = "alto-refused";
+/** Hands it to Alto; the one it couldn't, with why. It goes again with the next look, unless Alto won't ever take it. */
 const post = async (session: string, { error: _, ...sent }: Sent): Promise<Sent> => {
   const { command, own, data, signature } = sent;
   const res = await fetch(`/api/cloud/agents/${session}/commands`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ command, event: own.event, data, signature }), signal: AbortSignal.timeout(ASK_MS) }).catch(() => undefined);
   if (res?.ok) return sent;
+  const isForGood = res?.status === 400 || res?.status === 413;
   const no = (await res?.json().catch(() => null)) as { message?: string } | null | undefined;
+  if (isForGood) return { ...sent, answer: { state: "refused", why: { code: ALTO_REFUSED, text: no?.message ?? `Alto answered ${res!.status}` } } };
   return { ...sent, error: no?.message ?? (res ? `Alto answered ${res.status}.` : "Alto can't be reached.") };
 };
 
@@ -106,28 +115,45 @@ const noted = async (at: string, now: readonly Sent[]) => {
   await write(at, { ...chain, sent: chain.sent.map((s) => now.find((o) => o.command === s.command) ?? s) });
 };
 
+/** Refusals by which the computer took a command's number, or has its own way out (beginAgain). By any other the number is still missing there. */
+const NUMBER_TAKEN = ["late", "unheard", "number-used", "begin-again"];
+const isGap = ({ answer, passed }: Sent) => answer?.state === "refused" && !passed && !NUMBER_TAKEN.includes(answer.why.code);
+/** Tells the computer to go on without the numbers it will never get, so that what comes after them doesn't wait. */
+const passGaps = async (at: string, session: string, host: string) => {
+  const chain = await read(at);
+  const gaps = chain.sent.filter(isGap);
+  if (!gaps.length) return;
+  const passing = { ...chain, sent: chain.sent.map((s) => (isGap(s) ? { ...s, passed: true as const } : s)) };
+  await noted(at, [await post(session, await make(at, session, host, { event: "go on", missing: gaps.map((s) => s.n) }, passing, chain.n + 1, chain.last))]);
+};
+
 /** Signs a command and sends it. It is kept first: one that couldn't be sent goes again with the next look. */
-export const sendCommand = (session: string, host: string, own: Own): Promise<Sent> =>
-  locked(session, async (at) => {
+export const sendCommand = async (session: string, host: string, own: Own): Promise<Sent> => {
+  // before it gets a number: the words stay with the person
+  if (own.event === "message" && own.text.length > MESSAGE_MAX)
+    throw new Error(`This message is too long: ${own.text.length.toLocaleString()} characters, and an agent takes ${MESSAGE_MAX.toLocaleString()} at most. Shorten it, or send it in parts.`);
+  return locked(session, async (at) => {
+    await passGaps(at, session, host);
     const chain = await read(at);
     const sent = await make(at, session, host, own, chain, chain.n + 1, chain.last);
     const now = await post(session, sent);
-    if (now.error) await noted(at, [now]);
+    if (now !== sent) await noted(at, [now]);
     return now;
   });
+};
 
-/** Sent anew as another: this one is over, and shown no more. */
+/** Sent anew as another: this one is over, and shown no more. It stays in the record, for its number. */
 export const dropCommand = (session: string, command: string): Promise<void> =>
   locked(session, async (at) => {
     const chain = await read(at);
-    await write(at, { ...chain, sent: chain.sent.filter((s) => s.command !== command) });
+    await write(at, { ...chain, sent: chain.sent.map((s) => (s.command === command ? { ...s, hidden: true as const } : s)) });
   });
 
 /** The computer lost its record of this browser: a new beginning, by its value. What wasn't received before is sent anew by the person. */
 export const beginAgain = (session: string, host: string, value: string): Promise<void> =>
   locked(session, async (at) => {
     const chain = await read(at);
-    const lost = chain.sent.map((s) => (isOver(s) ? s : { ...s, answer: { state: "refused" as const, why: { code: "begin-again", text: "" } } }));
+    const lost = chain.sent.map((s) => (isOver(s) ? { ...s, passed: true as const } : { ...s, answer: { state: "refused" as const, why: { code: "begin-again", text: "" } } }));
     await post(session, await make(at, session, host, { event: "begin again", value }, { ...chain, sent: lost }, 0, ""));
   });
 
@@ -135,7 +161,7 @@ export const beginAgain = (session: string, host: string, value: string): Promis
 export const isOver = ({ answer }: Sent) => answer !== undefined && answer.state !== "waits";
 
 /** This browser's commands with what became of them; sends again what Alto doesn't have, and what waits. */
-export const lookAtCommands = (session: string): Promise<Sent[]> =>
+export const lookAtCommands = (session: string, host: string): Promise<Sent[]> =>
   locked(session, async (at) => {
     const chain = await read(at);
     if (chain.sent.every(isOver)) return chain.sent;
@@ -148,8 +174,27 @@ export const lookAtCommands = (session: string): Promise<Sent[]> =>
     const now: Sent[] = [];
     for (const s of sent) now.push(!isOver(s) && (!known.has(s.command) || s.answer) ? await post(session, s) : s);
     await noted(at, now);
+    // one after a gap was sent before the gap was known
+    const gap = now.findIndex(isGap);
+    if (gap !== -1 && now.slice(gap).some((s) => !isOver(s))) await passGaps(at, session, host);
     return now;
   });
+
+/** What became of commands just sent, once the computer answered each; undefined: it didn't within `ms`. */
+export const outcomeOf = async (session: string, host: string, sent: readonly Sent[], ms = 15_000): Promise<Sent[] | undefined> => {
+  for (const until = Date.now() + ms; Date.now() < until; await new Promise((done) => setTimeout(done, 1_000))) {
+    const now = (await lookAtCommands(session, host)).filter((s) => sent.some((o) => o.command === s.command));
+    if (now.every(isOver)) return now;
+  }
+  return undefined;
+};
+
+/** The last a person sent of each file they opened, where the computer didn't take it. */
+export const refusedOpens = (sent: readonly Sent[]): (Sent & { own: { event: "open"; file: CommandFile } })[] => {
+  const last = new Map<string, Sent>();
+  for (const s of sent) if (s.own.event === "open" || s.own.event === "close") last.set(s.own.event === "open" ? s.own.file.id : s.own.file, s);
+  return [...last.values()].filter((s): s is Sent & { own: { event: "open"; file: CommandFile } } => s.own.event === "open" && s.answer?.state === "refused" && !s.hidden);
+};
 
 /** A file's name as the computer takes it: one line, nothing invisible, 80 characters. */
 export const shownNameOf = (name: string) => {

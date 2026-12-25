@@ -57,7 +57,7 @@ import { parseLiveWorkerId, type Role } from "../dashboard/src/lib/live-workers/
 import { fileAtAddress } from "./drive";
 import { DESKTOP_APP } from "../dashboard/src/lib/cloud-headers";
 import { cleanText } from "../dashboard/src/lib/shown-name";
-import { MAX_FILES, SESSION_APP, SESSION_ID, aliasFrom, filesBeside, pairOf, sessionPath, startAsSent, appsOn } from "./agent-sessions";
+import { MESSAGE_MAX, MAX_FILES, SESSION_APP, SESSION_ID, aliasFrom, filesBeside, pairOf, sessionPath, startAsSent, appsOn } from "./agent-sessions";
 import { askBeside } from "./agent-session";
 import { COMMAND_MAX, HOST_ID, WATCH_OWNER, WATCH_URL, deleteSession, errorKind, hostStartOf, hostViews, keepSession, liveSessions, mayAddHost, registerHost, removeHost, trashSession } from "./agentbase";
 
@@ -66,7 +66,6 @@ const SWITCHES = new Set(["readOnly", "off", "was", "refresh"]);
 
 const RANK: Record<Role, number> = { viewer: 1, editor: 2, owner: 3 };
 /** A message to a session's agent, at most (characters). */
-const MESSAGE_MAX = 32_000;
 /** A command's name, made by the page that signed it. */
 const COMMAND_ID = /^[A-Za-z0-9_-]{10,64}$/;
 

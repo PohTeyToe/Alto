@@ -161,7 +161,8 @@ export type CommandAnswer = { state: "received" } | { state: "waits"; missing: n
 /** How many of a session's commands are kept, and how large one may be. */
 const COMMANDS_KEPT = 200;
 const COMMANDS_MAX = 1_500_000;
-export const COMMAND_MAX = 100_000;
+/** A message at its longest, each of its characters escaped (\u0001), with its signature. */
+export const COMMAND_MAX = 200_000;
 const answerOf = (m: Record<string, unknown>): CommandAnswer | undefined => {
   if (m.state === "received") return { state: "received" };
   if (m.state === "waits") return { state: "waits", missing: Array.isArray(m.missing) ? m.missing.filter((n): n is number => Number.isSafeInteger(n)).slice(0, 50) : [] };

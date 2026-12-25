@@ -7,7 +7,7 @@ import type { SessionPair } from "../../../cloud/session-core";
 import { readRefusal } from "./cloud-refusal";
 import { CLOUD, SIGN_IN_ENDED, parseLiveWorkerId } from "./live-workers/model";
 import { hostSessionCall } from "./live-workers/saved-hosts";
-import { noteStart, sendCommand, shownNameOf } from "./agent-commands";
+import { noteStart, sendCommand, shownNameOf, outcomeOf, refusedOpens, type Sent } from "./agent-commands";
 import { deviceCode, signStart } from "./device-key";
 import { appOn, startAsSent, type EndedWhy, type HostStart } from "../../../cloud/agent-sessions";
 
@@ -284,12 +284,22 @@ export type Picked = Readonly<Record<string, string>>;
  * Tells the agent's computer, signed, of the files and connections the person just opened (`picked`: each one's id and the
  * name they saw as they picked it; never what Alto lists as open, nor what it calls them). `on`: the session and its computer, when that takes signed commands alone.
  */
-export async function signOpened(on: { id: string; host: string }, v: AgentSessionView, picked: Picked): Promise<void> {
+export async function signOpened(on: { id: string; host: string }, v: AgentSessionView, picked: Picked): Promise<Sent[]> {
+  const sent: Sent[] = [];
   for (const f of v.files) {
     const id = f.connection ?? f.lw;
-    if (Object.hasOwn(picked, id)) await sendCommand(on.id, on.host, { event: "open", file: { id, alias: f.alias, name: shownNameOf(picked[id]!), role: f.role } });
+    if (Object.hasOwn(picked, id)) sent.push(await sendCommand(on.id, on.host, { event: "open", file: { id, alias: f.alias, name: shownNameOf(picked[id]!), role: f.role } }));
   }
+  return sent;
 }
+/** signOpened away from the session's page, which shows what became of it: here the person is told when the computer refuses. */
+const signOpenedAway = async (on: { id: string; host: string }, v: AgentSessionView, picked: Picked): Promise<void> => {
+  const sent = await signOpened(on, v, picked);
+  void outcomeOf(on.id, on.host, sent).then((now) => {
+    for (const s of refusedOpens(now ?? []))
+      if (s.answer?.state === "refused") window.alert(`${s.own.file.name} is open for the agent, but its computer didn't take the file's name: ${s.answer.why.text}. The session's page in Agents shows how to send it again.`);
+  }, () => {});
+};
 /** The computer a session's agent runs on, when what the person sends there has to be signed. */
 export const signsOn = async (id: string): Promise<{ id: string; host: string } | undefined> => {
   const h = (await listHosts()).find((x) => x.sessions.some((s) => s.id === id));
@@ -299,7 +309,7 @@ export const signsOn = async (id: string): Promise<{ id: string; host: string } 
 export async function attachPicked(id: string, file: { app: string; lw: string; name?: string; role: "editor" }): Promise<AgentSessionView> {
   const v = await attachInSession(id, file);
   const on = await signsOn(id);
-  if (on) await signOpened(on, v, { [file.lw]: file.name ?? "" });
+  if (on) await signOpenedAway(on, v, { [file.lw]: file.name ?? "" });
   return v;
 }
 
@@ -341,7 +351,7 @@ export async function startOnHost({ host, name, open, provider = "claude", ...as
   const made = (await call<{ session: AgentSessionView }>(undefined, "", { method: "POST", body: { host, ...start, ...(name ? { name } : {}), ...(open ? { open } : {}), ...signed } })).session;
   startedHere.add(made.id);
   // The file the person started it from is opened next.
-  if (h?.hello?.signs && signature && open) await signOpened({ id: made.id, host }, made, { [open.lw]: open.name ?? "" });
+  if (h?.hello?.signs && signature && open) await signOpenedAway({ id: made.id, host }, made, { [open.lw]: open.name ?? "" });
   try {
     localStorage.setItem(STARTED_KEY, JSON.stringify([...startedBefore(), made.id].slice(-STARTED_KEPT)));
   } catch {

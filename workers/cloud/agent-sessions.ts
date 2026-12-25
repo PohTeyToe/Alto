@@ -235,6 +235,8 @@ export function occurrenceFor(name: string, row: LaneRow, epoch: string, channel
 
 /** Files and connections open in one session at once. */
 export const MAX_FILES = 30;
+/** How long a message to an agent may be, which harness-launcher takes no more of either. */
+export const MESSAGE_MAX = 32_000;
 
 // --- The files a file lists beside itself (a workspace, its boards)
 
