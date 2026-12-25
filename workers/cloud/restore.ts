@@ -20,8 +20,10 @@
 // cancel opens one that isn't rewound.
 import { WorkerEntrypoint } from "cloudflare:workers";
 import { parseLiveWorkerId } from "../dashboard/src/lib/live-workers/model";
+import { cleanHandle } from "../dashboard/src/lib/handles";
 import { appRunner, storageDid, type StorageDid } from "./did-alias";
 import type { Deployed } from "./deploy";
+import { fileAt } from "./drive";
 import { instanceName } from "./routing";
 import { log, type Env } from "./worker";
 
@@ -112,6 +114,16 @@ export async function isShut(bucket: Bucket, name: string): Promise<boolean | un
 export class RestoreEntry extends WorkerEntrypoint<Env> {
   #runner(file: RestoreRecord["file"]) {
     return appRunner(this.ctx.exports, file.app, file);
+  }
+
+  /** The file at `address` (/<handle>/<folders>/<name>, or its URL), as look() and start() name it, and its owner's user id. */
+  async find(address: string): Promise<{ app: string; file: string; name: string; owner: string }> {
+    const [first = "", ...path] = new URL(address, "https://alto.invalid").pathname.split("/").filter(Boolean).map(decodeURIComponent);
+    const handle = cleanHandle(first);
+    const at = await fileAt(this.ctx.exports, handle, path);
+    if (at) return { app: at.hit.app, file: at.hit.id, name: at.hit.name, owner: at.owner };
+    const owner: string | null = await this.ctx.exports.Directory.getByName("all").userOf(handle, true);
+    throw new Error(owner ? `@${handle} has no file there; one in Trash has no address. Their user id: ${owner}` : `Nobody has or had the handle @${handle}.`);
   }
 
   /** What a restore of `file` (its id, cloud-<Class>-<key>) to `at` would go back to. Changes nothing. */

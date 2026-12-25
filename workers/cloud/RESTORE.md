@@ -4,21 +4,25 @@ For the worst case: a bug, a deploy or a mistake lost or broke a file's data in 
 
 ## What to do
 
-1. **Find the file:** its app's DID and its id (`cloud-<Class>-<key>`). An open file's address has neither. Its owner's file tree has both:
+In an up-to-date Alto checkout with packages installed, signed in to Cloudflare (`npx wrangler login`).
+
+1. **Find the file:** `run` needs its app's DID and its id (`cloud-<Class>-<key>`). Its address in Alto, or its URL, gives both:
+
+   ```sh
+   node scripts/restore.mjs find "/<handle>/<folders>/<name>"
+   ```
+
+   A file in Trash has no address. `find` then says its owner's user id, and their file tree has the file:
 
    ```sh
    umask 077; export CLOUDFLARE_ACCOUNT_ID=5c52327048f352f85fb041947c406ab4
    cf durable-objects export --worker appos-cloud --class Drive --name <owner's user id> -o drive.sqlite
-   sqlite3 -readonly drive.sqlite "select app, id, name from files where name like '%<part of its name>%'"
+   sqlite3 -readonly drive.sqlite "select app, id, name from files where trashed is not null"
    rm drive.sqlite
    ```
-
-   The first part of the file's address is its owner's handle. The `handles` table of the object `all` of class `Directory` has the user id for it, and everybody else's too: read that one row and delete the export.
-
-   A link from Share (`/a/<DID>/<id>`) has both as well, with the DID encoded (`did%3A…`), which `run` takes too. Don't turn link access on to get one.
 2. **Find the moment,** just before the damage. Worker logs go back 7 days: search `appos-cloud` for the app's DID and `upgraded`, `actor-trashed` or `runner-error`. If a deploy did it, take the minute before.
 3. **Ask the owner,** and have everyone close the file, or their page may send its newer changes again. **Everything written since that moment goes.**
-4. **Restore,** in an up-to-date Alto checkout with packages installed, signed in to Cloudflare (`npx wrangler login`):
+4. **Restore,** the same way:
 
    ```sh
    node scripts/restore.mjs run "<app DID>" cloud-<Class>-<key> 2026-12-20T17:30:00Z
