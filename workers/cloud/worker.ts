@@ -73,8 +73,6 @@ import { fail } from "./answers";
 import { FILE_STORAGE_BYTES } from "./runtime";
 import { loggedAlarm } from "./alarm-error";
 import { forget, wakeBy, type By } from "./decided";
-import { appRunner, keptDid } from "./did-alias";
-import { parseLiveWorkerId } from "../dashboard/src/lib/live-workers/model";
 import { MAX_DEVICES, decidePush, pushGone, pushPayload, sendPush, vapidErrorCode, vapidKey, type PushDevice, type PushPolicy } from "./push";
 
 export interface Env {
@@ -691,10 +689,6 @@ export class Drive extends DurableObject<Env> {
   list() {
     return this.#tree.list();
   }
-  /** Their files here made since `at`. */
-  madeSince(at: number): { app: string; id: string }[] {
-    return this.ctx.storage.sql.exec(`SELECT app, id FROM files WHERE created >= ?`, at).toArray() as { app: string; id: string }[];
-  }
   /** A file they just made: named after its app (or what its maker asked for), the first free name at the top, or an unsaved draft. */
   add(app: string, id: string, base: string, folder: string = ROOT, opts?: { draft?: boolean }): DriveFile {
     return this.#tree.add(app, id, base, Date.now(), folder, opts);
@@ -818,18 +812,13 @@ export class Directory extends DurableObject<Env> {
     return this.#dir.sameOrg(a, b);
   }
   /** The next people for the cleanup of ended sessions (sweepSessions), by id; none once it went over everyone. */
-  sweep(limit: number, of = "sessions-swept"): string[] | null {
-    const at = this.ctx.storage.kv.get<string | null>(of);
+  sweep(limit: number): string[] | null {
+    const at = this.ctx.storage.kv.get<string | null>("sessions-swept");
     return at === null ? null : this.#dir.people(at ?? "", limit);
   }
   /** It is done up to this person, or, with null, over everyone. */
-  swept(last: string | null, of = "sessions-swept"): void {
-    this.ctx.storage.kv.put(of, last);
-  }
-  /** Whom tidyAll is to try again, each with how often it did; with `next`, who that is from now on. */
-  tidyAgain(next?: Record<string, number>): Record<string, number> {
-    if (next) this.ctx.storage.kv.put("tidy-again", next);
-    return this.ctx.storage.kv.get<Record<string, number>>("tidy-again") ?? {};
+  swept(last: string | null): void {
+    this.ctx.storage.kv.put("sessions-swept", last);
   }
   /** The handles of those of `users` who have one: the Share sheet shows each person's. */
   handlesOf(users: string[]): Record<string, string> {
@@ -1369,48 +1358,6 @@ async function sweepSessions(exports: any): Promise<void> {
   log(failed ? "session-sweep-failed" : "retention", { what: "agent-sessions", people: people.length, ...(failed ? { failed } : {}) });
 }
 
-/** What was kept before Dec 25, 2026 with no end gets one: everyone's decisions, and the browser noted in each of their new files. TIDY_PEOPLE an hour, each once. */
-const TIDY_PEOPLE = 10;
-const OLD_COUNTS = [
-  "71151568e550247c4d89c6070fb28b5ad9301c7d82c2ebcddac559ffd19f1d88",
-  "7e7ce1e97f71a11394c9b6f4d300505db6d2bfefecc0548af82583993d829e8b",
-  "938b6ef236cf4fca4d18534bb85b14719c6446d4459a2544215f0bbe34550e65",
-];
-/** Whoever a call failed for is tried again on the next runs, this many in all. */
-const TIDY_TRIES = 5;
-/** Not a person: OLD_COUNTS, after everyone. */
-const COUNTS = "counts";
-async function tidyAll(exports: any): Promise<void> {
-  const dir = exports.Directory.getByName("all");
-  const people: string[] | null = await dir.sweep(TIDY_PEOPLE, "tidied");
-  const again: Record<string, number> = await dir.tidyAgain();
-  const now = [...Object.keys(again), ...(people ?? []), ...(people?.length === 0 ? [COUNTS] : [])];
-  let files = 0;
-  const failed: Record<string, number> = {};
-  const errors: string[] = [];
-  for (const who of now) {
-    const before = errors.length;
-    const each = <T>(run: () => Promise<T>) => (async () => run())().catch((e: unknown) => void errors.push((e instanceof Error ? `${e.name}: ${e.message}` : String(e)).slice(0, 200)));
-    if (who === COUNTS) for (const id of OLD_COUNTS) await each(() => exports.FileQuota.get(exports.FileQuota.idFromString(id)).tidy());
-    else {
-      await Promise.all(["AiAccount", "GithubAccount", "Inbox"].map((of) => each(() => exports[of].getByName(who).tidy())));
-      // The browser is noted since Dec 21, 2026.
-      const made = (await each(() => exports.Drive.getByName(who).madeSince(Date.UTC(2026, 11, 21)) as Promise<{ app: string; id: string }[]>)) ?? [];
-      for (let i = 0; i < made.length; i += 20) {
-        await Promise.all(made.slice(i, i + 20).map((f) => {
-          const ref = parseLiveWorkerId(f.id);
-          return ref && each(() => appRunner(exports, keptDid(f.app), { className: ref.name, name: ref.key }).wakeForMaker());
-        }));
-      }
-      files += made.length;
-    }
-    if (errors.length > before) failed[who] = (again[who] ?? 0) + 1;
-  }
-  await dir.tidyAgain(Object.fromEntries(Object.entries(failed).filter(([, tries]) => tries < TIDY_TRIES)));
-  if (people) await dir.swept(people.at(-1) ?? null, "tidied");
-  if (now.length) log("tidied", { people: now.length, files, failed: Object.keys(failed).length, ...(errors.length ? { errors: [...new Set(errors)].slice(0, 5) } : {}) });
-}
-
 export { AppStore } from "./app-store";
 
 export { AppEntry } from "./app-entry";
@@ -1432,6 +1379,5 @@ export default {
     const r = await ctx.exports.OAuthClients.getByName("dcr").sweep();
     log("retention", { what: "oauth-registrations", ...r });
     await sweepSessions(ctx.exports);
-    await tidyAll(ctx.exports);
   },
 };
