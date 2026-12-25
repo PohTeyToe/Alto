@@ -8,6 +8,7 @@ import { ALTO_INSTALL } from "../../../../packages/cli/src/connect.ts";
 import { Suspense, lazy, useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { Link, useLocation, useNavigate, useParams, useSearchParams } from "react-router";
 import { AppIcon } from "../components/AppIcon";
+import { SignInAgain } from "../components/SignInAgain";
 import { Button, IconButton, ghostButton } from "../components/Button";
 import { Icon } from "../components/Icon";
 import { Menu, MenuItem, MenuWords } from "../components/Menu";
@@ -16,14 +17,14 @@ import { listApps, onAppsChanged, type AppSummary } from "../lib/apps";
 import { dropCloudTreeCache, isUnread, ownCloudTree, UNREAD_WORDS, useAccount, WHOLE } from "../lib/cloud";
 import { COMING_SOON, useMacApp } from "../lib/mac-app";
 import { THIS_MAC_PATH, altoDesktop } from "../lib/alto-desktop";
-import { purgeAt } from "../lib/live-workers/model";
+import { SIGN_IN_ENDED, purgeAt } from "../lib/live-workers/model";
 import { signIn } from "../lib/sign-in";
 import { loadFileTree } from "../lib/files";
 import { liveWorkerHosts, type HostFile } from "../lib/live-workers/hosts";
 import type { HostLogin } from "../lib/live-workers/host-client";
-import { filesOnHost, hostLogins } from "../lib/live-workers/saved-hosts";
-import { HOSTS_CLOSED, appOn, appsOn, cantStart, PROVIDER_NAMES, sessionIdIn } from "../../../cloud/agent-sessions";
-import { addWithKey, addWithSignIn, hostConnections, loadCloudConnections, probeConnection, renewSignIn } from "../lib/connections-account";
+import { filesOnHost, hostLogins, signInAgain } from "../lib/live-workers/saved-hosts";
+import { HOSTS_CLOSED, PROVIDER_NAMES, appOn, appsOn, cantStart, sessionIdIn } from "../../../cloud/agent-sessions";
+import { type SessionConnection, addWithKey, addWithSignIn, hostConnections, loadCloudConnections, probeConnection } from "../lib/connections-account";
 import {
   SESSION_APP,
   aliasFrom,
@@ -586,6 +587,8 @@ function SessionPage({ id, where }: { id: string; where: Where }) {
   const [olderEnd, setOlderEnd] = useState(false);
   /** The newest call shown, for the refresh's `after` (the interval's closure would see a stale log). */
   const newest = useRef<number | undefined>(undefined);
+  /** Its host, when that no longer takes this Alto's sign-in: nothing here is read until the person signs in again. */
+  const [hostOut, setHostOut] = useState<string>();
   const [renaming, setRenaming] = useState(false);
   const [menu, setMenu] = useState(false);
   const more = useRef<HTMLButtonElement>(null);
@@ -604,7 +607,7 @@ function SessionPage({ id, where }: { id: string; where: Where }) {
     let dead = false;
     // The session (with its log's count) and, while the log is open, its rows refresh together.
     const load = () => {
-      void getSession(where, id).then((v) => !dead && setS(v), (e: Error) => !dead && setError(e.message));
+      void getSession(where, id).then((v) => !dead && (setS(v), setHostOut(undefined)), (e: Error) => !dead && ((e as { code?: string }).code === SIGN_IN_ENDED ? setHostOut(where) : setError(e.message)));
       if (logOpen) {
         const after = newest.current;
         void sessionLog(where, id, after === undefined ? {} : { after }).then((l) => {
@@ -622,6 +625,18 @@ function SessionPage({ id, where }: { id: string; where: Where }) {
     const t = setInterval(load, 10_000);
     return () => ((dead = true), clearInterval(t));
   }, [id, where, logOpen]);
+  /** The person's connections there, which say whose sign-in ended: read while one is open here, a minute apart. */
+  const [conns, setConns] = useState<SessionConnection[]>();
+  const [connsRead, setConnsRead] = useState(0);
+  const connects = s?.ended === undefined && !!s?.files.some((f) => f.kind);
+  useEffect(() => {
+    if (!connects) return;
+    let dead = false;
+    const load = () => void (where ? hostConnections(where) : loadCloudConnections(true).then((c) => c?.custom ?? [])).then((c) => !dead && setConns(c), () => {});
+    load();
+    const t = setInterval(load, 60_000);
+    return () => ((dead = true), clearInterval(t));
+  }, [connects, where, connsRead]);
   const act = async (f: () => Promise<AgentSessionView | void>) => {
     setError(undefined);
     try {
@@ -636,7 +651,7 @@ function SessionPage({ id, where }: { id: string; where: Where }) {
     const oldest = log?.at(-1)?.id;
     if (oldest) void sessionLog(where, id, { before: oldest }).then((page) => (setLog((shown) => mergeCalls(shown ?? [], page)), page.length < LOG_PAGE && setOlderEnd(true)), (e: Error) => setError(e.message));
   };
-  if (!s) return <AgentsHead>{error ? <p className={agentsError} role="alert">{error}</p> : null}</AgentsHead>;
+  if (!s) return <AgentsHead>{hostOut ? <SignedOutHost host={hostOut} /> : error ? <p className={agentsError} role="alert">{error}</p> : null}</AgentsHead>;
   const ended = s.ended !== undefined;
   const connected = s.agents.filter((a) => a.connected).length;
   /** Alto Cloud's sessions open files, and a host's that says so opens the host's own. */
@@ -691,7 +706,7 @@ function SessionPage({ id, where }: { id: string; where: Where }) {
         ) : (
           <ul className={agentsRows}>
             {s.files.map((f) => (
-              <OpenRow key={f.alias} session={s.id} f={f} app={apps.get(f.app)} ended={ended} everywhere={f.kind === "connection" ? where : undefined} onClose={() => act(() => closeInSession(where, id, f.alias))} onSwitch={(sw) => act(() => setSwitches(where, id, f.alias, sw))} />
+              <OpenRow key={f.alias} session={s.id} f={f} app={apps.get(f.app)} ended={ended} everywhere={f.kind === "connection" ? where : undefined} conns={f.kind ? conns : undefined} onRenewed={() => (setConnsRead((n) => n + 1), void act(() => setSwitches(where, id, f.alias, { refresh: true })))} onClose={() => act(() => closeInSession(where, id, f.alias))} onSwitch={(sw) => act(() => setSwitches(where, id, f.alias, sw))} />
             ))}
           </ul>
         )}
@@ -825,7 +840,7 @@ function SessionPage({ id, where }: { id: string; where: Where }) {
           </div>
         )}
       </AgentsHead>
-      {error && <p className={agentsError} role="alert">{error}</p>}
+      {hostOut ? <SignedOutHost host={hostOut} /> : error && <p className={agentsError} role="alert">{error}</p>}
       {traced && (
         <Tabs label="Session" items={SESSION_TABS} value={tab} onChange={setTab}>
           {tab === "transcript" ? (
@@ -1184,22 +1199,12 @@ const hostOf = (u: string) => {
 
 /** An open file or connection: its app, role, who opened it, its tools (switches behind the chevron) and Close. */
 /** `everywhere`: the personal host a connection is on, where its limits are its own, in every session. */
-function OpenRow({ session, f, app, ended, everywhere, onClose, onSwitch }: { session: string; f: SessionFile; app?: AppSummary; ended: boolean; everywhere?: string; onClose: () => void; onSwitch: (sw: Switches) => void }) {
+function OpenRow({ session, f, app, ended, everywhere, conns, onRenewed, onClose, onSwitch }: { session: string; f: SessionFile; app?: AppSummary; ended: boolean; everywhere?: string; conns?: SessionConnection[]; onRenewed: () => void; onClose: () => void; onSwitch: (sw: Switches) => void }) {
   const [tools, setTools] = useState(false);
+  const conn = conns?.find((c) => c.id === f.connection);
   /** The host's other connections to the same address: each has limits of its own. */
-  const [twins, setTwins] = useState<{ id: string; label: string }[]>([]);
-  /** Whether the connection signs in at its server, so its person can sign in again here. */
-  const [signsIn, setSignsIn] = useState(false);
-  useEffect(() => {
-    if (!tools || !f.kind) return;
-    let dead = false;
-    void (everywhere ? hostConnections(everywhere) : loadCloudConnections().then((c) => c?.custom ?? [])).then((cs) => {
-      if (dead) return;
-      if (everywhere) setTwins(cs.filter((c) => c.id !== f.connection && c.url === f.url));
-      setSignsIn(cs.find((c) => c.id === f.connection)?.auth === "oauth");
-    }, () => {});
-    return () => void (dead = true);
-  }, [tools, everywhere, f.kind, f.connection, f.url]);
+  const twins = everywhere && conns ? conns.filter((c) => c.id !== f.connection && c.url === f.url) : [];
+  const signedOut = !ended && conn?.signedOut === true;
   /** The session as the file's app knows it: an app that asks which session is which shows its last characters too. */
   const [known, setKnown] = useState<string>();
   useEffect(() => {
@@ -1222,15 +1227,21 @@ function OpenRow({ session, f, app, ended, everywhere, onClose, onSwitch }: { se
           {f.name}
         </span>
         <span className="agents-chip flex-none py-px px-1.5 rounded-full bg-muted text-muted-foreground text-[length:11px] leading-[16px]">{f.kind ? "Connection" : ROLE[f.role]}</span>
-        <span className={agentsItemMeta}>
-          {f.kind ? hostOf(f.url ?? "") : `opened by ${f.by ?? "you"}`} · {on === f.tools.length ? `${on} tools` : `${on} of ${f.tools.length} tools`}
-          {known && (
-            <span title={`${f.name} knows this session by an id that ends so.`}>
-              {" · session "}
-              <code>{known.slice(-6)}</code>
-            </span>
-          )}
-        </span>
+        {signedOut ? (
+          <span className={agentsItemMeta}>
+            <SignInAgain over connection={f.connection!} where={everywhere} before={`You're signed out of ${f.name}.`} after="Signed in again." onDone={onRenewed} />
+          </span>
+        ) : (
+          <span className={agentsItemMeta}>
+            {f.kind ? hostOf(f.url ?? "") : `opened by ${f.by ?? "you"}`} · {on === f.tools.length ? `${on} tools` : `${on} of ${f.tools.length} tools`}
+            {known && (
+              <span title={`${f.name} knows this session by an id that ends so.`}>
+                {" · session "}
+                <code>{known.slice(-6)}</code>
+              </span>
+            )}
+          </span>
+        )}
         {!ended && (
           <button className={`${ghostButton} ${agentsItemAction}`} onClick={onClose}>
             Close
@@ -1246,10 +1257,10 @@ function OpenRow({ session, f, app, ended, everywhere, onClose, onSwitch }: { se
               Read tools again
             </button>
           </p>
-          {signsIn && (
+          {conn?.auth === "oauth" && !signedOut && (
             <p className={agentsEmpty}>
               {/* Its tools are read with the new sign-in at once: that says whether it works. */}
-              <SignInAgain connection={f.connection!} where={everywhere} before="If its sign-in stopped working, sign in again as the same person. It stays open and goes on where it stopped." after="Signed in again. It goes on where it stopped." onDone={() => onSwitch({ refresh: true })} />
+              <SignInAgain connection={f.connection!} where={everywhere} before="If its sign-in stopped working, sign in again as the same person. It stays open and goes on where it stopped." after="Signed in again. It goes on where it stopped." onDone={onRenewed} />
             </p>
           )}
           {everywhere && (
@@ -1283,23 +1294,17 @@ function OpenRow({ session, f, app, ended, everywhere, onClose, onSwitch }: { se
   );
 }
 
-/** Sign in again for a connection whose sign-in stopped working: the new one takes the old one's place (renewSignIn). */
-function SignInAgain({ connection, where, before, after, onDone }: { connection: string; where: Where; before: string; after: string; onDone?: () => void }) {
-  const [state, setState] = useState<{ busy?: true; done?: true; error?: string }>({});
-  const start = () => {
-    const popup = window.open("about:blank", "_blank", "popup,width=520,height=720");
-    if (!popup) return setState({ error: "Your browser blocked the sign-in window." });
-    setState({ busy: true });
-    void renewSignIn(connection, popup, where).then(() => (setState({ done: true }), onDone?.()), (e: Error) => setState({ error: e.message }));
-  };
+/** A personal host that signed this Alto out, with the way back in, to this page. */
+function SignedOutHost({ host }: { host: string }) {
+  const [error, setError] = useState<string>();
   return (
-    <>
-      {state.done ? after : before}{" "}
-      <button type="button" className={ghostButton} disabled={state.busy} onClick={start}>
+    <p className="flex flex-wrap items-center gap-2 my-2 mx-0 text-ui" role="alert">
+      You're signed out of {host}.
+      <Button type="button" className="secondary" onClick={() => void signInAgain(host, location.pathname + location.search).catch((e: Error) => setError(e.message))}>
         Sign in again
-      </button>
-      {state.error && <span className={agentsError} role="alert">{state.error}</span>}
-    </>
+      </Button>
+      {error && <span className={agentsError}>{error}</span>}
+    </p>
   );
 }
 
@@ -1308,8 +1313,9 @@ function SignInAgain({ connection, where, before, after, onDone }: { connection:
  * here with the server's own sign-in or a key, in Alto: neither ever passes through an agent.
  */
 function OpenConnection({ where, onOpen, onCancel }: { where: Where; onOpen: (connection: string, alias?: string) => void; onCancel: () => void }) {
-  const [mine, setMine] = useState<{ id: string; label: string; url: string; auth: string }[]>();
+  const [mine, setMine] = useState<SessionConnection[]>();
   const [pick, setPick] = useState("");
+  const chosen = mine?.find((c) => c.id === pick);
   const [alias, setAlias] = useState("");
   const [adding, setAdding] = useState(false);
   const [url, setUrl] = useState("");
@@ -1405,9 +1411,9 @@ function OpenConnection({ where, onOpen, onCancel }: { where: Where; onOpen: (co
       <button type="button" className={ghostButton} onClick={onCancel}>
         Cancel
       </button>
-      {mine?.find((c) => c.id === pick)?.auth === "oauth" && (
+      {chosen?.auth === "oauth" && (
         <span className={agentsHint}>
-          <SignInAgain key={pick} connection={pick} where={where} before="If it doesn't open because its sign-in stopped working:" after="Signed in again. Open it now." />
+          <SignInAgain key={pick} over={chosen.signedOut} connection={pick} where={where} before={chosen.signedOut ? `You're signed out of ${chosen.label}.` : "If it doesn't open because its sign-in stopped working:"} after="Signed in again. Open it now." />
         </span>
       )}
     </form>

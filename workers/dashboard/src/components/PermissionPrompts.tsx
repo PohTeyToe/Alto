@@ -17,6 +17,7 @@ import { answerOwnerPrompt, type OwnerPrompt } from "../lib/owner-prompts";
 import { answerDeletePrompt, type DeletePrompt } from "../lib/delete-question";
 import { hostInSentence } from "../lib/files";
 import { answerHomePrompt, type HomePrompt, type WithoutQuestion } from "../lib/home-question";
+import { signInAgain } from "../lib/live-workers/saved-hosts";
 import { answerAddPrompt, type AddPrompt } from "../lib/add-question";
 import { answerUrlInstallPrompt, type UrlInstallPrompt } from "../lib/install-question";
 import { answerNetworkPrompt, promptLayerMounted, type NetworkUpdatePrompt } from "../lib/network-question";
@@ -363,11 +364,14 @@ const hostList = (hosts: string[], type: "conjunction" | "disjunction") => new I
  * goes by itself once the file is found. Escape or Not now: the app isn't opened.
  */
 function WithoutHostDialog({ prompt }: { prompt: Extract<HomePrompt, { question: WithoutQuestion }> }) {
-  const [{ missing, without, there }, setQuestion] = useState(prompt.question);
+  const [{ missing, signedOut, without, there }, setQuestion] = useState(prompt.question);
   const [looking, setLooking] = useState(true);
   const shown = useRef(true);
+  const [error, setError] = useState<string>();
   const one = missing.length === 1;
   const names = missing.map(hostInSentence);
+  /** The host to sign in to again, once no other is being asked. */
+  const out = looking ? undefined : signedOut[0];
   /** Follows the hosts being asked: the question changes as they answer, and goes when there is nothing to ask. */
   const look = async (again: boolean) => {
     setLooking(true);
@@ -385,21 +389,46 @@ function WithoutHostDialog({ prompt }: { prompt: Extract<HomePrompt, { question:
     return () => void (shown.current = false);
   }, []);
   return (
-    <Dialog onClose={() => answerHomePrompt(prompt.id, undefined)} heading={looking ? `Looking for your ${prompt.app.name} file` : `${hostList(names, "conjunction").replace(/^the /, "The ")} ${one ? "is" : "are"} out of reach`} icon={<AppIcon name={prompt.app.name} icon={prompt.app.icon} appKey={prompt.app.key} />}>
+    <Dialog
+      onClose={() => answerHomePrompt(prompt.id, undefined)}
+      heading={
+        looking
+          ? `Looking for your ${prompt.app.name} file`
+          : // One question at a time: once signed in again, the app asks about the others.
+            out
+            ? `You're signed out of ${hostList(signedOut.map(hostInSentence), "conjunction")}`
+            : `${hostList(names, "conjunction").replace(/^the /, "The ")} ${one ? "is" : "are"} out of reach`
+      }
+      icon={<AppIcon name={prompt.app.name} icon={prompt.app.icon} appKey={prompt.app.key} />}
+    >
       <p className={noticeLine}>
-        {looking ? `It may be on ${hostList(names, "disjunction")}. No answer yet.` : `Your ${prompt.app.name} file may be on ${one ? "it" : "one of them"}.`} {there ? `There is also one on ${there}. ` : ""}Go on without {one ? names[0] : "them"}, and Alto tells you if {one ? "it has" : "they have"} one when {one ? "it's" : "they're"} back. You keep both.
+        {out ? (
+          `Your ${prompt.app.name} file may be ${one ? "there" : "on one of them"}. ${there ? `There is also one on ${there}, and you keep both.` : "If you start a new one now, you keep both."}`
+        ) : (
+          <>
+            {looking ? `It may be on ${hostList(names, "disjunction")}. No answer yet.` : `Your ${prompt.app.name} file may be on ${one ? "it" : "one of them"}.`} {there ? `There is also one on ${there}. ` : ""}Go on without {one ? names[0] : "them"}, and Alto tells you if {one ? "it has" : "they have"} one when {one ? "it's" : "they're"} back. You keep both.
+          </>
+        )}
       </p>
       <div className={dialogActions}>
         <button type="button" className="ghost" onClick={() => answerHomePrompt(prompt.id, undefined)}>
           Not now
         </button>
-        <button type="button" className="ghost" autoFocus disabled={looking} onClick={() => void look(true)}>
-          {looking ? "Looking…" : "Try again"}
-        </button>
-        <button type="button" onClick={() => answerHomePrompt(prompt.id, "without")}>
+        {!out && (
+          <button type="button" className="ghost" autoFocus disabled={looking} onClick={() => void look(true)}>
+            {looking ? "Looking…" : "Try again"}
+          </button>
+        )}
+        <button type="button" className={out && "ghost"} onClick={() => answerHomePrompt(prompt.id, "without")}>
           {without}
         </button>
+        {out && (
+          <button type="button" autoFocus onClick={() => void signInAgain(out, `/a/${prompt.app.bundleId}`).catch((e: unknown) => setError(e instanceof Error ? e.message : String(e)))}>
+            Sign in again
+          </button>
+        )}
       </div>
+      {error && <p className={noticeLine} role="alert">{error}</p>}
     </Dialog>
   );
 }

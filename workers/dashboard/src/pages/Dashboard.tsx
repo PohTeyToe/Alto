@@ -632,7 +632,7 @@ export function Dashboard() {
             size: pin.view,
             ...(inside.length || (unlistedHosts && !unlistedHosts.has(pin.host ?? CLOUD))
               ? { rows: inside.slice(0, pin.view === "small" ? 5 : pin.view === "medium" ? 10 : 24) }
-              : { state: unlistedHosts?.get(pin.host ?? CLOUD) === "unreachable" ? ("failed" as const) : undefined }),
+              : { state: (unlistedHosts?.get(pin.host ?? CLOUD) ?? "loading") !== "loading" ? ("failed" as const) : undefined }),
           },
         }),
       });
