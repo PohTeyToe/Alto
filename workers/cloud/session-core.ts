@@ -317,13 +317,16 @@ function sseStream(onGone: () => void) {
   const writer = ts.writable.getWriter();
   const enc = new TextEncoder();
   let open = true;
+  const gone = () => {
+    if (!open) return;
+    open = false;
+    onGone();
+  };
+  // The reader can cancel between writes.
+  writer.closed.catch(gone);
   const write = (chunk: string) => {
     if (!open) return;
-    writer.write(enc.encode(chunk)).catch(() => {
-      if (!open) return;
-      open = false;
-      onGone();
-    });
+    writer.write(enc.encode(chunk)).catch(gone);
   };
   return {
     response: new Response(ts.readable, { headers: { "content-type": "text/event-stream", "cache-control": "no-store" } }),
