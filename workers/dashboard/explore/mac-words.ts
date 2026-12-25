@@ -1,4 +1,4 @@
-// What Alto for Mac's page says, for the page (Mac.tsx) and for the one with its words already in it (mac.ts).
+// What Alto for Mac's page says, for the page (AltoForMac.tsx) and for the one with its words already in it (mac.ts).
 export const MAC_TITLE = "Alto for Mac";
 export const MAC_TEXT = "Alto in a window of its own, with its icon in your Dock. Sign in, and your apps and files are the ones you have in the browser.";
 export const MAC_NEEDS = "Apple silicon, macOS 13.5 or later";

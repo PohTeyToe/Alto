@@ -1,4 +1,4 @@
-// The pages anyone may read, by path: Explore, the docs, Alto for Mac (Mac.tsx), the privacy policy and the terms (legal.ts). One list for the
+// The pages anyone may read, by path: Explore, the docs, Alto for Mac (AltoForMac.tsx), the privacy policy and the terms (legal.ts). One list for the
 // code that draws them (Explore.tsx: as pages of the shell, ../src/pages/Explore.tsx, and as the landing page's own for
 // whoever may not have the shell) and the worker that serves them (../worker.ts shellFile). Each is a reserved handle, so
 // no file's address is at any of them.

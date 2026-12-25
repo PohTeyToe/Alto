@@ -61,7 +61,7 @@ export function useMacApp(): MacApp | null | undefined {
 
 /** On a Mac, where it runs. (An iPad says it is one, and has touch.) */
 export const onMac = () => /Mac/.test(navigator.platform) && navigator.maxTouchPoints < 2;
-/** Its page (explore/Mac.tsx): the one place that has the download. */
+/** Its page (explore/AltoForMac.tsx): the one place that has the download. */
 export const MAC_PAGE = "/mac";
 
 export const COMING_SOON = "Alto for Mac is coming soon";

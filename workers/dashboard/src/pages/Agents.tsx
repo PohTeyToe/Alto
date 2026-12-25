@@ -6,7 +6,7 @@
 // Alto (harness-sdk's apps/alto-desktop) or Agentbase (apps/agentbase-desktop). GetMacApp offers Alto once it is out.
 import { ALTO_INSTALL } from "../../../../packages/cli/src/connect.ts";
 import { Suspense, lazy, useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
-import { Link, useLocation, useNavigate, useParams, useSearchParams } from "react-router";
+import { Link, useNavigate, useParams, useSearchParams } from "react-router";
 import { AppIcon } from "../components/AppIcon";
 import { BesideTicks, nameOf, namedFilesOn, rememberBeside, useBeside, type Beside } from "../components/BesideFiles";
 import { SignInAgain } from "../components/SignInAgain";
@@ -201,7 +201,6 @@ function AgentsHead({ children }: { children?: ReactNode }) {
   );
 }
 
-/** Whether this is a Mac, which the app is for: an iPad says it is one too, but has a touch screen. */
 /** In a copy of Alto Desktop from before its own part was in this tab, this Mac becomes a host in a window of the app's. */
 function ThisComputer({ onOpen }: { onOpen: () => void }) {
   return (
@@ -214,7 +213,7 @@ function ThisComputer({ onOpen }: { onOpen: () => void }) {
 }
 
 /**
- * How a Mac becomes a host: get Alto for Mac on its page (explore/Mac.tsx), open it, sign in. Until a build of it is out, that it is
+ * How a Mac becomes a host: get Alto for Mac on its page (explore/AltoForMac.tsx), open it, sign in. Until a build of it is out, that it is
  * coming. Anywhere else than on a Mac, it says to come back on one. `mayAdd`: the person may connect a computer; to anyone
  * else, and signed out, the app is Alto in a window.
  */
@@ -376,10 +375,9 @@ function HostList() {
   const placed = placements(hosts);
   const loose = now ? now.sessions.filter((v) => !placed.has(v.id)) : [];
   const looseUnread = now ? now.unread.filter((u) => !placed.has(u)) : [];
-  // How to get the Mac app, under the hosts: asked for here, or by the sidebar's Install until Dec 25, 2026 (a tab kept from before).
-  const [asked, setAdding] = useState(false);
+  // How to get the Mac app, under the hosts.
+  const [adding, setAdding] = useState(false);
   const mac = useMacApp();
-  const adding = asked || (useLocation().state as { get?: boolean } | null)?.get === true;
   return (
     <>
       <AgentsHead>

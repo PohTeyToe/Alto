@@ -957,7 +957,7 @@ body {
     padding: var(--space-24) var(--space-20, 20px) var(--space-32);
   }
 }
-/* Alto for Mac (Mac.tsx): its icon, name and words, the download, and its window under them. */
+/* Alto for Mac (AltoForMac.tsx): its icon, name and words, the download, and its window under them. */
 .mac {
   box-sizing: border-box;
   display: flex;

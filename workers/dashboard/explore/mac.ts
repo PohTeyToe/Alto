@@ -1,4 +1,4 @@
-// Alto for Mac's page (Mac.tsx), as a page of its own beside the landing page's (explore/mac.html), with its words in for
+// Alto for Mac's page (AltoForMac.tsx), as a page of its own beside the landing page's (explore/mac.html), with its words in for
 // whoever reads it without running scripts, and its picture for a link to it (words.ts).
 import { resolve } from "node:path";
 import type { Plugin } from "vite";
