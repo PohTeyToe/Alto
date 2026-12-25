@@ -1,6 +1,6 @@
 # Privacy policy
 
-Last updated December 24, 2026
+Last updated December 25, 2026
 
 Alto is made by AgentbaseAI Inc., a Delaware company in San Francisco. This page says what Alto keeps about you, who else gets it, and what you can do about it. It covers alto-os.com, the Alto cloud and Alto's command line tools. Questions: [privacy@assistant-ui.com](mailto:privacy@assistant-ui.com).
 
@@ -108,7 +108,7 @@ We are in the United States, and so is our sign-in database. Files in Alto's clo
 - **Apps you publish:** for good, also after you delete your account, since other people's files run on them. You can take them out of the store.
 - **Short notes:** which browser you decided a permission in, about an hour, and when, 30 days; which browser made a new file, about a week.
 - **A handle you gave up:** for good, so that nobody else can take it.
-- **That you were on someone's file:** your name and picture, as long as the file, also after you leave, so that what you wrote there keeps its author.
+- **That you were on someone's file:** your name and picture, as long as the file or until you delete your account, also after you leave, so that what you wrote there keeps its author.
 - **Agent sessions:** until 30 days after they end, in Trash. You can also delete them at once.
 - **Server logs:** up to 7 days.
 - **Error reports:** as long as they help us fix or recognize a problem. There is no fixed date.
