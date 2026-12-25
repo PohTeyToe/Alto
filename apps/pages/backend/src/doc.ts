@@ -1,5 +1,6 @@
 // A Pages file's page, for both sides: the file keeps it (host.ts) and the page lays its own edits over it until the
-// file has them (src/main.tsx). A page is a title and blocks in an order. Every change is an Edit, which names blocks
+// file has them (src/main.tsx). A page is a title, an icon and a cover if it has them, whether it is pinned, and blocks
+// in an order. Every change is an Edit, which names blocks
 // by id: two people's edits to different blocks both stay, and on one block the last one wins.
 //
 // A block's words are inline Markdown, so a person's bold and an agent's are the same text (src/inline.ts reads and
@@ -27,10 +28,28 @@ export type Block = {
   indent?: number;
 };
 
-export type Page = { title: string; blocks: Record<string, Block>; order: string[] };
+export type Page = {
+  title: string;
+  /** One emoji beside the title, or "" for none. */
+  icon: string;
+  /** The wallpaper over the title, by its name (alto-ui/kit/bg), or "" for none. */
+  cover: string;
+  /** Whether the cover flows slowly, as a wallpaper does. */
+  coverMotion: boolean;
+  /** Pinned, for everyone on the page. */
+  pinned: boolean;
+  blocks: Record<string, Block>;
+  order: string[];
+};
 
 export type Edit = {
   title?: string;
+  /** "" takes it away. */
+  icon?: string;
+  /** "" takes it away. */
+  cover?: string;
+  coverMotion?: boolean;
+  pinned?: boolean;
   /** Blocks that are new or changed, whole. A new one goes last unless `place` names it. */
   put?: Block[];
   /** Where blocks go, one after another: after that block, or first (null). One whose `after` is gone stays where it is. */
@@ -41,6 +60,10 @@ export type Edit = {
 // `chars` is all the blocks' text together. The file's host loads the whole page (SQLite's rows, then its blocks) and
 // builds a browser's snapshot of it: about 6 bytes a character in CJK, so 2,000,000 is some 13 MB of a 128 MB isolate.
 export const MAX = { title: 200, text: 20_000, blocks: 2000, chars: 2_000_000, indent: 4 };
+
+/** One emoji, as a person sees it: its parts joined, with its skin tone or flag. */
+const EMOJI = /^\p{Extended_Pictographic}[\p{Extended_Pictographic}\p{Emoji_Modifier}\p{Regional_Indicator}\u200d\ufe0f]{0,15}$|^\p{Regional_Indicator}{2}$/u;
+const COVER = /^[a-z0-9-]{1,32}$/;
 
 const ID = /^[\w-]{1,64}$/;
 const list = (value: unknown, what: string): unknown[] => {
@@ -79,6 +102,19 @@ export function readEdit(input: unknown, page: Page): Edit {
     if (typeof e.title !== "string" || e.title.length > MAX.title || e.title.includes("\n")) throw new Error(`A title is one line of at most ${MAX.title} characters.`);
     edit.title = e.title;
   }
+  if (e.icon !== undefined) {
+    if (typeof e.icon !== "string" || (e.icon && !EMOJI.test(e.icon))) throw new Error("An icon is one emoji.");
+    edit.icon = e.icon;
+  }
+  if (e.cover !== undefined) {
+    if (typeof e.cover !== "string" || (e.cover && !COVER.test(e.cover))) throw new Error("A cover is a wallpaper's name: up to 32 lowercase letters, digits or -.");
+    edit.cover = e.cover;
+  }
+  for (const flag of ["coverMotion", "pinned"] as const) {
+    if (e[flag] === undefined) continue;
+    if (typeof e[flag] !== "boolean") throw new Error(`${flag} is true or false.`);
+    edit[flag] = e[flag];
+  }
   const put = list(e.put, "put").map(block);
   const place = list(e.place, "place").map((p) => {
     const { id: which, after } = (typeof p === "object" && p ? p : {}) as { id?: unknown; after?: unknown };
@@ -103,6 +139,10 @@ export function readEdit(input: unknown, page: Page): Edit {
 /** Makes the edit in `page`, in place. Making it twice changes nothing more, so a browser lays its own over what the file has. */
 export function apply(page: Page, edit: Edit): void {
   if (edit.title !== undefined && edit.title !== page.title) page.title = edit.title;
+  if (edit.icon !== undefined && edit.icon !== page.icon) page.icon = edit.icon;
+  if (edit.cover !== undefined && edit.cover !== page.cover) page.cover = edit.cover;
+  if (edit.coverMotion !== undefined && edit.coverMotion !== page.coverMotion) page.coverMotion = edit.coverMotion;
+  if (edit.pinned !== undefined && edit.pinned !== page.pinned) page.pinned = edit.pinned;
   // The order is made here and set once: the file's state keeps and sends each set of it whole.
   const was = page.order;
   let order = [...was];

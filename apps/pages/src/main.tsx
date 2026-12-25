@@ -1,6 +1,9 @@
 // Pages' page: the file's title and blocks, live for everyone on the file. The blocks are one editable element that
-// editor.ts runs; this file puts it on the page with what floats over it: the bar, the menu a "/" opens, the marks over
-// selected words, a link's own pill, and the grip beside the block under the pointer. The page and its one command are
+// editor.ts runs; this file puts it on the page with what floats over it: the bar, whose first pill is the page's own
+// (its icon and title, with the page's menu), the menu a "/" opens, the marks over
+// selected words, a link's own pill, and the grip beside the block under the pointer. Over the title are the page's
+// cover and icon, and the buttons that add them. A drag from the ground beside the column draws a band, which picks the
+// blocks it touches whole (alto-ui/marquee). The page and its one command are
 // the file's Statewire host's (backend/src/host.ts), over cloudTransport: the editor hands back what the person changed
 // as an Edit, and Statewire lays the edits the file hasn't answered yet over the page it has (optimistic), so typing
 // never waits. Nothing is kept here.
@@ -8,6 +11,7 @@ import "./styles.css";
 import {
   ArrowUp02Icon,
   CheckListIcon,
+  ClipboardIcon,
   Copy01Icon,
   Delete02Icon,
   DragDropVerticalIcon,
@@ -15,11 +19,16 @@ import {
   Heading01Icon,
   Heading02Icon,
   Heading03Icon,
+  Image01Icon,
   LeftToRightListBulletIcon,
   LeftToRightListNumberIcon,
   Link02Icon,
+  PencilEdit02Icon,
+  PinIcon,
   QuoteDownIcon,
   Redo02Icon,
+  Share08Icon,
+  SmileIcon,
   SolidLine01Icon,
   SourceCodeIcon,
   TextBoldIcon,
@@ -33,14 +42,19 @@ import {
 } from "@hugeicons/core-free-icons";
 import { alto, CloudError, type LiveWorker } from "@alto-os/sdk";
 import { cloudTransport } from "@alto-os/sdk/statewire";
-import { AppName } from "alto-ui/app-name";
-import { Icon, IconButton, Item, Line, Menu, Pop, Sub, Tip, Toasts, Waiting, type AnyIcon, type Toast } from "alto-ui/kit";
+import { useAppName } from "alto-ui/app-name";
+import { copyText } from "alto-ui/clipboard";
+import { Dialog, Fold, Icon, IconButton, Item, LikeButton, Line, Menu, Pop, Skeleton, SkeletonReveal, Sub, Switch, Tip, Toasts, useBack, Waiting, type AnyIcon, type Toast } from "alto-ui/kit";
+import { BACKGROUNDS, Bg } from "alto-ui/kit/bg";
+import { useDark } from "alto-ui/kit/theme";
 import { useCanWrite } from "alto-ui/live";
-import { useEffect, useLayoutEffect, useReducer, useRef, useState, type CSSProperties, type FormEvent, type PointerEvent as ReactPointerEvent } from "react";
+import { useMarquee } from "alto-ui/marquee";
+import { useCallback, useEffect, useLayoutEffect, useReducer, useRef, useState, type CSSProperties, type FormEvent, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
 import { createRoot } from "react-dom/client";
 import { useStatewire, type Statewire } from "statewire";
 import { apply, MAX, readEdit, type Edit, type Kind } from "../backend/src/doc";
 import type { Commands, State } from "../backend/src/host";
+import { toText } from "./clip";
 import { Editor } from "./editor";
 import { BIT, linkOf, type Mark } from "./inline";
 
@@ -80,6 +94,53 @@ const coarse = matchMedia("(pointer: coarse)");
 const narrow = matchMedia("(max-width: 720px)");
 const newId = () => `b${Math.random().toString(36).slice(2, 12)}`;
 
+/** The emoji a page's icon is picked from: faces, marks, work, places, nature, food, play, animals. */
+const EMOJI = "😀 😊 😎 🥳 🤔 👋 🤝 🙌 ❤️ 🔥 ⭐ ✨ 🎉 💡 📌 🎯 📝 📚 📖 📅 ✅ 📈 💼 💰 💻 🛠️ 🔬 🧪 🔒 🔑 💬 📣 🚀 🧭 🗺️ ✈️ 🏠 🏝️ ⛰️ 🌍 🌱 🌸 🌳 🌈 ☀️ 🌙 ❄️ 🌊 ☕ 🍕 🍎 🥑 🍰 🍷 🎵 🎨 🎬 📷 🎮 ⚽ 🏃 🧘 🐶 🐱 🦊 🐻 🐝 🦋 🐢 🐳 🦉 🌵".split(" ");
+
+/** The emoji to pick a page's icon from, and with one picked already, the way to take it off. */
+function Icons({ value, onPick }: { value: string; onPick: (icon: string) => void }) {
+  return (
+    <>
+      <div className="icons" role="group" aria-label="Icons">
+        {EMOJI.map((emoji) => (
+          <button key={emoji} type="button" aria-pressed={emoji === value} onClick={() => onPick(emoji)}>
+            {emoji}
+          </button>
+        ))}
+      </div>
+      {value && (
+        <div className="pick-foot">
+          <button type="button" className="tb is-danger" onClick={() => onPick("")}>
+            <Icon name={Delete02Icon} />
+            <span>Remove icon</span>
+          </button>
+        </div>
+      )}
+    </>
+  );
+}
+
+/** The wallpapers to pick a page's cover from, each a small picture of itself, and under them whether the cover flows. */
+function Covers({ value, dark, motion, onPick, onMotion }: { value: string; dark: boolean; motion: boolean; onPick: (cover: string) => void; onMotion: (motion: boolean) => void }) {
+  return (
+    <>
+    <div className="covers" role="group" aria-label="Covers">
+      {Object.keys(BACKGROUNDS).map((name) => (
+        <Tip key={name} label={name[0]!.toUpperCase() + name.slice(1)}>
+          <button type="button" aria-label={name} aria-pressed={name === value} onClick={() => onPick(name)}>
+            <Bg name={name} dark={dark} swatch />
+          </button>
+        </Tip>
+      ))}
+    </div>
+    <label className="panel-switch covers-motion">
+      Motion
+      <Switch label="Motion" on={motion} onChange={onMotion} />
+    </label>
+    </>
+  );
+}
+
 /** The field a link is typed in: Enter, or its button, sets it. */
 function LinkForm({ href, onSet }: { href?: string; onSet: (href: string) => void }) {
   const [text, setText] = useState(href ?? "");
@@ -96,7 +157,29 @@ function LinkForm({ href, onSet }: { href?: string; onSet: (href: string) => voi
   );
 }
 
-function Sheet({ state, canEdit, send, editor: held }: { state: State; canEdit: boolean; send: (edit: Edit) => void; editor: { current: Editor | undefined } }) {
+/**
+ * What floats over the page while `show`: it comes in (styles.css, .floats) and, a little quicker, goes the way it
+ * came, showing as it goes what it showed last. `children` is asked only while it shows.
+ */
+function Float({ show, children }: { show: boolean; children: () => ReactNode }) {
+  const last = useRef<ReactNode>(null);
+  const [here, setHere] = useState(show);
+  if (show) last.current = children();
+  if (show && !here) setHere(true);
+  useEffect(() => {
+    if (show) return;
+    const gone = setTimeout(() => setHere(false), 80);
+    return () => clearTimeout(gone);
+  }, [show]);
+  return here ? (
+    <div className="float" data-leaving={!show || undefined} inert={!show}>
+      {last.current}
+    </div>
+  ) : null;
+}
+
+/** `say`: a line for the person, about what was just done or, as a `problem`, what went wrong. */
+function Sheet({ state, canEdit, send, say, editor: held }: { state: State; canEdit: boolean; send: (edit: Edit) => void; say: (text: string, problem?: boolean) => void; editor: { current: Editor | undefined } }) {
   const root = useRef<HTMLDivElement>(null);
   const title = useRef<HTMLTextAreaElement>(null);
   const [, redraw] = useReducer((n: number) => n + 1, 0);
@@ -114,6 +197,29 @@ function Sheet({ state, canEdit, send, editor: held }: { state: State; canEdit: 
   /** A block being dragged by its grip: where it would land. */
   const [drop, setDrop] = useState<{ id: string; after: string | null; top: number; left: number; width: number }>();
   const lastBox = useRef<DOMRect>(undefined);
+  const name = useAppName();
+  const dark = useDark();
+  /** Where the focus goes as the page's menu closes, when a row of it sent it somewhere: the title, a picker's button. */
+  const next = useRef<HTMLElement>(null);
+  const back = useBack();
+  /** The title takes the focus with all of it selected: Rename. */
+  const renaming = useRef(false);
+
+  /** A row of the page's menu that goes on at something on the page: the page scrolls to its top, where they all are. */
+  function go(to: HTMLElement | null, then?: () => void) {
+    next.current = to;
+    root.current!.closest(".page")!.scrollTo({ top: 0 });
+    // Once the menu is gone and the focus is there.
+    if (then) setTimeout(then, 150);
+  }
+  const picker = (what: "icon" | "cover") => document.querySelector<HTMLElement>(`.fold[data-open] [data-pick="${what}"]`);
+  // The icon and the cover as they last were, to show while they fold away.
+  const kept = useRef({ icon: state.icon, cover: state.cover });
+  if (state.icon) kept.current.icon = state.icon;
+  if (state.cover) kept.current.cover = state.cover;
+  const { icon, cover } = kept.current;
+  /** The dialog the app's icon opens. */
+  const [about, setAbout] = useState(false);
 
   const blocks = state.order.flatMap((id) => state.blocks[id] ?? []);
   const editor = held.current;
@@ -194,6 +300,13 @@ function Sheet({ state, canEdit, send, editor: held }: { state: State; canEdit: 
     "--x": `${b.left + b.width / 2}px`,
     top: below ? Math.min(b.bottom + 8, innerHeight - height - 8) : b.top - height - 8,
   } as CSSProperties);
+  /** A drag that starts on the ground draws a band: the blocks it touches are picked whole. */
+  const band = useMarquee(
+    editor?.picks ?? [],
+    (ids) => held.current?.choose(ids),
+    () => root.current!.querySelectorAll<HTMLElement>(".blk"),
+  );
+
   /** A pill tells the styles how wide it is, so they keep it inside the window. */
   const sized = (el: HTMLElement | null) => void el?.style.setProperty("--w", `${el.offsetWidth}px`);
   const under = (b: DOMRect, height: number): CSSProperties => ({ left: Math.max(8, Math.min(b.left, innerWidth - 248)), ...(innerHeight - b.bottom > height + 16 ? { top: b.bottom + 6 } : { bottom: innerHeight - b.top + 6 }) });
@@ -246,43 +359,98 @@ function Sheet({ state, canEdit, send, editor: held }: { state: State; canEdit: 
   const gripped = grip && blocks.find((b) => b.id === grip.id);
   return (
     <>
-      <header className="bar">
-        <div className="bar-side">
-          <h1 className="pill is-words">
-            <Icon name={File01Icon} />
-            <span>
-              <AppName />
-            </span>
-          </h1>
-        </div>
-        <div className="bar-side">
-          {canEdit ? (
-            <div className="pill">
-              <IconButton icon={Undo02Icon} label="Undo" shortcut="mod+z" disabled={!editor?.canUndo} onClick={() => editor?.undo()} />
-              <IconButton icon={Redo02Icon} label="Redo" shortcut="mod+shift+z" disabled={!editor?.canRedo} onClick={() => editor?.undo(true)} />
-            </div>
-          ) : (
-            <p className="pill is-words">
-              <span>View only</span>
-            </p>
-          )}
-        </div>
-      </header>
       <main
         className="page"
         onPointerMove={hover}
         onPointerLeave={(e) => !gripOpen && !drop && !(e.relatedTarget instanceof Element && e.relatedTarget.closest(".grip")) && setGrip(undefined)}
         onScroll={() => (redraw(), !gripOpen && setGrip(undefined))}
-        onPointerDown={(e) => (e.target as HTMLElement).closest(".doc") && setDragging(true)}
+        onPointerDown={(e) => {
+          if ((e.target as HTMLElement).closest(".doc")) setDragging(true);
+          else if (canEdit && (e.target === e.currentTarget || e.target === root.current!.parentElement)) band.onPointerDown(e);
+        }}
         onMouseDown={(e) => {
-          // A press under the last block is a press at its end.
+          // A press beside the column is a press in the text nearest to it, and one under the last block a press at its end.
           if (e.target !== e.currentTarget && e.target !== root.current!.parentElement) return;
-          if (e.clientY < root.current!.getBoundingClientRect().bottom) return;
+          const column = root.current!.getBoundingClientRect();
+          if (e.clientY < column.top) return;
           e.preventDefault();
-          editor?.focus(true);
+          if (e.clientY > column.bottom) editor?.focus(true);
+          else editor?.press(e.clientX, e.clientY, e.detail);
         }}
       >
         <article className="sheet">
+          {/* Each folds open as it comes and shut as it goes (the kit's Fold), so the title under them never jumps. */}
+          <div className="head">
+            <Fold open={!!state.cover}>
+              {cover && (
+                <div className="cover">
+                  {/* Still, unless the person turned its motion on. */}
+                  <Bg name={cover} dark={dark} motion={state.coverMotion} />
+                  {canEdit && (
+                    <div className="pill">
+                      <Pop label="Cover" align="end" trigger={<button type="button" className="tb" data-pick="cover">Change cover</button>}>
+                        {(close) => <Covers value={state.cover} dark={dark} motion={state.coverMotion} onPick={(to) => (close(), send({ cover: to }))} onMotion={(coverMotion) => send({ coverMotion })} />}
+                      </Pop>
+                      <IconButton icon={Delete02Icon} label="Remove cover" className="is-danger" onClick={() => send({ cover: "" })} />
+                    </div>
+                  )}
+                </div>
+              )}
+            </Fold>
+            <Fold open={!!state.icon}>
+              {icon &&
+                (canEdit ? (
+                  <Pop
+                    label="Icon"
+                    align="start"
+                    tip="Change icon"
+                    trigger={
+                      <button type="button" className="page-icon" aria-label={`Icon: ${icon}`} data-pick="icon">
+                        <span key={icon}>{icon}</span>
+                      </button>
+                    }
+                  >
+                    {(close) => <Icons value={state.icon} onPick={(to) => (close(), send({ icon: to }))} />}
+                  </Pop>
+                ) : (
+                  <div className="page-icon" role="img" aria-label={`Icon: ${icon}`}>
+                    <span key={icon}>{icon}</span>
+                  </div>
+                ))}
+            </Fold>
+            <Fold open={canEdit && (!state.icon || !state.cover)}>
+              <div className="adds">
+                {!state.icon && (
+                  <Pop
+                    label="Icon"
+                    align="start"
+                    trigger={
+                      <button type="button" className="tb" data-pick="icon">
+                        <Icon name={SmileIcon} />
+                        <span>Add icon</span>
+                      </button>
+                    }
+                  >
+                    {(close) => <Icons value="" onPick={(to) => (close(), send({ icon: to }))} />}
+                  </Pop>
+                )}
+                {!state.cover && (
+                  <Pop
+                    label="Cover"
+                    align="start"
+                    trigger={
+                      <button type="button" className="tb" data-pick="cover">
+                        <Icon name={Image01Icon} />
+                        <span>Add cover</span>
+                      </button>
+                    }
+                  >
+                    {(close) => <Covers value="" dark={dark} motion={state.coverMotion} onPick={(to) => (close(), send({ cover: to }))} onMotion={(coverMotion) => send({ coverMotion })} />}
+                  </Pop>
+                )}
+              </div>
+            </Fold>
+          </div>
           <textarea
             ref={title}
             className="title"
@@ -297,6 +465,10 @@ function Sheet({ state, canEdit, send, editor: held }: { state: State; canEdit: 
               setDraft(text);
               send({ title: text });
             }}
+            onFocus={(e) => {
+              if (renaming.current) e.currentTarget.select();
+              renaming.current = false;
+            }}
             onBlur={() => setDraft(undefined)}
             onKeyDown={(e) => {
               if (e.nativeEvent.isComposing) return;
@@ -309,9 +481,87 @@ function Sheet({ state, canEdit, send, editor: held }: { state: State; canEdit: 
           <div ref={root} className="doc" role="textbox" aria-multiline aria-label="Page" aria-readonly={!canEdit} spellCheck data-refocus />
         </article>
       </main>
+      {/* After the page, which fades under it: so its buttons are over the page, and take the presses. */}
+      <header className="bar">
+        <div className="bar-side">
+          <Tip label={name}>
+            <button type="button" className="pill app-btn" aria-label={name} aria-haspopup="dialog" onClick={() => setAbout(true)}>
+              <img src="/icon.svg" alt="" />
+            </button>
+          </Tip>
+          <Menu
+            label="Page"
+            width={220}
+            refocus={() => next.current ?? back.refocus()}
+            onOpenChange={(open) => {
+              back.onOpenChange(open);
+              if (open) next.current = null;
+            }}
+            trigger={
+              <button type="button" className="pill is-words page-name">
+                <span key={state.icon} aria-hidden>
+                  {state.icon || <Icon name={File01Icon} />}
+                </span>
+                <span>{state.title || "Untitled"}</span>
+                <Icon name="chevron-down" />
+              </button>
+            }
+          >
+            {canEdit && (
+              <>
+                <Item icon={PencilEdit02Icon} onSelect={() => ((renaming.current = true), go(title.current))}>
+                  Rename
+                </Item>
+                <Item icon={SmileIcon} onSelect={() => go(picker("icon"), () => picker("icon")?.click())}>
+                  {state.icon ? "Change icon" : "Add icon"}
+                </Item>
+                <Item icon={Image01Icon} onSelect={() => go(picker("cover"), () => picker("cover")?.click())}>
+                  {state.cover ? "Change cover" : "Add cover"}
+                </Item>
+                <Line />
+              </>
+            )}
+            <Item
+              icon={ClipboardIcon}
+              onSelect={() =>
+                void copyText((state.title ? `# ${state.title}\n\n` : "") + toText(blocks)).then(
+                  () => say("Copied as Markdown.", false),
+                  (e: unknown) => say(errorText(e), true),
+                )
+              }
+            >
+              Copy as Markdown
+            </Item>
+            <Item icon={Share08Icon} onSelect={() => void alto.share().catch((e: unknown) => say(errorText(e), true))}>
+              Share…
+            </Item>
+          </Menu>
+        </div>
+        <div className="bar-side">
+          {canEdit ? (
+            <>
+              {/* The kit's LikeButton with a pin, as Alto's own pin is: it fills with a pop as it is pinned. */}
+              <div className="pill">
+                <Tip label={state.pinned ? "Unpin" : "Pin"}>
+                  <LikeButton icon={PinIcon} liked={state.pinned} label={state.pinned ? "Unpin page" : "Pin page"} onChange={(pinned) => send({ pinned })} />
+                </Tip>
+              </div>
+            <div className="pill">
+              <IconButton icon={Undo02Icon} label="Undo" shortcut="mod+z" disabled={!editor?.canUndo} onClick={() => editor?.undo()} />
+              <IconButton icon={Redo02Icon} label="Redo" shortcut="mod+shift+z" disabled={!editor?.canRedo} onClick={() => editor?.undo(true)} />
+            </div>
+            </>
+          ) : (
+            <p className="pill is-words">
+              <span>View only</span>
+            </p>
+          )}
+        </div>
+      </header>
 
-      {slash && found.length > 0 && live && (
-        <div className="menu floats" role="listbox" aria-label="Blocks" style={under(live, Math.min(found.length * 29 + 12, 320))} onMouseDown={(e) => e.preventDefault()}>
+      <Float show={!!slash && found.length > 0 && !!live}>
+        {() => (
+        <div className="menu floats" role="listbox" aria-label="Blocks" style={under(live!, Math.min(found.length * 29 + 12, 320))} onMouseDown={(e) => e.preventDefault()}>
           {found.map((k, i) => (
             <div key={k.kind} className="mi" role="option" aria-selected={i === at} data-highlighted={i === at || undefined} onPointerMove={() => i !== at && setRow(i)} onClick={() => editor!.pick(k.kind)}>
               <Icon name={k.icon} size={16} />
@@ -319,10 +569,12 @@ function Sheet({ state, canEdit, send, editor: held }: { state: State; canEdit: 
             </div>
           ))}
         </div>
-      )}
+        )}
+      </Float>
 
-      {marking && (
-        <div ref={sized} className="pill floats marks" role="toolbar" aria-label="Selected text" style={over(box, 32)}>
+      <Float show={marking}>
+        {() => (
+        <div ref={sized} className="pill floats marks" role="toolbar" aria-label="Selected text" style={over(box!, 32)}>
           <Menu
             label="Turn into"
             tip="Turn into"
@@ -337,43 +589,55 @@ function Sheet({ state, canEdit, send, editor: held }: { state: State; canEdit: 
             }
           >
             {TURNS.map((k) => (
-              <Item key={k.kind} icon={k.icon} checked={k.kind === chosen.kind} onSelect={() => editor!.turn(k.kind)}>
+              <Item key={k.kind} icon={k.icon} checked={k.kind === chosen!.kind} onSelect={() => editor!.turn(k.kind)}>
                 {k.label}
               </Item>
             ))}
           </Menu>
           <span className="pill-line" />
           {MARKS.map((m) => (
-            <IconButton key={m.mark} icon={m.icon} label={m.label} shortcut={m.shortcut} on={!!(chosen.marks & BIT[m.mark])} onClick={() => editor!.mark(m.mark)} />
+            <IconButton key={m.mark} icon={m.icon} label={m.label} shortcut={m.shortcut} on={!!(chosen!.marks & BIT[m.mark])} onClick={() => editor!.mark(m.mark)} />
           ))}
-          <Pop label="Link" side="bottom" onOpenChange={setBusy} trigger={<IconButton icon={Link02Icon} label="Link" shortcut="mod+k" on={!!chosen.href} data-link />}>
-            {(close) => <LinkForm href={chosen.href} onSet={(href) => (close(), editor!.link(href))} />}
+          <Pop label="Link" side="bottom" onOpenChange={setBusy} trigger={<IconButton icon={Link02Icon} label="Link" shortcut="mod+k" on={!!chosen!.href} data-link />}>
+            {(close) => <LinkForm href={chosen!.href} onSet={(href) => (close(), editor!.link(href))} />}
           </Pop>
-          {chosen.href && <IconButton icon={Unlink02Icon} label="Remove link" onClick={() => editor!.link(undefined)} />}
+          {chosen!.href && <IconButton icon={Unlink02Icon} label="Remove link" onClick={() => editor!.link(undefined)} />}
         </div>
-      )}
+        )}
+      </Float>
 
-      {linked && !marking && (
-        <div ref={sized} className="pill floats linked" style={over(live, 32, true)}>
+      <Float show={linked && !marking}>
+        {() => (
+        <div ref={sized} className="pill floats linked" style={over(live!, 32, true)}>
           <Tip label="Open link">
-            <button type="button" className="tb" onMouseDown={(e) => e.preventDefault()} onClick={() => void alto.openExternal(chosen.href!).catch(() => {})}>
+            <button type="button" className="tb" onMouseDown={(e) => e.preventDefault()} onClick={() => void alto.openExternal(chosen!.href!).catch(() => {})}>
               <Icon name={Link02Icon} />
-              <span>{chosen.href!.replace(/^https?:\/\/(www\.)?|^mailto:/, "")}</span>
+              <span>{chosen!.href!.replace(/^https?:\/\/(www\.)?|^mailto:/, "")}</span>
             </button>
           </Tip>
           <IconButton icon={Unlink02Icon} label="Remove link" onClick={() => editor!.link(undefined)} />
         </div>
-      )}
+        )}
+      </Float>
 
       {/* It stays while its block is dragged: the drag is the pointer's hold on it. */}
-      {grip && gripped && (
-        <div className="grip" style={{ top: grip.top, left: grip.left }} onPointerLeave={(e) => !gripOpen && !(e.relatedTarget instanceof Element && e.relatedTarget.closest(".page")) && setGrip(undefined)}>
-          <Menu label="Block" width={200} onOpenChange={setGripOpen} trigger={<IconButton icon={DragDropVerticalIcon} label="Drag to move, press for more" side="left" onPointerDown={(e) => drag(e, grip.id)} />}>
-            {gripped.kind !== "divider" && (
+      <Float show={!!grip && !!gripped}>
+        {() => (
+        <div className="grip" data-away={gripOpen || undefined} style={{ top: grip!.top, left: grip!.left }} onPointerLeave={(e) => !gripOpen && !(e.relatedTarget instanceof Element && e.relatedTarget.closest(".page")) && setGrip(undefined)}>
+          <Menu
+            label="Block"
+            width={200}
+            onOpenChange={(open) => {
+              setGripOpen(open);
+              // The block its menu is about is picked, as the band picks one: it shows which, and the keys are about it.
+              if (open) held.current?.choose([grip!.id]);
+            }}
+            trigger={<IconButton icon={DragDropVerticalIcon} label="Drag to move, press for more" side="left" onPointerDown={(e) => drag(e, grip!.id)} />}>
+            {gripped!.kind !== "divider" && (
               <>
                 <Sub icon={TextFontIcon} label="Turn into" width={188}>
                   {TURNS.map((k) => (
-                    <Item key={k.kind} icon={k.icon} checked={k.kind === gripped.kind} onSelect={() => editor!.turn(k.kind, [grip.id])}>
+                    <Item key={k.kind} icon={k.icon} checked={k.kind === gripped!.kind} onSelect={() => editor!.turn(k.kind, [grip!.id])}>
                       {k.label}
                     </Item>
                   ))}
@@ -381,21 +645,28 @@ function Sheet({ state, canEdit, send, editor: held }: { state: State; canEdit: 
                 <Line />
               </>
             )}
-            <Item icon={Copy01Icon} onSelect={() => editor!.duplicate(grip.id)}>
+            <Item icon={Copy01Icon} onSelect={() => editor!.duplicate(grip!.id)}>
               Duplicate
             </Item>
-            <Item icon={Delete02Icon} danger onSelect={() => (editor!.remove(grip.id), setGrip(undefined))}>
+            <Item icon={Delete02Icon} danger onSelect={() => (editor!.remove(grip!.id), setGrip(undefined))}>
               Delete
             </Item>
           </Menu>
         </div>
-      )}
+        )}
+      </Float>
+      <Dialog open={about} onOpenChange={setAbout} title={name}>
+        {/* What goes here isn't decided yet: the room for it, so the dialog has its shape. */}
+        <div className="about-room" />
+      </Dialog>
+      {band.rect && <div className="marquee" style={band.rect} aria-hidden />}
       {drop && <div className="drop" style={{ top: drop.top, left: drop.left, width: drop.width }} />}
     </>
   );
 }
 
-function Page({ worker }: { worker: LiveWorker }) {
+/** `onSettled`: the page has the file's state, or its word on why it can't come. */
+function Page({ worker, onSettled }: { worker: LiveWorker; onSettled: () => void }) {
   const [transport] = useState(() => cloudTransport<State, Commands>(worker));
   const { state, commands, connection } = useStatewire<State | undefined, Commands>({ transport, optimistic });
   const canEdit = useCanWrite(worker);
@@ -407,7 +678,10 @@ function Page({ worker }: { worker: LiveWorker }) {
   const unsent = useRef(0);
   useEffect(() => alto.onRestart(() => !unsent.current), []);
 
-  const said = (text: string) => setToasts([{ id: Date.now(), text, problem: true }]);
+  const settled = !!state || connection.degraded;
+  useEffect(() => void (settled && onSettled()), [settled, onSettled]);
+
+  const said = (text: string, problem = true) => setToasts([{ id: Date.now(), text, problem }]);
 
   /**
    * Sends the file an edit. One it would refuse (a block too long) is never sent: it says why, and the editor shows the
@@ -433,17 +707,45 @@ function Page({ worker }: { worker: LiveWorker }) {
 
   return (
     <>
-      {state ? <Sheet state={state} canEdit={canEdit} send={send} editor={editor} /> : <Waiting connection={connection} worker={worker} what="page" />}
+      {/* Until its state comes there is the skeleton (App); Waiting says why it can't come. */}
+      {state ? <Sheet state={state} canEdit={canEdit} send={send} say={said} editor={editor} /> : connection.degraded && <Waiting connection={connection} worker={worker} what="page" />}
       <Toasts connection={connection} canEdit={canEdit} toasts={toasts} onClose={(id) => setToasts((all) => all.filter((t) => t.id !== id))} />
     </>
   );
 }
 
-function Shown({ worker, problem }: { worker?: LiveWorker; problem?: string }) {
-  if (worker) return <Page worker={worker} />;
+/** The page's shape while it is on its way: its title and a few lines, where they will be. */
+const Wait = () => (
+  <div className="page wait">
+    <div className="sheet">
+      <Skeleton width="42%" height={32} radius={8} />
+      <Skeleton width="100%" />
+      <Skeleton width="92%" />
+      <Skeleton width="97%" />
+      <Skeleton width="58%" />
+    </div>
+  </div>
+);
+
+/** The page behind its skeleton, which fades into it once the file is found and its state is here. */
+function App() {
+  const [shown, setShown] = useState<Awaited<ReturnType<typeof start>>>();
+  const [settled, setSettled] = useState(false);
+  useEffect(() => void start().then(setShown), []);
+  const settle = useCallback(() => setSettled(true), []);
   return (
-    <div className="alone" role="alert">
-      <p>{problem}</p>
+    <div className="load">
+      <SkeletonReveal loading={!shown?.problem && !settled} skeleton={<Wait />}>
+        {shown?.worker ? (
+          <Page worker={shown.worker} onSettled={settle} />
+        ) : (
+          shown?.problem && (
+            <div className="alone" role="alert">
+              <p>{shown.problem}</p>
+            </div>
+          )
+        )}
+      </SkeletonReveal>
     </div>
   );
 }
@@ -464,4 +766,4 @@ async function start(): Promise<{ worker?: LiveWorker; problem?: string }> {
   }
 }
 
-void start().then((shown) => createRoot(document.getElementById("root")!).render(<Shown {...shown} />));
+createRoot(document.getElementById("root")!).render(<App />);

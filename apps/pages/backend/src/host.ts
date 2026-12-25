@@ -3,9 +3,9 @@
 // row per block; the state is what the browser shows, read from there when the host is built and kept in step by each
 // edit.
 //
-//   State   { title, blocks: { [id]: block }, order: [id] }
-//   Tools   read {}                              anyone on the file: the title, and the blocks in order
-//           edit { title?, put?, place?, remove? }   owner, editor: an Edit (doc.ts)
+//   State   { title, icon, cover, coverMotion, pinned, blocks: { [id]: block }, order: [id] }
+//   Tools   read {}                              anyone on the file: the title, icon, cover and pin, and the blocks in order
+//           edit { title?, icon?, cover?, coverMotion?, pinned?, put?, place?, remove? }   owner, editor: an Edit (doc.ts)
 //           wait_for_events { names?, cursor? }  statewire's: waits for `changed`
 //   Events  changed   the page changed, in a browser or by an agent
 //
@@ -16,6 +16,7 @@
 import { resource } from "@assistant-ui/tap";
 import { canWrite, statewireFile, type FileEvents, type Sql as FileSql } from "@alto-os/sdk/statewire";
 import { StatewireReject, useStatewireCommands, useStatewireState, type StatewireHost } from "statewire/host";
+import { BACKGROUNDS } from "alto-ui/kit/bg-colors";
 import { useEffect } from "react";
 import { tool, useMcpEvent, useMcpServer } from "statewire/mcp";
 import { apply, KINDS, MAX, readEdit, type Block, type Edit, type Page } from "./doc";
@@ -27,15 +28,15 @@ export type Commands = {
 
 type Sql = (query: string, ...bindings: unknown[]) => Record<string, unknown>[];
 
-/** The file's page, in its SQLite: a row per block, and one row for the title and the blocks' order. */
+/** The file's page, in its SQLite: a row per block, and one row for the title, the icon, the cover, the pin and the blocks' order. */
 export class Store {
   readonly #sql: Sql;
-  /** The title and order as last kept, so typing in a block writes that block alone. */
+  /** That one row as last kept, so typing in a block writes that block alone. */
   #kept = "";
 
   constructor(sql: Sql) {
     this.#sql = sql;
-    sql(`CREATE TABLE IF NOT EXISTS page (id INTEGER PRIMARY KEY CHECK (id = 1), title TEXT NOT NULL, ids TEXT NOT NULL)`);
+    sql(`CREATE TABLE IF NOT EXISTS page (id INTEGER PRIMARY KEY CHECK (id = 1), title TEXT NOT NULL, icon TEXT NOT NULL, cover TEXT NOT NULL, motion INTEGER NOT NULL, pinned INTEGER NOT NULL, ids TEXT NOT NULL)`);
     sql(`CREATE TABLE IF NOT EXISTS blocks (id TEXT PRIMARY KEY, data TEXT NOT NULL)`);
   }
 
@@ -44,19 +45,19 @@ export class Store {
   }
 
   read(): Page {
-    const [row] = this.#sql(`SELECT ids FROM page`);
+    const [row] = this.#sql(`SELECT title, icon, cover, motion, pinned, ids FROM page`);
     const blocks = Object.fromEntries(this.#sql(`SELECT id, data FROM blocks`).map((r) => [String(r.id), JSON.parse(String(r.data)) as Block]));
-    return { title: this.title(), blocks, order: (JSON.parse(String(row?.ids ?? "[]")) as string[]).filter((id) => blocks[id]) };
+    return { title: String(row?.title ?? ""), icon: String(row?.icon ?? ""), cover: String(row?.cover ?? ""), coverMotion: !!row?.motion, pinned: !!row?.pinned, blocks, order: (JSON.parse(String(row?.ids ?? "[]")) as string[]).filter((id) => blocks[id]) };
   }
 
   /** Keeps what an edit changed: `page` is the page after it. */
   write(page: Page, edit: Edit): void {
     for (const block of edit.put ?? []) this.#sql(`INSERT OR REPLACE INTO blocks (id, data) VALUES (?, ?)`, block.id, JSON.stringify(block));
     for (const id of edit.remove ?? []) this.#sql(`DELETE FROM blocks WHERE id = ?`, id);
-    const ids = JSON.stringify(page.order);
-    if (this.#kept === page.title + ids) return;
-    this.#sql(`INSERT OR REPLACE INTO page (id, title, ids) VALUES (1, ?, ?)`, page.title, ids);
-    this.#kept = page.title + ids;
+    const row = [page.title, page.icon, page.cover, Number(page.coverMotion), Number(page.pinned), JSON.stringify(page.order)];
+    if (this.#kept === row.join("\n")) return;
+    this.#sql(`INSERT OR REPLACE INTO page (id, title, icon, cover, motion, pinned, ids) VALUES (1, ?, ?, ?, ?, ?, ?)`, ...row);
+    this.#kept = row.join("\n");
   }
 }
 
@@ -110,13 +111,13 @@ const PagesHost = resource((file: PagesFile) => {
 
   const mcp = useMcpServer({
     name: "pages",
-    instructions: `A page of writing: a title and blocks in order (${KINDS.join(", ")}). read gives them. edit changes them by block id: put adds or replaces whole blocks, place moves them, remove deletes them. A block's text is inline Markdown; write a list as one block per row. wait_for_events waits for changed, an edit from a browser or another agent.`,
+    instructions: `A page of writing: a title, an icon and a cover if it has them, and blocks in order (${KINDS.join(", ")}). read gives them. edit changes them by block id: put adds or replaces whole blocks, place moves them, remove deletes them. A block's text is inline Markdown; write a list as one block per row. wait_for_events waits for changed, an edit from a browser or another agent.`,
     tools: {
       read: tool({
-        description: `The page's title and its blocks, in order. ${INLINE}`,
+        description: `The page's title, its icon and cover ("" for none), whether it is pinned, and its blocks, in order. ${INLINE}`,
         parameters: { type: "object", properties: {} },
         annotations: { readOnlyHint: true },
-        execute: () => ({ title: state.title, blocks: state.order.map((id) => state.blocks[id]) }),
+        execute: () => ({ title: state.title, icon: state.icon, cover: state.cover, coverMotion: state.coverMotion, pinned: state.pinned, blocks: state.order.map((id) => state.blocks[id]) }),
       }),
       edit: tool({
         description: `Changes the page. put: blocks that are new or changed, whole (a new one goes last unless place names it). place: where blocks go, one after another, each after another block's id or first (null). remove: ids. A page holds at most ${MAX.blocks} blocks of ${MAX.text} characters, ${MAX.chars} in all. The same edit sent twice changes nothing more. Answers how many blocks the page has.`,
@@ -124,6 +125,10 @@ const PagesHost = resource((file: PagesFile) => {
           type: "object",
           properties: {
             title: { type: "string", description: `One line of at most ${MAX.title} characters.` },
+            icon: { type: "string", description: 'One emoji, shown over the title. "" takes it away.' },
+            cover: { type: "string", description: `The wallpaper over the title, by name: ${Object.keys(BACKGROUNDS).join(", ")}. "" takes it away.` },
+            coverMotion: { type: "boolean", description: "Whether the cover flows slowly. Off, it holds still." },
+            pinned: { type: "boolean", description: "Whether the page is pinned, for everyone on it." },
             put: { type: "array", items: BLOCK },
             place: { type: "array", items: { type: "object", properties: { id: { type: "string" }, after: { type: ["string", "null"] } }, required: ["id", "after"] } },
             remove: { type: "array", items: { type: "string" } },

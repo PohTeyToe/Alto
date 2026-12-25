@@ -5,7 +5,7 @@
 .page {
   height: 100%;
   overflow-y: auto;
-  padding: 88px 16px 40vh;
+  padding: 56px 16px 40vh;
   cursor: text;
   -webkit-mask-image: linear-gradient(transparent 16px, #000 60px);
   mask-image: linear-gradient(transparent 16px, #000 60px);
@@ -15,6 +15,209 @@
   max-width: 800px;
   margin: 0 auto;
   padding: 0 40px;
+}
+
+/* What deletes or removes is red, and under the pointer or the keyboard its ground is a wash of the kit's lightest
+   red, half of it: a menu's row, and a button on the page. */
+:is(.ib, .tb).is-danger {
+  color: var(--danger);
+}
+.mi.is-danger:is([data-highlighted], [data-open]):not([data-disabled]),
+:is(.ib, .tb).is-danger:is(:hover, :focus-visible) {
+  background: color-mix(in srgb, var(--danger-soft) 50%, transparent);
+}
+
+/* The page's own pill: its icon, or the one every page starts with, and its title, cut short when long. */
+.page-name {
+  max-width: 280px;
+}
+.page-name > span:first-child {
+  font-size: 15px;
+  line-height: 18px;
+}
+.page-name > svg:last-child {
+  margin: 0 -4px 0 -2px;
+  color: var(--ink-3);
+}
+
+/* The pin, the kit's LikeButton, as round as the bar's other buttons. */
+.pill > .like {
+  justify-content: center;
+  width: 28px;
+  padding: 0;
+}
+
+/* The app's icon, a button of its own before the name. */
+.app-btn {
+  justify-content: center;
+  width: 32px;
+  padding: 0;
+}
+.app-btn > img {
+  width: 20px;
+  height: 20px;
+}
+
+/* The page waits behind its own shape, which fades into it (the kit's SkeletonReveal): both fill the window. */
+.load,
+.load > .skeleton-reveal {
+  height: 100%;
+}
+.load > .skeleton-reveal {
+  grid-template: minmax(0, 1fr) / minmax(0, 1fr);
+}
+.wait {
+  overflow: hidden;
+  cursor: default;
+}
+.wait > .sheet {
+  display: grid;
+  justify-items: start;
+  gap: 14px;
+  padding-top: 36px;
+}
+.wait > .sheet > :first-child {
+  margin-bottom: 10px;
+}
+
+/* Over the title: the cover, a card as wide as the column; the icon; and the buttons that add either, which wait until
+   the pointer or the keyboard is there, and are always there for a finger. */
+.cover {
+  position: relative;
+  height: 180px;
+  margin-bottom: 16px;
+  overflow: hidden;
+  border-radius: 16px;
+}
+.cover > [aria-hidden] {
+  position: absolute;
+  inset: 0;
+}
+.cover > .pill {
+  position: absolute;
+  right: 8px;
+  bottom: 8px;
+}
+.page-icon {
+  display: block;
+  width: 64px;
+  height: 64px;
+  margin: 0 0 4px -6px;
+  border-radius: 12px;
+  font-size: 48px;
+  line-height: 64px;
+  text-align: center;
+  transition: background-color 80ms ease-out;
+}
+button.page-icon:is(:hover, :focus-visible, [data-open]) {
+  background: var(--hover);
+}
+.adds {
+  display: flex;
+  gap: 2px;
+  height: 28px;
+  margin: 0 0 4px -10px;
+}
+.adds > .tb {
+  color: var(--ink-3);
+}
+.adds,
+.cover > .pill {
+  opacity: 0;
+  transition: opacity 80ms ease-out;
+}
+.head:is(:hover, :focus-within) .adds,
+.sheet:has(> .title:focus) .adds,
+.adds:has([data-open]),
+.cover:is(:hover, :focus-within) > .pill,
+.cover > .pill:has([data-open]) {
+  opacity: 1;
+}
+@media (pointer: coarse) {
+  .adds,
+  .cover > .pill {
+    opacity: 1;
+  }
+}
+/* Each of the three is in a fold, which cuts off what reaches past it: the folds reach as far as their buttons do. */
+.head > .fold {
+  margin-inline: -12px;
+}
+.head > .fold > div {
+  padding-inline: 12px;
+}
+/* An icon that takes another's place comes in softly, here and in the bar's pill. */
+.page-icon > span,
+.page-name > span:first-child {
+  display: block;
+  animation: page-mark 160ms ease-out;
+}
+@keyframes page-mark {
+  from {
+    opacity: 0;
+  }
+}
+
+/* What an icon or a cover is picked from. */
+.icons {
+  display: grid;
+  grid-template-columns: repeat(8, 32px);
+  gap: 2px;
+  padding: 8px;
+}
+.icons > button {
+  height: 32px;
+  border-radius: 10px;
+  font-size: 20px;
+  line-height: 32px;
+  text-align: center;
+  transition: background-color 80ms ease-out;
+}
+.icons > button:is(:hover, :focus-visible) {
+  background: var(--hover);
+}
+.icons > button[aria-pressed="true"] {
+  background: var(--pick);
+}
+.pick-foot {
+  display: flex;
+  padding: 0 6px 6px;
+}
+.covers {
+  display: grid;
+  grid-template-columns: repeat(3, 84px);
+  gap: 8px;
+  padding: 10px;
+}
+/* A picture has a 1px grey ring, close around it: a light one under the pointer or the keyboard, a darker one on the
+   one the page has. */
+/* Under the pictures, the cover's one setting, a hairline over it. */
+.covers-motion {
+  height: 36px;
+  margin: 0 10px 2px;
+  border-top: 1px solid var(--line);
+  color: var(--ink);
+  font-size: 13px;
+}
+.covers > button {
+  height: 52px;
+  overflow: hidden;
+  border-radius: 10px;
+  transition: box-shadow 80ms ease-out;
+}
+.covers > button > div {
+  width: 100%;
+  height: 100%;
+}
+.covers > button:is(:hover, :focus-visible) {
+  box-shadow: 0 0 0 1px var(--ink-4);
+}
+.covers > button[aria-pressed="true"] {
+  box-shadow: 0 0 0 1px var(--ink-3);
+}
+
+.about-room {
+  height: 200px;
 }
 
 .title {
@@ -106,6 +309,7 @@
   border-radius: 5px;
   box-shadow: inset 0 0 0 1.5px var(--ink-3);
   cursor: pointer;
+  transition: background-color 80ms ease-out;
 }
 .doc[contenteditable="false"] .blk[data-kind="todo"]::before {
   cursor: default;
@@ -127,9 +331,10 @@
   text-decoration: line-through;
 }
 
+/* Its line is a border, not a shadow: a block picked whole has a shadow of its own (.is-chosen), and keeps its line. */
 .blk[data-kind="quote"] {
-  padding-left: 16px;
-  box-shadow: inset 2px 0 0 var(--ink);
+  padding-left: 14px;
+  border-left: 2px solid var(--ink);
 }
 /* Code stands on a card, as the kit's does. */
 .blk[data-kind="code"] {
@@ -155,6 +360,33 @@
 .blk.is-picked > hr {
   background: var(--navy);
   box-shadow: 0 0 0 0.5px var(--navy);
+}
+
+/* While blocks are picked whole there is no place to type, so no caret. */
+.doc.is-picking {
+  caret-color: transparent;
+}
+/* A block picked whole, by the band: on the ground of what is selected, a little past its words at either side. */
+.blk.is-chosen {
+  border-radius: 4px;
+  background: var(--pick);
+  box-shadow:
+    -6px 0 0 var(--pick),
+    6px 0 0 var(--pick);
+}
+/* Code picked whole keeps its card: its corners and its shadow. */
+.blk[data-kind="code"].is-chosen {
+  border-radius: 16px;
+  box-shadow: var(--shadow-card);
+}
+/* The band a drag from the ground draws, as Browse's and Home's is. */
+.marquee {
+  position: fixed;
+  z-index: 5;
+  border-radius: 6px;
+  background: color-mix(in srgb, var(--blue) 12%, transparent);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--blue) 55%, transparent);
+  pointer-events: none;
 }
 
 /* The marks on words. Bold is the heavier of the kit's two weights. */
@@ -240,6 +472,19 @@
     scale: 0.97;
   }
 }
+/* Around each, while it shows and for the moment it takes to go (main.tsx, Float). */
+.float {
+  display: contents;
+}
+.float[data-leaving] > * {
+  opacity: 0;
+  scale: 0.97;
+  animation: none;
+  pointer-events: none;
+  transition:
+    opacity 80ms ease-out,
+    scale 80ms var(--ease);
+}
 .menu.floats {
   width: 240px;
   max-height: 320px;
@@ -270,10 +515,26 @@
 .grip {
   position: fixed;
   z-index: 10;
+  animation: floats-in 150ms var(--ease);
 }
-.grip > .ib {
+/* While its menu is open the row is picked, which says which block it is: the grip itself steps back. It stays where
+   it is, unseen, as what the menu hangs from. */
+.grip {
+  transition: opacity 80ms ease-out;
+}
+.grip[data-away] {
+  opacity: 0;
+}
+/* Its dots alone, with no ground of their own: under the pointer they are darker. */
+.grip > .ib,
+.grip > .ib:is(:hover, :focus-visible, [data-open]) {
+  background: none;
   color: var(--ink-3);
   cursor: grab;
+  transition: color 80ms ease-out;
+}
+.grip > .ib:is(:hover, :focus-visible) {
+  color: var(--ink);
 }
 .drop {
   position: fixed;
@@ -286,7 +547,10 @@
 
 @media (max-width: 720px) {
   .page {
-    padding: 72px 16px 50vh;
+    padding: 48px 16px 50vh;
+  }
+  .cover {
+    height: 132px;
   }
   .sheet {
     padding: 0 4px;

@@ -44,7 +44,7 @@ const samePos = (a: Pos, b: Pos) => a.id === b.id && a.at === b.at;
 
 /** The blocks with an edit made in them. */
 function edited(blocks: Block[], edit: Edit): Block[] {
-  const page = { title: "", blocks: Object.fromEntries(blocks.map((b) => [b.id, b])), order: blocks.map((b) => b.id) };
+  const page = { title: "", icon: "", cover: "", coverMotion: false, pinned: false, blocks: Object.fromEntries(blocks.map((b) => [b.id, b])), order: blocks.map((b) => b.id) };
   apply(page, edit);
   return page.order.map((id) => page.blocks[id]!);
 }
@@ -111,6 +111,8 @@ export interface EditorOptions {
 export class Editor {
   blocks: Block[] = [START];
   slash: Slash | undefined;
+  /** The blocks picked whole, in the page's order: by a band dragged over them (main.tsx), or ⌘A while some are. */
+  picks: string[] = [];
   readonly #root: HTMLElement;
   readonly #opts: EditorOptions;
   readonly #els = new Map<string, HTMLElement>();
@@ -146,6 +148,7 @@ export class Editor {
     root.addEventListener("cut", (e) => this.#copy(e, true), on);
     root.addEventListener("mousedown", (e) => this.#press(e), on);
     root.addEventListener("click", (e) => this.#click(e), on);
+    root.addEventListener("dblclick", () => this.#twice(), on);
     // Text dragged within the page would be moved by the browser, across blocks.
     root.addEventListener("dragstart", (e) => e.preventDefault(), on);
     document.addEventListener("selectionchange", () => this.#selected(), on);
@@ -253,6 +256,51 @@ export class Editor {
       at.remove();
       at = next;
     }
+    if (this.picks.some((id) => !live.has(id))) this.picks = this.picks.filter((id) => live.has(id));
+  }
+
+  // Whole blocks
+
+  /**
+   * Picks these blocks whole, and lets go of the rest. While any is picked the caret is hidden and nothing is typed:
+   * the keys are about the blocks (#pickedKey), and a press in the text or beside it lets go of them.
+   */
+  choose(ids: string[]) {
+    const next = this.#editable ? this.blocks.filter((b) => ids.includes(b.id)).map((b) => b.id) : [];
+    if (next.length === this.picks.length && next.every((id, i) => id === this.picks[i])) return;
+    for (const id of this.picks) this.#els.get(id)?.classList.toggle("is-chosen", next.includes(id));
+    for (const id of next) this.#els.get(id)?.classList.add("is-chosen");
+    this.picks = next;
+    this.#root.classList.toggle("is-picking", next.length > 0);
+    if (next.length) {
+      // The keys come here. The browser may put a caret back with the focus: the styles hide it (.is-picking).
+      this.#root.focus({ preventScroll: true });
+      getSelection()?.removeAllRanges();
+    }
+    this.#opts.onSelect();
+  }
+
+  /** A key while blocks are picked. True: it was about them. */
+  #pickedKey(e: KeyboardEvent): boolean {
+    const ids = this.picks;
+    if (e.key === "Escape") return this.choose([]), true;
+    if (e.key === "Backspace" || e.key === "Delete") {
+      const i = this.#index(ids[0]!);
+      const rest = this.blocks.filter((b) => !ids.includes(b.id));
+      const near = rest[Math.max(i - 1, 0)];
+      this.choose([]);
+      this.#commit(rest, near && caret(near.id, i ? len(near) : 0));
+      return true;
+    }
+    if (e.key === "Enter" || e.key === "ArrowUp" || e.key === "ArrowDown") {
+      const up = e.key === "ArrowUp";
+      const b = this.#block(up ? ids[0]! : ids.at(-1)!)!;
+      this.choose([]);
+      this.#select(caret(b.id, up ? 0 : len(b)));
+      return true;
+    }
+    if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "a") return this.choose(this.blocks.map((b) => b.id)), true;
+    return false;
   }
 
   // The selection
@@ -339,6 +387,42 @@ export class Editor {
     }
     this.#slashed();
     this.#opts.onSelect();
+  }
+
+  /** The word a place is in or beside, else the nearest one before it: what a double click past a line's end takes. */
+  #word(pos: Pos): Sel | undefined {
+    const b = this.#block(pos.id);
+    let found: RegExpExecArray | undefined;
+    for (const word of b ? plain(runsOf(b)).matchAll(/[\p{L}\p{N}_'’-]+/gu) : []) {
+      if (word.index > pos.at && found) break;
+      found = word;
+      if (word.index + word[0].length >= pos.at) break;
+    }
+    return found && { anchor: { id: pos.id, at: found.index }, focus: { id: pos.id, at: found.index + found[0].length } };
+  }
+
+  /** A double click the browser answered with a caret alone, beside a word. */
+  #twice() {
+    const sel = this.sel();
+    const word = sel && samePos(sel.anchor, sel.focus) ? this.#word(sel.focus) : undefined;
+    if (word) this.#select(word, false);
+  }
+
+  /**
+   * A press beside the column, at a point of the window: the caret goes to the text nearest to it. A second press
+   * takes the word there, a third the block.
+   */
+  press(x: number, y: number, count: number) {
+    this.choose([]);
+    const box = this.#root.getBoundingClientRect();
+    const [px, py] = [Math.min(Math.max(x, box.left + 1), box.right - 1), Math.min(Math.max(y, box.top + 1), box.bottom - 1)];
+    const at = document.caretPositionFromPoint?.(px, py);
+    const range = at ? undefined : document.caretRangeFromPoint?.(px, py);
+    const node = at?.offsetNode ?? range?.startContainer;
+    const pos = node && this.#root.contains(node) ? this.#pos(node, at?.offset ?? range!.startOffset) : undefined;
+    if (!pos) return;
+    const all: Sel = { anchor: { id: pos.id, at: 0 }, focus: { id: pos.id, at: len(this.#block(pos.id)!) } };
+    this.#select(count >= 3 ? all : ((count === 2 && this.#word(pos)) || caret(pos.id, pos.at)), false);
   }
 
   /** Where the selection is on the screen: its box, or the caret's. */
@@ -672,7 +756,7 @@ export class Editor {
     // The browser's own text is its to change while a word is being composed.
     if (this.#composing || e.isComposing) return;
     const sel = this.sel();
-    if (!sel) return e.preventDefault();
+    if (!sel || this.picks.length) return e.preventDefault();
     const range = this.#range(sel);
     const b = this.#block(range.from.id)!;
     const one = range.from.id === range.to.id && b.kind !== "divider";
@@ -775,6 +859,7 @@ export class Editor {
     if (e.isComposing || this.#composing) return;
     if (this.#opts.onKey(e)) return e.preventDefault();
     if (!this.#editable) return;
+    if (this.picks.length && this.#pickedKey(e)) return e.preventDefault();
     const mod = e.metaKey || e.ctrlKey;
     const key = e.key.toLowerCase();
     const take = (act: () => unknown) => {
@@ -860,6 +945,17 @@ export class Editor {
   }
 
   #copy(e: ClipboardEvent, cutting: boolean) {
+    // Blocks picked whole are what is copied, whole.
+    if (this.picks.length && e.clipboardData) {
+      const ids = this.picks;
+      const picked = this.blocks.filter((b) => ids.includes(b.id));
+      e.preventDefault();
+      e.clipboardData.setData("text/plain", toText(picked));
+      e.clipboardData.setData("text/html", toHtml(picked));
+      if (!cutting) return;
+      this.choose([]);
+      return this.#commit(this.blocks.filter((b) => !ids.includes(b.id)));
+    }
     const sel = this.sel();
     const range = sel && this.#range(sel);
     if (!range || range.collapsed || !e.clipboardData) return;
@@ -875,6 +971,7 @@ export class Editor {
 
   /** A press on a to-do's box ticks it, and one on a divider selects it. Neither moves the caret into them. */
   #press(e: MouseEvent) {
+    this.choose([]);
     const el = (e.target as HTMLElement).closest<HTMLElement>(".blk");
     const b = el?.dataset.id ? this.#block(el.dataset.id) : undefined;
     if (!el || !b || e.button) return;
