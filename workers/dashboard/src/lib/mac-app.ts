@@ -29,19 +29,20 @@ let known: MacApp | null | undefined;
 let reading: Promise<void> | undefined;
 const listeners = new Set<() => void>();
 /**
- * Asks, unless someone is asking already. Again each time, never from memory: a new build is a zip alone until its disk
+ * Asks, unless someone is asking already, and gives the last answer. Again each time, never from memory: a new build is a zip alone until its disk
  * image is out, and the size and the steps are of the one people get.
  */
-export const askMacApp = () => {
-  if (reading || document.visibilityState !== "visible") return;
-  reading = read()
-    .then((app) => {
-      if (known && app && known.file === app.file && known.size === app.size) return;
-      known = app;
-      listeners.forEach((fn) => fn());
-    })
-    .catch(() => {})
-    .finally(() => (reading = undefined));
+export const askMacApp = async (): Promise<MacApp | null | undefined> => {
+  if (document.visibilityState === "visible")
+    await (reading ??= read()
+      .then((app) => {
+        if (known && app && known.file === app.file && known.size === app.size) return;
+        known = app;
+        listeners.forEach((fn) => fn());
+      })
+      .catch(() => {})
+      .finally(() => (reading = undefined)));
+  return known;
 };
 const subscribe = (fn: () => void) => {
   listeners.add(fn);
@@ -55,7 +56,7 @@ const subscribe = (fn: () => void) => {
 export function useMacApp(): MacApp | null | undefined {
   useEffect(() => {
     // A listener of this place's own: the page keeps one per function, so a shared one would go with the first place that closes.
-    const again = () => askMacApp();
+    const again = () => void askMacApp();
     again();
     document.addEventListener("visibilitychange", again);
     return () => document.removeEventListener("visibilitychange", again);

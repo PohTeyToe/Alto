@@ -32,7 +32,7 @@ export function AltoForMac({ dark }: { dark: boolean }) {
 /** The download where it runs, and elsewhere the way to it. */
 function Get() {
   const app = useMacApp();
-  /** What the person took: the steps are that file's, whatever is out by the time they come back. */
+  /** What the person took: the steps are that file's, whatever is out by the time they come back. The image's address leads to the zip while a new build has no image (worker.ts macDownload), so for it the site says at the press which it was. */
   const [started, setStarted] = useState<MacApp>();
   const [copied, setCopied] = useState(false);
   useEffect(() => {
@@ -56,7 +56,7 @@ function Get() {
     );
   return (
     <div className="mac-get">
-      <a className="mac-download" href={app.file} download onPointerEnter={askMacApp} onFocus={askMacApp} onClick={() => setStarted(app)}>
+      <a className="mac-download" href={app.file} download onClick={() => (app.image ? void askMacApp().then((now) => setStarted(now ?? app)) : setStarted(app))}>
         <Icon name="download-01" size={20} />
         Download
       </a>
