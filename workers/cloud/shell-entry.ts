@@ -487,9 +487,9 @@ async function connectionsRoute(request: Request, path: string, user: string, en
     const provider = m ? providerOf(m[1]!) : undefined;
     if (!provider) return fail("not-found", "Not found", 404);
     if (!m![2] && request.method === "DELETE") {
-      const out = await account.disconnect(provider.id);
-      log("connection-disconnected", { provider: provider.id, revoked: out.revoked });
-      return json(out);
+      await account.disconnect(provider.id);
+      log("connection-disconnected", { provider: provider.id });
+      return json({});
     }
     if (m![2] === "/connect" && request.method === "POST") {
       if (!aiKeysSecret(env)) return fail("unavailable", `This cloud can't keep ${provider.label} sign-ins yet.`, 501);

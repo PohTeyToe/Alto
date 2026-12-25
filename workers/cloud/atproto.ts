@@ -174,10 +174,7 @@ function session(store: SessionStore, f: typeof fetch): ProviderSession {
     },
     async end() {
       const k = await kept();
-      if (!k) return false;
-      return client(k.origin)
-        .revoke(k.session.tokenSet.sub)
-        .then(() => true, () => false);
+      if (k) await client(k.origin).revoke(k.session.tokenSet.sub);
     },
   };
 }

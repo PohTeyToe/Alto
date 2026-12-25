@@ -216,12 +216,11 @@ export class ConnectionsAccount extends DurableObject<ConnectionsEnv> {
   }
 
   /** Disconnects: the provider ends Alto's authorization (best effort), and the token is gone from here either way. */
-  async disconnect(provider: string): Promise<{ revoked: boolean }> {
+  async disconnect(provider: string): Promise<void> {
     const p = providerOf(provider);
-    if (!p) return { revoked: false };
-    const revoked = (await this.#session(p)?.end().catch(() => false)) ?? false;
+    if (!p) return;
+    await this.#session(p)?.end().catch(() => {});
     this.#forget(p);
-    return { revoked };
   }
 
   /**
