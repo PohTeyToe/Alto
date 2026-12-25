@@ -1,6 +1,11 @@
 /* The look is the kit's (alto-ui/kit.css, .claude/skills/alto-app/design.md). Below is only Pages' own: the page of writing, which is the person's and has its own sizes, and what floats over it. */
 @import "alto-ui/kit.css";
 
+/* Every scrollbar's thumb is a line's color, on no track, as Alto's own are. It inherits, so the one rule covers the page and what opens over it. */
+:root {
+  scrollbar-color: var(--line-2) transparent;
+}
+
 /* One column on the ground, clear of the bar; what scrolls fades out under it. Under the last block there is room to press, and to keep the line being written off the window's edge. */
 .page {
   height: 100%;

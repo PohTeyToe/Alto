@@ -38,6 +38,8 @@ export type Page = {
   coverMotion: boolean;
   /** Pinned, for everyone on the page. */
   pinned: boolean;
+  /** The page this one is a subpage of: that page's file, by its LiveWorker's id, or "" for none. */
+  parent: string;
   blocks: Record<string, Block>;
   order: string[];
 };
@@ -50,6 +52,8 @@ export type Edit = {
   cover?: string;
   coverMotion?: boolean;
   pinned?: boolean;
+  /** "" makes it a page of its own. */
+  parent?: string;
   /** Blocks that are new or changed, whole. A new one goes last unless `place` names it. */
   put?: Block[];
   /** Where blocks go, one after another: after that block, or first (null). One whose `after` is gone stays where it is. */
@@ -110,6 +114,10 @@ export function readEdit(input: unknown, page: Page): Edit {
     if (typeof e.cover !== "string" || (e.cover && !COVER.test(e.cover))) throw new Error("A cover is a wallpaper's name: up to 32 lowercase letters, digits or -.");
     edit.cover = e.cover;
   }
+  if (e.parent !== undefined) {
+    if (typeof e.parent !== "string" || !/^[\w.:-]{0,128}$/.test(e.parent)) throw new Error("A parent is another page's file, by its id.");
+    edit.parent = e.parent;
+  }
   for (const flag of ["coverMotion", "pinned"] as const) {
     if (e[flag] === undefined) continue;
     if (typeof e[flag] !== "boolean") throw new Error(`${flag} is true or false.`);
@@ -143,6 +151,7 @@ export function apply(page: Page, edit: Edit): void {
   if (edit.cover !== undefined && edit.cover !== page.cover) page.cover = edit.cover;
   if (edit.coverMotion !== undefined && edit.coverMotion !== page.coverMotion) page.coverMotion = edit.coverMotion;
   if (edit.pinned !== undefined && edit.pinned !== page.pinned) page.pinned = edit.pinned;
+  if (edit.parent !== undefined && edit.parent !== page.parent) page.parent = edit.parent;
   // The order is made here and set once: the file's state keeps and sends each set of it whole.
   const was = page.order;
   let order = [...was];

@@ -18,6 +18,7 @@ import {
   Download01Icon,
   DragDropVerticalIcon,
   File01Icon,
+  FileAddIcon,
   Heading01Icon,
   Heading02Icon,
   Heading03Icon,
@@ -348,7 +349,7 @@ async function listPages(): Promise<Listed[]> {
   const files = await alto.files.list();
   const pages = await Promise.all(
     files.map(async (file): Promise<Listed> => {
-      const named = { file, title: file.name, icon: "", pinned: false };
+      const named = { file, title: file.name, icon: "", pinned: false, parent: "" };
       if (!file.actor) return named;
       // One that can't be asked is still listed, by its file's name.
       try {
@@ -364,17 +365,38 @@ async function listPages(): Promise<Listed[]> {
 }
 
 /**
- * The person's pages, in the dialog the app's own button opens: a press opens one in its tab. `here`: the page this is.
- * What was listed last shows at once and is read again; with nothing kept yet, rows wait in its place.
+ * The pages as a tree, in the order a list shows them: each page's subpages under it, a step in for each level. A page
+ * whose parent isn't among them (deleted, or someone else's) stands on its own.
  */
-function PageList({ here, onDone }: { here: string; onDone: () => void }) {
+function tree(pages: Listed[]): (Listed & { depth: number })[] {
+  const ids = new Set(pages.map((p) => p.file.actor));
+  const parentOf = (p: Listed) => (p.parent && p.parent !== p.file.actor && ids.has(p.parent) ? p.parent : "");
+  const out: (Listed & { depth: number })[] = [];
+  const seen = new Set<Listed>();
+  const walk = (parent: string, depth: number) => {
+    for (const p of pages) {
+      if (seen.has(p) || parentOf(p) !== parent) continue;
+      seen.add(p);
+      out.push({ ...p, depth });
+      if (p.file.actor) walk(p.file.actor, depth + 1);
+    }
+  };
+  walk("", 0);
+  // Pages that are each other's parents are under nothing that was reached: they are listed all the same.
+  for (const p of pages) if (!seen.has(p)) out.push({ ...p, depth: 0 });
+  return out;
+}
+
+/**
+ * The person's pages for a list of them: what was listed last on this device at once, and read again whenever `reload`
+ * is called (as the list is shown). `failed`: why they couldn't be read, while there are none to show.
+ */
+function usePages(): { pages?: Listed[]; failed?: string; reload: () => void } {
   const [pages, setPages] = useState(listKept);
   const [failed, setFailed] = useState<string>();
-  useEffect(() => {
-    let gone = false;
+  const reload = useCallback(() => {
     listPages().then(
       (read) => {
-        if (gone) return;
         setPages(read);
         try {
           localStorage.setItem(LISTED, JSON.stringify(read));
@@ -382,10 +404,26 @@ function PageList({ here, onDone }: { here: string; onDone: () => void }) {
           // It is read again the next time.
         }
       },
-      (e: unknown) => !gone && setFailed(errorText(e)),
+      (e: unknown) => setFailed(errorText(e)),
     );
-    return () => void (gone = true);
   }, []);
+  return { pages, failed, reload };
+}
+
+/** A page's icon in a list of pages: its emoji, or the plain page's. */
+const PageMark = ({ icon }: { icon: string }) => (
+  <span className="page-row-icon" aria-hidden>
+    {icon || <Icon name={File01Icon} />}
+  </span>
+);
+
+/**
+ * The person's pages, in the dialog the app's own button opens: a press opens one in its tab. `here`: the page this is.
+ * What was listed last shows at once and is read again; with nothing kept yet, rows wait in its place.
+ */
+function PageList({ here, onDone }: { here: string; onDone: () => void }) {
+  const { pages, failed, reload } = usePages();
+  useEffect(reload, [reload]);
   if (!pages && failed)
     return (
       <div className="alone page-list-none" role="alert">
@@ -407,20 +445,19 @@ function PageList({ here, onDone }: { here: string; onDone: () => void }) {
       }
     >
       <div className="page-list">
-        {pages?.map((p) => (
+        {tree(pages ?? []).map((p) => (
           <button
             key={p.file.address}
             type="button"
             className="page-row"
+            style={{ paddingLeft: 8 + p.depth * 20 }}
             aria-current={p.file.actor === here || undefined}
             onClick={() => {
               onDone();
               if (p.file.actor !== here) void alto.files.open(p.file.address).catch(() => {});
             }}
           >
-            <span className="page-row-icon" aria-hidden>
-              {p.icon || <Icon name={File01Icon} />}
-            </span>
+            <PageMark icon={p.icon} />
             <span className="page-row-name">{p.title || "Untitled"}</span>
             {p.pinned && <Icon name={PinIcon} size={14} />}
           </button>
@@ -548,6 +585,8 @@ function Sheet({ file, state, canEdit, people, send, say, onDuplicate, onDelete,
   const [clearing, setClearing] = useState(false);
   /** The templates' dialog: for this page (it is filled while it is empty), or for a new one whatever is on this one. */
   const [templates, setTemplates] = useState<false | "here" | "new">(false);
+  /** The person's pages, for the menu's Pages: read again each time the menu opens. */
+  const listed = usePages();
   const tight = useNarrow();
   // The list of commands opens from anywhere on the page.
   useEffect(() => {
@@ -953,7 +992,7 @@ function Sheet({ file, state, canEdit, people, send, say, onDuplicate, onDelete,
             refocus={() => next.current ?? back.refocus()}
             onOpenChange={(open) => {
               back.onOpenChange(open);
-              if (open) next.current = null;
+              if (open) (next.current = null), listed.reload();
             }}
             trigger={
               <button type="button" className="pill is-words page-name">
@@ -975,6 +1014,27 @@ function Sheet({ file, state, canEdit, people, send, say, onDuplicate, onDelete,
               </Item>
               <Item icon={Upload01Icon} onSelect={() => chooseFile(true)}>
                 Import
+              </Item>
+            </Sub>
+            {/* Every page of the person's, a page's subpages under it, with the ways to add to them at the foot. */}
+            <Sub icon={File01Icon} label="Pages" width={248}>
+              {tree(listed.pages ?? []).map((p) => (
+                <Item
+                  key={p.file.address}
+                  media={<PageMark icon={p.icon} />}
+                  checked={p.file.actor === file}
+                  style={{ paddingLeft: 8 + p.depth * 20 }}
+                  onSelect={() => void (p.file.actor !== file && alto.files.open(p.file.address).catch((e: unknown) => say(errorText(e), true)))}
+                >
+                  {p.title || "Untitled"}
+                </Item>
+              ))}
+              {!!listed.pages?.length && <Line />}
+              <Item icon={FileAddIcon} onSelect={() => onMake({ parent: file })}>
+                Add subpage
+              </Item>
+              <Item icon={Add01Icon} onSelect={() => void alto.newLiveFile().catch((e: unknown) => say(errorText(e), true))}>
+                New page
               </Item>
             </Sub>
             <Line />

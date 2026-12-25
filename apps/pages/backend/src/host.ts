@@ -3,9 +3,9 @@
 // row per block; the state is what the browser shows, read from there when the host is built and kept in step by each
 // edit.
 //
-//   State   { title, icon, cover, coverMotion, pinned, blocks: { [id]: block }, order: [id], peers: [who has it open] }
+//   State   { title, icon, cover, coverMotion, pinned, parent, blocks: { [id]: block }, order: [id], peers: [who has it open] }
 //   Tools   read {}                              anyone on the file: the title, icon, cover and pin, and the blocks in order
-//           edit { title?, icon?, cover?, coverMotion?, pinned?, put?, place?, remove? }   owner, editor: an Edit (doc.ts)
+//           edit { title?, icon?, cover?, coverMotion?, pinned?, parent?, put?, place?, remove? }   owner, editor: an Edit (doc.ts)
 //           wait_for_events { names?, cursor? }  statewire's: waits for `changed`
 //   Events  changed   the page changed, in a browser or by an agent
 //
@@ -31,7 +31,7 @@ export type State = Page & { peers: Peer[] };
 /** A color each for the people on a page, the ones Canvas gives its own. */
 const PEER_COLORS = ["#0090ff", "#8e4ec6", "#12a594", "#f76b15", "#e93d82", "#30a46c"];
 /** What a list of the person's pages shows of one: the LiveWorker's `about`. */
-export type About = Pick<Page, "title" | "icon" | "pinned">;
+export type About = Pick<Page, "title" | "icon" | "pinned" | "parent">;
 export type Commands = {
   edit(edit: Edit): { blocks: number };
 };
@@ -48,6 +48,12 @@ export class Store {
     this.#sql = sql;
     sql(`CREATE TABLE IF NOT EXISTS page (id INTEGER PRIMARY KEY CHECK (id = 1), title TEXT NOT NULL, icon TEXT NOT NULL, cover TEXT NOT NULL, motion INTEGER NOT NULL, pinned INTEGER NOT NULL, ids TEXT NOT NULL)`);
     sql(`CREATE TABLE IF NOT EXISTS blocks (id TEXT PRIMARY KEY, data TEXT NOT NULL)`);
+    // A file made before pages had subpages has no column for its parent: it gets one, and is a page of its own.
+    try {
+      sql(`ALTER TABLE page ADD COLUMN parent TEXT NOT NULL DEFAULT ''`);
+    } catch {
+      // It has the column.
+    }
   }
 
   title(): string {
@@ -56,23 +62,23 @@ export class Store {
 
   /** What a list of pages shows of this one. */
   about(): About {
-    const [row] = this.#sql(`SELECT title, icon, pinned FROM page`);
-    return { title: String(row?.title ?? ""), icon: String(row?.icon ?? ""), pinned: !!row?.pinned };
+    const [row] = this.#sql(`SELECT title, icon, pinned, parent FROM page`);
+    return { title: String(row?.title ?? ""), icon: String(row?.icon ?? ""), pinned: !!row?.pinned, parent: String(row?.parent ?? "") };
   }
 
   read(): Page {
-    const [row] = this.#sql(`SELECT title, icon, cover, motion, pinned, ids FROM page`);
+    const [row] = this.#sql(`SELECT title, icon, cover, motion, pinned, parent, ids FROM page`);
     const blocks = Object.fromEntries(this.#sql(`SELECT id, data FROM blocks`).map((r) => [String(r.id), JSON.parse(String(r.data)) as Block]));
-    return { title: String(row?.title ?? ""), icon: String(row?.icon ?? ""), cover: String(row?.cover ?? ""), coverMotion: !!row?.motion, pinned: !!row?.pinned, blocks, order: (JSON.parse(String(row?.ids ?? "[]")) as string[]).filter((id) => blocks[id]) };
+    return { title: String(row?.title ?? ""), icon: String(row?.icon ?? ""), cover: String(row?.cover ?? ""), coverMotion: !!row?.motion, pinned: !!row?.pinned, parent: String(row?.parent ?? ""), blocks, order: (JSON.parse(String(row?.ids ?? "[]")) as string[]).filter((id) => blocks[id]) };
   }
 
   /** Keeps what an edit changed: `page` is the page after it. */
   write(page: Page, edit: Edit): void {
     for (const block of edit.put ?? []) this.#sql(`INSERT OR REPLACE INTO blocks (id, data) VALUES (?, ?)`, block.id, JSON.stringify(block));
     for (const id of edit.remove ?? []) this.#sql(`DELETE FROM blocks WHERE id = ?`, id);
-    const row = [page.title, page.icon, page.cover, Number(page.coverMotion), Number(page.pinned), JSON.stringify(page.order)];
+    const row = [page.title, page.icon, page.cover, Number(page.coverMotion), Number(page.pinned), page.parent, JSON.stringify(page.order)];
     if (this.#kept === row.join("\n")) return;
-    this.#sql(`INSERT OR REPLACE INTO page (id, title, icon, cover, motion, pinned, ids) VALUES (1, ?, ?, ?, ?, ?, ?)`, ...row);
+    this.#sql(`INSERT OR REPLACE INTO page (id, title, icon, cover, motion, pinned, parent, ids) VALUES (1, ?, ?, ?, ?, ?, ?, ?)`, ...row);
     this.#kept = row.join("\n");
   }
 }
@@ -153,10 +159,10 @@ const PagesHost = resource((file: PagesFile) => {
     instructions: `A page of writing: a title, an icon and a cover if it has them, and blocks in order (${KINDS.join(", ")}). read gives them. edit changes them by block id: put adds or replaces whole blocks, place moves them, remove deletes them. A block's text is inline Markdown; write a list as one block per row. wait_for_events waits for changed, an edit from a browser or another agent.`,
     tools: {
       read: tool({
-        description: `The page's title, its icon and cover ("" for none), whether it is pinned, and its blocks, in order. ${INLINE}`,
+        description: `The page's title, its icon and cover ("" for none), whether it is pinned, the page it is a subpage of (parent, a file's id, "" for none), and its blocks, in order. ${INLINE}`,
         parameters: { type: "object", properties: {} },
         annotations: { readOnlyHint: true },
-        execute: () => ({ title: state.title, icon: state.icon, cover: state.cover, coverMotion: state.coverMotion, pinned: state.pinned, blocks: state.order.map((id) => state.blocks[id]) }),
+        execute: () => ({ title: state.title, icon: state.icon, cover: state.cover, coverMotion: state.coverMotion, pinned: state.pinned, parent: state.parent, blocks: state.order.map((id) => state.blocks[id]) }),
       }),
       edit: tool({
         description: `Changes the page. put: blocks that are new or changed, whole (a new one goes last unless place names it). place: where blocks go, one after another, each after another block's id or first (null). remove: ids. A page holds at most ${MAX.blocks} blocks of ${MAX.text} characters, ${MAX.chars} in all. The same edit sent twice changes nothing more. Answers how many blocks the page has.`,
@@ -168,6 +174,7 @@ const PagesHost = resource((file: PagesFile) => {
             cover: { type: "string", description: `The wallpaper over the title, by name: ${Object.keys(BACKGROUNDS).join(", ")}. "" takes it away.` },
             coverMotion: { type: "boolean", description: "Whether the cover flows slowly. Off, it holds still." },
             pinned: { type: "boolean", description: "Whether the page is pinned, for everyone on it." },
+            parent: { type: "string", description: 'The page this one is a subpage of, by that page\'s file id. "" makes it a page of its own.' },
             put: { type: "array", items: BLOCK },
             place: { type: "array", items: { type: "object", properties: { id: { type: "string" }, after: { type: ["string", "null"] } }, required: ["id", "after"] } },
             remove: { type: "array", items: { type: "string" } },

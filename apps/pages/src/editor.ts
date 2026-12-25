@@ -103,7 +103,7 @@ const samePos = (a: Pos, b: Pos) => a.id === b.id && a.at === b.at;
 
 /** The blocks with an edit made in them. */
 function edited(blocks: Block[], edit: Edit): Block[] {
-  const page = { title: "", icon: "", cover: "", coverMotion: false, pinned: false, blocks: Object.fromEntries(blocks.map((b) => [b.id, b])), order: blocks.map((b) => b.id) };
+  const page = { title: "", icon: "", cover: "", coverMotion: false, pinned: false, parent: "", blocks: Object.fromEntries(blocks.map((b) => [b.id, b])), order: blocks.map((b) => b.id) };
   apply(page, edit);
   return page.order.map((id) => page.blocks[id]!);
 }
