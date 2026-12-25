@@ -29,8 +29,9 @@ join?.addEventListener("click", (e) => {
   if (altoDesktop() && to.pathname !== "/api/auth/login") return location.assign(inBrowser(to));
   // The link's key is for the file's page, which Discord comes back to, not for the pages on the way.
   keepHash(join.dataset.back! + location.hash);
-  // Signed out, the way starts at sign-in, which an installed app does through Safari.
-  if (to.pathname === "/api/auth/login") signIn(to.searchParams.get("return")!);
+  // Signed out, the way starts at sign-in, which an installed app does through Safari. Alto for Mac comes back here from it,
+  // to this page's signed-in button: its window can't go on to Discord.
+  if (to.pathname === "/api/auth/login") signIn(altoDesktop() ? join.dataset.back! + location.hash : to.searchParams.get("return")!);
   else leave(to.href);
 });
 
