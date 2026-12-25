@@ -247,7 +247,7 @@ function GetMacApp({ mayAdd = false }: { mayAdd?: boolean }) {
           <Icon name="download-01" />
           Download for Mac
         </a>
-        <span className="text-muted-foreground">Apple silicon, macOS 13 or later · {Math.round(app.size / 1e6)} MB</span>
+        <span className="text-muted-foreground">Apple silicon, macOS 13.5 or later · {Math.round(app.size / 1e6)} MB</span>
       </div>
       <ol className="m-0 pl-5 flex flex-col gap-1 [&_li]:pl-1">
         <li>Unzip it, move Alto to Applications and open it.</li>
