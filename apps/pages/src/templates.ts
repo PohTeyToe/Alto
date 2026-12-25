@@ -65,6 +65,8 @@ Drag from the empty space beside the page to draw a band over several blocks. Th
 - **Share** invites people and sets who the page's link lets in.
 ## Templates
 An empty page offers **Templates** and **Import**. Each template is shown as the page it makes. On an empty page a template fills that page; on a page with writing it opens a new one. Typing \`/templates\` opens them too.
+## The assistant
+The round button at the bottom right opens the assistant. Ask it about the page, or say what to write or change: it edits the page as you watch, and Undo takes back what it did. It works on what you have selected when you say "this".
 ## Together
 A page is live for everyone on it: what others write appears as they type. Agents can read and edit it too, by the same rules as people. Changes to different blocks all stay; when two people change the same block, the later one wins.
 ## Every command

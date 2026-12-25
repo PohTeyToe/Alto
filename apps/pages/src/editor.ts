@@ -764,6 +764,23 @@ export class Editor {
     this.#rebuild(next, next[0]!.kind === "divider" ? undefined : caret(next[0]!.id, 0));
   }
 
+  /** The file's blocks as the page has them now: none while only the line to start on is shown. */
+  get held(): Block[] {
+    return this.#phantom ? [] : this.blocks;
+  }
+
+  /**
+   * An edit made for this person, by their assistant: drawn and handed on as a change of their own is, and theirs to
+   * undo. What is selected is let go: the keyboard may be somewhere else.
+   */
+  edit(edit: Edit) {
+    if (!this.#editable) return;
+    const next = edited(this.held, edit);
+    if (next.length === this.held.length && next.every((b, i) => same(b, this.held[i]))) return;
+    this.choose([]);
+    this.#rebuild(next);
+  }
+
   // Whole blocks
 
   /**

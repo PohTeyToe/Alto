@@ -71,6 +71,8 @@ import { createRoot } from "react-dom/client";
 import { StatewireClient, useStatewire, type Statewire } from "statewire";
 import { apply, CODES, diff, MAX, readEdit, type Block, type Edit, type Kind } from "../backend/src/doc";
 import type { About, Commands, State } from "../backend/src/host";
+import { assistantOf } from "./assistant";
+import { Chat } from "./chat";
 import { fromText, toDocument, toPlain, toText } from "./clip";
 import { Editor } from "./editor";
 import { BIT, fromMarkdown, linkOf, plain, type Mark } from "./inline";
@@ -1286,6 +1288,9 @@ function Sheet({ file, state, canEdit, people, send, say, onDuplicate, onDelete,
   const named = state.title || "Untitled";
   /** Nothing is written on the page: there is nothing to clear. */
   const blank = blocks.every((b) => b.kind === "text" && !b.text);
+  // The page's assistant works on the page as it is now, with what this person has selected in it.
+  const assistant = assistantOf(file);
+  assistant.desk = { page: state, editor, canEdit, send, at: chosen?.ids ?? [], caret: !!chosen?.collapsed && !chosen.whole };
   /**
    * A file of Markdown or plain text from the person's computer, as a page's writing: this page's while it is empty, or
    * a new page's (`fresh`, as the menu's New page asks). Its first heading, or its name, is the title of a page with none.
@@ -1507,6 +1512,7 @@ function Sheet({ file, state, canEdit, people, send, say, onDuplicate, onDelete,
           onGo={goTo}
         />
       )}
+      <Chat assistant={assistant} canEdit={canEdit} blank={blank} />
       <header className="bar">
         <div className="bar-side">
           {/* The app's own mark, first in the bar: a press shows what the app is, in the panel at the left. */}
