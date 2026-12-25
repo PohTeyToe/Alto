@@ -2,6 +2,7 @@
 // (Layout.tsx PhoneTabs) has the same agent rows for the tab shown.
 import { Menu, MenuItem, MenuSeparator, MenuSub } from "./Menu";
 import { AgentDots } from "./AgentDots";
+import { appsOn } from "../../../cloud/agent-sessions";
 import { useSetUpWords } from "../lib/mac-app";
 import { addToSession, removeFromSession, startWithFile, type FileAgents, type TabFile } from "../lib/file-agents";
 import type { AppSummary } from "../lib/apps";
@@ -22,7 +23,7 @@ const run = (work: Promise<unknown>, what: string) => void work.catch((e: unknow
  * computers), then each session that has it open, to show or remove. `name` names the file and a new session.
  */
 export function AgentItems({ file, agents, name }: { file: TabFile; agents: FileAgents; name: string }) {
-  const { attached, others, hosts } = agents;
+  const { attached, others, hosts, offline } = agents;
   const setUp = useSetUpWords(agents.mayAdd);
   return (
     <>
@@ -38,11 +39,17 @@ export function AgentItems({ file, agents, name }: { file: TabFile; agents: File
             New session on {h.name}
           </MenuItem>
         ))}
-        {!others.length && !hosts.length && (
-          <MenuItem disabled description={setUp}>
-            No sessions or computers online
-          </MenuItem>
-        )}
+        {!others.length &&
+          !hosts.length &&
+          (offline.length ? (
+            <MenuItem disabled description={`Turn ${offline.length > 1 ? "one" : "it"} on and open ${appsOn(...offline)} there, and it works again`}>
+              {offline.length > 1 ? "None of your computers is online" : `${offline[0]!.name} is offline`}
+            </MenuItem>
+          ) : (
+            <MenuItem disabled description={setUp}>
+              No sessions or computers online
+            </MenuItem>
+          ))}
       </MenuSub>
       {attached.map((s) => (
         <MenuItem key={s.id} media={<AgentDots />} description={where(s)} onClick={() => showAgent(s.id)}>

@@ -155,11 +155,12 @@ function useKnown(file: TabFile | null): Known {
 
 const asFile = (f: TabFile): AgentsFile => ({ lw: f.lw });
 
-/** What a tab's menu and mark show of its file's agents: the sessions with it open, the others, and the online hosts. */
+/** What a tab's menu and mark show of its file's agents: the sessions with it open, the others, and the person's hosts, online and offline. */
 export interface FileAgents {
   attached: AppAgentSession[];
   others: AppAgentSession[];
   hosts: AgentbaseHostView[];
+  offline: AgentbaseHostView[];
   /** The person may connect a computer; undefined while unread. */
   mayAdd: boolean | undefined;
 }
@@ -173,6 +174,7 @@ export function useFileAgents(file: TabFile | null): FileAgents | null {
     attached: sessions.filter(has).map((s) => seen(s, hosts, f)),
     others: sessions.filter((s) => !has(s)).map((s) => seen(s, hosts, f)),
     hosts: hosts.filter((h) => h.online),
+    offline: hosts.filter((h) => !h.online),
     mayAdd,
   };
 }
