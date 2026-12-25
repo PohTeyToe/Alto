@@ -30,7 +30,7 @@ let reading: Promise<void> | undefined;
 const listeners = new Set<() => void>();
 /**
  * Asks, unless someone is asking already. Again each time, never from memory: a new build is a zip alone until its disk
- * image is out, and the image's address answers 404 meanwhile.
+ * image is out, and the size and the steps are of the one people get.
  */
 export const askMacApp = () => {
   if (reading || document.visibilityState !== "visible") return;

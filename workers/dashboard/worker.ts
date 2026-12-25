@@ -1210,8 +1210,8 @@ const MAC_FILE = /^\/(desktop|agentbase)\/((Alto|Agentbase)-mac(-[0-9a-f]{16})?\
 
 /**
  * GET or HEAD of those, for anyone: the download people get, and installed apps' updates. <name>-mac.zip is the newest
- * build's zip, the one <name>-mac.json names as `file`, and <name>-mac.dmg its disk image, `dmg.file` there, if it has
- * one; each build's own keep.
+ * build's zip, the one <name>-mac.json names as `file`, and <name>-mac.dmg its disk image, `dmg.file` there, or that
+ * zip while it has none; each build's own keep.
  */
 async function macDownload(request: Request, env: Env, pathname: string): Promise<Response> {
   const notFound = () => Response.json({ error: "not-found" }, { status: 404 });
@@ -1222,6 +1222,8 @@ async function macDownload(request: Request, env: Env, pathname: string): Promis
   if (!build && kind !== "json") {
     const manifest = await env.DOWNLOADS.get(`${folder}/${app}-mac.json`);
     const newest = manifest && (await manifest.json<{ file?: unknown; dmg?: { file?: unknown } }>());
+    // A new build is out as a zip some minutes before its disk image is: the image's address leads to that meanwhile.
+    if (kind === "dmg" && newest?.file && !newest.dmg) return new Response(null, { status: 302, headers: { Location: `/${folder}/${app}-mac.zip`, "Cache-Control": "no-store" } });
     const named = kind === "zip" ? newest?.file : newest?.dmg?.file;
     const [, , , of, , as] = (typeof named === "string" && MAC_FILE.exec(`/${folder}/${named}`)) || [];
     if (typeof named !== "string" || of !== app || as !== kind) return notFound();
