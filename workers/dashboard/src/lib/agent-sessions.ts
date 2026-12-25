@@ -246,7 +246,7 @@ export interface AgentbaseHostView {
   platform: string;
   online: boolean;
   lastSeen?: number;
-  hello?: { version?: string; providers?: { kind: string; installed: boolean; version?: string }[]; folders?: string[]; confirms?: true; asks?: "terminal" | "agentbase"; devices?: string[]; choices?: true; runs?: string[] };
+  hello?: { version?: string; providers?: { kind: string; installed: boolean; version?: string }[]; folders?: string[]; confirms?: true; asks?: "terminal" | "agentbase"; devices?: string[]; asksNew?: true; choices?: true; runs?: string[] };
   sessions: HostSessionView[];
   at: number;
 }
@@ -276,8 +276,9 @@ export const newFolderIn = (host: AgentbaseHostView | undefined): string => {
  * `open`: an app's start (src/lib/agent-start.ts): that file opens in it first, and its agent hears that file.
  *
  * A host that starts agents only for devices trusted there (its hello's `devices`) gets the start signed by this
- * browser's key, under a session id made here; a browser it doesn't trust is refused before anything is made, with the
- * code to type there (on the Agents page alone). Any other host gets it as before.
+ * browser's key, under a session id made here. One that asks the person about a browser it doesn't know (`asksNew`) gets
+ * that one's start too, and shows its code; at any other, such a browser is refused before anything is made, with the
+ * code to type there (on the Agents page alone). A host without `devices` gets the start unsigned.
  */
 export async function startOnHost({ host, name, open, provider = "claude", ...asked }: { host: string; name?: string; open?: { app: string; lw: string; role: "editor" } } & Partial<HostStart>): Promise<AgentSessionView> {
   const start = startAsSent({ provider, ...asked });
@@ -285,7 +286,7 @@ export async function startOnHost({ host, name, open, provider = "claude", ...as
   let signed = {};
   if (h?.hello?.devices) {
     const { kid, shown } = await deviceCode();
-    if (!h.hello.devices.includes(kid)) {
+    if (!h.hello.devices.includes(kid) && !h.hello.asksNew) {
       // The computer's name is anyone's words: in quotes, and never next to the code. An app's sheet shows no code, so that this page is the one place that does.
       const where = `“${h.name.replace(/[“”"]/g, "")}”`;
       if (open) throw new SessionError("device-not-trusted", `This browser can't start agents on ${where} yet. Start one there from Alto's Agents page first: it shows how to allow this browser.`);
