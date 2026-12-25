@@ -1373,8 +1373,8 @@ export class InstanceApi extends WorkerEntrypoint<Env> {
   changed(writes: number) {
     return this.#runner().platformChanged(writes);
   }
-  refused(what: unknown, caller: unknown, scheduled?: unknown) {
-    return this.#runner().platformRefused(what, caller, scheduled === true);
+  refused(what: unknown, caller: unknown, scheduled?: unknown, attachment?: unknown) {
+    return this.#runner().platformRefused(what, caller, scheduled === true, attachment === true);
   }
   members() {
     return this.#runner().platformMembers();

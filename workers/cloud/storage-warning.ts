@@ -36,6 +36,15 @@ export function storageNotice(file: { app: string; id: string; name?: string; pa
   };
 }
 
+/** The Inbox key of the notice that a schedule's writes to a file aren't saved, `kind` for its attachments or its database. */
+export const refusedNoticeKey = (app: string, id: string, kind: RefusedKind) => `storage refused ${kind} ${app} ${id}`;
+export type RefusedKind = "attachment" | "database";
+/** That notice: nobody was there to see it, so it waits in the owner's Inbox until a write like it is saved again. `why`: person-storage.ts refusedText. */
+export function refusedNotice(file: { app: string; id: string; name?: string; path?: string }, kind: RefusedKind, why: string, at: number): Notice {
+  const name = fileName(file.name);
+  return { app: file.app, key: refusedNoticeKey(file.app, file.id, kind), title: `${name ? `“${name}”` : "A live file"} couldn't save by itself`, body: why, ...(file.path ? { path: file.path } : {}), at };
+}
+
 /** The Inbox key of the notice on everything a person keeps (Workspace #storageNotice). */
 export const allStorageKey = "storage all";
 /**

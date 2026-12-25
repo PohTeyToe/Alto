@@ -23,7 +23,7 @@ import { LIMITS_ACL, linkForKey, linkKey, linkState, linkUntil, liveLinks, makeL
 import { loggedAlarm } from "./alarm-error";
 import { CLOUD_BACKEND, COMPATIBILITY_DATE, COMPATIBILITY_FLAGS, FACET_ATTACHER, backendModules, configVersion, isUnattached, noMethod } from "./runtime";
 import { Schedules } from "./schedules";
-import { storageNotice, storageNoticeKey, storageWarning } from "./storage-warning";
+import { refusedNotice, refusedNoticeKey, storageNotice, storageNoticeKey, storageWarning, type RefusedKind } from "./storage-warning";
 import { appNoticeKey, noticeRecipient, noticeText } from "./push";
 import { FACET_BUDGET, FacetBudget } from "./facet-budget";
 import { CallUnrun, FACET_RESTARTED, FACET_UPGRADED, RUNNER_RESET, isOldObject, isRestart, resetAnswer, toRunner } from "./runner-reset";
@@ -1206,6 +1206,7 @@ export class AppRunner extends DurableObject<Env> {
         });
     if (stays) return { notEnded, stays };
     await this.#tellStored({ gone: meta });
+    this.#saved("attachment", "database");
     this.#blobStore = undefined;
     try {
       this.ctx.facets.delete("app");
@@ -2590,6 +2591,8 @@ export class AppRunner extends DurableObject<Env> {
   async #sized(size: number) {
     const meta = this.#meta();
     if (!meta) return;
+    // It grew: writes are saved.
+    if (size > (this.#kv.get<number>("size") ?? size)) this.#saved("database");
     this.#kv.put("size", size);
     await this.#store(meta.app).setSize(meta.className, meta.name, size).catch(() => {});
     await this.#storageWarning(meta, size).catch(() => {});
@@ -2624,7 +2627,10 @@ export class AppRunner extends DurableObject<Env> {
       const full = use.limit !== null && use.used >= use.limit ? OWNER_FULL : undefined;
       if (full !== this.#kv.get("stored-full")) {
         if (full) this.#kv.put("stored-full", full);
-        else for (const key of ["stored-full", "schedule-refused:owner"]) this.#kv.delete(key);
+        else {
+          this.#kv.delete("stored-full");
+          this.#saved("attachment", "database");
+        }
         // Not while it starts: its attach says it (#attach).
         if (this.#attached) void this.#withFacet((facet) => facet.__altoFull(full)).catch(() => {});
       }
@@ -2646,19 +2652,32 @@ export class AppRunner extends DurableObject<Env> {
     this.#fullChecked = Date.now();
     await this.#tellStored({ again: true });
   }
+  /** A write of that kind was saved, or there is room again: the notice that a schedule's wasn't goes (platformRefused). */
+  #saved(...kinds: RefusedKind[]) {
+    const meta = this.#meta();
+    for (const kind of kinds) {
+      if (!meta || !this.#kv.get(`refused:${kind}`)) continue;
+      this.#kv.delete(`refused:${kind}`);
+      this.ctx.waitUntil(this.ctx.exports.Inbox.getByName(meta.owner).remove(refusedNoticeKey(meta.app, this.#id(meta), kind)).catch(() => {}));
+    }
+  }
   /** Whom Alto told last that a write was refused, and when: each once in REFUSED_AGAIN_MS. */
   #refusedTold = new Map<string, number>();
   /** The runtime's word (runtime.ts sayFull) that a write of `caller`'s was refused: Alto says why in their open pages. */
-  async platformRefused(what: unknown, caller: unknown, scheduled = false): Promise<void> {
+  async platformRefused(what: unknown, caller: unknown, scheduled = false, attachment = false): Promise<void> {
     const meta = this.#meta();
     if (!meta || (what !== "owner" && what !== "file")) return;
     const user = await this.#userOf(caller);
     const now = Date.now();
     if (!user || now - (this.#refusedTold.get(user) ?? 0) < REFUSED_AGAIN_MS) return;
-    // One that runs every minute would say it every minute: once, until there is room again (`stored-full`, `storage-warned`).
+    // A schedule's, with nobody there to see it, and perhaps again every minute: one notice, kept until #saved.
     if (scheduled) {
-      if (this.#kv.get(`schedule-refused:${what}`)) return;
-      this.#kv.put(`schedule-refused:${what}`, true);
+      const kind: RefusedKind = attachment ? "attachment" : "database";
+      if (this.#kv.get(`refused:${kind}`)) return;
+      const [named, path] = await Promise.all([this.#named(meta), this.#addressPath(meta)]);
+      await this.ctx.exports.Inbox.getByName(meta.owner).add(refusedNotice({ app: meta.app, id: this.#id(meta), name: named?.name, path }, kind, refusedText(what, true), now));
+      this.#kv.put(`refused:${kind}`, true);
+      return;
     }
     if (this.#refusedTold.size > 1000) this.#refusedTold.clear();
     this.#refusedTold.set(user, now);
@@ -2679,7 +2698,8 @@ export class AppRunner extends DurableObject<Env> {
     const next = storageWarning(size, LIMITS.storageBytes, this.#kv.get<boolean>("storage-warned") === true);
     const inbox = this.ctx.exports.Inbox.getByName(meta.owner);
     if (next === "clear") {
-      for (const key of ["storage-warned", "schedule-refused:file"]) this.#kv.delete(key);
+      this.#kv.delete("storage-warned");
+      this.#saved("database");
       await inbox.remove(storageNoticeKey(meta.app, this.#id(meta)));
     }
     if (next !== "warn") return;
@@ -3373,7 +3393,9 @@ export class AppRunner extends DurableObject<Env> {
     // Sent before the app ended (#purge): it would stay in the bucket after everything else is gone.
     if (this.#meta()?.purging) throw new FileGone();
     try {
-      return await this.#blobCall((b) => b.put(key, bytes, (options ?? {}) as { type?: unknown; append?: unknown }));
+      const put = await this.#blobCall((b) => b.put(key, bytes, (options ?? {}) as { type?: unknown; append?: unknown }));
+      this.#saved("attachment");
+      return put;
     } finally {
       // Smaller than before, or it failed after it was counted.
       void this.#tellStored();

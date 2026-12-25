@@ -441,13 +441,13 @@ function readCursor(cursor) {
 /**
  * Has Alto say it to the person whose call it is, in its own words (AppRunner platformRefused): the app may have none
  * for it. A call of nobody Alto knows (a visitor of a file open to the web, a webhook) says nothing: a stranger must not
- * reach its owner so. A schedule runs as the owner, who hears of it once until there is room again: nobody else would.
+ * reach its owner so. A schedule runs as the owner, who gets one notice until a write like it is saved again: nobody else would know.
  */
-function sayFull(state, what) {
+function sayFull(state, what, attachment = false) {
   const p = state.platform;
   const store = current();
   const user = store ? own(store, "user") : undefined;
-  if (user && p && typeof p.refused === "function") p.refused(what, user, own(store, "scheduled") !== undefined).catch(() => {});
+  if (user && p && typeof p.refused === "function") p.refused(what, user, own(store, "scheduled") !== undefined, attachment).catch(() => {});
 }
 /**
  * The ctx the app's class gets: ctx with storage as a sealed, capped stand-in (seal), so the app never holds the real
@@ -923,7 +923,7 @@ function makeAlto(state) {
           try {
             return await p.blobPut(key, buf, options ?? {});
           } catch (e) {
-            if (e instanceof Error && e.message.startsWith("full: ")) sayFull(state, e.message.startsWith("full: The Alto storage") ? "owner" : "file");
+            if (e instanceof Error && e.message.startsWith("full: ")) sayFull(state, e.message.startsWith("full: The Alto storage") ? "owner" : "file", true);
             throw e;
           }
         },
