@@ -28,7 +28,7 @@ const widgetSays = "widget-says place-self-center text-muted-foreground text-[le
 
 const appLabel = "app-label max-w-full overflow-hidden text-ellipsis whitespace-nowrap text-caption leading-caption [&>.skeleton]:my-[3px] [&>.skeleton]:mx-auto [.home-grid_&]:max-w-full [.home-grid_&]:text-[length:13px] [.home-grid_&]:font-normal [.home-grid_&]:leading-[18px] [.home-grid_.app-widget_&]:justify-self-center";
 
-const widgetCard = "widget-card overflow-hidden rounded-[22px] bg-popover grid min-h-0 shadow-menu text-left [&>.skeleton]:block";
+const widgetCard = "widget-card overflow-hidden rounded-widget bg-popover grid min-h-0 outline outline-tile-edge text-left [&>.skeleton]:block";
 
 
 
@@ -176,7 +176,7 @@ export function AppGrid({ items, end = [], className = "", label = "Apps", drag:
         const button = (
           <button
             type="button"
-            className={widget ? `${appIcon} app-widget [.home-grid_&.app-icon]:w-full [.home-grid_&.app-icon]:grid-rows-[minmax(0,1fr)_auto] [.home-grid_&.app-icon]:justify-items-stretch [.home-grid_&.app-icon]:items-stretch [.home-grid_&.app-icon]:[align-content:stretch] [.home-grid_&.app-icon]:pt-2 [.home-grid_&.app-icon]:px-2 [.home-grid_&.app-icon]:pb-3 [&&.app-widget]:[&>.icon-tile]:absolute [&>.icon-tile]:inset-0 [&>.icon-tile]:m-auto [&>.icon-tile]:invisible` : appIcon}
+            className={widget ? `${appIcon} app-widget [.home-grid_&.app-icon]:w-full [.home-grid_&.app-icon]:grid-rows-[minmax(0,1fr)_auto] [.home-grid_&.app-icon]:justify-items-stretch [.home-grid_&.app-icon]:items-stretch [.home-grid_&.app-icon]:[align-content:stretch] [.home-grid_&.app-icon]:pt-2 [.home-grid_&.app-icon]:px-2 [.home-grid_&.app-icon]:pb-3 [.home-grid_&.app-icon]:rounded-[calc(var(--radius-widget)_+_--spacing(2))] [&&.app-widget]:[&>.icon-tile]:absolute [&>.icon-tile]:inset-0 [&>.icon-tile]:m-auto [&>.icon-tile]:invisible` : appIcon}
             aria-label={dock ? a.name : undefined}
             aria-description={[note(a), a.running && "Open"].filter(Boolean).join(", ") || undefined}
             aria-pressed={a.selected || undefined}
