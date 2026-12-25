@@ -724,8 +724,6 @@ export class AppRunner extends DurableObject<Env> {
         return this.#linksCall(request, meta, user, isOwner);
       case "_people": {
         if (request.method !== "GET") return fail("method", "GET.", 405);
-        // By their account's id and handle, which no app hears (people.ts): an app has _profiles.
-        if (!call.shell) return fail("shell-only", "Only Alto's Share sheet makes this call. An app reads who is on a file with profiles().", 403);
         // With each one's handle, read fresh each time since handles change (the Share sheet shows it).
         // Who is on it now: someone who left is named to its app alone, for what they wrote there (platformPeople).
         const people = await this.#profiles();
@@ -1066,6 +1064,7 @@ export class AppRunner extends DurableObject<Env> {
    * `user`'s account is deleted (operator.ts), and this file isn't theirs: they leave it as if they had left it
    * themselves, and it forgets their name, picture and that they were ever on it. What they wrote in it stays: it is the
    * file's. Answers whether it knew them.
+   * The privacy policy says how long a file keeps someone's name and picture: what changes here changes there.
    */
   async platformForgetPerson(user: string): Promise<boolean> {
     // Its rows from before would come back with the restore, this person among them.
