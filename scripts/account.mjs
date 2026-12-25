@@ -28,12 +28,12 @@ import { readJsonc } from "./jsonc.mjs";
 const args = process.argv.slice(2);
 const flags = new Set(args.filter((a) => a.startsWith("--")));
 const [command, who] = args.filter((a) => !a.startsWith("--"));
-const COMMANDS = { plan: 1, ask: 1, cancel: 1, due: 0, lock: 1, delete: 1, reopen: 1, wake: 1 };
+const COMMANDS = { plan: 1, ask: 1, cancel: 1, due: 0, lock: 1, delete: 1, reopen: 1, told: 1, wake: 1 };
 const die = (text) => {
   console.error(text);
   process.exit(1);
 };
-if (!Object.hasOwn(COMMANDS, command ?? "") || (COMMANDS[command] && !who)) die("node scripts/account.mjs plan|ask|cancel|lock|delete|reopen <email | @handle | id>, due, or wake <app DID>. See workers/cloud/DELETING-ACCOUNTS.md.");
+if (!Object.hasOwn(COMMANDS, command ?? "") || (COMMANDS[command] && !who)) die("node scripts/account.mjs plan|ask|cancel|lock|delete|told|reopen <email | @handle | id>, due, or wake <app DID>. See workers/cloud/DELETING-ACCOUNTS.md.");
 const from = [...flags].find((f) => f.startsWith("--from="))?.slice("--from=".length);
 const given = (flag) => [...flags].filter((f) => f.startsWith(flag)).map((f) => f.slice(flag.length));
 /** What failed for good, by the name the run gave it: left out, and written into the account's record. */
@@ -186,6 +186,12 @@ function show(p) {
   }
   console.log("\nNot here, see the runbook: the sign-in account, server logs (7 days), error reports, Cloudflare's recovery history (30 days), files on hosts of their own, link files with no owner.");
 }
+/** Sign-ins no provider said it ended, from the cloud's record: it has those of every run, and of one that stopped. */
+const notEnded = (c) => {
+  const left = Object.entries(c?.notEnded ?? {});
+  if (left.length) console.log(`\nNOT ENDED THERE. Ask ${c.user} to remove Alto in these accounts themselves:`);
+  for (const [place, why] of left) console.log(`  ${place}: ${why}`);
+};
 /** What has to be decided first: the cloud refuses it too, before anything is deleted. */
 const undecided = (p) => p.published.some((s) => s.apps.some((a) => a.listed)) && !flags.has("--unlist");
 
@@ -193,6 +199,7 @@ try {
   const { closings } = await ready();
   if (command === "due") {
     for (const c of closings) console.log(`${c.skipped.length ? `${c.skipped.length} LEFT OUT  ` : ""}${c.user}  asked ${day(c.asked)}  due ${day(c.asked + GRACE)}${c.locked ? `  locked ${day(c.locked)}` : ""}${c.done ? `  deleted ${day(c.done)}` : ""}`);
+    for (const c of closings) notEnded(c);
     if (!closings.length) console.log("Nobody asked.");
   } else if (command === "wake") {
     let woke = 0, failed = 0;
@@ -218,6 +225,9 @@ try {
     } else if (command === "lock") {
       await call({ op: "lock", user, by });
       console.log("Locked: they can't use Alto now. Delete from 70 minutes on.");
+    } else if (command === "told") {
+      await call({ op: "told", user });
+      console.log("The list of what wasn't ended is gone from the record.");
     } else if (command === "reopen") {
       await call({ op: "reopen", user, by });
       console.log("Open again: whoever signs in to it starts with an empty account.");
@@ -238,6 +248,7 @@ try {
         at = r.next;
       }
       console.log(`\nDeleted from the cloud, and every app's store asked again: nothing is left${skip.length ? `, but for the ${skip.length} left out` : ""}. The account stays shut out. Now the sign-in account and the rest of the runbook.`);
+      notEnded((await call({ op: "due" })).closings.find((c) => c.user === user));
     }
   }
 } catch (e) {

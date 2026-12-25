@@ -24,11 +24,17 @@ export interface Closing {
   pass: Record<string, string>;
   /** What an operator left out, as it couldn't be reached for good: it may still name them. */
   skipped: string[];
+  /** Each sign-in's place whose provider didn't say it ended it, with why: they remove Alto there themselves. */
+  notEnded: Record<string, string>;
 }
+/** Why a sign-in may not have ended, from before it is tried until its answer is here: a run that stops between leaves this. */
+const NOT_KNOWN = "the run stopped meanwhile, so nobody knows";
 
 export class Closings {
   constructor(private readonly sql: Sql) {
     sql.exec(`CREATE TABLE IF NOT EXISTS closings (user TEXT PRIMARY KEY, asked INTEGER NOT NULL, locked INTEGER, done INTEGER, by TEXT, pass TEXT, skipped TEXT)`);
+    // Added after the table: place to why, and "" for one that ended, until the account is done.
+    if (!sql.exec(`SELECT 1 FROM pragma_table_info('closings') WHERE name = 'endings'`).toArray().length) sql.exec(`ALTER TABLE closings ADD COLUMN endings TEXT`);
   }
   of(user: string): Closing | null {
     const row = this.sql.exec(`SELECT * FROM closings WHERE user = ?`, user).toArray()[0];
@@ -39,7 +45,7 @@ export class Closings {
   }
   /** Asked again while it waits: the first date stands, and who gets which key is as said now. Asked again after it was done and reopened: a new one. */
   ask(user: string, by: string, pass: Record<string, string>, now: number): Closing {
-    this.sql.exec(`INSERT INTO closings (user, asked, by) VALUES (?, ?, ?) ON CONFLICT (user) DO UPDATE SET asked = excluded.asked, by = excluded.by, done = NULL, skipped = NULL WHERE closings.done IS NOT NULL AND closings.locked IS NULL`, user, now, by);
+    this.sql.exec(`INSERT INTO closings (user, asked, by) VALUES (?, ?, ?) ON CONFLICT (user) DO UPDATE SET asked = excluded.asked, by = excluded.by, done = NULL, skipped = NULL, endings = NULL WHERE closings.done IS NOT NULL AND closings.locked IS NULL`, user, now, by);
     this.sql.exec(`UPDATE closings SET pass = ?, by = ? WHERE user = ? AND done IS NULL AND locked IS NULL`, JSON.stringify(pass), by, user);
     return this.of(user)!;
   }
@@ -51,8 +57,24 @@ export class Closings {
     this.sql.exec(`UPDATE closings SET locked = ?, by = ? WHERE user = ? AND locked IS NULL AND done IS NULL AND asked <= ?`, now, by, user, now - GRACE_MS);
     return this.of(user);
   }
+  /**
+   * The sign-ins at `place` are about to end (no `why`: what is known of them stays), or did: `why` not, "" when their
+   * provider said so. Kept here, not only in a run's answer: that may get lost, and a second run finds the place gone.
+   */
+  ending(user: string, place: string, why?: string): void {
+    const row = this.sql.exec(`SELECT endings FROM closings WHERE user = ? AND done IS NULL`, user).toArray()[0];
+    if (!row) throw new Error("This account isn't being deleted.");
+    const all = endingsOf(row);
+    if (why === undefined && Object.hasOwn(all, place)) return;
+    this.sql.exec(`UPDATE closings SET endings = ? WHERE user = ?`, JSON.stringify({ ...all, [place]: why ?? NOT_KNOWN }), user);
+  }
+  /** The person was told where to remove Alto themselves: the list goes. */
+  told(user: string): void {
+    this.sql.exec(`UPDATE closings SET endings = NULL WHERE user = ? AND done IS NOT NULL`, user);
+  }
   finish(user: string, by: string, skipped: string[], now: number): void {
-    this.sql.exec(`UPDATE closings SET done = ?, by = ?, pass = NULL, skipped = ? WHERE user = ? AND done IS NULL`, now, by, JSON.stringify(skipped), user);
+    const left = this.of(user)?.notEnded ?? {};
+    this.sql.exec(`UPDATE closings SET done = ?, by = ?, pass = NULL, skipped = ?, endings = ? WHERE user = ? AND done IS NULL`, now, by, JSON.stringify(skipped), JSON.stringify(left), user);
   }
   /** Lets a deleted account in again, empty. False when it isn't deleted. */
   reopen(user: string, by: string): boolean {
@@ -68,6 +90,7 @@ export class Closings {
   }
 }
 
+const endingsOf = (r: Record<string, unknown>): Record<string, string> => (r.endings ? JSON.parse(r.endings as string) : {});
 const read = (r: Record<string, unknown>): Closing => ({
   user: r.user as string,
   asked: r.asked as number,
@@ -76,6 +99,7 @@ const read = (r: Record<string, unknown>): Closing => ({
   by: r.by as string | null,
   pass: r.pass ? JSON.parse(r.pass as string) : {},
   skipped: r.skipped ? JSON.parse(r.skipped as string) : [],
+  notEnded: Object.fromEntries(Object.entries(endingsOf(r)).filter(([, why]) => why)),
 });
 
 /** Why deleting may not start now, or undefined when it may. */

@@ -12,6 +12,7 @@
 //   run    { user, all, by, at?, unlist?, skip? }   deletes the next part, and answers { did, failed, next }: call again with at: next
 //                               until null. Safe to stop and start over: each part looks at what is still there. `skip`: what
 //                               failed, as it was named, to leave out for good
+//   told   { user }              the person was told which sign-ins weren't ended: the record's list of them goes
 //   reopen { user, by }         lets a deleted account in again, empty
 //   wake   { app, after? }      runs one call into each file of an app, so a build's onUpgrade runs in files nobody opened
 //
@@ -71,8 +72,8 @@ export interface Plan {
   empty: boolean;
 }
 
-/** The parts, in order: what is theirs alone goes last. */
-const PARTS = ["files", "shared", "past", "connections", "agents", "relays", "published", "keys", "account"] as const;
+/** The parts, in order: what is theirs alone goes last. Connections go first: a file that goes drops those added for it, and says nothing of how they ended. */
+const PARTS = ["connections", "files", "shared", "past", "agents", "relays", "published", "keys", "account"] as const;
 /** Where a run is: a part, how many didn't answer so far, and for "past" the store and the file after which it goes on. */
 interface At {
   part: (typeof PARTS)[number];
@@ -137,6 +138,10 @@ export class Operator extends WorkerEntrypoint<Env> {
       };
       const skip = new Set(Array.isArray(b!.skip) ? b!.skip.filter((s): s is string => typeof s === "string") : []);
       if (b!.op === "plan") return json(await this.#plan(user, all(), { names: b!.names === true, skip }));
+      if (b!.op === "told") {
+        await this.#dir.closingTold(user);
+        return json({ told: true });
+      }
       if (b!.op === "cancel") return (await this.#dir.closingCancel(user)) ? json({ cancelled: true }) : fail("too-late", "Nothing to cancel: nobody asked, or deleting may have begun.", 409);
       const by = b!.by;
       if (typeof by !== "string" || !by) return fail("bad-request", "Say who runs this (by).", 400);
@@ -338,14 +343,19 @@ export class Operator extends WorkerEntrypoint<Env> {
     if (at.part === "files") {
       for (const { store, did: app, about } of await this.#apps(user, all, skip)) {
         let gone = 0;
+        for (const f of about.owned.filter((f) => skip.has(nameOf(app!, f)))) await this.#dir.closingEnding(user, nameOf(app!, f), "the file was left out: what it is signed in to stays so");
         for (const f of about.owned.filter((f) => !skip.has(nameOf(app!, f)))) {
           if (gone === BATCH) return to({ part: "files" });
           try {
             // As Trash's own purge (AppStore.purge): the file, its attachments, invites, connections and sign-ins, then its rows.
-            const notEnded: number = await within(() => appRunner(x, app!, f).platformPurgeOf(user), PURGE_MS);
+            const place = nameOf(app!, f);
+            await this.#dir.closingEnding(user, place);
+            const notEnded: number | null = await within(() => appRunner(x, app!, f).platformPurgeOf(user), PURGE_MS);
+            // Null: an earlier run had it gone, and wrote down what it knew.
+            if (notEnded !== null) await this.#dir.closingEnding(user, place, notEnded ? `${notEnded} of the sign-ins in it, Google's usually` : "");
             await store.forget(f.className, f.name);
             await x.Drive.getByName(user).forget(app, `cloud-${f.className}-${f.name}`);
-            did.push(`file ${app} ${f.className}/${f.name}${notEnded ? `: ${notEnded} of its sign-ins NOT ended there: ask the person to remove Alto in that account (Google's, usually)` : ""}`);
+            did.push(`file ${place}${notEnded ? `: ${notEnded} of its sign-ins NOT ended there` : ""}`);
             gone++;
           } catch (e) {
             failed.push(`${nameOf(app!, f)}: ${said(e)} (their own file, to delete)`);
@@ -413,16 +423,22 @@ export class Operator extends WorkerEntrypoint<Env> {
       const account = x.GithubAccount.getByName(user);
       const s: ConnectionsSummary = await account.summary();
       for (const c of s.custom) {
-        const gone: { removed: boolean; app?: string; liveWorker?: string } = await account.removeCustom(c.id);
+        // By its id too: they may have two at one server.
+        const place = `${new URL(c.url).host} (${c.id})`;
+        if (c.auth === "oauth") await this.#dir.closingEnding(user, place);
+        const gone: { removed: boolean; app?: string; liveWorker?: string; ended?: boolean } = await account.removeCustom(c.id);
+        if (gone.ended !== undefined) await this.#dir.closingEnding(user, place, gone.ended ? "" : "its server didn't say it did");
         const ref = gone.liveWorker ? parseLiveWorkerId(gone.liveWorker) : undefined;
-        if (ref && gone.app) await appRunner(x, keptDid(gone.app), { className: ref.name, name: ref.key }).platformConnectionUnbind({ id: c.id, user });
-        did.push(`connection ${new URL(c.url).host}`);
+        // It is gone for the file as well then; one that doesn't answer only goes on listing it.
+        if (ref && gone.app) await within(() => appRunner(x, keptDid(gone.app!), { className: ref.name, name: ref.key }).platformConnectionUnbind({ id: c.id, user })).catch((e) => failed.push(`${place}: ${said(e)} (the file it was added for)`));
+        did.push(`connection ${place}${gone.ended === false ? ", NOT ended there" : ""}`);
       }
-      for (const [id, p] of Object.entries(s.providers)) {
-        if (!p.connected) continue;
+      for (const id of (await account.signedIn()) as string[]) {
         // The error's name, or nothing when the provider ended it.
+        await this.#dir.closingEnding(user, id);
         const why: string | undefined = await account.disconnect(id);
-        did.push(why === undefined ? `${id}, ended there` : `${id}, NOT ended there (${why}): ask the person to remove Alto in their ${id} settings`);
+        await this.#dir.closingEnding(user, id, why ?? "");
+        did.push(why === undefined ? `${id}, ended there` : `${id}, NOT ended there (${why})`);
       }
       await account.wipe();
       await x.AiAccount.getByName(user).wipe();
@@ -501,7 +517,8 @@ export class Operator extends WorkerEntrypoint<Env> {
       return to(next);
     }
 
-    for (const c of ["DbatStore", "Workspace", "Drive", "Inbox"] as const) {
+    // The connections and the AI account again: an editor may have added a server to a file of theirs before it went.
+    for (const c of ["GithubAccount", "AiAccount", "DbatStore", "Workspace", "Drive", "Inbox"] as const) {
       await x[c].getByName(user).wipe();
       did.push(c);
     }

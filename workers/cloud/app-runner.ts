@@ -1126,7 +1126,8 @@ export class AppRunner extends DurableObject<Env> {
   /** Ends the sign-ins the file holds (env.alto.oauth) at their providers, as it is deleted: best effort, for SIGN_OUT_MS. Answers how many weren't ended there, 1 when it can't say. */
   async #signOutAll(): Promise<number> {
     const running = this.#running();
-    if (!running || !declares(running.apis, "sign-in")) return 0;
+    // "signed-in": one was made here, by a build that declared it, if this one doesn't.
+    if (!running || (!declares(running.apis, "sign-in") && !this.#kv.get("signed-in"))) return 0;
     let timer: ReturnType<typeof setTimeout> | undefined;
     const late = new Promise<never>((_, no) => (timer = setTimeout(() => no(new Error("The provider took too long.")), SIGN_OUT_MS)));
     this.#signingOut = true;
@@ -1164,11 +1165,14 @@ export class AppRunner extends DurableObject<Env> {
     return undefined;
   }
 
-  /** Its owner's account is deleted (operator.ts): it goes for good now, in Trash or not. Answers how many of its sign-ins (env.alto.oauth) their provider didn't end. */
-  async platformPurgeOf(owner: string): Promise<number> {
+  /**
+   * Its owner's account is deleted (operator.ts): it goes for good now, in Trash or not. Answers how many of its sign-ins
+   * (env.alto.oauth) their provider didn't say it ended; null when the file is gone already, and nobody knows here any more.
+   */
+  async platformPurgeOf(owner: string): Promise<number | null> {
     await this.#notRestoring();
     const meta = this.#meta();
-    if (!meta) return 0;
+    if (!meta) return null;
     if (meta.owner !== owner) throw new Error("This file is someone else's: it wasn't deleted.");
     // As if in Trash from here on: nobody on it writes while the rest goes.
     return this.#purge({ ...meta, deleted: meta.deleted ?? Date.now() }, true);
@@ -3974,6 +3978,7 @@ export class AppRunner extends DurableObject<Env> {
       facet.__altoOAuth("finish", null, code && input.error === undefined ? { state: input.state, code } : { state: input.state, error: errorCode(input.error) }),
     )) as { ok?: true; error?: string };
     const outcome = r.ok ? "done" : r.error === "denied" ? "access_denied" : "failed";
+    if (r.ok) this.#kv.put("signed-in", true);
     log("oauth-callback", { app: meta.app, outcome });
     return { outcome, ...(taken.flow.back ? { back: taken.flow.back } : {}) };
   }

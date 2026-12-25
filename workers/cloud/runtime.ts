@@ -215,22 +215,21 @@ function makeOAuth(state, later) {
     if (t && def.revoke) await revoke(def.revoke, t);
   };
   // Every sign-in of the file, which is being deleted: no app names them, so each is ended where its row says. A row from
-  // before it did (Dec 22, 2026), and not refreshed since, is Google's: no other app signed in then.
+  // before it did (Dec 22, 2026), and not refreshed since, is Google's: no other app signed in then. A row goes only once
+  // its provider said it ended the sign-in: when the deletion stops and is tried again, the rest is tried again too, and
+  // counted. One that can't be read, or says nowhere to end it, counts as not ended.
   const signOutAll = async () => {
-    let ended = 0, failed = 0;
+    let ended = 0, failed = 0, name = "";
     for (;;) {
-      let row;
-      try {
-        row = call("one", exec("SELECT name FROM _alto_oauth WHERE name LIKE 'tokens:%' LIMIT 1"), "one", []);
-      } catch {
-        return { ended, failed };
-      }
-      const name = own(row, "name");
+      // Always one row, null after the last: a read that fails throws, so nobody takes it for no more rows.
+      name = own(call("one", exec("SELECT (SELECT name FROM _alto_oauth WHERE name LIKE 'tokens:%' AND name > ? ORDER BY name LIMIT 1) AS name", name), "one", []), "name");
+      if (name === null) return { ended, failed };
       const t = await get(name);
-      drop(name);
       const url = t && (t.revoke ?? (t.token === "https://oauth2.googleapis.com/token" ? "https://oauth2.googleapis.com/revoke" : undefined));
-      if (url && !(await revoke(url, t))) failed++;
-      else ended++;
+      if (url && (await revoke(url, t))) {
+        drop(name);
+        ended++;
+      } else failed++;
     }
   };
   const ops = {

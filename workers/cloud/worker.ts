@@ -807,6 +807,12 @@ export class Directory extends DurableObject<Env> {
   closingLock(user: string, by: string): Closing | null {
     return this.#closings.lock(user, by, Date.now());
   }
+  closingEnding(user: string, place: string, why?: string): void {
+    this.#closings.ending(user, place, why);
+  }
+  closingTold(user: string): void {
+    this.#closings.told(user);
+  }
   closingFinish(user: string, by: string, skipped: string[]): void {
     this.#closings.finish(user, by, skipped, Date.now());
   }
