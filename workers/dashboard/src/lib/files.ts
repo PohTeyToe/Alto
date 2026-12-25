@@ -20,7 +20,7 @@ import type { EndedWhy } from "../../../cloud/agent-sessions";
 import { purgeSession, restoreSession, SESSION_APP, SessionError } from "./agent-sessions";
 import { appIn, cloudTreeDrops, cloudTreeSoFar, CloudError, filesUnread, dropCloudTreeCache, loadAccount, type CloudFolder, type CloudTrashed, type CloudTreeSoFar, type FilePeople, type TrashedSession } from "./cloud";
 import { createLiveFile, deleteLiveWorkerLiveFiles, deleteLiveFile, findLiveWorkerLiveFile, getLiveFile, liveFilesOf, hiddenLiveWorkers, hideLiveWorker, listLiveFiles, moveLiveFileTo, newLiveFile, appsOnHosts, noteHostApps, rememberHome, updateLiveFile, wentFromHere, type Eraser, type LiveFile } from "./live-files";
-import { appManifest, installFrom, servedFrom } from "./hosted";
+import { appManifest, installBuild, installFrom, servedFrom } from "./hosted";
 import { alreadyOffered } from "./offered";
 import { askWithout, tellOther, type WithoutQuestion } from "./home-question";
 import { firstPartyDids } from "../../app-moves";
@@ -445,7 +445,7 @@ export async function installRef(ref: AppRef, fromLink: boolean): Promise<AppSum
   if ((res.headers.get("content-type") ?? "").includes("json")) {
     const newest = pickUpdate(parseUpdateManifest(await res.json(), src), undefined);
     if (!newest) throw new Error(`${src} lists no build of ${ref.name ?? "the app"}.`);
-    return installFrom(newest.src, { allowed: alreadyOffered(ref), did: ref.did, fromLink, hash: newest.hash });
+    return installBuild(newest, { allowed: alreadyOffered(ref), did: ref.did, fromLink });
   }
   const bytes = await res.arrayBuffer();
   return installFrom(src, { allowed: alreadyOffered(ref), did: ref.did, fromLink, download: async () => bytes });

@@ -21,7 +21,7 @@ import { loadCatalog, newestBuild } from "./catalog";
 import { appNamed } from "./did-moves";
 import { openApp } from "./files";
 import { addedByPerson } from "./first-open";
-import { installFrom, readHosted, servedFrom } from "./hosted";
+import { installBuild, readBuild } from "./hosted";
 import { offered } from "./offered";
 import { findOrCreateLiveFile } from "./live-files";
 import { say } from "./say";
@@ -92,15 +92,15 @@ export async function addByDid(asker: InstalledApp, did: unknown, pressed: boole
   if (!pressed) throw new CloudError("needs-user-gesture", "Call alto.install(did) from the person's press.");
   const id = typeof did === "string" ? parseDid(did) : undefined;
   if (!id) throw new CloudError("bad-request", "Name the app by its DID.");
-  const hosted = async (entry: UpdateEntry) => (servedFrom(entry.src) ? { entry, read: await readHosted(entry.src, id.id) } : undefined);
-  // A did:key has no document to name its feed: Alto knows it only for an app its own catalog lists.
-  const listed = async () => {
-    const c = (await loadCatalog()).find((a) => a.id === id.id);
-    const build = c && (await newestBuild(c));
-    return build && hosted(build.entry);
+  const at = async (entry: UpdateEntry) => {
+    const read = await readBuild(entry, id.id);
+    return read && { entry, read };
   };
-  const got = await (id.method === "key" ? listed() : fromDidFeeds(id.id, hosted)).catch(() => undefined);
-  if (!got || got.read.did !== id.id) throw new CloudError("no-build", "Alto couldn't read an app at this DID.");
+  // Alto's own catalog first: some of its apps' feeds answer only the signed-in shell, and a did:key has no document to name one.
+  const c = (await loadCatalog().catch(() => [])).find((a) => a.id === id.id);
+  const listed = c && (await newestBuild(c));
+  const got = (listed && (await at(listed.entry).catch(() => undefined))) ?? (await fromDidFeeds(id.id, at).catch(() => undefined));
+  if (!got) throw new CloudError("no-build", "Alto couldn't read an app at this DID.");
   const { entry, read } = got;
   const found: Found = { did: read.did, name: read.name ?? "An app", icon: read.icon, manifest: read.manifest };
   const declined = () => new CloudError("declined", `${found.name} wasn't added.`);
@@ -115,7 +115,8 @@ export async function addByDid(asker: InstalledApp, did: unknown, pressed: boole
   } else {
     if (!(await askToAdd(found, have, asker))) throw declined();
     await addAsked(found, async () => {
-      const app = await installFrom(entry.src, { allowed: offered, did: read.did, hash: read.hash });
+      // The very build the person was asked about, also from a feed that gives no hash.
+      const app = await installBuild({ ...entry, hash: read.hash }, { allowed: offered, did: read.did });
       await addedByPerson(app.id);
       await storeChecked(app.id, entry, Date.now());
       return app;

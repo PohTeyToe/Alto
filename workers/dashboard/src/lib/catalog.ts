@@ -17,7 +17,7 @@ import { getApp, listApps, type AppSummary } from "./apps";
 import { accountNow, useAccount } from "./cloud";
 import { openApp } from "./files";
 import { addedByPerson } from "./first-open";
-import { appBytes, appFileText, installFrom, installHosted, servedFrom } from "./hosted";
+import { appBytes, appFileText, installBuild, installHosted, servedFrom } from "./hosted";
 import { appIcon, type HomeApp } from "./home-records";
 import { alreadyOffered, offered } from "./offered";
 import { getSalt } from "./origins";
@@ -219,7 +219,7 @@ export async function storeApp(c: CatalogApp): Promise<AppSummary> {
   }
   const build = await newestBuild(c);
   const src = build?.entry.src ?? c.bundle;
-  const app = await installFrom(src, { did: c.id, hash: build?.entry.hash, followsUrl: !build, allowed });
+  const app = await installBuild(build?.entry ?? { src }, { did: c.id, followsUrl: !build, allowed });
   if (build && servedFrom(src)) await storeChecked(app.id, build.entry, build.checked);
   return app;
 }
