@@ -101,10 +101,10 @@ export function resetAnswer(method: string, unrun = false): Response {
 /**
  * A request to an AppRunner: `stub` gives a new stub each time, `make` the request. A read that a reset or a dropped
  * connection cut off goes once more, and so does a call the app never got (CallUnrun) when `whole`: `make` gives its
- * body each time, not a stream that is gone. Anything else, or a second reset, is answered 503 with Retry-After. Other
- * errors are thrown as they came.
+ * body each time (or it has none), not a stream that is gone. Anything else, or a second reset, is answered 503 with
+ * Retry-After. Other errors are thrown as they came.
  */
-export async function toRunner(stub: () => { fetch(request: Request): Promise<Response> }, make: () => Request, { whole = false }: { whole?: boolean } = {}): Promise<Response> {
+export async function toRunner(stub: () => { fetch(request: Request): Promise<Response> }, make: () => Request, { whole }: { whole: boolean }): Promise<Response> {
   for (let attempt = 0; ; attempt++) {
     const request = make();
     let res: Response;

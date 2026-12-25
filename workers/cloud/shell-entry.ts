@@ -1204,6 +1204,7 @@ export class ShellEntry extends WorkerEntrypoint<Env> {
       return toRunner(
         () => appRunner(this.ctx.exports, kept, target),
         () => new Request("https://runner.invalid/_hook", { method: "POST", headers, body: request.body }),
+        { whole: false },
       );
     }
     // Alto as the OAuth server for agents (workers/cloud/oauth-routes.ts): the public endpoints need no

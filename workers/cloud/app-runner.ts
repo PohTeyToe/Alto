@@ -2525,6 +2525,20 @@ export class AppRunner extends DurableObject<Env> {
     if (typeof n === "number") this.#changes = n;
   }
 
+  /**
+   * For work nobody waits to be answered for (the alarm, a session's event): when the app never got it because this
+   * object ends in a moment, waits for that end. It cuts off whoever asked, who comes again at once and finds the next
+   * object. Thrown, it would count as a try of the app's, or be put off.
+   */
+  async #orEnd<T>(work: Promise<T>): Promise<T> {
+    try {
+      return await work;
+    } catch (e) {
+      if (e instanceof CallUnrun && this.#leaving) return await new Promise<never>(() => {});
+      throw e;
+    }
+  }
+
   /** Tells AppStore when the file last changed: now, or a minute after it last did (the change noted then is the newest). */
   #tellUpdated() {
     const meta = this.#meta();
@@ -3100,7 +3114,7 @@ export class AppRunner extends DurableObject<Env> {
     if (!SESSION_ID.test(event.session) || !this.#meta()) return;
     const waiting = this.#sessionEvents();
     if (!waiting.some((e) => sameEvent(e, event))) this.#keepSessionEvents([...waiting, { ...event, since: Date.now() }]);
-    await this.#deliverSessionEvents();
+    await this.#orEnd(this.#deliverSessionEvents());
   }
 
   /** The delivery that runs now, if one does, and since when. */
@@ -3113,7 +3127,7 @@ export class AppRunner extends DurableObject<Env> {
   async #deliverSessionEvents() {
     const { done, since } = (this.#delivering ??= { done: this.#deliverWaiting().finally(() => (this.#delivering = undefined)), since: Date.now() });
     await within(Math.max(0, since + REQUEST_MS - Date.now()), done).catch((e: unknown) => {
-      if (e instanceof UpgradeFailed) throw e;
+      if (e instanceof UpgradeFailed || (e instanceof CallUnrun && this.#leaving)) throw e;
     });
   }
 
@@ -3139,7 +3153,8 @@ export class AppRunner extends DurableObject<Env> {
         try {
           await within(HANDLER_MS, this.#withFacet((facet) => (kind === "turn" ? facet.__altoTurnEnded(event) : facet.__altoSessionEnded(event))));
         } catch (err) {
-          if (err instanceof UpgradeFailed) throw err;
+          // The next object has it as it is: it waits in the queue, no try of it used and nothing put off.
+          if (err instanceof UpgradeFailed || (err instanceof CallUnrun && this.#leaving)) throw err;
           failed = true;
           cut = isRestart(err);
           const said = kind === "turn" ? "turn-ended-error" : "session-ended-error";
@@ -3903,7 +3918,7 @@ export class AppRunner extends DurableObject<Env> {
       // A deploy's reset or a dropped connection: the sender retries a 503 (workers/cloud/runner-reset.ts).
       const cut = isRestart(e);
       log(cut ? "webhook-cut" : "webhook-error", { app: meta.app, message: e instanceof Error ? e.message.slice(0, cut ? 200 : undefined) : String(e) });
-      res = cut ? resetAnswer(request.method) : fail("backend-error", "The LiveWorker's webhook handler failed.", 500);
+      res = cut ? resetAnswer(request.method, e instanceof CallUnrun) : fail("backend-error", "The LiveWorker's webhook handler failed.", 500);
     }
     log("request", { app: meta.app, kind: "webhook", class: meta.className, status: res.status, ms: Date.now() - started });
     // The sender learns the status and a short body; nothing the app set in headers goes out. Only that much of the
@@ -4307,12 +4322,7 @@ export class AppRunner extends DurableObject<Env> {
         this.#running() && live()
           ? async (id, data, info) => {
               await this.#scheduleRuns();
-              await this.#withFacet((facet) => facet.__altoScheduled(id, data, info)).catch((e) => {
-                // The app never got it and this object ends in a moment: that cuts the alarm off, and the platform runs
-                // it again. Thrown, it would count as a try of the app's.
-                if (e instanceof CallUnrun && this.#leaving) return new Promise<never>(() => {});
-                throw e;
-              });
+              await this.#orEnd(this.#withFacet((facet) => facet.__altoScheduled(id, data, info)));
             }
           : undefined,
         // Moved to Trash while the batch runs: what is left of it waits for the restore.
