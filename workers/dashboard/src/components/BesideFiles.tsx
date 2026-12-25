@@ -7,6 +7,7 @@ import { liveWorkerHosts, type HostFile } from "../lib/live-workers/hosts";
 import { parseLiveWorkerId, type Role } from "../lib/live-workers/model";
 import { filesOnHost } from "../lib/live-workers/saved-hosts";
 import { fileName } from "../lib/shown-name";
+import { ghostButton } from "./Button";
 import { agentsHint } from "./looks";
 
 /** A file another one lists (a workspace's board), as its own host names it to the person. Only what they tick is opened. */
@@ -18,7 +19,7 @@ export interface Beside {
   listedAs?: string;
   /** At most this, whatever the person's own role is or becomes. */
   role: Exclude<Role, "owner">;
-  /** Ticked in advance: theirs by its own name, or opened with that file before. */
+  /** Ticked in advance: the person opened it with that file before. */
   known: boolean;
 }
 export interface BesideRead {
@@ -29,30 +30,38 @@ export interface BesideRead {
   barred: number;
 }
 
-/** What the person opened with a file before, by its id, in this browser: ticked in advance the next time. */
-const KEY = "alto-opened-with";
-const before = (id: string): string[] => {
+/** What the person opened with a file before, by its id, in this browser and account: ticked in advance the next time, while its owner and the name it is listed by are the same. */
+const kept = (account: string) => `alto-opened-with:${account}`;
+type Before = Record<string, Record<string, string>>;
+const allBefore = (account: string): Before => {
   try {
-    const kept = (JSON.parse(localStorage.getItem(KEY) ?? "{}") as Record<string, unknown>)[id];
-    return Array.isArray(kept) ? kept : [];
+    const all = JSON.parse(localStorage.getItem(kept(account)) ?? "{}") as unknown;
+    return all && typeof all === "object" ? (all as Before) : {};
   } catch {
-    return [];
+    return {};
   }
 };
-export function rememberBeside(id: string, ids: string[]): void {
+const markOf = (b: Pick<Beside, "owner" | "listedAs">) => JSON.stringify([b.owner ?? "", b.listedAs ?? ""]);
+/** Of `offered`, the ones in `opened` are ticked next time; one left out is not, also when it was before. */
+export function rememberBeside(account: string, root: string, offered: Beside[], opened: string[]): void {
   try {
-    const all = JSON.parse(localStorage.getItem(KEY) ?? "{}") as Record<string, unknown>;
-    localStorage.setItem(KEY, JSON.stringify({ ...all, [id]: [...new Set([...before(id), ...ids])] }));
+    const all = allBefore(account);
+    const its = { ...all[root] };
+    for (const b of offered) {
+      if (opened.includes(b.file.id)) its[b.file.id] = markOf(b);
+      else delete its[b.file.id];
+    }
+    localStorage.setItem(kept(account), JSON.stringify({ ...all, [root]: its }));
   } catch {
     // Ticked by hand again.
   }
 }
 
 /** What the session's host says of each file `root` lists: the person's own list there, never the listing one's word. */
-function read(listed: BesideFile[], root: { app: string; lw: string }, own: HostFile[]): BesideRead {
+function read(listed: BesideFile[], root: { app: string; lw: string }, own: HostFile[], account: string): BesideRead {
   const app = firstPartyDids(root.app);
   const here = parseLiveWorkerId(root.lw)?.host;
-  const kept = new Set(before(root.lw));
+  const before = allBefore(account)[root.lw] ?? {};
   const r: BesideRead = { files: [], elsewhere: 0, barred: 0 };
   for (const l of listed) {
     const file = own.find((f) => f.id === l.id && app.includes(f.app.did));
@@ -61,10 +70,11 @@ function read(listed: BesideFile[], root: { app: string; lw: string }, own: Host
       else r.elsewhere++;
       continue;
     }
-    const names = [file.title, fileName(file.title), file.name].map((n) => n?.toLowerCase());
-    const listedAs = l.names.length === 0 || l.names.some((n) => names.includes(n.toLowerCase())) ? undefined : l.names[0];
+    // Its app sends by the name it lists (a board's prefix): said whenever that isn't the file's own.
+    const listedAs = !l.name || l.name.toLowerCase() === nameOf(file).toLowerCase() ? undefined : l.name;
     const owner = file.role === "owner" ? undefined : (/^\/([^/]+)\//.exec(file.path ?? "")?.[1] ?? "someone else");
-    r.files.push({ file, ...(owner && { owner }), ...(listedAs && { listedAs }), role: file.role === "viewer" ? "viewer" : "editor", known: kept.has(l.id) || (!owner && !listedAs) });
+    const shown = { ...(owner && { owner }), ...(listedAs && { listedAs }) };
+    r.files.push({ file, ...shown, role: file.role === "viewer" ? "viewer" : "editor", known: before[l.id] === markOf(shown) });
   }
   return r;
 }
@@ -73,7 +83,7 @@ function read(listed: BesideFile[], root: { app: string; lw: string }, own: Host
  * The files `root` lists beside itself, read again a minute apart while `again`; undefined while they are read,
  * "unread" when it didn't say. `own`: the person's files there, when they are read already.
  */
-export function useBeside(where: string | undefined, root: { app: string; lw: string } | undefined, own?: HostFile[], again = false): BesideRead | "unread" | undefined {
+export function useBeside(where: string | undefined, root: { app: string; lw: string } | undefined, own?: HostFile[], again = false, account = ""): BesideRead | "unread" | undefined {
   const [got, setGot] = useState<{ of: string; r: BesideRead | "unread" }>();
   const app = root?.app;
   const lw = root?.lw;
@@ -83,13 +93,13 @@ export function useBeside(where: string | undefined, root: { app: string; lw: st
     const load = async () => {
       const listed = await filesBeside(where, { app, lw });
       const files = !listed.length ? [] : (own ?? (where ? await namedFilesOn(where) : (await ownCloudTree(WHOLE)).files));
-      if (!dead) setGot({ of: lw, r: read(listed, { app, lw }, files) });
+      if (!dead) setGot({ of: lw, r: read(listed, { app, lw }, files, account) });
     };
     const go = () => void load().catch(() => !dead && setGot((was) => (was?.of === lw ? was : { of: lw, r: "unread" })));
     go();
     const t = again ? setInterval(() => document.visibilityState === "visible" && go(), 60_000) : undefined;
     return () => ((dead = true), clearInterval(t));
-  }, [where, app, lw, own, again]);
+  }, [where, app, lw, own, again, account]);
   return got && got.of === lw ? got.r : undefined;
 }
 
@@ -102,13 +112,19 @@ export async function namedFilesOn(host: string): Promise<HostFile[]> {
   });
 }
 
-const nameOf = (f: HostFile) => fileName(f.title) ?? f.title ?? f.name;
+export const nameOf = (f: HostFile) => fileName(f.title) ?? f.name;
 
 /** The ticks: each file by its own name, whose it is, where it lies and what the agent may do there. */
 export function BesideTicks({ read, files, where, ticked, onTick }: { read: BesideRead; files: Beside[]; where?: string; ticked: ReadonlySet<string>; onTick: (id: string, on: boolean) => void }) {
   const place = where ?? "Alto's cloud";
+  const all = files.every((f) => ticked.has(f.file.id));
   return (
     <>
+      {files.length > 1 && (
+        <button type="button" className={ghostButton} onClick={() => files.forEach((f) => onTick(f.file.id, !all))}>
+          {all ? "Select none" : "Select all"}
+        </button>
+      )}
       <ul className="m-0 p-0 list-none">
         {files.map(({ file, owner, listedAs, role }) => (
           <li key={file.id}>
@@ -132,8 +148,8 @@ export function BesideTicks({ read, files, where, ticked, onTick }: { read: Besi
 }
 const safe = (path: string) => {
   try {
-    return decodeURIComponent(path);
+    return fileName(decodeURIComponent(path)) ?? "";
   } catch {
-    return path;
+    return fileName(path) ?? "";
   }
 };

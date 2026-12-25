@@ -891,10 +891,10 @@ export declare const SESSION_APP: "agent-session";
 export declare const SESSION_ID: RegExp;
 /** Kit 52: the alias a session gives a file or connection by its name when none is asked for. */
 export declare function aliasFrom(name: string): string;
-/** Kit 53: a file another one lists as belonging with it: its id, on whichever host, and the names it goes by there. */
+/** Kit 53: a file another one lists as belonging with it: its id, on whichever host, and the name it goes by there. */
 export interface BesideFile {
   id: string;
-  names: string[];
+  name: string;
 }
 /** Kit 53: the files the one behind `post` (its MCP server, as an agent's call that names no session) lists beside itself. Only a proposal. Throws when it doesn't answer. */
 export declare function filesBeside(lw: string, post: (message: unknown, signal: AbortSignal) => Promise<Response>): Promise<BesideFile[]>;

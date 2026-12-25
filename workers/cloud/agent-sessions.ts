@@ -239,10 +239,10 @@ export function occurrenceFor(name: string, row: LaneRow, epoch: string, channel
 export const listerOf = <T extends { name: string; annotations?: Record<string, unknown>; _meta?: Record<string, unknown> }>(tools: readonly T[]): T | undefined =>
   tools.find((t) => typeof t._meta?.["alto/files"] === "string" && t.annotations?.readOnlyHint === true);
 
-/** A file another one lists: its id, on whichever host, and the names it goes by there. Only a proposal: anyone who may write to the listing file may have put it there. */
+/** A file another one lists: its id, on whichever host, and the name it goes by there (a board's prefix). Only a proposal: anyone who may write to the listing file may have put it there. */
 export interface BesideFile {
   id: string;
-  names: string[];
+  name: string;
 }
 /** More than a session has places for. */
 const MAX_BESIDE = 100;
@@ -258,7 +258,7 @@ export async function filesBeside(lw: string, post: (message: unknown, signal: A
   const signal = AbortSignal.timeout(BESIDE_MS);
   const ask = async (method: string, params: unknown): Promise<unknown> => {
     const res = await post({ jsonrpc: "2.0", id: 1, method, params }, signal);
-    const text = await textUpTo(res, BESIDE_BYTES);
+    const text = await textUpTo(res, BESIDE_BYTES, signal);
     const answer = text === undefined ? undefined : rpcAnswerOf(text, res.headers.get("content-type"), 1);
     if (!answer || answer.error) throw new Error(answer?.error?.message ?? `The file answered ${res.status}.`);
     return answer.result;
@@ -267,26 +267,34 @@ export async function filesBeside(lw: string, post: (message: unknown, signal: A
   const lister = listerOf(Array.isArray(tools) ? tools : []);
   if (!lister) return [];
   const { structuredContent } = ((await ask("tools/call", { name: lister.name, arguments: {} })) ?? {}) as { structuredContent?: { files?: unknown } };
-  const listed = Array.isArray(structuredContent?.files) ? (structuredContent.files as { name?: unknown; title?: unknown; url?: unknown }[]) : [];
+  const listed = Array.isArray(structuredContent?.files) ? (structuredContent.files as { name?: unknown; url?: unknown }[]) : [];
   const files = new Map<string, BesideFile>();
   for (const f of listed) {
     // Its CLI URL, as the CLI takes it from here: only the id in it is read, the address itself is never called.
     const id = typeof f?.url === "string" ? /\/actor\/([^/?#]+)\/?$/.exec(f.url)?.[1] : undefined;
     if (!id || id === lw || files.has(id) || !parseLiveWorkerId(id)) continue;
-    files.set(id, { id, names: [f.name, f.title].map((n) => cleanText(n, 60)).filter((n) => n !== undefined) });
+    files.set(id, { id, name: cleanText(f.name, 60) ?? "" });
   }
   return [...files.values()].slice(0, MAX_BESIDE);
 }
 
-/** An answer's text, at most `max` bytes of it as they arrive (its length may not be declared); undefined past that. */
-export async function textUpTo(res: Response, max: number): Promise<string | undefined> {
+/** An answer's text, at most `max` bytes of it as they arrive (its length may not be declared); undefined past that. `signal`: stops an answer that never ends, which throws. */
+export async function textUpTo(res: Response, max: number, signal?: AbortSignal): Promise<string | undefined> {
   if (!res.body) return "";
   const reader = res.body.getReader();
   const dec = new TextDecoder();
   let text = "";
+  // Cancelled, a read that waits says it is done: the signal tells that from an end.
+  const stop = () => void reader.cancel().catch(() => {});
+  signal?.addEventListener("abort", stop, { once: true });
   for (let n = 0; ; ) {
+    signal?.throwIfAborted();
     const { value, done } = await reader.read();
-    if (done) return text + dec.decode();
+    signal?.throwIfAborted();
+    if (done) {
+      signal?.removeEventListener("abort", stop);
+      return text + dec.decode();
+    }
     if ((n += value.length) > max) {
       await reader.cancel().catch(() => {});
       return undefined;

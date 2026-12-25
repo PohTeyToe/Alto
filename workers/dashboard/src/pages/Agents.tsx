@@ -8,7 +8,7 @@ import { ALTO_INSTALL } from "../../../../packages/cli/src/connect.ts";
 import { Suspense, lazy, useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { Link, useLocation, useNavigate, useParams, useSearchParams } from "react-router";
 import { AppIcon } from "../components/AppIcon";
-import { BesideTicks, namedFilesOn, rememberBeside, useBeside, type Beside } from "../components/BesideFiles";
+import { BesideTicks, nameOf, namedFilesOn, rememberBeside, useBeside, type Beside } from "../components/BesideFiles";
 import { SignInAgain } from "../components/SignInAgain";
 import { Button, IconButton, ghostButton } from "../components/Button";
 import { Icon } from "../components/Icon";
@@ -63,7 +63,6 @@ import {
   type Where,
 } from "../lib/agent-sessions";
 import { pin } from "../lib/file-agents";
-import { fileName } from "../lib/shown-name";
 import { iconTile, monogramTile, switchToggle, agentsError, agentsEmpty, homeLook, agentsHint } from "../components/looks";
 
 const agentsOpenLook = "agents-open flex flex-wrap gap-2 items-center mt-3 [&_:is(input,_select)]:min-w-0 [&_:is(input,_select)]:[flex:1_1_160px] [&_:is(input,_select)]:py-1.5 [&_:is(input,_select)]:px-2.5 [&_:is(input,_select)]:border [&_:is(input,_select)]:border-input-line [&_:is(input,_select)]:rounded-sm [&_:is(input,_select)]:bg-transparent [&_:is(input,_select)]:text-inherit [&_:is(input,_select)]:[font-family:inherit] [&_:is(input,_select)]:text-[length:inherit] [&_:is(input,_select)]:[font-weight:inherit] [&_:is(input,_select)]:[font-style:inherit] [&_:is(input,_select)]:leading-[inherit]";
@@ -600,16 +599,18 @@ function SessionPage({ id, where }: { id: string; where: Where }) {
     void f().then(show, (e: Error) => setFileError(e.message));
   };
   /** The files ticked beside `lw`, one after the other: what one's host refuses is said, and the others open. */
-  const openBeside = async (v: AgentSessionView, lw: string, beside: Beside[]): Promise<AgentSessionView> => {
+  const openBeside = async (v: AgentSessionView, lw: string, beside: Beside[], offered: Beside[]): Promise<AgentSessionView> => {
     const failed: string[] = [];
     for (const { file, role } of beside) {
-      const name = nameOfFile(file);
+      const name = nameOf(file);
       await openInSession(where, id, { app: file.app.did, lw: file.id, name, role, with: lw }).then((next) => (v = next), (e: Error) => failed.push(`${name} isn't open: ${e.message}`));
     }
-    rememberBeside(lw, beside.map((b) => b.file.id).filter((lw) => v.files.some((f) => f.lw === lw)));
+    rememberBeside(user, lw, offered, beside.map((b) => b.file.id).filter((lw) => v.files.some((f) => f.lw === lw)));
     if (failed.length) setFileError(failed.join(" "));
     return v;
   };
+  const account = useAccount();
+  const user = account.status === "signed-in" ? account.user.id : "";
   const navigate = useNavigate();
   const { now: agentbase } = useRead(listHosts);
   const onHost = where ? undefined : placements(agentbase).get(id);
@@ -701,7 +702,7 @@ function SessionPage({ id, where }: { id: string; where: Where }) {
             </div>
           )}
         </div>
-        {!ended && opensFiles && opening === "file" && <OpenFile where={where} logins={s.logins} onCancel={() => setOpening(false)} onOpen={(file, beside) => openWith(() => openInSession(where, id, file).then((v) => openBeside(v, file.lw, beside)))} session={s} />}
+        {!ended && opensFiles && opening === "file" && <OpenFile where={where} logins={s.logins} onCancel={() => setOpening(false)} onOpen={(file, beside, offered) => openWith(() => openInSession(where, id, file).then((v) => openBeside(v, file.lw, beside, offered)))} session={s} />}
         {!ended && opening === "connection" && <OpenConnection where={where} onCancel={() => setOpening(false)} onOpen={(connection, alias) => openWith(() => openConnection(where, id, connection, alias))} />}
         {s.files.length === 0 ? (
           <p className={agentsEmpty}>
@@ -717,7 +718,7 @@ function SessionPage({ id, where }: { id: string; where: Where }) {
           <ul className={agentsRows}>
             {s.files.map((f) => (
               <OpenRow key={f.alias} session={s.id} f={f} app={apps.get(f.app)} ended={ended} everywhere={f.kind === "connection" ? where : undefined} conns={f.kind ? conns : undefined} onRenewed={() => (setConnsRead((n) => n + 1), void act(() => setSwitches(where, id, f.alias, { refresh: true })))} onClose={() => act(() => closeInSession(where, id, f.alias))} onSwitch={(sw) => act(() => setSwitches(where, id, f.alias, sw))} from={f.with ? s.files.find((x) => x.lw === f.with)?.name : undefined}>
-                {f.lists && !ended && <NotOpenBeside where={where} f={f} session={s} onOpen={(beside) => openWith(() => openBeside(s, f.lw, beside))} />}
+                {f.lists && !ended && <NotOpenBeside where={where} f={f} session={s} onOpen={(beside, offered) => openWith(() => openBeside(s, f.lw, beside, offered))} />}
               </OpenRow>
             ))}
           </ul>
@@ -1114,14 +1115,13 @@ function CopyLine({ label, text, quiet }: { label: string; text: string; quiet?:
   );
 }
 
-const nameOfFile = (f: HostFile) => fileName(f.title) ?? f.name;
-const labelOf = (f: HostFile) => nameOfFile(f) + (f.app.name ? ` (${f.app.name})` : "");
+const labelOf = (f: HostFile) => nameOf(f) + (f.app.name ? ` (${f.app.name})` : "");
 
 /**
  * Opens one of the person's files in the session: the cloud's in a cloud session, a host's own in that host's (`where`),
  * which says who can use it then (`logins`).
  */
-function OpenFile({ where, logins, onOpen, onCancel, session }: { where: Where; logins?: SessionLogin[]; onOpen: (f: { app: string; lw: string; name: string; alias?: string; role?: string }, beside: Beside[]) => void; onCancel: () => void; session: AgentSessionView }) {
+function OpenFile({ where, logins, onOpen, onCancel, session }: { where: Where; logins?: SessionLogin[]; onOpen: (f: { app: string; lw: string; name: string; alias?: string; role?: string }, beside: Beside[], offered: Beside[]) => void; onCancel: () => void; session: AgentSessionView }) {
   const taken = session.files.map((f) => f.alias);
   const [files, setFiles] = useState<HostFile[]>();
   const [unread, setUnread] = useState(false);
@@ -1134,8 +1134,16 @@ function OpenFile({ where, logins, onOpen, onCancel, session }: { where: Where; 
   }, [where]);
   const chosen = files?.find((f) => f.id === pick);
   const name = chosen ? (chosen.title ?? chosen.name) : "";
-  const beside = useBeside(where, chosen && { app: chosen.app.did, lw: chosen.id }, files);
-  const ticks = useTicks(beside, session, 1, true);
+  const account = useAccount();
+  const beside = useBeside(where, chosen && { app: chosen.app.did, lw: chosen.id }, files, false, account.status === "signed-in" ? account.user.id : "");
+  const ticks = useTicks(beside, session, 1, pick);
+  // Off until the list is whole, and a moment after it came: a press meant for the button before it opens nothing it didn't show.
+  const [ready, setReady] = useState("");
+  useEffect(() => {
+    if (!beside || !pick) return;
+    const t = setTimeout(() => setReady(pick), ticks.offered ? 700 : 0);
+    return () => clearTimeout(t);
+  }, [beside, pick, ticks.offered]);
   // The alias the session picks when none is typed: the name's, or the next free one (inbox-2), as the cloud picks it.
   const base = aliasFrom(name);
   let suggested = base;
@@ -1145,7 +1153,7 @@ function OpenFile({ where, logins, onOpen, onCancel, session }: { where: Where; 
       className={agentsOpenLook}
       onSubmit={(e) => {
         e.preventDefault();
-        if (chosen) onOpen({ app: chosen.app.did, lw: chosen.id, name, ...(alias ? { alias } : {}), ...(role === "viewer" ? { role: "viewer" } : ticks.offered ? { role: chosen.role } : {}) }, ticks.chosen);
+        if (chosen) onOpen({ app: chosen.app.did, lw: chosen.id, name, ...(alias ? { alias } : {}), ...(role === "viewer" ? { role: "viewer" } : ticks.offered ? { role: chosen.role } : {}) }, ticks.chosen, ticks.files);
       }}
     >
       <select aria-label="File" value={pick} onChange={(e) => setPick(e.target.value)} required>
@@ -1162,12 +1170,13 @@ function OpenFile({ where, logins, onOpen, onCancel, session }: { where: Where; 
         <option value="viewer">Can view</option>
       </select>
       {alias && taken.includes(alias) && <span className={agentsError}>Taken</span>}
-      <Button type="submit" disabled={!chosen || ticks.tooMany}>
+      <Button type="submit" disabled={!chosen || ready !== pick || ticks.tooMany}>
         {ticks.chosen.length ? `Open ${ticks.chosen.length + 1} files` : "Open"}
       </Button>
       <button type="button" className={ghostButton} onClick={onCancel}>
         Cancel
       </button>
+      {chosen && !beside && <p className={`${agentsHint} basis-full`}>Reading which files belong with {name}…</p>}
       {beside === "unread" && <p className={`${agentsHint} basis-full`}>{name} didn't say which files belong with it. You can open them later.</p>}
       {beside && beside !== "unread" && ticks.offered && (
         <div className="basis-full">
@@ -1199,27 +1208,33 @@ function OpenFile({ where, logins, onOpen, onCancel, session }: { where: Where; 
 
 /** Files and connections in one session, as the session itself caps them (workers/cloud/session-core.ts). */
 const MOST_OPEN = 30;
-/** Which of the files listed beside one are ticked: those known in advance, when `ahead`; else what the person ticks. */
-function useTicks(read: ReturnType<typeof useBeside>, session: AgentSessionView, more: number, ahead: boolean) {
-  const [by, setBy] = useState<Record<string, boolean>>({});
+/** Which of the files listed beside `root` are ticked: those opened with it before, and what the person ticks. None in advance without `root`: they joined later. */
+function useTicks(read: ReturnType<typeof useBeside>, session: AgentSessionView, more: number, root?: string) {
+  const [{ of, by }, setBy] = useState<{ of?: string; by: Record<string, boolean> }>({ of: root, by: {} });
+  // Another file picked: what was ticked beside the one before says nothing of this one.
+  if (of !== root) setBy({ of: root, by: {} });
   const open = new Set(session.files.map((f) => f.lw));
   const files = read && read !== "unread" ? read.files.filter((b) => !open.has(b.file.id)) : [];
-  const chosen = files.filter((b) => by[b.file.id] ?? (ahead && b.known));
+  const chosen = files.filter((b) => (of === root ? by[b.file.id] : undefined) ?? (root !== undefined && b.known));
   return {
     files,
     offered: !!read && read !== "unread" && (files.length > 0 || read.elsewhere + read.barred > 0),
     chosen,
     ticked: new Set(chosen.map((b) => b.file.id)),
-    onTick: (id: string, on: boolean) => setBy((was) => ({ ...was, [id]: on })),
+    onTick: (id: string, on: boolean) => setBy((was) => ({ of: was.of, by: { ...was.by, [id]: on } })),
     tooMany: session.files.length + more + chosen.length > MOST_OPEN,
   };
 }
 
 /** Files an open one lists that aren't open here: nothing opens by itself, the person ticks each (AgentSession.openFile). */
-function NotOpenBeside({ where, f, session, onOpen }: { where: Where; f: SessionFile; session: AgentSessionView; onOpen: (beside: Beside[]) => void }) {
-  const read = useBeside(where, f, undefined, true);
-  const ticks = useTicks(read, session, 0, false);
-  const [shown, setShown] = useState(false);
+function NotOpenBeside({ where, f, session, onOpen }: { where: Where; f: SessionFile; session: AgentSessionView; onOpen: (beside: Beside[], offered: Beside[]) => void }) {
+  const account = useAccount();
+  const now = useBeside(where, f, undefined, true, account.status === "signed-in" ? account.user.id : "");
+  /** The list as it was when the person chose to see it: a later read moves nothing under their finger. */
+  const [seen, setSeen] = useState<typeof now>();
+  const shown = seen !== undefined;
+  const read = seen ?? now;
+  const ticks = useTicks(read, session, 0);
   if (!read || read === "unread" || !ticks.files.length) return null;
   const n = ticks.files.length;
   return (
@@ -1227,11 +1242,11 @@ function NotOpenBeside({ where, f, session, onOpen }: { where: Where; f: Session
       <span>
         {n === 1 ? "1 file" : `${n} files`} {f.name} lists {n === 1 ? "isn't" : "aren't"} open here.
       </span>{" "}
-      <button type="button" className={ghostButton} aria-expanded={shown} onClick={() => setShown(!shown)}>
+      <button type="button" className={ghostButton} aria-expanded={shown} onClick={() => setSeen(shown ? undefined : now)}>
         {shown ? "Hide" : "Show"}
       </button>
       {shown && (
-        <form onSubmit={(e) => (e.preventDefault(), setShown(false), onOpen(ticks.chosen))}>
+        <form onSubmit={(e) => (e.preventDefault(), setSeen(undefined), onOpen(ticks.chosen, ticks.files))}>
           <BesideTicks read={read} where={where} {...ticks} />
           <Button type="submit" disabled={!ticks.chosen.length || ticks.tooMany}>
             {ticks.chosen.length > 1 ? `Open ${ticks.chosen.length} files` : "Open"}

@@ -471,16 +471,14 @@ export class SessionCore {
    * role on the file; `role` is at most that. The alias is the session's to pick: `alias` as asked, or with `suggested`
    * (made from the file's name, nobody asked for it), the first of it, <alias>-2, … that is free here. `handle`: the
    * person's, whom session.file.opened names as who opened it. `with`: a file of its app open here, which lists it: it
-   * closes with that one. A file that lists others turns off "Agents can open files": the person ticks which of them come with it.
+   * closes with that one.
    */
   async openFile(user: string, input: { alias: string; suggested?: boolean; app: string; lw: string; name: string; role: Role; viewing?: true; aud: string; with?: string }, handle?: string): Promise<{ file: OpenFile } | { error: string; message: string; status: number }> {
     if (this.#files().some((f) => !f.kind && f.app === input.app && f.lw === input.lw)) return { error: "open-already", message: "This file is open in this session already.", status: 409 };
     const { suggested, ...file } = input;
     const beside = () => file.with === undefined || this.#files().some((f) => !f.kind && f.app === file.app && f.lw === file.with);
     if (!beside()) return { error: "not-open", message: "The file that lists this one isn't open in this session.", status: 409 };
-    const r = await this.#open(user, { ...file, at: Date.now(), tools: [], events: [] }, handle, () => (beside() ? "" : "The file that lists this one was closed meanwhile."), suggested);
-    if ("file" in r && !r.file.kind && listerOf(r.file.tools)) this.setAgentsOpen(user, false);
-    return r;
+    return this.#open(user, { ...file, at: Date.now(), tools: [], events: [] }, handle, () => (beside() ? "" : "The file that lists this one was closed meanwhile."), suggested);
   }
 
   /** `alias`, or <alias>-2, -3, … : the first no open file or connection here has. */
@@ -551,6 +549,8 @@ export class SessionCore {
     }
     const file: OpenFile = { ...draft, tools, events: events.map((e) => ({ name: e.name, ...(e.description ? { description: e.description } : {}), ...(e.payloadSchema ? { payloadSchema: e.payloadSchema } : {}) })) };
     this.#kv.put(`file:${file.alias}`, file);
+    // The person ticks which files come with one that lists them, whoever opened it: from here on agents open none by themselves.
+    if (file.with !== undefined || (!file.kind && listerOf(tools))) this.setAgentsOpen(user, false);
     // Who opened it: an agent by its name, or the person (by their handle, when the caller knows it).
     const by = file.by !== undefined ? { kind: "agent", name: file.by } : { kind: "person", ...(handle ? { name: handle } : {}) };
     this.#publish("session.file.opened", { file: file.alias, id: fileId(file), name: file.name, app: file.app, role: file.role, aud: file.aud, by });
@@ -649,6 +649,8 @@ export class SessionCore {
       next.off = [...new Set([...off.filter((t): t is string => typeof t === "string" && said(t)), ...(f.off ?? []).filter((t) => !said(t))])];
     }
     this.#kv.put(`file:${alias}`, next);
+    // Its app lists files only now: as if it had when it was opened (#open).
+    if (!next.kind && listerOf(tools) && !listerOf(opened.tools)) this.setAgentsOpen(user, false);
     this.#listChanged();
     return true;
   }

@@ -3216,6 +3216,8 @@ export class AppRunner extends DurableObject<Env> {
    * is under, as platformHostCall asks, since a moved app's build names its new DID).
    */
   #callerTicket(user: string, role: Role, call: Call): string | undefined {
+    // Asked only what belongs with the file, by its person's look at a menu: no connection, service or other file for that.
+    if (call.beside) return undefined;
     const running = this.#running();
     if (!running || !(running.connections || this.#isMint(this.#meta()?.app ?? "") || declares(running.apis, "file-fetch"))) return undefined;
     const now = Date.now();
