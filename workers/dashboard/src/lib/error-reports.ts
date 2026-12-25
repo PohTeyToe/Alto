@@ -46,9 +46,10 @@ export type ShellCode = (typeof SHELL_CODES)[number];
  * (reportEvent). The apps on a key from before Dec 19, 2026 (device-moves.ts), once a day per browser: installed, moved to
  * a new key, without their key here, with something in the cloud, and failed at the last try. And where the browser doesn't
  * say which frame was pressed (first-open.ts framePresses), how often a likely press for alto.install was surely the app's
- * ("heard") or not ("unsure", so Alto asked).
+ * ("heard") or not ("unsure", so Alto asked). And the apps a device has twice, under an address each, so that the old copy
+ * can't follow its move (did-moves.ts), once a day per browser.
  */
-export const COUNT_CODES = ["install-press/safari-heard", "install-press/safari-unsure", "install-press/firefox-heard", "install-press/firefox-unsure", "old-key-apps/installed", "old-key-apps/moved", "old-key-apps/no-key", "old-key-apps/cloud", "old-key-apps/failed"] as const;
+export const COUNT_CODES = ["install-press/safari-heard", "install-press/safari-unsure", "install-press/firefox-heard", "install-press/firefox-unsure", "old-key-apps/installed", "old-key-apps/moved", "old-key-apps/no-key", "old-key-apps/cloud", "old-key-apps/failed", "moved-twice/apps"] as const;
 export type CountCode = (typeof COUNT_CODES)[number];
 const isCount = (code: unknown) => (COUNT_CODES as readonly unknown[]).includes(code);
 const isShellCode = (code: string): boolean => (SHELL_CODES as readonly string[]).includes(code) || isCount(code);
