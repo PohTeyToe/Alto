@@ -13,7 +13,7 @@ import { execFileSync, type ExecFileSyncOptions } from "node:child_process";
 import { cpSync, existsSync, readdirSync, readFileSync, rmSync, statSync } from "node:fs";
 import { homedir } from "node:os";
 import { dirname, join, relative } from "node:path";
-import { EXCLUDED_EXTENSIONS, keep } from "./trim.ts";
+import { DROPPED, EXCLUDED_EXTENSIONS, keep } from "./trim.ts";
 
 /** The Code-OSS release this app runs: its tag and that tag's commit. */
 const VERSION = "1.151.1";
@@ -55,6 +55,7 @@ if (!existsSync(join(src, "node_modules"))) pnpm("install", "--frozen-lockfile")
 pnpm("run", "gulp", "vscode-web-min");
 
 const built = join(src, "../vscode-web");
+for (const path of DROPPED) if (!existsSync(join(built, path))) console.warn(`${path} isn't in this build any more: take it off DROPPED (workbench/trim.ts).`);
 rmSync(out, { recursive: true, force: true });
 cpSync(built, out, { recursive: true, filter: (path) => statSync(path).isDirectory() || keep(relative(built, path).split("\\").join("/")) });
 cpSync(join(src, "LICENSE.txt"), join(out, "LICENSE.txt"));
