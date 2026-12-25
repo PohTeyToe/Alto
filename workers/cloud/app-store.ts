@@ -1094,8 +1094,8 @@ export class AppStore extends DurableObject<Env> {
     for (const r of records) this.#raiseServerFloor(r);
     this.ctx.storage.kv.delete("store-feed");
     this.#feedChanged(did);
-    for (const { bundleHash: hash } of records) {
-      await this.env.BUNDLES.delete(bundleObject(did, hash));
+    for (const { did: of, bundleHash: hash } of records) {
+      await this.env.BUNDLES.delete(bundleObject(of, hash));
       sql.exec(`DELETE FROM chunks WHERE hash = ?`, hash);
       sql.exec(`DELETE FROM bundles WHERE hash = ?`, hash);
     }
@@ -1143,14 +1143,15 @@ export class AppStore extends DurableObject<Env> {
       .toArray()
       .map((r) => {
         const record = JSON.parse(r.record as string) as Deployed;
-        return { hash: r.hash as string, release: releaseOf(record), minimumBuild: record.minimumBuild, identity: record.identity };
+        return { hash: r.hash as string, did: record.did, release: releaseOf(record), minimumBuild: record.minimumBuild, identity: record.identity };
       })
       .sort((a, b) => compareReleases(a.release, b.release));
     const old = bundles.slice(0, Math.max(0, bundles.length - BUNDLES_KEPT_NEWEST)).filter((b) => !inUse.has(b.hash));
     const go = old.slice(0, Math.max(0, bundles.length - BUNDLES_AFTER_PRUNE));
     for (const b of go) {
       this.#raiseServerFloor(b);
-      await this.env.BUNDLES.delete(bundleObject(did, b.hash));
+      // Under the DID it is a build of: a moved app's from before are the old one's.
+      await this.env.BUNDLES.delete(bundleObject(b.did, b.hash));
       sql.exec(`DELETE FROM chunks WHERE hash = ?`, b.hash);
       sql.exec(`DELETE FROM bundles WHERE hash = ?`, b.hash);
     }
