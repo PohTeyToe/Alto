@@ -19,6 +19,7 @@
 import { BundleBuilder, Bundle } from "wbn";
 import { mintDid, SLUG } from "./mint-did";
 import { toMultikey, type PublicKey } from "../dashboard/src/lib/swbn/keys";
+import { firstPartyDids } from "../dashboard/app-moves";
 import { manifestPath, parseHeritage } from "../dashboard/src/lib/swbn/manifest";
 import { pathOfUrl } from "../dashboard/src/lib/swbn/wbn";
 import { platformFields, UPDATES_TYPE, withPlatformFields } from "../dashboard/src/lib/swbn/platform-key.ts";
@@ -164,7 +165,10 @@ export function restamp(wbn: Uint8Array, stamp: { did: string; build: number; fe
   // The author's floor counts in the author's builds, not Mint's: Mint rolls back by restamping (promotion).
   delete fields.minimumBuild;
   // A did:key names an app on its author's own device: nobody else has it, so it is no credit, and it isn't ours to tell.
-  const heritage = parseHeritage(fields.heritage)?.filter((h) => !h.did.startsWith("did:key:"));
+  // But three of Alto's own were one until they moved (app-moves.ts firstPartyDids): those are credited as they are now.
+  const heritage = parseHeritage(fields.heritage)
+    ?.map((h) => ({ ...h, did: firstPartyDids(h.did)[0]! }))
+    .filter((h) => !h.did.startsWith("did:key:"));
   if (heritage?.length) fields.heritage = heritage;
   else delete fields.heritage;
   const version = typeof manifest.version === "string" && manifest.version.trim() ? manifest.version.trim().slice(0, 40) : `0.0.${stamp.build}`;
