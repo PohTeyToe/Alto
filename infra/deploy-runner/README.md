@@ -3,7 +3,8 @@
 Deploys Alto's main on every push from one warm machine, in seconds, without a runner to start, a cold install or a
 cold build. Each deploy is a check run named "Deploy" on its commit (push to live, its phases), posted as the
 assistant-ui-harvest GitHub App. There's no workflow behind it: `watch.mjs`, every 2 minutes beside the container, says
-in `logs/watch.log` (so in nomOS's errors) when the runner is down or main isn't live 5 minutes after its push. To deploy
+in `logs/watch.log` (so in nomOS's errors) when the runner is down, main isn't live 5 minutes after its push, or
+the running runner hasn't been main's for an hour (closed by itself after `install.sh`). To deploy
 from elsewhere while the Mac is down: `node scripts/deploy.mjs build|sign|deploy <dir>` with the secrets below.
 
 - `runner.mjs`: the runner: events, the warm checkout, the install (only when the lockfile, a package.json or pnpm
