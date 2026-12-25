@@ -137,6 +137,7 @@ export interface R2BucketLike {
   get(key: string, options?: { range: { offset: number; length?: number } }): Promise<{ size: number; httpEtag: string; body: ReadableStream<Uint8Array>; arrayBuffer(): Promise<ArrayBuffer> } | null>;
   head(key: string): Promise<{ size: number } | null>;
   delete(keys: string | string[]): Promise<void>;
+  list(options: { prefix: string }): Promise<{ objects: { key: string }[] }>;
   createMultipartUpload(key: string): Promise<R2UploadLike>;
   resumeMultipartUpload(key: string, uploadId: string): R2UploadLike;
 }

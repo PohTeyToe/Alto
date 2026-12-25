@@ -47,7 +47,7 @@ The logs have `restore-started`, `restore-rewound`, `restore-access-back` and `r
 | **Rights the app keeps in its own data** | As they were then, too: Alto can't tell them from other data. Example: a name an agent session had on the Board and its owner took back returns. Take it away again. |
 | **Name, folder, Trash** | As now. |
 | **The app's build** | The one of that moment, or the last one if that was pruned. It then updates as any file does, and `onUpgrade` runs again. |
-| **Attachments** | Not brought back. One deleted since is still gone: the app lists it, and reading it fails ("An attachment part is missing"). One replaced since may show its newer content. One added since stays in `appos-blobs`, where no file names it, even once the file is deleted for good, under the prefix `run` prints as `attachments`. |
+| **Attachments** | Not brought back. One deleted since is still gone: the app lists it, and reading it fails ("An attachment part is missing"). One replaced since may show its newer content. One added since stays in `appos-blobs` until the file is deleted for good, where the file doesn't name it, under the prefix `run` prints as `attachments`: `undo` needs it. |
 | **A file deleted for good** | Can't be brought back with this. |
 | **Other files, other services** | An app that wrote to another file, GitHub or a mailbox doesn't take that back. |
 

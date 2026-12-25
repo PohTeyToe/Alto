@@ -67,6 +67,15 @@ function r2Objects(bucket: R2BucketLike, prefix: string): BlobObjects {
   };
 }
 
+/** Deletes everything one LiveWorker has in the bucket, a page of at most 1,000 at a time. */
+async function deleteAllUnder(bucket: R2BucketLike, prefix: string): Promise<void> {
+  for (;;) {
+    const { objects } = await bucket.list({ prefix: `${prefix}/` });
+    if (!objects.length) return;
+    await bucket.delete(objects.map((o) => o.key));
+  }
+}
+
 /** The longest a request's env.alto.connections ticket lives, even while the request still runs (AppRunner #callerTicket). */
 const CALLER_TICKET_MS = 5 * 60_000;
 
@@ -1042,10 +1051,16 @@ export class AppRunner extends DurableObject<Env> {
     await this.#endAllInvites(meta);
     // The connections added for it go with it: each adder's account forgets its key or ends its sign-in.
     await this.#dropConnections(meta, Object.keys(this.#boundConnections())).catch((e) => log("connections-drop-error", { message: e instanceof Error ? e.message : String(e) }));
-    // Its files go with it (best effort: a bucket that doesn't answer must not keep the LiveWorker alive).
-    if (this.#meta()) await this.#blobs().then((b) => b.clear()).catch((e) => log("blobs-clear-error", { message: e instanceof Error ? e.message : String(e) }));
-    this.#blobStore = undefined;
+    // The app ends first, so it writes none while its files go.
     this.#stopFacet();
+    // Its files go with it (best effort: a bucket that doesn't answer must not keep the LiveWorker alive): all there is under
+    // its prefix, whatever the index says, which a restore may have taken back to before some of them (restore.ts).
+    if (this.#meta())
+      await this.#blobs()
+        .then((b) => b.idle())
+        .then(async () => deleteAllUnder(this.env.BLOBS, await this.#blobPrefix()))
+        .catch((e) => log("blobs-clear-error", { message: e instanceof Error ? e.message : String(e) }));
+    this.#blobStore = undefined;
     try {
       this.ctx.facets.delete("app");
     } catch {
@@ -1066,7 +1081,7 @@ export class AppRunner extends DurableObject<Env> {
       owner: meta.owner,
       people: Object.keys(this.#grants().grants).length,
       ...(meta.deleted !== undefined ? { inTrash: true } : {}),
-      attachments: await sha256Hex(new TextEncoder().encode(this.#name())),
+      attachments: await this.#blobPrefix(),
       ...(await this.ctx.storage.getBookmarkForTime(at).then((bookmark) => ({ bookmark }), (e: unknown) => ({ error: e instanceof Error ? e.message : String(e) }))),
     };
   }
@@ -3038,11 +3053,18 @@ export class AppRunner extends DurableObject<Env> {
   // --- env.alto.blobs (workers/cloud/blobs.ts): this LiveWorker's files, in R2 under a prefix of its own.
 
   #blobStore?: Blobs;
+  /**
+   * Where this LiveWorker's files are in the bucket: a hash of the instance's name, so nothing about the app or the
+   * LiveWorker is readable there, and no two share one. A fork's files are copies under its own (platformForkBlobs).
+   */
+  #blobPrefix(): Promise<string> {
+    return sha256Hex(new TextEncoder().encode(this.#name()));
+  }
+
   async #blobs(): Promise<Blobs> {
     if (this.#blobStore) return this.#blobStore;
     const bucket = this.env.BLOBS;
-    // The prefix is a hash of the instance's name: nothing about the app or the LiveWorker is readable in the bucket.
-    const prefix = await sha256Hex(new TextEncoder().encode(this.#name()));
+    const prefix = await this.#blobPrefix();
     // Calls that arrived together all awaited the prefix: the first makes the one Blobs (its room holds are in memory).
     this.#blobStore ??= new Blobs({
       exec: (query, ...params) => this.ctx.storage.sql.exec(query, ...params).toArray() as Record<string, unknown>[],
