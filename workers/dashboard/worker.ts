@@ -1445,7 +1445,7 @@ async function answer(request: Request, env: Env, ctx: Ctx): Promise<Response> {
   h.set("X-Content-Type-Options", "nosniff");
   h.set("X-Frame-Options", "DENY");
   if (signInPage) return out;
-  // The sign-in's last page posts the code to Alto Desktop on this computer (handoff.ts showCode), which takes it from
+  // The sign-in's last page goes to Alto Desktop on this computer with the code (handoff.ts showCode), which takes it from
   // this origin alone: "origin" has the browser name it there, http as that is.
   const formTo = requestUrl.pathname === "/api/auth/callback" ? h.get(FORM_TO) : null;
   h.delete(FORM_TO);
