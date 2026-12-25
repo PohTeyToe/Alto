@@ -24,7 +24,7 @@ import { log, type Call, type Env } from "./worker";
 import { errorKind } from "./agentbase";
 import { fileToOpen } from "./agent-sessions-routes";
 import { SESSION_APP, sessionIdIn, type EndedWhy } from "./agent-sessions";
-import { SessionCore, UpstreamError, type OpenFile, type SessionCaller, type SessionPlace, type SwitchesInput, type Turn } from "./session-core";
+import { SessionCore, UpstreamError, type OpenFile, type SessionCaller, type SessionPair, type SessionPlace, type SwitchesInput, type Turn } from "./session-core";
 
 export type { CallRow, OpenFile } from "./session-core";
 
@@ -92,6 +92,9 @@ export class AgentSession extends DurableObject<Env> {
   }
   setAgentsOpen(user: string, on: boolean) {
     return this.#core.setAgentsOpen(user, on);
+  }
+  setPair(user: string, pair: SessionPair | null) {
+    return this.#core.setPair(user, pair);
   }
   setPinned(user: string, on: boolean) {
     return this.#core.setPinned(user, on);

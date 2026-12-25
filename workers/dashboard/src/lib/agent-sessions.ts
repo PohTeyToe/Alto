@@ -3,6 +3,7 @@
 // to each. And their Agentbase hosts (workers/cloud/agentbase.ts): machines that run an agent for a session, whose
 // log comes back here (readTrace).
 import type { BesideFile } from "../../../cloud/agent-sessions";
+import type { SessionPair } from "../../../cloud/session-core";
 import { readRefusal } from "./cloud-refusal";
 import { SIGN_IN_ENDED } from "./live-workers/model";
 import { hostSessionCall } from "./live-workers/saved-hosts";
@@ -82,6 +83,8 @@ export interface AgentSessionView {
   channel?: string[] | string;
   /** The file an app started it from (alto.agents.start, src/lib/agent-start.ts): its app and LiveWorker. */
   startedBy?: { app: string; lw: string };
+  /** The session on another server that goes with this one, as this one says: it counts when that one says the same (session-pair.ts). */
+  pair?: SessionPair;
   /** When the person pinned it to the top bar (components/PinnedAgents.tsx, in this order); absent: not pinned. */
   pinned?: number;
   files: SessionFile[];
@@ -125,10 +128,10 @@ export class SessionError extends Error {
  */
 export type Where = string | undefined;
 
-async function call<T>(where: Where, path: string, init: { method?: string; body?: unknown } = {}): Promise<T> {
+async function call<T>(where: Where, path: string, init: { method?: string; body?: unknown; as?: string } = {}): Promise<T> {
   const res = where
     ? await hostSessionCall(where, init.method ?? "GET", `/agents${path}`, init.body)
-    : await fetch(`/api/cloud/agents${path}`, {
+    : await fetch(`/api/cloud/agents${path}${init.as === undefined ? "" : `?as=${encodeURIComponent(init.as)}`}`, {
         credentials: "same-origin",
         cache: "no-store",
         method: init.method ?? "GET",
@@ -164,9 +167,10 @@ export async function listSessions(): Promise<LiveSessions> {
   const { sessions, unread = [] } = await call<{ sessions: Omit<PlacedSession, "where">[]; unread?: string[] }>(undefined, "");
   return { sessions: sessions.map((s) => ({ ...s, where: undefined }) as PlacedSession), unread };
 }
-export const getSession = async (where: Where, id: string) => (await call<{ session: AgentSessionView }>(where, `/${id}`)).session;
-export const startSession = async (where: Where, name: string) => (await call<{ session: AgentSessionView }>(where, "", { method: "POST", body: name.trim() ? { name: name.trim() } : {} })).session;
-export const endSession = async (where: Where, id: string) => void (await call(where, `/${id}/end`, { method: "POST", body: {} }));
+/** `as`, here and below: the Alto account it is meant for, which the cloud refuses for any other (session-pair.ts); a call without a query of its own. */
+export const getSession = async (where: Where, id: string, as?: string) => (await call<{ session: AgentSessionView }>(where, `/${id}`, { as })).session;
+export const startSession = async (where: Where, name: string, as?: string) => (await call<{ session: AgentSessionView }>(where, "", { as, method: "POST", body: name.trim() ? { name: name.trim() } : {} })).session;
+export const endSession = async (where: Where, id: string, as?: string) => void (await call(where, `/${id}/end`, { as, method: "POST", body: {} }));
 /** An ended session out of Trash: it goes on, with what was open in it. Its agents connect again. */
 export const restoreSession = async (id: string) => (await call<{ session: AgentSessionView }>(undefined, `/${id}/restore`, { method: "POST", body: {} })).session;
 /** Deletes a session in Trash for good. `trashed`: since when it was there as the person was asked; refused if it was put back since. */
@@ -181,18 +185,18 @@ export const filesBeside = async (where: Where, f: { app: string; lw: string }):
   }
 };
 /** Opens a file in the session: under `alias` when the person gave one, else the session picks one free from its name. */
-export const openInSession = async (where: Where, id: string, file: { app: string; lw: string; name: string; alias?: string; role?: string; with?: string }) =>
-  (await call<{ session: AgentSessionView }>(where, `/${id}/files`, { method: "POST", body: file })).session;
+export const openInSession = async (where: Where, id: string, file: { app: string; lw: string; name: string; alias?: string; role?: string; with?: string }, as?: string) =>
+  (await call<{ session: AgentSessionView }>(where, `/${id}/files`, { as, method: "POST", body: file })).session;
 /** alto.agents.attach (agent-start.ts): the file open in the session, as it is when it is already, and its agent hearing it. */
 export const attachInSession = async (id: string, file: { app: string; lw: string; role: "editor" }) =>
   (await call<{ session: AgentSessionView }>(undefined, `/${id}/files`, { method: "POST", body: { ...file, hear: true } })).session;
-export const closeInSession = async (where: Where, id: string, alias: string) => (await call<{ session: AgentSessionView }>(where, `/${id}/files/${encodeURIComponent(alias)}`, { method: "DELETE" })).session;
+export const closeInSession = async (where: Where, id: string, alias: string, as?: string) => (await call<{ session: AgentSessionView }>(where, `/${id}/files/${encodeURIComponent(alias)}`, { as, method: "DELETE" })).session;
 export const openConnection = async (where: Where, id: string, connection: string, alias?: string) =>
   (await call<{ session: AgentSessionView }>(where, `/${id}/connections`, { method: "POST", body: { connection, ...(alias ? { alias } : {}) } })).session;
 /** What a page changes of an open file's switches: `off` with `was`, `off` as the page had it, so two pages don't undo each other. */
 export type Switches = { readOnly?: boolean; refresh?: true } & ({ off: string[]; was: string[] } | { off?: undefined; was?: undefined });
-export const setSwitches = async (where: Where, id: string, alias: string, switches: Switches) =>
-  (await call<{ session: AgentSessionView }>(where, `/${id}/files/${encodeURIComponent(alias)}`, { method: "PATCH", body: switches })).session;
+export const setSwitches = async (where: Where, id: string, alias: string, switches: Switches, as?: string) =>
+  (await call<{ session: AgentSessionView }>(where, `/${id}/files/${encodeURIComponent(alias)}`, { as, method: "PATCH", body: switches })).session;
 /**
  * The call log, newest first, 200 at a time: `before`, the oldest id shown, for the page before it; `after`, the newest
  * id shown, for the calls since (the oldest 200 of them, when more came).
@@ -210,6 +214,7 @@ export function mergeCalls(a: SessionCall[], b: SessionCall[]): SessionCall[] {
 export const LOG_PAGE = 200;
 export const renameSession = async (where: Where, id: string, name: string) => (await call<{ session: AgentSessionView }>(where, `/${id}`, { method: "PATCH", body: { name } })).session;
 /** Pins the session to the top bar (components/PinnedAgents.tsx), or unpins it: a session in Alto's cloud only. */
+export const setPair = async (where: Where, id: string, pair: SessionPair | null, as?: string) => (await call<{ session: AgentSessionView }>(where, `/${id}`, { as, method: "PATCH", body: { pair } })).session;
 export const setPinned = async (id: string, pinned: boolean) => (await call<{ session: AgentSessionView }>(undefined, `/${id}`, { method: "PATCH", body: { pinned } })).session;
 export const setAgentsOpen = async (where: Where, id: string, agentsOpen: boolean) => (await call<{ session: AgentSessionView }>(where, `/${id}`, { method: "PATCH", body: { agentsOpen } })).session;
 export const disconnectAgent = async (where: Where, id: string, grant: string) => (await call<{ session: AgentSessionView }>(where, `/${id}/agents/${encodeURIComponent(grant)}`, { method: "DELETE" })).session;

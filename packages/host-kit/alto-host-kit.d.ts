@@ -908,6 +908,8 @@ export declare const SESSION_APP: "agent-session";
 export declare const SESSION_ID: RegExp;
 /** Kit 52: the alias a session gives a file or connection by its name when none is asked for. */
 export declare function aliasFrom(name: string): string;
+/** Kit 57: what a page sent as setPair's pair; undefined when it is none. */
+export declare function pairOf(v: unknown): { host: string; id: string; as?: string } | null | undefined;
 /** Kit 53: a file another one lists as belonging with it: its id, on whichever host, and the name it goes by there. */
 export interface BesideFile {
   id: string;
@@ -1108,6 +1110,8 @@ export declare class SessionCore {
   setSwitches(user: string, alias: string, input: SwitchesInput): Promise<boolean | SessionRefusal>;
   rename(user: string, name: string): boolean;
   setAgentsOpen(user: string, on: boolean): boolean;
+  /** Kit 57: the session on another of the person's servers that goes with this one ("cloud" or a host's name), or none. Only for their own Alto, never a CLI. */
+  setPair(user: string, pair: { host: string; id: string; as?: string } | null): boolean;
   /** Pinned to Alto's top bar, or not. */
   setPinned(user: string, on: boolean): boolean;
   log(user: string, before?: number, after?: number): CallRow[] | null;

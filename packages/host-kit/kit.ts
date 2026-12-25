@@ -196,7 +196,7 @@ export {
 // (workers/cloud/custom-connections.ts), over a CustomPlace (rows, seal, egress). A host's session opens connections
 // only unless its place has files. Kit 40: a connection's events/poll nextPollMs paces its polls (at least 1 s).
 export { SessionCore, UpstreamError as SessionUpstreamError, type CallRow, type FileToOpen, type OpenFile, type SessionCaller, type SessionConnectionRequest, type SessionPlace, type SessionSql } from "../../workers/cloud/session-core";
-export { SESSION_APP, SESSION_ID, STATIC_SUFFIX as SESSION_STATIC_SUFFIX, aliasFrom, filesBeside, type BesideFile } from "../../workers/cloud/agent-sessions";
+export { SESSION_APP, SESSION_ID, STATIC_SUFFIX as SESSION_STATIC_SUFFIX, aliasFrom, filesBeside, pairOf, type BesideFile } from "../../workers/cloud/agent-sessions";
 export { AgentGrants, type AgentGrant, type AgentView, type Kv } from "../../workers/cloud/agents";
 export { CustomConnections, type CustomCaller, type CustomInput, type CustomPlace, type Sealed } from "../../workers/cloud/custom-connections";
 export { Refusal as ConnectionRefusal, type ConnectionAnswer, type ConnectionInfo, type ConnectionResult, type CustomSummary, type RefusalCode } from "../../workers/cloud/connections";
@@ -205,7 +205,7 @@ export { Refusal as ConnectionRefusal, type ConnectionAnswer, type ConnectionInf
 export const APP_SANDBOXES = ["https://{key}.apps.auiusercontent.com"] as const;
 
 /** Bumped when the kit's API or wire changes; a host may check it. */
-export const KIT_VERSION = 56;
+export const KIT_VERSION = 57;
 
 /**
  * The cloud's deploy checks, plus one of a host's own: it refuses an app whose backend may reach any public host

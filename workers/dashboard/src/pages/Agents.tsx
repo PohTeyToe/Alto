@@ -18,7 +18,8 @@ import { listApps, onAppsChanged, type AppSummary } from "../lib/apps";
 import { dropCloudTreeCache, isUnread, ownCloudTree, UNREAD_WORDS, useAccount, WHOLE } from "../lib/cloud";
 import { COMING_SOON, useMacApp } from "../lib/mac-app";
 import { THIS_MAC_PATH, altoDesktop } from "../lib/alto-desktop";
-import { SIGN_IN_ENDED, purgeAt } from "../lib/live-workers/model";
+import { CLOUD, SIGN_IN_ENDED, parseLiveWorkerId, purgeAt } from "../lib/live-workers/model";
+import { OTHER_ACCOUNT, closeWith, inPlace, openBeside, otherOf, seenFrom, useOther, whyNot, type Placed } from "../lib/session-pair";
 import { signIn } from "../lib/sign-in";
 import { type HostFile } from "../lib/live-workers/hosts";
 import type { HostLogin } from "../lib/live-workers/host-client";
@@ -28,7 +29,6 @@ import { type SessionConnection, addWithKey, addWithSignIn, hostConnections, loa
 import {
   SESSION_APP,
   aliasFrom,
-  closeInSession,
   openConnection,
   renameSession,
   sessionLog,
@@ -439,6 +439,7 @@ function LooseSessions({ loose, unread: looseUnread }: { loose: Awaited<ReturnTy
                 <span className={agentsRowName}>{v.name}</span>
                 <span className={agentsRowMeta}>
                   {v.unread ? UNREAD : connected === 0 ? "No agents connected" : `${connected} ${connected === 1 ? "agent" : "agents"} connected`} · started {when(v.at)}
+                  {v.pair && ` · goes with one on ${v.pair.host}`}
                 </span>
               </Link>
             </li>
@@ -598,16 +599,31 @@ function SessionPage({ id, where }: { id: string; where: Where }) {
     setFileError(undefined);
     void f().then(show, (e: Error) => setFileError(e.message));
   };
-  /** The files ticked beside `lw`, one after the other: what one's host refuses is said, and the others open. */
-  const openBeside = async (v: AgentSessionView, lw: string, beside: Beside[], offered: Beside[]): Promise<AgentSessionView> => {
-    const failed: string[] = [];
-    for (const { file, role } of beside) {
-      const name = nameOf(file);
-      await openInSession(where, id, { app: file.app.did, lw: file.id, name, role, with: lw }).then((next) => (v = next), (e: Error) => failed.push(`${name} isn't open: ${e.message}`));
-    }
-    rememberBeside(user, lw, offered, beside.map((b) => b.file.id).filter((lw) => v.files.some((f) => f.lw === lw)));
+  /** The files ticked beside `lw`, each on its own server (session-pair.ts); then this session as it is with them. */
+  const openTicked = async (v: AgentSessionView, lw: string, beside: Beside[], offered: Beside[], joins?: string): Promise<AgentSessionView> => {
+    if (!beside.length) return rememberBeside(user, lw, offered, []), v;
+    const { opened, failed } = await openBeside({ where, session: v }, lw, beside.map(({ file, role }) => ({ app: file.app.did, lw: file.id, name: nameOf(file), role })), joins);
+    rememberBeside(user, lw, offered, opened);
     if (failed.length) setFileError(failed.join(" "));
-    return v;
+    again();
+    return getSession(where, id);
+  };
+  /** The session on another of the person's servers that goes with this one, whose files are in the same list. */
+  const { other, mine, error: otherError, again } = useOther(s && { where, session: s });
+  /** The same, read now: before a change that has to reach both. An error: it can't be. */
+  const otherNow = async (): Promise<Placed | null | (Error & { code?: string })> =>
+    s?.pair && s.ended === undefined
+      ? Promise.race([otherOf({ where, session: s }), new Promise<never>((_, late) => setTimeout(() => late(new Error("No answer.")), 10_000))]).catch((e: Error) => e)
+      : null;
+  const close = (at: Placed, alias: string) => {
+    setFileError(undefined);
+    return act(async () => {
+      const here = at.where === where;
+      const done = await closeWith(at, alias, here ? await otherNow() : await seenFrom({ where, session: await getSession(where, id) }, at.session));
+      if (done.left.length) setFileError(done.left.join(" "));
+      again();
+      return here ? done.session : getSession(where, id);
+    });
   };
   const account = useAccount();
   const user = account.status === "signed-in" ? account.user.id : "";
@@ -679,7 +695,21 @@ function SessionPage({ id, where }: { id: string; where: Where }) {
   const end = () => {
     const stops = onHost ? `Its agent on ${onHost.host.name} stops.` : "Every agent is disconnected.";
     const then = where ? "This can't be undone." : "The session is in Trash for 30 days, then deleted for good.";
-    if (confirm(`End "${s.name}"? ${stops} ${then}`)) void act(async () => (await endSession(where, id), dropCloudTreeCache(), navigate("/agents")));
+    void act(async () => {
+      const there = await otherNow();
+      const both =
+        there instanceof Error
+          ? `Its part ${inPlace(s.pair!.host)} goes on, with what is open there: ${whyNot(there)} `
+          : there
+            ? `Its part ${inPlace(there.where)} ends too${where || there.where === undefined ? "" : " and can't be put back"}. `
+            : "";
+      if (!confirm(`End "${s.name}"? ${stops} ${both}${then}`)) return;
+      // The other one first: this page, which shows both, stays until it is done.
+      if (there && !(there instanceof Error)) await endSession(there.where, there.session.id, there.as);
+      await endSession(where, id);
+      dropCloudTreeCache();
+      navigate("/agents");
+    });
   };
   const putBack = () => void act(async () => (await restoreSession(id), dropCloudTreeCache(), getSession(where, id)));
   const purge = () => {
@@ -702,9 +732,9 @@ function SessionPage({ id, where }: { id: string; where: Where }) {
             </div>
           )}
         </div>
-        {!ended && opensFiles && opening === "file" && <OpenFile where={where} logins={s.logins} onCancel={() => setOpening(false)} onOpen={(file, beside, offered) => openWith(() => openInSession(where, id, file).then((v) => openBeside(v, file.lw, beside, offered)))} session={s} />}
+        {!ended && opensFiles && opening === "file" && <OpenFile where={where} logins={s.logins} onCancel={() => setOpening(false)} onOpen={(file, beside, offered, joins) => openWith(() => openInSession(where, id, file).then((v) => openTicked(v, file.lw, beside, offered, joins)))} session={s} other={other} shut={otherError?.code === OTHER_ACCOUNT ? s.pair?.host : undefined} />}
         {!ended && opening === "connection" && <OpenConnection where={where} onCancel={() => setOpening(false)} onOpen={(connection, alias) => openWith(() => openConnection(where, id, connection, alias))} />}
-        {s.files.length === 0 ? (
+        {s.files.length === 0 && !other?.session.files.length ? (
           <p className={agentsEmpty}>
             {ended
               ? "None."
@@ -716,10 +746,13 @@ function SessionPage({ id, where }: { id: string; where: Where }) {
           </p>
         ) : (
           <ul className={agentsRows}>
-            {s.files.map((f) => (
-              <OpenRow key={f.alias} session={s.id} f={f} app={apps.get(f.app)} ended={ended} everywhere={f.kind === "connection" ? where : undefined} conns={f.kind ? conns : undefined} onRenewed={() => (setConnsRead((n) => n + 1), void act(() => setSwitches(where, id, f.alias, { refresh: true })))} onClose={() => act(() => closeInSession(where, id, f.alias))} onSwitch={(sw) => act(() => setSwitches(where, id, f.alias, sw))} from={f.with ? s.files.find((x) => x.lw === f.with)?.name : undefined}>
-                {f.lists && !ended && <NotOpenBeside where={where} f={f} session={s} onOpen={(beside, offered) => openWith(() => openBeside(s, f.lw, beside, offered))} />}
+            {(mine ?? s).files.map((f) => (
+              <OpenRow key={f.alias} session={s.id} f={f} app={apps.get(f.app)} ended={ended} everywhere={f.kind === "connection" ? where : undefined} conns={f.kind ? conns : undefined} onRenewed={() => (setConnsRead((n) => n + 1), void act(() => setSwitches(where, id, f.alias, { refresh: true })))} onClose={() => close({ where, session: mine ?? s }, f.alias)} onSwitch={(sw) => act(() => setSwitches(where, id, f.alias, sw))} from={openedWith(f, mine ?? s, other)} place={other ? inPlace(where) : undefined}>
+                {f.lists && !ended && <NotOpenBeside where={where} f={f} session={s} other={other} onOpen={(beside, offered, joins) => openWith(() => openTicked(s, f.lw, beside, offered, joins))} />}
               </OpenRow>
+            ))}
+            {other?.session.files.map((f) => (
+              <OpenRow key={`${other.session.id} ${f.alias}`} session={other.session.id} f={f} app={apps.get(f.app)} ended={ended} everywhere={f.kind === "connection" ? other.where : undefined} onRenewed={again} onClose={() => close(other, f.alias)} onSwitch={(sw) => act(async () => (await setSwitches(other.where, other.session.id, f.alias, sw, other.as), again()))} from={openedWith(f, mine ?? s, other)} place={inPlace(other.where)} />
             ))}
           </ul>
         )}
@@ -728,6 +761,12 @@ function SessionPage({ id, where }: { id: string; where: Where }) {
             {fileError}
           </p>
         )}
+        {other && !ended && !other.session.agents.some((a) => a.connected) && (
+          <p className={agentsHint} data-other>
+            No agent is connected {inPlace(other.where)} yet, so none can use what is open there. <Link className="text-inherit" to={sessionPath(other)}>Connect one</Link>
+          </p>
+        )}
+        {otherError && !ended && (otherError.code === SIGN_IN_ENDED && s.pair ? <SignedOutHost host={s.pair.host} /> : <p className={agentsError} role="alert">What is open {inPlace(s.pair!.host)} can't be read right now: {whyNot(otherError)}</p>)}
         {!ended && !where && (
           <label className="agents-setting flex items-center justify-between gap-3 mt-2 mx-0 mb-0 pt-2.5 px-0 pb-0 border-t border-t-line text-body cursor-pointer">
             <span>
@@ -1121,7 +1160,7 @@ const labelOf = (f: HostFile) => nameOf(f) + (f.app.name ? ` (${f.app.name})` : 
  * Opens one of the person's files in the session: the cloud's in a cloud session, a host's own in that host's (`where`),
  * which says who can use it then (`logins`).
  */
-function OpenFile({ where, logins, onOpen, onCancel, session }: { where: Where; logins?: SessionLogin[]; onOpen: (f: { app: string; lw: string; name: string; alias?: string; role?: string }, beside: Beside[], offered: Beside[]) => void; onCancel: () => void; session: AgentSessionView }) {
+function OpenFile({ where, logins, onOpen, onCancel, session, other, shut }: { where: Where; logins?: SessionLogin[]; onOpen: (f: { app: string; lw: string; name: string; alias?: string; role?: string }, beside: Beside[], offered: Beside[], joins?: string) => void; onCancel: () => void; session: AgentSessionView; other?: Placed | null; shut?: string }) {
   const taken = session.files.map((f) => f.alias);
   const [files, setFiles] = useState<HostFile[]>();
   const [unread, setUnread] = useState(false);
@@ -1135,8 +1174,8 @@ function OpenFile({ where, logins, onOpen, onCancel, session }: { where: Where; 
   const chosen = files?.find((f) => f.id === pick);
   const name = chosen ? (chosen.title ?? chosen.name) : "";
   const account = useAccount();
-  const beside = useBeside(where, chosen && { app: chosen.app.did, lw: chosen.id }, files, false, account.status === "signed-in" ? account.user.id : "");
-  const ticks = useTicks(beside, session, 1, pick);
+  const beside = useBeside(where, chosen && { app: chosen.app.did, lw: chosen.id }, files, false, account.status === "signed-in" ? account.user.id : "", !!other, shut);
+  const ticks = useTicks(beside, where, session, other, 1, pick);
   // Off until the list is whole, and a moment after it came: a press meant for the button before it opens nothing it didn't show.
   const [ready, setReady] = useState("");
   useEffect(() => {
@@ -1154,7 +1193,7 @@ function OpenFile({ where, logins, onOpen, onCancel, session }: { where: Where; 
       className={agentsOpenLook}
       onSubmit={(e) => {
         e.preventDefault();
-        if (chosen) onOpen({ app: chosen.app.did, lw: chosen.id, name, ...(alias ? { alias } : {}), ...(role === "viewer" ? { role: "viewer" } : ticks.offered ? { role: chosen.role } : {}) }, ticks.chosen, ticks.files);
+        if (chosen) onOpen({ app: chosen.app.did, lw: chosen.id, name, ...(alias ? { alias } : {}), ...(role === "viewer" ? { role: "viewer" } : ticks.offered ? { role: chosen.role } : {}) }, ticks.chosen, ticks.files, ticks.joins);
       }}
     >
       <select aria-label="File" value={pick} onChange={(e) => setPick(e.target.value)} required>
@@ -1184,7 +1223,7 @@ function OpenFile({ where, logins, onOpen, onCancel, session }: { where: Where; 
           <p className="m-0 text-ui">{name} lists these files. The agent gets the ones you tick.</p>
           <BesideTicks read={beside} where={where} {...ticks} />
           {ticks.tooMany && <p className={agentsError}>A session holds {MAX_FILES} files and connections: untick some.</p>}
-          <p className={agentsHint}>Closing {name} closes them too.{!where && session.agentsOpen && " Agents in this session stop opening files by themselves."}</p>
+          <p className={agentsHint}>Closing {name} closes what you open with it.{!where && session.agentsOpen && " Agents in this session stop opening files by themselves."}</p>
         </div>
       )}
       {where && (
@@ -1200,41 +1239,48 @@ function OpenFile({ where, logins, onOpen, onCancel, session }: { where: Where; 
               ))}
             </ul>
           )}
-          They, and any you add later, can also read what agents here sent to it (the session's log) and up to 1,000 of its latest events.
+          {" "}They, and any you add later, can also read what agents here sent to it (the session's log) and up to 1,000 of its latest events.
         </div>
       )}
     </form>
   );
 }
 
+/** The name of the file `f` was opened with, in this session or the one that goes with it. */
+const openedWith = (f: SessionFile, s: AgentSessionView, other: Placed | null | undefined) => (f.with ? [...s.files, ...(other?.session.files ?? [])].find((x) => x.lw === f.with)?.name : undefined);
+const sessionPath = (p: Placed) => `/agents/${p.session.id}${p.where ? `?on=${encodeURIComponent(p.where)}` : ""}`;
+
 /** Which of the files listed beside `root` are ticked: those opened with it before, and what the person ticks. None in advance without `root`: they joined later. */
-function useTicks(read: ReturnType<typeof useBeside>, session: AgentSessionView, more: number, root?: string) {
+function useTicks(read: ReturnType<typeof useBeside>, where: Where, session: AgentSessionView, other: Placed | null | undefined, more: number, root?: string) {
   const [{ of, by }, setBy] = useState<{ of?: string; by: Record<string, boolean> }>({ of: root, by: {} });
   // Another file picked: what was ticked beside the one before says nothing of this one.
   if (of !== root) setBy({ of: root, by: {} });
-  const open = new Set(session.files.map((f) => f.lw));
+  const open = new Set([...session.files, ...(other?.session.files ?? [])].map((f) => f.lw));
   const files = read && read !== "unread" ? read.files.filter((b) => !open.has(b.file.id)) : [];
   const chosen = files.filter((b) => (of === root ? by[b.file.id] : undefined) ?? (root !== undefined && b.known));
   return {
     files,
-    offered: !!read && read !== "unread" && (files.length > 0 || read.elsewhere + read.barred > 0),
+    offered: !!read && read !== "unread" && (files.length > 0 || read.elsewhere + read.barred > 0 || Object.keys(read.silent).length > 0),
     chosen,
     ticked: new Set(chosen.map((b) => b.file.id)),
     onTick: (id: string, on: boolean) => setBy((was) => ({ of: was.of, by: { ...was.by, [id]: on } })),
-    tooMany: session.files.length + more + chosen.length > MAX_FILES,
+    paired: !!other,
+    joins: read && read !== "unread" ? read.joins?.id : undefined,
+    tooMany: session.files.length + more + chosen.filter((b) => parseLiveWorkerId(b.file.id)?.host === (where ?? CLOUD)).length > MAX_FILES,
   };
 }
 
 /** Files an open one lists that aren't open here: nothing opens by itself, the person ticks each (AgentSession.openFile). */
-function NotOpenBeside({ where, f, session, onOpen }: { where: Where; f: SessionFile; session: AgentSessionView; onOpen: (beside: Beside[], offered: Beside[]) => void }) {
+function NotOpenBeside({ where, f, session, other, onOpen }: { where: Where; f: SessionFile; session: AgentSessionView; other?: Placed | null; onOpen: (beside: Beside[], offered: Beside[], joins?: string) => void }) {
   const account = useAccount();
-  const now = useBeside(where, f, undefined, true, account.status === "signed-in" ? account.user.id : "");
+  const now = useBeside(where, f, undefined, true, account.status === "signed-in" ? account.user.id : "", !!other);
   /** The list as it was when the person chose to see it: a later read moves nothing under their finger. */
   const [seen, setSeen] = useState<typeof now>();
   const shown = seen !== undefined;
   const read = seen ?? now;
-  const ticks = useTicks(read, session, 0);
-  if (!read || read === "unread" || !ticks.files.length) return null;
+  const ticks = useTicks(read, where, session, other, 0);
+  // Until the other server says what is open there, nothing is said not to be.
+  if (!read || read === "unread" || !ticks.files.length || (session.pair && other === undefined)) return null;
   const n = ticks.files.length;
   return (
     <div className="ml-7 mb-2 text-ui">
@@ -1245,7 +1291,7 @@ function NotOpenBeside({ where, f, session, onOpen }: { where: Where; f: Session
         {shown ? "Hide" : "Show"}
       </button>
       {shown && (
-        <form onSubmit={(e) => (e.preventDefault(), setSeen(undefined), onOpen(ticks.chosen, ticks.files))}>
+        <form onSubmit={(e) => (e.preventDefault(), setSeen(undefined), onOpen(ticks.chosen, ticks.files, ticks.joins))}>
           <BesideTicks read={read} where={where} {...ticks} />
           <Button type="submit" disabled={!ticks.chosen.length || ticks.tooMany}>
             {ticks.chosen.length > 1 ? `Open ${ticks.chosen.length} files` : "Open"}
@@ -1275,7 +1321,7 @@ const hostOf = (u: string) => {
 
 /** An open file or connection: its app, role, who opened it, its tools (switches behind the chevron) and Close. */
 /** `everywhere`: the personal host a connection is on, where its limits are its own, in every session. */
-function OpenRow({ session, f, app, ended, everywhere, conns, onRenewed, onClose, onSwitch, from, children }: { session: string; f: SessionFile; app?: AppSummary; ended: boolean; everywhere?: string; conns?: SessionConnection[]; onRenewed: () => void; onClose: () => void; onSwitch: (sw: Switches) => void; from?: string; children?: ReactNode }) {
+function OpenRow({ session, f, app, ended, everywhere, conns, onRenewed, onClose, onSwitch, from, place, children }: { session: string; f: SessionFile; app?: AppSummary; ended: boolean; everywhere?: string; conns?: SessionConnection[]; onRenewed: () => void; onClose: () => void; onSwitch: (sw: Switches) => void; from?: string; place?: string; children?: ReactNode }) {
   const [tools, setTools] = useState(false);
   const conn = conns?.find((c) => c.id === f.connection);
   /** The host's other connections to the same address: each has limits of its own. */
@@ -1309,13 +1355,7 @@ function OpenRow({ session, f, app, ended, everywhere, conns, onRenewed, onClose
           </span>
         ) : (
           <span className={agentsItemMeta}>
-            {f.kind ? hostOf(f.url ?? "") : from ? `opened with ${from}` : `opened by ${f.by ?? "you"}`} · {on === f.tools.length ? `${on} tools` : `${on} of ${f.tools.length} tools`}
-            {known && (
-              <span title={`${f.name} knows this session by an id that ends so.`}>
-                {" · session "}
-                <code>{known.slice(-6)}</code>
-              </span>
-            )}
+            {f.kind ? hostOf(f.url ?? "") : from ? `opened with ${from}` : `opened by ${f.by ?? "you"}`}{place && !signedOut ? ` · ${place}` : ""} · {on === f.tools.length ? `${on} tools` : `${on} of ${f.tools.length} tools`}
           </span>
         )}
         {!ended && (
@@ -1334,6 +1374,11 @@ function OpenRow({ session, f, app, ended, everywhere, conns, onRenewed, onClose
               Read tools again
             </button>
           </p>
+          {known && (
+            <p className={agentsEmpty}>
+              {f.name} knows this session by an id that ends in <code>{known.slice(-6)}</code>.
+            </p>
+          )}
           {conn?.auth === "oauth" && !signedOut && (
             <p className={agentsEmpty}>
               {/* Its tools are read with the new sign-in at once: that says whether it works. */}

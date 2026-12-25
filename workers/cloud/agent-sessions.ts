@@ -347,3 +347,17 @@ export function rpcAnswerOf(text: string, contentType: string | null, id: number
 
 /** The MCP protocol versions the session speaks, newest first. */
 export const MCP_VERSIONS = ["2025-11-25", "2025-06-18", "2025-03-26", "2024-11-05"];
+
+/** What a page sends as the session that goes with this one: `null` for none any more; undefined when it is neither. */
+export function pairOf(v: unknown): { host: string; id: string; as?: string } | null | undefined {
+  if (v === null) return null;
+  const { host, id, as } = (v ?? {}) as { host?: unknown; id?: unknown; as?: unknown };
+  if (as !== undefined && (typeof as !== "string" || !/^[A-Za-z0-9_-]{1,100}$/.test(as))) return undefined;
+  return typeof host === "string" && /^[a-z0-9.:[\]-]{1,253}$/.test(host) && typeof id === "string" && SESSION_ID.test(id) ? { host, id, ...(as !== undefined && { as }) } : undefined;
+}
+
+/**
+ * What a file open here was opened with, when that is open in the session this one is paired with: a mark only the person's
+ * Alto can match (session-pair.ts markOf), so this server isn't told which file of theirs it is.
+ */
+export const PAIR_MARK = /^pair:[A-Za-z0-9_-]{43}$/;

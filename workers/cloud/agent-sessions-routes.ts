@@ -9,6 +9,8 @@
 //   POST   /agents/<id>/restore             back from Trash: { session: view }; its agents connect again
 //   DELETE /agents/<id>?deleted=<ms>        deletes one in Trash for good, now, if it is there since then, as the person
 //                                           saw it (the person, in Alto: never a CLI)
+//   PATCH  /agents/<id> { pair: { host, id, as? } | null }    the session on another server that goes with it (the person, in
+//                                           Alto: never a CLI)
 //   PATCH  /agents/<id> { name?, agentsOpen?, pinned? }  renames it; "Agents can open files" (files.open), on or off;
 //                                           pinned to Alto's top bar, or not
 //   POST   /agents/<id>/files { app, lw, name?, alias?, role? } | { path, alias?, role? }
@@ -55,7 +57,7 @@ import { parseLiveWorkerId, type Role } from "../dashboard/src/lib/live-workers/
 import { cleanHandle } from "../dashboard/src/lib/handles";
 import { DESKTOP_APP } from "../dashboard/src/lib/cloud-headers";
 import { cleanText } from "../dashboard/src/lib/shown-name";
-import { SESSION_APP, SESSION_ID, aliasFrom, filesBeside, sessionPath, startAsSent, appsOn } from "./agent-sessions";
+import { MAX_FILES, SESSION_APP, SESSION_ID, aliasFrom, filesBeside, pairOf, sessionPath, startAsSent, appsOn } from "./agent-sessions";
 import { askBeside } from "./agent-session";
 import { HOST_ID, WATCH_OWNER, WATCH_URL, deleteSession, errorKind, hostStartOf, hostViews, keepSession, liveSessions, mayAddHost, registerHost, removeHost, trashSession } from "./agentbase";
 
@@ -198,10 +200,19 @@ export async function agentsRoute(request: Request, path: string, user: string, 
     return restored ? await changed() : fail("no-session", "No such session in Trash.", 404);
   }
   if (rest === "" && request.method === "PATCH") {
-    const body = (await jsonBody(request)) as { name?: unknown; agentsOpen?: unknown; channel?: unknown; pinned?: unknown } | null;
+    const body = (await jsonBody(request)) as { name?: unknown; agentsOpen?: unknown; channel?: unknown; pinned?: unknown; pair?: unknown } | null;
+    if (body?.pair !== undefined) {
+      if (cli) return browserOnly();
+      const pair = pairOf(body.pair);
+      if (pair === undefined) return fail("bad-request", "pair is { host, id }, or null.", 400);
+      // The session object may run the build before pairs for a few minutes after a deploy.
+      const paired: boolean | undefined = await stub.setPair(user, pair).catch(() => undefined);
+      if (paired === undefined) return fail("try-again", "Alto is updating: try again in a minute.", 503);
+      return paired ? await changed() : fail("no-session", "No such session, or it ended.", 404);
+    }
     const name = cleanText(body?.name, 80);
     if (body?.channel !== undefined) {
-      const listed = Array.isArray(body.channel) && body.channel.length <= 30 && body.channel.every((a) => typeof a === "string");
+      const listed = Array.isArray(body.channel) && body.channel.length <= MAX_FILES && body.channel.every((a) => typeof a === "string");
       if (body.channel !== null && typeof body.channel !== "string" && !listed) return fail("bad-request", "channel is a list of open files' aliases, or null.", 400);
       // The session object may run the build before channels for a few minutes after a deploy.
       const r: boolean | { error: string; message: string; status: number } | undefined = await stub.setChannel(user, body.channel as string[] | string | null).catch(() => undefined);

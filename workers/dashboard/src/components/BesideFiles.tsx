@@ -4,8 +4,9 @@ import { filesBeside, type BesideFile } from "../lib/agent-sessions";
 import { ownCloudTree, WHOLE } from "../lib/cloud";
 import { loadFileTree } from "../lib/files";
 import { liveWorkerHosts, type HostFile } from "../lib/live-workers/hosts";
-import { parseLiveWorkerId, type Role } from "../lib/live-workers/model";
+import { CLOUD, parseLiveWorkerId, type Role } from "../lib/live-workers/model";
 import { filesOnHost } from "../lib/live-workers/saved-hosts";
+import { openedInCloud, otherPlaces, inPlace, placeOf } from "../lib/session-pair";
 import { fileName } from "../lib/shown-name";
 import { ghostButton } from "./Button";
 import { agentsHint } from "./looks";
@@ -24,8 +25,12 @@ export interface Beside {
 }
 export interface BesideRead {
   files: Beside[];
-  /** On another server than the session: only counted. */
+  /** On a server this Alto isn't signed in to, or that runs no sessions: only counted. */
   elsewhere: number;
+  /** On a server that doesn't answer just now, by its name: only counted. */
+  silent: Record<string, number>;
+  /** The person's session on the other server that has one of them open already, by its name: it would go with this one. */
+  joins?: { id: string; name: string };
   /** Not theirs, not shared with them, or another app's: only counted, as what the list calls it proves nothing. */
   barred: number;
 }
@@ -57,16 +62,18 @@ export function rememberBeside(account: string, root: string, offered: Beside[],
   }
 }
 
-/** What the session's host says of each file `root` lists: the person's own list there, never the listing one's word. */
-function read(listed: BesideFile[], root: { app: string; lw: string }, own: HostFile[], account: string): BesideRead {
+/** What each one's own server says of the files `root` lists: the person's list there, never the listing one's word. `lists`: by server; null: it didn't answer. */
+function read(listed: BesideFile[], root: { app: string; lw: string }, lists: Map<string, HostFile[] | null>, account: string): BesideRead {
   const app = firstPartyDids(root.app);
-  const here = parseLiveWorkerId(root.lw)?.host;
   const before = allBefore(account)[root.lw] ?? {};
-  const r: BesideRead = { files: [], elsewhere: 0, barred: 0 };
+  const r: BesideRead = { files: [], elsewhere: 0, barred: 0, silent: {} };
   for (const l of listed) {
-    const file = own.find((f) => f.id === l.id && app.includes(f.app.did));
+    const place = parseLiveWorkerId(l.id)!.host;
+    const own = lists.get(place);
+    const file = own?.find((f) => f.id === l.id && app.includes(f.app.did));
     if (!file) {
-      if (parseLiveWorkerId(l.id)?.host === here) r.barred++;
+      if (own) r.barred++;
+      else if (own === null) r.silent[place] = (r.silent[place] ?? 0) + 1;
       else r.elsewhere++;
       continue;
     }
@@ -81,9 +88,9 @@ function read(listed: BesideFile[], root: { app: string; lw: string }, own: Host
 
 /**
  * The files `root` lists beside itself, read again a minute apart while `again`; undefined while they are read,
- * "unread" when it didn't say. `own`: the person's files there, when they are read already.
+ * "unread" when it didn't say. `own`: the person's files on `where`, when they are read already. `paired`: the session has one that goes with it. `shut`: the server of a pair that is another Alto account's: nothing there is offered.
  */
-export function useBeside(where: string | undefined, root: { app: string; lw: string } | undefined, own?: HostFile[], again = false, account = ""): BesideRead | "unread" | undefined {
+export function useBeside(where: string | undefined, root: { app: string; lw: string } | undefined, own?: HostFile[], again = false, account = "", paired = false, shut?: string): BesideRead | "unread" | undefined {
   const [got, setGot] = useState<{ of: string; r: BesideRead | "unread" }>();
   const app = root?.app;
   const lw = root?.lw;
@@ -94,14 +101,20 @@ export function useBeside(where: string | undefined, root: { app: string; lw: st
     let dead = false;
     const load = async () => {
       const listed = await filesBeside(where, { app, lw });
-      const files = !listed.length ? [] : (own ?? (await listOn(where)));
-      if (!dead) setGot({ of: key, r: read(listed, { app, lw }, files, account) });
+      const named = new Set(listed.map((l) => parseLiveWorkerId(l.id)?.host));
+      const lists = new Map<string, HostFile[] | null>();
+      // Only servers the person is signed in to here are asked: one the list names is never called for that.
+      for (const w of listed.length ? [where, ...(await otherPlaces(where))] : []) if (named.has(placeOf(w)) && placeOf(w) !== shut) lists.set(placeOf(w), w !== where ? await listOn(w).catch(() => null) : (own ?? (await listOn(w))));
+      const r = read(listed, { app, lw }, lists, account);
+      if (!paired && where) r.joins = await openedInCloud(r.files.map((f) => f.file.id)).catch(() => undefined);
+      // The other server didn't answer this time: what it said before stays.
+      if (!dead) setGot((was) => (was?.of === key && was.r !== "unread" && Object.keys(r.silent).length > 0 ? was : { of: key, r }));
     };
     const go = () => void load().catch(() => !dead && setGot((was) => (was?.of === key ? was : { of: key, r: "unread" })));
     go();
     const t = again ? setInterval(() => document.visibilityState === "visible" && go(), 60_000) : undefined;
     return () => ((dead = true), clearInterval(t));
-  }, [where, app, lw, own, again, account]);
+  }, [where, app, lw, own, again, account, paired, shut]);
   return got && got.of === key ? got.r : undefined;
 }
 
@@ -125,9 +138,11 @@ async function listOn(where: string | undefined): Promise<HostFile[]> {
 export const nameOf = (f: HostFile) => fileName(f.title) ?? f.name;
 
 /** The ticks: each file by its own name, whose it is, where it lies and what the agent may do there. */
-export function BesideTicks({ read, files, where, ticked, onTick }: { read: BesideRead; files: Beside[]; where?: string; ticked: ReadonlySet<string>; onTick: (id: string, on: boolean) => void }) {
-  const place = where ?? "Alto's cloud";
+export function BesideTicks({ read, files, where, paired, ticked, onTick }: { read: BesideRead; files: Beside[]; where?: string; paired?: boolean; ticked: ReadonlySet<string>; onTick: (id: string, on: boolean) => void }) {
+  const other = files.filter((f) => parseLiveWorkerId(f.file.id)!.host !== placeOf(where));
+  const at = other[0] && parseLiveWorkerId(other[0].file.id)!.host;
   const all = files.every((f) => ticked.has(f.file.id));
+  const picked = other.some((f) => ticked.has(f.file.id));
   return (
     <>
       {files.length > 1 && (
@@ -143,7 +158,7 @@ export function BesideTicks({ read, files, where, ticked, onTick }: { read: Besi
               <span className="min-w-0">
                 <span className="font-medium">{nameOf(file)}</span>
                 <span className="block text-muted-foreground text-ui [overflow-wrap:anywhere]">
-                  {owner ? `${owner === "someone else" ? "Someone else's" : `@${owner}'s`}, shared with you` : "Yours"} · {file.path && !where ? safe(file.path) : place} · {role === "viewer" ? "can view" : "can edit"}
+                  {owner ? `${owner === "someone else" ? "Someone else's" : `@${owner}'s`}, shared with you` : "Yours"} · {shownAt(file, where)} · {role === "viewer" ? "can view" : "can edit"}
                   {listedAs && <span className="block text-foreground">Listed here as “{listedAs}”.</span>}
                 </span>
               </span>
@@ -151,11 +166,25 @@ export function BesideTicks({ read, files, where, ticked, onTick }: { read: Besi
           </li>
         ))}
       </ul>
-      {read.elsewhere > 0 && <p className={agentsHint}>{read.elsewhere === 1 ? "1 more is" : `${read.elsewhere} more are`} on another server than this session, so {read.elsewhere === 1 ? "it" : "they"} can't be opened here.</p>}
+      {read.elsewhere > 0 && <p className={agentsHint}>{read.elsewhere === 1 ? "1 more is" : `${read.elsewhere} more are`} on a server this Alto isn't signed in to, or that runs no agent sessions.</p>}
+      {Object.entries(read.silent).map(([place, n]) => (
+        <p key={place} className={agentsHint}>{n === 1 ? "1 more is" : `${n} more are`} {inPlace(place)}, which doesn't answer right now.</p>
+      ))}
+      {picked && at && !paired && (
+        <p className={agentsHint}>
+          {read.joins ? `Your session “${read.joins.name}” in Alto's cloud has ${other.length === 1 ? "it" : "one of them"} open already, so it joins this one.` : `For what is ${inPlace(at)}, Alto starts a session there that goes with this one.`} You see both here as one.
+        </p>
+      )}
       {read.barred > 0 && <p className={agentsHint}>{read.barred === 1 ? "1 more can't be opened: it isn't" : `${read.barred} more can't be opened: they aren't`} yours or shared with you.</p>}
     </>
   );
 }
+/** Its address in the cloud, else its server's name; the cloud is named too when the session is elsewhere. */
+const shownAt = (file: HostFile, where: string | undefined) => {
+  const at = parseLiveWorkerId(file.id)!.host;
+  if (at !== CLOUD) return at;
+  return [where && "Alto's cloud", file.path && safe(file.path)].filter(Boolean).join(", ") || "Alto's cloud";
+};
 const safe = (path: string) => {
   try {
     return fileName(decodeURIComponent(path)) ?? "";

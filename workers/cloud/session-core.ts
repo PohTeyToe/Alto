@@ -33,7 +33,7 @@ import { sha256B64, newSecret, type ClientKind, type Via } from "./oauth";
 import type { Role } from "../dashboard/src/lib/live-workers/model";
 import type { ConnectionAnswer } from "./connections";
 import { AGENT_REFUSED } from "./names";
-import { MCP_VERSIONS, SESSION_EVENTS, STATIC_SUFFIX, aliasFrom, aliasRefusal, fileId, MAX_FILES, listerOf, logDetail, occurrenceFor, passedOn, rpcAnswerOf, seqOf, splitTool, textUpTo, type EndedWhy, type LaneRow } from "./agent-sessions";
+import { MCP_VERSIONS, SESSION_EVENTS, STATIC_SUFFIX, aliasFrom, aliasRefusal, fileId, MAX_FILES, PAIR_MARK, listerOf, logDetail, occurrenceFor, passedOn, rpcAnswerOf, seqOf, splitTool, textUpTo, type EndedWhy, type LaneRow } from "./agent-sessions";
 
 /** A Durable Object's SQLite as the session uses it (ctx.storage.sql; on Node, the host kit's durable-sql.ts). */
 export interface SessionSql {
@@ -189,6 +189,13 @@ const STATIC_TOOLS = [
 const SUBSCRIPTION_ID = "io.modelcontextprotocol/subscriptionId";
 const EVENTS_EXTENSION = "io.modelcontextprotocol/events";
 
+/** A session on another server: "cloud" or a host's name, and its id there. `as`: the Alto account it is of, when that is the cloud. */
+export interface SessionPair {
+  host: string;
+  id: string;
+  as?: string;
+}
+
 interface Meta {
   id: string;
   owner: string;
@@ -220,6 +227,12 @@ interface Meta {
    * opened it, and LiveWorker. Only that app's page, on that file, may end it (alto.agents.end).
    */
   startedBy?: { app: string; lw: string };
+  /**
+   * The session on another of the person's servers that goes with this one. Neither server does anything with it: the
+   * person's Alto alone sets it, shows both as one list, and closes and ends on both. It counts there only while both
+   * sessions name each other.
+   */
+  pair?: SessionPair;
   /** When the person pinned it to Alto's top bar (the shell's pinned agents, in this order); absent: not pinned. */
   pinned?: number;
 }
@@ -430,6 +443,7 @@ export class SessionCore {
       ...(m.channel !== undefined ? { channel: channelOf(m) } : {}),
       ...(m.startedBy ? { startedBy: m.startedBy } : {}),
       ...(m.pinned !== undefined ? { pinned: m.pinned } : {}),
+      ...(m.pair ? { pair: m.pair } : {}),
       // The call log's rows (log() reads them): the page shows the count on its closed Log row.
       logCount: (this.#sql.exec(`SELECT COUNT(*) AS n FROM calls`).one() as { n: number }).n,
       files: (m.ended === undefined ? this.#files() : this.#keptFiles()).map((f) => ({
@@ -477,7 +491,8 @@ export class SessionCore {
   async openFile(user: string, input: { alias: string; suggested?: boolean; app: string; lw: string; name: string; role: Role; viewing?: true; aud: string; with?: string }, handle?: string): Promise<{ file: OpenFile } | { error: string; message: string; status: number }> {
     if (this.#files().some((f) => !f.kind && f.app === input.app && f.lw === input.lw)) return { error: "open-already", message: "This file is open in this session already.", status: 409 };
     const { suggested, ...file } = input;
-    const beside = () => file.with === undefined || this.#files().some((f) => !f.kind && f.app === file.app && f.lw === file.with);
+    // Or a mark for one open in the session this one is paired with, on its own server.
+    const beside = () => file.with === undefined || this.#files().some((f) => !f.kind && f.app === file.app && f.lw === file.with) || (PAIR_MARK.test(file.with) && !!this.#meta()?.pair);
     if (!beside()) return { error: "not-open", message: "The file that lists this one isn't open in this session.", status: 409 };
     return this.#open(user, { ...file, at: Date.now(), tools: [], events: [] }, handle, () => (beside() ? "" : "The file that lists this one was closed meanwhile."), suggested);
   }
@@ -686,6 +701,15 @@ export class SessionCore {
     if (!m || m.owner !== user) return false;
     const { pinned: was, ...rest } = m;
     this.#kv.put("meta", (on ? { ...rest, pinned: was ?? Date.now() } : rest) satisfies Meta);
+    return true;
+  }
+
+  /** The session on another server that goes with this one (Meta.pair), or none any more. */
+  setPair(user: string, pair: SessionPair | null): boolean {
+    const m = this.#live();
+    if (!m || m.owner !== user) return false;
+    const { pair: _, ...rest } = m;
+    this.#kv.put("meta", (pair ? { ...rest, pair: { host: pair.host, id: pair.id, ...(pair.as !== undefined && { as: pair.as }) } } : rest) satisfies Meta);
     return true;
   }
 
