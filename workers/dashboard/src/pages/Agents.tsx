@@ -23,7 +23,7 @@ import { signIn } from "../lib/sign-in";
 import { type HostFile } from "../lib/live-workers/hosts";
 import type { HostLogin } from "../lib/live-workers/host-client";
 import { hostLogins, signInAgain } from "../lib/live-workers/saved-hosts";
-import { HOSTS_CLOSED, PROVIDER_NAMES, appOn, appsOn, cantStart, sessionIdIn } from "../../../cloud/agent-sessions";
+import { HOSTS_CLOSED, MAX_FILES, PROVIDER_NAMES, appOn, appsOn, cantStart, sessionIdIn } from "../../../cloud/agent-sessions";
 import { type SessionConnection, addWithKey, addWithSignIn, hostConnections, loadCloudConnections, probeConnection } from "../lib/connections-account";
 import {
   SESSION_APP,
@@ -1183,7 +1183,7 @@ function OpenFile({ where, logins, onOpen, onCancel, session }: { where: Where; 
         <div className="basis-full">
           <p className="m-0 text-ui">{name} lists these files. The agent gets the ones you tick.</p>
           <BesideTicks read={beside} where={where} {...ticks} />
-          {ticks.tooMany && <p className={agentsError}>A session holds {MOST_OPEN} files and connections: untick some.</p>}
+          {ticks.tooMany && <p className={agentsError}>A session holds {MAX_FILES} files and connections: untick some.</p>}
           <p className={agentsHint}>Closing {name} closes them too.{!where && session.agentsOpen && " Agents in this session stop opening files by themselves."}</p>
         </div>
       )}
@@ -1207,8 +1207,6 @@ function OpenFile({ where, logins, onOpen, onCancel, session }: { where: Where; 
   );
 }
 
-/** Files and connections in one session, as the session itself caps them (workers/cloud/session-core.ts). */
-const MOST_OPEN = 30;
 /** Which of the files listed beside `root` are ticked: those opened with it before, and what the person ticks. None in advance without `root`: they joined later. */
 function useTicks(read: ReturnType<typeof useBeside>, session: AgentSessionView, more: number, root?: string) {
   const [{ of, by }, setBy] = useState<{ of?: string; by: Record<string, boolean> }>({ of: root, by: {} });
@@ -1223,7 +1221,7 @@ function useTicks(read: ReturnType<typeof useBeside>, session: AgentSessionView,
     chosen,
     ticked: new Set(chosen.map((b) => b.file.id)),
     onTick: (id: string, on: boolean) => setBy((was) => ({ of: was.of, by: { ...was.by, [id]: on } })),
-    tooMany: session.files.length + more + chosen.length > MOST_OPEN,
+    tooMany: session.files.length + more + chosen.length > MAX_FILES,
   };
 }
 

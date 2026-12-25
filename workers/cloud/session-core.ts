@@ -33,7 +33,7 @@ import { sha256B64, newSecret, type ClientKind, type Via } from "./oauth";
 import type { Role } from "../dashboard/src/lib/live-workers/model";
 import type { ConnectionAnswer } from "./connections";
 import { AGENT_REFUSED } from "./names";
-import { MCP_VERSIONS, SESSION_EVENTS, STATIC_SUFFIX, aliasFrom, aliasRefusal, fileId, listerOf, logDetail, occurrenceFor, passedOn, rpcAnswerOf, seqOf, splitTool, textUpTo, type EndedWhy, type LaneRow } from "./agent-sessions";
+import { MCP_VERSIONS, SESSION_EVENTS, STATIC_SUFFIX, aliasFrom, aliasRefusal, fileId, MAX_FILES, listerOf, logDetail, occurrenceFor, passedOn, rpcAnswerOf, seqOf, splitTool, textUpTo, type EndedWhy, type LaneRow } from "./agent-sessions";
 
 /** A Durable Object's SQLite as the session uses it (ctx.storage.sql; on Node, the host kit's durable-sql.ts). */
 export interface SessionSql {
@@ -151,8 +151,6 @@ const KEEP_MS = 30_000;
 const GRACE_MS = 2 * 60_000;
 /** The person's files files.list names as available, at most. */
 const MAX_AVAILABLE = 500;
-/** Files one session may have open. */
-const MAX_FILES = 30;
 /** Answers above this from a file's MCP server are refused. */
 const MAX_ANSWER = 4 * 1024 * 1024;
 /** Call log rows a session keeps (the newest), and for how long after it ends. */
@@ -579,12 +577,20 @@ export class SessionCore {
     return (answer?.events ?? []).filter((e) => typeof e?.name === "string" && /^[A-Za-z0-9_.-]{1,95}$/.test(e.name)).slice(0, MAX_EVENTS);
   }
 
-  /** Closes a file, and those opened with it: its streams end, its tools go, and no call or event of it follows. */
-  closeFile(user: string, alias: string): boolean {
+  /**
+   * Closes a file, and those opened with it: its streams end, its tools go, and no call or event of it follows.
+   * `unlessLimited`: "limited", and nothing closed, when any of them is a file with switches set, which it would lose
+   * opened again.
+   */
+  closeFile(user: string, alias: string): boolean;
+  closeFile(user: string, alias: string, unlessLimited: boolean): boolean | "limited";
+  closeFile(user: string, alias: string, unlessLimited = false): boolean | "limited" {
     const m = this.#meta();
     if (!m || m.owner !== user) return false;
     const f = this.#file(alias);
     if (!f) return false;
+    const takes = this.#closesWith(f);
+    if (unlessLimited && takes.some((x) => !x.kind && limited(x))) return "limited";
     this.#kv.delete(`file:${alias}`);
     this.#dropSession(f);
     // Its channel carried this file: not any more, and once it carries none, the session's own and every file's again.
@@ -600,8 +606,16 @@ export class SessionCore {
     this.#sql.exec(`DELETE FROM places WHERE alias = ?`, alias);
     this.#publish("session.file.closed", { file: alias });
     this.#listChanged();
-    if (!f.kind) for (const other of this.#files()) if (other.with === f.lw && other.app === f.app) this.closeFile(user, other.alias);
+    for (const other of takes) if (other.alias !== alias) this.closeFile(user, other.alias);
     return true;
+  }
+
+  /** What closing `f` closes: it, the files opened with it, and those opened with them. */
+  #closesWith(f: OpenFile): OpenFile[] {
+    const takes = [f];
+    const files = f.kind ? [] : this.#files();
+    for (const t of takes) takes.push(...files.filter((o) => o.with === t.lw && o.app === t.app && !takes.some((x) => x.alias === o.alias)));
+    return takes;
   }
 
   /** The tools a file's or connection's MCP server lists now, as the session relays them. */
@@ -1504,8 +1518,9 @@ export class SessionCore {
       const f = typeof args.alias === "string" ? this.#file(args.alias) : undefined;
       if (!f) return textResult("Nothing is open under that alias.", true);
       if (f.kind) return textResult("A connection is the person's to close, in Alto.", true);
-      // Closed and opened again, a file would come back without the role and the switches the person gave it.
-      if (f.by === undefined || f.touched || f.readOnly || f.off?.length) return textResult(`${f.alias} is the person's to close, in Alto: they opened it, or set limits on it.`, true);
+      const theirs = this.#closesWith(f).find(personsToClose);
+      if (theirs === f) return textResult(`${f.alias} is the person's to close, in Alto: they opened it, or set limits on it.`, true);
+      if (theirs) return textResult(`Closing ${f.alias} would close ${theirs.alias} too, which is the person's to close, in Alto: they opened it, or set limits on it.`, true);
       this.closeFile(this.#meta()!.owner, f.alias);
       return textResult(`Closed ${f.alias}.`);
     }
@@ -1670,6 +1685,13 @@ export class SessionCore {
     return out.response;
   }
 }
+
+/**
+ * Whether only the person closes it: they opened it, or set its switches. Closed and opened again by an agent, it would
+ * come back without the role and the switches they gave it.
+ */
+const personsToClose = (f: OpenFile) => f.by === undefined || !!f.touched || limited(f);
+const limited = (f: OpenFile) => !!(f.readOnly || f.off?.length);
 
 /** One relayed call, as the log keeps it and session.called carries it. */
 export interface CallRow {

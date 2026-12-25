@@ -1082,7 +1082,9 @@ export declare class SessionCore {
   /** handle: the person's, whom session.file.opened names as who opened it. Kit 53: `with`: a file of its app open here, by its id, which lists it: it closes with that one. Kit 52: `suggested`: nobody asked for this alias (aliasFrom made it), so the first free one of it opens: <alias>, <alias>-2, … */
   openFile(user: string, input: FileToOpen & { suggested?: boolean; with?: string }, handle?: string): Promise<{ file: OpenFile } | SessionRefusal>;
   openConnection(user: string, input: { alias?: string; connection: string }): Promise<{ file: OpenFile } | SessionRefusal>;
+  /** With it go the files opened with it. Kit 55: `unlessLimited`: "limited", and nothing closed, when any of them has switches set. */
   closeFile(user: string, alias: string): boolean;
+  closeFile(user: string, alias: string, unlessLimited: boolean): boolean | "limited";
   /**
    * refresh: its tools are read again first; a refusal when they can't be (it keeps the ones it had). off comes with
    * was, off as the page had it: only the tools that differ change. off without was is refused (409 "old-page"), and

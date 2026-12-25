@@ -94,7 +94,7 @@ export function useBeside(where: string | undefined, root: { app: string; lw: st
     let dead = false;
     const load = async () => {
       const listed = await filesBeside(where, { app, lw });
-      const files = !listed.length ? [] : (own ?? (where ? await namedFilesOn(where) : (await ownCloudTree(WHOLE)).files));
+      const files = !listed.length ? [] : (own ?? (await listOn(where)));
       if (!dead) setGot({ of: key, r: read(listed, { app, lw }, files, account) });
     };
     const go = () => void load().catch(() => !dead && setGot((was) => (was?.of === key ? was : { of: key, r: "unread" })));
@@ -112,6 +112,14 @@ export async function namedFilesOn(host: string): Promise<HostFile[]> {
     const known = here?.files.find((x) => x.liveWorker === f.id);
     return known ? { ...f, title: known.title, app: { ...f.app, name: known.app.name } } : f;
   });
+}
+
+/** The person's files on a session's server. Throws when they can't be read: an empty list would say there are none. */
+async function listOn(where: string | undefined): Promise<HostFile[]> {
+  if (where) return namedFilesOn(where);
+  const { files, unread } = await ownCloudTree(WHOLE);
+  if (unread) throw new Error("Can't reach your files right now.");
+  return files;
 }
 
 export const nameOf = (f: HostFile) => fileName(f.title) ?? f.name;

@@ -233,6 +233,9 @@ export function occurrenceFor(name: string, row: LaneRow, epoch: string, channel
   return undefined;
 }
 
+/** Files and connections open in one session at once. */
+export const MAX_FILES = 30;
+
 // --- The files a file lists beside itself (a workspace, its boards)
 
 /** The tool that lists them: read-only, with `_meta["alto/files"]`, as Alto's CLI reads it too (packages/cli/src/mcp-app.ts). */

@@ -171,13 +171,13 @@ export const endSession = async (where: Where, id: string) => void (await call(w
 export const restoreSession = async (id: string) => (await call<{ session: AgentSessionView }>(undefined, `/${id}/restore`, { method: "POST", body: {} })).session;
 /** Deletes a session in Trash for good. `trashed`: since when it was there as the person was asked; refused if it was put back since. */
 export const purgeSession = async (id: string, trashed?: number) => void (await call(undefined, `/${id}${trashed === undefined ? "" : `?deleted=${trashed}`}`, { method: "DELETE" }));
-/** The files one of the person's lists beside itself, as it says; none where its host doesn't read that yet. Throws when it didn't answer. */
+/** The files one of the person's lists beside itself, as it says; none on a host from before it could be asked (it takes the path for a session's). Throws when it can't be read. */
 export const filesBeside = async (where: Where, f: { app: string; lw: string }): Promise<BesideFile[]> => {
   try {
     return (await call<{ files: BesideFile[] }>(where, `/beside?${new URLSearchParams({ app: f.app, lw: f.lw })}`)).files ?? [];
   } catch (e) {
-    if ((e as { code?: string }).code === "no-answer") throw e;
-    return [];
+    if ((e as { code?: string }).code === "no-session") return [];
+    throw e;
   }
 };
 /** Opens a file in the session: under `alias` when the person gave one, else the session picks one free from its name. */
