@@ -874,6 +874,10 @@ export class Directory extends DurableObject<Env> {
   discordBegin(user: string, back: string) {
     return this.#discord.begin(user, back, Date.now());
   }
+  /** The hourly cleanup's: forgets what ran out (discord.ts). */
+  discordSweep(): void {
+    this.#discord.sweep(Date.now());
+  }
   discordTake(state: string) {
     return this.#discord.take(state, Date.now());
   }
@@ -1369,8 +1373,8 @@ export class InstanceApi extends WorkerEntrypoint<Env> {
   changed(writes: number) {
     return this.#runner().platformChanged(writes);
   }
-  refused(what: unknown, caller: unknown) {
-    return this.#runner().platformRefused(what, caller);
+  refused(what: unknown, caller: unknown, scheduled?: unknown) {
+    return this.#runner().platformRefused(what, caller, scheduled === true);
   }
   members() {
     return this.#runner().platformMembers();
@@ -1626,11 +1630,12 @@ export default {
   },
   /**
    * The cloud's cleanup (wrangler.jsonc triggers): OAuth client registrations no consent page has used for 90 days
-   * go.
+   * go, and what the Discord gate no longer needs.
    */
   async scheduled(_event: unknown, _env: Env, ctx: { exports: any }): Promise<void> {
     const r = await ctx.exports.OAuthClients.getByName("dcr").sweep();
     log("retention", { what: "oauth-registrations", ...r });
+    await ctx.exports.Directory.getByName("all").discordSweep();
     await sweepSessions(ctx.exports);
     await storageHour(ctx.exports);
   },

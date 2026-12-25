@@ -304,11 +304,8 @@ async function authRoute(request: Request, env: Env, ctx: Ctx): Promise<Response
 
 // --- The App Store: assistant-ui accounts and a short list of others.
 //
-// The catalog (/apps/catalog.json) and the apps listed only in the store
-// (/apps/<dir>/ for STORE_ONLY_DIRS) answer 401 signed out and 403 to anyone
-// whose account email isn't a verified one, at @assistant-ui.com or listed in
-// STORE_EXTRA_MEMBERS (accounts' staff flag also lets in;
-// workers/dashboard/store.ts). Draw stays public: its install links and
+// Who may read the catalog (/apps/catalog.json) and the apps listed only in the store
+// (/apps/<dir>/ for STORE_ONLY_DIRS): store.ts says. Draw stays public: its install links and
 // update feed predate the store, and anyone's installed copy updates from
 // it. Install links (/?install=<url>) don't go through the store.
 

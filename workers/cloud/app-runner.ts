@@ -2624,7 +2624,7 @@ export class AppRunner extends DurableObject<Env> {
       const full = use.limit !== null && use.used >= use.limit ? OWNER_FULL : undefined;
       if (full !== this.#kv.get("stored-full")) {
         if (full) this.#kv.put("stored-full", full);
-        else this.#kv.delete("stored-full");
+        else for (const key of ["stored-full", "schedule-refused:owner"]) this.#kv.delete(key);
         // Not while it starts: its attach says it (#attach).
         if (this.#attached) void this.#withFacet((facet) => facet.__altoFull(full)).catch(() => {});
       }
@@ -2649,12 +2649,17 @@ export class AppRunner extends DurableObject<Env> {
   /** Whom Alto told last that a write was refused, and when: each once in REFUSED_AGAIN_MS. */
   #refusedTold = new Map<string, number>();
   /** The runtime's word (runtime.ts sayFull) that a write of `caller`'s was refused: Alto says why in their open pages. */
-  async platformRefused(what: unknown, caller: unknown): Promise<void> {
+  async platformRefused(what: unknown, caller: unknown, scheduled = false): Promise<void> {
     const meta = this.#meta();
     if (!meta || (what !== "owner" && what !== "file")) return;
     const user = await this.#userOf(caller);
     const now = Date.now();
     if (!user || now - (this.#refusedTold.get(user) ?? 0) < REFUSED_AGAIN_MS) return;
+    // One that runs every minute would say it every minute: once, until there is room again (`stored-full`, `storage-warned`).
+    if (scheduled) {
+      if (this.#kv.get(`schedule-refused:${what}`)) return;
+      this.#kv.put(`schedule-refused:${what}`, true);
+    }
     if (this.#refusedTold.size > 1000) this.#refusedTold.clear();
     this.#refusedTold.set(user, now);
     await this.ctx.exports.Drive.getByName(user).say(refusedText(what, user === meta.owner));
@@ -2674,7 +2679,7 @@ export class AppRunner extends DurableObject<Env> {
     const next = storageWarning(size, LIMITS.storageBytes, this.#kv.get<boolean>("storage-warned") === true);
     const inbox = this.ctx.exports.Inbox.getByName(meta.owner);
     if (next === "clear") {
-      this.#kv.delete("storage-warned");
+      for (const key of ["storage-warned", "schedule-refused:file"]) this.#kv.delete(key);
       await inbox.remove(storageNoticeKey(meta.app, this.#id(meta)));
     }
     if (next !== "warn") return;

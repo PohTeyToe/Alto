@@ -1302,7 +1302,8 @@ export class ShellEntry extends WorkerEntrypoint<Env> {
     const drive = path === "/drive" || path.startsWith("/drive/") ? path : path === "/cli/drive" || path.startsWith("/cli/drive/") ? path.slice(4) : undefined;
     if (drive) return this.#drive(request, drive, user);
     // Their Home, the same on all their devices (workers/cloud/home-layout.ts), for the shell alone: POST /home sends a
-    // device's changes and answers what changed since it read last; GET /home/watch hears {"t":"home"} as it changes.
+    // device's changes and answers what changed since it read last; GET /home/watch hears {"t":"home"} as it changes, and
+    // {"t":"say","text"}, Alto's own word on something they did (Drive say).
     if (path === "/home" && request.method === "POST") {
       const sent = homeWrites(await jsonBody(request), Date.now());
       if (!sent) return fail("bad-request", "Send { device, since, now, writes: [{ k, v, at }] }.", 400);

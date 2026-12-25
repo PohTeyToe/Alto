@@ -59,6 +59,8 @@ passes to the one they named, or stays with those it is shared with, and has no 
 
 ## What stays
 
+Each of these must be in the privacy policy too (workers/dashboard/explore/legal/privacy.md, "How long we keep it").
+
 - What they wrote in other people's files. It is the files' owners'. The plan counts these files.
 - What an app sent elsewhere, and copies others made of their files.
 - Apps they published, out of the store but not deleted: other people's files run on them. The store keeps the account's
@@ -69,6 +71,6 @@ passes to the one they named, or stays with those it is shared with, and has no 
 - Link files with no owner: nothing says whose they are. Whoever has the link can empty one; it goes after 90 days unopened.
 - Files on a host of their own.
 - An agent session beyond their newest 100, if it was made before Dec 22, 2026: the account kept no list of those.
-- Which Alto accounts their Discord account let in, until someone links Discord 30 days later (discord.ts ACCOUNTS).
+- Which Alto accounts their Discord account let in, for 30 days after it last did (discord.ts ACCOUNTS, sweep).
 - The account's id with the dates, who ran this, what was left out and which sign-ins weren't ended, so a restored object
   can be found and deleted again.

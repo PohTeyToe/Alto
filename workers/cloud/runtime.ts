@@ -440,14 +440,14 @@ function readCursor(cursor) {
 
 /**
  * Has Alto say it to the person whose call it is, in its own words (AppRunner platformRefused): the app may have none
- * for it. A call of nobody Alto knows (a visitor of a file open to the web, a webhook, a schedule) says nothing: its
- * owner didn't do it, and a stranger must not reach them so. The notice that their storage is full comes all the same.
+ * for it. A call of nobody Alto knows (a visitor of a file open to the web, a webhook) says nothing: a stranger must not
+ * reach its owner so. A schedule runs as the owner, who hears of it once until there is room again: nobody else would.
  */
 function sayFull(state, what) {
   const p = state.platform;
   const store = current();
   const user = store ? own(store, "user") : undefined;
-  if (user && p && typeof p.refused === "function") p.refused(what, user).catch(() => {});
+  if (user && p && typeof p.refused === "function") p.refused(what, user, own(store, "scheduled") !== undefined).catch(() => {});
 }
 /**
  * The ctx the app's class gets: ctx with storage as a sealed, capped stand-in (seal), so the app never holds the real
@@ -747,6 +747,7 @@ function makeFiles(platform) {
 
 // Every platform call RUNTIME makes, p.<name>, is in packages/host-kit/box-wire.ts PLATFORM_CALLS, or a boxed LiveWorker
 // never gets it. fileFetch isn't: its answer is a Response, which a box's JSON can't carry, so env.alto.files is the cloud's alone.
+// Nor are changed (#wrote) and refused (sayFull), what the cloud's supervisor alone hears.
 function makeAlto(state) {
   const platform = () => {
     if (!state.platform) throw new Error("env.alto is ready once the first request arrives, not in the constructor.");
