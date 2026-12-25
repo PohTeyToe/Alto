@@ -117,7 +117,7 @@ export async function makePasskey(): Promise<ThisDevice> {
     .catch(() => null)) as PublicKeyCredential | null;
   // P-256 alone was asked for: its key ends in the raw point
   const spki = made && (made.response as AuthenticatorAttestationResponse).getPublicKey();
-  if (!spki || spki.byteLength <= RAW_P256) throw new Error("Nothing was set up. This device needs Face ID, Touch ID or a password of its own. Try again, or go on without.");
+  if (!spki || spki.byteLength <= RAW_P256) throw new Error("Nothing was set up. This device needs Face ID, Touch ID or a password of its own, and Safari needs iCloud Keychain. Try again, or go on without.");
   const passkey = { id: toBase64Url(new Uint8Array(made.rawId)), key: toBase64Url(new Uint8Array(spki.slice(-RAW_P256))) };
   await keepShellPasskey(user, passkey);
   return deviceWith(await publicKeyOf(await deviceKey()), passkey);
