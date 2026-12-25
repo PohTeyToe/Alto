@@ -764,6 +764,8 @@ export type DbatSessionStore = DbatStoreLike & {
 export declare function checkingSessions(store: DbatSessionStore, live: (sid: string) => Promise<boolean>): DbatStoreLike;
 export declare function openBroker(store: (sub: string) => DbatStoreLike, sub: string, sid: string, now?: number): Promise<string>;
 export declare function closeBroker(store: (sub: string) => DbatStoreLike, value: string): Promise<void>;
+/** Kit 54: a refresh cookie's value (`refresh` in a MintResult), read, or undefined for anything else. */
+export declare function parseRefreshCookie(v: string | undefined): { sub: string; family: string; secret: string } | undefined;
 export declare function mintFor(
   store: (sub: string) => DbatStoreLike,
   key: SigningKey,
