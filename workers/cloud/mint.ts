@@ -203,6 +203,8 @@ interface Held {
   /** The public half, raw, base64url. */
   publicRaw: string;
   created: number;
+  /** The key that takes over (key-rotate): it signs from when the DID document lists it, and this one until then. */
+  next?: Pick<Held, "sealed" | "publicRaw" | "created">;
 }
 
 /** How long a key-create challenge is good for. */
@@ -235,7 +237,7 @@ function heldDid(v: unknown): string {
 /**
  * key-add { did, key } (PKCS#8, base64url), key-carry { from, did } (the old DID's key, for the DID it moves to),
  * key-sign-move { did, to } (the old DID's move proof), key-challenge { did } then key-create { did, challenge, sig } (the challenge
- * signed by a key the DID lists now, base64url), key-remove { did }, key-share / key-unshare { did, member: "@handle" }. */
+ * signed by a key the DID lists now, base64url), key-rotate { did } (a new key beside the one held), key-remove { did }, key-share / key-unshare { did, member: "@handle" }. */
 async function heldCall(exports: any, user: string, op: string, i: Record<string, unknown>): Promise<unknown> {
   const did = heldDid(i.did);
   const held = exports.MintStore.getByName(heldName(did));
@@ -271,6 +273,8 @@ async function heldCall(exports: any, user: string, op: string, i: Record<string
     case "key-sign-move":
       // The old DID's proof for its move (identity.ts moveStatement), signed with the key Mint holds for it.
       return unwrap(held.heldSignMove(user, did, heldDid(i.to)));
+    case "key-rotate":
+      return unwrap(held.heldRotate(user, did));
     case "key-remove":
       return unwrap(held.heldRemove(user, did));
     case "key-share":
@@ -640,6 +644,37 @@ export class MintStore extends DurableObject<MintEnv> {
     });
   }
 
+  /**
+   * key-rotate: a new P-384 key beside the one Mint holds, for its owner. Nothing changes until the DID document lists
+   * it; from then on it signs (#heldKey). The old one stays: builds it signed run for as long as the document lists it.
+   * Asked again, it answers the same new key.
+   */
+  heldRotate(user: string, did: string): Promise<Answer<unknown>> {
+    return answer(async () => {
+      const said = ({ publicRaw }: { publicRaw: string }) => ({ did, key: toMultikey(storedPublicKey(fromBase64(publicRaw))) });
+      const begun = this.#owned(user, did).next;
+      if (begun) return said(begun);
+      const { pkcs8, raw } = await generateP384Key();
+      const sealed = await sealKey(await keysKey(aiKeysSecret(this.env)), heldSeal(did), toBase64Url(pkcs8));
+      // Read again: another call may have made one, or changed whose key it is, while this one awaited.
+      const h = this.#owned(user, did);
+      if (h.next) return said(h.next);
+      const next = { sealed, publicRaw: toBase64Url(raw), created: Date.now() };
+      this.ctx.storage.kv.put("held", { ...h, next } satisfies Held);
+      console.log(JSON.stringify({ src: "alto-cloud", event: "mint-key-rotated", did }));
+      return said(next);
+    });
+  }
+
+  /** The key that signs for `h` now: its next one once the DID document lists it, as read live, else the one it has. */
+  async #heldKey(h: Held): Promise<{ key: CryptoKey; raw: Uint8Array }> {
+    const listed = h.next && (await allowedKeys(parseDid(h.did)!, this.#didFetcher())).keys;
+    const { sealed, publicRaw } = h.next && listed?.includes(formatKey(storedPublicKey(fromBase64(h.next.publicRaw)))) ? h.next : h;
+    const raw = fromBase64(publicRaw);
+    const pkcs8 = fromBase64(await openKey(await keysKey(aiKeysSecret(this.env)), heldSeal(h.did), sealed));
+    return { key: await importMintPrivateKey(pkcs8, raw), raw };
+  }
+
   /** A new key Mint makes for `did`; `proved` when the caller proved control of the DID (else it replaces no one's). */
   async #create(user: string, did: string, proved: boolean): Promise<unknown> {
     const mine = this.ctx.storage.kv.get<Held>("held");
@@ -755,9 +790,7 @@ export class MintStore extends DurableObject<MintEnv> {
 
   async #heldSign(user: string, did: string, wbn: Uint8Array): Promise<Signed> {
     const h = this.#held(user, did);
-    const pkcs8 = fromBase64(await openKey(await keysKey(aiKeysSecret(this.env)), heldSeal(did), h.sealed));
-    const raw = fromBase64(h.publicRaw);
-    const key = await importMintPrivateKey(pkcs8, raw);
+    const { key, raw } = await this.#heldKey(h);
     const bundle = await signBundle(wbn, did, [webCryptoSigner(key, raw)]);
     // The checks Alto and the App Store run, against the DID document as it is now: only a build that would run goes back.
     let hash: string;
@@ -852,9 +885,7 @@ export class MintStore extends DurableObject<MintEnv> {
       if (app.signatures.length) throw new MintError("not-a-bundle", "Send the build unsigned: Mint signs it.");
       const named = bootManifestInfo(app.manifest).did;
       if (named !== did) throw new MintError("no-did", `The bundle's manifest names ${named ?? "no app"} (alto.did), not ${did}: Mint signs as the app its manifest names.`);
-      const pkcs8 = fromBase64(await openKey(await keysKey(aiKeysSecret(this.env)), heldSeal(did), h.sealed));
-      const raw = fromBase64(h.publicRaw);
-      const key = await importMintPrivateKey(pkcs8, raw);
+      const { key, raw } = await this.#heldKey(h);
       const [pair] = await signatures(app.buildHash, [webCryptoSigner(key, raw)]);
       let layout: ReturnType<typeof resignedLayout>;
       try {
@@ -902,9 +933,7 @@ export class MintStore extends DurableObject<MintEnv> {
         if (e instanceof SecretsError) throw new MintError("bad-secrets", e.message, e.status);
         throw e;
       }
-      const pkcs8 = fromBase64(await openKey(await keysKey(aiKeysSecret(this.env)), heldSeal(did), h.sealed));
-      const raw = fromBase64(h.publicRaw);
-      const key = await importMintPrivateKey(pkcs8, raw);
+      const { key } = await this.#heldKey(h);
       const sig = await signWithMintKey(key, new TextEncoder().encode(text));
       // The check the cloud and hosts run, against the DID document as it is now: only an upload they'd take goes back.
       if (!(await signedByDid(did, text, sig, this.#didFetcher()))) {

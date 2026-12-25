@@ -32,6 +32,8 @@
 //   mint key sign-move <old did> <new did>
 //                                      the old DID's proof for its move (scripts/did-move-proof.mjs signs one with a key file);
 //                                      for a did:key, the move op it moves by (identity.ts MoveOp)
+//   mint key rotate <did>               a new P-384 key beside the one Mint holds, the private half never leaving it: list
+//                                      it in the DID document beside the old one, and Mint signs with it from then on
 //   mint key remove <did>               Mint forgets it
 //   mint key share|unshare <did> <@handle>
 //                                      who else may sign with it (not manage it)
@@ -79,6 +81,8 @@ const USAGE = `usage:
                                          the DID document
   mint key carry <old did> <new did>    the old DID's key, for the DID it moves to
   mint key sign-move <old did> <new did> the old DID's move proof, signed with the key Mint holds
+  mint key rotate <did>                  a new key beside the one Mint holds: list it in the DID document, and
+                                         Mint signs with it from then on
   mint key remove <did>
   mint key share|unshare <did> <@handle> who else may sign with it
 add --json for the cloud's answer as it is`;
@@ -330,6 +334,13 @@ async function main() {
           say(`Mint made a key for ${did}: ${answer.key}`);
           say(`It signs once ${did}'s DID document lists it, in verificationMethod and assertionMethod:`);
           say(JSON.stringify({ id: `${did}#mint`, type: "Multikey", controller: did, publicKeyMultibase: answer.key }, null, 2));
+        });
+      }
+      if (sub === "rotate") {
+        const answer = await call("key-rotate", { did });
+        return out(answer, () => {
+          say(`Mint's new key for ${did}: ${answer.key}`);
+          say("Add it to the DID document, in verificationMethod and assertionMethod, beside the old one: Mint signs with it from then on.");
         });
       }
       if (sub === "carry") {
