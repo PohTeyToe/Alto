@@ -65,7 +65,6 @@ import { COMMAND_MAX, HOST_ID, WATCH_OWNER, WATCH_URL, deleteSession, errorKind,
 const SWITCHES = new Set(["readOnly", "off", "was", "refresh"]);
 
 const RANK: Record<Role, number> = { viewer: 1, editor: 2, owner: 3 };
-/** A message to a session's agent, at most (characters). */
 /** A command's name, made by the page that signed it. */
 const COMMAND_ID = /^[A-Za-z0-9_-]{10,64}$/;
 

@@ -65,7 +65,7 @@ import {
   type Switches,
   type Where,
 } from "../lib/agent-sessions";
-import { beginAgain, dropCommand, refusedOpens, sayHello, isOver, lookAtCommands, sendCommand, type Sent } from "../lib/agent-commands";
+import { ALTO_REFUSED, beginAgain, dropCommand, refusedOpens, sayHello, isOver, lookAtCommands, sendCommand, type Sent } from "../lib/agent-commands";
 import { sawOf } from "../lib/agent-said";
 import { deviceCode } from "../lib/device-key";
 import { pin } from "../lib/file-agents";
@@ -1160,7 +1160,7 @@ function Composer({ id }: { id: string }) {
 
 /** What became of a message, for the person. Alto passes the answer on, and could say so of one it kept. */
 const fateOf = ({ answer, error }: Sent): string =>
-  answer === undefined ? (error ? `Not sent yet, Alto tries again: ${error}` : "Sent") : answer.state === "received" ? "Alto says received" : answer.state === "waits" ? "Waits for one before it" : answer.why.code === "begin-again" ? "Not taken" : `Not taken: ${answer.why.text}`;
+  answer === undefined ? (error ? `Not sent yet, Alto tries again: ${error}` : "Sent") : answer.state === "received" ? "Alto says received" : answer.state === "waits" ? "Waits for one before it" : answer.why.code === "begin-again" ? "Alto says not taken" : `${answer.why.code === ALTO_REFUSED ? "Not taken" : "Alto says not taken"}: ${answer.why.text}`;
 /**
  * The files the person opened whose signed name the agent's computer didn't take: the agent can use them, and hears of
  * them without their name. Each with why, and a way to sign it anew.
@@ -1181,7 +1181,7 @@ function RefusedOpens({ on, host, files }: { on: { id: string; host: string }; h
     <div className={agentsError} role="alert">
       {refused.map((s) => (
         <p key={s.command} className="m-0">
-          {host.name} didn't take the name of {s.own.file.name}: {s.answer?.state === "refused" && s.answer.why.text}. The agent can use the file, but hears of it without its name.{" "}
+          Alto says {host.name} didn't take the name of {s.own.file.name}: {s.answer?.state === "refused" && s.answer.why.text}. The agent can use the file, but hears of it without its name.{" "}
           {s.answer?.state === "refused" && s.answer.why.code === "unlisted" && `First add this browser there: Transcript shows its code. `}
           <button
             type="button"

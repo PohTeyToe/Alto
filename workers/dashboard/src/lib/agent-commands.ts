@@ -98,7 +98,7 @@ export const sayHello = async (session: string, host: string): Promise<void> => 
 };
 
 /** Alto won't take it, however often it is sent: it never reaches the computer. */
-const ALTO_REFUSED = "alto-refused";
+export const ALTO_REFUSED = "alto-refused";
 /** Hands it to Alto; the one it couldn't, with why. It goes again with the next look, unless Alto won't ever take it. */
 const post = async (session: string, { error: _, ...sent }: Sent): Promise<Sent> => {
   const { command, own, data, signature } = sent;
@@ -117,14 +117,24 @@ const noted = async (at: string, now: readonly Sent[]) => {
 
 /** Refusals by which the computer took a command's number, or has its own way out (beginAgain). By any other the number is still missing there. */
 const NUMBER_TAKEN = ["late", "unheard", "number-used", "begin-again"];
+/** The computer takes no more in one. */
+const PASS_MAX = 50;
 const isGap = ({ answer, passed }: Sent) => answer?.state === "refused" && !passed && !NUMBER_TAKEN.includes(answer.why.code);
 /** Tells the computer to go on without the numbers it will never get, so that what comes after them doesn't wait. */
 const passGaps = async (at: string, session: string, host: string) => {
   const chain = await read(at);
-  const gaps = chain.sent.filter(isGap);
-  if (!gaps.length) return;
-  const passing = { ...chain, sent: chain.sent.map((s) => (isGap(s) ? { ...s, passed: true as const } : s)) };
-  await noted(at, [await post(session, await make(at, session, host, { event: "go on", missing: gaps.map((s) => s.n) }, passing, chain.n + 1, chain.last))]);
+  const missing: number[] = [];
+  const passed = new Set<Sent>();
+  for (const s of chain.sent.filter(isGap)) {
+    // one to go on that wasn't taken itself leaves its own numbers missing too
+    const its = [...(s.own.event === "go on" ? s.own.missing : []), s.n];
+    if (missing.length + its.length > PASS_MAX && missing.length) break;
+    missing.push(...its.slice(-PASS_MAX));
+    passed.add(s);
+  }
+  if (!missing.length) return;
+  const passing = { ...chain, sent: chain.sent.map((s) => (passed.has(s) ? { ...s, passed: true as const } : s)) };
+  await noted(at, [await post(session, await make(at, session, host, { event: "go on", missing: [...new Set(missing)] }, passing, chain.n + 1, chain.last))]);
 };
 
 /** Signs a command and sends it. It is kept first: one that couldn't be sent goes again with the next look. */
