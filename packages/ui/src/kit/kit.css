@@ -775,7 +775,7 @@ button.field:is(:hover, :focus-visible, [data-open]) {
   bottom: 8px;
   display: flex;
   flex-direction: column;
-  width: 296px;
+  width: var(--panel-width, 296px);
   border-radius: 16px;
   outline: none;
   background: var(--surface);
@@ -846,7 +846,7 @@ button.field:is(:hover, :focus-visible, [data-open]) {
   display: flex;
   flex-direction: column;
   gap: 32px;
-  width: 264px;
+  width: calc(var(--panel-width, 296px) - 32px);
 }
 .is-sheet > .panel-body {
   padding: 4px 16px 24px;

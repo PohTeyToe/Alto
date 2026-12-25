@@ -227,6 +227,13 @@ export async function startStub(app, { env = {}, platform: more = {}, files = {}
     name: "app-stub-doors",
     configureServer(s) {
       s.middlewares.use("/__alto/actors", served(filesCall));
+      // The listing a build writes where alto.mcpListing names (mcp-listing.mjs), for a page that reads its own: what
+      // this stub's MCP server lists now. Imported when asked for: that module imports this one.
+      if (typeof manifest.alto?.mcpListing === "string" && /^[\w.-]+$/.test(manifest.alto.mcpListing))
+        s.middlewares.use(
+          `/${manifest.alto.mcpListing}`,
+          served(async (req, res) => sendJson(res, 200, await (await import("./mcp-listing.mjs")).readMcpListing(`http://${req.headers.host}`, `apps/${app}`))),
+        );
       s.middlewares.use(
         "/__alto/actor",
         served(async (req, res) => {

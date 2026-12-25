@@ -6,35 +6,35 @@
   scrollbar-color: var(--line-2) transparent;
 }
 
-/* Glass: what floats over the page is see-through, with the page blurred under it. The kit's menus are so already
-   (its --glass); here they are lighter still, and the bar's pills, the panels, dialogs, popovers and notices are of the
-   same glass. A notice of a problem keeps its own red ground. */
-:root {
+/* The glass look, for a person who turns it on in Settings (main.tsx says so on the document): what floats over the page
+   is see-through, with the page blurred under it. The kit's menus are so already (its --glass); with the look on they
+   are lighter still, and the bar's pills, the panels, dialogs, popovers and notices are of the same glass. A notice of
+   a problem keeps its own red ground. */
+:root[data-glass] {
   --glass: color-mix(in srgb, var(--surface) 62%, transparent);
   --glass-blur: blur(24px) saturate(1.6);
 }
-.pill,
-.panel,
-.dialog,
-.confirm,
-.pop,
-.toast:not(.is-problem) {
+[data-glass] :is(.pill, .panel, .dialog, .confirm, .pop, .toast:not(.is-problem)) {
   background: var(--glass);
   -webkit-backdrop-filter: var(--glass-blur);
   backdrop-filter: var(--glass-blur);
 }
-.menu,
-.outline-names {
+[data-glass] :is(.menu, .outline-names) {
   -webkit-backdrop-filter: var(--glass-blur);
   backdrop-filter: var(--glass-blur);
 }
 
-/* One column on the ground, clear of the bar; what scrolls goes on under the bar's glass, and fades out only at the window's very edge. Under the last block there is room to press, and to keep the line being written off the window's edge. */
+/* One column on the ground, clear of the bar; what scrolls fades out under it. Under the last block there is room to press, and to keep the line being written off the window's edge. */
 .page {
   height: 100%;
   overflow-y: auto;
   padding: 80px 16px 40vh;
   cursor: text;
+  -webkit-mask-image: linear-gradient(transparent 16px, #000 60px);
+  mask-image: linear-gradient(transparent 16px, #000 60px);
+}
+/* With the glass look, what scrolls goes on under the bar, to show through it, and fades out only at the window's very edge. */
+[data-glass] .page {
   -webkit-mask-image: linear-gradient(transparent 0, #000 10px);
   mask-image: linear-gradient(transparent 0, #000 10px);
 }
@@ -82,21 +82,196 @@
   padding: 0;
 }
 
-/* The app's icon, in the window's lower left corner: the icon alone, with no ground or edge of its own. It moves over
-   for the panel of pages, and in a narrow window that panel's sheet covers it. */
-.app-mark {
-  position: absolute;
-  bottom: 12px;
-  left: 14px;
+/* The app's icon, a button of its own at the bar's start. */
+.app-btn {
+  justify-content: center;
+  width: 32px;
+  padding: 0;
+}
+.app-btn > img {
   width: 20px;
   height: 20px;
-  pointer-events: none;
-  transition: left 300ms var(--ease);
 }
-@media (min-width: 721px) {
-  .page[data-listing] ~ .app-mark {
-    left: 326px;
+/* The app's info, in its panel: the app at its head, then a part to each heading, with a hairline over it. A fact has
+   its name small over it; what the app may use, and what it offers agents, are rows of a name and a line about it. */
+.about {
+  display: grid;
+  gap: 20px;
+  container-type: inline-size;
+  user-select: text;
+  -webkit-user-select: text;
+}
+/* With the room a wide panel gives, a fact's name stands at its left, as Alto's App info has them. */
+@container (min-width: 380px) {
+  .about dl {
+    grid-template-columns: 112px minmax(0, 1fr);
+    gap: 8px 12px;
   }
+  .about dd {
+    margin: 0;
+  }
+  .about dt {
+    font-size: 13px;
+    line-height: 20px;
+  }
+}
+/* The inner edge of the app's info, to drag: a hairline shows under the pointer. */
+.panel-edge {
+  position: absolute;
+  top: 69px;
+  bottom: 24px;
+  left: calc(var(--left-width) + 4px);
+  z-index: 16;
+  width: 8px;
+  cursor: col-resize;
+  touch-action: none;
+}
+.panel-edge::after {
+  content: "";
+  position: absolute;
+  inset: 0 3px;
+  border-radius: 1px;
+  transition: background-color 120ms ease-out;
+}
+.panel-edge:is(:hover, :active)::after {
+  background: var(--ink-4);
+}
+.about p {
+  margin: 0;
+  color: var(--ink-2);
+}
+.about-head {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.about-head > img {
+  flex: none;
+  width: 48px;
+  height: 48px;
+}
+.about-head > div {
+  display: grid;
+  gap: 1px;
+  min-width: 0;
+}
+.about-head h3 {
+  margin: 0;
+  font: 500 16px/22px var(--font);
+}
+.about-head p {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--ink-3);
+  font-size: 12px;
+  line-height: 18px;
+}
+.about-head p > svg {
+  flex: none;
+  color: var(--blue);
+}
+.about > section {
+  padding-top: 16px;
+  border-top: 1px solid var(--line);
+}
+/* A part's name folds it: the whole line is the button, and its chevron turns down while the part is open, as the kit's
+   sidebar label does. */
+.about h4 {
+  margin: 0;
+  font: 500 13px/18px var(--font);
+}
+.about h4 > button {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  width: 100%;
+  padding: 0;
+  font: inherit;
+  color: inherit;
+}
+.about h4 > button > svg {
+  color: var(--ink-3);
+  transition: rotate 200ms cubic-bezier(0.4, 0, 0.2, 1);
+}
+.about h4 > [aria-expanded="true"] > svg {
+  rotate: 90deg;
+}
+.about-part {
+  display: grid;
+  gap: 10px;
+  padding-top: 10px;
+}
+/* The kit leaves room under a panel's last field for what opens from it. This one is read, and ends where its words do. */
+.panel-body:has(.about) {
+  padding-bottom: 16px;
+}
+.about dl {
+  display: grid;
+  gap: 2px;
+  margin: 0;
+}
+.about dt {
+  color: var(--ink-3);
+  font-size: 12px;
+  line-height: 16px;
+}
+.about dd {
+  margin: 0 0 8px;
+  overflow-wrap: anywhere;
+}
+.about dd:last-child {
+  margin-bottom: 0;
+}
+.about-yes {
+  color: var(--ink);
+}
+.about-code {
+  font: 400 12px/18px var(--mono);
+}
+.about-link {
+  color: var(--blue);
+  text-align: start;
+  overflow-wrap: anywhere;
+}
+.about-link:is(:hover, :focus-visible) {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.about ul {
+  display: grid;
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.about li {
+  display: grid;
+  gap: 2px;
+  justify-items: start;
+}
+.about li > small {
+  color: var(--ink-3);
+  font-size: 12px;
+  line-height: 17px;
+}
+.about li > code {
+  padding: 1px 6px;
+  border-radius: 6px;
+  background: var(--hover);
+  font: 400 12px/18px var(--mono);
+}
+/* The DID's document as it is at its address, in the letters of code, scrolling in its own box. */
+.about-json {
+  max-height: 180px;
+  margin: 0;
+  overflow: auto;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: var(--hover);
+  font: 400 11px/16px var(--mono);
+  white-space: pre;
+  scrollbar-width: thin;
 }
 
 /* The page waits behind its own shape, which fades into it (the kit's SkeletonReveal): both fill the window. */
@@ -529,8 +704,12 @@ button.page-icon:is(:hover, :focus-visible, [data-open]) {
   .page[data-panel] {
     padding-right: 312px;
   }
-  .page[data-listing] {
-    padding-left: 312px;
+  .page[data-left] {
+    padding-left: calc(var(--left-width, 296px) + 16px);
+  }
+  /* While the panel's edge is dragged the page keeps up with it, with no easing between. */
+  .page[data-sizing] {
+    transition: none;
   }
 }
 /* What they set: the size of the page's words, and how wide the column is. */

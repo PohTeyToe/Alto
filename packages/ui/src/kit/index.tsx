@@ -376,9 +376,10 @@ export function ChoiceField<T extends string>({ label, value, text, icon, option
 /**
  * A panel beside what it is about, or a sheet under it on a narrow page (`sheet`, else by the window's width; `top` is where
  * the sheet starts). Escape closes it. The page leaves it its room: it floats over what is there. `actions` go before Close.
- * `left`: at the window's left side, where it comes in from, so a page can have one open at each side.
+ * `left`: at the window's left side, where it comes in from, so a page can have one open at each side. `width`: how wide
+ * it is beside the page, for one that holds more than a column of fields (296 without); a sheet is as wide as its window.
  */
-export function Panel({ name, sheet, left, top = "40%", actions, onClose, children }: { name: string; sheet?: boolean; left?: boolean; top?: number | string; actions?: ReactNode; onClose: () => void; children: ReactNode }) {
+export function Panel({ name, sheet, left, width, top = "40%", actions, onClose, children }: { name: string; sheet?: boolean; left?: boolean; width?: number; top?: number | string; actions?: ReactNode; onClose: () => void; children: ReactNode }) {
   const narrow = useNarrow();
   const node = useRef<HTMLElement>(null);
   useLayoutEffect(() => {
@@ -395,7 +396,7 @@ export function Panel({ name, sheet, left, top = "40%", actions, onClose, childr
     onClose();
   }
   return (
-    <aside ref={node} className={cx("panel", (sheet ?? narrow) ? "is-sheet" : left && "is-left")} style={{ "--top": typeof top === "number" ? `${top}px` : top } as CSSProperties} tabIndex={-1} aria-label={name} onKeyDown={onKeyDown}>
+    <aside ref={node} className={cx("panel", (sheet ?? narrow) ? "is-sheet" : left && "is-left")} style={{ "--top": typeof top === "number" ? `${top}px` : top, ...(width && { "--panel-width": `${width}px` }) } as CSSProperties} tabIndex={-1} aria-label={name} onKeyDown={onKeyDown}>
       <header className="panel-head">
         <h2>{name}</h2>
         {actions}

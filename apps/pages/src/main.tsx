@@ -12,6 +12,7 @@ import {
   Add01Icon,
   ArrowMoveDownRightIcon,
   ArrowUp02Icon,
+  CheckmarkBadge01Icon,
   CheckListIcon,
   ClipboardIcon,
   Copy01Icon,
@@ -60,7 +61,7 @@ import { BACKGROUNDS, Bg } from "alto-ui/kit/bg";
 import { isDark, setDark, useDark } from "alto-ui/kit/theme";
 import { useCanWrite } from "alto-ui/live";
 import { useMarquee } from "alto-ui/marquee";
-import { useCallback, useEffect, useLayoutEffect, useReducer, useRef, useState, type CSSProperties, type FormEvent, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
+import { useCallback, useEffect, useId, useLayoutEffect, useReducer, useRef, useState, type CSSProperties, type FormEvent, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
 import { createRoot } from "react-dom/client";
 import { StatewireClient, useStatewire, type Statewire } from "statewire";
 import { apply, diff, MAX, readEdit, type Edit, type Kind } from "../backend/src/doc";
@@ -164,26 +165,35 @@ const COMMANDS: { name: string; rows: { label: string; keys?: string; type?: str
  * How this person likes a page shown, on this device. It is a view setting, so the page's own storage keeps it: a
  * browser that empties that brings back the usual look, and nothing of the page is lost.
  */
-type Prefs = { size: "small" | "default" | "large"; wide: boolean; spell: boolean };
+type Prefs = { size: "small" | "default" | "large"; wide: boolean; spell: boolean; glass: boolean };
 const SIZES = [
   { value: "small", label: "Small" },
   { value: "default", label: "Default" },
   { value: "large", label: "Large" },
 ] as const;
 const PREFS = "pages.prefs";
+function prefsKept(): Prefs {
+  let kept: Partial<Prefs> = {};
+  try {
+    kept = JSON.parse(localStorage.getItem(PREFS) ?? "{}") as Partial<Prefs>;
+  } catch {
+    // Nothing kept, or nothing that can be read: the usual look.
+  }
+  return { size: SIZES.find((s) => s.value === kept.size)?.value ?? "default", wide: kept.wide === true, spell: kept.spell !== false, glass: kept.glass === true };
+}
+/**
+ * The glass look, on or off: what floats over the page (its bar, panels, dialogs, menus) is see-through, with the page
+ * blurred under it (the styles' [data-glass]). It is said on the document, since a dialog is drawn outside the page; and
+ * as the app starts, so the skeleton has the look the page will.
+ */
+const glassy = (on: boolean) => document.documentElement.toggleAttribute("data-glass", on);
+glassy(prefsKept().glass);
 function usePrefs(): [Prefs, (change: Partial<Prefs>) => void] {
-  const [prefs, setPrefs] = useState<Prefs>(() => {
-    let kept: Partial<Prefs> = {};
-    try {
-      kept = JSON.parse(localStorage.getItem(PREFS) ?? "{}") as Partial<Prefs>;
-    } catch {
-      // Nothing kept, or nothing that can be read: the usual look.
-    }
-    return { size: SIZES.find((s) => s.value === kept.size)?.value ?? "default", wide: kept.wide === true, spell: kept.spell !== false };
-  });
+  const [prefs, setPrefs] = useState(prefsKept);
   const change = (to: Partial<Prefs>) => {
     const next = { ...prefs, ...to };
     setPrefs(next);
+    glassy(next.glass);
     try {
       localStorage.setItem(PREFS, JSON.stringify(next));
     } catch {
@@ -245,14 +255,22 @@ function measured(sheet: HTMLElement, adds: boolean): Shape {
  * Which panels are open beside the page, kept on this device as its other view settings are: after a refresh, and on
  * the next page opened, they are as they were left.
  */
-type Open = { listing: boolean; side?: "settings" | "people" };
+type Open = { left?: "pages" | "about"; side?: "settings" | "people"; wide?: number };
+/** How wide the app's info is beside the page, in what room the window has: it holds more than a column of fields. */
+const WIDE = 480;
+const wideIn = (width: number) => Math.round(Math.max(320, Math.min(width, 760, innerWidth - 376)));
 const OPEN = "pages.open";
 function openKept(): Open {
   try {
-    const kept = JSON.parse(localStorage.getItem(OPEN) ?? "{}") as Partial<Open>;
-    return { listing: kept.listing === true, side: kept.side === "settings" || kept.side === "people" ? kept.side : undefined };
+    // `listing`: how the pages' panel was kept before the left side held either of two.
+    const kept = JSON.parse(localStorage.getItem(OPEN) ?? "{}") as Partial<Open> & { listing?: boolean };
+    return {
+      left: kept.left === "pages" || kept.left === "about" ? kept.left : kept.listing === true ? "pages" : undefined,
+      side: kept.side === "settings" || kept.side === "people" ? kept.side : undefined,
+      wide: typeof kept.wide === "number" && Number.isFinite(kept.wide) ? kept.wide : undefined,
+    };
   } catch {
-    return { listing: false };
+    return {};
   }
 }
 
@@ -562,6 +580,280 @@ function TemplateLook({ template }: { template: Template }) {
   );
 }
 
+/**
+ * What the app says of itself, for its own info: read from its manifest, which a fork has its own of, from the listing
+ * of what it offers agents that its build writes (the manifest's alto.mcpListing), and from its DID's document, where
+ * that can be read. Nothing here is typed in.
+ */
+type AppInfo = {
+  name: string;
+  description: string;
+  version?: string;
+  did?: string;
+  extension?: string;
+  /** Who a did:web names: the domain, with the path under it. */
+  author?: string;
+  /** Where a did:web's document is. */
+  document?: string;
+  /** The document as it is there now; null when nothing is at its address; undefined when it couldn't be asked for from here. */
+  keys?: unknown | null;
+  apis: string[];
+  network: string[] | "public" | undefined;
+  backend: boolean;
+  agents: boolean;
+  update?: string;
+  tools: { name: string; description?: string }[];
+  events: { name: string; description?: string }[];
+  /** Alto is around the page (alto.ready() answered): it is what checks an app's keys. */
+  inAlto: boolean;
+};
+let appInfo: Promise<AppInfo> | undefined;
+const readAppInfo = () =>
+  (appInfo ??= (async () => {
+    type Manifest = { name?: string; description?: string; version?: string; alto?: { did?: string; build?: number; extension?: string; apis?: string[]; network?: string[] | "public"; actors?: object; mcp?: boolean; mcpListing?: string; update?: string } };
+    const m = (await (await fetch("/manifest.webmanifest")).json()) as Manifest;
+    const did = m.alto?.did;
+    // did:web:<host>:<a>:<b> is the document at https://<host>/<a>/<b>/did.json (at /.well-known/did.json with no path).
+    const web = did?.startsWith("did:web:") ? did.slice(8).split(":").map(decodeURIComponent) : undefined;
+    const document = web && `https://${web[0]}/${web.length > 1 ? web.slice(1).join("/") : ".well-known"}/did.json`;
+    const [listed, keys, inAlto] = await Promise.all([
+      // What it offers agents, where its listing can be read: an app with none lists nothing.
+      (m.alto?.mcpListing ? fetch(`/${m.alto.mcpListing}`).then((r) => r.json(), () => ({})) : {}) as Promise<Partial<Pick<AppInfo, "tools" | "events">>>,
+      document ? fetch(document).then((r) => (r.ok ? (r.json() as Promise<unknown>) : null), () => undefined) : undefined,
+      alto.ready().then(() => true, () => false),
+    ]);
+    return {
+      name: m.name ?? "",
+      description: m.description ?? "",
+      // A version of "0" is a build that was never released: it has none to show.
+      version: m.version && m.version !== "0" ? `${m.version}${m.alto?.build !== undefined ? ` (${m.alto.build})` : ""}` : undefined,
+      did,
+      extension: m.alto?.extension,
+      // As Alto says who an app is by (its publisher.ts): a domain alone is the author; Alto's own apps, at
+      // alto-os.com/apps/<name>, are by alto-os.com; any other path is one of many a host may give out, so it is said whole.
+      author: web && (web[0] === "alto-os.com" && web.length === 3 && web[1] === "apps" ? web[0] : web.join("/")),
+      document,
+      keys,
+      apis: m.alto?.apis ?? [],
+      network: m.alto?.network,
+      backend: !!m.alto?.actors,
+      agents: !!m.alto?.mcp,
+      update: m.alto?.update,
+      tools: listed.tools ?? [],
+      events: listed.events ?? [],
+      inAlto,
+    };
+  })());
+/** The first sentence of what a tool or an event says of itself: the rest is for the agent that calls it. */
+const lead = (text = "") => /^.*?[.:](?=\s|$)/.exec(text)?.[0].replace(/:$/, ".") ?? text;
+/** What each of Alto's APIs an app may name (its manifest's alto.apis) lets it do, in a line; one not here is said by its name. */
+const APIS: Record<string, [string, string]> = {
+  files: ["Your files of this app", "It lists, opens and makes its own files, through Alto. It never sees another app's."],
+  ai: ["A language model", "It asks one on your own key, through Alto."],
+  microphone: ["The microphone", "Alto asks you before it is ever used."],
+  camera: ["The camera", "Alto asks you before it is ever used."],
+  install: ["Installing apps", "Alto asks you before anything is installed."],
+};
+
+const SHUT = "pages.about";
+/** A part of the app's info under its name, which folds it shut and open again, as a section of the kit's sidebar does. */
+function Part({ name, shut, flip, children }: { name: string; shut: string[]; flip: (name: string) => void; children: ReactNode }) {
+  const id = useId();
+  const open = !shut.includes(name);
+  return (
+    <section>
+      <h4>
+        <button type="button" aria-expanded={open} aria-controls={id} onClick={() => flip(name)}>
+          {name}
+          <Icon name="chevron-right" size={14} />
+        </button>
+      </h4>
+      <Fold id={id} open={open}>
+        <div className="about-part">{children}</div>
+      </Fold>
+    </section>
+  );
+}
+
+/**
+ * The app's own info, in the panel its icon opens, after Alto's App info: the app and who it is by at its head, then
+ * what it is, who answers for it and whether Alto checked that, what it may use, where its updates come from, its DID's
+ * document, and what it offers agents.
+ */
+function About({ onCommands, say }: { onCommands: () => void; say: (text: string, problem?: boolean) => void }) {
+  const [info, setInfo] = useState<AppInfo>();
+  useEffect(() => void readAppInfo().then(setInfo, () => {}), []);
+  // The parts the person folded shut, by name: kept, so the panel comes back as they left it.
+  const [shut, setShut] = useState<string[]>(() => {
+    try {
+      const kept: unknown = JSON.parse(localStorage.getItem(SHUT) ?? "[]");
+      return Array.isArray(kept) ? kept.filter((name) => typeof name === "string") : [];
+    } catch {
+      return [];
+    }
+  });
+  const flip = (name: string) => {
+    const next = shut.includes(name) ? shut.filter((n) => n !== name) : [...shut, name];
+    setShut(next);
+    try {
+      localStorage.setItem(SHUT, JSON.stringify(next));
+    } catch {
+      // They are as they are until the page closes.
+    }
+  };
+  const open = (href: string) => void alto.openExternal(href).catch((e: unknown) => say(errorText(e), true));
+  // Verified is Alto's word: it opens a did:web app only when the build is signed by a key that DID's document lists.
+  const dev = !!info?.did && !info.did.startsWith("did:web:");
+  const verified = !!info && info.inAlto && !dev && !!info.author;
+  return (
+    <SkeletonReveal
+      loading={!info}
+      skeleton={
+        <div className="about">
+          <div className="about-head">
+            <Skeleton width={48} height={48} radius={12} />
+            <div>
+              <Skeleton width={96} height={16} />
+              <Skeleton width={140} />
+            </div>
+          </div>
+          <Skeleton width="100%" />
+          <Skeleton width="86%" />
+          <Skeleton width="64%" />
+        </div>
+      }
+    >
+      {info && (
+        <div className="about">
+          <div className="about-head">
+            <img src="/icon.svg" alt="" />
+            <div>
+              <h3>{info.name}</h3>
+              <p>
+                {info.author ? `By ${info.author}` : "A development build"}
+                {verified && <Icon name={CheckmarkBadge01Icon} size={14} />}
+              </p>
+            </div>
+          </div>
+
+          <Part name="Information" shut={shut} flip={flip}>
+            <p>{info.description}</p>
+            <dl>
+              <dt>Version</dt>
+              <dd>{info.version ?? "Not released yet"}</dd>
+              <dt>Files</dt>
+              <dd>One page a file{info.extension ? `, ending in .${info.extension}` : ""}</dd>
+              <dt>Keyboard</dt>
+              <dd>
+                <button type="button" className="about-link" onClick={onCommands}>
+                  Every command and shortcut
+                </button>
+              </dd>
+            </dl>
+          </Part>
+
+          <Part name="Author" shut={shut} flip={flip}>
+            <dl>
+              <dt>By</dt>
+              <dd>{info.author ?? "Nobody named: this build is signed with a key made on this device."}</dd>
+              <dt>Verified</dt>
+              <dd className={verified ? "about-yes" : undefined}>
+                {verified
+                  ? `Yes. Alto checked that this build is signed by a key ${info.author} lists.`
+                  : dev
+                    ? "No. A development build is signed with a key on this device, which no author answers for."
+                    : "Not checked here. Alto checks an app's keys as it installs it, and this page runs outside Alto."}
+              </dd>
+            </dl>
+          </Part>
+
+          <Part name="Permissions" shut={shut} flip={flip}>
+            <ul>
+              {info.apis.map((api) => (
+                <li key={api}>
+                  <span>{APIS[api]?.[0] ?? api}</span>
+                  <small>{APIS[api]?.[1] ?? "Declared in the app's manifest."}</small>
+                </li>
+              ))}
+              {info.backend && (
+                <li>
+                  <span>A backend for each file</span>
+                  <small>It runs on the host that keeps the file, and holds only that file.</small>
+                </li>
+              )}
+              {info.agents && (
+                <li>
+                  <span>Agents you let in</span>
+                  <small>They read and change a file through the tools below, with your role in it.</small>
+                </li>
+              )}
+              <li>
+                <span>{info.network === "public" ? "The whole web" : info.network?.length ? `The web, at ${info.network.join(", ")}` : "No network"}</span>
+                <small>{info.network === "public" || info.network?.length ? "Its page may reach there." : "Its page reaches nothing outside Alto."}</small>
+              </li>
+            </ul>
+          </Part>
+
+          <Part name="Updates" shut={shut} flip={flip}>
+            {info.update ? (
+              <dl>
+                <dt>This build</dt>
+                <dd>{info.version ?? "Not released yet"}</dd>
+                <dt>Feed</dt>
+                <dd>
+                  <button type="button" className="about-link" onClick={() => open(info.update!)}>
+                    {info.update.replace(/^https:\/\//, "")}
+                  </button>
+                </dd>
+                <dt>Installed by</dt>
+                <dd>Alto, which checks the feed and each build's signature.</dd>
+              </dl>
+            ) : (
+              <p>This build names no feed: it is updated by hand.</p>
+            )}
+          </Part>
+
+          <Part name="Identity" shut={shut} flip={flip}>
+            <dl>
+              <dt>DID</dt>
+              <dd className="about-code">{info.did ?? "None"}</dd>
+              {info.document && (
+                <>
+                  <dt>did.json</dt>
+                  <dd>
+                    <button type="button" className="about-link" onClick={() => open(info.document!)}>
+                      {info.document.replace(/^https:\/\//, "")}
+                    </button>
+                  </dd>
+                </>
+              )}
+            </dl>
+            {info.document &&
+              (info.keys ? (
+                <pre className="about-json">{JSON.stringify(info.keys, null, 2)}</pre>
+              ) : (
+                <p>{info.keys === null ? "Nothing is at that address yet: the app has not been published." : "It can't be read from inside the app. Alto reads it when it installs or updates the app."}</p>
+              ))}
+          </Part>
+
+          {info.tools.length + info.events.length > 0 && (
+            <Part name="For agents" shut={shut} flip={flip}>
+              <ul>
+                {[...info.tools, ...info.events].map((t) => (
+                  <li key={t.name}>
+                    <code>{t.name}</code>
+                    <small>{lead(t.description)}</small>
+                  </li>
+                ))}
+              </ul>
+            </Part>
+          )}
+        </div>
+      )}
+    </SkeletonReveal>
+  );
+}
+
 /** Someone who has the page open now: their name and picture where Alto gives them, their color among the others, and whether they are this page's own person. */
 type Person = { id: string; name?: string; image?: string; color: string; write: boolean; me: boolean };
 
@@ -643,23 +935,31 @@ function Sheet({ file, state, canEdit, people, send, say, onDuplicate, onDelete,
   /** The panel at the page's right: its settings, or who is here. One at a time. */
   const [side, setSide] = useState(() => openKept().side);
   /**
-   * The person's pages, in a panel of its own at the left, so it can stay open beside the other. In a narrow window a
-   * panel is a sheet over the page's foot, and there is room for one: opening either puts the other away.
+   * The panel at the page's left, one at a time: the person's pages, or the app's own info. It can stay open beside the
+   * one at the right. In a narrow window a panel is a sheet over the page's foot, and there is room for one: opening
+   * either side puts the other away.
    */
-  const [listing, setListing] = useState(() => openKept().listing);
+  const [left, setLeft] = useState(() => openKept().left);
+  const listing = left === "pages";
+  /** How wide the app's info is: as the person dragged its edge, else WIDE. `sizing`: its edge is being dragged now. */
+  const [wide, setWide] = useState(() => wideIn(openKept().wide ?? WIDE));
+  const [sizing, setSizing] = useState(false);
   const tight = useNarrow();
   useEffect(() => {
     try {
-      localStorage.setItem(OPEN, JSON.stringify({ listing, side } satisfies Open));
+      localStorage.setItem(OPEN, JSON.stringify({ left, side, wide } satisfies Open));
     } catch {
       // They are as they are until the page closes.
     }
-  }, [listing, side]);
-  // Two that were open in a wide window come back in a narrow one, where there is room for one sheet: the pages stay.
+  }, [left, side, wide]);
+  // Two that were open in a wide window come back in a narrow one, where there is room for one sheet: the left one stays.
   useEffect(() => {
-    if (tight && listing && side) setSide(undefined);
-  }, [tight, listing, side]);
-  const show = (to: typeof side) => (setSide(to), tight && to && setListing(false));
+    if (tight && left && side) setSide(undefined);
+  }, [tight, left, side]);
+  const show = (to: typeof side) => (setSide(to), tight && to && setLeft(undefined));
+  const showLeft = (to: typeof left) => (setLeft(to), tight && to && setSide(undefined));
+  /** The room the left panel takes beside the page: the kit's own width for the pages, the dragged one for the app's info. */
+  const leftWidth = { "--left-width": `${left === "about" ? wide : 296}px` } as CSSProperties;
   const settings = side === "settings";
   const [commands, setCommands] = useState(false);
   /** The question before the page's blocks go. */
@@ -934,7 +1234,9 @@ function Sheet({ file, state, canEdit, people, send, say, onDuplicate, onDelete,
         data-size={prefs.size === "default" ? undefined : prefs.size}
         data-wide={prefs.wide || undefined}
         data-panel={!!side || undefined}
-        data-listing={listing || undefined}
+        data-left={left}
+        data-sizing={sizing || undefined}
+        style={leftWidth}
         onPointerMove={hover}
         onPointerLeave={(e) => !gripOpen && !drop && !(e.relatedTarget instanceof Element && e.relatedTarget.closest(".grip")) && setGrip(undefined)}
         onScroll={() => {
@@ -1080,13 +1382,17 @@ function Sheet({ file, state, canEdit, people, send, say, onDuplicate, onDelete,
           onGo={goTo}
         />
       )}
-      {/* The app's own mark, in the window's lower left corner: only to look at. It steps aside for the panel of pages. */}
-      <img className="app-mark" src="/icon.svg" alt="" aria-hidden />
       <header className="bar">
         <div className="bar-side">
+          {/* The app's own mark, first in the bar: a press shows what the app is, in the panel at the left. */}
+          <Tip label={`About ${name}`}>
+            <button type="button" className="pill app-btn" aria-label={`About ${name}`} aria-pressed={left === "about"} onClick={() => showLeft(left === "about" ? undefined : "about")}>
+              <img src="/icon.svg" alt="" />
+            </button>
+          </Tip>
           {/* The panel of the person's pages, at the left. Its icon says what a press does, and it is tinted while the panel is open, as a button that is on. */}
           <div className="pill">
-            <IconButton swap icon={listing ? PanelLeftCloseIcon : PanelLeftOpenIcon} label={listing ? `Hide ${name}` : `Show ${name}`} on={listing} onClick={() => (setListing(!listing), tight && !listing && setSide(undefined))} />
+            <IconButton swap icon={listing ? PanelLeftCloseIcon : PanelLeftOpenIcon} label={listing ? `Hide ${name}` : `Show ${name}`} on={listing} onClick={() => showLeft(listing ? undefined : "pages")} />
           </div>
           <Menu
             label="Page"
@@ -1358,7 +1664,7 @@ function Sheet({ file, state, canEdit, people, send, say, onDuplicate, onDelete,
         )}
       </Float>
       {/* The person's pages as a tree, in the panel beside the page, with the ways to add one in its head. */}
-      {listing && (
+      {left === "pages" && (
         <Panel
           name={name}
           left
@@ -1369,7 +1675,7 @@ function Sheet({ file, state, canEdit, people, send, say, onDuplicate, onDelete,
               <IconButton icon={Add01Icon} label="New page" onClick={() => void alto.newLiveFile().catch((e: unknown) => say(errorText(e), true))} />
             </>
           }
-          onClose={() => setListing(false)}
+          onClose={() => setLeft(undefined)}
         >
           <section className="panel-part">
             <PageList here={file} onMake={onMake} onChange={onChange} say={say} />
@@ -1398,8 +1704,12 @@ function Sheet({ file, state, canEdit, people, send, say, onDuplicate, onDelete,
           </section>
           <section className="panel-part">
             <div className="panel-name">
-              <h3>Alto</h3>
+              <h3>Look</h3>
             </div>
+            <label className="panel-switch">
+              Glass
+              <Switch label="Glass" on={prefs.glass} onChange={(glass) => setPrefs({ glass })} />
+            </label>
             <label className="panel-switch">
               Dark theme
               <Switch label="Dark theme" on={dark} onChange={setDark} />
@@ -1431,6 +1741,28 @@ function Sheet({ file, state, canEdit, people, send, say, onDuplicate, onDelete,
           ))}
         </div>
       </Dialog>
+      {/* The app's own info, in the panel at the left, where the pages are: one of the two at a time. It is wider than
+          a panel of fields, and its inner edge is dragged to make it wider or narrower. */}
+      {left === "about" && (
+        <>
+          <Panel name="App info" left width={wide} top="auto" onClose={() => setLeft(undefined)}>
+            <About onCommands={() => setCommands(true)} say={say} />
+          </Panel>
+          {!tight && (
+            <div
+              className="panel-edge"
+              role="separator"
+              aria-orientation="vertical"
+              aria-label="Width of App info"
+              style={leftWidth}
+              onPointerDown={(e) => (e.currentTarget.setPointerCapture(e.pointerId), setSizing(true))}
+              onPointerMove={(e) => sizing && setWide(wideIn(e.clientX - 8))}
+              onPointerUp={() => setSizing(false)}
+              onPointerCancel={() => setSizing(false)}
+            />
+          )}
+        </>
+      )}
       {side === "people" && (
         <Panel name="Here now" top="auto" onClose={() => setSide(undefined)}>
           <section className="panel-part">
