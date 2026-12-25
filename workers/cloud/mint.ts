@@ -714,19 +714,24 @@ export class MintStore extends DurableObject<MintEnv> {
   }
 
   /**
-   * The app's key now: the newest one held that its DID document lists, as read live. With none listed, or a document that
-   * can't be read, the one it had before any rotation under way: what is signed is checked against the document anyway.
+   * The app's key now: the newest one held that its DID document lists, as read live. With none listed, the one it had
+   * before any rotation under way: what is signed is checked against the document anyway. Throws when the document
+   * can't be read: then nobody knows which key is the app's. `listed`: throws with none listed too, for what no
+   * document is checked against afterwards (a move).
    */
-  async #current(h: Held): Promise<HeldKey> {
+  async #current(h: Held, listed = false): Promise<HeldKey> {
     const keys = keysOf(h);
     if (keys.length === 1) return keys[0]!;
-    const { keys: listed } = await allowedKeys(parseDid(h.did)!, this.#didFetcher());
-    return keys.find((k) => listed.includes(formOf(k))) ?? keys[h.next ? 1 : 0]!;
+    const { keys: now, reached } = await allowedKeys(parseDid(h.did)!, this.#didFetcher());
+    if (!reached) throw new MintError("unread", `Mint couldn't read ${h.did}'s DID document, so it can't tell which of the app's keys is in use. Try again.`, 503);
+    const current = keys.find((k) => now.includes(formOf(k)));
+    if (!current && listed) throw new MintError("not-listed", `${h.did}'s DID document lists none of the keys Mint holds for it now.`, 403);
+    return current ?? keys[h.next ? 1 : 0]!;
   }
 
   /** #current, opened, for signing. */
-  async #heldKey(h: Held): Promise<{ key: CryptoKey; raw: Uint8Array }> {
-    const { sealed, publicRaw } = await this.#current(h);
+  async #heldKey(h: Held, listed = false): Promise<{ key: CryptoKey; raw: Uint8Array }> {
+    const { sealed, publicRaw } = await this.#current(h, listed);
     const raw = fromBase64(publicRaw);
     const pkcs8 = fromBase64(await openKey(await keysKey(aiKeysSecret(this.env)), heldSeal(h.did), sealed));
     return { key: await importMintPrivateKey(pkcs8, raw), raw };
@@ -735,7 +740,7 @@ export class MintStore extends DurableObject<MintEnv> {
   /** A new key Mint makes for `did`; `proved` when the caller proved control of the DID (else it replaces no one's). */
   async #create(user: string, did: string, proved: boolean): Promise<unknown> {
     const mine = this.ctx.storage.kv.get<Held>("held");
-    if (mine?.owner === user) throw new MintError("has-key", `You hold a key for ${did} here already (${toMultikey(storedPublicKey(fromBase64(mine.publicRaw)))}). Remove it first for a new one.`, 409);
+    if (mine?.owner === user) throw new MintError("has-key", `You hold a key for ${did} here already (${toMultikey(storedPublicKey(fromBase64((await this.#current(mine)).publicRaw)))}). Remove it first for a new one.`, 409);
     const { pkcs8, raw } = await generateP384Key();
     const out = (await this.#hold(user, did, pkcs8, raw, "created", proved)) as { key: string; replaced?: true };
     return { did, key: out.key, created: true, ...(out.replaced ? { replaced: true } : {}) };
@@ -793,7 +798,7 @@ export class MintStore extends DurableObject<MintEnv> {
   heldCarry(user: string, did: string, to: string): Promise<Answer<{ key: string }>> {
     return answer(async () => {
       const h = await this.#movingTo(user, did, to);
-      const pkcs8 = await openKey(await keysKey(aiKeysSecret(this.env)), heldSeal(did), (await this.#current(h)).sealed);
+      const pkcs8 = await openKey(await keysKey(aiKeysSecret(this.env)), heldSeal(did), (await this.#current(h, true)).sealed);
       console.log(JSON.stringify({ src: "alto-cloud", event: "mint-key-carried", did, to }));
       return { key: pkcs8 };
     });
@@ -806,7 +811,7 @@ export class MintStore extends DurableObject<MintEnv> {
   heldSignMove(user: string, did: string, to: string): Promise<Answer<{ did: string; to: string; proof: string; op?: MoveOp }>> {
     return answer(async () => {
       const h = await this.#movingTo(user, did, to);
-      const { key } = await this.#heldKey(h);
+      const { key } = await this.#heldKey(h, true);
       const sig = await signWithMintKey(key, moveStatement(did, to));
       const op = parseDid(did)?.method === "key" ? await signMoveOp(did, to, (data) => signWithMintKey(key, data)) : undefined;
       console.log(JSON.stringify({ src: "alto-cloud", event: "mint-move-signed", did, to }));
