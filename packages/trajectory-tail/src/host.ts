@@ -4,7 +4,7 @@
 // 127.0.0.1 only and answers only requests that name it as 127.0.0.1 or localhost, from no page but its own.
 //
 //   State (the main document)
-//     { info,                                  what heads the page: the trajectory's title, agent, end, steps, tokens, cost
+//     { info,                                  what heads the page: the trajectory's title, agent and end
 //       tree,                                  the trajectory's node (its model, status, totals), its children the steps
 //                                              after the sealed chunks (the tail), each a step node, kept as they change
 //       chunks: [{ key, from, to, digest }],   its sealed steps: 64 at a time, each a keyed document
@@ -53,17 +53,13 @@ const UNSETTLED_SEAL = 448;
 const PUBLISH_MS = 50;
 
 export type ChunkRef = { key: [string, string]; from: number; to: number; digest: string };
-/** What heads the page, from the trajectory's own header and final metrics. */
+/** What heads the page beside the tree's status and totals, from the trajectory's own header. */
 export interface Info {
   title?: string;
   /** The agent that wrote it (claude-code, antigravity-cli, codex). */
   agent?: string;
   /** Its last step's time, which tells a stopped "running" one apart. */
   end?: string;
-  steps?: number;
-  input?: number;
-  output?: number;
-  cost?: number;
 }
 export interface State {
   info: Info | null;
@@ -220,15 +216,10 @@ function publisher(trace: Trace, state: State, host: StatewireHost.StateHost, bl
     sent = tree;
 
     const t = entry.trajectory;
-    const fm = t.final_metrics;
     const info: Info = {
       ...(t.title !== undefined && { title: t.title }),
       ...(t.agent?.name !== undefined && { agent: t.agent.name }),
       ...(t.end_time !== undefined && { end: t.end_time }),
-      ...(fm?.total_steps !== undefined && { steps: fm.total_steps }),
-      ...(fm?.total_input_tokens !== undefined && { input: fm.total_input_tokens }),
-      ...(fm?.total_output_tokens !== undefined && { output: fm.total_output_tokens }),
-      ...(fm?.total_cost_usd !== undefined && { cost: fm.total_cost_usd }),
     };
     if (JSON.stringify(state.info) !== JSON.stringify(info)) state.info = info;
   };

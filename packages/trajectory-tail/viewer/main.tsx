@@ -89,6 +89,8 @@ function App() {
   if (tree && loaded) last.current = tree;
   const view = tree && loaded ? tree : last.current;
   const info = state?.info;
+  // The same totals the transcript ends with.
+  const totals = view?.totals;
   // The agent that wrote the trace (claude-code, antigravity-cli, codex), for the fallback reports. The transcript keeps
   // onFallback current itself, so this closure is passed straight through.
   const harness = info?.agent ?? "unknown";
@@ -159,7 +161,7 @@ function App() {
       <header className="border-border flex flex-wrap items-center gap-x-4 gap-y-1 border-b px-4 py-2 text-sm">
         <span className="min-w-0 max-w-full truncate font-medium">{info?.title ?? view?.id ?? "trajectory-tail"}</span>
         <span className={cn("text-muted-foreground", status === "running" && "text-emerald-600 dark:text-emerald-400")}>{status ?? "…"}</span>
-        <span className="text-muted-foreground">{`${info?.steps ?? 0} steps · ${tokens(info?.input)} in · ${tokens(info?.output)} out${info?.cost !== undefined ? ` · $${info.cost.toFixed(2)}` : ""}`}</span>
+        <span className="text-muted-foreground">{`${totals?.steps ?? 0} steps · ${tokens(totals?.inputTokens)} in · ${tokens(totals?.outputTokens)} out${totals?.costUsd !== undefined ? ` · $${totals.costUsd.toFixed(2)}` : ""}`}</span>
         <span className="text-muted-foreground ms-auto">{connected && tree && loaded ? `live · ${((state?.ingest.bytes ?? 0) / 1e6).toFixed(1)} MB read` : view ? "reconnecting…" : client.connection.status}</span>
       </header>
       <div ref={frame} className="relative flex min-h-0 flex-1 flex-col">

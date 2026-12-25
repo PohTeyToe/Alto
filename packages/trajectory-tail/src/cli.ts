@@ -12,7 +12,7 @@
 //       locked or written; nothing of them leaves this machine or is kept on disk.
 //       With --port 0, the OS picks a port once and the viewer keeps that URL across sessions.
 //       The viewer shows the session's own log. --subagents, here and in serve, reads its subagents' too: a running
-//       task's words then show on the parent's calls, and the totals at the transcript's end count their steps and tokens.
+//       task's words then show on the parent's calls, and the totals count their steps and tokens.
 //   trajectory-tail serve [--port 4417] [--warm <name>=<project folder | session JSON>]… [--subagents]
 //       Many sessions on one port, for this machine's server to pass on (serve.ts): /<name>/ for each warm trace
 //       (`--warm nom=~/Library/Application\ Support/nomOS\ Server/nom-session.json`: nom's session as nomOS Server
