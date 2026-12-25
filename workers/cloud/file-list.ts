@@ -3,7 +3,7 @@
 // comes in parts (?parts): a line for the person's folders, their agent sessions in Trash (which are no app's) and the
 // apps to wait for, then one for each app, as it is in.
 import { errorKind, twice } from "./agentbase";
-import { allDids, appStore, keptDid, latestOf } from "./did-alias";
+import { allDids, appStore, keptDid } from "./did-alias";
 import type { AppStore } from "./app-store";
 import type { Deployed } from "./deploy";
 import { ROOT, type DriveFile } from "./drive";
@@ -67,7 +67,7 @@ export async function listFiles(exports: any, user: string, accountHandle: strin
     const [liveWorkers, trashed, latest]: [ReturnType<AppStore["liveWorkersOf"]>, ReturnType<AppStore["trashOf"]>, Deployed | null] = await Promise.all([
       store.liveWorkersOf(user),
       store.trashOf(user),
-      latestOf(exports, did),
+      store.latest(),
     ]);
     if (!latest) return { files: [], trash: [] };
     // The app's newest build here, for a device without it.

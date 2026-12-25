@@ -743,28 +743,6 @@ export async function verifyMoveOp(raw: unknown): Promise<MoveOp | undefined> {
   return (await verifySignature(taker, fromBase64(ack!), ackBytes(checked))) ? { ...checked, ack: ack! } : undefined;
 }
 
-/** The new key's word, `at` (ms), that it is there to take the move `op` (workers/cloud/own-moves.ts): an app is never left on a key nobody holds. */
-export interface MoveConfirm {
-  at: number;
-  sig: string;
-}
-
-const confirmBytes = (op: MoveOp, at: number): Uint8Array => new TextEncoder().encode(jcs({ did: op.did, to: op.to, sig: op.sig, confirmed: at }));
-
-/** Signs it, as of now, with a sign by the key of `op.to`. */
-export async function signMoveConfirm(op: MoveOp, sign: Sign): Promise<MoveConfirm> {
-  const at = Date.now();
-  return { at, sig: toBase64Url(await sign(confirmBytes(op, at))) };
-}
-
-/** Whether `raw` is the new key's confirmation of `op`, made within `ms` of `now`. */
-export async function verifyMoveConfirm(op: MoveOp, raw: unknown, now: number, ms: number): Promise<boolean> {
-  const { at, sig } = (raw ?? {}) as Partial<MoveConfirm>;
-  const to = op.to === null ? undefined : parseDid(op.to);
-  if (to?.method !== "key" || !Number.isSafeInteger(at) || Math.abs(now - at!) > ms || typeof sig !== "string" || !PROOF_RE.test(sig)) return false;
-  return verifySignature(to.key, fromBase64(sig), confirmBytes(op, at!));
-}
-
 /**
  * Whether the old publisher signed `from`'s move to `to`: `proof` over moveStatement by one of `keys` (a did:web's
  * AltoMovedTo), or `op`, a did:key's MoveOp naming this move. What a device or host checks before it follows a move.

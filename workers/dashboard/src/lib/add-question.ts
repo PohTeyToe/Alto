@@ -6,7 +6,6 @@
 import { appNamed, committedMoves, movedApp } from "./did-moves";
 import { fetchBundle, installBundle, listApps, verifySigned, type AppSummary, type InstalledApp } from "./apps";
 import { mine } from "./brought";
-import { KEY_MOVES_ON } from "./key-moves-on";
 import { readBundleMeta } from "./bundle-meta";
 import { addedByPerson } from "./first-open";
 import { installFrom, readHosted, servedFrom } from "./hosted";
@@ -15,7 +14,6 @@ import { FOR_EVERYONE } from "./public-apps";
 import { authorLine, publisherLabel, type PublisherOf } from "./publisher";
 import { promptQueue } from "./prompt-queue";
 import { looksLike, shownName } from "./shown-name";
-import { parseDid } from "./swbn/identity";
 import { isSigned } from "./swbn/integrity";
 import { declares, type AskedApi, type ManifestInfo } from "./swbn/manifest";
 import { hostsText } from "./swbn/network";
@@ -69,11 +67,7 @@ const isNewer = (found: Pick<Found, "did" | "manifest">, here: AppSummary) => he
 /** The app here that `found` is of, under any address it has, had or gets, and what the bundle is to it. One only opened (brought.ts) isn't the person's yet. */
 export async function haveOf(found: Pick<Found, "did" | "manifest">): Promise<{ here?: AppSummary; have?: AddPrompt["have"] }> {
   // The committed moves are read first, whether the app is here or not: read only for one that isn't, they would tell an asking app.
-  const moves = await committedMoves().catch((error: unknown) => {
-    // An app made on a device may be here under its DID from before: added again, its copy here would never follow.
-    if (KEY_MOVES_ON && parseDid(found.did)?.method === "key") throw error;
-    return new Map();
-  });
+  const moves = await committedMoves().catch(() => new Map());
   const here = (await movedApp(found.did, moves)).app;
   if (!here || here.brought) return { here };
   return { here, have: isNewer(found, here) ? { kind: "update", from: releaseLabel(here), to: releaseLabel(found.manifest) } : { kind: "same" } };

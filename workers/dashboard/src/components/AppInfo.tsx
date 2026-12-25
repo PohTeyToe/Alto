@@ -31,7 +31,6 @@ import { classesOf } from "../lib/picker";
 import { mayListFiles } from "../lib/public-apps";
 import { appManifest, builtListing } from "../lib/hosted";
 import { runsOn } from "../lib/origins";
-import { StopMove } from "./KeyMoves";
 import { holdsBack as deviceHold, onOldKey, type Hold } from "../lib/device-moves";
 import { appsElsewhere, holdsBack, moveStatus, type DidMove } from "../lib/did-moves";
 import { releaseLabel } from "../lib/swbn/release";
@@ -476,7 +475,6 @@ const CANCELLED_SHOWN_MS = 7 * 24 * 60 * 60 * 1000;
 function AppMove({ app }: { app: AppSummary }) {
   const [move, setMove] = useState<DidMove>();
   const [held, setHeld] = useState<string>();
-  const [stopping, setStopping] = useState(false);
   useEffect(() => {
     let live = true;
     void moveStatus(app.bundleId).then(async (m) => {
@@ -493,36 +491,6 @@ function AppMove({ app }: { app: AppSummary }) {
   }, [app.id, app.bundleId]);
   const to = (did: string) => <code>{did}</code>;
   if (onOldKey(app.bundleId) && !move && (!app.moving || app.moving.to.startsWith("did:key:"))) return <OldKey app={app} />;
-  if (move?.state === "pending" && move.to.startsWith("did:key:")) {
-    return (
-      <Fact label="New key">
-        <span>
-          {move.at > Date.now() ? `Moves to a new key on ${when(move.at)}` : "Moves to a new key once the browser that began it is open again"}, with its files and permissions in the cloud. {app.moving?.to === move.to ? "Begun in this browser." : "Begun in another browser: stop it if that wasn't you."} Only you and the people its files are shared with can see that it moved.{" "}
-          <button type="button" className={ghostButton} onClick={() => setStopping(true)}>
-            Stop
-          </button>
-          {stopping && (
-            <StopMove
-              did={app.bundleId}
-              name={app.name}
-              onClose={() => setStopping(false)}
-              onStopped={(m) => {
-                setStopping(false);
-                if (m) setMove(m);
-              }}
-            />
-          )}
-        </span>
-      </Fact>
-    );
-  }
-  if (move?.state === "stopped") {
-    return (
-      <Fact label="New key">
-        <span>You stopped its move to a new key on {when(move.at)}. It stays on its old one and keeps working.</span>
-      </Fact>
-    );
-  }
   if (move?.state === "pending") {
     return (
       <Fact label="Moving">
@@ -566,9 +534,6 @@ function AppMove({ app }: { app: AppSummary }) {
 const OLD_KEY_HOLDS: Record<Hold, string> = {
   "no-key": "It can't move to a new key yet: its old one isn't in this browser, as the app was made somewhere else or this browser's data was cleared. It keeps working as it is.",
   cloud: "It can't move to a new key yet: it has files or permissions in the cloud, on a host or in your account. It keeps working as it is.",
-  waiting: "Alto moves it to a new key soon, with its files in the cloud.",
-  elsewhere: "Another browser moves it to a new key.",
-  stopped: "Its move to a new key was stopped. It keeps working as it is.",
   unknown: "Alto couldn't check whether it has anything in the cloud, so it hasn't moved to a new key. Alto checks again later, and the app keeps working.",
   busy: "Alto moves it to a new key, with its data, once its update is in.",
 };

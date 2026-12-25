@@ -1,8 +1,7 @@
 // ShellEntry: the Worker entrypoint the shell (the dashboard) calls: the cloud's API for the person signed in there.
 // Moved out of worker.ts as it was.
 import { WorkerEntrypoint } from "cloudflare:workers";
-import type { OwnMove } from "./own-moves";
-import { appRunner, appStore, forAccount, forDevices, keptDid, latestOf, movedTo, publicDid, storageDid, storeOf } from "./did-alias";
+import { appRunner, appStore, forAccount, forDevices, keptDid, movedTo, publicDid, storageDid, storeOf } from "./did-alias";
 import { BUNDLE_HASH } from "../dashboard/src/lib/swbn/integrity";
 import { MEMBERS_ONLY, NotAMember, SignInUnavailable, UNCONFIRMED, Unconfirmed, accountsAuth, sharedVerify, membershipOf } from "./auth";
 import { labelForId, labelForUrl, parseDid } from "../dashboard/src/lib/swbn/identity";
@@ -192,7 +191,7 @@ export async function pushRoute(request: Request, path: string, user: string, en
       return undefined;
     });
     // Each app's grant is kept under the DID its data is (did-alias.ts), which its notices name it by.
-    return json({ key: key?.publicKey ?? null, apps: await forDevices(exports, user, await inbox.pushApps()) } satisfies PushSummary);
+    return json({ key: key?.publicKey ?? null, apps: await forDevices(exports, await inbox.pushApps()) } satisfies PushSummary);
   }
   if (path === "/push/apps" && request.method === "PUT") {
     const body = (await jsonBody(request)) as Record<string, unknown> | null;
@@ -242,7 +241,7 @@ async function aiRoute(request: Request, path: string, user: string, env: Env, e
     // Each app's grant, limit and spend are kept under the DID its data is (did-alias.ts).
     if (path === "/ai" && request.method === "GET") {
       const s: AiSummary = await account.summary();
-      return json({ ...s, apps: await forDevices(exports, user, s.apps) });
+      return json({ ...s, apps: await forDevices(exports, s.apps) });
     }
     if (path === "/ai/refused" && request.method === "GET") {
       const url = new URL(request.url);
@@ -387,7 +386,7 @@ async function connectionsRoute(request: Request, path: string, user: string, en
     return { app: await storageDid(exports, app), url, ...(typeof liveWorker === "string" ? { liveWorker } : {}), ...(typeof label === "string" ? { label } : {}) };
   };
   /** A custom or shared connection, its app named by its newest DID. */
-  const newest = async <T extends { app: string }>(c: T): Promise<T> => ({ ...c, app: await publicDid(exports, c.app, user) });
+  const newest = async <T extends { app: string }>(c: T): Promise<T> => ({ ...c, app: await publicDid(exports, c.app) });
   /** The connection, added: the file it is for keeps its id (AppRunner platformConnectionBind), or it is taken back. */
   const added = async (c: CustomSummary | { refused: RefusalCode; message: string }, via: string): Promise<Response> => {
     if ("refused" in c) return refused(c);
@@ -416,7 +415,7 @@ async function connectionsRoute(request: Request, path: string, user: string, en
       );
       // What the person allowed each app, and the app each custom one is for, are kept under the DID the app's data is
       // (did-alias.ts), as its files name it when they call.
-      const providers = Object.fromEntries(await Promise.all(Object.entries(s.providers).map(async ([id, p]) => [id, { ...p, apps: await forDevices(exports, user, p.apps) }] as const)));
+      const providers = Object.fromEntries(await Promise.all(Object.entries(s.providers).map(async ([id, p]) => [id, { ...p, apps: await forDevices(exports, p.apps) }] as const)));
       return json({ providers, custom: await Promise.all(custom.map(newest)), shared: await Promise.all(s.shared.map(newest)) });
     }
     if (path === "/connections/call" && request.method === "POST") {
@@ -707,15 +706,10 @@ export class ShellEntry extends WorkerEntrypoint<Env> {
     );
   }
 
-  /**
-   * A refusal for a DID that moved to another (did-alias.ts movedTo): its app takes builds and secrets there now. "closed":
-   * it moved in private, and `user` isn't told, so the store refuses it only once the DID's key has signed what is sent.
-   */
-  async #movedOut(did: string, user?: string): Promise<Response | "closed" | undefined> {
-    const moved = await movedTo(this.ctx.exports, did, user);
-    if (!moved) return undefined;
-    const { to, told } = moved;
-    return !told ? "closed" : fail("moved", `This app moved to ${to}: publish, deploy and set secrets as ${to}.`, 409, { to });
+  /** A refusal for a DID that moved to another (did-alias.ts movedTo): its app takes builds and secrets there now. */
+  async #movedOut(did: string): Promise<Response | undefined> {
+    const to = await movedTo(this.ctx.exports, did);
+    return to ? fail("moved", `This app moved to ${to}: publish, deploy and set secrets as ${to}.`, 409, { to }) : undefined;
   }
 
   storeHeads(dids: string[]): Promise<Record<string, Upload>> {
@@ -943,12 +937,10 @@ export class ShellEntry extends WorkerEntrypoint<Env> {
     const ref = hit && parseLiveWorkerId(hit.id);
     if (!hit || !ref) return none();
     const store = appStore(this.ctx.exports, keptDid(hit.app));
-    const role: Role | null = await store.roleOf(ref.name, ref.key, user);
+    const [role, latest]: [Role | null, Deployed | null] = await Promise.all([store.roleOf(ref.name, ref.key, user), store.latest()]);
     if (!role) return none();
     // Drive keeps the DID the file was made under; devices know its app by its newest (did-alias.ts).
-    const app = await publicDid(this.ctx.exports, hit.app);
-    const latest = await latestOf(this.ctx.exports, app);
-    return json({ app, id: hit.id, role, ...(latest ? { hash: latest.bundleHash } : {}) });
+    return json({ app: await publicDid(this.ctx.exports, hit.app), id: hit.id, role, ...(latest ? { hash: latest.bundleHash } : {}) });
   }
 
   /**
@@ -1011,7 +1003,7 @@ export class ShellEntry extends WorkerEntrypoint<Env> {
       // members (workers/dashboard/worker.ts storeOnlyLatest): the hash is what opens a build.
       const did = didIn(latest[1]);
       if (!did) return fail("bad-did", "Not a supported DID.", 400);
-      const r = await latestOf(this.ctx.exports, did);
+      const r: Deployed | null = await (await this.#storeOf(did)).latest();
       return r
         ? json({ version: r.version, build: r.build, hash: r.bundleHash, did: r.did })
         : fail("not-found", "The cloud has no build of this app.", 404);
@@ -1075,8 +1067,8 @@ export class ShellEntry extends WorkerEntrypoint<Env> {
       if (!did) return fail("bad-did", "Not a supported DID.", 400);
       const by = parts[1] === "bundles" ? await this.#user(request) : "";
       if (by === undefined) return fail("signed-out", "Sign in to upload app backends.", 401);
-      const moved = await this.#movedOut(did, by);
-      if (moved && moved !== "closed") return moved;
+      const moved = await this.#movedOut(did);
+      if (moved) return moved;
       const q = url.searchParams;
       if (request.method === "PUT") {
         const [hash, upload, n] = [q.get("hash") ?? "", q.get("upload") ?? "", Number(q.get("part"))];
@@ -1102,7 +1094,6 @@ export class ShellEntry extends WorkerEntrypoint<Env> {
       const to = new URL("https://store/parts");
       for (const name of ["size", "hash", "upload", "at", "sig"]) if (q.has(name)) to.searchParams.set(name, q.get(name)!);
       to.searchParams.set("did", did);
-      if (moved) to.searchParams.set("closed", "");
       if (by) to.searchParams.set("by", by);
       else to.searchParams.set("publish", "");
       return (await this.#storeOf(did)).fetch(new Request(to, { method: "POST", body: request.body, headers: { "content-length": request.headers.get("content-length") ?? "" } }));
@@ -1124,13 +1115,13 @@ export class ShellEntry extends WorkerEntrypoint<Env> {
       if (request.method === "POST" && !m[2]) {
         const by = await this.#user(request);
         if (!by) return fail("signed-out", "Sign in to upload app backends.", 401);
-        const moved = await this.#movedOut(did, by);
-        if (moved && moved !== "closed") return moved;
+        const moved = await this.#movedOut(did);
+        if (moved) return moved;
         // A body that doesn't say its size counts as the most one may be.
         const over = await overBuilds(this.ctx.exports, by, Math.min(Number(request.headers.get("content-length")) || BUNDLE_MAX_BYTES, BUNDLE_MAX_BYTES));
         if (over) return over;
         return store.fetch(
-          new Request(`https://store/put?did=${encodeURIComponent(did)}${moved ? "&closed" : ""}`, {
+          new Request(`https://store/put?did=${encodeURIComponent(did)}`, {
             method: "POST",
             body: request.body,
             headers: { "content-length": request.headers.get("content-length") ?? "" },
@@ -1148,8 +1139,7 @@ export class ShellEntry extends WorkerEntrypoint<Env> {
       for (const name of ["at", "sig"]) if (url.searchParams.has(name)) to.searchParams.set(name, url.searchParams.get(name)!);
       to.searchParams.set("did", did);
       const moved = await this.#movedOut(did);
-      if (moved && moved !== "closed") return moved;
-      if (moved) to.searchParams.set("closed", "");
+      if (moved) return moved;
       return (await this.#storeOf(did)).fetch(
         new Request(to, {
           method: "POST",
@@ -1194,9 +1184,9 @@ export class ShellEntry extends WorkerEntrypoint<Env> {
         return fail("bad-secrets", "Send JSON.", 400);
       }
       const moved = await this.#movedOut(did);
-      if (moved && moved !== "closed") return moved;
+      if (moved) return moved;
       // Verified in the app's store, where its DID document can be read (AppStore.setSecrets).
-      const r = await (await this.#storeOf(did)).setSecrets(body, did, !!moved);
+      const r = await (await this.#storeOf(did)).setSecrets(body, did);
       if ("error" in r) return fail(r.error, r.message, r.status);
       log("secrets-set", { app: did, rev: r.rev, count: r.names.length });
       return json(r);
@@ -1283,25 +1273,6 @@ export class ShellEntry extends WorkerEntrypoint<Env> {
       if (!target || target.kind !== "actor" || !parseDid(app)) return fail("bad-request", "Send app and flow.", 400);
       const host: string | undefined = await appRunner(this.ctx.exports, await storageDid(this.ctx.exports, app), target).oauthPage({ user, app, flow: ref!.nonce });
       return host ? json({ host }) : fail("not-found", "That sign-in ran out. Start it again.", 404);
-    }
-    // The moves told to this person alone (own-moves.ts): of the apps they made, while each waits too, and of those they
-    // have a file of, once through. `build`: the cloud has a build of the app as its new DID, for a device without its key.
-    // POST { op, confirm? }: the op of an app this browser has the key of; { stop: <DID> }: a stop, from any of their devices.
-    if (path === "/did-moves/own") {
-      const all = this.ctx.exports.DidMoves.getByName("all");
-      if (request.method === "GET") {
-        const own: OwnMove[] = await all.ownMoves(user, await this.ctx.exports.Inbox.getByName(user).apps());
-        return json({ moves: await Promise.all(own.map(async (m) => (m.state === "committed" && (await latestOf(this.ctx.exports, m.to)) ? { ...m, build: true } : m))) });
-      }
-      if (request.method !== "POST") return fail("method", "GET or POST.", 405);
-      const body = (await readJson(request, 8192)) as { op?: unknown; confirm?: unknown; stop?: unknown } | null;
-      if (typeof body?.stop === "string") return json({ move: await all.stopOwn(user, body.stop) });
-      try {
-        return json({ move: await all.bringOwn(user, body?.op, body?.confirm) });
-      } catch (e) {
-        if (e instanceof Error && e.message.startsWith("Not a move op")) return fail("bad-op", e.message, 400);
-        throw e;
-      }
     }
     if (path === "/error-reports" && request.method === "POST") return this.#errorReports(request);
     if (path === "/perf-reports" && request.method === "POST") return this.#perfReports(request);

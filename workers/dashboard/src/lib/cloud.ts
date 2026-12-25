@@ -248,7 +248,7 @@ export class CloudError extends Error {
   }
 }
 
-export async function cloudJson<T>(path: string, init: RequestInit = {}): Promise<T> {
+async function cloudJson<T>(path: string, init: RequestInit = {}): Promise<T> {
   return cloudAnswer<T>(await fetch(`/api/cloud${path}`, { credentials: "same-origin", cache: "no-store", ...init }));
 }
 

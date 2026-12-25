@@ -26,9 +26,6 @@
 // that DID's key has said no, so no op of it starts a move again here. The ops are kept verbatim and listed with the
 // committed move, for anyone to check against the did:key itself.
 //
-// An app made on a device moves to a new did:key in private, by rules of its own: own-moves.ts, kept here too. An app has
-// one move on at a time, of either kind, and a stop holds for both.
-//
 // A move of one of Alto's own apps is also written to the Alto Recovery Log (recovery-log.ts), which sets a time on it:
 // `since` is that time when it is earlier than this host's first sight and the entry checks out (countedFrom). An entry
 // changes nothing else: both documents are read and checked the same. When the log can't be asked, or its entry doesn't check
@@ -52,7 +49,6 @@ import { DurableObject, type DurableObjectState } from "cloudflare:workers";
 import { canMoveFrom, canMoveTo, checkMove, movedFromDidDocument, movedToFromDidDocument, parseDid, readDidDocument, verifyMoveOp, type MoveOp } from "../dashboard/src/lib/swbn/identity";
 import { setAside } from "./did-alias";
 import { MOVE_HOLD_MS } from "./move-times";
-import { OP_AHEAD_MS, OwnMoves, type OwnMove } from "./own-moves";
 import { countedFrom, firstPartyMove, type KnownHead, type LoggedEntry } from "./recovery-log";
 import { didFetcher, log, type Env } from "./worker";
 
@@ -95,8 +91,6 @@ export interface DidMove {
   at: number;
   /** Cancelled: why. */
   why?: string;
-  /** A private one (own-moves.ts): for the cloud itself, never for a list anyone reads. */
-  own?: true;
 }
 
 type Row = Record<string, unknown>;
@@ -116,7 +110,6 @@ const asMove = (r: Row): DidMove => ({
 export class DidMoves extends DurableObject<Env> {
   /** Pending moves whose documents couldn't be read: failures in a row, when last tried, when to read again. In memory: an eviction only reads them sooner. */
   #unread = new Map<string, { failures: number; tried: number; next: number }>();
-  #own: OwnMoves;
   /** Why the last check found no move to hold, for propose's and watch's answers. */
   #why = "";
 
@@ -142,80 +135,19 @@ export class DidMoves extends DurableObject<Env> {
     // and each check of that DID's move checks it (#check).
     ctx.storage.sql.exec(`CREATE TABLE IF NOT EXISTS newest (from_did TEXT PRIMARY KEY, at INTEGER NOT NULL, sig TEXT NOT NULL)`);
     if (!ctx.storage.sql.exec(`PRAGMA table_info(newest)`).toArray().some((c) => c.name === "op")) ctx.storage.sql.exec(`ALTER TABLE newest ADD COLUMN op TEXT`);
-    this.#own = new OwnMoves(ctx.storage.sql, ctx.exports, (did) => ctx.storage.sql.exec(`SELECT 1 FROM moves WHERE state != 'cancelled' AND (from_did = ? OR to_did = ?)`, did, did).toArray().length > 0);
   }
 
   /**
    * Every committed move: what devices follow, the whole list, so the host never learns which apps a device has. A
    * device sees a move only SETTLE_MS after it commits (`settled`), by when every isolate of the cloud has it too
    * (did-alias.ts reads it unsettled, at most FRESH_MS old): no device runs the new DID before the cloud puts it on the
-   * old one's storage. That one alone has the private ones too (`own`), and nothing else may ask it for them.
+   * old one's storage.
    */
   committed(settled = true): DidMove[] {
-    const moves = this.ctx.storage.sql
+    return this.ctx.storage.sql
       .exec(`SELECT * FROM moves WHERE state = 'committed' AND at <= ? ORDER BY at`, settled ? Date.now() - SETTLE_MS : Number.MAX_SAFE_INTEGER)
       .toArray()
       .map(asMove);
-    return settled ? moves : [...moves, ...this.#own.committed().map(({ from, to, since, checkedAt, at }) => ({ from, to, state: "committed" as const, since, checkedAt, at, own: true as const }))];
-  }
-
-  /**
-   * The moves told to `user` alone (own-moves.ts): the private ones, a committed one once every isolate has it, and those
-   * to a DID with a document while they wait, of an app they made. `apps`: the ones the cloud noted for them.
-   */
-  async ownMoves(user: string, apps: string[]): Promise<OwnMove[]> {
-    const settled = (m: OwnMove) => m.state !== "committed" || m.at <= Date.now() - SETTLE_MS;
-    const waiting = this.ctx.storage.sql.exec(`SELECT * FROM moves WHERE state = 'pending' AND from_did LIKE 'did:key:%'`).toArray().map(asMove).filter((m) => apps.includes(m.from));
-    const made = await Promise.all(waiting.map((m) => this.#own.made(m.from, user)));
-    return [...(await this.#own.of(user, apps)).filter(settled), ...waiting.filter((_, i) => made[i])];
-  }
-
-  /** An op of an app `user` has the key of (own-moves.ts): its move to a new key, or with `to: null` its stop. */
-  async bringOwn(user: string, op: unknown, confirm?: unknown): Promise<OwnMove | { state: "none"; why: string }> {
-    const moved = await this.#own.bring(user, op, confirm);
-    if (moved.state === "stopped" || moved.state === "none") this.#stopPublic(await verifyMoveOp(op));
-    return moved;
-  }
-
-  /** `user` stops a move of the app `from`, which they made, of either kind. */
-  async stopOwn(user: string, from: string): Promise<OwnMove | { state: "none"; why: string }> {
-    const stopped = await this.#own.stopFor(user, from);
-    return (await this.#own.made(from, user)) ? (this.#cancelled(from) ?? stopped) : stopped;
-  }
-
-  /** Whether `user` is told of the private move of `from` that is through (did-alias.ts). */
-  async tellsOwn(user: string, from: string): Promise<boolean> {
-    return (await this.#own.of(user, [from])).some((m) => m.from === from);
-  }
-
-  /** scripts/key-moves.mjs. */
-  liftOwn(from: string): boolean {
-    return this.#own.lift(from);
-  }
-
-  /** How many moves name `user`'s account (own-moves.ts): what forgetPerson takes out. */
-  personCount(user: string): number {
-    return this.#own.names(user);
-  }
-
-  /** A deleted account's own moves: its id goes. */
-  forgetPerson(user: string): number {
-    return this.#own.forget(user);
-  }
-
-  #stopPublic(op: MoveOp | undefined): void {
-    if (op?.to === null) this.#cancelled(op.did);
-  }
-
-  /** Ends `from`'s pending move to a DID with a document, whose app was stopped just now (cancels). */
-  #cancelled(from: string): DidMove | undefined {
-    const row = this.status(from);
-    if (row?.state !== "pending" || !this.ctx.storage.sql.exec(`SELECT 1 FROM cancels WHERE from_did = ?`, from).toArray().length) return undefined;
-    const now = Date.now();
-    this.ctx.storage.sql.exec(`UPDATE moves SET state = 'cancelled', checked_at = ?, at = ?, why = ? WHERE from_did = ?`, now, now, "its maker stopped it", from);
-    this.#unread.delete(from);
-    log("did-move-failed", { from, to: row.to, message: `${from}'s move to ${row.to} was cancelled: its maker stopped it` });
-    return this.status(from)!;
   }
 
   /** What the host knows of `from`'s move, without reading anything. */
@@ -253,11 +185,6 @@ export class DidMoves extends DurableObject<Env> {
     const row = this.status(from);
     if (row?.state === "committed") return row;
     const sql = this.ctx.storage.sql;
-    if (op.at > Date.now() + OP_AHEAD_MS) return { state: "none", why: "The op is dated ahead of now: set the clock of what signed it." };
-    // Its private move, if any, keeps the place, and says nothing of itself here (own-moves.ts).
-    const own = this.#own.status(from)?.state;
-    if (op.to === null && own === "pending") this.#own.stopSigned(from);
-    if (op.to !== null && (own === "pending" || own === "committed")) return { state: "none", why: `${from}'s move to ${op.to} wasn't taken.` };
     if (op.to === null) {
       sql.exec(`INSERT OR REPLACE INTO cancels (from_did, op) VALUES (?, ?)`, from, JSON.stringify(op));
       if (row?.state !== "pending") return row ?? { state: "none", why: `${from}'s key cancelled any move of it.` };

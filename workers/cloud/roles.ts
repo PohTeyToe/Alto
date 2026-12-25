@@ -11,7 +11,7 @@
 // AiAccount, as before). With one, the host still asks AiAccount whether the person allowed the calling app AI at all
 // (the same grant and prompt), then sends the call to the holder in the gateway's wire protocol, which keeps its own
 // keys and spend.
-import { latestOf, appRunner, appStore, storageDid } from "./did-alias";
+import { appRunner, appStore, storageDid } from "./did-alias";
 import { fail } from "./answers";
 import { readRequestCapped } from "./bodies";
 import { isPlatformHeader } from "../dashboard/src/lib/cloud-headers";
@@ -40,7 +40,7 @@ export async function pickHolder(exports: any, user: string, role: unknown, app:
   // The store is the shell's alone: the cloud never calls it, and has no build of an app without a server to read this in.
   // Each device reads the app's own manifest before it lets it hold the role (roles.ts canHoldRole).
   if (role === "store") return workspace.setRole(role, app);
-  const latest: Deployed | null = await latestOf(exports, app);
+  const latest: Deployed | null = await appStore(exports, await storageDid(exports, app)).latest();
   if (!latest) return fail("not-uploaded", "Open this app in Alto once, signed in, so the cloud has it.", 409);
   if (!latest.roles?.includes(role)) return fail("not-declared", "This app doesn't say it can fill that role (alto.roles).", 403);
   if (lacksHome(role, latest)) return fail("no-home", `This app has no home file, so it can't be the ${ROLES[role].title.toLowerCase()}.`, 403);

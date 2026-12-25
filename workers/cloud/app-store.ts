@@ -1,6 +1,6 @@
 // AppStore: the Durable Object that keeps the cloud's apps (one per DID): bundle records and code, each app's files,
 // its feed poll, server secrets, uploads in parts, the App Store feed and the catalog cache. Moved out of worker.ts as it was.
-import { appRunner, appStore, keptDid, storageDid, setAside, type StorageDid } from "./did-alias";
+import { appRunner, appStore, keptDid, storageDid, setAside } from "./did-alias";
 import { DurableObject, type DurableObjectState } from "cloudflare:workers";
 import type { Upload } from "../dashboard/store-uploads";
 import { BUNDLE_MAX_BYTES, type UpdateEntry } from "../dashboard/src/lib/swbn/updates";
@@ -109,9 +109,6 @@ export interface StoreAbout {
   shared: { className: string; name: string }[];
   known: boolean;
 }
-
-/** What an app that moved in private (own-moves.ts) says to its old key about a new build or secrets, once that key has signed them. */
-const CLOSED = "This app takes no new builds or secrets under this DID.";
 
 export class AppStore extends DurableObject<Env> {
   constructor(ctx: DurableObjectState, env: Env) {
@@ -546,12 +543,11 @@ export class AppStore extends DurableObject<Env> {
     return row ? storedDeployed(JSON.parse(row.record as string) as Deployed) : null;
   }
 
-  /** The stored bundle with the highest release, or null; with `did`, of those signed as it (did-alias.ts latestOf). */
-  latest(did?: string): Deployed | null {
+  /** The stored bundle with the highest release, or null. */
+  latest(): Deployed | null {
     let best: Deployed | null = null;
     for (const row of this.ctx.storage.sql.exec(`SELECT record FROM bundles`).toArray()) {
       const r = JSON.parse(row.record as string) as Deployed;
-      if (did !== undefined && r.did !== did) continue;
       if (!best || releaseLess(releaseOf(best), releaseOf(r))) best = r;
     }
     return best && storedDeployed(best);
@@ -717,7 +713,7 @@ export class AppStore extends DurableObject<Env> {
    * appos.assistant-ui.workers.dev (a Worker can't fetch a workers.dev Worker of its own account, error 1042), so
    * every first-party app's upload was refused there as not signed by a key its DID lists.
    */
-  async setSecrets(body: unknown, did: string, closed = false): Promise<{ rev: number; names: string[] } | { error: string; message: string; status: number }> {
+  async setSecrets(body: unknown, did: string): Promise<{ rev: number; names: string[] } | { error: string; message: string; status: number }> {
     let values: Record<string, string>, iat: number;
     try {
       ({ secrets: values, iat } = await verifySecrets(body, did, { fetcher: didFetcher(this.env, this.ctx.exports) }));
@@ -725,7 +721,6 @@ export class AppStore extends DurableObject<Env> {
       if (!(e instanceof SecretsError)) throw e;
       return { error: "bad-secrets", message: e.message, status: e.status };
     }
-    if (closed) return { error: "closed", message: CLOSED, status: 409 };
     // Sealed before the read below, so nothing comes between the check of iat and the write.
     const sealed = await sealKey(await keysKey(aiKeysSecret(this.env)), this.#secretsBound(), JSON.stringify(values));
     const kv = this.ctx.storage.kv;
@@ -772,9 +767,8 @@ export class AppStore extends DurableObject<Env> {
    * now) and stores it by its hash (verify.ts bundleHash). Storing changes no
    * instance: each instance decides on its own upgrades (AppRunner).
    */
-  async put(bytes: Uint8Array, did: string, { frontendOnly = false, list = false, closed = false }: { frontendOnly?: boolean; list?: boolean; closed?: boolean } = {}): Promise<Deployed> {
+  async put(bytes: Uint8Array, did: string, { frontendOnly = false, list = false }: { frontendOnly?: boolean; list?: boolean } = {}): Promise<Deployed> {
     const result = await verifyDeploy(bytes, undefined, { fetcher: didFetcher(this.env, this.ctx.exports), frontendOnly });
-    if (closed && (list || !this.get(result.record.bundleHash))) throw new DeployError(CLOSED, "closed", 409);
     return this.#keep(result, did, bytes, list);
   }
 
@@ -837,7 +831,7 @@ export class AppStore extends DurableObject<Env> {
    * publisher's. An upload takes only the parts its declared size has, stays open UPLOAD_IDLE_MS past its last part
    * and UPLOAD_MS at most; one that ends unfinished is aborted, which drops its parts (#endUploads).
    */
-  async beginParts(head: Uint8Array, size: number, did: string, by: string, proof?: { at: number; signature: Uint8Array }, closed = false): Promise<{ hash: string; upload?: string; partBytes: number }> {
+  async beginParts(head: Uint8Array, size: number, did: string, by: string, proof?: { at: number; signature: Uint8Array }): Promise<{ hash: string; upload?: string; partBytes: number }> {
     const bucket = this.env.BLOBS;
     if (!Number.isSafeInteger(size) || size < head.length) throw new DeployError("Say the bundle's size: ?size=<bytes>.", "bad-request");
     if (size > MAX_PARTS_BUNDLE_BYTES) throw new DeployError(`The bundle is over ${MAX_PARTS_BUNDLE_BYTES >> 30} GB.`, "too-big", 413);
@@ -850,7 +844,6 @@ export class AppStore extends DurableObject<Env> {
     );
     if (checked.did !== did) throw new DeployError(`This bundle is ${checked.did}, not ${did}.`, "wrong-app");
     if (this.get(checked.hash)) return { hash: checked.hash, partBytes: BUNDLE_PART_BYTES };
-    if (closed) throw new DeployError(CLOSED, "closed", 409);
     if (!by) this.#listable(checked);
     const mine = (u: OpenUpload) => u.by === by;
     await this.#endUploads((u) => (mine(u) && u.hash === checked.hash) || uploadEnds(u) <= now);
@@ -1066,52 +1059,6 @@ export class AppStore extends DurableObject<Env> {
     kv.put(`joined:${did}`, true);
   }
 
-  /** Whose first file of the app it was, or null: its maker's, for an app others only have from a file or link of theirs (own-moves.ts). */
-  firstOwner(): string | null {
-    const r = this.ctx.storage.sql.exec(`SELECT owner FROM rooms ORDER BY rowid LIMIT 1`).toArray()[0];
-    return r ? (r.owner as string) : null;
-  }
-
-  /** Whether `user` has a file of the app now, their own or one shared with them. */
-  knows(user: string): boolean {
-    const sql = this.ctx.storage.sql;
-    return (
-      sql.exec(`SELECT 1 FROM rooms WHERE owner = ? AND deleted IS NULL LIMIT 1`, user).toArray().length > 0 ||
-      sql.exec(`SELECT 1 FROM grants g JOIN rooms r ON r.class = g.class AND r.name = g.name WHERE g.user = ? AND r.deleted IS NULL LIMIT 1`, user).toArray().length > 0
-    );
-  }
-
-  /** The newest build here signed as `did`, with its backend's code: what adopt takes over. */
-  newestOf(did: string): { record: Deployed; code: Uint8Array; server?: Uint8Array } | null {
-    const record = this.latest(did);
-    const code = record && this.#read(record.bundleHash, "code");
-    return record && code ? { record, code, server: this.#read(record.bundleHash, "server") } : null;
-  }
-
-  /**
-   * Takes over the newest build sent under `did`, which this app, made on a device, is about to move to (did-moves.ts
-   * asks before it commits the move), so whoever is told the new DID finds a build of it. False when there is none, or
-   * one older than a build here: the move waits for another. One of the same build number is the same build, signed again.
-   */
-  async adopt(did: string, kept: StorageDid): Promise<boolean> {
-    const there = () => !!this.latest(did);
-    if (there()) return true;
-    const theirs = (await setAside(this.ctx.exports, did).newestOf(did)) as ReturnType<AppStore["newestOf"]>;
-    const newer = () => {
-      const here = this.latest();
-      return !!theirs && !(here && releaseLess(releaseOf(theirs.record), releaseOf(here)));
-    };
-    if (newer() && this.#full()) await this.#makeRoom(did, kept);
-    if (there()) return true;
-    if (!theirs || !newer() || this.#full()) return false;
-    const { record, code, server } = theirs;
-    this.#write(record.bundleHash, "code", code);
-    if (server) this.#write(record.bundleHash, "server", server);
-    this.ctx.storage.sql.exec(`INSERT OR IGNORE INTO bundles (hash, record) VALUES (?, ?)`, record.bundleHash, JSON.stringify(record));
-    this.#raiseServerFloor(record);
-    return true;
-  }
-
   /** Puts a stored build at the head of the App Store's feed. */
   #list(record: Deployed, did: string): Upload {
     const feed = this.published();
@@ -1166,11 +1113,10 @@ export class AppStore extends DurableObject<Env> {
    * BUNDLES_KEPT_NEWEST always stay. Nothing is deleted when a LiveWorker
    * or Mint didn't answer, or when another put made the room meanwhile.
    */
-  async #makeRoom(did: string, storedAs?: StorageDid): Promise<void> {
+  async #makeRoom(did: string): Promise<void> {
     const sql = this.ctx.storage.sql;
-    // The build's DID, which after a move is the app's new one: its files are under the DID its data is kept by. `storedAs`:
-    // that one, for a build that comes before its app's move is through (adopt).
-    const kept = storedAs ?? (await storageDid(this.ctx.exports, did));
+    // The build's DID, which after a move is the app's new one: its files are under the DID its data is kept by.
+    const kept = await storageDid(this.ctx.exports, did);
     const inUse = new Set<string>();
     const rooms = sql.exec(`SELECT class, name FROM rooms`).toArray();
     try {
@@ -1197,16 +1143,14 @@ export class AppStore extends DurableObject<Env> {
       .toArray()
       .map((r) => {
         const record = JSON.parse(r.record as string) as Deployed;
-        return { hash: r.hash as string, did: record.did, release: releaseOf(record), minimumBuild: record.minimumBuild, identity: record.identity };
+        return { hash: r.hash as string, release: releaseOf(record), minimumBuild: record.minimumBuild, identity: record.identity };
       })
       .sort((a, b) => compareReleases(a.release, b.release));
-    // Each DID's newest: what a link to it opens, for someone who isn't told of its app's move (did-alias.ts latestOf).
-    for (const newest of new Map(bundles.map((b) => [b.did, b.hash])).values()) inUse.add(newest);
     const old = bundles.slice(0, Math.max(0, bundles.length - BUNDLES_KEPT_NEWEST)).filter((b) => !inUse.has(b.hash));
     const go = old.slice(0, Math.max(0, bundles.length - BUNDLES_AFTER_PRUNE));
     for (const b of go) {
       this.#raiseServerFloor(b);
-      await this.env.BUNDLES.delete(bundleObject(b.did, b.hash));
+      await this.env.BUNDLES.delete(bundleObject(did, b.hash));
       sql.exec(`DELETE FROM chunks WHERE hash = ?`, b.hash);
       sql.exec(`DELETE FROM bundles WHERE hash = ?`, b.hash);
     }
@@ -1249,7 +1193,7 @@ export class AppStore extends DurableObject<Env> {
         }
       };
       try {
-        if (parts && !hash) return json(await this.beginParts(body!, Number(q.get("size")), did, publish ? "" : (q.get("by") ?? ""), proof, q.has("closed")));
+        if (parts && !hash) return json(await this.beginParts(body!, Number(q.get("size")), did, publish ? "" : (q.get("by") ?? ""), proof));
         let record: Deployed;
         if (parts) {
           const etags = (await jsonBody(request)) as unknown;
@@ -1257,7 +1201,7 @@ export class AppStore extends DurableObject<Env> {
           record = await this.putParts(did, hash!, q.get("upload") ?? undefined, etags as string[], { frontendOnly: publish, list: publish, proven: () => proven(Number(q.get("size")), hash!), by: publish ? "" : (q.get("by") ?? "") });
         } else {
           if (publish && !(await proven(body!.length, await wholeHash(body!)))) return fail("no-proof", "Sign the upload with the app's key, now (pnpm app publish does).", 403);
-          record = await this.put(body!, did, { frontendOnly: publish, list: publish, closed: q.has("closed") });
+          record = await this.put(body!, did, { frontendOnly: publish, list: publish });
         }
         if (publish) return json(this.#list(record, did));
         return json({ hash: record.bundleHash, version: record.version, build: record.build });
