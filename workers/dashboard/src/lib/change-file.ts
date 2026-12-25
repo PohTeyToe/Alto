@@ -3,13 +3,13 @@
 import { CLOUD } from "./live-workers/model";
 import { filesChange } from "./files-app";
 import type { HomeFile } from "./files";
-import { eraseAppData, openHistory, openShare } from "./sandbox";
+import { eraseAppData, openShare } from "./sandbox";
 
 /**
  * Renames, moves, deletes or shares the file. The page asked before a delete already, and says so (deleteGuards).
  */
 export async function changeFile(f: HomeFile, op: "rename" | "move" | "delete" | "share", more: Record<string, unknown> = {}) {
-  await filesChange(f.app.bundleId, { op, key: f.key, from: f.title, ...more }, { erase: eraseAppData, share: openShare, history: openHistory, open: () => {}, askFork: async () => false, askGone: async () => true }, true);
+  await filesChange(f.app.bundleId, { op, key: f.key, from: f.title, ...more }, { erase: eraseAppData, share: openShare, open: () => {}, askFork: async () => false, askGone: async () => true }, true);
 }
 
 /** Whether the person may rename it, as files-app.ts's rename has it: a file on this device, or their own in the cloud. */

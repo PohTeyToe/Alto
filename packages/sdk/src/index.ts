@@ -236,8 +236,6 @@ export interface IndexedFile {
   folder?: string;
   /** Its address, for whoever may open it: <host>/<owner's handle>/<folders>/<name>.<ext>. */
   url?: string;
-  /** Its owner can see its history (alto.files.history). */
-  history?: true;
   /**
    * The forks of its app that the user made on this device, which it can be forked into (alto.files.fork(key, { into: did })). Only on a
    * file its owner can fork. Absent when there is none.
@@ -2234,14 +2232,6 @@ export const alto = {
     /** Opens the shell's Share sheet on a file (its people, roles and links). */
     async share(key: string): Promise<void> {
       await ask("alto:files-do", { op: "share", key }, 60_000);
-    },
-    /**
-     * The Files app only: opens the shell's History sheet on a file: the copies of its data Alto made before each update
-     * of its app and before each restore, any of which its owner puts back there. Only for a file all() gave with
-     * `history` (else CloudError "unsupported").
-     */
-    async history(key: string): Promise<void> {
-      await ask("alto:files-do", { op: "history", key }, 60_000);
     },
     /**
      * The Files app only: forks a file, which copies it on its host. The copy has the file's data and one member, the

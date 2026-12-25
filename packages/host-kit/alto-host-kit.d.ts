@@ -348,8 +348,6 @@ export interface LiveWorkerHost {
   readonly id: string;
   readonly alwaysOn?: boolean;
   readonly localNetwork?: boolean;
-  /** It keeps its files' history (alto_history). */
-  readonly history?: boolean;
   create(app: HostedApp, name: string, opts?: { home?: boolean | "if-free" }): Promise<{ id: string }>;
   list(app: HostedApp, signal?: AbortSignal): Promise<LiveWorkerEntry[]>;
   files(signal?: AbortSignal): Promise<HostFile[]>;
@@ -401,8 +399,6 @@ export interface HostSignIn {
   localNetwork: boolean;
   /** It runs agent sessions (alto_agent_sessions). */
   agentSessions: boolean;
-  /** It keeps its files' history (alto_history). */
-  history: boolean;
 }
 export interface HostAccount {
   name?: string;
@@ -434,7 +430,6 @@ export declare class LiveWorkerHostClient implements LiveWorkerHost {
   readonly id: string;
   alwaysOn: boolean;
   localNetwork: boolean;
-  history: boolean;
   constructor(config: { url: string; token: string; key: CryptoKeyPair }, deps?: { fetch?: typeof fetch });
   readonly origin: string;
   create(app: HostedApp, name: string, opts?: { home?: boolean | "if-free" }): Promise<{ id: string }>;
@@ -716,16 +711,6 @@ export declare class Blobs {
 export declare function memoryBlobObjects(): BlobObjects & { names(): string[] };
 /** Blob objects as plain files under `dir` (one folder per actor). Node only. */
 export declare function fileBlobObjects(dir: string): BlobObjects;
-
-// --- A file's history (workers/cloud/history.ts), for a host that says alto_history. Kit 56.
-/** Whether a file is copied before `build` first runs on it and before a restore. Excludes Forge and apps that use outside services. */
-export declare function keepsCopies(build: Pick<Deployed, "did" | "network" | "connections">): boolean;
-/** Why a call to GET or POST _history is refused, or undefined: only the file's owner, from Alto's own page (shellOnlyCall), while the build it runs is one keepsCopies says yes to. */
-export declare function historyCaller(method: string, isOwner: boolean, running?: Pick<Deployed, "did" | "network" | "connections">): { code: string; message: string; status: number } | undefined;
-/** Which of `copies` (newest first) stay at `now`: all of the last 24 hours, then the newest of each day for 30 days, at most 1 GB together (the newest whatever its size). Those in `held` stay whatever the limits say. */
-export declare function keptCopies<T extends { id: string; at: number; bytes: number }>(copies: readonly T[], now: number, held?: readonly string[]): T[];
-/** A copy as the shell reads it. `to`: for an update, the build that was about to run. */
-export declare function shownCopy(copy: { id: string; at: number; why: "update" | "restore"; to?: Release }): { id: string; at: number; why: "update" | "restore"; to?: Release };
 
 /** The DID a signed bundle says it is, not yet verified: what a host finds the app's newest kept build by before verifyDeploy. Kit 17. */
 export declare function signedBundleId(bytes: Uint8Array): string;

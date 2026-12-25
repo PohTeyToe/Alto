@@ -121,7 +121,6 @@ function register({ hosts, default: def }: SavedHosts) {
             client.alwaysOn = signIn.alwaysOn;
             client.localNetwork = signIn.localNetwork;
             client.agentSessions = signIn.agentSessions;
-            client.history = signIn.history;
             if ((h.localNetwork === true) !== signIn.localNetwork) void keepLocalNetwork(h.id, signIn.localNetwork);
           },
           () => {},

@@ -25,7 +25,6 @@ import {
   GitForkIcon,
   GridViewIcon,
   HardDriveIcon,
-  HistoryIcon,
   Home01Icon,
   InformationCircleIcon,
   LaptopIcon,
@@ -143,7 +142,6 @@ export interface Browse {
   /** Makes an app the person's own, as another one: Alto asks first, and opens it. */
   forkApp: (app: ListedApp) => void;
   share: (file: IndexedFile) => void;
-  history: (file: IndexedFile) => void;
   copyLink: (file: IndexedFile) => void;
   fork: (file: IndexedFile, into?: string) => void;
   download: (file: IndexedFile) => void;
@@ -498,7 +496,6 @@ function EntryItems({ entry }: { entry: Entry }) {
       {canMove(index, f) && <Item icon={FolderExportIcon} onSelect={() => b.move(entry)}>Move to…</Item>}
       {/* A copy on its host: a duplicate, or into a fork of its app on this device (Alto asks before that one). */}
       {owner && inCloud && <Item icon={Copy01Icon} onSelect={() => b.fork(f)}>Duplicate</Item>}
-      {f.history && <Item icon={HistoryIcon} onSelect={() => b.history(f)}>Version history…</Item>}
       {owner && inCloud && downloadsFiles(index) && <Item icon={Download01Icon} onSelect={() => b.download(f)}>Download a copy</Item>}
       {f.forks?.map((fork) => (
         <Item key={fork.did} icon={GitForkIcon} onSelect={() => b.fork(f, fork.did)}>Fork into {fork.name}…</Item>

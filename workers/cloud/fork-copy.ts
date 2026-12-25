@@ -1,5 +1,4 @@
-// A file's fork (AppRunner #forkCall): how its database gets from one LiveWorker's facet into another's. A file's history
-// (history.ts) copies the same way, into a facet kept beside the file's own, and back.
+// A file's fork (AppRunner #forkCall): how its database gets from one LiveWorker's facet into another's.
 //
 // A LiveWorker's database is its facet's storage (SQLite and the KV API over it), which only code running as that
 // facet can read. So the supervisor stops the app there and starts the same facet with the class below instead: the
@@ -53,15 +52,11 @@ export interface CopierStub {
   finish(schema: CopySchema): Promise<void>;
   /** The database's size in bytes. */
   size(): Promise<number>;
-  /** Puts all that `source` has in place of what is here (never the vault), in one transaction: cut off or failed, nothing changed. */
-  replace(source: ReplaceSource): Promise<void>;
 }
 
 /** What a copy is read from, and what it goes into (copyDatabase). */
 export type CopySource = Pick<CopierStub, "schema" | "rows" | "entries">;
 export type CopySink = Pick<CopierStub, "create" | "write" | "put" | "finish">;
-/** What `replace` reads, called from inside its transaction; `ready` once all is in, before that commits. */
-export type ReplaceSource = CopySource & { ready(): void };
 
 /** The copier's class name in COPIER. */
 export const COPIER_CLASS = "Copier";
@@ -258,55 +253,6 @@ export class Copier extends DurableObject {
 
   size() {
     return this.ctx.storage.sql.databaseSize;
-  }
-
-  // The file's own data goes and the source's comes in its place, or nothing changes: the runtime rolls the transaction back
-  // when this is cut off, or takes longer than the 30 seconds one may stay open. It calls the source from in here, since
-  // nothing can call this object while the transaction is open.
-  async replace(source) {
-    // Outside of the transaction, where alone it has an effect.
-    this.ctx.storage.sql.exec("PRAGMA foreign_keys = OFF");
-    await this.ctx.storage.transaction(async () => {
-      this.#clear();
-      const schema = await source.schema();
-      this.create(schema);
-      for (const table of schema.tables) {
-        for (let next = 0; next !== undefined; ) {
-          const page = await source.rows(table, next);
-          this.write(table, page.items);
-          next = page.next;
-        }
-      }
-      let after;
-      do {
-        const page = await source.entries(after);
-        this.put(page.items);
-        after = page.next;
-      } while (after !== undefined);
-      this.finish(schema);
-      this.#rewound();
-      await source.ready();
-    });
-  }
-
-  #clear() {
-    const made = this.#all("SELECT m.type, m.name, m.tbl_name, l.type AS kind FROM sqlite_master m LEFT JOIN pragma_table_list l ON l.schema = 'main' AND l.name = m.name WHERE m.type <> 'index'")
-      .filter((m) => !skipped(m.name) && !skipped(m.tbl_name));
-    // Triggers and views first: one may name a table that is gone. An index goes with its table, a shadow table with its virtual one.
-    for (const type of ["trigger", "view", "table"]) for (const m of made) if (m.type === type && m.kind !== "shadow") this.ctx.storage.sql.exec("DROP " + type + " IF EXISTS " + q(m.name));
-    for (;;) {
-      const { items } = this.entries();
-      if (!items.length) return;
-      for (const [key] of items) this.ctx.storage.kv.delete(key);
-    }
-  }
-
-  #rewound() {
-    // The file's MCP events (@alto-os/sdk/statewire fileEvents): an agent's cursor from before may be past the events
-    // there are now, and would skip the next ones. Under a new epoch it reads as lost, and the agent reads the file again.
-    if (this.#all("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'mcp_events_kept'").length) {
-      this.ctx.storage.sql.exec("UPDATE mcp_events_kept SET value = ? WHERE key = 'epoch'", crypto.randomUUID());
-    }
   }
 }
 `;

@@ -17,7 +17,6 @@ export const FILES_CALLS = [
   "move",
   "delete",
   "share",
-  "history",
   "fork",
   "trash",
   "restore",
