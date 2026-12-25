@@ -16,6 +16,7 @@
 import { formatCode, pairingCode, sign, signedBytes } from "@statewire/signature";
 import type { HostStart } from "../../../cloud/agent-sessions";
 import { randomId } from "../../../cloud/b64";
+import { altoDesktop } from "./alto-desktop";
 import { loadAccount } from "./cloud";
 import { keepShellPasskey, shellKey, shellPasskey, type ShellPasskey } from "./kept";
 import { fromBase64, toBase64Url } from "./swbn/keys";
@@ -88,13 +89,12 @@ export async function tellHosts(): Promise<void> {
 
 const bytesOf = (text: string) => new Uint8Array(fromBase64(text));
 /**
- * What this browser can confirm with: "here" for Face ID, Touch ID or the device's password; "elsewhere" for a security
- * key or a phone alone, as in Alto's own window on a Mac; "nothing" for a browser that knows no passkeys.
+ * Whether to offer the set-up here. Not in Alto's own window on a Mac: Electron has no Touch ID there without rights the
+ * app doesn't have. Everywhere else it is tried: a browser that says it has none of its own may still have a phone or a
+ * password manager to do it, and an iPhone was seen to say so with Face ID on.
  */
-export const confirmsWith = async (): Promise<"here" | "elsewhere" | "nothing"> => {
-  if (typeof PublicKeyCredential !== "function") return "nothing";
-  return (await PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable().catch(() => false)) ? "here" : "elsewhere";
-};
+export const maySetUp = async (): Promise<boolean> =>
+  typeof PublicKeyCredential === "function" && (!altoDesktop() || (await PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable().catch(() => false)));
 const RAW_P256 = 65;
 const CONFIRM_MS = 2 * 60_000;
 

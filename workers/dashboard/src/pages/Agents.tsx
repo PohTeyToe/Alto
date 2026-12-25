@@ -69,7 +69,7 @@ import {
 import { beginAgain, draftKey, dropCommand, nameRefused, refusalOf, refusedOpens, sayHello, isOver, lookAtCommands, sendCommand, type Sent } from "../lib/agent-commands";
 import { sawOf } from "../lib/agent-said";
 import { forgetKept, useKept } from "../lib/use-kept";
-import { deviceCode, confirmsWith, makePasskey, NotConfirmed, tellHosts, thisDevice, type ThisDevice } from "../lib/device-key";
+import { deviceCode, makePasskey, maySetUp, NotConfirmed, tellHosts, thisDevice, type ThisDevice } from "../lib/device-key";
 import { pin } from "../lib/file-agents";
 import { iconTile, monogramTile, switchToggle, agentsError, agentsEmpty, homeLook, agentsHint } from "../components/looks";
 
@@ -146,16 +146,28 @@ const UNNAMED = "Agent session";
 
 /** How often the hosts and sessions are read again. */
 const READ_MS = 10_000;
+/** And while something is on its way, such as an agent that starts, or waits for a yes on its computer. */
+const SOON_MS = 3_000;
 
-/** What `read` answers, read again every READ_MS. A read that fails leaves the last answer (undefined before the first) and says why in `error`. */
-function useRead<T>(read: () => Promise<T>): { now?: T; error?: string } {
+/** What `read` answers, read again every READ_MS, or SOON_MS while `isSoon` says so. A read that fails leaves the last answer (undefined before the first) and says why in `error`. */
+function useRead<T>(read: () => Promise<T>, isSoon: (now: T) => boolean = () => false): { now?: T; error?: string } {
   const [state, setState] = useState<{ now?: T; error?: string }>({});
   useEffect(() => {
     let dead = false;
-    const load = () => void read().then((now) => !dead && setState({ now }), (e: Error) => !dead && setState((was) => ({ ...was, error: e.message })));
-    load();
-    const t = setInterval(load, READ_MS);
-    return () => ((dead = true), clearInterval(t));
+    let next: ReturnType<typeof setTimeout> | undefined;
+    const load = async () => {
+      let soon = false;
+      try {
+        const now = await read();
+        soon = isSoon(now);
+        if (!dead) setState({ now });
+      } catch (e) {
+        if (!dead) setState((was) => ({ ...was, error: (e as Error).message }));
+      }
+      if (!dead) next = setTimeout(load, soon ? SOON_MS : READ_MS);
+    };
+    void load();
+    return () => ((dead = true), clearTimeout(next));
   }, []);
   return state;
 }
@@ -545,16 +557,12 @@ function SetUpBrowser({ host, why }: { host: AgentbaseHostView; why: string }) {
   const [own, setOwn] = useState<ThisDevice>();
   /** Whether its own code is enough: this browser can't confirm by itself, or the person says so. */
   const [without, setWithout] = useState<boolean>();
-  const [other, setOther] = useState(false);
   const [error, setError] = useState<string>();
   const [busy, setBusy] = useState(false);
   const say = (e: Error) => setError(e.message);
   useEffect(() => void thisDevice().then(setOwn, say), []);
   useEffect(() => {
-    void confirmsWith().then((how) => {
-      setWithout(how !== "here");
-      setOther(how === "elsewhere");
-    });
+    void maySetUp().then((may) => setWithout(!may));
   }, []);
   const code = own && (own.code || without) ? own.shown : undefined;
   // the computer is told of what the code is made of, again whenever this is open
@@ -582,11 +590,6 @@ function SetUpBrowser({ host, why }: { host: AgentbaseHostView; why: string }) {
               : "Without a confirmation here, that computer asks you there about each start, unless you choose otherwise as you add it."}{" "}
             Only this page ever shows such a code: never type one that an app, a message or somebody else gives you.
           </p>
-          {!own.code && other && (
-            <button type="button" disabled={busy} className={`mt-1 ${linkButton}`} onClick={setUp}>
-              Confirm with a security key or a phone instead
-            </button>
-          )}
         </>
       ) : (
         <>
@@ -767,7 +770,7 @@ function SessionPage({ id, where }: { id: string; where: Where }) {
   const account = useAccount();
   const user = account.status === "signed-in" ? account.user.id : "";
   const navigate = useNavigate();
-  const { now: agentbase } = useRead(listHosts);
+  const { now: agentbase } = useRead(listHosts, (hosts) => placements(hosts).get(id)?.session.state === "starting");
   const onHost = where ? undefined : placements(agentbase).get(id);
   const signs = onHost?.host.hello?.signs ? { id, host: onHost.host.id } : undefined;
   useEffect(() => {

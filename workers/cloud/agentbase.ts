@@ -135,6 +135,8 @@ export interface NewDevice {
   key: string;
   passkey?: string;
 }
+/** A start that its host hasn't said a state for after this long waits for its person there. */
+const ASKS_AFTER_MS = 3_000;
 /** How many of them a host is told on each connect: the last ones. */
 const DEVICES_KEPT = 10;
 /** A P-384 or P-256 public key as its raw point, in base64url; the host checks the rest. */
@@ -309,7 +311,8 @@ export class AgentbaseHost extends DurableObject<Env> {
       ...(hello ? { hello } : {}),
       sessions: Object.values(this.#sessions())
         .sort((a, b) => b.at - a.at)
-        .map((s) => (waiting.has(s.id) ? { ...s, waits: true as const } : s)),
+        // one that needs no yes there says its state within moments: until then it only starts
+        .map((s) => (waiting.has(s.id) && Date.now() - s.at > ASKS_AFTER_MS ? { ...s, waits: true as const } : s)),
       at: h.at,
     };
   }
