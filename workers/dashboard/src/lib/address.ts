@@ -23,16 +23,19 @@ export function typedSegments(address: string): string[] | undefined {
       return undefined;
     }
   }
+  // Escape by escape: beside a bare % new URL() still encodes the rest ("50% off" is "50%%20off" in a URL).
   return path
     .split("/")
     .filter(Boolean)
-    .map((s) => {
-      try {
-        return decodeURIComponent(s);
-      } catch {
-        return s;
-      }
-    });
+    .map((s) =>
+      s.replace(/(?:%[0-9a-f]{2})+/gi, (escapes) => {
+        try {
+          return decodeURIComponent(escapes);
+        } catch {
+          return escapes;
+        }
+      }),
+    );
 }
 
 /** Git's smart HTTP routes, as git asks for them under a repository's URL. */

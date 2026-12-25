@@ -54,8 +54,7 @@ import { fail, json } from "./answers";
 import { jsonBody, log } from "./worker";
 import { formatSecret } from "./oauth";
 import { parseLiveWorkerId, type Role } from "../dashboard/src/lib/live-workers/model";
-import { typedSegments } from "../dashboard/src/lib/address";
-import { cleanHandle } from "../dashboard/src/lib/handles";
+import { fileAtAddress } from "./drive";
 import { DESKTOP_APP } from "../dashboard/src/lib/cloud-headers";
 import { cleanText } from "../dashboard/src/lib/shown-name";
 import { MAX_FILES, SESSION_APP, SESSION_ID, aliasFrom, filesBeside, pairOf, sessionPath, startAsSent, appsOn } from "./agent-sessions";
@@ -344,10 +343,10 @@ export async function fileToOpen(ask: FileAsk, user: string, origin: string, exp
   let lw: string | undefined;
   let name = cleanText(ask.name, 120);
   if (typeof ask.path === "string") {
-    const found = await fileAtPath(ask.path, exports);
+    const found = await fileAtAddress(exports, ask.path);
     if (found) {
       app = found.app;
-      lw = found.lw;
+      lw = found.id;
       name ??= cleanText(found.name, 120);
     }
   } else if (typeof ask.app === "string" && typeof ask.lw === "string") {
@@ -366,19 +365,4 @@ export async function fileToOpen(ask: FileAsk, user: string, origin: string, exp
   // An alias nobody asked for is the file's name, and the session takes the next free one if that is taken (openFile).
   const named = typeof ask.alias === "string" && ask.alias ? ask.alias : undefined;
   return { alias: named ?? aliasFrom(name ?? ref.name), ...(named ? {} : { suggested: true as const }), app, lw, name: name ?? ref.name, role, ...(role === "viewer" && mine !== "viewer" ? { viewing: true as const } : {}), own: true, aud: `${origin}/api/cloud/cli/app/${encodeURIComponent(app)}/actor/${lw}/mcp` };
-}
-
-async function fileAtPath(raw: string, exports: any): Promise<{ app: string; lw: string; name: string } | undefined> {
-  const segments = typedSegments(raw);
-  if (!segments || segments.length < 2 || segments.length > 66) return undefined;
-  let handle: string;
-  try {
-    handle = cleanHandle(segments[0]);
-  } catch {
-    return undefined;
-  }
-  const owner: string | null = await exports.Directory.getByName("all").userOf(handle, true);
-  if (!owner) return undefined;
-  const hit: { app: string; id: string } | null = await exports.Drive.getByName(owner).resolve(segments.slice(1));
-  return hit ? { app: hit.app, lw: hit.id, name: segments.at(-1)! } : undefined;
 }

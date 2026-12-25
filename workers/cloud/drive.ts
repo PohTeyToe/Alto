@@ -1,4 +1,6 @@
 import { randomId } from "./b64";
+import { typedSegments } from "../dashboard/src/lib/address";
+import { cleanHandle } from "../dashboard/src/lib/handles";
 import { fileName } from "../dashboard/src/lib/shown-name";
 import { parseLiveWorkerId, type LiveWorkerRef } from "../dashboard/src/lib/live-workers/model";
 // A person's file tree on this host: their folders, and the name and
@@ -415,4 +417,22 @@ export async function fileAt(exports: any, handle: string, segments: string[]): 
   const hit: FileAt["hit"] | null = owner ? await exports.Drive.getByName(owner).locate(segments) : null;
   const ref = hit ? parseLiveWorkerId(hit.id) : undefined;
   return owner && hit && ref ? { owner, hit, ref } : undefined;
+}
+
+/**
+ * The file an address names, with nothing under it: its URL, its path or its names as somebody typed them
+ * (typedSegments). Undefined when it names none. Whoever asks must still be allowed to open it: the caller checks.
+ */
+export async function fileAtAddress(exports: any, address: string): Promise<{ app: string; id: string; name: string } | undefined> {
+  const segments = typedSegments(address);
+  if (!segments || segments.length < 2 || segments.length > 66) return undefined;
+  let handle: string;
+  try {
+    handle = cleanHandle(segments[0]);
+  } catch {
+    return undefined;
+  }
+  const owner: string | null = await exports.Directory.getByName("all").userOf(handle, true);
+  const hit: { app: string; id: string } | null = owner ? await exports.Drive.getByName(owner).resolve(segments.slice(1)) : null;
+  return hit ? { ...hit, name: segments.at(-1)! } : undefined;
 }

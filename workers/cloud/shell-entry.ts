@@ -33,7 +33,7 @@ import { parseConnections } from "../dashboard/src/lib/swbn/manifest";
 import { type AiDecision, type AiSummary, type SpendLimit } from "../dashboard/src/lib/ai-spend";
 import { MAX_UPLOAD_BYTES, SECRETS_TOO_BIG } from "./secrets";
 import { fromBase64 } from "../dashboard/src/lib/swbn/keys";
-import { ROOT } from "./drive";
+import { ROOT, fileAtAddress } from "./drive";
 import { filePeople } from "./file-people";
 import { filesAsTheyCome, listFiles } from "./file-list";
 import { homeWrites } from "./home-layout";
@@ -918,22 +918,7 @@ export class ShellEntry extends WorkerEntrypoint<Env> {
    */
   async #resolvePath(p: string, user: string): Promise<Response> {
     const none = () => fail("not-found", "Nothing at that address, or it isn't shared with you.", 404);
-    let segments: string[];
-    try {
-      segments = p.split("/").filter(Boolean).map((s) => decodeURIComponent(s));
-    } catch {
-      return none();
-    }
-    if (segments.length < 2 || segments.length > 66) return none();
-    let handle: string;
-    try {
-      handle = cleanHandle(segments[0]);
-    } catch {
-      return none();
-    }
-    const owner: string | null = await this.ctx.exports.Directory.getByName("all").userOf(handle, true);
-    if (!owner) return none();
-    const hit: { app: string; id: string } | null = await this.ctx.exports.Drive.getByName(owner).resolve(segments.slice(1));
+    const hit = await fileAtAddress(this.ctx.exports, p);
     const ref = hit && parseLiveWorkerId(hit.id);
     if (!hit || !ref) return none();
     const store = appStore(this.ctx.exports, keptDid(hit.app));
