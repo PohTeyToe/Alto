@@ -194,18 +194,28 @@ export async function mintDeploy(exports: any, user: string, input: { app: strin
 // --- Keys Mint holds for apps it didn't make (AUI-854)
 
 /** A held key, in its DID's object: the private half sealed (ai-keys.ts), bound to the DID. */
-interface Held {
-  did: string;
-  owner: string;
-  /** Accounts the owner shared it with: they sign, they don't manage. */
-  members: string[];
+interface HeldKey {
   sealed: { iv: string; ct: string };
   /** The public half, raw, base64url. */
   publicRaw: string;
   created: number;
-  /** The key that takes over (key-rotate): it signs from when the DID document lists it, and this one until then. */
-  next?: Pick<Held, "sealed" | "publicRaw" | "created">;
 }
+/** An app's keys here. Which of them is the app's now is for its DID document to say: read them with keysOf and #current alone. */
+interface Held extends HeldKey {
+  did: string;
+  owner: string;
+  /** Accounts the owner shared it with: they sign, they don't manage. */
+  members: string[];
+  /** The key that takes over (key-rotate), from when the DID document lists it. */
+  next?: HeldKey;
+  /** The keys before, newest first: kept until the owner removes the app's keys (key-remove). */
+  old?: HeldKey[];
+}
+
+/** Every key held for the app, newest first. */
+const keysOf = (h: Held): HeldKey[] => [...(h.next ? [h.next] : []), { sealed: h.sealed, publicRaw: h.publicRaw, created: h.created }, ...(h.old ?? [])];
+/** A held key as a DID document's keys are compared (allowedKeys). */
+const formOf = (k: HeldKey) => formatKey(storedPublicKey(fromBase64(k.publicRaw)));
 
 /** How long a key-create challenge is good for. */
 const CHALLENGE_MS = 5 * 60 * 1000;
@@ -646,30 +656,42 @@ export class MintStore extends DurableObject<MintEnv> {
 
   /**
    * key-rotate: a new P-384 key beside the one Mint holds, for its owner. Nothing changes until the DID document lists
-   * it; from then on it signs (#heldKey). The old one stays: builds it signed run for as long as the document lists it.
-   * Asked again, it answers the same new key.
+   * it; from then on it is the app's key (#current). The old one stays: builds it signed run for as long as the document
+   * lists it. Asked again before the document lists the new key, it answers the same one.
    */
   heldRotate(user: string, did: string): Promise<Answer<unknown>> {
     return answer(async () => {
-      const said = ({ publicRaw }: { publicRaw: string }) => ({ did, key: toMultikey(storedPublicKey(fromBase64(publicRaw))) });
-      const begun = this.#owned(user, did).next;
-      if (begun) return said(begun);
+      const said = ({ publicRaw }: HeldKey) => ({ did, key: toMultikey(storedPublicKey(fromBase64(publicRaw))) });
+      const before = this.#owned(user, did);
+      const inUse = !!before.next && (await this.#current(before)).publicRaw === before.next.publicRaw;
+      if (before.next && !inUse) return said(before.next);
       const { pkcs8, raw } = await generateP384Key();
       const sealed = await sealKey(await keysKey(aiKeysSecret(this.env)), heldSeal(did), toBase64Url(pkcs8));
       // Read again: another call may have made one, or changed whose key it is, while this one awaited.
       const h = this.#owned(user, did);
-      if (h.next) return said(h.next);
+      if (h.next?.publicRaw !== before.next?.publicRaw) return said(h.next ?? h);
       const next = { sealed, publicRaw: toBase64Url(raw), created: Date.now() };
-      this.ctx.storage.kv.put("held", { ...h, next } satisfies Held);
+      const [current, ...old] = keysOf(h);
+      this.ctx.storage.kv.put("held", { ...h, ...current!, next, ...(old.length ? { old } : {}) } satisfies Held);
       console.log(JSON.stringify({ src: "alto-cloud", event: "mint-key-rotated", did }));
       return said(next);
     });
   }
 
-  /** The key that signs for `h` now: its next one once the DID document lists it, as read live, else the one it has. */
+  /**
+   * The app's key now: the newest one held that its DID document lists, as read live. With none listed, or a document that
+   * can't be read, the one it had before any rotation under way: what is signed is checked against the document anyway.
+   */
+  async #current(h: Held): Promise<HeldKey> {
+    const keys = keysOf(h);
+    if (keys.length === 1) return keys[0]!;
+    const { keys: listed } = await allowedKeys(parseDid(h.did)!, this.#didFetcher());
+    return keys.find((k) => listed.includes(formOf(k))) ?? keys[h.next ? 1 : 0]!;
+  }
+
+  /** #current, opened, for signing. */
   async #heldKey(h: Held): Promise<{ key: CryptoKey; raw: Uint8Array }> {
-    const listed = h.next && (await allowedKeys(parseDid(h.did)!, this.#didFetcher())).keys;
-    const { sealed, publicRaw } = h.next && listed?.includes(formatKey(storedPublicKey(fromBase64(h.next.publicRaw)))) ? h.next : h;
+    const { sealed, publicRaw } = await this.#current(h);
     const raw = fromBase64(publicRaw);
     const pkcs8 = fromBase64(await openKey(await keysKey(aiKeysSecret(this.env)), heldSeal(h.did), sealed));
     return { key: await importMintPrivateKey(pkcs8, raw), raw };
@@ -686,7 +708,7 @@ export class MintStore extends DurableObject<MintEnv> {
 
   /**
    * Keeps `pkcs8` sealed as the key `user` holds for `did`; the caller has shown it controls the DID (an added key the
-   * document lists, or key-create's proof). Another account's key is the app's while the document lists it: one the
+   * document lists, or key-create's proof). Another account's keys are the app's while the document lists any of them: one the
    * app rotated out (a leaked key, a collaborator's who left), or one Mint created that was never listed, gives way. A
    * document that can't be read keeps it. That rule rests on the caller's proof of control: a caller with none
    * (`proved` false: key-create for a DID with no document yet) never replaces another account's key, or anyone signed
@@ -703,22 +725,26 @@ export class MintStore extends DurableObject<MintEnv> {
     }
     if (other && other.owner !== user) {
       const now = await allowedKeys(parseDid(did)!, this.#didFetcher());
-      if (!now.reached || now.keys.includes(formatKey(storedPublicKey(fromBase64(other.publicRaw))))) throw taken();
+      if (!now.reached || keysOf(other).some((k) => now.keys.includes(formOf(k)))) throw taken();
       rotated = true;
     }
     const sealed = await sealKey(await keysKey(aiKeysSecret(this.env)), heldSeal(did), toBase64Url(pkcs8));
-    // Another add may have landed while this one awaited: only the key just found unlisted gives way.
+    // Another add may have landed while this one awaited: only the keys just found unlisted give way.
     const had = kv.get<Held>("held");
     const replacing = !!had && had.owner !== user;
-    if (replacing && !(rotated && had.owner === other!.owner && had.publicRaw === other!.publicRaw)) throw taken();
+    if (replacing && !(rotated && had.owner === other!.owner && keysOf(had).every((k) => keysOf(other!).some((o) => o.publicRaw === k.publicRaw)))) throw taken();
+    // The owner's own keys from before stay beside the new one.
+    const publicRaw = toBase64Url(raw);
+    const old = had && !replacing ? keysOf(had).filter((k) => k.publicRaw !== publicRaw) : [];
     // The replaced owner's members go with their key.
     kv.put("held", {
       did,
       owner: user,
       members: replacing ? [] : (had?.members ?? []),
       sealed,
-      publicRaw: toBase64Url(raw),
+      publicRaw,
       created: how === "created" || replacing ? at : (had?.created ?? at),
+      ...(old.length ? { old } : {}),
     } satisfies Held);
     if (replacing) console.log(JSON.stringify({ src: "alto-cloud", event: "mint-key-replaced", did, reason: "unlisted", how }));
     else console.log(JSON.stringify({ src: "alto-cloud", event: `mint-key-${how}`, did, replaced: !!had }));
@@ -732,7 +758,7 @@ export class MintStore extends DurableObject<MintEnv> {
   heldCarry(user: string, did: string, to: string): Promise<Answer<{ key: string }>> {
     return answer(async () => {
       const h = await this.#movingTo(user, did, to);
-      const pkcs8 = await openKey(await keysKey(aiKeysSecret(this.env)), heldSeal(did), h.sealed);
+      const pkcs8 = await openKey(await keysKey(aiKeysSecret(this.env)), heldSeal(did), (await this.#current(h)).sealed);
       console.log(JSON.stringify({ src: "alto-cloud", event: "mint-key-carried", did, to }));
       return { key: pkcs8 };
     });
@@ -745,9 +771,7 @@ export class MintStore extends DurableObject<MintEnv> {
   heldSignMove(user: string, did: string, to: string): Promise<Answer<{ did: string; to: string; proof: string; op?: MoveOp }>> {
     return answer(async () => {
       const h = await this.#movingTo(user, did, to);
-      const pkcs8 = fromBase64(await openKey(await keysKey(aiKeysSecret(this.env)), heldSeal(did), h.sealed));
-      const raw = fromBase64(h.publicRaw);
-      const key = await importMintPrivateKey(pkcs8, raw);
+      const { key } = await this.#heldKey(h);
       const sig = await signWithMintKey(key, moveStatement(did, to));
       const op = parseDid(did)?.method === "key" ? await signMoveOp(did, to, (data) => signWithMintKey(key, data)) : undefined;
       console.log(JSON.stringify({ src: "alto-cloud", event: "mint-move-signed", did, to }));
@@ -755,7 +779,7 @@ export class MintStore extends DurableObject<MintEnv> {
     });
   }
 
-  /** The key `user` owns for `did`, when `to`'s live document names `did` as moved from: Mint helps only a move `to` takes. */
+  /** What `user` owns for `did`, when `to`'s live document names `did` as moved from: Mint helps only a move `to` takes. */
   async #movingTo(user: string, did: string, to: string): Promise<Held> {
     const h = this.#owned(user, did);
     const next = await readDidDocument(to, this.#didFetcher());
