@@ -12,12 +12,14 @@ In an up-to-date Alto checkout with packages installed, signed in to Cloudflare 
    node scripts/restore.mjs find "/<handle>/<folders>/<name>"
    ```
 
-   A file in Trash has no address. `find` then says its owner's user id, and their file tree has the file:
+   **Check that it's the right one:** `name`, and `made`, when it was made. If the lost file is gone, a newer one of the same name may be there, or `plan` for `plan.pdf`. Then look in Trash.
+
+   A file in Trash or an unsaved draft has no address. `find` then says its owner's user id, and their file tree has the file:
 
    ```sh
    umask 077; export CLOUDFLARE_ACCOUNT_ID=5c52327048f352f85fb041947c406ab4
    cf durable-objects export --worker appos-cloud --class Drive --name <owner's user id> -o drive.sqlite
-   sqlite3 -readonly drive.sqlite "select app, id, name from files where trashed is not null"
+   sqlite3 -readonly drive.sqlite "select app, id, name from files where (trashed is not null or draft is not null) and name like '%<part of its name>%'"
    rm drive.sqlite
    ```
 2. **Find the moment,** just before the damage. Worker logs go back 7 days: search `appos-cloud` for the app's DID and `upgraded`, `actor-trashed` or `runner-error`. If a deploy did it, take the minute before.

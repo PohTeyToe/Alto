@@ -116,14 +116,21 @@ export class RestoreEntry extends WorkerEntrypoint<Env> {
     return appRunner(this.ctx.exports, file.app, file);
   }
 
-  /** The file at `address` (/<handle>/<folders>/<name>, or its URL), as look() and start() name it, and its owner's user id. */
-  async find(address: string): Promise<{ app: string; file: string; name: string; owner: string }> {
+  /**
+   * The file at `address` now (/<handle>/<folders>/<name>, or its URL), as look() and start() name it, and its owner's
+   * user id. It may be another than the one that was lost: `name` and `made` tell, and `unused`, what of the address is past it.
+   */
+  async find(address: string): Promise<{ app: string; file: string; name: string; made?: string; owner: string; unused?: string }> {
     const [first = "", ...path] = new URL(address, "https://alto.invalid").pathname.split("/").filter(Boolean).map(decodeURIComponent);
     const handle = cleanHandle(first);
     const at = await fileAt(this.ctx.exports, handle, path);
-    if (at) return { app: at.hit.app, file: at.hit.id, name: at.hit.name, owner: at.owner };
+    if (at) {
+      const { app, id, name, rest } = at.hit;
+      const made: number | null = await this.ctx.exports.Drive.getByName(at.owner).made(app, id);
+      return { app, file: id, name, ...(made === null ? {} : { made: new Date(made).toISOString() }), owner: at.owner, ...(rest.length ? { unused: rest.join("/") } : {}) };
+    }
     const owner: string | null = await this.ctx.exports.Directory.getByName("all").userOf(handle, true);
-    throw new Error(owner ? `@${handle} has no file there; one in Trash has no address. Their user id: ${owner}` : `Nobody has or had the handle @${handle}.`);
+    throw new Error(owner ? `@${handle} has no file there; a draft and one in Trash have no address. Their user id: ${owner}` : `Nobody has or had the handle @${handle}.`);
   }
 
   /** What a restore of `file` (its id, cloud-<Class>-<key>) to `at` would go back to. Changes nothing. */
