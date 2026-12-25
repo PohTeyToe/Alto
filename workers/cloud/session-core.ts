@@ -1271,6 +1271,7 @@ export class SessionCore {
     const ac = new AbortController();
     this.#readers.set(key, ac);
     const stillOpen = () => this.#file(f.alias)?.at === f.at && !ac.signal.aborted;
+    let reader: ReadableStreamDefaultReader<string> | undefined;
     try {
       const cursor = this.#kv.get<string>(`cursor:${key}`);
       const res = await this.#upstream(f, { jsonrpc: "2.0", id: 1, method: "events/stream", params: { name: event, ...(cursor ? { cursor } : {}) } }, ac.signal);
@@ -1278,7 +1279,7 @@ export class SessionCore {
         await res.body?.cancel().catch(() => {});
         return;
       }
-      const reader = res.body.pipeThrough(new TextDecoderStream()).getReader();
+      reader = res.body.pipeThrough(new TextDecoderStream()).getReader();
       let buf = "";
       for (;;) {
         const { value, done } = await reader.read();
@@ -1309,10 +1310,10 @@ export class SessionCore {
           }
         }
       }
-      await reader.cancel().catch(() => {});
     } catch (e) {
       if (!ac.signal.aborted) this.#place.log("session-upstream-ended", { code: e instanceof UpstreamError ? "refused" : "dropped" });
     } finally {
+      if (reader) await reader.cancel().catch(() => {});
       if (this.#readers.get(key) === ac) this.#readers.delete(key);
     }
   }
