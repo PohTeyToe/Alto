@@ -1,4 +1,4 @@
-// A copy of assistant-ui/board packages/cli/src/boards.ts at 60aecdafc31bf43306320f857e63c9a0c8a5ab9d: change it there, then pnpm -C packages/cli sync:board.
+// A copy of assistant-ui/board packages/cli/src/boards.ts at 67a5e37a013e565fe6685d819126d3165e07e692: change it there, then pnpm -C packages/cli sync:board.
 /** The boards attached on this machine and a client for each. A key's prefix picks its board. */
 import { cmd } from "./edition.ts";
 import { BoardClient, type Identity } from "./client.ts";

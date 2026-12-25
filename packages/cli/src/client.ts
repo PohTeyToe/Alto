@@ -1,4 +1,4 @@
-// A copy of assistant-ui/board packages/cli/src/client.ts at 60aecdafc31bf43306320f857e63c9a0c8a5ab9d: change it there, then pnpm -C packages/cli sync:board.
+// A copy of assistant-ui/board packages/cli/src/client.ts at 67a5e37a013e565fe6685d819126d3165e07e692: change it there, then pnpm -C packages/cli sync:board.
 /**
  * The board over HTTP: every call is one request to the actor's `/api/board/…` (docs/contract.md).
  * `x-board-agent` and `x-board-session` name the agent; the member is the sign-in's.
@@ -10,6 +10,7 @@ import { bearer, forgetToken, hostOf, SignedOut } from "./auth.ts";
 import { configDir, readJson, writeJson, type BoardEntry } from "./config.ts";
 import { callersMistake } from "./exit.ts";
 import { hearLatest } from "./update.ts";
+import type { InboxLaneEvent } from "./inbox.ts";
 import type { HookTexts, Part, Served } from "./prompts.ts";
 import { BOARD_PROTOCOL, CLI_CONTRACT, type BoardDevice, type BoardEvent, type Conversation, type Topic, type DocumentResponse, type CommandResult, type LogEntry, type Message, type Refusal, type Task } from "./protocol.ts";
 
@@ -117,13 +118,18 @@ const signInIn = (refused: Refused, identity: Identity): string | undefined => {
 /** An item of a board's agent inbox (apps/board/src/engine/agent-inbox.ts). Its `text` is the board's words. */
 export type InboxItem = { id: string; kind: "outcome" | "words" | "turn"; task: string; title: string; text: string; command: string; waitedOn?: string; stopped?: { agent?: string; at: string } };
 export type Op = { op: string } & Record<string, unknown>;
+/** A row of a lane: a board's, or the workspace's, whose `at` is a number (a board's: an ISO time). */
+export type LaneRow = BoardEvent | InboxLaneEvent;
 /** Where a connection to a lane starts; asked for (`follow`'s `open`), what already waits on the agent there. */
-export type LaneStart = { seq: number; head: number; open?: BoardEvent[]; more?: number };
+export type LaneStart = { seq: number; head: number; open?: LaneRow[]; more?: number };
 /**
  * `onEvent`'s rows rise by seq over GET events and over a lane's one MCP stream; over a server's MCP events one stream
  * per type (no order between them), one may come late, below a row handed over already. Each comes once.
+ *
+ * Where to read from next is the highest row's seq, unless a follower says another: `place`, with a row (it may not have
+ * all before that row), or by itself (`onPlace`), once it has.
  */
-export type LaneHandlers = { onStart?: (start: LaneStart) => void; onEvent: (event: BoardEvent) => void };
+export type LaneHandlers = { onStart?: (start: LaneStart) => void; onEvent: (event: LaneRow, place?: number) => void; onPlace?: (place: number) => void };
 
 /**
  * Another way to follow a lane than its GET events stream, for one connection (`follow`'s): the Alto CLI's follows it
@@ -133,8 +139,11 @@ export type LaneHandlers = { onStart?: (start: LaneStart) => void; onEvent: (eve
  */
 export type LaneFollower = (client: BoardClient, from: number | "now", handlers: LaneHandlers, signal: AbortSignal, open: boolean) => Promise<void | "unserved">;
 let laneFollower: LaneFollower | undefined;
-export const followLanesWith = (follower: LaneFollower | undefined): void => {
+/** Follows every lane with `follower` from now on; answers the one until now, for what it leaves to it. */
+export const followLanesWith = (follower: LaneFollower | undefined): LaneFollower | undefined => {
+  const before = laneFollower;
   laneFollower = follower;
+  return before;
 };
 
 /**
@@ -646,10 +655,10 @@ export class BoardClient {
    * `open`: the start says what already waits on this agent (`open=1`, AUI-451): its `open` rows, as the lane would
    * carry them, but those this connection replays, and how many more there are (`more`).
    */
-  async follow(from: number | "now", handlers: LaneHandlers, signal?: AbortSignal, maxAgeMs?: number, ask: { open?: boolean; copy?: boolean } = {}): Promise<void> {
-    // A copy (`hears=0`) reads GET events: an MCP subscription is its agent hearing the lane.
+  async follow(from: number | "now", handlers: LaneHandlers, signal?: AbortSignal, maxAgeMs?: number, ask: { open?: boolean; copy?: boolean; direct?: boolean } = {}): Promise<void> {
+    // `direct`: GET events, whatever follows the lane otherwise (its follower asks so: session-lane.ts). A copy (`hears=0`) reads GET events: an MCP subscription is its agent hearing the lane.
     await this.#aged(signal, maxAgeMs, async (aged) => {
-      if (!ask.copy && laneFollower && (await laneFollower(this, from, handlers, aged, ask.open === true)) !== "unserved") return;
+      if (!ask.copy && !ask.direct && laneFollower && (await laneFollower(this, from, handlers, aged, ask.open === true)) !== "unserved") return;
       await this.#follow(from, handlers, aged, ask.open === true, ask.copy === true);
     });
   }
@@ -757,7 +766,7 @@ export class BoardClient {
             if (waitMs <= 0 && start.head <= start.seq) controller.abort();
           },
           onEvent: (event) => {
-            events.push(event);
+            events.push(event as BoardEvent);
             seq = Math.max(seq, event.seq);
             head = Math.max(head, event.seq);
             clearTimeout(settle);
