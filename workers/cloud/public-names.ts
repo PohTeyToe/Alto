@@ -17,7 +17,7 @@ const PLATFORM =
   "dev staging prod production beta test demo example examples dashboard console internal publisher publishers everyone anonymous " +
   "unknown null undefined files home new explore desktop agents agentbase well-known";
 
-/** Well-known names someone would be taken for: nobody has one, alone or with a word of GENERIC beside it. */
+/** Well-known names someone would be taken for: nobody has one, alone or with a number, another of them or a word of these lists beside it. */
 const KNOWN =
   "adobe airbnb airtable alibaba amazon amex android anthropic apple asana atlassian aws azure binance bitbucket chase chatgpt chrome " +
   "claude cloudflare codex coinbase cursor databricks datadog deepmind discord disney docusign dropbox ebay facebook fedex figma firefox " +
@@ -25,7 +25,7 @@ const KNOWN =
   "microsoft mozilla netflix netlify nike notion nvidia openai oracle outlook paypal perplexity pinterest reddit revolut robinhood " +
   "salesforce samsung shopify signal slack snapchat sony spotify square stripe supabase telegram tesla tiktok trello twilio twitch " +
   "twitter uber venmo vercel visa whatsapp wise wordpress yahoo youtube zoom";
-const GENERIC = "ai app apps account accounts admin billing cloud dev get help hq inc io join labs login mint my os pay payments security staff store studio support team the try";
+const GENERIC = "ai bank cloud code get hq inc io join labs my os real studio the try update updates";
 
 /**
  * Alto's name and its maker's, and the marks only Alto gives, on the publisher line
@@ -47,19 +47,38 @@ export const plainName = (name: string): string => fold(name.replaceAll("-", "")
 export const namesOf = (list: string): Set<string> => new Set(list.split(/\s+/).filter(Boolean).map(plainName));
 
 const RESERVED = namesOf(`${NETWORK} ${PLATFORM}`);
-const KNOWN_WORDS = namesOf(KNOWN);
-const GENERIC_WORDS = namesOf(GENERIC);
 const BRAND_WORDS = namesOf(BRANDS);
 
-const generic = `(?:${[...GENERIC_WORDS].join("|")})*`;
-/** A well-known name or a brand of ours with only generic words around it, joined up (stripe, str1pe, stripesupport, altoteam). */
-const KNOWN_ALONE = new RegExp(`^${generic}(?:${[...KNOWN_WORDS, ...BRAND_WORDS].join("|")})${generic}$`);
+const KNOWN_WORDS = namesOf(`${KNOWN} ${BRANDS}`);
+const AROUND_WORDS = namesOf(`${GENERIC} ${PLATFORM} ${NETWORK}`);
+/** The longest stretch of a name that `fold` may take for one of these words: rn and vv are two letters for one. */
+const LONGEST = 2 * Math.max(...[...KNOWN_WORDS, ...AROUND_WORDS].map((w) => w.length));
+
+/**
+ * Whether `joined`, a name without its hyphens, is well-known names or brands of ours and only numbers and generic words
+ * around them (str1pe, stripe2, paypalsecure, altoteam, googlegemini). One pass, never a backtracking pattern: at each
+ * place it notes whether what is before it can be read so, without (0) and with (1) a known name in it.
+ */
+function knownAlone(joined: string): boolean {
+  const reads = [new Set([0]), new Set<number>()] as const;
+  for (let i = 0; i < joined.length; i++) {
+    if (!reads[0].has(i) && !reads[1].has(i)) continue;
+    const number = /\d/.test(joined[i]!);
+    for (let j = i + 1; j <= Math.min(joined.length, i + LONGEST); j++) {
+      const word = fold(joined.slice(i, j));
+      const around = (number && j === i + 1) || AROUND_WORDS.has(word);
+      for (const known of reads) if (around && known.has(i)) known.add(j);
+      if (KNOWN_WORDS.has(word)) reads[1].add(j);
+    }
+  }
+  return reads[1].has(joined.length);
+}
 
 /**
  * Whether `name` reads as a brand of ours: with its hyphens dropped it holds one anywhere (apposteam, myappos,
  * app-os-team). A brand short enough to sit inside ordinary words (alto, aui: dalton, gaius) counts only as a run of
- * whole hyphen-separated parts (alto-sax), with only generic words around it (KNOWN_ALONE), or, for Alto's own, with a
- * number after it (alto2, alto365x).
+ * whole hyphen-separated parts (alto-sax), with only numbers and generic words around it (knownAlone), or, for Alto's
+ * own, with a number after it, whatever follows (alto365x).
  */
 function brandIn(name: string): boolean {
   const joined = plainName(name);
@@ -72,8 +91,9 @@ function brandIn(name: string): boolean {
   return false;
 }
 
-/** Whether `name` (a handle: a to z, 0 to 9, hyphens) is kept back: nobody takes it anew or publishes under it. */
+/** Whether `name` (a handle: a to z, 0 to 9, hyphens; a longer one is none) is kept back: nobody takes it anew or publishes under it. */
 export function isKeptBack(name: string): boolean {
+  if (name.length > 32) return false;
   const joined = name.replaceAll("-", "");
-  return RESERVED.has(fold(joined)) || /^(mx|ns|dns|smtp|www)\d*$/.test(joined) || brandIn(name) || KNOWN_ALONE.test(fold(joined));
+  return RESERVED.has(fold(joined)) || /^(mx|ns|dns|smtp|www)\d*$/.test(joined) || brandIn(name) || knownAlone(joined);
 }
