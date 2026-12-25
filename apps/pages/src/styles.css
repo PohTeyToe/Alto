@@ -216,6 +216,33 @@ button.page-icon:is(:hover, :focus-visible, [data-open]) {
   box-shadow: 0 0 0 1px var(--ink-3);
 }
 
+/* The settings: a row each, its name on the left and what sets it on the right, a hairline between two. */
+.setting {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  min-height: 44px;
+}
+.setting + .setting {
+  border-top: 1px solid var(--line);
+}
+.setting > .field {
+  width: 132px;
+}
+/* What they set: the size of the page's words, and how wide the column is. */
+.page[data-size="small"] .doc {
+  font-size: 14px;
+  line-height: 22px;
+}
+.page[data-size="large"] .doc {
+  font-size: 17px;
+  line-height: 28px;
+}
+.page[data-wide] .sheet {
+  max-width: none;
+}
+
 .about-room {
   height: 200px;
 }
@@ -223,6 +250,7 @@ button.page-icon:is(:hover, :focus-visible, [data-open]) {
 .title {
   display: block;
   width: 100%;
+  field-sizing: content;
   margin-bottom: 8px;
   overflow: hidden;
   resize: none;
@@ -261,7 +289,7 @@ button.page-icon:is(:hover, :focus-visible, [data-open]) {
   padding-top: 14px;
   font: 500 17px/24px var(--font);
 }
-.blk:first-child {
+.doc > .blk:first-child {
   padding-top: 3px;
 }
 
@@ -302,7 +330,7 @@ button.page-icon:is(:hover, :focus-visible, [data-open]) {
 .blk[data-kind="todo"]::before {
   content: "";
   position: absolute;
-  top: 7px;
+  top: calc(3px + (1lh - 16px) / 2);
   left: calc(var(--in, 0px) + 4px);
   width: 16px;
   height: 16px;
@@ -346,25 +374,37 @@ button.page-icon:is(:hover, :focus-visible, [data-open]) {
   font: 400 12.5px/20px var(--mono);
   tab-size: 2;
 }
-/* A divider holds no caret, so it is outlined while it is what is selected. */
-.blk[data-kind="divider"] {
-  padding: 11px 0;
+/* A rule is Lexical's `hr` itself: a hairline across the middle of its own height, so the pointer finds it. Picked
+   whole, its line is the navy of what is selected. */
+hr.blk {
+  height: 23px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: linear-gradient(var(--line-2), var(--line-2)) center / 100% 1px no-repeat;
   cursor: default;
 }
-.blk > hr {
-  height: 1px;
+hr.blk.is-chosen {
+  background:
+    linear-gradient(var(--navy), var(--navy)) center / 100% 1px no-repeat,
+    var(--pick);
+}
+/* Lexical's own elements, without what a browser gives them: a quote's margins, and code as a block. */
+.doc blockquote {
   margin: 0;
-  border: 0;
-  background: var(--line-2);
 }
-.blk.is-picked > hr {
-  background: var(--navy);
-  box-shadow: 0 0 0 0.5px var(--navy);
+code.blk {
+  display: block;
 }
-
-/* While blocks are picked whole there is no place to type, so no caret. */
-.doc.is-picking {
-  caret-color: transparent;
+/* Underline and strike are classes Lexical puts on its text. */
+.doc .u {
+  text-decoration: underline;
+}
+.doc .s {
+  text-decoration: line-through;
+}
+.doc .u.s {
+  text-decoration: underline line-through;
 }
 /* A block picked whole, by the band: on the ground of what is selected, a little past its words at either side. */
 .blk.is-chosen {
@@ -373,6 +413,10 @@ button.page-icon:is(:hover, :focus-visible, [data-open]) {
   box-shadow:
     -6px 0 0 var(--pick),
     6px 0 0 var(--pick);
+}
+/* A quote picked whole keeps square corners: round ones would bend its line. */
+.blk[data-kind="quote"].is-chosen {
+  border-radius: 0;
 }
 /* Code picked whole keeps its card: its corners and its shadow. */
 .blk[data-kind="code"].is-chosen {
@@ -438,25 +482,25 @@ button.page-icon:is(:hover, :focus-visible, [data-open]) {
 .doc[contenteditable="false"] > .blk[data-kind="text"][data-empty]:only-child::after {
   content: "Nothing here yet.";
 }
-.doc[contenteditable="true"] > .blk[data-kind="h1"][data-empty]::after {
+.doc[contenteditable="true"] .blk[data-kind="h1"][data-empty]::after {
   content: "Heading 1";
 }
-.doc[contenteditable="true"] > .blk[data-kind="h2"][data-empty]::after {
+.doc[contenteditable="true"] .blk[data-kind="h2"][data-empty]::after {
   content: "Heading 2";
 }
-.doc[contenteditable="true"] > .blk[data-kind="h3"][data-empty]::after {
+.doc[contenteditable="true"] .blk[data-kind="h3"][data-empty]::after {
   content: "Heading 3";
 }
-.doc[contenteditable="true"] > .blk:is([data-kind="bullet"], [data-kind="number"])[data-empty]::after {
+.doc[contenteditable="true"] .blk:is([data-kind="bullet"], [data-kind="number"])[data-empty]::after {
   content: "List";
 }
-.doc[contenteditable="true"] > .blk[data-kind="todo"][data-empty]::after {
+.doc[contenteditable="true"] .blk[data-kind="todo"][data-empty]::after {
   content: "To-do";
 }
-.doc[contenteditable="true"] > .blk[data-kind="quote"][data-empty]::after {
+.doc[contenteditable="true"] .blk[data-kind="quote"][data-empty]::after {
   content: "Quote";
 }
-.doc[contenteditable="true"] > .blk[data-kind="code"][data-empty]::after {
+.doc[contenteditable="true"] .blk[data-kind="code"][data-empty]::after {
   content: "Code";
 }
 

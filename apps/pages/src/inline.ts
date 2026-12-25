@@ -1,6 +1,6 @@
-// A block's words, three ways: the inline Markdown the file keeps (backend/src/doc.ts says which), runs of text with
-// their marks, which the editor works on, and the elements a browser shows. A place in a block is an offset in its
-// plain text, where a line break counts one.
+// A block's words, two ways: the inline Markdown the file keeps (backend/src/doc.ts says which), and runs of text with
+// their marks, which the editor turns into Lexical's nodes and back (editor.ts). A place in a block is an offset in
+// its plain text, where a line break counts one.
 
 export const MARKS = ["bold", "italic", "underline", "strike", "code"] as const;
 export type Mark = (typeof MARKS)[number];
@@ -35,17 +35,6 @@ export function slice(runs: Run[], from: number, to = Infinity): Run[] {
     at += run.text.length;
   }
   return out;
-}
-
-/** The runs with `change` made to those from `from` to `to`. */
-export function restyle(runs: Run[], from: number, to: number, change: (run: Run) => Run): Run[] {
-  return tidy([...slice(runs, 0, from), ...slice(runs, from, to).map(change), ...slice(runs, to)]);
-}
-
-/** The marks and link a letter typed at `at` takes: those of the letter before it, or at a start the one after. */
-export function styleAt(runs: Run[], at: number): { marks: number; href?: string } {
-  const [run] = at > 0 ? slice(runs, at - 1, at) : slice(runs, 0, 1);
-  return { marks: run?.marks ?? 0, href: run?.href };
 }
 
 /** The link around `at`, if it is in one: where it starts and ends. */
@@ -209,110 +198,4 @@ export function toMarkdown(runs: Run[]): string {
   }
   turn(0, undefined);
   return out;
-}
-
-// Elements
-
-const TAGS: [number, string][] = [[BIT.code, "code"], [BIT.bold, "strong"], [BIT.italic, "em"], [BIT.underline, "u"], [BIT.strike, "s"]];
-
-/**
- * Runs as nodes. A line break is a `br`, and a block that is empty or ends in one gets one more, which holds the line
- * open for the caret and is not text (leaves() leaves it out).
- */
-export function toNodes(runs: Run[]): DocumentFragment {
-  const out = document.createDocumentFragment();
-  let link: HTMLElement | undefined;
-  for (const run of tidy(runs)) {
-    if (!run.href) link = undefined;
-    else if (link?.dataset.href !== run.href) {
-      link = document.createElement("a");
-      link.dataset.href = run.href;
-      link.setAttribute("role", "link");
-      out.append(link);
-    }
-    let into: Node = link ?? out;
-    for (const [bit, tag] of TAGS) if (run.marks & bit) into = into.appendChild(document.createElement(tag));
-    run.text.split("\n").forEach((line, i) => {
-      if (i) into.appendChild(document.createElement("br"));
-      if (line) into.appendChild(document.createTextNode(line));
-    });
-  }
-  const text = plain(runs);
-  if (!text || text.endsWith("\n")) out.append(document.createElement("br"));
-  return out;
-}
-
-/** What a browser's own editing leaves around text: its tag, or the style it wrote. */
-function marksOf(el: HTMLElement, marks: number): number {
-  const tag = el.tagName;
-  if (tag === "B" || tag === "STRONG") marks |= BIT.bold;
-  if (tag === "I" || tag === "EM") marks |= BIT.italic;
-  if (tag === "U") marks |= BIT.underline;
-  if (tag === "S" || tag === "STRIKE" || tag === "DEL") marks |= BIT.strike;
-  if (tag === "CODE") marks |= BIT.code;
-  const { fontWeight, fontStyle, textDecorationLine } = el.style;
-  if (fontWeight) marks = fontWeight === "bold" || Number(fontWeight) >= 600 ? marks | BIT.bold : marks & ~BIT.bold;
-  if (fontStyle) marks = fontStyle === "italic" ? marks | BIT.italic : marks & ~BIT.italic;
-  if (textDecorationLine.includes("underline")) marks |= BIT.underline;
-  if (textDecorationLine.includes("line-through")) marks |= BIT.strike;
-  return marks;
-}
-
-/** A block's text nodes and line breaks, in order, without the last `br` that only holds a line open. */
-function leaves(block: HTMLElement): (Text | HTMLBRElement)[] {
-  const walker = document.createTreeWalker(block, NodeFilter.SHOW_TEXT | NodeFilter.SHOW_ELEMENT, (node) => (node instanceof Text || node instanceof HTMLBRElement ? NodeFilter.FILTER_ACCEPT : NodeFilter.FILTER_SKIP));
-  const out: (Text | HTMLBRElement)[] = [];
-  while (walker.nextNode()) out.push(walker.currentNode as Text | HTMLBRElement);
-  if (out.at(-1) instanceof HTMLBRElement) out.pop();
-  return out;
-}
-
-/** A block's element read back as runs, after the browser changed it. */
-export function fromNodes(block: HTMLElement): Run[] {
-  const runs: Run[] = [];
-  for (const leaf of leaves(block)) {
-    let marks = 0;
-    let href: string | undefined;
-    const around: HTMLElement[] = [];
-    for (let el = leaf.parentElement; el && el !== block; el = el.parentElement) around.unshift(el);
-    for (const el of around) {
-      marks = marksOf(el, marks);
-      href = el.dataset.href ?? href;
-    }
-    // A space the browser kept from folding is a space.
-    runs.push({ text: leaf instanceof Text ? leaf.data.replace(/\u00a0/g, " ") : "\n", marks, ...(href && { href }) });
-  }
-  return tidy(runs);
-}
-
-/** How far into a block's text a place in its element is. */
-export function offsetOf(block: HTMLElement, node: Node, offset: number): number {
-  const before = document.createRange();
-  before.setStart(block, 0);
-  before.setEnd(node, offset);
-  let n = 0;
-  for (const leaf of leaves(block)) {
-    if (leaf === node) return n + offset;
-    const [inside, end] = leaf instanceof Text ? [leaf, leaf.length] : [leaf.parentNode!, [...leaf.parentNode!.childNodes].indexOf(leaf) + 1];
-    if (before.comparePoint(inside, end) > 0) break;
-    n += leaf instanceof Text ? leaf.length : 1;
-  }
-  return n;
-}
-
-/** The place in a block's element that is `offset` into its text: at the end of what comes before, so typing goes on in it. */
-export function pointAt(block: HTMLElement, offset: number): [Node, number] {
-  let n = 0;
-  for (const leaf of leaves(block)) {
-    if (leaf instanceof Text) {
-      if (offset <= n + leaf.length) return [leaf, offset - n];
-      n += leaf.length;
-    } else {
-      if (offset <= n) return [leaf.parentNode!, [...leaf.parentNode!.childNodes].indexOf(leaf)];
-      n++;
-    }
-  }
-  // After everything: before the `br` that holds the last line open, or in an element with nothing in it.
-  const last = block.lastChild;
-  return last instanceof HTMLBRElement ? [block, block.childNodes.length - 1] : [block, block.childNodes.length];
 }

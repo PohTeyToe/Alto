@@ -1,14 +1,59 @@
-// The page's blocks as one editable element. The browser does what it does well, typing and deleting inside one block
-// and moving the caret; everything that changes more than a block's own text is done here, on the blocks, and drawn
-// again: a new block, two joined, a mark, a paste. After each change the editor hands back an Edit (backend/src/doc.ts)
-// of what it changed, by block id, so what someone else changed meanwhile stays.
+// The page's blocks as one editable element, run by Lexical (lexical.dev): typing, the selection, Enter and Backspace,
+// lists, marks, paste and the keyboards of every platform are its own. This file is what is between it and the file:
 //
-// Each block is a `.blk` in the root, its words straight inside it (inline.ts). What marks a row (a bullet, a number, a
-// to-do's box) is drawn by styles.css from the block's data attributes, so nothing but words is in the way of the caret.
+//   - The file keeps blocks by id, their words as inline Markdown (backend/src/doc.ts). Lexical keeps a tree of nodes.
+//     Each block is one node of it, a row: a paragraph, a heading, a quote, code, a rule, or an item of a list (which
+//     Lexical nests, where a block is set in). After each change the rows are read back as blocks and what differs is
+//     handed on as an Edit, by block id, so what someone else changed meanwhile stays.
+//   - What the file says is drawn into the tree (set): in place where only words changed, else all of it.
+//   - What changes whole blocks (a kind, a move, a duplicate, what the "/" menu picks) is done on the blocks and drawn
+//     again: one rule for a block, whatever made it.
+//   - Undo is this person's own changes, block by block, not Lexical's history of whole states, which would take back
+//     what others wrote since.
+//
+// Each row's element is marked (#dress) with the block's id and kind, which styles.css draws by and main.tsx finds
+// blocks by.
+import { $createCodeNode, $isCodeNode, CodeNode } from "@lexical/code";
+import { $createHorizontalRuleNode, $isHorizontalRuleNode, HorizontalRuleNode } from "@lexical/extension";
+import { $createLinkNode, $isLinkNode, $toggleLink, LinkNode } from "@lexical/link";
+import { $createListItemNode, $createListNode, $isListItemNode, $isListNode, ListItemNode, ListNode, registerList } from "@lexical/list";
+import { BOLD_ITALIC_STAR, BOLD_STAR, CHECK_LIST, CODE, HEADING, INLINE_CODE, ITALIC_STAR, ORDERED_LIST, QUOTE, registerMarkdownShortcuts, STRIKETHROUGH, UNORDERED_LIST, type ElementTransformer } from "@lexical/markdown";
+import { $createHeadingNode, $createQuoteNode, $isHeadingNode, $isQuoteNode, HeadingNode, QuoteNode, registerRichText } from "@lexical/rich-text";
 import { stretch } from "alto-ui/rebase";
+import {
+  $createLineBreakNode,
+  $createParagraphNode,
+  $createRangeSelection,
+  $createTextNode,
+  $getNearestNodeFromDOMNode,
+  $getNodeByKey,
+  $getRoot,
+  $getSelection,
+  $isElementNode,
+  $isLineBreakNode,
+  $isRangeSelection,
+  $isTextNode,
+  $setSelection,
+  COMMAND_PRIORITY_HIGH,
+  createEditor,
+  FORMAT_TEXT_COMMAND,
+  INDENT_CONTENT_COMMAND,
+  mergeRegister,
+  OUTDENT_CONTENT_COMMAND,
+  PASTE_COMMAND,
+  REDO_COMMAND,
+  SKIP_SCROLL_INTO_VIEW_TAG,
+  UNDO_COMMAND,
+  type ElementNode,
+  type LexicalEditor,
+  type LexicalNode,
+  type NodeKey,
+  type PointType,
+  type TextFormatType,
+} from "lexical";
 import { apply, diff, LISTS, MAX, same, type Block, type Edit, type Kind } from "../backend/src/doc";
-import { fromHtml, fromText, toHtml, toText, type Loose } from "./clip";
-import { BIT, fromMarkdown, fromNodes, length, linkAt, linkOf, offsetOf, plain, pointAt, restyle, slice, styleAt, tidy, toMarkdown, toNodes, type Mark, type Run } from "./inline";
+import { fromText, toHtml, toText, type Loose } from "./clip";
+import { BIT, fromMarkdown, length, linkAt, linkOf, plain, slice, tidy, toMarkdown, type Mark, type Run } from "./inline";
 
 /** A place in the page: how far into a block's text. */
 export type Pos = { id: string; at: number };
@@ -20,23 +65,34 @@ export type Chosen = { collapsed: boolean; marks: number; href?: string; kind?: 
 
 /** The line a page with no blocks shows, so there is somewhere to type. It is kept with the first edit. */
 const START: Block = { id: "start", kind: "text", text: "" };
-const HEADINGS: readonly Kind[] = ["h1", "h2", "h3"];
+/** An update that draws what the file says: nothing of it is this person's to send or to undo. */
+const REMOTE = "pages-remote";
+/** An update that takes back a change, or makes it again: it is sent, and not remembered as a change of its own. */
+const UNDOING = "pages-undo";
 
-const parsed = new WeakMap<Block, Run[]>();
-function runsOf(b: Block): Run[] {
+/** Our marks, as Lexical names them. */
+const FORMATS: [Mark, TextFormatType][] = [
+  ["bold", "bold"],
+  ["italic", "italic"],
+  ["underline", "underline"],
+  ["strike", "strikethrough"],
+  ["code", "code"],
+];
+
+const parsed = new WeakMap<object, Run[]>();
+function runsOf(b: Loose): Run[] {
   let runs = parsed.get(b);
   if (!runs) parsed.set(b, (runs = b.kind === "divider" ? [] : b.kind === "code" ? tidy([{ text: b.text, marks: 0 }]) : fromMarkdown(b.text)));
   return runs;
 }
 const len = (b: Block) => length(runsOf(b));
-const bare = (runs: Run[]): Run[] => tidy([{ text: plain(runs), marks: 0 }]);
-const made = (id: string, kind: Kind, runs: Run[], more: { checked?: boolean; indent?: number } = {}): Block => ({
-  id,
+const loose = (kind: Kind, runs: Run[], more: { checked?: boolean; indent?: number } = {}): Loose => ({
   kind,
   text: kind === "divider" ? "" : kind === "code" ? plain(runs) : toMarkdown(runs),
   ...(kind === "todo" && more.checked && { checked: true as const }),
   ...(LISTS.includes(kind) && more.indent ? { indent: Math.min(more.indent, MAX.indent) } : {}),
 });
+const made = (id: string, kind: Kind, runs: Run[], more: { checked?: boolean; indent?: number } = {}): Block => ({ id, ...loose(kind, runs, more) });
 const withRuns = (b: Block, runs: Run[]): Block => made(b.id, b.kind, runs, b);
 const retype = (b: Block, kind: Kind): Block => (b.kind === kind ? b : made(b.id, kind, runsOf(b), b));
 const caret = (id: string, at: number): Sel => ({ anchor: { id, at }, focus: { id, at } });
@@ -49,45 +105,133 @@ function edited(blocks: Block[], edit: Edit): Block[] {
   return page.order.map((id) => page.blocks[id]!);
 }
 
-/** The blocks without what is between two places: the first block's start and the last one's end are one block. */
-function cut(blocks: Block[], from: Pos, to: Pos): { blocks: Block[]; at: Pos } {
-  const i = blocks.findIndex((b) => b.id === from.id);
-  const j = blocks.findIndex((b) => b.id === to.id);
-  const first = blocks[i]!;
-  const last = blocks[j]!;
-  const head = slice(runsOf(first), 0, from.at);
-  const tail = slice(runsOf(last), to.at);
-  // Several blocks gone whole leave a plain line, not an empty heading.
-  const whole = first !== last && !head.length && !tail.length;
-  const keep = whole ? made(first.id, "text", []) : first.kind !== "divider" ? first : last.kind !== "divider" ? last : made(first.id, "text", []);
-  const merged = withRuns(keep, keep.kind === "code" ? bare([...head, ...tail]) : [...head, ...tail]);
-  return { blocks: [...blocks.slice(0, i), merged, ...blocks.slice(j + 1)], at: { id: merged.id, at: length(head) } };
+// Blocks as Lexical's nodes, and back
+
+/** Runs as the nodes a row holds: text with its marks, a link around what it links, a break for each line's end. */
+function $inline(runs: Run[]): LexicalNode[] {
+  const out: LexicalNode[] = [];
+  let link: LinkNode | undefined;
+  for (const run of tidy(runs)) {
+    if (!run.href) link = undefined;
+    else if (link?.getURL() !== run.href) out.push((link = $createLinkNode(run.href)));
+    const into = link;
+    const add = (node: LexicalNode) => void (into ? into.append(node) : out.push(node));
+    run.text.split("\n").forEach((line, i) => {
+      if (i) add($createLineBreakNode());
+      if (!line) return;
+      const text = $createTextNode(line);
+      for (const [mark, format] of FORMATS) if (run.marks & BIT[mark]) text.toggleFormat(format);
+      add(text);
+    });
+  }
+  return out;
 }
 
-/** What typing a block's first characters and a space turns it into. */
-const STARTS: [RegExp, Kind, boolean?][] = [
-  [/^#$/, "h1"],
-  [/^##$/, "h2"],
-  [/^###$/, "h3"],
-  [/^[-*+]$/, "bullet"],
-  [/^\d{1,3}[.)]$/, "number"],
-  [/^\[ ?\]$/, "todo"],
-  [/^\[x\]$/i, "todo", true],
-  [/^>$/, "quote"],
-  [/^```$/, "code"],
-];
-/** What typing a mark's last character makes of the words before it: the mark, and how long its characters are. */
-const WRAPS: [RegExp, Mark, number][] = [
-  [/`([^`\n]+)`$/, "code", 1],
-  [/\*\*([^*\n]+)\*\*$/, "bold", 2],
-  [/(?<![*\\])\*([^*\n]+)\*$/, "italic", 1],
-  [/~~([^~\n]+)~~$/, "strike", 2],
-];
+/** The words of a row as runs. A list set in under a row is rows of its own, and no words of this one. */
+function $runs(row: ElementNode): Run[] {
+  const runs: Run[] = [];
+  const walk = (el: ElementNode, href?: string) => {
+    for (const child of el.getChildren()) {
+      if ($isTextNode(child)) {
+        let marks = 0;
+        for (const [mark, format] of FORMATS) if (child.hasFormat(format)) marks |= BIT[mark];
+        runs.push({ text: child.getTextContent(), marks, ...(href && { href }) });
+      } else if ($isLineBreakNode(child)) runs.push({ text: "\n", marks: 0, ...(href && { href }) });
+      else if ($isLinkNode(child)) walk(child, linkOf(child.getURL()) ?? href);
+      else if ($isElementNode(child) && !$isListNode(child)) walk(child, href);
+    }
+  };
+  walk(row);
+  return tidy(runs);
+}
 
-/** The marks a browser asks for by itself, from its own menus and keys. */
-const FORMATS: Record<string, Mark | undefined> = { formatBold: "bold", formatItalic: "italic", formatUnderline: "underline", formatStrikeThrough: "strike" };
-/** The ways a browser puts text in: inside one block they are its own to do. */
-const TEXT = new Set(["insertText", "insertReplacementText", "insertCompositionText", "insertFromComposition", "insertFromYank", "insertTranspose"]);
+/** A row's text and line breaks, in order: what a place in it is counted in. */
+function $leaves(row: ElementNode): LexicalNode[] {
+  const out: LexicalNode[] = [];
+  const walk = (el: ElementNode) => {
+    for (const child of el.getChildren()) {
+      if ($isTextNode(child) || $isLineBreakNode(child)) out.push(child);
+      else if ($isElementNode(child) && !$isListNode(child)) walk(child);
+    }
+  };
+  walk(row);
+  return out;
+}
+const size = (leaf: LexicalNode) => ($isTextNode(leaf) ? leaf.getTextContentSize() : 1);
+
+/** The page's rows, in order: each the node that is a block, and the block it holds. */
+function $rows(): { key: NodeKey; block: Loose }[] {
+  const rows: { key: NodeKey; block: Loose }[] = [];
+  const list = (node: ListNode, depth: number) => {
+    const type = node.getListType();
+    const kind: Kind = type === "number" ? "number" : type === "check" ? "todo" : "bullet";
+    for (const item of node.getChildren()) {
+      if (!$isListItemNode(item)) continue;
+      const inner = item.getChildren().filter($isListNode);
+      // An item that holds only a list is how Lexical sets rows in: no row of its own.
+      if (!inner.length || item.getChildrenSize() > inner.length) rows.push({ key: item.getKey(), block: loose(kind, $runs(item), { checked: !!item.getChecked(), indent: depth }) });
+      for (const under of inner) list(under, depth + 1);
+    }
+  };
+  for (const node of $getRoot().getChildren()) {
+    const key = node.getKey();
+    if ($isListNode(node)) list(node, 0);
+    else if ($isHorizontalRuleNode(node)) rows.push({ key, block: loose("divider", []) });
+    else if ($isCodeNode(node)) rows.push({ key, block: loose("code", [{ text: node.getTextContent(), marks: 0 }]) });
+    else if ($isHeadingNode(node)) rows.push({ key, block: loose(node.getTag() === "h1" ? "h1" : node.getTag() === "h2" ? "h2" : "h3", $runs(node)) });
+    else if ($isQuoteNode(node)) rows.push({ key, block: loose("quote", $runs(node)) });
+    else if ($isElementNode(node)) rows.push({ key, block: loose("text", $runs(node)) });
+  }
+  return rows;
+}
+
+/**
+ * Blocks as the nodes that go in the page, in order. Rows of a list that follow each other are one list, and a row
+ * set in is in a list inside it. `made` hears which node each block became.
+ */
+function $nodes<B extends Loose>(blocks: B[], made: (node: LexicalNode, block: B) => void = () => {}): LexicalNode[] {
+  const out: LexicalNode[] = [];
+  /** The lists that are open, the outermost first. */
+  let lists: ListNode[] = [];
+  for (const b of blocks) {
+    if (!LISTS.includes(b.kind)) {
+      lists = [];
+      const node = b.kind === "divider" ? $createHorizontalRuleNode() : (b.kind === "code" ? $createCodeNode() : b.kind === "quote" ? $createQuoteNode() : b.kind === "text" ? $createParagraphNode() : $createHeadingNode(b.kind as "h1" | "h2" | "h3")).append(...$inline(runsOf(b)));
+      out.push(node);
+      made(node, b);
+      continue;
+    }
+    const type = b.kind === "number" ? "number" : b.kind === "todo" ? "check" : "bullet";
+    // A row is at most one step further in than the list before it reaches.
+    const depth = Math.min(b.indent ?? 0, lists.length);
+    lists.length = Math.min(lists.length, depth + 1);
+    if (lists[depth]?.getListType() !== type) {
+      lists.length = depth;
+      const fresh = $createListNode(type);
+      if (depth) lists[depth - 1]!.append($createListItemNode().append(fresh));
+      else out.push(fresh);
+      lists[depth] = fresh;
+    }
+    const item = $createListItemNode(type === "check" ? !!b.checked : undefined).append(...$inline(runsOf(b)));
+    lists[depth]!.append(item);
+    made(item, b);
+  }
+  return out;
+}
+
+/** Three dashes and a space make a rule, with the line to go on typing under it. */
+const RULE: ElementTransformer = {
+  dependencies: [HorizontalRuleNode],
+  export: (node) => ($isHorizontalRuleNode(node) ? "---" : null),
+  regExp: /^(---|\*\*\*|___)\s?$/,
+  replace: (parent, _children, _match, isImport) => {
+    const rule = $createHorizontalRuleNode();
+    if (isImport || parent.getNextSibling()) parent.replace(rule);
+    else parent.insertBefore(rule);
+    rule.selectNext();
+  },
+  type: "element",
+};
 
 type Step = { before: Block[]; after: Block[]; was?: Sel; now?: Sel; group?: string; at: number };
 
@@ -115,85 +259,77 @@ export class Editor {
   picks: string[] = [];
   readonly #root: HTMLElement;
   readonly #opts: EditorOptions;
-  readonly #els = new Map<string, HTMLElement>();
-  /** The block each element shows: what was drawn in it, or read back from it. */
-  readonly #shown = new WeakMap<HTMLElement, Block>();
+  readonly #editor: LexicalEditor;
+  /** The block each row is, by the row's key, and each block's row. */
+  #ids = new Map<NodeKey, string>();
+  #keys = new Map<string, NodeKey>();
+  /**
+   * The file's block each of the editor's was drawn from, while this person hasn't changed it. Lexical writes a block
+   * its own way (a row set in two steps under one that isn't, some other spelling of a mark): the file's is still the
+   * same block.
+   */
+  #from = new Map<string, Block>();
   /** The one block shown is START, which the file doesn't have yet. */
   #phantom = true;
   #editable = true;
-  /** An input method is in the middle of a word: the browser's own text is left alone until it ends. */
-  #composing = false;
-  /** The file's blocks that came while composing. */
+  /** The file's blocks that came while a word was being composed. */
   #waiting: Block[] | undefined;
-  /** The marks the next letter typed at a place takes, set with nothing selected. */
-  #pending: { pos: Pos; marks: number } | undefined;
-  /** The selection as it last was in the page, for a control that took the focus. */
+  /** The selection now, if it is in the page, and as it last was, for a control that took the focus. */
+  #at: Sel | undefined;
   #last: Sel | undefined;
-  #picked: HTMLElement | undefined;
+  /** The marks what is typed next takes, with nothing selected. */
+  #marks = 0;
   #undo: Step[] = [];
   #redo: Step[] = [];
-  readonly #off = new AbortController();
+  readonly #off: () => void;
 
   constructor(root: HTMLElement, opts: EditorOptions) {
     this.#root = root;
     this.#opts = opts;
-    const on = { signal: this.#off.signal };
-    root.addEventListener("beforeinput", (e) => this.#before(e), on);
-    root.addEventListener("input", (e) => this.#read(e as InputEvent), on);
-    root.addEventListener("keydown", (e) => this.#key(e), on);
-    root.addEventListener("compositionstart", () => this.#compose(), on);
-    root.addEventListener("compositionend", () => this.#composed(), on);
-    root.addEventListener("paste", (e) => this.#paste(e), on);
-    root.addEventListener("copy", (e) => this.#copy(e, false), on);
-    root.addEventListener("cut", (e) => this.#copy(e, true), on);
+    const editor = (this.#editor = createEditor({
+      namespace: "pages",
+      nodes: [HeadingNode, QuoteNode, ListNode, ListItemNode, LinkNode, CodeNode, HorizontalRuleNode],
+      // Underline and strike are classes on Lexical's spans; bold, italic and code are elements of their own.
+      theme: { text: { underline: "u", strikethrough: "s", underlineStrikethrough: "u s" } },
+      onError: (e) => console.error(e),
+    }));
+    const stop = new AbortController();
+    const on = { signal: stop.signal };
+    // Before Lexical's own, which are on the root too: a key the page takes never reaches them.
+    root.addEventListener("keydown", (e) => this.#key(e), { ...on, capture: true });
+    root.addEventListener("copy", (e) => this.#copy(e, false), { ...on, capture: true });
+    root.addEventListener("cut", (e) => this.#copy(e, true), { ...on, capture: true });
     root.addEventListener("mousedown", (e) => this.#press(e), on);
     root.addEventListener("click", (e) => this.#click(e), on);
     root.addEventListener("dblclick", () => this.#twice(), on);
-    // Text dragged within the page would be moved by the browser, across blocks.
-    root.addEventListener("dragstart", (e) => e.preventDefault(), on);
-    document.addEventListener("selectionchange", () => this.#selected(), on);
-    this.#render();
+    root.addEventListener("compositionend", () => setTimeout(() => this.#waiting && this.set(this.#waiting)), on);
+    this.#off = mergeRegister(
+      registerRichText(editor),
+      registerList(editor),
+      registerMarkdownShortcuts(editor, [HEADING, QUOTE, CHECK_LIST, UNORDERED_LIST, ORDERED_LIST, RULE, CODE, INLINE_CODE, BOLD_ITALIC_STAR, BOLD_STAR, ITALIC_STAR, STRIKETHROUGH]),
+      editor.registerCommand(PASTE_COMMAND, (e) => this.#paste(e), COMMAND_PRIORITY_HIGH),
+      // Undo asked for some other way than its keys (a menu, a shake): the page's own, as the keys'.
+      editor.registerCommand(UNDO_COMMAND, () => (this.undo(), true), COMMAND_PRIORITY_HIGH),
+      editor.registerCommand(REDO_COMMAND, () => (this.undo(true), true), COMMAND_PRIORITY_HIGH),
+      editor.registerUpdateListener(({ tags, dirtyElements, dirtyLeaves }) => this.#updated(tags, dirtyElements.size > 0 || dirtyLeaves.size > 0)),
+      () => stop.abort(),
+    );
+    editor.update(() => this.#build([START]), { tag: REMOTE, discrete: true });
+    editor.setRootElement(root);
+    this.editable(true);
   }
 
   destroy() {
-    this.#off.abort();
+    this.#off();
+    this.#editor.setRootElement(null);
   }
 
-  /** Whether the page can be changed here. A viewer's can't. */
+  /** Whether the page can be changed here. A viewer's can't. Lexical leaves the root's own attribute to whoever owns the element. */
   editable(can: boolean) {
+    if (this.#root.contentEditable !== String(can)) this.#root.contentEditable = String(can);
+    if (can === this.#editable && this.#editor.isEditable() === can) return;
     this.#editable = can;
-    this.#root.contentEditable = String(can);
-  }
-
-  /** The file's blocks as they are now. What this person has selected stays where it is in the words. */
-  set(blocks: Block[], force = false) {
-    if (this.#composing && !force) return void (this.#waiting = blocks);
-    this.#waiting = undefined;
-    const phantom = !blocks.length;
-    if (phantom && this.#phantom && !force) return;
-    const next = phantom ? [START] : blocks;
-    if (!force && next.length === this.blocks.length && next.every((b, i) => same(b, this.blocks[i]))) return;
-    const sel = document.activeElement === this.#root ? this.sel() : undefined;
-    const carried = sel && { anchor: this.#carry(sel.anchor, next), focus: this.#carry(sel.focus, next) };
-    this.blocks = next;
-    this.#phantom = phantom;
-    this.#render(force);
-    if (carried) this.#select(carried, false);
-    this.#slashed();
-    this.#opts.onSelect();
-  }
-
-  /** A place after the file changed the page: the same block, moved by what changed before it in its text. */
-  #carry(pos: Pos, next: Block[]): Pos {
-    const was = this.#block(pos.id);
-    const now = next.find((b) => b.id === pos.id);
-    if (!was || !now) {
-      const near = next[Math.min(this.blocks.findIndex((b) => b.id === pos.id), next.length - 1)] ?? next[0]!;
-      return { id: near.id, at: 0 };
-    }
-    if (was.text === now.text) return pos;
-    const d = stretch(plain(runsOf(was)), plain(runsOf(now)));
-    return { id: pos.id, at: pos.at <= d.from ? pos.at : pos.at >= d.to ? pos.at + d.toB - d.to : d.toB };
+    this.#editor.setEditable(can);
   }
 
   #block(id: string): Block | undefined {
@@ -204,76 +340,393 @@ export class Editor {
   }
   /** A block's element. */
   el(id: string): HTMLElement | undefined {
-    return this.#els.get(id);
+    const key = this.#keys.get(id);
+    return (key && this.#editor.getElementByKey(key)) || undefined;
   }
 
-  // Drawing
+  // The file's blocks into the tree
 
-  /** The root's children made the blocks' elements, in order, each showing its block. `all`: every one is drawn again. */
-  #render(all = false) {
-    const root = this.#root;
-    const live = new Set(this.blocks.map((b) => b.id));
-    for (const [id, el] of this.#els) {
-      if (live.has(id)) continue;
-      el.remove();
-      this.#els.delete(id);
+  /** The whole tree made of these blocks. `given`: they are the file's own, to compare what it says next with. */
+  #build(blocks: Block[], given = false) {
+    this.#ids = new Map();
+    if (given) this.#from = new Map(blocks.map((b) => [b.id, b]));
+    $getRoot()
+      .clear()
+      .append(...$nodes(blocks, (node, b) => this.#ids.set(node.getKey(), b.id)));
+    // The rows are new: a selection put in them right after finds them by these.
+    this.#keys = new Map([...this.#ids].map(([key, id]) => [id, key]));
+  }
+
+  /** The file's blocks as they are now. What this person has selected stays where it is in the words. */
+  set(blocks: Block[], force = false) {
+    if (this.#editor.isComposing() && !force) return void (this.#waiting = blocks);
+    this.#waiting = undefined;
+    const phantom = !blocks.length;
+    if (phantom && this.#phantom && !force) return;
+    const next = phantom ? [START] : blocks;
+    // What the editor has is what the file says, or was drawn from it and not changed since.
+    const drawn = (b: Block, mine: Block | undefined) => !!mine && b.id === mine.id && (same(b, mine) || same(b, this.#from.get(mine.id)));
+    if (!force && next.length === this.blocks.length && next.every((b, i) => drawn(b, this.blocks[i]))) return;
+    const sel = document.activeElement === this.#root ? this.#at : undefined;
+    const carried = sel && { anchor: this.#carry(sel.anchor, next), focus: this.#carry(sel.focus, next) };
+    // Only words changed, each block where and what it was: those rows alone are drawn again.
+    const inPlace = !force && next.length === this.blocks.length && next.every((b, i) => b.id === this.blocks[i]!.id && b.kind === this.blocks[i]!.kind && b.indent === this.blocks[i]!.indent && b.kind !== "divider");
+    this.#phantom = phantom;
+    this.#editor.update(
+      () => {
+        if (!inPlace) this.#build(next, true);
+        else
+          next.forEach((b, i) => {
+            if (drawn(b, this.blocks[i])) return;
+            const row = $getNodeByKey(this.#keys.get(b.id)!);
+            if (!$isElementNode(row)) return;
+            row.clear().append(...$inline(runsOf(b)));
+            if ($isListItemNode(row) && b.kind === "todo") row.setChecked(!!b.checked);
+            this.#from.set(b.id, b);
+          });
+        if (carried) this.#select(carried);
+        else if (!inPlace) $setSelection(null);
+      },
+      { tag: [REMOTE, SKIP_SCROLL_INTO_VIEW_TAG], discrete: true },
+    );
+  }
+
+  /** A place after the file changed the page: the same block, moved by what changed before it in its text. */
+  #carry(pos: Pos, next: Block[]): Pos {
+    const was = this.#block(pos.id);
+    const now = next.find((b) => b.id === pos.id);
+    if (!was || !now) {
+      const near = next[Math.min(Math.max(this.#index(pos.id), 0), next.length - 1)] ?? next[0]!;
+      return { id: near.id, at: 0 };
     }
-    let at = root.firstChild;
+    if (was.text === now.text) return pos;
+    const d = stretch(plain(runsOf(was)), plain(runsOf(now)));
+    return { id: pos.id, at: pos.at <= d.from ? pos.at : pos.at >= d.to ? pos.at + d.toB - d.to : d.toB };
+  }
+
+  // The tree back into blocks
+
+  /** After every change Lexical made or was given: the rows read back, marked, and what this person changed handed on. */
+  #updated(tags: Set<string>, changed: boolean) {
+    const prev = this.blocks;
+    this.#editor.getEditorState().read(() => {
+      if (changed) {
+        const rows = $rows();
+        const kept = new Set(rows.flatMap((row) => this.#ids.get(row.key) ?? []));
+        const ids = new Map<NodeKey, string>();
+        this.blocks = rows.map((row, i) => {
+          // A row Lexical made in another's place (a paragraph turned heading) is the same block: it keeps its id.
+          const was = prev[i]?.id;
+          const id = this.#ids.get(row.key) ?? (was && !kept.has(was) ? was : this.#opts.id());
+          kept.add(id);
+          ids.set(row.key, id);
+          return { id, ...row.block };
+        });
+        this.#ids = ids;
+        this.#keys = new Map([...ids].map(([key, id]) => [id, key]));
+      }
+      const s = $getSelection();
+      const anchor = $isRangeSelection(s) ? this.#pos(s.anchor) : undefined;
+      const focus = $isRangeSelection(s) ? this.#pos(s.focus) : undefined;
+      this.#at = anchor && focus ? { anchor, focus } : undefined;
+      this.#marks = $isRangeSelection(s) ? FORMATS.reduce((all, [mark, format]) => all | (s.hasFormat(format) ? BIT[mark] : 0), 0) : 0;
+    });
+    const was = this.#last;
+    if (this.#at) this.#last = this.#at;
+    if (changed) this.#dress();
+    if (changed && !tags.has(REMOTE)) this.#mine(prev, was, tags.has(UNDOING));
+    this.#slashed(prev);
+    this.#opts.onSelect();
+  }
+
+  /** This person's change, from `prev` to what the blocks are now: remembered for Undo, and handed on as an Edit. */
+  #mine(prev: Block[], was: Sel | undefined, undoing: boolean) {
+    const next = this.blocks;
+    const edit = diff(this.#phantom ? [] : prev, next);
+    if (!Object.keys(edit).length) return;
+    this.#phantom = false;
+    for (const b of edit.put ?? []) this.#from.delete(b.id);
+    if (!undoing) {
+      // Typing in one block is one change until a second passes.
+      const one = !edit.place && !edit.remove && edit.put?.length === 1 ? `type:${edit.put[0]!.id}` : undefined;
+      const last = this.#undo.at(-1);
+      const now = Date.now();
+      if (one && last?.group === one && now - last.at < 1000) Object.assign(last, { after: next, now: this.#at, at: now });
+      else this.#undo.push({ before: prev, after: next, was, now: this.#at, group: one, at: now });
+      if (this.#undo.length > 200) this.#undo.shift();
+      this.#redo = [];
+    }
+    this.#opts.onChange(edit);
+  }
+
+  /** Each row's element says which block it is and what kind, for the styles and for what finds blocks on the screen. */
+  #dress() {
     /** The number the next numbered row gets, for each depth. */
     const counts: number[] = [];
+    if (this.picks.some((id) => !this.#keys.has(id))) this.picks = this.picks.filter((id) => this.#keys.has(id));
     for (const b of this.blocks) {
-      let el = this.#els.get(b.id);
-      if (!el) {
-        el = document.createElement("div");
-        el.className = "blk";
-        el.dataset.id = b.id;
-        this.#els.set(b.id, el);
-      }
-      if (el === at) at = at.nextSibling;
-      else root.insertBefore(el, at);
-      const was = all ? undefined : this.#shown.get(el);
-      if (was?.kind !== b.kind) {
-        el.dataset.kind = b.kind;
-        if (b.kind === "divider") el.contentEditable = "false";
-        else el.removeAttribute("contenteditable");
-      }
-      if (!was || was.kind !== b.kind || was.text !== b.text) el.replaceChildren(b.kind === "divider" ? document.createElement("hr") : toNodes(runsOf(b)));
-      this.#shown.set(el, b);
       const depth = b.indent ?? 0;
       if (b.kind === "number") {
         counts[depth] = (counts[depth] ?? 0) + 1;
         counts.length = depth + 1;
       } else counts.length = LISTS.includes(b.kind) ? Math.min(counts.length, depth) : 0;
-      const data = { indent: depth || undefined, checked: b.checked ? "" : undefined, empty: b.kind !== "divider" && !b.text ? "" : undefined, n: b.kind === "number" ? String(counts[depth]) : undefined };
+      const el = this.el(b.id);
+      if (!el) continue;
+      el.classList.add("blk");
+      el.classList.toggle("is-chosen", this.picks.includes(b.id));
+      const data = { id: b.id, kind: b.kind, indent: depth || undefined, checked: b.checked ? "" : undefined, empty: b.kind !== "divider" && !b.text ? "" : undefined, n: b.kind === "number" ? String(counts[depth]) : undefined };
       for (const [name, value] of Object.entries(data)) {
         if (value === undefined) delete el.dataset[name];
         else if (el.dataset[name] !== String(value)) el.dataset[name] = String(value);
       }
     }
-    // What the browser left that is no block.
-    while (at) {
-      const next = at.nextSibling;
-      at.remove();
-      at = next;
+  }
+
+  /** The blocks as the person just made them, whole blocks at a time: drawn, and through #updated handed on. */
+  #rebuild(next: Block[], sel?: Sel, tag?: string) {
+    if (!next.length) {
+      next = [made(this.#opts.id(), "text", [])];
+      sel = caret(next[0]!.id, 0);
     }
-    if (this.picks.some((id) => !live.has(id))) this.picks = this.picks.filter((id) => live.has(id));
+    this.#editor.update(
+      () => {
+        this.#build(next);
+        if (sel && this.#select(sel)) return;
+        $setSelection(null);
+      },
+      { tag, discrete: true },
+    );
+    if (sel) this.#editor.focus();
+  }
+
+  // The selection
+
+  /** The row a node is in. */
+  #row(node: LexicalNode): LexicalNode | undefined {
+    for (let n: LexicalNode | null = node; n; n = n.getParent()) if (this.#ids.has(n.getKey())) return n;
+    return undefined;
+  }
+
+  /** A point of Lexical's selection as a place in a block. */
+  #pos(point: PointType): Pos | undefined {
+    const node = point.getNode();
+    const row = this.#row(node);
+    const id = row && this.#ids.get(row.getKey());
+    if (!row || !id) return undefined;
+    if (!$isElementNode(row)) return { id, at: 0 };
+    // An element's point is before one of its children, or after its last.
+    const before = point.type === "element" && $isElementNode(node) ? node.getChildAtIndex(point.offset) : null;
+    let at = 0;
+    let inside = false;
+    for (const leaf of $leaves(row)) {
+      if (point.type === "text") {
+        if (leaf.is(node)) return { id, at: at + point.offset };
+      } else if (before ? leaf.is(before) || before.isParentOf(leaf) : inside && !node.isParentOf(leaf)) break;
+      else inside ||= node.is(row) || node.isParentOf(leaf);
+      at += size(leaf);
+    }
+    return { id, at };
+  }
+
+  /** Puts a point of Lexical's selection at a place in a block. False: the block has no row that holds one. */
+  #point(point: PointType, pos: Pos): boolean {
+    const key = this.#keys.get(pos.id);
+    const row = key ? $getNodeByKey(key) : null;
+    if (!$isElementNode(row)) return false;
+    const leaves = $leaves(row);
+    let at = 0;
+    for (const leaf of leaves) {
+      const n = size(leaf);
+      // At the end of what comes before, so typing goes on in it; before a break, on its line.
+      if ($isTextNode(leaf) ? pos.at <= at + n : pos.at <= at) {
+        if ($isTextNode(leaf)) point.set(leaf.getKey(), pos.at - at, "text");
+        else point.set(leaf.getParentOrThrow().getKey(), leaf.getIndexWithinParent(), "element");
+        return true;
+      }
+      at += n;
+    }
+    const last = leaves.at(-1);
+    if ($isTextNode(last)) point.set(last.getKey(), last.getTextContentSize(), "text");
+    else point.set(row.getKey(), leaves.length ? row.getChildren().filter((c) => !$isListNode(c)).length : 0, "element");
+    return true;
+  }
+
+  /** Makes a selection Lexical's. False: one of its blocks holds no caret (a rule). */
+  #select(sel: Sel): boolean {
+    const range = $createRangeSelection();
+    if (!this.#point(range.anchor, sel.anchor) || !this.#point(range.focus, sel.focus)) return false;
+    $setSelection(range);
+    return true;
+  }
+
+  /** The selection, or what it was before a control took the focus. */
+  #sel(): Sel | undefined {
+    const sel = this.#at ?? this.#last;
+    return sel && this.#block(sel.anchor.id) && this.#block(sel.focus.id) ? sel : undefined;
+  }
+
+  /** A selection in the page's order. */
+  #range(sel: Sel): { from: Pos; to: Pos; collapsed: boolean } {
+    const i = this.#index(sel.anchor.id);
+    const j = this.#index(sel.focus.id);
+    const [from, to] = i > j || (i === j && sel.anchor.at > sel.focus.at) ? [sel.focus, sel.anchor] : [sel.anchor, sel.focus];
+    return { from, to, collapsed: samePos(from, to) };
+  }
+
+  /** Each block a range touches, with the part of its text that is in it. */
+  #parts({ from, to }: { from: Pos; to: Pos }): { b: Block; from: number; to: number }[] {
+    const i = this.#index(from.id);
+    const j = this.#index(to.id);
+    return this.blocks.slice(i, j + 1).map((b, k) => ({ b, from: k ? 0 : from.at, to: i + k === j ? to.at : len(b) }));
+  }
+
+  /** Where the selection is on the screen: its box, or the caret's. */
+  rect(): DOMRect | undefined {
+    const s = getSelection();
+    if (!s?.rangeCount || !this.#at || !this.#root.contains(s.focusNode)) return undefined;
+    const range = s.getRangeAt(0);
+    const box = range.getBoundingClientRect();
+    if (box.width || box.height) return box;
+    // A caret has no box in an empty line: the line's own, then.
+    const [first] = range.getClientRects();
+    const el = this.el(this.#at.focus.id);
+    const line = el?.getBoundingClientRect();
+    return first ?? (line && new DOMRect(line.left + parseFloat(getComputedStyle(el!).paddingLeft), line.top, 0, Math.min(line.height, 28)));
+  }
+
+  /** What the selection is made of, for the controls. */
+  chosen(): Chosen | undefined {
+    const sel = this.#sel();
+    if (!sel) return undefined;
+    const range = this.#range(sel);
+    const parts = this.#parts(range);
+    if (!parts.length) return undefined;
+    const ids = parts.map((p) => p.b.id);
+    const kind = parts.every((p) => p.b.kind === parts[0]!.b.kind) ? parts[0]!.b.kind : undefined;
+    if (range.collapsed) {
+      const b = parts[0]!.b;
+      return { collapsed: true, marks: b.kind === "code" ? 0 : this.#marks, href: linkAt(runsOf(b), range.from.at)?.href, kind, ids };
+    }
+    const runs = parts.flatMap((p) => (p.b.kind === "code" ? [] : slice(runsOf(p.b), p.from, p.to)));
+    const href = runs[0]?.href;
+    return { collapsed: false, marks: runs.length ? runs.reduce((all, run) => all & run.marks, ~0) : 0, href: runs.every((run) => run.href === href) ? href : undefined, kind, ids };
+  }
+
+  /** An update on what is selected, or was before a control took the focus; the page has the focus after it. */
+  #act(change: () => void) {
+    const sel = this.#sel();
+    if (!sel || !this.#editable) return;
+    this.#editor.update(
+      () => {
+        if (!$isRangeSelection($getSelection()) && !this.#select(sel)) return;
+        change();
+      },
+      { discrete: true },
+    );
+    this.#editor.focus();
+  }
+
+  // Changes
+
+  get canUndo() {
+    return this.#undo.length > 0;
+  }
+  get canRedo() {
+    return this.#redo.length > 0;
+  }
+
+  /** Takes back this person's last change, or with `again` makes it once more: only the blocks it touched, as they were. */
+  undo(again = false) {
+    const step = (again ? this.#redo : this.#undo).pop();
+    if (!step || !this.#editable) return;
+    (again ? this.#undo : this.#redo).push(step);
+    const next = edited(this.blocks, again ? diff(step.before, step.after) : diff(step.after, step.before));
+    const sel = again ? step.now : step.was;
+    this.#rebuild(next, sel && next.some((b) => b.id === sel.anchor.id) && next.some((b) => b.id === sel.focus.id) ? sel : undefined, UNDOING);
+    this.#opts.onSelect();
+  }
+
+  /** Puts a mark on what is selected, or takes it off if all of it has it. With nothing selected, it is for what is typed next. */
+  mark(mark: Mark) {
+    this.#act(() => this.#editor.dispatchCommand(FORMAT_TEXT_COMMAND, FORMATS.find(([m]) => m === mark)![1]));
+  }
+
+  /** Makes what is selected a link to `href`, or with none takes its link off. With nothing selected, it is the link the caret is in. */
+  link(href: string | undefined) {
+    this.#act(() => $toggleLink(href ?? null));
+  }
+
+  /** Makes the blocks (those selected, unless named) a kind. `toggle`: back to text if they all are that already. */
+  turn(kind: Kind, ids = this.chosen()?.ids ?? [], toggle = false) {
+    if (!this.#editable || !ids.length || kind === "divider") return;
+    const to = toggle && ids.every((id) => this.#block(id)?.kind === kind) ? "text" : kind;
+    this.#rebuild(this.blocks.map((b) => (ids.includes(b.id) ? retype(b, to) : b)), this.#sel() ?? caret(ids[0]!, 0));
+  }
+
+  /** Ticks a to-do, or unticks it. */
+  check(id: string) {
+    const b = this.#block(id);
+    const key = this.#keys.get(id);
+    if (!b || !key || b.kind !== "todo" || !this.#editable) return;
+    this.#editor.update(() => {
+      const row = $getNodeByKey(key);
+      if ($isListItemNode(row)) row.setChecked(!b.checked);
+    });
+  }
+
+  /** Moves a block to after another, or with null to the top. */
+  move(id: string, after: string | null) {
+    const b = this.#block(id);
+    if (!b || id === after || !this.#editable) return;
+    const rest = this.blocks.filter((one) => one !== b);
+    rest.splice(after === null ? 0 : rest.findIndex((one) => one.id === after) + 1, 0, b);
+    if (rest.some((one, i) => one !== this.blocks[i])) this.#rebuild(rest);
+  }
+
+  remove(id: string) {
+    if (this.#block(id) && this.#editable) this.#rebuild(this.blocks.filter((b) => b.id !== id));
+  }
+
+  duplicate(id: string) {
+    const i = this.#index(id);
+    if (i < 0 || !this.#editable) return;
+    const copy = { ...this.blocks[i]!, id: this.#opts.id() };
+    this.#rebuild([...this.blocks.slice(0, i + 1), copy, ...this.blocks.slice(i + 1)], copy.kind === "divider" ? undefined : caret(copy.id, len(copy)));
+  }
+
+  /** The caret at the page's start, or its end. At the end, a page that ends in a rule or code gets a line to type on. */
+  focus(end = false) {
+    const last = this.blocks.at(-1)!;
+    if (end && this.#editable && (last.kind === "divider" || last.kind === "code")) {
+      const line = made(this.#opts.id(), "text", []);
+      return this.#rebuild([...this.blocks, line], caret(line.id, 0));
+    }
+    this.#editor.update(() => void (end ? $getRoot().selectEnd() : $getRoot().selectStart()), { discrete: true });
+    this.#editor.focus();
+  }
+
+  /** A new empty line at the top, with the caret in it: Enter in the title. */
+  open() {
+    const first = this.blocks[0]!;
+    if (first.kind === "text" && !first.text) return this.focus();
+    const line = made(this.#opts.id(), "text", []);
+    this.#rebuild([line, ...this.blocks], caret(line.id, 0));
   }
 
   // Whole blocks
 
   /**
-   * Picks these blocks whole, and lets go of the rest. While any is picked the caret is hidden and nothing is typed:
-   * the keys are about the blocks (#pickedKey), and a press in the text or beside it lets go of them.
+   * Picks these blocks whole, and lets go of the rest. While any is picked there is no caret and nothing is typed: the
+   * keys are about the blocks (#pickedKey), and a press in the text or beside it lets go of them.
    */
   choose(ids: string[]) {
     const next = this.#editable ? this.blocks.filter((b) => ids.includes(b.id)).map((b) => b.id) : [];
     if (next.length === this.picks.length && next.every((id, i) => id === this.picks[i])) return;
-    for (const id of this.picks) this.#els.get(id)?.classList.toggle("is-chosen", next.includes(id));
-    for (const id of next) this.#els.get(id)?.classList.add("is-chosen");
+    for (const id of new Set([...this.picks, ...next])) this.el(id)?.classList.toggle("is-chosen", next.includes(id));
     this.picks = next;
-    this.#root.classList.toggle("is-picking", next.length > 0);
     if (next.length) {
-      // The keys come here. The browser may put a caret back with the focus: the styles hide it (.is-picking).
+      // The keys come here, with no selection for them to type at.
+      this.#editor.update(() => $setSelection(null), { discrete: true });
       this.#root.focus({ preventScroll: true });
       getSelection()?.removeAllRanges();
     }
@@ -289,423 +742,39 @@ export class Editor {
       const rest = this.blocks.filter((b) => !ids.includes(b.id));
       const near = rest[Math.max(i - 1, 0)];
       this.choose([]);
-      this.#commit(rest, near && caret(near.id, i ? len(near) : 0));
+      this.#rebuild(rest, near && near.kind !== "divider" ? caret(near.id, i ? len(near) : 0) : undefined);
       return true;
     }
     if (e.key === "Enter" || e.key === "ArrowUp" || e.key === "ArrowDown") {
       const up = e.key === "ArrowUp";
       const b = this.#block(up ? ids[0]! : ids.at(-1)!)!;
       this.choose([]);
-      this.#select(caret(b.id, up ? 0 : len(b)));
+      this.#editor.update(() => void this.#select(caret(b.id, up ? 0 : len(b))), { discrete: true });
+      this.#editor.focus();
       return true;
     }
     if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "a") return this.choose(this.blocks.map((b) => b.id)), true;
-    return false;
-  }
-
-  // The selection
-
-  #pos(node: Node, offset: number): Pos | undefined {
-    if (node === this.#root) {
-      const child = this.#root.childNodes[offset];
-      const last = this.blocks.at(-1)!;
-      return child instanceof HTMLElement && child.dataset.id ? { id: child.dataset.id, at: 0 } : { id: last.id, at: len(last) };
-    }
-    const el = (node instanceof HTMLElement ? node : node.parentElement)?.closest<HTMLElement>(".blk");
-    const b = el?.dataset.id ? this.#block(el.dataset.id) : undefined;
-    if (!el || !b || !this.#root.contains(el)) return undefined;
-    return { id: b.id, at: b.kind === "divider" ? 0 : Math.min(offsetOf(el, node, offset), len(b)) };
-  }
-
-  /** What is selected in the page, if the selection is in it. */
-  sel(): Sel | undefined {
-    const s = getSelection();
-    if (!s?.anchorNode || !s.focusNode || !this.#root.contains(s.anchorNode) || !this.#root.contains(s.focusNode)) return undefined;
-    const anchor = this.#pos(s.anchorNode, s.anchorOffset);
-    const focus = this.#pos(s.focusNode, s.focusOffset);
-    return anchor && focus ? { anchor, focus } : undefined;
-  }
-
-  /** The selection, or what it was before a control took the focus. */
-  #sel(): Sel | undefined {
-    const sel = this.sel() ?? this.#last;
-    return sel && this.#block(sel.anchor.id) && this.#block(sel.focus.id) ? sel : undefined;
-  }
-
-  /**
-   * A selection in the page's order. One that ends at the start of a later block ends at the end of the block before:
-   * a triple click selects that far, and means the one block.
-   */
-  #range(sel: Sel): { from: Pos; to: Pos; collapsed: boolean } {
-    const i = this.#index(sel.anchor.id);
-    const j = this.#index(sel.focus.id);
-    let [from, to] = i > j || (i === j && sel.anchor.at > sel.focus.at) ? [sel.focus, sel.anchor] : [sel.anchor, sel.focus];
-    // But for the page's last line when it is empty, which is where Select All ends.
-    const ends = this.#index(to.id);
-    if (from.id !== to.id && to.at === 0 && (ends < this.blocks.length - 1 || len(this.blocks[ends]!))) {
-      const before = this.blocks[ends - 1]!;
-      to = { id: before.id, at: len(before) };
-    }
-    return { from, to, collapsed: samePos(from, to) };
-  }
-
-  /** Each block a range touches, with the part of its text that is in it. */
-  #parts({ from, to }: { from: Pos; to: Pos }): { b: Block; from: number; to: number }[] {
-    const i = this.#index(from.id);
-    const j = this.#index(to.id);
-    return this.blocks.slice(i, j + 1).map((b, k) => ({ b, from: k ? 0 : from.at, to: i + k === j ? to.at : len(b) }));
-  }
-
-  #point(pos: Pos): [Node, number] | undefined {
-    const el = this.#els.get(pos.id);
-    const b = this.#block(pos.id);
-    if (!el || !b) return undefined;
-    return b.kind === "divider" ? [this.#root, [...this.#root.childNodes].indexOf(el)] : pointAt(el, Math.min(pos.at, len(b)));
-  }
-
-  #select(sel: Sel, reveal = true) {
-    const a = this.#point(sel.anchor);
-    const f = this.#point(sel.focus);
-    if (!a || !f) return;
-    if (document.activeElement !== this.#root) this.#root.focus({ preventScroll: true });
-    getSelection()!.setBaseAndExtent(a[0], a[1], f[0], f[1]);
-    this.#last = sel;
-    if (reveal) this.#els.get(sel.focus.id)?.scrollIntoView({ block: "nearest" });
-  }
-
-  /** The selection changed, here or anywhere. */
-  #selected() {
-    const sel = this.sel();
-    if (sel) this.#last = sel;
-    if (this.#pending && !(sel && samePos(sel.anchor, sel.focus) && samePos(sel.focus, this.#pending.pos))) this.#pending = undefined;
-    // A divider holds no caret: it is outlined while the selection is on it.
-    const on = sel && samePos(sel.anchor, sel.focus) && this.#block(sel.focus.id)?.kind === "divider" ? this.#els.get(sel.focus.id) : undefined;
-    if (on !== this.#picked) {
-      this.#picked?.classList.remove("is-picked");
-      on?.classList.add("is-picked");
-      this.#picked = on;
-    }
-    this.#slashed();
-    this.#opts.onSelect();
-  }
-
-  /** The word a place is in or beside, else the nearest one before it: what a double click past a line's end takes. */
-  #word(pos: Pos): Sel | undefined {
-    const b = this.#block(pos.id);
-    let found: RegExpExecArray | undefined;
-    for (const word of b ? plain(runsOf(b)).matchAll(/[\p{L}\p{N}_'’-]+/gu) : []) {
-      if (word.index > pos.at && found) break;
-      found = word;
-      if (word.index + word[0].length >= pos.at) break;
-    }
-    return found && { anchor: { id: pos.id, at: found.index }, focus: { id: pos.id, at: found.index + found[0].length } };
-  }
-
-  /** A double click the browser answered with a caret alone, beside a word. */
-  #twice() {
-    const sel = this.sel();
-    const word = sel && samePos(sel.anchor, sel.focus) ? this.#word(sel.focus) : undefined;
-    if (word) this.#select(word, false);
-  }
-
-  /**
-   * A press beside the column, at a point of the window: the caret goes to the text nearest to it. A second press
-   * takes the word there, a third the block.
-   */
-  press(x: number, y: number, count: number) {
-    this.choose([]);
-    const box = this.#root.getBoundingClientRect();
-    const [px, py] = [Math.min(Math.max(x, box.left + 1), box.right - 1), Math.min(Math.max(y, box.top + 1), box.bottom - 1)];
-    const at = document.caretPositionFromPoint?.(px, py);
-    const range = at ? undefined : document.caretRangeFromPoint?.(px, py);
-    const node = at?.offsetNode ?? range?.startContainer;
-    const pos = node && this.#root.contains(node) ? this.#pos(node, at?.offset ?? range!.startOffset) : undefined;
-    if (!pos) return;
-    const all: Sel = { anchor: { id: pos.id, at: 0 }, focus: { id: pos.id, at: len(this.#block(pos.id)!) } };
-    this.#select(count >= 3 ? all : ((count === 2 && this.#word(pos)) || caret(pos.id, pos.at)), false);
-  }
-
-  /** Where the selection is on the screen: its box, or the caret's. */
-  rect(): DOMRect | undefined {
-    const s = getSelection();
-    if (!s?.rangeCount || !this.sel()) return undefined;
-    const range = s.getRangeAt(0);
-    const box = range.getBoundingClientRect();
-    if (box.width || box.height) return box;
-    // A caret has no box in an empty line: the line's own, then.
-    const [first] = range.getClientRects();
-    const el = this.#els.get(this.sel()!.focus.id);
-    const line = el?.getBoundingClientRect();
-    return first ?? (line && new DOMRect(line.left + parseFloat(getComputedStyle(el!).paddingLeft), line.top, 0, Math.min(line.height, 28)));
-  }
-
-  /** What the selection is made of, for the controls. */
-  chosen(): Chosen | undefined {
-    const sel = this.#sel();
-    if (!sel) return undefined;
-    const range = this.#range(sel);
-    const parts = this.#parts(range);
-    const ids = parts.map((p) => p.b.id);
-    const kind = parts.every((p) => p.b.kind === parts[0]!.b.kind) ? parts[0]!.b.kind : undefined;
-    if (range.collapsed) {
-      const b = parts[0]!.b;
-      const marks = this.#pending && samePos(this.#pending.pos, range.from) ? this.#pending.marks : styleAt(runsOf(b), range.from.at).marks;
-      return { collapsed: true, marks: b.kind === "code" ? 0 : marks, href: linkAt(runsOf(b), range.from.at)?.href, kind, ids };
-    }
-    const runs = parts.flatMap((p) => (p.b.kind === "code" ? [] : slice(runsOf(p.b), p.from, p.to)));
-    const href = runs[0]?.href;
-    return { collapsed: false, marks: runs.length ? runs.reduce((all, run) => all & run.marks, ~0) : 0, href: runs.every((run) => run.href === href) ? href : undefined, kind, ids };
-  }
-
-  // Changes
-
-  /** The blocks as the person just made them: drawn, remembered for Undo, and handed on as what changed. */
-  #commit(next: Block[], sel?: Sel, group?: string, history = true, place = true) {
-    const prev = this.blocks;
-    if (!next.length) {
-      next = [made(this.#opts.id(), "text", [])];
-      sel = caret(next[0]!.id, 0);
-    }
-    if (next.length === prev.length && next.every((b, i) => same(b, prev[i]))) return void (sel && place && this.#select(sel));
-    if (history) {
-      const last = this.#undo.at(-1);
-      const now = Date.now();
-      if (group && last?.group === group && now - last.at < 1000) Object.assign(last, { after: next, now: sel, at: now });
-      else this.#undo.push({ before: prev, after: next, was: this.#last, now: sel, group, at: now });
-      if (this.#undo.length > 200) this.#undo.shift();
-      this.#redo = [];
-    }
-    this.blocks = next;
-    this.#render();
-    // Where the browser typed, the caret is where it put it.
-    if (sel && place && !this.#composing) this.#select(sel);
-    else if (sel) this.#last = sel;
-    const edit = diff(this.#phantom ? [] : prev, next);
-    this.#phantom = false;
-    this.#slashed();
-    if (Object.keys(edit).length) this.#opts.onChange(edit);
-    this.#opts.onSelect();
-  }
-
-  get canUndo() {
-    return this.#undo.length > 0;
-  }
-  get canRedo() {
-    return this.#redo.length > 0;
-  }
-
-  /** Takes back this person's last change, or with `again` makes it once more: only the blocks it touched, as they were. */
-  undo(again = false) {
-    const step = (again ? this.#redo : this.#undo).pop();
-    if (!step) return;
-    (again ? this.#undo : this.#redo).push(step);
-    const next = edited(this.blocks, again ? diff(step.before, step.after) : diff(step.after, step.before));
-    const sel = again ? step.now : step.was;
-    this.#commit(next, sel && next.some((b) => b.id === sel.anchor.id) && next.some((b) => b.id === sel.focus.id) ? sel : undefined, undefined, false);
-  }
-
-  /** The blocks without what is selected, and where the caret is then. */
-  #cleared(): { blocks: Block[]; at: Pos } | undefined {
-    const sel = this.#sel();
-    if (!sel) return undefined;
-    const range = this.#range(sel);
-    return range.collapsed ? { blocks: [...this.blocks], at: range.from } : cut(this.blocks, range.from, range.to);
-  }
-
-  /** Text put where the caret is, in place of what is selected. */
-  #type(text: string, style?: { marks: number; href?: string }) {
-    const cleared = this.#cleared();
-    if (!cleared) return;
-    const { blocks, at } = cleared;
-    const i = blocks.findIndex((b) => b.id === at.id);
-    const b = blocks[i]!;
-    if (b.kind === "divider") {
-      const after = made(this.#opts.id(), "text", [{ text, marks: 0, ...style }]);
-      blocks.splice(i + 1, 0, after);
-      return this.#commit(blocks, caret(after.id, text.length));
-    }
-    const runs = runsOf(b);
-    const taken = b.kind === "code" ? { marks: 0 } : (style ?? (this.#pending && samePos(this.#pending.pos, at) ? { marks: this.#pending.marks } : styleAt(runs, at.at)));
-    blocks[i] = withRuns(b, [...slice(runs, 0, at.at), { text, ...taken }, ...slice(runs, at.at)]);
-    this.#pending = undefined;
-    this.#commit(blocks, caret(b.id, at.at + text.length), `type:${b.id}`);
-  }
-
-  /** Enter: the block in two at the caret. An empty row of a list steps out of it, and so does a code's empty last line. */
-  #enter() {
-    const cleared = this.#cleared();
-    if (!cleared) return;
-    const { blocks, at } = cleared;
-    const i = blocks.findIndex((b) => b.id === at.id);
-    const b = blocks[i]!;
-    const runs = runsOf(b);
-    const n = length(runs);
-    const id = this.#opts.id();
-    if (b.kind === "divider" || (b.kind === "code" && at.at === n && b.text.endsWith("\n"))) {
-      if (b.kind === "code") blocks[i] = { ...b, text: b.text.slice(0, -1) };
-      blocks.splice(i + 1, 0, made(id, "text", []));
-      return this.#commit(blocks, caret(id, 0));
-    }
-    if (b.kind === "code") return this.#type("\n");
-    if (!n && b.kind !== "text") {
-      blocks[i] = b.indent ? made(b.id, b.kind, [], { ...b, indent: b.indent - 1 }) : made(b.id, "text", []);
-      return this.#commit(blocks, caret(b.id, 0));
-    }
-    const kind = HEADINGS.includes(b.kind) ? "text" : b.kind;
-    // At a block's start the new one is above it, and the block keeps what it is.
-    if (!at.at && n) {
-      blocks.splice(i, 0, made(id, kind, [], { indent: b.indent }));
-      return this.#commit(blocks, caret(b.id, 0));
-    }
-    blocks[i] = withRuns(b, slice(runs, 0, at.at));
-    blocks.splice(i + 1, 0, made(id, kind, slice(runs, at.at), { indent: b.indent }));
-    this.#commit(blocks, caret(id, 0));
-  }
-
-  /** Backspace at a block's start, or Delete at its end (`forward`): it steps out of what it is, or joins its neighbour. */
-  #join(at: Pos, forward: boolean) {
-    const blocks = [...this.blocks];
-    const i = blocks.findIndex((b) => b.id === at.id);
-    const b = blocks[i]!;
-    if (b.kind === "divider") {
-      blocks.splice(i, 1);
-      const near = blocks[i - 1] ?? blocks[i];
-      return this.#commit(blocks, near && caret(near.id, blocks[i - 1] ? len(near) : 0));
-    }
-    if (!forward && b.kind !== "text") {
-      blocks[i] = b.indent ? made(b.id, b.kind, runsOf(b), { ...b, indent: b.indent - 1 }) : retype(b, "text");
-      return this.#commit(blocks, caret(b.id, 0));
-    }
-    if (!forward && !i) return this.#opts.onTop();
-    const [a, z] = forward ? [b, blocks[i + 1]] : [blocks[i - 1]!, b];
-    if (!z) return;
-    const j = blocks.indexOf(a);
-    // A divider beside it goes; an empty line gives way to what it meets.
-    if (a.kind === "divider" || z.kind === "divider" || (forward && !len(a))) {
-      const gone = a.kind === "divider" || (z.kind !== "divider" && forward) ? a : z;
-      blocks.splice(blocks.indexOf(gone), 1);
-      const stays = gone === a ? z : a;
-      return this.#commit(blocks, caret(stays.id, stays === a ? len(a) : 0));
-    }
-    blocks.splice(j, 2, withRuns(a, [...runsOf(a), ...(a.kind === "code" ? bare(runsOf(z)) : runsOf(z))]));
-    this.#commit(blocks, caret(a.id, len(a)));
-  }
-
-  /** Puts a mark on what is selected, or takes it off if all of it has it. With nothing selected, it is for what is typed next. */
-  mark(mark: Mark) {
-    const sel = this.#sel();
-    if (!sel || !this.#editable) return;
-    const range = this.#range(sel);
-    const bit = BIT[mark];
-    const parts = this.#parts(range).filter((p) => p.b.kind !== "code" && p.b.kind !== "divider");
-    if (!parts.length) return;
-    if (range.collapsed) {
-      const now = this.#pending && samePos(this.#pending.pos, range.from) ? this.#pending.marks : styleAt(runsOf(parts[0]!.b), range.from.at).marks;
-      this.#select(sel, false);
-      this.#pending = { pos: range.from, marks: now ^ bit };
-      return this.#opts.onSelect();
-    }
-    const all = parts.every((p) => slice(runsOf(p.b), p.from, p.to).every((run) => run.marks & bit));
-    this.#restyle(sel, parts, (run) => ({ ...run, marks: all ? run.marks & ~bit : run.marks | bit }));
-  }
-
-  #restyle(sel: Sel, parts: { b: Block; from: number; to: number }[], change: (run: Run) => Run) {
-    const next = this.blocks.map((b) => {
-      const part = parts.find((p) => p.b === b);
-      return part ? withRuns(b, restyle(runsOf(b), part.from, part.to, change)) : b;
-    });
-    this.#commit(next, sel);
-  }
-
-  /** Makes what is selected a link to `href`, or with none takes its link off. With nothing selected, it is the link the caret is in. */
-  link(href: string | undefined) {
-    const sel = this.#sel();
-    if (!sel || !this.#editable) return;
-    const range = this.#range(sel);
-    let parts = this.#parts(range).filter((p) => p.b.kind !== "code" && p.b.kind !== "divider");
-    if (range.collapsed) {
-      const around = parts[0] && linkAt(runsOf(parts[0].b), range.from.at);
-      if (!around) return;
-      parts = [{ b: parts[0]!.b, from: around.from, to: around.to }];
-    }
-    this.#restyle(sel, parts, ({ text, marks }) => ({ text, marks, ...(href && { href }) }));
-  }
-
-  /** Makes the blocks (those selected, unless named) a kind. `toggle`: back to text if they all are that already. */
-  turn(kind: Kind, ids = this.chosen()?.ids ?? [], toggle = false) {
-    if (!this.#editable || !ids.length || kind === "divider") return;
-    const to = toggle && ids.every((id) => this.#block(id)?.kind === kind) ? "text" : kind;
-    const sel = this.#sel();
-    this.#commit(this.blocks.map((b) => (ids.includes(b.id) ? retype(b, to) : b)), sel);
-  }
-
-  /** Sets the selected rows of a list one step in, or out. */
-  #indent(by: number): boolean {
-    const sel = this.#sel();
-    const rows = sel ? this.#parts(this.#range(sel)).filter((p) => LISTS.includes(p.b.kind)) : [];
-    if (!sel || !rows.length) return false;
-    const next = this.blocks.map((b) => (rows.some((p) => p.b === b) ? made(b.id, b.kind, runsOf(b), { ...b, indent: Math.max(0, (b.indent ?? 0) + by) }) : b));
-    if (next.some((b, i) => !same(b, this.blocks[i]))) this.#commit(next, sel);
-    return true;
-  }
-
-  /** Ticks a to-do, or unticks it. */
-  check(id: string) {
-    const b = this.#block(id);
-    if (!b || b.kind !== "todo" || !this.#editable) return;
-    this.#commit(this.blocks.map((one) => (one === b ? made(b.id, "todo", runsOf(b), { ...b, checked: !b.checked }) : one)));
-  }
-
-  /** Moves a block to after another, or with null to the top. */
-  move(id: string, after: string | null) {
-    const b = this.#block(id);
-    if (!b || id === after || !this.#editable) return;
-    const rest = this.blocks.filter((one) => one !== b);
-    rest.splice(after === null ? 0 : rest.findIndex((one) => one.id === after) + 1, 0, b);
-    if (rest.some((one, i) => one !== this.blocks[i])) this.#commit(rest);
-  }
-
-  remove(id: string) {
-    if (this.#block(id) && this.#editable) this.#commit(this.blocks.filter((b) => b.id !== id));
-  }
-
-  duplicate(id: string) {
-    const i = this.#index(id);
-    if (i < 0 || !this.#editable) return;
-    const copy = { ...this.blocks[i]!, id: this.#opts.id() };
-    this.#commit([...this.blocks.slice(0, i + 1), copy, ...this.blocks.slice(i + 1)], caret(copy.id, len(copy)));
-  }
-
-  /** The caret at the page's start, or its end. At the end, a page that ends in a divider or code gets a line to type on. */
-  focus(end = false) {
-    const last = this.blocks.at(-1)!;
-    if (!end) return this.#select(caret(this.blocks[0]!.id, 0));
-    if (!this.#editable || (last.kind !== "divider" && last.kind !== "code")) return this.#select(caret(last.id, len(last)));
-    const line = made(this.#opts.id(), "text", []);
-    this.#commit([...this.blocks, line], caret(line.id, 0));
-  }
-
-  /** A new empty line at the top, with the caret in it: Enter in the title. */
-  open() {
-    const first = this.blocks[0]!;
-    if (first.kind === "text" && !first.text) return this.focus();
-    const line = made(this.#opts.id(), "text", []);
-    this.#commit([line, ...this.blocks], caret(line.id, 0));
+    // Nothing is typed over them; the keys that copy and cut go on to their own events.
+    return !(e.metaKey || e.ctrlKey) && e.key.length === 1;
   }
 
   // The "/" menu
 
-  /** Keeps `slash` in step with the caret: it lasts while the caret is after its "/", on the same line. */
-  #slashed() {
+  /** Keeps `slash` in step: it starts as a "/" is typed after a space or at a line's start, and lasts while the caret is after it. */
+  #slashed(prev: Block[]) {
+    const at = this.#at && samePos(this.#at.anchor, this.#at.focus) ? this.#at.focus : undefined;
+    const b = at && this.#block(at.id);
+    const text = b && b.kind !== "code" ? plain(runsOf(b)) : undefined;
     const s = this.slash;
-    if (!s) return;
-    const sel = this.sel();
-    const b = this.#block(s.id);
-    const text = b && plain(runsOf(b));
-    const at = sel && samePos(sel.anchor, sel.focus) && sel.focus.id === s.id ? sel.focus.at : -1;
-    const query = text?.slice(s.from + 1, Math.max(at, 0)) ?? "";
-    if (at <= s.from || text![s.from] !== "/" || query.includes("\n") || query.length > 24) this.slash = undefined;
-    else s.query = query;
+    if (s) {
+      const query = at?.id === s.id && text ? text.slice(s.from + 1, at.at) : "";
+      if (!at || at.id !== s.id || at.at <= s.from || text?.[s.from] !== "/" || /\s/.test(query) || query.length > 24) this.slash = undefined;
+      else s.query = query;
+    } else if (at && text && text[at.at - 1] === "/" && (at.at < 2 || /\s/.test(text[at.at - 2]!))) {
+      // Typed just now: the block is one character longer than it was.
+      const was = prev.find((one) => one.id === at.id);
+      if (was !== b && plain(runsOf(was ?? START)).length === text.length - 1) this.slash = { id: at.id, from: at.at - 1, query: "" };
+    }
   }
 
   /** Ends the "/" menu, leaving what was typed. */
@@ -729,247 +798,159 @@ export class Editor {
       // A line to go on typing under it.
       const line = made(this.#opts.id(), "text", []);
       blocks.splice(i, 1, ...(length(rest) ? [withRuns(b, rest)] : []), made(id, "divider", []), line);
-      return this.#commit(blocks, caret(line.id, 0));
+      return this.#rebuild(blocks, caret(line.id, 0));
     }
     if (!length(rest)) {
       blocks[i] = made(b.id, kind, [], b);
-      return this.#commit(blocks, caret(b.id, 0));
+      return this.#rebuild(blocks, caret(b.id, 0));
     }
     blocks[i] = withRuns(b, rest);
     blocks.splice(i + 1, 0, made(id, kind, [], LISTS.includes(b.kind) ? b : {}));
-    this.#commit(blocks, caret(id, 0));
+    this.#rebuild(blocks, caret(id, 0));
   }
 
   // What the browser tells
 
-  #before(e: InputEvent) {
-    const type = e.inputType;
-    if (type === "historyUndo" || type === "historyRedo") {
-      e.preventDefault();
-      return this.undo(type === "historyRedo");
-    }
-    const format = FORMATS[type];
-    if (format) {
-      e.preventDefault();
-      return this.mark(format);
-    }
-    // The browser's own text is its to change while a word is being composed.
-    if (this.#composing || e.isComposing) return;
-    const sel = this.sel();
-    if (!sel || this.picks.length) return e.preventDefault();
-    const range = this.#range(sel);
-    const b = this.#block(range.from.id)!;
-    const one = range.from.id === range.to.id && b.kind !== "divider";
-    if (type === "insertParagraph") {
-      e.preventDefault();
-      return this.#enter();
-    }
-    if (type === "insertLineBreak") {
-      e.preventDefault();
-      return b.kind === "divider" ? this.#enter() : this.#type("\n");
-    }
-    if (type.startsWith("delete")) {
-      if (!range.collapsed) {
-        // Inside one block the browser deletes well enough.
-        if (one) return;
-        e.preventDefault();
-        const { blocks, at } = cut(this.blocks, range.from, range.to);
-        return this.#commit(blocks, caret(at.id, at.at));
-      }
-      const forward = type.endsWith("Forward");
-      if (b.kind !== "divider" && (forward ? range.from.at < len(b) : range.from.at > 0)) return;
-      e.preventDefault();
-      return this.#join(range.from, forward);
-    }
-    // A paste comes as its own event; a list or a rule of the browser's own making is not one of the page's.
-    if (!TEXT.has(type)) return e.preventDefault();
-    const text = e.data ?? e.dataTransfer?.getData("text/plain") ?? "";
-    // One block's text, with no marks waiting, is the browser's to type in.
-    if (one && !text.includes("\n") && !(this.#pending && range.collapsed && type === "insertText")) return;
-    e.preventDefault();
-    if (text) this.#type(text.replace(/\r\n?/g, "\n"));
-  }
-
-  /** After the browser changed a block's text: the block read back from its element, and what its new text sets off. */
-  #read(e?: InputEvent) {
-    const place = getSelection();
-    const node = place?.focusNode;
-    const el = (node instanceof HTMLElement ? node : node?.parentElement)?.closest<HTMLElement>(".blk");
-    const b = el?.dataset.id ? this.#block(el.dataset.id) : undefined;
-    if (!place || !node || !el || !b || b.kind === "divider") return this.#composing ? undefined : this.#render();
-    const read = fromNodes(el);
-    let next = withRuns(b, b.kind === "code" ? bare(read) : read);
-    if (same(next, b)) return;
-    this.#shown.set(el, next);
-    // The caret is where the browser left it, in the text as it is now.
-    const at = Math.min(offsetOf(el, node, place.focusOffset), length(read));
-    const sel = caret(b.id, at);
-    const blocks = this.blocks.map((one) => (one === b ? next : one));
-    const typed = !this.#composing && e?.inputType === "insertText" ? e.data : undefined;
-    const text = plain(runsOf(next));
-    if (typed === "/" && next.kind !== "code" && (at < 2 || /\s/.test(text[at - 2]!))) this.slash = { id: b.id, from: at - 1, query: "" };
-    if (typed === " " && next.kind === "text") {
-      const start = STARTS.find(([re]) => re.test(text.slice(0, at - 1)));
-      if (start) {
-        next = made(b.id, start[1], slice(runsOf(next), at), { checked: start[2] });
-        return this.#commit(blocks.map((one) => (one.id === b.id ? next : one)), caret(b.id, 0));
-      }
-    }
-    if (typed === "-" && next.kind === "text" && text === "---") {
-      const line = made(this.#opts.id(), "text", []);
-      const i = this.#index(b.id);
-      return this.#commit([...blocks.slice(0, i), made(b.id, "divider", []), line, ...blocks.slice(i + 1)], caret(line.id, 0));
-    }
-    if (typed && "`*~".includes(typed) && next.kind !== "code") {
-      for (const [re, mark, n] of WRAPS) {
-        const found = re.exec(text.slice(0, at));
-        if (!found || found[1]!.trim() !== found[1]) continue;
-        const from = at - found[0].length;
-        const runs = runsOf(next);
-        const outside = styleAt(runs, from).marks;
-        const marked = slice(runs, from + n, at - n).map((run) => ({ ...run, marks: run.marks | BIT[mark] }));
-        next = withRuns(b, [...slice(runs, 0, from), ...marked, ...slice(runs, at)]);
-        this.#commit(blocks.map((one) => (one.id === b.id ? next : one)), caret(b.id, at - 2 * n));
-        // What is typed next is outside the mark.
-        this.#pending = { pos: { id: b.id, at: at - 2 * n }, marks: outside };
-        return;
-      }
-    }
-    this.#commit(blocks, sel, `type:${b.id}`, true, false);
-  }
-
-  #compose() {
-    const sel = this.sel();
-    const range = sel && this.#range(sel);
-    // The browser would take a selection across blocks away itself, and their elements with it.
-    if (range && range.from.id !== range.to.id) {
-      const { blocks, at } = cut(this.blocks, range.from, range.to);
-      this.#commit(blocks, caret(at.id, at.at));
-    }
-    this.#composing = true;
-  }
-
-  #composed() {
-    this.#composing = false;
-    this.#read();
-    if (this.#waiting) this.set(this.#waiting);
-  }
-
   #key(e: KeyboardEvent) {
-    if (e.isComposing || this.#composing) return;
-    if (this.#opts.onKey(e)) return e.preventDefault();
+    if (e.isComposing || this.#editor.isComposing()) return;
+    const take = (act?: () => unknown) => {
+      e.preventDefault();
+      e.stopImmediatePropagation();
+      act?.();
+    };
+    if (this.#opts.onKey(e)) return take();
     if (!this.#editable) return;
-    if (this.picks.length && this.#pickedKey(e)) return e.preventDefault();
+    if (this.picks.length) return this.#pickedKey(e) ? take() : undefined;
     const mod = e.metaKey || e.ctrlKey;
     const key = e.key.toLowerCase();
-    const take = (act: () => unknown) => {
-      e.preventDefault();
-      act();
-    };
     if (mod && e.altKey && /^Digit[0-3]$/.test(e.code)) return take(() => this.turn((["text", "h1", "h2", "h3"] as const)[Number(e.code.slice(5))]!));
     if (mod && e.shiftKey && /^Digit[789]$/.test(e.code)) return take(() => this.turn(({ 7: "number", 8: "bullet", 9: "todo" } as const)[e.code.slice(5) as "7"]!, undefined, true));
     if (mod && !e.altKey) {
       if (key === "z") return take(() => this.undo(e.shiftKey));
       if (key === "y" && !e.shiftKey) return take(() => this.undo(true));
-      if (key === "b" && !e.shiftKey) return take(() => this.mark("bold"));
-      if (key === "i" && !e.shiftKey) return take(() => this.mark("italic"));
-      if (key === "u" && !e.shiftKey) return take(() => this.mark("underline"));
       if (key === "e" && !e.shiftKey) return take(() => this.mark("code"));
       if (key === "x" && e.shiftKey) return take(() => this.mark("strike"));
       if (key === "k" && !e.shiftKey) return take(() => this.#opts.onLink());
       if (key === "enter") {
-        const ids = this.chosen()?.ids.filter((id) => this.#block(id)?.kind === "todo") ?? [];
-        if (ids[0]) return take(() => this.check(ids[0]!));
+        const todo = this.chosen()?.ids.find((id) => this.#block(id)?.kind === "todo");
+        if (todo) return take(() => this.check(todo));
       }
       return;
     }
-    const sel = this.sel();
-    if (!sel) return;
-    const b = this.#block(sel.focus.id)!;
+    const at = this.#at;
+    const b = at && this.#block(at.focus.id);
+    if (!at || !b) return;
     if (key === "tab") {
-      if (b.kind === "code") return take(() => this.#type("  "));
-      // In a list it sets the row in. Anywhere else it is the keyboard's way out of the page.
-      if (this.#indent(e.shiftKey ? -1 : 1)) e.preventDefault();
+      // In code it is two spaces, in a list it sets the row in. Anywhere else it is the keyboard's way out of the page.
+      if (b.kind === "code") return take(() => this.#editor.update(() => void $getSelection()?.insertText("  ")));
+      if (LISTS.includes(b.kind)) return take(() => this.#editor.dispatchCommand(e.shiftKey ? OUTDENT_CONTENT_COMMAND : INDENT_CONTENT_COMMAND, undefined));
       return;
     }
-    if (key === "arrowup" && !e.shiftKey && samePos(sel.anchor, sel.focus) && !this.#index(b.id)) {
+    const first = samePos(at.anchor, at.focus) && !this.#index(b.id);
+    if (key === "arrowup" && !e.shiftKey && first) {
       const line = this.rect();
-      const top = this.#els.get(b.id)!.getBoundingClientRect().top;
+      const top = this.el(b.id)?.getBoundingClientRect().top ?? 0;
       if (!line || line.top - top < line.height) take(() => this.#opts.onTop());
     }
+    // Backspace at the very start of a page that starts with plain text goes up to the title.
+    if (key === "backspace" && first && !at.focus.at && b.kind === "text") take(() => this.#opts.onTop());
   }
 
-  #paste(e: ClipboardEvent) {
-    e.preventDefault();
-    const sel = this.sel();
-    if (!sel || !e.clipboardData || !this.#editable) return;
-    const text = e.clipboardData.getData("text/plain").replace(/\r\n?/g, "\n");
-    const html = e.clipboardData.getData("text/html");
-    const range = this.#range(sel);
-    const b = this.#block(range.from.id)!;
-    if (b.kind === "code" && range.from.id === range.to.id) return void (text && this.#type(text));
-    // An address alone is a link: on what is selected, or as its own words.
+  /** An address pasted alone is a link, and lines of text pasted alone are read as Markdown. The rest is Lexical's. */
+  #paste(e: ClipboardEvent | InputEvent | KeyboardEvent): boolean {
+    const data = e instanceof ClipboardEvent ? e.clipboardData : null;
+    const s = $getSelection();
+    if (!data || !$isRangeSelection(s)) return false;
+    const text = data.getData("text/plain").replace(/\r\n?/g, "\n");
     const href = /^https?:\/\/\S+$/.test(text.trim()) ? linkOf(text.trim()) : undefined;
-    if (href && !range.collapsed) return this.link(href);
-    if (href) return this.#type(text.trim(), { marks: 0, href });
-    const pasted = html ? fromHtml(html) : fromText(text);
-    if (pasted.length) this.#insert(pasted);
-    else if (text) this.#type(text);
-  }
-
-  /** Blocks put where the caret is. One block of words goes into the line; more split it. */
-  #insert(pasted: Loose[]) {
-    const cleared = this.#cleared();
-    if (!cleared) return;
-    const { blocks, at } = cleared;
-    const i = blocks.findIndex((b) => b.id === at.id);
-    const b = blocks[i]!;
-    const runs = runsOf(b);
-    const head = slice(runs, 0, at.at);
-    const tail = slice(runs, at.at);
-    const words = (one: Loose) => runsOf({ ...one, id: "" });
-    const [only] = pasted;
-    if (b.kind === "code" || (pasted.length === 1 && only!.kind !== "divider" && only!.kind !== "code" && b.kind !== "divider")) {
-      const into = b.kind === "code" ? bare(pasted.flatMap((one, k) => [...(k ? [{ text: "\n", marks: 0 }] : []), ...words(one)])) : words(only!);
-      // An empty line takes what the pasted block is, too.
-      const taken = b.kind === "text" && !runs.length ? { ...b, ...only, id: b.id } : b;
-      blocks[i] = withRuns(taken, [...head, ...into, ...tail]);
-      return this.#commit(blocks, caret(b.id, at.at + length(into)));
-    }
-    const fresh = pasted.map((one) => ({ ...one, id: this.#opts.id() }));
-    const before = head.length || b.kind === "divider" ? [withRuns(b, head)] : [];
-    const after = tail.length ? [made(before.length ? this.#opts.id() : b.id, b.kind, tail, b)] : [];
-    blocks.splice(i, 1, ...before, ...fresh, ...after);
-    const last = fresh.at(-1)!;
-    this.#commit(blocks, caret(last.id, len(last)));
-  }
-
-  #copy(e: ClipboardEvent, cutting: boolean) {
-    // Blocks picked whole are what is copied, whole.
-    if (this.picks.length && e.clipboardData) {
-      const ids = this.picks;
-      const picked = this.blocks.filter((b) => ids.includes(b.id));
+    const row = this.#row(s.anchor.getNode());
+    if ($isCodeNode(row)) return false;
+    if (href) {
       e.preventDefault();
-      e.clipboardData.setData("text/plain", toText(picked));
-      e.clipboardData.setData("text/html", toHtml(picked));
-      if (!cutting) return;
-      this.choose([]);
-      return this.#commit(this.blocks.filter((b) => !ids.includes(b.id)));
+      if (s.isCollapsed()) s.insertNodes([$createLinkNode(href).append($createTextNode(text.trim()))]);
+      else $toggleLink(href);
+      return true;
     }
-    const sel = this.sel();
-    const range = sel && this.#range(sel);
-    if (!range || range.collapsed || !e.clipboardData) return;
+    if (data.types.some((type) => type !== "text/plain") || !text.includes("\n")) return false;
+    const pasted = fromText(text);
+    if (!pasted.length) return false;
     e.preventDefault();
-    const parts = this.#parts(range);
-    const picked: Loose[] = parts.map(({ b, from, to }) => withRuns(b, slice(runsOf(b), from, to)));
-    e.clipboardData.setData("text/plain", parts.length === 1 ? plain(slice(runsOf(parts[0]!.b), parts[0]!.from, parts[0]!.to)) : toText(picked));
-    e.clipboardData.setData("text/html", toHtml(picked));
-    if (!cutting || !this.#editable) return;
-    const { blocks, at } = cut(this.blocks, range.from, range.to);
-    this.#commit(blocks, caret(at.id, at.at));
+    s.insertNodes($nodes(pasted));
+    return true;
   }
 
-  /** A press on a to-do's box ticks it, and one on a divider selects it. Neither moves the caret into them. */
+  /** Blocks picked whole are what is copied, whole. What is selected in the text is Lexical's to copy. */
+  #copy(e: ClipboardEvent, cutting: boolean) {
+    if (!this.picks.length || !e.clipboardData) return;
+    const ids = this.picks;
+    const picked = this.blocks.filter((b) => ids.includes(b.id));
+    e.preventDefault();
+    e.stopImmediatePropagation();
+    e.clipboardData.setData("text/plain", toText(picked));
+    e.clipboardData.setData("text/html", toHtml(picked));
+    if (!cutting) return;
+    this.choose([]);
+    this.#rebuild(this.blocks.filter((b) => !ids.includes(b.id)));
+  }
+
+  /** A place in the page from one in its elements, as the browser gives a press. */
+  #place(node: Node, offset: number): Pos | undefined {
+    return this.#editor.read(() => {
+      const found = $getNearestNodeFromDOMNode(node);
+      const row = found && this.#row(found);
+      const id = row && this.#ids.get(row.getKey());
+      if (!found || !row || !id) return undefined;
+      if (!$isTextNode(found)) return { id, at: 0 };
+      let at = 0;
+      for (const leaf of $isElementNode(row) ? $leaves(row) : []) {
+        if (leaf.is(found)) return { id, at: at + Math.min(offset, size(leaf)) };
+        at += size(leaf);
+      }
+      return { id, at };
+    });
+  }
+
+  /** The word a place is in or beside, else the nearest one before it: what a double click past a line's end takes. */
+  #word(pos: Pos): Sel | undefined {
+    const b = this.#block(pos.id);
+    let found: RegExpExecArray | undefined;
+    for (const word of b ? plain(runsOf(b)).matchAll(/[\p{L}\p{N}_'’-]+/gu) : []) {
+      if (word.index > pos.at && found) break;
+      found = word;
+      if (word.index + word[0].length >= pos.at) break;
+    }
+    return found && { anchor: { id: pos.id, at: found.index }, focus: { id: pos.id, at: found.index + found[0].length } };
+  }
+
+  /** A double click the browser answered with a caret alone, beside a word. */
+  #twice() {
+    const at = this.#at;
+    const word = at && samePos(at.anchor, at.focus) ? this.#word(at.focus) : undefined;
+    if (word) this.#editor.update(() => void this.#select(word));
+  }
+
+  /**
+   * A press beside the column, at a point of the window: the caret goes to the text nearest to it. A second press
+   * takes the word there, a third the block.
+   */
+  press(x: number, y: number, count: number) {
+    this.choose([]);
+    const box = this.#root.getBoundingClientRect();
+    const [px, py] = [Math.min(Math.max(x, box.left + 1), box.right - 1), Math.min(Math.max(y, box.top + 1), box.bottom - 1)];
+    const at = document.caretPositionFromPoint?.(px, py);
+    const range = at ? undefined : document.caretRangeFromPoint?.(px, py);
+    const node = at?.offsetNode ?? range?.startContainer;
+    const pos = node && this.#root.contains(node) ? this.#place(node, at?.offset ?? range!.startOffset) : undefined;
+    const b = pos && this.#block(pos.id);
+    if (!pos || !b) return;
+    if (b.kind === "divider") return this.choose([b.id]);
+    const all: Sel = { anchor: { id: pos.id, at: 0 }, focus: { id: pos.id, at: len(b) } };
+    const sel = count >= 3 ? all : ((count === 2 && this.#word(pos)) || caret(pos.id, pos.at));
+    this.#editor.update(() => void this.#select(sel), { discrete: true });
+    this.#editor.focus();
+  }
+
+  /** A press on a to-do's box ticks it, and one on a rule picks it. Any press lets go of the blocks picked whole. */
   #press(e: MouseEvent) {
     this.choose([]);
     const el = (e.target as HTMLElement).closest<HTMLElement>(".blk");
@@ -977,7 +958,7 @@ export class Editor {
     if (!el || !b || e.button) return;
     if (b.kind === "divider") {
       e.preventDefault();
-      if (this.#editable) this.#select(caret(b.id, 0), false);
+      this.choose([b.id]);
     } else if (b.kind === "todo" && this.#editable) {
       const box = el.getBoundingClientRect();
       const start = box.left + parseFloat(getComputedStyle(el).paddingLeft);
@@ -987,12 +968,12 @@ export class Editor {
     }
   }
 
-  /** A link opens for a viewer's press, and with ⌘ for who can write, whose press puts the caret. */
+  /** A link opens for a viewer's press, and with ⌘ for who can write, whose press puts the caret. It never takes the page away. */
   #click(e: MouseEvent) {
-    const link = (e.target as HTMLElement).closest<HTMLElement>("a[data-href]");
-    if (link && (!this.#editable || e.metaKey || e.ctrlKey)) {
-      e.preventDefault();
-      this.#opts.onOpen(link.dataset.href!);
-    }
+    const link = (e.target as HTMLElement).closest("a");
+    if (!link) return;
+    e.preventDefault();
+    const href = linkOf(link.getAttribute("href") ?? "");
+    if (href && (!this.#editable || e.metaKey || e.ctrlKey)) this.#opts.onOpen(href);
   }
 }

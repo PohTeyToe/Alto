@@ -27,6 +27,7 @@ import {
   PinIcon,
   QuoteDownIcon,
   Redo02Icon,
+  Settings01Icon,
   Share08Icon,
   SmileIcon,
   SolidLine01Icon,
@@ -44,9 +45,9 @@ import { alto, CloudError, type LiveWorker } from "@alto-os/sdk";
 import { cloudTransport } from "@alto-os/sdk/statewire";
 import { useAppName } from "alto-ui/app-name";
 import { copyText } from "alto-ui/clipboard";
-import { Dialog, Fold, Icon, IconButton, Item, LikeButton, Line, Menu, Pop, Skeleton, SkeletonReveal, Sub, Switch, Tip, Toasts, useBack, Waiting, type AnyIcon, type Toast } from "alto-ui/kit";
+import { ChoiceField, Dialog, Fold, Icon, IconButton, Item, LikeButton, Line, Menu, Pop, Skeleton, SkeletonReveal, Sub, Switch, Tip, Toasts, useBack, Waiting, type AnyIcon, type Toast } from "alto-ui/kit";
 import { BACKGROUNDS, Bg } from "alto-ui/kit/bg";
-import { useDark } from "alto-ui/kit/theme";
+import { ThemeToggle, useDark } from "alto-ui/kit/theme";
 import { useCanWrite } from "alto-ui/live";
 import { useMarquee } from "alto-ui/marquee";
 import { useCallback, useEffect, useLayoutEffect, useReducer, useRef, useState, type CSSProperties, type FormEvent, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
@@ -88,6 +89,39 @@ const MARKS: { mark: Mark; label: string; icon: AnyIcon; shortcut: string }[] = 
   { mark: "strike", label: "Strikethrough", icon: TextStrikethroughIcon, shortcut: "mod+shift+x" },
   { mark: "code", label: "Code", icon: SourceCodeIcon, shortcut: "mod+e" },
 ];
+
+/**
+ * How this person likes a page shown, on this device. It is a view setting, so the page's own storage keeps it: a
+ * browser that empties that brings back the usual look, and nothing of the page is lost.
+ */
+type Prefs = { size: "small" | "default" | "large"; wide: boolean; spell: boolean };
+const SIZES = [
+  { value: "small", label: "Small" },
+  { value: "default", label: "Default" },
+  { value: "large", label: "Large" },
+] as const;
+const PREFS = "pages.prefs";
+function usePrefs(): [Prefs, (change: Partial<Prefs>) => void] {
+  const [prefs, setPrefs] = useState<Prefs>(() => {
+    let kept: Partial<Prefs> = {};
+    try {
+      kept = JSON.parse(localStorage.getItem(PREFS) ?? "{}") as Partial<Prefs>;
+    } catch {
+      // Nothing kept, or nothing that can be read: the usual look.
+    }
+    return { size: SIZES.find((s) => s.value === kept.size)?.value ?? "default", wide: kept.wide === true, spell: kept.spell !== false };
+  });
+  const change = (to: Partial<Prefs>) => {
+    const next = { ...prefs, ...to };
+    setPrefs(next);
+    try {
+      localStorage.setItem(PREFS, JSON.stringify(next));
+    } catch {
+      // It holds until the page closes.
+    }
+  };
+  return [prefs, change];
+}
 
 const coarse = matchMedia("(pointer: coarse)");
 /** Too narrow for anything beside the column (styles.css). */
@@ -220,6 +254,8 @@ function Sheet({ state, canEdit, send, say, editor: held }: { state: State; canE
   const { icon, cover } = kept.current;
   /** The dialog the app's icon opens. */
   const [about, setAbout] = useState(false);
+  const [prefs, setPrefs] = usePrefs();
+  const [settings, setSettings] = useState(false);
 
   const blocks = state.order.flatMap((id) => state.blocks[id] ?? []);
   const editor = held.current;
@@ -269,6 +305,11 @@ function Sheet({ state, canEdit, send, say, editor: held }: { state: State; canE
     if (slash && !found.length) editor?.dismiss();
   });
   useEffect(() => setRow(0), [slash?.query]);
+  // A grip that went with its menu open (its block was dragged, or deleted) takes the menu with it, unheard: no menu
+  // is open then, or the next block's grip would never come.
+  useEffect(() => {
+    if (!grip) setGripOpen(false);
+  }, [grip]);
   useEffect(() => {
     const up = () => setDragging(false);
     addEventListener("pointerup", up);
@@ -279,13 +320,22 @@ function Sheet({ state, canEdit, send, say, editor: held }: { state: State; canE
     if (state.title) void alto.setTitle(state.title).catch(() => {});
   }, [state.title]);
 
-  // The title is as high as its words.
+  // The title is as high as its words: the styles size it (field-sizing), and where a browser can't, it is measured
+  // here, only when its words or the window's width change. Measuring it means making it short for a moment, which
+  // moves everything under it: done on every draw, a page being scrolled shook.
   const shown = draft ?? state.title;
+  const [width, setWidth] = useState(innerWidth);
+  useEffect(() => {
+    const resized = () => setWidth(innerWidth);
+    addEventListener("resize", resized);
+    return () => removeEventListener("resize", resized);
+  }, []);
   useLayoutEffect(() => {
+    if (CSS.supports("field-sizing", "content")) return;
     const field = title.current!;
     field.style.height = "0";
     field.style.height = `${field.scrollHeight}px`;
-  });
+  }, [shown, width]);
 
   const chosen = editor?.chosen();
   const live = editor?.rect();
@@ -361,9 +411,15 @@ function Sheet({ state, canEdit, send, say, editor: held }: { state: State; canE
     <>
       <main
         className="page"
+        data-size={prefs.size === "default" ? undefined : prefs.size}
+        data-wide={prefs.wide || undefined}
         onPointerMove={hover}
         onPointerLeave={(e) => !gripOpen && !drop && !(e.relatedTarget instanceof Element && e.relatedTarget.closest(".grip")) && setGrip(undefined)}
-        onScroll={() => (redraw(), !gripOpen && setGrip(undefined))}
+        onScroll={() => {
+          // What floats is placed from the selection, which moved with the page; with nothing floating, nothing is drawn again.
+          if (marking || linked || slash) redraw();
+          if (!gripOpen) setGrip(undefined);
+        }}
         onPointerDown={(e) => {
           if ((e.target as HTMLElement).closest(".doc")) setDragging(true);
           else if (canEdit && (e.target === e.currentTarget || e.target === root.current!.parentElement)) band.onPointerDown(e);
@@ -456,6 +512,7 @@ function Sheet({ state, canEdit, send, say, editor: held }: { state: State; canE
             className="title"
             aria-label="Title"
             placeholder="Untitled"
+            spellCheck={prefs.spell}
             rows={1}
             maxLength={MAX.title}
             readOnly={!canEdit}
@@ -478,7 +535,7 @@ function Sheet({ state, canEdit, send, say, editor: held }: { state: State; canE
               else if (e.key === "Enter" || (e.key === "ArrowDown" && end)) editor?.focus();
             }}
           />
-          <div ref={root} className="doc" role="textbox" aria-multiline aria-label="Page" aria-readonly={!canEdit} spellCheck data-refocus />
+          <div ref={root} className="doc" role="textbox" aria-multiline aria-label="Page" aria-readonly={!canEdit} spellCheck={prefs.spell} data-refocus />
         </article>
       </main>
       {/* After the page, which fades under it: so its buttons are over the page, and take the presses. */}
@@ -532,9 +589,12 @@ function Sheet({ state, canEdit, send, say, editor: held }: { state: State; canE
             >
               Copy as Markdown
             </Item>
-            <Item icon={Share08Icon} onSelect={() => void alto.share().catch((e: unknown) => say(errorText(e), true))}>
-              Share…
-            </Item>
+            {/* Alto's sheet: there is none to open where the page runs on its own, as in the stub. */}
+            {window.parent !== window && (
+              <Item icon={Share08Icon} onSelect={() => void alto.share().catch((e: unknown) => say(errorText(e), true))}>
+                Share…
+              </Item>
+            )}
           </Menu>
         </div>
         <div className="bar-side">
@@ -545,6 +605,7 @@ function Sheet({ state, canEdit, send, say, editor: held }: { state: State; canE
                 <Tip label={state.pinned ? "Unpin" : "Pin"}>
                   <LikeButton icon={PinIcon} liked={state.pinned} label={state.pinned ? "Unpin page" : "Pin page"} onChange={(pinned) => send({ pinned })} />
                 </Tip>
+                <IconButton icon={Settings01Icon} label="Settings" onClick={() => setSettings(true)} />
               </div>
             <div className="pill">
               <IconButton icon={Undo02Icon} label="Undo" shortcut="mod+z" disabled={!editor?.canUndo} onClick={() => editor?.undo()} />
@@ -552,9 +613,14 @@ function Sheet({ state, canEdit, send, say, editor: held }: { state: State; canE
             </div>
             </>
           ) : (
-            <p className="pill is-words">
-              <span>View only</span>
-            </p>
+            <>
+              <div className="pill">
+                <IconButton icon={Settings01Icon} label="Settings" onClick={() => setSettings(true)} />
+              </div>
+              <p className="pill is-words">
+                <span>View only</span>
+              </p>
+            </>
           )}
         </div>
       </header>
@@ -658,6 +724,26 @@ function Sheet({ state, canEdit, send, say, editor: held }: { state: State; canE
       <Dialog open={about} onOpenChange={setAbout} title={name}>
         {/* What goes here isn't decided yet: the room for it, so the dialog has its shape. */}
         <div className="about-room" />
+      </Dialog>
+      <Dialog open={settings} onOpenChange={setSettings} title="Settings" about="How pages look for you, on this device." width={380}>
+        <div className="settings">
+          <div className="setting">
+            <span>Text size</span>
+            <ChoiceField label="Text size" value={prefs.size} options={[...SIZES]} onChange={(size) => setPrefs({ size })} />
+          </div>
+          <label className="setting">
+            Full width
+            <Switch label="Full width" on={prefs.wide} onChange={(wide) => setPrefs({ wide })} />
+          </label>
+          <label className="setting">
+            Check spelling
+            <Switch label="Check spelling" on={prefs.spell} onChange={(spell) => setPrefs({ spell })} />
+          </label>
+          <div className="setting">
+            <span>Theme</span>
+            <ThemeToggle />
+          </div>
+        </div>
       </Dialog>
       {band.rect && <div className="marquee" style={band.rect} aria-hidden />}
       {drop && <div className="drop" style={{ top: drop.top, left: drop.left, width: drop.width }} />}
