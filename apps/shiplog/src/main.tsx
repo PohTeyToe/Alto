@@ -45,15 +45,15 @@ const fileIndex = (worker: LiveWorker): IndexStore => ({
 
 function problemText(e: unknown): string {
   if (e instanceof CloudError && (e.code === "not-connected" || e.code === "reconnect")) return "Connect GitHub in Alto Settings → Connections, then try again.";
-  if (e instanceof CloudError && e.code === "denied") return "GitHub is off for Shiplog. Turn it on in App info.";
-  if (e instanceof CloudError && e.code === "no-shell") return "Open Shiplog from Alto.";
+  if (e instanceof CloudError && e.code === "denied") return "GitHub is off for this app. Turn it on in App info.";
+  if (e instanceof CloudError && e.code === "no-shell") return "Open this app from Alto.";
   return e instanceof Error ? e.message : String(e);
 }
 
 /** The person's home file (or the file Alto opened the app on): its LiveWorker keeps the index. */
 async function openIndex(): Promise<IndexStore> {
   const id = (await alto.liveFile())?.actor ?? (await alto.files.open({ kind: "Shiplog" }))?.ids[0];
-  if (!id) throw new Error("Open Shiplog from Alto's Home.");
+  if (!id) throw new Error("Open this app from Alto's Home.");
   return fileIndex(await alto.liveWorkers.open(id));
 }
 

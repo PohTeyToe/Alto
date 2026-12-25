@@ -97,7 +97,7 @@ export class Summaries extends DurableObject<Env> {
     if (typeof token !== "string" || token.length > 1000) throw new Error("A GitHub token is a short string.");
     if (!token) return void this.ctx.storage.kv.delete(TOKEN);
     const vault = await this.#vault();
-    if (!vault) throw new Error("This host can't keep a token sealed, so PR Summaries won't keep it.");
+    if (!vault) throw new Error("This host can't keep a token sealed, so this app won't keep it.");
     this.ctx.storage.kv.put(TOKEN, await vault.seal(TOKEN, token));
   }
 
@@ -128,7 +128,7 @@ export class Summaries extends DurableObject<Env> {
             execute: ({ ref }) => {
               const { owner, repo, pr } = parsePrRef(ref.trim());
               const found = this.list().find((s) => sameRef(s.ref, `${owner}/${repo}#${pr}`));
-              if (!found) throw new Error(`No summary of ${owner}/${repo}#${pr} yet. Open PR Summaries and summarize it there.`);
+              if (!found) throw new Error(`No summary of ${owner}/${repo}#${pr} yet. Summarize it on this app's page first.`);
               return found;
             },
           }),

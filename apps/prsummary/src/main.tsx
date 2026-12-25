@@ -79,7 +79,7 @@ function TokenForm({ store, onSaved, onCancel, why }: { store: Store; onSaved: (
           fine-grained token
         </a>{" "}
         with read access to Contents and Pull requests on your repos, or the output of <code className="font-mono">gh auth token</code>. It's kept encrypted in
-        your PR Summaries file. Signed out, it's kept only until you close the app.
+        this app's file. Signed out, it's kept only until you close the app.
       </p>
       <div className="mt-4 flex gap-2">
         <input type="password" autoComplete="off" aria-label="Token" placeholder="github_pat_…" value={value} onChange={(e) => setValue(e.target.value)} className={INPUT} />
@@ -209,10 +209,10 @@ function App({ store }: { store: Store }) {
         if (!viaAlto || !isUnavailable(e)) throw e;
         viaAlto = false;
         if (!token) {
-          setNeedToken("Alto has no GitHub connected for PR Summaries. Connect it in Alto Settings → Connections, then summarize again.");
+          setNeedToken("Alto has no GitHub connected for this app. Connect it in Alto Settings → Connections, then summarize again.");
           return;
         }
-        setNeedToken("Alto has no GitHub connected for PR Summaries, so it uses your pasted token.");
+        setNeedToken("Alto has no GitHub connected for this app, so it uses your pasted token.");
         return fetchPr(ref, token, signal);
       }
     };

@@ -294,9 +294,9 @@ async function start(): Promise<{ worker?: LiveWorker; problem?: string }> {
   try {
     id = (await alto.liveFile())?.actor ?? (await alto.files.open({ kind: "Mint" }))?.ids[0];
   } catch (e) {
-    return { problem: `Open Mint from Alto. (${errorText(e)})` };
+    return { problem: `Open this app from Alto. (${errorText(e)})` };
   }
-  if (!id) return { problem: "Open Mint from Alto's Home." };
+  if (!id) return { problem: "Open this app from Alto's Home." };
   try {
     return { worker: await alto.liveWorkers.open(id) };
   } catch (e) {
