@@ -163,14 +163,13 @@ export const dropCommand = (session: string, command: string): Promise<void> =>
 export const beginAgain = (session: string, host: string, value: string): Promise<void> =>
   locked(session, async (at) => {
     const chain = await read(at);
-    const lost = chain.sent.map((s) => (isOver(s) ? { ...s, passed: true as const } : { ...s, answer: { state: "refused" as const, why: { code: "begin-again", text: LOST } } }));
+    const lost = chain.sent.map((s) => (isOver(s) ? { ...s, passed: true as const } : { ...s, answer: { state: "refused" as const, why: { code: "begin-again", text: "" } } }));
     await post(session, await make(at, session, host, { event: "begin again", value }, { ...chain, sent: lost }, 0, ""));
   });
 
-const LOST = "it lost its record of what you sent";
-/** Who didn't take a command, and why, as a page says it: Alto itself, or the computer, of which only Alto tells. */
+/** Who didn't take a command, and why, as a page says it: Alto itself, or the computer, of which only Alto tells. The one place that words a lost record. */
 export const refusalOf = ({ answer }: Sent): { by: "alto" | "computer"; why: string } | undefined =>
-  answer?.state !== "refused" ? undefined : answer.why.code === ALTO_REFUSED ? { by: "alto", why: answer.why.text } : { by: "computer", why: answer.why.code === "begin-again" ? LOST : answer.why.text };
+  answer?.state !== "refused" ? undefined : answer.why.code === ALTO_REFUSED ? { by: "alto", why: answer.why.text } : { by: "computer", why: answer.why.code === "begin-again" ? "it lost its record of what you sent" : answer.why.text };
 /** The same of a file's name, in one sentence. */
 export const nameRefused = (s: Sent & { own: { event: "open"; file: CommandFile } }, computer: string): string => {
   const no = refusalOf(s);
