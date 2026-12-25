@@ -21,7 +21,7 @@ import { cleanText } from "./shown-name";
 import { signIn } from "./sign-in";
 import { CLOUD, parseLiveWorkerId, type Role } from "./live-workers/model";
 import { NO_ANSWER, liveWorkerHost } from "./live-workers/hosts";
-import { fileAppErrorReport, fileAppPerfReport, fileShellError, noLongerOpens, reportOpenRefusal } from "./error-filing";
+import { fileAppErrorReport, fileAppPerfReport, fileShellCount, fileShellError, noLongerOpens, reportOpenRefusal } from "./error-filing";
 import { ackRemoved, findLiveWorkerLiveFile, getLiveFile, liveFilesOf, liveFileTitle, peekRemoved, takeRemoved, updateLiveFile, type LiveFile } from "./live-files";
 import { DEVICE, hostLabel, keepsFilesOnHosts, loadTrash, moveToHost, newOf, openHomeFile } from "./files";
 import { findOwnFile, listOwn, loadOwnFiles, ownFolderId, recentOwn } from "./app-files";
@@ -43,7 +43,7 @@ import { serveLiveFile } from "../livefile/serve";
 import { logFromMessage, markRunning, pushLog } from "./logs";
 import { appForLaunch, noteOpen, updateNow } from "./updates";
 import { whenQuiet } from "./build-moves";
-import { firstPress, framePresses, nextPress, type Press, pressedIn, unpressed, waitsForPress } from "./first-open";
+import { firstPress, framePresses, nextPress, type Press, pressedIn, TELLS_PRESS, unpressed, waitsForPress } from "./first-open";
 import { holds } from "./let-go";
 import { alreadyOffered } from "./offered";
 import { PRODUCT_NAME } from "../name";
@@ -1595,6 +1595,7 @@ export function launch(
         const likely = clickedIn(iframe);
         await presses.settled();
         press = presses.now();
+        if (likely && !TELLS_PRESS) fileShellCount(`install-press/${navigator.userAgent.includes("Firefox/") ? "firefox" : "safari"}-${press ? "heard" : "unsure"}`, 1);
         // A bundle opens at once. By its DID (the person's store), only Alto's reading says whether an app opens or is asked about: a likely press is enough to ask.
         (msg as { pressed?: boolean }).pressed = (msg as { did?: unknown }).did === undefined ? !!press?.spend() : !!press || likely;
       }

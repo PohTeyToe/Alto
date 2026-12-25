@@ -47,7 +47,7 @@ export function pressedIn(iframe: HTMLIFrameElement): boolean {
 }
 
 /** Whether this browser says of a message whether the person just pressed in the frame it is from. */
-const TELLS_PRESS = typeof MessageEvent !== "undefined" && "userActivation" in MessageEvent.prototype;
+export const TELLS_PRESS = typeof MessageEvent !== "undefined" && "userActivation" in MessageEvent.prototype;
 /** Longer than one press keeps a frame active in any browser: active for longer, the person pressed again. */
 const ONE_PRESS_MS = 6000;
 
