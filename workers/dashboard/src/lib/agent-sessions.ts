@@ -242,6 +242,8 @@ export interface HostSessionView {
   error?: string;
   /** Its agent's usage limit stopped it: until when its messages wait there (ms). */
   waitsUntil?: number;
+  /** The key of the browser that a yes on a server lets write to it, beside those on the server's list. */
+  writer?: string;
   at: number;
   /** Its start waits for the person's yes on that computer. */
   waits?: true;
@@ -254,7 +256,7 @@ export interface AgentbaseHostView {
   platform: string;
   online: boolean;
   lastSeen?: number;
-  hello?: { version?: string; providers?: { kind: string; installed: boolean; version?: string }[]; folders?: string[]; confirms?: true; asks?: "terminal" | "agentbase"; devices?: string[]; added?: AddedDevice[]; asksNew?: true; signs?: true; choices?: true; runs?: string[] };
+  hello?: { version?: string; providers?: { kind: string; installed: boolean; version?: string }[]; folders?: string[]; confirms?: true; asks?: "terminal" | "agentbase"; devices?: string[]; added?: AddedDevice[]; approvers?: string[]; asksNew?: true; signs?: true; choices?: true; runs?: string[] };
   sessions: HostSessionView[];
   at: number;
 }

@@ -36,10 +36,11 @@ export async function deviceKey(): Promise<CryptoKeyPair> {
 
 const publicKeyOf = async (pair: CryptoKeyPair) => toBase64Url(new Uint8Array(await crypto.subtle.exportKey("raw", pair.publicKey)));
 
-/** This browser's code, as a host lists it (`kid`) and as people read it (`shown`). */
-export async function deviceCode(): Promise<{ kid: string; shown: string }> {
-  const kid = await pairingCode(await publicKeyOf(await deviceKey()));
-  return { kid, shown: formatCode(kid) };
+/** This browser's code, as a host lists it (`kid`) and as people read it (`shown`), and its whole public key. */
+export async function deviceCode(): Promise<{ kid: string; shown: string; key: string }> {
+  const key = await publicKeyOf(await deviceKey());
+  const kid = await pairingCode(key);
+  return { kid, shown: formatCode(kid), key };
 }
 
 // The confirmation: each start is confirmed by its person on this device, with Face ID, Touch ID or the device's password,

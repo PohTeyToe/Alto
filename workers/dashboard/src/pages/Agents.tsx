@@ -134,7 +134,7 @@ const AGENT_STATE: Record<HostSessionView["state"], string> = { starting: "Start
 const timeOf = (at: number) => new Date(at).toLocaleString(undefined, { hour: "numeric", minute: "2-digit", ...(new Date(at).toDateString() !== new Date().toDateString() ? { month: "short", day: "numeric" } : {}) });
 /** A session's agent's state, as its host says it: a start nobody there has said yes to yet says so, and so does one at its usage limit. */
 const stateOn = (h: AgentbaseHostView, s: HostSessionView) =>
-  s.waits && h.online ? (h.hello?.asks === "terminal" ? `Waiting for your yes in a terminal on ${h.name}` : `Waiting for your yes in ${appOn(h.hello)} on ${h.name}`) : s.waitsUntil && s.waitsUntil > Date.now() && s.state !== "error" ? `Usage limit reached, waits until ${timeOf(s.waitsUntil)}` : AGENT_STATE[s.state];
+  s.waits && h.online ? (h.hello?.asks === "terminal" ? `Waiting for your yes, ${h.hello.approvers?.length ? "in Alto on your Mac or " : ""}in a terminal on ${h.name}` : `Waiting for your yes in ${appOn(h.hello)} on ${h.name}`) : s.waitsUntil && s.waitsUntil > Date.now() && s.state !== "error" ? `Usage limit reached, waits until ${timeOf(s.waitsUntil)}` : AGENT_STATE[s.state];
 /** A host session's page: its agent's transcript (with the composer), or what is open in its session. */
 const SESSION_TABS = [
   { value: "transcript", label: "Transcript" },
@@ -1099,7 +1099,7 @@ function SessionPage({ id, where }: { id: string; where: Where }) {
             <AgentTranscript id={id} />
           </Suspense>
           {onHost && !ended && <AgentChannel s={s} onChange={(aliases) => act(() => setChannel(id, aliases))} />}
-          {onHost && !ended && (signs ? <SignedComposer on={signs} host={onHost.host} /> : <Composer id={id} />)}
+          {onHost && !ended && (signs ? <SignedComposer on={signs} host={onHost.host} session={onHost.session} /> : <Composer id={id} />)}
         </section>
           ) : (
             <>
@@ -1392,13 +1392,13 @@ const HELLO_MS = 5 * 60_000;
  * Words to an agent on a computer that takes only what this person's browser signed (lib/agent-commands.ts). Each of
  * the last ones says what became of it, with what the person can do.
  */
-function SignedComposer({ on, host }: { on: { id: string; host: string }; host: AgentbaseHostView }) {
+function SignedComposer({ on, host, session }: { on: { id: string; host: string }; host: AgentbaseHostView; session: HostSessionView }) {
   const { id } = on;
   const { text, setText, sent: wordsSent, readOnly } = useWords(id);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string>();
   const [sent, setSent] = useState<Sent[]>([]);
-  const [code, setCode] = useState<{ kid: string; shown: string }>();
+  const [code, setCode] = useState<{ kid: string; shown: string; key: string }>();
   const look = () => void lookAtCommands(id, on.host).then(setSent, (e: Error) => setError(e.message));
   useEffect(() => {
     void deviceCode().then(setCode, (e: Error) => setError(e.message));
@@ -1406,7 +1406,9 @@ function SignedComposer({ on, host }: { on: { id: string; host: string }; host: 
     const t = setInterval(() => document.visibilityState === "visible" && look(), LOOK_MS);
     return () => clearInterval(t);
   }, [id]);
-  const unlisted = code !== undefined && host.hello?.devices !== undefined && !host.hello.devices.includes(code.kid);
+  const unlisted = code !== undefined && host.hello?.devices !== undefined && !host.hello.devices.includes(code.kid) && session.writer !== code.key;
+  // on a server the yes to a start lets the browser that asked for it write, too
+  const comes = unlisted && session.waits && host.hello?.approvers !== undefined;
   // until its code is known, this browser may be one that is not on the list
   const canSend = code !== undefined && !unlisted;
   const run = async (f: () => Promise<unknown>) => {
@@ -1443,7 +1445,8 @@ function SignedComposer({ on, host }: { on: { id: string; host: string }; host: 
   const missing = stuck?.answer?.state === "waits" ? stuck.answer.missing.filter((n: number) => !sent.some((s) => s.n === n && !isOver(s))) : [];
   return (
     <form className={`${agentsStart} agents-composer`} onSubmit={send}>
-      {unlisted && (
+      {comes && <p className="mt-0 mb-2 text-ui text-muted-foreground" role="status">Once you said yes to its start, you can write to the agent here.</p>}
+      {unlisted && !comes && (
         <div className="mb-2 text-ui" role="status">
           {host.hello?.added ? (
             <SetUpBrowser host={host} why="This browser isn't on that computer's list yet, so it can't write to this agent." />

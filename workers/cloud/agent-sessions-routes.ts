@@ -35,6 +35,11 @@
 //   DELETE /agents/hosts/<id>               removes one (its daemon stops dialing)
 //   POST   /agents/devices { key, passkey? } this browser's key, and the passkey its person confirms starts with: each
 //                                           of their hosts is told, so that the code typed there finds it. It adds nothing
+//   GET    /agents/hosts/<id>/approvals     { questions, check? }: the starts that wait on a server for the person's yes, for Alto's app on
+//                                           their Mac, which may answer them once the server has its key (agentbase.ts)
+//   POST   /agents/hosts/<id>/approvals { key, name }  that app's approval key, passed on to the server
+//   POST   /agents/<id>/approval            { answer, signature } or { writer, signature }: its answer, or whom it lets write no more
+//                                           (each of these carries DESKTOP_APP)
 //   GET    /agents/hosts/<id>/watch         a WebSocket that hears {"t":"changed"} each time one of its sessions' state
 //                                           changes (agentbase.ts): the shell's alto.agents.watch reads the sessions then
 //   POST   /agents { host, provider?, folder?, prompt?, model?, effort?, name?, open?, id?, signature?, confirmation? }   a new session whose agent the
@@ -61,7 +66,7 @@ import { DESKTOP_APP } from "../dashboard/src/lib/cloud-headers";
 import { cleanText } from "../dashboard/src/lib/shown-name";
 import { MESSAGE_MAX, MAX_FILES, SESSION_APP, SESSION_ID, aliasFrom, filesBeside, pairOf, sessionPath, startAsSent, appsOn } from "./agent-sessions";
 import { askBeside } from "./agent-session";
-import { COMMAND_MAX, HOST_ID, WATCH_OWNER, WATCH_URL, deleteSession, errorKind, deviceOf, hostStartOf, hostViews, keepSession, liveSessions, mayAddHost, proofOf, registerHost, removeHost, trashSession } from "./agentbase";
+import { APPROVER_KEY, type Approvals, COMMAND_MAX, HOST_ID, WATCH_OWNER, WATCH_URL, deleteSession, errorKind, deviceOf, hostStartOf, hostViews, keepSession, liveSessions, mayAddHost, proofOf, registerHost, removeHost, trashSession } from "./agentbase";
 
 /** What a file's or connection's PATCH may carry. */
 const SWITCHES = new Set(["readOnly", "off", "was", "refresh"]);
@@ -112,6 +117,21 @@ export async function agentsRoute(request: Request, path: string, user: string, 
     if (cli) return browserOnly();
     if (!HOST_ID.test(watch[1]!)) return fail("no-host", "No such host.", 404);
     return exports.AgentbaseHost.getByName(watch[1]).fetch(new Request(WATCH_URL, { headers: { upgrade: request.headers.get("upgrade") ?? "", [WATCH_OWNER]: user } }));
+  }
+  const approvals = /^\/agents\/hosts\/([^/]+)\/approvals$/.exec(path);
+  if (approvals) {
+    if (cli) return browserOnly();
+    if (request.headers.get(DESKTOP_APP) !== "1") return fail("app-only", "Alto's app on the Mac approves starts.", 403);
+    if (!HOST_ID.test(approvals[1]!)) return fail("no-host", "No such host.", 404);
+    const stub = exports.AgentbaseHost.getByName(approvals[1]);
+    if (request.method === "GET") {
+      const now: Approvals | null = await stub.approvals(user);
+      return now ? json(now) : fail("no-host", "No such host.", 404);
+    }
+    if (request.method !== "POST") return fail("method", "GET or POST.", 405);
+    const body = (await jsonBody(request)) as { key?: unknown; name?: unknown } | null;
+    if (typeof body?.key !== "string" || !APPROVER_KEY.test(body.key)) return fail("bad-request", "Send { key, name }.", 400);
+    return (await stub.offerApprover(user, { key: body.key, name: cleanText(body.name, 60) ?? "A Mac" })) ? json({ sent: true }) : fail("no-host", "No such host.", 404);
   }
   const host = /^\/agents\/hosts\/([^/]+)$/.exec(path);
   if (host && request.method === "DELETE" && cli) return browserOnly();
@@ -262,6 +282,19 @@ export async function agentsRoute(request: Request, path: string, user: string, 
     const sent: boolean | "full" = await host.command(user, id, { command, event, data, signature });
     if (sent === "full") return fail("too-many", "Too much waits for this computer already. Send it again once it is connected.", 409);
     return sent ? json({ sent: true }) : fail("no-session", "No such session, or it ended.", 404);
+  }
+  if (rest === "/approval" && request.method === "POST") {
+    if (cli) return browserOnly();
+    if (request.headers.get(DESKTOP_APP) !== "1") return fail("app-only", "Alto's app on the Mac approves starts.", 403);
+    const placed: { host: string } | null = await exports.AgentTrace.getByName(id).placement(user);
+    if (!placed) return fail("no-session", "This session's agent runs on no computer of yours.", 404);
+    const body = (await jsonBody(request)) as { answer?: unknown; writer?: unknown; signature?: unknown } | null;
+    const { answer, writer, signature } = body ?? {};
+    const said = answer === "start" || answer === "no" ? { answer, signature } : typeof writer === "string" && APPROVER_KEY.test(writer) ? { writer, signature } : undefined;
+    if (!said || typeof signature !== "object" || !signature || JSON.stringify(signature).length > 4096) return fail("bad-request", "Send { answer, signature } or { writer, signature }.", 400);
+    const counted: boolean | undefined = await exports.AgentbaseHost.getByName(placed.host).approve(user, id, said);
+    if (counted === undefined) return fail("no-answer", "The server didn't answer. Look at the session's page.", 504);
+    return json({ counted });
   }
   if (rest === "/messages" && request.method === "POST") {
     // Unsigned words reach no agent that takes signed ones alone, and none that no computer of theirs checks.

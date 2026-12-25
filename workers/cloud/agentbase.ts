@@ -50,6 +50,13 @@
 // answer: session.command { id, command, state: received | waits | refused, why?, missing?, value? }. It can hold one
 // back or show an answer nobody gave, and no more: it can't make, change or repeat one.
 //
+// A start that waits on a server may also be answered in the person's Alto for Mac, by that app's own approval key, which
+// they put on the server's list by its code (harness-launcher's approval.ts). The app's main process alone asks for this
+// (approvals, answer, takeBack), never a page. This object passes on, and can make none of it: to the host, approver
+// { key, name }, which counts for nothing until its code is typed there, session.answer { id, answer, signature } and
+// session.take-back { id, writer, signature }; from it, session.question { id, question? }, approver.check { check? } and
+// session.answered { id, what, counted }.
+//
 // The owner's pages may watch the host too (GET /agents/hosts/<id>/watch, agent-sessions-routes.ts): a socket tagged
 // "watch" that only hears `{"t":"changed"}` each time a session's state here changes (an ended one once Alto ended it),
 // and the same ping answer. It says nothing else, and nothing it sends is read: the page reads the sessions again.
@@ -111,6 +118,8 @@ export interface HostSession {
   error?: string;
   /** Its agent's usage limit stopped it: until when its messages wait there (ms). */
   waitsUntil?: number;
+  /** The key of the browser that a yes on a server lets write to it, beside those on the server's list. */
+  writer?: string;
   at: number;
 }
 /**
@@ -160,6 +169,8 @@ export interface Hello {
   added?: AddedDevice[];
   /** A start signed by a device that isn't among `devices` waits there for the person's yes; else it refuses it unasked. */
   asksNew?: true;
+  /** The codes of the approval keys on a server's list: those apps may answer a start that waits there. */
+  approvers?: string[];
   /** What a person sends an agent goes there signed, and it takes nothing else in their name. */
   signs?: true;
   /** It starts an agent on the model and effort asked for. One from before would leave them out unsaid, so it is never sent any. */
@@ -192,6 +203,23 @@ export interface SessionCommand {
   answer?: CommandAnswer;
 }
 export type CommandAnswer = { state: "received" } | { state: "waits"; missing: number[] } | { state: "refused"; why: { code: string; text: string }; value?: string };
+/** An approval key, as the app that has it said it, and how many are kept. */
+export interface ApproverKey {
+  key: string;
+  name: string;
+}
+const APPROVERS_KEPT = 4;
+export const APPROVER_KEY = /^[A-Za-z0-9_-]{130}$/;
+/** What an approving app reads of a server: the starts it may answer, and the key that is being added there. Its own checks decide about each. */
+export interface Approvals {
+  questions: { id: string; question: unknown }[];
+  check?: unknown;
+}
+/** A server asks about five starts at a time. */
+const QUESTIONS_KEPT = 5;
+const CHECK_MS = 10 * 60_000;
+/** How long the app waits for the server's word on an answer. */
+const ANSWERED_MS = 10_000;
 /** How many of a session's commands are kept, and how large one may be. */
 const COMMANDS_KEPT = 200;
 const COMMANDS_MAX = 1_500_000;
@@ -344,6 +372,40 @@ export class AgentbaseHost extends DurableObject<Env> {
   #devices(): NewDevice[] {
     return this.#kv.get<NewDevice[]>("devices") ?? [];
   }
+  /** Who may answer a question of this host, from the app that has the key: passed on, and again at each hello. */
+  offerApprover(owner: string, one: ApproverKey): boolean {
+    const h = this.#host();
+    if (!h || h.owner !== owner) return false;
+    this.#kv.put("approvers", [...(this.#kv.get<ApproverKey[]>("approvers") ?? []).filter((a) => a.key !== one.key), one].slice(-APPROVERS_KEPT));
+    const ws = this.#socket();
+    if (ws) this.#send(ws, { t: "approver", ...one });
+    return true;
+  }
+  #questions() {
+    return this.#kv.get<Record<string, unknown>>("questions") ?? {};
+  }
+  approvals(owner: string): Approvals | null {
+    const h = this.#host();
+    if (!h || h.owner !== owner) return null;
+    const check = this.#kv.get<{ check: unknown; at: number }>("check");
+    return { questions: this.#connected() ? Object.entries(this.#questions()).map(([id, question]) => ({ id, question })) : [], ...(check && check.at > Date.now() - CHECK_MS ? { check: check.check } : {}) };
+  }
+  /** Who waits for the host's word on an answer, or on what was taken back. */
+  #answered = new Map<string, (counted: boolean) => void>();
+  /** Passes an approving app's word on: whether the host counted it, or undefined when it didn't say. */
+  async approve(owner: string, id: string, m: { answer: "start" | "no"; signature: unknown } | { writer: string; signature: unknown }): Promise<boolean | undefined> {
+    const h = this.#host();
+    const ws = this.#socket();
+    if (!h || h.owner !== owner || !Object.hasOwn(this.#sessions(), id)) return false;
+    if (!ws || !this.#connected()) return undefined;
+    const what = "answer" in m ? "answer" : "take-back";
+    const key = `${what} ${id}`;
+    this.#send(ws, { t: `session.${what}`, id, ...m });
+    return new Promise<boolean | undefined>((done) => {
+      const timer = setTimeout(() => (this.#answered.delete(key), done(undefined)), ANSWERED_MS);
+      this.#answered.set(key, (counted) => (clearTimeout(timer), this.#answered.delete(key), done(counted)));
+    });
+  }
 
   /** A session's commands, oldest first. */
   commands(id: string): SessionCommand[] {
@@ -390,6 +452,8 @@ export class AgentbaseHost extends DurableObject<Env> {
     this.#kv.put("pending", this.#pending().filter((p) => !(p.t === "session.start" && p.id === id)));
     delete sessions[id];
     this.#kv.delete(`commands:${id}`);
+    const { [id]: _, ...questions } = this.#questions();
+    this.#kv.put("questions", questions);
     this.#keepSessions(sessions);
     this.#ask({ t: "session.stop", id });
     this.#changed();
@@ -471,9 +535,13 @@ export class AgentbaseHost extends DurableObject<Env> {
       const folders = Array.isArray(m.folders) ? m.folders.slice(0, 16).flatMap((f) => (typeof f === "string" ? [f.slice(0, 512)] : [])) : [];
       const devices = Array.isArray(m.devices) ? m.devices.slice(0, 256).flatMap((d) => (typeof d === "string" ? [d.slice(0, 32)] : [])) : undefined;
       const added = addedOf(m.added);
+      const approvers = Array.isArray(m.approvers) ? m.approvers.slice(0, APPROVERS_KEPT).flatMap((a) => (typeof a === "string" ? [a.slice(0, 32)] : [])) : undefined;
       const runs = Array.isArray(m.runs) ? m.runs.slice(0, 8).filter(isProvider) : undefined;
-      const hello = { version: str(m.version, 32), platform: str(m.platform, 32), providers, folders, ...(m.confirms === true ? { confirms: true as const } : {}), ...(devices ? { devices } : {}), ...(added ? { added } : {}), ...(m.asksNew === true ? { asksNew: true as const } : {}), ...(m.signs === true ? { signs: true as const } : {}), ...(m.choices === true ? { choices: true as const } : {}), ...(runs ? { runs } : {}), ...(m.asks === "terminal" || m.asks === "agentbase" ? { asks: m.asks } : {}) } satisfies Hello;
+      const hello = { version: str(m.version, 32), platform: str(m.platform, 32), providers, folders, ...(m.confirms === true ? { confirms: true as const } : {}), ...(devices ? { devices } : {}), ...(added ? { added } : {}), ...(approvers ? { approvers } : {}), ...(m.asksNew === true ? { asksNew: true as const } : {}), ...(m.signs === true ? { signs: true as const } : {}), ...(m.choices === true ? { choices: true as const } : {}), ...(runs ? { runs } : {}), ...(m.asks === "terminal" || m.asks === "agentbase" ? { asks: m.asks } : {}) } satisfies Hello;
       this.#kv.put("hello", hello);
+      // What waits comes after this, each question anew.
+      this.#kv.delete("questions");
+      if (approvers) for (const a of this.#kv.get<ApproverKey[]>("approvers") ?? []) this.#send(ws, { t: "approver", ...a });
       if (Array.isArray(m.sessions)) for (const s of m.sessions.slice(0, MAX_SESSIONS)) this.#state(s as Record<string, unknown>);
       if (added) for (const d of this.#devices()) this.#send(ws, { t: "device", ...d });
       // What the host may have missed: each in order, on this socket.
@@ -504,6 +572,18 @@ export class AgentbaseHost extends DurableObject<Env> {
       this.#kv.put(`commands:${id}`, all);
       this.#changed();
     }
+    if (m.t === "session.question") {
+      const { [String(m.id)]: _, ...others } = this.#questions();
+      const known = typeof m.question === "object" && m.question && Object.hasOwn(this.#sessions(), String(m.id));
+      this.#kv.put("questions", Object.fromEntries([...Object.entries(others), ...(known ? [[String(m.id), m.question] as const] : [])].slice(-QUESTIONS_KEPT)));
+      this.#changed();
+    }
+    if (m.t === "approver.check") {
+      if (typeof m.check === "object" && m.check) this.#kv.put("check", { check: m.check, at: Date.now() });
+      else this.#kv.delete("check");
+      this.#changed();
+    }
+    if (m.t === "session.answered") this.#answered.get(`${m.what === "answer" ? "answer" : "take-back"} ${String(m.id)}`)?.(m.counted === true);
     if (m.t === "session.turn") {
       // One session's turns in the order they ended, each answered before the next.
       const id = String(m.id);
@@ -579,7 +659,8 @@ export class AgentbaseHost extends DurableObject<Env> {
       const conversation = str(m.conversation, 64);
       const error = str(m.error, 300);
       const waitsUntil = Date.parse(str(m.waitsUntil, 32) ?? "");
-      sessions[id] = { id, provider: s.provider, ...(s.folder ? { folder: s.folder } : {}), ...(s.model ? { model: s.model } : {}), ...(s.effort ? { effort: s.effort } : {}), state, ...(conversation ? { conversation } : {}), ...(error ? { error } : {}), ...(waitsUntil > Date.now() ? { waitsUntil } : {}), at: s.at };
+      const writer = str(m.writer, 200);
+      sessions[id] = { id, provider: s.provider, ...(s.folder ? { folder: s.folder } : {}), ...(s.model ? { model: s.model } : {}), ...(s.effort ? { effort: s.effort } : {}), state, ...(conversation ? { conversation } : {}), ...(error ? { error } : {}), ...(waitsUntil > Date.now() ? { waitsUntil } : {}), ...(writer ? { writer } : {}), at: s.at };
     }
     this.#keepSessions(sessions);
     return state !== "ended";
