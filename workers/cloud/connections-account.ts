@@ -121,6 +121,16 @@ export class ConnectionsAccount extends DurableObject<ConnectionsEnv> {
   #session(p: Provider): ProviderSession | undefined {
     let s = this.#sessions.get(p.id);
     if (s || !aiKeysSecret(this.env)) return s;
+    s = p.session(this.#store(p), this.env, async (input, init) => {
+      const req = new Request(input, init);
+      return this.#egress(new URL(req.url), { method: req.method, headers: req.headers, body: req.body ? await req.arrayBuffer() : undefined, signal: req.signal });
+    });
+    if (s) this.#sessions.set(p.id, s);
+    return s;
+  }
+
+  /** Its two rows, sealed (#session). */
+  #store(p: Provider): SessionStore {
     const bound = (name: "token" | "states") => (name === "token" ? p.id : `${p.id}:${name}`);
     const store: SessionStore = {
       get: async (name) => {
@@ -135,12 +145,7 @@ export class ConnectionsAccount extends DurableObject<ConnectionsEnv> {
       },
       delete: (name) => void this.#kv.delete(this.#key(p.id, name)),
     };
-    s = p.session(store, this.env, async (input, init) => {
-      const req = new Request(input, init);
-      return this.#egress(new URL(req.url), { method: req.method, headers: req.headers, body: req.body ? await req.arrayBuffer() : undefined, signal: req.signal });
-    });
-    if (s) this.#sessions.set(p.id, s);
-    return s;
+    return store;
   }
 
   /** The sign-in gone: the provider stopped accepting it. Settings shows Connect again. */
@@ -229,11 +234,12 @@ export class ConnectionsAccount extends DurableObject<ConnectionsEnv> {
     if (!p) return undefined;
     const signal = AbortSignal.timeout(END_MS);
     const late = new Promise<string>((ok) => signal.addEventListener("abort", () => ok(`no answer in ${END_MS / 1000} s`)));
-    // The error's name only: its message may quote the kept token.
-    const ended = this.#session(p)?.end(signal).catch((e) => (e instanceof Error ? e.name : "unknown"));
-    // Forgotten before the provider answers, so no call goes out with it and a new sign-in stays: end() has read it.
+    const session = this.#session(p);
+    // Taken and forgotten before the provider is asked, so no call goes out with it and a new sign-in stays.
+    const kept = session && this.#store(p).get("token");
     this.#forget(p);
-    return Promise.race([ended, late]);
+    // The error's name only: its message may quote the token.
+    return Promise.race([session?.end(kept!, signal).catch((e) => (e instanceof Error ? e.name : "unknown")), late]);
   }
 
   /**
@@ -296,9 +302,11 @@ export class ConnectionsAccount extends DurableObject<ConnectionsEnv> {
     if (!policy) throw refuse("ask");
     if (!policy.allowed) throw refuse("denied");
     const req = p.check(request, grantedScopes(declared, policy.scopes), who);
+    const { row } = this.#store(p);
+    const was = row("token");
     const res = await session.send(req).catch((e) => {
-      // The provider no longer takes the sign-in: it is gone here too, and the user connects again.
-      if (e instanceof Refusal && e.code === "reconnect") this.#forget(p);
+      // The provider no longer takes the sign-in: it is gone here too, and the user connects again. A newer one stays.
+      if (e instanceof Refusal && e.code === "reconnect" && [was, undefined].includes(row("token"))) this.#forget(p);
       throw e;
     });
     return { ok: await answerOf(req.method, res, p.answerHeader, () => refuse("too-large")) };

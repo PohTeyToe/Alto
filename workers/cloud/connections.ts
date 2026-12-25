@@ -412,11 +412,11 @@ export interface ProviderSession {
   /** One checked request, sent as the person. Throws "reconnect" when the provider no longer takes the sign-in. */
   send(request: CheckedRequest): Promise<Response>;
   /**
-   * Asks the provider to end the sign-in, until `signal` ends the wait. Reads what is kept before its first await: the
-   * account forgets it right after the call. Best effort: answers why the provider
-   * didn't confirm it, for the log and never with a token, or undefined when it did (or nothing was kept).
+   * Asks the provider to end the sign-in `kept` was (the "token" row, already forgotten), until `signal` ends the wait.
+   * Best effort: answers why the provider didn't confirm it, for the log and never with a token, or undefined when it
+   * did (or nothing was kept).
    */
-  end(signal: AbortSignal): Promise<string | undefined>;
+  end(kept: Promise<string | undefined>, signal: AbortSignal): Promise<string | undefined>;
 }
 
 /**

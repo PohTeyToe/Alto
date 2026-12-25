@@ -353,13 +353,13 @@ function githubSession(store: SessionStore, env: ProviderEnv): ProviderSession |
       }
       return res;
     },
-    async end(signal) {
-      const row = store.row("token");
-      const t = JSON.parse((await store.get("token")) ?? "null") as Tokens | null;
+    async end(kept, signal) {
+      const t = JSON.parse((await kept) ?? "null") as Tokens | null;
       if (!t) return undefined;
       let token = t.access;
       try {
-        if (needsRefresh(t)) token = (await renewed(t, row)).access;
+        // No row to keep it in: "" is none's mark.
+        if (needsRefresh(t)) token = (await renewed(t, "")).access;
       } catch (e) {
         if (!(e instanceof Refusal)) throw e;
         // GitHub's own code for it (bad_refresh_token, incorrect_client_credentials) says more than Alto's.
