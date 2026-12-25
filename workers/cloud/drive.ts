@@ -412,9 +412,10 @@ export async function fileAt(exports: any, handle: string, segments: string[]): 
 
 /**
  * The file an address names, with nothing under it: its URL, its path or its names as somebody typed them
- * (typedSegments). Undefined when it names none. Whoever asks must still be allowed to open it: the caller checks.
+ * (typedSegments). Undefined when it names none. Whoever asks must still be allowed to open it, and to hear its name: the
+ * caller checks.
  */
-export async function fileAtAddress(exports: any, address: string): Promise<{ app: string; id: string; name: string } | undefined> {
+export async function fileAtAddress(exports: any, address: string): Promise<FileAt | undefined> {
   const segments = typedSegments(address);
   if (!segments || segments.length < 2 || segments.length > 66) return undefined;
   let handle: string;
@@ -424,5 +425,5 @@ export async function fileAtAddress(exports: any, address: string): Promise<{ ap
     return undefined;
   }
   const at = await fileAt(exports, handle, segments.slice(1));
-  return at && !at.hit.rest.length ? { app: at.hit.app, id: at.hit.id, name: segments.at(-1)! } : undefined;
+  return at?.hit.rest.length ? undefined : at;
 }

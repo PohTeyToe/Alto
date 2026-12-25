@@ -918,9 +918,9 @@ export class ShellEntry extends WorkerEntrypoint<Env> {
    */
   async #resolvePath(p: string, user: string): Promise<Response> {
     const none = () => fail("not-found", "Nothing at that address, or it isn't shared with you.", 404);
-    const hit = await fileAtAddress(this.ctx.exports, p);
-    const ref = hit && parseLiveWorkerId(hit.id);
-    if (!hit || !ref) return none();
+    const at = await fileAtAddress(this.ctx.exports, p);
+    if (!at) return none();
+    const { hit, ref } = at;
     const store = appStore(this.ctx.exports, keptDid(hit.app));
     const [role, latest]: [Role | null, Deployed | null] = await Promise.all([store.roleOf(ref.name, ref.key, user), store.latest()]);
     if (!role) return none();

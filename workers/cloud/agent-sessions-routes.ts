@@ -344,9 +344,10 @@ export async function fileToOpen(ask: FileAsk, user: string, origin: string, exp
   if (typeof ask.path === "string") {
     const found = await fileAtAddress(exports, ask.path);
     if (found) {
-      app = found.app;
-      lw = found.id;
-      name ??= cleanText(found.name, 120);
+      app = found.hit.app;
+      lw = found.hit.id;
+      // Its own, which may differ from the address as typed: case and an extension don't count there.
+      name ??= cleanText(found.hit.name, 120);
     }
   } else if (typeof ask.app === "string" && typeof ask.lw === "string") {
     app = ask.app;
