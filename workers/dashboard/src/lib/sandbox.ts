@@ -1,4 +1,5 @@
-import { getApp, onAppsChanged, replaced, sameInstall, sandboxTrust, updateApp, type AppSummary, type InstalledApp, type VerifiedSummary } from "./apps";
+import { firstPartyDids } from "../../app-moves";
+import { getApp, movedFromOf, onAppsChanged, replaced, sameInstall, sandboxTrust, updateApp, type AppSummary, type InstalledApp, type VerifiedSummary } from "./apps";
 import { authorLine } from "./publisher";
 import { asTrust, canOpenCached, PUBLISHER_REQUIRED, type Trust } from "./swbn/identity";
 import { backendApp, serveBackend, tellAgreed, uploadedBuild, warmBackend } from "./backend";
@@ -2107,7 +2108,7 @@ export function launch(
       }
       case "alto:sign-in-redirect": {
         // liveWorker.oauth's signIn (host-owned sign-in, workers/cloud/oauth-signin.ts): the whole tab goes to the file's
-        // host's /dbcr/<the app's DID>/start, and nowhere else (no relay). From
+        // host's /dbcr/<the app's DID, or one it had>/start, and nowhere else (no relay). From
         // the person's tap in the app only, with the shell's part (src/lib/dbcr.ts): its client metadata, its
         // /dbcr/callback, and a state naming this window, which opens again there.
         const msg = event.data as { id?: unknown; url?: unknown };
@@ -2125,7 +2126,7 @@ export function launch(
         // The file's host's start of a sign-in for this app, which goes on to the provider: a cloud file's says which host (signInPage), for the question.
         // Only this Alto's own host or one the person saved: a link can name a file on any.
         const at = parseLiveWorkerId(liveFile?.actor)?.host;
-        const url = !at || at === CLOUD || liveWorkerHost(at) ? hostSignIn(msg.url, app.bundleId, liveFile?.actor, location.origin) : undefined;
+        const url = !at || at === CLOUD || liveWorkerHost(at) ? hostSignIn(msg.url, [app.bundleId, ...movedFromOf(app), ...firstPartyDids(app.bundleId)], liveFile?.actor, location.origin) : undefined;
         if (!url) {
           post({ type: "alto:sign-in-redirect:reply", id, error: "bad-request", message: "A sign-in starts only at the file's own host, at /dbcr/<the app's DID>/start." });
           break;
