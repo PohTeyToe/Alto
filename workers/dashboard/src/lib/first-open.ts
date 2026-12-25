@@ -112,7 +112,7 @@ export function framePresses(iframe: HTMLIFrameElement): FramePresses {
     // The word is from when the message was sent, and a page can hold its own up by flooding the shell: heard after the
     // press ran out, it would count as another. A press in the frame counts for this page too, and as long.
     hear: (event) => {
-      if (!TELLS_PRESS) return pressTold(iframe);
+      if (!TELLS_PRESS) return void ((event.data as { type?: unknown } | null)?.type === "alto:pressed" && pressTold());
       if (activation?.isActive && (event as MessageEvent & { userActivation?: { isActive: boolean } | null }).userActivation?.isActive === true) pressed();
     },
     settled: () => new Promise((resolve) => (TELLS_PRESS ? resolve() : void setTimeout(resolve, SOON_MS + LOOK_MS + 50))),
@@ -147,6 +147,7 @@ let none = -Infinity;
 let nextLook: ReturnType<typeof setTimeout> | undefined;
 let checking = false;
 let soon: ReturnType<typeof setTimeout> | undefined;
+let toldSince = false;
 
 function watch(iframe: HTMLIFrameElement, pressed: (at: number) => void): () => void {
   if (!activation) return () => {};
@@ -179,10 +180,19 @@ function seeSole(): void {
   none = -Infinity;
 }
 
-/** `iframe`'s page sent something, a press perhaps. */
-function pressTold(iframe: HTMLIFrameElement): void {
-  if (activation?.isActive) return maybePressed(iframe);
-  soon ??= setTimeout(() => ((soon = undefined), maybePressed(iframe)), SOON_MS);
+/** A frame's page told of a press. Which frame doesn't matter: whose it is, only `sole` says. */
+function pressTold(): void {
+  // One that came in front, was pressed and went before the next look isn't the press of the one behind it.
+  seeSole();
+  if (sole && activation?.isActive) return maybePressed(sole);
+  // Not pushed back by the next one, which another app may send all the time: looked again after it.
+  if (soon) return void (toldSince = true);
+  toldSince = false;
+  soon = setTimeout(() => {
+    soon = undefined;
+    if (sole) maybePressed(sole);
+    if (toldSince) pressTold();
+  }, SOON_MS);
 }
 
 /** A press counts now: `iframe`'s, unless it turns out to be Alto's, whose own listener may hear it a moment after it counts. */
