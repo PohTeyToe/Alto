@@ -193,14 +193,14 @@ function askContinue(id: string, takes?: string, back?: string): Response {
   );
 }
 
-/** Safari's last page: the code to paste in the app. With `back` it goes there first (explore/handoff.ts), and shows the code when nothing took it. */
+/** Safari's last page: the code to paste in the app. With `back` it goes there first, but not in Safari on a Mac (explore/handoff.ts), and shows the code when nothing took it. */
 function showCode(code: string, back?: string): Response {
   const res = noStore(
     page(
       200,
       `${back ? `<form id="back" method="post" action="${backUrl(back)}" hidden><input type="hidden" name="code" value="${code}">Going back to Alto…</form>\n` : ""}<div id="show">
 <p>Copy this code, go back to the Alto app and paste it there.</p>
-<p id="code" style="${CODE_STYLE}">${grouped(code)}</p>
+<p id="code" style="${CODE_STYLE}${back ? "; font-size: 22px; line-height: 30px; margin: 8px 0" : ""}">${grouped(code)}</p>
 <nav><button type="button" id="copy">Copy</button></nav>
 <p>Never share this code with anyone: it signs the Alto app in as you.</p>
 </div>
