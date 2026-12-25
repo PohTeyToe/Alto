@@ -16,7 +16,8 @@
 // Storage. This object began as GithubAccount, so GitHub's rows keep their first names: "token", "who", "policies",
 // "states". Another provider's are "<provider>:token" and so on (#key). Each custom connection is a row of its own,
 // "custom-row:<id>"; their sign-ins in progress, "custom-states". The class is still bound as GithubAccount (workers/cloud/worker.ts).
-import { decide, stricterGrant, type By, type Ledger } from "./decided";
+import { loggedAlarm } from "./alarm-error";
+import { decide, forget, stricterGrant, wakeBy, type By, type Ledger } from "./decided";
 import { DurableObject } from "cloudflare:workers";
 import { aiKeysSecret, keysKey, openKey, sealKey } from "./ai-keys";
 import {
@@ -233,7 +234,7 @@ export class ConnectionsAccount extends DurableObject<ConnectionsEnv> {
     const p = providerOf(provider);
     if (!p) return {};
     const all = this.#policies(p);
-    const ledger: Ledger = { at: this.#kv.get<Record<string, number>>(this.#key(p.id, "decided")) ?? {}, by: this.#kv.get<Record<string, By>>(this.#key(p.id, "decided-by")) ?? {} };
+    const ledger = this.#ledger(p.id);
     const out: Record<string, ConnectionPolicy | null> = {};
     for (const [did, policy] of Object.entries(patch)) {
       if (decide(ledger, did, { at, by }, stricterGrant(policy, all[did]))) {
@@ -243,9 +244,32 @@ export class ConnectionsAccount extends DurableObject<ConnectionsEnv> {
       out[did] = all[did] ?? null;
     }
     this.#kv.put(this.#key(p.id, "policies"), all);
-    this.#kv.put(this.#key(p.id, "decided"), ledger.at);
-    this.#kv.put(this.#key(p.id, "decided-by"), ledger.by);
+    this.#setLedger(p.id, ledger);
+    this.ctx.waitUntil(this.tidy());
     return out;
+  }
+
+  #ledger(provider: string): Ledger {
+    return { at: this.#kv.get<Record<string, number>>(this.#key(provider, "decided")) ?? {}, by: this.#kv.get<Record<string, By>>(this.#key(provider, "decided-by")) ?? {} };
+  }
+  #setLedger(provider: string, ledger: Ledger) {
+    this.#kv.put(this.#key(provider, "decided"), ledger.at);
+    this.#kv.put(this.#key(provider, "decided-by"), ledger.by);
+  }
+  /** Drops when and where decisions were made once that is past its use (decided.ts forget). */
+  async tidy(): Promise<void> {
+    const next = Object.keys(PROVIDERS).map((id) => {
+      const ledger = this.#ledger(id);
+      if (!this.#kv.get(this.#key(id, "decided"))) return Infinity;
+      const more = forget(ledger, Date.now()) ?? Infinity;
+      this.#setLedger(id, ledger);
+      return more;
+    });
+    const at = Math.min(...next);
+    await wakeBy(this.ctx.storage, Number.isFinite(at) ? at : undefined);
+  }
+  alarm(): Promise<void> {
+    return loggedAlarm("ConnectionsAccount", () => this.tidy());
   }
 
   async #callProvider(p: Provider, caller: Caller, request: unknown): Promise<StreamedResult> {

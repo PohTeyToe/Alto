@@ -42,7 +42,7 @@ import { MAX_REPORTS_BYTES, SHELL_APP, errorReportLines, isReportApp, reportEven
 import { MAX_PERF, MAX_PERF_BYTES, readPerfReports, reportVersion } from "../dashboard/src/lib/perf-reports";
 import { TOKEN_LIFETIME_S, importSigningKey, isJkt, mintAppToken, type SigningKey } from "./token";
 import { closeBroker, cloudDbatStore, mintFor, openBroker, type MintResult, type Requester } from "./dbat";
-import type { By } from "./decided";
+import { DECIDED_AGE_MAX_MS, type By } from "./decided";
 import type { AppPerson } from "./people";
 import { NO_STORE, fail, json } from "./answers";
 import { RECOVERY_LOG_PAGE } from "./recovery-log-page";
@@ -142,9 +142,6 @@ function driveOp(body: Record<string, unknown> | null): DriveOp | undefined {
  * /ai/refused (an app server's call refused since a time), and POST
  * /ai/call, the shell's own model calls for an app.
  */
-/** The oldest a queued grant change may say it is: one older counts as this old. */
-const DECIDED_AGE_MAX_MS = 30 * 24 * 3600_000;
-
 /**
  * When the person made the grant change a PUT …/apps carries, on the cloud's clock. Two rules decide which stands
  * (decided.ts), and each needs its own answer: one device's changes go in the order of its clicks (decidedBy, a number

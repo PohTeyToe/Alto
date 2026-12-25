@@ -17,7 +17,8 @@ const DEVICE = "alto:device";
 let device: string | undefined;
 /**
  * This browser, to the account and the cloud alone: it orders one device's decisions by their clicks
- * (workers/cloud/decided.ts), and tells a draft only it ever opened (app-runner.ts #blank).
+ * (workers/cloud/decided.ts), and tells a draft only it ever opened (app-runner.ts #blank). Whatever keeps it there is
+ * named in the privacy policy (explore/legal/privacy.md), with how long, or isn't kept.
  */
 export function deviceId(): string {
   try {

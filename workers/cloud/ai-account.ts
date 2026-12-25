@@ -7,8 +7,9 @@
 // never stored), bound to the user's id. It leaves this object only as the
 // apiKey of a model call; no route returns it and nothing logs it.
 import { DurableObject } from "cloudflare:workers";
+import { loggedAlarm } from "./alarm-error";
 import { aiKeysSecret, keyHint, keysKey, openKey, sealKey } from "./ai-keys";
-import { decide, stricterGrant, type By, type Ledger } from "./decided";
+import { decide, forget, stricterGrant, wakeBy, type By, type Ledger } from "./decided";
 import { DEFAULT_LIMIT, fitCall, limitMicros, parseLimit, utcDay, type AiDecision, type AiSummary, type AppPolicy, type CallCost, type SpendLimit } from "../dashboard/src/lib/ai-spend";
 
 interface AiKeyEnv {
@@ -20,6 +21,9 @@ interface AiKeyEnv {
 
 /** The longest a call's hold counts without its end(): past any call the gateway serves. */
 const HOLD_MS = 30 * 60_000;
+
+/** How long a refusal is remembered: past the request that caused it, which asks for it (refusedSince). */
+const REFUSAL_MS = 24 * 3600_000;
 
 type AiRefusal = "ask" | "denied" | "no-key" | "over-limit";
 
@@ -118,7 +122,42 @@ export class AiAccount extends DurableObject<AiKeyEnv> {
     this.ctx.storage.kv.put("policies", all);
     this.#setLedger("decided", decided);
     this.#setLedger("limit-decided", limits);
+    this.ctx.waitUntil(this.tidy());
     return out;
+  }
+
+  /** Drops what is past its use: when and where decisions were made (decided.ts forget), refusals, and another day's spend. */
+  async tidy(): Promise<void> {
+    const kv = this.ctx.storage.kv;
+    const now = Date.now();
+    const all = this.#policies();
+    const decided = this.#ledger("decided");
+    const limits = this.#limits(all, decided);
+    const next = [forget(decided, now), forget(limits, now)];
+    // Its own from here on, never the grant's (#limits).
+    for (const did of Object.keys(all)) limits.at[did] ??= 0;
+    if (kv.get("policies")) {
+      this.#setLedger("decided", decided);
+      this.#setLedger("limit-decided", limits);
+    }
+    for (const [key, r] of [...kv.list<{ at: number }>({ prefix: "refused:" })]) {
+      if (now >= r.at + REFUSAL_MS) kv.delete(key);
+      else next.push(r.at + REFUSAL_MS);
+    }
+    for (const [key, holds] of [...kv.list<{ until: number }[]>({ prefix: "holds:" })]) {
+      const left = Math.max(...holds.map((h) => h.until));
+      if (left > now) next.push(left);
+      else kv.delete(key);
+    }
+    if (kv.get<{ day: string }>("spend")?.day === utcDay()) next.push(tomorrow(now));
+    else kv.delete("spend");
+    await this.#tidyBy(Math.min(...next.map((t) => t ?? Infinity)));
+  }
+  #tidyBy(at: number): Promise<void> {
+    return wakeBy(this.ctx.storage, Number.isFinite(at) ? at : undefined);
+  }
+  alarm(): Promise<void> {
+    return loggedAlarm("AiAccount", () => this.tidy());
   }
 
   /** Gives the app `limit` where it stands over the one it has; an app without a policy has none to set. */
@@ -139,6 +178,7 @@ export class AiAccount extends DurableObject<AiKeyEnv> {
     }
     this.ctx.storage.kv.put("policies", all);
     this.#setLedger("limit-decided", limits);
+    this.ctx.waitUntil(this.tidy());
     return out;
   }
 
@@ -176,6 +216,7 @@ export class AiAccount extends DurableObject<AiKeyEnv> {
     this.#setHolds(did, holds);
     if (!(micros > 0)) return;
     const apps = this.#spend();
+    if (!Object.keys(apps).length) this.ctx.waitUntil(this.#tidyBy(tomorrow(Date.now())));
     apps[did] = (apps[did] ?? 0) + micros;
     this.ctx.storage.kv.put("spend", { day: utcDay(), apps });
   }
@@ -189,7 +230,7 @@ export class AiAccount extends DurableObject<AiKeyEnv> {
    */
   async begin(did: string, cost: CallCost): Promise<{ apiKey: string; maxOutputTokens: number; held: number } | { refused: AiRefusal; limit?: SpendLimit }> {
     const refuse = (refused: AiRefusal, limit?: SpendLimit) => {
-      this.ctx.storage.kv.put(`refused:${did}`, { refused, at: Date.now() });
+      this.#refused(did, refused);
       return { refused, ...(limit !== undefined ? { limit } : {}) };
     };
     const policy = this.#policies()[did];
@@ -219,8 +260,13 @@ export class AiAccount extends DurableObject<AiKeyEnv> {
     const policy = this.#policies()[did];
     const refused = !policy ? "ask" : !policy.allowed ? "denied" : undefined;
     if (!refused) return { ok: true };
-    this.ctx.storage.kv.put(`refused:${did}`, { refused, at: Date.now() });
+    this.#refused(did, refused);
     return { refused };
+  }
+
+  #refused(did: string, refused: AiRefusal) {
+    this.ctx.storage.kv.put(`refused:${did}`, { refused, at: Date.now() });
+    this.ctx.waitUntil(this.#tidyBy(Date.now() + REFUSAL_MS));
   }
 
   /** The app's last refusal, if it came at or after `since` (ms). */
@@ -240,6 +286,9 @@ export class AiAccount extends DurableObject<AiKeyEnv> {
     return { key: stored ? { saved: true, hint: stored.hint } : { saved: false }, apps };
   }
 }
+
+/** When the UTC day `now` is in ends. */
+const tomorrow = (now: number) => (Math.floor(now / 86_400_000) + 1) * 86_400_000;
 
 /** How much stricter a limit is than the one held: the lower one; null is none at all. */
 const stricterLimit = (next: SpendLimit, held: SpendLimit): number => {

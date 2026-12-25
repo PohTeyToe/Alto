@@ -75,11 +75,12 @@ export class OAuthClients extends DurableObject {
 
   /**
    * Deletes the registrations no consent page has used for IDLE_REGISTRATION_MS (the cloud's scheduled cleanup): how
-   * many, of how many in all.
+   * many, of how many in all. And the counts by IP of the hours before.
    */
   sweep(): { deleted: number; total: number } {
     const before = Date.now() - IDLE_REGISTRATION_MS;
     const sql = this.#sql;
+    sql.exec(`DELETE FROM rate WHERE hour < ?`, Math.floor(Date.now() / 3600_000));
     const total = sql.exec(`SELECT count(*) AS n FROM dcr`).toArray()[0]!.n as number;
     const deleted = sql.exec(`SELECT count(*) AS n FROM dcr WHERE used IS NOT NULL AND used < ?`, before).toArray()[0]!.n as number;
     if (deleted) sql.exec(`DELETE FROM dcr WHERE used IS NOT NULL AND used < ?`, before);

@@ -69,7 +69,10 @@ import { importUrlKey } from "./signed-url";
 import { cleanImage, generatePlatformKey, importSigningKey, importVerifyingKey, type SigningKey, type VerifyingKey } from "./token";
 import { fail } from "./answers";
 import { FILE_STORAGE_BYTES } from "./runtime";
-import type { By } from "./decided";
+import { loggedAlarm } from "./alarm-error";
+import { forget, wakeBy, type By } from "./decided";
+import { appRunner, keptDid } from "./did-alias";
+import { parseLiveWorkerId } from "../dashboard/src/lib/live-workers/model";
 import { MAX_DEVICES, decidePush, pushGone, pushPayload, sendPush, vapidErrorCode, vapidKey, type PushDevice, type PushPolicy } from "./push";
 
 export interface Env {
@@ -565,7 +568,21 @@ export class Inbox extends DurableObject<Env> {
     this.ctx.storage.kv.put("push-apps", next.apps);
     this.ctx.storage.kv.put("push-decided", next.decided);
     this.ctx.storage.kv.put("push-decided-by", next.by ?? {});
+    this.ctx.waitUntil(this.tidy());
     return stands;
+  }
+  /** Drops when and where those were decided once that is past its use (decided.ts forget). */
+  async tidy(): Promise<void> {
+    const kv = this.ctx.storage.kv;
+    if (!kv.get("push-decided")) return;
+    const ledger = { at: kv.get<Record<string, number>>("push-decided") ?? {}, by: kv.get<Record<string, By>>("push-decided-by") ?? {} };
+    const next = forget(ledger, Date.now());
+    kv.put("push-decided", ledger.at);
+    kv.put("push-decided-by", ledger.by);
+    await wakeBy(this.ctx.storage, next);
+  }
+  alarm(): Promise<void> {
+    return loggedAlarm("Inbox", () => this.tidy());
   }
   /** The devices the person turned notifications on for, newest first: ShellEntry lists them by id (GET /push/devices), never by endpoint. */
   devices(): PushDevice[] {
@@ -658,6 +675,10 @@ export class Drive extends DurableObject<Env> {
   webSocketError() {}
   list() {
     return this.#tree.list();
+  }
+  /** Their files here made since `at`. */
+  madeSince(at: number): { app: string; id: string }[] {
+    return this.ctx.storage.sql.exec(`SELECT app, id FROM files WHERE created >= ?`, at).toArray() as { app: string; id: string }[];
   }
   /** A file they just made: named after its app (or what its maker asked for), the first free name at the top, or an unsaved draft. */
   add(app: string, id: string, base: string, folder: string = ROOT, opts?: { draft?: boolean }): DriveFile {
@@ -772,13 +793,13 @@ export class Directory extends DurableObject<Env> {
     return this.#dir.sameOrg(a, b);
   }
   /** The next people for the cleanup of ended sessions (sweepSessions), by id; none once it went over everyone. */
-  sweep(limit: number): string[] | null {
-    const at = this.ctx.storage.kv.get<string | null>("sessions-swept");
+  sweep(limit: number, of = "sessions-swept"): string[] | null {
+    const at = this.ctx.storage.kv.get<string | null>(of);
     return at === null ? null : this.#dir.people(at ?? "", limit);
   }
   /** It is done up to this person, or, with null, over everyone. */
-  swept(last: string | null): void {
-    this.ctx.storage.kv.put("sessions-swept", last);
+  swept(last: string | null, of = "sessions-swept"): void {
+    this.ctx.storage.kv.put(of, last);
   }
   /** The handles of those of `users` who have one: the Share sheet shows each person's. */
   handlesOf(users: string[]): Record<string, string> {
@@ -1312,6 +1333,37 @@ async function sweepSessions(exports: any): Promise<void> {
   log(failed ? "session-sweep-failed" : "retention", { what: "agent-sessions", people: people.length, ...(failed ? { failed } : {}) });
 }
 
+/** What was kept before Dec 25, 2026 with no end gets one: everyone's decisions, and the browser noted in each of their new files. TIDY_PEOPLE an hour, each once. */
+const TIDY_PEOPLE = 10;
+const OLD_COUNTS = [
+  "71151568e550247c4d89c6070fb28b5ad9301c7d82c2ebcddac559ffd19f1d88",
+  "7e7ce1e97f71a11394c9b6f4d300505db6d2bfefecc0548af82583993d829e8b",
+  "938b6ef236cf4fca4d18534bb85b14719c6446d4459a2544215f0bbe34550e65",
+];
+async function tidyAll(exports: any): Promise<void> {
+  const dir = exports.Directory.getByName("all");
+  const people: string[] | null = await dir.sweep(TIDY_PEOPLE, "tidied");
+  if (!people) return;
+  let [files, failed] = [0, 0];
+  const each = <T>(run: Promise<T>) => run.catch(() => void failed++);
+  for (const user of people) {
+    await Promise.all(["AiAccount", "GithubAccount", "Inbox"].map((of) => each(exports[of].getByName(user).tidy())));
+    // The browser is noted since Dec 21, 2026.
+    const made = (await each(exports.Drive.getByName(user).madeSince(Date.UTC(2026, 11, 21)) as Promise<{ app: string; id: string }[]>)) ?? [];
+    for (let i = 0; i < made.length; i += 20) {
+      await Promise.all(made.slice(i, i + 20).map((f) => {
+        const ref = parseLiveWorkerId(f.id);
+        return ref && each(appRunner(exports, keptDid(f.app), { className: ref.name, name: ref.key }).wakeForMaker());
+      }));
+    }
+    files += made.length;
+  }
+  // The counts by network (livefile.ts FileQuota) there were on Dec 24, 2026: each goes if its last is a day old.
+  if (!people.length) for (const id of OLD_COUNTS) await each((async () => exports.FileQuota.get(exports.FileQuota.idFromString(id)).tidy())());
+  await dir.swept(people.at(-1) ?? null, "tidied");
+  log("tidied", { people: people.length, files, failed });
+}
+
 export { AppStore } from "./app-store";
 
 export { AppEntry } from "./app-entry";
@@ -1331,5 +1383,6 @@ export default {
     const r = await ctx.exports.OAuthClients.getByName("dcr").sweep();
     log("retention", { what: "oauth-registrations", ...r });
     await sweepSessions(ctx.exports);
+    await tidyAll(ctx.exports);
   },
 };

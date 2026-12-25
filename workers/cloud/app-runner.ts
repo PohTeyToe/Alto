@@ -286,7 +286,7 @@ interface Meta {
 type FileName = { app: string; className: string; name: string };
 const sameFile = (a: FileName, b: FileName) => a.app === b.app && a.className === b.className && a.name === b.name;
 
-/** The browser that made the file (Call.device), while no other opened it, and when it was made or last found blank (#blank). */
+/** The browser that made the file (Call.device), while no other opened it and for BLANK_KNOWN_MS at most, and when it was made or last found blank (#blank). */
 type Maker = { device: string; at: number };
 /** How long a file keeps the rows that tell of a change since undone: statewire's clients (packages/sdk/src/statewire.ts CLIENT_IDLE_MS). */
 const BLANK_KNOWN_MS = 7 * 86400_000;
@@ -454,7 +454,11 @@ export class AppRunner extends DurableObject<Env> {
     const storage = this.ctx.storage;
     return (this.#schedulesOnce ??= new Schedules({
       exec: (query, ...params) => storage.sql.exec(query, ...params).toArray() as Record<string, unknown>[],
-      setAlarm: (at) => (at === null ? storage.deleteAlarm() : storage.setAlarm(at)),
+      setAlarm: (at) => {
+        const maker = this.#kv.get<Maker>("maker");
+        const next = Math.min(at ?? Infinity, maker ? maker.at + BLANK_KNOWN_MS : Infinity);
+        return next === Infinity ? storage.deleteAlarm() : storage.setAlarm(next);
+      },
       log: (event, fields) => log(event, { app: this.#meta()?.app, ...fields }),
     }));
   }
@@ -625,7 +629,12 @@ export class AppRunner extends DurableObject<Env> {
     // Only its owner's browser that made it has opened it, while "maker" is here (#blank). The app's own calls name no
     // browser: the shell's do, and it asks for the file (_info) as it opens it.
     const maker = this.#kv.get<Maker>("maker");
-    if (maker && (!isOwner || (call.device !== maker.device && !call.direct))) this.#kv.delete("maker");
+    if (maker && (!isOwner || (call.device !== maker.device && !call.direct) || Date.now() >= maker.at + BLANK_KNOWN_MS)) this.#kv.delete("maker");
+    else if (maker && !this.#makerWakes) {
+      this.#makerWakes = true;
+      // Not at once: setting a wake holds the whole object, often for a second (schedules.ts), just as the file opens.
+      this.ctx.waitUntil(new Promise((r) => setTimeout(r, 15_000)).then(() => this.wakeForMaker()));
+    }
 
     if (target.call === "_create") {
       return json({ id: this.#id(meta), name: meta.className, role: "owner" }, 201);
@@ -986,6 +995,18 @@ export class AppRunner extends DurableObject<Env> {
       .names([{ app: meta.app, id: this.#id(meta) }])
       .catch(() => [null]);
     return named ?? null;
+  }
+
+  #makerWakes = false;
+  /** Wakes the file, at the latest, when "maker" is past its use, to delete it (alarm). Without one it does nothing. */
+  async wakeForMaker(): Promise<void> {
+    const maker = this.#kv.get<Maker>("maker");
+    if (!maker || this.#meta()?.forking) return;
+    const set = await this.ctx.storage.getAlarm();
+    if (set !== null && set <= maker.at + BLANK_KNOWN_MS) return;
+    // By the schedules, whose wake it is (#schedules setAlarm): none is set while one of them runs, and its retry comes first.
+    this.#schedules.forget();
+    await this.#schedules.arm();
   }
 
   #id(meta: Meta) {
@@ -4068,6 +4089,13 @@ export class AppRunner extends DurableObject<Env> {
       this.#schedulesOnce?.forget();
       return;
     }
+    const maker = this.#kv.get<Maker>("maker");
+    if (maker && Date.now() >= maker.at + BLANK_KNOWN_MS) {
+      // Woken for this alone (wakeForMaker): the schedules' own wake is set again, at once when one is due.
+      this.#kv.delete("maker");
+      this.#schedules.forget();
+      return this.#schedules.arm();
+    }
     const live = () => this.#meta()?.deleted === undefined;
     // Over its hour's schedules (or its owner over all their files'): what is due waits for the next hour.
     const until = this.#kv.get<number>("schedules-held");
@@ -4106,6 +4134,7 @@ export class AppRunner extends DurableObject<Env> {
         live,
       ),
     );
+    await this.wakeForMaker();
   }
 }
 
