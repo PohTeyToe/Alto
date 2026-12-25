@@ -1,0 +1,148 @@
+// What this person sends an agent on a computer that takes it signed alone (its hello's `signs`): words, and the files
+// they open or close for it. Each is signed here with the shell's own key and numbered for its session, naming the one
+// before by its hash, so nobody on the way can make, change, repeat or reorder one: the computer checks them
+// (harness-sdk packages/harness-launcher/harness-launcher/src/commands.ts), and Alto only carries them.
+//
+// The number, the hash and the signed command are kept on this device in one step, under a lock all tabs share, before
+// anything is sent. A reload or another tab sends the same signed command again; no number is ever signed twice. What the
+// computer answered comes back through Alto, which could say so of a command it kept: the page words it that way.
+import { cleanText } from "./shown-name";
+import { sign } from "@statewire/signature";
+import { randomId } from "../../../cloud/b64";
+import type { CommandAnswer } from "../../../cloud/agentbase";
+import { loadAccount } from "./cloud";
+import { connection } from "./db.ts";
+import { deviceKey } from "./device-key";
+import { nameFor } from "./storage-move";
+import { toBase64Url } from "./swbn/keys";
+
+export interface CommandFile {
+  id: string;
+  alias: string;
+  name: string;
+  role: string;
+}
+type Own = { event: "message"; text: string; saw?: string } | { event: "open"; file: CommandFile } | { event: "close"; file: string } | { event: "go on"; missing: number[] } | { event: "begin again"; value: string };
+
+/** A command of this browser's: as it was signed, and what became of it. */
+export interface Sent {
+  command: string;
+  n: number;
+  at: number;
+  own: Own;
+  data: unknown;
+  signature: unknown;
+  answer?: CommandAnswer;
+}
+/** `last`: the hash of the last one signed; "" before any. */
+type Chain = { n: number; last: string; sent: Sent[] };
+const KEPT = 50;
+
+const db = connection(() => {
+  const req = indexedDB.open(nameFor("alto-agent-commands"), 1);
+  req.onupgradeneeded = () => req.result.createObjectStore("chains");
+  return req;
+});
+async function run<T>(mode: IDBTransactionMode, fn: (s: IDBObjectStore) => IDBRequest<T>): Promise<T> {
+  const tx = await db.transaction("chains", mode);
+  return new Promise((resolve, reject) => {
+    const req = fn(tx.objectStore("chains"));
+    tx.oncomplete = () => resolve(req.result);
+    tx.onerror = tx.onabort = () => reject(tx.error ?? new Error("This browser can't keep what you send. Allow Alto to store data here, or use another browser."));
+  });
+}
+/** A session's record is this person's: another who signs in here has their own. */
+const placeOf = async (session: string) => {
+  const account = await loadAccount();
+  if (account.status !== "signed-in") throw new Error("Sign in to Alto first.");
+  return `${account.user.id} ${session}`;
+};
+const read = async (at: string): Promise<Chain> => (await run("readonly", (s) => s.get(at) as IDBRequest<Chain | undefined>)) ?? { n: 0, last: "", sent: [] };
+const write = (at: string, chain: Chain) => run("readwrite", (s) => s.put({ ...chain, sent: chain.sent.slice(-KEPT) }, at));
+/** One at a time for a session, over all tabs of this browser; `at` is where its record is. */
+const locked = async <T>(session: string, fn: (at: string) => Promise<T>): Promise<T> => {
+  const at = await placeOf(session);
+  return navigator.locks.request(`alto-agent-commands ${at}`, () => fn(at));
+};
+
+const sha256 = async (text: string) => toBase64Url(new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(text))));
+const hashOf = (signature: unknown) => sha256((signature as { sig: string }).sig);
+
+/** The start this browser signed is number 0 of its commands. */
+export const noteStart = (session: string, signature: unknown): Promise<void> => locked(session, async (at) => void (await write(at, { n: 0, last: await hashOf(signature), sent: [] })));
+
+/** Signs a command and keeps it, in the lock. */
+const make = async (at: string, session: string, host: string, { event, ...own }: Own, chain: Chain, n: number, prev: string): Promise<Sent> => {
+  const data = { n, prev, ...own };
+  const signature = await sign(await deviceKey(), { aud: `https://alto-os.com/agentbase/hosts/${host}`, event: `session.${event}`, to: { session }, data });
+  const sent: Sent = { command: `${n}-${randomId(12)}`, n, at: Date.now(), own: { event, ...own } as Own, data, signature };
+  await write(at, { n, last: await hashOf(signature), sent: [...chain.sent, sent] });
+  return sent;
+};
+
+const post = async (session: string, { command, own, data, signature }: Sent) => {
+  const res = await fetch(`/api/cloud/agents/${session}/commands`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ command, event: own.event, data, signature }) });
+  if (res.ok) return;
+  const no = (await res.json().catch(() => null)) as { message?: string } | null;
+  throw new Error(no?.message ?? `Alto answered ${res.status}. It is sent again by itself.`);
+};
+
+/** Signs a command and sends it. It is kept first: one that couldn't be sent goes again with the next look. */
+export const sendCommand = (session: string, host: string, own: Own): Promise<Sent> =>
+  locked(session, async (at) => {
+    const chain = await read(at);
+    const sent = await make(at, session, host, own, chain, chain.n + 1, chain.last);
+    await post(session, sent);
+    return sent;
+  });
+
+/** The computer lost its record of this browser: a new beginning, by its value. What wasn't received before is sent anew by the person. */
+export const beginAgain = (session: string, host: string, value: string): Promise<void> =>
+  locked(session, async (at) => {
+    const chain = await read(at);
+    const lost = chain.sent.map((s) => (isOver(s) ? s : { ...s, answer: { state: "refused" as const, why: { code: "begin-again", text: "" } } }));
+    await post(session, await make(at, session, host, { event: "begin again", value }, { ...chain, sent: lost }, 0, ""));
+  });
+
+/** Answered for good. */
+export const isOver = ({ answer }: Sent) => answer !== undefined && answer.state !== "waits";
+
+/** This browser's commands with what became of them; sends again what Alto doesn't have, and what waits. */
+export const lookAtCommands = (session: string): Promise<Sent[]> =>
+  locked(session, async (at) => {
+    const chain = await read(at);
+    if (chain.sent.every(isOver)) return chain.sent;
+    const res = await fetch(`/api/cloud/agents/${session}/commands`, { cache: "no-store" });
+    if (!res.ok) return chain.sent;
+    const { commands } = (await res.json()) as { commands: { command: string; answer?: CommandAnswer }[] };
+    const known = new Map(commands.map((c) => [c.command, c.answer]));
+    const sent = chain.sent.map((s) => (isOver(s) || !known.get(s.command) ? s : { ...s, answer: known.get(s.command)! }));
+    await write(at, { ...chain, sent });
+    for (const s of sent) if (!isOver(s) && (!known.has(s.command) || s.answer)) await post(session, s).catch(() => {});
+    return sent;
+  });
+
+/** A file's name as the computer takes it: one line, nothing invisible, 80 characters. */
+export const shownNameOf = (name: string) => {
+  // the computer takes nothing the eye can't see but the joiner inside an emoji (harness-launcher's isFile)
+  const seen = (cleanText(name, 80) ?? "").replace(/((?<=[\p{Extended_Pictographic}\p{Emoji_Modifier}\ufe0f])\u200d(?=\p{Extended_Pictographic}))|\p{C}/gu, "$1");
+  return seen.trim() || "A file";
+};
+
+/** What stands for the last thing the agent said in these lines of its log, as the computer works it out (harness-launcher's heard.ts). */
+export const lastSaidIn = async (lines: readonly string[]): Promise<string | undefined> => {
+  for (let i = lines.length - 1; i >= 0; i--) {
+    if (!lines[i]!.includes('"assistant"')) continue;
+    try {
+      const { type, uuid, message, payload, isSidechain } = JSON.parse(lines[i]!) as { type?: string; uuid?: string; message?: { content?: unknown }; payload?: { type?: string; id?: string; role?: string; content?: unknown }; isSidechain?: boolean };
+      const claude = type === "assistant" && isSidechain !== true;
+      const codex = type === "response_item" && payload?.type === "message" && payload.role === "assistant";
+      const [id, content, kind] = claude ? [uuid, message?.content, "text"] : codex ? [payload.id, payload.content, "output_text"] : [];
+      const texts = (Array.isArray(content) ? (content as { type?: string; text?: string }[]) : []).flatMap((b) => (b?.type === kind && b.text ? [b.text] : []));
+      if (id && texts.length) return await sha256(`${id}\n${texts.length - 1}\n${texts.at(-1)}`);
+    } catch {
+      // Not a line of the agent's.
+    }
+  }
+  return undefined;
+};

@@ -7,6 +7,7 @@ import type { SessionPair } from "../../../cloud/session-core";
 import { readRefusal } from "./cloud-refusal";
 import { CLOUD, SIGN_IN_ENDED, parseLiveWorkerId } from "./live-workers/model";
 import { hostSessionCall } from "./live-workers/saved-hosts";
+import { noteStart, sendCommand, shownNameOf } from "./agent-commands";
 import { deviceCode, signStart } from "./device-key";
 import { appOn, startAsSent, type EndedWhy, type HostStart } from "../../../cloud/agent-sessions";
 
@@ -252,7 +253,7 @@ export interface AgentbaseHostView {
   platform: string;
   online: boolean;
   lastSeen?: number;
-  hello?: { version?: string; providers?: { kind: string; installed: boolean; version?: string }[]; folders?: string[]; confirms?: true; asks?: "terminal" | "agentbase"; devices?: string[]; asksNew?: true; choices?: true; runs?: string[] };
+  hello?: { version?: string; providers?: { kind: string; installed: boolean; version?: string }[]; folders?: string[]; confirms?: true; asks?: "terminal" | "agentbase"; devices?: string[]; asksNew?: true; signs?: true; choices?: true; runs?: string[] };
   sessions: HostSessionView[];
   at: number;
 }
@@ -276,6 +277,27 @@ export const newFolderIn = (host: AgentbaseHostView | undefined): string => {
   if (!dir) return "A new folder on the computer";
   return `A new folder in ${dir.length <= 32 ? dir : `…/${dir.split("/").at(-1)!.slice(-30)}`}`;
 };
+
+/**
+ * Tells the agent's computer, signed, of the files and connections the person just opened (`ids`: theirs, as they picked
+ * them; never what Alto lists as open). `on`: the session and its computer, when that takes signed commands alone.
+ */
+export async function signOpened(on: { id: string; host: string }, v: AgentSessionView, ids: readonly string[]): Promise<void> {
+  for (const f of v.files.filter((x) => ids.includes(x.connection ?? x.lw)))
+    await sendCommand(on.id, on.host, { event: "open", file: { id: f.connection ?? f.lw, alias: f.alias, name: shownNameOf(f.name), role: f.role } });
+}
+/** The computer a session's agent runs on, when what the person sends there has to be signed. */
+export const signsOn = async (id: string): Promise<{ id: string; host: string } | undefined> => {
+  const h = (await listHosts()).find((x) => x.sessions.some((s) => s.id === id));
+  return h?.hello?.signs ? { id, host: h.id } : undefined;
+};
+/** attachInSession after the person picked the session for this file (a sheet of Alto's), and its computer told so. */
+export async function attachPicked(id: string, file: { app: string; lw: string; role: "editor" }): Promise<AgentSessionView> {
+  const v = await attachInSession(id, file);
+  const on = await signsOn(id);
+  if (on) await signOpened(on, v, [file.lw]);
+  return v;
+}
 
 /** Where on a computer the person adds a browser's code to its list, as the start of a sentence. */
 export const whereToAdd = (hello: AgentbaseHostView["hello"]): string =>
@@ -311,6 +333,12 @@ export async function startOnHost({ host, name, open, provider = "claude", ...as
   }
   const made = (await call<{ session: AgentSessionView }>(undefined, "", { method: "POST", body: { host, ...start, ...(name ? { name } : {}), ...(open ? { open } : {}), ...signed } })).session;
   startedHere.add(made.id);
+  const { signature } = signed as { signature?: unknown };
+  if (h?.hello?.signs && signature) {
+    // The start is number 0 of what this browser signs for its agent; the file the person started it from is opened next.
+    await noteStart(made.id, signature);
+    if (open) await signOpened({ id: made.id, host }, made, [open.lw]);
+  }
   try {
     localStorage.setItem(STARTED_KEY, JSON.stringify([...startedBefore(), made.id].slice(-STARTED_KEPT)));
   } catch {

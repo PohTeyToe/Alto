@@ -30,7 +30,7 @@
 import { movedFromOf, type InstalledApp } from "./apps";
 import { authorLine } from "./publisher";
 import { CloudError } from "./cloud";
-import { attachInSession, endSession, listHosts, listSessions, onSessionsChanged, SessionError, startOnHost, type AgentbaseHostView, type SessionBrief, type HostSessionView } from "./agent-sessions";
+import { attachInSession, attachPicked, endSession, listHosts, listSessions, onSessionsChanged, SessionError, startOnHost, type AgentbaseHostView, type SessionBrief, type HostSessionView } from "./agent-sessions";
 import { closeFile, tellLeft } from "./session-pair";
 import { promptQueue } from "./prompt-queue";
 import { firstPartyDids } from "../../app-moves";
@@ -191,8 +191,9 @@ async function sessionCalled(app: InstalledApp, file: AgentsFile, id: string) {
  * session in Alto's picker (`id` picked first). The session joined, or null when they cancel.
  */
 async function attach(app: InstalledApp, file: AgentsFile, id: string | undefined): Promise<AppAgentSession | null> {
-  const join = async (sid: string) => {
-    const view = await attachInSession(sid, { app: app.bundleId, lw: file.lw, role: "editor" });
+  /** `picked`: the person chose it just now. A session Alto says has the file open is joined, and nothing is signed for it. */
+  const join = async (sid: string, picked = false) => {
+    const view = await (picked ? attachPicked : attachInSession)(sid, { app: app.bundleId, lw: file.lw, role: "editor" });
     return asApp(view, seen(view, await listHosts().catch(() => []), file), file);
   };
   const open = id !== undefined && (await sessionCalled(app, file, id));
@@ -204,7 +205,7 @@ async function attach(app: InstalledApp, file: AgentsFile, id: string | undefine
   const picked = known.find((s) => s !== undefined);
   // An id that isn't one of theirs answers as one they ended: the app learns nothing of other people's sessions.
   if (id !== undefined && !picked) throw new CloudError("no-session", "No such session, or it ended.");
-  const [session] = await attachPrompts.ask({ appName: shownName(app.name, app.bundleId), icon: app.icon, appKey: app.key, publisher: authorLine(app), sessions: all, ...(picked ? { picked } : {}), attach: join });
+  const [session] = await attachPrompts.ask({ appName: shownName(app.name, app.bundleId), icon: app.icon, appKey: app.key, publisher: authorLine(app), sessions: all, ...(picked ? { picked } : {}), attach: (sid) => join(sid, true) });
   return session;
 }
 

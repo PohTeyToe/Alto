@@ -43,6 +43,13 @@
 // until the host says the session's state, and goes again on its next hello: a socket can die without either side
 // noticing for a while.
 //
+// What a person sends an agent that runs on a host that `signs` (a message, a stop, a file they open) is a command,
+// signed by their browser (the dashboard's agent-commands.ts) and checked by the computer alone (harness-launcher's
+// commands.ts): session.command { id, command, event, data, signature }, where `command` is the page's name for it.
+// This object keeps each until the computer answered for good, sends it again on each hello until then, and shows its
+// answer: session.command { id, command, state: received | waits | refused, why?, missing?, value? }. It can hold one
+// back or show an answer nobody gave, and no more: it can't make, change or repeat one.
+//
 // The owner's pages may watch the host too (GET /agents/hosts/<id>/watch, agent-sessions-routes.ts): a socket tagged
 // "watch" that only hears `{"t":"changed"}` each time a session's state here changes (an ended one once Alto ended it),
 // and the same ping answer. It says nothing else, and nothing it sends is read: the page reads the sessions again.
@@ -119,6 +126,8 @@ export interface Hello {
   devices?: string[];
   /** A start signed by a device that isn't among `devices` waits there for the person's yes; else it refuses it unasked. */
   asksNew?: true;
+  /** What a person sends an agent goes there signed, and it takes nothing else in their name. */
+  signs?: true;
   /** It starts an agent on the model and effort asked for. One from before would leave them out unsaid, so it is never sent any. */
   choices?: true;
   /** The agents it starts, by provider; none: Claude Code alone. */
@@ -138,6 +147,29 @@ export interface HostView {
 }
 /** `previousHash`: the token the last rotation replaced, good until the next. `tokenAt`: that rotation (else `at`). */
 type HostRecord = { id: string; owner: string; name: string; platform: string; tokenHash: string; previousHash?: string; tokenAt?: number; at: number };
+/** A person's signed command for an agent, as the page sent it, and what the computer answered. */
+export interface SessionCommand {
+  command: string;
+  event: string;
+  /** What was signed, until the computer answered for good. */
+  data?: unknown;
+  signature?: unknown;
+  at: number;
+  answer?: CommandAnswer;
+}
+export type CommandAnswer = { state: "received" } | { state: "waits"; missing: number[] } | { state: "refused"; why: { code: string; text: string }; value?: string };
+/** How many of a session's commands are kept, and how large one may be. */
+const COMMANDS_KEPT = 200;
+const COMMANDS_MAX = 1_500_000;
+export const COMMAND_MAX = 100_000;
+const answerOf = (m: Record<string, unknown>): CommandAnswer | undefined => {
+  if (m.state === "received") return { state: "received" };
+  if (m.state === "waits") return { state: "waits", missing: Array.isArray(m.missing) ? m.missing.filter((n): n is number => Number.isSafeInteger(n)).slice(0, 50) : [] };
+  const why = m.why as { code?: unknown; text?: unknown } | undefined;
+  const value = str(m.value, 100);
+  if (m.state === "refused") return { state: "refused", why: { code: str(why?.code, 40) ?? "unknown", text: str(why?.text, 300) ?? "" }, ...(value ? { value } : {}) };
+  return undefined;
+};
 type Pending = ({ t: "session.start"; id: string; signature?: unknown } & HostStart) | { t: "session.stop"; id: string };
 
 /** A host token: `<host id>.<secret>`; the host keeps the secret's hash. */
@@ -258,6 +290,37 @@ export class AgentbaseHost extends DurableObject<Env> {
     return { ok: true };
   }
 
+  /** A session's commands, oldest first. */
+  commands(id: string): SessionCommand[] {
+    return this.#kv.get<SessionCommand[]>(`commands:${id}`) ?? [];
+  }
+  #command(ws: WebSocket, id: string, { command, event, data, signature }: SessionCommand) {
+    this.#send(ws, { t: "session.command", id, command, event, data, signature });
+  }
+  #commandAll(ws: WebSocket, id: string) {
+    if (this.#sessions()[id]?.state !== "starting") for (const c of this.commands(id)) if (!c.answer || c.answer.state === "waits") this.#command(ws, id, c);
+  }
+  /** Takes a command for a session's agent and passes it on: now, once the agent has started, or on the host's next connect. The same one again goes again. */
+  command(owner: string, id: string, c: Pick<SessionCommand, "command" | "event" | "data" | "signature">): boolean | "full" {
+    const h = this.#host();
+    if (!h || h.owner !== owner || !Object.hasOwn(this.#sessions(), id)) return false;
+    const all = this.commands(id);
+    const had = all.find((one) => one.command === c.command);
+    // Sent again after a refusal, such as one that waits for a missing one: asked again, and answered as the computer has it.
+    const one: SessionCommand = { ...c, at: had?.at ?? Date.now(), ...(had?.answer ? { answer: had.answer } : {}) };
+    const kept = (had ? all.map((o) => (o === had ? one : o)) : [...all, one]).slice(-COMMANDS_KEPT);
+    if (JSON.stringify(kept).length > COMMANDS_MAX) return "full";
+    this.#kv.put(`commands:${id}`, kept);
+    const ws = this.#socket();
+    if (ws && this.#sessions()[id]!.state !== "starting") this.#command(ws, id, one);
+    return true;
+  }
+  commandsFor(owner: string, id: string): { command: string; event: string; at: number; answer?: CommandAnswer }[] | null {
+    const h = this.#host();
+    if (!h || h.owner !== owner || !Object.hasOwn(this.#sessions(), id)) return null;
+    return this.commands(id).map(({ command, event, at, answer }) => ({ command, event, at, ...(answer ? { answer } : {}) }));
+  }
+
   /**
    * Stops a session's agent: now, or on the host's next connect. A start the host hasn't said a state for yet goes
    * first, so its next connect never starts the agent; the stop still goes, for a start that reached it meanwhile (a
@@ -271,6 +334,7 @@ export class AgentbaseHost extends DurableObject<Env> {
     if (!h || h.owner !== owner || !s) return false;
     this.#kv.put("pending", this.#pending().filter((p) => !(p.t === "session.start" && p.id === id)));
     delete sessions[id];
+    this.#kv.delete(`commands:${id}`);
     this.#keepSessions(sessions);
     this.#ask({ t: "session.stop", id });
     this.#changed();
@@ -352,7 +416,7 @@ export class AgentbaseHost extends DurableObject<Env> {
       const folders = Array.isArray(m.folders) ? m.folders.slice(0, 16).flatMap((f) => (typeof f === "string" ? [f.slice(0, 512)] : [])) : [];
       const devices = Array.isArray(m.devices) ? m.devices.slice(0, 256).flatMap((d) => (typeof d === "string" ? [d.slice(0, 32)] : [])) : undefined;
       const runs = Array.isArray(m.runs) ? m.runs.slice(0, 8).filter(isProvider) : undefined;
-      const hello = { version: str(m.version, 32), platform: str(m.platform, 32), providers, folders, ...(m.confirms === true ? { confirms: true as const } : {}), ...(devices ? { devices } : {}), ...(m.asksNew === true ? { asksNew: true as const } : {}), ...(m.choices === true ? { choices: true as const } : {}), ...(runs ? { runs } : {}), ...(m.asks === "terminal" || m.asks === "agentbase" ? { asks: m.asks } : {}) } satisfies Hello;
+      const hello = { version: str(m.version, 32), platform: str(m.platform, 32), providers, folders, ...(m.confirms === true ? { confirms: true as const } : {}), ...(devices ? { devices } : {}), ...(m.asksNew === true ? { asksNew: true as const } : {}), ...(m.signs === true ? { signs: true as const } : {}), ...(m.choices === true ? { choices: true as const } : {}), ...(runs ? { runs } : {}), ...(m.asks === "terminal" || m.asks === "agentbase" ? { asks: m.asks } : {}) } satisfies Hello;
       this.#kv.put("hello", hello);
       if (Array.isArray(m.sessions)) for (const s of m.sessions.slice(0, MAX_SESSIONS)) this.#state(s as Record<string, unknown>);
       // What the host may have missed: each in order, on this socket.
@@ -363,10 +427,26 @@ export class AgentbaseHost extends DurableObject<Env> {
         if (why) this.#state({ id: p.id, state: "error", error: why });
         else this.#send(ws, p);
       }
+      // One that waits is asked about again: it may have become too old meanwhile.
+      for (const id of Object.keys(this.#sessions())) this.#commandAll(ws, id);
       this.#changed();
       return;
     }
-    if (m.t === "session.state" && this.#state(m)) this.#changed();
+    if (m.t === "session.state") {
+      const before = this.#sessions()[String(m.id)]?.state;
+      if (this.#state(m)) this.#changed();
+      if (before === "starting") this.#commandAll(ws, String(m.id));
+    }
+    if (m.t === "session.command") {
+      const [id, answer] = [String(m.id), answerOf(m)];
+      const all = Object.hasOwn(this.#sessions(), id) ? this.commands(id) : [];
+      const at = all.findIndex((c) => c.command === m.command);
+      if (at === -1 || !answer) return;
+      const { command, event, at: sentAt } = all[at]!;
+      all[at] = answer.state === "waits" ? { ...all[at]!, answer } : { command, event, at: sentAt, answer };
+      this.#kv.put(`commands:${id}`, all);
+      this.#changed();
+    }
     if (m.t === "session.turn") {
       // One session's turns in the order they ended, each answered before the next.
       const id = String(m.id);
@@ -459,6 +539,7 @@ export class AgentbaseHost extends DurableObject<Env> {
     const sessions = this.#sessions();
     // Put back from Trash meanwhile, it runs on no host: only what ended here goes.
     if (sessions[id]?.state !== "ended") return;
+    this.#kv.delete(`commands:${id}`);
     delete sessions[id];
     this.#keepSessions(sessions);
   }
@@ -481,7 +562,10 @@ export class AgentbaseHost extends DurableObject<Env> {
     const all = Object.values(sessions);
     if (all.length > MAX_SESSIONS) {
       const gone = all.filter((s) => s.state === "ended" || s.state === "error").sort((a, b) => a.at - b.at).slice(0, all.length - MAX_SESSIONS);
-      for (const s of gone) delete sessions[s.id];
+      for (const s of gone) {
+        this.#kv.delete(`commands:${s.id}`);
+        delete sessions[s.id];
+      }
     }
     this.#kv.put("sessions", sessions);
   }

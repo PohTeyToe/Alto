@@ -8,7 +8,7 @@ import { getApp, onAppsChanged, type InstalledApp } from "./apps";
 import { getLiveFile, onLiveFilesChanged } from "./live-files";
 import { parseLiveWorkerId } from "./live-workers/model";
 import { isBuiltinId } from "./tab-ids";
-import { attachInSession, listSessions, onSessionsChanged, readHosts, setPinned, startOnHost, type AgentbaseHostView, type PlacedSession } from "./agent-sessions";
+import { attachPicked, listSessions, onSessionsChanged, readHosts, setPinned, startOnHost, type AgentbaseHostView, type PlacedSession } from "./agent-sessions";
 import { closeFile, tellLeft } from "./session-pair";
 import { isFile, lastPick, seen, type AgentsFile, type AppAgentSession } from "./agent-start";
 
@@ -181,7 +181,7 @@ export function useFileAgents(file: TabFile | null): FileAgents | null {
 
 /** The file open in session `id` (as editor at most), its agent hearing it too, as alto.agents.attach does. */
 export async function addToSession(file: TabFile, id: string): Promise<void> {
-  await attachInSession(id, { app: file.app.bundleId, lw: file.lw, role: "editor" });
+  await attachPicked(id, { app: file.app.bundleId, lw: file.lw, role: "editor" });
   await refresh();
 }
 

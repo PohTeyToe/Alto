@@ -59,7 +59,7 @@ import { DESKTOP_APP } from "../dashboard/src/lib/cloud-headers";
 import { cleanText } from "../dashboard/src/lib/shown-name";
 import { MAX_FILES, SESSION_APP, SESSION_ID, aliasFrom, filesBeside, pairOf, sessionPath, startAsSent, appsOn } from "./agent-sessions";
 import { askBeside } from "./agent-session";
-import { HOST_ID, WATCH_OWNER, WATCH_URL, deleteSession, errorKind, hostStartOf, hostViews, keepSession, liveSessions, mayAddHost, registerHost, removeHost, trashSession } from "./agentbase";
+import { COMMAND_MAX, HOST_ID, WATCH_OWNER, WATCH_URL, deleteSession, errorKind, hostStartOf, hostViews, keepSession, liveSessions, mayAddHost, registerHost, removeHost, trashSession } from "./agentbase";
 
 /** What a file's or connection's PATCH may carry. */
 const SWITCHES = new Set(["readOnly", "off", "was", "refresh"]);
@@ -67,6 +67,8 @@ const SWITCHES = new Set(["readOnly", "off", "was", "refresh"]);
 const RANK: Record<Role, number> = { viewer: 1, editor: 2, owner: 3 };
 /** A message to a session's agent, at most (characters). */
 const MESSAGE_MAX = 32_000;
+/** A command's name, made by the page that signed it. */
+const COMMAND_ID = /^[A-Za-z0-9_-]{10,64}$/;
 
 /** The default name of a session: "Session, Dec 15". */
 const defaultName = () => `Session, ${new Date().toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "America/Los_Angeles" })}`;
@@ -236,7 +238,30 @@ export async function agentsRoute(request: Request, path: string, user: string, 
     if (!(await trashSession(exports, user, id))) return fail("no-session", "No such session, or it ended.", 404);
     return json({ ended: true });
   }
+  // What a person sends an agent on a computer that takes it signed alone (agentbase.ts Hello.signs).
+  if (rest === "/commands") {
+    if (cli) return browserOnly();
+    const placed: { host: string } | null = await exports.AgentTrace.getByName(id).placement(user);
+    if (!placed) return fail("no-session", "This session's agent runs on no computer of yours.", 404);
+    const host = exports.AgentbaseHost.getByName(placed.host);
+    if (request.method === "GET") {
+      const commands: unknown[] | null = await host.commandsFor(user, id);
+      return commands ? json({ commands }) : fail("no-session", "No such session, or it ended.", 404);
+    }
+    if (request.method !== "POST") return fail("method", "GET or POST.", 405);
+    const body = (await jsonBody(request)) as { command?: unknown; event?: unknown; data?: unknown; signature?: unknown } | null;
+    const { command, event, data, signature } = body ?? {};
+    if (typeof command !== "string" || !COMMAND_ID.test(command) || typeof event !== "string" || event.length > 40 || typeof signature !== "object" || !signature || JSON.stringify(body).length > COMMAND_MAX) return fail("bad-request", "Send { command, event, data, signature }.", 400);
+    const sent: boolean | "full" = await host.command(user, id, { command, event, data, signature });
+    if (sent === "full") return fail("too-many", "Too much waits for this computer already. Send it again once it is connected.", 409);
+    return sent ? json({ sent: true }) : fail("no-session", "No such session, or it ended.", 404);
+  }
   if (rest === "/messages" && request.method === "POST") {
+    // Unsigned words reach no agent that takes signed ones alone, and none that no computer of theirs checks.
+    const placed: { host: string } | null = await exports.AgentTrace.getByName(id).placement(user);
+    const view: { hello?: { signs?: true } } | null = placed && (await exports.AgentbaseHost.getByName(placed.host).view(user));
+    if (!placed) return fail("no-computer", "Alto passes messages only to an agent on a computer of yours.", 409);
+    if (view?.hello?.signs) return fail("unsigned", "This computer takes only what your browser signs. Reload Alto, then send it again.", 409);
     const body = (await jsonBody(request)) as { text?: unknown } | null;
     const text = typeof body?.text === "string" ? body.text.trim() : "";
     if (!text || text.length > MESSAGE_MAX) return fail("bad-request", `Send { text }: 1 to ${MESSAGE_MAX} characters.`, 400);

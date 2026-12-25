@@ -24,7 +24,7 @@ import { signIn } from "../lib/sign-in";
 import { type HostFile } from "../lib/live-workers/hosts";
 import type { HostLogin } from "../lib/live-workers/host-client";
 import { hostLogins, signInAgain } from "../lib/live-workers/saved-hosts";
-import { HOSTS_CLOSED, MAX_FILES, PROVIDER_NAMES, appOn, appsOn, cantStart, sessionIdIn } from "../../../cloud/agent-sessions";
+import { HOSTS_CLOSED, MAX_FILES, PROVIDER_NAMES, appOn, appsOn, cantStart, closesWith, sessionIdIn } from "../../../cloud/agent-sessions";
 import { type SessionConnection, addWithKey, addWithSignIn, hostConnections, loadCloudConnections, probeConnection } from "../lib/connections-account";
 import {
   SESSION_APP,
@@ -42,6 +42,7 @@ import {
   removeHost,
   startOnHost,
   isStartedHere,
+  signOpened,
   whereToAdd,
   sendMessage,
   setChannel,
@@ -63,6 +64,8 @@ import {
   type Switches,
   type Where,
 } from "../lib/agent-sessions";
+import { beginAgain, isOver, lookAtCommands, sendCommand, type Sent } from "../lib/agent-commands";
+import { sawOf } from "../lib/agent-said";
 import { deviceCode } from "../lib/device-key";
 import { pin } from "../lib/file-agents";
 import { iconTile, monogramTile, switchToggle, agentsError, agentsEmpty, homeLook, agentsHint } from "../components/looks";
@@ -625,10 +628,16 @@ function SessionPage({ id, where }: { id: string; where: Where }) {
   const apps = useAppsByDid();
   /** Why opening a file or connection failed: shown under the list, next to what it is about. */
   const [fileError, setFileError] = useState<string>();
-  const openWith = (f: () => Promise<AgentSessionView>) => {
+  /** `ids`: what the person picked, which its agent's computer is told signed, when it takes nothing else. */
+  const openWith = (f: () => Promise<AgentSessionView>, ids: readonly string[]) => {
     setOpening(false);
     setFileError(undefined);
-    void f().then(show, (e: Error) => setFileError(e.message));
+    void f()
+      .then(async (v) => {
+        show(v);
+        if (signs) await signOpened(signs, v, ids);
+      })
+      .catch((e: Error) => setFileError(e.message));
   };
   /** The files ticked beside `lw`, each on its own server (session-pair.ts); then this session as it is with them. */
   const openTicked = async (v: AgentSessionView, lw: string, beside: Beside[], offered: Beside[], joins?: string): Promise<AgentSessionView> => {
@@ -644,7 +653,9 @@ function SessionPage({ id, where }: { id: string; where: Where }) {
   const close = (at: Placed, file: SessionFile) => {
     setFileError(undefined);
     return act(async () => {
+      const shut = at.where === where ? [file, ...closesWith(file, at.session.files).filter((x) => x.lw !== file.lw)] : [];
       const done = await closeFile(at.where, at.session.id, file, at.as);
+      if (signs) for (const f of shut) await sendCommand(signs.id, signs.host, { event: "close", file: f.connection ?? f.lw });
       if (done.left.length) setFileError(done.left.join(" "));
       again();
       return at.where === where ? done.session : getSession(where, id);
@@ -655,6 +666,7 @@ function SessionPage({ id, where }: { id: string; where: Where }) {
   const navigate = useNavigate();
   const { now: agentbase } = useRead(listHosts);
   const onHost = where ? undefined : placements(agentbase).get(id);
+  const signs = onHost?.host.hello?.signs ? { id, host: onHost.host.id } : undefined;
   useEffect(() => {
     let dead = false;
     // The session (with its log's count) and, while the log is open, its rows refresh together.
@@ -757,8 +769,8 @@ function SessionPage({ id, where }: { id: string; where: Where }) {
             </div>
           )}
         </div>
-        {!ended && opensFiles && opening === "file" && <OpenFile where={where} logins={s.logins} onCancel={() => setOpening(false)} onOpen={(file, beside, offered, joins) => openWith(() => openInSession(where, id, file).then((v) => openTicked(v, file.lw, beside, offered, joins)))} session={s} other={other} shut={otherError?.code === OTHER_ACCOUNT ? s.pair?.host : undefined} />}
-        {!ended && opening === "connection" && <OpenConnection where={where} onCancel={() => setOpening(false)} onOpen={(connection, alias) => openWith(() => openConnection(where, id, connection, alias))} />}
+        {!ended && opensFiles && opening === "file" && <OpenFile where={where} logins={s.logins} onCancel={() => setOpening(false)} onOpen={(file, beside, offered, joins) => openWith(() => openInSession(where, id, file).then((v) => openTicked(v, file.lw, beside, offered, joins)), [file.lw, ...beside.map((b) => b.file.id)])} session={s} other={other} shut={otherError?.code === OTHER_ACCOUNT ? s.pair?.host : undefined} />}
+        {!ended && opening === "connection" && <OpenConnection where={where} onCancel={() => setOpening(false)} onOpen={(connection, alias) => openWith(() => openConnection(where, id, connection, alias), [connection])} />}
         {s.files.length === 0 && !other?.session.files.length ? (
           <p className={agentsEmpty}>
             {ended
@@ -773,7 +785,7 @@ function SessionPage({ id, where }: { id: string; where: Where }) {
           <ul className={agentsRows}>
             {(mine ?? s).files.map((f) => (
               <OpenRow key={f.alias} session={s.id} f={f} app={apps.get(f.app)} ended={ended} everywhere={f.kind === "connection" ? where : undefined} conns={f.kind ? conns : undefined} onRenewed={() => (setConnsRead((n) => n + 1), void act(() => setSwitches(where, id, f.alias, { refresh: true })))} onClose={() => close({ where, session: mine ?? s }, f)} onSwitch={(sw) => act(() => setSwitches(where, id, f.alias, sw))} from={openedWith(f, inBoth, whole && !ended)} place={other ? inPlace(where) : undefined}>
-                {f.lists && !ended && <NotOpenBeside where={where} f={f} session={s} other={other} onOpen={(beside, offered, joins) => openWith(() => openTicked(s, f.lw, beside, offered, joins))} />}
+                {f.lists && !ended && <NotOpenBeside where={where} f={f} session={s} other={other} onOpen={(beside, offered, joins) => openWith(() => openTicked(s, f.lw, beside, offered, joins), beside.map((b) => b.file.id))} />}
               </OpenRow>
             ))}
             {other?.session.files.map((f) => (
@@ -933,7 +945,7 @@ function SessionPage({ id, where }: { id: string; where: Where }) {
             <AgentTranscript id={id} />
           </Suspense>
           {onHost && !ended && <AgentChannel s={s} onChange={(aliases) => act(() => setChannel(id, aliases))} />}
-          {onHost && !ended && <Composer id={id} />}
+          {onHost && !ended && (signs ? <SignedComposer on={signs} host={onHost.host} /> : <Composer id={id} />)}
         </section>
           ) : (
             <>
@@ -1134,6 +1146,112 @@ function Composer({ id }: { id: string }) {
         onChange={(e) => setText(e.target.value)}
         onKeyDown={(e) => {
           if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) void send(e);
+        }}
+      />
+      <div className={agentsNew}>
+        <Button icon="arrow-up-02" type="submit" disabled={busy || !text.trim()}>
+          Send
+        </Button>
+      </div>
+      {error && <p className={agentsError} role="alert">{error}</p>}
+    </form>
+  );
+}
+
+/** What became of a message, for the person. Alto passes the answer on, and could say so of one it kept. */
+const fateOf = ({ answer }: Sent): string =>
+  answer === undefined ? "Sent" : answer.state === "received" ? "Alto says received" : answer.state === "waits" ? "Waits for one before it" : `Not taken: ${answer.why.text}`;
+const LOOK_MS = 3_000;
+
+/**
+ * Words to an agent on a computer that takes only what this person's browser signed (lib/agent-commands.ts). Each of
+ * the last ones says what became of it, with what the person can do.
+ */
+function SignedComposer({ on, host }: { on: { id: string; host: string }; host: AgentbaseHostView }) {
+  const { id } = on;
+  const [text, setText] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string>();
+  const [sent, setSent] = useState<Sent[]>([]);
+  const [code, setCode] = useState<{ kid: string; shown: string }>();
+  const look = () => void lookAtCommands(id).then(setSent, (e: Error) => setError(e.message));
+  useEffect(() => {
+    void deviceCode().then(setCode, (e: Error) => setError(e.message));
+    look();
+    const t = setInterval(() => document.visibilityState === "visible" && look(), LOOK_MS);
+    return () => clearInterval(t);
+  }, [id]);
+  const run = async (f: () => Promise<unknown>) => {
+    if (busy) return false;
+    setBusy(true);
+    setError(undefined);
+    const ok = await f().then(
+      () => true,
+      (e: Error) => (setError(e.message), false),
+    );
+    setBusy(false);
+    look();
+    return ok;
+  };
+  const say = async (words: string) => run(async () => sendCommand(id, on.host, { event: "message", text: words, ...(await sawOf(id)) }));
+  const send = (e?: FormEvent) => {
+    e?.preventDefault();
+    if (text.trim()) void say(text.trim()).then((ok) => ok && setText(""));
+  };
+  if (code && host.hello?.devices && !host.hello.devices.includes(code.kid))
+    return (
+      <div className="mt-3 text-ui">
+        <p className="m-0">Add this browser to write to this agent. {whereToAdd(host.hello)}, and type this code:</p>
+        <p className="mt-0.5 mb-1 font-mono text-[length:18px] select-text">{code.shown}</p>
+      </div>
+    );
+  const words = sent.filter((s) => s.own.event === "message").slice(-5);
+  const newest = [...sent].reverse();
+  const lost = newest.find((s) => s.answer?.state === "refused" && s.answer.why.code === "begin-again" && s.answer.value);
+  const begun = lost && sent.some((s) => s.own.event === "begin again" && s.at > lost.at);
+  const stuck = newest.find((s) => s.answer?.state === "waits");
+  const missing = stuck?.answer?.state === "waits" ? stuck.answer.missing.filter((n: number) => !sent.some((s) => s.n === n && !isOver(s))) : [];
+  return (
+    <form className={`${agentsStart} agents-composer`} onSubmit={send}>
+      {words.length > 0 && (
+        <ul className="agents-sent m-0 mb-2 p-0 list-none text-ui">
+          {words.map((s) => (
+            <li key={s.command} className="flex items-baseline gap-2 py-0.5">
+              <span className="min-w-0 truncate">{s.own.event === "message" && s.own.text}</span>
+              <span className="flex-none text-muted-foreground">{fateOf(s)}</span>
+              {s.answer?.state === "refused" && (
+                <button type="button" className={`flex-none ${linkButton}`} onClick={() => void (s.own.event === "message" && say(s.own.text))}>
+                  Send again
+                </button>
+              )}
+            </li>
+          ))}
+        </ul>
+      )}
+      {lost && !begun && lost.answer?.state === "refused" && (
+        <p className="m-0 mb-2 text-ui">
+          That computer lost its record of what you sent.{" "}
+          <button type="button" className={linkButton} onClick={() => void run(() => beginAgain(id, on.host, (lost.answer as { value: string }).value))}>
+            Start over with it
+          </button>
+        </p>
+      )}
+      {missing.length > 0 && (
+        <p className="m-0 mb-2 text-ui">
+          {missing.length === 1 ? "A message" : `${missing.length} messages`} before this one never arrived there.{" "}
+          <button type="button" className={linkButton} onClick={() => void run(() => sendCommand(id, on.host, { event: "go on", missing }))}>
+            Go on without
+          </button>
+        </p>
+      )}
+      <textarea
+        aria-label="Message to the agent"
+        placeholder="Message the agent"
+        value={text}
+        rows={2}
+        onChange={(e) => setText(e.target.value)}
+        onKeyDown={(e) => {
+          if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) send(e);
         }}
       />
       <div className={agentsNew}>

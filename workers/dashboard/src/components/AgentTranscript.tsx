@@ -8,6 +8,7 @@ import { claudeCodeFold, claudeCodeSessionDocument, codexFold, codexSessionDocum
 import type { Step } from "@assistant-ui/trajectory";
 import { TrajectoryTreeTranscript } from "@assistant-ui/trajectory/react/tree";
 import { headerOf, stepToTree, totalsOf, treeContext, type StepNode, type TrajectoryNode } from "@assistant-ui/trajectory/tree";
+import { noteLines } from "../lib/agent-said";
 import { readTrace, type TraceRow } from "../lib/agent-sessions";
 import { agentsError, agentsEmpty } from "./looks";
 
@@ -102,6 +103,7 @@ export default function AgentTranscript({ id }: { id: string }) {
         }
         setError(undefined);
         const log = fold.current();
+        noteLines(id, log?.lines ?? []);
         setTree((log && treeOf(log)) ?? null);
       } catch (e) {
         if (!dead) setError((e as Error).message);
