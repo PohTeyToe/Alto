@@ -223,7 +223,9 @@ function GetMacApp({ mayAdd = false }: { mayAdd?: boolean }) {
   const app = useMacApp();
   const desktop = altoDesktop();
   // A copy with its own part in this tab shows it once the person is signed in.
-  if (desktop) return desktop.openThisComputer ? <ThisComputer onOpen={() => void desktop.openThisComputer?.()} /> : null;
+  if (desktop && !desktop.openThisComputer) return null;
+  if (desktop && mayAdd) return <ThisComputer onOpen={() => void desktop.openThisComputer?.()} />;
+  if (desktop) return <section className="agents-get my-4 mx-0 p-5 rounded-lg bg-subtle text-ui leading-ui text-muted-foreground">{HOSTS_CLOSED}</section>;
   if (app === undefined) return null;
   if (app === null || !onMac()) {
     return (
@@ -387,11 +389,11 @@ function HostList() {
         <h1>Agents</h1>
         <p className={agentsHint}>
           Your hosts are machines of yours that run coding agents for you. Open one to start an agent there; follow and message it here, and open files and connections in its session: they are its tools, and their events reach it.
-          {hosts && hosts.length > 0 && !adding && (mac || altoDesktop()) && (
+          {hosts && hosts.length > 0 && !adding && (altoDesktop() ? now?.mayAdd : mac) && (
             <>
               {" "}
               <button className={linkButton} onClick={() => setAdding(true)}>
-                {altoDesktop() ? "Set up this Mac" : "Set up a Mac"}
+                {altoDesktop() ? "Set up this Mac" : now?.mayAdd ? "Set up a Mac" : "Get Alto for Mac"}
               </button>
             </>
           )}

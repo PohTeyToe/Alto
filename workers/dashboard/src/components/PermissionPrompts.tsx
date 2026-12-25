@@ -34,7 +34,7 @@ import { errorLine, noticeLine } from "./looks";
 import { answerAgentAttachPrompt, answerAgentStartPrompt, lastPick, type AgentAttachPrompt, type AgentStartPrompt } from "../lib/agent-start";
 import { useSetUpWords } from "../lib/mac-app";
 import { appOn, appsOn, cantStart, PROVIDER_NAMES } from "../../../cloud/agent-sessions";
-import { listHosts, newFolderIn, type AgentbaseHostView } from "../lib/agent-sessions";
+import { newFolderIn, readHosts, type AgentbaseHostView } from "../lib/agent-sessions";
 
 const installAddress = "install-address block my-2 mx-0 py-2 px-2.5 border border-border rounded-sm not-italic font-normal text-caption leading-[1.5] font-mono wrap-anywhere whitespace-pre-wrap max-h-[8em] overflow-y-auto";
 
@@ -716,6 +716,7 @@ function AgentStartDialog({ prompt }: { prompt: AgentStartPrompt }) {
   const answered = useRef(false);
   const armed = useArmed();
   const [hosts, setHosts] = useState<AgentbaseHostView[]>();
+  const [mayAdd, setMayAdd] = useState<boolean>();
   const [host, setHost] = useState<string>();
   const [folder, setFolder] = useState(() => lastPick().folder ?? "");
   const [provider, setProvider] = useState(prompt.provider);
@@ -724,9 +725,10 @@ function AgentStartDialog({ prompt }: { prompt: AgentStartPrompt }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string>();
   useEffect(() => {
-    listHosts().then(
-      (all) => {
+    readHosts().then(
+      ({ hosts: all, mayAdd }) => {
         setHosts(all);
+        setMayAdd(mayAdd);
         const online = all.filter((h) => h.online);
         const last = lastPick().host;
         setHost(online.find((h) => h.id === last)?.id ?? online[0]?.id);
@@ -741,7 +743,7 @@ function AgentStartDialog({ prompt }: { prompt: AgentStartPrompt }) {
     answered.current = true;
     answerAgentStartPrompt(id, session);
   };
-  const setUp = useSetUpWords();
+  const setUp = useSetUpWords(mayAdd);
   const online = hosts?.filter((h) => h.online) ?? [];
   const picked = online.find((h) => h.id === host);
   /** An older one would start the agent on another model than this sheet says: it gets none, and the sheet says so. */
@@ -775,7 +777,7 @@ function AgentStartDialog({ prompt }: { prompt: AgentStartPrompt }) {
           <blockquote className={installAddress}>{prompt.brief}</blockquote>
         </>
       )}
-      {hosts && !hosts.length && <p className={noticeLine}>No computers yet. {setUp && `${setUp}.`}</p>}
+      {hosts && !hosts.length && <p className={noticeLine}>No computers yet. {setUp && setUp.replace(/\.?$/, ".")}</p>}
       {hosts && hosts.length > 0 && !online.length && <p className={noticeLine}>None of your computers is online. Open {appsOn(...hosts)} on one, then try again.</p>}
       {online.length > 0 && (
         <form
