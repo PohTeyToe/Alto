@@ -6,7 +6,7 @@
 // schedule due (wakes.ts), starts it again on the same folder. A deleted file's row is gone before its instance is
 // evicted and its folders removed (server.ts finishDeletion), so an instance started for it after that creates nothing.
 import { randomBytes } from "node:crypto";
-import { closeSync, existsSync, mkdirSync, openSync, readFileSync, readSync, statSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { mkdtemp, readFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { basename, join } from "node:path";
@@ -21,7 +21,10 @@ import { BOX_PLATFORM, Blobs, FILE_STORAGE_BYTES, NoMethodError, Schedules, boxM
 import {
   MIN_PAGE_BYTES,
   checkPages,
+  endsShort,
+  headerOf,
   noRoomToOpen,
+  rollsBack,
   transaction,
   type FileRow,
   type Store,
@@ -93,21 +96,9 @@ const BOX_DATABASE = "liveworker.sqlite";
 /** The most a file's own SQLite may hold, in MB, unless the owner says otherwise (--storage-mb): the cloud's. */
 export const DEFAULT_STORAGE_MB = FILE_STORAGE_BYTES / 1024 / 1024;
 
-/** Only the box opens the app's database with SQLite. The host reads two fields in its header. */
-function boxHeader(path: string) {
-  const fd = openSync(path, "r");
-  try {
-    const header = Buffer.alloc(28);
-    if (readSync(fd, header, 0, header.length, 0) === header.length) return header;
-  } finally {
-    closeSync(fd);
-  }
-}
-
+/** Only the box opens the app's database with SQLite. The host reads its bytes. */
 function checkBoxPages(path: string) {
-  // SQLite stores 65536 as 1 in the two bytes at offset 16.
-  const size = boxHeader(path)?.readUInt16BE(16);
-  if (!size || statSync(path).size % (size === 1 ? 65536 : size) !== 0)
+  if (!headerOf(path)?.readUInt16BE(16) || endsShort(path))
     throw new FileError(
       "box-start-failed",
       `${BOX_DATABASE} ends partway through a page. Stop altod and restore the file's folders from a backup.`,
@@ -124,7 +115,7 @@ function commitsOf(path: string): string {
   // None yet counts as the first commit: the table the box makes for its kv when it first starts isn't a change.
   let counter = 1;
   try {
-    counter = boxHeader(path)?.readUInt32BE(24) ?? 1;
+    counter = headerOf(path)?.readUInt32BE(24) ?? 1;
   } catch {
     // None yet: the box hasn't started.
   }
@@ -147,10 +138,11 @@ const schedulesIn = (db: DatabaseSync, id: string, o: Pick<FilesOptions, "now" |
 
 /** A file's host SQLite. In its journal mode a commit can be undone by a power cut unless the folder is synced too (EXTRA). */
 function openHostDb(path: string): DatabaseSync {
+  if (existsSync(path) && !rollsBack(path)) checkPages(path);
   const db = new DatabaseSync(path, { timeout: LOCK_MS });
   try {
     db.exec("PRAGMA synchronous = EXTRA");
-    checkPages(db, path);
+    checkPages(path, db);
     return db;
   } catch (e) {
     db.close();
@@ -519,7 +511,7 @@ function openFile(o: FilesOptions) {
       }
       const code = await readFile(codePath(o.dataDir, row.build), "utf8");
       // A rollback journal can repair a short last page. The box opens SQLite before it accepts its first call.
-      const recovering = row.ran && existsSync(`${boxDb}-journal`);
+      const recovering = row.ran && rollsBack(boxDb);
       if (row.ran && !recovering) checkBoxPages(boxDb);
       // An update may copy the whole file and more: refused, it would end half done and keep every call out, deletes included.
       const updating = !!row.ran && row.ran !== row.build;

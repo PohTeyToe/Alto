@@ -1,7 +1,7 @@
 // altod's own records, in one SQLite file beside (never inside) the boxes' folders: who owns this host, the shells
 // signed in to it, the builds it keeps, and each LiveWorker file.
 import { randomUUID } from "node:crypto";
-import { existsSync, lstatSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { closeSync, existsSync, lstatSync, openSync, readFileSync, readSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { constants } from "node:os";
 import { basename, dirname, join } from "node:path";
 import { pathToFileURL } from "node:url";
@@ -110,10 +110,88 @@ const OLD_DB = "apposd.sqlite";
 /** The smallest SQLite page. On Unix, SQLite treats even a one-byte file as a new database. */
 export const MIN_PAGE_BYTES = 512;
 
-/** Read first so SQLite can roll back an interrupted write. A page still cut short can read as zeroes. */
-export function checkPages(db: DatabaseSync, path: string): void {
-  const pageSize = db.prepare("SELECT page_size FROM pragma_page_size").get()!.page_size as number;
-  if (statSync(path).size % pageSize !== 0)
+/**
+ * The start of a database's header, read without SQLite; undefined for a file too short to have one. Never of one this
+ * process has open in SQLite: closing the file here would drop the locks SQLite holds on it.
+ */
+export function headerOf(path: string): Buffer | undefined {
+  const fd = openSync(path, "r");
+  try {
+    const header = Buffer.alloc(28);
+    if (readSync(fd, header, 0, header.length, 0) === header.length) return header;
+  } finally {
+    closeSync(fd);
+  }
+}
+
+function pageSizeOf(path: string): number | undefined {
+  // SQLite stores 65536 as 1 in the two bytes at offset 16.
+  const stored = headerOf(path)?.readUInt16BE(16);
+  return stored === 1 ? 65536 : stored;
+}
+
+/**
+ * Whether the database at `path` ends partway through a page that is lost: it reads as zeroes, not as an error. SQLite
+ * has two ways to bring such a page back. It rolls a -journal back at the first read, so look again after one. A -wal
+ * keeps the page until it is checkpointed. Look before SQLite opens the file: closing checkpoints too, which would fill
+ * lost pages with zeroes up to a whole one, and nothing would tell the damage any more.
+ */
+export function endsShort(path: string, pageSize = pageSizeOf(path)): boolean {
+  if (!pageSize) return false;
+  const { size } = statSync(path);
+  return size % pageSize !== 0 && !walHolds(`${path}-wal`, Math.floor(size / pageSize) + 1, pageSize);
+}
+
+/**
+ * Whether the commits in a -wal hold each of the database's pages from `first` on, read as SQLite recovers it
+ * (https://sqlite.org/walformat.html): its frames, up to the last commit before one that isn't whole.
+ */
+function walHolds(path: string, first: number, pageSize: number): boolean {
+  const wal = existsSync(path) ? readFileSync(path) : Buffer.alloc(0);
+  if (wal.length < 32 || wal.readUInt32BE(8) !== pageSize) return false;
+  // The last bit of its first number says how the numbers its checksums add up are stored.
+  const read = (wal.readUInt32BE(0) & 1 ? wal.readUInt32BE : wal.readUInt32LE).bind(wal);
+  let [a, b] = [0, 0];
+  const add = (from: number, to: number) => {
+    for (let i = from; i < to; i += 8) {
+      a = (a + read(i) + b) >>> 0;
+      b = (b + read(i + 4) + a) >>> 0;
+    }
+  };
+  const holds = (at: number) => wal.readUInt32BE(at) === a && wal.readUInt32BE(at + 4) === b;
+  add(0, 24);
+  if (!holds(24)) return false;
+  const pages = new Set<number>();
+  let uncommitted: number[] = [];
+  let last = 0;
+  for (let at = 32; at + 24 + pageSize <= wal.length; at += 24 + pageSize) {
+    add(at, at + 8);
+    add(at + 24, at + 24 + pageSize);
+    // The -wal is written over from its start: a frame with other salts is from before.
+    if (!wal.subarray(at + 8, at + 16).equals(wal.subarray(16, 24)) || !holds(at + 16)) break;
+    uncommitted.push(wal.readUInt32BE(at));
+    // A commit's last frame says how many pages the database has with it.
+    const total = wal.readUInt32BE(at + 4);
+    if (!total) continue;
+    last = total;
+    for (const page of uncommitted) pages.add(page);
+    uncommitted = [];
+  }
+  // SQLite never writes the page at 1 GiB, where its locks are.
+  for (let page = first; page <= last; page++) if (!pages.has(page) && page !== 2 ** 30 / pageSize + 1) return false;
+  return last > 0;
+}
+
+/**
+ * Whether SQLite may yet repair the database at `path` from a -journal, so its length counts only after a read. Beside a
+ * -wal with something in it the journal is a leftover: that database is looked at before it opens (endsShort).
+ */
+export const rollsBack = (path: string): boolean => existsSync(`${path}-journal`) && !statSync(`${path}-wal`, { throwIfNoEntry: false })?.size;
+
+/** Refuses a database that ends short (endsShort). `db`: it is open there, and its first read rolls a -journal back. */
+export function checkPages(path: string, db?: DatabaseSync): void {
+  const open = db?.prepare("SELECT page_size FROM pragma_page_size, pragma_schema_version").get();
+  if (endsShort(path, open?.page_size as number | undefined))
     throw new Error(
       `${JSON.stringify(path)} ends partway through a page. Stop altod and restore from a backup (README, "Attachment storage and backups").`,
     );
@@ -206,6 +284,7 @@ export function openStore(path: string, ifMissing?: Error, serving = false) {
     throw new Error(
       `${JSON.stringify(path)} is too short to be a database. Stop altod and restore the whole data folder from a backup. For a new host, pass --data with an empty folder.`,
     );
+  if (existing && !rollsBack(path)) checkPages(path);
   let db: DatabaseSync;
   try {
     const at = pathToFileURL(path);
@@ -216,7 +295,7 @@ export function openStore(path: string, ifMissing?: Error, serving = false) {
     throw openingFailed(e, dir);
   }
   try {
-    checkPages(db, path);
+    checkPages(path, db);
     const store = initializeStore(db);
     if (serving) db.exec("PRAGMA busy_timeout = 0");
     return store;
