@@ -64,13 +64,15 @@ import { ConnectionsAccount } from "./connections-account";
 import { NO_KEY_MESSAGE, overLimitMessage } from "../dashboard/src/lib/ai-spend";
 import { DriveError, ROOT, Tree, type DriveFile, type Folder } from "./drive";
 import { HomeRecords, type HomeAnswer, type HomeWrite } from "./home-layout";
-import { Directory as HandleDirectory, type Holder, type Standing } from "./handles";
+import { Directory as HandleDirectory, type About, type Holder, type Standing } from "./handles";
 import { DiscordLinks } from "./discord";
+import { Closings, type Closing } from "./closing";
 import { HandleError } from "../dashboard/src/lib/handles";
 import { importUrlKey } from "./signed-url";
 import { cleanImage, generatePlatformKey, importSigningKey, importVerifyingKey, type SigningKey, type VerifyingKey } from "./token";
 import { fail } from "./answers";
 import { FILE_STORAGE_BYTES } from "./runtime";
+import { aiKeysSecret } from "./ai-keys";
 import { loggedAlarm } from "./alarm-error";
 import { forget, wakeBy, type By } from "./decided";
 import { MAX_DEVICES, decidePush, pushGone, pushPayload, sendPush, vapidErrorCode, vapidKey, type PushDevice, type PushPolicy } from "./push";
@@ -476,6 +478,11 @@ export interface Invite {
 }
 
 export class Inbox extends DurableObject<Env> {
+  /** Deletes all of it: the account is being deleted (operator.ts). */
+  async wipe(): Promise<void> {
+    await this.ctx.storage.deleteAlarm();
+    await this.ctx.storage.deleteAll();
+  }
   /**
    * Puts an invite in, in place of one for the same file: false, and nothing put, when its sender already has
    * LIMITS.invitesPendingFromOne others waiting here.
@@ -483,12 +490,27 @@ export class Inbox extends DurableObject<Env> {
   addInvite(i: Invite): boolean {
     const rest = this.invites().filter((x) => !(x.app === i.app && x.id === i.id));
     if (rest.filter((x) => x.by === i.by).length >= LIMITS.invitesPendingFromOne) return false;
+    // One that ran out leaves the list here: what said so, with its sender's name, goes with it.
+    this.#dropOldInvites();
     this.ctx.storage.kv.put("invites", [i, ...rest].slice(0, 200));
     return true;
   }
   /** The open invites `by` sent here. */
   invitesFrom(by: string): Invite[] {
     return this.invites().filter((x) => x.by === by);
+  }
+  #dropOldInvites() {
+    const open = new Set(this.invites().map((i) => inviteNoticeKey(i.app, i.id)));
+    const all = this.ctx.storage.kv.get<Notice[]>("list") ?? [];
+    const rest = all.filter((n) => !(ownNotice(n) && n.key!.startsWith("invite ") && !open.has(n.key!)));
+    if (rest.length !== all.length) this.ctx.storage.kv.put("list", rest);
+  }
+  /** Someone's account is deleted: the invites they sent here go, open or run out, and what said so with their name. */
+  forgetSender(user: string): boolean {
+    this.#dropOldInvites();
+    const theirs = (this.ctx.storage.kv.get<Invite[]>("invites") ?? []).filter((x) => x.by === user);
+    for (const i of theirs) this.removeInvite(i.app, i.id);
+    return theirs.length > 0;
   }
   removeInvite(app: string, id: string) {
     const all = this.ctx.storage.kv.get<Invite[]>("invites") ?? [];
@@ -661,6 +683,14 @@ const HOME = "home";
 export class Drive extends DurableObject<Env> {
   #tree = new Tree(this.ctx.storage.sql);
   #home = new HomeRecords(this.ctx.storage.sql);
+  /** Deletes all of it: the account is being deleted (operator.ts). */
+  async wipe(): Promise<void> {
+    await this.ctx.storage.deleteAlarm();
+    await this.ctx.storage.deleteAll();
+    this.#tree = new Tree(this.ctx.storage.sql);
+    this.#home = new HomeRecords(this.ctx.storage.sql);
+    for (const ws of this.ctx.getWebSockets(HOME)) ws.close(1000, "deleted");
+  }
   home(device: string, since: number, writes: HomeWrite[], expect: number | undefined, marks: boolean): HomeAnswer {
     const was = this.#home.rev();
     const answer = this.#home.sync(device, since, writes, expect, marks);
@@ -758,8 +788,46 @@ export type DriveOp =
 // --- Directory: handles (handles.ts). One for the host ("all").
 
 export class Directory extends DurableObject<Env> {
-  #dir = new HandleDirectory(this.ctx.storage.sql, this.env.ALTO_TEAM_NAMES);
+  #dir = new HandleDirectory(this.ctx.storage.sql, this.env.ALTO_TEAM_NAMES, aiKeysSecret(this.env));
   #discord = new DiscordLinks(this.ctx.storage.sql);
+  // Accounts being deleted (closing.ts), for the operator (operator.ts) and ShellEntry's check.
+  #closings = new Closings(this.ctx.storage.sql);
+  closings(): Closing[] {
+    return this.#closings.all();
+  }
+  closingOf(user: string): Closing | null {
+    return this.#closings.of(user);
+  }
+  closingAsk(user: string, by: string, pass: Record<string, string>): Closing {
+    return this.#closings.ask(user, by, pass, Date.now());
+  }
+  closingCancel(user: string): boolean {
+    return this.#closings.cancel(user, Date.now());
+  }
+  closingLock(user: string, by: string): Closing | null {
+    return this.#closings.lock(user, by, Date.now());
+  }
+  closingFinish(user: string, by: string, skipped: string[]): void {
+    this.#closings.finish(user, by, skipped, Date.now());
+  }
+  closingReopen(user: string, by: string): boolean {
+    return this.#closings.reopen(user, by);
+  }
+  lockedOut(): string[] {
+    return this.#closings.locked();
+  }
+  /** What is kept of who someone is, for an operator to tell them from another (operator.ts). */
+  about(user: string, apps: string[]): About {
+    return this.#dir.about(user, apps);
+  }
+  /** Forgets an account being deleted: its handles (handles.ts forget), email, orgs and Discord link. */
+  forgetPerson(user: string, apps: string[]): void {
+    this.#dir.forget(user, apps);
+    this.#discord.forget(user);
+  }
+  userByEmail(email: string): string | null {
+    return this.#dir.userByEmail(email);
+  }
   // The Discord gate's links and flows (discord.ts).
   discordLinkOf(user: string) {
     return this.#discord.linkOf(user);
@@ -796,10 +864,13 @@ export class Directory extends DurableObject<Env> {
     this.#dir.confirm(user, handle, Date.now());
   }
   noteMembership(user: string, m: Membership): void {
+    // Being deleted, or deleted: a device or an agent of theirs that asks brings nothing back.
+    if (this.#closings.shut(user)) return;
     this.#dir.noteMembership(user, m, Date.now());
   }
   standing(user: string, extraMembers: string | null): Standing | undefined {
-    return this.#dir.standing(user, extraMembers);
+    // Being deleted, or deleted (closing.ts): what they let in ends as for an account that accounts closed.
+    return this.#closings.shut(user) ? "closed" : this.#dir.standing(user, extraMembers);
   }
 
   memberNow(user: string, extraMembers: string): boolean | undefined {
@@ -850,6 +921,15 @@ const AGENTBASE_HOSTS = 50;
 
 /** One person's own bookkeeping: their webhook relays' count, and pointers to the files they let an agent into. */
 export class Workspace extends DurableObject<Env> {
+  /** Deletes all of it: the account is being deleted (operator.ts). */
+  async wipe(): Promise<void> {
+    await this.ctx.storage.deleteAlarm();
+    await this.ctx.storage.deleteAll();
+  }
+  /** The webhook relays this person made, by id. */
+  relays(): string[] {
+    return [...this.ctx.storage.kv.list<number>({ prefix: "relay:" })].map(([k]) => k.slice("relay:".length));
+  }
   /**
    * The webhook relays this person made (relay.ts), by id: false, and none noted, when they have RELAY_LIMITS.perAccount
    * already. A relay that expires or is removed drops itself (relayGone).
@@ -1365,6 +1445,8 @@ export { AppEntry } from "./app-entry";
 export { ShellEntry } from "./shell-entry";
 
 export { TownEntry } from "./town";
+
+export { Operator } from "./operator";
 
 export default {
   fetch(): Response {
