@@ -32,7 +32,7 @@
 //
 // Each run is a line of logs/runs.jsonl (its phases' times) and a line of logs/runner.log; its whole output is
 // logs/runs/<sha>.log, and a commit's later runs <sha>-2.log and on, so a failed run's stays. A failed
-// deploy's line says "deploy failed", which nomOS's error sources read from the Mac.
+// deploy's line says "deploy failed", and one that is live unchecked "deploy unchecked": nomOS's error sources read both from the Mac.
 // GET / is the runner's state and last runs; POST /kick deploys main now (even when deployed already, with the pre-push hook's header); GET /main is
 // main's head on GitHub (scripts/deploy.mjs asks it); POST /prepush with a sha is the pre-push hook's.
 import { spawn } from "node:child_process";
@@ -685,6 +685,7 @@ async function deploy(reasons) {
     if (record.confirmedAt) record.confirmedToLive = liveAt - Date.parse(record.confirmedAt);
     const since = push ? ` (push to live ${secs(record.pushToLive)})` : record.confirmedAt ? ` (pre-push; on GitHub to live ${secs(record.confirmedToLive)}, seen by ${record.confirmedBy})` : "";
     log(`deployed ${sha.slice(0, 8)} in ${secs(record.total)}${since}: ${Object.entries(times).map(([k, v]) => `${k} ${secs(v)}`).join(", ")}; ${summarize(record.parts)}`);
+    if (deployed.unsure) log(`deploy unchecked: ${sha.slice(0, 8)} is live, but its check couldn't tell whether alto-os.com works: look at it yourself (${deployed.unsure.join("; ")}) (logs/${out})`);
   } catch (e) {
     if (current && e?.phase) current.phase = e.phase;
     lap(current?.phase ?? "fail");

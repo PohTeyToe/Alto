@@ -21,7 +21,7 @@
 //      the control page drew; else nothing is known: "unsure", which passes, as the fetches did, and says so. (A good deploy
 //      was rolled back on Dec 24 as "hung" when Chromium needed over 3 s to open an empty window on a busy Mac, whose
 //      load a container doesn't see.) Every load and control leaves a line when a page didn't pass at its first load.
-//      Without a browser it says so, and only the fetches count.
+//      Without a browser only the fetches count, and it is "unsure" too.
 // The first problem is the result: nothing more is waited for, as the rollback it brings is what a broken site needs.
 // A deploy that passes spends ~5-8 s here, and a broken page is known within ~20 s. Only one that lags, or a slow
 // machine, waits longer. All of it fits in ALTO_VERIFY_DEADLINE (a time in ms; deploy.mjs
@@ -127,7 +127,7 @@ async function ask(page, url, faultOf) {
     if (Date.now() + pause > Math.min(first + ASK_MS, (own ?? Infinity) + OWN_MS, DEADLINE - 10_000)) {
       if (got.status || Number.isFinite(await elsewhere())) problem(page, fault, `${url} answered ${words(got)} after ${took}`);
       console.log(`verify ${page}: unsure: ${url} gave no answer after ${took} (${got.error}), and no other host does: this machine's network`);
-      unsure.push(`${page} no-network`);
+      unsure.push(`${page} no-network, no other host answered in 5 s`);
       report();
     }
     await wait(pause);
@@ -178,7 +178,9 @@ try {
   ({ chromium } = await import("playwright"));
   browser = await chromium.launch({ executablePath, timeout: 10_000 });
 } catch (e) {
-  console.log(`verify: no headless browser here (${String(e?.message ?? e).split("\n")[0]}): checked by fetch only.`);
+  const why = String(e?.message ?? e).split("\n")[0];
+  console.log(`verify: no headless browser here (${why}): checked by fetch only.`);
+  unsure.push(`every page no-browser, ${why.slice(0, 120)}`);
 }
 
 /** How long a page has to draw in one of its loads, when this machine isn't slow. */
@@ -342,7 +344,7 @@ async function look(page) {
     const knows = controls.some((c, i) => c.ms !== undefined && c.away !== Infinity && i >= controls.length - 2);
     if (!knows) {
       say(`unsure: neither it nor the control page (${last.words()}) worked: this machine or its network`);
-      return void unsure.push(`${page} slow-machine`);
+      return void unsure.push(`${page} slow-machine, ${last.words()}`);
     }
     if (loads.some((l) => l.silent)) return [`${page} hung`];
     if (!loads.some((l) => l.went)) return [`${page} load-failed`];
