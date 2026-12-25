@@ -317,7 +317,7 @@ export async function attachPicked(id: string, file: { app: string; lw: string; 
 /**
  * What this browser's starts do on a computer that knows confirmations: "ready" when they run once confirmed here, or with
  * none by the person's choice there. Each asks there while it is "listed", by the code this browser has now (typing that
- * again changes nothing), or "new", when that code isn't on the list. undefined for an older computer.
+ * again only makes the choice anew), or "new", when that code isn't on the list. undefined for an older computer.
  */
 export const startsOf = (hello: AgentbaseHostView["hello"], own: ThisDevice): "ready" | "listed" | "new" | undefined => {
   if (!hello?.added) return undefined;
@@ -336,6 +336,12 @@ export const whereToAdd = (hello: AgentbaseHostView["hello"]): string =>
     : appOn(hello) === "Alto"
       ? "In Alto's app on that computer, open Agents and find Devices"
       : "In Agentbase on that computer, open Settings, Devices";
+
+/** Where on a computer the person changes whether a browser on its list is asked about there. */
+export const whereToChange = (hello: AgentbaseHostView["hello"]): string =>
+  hello?.asks === "terminal"
+    ? "To change that, run harness-launcher devices in a terminal there: it lists this browser's code. Then run harness-launcher devices add with that code."
+    : "To change that, use this browser's switch under Devices in Alto's app there.";
 
 /**
  * A new session whose agent (`provider`, Claude Code when none) the host starts, with `prompt` as its first message, on `model` and `effort`.

@@ -46,6 +46,7 @@ import {
   signOpened,
   type Picked,
   whereToAdd,
+  whereToChange,
   sendMessage,
   setChannel,
   endedWhy,
@@ -554,7 +555,7 @@ function HostPage({ id }: { id: string }) {
 /**
  * This browser, set up to start agents on a computer that has each start confirmed on the device it comes from: first
  * the passkey, then the code to type there, which is made of both. Nothing once it is on that list and set up; for one
- * that is on it and can't confirm, only that its starts are asked about there.
+ * that is on it and can't confirm, only that its starts are asked about there, and where to change that.
  * `why`: what doesn't work until then. It never has the computer's name, which is anyone's words, next to a code.
  */
 function SetUpBrowser({ host, why }: { host: AgentbaseHostView; why: string }) {
@@ -586,7 +587,7 @@ function SetUpBrowser({ host, why }: { host: AgentbaseHostView; why: string }) {
   };
   /** What to do about it, for each way its starts still ask there. */
   const next: Record<typeof starts, () => ReactNode> = {
-    listed: () => <p className="m-0 text-muted-foreground">This browser is on that computer's list. Each of its starts is asked about there.</p>,
+    listed: () => <p className="m-0 text-muted-foreground">This browser is on that computer's list. Each of its starts is asked about there. {whereToChange(host.hello)}</p>,
     new: () => (
       <>
         <p className="m-0">{why} {whereToAdd(host.hello)}, and type this code:</p>
