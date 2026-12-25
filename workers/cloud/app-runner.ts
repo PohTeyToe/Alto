@@ -2648,11 +2648,11 @@ export class AppRunner extends DurableObject<Env> {
   }
   /** Whom Alto told last that a write was refused, and when: each once in REFUSED_AGAIN_MS. */
   #refusedTold = new Map<string, number>();
-  /** The runtime's word (runtime.ts sayFull) that a write of `caller`'s, or with none the app's own, was refused: Alto says why in their open pages. */
+  /** The runtime's word (runtime.ts sayFull) that a write of `caller`'s was refused: Alto says why in their open pages. */
   async platformRefused(what: unknown, caller: unknown): Promise<void> {
     const meta = this.#meta();
     if (!meta || (what !== "owner" && what !== "file")) return;
-    const user = caller === undefined ? meta.owner : await this.#userOf(caller);
+    const user = await this.#userOf(caller);
     const now = Date.now();
     if (!user || now - (this.#refusedTold.get(user) ?? 0) < REFUSED_AGAIN_MS) return;
     if (this.#refusedTold.size > 1000) this.#refusedTold.clear();

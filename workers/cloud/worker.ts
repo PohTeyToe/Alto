@@ -1369,7 +1369,7 @@ export class InstanceApi extends WorkerEntrypoint<Env> {
   changed(writes: number) {
     return this.#runner().platformChanged(writes);
   }
-  refused(what: unknown, caller?: unknown) {
+  refused(what: unknown, caller: unknown) {
     return this.#runner().platformRefused(what, caller);
   }
   members() {
