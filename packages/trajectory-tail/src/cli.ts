@@ -11,6 +11,8 @@
 //       from ~/.nomos/coordinator shows nom's live session. Read-only: the logs are opened for reading, never
 //       locked or written; nothing of them leaves this machine or is kept on disk.
 //       With --port 0, the OS picks a port once and the viewer keeps that URL across sessions.
+//       The viewer shows the session's own log. --subagents, here and in serve, reads its subagents' too, only for a
+//       running task's words on the parent's calls.
 //   trajectory-tail serve [--port 4417] [--warm <name>=<project folder | session JSON>]… [--subagents]
 //       Many sessions on one port, for this machine's server to pass on (serve.ts): /<name>/ for each warm trace
 //       (`--warm nom=~/Library/Application\ Support/nomOS\ Server/nom-session.json`: nom's session as nomOS Server
@@ -49,7 +51,7 @@ function sessionOf(arg: string): Found {
       if (!role?.log) continue;
       if (role.role !== "main")
         throw new Error(
-          `${log} is a subagent log. Watch the parent session with \`trajectory-tail watch ${role.session} --subagents\`.`,
+          `${log} is a subagent's log, and the viewer shows only a session's own. To see the parent session's: \`trajectory-tail watch ${role.session}\`.`,
         );
       const file = statSync(log, { throwIfNoEntry: false });
       if (file && !file.isFile())
