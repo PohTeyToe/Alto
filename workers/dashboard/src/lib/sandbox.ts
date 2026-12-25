@@ -2034,7 +2034,7 @@ export function launch(
               ? (await ask(a, msg.cap)) ? "granted" : "denied"
               : (await grantsOf(a.bundleId))[msg.cap];
           // An app hears one of three states (alto.permissions.query): an answer that couldn't be read is "prompt" to it,
-          // and its request then answers without a question (askPermission).
+          // and its request then answers without a question (requestPermission).
           reply({ state: state === undefined || state === "unread" ? "prompt" : state });
         } finally {
           releaseHold?.();

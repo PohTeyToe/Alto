@@ -1,4 +1,4 @@
-// /chat and /chat/<conversation>, where Alto's own chat was a page (Dev.tsx): the person's assistant opens in a tab of its
+// /chat and /chat/<conversation>, where Alto's earlier chat was a page: the person's assistant opens in a tab of its
 // own, Chat at that conversation. Signed out, the page says what Chat is and why it takes an account; only its button goes to the
 // sign-in, which comes back here.
 import { useEffect, useState } from "react";

@@ -23,7 +23,6 @@ import {
 } from "../lib/capabilities/settings";
 import { VOICE_PROVIDERS } from "../lib/capabilities/voice";
 import { onOutboxChanged, pendingOf, type AccountCap } from "../lib/grant-outbox";
-import { DEV_ASSISTANT } from "../lib/dev-assistant";
 import { CAPABILITIES, PROVIDERS, allGrants, isProvider, onPermissionsChanged, setGrant, type Capability, type Kept, type ProviderCapability } from "../lib/permissions";
 import {
   disconnect,
@@ -974,6 +973,9 @@ export function useGrants(): Awaited<ReturnType<typeof allGrants>> {
   return all;
 }
 
+/** Alto's earlier chat asked for AI as an app does, under this DID: what the person answered then is still kept, and taken back here. */
+const EARLIER_CHAT = "did:web:appos.assistant-ui.workers.dev:shell:developer";
+
 function AppPermissions() {
   const { known: grants, unread } = useGrants();
   const [apps, setApps] = useState<AppSummary[]>([]);
@@ -990,15 +992,14 @@ function AppPermissions() {
       if (named.length) setPushNames((had) => ({ ...had, ...Object.fromEntries(named) }));
     });
   }, [grants]);
-  // The Developer page's assistant asks for AI as an app does, and is none of the installed ones.
   // An app that moved to another DID (src/lib/did-moves.ts) has its account grants under both: one app, listed once.
-  const here = new Set([DEV_ASSISTANT.bundleId, ...apps.flatMap((a) => [a.bundleId, ...movedFromOf(a), ...(a.moving ? [a.moving.to] : [])])]);
+  const here = new Set([EARLIER_CHAT, ...apps.flatMap((a) => [a.bundleId, ...movedFromOf(a), ...(a.moving ? [a.moving.to] : [])])]);
   // An app removed from this device (or never on it) keeps its grants: the account's still serve it (its pushes, its
   // AI), so they're listed by DID, under the name its notifications were allowed with when there is one.
   const away = Object.keys(grants)
     .filter((did) => !here.has(did))
     .map((did) => ({ id: did, bundleId: did, name: pushNames[did] ?? did, away: true }));
-  const asked = [...(grants[DEV_ASSISTANT.bundleId] ? [DEV_ASSISTANT] : []), ...apps.filter((a) => grants[a.bundleId]), ...away];
+  const asked = [...(grants[EARLIER_CHAT] ? [{ id: EARLIER_CHAT, bundleId: EARLIER_CHAT, name: "Developer's assistant" }] : []), ...apps.filter((a) => grants[a.bundleId]), ...away];
   return (
     <section aria-labelledby="app-permissions">
       <header className={settingsHead}>
