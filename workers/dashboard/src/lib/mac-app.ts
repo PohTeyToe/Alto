@@ -1,6 +1,6 @@
 // Alto for Mac, which runs a person's agents on it, as worker.ts macDownload hands it out: there once a build of it is
 // that Apple has notarized. Until then it is coming soon, and nothing else is offered in its place.
-import { useEffect, useState } from "react";
+import { useEffect, useSyncExternalStore } from "react";
 import { altoDesktop } from "./alto-desktop";
 
 export interface MacApp {
@@ -10,23 +10,46 @@ export interface MacApp {
 }
 
 const AT = "/desktop/Alto-mac";
+/** The build that is out, or null when the site says there is none (404). Throws on anything else: that says nothing. */
 const read = async (): Promise<MacApp | null> => {
   const res = await fetch(`${AT}.json`, { cache: "no-store" });
-  const m = res.ok ? ((await res.json()) as { size?: unknown; notarized?: unknown } | null) : null;
-  return m?.notarized === true && typeof m.size === "number" ? { zip: `${AT}.zip`, size: m.size } : null;
+  if (res.status === 404) return null;
+  if (!res.ok) throw new Error(`${AT}.json answered ${res.status}`);
+  const m = (await res.json()) as { size?: unknown; notarized?: unknown };
+  return m.notarized === true && typeof m.size === "number" ? { zip: `${AT}.zip`, size: m.size } : null;
 };
-/** Read once a page: more than one place asks. */
-let reading: Promise<MacApp | null> | undefined;
 
-/** The download people get now: undefined while it's read, null while there is none. */
+/** The last answer; undefined before the first. A read that failed changes nothing. */
+let known: MacApp | null | undefined;
+let reading: Promise<void> | undefined;
+const listeners = new Set<() => void>();
+/** Asks, unless a build is known or someone is asking already. */
+const ask = () => {
+  if (known || reading || document.visibilityState !== "visible") return;
+  reading = read()
+    .then((app) => {
+      known = app;
+      listeners.forEach((fn) => fn());
+    })
+    .catch(() => {})
+    .finally(() => (reading = undefined));
+};
+const subscribe = (fn: () => void) => {
+  listeners.add(fn);
+  return () => void listeners.delete(fn);
+};
+
+/**
+ * The download people get now: undefined until the site has said, null while there is none. Asked as each place that
+ * shows it opens and whenever the page comes back into view, so one failure, or a page open since before, doesn't stay.
+ */
 export function useMacApp(): MacApp | null | undefined {
-  const [app, setApp] = useState<MacApp | null>();
   useEffect(() => {
-    let dead = false;
-    void (reading ??= read().catch(() => null)).then((a) => !dead && setApp(a));
-    return () => void (dead = true);
+    ask();
+    document.addEventListener("visibilitychange", ask);
+    return () => document.removeEventListener("visibilitychange", ask);
   }, []);
-  return app;
+  return useSyncExternalStore(subscribe, () => known);
 }
 
 export const COMING_SOON = "Alto for Mac is coming soon";
