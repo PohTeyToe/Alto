@@ -724,16 +724,16 @@ export async function setMyHandle(handle: string): Promise<string> {
 /** What the person published on alto.town, and under which name (workers/cloud/mint.ts). */
 export const publishing = (): Promise<Publishing> => cloudJson("/publish");
 
-/** Publishes `bytes` (a .wbn) as the app on this device `source` (its did:key): a new app, or its next build. `name`: the public name, the first time. */
-export async function publishApp(bytes: Uint8Array, source: string, name?: string): Promise<Publishing> {
-  const q = new URLSearchParams({ source, ...(name !== undefined ? { name } : {}) });
+/** Publishes for `as` (Publishing `user`) `bytes` (a .wbn) as the app on this device `source` (its did:key): a new app, or its next build. `name`: the public name, the first time. */
+export async function publishApp(as: string, bytes: Uint8Array, source: string, name?: string): Promise<Publishing> {
+  const q = new URLSearchParams({ as, source, ...(name !== undefined ? { name } : {}) });
   const now = await cloudJson<Publishing>(`/publish?${q}`, { method: "POST", headers: { "content-type": "application/octet-stream" }, body: bytes as BodyInit });
   // A new name is a new handle, which files' addresses start with.
   if (name !== undefined) dropCloudTreeCache();
   return now;
 }
 
-export const unpublishApp = (slug: string): Promise<Publishing> => cloudJson(`/publish?app=${encodeURIComponent(slug)}`, { method: "DELETE" });
+export const unpublishApp = (as: string, slug: string): Promise<Publishing> => cloudJson(`/publish?${new URLSearchParams({ as, app: slug })}`, { method: "DELETE" });
 
 /** Who a handle names, to invite them: their id and what Alto shows of them. Throws CloudError "no-person". */
 export function personByHandle(handle: string): Promise<{ id: string; handle: string; name?: string; image?: string }> {

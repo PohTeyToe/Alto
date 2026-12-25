@@ -53,7 +53,6 @@ import {
 import { readMintDid } from "./mint-did";
 import { readTownDid, TOWN, townDid, townFeed, townPage } from "./town-did";
 import { personStore } from "./town";
-import { isKeptBack } from "./public-names";
 import { aiKeysSecret, keysKey, openKey, sealKey } from "./ai-keys";
 import { BUNDLE_PART_BYTES, MAX_PARTS_BUNDLE_BYTES, signedByDid, verifyDeployRange } from "./deploy";
 import { hex } from "../dashboard/src/lib/swbn/digest";
@@ -194,19 +193,19 @@ async function oldStore(exports: any, user: string): Promise<{ slug: string; sto
 
 /**
  * The name `user` publishes under, their handle: `wanted` when they pick one, which changes their handle (handles.ts
- * says when it may). Refuses one that is kept back, which they may have from before it was.
+ * says when it may). Refuses one that isn't theirs to publish under (Directory mayPublish), which they may have from before.
  */
 async function publicName(exports: any, user: string, wanted?: string): Promise<string> {
   const names = exports.Directory.getByName("all");
   if (wanted !== undefined) {
     // Before it is theirs: Alto's team may have one as a handle.
-    if (isKeptBack(wanted)) throw new MintError("reserved", `Nothing is published under ${wanted}, as it could be taken for a company or for Alto. Pick another name.`, 409);
+    if (!(await names.mayPublish(user, wanted.trim().replace(/^@/, "").toLowerCase()))) throw new MintError("reserved", `Nothing is published under ${wanted}, as it could be taken for a company, for Alto or for its team. Pick another name.`, 409);
     const r: { error?: { code: string; message: string; status: number } } = await names.set(user, wanted);
     if (r.error) throw new MintError(r.error.code, r.error.message, r.error.status);
   }
   const name: string | null = await names.handleOf(user);
   if (!name) throw new MintError("no-name", `Pick the name you publish under: ${TOWN} has a page for it.`, 409);
-  if (isKeptBack(name)) throw new MintError("reserved", `Your handle, @${name}, could be taken for a company or for Alto, so nothing is published under it. Pick another name.`, 409);
+  if (!(await names.mayPublish(user, name))) throw new MintError("reserved", `Your handle, @${name}, could be taken for a company, for Alto or for its team, so nothing is published under it. Pick another name.`, 409);
   return name;
 }
 
@@ -267,15 +266,17 @@ export async function mintDeploy(exports: any, user: string, input: { app: strin
     throw new MintError("no-store", "You have no store yet. Name it: mint deploy --store <name>, or make it in Mint.", 404);
   }
   // Refused before a new name is taken: a handle changes only once in 30 days.
-  const isNew = await unwrap(mine.mayDeploy(input.app));
+  await unwrap(mine.mayDeploy(input.app));
   const name = await publicName(exports, user, old ? undefined : input.store);
-  if (isNew) await exports.Directory.getByName("all").nameApp(user, name);
+  await exports.Directory.getByName("all").nameApp(user, name);
   await mine.init(user);
   return unwrap(mine.deploy(user, input.app, input.bytes, input.note, name));
 }
 
 /** What the shell shows of a person's publishing (its Publish button). */
 export interface Publishing {
+  /** Whose this is: a publish says it back, so what one person's page asks never goes out as another's (shell-entry.ts). */
+  user: string;
   /** Their handle, the name they publish under. */
   name: string;
   /** It is on alto.town already, so they aren't asked for it again. */
@@ -298,7 +299,7 @@ export async function publishing(exports: any, user: string): Promise<Publishing
   const names = exports.Directory.getByName("all");
   const name: string = (await names.handleOf(user)) ?? "";
   const holder: { confirmed: boolean } | null = name ? await names.holder(name) : null;
-  return { name, confirmed: !!holder?.confirmed, keptBack: isKeptBack(name), apps: await personStore(exports, user).published(name) };
+  return { user, name, confirmed: !!holder?.confirmed, keptBack: !!name && !(await names.mayPublish(user, name)), apps: await personStore(exports, user).published(name) };
 }
 
 /**
@@ -317,9 +318,9 @@ export async function publishApp(exports: any, user: string, input: { bytes: Uin
   if (!title) throw new MintError("no-name", "The app's manifest needs a name.");
   const mine = personStore(exports, user);
   // Refused before a new name is taken: a handle changes only once in 30 days.
-  const isNew = await unwrap(mine.mayDeploy(undefined, input.source));
+  await unwrap(mine.mayDeploy(undefined, input.source));
   const name = await publicName(exports, user, input.name);
-  if (isNew) await exports.Directory.getByName("all").nameApp(user, name);
+  await exports.Directory.getByName("all").nameApp(user, name);
   await mine.init(user);
   const slug: string = await unwrap(mine.publish(user, name, title, input.source, input.bytes));
   await makePublic(exports, user, name, slug);
@@ -622,16 +623,9 @@ export class MintStore extends DurableObject<MintEnv> {
     if (this.#isDown(row)) throw new MintError("taken-down", `Alto took down ${row?.down ? row.name : "what you publish"}, so nothing new is published there. Write to contact@assistant-ui.com if that is a mistake.`, 403);
   }
 
-  /**
-   * Refuses a deploy a person can't make now, whatever its build: of the app `slug`, or the one published from `source`.
-   * Else says whether it makes a new app, whose DID will have the person's name (Directory nameApp).
-   */
-  mayDeploy(slug?: string, source?: string): Promise<Answer<boolean>> {
-    return answer(() => {
-      const row = slug === undefined ? this.#publishedFrom(source!) : this.#appRow(checkSlug("app", slug));
-      this.#mayDeploy(row);
-      return !row;
-    });
+  /** Refuses a deploy a person can't make now, whatever its build: of the app `slug`, or the one published from `source`. */
+  mayDeploy(slug?: string, source?: string): Promise<Answer<void>> {
+    return answer(() => void this.#mayDeploy(slug === undefined ? this.#publishedFrom(source!) : this.#appRow(checkSlug("app", slug))));
   }
 
   /** The times of the last day's deploys, for the next to add its own. */

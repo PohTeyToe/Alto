@@ -147,6 +147,11 @@ export class Directory {
     return (isKeptBack(handle) || this.#team.has(plainName(handle))) && this.memberNow(user, "") !== true;
   }
 
+  /** Whether `user` may publish under `handle`: not one kept back, theirs already or not, and a name of the team's only on it. */
+  mayPublish(user: string, handle: string): boolean {
+    return !isKeptBack(handle) && !this.#notTheirs(handle, user);
+  }
+
   /**
    * The person's handle, claimed the first time from `suggested` (handleFrom of their email), then "-2", "-3", …; from
    * "user" when that one is kept back: stripe-2 would be taken for Stripe too.
@@ -173,13 +178,13 @@ export class Directory {
     const h = cleanHandle(raw);
     const holder = this.userOf(h);
     if (holder === user) return h;
-    if (this.#notTheirs(h, user)) throw new HandleError(`@${h} is kept back, as it could be taken for a company or for Alto. Pick another.`, "reserved", 409);
+    if (this.#notTheirs(h, user)) throw new HandleError(`@${h} is kept back, as it could be taken for a company, for Alto or for its team. Pick another.`, "reserved", 409);
     if (holder || (this.#retiredBy(h) ?? user) !== user) throw new HandleError(`@${h} is taken.`, "handle-taken", 409);
     const old = this.handleOf(user);
     if (old) {
       this.sql.exec(`DELETE FROM renames WHERE at <= ?`, now - RENAME_MS);
       const last = this.sql.exec(`SELECT MAX(at) AS at FROM renames WHERE user = ?`, user).toArray()[0]!.at as number | null;
-      if (last !== null && !isKeptBack(old)) {
+      if (last !== null && this.mayPublish(user, old)) {
         const next = new Date(Math.ceil((last + RENAME_MS) / 60_000) * 60_000).toISOString().slice(0, 16).replace("T", " ");
         throw new HandleError(`A handle changes at most once in 30 days: yours can change again from ${next} UTC.`, "handle-renames", 409);
       }

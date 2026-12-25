@@ -795,6 +795,9 @@ export class Directory extends DurableObject<Env> {
   holder(handle: string): Holder | null {
     return this.#dir.holder(handle);
   }
+  mayPublish(user: string, handle: string): boolean {
+    return this.#dir.mayPublish(user, handle);
+  }
   confirm(user: string, handle: string): void {
     this.#dir.confirm(user, handle, Date.now());
   }

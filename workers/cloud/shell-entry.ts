@@ -793,12 +793,14 @@ export class ShellEntry extends WorkerEntrypoint<Env> {
 
   /**
    * The shell's Publish (mint.ts, alto.town). GET /publish: the person's public name and what they published. POST
-   * /publish?source=&name= with the app's .wbn: publishes it, or its next build. DELETE /publish?app=: takes it off.
+   * /publish?source=&name= with the app's .wbn: publishes it, or its next build. DELETE /publish?app=: takes it off. Both
+   * name whom the page asked for, ?as=: another tab may have signed someone else in since, and a publish can't be undone.
    */
   async #publish(request: Request, user: string): Promise<Response> {
     const q = new URL(request.url).searchParams;
     try {
       if (request.method === "GET") return json(await publishing(this.ctx.exports, user));
+      if (q.get("as") !== user) return fail("other-user", "Someone else is signed in now. Close this and open it again.", 409);
       if (request.method === "DELETE") return json(await unpublishApp(this.ctx.exports, user, q.get("app") ?? ""));
       if (request.method !== "POST") return fail("method", "POST it.", 405);
       const bytes = await readRequestCapped(request, MAX_DEPLOY_BYTES);

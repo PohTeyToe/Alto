@@ -69,7 +69,7 @@ export default function PublishDialog({ app, onClose }: { app: Pick<AppSummary, 
         const full = await getApp(app.id);
         if (!full) throw new Error("This app is no longer installed.");
         const bytes = innerBundle(new Uint8Array(await appBytes(full)));
-        return publishApp(bytes, app.bundleId, asksName ? wanted : undefined);
+        return publishApp(state!.user, bytes, app.bundleId, asksName ? wanted : undefined);
       },
       mine?.page ? "The update is out. People who have the app get it when their Alto next checks." : "Anyone can open it from its page now.",
     );
@@ -124,7 +124,7 @@ export default function PublishDialog({ app, onClose }: { app: Pick<AppSummary, 
           <button type="button" className="ghost" disabled={!!doing} onClick={() => setAsking(false)}>
             Cancel
           </button>
-          <button type="button" className="danger" disabled={!!doing} aria-busy={doing === "unpublish"} onClick={() => run("unpublish", () => unpublishApp(mine.slug), `${app.name} is taken down.`)}>
+          <button type="button" className="danger" disabled={!!doing} aria-busy={doing === "unpublish"} onClick={() => run("unpublish", () => unpublishApp(state.user, mine.slug), `${app.name} is taken down.`)}>
             {doing === "unpublish" ? "Taking down…" : "Take down"}
           </button>
         </div>
@@ -197,7 +197,7 @@ export default function PublishDialog({ app, onClose }: { app: Pick<AppSummary, 
             {problem || (
               <p id="publish-hint" className={hint}>
                 {state.keptBack && !wanted
-                  ? `Your handle, @${state.name}, could be taken for a company or for Alto, so pick another name. It becomes your handle.`
+                  ? `Your handle, @${state.name}, could be taken for a company, for Alto or for its team, so pick another name. It becomes your handle.`
                   : wanted && wanted !== state.name
                     ? `This changes your handle from @${state.name} to @${wanted}, in your files' addresses too. A handle changes at most once in 30 days.`
                     : "It is your Alto handle, and on the page of every app you publish."}
