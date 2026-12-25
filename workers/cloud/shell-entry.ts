@@ -805,6 +805,8 @@ export class ShellEntry extends WorkerEntrypoint<Env> {
       if (request.method !== "POST") return fail("method", "POST it.", 405);
       const bytes = await readRequestCapped(request, MAX_DEPLOY_BYTES);
       if (!bytes) return fail("too-big", `An app of over ${MAX_DEPLOY_BYTES >> 20} MB can't be published yet.`, 413);
+      const over = await overBuilds(this.ctx.exports, user, bytes.length);
+      if (over) return over;
       return json(await publishApp(this.ctx.exports, user, { bytes, source: q.get("source") ?? "", name: q.get("name") ?? undefined }));
     } catch (e) {
       if (e instanceof MintError) return fail(e.code, e.message, e.status);

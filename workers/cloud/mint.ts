@@ -264,17 +264,18 @@ export async function mintCall(exports: any, user: string, op: unknown, input: u
   return unwrap(mine.call(user, String(op), input));
 }
 
-/** A deploy for `user`, public only once promoted. Their first names their store (`store`). */
+/** A deploy for `user`, public only once promoted. Their first names their store (`store`, ignored after: it would change their handle). */
 export async function mintDeploy(exports: any, user: string, input: { app: string; bytes: Uint8Array; note?: string; store?: string }): Promise<unknown> {
   const old = await oldStore(exports, user);
   if (old && (await old.store.has(input.app))) return unwrap(old.store.deploy(user, input.app, input.bytes, input.note));
   const mine = personStore(exports, user);
-  if (!old && !input.store && (await mine.madeAt()) === null) {
+  const first = !old && (await mine.madeAt()) === null;
+  if (first && !input.store) {
     throw new MintError("no-store", "You have no store yet. Name it: mint deploy --store <name>, or make it in Mint.", 404);
   }
   // Refused before a new name is taken: a handle changes only once in 30 days.
   await unwrap(mine.mayDeploy(input.app));
-  const name = await publicName(exports, user, old ? undefined : input.store);
+  const name = await publicName(exports, user, first ? input.store : undefined);
   await exports.Directory.getByName("all").nameApp(user, name);
   await mine.init(user);
   return unwrap(mine.deploy(user, input.app, input.bytes, input.note, name));
@@ -329,7 +330,9 @@ export async function publishApp(exports: any, user: string, input: { bytes: Uin
   const name = await publicName(exports, user, input.name);
   await exports.Directory.getByName("all").nameApp(user, name);
   await mine.init(user);
-  const slug: string = await unwrap(mine.publish(user, name, title, input.source, input.bytes));
+  // One name means one app to its person, in the store they have from before too (mintCall).
+  const old = await oldStore(exports, user);
+  const slug: string = await unwrap(mine.publish(user, name, title, input.source, input.bytes, old ? await old.store.slugs() : []));
   await makePublic(exports, user, name, slug);
   return publishing(exports, user);
 }
@@ -614,6 +617,10 @@ export class MintStore extends DurableObject<MintEnv> {
     return !!this.#appRow(app);
   }
 
+  slugs(): string[] {
+    return this.#appRows().map((row) => row.slug);
+  }
+
   /** Takes `app`, or with null the whole store, off everything it serves, or puts it back. */
   takedown(app: string | null, down: boolean): Promise<Answer<void>> {
     return answer(() => {
@@ -648,11 +655,11 @@ export class MintStore extends DurableObject<MintEnv> {
     return this.#appRows().find((r) => r.source === source);
   }
 
-  /** Signs `bytes` as the next build of the app published from `source` (a new one, named after `title`, else) and offers it. */
-  publish(user: string, town: string, title: string, source: string, bytes: Uint8Array): Promise<Answer<string>> {
+  /** Signs `bytes` as the next build of the app published from `source` (a new one, named after `title` but none of `taken`, else) and offers it. */
+  publish(user: string, town: string, title: string, source: string, bytes: Uint8Array, taken: string[]): Promise<Answer<string>> {
     return answer(async () => {
       // The app's row is there before anything awaits, so two calls at once never make two apps of one.
-      const slug = this.#publishedFrom(source)?.slug ?? appSlug(title, (s) => !!this.#appRow(s));
+      const slug = this.#publishedFrom(source)?.slug ?? appSlug(title, (s) => taken.includes(s) || !!this.#appRow(s));
       const { deployment } = await this.#deploy(user, slug, bytes, undefined, town, source);
       await this.#promote(user, slug, deployment.id);
       this.#list(slug, true);
