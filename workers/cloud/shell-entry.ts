@@ -706,10 +706,10 @@ export class ShellEntry extends WorkerEntrypoint<Env> {
     );
   }
 
-  /** A refusal for a DID that moved to another (did-alias.ts movedTo): its app takes builds and secrets there now. */
+  /** A refusal for a DID that moved to another (did-alias.ts movedTo): its app takes builds and secrets, and its removal, there now. Before every publisher's write. */
   async #movedOut(did: string): Promise<Response | undefined> {
     const to = await movedTo(this.ctx.exports, did);
-    return to ? fail("moved", `This app moved to ${to}: publish, deploy and set secrets as ${to}.`, 409, { to }) : undefined;
+    return to ? fail("moved", `This app moved to ${to}: publish, deploy, set secrets and remove it as ${to}.`, 409, { to }) : undefined;
   }
 
   storeHeads(dids: string[]): Promise<Record<string, Upload>> {
@@ -1152,6 +1152,8 @@ export class ShellEntry extends WorkerEntrypoint<Env> {
     if (upload && request.method === "DELETE") {
       const did = didIn(upload[1]);
       if (!did) return fail("bad-did", "Not a supported DID.", 400);
+      const moved = await this.#movedOut(did);
+      if (moved) return moved;
       const q = url.searchParams;
       let signature: Uint8Array;
       try {

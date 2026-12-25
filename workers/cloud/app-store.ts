@@ -1,6 +1,6 @@
 // AppStore: the Durable Object that keeps the cloud's apps (one per DID): bundle records and code, each app's files,
 // its feed poll, server secrets, uploads in parts, the App Store feed and the catalog cache. Moved out of worker.ts as it was.
-import { appRunner, appStore, keptDid, storageDid, setAside } from "./did-alias";
+import { allDids, appRunner, appStore, keptDid, storageDid, setAside } from "./did-alias";
 import { DurableObject, type DurableObjectState } from "cloudflare:workers";
 import type { Upload } from "../dashboard/store-uploads";
 import { BUNDLE_MAX_BYTES, type UpdateEntry } from "../dashboard/src/lib/swbn/updates";
@@ -1099,9 +1099,31 @@ export class AppStore extends DurableObject<Env> {
       sql.exec(`DELETE FROM chunks WHERE hash = ?`, hash);
       sql.exec(`DELETE FROM bundles WHERE hash = ?`, hash);
     }
+    // What a DID that moved here had published before its move is in a store of its own still, its bytes public too.
+    const kept = await storageDid(this.ctx.exports, did);
+    const removed = new Set(records.map((r) => r.bundleHash));
+    let unreachable = 0;
+    for (const later of (await allDids(this.ctx.exports, kept)).filter((d) => d !== kept)) {
+      const { hashes, files } = await setAside(this.ctx.exports, later).dropBuilds();
+      for (const hash of hashes) removed.add(hash);
+      unreachable += files;
+    }
     this.ctx.storage.kv.put("store-removed-at", at);
-    log("store-removed", { app: did, n: records.length });
-    return { removed: records.length };
+    log("store-removed", { app: did, n: removed.size, ...(unreachable ? { unreachable } : {}) });
+    return { removed: removed.size };
+  }
+
+  /** Deletes the builds of a store set aside by a move (did-alias.ts setAside), with their bytes: its app was removed. `files`: those made there before the move, out of reach since (did-moves.ts), which it doesn't wait for. */
+  async dropBuilds(): Promise<{ hashes: string[]; files: number }> {
+    const sql = this.ctx.storage.sql;
+    const records = sql.exec(`SELECT record FROM bundles`).toArray().map((r) => JSON.parse(r.record as string) as Deployed);
+    for (const { did: of, bundleHash: hash } of records) {
+      await this.env.BUNDLES.delete(bundleObject(of, hash));
+      sql.exec(`DELETE FROM chunks WHERE hash = ?`, hash);
+      sql.exec(`DELETE FROM bundles WHERE hash = ?`, hash);
+    }
+    this.ctx.storage.kv.delete("store-feed");
+    return { hashes: records.map((r) => r.bundleHash), files: this.fileCount() };
   }
 
   /**
