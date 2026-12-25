@@ -17,6 +17,16 @@ export function composing(e: ImeKey): boolean {
   return n.keyCode === 229 || n.key === "Process";
 }
 
+/**
+ * Whether a key press is an Esc that is the page's: not one that ends what is being composed, an input method's or the
+ * system's (macOS inline predictions and autocorrect). That one leaves the field and its words as they are; the next is
+ * the page's.
+ */
+export function escapes(e: ImeKey): boolean {
+  const n = e.nativeEvent ?? e;
+  return n.key === "Escape" && !n.isComposing && !composing(e);
+}
+
 type CommitTarget = { addEventListener(type: "compositionend", fn: () => void, opts?: { once?: boolean }): void; removeEventListener(type: "compositionend", fn: () => void): void };
 
 /**

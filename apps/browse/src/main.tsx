@@ -11,7 +11,7 @@ import "./styles.css";
 import { Add01Icon, ArrowLeft01Icon, ArrowRight01Icon, Delete02Icon, FilterIcon, MoreHorizontalIcon, Search01Icon, Settings01Icon, SortByDown02Icon, Store01Icon } from "@hugeicons/core-free-icons";
 import { alto, CloudError, type FileIndex, type TrashedFile } from "@alto-os/sdk";
 import { copyText } from "alto-ui/clipboard";
-import { composing, radioKeys } from "alto-ui/keys";
+import { composing, escapes, radioKeys } from "alto-ui/keys";
 import { ChoiceField, Confirm, cx, Dialog, ErrorShake, Icon, IconButton, Line, Menu, ScrollFade, Sidebar, SidebarAccount, SidebarItem, SidebarSection, Skeleton, SkeletonReveal, Toasts, useNarrow, type Toast } from "alto-ui/kit";
 import { Panels, PanelToggle, usePanels } from "alto-ui/kit/panels";
 import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type DragEvent, type FormEvent, type ReactNode, type RefObject } from "react";
@@ -246,7 +246,7 @@ function Search({ box, autoFocus, onClose }: { box: RefObject<HTMLInputElement |
         onKeyDown={(e) => {
           // While an input method is choosing a word, its keys are its own.
           if (composing(e)) return;
-          if (e.key === "Escape") {
+          if (escapes(e)) {
             e.preventDefault();
             if (query && !onClose) find("");
             else (e.currentTarget.blur(), leave());

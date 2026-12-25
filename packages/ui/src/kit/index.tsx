@@ -10,7 +10,7 @@ import { Popover, PopoverContent, PopoverTrigger } from "@ui-sdk/react/popover";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@ui-sdk/react/tooltip";
 import { useEffect, useId, useLayoutEffect, useRef, useState, useSyncExternalStore, type ButtonHTMLAttributes, type CSSProperties, type KeyboardEvent, type MouseEvent, type ReactElement, type ReactNode } from "react";
 import { flushSync } from "react-dom";
-import { composing, radioKeys } from "../keys";
+import { escapes, radioKeys } from "../keys";
 import { Icon, type AnyIcon, type IconName } from "./icons";
 import { IconSwap } from "./motion";
 import { ScrollFade } from "./scroll-fade";
@@ -391,7 +391,7 @@ export function Panel({ name, sheet, left, width, top = "40%", actions, onClose,
   }, []);
   function onKeyDown(e: KeyboardEvent) {
     // A popup opened from it has the first Escape, and an input method has its own.
-    if (e.key !== "Escape" || composing(e) || (e.target as Element).closest("[popover]")) return;
+    if (!escapes(e) || (e.target as Element).closest("[popover]")) return;
     e.preventDefault();
     onClose();
   }

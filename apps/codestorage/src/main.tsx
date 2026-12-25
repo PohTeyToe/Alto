@@ -84,7 +84,7 @@ import { flushSync } from "react-dom";
 import { createRoot } from "react-dom/client";
 import { asText, formatSize, imageType } from "./content";
 import { DiffRows, LineCounts } from "alto-ui/diff";
-import { commitFirst, composing } from "alto-ui/keys";
+import { commitFirst, composing, escapes } from "alto-ui/keys";
 import { openAtFirst } from "alto-ui/diff-counts";
 import { fileDiff } from "./file-diff";
 import type { RepoFs } from "./fs";
@@ -1259,7 +1259,7 @@ function About({ readmePath }: { readmePath?: string }) {
                 if (e.key === "Enter" && !e.shiftKey && !commitFirst(e)) {
                   e.preventDefault();
                   e.currentTarget.form?.requestSubmit();
-                } else if (e.key === "Escape") void go(() => (editingDescription = false));
+                } else if (escapes(e)) void go(() => (editingDescription = false));
               }}
             />
             <span className="flex justify-end gap-1.5">
