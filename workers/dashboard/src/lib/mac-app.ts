@@ -45,9 +45,11 @@ const subscribe = (fn: () => void) => {
  */
 export function useMacApp(): MacApp | null | undefined {
   useEffect(() => {
-    ask();
-    document.addEventListener("visibilitychange", ask);
-    return () => document.removeEventListener("visibilitychange", ask);
+    // A listener of this place's own: the page keeps one per function, so a shared one would go with the first place that closes.
+    const again = () => ask();
+    again();
+    document.addEventListener("visibilitychange", again);
+    return () => document.removeEventListener("visibilitychange", again);
   }, []);
   return useSyncExternalStore(subscribe, () => known);
 }
