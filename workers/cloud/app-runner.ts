@@ -26,7 +26,7 @@ import { Schedules } from "./schedules";
 import { storageNotice, storageNoticeKey, storageWarning } from "./storage-warning";
 import { appNoticeKey, noticeRecipient, noticeText } from "./push";
 import { FACET_BUDGET, FacetBudget } from "./facet-budget";
-import { FACET_RESTARTED, FACET_UPGRADED, RUNNER_RESET, isOldObject, isRestart, resetAnswer, toRunner } from "./runner-reset";
+import { CallUnrun, FACET_RESTARTED, FACET_UPGRADED, RUNNER_RESET, isOldObject, isRestart, resetAnswer, toRunner } from "./runner-reset";
 import { cappedStream, leaving, readRequestCapped, readTextStart } from "./bodies";
 import { MAX_AI_REQUEST } from "../dashboard/src/lib/ai-call";
 import { BLOB_LIMITS, BlobError, Blobs, type BlobInfo, type BlobObjects, type BlobRoom } from "./blobs";
@@ -203,6 +203,8 @@ class FacetUnattached extends Error {}
 
 /** How often a file's object may start anew because its facet doesn't stay attached (AppRunner #startAnew). */
 const RESET_EVERY_MS = 60_000;
+/** How long an object that starts anew waits for its answers to go out. */
+const LEAVE_MS = 100;
 
 /** The build that last ran a LiveWorker's facet (its onUpgrade done): the supervisor's "ran". */
 type Ran = { bundleHash: string; version: string; build?: number };
@@ -566,7 +568,7 @@ export class AppRunner extends DurableObject<Env> {
       // replaced for a new build, mid-request: the edge tries a read again (workers/cloud/runner-reset.ts). Not an error of the code's.
       if (isRestart(e) || isOldObject(e)) {
         log("runner-cut", { app: call.app, message: (e as Error).message.slice(0, 200) });
-        return resetAnswer(request.method);
+        return resetAnswer(request.method, e instanceof CallUnrun);
       }
       // The app's fetch() or its constructor let the refusal through.
       const full = storageFull(e);
@@ -1376,13 +1378,16 @@ export class AppRunner extends DurableObject<Env> {
    * The last resort for a facet that never stays attached (#withFacet): this whole object starts anew, as a deploy makes
    * it, which ends its open streams. What it keeps is in its storage, queued events and schedules too; an alarm it cuts
    * off is run again by the platform. Once in RESET_EVERY_MS at most, which its storage remembers: if that didn't help,
-   * the calls are refused, and the log says so. Calls that find it so meanwhile wait for the same one, so each is cut off
-   * by it, and its next try reaches the new object.
+   * the calls are refused, and the log says so. The calls that find it so never reached the app: they are told so before
+   * it ends (CallUnrun), and their next try reaches the new object.
    */
   #startAnew(app: string): Promise<void> {
     return (this.#startingAnew ??= this.#resetOnce(app).finally(() => (this.#startingAnew = undefined)));
   }
   #startingAnew?: Promise<void>;
+
+  /** This object ends in a moment (#resetOnce): a call that comes now is for the next one. */
+  #leaving = false;
 
   async #resetOnce(app: string): Promise<void> {
     const last = this.#kv.get<number>("started-anew");
@@ -1391,7 +1396,9 @@ export class AppRunner extends DurableObject<Env> {
     this.#sayStuck("facet-stuck-error", app, "A facet doesn't stay attached: the object starts anew.");
     // Before the abort, which drops what isn't written yet.
     await this.ctx.storage.sync();
-    this.ctx.abort(new Error(FACET_RESTARTED));
+    // A moment later: the calls that found it so are answered first (CallUnrun), so whoever made them may make them again.
+    this.#leaving = true;
+    this.ctx.waitUntil(new Promise<void>((done) => setTimeout(() => (done(), this.ctx.abort(new Error(FACET_RESTARTED))), LEAVE_MS)));
   }
 
   /** Logs what every call of a file may come by, such as the above, at most once in RESET_EVERY_MS. `once`: what counts as the same; one of a few words, since they are kept. */
@@ -2440,6 +2447,7 @@ export class AppRunner extends DurableObject<Env> {
    */
   async #withFacet<T>(fn: (facet: FacetStub) => Promise<T>): Promise<T> {
     for (let turn = 0; ; turn++) {
+      if (this.#leaving) throw new CallUnrun();
       // The build #facet starts or keeps. One switched to while it started (#upgradeTo) gets a facet of its own on the
       // next turn: the new build's onUpgrade must run on its code, never on the facet of the build before it.
       let running: Deployed;
@@ -2475,7 +2483,7 @@ export class AppRunner extends DurableObject<Env> {
         this.#endFacet(FACET_RESTARTED);
       } else if (turn === 2) {
         await this.#startAnew(app);
-        throw new Error(FACET_RESTARTED);
+        throw new CallUnrun();
       }
     }
   }
@@ -3435,7 +3443,7 @@ export class AppRunner extends DurableObject<Env> {
     held.running++;
     let timer: ReturnType<typeof setTimeout> | undefined;
     try {
-      const answer = toRunner(() => appRunner(this.ctx.exports, meta.app, target), request);
+      const answer = toRunner(() => appRunner(this.ctx.exports, meta.app, target), request, { whole: true });
       const res = await Promise.race([answer, new Promise<"timeout">((done) => (timer = setTimeout(() => done("timeout"), FILE_CALL_MS)))]);
       if (res === "timeout") {
         answer.then((late) => late.body?.cancel(), () => {}).catch(() => {});
@@ -4299,7 +4307,12 @@ export class AppRunner extends DurableObject<Env> {
         this.#running() && live()
           ? async (id, data, info) => {
               await this.#scheduleRuns();
-              await this.#withFacet((facet) => facet.__altoScheduled(id, data, info));
+              await this.#withFacet((facet) => facet.__altoScheduled(id, data, info)).catch((e) => {
+                // The app never got it and this object ends in a moment: that cuts the alarm off, and the platform runs
+                // it again. Thrown, it would count as a try of the app's.
+                if (e instanceof CallUnrun && this.#leaving) return new Promise<never>(() => {});
+                throw e;
+              });
             }
           : undefined,
         // Moved to Trash while the batch runs: what is left of it waits for the restore.

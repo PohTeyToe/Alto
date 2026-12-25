@@ -303,6 +303,7 @@ function ask(exports: any, f: { app: string; lw: string }, target: Call["target"
         body,
         ...(signal ? { signal } : {}),
       }),
+    { whole: true },
   );
 }
 
