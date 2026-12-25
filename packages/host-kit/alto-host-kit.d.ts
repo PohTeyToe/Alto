@@ -295,7 +295,7 @@ export interface LiveWorkerRef {
 export declare const CLOUD: "cloud";
 /** "<host>-<Class>-<key>", as apps see it. */
 export declare function liveWorkerId(ref: LiveWorkerRef): string;
-/** What a host answers (401) to a shell's sign-in it no longer takes. */
+/** Kit 53: What a host answers (401) to a shell's sign-in it no longer takes. */
 export declare const SIGN_IN_ENDED = "invalid_token";
 export declare function parseLiveWorkerId(id: unknown): LiveWorkerRef | undefined;
 /** "<Class>-<key>": an id on a host's own wire, without the host. */
