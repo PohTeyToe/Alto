@@ -1011,6 +1011,8 @@ export class AppRunner extends DurableObject<Env> {
   async wakeForMaker(): Promise<void> {
     const maker = this.#kv.get<Maker>("maker");
     if (!maker || this.#meta()?.forking) return;
+    // In Trash, or with no build, nothing is delivered: its schedules wait with no wake, and one armed here would come every second.
+    if (this.#meta()?.deleted !== undefined || !this.#running()) return void this.#kv.delete("maker");
     const set = await this.ctx.storage.getAlarm();
     if (set !== null && set <= maker.at + BLANK_KNOWN_MS) return;
     // By the schedules, whose wake it is (#schedules setAlarm): none is set while one of them runs, and its retry comes first.
@@ -4119,8 +4121,10 @@ export class AppRunner extends DurableObject<Env> {
     if (maker && Date.now() >= maker.at + BLANK_KNOWN_MS) {
       // Woken for this alone (wakeForMaker): the schedules' own wake is set again, at once when one is due.
       this.#kv.delete("maker");
-      this.#schedules.forget();
-      return this.#schedules.arm();
+      if (this.#meta()?.deleted === undefined && this.#running()) {
+        this.#schedules.forget();
+        return this.#schedules.arm();
+      }
     }
     const live = () => this.#meta()?.deleted === undefined;
     // Over its hour's schedules (or its owner over all their files'): what is due waits for the next hour.
