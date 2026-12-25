@@ -20,6 +20,7 @@
 // cancel opens one that isn't rewound.
 import { WorkerEntrypoint } from "cloudflare:workers";
 import { parseLiveWorkerId } from "../dashboard/src/lib/live-workers/model";
+import { typedSegments } from "../dashboard/src/lib/address";
 import { cleanHandle } from "../dashboard/src/lib/handles";
 import { appRunner, storageDid, type StorageDid } from "./did-alias";
 import type { Deployed } from "./deploy";
@@ -121,7 +122,7 @@ export class RestoreEntry extends WorkerEntrypoint<Env> {
    * user id. It may be another than the one that was lost: `name` and `made` tell, and `unused`, what of the address is past it.
    */
   async find(address: string): Promise<{ app: string; file: string; name: string; made?: string; owner: string; unused?: string }> {
-    const [first = "", ...path] = new URL(address, "https://alto.invalid").pathname.split("/").filter(Boolean).map(decodeURIComponent);
+    const [first = "", ...path] = typedSegments(address) ?? [];
     const handle = cleanHandle(first);
     const at = await fileAt(this.ctx.exports, handle, path);
     if (at) {

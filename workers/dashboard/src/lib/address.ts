@@ -10,6 +10,31 @@ export function addressPath(handle: string, segments: readonly string[]): string
   return `/${[handle, ...segments].map(encodeURIComponent).join("/")}`;
 }
 
+/**
+ * The parts of a file's address as somebody gives it: its URL, its path as the address bar has it, or its names as they
+ * read, where #, ? and % are part of a name ("/ada/Issue #4", "/ada/50% off"). Undefined for a URL that isn't one.
+ */
+export function typedSegments(address: string): string[] | undefined {
+  let path = address;
+  if (/^https?:\/\//i.test(address)) {
+    try {
+      path = new URL(address).pathname;
+    } catch {
+      return undefined;
+    }
+  }
+  return path
+    .split("/")
+    .filter(Boolean)
+    .map((s) => {
+      try {
+        return decodeURIComponent(s);
+      } catch {
+        return s;
+      }
+    });
+}
+
 /** Git's smart HTTP routes, as git asks for them under a repository's URL. */
 const GIT_ROUTES = ["/info/refs", "/git-upload-pack", "/git-receive-pack"] as const;
 type GitRoute = (typeof GIT_ROUTES)[number];

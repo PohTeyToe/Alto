@@ -54,6 +54,7 @@ import { fail, json } from "./answers";
 import { jsonBody, log } from "./worker";
 import { formatSecret } from "./oauth";
 import { parseLiveWorkerId, type Role } from "../dashboard/src/lib/live-workers/model";
+import { typedSegments } from "../dashboard/src/lib/address";
 import { cleanHandle } from "../dashboard/src/lib/handles";
 import { DESKTOP_APP } from "../dashboard/src/lib/cloud-headers";
 import { cleanText } from "../dashboard/src/lib/shown-name";
@@ -368,19 +369,8 @@ export async function fileToOpen(ask: FileAsk, user: string, origin: string, exp
 }
 
 async function fileAtPath(raw: string, exports: any): Promise<{ app: string; lw: string; name: string } | undefined> {
-  let p = raw;
-  try {
-    if (/^https?:\/\//.test(raw)) p = new URL(raw).pathname;
-  } catch {
-    return undefined;
-  }
-  let segments: string[];
-  try {
-    segments = p.split("/").filter(Boolean).map((s) => decodeURIComponent(s));
-  } catch {
-    return undefined;
-  }
-  if (segments.length < 2 || segments.length > 66) return undefined;
+  const segments = typedSegments(raw);
+  if (!segments || segments.length < 2 || segments.length > 66) return undefined;
   let handle: string;
   try {
     handle = cleanHandle(segments[0]);
