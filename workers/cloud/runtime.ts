@@ -438,20 +438,33 @@ function readCursor(cursor) {
   };
 }
 
+/** Has Alto say it to whoever's call it is, in its own words (AppRunner platformRefused): the app may have none for it. */
+function sayFull(state, what) {
+  const p = state.platform;
+  const store = current();
+  if (p && typeof p.refused === "function") p.refused(what, store ? own(store, "user") : undefined).catch(() => {});
+}
 /**
  * The ctx the app's class gets: ctx with storage as a sealed, capped stand-in (seal), so the app never holds the real
- * storage, and so can't write around the quota (quota(): its bytes now; full(): why it may not grow at all past SMALL_BYTES, if so). ctx.facets is left out: a facet's own facets
+ * storage, and so can't write around the quota (quota(): its bytes now; full(): why it may not grow at all past SMALL_BYTES, if so;
+ * refused(what): hears each write that was, the file's or its owner's storage being full). ctx.facets is left out: a facet's own facets
  * would be storage of their own, outside it.
  */
-function sealCtx(ctx, acceptWebSocket, quota, full) {
+function sealCtx(ctx, acceptWebSocket, quota, full, refused) {
   const storage = ctx.storage;
   const sql = storage.sql;
   const size = sizeReader(sql);
   const check = (before) => {
     if (size() <= before) return;
-    if (size() > quota()) throw new ERROR(STORAGE_FULL);
+    if (size() > quota()) {
+      refused("file");
+      throw new ERROR(STORAGE_FULL);
+    }
     const why = full();
-    if (why && size() > SMALL_BYTES) throw new ERROR("storage-full: " + why);
+    if (why && size() > SMALL_BYTES) {
+      refused("owner");
+      throw new ERROR("storage-full: " + why);
+    }
   };
   const transactionSync = storage.transactionSync;
   const transaction = storage.transaction;
@@ -901,7 +914,12 @@ function makeAlto(state) {
           }
           const buf = bytesOf(bytes);
           if (!buf) throw new Error("blobs.put(key, bytes): bytes is an ArrayBuffer or a Uint8Array.");
-          return p.blobPut(key, buf, options ?? {});
+          try {
+            return await p.blobPut(key, buf, options ?? {});
+          } catch (e) {
+            if (e instanceof Error && e.message.startsWith("full: ")) sayFull(state, e.message.startsWith("full: The Alto storage") ? "owner" : "file");
+            throw e;
+          }
         },
         head: async (key) => (typeof key === "string" ? p.blobHead(key) : null),
         async get(key) {
@@ -1202,7 +1220,7 @@ function wrap(Base, name) {
         const room = own(ctx.props, "room");
         state.room = typeof room === "number" && DATE_NOW() - own(ctx.props, "at") < ROOM_MS ? room : 0;
         state.upgrades = 0;
-        sealed = sealCtx(ctx, accept, () => state.room || STORAGE_BYTES, () => (state.room ? undefined : state.full));
+        sealed = sealCtx(ctx, accept, () => state.room || STORAGE_BYTES, () => (state.room ? undefined : state.full), (what) => sayFull(state, what));
       } else {
         // A host without a quota (app-stub, a host-kit host that sets none) still seals storage, for its rewind alone.
         const storage = seal(read(REAL.storage, ctx, "storage"), { ...NO_REWIND, ...NO_ALARM }, forward);

@@ -76,7 +76,7 @@ import { FILE_STORAGE_BYTES } from "./runtime";
 import { aiKeysSecret } from "./ai-keys";
 import { loggedAlarm } from "./alarm-error";
 import { allStorageKey, allStorageNotice, storageWarning } from "./storage-warning";
-import { AllStorage, PersonStorage, RECOUNT_MS, STORAGE, buildsFull, fileKey, ownerFull, type StorageKind, type StorageUse } from "./person-storage";
+import { AllStorage, PersonStorage, RECOUNT_MS, STORAGE, amount, buildsFull, fileKey, ownerFull, type StorageKind, type StorageUse } from "./person-storage";
 import { forget, wakeBy, type By } from "./decided";
 import { MAX_DEVICES, decidePush, pushGone, pushPayload, sendPush, vapidErrorCode, vapidKey, type PushDevice, type PushPolicy } from "./push";
 
@@ -704,16 +704,21 @@ export class Drive extends DurableObject<Env> {
   home(device: string, since: number, writes: HomeWrite[], expect: number | undefined, marks: boolean): HomeAnswer {
     const was = this.#home.rev();
     const answer = this.#home.sync(device, since, writes, expect, marks);
-    if (answer.rev !== was) {
-      for (const ws of this.ctx.getWebSockets(HOME)) {
-        try {
-          ws.send(JSON.stringify({ t: "home", rev: answer.rev }));
-        } catch {
-          // Closing: it reads when it is back.
-        }
+    if (answer.rev !== was) this.#send({ t: "home", rev: answer.rev });
+    return answer;
+  }
+  /** Shows `text`, Alto's own words, in each page of Alto they have open. */
+  say(text: string): void {
+    this.#send({ t: "say", text });
+  }
+  #send(what: object) {
+    for (const ws of this.ctx.getWebSockets(HOME)) {
+      try {
+        ws.send(JSON.stringify(what));
+      } catch {
+        // Closing: it reads when it is back.
       }
     }
-    return answer;
   }
   /** GET /home/watch (shell-entry.ts, for the person alone): the socket only listens; a ping is answered without waking this. */
   async fetch(request: Request): Promise<Response> {
@@ -1036,7 +1041,7 @@ export class Workspace extends DurableObject<Env> {
     // Until everything they had is counted, a file that tells its size for the first time may be an old one.
     s.set(kind, key, bytes, now, this.ctx.storage.kv.get("storage-counted") === undefined && !had && !ask);
     const grew = s.grewPast(limit === null ? STORAGE.teamDayBytes : STORAGE.dayBytes, now);
-    if (grew !== undefined) console.error(JSON.stringify({ src: "alto-cloud", event: "storage-person-grew", message: "One person added unusually much to their storage today", user, grew, used: s.total(kind), team: limit === null }));
+    if (grew !== undefined) console.error(JSON.stringify({ src: "alto-cloud", event: "storage-person-error", message: `${limit === null ? "Someone on the team" : "One person"} added unusually much to their storage today\n${user}: ${amount(grew)} today, ${amount(s.total("files"))} of files and ${amount(s.total("builds"))} of builds now` }));
     if (kind === "files") this.#storageNotice(user, key, s.total(kind), limit);
     this.#tellAll(user);
     void this.countStorage(user, RECOUNT_MS);
@@ -1364,6 +1369,9 @@ export class InstanceApi extends WorkerEntrypoint<Env> {
   changed(writes: number) {
     return this.#runner().platformChanged(writes);
   }
+  refused(what: unknown, caller?: unknown) {
+    return this.#runner().platformRefused(what, caller);
+  }
   members() {
     return this.#runner().platformMembers();
   }
@@ -1597,7 +1605,7 @@ async function storageHour(exports: any): Promise<void> {
   const dir = exports.Directory.getByName("all");
   const { fast, ...now }: ReturnType<AllStorage["hour"]> = await dir.storageHour();
   log("storage-total", now);
-  if (fast) console.error(JSON.stringify({ src: "alto-cloud", event: "storage-all-grew", message: "Everyone's storage together grew unusually fast in 24 hours", ...now }));
+  if (fast) console.error(JSON.stringify({ src: "alto-cloud", event: "storage-all-error", message: `Everyone's storage together grew unusually fast in 24 hours\n${amount(now.grew)} more: ${amount(now.files)} of files and ${amount(now.builds)} of builds of ${now.people} people now` }));
   for (const user of (await dir.storageUncounted(200)) as string[]) await exports.Workspace.getByName(user).countStorage(user).catch(() => {});
 }
 

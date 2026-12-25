@@ -55,6 +55,17 @@ export function ownerFull(u: StorageUse): string {
 /** What a file's app is told, which a guest or an agent may read: never how much its owner keeps, which is of their other files too. */
 export const OWNER_FULL = "The Alto storage of this file's owner is full. It takes nothing new until they delete files and empty Trash.";
 
+/**
+ * What Alto itself says to whoever's write was refused, whatever the app made of it: `what` was full, the file's owner's
+ * storage or the file. `own`: they are its owner.
+ */
+export const refusedText = (what: "owner" | "file", own: boolean): string =>
+  what === "file"
+    ? "That wasn't saved: this file is full. Remove something from it first."
+    : own
+      ? "That wasn't saved: your Alto storage is full. Deleting files, and then emptying Trash, makes room."
+      : "That wasn't saved: the Alto storage of this file's owner is full.";
+
 export const buildsFull = (u: StorageUse): string =>
   `The builds you keep in Alto use ${amount(u.used)} of ${amount(u.limit ?? 0)}, so this one doesn't fit. Write to contact@assistant-ui.com for more room.`;
 

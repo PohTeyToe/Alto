@@ -29,7 +29,7 @@ import { FACET_BUDGET, FacetBudget } from "./facet-budget";
 import { CallUnrun, FACET_RESTARTED, FACET_UPGRADED, RUNNER_RESET, isOldObject, isRestart, resetAnswer, toRunner } from "./runner-reset";
 import { cappedStream, leaving, readRequestCapped, readTextStart } from "./bodies";
 import { MAX_AI_REQUEST } from "../dashboard/src/lib/ai-call";
-import { OWNER_FULL, fileKey, ownerFull, type StorageUse } from "./person-storage";
+import { OWNER_FULL, fileKey, ownerFull, refusedText, type StorageUse } from "./person-storage";
 import { BLOB_LIMITS, BlobError, Blobs, type BlobInfo, type BlobObjects, type BlobRoom } from "./blobs";
 import { mintCall } from "./mint";
 import { MintError } from "./mint-core";
@@ -314,6 +314,9 @@ export interface Purged {
   notEnded: number;
   stays?: string;
 }
+
+/** How long until Alto tells someone again that a write in this file was refused (platformRefused). */
+const REFUSED_AGAIN_MS = 20_000;
 
 /** The most blob parts one _fork call copies (each a read and a write of up to 1 MB): the call after goes on. */
 const FORK_PARTS = 100;
@@ -2642,6 +2645,19 @@ export class AppRunner extends DurableObject<Env> {
     if (Date.now() - this.#fullChecked < 10_000) return;
     this.#fullChecked = Date.now();
     await this.#tellStored({ again: true });
+  }
+  /** Whom Alto told last that a write was refused, and when: each once in REFUSED_AGAIN_MS. */
+  #refusedTold = new Map<string, number>();
+  /** The runtime's word (runtime.ts sayFull) that a write of `caller`'s, or with none the app's own, was refused: Alto says why in their open pages. */
+  async platformRefused(what: unknown, caller: unknown): Promise<void> {
+    const meta = this.#meta();
+    if (!meta || (what !== "owner" && what !== "file")) return;
+    const user = caller === undefined ? meta.owner : await this.#userOf(caller);
+    const now = Date.now();
+    if (!user || now - (this.#refusedTold.get(user) ?? 0) < REFUSED_AGAIN_MS) return;
+    if (this.#refusedTold.size > 1000) this.#refusedTold.clear();
+    this.#refusedTold.set(user, now);
+    await this.ctx.exports.Drive.getByName(user).say(refusedText(what, user === meta.owner));
   }
   /** The count of all its owner has (Workspace #count): tells what it holds, whatever it said last. */
   async platformStored(owner: string): Promise<void> {
