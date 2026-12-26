@@ -9,6 +9,7 @@ import type { Plugin } from "vite";
 import { searchName } from "../former-names.ts";
 import { TEAM_ONLY_DIRS } from "../team-apps.ts";
 import { STORE_NAME } from "../src/name.ts";
+import { LANGUAGES } from "./strings.ts";
 import { escape, writeWords } from "./words.ts";
 
 const dashboard = join(import.meta.dirname, "..");
@@ -46,7 +47,7 @@ const iconFile = (icon: string) => {
   return existsSync(copy) ? copy : join(dashboard, "../../apps", app!, "public", ...rest);
 };
 
-/** `files`: also the list as a file, /explore/list.json, which the Explore app (apps/explore) reads, and as words (words.ts), beside the landing page (its own build). */
+/** `files`: also the list as a file, /explore/list.json, which the Explore app (apps/explore) reads, with the categories' names in each language, as they may be newer than the app's build, and as words (words.ts), beside the landing page (its own build). */
 export function storeApps(files = false): Plugin {
   let all: { name: string; did: string; description: string; icon?: string }[] = [];
   let out = "";
@@ -56,7 +57,7 @@ export function storeApps(files = false): Plugin {
       out = resolve(config.root, config.build.outDir);
     },
     generateBundle() {
-      if (files) this.emitFile({ type: "asset", fileName: "explore/list.json", source: JSON.stringify({ apps: all }) });
+      if (files) this.emitFile({ type: "asset", fileName: "explore/list.json", source: JSON.stringify({ apps: all, categories: Object.fromEntries(LANGUAGES.map((l) => [l.code, l.strings.categories])) }) });
     },
     writeBundle(_, bundle) {
       if (!files || !bundle["explore/index.html"]) return;

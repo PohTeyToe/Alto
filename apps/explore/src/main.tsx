@@ -20,10 +20,13 @@ import { LANGUAGES, detected } from "../../../workers/dashboard/explore/strings"
 import { STORE_NAME } from "../../../workers/dashboard/src/name";
 
 const LIST = "https://alto-os.com/explore/list.json";
-const t = LANGUAGES.find((l) => l.code === detected)!.strings;
+const words = LANGUAGES.find((l) => l.code === detected)!.strings;
 
 function Explore() {
   const [list, setList] = useState<App[]>(built);
+  /** The categories' names that came with the list: it may have ones this build doesn't know. */
+  const [categories, setCategories] = useState(words.categories);
+  const t = useMemo(() => ({ ...words, categories }), [categories]);
   /** What Alto adds to it for this person. Undefined: not told, as before this app is their store. */
   const [more, setMore] = useState<App[]>();
   const apps = useMemo(() => [...list, ...(more ?? []).filter((m) => !list.some((a) => a.did === m.did))], [list, more]);
@@ -37,8 +40,12 @@ function Explore() {
   useEffect(() => {
     // Without it, the list this build came with stands.
     void fetch(LIST)
-      .then((res) => (res.ok ? (res.json() as Promise<{ apps?: App[] }>) : undefined))
-      .then((read) => read?.apps?.length && setList(read.apps), () => {});
+      .then((res) => (res.ok ? (res.json() as Promise<{ apps?: App[]; categories?: Record<string, typeof categories> }>) : undefined))
+      .then((read) => {
+        if (!read?.apps?.length) return;
+        setList(read.apps);
+        setCategories(read.categories?.[detected] ?? words.categories);
+      }, () => {});
   }, []);
   // Picked as the store while it was open: asked again when the person is back in it.
   const [turn, setTurn] = useState(0);

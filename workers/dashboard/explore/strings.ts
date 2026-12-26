@@ -1,5 +1,5 @@
 // The explore page's words, per language. The choice is kept in localStorage; with none, the browser's languages pick.
-import { CATEGORIES, OTHER_CATEGORY } from "./categories";
+import { CATEGORIES, OTHER_CATEGORY } from "./categories.ts";
 
 const en = {
   logIn: "Log in",
