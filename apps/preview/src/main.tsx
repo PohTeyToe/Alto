@@ -4,7 +4,8 @@
 // .claude/skills/alto-app/design.md): the original on the ground, the controls floating over it.
 import "./styles.css";
 import { ArrowDown01Icon, Download04Icon, File01Icon, Image01Icon, MusicNote01Icon, Pdf01Icon, PencilEdit02Icon, SourceCodeIcon, TableIcon, Upload04Icon, Video01Icon } from "@hugeicons/core-free-icons";
-import { alto, CloudError, type LiveWorker } from "@alto-os/sdk";
+import { alto, type LiveWorker } from "@alto-os/sdk";
+import { errorText } from "alto-ui/error-text";
 import { cloudTransport } from "@alto-os/sdk/statewire";
 import { Confirm, Dialog, Icon, IconButton, Item, Menu, Skeleton, SkeletonReveal, Toasts, Waiting, type AnyIcon, type Toast } from "alto-ui/kit";
 import { kindOf, type Kind } from "alto-ui/file-kinds";
@@ -18,7 +19,6 @@ import { MAX_BYTES, PART } from "../backend/src/store";
 import { Reader, send } from "./parts";
 import { NoViewer, Progress, type ViewerProps } from "./viewer";
 
-const errorText = (e: unknown) => (e instanceof CloudError || e instanceof Error ? e.message : String(e));
 
 /** A viewer, loaded when it is first needed. One that doesn't load says so in the file's place. */
 const load = (get: () => Promise<{ default: ComponentType<ViewerProps> }>) =>

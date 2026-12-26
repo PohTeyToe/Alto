@@ -6,9 +6,10 @@
 // .claude/skills/alto-app/design.md).
 import "./styles.css";
 import { Add01Icon, Delete02Icon, Edit02Icon, MoreHorizontalIcon } from "@hugeicons/core-free-icons";
-import { alto, CloudError, type LiveWorker } from "@alto-os/sdk";
+import { alto, type LiveWorker } from "@alto-os/sdk";
 import { cloudTransport } from "@alto-os/sdk/statewire";
 import { AppName } from "alto-ui/app-name";
+import { errorText } from "alto-ui/error-text";
 import { Confirm, Dialog, IconButton, Item, Menu, Notice, Sidebar, SidebarItem, SidebarSection, TabStrip, Toasts, Waiting, type Toast } from "alto-ui/kit";
 import { Code } from "alto-ui/kit/code";
 import { Panels, usePanels } from "alto-ui/kit/panels";
@@ -20,7 +21,6 @@ import { StatewireSendError, useStatewire, type Statewire } from "statewire";
 import type { Commands, Stale, State } from "../backend/src/host";
 import { Editor, MAX_COLORED } from "./editor";
 
-const errorText = (e: unknown) => (e instanceof CloudError || e instanceof Error ? e.message : String(e));
 
 type File = State["files"][number];
 type Folder = { name: string; folders: Folder[]; files: File[] };

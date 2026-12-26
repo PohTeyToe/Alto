@@ -71,6 +71,7 @@ import { cloudTransport } from "@alto-os/sdk/statewire";
 import { useAppName } from "alto-ui/app-name";
 import { commitFirst, composing, escapes } from "alto-ui/keys";
 import { copyText } from "alto-ui/clipboard";
+import { errorText } from "alto-ui/error-text";
 import { Avatar, ChoiceField, Confirm, Dialog, Fold, Icon, IconButton, Item, keep, keys, LikeButton, Line, Menu, Panel, Pop, SidebarItem, SidebarSection, Skeleton, SkeletonReveal, Sub, Switch, Tip, Toasts, useBack, useNarrow, Waiting, type AnyIcon, type Toast } from "alto-ui/kit";
 import { BACKGROUNDS, Bg } from "alto-ui/kit/bg";
 import { isDark, setDark, useDark } from "alto-ui/kit/theme";
@@ -95,7 +96,6 @@ import { DocTable } from "./table";
 import { BIT, COLORS, fromMarkdown, linkOf, pageOf, plain, type Color, type Mark } from "./inline";
 import { templateBlocks, TEMPLATES, type Template } from "./templates";
 
-const errorText = (e: unknown) => (e instanceof CloudError || e instanceof Error ? e.message : String(e));
 
 /** Who this page is open as, once the file has said (the page's root keeps it in step): a comment not yet answered is theirs. */
 const me = { user: "" };
