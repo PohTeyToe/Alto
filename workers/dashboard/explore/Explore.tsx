@@ -18,7 +18,7 @@ import { FOR_GUESTS } from "../src/lib/public-apps";
 import { SOURCE, SOURCE_OPEN, STORE_NAME } from "../src/name";
 
 /** The docs were Explore's until Dec 2026, at #docs and #docs/<slug>: links to them go on to their own pages. */
-const docsLink = () => /^#docs(?:\/[\w-]+)?$/.exec(location.hash)?.[0].replace("#", "/");
+export const docsLink = () => /^#docs(?:\/[\w-]+)?$/.exec(location.hash)?.[0].replace("#", "/");
 
 /** Home. */
 const HOME = "/";

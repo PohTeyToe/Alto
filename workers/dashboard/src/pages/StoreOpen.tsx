@@ -4,6 +4,7 @@
 // the app didn't open.
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router";
+import { docsLink } from "../../explore/Explore";
 import { appLoading, appMessage } from "../components/looks";
 import { PageSkeleton } from "../components/SkeletonReveal";
 import { openApp } from "../lib/files";
@@ -23,7 +24,8 @@ export function StoreOpen() {
   /** Explore isn't on this device yet: this visit is the page's. */
   const [first, setFirst] = useState(false);
   useEffect(() => {
-    if (!store || first) return;
+    // An old link to the docs, which the page follows.
+    if (!store || first || docsLink()) return;
     if (!store.app) {
       setFirst(true);
       // One that can't be added now is tried again the next time.
@@ -51,7 +53,7 @@ export function StoreOpen() {
     // Its app read again is no second open.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [store?.did, first]);
-  if (!store?.app || first) return <Explore />;
+  if (!store?.app || first || docsLink()) return <Explore />;
   return (
     <div className={`${appMessage} ${appLoading}`} role="status" aria-label={`Opening ${store.name}`}>
       <PageSkeleton />
