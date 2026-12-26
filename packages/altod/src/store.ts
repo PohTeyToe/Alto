@@ -606,7 +606,7 @@ function initializeStore(db: DatabaseSync) {
 
     /** The build of `did` kept last. */
     newestBuild(did: string): BuildRow | undefined {
-      const r = db.prepare("SELECT * FROM builds WHERE did = ? ORDER BY kept DESC LIMIT 1").get(did);
+      const r = db.prepare("SELECT * FROM builds WHERE did = ? ORDER BY kept DESC, rowid DESC LIMIT 1").get(did);
       return r ? buildOf(r) : undefined;
     },
     build(hash: string): BuildRow | undefined {
