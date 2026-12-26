@@ -41,15 +41,15 @@ const bar = "float-bar flex-none h-8 flex items-center rounded-full bg-(color:--
  */
 export const floatBar = `${bar} gap-0.5 py-0 px-0.5`;
 
-/** One of the header's, 6px apart (.header): what it holds fills it, so under the pointer the bar itself lights up, and never a pill in it. */
-export const headerBar = `${bar} [&&>:is(button,a)]:h-8 [&&>:is(button,a):first-of-type]:rounded-l-full [&&>:is(button,a):not(:first-of-type)]:rounded-l-none [&&>:is(button,a):last-of-type]:rounded-r-full [&&>:is(button,a):not(:last-of-type)]:rounded-r-none [&&>:is(.icon-button,.header-avatar)]:w-8 max-desk:[&&>.bar-button]:w-8 desk:[&&>.bar-button]:pl-2.5 desk:[&&>.bar-button]:pr-3.5 desk:[&&>.home-tab]:pl-1.5 desk:[&&>.home-tab]:pr-3`;
+/** One of the header's (.header): what it holds fills it, so under the pointer the bar itself lights up, and never a pill in it. 32px; on a phone 36, for a finger. */
+export const headerBar = `${bar} [&&>:is(button,a)]:h-8 [&&>:is(button,a):first-of-type]:rounded-l-full [&&>:is(button,a):not(:first-of-type)]:rounded-l-none [&&>:is(button,a):last-of-type]:rounded-r-full [&&>:is(button,a):not(:last-of-type)]:rounded-r-none [&&>:is(.icon-button,.header-avatar)]:w-8 max-desk:h-9 max-desk:[&&>:is(button,a)]:h-9 max-desk:[&&>:is(.icon-button,.header-avatar)]:w-9 max-desk:[&&>.bar-button]:w-9 desk:[&&>.bar-button]:pl-2.5 desk:[&&>.bar-button]:pr-3.5 desk:[&&>.home-tab]:pl-1.5 desk:[&&>.home-tab]:pr-3`;
 
-/** What one of those bars holds, flat in a panel (the sidebar's top): no surface or edge, its icons as quiet as the panel's rows until the pointer is on one. */
+/** What one of those bars holds, flat in a panel (the sidebar's foot, its sheet's head): no surface or edge, its icons as quiet as the panel's rows until the pointer is on one. */
 export const flatBar = "float-bar flex-none flex items-center gap-0.5 [--bar-icon:var(--kit-ink-2)] [&_button:hover]:[--bar-icon:var(--kit-ink)]";
 
 /** A gooey plus drawn as a bar's button is (GooeyPlus.tsx): 32px, the bar's surface with its edge and shade, the bar's ink for the glyphs. The header's Help. */
 export const barGoo =
-  "header-goo [&.header-goo]:[--size:32px] [--goo-ink:var(--bar-surface)] [--goo-glyph:var(--bar-icon)] [--goo-edge:#0000000d] [--goo-shade:#0000000d] [&.header-goo]:dark:[--goo-edge:#ffffff12] [&.header-goo]:dark:[--goo-shade:#00000047] [&.header-goo]:data-[toward=down]:[--step:38px] [&_.goo-blobs]:[filter:url(#goo-filter)_drop-shadow(0_0_1px_var(--goo-edge))_drop-shadow(0_4px_8px_var(--goo-shade))] [&_button_svg]:w-4 [&_button_svg]:h-4 [&_button:is(:hover,_:focus-visible)]:bg-(color:--bar-hover) [&&.header-goo]:[&_button:active]:bg-(color:--bar-press)";
+  "header-goo [&.header-goo]:[--size:32px] [--goo-ink:var(--kit-surface)] [--goo-glyph:var(--bar-icon)] [--goo-edge:#0000000d] [--goo-shade:#0000000d] [&.header-goo]:dark:[--goo-edge:#ffffff12] [&.header-goo]:dark:[--goo-shade:#00000047] [&.header-goo]:data-[toward=down]:[--step:38px] [&_.goo-blobs]:[filter:url(#goo-filter)_drop-shadow(0_0_1px_var(--goo-edge))_drop-shadow(0_4px_8px_var(--goo-shade))] [&_button_svg]:w-4 [&_button_svg]:h-4 [&_button:is(:hover,_:focus-visible)]:bg-(color:--bar-hover) [&&.header-goo]:[&_button:active]:bg-(color:--bar-press)";
 
 /** Alone on the page, where there is nothing to list yet, as the kit has it (packages/ui/src/kit/kit.css .alone): a quiet line in the middle, and under it the one button that makes the first. */
 export const alone = "alone grid place-content-center justify-items-center gap-3 min-h-60 p-6 text-kit-ink-2 text-center [&>p]:m-0";
@@ -114,8 +114,6 @@ export const tabGlass = [
   "before:[background-image:radial-gradient(ellipse_68px_26px_at_var(--light-x,50%)_0%,light-dark(#ffffffed,#ffffff24),transparent)] before:[box-shadow:inset_0_1px_light-dark(#ffffffad,#ffffff21),inset_0_0_0_1px_var(--tile-edge)]",
   "motion-safe:before:[transition:transform_140ms_var(--kit-ease),opacity_100ms_var(--kit-ease)] motion-safe:before:[transform:scale(0.94,0.86)] motion-safe:hover:before:transform-none motion-safe:active:before:[transform:scale(0.97,0.94)]",
 ].join(" ");
-
-export const homeTab = `${tabGlass} home-tab isolate [&.active]:bg-selected h-7 rounded-full motion-safe:[transition:background-color_150ms_var(--kit-ease)] [--icon:20px] flex-none flex items-center gap-1.5 py-0 pr-2.5 pl-1 text-foreground no-underline outline-none [-webkit-touch-callout:none] select-none focus-visible:[box-shadow:0_0_0_2px_var(--muted)] max-desk:justify-center [&_.icon-tile]:rounded-xs`;
 
 export const chatError = "chat-error [.ask-ai-reply_*+&]:mt-0 text-danger [*+&]:mt-2.5";
 

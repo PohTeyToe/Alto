@@ -12,7 +12,6 @@ import { earlierHome, restoreEarlier } from "../lib/home-sync";
 import { setHomeView, useHomeView } from "../lib/home-view";
 import { applyUpdate, usePwa } from "../lib/pwa";
 import { openSettings } from "../lib/sandbox";
-import { Button } from "./Button";
 import { NewAppMenu, useAddMenu } from "./NewApp";
 import { SearchButton } from "./SearchButton";
 import { Tooltip } from "./Tooltip";
@@ -25,24 +24,25 @@ import { HelpGoo, TipsBar } from "./Help";
 import { LEGAL } from "./LegalLinks";
 import { Icon } from "./Icon";
 import { waited } from "../lib/stale-chunks";
-import { barButton, headerBar } from "./looks";
+import { headerBar } from "./looks";
 
 
-
-/** Create beside Log in in the header while signed out, on a wide screen: as wide and as light as the outlined one. */
-const pairButton = "py-0! px-3.5! font-normal!";
 
 /**
- * Signed out, first Log in and Create (the New app dialog). Then, while Home's tips are on, their
- * lit bulb (components/Help.tsx TipsBar), and the person: the first signed-in account's face or letters, or a guest's.
- * Under it is Alto's menu (AltoMenu), whose Help lets its
- * actions out from under the account's bar (components/Help.tsx HelpGoo). With `nav`, the sidebar is open and has
- * the person (NavSidebar.tsx). Search is beside the sidebar's toggle; on a `phone` it is here, the person is in the
- * sidebar's sheet, and the header's buttons are flat, a row of icons as Agentbase's phone has.
+ * The header's end, the same at every width: while Home's tips are on, their lit bulb (components/Help.tsx TipsBar);
+ * Search; Create (the New app dialog), on Home, and on every page while signed out; and last the person: the first
+ * signed-in account's face or letters. Under it is Alto's menu (AltoMenu), whose Help lets its actions out from under
+ * the account's button (components/Help.tsx HelpGoo). A guest's is one pill with Sign in, as Pages has who is here with
+ * Share at its bar's end (apps/pages .pill.share): the face, a figure, which opens the menu, and the words, which sign
+ * in, each a button of its own in it; in a narrow window the words are their icon, as Share is in Pages' narrow bar.
  */
-export function HeaderMenus({ onHome, nav, phone }: { onHome: boolean; nav?: boolean; phone?: boolean }) {
-  // On a phone the person is in the sidebar's sheet, with Alto's menu: the header keeps Search.
-  const person = !nav && !phone;
+
+// The guest's pill (apps/pages/src/styles.css .pill.share, .faces, .share-word): 32px, and the two buttons in it 26px,
+// each with the hover ground to itself. It has no shadow in the flat header: a line around it, as Create beside it has.
+// On a phone 36px and 30, for a finger.
+const guestPill = "account-bar relative flex-none flex items-center h-8 max-desk:h-9 py-0 px-[3px] rounded-full [box-shadow:inset_0_0_0_1px_var(--border)]";
+const inPill = "flex items-center h-[26px] max-desk:h-[30px] py-0 border-none rounded-full bg-transparent text-foreground text-ui leading-ui [font-family:inherit] font-normal whitespace-nowrap outline-none [transition:background-color_80ms_ease-out] [&:is(:hover,:focus-visible,[aria-expanded='true'])]:bg-kit-hover";
+export function HeaderMenus({ onHome }: { onHome: boolean }) {
   const { accounts, cloud } = useAccounts();
   const add = useAddMenu();
   const button = useRef<HTMLButtonElement>(null);
@@ -55,47 +55,16 @@ export function HeaderMenus({ onHome, nav, phone }: { onHome: boolean; nav?: boo
   }, [onHome]);
   const first = accounts[0];
   // Signed in nowhere, the person is a guest, unless that couldn't be read just now.
+  const guest = !first && cloud.status === "signed-out";
   const who = first?.label ?? (isUnread(cloud) ? "Account" : "Guest");
   return (
     <>
-      {cloud.status === "signed-out" && (
-        // Signed out: Log in and Create, out in the header rather than in the menu, a pair as the landing page's bar has
-        // them: the same height, shape and words' size, Log in outlined and Create the one filled button. On a phone
-        // each is its icon alone, flat as the header's others are. What Alto is, is Explore, in the sidebar.
-        <>
-          {phone ? (
-            <>
-              <div className={headerBar}>
-                <button type="button" className={barButton} aria-label="Log in" onClick={() => void signIn()}>
-                  <Icon name="login-01" size={16} />
-                </button>
-              </div>
-              <NewAppMenu start={add.start} />
-            </>
-          ) : (
-            <>
-              <Button outlined className="[--button-ground:var(--bar-surface)]" onClick={() => void signIn()}>
-                Log in
-              </Button>
-              <Button className={pairButton} aria-haspopup="dialog" onClick={add.start}>
-                Create
-              </Button>
-            </>
-          )}
-        </>
-      )}
-      {phone && (
-        <div className={headerBar}>
-          <SearchButton />
-        </div>
-      )}
       {onHome && <TipsBar />}
-      {/* The account menu's Help (components/Help.tsx HelpGoo): a bar's size, surface and ink, so its actions are of
-         the header's bars, as far apart as they are (6px). The blobs' shadow is the bars' (--kit-shadow-pill), cast
-         after the goo runs them together. It has no plus: it lies under the account's bar, at the end its face is at,
-         until the menu's Help lets the actions out from under it. */}
-      {person && (
-        <div className={`${headerBar} account-bar relative`}>
+      <div className={headerBar}>
+        <SearchButton />
+      </div>
+      {(onHome || cloud.status === "signed-out") && <NewAppMenu start={add.start} />}
+      <div className={guest ? guestPill : `${headerBar} account-bar relative`}>
           {onHome && (
             <HelpGoo
               open={help}
@@ -109,24 +78,37 @@ export function HeaderMenus({ onHome, nav, phone }: { onHome: boolean; nav?: boo
           <Tooltip
             side="bottom"
             trigger={
-              // The person's button: their face or letters in the ink. Their name is its tip, and in the menu.
+              // The person's button: their face or letters in the ink, or a guest's figure. Their name is its tip, and in the menu.
               <button
                 ref={button}
-                className="header-avatar flex items-center justify-center w-7 h-7 p-0 border-none rounded-full bg-transparent [transition:background-color_80ms_ease-out] [&_.avatar]:w-6 [&_.avatar]:h-6 [&_.avatar]:border-none [&_.avatar]:bg-foreground [&_.avatar]:text-background [&_.avatar]:text-[length:10px] [&&.header-avatar]:[&:is(:hover,_[aria-expanded='true'])]:bg-(color:--bar-hover) focus-visible:outline-none focus-visible:[box-shadow:0_0_0_2px_var(--muted)]"
+                className={guest ? `header-avatar ${inPill} pr-1 pl-0.5` : "header-avatar flex items-center justify-center w-7 h-7 p-0 border-none rounded-full bg-transparent [transition:background-color_80ms_ease-out] [&_.avatar]:w-6 [&_.avatar]:h-6 [&_.avatar]:border-none [&_.avatar]:bg-foreground [&_.avatar]:text-background [&_.avatar]:text-[length:10px] [&&.header-avatar]:[&:is(:hover,_[aria-expanded='true'])]:bg-(color:--bar-hover) focus-visible:outline-none focus-visible:[box-shadow:0_0_0_2px_var(--muted)]"}
                 aria-label={first ? `${PRODUCT_NAME} menu: ${first.label}` : `${PRODUCT_NAME} menu: ${isUnread(cloud) ? "can't check your sign-in" : "not signed in"}`}
                 aria-haspopup="menu"
                 aria-expanded={open}
                 onClick={() => setOpen((o) => !o)}
               >
-                <Avatar label={who} image={first?.image} text={who.slice(0, 2)} />
+                {guest ? (
+                  <span className="grid place-items-center size-[22px] rounded-full bg-foreground text-background">
+                    <Icon name="user" size={14} />
+                  </span>
+                ) : (
+                  <Avatar label={who} image={first?.image} text={who.slice(0, 2)} />
+                )}
               </button>
             }
           >
             {first?.label ?? "Account"}
           </Tooltip>
-        </div>
-      )}
-      {person && open && <AltoMenu anchor={button.current} sideOffset={10} onHome={onHome} onClose={() => setOpen(false)} onHelp={() => setHelp(true)} />}
+          {guest && (
+            <button type="button" className={`${inPill} pr-2.5 pl-[7px] max-[359px]:px-[7px]`} aria-label="Sign in" onClick={() => void signIn()}>
+              <span className="max-[359px]:hidden">Sign in</span>
+              <span className="min-[360px]:hidden">
+                <Icon name="login-01" size={16} />
+              </span>
+            </button>
+          )}
+      </div>
+      {open && <AltoMenu anchor={button.current} sideOffset={10} onHome={onHome} onClose={() => setOpen(false)} onHelp={() => setHelp(true)} />}
     </>
   );
 }
