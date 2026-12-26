@@ -42,7 +42,7 @@ const failed = (e: unknown) => say(e instanceof Error ? e.message : String(e), t
  * is here has a tick, which opens it. Undefined for a guest, whose + goes to Home or to sign-in as on the landing page.
  * The page's own list is everyone's. What only the team sees is among it for whoever may read it, marked (lib/store-lists.ts).
  */
-function useStore(): InShell["store"] {
+export function useStore(): InShell["store"] {
   const signedIn = useAccount().status === "signed-in";
   const { launch } = useOpenApp(failed);
   const [catalog, setCatalog] = useState<CatalogApp[]>();

@@ -46,6 +46,7 @@ import { Said } from "./components/Said";
 import { useShortcut } from "./lib/use-shortcut";
 import { HOME_TAB_ID, NEW_TAB_ID, PAGE_TABS, STORE_ID, STORE_PATH, isBuiltinId, isDraftId, isPagePane, pageTabAt } from "./lib/tab-ids";
 import { useBrought } from "./lib/brought";
+import { isExploreApp } from "./lib/public-apps";
 import { storeRole } from "./lib/store-role";
 import { AppHost, activeAppId, markOpened } from "./pages/AppView";
 import { PRODUCT_NAME } from "./name";
@@ -58,6 +59,7 @@ const appTabName = "app-tab-name overflow-hidden text-ellipsis whitespace-nowrap
 
 const TabTools = lazy(() => import("./components/TabTools").then((m) => ({ default: m.TabTools })));
 const DraftBeside = lazy(() => import("./pages/DraftBeside").then((m) => ({ default: m.DraftBeside })));
+const StoreInfo = lazy(() => import("./components/StoreInfo").then((m) => ({ default: m.StoreInfo })));
 const FilePicker = lazy(() => import("./components/FilePicker").then((m) => ({ default: m.FilePicker })));
 const ShareSheet = lazy(() => import("./components/ShareSheet").then((m) => ({ default: m.ShareSheet })));
 const PermissionPrompts = lazy(() => import("./components/PermissionPrompts").then((m) => ({ default: m.PermissionPrompts })));
@@ -491,6 +493,14 @@ export function Layout() {
         >
           {onHome && <HomeBar panels={homePanels} bar={!allTabs} />}
         </div>
+        {/* Explore, the app: its panel is the shell's, in the same place. */}
+        {active && isExploreApp(activeDid) && (
+          <BesidePageContext value={besidePage}>
+            <LazyPart>
+              <StoreInfo key={active} tab={active} />
+            </LazyPart>
+          </BesidePageContext>
+        )}
         <NavPanel nav={nav} onHome={onHome} onNew={newTab} onPage={goPage} />
         <ChatPanel sidebar={sidebar} appUnder={appUnder} tab={active ?? draftAt(location.pathname) ?? pageTab ?? (onHome ? HOME_TAB_ID : undefined)} />
       {/* The assistant in the bottom right corner of the shell's own pages, a new tab's and a start page among them, Alto's face or the app's icon, which opens the app in its small panel over it (Sidebar.tsx). Not over an open app, nor while the panel is docked. */}
