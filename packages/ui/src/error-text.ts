@@ -11,8 +11,9 @@ export const refusedAs = (e: unknown): string | undefined => {
 };
 
 /**
- * Whether a command that failed was carried out: "no", as it never left the page, or "maybe", as nobody said, or it broke
- * off on the way. Undefined for a refusal, and for an error that isn't a command's.
+ * Whether a command that failed was carried out: "no", as it hasn't left the page, or "maybe", as nobody said, or it
+ * broke off on the way. A "no" isn't final: Statewire (0.38.1) keeps such a command, and sends it once it is connected
+ * again. Undefined for a refusal, and for an error that isn't a command's.
  */
 export function carriedOut(e: unknown): "no" | "maybe" | undefined {
   const failure = failureOf(e);
@@ -22,7 +23,7 @@ export function carriedOut(e: unknown): "no" | "maybe" | undefined {
 
 export function errorText(e: unknown): string {
   const did = carriedOut(e);
-  if (did === "no") return "This didn't go through, as the connection ended. Try again once it is back.";
+  if (did === "no") return "This hasn't gone through, as the connection ended. Once it is back, look before you try again.";
   if (did === "maybe") return "It isn't clear whether this went through. Look before you try again.";
   // Statewire's own refusals: a command the backend doesn't have (it comes with no words), or takes otherwise.
   const failure = failureOf(e);

@@ -255,7 +255,9 @@ function Chats({ state, loading, commands, connection, canEdit, worker }: { stat
 
   /** Counts what couldn't be sent and went back to its box, which starts again with it. */
   const [unsent, setUnsent] = useState(0);
-  async function ask(text: string, files: Attached[]): Promise<boolean> {
+  /** Sends a message, with what is `quoted` in it. One that can't be sent is back in its box, but for the quote, and this says false. */
+  async function ask(text: string, own: Attached[] = [], quoted: Attached[] = []): Promise<boolean> {
+    const files = [...own, ...quoted];
     // One the account may have already goes to the same place under the same name, so it is there once.
     const from = fresh ? "new" : open!;
     const sent = { text, files: files.map(fileKey) };
@@ -263,13 +265,15 @@ function Chats({ state, loading, commands, connection, canEdit, worker }: { stat
     const again = unsure && unsure.text === text && String(unsure.files) === String(sent.files) ? unsure : undefined;
     const chat = fresh ? (again?.chat ?? newId()) : open!;
     const message: Message = { id: again?.id ?? newId(), from: "person", text, ...(files.length && { files }) };
+    const back = () => (putBack(from, text, own), setUnsent((n) => n + 1));
     // What was said before, as far as this page knows: read again if it couldn't be, or changed since.
     let before = fresh ? { messages: [], rev: 0 } : held[chat]!;
     const known = head?.rev ?? 0;
     try {
       if (before.failed || before.rev < known) before = await read(chat, known);
     } catch (e) {
-      setToasts([{ id: Date.now(), text: `Not sent: what was said before can't be read now. ${errorText(e)}`, problem: true }]);
+      setToasts([{ id: Date.now(), text: `Not sent: what was said before can't be read now. ${errorText(e)}`, problem: true, unsent: true }]);
+      back();
       return false;
     }
     let messages = [...before.messages, message];
@@ -286,9 +290,10 @@ function Chats({ state, loading, commands, connection, canEdit, worker }: { stat
         putBack("new", kept(`text:${chat}`) ?? "", attached.get(chat) ?? []);
         go(undefined);
       }
+      back();
       const did = again && carriedOut(e) === "no" ? "maybe" : carriedOut(e);
-      if (did === "maybe") keep(`unsure:${from}`, { chat, id: message.id, ...sent } satisfies Unsure);
-      const why = did === "no" ? "Not sent: Chat isn't connected to your account. Your message is back in the box, to send once it is." : did ? "Your account didn't say whether it has this message, so it is back in the box. Send it again as it is: it is kept only once." : errorText(e);
+      if (did) keep(`unsure:${from}`, { chat, id: message.id, ...sent } satisfies Unsure);
+      const why = did === "no" ? "Not sent yet: Chat isn't connected to your account. Your message is back in the box, to send once it is." : did ? "Your account didn't say whether it has this message, so it is back in the box. Send it again as it is: it is kept only once." : errorText(e);
       setToasts([{ id: Date.now(), text: why, problem: true, unsent: true }]);
       return false;
     }
@@ -542,7 +547,7 @@ function Chats({ state, loading, commands, connection, canEdit, worker }: { stat
               />
             </>
           ) : fresh ? (
-            <Hello canEdit={canEdit} onPick={(text) => void ask(text, [])}>
+            <Hello canEdit={canEdit} onPick={(text) => void ask(text)}>
               {linked && !old?.moving ? (
                 <Notice icon={Clock01Icon} title="This link is for a conversation from Alto's earlier chat">
                   <p>It is only in this browser. You can read it here, and move it to your account.</p>
@@ -575,7 +580,7 @@ function Chats({ state, loading, commands, connection, canEdit, worker }: { stat
             />
           )}
           {cant && <Waiting connection={connection} worker={worker} what="chat" />}
-          {canEdit && !reading && <Composer key={`${unsent} ${fresh ? "to-new" : `to-${open}`}`} chat={fresh ? "new" : open!} empty={fresh} running={running} waiting={!fresh && (!shown || (!head && shown.rev === 0))} model={model} onModel={pick} onSend={ask} onUnsent={() => setUnsent((n) => n + 1)} onStop={() => running?.stop()} quote={selection !== left ? selection : null} onQuoted={(gone) => setLeft(gone ? selection : null)} about={fresh && front?.draft ? front.app.name : undefined} onProblem={problem} mayRestart={() => !Object.keys(now.current.runs).length} />}
+          {canEdit && !reading && <Composer key={`${unsent} ${fresh ? "to-new" : `to-${open}`}`} chat={fresh ? "new" : open!} empty={fresh} running={running} waiting={!fresh && (!shown || (!head && shown.rev === 0))} model={model} onModel={pick} onSend={ask} onStop={() => running?.stop()} quote={selection !== left ? selection : null} onQuoted={(gone) => setLeft(gone ? selection : null)} about={fresh && front?.draft ? front.app.name : undefined} onProblem={problem} mayRestart={() => !Object.keys(now.current.runs).length} />}
         </section>
       </Panels>
       <Confirm open={!!deleting} onOpenChange={(on) => !on && setDeleting(undefined)} title="Delete this conversation?" action="Delete" onAction={() => remove(deleting!)}>
@@ -1041,13 +1046,13 @@ function putBack(chat: string, text: string, files: Attached[]) {
 function takeOut(chat: string, { text, files }: Unsure): boolean {
   const now = kept<string>(`text:${chat}`) ?? "";
   const has = attached.get(chat) ?? [];
-  if (!(text ? now === text || now.startsWith(`${text}\n\n`) : files.length && files.every((f) => has.some((h) => fileKey(h) === f)))) return false;
+  if (!(text ? now === text || now.startsWith(`${text}\n\n`) : files.some((f) => has.some((h) => fileKey(h) === f)))) return false;
   keep(`text:${chat}`, now.slice(text.length).replace(/^\n\n/, "") || undefined);
   attached.set(chat, has.filter((h) => !files.includes(fileKey(h))));
   return true;
 }
 
-function Composer({ chat, empty, running, waiting, model, onModel, onSend, onUnsent, onStop, onProblem, mayRestart, quote, onQuoted, about }: {
+function Composer({ chat, empty, running, waiting, model, onModel, onSend, onStop, onProblem, mayRestart, quote, onQuoted, about }: {
   chat: string;
   empty: boolean;
   running?: Run;
@@ -1055,9 +1060,8 @@ function Composer({ chat, empty, running, waiting, model, onModel, onSend, onUns
   waiting: boolean;
   model: string;
   onModel: (id: string) => void;
-  onSend: (text: string, files: Attached[]) => Promise<boolean>;
-  /** A message couldn't be sent, and is kept for this box again. */
-  onUnsent: () => void;
+  /** False where it couldn't be sent, and is back in its box: which may not be this one, as a first message opens its conversation. */
+  onSend: (text: string, files: Attached[], quoted: Attached[]) => Promise<boolean>;
   onStop: () => void;
   onProblem: (e: unknown) => void;
   /** Whether the page may start again now: no answer is being written. */
@@ -1121,16 +1125,10 @@ function Composer({ chat, empty, running, waiting, model, onModel, onSend, onUns
     listening?.stop();
     setSending(true);
     const quoted: Attached[] = quote ? [{ name: quote.label, type: "text", data: `Selected in ${quote.app.name}${quote.lines ? `, lines ${quote.lines.join(" to ")}` : ""}: ${quote.text ?? quote.label}` }] : [];
-    const sent = { text: text.trim(), files: [...files, ...quoted] };
     type("");
     change([]);
     onQuoted(true);
-    if (!(await onSend(sent.text, sent.files))) {
-      // Not into this one: it may be gone, as a first message opens its conversation.
-      putBack(chat, sent.text, files);
-      onQuoted(false);
-      onUnsent();
-    }
+    if (!(await onSend(text.trim(), files, quoted))) onQuoted(false);
     setSending(false);
   }
   const onKey = (e: KeyboardEvent) => {
