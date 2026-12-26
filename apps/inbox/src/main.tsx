@@ -21,9 +21,10 @@ import { Confirm, Icon, IconButton, Item, Line, Menu, Notice, ShimmerText, Sideb
 import { Orb } from "alto-ui/kit/orb";
 import { Panels, usePanels } from "alto-ui/kit/panels";
 import { useCanWrite } from "alto-ui/live";
+import { useOnce } from "alto-ui/once";
 import { useEffect, useRef, useState, type FormEvent, type KeyboardEvent } from "react";
 import { createRoot } from "react-dom/client";
-import { useStatewire, type Statewire } from "statewire";
+import { useStatewire, type Statewire, type StatewireClient } from "statewire";
 import { MAX_CHARS, titleFrom, type Message, type State, type Thread, type ThreadSession } from "../backend/src/inbox";
 import type { Commands } from "../backend/src/host";
 
@@ -93,10 +94,10 @@ function optimistic(draft: State, command: Statewire.Command<Commands>) {
 
 function LiveInbox({ worker }: { worker: LiveWorker }) {
   const [transport] = useState(() => cloudTransport<State, Commands>(worker));
-  const { state, commands, connection } = useStatewire<State | undefined, Commands>({ transport, optimistic });
+  const { state, commands, connection, outbox } = useStatewire<State | undefined, Commands>({ transport, optimistic });
   const canEdit = useCanWrite(worker);
   if (!state) return <Waiting connection={connection} worker={worker} what="threads" />;
-  return <Inbox state={state} send={commands} canEdit={canEdit} connection={connection} />;
+  return <Inbox state={state} send={commands} outbox={outbox} canEdit={canEdit} connection={connection} />;
 }
 
 /** "Today", "Yesterday", or the day: how the sidebar groups threads. */
@@ -116,7 +117,7 @@ const sessionWords = (s: ThreadSession) => (s.provider && s.host ? `${s.provider
  * first message of a thread without a session starts one (alto.agents.start), and deleting a thread ends the session
  * it started.
  */
-function Inbox({ state, send, canEdit, connection }: { state: State; send: Send; canEdit: boolean; connection: Connection }) {
+function Inbox({ state, send, outbox, canEdit, connection }: { state: State; send: Send; outbox: StatewireClient.Outbox; canEdit: boolean; connection: Connection }) {
   const [toasts, setToasts] = useState<Toast[]>([]);
   const [picked, setPicked] = useState<string>();
   const [deleting, setDeleting] = useState<Thread>();
@@ -171,19 +172,29 @@ function Inbox({ state, send, canEdit, connection }: { state: State; send: Send;
     return () => removeEventListener("keydown", onKey);
   });
 
+  const once = useOnce(outbox);
+  /** By thread, the session started for it whose bind the file hasn't answered. */
+  const begun = useRef(new Map<string, string>()).current;
   /**
    * Sends the person's words in `t`: a thread without a session starts one first (Alto's sheet; cancelled, nothing is
    * sent and the words stay typed), and is bound to it before the words go, so its agent hears them.
    */
   async function say(t: Thread, text: string): Promise<boolean> {
+    setToasts([]);
     try {
-      if (!t.session) {
-        const started = await alto.agents.start({ name: t.title || titleFrom(text), brief: BRIEF });
-        if (!started) return false;
-        await send.bind(t.id, { id: started.id, name: started.name, host: started.host, provider: started.provider });
-      }
-      await send.say(t.id, crypto.randomUUID(), text);
-      return true;
+      return await once(t.id, async (id) => {
+        if (!t.session) {
+          // One started before, and not known to be bound, is taken while it is there: trying again starts no second one.
+          const was = begun.get(t.id);
+          const started = (was ? (await alto.agents.list()).find((s) => s.id === was) : undefined) ?? (await alto.agents.start({ name: t.title || titleFrom(text), brief: BRIEF }));
+          if (!started) return false;
+          begun.set(t.id, started.id);
+          await send.bind(t.id, { id: started.id, name: started.name, host: started.host, provider: started.provider });
+          begun.delete(t.id);
+        }
+        await send.say(t.id, id, text);
+        return true;
+      });
     } catch (e) {
       problem(e);
       return false;

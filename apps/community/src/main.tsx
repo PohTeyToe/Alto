@@ -15,9 +15,10 @@ import { ago } from "alto-ui/ago";
 import { errorText } from "alto-ui/error-text";
 import { Panels, usePanels } from "alto-ui/kit/panels";
 import { useCanWrite } from "alto-ui/live";
+import { useOnce } from "alto-ui/once";
 import { useEffect, useLayoutEffect, useRef, useState, type DragEvent } from "react";
 import { createRoot } from "react-dom/client";
-import { StatewireSendError, useStatewire, type Statewire } from "statewire";
+import { StatewireSendError, useStatewire, type Statewire, type StatewireClient } from "statewire";
 import { channelName, LIMITS, quoted, SLOW, suggestedTitle, type Agent, type Category, type Channel, type Member, type Message, type Removed, type State, type Thread, type Unread } from "../backend/src/community";
 import type { Commands } from "../backend/src/host";
 import { downloadCopy, importCopy } from "./copy";
@@ -93,7 +94,7 @@ function optimistic(draft: State, command: Statewire.Command<Commands>) {
 
 function LiveCommunity({ worker }: { worker: LiveWorker }) {
   const [transport] = useState(() => cloudTransport<State, Commands>(worker));
-  const { state, commands, connection, documents } = useStatewire<State | undefined, Commands>({ transport, optimistic });
+  const { state, commands, connection, documents, outbox } = useStatewire<State | undefined, Commands>({ transport, optimistic });
   const canEdit = useCanWrite(worker);
   const [me, setMe] = useState<string>();
   const live = connection.status === "connected";
@@ -116,7 +117,7 @@ function LiveCommunity({ worker }: { worker: LiveWorker }) {
   }, [connection.degraded, worker]);
   if (gone) return <Alone>You were removed from this community.</Alone>;
   if (!state) return <Waiting connection={connection} worker={worker} what="community" />;
-  return <CommunityPage worker={worker} state={state} send={commands as unknown as Send} documents={documents} me={me} canEdit={canEdit} connection={connection} live={live} />;
+  return <CommunityPage worker={worker} state={state} send={commands as unknown as Send} outbox={outbox} documents={documents} me={me} canEdit={canEdit} connection={connection} live={live} />;
 }
 
 /** What the person is here: by Alto's role, and the community's admin list for an editor. */
@@ -137,7 +138,7 @@ const lastShown = () => {
 type Editing = { what: "channel"; channel?: Channel; category: string | null } | { what: "category"; category?: Category } | { what: "community" } | { what: "post"; channel: Channel } | { what: "thread"; thread: Thread } | { what: "threadNew"; root: Message } | { what: "agent"; agent?: Agent; channel?: string };
 type Deleting = { channel: Channel } | { category: Category } | { message: Message } | { post: Thread } | { member: Member } | { agent: Agent };
 
-function CommunityPage({ worker, state, send, documents, me, canEdit, connection, live }: { worker: LiveWorker; state: State; send: Send; documents?: Documents; me?: string; canEdit: boolean; connection: Connection; live: boolean }) {
+function CommunityPage({ worker, state, send, outbox, documents, me, canEdit, connection, live }: { worker: LiveWorker; state: State; send: Send; outbox: StatewireClient.Outbox; documents?: Documents; me?: string; canEdit: boolean; connection: Connection; live: boolean }) {
   const [toasts, setToasts] = useState<Toast[]>([]);
   const [picked, setPicked] = useState(lastShown);
   const [editing, setEditing] = useState<Editing>();
@@ -199,6 +200,8 @@ function CommunityPage({ worker, state, send, documents, me, canEdit, connection
     if (channel && live) void send.view(channel.id, thread?.id).catch(problem);
   }, [channel?.id, thread?.id, live]);
 
+  /** What a dialog adds, by the dialog: once however often it is tried, and never later, when the dialog may be gone. */
+  const once = useOnce(outbox);
   function post(p: Pending) {
     setPending((all) => [...all.filter((x) => x.id !== p.id), { ...p, failed: false }]);
     // The file has it. Still waiting a moment later, it was deleted before this page saw it.
@@ -465,20 +468,16 @@ function CommunityPage({ worker, state, send, documents, me, canEdit, connection
           </div>
         )}
       </Panels>
-      {editing?.what === "channel" && <ChannelDialog editing={editing} categories={categories} onClose={() => setEditing(undefined)} onDone={(id) => openChannel(id)} send={send} problem={problem} />}
+      {editing?.what === "channel" && <ChannelDialog editing={editing} categories={categories} onClose={() => setEditing(undefined)} onDone={(id) => openChannel(id)} send={send} once={once} problem={problem} />}
       {editing?.what === "agent" && <AgentDialog agent={editing.agent} channel={editing.channel} channels={ordered} send={send} sessions={sessions} problem={problem} onClose={() => setEditing(undefined)} />}
-      {editing?.what === "category" && <CategoryDialog category={editing.category} onClose={() => setEditing(undefined)} send={send} problem={problem} />}
+      {editing?.what === "category" && <CategoryDialog category={editing.category} onClose={() => setEditing(undefined)} send={send} once={once} problem={problem} />}
       {editing?.what === "community" && <CommunityDialog name={state.community.name} about={state.community.about} removed={state.removed ?? {}} onBack={(id) => void run(send.unkick(id))} onClose={() => setEditing(undefined)} send={send} problem={problem} />}
       {editing?.what === "post" && (
         <PostDialog
           channel={state.channels.find((c) => c.id === editing.channel.id) ?? editing.channel}
           mentionable={mentionable}
           onClose={() => setEditing(undefined)}
-          onPost={async (id, title, tags, text) => {
-            const ok = await run(send.postNew(id, editing.channel.id, title, tags, text));
-            if (ok) openThread(id);
-            return ok;
-          }}
+          onPost={(dialog, title, tags, text) => tried(once(dialog, (id) => send.postNew(id, editing.channel.id, title, tags, text)).then(({ id }) => openThread(id)), problem)}
         />
       )}
       {editing?.what === "threadNew" && (
@@ -1020,7 +1019,7 @@ function MemberList({ members, agents, sessions, channels, nameOf, onEditAgent, 
   );
 }
 
-function ChannelDialog({ editing, categories, send, problem, onClose, onDone }: { editing: Extract<Editing, { what: "channel" }>; categories: Category[]; send: Send; problem: (e: unknown) => void; onClose: () => void; onDone: (id: string) => void }) {
+function ChannelDialog({ editing, categories, send, once, problem, onClose, onDone }: { editing: Extract<Editing, { what: "channel" }>; categories: Category[]; send: Send; once: ReturnType<typeof useOnce>; problem: (e: unknown) => void; onClose: () => void; onDone: (id: string) => void }) {
   const c = editing.channel;
   const [name, setName] = useState(c?.name ?? "");
   const [topic, setTopic] = useState(c?.topic ?? "");
@@ -1029,7 +1028,8 @@ function ChannelDialog({ editing, categories, send, problem, onClose, onDone }: 
   const [category, setCategory] = useState<string>(editing.category ?? "");
   const [forum, setForum] = useState(c?.forum ?? false);
   const [tags, setTags] = useState(c?.tags.join(", ") ?? "");
-  const id = useRef(crypto.randomUUID()).current;
+  const dialog = useRef(crypto.randomUUID()).current;
+  const made = useRef<string>(undefined);
   const kept = channelName(name);
   const more = () => ({ topic, adminsOnly, slow: Number(slow), ...(forum ? { tags: tags.split(",") } : {}) });
   async function submit(): Promise<boolean> {
@@ -1039,10 +1039,10 @@ function ChannelDialog({ editing, categories, send, problem, onClose, onDone }: 
         if ((c.category ?? "") !== category) await send.channelMove(c.id, category || null, Number.MAX_SAFE_INTEGER);
         return true;
       }
-      // The same id when it is sent again, should the second part have failed: no second channel.
-      await send.channelNew(id, name, category || null, forum);
-      if (topic.trim() || adminsOnly || slow !== "0" || tags.trim()) await send.channelEdit(id, more());
-      onDone(id);
+      // Made already where the second part failed before: no second channel.
+      made.current ??= (await once(dialog, (id) => send.channelNew(id, name, category || null, forum))).id;
+      if (topic.trim() || adminsOnly || slow !== "0" || tags.trim()) await send.channelEdit(made.current, more());
+      onDone(made.current);
       return true;
     } catch (e) {
       problem(e);
@@ -1089,9 +1089,10 @@ function ChannelDialog({ editing, categories, send, problem, onClose, onDone }: 
   );
 }
 
-function CategoryDialog({ category, send, problem, onClose }: { category?: Category; send: Send; problem: (e: unknown) => void; onClose: () => void }) {
+function CategoryDialog({ category, send, once, problem, onClose }: { category?: Category; send: Send; once: ReturnType<typeof useOnce>; problem: (e: unknown) => void; onClose: () => void }) {
   const [name, setName] = useState(category?.name ?? "");
-  const submit = () => tried(category ? send.categoryRename(category.id, name) : send.categoryNew(crypto.randomUUID(), name), problem);
+  const dialog = useRef(crypto.randomUUID()).current;
+  const submit = () => tried(category ? send.categoryRename(category.id, name) : once(dialog, (id) => send.categoryNew(id, name)), problem);
   return (
     <FormDialog title={category ? `Rename ${category.name}` : "New category"} about={category ? undefined : "Categories group channels in the sidebar."} action={category ? "Save" : "Create"} ready={!!name.trim()} onClose={onClose} onSubmit={submit}>
       <label className="panel-named">

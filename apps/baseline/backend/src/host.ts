@@ -17,13 +17,15 @@
 import { resource } from "@assistant-ui/tap";
 import { canWrite, statewireFile, type FileEvents, type Sql as FileSql } from "@alto-os/sdk/statewire";
 import { StatewireReject, useStatewireCommands, useStatewireState } from "statewire/host";
+import type { Once } from "alto-ui/once-host";
 import { useEffect } from "react";
 import { tool, useMcpEvent, useMcpServer } from "statewire/mcp";
 
 type Note = { id: number; text: string; at: number };
 export type State = { notes: Note[] };
 export type Commands = {
-  add(text: string): { id: number };
+  /** `once`: the page's id for this note, the same when it is sent again (alto-ui/once). */
+  add(text: string, once?: string): { id: number };
   remove(id: number): { removed: number };
 };
 
@@ -60,6 +62,7 @@ export class Store {
 /** The file as the host reads and writes it. Baseline (index.ts) gives it. */
 interface BaselineFile {
   notes: Store;
+  once: Once;
   /** The file's events (@alto-os/sdk/statewire's fileEvents): every change raises its own through it. */
   events: FileEvents;
 }
@@ -77,15 +80,20 @@ const BaselineHost = resource((file: BaselineFile) => {
   useEffect(() => file.events.attach({ added: emit }), [file, emit]);
 
   const commands = useStatewireCommands({
-    add(text: string) {
+    add(text: string, once?: string) {
       if (!canWrite(this)) throw new StatewireReject("Only the file's owner and editors add notes.", { code: "forbidden" });
       if (typeof text !== "string" || !text.trim()) throw new StatewireReject("Send some text.", { code: "empty" });
       if ([...text].length > MAX_CHARS) throw new StatewireReject(`A note is at most ${MAX_CHARS} characters.`, { code: "too-long" });
-      if (state.notes.length >= MAX_NOTES) throw new StatewireReject(`A file keeps at most ${MAX_NOTES} notes. Remove some first.`, { code: "full" });
-      const note = file.notes.add(text.trim());
-      state.notes.push(note);
-      file.events.emit("added", note, this.caller);
-      return { id: note.id };
+      const make = () => {
+        if (state.notes.length >= MAX_NOTES) throw new StatewireReject(`A file keeps at most ${MAX_NOTES} notes. Remove some first.`, { code: "full" });
+        const note = file.notes.add(text.trim());
+        state.notes.push(note);
+        file.events.emit("added", note, this.caller);
+        return { id: note.id };
+      };
+      return file.once.do(once, text.trim(), make, () => {
+        throw new StatewireReject("Your note was added after all, as you wrote it first. Add this one again to have both.", { code: "already" });
+      });
     },
     remove(id: number) {
       if (!canWrite(this)) throw new StatewireReject("Only the file's owner and editors remove notes.", { code: "forbidden" });

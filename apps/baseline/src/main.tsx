@@ -10,6 +10,7 @@ import { AppName } from "alto-ui/app-name";
 import { errorText } from "alto-ui/error-text";
 import { Confirm, Icon, IconButton, Skeleton, SkeletonReveal, Toasts, Waiting, type Toast } from "alto-ui/kit";
 import { useCanWrite } from "alto-ui/live";
+import { useOnce } from "alto-ui/once";
 import { useRef, useState, type FormEvent } from "react";
 import { createRoot } from "react-dom/client";
 import { useStatewire } from "statewire";
@@ -20,13 +21,15 @@ type Note = State["notes"][number];
 
 function Notes({ worker }: { worker: LiveWorker }) {
   const [transport] = useState(() => cloudTransport<State, Commands>(worker));
-  const { state, commands, connection } = useStatewire<State | undefined, Commands>({ transport });
+  const { state, commands, connection, outbox } = useStatewire<State | undefined, Commands>({ transport });
+  const once = useOnce(outbox);
   const canEdit = useCanWrite(worker);
   const [text, setText] = useState("");
   const [toasts, setToasts] = useState<Toast[]>([]);
   const [removing, setRemoving] = useState<Note>();
 
   async function run(work: () => Promise<unknown>) {
+    setToasts([]);
     try {
       await work();
     } catch (e) {
@@ -45,7 +48,7 @@ function Notes({ worker }: { worker: LiveWorker }) {
     adding.current = true;
     setSending(true);
     // Once added, the box empties, unless something new was typed in it meanwhile.
-    void run(() => commands.add(sent).then(() => setText((now) => (now === sent ? "" : now)))).finally(() => {
+    void run(() => once("add", (id) => commands.add(sent, id)).then(() => setText((now) => (now === sent ? "" : now)))).finally(() => {
       adding.current = false;
       setSending(false);
     });

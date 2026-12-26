@@ -55,6 +55,8 @@
     "./markdown": "./src/markdown.tsx",
     "./marquee": "./src/marquee.ts",
     "./merge-lines": "./src/merge-lines.ts",
+    "./once": "./src/once.ts",
+    "./once-host": "./src/once-host.ts",
     "./rebase": "./src/rebase.ts",
     "./retry": "./src/retry.ts",
     "./radix.css": "./src/radix.css",

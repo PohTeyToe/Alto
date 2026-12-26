@@ -11,6 +11,7 @@
 //     GET /runs/<id>/images/<name>, a picture a craft run's check took.
 import { DurableObject } from "cloudflare:workers";
 import { fileEvents } from "@alto-os/sdk/statewire";
+import { Once } from "alto-ui/once-host";
 import { bakeoffHost, type Blobs } from "./host";
 import { imageKey, imageType } from "./craft";
 import { Store, appKey } from "./store";
@@ -19,11 +20,12 @@ type Env = { alto?: { blobs?: Blobs & { get(key: string): Promise<{ size: number
 
 export class Bakeoff extends DurableObject<Env> {
   #runs = new Store((query, ...bindings) => this.ctx.storage.sql.exec(query, ...bindings).toArray());
+  #once = new Once((query, ...bindings) => this.ctx.storage.sql.exec(query, ...bindings).toArray());
   #events = fileEvents(this.ctx.storage.sql);
   #host: ((request: Request) => Promise<Response>) | undefined;
 
   #serve(request: Request): Promise<Response> {
-    this.#host ??= bakeoffHost({ runs: this.#runs, events: this.#events, blobs: () => this.env.alto?.blobs }, this.env, this.ctx.storage.sql);
+    this.#host ??= bakeoffHost({ runs: this.#runs, once: this.#once, events: this.#events, blobs: () => this.env.alto?.blobs }, this.env, this.ctx.storage.sql);
     return this.#host(request);
   }
 

@@ -64,6 +64,7 @@
 import { resource } from "@assistant-ui/tap";
 import { canWrite, statewireFile, type AltoClaims, type FileEvents, type Sql as FileSql } from "@alto-os/sdk/statewire";
 import { StatewireReject, getStateHost, useStatewireCommands, useStatewireState, type StatewireHost } from "statewire/host";
+import type { Once } from "alto-ui/once-host";
 import { useEffect, useState } from "react";
 import { tool, useMcpEvent, useMcpServer } from "statewire/mcp";
 import { CRAFT_LIMITS, IMAGE_NAME, MODES, OFFERED, PLACES, STEPS, imageKey, imageType, isPlace, merge, refusal, type Answer, type Check, type Craft, type Mode, type Place, type Report } from "./craft";
@@ -72,12 +73,13 @@ import { AGENTS, EFFORTS, KINDS, KINDS_OF_RUN, LIMITS, MODELS, PARTS, TESTS, TES
 /** runs: newest first. agents: what the runners heard from lately run (the page offers only those). */
 export type State = { runs: Run[]; agents: Agent[] };
 export type Commands = {
-  start(prompt: string | undefined, agent?: Agent, model?: string, effort?: string, base?: RunBase, test?: Test): { id: number };
+  /** `once`, here and in craft: the page's id for this run, the same when it is sent again (alto-ui/once). */
+  start(prompt: string | undefined, agent?: Agent, model?: string, effort?: string, base?: RunBase, test?: Test, once?: string): { id: number };
   open(id: number): Record<string, never>;
   play(id: number): { id: number };
   cancel(id: number): Run;
   remove(id: number): Record<string, never>;
-  craft(request: string, target?: string, mode?: Mode, on?: Place): { id: number };
+  craft(request: string, target?: string, mode?: Mode, on?: Place, once?: string): { id: number };
   answer(id: number, card: string, answer: Answer): Record<string, never>;
   claim(runner: string, agents: Agent[], kinds?: Kind[], on?: Place, ticket?: string): { run: Run | null };
   progress(id: number, report: Report): { answers: (Answer & { id: string })[]; stop?: true };
@@ -110,6 +112,7 @@ export interface Blobs {
 /** The file as the host reads and writes it. Bakeoff (index.ts) gives it. */
 interface BakeoffFile {
   runs: Store;
+  once: Once;
   events: FileEvents;
   /** Where convert runs' bundles go; undefined on a host without blob storage. */
   blobs(): Blobs | undefined;
@@ -207,6 +210,16 @@ const BakeoffHost = resource((file: BakeoffFile) => {
     const i = state.runs.findIndex((r) => r.id === run.id);
     if (i >= 0) state.runs.splice(i, 1, run);
     else state.runs.unshift(run);
+  };
+  /** Queues the run `add` makes: once for an id the page sends again (`asked`: what it asked for), as each run costs money. */
+  const queue = (ctx: StatewireHost.Ctx, once: string | undefined, asked: unknown, add: () => Run): { id: number } => {
+    const make = () => {
+      const run = add();
+      show(run);
+      file.events.emit("queued", { ...run }, ctx.caller);
+      return { id: run.id };
+    };
+    return file.once.do(once, asked, make, ({ id }) => reject(`Your last try started after all, as run ${id}, before you changed it. Press Run again to start this one too.`, "already"));
   };
   const remount = (id: number, detail: Detail) => {
     mounted.set(id, detail);
@@ -465,7 +478,7 @@ const BakeoffHost = resource((file: BakeoffFile) => {
   };
 
   const commands = useStatewireCommands({
-    start(prompt: string | undefined, agent: Agent = "claude-code", model?: string, effort?: string, base?: RunBase | null, test?: Test | null) {
+    start(prompt: string | undefined, agent: Agent = "claude-code", model?: string, effort?: string, base?: RunBase | null, test?: Test | null, once?: string) {
       writer(this, "start runs");
       if (test != null && !isTest(test)) reject(`No test ${String(test)}: ${Object.keys(TEST_NAMES).join(", ")}.`, "bad-test");
       // A test with no prompt is the test itself: its prompt, and its base unless another is given.
@@ -480,10 +493,8 @@ const BakeoffHost = resource((file: BakeoffFile) => {
       if (model !== undefined && !isModel(agent, model)) reject(`No model ${String(model)} for ${AGENTS[agent]}: ${Object.keys(MODELS[agent]).join(", ")}.`, "bad-model");
       if (effort !== undefined && !isEffort(agent, effort)) reject(`No effort ${String(effort)} for ${AGENTS[agent]}: ${EFFORTS[agent].levels.join(", ")}.`, "bad-effort");
       const from = base == null ? undefined : cleanBase(base);
-      const run = file.runs.add(prompt, agent, model ?? defaultModel(agent), effort ?? EFFORTS[agent].default, author(this), undefined, from, test ?? undefined);
-      show(run);
-      file.events.emit("queued", { ...run }, this.caller);
-      return { id: run.id };
+      const asked = { prompt, agent, model: model ?? defaultModel(agent), effort: effort ?? EFFORTS[agent].default, base: from, test: test ?? undefined };
+      return queue(this, once, asked, () => file.runs.add(asked.prompt, agent, asked.model, asked.effort, author(this), undefined, from, asked.test));
     },
     open(id: number) {
       const run = runOf(id);
@@ -545,7 +556,7 @@ const BakeoffHost = resource((file: BakeoffFile) => {
       }
       return {};
     },
-    craft(request: string, target?: string | null, mode: Mode = "clean", on: Place = "local") {
+    craft(request: string, target?: string | null, mode: Mode = "clean", on: Place = "local", once?: string) {
       writer(this, "start runs");
       // The page leaves a blank address out, which JSON carries as null.
       if (target === null) target = undefined;
@@ -554,10 +565,7 @@ const BakeoffHost = resource((file: BakeoffFile) => {
       if (!OFFERED.includes(on)) reject(`A new run runs on ${OFFERED.join(" or ")}.`, "bad-place");
       if (target !== undefined) text(target, LIMITS.prompt, "A web address");
       const craft = cleanCraft({ ...(target?.trim() && { target: target.trim() }), mode }, on);
-      const run = file.runs.addCraft(request, craft, on, author(this));
-      show(run);
-      file.events.emit("queued", { ...run }, this.caller);
-      return { id: run.id };
+      return queue(this, once, { request, craft, on }, () => file.runs.addCraft(request, craft, on, author(this)));
     },
     answer(id: number, card: string, answer: Answer) {
       writer(this, "answer runs' questions");

@@ -117,15 +117,15 @@ export function TagPicker({ tags, picked, onPick, label }: { tags: string[]; pic
 }
 
 /** Makes a post in a forum. One that fails keeps what was written, and trying again never makes two. */
-export function PostDialog({ channel, mentionable, onPost, onClose }: { channel: Channel; mentionable: Mentionable[]; onPost: (id: string, title: string, tags: string[], text: string) => Promise<boolean>; onClose: () => void }) {
-  const id = useRef(crypto.randomUUID()).current;
+export function PostDialog({ channel, mentionable, onPost, onClose }: { channel: Channel; mentionable: Mentionable[]; onPost: (dialog: string, title: string, tags: string[], text: string) => Promise<boolean>; onClose: () => void }) {
+  const dialog = useRef(crypto.randomUUID()).current;
   const [title, setTitle] = useState("");
   const [tags, setTags] = useState<string[]>([]);
   const [text, setText] = useState("");
   const box = useRef<HTMLTextAreaElement>(null);
   const mention = useMentionPicker(box, text, setText, mentionable);
   return (
-    <FormDialog title={`New post in #${channel.name}`} action="Post" width={520} ready={!!title.trim() && !!text.trim()} onClose={onClose} onSubmit={() => onPost(id, title, tags.filter((t) => channel.tags.includes(t)), text)}>
+    <FormDialog title={`New post in #${channel.name}`} action="Post" width={520} ready={!!title.trim() && !!text.trim()} onClose={onClose} onSubmit={() => onPost(dialog, title, tags.filter((t) => channel.tags.includes(t)), text)}>
       <label className="panel-named">
         <span>Title</span>
         <span className="field">

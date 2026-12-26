@@ -338,7 +338,9 @@ const InboxHost = resource((file: InboxFile) => {
       person(this, "writes in a thread");
       const thread = live(find(threadId));
       checkId(id, "message");
-      if (state.messages.some((m) => m.id === id)) return { id };
+      const had = state.messages.find((m) => m.id === id);
+      if (had && had.text !== text) throw new StatewireReject("Your message was sent after all, as you wrote it first. Send this one again to have both.", { code: "already" });
+      if (had) return { id };
       const kept = words(text);
       if (!thread.title) thread.title = titleFrom(kept).slice(0, MAX_TITLE);
       const m: Message = { id, thread: thread.id, at: Date.now(), from: "person", text: kept };

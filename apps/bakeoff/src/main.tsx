@@ -29,6 +29,7 @@ import { ago } from "alto-ui/ago";
 import { errorText } from "alto-ui/error-text";
 import { useCanWrite, Waiting } from "alto-ui/live";
 import { keep, kept } from "alto-ui/kept";
+import { useOnce } from "alto-ui/once";
 import { baseLink, baseName, baseOfText, baseText, hostOf, makerOf, plural, size, titleOf, took } from "./words";
 
 /** A run's output (the transcript of its trace or log), loaded when a run's output is first shown. */
@@ -36,7 +37,8 @@ const Output = lazy(() => import("./output").then((m) => ({ default: m.Output })
 
 const NAME = manifest.name;
 document.title = NAME;
-type Client = ReturnType<typeof useStatewire<State | undefined, Commands>>;
+/** `once`: starts a run once, however often it is tried (alto-ui/once). */
+type Client = ReturnType<typeof useStatewire<State | undefined, Commands>> & { once: ReturnType<typeof useOnce> };
 
 // --- Where the page is: / the runs, /runs/<id> one run (/runs/<id>/output its output), and ?base= the run's files are
 // compared with when it isn't the default (compare.ts). Real paths, so Alto's address bar shows them and a reload or a
@@ -293,7 +295,7 @@ function NewRun({ client, from }: { client: Client; from?: Run }) {
       return b && { ...b, ...setup };
     };
     Promise.resolve()
-      .then(() => (job === "craft" ? client.commands.craft(prompt, address || undefined, mode, on) : client.commands.start(prompt, agent, model, effort, base(), test)))
+      .then(() => (job === "craft" ? client.once(key, (id) => client.commands.craft(prompt, address || undefined, mode, on, id)) : client.once(key, (id) => client.commands.start(prompt, agent, model, effort, base(), test, id))))
       .then(
         ({ id }) => {
           sent.current = true;
@@ -716,7 +718,8 @@ function RunPage({ client, worker, run, runs, output, picked, again, canEdit, pr
 
 function Bakeoff({ worker }: { worker: LiveWorker }) {
   const [transport] = useState(() => cloudTransport<State, Commands>(worker));
-  const client = useStatewire<State | undefined, Commands>({ transport });
+  const statewire = useStatewire<State | undefined, Commands>({ transport });
+  const client = { ...statewire, once: useOnce(statewire.outbox, { keepId: true }) };
   const place = usePlace();
   const canEdit = useCanWrite(worker);
   const [again, setAgain] = useState(false);

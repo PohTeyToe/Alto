@@ -1344,7 +1344,13 @@ const CommunityHost = resource((file: CommunityFile) => {
     categoryNew(id: string, name: string) {
       admin(this, "make categories");
       checkId(id, "category");
-      if (state.categories.some((c) => c.id === id)) return { id };
+      const had = state.categories.find((c) => c.id === id);
+      if (had) {
+        // Sent again, it may be named otherwise by now.
+        had.name = text(name, LIMITS.categoryName, "A category's name", true);
+        file.store.setCategory(had);
+        return { id };
+      }
       if (state.categories.length >= LIMITS.categories) reject(`A community has at most ${LIMITS.categories} categories.`, "full");
       const c: Category = { id, name: text(name, LIMITS.categoryName, "A category's name", true), pos: state.categories.length };
       file.store.addCategory(c);
