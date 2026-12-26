@@ -310,12 +310,14 @@ interface DatabaseIdentities {
  * databases aren't the ones in `open` (by dataAt) as well: what it has open is no longer the file's.
  */
 function checkData(o: FilesOptions, { id, ran }: FileRow, open?: DatabaseIdentities) {
-  if (!ran) return;
   const own = hostDir(o.dataDir, id);
-  const paths = [join(boxDir(o.dataDir, id), BOX_DATABASE), join(own, HOST_DATABASE), join(own, SEAL_KEY)];
-  const [box, host, seal] = paths.map(dataAt);
-  const missing = paths.filter((_, i) => ![box, host, seal][i]);
-  const replaced = open && (host !== open.host || (open.box && box !== open.box));
+  const dbPaths = ran ? [join(boxDir(o.dataDir, id), BOX_DATABASE), join(own, HOST_DATABASE)] : [];
+  const identities = dbPaths.map(dataAt);
+  const missing = dbPaths.filter((_, i) => !identities[i]);
+  const [box, host] = identities;
+  const sealPath = join(own, SEAL_KEY);
+  if (!dataAt(sealPath)) missing.push(sealPath);
+  const replaced = ran && open && (host !== open.host || (open.box && box !== open.box));
   if (!missing.length && !replaced) return;
   // Once it opens again its schedules may be others.
   o.unarmed.add(id);
@@ -389,13 +391,17 @@ function openFile(o: FilesOptions) {
     const owner = o.store.owner();
     if (!owner) throw new Error(`altod has no owner in ${o.dataDir}. Run: ${altodCommand("init", o.dataDir)}`);
     const own = hostDir(o.dataDir, id);
-    // Before anything here is made or read: what a restore puts back must neither mix with it nor pass for a change.
-    checkData(o, opened);
     const sealPath = join(own, SEAL_KEY);
-    if (!opened.ran) {
+    if (!opened.ran && !existsSync(sealPath)) {
       mkdirSync(own, { recursive: true, mode: 0o700 });
-      if (!existsSync(sealPath)) writeFileSync(sealPath, randomBytes(32).toString("base64url"), { mode: 0o600, flag: "wx", flush: true });
+      writeFileSync(sealPath, randomBytes(32).toString("base64url"), {
+        mode: 0o600,
+        flag: "wx",
+        flush: true,
+      });
     }
+    // An interrupted first start can leave a partial key before either database exists.
+    checkData(o, opened);
     const db = openHostDb(join(own, HOST_DATABASE));
     const closeDb = () => {
       if (db.isOpen) db.close();
