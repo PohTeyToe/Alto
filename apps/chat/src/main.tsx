@@ -19,7 +19,7 @@ import { useCanWrite } from "alto-ui/live";
 import { Fragment, useCallback, useEffect, useLayoutEffect, useRef, useState, type ClipboardEvent, type FormEvent, type KeyboardEvent, type ReactNode } from "react";
 import { createRoot } from "react-dom/client";
 import type { ThreadMessage } from "@assistant-ui/react";
-import { useStatewire } from "statewire";
+import { StatewireSendError, useStatewire } from "statewire";
 import { someIdeas } from "./ideas";
 import { chatModel, CLAUDE_MODELS, DEFAULT_CHAT_MODEL, GPT_MODELS } from "./models";
 import type { Attached, Head, Message, Part, State, Stop } from "../backend/src/chat";
@@ -30,7 +30,18 @@ import { ACCEPT, attach } from "./files";
 import { dropOld, hereOld, idOf, listOld, mayDrop, moveOld, originalHere, readOld, type Compared, type Here, type OldChat } from "./old";
 import { inAccount, keepOriginal, originalFile, originalHas, originalOf, placeFor, type Found } from "./original";
 
-const errorText = (e: unknown) => (e instanceof CloudError || e instanceof Error ? e.message : String(e));
+/** Whether a change got to the account, where that didn't say: "no", as it was never sent, or "maybe". Undefined where it said why not, or for any other error. */
+const arrived = (e: unknown): "no" | "maybe" | undefined => {
+  if (!(e instanceof StatewireSendError)) return undefined;
+  const { failure } = e;
+  return failure.fate === "aborted" ? "no" : "message" in failure && failure.message ? undefined : "maybe";
+};
+const errorText = (e: unknown) => {
+  const did = arrived(e);
+  if (did === "no") return "This didn't reach your account, as Chat isn't connected to it. Try again once it is.";
+  if (did === "maybe") return "Your account didn't say whether this went through. Look before you try again.";
+  return e instanceof Error ? e.message : String(e);
+};
 const newId = () => crypto.randomUUID();
 type Answer = Extract<Message, { from: "assistant" }>;
 type Step = Extract<Part, { type: "step" }>;
@@ -234,7 +245,7 @@ function Chats({ state, loading, commands, connection, canEdit, worker }: { stat
     const last = message(ended ? { stop: ended } : {});
     put(chat, last);
     await writing.catch(() => {});
-    await save(chat, last).catch((e: unknown) => !(e as { code?: string })?.code?.includes("gone") && problem(e));
+    await save(chat, last).catch((e: unknown) => !(e as { code?: string })?.code?.includes("gone") && problem(arrived(e) ? new Error("An answer may not be saved whole, as your account didn't confirm it. Copy it if you need it.") : e));
     done();
     tellPages({ chat, now: null });
     setRuns(({ [chat]: _, ...rest }) => rest);
@@ -268,7 +279,8 @@ function Chats({ state, loading, commands, connection, canEdit, worker }: { stat
         putBack("new", kept(`text:${chat}`) ?? "", attached.get(chat) ?? []);
         go(undefined);
       }
-      problem(e);
+      const did = arrived(e);
+      problem(did === "no" ? new Error("Not sent: Chat isn't connected to your account. Your message is back in the box, to send once it is.") : did ? new Error("Your account didn't say whether it has this message. It is back in the box: before you send it again, look whether it is in Chat already.") : e);
       return false;
     }
     // A new conversation beside a draft Chat may change is about that draft.
