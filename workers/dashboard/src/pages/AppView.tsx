@@ -437,7 +437,7 @@ function AppPane({ id, active, side, behind }: PaneProps) {
   const [access, setAccess] = useState<AccessProblem | null>(null);
   /** The file never opened here, for `access`: FileShut stands over whatever its app draws instead. */
   const [unread, setUnread] = useState(false);
-  /** Whether the store's page has its list on it (LaunchHandlers onStoreDrawn). */
+  /** Whether it shows anything (LaunchHandlers onDrawn). */
   const [drawn, setDrawn] = useState<boolean>();
   const store = storeRole.use();
   const account = useAccount();
@@ -783,7 +783,7 @@ function AppPane({ id, active, side, behind }: PaneProps) {
           } else showInUrl(id, at.current, navigateNow.current, step);
         },
         onBadge: (count) => setTabBadge(id, count),
-        onStoreDrawn: setDrawn,
+        onDrawn: setDrawn,
         onSelection: (selection) => setTabSelection(id, selection),
         // The new frame's allow is read as it loads: the grants first, as they are now.
         // The build too, as it is now: its origin no longer opens the one before.
@@ -827,19 +827,24 @@ function AppPane({ id, active, side, behind }: PaneProps) {
     frame.current?.classList.toggle("loaded", loaded && !error);
   }, [loaded, error]);
 
-  // The person's store doesn't open, or Explore stays empty: the shell's own page, in its place.
+  // The person's store doesn't open, or stays empty. Explore gives way to the shell's own page by itself; a store the
+  // person picked says so (StoreInstead), and they choose.
   const isStore = !!app && store?.app?.id === app.id;
   const stopped = !!error || drawn === false;
-  const waitsForList = !drawn && isExploreApp(bundleDid);
+  const [empty, setEmpty] = useState(false);
   useEffect(() => {
-    if (!isStore || !routed || !(stopped || waitsForList)) return;
-    const timer = setTimeout(() => {
-      giveUpStore();
-      closeTab(id);
-      navigateNow.current(STORE_PATH, { replace: true });
-    }, stopped ? 0 : STORE_WAIT_MS);
+    setEmpty(false);
+    if (!isStore || !routed || (drawn && !error)) return;
+    const own = isExploreApp(bundleDid);
+    if (stopped && !own) return;
+    const timer = setTimeout(() => (own ? giveUpStore() : setEmpty(true)), stopped ? 0 : STORE_WAIT_MS);
     return () => clearTimeout(timer);
-  }, [id, isStore, routed, stopped, waitsForList, app, generation]);
+  }, [isStore, routed, drawn, error, stopped, bundleDid, generation]);
+  const instead = () => {
+    giveUpStore();
+    closeTab(id);
+    navigate(STORE_PATH, { replace: true });
+  };
 
   // Under a message the frame takes no key or focus.
   const covered = unread || access === "needs-account";
@@ -959,6 +964,7 @@ function AppPane({ id, active, side, behind }: PaneProps) {
           <p>{error}</p>
           {/* Its publisher can't be reached to check it: the person may make the build that is here their own. */}
           {errorCode === "publisher-unavailable" && app && <ForkButton app={app} />}
+          {isStore && <StoreInstead onPress={instead} />}
         </div>
       ) : access === "needs-account" && app ? (
         // Its start page after, which goes on to a new file or the app's own.
@@ -989,11 +995,24 @@ function AppPane({ id, active, side, behind }: PaneProps) {
         />
       )}
       <div ref={slot} style={{ display: "contents" }} />
+      {app && empty && !error && (
+        <div className={frameNotice} role="status">
+          <span>{app.name} shows nothing yet.</span>
+          <StoreInstead onPress={instead} />
+        </div>
+      )}
       {app && !next && sayUnsaved && sayUnsaved !== "closed" && <UnsavedNotice name={app.name} why={sayUnsaved} onClose={() => setSayUnsaved("closed")} />}
       {app && next && waits && waits !== "offline" && waits !== "closed" && <UpdateNotice name={app.name} waits={waits} onUpdate={() => update(next)} onClose={close} />}
     </div>
   );
 }
+
+/** For a store that doesn't open or stays empty: the shell's own page is the store then, until the page is loaded again. */
+export const StoreInstead = ({ onPress }: { onPress: () => void }) => (
+  <button type="button" className={ghostButton} onClick={onPress}>
+    Use Alto's own list
+  </button>
+);
 
 /** Where a notice about the app's frame stands: under where apps have their bars, at the top and the foot. */
 const frameNotice = "app-update absolute z-2 inset-x-0 top-14 w-max max-w-[calc(100%_-_24px)] mx-auto flex items-center gap-1 py-1 pr-1 pl-3.5 border border-border rounded-full bg-background text-foreground text-ui [box-shadow:0_4px_16px_rgb(0_0_0_/_0.1)] [&>span]:min-w-0 [&_button]:flex-none";
