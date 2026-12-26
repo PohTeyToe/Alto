@@ -1,5 +1,6 @@
 import { PlayIcon, StopIcon } from "@hugeicons/core-free-icons";
 import { Dialog, Icon, IconButton, ShimmerText, TabStrip, Tip, useNarrow, type Toast } from "alto-ui/kit";
+import { commitFirst, composing } from "alto-ui/keys";
 import { Panels, usePanels } from "alto-ui/kit/panels";
 import { alto } from "@alto-os/sdk";
 import { useEffect, useRef, useState, type DragEvent, type ReactNode } from "react";
@@ -37,11 +38,12 @@ function Runner({
     const keyDown = (e: KeyboardEvent) => {
       if (
         !e.defaultPrevented &&
-        !e.isComposing &&
+        !composing(e) &&
         !e.repeat &&
         e.key === "Enter" &&
         (e.metaKey || e.ctrlKey) &&
-        !document.querySelector('[role="dialog"], [role="alertdialog"], [role="menu"]')
+        !document.querySelector('[role="dialog"], [role="alertdialog"], [role="menu"]') &&
+        !commitFirst(e)
       ) {
         e.preventDefault();
         execute.current?.click();
@@ -143,7 +145,7 @@ function Runner({
                   placeholder="Type or paste a note…"
                   onChange={(e) => setNote(e.target.value)}
                   onKeyDown={(e) => {
-                    if (e.key === "Enter" && (e.metaKey || e.ctrlKey) && !e.nativeEvent.isComposing) {
+                    if (e.key === "Enter" && (e.metaKey || e.ctrlKey) && !composing(e) && !commitFirst(e)) {
                       e.preventDefault();
                       if (!e.repeat) e.currentTarget.form?.requestSubmit();
                     }
