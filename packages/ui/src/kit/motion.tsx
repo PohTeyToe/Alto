@@ -140,7 +140,7 @@ export function GooeyPlus({ label, actions }: { label: string; actions: { icon: 
           <feComposite in="SourceGraphic" in2="goo" operator="atop" />
         </filter>
       </svg>
-      <div className="goo-drops" style={{ filter: `url(#${CSS.escape(filter)})` }} aria-hidden>
+      <div className="goo-drops" style={{ filter: `url("#${filter}")` }} aria-hidden>
         {actions.map((action, i) => (
           <span key={action.label} style={nth(i + 1)} />
         ))}

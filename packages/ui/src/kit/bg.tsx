@@ -5,7 +5,7 @@ import { ShaderFitOptions, getShaderColorFromString, meshGradientFragmentShader 
 import { ShaderMount } from "@paper-design/shaders-react";
 import { useMemo, type CSSProperties } from "react";
 import { bgColors, bgGradient } from "./bg-colors";
-import { hasWebGL, useCalm } from "./shader";
+import { useCalm, useWebGL } from "./shader";
 
 export { BACKGROUNDS, bgColors, bgGradient } from "./bg-colors";
 
@@ -46,6 +46,7 @@ export type BgProps = {
 export function Bg({ name, dark = false, motion = true, swatch = false, className, style }: BgProps) {
   const colors = bgColors(name, dark);
   const calm = useCalm();
+  const draws = useWebGL(!swatch);
   // As Paper's own MeshGradient sets them: the colors, how far they bend and swirl, and a little larger than the box.
   const uniforms = useMemo(
     () => ({
@@ -74,7 +75,7 @@ export function Bg({ name, dark = false, motion = true, swatch = false, classNam
       aria-hidden
       style={{ overflow: "hidden", background: bgGradient(colors), ...style }}
     >
-      {!swatch && hasWebGL() && <ShaderMount width="100%" height="100%" fragmentShader={FRAGMENT} uniforms={uniforms} minPixelRatio={1} maxPixelCount={MAX_PIXELS} speed={calm || !motion ? 0 : 0.22} />}
+      {draws && <ShaderMount width="100%" height="100%" fragmentShader={FRAGMENT} uniforms={uniforms} minPixelRatio={1} maxPixelCount={MAX_PIXELS} speed={calm || !motion ? 0 : 0.22} />}
     </div>
   );
 }

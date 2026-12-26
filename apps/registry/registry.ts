@@ -97,12 +97,6 @@ const at = (file: string, from: "kit" | "examples") => `${from === "kit" ? "./" 
 const CLIENT = /\b(?:use[A-Z]\w*|createContext|flushSync)\s*[(<]|\bon[A-Z]\w*(?:=\{|: )|\{(?:\([^)]*\)|\w+) =>/;
 const script = (content: string, code = content) => (CLIENT.test(code) ? `"use client";\n\n${content}` : content);
 
-/** A server that renders a page has no matchMedia: no query matches there, and the browser answers when it takes over. */
-const rendered = (code: string) =>
-  code
-    .replace(/^(const \w+ = )(matchMedia\(.*\));$/gm, '$1typeof matchMedia === "undefined" ? ({ matches: false } as MediaQueryList) : $2;')
-    .replace(/\(\) => \w+\.matches(?=,?\s*\))/g, "$&, () => false");
-
 /** A file as it lands: every import from the kit's index split by the module that has what it names. */
 function moved(file: string, from: "kit" | "examples") {
   const uses = new Set<string>();
@@ -111,7 +105,7 @@ function moved(file: string, from: "kit" | "examples") {
   const packages = new Set<string>();
   /** What was an import and is a value here. */
   const consts: string[] = [];
-  const code = rendered(file === INDEX ? core : readFileSync(file, "utf8"))
+  const code = (file === INDEX ? core : readFileSync(file, "utf8"))
     .replace(PICTURE, (_, name: string, spec: string) => {
       const picture = fileOf(file, spec)!;
       pictures.add(picture);

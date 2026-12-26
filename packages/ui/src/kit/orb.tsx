@@ -2,7 +2,7 @@
 // as it brings Paper's shaders. It rests while it is off the page, and stays still for who asked for less motion.
 import { Warp } from "@paper-design/shaders-react";
 import { useMemo, type CSSProperties } from "react";
-import { hasWebGL, useCalm } from "./shader";
+import { useCalm, useWebGL } from "./shader";
 
 type Shape = "checks" | "stripes" | "edge";
 type Aspect = `${number}:${number}`;
@@ -169,6 +169,7 @@ export function Orb({ seed, size = 280, width: widthProp, height: heightProp, ra
   const decoded = useMemo(() => decodeSeed(seed), [seed]);
   const config = useMemo(() => decoded?.config ?? generatedConfig(seed), [decoded, seed]);
   const calm = useCalm();
+  const draws = useWebGL(!still);
   const [aspectWidth, aspectHeight] = (decoded?.aspect ?? "1:1").split(":").map(Number) as [number, number];
   const ratio = aspectWidth / aspectHeight;
   const width = widthProp ?? (ratio >= 1 ? Math.round(size * ratio) : size);
@@ -178,7 +179,7 @@ export function Orb({ seed, size = 280, width: widthProp, height: heightProp, ra
   return (
     // Its colors are under it too, for a browser without WebGL.
     <div className={className} aria-hidden style={{ position: "relative", flex: "none", width, height, overflow: "hidden", borderRadius: radius, background: `linear-gradient(135deg, ${color1}, ${color2}, ${color3})`, ...style }}>
-      {!still && hasWebGL() && <Warp width={width} height={height} frame={decoded?.image ? decoded.time * 1000 : undefined} colors={[color1, color2, color3]} shape={config.shape} {...config.values} speed={calm ? 0 : config.values.speed} />}
+      {draws && <Warp width={width} height={height} frame={decoded?.image ? decoded.time * 1000 : undefined} colors={[color1, color2, color3]} shape={config.shape} {...config.values} speed={calm ? 0 : config.values.speed} />}
       {config.grain > 0 && <div style={{ position: "absolute", inset: 0, pointerEvents: "none", backgroundImage: `url("${GRAIN_TEXTURE}")`, backgroundSize: "140px 140px", mixBlendMode: "overlay", opacity: config.grain }} />}
     </div>
   );

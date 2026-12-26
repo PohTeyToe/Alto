@@ -9,9 +9,9 @@ const LINE = "The 28 tram fills up by nine, so we walk up first and ride it back
 
 /** How much of the line Ben has written: he writes it, waits, and begins again. */
 function useWriting() {
-  const [at, setAt] = useState(() => (matchMedia("(prefers-reduced-motion: reduce)").matches ? LINE.length : 24));
+  const [at, setAt] = useState(24);
   useEffect(() => {
-    if (matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    if (matchMedia("(prefers-reduced-motion: reduce)").matches) return setAt(LINE.length);
     const next = setTimeout(() => setAt(at < LINE.length ? at + 1 : 0), at === LINE.length ? 4000 : 70 + (at % 5) * 20);
     return () => clearTimeout(next);
   }, [at]);

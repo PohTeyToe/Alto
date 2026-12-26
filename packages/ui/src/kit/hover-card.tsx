@@ -9,7 +9,7 @@ export function HoverCard({ trigger, width = 256, side = "bottom", align = "cent
     <Root>
       <HoverCardTrigger ref={setLink} render={trigger}>{trigger.props.children}</HoverCardTrigger>
       {/* Out of the text the link is in, as a paragraph can't hold a card, but in the dialog it is in. */}
-      <HoverCardContent container={link?.closest<HTMLElement>(MODAL) ?? document.body} className="pop hover-card" side={side} align={align} sideOffset={7} style={{ width }}>
+      <HoverCardContent container={link?.closest<HTMLElement>(MODAL) ?? link?.ownerDocument.body} className="pop hover-card" side={side} align={align} sideOffset={7} style={{ width }}>
         {children}
       </HoverCardContent>
     </Root>

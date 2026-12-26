@@ -4,7 +4,8 @@ import { Moon02Icon, Sun03Icon } from "@hugeicons/core-free-icons";
 import { useSyncExternalStore } from "react";
 import { IconButton } from "./index";
 
-const SYSTEM = matchMedia("(prefers-color-scheme: dark)");
+// None on a server.
+const SYSTEM = globalThis.matchMedia?.("(prefers-color-scheme: dark)");
 const KEY = "theme";
 const changed = new Set<() => void>();
 const kept = (() => {
@@ -42,11 +43,13 @@ function apply() {
     }
   }
 }
-apply();
-// CSS that comes later, with a part of the app that is loaded when it is opened.
-new MutationObserver(() => chosen && apply()).observe(document.head, { childList: true });
-addEventListener("load", () => chosen && apply(), true);
-SYSTEM.addEventListener("change", () => changed.forEach((tell) => tell()));
+if (typeof document !== "undefined") {
+  apply();
+  // CSS that comes later, with a part of the app that is loaded when it is opened.
+  new MutationObserver(() => chosen && apply()).observe(document.head, { childList: true });
+  addEventListener("load", () => chosen && apply(), true);
+  SYSTEM.addEventListener("change", () => changed.forEach((tell) => tell()));
+}
 
 export const isDark = () => (chosen ? chosen === "dark" : SYSTEM.matches);
 export function setDark(dark: boolean) {
@@ -61,7 +64,7 @@ export function setDark(dark: boolean) {
   apply();
   changed.forEach((tell) => tell());
 }
-export const useDark = () => useSyncExternalStore((tell) => (changed.add(tell), () => changed.delete(tell)), isDark);
+export const useDark = () => useSyncExternalStore((tell) => (changed.add(tell), () => changed.delete(tell)), isDark, () => false);
 
 /** The sun and the moon trade places. */
 export function ThemeToggle({ className }: { className?: string }) {

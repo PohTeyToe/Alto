@@ -593,12 +593,14 @@ export function Panel({ name, about, cover, of, foot, sheet, left, width, onWidt
   );
 }
 
-const NARROW = matchMedia("(max-width: 720px)");
+// None on a server, which may render the kit: there no page is narrow, until the browser says.
+const NARROW = globalThis.matchMedia?.("(max-width: 720px)");
 /** Whether the page is too narrow for a panel beside what is on it. */
 export const useNarrow = () =>
   useSyncExternalStore(
     (changed) => (NARROW.addEventListener("change", changed), () => NARROW.removeEventListener("change", changed)),
     () => NARROW.matches,
+    () => false,
   );
 
 /**
