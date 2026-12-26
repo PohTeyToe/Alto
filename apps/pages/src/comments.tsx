@@ -8,6 +8,7 @@ import { commitFirst, composing, escapes } from "alto-ui/keys";
 import { Avatar, Confirm, Icon, IconButton, Item, Menu, Pop } from "alto-ui/kit";
 import { useEffect, useLayoutEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { COMMENTS, REACTIONS, type Comment } from "../backend/src/doc";
+import { usePlaced } from "./placed";
 import "./comments.css";
 
 /** Who wrote a comment, as the page knows them: their id, their name and picture where Alto gives them, and whether they are this page's own person. */
@@ -283,15 +284,7 @@ export function Marks({ root, el, threads, about, active, who, narrow, card, onO
     }
     setSpots((was) => (JSON.stringify(was) === JSON.stringify(next) ? was : next));
   };
-  useLayoutEffect(place);
-  useEffect(() => {
-    if (!root.current) return;
-    const rows = new MutationObserver(place);
-    rows.observe(root.current, { childList: true, subtree: true, characterData: true });
-    const size = new ResizeObserver(place);
-    size.observe(root.current);
-    return () => (rows.disconnect(), size.disconnect());
-  }, [root.current]);
+  usePlaced(root, place);
   useEffect(() => () => void (CSS.highlights?.delete(MARK), CSS.highlights?.delete(MARK_ON)), []);
   // A press on marked words opens their thread: the caret still goes where the press was.
   useEffect(() => {
