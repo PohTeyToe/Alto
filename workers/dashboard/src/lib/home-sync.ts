@@ -10,7 +10,7 @@
 // Signed out, the copy stays, but for what came from the account and isn't on this device. Another account that signs in
 // here gets its own copy, and this one's waits for its person.
 import { deviceId } from "./account-resource";
-import { WELCOME_FILE, invalidateApps, pinKey, listApps, movedFromOf, notifyAppsChanged, onAppsChanged, readHome, writeHome, type AppSummary, type HomePin, type SavedHome } from "./apps";
+import { WELCOME_FILE, fromOtherDevice, invalidateApps, pinKey, listApps, movedFromOf, notifyAppsChanged, onAppsChanged, readHome, writeHome, type AppSummary, type HomePin, type SavedHome } from "./apps";
 import { accountNow, loadAccount, onAccountChanged } from "./cloud";
 import { APPS, LIVE_FILES, META, done, req, transaction } from "./db";
 import { setHomeView, viewNow, onHomeViewPicked, type HomeView } from "./home-view";
@@ -137,7 +137,10 @@ async function show(tx: Tx, kept: Kept): Promise<boolean> {
   const was = await local(tx, kept);
   // What was removed is in the records now. In the account's first sync, which may start over without them, once it has them.
   const next = { ...project(kept.records, was), ...(kept.first && was.removed && { removed: was.removed }) };
-  if (sameHome(was, next)) return false;
+  // One a link opened here before it came to Home from another device is theirs, as one opened after (apps.ts broughtMarks).
+  const theirs = tx.apps.filter((a) => a.brought?.as === "link" && fromOtherDevice(next, a.bundleId));
+  for (const { id } of theirs) tx.objectStore(APPS).put({ ...(await req(tx.objectStore(APPS).get(id))), brought: undefined });
+  if (sameHome(was, next)) return !!theirs.length;
   for (const pin of next.pins) if (!was.pins.some((p) => p.key === pin.key) && !kept.received.includes(pin.key)) kept.received.push(pin.key);
   writeHome(tx, { ...next, hidden: [...files(await readHome(tx)), ...(next.hidden ?? [])] });
   return true;

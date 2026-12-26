@@ -14,7 +14,7 @@ import { forksOf, mayFork } from "./file-fork";
 import { CLOUD, parseLiveWorkerId, type Role } from "./live-workers/model";
 import { signedOutOf } from "./live-workers/saved-hosts";
 import { askHostsAgain, liveWorkerHosts, defaultLiveWorkerHost, type LiveWorkerEntry, type LiveWorkerHost, type AppRef, type HostFile } from "./live-workers/hosts";
-import { getApp, listApps, type AppSummary, type InstalledApp, type Opened } from "./apps";
+import { getApp, listApps, type AppSummary, type InstalledApp, openedByLink, type Opened } from "./apps";
 import { pressedInAlto } from "./first-open";
 import { liveWorkerCall, backendApp, listLiveWorkers, listTrash, liveWorkersByHost, newLiveWorker, callByDid, type HostList, type TrashEntry } from "./backend";
 import type { EndedWhy } from "../../../cloud/agent-sessions";
@@ -636,6 +636,7 @@ export async function openHomeFile(f: HomeFile): Promise<string> {
   if (f.liveFile) return f.liveFile.id;
   const app = f.install ? await installRef(f.install, f.role === "owner" ? undefined : "link") : f.app;
   if (f.install) await pressedInAlto(app.id);
+  else if (f.role && f.role !== "owner") await openedByLink(app.id);
   return liveFileForLiveWorker(app, f.liveWorker!, "home", f.saved !== app.name ? f.saved : undefined);
 }
 

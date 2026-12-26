@@ -5,7 +5,7 @@
 //
 // What needs the whole bundle (a host that runs the app's LiveWorkers and lacks this build) gets it once, fetched from
 // the same URL and checked like an install (appBytes).
-import { addApp, appToInstallOver, broughtMarks, fetchBundle, installBundle, manifestFields, notifyAppsChanged, showOnHome, type AppSource, type AppSummary, type InstalledApp, type Opened } from "./apps";
+import { addApp, appToInstallOver, broughtMarks, fetchBundle, getHomeLayout, installBundle, manifestFields, notifyAppsChanged, showOnHome, type AppSource, type AppSummary, type InstalledApp, type Opened } from "./apps";
 import { bundleHash, bytesHash, verifyRangeHead } from "./swbn/verify";
 import { VerifyError } from "./swbn/verify-error";
 import { committed, req, store } from "./db";
@@ -197,6 +197,8 @@ export async function saveHosted(
   const existing = updating ?? (await appToInstallOver(read.did));
   const key = await labelForId(read.did);
   const hash = await rangeHash(read.head.block);
+  // Read before the transaction, which no other wait may come into.
+  const home = opened && (await getHomeLayout());
   const write = async (): Promise<InstalledApp> => {
     // Re-read and commit in one transaction. A publisher check may have outlived a channel switch or uninstall.
     let target: IDBObjectStore | undefined;
@@ -224,7 +226,7 @@ export async function saveHosted(
       ...(prev ?? { id: crypto.randomUUID(), addedAt: Date.now(), size: 0 }),
       ...(prev && !installing ? {} : { install: crypto.randomUUID() }),
       // Brought by a link or a try, or added by the person, who then has it as any app they added (first-open.ts).
-      ...(opened ? (prev ? {} : await broughtMarks(read.did, opened)) : installing ? { fromLink: undefined, brought: undefined } : {}),
+      ...(home ? broughtMarks(home, read.did, opened!, prev) : installing ? { fromLink: undefined, brought: undefined } : {}),
       // Nothing stored: an app installed here from its bundle gives its copy up (its sandbox drops its own as it
       // loads this build by range, and keeps the app's data).
       bundle: new ArrayBuffer(0),
@@ -260,7 +262,7 @@ export async function saveHosted(
     }
     await committed(target!.put(app));
     notifyAppsChanged();
-    if (prev.brought && !app.brought) await showOnHome([app.id]);
+    if (prev.brought && !app.brought && !opened) await showOnHome([app.id]);
     return app;
   };
   return existing && !updating ? removalLock(existing.id, write) : write();
