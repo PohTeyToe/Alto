@@ -123,7 +123,9 @@ export const sayHello = async (session: string, host: string): Promise<void> => 
   const key = await deviceKey();
   const signature = await sign(key, { aud: `https://alto-os.com/agentbase/hosts/${host}`, event: "session.hello", to: { session }, data: {} });
   // one for each browser: a newer one takes its place
-  await fetch(`/api/cloud/agents/${session}/commands`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ command: `hello-${signature.kid}`, event: "hello", data: {}, signature }), signal: AbortSignal.timeout(ASK_MS) });
+  await fetch(`/api/cloud/agents/${session}/commands`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ command: `hello-${signature.kid}`, event: "hello", data: {}, signature }), signal: AbortSignal.timeout(ASK_MS) }).catch(() => {
+    throw new Error("Alto couldn't tell that computer of this browser. Open this page again to retry.");
+  });
 };
 
 /** Alto won't take it, however often it is sent: it never reaches the computer. */

@@ -3,7 +3,8 @@
 // read failed: a failed read isn't kept, so the next ask (after RETRY_MS, so a burst of asks is one read) tries again.
 import { DOUBT_MS } from "../../../cloud/decided";
 import { loadAccount } from "./cloud";
-import { answered, answeredJson, type Again } from "./cloud-refusal";
+import { limited } from "./answer-limit";
+import { RefusalError, answered, answeredJson, noAnswer, type Again } from "./cloud-refusal";
 
 export const signedIn = async (): Promise<boolean> => (await loadAccount()).status === "signed-in";
 
@@ -54,8 +55,9 @@ export function accountResource<T>(prefix: string) {
   let failedAt = 0;
   const listeners = new Set<() => void>();
   return {
-    /** A call there: its JSON, or a RefusalError in Alto's words (cloud-refusal.ts). Nothing here hands out a bare fetch. */
-    call: <A = unknown>(again: Again, path: string, init?: RequestInit): Promise<A> => answeredJson<A>(again, send(path, init)),
+    /** A call there, limited (answer-limit.ts) unless it brings its own signal: its JSON, or a RefusalError in Alto's words (cloud-refusal.ts). Nothing here hands out a bare fetch. */
+    call: <A = unknown>(again: Again, path: string, init?: RequestInit): Promise<A> =>
+      init?.signal ? answeredJson<A>(again, send(path, init)) : limited(init?.method ? "change" : "read", () => new RefusalError("unavailable", noAnswer(again)), (signal, heard) => answeredJson<A>(again, send(path, { ...init, signal }).then((res) => (heard(), res)))),
     /** call(), with the ok answer's body still to read. */
     open: (again: Again, path: string, init?: RequestInit): Promise<Response> => answered(again, send(path, init)),
     onChanged(fn: () => void): () => void {
@@ -75,8 +77,11 @@ export function accountResource<T>(prefix: string) {
       if (account.status === "unavailable" && account.unreachable) return null;
       if (account.status !== "signed-in") return (cached = null);
       if (!force && Date.now() - failedAt < RETRY_MS) return null;
-      const res = await send("").catch(() => undefined);
-      const body = res?.ok ? ((await res.json().catch(() => undefined)) as T | undefined) : undefined;
+      const body = await limited("read", () => new Error("No answer."), async (signal, heard) => {
+        const res = await send("", { signal });
+        heard();
+        return res.ok ? ((await res.json()) as T) : undefined;
+      }).catch(() => undefined);
       // Failed: not kept, and no listener told (each would read again, and again). A forced read's old answer is
       // dropped too: it was forced because it may be stale.
       if (body === undefined) {

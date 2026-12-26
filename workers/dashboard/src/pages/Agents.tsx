@@ -20,7 +20,7 @@ import { dropCloudTreeCache, isUnread, ownCloudTree, UNREAD_WORDS, useAccount, W
 import { COMING_SOON, MAC_PAGE, onMac, useMacApp } from "../lib/mac-app";
 import { THIS_MAC_PATH, altoDesktop } from "../lib/alto-desktop";
 import { CLOUD, SIGN_IN_ENDED, parseLiveWorkerId, purgeAt } from "../lib/live-workers/model";
-import { OTHER_ACCOUNT, closeFile, endBoth, inPlace, noAnswer, openBeside, openedWith, otherNow, useOther, whyNot, type Placed } from "../lib/session-pair";
+import { OTHER_ACCOUNT, closeFile, endBoth, inPlace, noAnswer, openBeside, openedWith, useOther, whyNot, type Placed } from "../lib/session-pair";
 import { signIn } from "../lib/sign-in";
 import { type HostFile } from "../lib/live-workers/hosts";
 import type { HostLogin } from "../lib/live-workers/host-client";
@@ -779,6 +779,8 @@ function SessionPage({ id, where }: { id: string; where: Where }) {
   /** The session as a change answered it, which doesn't say whether it has its agent's log (`trace`): that stays so. */
   const show = (v: AgentSessionView) => setS((was) => ({ ...(was?.trace ? { trace: true as const } : {}), ...v }));
   const [error, setError] = useState<string>();
+  /** Why it couldn't be read just now: gone once it is, and never in place of what a press came to (`error`). */
+  const [readError, setReadError] = useState<string>();
   const [opening, setOpening] = useState<"file" | "connection" | false>(false);
   /** The log's rows shown, newest first: the first page, the calls since (each refresh) and older pages (Show older). */
   const [log, setLog] = useState<SessionCall[]>();
@@ -838,7 +840,7 @@ function SessionPage({ id, where }: { id: string; where: Where }) {
     let dead = false;
     // The session (with its log's count) and, while the log is open, its rows refresh together.
     const load = () => {
-      void getSession(where, id).then((v) => !dead && (setS(v), setHostOut(undefined)), (e: Error) => !dead && ((e as { code?: string }).code === SIGN_IN_ENDED ? setHostOut(where) : setError(e.message)));
+      void getSession(where, id).then((v) => !dead && (setS(v), setHostOut(undefined), setReadError(undefined)), (e: Error) => !dead && ((e as { code?: string }).code === SIGN_IN_ENDED ? setHostOut(where) : setReadError(e.message)));
       if (logOpen) {
         const after = newest.current;
         void sessionLog(where, id, after === undefined ? {} : { after }).then((l) => {
@@ -882,7 +884,7 @@ function SessionPage({ id, where }: { id: string; where: Where }) {
     const oldest = log?.at(-1)?.id;
     if (oldest) void sessionLog(where, id, { before: oldest }).then((page) => (setLog((shown) => mergeCalls(shown ?? [], page)), page.length < LOG_PAGE && setOlderEnd(true)), (e: Error) => setError(e.message));
   };
-  if (!s) return <AgentsHead>{hostOut ? <SignedOutHost host={hostOut} /> : error ? <p className={agentsError} role="alert">{error}</p> : null}</AgentsHead>;
+  if (!s) return <AgentsHead>{hostOut ? <SignedOutHost host={hostOut} /> : (error ?? readError) ? <p className={agentsError} role="alert">{error ?? readError}</p> : null}</AgentsHead>;
   const ended = s.ended !== undefined;
   const connected = s.agents.filter((a) => a.connected).length;
   /** Alto Cloud's sessions open files, and a host's that says so opens the host's own. */
@@ -900,15 +902,14 @@ function SessionPage({ id, where }: { id: string; where: Where }) {
     const stops = onHost ? `Its agent on ${onHost.host.name} stops.` : "Every agent is disconnected.";
     const then = where ? "This can't be undone." : "The session is in Trash for 30 days, then deleted for good.";
     void act(async () => {
-      const there = await otherNow({ where, session: s });
-      const both =
-        there instanceof Error
-          ? `Its part ${inPlace(s.pair!.host)} would go on, with what is open there: ${noAnswer(there)} To end both, end this one once it can be reached. `
-          : there
-            ? `Its part ${inPlace(there.where)} ends too${where || there.where === undefined ? "" : " and can't be put back"}. `
-            : "";
+      // As the page has read it: the question, and this session's end, wait for no other server.
+      const both = !s.pair || (other === null && !otherError)
+        ? ""
+        : otherError
+          ? `Its part ${inPlace(s.pair.host)} may go on, with what is open there: ${noAnswer(otherError)} Alto tries to end it too, and says so if it can't. `
+          : `Its part ${inPlace(s.pair.host)} ends too${where || s.pair.host === CLOUD ? "" : " and can't be put back"}. `;
       if (!confirm(`End "${s.name}"? ${stops} ${both}${then}`)) return;
-      await endBoth({ where, session: s }, there instanceof Error ? null : there);
+      await endBoth({ where, session: s });
       dropCloudTreeCache();
       navigate("/agents");
     });
@@ -1108,7 +1109,7 @@ function SessionPage({ id, where }: { id: string; where: Where }) {
           </div>
         )}
       </AgentsHead>
-      {hostOut ? <SignedOutHost host={hostOut} /> : error && <p className={agentsError} role="alert">{error}</p>}
+      {hostOut ? <SignedOutHost host={hostOut} /> : (error ?? readError) && <p className={agentsError} role="alert">{error ?? readError}</p>}
       {traced && (
         <Tabs label="Session" items={SESSION_TABS} value={tab} onChange={setTab}>
           {tab === "transcript" ? (
@@ -1858,7 +1859,7 @@ function OpenConnection({ where, onOpen, onCancel }: { where: Where; onOpen: (co
   useEffect(() => {
     // A host session opens the host's own connections; a cloud session, the Alto account's for agent sessions.
     if (where) void hostConnections(where).then((c) => setMine(c), (e: Error) => (setMine([]), setError(e.message)));
-    else void loadCloudConnections(true).then((c) => setMine((c?.custom ?? []).filter((x) => x.app === SESSION_APP)));
+    else void loadCloudConnections(true).then((c) => (c || setError("Alto can't read your connections right now. Open this again to retry."), setMine((c?.custom ?? []).filter((x) => x.app === SESSION_APP))));
   }, [where]);
   const target = () => ({ app: SESSION_APP, url: url.trim(), ...(label.trim() ? { label: label.trim() } : {}) });
   const run = async (f: () => Promise<void>) => {

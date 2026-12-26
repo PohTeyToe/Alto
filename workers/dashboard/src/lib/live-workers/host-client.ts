@@ -608,8 +608,8 @@ export class LiveWorkerHostClient implements LiveWorkerHost {
   }
 
   /** The person's agents signed in here (none on a host from before sign-ins were listed to the shell). */
-  async logins(): Promise<HostLogin[]> {
-    const res = await this.#send(undefined, "GET", "/logins");
+  async logins(signal?: AbortSignal): Promise<HostLogin[]> {
+    const res = await this.#send(undefined, "GET", "/logins", { signal });
     if (res.status === 404) return [];
     if (!res.ok) throw await errorOf(res);
     return cleanLogins(await res.json());
@@ -622,13 +622,13 @@ export class LiveWorkerHostClient implements LiveWorkerHost {
   }
 
   /** One of the shell's own calls for agent sessions (/agents…, /connections/custom…): JSON in, the host's answer out. */
-  shellCall(method: string, path: string, body?: unknown): Promise<Response> {
+  shellCall(method: string, path: string, body?: unknown, signal?: AbortSignal): Promise<Response> {
     // Only those paths, as fetch resolves them: never the host's tokens, files or logins.
     if (!(within(`${this.#origin}${HOST_API}${path}`, `${HOST_API}/agents`) || within(`${this.#origin}${HOST_API}${path}`, `${HOST_API}/connections/custom`))) {
       return Promise.resolve(jsonError(400, "bad-path", "Not an agent sessions call."));
     }
     const json = body === undefined ? {} : { headers: new Headers({ "content-type": "application/json" }), body: new TextEncoder().encode(JSON.stringify(body)).buffer as ArrayBuffer };
-    return this.#send(undefined, method, path, json);
+    return this.#send(undefined, method, path, { ...json, signal });
   }
 
   /**

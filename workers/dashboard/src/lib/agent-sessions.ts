@@ -6,6 +6,7 @@ import type { BesideFile } from "../../../cloud/agent-sessions";
 import type { SessionPair } from "../../../cloud/session-core";
 import { readRefusal } from "./cloud-refusal";
 import { CLOUD, SIGN_IN_ENDED, parseLiveWorkerId } from "./live-workers/model";
+import { limited, type Asked } from "./answer-limit";
 import { hostSessionCall } from "./live-workers/saved-hosts";
 import { noteStart, sendCommand, shownNameOf, nameRefused, outcomeOf, refusedOpens, type Sent } from "./agent-commands";
 import { signStart, thisDevice, type ThisDevice } from "./device-key";
@@ -132,34 +133,13 @@ type Listing = { files?: { lw: string; kind?: string }[] };
  */
 export type Where = string | undefined;
 
-/** How long a server may say nothing during a read, or over closing a file: longer than it gives an app to list its files (BESIDE_MS). */
-const SILENT_MS = 15_000;
-/** How long one may take in all, however it trickles: a close, or an end, waits for some. */
-const WHOLE_MS = 60_000;
-type Init = { method?: string; body?: unknown; as?: string; soon?: true; long?: true };
-/** No answer, or one that broke off. A change may have been made all the same, so only what can be asked twice says to try again. */
-const noAnswer = (where: Where, { method, soon }: Init) => new SessionError("try-again", `${where ?? "The Alto cloud"} didn't answer.${method === undefined || soon ? " Try again." : ""}`);
-/**
- * `soon`: given up after SILENT_MS without a word, as every read is: nothing after it waits on a server that never
- * answers, or a connection that died; and after WHOLE_MS in all, but for `long`: an agent's log is up to 2 MiB a page,
- * waited for as long as it comes. It may have been done all the same.
- */
-function call<T>(where: Where, path: string, init: Init = {}): Promise<T> {
-  if (init.method !== undefined && !init.soon) return ask<T>(where, path, init);
-  return new Promise<T>((resolve, reject) => {
-    const giveUp = () => reject(noAnswer(where, init));
-    const whole = init.long ? undefined : setTimeout(giveUp, WHOLE_MS);
-    let silent: ReturnType<typeof setTimeout>;
-    const heard = () => {
-      clearTimeout(silent);
-      silent = setTimeout(giveUp, SILENT_MS);
-    };
-    heard();
-    ask<T>(where, path, init, heard)
-      .then(resolve, reject)
-      .finally(() => (clearTimeout(silent), clearTimeout(whole)));
-  });
-}
+type Init = { method?: string; body?: unknown; as?: string; asked?: Asked };
+/** What a server that didn't answer, or whose answer broke off, is said to have done. What is added by a POST may be there all the same, and twice if sent again. */
+const noAnswer = (where: Where, { method, asked }: Init) =>
+  new SessionError("try-again", `${where ?? "The Alto cloud"} didn't answer. ${method === "POST" && asked !== "closing" ? "It may be done all the same: look before you try again." : "Try again."}`);
+/** Limited as answer-limit.ts has it: a read, or a change, unless it says what else it is (`asked`). */
+const call = <T>(where: Where, path: string, init: Init = {}): Promise<T> =>
+  limited(init.asked ?? (init.method === undefined ? "read" : "change"), () => noAnswer(where, init), (signal, heard) => ask<T>(where, path, init, signal, heard));
 /** An answer's text, `heard` with each piece of it. */
 async function textOf(res: Response, heard: () => void): Promise<string> {
   let text = "";
@@ -171,15 +151,20 @@ async function textOf(res: Response, heard: () => void): Promise<string> {
   }
   return text + decoder.decode();
 }
-async function ask<T>(where: Where, path: string, init: Init, heard: () => void = () => {}): Promise<T> {
-  const res = where
-    ? await hostSessionCall(where, init.method ?? "GET", `/agents${path}`, init.body)
-    : await fetch(`/api/cloud/agents${path}${init.as === undefined ? "" : `?as=${encodeURIComponent(init.as)}`}`, {
+async function ask<T>(where: Where, path: string, init: Init, signal: AbortSignal, heard: () => void): Promise<T> {
+  const sent = where
+    ? hostSessionCall(where, init.method ?? "GET", `/agents${path}`, init.body, signal)
+    : fetch(`/api/cloud/agents${path}${init.as === undefined ? "" : `?as=${encodeURIComponent(init.as)}`}`, {
         credentials: "same-origin",
         cache: "no-store",
         method: init.method ?? "GET",
+        signal,
         ...(init.body !== undefined && { body: JSON.stringify(init.body), headers: { "content-type": "application/json" } }),
       });
+  // Out of reach, or the connection was lost: no answer either.
+  const res = await sent.catch(() => {
+    throw noAnswer(where, init);
+  });
   heard();
   const text = await textOf(res, heard).catch(() => {
     throw noAnswer(where, init);
@@ -224,7 +209,7 @@ export async function listSessions(): Promise<LiveSessions> {
 /** `as`, here and below: the Alto account it is meant for, which the cloud refuses for any other (session-pair.ts); a call without a query of its own. */
 export const getSession = async (where: Where, id: string, as?: string) => (await call<{ session: AgentSessionView }>(where, `/${id}`, { as })).session;
 export const startSession = async (where: Where, name: string, as?: string) => (await call<{ session: AgentSessionView }>(where, "", { as, method: "POST", body: name.trim() ? { name: name.trim() } : {} })).session;
-export const endSession = async (where: Where, id: string, as?: string) => void (await call(where, `/${id}/end`, { as, method: "POST", body: {} }));
+export const endSession = async (where: Where, id: string, as?: string) => void (await call(where, `/${id}/end`, { as, method: "POST", body: {}, asked: "closing" }));
 /** An ended session out of Trash: it goes on, with what was open in it. Its agents connect again. */
 export const restoreSession = async (id: string) => (await call<{ session: AgentSessionView }>(undefined, `/${id}/restore`, { method: "POST", body: {} })).session;
 /** Deletes a session in Trash for good. `trashed`: since when it was there as the person was asked; refused if it was put back since. */
@@ -245,7 +230,7 @@ export const openInSession = async (where: Where, id: string, file: { app: strin
 export const attachInSession = async (id: string, file: { app: string; lw: string; name?: string; role: "editor" }) =>
   (await call<{ session: AgentSessionView }>(undefined, `/${id}/files`, { method: "POST", body: { ...file, hear: true } })).session;
 /** Closes a file on its own server alone: session-pair.ts's closeFile is the whole close, and the only caller. */
-export const closeInSession = async (where: Where, id: string, alias: string, as?: string) => (await call<{ session: AgentSessionView }>(where, `/${id}/files/${encodeURIComponent(alias)}`, { as, method: "DELETE", soon: true })).session;
+export const closeInSession = async (where: Where, id: string, alias: string, as?: string) => (await call<{ session: AgentSessionView }>(where, `/${id}/files/${encodeURIComponent(alias)}`, { as, method: "DELETE", asked: "closing" })).session;
 export const openConnection = async (where: Where, id: string, connection: string, alias?: string) =>
   (await call<{ session: AgentSessionView }>(where, `/${id}/connections`, { method: "POST", body: { connection, ...(alias ? { alias } : {}) } })).session;
 /** What a page changes of an open file's switches: `off` with `was`, `off` as the page had it, so two pages don't undo each other. */
@@ -272,10 +257,10 @@ export const renameSession = async (where: Where, id: string, name: string) => (
 export const setPair = async (where: Where, id: string, pair: SessionPair | null, as?: string) => (await call<{ session: AgentSessionView }>(where, `/${id}`, { as, method: "PATCH", body: { pair } })).session;
 /** Pins the session to the top bar (components/PinnedAgents.tsx), or unpins it: a session in Alto's cloud only. */
 export const setPinned = async (id: string, pinned: boolean) => (await call<{ session: AgentSessionView }>(undefined, `/${id}`, { method: "PATCH", body: { pinned } })).session;
-export const setAgentsOpen = async (where: Where, id: string, agentsOpen: boolean) => (await call<{ session: AgentSessionView }>(where, `/${id}`, { method: "PATCH", body: { agentsOpen } })).session;
-export const disconnectAgent = async (where: Where, id: string, grant: string) => (await call<{ session: AgentSessionView }>(where, `/${id}/agents/${encodeURIComponent(grant)}`, { method: "DELETE" })).session;
+export const setAgentsOpen = async (where: Where, id: string, agentsOpen: boolean) => (await call<{ session: AgentSessionView }>(where, `/${id}`, { method: "PATCH", body: { agentsOpen }, asked: "closing" })).session;
+export const disconnectAgent = async (where: Where, id: string, grant: string) => (await call<{ session: AgentSessionView }>(where, `/${id}/agents/${encodeURIComponent(grant)}`, { method: "DELETE", asked: "closing" })).session;
 /** Lets a CLI's sign-in on a personal host use this session, or takes that back: its agents there are disconnected. */
-export const setSessionLogin = async (where: string, id: string, login: string, on: boolean) => (await call<{ session: AgentSessionView }>(where, `/${id}/logins/${encodeURIComponent(login)}`, { method: on ? "PUT" : "DELETE" })).session;
+export const setSessionLogin = async (where: string, id: string, login: string, on: boolean) => (await call<{ session: AgentSessionView }>(where, `/${id}/logins/${encodeURIComponent(login)}`, { method: on ? "PUT" : "DELETE", asked: "closing" })).session;
 
 /** A session on an Agentbase host, as the host's object keeps it (workers/cloud/agentbase.ts HostSession). */
 export interface HostSessionView {
@@ -321,7 +306,7 @@ export interface TraceRow {
 /** `mayAdd`: whether the person may connect another (workers/cloud/agentbase.ts mayAddHost). */
 export const readHosts = () => call<{ hosts: AgentbaseHostView[]; mayAdd?: boolean }>(undefined, "/hosts");
 export const listHosts = async () => (await readHosts()).hosts;
-export const removeHost = async (id: string) => void (await call(undefined, `/hosts/${encodeURIComponent(id)}`, { method: "DELETE" }));
+export const removeHost = async (id: string) => void (await call(undefined, `/hosts/${encodeURIComponent(id)}`, { method: "DELETE", asked: "closing" }));
 /** Where an agent works when no folder is picked, for an empty folder field: a new folder in the host's first, by its end when it is long. */
 export const newFolderIn = (host: AgentbaseHostView | undefined): string => {
   const dir = host?.hello?.folders?.[0]?.replace(/^\/(?:Users|home)\/[^/]+(?=\/|$)/, "~");
@@ -475,7 +460,7 @@ export const sendMessage = async (id: string, text: string) => void (await call(
 /** What the session's agent's channel carries: open files' events (their aliases), or null for the session's own and every file's. */
 export const setChannel = async (id: string, channel: string[] | null) => (await call<{ session: AgentSessionView }>(undefined, `/${id}`, { method: "PATCH", body: { channel } })).session;
 /** The session's agent log after `after` (a row's seq); `more` when there is more to read now. */
-export const readTrace = (id: string, after: number) => call<{ rows: TraceRow[]; more: boolean }>(undefined, `/${id}/trace?after=${after}`, { long: true });
+export const readTrace = (id: string, after: number) => call<{ rows: TraceRow[]; more: boolean }>(undefined, `/${id}/trace?after=${after}`, { asked: "log" });
 
 /** An alias from a file's name, as the cloud makes one (workers/cloud/agent-sessions.ts aliasFrom). */
 export function aliasFrom(name: string): string {

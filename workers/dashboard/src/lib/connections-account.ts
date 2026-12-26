@@ -11,7 +11,8 @@
 import { authorLine, type PublisherOf } from "./publisher";
 import { fileName as shownFile, shownName } from "./shown-name";
 import { accountResource, decisionPut, type Clicked, signedIn } from "./account-resource";
-import { answeredJson, RefusalError as ConnectionError, type Again } from "./cloud-refusal";
+import { limited } from "./answer-limit";
+import { answeredJson, noAnswer, RefusalError as ConnectionError, type Again } from "./cloud-refusal";
 import { type ProviderCapability } from "./permissions";
 import { parseCustomUrl, readAnswer, type ConnectionAnswer, type ConnectionInfo } from "../../../cloud/connections";
 import { type ConnectionsInfo } from "./swbn/manifest";
@@ -45,14 +46,15 @@ const post = <T>(path: string, again: Again, body: unknown, host?: string): Prom
   host ? askHost<T>(host, again, "POST", path, body) : connections.call<T>(again, path, { method: "POST", body: JSON.stringify(body) });
 
 const askHost = <T>(host: string, again: Again, method: string, path: string, body?: unknown): Promise<T> =>
-  answeredJson<T>(
+  limited(method === "GET" ? "read" : "change", () => new ConnectionError("unavailable", noAnswer(again, host)), (signal, heard) => answeredJson<T>(
     again,
-    hostSessionCall(host, method, `/connections${path}`, body).then(async (res) => {
+    hostSessionCall(host, method, `/connections${path}`, body, signal).then(async (res) => {
+      heard();
       if (res.status === 401 && ((await res.clone().json().catch(() => null)) as { error?: unknown } | null)?.error === SIGN_IN_ENDED) throw new ConnectionError("not-connected", `You're signed out of ${host}.`);
       return res;
     }),
     host,
-  );
+  ));
 
 /** A connection of the person's agent sessions, as the Agents page shows it. */
 export type SessionConnection = Pick<CustomConnection, "id" | "label" | "url" | "auth" | "signedOut">;

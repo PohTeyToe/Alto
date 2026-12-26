@@ -156,11 +156,21 @@ export async function openBeside(of: Placed, lw: string, files: ToOpen[], joins?
     const beside = here ? lw : await markOf(of.session.id, lw);
     let any = false;
     const across: Record<string, string> = {};
+    /** It didn't answer for one: the others aren't tried, each would wait as long. */
+    let silent = false;
+    const at = place === CLOUD ? "Alto's cloud" : place;
     for (const f of its) {
+      if (silent) {
+        failed.push(`${f.name} isn't open: ${at} didn't answer.`);
+        continue;
+      }
       if (!to.session.files.some((x) => x.lw === f.lw)) {
-        const no = await openInSession(to.where, to.session.id, { ...f, with: beside }, to.as).then(() => undefined, whyNot);
+        const no = await openInSession(to.where, to.session.id, { ...f, with: beside }, to.as).then(
+          () => undefined,
+          (e: Error & { code?: string }) => ((silent = e.code === "try-again") ? `${f.name} may not be open: ${at} didn't answer.` : `${f.name} isn't open: ${whyNot(e)}`),
+        );
         if (no !== undefined) {
-          failed.push(`${f.name} isn't open: ${no}`);
+          failed.push(no);
           continue;
         }
       }
@@ -235,12 +245,27 @@ const fileId = (f: Pick<SessionFile, "lw" | "connection">) => f.connection ?? f.
 /** Tells the person what closeFile left, away from the page that lists it. */
 export const tellLeft = (left: string[]) => void (left.length && window.alert(`${left.join(" ")} Once it can be reached, close them on the session's page in Agents.`));
 
-/** Ends a session and the one that goes with it, `there` (otherNow); the other first, so the page that shows both stays until it is done. */
-export async function endBoth(of: Placed, there: Placed | null): Promise<void> {
-  const part = there && (await endSession(there.where, there.session.id, there.as).then(() => undefined, (e: Error & { code?: string }) => (e.code === "no-session" ? undefined : e)));
-  if (part) throw new Error(`Nothing was ended. Its part ${inPlace(there!.where)} can't be: ${noAnswer(part)}`);
-  await endSession(of.where, of.session.id).catch((e: Error & { code?: string }) => {
-    throw there ? new Error(`Its part ${inPlace(there.where)} ended, but this one didn't: ${noAnswer(e)} End it again.`) : e;
+/** Ends one session; ended already is ended, as after a press whose answer was lost. */
+const endOne = (p: Placed): Promise<void> =>
+  endSession(p.where, p.session.id, p.as).catch((e: Error & { code?: string }) => {
+    if (e.code !== "no-session") throw e;
+  });
+/**
+ * Ends a session at once, and the one that goes with it as soon as its server says it is there: neither waits for the
+ * other. What became of the other the person is told when it may still be running, wherever they are by then.
+ */
+export async function endBoth(of: Placed): Promise<void> {
+  if (of.session.pair) {
+    const place = inPlace(of.session.pair.host);
+    void otherNow(of)
+      .then((there) => {
+        if (there instanceof Error) throw there;
+        return there && endOne(there);
+      })
+      .catch((e: Error & { code?: string }) => window.alert(`The part of “${of.session.name}” ${place} may still be running, with what is open there: ${noAnswer(e)} Once it can be reached, end it on its own page in Agents.`));
+  }
+  await endOne(of).catch((e: Error & { code?: string }) => {
+    throw new Error(`This session may still be running: ${noAnswer(e)} End it again.`);
   });
 }
 

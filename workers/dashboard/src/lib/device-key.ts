@@ -84,8 +84,8 @@ export async function tellHosts(): Promise<void> {
     headers: { "content-type": "application/json" },
     body: JSON.stringify({ key: await publicKeyOf(await deviceKey()), ...(passkey ? { passkey: passkey.key } : {}) }),
     signal: AbortSignal.timeout(15_000),
-  });
-  if (!res.ok) throw new Error("Alto couldn't tell your computer of this browser. Try again.");
+  }).catch(() => undefined);
+  if (!res?.ok) throw new Error("Alto couldn't tell your computer of this browser. Try again.");
 }
 
 const bytesOf = (text: string) => new Uint8Array(fromBase64(text));
