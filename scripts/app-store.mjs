@@ -127,9 +127,6 @@ export async function signed(did, app, file, { who, automatic = false }) {
   };
 }
 
-/** Signs it and uploads it at once. The Board's release calls this until it takes `signed` (its apps/board/scripts/publish.mjs). */
-export const release = async (...args) => (await signed(...args))();
-
 /**
  * The hash of the build `alto publish <app> --no-build` would sign from the app's dist/ (`alto pack` packs it the same
  * way): what the cloud knows a build by, so an app built as its newest build is found there by it: its build hash,

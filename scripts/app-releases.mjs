@@ -15,7 +15,11 @@ import { hostname, userInfo } from "node:os";
 /** How long a record with no build in the Store holds others up: after that its release has died. */
 const CLAIM_MS = 15 * 60_000;
 
-/** Why a release doesn't go out. `why`: "older" (the Store has newer code already) and "busy" (another release) are no fault. */
+/**
+ * Why a release doesn't go out. `why` is "older" when the Store has newer code already: nothing to do. "busy": another
+ * release is under way, so try again later; the Board's script answers it with an exit code of its own
+ * (assistant-ui/board apps/board/scripts/publish.mjs), app-publish.mjs exits 1 and its job tries again.
+ */
 export class NotReleased extends Error {
   constructor(message, why) {
     super(message);
