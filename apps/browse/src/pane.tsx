@@ -1125,7 +1125,8 @@ function MoreButton({ entry, lead, option }: { entry: Entry; lead: boolean; opti
         label={name}
         align="end"
         width={220}
-        refocus={() => option.current}
+        // A row that has the focus is selected (useOption): one let go of here, by Deselect, doesn't get it back.
+        refocus={() => (option.current?.getAttribute("aria-selected") === "true" ? option.current : null)}
         onOpenChange={(open) => void (open && !b.marked.includes(entry.id) && b.select(entry.id))}
         // The one in the tab order is the selected thing's, or the first one's: as the things' own.
         trigger={<IconButton icon={MoreHorizontalIcon} label={`More for ${name}`} tabIndex={lead ? 0 : -1} />}
