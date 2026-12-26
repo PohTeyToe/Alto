@@ -1182,7 +1182,7 @@ export class SessionCore {
    * server that knows it answers.
    */
   async #sessionLost(f: OpenFile, sid: string): Promise<boolean> {
-    const ping = await this.#connPost(f, { jsonrpc: "2.0", id: 1, method: "ping" }, sid).catch(() => undefined);
+    const ping = await this.#connPost(f, { jsonrpc: "2.0", id: crypto.randomUUID(), method: "ping" }, sid).catch(() => undefined);
     return ping?.status === 404 || ping?.status === 400;
   }
 
@@ -1190,13 +1190,15 @@ export class SessionCore {
     for (let attempt = 0; ; attempt++) {
       const kept = this.#kv.get<string>(sessionKey(f));
       const sid = kept ?? (await this.#connInit(f));
-      const a = await this.#connPost(f, { jsonrpc: "2.0", id: 1, method, params }, sid || undefined);
+      // Its own in the session, which calls at once share: a server sends each answer to whoever asked with its id.
+      const id = crypto.randomUUID();
+      const a = await this.#connPost(f, { jsonrpc: "2.0", id, method, params }, sid || undefined);
       // A session the server forgot: initialize again, once. Unless another call here did already: its session is used.
       if (sid && attempt === 0 && (a.status === 404 || (a.status === 400 && (await this.#sessionLost(f, sid))))) {
         if (this.#kv.get<string>(sessionKey(f)) === sid) this.#kv.delete(sessionKey(f));
         continue;
       }
-      const answer = rpcAnswerOf(a.body, a.headers["content-type"] ?? null, 1);
+      const answer = rpcAnswerOf(a.body, a.headers["content-type"] ?? null, id);
       if (!answer) throw new UpstreamError(`${f.app} answered ${a.status}.`);
       if (answer.error) throw new UpstreamError(answer.error.message ?? "The server refused the call.", answer.error.code);
       return answer.result;
