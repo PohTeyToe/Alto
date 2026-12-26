@@ -236,7 +236,7 @@ export async function storeBuild(c: CatalogApp): Promise<{ bytes: ArrayBuffer; v
 }
 
 /**
- * Home's open of a store app that isn't here yet (the App Store, Home's dock's Files): added (storeApp), then opened as
+ * Home's open of a store app that isn't here yet (the App Store, Home's Browse): added (storeApp), then opened as
  * Home opens any app (openApp). Answers the tab to go to, or undefined as openApp does. Its sandbox starts on the click, ahead of the install
  * (store-boot.ts), and the shell's own offline downloads wait for it (prioritizeApp).
  */

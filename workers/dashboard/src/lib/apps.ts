@@ -890,8 +890,8 @@ export async function setHomeLayout(layout: { order: string[]; dock: string[] })
 }
 
 /**
- * A file or a folder on Home (Browse's Add to Home, files-app.ts): an icon among the apps', which a drag moves and the
- * dock takes as any other. It names what it stands for and never holds it: a file gone from its host opens nothing.
+ * A file or a folder on Home (Browse's Add to Home, files-app.ts): an icon among the apps', which a drag moves as
+ * any other. It names what it stands for and never holds it: a file gone from its host opens nothing.
  */
 export interface HomePin {
   /** Its icon's key on Home (pinKey). */

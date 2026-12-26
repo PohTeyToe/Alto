@@ -73,7 +73,7 @@ const BROWSE_WAIT_MS = 400;
 /**
  * alto.files.all(): every file on every host and the hosts' folders, read-only (a draft's `location` says it is one); not
  * the file apps' own (the caller's, `self`, and the other's). With them, the apps here but the file apps, which of it all is
- * on Home, in the grid or the dock, what of it is a favorite, and whether the person has the store (shown in Browse's Applications). `soFar`: what is known within a moment,
+ * on Home, what of it is a favorite, and whether the person has the store (shown in Browse's Applications). `soFar`: what is known within a moment,
  * each host still being asked or out of reach marked. Browse's also names who is in the shared cloud files (cloudPeople);
  * until that is known `peopleComing` says so, and Browse lists again. The cloud's state stays its files' own: Browse keeps
  * what it had of a host still being asked, so a rename or a delete wouldn't show. So `parts` doesn't call the cloud loading

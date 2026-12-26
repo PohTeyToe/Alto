@@ -447,7 +447,7 @@ function Recents({ Section = SidebarSection }: { Section?: (props: { label: stri
     }
     const all: Recent[] = [
       ...files.flatMap((file): Recent[] => (file.at && !isApp(file) && !pins.includes(file.key) ? [{ kind: "file", at: changed(file), used: Math.max(file.at, changed(file)), name: file.title, file }] : [])),
-      // An app opened as one (from Home, the dock, Search): its start page, or its home file, which isn't a row above.
+      // An app opened as one (from Home, Search): its start page, or its home file, which isn't a row above.
       // And an app that keeps no files: it is the app, not a file of it. An app has nothing to change, so it stays
       // where it came in: by when it was first opened here. Not an app that opens its last-used file: that is a row above.
       ...apps.flatMap((app): Recent[] => {

@@ -10,7 +10,7 @@ export const WELCOME_FILE = "welcome";
 /** The notes, left to right: what each is about, then what to know. An arrow joins each to the next. */
 const NOTES = [
   { fill: "yellow-soft", text: "Apps\n\nHome holds your apps. Click one to open it. Right-click one, or the ground between them, for more." },
-  { fill: "blue-soft", text: "Files\n\nWhat you make in an app is a file, like this board. Browse, in the dock, lists them all." },
+  { fill: "blue-soft", text: "Files\n\nWhat you make in an app is a file, like this board. Browse, on Home, lists them all." },
   { fill: "green-soft", text: "On Home\n\nIn Browse, right-click a file or a folder and choose Add to Home. On Home, its menu shows it as a widget." },
   { fill: "pink-soft", text: "Yours to keep\n\nSigned out, a board stays in this browser, which may clear it. Sign in and it moves to your account, to keep and to share." },
 ];
