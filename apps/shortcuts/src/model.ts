@@ -36,7 +36,6 @@ export const shortcut = z.strictObject({
   steps: z.array(step).max(MAX_STEPS),
   title: line(80).describe("The list’s title. {date} in it becomes the day of the run."),
   format: z.enum(["checklist", "bullets", "numbered", "plain"]),
-  first: z.enum(["copy", "download"]).describe("The result’s main button. The other one stays beside it."),
 });
 export type Shortcut = z.infer<typeof shortcut>;
 export type Step = z.infer<typeof step>;
@@ -67,7 +66,6 @@ export const examples: Shortcut[] = [
     ],
     title: "Groceries",
     format: "checklist",
-    first: "copy",
   },
   {
     id: "meeting",
@@ -77,7 +75,6 @@ export const examples: Shortcut[] = [
     steps: [{ kind: "tasks" }, { kind: "unique", matchCase: false }],
     title: "Follow-up",
     format: "checklist",
-    first: "copy",
   },
   {
     id: "reading",
@@ -87,10 +84,9 @@ export const examples: Shortcut[] = [
     steps: [{ kind: "links" }, { kind: "unique", matchCase: true }],
     title: "Reading list",
     format: "bullets",
-    first: "download",
   },
 ];
 
 export function newShortcut(name: string): Shortcut {
-  return { id: crypto.randomUUID(), name, icon: "bolt", input: "", steps: [], format: "checklist", title: name, first: "copy" };
+  return { id: crypto.randomUUID(), name, icon: "bolt", input: "", steps: [], format: "checklist", title: name };
 }

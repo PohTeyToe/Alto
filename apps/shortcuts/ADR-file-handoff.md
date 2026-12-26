@@ -18,9 +18,9 @@ giving the app access to unrelated files or letting a saved action write into a 
   and agents use the same validated edits through MCP. Owners and editors change the file. Other readers can
   inspect it. Reject conflicting edits and preserve changes to other fields. A device copy can initialize an
   untouched host once. Use one Home library per person, as Stickies does.
-- Keep a note draft in the tab while someone types. Run and export use those words immediately. Save after
+- Keep what someone types (the note, the title, the text in steps) in the tab. Run and export use those words immediately. Save after
   a pause or on blur against the text the edit started from. On conflict keep the local words available
-  until the person chooses to use the saved note.
+  until the person chooses to use the saved version.
 - Agents can edit a definition but cannot run it. A run uses a snapshot. Show the instruction and ask before
   sending text to AI, even when another editor or an imported shortcut supplied the step. A note requested at
   run time stays in that tab, outside the library, agent tools and exports.

@@ -103,7 +103,9 @@ type FileProps = {
   problem: string;
 };
 
-type NoteDraft = { base: Shortcut; text: string; problem?: string };
+type Values = Partial<Omit<Shortcut, "id">>;
+/** What was typed and isn't saved yet, and the shortcut as it was when the typing began. */
+type Draft = { base: Shortcut; values: Values; problem?: string };
 
 function App({ state, worker, connection, edit, problem }: FileProps) {
   const { shortcuts } = state;
@@ -117,10 +119,13 @@ function App({ state, worker, connection, edit, problem }: FileProps) {
   const [pending, setPending] = useState(0);
   const [toasts, setToasts] = useState<Toast[]>([]);
   const [unsaved, setUnsaved] = useState<{ shortcut: Shortcut; reason: string }>();
-  const [drafts, setDrafts] = useState<NoteDraft[]>([]);
-  const draft = drafts.find(({ base }) => base.id === saved?.id && !saved.ask);
-  const oversize = draft && draft.text.length > MAX_INPUT;
-  const current = saved && draft ? { ...saved, input: draft.text } : saved;
+  const [drafts, setDrafts] = useState<Draft[]>([]);
+  const draft = drafts.find(({ base }) => base.id === saved?.id);
+  // Someone turned on Ask each run while the note was typed: it is kept apart from the shortcut (below).
+  const { input: note, ...rest } = draft?.values ?? {};
+  const typed: Values = note === undefined || saved?.ask ? rest : { ...rest, input: note };
+  const oversize = (typed.input?.length ?? 0) > MAX_INPUT;
+  const current = saved && draft ? { ...saved, ...typed } : saved;
   const picker = useRef<HTMLInputElement>(null);
   const full = shortcuts.length >= MAX_SHORTCUTS;
   const report = (toast?: Toast) => setToasts(toast ? [toast] : []);
@@ -153,38 +158,48 @@ function App({ state, worker, connection, edit, problem }: FileProps) {
     }
   }
 
+  /** The drafts with `draft` in place of its shortcut's last one, or without it once it holds nothing. */
+  const put = (all: Draft[], draft: Draft) => [...all.filter((d) => d.base.id !== draft.base.id), ...(Object.keys(draft.values).length ? [draft] : [])];
   function discardDraft(id: string) {
     setDrafts((all) => all.filter(({ base }) => base.id !== id));
   }
-
-  function typeNote(text: string) {
-    if (!editable || !saved || saved.ask) return;
-    // A remote edit during typing must not become the basis of our next save.
-    const base = draft?.base ?? saved;
-    setDrafts((all) => [...all.filter((d) => d.base.id !== base.id), { base, text }]);
+  /** Takes what is being sent out of the draft. */
+  function take(sent: Values) {
+    if (draft) setDrafts((all) => put(all, { ...draft, values: Object.fromEntries(Object.entries(draft.values).filter(([key]) => !(key in sent))) }));
   }
 
-  async function queueNote() {
-    if (!draft || !editable || oversize || draft.problem) return false;
-    const { base, text } = draft;
+  function type(values: Values) {
+    if (!editable || !saved) return;
+    // A remote edit during typing must not become the basis of our next save.
+    setDrafts((all) => put(all, { base: draft?.base ?? saved, values: { ...draft?.values, ...values } }));
+  }
+
+  async function saveTyped() {
+    if (!draft || !editable || draft.problem) return false;
+    const { input, ...others } = typed;
+    const values: Values = input === undefined || oversize ? others : typed;
+    if (!Object.keys(values).length) return false;
+    const { base } = draft;
     // Once queued, App owns the pending edit and restores refusals. Let the kit schedule the next
     // draft immediately, even when only whitespace differs while this save is in flight.
-    discardDraft(base.id);
-    void send(change(base, { input: text }), (problem) => {
+    take(values);
+    void send(change(base, values), (problem) => {
       setDrafts((all) => {
         const newer = all.find((d) => d.base.id === base.id);
         // On a slow connection two saves can be refused in turn. The later one has the newer words.
-        return [...all.filter((d) => d.base.id !== base.id), { base, text: newer && !newer.problem ? newer.text : text, problem }];
+        const kept = newer && !newer.problem ? { ...values, ...newer.values } : { ...newer?.values, ...values };
+        return put(all, { base: { ...(newer?.base ?? base), ...Object.fromEntries(Object.keys(values).map((key) => [key, base[key as keyof Values]])) }, values: kept, problem });
       });
     });
     return true;
   }
 
-  function update(values: Partial<Shortcut>) {
+  function update(values: Values) {
     if (!editable || !saved) return;
-    const base = values.input !== undefined && draft ? draft.base : saved;
-    if (values.input !== undefined && draft) discardDraft(base.id);
-    void send(change(base, values), { ...base, ...values });
+    // Built on what is being typed there, if anything is: both go in one edit.
+    const base = draft && Object.keys(values).some((key) => key in draft.values) ? { ...saved, ...Object.fromEntries(Object.keys(values).map((key) => [key, draft.base[key as keyof Values]])) } : saved;
+    take(values);
+    void send(change(base, values), { ...saved, ...typed, ...values });
   }
 
   async function append(shortcut: Shortcut) {
@@ -221,20 +236,24 @@ function App({ state, worker, connection, edit, problem }: FileProps) {
       {!worker && <Notice title="This device keeps a temporary copy.">Export your shortcuts or open this file while signed in to keep them.</Notice>}
       {full && editable && <Notice title="This file holds 50 shortcuts. Remove one to add another." />}
       {drafts
-        .filter(({ base }) => !shortcuts.some((s) => s.id === base.id && !s.ask))
-        .map(({ base, text }) => (
+        .filter(({ base, values }) => !shortcuts.some((s) => s.id === base.id && !(s.ask && values.input !== undefined)))
+        .map(({ base, values }) => (
           <Notice
             key={base.id}
             tone="warning"
-            title={"The unsaved note for “" + base.name + "” is still here."}
-            action={{ label: "Download note", run: () => download(base.name + ".txt", text, "text/plain") }}
+            title={"Your unsaved edit to “" + base.name + "” is still here."}
+            action={
+              values.input === undefined
+                ? { label: "Export my copy", run: () => exportShortcut({ ...base, ...values }) }
+                : { label: "Download note", run: () => download(base.name + ".txt", values.input!, "text/plain") }
+            }
             onClose={() => discardDraft(base.id)}
           >
-            The shortcut changed. Download the text before closing this message.
+            The shortcut changed or was deleted. Keep a copy before closing this message.
           </Notice>
         ))}
       {draft?.problem && (
-        <Notice tone="problem" title="Your note hasn’t been saved." action={{ label: "Use saved note", run: () => discardDraft(draft.base.id) }}>
+        <Notice tone="problem" title="Your edit hasn’t been saved." action={{ label: "Use saved version", run: () => discardDraft(draft.base.id) }}>
           {draft.problem} You can still run or export your draft.
         </Notice>
       )}
@@ -270,7 +289,7 @@ function App({ state, worker, connection, edit, problem }: FileProps) {
           </Item>
         )}
         {oversize ? (
-          <Item icon={FileDownloadIcon} onSelect={() => download(current.name + ".txt", draft.text, "text/plain")}>
+          <Item icon={FileDownloadIcon} onSelect={() => download(current.name + ".txt", current.input, "text/plain")}>
             Download note
           </Item>
         ) : (
@@ -318,7 +337,7 @@ function App({ state, worker, connection, edit, problem }: FileProps) {
         <Studio
           key={current.id}
           shortcut={current}
-          note={{ type: typeNote, save: queueNote }}
+          typing={{ type, save: saveTyped }}
           editable={editable}
           change={update}
           {...{ sidebar, addShortcut, header, notice, report }}

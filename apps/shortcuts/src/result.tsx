@@ -23,7 +23,6 @@ export function Result({ snapshot, stale, check }: { snapshot: Snapshot; stale: 
   const { format } = shortcut;
   const plain = format === "plain";
   const text = render(format, title, items, checked);
-  const first = shortcut.first === "copy";
   const detail = count(items.length) + (duplicates ? " · " + duplicates + (duplicates === 1 ? " duplicate removed" : " duplicates removed") : "");
 
   useEffect(() => {
@@ -38,8 +37,7 @@ export function Result({ snapshot, stale, check }: { snapshot: Snapshot; stale: 
   const copyButton = (
     <button
       type="button"
-      key="copy"
-      className={first ? "solid-btn" : "muted-btn"}
+      className="solid-btn"
       onClick={() => {
         void copyText(text).then(
           () => setCopy("copied"),
@@ -57,8 +55,7 @@ export function Result({ snapshot, stale, check }: { snapshot: Snapshot; stale: 
   const fileButton = (
     <button
       type="button"
-      key="download"
-      className={first ? "muted-btn" : "solid-btn"}
+      className="muted-btn"
       onClick={() => download(title + (plain ? ".txt" : ".md"), text, plain ? "text/plain" : "text/markdown")}
     >
       <Icon name={FileDownloadIcon} />
@@ -131,7 +128,10 @@ export function Result({ snapshot, stale, check }: { snapshot: Snapshot; stale: 
           </Fold>
         </div>
       )}
-      <div className="exports">{first ? [copyButton, fileButton] : [fileButton, copyButton]}</div>
+      <div className="exports">
+        {copyButton}
+        {fileButton}
+      </div>
       {copy === "blocked" && (
         <Notice tone="problem" title="The browser blocked copying.">
           Select the text above and copy it, or download the file.

@@ -26,6 +26,7 @@ import {
 } from "@hugeicons/core-free-icons";
 import { ChoiceField, Confirm, Icon, IconButton, Item, Line, Menu, Notice, NumberField, Switch, useDraft, type Toast } from "alto-ui/kit";
 import { usePanels } from "alto-ui/kit/panels";
+import { escapes } from "alto-ui/keys";
 import { useRef, useState, type DragEvent } from "react";
 import { message } from "./library";
 import { MAX_INPUT, MAX_STEPS, type Shortcut, type Step } from "./model";
@@ -75,7 +76,7 @@ export function Actions({ add, drag }: { add?: (step: Step) => void; drag: DragA
           value={search}
           onChange={(e) => setSearch(e.target.value)}
           onKeyDown={(e) => {
-            if (e.key === "Escape" && search) {
+            if (escapes(e) && search) {
               e.preventDefault();
               e.stopPropagation();
               setSearch("");
@@ -195,26 +196,52 @@ function Choice<T extends string>({
 function Field({
   label,
   value,
-  change,
+  type,
+  save,
   editable,
   placeholder = label,
   max = 200,
 }: {
   label: string;
   value: string;
-  change: (text: string) => void;
+  type: (text: string) => void;
+  save: Typing["save"];
   editable: boolean;
   placeholder?: string;
   max?: number;
 }) {
+  const draft = useDraft(value, save);
   return (
     <div className="field">
-      <input aria-label={label} placeholder={placeholder} value={value} maxLength={max} readOnly={!editable} onChange={(e) => change(e.target.value)} />
+      <input
+        aria-label={label}
+        placeholder={placeholder}
+        value={value}
+        maxLength={max}
+        readOnly={!editable}
+        onBlur={draft.onBlur}
+        onChange={(e) => {
+          type(e.target.value);
+          draft.onChange(e);
+        }}
+      />
     </div>
   );
 }
 
-function Parameter({ step, change, editable }: { step: Step; change: (step: Step) => void; editable: boolean }) {
+function Parameter({
+  step,
+  change,
+  type,
+  save,
+  editable,
+}: {
+  step: Step;
+  change: (step: Step) => void;
+  type: (step: Step) => void;
+  save: Typing["save"];
+  editable: boolean;
+}) {
   switch (step.kind) {
     case "split":
       return (
@@ -283,20 +310,20 @@ function Parameter({ step, change, editable }: { step: Step; change: (step: Step
             value={step.keep ? "keep" : "remove"}
             change={(v) => change({ ...step, keep: v === "keep" })}
           />
-          <Field label="Text to look for" editable={editable} value={step.text} change={(text) => change({ ...step, text })} />
+          <Field label="Text to look for" editable={editable} value={step.text} save={save} type={(text) => type({ ...step, text })} />
         </div>
       );
     case "replace":
       return (
         <div className="panel-two">
-          <Field label="Find" editable={editable} value={step.find} change={(find) => change({ ...step, find })} />
-          <Field label="Replace with" editable={editable} value={step.with} change={(text) => change({ ...step, with: text })} />
+          <Field label="Find" editable={editable} value={step.find} save={save} type={(find) => type({ ...step, find })} />
+          <Field label="Replace with" editable={editable} value={step.with} save={save} type={(text) => type({ ...step, with: text })} />
         </div>
       );
     case "template":
       return (
         <>
-          <Field label="Item format" editable={editable} value={step.text} change={(text) => change({ ...step, text })} />
+          <Field label="Item format" editable={editable} value={step.text} save={save} type={(text) => type({ ...step, text })} />
           <p className="hint">
             Use {"{item}"} for the item, {"{n}"} for its number and {"{date}"} for today.
           </p>
@@ -311,7 +338,8 @@ function Parameter({ step, change, editable }: { step: Step; change: (step: Step
             editable={editable}
             max={500}
             value={step.prompt}
-            change={(prompt) => change({ ...step, prompt })}
+            save={save}
+            type={(prompt) => type({ ...step, prompt })}
           />
           <p className="hint">Sends the items at this step and your instruction to the AI model set up in Alto Settings when you run it.</p>
         </>
@@ -322,8 +350,9 @@ function Parameter({ step, change, editable }: { step: Step; change: (step: Step
 }
 
 type Change = (values: Partial<Shortcut>) => void;
-export type NoteEditor = { type: (text: string) => void; save: () => Promise<boolean> };
-type Editor = { shortcut: Shortcut; editable: boolean; change: Change; note: NoteEditor };
+/** What is being typed: `type` shows it at once, for Run and Export too, and `save`, which the kit's useDraft times, sends it. */
+export type Typing = { type: Change; save: () => Promise<boolean> };
+type Editor = { shortcut: Shortcut; editable: boolean; change: Change; typing: Typing };
 
 export function tooLong(text: string) {
   return text.length > MAX_INPUT ? (
@@ -333,9 +362,9 @@ export function tooLong(text: string) {
   ) : null;
 }
 
-function Source({ shortcut, change, editable, report, note }: Editor & { report: (toast: Toast) => void }) {
+function Source({ shortcut, change, editable, report, typing }: Editor & { report: (toast: Toast) => void }) {
   // The kit schedules the save. Run and export need the exact, untrimmed words before it fires.
-  const draft = useDraft(shortcut.input, note.save);
+  const draft = useDraft(shortcut.input, typing.save);
   const picker = useRef<HTMLInputElement>(null);
   const [reading, setReading] = useState(false);
   const [remove, setRemove] = useState<Change>();
@@ -390,7 +419,7 @@ function Source({ shortcut, change, editable, report, note }: Editor & { report:
             value={shortcut.input}
             onBlur={draft.onBlur}
             onChange={(e) => {
-              note.type(e.target.value);
+              typing.type({ input: e.target.value });
               draft.onChange(e);
             }}
             placeholder="Type or paste a note…"
@@ -431,7 +460,7 @@ function Source({ shortcut, change, editable, report, note }: Editor & { report:
 
 export function Flow({
   shortcut,
-  note,
+  typing,
   editable,
   change,
   report,
@@ -446,16 +475,12 @@ export function Flow({
   add?: (step: Step, index: number) => void;
   move: (from: number, to: number) => void;
 }) {
-  const { steps, format, first } = shortcut;
+  const { steps, format } = shortcut;
   const [removing, setRemoving] = useState<{ title: string; remove: () => void }>();
-  function splice(index: number, ...next: Step[]) {
-    const copy = [...steps];
-    copy.splice(index, 1, ...next);
-    change({ steps: copy });
-  }
+  const without = (index: number, ...next: Step[]) => ({ steps: [...steps.slice(0, index), ...next, ...steps.slice(index + 1)] });
   return (
     <>
-      <Source {...{ shortcut, editable, change, report, note }} />
+      <Source {...{ shortcut, editable, change, report, typing }} />
       <ol className="steps" aria-label="Actions">
         {steps.map((step, i) => {
           const { title, icon } = actions[step.kind];
@@ -480,14 +505,20 @@ export function Flow({
                         Move down
                       </Item>
                       <Line />
-                      <Item danger icon={Delete02Icon} onSelect={() => setRemoving({ title, remove: () => splice(i) })}>
+                      <Item danger icon={Delete02Icon} onSelect={() => setRemoving({ title, remove: () => change(without(i)) })}>
                         Remove action
                       </Item>
                     </Menu>
                   )}
                 </div>
                 <div className="parameter">
-                  <Parameter step={step} editable={editable} change={(value) => splice(i, value)} />
+                  <Parameter
+                    step={step}
+                    editable={editable}
+                    change={(value) => change(without(i, value))}
+                    type={(value) => typing.type(without(i, value))}
+                    save={typing.save}
+                  />
                 </div>
               </div>
             </li>
@@ -501,31 +532,19 @@ export function Flow({
           <Icon name={ListViewIcon} />
           <h2>Output</h2>
         </div>
-        <div className="panel-two">
-          <div className="panel-named">
-            <span>List format</span>
-            <Choice
-              label="List format"
-              editable={editable}
-              options={{ checklist: "Checklist", bullets: "Bullet list", numbered: "Numbered list", plain: "Plain text" }}
-              value={format}
-              change={(format) => change({ format })}
-            />
-          </div>
-          <div className="panel-named">
-            <span>First action</span>
-            <Choice
-              label="First action"
-              editable={editable}
-              options={{ copy: "Copy", download: "Download" }}
-              value={first}
-              change={(first) => change({ first })}
-            />
-          </div>
+        <div className="panel-named">
+          <span>List format</span>
+          <Choice
+            label="List format"
+            editable={editable}
+            options={{ checklist: "Checklist", bullets: "Bullet list", numbered: "Numbered list", plain: "Plain text" }}
+            value={format}
+            change={(format) => change({ format })}
+          />
         </div>
         <label className="panel-named">
           <span>List title</span>
-          <Field label="List title" value={shortcut.title} editable={editable} max={80} change={(title) => change({ title })} />
+          <Field label="List title" value={shortcut.title} editable={editable} max={80} save={typing.save} type={(title) => typing.type({ title })} />
         </label>
         <p className="hint">Type {"{date}"} to add the day of the run.</p>
       </section>

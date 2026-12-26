@@ -35,13 +35,13 @@ right panel holds the actions and result.
 
 | Group | Actions |
 |---|---|
-| Text & lists | **Split text**, **Clean up items** (drops bullets, numbers and checkboxes), **Remove duplicates**, **Count repeats** (`bread ×2`), **Sort items**, **Limit items** (first or last 1–1,000) |
+| Text & lists | **Split text** (a comma inside a number, like “1,5 l”, stays), **Clean up items** (drops bullets, a list’s numbers and checkboxes, but keeps “3. Oktober”), **Remove duplicates**, **Count repeats** (`bread ×2`), **Sort items**, **Limit items** (first or last 1–1,000) |
 | Filter & change | **Filter items** (keep or remove matches), **Replace text** (plain text, any case), **Format each item** (`Buy {item}`, with `{n}` for its number and `{date}` for the day) |
 | Extract | **Get unchecked tasks**, **Clean links**, **Extract details** (email addresses, `#tags`, `@mentions`, or numbers and prices) |
 | AI | **Ask AI** (an instruction such as “Group by supermarket aisle”) |
 
-Under **Output**, choose a checklist, bullets, a numbered list or plain text. **First action** puts
-either **Copy** or **Download** first. Plain text downloads as a `.txt` file. Type `{date}` in the
+Under **Output**, choose a checklist, bullets, a numbered list or plain text. The result has
+**Copy** and **Download**. Plain text downloads as a `.txt` file. Type `{date}` in the
 list title to include the day of the run.
 
 The shortcut menu can rename, duplicate, export or delete a shortcut. **Import shortcut** adds a
@@ -71,10 +71,10 @@ supplied for that run. The examples use no AI.
 Each person has one Shortcuts library in Home. Owners and editors can change shortcuts. Viewers can
 run and export them. Statewire shows changes across tabs, and edits to different fields combine.
 
-The note saves when you pause typing or leave the field. **Run** and **Export shortcut** use the words
-in the editor immediately. If someone else saved a different note while you were typing, your draft
-stays in the tab. Run or export it before choosing **Use saved note** to discard it and see their edit.
-For conflicts in other fields, **Export my copy** keeps the unsaved edit.
+The note, the title and the text in steps save when you pause typing or leave the field. **Run** and
+**Export shortcut** use the words in the editor immediately. If someone else changed the same field while
+you were typing, your words stay in the tab. Run or export them before choosing **Use saved version** to
+discard them and see the other edit. For conflicts in other fields, **Export my copy** keeps the unsaved edit.
 
 Agents can call the file's MCP tools. `list` returns saved shortcuts and the current `rev`. Send
 that revision with a complete shortcut to `save` or with an ID to `remove`. A stale revision requires
