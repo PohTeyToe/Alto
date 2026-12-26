@@ -11,6 +11,7 @@
     "./clipboard": "./src/clipboard.ts",
     "./diff": "./src/diff.tsx",
     "./diff-counts": "./src/diff-counts.ts",
+    "./code-colors": "./src/code-colors.ts",
     "./cn": "./src/cn.ts",
     "./dropdown-menu": "./src/dropdown-menu.tsx",
     "./error-text": "./src/error-text.ts",
@@ -27,6 +28,7 @@
     "./kit/activity-graph": "./src/kit/activity-graph.tsx",
     "./kit/chart": "./src/kit/chart.tsx",
     "./kit/code": "./src/kit/code.tsx",
+    "./kit/code-files": "./src/kit/code-files.tsx",
     "./kit/bg": "./src/kit/bg.tsx",
     "./kit/bg-colors": "./src/kit/bg-colors.ts",
     "./kit/fold": "./src/kit/fold.tsx",
@@ -91,6 +93,7 @@
     "react-resizable-panels": "4.27.7",
     "react-markdown": "^10.1.0",
     "remark-gfm": "^4.0.1",
+    "shiki": "4.7.0",
     "tw-animate-css": "^1.5.0",
     "tw-shimmer": "0.4.16"
   },

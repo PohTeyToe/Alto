@@ -52,6 +52,30 @@
   font-weight: 400;
 }
 
+/* A file's kind, dark in its color on a light tile of it. */
+.file-kind {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 20px;
+  height: 20px;
+  border-radius: 6px;
+  background: color-mix(in srgb, var(--kind) 10%, var(--surface));
+  color: color-mix(in oklab, var(--kind) 82%, #000);
+}
+.file-kind > span {
+  display: grid;
+}
+@media (prefers-color-scheme: dark) {
+  .file-kind {
+    background: color-mix(in srgb, var(--kind) 18%, var(--surface));
+    color: color-mix(in oklab, var(--kind) 62%, #fff);
+  }
+}
+.files-split {
+  height: 100%;
+}
+
 .trace {
   display: grid;
   gap: 6px;
