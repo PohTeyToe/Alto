@@ -39,7 +39,7 @@ export function NewFilePanel({ app, hosts, folders, busy, onMake }: { app: Insta
       {named && (
         <label className="flex flex-col gap-1.5">
           <span className={label}>Name</span>
-          <input autoFocus type="text" className={`${field} placeholder:text-kit-ink-2`} placeholder={host === CLOUD && startsAsDraft(app) ? "Untitled" : app.name} maxLength={120} autoComplete="off" spellCheck={false} value={name} onChange={(e) => setName(e.target.value)} />
+          <input autoFocus type="text" className={`${field} placeholder:text-kit-ink-2`} placeholder={host === CLOUD && !folder && startsAsDraft(app) ? "Untitled" : app.name} maxLength={120} autoComplete="off" spellCheck={false} value={name} onChange={(e) => setName(e.target.value)} />
         </label>
       )}
       {hosts.length > 1 ? (
