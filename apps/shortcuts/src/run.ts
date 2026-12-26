@@ -91,20 +91,34 @@ function today(now = new Date()) {
 
 const escape = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
-/** "3. Oktober" is a day, not a list's third item. */
+/** What follows the number in "3. Oktober", which is a day. */
 const month =
-  /(?:Jan(?:uar)?|Jän(?:ner)?|Feb(?:ruar)?|März?|Mrz|Apr(?:il)?|Mai|Juni?|Juli?|Aug(?:ust)?|Sept?(?:ember)?|Okt(?:ober)?|Nov(?:ember)?|Dez(?:ember)?|January|February|March|May|June|July|October|December)(?![\p{L}\p{N}-])/u
-    .source;
-const quote = String.raw`^\s*(?:>(?!\s*\d)\s*)*`;
-const numbered = new RegExp(String.raw`${quote}(\d+)\.\s+(?!${month})`, "u");
+  /^(?:Jan(?:uar)?|Jän(?:ner)?|Feb(?:ruar)?|März?|Mrz|Apr(?:il)?|Mai|Juni?|Juli?|Aug(?:ust)?|Sept?(?:ember)?|Okt(?:ober)?|Nov(?:ember)?|Dez(?:ember)?|January|February|March|May|June|July|October|December)(?![\p{L}\p{N}-])/u;
+/** Quote marks. The one in "> 5 kg" says more than. */
+const quote = String.raw`^\s*(?:>(?!\s*\d+(?![\d.)]))\s*)*`;
+const numbered = new RegExp(String.raw`${quote}(\d+)\.\s+(.*)`, "u");
 /** A list's markers at the start of an item: quote marks, bullets, "1)" and checkboxes. With `numbers`, "1." too. */
-const markers = (numbers: boolean) =>
-  new RegExp(String.raw`${quote}(?:[-*+–]\s+|[•‣◦▪●·]\s*|\d+\)\s+${numbers ? String.raw`|\d+\.\s+(?!${month})` : ""})?(?:\[[ xX]\]\s+|[☐☑☒]\s*)?`, "u");
+const markers = (numbers: boolean) => new RegExp(String.raw`${quote}(?:[-*+–]\s+|[•‣◦▪●·]\s*|\d+[${numbers ? "." : ""})]\s+)?(?:\[[ xX]\]\s+|[☐☑☒]\s*)?`, "u");
 
-/** Whether the numbers in front of items count them (1. 2. 3., or 1. 1. 1.), rather than say something: a day, a floor, "1. FC Köln". */
-function inOrder(items: string[]) {
-  const numbers = items.flatMap((item) => numbered.exec(item)?.[1] ?? []).map(Number);
-  return numbers.length > 1 && numbers[0] === 1 && numbers.every((n, i) => !i || n === 1 || n === numbers[i - 1]! + 1);
+/**
+ * Whether "1." in front of items numbers a list, told from all of them: they count up from 1, or most items have a number
+ * and not all the same (a list that was sorted or filtered). One alone ("1. FC Köln"), and days, say something themselves.
+ */
+function isNumbered(items: string[]) {
+  const found = items.flatMap((item) => {
+    const [, n, words] = numbered.exec(item) ?? [];
+    return n ? [{ n: Number(n), day: month.test(words!) }] : [];
+  });
+  if (found.length < 2 || found.filter((f) => f.day).length * 2 > found.length) return false;
+  const counts = found[0]!.n === 1 && found.every(({ n }, i) => !i || n === 1 || n === found[i - 1]!.n + 1);
+  return counts || (found.length * 2 >= items.length && found.some(({ n }) => n !== found[0]!.n));
+}
+
+/** "1,5", "1,200" and "1.234,56": digits with commas that can be one number. "1,2,3" and "2,3.50" can't, so they are a list. */
+const oneNumber = /^(?:\d+,\d+|\d{1,3}(?:,\d{3})+(?:\.\d+)?|\d{1,3}(?:\.\d{3})+,\d+)$/;
+function splitCommas(text: string) {
+  const held = text.replace(/\d+(?:[.,]\d+)+/g, (digits) => (oneNumber.test(digits) ? digits.replaceAll(",", "\0") : digits));
+  return held.split(/[,\r\n\u2028\u2029]/).map((part) => part.replaceAll("\0", ","));
 }
 
 /**
@@ -199,10 +213,9 @@ export async function run(shortcut: Shortcut, input: string, signal: AbortSignal
     }
     switch (step.kind) {
       case "split": {
-        // A comma inside a number ("1,5 l", "1,200") is the number's.
-        const by = step.by === "commas" ? /,(?!\d)|(?<!\d),|[\r\n\u2028\u2029]/ : step.by === "semicolons" ? /[;\r\n\u2028\u2029]/ : /[\r\n\u2028\u2029]/;
+        const by = step.by === "semicolons" ? /[;\r\n\u2028\u2029]/ : /[\r\n\u2028\u2029]/;
         items = items
-          .flatMap((item) => item.split(by))
+          .flatMap((item) => (step.by === "commas" ? splitCommas(item) : item.split(by)))
           .map((s) => s.trim())
           .filter(Boolean);
         break;
@@ -234,7 +247,7 @@ export async function run(shortcut: Shortcut, input: string, signal: AbortSignal
         break;
       }
       case "clean": {
-        const marker = markers(inOrder(items));
+        const marker = markers(isNumbered(items));
         items = items.map((item) => item.replace(marker, "").replace(/\s+/g, " ").trim()).filter(Boolean);
         break;
       }

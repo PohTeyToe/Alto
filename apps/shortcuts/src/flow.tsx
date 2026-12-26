@@ -32,7 +32,7 @@ import { message } from "./library";
 import { MAX_INPUT, MAX_STEPS, type Shortcut, type Step } from "./model";
 
 export const actions = {
-  split: { title: "Split text", icon: GitBranchIcon, initial: { kind: "split", by: "commas" }, hint: "Separate a note into items" },
+  split: { title: "Split text", icon: GitBranchIcon, initial: { kind: "split", by: "commas" }, hint: "Separate a note into items. “1,5” stays one" },
   clean: { title: "Clean up items", icon: EraserIcon, initial: { kind: "clean" }, hint: "Remove bullets, numbers and checkboxes" },
   unique: { title: "Remove duplicates", icon: TickDouble01Icon, initial: { kind: "unique", matchCase: false }, hint: "Keep one copy of each item" },
   count: { title: "Count repeats", icon: FunctionIcon, initial: { kind: "count" }, hint: "Merge repeats into “bread ×2”" },
