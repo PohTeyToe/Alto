@@ -33,7 +33,7 @@ import { BROWSE_ENTRY, CANVAS_ENTRY, CHAT_ENTRY, EXPLORE_ENTRY, SLOTS, STARTERS,
 import { appIcon } from "../lib/home-records";
 import { mine } from "../lib/brought";
 import { earlierHome, tellFull, toldEarlier, restoreEarlier } from "../lib/home-sync";
-import { openBrowse } from "../lib/open-browse";
+import { browseAt, openBrowse } from "../lib/open-browse";
 import { pressedInAlto } from "../lib/first-open";
 import { alreadyOffered } from "../lib/offered";
 import { useFiles } from "../lib/use-files";
@@ -103,7 +103,7 @@ const AppInfo = lazy(() => import("../components/AppInfo").then((m) => ({ defaul
  */
 const LAST = [STORE_ID, "browse", "examples"];
 /**
- * What Home leaves to Library (pages/Library.tsx), whoever is signed in and wherever it runs: the Files
+ * What Home leaves to Browse, whoever is signed in and wherever it runs: the Files
  * app. A place an older layout saved for it is not used.
  */
 const TUCKED = new Set(["files"]);
@@ -165,7 +165,7 @@ function withHidden(next: string[], saved: SavedHome, keep: (key: string) => boo
 /**
  * Home: the person's apps, an icon and a name each. On a desktop the icons are a grid in rows from the top left; on a
  * phone it is a phone's home screen: the icons four to a row. Trash is Browse's.
- * The Files app is the library's (TUCKED); Agents, Developer and Settings have no icon here. Every app can be removed,
+ * The Files app (TUCKED), Agents, Developer and Settings have no icon here. Every app can be removed,
  * for good. A drag moves any icon among the others, and the layout is kept (lib/apps.ts setHomeLayout). A right-click or
  * a long press on the ground opens
  * Add's menu; on an icon, the icon's, or with several picked and it one of them, theirs.
@@ -486,7 +486,7 @@ export function Dashboard() {
     const one = others.length === 1 ? icons.get(others[0]!) : undefined;
     const detail = others.includes(STORE_ID)
       ? `${touched() ? "Touch and hold" : "Right-click"} Home to show it again`
-      : `${others.some((id) => mayListFiles(notHere.get(id)?.id)) ? "Your files stay where they are. " : ""}${account === "signed-in" ? "Gone on all your devices. " : ""}${notHere.get(one?.key ?? "")?.away ? "A device that has it keeps it in its Library" : `${storePlace.name} has it`}`;
+      : `${others.some((id) => mayListFiles(notHere.get(id)?.id)) ? "Your files stay where they are. " : ""}${account === "signed-in" ? "Gone on all your devices. " : ""}${notHere.get(one?.key ?? "")?.away ? "A device that has it keeps it" : `${storePlace.name} has it`}`;
     setAlert({ id: Date.now(), text: `${one?.name ?? `${others.length} apps`} removed`, detail: one || others.includes(STORE_ID) ? detail : "", action: { label: "Undo", run: () => setOff(others, false) } });
   }
   const appItem = (a: AppSummary): AppsItem => ({
@@ -552,7 +552,7 @@ export function Dashboard() {
    * folder's is Browse's, in the folder its address names (apps/browse/src/main.tsx placeAt).
    */
   async function pinTab(pin: HomePin): Promise<OpenAt | undefined> {
-    if (pin.kind === "folder") return openBrowse(`/?host=${encodeURIComponent(pin.host ?? "")}&folder=${encodeURIComponent(pin.id)}`);
+    if (pin.kind === "folder") return openBrowse(browseAt(pin.host ?? "", pin.id));
     const f = await pinnedFile(pin);
     return { id: f ? await openHomeFile(f) : (await welcomeFile(pin)).id };
   }
@@ -647,8 +647,8 @@ export function Dashboard() {
   if (store) for (const key of [...icons.keys()]) if (standsIn(key) && saved.hidden?.includes(key)) icons.delete(key);
   // In the person's own order, or by name (Customize): then one that a drag moved goes back to where its name puts
   // it, their own order kept.
-  // Not on Home: the icons it leaves to the library, and the ones the person took off it (the bar's Hide from Home),
-  // which the library puts back.
+  // Not on Home: the icons it leaves to Browse, and the ones the person took off it (the bar's Hide from Home),
+  // which Browse's Add to Home puts back.
   const off = [...icons.keys()].filter((k) => saved.hidden?.includes(k) && !TUCKED.has(k));
   const tucked = [...[...icons.keys()].filter((k) => TUCKED.has(k)), ...off];
   const own = placed([...icons.keys()].filter((k) => !tucked.includes(k)), saved);
@@ -671,7 +671,7 @@ export function Dashboard() {
   };
   /**
    * Takes icons (the picked ones, or one's menu's) off Home, as aiellie.apps' Apps does (apps/apps/src/chosen.tsx
-   * every.hide): Library has them and puts them back, and so does the toast.
+   * every.hide): Browse has them and puts them back, and so does the toast.
    */
   const hideIcons = (ids: string[]) => {
     const what = ids.some((id) => pinOf(id)) ? "item" : "app";
@@ -842,10 +842,10 @@ export function Dashboard() {
       {/* The files shown as widgets, themselves: each frame over its widget's card (components/FileWidgets.tsx). */}
       <FileWidgets widgets={fileWidgets} paused={dragging || !!dragged} onState={onWidgetState} />
       {/* Only with no icon on the page, as aiellie.apps' Apps says it (apps/apps/src/apps.tsx .bare): how one gets
-          here, what makes one, and the library, which has what was taken off Home. It says an app file
+          here, what makes one, and Browse, which has what was taken off Home. It says an app file
           can be dropped here: the tips' Drop an app file points at it, so it is there for that tip too. */}
       {apps && !waiting && (onPage === 0 || tipShows === "drop") && (
-        // Home with no apps: a line, "Drop an app file here", and Create and Library under it, in the middle of the
+        // Home with no apps: a line, "Drop an app file here", and Create and Browse under it, in the middle of the
         // whole pane, over it, whatever the grid above takes. Only the row of buttons takes a press, so the ground
         // under the rest is still Home's (a drop, a right-click, the band).
         <div className="home-empty absolute inset-0 flex flex-col items-center justify-center gap-3 p-6 text-muted-foreground text-ui leading-ui text-center pointer-events-none [animation:home-empty-in_400ms_cubic-bezier(0.215,0.61,0.355,1)_both] [&_p]:m-0 [&>div]:flex [&>div]:flex-wrap [&>div]:justify-center [&>div]:gap-2 [&>div]:pointer-events-auto motion-reduce:[animation:none]!">
@@ -855,9 +855,9 @@ export function Dashboard() {
             <Button outlined className={emptyButton} onClick={add.start}>
               Create
             </Button>
-            {/* Every app of the person's, on Home or not: its page (pages/Library.tsx). */}
-            <Button outlined className={emptyButton} onClick={() => navigate("/library")}>
-              Library
+            {/* Every app of the person's, on Home or not. */}
+            <Button outlined className={emptyButton} onClick={() => void openBrowse("/").then(goFromHere(), fail)}>
+              Browse
             </Button>
           </div>
         </div>

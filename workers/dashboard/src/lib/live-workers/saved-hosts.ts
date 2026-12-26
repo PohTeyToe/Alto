@@ -215,8 +215,8 @@ export async function finishAddHost(search: string): Promise<{ host: SavedHost; 
   const old = saved.hosts.find((h) => h.id === host.id);
   await save({ ...saved, hosts: [...saved.hosts.filter((h) => h.id !== host.id), host] });
   if (old) await revokeHostToken(old.url, old.token, keyOf(old)).catch(() => {});
-  // Only a page of this shell's own: a file's or an app's link, the Library, an agent session.
-  return { host, ...(typeof pending.then === "string" && /^\/(apps\/|a\/|library|agents)/.test(pending.then) && { then: pending.then }) };
+  // Only a page of this shell's own: a file's or an app's link, an agent session.
+  return { host, ...(typeof pending.then === "string" && /^\/(apps\/|a\/|agents)/.test(pending.then) && { then: pending.then }) };
 }
 
 /** Whether a saved host refused this shell's sign-in when last asked for its files. */

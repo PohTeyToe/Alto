@@ -29,7 +29,7 @@ function App() {
   const selected = selection?.text;
   return (
     <main className="flex flex-col items-start gap-3 p-4">
-      <p className="text-neutral-500">{front ? `You have ${front.file?.name ?? front.app.name} open in ${front.app.name}.` : "Open something, and select text in it."}</p>
+      <p className="text-neutral-500">{front ? `You have ${front.file ? `${front.file.name} open in ${front.app.name}` : `${front.app.name} open`}.` : "Open something, and select text in it."}</p>
       {selected && (
         <>
           <blockquote className="line-clamp-4 border-l-2 border-neutral-300 pl-3 dark:border-neutral-700">{selected}</blockquote>

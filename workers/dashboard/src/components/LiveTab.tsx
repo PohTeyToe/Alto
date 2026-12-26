@@ -14,7 +14,6 @@ import { Wallpaper } from "./Wallpaper";
 
 const Agents = lazy(() => import("../pages/Agents").then((m) => ({ default: m.Agents })));
 const Explore = lazy(() => import("../pages/Explore").then((m) => ({ default: m.Explore })));
-const Library = lazy(() => import("../pages/Library").then((m) => ({ default: m.Library })));
 
 /** The shell's pages as they were when the person last left each, by its tab: the page's own elements, which React has let go of. */
 const left = new Map<string, HTMLElement>();
@@ -90,7 +89,6 @@ export function TabPage({ id, icon }: { id: string; icon: ReactNode }) {
           <SkeletonReveal loading={!drawn} skeleton={<SmallSkeleton />}>
             <Suspense fallback={null}>
               <Routes location={at}>
-                {["library/at/:host/:folder?", "library/:tab?"].map((path) => <Route key={path} path={path} element={draw(<Library />)} />)}
                 {/* Explore itself, not its route's StoreOpen, which goes to the person's store. */}
                 <Route path="explore" element={draw(<Explore />)} />
                 <Route path="agents" element={draw(<Agents />)} />

@@ -7,7 +7,7 @@
 // capability is the shell's to give, by DID: no prompt, no grant in Settings.
 // The DID is a did:web on Alto's own domain, so only Alto's key signs a
 // bundle that passes as it.
-import { addHomePin, changeFavorites, getApp, getFavorites, getHomeLayout, getHomePins, listApps, PIN, pinKey, removeHomePins, type AppSummary, type HomePin } from "./apps";
+import { addHomePin, changeFavorites, getApp, getFavorites, getHomeLayout, getHomePins, listApps, PIN, pinKey, removeHomePins, setHomeHidden, type AppSummary, type HomePin } from "./apps";
 import { accountsOf } from "./accounts";
 import { forkPlan } from "./file-fork";
 import { forkFile, forkRefusal } from "./fork";
@@ -18,6 +18,7 @@ import { liveWorkerHosts } from "./live-workers/hosts";
 import { parseHostInput } from "./live-workers/host-client";
 import { CLOUD, purgeAt } from "./live-workers/model";
 import { addHost, loadHosts } from "./live-workers/saved-hosts";
+import { listDevApps, promotedApp } from "./dev-store";
 import { deleteAsk, leaveAsk, type DeletePrompt } from "./delete-question";
 import { canLeave, DEVICE, deleteFile, deleteKind, fileIndex, filesSoFar, findFile, hostsOf, leaveFile, liveFileForLiveWorker, loadFileTree, loadTrash, SESSIONS_UNREAD, mustAnswer, openApp, openHomeFile, purgeFiles, restoreFile, savedName, type HomeFile } from "./files";
 import type { FileIndex, TrashedFile } from "../../../../packages/sdk/src/index.ts";
@@ -67,6 +68,19 @@ interface ListedApp {
   forkable?: true;
 }
 
+/** What the key of a draft in alto.files.all() begins with, before its id: an app being made here (dev-store.ts). Its page opens it. */
+export const DRAFT = "draft:";
+/** A draft, as alto.files.all() lists it. Read by Browse alone, in no SDK type yet. */
+interface ListedDraft {
+  key: string;
+  name: string;
+  icon?: string;
+  /** When it was last changed. */
+  edited: number;
+  /** It was added to Alto, so it is among the apps too. */
+  added?: true;
+}
+
 /** The longest Browse shows no files for (Simon, Dec 24): what has answered by then shows, and Browse puts the rest after it. */
 const BROWSE_WAIT_MS = 400;
 
@@ -74,13 +88,13 @@ const BROWSE_WAIT_MS = 400;
  * alto.files.all(): every file on every host and the hosts' folders, read-only (a draft's `location` says it is one); not
  * the file apps' own (the caller's, `self`, and the other's). With them, the apps here but the file apps, which of it all is
  * on Home, what of it is a favorite, and whether the person has the store (shown in Browse's Applications). `soFar`: what is known within a moment,
- * each host still being asked or out of reach marked. Browse's also names who is in the shared cloud files (cloudPeople);
+ * each host still being asked or out of reach marked. Browse's also has the drafts, and names who is in the shared cloud files (cloudPeople);
  * until that is known `peopleComing` says so, and Browse lists again. The cloud's state stays its files' own: Browse keeps
  * what it had of a host still being asked, so a rename or a delete wouldn't show. So `parts` doesn't call the cloud loading
  * once some of its apps' files are in: `filesComing` has the apps, by DID, whose store is still being asked, and
  * `silentDids` the ones whose store didn't answer.
  */
-export async function allFiles(self: string, soFar = false, parts = false): Promise<FileIndex & { apps: ListedApp[]; newApp: true; newLocation: true; offHome: true; downloads: true; tools: true; opensHere: true; several: true; favorites: string[]; peopleComing?: true; filesComing?: string[]; silentDids?: string[]; store?: true; account?: { name: string; image?: string; host: string } | null }> {
+export async function allFiles(self: string, soFar = false, parts = false): Promise<FileIndex & { apps: ListedApp[]; newApp: true; newLocation: true; offHome: true; downloads: true; tools: true; opensHere: true; several: true; favorites: string[]; peopleComing?: true; filesComing?: string[]; silentDids?: string[]; store?: true; appsHome: true; drafts?: ListedDraft[]; account?: { name: string; image?: string; host: string } | null }> {
   // Who is signed in isn't waited for: until that is read the cloud is still being asked too.
   const people = () => {
     const account = accountNow();
@@ -88,7 +102,7 @@ export async function allFiles(self: string, soFar = false, parts = false): Prom
   };
   // Asked for beside the listing, and read once that is here.
   people();
-  const [t, apps, { hidden }, pins, saved, favorites] = await Promise.all([soFar ? filesSoFar(parts, isBrowseApp(self) ? BROWSE_WAIT_MS : undefined) : loadFileTree(), listApps(), getHomeLayout(), getHomePins(), loadHosts(), getFavorites()]);
+  const [t, apps, { hidden }, pins, saved, favorites, drafts] = await Promise.all([soFar ? filesSoFar(parts, isBrowseApp(self) ? BROWSE_WAIT_MS : undefined) : loadFileTree(), listApps(), getHomeLayout(), getHomePins(), loadHosts(), getFavorites(), isBrowseApp(self) ? listDevApps() : undefined]);
   const account = accountNow();
   // Not another host's while the cloud's sign-in is unread.
   const first = account.status === "loading" ? undefined : accountsOf(account, saved)[0];
@@ -120,6 +134,18 @@ export async function allFiles(self: string, soFar = false, parts = false): Prom
     tools: true,
     opensHere: true,
     several: true,
+    appsHome: true,
+    ...(drafts
+      ? {
+          drafts: drafts.map((d) => ({
+            key: DRAFT + d.id,
+            name: d.name,
+            ...(d.icon ? { icon: d.icon } : {}),
+            edited: d.updatedAt,
+            ...(promotedApp(d, new Set(apps.map((a) => a.id))) ? { added: true as const } : {}),
+          })),
+        }
+      : {}),
     favorites: [...new Set(favorites.map((id) => keys.get(id) ?? id))],
     ...(coming ? { peopleComing: true as const } : {}),
     ...(late?.size ? { filesComing: [...late] } : {}),
@@ -131,7 +157,8 @@ export async function allFiles(self: string, soFar = false, parts = false): Prom
     files: index.files.map((f) => ({ ...f, ...(filesOn.has(f.key) ? onHome : {}), ...(drops.get(f.key) ? { drop: drops.get(f.key) } : {}), ...(was.has(f.key) ? { was: was.get(f.key) } : {}) })),
     folders: index.folders.map((d) => ({ ...d, ...(pinned.has(pinKey({ kind: "folder", ...d })) ? onHome : {}) })),
     apps: mine(apps)
-      .filter((a) => !mayListFiles(a.bundleId) && !removalOf(a.id))
+      // Browse lists itself only while it is off Home: this is where it is put back.
+      .filter((a) => (!mayListFiles(a.bundleId) || (isBrowseApp(a.bundleId) && !appOn(a))) && !removalOf(a.id))
       .map((a) => ({
         key: APP + a.id,
         did: a.bundleId,
@@ -170,6 +197,18 @@ function sizeAgain(id: string): Pick<HomePin, "view"> {
   const view = sizes.get(id);
   sizes.delete(id);
   return view ? { view } : {};
+}
+
+/** What Browse's Add to Home and Remove from Home open for an app, before its key. `appsHome` in alto.files.all() says this shell has them. */
+export const APP_ON_HOME = "app-on-home:";
+export const APP_OFF_HOME = "app-off-home:";
+/** Puts an app's icon on Home, or takes it off: by its slot's key where it is one of Home's own (lib/public-apps.ts SLOTS), else by its id. */
+export async function appOnHome(key: string, on: boolean): Promise<void> {
+  const apps = await listApps();
+  const app = apps.find((a) => APP + a.id === key);
+  if (!app) throw new CloudError("no-app", "That app is gone.");
+  const slot = slotKeys(apps).get(app.id);
+  await setHomeHidden(on ? [app.id, ...(slot ? [slot] : [])] : [slot ?? app.id], !on);
 }
 
 /** What Browse's Favorite opens, on and off, before the thing's id there. `favorites` in alto.files.all() says this shell has it. */

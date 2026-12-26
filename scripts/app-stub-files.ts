@@ -2,7 +2,7 @@
 // scripts/app-stub-client.ts: a small index in memory, so their hosts, folders, menus and Trash can be seen under
 // app:stub. The calls change it as the shell would (workers/dashboard/src/lib/files-app.ts), and a reload starts it
 // over. It holds this device, the Alto cloud with two folders and a file in Trash, a file shared with the person as
-// editor, one of theirs shared with five people, one shared by link, and one of theirs whose app isn't here (install); with them the apps here, what of it all is on Home, the App Store and New app. Open in its app, Share and New are the shell's own windows:
+// editor, one of theirs shared with five people, one shared by link, and one of theirs whose app isn't here (install); with them the apps here, two drafts, what of it all is on Home, the App Store and New app. Open in its app, Share and New are the shell's own windows:
 // they stay refused, as outside Alto.
 import { alto, CloudError, type IndexedFile, type IndexedFolder, type FileIndex, type TrashedFile } from "../packages/sdk/src/index.ts";
 
@@ -31,7 +31,7 @@ const remove = { drop: "remove" };
 /** The apps here, all but Slides on Home (in no SDK type yet). */
 const listed = (name: string, description: string, days: number, version: string) => ({ key: `app:${name.toLowerCase()}`, ...app(name), by: name === "Board" ? "by example.com" : name === "Notes" ? "Made on this device" : "by alto-os.com ✓", description, version, added: now - days * DAY, ...remove, forkable: true as const, ...(name === "Slides" ? {} : onHome) });
 
-const index: FileIndex & { apps: ReturnType<typeof listed>[]; store: true; newApp: true; newLocation: true; offHome: true; tools: true; opensHere: true; several: true; favorites: string[]; account: { name: string; host: string } | null } = {
+const index: FileIndex & { apps: ReturnType<typeof listed>[]; store: true; newApp: true; newLocation: true; offHome: true; tools: true; opensHere: true; several: true; appsHome: true; drafts: { key: string; name: string; edited: number; added?: true }[]; favorites: string[]; account: { name: string; host: string } | null } = {
   store: true,
   newApp: true,
   newLocation: true,
@@ -39,6 +39,11 @@ const index: FileIndex & { apps: ReturnType<typeof listed>[]; store: true; newAp
   tools: true,
   opensHere: true,
   several: true,
+  appsHome: true,
+  drafts: [
+    { key: "draft:dev-budget", name: "Budget", edited: now - 2 * HOUR },
+    { key: "draft:dev-slides", name: "Slides", edited: now - 4 * DAY, added: true },
+  ],
   favorites: ["folder:cloud:work", "file:cloud-roadmap"],
   // With ?guest in the address, nobody is signed in.
   ...(new URLSearchParams(location.search).has("guest") ? { account: null } : { account: { name: "Simon Reed", host: "cloud" } }),
@@ -118,6 +123,13 @@ alto.files.openInApp = async (key) => {
   if (key.startsWith("fork:")) {
     const of = index.apps.find((a) => a.key === key.slice("fork:".length))!;
     index.apps.push({ ...of, key: `${of.key}-fork-${++made}`, did: `did:key:zStubFork${made}`, name: `${of.name} fork`, by: "Made on this device", added: Date.now() });
+    return;
+  }
+  const appHome = /^app-(on|off)-home:(.+)$/.exec(key);
+  if (appHome) {
+    const of = index.apps.find((a) => a.key === appHome[2]) as { onHome?: true };
+    if (appHome[1] === "on") of.onHome = true;
+    else delete of.onHome;
     return;
   }
   if (key.startsWith("off-home:")) {

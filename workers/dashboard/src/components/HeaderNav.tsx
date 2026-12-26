@@ -1,5 +1,5 @@
 // Where the shell's pages are named. Home, which is Alto, is the first tab, always there (Layout.tsx HomeTab). The
-// others, Explore, Library and Agents, each open as a tab (lib/tab-ids.ts PAGE_TABS), so the strip is where an open one
+// others, Explore and Agents, each open as a tab (lib/tab-ids.ts PAGE_TABS), so the strip is where an open one
 // shows; they are picked in the sidebar, under New, from a phone's menu (both NavSidebar.tsx), and from a new tab's page
 // (start/NewTabPane.tsx). Chat is not one of them: it opens in a tab too, and the assistant's face has it.
 import type { ReactNode } from "react";
@@ -24,7 +24,6 @@ export function usePages(): Page[] {
   return [
     // An app that is the store is this page, with its own icon.
     { href: STORE_PATH, name: store.name, media: store.did ? <AppIcon name={store.name} icon={store.icon} appKey={store.appKey} /> : <Icon name="discover-circle" />, selected: pathname === STORE_PATH || inFront(store.did) },
-    { href: "/library", name: "Library", media: <Icon name="library" />, selected: at("/library") },
     { href: "/agents", name: "Agents", media: <Icon name="robot-01" />, selected: at("/agents"), badge: "Beta" },
   ];
 }

@@ -18,6 +18,7 @@ import type { LiveFile } from "../lib/live-files";
 import { appBytes } from "../lib/hosted";
 import { openQuickOpen } from "../lib/sandbox";
 import { useFiles } from "../lib/use-files";
+import { openBrowse } from "../lib/open-browse";
 import { useOpenApp } from "../lib/use-open-app";
 import { promoteDevApp } from "../lib/tools";
 import { AGENTS_DOCS } from "../name";
@@ -34,8 +35,8 @@ const AppFileDialog = lazy(() => import("../components/AppFileDialog"));
  * An app being made, in panels (components/Panels.tsx). /dev/<id> is one app open to work on, running (DevWorkspace.tsx),
  * with its code in the right panel and its logs in the bottom one: a draft, or an installed app to look at, itself running
  * beside the files of its build, read-only. An app's menu and its dialogs are here. There is no sidebar of its own: Alto's
- * has Chat, and the drafts in its Recents (NavSidebar.tsx); the drafts and the repository's apps are in Library
- * (Library.tsx). A gooey plus beside the assistant has Add and Quick open.
+ * has Chat, and the drafts in its Recents (NavSidebar.tsx); the drafts are in Browse too, and the repository's apps on
+ * /dev/run (DevRun.tsx). A gooey plus beside the assistant has Add and Quick open.
  */
 export function Dev() {
   const { id: param } = useParams();
@@ -252,8 +253,8 @@ export function Dev() {
             <div className="dev-missing flex-1 flex flex-col items-center justify-center gap-1 p-4 text-center text-muted-foreground [&_h2]:m-0 [&_h2]:text-heading [&_h2]:font-book [&_h2]:text-foreground [&_p]:m-0 [&_.button]:mt-3">
               <h2>This app isn&apos;t here</h2>
               <p>It may have been deleted, or the link may be wrong.</p>
-              <Button className="secondary" onClick={() => navigate("/library/apps")}>
-                All apps
+              <Button className="secondary" onClick={() => void openBrowse("/?drafts").then(goFromHere(), fail)}>
+                All drafts
               </Button>
             </div>
           ) : (

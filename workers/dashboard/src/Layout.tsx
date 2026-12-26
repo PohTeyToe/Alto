@@ -13,7 +13,7 @@ import { getTabInfo, getTabs, openTab, reorderTabs, setTabInfo, setTabPath, useI
 import { closeSide, isWide, openFromApp, pruneSide, setMain, sideId, useWindows } from "./lib/windows";
 import { appManifest } from "./lib/hosted";
 import { usePages } from "./components/HeaderNav";
-import { HomeBar, HomePanelsProvider, usePagePanels } from "./components/PagePanels";
+import { HomeBar, HomePanelsProvider, TellNewTabPanels, usePagePanels, type NewTabPanels } from "./components/PagePanels";
 import { loadMenus } from "./components/Menu";
 import { AltoFace } from "./components/AltoFace";
 import { TabMenu, showAgent } from "./components/TabMenu";
@@ -37,7 +37,7 @@ import { OPEN_FORK, OPEN_LIVE_FILE, OPEN_NEW_APP, OPEN_QUICK, OPEN_SETTINGS, OPE
 import { OPEN_AGENT_SESSION } from "./lib/agent-start";
 import { OPEN_DRAFT, type DraftShown } from "./lib/shell-actions";
 import { anyPrompt, onAnyPrompt } from "./lib/prompt-kinds";
-import { onThemeChanged, sidebarFloats, toggleTheme } from "./lib/theme";
+import { glassParts, onThemeChanged, sidebarFloats, toggleTheme } from "./lib/theme";
 import { onThisMac, useTitleBar, windowBar } from "./lib/alto-desktop";
 import { currentPick, onPicks } from "./lib/picker";
 import { saveTab } from "./lib/drafts";
@@ -344,6 +344,7 @@ export function Layout() {
   // As the window's title bar the header is 40px, as high as the browser's and macOS's own, so what is in it is level with the window's buttons.
   const titleBar = useTitleBar();
   const headerH = NATIVE_BAR ? "0px" : titleBar ? "40px" : "calc(43px + var(--safe-top))";
+  const headerGlass = useSyncExternalStore(onThemeChanged, glassParts).header;
   const sidebarFloating = useSyncExternalStore(onThemeChanged, sidebarFloats);
   // Beside an open panel the page keeps to the room that is left: up to a flat sidebar's line, and 8px from a card.
   const beside = { marginLeft: nav.open ? nav.width + (sidebarFloating ? 16 : 0) : 0, marginRight: sidebar.panel ? sidebar.width + 16 : 0 };
@@ -351,6 +352,9 @@ export function Layout() {
   const homePanels = usePagePanels("home", main, onHome && !allTabs);
   /** A sheet of Home's is up, on a phone: it has the foot of the page, so its corners are out of sight. */
   const homeSheet = homePanels.phone && !!homePanels.open;
+  // The new tab's page has the assistant in its corner too, but not with an app beside it, which has that corner. Its panels are its own.
+  const onNewTab = active === NEW_TAB_ID && !side;
+  const [newTabPanels, setNewTabPanels] = useState<NewTabPanels>({ taken: 0, sheet: false });
   /** There is one new tab at a time. While it is open the button is off, and the keys go to it. */
   const newTab = () => {
     if (allTabs && tabs.includes(NEW_TAB_ID)) return zoom.current?.leave(NEW_TAB_ID);
@@ -369,12 +373,12 @@ export function Layout() {
   return (
     <AddMenu value={add}>
     <NavOpen value={nav.open || nav.peek || nav.sheet}>
-    <div data-deploy-check="shell" style={{ "--header-h": headerH, "--beside": `${homePanels.taken}px` } as CSSProperties} className={`shell fixed top-[var(--vv-top,0px)] left-0 right-0 h-[var(--vv-height,100dvh)] flex flex-col overflow-hidden bg-background [--bar-surface:var(--kit-surface)] [--bar-shadow:var(--kit-shadow-pill)] [--bar-icon:var(--kit-icon)] [--bar-hover:var(--kit-hover)] [--bar-press:var(--kit-press)] [&:has(.panel-edge[data-sizing])_iframe]:pointer-events-none ${inApp ? " in-app" : ""}`}>
+    <div data-deploy-check="shell" style={{ "--header-h": headerH, "--beside": `${onNewTab ? newTabPanels.taken : homePanels.taken}px` } as CSSProperties} className={`shell fixed top-[var(--vv-top,0px)] left-0 right-0 h-[var(--vv-height,100dvh)] flex flex-col overflow-hidden bg-background [--bar-surface:var(--kit-surface)] [--bar-shadow:var(--kit-shadow-pill)] [--bar-icon:var(--kit-icon)] [--bar-hover:var(--kit-hover)] [--bar-press:var(--kit-press)] [&:has(.panel-edge[data-sizing])_iframe]:pointer-events-none ${inApp ? " in-app" : ""}`}>
         {/* The header is the window's top, from edge to edge, and under it are the page and the panels that open beside it, as an app's are under its bar (apps/pages): at the start the sidebar that goes places (NavSidebar.tsx), at the end the assistant (Sidebar.tsx). */}
         {/* Behind Home and a new tab's page, the whole window: the panels beside the page are over it too. */}
         {(onHome || active === NEW_TAB_ID) && <Wallpaper />}
         {allTabs && <AllTabs ref={zoom} tabs={allOpen} front={active ?? pageTab ?? (onHome ? HOME_TAB_ID : undefined)} beside={beside} onStay={() => (staying.current = true)} onNew={newTab} onClose={() => setAllTabs(false)} />}
-        {/* The header, as a site's: a pane of glass over a line, as the floating chat is one, so the page that scrolls
+        {/* The header, as a site's: a pane of glass over a line, solid if Customize says so, so the page that scrolls
            under it (and Home's wallpaper) shows through, blurred, with no bars of its own for what is in it
            (--bar-surface, --bar-shadow). --header-h is its height, with the status bar's inset: the page, an app's pane
            (.app-host) and the panels start under it. It is one row, of what is open: the sidebar's toggle; Back and
@@ -388,7 +392,7 @@ export function Layout() {
            made for a finger: the toggle is a menu button (NavSidebar.tsx NavMenu), which has the pages too, Home's tab is
            its face alone, and what is in the row is 36px. */}
         {!NATIVE_BAR && (
-          <header className={`header absolute top-0 left-0 right-0 z-10 h-[var(--header-h)] min-w-0 flex flex-col ${glass} [box-shadow:inset_0_-1px_color-mix(in_srgb,var(--fg)_8%,transparent)] [--bar-surface:transparent] [--bar-shadow:none] pt-[var(--safe-top)]`}>
+          <header className={`header absolute top-0 left-0 right-0 z-10 h-[var(--header-h)] min-w-0 flex flex-col ${headerGlass ? glass : "bg-background"} [box-shadow:inset_0_-1px_color-mix(in_srgb,var(--fg)_8%,transparent)] [--bar-surface:transparent] [--bar-shadow:none] pt-[var(--safe-top)]`}>
             {/* A phone's open menu is under this row, over the page: any press here but the menu's own button puts it away, also one that goes nowhere (All tabs, the tab in front). */}
             <div onClickCapture={(e) => nav.sheet && !(e.target as Element).closest(".nav-toggle") && nav.setSheet(false)} className={`flex-1 min-h-0 min-w-0 flex items-center gap-1 pr-[max(8px,var(--safe-right))] pl-[max(8px,var(--safe-left))] ${titleBar ? windowBar : ""}`}>
               <div className={sidebar.phone ? "flex-none flex items-center" : floatBar}>
@@ -402,7 +406,7 @@ export function Layout() {
                 <PinnedAgents />
                 {/* Alto Desktop's own page has the corner taken: there the assistant's button is in the row. So it is over an open app where the person may have no keys for it: on a phone, and on a touch screen. */}
                 {thisMac && <AssistantButton open={sidebar.open} always />}
-                {inApp && (
+                {inApp && !onNewTab && (
                   <div className={sidebar.phone ? "contents" : "hidden no-hover:contents"}>
                     <AssistantButton open={sidebar.open} />
                   </div>
@@ -442,13 +446,15 @@ export function Layout() {
               </HomePanelsProvider>
             </Suspense>
           </ErrorBoundary>
-          <AppHost side={side} />
+          <TellNewTabPanels value={setNewTabPanels}>
+            <AppHost side={side} />
+          </TellNewTabPanels>
         </main>
         {onHome && <HomeBar panels={homePanels} right={beside.marginRight} bar={!allTabs} />}
         <NavPanel nav={nav} onHome={onHome} onNew={newTab} onPage={goPage} />
-        <ChatPanel sidebar={sidebar} tab={active ?? draftAt(location.pathname)} />
-      {/* The assistant in the bottom right corner of the shell's own pages, Alto's face or the app's icon, which opens the app in its small panel over it (Sidebar.tsx). Not over an open app, nor while the panel is docked. */}
-      {!inApp && !thisMac && !sidebar.panel && !allTabs && !homeSheet && (
+        <ChatPanel sidebar={sidebar} tab={active ?? draftAt(location.pathname) ?? pageTab ?? (onHome ? HOME_TAB_ID : undefined)} />
+      {/* The assistant in the bottom right corner of the shell's own pages, the new tab's among them, Alto's face or the app's icon, which opens the app in its small panel over it (Sidebar.tsx). Not over an open app, nor while the panel is docked. */}
+      {(!inApp || onNewTab) && !thisMac && !sidebar.panel && !allTabs && !homeSheet && !(onNewTab && newTabPanels.sheet) && (
         <button
           type="button"
           className="chat-face fixed right-[calc(16px_+_var(--beside))] motion-safe:[transition:right_300ms_var(--kit-ease)] [.shell:has(.panel-edge[data-sizing=drag])_&]:[transition:none] bottom-[calc(14px_+_var(--safe-bottom))] z-30 size-10 [--icon:40px] [&_.icon-tile]:rounded-full p-0 border-0 rounded-full bg-transparent [box-shadow:var(--kit-shadow-pill)] outline-none"

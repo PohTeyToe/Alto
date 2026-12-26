@@ -9,12 +9,12 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState, type RefObject }
 import { AgentDots } from "./AgentDots";
 import { AltoFace } from "./AltoFace";
 import { AppIcon } from "./AppIcon";
-import { ghostButton, IconButton } from "./Button";
+import { Button, ghostButton, IconButton } from "./Button";
 import { Menu, MenuItem } from "./Menu";
 import { PageSkeleton } from "./SkeletonReveal";
 import { Tooltip } from "./Tooltip";
 import { useArmed } from "./useArmed";
-import { appLoading, appMessage, panelTitle } from "./looks";
+import { alone, appLoading, appMessage, panelTitle } from "./looks";
 import { addChat, front as newFront, useGlance, type Assistant, type Glance } from "../lib/assistant";
 import { useAccount } from "../lib/cloud";
 import type { AppAgentSession } from "../lib/agent-start";
@@ -36,6 +36,7 @@ function follow(slot: HTMLElement, layer: HTMLElement): () => void {
   // The slot comes in moving (the floating panel rises, the sidebar's slides in from the side): with it, frame by frame.
   let frame = 0;
   const come = () => {
+    cancelAnimationFrame(frame);
     place();
     frame = slot.getAnimations().some((a) => a.playState === "running") ? requestAnimationFrame(come) : 0;
   };
@@ -46,7 +47,11 @@ function follow(slot: HTMLElement, layer: HTMLElement): () => void {
   const sizes = new ResizeObserver(place);
   sizes.observe(slot);
   sizes.observe(document.documentElement);
+  // And the shell's: a panel that opens beside the page moves the floating one over (Layout.tsx --beside), at its own size.
+  const moves = new MutationObserver(come);
+  moves.observe(slot.closest(".shell")!, { attributeFilter: ["style"] });
   return () => {
+    moves.disconnect();
     slot.removeEventListener("transitionrun", come);
     sizes.disconnect();
     cancelAnimationFrame(frame);
@@ -146,8 +151,8 @@ function LetInDraft({ id, name, app, did }: { id: string; name: string; app: str
   );
 }
 
-/** `tab`: the one in front. */
-export default function AssistantPanel({ assistant, tab, slot, open, byPress, docked, onClose, onDock }: { assistant: Assistant; tab: string | undefined; slot: HTMLElement | null; open: boolean; /** The person opened it: it takes the keyboard. */ byPress: RefObject<boolean>; docked: boolean; onClose: () => void; onDock?: () => void }) {
+/** `tab`: the one in front. `glass`: what is behind the panel shows through it, blurred; never while an app is under it. */
+export default function AssistantPanel({ assistant, glass, tab, slot, open, byPress, docked, onClose, onDock }: { assistant: Assistant; glass: boolean; tab: string | undefined; slot: HTMLElement | null; open: boolean; /** The person opened it: it takes the keyboard. */ byPress: RefObject<boolean>; docked: boolean; onClose: () => void; onDock?: () => void }) {
   const { name, app } = assistant;
   // Its conversations are in the account, so with nobody signed in there is only the way to sign in.
   const signedOut = useAccount().status === "signed-out";
@@ -244,9 +249,9 @@ export default function AssistantPanel({ assistant, tab, slot, open, byPress, do
   return (
     <div
       ref={layer}
-      // Over the floating panel, or the sidebar's card (Panels.tsx UnderPanel), with its corners and on its ground. Solid,
-      // not the chat's glass: what an app draws under the panel must not show in Alto's own lines.
-      className={`assistant-panel outline-none absolute flex flex-col overflow-hidden bg-background text-ink text-body leading-body ${slot ? "" : "invisible"} ${shows ? "" : "pointer-events-none"} ${inCard ? "z-5 rounded-[16px] [--bg:var(--kit-surface)]" : "z-30 rounded-[calc(var(--radius-xl)_-_1px)]"}`}
+      // Over the floating panel, or the sidebar's card (Panels.tsx UnderPanel), with its corners and on its ground: clear, so the pane's own glass
+      // shows, or solid. Over an open app it is always solid: what an app draws under the panel must not show in Alto's own lines.
+      className={`assistant-panel outline-none absolute flex flex-col overflow-hidden ${glass ? "" : "bg-background"} text-ink text-body leading-body ${slot ? "" : "invisible"} ${shows ? "" : "pointer-events-none"} ${inCard ? "z-5 rounded-[16px] [--bg:var(--kit-surface)]" : "z-30 rounded-[calc(var(--radius-xl)_-_1px)]"}`}
       role="group"
       aria-label={name}
       tabIndex={-1}
@@ -269,22 +274,20 @@ export default function AssistantPanel({ assistant, tab, slot, open, byPress, do
         {draft && context && !context.draft && app?.apis?.includes("drafts") && <LetInDraft key={draft.id} id={draft.id} name={context.app.name} app={name} did={app.bundleId} />}
       </div>
       {/* The app's page: a box of its own, which clips all the frame shows, the pages of other apps it embeds too. */}
-      <div className="assistant-page relative flex-1 min-h-0 overflow-hidden border-t border-t-line bg-background">
+      <div className="assistant-page relative flex-1 min-h-0 overflow-hidden border-t border-t-line">
         <div ref={box} className={`absolute inset-0 [&>iframe]:block [&>iframe]:w-full [&>iframe]:h-full [&>iframe]:[border:none] [&>iframe]:[color-scheme:light_dark] ${loaded && !error ? "" : "invisible"}`} />
         {signedOut ? (
-          <div className={appMessage}>
+          <div className={`${alone} h-full text-balance`}>
             <p>Sign in to talk to {assistant.own ? "Alto" : name}. Your conversations are kept in your account.</p>
             {assistant.own && open && <EarlierChats />}
-            <button type="button" className={ghostButton} onClick={() => signIn()}>
-              Sign in
-            </button>
+            <Button onClick={() => signIn()}>Sign in</Button>
           </div>
         ) : error ? (
-          <div className={appMessage} role="alert">
-            <p>{error}</p>
-            <button type="button" className={ghostButton} onClick={() => setTurn((n) => n + 1)}>
+          <div className={`${alone} h-full text-balance`} role="alert">
+            <p className="wrap-anywhere">{error}</p>
+            <Button outlined onClick={() => setTurn((n) => n + 1)}>
               Try again
-            </button>
+            </Button>
           </div>
         ) : (
           !loaded && (

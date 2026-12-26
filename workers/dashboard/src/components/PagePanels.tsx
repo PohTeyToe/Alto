@@ -1,6 +1,6 @@
 // What a page over Home's wallpaper has at its top right, Home (Layout.tsx) and a new tab's page (start/NewTabPane.tsx):
 // a bar of two buttons, as Canvas and Pages have theirs, each with a panel beside the page, as Pages has its own
-// (Panels.tsx UnderPanel). Customize changes Alto's theme, the background, which is one for both pages, the sidebar, and what is the
+// (Panels.tsx UnderPanel). Customize changes Alto's theme, the background, which is one for both pages, the sidebar, what is of glass, and what is the
 // page's own; Apps has every app there is. One is open at a time, and on a phone each is a sheet over the page.
 import { createContext, useContext, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode, type Ref, type RefObject } from "react";
 import { listApps, onAppsChanged, type AppSummary } from "../lib/apps";
@@ -12,7 +12,7 @@ import { setHomeView, useHomeView } from "../lib/home-view";
 import { useRemovals } from "../lib/remove-app";
 import { say } from "../lib/say";
 import { useStorePlace } from "../lib/store-role";
-import { BACKGROUNDS, THEMES, backgroundMotion, onThemeChanged, setBackgroundMotion, setSidebarFloats, setSidebarGlass, setTheme, sidebarFloats, sidebarGlass, theme } from "../lib/theme";
+import { BACKGROUNDS, GLASS, THEMES, backgroundMotion, glassParts, onThemeChanged, setBackgroundMotion, setGlass, setSidebarFloats, setTheme, sidebarFloats, theme } from "../lib/theme";
 import { useKept } from "../lib/use-kept";
 import { useOpenApp } from "../lib/use-open-app";
 import { AppIcon } from "./AppIcon";
@@ -181,8 +181,9 @@ export function PageBar({ panels }: { panels: OfPage }) {
 
 /** The two panels. `children`: what Customize has of the page's own. `apps`: undefined until they are read. */
 export function PagePanels({ panels, apps, onPick, children }: { panels: OfPage; apps: Thing[] | undefined; onPick: (app: Thing) => void; children: ReactNode }) {
+  const clear = useSyncExternalStore(onThemeChanged, glassParts).panels;
   return PANELS.map(({ id, label }) => (
-    <UnderPanel key={id} at="right" sheet={panels.phone} label={label} open={panels.open === id} onOpen={(to) => panels.show(to ? id : undefined)} width={panels.width} limits={panels.limits} onWidth={panels.setWidth}>
+    <UnderPanel key={id} at="right" clear={clear} sheet={panels.phone} label={label} open={panels.open === id} onOpen={(to) => panels.show(to ? id : undefined)} width={panels.width} limits={panels.limits} onWidth={panels.setWidth}>
       <PanelBody ref={(el) => void (panels.bodies.current[id] = el)} title={label} onClose={() => panels.close(id)}>
         {id === "apps" ? <AppsList apps={apps} onPick={onPick} /> : <Customize>{children}</Customize>}
       </PanelBody>
@@ -218,8 +219,8 @@ export function SwitchRow({ label, on, onChange }: { label: string; on: boolean;
 
 const sectionName = "m-0 text-ui leading-ui font-normal text-kit-ink-2";
 
-/** One of a few, in a row, as the account menu's theme toggle is (HeaderMenus.tsx), with each choice's name; in a narrow panel the names alone. Radios, so the arrow keys move the choice, and it shows at once. `children`: what else is under its name. */
-export function Choice<T extends string>({ label, value, options, onChange, children }: { label: string; value: T; options: readonly { value: T; label: string; icon?: IconName }[]; onChange: (to: T) => void; children?: ReactNode }) {
+/** One of a few, in a row, as the account menu's theme toggle is (HeaderMenus.tsx), with each choice's name; in a narrow panel the names alone. Radios, so the arrow keys move the choice, and it shows at once. */
+export function Choice<T extends string>({ label, value, options, onChange }: { label: string; value: T; options: readonly { value: T; label: string; icon?: IconName }[]; onChange: (to: T) => void }) {
   const group = useId();
   return (
     <section className="@container flex flex-col gap-2" aria-labelledby={group}>
@@ -233,16 +234,16 @@ export function Choice<T extends string>({ label, value, options, onChange, chil
           </label>
         ))}
       </div>
-      {children}
     </section>
   );
 }
 
-/** What changes the look of Alto, its theme, the background and the sidebar, and then the page's own (`children`). */
+/** What changes the look of Alto, its theme, the background, the sidebar and what is of glass, and then the page's own (`children`). */
 function Customize({ children }: { children: ReactNode }) {
   const group = useId();
   const motion = useSyncExternalStore(onThemeChanged, backgroundMotion);
-  const glass = useSyncExternalStore(onThemeChanged, sidebarGlass);
+  const glassGroup = useId();
+  const glass = useSyncExternalStore(onThemeChanged, glassParts);
   const floats = useSyncExternalStore(onThemeChanged, sidebarFloats);
   const phone = useIsMobile();
   const shown = useSyncExternalStore(onThemeChanged, theme);
@@ -268,10 +269,14 @@ function Customize({ children }: { children: ReactNode }) {
             { value: "floating", label: "Floating" },
           ]}
           onChange={(to) => setSidebarFloats(to === "floating")}
-        >
-          <SwitchRow label="Glass" on={glass} onChange={setSidebarGlass} />
-        </Choice>
+        />
       )}
+      <section aria-labelledby={glassGroup}>
+        <h3 id={glassGroup} className={sectionName}>Glass</h3>
+        {GLASS.filter((part) => !(phone && part.value === "sidebar")).map((part) => (
+          <SwitchRow key={part.value} label={part.label} on={glass[part.value]} onChange={(on) => setGlass(part.value, on)} />
+        ))}
+      </section>
       {children}
     </div>
   );
@@ -281,6 +286,14 @@ function Customize({ children }: { children: ReactNode }) {
 const HomePanelsContext = createContext<OfPage | null>(null);
 export const HomePanelsProvider = HomePanelsContext.Provider;
 export const useHomePanels = () => useContext(HomePanelsContext);
+
+/** What the shell knows of the new tab's panels, which are the page's own: the room the open one takes, and whether it is a sheet. */
+export interface NewTabPanels {
+  taken: number;
+  sheet: boolean;
+}
+/** The new tab's page says it here as it changes, so the assistant's button in the corner keeps clear of them (Layout.tsx). */
+export const TellNewTabPanels = createContext<(now: NewTabPanels) => void>(() => {});
 
 /** How Home shows its apps (lib/home-view.ts), in its Customize: as icons or a list, their order, and their size, which a phone's icons don't have. */
 function HomeChoices() {

@@ -201,7 +201,10 @@ export interface EmbeddedSelection extends Selection {
 
 /** What is in front while the assistant's panel is open: all that alto.onAssistantContext ever says. What is selected there is alto.onSelection's. */
 export interface AssistantContext {
-  /** The app in the tab in front: its DID, and the name it gives itself (one line, at most 200 characters). */
+  /**
+   * The app in the tab in front: its DID, and the name it gives itself (one line, at most 200 characters). On a page of
+   * Alto's own, that page: Alto's DID, did:web:alto-os.com, and "Home", "New tab", "Explore" or "Agents".
+   */
   app: { did: string; name: string };
   /** The file open there, by its title (one line, at most 200 characters). Absent while it has no title of its own. */
   file?: { name: string };
@@ -762,7 +765,8 @@ const tellContext = (listener: ContextListener) =>
  * When `fn` is called:
  * - once soon after this call, never during it, with what is in front now;
  * - again each time that changes: another tab, another file or a new title;
- * - with null for nothing in front: Home, or a page of Alto's own;
+ * - with Home, a new tab, Explore or Agents by its name alone, never what is on it (AssistantContext.app);
+ * - with null for nothing in front: any other page of Alto's own;
  * - with null, once, as the panel closes, and then not again until it opens. The page runs on meanwhile. What the
  *   person did while it was closed is never told; as it opens, `fn` hears what is in front then.
  * It isn't called twice in a row with the same thing.

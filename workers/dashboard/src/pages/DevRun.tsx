@@ -1,10 +1,12 @@
 // /dev/run#<port>.<key>: an app `alto dev` serves on this computer, in dev mode (src/lib/dev-run.ts). The link it
-// prints is the only way in. It connects as it opens; where the browser blocks that, its fallback asks for a click.
+// prints is the only way in, but for the repository's own apps, which the dev server runs from here. It connects as it opens; where the browser blocks that, its fallback asks for a click.
 import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
 import { Icon } from "../components/Icon";
 import { connect, devRunState, onDevRun, openLink, parseDevLink, type DevRunState } from "../lib/dev-run";
 import { frameAllowFor, grantsOf } from "../lib/permissions";
+import { listRepoApps, runRepoApp, type RepoApp } from "../lib/repo-apps";
 import { launch } from "../lib/sandbox";
+import { say } from "../lib/say";
 import { ghostButton } from "../components/Button";
 import { appMessage, appStage, appFrame } from "../components/looks";
 
@@ -28,6 +30,7 @@ export function DevRun() {
             Run <code>alto dev &lt;folder&gt;</code> in the app&apos;s folder. It prints a link that opens the app here in dev
             mode, while it runs.
           </p>
+          {import.meta.env.DEV && <Repository />}
         </div>
       </div>
     );
@@ -36,6 +39,27 @@ export function DevRun() {
     <div className={devRun}>
       {state.app && <DevBar state={state} />}
       {state.app ? <DevFrame key={state.app.bundleId} state={state} /> : <Connect state={state} />}
+    </div>
+  );
+}
+
+const failed = (e: unknown) => say(e instanceof Error ? e.message : String(e), true);
+
+/** On the dev server, the repository's apps (lib/repo-apps.ts): a press runs one from its source with `alto dev`, built again on every change to its folder, and opens its link here. */
+function Repository() {
+  const [apps, setApps] = useState<RepoApp[]>([]);
+  useEffect(() => void listRepoApps().then((list) => setApps(list.sort((a, b) => a.name.localeCompare(b.name))), failed), []);
+  const run = (app: RepoApp) => {
+    say(`Building ${app.name} from the repository…`);
+    void runRepoApp(app.dir).then((link) => openLink(parseDevLink(link.slice(link.indexOf("#")))), failed);
+  };
+  return (
+    <div className="flex flex-wrap justify-center gap-2 mt-3" role="group" aria-label="The repository's apps">
+      {apps.map((app) => (
+        <button key={app.dir} type="button" className={ghostButton} onClick={() => run(app)}>
+          {app.name}
+        </button>
+      ))}
     </div>
   );
 }

@@ -374,7 +374,8 @@ they have open. While that panel is open, it hears what is in front:
 
 ```ts
 alto.onAssistantContext((context) => {
-  // { app: { did, name }, file?: { name }, draft? }, or null for nothing in front
+  // { app: { did, name }, file?: { name }, draft? }, or null for nothing in front.
+  // On a page of Alto's own, app is that page: did:web:alto-os.com, and "Home", "New tab", "Explore" or "Agents".
 });
 alto.onSelection((selection) => {
   // { label, address?, lines?, text?, app }, or null: where the app in front calls alto.setSelection

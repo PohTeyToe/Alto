@@ -57,7 +57,7 @@ function ChatMoved() {
 const Agents = lazy(() => import("./pages/Agents").then((m) => ({ default: m.Agents })));
 const Explore = lazy(() => import("./pages/Explore").then((m) => ({ default: m.Explore })));
 const StoreOpen = lazy(() => import("./pages/StoreOpen").then((m) => ({ default: m.StoreOpen })));
-const Library = lazy(() => import("./pages/Library").then((m) => ({ default: m.Library })));
+const BrowseOpen = lazy(() => import("./pages/BrowseOpen").then((m) => ({ default: m.BrowseOpen })));
 const Trash = lazy(() => import("./pages/Trash").then((m) => ({ default: m.Trash })));
 
 start();
@@ -127,11 +127,13 @@ function start() {
                 <Route path="agents" element={<Agents />} />
                 <Route path="agents/:id" element={<Agents />} />
                 <Route path="agents/hosts/:host" element={<Agents />} />
-                {/* All the person's apps and files (src/pages/Library.tsx). Reserved, as "agents" is. */}
-                <Route path="library/at/:host/:folder?" element={<Library />} />
+                {/* Where Library was: Browse has all of it (src/pages/BrowseOpen.tsx). Reserved still, for the links there are. */}
+                <Route path="library/at/:host/:folder?" element={<BrowseOpen />} />
                 {/* The unpublished apps are in the store, for who may see them. */}
                 <Route path="library/unpublished" element={<Navigate to={STORE_PATH} replace />} />
-                <Route path="library/:tab?" element={<Library />} />
+                {/* The repository's apps, which run on the dev server. */}
+                <Route path="library/repository" element={<Navigate to="/dev/run" replace />} />
+                <Route path="library/:tab?" element={<BrowseOpen />} />
                 {/* The files the person deleted (src/pages/Trash.tsx). Reserved too. */}
                 <Route path="trash" element={<Trash />} />
                 {/* What there is for Alto, for everyone, the docs, Alto for Mac, and the privacy policy and the terms (src/pages/Explore.tsx). Reserved handles, as "agents" is. */}
@@ -142,11 +144,11 @@ function start() {
                 <Route path="docs/:slug?" element={<Explore />} />
                 {/* Chat: the person's assistant in a tab, and /chat/<thread> one conversation of it (src/pages/ChatOpen.tsx). Reserved, as "agents" is. */}
                 <Route path="chat/:thread?" element={<ChatOpen />} />
-                {/* Where Chat was: Developer's home, and /dev/chat. The drafts Developer listed are in Library, the unpublished apps in Explore. */}
+                {/* Where Chat was: Developer's home, and /dev/chat. The drafts Developer listed are in Browse, the unpublished apps in Explore. */}
                 <Route path="dev" element={<Navigate to="/chat" replace />} />
                 <Route path="dev/chat/:thread?" element={<ChatMoved />} />
                 {/* The assistant's skills were a page of Developer. */}
-                <Route path="dev/connectors" element={<Navigate to="/library" replace />} />
+                <Route path="dev/connectors" element={<Navigate to="/" replace />} />
                 {/* An app alto dev serves on this computer, from the link it prints (src/pages/DevRun.tsx). */}
                 <Route path="dev/run" element={<DevRun />} />
                 {/* An app open to work on: a draft, or an installed app to look at. */}

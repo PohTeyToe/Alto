@@ -81,7 +81,7 @@ export async function draftsCall(app: InstalledApp, msg: Record<string, unknown>
     fits(files);
     // One at a time, in every tab, so none is made past the most.
     const id = await navigator.locks.request(`alto-drafts:${app.bundleId}`, async () => {
-      if ((await listDevApps()).filter((d) => madeBy(app, d)).length >= MAX_DRAFTS) throw new CloudError("too-many", `${shownName(app.name, app.bundleId)} has ${MAX_DRAFTS} drafts here already. Delete some in the Library first.`);
+      if ((await listDevApps()).filter((d) => madeBy(app, d)).length >= MAX_DRAFTS) throw new CloudError("too-many", `${shownName(app.name, app.bundleId)} has ${MAX_DRAFTS} drafts here already. Delete some first: Browse lists them.`);
       still();
       return (await createDevApp(name, "empty", { files, madeBy: app.bundleId })).id;
     });

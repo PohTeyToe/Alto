@@ -46,7 +46,7 @@ const tabOf = (tab: string | OpenAt | undefined): Where | undefined => (tab ? { 
 /** Something found: its kind, its name, what it is (for a file, where), what Enter does in a word, and where it goes. */
 export type Hit = { key: string; group: string; name: string; /** What a name typed is matched to, when not its name alone. */ finds?: string; ext?: string; within?: string; meta: string; does: string; icon: { name: string; icon?: string; appKey: string } | { file: HomeFile["app"] } | IconName; open: () => Promise<Where | undefined> };
 
-/** An app's picture; for a file the icon of its kind, as the sidebar, Library and Browse draw one (Glyph.tsx); or for one of Alto's places its icon, in the room the picture would take. */
+/** An app's picture; for a file the icon of its kind, as the sidebar and Browse draw one (Glyph.tsx); or for one of Alto's places its icon, in the room the picture would take. */
 export function HitIcon({ icon, large }: { icon: Hit["icon"]; large?: boolean }) {
   if (typeof icon !== "string") return "file" in icon ? <FileGlyph app={icon.file} size={large ? 56 : 20} /> : <AppIcon {...icon} />;
   return (

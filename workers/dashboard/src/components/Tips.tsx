@@ -25,7 +25,7 @@ const tipTile = "tip-tile [--size:28px] relative flex-none w-[var(--size)] h-[va
 const MAC = /Mac|iP(hone|ad|od)/.test(navigator.platform);
 
 const all = (selector: string) => [...document.querySelectorAll(selector)];
-/** Home's icons, as the grid or the library has them. */
+/** Home's icons, as the grid has them. */
 const icons = () => all(".home-grid > li");
 
 /** An app's icon in a picture: a tile in one of the hues a monogram has (AppIcon.tsx). */
@@ -163,7 +163,7 @@ function tips(touch: boolean): Tip[] {
           </span>
         </span>
       ),
-      // Home says so, in its middle, over Create and Library: with no icons, and for this tip (`shows`).
+      // Home says so, in its middle, over Create and Browse: with no icons, and for this tip (`shows`).
       at: () => all(".home-empty > p"),
       above: true,
       shows: "drop",

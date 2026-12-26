@@ -7,7 +7,7 @@
 //   GET  /__alto/relay/events  SSE stream the open dashboard listens on
 //   POST /__alto/relay/reply   the dashboard's answers to pushes and tool calls
 //   GET  /__alto/relay/bundles/<id>  uploaded bundles, fetched by the dashboard
-//   GET  /__alto/relay/repo-apps         the apps of the repository's apps/ folder that Developer's sidebar lists
+//   GET  /__alto/relay/repo-apps         the apps of the repository's apps/ folder that /dev/run lists
 //   POST /__alto/relay/repo-apps/<dir>   runs one from its source (`alto dev apps/<dir>`, which builds it again on
 //                                         every change) and answers the dev link it prints, once its first build is in
 //

@@ -8,6 +8,8 @@ import { ROLES } from "./roles";
 import { CHAT_ENTRY } from "./public-apps";
 import { pickedApp, roleHolder, type Holder } from "./role-holder";
 import { plainName } from "./shown-name";
+import { HOME_TAB_ID, NEW_TAB_ID } from "./tab-ids";
+import { STORE_NAME } from "../name";
 import { useTabInfo, useTabSelection } from "./tabs";
 
 /** What the role is called inside a sentence ("your assistant"). */
@@ -54,11 +56,20 @@ export interface Glance {
   selection: EmbeddedSelection | null;
 }
 const NOTHING: Glance = { context: null, selection: null };
+/** Alto's own pages it sees, by name and never what is on them: each stands where an app would, under Alto's DID. */
+const ALTO = "did:web:alto-os.com";
+const altoPage = (name: string): Glance => ({ context: { app: { did: ALTO, name } }, selection: null });
+const PAGES: Readonly<Record<string, Glance>> = {
+  [HOME_TAB_ID]: altoPage("Home"),
+  [NEW_TAB_ID]: altoPage("New tab"),
+  "page-explore": altoPage(STORE_NAME),
+  "page-agents": altoPage("Agents"),
+};
 
 /**
  * What `assistant` sees of tab `id`, the one in front (the main window's): its app, its file's name, a draft it may change,
  * and what its app says is selected. Never the file's address, which has the person's handle and folders, its content, or
- * another tab. Nothing for a page of Alto's own.
+ * another tab. Of Alto's own pages that are tabs (PAGES), their name; nothing for any other.
  */
 export function useGlance(id: string | undefined, assistant: Pick<Assistant, "did" | "app">): Glance {
   const tab = useTabInfo(id ?? "");
@@ -66,14 +77,16 @@ export function useGlance(id: string | undefined, assistant: Pick<Assistant, "di
   const { did, name } = tab?.app ?? {};
   const file = tab?.fileTitle;
   const draft = tab?.draft && assistant.app && mayChange(assistant.app, tab.draft) ? tab.draft.id : undefined;
+  const page = Object.hasOwn(PAGES, id ?? "") ? PAGES[id!] : undefined;
   return useMemo(() => {
+    if (page) return page;
     if (!did || name === undefined) return NOTHING;
     const app = { did, name: plainName(name, MAX_NAME) };
     return {
       context: { app, ...(file && { file: { name: plainName(file, MAX_NAME) } }), ...(draft && { draft }) },
       selection: said ? { ...said, app } : null,
     };
-  }, [did, name, file, draft, said]);
+  }, [page, did, name, file, draft, said]);
 }
 
 /** What the panel's frame hears (sandbox.ts alto:assistant-context): the glance while the panel is open, else nothing. */

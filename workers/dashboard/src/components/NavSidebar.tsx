@@ -9,7 +9,7 @@ import { useAccounts } from "../lib/accounts";
 import { useAssistant } from "../lib/assistant";
 import { downloadApp, getApp, listApps, onAppsChanged, type AppSummary } from "../lib/apps";
 import { forkRefusal } from "../lib/fork";
-import { onThemeChanged, sidebarFloats, sidebarGlass } from "../lib/theme";
+import { glassParts, onThemeChanged, sidebarFloats } from "../lib/theme";
 import { LazyPart } from "./ErrorBoundary";
 import { useOpenedApps } from "../lib/opened-apps";
 import { useRemovals } from "../lib/remove-app";
@@ -25,6 +25,7 @@ import { useHomeView } from "../lib/home-view";
 import { say } from "../lib/say";
 import { signIn } from "../lib/sign-in";
 import { useFiles } from "../lib/use-files";
+import { browseAt, openBrowse } from "../lib/open-browse";
 import { useKept } from "../lib/use-kept";
 import { useOpenApp } from "../lib/use-open-app";
 import { useStorePlace } from "../lib/store-role";
@@ -177,7 +178,7 @@ export const NavOpen = createContext(false);
 /** `onNew`: goes to the new tab, the one that is open or one it opens; `onPage`: to one of the shell's pages, by its address (both Layout.tsx). */
 export function NavPanel({ nav, onHome, onNew, onPage }: { nav: ReturnType<typeof useNavSidebar>; onHome: boolean; onNew: () => void; onPage: (href: string) => void }) {
   const { phone, open, setOpen, peek, width, setWidth, sheet, setSheet } = nav;
-  const glass = useSyncExternalStore(onThemeChanged, sidebarGlass);
+  const glass = useSyncExternalStore(onThemeChanged, glassParts).sidebar;
   const floats = useSyncExternalStore(onThemeChanged, sidebarFloats);
   return (
     <>
@@ -492,7 +493,7 @@ function Recents({ Section = SidebarSection }: { Section?: (props: { label: stri
   // One put on Home is that app there, not a draft.
   const [installed, setInstalled] = useState<Set<string>>();
   // The apps here, and when each was opened as an app (lib/opened-apps.ts): one opened is in Recents.
-  // Not one being removed, which is off Home and Library already.
+  // Not one being removed, which is off Home already.
   const [listed, setApps] = useState<AppSummary[]>([]);
   const { removing } = useRemovals();
   const apps = useMemo(() => listed.filter((a) => !removing.has(a.id)), [listed, removing]);
@@ -658,8 +659,8 @@ function Recents({ Section = SidebarSection }: { Section?: (props: { label: stri
             <MenuItem icon="arrow-up-right-01" onClick={() => openFile(r.file)}>
               Open
             </MenuItem>
-            <MenuItem icon="library" onClick={() => navigate(`/library/at/${encodeURIComponent(r.file.host)}${r.file.folder ? `/${encodeURIComponent(r.file.folder)}` : ""}`)}>
-              Show in Library
+            <MenuItem icon="folder-01" onClick={() => void openBrowse(browseAt(r.file.host, r.file.folder)).then(goFromHere(), failed)}>
+              Show in Browse
             </MenuItem>
             <MenuItem icon="pin" onClick={() => setPinned(r.file.key, true)}>
               Pin

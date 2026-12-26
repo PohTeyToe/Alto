@@ -1,5 +1,5 @@
 // Browse: the person's files on every host, as a file manager shows them. Places in a sidebar (Library, Recents, Home,
-// Files, Shared, each host, Applications and Trash), the place's folders and files as icons, a list, columns or a gallery, in groups of days or kinds when in that
+// Files, Drafts, Shared, each host, Applications and Trash), the place's folders and files as icons, a list, columns or a gallery, in groups of days or kinds when in that
 // order, what there is to say about the selected one beside them, with files open there to use, and the path to it under
 // them. A double press opens a file in its own app. Its owner renames, moves, shares and deletes it; Delete goes to its
 // host's Trash where it has one. Anyone else leaves it.
@@ -19,7 +19,7 @@ import { createRoot } from "react-dom/client";
 import { canMove, dropMoves, isDraft, ownsFile, pathTo } from "alto-ui/files";
 import { choosesAll } from "alto-ui/marquee";
 import { folderPicture, type FolderLook } from "alto-ui/folder";
-import { accountIn, addsLocations, appsOf, awaited, choicesIn, countOf, dropWord, dropWordOf, entriesIn, entryOf, facetsOf, going, holderOf, favoritesIn, filters, findEntries, folderId, gathers, hasStore, hostLabel, inOrder, isTimed, items, isComing, joining, keepingWhile, keepsLooks, moveTargets, nearest, NO_FILTER, opensInTrash, passes, peopleComing, placeName, samePlace, settled, sharedTargets, silentApps, sortsOf, trashUnread, unlisted, unlistedOf, wayTo, withFavorite, type Entry, type FileEntry, type Made, type Order, type Place, type SortBy } from "./files";
+import { accountIn, addsLocations, appsOf, awaited, choicesIn, countOf, draftsOf, dropWord, dropWordOf, entriesIn, entryOf, facetsOf, going, holderOf, favoritesIn, filters, findEntries, folderId, gathers, hasStore, hostLabel, inOrder, isTimed, items, isComing, joining, keepingWhile, keepsLooks, moveTargets, nearest, NO_FILTER, opensInTrash, passes, peopleComing, placeName, samePlace, settled, sharedTargets, silentApps, sortsOf, trashUnread, unlisted, unlistedOf, wayTo, withFavorite, type Entry, type FileEntry, type Made, type Order, type Place, type SortBy } from "./files";
 import { STORE_NAME } from "../../../workers/dashboard/src/name";
 import { LookFields, LookPicture } from "./look";
 import { Side, SideTabs } from "./side";
@@ -64,13 +64,13 @@ function useKept<T extends string>(key: string, all: readonly T[], first: T) {
 }
 
 /**
- * The place Browse's address names: Library, Recents (/?recents), Applications (/?apps), Home (/?home), Files (/?files), Shared (/?shared), Trash (/?trash), or a folder (/?host=<host>&folder=<id>). It starts there,
+ * The place Browse's address names: Library, Recents (/?recents), Applications (/?apps), Drafts (/?drafts), Home (/?home), Files (/?files), Shared (/?shared), Trash (/?trash), or a folder (/?host=<host>&folder=<id>). It starts there,
  * and Alto takes a running one there, as it opens Trash or a folder on Home. The address follows the person, so a reload
  * is where they were. A folder that is gone by then is its host's top, or Library (files.ts nearest).
  */
 function placeAt(): Place {
   const at = new URLSearchParams(location.search);
-  for (const list of ["trash", "shared", "recents", "apps", "home", "files"] as const) if (at.has(list)) return { at: list };
+  for (const list of ["trash", "shared", "recents", "apps", "drafts", "home", "files"] as const) if (at.has(list)) return { at: list };
   const host = at.get("host");
   return host ? { at: "folder", host, folder: at.get("folder") ?? "" } : { at: "library" };
 }
@@ -185,6 +185,7 @@ function Places() {
           <SidebarItem {...row({ at: "recents" })}>Recents</SidebarItem>
           {(!index || appsOf(index)) && <SidebarItem {...row({ at: "home" })}>Home</SidebarItem>}
           <SidebarItem {...row({ at: "files" })}>Files</SidebarItem>
+          {index && draftsOf(index) && <SidebarItem {...row({ at: "drafts" })}>Drafts</SidebarItem>}
           <SidebarItem {...row({ at: "shared" })}>Shared</SidebarItem>
         </>
       }
@@ -761,7 +762,7 @@ function App() {
     find: (text) => (setQuery(text), setSelected("")),
     open(entry) {
       if ("folder" in entry) go({ at: "folder", host: entry.folder.host, folder: entry.folder.id });
-      else if (entry.kind !== "trashed" || opensInTrash(entry)) alto.files.openInApp(entry.kind === "app" ? entry.app.key : entry.kind === "trashed" ? `trashed:${entry.file.key}` : entry.file.key).catch((e: unknown) => cancelled(e) || say(`Couldn't open ${entry.name}. ${why(e)}`, true));
+      else if (entry.kind !== "trashed" || opensInTrash(entry)) alto.files.openInApp(entry.kind === "app" ? entry.app.key : entry.kind === "draft" ? entry.draft.key : entry.kind === "trashed" ? `trashed:${entry.file.key}` : entry.file.key).catch((e: unknown) => cancelled(e) || say(`Couldn't open ${entry.name}. ${why(e)}`, true));
     },
     canRename,
     rename(entry) {
@@ -918,15 +919,15 @@ function App() {
     closeWeb: (f) => void run(() => alto.files.closeOpenWeb(f.key), `Couldn't close ${f.title} to the web.`),
     putBack: (t) => void run(() => restore(t), `Couldn't put ${t.title} back.`),
     addToHome(entry) {
-      if (entry.kind !== "file" && entry.kind !== "folder") return;
-      (entry.kind === "file" ? alto.files.addToHome(entry.file.key) : alto.files.folders.addToHome(entry.folder.host, entry.folder.id)).then(
+      if (entry.kind !== "file" && entry.kind !== "folder" && entry.kind !== "app") return;
+      (entry.kind === "app" ? alto.files.openInApp(`app-on-home:${entry.app.key}`).then(() => true) : entry.kind === "file" ? alto.files.addToHome(entry.file.key) : alto.files.folders.addToHome(entry.folder.host, entry.folder.id)).then(
         (added) => (say(added ? `${entry.name} is on Home.` : `${entry.name} is on Home already.`), load()),
         (e: unknown) => say(`Couldn't add ${entry.name} to Home. ${why(e)}`, true),
       );
     },
     offHome(entry) {
-      if (entry.kind !== "file" && entry.kind !== "folder") return;
-      alto.files.openInApp(`off-home:${entry.kind === "file" ? `file:${entry.file.key}` : `folder:${entry.folder.host}:${entry.folder.id}`}`).then(
+      if (entry.kind !== "file" && entry.kind !== "folder" && entry.kind !== "app") return;
+      alto.files.openInApp(entry.kind === "app" ? `app-off-home:${entry.app.key}` : `off-home:${entry.kind === "file" ? `file:${entry.file.key}` : `folder:${entry.folder.host}:${entry.folder.id}`}`).then(
         () => (say(`${entry.name} removed from Home`, false, { label: "Undo", run: () => b.addToHome(entry) }), load()),
         (e: unknown) => say(`Couldn't remove ${entry.name} from Home. ${why(e)}`, true),
       );

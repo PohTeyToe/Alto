@@ -67,7 +67,7 @@ export function Trash() {
   const list = Array.isArray(files) ? files : [];
   const now = Date.now();
   return (
-    // A column down the middle, as Library's is.
+    // A column down the middle, as Explore's is.
     <div className="trash @container flex-1 min-w-0 box-border w-full max-w-252 mx-auto pt-12 px-6 pb-24 text-body leading-body max-desk:pt-6 max-[360px]:px-4">
       <div className="flex items-start justify-between gap-4">
         <div className="min-w-0">

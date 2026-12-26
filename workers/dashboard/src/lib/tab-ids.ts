@@ -29,7 +29,9 @@ export const NEW_TAB_ID = "new-tab";
  * The shell's pages that open as tabs, each by its tab's id, and its address: the tab is in the strip while the person
  * has the page open, and its link is the page's address, not /apps/<id>. The page itself is the route's, as ever.
  */
-export const PAGE_TABS: Readonly<Record<string, string>> = { "page-agents": "/agents", "page-explore": STORE_PATH, "page-library": "/library" };
+export const PAGE_TABS: Readonly<Record<string, string>> = { "page-agents": "/agents", "page-explore": STORE_PATH };
+/** Library's tab, until Dec 26, 2026, so one may still be kept (tabs.ts). */
+export const LIBRARY_ID = "page-library";
 export const isPageTabId = (id: string) => Object.hasOwn(PAGE_TABS, id);
 /**
  * Home, as a tab: the first in the strip, always there, with no Close (Layout.tsx HomeTab). It is not among the open tabs

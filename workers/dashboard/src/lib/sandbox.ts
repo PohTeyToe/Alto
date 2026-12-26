@@ -27,7 +27,7 @@ import { DEVICE, hostLabel, keepsFilesOnHosts, loadTrash, moveToHost, newOf, ope
 import { findOwnFile, listOwn, loadOwnFiles, ownFolderId, recentOwn } from "./app-files";
 import { saveTab } from "./drafts";
 import { accountNeeded, createFile, isCloudDraft, pickFiles, saveFile } from "./picker";
-import { addLocation, allFiles, BROWSE_ASKS_AGAIN, BROWSE_PARTS, closeOpenWebOf, DOWNLOAD, downloadListed, DROP, dropListed, FAVORITE, favorite, filesChange, FORK, forkListed, IN_TRASH, LEAVE, leave, liveFileToOpen, NEW_APP, NEW_LOCATION, OFF_HOME, offHome, REMOVE, removeListed, TOOLS, toolsOf, UNFAVORITE } from "./files-app";
+import { addLocation, allFiles, APP_OFF_HOME, APP_ON_HOME, appOnHome, BROWSE_ASKS_AGAIN, BROWSE_PARTS, closeOpenWebOf, DOWNLOAD, downloadListed, DRAFT, DROP, dropListed, FAVORITE, favorite, filesChange, FORK, forkListed, IN_TRASH, LEAVE, leave, liveFileToOpen, NEW_APP, NEW_LOCATION, OFF_HOME, offHome, REMOVE, removeListed, TOOLS, toolsOf, UNFAVORITE } from "./files-app";
 import { isBrowseApp, mayListFiles } from "./public-apps";
 import { askOwner } from "./owner-prompts";
 import { askGone } from "./delete-question";
@@ -38,6 +38,8 @@ import { startWork } from "./work";
 import { assistantNow, toggleChat, type Front } from "./assistant";
 import { requestStorage } from "./storage";
 import { agentsCall, appDids, OPEN_AGENT_SESSION, watchAgents, type AgentsWatch } from "./agent-start";
+import { listDevApps } from "./dev-store";
+import { OPEN_DRAFT, type DraftShown } from "./shell-actions";
 import { MAX_FILE_BYTES, byteLength, liveFileUrl } from "../livefile/protocol";
 import { serveLiveFile } from "../livefile/serve";
 import { logFromMessage, markRunning, pushLog } from "./logs";
@@ -479,6 +481,17 @@ async function cloudRequest(
       }
       if (typeof msg.key === "string" && msg.key.startsWith(OFF_HOME)) {
         await offHome(msg.key.slice(OFF_HOME.length));
+        return {};
+      }
+      if (typeof msg.key === "string" && (msg.key.startsWith(APP_ON_HOME) || msg.key.startsWith(APP_OFF_HOME))) {
+        const on = msg.key.startsWith(APP_ON_HOME);
+        await appOnHome(msg.key.slice((on ? APP_ON_HOME : APP_OFF_HOME).length), on);
+        return {};
+      }
+      if (typeof msg.key === "string" && msg.key.startsWith(DRAFT)) {
+        const id = msg.key.slice(DRAFT.length);
+        if (!(await listDevApps()).some((d) => d.id === id)) throw new CloudError("no-app", "That draft is gone.");
+        window.dispatchEvent(new CustomEvent<DraftShown>(OPEN_DRAFT, { detail: { id, by: did } }));
         return {};
       }
       if (typeof msg.key === "string" && (msg.key.startsWith(FAVORITE) || msg.key.startsWith(UNFAVORITE))) {

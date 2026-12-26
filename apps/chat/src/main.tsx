@@ -530,7 +530,7 @@ function Chats({ state, commands, connection, canEdit, worker }: { state: State;
         </section>
       </Panels>
       <Confirm open={!!deleting} onOpenChange={(on) => !on && setDeleting(undefined)} title="Delete this conversation?" action="Delete" onAction={() => remove(deleting!)}>
-        It is gone on all your devices{deleting?.original !== undefined ? ", its original too" : ""}.{deleting?.made ? ` The draft of ${deleting.made.name} stays in your Library.` : ""}{old?.here.some(({ id }) => idOf(id) === deleting?.id) ? " This browser keeps its copy from Alto's earlier chat, in the list." : ""}
+        It is gone on all your devices{deleting?.original !== undefined ? ", its original too" : ""}.{deleting?.made ? ` The draft of ${deleting.made.name} stays in Browse.` : ""}{old?.here.some(({ id }) => idOf(id) === deleting?.id) ? " This browser keeps its copy from Alto's earlier chat, in the list." : ""}
       </Confirm>
       <Toasts connection={connection} canEdit={canEdit} toasts={toasts} onClose={(id) => setToasts((all) => all.filter((t) => t.id !== id))} />
     </>
@@ -659,7 +659,7 @@ function List({ old, chats, open, running, onOpen }: { old?: OldList; chats: Hea
               <SidebarItem icon={Delete02Icon} onClick={old.onDrop}>
                 {old.toDrop.length < old.here.length ? `Delete the ${old.toDrop.length} that moved` : `Delete ${old.here.length === 1 ? "it" : `all ${old.here.length}`} here`}
               </SidebarItem>
-              <p className="chat-none">{lostIf(old.toDrop.map(old.kind))} Apps you made stay in your Library.</p>
+              <p className="chat-none">{lostIf(old.toDrop.map(old.kind))} Apps you made stay in Browse.</p>
             </>
           )}
         </SidebarGroup>
@@ -945,9 +945,13 @@ function Why({ stop, onRetry }: { stop: Stop; onRetry?: () => void }) {
   return <Notice tone={stop.code === "closed" ? undefined : "problem"} title={stop.code === "closed" ? "No answer yet" : "Chat couldn't answer"} action={again}>{stop.message}</Notice>;
 }
 
+/** Alto itself, whose own pages (Home, Explore) come as an app does (AssistantContext.app). */
+const ALTO = "did:web:alto-os.com";
+
 /** What is in front, for the model: other people's words, and said so. */
 function inFront(front: AssistantContext | null): string | undefined {
   if (!front || front.draft) return undefined;
+  if (front.app.did === ALTO) return `In Alto the person has Alto's own page ${JSON.stringify(front.app.name)} open beside you. You can't see what is on it; if they ask about it, have them say or paste what they mean.`;
   const names = JSON.stringify({ app: front.app.name, ...(front.file && { file: front.file.name }) });
   return `In Alto the person has this open beside you, by the names others gave it: ${names}. You can't read it or change it; if they ask about it, have them select or paste what they mean.`;
 }

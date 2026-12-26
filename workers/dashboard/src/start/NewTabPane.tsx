@@ -5,7 +5,7 @@
 // Picking anything turns this tab into it, in its place, as an app's start page turns into the file picked there
 // (StartPane.tsx). At its top right are Customize and Apps, as on Home (components/PagePanels.tsx); Customize also says
 // which of its parts the page has. Among the shell's pages is Create, as a widget (components/CreateWidget.tsx).
-import { useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useNavigate } from "react-router";
 import { commitFirst, composing, escapes } from "alto-ui/keys";
 import { AltoFace } from "../components/AltoFace";
@@ -15,7 +15,7 @@ import { AccountButton } from "../components/HeaderMenus";
 import { usePages } from "../components/HeaderNav";
 import { Icon } from "../components/Icon";
 import { NavOpen } from "../components/NavSidebar";
-import { PageBar, PagePanels, SwitchRow, Tile, appPin, appThing, useApps, usePagePanels, type Thing } from "../components/PagePanels";
+import { PageBar, PagePanels, SwitchRow, TellNewTabPanels, Tile, appPin, appThing, useApps, usePagePanels, type Thing } from "../components/PagePanels";
 import { Wallpaper } from "../components/Wallpaper";
 import { HitIcon, NothingFound, goTo, useFound, type Hit, type Where } from "../components/QuickOpen";
 import { alone, appPane } from "../components/looks";
@@ -110,6 +110,11 @@ export function NewTabPane({ active, side }: { active: boolean; side?: boolean }
   const navOpen = useContext(NavOpen);
   const pane = useRef<HTMLDivElement>(null);
   const panels = usePagePanels("new-tab", pane);
+  const tell = useContext(TellNewTabPanels);
+  const sheet = panels.phone && !!panels.open;
+  useLayoutEffect(() => {
+    if (!side) tell({ taken: panels.taken, sheet });
+  }, [tell, side, panels.taken, sheet]);
 
   // Create's widget: its size, kept on this device, or "off" once the person took it off the page.
   const [create, setCreate] = useKept<WidgetSize | "off">("alto:new-tab-create", "medium");

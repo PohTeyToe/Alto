@@ -9,9 +9,9 @@ import { FileGlyph } from "./Glyph";
 import { Icon, type IconName } from "./Icon";
 
 /** The icons of the shell's pages that open as tabs, as the pages have them where they are listed (HeaderNav.tsx). */
-const PAGE_ICONS: Record<string, IconName> = { "page-agents": "robot-01", "page-explore": "discover-circle", "page-library": "library" };
+const PAGE_ICONS: Record<string, IconName> = { "page-agents": "robot-01", "page-explore": "discover-circle" };
 
-/** A tab's picture: its app's icon, or for a file of the app the icon of its kind, as the sidebar, Library and Search draw a file (Glyph.tsx). */
+/** A tab's picture: its app's icon, or for a file of the app the icon of its kind, as the sidebar and Search draw a file (Glyph.tsx). */
 export function TabIcon({ info, name, id, size }: { info: ReturnType<typeof useTabInfo>; name: string; id: string; size: number }) {
   // Home is Alto.
   if (id === HOME_TAB_ID) return <AltoFace size={size} />;

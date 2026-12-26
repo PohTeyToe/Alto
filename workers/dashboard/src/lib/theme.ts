@@ -1,5 +1,5 @@
 // The shell's look: its theme, Light, Dark, or System (the default), Home's background and whether it moves,
-// and whether the sidebar is flat or floats and is of glass, all kept per browser and picked in Home's and a new tab's Customize (components/PagePanels.tsx). startup.ts applies the kept theme before the first paint as
+// whether the sidebar is flat or floats, and what is of glass, all kept per browser and picked in Home's and a new tab's Customize (components/PagePanels.tsx). startup.ts applies the kept theme before the first paint as
 // <html data-theme="light|dark">, which tailwind.css keys its dark set and dark: on; this keeps it current when a choice changes
 // (here or in another tab) and, on System, when the system's does. Home's wallpaper is components/Wallpaper.tsx. The
 // shell's frames follow the theme (sandbox.ts). Shell only: importing it sets the page's theme, so nothing @alto-os/host
@@ -43,35 +43,48 @@ const DEFAULT_BACKGROUND: Background = "graphite";
 
 /** Where the shell keeps that Home's background holds still; none is that it moves. */
 const MOTION_KEY = "alto:background-motion";
-/** Where it keeps that the sidebar is solid; none is that it is of glass. */
-const GLASS_KEY = "alto:sidebar-glass";
+/** What can be of glass, which what is behind it shows through, or solid, and whether it is glass until the person says. */
+export const GLASS = [
+  { value: "header", label: "Header", glass: true },
+  { value: "sidebar", label: "Sidebar", glass: true },
+  { value: "chat", label: "Chat", glass: false },
+  { value: "panels", label: "Customize and Apps", glass: false },
+] as const;
+export type GlassPart = (typeof GLASS)[number]["value"];
+/** Where it keeps the choice for each: "on" or "off", none being what it starts as. */
+const glassKey = (part: GlassPart) => `alto:${part}-glass`;
 /** Where it keeps that the open sidebar floats; none is that it is flat. */
 const FLOATS_KEY = "alto:sidebar-floats";
+
+const glassAtFirst = () => Object.fromEntries(GLASS.map((g) => [g.value, g.glass])) as Record<GlassPart, boolean>;
 
 const DARK = "(prefers-color-scheme: dark)";
 const listeners = new Set<() => void>();
 
-function kept(): { theme: Theme; background: Background; motion: boolean; glass: boolean; floats: boolean } {
+function kept(): { theme: Theme; background: Background; motion: boolean; glass: Record<GlassPart, boolean>; floats: boolean } {
   let theme: Theme = "system";
   let background: Background = DEFAULT_BACKGROUND;
   let motion = true;
-  let glass = true;
+  const glass = glassAtFirst();
   let floats = false;
   try {
     motion = localStorage.getItem(MOTION_KEY) !== "off";
-    glass = localStorage.getItem(GLASS_KEY) !== "off";
+    for (const { value } of GLASS) {
+      const choice = localStorage.getItem(glassKey(value));
+      if (choice) glass[value] = choice === "on";
+    }
     floats = localStorage.getItem(FLOATS_KEY) === "on";
     const value = localStorage.getItem(THEME_KEY);
     if (value === "light" || value === "dark") theme = value;
     const picked = localStorage.getItem(BACKGROUND_KEY);
     background = BACKGROUNDS.find((b) => b.value === picked)?.value ?? background;
   } catch {
-    // Storage blocked: System, and the default background, moving, seen through a flat sidebar.
+    // Storage blocked: System, and the default background, moving, and everything else as it starts.
   }
   return { theme, background, motion, glass, floats };
 }
 
-let current = typeof document === "undefined" ? { theme: "system" as Theme, background: DEFAULT_BACKGROUND, motion: true, glass: true, floats: false } : kept();
+let current = typeof document === "undefined" ? { theme: "system" as Theme, background: DEFAULT_BACKGROUND, motion: true, glass: glassAtFirst(), floats: false } : kept();
 
 export function theme(): Theme {
   return current.theme;
@@ -86,8 +99,8 @@ export function backgroundMotion(): boolean {
   return current.motion;
 }
 
-/** Whether the sidebar is of glass, which the background shows through. */
-export function sidebarGlass(): boolean {
+/** What is of glass now. The same object until a choice changes. */
+export function glassParts(): Record<GlassPart, boolean> {
   return current.glass;
 }
 
@@ -160,9 +173,9 @@ export function setBackgroundMotion(next: boolean): void {
   apply();
 }
 
-export function setSidebarGlass(next: boolean): void {
-  keep(GLASS_KEY, next ? null : "off");
-  current = { ...current, glass: next };
+export function setGlass(part: GlassPart, next: boolean): void {
+  keep(glassKey(part), next === glassAtFirst()[part] ? null : next ? "on" : "off");
+  current = { ...current, glass: { ...current.glass, [part]: next } };
   apply();
 }
 
@@ -182,7 +195,7 @@ if (typeof document !== "undefined") {
   apply();
   if (typeof matchMedia === "function") matchMedia(DARK).addEventListener("change", () => current.theme === "system" && apply());
   addEventListener("storage", (e: StorageEvent) => {
-    if (e.key !== null && ![THEME_KEY, BACKGROUND_KEY, MOTION_KEY, GLASS_KEY, FLOATS_KEY].includes(e.key)) return;
+    if (e.key !== null && ![THEME_KEY, BACKGROUND_KEY, MOTION_KEY, FLOATS_KEY, ...GLASS.map((g) => glassKey(g.value))].includes(e.key)) return;
     current = kept();
     apply();
   });

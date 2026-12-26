@@ -1,4 +1,4 @@
-// The ways to get a new app: Create on a new tab's page and in the Library (its New app dialog, StartDialog.tsx) and Home's Add menu.
+// The ways to get a new app: Create on a new tab's page and New › App in Browse (its New app dialog, StartDialog.tsx) and Home's Add menu.
 import { createContext, lazy, useContext, useState } from "react";
 import { LazyPart } from "./ErrorBoundary";
 import { useNavigate } from "react-router";

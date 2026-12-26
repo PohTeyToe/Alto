@@ -1,10 +1,12 @@
-import { lazy, useEffect, useRef, useState } from "react";
+import { lazy, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { LazyPart } from "./ErrorBoundary";
 import { UnderPanel, useIsMobile } from "./Panels";
 import { AltoFace } from "./AltoFace";
 import { AppIcon } from "./AppIcon";
 import { IconButton } from "./Button";
 import { floatBar } from "./looks";
+import { NEW_TAB_ID, isPageId } from "../lib/tab-ids";
+import { glassParts, onThemeChanged } from "../lib/theme";
 import { useKept } from "../lib/use-kept";
 import { TOGGLE_CHAT, askName, pickedApp, recheckAssistant, toggleChat, useAssistant } from "../lib/assistant";
 
@@ -16,7 +18,7 @@ const WIDTH = 336;
 const LIMITS = [224, 588] as const;
 
 /**
- * Where the chat is. It opens over the page (`popup`: a floating glass panel over Alto's face, at any width), and from
+ * Where the chat is. It opens over the page (`popup`: a floating panel over Alto's face, at any width), and from
  * there a wide screen can put it in the sidebar instead (`dock`), where it stays, kept for this device as its width is, until it is
  * closed.
  */
@@ -93,6 +95,7 @@ export function ChatPanel({ sidebar, tab }: { sidebar: ReturnType<typeof useSide
     if (open) recheckAssistant();
   }, [open]);
   const label = assistant?.name ?? "Chat";
+  const glass = useSyncExternalStore(onThemeChanged, glassParts).chat;
   /** The pane the chat is in: the sidebar or the floating panel. */
   const [slot, setSlot] = useState<HTMLElement | null>(null);
   // The sidebar's card is there till it has slid away: by then the chat may be in the floating panel.
@@ -103,14 +106,14 @@ export function ChatPanel({ sidebar, tab }: { sidebar: ReturnType<typeof useSide
   });
   return (
     <>
-      {!phone && <UnderPanel at="right" label={label} open={panel} onOpen={setPanel} width={width} limits={LIMITS} onWidth={setWidth} className="chat-side" ref={card} />}
+      {!phone && <UnderPanel at="right" clear={glass} label={label} open={panel} onOpen={setPanel} width={width} limits={LIMITS} onWidth={setWidth} className="chat-side" ref={card} />}
       {popup && !panel && (
         // The chat before it is docked: a panel floating over the page's bottom right corner, above Alto's face on
-        // Home (36px, 14px up, 12px under the panel). It is glass: the wallpaper shows through it,
-        // blurred, under a fine edge, and what is in it is a tint of the ink over that. Its 520px is cut to what fits
+        // Home (36px, 14px up, 12px under the panel). It is a pane of glass under a fine edge, which shows where what is
+        // over it is clear (AssistantPanel.tsx `glass`). Its 520px is cut to what fits
         // under the header.
         <div
-          className="chat-float fixed right-[calc(var(--beside)_+_max(4px,var(--safe-right)))] bottom-[calc(62px_+_var(--safe-bottom))] z-30 flex flex-col w-[min(380px,calc(100vw_-_32px))] h-130 max-h-[calc(100dvh_-_var(--header-h)_-_100px_-_var(--safe-bottom))] overflow-hidden border border-[color-mix(in_srgb,var(--border)_70%,transparent)] rounded-xl bg-[color-mix(in_srgb,var(--bg)_58%,transparent)] [-webkit-backdrop-filter:blur(28px)_saturate(1.8)] [backdrop-filter:blur(28px)_saturate(1.8)] [box-shadow:0_8px_28px_rgb(0_0_0_/_0.12)] [animation:chat-float-in_150ms_ease-out] max-desk:right-4 max-desk:max-h-[calc(100dvh_-_var(--header-h)_-_200px)] motion-reduce:[animation:none]!"
+          className="chat-float fixed right-[calc(var(--beside)_+_max(4px,var(--safe-right)))] bottom-[calc(62px_+_var(--safe-bottom))] z-30 flex flex-col w-[min(380px,calc(100vw_-_32px))] h-130 max-h-[calc(100dvh_-_var(--header-h)_-_100px_-_var(--safe-bottom))] overflow-hidden border border-[color-mix(in_srgb,var(--border)_70%,transparent)] rounded-xl bg-[color-mix(in_srgb,var(--bg)_58%,transparent)] [-webkit-backdrop-filter:blur(28px)_saturate(1.8)] [backdrop-filter:blur(28px)_saturate(1.8)] [box-shadow:0_8px_28px_rgb(0_0_0_/_0.12)] [animation:chat-float-in_150ms_ease-out] motion-safe:[transition:right_300ms_var(--kit-ease)] [.shell:has(.panel-edge[data-sizing=drag])_&]:[transition:none] max-desk:right-4 max-desk:max-h-[calc(100dvh_-_var(--header-h)_-_200px)] motion-reduce:[animation:none]!"
           role="dialog"
           aria-label={label}
           ref={setSlot}
@@ -123,7 +126,7 @@ export function ChatPanel({ sidebar, tab }: { sidebar: ReturnType<typeof useSide
       )}
       {ever && assistant && (
         <LazyPart>
-          <AssistantPanel key={assistant.did} assistant={assistant} tab={tab} slot={slot} open={open} byPress={byPress} docked={panel} onClose={close} onDock={popup && !phone ? dock : undefined} />
+          <AssistantPanel key={assistant.did} glass={glass && (panel || !tab || isPageId(tab) || tab === NEW_TAB_ID)} assistant={assistant} tab={tab} slot={slot} open={open} byPress={byPress} docked={panel} onClose={close} onDock={popup && !phone ? dock : undefined} />
         </LazyPart>
       )}
     </>
