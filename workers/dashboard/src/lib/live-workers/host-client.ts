@@ -616,8 +616,8 @@ export class LiveWorkerHostClient implements LiveWorkerHost {
   }
 
   /** Ends one of them at once. */
-  async endLogin(id: string): Promise<void> {
-    const res = await this.#send(undefined, "DELETE", `/logins/${encodeURIComponent(id)}`);
+  async endLogin(id: string, signal?: AbortSignal): Promise<void> {
+    const res = await this.#send(undefined, "DELETE", `/logins/${encodeURIComponent(id)}`, { signal });
     if (!res.ok && res.status !== 404) throw await errorOf(res);
   }
 

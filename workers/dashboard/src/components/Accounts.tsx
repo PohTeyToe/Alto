@@ -171,7 +171,7 @@ function AgentSignIns({ host }: { host: string }) {
   const [signedOut, setSignedOut] = useState(false);
   const [error, setError] = useState<string>();
   const failed = (e: unknown) => (refusedSignIn(e) ? setSignedOut(true) : setError(e instanceof Error ? e.message : String(e)));
-  const load = () => hostLogins(host).then(setLogins, failed);
+  const load = () => hostLogins(host).then((l) => (setError(undefined), setLogins(l)), failed);
   useEffect(() => void load(), [host]);
   if (signedOut)
     return (
@@ -227,7 +227,7 @@ function AgentSignIns({ host }: { host: string }) {
 function CloudAgents() {
   const [agents, setAgents] = useState<FileAgent[]>([]);
   const [error, setError] = useState<string>();
-  const load = () => fileAgents().then(setAgents, (e: unknown) => setError(e instanceof Error ? e.message : String(e)));
+  const load = () => fileAgents().then((a) => (setError(undefined), setAgents(a)), (e: unknown) => setError(e instanceof Error ? e.message : String(e)));
   useEffect(() => void load(), []);
   if (!agents.length && !error) return null;
   return (
@@ -261,7 +261,7 @@ function CloudAgents() {
 function AllowedShells() {
   const [shells, setShells] = useState<AllowedShell[]>([]);
   const [error, setError] = useState<string>();
-  const load = () => allowedShells().then(setShells, (e: unknown) => setError(e instanceof Error ? e.message : String(e)));
+  const load = () => allowedShells().then((s) => (setError(undefined), setShells(s)), (e: unknown) => setError(e instanceof Error ? e.message : String(e)));
   useEffect(() => void load(), []);
   if (!shells.length && !error) return null;
   return (

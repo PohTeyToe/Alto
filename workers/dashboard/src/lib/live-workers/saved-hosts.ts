@@ -19,7 +19,7 @@
 // to its authorization endpoint; the host sends it back to /accounts with a
 // code, and finishAddHost() trades it for the token. This shell's client_id is
 // its metadata document (/oauth-client.json, served by the dashboard worker).
-import { limited } from "../answer-limit";
+import { limited, takenBack } from "../answer-limit";
 import { META, SAVED_HOSTS, committed, req, store } from "../db";
 import { onLocalNetwork, registerLiveWorkerHost, setDefaultLiveWorkerHost, type HostFile } from "./hosts";
 import {
@@ -266,10 +266,10 @@ export async function hostLogins(id: string): Promise<HostLogin[]> {
   return host ? limited("read", () => new Error(`${id} didn't answer. Try again.`), (signal) => hostClient(host).logins(signal)) : [];
 }
 
-/** Ends one of them at once: its tokens stop working on that host. */
+/** Ends one of them at once: its tokens stop working on that host. Again does no harm. */
 export async function endHostLogin(id: string, login: string): Promise<void> {
   const host = (await loadHosts()).hosts.find((h) => h.id === id);
-  if (host) await hostClient(host).endLogin(login);
+  if (host) await takenBack(id, (signal) => hostClient(host).endLogin(login, signal));
 }
 
 /**

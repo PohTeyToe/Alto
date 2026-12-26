@@ -45,3 +45,16 @@ export function limited<T>(asked: Asked, late: () => Error, ask: (signal: AbortS
     ask(stop.signal, heard).then(resolve, reject).finally(clear);
   });
 }
+
+/**
+ * A press on the Accounts page that takes somebody's way in away (`from`: where): limited as `closing`, and out of reach
+ * is no answer either. It is then not known whether they are out, which is what is said.
+ */
+export function takenBack(from: string, ask: (signal: AbortSignal) => Promise<void>): Promise<void> {
+  const unsure = () => new Error(`${from} didn't answer, so this may still have its access. Try again.`);
+  return limited("closing", unsure, (signal) =>
+    ask(signal).catch((e: unknown) => {
+      throw e instanceof TypeError ? unsure() : e;
+    }),
+  );
+}

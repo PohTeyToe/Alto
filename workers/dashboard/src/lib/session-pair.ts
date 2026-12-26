@@ -245,11 +245,22 @@ const fileId = (f: Pick<SessionFile, "lw" | "connection">) => f.connection ?? f.
 /** Tells the person what closeFile left, away from the page that lists it. */
 export const tellLeft = (left: string[]) => void (left.length && window.alert(`${left.join(" ")} Once it can be reached, close them on the session's page in Agents.`));
 
-/** Ends one session; ended already is ended, as after a press whose answer was lost. */
-const endOne = (p: Placed): Promise<void> =>
-  endSession(p.where, p.session.id, p.as).catch((e: Error & { code?: string }) => {
-    if (e.code !== "no-session") throw e;
-  });
+/**
+ * Ends one session; ended already is ended, as after a press whose answer was lost. Only a session that says so is: one
+ * that isn't there may be another account's, signed in here since the page was opened, and go on.
+ */
+async function endOne(p: Placed): Promise<void> {
+  try {
+    await endSession(p.where, p.session.id, p.as);
+  } catch (e) {
+    if ((e as { code?: string }).code !== "no-session") throw e;
+    const now = await getSession(p.where, p.session.id, p.as).catch((e: Error & { code?: string }) => {
+      if (e.code === "no-session" || e.code === "not-found") return undefined;
+      throw e;
+    });
+    if (now?.ended === undefined) throw new PairError("no-session", "it isn't in the account signed in now, or it is gone.");
+  }
+}
 /**
  * Ends a session at once, and the one that goes with it as soon as its server says it is there: neither waits for the
  * other. What became of the other the person is told when it may still be running, wherever they are by then.
@@ -265,7 +276,7 @@ export async function endBoth(of: Placed): Promise<void> {
       .catch((e: Error & { code?: string }) => window.alert(`The part of “${of.session.name}” ${place} may still be running, with what is open there: ${noAnswer(e)} Once it can be reached, end it on its own page in Agents.`));
   }
   await endOne(of).catch((e: Error & { code?: string }) => {
-    throw new Error(`This session may still be running: ${noAnswer(e)} End it again.`);
+    throw new Error(`This session may still be running: ${noAnswer(e)}${e instanceof PairError ? "" : " End it again."}`);
   });
 }
 

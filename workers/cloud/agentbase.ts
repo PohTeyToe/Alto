@@ -974,12 +974,16 @@ export async function registerHost(env: { ALTO_HOST_OWNERS?: string }, user: str
   return json({ id, token: `${id}.${secret}`, name }, 201);
 }
 
-/** Ends a session for its person: to Trash (AgentSession.end), its agent stopped on its host. Answers whether it was going on. */
+/**
+ * Ends a session for its person: to Trash (AgentSession.end), its agent stopped on its host. Answers whether it is ended
+ * now: one that was already is stopped there again, as its first stop may not have got through.
+ */
 export async function trashSession(exports: any, user: string, id: string): Promise<boolean> {
-  const ended: boolean = await exports.AgentSession.getByName(id).end(user);
+  const session = exports.AgentSession.getByName(id);
+  const ended: boolean = (await session.end(user)) || (await session.view(user))?.ended !== undefined;
   const placed: { host: string } | null = ended ? await exports.AgentTrace.getByName(id).placement(user) : null;
   // Now, or when the host connects again.
-  if (placed && HOST_ID.test(placed.host)) await exports.AgentbaseHost.getByName(placed.host).stop(user, id);
+  if (placed && HOST_ID.test(placed.host)) await twice(() => exports.AgentbaseHost.getByName(placed.host).stop(user, id));
   return ended;
 }
 

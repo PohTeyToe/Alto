@@ -5,7 +5,7 @@
 //                                           unread: the ids of those nothing is kept of
 //   POST   /agents { name? }                a new session: { session: view }
 //   GET    /agents/<id>                     { session: view }
-//   POST   /agents/<id>/end                 ends it: it goes to Trash, and is deleted for good after 30 days
+//   POST   /agents/<id>/end                 ends it (again: its agent is told to stop again): it goes to Trash, and is deleted for good after 30 days
 //   POST   /agents/<id>/restore             back from Trash: { session: view }; its agents connect again
 //   DELETE /agents/<id>?deleted=<ms>        deletes one in Trash for good, now, if it is there since then, as the person
 //                                           saw it (the person, in Alto: never a CLI)
@@ -262,7 +262,7 @@ export async function agentsRoute(request: Request, path: string, user: string, 
     return await changed();
   }
   if (rest === "/end" && request.method === "POST") {
-    if (!(await trashSession(exports, user, id))) return fail("no-session", "No such session, or it ended.", 404);
+    if (!(await trashSession(exports, user, id))) return fail("no-session", "No such session.", 404);
     return json({ ended: true });
   }
   // What a person sends an agent on a computer that takes it signed alone (agentbase.ts Hello.signs).
