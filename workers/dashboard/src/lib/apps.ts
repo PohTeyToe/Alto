@@ -909,6 +909,15 @@ export async function setHomeLayout(layout: { order: string[]; dock: string[] })
   notifyAppsChanged();
 }
 
+/** Saves the order of the apps with these ids after a drag in a list of them that has Home's (components/PagePanels.tsx): they change places among themselves, and Home's other icons keep theirs. */
+export async function setAppsOrder(ids: readonly string[]): Promise<void> {
+  const [apps, { order, dock = [] }] = await Promise.all([listApps(), getHomeLayout()]);
+  const slots = slotKeys(apps);
+  const keys = ids.map((id) => slots.get(id) ?? id);
+  const next = keys.values();
+  await setHomeLayout({ order: [...new Set([...order, ...dock, ...keys])].map((key) => (keys.includes(key) ? next.next().value! : key)), dock: [] });
+}
+
 /**
  * A file or a folder on Home (Browse's Add to Home, files-app.ts): an icon among the apps', which a drag moves as
  * any other. It names what it stands for and never holds it: a file gone from its host opens nothing.

@@ -1,4 +1,4 @@
-import { createContext, lazy, useEffect, useMemo, useRef, useState, useSyncExternalStore, type MouseEvent, type ReactNode } from "react";
+import { createContext, useEffect, useMemo, useRef, useState, useSyncExternalStore, type MouseEvent, type ReactNode } from "react";
 import { canRename, changeFile } from "../lib/change-file";
 import { deleteAsk, deleteGuards } from "../lib/delete-question";
 import { RenameDialog } from "./RenameDialog";
@@ -9,17 +9,15 @@ import { Sidebar, SidebarAccount, SidebarGroup, SidebarItem, SidebarSection } fr
 import { usePeek } from "alto-ui/kit/peek";
 import { useAccounts } from "../lib/accounts";
 import { useAssistant } from "../lib/assistant";
-import { downloadApp, getApp, listApps, onAppsChanged, type AppSummary } from "../lib/apps";
-import { forkRefusal } from "../lib/fork";
+import { listApps, onAppsChanged, type AppSummary } from "../lib/apps";
 import { glassParts, onThemeChanged, sidebarFloats } from "../lib/theme";
-import { LazyPart } from "./ErrorBoundary";
 import { useOpenedApps } from "../lib/opened-apps";
 import { useRemovals } from "../lib/remove-app";
 import { isAppItself } from "../lib/live-files";
 import { NEW_TAB_ID, startId } from "../lib/tab-ids";
 import { isUnread } from "../lib/cloud";
 import { listDevApps, onDevAppsChanged, promotedApp, type DevAppSummary } from "../lib/dev-store";
-import { newOf, openHomeFile, type HomeFile } from "../lib/files";
+import { openHomeFile, type HomeFile } from "../lib/files";
 import { MAC_PAGE, onMac, useMacApp } from "../lib/mac-app";
 import { altoDesktop } from "../lib/alto-desktop";
 import { applyUpdate, usePwa } from "../lib/pwa";
@@ -39,12 +37,11 @@ import { Button, IconButton } from "./Button";
 import { AltoMenu, GuestFigure } from "./HeaderMenus";
 import { usePages } from "./HeaderNav";
 import { ConfirmDialog } from "./HomeSheets";
-import { AppFileItems } from "./AppFileItems";
+import { useAppActs } from "./AppActs";
 import { Menu, MenuItem, MenuLabel, MenuSeparator, MenuSub } from "./Menu";
 import { useHelp } from "./Help";
 import { Icon, IconSwap } from "./Icon";
 import { FileGlyph } from "./Glyph";
-import { useAddMenu } from "./NewApp";
 import { UnderPanel } from "./Panels";
 import { Tooltip } from "./Tooltip";
 import { flatBar } from "./looks";
@@ -374,8 +371,6 @@ function More({ name, children }: { name: string; children: ReactNode }) {
   );
 }
 
-const AppInfo = lazy(() => import("./AppInfo").then((m) => ({ default: m.AppInfo })));
-
 /**
  * When a file last changed, which is its place in Recents: opening one doesn't move it. As its host says (a file on a
  * host), and no earlier than when it first came to this device, so a file opened here for the first time starts at
@@ -558,40 +553,20 @@ function Recents({ Section = SidebarSection }: { Section?: (props: { label: stri
   );
   /** An app's row: a file-based app's start page, where its files are, whatever of its is open; any other app as Home opens it. */
   const openOf = (app: AppSummary) => (app.extension ? goFromHere()(startId(app.id)) : void launch(app.id));
-  // An app's menu, as Home's has it for one: Pin, App info, and Download and Fork for an app with a build to save.
-  const add = useAddMenu();
-  /** The app App info is open for, looked up as it is now: what is changed there shows there. */
-  const [infoOf, setInfo] = useState<string>();
-  const info = apps.find((a) => a.id === infoOf);
-  const appRow = (app: AppSummary) => {
-    const pin = appPin(app.id);
-    return (
-      <SidebarItem
-        key={app.id}
-        media={<AppIcon name={app.name} icon={app.icon} appKey={app.key} />}
-        // Its start page, or the home file it opens on.
-        selected={!!tab && (tab === startId(app.id) || appTabs.has(`${app.id} ${tab}`))}
-        onClick={() => openOf(app)}
-        end={
-          <More name={app.name}>
-            <MenuItem icon="arrow-up-right-01" onClick={() => openOf(app)}>
-              Open
-            </MenuItem>
-            <MenuItem icon="pin" onClick={() => setPinned(pin, !pins.includes(pin))}>
-              {pins.includes(pin) ? "Unpin" : "Pin"}
-            </MenuItem>
-            <MenuSeparator />
-            <MenuItem icon="information-circle" onClick={() => setInfo(app.id)}>
-              App info
-            </MenuItem>
-            <AppFileItems app={app} onDownload={() => void downloadApp(app.id).catch(failed)} onFork={() => void add.fork(app).catch(failed)} />
-          </More>
-        }
-      >
-        {app.name}
-      </SidebarItem>
-    );
-  };
+  // An app's menu, as Home's has it for one, and its App info.
+  const acts = useAppActs(apps, { openApp: openOf, open: (what) => void what().then(goFromHere(), failed), fail: failed });
+  const appRow = (app: AppSummary) => (
+    <SidebarItem
+      key={app.id}
+      media={<AppIcon name={app.name} icon={app.icon} appKey={app.key} />}
+      // Its start page, or the home file it opens on.
+      selected={!!tab && (tab === startId(app.id) || appTabs.has(`${app.id} ${tab}`))}
+      onClick={() => openOf(app)}
+      end={<More name={app.name}>{acts.items(app)}</More>}
+    >
+      {app.name}
+    </SidebarItem>
+  );
   /** The tabs that are an app itself, by the app's id. */
   const appTabs = new Set(files.flatMap((f) => (isApp(f) && f.liveFile ? [`${f.app.id} ${f.liveFile.id}`] : [])));
   const pinned = pinnedThings(pins, apps, files, tree && !(tree instanceof Error) ? tree.folders : undefined);
@@ -663,25 +638,7 @@ function Recents({ Section = SidebarSection }: { Section?: (props: { label: stri
           }
         />
       )}
-      {info && (
-        <LazyPart>
-          <AppInfo
-            app={info}
-            onClose={() => setInfo(undefined)}
-            onOpen={() => (setInfo(undefined), openOf(info))}
-            onFork={forkRefusal(info) ? undefined : () => (setInfo(undefined), void add.fork(info).catch(failed))}
-            files={{
-              tree,
-              onOpen: (f) => (setInfo(undefined), openFile(f)),
-              onNew: () => {
-                setInfo(undefined);
-                const open = goFromHere();
-                void getApp(info.id).then((app) => app && newOf(app)).then((id) => open(id ?? undefined), failed);
-              },
-            }}
-          />
-        </LazyPart>
-      )}
+      {acts.info}
       {pinned.length > 0 && (
         <Section label="Pinned">
           {pinned.map((p) => {

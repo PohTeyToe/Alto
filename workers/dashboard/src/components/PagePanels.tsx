@@ -2,28 +2,39 @@
 // a bar of two buttons, as Canvas and Pages have theirs, each with a panel beside the page, as Pages has its own
 // (Panels.tsx UnderPanel). The open ones share one card, as tabs across its top (PanelTabs.tsx). Customize changes Alto's theme, the background, which is one for them all, the sidebar, what is of glass, and what is the
 // page's own; Apps has every app there is. On a phone the card is a sheet over the page.
-import { createContext, useContext, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode, type RefObject } from "react";
+import { createContext, useContext, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type ComponentProps, type MouseEvent, type ReactNode, type RefObject } from "react";
 import { createPortal } from "react-dom";
-import { listApps, onAppsChanged, type AppSummary } from "../lib/apps";
+import { getHomeLayout, listApps, onAppsChanged, setAppsOrder, type AppSummary } from "../lib/apps";
 import { useAssistant } from "../lib/assistant";
 import { mine } from "../lib/brought";
+import { catalogEntry, openStoreApp, storeApp } from "../lib/catalog";
+import { useAccount } from "../lib/cloud";
+import { addedByPerson } from "../lib/first-open";
 import { openApp } from "../lib/files";
 import { earlierHome, restoreEarlier } from "../lib/home-sync";
 import { setHomeView, useHomeView } from "../lib/home-view";
+import { removeAppsConfirm } from "../lib/live-files";
+import { addOthers, openOther, otherLists, othersOf } from "../lib/other-apps";
 import { appPin } from "../lib/pinned";
-import { useRemovals } from "../lib/remove-app";
+import { STARTERS, isExploreApp } from "../lib/public-apps";
+import { removeApps, useRemovals } from "../lib/remove-app";
 import { say } from "../lib/say";
 import { useStorePlace } from "../lib/store-role";
 import { BACKGROUNDS, GLASS, THEMES, backgroundMotion, glassParts, onThemeChanged, setBackgroundMotion, setGlass, setSidebarFloats, setTheme, sidebarFloats, theme } from "../lib/theme";
 import { useKept } from "../lib/use-kept";
 import { useOpenApp } from "../lib/use-open-app";
+import { copyOf } from "../../app-moves";
+import { useAppActs, type Opens } from "./AppActs";
 import { AppIcon } from "./AppIcon";
 import { BackgroundChoice } from "./BackgroundChoice";
 import { Button, IconButton } from "./Button";
+import { ConfirmDialog } from "./HomeSheets";
 import { Icon, type IconName } from "./Icon";
+import { Menu, MenuItem, MenuSeparator } from "./Menu";
 import { UnderPanel, useIsMobile } from "./Panels";
 import { PanelTabs, type PanelTab } from "./PanelTabs";
 import type { Where } from "./QuickOpen";
+import { useHomeDrag } from "./useHomeDrag";
 import { barFocus, flatBar, floatBar, switchToggle } from "./looks";
 
 export type Thing = { key: string; name: string; picture: ReactNode; open: () => Promise<Where | undefined> };
@@ -56,9 +67,9 @@ export function useApps(): AppSummary[] | undefined {
 const tile =
   "w-full h-auto flex flex-col items-center gap-2 pt-3 pb-2 px-1 border-0 rounded-[14px] bg-transparent text-ink text-ui leading-ui [font-family:inherit] font-normal outline-none [transition:background-color_120ms_ease-out] [&:is(:hover,:focus-visible)]:bg-[color-mix(in_srgb,var(--kit-hover)_70%,transparent)] active:bg-kit-hover";
 
-export function Tile({ thing, onPick }: { thing: Pick<Thing, "name" | "picture">; onPick: () => void }) {
+export function Tile({ thing, onPick, ...button }: { thing: Pick<Thing, "name" | "picture">; onPick: (e: MouseEvent) => void } & Pick<ComponentProps<"button">, "onContextMenu" | "onPointerDown">) {
   return (
-    <button type="button" className={tile} onClick={onPick}>
+    <button type="button" className={tile} onClick={onPick} {...button}>
       {thing.picture}
       <span className="flex-none max-w-full overflow-hidden text-ellipsis whitespace-nowrap">{thing.name}</span>
     </button>
@@ -195,12 +206,12 @@ export interface PanelItem extends PanelTab<PanelId> {
   body: ReactNode;
 }
 
-/** A page's panels: Customize and Apps, after its own (`own`). `children`: what Customize has of the page's. `apps`: undefined until they are read. */
-export function PagePanels({ panels, own = [], apps, onPick, children }: { panels: OfPage; own?: PanelItem[]; apps: Thing[] | undefined; onPick: (app: Thing) => void; children?: ReactNode }) {
+/** A page's panels: Customize and Apps, after its own (`own`). `children`: what Customize has of the page's. `open`: how the page opens an app that was picked. */
+export function PagePanels({ panels, own = [], open, children }: { panels: OfPage; own?: PanelItem[]; open: (what: Opens) => void; children?: ReactNode }) {
   return (
     <PanelCard
       panels={panels}
-      items={[...own, ...PANELS.map((p): PanelItem => ({ ...p, body: p.id === "apps" ? <AppsList apps={apps} onPick={onPick} /> : <Customize>{children}</Customize> }))]}
+      items={[...own, ...PANELS.map((p): PanelItem => ({ ...p, body: p.id === "apps" ? <AppsList open={open} /> : <Customize>{children}</Customize> }))]}
     />
   );
 }
@@ -217,7 +228,8 @@ export function PanelCard({ panels, items }: { panels: OfPage; items: PanelItem[
         className="flex-1 min-h-0 flex flex-col outline-none"
         tabIndex={-1}
         onKeyDown={(e) => {
-          if (e.key !== "Escape" || e.defaultPrevented) return;
+          // A dialog or a menu opened from it has the first Escape.
+          if (e.key !== "Escape" || e.defaultPrevented || (e.target as Element).closest("dialog, [popover]")) return;
           e.preventDefault();
           panels.close();
         }}
@@ -238,19 +250,151 @@ export function PanelCard({ panels, items }: { panels: OfPage; items: PanelItem[
   );
 }
 
-/** Every app the person has, in Home's order. `apps` is undefined until they are read. */
-function AppsList({ apps, onPick }: { apps: Thing[] | undefined; onPick: (app: Thing) => void }) {
+const failed = (e: unknown) => say(e instanceof Error ? e.message : String(e), true);
+
+/** An app that isn't the person's yet: the first open adds it, as Home's and Library's do. */
+interface Other {
+  did: string;
+  name: string;
+  icon?: string;
+  open: Opens;
+  add: () => Promise<unknown>;
+}
+
+/** The ones that aren't among `apps`: what the store lists for this person and what their other devices have, as in Library, or signed out the ones that work so. Not one with no build yet, nor the store itself or the assistant (useApps). */
+function useOthers(apps: AppSummary[] | undefined): Other[] {
+  const account = useAccount().status;
+  const guest = account === "signed-out" || account === "unavailable";
+  const store = useStorePlace().did;
+  const assistant = useAssistant()?.did;
+  const [others, setOthers] = useState<Other[]>([]);
+  useEffect(() => {
+    if (!apps || account === "loading") return;
+    if (guest) {
+      const starters = STARTERS.flatMap((raw) => catalogEntry(raw) ?? []).filter((c) => !copyOf(apps, c.id));
+      return setOthers(starters.map((c) => ({ did: c.id, name: c.name, icon: c.icon, open: () => openStoreApp(c), add: () => storeApp(c).then(({ id }) => addedByPerson(id)) })));
+    }
+    let timer: number | undefined;
+    let stale = false;
+    const read = async () => {
+      const [{ read: lists, coming }, home] = await Promise.all([otherLists(), getHomeLayout()]);
+      if (stale) return;
+      setOthers(
+        othersOf(lists, apps, home).flatMap(({ key, did, name, icon, soon }) =>
+          soon || did === store || did === assistant || isExploreApp(did) ? [] : [{ did, name, icon, open: () => openOther(key), add: () => addOthers(JSON.stringify([key])) }],
+        ),
+      );
+      if (coming) timer = window.setTimeout(() => void read().catch(() => {}), 500);
+    };
+    void read().catch(() => {});
+    return () => {
+      stale = true;
+      clearTimeout(timer);
+    };
+  }, [apps, account, guest, store, assistant]);
+  // One added since they were read is the person's.
+  return useMemo(() => others.filter((o) => !copyOf(apps ?? [], o.did)), [others, apps]);
+}
+
+const appsGrid = "list-none m-0 p-0 grid grid-cols-[repeat(auto-fill,minmax(84px,1fr))] gap-1 [--icon:48px] [&>li.is-dragging]:opacity-35 [&>li.is-lifted_.icon-tile]:[transform:scale(1.08)]";
+
+/**
+ * Every app there is: the person's, in Home's order, which a drag here changes too, then the ones they haven't added.
+ * A right-click, or a touch held still, opens an app's menu.
+ */
+function AppsList({ open }: { open: (what: Opens) => void }) {
+  const listed = useApps();
+  const apps = useMemo(() => listed && mine(listed), [listed]);
+  const others = useOthers(apps);
   const store = useStorePlace().name;
+  const [menu, setMenu] = useState<{ of: string; x: number; y: number } | null>(null);
+  const [ask, setAsk] = useState<{ title: string; text: string; action: string; run: () => void }>();
+  const [adding, setAdding] = useState<string[]>([]);
+  // Where a drag has put them, till the list is read again with that saved.
+  const [moved, setMoved] = useState<string[] | null>(null);
+  useEffect(() => setMoved(null), [apps]);
+  const order = moved ?? apps?.map((a) => a.id) ?? [];
+  const drag = useHomeDrag({
+    layout: order,
+    picked: [],
+    onLift: (of, x, y) => setMenu({ of, x, y }),
+    onDragStart: () => setMenu(null),
+    onMove: setMoved,
+    onDrop: (next, changed) => {
+      setMoved(changed ? next : null);
+      if (changed) void setAppsOrder(next).catch((e) => (setMoved(null), failed(e)));
+    },
+  });
+  const openMine = (app: AppSummary) => open(() => openApp(app.id));
+  const acts = useAppActs(apps ?? [], { openApp: openMine, open, fail: failed });
+  const add = async ({ did, name, add }: Other) => {
+    if (adding.includes(did)) return;
+    setAdding((dids) => [...dids, did]);
+    say(`Adding ${name}…`);
+    await add().then(() => say(`${name} added`), failed);
+    setAdding((dids) => dids.filter((d) => d !== did));
+  };
+  const remove = async (app: AppSummary) => {
+    const { local, ...words } = await removeAppsConfirm([app]);
+    setAsk({ ...words, run: () => void removeApps([{ id: app.id, local: local[0]!, install: app.install }]) });
+  };
+  const at = (of: string) => (e: MouseEvent) => {
+    e.preventDefault();
+    setMenu({ of, x: e.clientX, y: e.clientY });
+  };
+  const app = apps?.find((a) => a.id === menu?.of);
+  const other = others.find((o) => o.did === menu?.of);
   return (
     <>
-      {apps?.length === 0 && <p className="m-0 py-1 px-2 text-ui leading-ui text-kit-ink-2">No apps yet. Find some in {store}.</p>}
-      <ul className="list-none m-0 p-0 grid grid-cols-[repeat(auto-fill,minmax(84px,1fr))] gap-1 [--icon:48px]">
-        {apps?.map((app) => (
-          <li key={app.key} className="min-w-0">
-            <Tile thing={app} onPick={() => onPick(app)} />
-          </li>
-        ))}
+      {apps?.length === 0 && !others.length && <p className="m-0 py-1 px-2 text-ui leading-ui text-kit-ink-2">No apps yet. Find some in {store}.</p>}
+      <ul ref={drag.grid} className={appsGrid} aria-label="Your apps">
+        {order.flatMap((id) => {
+          const app = apps?.find((a) => a.id === id);
+          return app
+            ? [
+                <li key={id} data-id={id} className="min-w-0">
+                  <Tile thing={appThing(app)} onPick={(e) => !drag.consumeClick(e.detail) && openMine(app)} onPointerDown={(e) => drag.onPointerDown(id, e)} onContextMenu={at(id)} />
+                </li>,
+              ]
+            : [];
+        })}
       </ul>
+      {others.length > 0 && (
+        <section aria-labelledby="apps-others">
+          <h3 id="apps-others" className={`${sectionName} px-2 pt-5 pb-1`}>Not added yet</h3>
+          <ul className={appsGrid}>
+            {others.map((o) => (
+              <li key={o.did} className="min-w-0">
+                <Tile thing={{ name: o.name, picture: <AppIcon name={o.name} icon={o.icon} appKey={o.did} /> }} onPick={() => open(o.open)} onContextMenu={at(o.did)} />
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+      {menu && (app || other) && (
+        <Menu label={(app ?? other)!.name} x={menu.x} y={menu.y} onClose={() => setMenu(null)}>
+          {app ? (
+            <>
+              {acts.items(app)}
+              <MenuSeparator />
+              <MenuItem icon="delete-02" danger onClick={() => void remove(app).catch(failed)}>
+                Remove
+              </MenuItem>
+            </>
+          ) : (
+            <>
+              <MenuItem icon="arrow-up-right-01" onClick={() => open(other!.open)}>
+                Open
+              </MenuItem>
+              <MenuItem icon="add-01" onClick={() => void add(other!)}>
+                Add to your apps
+              </MenuItem>
+            </>
+          )}
+        </Menu>
+      )}
+      {acts.info}
+      {ask && <ConfirmDialog title={ask.title} text={ask.text} action={ask.action} onClose={() => setAsk(undefined)} onConfirm={() => (ask.run(), setAsk(undefined))} />}
     </>
   );
 }
@@ -468,15 +612,14 @@ function HomeChoices() {
 
 /** Home's bar and panels, over the page as the shell's own are. `right`: the room the docked chat takes, which they are beside. */
 export function HomeBar({ panels, right, bar }: { panels: OfPage; right: number; /** Not in all tabs, where the open panel is on its way out. */ bar: boolean }) {
-  const apps = useApps();
-  const { launch } = useOpenApp((e) => say(e instanceof Error ? e.message : String(e), true));
+  const { goFromHere } = useOpenApp(failed);
   return (
     <div
       className="absolute inset-y-0 left-0 overflow-hidden pointer-events-none [&>:not([inert],.pointer-events-none)]:pointer-events-auto motion-safe:[transition:right_300ms_var(--kit-ease)] [.shell:has(.panel-edge[data-sizing=drag])_&]:[transition:none]"
       style={{ right }}
     >
       {bar && <PageBar panels={panels} />}
-      <PagePanels panels={panels} apps={apps && mine(apps).map(appThing)} onPick={(app) => launch(app.key.slice(appPin("").length))}>
+      <PagePanels panels={panels} open={(what) => void what().then(goFromHere(), failed)}>
         <HomeChoices />
       </PagePanels>
     </div>

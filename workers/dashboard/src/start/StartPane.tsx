@@ -4,7 +4,7 @@ import { AppIcon } from "../components/AppIcon";
 import { Button, IconButton, ghostButton } from "../components/Button";
 import { AccountButton } from "../components/HeaderMenus";
 import { NavOpen } from "../components/NavSidebar";
-import { PagePanels, PanelButtons, PanelCard, TellPanePanels, appThing, useApps, usePagePanels, type PanelItem } from "../components/PagePanels";
+import { PagePanels, PanelButtons, PanelCard, TellPanePanels, usePagePanels, type PanelItem } from "../components/PagePanels";
 import { Wallpaper } from "../components/Wallpaper";
 import { Menu, MenuItem, MenuSeparator, MenuSub } from "../components/Menu";
 import { HostIcon } from "../components/Glyph";
@@ -37,7 +37,6 @@ import { CLOUD } from "../lib/live-workers/model";
 import { launch } from "../lib/sandbox";
 import { frameAllowFor, grantsOf } from "../lib/permissions";
 import { ready } from "../lib/opening";
-import { mine } from "../lib/brought";
 import { useOpenApp } from "../lib/use-open-app";
 import { NewFilePanel } from "./NewFilePanel";
 import { servesMcp } from "../lib/hosted";
@@ -158,8 +157,7 @@ export function StartPane({ id, active, side, onPick }: { id: string; active: bo
   const bar = useRef<HTMLDivElement>(null);
   const panels = usePagePanels(onPick ? "preview" : "start", pane);
   const infoFiles = useFiles(panels.has("info") || panels.has("tools"));
-  const listed = useApps();
-  const { launch: openOther } = useOpenApp((e) => setFailed(why(e)));
+  const { goFromHere } = useOpenApp((e) => setFailed(why(e)));
   const navOpen = useContext(NavOpen);
   // Signed out, an app that keeps its files on hosts alone has nowhere for one: the page says so, with Sign in, which comes
   // back here.
@@ -765,7 +763,7 @@ export function StartPane({ id, active, side, onPick }: { id: string; active: bo
           {!onPick && (
             <AccountButton className="absolute z-1 left-4 bottom-[calc(14px_+_var(--safe-bottom))]" away={navOpen} onHome={false} />
           )}
-          {onPick ? <PanelCard panels={panels} items={appPanels} /> : <PagePanels panels={panels} own={appPanels} apps={listed && mine(listed).map(appThing)} onPick={(other) => openOther(other.key.slice(appPin("").length))} />}
+          {onPick ? <PanelCard panels={panels} items={appPanels} /> : <PagePanels panels={panels} own={appPanels} open={(what) => void what().then(goFromHere(), (e) => setFailed(why(e)))} />}
           </>
         )
       )}

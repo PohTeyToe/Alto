@@ -66,7 +66,7 @@ export function NewTabPane({ active, side }: { active: boolean; side?: boolean }
 
   const folders = tree && !(tree instanceof Error) ? tree.folders : undefined;
 
-  const { pinned, suggested, all } = useMemo(() => {
+  const { pinned, suggested } = useMemo(() => {
     const ofFolder = (d: HostFolder): Thing => ({
       key: folderPin(d.host, d.id),
       name: d.name,
@@ -81,12 +81,12 @@ export function NewTabPane({ active, side }: { active: boolean; side?: boolean }
     // Which files are an app itself, not a file of it (live-files.ts), or its home file: among what was used last, the app's tile stands for those.
     const here = files.flatMap((f) => f.liveFile ?? []);
     const own = files.filter((f) => !(f.home || (f.liveFile && isAppItself(f.app, f.liveFile, here))));
-    // What was used last, a file or an app, the latest first.
+    // What was used last, a file or an app, the latest first. Not an app that was only tried in its info, never opened.
     const used = [
       ...own.flatMap((file) => (file.at && !pins.includes(file.key) ? [{ at: Math.max(file.at, file.updated ?? 0), thing: ofFile(file) }] : [])),
-      ...apps.flatMap((app) => (pins.includes(appPin(app.id)) ? [] : [{ at: opened[app.id]?.last ?? 0, thing: appThing(app) }])),
+      ...apps.flatMap((app) => (pins.includes(appPin(app.id)) || (app.brought && !opened[app.id]) ? [] : [{ at: opened[app.id]?.last ?? 0, thing: appThing(app) }])),
     ];
-    return { pinned, suggested: used.sort((a, b) => b.at - a.at).slice(0, SUGGESTED).map((u) => u.thing), all: mine(apps).map(appThing) };
+    return { pinned, suggested: used.sort((a, b) => b.at - a.at).slice(0, SUGGESTED).map((u) => u.thing) };
   }, [files, folders, apps, pins, opened]);
   // The shell's own pages (components/HeaderNav.tsx): each opens as a tab, in this one's place.
   const places = pages.map((p): Thing => ({ key: p.href, name: p.name, picture: <span className={iconTile}>{p.media}</span>, open: async () => ({ path: p.href }) }));
@@ -266,7 +266,15 @@ export function NewTabPane({ active, side }: { active: boolean; side?: boolean }
       {/* The person, or a guest's Sign in, where the shell's own pages have it (Layout.tsx). In the page, so a phone's sheet comes over it. */}
       <AccountButton className="absolute z-1 left-4 bottom-[calc(14px_+_var(--safe-bottom))]" away={navOpen} onHome={false} />
       <PageBar panels={panels} />
-      <PagePanels panels={panels} apps={listed && all} onPick={(app) => pick(app.open)}>
+      <PagePanels
+        panels={panels}
+        open={(what) =>
+          pick(async () => {
+            const tab = await what();
+            return tab ? { tab } : undefined;
+          })
+        }
+      >
         <section aria-labelledby="new-tab-parts">
           <h3 id="new-tab-parts" className="m-0 text-ui leading-ui font-normal text-kit-ink-2">On this page</h3>
           {parts.map((p) => (
