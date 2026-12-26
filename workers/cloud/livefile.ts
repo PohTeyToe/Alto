@@ -9,7 +9,8 @@
 //   POST /api/cloud/files               create { app, data, hash? } → { id, key }; no sign-in,
 //                                       rate-limited per client IP (FileQuota)
 //   GET  /api/cloud/files/<id>          { app, hash, rev, data }; the key in x-alto-file-key
-//   GET  /api/cloud/files/<id>/connect  WebSocket; the key in the subprotocol alto.file-key.<key>
+//   GET  /api/cloud/files/<id>/connect  WebSocket; the key in the subprotocol alto.file-key.<key>.
+//                                       ?watch only hears the file, and doesn't count as having it open
 //   PUT  /api/cloud/files/<id>          { data, baseRev? } → { rev }; the key in x-alto-file-key.
 //                                       With baseRev, 409 { rev, data } unless it is the current rev.
 //   GET  /api/cloud/files/<id>?revisions  { revisions: [{ rev, at, bytes, hour? }] }, newest first: the texts kept
@@ -33,6 +34,8 @@ import {
   GC_MS,
   MAX_FILE_BYTES,
   MAX_PEERS,
+  MAX_WATCHERS,
+  WATCH,
   allowCreate,
   byteLength,
   FILE_ID_RE,
@@ -143,13 +146,14 @@ export class LiveFile extends DurableObject {
     const data = this.ctx.storage.kv.get<string>("data") ?? "";
     if (!upgrade) return json({ app: meta.app, hash: meta.hash ?? null, rev: meta.rev, data });
 
-    if (this.ctx.getWebSockets().length >= MAX_PEERS) return fail("full", "Too many people have this file open.", 429);
+    const watches = new URL(request.url).searchParams.has(WATCH);
+    if (watches ? this.ctx.getWebSockets(WATCH).length >= MAX_WATCHERS : this.#peers() >= MAX_PEERS) return fail("full", "Too many people have this file open.", 429);
     const pair = new WebSocketPair();
     const [client, server] = [pair[0], pair[1]];
-    this.ctx.acceptWebSocket(server);
-    const peers = this.ctx.getWebSockets().length;
+    this.ctx.acceptWebSocket(server, watches ? [WATCH] : []);
+    const peers = this.#peers();
     this.#send(server, { t: "welcome", rev: meta.rev, data, peers, at });
-    this.#broadcast({ t: "peers", peers }, server);
+    if (!watches) this.#broadcast({ t: "peers", peers }, server);
     return new Response(null, { status: 101, webSocket: client, headers: { "Sec-WebSocket-Protocol": FILE_PROTOCOL } } as ResponseInit);
   }
 
@@ -181,6 +185,16 @@ export class LiveFile extends DurableObject {
     return json({ rev: meta.rev });
   }
 
+  /** Whether this connection only hears the file (protocol.ts WATCH). */
+  #watches(ws: WebSocket): boolean {
+    return this.ctx.getTags(ws).includes(WATCH);
+  }
+
+  /** How many have the file open, less `except`: those that only watch aren't among them. */
+  #peers(except?: WebSocket): number {
+    return this.ctx.getWebSockets().filter((ws) => ws !== except && !this.#watches(ws)).length;
+  }
+
   #send(ws: WebSocket, msg: FileMessage | string) {
     try {
       ws.send(typeof msg === "string" ? msg : JSON.stringify(msg));
@@ -197,6 +211,7 @@ export class LiveFile extends DurableObject {
   async webSocketMessage(ws: WebSocket, raw: string | ArrayBuffer) {
     const meta = this.#meta();
     if (!meta) return ws.close(4000, "gone");
+    if (this.#watches(ws)) return this.#send(ws, { t: "error", code: "bad-message", message: "This connection only watches the file." });
     const msg = typeof raw === "string" ? parseClientMessage(raw) : undefined;
     if (!msg) return this.#send(ws, { t: "error", code: "bad-message", message: "Not understood." });
     if (byteLength(msg.data) > MAX_FILE_BYTES) {
@@ -220,8 +235,7 @@ export class LiveFile extends DurableObject {
   }
 
   #gone(ws: WebSocket) {
-    const peers = this.ctx.getWebSockets().filter((o) => o !== ws).length;
-    this.#broadcast({ t: "peers", peers }, ws);
+    if (!this.#watches(ws)) this.#broadcast({ t: "peers", peers: this.#peers(ws) }, ws);
   }
 
   async alarm() {

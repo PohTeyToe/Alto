@@ -43,6 +43,14 @@ export const GC_DAYS = 90;
 export const GC_MS = GC_DAYS * 24 * 60 * 60 * 1000;
 /** People with one file open at once. */
 export const MAX_PEERS = 50;
+/** Those that only watch it at once. */
+export const MAX_WATCHERS = 50;
+
+/**
+ * The query of a connect that only watches (a file that is only shown: Library's Info, a widget on Home). It hears the
+ * file and can't write, and is none of the people who have it open: not in `peers`, and it takes no place of theirs.
+ */
+export const WATCH = "watch";
 
 export type FileMessage =
   /** To a new connection: the file as it is now. */
@@ -51,7 +59,7 @@ export type FileMessage =
   | { t: "data"; rev: number; data: string; at: number }
   /** Your write landed as `rev`, at `at`. */
   | { t: "ack"; rev: number; at: number }
-  /** How many have it open. */
+  /** How many have it open, without those that only watch (WATCH). */
   | { t: "peers"; peers: number }
   | { t: "error"; code: string; message: string };
 

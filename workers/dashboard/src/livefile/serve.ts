@@ -6,7 +6,7 @@
 // welcome that carries the file as it is, so the SDK can resend a write that
 // was lost.
 import { CloudError, liveFileInfo } from "../lib/cloud";
-import { FILE_KEY_PROTOCOL, FILE_PROTOCOL, MAX_FILE_BYTES, byteLength, type FileMessage } from "./protocol";
+import { FILE_KEY_PROTOCOL, FILE_PROTOCOL, MAX_FILE_BYTES, WATCH, byteLength, type FileMessage } from "./protocol";
 
 /** `readOnly`: the frame hears the file and changes nothing: what it writes stops here, and is never sent. */
 export function serveLiveFile(port: MessagePort, file: { id: string; key: string }, readOnly: boolean): () => void {
@@ -19,7 +19,7 @@ export function serveLiveFile(port: MessagePort, file: { id: string; key: string
 
   const open = () => {
     if (closed) return;
-    const url = `${location.origin.replace(/^http/, "ws")}/api/cloud/files/${file.id}/connect`;
+    const url = `${location.origin.replace(/^http/, "ws")}/api/cloud/files/${file.id}/connect${readOnly ? `?${WATCH}` : ""}`;
     const sock = new WebSocket(url, [FILE_PROTOCOL, FILE_KEY_PROTOCOL + file.key]);
     ws = sock;
     let opened = false;
