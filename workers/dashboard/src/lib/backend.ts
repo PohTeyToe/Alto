@@ -354,8 +354,8 @@ async function takeWarmedInfo(app: BackendApp, path: string): Promise<Response |
 }
 
 /**
- * Pre-warms the signed-in person's app token, cloud bundle check, and open file's LiveWorker `_info` read (waking its
- * Durable Object) in parallel while the app's frame boots.
+ * Pre-warms the signed-in person's app token, the build its own calls name (uploadedBuild), and open file's LiveWorker
+ * `_info` read (waking its Durable Object) in parallel while the app's frame boots.
  */
 export function warmBackend(app: BackendApp, actors: readonly string[] = []): void {
   const hasHosts = liveWorkerHosts().length > 0;
@@ -364,7 +364,7 @@ export function warmBackend(app: BackendApp, actors: readonly string[] = []): vo
     const signedIn = acct.status === "signed-in";
     if (declares(app) && signedIn) {
       void appToken(app.did).catch(() => {});
-      void ensureUploaded(app.did, uploadOf(app)).catch(() => {});
+      void uploadedBuild(app).catch(() => {});
     }
     for (const actor of actors.slice(0, 4)) {
       const parsed = parseLiveWorkerId(actor);
