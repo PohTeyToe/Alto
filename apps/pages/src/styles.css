@@ -96,6 +96,15 @@
   .page[data-sizing] ~ .app-btn {
     transition: none;
   }
+  /* The panel at the right brings the assistant's button here too. The app's own panel has its Close. */
+  .page[data-left="about"][data-panel] ~ .app-btn {
+    display: none;
+  }
+}
+@media (min-width: 721px) and (max-width: 760px) {
+  .page[data-left][data-panel="comments"] ~ .app-btn {
+    display: none;
+  }
 }
 .app-btn > img {
   width: 20px;
