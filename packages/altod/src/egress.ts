@@ -102,9 +102,9 @@ async function send(request: Request, url: URL, addresses: string[], sent = requ
   if (body) headers["content-length"] = String(body.length);
   // The wait for headers ends at ANSWER_MS; the body then streams for as long as the caller keeps reading it.
   const waiting = new AbortController();
-  const timer = setTimeout(() => waiting.abort(new Error(`no answer from ${url.host} in ${ANSWER_MS / 1000} s.`)), ANSWER_MS);
   const signal = AbortSignal.any([request.signal, waiting.signal]);
-  return new Promise((resolve, reject) => {
+  const timer = setTimeout(() => waiting.abort(new Error(`no answer from ${url.host} in ${ANSWER_MS / 1000} s.`)), ANSWER_MS);
+  return new Promise<Response>((resolve, reject) => {
     const options = {
       method: request.method,
       headers,
@@ -113,7 +113,6 @@ async function send(request: Request, url: URL, addresses: string[], sent = requ
       autoSelectFamilyAttemptTimeout: CONNECT_MS,
     } satisfies RequestOptions & Pick<TcpSocketConnectOpts, "autoSelectFamilyAttemptTimeout">;
     const req = httpsRequest(url, options, (res) => {
-      clearTimeout(timer);
       const out: [string, string][] = [];
       for (let i = 0; i < res.rawHeaders.length; i += 2) {
         const k = res.rawHeaders[i]!;
@@ -136,18 +135,16 @@ async function send(request: Request, url: URL, addresses: string[], sent = requ
     });
     // Node gives a 101 that upgrades to this listener only, and without one closes the request with no error.
     req.on("upgrade", (_res, socket) => {
-      clearTimeout(timer);
       socket.destroy();
       reject(new Error(`${url.host} answered 101, which can't be passed on: altod doesn't switch protocols.`));
     });
     req.on("error", (e) => {
-      clearTimeout(timer);
       // With several addresses, what each one failed with is in `errors`, and the message is empty.
       const why = e instanceof AggregateError ? e.errors.map((x: Error) => x.message).join("; ") : e.message;
       reject(signal.aborted ? signal.reason : new Error(`no answer from ${url.host}: ${why}`, { cause: e }));
     });
     req.end(body);
-  });
+  }).finally(() => clearTimeout(timer));
 }
 
 // Workerd keeps the headers and delivers decoded bytes. Read the decoder directly so the box gets its final
