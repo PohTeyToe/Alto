@@ -2,8 +2,8 @@
 // (aiCall: Alto asks them once, and holds the key and the limit), and works on a draft through alto.drafts, which reaches
 // only the drafts Chat made. All of it is what any app may do.
 //
-// Its skills (how an app looks, how its icon is drawn), its models and its ideas are in the shell's lib, beside the look a
-// new draft starts with (skills/design.md).
+// Its skills (how an app looks, how its icon is drawn) are in the shell's lib, beside the look a new draft starts with
+// (skills/design.md).
 import { aiCall, alto, CloudError, type StreamPart } from "@alto-os/sdk";
 import { NOT_RUN, runToolLoop, type LoopMessage, type LoopTool } from "../../../packages/sdk/src/tool-loop.ts";
 import { SKILLS } from "../../../workers/dashboard/src/lib/dev-skills.ts";

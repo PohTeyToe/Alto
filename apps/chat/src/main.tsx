@@ -20,8 +20,8 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState, type Clipboa
 import { createRoot } from "react-dom/client";
 import type { ThreadMessage } from "@assistant-ui/react";
 import { useStatewire } from "statewire";
-import { someIdeas } from "../../../workers/dashboard/src/lib/dev-ideas.ts";
-import { chatModel, CLAUDE_MODELS, DEFAULT_CHAT_MODEL, GPT_MODELS } from "../../../workers/dashboard/src/lib/dev-models.ts";
+import { someIdeas } from "./ideas";
+import { chatModel, CLAUDE_MODELS, DEFAULT_CHAT_MODEL, GPT_MODELS } from "./models";
 import type { Attached, Head, Message, Part, State, Stop } from "../backend/src/chat";
 import type { Commands } from "../backend/src/host";
 import { answer, isCut, type Progress } from "./assistant";
