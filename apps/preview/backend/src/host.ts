@@ -18,7 +18,7 @@ import { canWrite, statewireFile, type FileEvents, type Sql as FileSql } from "@
 import { StatewireReject, useStatewireCommands, useStatewireState } from "statewire/host";
 import { useEffect } from "react";
 import { tool, useMcpEvent, useMcpServer } from "statewire/mcp";
-import { kindOf } from "./kinds";
+import { kindOf } from "alto-ui/file-kinds";
 import { MAX_BYTES, PART, type Original, type Store } from "./store";
 
 export type State = { original: Original | null };
@@ -50,6 +50,23 @@ interface PreviewFile {
   store: Store;
   /** The file's events (@alto-os/sdk/statewire's fileEvents): every change raises its own through it. */
   events: FileEvents;
+  /** Shows an original that didn't come through a command (index.ts), once the host is built. */
+  show?: (now: Original) => void;
+}
+
+/** Makes room for an original on its way, once what is said of it is right. */
+export async function begin(store: Store, id: unknown, name: unknown, type: unknown, size: unknown): Promise<{ id: string }> {
+  if (typeof size !== "number" || !Number.isSafeInteger(size) || size <= 0) return reject("This file is empty.", "empty");
+  if (size > MAX_BYTES) reject(`A file is at most ${MAX_BYTES / PART} MB.`, "too-big");
+  const at = idOf(id);
+  await store.begin({ id: at, name: nameOf(name), type: typeof type === "string" && TYPE.test(type) ? type : "application/octet-stream", size, at: Date.now() });
+  return { id: at };
+}
+/** Shows an original once all of it is here, and says whether it is another one than before. */
+export function finish(store: Store, id: unknown): { now: Original; another: boolean } {
+  const before = store.shown()?.id;
+  const now = store.finish(idOf(id));
+  return { now, another: now.id !== before };
 }
 
 const INFO = {
@@ -63,28 +80,28 @@ const INFO = {
   },
   required: ["name", "kind", "type", "size", "at"],
 } as const;
-const infoOf = ({ name, type, size, at }: Original) => ({ name, kind: kindOf(name, type), type, size, at });
+export const infoOf = ({ name, type, size, at }: Original) => ({ name, kind: kindOf(name, type), type, size, at });
 
 const PreviewHost = resource((file: PreviewFile) => {
   const [state] = useStatewireState<State>(() => ({ original: file.store.shown() }));
   const replaced = useMcpEvent({ description: "Another original is shown, from the page or an agent.", payload: INFO });
   const { emit } = replaced;
   useEffect(() => file.events.attach({ replaced: emit }), [file, emit]);
+  useEffect(() => {
+    file.show = (now) => void (state.original = now);
+    return () => void (file.show = undefined);
+  }, [file, state]);
 
   const commands = useStatewireCommands({
     async begin(id: string, name: string, type: string, size: number) {
       if (!canWrite(this)) reject("Only the file's owner and editors put a file here.", "forbidden");
-      if (!Number.isSafeInteger(size) || size <= 0) reject("This file is empty.", "empty");
-      if (size > MAX_BYTES) reject(`A file is at most ${MAX_BYTES / PART} MB.`, "too-big");
-      await file.store.begin({ id: idOf(id), name: nameOf(name), type: typeof type === "string" && TYPE.test(type) ? type : "application/octet-stream", size, at: Date.now() });
-      return { id };
+      return begin(file.store, id, name, type, size);
     },
     finish(id: string) {
       if (!canWrite(this)) reject("Only the file's owner and editors put a file here.", "forbidden");
-      const before = state.original?.id;
-      const now = file.store.finish(idOf(id));
+      const { now, another } = finish(file.store, id);
       state.original = now;
-      if (now.id !== before) file.events.emit("replaced", infoOf(now), this.caller);
+      if (another) file.events.emit("replaced", infoOf(now), this.caller);
       return now;
     },
     async cancel(id: string) {

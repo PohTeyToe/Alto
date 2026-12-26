@@ -3,7 +3,7 @@ import { BookOpen01Icon, SourceCodeIcon, TextWrapIcon } from "@hugeicons/core-fr
 import { IconButton, Segments } from "alto-ui/kit";
 import { Code, CopyButton } from "alto-ui/kit/code";
 import { useEffect, useRef, useState, type ComponentType } from "react";
-import { extensionOf } from "../../backend/src/kinds";
+import { extensionOf } from "alto-ui/file-kinds";
 import { Tools, type ViewerProps } from "../viewer";
 
 /** What is shown at most, and what is colored or read as Markdown at most, in bytes: past these the page slows down. */

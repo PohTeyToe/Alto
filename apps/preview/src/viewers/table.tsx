@@ -4,7 +4,7 @@ import { ArrowDown01Icon, ArrowUp01Icon } from "@hugeicons/core-free-icons";
 import { Icon, IconButton } from "alto-ui/kit";
 import { CopyButton } from "alto-ui/kit/code";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { extensionOf } from "../../backend/src/kinds";
+import { extensionOf } from "alto-ui/file-kinds";
 import { Tools, useWhole, type ViewerProps } from "../viewer";
 
 const ROW = 32;

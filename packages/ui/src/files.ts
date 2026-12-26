@@ -1,5 +1,6 @@
 // The person's files as an app that lists them reads them (alto.files.all(): the Files app, Browse): the one copy of
 // the rules both follow, so their lists and menus can't drift apart. A file's name and folder are what its host keeps.
+import { plainWord } from "./file-kinds";
 import type { FileIndex, IndexedFile, IndexedFolder } from "@alto-os/sdk";
 
 /** Names in the order people read them: numbers by value ("2" before "10"), case and accents not counting. */
@@ -81,8 +82,11 @@ export function dropMoves(index: FileIndex, dragged: { kind: "file" | "folder"; 
   return !f || f.host !== host || folderOf(index, f) !== folder;
 }
 
-/** What a file is, in a list: its app, and whether it is a draft. */
-export const fileKind = (f: IndexedFile): string => (isDraft(f) ? `${f.app.name} draft` : f.app.name);
+/** What a file is, in a list: its app, or for a plain file what it is ("Image"), and whether it is a draft. */
+export const fileKind = (f: IndexedFile): string => {
+  const kind = plainWord(f.app, f.title) ?? f.app.name;
+  return isDraft(f) ? `${kind} draft` : kind;
+};
 
 /** Days until a file in Trash goes for good, at least 0. */
 export const daysLeft = (purgeAt: number) => Math.max(0, Math.ceil((purgeAt - Date.now()) / 86400_000));

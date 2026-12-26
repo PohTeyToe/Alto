@@ -13,20 +13,26 @@ import {
   GalleryThumbnailsIcon,
   GeometricShapes01Icon,
   GitBranchIcon,
+  Image01Icon,
   Idea01Icon,
+  MusicNote01Icon,
   Note01Icon,
   PaintBoardIcon,
+  Pdf01Icon,
   PenTool03Icon,
   Presentation01Icon,
   Route01Icon,
   SourceCodeIcon,
   SparklesIcon,
   StickyNote01Icon,
+  TableIcon,
   TextIcon,
   UserGroupIcon,
+  Video01Icon,
   ViewIcon,
 } from "@hugeicons/core-free-icons";
 import type { IconSvgElement } from "@hugeicons/react";
+import { plainKind, type Kind } from "./file-kinds";
 
 /** By the app's extension, else by the last part of its DID. */
 const ICONS = new Map<string, IconSvgElement>([
@@ -55,5 +61,8 @@ const ICONS = new Map<string, IconSvgElement>([
   ["tracelake", Database01Icon],
 ]);
 
-/** A file's icon: its kind's, or a plain page for a kind that has none of its own. */
-export const fileIcon = (app: { did: string; ext?: string }): IconSvgElement => ICONS.get(app.ext ?? "") ?? ICONS.get(app.did.split(":").at(-1)!) ?? File01Icon;
+/** A plain file's, by what it is. */
+const PLAIN: Record<Kind, IconSvgElement> = { pdf: Pdf01Icon, video: Video01Icon, audio: MusicNote01Icon, image: Image01Icon, table: TableIcon, text: SourceCodeIcon, other: File01Icon };
+
+/** A file's icon: its kind's, or a plain page for a kind that has none of its own. `name`: the file's, which says what a plain one is (a picture, a PDF). */
+export const fileIcon = (app: { did: string; ext?: string }, name?: string): IconSvgElement => PLAIN[plainKind(app, name)!] ?? ICONS.get(app.ext ?? "") ?? ICONS.get(app.did.split(":").at(-1)!) ?? File01Icon;

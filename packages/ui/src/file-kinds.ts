@@ -1,4 +1,5 @@
-// What a file is, by its name and else its type: the page picks its viewer by it, and the agents' tools say it.
+// What a plain file is (a picture, a PDF, a video), by its name and else its type: Preview picks its viewer by it and tells
+// agents, and every list of files draws one as what it is (file-icon.ts, files.ts).
 
 export type Kind = "pdf" | "video" | "audio" | "image" | "table" | "text" | "other";
 
@@ -26,3 +27,18 @@ export function kindOf(name: string, type: string): Kind {
   if (family === "video" || family === "audio" || family === "image" || family === "text") return family;
   return type === "application/json" ? "text" : "other";
 }
+
+/** The extension of the app whose files are plain files (apps/preview): such a file goes by its own name, `photo.png`. */
+const PLAIN = "preview";
+const plain = (app: { ext?: string }, name: string | undefined): string => (app.ext === PLAIN && name ? extensionOf(name) : "");
+/** The kind of a plain file; undefined for any other app's, or one with no extension to tell by. */
+export const plainKind = (app: { ext?: string }, name: string | undefined): Kind | undefined => (plain(app, name) ? kindOf(name!, "") : undefined);
+/** What is shown after a file's name: its app's extension, or nothing for a plain file, whose name ends in its own. */
+export const shownExtension = (app: { ext?: string }, name: string | undefined): string | undefined => (plain(app, name) ? undefined : app.ext);
+
+const WORDS: Record<Exclude<Kind, "other">, string> = { pdf: "PDF", video: "Video", audio: "Audio", image: "Image", table: "Table", text: "Text" };
+/** What a plain file is, in a word: "Image", or for one with no viewer "ZIP file". */
+export const plainWord = (app: { ext?: string }, name: string | undefined): string | undefined => {
+  const kind = plainKind(app, name);
+  return kind && (kind === "other" ? `${extensionOf(name!).toUpperCase()} file` : WORDS[kind]);
+};

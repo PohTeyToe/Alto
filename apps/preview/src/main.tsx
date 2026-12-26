@@ -3,17 +3,17 @@
 // everyone at once; its bytes come beside that, part by part (parts.ts). Drawn with the kit (alto-ui/kit,
 // .claude/skills/alto-app/design.md): the original on the ground, the controls floating over it.
 import "./styles.css";
-import { ArrowDown01Icon, Download04Icon, File01Icon, Image01Icon, MusicNote01Icon, Pdf01Icon, PencilEdit02Icon, SourceCodeIcon, Table01Icon, Upload04Icon, Video01Icon } from "@hugeicons/core-free-icons";
+import { ArrowDown01Icon, Download04Icon, File01Icon, Image01Icon, MusicNote01Icon, Pdf01Icon, PencilEdit02Icon, SourceCodeIcon, TableIcon, Upload04Icon, Video01Icon } from "@hugeicons/core-free-icons";
 import { alto, CloudError, type LiveWorker } from "@alto-os/sdk";
 import { cloudTransport } from "@alto-os/sdk/statewire";
 import { Confirm, Dialog, Icon, IconButton, Item, Menu, Skeleton, SkeletonReveal, Toasts, Waiting, type AnyIcon, type Toast } from "alto-ui/kit";
+import { kindOf, type Kind } from "alto-ui/file-kinds";
 import { formatSize } from "alto-ui/files";
 import { useCanWrite } from "alto-ui/live";
 import { lazy, Suspense, useEffect, useMemo, useRef, useState, type ComponentType, type FormEvent } from "react";
 import { createRoot } from "react-dom/client";
 import { useStatewire } from "statewire";
 import type { Commands, State } from "../backend/src/host";
-import { extensionOf, kindOf, type Kind } from "../backend/src/kinds";
 import { MAX_BYTES, PART } from "../backend/src/store";
 import { Reader, send } from "./parts";
 import { NoViewer, Progress, type ViewerProps } from "./viewer";
@@ -33,7 +33,7 @@ const KINDS: Record<Kind, { icon: AnyIcon; View?: ComponentType<ViewerProps> }> 
   video: { icon: Video01Icon, View: load(Media) },
   audio: { icon: MusicNote01Icon, View: load(() => Media().then(({ default: M }) => ({ default: (props) => <M {...props} audio /> }))) },
   image: { icon: Image01Icon, View: load(() => import("./viewers/image")) },
-  table: { icon: Table01Icon, View: load(() => import("./viewers/table")) },
+  table: { icon: TableIcon, View: load(() => import("./viewers/table")) },
   text: { icon: SourceCodeIcon, View: load(() => import("./viewers/text")) },
   other: { icon: File01Icon },
 };
@@ -78,11 +78,8 @@ function Preview({ worker }: { worker: LiveWorker }) {
       setSending(undefined);
     }
   }
-  /** The file is called what its original is, on Home and in its tab. */
-  const named = (name: string) => {
-    const extension = extensionOf(name);
-    void alto.setTitle(extension ? name.slice(0, -extension.length - 1) : name).catch(() => {});
-  };
+  /** The file is called what its original is, on Home, in its tab and in Library, which draws it by its extension. */
+  const named = (name: string) => void alto.setTitle(name).catch(() => {});
   const take = (file: File | undefined) => file && (original ? setReplacement(file) : void put(file));
 
   const download = async () => {
