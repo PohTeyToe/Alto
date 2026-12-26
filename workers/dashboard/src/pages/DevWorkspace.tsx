@@ -957,7 +957,6 @@ export function DevPreview({ app, restart, at, onPath }: { app: DevApp; restart:
   const [loaded, setLoaded] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
   const lastPath = useRef<string | undefined>(undefined);
-  const firstRun = useRef(true);
   const restarted = useRef(restart);
   const heard = useRef(onPath);
   heard.current = onPath;
@@ -994,8 +993,6 @@ export function DevPreview({ app, restart, at, onPath }: { app: DevApp; restart:
       }
       // A newer save has a run of its own.
       if (cancelled) return;
-      const first = firstRun.current;
-      firstRun.current = false;
       // However the build went, what ran before is over.
       end.current?.();
       setProblem(failed || null);
@@ -1007,7 +1004,8 @@ export function DevPreview({ app, restart, at, onPath }: { app: DevApp; restart:
         end.current = markRunning(app.id);
         return;
       }
-      if (!first) pushLog(app.id, { level: "system", text: "Reloaded", time: Date.now() });
+      // What the log has so far is of an earlier run, wherever that was: this one starts below it.
+      if (getLogs(app.id).length) pushLog(app.id, { level: "system", text: "Reloaded", time: Date.now() });
       end.current = launch(
         iframe,
         run,
