@@ -324,13 +324,22 @@ type RefusalMarker = true | { before: number };
 const FORK_PARTS = 100;
 /** A fork left unfinished this long is deleted. */
 const FORK_ABANDONED_MS = 86400_000;
-/** "unindexed": whose role the app's index may not have yet, how often sending them failed, and when they are sent next (AppRunner #index). */
+/**
+ * What the app's index holds of a file beside people's roles, and only the file changes: whether it is open to the web,
+ * until when a link works, its room, and whether it is in Trash. (Its size and when it changed are sent again as it is used.)
+ */
+type Fact = "web" | "links" | "room" | "trash";
+/** One thing the index holds of a file: a fact, or one person's role. */
+type Entry = Fact | { user: string };
+/** "unindexed": what the app's index may not have yet, how often sending it failed, and when it is sent next (AppRunner #index). `title`: the file's as it went to Trash. */
 interface Unindexed {
   users: string[];
+  facts?: Fact[];
+  title?: string | null;
   tries: number;
   at: number;
 }
-/** The wait before those are sent again: this, four times as long after each try, INDEX_WAIT_MAX_MS at most. */
+/** The wait before that is sent again: this, four times as long after each try, INDEX_WAIT_MAX_MS at most. */
 const INDEX_WAIT_MS = 10_000;
 const INDEX_WAIT_MAX_MS = 6 * 3600_000;
 /** How long the index is waited for: by whoever made the change, and by a wake that has more to do. An answer that comes later still counts. */
@@ -418,7 +427,7 @@ export class AppRunner extends DurableObject<Env> {
     this.#dropSpool(this.#kv.get<string>("exporting"));
     this.#dropCopies();
     void this.#shut();
-    // The object before this one ended with a role on its way to the index.
+    // The object before this one ended with something on its way to the index.
     if (this.#kv.get("unindexed")) this.ctx.waitUntil(this.#wakeForIndex().catch((e) => log("index-wake-error", { message: e instanceof Error ? e.message : String(e) })));
   }
 
@@ -730,7 +739,7 @@ export class AppRunner extends DurableObject<Env> {
       if (target.call === "_members" && request.method === "DELETE") {
         const body = (await jsonBody(request)) as { user?: unknown } | null | undefined;
         if ((call.shell ? body?.user : await this.#userOf(body?.user)) === user) {
-          await this.#index(meta, user);
+          await this.#index(meta, { user });
           return json({ left: true });
         }
       }
@@ -966,24 +975,27 @@ export class AppRunner extends DurableObject<Env> {
       if (!now || now.purging) return fail("no-actor", "This file was deleted.", 404);
       meta = now;
       const title = typeof body?.title === "string" && body.title.trim() ? body.title.trim().slice(0, 200) : null;
-      // Again on a file in Trash: the index calls again, for a first try that failed after the runner had it deleted.
+      // Again on a file in Trash: sent again, for one from before the runner kept what the index hadn't heard (#index).
       const deleted = meta.deleted ?? Date.now();
       if (meta.deleted === undefined) this.#kv.put("meta", { ...meta, deleted });
+      const wake = this.#trashUnindexed(title);
       // Trash closes it to the web, as closing does: restored, it is closed, its webhook URL and signed URLs gone.
       this.#kv.delete("open-web");
       this.#kv.delete("hook");
       // Its live connections end with it, and its invites: nobody can answer one now.
       this.#stopFacet();
+      await wake;
       await this.#endAllInvites(meta);
-      await store.trash(meta.app, meta.className, meta.name, meta.owner, title, deleted);
-      await this.#drive(meta).trash(meta.app, this.#id(meta));
+      await this.#index(meta, "trash");
       log("actor-trashed", { app: meta.app, class: meta.className });
       return json({ deleted });
     }
     if (call === "_restore") {
       const { deleted: _, ...rest } = meta;
       this.#kv.put("meta", rest);
-      const named = await this.#finishRestore(rest);
+      await this.#trashUnindexed();
+      await this.#index(rest, "trash");
+      const named = await this.#named(rest);
       return json({ restored: true, ...(named ? { title: named.name } : {}) });
     }
     // Only what is in Trash once the body is in, whatever list the caller saw, and since when they saw it there
@@ -996,7 +1008,7 @@ export class AppRunner extends DurableObject<Env> {
     if (!now) return fail("no-actor", "This file was deleted.", 404);
     if (now.deleted === undefined) {
       // Listed in Trash still, it is there by a restore that stopped halfway: finished here, so it leaves the list.
-      await this.#finishRestore(now).catch((e) => log("restore-unfinished", { app: now.app, message: e instanceof Error ? e.message : String(e) }));
+      await this.#index(now, "trash");
       return fail("not-in-trash", "This file isn't in Trash, so it wasn't deleted.", 409);
     }
     if (asked.deleted !== now.deleted) return fail("trashed-again", "This file was put back and deleted again since, so it wasn't deleted for good.", 409);
@@ -1007,17 +1019,15 @@ export class AppRunner extends DurableObject<Env> {
   }
 
   /**
-   * What follows once the runner has the file out of Trash. The index goes last: when a step before it fails, the file
-   * stays listed in Trash, where Put back does all of it again, as a refused Delete now and the 30-day cleanup do. Each step
-   * is left out when the file went back to Trash meanwhile.
+   * What follows once the runner has the file out of Trash. The index goes last: until a step before it worked, the file
+   * stays listed in Trash. Each step is left out when the file went back to Trash meanwhile.
    */
-  async #finishRestore(meta: Meta): Promise<DriveFile | null> {
+  async #finishRestore(meta: Meta): Promise<void> {
     const inTrash = () => this.#meta()?.deleted !== undefined;
     // Its schedules waited in Trash (alarm()): the ones due by now run next.
     await this.#schedules.arm();
-    const named: DriveFile | null = inTrash() ? null : ((await this.#drive(meta).restore(meta.app, this.#id(meta))) ?? null);
+    if (!inTrash()) await this.#drive(meta).restore(meta.app, this.#id(meta));
     if (!inTrash()) await this.#store(meta.app).restore(meta.className, meta.name);
-    return named;
   }
 
   /** Its owner's file tree (drive.ts), which names and places it. */
@@ -1103,7 +1113,7 @@ export class AppRunner extends DurableObject<Env> {
       knew = true;
     }
     // Sent later, it would have the index know them again.
-    if (this.#kv.get<Unindexed>("unindexed")?.users.includes(user) && !(await this.#indexRole(meta, user))) throw new Error("The app's index didn't hear that they left.");
+    if (this.#kv.get<Unindexed>("unindexed")?.users.includes(user) && !(await this.#indexed(meta, { user }))) throw new Error("The app's index didn't hear that they left.");
     for (const g of this.#agents().revokeUser(user)) await this.#agentGone(g);
     for (const key of ["profiles", "profile-lookups", "ever", "grant-via", "join-cap", "ids"]) {
       const { [user]: was, ...rest } = this.#kv.get<Record<string, unknown>>(key) ?? {};
@@ -2006,7 +2016,7 @@ export class AppRunner extends DurableObject<Env> {
     await this.ctx.storage.deleteAlarm();
     this.#schedulesOnce?.forget();
     const room = (await this.#blobs()).room().bytes;
-    if (room > BLOB_LIMITS.totalBytes) await store.setStorage(meta.className, meta.name, room).catch(() => {});
+    if (room > BLOB_LIMITS.totalBytes) await this.#index(file, "room");
     if (home) await store.setHome(meta.owner, meta.className, meta.name).catch(() => {});
     await this.ctx.exports.Inbox.getByName(meta.owner).noteApp(meta.app).catch(() => {});
     return { title: named.name };
@@ -2772,13 +2782,10 @@ export class AppRunner extends DurableObject<Env> {
     return { ...(this.#kv.get<Record<string, Link>>("links") ?? {}) };
   }
 
-  /** Keeps the links, and tells the app's store until when one works: its owner's file list shows that (setLinkUntil). */
+  /** Keeps the links, and tells the app's index until when one works: its owner's file list shows that. */
   async #keepLinks(meta: Meta, links: Record<string, Link>) {
     this.#kv.put("links", links);
-    await this.#noteLinks(meta, links);
-  }
-  async #noteLinks(meta: Meta, links: Record<string, Link>) {
-    await this.#store(meta.app).setLinkUntil(meta.className, meta.name, linkUntil(links, Date.now())).catch(() => {});
+    await this.#index(meta, "links");
   }
 
   async #linkKeyOf(l: Link): Promise<string> {
@@ -2803,42 +2810,93 @@ export class AppRunner extends DurableObject<Env> {
     return rev;
   }
 
-  /**
-   * Sends one person's role, as it is now, to the app's index for "my files", and the app to their own list, so the file
-   * is in their files on every device (ShellEntry GET /actors), opened or not. False: it couldn't.
-   */
-  async #indexRole(meta: Meta, user: string): Promise<boolean> {
-    const role = () => this.#grants().grants[user] ?? null;
-    try {
+  /** Sends one thing the app's index holds of this file, as it is now. */
+  async #send(meta: Meta, what: Entry): Promise<void> {
+    const store = this.#store(meta.app);
+    const { className, name } = meta;
+    const as = async <T>(now: () => T, send: (value: T) => Promise<unknown>) => {
       for (;;) {
-        const sent = role();
-        await this.#store(meta.app).setGrant(meta.className, meta.name, user, sent);
-        if (sent !== null) await this.ctx.exports.Inbox.getByName(user).noteApp(meta.app);
-        // Changed meanwhile: whichever call came last there, the index ends with this one's.
-        if (role() === sent) break;
+        const sent = now();
+        await send(sent);
+        // Changed meanwhile: whichever call came last there, the index ends with this one's. Deleted for good: nothing is to say.
+        if (now() === sent || !this.#meta()) return;
       }
+    };
+    switch (what) {
+      case "web":
+        return as(() => this.#kv.get("open-web") !== undefined, async (open) => store.setOpenWeb(className, name, open));
+      case "links":
+        return as(() => linkUntil(this.#kv.get<Record<string, Link>>("links") ?? {}, Date.now()), async (until) => store.setLinkUntil(className, name, until));
+      case "room": {
+        const blobs = await this.#blobs();
+        const bytes = () => blobs.room().bytes;
+        return as(() => (bytes() > BLOB_LIMITS.totalBytes ? bytes() : null), async (room) => store.setStorage(className, name, room));
+      }
+      case "trash":
+        // In its owner's Drive too.
+        return as(() => this.#meta()?.deleted, async (deleted) => {
+          if (deleted === undefined) return this.#finishRestore(meta);
+          await store.trash(meta.app, className, name, meta.owner, this.#kv.get<Unindexed>("unindexed")?.title ?? null, deleted);
+          await this.#drive(meta).trash(meta.app, this.#id(meta));
+        });
+      default:
+        return as(() => this.#grants().grants[what.user] ?? null, async (role) => {
+          await store.setGrant(className, name, what.user, role);
+          // So the file is in their files on every device (ShellEntry GET /actors), opened or not.
+          if (role !== null) await this.ctx.exports.Inbox.getByName(what.user).noteApp(meta.app);
+        });
+    }
+  }
+
+  /** The same, and then "unindexed" has it no more. False: it couldn't. */
+  async #indexed(meta: Meta, what: Entry): Promise<boolean> {
+    try {
+      await this.#send(meta, what);
     } catch (e) {
-      log("index-error", { app: meta.app, message: e instanceof Error ? e.message : String(e) });
+      log("index-error", { app: meta.app, what: typeof what === "string" ? what : "role", message: e instanceof Error ? e.message : String(e) });
       return false;
     }
     const left = this.#kv.get<Unindexed>("unindexed");
-    const users = left?.users.filter((u) => u !== user) ?? [];
-    if (users.length) this.#kv.put("unindexed", { ...left!, users });
-    else if (left) this.#kv.delete("unindexed");
+    if (!left) return true;
+    const users = typeof what === "string" ? left.users : left.users.filter((u) => u !== what.user);
+    const facts = left.facts?.filter((f) => f !== what) ?? [];
+    if (users.length || facts.length) this.#kv.put("unindexed", { ...left, users, facts } satisfies Unindexed);
+    else this.#kv.delete("unindexed");
     return true;
   }
 
-  /** The same, and when it couldn't, the file sends it again by itself (alarm): nobody has to make the change again. */
-  async #index(meta: Meta, user: string): Promise<void> {
-    if ((await within(INDEX_SEND_MS, this.#indexRole(meta, user)).catch(() => false)) || !this.#meta()) return;
-    this.#unindexed(user);
+  /**
+   * Every change of what the app's index holds of this file goes there through here. When the index can't be told, or a
+   * restart comes first, the file sends it again by itself (alarm, constructor): nobody has to make the change again.
+   * Called with nothing awaited since the change, so both are one write; a caller that has to wait calls #unindexed first.
+   */
+  async #index(meta: Meta, what: Entry): Promise<void> {
+    this.#unindexed(what);
+    if ((await within(INDEX_SEND_MS, this.#indexed(meta, what)).catch(() => false)) || !this.#meta()) return;
+    this.#unindexed(what);
     await this.#wakeForIndex();
   }
 
-  /** Keeps that `user`'s role is still to be sent (#index), INDEX_WAIT_MS from now at the latest. */
-  #unindexed(user: string) {
+  /** Keeps that `what` is still to be sent (#index), INDEX_WAIT_MS from now at the latest. `title`: of a file going to Trash. */
+  #unindexed(what: Entry, title?: string | null) {
     const was = this.#kv.get<Unindexed>("unindexed");
-    this.#kv.put("unindexed", { users: [...new Set([...(was?.users ?? []), user])], tries: 0, at: Math.min(was?.at ?? Infinity, Date.now() + INDEX_WAIT_MS) } satisfies Unindexed);
+    this.#kv.put("unindexed", {
+      users: [...new Set([...(was?.users ?? []), ...(typeof what === "string" ? [] : [what.user])])],
+      facts: [...new Set([...(was?.facts ?? []), ...(typeof what === "string" ? [what] : [])])],
+      title: title === undefined ? was?.title : title,
+      tries: 0,
+      at: Math.min(was?.at ?? Infinity, Date.now() + INDEX_WAIT_MS),
+    } satisfies Unindexed);
+  }
+
+  /**
+   * The same for a file that goes to Trash or comes back, with its wake in the same write: nobody opens it again after a
+   * restart in between, which is what has the rest sent (constructor). The wake holds nobody up, since nobody is in it.
+   */
+  async #trashUnindexed(title?: string | null): Promise<void> {
+    this.#unindexed("trash", title);
+    this.#schedulesOnce?.forget();
+    await this.ctx.storage.setAlarm(this.#kv.get<Unindexed>("unindexed")!.at);
   }
 
   /** Wakes the file by when "unindexed" is sent next (alarm). Without one it does nothing. */
@@ -2860,7 +2918,7 @@ export class AppRunner extends DurableObject<Env> {
     else grants[user] = role;
     this.#setGrants({ owner: g.owner, grants });
     // In the same write: a restart before the index has it leaves this to say so.
-    this.#unindexed(user);
+    this.#unindexed({ user });
     const vias = this.#vias();
     if (role === null) delete vias[user];
     else if (!was || how.via) vias[user] = { via: how.via ?? "direct" };
@@ -2882,7 +2940,7 @@ export class AppRunner extends DurableObject<Env> {
       // GET /connections hides all the same (membersOnly).
       if (role === null && was) this.ctx.waitUntil(this.#forgetUses(user));
     }
-    await this.#index(meta, user);
+    await this.#index(meta, { user });
     // No longer an editor: the connections they added for the file come off it now (#connectionsNow checks again
     // on every use).
     if (role !== "editor") await this.#sweepConnections(meta);
@@ -3061,7 +3119,7 @@ export class AppRunner extends DurableObject<Env> {
     }
     if (role === null && !(who in g.grants)) {
       // Out already: their lists hear it again, for a removal from before the runner kept what the index hadn't heard.
-      await this.#index(meta, who);
+      await this.#index(meta, { user: who });
       return json(await view());
     }
     let rotated: { id: string; key: string; role: GrantRole } | undefined;
@@ -3097,8 +3155,9 @@ export class AppRunner extends DurableObject<Env> {
     const links = await this.#links();
     const now = Date.now();
     if (request.method === "GET") {
-      // Again as the Share sheet reads them: for links from before the store was told, or a call to it that failed.
-      await this.#noteLinks(meta, links);
+      // Again as the Share sheet reads them, for a call that failed before the runner kept what the index hadn't heard
+      // (#index). Links last 7 days, so this can go after Jan 2, 2027.
+      await this.#index(meta, "links");
       const out = await Promise.all(
         Object.values(links)
           .sort((a, b) => b.at - a.at)
@@ -3455,7 +3514,7 @@ export class AppRunner extends DurableObject<Env> {
       throw e;
     }
     if (room.bytes > previousBytes) this.#saved("attachment");
-    await this.#store(meta.app).setStorage(meta.className, meta.name, room.bytes > BLOB_LIMITS.totalBytes ? room.bytes : null).catch(() => {});
+    await this.#index(meta, "room");
     log("storage", { app: meta.app, class: meta.className, bytes: room.bytes });
     return json({ storage: room });
   }
@@ -4143,7 +4202,7 @@ export class AppRunner extends DurableObject<Env> {
     if (grant || !meta || this.#kv.get<string>("hook") === undefined) return grant;
     const made = { at: Date.now() };
     this.#kv.put("open-web", made);
-    await this.#store(meta.app).setOpenWeb(meta.className, meta.name, true).catch(() => {});
+    await this.#index(meta, "web");
     log("open-web", { app: meta.app, class: meta.className, open: true, from: "webhook" });
     return made;
   }
@@ -4186,7 +4245,7 @@ export class AppRunner extends DurableObject<Env> {
       // Its open-web and signed-URL event streams end with it.
       for (const cut of [...(this.#streams.get("web") ?? [])]) cut();
     }
-    await this.#store(meta.app).setOpenWeb(meta.className, meta.name, body.open).catch(() => {});
+    await this.#index(meta, "web");
     log("open-web", { app: meta.app, class: meta.className, open: body.open });
     return json({ openWeb: await this.#openWebState(meta) });
   }
@@ -4473,11 +4532,11 @@ export class AppRunner extends DurableObject<Env> {
       this.#schedules.forget();
       return void (await this.ctx.storage.setAlarm(Date.now() + 60_000));
     }
-    // Roles the app's index hasn't got yet: in Trash too, since what is put back is listed as it was.
+    // What the app's index hasn't got yet: in Trash too, since what is put back is listed as it was.
     const meta = this.#meta();
     const owed = this.#kv.get<Unindexed>("unindexed");
     if (meta && owed && Date.now() >= owed.at) {
-      await within(INDEX_SEND_MS, Promise.all(owed.users.map((user) => this.#indexRole(meta, user)))).catch(() => {});
+      await within(INDEX_SEND_MS, Promise.all([...owed.users.map((user) => ({ user })), ...(owed.facts ?? [])].map((what: Entry) => this.#indexed(meta, what)))).catch(() => {});
       const left = this.#meta() && this.#kv.get<Unindexed>("unindexed");
       if (left) this.#kv.put("unindexed", { ...left, tries: left.tries + 1, at: Date.now() + Math.min(INDEX_WAIT_MS * 4 ** (left.tries + 1), INDEX_WAIT_MAX_MS) } satisfies Unindexed);
     }
