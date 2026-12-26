@@ -725,7 +725,7 @@ function openFile(o: FilesOptions) {
         headers.set("x-alto-agent", agent);
       }
       const method = c.req.method;
-      const body = method === "GET" || method === "HEAD" ? null : await c.req.arrayBuffer();
+      const body = c.req.raw.body === null ? null : await c.req.arrayBuffer();
       const request = new Request(`${o.origin}${path}${url.search}`, { method, headers, body, redirect: "manual" });
       try {
         const res = await withWorker((worker) => worker.fetch(request));

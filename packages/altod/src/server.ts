@@ -417,9 +417,11 @@ async function startAltod(options: AltodOptions, startup: AsyncDisposableStack) 
   /** A request for the app's own code, at the file's path `rest`, with a body of at most `max` bytes. `agent`: the agent of the owner's it is from. */
   async function toApp(request: Request, id: string, rest: string[], max: number, agent?: AgentCaller): Promise<Response> {
     const method = request.method;
-    const body = method === "GET" || method === "HEAD" ? undefined : await readBytes(request, max);
-    if (body === undefined && method !== "GET" && method !== "HEAD")
+    const bytes = method === "GET" || method === "HEAD" ? null : await readBytes(request, max);
+    if (bytes === undefined)
       return fail(413, "too-big", `Request bodies to a live file here are capped at ${max / 1024 / 1024} MB.`);
+    // readBytes checks Content-Length even for a missing body, then returns the same bytes as for an empty stream.
+    const body = request.body === null ? null : bytes;
     // A body can take minutes to arrive, and its agent's sign-in may have ended meanwhile.
     if (agent && !agent.live()) return signInEnded();
     // What the caller sent for the host stays with the host: the app never sees its token or proof, nor what a proxy
@@ -434,7 +436,7 @@ async function startAltod(options: AltodOptions, startup: AsyncDisposableStack) 
     const url = new URL(request.url);
     const inner = new URL(`${INTERNAL}/${id}/app/${rest.join("/")}${url.search}`);
     if (!inner.pathname.startsWith(`/file/${id}/app/`) || /\\|%5c/i.test(inner.pathname)) return fail(400, "bad-path", "Not a path of this live file.");
-    return fromBoxes(await callFile(id, new Request(inner, { method, headers, ...(body ? { body } : {}) })));
+    return fromBoxes(await callFile(id, new Request(inner, { method, headers, body })));
   }
 
   /**
