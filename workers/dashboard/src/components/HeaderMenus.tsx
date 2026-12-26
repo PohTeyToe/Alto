@@ -13,7 +13,6 @@ import { setHomeView, useHomeView } from "../lib/home-view";
 import { applyUpdate, usePwa } from "../lib/pwa";
 import { openSettings } from "../lib/sandbox";
 import { NewAppMenu, useAddMenu } from "./NewApp";
-import { SearchButton } from "./SearchButton";
 import { Tooltip } from "./Tooltip";
 import { THEMES, onThemeChanged, setTheme, theme } from "../lib/theme";
 import { PRODUCT_NAME, PRODUCT_VERSION } from "../name";
@@ -30,7 +29,7 @@ import { headerBar } from "./looks";
 
 /**
  * The header's end, the same at every width: while Home's tips are on, their lit bulb (components/Help.tsx TipsBar);
- * Search; Create (the New app dialog), on Home, and on every page while signed out; and last the person: the first
+ * Create (the New app dialog), on Home, and on every page while signed out; and last the person: the first
  * signed-in account's face or letters. Under it is Alto's menu (AltoMenu), whose Help lets its actions out from under
  * the account's button (components/Help.tsx HelpGoo). A guest's is one pill with Sign in, as Pages has who is here with
  * Share at its bar's end (apps/pages .pill.share): the face, a figure, which opens the menu, and the words, which sign
@@ -60,9 +59,6 @@ export function HeaderMenus({ onHome }: { onHome: boolean }) {
   return (
     <>
       {onHome && <TipsBar />}
-      <div className={headerBar}>
-        <SearchButton />
-      </div>
       {(onHome || cloud.status === "signed-out") && <NewAppMenu start={add.start} />}
       <div className={guest ? guestPill : `${headerBar} account-bar relative`}>
           {onHome && (

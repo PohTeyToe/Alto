@@ -1,8 +1,9 @@
-// Search (⌘K or Ctrl+K, Layout.tsx), laid out as aiellie.apps' is (apps/apps/src/find.tsx): a field over two parts, at
+// Search's dialog, on a phone, where the header's bar has no room for its list (AddressBar.tsx; elsewhere the bar is the
+// field, and ⌘K or Ctrl+K goes there), laid out as aiellie.apps' is (apps/apps/src/find.tsx): a field over two parts, at
 // the left everything that was found, by kind (apps, drafts in Dev, Alto's places, files on this device or any host),
 // at the right the one the pointer or the keyboard is on, larger, with what it is and what Enter does. Found by name
 // (alto-ui/find, as the Files app's search), never by what's in a file, and opened as Home and Alto's menus open it.
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type KeyboardEvent } from "react";
 import { useNavigate } from "react-router";
 import { findByName } from "alto-ui/find";
 import { AppIcon } from "./AppIcon";
@@ -124,10 +125,11 @@ export function goTo(to: Where, navigate: ReturnType<typeof useNavigate>) {
   else openAt(typeof to.tab === "string" ? { id: to.tab } : to.tab, navigate);
 }
 
-export function QuickOpen({ onClose }: { onClose: () => void }) {
-  const dialog = useRef<HTMLDialogElement>(null);
-  const navigate = useNavigate();
-  const [query, setQuery] = useState("");
+/**
+ * What a field that searches does, wherever it is (Search's dialog, the header's bar): what `query` finds, the row that is
+ * picked and the keys that move it, and opening one, which ends in `done` with where to go.
+ */
+export function useSearch(query: string, done: (to: Where) => void) {
   const [picked, setPicked] = useState<string>();
   const [opening, setOpening] = useState<string>();
   const [error, setError] = useState<string>();
@@ -144,8 +146,7 @@ export function QuickOpen({ onClose }: { onClose: () => void }) {
       (to) => {
         // Not opened (openApp's no): the person is still here.
         if (!to) return setOpening(undefined);
-        dialog.current?.close();
-        goTo(to, navigate);
+        done(to);
       },
       (e: unknown) => {
         setOpening(undefined);
@@ -168,6 +169,62 @@ export function QuickOpen({ onClose }: { onClose: () => void }) {
       {text}
     </p>
   ));
+
+  const onKeyDown = (e: KeyboardEvent) => {
+    // While an input method (Japanese, Chinese…) is choosing a word, its keys are its own: Enter takes the word.
+    // Safari sends that Enter after the word is in, as key code 229.
+    if (e.nativeEvent.isComposing || e.keyCode === 229) return;
+    if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+      e.preventDefault();
+      if (shown.length) move((pick + (e.key === "ArrowDown" ? 1 : -1) + shown.length) % shown.length);
+    } else if (e.key === "Enter") {
+      e.preventDefault();
+      if (on && !opening) open(on);
+    }
+  };
+  // Files still on their way may yet have the name.
+  const waiting = !tree || hostsThat(loaded, "loading").length > 0;
+  return { shown, typed, picked, setPicked, pick, on, opening, open, move, onKeyDown, notes, waiting, partly: !loaded || !!unlisted(loaded) };
+}
+
+/** A row of what was found, under its kind's name where that begins. `lit`: the one Enter opens. */
+export function FoundRow({ search, hit: h, i, lit }: { search: ReturnType<typeof useSearch>; hit: Hit; i: number; lit: boolean }) {
+  return (
+    <li role="presentation">
+      {h.group !== search.shown[i - 1]?.group && <p className="find-group pt-2.5 px-2.5 pb-1 text-(color:--find-ink-3) text-caption leading-caption">{h.group}</p>}
+      <button
+        type="button"
+        id={`quick-open-${i}`}
+        role="option"
+        aria-selected={lit}
+        aria-busy={search.opening === h.key}
+        tabIndex={-1}
+        // A press keeps the caret in the field, so typing goes on.
+        onMouseDown={(e) => e.preventDefault()}
+        // Moving the pointer picks, so the row it's on is the one Enter opens; a list scrolled under a still one doesn't.
+        onPointerMove={() => !lit && search.setPicked(h.key)}
+        onClick={() => !search.opening && search.open(h)}
+      >
+        <HitIcon icon={h.icon} />
+        <span>
+          {h.name}
+          {h.ext && <span className="find-ext text-(color:--find-ink-3)">.{h.ext}</span>}
+          {h.within && <span className="find-ext text-(color:--find-ink-3)"> in {h.within}</span>}
+        </span>
+      </button>
+    </li>
+  );
+}
+
+export function QuickOpen({ onClose }: { onClose: () => void }) {
+  const dialog = useRef<HTMLDialogElement>(null);
+  const navigate = useNavigate();
+  const [query, setQuery] = useState("");
+  const search = useSearch(query, (to) => {
+    dialog.current?.close();
+    goTo(to, navigate);
+  });
+  const { shown, typed, pick, on, notes, waiting, partly } = search;
 
   return (
     // Search (src/components/QuickOpen.tsx, ⌘K), as aiellie.apps' Apps has it (apps/apps/src/app.css .find): a field
@@ -193,56 +250,22 @@ export function QuickOpen({ onClose }: { onClose: () => void }) {
           value={query}
           onChange={(e) => {
             setQuery(e.target.value);
-            setPicked(undefined);
+            search.setPicked(undefined);
           }}
-          onKeyDown={(e) => {
-            // While an input method (Japanese, Chinese…) is choosing a word, its keys are its own: Enter takes the word.
-            // Safari sends that Enter after the word is in, as key code 229.
-            if (e.nativeEvent.isComposing || e.keyCode === 229) return;
-            if (e.key === "ArrowDown" || e.key === "ArrowUp") {
-              e.preventDefault();
-              if (shown.length) move((pick + (e.key === "ArrowDown" ? 1 : -1) + shown.length) % shown.length);
-            } else if (e.key === "Enter") {
-              e.preventDefault();
-              if (on && !opening) open(on);
-            }
-          }}
+          onKeyDown={search.onKeyDown}
         />
         <kbd>esc</kbd>
       </label>
       {!on ? (
-        // Files still on their way may yet have the name.
         <div className="find-none min-h-28.5 py-12 px-4 text-(color:--find-ink-2) text-center">
-          {tree && !hostsThat(loaded, "loading").length && (!loaded || unlisted(loaded) ? <p>Nothing found so far for “{typed}”.</p> : <p>Nothing here is called “{typed}”. Search looks at names, not at what's in files.</p>)}
+          {!waiting && (partly ? <p>Nothing found so far for “{typed}”.</p> : <p>Nothing here is called “{typed}”. Search looks at names, not at what's in files.</p>)}
           {notes}
         </div>
       ) : (
         <div className="find-parts flex min-h-0 h-110">
           <ul id="quick-open-list" className="find-list m-0 pt-0.5 px-1.5 pb-1.5 list-none overflow-y-auto [overscroll-behavior:contain] flex-none w-[44%] min-w-58 [scroll-padding-block:32px_6px] [&_button]:[--icon:20px] [&_button]:flex [&_button]:items-center [&_button]:gap-2.5 [&_button]:w-full [&_button]:h-8.5 [&_button]:py-0 [&_button]:px-2.5 [&_button]:border-none [&_button]:rounded-[10px] [&_button]:[background:none] [&_button]:text-inherit [&_button]:[font-family:inherit] [&_button]:text-[length:inherit] [&_button]:[font-weight:inherit] [&_button]:[font-style:inherit] [&_button]:leading-[inherit] [&_button]:text-start [&_button[aria-selected='true']]:bg-(color:--find-tile-2) [&_button>span:last-child]:min-w-0 [&_button>span:last-child]:overflow-hidden [&_button>span:last-child]:text-ellipsis [&_button>span:last-child]:whitespace-nowrap max-lg:w-full" role="listbox" aria-label="Found">
             {shown.map((h, i) => (
-              <li key={h.key} role="presentation">
-                {h.group !== shown[i - 1]?.group && <p className="find-group pt-2.5 px-2.5 pb-1 text-(color:--find-ink-3) text-caption leading-caption">{h.group}</p>}
-                <button
-                  type="button"
-                  id={`quick-open-${i}`}
-                  role="option"
-                  aria-selected={h === on}
-                  aria-busy={opening === h.key}
-                  tabIndex={-1}
-                  // A press keeps the caret in the field, so typing goes on.
-                  onMouseDown={(e) => e.preventDefault()}
-                  // Moving the pointer picks, so the row it's on is the one Enter opens; a list scrolled under a still one doesn't.
-                  onPointerMove={() => i !== pick && setPicked(h.key)}
-                  onClick={() => !opening && open(h)}
-                >
-                  <HitIcon icon={h.icon} />
-                  <span>
-                    {h.name}
-                    {h.ext && <span className="find-ext text-(color:--find-ink-3)">.{h.ext}</span>}
-                    {h.within && <span className="find-ext text-(color:--find-ink-3)"> in {h.within}</span>}
-                  </span>
-                </button>
-              </li>
+              <FoundRow key={h.key} search={search} hit={h} i={i} lit={h === on} />
             ))}
             <li role="presentation">{notes}</li>
           </ul>

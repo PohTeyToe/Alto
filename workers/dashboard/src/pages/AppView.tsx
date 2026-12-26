@@ -312,9 +312,9 @@ export function AppHost({ side }: { side?: string }) {
     // Open apps. Always mounted, so app frames survive navigation; hidden unless the route is an app tab. Inactive
     // frames keep their size, so their scroll positions survive too. They fill what is under the header, edge to edge:
     // the header's line is all there is between (Layout.tsx).
-    <div className={`app-host absolute top-[var(--header-h)] [&:has(.new-tab-pane.active)]:top-0 right-[var(--safe-right)] bottom-0 left-[var(--safe-left)] bg-background invisible pointer-events-none ${active ? " active [&:is(.home-tab,_.app-tab)]:bg-selected [&.active]:visible [&.active]:pointer-events-auto" : ""}`} aria-hidden={active ? undefined : true}>
+    <div className={`app-host absolute top-[var(--header-h)] [&:has(.new-tab-pane.active)]:top-0 right-[var(--safe-right)] bottom-0 left-[var(--safe-left)] bg-background invisible pointer-events-none ${active ? " active [&:is(.home-tab,_.app-tab)]:bg-selected [&.active]:visible [&.active]:pointer-events-auto" : ""} group-data-all-tabs/main:bg-transparent [&:not(:has(.new-tab-pane.active))_.new-tab-pane]:[--header-h:0px]`} aria-hidden={active ? undefined : true}>
       {/* Clear of the sides already, so what is in it counts them as nothing. */}
-      <div className="app-host-inner [--safe-left:0px] [--safe-right:0px] absolute inset-0 overflow-hidden bg-background">
+      <div className="app-host-inner [--safe-left:0px] [--safe-right:0px] absolute inset-0 overflow-hidden bg-background group-data-all-tabs/main:bg-transparent">
         {mounted.map((id) => (
           <TabPane key={id} id={id} active={id === active || id === side} side={id === side} behind={openingSet.has(id)} />
         ))}
@@ -340,7 +340,7 @@ function SideWindow({ id }: { id: string }) {
     <>
       <style>{`${pane}{left:50%;top:33px;border-left:1px solid var(--border)}.app-host .app-pane.active:not([data-app-id="${CSS.escape(id)}"]){right:50%}`}</style>
       {/* The side window's bar, over its pane. */}
-      <div className="side-bar absolute top-0 right-0 left-1/2 h-[33px] flex items-center gap-0.5 py-0 px-1.5 bg-background border-b border-b-border border-l border-l-border" data-side-window={id}>
+      <div className="side-bar group-data-all-tabs/main:hidden! absolute top-0 right-0 left-1/2 h-[33px] flex items-center gap-0.5 py-0 px-1.5 bg-background border-b border-b-border border-l border-l-border" data-side-window={id}>
         <button className={ghostButton} aria-label="Back" title="Back" disabled={!steps.back} onClick={sideBack}>
           ←
         </button>

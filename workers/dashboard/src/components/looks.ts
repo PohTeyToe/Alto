@@ -133,14 +133,14 @@ export const agentsError = "agents-error text-danger text-ui";
 
 export const agentsEmpty = "agents-empty mt-1 mx-0 mb-2 text-muted-foreground text-ui [.agents-tools_&]:mt-0 [.agents-tools_&]:mx-0 [.agents-tools_&]:mb-1";
 
-export const appPane = "app-pane absolute inset-0 flex flex-col bg-background invisible";
+export const appPane = "app-pane absolute inset-0 flex flex-col bg-background invisible data-live:visible!";
 
 export const appLoading = "app-loading [&.app-message]:items-stretch [&.app-message]:justify-start [&.app-message]:p-0 [&.app-message]:text-start [&.app-message]:[background:linear-gradient(var(--bg),var(--bg))] [&>.page-skeleton]:opacity-0 [&>.page-skeleton]:[animation:app-loading-in_0.3s_ease_0.4s_forwards] [.app-stage_&]:absolute [.app-stage_&]:inset-0 [.app-stage_&]:grid [.app-stage_&]:place-items-center [.app-stage_&]:text-muted-foreground [.app-stage_&]:text-ui";
 
 export const appStage = "app-stage relative flex-1 flex bg-background";
 
 /** An app's frame: hidden through its boot and navigation, shown once loaded (the code adds loaded) or while its pane is open. */
-export const appFrame = "app-frame [&.loaded]:visible [.app-host:not(.active)_&]:invisible! [.app-pane:not(.active)_&]:invisible! [.app-pane_&]:visible [.app-host_.app-pane.behind_&]:visible! flex-1 w-full [border:none] bg-transparent [color-scheme:light_dark] invisible";
+export const appFrame = "app-frame [&.loaded]:visible [.app-host:not(.active)_&]:invisible! [.app-pane:not(.active)_&]:invisible! [.app-pane_&]:visible [.app-host_.app-pane.behind_&]:visible! [.app-host_.app-pane[data-live]_&.loaded]:visible! flex-1 w-full [border:none] bg-transparent [color-scheme:light_dark] invisible";
 
 /** A page that opens a shared file, when it has something to say or ask: its lines together, in the middle. */
 export const shareOpen = "share-open flex-1 min-w-0 flex flex-col items-center justify-center gap-3 p-4 text-center [&_h2]:m-0 [&_p]:m-0 [&_p]:max-w-130 [&_p]:text-pretty [&_p]:wrap-anywhere";

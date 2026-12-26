@@ -101,7 +101,7 @@ export type SettingsPane = "ai" | "appearance" | "roles" | "connections" | "noti
 export const openSettings = (pane: SettingsPane = "ai", setting?: string) => void window.dispatchEvent(new CustomEvent(OPEN_SETTINGS, { detail: { pane, setting } }));
 /** Asks the shell for Quick open, its search of apps, drafts, files and places (Layout listens). */
 export const OPEN_QUICK = "alto:quick-open";
-/** Opens Quick open over the page that is open, as ⌘K does. */
+/** Opens Search over the page that is open, as ⌘K does: the header's bar, or its dialog on a phone. */
 export const openQuickOpen = () => void window.dispatchEvent(new Event(OPEN_QUICK));
 /** Asks the shell for its New app dialog, the header's Create (Layout listens). */
 export const OPEN_NEW_APP = "alto:open-new-app";

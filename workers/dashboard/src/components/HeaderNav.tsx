@@ -37,13 +37,13 @@ export function usePages(): Page[] {
 const item =
   "flex-none flex items-center gap-1.5 h-8 px-2.5 rounded-[14px] text-kit-ink-2 text-ui leading-ui no-underline outline-none select-none [--icon:16px] [&>svg]:flex-none [&_.icon-tile]:rounded-xs [transition:background-color_120ms_ease-out,color_120ms_ease-out] [&:is(:hover,:focus-visible)]:bg-[color-mix(in_srgb,var(--kit-hover)_70%,transparent)] [&:is(:hover,:focus-visible)]:text-kit-ink aria-[current=page]:bg-kit-hover! aria-[current=page]:text-kit-ink";
 
-/** Alto, at the header's start, which is Home. On a phone as high as the buttons beside it, and in the narrowest its face alone. */
-export function HeaderNav({ onHome }: { onHome: boolean }) {
+/** Alto, at the header's start, which is Home. On a phone as high as the buttons beside it; `face`: its face alone, which leaves the row to the bar (AddressBar.tsx). */
+export function HeaderNav({ onHome, face }: { onHome: boolean; face?: boolean }) {
   const goHome = useGoHome();
   return (
-    <a href="/" className={`header-nav ${item} max-desk:h-9 pl-1.5 max-[359px]:pr-1.5 [&&]:text-kit-ink`} aria-label={`${PRODUCT_NAME}: Home`} aria-current={onHome ? "page" : undefined} onClick={goHome} draggable={false}>
+    <a href="/" className={`header-nav ${item} max-desk:h-9 pl-1.5 ${face ? "pr-1.5" : ""} [&&]:text-kit-ink`} aria-label={`${PRODUCT_NAME}: Home`} aria-current={onHome ? "page" : undefined} onClick={goHome} draggable={false}>
       <AltoFace size={20} />
-      <span className="max-[359px]:hidden">{PRODUCT_NAME}</span>
+      {!face && <span>{PRODUCT_NAME}</span>}
     </a>
   );
 }
