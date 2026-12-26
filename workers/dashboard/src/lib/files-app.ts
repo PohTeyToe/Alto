@@ -29,14 +29,14 @@ import { getLiveFile, notifyLiveFilesChanged, removeAppConfirm, removeAppsConfir
 import { openWebTarget } from "./open-web-close.ts";
 import { removalOf, removeApps } from "./remove-app";
 import { triedInCloud } from "./try-files";
-import { isBrowseApp, mayListFiles, slotKeys } from "./public-apps";
+import { isBrowseApp, mayListFiles, slotKeys, TUCKED } from "./public-apps";
 import { AI_GATEWAY_DETAIL, atprotoDetail, CAPABILITIES, GITHUB_WRITE_DETAIL, grantsOf, isCapability, PROVIDERS, setGrant, type Capability, type Grant } from "./permissions";
 import { loadCloudAi } from "./ai-account";
 import { limitOf, localSpent, setLimit } from "./ai-budget";
 import { formatLimit, formatMicros, LIMIT_PRESETS, MAX_LIMIT, parseLimit, type SpendLimit } from "./ai-spend";
 import { loadRoles } from "./roles-account";
 import { loadCloudConnections } from "./connections-account";
-import { listedAs, OTHER, otherBuild, otherLists, otherSays, othersOf, type OtherApp } from "./other-apps";
+import { listedAs, OTHER, otherBuild, otherLists, otherOnHome, otherSays, othersOf, type OtherApp } from "./other-apps";
 import { publisherLabel } from "./publisher";
 import { declares } from "./swbn/manifest";
 import { storeOpen } from "./catalog";
@@ -88,6 +88,8 @@ interface ListedApp {
   added: number;
   /** It is on Home. A file or a folder that is says so too. */
   onHome?: true;
+  /** Home has no icon for it, and none can be put there (public-apps.ts TUCKED). */
+  tucked?: true;
   /** What takes it away: `REMOVE`. A file says so too where that isn't Delete: "leave" is `LEAVE`, "remove" its delete from this device alone. */
   drop: "remove";
   /** It can be forked (`FORK`). */
@@ -118,7 +120,7 @@ const BROWSE_WAIT_MS = 400;
 
 /**
  * alto.files.all(): every file on every host and the hosts' folders, read-only (a draft's `location` says it is one); not
- * the file apps' own (the caller's, `self`, and the other's). With them, the apps here but the file apps, which of it all is
+ * the file apps' own (the caller's, `self`, and the other's). With them, the apps here but Browse while it is on Home, which of it all is
  * on Home, what of it is pinned, and whether the person has the store (shown in Browse's Applications). `soFar`: what is known within a moment,
  * each host still being asked or out of reach marked. Browse's also has the drafts, and names who is in the shared cloud files (cloudPeople);
  * until that is known `peopleComing` says so, and Browse lists again. The cloud's state stays its files' own: Browse keeps
@@ -134,7 +136,7 @@ export async function allFiles(self: string, soFar = false, parts = false): Prom
   };
   // Asked for beside the listing, and read once that is here.
   people();
-  const [t, apps, { hidden }, pins, saved, , drafts, others] = await Promise.all([soFar ? filesSoFar(parts, isBrowseApp(self) ? BROWSE_WAIT_MS : undefined) : loadFileTree(), listApps(), getHomeLayout(), getHomePins(), loadHosts(), keepFavorites(), isBrowseApp(self) ? listDevApps() : undefined, isBrowseApp(self) ? otherLists() : undefined]);
+  const [t, apps, home, pins, saved, , drafts, others] = await Promise.all([soFar ? filesSoFar(parts, isBrowseApp(self) ? BROWSE_WAIT_MS : undefined) : loadFileTree(), listApps(), getHomeLayout(), getHomePins(), loadHosts(), keepFavorites(), isBrowseApp(self) ? listDevApps() : undefined, isBrowseApp(self) ? otherLists() : undefined]);
   const made = new Set(drafts?.map((d) => promotedApp(d, new Set(apps.map((a) => a.id)))));
   const account = accountNow();
   // Not another host's while the cloud's sign-in is unread.
@@ -145,7 +147,7 @@ export async function allFiles(self: string, soFar = false, parts = false): Prom
   const late = parts ? t.late : undefined;
   const states = late ? new Map([...t.states].filter(([host]) => host !== CLOUD)) : t.states;
   const index = fileIndex(t.files.filter((f) => f.app.bundleId !== self && !mayListFiles(f.app.bundleId) && !(f.host === DEVICE && removalOf(f.app.id))), liveWorkerHosts().map((h) => h.id), t.folders, apps, states, named?.files);
-  const off = new Set(hidden);
+  const off = new Set(home.hidden);
   const pinned = new Set(pins.map((p) => p.key).filter((key) => !off.has(key)));
   // A pin names a file by its key, or by its live file here.
   const filesOn = new Set(t.files.filter((f) => [f.key, f.liveFile?.id].some((id) => id && pinned.has(pinKey({ kind: "file", id })))).map((f) => f.key));
@@ -154,7 +156,8 @@ export async function allFiles(self: string, soFar = false, parts = false): Prom
   // And so may a file open in Browse: its key was that until it moved to a host.
   const was = new Map(t.files.flatMap((f) => (f.liveFile && f.liveFile.id !== f.key ? [[f.key, f.liveFile.id] as const] : [])));
   const slots = slotKeys(apps);
-  const appOn = (a: AppSummary) => ![a.id, slots.get(a.id)].some((key) => key && off.has(key));
+  const tucked = (a: AppSummary) => TUCKED.has(slots.get(a.id) ?? "");
+  const appOn = (a: AppSummary) => !tucked(a) && ![a.id, slots.get(a.id)].some((key) => key && off.has(key));
   const onHome = { onHome: true as const };
   const fromOf = (a: AppSummary): Pick<ListedApp, "from" | "category"> => {
     const listed = listedAs(others?.read, a);
@@ -190,8 +193,8 @@ export async function allFiles(self: string, soFar = false, parts = false): Prom
           })),
         }
       : {}),
-    // The apps the person could have too.
-    ...(others?.read ? { otherApps: othersOf(others.read, mine(apps)) } : others?.coming ? { otherAppsComing: true as const } : {}),
+    // The apps the person could have too, or has on another device.
+    ...(others ? { otherApps: othersOf(others.read, mine(apps), home), ...(others.coming ? { otherAppsComing: true as const } : {}) } : {}),
     // What is pinned, the oldest first.
     favorites: readPinned().map(pinnedId),
     ...(coming ? { peopleComing: true as const } : {}),
@@ -205,7 +208,7 @@ export async function allFiles(self: string, soFar = false, parts = false): Prom
     folders: index.folders.map((d) => ({ ...d, ...(pinned.has(pinKey({ kind: "folder", ...d })) ? onHome : {}) })),
     apps: mine(apps)
       // Browse lists itself only while it is off Home: this is where it is put back.
-      .filter((a) => (!mayListFiles(a.bundleId) || (isBrowseApp(a.bundleId) && !appOn(a))) && !removalOf(a.id))
+      .filter((a) => !(isBrowseApp(a.bundleId) && appOn(a)) && !removalOf(a.id))
       .map((a) => ({
         key: APP + a.id,
         did: a.bundleId,
@@ -222,7 +225,7 @@ export async function allFiles(self: string, soFar = false, parts = false): Prom
         added: a.addedAt,
         // A file-based one opens on its start page, any other on its file or itself (files.ts whereAppOpens).
         startPage: !!a.extension,
-        ...(appOn(a) ? onHome : {}),
+        ...(appOn(a) ? onHome : tucked(a) ? { tucked: true as const } : {}),
         drop: "remove" as const,
         ...(forkRefusal(a) ? {} : { forkable: true as const }),
         // An app at its own address has no build to read.
@@ -260,6 +263,7 @@ export const APP_ON_HOME = "app-on-home:";
 export const APP_OFF_HOME = "app-off-home:";
 /** Puts an app's icon on Home, or takes it off: by its slot's key where it is one of Home's own (lib/public-apps.ts SLOTS), else by its id. */
 export async function appOnHome(key: string, on: boolean): Promise<void> {
+  if (key.startsWith(OTHER)) return otherOnHome(key, on);
   const apps = await listApps();
   const app = apps.find((a) => APP + a.id === key);
   if (!app) throw new CloudError("no-app", "That app is gone.");
@@ -450,8 +454,8 @@ interface ListedUpdates {
   mode?: UpdateMode;
   /** What needs the person's attention, in Alto's words. */
   status?: string;
-  /** The last check failed, and `status` is why. */
-  failed?: true;
+  /** Why the last check or install failed. With nothing else to say, it is the `status` too. */
+  error?: string;
   /** The build there is to install. */
   available?: string;
   lastCheck?: number;
@@ -485,7 +489,7 @@ export async function updatesOf(asked: string): Promise<{ updates: ListedUpdates
     updates: {
       mode: updateMode(app),
       ...(status ? { status } : {}),
-      ...(status && status === u?.lastError ? { failed: true as const } : {}),
+      ...(u?.lastError ? { error: u.lastError } : {}),
       ...(u?.available ? { available: releaseLabel(u.available) } : {}),
       ...(u?.lastCheck ? { lastCheck: u.lastCheck } : {}),
       ...(u?.updated ? { updated: { to: releaseLabel(u.updated), ...(u.updated.from || u.updated.fromBuild !== undefined ? { from: releaseLabel({ version: u.updated.from, build: u.updated.fromBuild }) } : {}), at: u.updated.at } } : {}),

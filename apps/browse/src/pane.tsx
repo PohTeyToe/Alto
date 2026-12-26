@@ -85,7 +85,7 @@ import { canMove, daysLeft, fileKind, formatSize, isDraft, ownsFile, pathTo } fr
 import { keep, kept } from "alto-ui/kept";
 import { logoOf } from "./logos";
 import { eventIcon, toolIcon } from "./tool-icons";
-import { appAwaited, appFiles, appsOf, appUnlisted, authorOf, awaited, changedAt, fromOf, FROMS, startsOn, countIn, countOf, didDocument, downloadsFiles, dropsNot, dropWord, dropWordOf, entryOf, pinsIn, filesOf, filters, folderId, folderInOrder, groupsOf, hasLink, hostLabel, isCounted, items, keepsLooks, seenAt, makesApps, movesAppsHome, movesNot, moveTargets, onHome, takesOffHome, NO_FILTER, opensInTrash, peopleIn, placeName, holderOf, placeOf, roleOf, ROLES, samePlace, sharedTargets, sharingOf, sharingUnknown, type sortsOf, whereIs, accountOn, readTools, saysTools, toolCount, toolName, toolsKnown, toolWords, trashUnread, unlisted, updatesOf, eventsKnown, permissionsOf, connectionsOf, dependenciesOf, says, canSay, saidOf, isVerified, authorIn, updateWord, hasSandbox, type AppConnection, type AppPermission, type AppUpdates, type Choices, type Entry, type FileEntry, type Filter, type FilterBy, type Order, type Place, type SortBy, type ListedApp, type Told, listsApps } from "./files";
+import { appAwaited, appFiles, appsOf, appUnlisted, authorOf, awaited, changedAt, fromOf, FROMS, startsOn, countIn, countOf, didDocument, downloadsFiles, dropsNot, dropWord, dropWordOf, entryOf, pinsIn, filesOf, filters, folderId, folderInOrder, groupsOf, hasLink, hostLabel, isCounted, items, keepsLooks, seenAt, makesApps, homeable, movesAppsHome, saysFrom, othersComing, movesNot, moveTargets, onHome, takesOffHome, NO_FILTER, opensInTrash, peopleIn, placeName, holderOf, placeOf, roleOf, ROLES, samePlace, sharedTargets, sharingOf, sharingUnknown, type sortsOf, whereIs, accountOn, readTools, saysTools, toolCount, toolName, toolsKnown, toolWords, trashUnread, unlisted, updatesOf, eventsKnown, permissionsOf, connectionsOf, dependenciesOf, says, canSay, saidOf, isVerified, authorIn, updateWord, hasSandbox, type AppConnection, type AppPermission, type AppUpdates, type Choices, type Entry, type FileEntry, type Filter, type FilterBy, type Order, type Place, type SortBy, type ListedApp, type Told, listsApps } from "./files";
 import { FilePreview, Sandbox } from "./sandbox";
 import { STORE_NAME } from "../../../workers/dashboard/src/name";
 import { fileIcon } from "alto-ui/file-icon";
@@ -509,7 +509,7 @@ function columnsOf(b: Browse): Column[] {
   const more = b.gathered || inApps(b) || inDrafts(b);
   const listed = listsApps(b.place, b.query);
   // Where apps are listed, once the shell says which have a start page. One that isn't here says so with its tools.
-  const others = b.entries.some((e) => e.kind === "app" && e.app.away);
+  const others = b.entries.some((e) => e.kind === "app" && e.app.away) || (inApps(b) && !!b.index && othersComing(b.index));
   const apps = listed && (!b.index || others || !!appsOf(b.index)?.some((a) => a.startPage !== undefined));
   /** What Info says of an app, a column each, wherever apps are listed. */
   const ofApp = (id: ColumnId, label: string, least: number, cell: (app: ListedApp, entry: Entry, lead?: boolean) => ReactNode, more?: Partial<Column>): Column => ({ id, label, least, track: `${least}px`, cell: (entry, lead) => entry.kind === "app" && cell(entry.app, entry, lead), ...more });
@@ -542,7 +542,7 @@ function columnsOf(b: Browse): Column[] {
         ];
   const all: (Column | undefined)[] = [
     ...facts,
-    listed && (!b.index || b.entries.some(fromOf)) ? { id: "from", label: "Source", sort: sort("from"), filter: ["from"], least: 80, track: "80px", cell: (entry) => <Source entry={entry} /> } : undefined,
+    listed && (!b.index || saysFrom(b.index, b.entries)) ? { id: "from", label: "Source", sort: sort("from"), filter: ["from"], least: 80, track: "80px", cell: (entry) => <Source entry={entry} /> } : undefined,
     {
       id: "what",
       label: inApps(b) ? "About" : inDrafts(b) ? "Status" : b.gathered ? "Where" : "Kind",
@@ -746,7 +746,7 @@ function InfoItem({ select }: { select: string }) {
 
 function HomeItem({ entry, thing }: { entry: Entry; thing: object }) {
   const b = useBrowse();
-  if (entry.kind === "app" && (entry.app.away || !movesAppsHome(b.index!))) return null;
+  if (entry.kind === "app" && !homeable(b.index!, entry.app)) return null;
   const off = onHome(thing) && takesOffHome(b.index!);
   return (
     <Item icon={Home01Icon} onSelect={() => (off ? b.offHome(entry) : b.addToHome(entry))}>
@@ -955,7 +955,7 @@ function SeveralItems({ entries }: { entries: Entry[] }) {
   const index = b.index!;
   const doings = useDoings(entries);
   const part = (some: unknown[]) => (some.length < entries.length ? `${some.length} of ${entries.length}` : undefined);
-  const homes = entries.filter((e) => e.kind === "file" || e.kind === "folder" || (e.kind === "app" && !e.app.away && movesAppsHome(index)));
+  const homes = entries.filter((e) => e.kind === "file" || e.kind === "folder" || (e.kind === "app" && homeable(index, e.app)));
   const off = takesOffHome(index) && homes.every((e) => onHome(e.kind === "folder" ? e.folder : e.kind === "app" ? e.app : (e as FileEntry).file));
   const files = entries.flatMap((e) => (e.kind === "file" ? [e.file] : []));
   const mine = files.filter((f) => ownsFile(index, f) && f.host === "cloud" && !f.install && !f.workspace);
@@ -2334,13 +2334,14 @@ function Updates({ app }: { app: ListedApp }) {
           <p>No updates</p>
         ) : (
           <dl>
-            <Fact name={doing === "check" ? "Checking" : read.failed ? "Check failed" : read.status ? "Checked" : read.lastCheck ? "Up to date" : "Not checked yet"} note={read.lastCheck && `Last checked ${ago(read.lastCheck)}`}>
+            <Fact name={doing === "check" ? "Checking" : read.error ? "Check failed" : read.status ? "Checked" : read.lastCheck ? "Up to date" : "Not checked yet"} note={read.lastCheck && `Last checked ${ago(read.lastCheck)}`}>
               <button type="button" className="outline-btn" aria-busy={doing === "check"} aria-disabled={!!doing} onClick={() => doing || void ask("check")}>
                 Check now
               </button>
             </Fact>
-            {(read.status || read.available) && (
-              <Fact name={read.failed ? "What went wrong" : "Update"} note={read.status}>
+            {read.error && <Fact name="What went wrong" note={read.error} />}
+            {((read.status && read.status !== read.error) || read.available) && (
+              <Fact name="Update" note={read.status}>
                 {read.available && (
                   <button type="button" className="outline-btn" aria-busy={doing === "install"} aria-disabled={!!doing} onClick={() => doing || void ask("install")}>
                     {doing === "install" ? "Updating" : "Update"}
@@ -2545,7 +2546,7 @@ function Details({ entry, picked }: { entry: Entry | undefined; picked: boolean 
       <>
         <Facts label="Actions">
           {main}
-          {!away && home(entry.app)}
+          {(!away || entry.app.elsewhere) && !entry.app.tucked && home(entry.app)}
           <DidDocument did={did} />
         </Facts>
         <Facts label="Details">

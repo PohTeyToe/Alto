@@ -29,7 +29,7 @@ import { PIN, WELCOME_FILE, addHomePin, downloadApp, getApp, getHomeLayout, getH
 import { forkRefusal } from "../lib/fork";
 import { canPublish } from "../lib/publisher";
 import { awayEntry, catalogEntry, loadCatalog, openStoreApp, storeApp, useStoreAccess, type CatalogApp } from "../lib/catalog";
-import { BROWSE_ENTRY, CANVAS_ENTRY, CHAT_ENTRY, EXPLORE_ENTRY, SLOTS, STARTERS, mayListFiles, slotKeys, standInKeys, starterKey } from "../lib/public-apps";
+import { BROWSE_ENTRY, CANVAS_ENTRY, CHAT_ENTRY, EXPLORE_ENTRY, SLOTS, STARTERS, TUCKED, mayListFiles, slotKeys, standInKeys, starterKey } from "../lib/public-apps";
 import { appIcon } from "../lib/home-records";
 import { mine } from "../lib/brought";
 import { earlierHome, tellFull, toldEarlier, restoreEarlier } from "../lib/home-sync";
@@ -102,11 +102,6 @@ const AppInfo = lazy(() => import("../components/AppInfo").then((m) => ({ defaul
  * Settings are in the account's menu, Developer is Create's and Quick Open's.
  */
 const LAST = [STORE_ID, "browse", "examples"];
-/**
- * What Home leaves to Browse, whoever is signed in and wherever it runs: the Files
- * app. A place an older layout saved for it is not used.
- */
-const TUCKED = new Set(["files"]);
 /**
  * Every icon Home adds by itself, by its key: the store's own, and the store's apps with one before they are here
  * (lib/public-apps.ts SLOTS). Each keeps its saved place while it isn't shown for now (while the catalog loads,

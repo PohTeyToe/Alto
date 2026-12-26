@@ -838,8 +838,8 @@ function App() {
   // Recents and Trash have an order of their own, and every other page shares one: by name where it has no such order.
   const chosen = orderFrom(isTimed(place) ? timed : sort);
   const held = index ? entriesIn(index, trash, place) : [];
-  const sorts = sortsOf(place, query.trim(), held);
-  const order = sortsOf(place, "", held).some((s) => s.value === chosen.by) ? chosen : { by: isTimed(place) ? ("date" as const) : ("name" as const), back: false };
+  const sorts = sortsOf(index, place, query.trim(), held);
+  const order = sortsOf(index, place, "", held).some((s) => s.value === chosen.by) ? chosen : { by: isTimed(place) ? ("date" as const) : ("name" as const), back: false };
   const all = !index ? [] : query.trim() ? findEntries(index, query, place) : inOrder(index, held, order);
   const facets = index ? facetsOf(index, place, query.trim()) : [];
   const entries = filters(filter) ? all.filter((e) => passes(facets, filter, e)) : all;

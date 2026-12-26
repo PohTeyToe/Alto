@@ -1,17 +1,19 @@
 // The store's apps and the repository's, as Library's Applications shows them among the person's own: read for whoever
 // the server lets read each list (catalog.ts), kept while the shell runs, and added or opened from there.
 import { copyOf } from "../../app-moves";
-import type { AppSummary, InstalledApp } from "./apps";
-import { loadCatalog, loadUnpublished, newestBuild, openStoreApp, storeApp, type CatalogApp } from "./catalog";
+import { CATEGORIES, OTHER_CATEGORY } from "../../explore/categories";
+import { getHomeLayout, setHomeHidden, type AppSummary, type InstalledApp, type SavedHome } from "./apps";
+import { awayEntry, loadCatalog, loadUnpublished, newestBuild, openStoreApp, storeApp, type CatalogApp } from "./catalog";
 import { accountNow, CloudError } from "./cloud";
 import { addedByPerson } from "./first-open";
 import { hostedListing, readBuild } from "./hosted";
 import { publisherLabel } from "./publisher";
-import { parseDid } from "./swbn/identity";
+import { IdentityError, parseDid } from "./swbn/identity";
+import { BundleRangeError } from "./swbn/range";
+import { VerifyError } from "./swbn/verify";
 
-/** The store's categories, in Explore's words (workers/dashboard/explore/strings.ts). */
-const CATEGORIES: Readonly<Record<string, string>> = { start: "Start", create: "Create", voice: "Voice", accounts: "Personal", agents: "Agents", developer: "Developer", system: "System" };
-const categoryOf = ({ category }: CatalogApp) => (category && Object.hasOwn(CATEGORIES, category) && CATEGORIES[category]) || "Other";
+/** The store's category for it, in Explore's words. */
+const categoryOf = ({ category }: CatalogApp) => (category && Object.hasOwn(CATEGORIES, category) ? CATEGORIES[category as keyof typeof CATEGORIES] : OTHER_CATEGORY);
 
 /** Which list an app is in: the store's, else the repository's of what the store doesn't list yet. */
 type From = "catalog" | "repo";
@@ -31,10 +33,13 @@ export interface OtherApp {
   by: string;
   description?: string;
   version?: string;
-  category: string | null;
-  from: From;
+  category?: string | null;
+  from?: From;
   /** It has no build yet, so there is nothing to open or add. */
   soon?: true;
+  /** It is the person's, on their Home from another device of theirs. Only then is it on Home, or can be put there (`onHome`). */
+  elsewhere?: true;
+  onHome?: true;
 }
 /** What the key of one begins with, before its DID, and what adds some without opening them, before their keys as JSON. */
 export const OTHER = "other:";
@@ -44,8 +49,11 @@ export const ADD = "add:";
 const WAIT_MS = 400;
 const COMING_MS = 8000;
 const FRESH_MS = 10 * 60_000;
+/** How long lists that couldn't be read, or that the person may not read, aren't asked for again. */
+const FAILED_MS = 60_000;
 
-let lists: { who: string; asked: number; read?: Listed[]; reading: Promise<unknown> } | undefined;
+/** `failed`: when they last couldn't be read. */
+let lists: { who: string; asked: number; read?: Listed[]; failed?: number; reading: Promise<unknown> } | undefined;
 
 async function iconOf(url: string | undefined): Promise<string | undefined> {
   const image = url && (await fetch(url).then((r) => (r.ok ? r.blob() : undefined)).catch(() => undefined));
@@ -70,16 +78,15 @@ export async function otherLists(): Promise<{ read?: Listed[]; coming?: true }> 
   if (account.status === "loading") return { coming: true };
   const who = account.status === "signed-in" ? account.user.id : undefined;
   if (who === undefined) return ((lists = undefined), {});
-  if (lists?.who !== who || Date.now() - lists.asked > FRESH_MS) {
+  if (lists?.who !== who || Date.now() - (lists.failed ?? lists.asked) > (lists.failed ? FAILED_MS : FRESH_MS)) {
     const now: NonNullable<typeof lists> = { who, asked: Date.now(), read: lists?.who === who ? lists.read : undefined, reading: Promise.resolve() };
-    // Unread, they are asked for again the next time; what was read before stays.
-    now.reading = readLists().then((read) => (read ? (now.read = read) : lists === now && !now.read && (lists = undefined)), () => lists === now && (lists = undefined));
+    // What was read before stays.
+    now.reading = readLists().catch(() => undefined).then((read) => void (read ? (now.read = read) : (now.failed = Date.now())));
     lists = now;
   }
-  const { asked, reading } = lists;
   const now = lists;
-  if (!now.read) await Promise.race([reading, new Promise((done) => setTimeout(done, WAIT_MS))]);
-  return now.read ? { read: now.read } : lists === now && Date.now() - asked < COMING_MS ? { coming: true } : {};
+  if (!now.read && !now.failed) await Promise.race([now.reading, new Promise((done) => setTimeout(done, WAIT_MS))]);
+  return now.read ? { read: now.read } : !now.failed && Date.now() - now.asked < COMING_MS ? { coming: true } : {};
 }
 
 /** Where an app here is from, and its category: null where the store doesn't list it. Undefined while the lists can't be read. */
@@ -89,8 +96,32 @@ export function listedAs(read: Listed[] | undefined, app: Pick<AppSummary, "bund
   return { ...(one ? { from: one.from } : {}), category: one?.from === "catalog" ? categoryOf(one.app) : null };
 }
 
-/** The ones that aren't among the person's `apps`. */
-export const othersOf = (read: Listed[], apps: readonly AppSummary[]): OtherApp[] =>
+/** The one of `home`'s that only the person's other devices have (home-sync.ts) that is the app `did`. */
+const awayOf = (home: SavedHome, did: string) => home.away?.find(({ app }) => copyOf([{ bundleId: app.did }], did));
+/** Whether it is on Home: its icon there is one the person takes off and puts back as any other's. */
+const elsewhere = (home: SavedHome, away: { key: string }) => ({ elsewhere: true as const, ...(home.hidden?.includes(away.key) ? {} : { onHome: true as const }) });
+
+/** The ones that aren't among the person's `apps`: the lists', once they are read, and the ones on their Home from their other devices, at once. */
+export function othersOf(read: Listed[] | undefined, apps: readonly AppSummary[], home: SavedHome): OtherApp[] {
+  const listed = listedOf(read ?? [], apps).map((one) => {
+    const away = awayOf(home, one.did);
+    return away ? { ...one, ...elsewhere(home, away) } : one;
+  });
+  const more = (home.away ?? []).filter(({ app }) => !copyOf(apps, app.did) && !copyOf(listed.map((one) => ({ bundleId: one.did })), app.did));
+  return [
+    ...listed,
+    ...more.map(({ key, app }): OtherApp => ({
+      key: OTHER + app.did,
+      did: app.did,
+      name: app.name,
+      by: publisherLabel({ bundleId: app.did, ...(app.url ? { remote: { url: app.url } } : {}) }).text,
+      ...(app.icon ? { icon: app.icon } : {}),
+      ...(app.description ? { description: app.description } : {}),
+      ...elsewhere(home, { key }),
+    })),
+  ];
+}
+const listedOf = (read: Listed[], apps: readonly AppSummary[]): OtherApp[] =>
   read
     .filter(({ app }) => !copyOf(apps, app.id))
     .map(({ app, from, icon }) => ({
@@ -110,7 +141,11 @@ export const othersOf = (read: Listed[], apps: readonly AppSummary[]): OtherApp[
 async function otherApp(key: string): Promise<CatalogApp> {
   const { read } = await otherLists();
   const one = parseDid(key.slice(OTHER.length)) && read?.find(({ app }) => OTHER + app.id === key);
-  if (!one) throw new CloudError("no-app", "That app isn't listed any more.");
+  if (!one) {
+    const away = awayOf(await getHomeLayout(), key.slice(OTHER.length));
+    if (away) return awayEntry(away.app);
+    throw new CloudError("no-app", "That app isn't listed any more.");
+  }
   if (one.from === "repo" && !one.app.latest) throw new CloudError("no-app", `${one.app.name} has no build yet.`);
   return one.app;
 }
@@ -129,6 +164,12 @@ export async function addOthers(list: string): Promise<void> {
   for (const app of apps) await storeApp(app).then(({ id }) => addedByPerson(id)).catch(() => failed.push(app.name));
   if (failed.length) throw new CloudError("failed", `Not added: ${failed.join(", ")}.`);
 }
+/** Puts the icon of one from another device on Home, or takes it off. */
+export async function otherOnHome(key: string, on: boolean): Promise<void> {
+  const away = awayOf(await getHomeLayout(), key.slice(OTHER.length));
+  if (!away) throw new CloudError("no-app", "That app isn't on your other devices any more.");
+  await setHomeHidden([away.key], !on);
+}
 /** Its newest build, to read from where it is served. */
 export async function otherBuild(key: string): Promise<Pick<InstalledApp, "bundleId" | "bundle" | "bundleUrl" | "bundleHash">> {
   const app = await otherApp(key);
@@ -138,18 +179,24 @@ export async function otherBuild(key: string): Promise<Pick<InstalledApp, "bundl
 
 /** What Library opens to have the publisher of one checked, before its key. `publisher` in alto.files.all() says this shell has it. */
 export const PUBLISHER = "publisher:";
-const checks = new Map<string, { at: number; checked: Promise<{ verified?: true }> }>();
+const checks = new Map<string, { at: number; checked: Promise<{ verified: boolean }> }>();
+/** Whether a check said no, rather than that it couldn't be made: a signer its DID doesn't list, a bad signature, or another build or app than its feed names. */
+const saysNo = (e: unknown) => e instanceof IdentityError || e instanceof VerifyError || (e instanceof BundleRangeError && (e.code === "mismatch" || e.code === "unsigned"));
 /**
  * Whether its newest build is signed by its publisher, checked as it would be to add it (readBuild): every signature, a
- * signer among the keys its DID lists now, and the build its feed names. Throws when it isn't, or can't be read. Nothing is added.
+ * signer among the keys its DID lists now, and the build its feed names. Throws when its host or its publisher can't be reached. Nothing is added.
  */
-export async function checkOther(key: string): Promise<{ verified?: true }> {
+export async function checkOther(key: string): Promise<{ verified: boolean }> {
   const { bundleId, bundleUrl, bundleHash } = await otherBuild(key);
   const of = `${bundleId} ${bundleHash ?? bundleUrl}`;
   const had = checks.get(of);
   if (had && Date.now() - had.at < FRESH_MS) return had.checked;
-  const checked = readBuild({ src: bundleUrl!, hash: bundleHash }, bundleId).then((read) =>
-    read && publisherLabel({ bundleId, verifiedId: read.did }).check ? { verified: true as const } : {},
+  const checked = readBuild({ src: bundleUrl!, hash: bundleHash }, bundleId).then(
+    (read) => ({ verified: !!read && !!publisherLabel({ bundleId, verifiedId: read.did }).check }),
+    (e: unknown) => {
+      if (saysNo(e)) return { verified: false };
+      throw e;
+    },
   );
   checks.set(of, { at: Date.now(), checked });
   checked.catch(() => checks.delete(of));

@@ -6,7 +6,7 @@
 // What needs the whole bundle (a host that runs the app's LiveWorkers and lacks this build) gets it once, fetched from
 // the same URL and checked like an install (appBytes).
 import { addApp, appToInstallOver, broughtMarks, fetchBundle, installBundle, manifestFields, notifyAppsChanged, type AppSource, type AppSummary, type InstalledApp } from "./apps";
-import { bundleHash, bytesHash, verifyRangeHead } from "./swbn/verify";
+import { bundleHash, bytesHash, VerifyError, verifyRangeHead } from "./swbn/verify";
 import { committed, req, store } from "./db";
 import { isStorePath } from "../../store";
 import { DEV_ORIGINS } from "./remote-apps";
@@ -266,8 +266,8 @@ export async function saveHosted(
 
 /** A build got from `url` is the app `did` names and the build `hash` names, when they are given: else the one error. */
 function mustBe(url: string, want: { did?: string; hash?: string }, got: { did: string; hash: string | undefined }): void {
-  if (want.did && got.did !== want.did) throw new Error(`${url} doesn't hold the expected app.`);
-  if (want.hash && want.hash !== got.hash) throw new Error("The bundle does not match the published hash.");
+  if (want.did && got.did !== want.did) throw new VerifyError(`${url} doesn't hold the expected app.`);
+  if (want.hash && want.hash !== got.hash) throw new VerifyError("The bundle does not match the published hash.");
 }
 
 /**

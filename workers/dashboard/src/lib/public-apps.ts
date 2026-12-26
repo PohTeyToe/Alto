@@ -80,13 +80,15 @@ export const FOR_EVERYONE = [...FOR_GUESTS, CHAT_ENTRY];
 /**
  * The store's apps Home has an icon for before they are here, by that icon's key, which stays the app's once it is here:
  * so its place, and its removal, are kept whether it is installed, updated or moved to another DID. Browse and Alto
- * examples start at Home's end, Files in Browse alone (pages/Dashboard.tsx LAST, TUCKED).
+ * examples start at Home's end, Files in Browse alone (pages/Dashboard.tsx LAST, TUCKED below).
  */
 export const SLOTS: Record<string, string> = {
   browse: BROWSE_ENTRY.id,
   examples: "did:web:appos.assistant-ui.workers.dev:mint:assistant-ui:examples",
   files: "did:web:appos.assistant-ui.workers.dev:apps:files",
 };
+/** The ones of them that Home has no icon for, whoever is signed in and wherever it runs: Browse alone lists them. A place an older layout saved for one is not used. */
+export const TUCKED = new Set(["files"]);
 /** The key of SLOTS each of these apps that is one of them has on Home, by its id here. */
 export const slotKeys = (apps: readonly { id: string; bundleId?: string }[]): Map<string, string> =>
   new Map(

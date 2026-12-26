@@ -29,8 +29,8 @@ const remove = { drop: "remove" };
 /** The apps here, all but Slides on Home (in no SDK type yet). */
 const listed = (name: string, description: string, days: number, version: string) => ({ key: `app:${name.toLowerCase()}`, ...app(name), by: name === "Board" ? "by example.com" : name === "Notes" ? "Made on this device" : "by alto-os.com ✓", ...(name === "Board" || name === "Notes" ? {} : { verified: true as const }), description, version, ...(name === "Notes" ? {} : { servedBy: "bundles.cdn.auiusercontent.com" }), category: name === "Notes" ? null : name === "Board" ? "Agents" : "Create", from: name === "Notes" ? "file" : name === "Slides" ? "draft" : "catalog", source: name === "Notes" ? "Uploaded file" : `did:web:alto-os.com:apps:${name.toLowerCase()}`, added: now - days * DAY, startPage: name !== "Notes", ...remove, forkable: true as const, sandbox: true as const, ...(name === "Slides" ? {} : onHome) });
 
-/** The store's and the repository's apps that aren't here (in no SDK type yet): the last has no build. */
-const other = (name: string, description: string, from: "catalog" | "repo", version?: string) => ({ key: `other:${app(name).did}`, ...app(name), by: "by alto-os.com", description, version, ...(version ? {} : { soon: true as const }), category: from === "catalog" ? "Create" : null, from });
+/** The store's and the repository's apps that aren't here (in no SDK type yet): Preview has no build, and Stickies is on Home from another device. */
+const other = (name: string, description: string, from: "catalog" | "repo", version?: string, more?: { elsewhere: true; onHome?: true }) => ({ ...more, key: `other:${app(name).did}`, ...app(name), by: "by alto-os.com", description, version, ...(version ? {} : { soon: true as const }), category: from === "catalog" ? "Create" : null, from });
 
 const index: FileIndex & { otherApps: ReturnType<typeof other>[]; apps: ReturnType<typeof listed>[]; store: true; newApp: true; newLocation: true; pages: true; offHome: true; tools: true; updates: true; permissions: true; connections: true; dependencies: true; publisher: true; uploads: true; opensHere: true; previews: true; several: true; appsHome: true; drafts: { key: string; name: string; edited: number; added?: true }[]; favorites: string[]; account: { name: string; host: string } | null } = {
   store: true,
@@ -68,6 +68,7 @@ const index: FileIndex & { otherApps: ReturnType<typeof other>[]; apps: ReturnTy
     other("Mail", "Email, one thread at a time.", "catalog", "0.0.12"),
     other("Clock", "The time in the places you pick.", "repo", "0.0.2"),
     other("Preview", "Pictures and documents, to look at.", "repo"),
+    other("Stickies", "Sticky notes on one board.", "catalog", "0.0.7", { elsewhere: true, onHome: true }),
   ],
   hosts: [
     { id: "device", label: "This device" },
@@ -109,10 +110,11 @@ const TOOLS: Record<string, { name: string; description: string; does?: "reads" 
     { name: "remove_slide", description: "Removes a slide by its number (1 is the first).", does: "destroys" },
   ],
 };
-/** How each app gets its updates: Docs has one to install, Notes was made here and gets none. */
-const updates: Record<string, { mode?: string; status?: string; available?: string; lastCheck?: number; updated?: { to: string; from?: string; at: number }; feed?: string; channel?: string; channels?: string[] }> = Object.fromEntries(
+/** How each app gets its updates: Docs has one to install, Board's last check failed, Notes was made here and gets none. */
+const updates: Record<string, { mode?: string; status?: string; error?: string; available?: string; lastCheck?: number; updated?: { to: string; from?: string; at: number }; feed?: string; channel?: string; channels?: string[] }> = Object.fromEntries(
   index.apps.map((a) => [a.key, a.name === "Notes" ? {} : { mode: a.name === "Docs" ? "ask" : "auto", lastCheck: now - 2 * HOUR, channel: "stable", channels: a.name === "Docs" ? ["stable", "beta"] : ["stable"], feed: `https://alto-os.com/apps/${a.name.toLowerCase()}/feed.json`, ...(a.name === "Docs" ? { available: "0.0.19 (19)", status: "Update available: 0.0.19 (19)." } : { updated: { from: "0.0.8 (8)", to: `${a.version}`, at: now - 3 * DAY } }) }]),
 );
+updates["app:board"] = { ...updates["app:board"], status: "Couldn't reach example.com.", error: "Couldn't reach example.com." };
 const LIMITS: { limit: number | null; label: string }[] = [...[1, 5, 20].map((limit) => ({ limit, label: `$${limit}/day` })), { limit: null, label: "No limit" }];
 /** What each app may use: Docs was allowed AI up to $20 a day, Slides refused it, Board asks for GitHub, and the others ask for nothing. */
 const AI = { cap: "ai", name: "AI", detail: "It can send text and files to the AI model set up in Settings. Calls use your key, up to the daily limit you set." };
@@ -189,8 +191,7 @@ alto.files.openInApp = async (key) => {
   // Mail's doesn't check out.
   if (key.startsWith("publisher:")) {
     await new Promise((r) => setTimeout(r, 300));
-    if (key.endsWith("mail")) throw new Error("Its signature doesn't match.");
-    return { verified: true } as unknown as void;
+    return { verified: !key.endsWith("mail") } as unknown as void;
   }
   if (key.startsWith("dependencies:")) {
     await new Promise((r) => setTimeout(r, 300));
@@ -216,8 +217,10 @@ alto.files.openInApp = async (key) => {
     const [, op, of] = update as unknown as [string, string, string];
     await new Promise((r) => setTimeout(r, op === "read" ? 300 : 900));
     const had = updates[of]!;
-    if (op === "check") had.lastCheck = Date.now();
-    else if (op === "install") updates[of] = { ...had, available: undefined, status: undefined, lastCheck: Date.now(), updated: { from: index.apps.find((a) => a.key === of)!.version, to: had.available!, at: Date.now() } };
+    // Docs' update doesn't go in the first time.
+    if (op === "install" && !had.error) Object.assign(had, { error: "The bundle does not match the published hash.", lastCheck: Date.now() });
+    else if (op === "check") updates[of] = { ...had, error: undefined, status: had.available && had.status, lastCheck: Date.now() };
+    else if (op === "install") updates[of] = { ...had, available: undefined, status: undefined, error: undefined, lastCheck: Date.now(), updated: { from: index.apps.find((a) => a.key === of)!.version, to: had.available!, at: Date.now() } };
     else if (op.startsWith("feed=")) {
       const url = decodeURIComponent(op.slice("feed=".length));
       if (!url.startsWith("https://")) throw new Error("That feed URL is not allowed: it must be https.");
@@ -266,7 +269,7 @@ alto.files.openInApp = async (key) => {
   }
   const appHome = /^app-(on|off)-home:(.+)$/.exec(key);
   if (appHome) {
-    const of = index.apps.find((a) => a.key === appHome[2]) as { onHome?: true };
+    const of = [...index.apps, ...index.otherApps].find((a) => a.key === appHome[2]) as { onHome?: true };
     if (appHome[1] === "on") of.onHome = true;
     else delete of.onHome;
     return;

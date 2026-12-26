@@ -42,6 +42,10 @@ export interface ListedApp {
   /** It isn't here, and has no build to open yet. */
   soon?: true;
   onHome?: true;
+  /** It isn't here, and is on the person's Home from another device of theirs. */
+  elsewhere?: true;
+  /** Home has no icon for it, and none can be put there. */
+  tucked?: true;
   /** It can be removed from here. Not from an older shell. */
   drop?: "remove";
   /** It can be forked from here. Not from an older shell. */
@@ -55,10 +59,14 @@ export const appsOf = (index: FileIndex) => (index as { apps?: ListedApp[] }).ap
 export type From = "draft" | "catalog" | "repo" | "dev" | "fork" | "file" | "link";
 export const FROMS: Record<From, string> = { draft: "Draft", catalog: "Catalog", repo: "Repo", dev: "Dev build", fork: "Fork", file: "File", link: "Link" };
 export const fromOf = (entry: Entry): From | undefined => (entry.kind === "draft" ? "draft" : entry.kind === "app" ? entry.app.from : undefined);
-/** The store's and the repository's apps that aren't here. */
+/** The store's and the repository's apps, and those on the person's Home from other devices, that aren't here. */
 const otherApps = (index: FileIndex) => ((index as { otherApps?: ListedApp[] }).otherApps ?? []).map((app): ListedApp => ({ ...app, away: true }));
-/** Whether they are still being read (the shell's `otherAppsComing`): Applications waits for them, so nothing moves under the pointer. */
+/** Whether the lists of them are still being read (the shell's `otherAppsComing`): the ones they bring go after what is there (joining). */
 export const othersComing = (index: FileIndex) => (index as { otherAppsComing?: true }).otherAppsComing === true;
+/** Whether any of these says where it is from, or may yet: the same lists say it of the apps here. */
+export const saysFrom = (index: FileIndex, entries: Entry[]) => !entries.length || othersComing(index) || entries.some(fromOf);
+/** Whether an app's icon can be put on Home, or taken off. */
+export const homeable = (index: FileIndex, app: ListedApp) => movesAppsHome(index) && !app.tucked && (!app.away || !!app.elsewhere);
 /** An app being made here (the shell's `drafts`, in no SDK type yet). */
 export interface ListedDraft {
   /** What alto.files.openInApp() opens it by. */
@@ -167,7 +175,7 @@ interface Said {
   connections: AppConnection[];
   dependencies: { name: string; version: string }[] | "unlisted";
   updates: AppUpdates;
-  publisher: { verified?: true };
+  publisher: { verified?: boolean };
 }
 export type Told = keyof Said;
 const said = new Map<string, unknown>();
@@ -207,9 +215,10 @@ export function askFor(what: Told, app: ListedApp): Promise<unknown> {
 /** How an app gets its updates, as the shell answers it, in no SDK type yet. With no `mode` it gets none. */
 export interface AppUpdates {
   mode?: "auto" | "ask" | "off";
-  /** What needs the person's attention, in Alto's words. `failed`: it is why the last check failed. */
+  /** What needs the person's attention, in Alto's words. */
   status?: string;
-  failed?: true;
+  /** Why the last check or install failed: the `status` too, where there is nothing else to say. */
+  error?: string;
   /** The build there is to install. */
   available?: string;
   lastCheck?: number;
@@ -254,7 +263,7 @@ export const dependenciesOf = (app: ListedApp) =>
   keepSaid("dependencies", app, (alto.files.openInApp(`dependencies:${app.key}`) as unknown as Promise<{ dependencies?: { name: string; version: string }[] }>).then((a) => a.dependencies ?? "unlisted"));
 
 /** Has Alto check that the publisher of an app that isn't here signed it. */
-const publisherOf = (app: ListedApp) => keepSaid("publisher", app, alto.files.openInApp(`publisher:${app.key}`) as unknown as Promise<{ verified?: true }>);
+const publisherOf = (app: ListedApp) => keepSaid("publisher", app, alto.files.openInApp(`publisher:${app.key}`) as unknown as Promise<{ verified?: boolean }>);
 /** Whether Alto checked that its publisher signed it, and that the publisher's name is theirs. */
 export const isVerified = (app: ListedApp) => !!(app.verified || saidOf("publisher", app)?.verified);
 
@@ -423,13 +432,14 @@ export const unlistedOf = (made: Made, index: FileIndex): Made => ({
 
 /**
  * `next`, which knows what of it came late: a file or folder whose own host, or app's store, wasn't in what the person looks at
- * (`was`). Those go after what is there already, whatever the order (inOrder), so nothing on the page moves, and stay there
+ * (`was`), and the apps that aren't here, while their lists were still being read. Those go after what is there already, whatever the order (inOrder), so nothing on the page moves, and stay there
  * until the list is put in order again (settled). Anything else new goes to its place at once.
  */
 export function joining(next: FileIndex, was: FileIndex | undefined, made: Made): FileIndex {
   if (!was) return next;
-  const seen = new Set([...was.folders.map((d) => folderId(d.host, d.id)), ...was.files.map((f) => `file:${f.key}`)]);
+  const seen = new Set([...otherApps(was).map((a) => a.key), ...was.folders.map((d) => folderId(d.host, d.id)), ...was.files.map((f) => `file:${f.key}`)]);
   const late = [
+    ...(othersComing(was) ? otherApps(next).map((a) => a.key) : []),
     ...next.folders.filter((d) => lacked(was, d.host)).map((d) => folderId(d.host, d.id)),
     ...next.files.filter((f) => lacked(was, f.host, f.app.did) && !made.copies.some((c) => isCopy(f, c)) && !((f.at ?? 0) >= made.since)).map((f) => `file:${f.key}`),
   ].filter((id) => !seen.has(id) && !made.ids.includes(id));
@@ -474,9 +484,9 @@ export const folderInOrder = (index: FileIndex, host: string, folder: string, or
 export function entriesIn(index: FileIndex, trash: TrashedFile[], place: Place): Entry[] {
   if (place.at === "folder") return folderEntries(index, place.host, place.folder);
   if (place.at === "library") return [...locationEntries(index), ...index.folders.map(folderEntry), ...appEntries(index), ...draftEntries(index), ...index.files.map(fileEntry)];
-  if (place.at === "apps") return othersComing(index) ? [] : everyApp(index);
+  if (place.at === "apps") return everyApp(index);
   if (place.at === "drafts") return draftEntries(index);
-  if (place.at === "home") return [...index.folders.filter(onHome).map(folderEntry), ...(appsOf(index) ?? []).filter(onHome).map(appEntry), ...index.files.filter(onHome).map(fileEntry)];
+  if (place.at === "home") return [...index.folders.filter(onHome).map(folderEntry), ...[...(appsOf(index) ?? []), ...otherApps(index)].filter(onHome).map(appEntry), ...index.files.filter(onHome).map(fileEntry)];
   if (place.at === "files") return [...index.folders.filter((d) => !d.parent).map(folderEntry), ...index.files.filter((f) => !folderOf(index, f)).map(fileEntry)];
   if (place.at === "trash") return trash.map((file) => ({ id: `trash:${file.key}`, kind: "trashed", name: file.title, file }));
   if (place.at === "recents") return index.files.filter((f) => f.at !== undefined).sort((a, b) => b.at! - a.at!).slice(0, 50).map(fileEntry);
@@ -492,7 +502,7 @@ const mixes = (entries: Entry[]) => entries.some((e) => !("file" in e));
 export const listsApps = (place: Place, query: string) => !!query || place.at === "library" || place.at === "home" || place.at === "apps";
 
 /** The orders to choose from in a place, or for what a search found, by the words its list has over its columns, and which way each runs. `entries`: everything in the place, before any filter, or a filter could take the order in use out of the menu. */
-export function sortsOf(place: Place, query: string, entries: Entry[]): { value: SortBy; label: string; ways: [string, string] }[] {
+export function sortsOf(index: FileIndex | undefined, place: Place, query: string, entries: Entry[]): { value: SortBy; label: string; ways: [string, string] }[] {
   const name = { value: "name" as const, label: "Name", ways: AZ };
   const ways: [string, string] = [place.at === "library" ? "Locations first" : "Folders first", "Files first"];
   // Where there are only files, a file's kind is the app it is of.
@@ -500,7 +510,7 @@ export function sortsOf(place: Place, query: string, entries: Entry[]): { value:
   // What only an app has: anything else comes after them.
   const ofApps = listsApps(place, query)
     ? [
-        ...(!entries.length || entries.some(fromOf) ? [{ value: "from" as const, label: "Source", ways: ["Drafts first", "Drafts last"] as [string, string] }] : []),
+        ...(!index || saysFrom(index, entries) ? [{ value: "from" as const, label: "Source", ways: ["Drafts first", "Drafts last"] as [string, string] }] : []),
         { value: "author" as const, label: "Author", ways: AZ },
         { value: "category" as const, label: "Category", ways: AZ },
       ]
@@ -520,7 +530,7 @@ export const isTimed = (place: Place) => place.at === "recents" || place.at === 
 export const authorIn = (entry: Entry) => (entry.kind === "app" ? entry.app.by?.replace(/^by /, "").replace(/ ✓$/, "") : entry.kind === "draft" ? "You" : undefined);
 export const categoryOf = (entry: Entry) => (entry.kind === "app" ? (entry.app.category ?? undefined) : undefined);
 /** How an app stands with its updates, in a word or two. */
-export const updateWord = (u: AppUpdates) => (!u.mode ? "None" : u.available ? "Update ready" : u.failed ? "Check failed" : u.status || u.lastCheck ? "Up to date" : "Not checked yet");
+export const updateWord = (u: AppUpdates) => (!u.mode ? "None" : u.available ? "Update ready" : u.error ? "Check failed" : u.status || u.lastCheck ? "Up to date" : "Not checked yet");
 
 const RANK = { location: 0, folder: 1, app: 2, draft: 3, file: 4, trashed: 4 };
 /** What a thing's order goes by, where that is a number: its size, how much it holds, or when. Undefined when nothing says. */
@@ -634,7 +644,7 @@ export function facetsOf(index: FileIndex, place: Place, query: string): Facet[]
         return host === undefined ? [] : [{ value: host, label: hostLabel(index, host) }];
       },
     },
-    { by: "home", label: "Home", order: HOME, of: (e) => (e.kind === "trashed" || e.kind === "location" || e.kind === "draft" || isAway(e) || !appsOf(index) ? [] : say(onHome(e.kind === "folder" ? e.folder : e.kind === "app" ? e.app : e.file) ? HOME[0] : HOME[1])) },
+    { by: "home", label: "Home", order: HOME, of: (e) => (e.kind === "trashed" || e.kind === "location" || e.kind === "draft" || (e.kind === "app" && e.app.away && !e.app.elsewhere) || !appsOf(index) ? [] : say(onHome(e.kind === "folder" ? e.folder : e.kind === "app" ? e.app : e.file) ? HOME[0] : HOME[1])) },
     { by: "start", label: "Start page", order: START, of: (e) => (e.kind === "app" && startsOn(e.app) !== undefined ? say(START[startsOn(e.app) ? 0 : 1]) : []) },
     { by: "tools", label: "Tools", order: TOOLS, of: (e) => (e.kind === "app" && typeof toolCount(e.app) === "number" ? say(TOOLS[toolCount(e.app) ? 0 : 1]) : []) },
     // The folders listed are the person's own.
