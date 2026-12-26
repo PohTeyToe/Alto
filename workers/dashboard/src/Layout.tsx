@@ -362,8 +362,8 @@ export function Layout() {
            its face alone, and what is in the rows is 36px. */}
         {!NATIVE_BAR && (
           <header className="header absolute top-0 left-0 right-0 z-10 h-[var(--header-h)] min-w-0 flex flex-col bg-[color-mix(in_srgb,var(--bg)_62%,transparent)] [-webkit-backdrop-filter:blur(28px)_saturate(1.8)] [backdrop-filter:blur(28px)_saturate(1.8)] [box-shadow:inset_0_-1px_color-mix(in_srgb,var(--fg)_8%,transparent)] [--bar-surface:transparent] [--bar-shadow:none] pt-[var(--safe-top)]">
-            {/* A line under the top row too, so the two read as two. */}
-            <div className={`flex-1 min-h-0 min-w-0 flex items-center gap-1 pr-[max(8px,var(--safe-right))] pl-[max(8px,var(--safe-left))] [box-shadow:inset_0_-1px_var(--border)] ${titleBar ? windowBar : ""}`}>
+            {/* A line under the top row too, so the two read as two. It is over the tabs' row: Help's actions come down from the account (HeaderMenus) across it. */}
+            <div className={`relative z-1 flex-1 min-h-0 min-w-0 flex items-center gap-1 pr-[max(8px,var(--safe-right))] pl-[max(8px,var(--safe-left))] [box-shadow:inset_0_-1px_var(--border)] ${titleBar ? windowBar : ""}`}>
               {/* As much room before the bar as after it, so it is in the window's middle, until the end needs more; the bar keeps 160px, and past that the pinned agents' names give way. */}
               {!sidebar.phone && <div className="flex-1 basis-0" />}
               <div className={`${sidebar.phone ? "flex-1" : "flex-[0_1_480px]"} min-w-0`}>
