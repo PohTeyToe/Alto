@@ -98,6 +98,9 @@ function pack(app, stdout) {
   }
 }
 
+/** An error after which nothing went out, for sure (app-releases.mjs). */
+const refused = (message) => Object.assign(new Error(message), { refused: true });
+
 /**
  * Releases the build in `app`'s dist/ as `did`: packs it (the same .wbn changedSinceNewest compares), has Mint sign it,
  * writes the signed bundle to `file` and uploads it with Mint's proof. Live once this returns { file, hash }. `who`
@@ -113,13 +116,13 @@ export async function release(did, app, file, { who, automatic = false }) {
   try {
     signed = await signWithMint(bytes);
   } catch (e) {
-    if (e instanceof SignedOut) throw new Error(`${who}: not signed in to Alto for Mint. Run: node ${join(import.meta.dirname, "../apps/mint/cli/mint.ts")} login`);
+    if (e instanceof SignedOut) throw refused(`${who}: not signed in to Alto for Mint. Run: node ${join(import.meta.dirname, "../apps/mint/cli/mint.ts")} login`);
     if (e instanceof MintRefused && e.code === "not-held") {
-      throw new Error(`${who}: ${automatic ? "skipped: " : ""}${e.message} Give Mint its key (node apps/mint/cli/mint.ts key add ${did} --key <file.pem>), or list a key Mint makes in its DID document.`);
+      throw refused(`${who}: ${automatic ? "skipped: " : ""}${e.message} Give Mint its key (node apps/mint/cli/mint.ts key add ${did} --key <file.pem>), or list a key Mint makes in its DID document.`);
     }
-    throw new Error(`${who}: Mint didn't sign it: ${e instanceof Error ? e.message : String(e)}`);
+    throw refused(`${who}: Mint didn't sign it: ${e instanceof Error ? e.message : String(e)}`);
   }
-  if (signed.did !== did) throw new Error(`${who}: Mint signed it as ${signed.did}, not ${did}.`);
+  if (signed.did !== did) throw refused(`${who}: Mint signed it as ${signed.did}, not ${did}.`);
   writeFileSync(file, signed.bundle);
   await upload(did, file, { proof: signed.proof });
   return { file, hash: signed.hash };
@@ -142,7 +145,7 @@ async function upload(did, file, { proof }) {
   const url = `${CLOUD}/store/${encodeURIComponent(did)}`;
   const answer = async (res) => {
     const body = await res.json().catch(() => ({}));
-    if (!res.ok) throw Object.assign(new Error(`The App Store refused ${file}: ${body.message ?? body.error ?? res.status}`), { code: body.error });
+    if (!res.ok) throw Object.assign(new Error(`The App Store refused ${file}: ${body.message ?? body.error ?? res.status}`), { code: body.error, refused: res.status < 500 && !!body.error });
     return body;
   };
   const { size } = statSync(file);

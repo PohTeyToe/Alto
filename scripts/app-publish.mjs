@@ -20,6 +20,10 @@
 //                                   build (its version and build number) and asks the cloud whether it holds a build
 //                                   with the packed .wbn's hash, so a commit that changes nothing in the app releases nothing.
 //                                   An app the cloud has no build of isn't released (its first release is --first).
+//   pnpm app publish <app> --back   goes out though the Store's newest build is from a commit this one doesn't have: a way
+//                                   back on purpose. The release job's next run puts main's code out again, so a lasting way
+//                                   back is a revert on main. Without --back such a release is refused, by hand and by the job alike
+//                                   (scripts/app-releases.mjs, which keeps each build's commit in this repository)
 //   pnpm app publish <app> --check  only says whether it differs (exit 0 either way), releasing nothing
 //
 // An app with a command-line tool names it in its manifest (`alto.cli`: ["<command>"]): its apps/<app>/cli/vite.config.ts builds it to cli/dist/<command>.mjs, one file that runs on Node, which
@@ -33,6 +37,7 @@ import { copyFileSync, existsSync, mkdtempSync, readdirSync, readFileSync, rmSyn
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { changedSinceNewest, namedTooEarly, newestBuild, release, releasedBuild } from "./app-store.mjs";
+import { NotReleased, releaseFrom } from "./app-releases.mjs";
 import { checkAppLoad } from "./check-app-load.mjs";
 
 const repo = resolve(import.meta.dirname, "..");
@@ -100,17 +105,25 @@ if (args.includes("--if-changed") || args.includes("--check")) {
 }
 
 // As another DID: above the newest of both, so a device that moves never steps back.
-const build = (asDid ? Math.max((await newestBuild(did))?.build ?? 0, (await releasedBuild(manifest.alto?.did)).build) : (await releasedBuild(did, args.includes("--first"))).build) + 1;
-const version = `0.0.${build}`;
+const newest = async () => (asDid ? Math.max((await newestBuild(did))?.build ?? 0, (await releasedBuild(manifest.alto?.did)).build) : (await releasedBuild(did, args.includes("--first"))).build);
 const out = mkdtempSync(join(tmpdir(), `app-publish-${name}-`));
+let version;
 try {
-  buildAs(version, build);
-  const problems = await checkAppLoad(join(app, "dist"));
-  if (problems.length) throw new Error(`app publish ${name}: its page failed in the shell's frame (scripts/check-app-load.mjs), so nothing was released: ${problems.join("; ")}.`);
-  await release(did, app, join(out, `${name}.wbn`), { who: `app publish ${name}`, automatic: args.includes("--if-changed") });
+  await releaseFrom({ repo, app: name, newest, back: args.includes("--back") }, async (build) => {
+    version = `0.0.${build}`;
+    buildAs(version, build);
+    const problems = await checkAppLoad(join(app, "dist"));
+    if (problems.length) throw new Error(`app publish ${name}: its page failed in the shell's frame (scripts/check-app-load.mjs), so nothing was released: ${problems.join("; ")}.`);
+    return () => release(did, app, join(out, `${name}.wbn`), { who: `app publish ${name}`, automatic: args.includes("--if-changed") });
+  });
+} catch (e) {
+  if (!(e instanceof NotReleased)) throw e;
+  console.error(`${title}: skipped: ${e.message}`);
+  process.exitCode = e.later && args.includes("--if-changed") ? 0 : 1;
 } finally {
   rmSync(out, { recursive: true, force: true });
 }
+if (process.exitCode !== undefined) process.exit();
 console.log(`\n${title} ${version} is live in the App Store as ${did}, signed by Mint.${asDid || !did.startsWith("did:web:appos.assistant-ui.workers.dev:") ? "" : `\nInstall: https://alto-os.com/?install=/apps/${name}/${name}.wbn`}`);
 // An app made on alto-os.com (pnpm app:new) serves its CLI there; the others, the old host's DIDs, on their host.
 const cliHost = did.startsWith("did:web:alto-os.com:") ? "alto-os.com" : "appos.assistant-ui.workers.dev";
