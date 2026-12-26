@@ -19,7 +19,8 @@ export function rowsBeside(catalog: readonly CatalogApp[], unpublished: readonly
     ...catalog.filter((c) => !listed.has(c.id)).map(row),
     // One with no build uploaded, and no copy here, has nothing to add.
     ...unpublished.map((c) => ({ ...row(c), soon: !c.latest && !copyOf(here, c.id) })),
-  ];
+    // Not the app that is this list.
+  ].filter((app) => !isExploreApp(app.did));
 }
 
 /** Each app's tools as they were read, by its DID, so its details open again without another read. */
@@ -41,8 +42,7 @@ const lists = () => Promise.all([loadCatalog().catch(() => []), loadUnpublished(
 export async function rowsFor(asker: InstalledApp): Promise<App[]> {
   await mustBeExplore(asker);
   const [catalog, unpublished] = await lists();
-  // Not itself.
-  return rowsBeside(catalog, unpublished, await listApps()).filter((app) => !isExploreApp(app.did));
+  return rowsBeside(catalog, unpublished, await listApps());
 }
 
 /** alto:store-tools: null for an app that lists none, or that isn't in the person's lists. */

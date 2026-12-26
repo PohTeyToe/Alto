@@ -1,10 +1,10 @@
 // The explore page's directory, after the design system's Explore and Catalog: a title, then every app the store lists
 // (./store-apps.ts) by name, as catalog rows under their categories. A press on one opens its details in a
 // sheet (AppDetails.tsx). Search is in the bar above (Explore.tsx).
-import type { ReactNode } from "react";
+import type { MouseEvent, ReactNode } from "react";
 import type { App } from "./AppDetails";
 import { AppIcon } from "./AppIcon";
-import { IconButton, ListRow } from "./ds";
+import { IconButton, ListRow, Tooltip } from "./ds";
 import type { Strings } from "./strings";
 import { STORE_NAME } from "../src/name";
 
@@ -14,14 +14,15 @@ type Shows = { t: Strings; open: (app: App) => void; onDetails: (app: App) => vo
 /**
  * `apps`: what is listed. `end`: a button at the end of the title's row (the shell's page has its search there).
  * `catalog`: where the list itself is, as data, linked under the apps, for whoever may read it.
+ * `docs`: goes to Alto's own docs, a row under Help, where the page can.
  */
-export function Apps({ apps, end, catalog, ...shows }: Shows & { apps: App[]; end?: ReactNode; catalog?: string }) {
+export function Apps({ apps, end, catalog, docs, ...shows }: Shows & { apps: App[]; end?: ReactNode; catalog?: string; docs?: DocsLink }) {
   const { t } = shows;
   const sorted = [...apps].sort((a, b) => a.name.localeCompare(b.name));
   const shelves = [
     ...Object.entries(t.categories).map(([key, label]) => ({ key, label, apps: sorted.filter((app) => app.category === key) })),
     { key: "other", label: t.catOther, apps: sorted.filter((app) => !Object.hasOwn(t.categories, app.category)) },
-  ].filter((shelf) => shelf.apps.length > 0);
+  ].filter((shelf) => shelf.apps.length > 0 || (docs && shelf.key === "help"));
   return (
     <div className="ex-explore" data-deploy-check="explore">
       <header className="ex-explore-head">
@@ -33,7 +34,7 @@ export function Apps({ apps, end, catalog, ...shows }: Shows & { apps: App[]; en
       </header>
         <div className="ex-explore-shelves">
           {shelves.map(({ key, ...shelf }) => (
-            <Rows key={key} id={`ex-apps-${key}`} {...shelf} {...shows} />
+            <Rows key={key} id={`ex-apps-${key}`} {...shelf} {...shows} docs={key === "help" ? docs : undefined} />
           ))}
           {/* The list itself, as the file Alto reads it from. */}
           {catalog && (
@@ -48,12 +49,21 @@ export function Apps({ apps, end, catalog, ...shows }: Shows & { apps: App[]; en
   );
 }
 
+/** Where Docs goes, and its press. */
+type DocsLink = { href: string; onClick: (e: MouseEvent) => void };
+
 /** Apps under a heading. */
-function Rows({ id, label, apps, ...shows }: Shows & { id: string; label: string; apps: App[] }) {
+function Rows({ id, label, apps, docs, ...shows }: Shows & { id: string; label: string; apps: App[]; docs?: DocsLink }) {
   return (
     <section className="ex-explore-section" aria-labelledby={id}>
       <h2 id={id}>{label}</h2>
       <ul className="ex-rows">
+        {docs && (
+          <li className="ex-row">
+            <a className="ex-row-open" aria-label={shows.t.docs} {...docs} />
+            <ListRow title={shows.t.docs} description={shows.t.docsText} media={<AppIcon name={shows.t.docs} icon="/apps/docs/icon.svg" size={36} />} />
+          </li>
+        )}
         {apps.map((app) => (
           <Row key={app.did} app={app} {...shows} />
         ))}
@@ -71,8 +81,19 @@ function Row({ app, t, open, onDetails, beside, added, adding }: Shows & { app: 
   );
   return (
     <li className="ex-row">
-      <button type="button" className="ex-row-open" aria-label={app.name} {...(beside ? { "aria-expanded": beside.open === app.did } : { "aria-haspopup": "dialog" as const })} onClick={() => onDetails(app)} />
-      <ListRow title={app.name} description={app.description} media={<AppIcon name={app.name} {...(app.icon && { icon: app.icon })} size={36} />} action={app.team ? <span className="ex-row-end"><span className="ex-app-soon">Team</span>{button}</span> : button} />
+      <button type="button" className="ex-row-open" aria-label={app.team ? `${app.name}, Dev` : app.name} {...(beside ? { "aria-expanded": beside.open === app.did } : { "aria-haspopup": "dialog" as const })} onClick={() => onDetails(app)} />
+      <ListRow title={app.team ? <Dev name={app.name} onPress={() => onDetails(app)} /> : app.name} description={app.description} media={<AppIcon name={app.name} {...(app.icon && { icon: app.icon })} size={36} />} action={button} />
     </li>
   );
 }
+
+/** The name of an app that isn't in everyone's list, with a dot: what it is shows as the pointer is on it. */
+const Dev = ({ name, onPress }: { name: string; onPress: () => void }) => (
+  <span className="ex-dev">
+    <span>{name}</span>
+    {/* Over the row's own button, so it does as that does. */}
+    <i onClick={onPress}>
+      <Tooltip>Dev</Tooltip>
+    </i>
+  </span>
+);

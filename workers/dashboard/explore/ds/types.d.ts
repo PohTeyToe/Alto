@@ -115,7 +115,7 @@ export interface FileCardProps extends React.ButtonHTMLAttributes<HTMLButtonElem
 /** A file in a grid. */
 export declare function FileCard(props: FileCardProps): React.ReactElement;
 
-export interface ListRowProps { title: string; description?: React.ReactNode; icon?: IconName; media?: React.ReactNode; action?: 'add' | 'more' | React.ReactNode; onAction?: () => void; className?: string }
+export interface ListRowProps { title: React.ReactNode; description?: React.ReactNode; icon?: IconName; media?: React.ReactNode; action?: 'add' | 'more' | React.ReactNode; onAction?: () => void; className?: string }
 /** A catalogue entry. */
 export declare function ListRow(props: ListRowProps): React.ReactElement;
 

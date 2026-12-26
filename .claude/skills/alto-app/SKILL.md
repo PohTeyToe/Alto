@@ -43,6 +43,9 @@ on a page drawn with the kit. Read the four files below before you change them, 
 | `manifest.json` | name, description, the Alto APIs it uses (`alto.apis`), and `alto.mcpListing` |
 | `public/icon.svg` | the icon. The copy has Baseline's notes: draw this app's own, by the drawing rules of the `app-icon` skill in `workers/dashboard/src/lib/dev-skills.ts` (its file names and tools are for dev apps), and look at it |
 
+Put it under the category Explore lists it in for the team, by what it is for: `UNPUBLISHED_CATEGORIES` in
+`workers/dashboard/explore/categories.ts`. One left out lands under Other.
+
 ## 3. Build it right
 
 **Data**

@@ -292,11 +292,45 @@ main {
 .ex-row .hs-iconbtn {
   pointer-events: auto;
 }
-/* A team app's row: its mark, then its button. */
-.ex-row-end {
+/* An app that isn't in everyone's list: a dot after its name, that says so under the pointer. */
+.ex-row .hs-row-title:has(.ex-dev) {
+  overflow: visible;
+}
+.ex-dev {
   display: flex;
   align-items: center;
-  gap: var(--space-8);
+  gap: 2px;
+}
+.ex-dev > span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+/* Its box is larger than it looks, to point at. */
+.ex-dev > i {
+  position: relative;
+  flex: none;
+  width: 16px;
+  height: 16px;
+  background: radial-gradient(circle, #f0a800 3px, transparent 3.5px);
+  cursor: pointer;
+  pointer-events: auto;
+}
+.ex-dev .hs-tooltip {
+  position: absolute;
+  z-index: 1;
+  bottom: calc(100% + 4px);
+  left: 50%;
+  translate: -50%;
+  font-style: normal;
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+  transition: opacity 120ms;
+}
+.ex-dev > i:hover .hs-tooltip {
+  opacity: 1;
+  visibility: visible;
 }
 /* Focus is the hover look, as everywhere in the design system. */
 .ex-row-open:is(:hover, :focus-visible, [aria-expanded="true"]) + .hs-row .hs-row-title {

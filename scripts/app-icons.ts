@@ -6,6 +6,7 @@
 import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import type { Plugin } from "vite";
+import { CATEGORIES, UNPUBLISHED_CATEGORIES } from "../workers/dashboard/explore/categories.ts";
 import { STORE_ONLY_DIRS } from "../workers/dashboard/store.ts";
 import { UNLISTED } from "../workers/dashboard/unlisted-apps.ts";
 import { FOR_EVERYONE } from "../workers/dashboard/src/lib/public-apps.ts";
@@ -20,14 +21,15 @@ const PUBLIC_LISTED = new Set(["draw"]);
 /**
  * Throws when public/apps/catalog.json disagrees with what it lists: an app in apps/ under another DID or feed than its
  * manifest's, an app this dashboard is the DID host of (on either host) without its DID document beside the catalog or at another feed,
- * a listed app hosted elsewhere that isn't store-only (workers/dashboard/store.ts STORE_ONLY_DIRS), or a store-only folder the catalog doesn't list.
+ * an app under a category Explore doesn't have, a listed app hosted elsewhere that isn't store-only (workers/dashboard/store.ts STORE_ONLY_DIRS), or a store-only folder the catalog doesn't list.
  */
 export function checkCatalog(publicDir: string) {
-  const catalog = JSON.parse(readFileSync(join(publicDir, "apps/catalog.json"), "utf8")) as { apps: { id: string; name: string; feed: string; bundle: string }[] };
+  const catalog = JSON.parse(readFileSync(join(publicDir, "apps/catalog.json"), "utf8")) as { apps: { id: string; name: string; category: string; feed: string; bundle: string }[] };
   const wrong: string[] = [];
   const elsewhere = new Set<string>();
   const dirs = new Set<string>();
   for (const app of catalog.apps) {
+    if (!Object.hasOwn(CATEGORIES, app.category)) wrong.push(`${app.name}'s category, ${app.category}, isn't one of CATEGORIES (workers/dashboard/explore/categories.ts).`);
     if (/^[a-z]+:/i.test(app.feed)) continue;
     const dir = app.feed.split("/")[0]!;
     dirs.add(dir);
@@ -82,7 +84,7 @@ function unpublished(publicDir: string) {
     const onNew = fields?.did === newDid(dir);
     if (!fields?.did || (!onNew && fields.did !== OWN_DID + dir) || listed.has(fields.did)) return [];
     const [publisher, feed] = onNew ? [NEW_HOST, newFeedPath(dir).slice("/apps/".length)] : ["appos.assistant-ui.workers.dev", `${dir}/updates.json`];
-    return [{ id: fields.did, dir, name, description, icon: `${dir}/icon.svg`, publisher, feed, bundle: `${dir}/${dir}.wbn` }];
+    return [{ id: fields.did, dir, name, category: UNPUBLISHED_CATEGORIES[dir], description, icon: `${dir}/icon.svg`, publisher, feed, bundle: `${dir}/${dir}.wbn` }];
   });
 }
 const UNPUBLISHED = "/apps/unpublished.json";
