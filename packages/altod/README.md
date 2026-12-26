@@ -56,13 +56,15 @@ Anything else is refused at `start`, before altod serves.
   the signed copy earlier hosts kept.
   altod checks the 64-digit build hash, signatures and file contents offline using the saved build and keys.
   It restores `<hash>.wbn` from a verified `<hash>.swbn` and leaves the older copy in place. If neither copy passes,
-  the download returns 404. altod removes a damaged or oversized `<hash>.wbn`. If permissions block the read,
-  altod keeps the file until it has a verified replacement. Restore read access, or make `builds/` writable
-  by altod and resend the same signed build.
+  the download returns 404. altod removes neither copy: a `<hash>.wbn` it can't use stays until a verified one
+  replaces it.
   Any other read error fails the request and leaves the file alone.
   For an app without an update feed, `GET /files` lists the bundle URL as the app's `src`.
-  A run uses the LiveWorker module (`<hash>.js`) directly when its hash matches the one saved at deploy
-  and `<hash>.wbn` is present. Otherwise, it tries the same recovery as a download.
+  A run uses the LiveWorker module (`<hash>.js`) directly when its hash matches the one saved at deploy.
+  Otherwise, it tries the same recovery as a download. When a shell that runs the same build makes the call, altod also
+  checks that a download would find the bundle. If not, the call returns `bundle-unknown` (409), the shell sends the build
+  again, and altod replaces the file. When `builds/` isn't writable, or a read fails in a way that can pass, a good
+  module keeps running instead.
   With write access to `builds/`, altod restores a missing, damaged or unreadable module from the verified
   bundle on the next run, download or resend. If neither signed copy passes, the run returns `bundle-unknown`
   (409) and the shell sends the build again.
@@ -73,7 +75,7 @@ Anything else is refused at `start`, before altod serves.
   On a resend, altod leaves an intact `<hash>.wbn` in place for active downloads and replaces a damaged one
   before restoring the module.
   altod reuses the checks while both files are unchanged. It waits 10 minutes before checking a failed
-  `<hash>.swbn` again unless that file changes. Any change that can leave a damaged file must also repair the
+  copy again unless that file changes. Any change that can leave a damaged file must also repair the
   hosts already in that state.
   A file whose own build lost its files moves to the build the shell
   runs, unless the file has run and that build is older than its own: then it answers `build-gone` (409) until a shell

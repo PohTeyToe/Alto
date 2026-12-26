@@ -14,7 +14,7 @@ import { DatabaseSync } from "node:sqlite";
 import { pinned, type Pinboard } from "@assistant-ui/pinboard";
 import { SandboxError, createSandbox, type Sandbox } from "@assistant-ui/pinboard/sandbox";
 import { Hono } from "hono";
-import { codePath, keptBuild } from "./bundles.ts";
+import { codePath, runnableBuild } from "./bundles.ts";
 import { altodCommand } from "./commands.ts";
 import { HOP, boxOutbound, type Lookup } from "./egress.ts";
 import { BOX_PLATFORM, Blobs, FILE_STORAGE_BYTES, NoMethodError, Schedules, boxModules, boxPlatform, boxedLiveWorker, fileBlobObjects, releaseLess, releaseOf, type BoxPlatform, type BoxedLiveWorker, type Deployed, type ScheduleRuntime } from "./kit.ts";
@@ -549,7 +549,7 @@ function openFile(o: FilesOptions) {
 
     const start = async (row: FileRow): Promise<Live> => {
       const from = finishUpgrade(row);
-      const build = await keptBuild(o, row.build);
+      const build = await runnableBuild(o, row.build);
       if (!build) throw new FileError("bundle-unknown", "This file's build isn't on this host any more.", 409);
       const { record } = build;
       const previous = row.ran && row.ran !== row.build ? o.store.build(row.ran) : undefined;
@@ -557,7 +557,7 @@ function openFile(o: FilesOptions) {
       // was put back from a later copy.
       if (from && from.build !== row.build && releaseLess(releaseOf(record), { version: from.version, build: from.number })) {
         if (previous) o.store.setBuild(id, previous.hash);
-        if (await keptBuild(o, from.build)) return start(file());
+        if (await runnableBuild(o, from.build)) return start(file());
         throw new FileError("build-gone", "This file's data is from a newer build of the app than this host has. Open it from an Alto that runs that build; it sends the build.", 409);
       }
       const code = await readFile(codePath(o.dataDir, row.build), "utf8");

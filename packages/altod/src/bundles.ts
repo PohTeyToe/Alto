@@ -2,8 +2,8 @@
 // verifyDeploy: signatures, the DID's keys, the actor module), with its LiveWorker module kept beside it.
 // altod runs only code a kept build carries.
 import { createHash, randomBytes } from "node:crypto";
-import { lstatSync, openAsBlob, statSync, type Stats } from "node:fs";
-import { link, mkdir, readFile, rename, rm, writeFile } from "node:fs/promises";
+import { constants, lstatSync, openAsBlob, statSync, type Stats } from "node:fs";
+import { access, link, mkdir, readFile, rename, rm, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { checkedGet, systemLookup, type Lookup } from "./egress.ts";
 import {
@@ -30,13 +30,28 @@ function storedBuild(store: Store, hash: string) {
   return BUNDLE_HASH.test(hash) ? store.build(hash) : undefined;
 }
 
-/** Try local recovery before asking the shell to resend a kept build. */
-export async function keptBuild(o: BundleStore, hash: string): Promise<BuildRow | undefined> {
+/** A build whose module can run here, restored from a signed copy if need be. A good module runs without one. */
+export async function runnableBuild(o: BundleStore, hash: string): Promise<BuildRow | undefined> {
   const build = storedBuild(o.store, hash);
   if (!build) return;
-  const hasModule = await moduleMatches(codePath(o.dataDir, hash), build.record);
-  if (hasModule && onDisk(bundlePath(o.dataDir, hash))) return build;
+  if (await moduleMatches(codePath(o.dataDir, hash), build.record)) return build;
   if (await recoverBundle(o.dataDir, build)) return build;
+}
+
+/**
+ * The same for a shell, which can send the build again: undefined also when the module is good but a download would
+ * find no signed bundle (recoverBundle, as bundleForDownload asks it) and a resend could put one there.
+ */
+export async function keptBuild(o: BundleStore, hash: string): Promise<BuildRow | undefined> {
+  const build = await runnableBuild(o, hash);
+  if (!build) return;
+  try {
+    if (await recoverBundle(o.dataDir, build, "bundle")) return build;
+    await access(join(o.dataDir, "builds"), constants.W_OK | constants.X_OK);
+  } catch {
+    // It can't be written now, or a read failed in a way that can pass: neither keeps a good module from running.
+    return build;
+  }
 }
 
 /** Check a kept .wbn once per file before handing it out. */
@@ -69,8 +84,9 @@ export async function buildName(o: BundleStore, hash: string): Promise<string | 
 }
 
 // Recovery checks and restores a build's files once, never per request: callers at once share one, keyed by the
-// bundle's path. A .wbn that passed isn't read again unless it changes or the module needs repair. A .swbn that
-// failed isn't read again until it changes or RETRY_FAILED_MS passes.
+// bundle's path. A .wbn that passed isn't read again unless it changes or the module needs repair. A copy that
+// failed isn't read again until it changes or RETRY_FAILED_MS passes. No copy is ever removed, only replaced by one that
+// passed.
 type Recovery = boolean | { moduleError: NodeJS.ErrnoException };
 const recoveries = new Map<string, Promise<Recovery>>();
 const verified = new Map<string, string>();
@@ -128,7 +144,7 @@ function ifDenied(e: NodeJS.ErrnoException): "denied" {
 
 /**
  * Earlier hosts kept signed bundles as .swbn. If the .wbn is missing, damaged or unreadable, try that copy
- * on the same request. Leave it in place even if it fails verification.
+ * on the same request.
  */
 async function restoreFiles(dataDir: string, { hash, record, did }: BuildRow): Promise<Recovery> {
   if (record.bundleHash !== hash || record.did !== did || record.identity?.id !== did) return false;
@@ -150,36 +166,33 @@ async function restoreFiles(dataDir: string, { hash, record, did }: BuildRow): P
     }
   }
 
-  let deniedStamp: string | undefined;
+  /** The .wbn that can't be handed out: damaged, or altod may not read it. */
+  let unusable: string | undefined;
   for (const source of [bundle, join(dataDir, "builds", `${hash}.swbn`)]) {
     const file = lstatSync(source, { throwIfNoEntry: false });
     if (!file) continue;
     if (!file.isFile()) return false;
     const current = source === bundle;
     const stamp = stampOf(source, file);
-    if (!current) {
-      const failed = failures.get(bundle);
-      if (failed?.stamp === stamp && failed.until > Date.now()) return false;
-    } else if (verified.get(bundle) === stamp) {
+    if (current && verified.get(bundle) === stamp) {
       const result = await restoreModule();
       if (result) return result;
     }
+    if (current) unusable = stamp;
+    const failed = failures.get(source);
+    if (failed?.stamp === stamp && failed.until > Date.now()) continue;
 
     const bytes = file.size <= MAX_BUNDLE_BYTES ? await readFile(source).catch(ifDenied) : undefined;
-    if (bytes === "denied") {
-      if (current) deniedStamp = stamp;
+    if (!bytes || bytes === "denied") continue;
+    if (!(await verifies(bytes, hash, record))) {
+      failures.set(source, { stamp, until: Date.now() + RETRY_FAILED_MS });
       continue;
     }
-    if (!bytes || !(await verifies(bytes, hash, record))) {
-      if (current) await removeIfSame(bundle, stamp);
-      else if (bytes) failures.set(bundle, { stamp, until: Date.now() + RETRY_FAILED_MS });
-      continue;
-    }
-    failures.delete(bundle);
+    failures.delete(source);
     const result = await restoreModule(bytes);
     if (!result) return false;
     if (current) verified.set(bundle, stamp);
-    else if (!(await publishBundle(bundle, bytes, record, deniedStamp))) return false;
+    else if (!(await publishBundle(bundle, bytes, record, unusable))) return false;
     return result;
   }
   return false;
@@ -190,7 +203,7 @@ async function publishBundle(
   bundle: string,
   bytes: Uint8Array,
   record: BuildRow["record"],
-  deniedStamp: string | undefined,
+  unusable: string | undefined,
 ): Promise<boolean> {
   const tmp = `${bundle}.${randomBytes(8).toString("hex")}.tmp`;
   try {
@@ -198,10 +211,10 @@ async function publishBundle(
     await link(tmp, bundle);
   } catch (e) {
     if ((e as NodeJS.ErrnoException).code !== "EEXIST") throw e;
-    // Replace only the unreadable file we saw. If another request won the race, check its file instead.
+    // Replace only the unusable file we saw. If another request won the race, check its file instead.
     const file = lstatSync(bundle, { throwIfNoEntry: false });
     if (!file?.isFile() || file.size > MAX_BUNDLE_BYTES) return false;
-    if (stampOf(bundle, file) === deniedStamp) await rename(tmp, bundle);
+    if (stampOf(bundle, file) === unusable) await rename(tmp, bundle);
     else return verifies(await readFile(bundle), record.bundleHash, record);
   } finally {
     await rm(tmp, { force: true });
@@ -226,12 +239,6 @@ function moduleOf(bytes: Uint8Array, record: BuildRow["record"]): Uint8Array | u
   } catch {
     return;
   }
-}
-
-/** Removes the file at `path` unless it changed since `stamp` (a resend may have just written a good one). */
-async function removeIfSame(path: string, stamp: string) {
-  const file = lstatSync(path, { throwIfNoEntry: false });
-  if (file && stampOf(path, file) === stamp) await rm(path, { force: true });
 }
 
 export async function keepBundle(

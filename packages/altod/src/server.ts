@@ -7,7 +7,7 @@ import { createWorker } from "@assistant-ui/pinboard";
 import { SandboxError } from "@assistant-ui/pinboard/sandbox";
 import { Hono } from "hono";
 import { createAgents, signInEnded, type AgentCaller } from "./agents.ts";
-import { buildName, bundleForDownload, keepBundle, keptBuild } from "./bundles.ts";
+import { buildName, bundleForDownload, keepBundle, keptBuild, runnableBuild } from "./bundles.ts";
 import { altodCommand } from "./commands.ts";
 import { createAppTokens } from "./dbat.ts";
 import { b64url, replayStore } from "./dpop.ts";
@@ -306,7 +306,7 @@ async function startAltod(options: AltodOptions, startup: AsyncDisposableStack) 
     const running = store.build(file.build);
     // The owner's own newer client is the owner's approval, as in the cloud; an older one is served by the newer build.
     const newer = running && releaseLess(releaseOf(running.record), releaseOf(build.record));
-    if (!newer && running && (await keptBuild({ store, dataDir }, file.build))) return undefined;
+    if (!newer && running && (await runnableBuild({ store, dataDir }, file.build))) return undefined;
     // Recovery can take long enough for another call to switch builds or delete the file.
     const current = store.file(file.id);
     if (!current) return fail(404, "no-actor", "There's no such live file here.");
@@ -542,7 +542,7 @@ async function startAltod(options: AltodOptions, startup: AsyncDisposableStack) 
     if ((path !== "agent" && path !== "mcp") || !store.build(file.build)?.record.mcp) return fail(404, "no-mcp", "This app serves no MCP here (alto.mcp, at /mcp).");
     if (path === "agent") return request.method === "GET" ? json({ surface: "mcp" }) : fail(405, "method", "GET.");
     if (isUpgrade(request)) return noSockets();
-    if (!(await keptBuild({ store, dataDir }, file.build))) return fail(409, "build-gone", "The files of this file's build are gone from this host. Open the file in Alto, which sends the build again.");
+    if (!(await runnableBuild({ store, dataDir }, file.build))) return fail(409, "build-gone", "The files of this file's build are gone from this host. Open the file in Alto, which sends the build again.");
     const answered = await toApp(request, file.id, rest, RPC_BYTES, agent);
     if (!agent.live()) {
       await answered.body?.cancel();
