@@ -8,14 +8,18 @@
 //           remove { name }                 owner, editor; one already gone answers as removed
 import { resource } from "@assistant-ui/tap";
 import { canWrite, statewireFile, type Sql as FileSql } from "@alto-os/sdk/statewire";
+import { Once } from "alto-ui/once-host";
 import { StatewireReject, useStatewireCommands, useStatewireState } from "statewire/host";
 import { tool, useMcpServer } from "statewire/mcp";
 import { draftOf, EXAMPLE, MAX, nameFor, sizeOf, type Component, type Draft } from "./item";
 
 export type State = { components: Component[] };
 export type Commands = {
-  /** `id`: the page's, so the same press sent twice adds one. */
-  add(id: string, draft: Draft): { name: string };
+  /**
+   * `id`: the page's, so a press sent again adds one component, and `n` which press of it this is (alto-ui/once). Sent
+   * again with something else in it, the component is as it was sent last, until somebody saves or removes it.
+   */
+  add(id: string, draft: Draft, n?: number): { name: string; version: number };
   save(id: string, version: number, draft: Draft): { version: number };
   remove(id: string): { removed: string };
 };
@@ -25,10 +29,12 @@ type Sql = (query: string, ...bindings: unknown[]) => Record<string, unknown>[];
 /** The file's components, in its SQLite. */
 export class Store {
   readonly #sql: Sql;
+  readonly once: Once;
 
   constructor(sql: Sql) {
     this.#sql = sql;
     sql(`CREATE TABLE IF NOT EXISTS components (seq INTEGER PRIMARY KEY AUTOINCREMENT, id TEXT NOT NULL UNIQUE, name TEXT NOT NULL UNIQUE, title TEXT NOT NULL, about TEXT NOT NULL, files TEXT NOT NULL, version INTEGER NOT NULL)`);
+    this.once = new Once(sql);
   }
 
   all(): Component[] {
@@ -44,7 +50,7 @@ export class Store {
   }
 
   save(c: Component) {
-    this.#sql(`UPDATE components SET title = ?, about = ?, files = ?, version = ? WHERE id = ?`, c.title, c.about, JSON.stringify(c.files), c.version, c.id);
+    this.#sql(`UPDATE components SET name = ?, title = ?, about = ?, files = ?, version = ? WHERE id = ?`, c.name, c.title, c.about, JSON.stringify(c.files), c.version, c.id);
   }
 
   remove(id: string) {
@@ -78,18 +84,31 @@ const RegistryHost = resource((store: Store) => {
   };
 
   const commands = useStatewireCommands({
-    add(id: string, draft: Draft) {
+    add(id: string, draft: Draft, n?: number) {
       if (!canWrite(this)) throw refuse("Only the registry's owner and editors add components.", "forbidden");
       if (typeof id !== "string" || !/^[\w-]{1,64}$/.test(id)) throw refuse("A component's id is 1 to 64 letters, digits, - or _.", "bad-component");
-      const was = state.components.find((c) => c.id === id);
-      if (was) return { name: was.name };
       const made = checked(draft);
-      if (state.components.length >= MAX.components) throw refuse(`A registry holds at most ${MAX.components} components.`, "full");
-      room(made.files);
-      const component = { ...made, id, name: nameFor(made.title, state.components.map((c) => c.name)), version: 1 };
-      store.add(component);
-      state.components.push(component);
-      return { name: component.name };
+      if (!store.once.newest(id, n)) throw refuse("What was sent later came first.", "overtaken");
+      const component = { ...made, id, name: nameFor(made.title, state.components.filter((c) => c.id !== id).map((c) => c.name)), version: 1 };
+      const first = () => {
+        if (state.components.some((c) => c.id === id)) throw refuse("That id is taken. Send a new one.", "already");
+        if (state.components.length >= MAX.components) throw refuse(`A registry holds at most ${MAX.components} components.`, "full");
+        room(made.files);
+        store.add(component);
+        state.components.push(component);
+        return { name: component.name, version: 1 };
+      };
+      return store.once.do(id, made, first, (added) => {
+        const i = state.components.findIndex((c) => c.id === id);
+        // "already": the page sends the next one with an id of its own, so it is added beside this one.
+        if (state.components[i]?.version !== added.version) throw refuse(`This was added before you changed it, and somebody ${i < 0 ? "removed" : "saved"} it since. Add it again to keep yours as a new one.`, "already");
+        room(made.files, id);
+        // One up, so that whoever has the first one open doesn't save over this.
+        component.version = added.version + 1;
+        store.save(component);
+        state.components[i] = component;
+        return { name: component.name, version: component.version };
+      });
     },
     save(id: string, version: number, draft: Draft) {
       if (!canWrite(this)) throw refuse("Only the registry's owner and editors change components.", "forbidden");
@@ -142,7 +161,7 @@ const RegistryHost = resource((store: Store) => {
       add: tool({
         description: "Adds a component. Answers the name it installs as, made from its title.",
         parameters: { type: "object", properties: FIELDS, required: ["title", "files"] },
-        execute: ({ title, about, files }, { caller }) => commands.as(caller).add(crypto.randomUUID(), { title, about: about ?? "", files: files as Draft["files"] }),
+        execute: async ({ title, about, files }, { caller }) => ({ name: (await commands.as(caller).add(crypto.randomUUID(), { title, about: about ?? "", files: files as Draft["files"] })).name }),
       }),
       save: tool({
         description: "Replaces a component's title, note and all its files. Send the version read gave you: it is refused where somebody saved it since. Answers the new version. Its name stays.",

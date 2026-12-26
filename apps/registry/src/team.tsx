@@ -9,6 +9,7 @@ import { cx, Icon, IconButton, Pop, Segments, Skeleton, SkeletonReveal, Toasts, 
 import { Code } from "alto-ui/kit/code";
 import { useDark } from "alto-ui/kit/theme";
 import { useCanWrite } from "alto-ui/live";
+import { useOnce } from "alto-ui/once";
 import { useEffect, useRef, useState } from "react";
 import { useStatewire } from "statewire";
 import type { Commands, State } from "../backend/src/host";
@@ -64,7 +65,8 @@ function Cell({ component, running, dark, onRun, onEdit, onCopy }: { component: 
 
 export function Team({ worker }: { worker: LiveWorker }) {
   const [transport] = useState(() => cloudTransport<State, Commands>(worker));
-  const { state, commands, connection } = useStatewire<State | undefined, Commands>({ transport });
+  const { state, commands, connection, outbox } = useStatewire<State | undefined, Commands>({ transport });
+  const once = useOnce(outbox);
   const canEdit = useCanWrite(worker);
   const dark = useDark();
   const [query, setQuery] = useState("");
@@ -126,8 +128,9 @@ export function Team({ worker }: { worker: LiveWorker }) {
         <Editor
           key={editing.component?.id ?? "new"}
           component={editing.component}
-          now={editing.component && state.components.find((c) => c.id === editing.component!.id)}
+          components={state.components}
           commands={commands}
+          once={once}
           connection={connection}
           onDraw={(open) => void (assistant.desk = { ...assistant.desk, open })}
           onClose={() => setEditing(undefined)}

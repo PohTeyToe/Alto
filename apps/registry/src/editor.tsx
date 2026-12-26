@@ -6,6 +6,7 @@ import { errorText } from "alto-ui/error-text";
 import { Confirm, Field, Icon, IconButton, TextField, Toasts, type Toast } from "alto-ui/kit";
 import { useDark } from "alto-ui/kit/theme";
 import { mergeLines } from "alto-ui/merge-lines";
+import type { useOnce } from "alto-ui/once";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import type { useStatewire } from "statewire";
 import { SANDBOX } from "../../pages/backend/src/doc";
@@ -51,21 +52,28 @@ function merged(base: Draft, mine: Draft, theirs: Draft): { draft: Draft; clash:
   return { draft: { title, about, files }, clash };
 }
 
-export function Editor({ component, now, commands, connection, onDraw, onClose }: {
+export function Editor({ component: opened, components, commands, once, connection, onDraw, onClose }: {
   /** The one to change, as it was when it was opened; none for a new one. */
   component?: Component;
-  /** That one as the file has it now; none once it was removed. */
-  now?: Component;
+  /** The file's, as they are now. */
+  components: Component[];
   commands: ReturnType<typeof useStatewire<State | undefined, Commands>>["commands"];
+  /** The page's, which outlives this: what it takes back must not go once this is closed. */
+  once: ReturnType<typeof useOnce>;
   connection: ReturnType<typeof useStatewire<State | undefined, Commands>>["connection"];
   /** Told what is written here each time it draws, for the assistant, which writes here too; nothing once it closes. */
   onDraw: (open: Desk["open"]) => void;
   onClose: () => void;
 }) {
   const dark = useDark();
+  const [component, setComponent] = useState(opened);
+  const now = component && components.find((c) => c.id === component.id);
   const [base, setBase] = useState<Draft & { version: number }>(component ?? { ...START, version: 0 });
   const [draft, setDraft] = useState<Draft>(() => plain(base));
-  const [id] = useState(() => component?.id ?? crypto.randomUUID());
+  /** Which new one this is, for `once`. */
+  const [dialog] = useState(() => crypto.randomUUID());
+  const latest = useRef(draft);
+  latest.current = draft;
   const dirty = !same(draft, base);
   useLayoutEffect(() => onDraw({ name: component?.name, draft: component || dirty ? draft : { ...draft, files: [] }, write: (made) => (setProblem(undefined), setDraft(plain(made))) }));
   useLayoutEffect(() => () => onDraw(undefined), []);
@@ -86,21 +94,27 @@ export function Editor({ component, now, commands, connection, onDraw, onClose }
     if (!draft.title.trim()) return setProblem("Give it a name."), setTries((n) => n + 1);
     setSaving(true);
     try {
-      let sent = draft;
+      let shown = draft;
       let version = base.version;
       if (component && now && now.version !== version) {
         const both = merged(base, draft, now);
         setBase({ ...plain(now), version: now.version });
-        setDraft((sent = both.draft));
+        setDraft((shown = both.draft));
         version = now.version;
         if (both.clash) return say({ text: "Somebody else changed the same lines", detail: "Yours are kept here. Look it over, then save again.", problem: true });
       }
       // The code's file is called what the component is, unless the person called it something.
-      if (!component) sent = { ...sent, files: sent.files.map((f) => (f.path === UNNAMED ? { ...f, path: `${nameFor(sent.title, [])}.tsx` } : f)) };
-      const checked = draftOf(sent);
-      if (component) await commands.save(id, version, checked);
-      else await commands.add(id, checked);
-      onClose();
+      const called = (files: SandboxFile[]) => (component ? files : files.map((f) => (f.path === UNNAMED ? { ...f, path: `${nameFor(shown.title, [])}.tsx` } : f)));
+      const checked = draftOf({ ...shown, files: called(shown.files) });
+      const saved = component
+        ? { ...component, ...checked, ...(await commands.save(component.id, version, checked)) }
+        : await once(dialog, async (id, n) => ({ ...checked, id, ...(await commands.add(id, checked, n)) }));
+      if (same(latest.current, shown)) return onClose();
+      // They wrote on while it was sent: that stays here, to save next.
+      setComponent(saved);
+      setBase(saved);
+      setDraft((d) => ({ ...d, files: called(d.files) }));
+      say({ text: component ? "Saved" : "Added", detail: "What you changed since isn't saved yet." });
     } catch (e) {
       say({ text: errorText(e), problem: true });
     } finally {
@@ -110,7 +124,7 @@ export function Editor({ component, now, commands, connection, onDraw, onClose }
   const run = () => setRan((was) => ({ files: draft.files, runs: (was?.runs ?? 0) + 1 }));
   const remove = async () => {
     try {
-      await commands.remove(id);
+      await commands.remove(component!.id);
       onClose();
     } catch (e) {
       say({ text: errorText(e), problem: true });
