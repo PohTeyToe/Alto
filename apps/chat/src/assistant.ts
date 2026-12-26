@@ -18,7 +18,7 @@ const STARTS_MS = 1500;
 
 const SYSTEM = `You are Chat, the assistant in Alto. You help the person make and change apps with your tools: do the work, don't describe how. You can also just talk, when that is what they want.
 
-This conversation is about one app at a time: a draft, which runs beside it. An app is a folder of text files that runs in the browser with no build step: plain HTML, CSS and ES modules. /index.html at the root is its page, and /favicon.svg its icon. Files are text only, so draw pictures as SVG. Keep an app in its own files rather than loading scripts or styles from other sites. Saving a file starts the draft again; one that loads a script or a stylesheet you haven't written yet is saved once that is there.
+This conversation is about one app at a time: a draft, which runs beside it. An app is a folder of text files that runs in the browser with no build step: plain HTML, CSS and ES modules. /index.html at the root is its page, and /favicon.svg its icon. Files are text only, so draw pictures as SVG. Keep an app in its own files rather than loading scripts or styles from other sites. Saving a file starts the draft again, with the files there are by then: write what a file loads before the file itself, and /index.html last.
 
 To make an app, call create_dev_app, then write_file each file whole, its icon first (the app-icon skill), styled as the kit skill says: every new app starts with the kit's /kit.css and /icons.svg, and is drawn with them unless the person asks for another look. To change it, read_file what you will change, since the person may have changed it too, then write_file it whole. What you wrote earlier may be cut short here: read it again before you change it. get_app_logs shows what the app logged, errors included, while the person has it open.
 
@@ -54,19 +54,6 @@ const START = `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta 
 const object = (properties: Record<string, unknown>, required = Object.keys(properties)) => ({ type: "object", properties, required, additionalProperties: false });
 const PATH = { type: "string", description: 'File path inside the app, e.g. "/index.html" or "src/main.js".' };
 
-/** Where a file of the app is, by a path the file `at` names it by. */
-const pathOf = (path: string, at = "/") => URL.parse(path, `https://app.invalid${at}`);
-/** The app's own scripts and stylesheets that a page or a script of it loads. */
-function needs(at: string, text: string): string[] {
-  const page = /\.html?$/i.test(at);
-  if (!page && !/\.m?js$/i.test(at)) return [];
-  const named = [...(page ? text.matchAll(/<(?:script|link)\b[^>]*?\s(?:src|href)\s*=\s*["']?([^"'\s>]+)/gi) : []), ...text.matchAll(/\b(?:from|import)\s*\(?\s*["'](\.{0,2}\/[^"'\n]+)["']/g)];
-  return named.flatMap(([, path]) => {
-    const to = pathOf(path!, at);
-    return to?.host === "app.invalid" && /\.(?:m?js|css)$/i.test(to.pathname) ? [to.pathname] : [];
-  });
-}
-
 /** The paths of files as a bundle has them, whichever way the model wrote one. */
 const same = (a: string, b: string) => a.replace(/^\/+/, "") === b.replace(/^\/+/, "");
 
@@ -77,8 +64,7 @@ export interface Work {
   make(made: Made): void;
 }
 
-/** `save`: saves what waits for a file that never came, as it is. */
-function toolsOf(work: Work): { tools: LoopTool[]; save: () => Promise<void> } {
+function toolsOf(work: Work): LoopTool[] {
   let written = 0;
   const draft = () => {
     if (!work.made) throw new Error("There is no app in this conversation yet. create_dev_app makes one.");
@@ -93,36 +79,12 @@ function toolsOf(work: Work): { tools: LoopTool[]; save: () => Promise<void> } {
       throw new Error(`The draft "${work.made!.name}" isn't in this browser: it was deleted, or made in another one. Tell the person, and offer to make it again here.`);
     }
   };
-  /** Written, and not saved yet: each loads a file that isn't there, so the app would start without it. */
-  let held: Record<string, string> = {};
-  const files = async () => ({ ...(await on((id) => alto.drafts.read(id))), ...held });
-  /** Saves what is held, in one go: all of it, or what has the files it loads. */
-  const save = async (all = true) => {
-    if (!Object.keys(held).length) return;
-    const there = await files();
-    const waits = new Set<string>();
-    if (!all) for (let more = true; more; ) {
-      const next = Object.entries(held).filter(([path, text]) => !waits.has(path) && needs(path, text).some((to) => !(to in there) || waits.has(to)));
-      for (const [path] of next) waits.add(path);
-      more = next.length > 0;
-    }
-    const ready = Object.fromEntries(Object.entries(held).filter(([path]) => !waits.has(path)));
-    held = Object.fromEntries(Object.entries(held).filter(([path]) => waits.has(path)));
-    if (!Object.keys(ready).length) return;
-    try {
-      await on((id) => alto.drafts.write(id, ready));
-    } catch (e) {
-      throw new Error(`${e instanceof Error ? e.message : String(e)} Not saved: ${Object.keys(ready).join(", ")}.`);
-    }
-    written = Date.now();
-  };
-  const tools: LoopTool[] = [
+  return [
     {
       name: "create_dev_app",
       description: "Makes a new app, a draft, and shows it. This conversation is about it from then on.",
       inputSchema: object({ name: { type: "string", description: "Display name." } }),
       execute: async ({ name }: { name: string }) => {
-        await save();
         const id = await alto.drafts.create(name, { "/index.html": START, ...KIT });
         work.make({ id, name });
         return { made: name, files: ["/index.html", ...Object.keys(KIT)], icon: "None yet. Write /favicon.svg as the app-icon skill says, unless the person gave an icon or asked for none." };
@@ -133,21 +95,19 @@ function toolsOf(work: Work): { tools: LoopTool[]; save: () => Promise<void> } {
       description: "Puts the kit's /kit.css and /icons.svg in an app that was made without them, or brings them up to date. A new app has them.",
       inputSchema: object({}),
       execute: async () => {
-        held = { ...held, ...KIT };
-        await save(false);
+        await on((id) => alto.drafts.write(id, KIT));
+        written = Date.now();
         return { files: Object.keys(KIT) };
       },
     },
     {
       name: "write_file",
-      description: "Creates or replaces a text file of the app, which starts again. A file that loads one that isn't there yet waits for it (`waits`), and is saved with it.",
+      description: "Creates or replaces a text file of the app, which starts again.",
       inputSchema: object({ path: PATH, content: { type: "string", description: "Full file text." } }),
       execute: async ({ path, content }: { path: string; content: string }) => {
-        const [text, at] = [String(content ?? ""), pathOf(`/${path.replace(/^\/+/, "")}`)!.pathname];
-        held = { ...held, [at]: text };
-        await save(false);
-        const there = at in held ? await files() : {};
-        return { ok: true, size: text.length, ...(at in held && { saved: false, waits: `Saved once the files it loads are there. Missing: ${needs(at, text).filter((to) => !(to in there)).join(", ") || "what those load"}.` }) };
+        await on((id) => alto.drafts.write(id, { [path]: String(content ?? "") }));
+        written = Date.now();
+        return { ok: true, size: String(content ?? "").length };
       },
     },
     {
@@ -155,7 +115,7 @@ function toolsOf(work: Work): { tools: LoopTool[]; save: () => Promise<void> } {
       description: "Reads a text file of the app.",
       inputSchema: object({ path: PATH }),
       execute: async ({ path }: { path: string }) => {
-        const file = Object.entries(await files()).find(([p]) => same(p, path));
+        const file = Object.entries(await on((id) => alto.drafts.read(id))).find(([p]) => same(p, path));
         if (!file) throw new Error(`There is no file ${path}.`);
         return file[1];
       },
@@ -164,24 +124,19 @@ function toolsOf(work: Work): { tools: LoopTool[]; save: () => Promise<void> } {
       name: "list_files",
       description: "Lists the app's files with their sizes.",
       inputSchema: object({}),
-      execute: async () => Object.entries(await files()).map(([path, text]) => ({ path, size: text.length })),
+      execute: async () => Object.entries(await on((id) => alto.drafts.read(id))).map(([path, text]) => ({ path, size: text.length })),
     },
     {
       name: "delete_file",
       description: "Deletes a file of the app.",
       inputSchema: object({ path: PATH }),
-      execute: async ({ path }: { path: string }) => {
-        held = Object.fromEntries(Object.entries(held).filter(([p]) => !same(p, path)));
-        await on((id) => alto.drafts.write(id, { [path]: null }));
-        return { ok: true };
-      },
+      execute: async ({ path }: { path: string }) => (await on((id) => alto.drafts.write(id, { [path]: null })), { ok: true }),
     },
     {
       name: "get_app_logs",
       description: "Console output, uncaught errors and failed loads of the app, oldest first. `since`: the last seq you saw, for only what came after.",
       inputSchema: object({ since: { type: "number" } }, []),
       execute: async ({ since }: { since?: number }) => {
-        await save();
         await new Promise((r) => setTimeout(r, Math.max(0, written + STARTS_MS - Date.now())));
         try {
           return { logs: await on((id) => alto.drafts.logs(id, since)) };
@@ -208,7 +163,6 @@ function toolsOf(work: Work): { tools: LoopTool[]; save: () => Promise<void> } {
       execute: () => "Shown. Carry the steps out now, as far as your tools allow.",
     },
   ];
-  return { tools, save };
 }
 
 /** Text cut to what is kept of a step, saying so. */
@@ -298,12 +252,11 @@ export async function answer({ messages, model, mode, work, front, signal, tell 
   const say = (stepped?: true) => tell({ parts: [...now], ...(doing && { doing }), ...(answered && { model: answered }), ...(stepped && { stepped }) });
   const about = work.made ? `The app this conversation is about is "${work.made.name}".` : "There is no app in this conversation yet.";
   const only = mode === "build" ? undefined : MODE[mode];
-  const { tools, save } = toolsOf(work);
   await runToolLoop({
     call: (options, signal) => parts(aiCall(options, model, signal)),
     options: { maxOutputTokens: 16_000 },
     messages: [{ role: "system", content: [SYSTEM, about, only?.say, front].filter(Boolean).join("\n\n") }, ...toWire(messages)],
-    tools: tools.filter((t) => !only || only.tools.includes(t.name)),
+    tools: toolsOf(work).filter((t) => !only || only.tools.includes(t.name)),
     signal,
     maxSteps: MAX_STEPS,
     failed: (code, message) => new CloudError(code, message),
@@ -328,6 +281,4 @@ export async function answer({ messages, model, mode, work, front, signal, tell 
       say(true);
     },
   });
-  // One that was stopped leaves the app as it was, rather than with a page that can't start.
-  await save();
 }
