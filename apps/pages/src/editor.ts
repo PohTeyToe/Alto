@@ -372,9 +372,24 @@ const RULE: ElementTransformer = {
 
 type Step = { before: Block[]; after: Block[]; was?: Sel; now?: Sel; group?: string; at: number; /** What it changed beside the blocks: the page's title, icon, tags and so on, as they were and as they became. */ page?: { before: Edit; after: Edit } };
 
+/**
+ * What turns a step's page fields from what it left (`from`) to `to`, on the page as it is now: a field someone changed
+ * since stays as they left it, and of the tags only the ones the step added or removed change.
+ */
+function turned({ tags: left, ...from }: Edit, { tags: aim, ...to }: Edit, now: Page): Edit {
+  const back: Edit = Object.fromEntries(Object.entries(to).filter(([f]) => now[f as keyof typeof to & keyof Page] === from[f as keyof typeof from]));
+  if (!left || !aim) return back;
+  if (now.tags.join("\n") === left.join("\n")) return { ...back, tags: aim };
+  const tags = now.tags.filter((t) => aim.includes(t) || !left.includes(t));
+  tags.push(...aim.filter((t) => !left.includes(t) && !tags.includes(t)));
+  return { ...back, tags: tags.slice(0, MAX.tags) };
+}
+
 export interface EditorOptions {
   /** An id for a new block. */
   id(): string;
+  /** The page as it is now, with everyone's changes. */
+  page(): Page;
   /** The person changed the page: what changed. */
   onChange(edit: Edit): void;
   /** What is selected, or the "/" being typed after, changed. */
@@ -803,7 +818,10 @@ export class Editor {
       const sel = again ? step.now : step.was;
       this.#rebuild(next, sel && next.some((b) => b.id === sel.anchor.id) && next.some((b) => b.id === sel.focus.id) ? sel : undefined, UNDOING);
     }
-    if (step.page) this.#opts.onChange(again ? step.page.after : step.page.before);
+    if (step.page) {
+      const back = again ? turned(step.page.before, step.page.after, this.#opts.page()) : turned(step.page.after, step.page.before, this.#opts.page());
+      if (Object.keys(back).length) this.#opts.onChange(back);
+    }
     this.#opts.onSelect();
   }
 

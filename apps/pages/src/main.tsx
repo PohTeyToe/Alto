@@ -1422,13 +1422,14 @@ function Sheet({ file, state, canEdit, people, cursors, onWhere, author, who, se
   const sections = GROUPS.filter((group) => found.some((k) => k.group === group));
 
   // What the editor asks of the page reads the page as it is now.
-  const now = { send, found, at, slash, choose, openLink };
+  const now = { state, send, found, at, slash, choose, openLink };
   const latest = useRef(now);
   latest.current = now;
 
   useLayoutEffect(() => {
     const made = new Editor(root.current!, {
       id: newId,
+      page: () => latest.current.state,
       onChange: (edit) => latest.current.send(edit),
       onSelect: redraw,
       onKey(e) {
