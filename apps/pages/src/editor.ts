@@ -1081,7 +1081,7 @@ export class Editor {
     }
   }
 
-  /** The "@" and what was typed after it become words, which link to a person, a page or a file (a date's to nothing), and a space to go on after. */
+  /** The "@" and what was typed after it become words, which link to a person, a page or a file (a date's to nothing), and a space to go on after, on their own line. */
   tag(href: string | undefined, words: string) {
     const s = this.slash;
     const i = s ? this.#index(s.id) : -1;
@@ -1090,7 +1090,7 @@ export class Editor {
     const b = this.blocks[i]!;
     const runs = runsOf(b);
     const rest = slice(runs, s.from + 1 + s.query.length);
-    const next = [...slice(runs, 0, s.from), { text: words, marks: 0, ...(href ? { href } : {}) }, ...(/^\s/.test(plain(rest)) ? [] : [{ text: " ", marks: 0 }]), ...rest];
+    const next = [...slice(runs, 0, s.from), { text: words, marks: 0, ...(href ? { href } : {}) }, ...(/^[^\S\n]/.test(plain(rest)) ? [] : [{ text: " ", marks: 0 }]), ...rest];
     this.#rebuild(this.blocks.map((one) => (one === b ? withRuns(b, next) : one)), caret(b.id, s.from + words.length + 1));
   }
 
