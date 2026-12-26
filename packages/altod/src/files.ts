@@ -17,7 +17,7 @@ import { Hono } from "hono";
 import { codePath, keptBuild } from "./bundles.ts";
 import { altodCommand } from "./commands.ts";
 import { HOP, boxOutbound, type Lookup } from "./egress.ts";
-import { BOX_PLATFORM, Blobs, FILE_STORAGE_BYTES, NoMethodError, Schedules, boxModules, boxPlatform, boxedLiveWorker, fileBlobObjects, releaseLess, releaseOf, type BoxedLiveWorker, type Deployed, type ScheduleRuntime } from "./kit.ts";
+import { BOX_PLATFORM, Blobs, FILE_STORAGE_BYTES, NoMethodError, Schedules, boxModules, boxPlatform, boxedLiveWorker, fileBlobObjects, releaseLess, releaseOf, type BoxPlatform, type BoxedLiveWorker, type Deployed, type ScheduleRuntime } from "./kit.ts";
 import {
   MIN_PAGE_BYTES,
   WalTooBig,
@@ -471,7 +471,7 @@ function openFile(o: FilesOptions) {
       blobList: (options?: { after?: unknown; limit?: unknown }) => blobs.list(options),
       schedule: (at: unknown, data: unknown, options?: unknown) => schedules.schedule(at, data, options),
       cancelSchedule: (schedule: unknown) => schedules.cancel(schedule),
-    };
+    } satisfies BoxPlatform;
     /** A call of `offered` as the box makes it: a file error stays in the log, as the app may pass on what a call says. */
     const pathless = ([name, call]: [string, (...args: never[]) => unknown]) => [
       name,
