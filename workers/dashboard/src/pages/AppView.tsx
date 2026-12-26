@@ -312,10 +312,10 @@ export function AppHost({ side }: { side?: string }) {
     // Open apps. Always mounted, so app frames survive navigation; hidden unless the route is an app tab. Inactive
     // frames keep their size, so their scroll positions survive too. They fill what is under the header, edge to edge:
     // the header's line is all there is between (Layout.tsx). A new tab's page reaches up under the header, but not beside
-    // a side window, whose bar is at the host's top.
-    <div className={`app-host absolute top-[var(--header-h)] [&:has(.new-tab-pane.active):not(:has(.side-bar))]:top-0 right-[var(--safe-right)] bottom-0 left-[var(--safe-left)] bg-background invisible pointer-events-none ${active ? " active [&:is(.home-tab,_.app-tab)]:bg-selected [&.active]:visible [&.active]:pointer-events-auto" : ""} group-data-all-tabs/main:bg-transparent [&:is(:not(:has(.new-tab-pane.active)),:has(.side-bar))_.new-tab-pane]:[--header-h:0px]`} aria-hidden={active ? undefined : true}>
+    // a side window, whose bar is at the host's top; it is over the shell's wallpaper, so this is clear under it.
+    <div className={`app-host absolute top-[var(--header-h)] [&:has(.new-tab-pane.active):not(:has(.side-bar))]:top-0 right-[var(--safe-right)] bottom-0 left-[var(--safe-left)] bg-background invisible pointer-events-none ${active ? " active [&:is(.home-tab,_.app-tab)]:bg-selected [&.active]:visible [&.active]:pointer-events-auto" : ""} [&:has(.new-tab-pane.active:not(.side))]:bg-transparent group-data-all-tabs/main:bg-transparent [&:is(:not(:has(.new-tab-pane.active)),:has(.side-bar))_.new-tab-pane]:[--header-h:0px]`} aria-hidden={active ? undefined : true}>
       {/* Clear of the sides already, so what is in it counts them as nothing. */}
-      <div className="app-host-inner [--safe-left:0px] [--safe-right:0px] absolute inset-0 overflow-hidden bg-background group-data-all-tabs/main:bg-transparent">
+      <div className="app-host-inner [--safe-left:0px] [--safe-right:0px] absolute inset-0 overflow-hidden bg-background [&:has(.new-tab-pane.active:not(.side))]:bg-transparent group-data-all-tabs/main:bg-transparent">
         {mounted.map((id) => (
           <TabPane key={id} id={id} active={id === active || id === side} side={id === side} behind={openingSet.has(id)} />
         ))}

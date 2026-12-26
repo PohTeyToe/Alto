@@ -53,7 +53,7 @@ export function useSidebar() {
     setPopup(false);
     set(true);
   };
-  return { open, panel, popup, phone, byPress, width, setWidth, close, dock, toggle };
+  return { open, panel, setPanel: set, popup, phone, byPress, width, setWidth, close, dock, toggle };
 }
 
 /**
@@ -82,7 +82,7 @@ export function AssistantButton({ open, always }: { open: boolean; always?: bool
  * that docks it (not on a phone, which has no sidebar); Escape closes that. The chat is loaded when it first opens, and stays from then on.
  */
 export function ChatPanel({ sidebar, tab }: { sidebar: ReturnType<typeof useSidebar>; /** The tab in front, for the assistant. */ tab: string | undefined }) {
-  const { open, panel, popup, phone, byPress, width, setWidth, close, dock } = sidebar;
+  const { open, panel, setPanel, popup, phone, byPress, width, setWidth, close, dock } = sidebar;
   useEffect(() => {
     if (!open) byPress.current = false;
   }, [open, byPress]);
@@ -95,16 +95,22 @@ export function ChatPanel({ sidebar, tab }: { sidebar: ReturnType<typeof useSide
   const label = assistant?.name ?? "Chat";
   /** The pane the chat is in: the sidebar or the floating panel. */
   const [slot, setSlot] = useState<HTMLElement | null>(null);
+  // The sidebar's card is there till it has slid away: by then the chat may be in the floating panel.
+  const [card] = useState(() => (node: HTMLElement | null) => {
+    if (!node) return;
+    setSlot(node);
+    return () => setSlot((was) => (was === node ? null : was));
+  });
   return (
     <>
-      {panel && <UnderPanel at="right" label={label} width={width} limits={LIMITS} onWidth={setWidth} className="chat-side" ref={setSlot} />}
+      {!phone && <UnderPanel at="right" label={label} open={panel} onOpen={setPanel} width={width} limits={LIMITS} onWidth={setWidth} className="chat-side" ref={card} />}
       {popup && !panel && (
         // The chat before it is docked: a panel floating over the page's bottom right corner, above Alto's face on
         // Home (36px, 14px up, 12px under the panel). It is glass: the wallpaper shows through it,
         // blurred, under a fine edge, and what is in it is a tint of the ink over that. Its 520px is cut to what fits
         // under the header.
         <div
-          className="chat-float fixed right-[max(4px,var(--safe-right))] bottom-[calc(62px_+_var(--safe-bottom))] z-30 flex flex-col w-[min(380px,calc(100vw_-_32px))] h-130 max-h-[calc(100dvh_-_var(--header-h)_-_100px_-_var(--safe-bottom))] overflow-hidden border border-[color-mix(in_srgb,var(--border)_70%,transparent)] rounded-xl bg-[color-mix(in_srgb,var(--bg)_58%,transparent)] [-webkit-backdrop-filter:blur(28px)_saturate(1.8)] [backdrop-filter:blur(28px)_saturate(1.8)] [box-shadow:0_8px_28px_rgb(0_0_0_/_0.12)] [animation:chat-float-in_150ms_ease-out] max-desk:right-4 max-desk:max-h-[calc(100dvh_-_var(--header-h)_-_200px)] motion-reduce:[animation:none]!"
+          className="chat-float fixed right-[calc(var(--beside)_+_max(4px,var(--safe-right)))] bottom-[calc(62px_+_var(--safe-bottom))] z-30 flex flex-col w-[min(380px,calc(100vw_-_32px))] h-130 max-h-[calc(100dvh_-_var(--header-h)_-_100px_-_var(--safe-bottom))] overflow-hidden border border-[color-mix(in_srgb,var(--border)_70%,transparent)] rounded-xl bg-[color-mix(in_srgb,var(--bg)_58%,transparent)] [-webkit-backdrop-filter:blur(28px)_saturate(1.8)] [backdrop-filter:blur(28px)_saturate(1.8)] [box-shadow:0_8px_28px_rgb(0_0_0_/_0.12)] [animation:chat-float-in_150ms_ease-out] max-desk:right-4 max-desk:max-h-[calc(100dvh_-_var(--header-h)_-_200px)] motion-reduce:[animation:none]!"
           role="dialog"
           aria-label={label}
           ref={setSlot}

@@ -6,7 +6,6 @@ import type { SettingsPane } from "./sandbox";
 /** Settings' panes, in the order its dialog names them (components/Settings.tsx). */
 export const SETTINGS_PANES: { id: SettingsPane; title: string; icon: IconName }[] = [
   { id: "ai", title: "AI & voice", icon: "ai-magic" },
-  { id: "appearance", title: "Appearance", icon: "paint-board" },
   { id: "roles", title: "Roles", icon: "briefcase-01" },
   { id: "connections", title: "Connections", icon: "link-01" },
   ...(PUSH_READY ? [{ id: "notifications" as const, title: "Notifications", icon: "notification-03" as const }] : []),
@@ -20,7 +19,6 @@ export const SETTINGS_PANES: { id: SettingsPane; title: string; icon: IconName }
  */
 const HAS: Record<SettingsPane, string[]> = {
   ai: ["Anthropic API key", "Transcription", "ElevenLabs API key"],
-  appearance: ["Theme", "Background", "Motion"],
   roles: Object.values(ROLES).map((r) => r.title),
   connections: ["GitHub", "Atmosphere", "Servers"],
   notifications: ["This device", "Your devices"],

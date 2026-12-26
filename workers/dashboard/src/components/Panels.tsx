@@ -2,14 +2,14 @@
 // header and its own show/hide toggle. ⌘I and ⌘J toggle them (⌘B is Alto's sidebar's, NavSidebar.tsx); dragging a panel
 // past its minimum snaps it shut. On a phone the right panel is a sheet over the page. Opening and closing ease the panel's size over
 // 200ms; reduced motion snaps. Split is one such panel beside the rest, for a split inside a panel. UnderPanel is the
-// shell's own: a card under its header (NavSidebar.tsx, Sidebar.tsx).
+// shell's own, under its header: Alto's sidebar, flat along the window's start (NavSidebar.tsx), and the cards at its end (Sidebar.tsx, PagePanels.tsx).
 import { createContext, useContext, useEffect, useMemo, useRef, useState, useSyncExternalStore, type CSSProperties, type ReactNode, type Ref, type RefObject } from "react";
 import { Group, Panel, Separator, usePanelRef, type Layout, type LayoutChangedMeta } from "react-resizable-panels";
 import { IconButton } from "./Button";
 import { besideDialog } from "../lib/beside-dialog";
 import { useKept } from "../lib/use-kept";
 import { IconSwap, type IconName } from "./Icon";
-import { panelHandle, panelTitle } from "./looks";
+import { glass, panelHandle, panelTitle } from "./looks";
 
 const panelLook = "panel flex flex-col relative h-full bg-background";
 
@@ -287,16 +287,29 @@ export function Split({ id, side, at = "left", size, open, onOpenChange, childre
   );
 }
 
+/** How long a panel under the header takes to come and go: as long as the page takes to make its room (Layout.tsx `.main`). */
+const SLIDE = 300;
+
 /**
  * A panel under the shell's header, as an app has one under its bar (the kit's Panel, apps/pages): a card along the
- * window's left or right side, 8px in, which comes in from that side as the kit's does. The page keeps to the room that
- * is left (Layout.tsx `.main`), so the card covers none of it. Its inner edge is dragged to size it, as Pages' App info is.
- * There only while it is open. `sheet`: on a phone, a card at the foot of the page, as wide as it is, over what is there.
+ * window's left or right side, 8px in, which comes in from that side as the kit's does, and leaves the same way. The page
+ * keeps to the room that is left (Layout.tsx `.main`), so the card covers none of it. Its inner edge is the kit's Panels'
+ * handle: a grip under the pointer, a drag that sizes it, and one past half its least width that snaps it shut, or
+ * open again before it is let go; the arrow keys size it too. Shut by a drag, it is next as wide as before that drag.
+ * What is in it stays till it has left. `floating`: over the page for a moment, which keeps its room, under a menu's shadow. `flat`: no card but a column, from the header to the
+ * window's foot, against its left side, with a line where the page begins. `clear`: of glass, as the header is but clearer, so what is behind it shows through, blurred, and the grounds in it are washes of the ink and the blue. `sheet`: on a phone, a card at the foot of the page, as wide as it is, over
+ * what is there.
  */
-export function UnderPanel({ at = "left", sheet, label, width, limits: [min, max], onWidth, className = "", ref, children }: {
+export function UnderPanel({ at = "left", sheet, floating, flat = false, clear, label, open, onOpen, width, limits: [min, max], onWidth, className = "", ref, children }: {
   at?: "left" | "right";
   sheet?: boolean;
+  floating?: boolean;
+  flat?: boolean;
+  clear?: boolean;
   label: string;
+  open: boolean;
+  /** A drag shut it, or opened it again. */
+  onOpen: (open: boolean) => void;
   /** How wide it is, in px, and the least and most a drag makes it. */
   width: number;
   limits: readonly [min: number, max: number];
@@ -305,35 +318,91 @@ export function UnderPanel({ at = "left", sheet, label, width, limits: [min, max
   ref?: Ref<HTMLElement>;
   children?: ReactNode;
 }) {
-  const [sizing, setSizing] = useState(false);
-  const edge = `max(8px, var(--safe-${at}))`;
+  const [there, setThere] = useState(open);
+  // On its way out it looks as it did while it was open.
+  const [column, setColumn] = useState(flat);
+  if (open && column !== flat) setColumn(flat);
+  if (open && !there) setThere(true);
+  // The drag that is on: where the card's outer side is to the pointer, and how wide the card was.
+  const drag = useRef<{ side: number; width: number }>(undefined);
+  const [held, setHeld] = useState(false);
+  // Just snapped: the page eases to its new room, where it otherwise keeps up with the pointer.
+  const [snapped, setSnapped] = useState(false);
+  useEffect(() => {
+    if (!snapped) return;
+    const timer = setTimeout(() => setSnapped(false), SLIDE);
+    return () => clearTimeout(timer);
+  }, [snapped, open]);
+  const resize = useRef(onWidth);
+  resize.current = onWidth;
+  useEffect(() => {
+    if (open || held) return;
+    const timer = setTimeout(() => {
+      setThere(false);
+      if (drag.current) resize.current(drag.current.width);
+      drag.current = undefined;
+    }, SLIDE);
+    return () => clearTimeout(timer);
+  }, [open, held]);
+  if (!there) return null;
+
+  const edge = column ? `var(--safe-${at})` : `max(8px, var(--safe-${at}))`;
+  const place: CSSProperties = sheet ? {} : column ? { left: 0, width: `calc(${width}px + ${edge})`, paddingLeft: edge } : { [at]: edge, width };
+  const away = column ? "-100% 0" : sheet ? "0 calc(100% + 8px)" : at === "left" ? "calc(-100% - 8px) 0" : "calc(100% + 8px) 0";
+  const fit = (to: number) => Math.round(Math.min(max, Math.max(min, to)));
+  const letGo = () => {
+    setHeld(false);
+    if (open) drag.current = undefined;
+  };
   return (
     <>
       <aside
         ref={ref}
-        className={`under-panel absolute z-5 ${sheet ? "inset-x-2 max-h-[60%] shadow-kit-menu" : "top-[calc(var(--header-h)_+_5px)] shadow-kit-pill"} bottom-[max(8px,var(--safe-bottom))] flex flex-col overflow-hidden rounded-[16px] bg-kit-surface motion-safe:[animation:under-panel_300ms_var(--kit-ease)] ${className}`}
-        style={{ ...(sheet ? { "--from-foot": "calc(100% + 8px)" } : { [at]: edge, width, "--from": at === "left" ? "calc(-100% - 8px)" : "calc(100% + 8px)" }) } as CSSProperties}
+        className={`under-panel absolute z-5 ${column ? "top-[var(--header-h)] bottom-0 pb-[var(--safe-bottom)] [box-shadow:1px_0_color-mix(in_srgb,var(--fg)_8%,transparent)]" : `${sheet ? "inset-x-2 max-h-[60%] shadow-kit-menu" : `top-[calc(var(--header-h)_+_5px)] ${floating ? "shadow-kit-menu" : "shadow-kit-pill"}`} bottom-[max(8px,var(--safe-bottom))] rounded-[16px]`} flex flex-col overflow-hidden ${clear ? `${glass} [--glass:42%] [--kit-hover:color-mix(in_srgb,var(--fg)_7%,transparent)] [--kit-tint:color-mix(in_srgb,var(--kit-blue)_12%,transparent)]` : "bg-kit-surface"} [translate:0_0] starting:[translate:var(--away)] inert:[translate:var(--away)] motion-safe:[transition:translate_300ms_var(--kit-ease)] ${className}`}
+        style={{ "--away": away, ...place } as CSSProperties}
         aria-label={label}
+        inert={!open}
       >
         {children}
       </aside>
-      {/* Its inner edge: 8px to take hold of, over the gap between the card and the page, and a hairline under the pointer. */}
+      {/* Its inner edge: 8px to take hold of, and the kit's grip in its middle under the pointer. */}
       {!sheet && (
         <div
-          className="panel-edge absolute z-6 top-[calc(var(--header-h)_+_21px)] bottom-6 w-2 cursor-col-resize touch-none after:content-[''] after:absolute after:inset-y-0 after:inset-x-[3px] after:rounded-[1px] after:[transition:background-color_120ms_ease-out] [&:is(:hover,:active,[data-sizing])]:after:bg-[color-mix(in_srgb,var(--kit-ink-3)_50%,transparent)]"
+          className={`panel-edge absolute z-6 ${column ? "top-[var(--header-h)] bottom-0" : "top-[calc(var(--header-h)_+_21px)] bottom-6"} w-2 cursor-col-resize touch-none outline-none after:content-[''] after:absolute after:top-1/2 after:left-1/2 after:w-1 after:h-6 after:rounded-full after:[translate:-50%_-50%] after:bg-[color-mix(in_srgb,var(--kit-ink-3)_60%,var(--kit-surface))] after:opacity-0 after:[transition:opacity_150ms_ease-out] ${open ? "[&:is(:hover,:focus-visible,[data-sizing])]:after:opacity-100" : held ? "" : "pointer-events-none"}`}
           style={{ [at]: `calc(${edge} + ${width - 4}px)` }}
           role="separator"
+          tabIndex={open ? 0 : -1}
           aria-orientation="vertical"
           aria-label={`Width of ${label}`}
-          data-sizing={sizing || undefined}
-          onPointerDown={(e) => (e.currentTarget.setPointerCapture(e.pointerId), setSizing(true))}
-          onPointerMove={(e) => {
-            if (!sizing) return;
-            const card = e.currentTarget.previousElementSibling!.getBoundingClientRect();
-            onWidth(Math.round(Math.min(max, Math.max(min, at === "left" ? e.clientX - card.left : card.right - e.clientX))));
+          aria-valuenow={width}
+          aria-valuemin={min}
+          aria-valuemax={max}
+          // A drag of it selects no words on its way.
+          onMouseDown={(e) => e.preventDefault()}
+          data-sizing={held ? (snapped || !open ? "snap" : "drag") : undefined}
+          onPointerDown={(e) => {
+            if (e.button !== 0) return;
+            e.currentTarget.setPointerCapture(e.pointerId);
+            drag.current = { side: at === "left" ? e.clientX - width : e.clientX + width, width };
+            setHeld(true);
           }}
-          onPointerUp={() => setSizing(false)}
-          onPointerCancel={() => setSizing(false)}
+          onPointerMove={(e) => {
+            if (!held || !drag.current) return;
+            const to = at === "left" ? e.clientX - drag.current.side : drag.current.side - e.clientX;
+            const opens = to >= min / 2;
+            if (opens !== open) {
+              setSnapped(true);
+              onOpen(opens);
+            }
+            if (opens) onWidth(fit(to));
+          }}
+          onPointerUp={letGo}
+          onPointerCancel={letGo}
+          onKeyDown={(e) => {
+            if (e.key !== "ArrowLeft" && e.key !== "ArrowRight") return;
+            e.preventDefault();
+            onWidth(fit(width + ((e.key === "ArrowRight") === (at === "left") ? 16 : -16)));
+          }}
         />
       )}
     </>

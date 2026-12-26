@@ -170,7 +170,7 @@ function tips(touch: boolean): Tip[] {
     },
     {
       title: "Find anything",
-      text: touch ? "The magnifier finds apps, files and settings by name." : `Press ${MAC ? "⌘K" : "Ctrl+K"} to find apps, files and settings by name.`,
+      text: touch ? "A new tab finds apps, files and settings by name." : `Press ${MAC ? "⌘K" : "Ctrl+K"}, or open a new tab, to find apps, files and settings by name.`,
       // A name is typed into the search field.
       art: (
         <span className={`${tipArt} tip-find`}>
@@ -182,8 +182,8 @@ function tips(touch: boolean): Tip[] {
           </span>
         </span>
       ),
-      // The header's, or the sidebar's while that is open (NavSidebar.tsx).
-      at: () => all(':is(.header, .nav-sidebar) [aria-label="Search"]'),
+      // A new tab's page has a field for it.
+      at: () => all('.header button[aria-label="New tab"]'),
       round: true,
     },
     {
@@ -218,7 +218,7 @@ function tips(touch: boolean): Tip[] {
           </span>
         </span>
       ),
-      at: () => all(".header .account-bar"),
+      at: () => all(".account-button, .nav-sidebar .sidebar-account"),
       round: true,
     },
   ];

@@ -40,11 +40,14 @@ function follow(slot: HTMLElement, layer: HTMLElement): () => void {
     frame = slot.getAnimations().some((a) => a.playState === "running") ? requestAnimationFrame(come) : 0;
   };
   come();
+  // It leaves moving too: the sidebar's slides back out.
+  slot.addEventListener("transitionrun", come);
   // The slot's own changes (a drag of the sidebar's edge), and the window's, which move it without them.
   const sizes = new ResizeObserver(place);
   sizes.observe(slot);
   sizes.observe(document.documentElement);
   return () => {
+    slot.removeEventListener("transitionrun", come);
     sizes.disconnect();
     cancelAnimationFrame(frame);
   };
@@ -226,6 +229,8 @@ export default function AssistantPanel({ assistant, tab, slot, open, byPress, do
   }, [open]);
   // Shown only once its slot is there, a render after it opens.
   const shows = open && !!slot;
+  // Closed, it is seen in the sidebar's card till that has slid away.
+  const inCard = docked || (!open && !!slot);
   useEffect(() => {
     if (!shows || !byPress.current) return;
     opening();
@@ -241,7 +246,7 @@ export default function AssistantPanel({ assistant, tab, slot, open, byPress, do
       ref={layer}
       // Over the floating panel, or the sidebar's card (Panels.tsx UnderPanel), with its corners and on its ground. Solid,
       // not the chat's glass: what an app draws under the panel must not show in Alto's own lines.
-      className={`assistant-panel outline-none absolute flex flex-col overflow-hidden bg-background text-ink text-body leading-body ${shows ? "" : "invisible pointer-events-none"} ${docked ? "z-5 rounded-[16px] [--bg:var(--kit-surface)]" : "z-30 rounded-[calc(var(--radius-xl)_-_1px)]"}`}
+      className={`assistant-panel outline-none absolute flex flex-col overflow-hidden bg-background text-ink text-body leading-body ${slot ? "" : "invisible"} ${shows ? "" : "pointer-events-none"} ${inCard ? "z-5 rounded-[16px] [--bg:var(--kit-surface)]" : "z-30 rounded-[calc(var(--radius-xl)_-_1px)]"}`}
       role="group"
       aria-label={name}
       tabIndex={-1}

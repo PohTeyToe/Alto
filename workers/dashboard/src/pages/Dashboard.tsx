@@ -11,7 +11,7 @@ import {
   useLongPress,
   type AppsItem,
 } from "../components/HomeSheets";
-import { ViewMenu, ViewRows } from "../components/HeaderMenus";
+import { useHomePanels } from "../components/PagePanels";
 import { AppFileItems } from "../components/AppFileItems";
 import { Menu, MenuChoices, MenuItem, MenuLabel, MenuSeparator } from "../components/Menu";
 import { FileWidgets, WIDGET_SIZES, type FileWidget, type WidgetState } from "../components/FileWidgets";
@@ -175,10 +175,7 @@ export function Dashboard() {
   /** Home's layout as last saved (`saved`, below, names its icons as they are now), and, while an icon is dragged, as the drag has it. */
   const [kept, setSaved] = useState<SavedHome>({ order: [] });
   const view = useHomeView();
-  /** Home isn't shown as it starts: View, in the picked apps' bar, has the kit's blue dot. */
-  const viewChanged = view.show !== "grid" || view.sort !== "manual" || view.size !== "medium";
-  /** The View button in the picked apps' bar, while its menu is open. */
-  const [viewAt, setViewAt] = useState<HTMLElement | null>(null);
+  const panels = useHomePanels();
   const [dragged, setDragged] = useState<string[] | null>(null);
   /** The store's catalog, for the icons of its apps that aren't here (SLOTS). */
   const [catalog, setCatalog] = useState<CatalogApp[]>();
@@ -648,7 +645,7 @@ export function Dashboard() {
   const storeHidden = store && !!saved.hidden?.includes(STORE_ID);
   // Removed, and in the store to add again: in no view here.
   if (store) for (const key of [...icons.keys()]) if (standsIn(key) && saved.hidden?.includes(key)) icons.delete(key);
-  // In the person's own order, or by name (the View menu): then one that a drag moved goes back to where its name puts
+  // In the person's own order, or by name (Customize): then one that a drag moved goes back to where its name puts
   // it, their own order kept.
   // Not on Home: the icons it leaves to the library, and the ones the person took off it (the bar's Hide from Home),
   // which the library puts back.
@@ -802,7 +799,8 @@ export function Dashboard() {
     <div
       ref={homeRef}
       // home-dashboard: Home itself, which pulls down to load again; Agents' pages are a .home too.
-      className={`${homeLook} home-dashboard`}
+      // The bar at its top right (components/PagePanels.tsx) has the first 44px, and beside an open panel Home keeps to the room that is left.
+      className={`${homeLook} home-dashboard min-w-0 mr-(--beside) [&.home]:pt-14 motion-safe:[transition:margin_300ms_var(--kit-ease)] [.shell:has(.panel-edge[data-sizing=drag])_&]:[transition:none]`}
       data-size={view.size}
       data-deploy-check="home"
       onContextMenu={(e) => {
@@ -829,7 +827,7 @@ export function Dashboard() {
       >
         {!apps || waiting ? null : view.show === "list" ? (
           // The same apps as rows in a card, each with what it does.
-          // Home's apps as a list (the View menu), as aiellie.apps' Apps has it (apps/apps/src/app.css
+          // Home's apps as a list (Customize), as aiellie.apps' Apps has it (apps/apps/src/app.css
           // .column, .apps-list): in a column down the middle, as rows in one card. A row is the app's icon, its name
           // over what it is in one muted line, and at its end the button that opens its menu (HomeSheets.tsx AppList),
           // there under the pointer or the keyboard, and always where there is no pointer to hover with.
@@ -884,12 +882,9 @@ export function Dashboard() {
           <IconButton label="Open" tip="Open" icon="arrow-up-right-01" onClick={() => void openPicked(selected).catch(fail)} />
           {removable && <IconButton label="Remove" tip="Remove" icon="delete-02" className="danger" onClick={() => void removeIcons(selected).catch(fail)} />}
           <span className={selectLine} />
-          {/* How Home shows its apps (the View menu, HeaderMenus.tsx): as icons or a list, their order and their size. */}
-          <IconButton label={viewChanged ? "View: changed from how Home starts" : "View"} tip="View" icon="filter-horizontal" data-badge={viewChanged ? "on" : "off"} aria-haspopup="menu" aria-expanded={!!viewAt} onClick={(e) => setViewAt(viewAt ? null : e.currentTarget)} />
           <IconButton label="Deselect" tip="Deselect" icon="cancel-01" onClick={() => setPicked([])} />
         </SelectBar>
       )}
-      {viewAt && viewAt.isConnected && <ViewMenu anchor={viewAt} align="start" onClose={() => setViewAt(null)} />}
       {/* A tour of how to get around, while Help's Tips are on (components/Help.tsx): a card a tip, beside what it is about. */}
       <Tips on={view.tips} onShows={setTipShows} />
       {menu?.kind === "add" && (
@@ -902,12 +897,12 @@ export function Dashboard() {
           {store && <MenuSeparator />}
           {store && <MenuItem icon="store-01" onClick={() => navigate(STORE_PATH)}>{storePlace.name}</MenuItem>}
           {storeHidden && <MenuItem icon="home-01" onClick={() => setOff([STORE_ID], false)}>Show {storePlace.name} on Home</MenuItem>}
-          {/* Then what a click on the ground can't say: every app picked, or none, and how they are shown. */}
+          {/* Then what a click on the ground can't say: every app picked, or none, and how Home looks (components/PagePanels.tsx). */}
           <MenuSeparator />
           <MenuItem icon="cursor-02" disabled={!pickable.current.length} onClick={() => setPicked(pickable.current)}>Select all</MenuItem>
           {selected.length > 0 && <MenuItem icon="cancel-01" onClick={() => setPicked([])}>Deselect</MenuItem>}
           <MenuSeparator />
-          <ViewRows />
+          <MenuItem icon="magic-wand-01" onClick={() => panels?.show("customize")}>Customize</MenuItem>
         </Menu>
       )}
       {/* On one of several picked icons: what the bar beside them does, for them all. */}

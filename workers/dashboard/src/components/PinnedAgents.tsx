@@ -1,5 +1,5 @@
 // The agents pinned to the top bar: the person's agent sessions they pinned (from the session's page in Agents, or
-// here), each a button in one of the header's bars, after Create, in the order they were pinned. In an app whose file
+// here), each a button in one of the header's bars, after the tabs, in the order they were pinned. In an app whose file
 // is in the Alto cloud, a tap opens that file in the agent's session and its agent hears it (file-agents.ts
 // addToSession, as the tab menu's Add agent does): the agent is told the file opened (session.file.opened, who opened it)
 // and plays along. A pin already in the app shown is pressed, and a tap on it opens its menu. Anywhere else a tap

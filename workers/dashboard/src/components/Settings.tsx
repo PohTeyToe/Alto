@@ -1,9 +1,8 @@
-import { Fragment, useEffect, useRef, useState, useSyncExternalStore, type FormEvent, type ReactNode } from "react";
+import { Fragment, useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { useLocation, useNavigate } from "react-router";
 import { Group, Panel, Separator } from "react-resizable-panels";
 import { findByName } from "alto-ui/find";
 import { composing, escapes } from "alto-ui/keys";
-import { ScrollFade } from "alto-ui/kit/scroll-fade";
 import { Accounts } from "./Accounts";
 import { Dialog } from "./Dialog";
 import { Menu, MenuItem } from "./Menu";
@@ -45,8 +44,6 @@ import { loadRoles, onRolesChanged, setRoleHolder } from "../lib/roles-account";
 import { shownName } from "../lib/shown-name";
 import type { SettingsPane } from "../lib/sandbox";
 import { SETTINGS_FINDS, type SettingsFind } from "../lib/settings-panes";
-import { bgColors, bgGradient } from "alto-ui/kit/bg-colors";
-import { BACKGROUNDS, THEMES, background, backgroundMotion, onThemeChanged, setBackground, setBackgroundMotion, setTheme, shellScheme, theme } from "../lib/theme";
 import { Icon } from "./Icon";
 import { DEVICE_PUSH_TEXT, PUSH_READY, loadCloudPush, loadPushDevices, removePushDevice, thisPushDeviceId, turnOffPush, turnOnPush, useDevicePush } from "../lib/push";
 import type { PushDeviceSummary } from "../../../cloud/push";
@@ -54,7 +51,7 @@ import { ghostButton } from "./Button";
 import { SignInAgain } from "./SignInAgain";
 import { SESSION_APP } from "../lib/agent-sessions";
 import { ConfirmDialog } from "./HomeSheets";
-import { panelHandle, settingsAside, settingsDialog, settingsHead, settingsHint, settingsLead, settingsSaved, switchToggle } from "./looks";
+import { panelHandle, settingsAside, settingsDialog, settingsHead, settingsHint, settingsLead, settingsSaved } from "./looks";
 
 
 const settingsRow = "settings-row [.settings-pane_&]:min-h-12 [.settings-pane_&]:m-0 [.settings-pane_&]:py-3 [.settings-pane_&]:px-0 [.settings-pane_&]:border-t [.settings-pane_&]:border-t-(color:--dialog-line) flex items-center justify-between gap-3 text-body mt-3";
@@ -138,7 +135,6 @@ export function SettingsDialog({ pane, setting, onPane, onClose }: { pane: Setti
   const shown = (
     <Fragment key={pane}>
       {pane === "ai" && <AiSection />}
-      {pane === "appearance" && <AppearanceSection />}
       {pane === "roles" && <RolesSection />}
       {pane === "connections" && <ConnectionsPane />}
       {pane === "notifications" && PUSH_READY && <NotificationsSection />}
@@ -357,78 +353,6 @@ function NotificationsSection() {
           {error}
         </p>
       )}
-    </section>
-  );
-}
-
-/**
- * Appearance (src/lib/theme.ts): the shell's theme, Home's background and whether it moves, kept in this browser. The
- * theme and the background are each a group of radios, so the arrow keys move the choice, and it shows at once behind
- * the dialog. The backgrounds are a row that scrolls sideways (the kit's ScrollFade), the chosen one ticked. A
- * background's swatch is its colours, still, in the theme's look.
- */
-function AppearanceSection() {
-  const shown = useSyncExternalStore(onThemeChanged, theme);
-  const picked = useSyncExternalStore(onThemeChanged, background);
-  const motion = useSyncExternalStore(onThemeChanged, backgroundMotion);
-  const dark = useSyncExternalStore(onThemeChanged, shellScheme) === "dark";
-  // The chosen background stays in view in its row, as the pane opens and as the arrow keys move the choice.
-  const chosen = useRef<HTMLLabelElement>(null);
-  useEffect(() => void chosen.current?.scrollIntoView({ block: "nearest", inline: "nearest" }), [picked]);
-  // The arrows move the row by two backgrounds, for a mouse that can't scroll sideways.
-  const row = useRef<HTMLDivElement>(null);
-  const step = (by: number) => row.current?.querySelector(".background-choices")?.scrollBy({ left: by * 280, behavior: "smooth" });
-  return (
-    <section aria-labelledby="appearance">
-      <header className={settingsHead}>
-        <h2 id="appearance">Appearance</h2>
-        <p className={settingsLead}>How Alto looks in this browser.</p>
-      </header>
-      <div className={settingsRow}>
-        <span id="theme-choice">Theme</span>
-        {/* One of a few, side by side (the theme): the avatar menu's toggle, with each choice's name. */}
-        <div className="segmented [&_input]:absolute [&_input]:opacity-0 [&_input]:pointer-events-none flex gap-0.5 p-0.5 rounded-full bg-muted [&_label]:relative [&_label]:flex [&_label]:items-center [&_label]:gap-1.5 [&_label]:h-7 [&_label]:py-0 [&_label]:px-3 [&_label]:rounded-full [&_label]:text-ink-subtle [&_label]:text-ui [&_label]:font-normal [&_label]:cursor-pointer [&_label]:[transition:color_150ms_cubic-bezier(0.22,1,0.36,1)] [&_label:hover]:text-ink [&_label:has(:checked)]:bg-popover [&&_label:has(:checked)]:text-ink [&_label:has(:checked)]:[box-shadow:0_0_0_1px_var(--line),0_1px_2px_rgb(0_0_0_/_0.06)] [&_label:has(:focus-visible)]:[outline:2px_solid_var(--ring)] [&_label:has(:focus-visible)]:outline-offset-1" role="radiogroup" aria-labelledby="theme-choice">
-          {THEMES.map((t) => (
-            <label key={t.value}>
-              <input type="radio" name="theme" checked={shown === t.value} onChange={() => setTheme(t.value)} />
-              <Icon name={t.icon} size={14} />
-              {t.label}
-            </label>
-          ))}
-        </div>
-      </div>
-      <div ref={row} className={`${settingsRow} background-row [&_button.ghost]:flex-none [&_button.ghost]:w-7 [&_button.ghost]:p-0 [&_button.ghost]:justify-center [.settings-pane_&]:grid [.settings-pane_&]:grid-cols-[minmax(0,1fr)_auto]`}>
-        <span id="background-choice">
-          Background <span className={settingsRowHint}>Behind your apps on Home.</span>
-        </span>
-        <span className={settingsSaved}>
-          <button type="button" className={ghostButton} aria-label="Earlier backgrounds" onClick={() => step(-1)}>
-            <Icon name="arrow-left-01" size={14} />
-          </button>
-          <button type="button" className={ghostButton} aria-label="More backgrounds" onClick={() => step(1)}>
-            <Icon name="arrow-right-01" size={14} />
-          </button>
-        </span>
-        <ScrollFade x className="background-choices [&_input]:absolute [&_input]:opacity-0 [&_input]:pointer-events-none col-span-full [scroll-snap-type:x_proximity] [scroll-padding-inline:32px] [&>div]:gap-3 [&_label]:relative [&_label]:grid [&_label]:flex-none [&_label]:gap-1.5 [&_label]:w-32 [&_label]:[scroll-snap-align:start] [&_label]:text-muted-foreground [&_label]:text-ui [&_label]:text-center [&_label]:cursor-pointer [&_label:has(:checked)]:text-ink" role="radiogroup" aria-labelledby="background-choice">
-          {BACKGROUNDS.map((b) => (
-            <label key={b.value} ref={picked === b.value ? chosen : undefined}>
-              <input type="radio" name="background" checked={picked === b.value} onChange={() => setBackground(b.value)} />
-              <span className="background-swatch relative bg-background aspect-[16/10] border border-border rounded-md [&>span]:absolute [&>span]:right-1.5 [&>span]:bottom-1.5 [&>span]:grid [&>span]:place-items-center [&>span]:w-5 [&>span]:h-5 [&>span]:rounded-[50%] [&>span]:bg-kit-surface [&>span]:shadow-kit-pill [&>span]:text-kit-ink [&>span]:opacity-0 [&>span]:[scale:0.6] [&>span]:[transition:opacity_150ms_var(--kit-ease),scale_150ms_var(--kit-ease)] [.background-choices_:checked+&>span]:opacity-100 [.background-choices_:checked+&>span]:[scale:1]" style={b.value === "none" ? undefined : { background: bgGradient(bgColors(b.value, dark)) }}>
-                <span>
-                  <Icon name="tick-02" size={12} />
-                </span>
-              </span>
-              {b.label}
-            </label>
-          ))}
-        </ScrollFade>
-      </div>
-      <label className={settingsRow}>
-        <span>
-          Motion <span className={settingsRowHint}>The background flows slowly.</span>
-        </span>
-        <input type="checkbox" role="switch" className={switchToggle} checked={motion} onChange={(e) => setBackgroundMotion(e.target.checked)} />
-      </label>
     </section>
   );
 }

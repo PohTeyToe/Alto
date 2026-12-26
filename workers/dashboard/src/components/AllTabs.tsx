@@ -1,12 +1,16 @@
-// All tabs: the page zooms out to a card among a card for each open tab, over Home's wallpaper, and picking one zooms
-// into it. What is open is shown as it is (LiveTab.tsx): the page in front, and each tab whose app is awake
-// (lib/tabs.ts), are moved over their cards. A tab that sleeps has its icon on its card.
-import { useEffect, useImperativeHandle, useLayoutEffect, useRef, type Ref } from "react";
+// All tabs: the page zooms out to a card among a card for each open tab, over a plain gray that a white page and
+// any of Home's wallpapers stand out from, and picking one zooms into it. What is open is shown as it is (LiveTab.tsx): the page in front, and each tab whose app is awake
+// (lib/tabs.ts), are moved over their cards. A tab that sleeps has its icon on its card. A card is dragged to
+// another's place to reorder the tabs, by the rule the header's are (press-drag.ts); Home's stays first. With only
+// Home open, a card beside it opens a new tab.
+import { useEffect, useImperativeHandle, useLayoutEffect, useRef, useState, type MouseEvent, type PointerEvent as ReactPointerEvent, type Ref } from "react";
+import { flushSync } from "react-dom";
 import { useNavigate } from "react-router";
 import { HOME_TAB_ID, isPageId, NEW_TAB_ID } from "../lib/tab-ids";
-import { useTabInfo } from "../lib/tabs";
+import { reorderTabs, useTabInfo } from "../lib/tabs";
 import { Icon } from "./Icon";
 import { TabPage, lay, moved, panesOf, release, sizePages, type Move } from "./LiveTab";
+import { pressDrag, type Press } from "./press-drag";
 import { TabIcon, tabHref, useCloseTab } from "./TabParts";
 import { Wallpaper } from "./Wallpaper";
 
@@ -19,12 +23,31 @@ const STILL: Move = { x: 0, y: 0, s: 1 };
 /** Something open, over its card: where it is laid out, and how it is moved from there. */
 type Live = { id: string; el: HTMLElement; base: DOMRect; at: Move };
 
+/** How the other cards make room for the one that is dragged. */
+const ROOM = `transform 200ms ${EASE}`;
+/** How close to the top or bottom a dragged card scrolls the rest, and how fast at most. */
+const EDGE_PX = 56;
+const SCROLL_PX = 14;
+
+/** A card's drag. The cards are all one size, so each place is a slot, and nothing is laid out again until the drop. */
+interface Drag extends Press {
+  lis: HTMLElement[];
+  /** Where the cards were as it began, the scroll being `top`. */
+  slots: DOMRect[];
+  top: number;
+  from: number;
+  to: number;
+  /** The dragged card, over everything (`over`). */
+  ghost?: HTMLElement;
+  raf?: number;
+}
+
 export type AllTabsHandle = {
   /** Zooms into tab `id`, or back to what is in front. */
   leave: (id?: string) => void;
 };
 
-export function AllTabs({ ref, tabs, front, beside, onStay, onClose }: {
+export function AllTabs({ ref, tabs, front, beside, onStay, onNew, onClose }: {
   ref: Ref<AllTabsHandle>;
   /** Home's tab, and the open ones after it. */
   tabs: string[];
@@ -34,6 +57,8 @@ export function AllTabs({ ref, tabs, front, beside, onStay, onClose }: {
   beside: { marginLeft: number; marginRight: number };
   /** The tab in front is closed from its card: the next one comes to the front, and all tabs stay. */
   onStay: () => void;
+  /** Opens a new tab. */
+  onNew: () => void;
   onClose: () => void;
 }) {
   const navigate = useNavigate();
@@ -43,6 +68,8 @@ export function AllTabs({ ref, tabs, front, beside, onStay, onClose }: {
   const live = useRef<Live[]>([]);
   const running = useRef<Animation[]>([]);
   const cards = useRef(new Map<string, DOMRect>());
+  /** Over the page and what is open, where the dragged card is drawn. */
+  const over = useRef<HTMLDivElement>(null);
   const leaving = useRef(false);
   /** Where the cards were scrolled to when they were last placed. */
   const top = useRef(0);
@@ -116,8 +143,142 @@ export function AllTabs({ ref, tabs, front, beside, onStay, onClose }: {
     if (!now.current || !cards.current.has(now.current)) if (way === "out" || !has) for (const el of page()) go(el, { opacity: 1 }, { opacity: 0 });
   };
 
+  /** The cards, laid where they belong, come there from where they were (`was`), with what is over them. */
+  const glide = (was: Map<string, DOMRect>) => {
+    for (const [id, to] of cards.current) {
+      const from = was.get(id);
+      const dx = from ? from.left - to.left : 0;
+      const dy = from ? from.top - to.top : 0;
+      if (!dx && !dy) continue;
+      run(picture(id)!.closest("li")!, { transform: `translate(${dx}px, ${dy}px)` }, { transform: "translate(0px, 0px)" });
+      for (const l of live.current) if (l.id === id) run(l.el, { transform: moved({ ...l.at, x: l.at.x + dx, y: l.at.y + dy }) }, { transform: moved(l.at) });
+    }
+  };
+
+  const drag = {
+    /** A touch held still: the card is up, with the edge it has under a pointer. */
+    lift: (d: Drag) => void picture(d.id)?.closest("li")?.setAttribute("data-lifted", ""),
+    begin: (d: Drag) => {
+      if (leaving.current) return false;
+      stop();
+      place(false);
+      d.lis = [...scene.current!.children] as HTMLElement[];
+      d.from = d.to = tabs.indexOf(d.id);
+      const li = d.lis[d.from];
+      if (!li) return false;
+      d.slots = d.lis.map((el) => el.getBoundingClientRect());
+      d.top = root.current!.scrollTop;
+      li.setAttribute("data-lifted", "");
+      // The card itself is behind what is open, so a copy goes over it all. What is open of its own tab shows through the copy, above the others.
+      const slot = d.slots[d.from]!;
+      const box = over.current!.getBoundingClientRect();
+      const ghost = li.cloneNode(true) as HTMLElement;
+      Object.assign(ghost.style, { position: "absolute", left: `${slot.left - box.left}px`, top: `${slot.top - box.top}px`, width: `${slot.width}px` });
+      const card = ghost.querySelector<HTMLElement>("[data-card]")!;
+      card.style.aspectRatio = root.current!.style.getPropertyValue("--page-shape");
+      const own = live.current.filter((l) => l.id === d.id);
+      if (own.length) {
+        const ground = card.querySelector<HTMLElement>(".wallpaper")?.style.background || "var(--bg)";
+        card.replaceChildren();
+        card.style.background = "transparent";
+        for (const { el } of own) Object.assign(el.style, { zIndex: "1", background: ground });
+      }
+      over.current!.replaceChildren(ghost);
+      d.ghost = ghost;
+      li.style.opacity = "0";
+      const room = still() ? "none" : ROOM;
+      for (const el of d.lis) if (el !== li) el.style.transition = room;
+      for (const l of live.current) if (l.id !== d.id) l.el.style.transition = room;
+      // Its moves keep coming over a panel, and the click that ends it is not the link's.
+      try {
+        li.setPointerCapture(d.pointerId);
+      } catch {
+        // The pointer is already gone.
+      }
+      document.documentElement.classList.add("app-reordering");
+      // Near the top or the bottom, the rest scrolls by.
+      const step = () => {
+        const view = root.current?.getBoundingClientRect();
+        if (!view) return;
+        const near = d.y < view.top + EDGE_PX ? d.y - view.top - EDGE_PX : d.y > view.bottom - EDGE_PX ? d.y - view.bottom + EDGE_PX : 0;
+        if (near) root.current!.scrollTop += Math.max(-1, Math.min(1, near / EDGE_PX)) * SCROLL_PX;
+        d.raf = requestAnimationFrame(step);
+      };
+      d.raf = requestAnimationFrame(step);
+      return true;
+    },
+    /** `scrolled`: the cards moved under it, so what is over them keeps up at once. */
+    drag: (d: Drag, scrolled = false) => {
+      const by = root.current!.scrollTop - d.top;
+      const [dx, dy] = [d.x - d.startX, d.y - d.startY];
+      d.ghost!.style.transform = `translate(${dx}px, ${dy}px)`;
+      // Its place: the nearest, but never Home's, the first.
+      const self = d.slots[d.from]!;
+      let best = Infinity;
+      d.slots.forEach((slot, i) => {
+        const far = i ? Math.hypot(slot.left - self.left - dx, slot.top - self.top - dy - by) : Infinity;
+        if (far < best) [best, d.to] = [far, i];
+      });
+      d.lis.forEach((li, i) => {
+        if (i === d.from) return;
+        const slot = d.slots[i > d.from && i <= d.to ? i - 1 : i < d.from && i >= d.to ? i + 1 : i]!;
+        li.style.transform = `translate(${slot.left - d.slots[i]!.left}px, ${slot.top - d.slots[i]!.top}px)`;
+      });
+      for (const { id, el, at } of live.current) {
+        if (id === d.id) {
+          el.style.transform = moved({ ...at, x: at.x + dx, y: at.y + dy });
+          continue;
+        }
+        const i = tabs.indexOf(id);
+        const slot = d.slots[i > d.from && i <= d.to ? i - 1 : i < d.from && i >= d.to ? i + 1 : i]!;
+        el.style.transition = scrolled || still() ? "none" : ROOM;
+        el.style.transform = moved({ ...at, x: at.x + slot.left - d.slots[i]!.left, y: at.y + slot.top - d.slots[i]!.top - by });
+      }
+    },
+    end: (d: Drag, drop: boolean) => {
+      if (d.raf) cancelAnimationFrame(d.raf);
+      if (d.phase !== "dragging") return void scene.current?.querySelector("[data-lifted]")?.removeAttribute("data-lifted");
+      // Where each is now, the dragged one under the pointer: they go on from there.
+      const was = new Map(d.lis.map((li, i) => [tabs[i]!, (i === d.from ? d.ghost! : li).querySelector("[data-card]")!.getBoundingClientRect()]));
+      d.ghost!.remove();
+      document.documentElement.classList.remove("app-reordering");
+      for (const li of d.lis) {
+        li.removeAttribute("data-lifted");
+        for (const p of ["transform", "transition", "opacity"]) li.style.removeProperty(p);
+      }
+      for (const { el } of live.current) for (const p of ["transition", "z-index", "background"]) el.style.removeProperty(p);
+      if (!root.current) return;
+      if (drop && d.to !== d.from) {
+        const order = tabs.filter((id) => id !== d.id);
+        order.splice(d.to, 0, d.id);
+        cards.current = was;
+        // The cards glide to their places as the tabs' new order is laid out.
+        flushSync(() => reorderTabs(order.filter((id) => id !== HOME_TAB_ID)));
+      } else {
+        place(false);
+        glide(was);
+      }
+    },
+  };
+  const steps = useRef(drag);
+  steps.current = drag;
+  const [press] = useState(() =>
+    pressDrag<Drag>(
+      { lift: (d) => steps.current.lift(d), begin: (d) => steps.current.begin(d), drag: (d) => steps.current.drag(d), end: (d, drop) => steps.current.end(d, drop) },
+      (p) => ({ ...p, lis: [], slots: [], top: 0, from: -1, to: -1 }),
+    ),
+  );
+  const dragged = () => (press.current()?.phase === "dragging" ? press.current()! : undefined);
+  // Once a card is up, a moving finger drags it and doesn't scroll. The browser decides that as the touch starts, so this is there before it.
+  useEffect(() => {
+    const list = scene.current!;
+    list.addEventListener("touchmove", press.onTouchMove, { passive: false });
+    return () => list.removeEventListener("touchmove", press.onTouchMove);
+  }, [press]);
+
   const leave = (id = now.current) => {
     if (leaving.current) return;
+    press.finish(false);
     leaving.current = true;
     stop();
     place(false);
@@ -142,6 +303,7 @@ export function AllTabs({ ref, tabs, front, beside, onStay, onClose }: {
     zoomed(front, "out");
     (card ? card.parentElement!.querySelector<HTMLElement>(":scope > a") : box)?.focus({ preventScroll: true });
     return () => {
+      press.finish(false);
       stop();
       for (const { el } of live.current) release(el);
       for (const el of page()) release(el);
@@ -155,25 +317,20 @@ export function AllTabs({ ref, tabs, front, beside, onStay, onClose }: {
     if (shown.current.tabs === tabs && shown.current.front === front) return;
     shown.current = { tabs, front };
     if (leaving.current) return;
+    press.finish(false);
     const was = cards.current;
     stop();
     for (const el of page()) release(el);
     place(true);
-    for (const [id, to] of cards.current) {
-      const from = was.get(id);
-      const dx = from ? from.left - to.left : 0;
-      const dy = from ? from.top - to.top : 0;
-      if (!dx && !dy) continue;
-      run(picture(id)!.closest("li")!, { transform: `translate(${dx}px, ${dy}px)` }, { transform: "translate(0px, 0px)" });
-      for (const l of live.current) if (l.id === id) run(l.el, { transform: moved({ ...l.at, x: l.at.x + dx, y: l.at.y + dy }) }, { transform: moved(l.at) });
-    }
+    glide(was);
   }, [tabs, front]);
 
   // The window or a panel is sized, or a page or an app comes or goes behind: each is laid over its card again.
   useEffect(() => {
     let started = false;
     const again = () => {
-      if (leaving.current) return;
+      // The drop lays them all out.
+      if (leaving.current || dragged()) return;
       stop();
       place(true);
     };
@@ -195,61 +352,87 @@ export function AllTabs({ ref, tabs, front, beside, onStay, onClose }: {
     const onKey = (e: KeyboardEvent) => {
       if (e.key !== "Escape" || e.defaultPrevented || document.querySelector("dialog:modal, [role=menu]")) return;
       e.preventDefault();
-      leave();
+      // The first puts a dragged card back.
+      if (dragged()) press.finish(false);
+      else leave();
     };
     document.addEventListener("keydown", onKey);
     return () => document.removeEventListener("keydown", onKey);
   });
 
   return (
-    <section className="all-tabs absolute inset-0 bg-background" aria-label="All tabs">
-      <Wallpaper />
-      <div
-        ref={root}
-        tabIndex={-1}
-        style={{ left: beside.marginLeft, right: beside.marginRight }}
-        className="absolute top-[var(--header-h)] bottom-0 overflow-x-hidden overflow-y-auto [overscroll-behavior:contain] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden outline-none"
-        onScroll={() => {
-          // Not for the scroll that brought the card in front into view, which it is placed at already.
-          if (leaving.current || root.current!.scrollTop === top.current) return;
-          stop();
-          place(false);
-        }}
-      >
-        <ul ref={scene} className="list-none m-0 min-h-full box-border flex flex-wrap content-center justify-center gap-x-6 gap-y-5 max-desk:gap-x-4 py-8 max-desk:py-5 pr-[max(24px,var(--safe-right))] pb-[calc(32px_+_var(--safe-bottom))] pl-[max(24px,var(--safe-left))] max-desk:px-4 [transform-origin:0_0]">
-          {tabs.map((id) => (
-            <Card
-              key={id}
-              id={id}
-              front={id === front}
-              onPick={() => leave(id)}
-              onClose={id === HOME_TAB_ID ? undefined : () => {
-                if (id === front && tabs.length > 1) onStay();
-                root.current?.focus({ preventScroll: true });
-                close(id, id === front);
-              }}
-            />
-          ))}
-        </ul>
-      </div>
-    </section>
+    <>
+      {/* Search's and Settings' gray (QuickOpen.tsx). */}
+      <section className="all-tabs absolute inset-0 bg-[light-dark(#e9e7e8,#2b2b2c)]" aria-label="All tabs">
+        <div
+          ref={root}
+          tabIndex={-1}
+          style={{ left: beside.marginLeft, right: beside.marginRight }}
+          className="absolute top-[var(--header-h)] bottom-0 overflow-x-hidden overflow-y-auto [overscroll-behavior:contain] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden outline-none"
+          onScroll={() => {
+            // Not for the scroll that brought the card in front into view, which it is placed at already.
+            if (leaving.current || root.current!.scrollTop === top.current) return;
+            const d = dragged();
+            if (d) return steps.current.drag(d, true);
+            stop();
+            place(false);
+          }}
+        >
+          <ul ref={scene} className="list-none m-0 min-h-full box-border flex flex-wrap content-center justify-center gap-x-6 gap-y-5 max-desk:gap-x-4 py-8 max-desk:py-5 pr-[max(24px,var(--safe-right))] pb-[calc(32px_+_var(--safe-bottom))] pl-[max(24px,var(--safe-left))] max-desk:px-4 [transform-origin:0_0]">
+            {tabs.map((id) => (
+              <Card
+                key={id}
+                id={id}
+                front={id === front}
+                onPick={(detail) => press.consumeClick(detail) || leave(id)}
+                onPress={id === HOME_TAB_ID ? undefined : (e) => press.onPointerDown(id, e)}
+                // A touch held still picks the card up, and is not for the browser's menu of a link.
+                onMenu={(e) => press.current()?.touch && e.preventDefault()}
+                onClose={id === HOME_TAB_ID ? undefined : () => {
+                  if (id === front && tabs.length > 1) onStay();
+                  root.current?.focus({ preventScroll: true });
+                  close(id, id === front);
+                }}
+              />
+            ))}
+            {tabs.length === 1 && (
+              <li className={cardBox}>
+                <button type="button" aria-label="New tab" className="group block w-full p-0 border-0 bg-transparent text-ink-secondary [font-family:inherit] font-normal text-start outline-none [&:is(:hover,:focus-visible)]:text-ink" onClick={onNew}>
+                  <span
+                    className="flex items-center justify-center w-full rounded-[12px] bg-[color-mix(in_srgb,var(--fg)_4%,transparent)] group-[:is(:hover,:focus-visible)]:bg-[color-mix(in_srgb,var(--fg)_7%,transparent)] motion-safe:[transition:background-color_150ms_var(--kit-ease)]"
+                    style={{ aspectRatio: "var(--page-shape)" }}
+                  >
+                    <Icon name="add-01" size={24} />
+                  </span>
+                  <span className="flex items-center h-8 pl-1 text-ui leading-ui">New tab</span>
+                </button>
+              </li>
+            )}
+          </ul>
+        </div>
+      </section>
+      <div ref={over} className="absolute inset-0 z-4 overflow-hidden pointer-events-none list-none" aria-hidden inert />
+    </>
   );
 }
 
+/** How wide a card is. */
+const cardBox = "w-[min(300px,calc(50%_-_12px))] max-desk:w-[calc(50%_-_8px)]";
+
 /** A tab's card, in the page's own shape, and its name under it with Close at its end, which nothing that is over the card covers; Home's has none. */
-function Card({ id, front, onPick, onClose }: { id: string; front: boolean; onPick: () => void; onClose?: () => void }) {
+function Card({ id, front, onPick, onPress, onMenu, onClose }: { id: string; front: boolean; onPick: (detail: number) => void; onPress?: (e: ReactPointerEvent) => void; onMenu: (e: MouseEvent) => void; onClose?: () => void }) {
   const info = useTabInfo(id);
   const name = info?.name ?? "…";
   const icon = <TabIcon info={info} name={name} id={id} size={44} />;
   return (
-    <li className={`group relative w-[min(300px,calc(50%_-_12px))] max-desk:w-[calc(50%_-_8px)] ${front ? "text-ink" : "text-ink-secondary has-[a:is(:hover,:focus-visible)]:text-ink"}`}>
+    <li onPointerDown={onPress} onContextMenu={onMenu} className={`group relative select-none [-webkit-touch-callout:none] ${cardBox} ${front ? "text-ink" : "text-ink-secondary has-[a:is(:hover,:focus-visible)]:text-ink"}`}>
       <div
         data-card={id}
-        className="relative overflow-hidden flex items-center justify-center w-full rounded-[12px] bg-background text-(color:--kit-ink-3) shadow-kit-pill [--icon:44px] [&_.icon-tile]:rounded-[10px] group-has-[>a:is(:hover,:focus-visible)]:[box-shadow:0_0_0_3px_color-mix(in_srgb,var(--fg)_12%,transparent),var(--kit-shadow-pill)] motion-safe:[transition:box-shadow_150ms_var(--kit-ease)]"
+        className="relative overflow-hidden flex items-center justify-center w-full rounded-[12px] bg-background text-(color:--kit-ink-3) shadow-kit-pill [--icon:44px] [&_.icon-tile]:rounded-[10px] group-has-[>a:is(:hover,:focus-visible)]:[box-shadow:0_0_0_1px_color-mix(in_srgb,var(--fg)_28%,transparent),var(--kit-shadow-pill)] group-data-lifted:[box-shadow:0_0_0_1px_color-mix(in_srgb,var(--fg)_28%,transparent),var(--kit-shadow-pill)] motion-safe:[transition:box-shadow_150ms_var(--kit-ease)]"
         style={{ aspectRatio: "var(--page-shape)" }}
       >
-        {/* Home in front is laid over its card without its wallpaper, which stays behind it (Layout.tsx). */}
-        {front ? id === HOME_TAB_ID && <Wallpaper /> : isPageId(id) ? <TabPage id={id} icon={icon} /> : icon}
+        {/* Home in front, and a new tab's page always, is laid over its card without its wallpaper, which stays behind it (Layout.tsx). */}
+        {id === NEW_TAB_ID || (front && id === HOME_TAB_ID) ? <Wallpaper /> : front ? null : isPageId(id) ? <TabPage id={id} icon={icon} /> : icon}
       </div>
       <div className="flex items-center gap-1.5 h-8 pl-1 pr-7 text-ui leading-ui [--icon:14px] [&_.icon-tile]:rounded-xs [&>svg]:flex-none" aria-hidden>
         <TabIcon info={info} name={name} id={id} size={14} />
@@ -265,7 +448,7 @@ function Card({ id, front, onPick, onClose }: { id: string; front: boolean; onPi
         onClick={(e) => {
           if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
           e.preventDefault();
-          onPick();
+          onPick(e.detail);
         }}
         onAuxClick={(e) => {
           if (e.button !== 1 || !onClose) return;
@@ -278,6 +461,7 @@ function Card({ id, front, onPick, onClose }: { id: string; front: boolean; onPi
           type="button"
           className="absolute right-0 bottom-1.5 size-5 p-0 inline-flex items-center justify-center border-none rounded-full bg-transparent text-(color:--kit-ink-2) after:content-[''] after:absolute after:-inset-1.5 [&:is(:hover,:focus-visible)]:bg-hover [&:is(:hover,:focus-visible)]:text-ink outline-none"
           aria-label={`Close ${name}`}
+          onPointerDown={(e) => e.stopPropagation()}
           onClick={onClose}
         >
           <Icon name="cancel-01" size={12} />

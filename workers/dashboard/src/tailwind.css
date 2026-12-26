@@ -404,12 +404,6 @@ body {
     translate: 0 -6px;
   }
 }
-/* A panel under the header comes in from its side of the window (Panels.tsx UnderPanel), as the kit's does (packages/ui/src/kit/kit.css .panel), and one that is a sheet from the foot of the page. */
-@keyframes under-panel {
-  from {
-    translate: var(--from, 0) var(--from-foot, 0);
-  }
-}
 /* A phone's bars: the pictures alone, each round. Its Home and tabs button keeps its app's name and its chevron. */
 
 /* A button's default look, in the base layer (src/tailwind.css): every class's rule wins over it, as before, and so do
@@ -730,7 +724,6 @@ textarea:focus-visible:where(:not(.explore-page *)) {
     opacity: 0.45;
   }
 }
-/* Their size, picked in the View menu (lib/home-view.ts), on a desktop: a phone's are a phone's. */
 @keyframes field-shake {
   20% {
     transform: translateX(-8px);

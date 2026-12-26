@@ -1,4 +1,4 @@
-// The ways to get a new app: the header's Create (its New app dialog, StartDialog.tsx) and Home's Add menu.
+// The ways to get a new app: Create on a new tab's page and in the Library (its New app dialog, StartDialog.tsx) and Home's Add menu.
 import { createContext, lazy, useContext, useState } from "react";
 import { LazyPart } from "./ErrorBoundary";
 import { useNavigate } from "react-router";
@@ -11,7 +11,6 @@ import { signIn } from "../lib/sign-in";
 import { useAppFilePicker } from "./DropToInstall";
 import type { IconName } from "./Icon";
 import { useForkFlow } from "./ForkFlow";
-import { Button } from "./Button";
 
 const CreateAppDialog = lazy(() => import("./CreateAppDialog"));
 const StartDialog = lazy(() => import("./StartDialog"));
@@ -100,10 +99,3 @@ export function useNewApp() {
 /** The shell's useNewApp, for a page or an app's pane in it. */
 export const AddMenu = createContext<ReturnType<typeof useNewApp> | null>(null);
 export const useAddMenu = () => useContext(AddMenu)!;
-
-/** The header's Create, which opens the New app dialog (`start`): an outlined button after Search (HeaderMenus.tsx), as high as the person's beside it: 32px, and on a phone 36, for a finger. */
-export const NewAppMenu = ({ start }: { start: () => void }) => (
-  <Button outlined className="max-desk:min-h-9!" aria-haspopup="dialog" onClick={start}>
-    Create
-  </Button>
-);

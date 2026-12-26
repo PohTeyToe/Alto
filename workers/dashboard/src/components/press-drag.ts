@@ -32,7 +32,7 @@ interface Steps<P extends Press> {
 }
 
 /**
- * The press-hold-drag rule the tab strip (useReorder) and Home's icons (useHomeDrag) share: a mouse drag starts after a
+ * The press-hold-drag rule the tab strip (useReorder), the cards of all tabs (AllTabs.tsx) and Home's icons (useHomeDrag) share: a mouse drag starts after a
  * few pixels; a touch has to hold still for LIFT_MS first, so a swipe still scrolls and a tap still opens; once an item
  * is up, a moving finger drags it instead of scrolling; and the click that ends a lift or a drag doesn't open it. Each
  * caller keeps its own placing and moving (`steps`), and its own fields on the press (`make`).

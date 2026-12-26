@@ -1,5 +1,4 @@
-// Search's dialog, on a phone, where the header's bar has no room for its list (AddressBar.tsx; elsewhere the bar is the
-// field, and ⌘K or Ctrl+K goes there), laid out as aiellie.apps' is (apps/apps/src/find.tsx): a field over two parts, at
+// Search's dialog, which ⌘K or Ctrl+K opens, laid out as aiellie.apps' is (apps/apps/src/find.tsx): a field over two parts, at
 // the left everything that was found, by kind (apps, drafts in Dev, Alto's places, files on this device or any host),
 // at the right the one the pointer or the keyboard is on, larger, with what it is and what Enter does. Found by name
 // (alto-ui/find, as the Files app's search), never by what's in a file, and opened as Home and Alto's menus open it.
@@ -139,10 +138,10 @@ export function goTo(to: Where, navigate: ReturnType<typeof useNavigate>) {
 }
 
 /**
- * What a field that searches does, wherever it is (Search's dialog, the header's bar): what `query` finds, the row that is
+ * What the dialog's field does: what `query` finds, the row that is
  * picked and the keys that move it, and opening one, which ends in `done` with where to go.
  */
-export function useSearch(query: string, done: (to: Where) => void) {
+function useSearch(query: string, done: (to: Where) => void) {
   const [picked, setPicked] = useState<string>();
   const [opening, setOpening] = useState<string>();
   const [error, setError] = useState<string>();
@@ -195,7 +194,7 @@ export function useSearch(query: string, done: (to: Where) => void) {
       if (on && !opening) open(on);
     }
   };
-  return { shown, typed, picked, setPicked, pick, on, opening, open, move, onKeyDown, notes, waiting, partly };
+  return { shown, typed, setPicked, pick, on, opening, open, move, onKeyDown, notes, waiting, partly };
 }
 
 /** The words where a name finds nothing: none while files are on their way, which may yet have it. */
@@ -205,7 +204,7 @@ export function NothingFound({ search: { typed, waiting, partly } }: { search: P
 }
 
 /** A row of what was found, under its kind's name where that begins. `lit`: the one Enter opens. */
-export function FoundRow({ search, hit: h, i, lit }: { search: ReturnType<typeof useSearch>; hit: Hit; i: number; lit: boolean }) {
+function FoundRow({ search, hit: h, i, lit }: { search: ReturnType<typeof useSearch>; hit: Hit; i: number; lit: boolean }) {
   return (
     <li role="presentation">
       {h.group !== search.shown[i - 1]?.group && <p className="find-group pt-2.5 px-2.5 pb-1 text-(color:--find-ink-3) text-caption leading-caption">{h.group}</p>}

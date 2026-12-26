@@ -3,28 +3,15 @@ import { setHomeView, useHomeView } from "../lib/home-view";
 import { DOCS, SOURCE, SOURCE_OPEN } from "../name";
 import { VideoDialog } from "./AltoVideo";
 import { IconButton } from "./Button";
-import { GooeyPlus, type GooeyAction } from "./GooeyPlus";
+import type { GooeyAction } from "./GooeyPlus";
 import { useTipsLeft } from "./Tips";
-import { barGoo, headerBar } from "./looks";
+import { headerBar } from "./looks";
 
 /**
- * Home's Help: an item in the account's menu (components/HeaderMenus.tsx) that lets out, from under the account's bar,
- * what tells how Alto works, as the gooey plus lets out its actions. Tips turns Home's tour on (components/Tips.tsx);
- * Docs opens Alto's docs (/docs, readable signed out) in a tab of its own; Video plays Alto's video in a dialog; Source on GitHub
- * shows once the repository is open (name.ts SOURCE_OPEN). While the tips are on, Tips is not among them: it is out in the header (TipsBar).
+ * What Help has, as rows under Help in Alto's menu (HeaderMenus.tsx): what tells how Alto works. Tips turns Home's tour on (components/Tips.tsx), and is
+ * left out away from Home (`tips`) and while they are on, when it is out in the header (TipsBar). Docs opens Alto's docs (/docs, readable signed out) in a
+ * tab of its own; Video plays Alto's video in a dialog, `video`, to be rendered; Source on GitHub shows once the repository is open (name.ts SOURCE_OPEN).
  */
-export function HelpGoo({ open, onClose }: { open: boolean; onClose: (refocus: boolean) => void }) {
-  const { actions, video } = useHelp();
-  return (
-    <>
-      {/* Out of sight until it opens: the bar it is behind has no ground of its own to cover it. */}
-      <GooeyPlus className={`${barGoo} account-goo [&.goo]:absolute top-0 left-0 -z-1 [transition:opacity_150ms_ease-out] [&:not([data-open])]:opacity-0 [&:not([data-open])]:[transition-delay:200ms]`} label="Help" toward="down" actions={actions} open={open} onClose={onClose} />
-      {video}
-    </>
-  );
-}
-
-/** What Help has, for the goo and for the rows under Help in the menu the sidebar's person opens (NavSidebar.tsx), which leaves out `tips` away from Home. Render `video`: the dialog Video plays in. */
 export function useHelp({ tips = true }: { tips?: boolean } = {}) {
   const view = useHomeView();
   const [video, setVideo] = useState(false);
@@ -38,7 +25,7 @@ export function useHelp({ tips = true }: { tips?: boolean } = {}) {
 }
 
 /**
- * Home's tips while they are on: a bar of its own in the header, beside the account's, with the bulb lit and a badge
+ * Home's tips while they are on: a bar of its own at the header's end, with the bulb lit and a badge
  * that counts the tips left, one fewer with each card pressed. A press turns them off, and Tips is back under Help.
  */
 export function TipsBar() {
@@ -46,7 +33,7 @@ export function TipsBar() {
   const left = useTipsLeft();
   if (!view.tips) return null;
   return (
-    // Home's tips while they are on: the lit bulb in a bar of its own beside the account's, which comes in as its
+    // Home's tips while they are on: the lit bulb in a bar of its own, which comes in as its
     // badge does. On it: how many tips are left, in the badge's blue with the bar's surface for its edge. A new number
     // drops in from over the old, as the kit's NumberPop has a number that shrinks (packages/ui/src/kit/motion.css number-down).
     <div className={`${headerBar} tips-bar relative [animation:tips-count-in_150ms_cubic-bezier(0.4,0,0.2,1)] motion-reduce:[animation:none]!`}>

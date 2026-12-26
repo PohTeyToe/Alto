@@ -47,10 +47,6 @@ export const headerBar = `${bar} [&&>:is(button,a)]:h-8 [&&>:is(button,a):first-
 /** What one of those bars holds, flat in a panel (the sidebar's foot, its sheet's head): no surface or edge, its icons as quiet as the panel's rows until the pointer is on one. */
 export const flatBar = "float-bar flex-none flex items-center gap-0.5 [--bar-icon:var(--kit-ink-2)] [&_button:hover]:[--bar-icon:var(--kit-ink)]";
 
-/** A gooey plus drawn as a bar's button is (GooeyPlus.tsx): 32px, the bar's surface with its edge and shade, the bar's ink for the glyphs. The header's Help. */
-export const barGoo =
-  "header-goo [&.header-goo]:[--size:32px] [--goo-ink:var(--kit-surface)] [--goo-glyph:var(--bar-icon)] [--goo-edge:#0000000d] [--goo-shade:#0000000d] [&.header-goo]:dark:[--goo-edge:#ffffff12] [&.header-goo]:dark:[--goo-shade:#00000047] [&.header-goo]:data-[toward=down]:[--step:38px] [&_.goo-blobs]:[filter:url(#goo-filter)_drop-shadow(0_0_1px_var(--goo-edge))_drop-shadow(0_4px_8px_var(--goo-shade))] [&_button_svg]:w-4 [&_button_svg]:h-4 [&_button:is(:hover,_:focus-visible)]:bg-(color:--bar-hover) [&&.header-goo]:[&_button:active]:bg-(color:--bar-press)";
-
 /** Alone on the page, where there is nothing to list yet, as the kit has it (packages/ui/src/kit/kit.css .alone): a quiet line in the middle, and under it the one button that makes the first. */
 export const alone = "alone grid place-content-center justify-items-center gap-3 min-h-60 p-6 text-kit-ink-2 text-center [&>p]:m-0";
 
@@ -130,5 +126,8 @@ export const appFrame = "app-frame [&.loaded]:visible [.app-host:not(.active)_&]
 /** A page that opens a shared file, when it has something to say or ask: its lines together, in the middle. */
 export const shareOpen = "share-open flex-1 min-w-0 flex flex-col items-center justify-center gap-3 p-4 text-center [&_h2]:m-0 [&_p]:m-0 [&_p]:max-w-130 [&_p]:text-pretty [&_p]:wrap-anywhere";
 
-/** Home's page, and an agent session's, which is a Home too: a column under the bar, its icons sized by the View menu. */
+/** The header's glass, and the sidebar's: the wallpaper, or what is under it, shows through, blurred. `--glass`: how much of the page's ground is in it. */
+export const glass = "bg-[color-mix(in_srgb,var(--bg)_var(--glass,62%),transparent)] [-webkit-backdrop-filter:blur(28px)_saturate(1.8)] [backdrop-filter:blur(28px)_saturate(1.8)]";
+
+/** Home's page, and an agent session's, which is a Home too: a column under the bar, its icons sized in Customize. */
 export const homeLook = "home w-full relative pt-6 px-4 pb-2 flex flex-col max-desk:pb-3 desk:[&[data-size='small']_.home-grid]:[--icon:48px] [&.home]:desk:[&[data-size='large']_.home-grid]:[--icon:88px] [&[data-size='small']_.home-column]:[--row:28px] [&&.home]:[&[data-size='large']_.home-column]:[--row:48px]";

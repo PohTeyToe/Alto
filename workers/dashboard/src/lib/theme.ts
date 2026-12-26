@@ -1,5 +1,5 @@
-// The shell's look: its theme, Light, Dark, or System (the default), Home's background and whether it moves, all kept
-// per browser and picked in Settings' Appearance. startup.ts applies the kept theme before the first paint as
+// The shell's look: its theme, Light, Dark, or System (the default), Home's background and whether it moves,
+// and whether the sidebar is flat or floats and is of glass, all kept per browser and picked in Home's and a new tab's Customize (components/PagePanels.tsx). startup.ts applies the kept theme before the first paint as
 // <html data-theme="light|dark">, which tailwind.css keys its dark set and dark: on; this keeps it current when a choice changes
 // (here or in another tab) and, on System, when the system's does. Home's wallpaper is components/Wallpaper.tsx. The
 // shell's frames follow the theme (sandbox.ts). Shell only: importing it sets the page's theme, so nothing @alto-os/host
@@ -10,7 +10,7 @@ import type { ColorScheme } from "./color-scheme";
 
 export type Theme = ColorScheme | "system";
 
-/** The themes, as the avatar menu and Settings offer them. System follows the device. */
+/** The themes, as the avatar menu and a new tab's Customize offer them. System follows the device. */
 export const THEMES: { value: Theme; label: string; icon: IconName }[] = [
   { value: "light", label: "Light", icon: "sun-03" },
   { value: "dark", label: "Dark", icon: "moon-02" },
@@ -43,27 +43,35 @@ const DEFAULT_BACKGROUND: Background = "graphite";
 
 /** Where the shell keeps that Home's background holds still; none is that it moves. */
 const MOTION_KEY = "alto:background-motion";
+/** Where it keeps that the sidebar is solid; none is that it is of glass. */
+const GLASS_KEY = "alto:sidebar-glass";
+/** Where it keeps that the open sidebar floats; none is that it is flat. */
+const FLOATS_KEY = "alto:sidebar-floats";
 
 const DARK = "(prefers-color-scheme: dark)";
 const listeners = new Set<() => void>();
 
-function kept(): { theme: Theme; background: Background; motion: boolean } {
+function kept(): { theme: Theme; background: Background; motion: boolean; glass: boolean; floats: boolean } {
   let theme: Theme = "system";
   let background: Background = DEFAULT_BACKGROUND;
   let motion = true;
+  let glass = true;
+  let floats = false;
   try {
     motion = localStorage.getItem(MOTION_KEY) !== "off";
+    glass = localStorage.getItem(GLASS_KEY) !== "off";
+    floats = localStorage.getItem(FLOATS_KEY) === "on";
     const value = localStorage.getItem(THEME_KEY);
     if (value === "light" || value === "dark") theme = value;
     const picked = localStorage.getItem(BACKGROUND_KEY);
     background = BACKGROUNDS.find((b) => b.value === picked)?.value ?? background;
   } catch {
-    // Storage blocked: System, and the default background, moving.
+    // Storage blocked: System, and the default background, moving, seen through a flat sidebar.
   }
-  return { theme, background, motion };
+  return { theme, background, motion, glass, floats };
 }
 
-let current = typeof document === "undefined" ? { theme: "system" as Theme, background: DEFAULT_BACKGROUND, motion: true } : kept();
+let current = typeof document === "undefined" ? { theme: "system" as Theme, background: DEFAULT_BACKGROUND, motion: true, glass: true, floats: false } : kept();
 
 export function theme(): Theme {
   return current.theme;
@@ -76,6 +84,16 @@ export function background(): Background {
 /** Whether Home's background moves. */
 export function backgroundMotion(): boolean {
   return current.motion;
+}
+
+/** Whether the sidebar is of glass, which the background shows through. */
+export function sidebarGlass(): boolean {
+  return current.glass;
+}
+
+/** Whether the open sidebar is a card, as the panels across from it are; else it is flat, along the window's side. */
+export function sidebarFloats(): boolean {
+  return current.floats;
 }
 
 /** The scheme the shell shows now: the choice, or on System the system's. */
@@ -142,6 +160,18 @@ export function setBackgroundMotion(next: boolean): void {
   apply();
 }
 
+export function setSidebarGlass(next: boolean): void {
+  keep(GLASS_KEY, next ? null : "off");
+  current = { ...current, glass: next };
+  apply();
+}
+
+export function setSidebarFloats(next: boolean): void {
+  keep(FLOATS_KEY, next ? "on" : null);
+  current = { ...current, floats: next };
+  apply();
+}
+
 /** Calls `listener` whenever a choice or the shown scheme may have changed. Returns a stop function. */
 export function onThemeChanged(listener: () => void): () => void {
   listeners.add(listener);
@@ -152,7 +182,7 @@ if (typeof document !== "undefined") {
   apply();
   if (typeof matchMedia === "function") matchMedia(DARK).addEventListener("change", () => current.theme === "system" && apply());
   addEventListener("storage", (e: StorageEvent) => {
-    if (e.key !== THEME_KEY && e.key !== BACKGROUND_KEY && e.key !== MOTION_KEY && e.key !== null) return;
+    if (e.key !== null && ![THEME_KEY, BACKGROUND_KEY, MOTION_KEY, GLASS_KEY, FLOATS_KEY].includes(e.key)) return;
     current = kept();
     apply();
   });
