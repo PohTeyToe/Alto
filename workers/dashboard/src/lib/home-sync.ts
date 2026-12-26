@@ -14,7 +14,7 @@ import { WELCOME_FILE, invalidateApps, pinKey, listApps, movedFromOf, notifyApps
 import { accountNow, loadAccount, onAccountChanged } from "./cloud";
 import { APPS, LIVE_FILES, META, done, req, transaction } from "./db";
 import { setHomeView, viewNow, onHomeViewPicked, type HomeView } from "./home-view";
-import { appIcon, changes, isHere, iconOf, join, keepHere, project, removedSince, sameHome, twins, unmarked, type LocalHome, type Records } from "./home-records";
+import { appIcon, changes, isHere, iconOf, join, keepHere, project, removedSince, sameHome, twins, unmarked, type LocalHome, type Records, type Shown } from "./home-records";
 import { unpressed } from "./first-open";
 import { say } from "./say";
 import { parseLiveWorkerId } from "./live-workers/model";
@@ -103,7 +103,18 @@ async function onHome<T>(fn: (tx: Tx) => Promise<{ changed?: boolean; answer: T 
 
 /** The files hidden on this device are kept in the same list as Home's icons off it (live-files.ts HIDDEN): they are none of Home's. */
 const files = (home: SavedHome) => (home.hidden ?? []).filter((k) => parseLiveWorkerId(k));
-async function local(tx: Tx, kept: Kept): Promise<LocalHome> {
+/**
+ * Whether an app here that nobody asked to have on every device is this browser's alone (LocalHome's `foreign`), by what
+ * the account says of it: else it is that app of the account's. `opened`: it is only opened (brought.ts), so not on Home.
+ * The person's own always are the account's.
+ */
+type Alone = (said: Shown | undefined, opened: boolean) => boolean;
+/** In a first sync: it says nothing, but where the account has it on Home. So it neither puts back one hidden or removed there, nor makes this Home the later one. */
+const AT_FIRST: Alone = (said) => said !== "on";
+/** From then on: what the account says of it holds here too, so a removal takes it off Home here. One only opened stays out of a removal. */
+const SINCE: Alone = (said, opened) => said === undefined || (said === "gone" && opened);
+
+async function local(tx: Tx, kept: Kept, alone = SINCE): Promise<LocalHome> {
   const home = await readHome(tx);
   // The app the Welcome board brought by being on a signed-out Home (Dashboard.tsx pinShown), until the person makes or
   // opens a file of it, or docks it: nobody asked for it, so it goes on no other device. Nor does one a link brought
@@ -112,15 +123,13 @@ async function local(tx: Tx, kept: Kept): Promise<LocalHome> {
   const all = welcome ? ((await req(tx.objectStore(LIVE_FILES).getAll())) as LiveFile[]) : [];
   const brought = all.some((f) => f.app === welcome?.app && f.id !== WELCOME_FILE) ? undefined : welcome?.app;
   const docked = (a: AppSummary) => !!home.dock?.includes(a.id);
-  const own = (a: AppSummary) => ((a.id === brought || unpressed(a)) && !docked(a)) || kept.foreign.includes(a.id);
   const opened = (a: AppSummary) => !!a.brought && !docked(a);
-  // One of these that is on the account's Home is that app there, and leaves Home here when it is removed there. One only opened isn't on Home, and doesn't bring a removed one back.
-  const foreign = (a: AppSummary, said: unknown) => (said === undefined ? own(a) || opened(a) : said === "gone" && opened(a));
+  const unasked = (a: AppSummary) => ((a.id === brought || unpressed(a)) && !docked(a)) || opened(a) || kept.foreign.includes(a.id);
   const apps = tx.apps.map((a) => ({ ...a, moved: movedFromOf(a) }));
   return {
     ...home,
     hidden: (home.hidden ?? []).filter((k) => !parseLiveWorkerId(k)),
-    apps: apps.map((a) => (foreign(a, kept.records[`s|${appIcon(a.bundleId, a.moved)}`]) ? { ...a, foreign: true } : a)),
+    apps: apps.map((a) => (unasked(a) && alone(kept.records[`s|${appIcon(a.bundleId, a.moved)}`] as Shown | undefined, opened(a)) ? { ...a, foreign: true } : a)),
   };
 }
 /** Writes what the records make of Home, where that is another than it is. */
@@ -245,8 +254,8 @@ async function first(user: string): Promise<void> {
     const active = await get<Active>(tx, ACTIVE);
     const kept = await keptOf(tx, user);
     if (active?.user !== user || active.left || !kept || kept.rev !== undefined) return { answer: undefined };
-    const account: Records = Object.fromEntries(unmarked(answer.records, {}, await local(tx, kept)).map((r) => [r.k, r.v]));
-    const home = await local(tx, { ...kept, records: account });
+    const account: Records = Object.fromEntries(unmarked(answer.records, {}, await local(tx, kept, () => false)).map((r) => [r.k, r.v]));
+    const home = await local(tx, { ...kept, records: account }, AT_FIRST);
     const at = arrangedAt(home);
     const held = account.arranged as Arranged | undefined;
     const empty = !answer.records.length;

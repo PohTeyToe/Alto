@@ -488,7 +488,7 @@ async function movedFrom(did: string): Promise<AppSummary | undefined> {
  * Adds a new app's record, unless one with its DID got here since the caller looked (another tab, a second open of
  * the same app): checked and written in one transaction, so a DID is one app here. Returns that app, else undefined.
  * Every install of an app that isn't here comes through it, so here the app is back on Home if removing it (removeApp)
- * took its icon off: one only opened (brought.ts) once the person adds it.
+ * took its icon off: one a link brought (first-open.ts) only once the person adds it.
  */
 export async function addApp(app: InstalledApp): Promise<InstalledApp | undefined> {
   const tx = await transaction([APPS, META], "readwrite");
@@ -496,7 +496,7 @@ export async function addApp(app: InstalledApp): Promise<InstalledApp | undefine
   const same = (await readApps(tx.objectStore(APPS))).find((a) => a.bundleId === app.bundleId);
   if (!same) {
     tx.objectStore(APPS).put(app);
-    if (!app.brought) await putHidden(tx.objectStore(META), standInsOf(app), "shown");
+    if (!app.fromLink) await putHidden(tx.objectStore(META), standInsOf(app), "shown");
   }
   await written;
   if (same) return same;
