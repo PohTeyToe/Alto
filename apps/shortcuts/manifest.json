@@ -1,12 +1,14 @@
 {
   "name": "Shortcuts",
   "short_name": "Shortcuts",
-  "description": "Turn notes into checklists and links into reading lists. Save the steps and run them again.",
+  "description": "Save the steps you repeat on a note, like making a checklist or pulling out links, and run them again on new text. One step can ask AI.",
   "start_url": "/",
   "display": "standalone",
   "icons": [{ "src": "/icon.svg", "sizes": "any", "type": "image/svg+xml" }],
   "alto": {
     "apis": ["ai"],
+    "did": "did:web:alto-os.com:apps:shortcuts",
+    "update": "https://alto-os.com/apps/shortcuts/feed.json",
     "movesIn": true,
     "home": true,
     "actors": { "Shortcuts": { "main": "backend.js" } },

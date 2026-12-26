@@ -99,5 +99,5 @@ Reloading keeps edits until you stop the stub with Ctrl+C. The stub has no shell
 reports that it runs inside Alto.
 
 Build with `pnpm exec vite build -c apps/shortcuts/vite.config.ts`. The app's Vite port is 10087.
-Shortcuts is intended for Explore. The maintainers handle the key and first release. See the
+Release: `pnpm app publish shortcuts` (Mint signs it). See the
 [file handoff decision](ADR-file-handoff.md).

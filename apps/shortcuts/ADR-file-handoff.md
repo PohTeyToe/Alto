@@ -25,8 +25,7 @@ giving the app access to unrelated files or letting a saved action write into a 
   sending text to AI, even when another editor or an imported shortcut supplied the step. A note requested at
   run time stays in that tab, outside the library, agent tools and exports.
 - Copy or download the result in a separate gesture. The destination app decides how to handle pasted text.
-- People will add Shortcuts from Explore. The maintainers handle the signing key and first release.
-  Leave the DID, publisher key and update feed out of this change.
+- People add Shortcuts from Explore.
 
 ## Alternatives
 
