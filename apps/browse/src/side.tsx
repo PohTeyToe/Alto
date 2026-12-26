@@ -1,7 +1,7 @@
 // The right panel: Info, and beside it the files the person opened there, each in a tab of its own. Such a file is the file
 // itself, in its own app and to use, as in a tab of Alto's; the shell runs it over this page (pane.tsx LiveFile).
 import { Add01Icon, ArrowUpRight01Icon, SidebarRight01Icon } from "@hugeicons/core-free-icons";
-import { IconButton, Item, Menu, TabStrip } from "alto-ui/kit";
+import { IconButton, Item, Menu, Skeleton, TabStrip } from "alto-ui/kit";
 import { entryOf, opensHere, type FileEntry } from "./files";
 import { Glyph, Info, LiveFile, useBrowse } from "./pane";
 
@@ -21,7 +21,7 @@ export function SideTabs() {
   return (
     <TabStrip
       label="Info and open files"
-      tabs={[{ id: INFO, label: "Info", fixed: true }, ...tabs.map((entry) => ({ id: entry.id, label: entry.name, media: <Glyph entry={entry} size={16} /> }))]}
+      tabs={[{ id: INFO, label: "Info", fixed: true }, ...tabs.map((entry) => ({ id: entry.id, label: entry.name, media: <Glyph entry={entry} size={16} /> })), ...b.coming.map((id) => ({ id, label: "File", waiting: true }))]}
       value={b.shown[0] || INFO}
       onChange={(id) => b.showTab(id === INFO ? "" : id)}
       onClose={b.closeTab}
@@ -51,6 +51,11 @@ export function Side() {
   return (
     <div className="side">
       {!b.shown[0] && <Info />}
+      {b.coming.includes(b.shown[0]!) && (
+        <div className="side-file">
+          <Skeleton width={72} height={72} radius={16} />
+        </div>
+      )}
       {b.tabs.map(
         (tab) =>
           running.includes(tab.id) && (

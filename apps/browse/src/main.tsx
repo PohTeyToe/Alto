@@ -1,11 +1,11 @@
 // Browse, which people know as Library: the person's files on every host, as a file manager shows them. Places in a sidebar (Library, Recents, Home,
-// Files, Drafts, Shared, each host, Applications and Trash), the place's folders and files as icons, a list, columns or a gallery, in groups of days or kinds when in that
+// Files, Drafts, Shared, each host, Applications and Trash), the place's folders and files as icons, a list, a table, columns or a gallery, in groups of days or kinds when in that
 // order, what there is to say about the selected one beside them, with files open there to use, and the path to it under
 // them. A double press opens a file in its own app. Its owner renames, moves, shares and deletes it; Delete goes to its
 // host's Trash where it has one. Anyone else leaves it.
 // Search finds a file on any host, or an app, by name.
 // It reads only what alto.files.*() gives, which the shell gives Alto's own file apps alone, and never a file's data.
-// Nothing is kept here but how the person likes to look at it. Drawn with the kit (alto-ui/kit,
+// Nothing is kept here but how the person likes to look at it, and where they were. Drawn with the kit (alto-ui/kit,
 // .claude/skills/alto-app/design.md).
 import "./styles.css";
 import { Add01Icon, ArrowLeft02Icon, ArrowRight02Icon, Delete02Icon, DiscoverCircleIcon, FilterIcon, Home01Icon, MoreHorizontalIcon, Robot01Icon, Search01Icon, Settings01Icon, SortByDown02Icon } from "@hugeicons/core-free-icons";
@@ -17,15 +17,16 @@ import { Panels, PanelToggle, usePanels } from "alto-ui/kit/panels";
 import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type DragEvent, type FormEvent, type ReactNode, type RefObject } from "react";
 import { createRoot } from "react-dom/client";
 import { canMove, dropMoves, isDraft, ownsFile, pathTo } from "alto-ui/files";
+import { keep, kept } from "alto-ui/kept";
 import { choosesAll } from "alto-ui/marquee";
 import { folderPicture, type FolderLook } from "alto-ui/folder";
-import { accountIn, addsLocations, appsOf, awaited, choicesIn, countOf, draftsOf, dropWord, dropWordOf, entriesIn, entryOf, facetsOf, going, holderOf, favoritesIn, filters, findEntries, folderId, gathers, hasStore, hostLabel, inOrder, isTimed, items, isComing, joining, keepingWhile, keepsLooks, moveTargets, nearest, NO_FILTER, opensInTrash, opensPages, passes, peopleComing, placeName, samePlace, settled, sharedTargets, silentApps, sortsOf, trashUnread, unlisted, unlistedOf, wayTo, withFavorite, type Entry, type FileEntry, type Made, type Order, type Place, type SortBy } from "./files";
+import { accountIn, addsLocations, appsOf, awaited, choicesIn, countOf, draftsOf, dropWord, dropWordOf, entriesIn, entryOf, facetsOf, going, holderOf, favoritesIn, filters, findEntries, folderId, gathers, hasStore, hostLabel, inOrder, isTimed, items, isComing, joining, keepingWhile, keepsLooks, liveUrl, moveTargets, nearest, NO_FILTER, opensInTrash, opensPages, passes, peopleComing, placeName, samePlace, settled, sharedTargets, silentApps, sortsOf, trashUnread, unlisted, unlistedOf, wayTo, withFavorite, type Entry, type Filter, type FileEntry, type Made, type Order, type Place, type SortBy } from "./files";
 import altoMark from "../../../workers/dashboard/public/icons/icon.svg";
 import { PRODUCT_NAME, STORE_NAME } from "../../../workers/dashboard/src/name";
 import { LookFields, LookPicture } from "./look";
 import { Side, SideTabs } from "./side";
 import { PlaceTree } from "./tree";
-import { BrowseContext, canFilter, DRAG, dragged, FilterItems, Glyph, MenuItems, NewItems, Pane, Picture, placeIcon, SortItems, touch, useBrowse, ViewItems, VIEWS, type Browse, type Dragged, type View } from "./pane";
+import { BrowseContext, canFilter, DRAG, dragged, FilterItems, Glyph, MenuItems, NewItems, Pane, Picture, placeIcon, SortItems, touch, useBrowse, ViewItems, VIEWS, WIDE, Words, type Browse, type Dragged, type Had, type View } from "./pane";
 
 /** The orders as they are kept: a "-" before one that runs the other way. */
 const SORTS = (["name", "kind", "size", "date"] as const).flatMap((by) => [by, `-${by}`] as const);
@@ -87,6 +88,30 @@ function addressOf(place: Place): string {
   }
 }
 
+/**
+ * What a reload comes back to, beside the address: what was gone through, selected, searched and filtered there, how far it
+ * was scrolled, and the files open in the right panel, by their ids alone.
+ */
+interface Visit {
+  places: Place[];
+  at: number;
+  marked: string[];
+  query: string;
+  filter: Filter;
+  tabs: string[];
+  shown: string[];
+  scrolled: Scrolled;
+  had: Had;
+}
+/** By this version's name: a page that keeps something else under another one can't trip over it. */
+const VISIT = "visit:3";
+/** What a first visit is taken to have. */
+const HAD: Had = { here: 0, favorites: 0, hosts: 2, apps: 3, preview: false };
+/** What scrolls: the things here, and the sidebar. */
+const SCROLLS = { pane: ".pane .pane-scroll", places: ".sidebar-list" };
+type Scrolled = Partial<Record<keyof typeof SCROLLS, number>>;
+const scrollers = () => (Object.keys(SCROLLS) as (keyof typeof SCROLLS)[]).map((of) => [of, document.querySelector(SCROLLS[of])] as const);
+
 /** The files open in the right panel, and its tabs by when each was last shown (pane.tsx Browse). */
 interface Beside {
   tabs: FileEntry[];
@@ -119,7 +144,7 @@ function You() {
       skeleton={
         <div className="you-wait">
           <Skeleton width={20} height={20} circle />
-          <Skeleton width={88} />
+          <Words width={88} />
         </div>
       }
     >
@@ -128,42 +153,59 @@ function You() {
   );
 }
 
+/** Rows as the sidebar's own, before they are known. */
+const rowsWait = (n: number) => (
+  <>
+    {Array.from({ length: n }, (_, i) => (
+      <div key={i} className="place-wait">
+        <Skeleton width={20} height={20} radius={5} />
+        <Words width={48 + ((i * 2) % 3) * 16} />
+      </div>
+    ))}
+  </>
+);
+
 /** What the person made a favorite, over their locations: none, and there is no such section. */
-function Favorites({ index }: { index: FileIndex }) {
+function Favorites({ index }: { index: FileIndex | undefined }) {
   const b = useBrowse();
   const { closeSheet } = usePanels();
   // One that went away, or is on a host that hasn't answered, isn't shown.
-  const kept = favoritesIn(index)?.flatMap((id) => entryOf(index, id) ?? []);
-  if (!kept?.length) return null;
+  const kept = (index && favoritesIn(index)?.flatMap((id) => entryOf(index, id) ?? [])) ?? [];
+  if (!(index ? kept.length : b.had.favorites && !b.failed)) return null;
   return (
-    <SidebarSection label="Favorites">
-      {kept.map((entry) => (
-        <SidebarItem key={entry.id} media={<Glyph entry={entry} size={20} />} onClick={() => (b.go(...wayTo(index, entry)), closeSheet())}>
-          {entry.name}
-        </SidebarItem>
-      ))}
+    <SidebarSection label="Favorites" keepAs="favorites">
+      <SkeletonReveal loading={!index} skeleton={rowsWait(b.had.favorites)}>
+        {kept.map((entry) => (
+          <SidebarItem key={entry.id} media={<Glyph entry={entry} size={20} />} onClick={() => (b.go(...wayTo(index!, entry)), closeSheet())}>
+            {entry.name}
+          </SidebarItem>
+        ))}
+      </SkeletonReveal>
     </SidebarSection>
   );
 }
 
 /** The person's apps, under their locations: a press shows one in Applications, and a double press opens it. */
-function Applications({ index }: { index: FileIndex }) {
+function Applications({ index }: { index: FileIndex | undefined }) {
   const b = useBrowse();
   const { closeSheet } = usePanels();
   const all = { at: "apps" } as const;
   return (
-    <SidebarSection label="Applications" end={<IconButton icon={placeIcon(all)} label="Show all applications" onClick={() => (b.go(all), closeSheet())} />}>
-      {inOrder(index, entriesIn(index, [], all), { by: "name", back: false }).map((entry) => (
-        <SidebarItem
-          key={entry.id}
-          media={<Glyph entry={entry} size={20} />}
-          selected={!b.query && b.place.at === "apps" && b.selected === entry.id}
-          onClick={() => (b.go(all, entry.id), closeSheet())}
-          onDoubleClick={() => b.open(entry)}
-        >
-          {entry.name}
-        </SidebarItem>
-      ))}
+    <SidebarSection label="Applications" keepAs="applications" end={<IconButton icon={placeIcon(all)} label="Show all applications" onClick={() => (b.go(all), closeSheet())} />}>
+      <SkeletonReveal loading={!index} skeleton={rowsWait(b.had.apps)}>
+        {index &&
+          inOrder(index, entriesIn(index, [], all), { by: "name", back: false }).map((entry) => (
+            <SidebarItem
+              key={entry.id}
+              media={<Glyph entry={entry} size={20} />}
+              selected={!b.query && b.place.at === "apps" && b.selected === entry.id}
+              onClick={() => (b.go(all, entry.id), closeSheet())}
+              onDoubleClick={() => b.open(entry)}
+            >
+              {entry.name}
+            </SidebarItem>
+          ))}
+      </SkeletonReveal>
     </SidebarSection>
   );
 }
@@ -204,22 +246,28 @@ function Places() {
       }
       foot={(b.index ? accountIn(b.index) !== undefined : !b.failed) && <You />}
     >
-      {index && <Favorites index={index} />}
-      <SidebarSection label="Locations">
+      <Favorites index={index} />
+      <SidebarSection label="Locations" keepAs="locations">
         <SkeletonReveal
           loading={!index && !b.failed}
           skeleton={
-            <div className="places-wait">
-              <Skeleton width={88} />
-              <Skeleton width={72} />
-              <Skeleton width={48} />
-            </div>
+            <>
+              {Array.from({ length: b.had.hosts }, (_, i) => (
+                <div key={i} className="tree-row">
+                  <span className="tree-arrow" />
+                  <Skeleton width={16} height={16} radius={5} />
+                  <span className="tree-name">
+                    <Words width={72 - (i % 2) * 8} />
+                  </span>
+                </div>
+              ))}
+            </>
           }
         >
           {index && <PlaceTree index={index} />}
         </SkeletonReveal>
       </SidebarSection>
-      {index && appsOf(index) && <Applications index={index} />}
+      {(index ? appsOf(index) : !b.failed) && <Applications index={index} />}
     </Sidebar>
   );
 }
@@ -488,12 +536,12 @@ function Bar({ trail, step, searching, setSearching, box }: { trail: { places: P
 function PathBar() {
   const b = useBrowse();
   const index = b.index;
-  if (!index) return <footer className="path" />;
-  const found = b.gathered && b.picked ? holderOf(index, b.picked) : undefined;
+  const found = index && b.gathered && b.picked ? holderOf(index, b.picked) : undefined;
   const place = found ?? b.place;
-  const crumbs: { label: string; to?: Place; drop?: string }[] = [];
+  const crumbs: { label: ReactNode; to?: Place; drop?: string }[] = [];
   if (b.query && !found) crumbs.push({ label: "Search" });
   else if (place.at !== "folder") crumbs.push({ label: placeName(index, place) });
+  else if (!index) crumbs.push(...(place.folder ? [72, 48] : [72]).map((width) => ({ label: <Skeleton width={width} /> })));
   else {
     const path = pathTo(index, place.host, place.folder);
     crumbs.push({ label: hostLabel(index, place.host), to: { ...place, folder: "" }, drop: "" });
@@ -525,7 +573,7 @@ function PathBar() {
       </ScrollFade>
       <span className="path-note" role="status">
         {/* Wherever this is, of every host. One not heard from yet has a skeleton for its count. */}
-        {unlisted(index, { at: "library" }, "")}
+        {index && unlisted(index, { at: "library" }, "")}
       </span>
       {b.short !== "unread" && (
         <SkeletonReveal loading={b.short === "waiting"} skeleton={<Skeleton width={44} />}>
@@ -647,17 +695,26 @@ function App() {
   const index = useMemo(() => listed && { ...listed, files: listed.files.filter((f) => !trash.some((t) => t.key === f.key)) }, [listed, trash]);
   const [failed, setFailed] = useState<string>();
   /** Where the person has been, for Back and Forward. */
-  const [trail, setTrail] = useState<{ places: Place[]; at: number }>({ places: [placeAt()], at: 0 });
+  const [last] = useState(() => {
+    const visit = kept<Visit>(VISIT);
+    const at = placeAt();
+    // Alto may have opened it somewhere else since: then only the right panel is as it was.
+    return visit && { ...visit, here: samePlace(visit.places[visit.at]!, at) };
+  });
+  const back = last?.here ? last : undefined;
+  const [trail, setTrail] = useState<{ places: Place[]; at: number }>(back ? { places: back.places, at: back.at } : { places: [placeAt()], at: 0 });
   /** The ids of what is selected: one thing, or several that a band touched or a press with Shift or ⌘ took in. */
-  const [marked, setMarked] = useState<string[]>([]);
+  const [marked, setMarked] = useState<string[]>(back?.marked ?? []);
   const setSelected = (id: string) => setMarked(id ? [id] : []);
-  const [beside, setBeside] = useState<Beside>({ tabs: [], shown: [""] });
-  const [query, setQuery] = useState("");
+  const [beside, setBeside] = useState<Beside>({ tabs: [], shown: last?.shown ?? [""] });
+  /** The tabs still to come back: once their files are listed. */
+  const [coming, setComing] = useState<string[]>(last?.tabs ?? []);
+  const [query, setQuery] = useState(back?.query ?? "");
   const [searching, setSearching] = useState(false);
-  const [view, setView] = useKept<View>("view", ["icons", "list", "columns", "gallery"], "icons");
+  const [view, setView] = useKept<View>("view", ["icons", "list", "table", "columns", "gallery"], "icons");
   const [sort, setSort] = useKept<Kept>("sort", SORTS, "name");
   const [timed, setTimed] = useKept<Kept>("sort-timed", SORTS, "date");
-  const [filter, setFilter] = useState(NO_FILTER);
+  const [filter, setFilter] = useState(back?.filter ?? NO_FILTER);
   const [over, setOver] = useState("");
   const [toasts, setToasts] = useState<Toast[]>([]);
   const [ask, setAsk] = useState<Ask>();
@@ -784,6 +841,64 @@ function App() {
     setQuery("");
     setFilter(NO_FILTER);
   }
+
+  useEffect(() => {
+    if (!index || !coming.length) return;
+    const found = coming.flatMap((id) => entryOf(index, id) ?? []).filter((e) => e.kind === "file");
+    const over = !isComing(index);
+    if (!found.length && !over) return;
+    setComing(over ? [] : coming.filter((id) => !found.some((f) => f.id === id)));
+    setBeside(({ tabs, shown }) => {
+      const all = [...tabs, ...found.filter((f) => !tabs.some((t) => t.id === f.id))];
+      // One that is gone is forgotten.
+      return { tabs: all, shown: over ? shown.filter((id) => !id || all.some((t) => t.id === id)) : shown };
+    });
+  }, [index, coming]);
+
+  /** How far each is still to be scrolled, as what is in it comes. */
+  const toScroll = useRef<Scrolled>({ places: last?.scrolled.places, pane: back?.scrolled.pane });
+  useLayoutEffect(() => {
+    for (const [of, box] of scrollers()) {
+      const to = toScroll.current[of];
+      if (!to || !box || (of === "pane" && !entries.length)) continue;
+      box.scrollTop = to;
+      if (box.scrollTop >= to - 1 || (index && !isComing(index))) toScroll.current[of] = undefined;
+    }
+  });
+  /** A tab's id as its file is listed now: a file made here gets another one once its host has it. */
+  const idNow = (id: string) => {
+    const tab = beside.tabs.find((t) => t.id === id);
+    return tab ? nowOf(tab).id : id;
+  };
+  const had = useRef<Had>(last ? { ...last.had, here: back?.had.here ?? 0 } : HAD);
+  if (index && !isComing(index)) had.current = { here: entries.length, favorites: favoritesIn(index)?.filter((id) => entryOf(index, id)).length ?? 0, hosts: index.hosts.length, apps: appsOf(index)?.length ?? 0, preview: picked?.kind === "file" && !!liveUrl(picked.file) };
+  const remember = useRef(() => {});
+  remember.current = () =>
+    keep(VISIT, {
+      places: trail.places,
+      at: trail.at,
+      marked,
+      query,
+      filter,
+      tabs: [...beside.tabs.map((t) => idNow(t.id)), ...coming],
+      shown: beside.shown.map(idNow),
+      scrolled: Object.fromEntries(scrollers().map(([of, box]) => [of, toScroll.current[of] || (box?.scrollTop ?? 0)])),
+      had: had.current,
+    } satisfies Visit);
+  useEffect(() => remember.current(), [trail, marked, query, filter, beside, coming, view, index]);
+  useEffect(() => {
+    const scrolled = () => remember.current();
+    // The person's own scroll is not taken back.
+    const theirs = () => void (toScroll.current = {});
+    document.addEventListener("scroll", scrolled, true);
+    document.addEventListener("wheel", theirs, { passive: true });
+    document.addEventListener("pointerdown", theirs, true);
+    return () => {
+      document.removeEventListener("scroll", scrolled, true);
+      document.removeEventListener("wheel", theirs);
+      document.removeEventListener("pointerdown", theirs, true);
+    };
+  }, []);
   function up() {
     if (place.at !== "folder" || !place.folder || !index) return;
     go({ ...place, folder: index.folders.find((d) => d.host === place.host && d.id === place.folder)?.parent ?? "" }, folderId(place.host, place.folder));
@@ -836,8 +951,7 @@ function App() {
     several,
     marked: several.length ? several.map((e) => e.id) : selected ? [selected] : [],
     mark: setMarked,
-    // Columns are for a page with room for them.
-    view: view === "columns" && narrow ? "list" : view,
+    view: narrow && WIDE.includes(view) ? "list" : view,
     setView,
     order,
     setOrder({ by, back }) {
@@ -1038,6 +1152,8 @@ function App() {
     // A file keeps its tab, and runs on in it, when its key changes, as one on this device does when Alto moves it to the cloud.
     tabs: beside.tabs,
     shown: beside.shown,
+    had: had.current,
+    coming,
     showTab: (id) => setBeside((was) => ({ ...was, shown: [id, ...was.shown.filter((x) => x !== id)] })),
     openHere: (entry) =>
       setBeside(({ tabs, shown }) => {
@@ -1045,7 +1161,10 @@ function App() {
         const { id } = tab ?? entry;
         return { tabs: tab ? tabs : [...tabs, entry], shown: [id, ...shown.filter((x) => x !== id)] };
       }),
-    closeTab: (id) => setBeside((was) => without(was, (t) => t.id === id)),
+    closeTab(id) {
+      setComing((all) => all.filter((one) => one !== id));
+      setBeside(({ tabs, shown }) => ({ tabs: tabs.filter((t) => t.id !== id), shown: shown.filter((one) => one !== id) }));
+    },
     emptyTrash() {
       // Only what the person was shown goes.
       const shown = trash;
@@ -1183,6 +1302,7 @@ function App() {
         sizes={{ left: ["208px", "160px", "320px"], right: ["320px", "232px", "70%"] }}
         toggles={{ left: false, right: false }}
         peek
+        keepAs="library"
         left={<Places />}
         right={<Side />}
       >

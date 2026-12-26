@@ -1,5 +1,5 @@
-// What is in the place Browse is at, four ways: icons, a list, columns that go a folder deeper to the right, and a gallery,
-// one thing large over a strip of them all. A press selects, and shows a file in the Info panel; a double press opens (one
+// What is in the place Browse is at, five ways: icons, a list, a table, columns that go a folder deeper to the right, and a
+// gallery, one thing large over a strip of them all. A press selects, and shows a file in the Info panel; a double press opens (one
 // press on a touch screen), and a right press or a long one opens what can be done.
 // The arrow keys move through them; only one is in the tab order.
 import {
@@ -34,11 +34,13 @@ import {
   Link01Icon,
   ListViewIcon,
   Logout03Icon,
+  MoreHorizontalIcon,
   Search01Icon,
   ServerStack01Icon,
   SmartPhone01Icon,
   SortByDown02Icon,
   SquareLock02Icon,
+  TableIcon,
   DiscoverCircleIcon,
   Undo02Icon,
   UserAdd01Icon,
@@ -48,7 +50,7 @@ import type { IconSvgElement } from "@hugeicons/react";
 import { alto, type FileIndex, type IndexedFile, type IndexedFolder, type TrashedFile } from "@alto-os/sdk";
 import { Menu as MenuRoot, MenuContent, MenuContextTrigger } from "@ui-sdk/react/menu";
 import { ago } from "alto-ui/ago";
-import { Avatar, AvatarGroup, cx, Fold, Icon, Item, LikeButton, Line, ScrollFade, Menu, Skeleton, SkeletonReveal, Sub, Switch, Tip, useNarrow, type AnyIcon } from "alto-ui/kit";
+import { Avatar, AvatarGroup, cx, Fold, Icon, IconButton, Item, LikeButton, Line, ScrollFade, Menu, Skeleton, SkeletonReveal, Sub, Switch, Tip, useNarrow, type AnyIcon } from "alto-ui/kit";
 import { drivePicture, folderPicture } from "alto-ui/folder";
 import { chooses, useMarquee } from "alto-ui/marquee";
 import { usePanels } from "alto-ui/kit/panels";
@@ -59,10 +61,13 @@ import { appAwaited, appFiles, appsOf, appUnlisted, authorOf, awaited, changedAt
 import { STORE_NAME } from "../../../workers/dashboard/src/name";
 import { fileIcon } from "alto-ui/file-icon";
 
-export type View = "icons" | "list" | "columns" | "gallery";
+export type View = "icons" | "list" | "table" | "columns" | "gallery";
+/** What needs a page wide enough: on a narrower one they are the list. */
+export const WIDE: View[] = ["table", "columns"];
 export const VIEWS: { value: View; label: string; icon: AnyIcon }[] = [
   { value: "icons", label: "Icons", icon: GridViewIcon },
   { value: "list", label: "List", icon: ListViewIcon },
+  { value: "table", label: "Table", icon: TableIcon },
   { value: "columns", label: "Columns", icon: LayoutThreeColumnIcon },
   { value: "gallery", label: "Gallery", icon: GalleryThumbnailsIcon },
 ];
@@ -77,6 +82,9 @@ export function placeIcon(place: Place): AnyIcon {
   if (place.folder) return Folder01Icon;
   return place.host === "device" ? (touch ? SmartPhone01Icon : LaptopIcon) : place.host === "cloud" ? CloudIcon : ServerStack01Icon;
 }
+
+/** How many there are of what loads (Browse `had`). `preview`: whether what was selected had one. */
+export type Had = { here: number; favorites: number; hosts: number; apps: number; preview: boolean };
 
 /** What the page is showing, and what can be done with it. */
 export interface Browse {
@@ -107,7 +115,7 @@ export interface Browse {
   /** The ids of all that is selected, one or several. */
   marked: string[];
   mark: (ids: string[]) => void;
-  /** The view in use: columns only on a page wide enough. */
+  /** The view in use: a table and columns only on a page wide enough. */
   view: View;
   setView: (view: View) => void;
   /** What the things are in order of. What Search found is best match first. */
@@ -154,6 +162,10 @@ export interface Browse {
   offHome: (entry: Entry) => void;
   /** Makes it one of the sidebar's Favorites, or takes it out of them. */
   favorite: (entry: Entry, on: boolean) => void;
+  /** How many there were here, and of each part of the sidebar, when the page was last whole: for the shape of what is on its way. */
+  had: Had;
+  /** The files that were open in the right panel before a reload, by their ids, until they are listed. */
+  coming: string[];
   /** The files open to use in the right panel, each a tab beside Info. */
   tabs: FileEntry[];
   /** The right panel's tabs by their ids, the one shown first, then by when each last was. Info is "". */
@@ -276,21 +288,21 @@ const whereOf = (b: Browse, entry: Entry) => {
 const whatOf = (b: Browse, entry: Entry) =>
   entry.kind === "app" ? (inApps(b) && entry.app.description) || (b.gathered ? "Applications" : kindOf(entry)) : entry.kind === "draft" ? (entry.draft.added ? "In your apps" : inDrafts(b) ? "Not in your apps yet" : kindOf(entry)) : whereOf(b, entry) ?? kindOf(entry);
 
-/** What a list says of a thing, a column each. */
+/** What a table says of a thing, a column each. */
 const cellsOf = (b: Browse, entry: Entry): string[] =>
   entry.kind === "trashed" ? [kindOf(entry), sentence(ago(entry.file.deleted)), leftOf(entry.file)] : [whatOf(b, entry), sizeOf(b.index!, entry), sentence(entry.kind === "app" && inApps(b) ? ago(entry.app.added) : entry.kind === "draft" && inDrafts(b) ? ago(entry.draft.edited) : openedOf(entry))];
 
-/** The same in one line, where there are no columns: in a list with little room, and in the gallery. */
+/** The same in one line, where there are no columns: in the list, a table with little room, and the gallery. */
 const lineOf = (b: Browse, entry: Entry): string =>
   (entry.kind === "app" && inApps(b) ? [whatOf(b, entry)] : entry.kind === "trashed" ? [kindOf(entry), `deleted ${ago(entry.file.deleted)}`, `${leftOf(entry.file)} left`] : [whatOf(b, entry), sizeOf(b.index!, entry), openedOf(entry)]).filter(Boolean).join(" · ");
 
 // --- The menus. The bar has each of them, and a right press on the page all of them; a right press on a thing, and the
 // bar's More, have what can be done with it.
 
-/** The views there is room for: columns need a wide page. */
+/** The views there is room for. */
 function useViews() {
   const narrow = useNarrow();
-  return VIEWS.filter((v) => !narrow || v.value !== "columns");
+  return VIEWS.filter((v) => !narrow || !WIDE.includes(v.value));
 }
 
 export function ViewItems() {
@@ -714,6 +726,64 @@ function Tiles() {
   );
 }
 
+/** What a right press on it has, at the end of its row, for who doesn't know of that press. */
+function MoreButton({ entry, option }: { entry: Entry; option: RefObject<HTMLElement | null> }) {
+  const b = useBrowse();
+  return (
+    // What happens in its menu bubbles through here, and is no press on the row or beside it.
+    <span
+      onClick={(e) => e.stopPropagation()}
+      onPointerDown={(e) => e.stopPropagation()}
+      onContextMenu={(e) => void (e.currentTarget.contains(e.target as Node) || e.stopPropagation())}
+    >
+      <Menu
+        label={entry.name}
+        align="end"
+        width={220}
+        refocus={() => option.current}
+        onOpenChange={(open) => void (open && !b.marked.includes(entry.id) && b.select(entry.id))}
+        // One tab stop is enough for a list: from its things the keyboard has this menu by its own key, and the bar's More.
+        trigger={<IconButton icon={MoreHorizontalIcon} label={`More for ${entry.name}`} tabIndex={-1} />}
+      >
+        <MenuItems />
+      </Menu>
+    </span>
+  );
+}
+
+function ListItem({ entry, lead }: { entry: Entry; lead: boolean }) {
+  const b = useBrowse();
+  const option = useRef<HTMLDivElement>(null);
+  return (
+    <div className="item" ref={option} {...useOption(entry, lead)}>
+      <Glyph entry={entry} size={36} />
+      <span className="row-words">
+        <span className="row-title">
+          <span>
+            <Name entry={entry} />
+          </span>
+          <SharedMark entry={entry} />
+        </span>
+        <span className="item-line">{(entry.kind === "app" && entry.app.description) || lineOf(b, entry)}</span>
+      </span>
+      <MoreButton entry={entry} option={option} />
+    </div>
+  );
+}
+
+/** A list, in two columns where there is room: each thing's picture, its name and a line about it. */
+function List() {
+  const b = useBrowse();
+  const lead = leadOf(b.entries, b.selected);
+  return (
+    <ScrollFade className="pane-scroll">
+      <div className="list" role="listbox" aria-multiselectable aria-label={b.query ? "Found" : placeName(b.index, b.place)}>
+        <Grouped entries={b.entries}>{(entry) => <ListItem key={entry.id} entry={entry} lead={entry.id === lead} />}</Grouped>
+      </div>
+    </ScrollFade>
+  );
+}
+
 function Row({ entry, lead }: { entry: Entry; lead: boolean }) {
   const b = useBrowse();
   return (
@@ -739,19 +809,24 @@ function Row({ entry, lead }: { entry: Entry; lead: boolean }) {
   );
 }
 
+/** What is over a table's columns. */
+function headsOf(b: Browse): { label: string; value?: SortBy }[] {
+  const sorts = sortsOf(b.place, b.query, b.entries);
+  if (b.place.at === "trash" && !b.query) return [...sorts, { label: "Gone for good in" }];
+  if (inApps(b)) return sorts.flatMap((s) => (s.value === "name" ? [s, { label: "About" }] : [s]));
+  return sorts.map((s) => (b.gathered && s.value === "kind" ? { label: "Where" } : s));
+}
+/** Whether its second column says where a thing is, or what it does, which takes more room than a kind. */
+const saysMore = (b: Browse) => b.gathered || inApps(b) || undefined;
+
+/** A table: a column for each thing there is to say. */
 function Rows() {
   const b = useBrowse();
   const lead = leadOf(b.entries, b.selected);
-  const sorts = sortsOf(b.place, b.query, b.entries);
-  const heads: { label: string; value?: SortBy }[] =
-    b.place.at === "trash" && !b.query
-      ? [...sorts, { label: "Gone for good in" }]
-      : inApps(b)
-        ? sorts.flatMap((s) => (s.value === "name" ? [s, { label: "About" }] : [s]))
-        : sorts.map((s) => (b.gathered && s.value === "kind" ? { label: "Where" } : s));
+  const heads = headsOf(b);
   const { by, back } = b.order;
   return (
-    <div className="rows" data-wide={b.gathered || inApps(b) || undefined}>
+    <div className="rows" data-wide={saysMore(b)}>
       <div className="rows-head">
         {heads.map(({ label, value }) => {
           const on = value === by;
@@ -983,6 +1058,78 @@ function Heart({ entry }: { entry: Entry }) {
 /** The Info tab, about what is selected, else about the place: its picture, its name and who it is by, the file itself where its app shows it, both staying at the top, what there is to say scrolling under them, and at the foot what forks an app and what takes a thing away. */
 export function Info() {
   const b = useBrowse();
+  // What was selected before a reload is known once its file is listed.
+  const waiting = !b.failed && (!b.index || (!!b.selected && !b.picked && b.short === "waiting"));
+  return (
+    <SkeletonReveal loading={waiting} skeleton={<InfoSkeleton />}>
+      <InfoOf />
+    </SkeletonReveal>
+  );
+}
+
+function InfoSkeleton() {
+  const b = useBrowse();
+  return (
+    <div className="info">
+      <div className="info-head">
+        <Skeleton width={56} height={56} radius={14} />
+        <div>
+          <Words width={112} line={22} />
+          <Words width={64} />
+        </div>
+      </div>
+      {b.selected && b.had.preview && (
+        <div className="preview">
+          <Skeleton width={72} height={72} radius={16} />
+        </div>
+      )}
+      {/* A list such as Library has nothing more to say. */}
+      {(b.selected || b.place.at === "folder") && (
+        <div className="info-about">
+          <div>
+            <div className="about">
+              <section>
+                <h4>
+                  <Words width={44} line={18} />
+                </h4>
+                <FactsSkeleton n={b.selected ? 7 : 4} />
+              </section>
+            </div>
+          </div>
+        </div>
+      )}
+      {b.selected && (
+        <div className="info-foot">
+          <Skeleton width="100%" height={36} radius={18} />
+        </div>
+      )}
+    </div>
+  );
+}
+
+/** Rows as Facts has them. `noted`: with a line under each name. */
+const FactsSkeleton = ({ n, noted }: { n: number; noted?: boolean }) => (
+  <dl>
+    {Array.from({ length: n }, (_, i) => (
+      <div key={i}>
+        <dt>
+          <Words width={56 + ((i * 2) % 3) * 16} />
+          {noted && (
+            <small>
+              <Words width={160 - (i % 2) * 32} line={16} />
+            </small>
+          )}
+        </dt>
+        <dd>
+          <Words width={48 + (i % 3) * 16} />
+        </dd>
+      </div>
+    ))}
+  </dl>
+);
+
+function InfoOf() {
+  const b = useBrowse();
   const { index } = b;
   const open = usePanels().isOpen("right");
   const entry = b.picked;
@@ -1203,7 +1350,14 @@ function AppFiles({ app }: { app: ListedApp }) {
       {files.length ? (
         <Things entries={files} onPress={b.open} />
       ) : appAwaited(b.index!, app.did) ? (
-        <Skeleton width={88} />
+        <ul aria-hidden>
+          {[88, 64].map((width) => (
+            <li key={width}>
+              <Skeleton width={20} height={20} radius={5} />
+              <Words width={width} />
+            </li>
+          ))}
+        </ul>
       ) : (
         <p>{appUnlisted(b.index!, app.did) ?? "No files yet"}</p>
       )}
@@ -1251,11 +1405,7 @@ function Tools({ app }: { app: ListedApp }) {
       <SkeletonReveal
         loading={!tools}
         skeleton={
-          <div className="about-wait">
-            <Skeleton width="40%" />
-            <Skeleton width="55%" />
-            <Skeleton width="35%" />
-          </div>
+          <FactsSkeleton n={3} noted />
         }
       >
         {tools && <Few of={tools} rows={rows} />}
@@ -1470,14 +1620,14 @@ function Details({ entry, picked }: { entry: Entry | undefined; picked: boolean 
 
 // --- The pane
 
-/** The thing an arrow, Home or End goes to from `from`, as its view lays them out: on tiles, up and down go a row; a gallery's strip is one row. */
+/** The thing an arrow, Home or End goes to from `from`, as its view lays them out: on tiles and in the list, up and down go a row; a gallery's strip is one row. */
 function optionFrom(from: HTMLElement, key: string): HTMLElement | undefined {
   const list = from.closest<HTMLElement>("[role=listbox]");
   if (!list) return;
   const all = [...list.querySelectorAll<HTMLElement>("[role=option]")];
   const at = all.indexOf(from);
   if (list.classList.contains("thumbs")) return { ArrowLeft: all[at - 1], ArrowRight: all[at + 1], Home: all[0], End: all.at(-1) }[key];
-  if (!list.classList.contains("tiles")) return { ArrowUp: all[at - 1], ArrowDown: all[at + 1], Home: all[0], End: all.at(-1) }[key];
+  if (!list.matches(".tiles, .list")) return { ArrowUp: all[at - 1], ArrowDown: all[at + 1], Home: all[0], End: all.at(-1) }[key];
   // Groups leave rows short, so the row above or below is the one drawn there: its tile over or under this one, else its last.
   const row = (tiles: HTMLElement[], top?: number) => tiles.filter((o) => o.offsetTop === top && o.offsetLeft <= from.offsetLeft).at(-1);
   const above = all.filter((o) => o.offsetTop < from.offsetTop);
@@ -1485,17 +1635,41 @@ function optionFrom(from: HTMLElement, key: string): HTMLElement | undefined {
   return { ArrowLeft: all[at - 1], ArrowRight: all[at + 1], ArrowUp: row(above, above.at(-1)?.offsetTop), ArrowDown: row(below, below[0]?.offsetTop), Home: all[0], End: all.at(-1) }[key];
 }
 
-function PaneSkeleton({ view }: { view: View }) {
-  const n = Array.from({ length: 8 }, (_, i) => i);
+/** A skeleton's line of words, as high as the real one, so what comes stands where it stood. */
+export const Words = ({ width, line = 18 }: { width: number | string; line?: number }) => (
+  <span className="words" style={{ height: line }}>
+    <Skeleton width={width} />
+  </span>
+);
+
+/** The shape of what is on its way, in each view: as many as were here the last time, under a day or a kind when in that order. */
+function PaneSkeleton() {
+  const b = useBrowse();
+  const { view } = b;
+  const n = Array.from({ length: Math.min(b.had.here || 8, 40) }, (_, i) => i);
+  const wide = (i: number, least: number, step: number) => least + ((i * 2) % 5) * step;
+  const grouped = (things: ReactNode) =>
+    !b.query && (b.order.by === "kind" || b.order.by === "date") ? (
+      <div className="group">
+        <p>
+          <Words width={72} line={view === "list" ? 22 : 16} />
+        </p>
+        {things}
+      </div>
+    ) : (
+      things
+    );
   if (view === "icons")
     return (
       <div className="tiles">
-        {n.map((i) => (
-          <div key={i} className="tile">
-            <Skeleton width={48} height={48} radius={12} />
-            <Skeleton width={56 + (i % 3) * 12} />
-          </div>
-        ))}
+        {grouped(
+          n.map((i) => (
+            <div key={i} className="tile">
+              <Skeleton width={48} height={48} radius={12} />
+              <Words width={wide(i, 44, 8)} />
+            </div>
+          )),
+        )}
       </div>
     );
   if (view === "gallery")
@@ -1503,45 +1677,92 @@ function PaneSkeleton({ view }: { view: View }) {
       <div className="gallery">
         <div className="gallery-stage">
           <Skeleton width={144} height={144} radius={36} />
-          <Skeleton width={120} />
+          <Words width={112} line={20} />
+          <Words width={176} />
+          <span className="button-wait">
+            <Skeleton width={60} height={36} radius={18} />
+          </span>
         </div>
         <div className="gallery-strip">
-          <div className="thumbs">
-            {n.map((i) => (
-              <div key={i} className="thumb">
-                <Skeleton width={40} height={40} radius={10} />
-                <Skeleton width={48} />
-              </div>
-            ))}
-          </div>
+          <ScrollFade x>
+            <div className="thumbs">
+              {n.map((i) => (
+                <div key={i} className="thumb">
+                  <Skeleton width={40} height={40} radius={10} />
+                  <Words width={wide(i, 32, 7)} line={16} />
+                </div>
+              ))}
+            </div>
+          </ScrollFade>
         </div>
       </div>
     );
   if (view === "columns")
     return (
-      <div className="column">
-        {n.map((i) => (
-          <div key={i} className="column-row">
-            <Skeleton width={20} height={20} radius={5} />
-            <Skeleton width={72 + (i % 3) * 24} />
+      <div className="columns-wait">
+        {/* A folder's own is beside the one it is in. */}
+        {(b.place.at === "folder" && b.place.folder && !b.query ? [0, 1] : [0]).map((column) => (
+          <div key={column} className="column">
+            {grouped(
+              n.map((i) => (
+                <div key={i} className="column-row">
+                  <Skeleton width={20} height={20} radius={5} />
+                  <Words width={wide(i + column, 64, 16)} />
+                </div>
+              )),
+            )}
           </div>
         ))}
       </div>
     );
+  if (view === "list")
+    return (
+      <div className="list">
+        {grouped(
+          n.map((i) => (
+            <div key={i} className="item">
+              <Skeleton width={36} height={36} radius={10} />
+              <span className="row-words">
+                <Words width={wide(i, 64, 14)} line={20} />
+                <Words width={wide(i + 1, 120, 20)} />
+              </span>
+              <span className="more-wait">
+                <Skeleton width={14} height={4} />
+              </span>
+            </div>
+          )),
+        )}
+      </div>
+    );
+  const heads = headsOf(b);
   return (
-    <div className="rows">
+    <div className="rows" data-wide={saysMore(b)}>
       <div className="rows-head">
-        <Skeleton width={32} />
+        {heads.map(({ label }) => (
+          <Words key={label} width={label.length * 6} line={16} />
+        ))}
       </div>
       <div className="rows-body">
-        {n.map((i) => (
-          <div key={i} className="row">
-            <span className="row-name">
-              <Skeleton width={20} height={20} radius={5} />
-              <Skeleton width={96 + (i % 3) * 40} />
-            </span>
-          </div>
-        ))}
+        {grouped(
+          n.map((i) => (
+            <div key={i} className="row">
+              <span className="row-name">
+                <Skeleton width={20} height={20} radius={5} />
+                <span className="row-words">
+                  <Words width={wide(i, 72, 18)} />
+                  <span className="row-meta">
+                    <Words width={wide(i + 1, 120, 20)} line={16} />
+                  </span>
+                </span>
+              </span>
+              {heads.slice(1).map(({ label }, at) => (
+                <span key={label} className="row-cell">
+                  <Words width={at === 1 ? 44 : wide(i + at, 60, 10)} />
+                </span>
+              ))}
+            </div>
+          )),
+        )}
       </div>
     </div>
   );
@@ -1662,11 +1883,11 @@ export function Pane() {
     },
     () => ground.current?.querySelectorAll<HTMLElement>("[role=option]") ?? [],
   );
-  /** A mouse drag from between the things, or from anywhere in a list's row but its picture and name, draws a band. */
+  /** A mouse drag from between the things, or from anywhere in a row but its picture and words, draws a band. */
   function onPointerDown(e: PointerEvent<HTMLElement>) {
     const at = e.target as Element;
     const on = at.closest("[data-id]");
-    if (b.view === "gallery" || at.closest("button, a") || (on && (!on.classList.contains("row") || at.closest(".glyph, .row-words")))) return;
+    if (b.view === "gallery" || at.closest("button, a") || (on && (!on.matches(".row, .item") || at.closest(".glyph, .row-words")))) return;
     // The scrollbar's own drag scrolls.
     const box = at.getBoundingClientRect();
     if (!on && (e.clientX - box.left > at.clientLeft + at.clientWidth || e.clientY - box.top > at.clientTop + at.clientHeight)) return;
@@ -1687,7 +1908,7 @@ export function Pane() {
           </button>
         </div>
       ) : (
-        <SkeletonReveal loading={waiting} skeleton={<PaneSkeleton view={b.view} />}>
+        <SkeletonReveal loading={waiting} skeleton={<PaneSkeleton />}>
           {b.index && (
             <MenuRoot onOpenChange={(open, { event }) => void (open && pick(event?.target))}>
               <MenuContextTrigger
@@ -1715,6 +1936,8 @@ export function Pane() {
                 ) : b.view === "icons" ? (
                   <Tiles />
                 ) : b.view === "list" ? (
+                  <List />
+                ) : b.view === "table" ? (
                   <Rows />
                 ) : b.view === "gallery" ? (
                   <Gallery />

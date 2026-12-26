@@ -3,6 +3,7 @@ import { Tabs, TabsList, TabsTab } from "@ui-sdk/react/tabs";
 import { useLayoutEffect, useRef, type ReactNode } from "react";
 import { cx, IconButton } from "./index";
 import { Icon, type AnyIcon } from "./icons";
+import { Skeleton } from "./motion";
 import { ScrollFade } from "./scroll-fade";
 
 /** `media`: its own picture, in place of an icon. `fixed`: it can't be closed, and is as wide as its label. */
@@ -12,6 +13,8 @@ export interface StripTab {
   icon?: AnyIcon;
   media?: ReactNode;
   fixed?: boolean;
+  /** What it is of isn't read yet: it has its shape, and `label` is for a screen reader. */
+  waiting?: boolean;
 }
 
 /**
@@ -34,9 +37,9 @@ export function TabStrip({ label, tabs, value, onChange, onClose, add }: { label
           <TabsList aria-label={label}>
             {tabs.map((tab) => (
               <div key={tab.id} role="presentation" className={cx("doctab", tab.fixed && "is-fixed")} data-open={tab.id === value || undefined}>
-                <TabsTab value={tab.id}>
-                  {tab.icon ? <Icon name={tab.icon} size={14} /> : tab.media}
-                  <span>{tab.label}</span>
+                <TabsTab value={tab.id} aria-label={tab.waiting ? tab.label : undefined}>
+                  {tab.waiting ? <Skeleton width={16} height={16} radius={5} /> : tab.icon ? <Icon name={tab.icon} size={14} /> : tab.media}
+                  {tab.waiting ? <Skeleton width={56} /> : <span>{tab.label}</span>}
                 </TabsTab>
                 {onClose && !tab.fixed && <IconButton icon="close" size={12} side="left" label={`Close ${tab.label}`} onClick={() => onClose(tab.id)} />}
               </div>

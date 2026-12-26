@@ -5,6 +5,7 @@ import { LayoutAlignBottomIcon, LayoutAlignLeftIcon, LayoutAlignRightIcon, Sideb
 import { Dialog, DialogBackdrop, DialogContent, DialogTitle } from "@ui-sdk/react/dialog";
 import { createContext, useContext, useEffect, useRef, useState, type CSSProperties, type PointerEvent, type ReactNode, type RefObject } from "react";
 import { Group, Panel, Separator, usePanelRef, type Layout, type LayoutChangedMeta } from "react-resizable-panels";
+import { keep, kept } from "../kept";
 import { cx, IconButton, useBack, useNarrow } from "./index";
 
 type Side = "left" | "right" | "bottom";
@@ -174,7 +175,7 @@ function useSnap(skip: RefObject<boolean>) {
   return { elementRef, onLayoutChange };
 }
 
-export function Panels({ left, right, bottom, headers = {}, headerBorder = {}, glassHeader = false, toggleAt = {}, toggles = {}, sizes = {}, defaultOpen, peek = false, className, children }: {
+export function Panels({ left, right, bottom, headers = {}, headerBorder = {}, glassHeader = false, toggleAt = {}, toggles = {}, sizes = {}, defaultOpen, keepAs, peek = false, className, children }: {
   left?: ReactNode;
   right?: ReactNode;
   bottom?: ReactNode;
@@ -192,6 +193,8 @@ export function Panels({ left, right, bottom, headers = {}, headerBorder = {}, g
   sizes?: Partial<Record<Side, Size>>;
   /** The left one, unless it says otherwise. */
   defaultOpen?: Partial<Record<Side, boolean>>;
+  /** A name to keep the panels under in the page's own storage: which are open, and the sizes the person drags them to. */
+  keepAs?: string;
   /** The closed left panel floats over the page while the pointer rests on its toggle, as Alto's own sidebar does, without its header. For an app's outer Panels, whose main header has what is in the left one's. */
   peek?: boolean;
   className?: string;
@@ -200,7 +203,11 @@ export function Panels({ left, right, bottom, headers = {}, headerBorder = {}, g
   const narrow = useNarrow();
   /** Inside another Panels, whose keys are the same: they are for the one the focus is in, else the outer one. */
   const inner = useContext(Control) !== null;
-  const [open, setOpen] = useState({ left: true, right: false, bottom: false, ...defaultOpen });
+  const [was] = useState(() => (keepAs === undefined ? undefined : kept<{ open: Record<Side, boolean>; dragged: Partial<Record<Side, number>> }>(`panels:${keepAs}`)));
+  const [open, setOpen] = useState({ left: true, right: false, bottom: false, ...defaultOpen, ...was?.open });
+  /** The sizes in px that the person dragged them to, where they are kept. */
+  const [dragged, setDragged] = useState(was?.dragged ?? {});
+  useEffect(() => void (keepAs !== undefined && keep(`panels:${keepAs}`, { open, dragged })), [keepAs, open, dragged]);
   // Apart from `open`, so a sheet never comes up by itself as the window gets narrow.
   const [sheet, setSheet] = useState<"left" | "right">();
   const [animating, setAnimating] = useState(false);
@@ -214,7 +221,10 @@ export function Panels({ left, right, bottom, headers = {}, headerBorder = {}, g
 
   const content = { left, right, bottom };
   const has = (side: Side) => content[side] != null;
-  const size = (side: Side) => sizes[side] ?? ([...SIDES[side].size] as Size);
+  const size = (side: Side): Size => {
+    const [start, min, max] = sizes[side] ?? SIDES[side].size;
+    return [dragged[side] ? `${dragged[side]}px` : start, min, max];
+  };
   function toggle(side: Side) {
     if (narrow && side !== "bottom") return setSheet(sheet === side ? undefined : side);
     clearTimeout(timer.current);
@@ -253,6 +263,10 @@ export function Panels({ left, right, bottom, headers = {}, headerBorder = {}, g
   const follow = (sides: Side[]) => (layout: Layout, { isUserInteraction }: LayoutChangedMeta) => {
     if (!isUserInteraction) return;
     setOpen((now) => ({ ...now, ...Object.fromEntries(sides.filter(has).map((side) => [side, (layout[`panel-${side}`] ?? 0) > 0])) }));
+    if (keepAs === undefined) return;
+    const room = sides.includes("bottom") ? column.elementRef.current!.offsetHeight : row.elementRef.current!.offsetWidth;
+    const now = sides.flatMap((side) => (layout[`panel-${side}`] ? [[side, Math.round((layout[`panel-${side}`]! / 100) * room)]] : []));
+    setDragged((had) => ({ ...had, ...Object.fromEntries(now) }));
   };
 
   const leftOpen = open.left && !narrow;

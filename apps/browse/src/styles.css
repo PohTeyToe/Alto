@@ -5,10 +5,10 @@
 .panels-title:has(> .pill) {
   gap: 6px;
 }
-/* Its pills stand 40px clear of what is under them, in every panel alike. */
+/* Its pills stand 64px clear of what is under them, in every panel alike. */
 .panels-head {
-  height: 76px;
-  padding-bottom: 36px;
+  height: 100px;
+  padding-bottom: 60px;
 }
 /* The app's name, a menu, and Alto's, over the sidebar or before the app's. What is after it goes to the other end. */
 .app-name {
@@ -143,11 +143,41 @@ button.app-name {
   height: 36px;
   padding: 0 8px;
 }
-/* The sidebar's tree, before it is known. */
-.places-wait {
+/* The sidebar's rows, before they are known. */
+.place-wait {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 32px;
+  padding: 0 10px;
+}
+.place-wait + .place-wait {
+  margin-top: 2px;
+}
+/* A line of words, before it is known: as high as the line is. */
+.words {
+  display: flex;
+  align-items: center;
+  max-width: 100%;
+  overflow: hidden;
+}
+/* An item's menu button, and a gallery's Open. */
+.more-wait {
   display: grid;
-  gap: 22px;
-  padding: 10px;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+}
+.gallery-stage > .button-wait {
+  flex: none;
+  margin-top: 12px;
+}
+.columns-wait {
+  display: flex;
+  height: 100%;
+}
+.skeleton-reveal-was > :is(.gallery, .info) {
+  height: 100%;
 }
 
 /* The pane fills what the bar and the path leave. What it shows and its skeleton share that room. */
@@ -187,6 +217,7 @@ button.app-name {
 
 /* One thing: gray under the pointer and the keyboard, the selected one on the pick ground. */
 .tile,
+.item,
 .row,
 .column-row,
 .thumb {
@@ -195,11 +226,11 @@ button.app-name {
   -webkit-user-select: none;
   transition: background-color 80ms ease-out;
 }
-:is(.tile, .row, .column-row, .thumb):is(:hover, :focus-visible),
+:is(.tile, .item, .row, .column-row, .thumb):is(:hover, :focus-visible),
 :is(.column-row, .thumb)[data-open] {
   background: var(--hover);
 }
-:is(.tile, .row, .column-row, .thumb)[aria-selected="true"] {
+:is(.tile, .item, .row, .column-row, .thumb)[aria-selected="true"] {
   background: var(--pick);
 }
 /* The band of a drag that selects, as Home's. */
@@ -212,7 +243,7 @@ button.app-name {
   pointer-events: none;
 }
 /* What a dragged file would go into has the outline of what is selected. */
-:is(.tile, .row, .column-row, .thumb, .column, .pane, .tree-row, .path-crumb > *)[data-over] {
+:is(.tile, .item, .row, .column-row, .thumb, .column, .pane, .tree-row, .path-crumb > *)[data-over] {
   box-shadow: inset 0 0 0 1.5px var(--navy);
 }
 
@@ -247,7 +278,7 @@ button.app-name {
   box-shadow: inset 0 0 0 1px var(--line-2);
 }
 /* On gray it is the page's own color, or it would be gone. */
-:is(.tile, .row, .column-row, .thumb):is(:hover, :focus-visible, [data-open]):not([aria-selected="true"]) .is-plate {
+:is(.tile, .item, .row, .column-row, .thumb):is(:hover, :focus-visible, [data-open]):not([aria-selected="true"]) .is-plate {
   background: var(--surface);
 }
 .ext,
@@ -295,7 +326,58 @@ button.app-name {
   -webkit-line-clamp: 2;
 }
 
-/* A list: a name, then what it is, how large and when it was opened. Its head stays while the rows scroll. */
+/* A list: a thing's picture, its name over a line about it, and its menu, two beside each other where there is room. */
+.list {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-content: start;
+  gap: 8px 32px;
+  max-width: 1080px;
+  margin: 0 auto;
+  padding: 4px 16px 24px;
+}
+.list > .group {
+  display: contents;
+}
+.list > .group > p {
+  grid-column: 1 / -1;
+  padding: 0 8px 8px;
+  color: var(--ink);
+  font-size: 16px;
+  line-height: 22px;
+}
+.list > .group + .group > p {
+  padding-top: 28px;
+}
+.item {
+  display: grid;
+  grid-template-columns: 36px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+  min-height: 56px;
+  padding: 8px;
+  border-radius: 14px;
+}
+.item .row-title {
+  font-size: 14px;
+  line-height: 20px;
+}
+.item-line {
+  overflow: hidden;
+  color: var(--ink-2);
+  line-height: 18px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+@container (max-width: 600px) {
+  .list {
+    grid-template-columns: minmax(0, 1fr);
+    padding-inline: 8px;
+  }
+}
+
+/* A table: a name, then what it is, how large and when it was opened. Its head stays while the rows scroll. */
 .rows {
   --cols: minmax(0, 1fr) 132px 84px 128px;
   display: flex;
@@ -315,7 +397,7 @@ button.app-name {
   gap: 12px;
   padding: 0 10px;
 }
-/* A row is the sidebar's, in a list and in the columns. */
+/* A row is the sidebar's, in a table and in the columns. */
 .row,
 .column-row {
   height: 32px;
@@ -381,20 +463,24 @@ button.app-name {
   font-size: 12px;
   line-height: 16px;
 }
-/* Who a shared file is shared with, ringed in its row's ground. The first row has only the head over it: a name goes under. */
+/* Who a shared file is shared with, ringed in its row's ground. The first ones have only the head or the bar over them: a name goes under. */
+.item,
 .row {
   --under: var(--surface);
 }
-.row:is(:hover, :focus-visible) {
+:is(.item, .row):is(:hover, :focus-visible) {
   --under: color-mix(in srgb, var(--surface), var(--ink) 6%);
 }
+.item[aria-selected="true"],
 .row[aria-selected="true"] {
   --under: var(--pick);
 }
+.item .avatar-group,
 .row .avatar-group {
   flex: none;
   padding: 0;
 }
+.item:nth-child(-n + 2) .avatar-group-name,
 .row:first-child .avatar-group-name {
   top: calc(100% + 6px);
   bottom: auto;
@@ -611,6 +697,10 @@ button.app-name {
   flex: 1;
 }
 
+.side > .skeleton-reveal {
+  grid-template: minmax(0, 1fr) / minmax(0, 1fr);
+  height: 100%;
+}
 /* A file open in the right panel: one out of sight keeps its size, as its page keeps running. */
 .side {
   position: relative;
@@ -710,13 +800,6 @@ button.app-name {
 }
 .about section > p {
   margin: -6px 0 8px;
-}
-.about-wait {
-  display: grid;
-  align-content: start;
-  gap: 24px;
-  padding: 16px 0;
-  box-shadow: inset 0 1px var(--line);
 }
 .about-all {
   height: 28px;

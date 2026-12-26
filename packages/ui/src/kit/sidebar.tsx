@@ -3,6 +3,7 @@
 // sidebar.css, so Alto's shell loads it without the rest of the kit.
 import { UnfoldMoreIcon } from "@hugeicons/core-free-icons";
 import { useId, useState, type ButtonHTMLAttributes, type CSSProperties, type MouseEvent, type PointerEvent, type ReactNode, type Ref } from "react";
+import { keep, kept } from "../kept";
 import { Avatar } from "./avatar";
 import { cx } from "./cx";
 import { Icon, type AnyIcon } from "./icons";
@@ -27,14 +28,18 @@ export function Sidebar({ label, name, end, nav, last, foot, children }: { label
   );
 }
 
-/** Rows that belong together, under a label that folds them. `end`: buttons that show while the pointer is on the section, and always on a touch screen. */
-export function SidebarSection({ label, end, defaultOpen = true, children }: { label: string; end?: ReactNode; defaultOpen?: boolean; children: ReactNode }) {
-  const [open, setOpen] = useState(defaultOpen);
+/** Rows that belong together, under a label that folds them. `keepAs`: a name to keep whether it is folded under, in the page's own storage. `end`: buttons that show while the pointer is on the section, and always on a touch screen. */
+export function SidebarSection({ label, end, defaultOpen = true, keepAs, children }: { label: string; end?: ReactNode; defaultOpen?: boolean; keepAs?: string; children: ReactNode }) {
+  const [open, setOpen] = useState(() => (keepAs === undefined ? undefined : kept<boolean>(`section:${keepAs}`)) ?? defaultOpen);
+  const fold = () => {
+    setOpen(!open);
+    if (keepAs !== undefined) keep(`section:${keepAs}`, !open);
+  };
   const id = useId();
   return (
     <section className="sidebar-section" aria-labelledby={id}>
       <div className="sidebar-label">
-        <button type="button" id={id} aria-expanded={open} onClick={() => setOpen(!open)}>
+        <button type="button" id={id} aria-expanded={open} onClick={fold}>
           {label}
           <Icon name="chevron-right" size={14} />
         </button>
