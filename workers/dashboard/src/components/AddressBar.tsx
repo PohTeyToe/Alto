@@ -3,10 +3,11 @@
 // Pressed (or ⌘K), it turns into a field to search from, with what it finds in a list under it (AddressField.tsx). On a
 // phone, too narrow for that, it opens Search's dialog (QuickOpen.tsx). With nothing in front that is an app or a page
 // with a tab (Home, a new tab), it says what it is for.
-import { Suspense, lazy, useRef } from "react";
+import { lazy, useRef } from "react";
 import { NEW_TAB_ID, isPageTabId, startAppId, isStartId } from "../lib/tab-ids";
 import { useTabInfo } from "../lib/tabs";
 import { AppIcon } from "./AppIcon";
+import { LazyPart } from "./ErrorBoundary";
 import { Icon } from "./Icon";
 import { Skeleton, SkeletonReveal } from "./SkeletonReveal";
 import { TabIcon } from "./TabParts";
@@ -57,7 +58,7 @@ export function AddressBar({ id, open, onOpen, onClose }: { id?: string; open: b
   );
   if (!open) return <Tooltip trigger={rest} shortcut="mod+k" side="bottom">Search</Tooltip>;
   return (
-    <Suspense fallback={<div className={quiet} />}>
+    <LazyPart loading={<div className={quiet} />} onFail={onClose}>
       <AddressField
         className={`${ground} bg-kit-hover`}
         name={shows ? name : undefined}
@@ -68,6 +69,6 @@ export function AddressBar({ id, open, onOpen, onClose }: { id?: string; open: b
           if (refocus) requestAnimationFrame(() => button.current?.focus());
         }}
       />
-    </Suspense>
+    </LazyPart>
   );
 }
