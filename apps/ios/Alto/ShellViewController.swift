@@ -169,6 +169,11 @@ final class ShellViewController: UIViewController {
     }
   }
 
+  /// A link that a page made, or a form, which is nothing but its address here: in Alto, or outside.
+  private func follow(_ url: URL) {
+    if !Origin.owns(url) { openOutside(url) } else if !enter(url) { tell("Alto can't open this link", "It goes to a part of Alto that no link opens.") }
+  }
+
   private func whenLoaded(_ work: @escaping (WKWebView) -> Void) {
     if loaded { work(web) } else { waiting.append(work) }
   }
@@ -198,6 +203,11 @@ extension ShellViewController: WKNavigationDelegate {
     if let frame = action.targetFrame, !frame.isMainFrame { return .allow }
     // A new window: createWebViewWith answers.
     guard action.targetFrame != nil else { return .allow }
+    // An app's frame that would take Alto's own page along, by a link or a form. Its sandbox refuses that; here it is a link.
+    if !action.sourceFrame.isMainFrame {
+      follow(url)
+      return .cancel
+    }
     // The address as WebKit reads it, which is the one it loads.
     if linking {
       linking = false
@@ -279,7 +289,7 @@ extension ShellViewController: WKNavigationDelegate {
 extension ShellViewController: WKUIDelegate {
   func webView(_ webView: WKWebView, createWebViewWith configuration: WKWebViewConfiguration, for action: WKNavigationAction, windowFeatures: WKWindowFeatures) -> WKWebView? {
     guard let url = action.request.url else { return nil }
-    if !Origin.owns(url) { openOutside(url) } else if !enter(url) { tell("Alto can't open this link", "It goes to a part of Alto that no link opens.") }
+    follow(url)
     return nil
   }
 

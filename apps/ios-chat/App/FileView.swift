@@ -24,6 +24,7 @@ struct FileView: View {
           .background(Color(.systemBackground))
         }
       }
+      .alert("Alto can't open this link", isPresented: $page.refused) {} message: { Text("It goes to a part of Alto that no link opens.") }
       .navigationTitle(file.name)
       .navigationBarTitleDisplayMode(.inline)
       .toolbar(.hidden, for: .tabBar)
@@ -43,6 +44,8 @@ final class FilePage: NSObject, WKNavigationDelegate, WKUIDelegate {
   enum State: Equatable { case loading, shown, failed(offline: Bool, message: String) }
 
   private(set) var state = State.loading
+  /// A link in the file goes to a part of Alto that no link opens.
+  var refused = false
   @ObservationIgnored private lazy var downloads = Downloads { [weak self] in self?.view.window }
   @ObservationIgnored private var opened: OpenFile?
   @ObservationIgnored private var shares = false
@@ -104,6 +107,8 @@ final class FilePage: NSObject, WKNavigationDelegate, WKUIDelegate {
   func webView(_ view: WKWebView, decidePolicyFor action: WKNavigationAction) async -> WKNavigationActionPolicy {
     if action.shouldPerformDownload { return .download }
     guard action.targetFrame?.isMainFrame != false, let url = action.request.url, ["https", "http", "mailto", "tel"].contains(url.scheme) else { return .allow }
+    // An app's frame that would take Alto's page along: its sandbox refuses that, and so does this.
+    if action.targetFrame?.isMainFrame == true, !action.sourceFrame.isMainFrame { return .cancel }
     if url.originText == AltoServer.shared.origin.originText { return .allow }
     // Anywhere else is Safari's.
     await UIApplication.shared.open(url)
@@ -111,9 +116,9 @@ final class FilePage: NSObject, WKNavigationDelegate, WKUIDelegate {
   }
 
   func webView(_ view: WKWebView, createWebViewWith config: WKWebViewConfiguration, for action: WKNavigationAction, windowFeatures: WKWindowFeatures) -> WKWebView? {
+    guard let url = action.request.url, ["https", "http", "mailto", "tel"].contains(url.scheme) else { return nil }
     // Safari is signed in to Alto too: of Alto's own addresses it gets only those a link may open.
-    if let url = action.request.url, ["https", "http", "mailto", "tel"].contains(url.scheme),
-      url.originText != AltoServer.shared.origin.originText || Linked.has(url) { UIApplication.shared.open(url) }
+    if url.originText == AltoServer.shared.origin.originText, !Linked.has(url) { refused = true } else { UIApplication.shared.open(url) }
     return nil
   }
 

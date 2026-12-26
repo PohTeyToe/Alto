@@ -1,6 +1,6 @@
 // Which addresses of the shell name something, for the shell (src/pages/PathOpen.tsx) and the worker that answers the
 // others with a 404 (worker.ts shellFile). Pure.
-import { cleanHandle } from "./handles";
+import { cleanHandle } from "./handles.ts";
 
 /** The first segments of the shell's own pages: every route of src/main.tsx's, in lower case. */
 export const SHELL_PAGES = ["a", "f", "apps", "agents", "library", "trash", "explore", "privacy", "terms", "docs", "mac", "chat", "dev", "settings", "accounts", "oauth", "dbcr"];
@@ -24,18 +24,22 @@ export function isAddress(pathname: string): boolean {
 }
 
 /**
- * The shell's pages that a link anyone wrote may open, as the iPhone app and Alto for Mac list them too (apps/ios/Alto/Origin.swift):
+ * The shell's pages that a link anyone wrote may open. The iPhone apps' rule is made of this list and linkedPage's
+ * other words (scripts/link-rule.mjs), and Alto for Mac's of a copy of what that prints:
  * never one that does something by its address alone (Settings, accounts, consent, a sign-in's way back, a dev build).
  */
-const LINKED = ["a", "f", "apps", "agents", "library", "trash", "explore", "privacy", "terms", "docs", "mac", "chat"];
+export const LINKED = ["a", "f", "apps", "agents", "library", "trash", "explore", "privacy", "terms", "docs", "mac", "chat"];
+
+/** Looks like a file's address and isn't one: the host's sign-in frame (worker.ts). */
+export const NOT_LINKED = ["dbat"];
 
 /** `value`, when it is a page of this shell's that a link may open: Home, one of LINKED, or a file's address. */
 export function linkedPage(value: unknown): string | undefined {
   const url = typeof value === "string" && value.length <= 8192 ? URL.parse(value) : null;
   if (!url || url.origin !== location.origin || url.username || url.password) return undefined;
   const first = url.pathname.split("/").find(Boolean)?.toLowerCase();
-  // The host's sign-in frame (worker.ts) looks like a file's address, and an encoded dot or backslash is no link's.
-  if (first === "dbat" || /%(2e|5c)/i.test(url.pathname)) return undefined;
+  // An encoded dot or backslash is no link's.
+  if (NOT_LINKED.includes(first ?? "") || /%(2e|5c)/i.test(url.pathname)) return undefined;
   const may = first === undefined || (SHELL_PAGES.includes(first) ? LINKED.includes(first) : isAddress(url.pathname));
   return may ? url.href : undefined;
 }

@@ -1,17 +1,24 @@
 import Foundation
 
-/// Which of Alto's pages a link may open, Home aside (workers/dashboard/src/main.tsx), in Alto here and in the chat app.
-/// Any app and any site can send one, and it opens signed in, so what does something by its address alone (the API,
-/// sign-ins, consent, Settings) is not here.
+/// Which of Alto's addresses a link may open, in Alto here and in the chat app: Home, a page the shell lists for links, or
+/// a cloud file's address, as the shell itself decides (workers/dashboard/src/lib/shell-paths.ts linkedPage), by its own
+/// lists (LinkRule, made of them as the Xcode project is). Any app and any site can send a link, and it opens signed in, so
+/// what does something by its address alone (the API, sign-ins, consent, Settings) is refused.
 nonisolated enum Linked {
-  private static let pages: Set<String> = ["a", "f", "apps", "library", "trash", "explore", "privacy", "terms", "docs", "chat", "agents"]
-
-  /// Whether this address, one of Alto's own, is such a page. Two parsers read "/a/%2e%2e/api" in two ways, so an encoded
-  /// dot or slash is refused.
   static func has(_ page: URL) -> Bool {
-    let path = page.path(percentEncoded: true).lowercased()
-    guard !["\\", "%5c", "%2f", "%2e", "//"].contains(where: path.contains) else { return false }
+    let path = page.path(percentEncoded: true)
+    // Two parsers read "/a/%2e%2e/api" in two ways.
     let parts = path.split(separator: "/").map(String.init)
-    return !parts.contains("..") && !parts.contains(".") && (parts.first.map(pages.contains) ?? true)
+    guard !["\\", "%5c", "%2e"].contains(where: path.lowercased().contains), !parts.contains(".."), !parts.contains(".") else { return false }
+    guard let first = parts.first?.lowercased() else { return true }
+    if LinkRule.never.contains(first) { return false }
+    if LinkRule.pages.contains(first) { return LinkRule.linked.contains(first) }
+    return parts.count > 1 && isHandle(first)
+  }
+
+  /// handles.ts cleanHandle.
+  private static func isHandle(_ word: String) -> Bool {
+    let handle = word.hasPrefix("@") ? String(word.dropFirst()) : word
+    return handle.range(of: LinkRule.handle, options: .regularExpression) != nil && !handle.contains("--") && !LinkRule.reserved.contains(handle)
   }
 }
