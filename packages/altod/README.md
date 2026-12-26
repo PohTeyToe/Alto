@@ -75,7 +75,8 @@ Anything else is refused at `start`, before altod serves.
   On a resend, altod leaves an intact `<hash>.wbn` in place for active downloads and replaces a damaged one
   before restoring the module.
   altod reuses the checks while both files are unchanged. It waits 10 minutes before checking a failed
-  copy again unless that file changes. Any change that can leave a damaged file must also repair the
+  copy again unless that file changes. When a good copy can't be written back (no rights, a full disk), it waits 10 seconds
+  before trying again, or less when the files or the rights on `builds/` change. Any change that can leave a damaged file must also repair the
   hosts already in that state.
   A file whose own build lost its files moves to the build the shell
   runs, unless the file has run and that build is older than its own: then it answers `build-gone` (409) until a shell

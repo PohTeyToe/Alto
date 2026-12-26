@@ -94,6 +94,23 @@ const recoveries = new Map<string, Promise<Recovery>>();
 const verified = new Map<string, string>();
 const failures = new Map<string, { stamp: string; until: number }>();
 const RETRY_FAILED_MS = 10 * 60_000;
+// A good copy whose writing failed (no rights, a full disk, a folder named as its module): how that ended, given again until one of
+// its files or the rights on builds/ change or RETRY_WRITE_MS passes. A download needs no sign-in, so it must not
+// check and write up to 32 MB each time.
+const blocked = new Map<string, { state: string; until: number; ended: Promise<Recovery> }>();
+const RETRY_WRITE_MS = 10_000;
+
+/** What decides whether a build's files can be restored, as it is now. */
+function stateOf(dataDir: string, hash: string): string {
+  const builds = join(dataDir, "builds");
+  const { ino, mode, uid } = statSync(builds);
+  const files = ["js", "wbn", "swbn"].map((ext) => {
+    const path = join(builds, `${hash}.${ext}`);
+    const file = lstatSync(path, { throwIfNoEntry: false });
+    return file ? stampOf(path, file) : "";
+  });
+  return [ino, mode, uid, ...files].join(" ");
+}
 
 async function recoverBundle(
   dataDir: string,
@@ -102,6 +119,8 @@ async function recoverBundle(
 ): Promise<boolean> {
   const key = bundlePath(dataDir, build.hash);
   let recovery = recoveries.get(key);
+  const last = recovery ? undefined : blocked.get(key);
+  if (last && last.until > Date.now() && last.state === stateOf(dataDir, build.hash)) recovery = last.ended;
   if (!recovery) {
     recovery = restoreFiles(dataDir, build).finally(() => recoveries.delete(key));
     recoveries.set(key, recovery);
@@ -179,6 +198,8 @@ async function restoreFiles(dataDir: string, { hash, record, did }: BuildRow): P
       const result = await restoreModule();
       if (result) return result;
     }
+    // A copy can't take a folder's place.
+    if (current && file.isDirectory()) return false;
     if (current) unusable = stamp;
     if (!file.isFile() || file.size > MAX_BUNDLE_BYTES) continue;
     const failed = failures.get(source);
@@ -191,11 +212,15 @@ async function restoreFiles(dataDir: string, { hash, record, did }: BuildRow): P
       continue;
     }
     failures.delete(source);
-    const result = await restoreModule(bytes);
-    if (!result) return false;
     if (current) verified.set(bundle, stamp);
-    else if (!(await publishBundle(bundle, bytes, record, unusable))) return false;
-    return result;
+    const write = async () => {
+      const result = await restoreModule(bytes);
+      return result && (current || (await publishBundle(bundle, bytes, record, unusable))) ? result : false;
+    };
+    const ended = write();
+    if ((await ended.catch(() => false)) === true) blocked.delete(bundle);
+    else blocked.set(bundle, { state: stateOf(dataDir, hash), until: Date.now() + RETRY_WRITE_MS, ended });
+    return ended;
   }
   return false;
 }
@@ -213,10 +238,9 @@ async function publishBundle(
     await link(tmp, bundle);
   } catch (e) {
     if ((e as NodeJS.ErrnoException).code !== "EEXIST") throw e;
-    // Replace only the unusable one we saw, whatever it is. A folder stays: a file can't take its place. If another
-    // request won the race, check its file instead.
+    // Replace only the unusable one we saw, whatever it is. If another request won the race, check its file instead.
     const file = lstatSync(bundle, { throwIfNoEntry: false });
-    if (file && !file.isDirectory() && stampOf(bundle, file) === unusable) await rename(tmp, bundle);
+    if (file && stampOf(bundle, file) === unusable) await rename(tmp, bundle);
     else if (!file?.isFile() || file.size > MAX_BUNDLE_BYTES) return false;
     else return verifies(await readFile(bundle), record.bundleHash, record);
   } finally {
