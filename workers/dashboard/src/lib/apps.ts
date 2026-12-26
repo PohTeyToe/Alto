@@ -295,6 +295,12 @@ export function isDevBuild(app: Pick<InstalledApp, "source">): boolean {
   return app.source?.kind === "push" || app.source?.kind === "dev";
 }
 
+/** The id of an app `alto dev` serves starts with this (dev-run.ts). */
+export const DEV_RUN = "dev-run-";
+
+/** Whether an app is one `alto dev` serves: half-written, on its developer's own page. */
+export const isDevRun = (app: Pick<InstalledApp, "id">): boolean => app.id.startsWith(DEV_RUN);
+
 type Provenance = "created" | "imported";
 
 /** Pushes, dev apps and forks are made here; files and URLs come from elsewhere. */
