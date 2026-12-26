@@ -948,12 +948,11 @@ export class Editor {
     this.#rebuild([line, ...this.blocks], caret(line.id, 0));
   }
 
-  /** Everything on the page becomes these blocks, as one change of this person's, with the caret at the start. */
-  fill(blocks: Loose[]) {
+  /** Everything on the page becomes these blocks, and what `page` names beside them, as one change of this person's, with the caret at the start. */
+  fill(blocks: Loose[], page: Edit = {}) {
     if (!this.#editable || !blocks.length) return;
     const next = blocks.map((b) => ({ id: this.#opts.id(), ...b }));
-    this.choose([]);
-    this.#rebuild(next, SOLIDS.includes(next[0]!.kind) ? undefined : caret(next[0]!.id, 0));
+    this.#both(page, this.#opts.page(), () => this.#rebuild(next, SOLIDS.includes(next[0]!.kind) ? undefined : caret(next[0]!.id, 0)));
   }
 
   /** The caret at the end of a block's words, with the keyboard in the page: a press on what is drawn over the block. */
@@ -993,16 +992,21 @@ export class Editor {
    */
   edit({ put, place, remove, ...page }: Edit, was: Page) {
     if (!this.#editable) return;
-    const fields = Object.keys(page) as (keyof typeof page)[];
     const next = edited(this.held, { ...(put && { put }), ...(place && { place }), ...(remove && { remove }) });
     const drawn = next.length !== this.held.length || next.some((b, i) => !same(b, this.held[i]));
-    if (!drawn && !fields.length) return;
+    this.#both(page, was, drawn ? () => this.#rebuild(next) : undefined);
+  }
+
+  /** A change to the blocks (`draw`) and to what is beside them (`page`; `was`: the page before), as one step to undo. */
+  #both(page: Edit, was: Page, draw?: () => void) {
+    const fields = Object.keys(page) as (keyof Edit & keyof Page)[];
+    if (!draw && !fields.length) return;
     // A step of its own, whatever was typed in the second before it.
     const last = this.#undo.at(-1);
     if (last) last.group = undefined;
-    if (drawn) {
+    if (draw) {
       this.choose([]);
-      this.#rebuild(next);
+      draw();
     }
     if (!fields.length) return;
     const step = { before: { ...Object.fromEntries(fields.map((f) => [f, was[f]])), ...(page.files && { files: Object.fromEntries(Object.keys(page.files).map((path) => [path, was.files[path] ?? null])) }) }, after: page };

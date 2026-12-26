@@ -276,7 +276,7 @@ function inputOf(desk: Desk, words: string): string {
   return [
     tagged("page", [head, ...shown].join("\n")),
     !blocks.length && "The page has no blocks yet.",
-    files.length > 0 && `It is a sandbox page. Its files, which read gives whole: ${files.join(", ")}.`,
+    files.length > 0 && `It is a sandbox page. Its files, which read gives whole by path: ${files.join(", ")}.`,
     long && "The page is long, so each block's text is cut short here, with … at its end. read gives the blocks you name whole.",
     here.length > 0 && (desk.caret ? `Their caret is in block ${here[0]}.` : `They have selected ${here.length === 1 ? `block ${here[0]}, or a part of it` : `the blocks ${here.join(", ")}, or parts of them`}.`),
     `What the person says:\n${words}`,
@@ -314,12 +314,27 @@ function toolsOf(desk: () => Desk, did: (part: Part) => void): LanguageModelTool
   const read: LanguageModelTool = {
     name: "read",
     description: `${READ.description} As the page is now, after your own edits.`,
-    inputSchema: { type: "object", properties: { ids: { type: "array", items: { type: "string" }, description: "Only these blocks. Without it, all of them." } } },
-    execute: ({ ids }: { ids?: unknown }) => {
+    inputSchema: {
+      type: "object",
+      properties: {
+        ids: { type: "array", items: { type: "string" }, description: "Only these blocks, and no files but the ones named." },
+        files: { type: "array", items: { type: "string" }, description: "Only these files, by path, and no blocks but the ones named. With neither, the whole page." },
+      },
+    },
+    execute: ({ ids, files }: { ids?: unknown; files?: unknown }) => {
       const page = pageOf(desk());
-      const only = Array.isArray(ids) ? new Set(ids) : undefined;
+      const named = Array.isArray(ids) || Array.isArray(files);
+      const has = (list: unknown, one: string) => (Array.isArray(list) ? list.includes(one) : !named);
+      const answer = {
+        ...metadataOf(page),
+        blocks: blocksOf(page).filter((b) => has(ids, b.id)),
+        files: Object.fromEntries(Object.entries(page.files).filter(([path]) => has(files, path))),
+        comments: desk().page.comments,
+      };
+      const size = JSON.stringify([answer.blocks, answer.files]).length;
+      if (size > WHOLE) throw new Error(`That is ${size.toLocaleString("en-US")} characters, and one read gives ${WHOLE.toLocaleString("en-US")} at most. Name fewer blocks (ids) or files (files).`);
       did({ did: "Read the page" });
-      return { ...metadataOf(page), blocks: blocksOf(page).filter((b) => !only || only.has(b.id)), files: page.files, comments: desk().page.comments };
+      return answer;
     },
   };
   const edit: LanguageModelTool = {

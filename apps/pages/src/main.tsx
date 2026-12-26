@@ -1460,8 +1460,9 @@ function Sheet({ file, state, canEdit, people, cursors, onWhere, author, who, se
   const code = JSON.stringify(state.files);
   const files = useMemo(() => Object.entries(state.files).map(([path, text]) => ({ path, text })), [code]);
   const project = files.length > 0;
-  /** Its Code tab is open. */
+  /** Its Code tab is open. It closes with its files gone, by an undo say. */
   const [coding, setCoding] = useState(false);
+  if (coding && !project) setCoding(false);
   /** How far down its writing was as the tab opened, for the way back. */
   const depth = useRef(0);
   const turn = (code: boolean) => {
@@ -1493,7 +1494,7 @@ function Sheet({ file, state, canEdit, people, cursors, onWhere, author, who, se
     return true;
   };
   const slash = canEdit ? editor?.slash : undefined;
-  // An app's page comes with a template: there is no way yet to pick one here.
+  // An app's page can't be picked here yet: an agent's edit makes one, or an app fence in pasted Markdown.
   // A sandbox page's components are rows of it, each an example that starts with its name.
   const components = slash && project ? componentsOf(files).map(({ name, path }) => ({ kind: "example" as const, label: name, icon: ComponentIcon, about: `From ${path}`, group: "Components" as const, find: "example component", text: `<${name} />` })) : [];
   const offered = [...DOES, ...components, ...KINDS.filter((k) => k.kind === "example"), ...KINDS.filter((k) => k.kind !== "example")];
@@ -1724,8 +1725,7 @@ function Sheet({ file, state, canEdit, people, cursors, onWhere, author, who, se
     const title = (headed ? plain(fromMarkdown(made[0]!.text)) : picked.name.replace(/\.[^.]+$/, "")).slice(0, MAX.title);
     const written = headed ? made.slice(1) : made;
     if (anew) return onMake({ title, ...diff([], written.map((b) => ({ id: newId(), ...b }))) });
-    editor?.fill(written);
-    if (!state.title) send({ title });
+    editor?.fill(written, state.title ? {} : { title });
   }
   /**
    * Starts a page from a template: a new one when that was asked for (the menu's New page), else this one while nothing is written on it (with the template's name and icon where
@@ -1735,8 +1735,7 @@ function Sheet({ file, state, canEdit, people, cursors, onWhere, author, who, se
     setTemplates(false);
     const made = templateBlocks(t);
     if (anew || !blank || !canEdit) return onMake({ title: t.name, icon: t.icon, ...(t.files && { files: t.files }), ...diff([], made.map((b) => ({ id: newId(), ...b }))) });
-    editor?.fill(made);
-    send({ ...(!state.title && { title: t.name }), ...(!state.icon && { icon: t.icon }), ...(t.files && { files: t.files }) });
+    editor?.fill(made, { ...(!state.title && { title: t.name }), ...(!state.icon && { icon: t.icon }), ...(t.files && { files: t.files }) });
   }
 
   // A level is counted from the page's shallowest heading: a page of second headings alone has them at the edge.
@@ -1805,7 +1804,7 @@ function Sheet({ file, state, canEdit, people, cursors, onWhere, author, who, se
           else editor?.press(e.clientX, e.clientY, e.detail);
         }}
       >
-        <article className={project ? "sheet is-project" : "sheet"} data-view={coding && project ? "code" : undefined} style={{ "--preview": device && `${device}px` } as CSSProperties}>
+        <article className={project ? "sheet is-project" : "sheet"} data-view={coding ? "code" : undefined} style={{ "--preview": device && `${device}px` } as CSSProperties}>
           {project && (
             <SandboxHead
               label="Page"
@@ -1825,7 +1824,7 @@ function Sheet({ file, state, canEdit, people, cursors, onWhere, author, who, se
             />
           )}
           {project && annotating && <Annotate onPick={annotate} onClose={() => setAnnotating(false)} />}
-          {project && coding && (
+          {coding && (
             <div className="project-code">
               <Files name={file} files={files} most={PROJECT.files} canEdit={canEdit} dark={dark} onChange={rewrite} onProblem={(text) => say(text, true)} />
             </div>
