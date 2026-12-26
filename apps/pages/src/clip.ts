@@ -99,7 +99,20 @@ export function rowsOf(text: string): string[][] {
 const toCell = (words: string) => words.replace(/\\/g, "\\\\").replace(/\|/g, "\\|").replace(/\n/g, "<br>");
 const fromCell = (cell: string) => cell.trim().replace(/<br\s*\/?>/gi, "\n").replace(/\\([\\|])/g, "$1");
 /** A line of a Markdown table as its cells: split at the bars that aren't escaped, without the bars at its ends. */
-const cellsOf = (line: string) => (line.trim().replace(/^\|/, "").replace(/\|$/, "").match(/(?:\\.|[^|\\])*(?:\||$)/g) ?? []).slice(0, -1).map((cell) => fromCell(cell.replace(/\|$/, "")));
+function cellsOf(line: string): string[] {
+  const row = line.trim();
+  const cells: string[] = [];
+  let start = row.startsWith("|") ? 1 : 0;
+  for (let i = start; i < row.length; i++) {
+    if (row[i] === "\\") i++;
+    else if (row[i] === "|") {
+      cells.push(fromCell(row.slice(start, i)));
+      start = i + 1;
+    }
+  }
+  if (start < row.length) cells.push(fromCell(row.slice(start)));
+  return cells;
+}
 /** Whether a line is the one under a Markdown table's headings: |---|:--:|. */
 const ruled = (line: string) => /^\s*\|?\s*:?-{1,}:?\s*(\|\s*:?-{1,}:?\s*)*\|?\s*$/.test(line) && line.includes("-") && line.includes("|");
 
