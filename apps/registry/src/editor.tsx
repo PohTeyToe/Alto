@@ -12,16 +12,15 @@ import type { useStatewire } from "statewire";
 import { SANDBOX } from "../../pages/backend/src/doc";
 import { Files } from "../../pages/src/sandbox";
 import type { Commands, State } from "../backend/src/host";
-import { draftOf, EXAMPLE, MAX, nameFor, type Component, type Draft, type SandboxFile } from "../backend/src/item";
+import { draftOf, EXAMPLE, MAX, type Component, type Draft, type SandboxFile } from "../backend/src/item";
 import type { Desk } from "./assistant";
 import { View } from "./view";
 
-/** What a new one's code is in until it has a name to be called by. */
-const UNNAMED = "component.tsx";
+/** A new one. It installs into a folder of its name, so its file keeps this one: other files may import it. */
 const START: Draft = {
   title: "",
   about: "",
-  files: [{ path: UNNAMED, text: `// Paste a component here, or write one.\nexport function Hello() {\n  return <button type="button">Hello</button>;\n}\n` }],
+  files: [{ path: "component.tsx", text: `// Paste a component here, or write one.\nexport function Hello() {\n  return <button type="button">Hello</button>;\n}\n` }],
 };
 const plain = ({ title, about, files }: Draft): Draft => ({ title, about, files });
 const same = (a: Draft, b: Draft) => JSON.stringify(plain(a)) === JSON.stringify(plain(b));
@@ -72,10 +71,6 @@ export function Editor({ component: opened, components, commands, once, connecti
   const [draft, setDraft] = useState<Draft>(() => plain(base));
   /** Which new one this is, for `once`. */
   const [dialog] = useState(() => crypto.randomUUID());
-  /** What the code's file is called while the person hasn't named it: after the component, once Add is pressed. */
-  const unnamed = useRef<string | undefined>(UNNAMED);
-  // Named or deleted by hand: another file that gets this name later is theirs.
-  if (!draft.files.some((f) => f.path === unnamed.current)) unnamed.current = undefined;
   const latest = useRef(draft);
   latest.current = draft;
   const dirty = !same(draft, base);
@@ -107,19 +102,7 @@ export function Editor({ component: opened, components, commands, once, connecti
         version = now.version;
         if (both.clash) return say({ text: "Somebody else changed the same lines", detail: "Yours are kept here. Look it over, then save again.", problem: true });
       }
-      // The code's file is called what the component is, unless the person called it something. Before it is sent: they
-      // may type on in it, and a file of another name is another field.
-      const auto = component ? undefined : draft.files.find((f) => f.path === unnamed.current);
-      if (auto) {
-        // A file is told from the others by its path (Files), so never one that another has.
-        const taken = draft.files.filter((f) => f !== auto).map((f) => f.path.replace(/\.[jt]sx?$/, ""));
-        shown = { ...draft, files: draft.files.map((f) => (f === auto ? { ...f, path: `${nameFor(draft.title, taken)}.tsx` } : f)) };
-      }
       const checked = draftOf(shown);
-      if (auto) {
-        unnamed.current = shown.files[draft.files.indexOf(auto)]!.path;
-        setDraft(shown);
-      }
       const saved = component
         ? { ...component, ...checked, ...(await commands.save(component.id, version, checked)) }
         : await once(dialog, async (id, n) => ({ ...checked, id, ...(await commands.add(id, checked, n)) }));
