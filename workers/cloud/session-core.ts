@@ -1258,10 +1258,10 @@ export class SessionCore {
     const files = this.#files();
     for (const f of files) for (const e of f.events) void (f.kind ? this.#poll(f, e.name) : this.#read(f, e.name));
     if (!files.length) return;
-    // One set for later may be the place's own (the next try to stop an agent, agent-session.ts), not the one that looks again here.
+    // One set for later isn't the one that looks again here: it may be from when the session was ended, before it was put back. Nor is one that is past: every try of it failed.
     void this.#place.alarm.get().then((a) => {
       const next = this.#nextKeep(files);
-      return a === null || a > next ? this.#place.alarm.set(next) : undefined;
+      return a === null || a <= Date.now() || a > next ? this.#place.alarm.set(next) : undefined;
     });
   }
   async alarm() {
