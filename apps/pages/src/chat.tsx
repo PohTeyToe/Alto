@@ -221,7 +221,8 @@ function Composer({ assistant, canEdit, sources }: { assistant: Assistant; canEd
   const busy = useAssistant(assistant, (a) => a.turns.some(isBusy));
   const field = useRef<HTMLTextAreaElement>(null);
   /** What is still being read, by its name: nothing is sent until it is there. */
-  const [reading, setReading] = useState<string[]>([]);
+  const [reading, setReading] = useState<{ id: string; name: string }[]>([]);
+  const waits = useRef(new Set<string>());
   const [problem, setProblem] = useState<string>();
   // With a finger, a field that has the focus brings up the keyboard, over what there is to read.
   useLayoutEffect(() => {
@@ -234,14 +235,19 @@ function Composer({ assistant, canEdit, sources }: { assistant: Assistant; canEd
   }, [words]);
   const give = async (name: string, read: () => Given | Promise<Given>) => {
     setProblem(undefined);
-    setReading((was) => [...was, name]);
+    const id = crypto.randomUUID();
+    waits.current.add(id);
+    setReading((was) => [...was, { id, name }]);
+    // One that was removed meanwhile is nothing any more, nor is what went wrong with it.
     try {
-      assistant.give(await read());
+      const file = await read();
+      if (waits.current.has(id)) assistant.give(file);
     } catch (e) {
-      setProblem(errorText(e));
+      if (waits.current.has(id)) setProblem(errorText(e));
     }
-    setReading((was) => was.filter((_, i) => i !== was.indexOf(name)));
+    leave(id);
   };
+  const leave = (id: string) => (waits.current.delete(id), setReading((was) => was.filter((one) => one.id !== id)));
   const add = (list: File[]) => list.forEach((one) => void give(one.name, () => attach(one)));
 
   // The page's "@" menu (tagging.tsx), over the field.
@@ -267,35 +273,28 @@ function Composer({ assistant, canEdit, sources }: { assistant: Assistant; canEd
     else if (link) void give(text, () => ({ ...link, type: "link" }));
   };
 
-  // Dictation: what is said goes after what the field had, until it is stopped, sent or put away.
-  const [hearing, setHearing] = useState<{ stop(): void }>();
-  const heard = useRef<{ stop(): void }>(undefined);
-  const hush = () => {
-    heard.current?.stop();
-    heard.current = undefined;
-    setHearing(undefined);
-  };
+  // Dictation: what is said goes after what is in the field, until the person types.
+  const [hearing, setHearing] = useState<{ stop(): void; drop(): void }>();
   const speak = () => {
     setProblem(undefined);
-    const before = words.trim();
-    const mine = dictate({
-      heard: (said) => heard.current === mine && assistant.set({ words: [before, said].filter(Boolean).join(" ") }),
-      ended: (why) => {
-        if (heard.current !== mine) return;
-        hush();
-        if (why) setProblem(why);
-      },
-      mayRestart: () => !assistant.busy,
-    });
-    heard.current = mine;
-    setHearing(mine);
+    setHearing(
+      dictate({
+        into: field.current!,
+        write: (words) => assistant.set({ words }),
+        ended: (why) => {
+          setHearing(undefined);
+          if (why) setProblem(why);
+        },
+        mayRestart: () => !assistant.busy,
+      }),
+    );
   };
-  useEffect(() => hush, []);
+  useEffect(() => () => hearing?.stop(), [hearing]);
 
   const ready = !!(words.trim() || files.length) && !reading.length;
   const send = () => {
     if (!ready || busy) return;
-    hush();
+    hearing?.drop();
     assistant.send();
   };
   return (
@@ -322,8 +321,8 @@ function Composer({ assistant, canEdit, sources }: { assistant: Assistant; canEd
       )}
       {files.length + reading.length > 0 && (
         <ComposerFiles
-          files={[...files.map(chipOf), ...reading.map((name, i) => ({ id: `reading ${i}`, name, waiting: true }))]}
-          onRemove={(id) => assistant.set({ files: files.filter((_, i) => String(i) !== id) })}
+          files={[...files.map(chipOf), ...reading.map((one) => ({ ...one, waiting: true }))]}
+          onRemove={(id) => (leave(id), assistant.set({ files: files.filter((_, i) => String(i) !== id) }))}
         />
       )}
       <div className="chat-field">
@@ -350,7 +349,7 @@ function Composer({ assistant, canEdit, sources }: { assistant: Assistant; canEd
             send();
           }}
         />
-        {canDictate && <IconButton swap icon={hearing ? StopIcon : Mic01Icon} label={hearing ? "Stop dictation" : "Dictate"} side="top" className={hearing && "is-hearing"} onClick={hearing ? hush : speak} />}
+        {canDictate && <IconButton swap icon={hearing ? StopIcon : Mic01Icon} label={hearing ? "Stop dictation" : "Dictate"} side="top" className={hearing && "is-hearing"} onClick={hearing ? () => hearing.stop() : speak} />}
         <Tip label={busy ? "Stop" : "Send"} side="top">
           <button type="button" className={busy ? "send is-stop" : "send"} aria-label={busy ? "Stop" : "Send"} aria-disabled={(!busy && !ready) || undefined} onMouseDown={keep} onClick={() => (busy ? assistant.stop() : send())}>
             <Icon name={busy ? StopIcon : ArrowUp02Icon} />

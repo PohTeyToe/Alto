@@ -18,12 +18,11 @@ const Recognizer = (window as { SpeechRecognition?: new () => Recognition; webki
 export const canDictate = !!Recognizer;
 
 /**
- * Listens. What is said goes after the words in the field `into`, which `write` sets, or `heard` gets all that was said so
- * far, each time there is more. A field the person changes meanwhile is theirs: that ends it, with all that is in the field
- * by then. `ended`: why it is over, in words where something is wrong. `stop` still takes the last words, on their way as it
- * is pressed; `drop` takes none, for a field that is sent.
+ * Listens. What is said goes after the words in the field `into`, which `write` sets. A field the person changes meanwhile
+ * is theirs: that ends it, with all that is in the field by then. `ended`: why it is over, in words where something is
+ * wrong. `stop` still takes the last words, on their way as it is pressed; `drop` takes none, for a field that is sent.
  */
-export function dictate({ into, write, heard, ended, mayRestart }: ({ into: HTMLElement & Pick<HTMLTextAreaElement, "value" | "selectionStart" | "selectionEnd" | "setSelectionRange">; write: (text: string) => void; heard?: undefined } | { into?: undefined; write?: undefined; heard: (text: string) => void }) & { ended: (problem?: string) => void; mayRestart: () => boolean }): { stop(): void; drop(): void } {
+export function dictate({ into, write, ended, mayRestart }: { into: HTMLElement & Pick<HTMLTextAreaElement, "value" | "selectionStart" | "selectionEnd" | "setSelectionRange">; write: (text: string) => void; ended: (problem?: string) => void; mayRestart: () => boolean }): { stop(): void; drop(): void } {
   const r = new Recognizer!();
   r.lang = navigator.language;
   r.continuous = true;
@@ -32,13 +31,12 @@ export function dictate({ into, write, heard, ended, mayRestart }: ({ into: HTML
   let refused = false;
   let dropped = false;
   const drop = () => ((dropped = true), r.stop());
-  const before = into?.value ?? "";
+  const before = into.value;
   let wrote = before;
-  into?.addEventListener("input", drop);
+  into.addEventListener("input", drop);
   r.onresult = (e) => {
     if (dropped) return;
     const said = Array.from(e.results, (one) => one[0]!.transcript).join(" ").replace(/\s+/g, " ").trim();
-    if (!into) return heard(said);
     // Changed by something other than typing, such as a menu, or no longer on the page: its words may be elsewhere by now.
     if (into.value !== wrote || !into.isConnected) return drop();
     const { selectionStart: from, selectionEnd: to } = into;
@@ -54,7 +52,7 @@ export function dictate({ into, write, heard, ended, mayRestart }: ({ into: HTML
     else if (error !== "no-speech" && error !== "aborted") problem = "Dictation stopped: this browser's speech service didn't answer.";
   };
   r.onend = () => {
-    into?.removeEventListener("input", drop);
+    into.removeEventListener("input", drop);
     void (refused ? allow(mayRestart) : Promise.resolve(problem)).then(ended, () => ended("Dictation didn't start. Try again."));
   };
   r.start();
