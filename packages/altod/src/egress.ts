@@ -121,7 +121,7 @@ async function send(request: Request, url: URL, addresses: string[], sent = requ
       }
       const status = res.statusCode ?? 502;
       const empty = [101, 204, 205, 304].includes(status) || request.method === "HEAD";
-      const encoding = res.headers["content-encoding"];
+      const encoding = res.headers["content-encoding"]?.toLowerCase();
       let stream: ReadableStream<Uint8Array> | null = null;
       if (empty) res.resume();
       else if (encoding === "gzip" || encoding === "br") stream = decodedBody(res, encoding, signal);
