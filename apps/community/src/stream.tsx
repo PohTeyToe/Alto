@@ -42,13 +42,18 @@ export function when(at: number): string {
   return `${new Date(at).toLocaleDateString(undefined, { month: "short", day: "numeric" })}, ${time}`;
 }
 
-/** A link in a message opens outside the app, through Alto (a frame can't open one itself). */
-function openLinks(e: MouseEvent) {
-  const a = (e.target as Element).closest("a[href]");
-  if (!a) return;
+/**
+ * A link in a message opens in a new tab by itself, but for two. One with no whole address leads nowhere: the tab would be
+ * this app's page, outside Alto. One with a name or password in it (https://alto-os.com@evil.example) reads like another
+ * site's, and anyone may write here: Alto refuses it, and says so.
+ */
+function stopBadLinks(e: MouseEvent) {
+  const href = (e.target as Element).closest("a")?.getAttribute("href");
+  if (href == null || e.button === 2) return;
+  const url = URL.parse(href);
+  if (url && !url.username && !url.password) return;
   e.preventDefault();
-  const href = a.getAttribute("href")!;
-  if (/^https:\/\//i.test(href)) void alto.openExternal(href).catch(() => {});
+  if (url) void alto.openExternal(url.href).catch(() => {});
 }
 
 /** What a system line says happened. */
@@ -234,7 +239,8 @@ export function StreamView({ place, start, documents, send, touched, read, me, m
           const at = document.elementFromPoint(left + width / 2, top + height / 2)?.closest<HTMLElement>("[data-id]");
           if (at) spot.current = { n: Number(at.dataset.n), top: at.getBoundingClientRect().top };
         }}
-        onClick={openLinks}
+        onClick={stopBadLinks}
+        onAuxClick={stopBadLinks}
       >
         <div className="stream-column">
           {more && <div ref={top} className="stream-more" aria-hidden />}
