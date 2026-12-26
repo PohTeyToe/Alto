@@ -4,7 +4,7 @@ import { fileAppErrorReport, fileShellError, noLongerOpens, reportOpenRefusal } 
 import { removeApps } from "../lib/remove-app";
 import { errorMessage } from "../lib/error-reports";
 import { publisherLabel } from "../lib/publisher";
-import { lazy, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { lazy, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { Link, useLocation, useNavigate, useParams } from "react-router";
 import {
   asQueued,
@@ -223,7 +223,7 @@ const LINGER_MS = 1200;
  * what shows when selected. Rendered by Layout so route changes never unmount
  * awake frames.
  */
-export function AppHost({ side }: { side?: string }) {
+export function AppHost({ side, children }: { side?: string; /** Drawn over the panes, beside the active one: a draft (DraftBeside.tsx). */ children?: ReactNode }) {
   const tabs = useTabs();
   const awake = useAwakeTabs();
   const rawOpenings = useOpenings();
@@ -327,6 +327,7 @@ export function AppHost({ side }: { side?: string }) {
         ))}
         {openings.length > 0 && <div className="app-cover absolute inset-0 -z-1 visible bg-background pointer-events-none" />}
         {side && <SideWindow id={side} />}
+        {children}
       </div>
     </div>
   );

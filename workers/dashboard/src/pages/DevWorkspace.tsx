@@ -1,15 +1,17 @@
 import { waited } from "../lib/stale-chunks";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ComponentProps, type ReactNode } from "react";
 import { commitFirst, composing, escapes } from "alto-ui/keys";
+import { useNavigate } from "react-router";
 import { AppIcon } from "../components/AppIcon";
 import { Button, IconButton } from "../components/Button";
+import { errorText } from "../components/ErrorBoundary";
 import { ConfirmDialog } from "../components/HomeSheets";
 import { Icon, type IconName } from "../components/Icon";
 import { Menu, MenuItem, MenuSeparator } from "../components/Menu";
 import { NARROW, Split, usePanels } from "../components/Panels";
-import type { InstalledApp } from "../lib/apps";
-import { buildFiles, bundleDevApp, createFile, deleteFile, getDevApp, renameFile, updateDevApp, writeFile } from "../lib/dev-apps";
-import { codeKey, devIcon, onDevAppsChanged, type DevApp } from "../lib/dev-store";
+import { listApps, onAppsChanged, type InstalledApp } from "../lib/apps";
+import { buildFiles, bundleDevApp, createFile, deleteFile, getDevApp, removeDevApp, renameFile, updateDevApp, writeFile } from "../lib/dev-apps";
+import { codeKey, devIcon, onDevAppsChanged, promotedApp, type DevApp } from "../lib/dev-store";
 import { appBytes } from "../lib/hosted";
 import { clearLogs, getLogs, onLogs, pushLog, type LogEntry } from "../lib/logs";
 import { changerNames, makerName } from "../lib/draft-changers";
@@ -20,6 +22,7 @@ import { getLiveFile, type LiveFile } from "../lib/live-files";
 import { startId } from "../lib/tab-ids";
 import { StartPane } from "../start/StartPane";
 import { sha256Hex } from "../lib/swbn/digest";
+import { promoteDevApp } from "../lib/tools";
 import { useKept } from "../lib/use-kept";
 import { devCount, errorLine, panelTitle, appLoading, appStage, appFrame } from "../components/looks";
 
@@ -78,6 +81,72 @@ export function useLogs(appId: string | undefined): LogEntry[] {
     });
   }, [appId]);
   return logs;
+}
+
+/**
+ * What More has for a draft, in its header here and beside Chat (DraftBeside.tsx): put it on Home, or update it there, and
+ * delete it. `element` draws the menu while it is open, with `more` in it, and the question before a delete. `onStatus` hears
+ * what came of it, `onGone` that the draft is deleted. `promoted`: its app on Home.
+ */
+export function useDraftMenu({ app, flush, onStatus, onGone }: { app: DevApp | undefined; flush: { current: () => Promise<void> }; onStatus: (text: string) => void; onGone: () => void }) {
+  const navigate = useNavigate();
+  const [anchor, setAnchor] = useState<HTMLElement | null>(null);
+  const [deleting, setDeleting] = useState(false);
+  const [promoting, setPromoting] = useState(false);
+  const [installed, setInstalled] = useState<Set<string>>(new Set());
+  useEffect(() => {
+    let stale = false;
+    const load = () => void listApps().then((list) => !stale && setInstalled(new Set(list.map((a) => a.id))), () => {});
+    load();
+    const off = onAppsChanged(load);
+    return () => {
+      stale = true;
+      off();
+    };
+  }, []);
+  const promoted = app && promotedApp(app, installed);
+  const promote = async () => {
+    setPromoting(true);
+    onStatus("Adding to the home screen…");
+    try {
+      // The home screen gets what's in the editor, not the last autosave.
+      await flush.current();
+      const r = await promoteDevApp(app!.id);
+      onStatus(r.updated ? "Updated on the home screen" : "Added to the home screen");
+    } catch (e) {
+      onStatus(errorText(e));
+    } finally {
+      setPromoting(false);
+    }
+  };
+  const element = (more?: ReactNode) => app && (
+    <>
+      {anchor && (
+        <Menu label={app.name} anchor={anchor} align="end" onClose={() => setAnchor(null)}>
+          <MenuItem icon="add-01" disabled={promoting} onClick={() => void promote()}>
+            {promoted ? "Update home screen app" : "Add to home screen"}
+          </MenuItem>
+          {promoted && <MenuItem icon="arrow-up-right-01" onClick={() => navigate(`/apps/${promoted}`)}>Open installed</MenuItem>}
+          {more}
+          <MenuSeparator />
+          <MenuItem icon="delete-02" danger onClick={() => setDeleting(true)}>Delete</MenuItem>
+        </Menu>
+      )}
+      {deleting && (
+        <ConfirmDialog
+          title={`Delete ${app.name}?`}
+          text="This permanently deletes the draft and all its files."
+          action="Delete"
+          onClose={() => setDeleting(false)}
+          onConfirm={() => {
+            setDeleting(false);
+            void removeDevApp(app.id).then(onGone, (e: unknown) => onStatus(errorText(e)));
+          }}
+        />
+      )}
+    </>
+  );
+  return { promoted, isOpen: !!anchor, toggle: (at: HTMLElement) => setAnchor((now) => (now === at ? null : at)), element };
 }
 
 /** The main header: the app, where it stands (a draft, or on the home screen), Reload for its preview, and More. */
@@ -969,19 +1038,9 @@ export function DevLogsHead({ appId, count }: { appId: string; count: number }) 
   );
 }
 
-/**
- * What the app has written to its console, oldest first. It follows the newest line while it's scrolled to the foot,
- * and its panel opens itself on a new error.
- */
-export function DevLogs({ logs }: { logs: LogEntry[] }) {
+/** The logs in the bottom panel, which opens itself on a new error. */
+export function DevLogsPanel({ logs }: { logs: LogEntry[] }) {
   const { isOpen, toggle } = usePanels();
-  const list = useRef<HTMLDivElement>(null);
-  const following = useRef(true);
-  useEffect(() => {
-    const el = list.current;
-    if (el && (following.current || logs.length === 0)) el.scrollTop = el.scrollHeight;
-  }, [logs]);
-
   // Errors already there when the app was opened aren't news.
   const seenError = useRef<number | undefined>(undefined);
   useEffect(() => {
@@ -989,6 +1048,17 @@ export function DevLogs({ logs }: { logs: LogEntry[] }) {
     if (seenError.current !== undefined && newest > seenError.current && !isOpen("bottom")) toggle("bottom");
     seenError.current = newest;
     // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [logs]);
+  return <DevLogs logs={logs} />;
+}
+
+/** What the app has written to its console, oldest first. It follows the newest line while it's scrolled to the foot. */
+export function DevLogs({ logs }: { logs: LogEntry[] }) {
+  const list = useRef<HTMLDivElement>(null);
+  const following = useRef(true);
+  useEffect(() => {
+    const el = list.current;
+    if (el && (following.current || logs.length === 0)) el.scrollTop = el.scrollHeight;
   }, [logs]);
 
   return (

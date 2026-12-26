@@ -79,6 +79,9 @@ export function openFromApp(id: string, o: { wide: boolean; from: string | undef
   return true;
 }
 
+/** Shows a draft in the side window (Layout.tsx draftBeside), also on a narrow screen, where it takes turns with the assistant. */
+export const openDraftBeside = (id: string) => set(wm.open(state, "side", screenOf(id)));
+
 export const sideBack = () => set(wm.back(state, "side"));
 export const sideForward = () => set(wm.forward(state, "side"));
 export const closeSide = () => set(wm.close(state));

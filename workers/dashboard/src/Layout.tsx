@@ -10,7 +10,7 @@ import { InstallLink } from "./components/InstallLink";
 import { UpdateBar } from "./components/UpdateBar";
 import { AllowSheet, DbatBroker, useAllowWanted } from "./lib/dbat";
 import { getTabInfo, getTabs, openTab, reorderTabs, setTabInfo, setTabPath, useIsAwake, useTabBadge, useTabInfo, useTabs } from "./lib/tabs";
-import { closeSide, isWide, openFromApp, pruneSide, setMain, sideId, useWindows } from "./lib/windows";
+import { closeSide, isWide, openDraftBeside, openFromApp, pruneSide, setMain, sideId, useWindows } from "./lib/windows";
 import { appManifest } from "./lib/hosted";
 import { usePages } from "./components/HeaderNav";
 import { HomeBar, HomePanelsProvider, TellPanePanels, usePagePanels, type PanePanels } from "./components/PagePanels";
@@ -44,10 +44,11 @@ import { saveTab } from "./lib/drafts";
 import { SaveDraft } from "./components/SaveDraft";
 import { Said } from "./components/Said";
 import { useShortcut } from "./lib/use-shortcut";
-import { HOME_TAB_ID, NEW_TAB_ID, PAGE_TABS, STORE_ID, STORE_PATH, isBuiltinId, isPagePane, pageTabAt } from "./lib/tab-ids";
+import { HOME_TAB_ID, NEW_TAB_ID, PAGE_TABS, STORE_ID, STORE_PATH, isBuiltinId, isDraftId, isPagePane, pageTabAt } from "./lib/tab-ids";
 import { useBrought } from "./lib/brought";
 import { useStorePlace } from "./lib/store-role";
 import { AppHost, activeAppId, markOpened } from "./pages/AppView";
+import type { DraftView } from "./pages/DraftBeside";
 import { PRODUCT_NAME } from "./name";
 import { useGoHome } from "./lib/use-go-home";
 import { withParam } from "./lib/app-url";
@@ -57,6 +58,7 @@ import { floatBar, glass, appMessage, pageWait } from "./components/looks";
 const appTabName = "app-tab-name overflow-hidden text-ellipsis whitespace-nowrap [.app-tab.has-error_&]:text-danger";
 
 const TabTools = lazy(() => import("./components/TabTools").then((m) => ({ default: m.TabTools })));
+const DraftBeside = lazy(() => import("./pages/DraftBeside").then((m) => ({ default: m.DraftBeside })));
 const FilePicker = lazy(() => import("./components/FilePicker").then((m) => ({ default: m.FilePicker })));
 const ShareSheet = lazy(() => import("./components/ShareSheet").then((m) => ({ default: m.ShareSheet })));
 const PermissionPrompts = lazy(() => import("./components/PermissionPrompts").then((m) => ({ default: m.PermissionPrompts })));
@@ -120,6 +122,10 @@ export function Layout() {
   }, []);
   const kept = sideId(windows);
   const side = wide && active && kept && kept !== active && tabs.includes(kept) ? kept : undefined;
+  // A draft the assistant made, beside the assistant's own tab and no other (pages/DraftBeside.tsx), on any screen.
+  const activeDid = useTabInfo(active ?? "")?.app?.did;
+  const draftBeside = active && kept && isDraftId(kept) && assistant && activeDid === assistant.did ? kept : undefined;
+  const [draftView, setDraftView] = useState<DraftView>("preview");
   // The file the side window shows was opened too (a preload behind what shows isn't).
   useEffect(() => {
     if (side) markOpened(side);
@@ -127,7 +133,7 @@ export function Layout() {
   // A link that names a side window (?side=<id>) opens its file's tab.
   useEffect(() => {
     const linked = new URLSearchParams(window.location.search).get("side");
-    if (linked) openTab(linked);
+    if (linked && !isDraftId(linked)) openTab(linked);
   }, []);
   useEffect(() => setMain(location.pathname), [location.pathname]);
   // A page of the shell that opens as a tab (lib/tab-ids.ts PAGE_TABS) has its tab in the strip while the person is on
@@ -159,13 +165,14 @@ export function Layout() {
     if (kept && kept === active) closeSide();
   }, [kept, active]);
   // A closed tab leaves the side window's stack.
-  useEffect(() => pruneSide((id) => getTabs().includes(id)), [tabs]);
+  useEffect(() => pruneSide((id) => isDraftId(id) || getTabs().includes(id)), [tabs]);
   // The URL names the side window's screen, so a link or a reload shows both.
   useEffect(() => {
-    if ((new URLSearchParams(location.search).get("side") ?? undefined) === side) return;
+    const beside = side ?? draftBeside;
+    if ((new URLSearchParams(location.search).get("side") ?? undefined) === beside) return;
     // The app's own params stay as they were (src/lib/app-url.ts).
-    navigate({ pathname: location.pathname, search: withParam(location.search, "side", side), hash: location.hash }, { replace: true });
-  }, [side, location.pathname, location.search, location.hash, navigate]);
+    navigate({ pathname: location.pathname, search: withParam(location.search, "side", beside), hash: location.hash }, { replace: true });
+  }, [side, draftBeside, location.pathname, location.search, location.hash, navigate]);
   // An app opened another file (alto.newLiveFile(), alto.files.openInApp(), a
   // page's new window): beside it on a wide screen, else in its place, where
   // back returns to the app that asked.
@@ -195,9 +202,15 @@ export function Layout() {
     // An app's alto.agents.show: that session's page in Agents.
     const agent = (e: Event) => navigate(`/agents/${encodeURIComponent((e as CustomEvent<string>).detail)}`);
     window.addEventListener(OPEN_AGENT_SESSION, agent);
-    // An app's alto.drafts: that draft's page.
+    // An app's alto.drafts: beside the assistant, where its tab is the one in front and the conversation goes on (a narrow
+    // screen stays on the conversation while the app is being made). From anywhere else, that draft's page.
     const draft = (e: Event) => {
-      const { id, by } = (e as CustomEvent<DraftShown>).detail;
+      const { id, by, made } = (e as CustomEvent<DraftShown>).detail;
+      const front = activeAppId(window.location.pathname);
+      if (assistantNow()?.did === by && front && getTabInfo(front)?.app?.did === by) {
+        setDraftView(made && !isWide() ? "chat" : "preview");
+        return openDraftBeside(id);
+      }
       navigate(`/dev/${encodeURIComponent(id)}`);
       // The assistant's own: its panel is beside it, where the conversation goes on. A phone has no beside.
       if (assistantNow()?.did === by && !phoneNow.current) dockNow.current();
@@ -453,7 +466,13 @@ export function Layout() {
             </Suspense>
           </ErrorBoundary>
           <TellPanePanels value={setPanePanels}>
-            <AppHost side={side} />
+            <AppHost side={side}>
+              {draftBeside && (
+                <LazyPart>
+                  <DraftBeside key={draftBeside} id={draftBeside} tab={active!} wide={wide} view={draftView} onView={setDraftView} />
+                </LazyPart>
+              )}
+            </AppHost>
           </TellPanePanels>
         </main>
         {onHome && <HomeBar panels={homePanels} right={beside.marginRight} bar={!allTabs} />}

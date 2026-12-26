@@ -32,7 +32,7 @@ const MAX_NAME = 80;
 /** The most text a draft's files may have together. */
 const MAX_CHARS = 32 * 1024 * 1024;
 
-const show = (id: string, by: string) => window.dispatchEvent(new CustomEvent<DraftShown>(OPEN_DRAFT, { detail: { id, by } }));
+const show = (detail: DraftShown) => window.dispatchEvent(new CustomEvent<DraftShown>(OPEN_DRAFT, { detail }));
 
 const bad = (message: string) => new CloudError("bad-request", `alto.drafts: ${message}`);
 
@@ -85,7 +85,7 @@ export async function draftsCall(app: InstalledApp, msg: Record<string, unknown>
       still();
       return (await createDevApp(name, "empty", { files, madeBy: app.bundleId })).id;
     });
-    if (looking()) show(id, app.bundleId);
+    if (looking()) show({ id, by: app.bundleId, made: true });
     return { draft: id };
   }
   // `draft`, not `id`: that names the request its reply answers.
@@ -99,7 +99,7 @@ export async function draftsCall(app: InstalledApp, msg: Record<string, unknown>
       await writeFiles(id, filesOf(msg.files, true), (after) => (still(), fits(after)));
       return {};
     case "alto:drafts-open":
-      show(id, app.bundleId);
+      show({ id, by: app.bundleId });
       return {};
     default: {
       if (!runningApps().includes(id)) throw new CloudError("not-running", "This draft isn't open in this window, so it logs nothing here.");

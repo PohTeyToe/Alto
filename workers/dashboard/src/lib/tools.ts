@@ -4,6 +4,7 @@ import { createLiveFile, liveFilesOf } from "./live-files";
 import type { Template } from "./dev-apps";
 import { listDevApps, promotedApp } from "./dev-store";
 import { getLogs } from "./logs";
+import { isDraftId } from "./tab-ids";
 import { TOOL_DEFS, type ToolDef } from "./tool-defs";
 
 const devApps = () => import("./dev-apps");
@@ -34,7 +35,6 @@ function optNum(args: ToolArgs, key: string): number | undefined {
   return v;
 }
 
-const isDev = (id: string) => id.startsWith("dev-");
 
 export function createTools(host: ToolHost): Record<string, ToolImpl> {
   return {
@@ -98,7 +98,7 @@ export function createTools(host: ToolHost): Record<string, ToolImpl> {
 
     async open_app(args) {
       const id = str(args, "appId");
-      if (isDev(id)) {
+      if (isDraftId(id)) {
         const { getDevApp } = await devApps();
         if (!(await getDevApp(id))) throw new ToolError(`No dev app with id ${id}`);
         host.navigate(`/dev/${id}`);

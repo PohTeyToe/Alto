@@ -1,11 +1,13 @@
 import type { PromptQueue, Queued } from "./prompt-queue";
 
-/** The shell's own event: open this draft's page (an app's alto.drafts, app-drafts.ts; Layout listens). */
+/** The shell's own event: show this draft (an app's alto.drafts, app-drafts.ts; Layout listens). */
 export const OPEN_DRAFT = "alto:open-draft";
 /** The draft, and the app that shows it, by its DID. */
 export interface DraftShown {
   id: string;
   by: string;
+  /** It was made just now, not opened by the person's press. */
+  made?: true;
 }
 
 /**

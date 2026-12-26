@@ -4,15 +4,13 @@ import { useNavigate, useParams } from "react-router";
 import { Button } from "../components/Button";
 import { useAppFilePicker } from "../components/DropToInstall";
 import { GooeyPlus, type GooeyAction } from "../components/GooeyPlus";
-import { ConfirmDialog } from "../components/HomeSheets";
 import { AppFileItems } from "../components/AppFileItems";
 import { Menu, MenuItem, MenuSeparator } from "../components/Menu";
 import { Panels } from "../components/Panels";
 import { downloadApp, getApp, listApps, onAppsChanged, type AppSummary, type InstalledApp } from "../lib/apps";
 import { loadCatalog, loadUnpublished, useStoreAccess, useUnpublishedAccess, type CatalogApp } from "../lib/catalog";
 import { setTabInfo } from "../lib/tabs";
-import { createDevApp, forkToDraft, removeDevApp, zipToDraft } from "../lib/dev-apps";
-import { listDevApps, onDevAppsChanged, promotedApp, type DevAppSummary } from "../lib/dev-store";
+import { createDevApp, forkToDraft, zipToDraft } from "../lib/dev-apps";
 import { newFile, openHomeFile } from "../lib/files";
 import type { LiveFile } from "../lib/live-files";
 import { appBytes } from "../lib/hosted";
@@ -20,12 +18,12 @@ import { openQuickOpen } from "../lib/sandbox";
 import { useFiles } from "../lib/use-files";
 import { openBrowse } from "../lib/open-browse";
 import { useOpenApp } from "../lib/use-open-app";
-import { promoteDevApp } from "../lib/tools";
 import { AGENTS_DOCS } from "../name";
-import { AppBar, AppCode, AppPreview, DevBar, DevCode, DevLogs, DevLogsHead, DevPreview, useDevApp, useLogs } from "./DevWorkspace";
+import { devLook } from "../components/looks";
+import { AppBar, AppCode, AppPreview, DevBar, DevCode, DevLogsHead, DevLogsPanel, DevPreview, useDevApp, useDraftMenu, useLogs } from "./DevWorkspace";
 
-/** A menu under the button that opened it: Add's, a dev app's or an installed app's. */
-type DevMenu = { anchor: HTMLElement } & ({ kind: "add" } | { kind: "app"; id: string } | { kind: "home"; id: string });
+/** A menu under the button that opened it: Add's or an installed app's. */
+type DevMenu = { anchor: HTMLElement } & ({ kind: "add" } | { kind: "home"; id: string });
 
 const AppInfo = lazy(() => import("../components/AppInfo").then((m) => ({ default: m.AppInfo })));
 const CreateAppDialog = lazy(() => import("../components/CreateAppDialog"));
@@ -36,7 +34,7 @@ const AppFileDialog = lazy(() => import("../components/AppFileDialog"));
  * with its code in the right panel and its logs in the bottom one: a draft, or an installed app to look at, itself running
  * beside the files of its build, read-only. An app's menu and its dialogs are here. There is no sidebar of its own: Alto's
  * has Chat, and the drafts in its Recents (NavSidebar.tsx); the drafts are in Browse too, and the repository's apps on
- * /dev/run (DevRun.tsx). A gooey plus beside the assistant has Add and Quick open.
+ * /dev/run (DevRun.tsx). One Chat makes opens beside its conversation instead (DraftBeside.tsx). A gooey plus beside the assistant has Add and Quick open.
  */
 export function Dev() {
   const { id: param } = useParams();
@@ -48,8 +46,6 @@ export function Dev() {
   useEffect(() => {
     if (gone) navigate("/chat", { replace: true });
   }, [gone]);
-  const [apps, setApps] = useState<DevAppSummary[] | null>(null);
-  const [installed, setInstalled] = useState<Set<string>>(new Set());
   /** The apps here, with what each is a copy of (a store app's DID). */
   const [homeApps, setHomeApps] = useState<AppSummary[]>([]);
   /** App info, open on an app here (its id), with the files. */
@@ -66,8 +62,6 @@ export function Dev() {
   const [creating, setCreating] = useState(false);
   /** Add's "Zip file…", open. */
   const [zipping, setZipping] = useState(false);
-  const [deleting, setDeleting] = useState<DevAppSummary | null>(null);
-  const [promoting, setPromoting] = useState<string | null>(null);
   const [status, setStatus] = useState<string | null>(null);
   const fail = (e: unknown) => setStatus(e instanceof Error ? e.message : String(e));
   const { go, goFromHere, launch } = useOpenApp(fail);
@@ -89,19 +83,10 @@ export function Dev() {
   const working = id !== undefined && (homeId ? home : app) !== null;
 
   useEffect(() => {
-    const refresh = () => listDevApps().then(setApps, (e: Error) => setStatus(e.message));
-    void refresh();
-    return onDevAppsChanged((c) => {
-      if (c.kind !== "file") void refresh();
-    });
-  }, []);
-
-  useEffect(() => {
     let stale = false;
     const load = () =>
       void listApps().then((list) => {
         if (stale) return;
-        setInstalled(new Set(list.map((a) => a.id)));
         setHomeApps(list);
       }, () => {});
     load();
@@ -150,20 +135,7 @@ export function Dev() {
   // What one app said doesn't follow the person to the next.
   useEffect(() => setStatus(null), [param]);
 
-  async function promote(appId: string) {
-    setPromoting(appId);
-    setStatus("Adding to the home screen…");
-    try {
-      // The home screen gets what's in the editor, not the last autosave.
-      if (appId === app?.id) await flush.current();
-      const r = await promoteDevApp(appId);
-      setStatus(r.updated ? "Updated on the home screen" : "Added to the home screen");
-    } catch (e) {
-      setStatus(e instanceof Error ? e.message : String(e));
-    } finally {
-      setPromoting(null);
-    }
-  }
+  const draftMenu = useDraftMenu({ app: app ?? undefined, flush, onStatus: setStatus, onGone: () => navigate("/chat") });
 
   const makeNew = async (appId: string) => {
     const app = await getApp(appId);
@@ -193,12 +165,10 @@ export function Dev() {
     });
   const infoApp = info && homeApps.find((a) => a.id === info);
 
-  const toggleMenu = (anchor: HTMLElement, what: { kind: "add" } | { kind: "app"; id: string } | { kind: "home"; id: string }) =>
+  const toggleMenu = (anchor: HTMLElement, what: { kind: "add" } | { kind: "home"; id: string }) =>
     setMenu((current) => (current?.anchor === anchor ? null : { ...what, anchor }));
   const addMenu = (anchor: HTMLElement) => toggleMenu(anchor, { kind: "add" });
-  const appMenu = (appId: string, anchor: HTMLElement) => toggleMenu(anchor, { kind: "app", id: appId });
   const homeMenu = (appId: string, anchor: HTMLElement) => toggleMenu(anchor, { kind: "home", id: appId });
-  const menuApp = menu?.kind === "app" ? apps?.find((a) => a.id === menu.id) : undefined;
   const menuHome = menu?.kind === "home" ? homeApps.find((a) => a.id === menu.id) : undefined;
   // What is in front, for the assistant beside it (lib/assistant.ts).
   const by = JSON.stringify([app?.madeBy, app?.letIn]);
@@ -206,21 +176,20 @@ export function Dev() {
     if (app) setTabInfo(app.id, { name: app.name, appKey: app.id, title: app.name, app: { did: app.signingKey, name: app.name }, draft: { id: app.id, madeBy: app.madeBy, letIn: app.letIn } });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [app?.id, app?.name, by]);
-  const menuPromoted = menuApp && promotedApp(menuApp, installed);
 
   const devBar = app && (
     <DevBar
       app={app}
-      promoted={Boolean(promotedApp(app, installed))}
+      promoted={Boolean(draftMenu.promoted)}
       status={status}
       onReload={() => setRestart((n) => n + 1)}
-      onMenu={(anchor) => appMenu(app.id, anchor)}
-      menuOpen={menu?.kind === "app" && menu.id === app.id}
+      onMenu={draftMenu.toggle}
+      menuOpen={draftMenu.isOpen}
     />
   );
 
   return (
-      <div className="dev fills relative flex-1 min-w-0 min-h-0 flex text-ui leading-ui [&_:where(.dev-file-open,_.dev-card-open,_.dev-name,_.dev-file-tab_button)]:h-auto [&_:where(.dev-file-open,_.dev-card-open,_.dev-name,_.dev-file-tab_button)]:p-0 [&_:where(.dev-file-open,_.dev-card-open,_.dev-name,_.dev-file-tab_button)]:[border:none] [&_:where(.dev-file-open,_.dev-card-open,_.dev-name,_.dev-file-tab_button)]:[background:none] [&_:where(.dev-file-open,_.dev-card-open,_.dev-name,_.dev-file-tab_button)]:text-inherit [&_:where(.dev-file-open,_.dev-card-open,_.dev-name,_.dev-file-tab_button)]:[font-family:inherit] [&_:where(.dev-file-open,_.dev-card-open,_.dev-name,_.dev-file-tab_button)]:text-[length:inherit] [&_:where(.dev-file-open,_.dev-card-open,_.dev-name,_.dev-file-tab_button)]:[font-weight:inherit] [&_:where(.dev-file-open,_.dev-card-open,_.dev-name,_.dev-file-tab_button)]:[font-style:inherit] [&_:where(.dev-file-open,_.dev-card-open,_.dev-name,_.dev-file-tab_button)]:leading-[inherit] [&_:where(.dev-file-open,_.dev-card-open,_.dev-name,_.dev-file-tab_button)]:text-left [&_:is(.dev-card,_.dev-file)>.icon-button]:absolute [&_:is(.dev-card,_.dev-file)>.icon-button]:top-1/2 [&_:is(.dev-card,_.dev-file)>.icon-button]:right-[3px] [&_:is(.dev-card,_.dev-file)>.icon-button]:[transform:translateY(-50%)] [&_:is(.dev-card,_.dev-file)>.icon-button]:opacity-0 [&_:is(.dev-card,_.dev-file):is(:hover,_:focus-within)>.icon-button]:opacity-100 [&&_:is(.dev-card,_.dev-file)>.icon-button[aria-expanded='true']]:opacity-100 no-hover:[&_:is(.dev-card,_.dev-file)>.icon-button]:opacity-100 [&_.panel-header-title>.icon-tile]:[--icon:20px] [&_.panel-header-title>.icon-tile]:my-0 [&_.panel-header-title>.icon-tile]:mx-1 [&_.panel-header-title>.icon-tile]:rounded-sm [.about-code>&]:h-full [.about-code>&>*]:flex-1 [.about-code>&>*]:min-w-0">
+      <div className={`${devLook} fills relative flex-1 min-w-0 min-h-0 flex`}>
         <Panels
           names={{ right: "code", bottom: "logs" }}
           // The code opens wide enough for its files beside the one open, and can be drawn out past the preview.
@@ -231,7 +200,7 @@ export function Dev() {
               <>{home ? <AppCode key={home.id} app={home} /> : app && <DevCode key={app.id} app={app} flush={flush} onApp={setApp} />}</>
             ) : undefined
           }
-          bottom={working ? <DevLogs key={id} logs={logs} /> : undefined}
+          bottom={working ? <DevLogsPanel key={id} logs={logs} /> : undefined}
           headers={{
             main: home ? (
               <AppBar
@@ -273,18 +242,7 @@ export function Dev() {
             <MenuItem icon="git-branch" onClick={() => window.open(AGENTS_DOCS, "_blank", "noopener,noreferrer")}>Build with agents</MenuItem>
           </Menu>
         )}
-        {menu?.kind === "app" && menuApp && (
-          <Menu label={menuApp.name} anchor={menu.anchor} align="end" onClose={() => setMenu(null)}>
-            <MenuItem icon="add-01" disabled={promoting === menuApp.id} onClick={() => void promote(menuApp.id)}>
-              {menuPromoted ? "Update home screen app" : "Add to home screen"}
-            </MenuItem>
-            {menuPromoted && (
-              <MenuItem icon="arrow-up-right-01" onClick={() => navigate(`/apps/${menuPromoted}`)}>Open installed</MenuItem>
-            )}
-            <MenuSeparator />
-            <MenuItem icon="delete-02" danger onClick={() => setDeleting(menuApp)}>Delete</MenuItem>
-          </Menu>
-        )}
+        {draftMenu.element()}
         {menu?.kind === "home" && menuHome && (
           <Menu label={menuHome.name} anchor={menu.anchor} align="end" onClose={() => setMenu(null)}>
             <MenuItem icon="arrow-up-right-01" onClick={() => void launch(menuHome.id)}>Open</MenuItem>
@@ -329,23 +287,6 @@ export function Dev() {
               onFile={(file) => void zipToDraft(file).then((draft) => navigate(`/dev/${draft.id}`), (e: Error) => setStatus(`Could not add ${file.name}: ${e.message}`))}
             />
           </LazyPart>
-        )}
-        {deleting && (
-          <ConfirmDialog
-            key={deleting.id}
-            title={`Delete ${deleting.name}?`}
-            text="This permanently deletes the draft and all its files."
-            action="Delete"
-            onClose={() => setDeleting(null)}
-            onConfirm={() => {
-              const gone = deleting.id;
-              setDeleting(null);
-              void removeDevApp(gone).then(
-                () => gone === id && navigate("/chat"),
-                (e: Error) => setStatus(e.message),
-              );
-            }}
-          />
         )}
       </div>
   );
