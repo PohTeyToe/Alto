@@ -45,7 +45,7 @@ export function watchSlowSpots(emit: (report: Record<string, unknown>) => void, 
   };
   (window as { navigation?: EventTarget }).navigation?.addEventListener("currententrychange", () => seePath(performance.now()));
   /** The path the page was on at `start`: what began then belongs to it, and in the same millisecond, to the one before (a clock may tell no more). */
-  const pathAt = (start: number) => (seePath(performance.now()), (paths.findLast((p) => p.from < start) ?? paths[0]!).path);
+  const pathAt = (start: number) => (seePath(performance.now()), (paths.filter((p) => p.from < start).at(-1) ?? paths[0]!).path);
   // Where the browser doesn't say so: Back.
   window.addEventListener("popstate", () => seePath(performance.now()), { capture: true });
   // What the person did last, a run of scrolling as one, with when it began: a page that scrolls as it opens leaves the
@@ -70,7 +70,7 @@ export function watchSlowSpots(emit: (report: Record<string, unknown>) => void, 
    */
   const actAt = (start: number) => {
     const next = acts.filter((a) => a.from >= start && a.from <= start + 50);
-    return next.find((a) => a.type !== "scroll") ?? acts.findLast((a) => a.from <= start && start - a.at < 1000) ?? next[0];
+    return next.find((a) => a.type !== "scroll") ?? acts.filter((a) => a.from <= start && start - a.at < 1000).at(-1) ?? next[0];
   };
   const actOf = (start: number) => actAt(start)?.type ?? (start - started < 5000 ? "load" : "idle");
   type Phases = { inputMs: number; handlersMs: number; paintMs: number };
