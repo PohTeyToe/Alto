@@ -111,19 +111,20 @@ async function local(tx: Tx, kept: Kept): Promise<LocalHome> {
   const welcome = (await req(tx.objectStore(LIVE_FILES).get(WELCOME_FILE))) as LiveFile | undefined;
   const all = welcome ? ((await req(tx.objectStore(LIVE_FILES).getAll())) as LiveFile[]) : [];
   const brought = all.some((f) => f.app === welcome?.app && f.id !== WELCOME_FILE) ? undefined : welcome?.app;
-  // One of these that is on the account's Home is that app there.
+  // One of these that is on the account's Home is that app there; one removed from it stays so.
   const own = (a: AppSummary) => ((a.id === brought || unpressed(a) || !!a.brought) && !home.dock?.includes(a.id)) || kept.foreign.includes(a.id);
   const apps = tx.apps.map((a) => ({ ...a, moved: movedFromOf(a) }));
   return {
     ...home,
     hidden: (home.hidden ?? []).filter((k) => !parseLiveWorkerId(k)),
-    apps: apps.map((a) => (own(a) && kept.records[`s|${appIcon(a.bundleId, a.moved)}`] === undefined ? { ...a, foreign: true } : a)),
+    apps: apps.map((a) => (own(a) && (kept.records[`s|${appIcon(a.bundleId, a.moved)}`] ?? "gone") === "gone" ? { ...a, foreign: true } : a)),
   };
 }
 /** Writes what the records make of Home, where that is another than it is. */
 async function show(tx: Tx, kept: Kept): Promise<boolean> {
   const was = await local(tx, kept);
-  const next = project(kept.records, was);
+  // What was removed is in the records now. In the account's first sync, which may start over without them, once it has them.
+  const next = { ...project(kept.records, was), ...(kept.first && was.removed && { removed: was.removed }) };
   if (sameHome(was, next)) return false;
   for (const pin of next.pins) if (!was.pins.some((p) => p.key === pin.key) && !kept.received.includes(pin.key)) kept.received.push(pin.key);
   writeHome(tx, { ...next, hidden: [...files(await readHome(tx)), ...(next.hidden ?? [])] });
@@ -230,7 +231,7 @@ function arrangedAt(home: LocalHome): number {
 }
 
 /** Keeps Home as it is here, before another device's takes its place. */
-const keepEarlier = async (tx: Tx, user: string, { apps: _, away: __, ...home }: LocalHome) => put(tx, EARLIER, [...(await earliers(tx)), { user, at: Date.now(), home }] satisfies Earlier[]);
+const keepEarlier = async (tx: Tx, user: string, { apps: _, away: __, removed: ___, ...home }: LocalHome) => put(tx, EARLIER, [...(await earliers(tx)), { user, at: Date.now(), home }] satisfies Earlier[]);
 /** The ones kept, less those whose time is over. */
 const earliers = async (tx: IDBTransaction) => ((await get<Earlier[]>(tx, EARLIER)) ?? []).filter((e) => Date.now() - e.at < EARLIER_MS);
 
@@ -404,13 +405,14 @@ export const restoreEarlier = (): Promise<void> =>
   onHome(async (tx) => {
     const { all, last } = await theirs(tx);
     if (!last) return { answer: undefined };
-    const { away, ...now } = await readHome(tx);
+    const { away, removed, ...now } = await readHome(tx);
     const { order, dock, hidden, pins } = last.home;
     const placed = new Set([...order, ...(dock ?? [])]);
     writeHome(tx, {
       order: [...order, ...[...(now.dock ?? []), ...now.order].filter((k) => !placed.has(k))],
       ...(dock ? { dock } : now.dock && { dock: [] }),
       hidden: [...files(now), ...(hidden ?? [])],
+      removed,
       pins: [...pins, ...now.pins.filter((p) => !pins.some((q) => q.key === p.key))],
       away,
     });

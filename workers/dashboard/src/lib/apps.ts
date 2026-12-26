@@ -488,7 +488,7 @@ async function movedFrom(did: string): Promise<AppSummary | undefined> {
  * Adds a new app's record, unless one with its DID got here since the caller looked (another tab, a second open of
  * the same app): checked and written in one transaction, so a DID is one app here. Returns that app, else undefined.
  * Every install of an app that isn't here comes through it, so here the app is back on Home if removing it (removeApp)
- * took its icon off.
+ * took its icon off: one only opened (brought.ts) once the person adds it.
  */
 export async function addApp(app: InstalledApp): Promise<InstalledApp | undefined> {
   const tx = await transaction([APPS, META], "readwrite");
@@ -496,7 +496,7 @@ export async function addApp(app: InstalledApp): Promise<InstalledApp | undefine
   const same = (await readApps(tx.objectStore(APPS))).find((a) => a.bundleId === app.bundleId);
   if (!same) {
     tx.objectStore(APPS).put(app);
-    await putHidden(tx.objectStore(META), standInsOf(app), false);
+    if (!app.brought) await putHidden(tx.objectStore(META), standInsOf(app), "shown");
   }
   await written;
   if (same) return same;
@@ -615,6 +615,7 @@ export async function replaceBundle(
     const app = { ...of(current), ...placement };
     await committed(s.put(app));
     notifyAppsChanged();
+    if (current.brought && !app.brought) await showOnHome([id]);
     return summarize(app);
   };
   return staged ? write() : removalLock(id, write);
@@ -799,6 +800,8 @@ const DOCK_KEY = "home-dock";
 const NO_STARTER_KEY = "home-no-draw";
 const HIDDEN_KEY = "home-hidden";
 const AWAY_KEY = "home-away";
+/** Which of HIDDEN_KEY's a Remove took off, till home-sync.ts has noted it. An Alto from before Dec 26, 2026 doesn't know it. */
+const REMOVED_KEY = "home-removed";
 const removedStarters = (kept: unknown): string[] => (kept === true ? [DRAW_ENTRY.id] : Array.isArray(kept) ? (kept as string[]) : []);
 /**
  * The icons off Home, by their keys. Until Dec 19, 2026 a starter that was removed was kept apart (NO_STARTER_KEY), and
@@ -823,6 +826,8 @@ export interface SavedHome {
    * menu puts back. Ask Alto's is "chat". No update, catalog or sign-in takes one out again: only the person does.
    */
   hidden?: string[];
+  /** Those of `hidden` the person pressed Remove for, till that is noted for their other devices (home-sync.ts show): every other one is only hidden. */
+  removed?: string[];
   /** The apps on the person's Home that aren't here, by their icons' keys (home-sync.ts): the first open adds each. `off`: hidden, so Home doesn't show it. */
   away?: { key: string; off: boolean; app: HomeApp }[];
 }
@@ -832,12 +837,13 @@ export async function getHomeLayout(): Promise<SavedHome> {
   return homeIn(meta);
 }
 async function homeIn(meta: IDBObjectStore): Promise<SavedHome> {
-  const [order, dock, noStarter, hidden, away] = await Promise.all([ORDER_KEY, DOCK_KEY, NO_STARTER_KEY, HIDDEN_KEY, AWAY_KEY].map((key) => req(meta.get(key))));
+  const [order, dock, noStarter, hidden, removed, away] = await Promise.all([ORDER_KEY, DOCK_KEY, NO_STARTER_KEY, HIDDEN_KEY, REMOVED_KEY, AWAY_KEY].map((key) => req(meta.get(key))));
   const off = hiddenKeys(hidden, noStarter);
   return {
     order: Array.isArray(order) ? (order as string[]) : [],
     ...(Array.isArray(dock) ? { dock: dock as string[] } : {}),
     ...(off.length ? { hidden: off } : {}),
+    ...(Array.isArray(removed) && removed.length ? { removed: removed as string[] } : {}),
     ...(Array.isArray(away) && away.length ? { away: away as SavedHome["away"] } : {}),
   };
 }
@@ -855,6 +861,8 @@ export function writeHome(tx: IDBTransaction, home: SavedHome & { pins: HomePin[
   else meta.delete(DOCK_KEY);
   meta.put(home.hidden ?? [], HIDDEN_KEY);
   meta.delete(NO_STARTER_KEY);
+  if (home.removed?.length) meta.put(home.removed, REMOVED_KEY);
+  else meta.delete(REMOVED_KEY);
   meta.put(home.pins, PINS_KEY);
   if (home.away?.length) meta.put(home.away, AWAY_KEY);
   else meta.delete(AWAY_KEY);
@@ -863,32 +871,31 @@ export function writeHome(tx: IDBTransaction, home: SavedHome & { pins: HomePin[
 /** The keys of the icons Home would have for an app that isn't here: its own (public-apps.ts), and the one the person's other devices put there (home-sync.ts). */
 const standInsOf = (app: Parameters<typeof movedFromOf>[0]): string[] => [...standInKeys(app.bundleId), appIcon(app.bundleId, movedFromOf(app))];
 
-async function putHidden(meta: IDBObjectStore, keys: string[], hidden: boolean): Promise<void> {
+async function putHidden(meta: IDBObjectStore, keys: string[], as: "shown" | "hidden" | "removed"): Promise<void> {
   if (!keys.length) return;
-  const others = hiddenKeys(await req(meta.get(HIDDEN_KEY)), await req(meta.get(NO_STARTER_KEY))).filter((k) => !keys.includes(k));
-  meta.put(hidden ? [...others, ...keys] : others, HIDDEN_KEY);
+  const { hidden = [], removed = [], away } = await homeIn(meta);
+  const others = (of: string[]) => of.filter((k) => !keys.includes(k));
+  meta.put(as === "shown" ? others(hidden) : [...others(hidden), ...keys], HIDDEN_KEY);
+  meta.put(as === "removed" ? [...others(removed), ...keys] : others(removed), REMOVED_KEY);
+  // `off` tells an Alto from before REMOVED_KEY, in a tab still open, that it is only hidden; and what that one hides since says so past a mark it left (home-records.ts changes).
+  if (away?.some((a) => keys.includes(a.key))) meta.put(away.map((a) => (keys.includes(a.key) ? { ...a, off: as === "hidden" } : a)), AWAY_KEY);
   meta.delete(NO_STARTER_KEY);
 }
 
 /**
- * Hides icons, by their keys: each app is still the person's, on the device that has it, and Library puts it back. One
- * that only another device has (`away`) says so (`off`), as it would count as removed without (home-records.ts changes).
+ * Hides icons, by their keys: each app is still the person's, on the device that has it, and Library puts it back.
  */
-export const hideFromHome = (keys: string[]): Promise<void> => setIcons(keys, true, true);
+export const hideFromHome = (keys: string[]): Promise<void> => setIcons(keys, "hidden");
 /** Removes the icons that stand for what isn't here (the store, an app until its first open): from the person's Home on every device. An app here goes with removeApps, its data too. */
-export const removeFromHome = (keys: string[]): Promise<void> => setIcons(keys, true, false);
+export const removeFromHome = (keys: string[]): Promise<void> => setIcons(keys, "removed");
 /** Puts hidden or removed icons back: an app here under every key that stands for it. */
 export async function showOnHome(keys: string[]): Promise<void> {
   const names = (await listApps()).map((a) => [a.id, ...standInsOf(a)]);
-  await setIcons([...new Set([...keys, ...names.filter((of) => of.some((key) => keys.includes(key))).flat()])], false, false);
+  await setIcons([...new Set([...keys, ...names.filter((of) => of.some((key) => keys.includes(key))).flat()])], "shown");
 }
-/** `hidden`: off Home; `off`: and still the person's, where only another device has it. */
-async function setIcons(keys: string[], hidden: boolean, off: boolean): Promise<void> {
+async function setIcons(keys: string[], as: "shown" | "hidden" | "removed"): Promise<void> {
   const tx = await transaction(META, "readwrite");
-  const meta = tx.objectStore(META);
-  const away = (await req(meta.get(AWAY_KEY))) as SavedHome["away"];
-  if (away?.some((a) => keys.includes(a.key))) meta.put(away.map((a) => (keys.includes(a.key) ? { ...a, off } : a)), AWAY_KEY);
-  await putHidden(meta, keys, hidden);
+  await putHidden(tx.objectStore(META), keys, as);
   await done(tx);
   notifyAppsChanged();
 }
@@ -1139,8 +1146,9 @@ export async function keysOf(app: Pick<InstalledApp, "signedHere" | "moving" | "
  * that would stand for it on Home now that it isn't here (standInKeys) go too, so it stays removed. A lost key
  * can't be made again, so it is all one transaction, which first reads that the record is still the install `asked`
  * names: another there by now stays whole (replaced), and a write that fails leaves everything, to remove again.
+ * `swept`: it goes by itself (brought.ts), so Home stays as it is: an icon of it that was hidden still is.
  */
-export async function removeApp(id: string, asked: Pick<InstalledApp, "install">, keys: string[]): Promise<void> {
+export async function removeApp(id: string, asked: Pick<InstalledApp, "install"> & { swept?: true }, keys: string[]): Promise<void> {
   const tx = await transaction([APPS, KEYS, LIVE_FILES, META], "readwrite");
   const deleted = done(tx);
   const [app, files] = await Promise.all([req(tx.objectStore(APPS).get(id)) as Promise<InstalledApp | undefined>, req(tx.objectStore(LIVE_FILES).getAll()) as Promise<LiveFile[]>]);
@@ -1150,7 +1158,8 @@ export async function removeApp(id: string, asked: Pick<InstalledApp, "install">
     tx.objectStore(META).delete(REMOVED_PREFIX + id);
     // Another copy of it here, under its other DID, goes on being it.
     const twin = app && (await readApps(tx.objectStore(APPS))).some((a) => a.id !== id && standInsOf(a).at(-1) === standInsOf(app).at(-1));
-    if (app && !twin) await putHidden(tx.objectStore(META), standInsOf(app), true);
+    const off = asked.swept ? ((await homeIn(tx.objectStore(META))).hidden?.includes(id) ? "hidden" : undefined) : "removed";
+    if (app && !twin && off) await putHidden(tx.objectStore(META), standInsOf(app), off);
     tx.objectStore(APPS).delete(id);
     for (const key of keys) tx.objectStore(KEYS).delete(key);
   }

@@ -11,13 +11,16 @@
 // Who the person is waits for more than a press: their name, picture and handle reach an app's backend only after
 // their yes for that app, which the cloud keeps (workers/cloud/people.ts). Adding the app is one, told from here
 // (backend.ts tellAgreed).
-import { getApp, onAppsChanged, updateApp, type InstalledApp } from "./apps";
+import { getApp, onAppsChanged, showOnHome, updateApp, type InstalledApp } from "./apps";
 import { CLOUD, parseLiveWorkerId } from "./live-workers/model";
 
 export const unpressed = (app: Pick<InstalledApp, "fromLink"> | undefined): boolean => app?.fromLink === "new";
 
-/** The person adds the app themselves, whatever brought it here first: no mark, as for any app they add. */
-export const addedByPerson = (appId: string): Promise<void> => updateApp(appId, { fromLink: undefined, brought: undefined }, { notify: true, when: (app) => !!(app.fromLink || app.brought) });
+/** The person adds the app themselves, whatever brought it here first: no mark, as for any app they add, and it is on Home, also one removed before. */
+export async function addedByPerson(appId: string): Promise<void> {
+  if ((await getApp(appId))?.brought) await showOnHome([appId]);
+  await updateApp(appId, { fromLink: undefined, brought: undefined }, { notify: true, when: (app) => !!(app.fromLink || app.brought) });
+}
 
 /** The person pressed in Alto for the app: opened it from Alto's own pages, joined one of its files or accepted an invite to one. As good as a press in it. */
 export const pressedInAlto = (appId: string, notify = false): Promise<void> => updateApp(appId, { fromLink: "pressed" }, { when: unpressed, notify });

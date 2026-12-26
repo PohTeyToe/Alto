@@ -180,8 +180,9 @@ const append = (r: Records, icons: string[]): Records => (icons.length ? arrange
 export function changes(r: Records, local: LocalHome): { records: Records; arranged: boolean } {
   const { apps, icon } = here(local);
   const hidden = new Set((local.hidden ?? []).flatMap((k) => icon(k) ?? []));
-  /** Hidden, and still the person's (apps.ts hideFromHome). */
+  /** Hidden since any Remove (apps.ts putHidden). */
   const off = new Set((local.away ?? []).flatMap((a) => (a.off ? (icon(a.key) ?? []) : [])));
+  const removed = new Set((local.removed ?? []).flatMap((k) => icon(k) ?? []));
   const out: Records = {};
   let arranged = false;
   const say = (k: string, v: unknown) => void (JSON.stringify(r[k]) === JSON.stringify(v) || (out[k] = v));
@@ -201,7 +202,9 @@ export function changes(r: Records, local: LocalHome): { records: Records; arran
   for (const i of new Set([...SLOT_ICONS.values(), ...STARTER_ICONS.values(), "store", "chat", ...Object.keys(r).filter((k) => k.startsWith("s|") && !k.startsWith("s|pin:") && !k.startsWith(`s|${HERE}`)).map(iconOf)])) {
     if (apps.has(i)) continue;
     const now = shown(r, i);
-    if (hidden.has(i) && now !== "off" && now !== "gone") say(`s|${i}`, off.has(i) ? "off" : "gone");
+    // "gone" only where Remove was pressed. Anything else off Home is hidden, which can be undone.
+    if (hidden.has(i) && removed.has(i) && !off.has(i)) say(`s|${i}`, "gone");
+    else if (hidden.has(i) && now !== "off" && now !== "gone") say(`s|${i}`, "off");
     if (!hidden.has(i) && (now === "off" || now === "gone")) say(`s|${i}`, "on");
   }
   // Files and folders: one that isn't among the pins was taken off.
@@ -230,8 +233,8 @@ export function changes(r: Records, local: LocalHome): { records: Records; arran
   // One new here goes to the grid's end, on every device, but for those the dock starts with (Dashboard.tsx DOCKED).
   const slots = [...SLOT_ICONS.values()];
   Object.assign(out, append(next, [...apps.keys(), ...pins.keys()].filter((i) => !placeOf(next, i) && !slots.includes(i))));
-  // One put back is said whole: of a removed one the account has only its mark.
-  for (const k of Object.keys(out)) if (k.startsWith("s|") && r[k] === "gone") for (const of of ["p", "a"]) { const rest = `${of}|${iconOf(k)}`; if (r[rest] !== undefined) out[rest] ??= r[rest]; }
+  // One put back is said whole: of a removed one the account has only its mark. So is an app with each change to it, as another device may have removed it unheard.
+  for (const k of Object.keys(out)) if (k.startsWith("s|") && out[k] !== "gone") for (const of of r[k] === "gone" || k.startsWith(`s|${APP}`) ? ["p", "a"] : []) { const rest = `${of}|${iconOf(k)}`; if (r[rest] !== undefined) out[rest] ??= r[rest]; }
   return { records: out, arranged };
 }
 
@@ -278,7 +281,7 @@ export function unmarked(records: readonly { k: string; v: unknown; at?: number 
 
 /** Whether two Homes are the same to this browser. */
 export const sameHome = (a: SavedHome & { pins: HomePin[] }, b: SavedHome & { pins: HomePin[] }): boolean =>
-  JSON.stringify([a.order, a.dock, [...(a.hidden ?? [])].sort(), a.away ?? [], a.pins]) === JSON.stringify([b.order, b.dock, [...(b.hidden ?? [])].sort(), b.away ?? [], b.pins]);
+  JSON.stringify([a.order, a.dock, [...(a.hidden ?? [])].sort(), a.removed ?? [], a.away ?? [], a.pins]) === JSON.stringify([b.order, b.dock, [...(b.hidden ?? [])].sort(), b.removed ?? [], b.away ?? [], b.pins]);
 
 /**
  * A browser's first sync with a Home the account has already: the records to write so that nothing of either is lost.
@@ -286,7 +289,8 @@ export const sameHome = (a: SavedHome & { pins: HomePin[] }, b: SavedHome & { pi
  * else the account's is, with what only this browser has at its end.
  */
 export function join(account: Records, local: LocalHome, wins: boolean): Records {
-  const mine = changes({}, local).records;
+  // Where the account's Home stands, one hidden here whose app isn't here says nothing of it, as a removed one.
+  const mine = changes({}, wins ? local : { ...local, removed: local.hidden }).records;
   const out: Records = {};
   const slots = [...SLOT_ICONS.values()];
   if (!wins) {

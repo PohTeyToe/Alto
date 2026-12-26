@@ -27,6 +27,8 @@ export interface Removal {
   id: string;
   local: string[] | undefined;
   install: string | undefined;
+  /** Nobody pressed Remove: it goes by itself (brought.ts). */
+  swept?: true;
 }
 /**
  * `at`: when it was asked. `begun`: its erase was, so some of the app's data may be gone. One kept before Dec 22, 2026
@@ -140,7 +142,7 @@ async function follow(ids: string[]): Promise<void> {
     if (used || request.at === undefined) {
       throw Object.assign(new Error(`Removing ${app.name} was cut short, and it may have been used again since, so it was kept. ${begun ? "Some of its data may be gone. Remove it again to finish." : "Nothing was removed."}`), { unfinished: begun });
     }
-    await removeAppTimed({ id, local: request.local, install: request.install, at: request.at, ...(begun ? { begun } : {}) });
+    await removeAppTimed({ id, local: request.local, install: request.install, at: request.at, ...(request.swept && { swept: true }), ...(begun ? { begun } : {}) });
   });
 }
 
@@ -208,7 +210,7 @@ export function resumeRemovals(): void {
 
 /** removeAppWithFiles with the sandbox's erase, timed. */
 async function removeAppTimed(request: Removal & Kept): Promise<void> {
-  const { id, local, install, begun } = request;
+  const { id, local, install, swept, begun } = request;
   const started = performance.now();
   // Each step from its start to the next one's: "check" reads what goes, "records" deletes the app's and its files' rows.
   const marks: [EraseMark | "check" | "records", number][] = [["check", started]];
@@ -221,7 +223,7 @@ async function removeAppTimed(request: Removal & Kept): Promise<void> {
       keep({ ...request, begun: true });
       await eraseAppData(app, mark);
       mark("records");
-    }, { install }, local, begun);
+    }, { install, swept }, local, begun);
     // The account out of reach: it keeps the role, which reads as none where the app isn't.
     if (was) for (const role of [assistantRole, storeRole]) void role.removed(was).catch(() => {});
   } catch (e) {

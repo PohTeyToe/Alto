@@ -325,7 +325,7 @@ const localIds = (files: LiveFile[]) => files.filter((f) => f.kind === "local").
  * removal that was cut short and goes on finds the ones it deleted gone. `begunBefore`: an earlier try, cut short, may have
  * erased some of the data already.
  */
-export async function removeAppWithFiles(appId: string, erase: Eraser, asked: { install: string | undefined }, confirmed?: string[], begunBefore = false): Promise<void> {
+export async function removeAppWithFiles(appId: string, erase: Eraser, asked: { install: string | undefined; swept?: true }, confirmed?: string[], begunBefore = false): Promise<void> {
   const app = (await listApps()).find((a) => a.id === appId);
   if (app && !sameInstall(app, asked)) throw replaced(app.name);
   if (confirmed && localIds(await liveFilesOf(appId)).some((id) => !confirmed.includes(id))) {
