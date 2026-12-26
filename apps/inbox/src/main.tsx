@@ -15,13 +15,13 @@ import { Add01Icon, Archive01Icon, ArchiveArrowUpIcon, ArrowUp02Icon, ComputerIc
 import { alto, CloudError, type AgentSession, type LiveWorker } from "@alto-os/sdk";
 import { cloudTransport } from "@alto-os/sdk/statewire";
 import { AppName } from "alto-ui/app-name";
-import { errorText } from "alto-ui/error-text";
+import { carriedOut, errorText } from "alto-ui/error-text";
 import { commitFirst, composing } from "alto-ui/keys";
 import { Confirm, Icon, IconButton, Item, Line, Menu, Notice, ShimmerText, Sidebar, SidebarGroup, SidebarItem, SidebarSection, Toasts, useNarrow, Waiting, type Toast } from "alto-ui/kit";
 import { Orb } from "alto-ui/kit/orb";
 import { Panels, usePanels } from "alto-ui/kit/panels";
 import { useCanWrite } from "alto-ui/live";
-import { useOnce } from "alto-ui/once";
+import { TRY_AGAIN, useOnce } from "alto-ui/once";
 import { useEffect, useRef, useState, type FormEvent, type KeyboardEvent } from "react";
 import { createRoot } from "react-dom/client";
 import { useStatewire, type Statewire, type StatewireClient } from "statewire";
@@ -182,21 +182,19 @@ function Inbox({ state, send, outbox, canEdit, connection }: { state: State; sen
   async function say(t: Thread, text: string): Promise<boolean> {
     setToasts([]);
     try {
-      return await once(t.id, async (id) => {
-        if (!t.session) {
-          // One started before, and not known to be bound, is taken while it is there: trying again starts no second one.
-          const was = begun.get(t.id);
-          const started = (was ? (await alto.agents.list()).find((s) => s.id === was) : undefined) ?? (await alto.agents.start({ name: t.title || titleFrom(text), brief: BRIEF }));
-          if (!started) return false;
-          begun.set(t.id, started.id);
-          await send.bind(t.id, { id: started.id, name: started.name, host: started.host, provider: started.provider });
-          begun.delete(t.id);
-        }
-        await send.say(t.id, id, text);
-        return true;
-      });
+      if (!t.session) {
+        // One started before, and not known to be bound, is taken while it is there: trying again starts no second one.
+        const was = begun.get(t.id);
+        const started = (was ? (await alto.agents.list()).find((s) => s.id === was) : undefined) ?? (await alto.agents.start({ name: t.title || titleFrom(text), brief: BRIEF }));
+        if (!started) return false;
+        begun.set(t.id, started.id);
+        await send.bind(t.id, { id: started.id, name: started.name, host: started.host, provider: started.provider });
+        begun.delete(t.id);
+      }
+      await once(t.id, (id) => send.say(t.id, id, text));
+      return true;
     } catch (e) {
-      problem(e);
+      problem(carriedOut(e) ? new Error(TRY_AGAIN) : e);
       return false;
     }
   }

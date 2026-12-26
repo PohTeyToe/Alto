@@ -1,8 +1,11 @@
 // What a file did for each id its pages sent (alto-ui/once), in its SQLite: an id sent again gets the same answer, and
 // nothing is done twice.
 
-/** Longer than a page keeps an id (alto-ui/once's KEEP_MS). */
-const KEEP_MS = 2 * 86_400_000;
+/**
+ * How long an id is one try: on the page from its first press, and in the file from when it was done, which is later, so
+ * the file never forgets one the page still sends.
+ */
+export const ONCE_MS = 31 * 86_400_000;
 
 type Sql = (query: string, ...bindings: unknown[]) => Record<string, unknown>[];
 
@@ -29,7 +32,7 @@ export class Once {
   }
 
   #dropOld() {
-    this.#sql(`DELETE FROM once_done WHERE at < ?`, Date.now() - KEEP_MS);
+    this.#sql(`DELETE FROM once_done WHERE at < ?`, Date.now() - ONCE_MS);
   }
 
   /**
