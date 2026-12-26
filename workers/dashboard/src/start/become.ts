@@ -8,7 +8,7 @@ import { markOpenStart } from "../lib/sandbox";
 import { getTabs, isHeld, replaceTab } from "../lib/tabs";
 import { renameScreen } from "../lib/windows";
 
-/** What the two steps say of each other, in their state: the page's, the tab it became, and whether that was open already (`own`); that tab's, the page it was. */
+/** What the two steps say of each other, in their state: the page's, the tab it became; that tab's, the page it was; and both, whether the tab was open already (`own`). */
 type Step = { became?: string; own?: boolean; was?: string } | null;
 
 /** Whether something was picked already on the page this step of the history is, so Back came to it. */
@@ -16,7 +16,7 @@ export const pickedHere = (state: unknown): boolean => !!(state as Step)?.became
 
 /**
  * Tab `from` becomes tab `at`: its place in the strip, the side window, the URL. `skip`: the page opened it by itself,
- * the person saw nothing of it, so Back goes past it. `at` may name a page of its app, as openAt has it.
+ * the person saw nothing of it, so Back goes past it, to the page that became it, if one did. `at` may name a page of its app, as openAt has it.
  */
 export function become(from: string, at: string | OpenAt, navigate: NavigateFunction, skip = false): void {
   const { id: to, path } = typeof at === "string" ? { id: at, path: undefined } : at;
@@ -27,19 +27,27 @@ export function become(from: string, at: string | OpenAt, navigate: NavigateFunc
   renameScreen(from, to);
   replaceTab(from, to);
   if (tabAt(window.location.pathname)?.id !== from) return;
-  if (skip) return void navigate(url, { replace: true });
-  const kept = window.history.state as { usr?: object } | null;
+  const kept = window.history.state as { usr?: Step } | null;
+  if (skip) return void navigate(url, { replace: true, state: { was: kept?.usr?.was, own } });
   // No render: React Router reads it on Back.
   window.history.replaceState({ ...kept, usr: { ...kept?.usr, became: to, own } }, "");
-  navigate(url, { state: { was: from } });
+  navigate(url, { state: { was: from, own } });
 }
+
+/** The tab the history was at before, and what its step says. */
+let last: ({ id: string } & Step) | undefined;
 
 /** The page Back opened beside the tab it became, until Forward. */
 let beside: string | undefined;
 
 /** Back or Forward came to tab `id`, closed since: it takes the place of the tab it became, or was. One with work still in flight stays open beside it. */
 export function stepTo(id: string, state: unknown): void {
-  const { became, was, own } = (state as Step) ?? {};
+  const from = last;
+  const step = (state as Step) ?? {};
+  last = { id, ...step };
+  const { was } = step;
+  // What the page became may have become another by itself since (`skip`): that one's step says it was this page.
+  const { id: became, own } = step.became && from?.was === id ? from : { id: step.became, own: step.own };
   const tabs = getTabs();
   if (became && tabs.includes(became) && !tabs.includes(id)) {
     if (own || isHeld(became)) beside = id;
