@@ -522,12 +522,18 @@ function Start() {
     }
   }
   const open = (artifact: Listed) => void alto.files.open(artifact.file.address).catch(say);
+  /** The file made for an artifact it wasn't confirmed to hold. */
+  const begun = useRef<{ same: string; id: string }>(undefined);
   /** A new file that holds `draft`, opened in its own tab. */
   const make = (draft: Draft) =>
     once(async () => {
       check(draft);
-      const { id } = await alto.liveWorkers.create("Artifacts");
+      // The same one tried again goes in the file made for it before.
+      const same = JSON.stringify(draft);
+      const id = begun.current?.same === same ? begun.current.id : (await alto.liveWorkers.create("Artifacts")).id;
+      begun.current = { same, id };
       await (await alto.liveWorkers.open(id)).call("fill", draft.title, draft.kind, draft.html);
+      begun.current = undefined;
       setMaking(undefined);
       const made = (await alto.files.list()).find((f) => f.actor === id);
       if (!made) throw new Error(`${draft.title} was made, but didn't open. Find it in your files.`);
