@@ -46,8 +46,8 @@ export function watchSlowSpots(emit: (report: Record<string, unknown>) => void, 
   (window as { navigation?: EventTarget }).navigation?.addEventListener("currententrychange", () => seePath(performance.now()));
   /** The path the page was on at `start`: what began then belongs to it, and in the same millisecond, to the one before (a clock may tell no more). */
   const pathAt = (start: number) => (seePath(performance.now()), (paths.findLast((p) => p.from < start) ?? paths[0]!).path);
-  // Where the browser doesn't say so: Back, and a link within the page.
-  for (const ev of ["popstate", "hashchange"]) window.addEventListener(ev, () => seePath(performance.now()), { capture: true });
+  // Where the browser doesn't say so: Back.
+  window.addEventListener("popstate", () => seePath(performance.now()), { capture: true });
   // What the person did last, a run of scrolling as one, with when it began: a page that scrolls as it opens leaves the
   // press that opened it, and a frame in the middle of a scroll isn't the press's before it.
   type Act = { type: string; from: number; at: number; target?: string };
@@ -64,8 +64,14 @@ export function watchSlowSpots(emit: (report: Record<string, unknown>) => void, 
       },
       { capture: true, passive: true },
     );
-  /** What the person was doing at `start`: their last act of the second before it (its time may be a little after). */
-  const actAt = (start: number) => acts.findLast((a) => a.from <= start && start - a.at < 1000) ?? acts.find((a) => a.from > start && a.from <= start + 50);
+  /**
+   * What the person was doing at `start`: a press right after it (a frame often starts with the pointer's move there), else
+   * their last act of the second before, else a scroll right after.
+   */
+  const actAt = (start: number) => {
+    const next = acts.filter((a) => a.from >= start && a.from <= start + 50);
+    return next.find((a) => a.type !== "scroll") ?? acts.findLast((a) => a.from <= start && start - a.at < 1000) ?? next[0];
+  };
   const actOf = (start: number) => actAt(start)?.type ?? (start - started < 5000 ? "load" : "idle");
   type Phases = { inputMs: number; handlersMs: number; paintMs: number };
   type Split = { tasksMs: number; callbacksMs: number; layoutMs: number; scriptsMs: number };
