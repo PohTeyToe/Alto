@@ -853,14 +853,17 @@ export class Directory extends DurableObject<Env> {
   closingEndingOf(user: string, place: string): string | null | undefined {
     return this.#closings.endingOf(user, place);
   }
-  closingTold(user: string): boolean {
-    return this.#closings.told(user);
+  closingTold(user: string, gone = false): boolean {
+    return this.#closings.told(user, gone);
   }
   closingFinish(user: string, by: string, skipped: string[]): void {
     this.#closings.finish(user, by, skipped, Date.now());
   }
   closingReopen(user: string, by: string): boolean {
     return this.#closings.reopen(user, by);
+  }
+  closingsForget() {
+    return this.#closings.forgetOld(Date.now());
   }
   lockedOut(): string[] {
     return this.#closings.locked();
@@ -1657,7 +1660,7 @@ export default {
   },
   /**
    * The cloud's cleanup (wrangler.jsonc triggers): OAuth client registrations no consent page has used for 90 days
-   * go, and what the Discord gate no longer needs.
+   * go, what the Discord gate no longer needs, and the records of accounts deleted 6 months ago.
    */
   async scheduled(_event: unknown, _env: Env, ctx: { exports: any }): Promise<void> {
     const r = await ctx.exports.OAuthClients.getByName("dcr").sweep();
@@ -1665,5 +1668,7 @@ export default {
     await ctx.exports.Directory.getByName("all").discordSweep();
     await sweepSessions(ctx.exports);
     await storageHour(ctx.exports);
+    // Last: a Directory from before it, for minutes after a deploy, throws, and the rest is done by then.
+    log("retention", { what: "closings", ...(await ctx.exports.Directory.getByName("all").closingsForget()) });
   },
 };

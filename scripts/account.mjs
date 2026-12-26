@@ -45,7 +45,7 @@ const pass = Object.fromEntries(
     return [p.slice(0, at), p.slice(at + 1)];
   }),
 );
-for (const f of flags) if (!["--names", "--unlist", "--local"].includes(f) && !/^--(from|skip|pass)=/.test(f)) die(`No such flag: ${f}`);
+for (const f of flags) if (!["--names", "--unlist", "--local", "--gone"].includes(f) && !/^--(from|skip|pass)=/.test(f)) die(`No such flag: ${f}`);
 if (command === "ask" && !from) die("Say which address the request came from: --from=<email>.");
 
 const root = join(import.meta.dirname, "..");
@@ -226,7 +226,7 @@ try {
       await call({ op: "lock", user, by });
       console.log("Locked: they can't use Alto now. Delete from 70 minutes on.");
     } else if (command === "told") {
-      await call({ op: "told", user });
+      await call({ op: "told", user, gone: flags.has("--gone") });
       console.log("The list of what wasn't ended is gone from the record.");
     } else if (command === "reopen") {
       await call({ op: "reopen", user, by });

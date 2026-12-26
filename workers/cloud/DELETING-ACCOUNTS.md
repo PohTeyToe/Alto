@@ -73,5 +73,7 @@ reason in "Why we use it", and in "Who else gets it" when someone else is told o
 - Files on a host of their own.
 - An agent session beyond their newest 100, if it was made before Dec 22, 2026: the account kept no list of those.
 - Which Alto accounts their Discord account let in, for 30 days after it last did (discord.ts ACCOUNTS, sweep).
-- The account's id with the dates, who ran this, what was left out and which sign-ins weren't ended, so a restored object
-  can be found and deleted again.
+- The account's id with the dates and who ran this, so a restored object can be found and deleted again: 6 months from when
+  it was deleted, then the hourly cleanup removes it (closing.ts KEEP_MS). One that still names something stays until that
+  is done: sign-ins that weren't ended (`told <id>`), or what was left out with `--skip` (`told <id> --gone`, once that is
+  deleted by hand).

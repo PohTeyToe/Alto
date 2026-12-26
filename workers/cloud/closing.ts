@@ -2,7 +2,8 @@
 // Directory's SQL. Asked starts GRACE_MS, in which nothing changes and it can be cancelled. Locked shuts the account out
 // (ShellEntry #person): nothing new is written while it is deleted, nor after: a device still signed in would bring
 // their email and name back. Done keeps the account's id, the dates and who ran it, so a restored object can be found
-// and deleted again. Only an operator reopens it (reopen), for someone who wants to start over with an empty account.
+// and deleted again, for KEEP_MS (forgetOld). Only an operator reopens it before (reopen), for someone who wants to start
+// over with an empty account; after it, whoever signs in with that account starts empty by themselves.
 import type { Sql } from "./drive";
 
 /** How long after it was asked for an account may be deleted. */
@@ -12,6 +13,14 @@ export const GRACE_MS = 30 * 24 * 3600_000;
  * minute (ShellEntry), so by then no token from before the lock is good.
  */
 export const LOCK_MS = 70 * 60_000;
+
+/**
+ * How long the record stays once the account is deleted: 6 months. Old data can come back for 30 days (Cloudflare's
+ * history), and a sign-in at accounts lasts 90 at most, which would bring their email and name back while it is open.
+ */
+export const KEEP_MS = 183 * 24 * 3600_000;
+/** A record goes only when it was past KEEP_MS a day ago already, and still is: one run with a wrong clock deletes nothing. */
+const SURE_MS = 24 * 3600_000;
 
 export interface Closing {
   user: string;
@@ -35,6 +44,8 @@ export class Closings {
     sql.exec(`CREATE TABLE IF NOT EXISTS closings (user TEXT PRIMARY KEY, asked INTEGER NOT NULL, locked INTEGER, done INTEGER, by TEXT, pass TEXT, skipped TEXT)`);
     // Added after the table: place to why, "" for one that ended, until the account is done, and null while it isn't known.
     if (!sql.exec(`SELECT 1 FROM pragma_table_info('closings') WHERE name = 'endings'`).toArray().length) sql.exec(`ALTER TABLE closings ADD COLUMN endings TEXT`);
+    // Since when the cleanup finds the record past KEEP_MS (forgetOld).
+    if (!sql.exec(`SELECT 1 FROM pragma_table_info('closings') WHERE name = 'past'`).toArray().length) sql.exec(`ALTER TABLE closings ADD COLUMN past INTEGER`);
   }
   of(user: string): Closing | null {
     const row = this.sql.exec(`SELECT * FROM closings WHERE user = ?`, user).toArray()[0];
@@ -73,9 +84,9 @@ export class Closings {
     const all = endingsOf(this.sql.exec(`SELECT endings FROM closings WHERE user = ?`, user).toArray()[0] ?? {});
     return Object.hasOwn(all, place) ? all[place] : undefined;
   }
-  /** The person was told where to remove Alto themselves: the list goes. False when the account isn't deleted yet: a run may still add to it. */
-  told(user: string): boolean {
-    return this.sql.exec(`UPDATE closings SET endings = NULL WHERE user = ? AND done IS NOT NULL RETURNING user`, user).toArray().length > 0;
+  /** The person was told where to remove Alto themselves: the list goes. False when the account isn't deleted yet: a run may still add to it. `gone`: what was left out is deleted now too, by hand. */
+  told(user: string, gone = false): boolean {
+    return this.sql.exec(`UPDATE closings SET endings = NULL${gone ? ", skipped = NULL" : ""} WHERE user = ? AND done IS NOT NULL RETURNING user`, user).toArray().length > 0;
   }
   finish(user: string, by: string, skipped: string[], now: number): void {
     const row = this.sql.exec(`SELECT endings FROM closings WHERE user = ?`, user).toArray()[0] ?? {};
@@ -85,6 +96,22 @@ export class Closings {
   /** Lets a deleted account in again, empty. False when it isn't deleted. */
   reopen(user: string, by: string): boolean {
     return this.sql.exec(`UPDATE closings SET locked = NULL, by = ? WHERE user = ? AND done IS NOT NULL RETURNING user`, by, user).toArray().length > 0;
+  }
+  /**
+   * The hourly cleanup's: deletes the records of accounts deleted KEEP_MS ago, and answers how many went, how many are past
+   * it but wait to be sure (SURE_MS), and how many stay as they still name something: what was left out, or sign-ins
+   * the person wasn't told of (`told`). One that isn't done, or whose dates can't be right, never goes.
+   */
+  forgetOld(now: number): { gone: number; soon: number; open: number } {
+    const past = `done IS NOT NULL AND done >= asked AND done <= ?1`;
+    const names = `(coalesce(skipped, '[]') <> '[]' OR coalesce(endings, '{}') <> '{}')`;
+    const old = now - KEEP_MS;
+    // Seen as past by a clock that was wrong: it starts over.
+    this.sql.exec(`UPDATE closings SET past = NULL WHERE past IS NOT NULL AND (past > ?2 OR NOT (${past}))`, old, now);
+    this.sql.exec(`UPDATE closings SET past = ?2 WHERE past IS NULL AND ${past}`, old, now);
+    const gone = this.sql.exec(`DELETE FROM closings WHERE ${past} AND past <= ?2 AND NOT ${names} RETURNING user`, old, now - SURE_MS).toArray().length;
+    const left = this.sql.exec(`SELECT coalesce(sum(${names}), 0) AS open, count(*) AS n FROM closings WHERE ${past}`, old).toArray()[0]!;
+    return { gone, soon: (left.n as number) - (left.open as number), open: left.open as number };
   }
   /** Whether it is shut out now: from the lock on, and after it was deleted until it is reopened. */
   shut(user: string): boolean {

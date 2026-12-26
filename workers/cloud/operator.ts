@@ -12,7 +12,8 @@
 //   run    { user, all, by, at?, unlist?, skip? }   deletes the next part, and answers { did, failed, next }: call again with at: next
 //                               until null. Safe to stop and start over: each part looks at what is still there. `skip`: what
 //                               failed, as it was named, to leave out for good
-//   told   { user }              the person was told which sign-ins weren't ended: the record's list of them goes
+//   told   { user, gone? }       the person was told which sign-ins weren't ended: the record's list of them goes; `gone`:
+//                               what was left out too, deleted by hand meanwhile
 //   reopen { user, by }         lets a deleted account in again, empty
 //   wake   { app, after? }      runs one call into each file of an app, so a build's onUpgrade runs in files nobody opened
 //
@@ -139,7 +140,7 @@ export class Operator extends WorkerEntrypoint<Env> {
       };
       const skip = new Set(Array.isArray(b!.skip) ? b!.skip.filter((s): s is string => typeof s === "string") : []);
       if (b!.op === "plan") return json(await this.#plan(user, all(), { names: b!.names === true, skip }));
-      if (b!.op === "told") return (await this.#dir.closingTold(user)) ? json({ told: true }) : fail("not-deleted", "The list stays: this account isn't deleted yet, and a run may still add to it. Tell them once it is.", 409);
+      if (b!.op === "told") return (await this.#dir.closingTold(user, b!.gone === true)) ? json({ told: true }) : fail("not-deleted", "The list stays: this account isn't deleted yet, and a run may still add to it. Tell them once it is.", 409);
       if (b!.op === "cancel") return (await this.#dir.closingCancel(user)) ? json({ cancelled: true }) : fail("too-late", "Nothing to cancel: nobody asked, or deleting may have begun.", 409);
       const by = b!.by;
       if (typeof by !== "string" || !by) return fail("bad-request", "Say who runs this (by).", 400);
