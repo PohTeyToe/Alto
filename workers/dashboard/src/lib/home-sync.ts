@@ -111,13 +111,16 @@ async function local(tx: Tx, kept: Kept): Promise<LocalHome> {
   const welcome = (await req(tx.objectStore(LIVE_FILES).get(WELCOME_FILE))) as LiveFile | undefined;
   const all = welcome ? ((await req(tx.objectStore(LIVE_FILES).getAll())) as LiveFile[]) : [];
   const brought = all.some((f) => f.app === welcome?.app && f.id !== WELCOME_FILE) ? undefined : welcome?.app;
-  // One of these that is on the account's Home is that app there; one removed from it stays so.
-  const own = (a: AppSummary) => ((a.id === brought || unpressed(a) || !!a.brought) && !home.dock?.includes(a.id)) || kept.foreign.includes(a.id);
+  const docked = (a: AppSummary) => !!home.dock?.includes(a.id);
+  const own = (a: AppSummary) => ((a.id === brought || unpressed(a)) && !docked(a)) || kept.foreign.includes(a.id);
+  const opened = (a: AppSummary) => !!a.brought && !docked(a);
+  // One of these that is on the account's Home is that app there, and leaves Home here when it is removed there. One only opened isn't on Home, and doesn't bring a removed one back.
+  const foreign = (a: AppSummary, said: unknown) => (said === undefined ? own(a) || opened(a) : said === "gone" && opened(a));
   const apps = tx.apps.map((a) => ({ ...a, moved: movedFromOf(a) }));
   return {
     ...home,
     hidden: (home.hidden ?? []).filter((k) => !parseLiveWorkerId(k)),
-    apps: apps.map((a) => (own(a) && (kept.records[`s|${appIcon(a.bundleId, a.moved)}`] ?? "gone") === "gone" ? { ...a, foreign: true } : a)),
+    apps: apps.map((a) => (foreign(a, kept.records[`s|${appIcon(a.bundleId, a.moved)}`]) ? { ...a, foreign: true } : a)),
   };
 }
 /** Writes what the records make of Home, where that is another than it is. */
