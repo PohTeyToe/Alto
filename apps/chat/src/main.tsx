@@ -346,6 +346,18 @@ function Chats({ state, commands, connection, canEdit, worker }: { state: State;
   /** The one a link was for, while it is only in this browser. Alto gives its title only from a press, so that is what Show it is. */
   const [link, setLink] = useState(named);
   const linked = link ? onlyHere.find((c) => idOf(c.id) === link) : undefined;
+  // A link pressed while Chat is open already: Alto changes this page's address and says so, as Back does.
+  useEffect(() => {
+    const moved = () => {
+      const id = named();
+      if (!id) return;
+      setReading(undefined);
+      setOpen(id);
+      setLink(id);
+    };
+    addEventListener("popstate", moved);
+    return () => removeEventListener("popstate", moved);
+  }, []);
   const toDrop = whole.length ? whole : (old?.here ?? []);
   useEffect(() => {
     if (canEdit) void hereOld().then((here) => here.length && setOld({ here, asked: !!kept("old-chats") }), () => {});
