@@ -36,8 +36,9 @@ async function askAbout(app: InstalledApp, ask: (name: string) => PressPrompt["a
 /** "Start Snake?", for an app a link or another app opened. */
 export const askStart = (app: InstalledApp): Promise<boolean> =>
   askAbout(app, (name) => {
-    const by = app.brought?.by;
-    const opened = by ? `${shownName(by.name, by.did)} opened it.` : "You opened it from a link.";
+    const { brought } = app;
+    // One that is on their Home from another device keeps no word of which it was.
+    const opened = !brought ? "A link or another app opened it." : brought.by ? `${shownName(brought.by.name, brought.by.did)} opened it.` : brought.as === "try" ? "You opened it to try it." : "You opened it from a link.";
     return { heading: `Start ${name}?`, text: `${opened} After you start it, it can connect to its server and ask you for access to things.`, yes: "Start" };
   });
 

@@ -15,7 +15,7 @@
 // whether the app was here or not, and on which release.
 import { addAsked, askToAdd, foundIn, haveOf, type Found } from "./add-question";
 import { fromDidFeeds } from "./app-source";
-import { installBundle, listApps, onAppsChanged, openedByLink, type AppSource, type AppSummary, type InstalledApp } from "./apps";
+import { installBundle, listApps, onAppsChanged, openedHere, type AppSource, type AppSummary, type InstalledApp } from "./apps";
 import { mine } from "./brought";
 import { loadCatalog, newestBuild } from "./catalog";
 import { appNamed } from "./did-moves";
@@ -69,8 +69,9 @@ export async function takeBundle(asker: InstalledApp, bytes: unknown, pressed: b
       await mayHave();
       const { here, have } = await haveOf(what);
       if (here && !here.brought) return show(have?.kind === "update" && (await askToAdd(what, have, asker)) ? await installBundle(bytes as ArrayBuffer, source) : here);
-      const app = !here || compareReleases(what.manifest, here) > 0 ? await installBundle(bytes as ArrayBuffer, source, { opened: "link", by: { name: asker.name, did: asker.bundleId } }) : here;
-      if (app === here) await openedByLink(app.id);
+      const opened = { name: asker.name, did: asker.bundleId };
+      const app = !here || compareReleases(what.manifest, here) > 0 ? await installBundle(bytes as ArrayBuffer, source, { opened }) : here;
+      if (app === here) await openedHere(app.id, opened);
       // Its file as a link's is (ShareOpen.tsx): the press was in the app that asked, so it waits for one of its own.
       open((await findOrCreateLiveFile(app, (files) => files[0], { from: "link" })).id);
     })().catch((e: unknown) => say(e instanceof Error ? e.message : String(e), true));

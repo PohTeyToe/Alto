@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { SkeletonWait } from "../components/SkeletonReveal";
 import { useLocation, useNavigate, useParams } from "react-router";
-import { getApp, listApps, openedByLink, type AppSummary } from "../lib/apps";
+import { getApp, listApps, openedHere, type AppSummary } from "../lib/apps";
 import {
   CloudError,
   cloudBundleInfo,
@@ -112,7 +112,7 @@ export async function appForLink(linked: string, linkedHint: string | undefined,
     return held?.did && held.did !== did ? undefined : held;
   };
   if (app) {
-    await openedByLink(app.id);
+    await openedHere(app.id, "link");
     // One origin, one active version: another build only if it is newer.
     const installed = (await getApp(app.id))!;
     if (newest && hint && hint === (await appHash(installed))) return app;
