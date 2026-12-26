@@ -1,10 +1,13 @@
-// What a sandbox's React files run on (src/react.ts), as two files of the app's own that load when one first runs:
+// The files of the app's own that a sandbox (src/sandbox.tsx) needs, for every app that shows one. Where it is shown, as
+// it is written, and what its React files run on (src/react.ts), which loads when one first runs:
 //
+//   /frame.html           frame.html, which says why it isn't built by Vite.
 //   /sandbox-packages.js  src/react-frame.ts with React, UI SDK and @hugeicons/react inside, one classic script: the
 //                         frame it is written into has an origin of its own, and can load nothing from this one.
 //   /sandbox-icons.json   every icon of @hugeicons/core-free-icons, { icons, names }: `names` says which of `icons`
 //                         a name is, as many are two names of one. The page picks out the ones the files name.
 import { readFileSync } from "node:fs";
+import { readFile } from "node:fs/promises";
 import { createRequire } from "node:module";
 import { resolve } from "node:path";
 import { build } from "esbuild-wasm";
@@ -32,7 +35,9 @@ async function icons(): Promise<string> {
   return JSON.stringify({ icons: unique, names: Object.fromEntries(all.map(([name, icon]) => [name, at.get(icon)])) });
 }
 
-const FILES = { "sandbox-packages.js": { type: "text/javascript", make: packages }, "sandbox-icons.json": { type: "application/json", make: icons } };
+const frame = () => readFile(resolve(import.meta.dirname, "frame.html"), "utf8");
+
+const FILES = { "frame.html": { type: "text/html", make: frame }, "sandbox-packages.js": { type: "text/javascript", make: packages }, "sandbox-icons.json": { type: "application/json", make: icons } };
 
 export function sandboxPackages(): Plugin {
   return {

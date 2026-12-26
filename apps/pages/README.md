@@ -22,10 +22,10 @@ block's words are inline Markdown (`backend/src/doc.ts` says how).
   words, which stay marked, or a whole block, in threads with replies and
   reactions.
 - **Sandbox.** A sandbox block is a small web app in files. It is code the app
-  doesn't trust, so it is drawn in a sandboxed frame inside `public/frame.html`
+  doesn't trust, so it is drawn in a sandboxed frame inside `frame.html`
   (which says why there are two), with no script until the person presses Run.
   With an `App.tsx` it is a React app: `src/react.ts` compiles its files in the
-  page, and `sandbox-packages.ts` builds the packages they may import.
+  page, and `sandbox-packages.ts` serves the frame and the packages they may import.
 - **Sandbox pages.** A page with files of its own (`Page.files`) is a sandbox
   page: its Code tab shows them, and each example block (`src/example.tsx`) is
   one of their components, live. A design system written as a document.
