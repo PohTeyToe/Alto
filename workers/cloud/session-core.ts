@@ -136,14 +136,6 @@ const SESSION_KEY = "mcp-session:";
  * may be opening under. A server may run a call as whoever began the session it names, whatever sign-in it carries.
  */
 const sessionKey = (f: { connection?: string }): string => `${SESSION_KEY}${f.connection}`;
-/**
- * What a 400 says when it is about the MCP session it was sent. The spec's word for a lost session is 404; a 400 is for
- * anything wrong with a request, and starting over for one loses what the server remembered and makes the call twice.
- * But many servers copied an early example of the MCP SDK's, which answers a lost session with 400 "Bad Request: No valid
- * session ID provided" (Notion's does), and the SDK's server answers 400 "Bad Request: Server not initialized" after a
- * restart. A tool's own argument (sessionId, session_id) isn't one of these.
- */
-const SESSION_LOST = /\bsession[ -]id\b|\b(?:no valid|invalid|unknown|expired|mcp) session\b|\bsession (?:is |was |has |has been )?(?:not found|expired|terminated|closed|invalid|unknown)\b|\bserver not initialized\b/i;
 /** Tools and events of one file or connection that are relayed, as it lists them. */
 const MAX_TOOLS = 300;
 const MAX_EVENTS = 50;
@@ -1184,13 +1176,23 @@ export class SessionCore {
     return sid;
   }
 
+  /**
+   * Whether a 400 was for a session the server forgot. MCP's word for that is 404, but many servers answer 400 (Notion's:
+   * "No valid session ID provided"), as they do to anything wrong with a request. A ping in that session tells: a
+   * server that knows it answers.
+   */
+  async #sessionLost(f: OpenFile, sid: string): Promise<boolean> {
+    const ping = await this.#connPost(f, { jsonrpc: "2.0", id: 1, method: "ping" }, sid).catch(() => undefined);
+    return ping?.status === 404 || ping?.status === 400;
+  }
+
   async #connRpc(f: OpenFile, method: string, params: unknown): Promise<unknown> {
     for (let attempt = 0; ; attempt++) {
       const kept = this.#kv.get<string>(sessionKey(f));
       const sid = kept ?? (await this.#connInit(f));
       const a = await this.#connPost(f, { jsonrpc: "2.0", id: 1, method, params }, sid || undefined);
       // A session the server forgot: initialize again, once. Unless another call here did already: its session is used.
-      if (sid && attempt === 0 && (a.status === 404 || (a.status === 400 && SESSION_LOST.test(a.body)))) {
+      if (sid && attempt === 0 && (a.status === 404 || (a.status === 400 && (await this.#sessionLost(f, sid))))) {
         if (this.#kv.get<string>(sessionKey(f)) === sid) this.#kv.delete(sessionKey(f));
         continue;
       }
