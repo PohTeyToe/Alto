@@ -91,27 +91,21 @@ function today(now = new Date()) {
 
 const escape = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
-/** What follows the number in "3. Oktober", which is a day. */
+// A list's markers at the start of an item. In doubt a marker stays: a number left in is a nuisance, a day taken out is wrong.
 const month =
-  /^(?:Jan(?:uar)?|Jän(?:ner)?|Feb(?:ruar)?|März?|Mrz|Apr(?:il)?|Mai|Juni?|Juli?|Aug(?:ust)?|Sept?(?:ember)?|Okt(?:ober)?|Nov(?:ember)?|Dez(?:ember)?|January|February|March|May|June|July|October|December)(?![\p{L}\p{N}-])/u;
-/** Quote marks. The one in "> 5 kg" says more than. */
-const quote = String.raw`^\s*(?:>(?!\s*\d+(?![\d.)]))\s*)*`;
-const numbered = new RegExp(String.raw`${quote}(\d+)\.\s+(.*)`, "u");
-/** A list's markers at the start of an item: quote marks, bullets, "1)" and checkboxes. With `numbers`, "1." too. */
-const markers = (numbers: boolean) => new RegExp(String.raw`${quote}(?:[-*+–]\s+|[•‣◦▪●·]\s*|\d+[${numbers ? "." : ""})]\s+)?(?:\[[ xX]\]\s+|[☐☑☒]\s*)?`, "u");
+  "(?:Jan(?:uar)?|Jän(?:ner)?|Feb(?:ruar)?|März?|Mrz|Apr(?:il)?|Mai|Juni?|Juli?|Aug(?:ust)?|Sept?(?:ember)?|Okt(?:ober)?|Nov(?:ember)?|Dez(?:ember)?|January|February|March|May|June|July|October|December)";
+/** Quote marks, but not the ">" of "> 1.5 kg", which says more than. */
+const quote = String.raw`^\s*(?:>(?!\s*\d(?!\d*[.)]\s))\s*)*`;
+/** "3. Milk", but not "3. Oktober". */
+const numbered = new RegExp(String.raw`${quote}\d+\.\s+(?!${month}(?![\p{L}\p{N}-]))`, "u");
+const marked = new RegExp(String.raw`${quote}(?:[-*+–]\s+|[•‣◦▪●·]\s*|\d+\)\s+)?`, "u");
+const box = /^\s*(?:\[[ xX]\]\s+|[☐☑☒]\s*)/;
 
-/**
- * Whether "1." in front of items numbers a list, told from all of them: they count up from 1, or most items have a number
- * and not all the same (a list that was sorted or filtered). One alone ("1. FC Köln"), and days, say something themselves.
- */
-function isNumbered(items: string[]) {
-  const found = items.flatMap((item) => {
-    const [, n, words] = numbered.exec(item) ?? [];
-    return n ? [{ n: Number(n), day: month.test(words!) }] : [];
-  });
-  if (found.length < 2 || found.filter((f) => f.day).length * 2 > found.length) return false;
-  const counts = found[0]!.n === 1 && found.every(({ n }, i) => !i || n === 1 || n === found[i - 1]!.n + 1);
-  return counts || (found.length * 2 >= items.length && found.some(({ n }) => n !== found[0]!.n));
+function withoutMarkers(items: string[]) {
+  // One number alone ("1. FC Köln") or a few among other lines ("5. Etage links") say something themselves.
+  const count = items.filter((item) => numbered.test(item)).length;
+  const isList = count > 1 && count * 2 >= items.length;
+  return items.map((item) => item.replace(isList && numbered.test(item) ? numbered : marked, "").replace(box, ""));
 }
 
 /** "1,5", "1,200" and "1.234,56": digits with commas that can be one number. "1,2,3" and "2,3.50" can't, so they are a list. */
@@ -246,11 +240,11 @@ export async function run(shortcut: Shortcut, input: string, signal: AbortSignal
         items.sort((a, b) => (step.descending ? -1 : 1) * order.compare(a, b));
         break;
       }
-      case "clean": {
-        const marker = markers(isNumbered(items));
-        items = items.map((item) => item.replace(marker, "").replace(/\s+/g, " ").trim()).filter(Boolean);
+      case "clean":
+        items = withoutMarkers(items)
+          .map((item) => item.replace(/\s+/g, " ").trim())
+          .filter(Boolean);
         break;
-      }
       case "filter": {
         const text = step.text.trim().normalize("NFC").toLowerCase();
         if (!text) throw new RunError("Filter items needs the text to look for.");
