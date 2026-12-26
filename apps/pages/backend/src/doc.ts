@@ -135,6 +135,106 @@ const id = (value: unknown): string => {
   return value;
 };
 
+/**
+ * A comment on the page: the first of a thread, about the page or about some words of it, or an answer in a thread.
+ * Comments are beside the page, not in it: an Edit doesn't touch them, and taking an edit back doesn't either.
+ */
+export interface Comment {
+  id: string;
+  /** Who wrote it (their id in this app, "" where nobody is signed in), whether an agent of theirs did, and when, in milliseconds. The file says all three, never the caller. */
+  author: string;
+  agent?: true;
+  at: number;
+  /** Its words, plain, with its line breaks. */
+  text: string;
+  /** The comment it answers: a thread's first. With none it starts a thread. */
+  parent?: string;
+  /**
+   * Of a thread's first: the block it is about and the words it quotes from it, where it is about some, and how far
+   * into the block's words they began when it was written (from), which tells them from the same words elsewhere in
+   * the block. The block may be gone since, or its words changed.
+   */
+  block?: string;
+  quote?: string;
+  from?: number;
+  /** Of a thread's first: settled, and out of the way. */
+  resolved?: true;
+  /** When its words were last changed by its author, if they were. */
+  edited?: number;
+  /** Who answered it with which of REACTIONS: for each one given, the ids of who gave it, in the order they did. */
+  reactions?: Record<string, string[]>;
+}
+/** What a comment can be answered with in one press. */
+export const REACTIONS = ["👍", "❤️", "😄", "🎉", "👀", "🙏", "🔥", "✅"];
+/** What a page holds of comments at most, and a comment of words. */
+export const COMMENTS = { count: 500, text: 4000, quote: 280 };
+/** What a caller says to add a comment: the rest the file says. */
+export type CommentInput = Pick<Comment, "id" | "text" | "parent" | "block" | "quote" | "from">;
+
+/** A comment to add, from what a caller sent, among the comments there are. Throws in words for whoever sent it. */
+export function readComment(input: unknown, comments: Comment[]): CommentInput {
+  const c = (typeof input === "object" && input ? input : {}) as { [K in keyof CommentInput]?: unknown };
+  const text = typeof c.text === "string" ? c.text.trim() : "";
+  if (!text || text.length > COMMENTS.text) throw new Error(`A comment is 1 to ${COMMENTS.text.toLocaleString("en-US")} characters.`);
+  if (typeof c.id !== "string" || !ID.test(c.id)) throw new Error("A comment's id is 1 to 64 letters, digits, - or _. Make one up for a new comment.");
+  const made = { id: c.id, text };
+  if (c.parent !== undefined && c.parent !== "") {
+    const first = comments.find((x) => x.id === c.parent);
+    if (!first || first.parent) throw new Error("An answer names the first comment of its thread (parent), which is one of the page's.");
+    return { ...made, parent: first.id };
+  }
+  const quote = typeof c.quote === "string" ? c.quote.replace(/\s+/g, " ").trim().slice(0, COMMENTS.quote) : "";
+  const from = Number.isInteger(c.from) && (c.from as number) > 0 && (c.from as number) <= MAX.text ? (c.from as number) : 0;
+  return { ...made, ...(typeof c.block === "string" && ID.test(c.block) && { block: c.block }), ...(quote && { quote }), ...(quote && from && { from }) };
+}
+
+/**
+ * Adds a comment, written by `by` at `at`. Nothing is added where one with its id is there already (the same comment
+ * sent twice), or the page holds as many as it may: undefined then.
+ */
+export function addComment(comments: Comment[], input: CommentInput, by: { author: string; agent?: boolean; at: number }): Comment | undefined {
+  if (comments.some((c) => c.id === input.id) || comments.length >= COMMENTS.count) return undefined;
+  const made: Comment = { id: input.id, author: by.author, ...(by.agent && { agent: true as const }), at: by.at, text: input.text, ...(input.parent && { parent: input.parent }), ...(input.block && { block: input.block }), ...(input.quote && { quote: input.quote }), ...(input.from && { from: input.from }) };
+  comments.push(made);
+  return made;
+}
+/** A comment's words, changed. The comment as it is then, or undefined where there is none or the words are as they were. Throws where they are none a comment holds. */
+export function editComment(comments: Comment[], which: string, words: unknown, at: number): Comment | undefined {
+  const text = typeof words === "string" ? words.trim() : "";
+  if (!text || text.length > COMMENTS.text) throw new Error(`A comment is 1 to ${COMMENTS.text.toLocaleString("en-US")} characters.`);
+  const comment = comments.find((c) => c.id === which);
+  if (!comment || comment.text === text) return undefined;
+  comment.text = text;
+  comment.edited = at;
+  return comment;
+}
+/** Gives a comment one of REACTIONS from someone, or takes theirs back where they had given it. The comment as it is then, or undefined where there is none or the reaction isn't one. */
+export function reactComment(comments: Comment[], which: string, reaction: unknown, by: string): Comment | undefined {
+  const comment = comments.find((c) => c.id === which);
+  if (!comment || typeof reaction !== "string" || !REACTIONS.includes(reaction)) return undefined;
+  const given = comment.reactions?.[reaction] ?? [];
+  const now = given.includes(by) ? given.filter((who) => who !== by) : [...given, by];
+  const all = { ...comment.reactions, [reaction]: now };
+  if (!now.length) delete all[reaction];
+  if (Object.keys(all).length) comment.reactions = all;
+  else delete comment.reactions;
+  return comment;
+}
+/** Settles a thread, or opens it again, by its first comment. The comment as it is then, or undefined where nothing changed. */
+export function resolveComment(comments: Comment[], which: string, resolved: boolean): Comment | undefined {
+  const first = comments.find((c) => c.id === which && !c.parent);
+  if (!first || !!first.resolved === resolved) return undefined;
+  if (resolved) first.resolved = true;
+  else delete first.resolved;
+  return first;
+}
+/** Takes a comment away, and with a thread's first its answers. The ids that went. */
+export function removeComment(comments: Comment[], which: string): string[] {
+  const gone = comments.filter((c) => c.id === which || c.parent === which).map((c) => c.id);
+  for (let i = comments.length - 1; i >= 0; i--) if (gone.includes(comments[i]!.id)) comments.splice(i, 1);
+  return gone;
+}
+
 /** What a sandbox holds at most: its files, and the letters of one's path. */
 export const SANDBOX = { files: 24, path: 80 };
 /** One of a sandbox's files: where it is, folders and name with a stroke between them, and what it holds. */

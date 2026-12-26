@@ -937,6 +937,10 @@ button.page-icon:is(:hover, :focus-visible, [data-open]) {
   .page[data-panel] {
     padding-right: 312px;
   }
+  /* The comments' panel is 32px wider than the others (comments.css). */
+  .page[data-panel="comments"] {
+    padding-right: 344px;
+  }
   .page[data-left] {
     padding-left: calc(var(--left-width, 296px) + 16px);
   }

@@ -2,7 +2,7 @@
 // and the assistant in the page, which changes the page as the person it works for (src/assistant.ts). One wording, so
 // an agent and the assistant are told the same thing about the same page.
 import { BACKGROUNDS } from "alto-ui/kit/bg-colors";
-import { COLORS, KINDS, MAX } from "./doc";
+import { COLORS, COMMENTS, KINDS, MAX } from "./doc";
 import { GLYPHS } from "./glyphs";
 
 export const INLINE = "Inline Markdown: **bold**, *italic*, <u>underline</u>, ~~struck~~, ==highlighted==, `code`, [words](https://…), [a page's name](page:<that page's file id>) for a link to another of the person's pages, <color red>words in a color</color> and <bg yellow>words on one</bg> (gray, brown, orange, yellow, green, blue, purple, pink or red); a backslash before one of \\ * ~ ` [ ] < = writes it plainly.";
@@ -26,8 +26,35 @@ export const BLOCK = {
 } as const;
 
 export const READ = {
-  description: `The page's title, its icon and cover ("" for none), whether it is pinned, the page it is a subpage of (parent, a file's id, "" for none), its tags, whether its details show under its title (details), when it was first written on (created, in milliseconds, 0 if never) and by whom (author, their id in this app), and its blocks, in order. ${INLINE}`,
+  description: `The page's title, its icon and cover ("" for none), whether it is pinned, the page it is a subpage of (parent, a file's id, "" for none), its tags, whether its details show under its title (details), when it was first written on (created, in milliseconds, 0 if never) and by whom (author, their id in this app), its blocks, in order, and the comments beside it (comments: each its id, author, at, text, and agent where an agent wrote it; an answer names its thread's first comment as parent; a thread's first may name the block and the words it is about, and is resolved once settled; reactions are who answered it with which emoji). ${INLINE}`,
   parameters: { type: "object", properties: {} },
+};
+
+/** What adding a comment takes, and what settling a thread does: the same for the file's MCP server and the page's assistant. */
+export const COMMENT = {
+  description: `Adds a comment beside the page, for the people on it: a new thread, about the page or about some words of it, or an answer in a thread. It changes nothing on the page itself. The same comment sent twice is added once. Answers how many comments the page has.`,
+  parameters: {
+    type: "object",
+    properties: {
+      id: { type: "string", description: "1 to 64 letters, digits, - or _. Make one up for a new comment." },
+      text: { type: "string", description: `The comment's words, plain: 1 to ${COMMENTS.text} characters.` },
+      parent: { type: "string", description: "For an answer: the id of the first comment of the thread it answers." },
+      block: { type: "string", description: "For a new thread about some words: the id of the block they are in." },
+      quote: { type: "string", description: `For a new thread about some words: those words, as the block has them, at most ${COMMENTS.quote} characters.` },
+    },
+    required: ["id", "text"],
+  },
+};
+export const RESOLVE = {
+  description: "Settles a thread of comments, which puts it out of the way, or opens it again. Answers how many threads are open.",
+  parameters: {
+    type: "object",
+    properties: {
+      id: { type: "string", description: "The id of the thread's first comment." },
+      resolved: { type: "boolean", description: "true settles it, false opens it again." },
+    },
+    required: ["id", "resolved"],
+  },
 };
 
 export const EDIT = {

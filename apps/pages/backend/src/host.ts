@@ -3,11 +3,17 @@
 // row per block; the state is what the browser shows, read from there when the host is built and kept in step by each
 // edit.
 //
-//   State   { title, icon, cover, coverMotion, pinned, parent, blocks: { [id]: block }, order: [id], peers: [who has it open] }
-//   Tools   read {}                              anyone on the file: the title, icon, cover and pin, and the blocks in order
+//   State   { title, icon, cover, coverMotion, pinned, parent, blocks: { [id]: block }, order: [id], comments: [comment], peers: [who has it open] }
+//   Tools   read {}                              anyone on the file: the title, icon, cover and pin, the blocks in order, and the comments
 //           edit { title?, icon?, cover?, coverMotion?, pinned?, parent?, put?, place?, remove? }   owner, editor: an Edit (doc.ts)
+//           comment { id, text, parent?, block?, quote? }   owner, editor: a comment beside the page, or an answer to one
+//           resolve_comment { id, resolved }     owner, editor: settles a thread, or opens it again
 //           wait_for_events { names?, cursor? }  statewire's: waits for `changed`
-//   Events  changed   the page changed, in a browser or by an agent
+//   Events  changed   the page or its comments changed, in a browser or by an agent
+//
+// The page has three more commands. uncomment { id }, for a comment's author and the file's owner, takes the comment
+// away, and with a thread's first its answers. recomment { id, text }, for its author, changes its words. react
+// { id, reaction }, for the owner and editors, gives it one of doc.ts's REACTIONS, or takes the caller's back.
 //
 // The browser sends an edit per keystroke, so `changed` is raised once a second at most (index.ts). Its events live in
 // the file's SQLite too (@alto-os/sdk/statewire's fileEvents), so a cursor resumes after the LiveWorker restarts or
@@ -18,8 +24,8 @@ import { canWrite, statewireFile, type AltoClaims, type FileEvents, type Sql as 
 import { StatewireReject, useStatewireCommands, useStatewireState, type StatewireHost } from "statewire/host";
 import { useEffect, useState } from "react";
 import { tool, useMcpEvent, useMcpServer } from "statewire/mcp";
-import { apply, readEdit, type Block, type Edit, type Page } from "./doc";
-import { EDIT, GUIDE, READ } from "./tools";
+import { addComment, apply, editComment, reactComment, readComment, readEdit, removeComment, resolveComment, type Block, type Comment, type CommentInput, type Edit, type Page } from "./doc";
+import { COMMENT, EDIT, GUIDE, READ, RESOLVE } from "./tools";
 
 /**
  * A page that has the file open now: `id` is the page's own name for itself (a tab), `user` the person it is open as
@@ -27,13 +33,18 @@ import { EDIT, GUIDE, READ } from "./tools";
  * open twice is two of these. None of it is kept: it is who is attached.
  */
 export type Peer = { id: string; user: string; color: string; write: boolean };
-export type State = Page & { peers: Peer[] };
+export type State = Page & { comments: Comment[]; peers: Peer[] };
 /** A color each for the people on a page, the ones Canvas gives its own. */
 const PEER_COLORS = ["#0090ff", "#8e4ec6", "#12a594", "#f76b15", "#e93d82", "#30a46c"];
 /** What a list of the person's pages shows of one: the LiveWorker's `about`. */
 export type About = Pick<Page, "title" | "icon" | "pinned" | "parent">;
 export type Commands = {
   edit(edit: Edit): { blocks: number };
+  comment(comment: CommentInput): { comments: number };
+  resolve(thread: { id: string; resolved: boolean }): { open: number };
+  uncomment(comment: { id: string }): { comments: number };
+  recomment(comment: { id: string; text: string }): { comments: number };
+  react(reaction: { id: string; reaction: string }): { comments: number };
 };
 
 type Sql = (query: string, ...bindings: unknown[]) => Record<string, unknown>[];
@@ -48,6 +59,7 @@ export class Store {
     this.#sql = sql;
     sql(`CREATE TABLE IF NOT EXISTS page (id INTEGER PRIMARY KEY CHECK (id = 1), title TEXT NOT NULL, icon TEXT NOT NULL, cover TEXT NOT NULL, motion INTEGER NOT NULL, pinned INTEGER NOT NULL, ids TEXT NOT NULL)`);
     sql(`CREATE TABLE IF NOT EXISTS blocks (id TEXT PRIMARY KEY, data TEXT NOT NULL)`);
+    sql(`CREATE TABLE IF NOT EXISTS comments (id TEXT PRIMARY KEY, data TEXT NOT NULL)`);
     // A file made before pages had subpages has no column for its parent: it gets one, and is a page of its own.
     // And one made before pages had details has none of theirs: no tags, hidden, and not known when or by whom.
     for (const column of ["parent TEXT NOT NULL DEFAULT ''", "details INTEGER NOT NULL DEFAULT 0", "tags TEXT NOT NULL DEFAULT '[]'", "created INTEGER NOT NULL DEFAULT 0", "author TEXT NOT NULL DEFAULT ''"]) {
@@ -75,6 +87,21 @@ export class Store {
     return { title: String(row?.title ?? ""), icon: String(row?.icon ?? ""), cover: String(row?.cover ?? ""), coverMotion: !!row?.motion, pinned: !!row?.pinned, parent: String(row?.parent ?? ""), details: !!row?.details, tags: JSON.parse(String(row?.tags ?? "[]")) as string[], created: Number(row?.created ?? 0), author: String(row?.author ?? ""), blocks, order: (JSON.parse(String(row?.ids ?? "[]")) as string[]).filter((id) => blocks[id]) };
   }
 
+  /** The comments beside the page, the oldest first. */
+  comments(): Comment[] {
+    return this.#sql(`SELECT data FROM comments`)
+      .map((r) => JSON.parse(String(r.data)) as Comment)
+      .sort((a, b) => a.at - b.at);
+  }
+  /** Keeps a comment as it is now. */
+  keep(comment: Comment): void {
+    this.#sql(`INSERT OR REPLACE INTO comments (id, data) VALUES (?, ?)`, comment.id, JSON.stringify(comment));
+  }
+  /** Forgets comments, by their ids. */
+  forget(ids: string[]): void {
+    for (const id of ids) this.#sql(`DELETE FROM comments WHERE id = ?`, id);
+  }
+
   /** Keeps what an edit changed: `page` is the page after it. */
   write(page: Page, edit: Edit): void {
     for (const block of edit.put ?? []) this.#sql(`INSERT OR REPLACE INTO blocks (id, data) VALUES (?, ?)`, block.id, JSON.stringify(block));
@@ -96,7 +123,7 @@ interface PagesFile {
 }
 
 const PagesHost = resource((file: PagesFile) => {
-  const [state] = useStatewireState<State>(() => ({ ...file.page.read(), peers: [] }));
+  const [state] = useStatewireState<State>(() => ({ ...file.page.read(), comments: file.page.comments(), peers: [] }));
   // Who has the page open, from each page saying so as it attaches (Statewire's context, not a command: nothing of it
   // is kept, and it goes when the page does). The state's list is brought in step a moment later, once for all that
   // came together.
@@ -121,7 +148,7 @@ const PagesHost = resource((file: PagesFile) => {
     if (here.peers.delete(attach)) tell();
   };
   const changed = useMcpEvent({
-    description: "The page changed, in a browser or by an agent. Once a second at most: read it again.",
+    description: "The page or its comments changed, in a browser or by an agent. Once a second at most: read it again.",
     payload: { type: "object", properties: { title: { type: "string" }, blocks: { type: "integer", description: "How many blocks it has now." } }, required: ["title", "blocks"] },
   });
   const { emit } = changed;
@@ -144,21 +171,92 @@ const PagesHost = resource((file: PagesFile) => {
       file.changed(state, this.caller);
       return { blocks: state.order.length };
     },
+    comment(input: CommentInput) {
+      if (!canWrite(this)) throw new StatewireReject("Only the file's owner and editors comment on the page.", { code: "forbidden" });
+      let comment: CommentInput;
+      try {
+        comment = readComment(input, state.comments);
+      } catch (e) {
+        throw new StatewireReject((e as Error).message, { code: "invalid" });
+      }
+      // An agent's call says the session it came through, or the program behind it: a page's says neither.
+      const claims = this.caller.claims as AltoClaims;
+      const made = addComment(state.comments, comment, { author: this.caller.auth ?? "", agent: !!(claims.session ?? claims.client), at: Date.now() });
+      if (made) {
+        file.page.keep(made);
+        file.changed(state, this.caller);
+      } else if (!state.comments.some((c) => c.id === comment.id)) throw new StatewireReject("The page holds as many comments as it can. Delete some first.", { code: "full" });
+      return { comments: state.comments.length };
+    },
+    resolve(input: { id: string; resolved: boolean }) {
+      if (!canWrite(this)) throw new StatewireReject("Only the file's owner and editors settle a thread.", { code: "forbidden" });
+      const first = resolveComment(state.comments, String(input?.id), input?.resolved === true);
+      if (first) {
+        file.page.keep(first);
+        file.changed(state, this.caller);
+      }
+      return { open: state.comments.filter((c) => !c.parent && !c.resolved).length };
+    },
+    uncomment(input: { id: string }) {
+      const comment = state.comments.find((c) => c.id === input?.id);
+      // Gone already: the same command sent twice.
+      if (!comment) return { comments: state.comments.length };
+      const mine = !!this.caller.auth && comment.author === this.caller.auth;
+      if (!canWrite(this) || !(mine || (this.caller.claims as AltoClaims).roles.includes("owner"))) throw new StatewireReject("A comment is deleted by whoever wrote it, or by the file's owner.", { code: "forbidden" });
+      file.page.forget(removeComment(state.comments, comment.id));
+      file.changed(state, this.caller);
+      return { comments: state.comments.length };
+    },
+    recomment(input: { id: string; text: string }) {
+      const comment = state.comments.find((c) => c.id === input?.id);
+      if (!comment) throw new StatewireReject("That comment is gone.", { code: "missing" });
+      if (!canWrite(this) || !this.caller.auth || comment.author !== this.caller.auth) throw new StatewireReject("A comment's words are changed by whoever wrote it.", { code: "forbidden" });
+      let changed: Comment | undefined;
+      try {
+        changed = editComment(state.comments, comment.id, input.text, Date.now());
+      } catch (e) {
+        throw new StatewireReject((e as Error).message, { code: "invalid" });
+      }
+      if (changed) {
+        file.page.keep(changed);
+        file.changed(state, this.caller);
+      }
+      return { comments: state.comments.length };
+    },
+    react(input: { id: string; reaction: string }) {
+      if (!canWrite(this)) throw new StatewireReject("Only the file's owner and editors react to a comment.", { code: "forbidden" });
+      const changed = reactComment(state.comments, String(input?.id), input?.reaction, this.caller.auth ?? "");
+      if (changed) {
+        file.page.keep(changed);
+        file.changed(state, this.caller);
+      }
+      return { comments: state.comments.length };
+    },
   });
 
   const mcp = useMcpServer({
     name: "pages",
-    instructions: `${GUIDE} wait_for_events waits for changed, an edit from a browser or another agent.`,
+    instructions: `${GUIDE} People comment beside the page: read lists the comments, comment adds one or answers one, and resolve_comment settles a thread. wait_for_events waits for changed, an edit or a comment from a browser or another agent.`,
     tools: {
       read: tool({
         ...READ,
         annotations: { readOnlyHint: true },
-        execute: () => ({ title: state.title, icon: state.icon, cover: state.cover, coverMotion: state.coverMotion, pinned: state.pinned, parent: state.parent, details: state.details, tags: state.tags, created: state.created, author: state.author, blocks: state.order.map((id) => state.blocks[id]) }),
+        execute: () => ({ title: state.title, icon: state.icon, cover: state.cover, coverMotion: state.coverMotion, pinned: state.pinned, parent: state.parent, details: state.details, tags: state.tags, created: state.created, author: state.author, blocks: state.order.map((id) => state.blocks[id]), comments: state.comments }),
       }),
       edit: tool({
         ...EDIT,
         annotations: { idempotentHint: true },
         execute: (edit, { caller }) => commands.as(caller).edit(edit as Edit),
+      }),
+      comment: tool({
+        ...COMMENT,
+        annotations: { idempotentHint: true },
+        execute: (comment, { caller }) => commands.as(caller).comment(comment as CommentInput),
+      }),
+      resolve_comment: tool({
+        ...RESOLVE,
+        annotations: { idempotentHint: true },
+        execute: (thread, { caller }) => commands.as(caller).resolve(thread as { id: string; resolved: boolean }),
       }),
     },
     events: { changed },

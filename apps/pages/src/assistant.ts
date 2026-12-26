@@ -7,7 +7,7 @@
 import { alto, CloudError, type LanguageModelCallUsage, type LanguageModelMessage, type LanguageModelTool } from "@alto-os/sdk";
 import { keep, kept } from "alto-ui/kept";
 import { useRef, useSyncExternalStore } from "react";
-import { readEdit, type Block, type Edit, type Page } from "../backend/src/doc";
+import { readEdit, type Block, type Comment, type Edit, type Page } from "../backend/src/doc";
 import { EDIT, GUIDE, READ } from "../backend/src/tools";
 import type { Editor } from "./editor";
 
@@ -36,7 +36,7 @@ type State = {
  * What the assistant works on, as the page has it now: main.tsx's Sheet says, each time it draws. `at`: the blocks the
  * person has selected, or the one their caret is in (`caret`).
  */
-export type Desk = { page: Page; editor: Editor | undefined; canEdit: boolean; send: (edit: Edit) => void; at: string[]; caret: boolean };
+export type Desk = { page: Page & { comments: Comment[] }; editor: Editor | undefined; canEdit: boolean; send: (edit: Edit) => void; at: string[]; caret: boolean };
 
 /** The model that answers: Alto's provider maps the name, or picks its own. */
 const MODEL = "claude-sonnet-5-6";
@@ -314,7 +314,7 @@ function toolsOf(desk: () => Desk, did: (part: Part) => void): LanguageModelTool
       const page = pageOf(desk());
       const only = Array.isArray(ids) ? new Set(ids) : undefined;
       did({ did: "Read the page" });
-      return { title: page.title, icon: page.icon, cover: page.cover, blocks: blocksOf(page).filter((b) => !only || only.has(b.id)) };
+      return { title: page.title, icon: page.icon, cover: page.cover, blocks: blocksOf(page).filter((b) => !only || only.has(b.id)), comments: desk().page.comments };
     },
   };
   const edit: LanguageModelTool = {

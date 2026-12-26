@@ -13,6 +13,7 @@ import {
   ArrowMoveDownRightIcon,
   ArrowUp02Icon,
   Cancel01Icon,
+  Comment01Icon,
   CheckmarkBadge01Icon,
   CheckListIcon,
   ClipboardIcon,
@@ -43,6 +44,7 @@ import {
   PinIcon,
   QuoteDownIcon,
   Redo02Icon,
+  Search01Icon,
   Settings01Icon,
   Share08Icon,
   SmileIcon,
@@ -76,7 +78,7 @@ import { useMarquee } from "alto-ui/marquee";
 import { Fragment, lazy, Suspense, useCallback, useEffect, useId, useLayoutEffect, useReducer, useRef, useState, type CSSProperties, type FormEvent, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
 import { createRoot } from "react-dom/client";
 import { StatewireClient, useStatewire, type Statewire } from "statewire";
-import { apply, CODES, diff, MAX, readEdit, sandboxText, SOLIDS, tableText, type Block, type Edit, type Kind } from "../backend/src/doc";
+import { addComment, apply, CODES, COMMENTS, diff, editComment, MAX, reactComment, readComment, readEdit, removeComment, resolveComment, sandboxText, SOLIDS, tableText, type Block, type CommentInput, type Edit, type Kind } from "../backend/src/doc";
 import type { About, Commands, State } from "../backend/src/host";
 import { GLYPHS } from "../backend/src/glyphs";
 import { assistantOf } from "./assistant";
@@ -85,6 +87,7 @@ import { filesOf, fromText, rowsOf, toDocument, toPlain, toText } from "./clip";
 import { Editor } from "./editor";
 import { Glyph, GLYPH, glyphOf } from "./glyphs";
 import { IconPicker } from "./icon-picker";
+import { Composer, Marks, offsetIn, Thread, Threads, type About as Quoted, type Writer } from "./comments";
 import { Sandbox } from "./sandbox";
 import { DocTable } from "./table";
 import { BIT, COLORS, fromMarkdown, linkOf, pageOf, plain, type Color, type Mark } from "./inline";
@@ -92,9 +95,27 @@ import { templateBlocks, TEMPLATES, type Template } from "./templates";
 
 const errorText = (e: unknown) => (e instanceof CloudError || e instanceof Error ? e.message : String(e));
 
-/** This page's edits the file hasn't answered yet, made in the page as the file has it. */
+/** Who this page is open as, once the file has said (the page's root keeps it in step): a comment not yet answered is theirs. */
+const me = { user: "" };
+/** This page's edits and comments the file hasn't answered yet, made in the page as the file has it. */
 function optimistic(draft: State, command: Statewire.Command<Commands>) {
   if (command.method === "edit") apply(draft, command.params[0]);
+  else if (command.method === "comment") {
+    try {
+      addComment(draft.comments, readComment(command.params[0], draft.comments), { author: me.user, at: Date.now() });
+    } catch {
+      // One the file will refuse: it says why when it does.
+    }
+  } else if (command.method === "resolve") resolveComment(draft.comments, command.params[0].id, command.params[0].resolved);
+  else if (command.method === "uncomment") removeComment(draft.comments, command.params[0].id);
+  else if (command.method === "react") reactComment(draft.comments, command.params[0].id, command.params[0].reaction, me.user);
+  else if (command.method === "recomment") {
+    try {
+      editComment(draft.comments, command.params[0].id, command.params[0].text, Date.now());
+    } catch {
+      // Words the file will refuse: it says why when it does.
+    }
+  }
 }
 
 /** The sections the menus of blocks are in, in their order, after Base's DocSlashMenu. */
@@ -349,7 +370,7 @@ function measured(sheet: HTMLElement, adds: boolean): Shape {
  * Which panels are open beside the page, kept on this device as its other view settings are: after a refresh, and on
  * the next page opened, they are as they were left.
  */
-type Open = { left?: "pages" | "about"; side?: "settings" | "people"; wide?: number };
+type Open = { left?: "pages" | "about"; side?: "settings" | "people" | "comments"; wide?: number };
 /** How wide the app's info is beside the page, in what room the window has: it holds more than a column of fields. */
 const WIDE = 480;
 const wideIn = (width: number) => Math.round(Math.max(320, Math.min(width, 760, innerWidth - 376)));
@@ -360,7 +381,7 @@ function openKept(): Open {
     const kept = JSON.parse(localStorage.getItem(OPEN) ?? "{}") as Partial<Open> & { listing?: boolean };
     return {
       left: kept.left === "pages" || kept.left === "about" ? kept.left : kept.listing === true ? "pages" : undefined,
-      side: kept.side === "settings" || kept.side === "people" ? kept.side : undefined,
+      side: kept.side === "settings" || kept.side === "people" || kept.side === "comments" ? kept.side : undefined,
       wide: typeof kept.wide === "number" && Number.isFinite(kept.wide) ? kept.wide : undefined,
     };
   } catch {
@@ -1188,7 +1209,7 @@ function Outline({ heads, reading, onGo }: { heads: Head[]; reading?: string; on
  * pages, this one or another (its pin, the page it is under). `people`: who has the page open now, this
  * person first.
  */
-function Sheet({ file, state, canEdit, people, author, send, say, onDuplicate, onDelete, onMake, onChange, onShare, editor: held }: { file: string; state: State; canEdit: boolean; people: Person[]; author?: { name?: string; image?: string; me: boolean }; send: (edit: Edit) => void; say: (text: string, problem?: boolean) => void; onDuplicate: () => void; onDelete: () => void; onMake: (edit: Edit) => void; onChange: (actor: string, edit: Edit) => Promise<unknown>; onShare: () => void; editor: { current: Editor | undefined } }) {
+function Sheet({ file, state, canEdit, people, author, who, self, send, onComment, onResolve, onUncomment, onRecomment, onReact, say, onDuplicate, onDelete, onMake, onChange, onShare, editor: held }: { file: string; state: State; canEdit: boolean; people: Person[]; author?: { name?: string; image?: string; me: boolean }; who: (author: string) => Writer; self: Writer; send: (edit: Edit) => void; onComment: (comment: CommentInput) => void; onResolve: (id: string, resolved: boolean) => void; onUncomment: (id: string) => void; onRecomment: (id: string, text: string) => void; onReact: (id: string, reaction: string) => void; say: (text: string, problem?: boolean) => void; onDuplicate: () => void; onDelete: () => void; onMake: (edit: Edit) => void; onChange: (actor: string, edit: Edit) => Promise<unknown>; onShare: () => void; editor: { current: Editor | undefined } }) {
   const root = useRef<HTMLDivElement>(null);
   const title = useRef<HTMLTextAreaElement>(null);
   const [, redraw] = useReducer((n: number) => n + 1, 0);
@@ -1228,7 +1249,7 @@ function Sheet({ file, state, canEdit, people, author, send, say, onDuplicate, o
   if (state.cover) kept.current.cover = state.cover;
   const { icon, cover } = kept.current;
   const [prefs, setPrefs] = usePrefs();
-  /** The panel at the page's right: its settings, or who is here. One at a time. */
+  /** The panel at the page's right: its settings, who is here, or its comments. One at a time. */
   const [side, setSide] = useState(() => openKept().side);
   /**
    * The panel at the page's left, one at a time: the person's pages, or the app's own info. It can stay open beside the
@@ -1257,6 +1278,40 @@ function Sheet({ file, state, canEdit, people, author, send, say, onDuplicate, o
   /** The room the left panel takes beside the page: the kit's own width for the pages, the dragged one for the app's info. */
   const leftWidth = { "--left-width": `${left === "about" ? wide : 296}px` } as CSSProperties;
   const settings = side === "settings";
+  /** The threads of comments, each by its first, and the one whose card is open on the page. A thread that is gone since has no card. */
+  const firsts = state.comments.filter((c) => !c.parent);
+  const [thread, setThread] = useState<string>();
+  const opened = firsts.find((c) => c.id === thread);
+  /** The words a new thread is being written about: what was selected when Comment was chosen. Its card is at them. */
+  const [about, setAbout] = useState<Quoted>();
+  /** The Comments panel's search is open. */
+  const [finding, setFinding] = useState(false);
+  /** Starts a comment about what is selected: the block it is in, or the first of them, its words as they read, and where in the block they begin. */
+  const commentOn = () => {
+    const block = blocks.find((b) => b.id === chosen?.ids[0]);
+    const row = block && editor?.el(block.id);
+    const selection = getSelection();
+    if (!block || !row) return;
+    // A table, a sandbox or a rule has no words of its own to quote: it is named.
+    const picked = chosen!.whole ? (SOLIDS.includes(block.kind) ? (KINDS.find((k) => k.kind === block.kind)?.label ?? "") : CODES.includes(block.kind) ? block.text : plain(fromMarkdown(block.text))) : (selection?.toString() ?? "");
+    setThread(undefined);
+    setAbout({ block: block.id, quote: picked.replace(/\s+/g, " ").trim().slice(0, COMMENTS.quote), ...(!chosen!.whole && selection && { from: offsetIn(row, selection) }) });
+    // The words are marked as the comment's now, in place of the selection and its bar.
+    if (chosen!.whole) editor?.choose([]);
+    else selection?.collapseToEnd();
+  };
+  /** Opens a thread's card at its words. Under a sheet of threads (a narrow window) the sheet goes, so the card is seen. */
+  const openThread = useCallback(
+    (id: string) => {
+      setAbout(undefined);
+      setThread(id);
+      if (tight) setSide(undefined);
+    },
+    [tight],
+  );
+  const closeCard = useCallback(() => (setThread(undefined), setAbout(undefined)), []);
+  /** The bar's Comments button, which opens their panel: a dot on it says there are threads open. */
+  const commenting = <IconButton icon={Comment01Icon} label="Comments" className={firsts.some((c) => !c.resolved) ? "has-some" : undefined} on={side === "comments"} onClick={() => show(side === "comments" ? undefined : "comments")} />;
   const [commands, setCommands] = useState(false);
   /** The question before the page's blocks go. */
   const [clearing, setClearing] = useState(false);
@@ -1421,7 +1476,8 @@ function Sheet({ file, state, canEdit, people, author, send, say, onDuplicate, o
   const picked = whole ? blocks.filter((b) => chosen!.ids.includes(b.id)) : [];
   const turned = whole ? picked.filter((b) => !SOLIDS.includes(b.kind)).map((b) => b.id) : chosen?.ids;
   const worded = !whole || picked.some((b) => !CODES.includes(b.kind) && !SOLIDS.includes(b.kind));
-  const marking = canEdit && !!chosen && !chosen.collapsed && !!box && !slash && !dragging && (whole ? !gripOpen && !band.rect : !(chosen.kind && (CODES.includes(chosen.kind) || SOLIDS.includes(chosen.kind))));
+  // While a comment is being written about the words, they are the comment's: its card stands where their bar did.
+  const marking = canEdit && !!chosen && !chosen.collapsed && !!box && !slash && !dragging && !about && (whole ? !gripOpen && !band.rect : !(chosen.kind && (CODES.includes(chosen.kind) || SOLIDS.includes(chosen.kind))));
   const linked = canEdit && !!chosen?.collapsed && !!chosen.href && !!live && !slash;
   const kind = KINDS.find((k) => k.kind === chosen?.kind);
 
@@ -1564,7 +1620,7 @@ function Sheet({ file, state, canEdit, people, author, send, say, onDuplicate, o
         className="page"
         data-size={prefs.size === "default" ? undefined : prefs.size}
         data-wide={prefs.wide || undefined}
-        data-panel={!!side || undefined}
+        data-panel={side}
         data-left={left}
         data-sizing={sizing || undefined}
         style={leftWidth}
@@ -1734,6 +1790,38 @@ function Sheet({ file, state, canEdit, people, author, send, say, onDuplicate, o
               </div>
             )}
           </Fold>
+          {/* The comments on the page itself: the marked words, the faces beside them, and the card of the open thread or the new comment. */}
+          <Marks
+            root={root}
+            el={(block) => editor?.el(block)}
+            threads={firsts.filter((c) => !c.resolved || c.id === opened?.id)}
+            about={about}
+            active={opened?.id}
+            who={who}
+            narrow={tight}
+            onOpen={openThread}
+            onClose={closeCard}
+            card={
+              about ? (
+                canEdit && <Composer onSend={(text) => (onComment({ id: newId(), text, ...about }), setAbout(undefined))} onClose={closeCard} />
+              ) : (
+                opened && (
+                  <Thread
+                    first={opened}
+                    answers={state.comments.filter((c) => c.parent === opened.id)}
+                    who={who}
+                    me={self}
+                    canEdit={canEdit}
+                    onReply={(text) => onComment({ id: newId(), text, parent: opened.id })}
+                    onResolve={(resolved) => (onResolve(opened.id, resolved), resolved && setThread(undefined))}
+                    onReact={onReact}
+                    onEdit={onRecomment}
+                    onRemove={onUncomment}
+                  />
+                )
+              )
+            }
+          />
           <Drawn editor={editor} root={root} blocks={blocks} at={chosen && !chosen.whole && chosen.ids.length === 1 ? chosen.ids[0] : undefined} canEdit={canEdit} made={madeTable} say={say} />
           <div ref={root} className="doc" role="textbox" aria-multiline aria-label="Page" aria-readonly={!canEdit} spellCheck={prefs.spell} data-refocus />
           {/* An empty page, in the look of Alto's Home when empty: two ways to start, a template or a file of the person's. */}
@@ -1885,12 +1973,14 @@ function Sheet({ file, state, canEdit, people, author, send, say, onDuplicate, o
                 <Tip label={state.pinned ? "Unpin" : "Pin"}>
                   <LikeButton icon={PinIcon} liked={state.pinned} label={state.pinned ? "Unpin page" : "Pin page"} onChange={(pinned) => send({ pinned })} />
                 </Tip>
+                {commenting}
                 <IconButton icon={Settings01Icon} label="Settings" on={settings} onClick={() => show(settings ? undefined : "settings")} />
               </div>
             </>
           ) : (
             <>
               <div className="pill">
+                {commenting}
                 <IconButton icon={Settings01Icon} label="Settings" on={settings} onClick={() => show(settings ? undefined : "settings")} />
               </div>
               <p className="pill is-words">
@@ -1988,6 +2078,12 @@ function Sheet({ file, state, canEdit, people, author, send, say, onDuplicate, o
               {chosen!.href && <IconButton icon={Unlink02Icon} label="Remove link" onClick={() => editor!.link(undefined)} />}
             </>
           )}
+          {/* A comment about what is selected, written in a card at those words. */}
+          <span className="pill-line" />
+          <button type="button" className="tb" onMouseDown={keep} onClick={commentOn}>
+            <Icon name={Comment01Icon} />
+            <span>Comment</span>
+          </button>
           {whole && (
             <>
               {(worded || !!turned!.length) && <span className="pill-line" />}
@@ -2156,6 +2252,12 @@ function Sheet({ file, state, canEdit, people, author, send, say, onDuplicate, o
           )}
         </>
       )}
+      {/* The page's threads of comments: a press goes to one on the page. */}
+      {side === "comments" && (
+        <Panel name="Comments" top="auto" width={328} actions={<IconButton icon={Search01Icon} label="Search" on={finding} onClick={() => setFinding(!finding)} />} onClose={() => setSide(undefined)}>
+          <Threads comments={state.comments} who={who} canEdit={canEdit} finding={finding} onOpen={openThread} />
+        </Panel>
+      )}
       {side === "people" && (
         <Panel name="Here now" top="auto" onClose={() => setSide(undefined)}>
           <section className="panel-part">
@@ -2236,7 +2338,7 @@ function Page({ worker, onSettled }: { worker: LiveWorker; onSettled: () => void
   const [known, setKnown] = useState<Record<string, { name?: string; image?: string }>>({});
   const peers = state?.peers ?? [];
   // And the page's author's, who may not be here.
-  const unknown = [...new Set([...peers.map((p) => p.user), state?.author ?? ""])].filter((u) => u && !(u in known)).join(" ");
+  const unknown = [...new Set([...peers.map((p) => p.user), state?.author ?? "", ...(state?.comments ?? []).map((c) => c.author)])].filter((u) => u && !(u in known)).join(" ");
   useEffect(() => {
     if (!unknown) return;
     let gone = false;
@@ -2249,6 +2351,9 @@ function Page({ worker, onSettled }: { worker: LiveWorker; onSettled: () => void
   }, [unknown, worker]);
   /** The people here: one each however many pages they have it open in, this page's own person first. */
   const self = peers.find((p) => p.id === tab)?.user;
+  me.user = self ?? "";
+  /** Who wrote a comment, or the page: their name and picture as far as Alto has said, and whether they are this page's own person. */
+  const who = (author: string): Writer => ({ id: author, ...known[author], me: !!author && author === self });
   const people: Person[] = [];
   for (const p of peers) if (!people.some((x) => x.id === p.user)) people.push({ id: p.user, ...known[p.user], color: p.color, write: p.write, me: p.user === self });
   people.sort((a, b) => Number(b.me) - Number(a.me));
@@ -2287,6 +2392,9 @@ function Page({ worker, onSettled }: { worker: LiveWorker; onSettled: () => void
       .catch((e: unknown) => said(errorText(e)))
       .finally(() => unsent.current--);
   }
+
+  /** A change to the comments, sent to the file: one it refuses says why. */
+  const commented = (sent: Promise<unknown>) => void sent.catch((e: unknown) => said(errorText(e)));
 
   const share = () => void alto.share().catch((e: unknown) => said(errorText(e)));
 
@@ -2341,7 +2449,7 @@ function Page({ worker, onSettled }: { worker: LiveWorker; onSettled: () => void
   return (
     <>
       {/* Until its state comes there is the skeleton (App); Waiting says why it can't come. */}
-      {state ? <Sheet file={worker.id} state={state} canEdit={canEdit} people={people} author={state.author ? { ...known[state.author], me: state.author === self } : undefined} send={send} say={said} onDuplicate={duplicate} onDelete={remove} onMake={make} onChange={change} onShare={share} editor={editor} /> : connection.degraded && <Waiting connection={connection} worker={worker} what="page" />}
+      {state ? <Sheet file={worker.id} state={state} canEdit={canEdit} people={people} author={state.author ? who(state.author) : undefined} who={who} self={who(self ?? "")} send={send} onComment={(comment) => commented(commands.comment(comment))} onResolve={(id, resolved) => commented(commands.resolve({ id, resolved }))} onUncomment={(id) => commented(commands.uncomment({ id }))} onRecomment={(id, text) => commented(commands.recomment({ id, text }))} onReact={(id, reaction) => commented(commands.react({ id, reaction }))} say={said} onDuplicate={duplicate} onDelete={remove} onMake={make} onChange={change} onShare={share} editor={editor} /> : connection.degraded && <Waiting connection={connection} worker={worker} what="page" />}
       <Toasts connection={connection} canEdit={canEdit} toasts={toasts} onClose={(id) => setToasts((all) => all.filter((t) => t.id !== id))} />
     </>
   );

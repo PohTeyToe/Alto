@@ -210,7 +210,8 @@ Drag from the empty space beside the page to draw a band over several blocks. Th
 - **The app's icon**, at the far left, opens App info: what Pages is, who it is by, what it may use and where its updates come from.
 - **The sidebar button** beside it lists all your pages, each with a menu of its own. Click one to open it.
 - **The page's name** opens its menu: New page (blank, from a template, or from a Markdown file), Rename, the icon and cover, Duplicate, Copy as Markdown, Download (as Markdown, a web page or plain text), Commands and Delete.
-- **Settings** has text size, full width, spell check, the glass look and the dark theme, with Clear page and Delete page at the bottom.
+- **Comments**, beside it, lists the page's comment threads. To comment, select some words and choose Comment in the bar that appears. The words stay marked, and a press on them, or on the face beside them, opens the thread right there.
+**Settings** has text size, full width, spell check, the glass look and the dark theme, with Clear page and Delete page at the bottom.
 - **The faces** at the far right are who has the page open right now. Click them to see who is who.
 - **Share**, beside them, invites people and sets who the page's link lets in.
 ## Templates
