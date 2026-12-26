@@ -389,7 +389,8 @@ export function Threads({ comments, who, canEdit, finding, onOpen }: { comments:
       {finding && (
         <label className="comments-search">
           <Icon name={Search01Icon} size={14} />
-          <input type="search" aria-label="Search comments" placeholder="Search comments" autoComplete="off" autoFocus value={find} onChange={(e) => setFind(e.target.value)} />
+          {/* A search field empties itself at Esc: not at one that only ends the word macOS completes. */}
+          <input type="search" aria-label="Search comments" placeholder="Search comments" autoComplete="off" autoFocus value={find} onChange={(e) => setFind(e.target.value)} onKeyDown={(e) => e.key === "Escape" && !escapes(e) && e.preventDefault()} />
         </label>
       )}
       {shown.some((c) => !c.resolved) ? (
