@@ -20,8 +20,6 @@
   position: absolute;
   inset: 0;
   overflow: auto;
-  scrollbar-color: var(--line-2) transparent;
-  scrollbar-width: thin;
 }
 
 /* The shape of what comes, while it does. */
@@ -68,11 +66,6 @@
   flex: none;
   width: 72px;
   height: 28px;
-  border-radius: 999px;
-}
-.tools .seg > button {
-  height: 28px;
-  border-radius: 999px;
 }
 .fact {
   padding: 0 10px;

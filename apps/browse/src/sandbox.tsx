@@ -10,7 +10,6 @@ import { Icon, IconButton, ScrollFade, Segments, SkeletonReveal } from "alto-ui/
 import { CopyButton } from "alto-ui/kit/code";
 import { FilesSplit, KindIcon, type FilesAt } from "alto-ui/kit/code-files";
 import { keep, kept } from "alto-ui/kept";
-import { radioKeys } from "alto-ui/keys";
 import { lazy, Suspense, useEffect, useMemo, useRef, useState, type RefObject } from "react";
 import { opensHere, readCode, readTries, roleOf, type CodeFile, type FileEntry, type ListedApp, type Tries } from "./files";
 import { AppPicture, Glyph, LiveFile, useBrowse, Words } from "./pane";
@@ -124,14 +123,7 @@ export function Sandbox({ app }: { app: ListedApp }) {
     <section className="sandbox" aria-label="Sandbox">
       <Ground icon={app.icon} />
       <div className="sandbox-bar">
-        {/* The kit's Segments, with words where it has icons. */}
-        <div className="seg" role="radiogroup" aria-label="Show" onKeyDown={(e) => radioKeys(e, (i) => leave({ side: SIDES[i]!.value }))}>
-          {SIDES.map(({ value, label }) => (
-            <button key={value} type="button" role="radio" tabIndex={value === side ? 0 : -1} aria-checked={value === side} onClick={() => leave({ side: value })}>
-              {label}
-            </button>
-          ))}
-        </div>
+        <Segments label="Show" value={side} options={SIDES} onChange={(to) => leave({ side: to })} />
         {side === "code" && open && (
           <div className="sandbox-pill" data-views={isDrawing(open.path) || undefined}>
             <span className="sandbox-path">{open.path.split("/").at(-1)}</span>

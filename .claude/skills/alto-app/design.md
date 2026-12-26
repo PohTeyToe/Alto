@@ -34,8 +34,9 @@ written under it.
   to 560 to 720px wide, 72px from the top so it clears the bar. A column that scrolls fades out under the bar
   (`mask-image: linear-gradient(transparent 16px, #000 60px)` on what scrolls), so no words show between the pills.
 - **Bar.** `.bar` with two `.bar-side`s: 7px from the top, 8px from the sides, pills 6px apart. One with words is `.pill.is-words`, the
-  words in a `span`. Left: what this is (its
-  name, with its menu) and what you add. Right: view, the main action, Share. No full-width header and no line under it.
+  words in a `span`. Left: the app
+  (`AppPill`), what this is (`NamePill`, the trigger of its `Menu`), undo, and what you add. Right: view, the main action, and
+  `SharePill`, with who is here. No full-width header and no line under it.
 - **Panels.** Options for what is selected open beside it: `Panel`, 296px, at the right, and a sheet on a phone. It floats, so
   the page makes the room: a column moves over by 304px when it would be covered. In it, `.panel-part` is a group, named by a
   `.panel-name`, and `.panel-named` a field with its label. Words a person may want to copy get `user-select: text`.
@@ -50,33 +51,98 @@ written under it.
 | do something that needs its word | `.tb` in a pill; `button.pill` on its own |
 | do the one main thing in a dialog or an empty page | `.solid-btn`, one at most in sight; beside it `.outline-btn` or `.muted-btn` |
 | delete or remove, in a dialog | `.solid-btn.is-danger`: dark red words on light red |
+| delete or remove, in a menu | `Item` with `danger`: red words, on light red under the pointer |
 | send or add what was typed | `.send`, round, at the end of its field |
 | choose from a list, or find the less used things | `Menu` with `Item`, `Sub`, `Line` |
 | show anything else from a button | `Pop` |
-| choose one of two to four | `Segments`; choices drawn another way are a `radiogroup` too, whose arrow keys are `alto-ui/keys`' `radioKeys` |
+| choose one of two to four, or go between two views of one thing, as Preview and Code | `Segments`, in words, or with an `icon` each where everybody knows them; choices drawn another way are a `radiogroup` too, whose arrow keys are `alto-ui/keys`' `radioKeys` |
 | choose one of more | `ChoiceField` |
-| turn one thing on or off | `Switch`, in a `.panel-switch` label |
+| turn one thing on or off | `Switch`, in a `.panel-switch` label; `Toggle` for a button that stays pressed, as Pin or Bold, several in a `ToggleGroup` |
+| choose what kind of thing to make | `CreateTiles`, a color and a `sketch` each |
+| let people drag a number or a range | `Scrubber`; several that belong together, `ScrubberStack` |
+| go back and forward through what was open | `WayBar` |
+| pick a look, a style or a cover by its name | `PreviewList`, which shows the picture of the one pointed at |
+| show what people made, in a grid | `PageCard`, by its first page |
+| ask for something that takes a few lines | `PromptBox`; an app named in it, or in any sentence, is an `AppName` with its logo |
+| compare how much several things have | `StripeList`; one alone, `StripeMeter` |
+| show who does what when, for a day | `Schedule` |
+| show a short talk | `Bubbles` |
+| show what changed in a file, and its pull request | `DiffView`, `PullRequestCard` |
+| show an email before it goes | `MailDraft` |
+| show a figure and how it moved | `Stat` |
+| show what was made with what was asked for on top | `Layers`; a site in it, `SiteFrame`, and a brand's email, `Poster` |
+| show slides | `DeckCard`; three to five small cards of anything in a pile, `CardFan` |
+| give an empty place, or somebody without a picture, a face | `Critter` |
+| list what something is made with, or who it works with | `LogoList`, with the marks in `alto-ui/kit/logos` |
+| scroll in a place of its own | `ScrollArea`; `ScrollFade` where no bar should show |
+| part two things that don't belong together | `Separator`, with a word such as "or" in it for a choice; space alone where that is enough |
+| name a control that isn't an `IconButton` | `Tip` around it, with its `shortcut` |
 | choose any of several things in a list or a table | `Checkbox`; over them all, one with `mixed` while only some are chosen |
-| type | `.field` around an `input` or a `textarea`, with `useDraft` when the words are the file's; `NumberField` for a number; `.field` around an `input type="time"` for a time |
+| type a line | `TextField`, with `clear` where it is emptied often, as a search is, and `error` for what can't be taken |
+| name a control on a page or in a dialog, with a hint or what is wrong under it | `Field` around it, which then needs no `label`; several that belong together in a `FieldSet` |
+| let a press on some words work a switch or a checkbox | `Label` around both |
+| add files | `FileInput`, or with `button` where there is no room to drop. Give it `progress` while they go up, and `onRetry` |
+| choose the part of a picture to keep | `ImageCropper`, with `frame` and `round` for a person's photo; `cropImage` cuts it |
+| show where a link goes before it is pressed | `HoverCard`; all that is in it is on that page too |
+| type, with suggestions, where anything may be typed | `Autocomplete` |
+| find one of a long list by typing, or several with `multiple` | `Combobox` |
+| type a date people know by heart, as a birthday, with `time` for the hour | `DateInput` |
+| pick a day, or the first and last of a few with `range` | `DatePicker` in a field; `Calendar` where the month stays on the page |
+| pick a color | `ColorPicker`, with `alpha` where it can be see-through |
+| find what the app can do, or where to go, by typing (⌘K) | `Command` |
+| look through things side by side, a few at a time | `Carousel` |
+| type more, or anything else | `.field` around an `input` or a `textarea`, with `useDraft` when the words are the file's; `NumberField` for a number; `.field` around an `input type="time"` for a time |
 | list things on the page | rows in a `.card` |
+| list apps or services to add and manage | `ListRow`, with the brand's mark as its `icon` |
+| show files in a grid | `FileCard` |
+| show a place | `PlaceCard`, with a photo of the place itself |
+| let people comment, answer and react | `CommentThread`, and `CommentField` for a new one |
+| label a thing with words of a person's own | `Tags` |
+| pick an emoji for a page or a list | `EmojiPicker` in a `Pop` |
+| show things of one kind with several facts each | `DataTable`, with real logos where they are brands |
+| let people write a small table | `EditTable` |
+| go around a long page | `Outline` |
+| mark a rated place on a map | `RatingPin` |
+| offer two to four things to do or places to start | `PictureCard`, with `PictureTiles`, `PictureRows` or `PictureStack` as its `picture`, each on another `bg` |
 | ask before something is gone | `Confirm` |
-| say what just went wrong, or is going on | `Toasts` |
+| say what just happened, went wrong or is going on | `Toasts`: `good`, `problem` or `busy`, what happened in a few words, and what to do in `detail`. A `problem` is dark red on light red |
 | speak, or stop what is coming | `.send` with `AudioWave01Icon`; `.send.is-stop` with `StopIcon`, where Send was |
 | say something new is behind a button | `IconButton` with `fresh` |
 | show numbers | a chart from `diagrammatic`, in `Chart` from `alto-ui/kit/chart`: `Column`, `Line`, `Bar`, `Pie` with `inner`; `Sparkline` and `ProgressRing` on their own. Never drawn by hand, its colors are set, one measure to a chart |
 | show how much happened on each day, over weeks | `ActivityGraph` from `alto-ui/kit/activity-graph`, with a count for each day |
 | lay out an app with a sidebar, details or a drawer | `Panels` from `alto-ui/kit/panels`: `left`, `right`, `bottom`, and `headers`. It has the toggles, ⌘B ⌘I ⌘J, and sheets on a phone |
 | go from place to place | `Sidebar` in `left` of `Panels`: pages with an icon in `nav`, then a `SidebarSection` for each kind of thing, its rows without icons, `SidebarGroup` for days, and `SidebarAccount` in `foot`. The open one is gray, not blue |
+| show who is signed in, settings, help and signing out | `Menu` on the sidebar's `SidebarAccount`: `MenuWho` first, `MenuNews` in a Help `Sub` |
+| show what is left of a plan | `UsageRing`, beside the `SidebarAccount`; `UsageMeter` where there is room for a bar |
+| say one word about a thing: its state, a count, that it is new | `Badge` |
+| change what is selected | `Panel` with a picture of it as its `cover`, `about` it, and the one thing to do in its `foot`; in it `SettingsSection`s with a `SettingsRow` for each thing, four or five at most |
+| let people change settings | `Settings` with `SettingsSection`s of `SettingsRow`s: lines between them, never a ground behind them |
+| go between an app's few places on a phone | `TabBar`, on glass at the foot; `plain` where nothing scrolls under it |
+| put controls over a picture, a map or what scrolls | glass: `GlassBar` at the top, `GlassGroup` for buttons of one kind, `GlassButton`, `GlassMenu`, `GlassActions`, and `GlassSheet` for more about it. Only what floats over content is glass, never the content and never glass on glass; one tinted button at most. On a plain page use the usual ones |
+| write to an assistant, with files, tools or a choice of model | `Composer`, with `TrayButton`s in its `tray`; `AskBar` where there is only the question |
+| ask an assistant | `AskBar`, at the foot of the page |
+| offer what an assistant could do next | `Suggestions` |
+| keep a spoken conversation at hand over the page | `VoiceBar`, around an `Orb` |
+| show an assistant as somebody | `AgentDots`, `looking` while it writes, `speaking` while it speaks |
+| find words in a conversation | `ConversationSearch` |
+| show a picture an assistant is making | `ImageGeneration` |
 | go between what is open in a side panel | `TabStrip` in one of `Panels`' `headers`, its `add` the plus: an `IconButton`, or a `Menu` with one |
-| open something under the row that was pressed | `Fold`, so it slides open. Never there at once |
+| list questions, or sections, that open under their names | `Accordion` |
+| open one section under its name | `Collapsible` |
+| open something else under the row that was pressed | `Fold`, so it slides open. Never there at once |
 | fill in a few things over the page | `Dialog`, its buttons in `foot`. For what can't be undone, `Confirm` |
+| look through a list, or fill in more than a dialog holds, over the page | `Drawer`, from the side, and from the foot on a phone |
 | show code | `Code` from `alto-ui/kit/code`, always with its `language`; `CopyButton` beside anything else to copy. Never code in one color |
 | show what an agent did on the way to its answer | `Trace` with a `TraceStep` for each thing: thinking, a tool, its sources. The title is a sentence that says how it went |
+| show what a conversation made, read and used | `ThreadSummary`, in a `.card` or a `Pop` |
+| show where the others in a file are | `PersonCaret` in the text, with `PersonSelection` before it; `PersonBox` around a block they picked; `PersonPointer` over a board. A color each from `PEOPLE_COLORS` |
+| show a site, with its tabs and address | `WebPreview` |
+| let people try an app, and read its code | `Sandbox` from `alto-ui/kit/sandbox`, with the app's `icon` and its `files`. Code that isn't trusted runs in an iframe with a `sandbox` of its own |
 | show how long each step of a run took | `TraceWaterfall` with a span for each step |
 | say something that stays true, in the page | `Notice`, its `tone` `info`, `good`, `warning` or `problem`. One at a time where you can |
 | give an assistant a face | `Orb` from `alto-ui/kit/orb`, with its name as the `seed` and half its size as the `radius`. One large one to a page |
 | put color behind a page, as a wallpaper | `Bg` from `alto-ui/kit/bg`, with its `name` (one of `BACKGROUNDS`, or any name) and `dark` for its dark look. It fills what it is put in. `motion` off holds it still. One to a page; `swatch` for a small picture of it |
-| scroll a part of the page | `ScrollFade`, which fades an edge while there is more |
+| scroll a part of the page | `ScrollFade`, which fades an edge while there is more. Anything else that scrolls has the kit's scroll bar by itself: a thin round thumb on no track, there while the pointer is over it. Never set `scrollbar-width: thin` or `scrollbar-color`, which turn it off; `scrollbar-width: none` hides it |
 | let a person choose light or dark | `ThemeToggle` from `alto-ui/kit/theme`. Only where an app needs its own: without it an app follows the system |
 | change an icon as it is pressed | `IconButton` with `swap` |
 | show a person, people | `Avatar`, `AvatarGroup` |
@@ -84,7 +150,7 @@ written under it.
 Every icon button has a `label`, which is its tooltip. Give it its `shortcut` too. Never a native `<select>`, `alert` or
 `title` attribute. Something that isn't built yet is left out; only if it was asked for by name is it an `Item` with `soon`.
 
-If a piece is missing (there is no calendar for a date yet), build it in the app from the tokens. Once a second app needs it, move it to
+If a piece is missing, build it in the app from the tokens. Once a second app needs it, move it to
 the kit, with an example in `apps/kit`.
 
 ## Tokens
@@ -125,7 +191,7 @@ There are no big headings in an app's controls. Rank by place and ink, not by si
 ## Shape and space
 
 - A control is 28px high inside a 32px pill, or a 32px field. Icons are 16 in them.
-- Buttons and pills: 999px. Fields 10, toasts 12, panels, cards and popovers 16, menus 18, dialogs 20.
+- Buttons and pills: 999px. Fields 16 (one line is a pill), toasts 14 with no border, panels, cards and popovers 16, menus 18, dialogs 20.
 - **Corners share a center.** What lies inside a rounded thing has its corner less the gap: a menu's 18 less 6 is a row's
   12.
 - Gaps are 2 in a pill, 4 to 8 between things that belong together, 12 to 16 inside a card, 32 between groups. Group with
@@ -159,6 +225,8 @@ There are no big headings in an app's controls. Rank by place and ink, not by si
 ## Icons
 
 Hugeicons, from `@hugeicons/core-free-icons`, which the repo has. Never draw one and don't bring in another set.
+A brand (Slack, Gmail, GitHub) is its own mark, in its own colors, from `alto-ui/kit/logos`: `icon={SlackLogo}`, wherever an
+icon goes. Never Hugeicons' outline of one, and never a mark for something that isn't that brand.
 
 ```tsx
 import { Delete02Icon } from "@hugeicons/core-free-icons";

@@ -955,18 +955,7 @@ button.app-name {
 .sandbox-bar > .seg {
   flex: none;
   width: auto;
-  padding: 2px;
-  border-radius: 999px;
   background: var(--on-ground);
-}
-.sandbox-bar > .seg > button {
-  height: 28px;
-  padding: 0 12px;
-  border-radius: 999px;
-  font: 500 12.5px/20px var(--font);
-}
-.sandbox-bar > .seg > button[aria-checked="true"] {
-  box-shadow: none;
 }
 .sandbox-app {
   padding: 0 2px 0 8px;
@@ -983,15 +972,11 @@ button.app-name {
   width: auto;
   height: 28px;
   margin: 0 2px 0 4px;
+  padding: 0;
   background: none;
 }
 .sandbox-pill > .seg > button {
   width: 28px;
-  height: 28px;
-  border-radius: 999px;
-}
-.sandbox-pill > .seg > button[aria-checked="true"] {
-  box-shadow: none;
 }
 .sandbox-path:last-child {
   padding-right: 10px;

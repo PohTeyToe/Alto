@@ -8,15 +8,6 @@
 }
 .icon-tabs > .seg {
   height: 28px;
-  border-radius: 9px;
-}
-.icon-tabs > .seg > button {
-  height: 28px;
-  border-radius: 9px;
-  font: 500 12.5px/20px var(--font);
-}
-.icon-tabs > .seg > button:not([aria-checked="true"]) {
-  color: var(--ink-2);
 }
 
 /* The grid whose tab is closed takes no room: the popover is as high as the rows that show, with nothing empty under

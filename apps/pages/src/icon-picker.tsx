@@ -2,8 +2,7 @@
 // icon as the file keeps it: an emoji as itself, a glyph as "glyph:" and its name. Under them, with an icon picked
 // already, the way to take it off.
 import { Delete02Icon } from "@hugeicons/core-free-icons";
-import { Icon, Tip } from "alto-ui/kit";
-import { radioKeys } from "alto-ui/keys";
+import { Icon, Segments, Tip } from "alto-ui/kit";
 import { useState } from "react";
 import { GLYPHS } from "../backend/src/glyphs";
 import { Glyph, GLYPH, glyphOf } from "./glyphs";
@@ -12,24 +11,17 @@ import "./icon-picker.css";
 /** The emoji a page's icon is picked from: faces, marks, work, places, nature, food, play, animals. */
 const EMOJI = "😀 😊 😎 🥳 🤔 👋 🤝 🙌 ❤️ 🔥 ⭐ ✨ 🎉 💡 📌 🎯 📝 📚 📖 📅 ✅ 📈 💼 💰 💻 🛠️ 🔬 🧪 🔒 🔑 💬 📣 🚀 🧭 🗺️ ✈️ 🏠 🏝️ ⛰️ 🌍 🌱 🌸 🌳 🌈 ☀️ 🌙 ❄️ 🌊 ☕ 🍕 🍎 🥑 🍰 🍷 🎵 🎨 🎬 📷 🎮 ⚽ 🏃 🧘 🐶 🐱 🦊 🐻 🐝 🦋 🐢 🐳 🦉 🌵".split(" ");
 
-const TABS = ["emojis", "icons"] as const;
+const TABS = [{ value: "emojis", label: "Emojis" }, { value: "icons", label: "Icons" }] satisfies { value: string; label: string }[];
 
 /** `value`: the page's icon, "" for none. `onPick`: the icon it is to be, "" for none. */
 export function IconPicker({ value, onPick }: { value: string; onPick: (icon: string) => void }) {
   const glyph = glyphOf(value);
   // It opens on the tab the page's icon is in.
-  const [tab, setTab] = useState<(typeof TABS)[number]>(glyph ? "icons" : "emojis");
+  const [tab, setTab] = useState<(typeof TABS)[number]["value"]>(glyph ? "icons" : "emojis");
   return (
     <>
       <div className="icon-tabs">
-        {/* The kit's Segments, with words where it has icons, as the sandbox's tabs are (main.tsx). */}
-        <div className="seg" role="radiogroup" aria-label="Kind of icon" onKeyDown={(e) => radioKeys(e, (i) => setTab(TABS[i]!))}>
-          {TABS.map((t) => (
-            <button key={t} type="button" role="radio" tabIndex={t === tab ? 0 : -1} aria-checked={t === tab} onClick={() => setTab(t)}>
-              {t === "emojis" ? "Emojis" : "Icons"}
-            </button>
-          ))}
-        </div>
+        <Segments label="Kind of icon" value={tab} options={TABS} onChange={setTab} />
       </div>
       {/* Both grids are there, and the one whose tab is closed is out of reach and takes no room (icon-picker.css). */}
       <div className="icon-kinds">

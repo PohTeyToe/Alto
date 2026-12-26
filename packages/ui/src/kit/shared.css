@@ -30,9 +30,9 @@
   --kit-on-tint: #123f86;
   /* A badge's word on that ground (the sidebar's Beta). */
   --kit-tint-ink: #2b67c5;
-  --kit-danger-soft: #fdeded;
+  --kit-danger-soft: #e5484d0f;
   --kit-danger-ink: #701315;
-  --kit-problem-ground: #fdeded;
+  --kit-problem-ground: #f9eff0;
   --kit-ease: cubic-bezier(0.22, 1, 0.36, 1);
 }
 @media (prefers-color-scheme: dark) {
@@ -52,9 +52,9 @@
     --kit-tint-2: #33466a;
     --kit-on-tint: #b9d2ff;
     --kit-tint-ink: #9dc0ff;
-    --kit-danger-soft: #ff63691f;
+    --kit-danger-soft: #ff636912;
     --kit-danger-ink: #ffb4ab;
-    --kit-problem-ground: #3b2423;
+    --kit-problem-ground: #281d1e;
   }
 }
 :root[data-theme="dark"] {
@@ -73,7 +73,7 @@
   --kit-tint-2: #33466a;
   --kit-on-tint: #b9d2ff;
   --kit-tint-ink: #9dc0ff;
-  --kit-danger-soft: #ff63691f;
+  --kit-danger-soft: #ff636912;
   --kit-danger-ink: #ffb4ab;
-  --kit-problem-ground: #3b2423;
+  --kit-problem-ground: #281d1e;
 }

@@ -19,7 +19,7 @@ export function PieceFile({ piece }: { piece: string }) {
           <div className="column">
             <section aria-labelledby="name">
               <p className="about">{about}</p>
-              <Shown file={file} stage={stage} />
+              <Shown file={file} name={name!} stage={stage} />
             </section>
           </div>
         </main>

@@ -117,8 +117,6 @@
   min-height: 0;
   overflow-y: auto;
   overscroll-behavior: contain;
-  scrollbar-color: var(--line-2) transparent;
-  scrollbar-width: thin;
 }
 .chat-messages {
   padding: 8px 16px 24px;

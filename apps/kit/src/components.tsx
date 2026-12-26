@@ -1,10 +1,9 @@
-// The kit's pieces, each running from its file in examples/ and shown as that file's own code.
-import { ArrowUpRight01Icon, SourceCodeIcon } from "@hugeicons/core-free-icons";
-import { cx, Icon, IconButton } from "alto-ui/kit";
-import { usePanels } from "alto-ui/kit/panels";
+// The kit's pieces, each running from its file in examples/, with that file's own code in a tab beside it.
+import { ArrowUpRight01Icon, Note01Icon } from "@hugeicons/core-free-icons";
+import { cx, IconButton, Pop, Segments } from "alto-ui/kit";
 import { Code, CopyButton } from "alto-ui/kit/code";
 import { useState, type ComponentType } from "react";
-import { PIECES, type Pieces, type Stage } from "./pieces";
+import type { Pieces, Stage } from "./pieces";
 
 const RUN = import.meta.glob<ComponentType>("./examples/*.tsx", { eager: true, import: "default" });
 const CODE = import.meta.glob<string>("./examples/*.tsx", { eager: true, import: "default", query: "?raw" });
@@ -12,82 +11,75 @@ const CODE = import.meta.glob<string>("./examples/*.tsx", { eager: true, import:
 /** Opens a piece as a file of its own. None where nothing may be opened: in a file somebody only views. */
 export type Open = ((piece: string) => void) | undefined;
 
-/** A piece running, with its code under it: a file of its own (file.tsx). */
-export function Shown({ file, stage }: { file: string; stage?: Stage }) {
-  const [shown, setShown] = useState(true);
+const VIEWS: { value: "preview" | "code"; label: string }[] = [
+  { value: "preview", label: "Preview" },
+  { value: "code", label: "Code" },
+];
+type View = (typeof VIEWS)[number]["value"];
+const codeOf = (file: string) => CODE[`./examples/${file}.tsx`]!.trimEnd();
+
+/** What the open tab shows. The piece stays under its code, out of reach, so it is as it was left. */
+function Body({ file, stage, view }: { file: string; stage?: Stage; view: View }) {
   const Example = RUN[`./examples/${file}.tsx`]!;
-  const code = CODE[`./examples/${file}.tsx`]!.trimEnd();
   return (
-    <div className="shown">
-      <div className={cx("stage", stage && `is-${stage}`)}>
+    <div className="views">
+      <div className={cx("stage", stage && `is-${stage}`)} inert={view === "code"}>
         <Example />
       </div>
-      <div className="shown-foot">
-        <button type="button" className="tb" aria-expanded={shown} onClick={() => setShown(!shown)}>
-          <Icon name={SourceCodeIcon} />
-          {shown ? "Hide code" : "Show code"}
-        </button>
-        <CopyButton text={code} label="Copy code" />
-      </div>
-      {shown && <Code bare code={code} language="tsx" />}
+      {view === "code" && (
+        <>
+          <div className="source">
+            <Code bare code={codeOf(file)} language="tsx" />
+          </div>
+          <div className="pill source-copy">
+            <CopyButton text={codeOf(file)} label="Copy code" />
+          </div>
+        </>
+      )}
     </div>
   );
 }
 
+/** A piece by itself, in a file of its own (file.tsx). */
+export function Shown({ file, name, stage }: { file: string; name: string; stage?: Stage }) {
+  const [view, setView] = useState<View>("preview");
+  return (
+    <div className="shown">
+      <div className="shown-head">
+        <Segments label={name} value={view} options={VIEWS} onChange={setView} />
+      </div>
+      <Body file={file} stage={stage} view={view} />
+    </div>
+  );
+}
+
+function Cell({ piece: [file, name, about, stage], open }: { piece: Pieces[number]; open: Open }) {
+  const [view, setView] = useState<View>("preview");
+  return (
+    <section id={file} className={cx("cell", (stage || file === "code") && "is-wide", view === "code" && "is-code")} aria-labelledby={`${file}-name`}>
+      <div className="cell-head">
+        <h2 id={`${file}-name`}>{name}</h2>
+        <div className="cell-end">
+          <Pop label={`Notes on ${name}`} align="end" trigger={<IconButton icon={Note01Icon} label="Notes" />}>
+            <p className="note">{about}</p>
+          </Pop>
+          {open && <IconButton icon={ArrowUpRight01Icon} label="Open as a file" onClick={() => open(file)} />}
+          <Segments label={name} value={view} options={VIEWS} onChange={setView} />
+        </div>
+      </div>
+      <Body file={file} stage={stage} view={view} />
+    </section>
+  );
+}
 
 /**
- * A page's pieces as a grid, each running in a cell under its name. One with a stage of its own size takes a whole row, as
- * code does, which is wide. A cell's buttons show its code in the right panel
- * (`Detail`, which `show` picks the piece of) and open it as a file.
+ * A page's pieces as a grid, each in a cell under its name and its tabs. One with a stage of its own size takes a whole
+ * row, as code does, which is wide.
  */
-export function Grid({ pieces, open, shown, show }: { pieces: Pieces; open: Open; shown?: string; show: (piece: string) => void }) {
-  const { isOpen, toggle } = usePanels();
-  const beside = isOpen("right");
-  return (
-    <div className="grid">
-      {pieces.map(([file, name, , stage]) => {
-        const Example = RUN[`./examples/${file}.tsx`]!;
-        const on = beside && shown === file;
-        return (
-          <section key={file} id={file} className={cx("cell", (stage || file === "code") && "is-wide")} aria-labelledby={`${file}-name`}>
-            <div className="cell-head">
-              <h2 id={`${file}-name`}>{name}</h2>
-              <div className="cell-end">
-                <IconButton
-                  icon={SourceCodeIcon}
-                  label={on ? "Hide code" : "Show code"}
-                  data-open={on || undefined}
-                  onClick={() => {
-                    show(file);
-                    if (on || !beside) toggle("right");
-                  }}
-                />
-                {open && <IconButton icon={ArrowUpRight01Icon} label="Open as a file" onClick={() => open(file)} />}
-              </div>
-            </div>
-            <div className={cx("stage", stage && `is-${stage}`)}>
-              <Example />
-            </div>
-          </section>
-        );
-      })}
-    </div>
-  );
-}
-
-/** The right panel: when to use the piece that was picked, and its code. */
-export function Detail({ piece }: { piece?: string }) {
-  const about = PIECES.find(([file]) => file === piece)?.[2];
-  if (!about)
-    return (
-      <div className="alone">
-        <p>Press a piece's code button to see its code here.</p>
-      </div>
-    );
-  return (
-    <div className="detail">
-      <p className="about">{about}</p>
-      <Code code={CODE[`./examples/${piece}.tsx`]!.trimEnd()} language="tsx" />
-    </div>
-  );
-}
+export const Grid = ({ pieces, open }: { pieces: Pieces; open: Open }) => (
+  <div className="grid">
+    {pieces.map((piece) => (
+      <Cell key={piece[0]} piece={piece} open={open} />
+    ))}
+  </div>
+);

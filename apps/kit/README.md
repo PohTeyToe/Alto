@@ -14,4 +14,4 @@ It keeps no copy of anything:
 - **Rules** and **Build**: `.claude/skills/alto-app/design.md` and `SKILL.md`, as agents read them.
 - **Icons**: every free Hugeicons icon, loaded when the page is opened.
 
-See it with `pnpm app:stub kit`, whose files are gone when it stops. Mint holds its key; it has no release yet (`pnpm app publish kit --first` is its first).
+See it with `pnpm app:stub kit`, whose files are gone when it stops. Release: `pnpm app publish kit` (Mint signs it).

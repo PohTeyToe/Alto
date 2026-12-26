@@ -1,7 +1,7 @@
 // Icons are Hugeicons' (@hugeicons/core-free-icons): give one wherever the kit takes an icon. The names below are drawings
 // the kit itself uses, on a 20 by 20 grid. Add none: take a Hugeicons one.
 import { HugeiconsIcon, type IconSvgElement } from "@hugeicons/react";
-import type { ReactElement } from "react";
+import { useId, type ReactElement } from "react";
 
 // A glyph is one stroked path, or a stroke and a filled part with the line weight when it is not the usual 1.32.
 type Glyph = string | { d?: string; fill?: string; w?: number };
@@ -175,10 +175,18 @@ const GLYPHS = {
 
 export type IconName = keyof typeof GLYPHS;
 
-/** A Hugeicons icon, or a name from here. */
-export type AnyIcon = IconName | IconSvgElement;
+/** A brand's own mark, from `alto-ui/kit/logos`: its size, and its drawing as SVG. */
+export interface LogoMark {
+  w: number;
+  h: number;
+  body: string;
+}
+
+/** A Hugeicons icon, a brand's mark, or a name from here. */
+export type AnyIcon = IconName | IconSvgElement | LogoMark;
 
 export function Icon({ name, size = 16, className, strokeWidth }: { name: AnyIcon; size?: number; className?: string; strokeWidth?: number }): ReactElement {
+  if (typeof name !== "string" && "body" in name) return <Logo mark={name} size={size} className={className} />;
   // With the line it comes with: `strokeWidth` is only for the drawings above.
   if (typeof name !== "string") return <HugeiconsIcon icon={name} size={size} className={className} aria-hidden="true" />;
   const glyph: Glyph = GLYPHS[name];
@@ -189,4 +197,11 @@ export function Icon({ name, size = 16, className, strokeWidth }: { name: AnyIco
       {fill && <path d={fill} fill="currentColor" fillRule="evenodd" stroke="none" />}
     </svg>
   );
+}
+
+function Logo({ mark: { w, h, body }, size, className }: { mark: LogoMark; size: number; className?: string }) {
+  // Its gradients and masks are found by id, and the same mark can be on the page twice.
+  const id = useId();
+  const own = body.replace(/(\bid=["']|url\(#|href=["']#)/g, `$1${id}`);
+  return <svg className={className} width={size} height={size} viewBox={`0 0 ${w} ${h}`} aria-hidden="true" focusable="false" dangerouslySetInnerHTML={{ __html: own }} />;
 }

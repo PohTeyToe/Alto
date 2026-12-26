@@ -17,11 +17,11 @@ code {
   -webkit-mask-image: linear-gradient(transparent 16px, #000 60px);
   mask-image: linear-gradient(transparent 16px, #000 60px);
 }
-/* The whole kit: its grid goes from edge to edge, on the ground, with the bar in place of the main panel's header. */
-.panels-content > .page {
+/* The whole kit: its grid goes from edge to edge, on the ground, under the bar. */
+.page.is-kit {
   padding: 56px 0 0;
 }
-.panels-content > .page.is-only {
+.page.is-kit.is-only {
   padding: 0;
   -webkit-mask-image: none;
   mask-image: none;
@@ -29,13 +29,7 @@ code {
 .is-only > .grid {
   border-top: 0;
 }
-.panels-main:has(> .panels-content > .page) {
-  background: var(--ground);
-}
-.panels-head:has(+ .panels-content > .page) {
-  display: none;
-}
-.panels-content .column {
+.is-kit > .column {
   padding: 16px 16px 96px;
 }
 .about.lead {
@@ -93,7 +87,7 @@ code {
 /*
  * A page's parts as a grid: cells split by hairlines, each with its name at its top and what it shows in the rest of it.
  * The cells of a row share its width, so a row is full however many it holds. The last one's line is cut off: the
- * panel's own edge is there.
+ * window's own edge is there.
  */
 .grid {
   display: flex;
@@ -129,26 +123,84 @@ code {
   font: inherit;
 }
 .cell-head > h2 {
+  min-width: 0;
+  overflow: hidden;
   font: inherit;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
-/* A piece's buttons show while the pointer is on its cell, or its code is open, and always on a touch screen. */
+/* A piece's tabs are always there. Its other buttons show while the pointer is on its cell or its
+   code is open, and always on a touch screen. */
 .cell-end {
   display: flex;
+  flex: none;
+  align-items: center;
   gap: 2px;
+}
+.cell-end > .ib {
   transition: opacity 120ms ease-out;
 }
 @media (hover: hover) {
-  .cell:not(:hover) > .cell-head > .cell-end:not(:focus-within, :has([data-open])) {
+  .cell:not(:hover, :focus-within, .is-code) > .cell-head > .cell-end > .ib:not([data-open]) {
     opacity: 0;
   }
 }
-.cell > .stage {
+/* Each tab has a width of its own, so the one in bold moves nothing. */
+:is(.cell-end, .shown-head) > .seg {
+  flex: none;
+  grid-auto-columns: 68px;
+  width: auto;
+  margin-left: 4px;
+}
+:is(.cell-end, .shown-head) > .seg > button {
+  padding: 0;
+}
+/* It floats over the code, at its corner. */
+.views > .source-copy {
+  z-index: 1;
+  place-self: start end;
+  margin: 8px;
+}
+/* The piece and its code, one over the other: a tab changes which is seen, and nothing around them moves much. */
+.views {
+  position: relative;
+  display: grid;
   flex: 1;
+  grid-template-columns: minmax(0, 1fr);
+}
+.stage[inert] {
+  visibility: hidden;
+}
+.views > * {
+  grid-area: 1 / 1;
+}
+.cell .stage {
   background: none;
 }
-.cell > .stage.is-layout {
-  flex: none;
+.cell .stage.is-layout {
   border-top: 1px solid var(--line);
+}
+/* In a cell the code scrolls, in the room the piece had or a little more. */
+.cell.is-code > .views {
+  min-height: 316px;
+}
+.cell .source {
+  position: absolute;
+  inset: 0;
+  overflow: auto;
+}
+.cell .source pre {
+  max-height: none;
+}
+/* A piece's notes (pieces.ts), in their popover. A new line there is one here. */
+.note {
+  width: 260px;
+  max-width: 100%;
+  padding: 12px 14px;
+  white-space: pre-line;
+  text-wrap: pretty;
+  user-select: text;
+  -webkit-user-select: text;
 }
 .cell > .about {
   margin: 0;
@@ -160,21 +212,8 @@ code {
 .cell > .tiles {
   padding: 12px 16px 20px;
 }
-/* The right panel: when to use a piece, then its code. */
-.detail {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  gap: 12px;
-  padding: 4px 12px 16px;
-}
-.detail > .about {
-  margin: 0;
-  padding: 0 4px;
-  user-select: text;
-  -webkit-user-select: text;
-}
 
-/* A piece in a file of its own: the thing itself, with its code under it. */
+/* A piece in a file of its own: its tabs, over the thing itself or its code. */
 .shown {
   overflow: hidden;
   border-radius: 16px;
@@ -205,27 +244,25 @@ code {
 .stage.is-page {
   min-height: 336px;
 }
-.shown-foot {
+.shown-head {
   display: flex;
   align-items: center;
-  justify-content: space-between;
+  justify-content: flex-end;
+  gap: 2px;
   padding: 6px;
-  border-top: 1px solid var(--line);
+  border-bottom: 1px solid var(--line);
   color: var(--ink-2);
-}
-.shown > .code-block {
-  border-top: 1px solid var(--line);
 }
 
 /* More room, as it is what the page is. */
 .about + .shown {
   margin-top: 12px;
 }
-:root:not([data-shown]) .column > section:only-child > .shown > .stage:not(.is-layout) {
+:root:not([data-shown]) .column > section:only-child > .shown .stage:not(.is-layout) {
   min-height: min(40vh, 320px);
 }
 /* Shown inside another page (main.tsx): the piece alone, over all of it. */
-:root[data-shown] :is(.page + .bar, .column > section > .about, .shown-foot, .shown > .code-block) {
+:root[data-shown] :is(.page + .bar, .column > section > .about, .shown-head, .source, .source-copy) {
   display: none;
 }
 :root[data-shown] .page {
@@ -234,7 +271,7 @@ code {
   -webkit-mask-image: none;
   mask-image: none;
 }
-:root[data-shown] :is(.column, .column > section, .shown, .stage) {
+:root[data-shown] :is(.column, .column > section, .shown, .views, .stage) {
   height: 100%;
   max-width: none;
   margin: 0;
@@ -371,9 +408,6 @@ code {
   background: var(--surface);
   box-shadow: var(--shadow-card);
 }
-.pair-stage .toast {
-  padding: 8px 14px;
-}
 .pair > p {
   display: flex;
   align-items: center;
@@ -415,12 +449,17 @@ code {
 }
 
 /* The icons: a field to find one, how many there are, then all of them in a grid of the page's hairlines. */
-.field.find {
+.find-bar {
+  display: flex;
+  align-items: center;
   gap: 8px;
-  width: calc(100% - 32px);
-  max-width: 480px;
-  height: 44px;
   margin: 0 16px;
+}
+.field.find {
+  flex: 0 1 480px;
+  gap: 8px;
+  min-width: 0;
+  height: 44px;
   padding: 0 16px;
   border-radius: 999px;
 }
@@ -428,7 +467,7 @@ code {
   flex: none;
   color: var(--ink-3);
 }
-.find + .about {
+.find-bar + .about {
   margin: 12px 16px;
 }
 .icons {

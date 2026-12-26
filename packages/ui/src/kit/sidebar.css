@@ -179,6 +179,12 @@
   padding: 8px;
   border-top: 1px solid var(--line);
 }
+/* The account with something beside it, such as what is left of its plan. */
+.sidebar-foot:has(> .sidebar-account ~ *) {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
 .sidebar-account {
   display: flex;
   align-items: center;

@@ -3,7 +3,7 @@
 // (code-field.tsx); Preview is the files' page drawn in a frame, or the React app they are (react.ts). What it holds is
 // the block's text (doc.ts's sandboxText), which main.tsx hands it and takes back whole at every change.
 import { Add01Icon, ArrowLeft02Icon, ArrowRight01Icon, ArrowRight02Icon, CursorRectangleSelection02Icon, Delete02Icon, Folder01Icon, FolderOpenIcon, Globe02Icon, MoreHorizontalIcon, PencilEdit02Icon, PlayIcon, ReloadIcon, SourceCodeIcon, StopIcon } from "@hugeicons/core-free-icons";
-import { Icon, IconButton, Item, Line, Menu } from "alto-ui/kit";
+import { Icon, IconButton, Item, Line, Menu, Segments } from "alto-ui/kit";
 import { FilesSplit, KindIcon, type FilesAt } from "alto-ui/kit/code-files";
 import { keep, kept } from "alto-ui/kept";
 import { escapes, radioKeys } from "alto-ui/keys";
@@ -108,13 +108,19 @@ function PathField({ was, onDone }: { was?: string; onDone: (path?: string) => v
   );
 }
 
-/** Preview and Code, for a sandbox and a grid's cell: the kit's Segments, with words where it has icons. `strip`: a browser's tabs instead. */
+/** Preview and Code, for a sandbox and a grid's cell: the kit's Segments. `strip`: a browser's tabs instead. */
 export function Tabs({ label, code, strip, onCode }: { label: string; code: boolean; strip?: boolean; onCode: (code: boolean) => void }) {
+  if (!strip)
+    return (
+      <div className="view-tabs">
+        <Segments label={label} value={code ? "code" : "preview"} options={[{ value: "preview", label: "Preview" }, { value: "code", label: "Code" }]} onChange={(to) => onCode(to === "code")} />
+      </div>
+    );
   return (
-    <div className={strip ? "sandbox-tabs" : "seg view-tabs"} role="radiogroup" aria-label={label} onKeyDown={(e) => radioKeys(e, (i) => onCode(i === 1))}>
+    <div className="sandbox-tabs" role="radiogroup" aria-label={label} onKeyDown={(e) => radioKeys(e, (i) => onCode(i === 1))}>
       {[false, true].map((is) => (
         <button key={String(is)} type="button" role="radio" tabIndex={is === code ? 0 : -1} aria-checked={is === code} onClick={() => onCode(is)}>
-          {strip && <Icon name={is ? SourceCodeIcon : Globe02Icon} size={14} />}
+          <Icon name={is ? SourceCodeIcon : Globe02Icon} size={14} />
           {is ? "Code" : "Preview"}
         </button>
       ))}

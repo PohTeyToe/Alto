@@ -81,9 +81,9 @@
   --danger: #bb2633;
   --danger-soft: var(--kit-danger-soft);
   --danger-ink: var(--kit-danger-ink);
-  --warn-soft: #fdf3dc;
+  --warn-soft: #f0a80021;
   --warn-ink: #6b4400;
-  --good-soft: #e9f6ed;
+  --good-soft: #16a34a12;
   --good-ink: #14532d;
   /* Words a person selected. */
   --select: #3b82f633;
@@ -113,9 +113,9 @@
     --blue-2: #5b88e3;
 
     --danger: #ff8a80;
-    --warn-soft: #ffc4441f;
+    --warn-soft: #ffc44414;
     --warn-ink: #f5d08a;
-    --good-soft: #4fd67f1f;
+    --good-soft: #4fd67f14;
     --good-ink: #a6e3bb;
     --select: #5b9bff4d;
 
@@ -371,7 +371,7 @@ button.pill[aria-disabled="true"] {
   color: var(--danger-ink);
 }
 .solid-btn.is-danger:is(:hover, :focus-visible) {
-  background: color-mix(in srgb, var(--danger-soft), var(--danger) 12%);
+  background: color-mix(in srgb, var(--danger-soft), var(--danger) 6%);
   opacity: 1;
 }
 /* The round button that sends. */
@@ -392,7 +392,7 @@ button.pill[aria-disabled="true"] {
   color: var(--danger-ink);
 }
 .send.is-stop:is(:hover, :focus-visible) {
-  background: color-mix(in srgb, var(--danger-soft), var(--danger) 12%);
+  background: color-mix(in srgb, var(--danger-soft), var(--danger) 6%);
   opacity: 1;
 }
 .send.is-stop path {
@@ -475,7 +475,8 @@ button.pill[aria-disabled="true"] {
   flex: none;
   margin-inline: 0 0;
 }
-.mi:is([data-highlighted], [data-open]) {
+.mi:is([data-highlighted], [data-open]),
+:is(button, a).mi:is(:hover, :focus-visible) {
   background: var(--hover);
 }
 .mi[data-disabled] {
@@ -484,6 +485,10 @@ button.pill[aria-disabled="true"] {
 }
 .mi.is-danger:not([data-disabled]) {
   color: var(--danger);
+}
+.mi.is-danger:is([data-highlighted], [data-open], :hover, :focus-visible):not([data-disabled]) {
+  background: var(--danger-soft);
+  color: var(--danger-ink);
 }
 /* Its words are a quarter of a pixel under its middle: from the fifth row on that is what puts them where the design has them. */
 .mi-text,
@@ -528,10 +533,11 @@ button.pill[aria-disabled="true"] {
   align-items: center;
   gap: 6px;
   max-width: 280px;
-  min-height: 30px;
-  padding: 6px 13px;
+  min-height: 24px;
+  padding: 3px 10px;
   border-radius: 999px;
   background: #171717;
+  font-size: 12px;
   color: #ffffff;
   letter-spacing: -0.15px;
   box-shadow: inset 0 0 0 1px #ffffff0d, 0 8px 18px #0f172a30;
@@ -541,11 +547,19 @@ button.pill[aria-disabled="true"] {
 .tip[data-instant] {
   transition: none;
 }
+/* Its shortcut, in a pill at its end. */
+.tip:has(> .tip-keys) {
+  gap: 7px;
+  padding-right: 4px;
+}
 .tip-keys {
-  color: #a3a3a3;
+  padding: 0 6px;
+  border-radius: 999px;
+  background: #ffffff29;
+  line-height: 17px;
 }
 
-/* Fields, in panels and popovers: 32px, radius 10, one hairline. */
+/* Fields: 32px, radius 16 (so one line is a pill, and more keep its corner), one hairline. */
 .field {
   display: flex;
   align-items: center;
@@ -553,15 +567,16 @@ button.pill[aria-disabled="true"] {
   width: 100%;
   min-width: 0;
   height: 32px;
-  padding: 0 9px;
-  border-radius: 10px;
+  padding: 0 12px;
+  border-radius: 16px;
   background: var(--surface);
   box-shadow: inset 0 0 0 1px var(--line-2);
 }
 button.field:is(:hover, :focus-visible, [data-open]) {
   background: var(--hover);
 }
-.field > input {
+.field > input,
+.field-slot > input {
   flex: 1;
   min-width: 0;
   width: 100%;
@@ -576,13 +591,78 @@ button.field:is(:hover, :focus-visible, [data-open]) {
   display: block;
   width: 100%;
   min-height: 76px;
-  padding: 7px 9px;
+  padding: 7px 12px;
   resize: none;
   field-sizing: content;
 }
 .field > input::placeholder,
+.field-slot > input::placeholder,
 .field > textarea::placeholder {
   color: var(--ink-3);
+}
+/* A TextField's (text-field.tsx): its input, the words that go off to the right as it is cleared, and the button that does it. */
+.field:has(> .field-slot) {
+  gap: 8px;
+}
+.field:has(> .field-clear) {
+  padding-right: 4px;
+}
+.field:has(> .field-slot) > svg {
+  flex: none;
+  color: var(--ink-3);
+}
+.field-slot {
+  position: relative;
+  display: flex;
+  flex: 1;
+  min-width: 0;
+}
+.field-slot > input::placeholder {
+  transition: opacity 250ms ease-in-out;
+}
+.field-slot[data-clearing] > input::placeholder {
+  opacity: 0;
+  transition: none;
+}
+.field-gone {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  clip-path: inset(-8px -40px -8px 0);
+  white-space: pre;
+  pointer-events: none;
+}
+.field-gone > span > span {
+  display: inline-block;
+  transform-origin: 0 50%;
+  animation: field-gone 400ms ease-in-out calc(var(--i) * 40ms) both;
+}
+@keyframes field-gone {
+  to {
+    opacity: 0;
+    filter: blur(8px);
+    transform: translateX(30px) scaleX(1.5);
+  }
+}
+.field-clear {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 24px;
+  height: 24px;
+  border-radius: 999px;
+  color: var(--ink-3);
+  transition: opacity 150ms ease-in-out, scale 150ms ease-in-out, color 80ms var(--ease), background-color 80ms var(--ease);
+}
+.field-clear:not([data-shown]) {
+  opacity: 0;
+  scale: 0.6;
+  pointer-events: none;
+}
+.field-clear:is(:hover, :focus-visible) {
+  background: var(--hover);
+  color: var(--ink);
 }
 .field-text {
   flex: 1;
@@ -609,8 +689,8 @@ button.field:is(:hover, :focus-visible, [data-open]) {
   flex: none;
   width: 32px;
   height: 30px;
-  margin-inline-end: -8px;
-  border-radius: 0 9px 9px 0;
+  margin-inline-end: -11px;
+  border-radius: 0 15px 15px 0;
 }
 .field-open:is(:hover, :focus-visible, [data-open]) {
   background: var(--hover);
@@ -627,66 +707,96 @@ button.field:is(:hover, :focus-visible, [data-open]) {
     box-shadow: inset 0 0 0 1px #ffffff3d;
   }
 }
+/* A round track, its parts all as wide as the widest, and a thumb under the picked one that slides to the next. */
 .seg {
-  display: flex;
+  --thumb: var(--surface);
+  position: relative;
+  isolation: isolate;
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
   width: 100%;
   height: 32px;
-  border-radius: 10px;
+  padding: 2px;
+  border-radius: 999px;
   background: var(--track);
+}
+@media (prefers-color-scheme: dark) {
+  .seg {
+    --thumb: #3a3a3a;
+  }
+}
+.seg-thumb {
+  position: absolute;
+  z-index: -1;
+  top: var(--segmented-control-indicator-top);
+  left: var(--segmented-control-indicator-left);
+  width: var(--segmented-control-indicator-width);
+  height: var(--segmented-control-indicator-height);
+  border-radius: 999px;
+  background: var(--thumb);
+  transition: left 200ms var(--ease), width 200ms var(--ease);
+}
+.seg-thumb[data-activation-direction="none"] {
+  transition: none;
 }
 .seg > button {
   display: grid;
   place-items: center;
-  flex: 1;
   min-width: 0;
-  height: 32px;
-  border-radius: 10px;
+  border-radius: 999px;
+  color: var(--ink-2);
+  font: 400 13px/18px var(--font);
+  white-space: nowrap;
+  transition: color 80ms var(--ease), background-color 80ms var(--ease);
+}
+.seg.is-words > button {
+  padding: 0 12px;
+}
+.seg > button[aria-checked="true"] {
   color: var(--ink);
-}
-.seg > button:is([aria-pressed="true"], [aria-checked="true"]) {
-  background: var(--surface);
-  box-shadow: inset 0 0 0 1px var(--line-2);
-}
-@media (prefers-color-scheme: dark) {
-  .seg > button:is([aria-pressed="true"], [aria-checked="true"]) {
-    background: #3a3a3a;
-  }
+  font-weight: 500;
 }
 .seg > button:focus-visible,
-.seg > button:hover:not([aria-pressed="true"], [aria-checked="true"]) {
+.seg > button:hover:not([aria-checked="true"]) {
   background: var(--press);
 }
+/* Base's switch: a light track that turns ink, and a white thumb that slides across it. */
 .switch {
   position: relative;
   flex: none;
-  width: 28px;
-  height: 16px;
+  width: 32px;
+  height: 20px;
   border-radius: 999px;
-  background: var(--ink-4);
-  transition: background-color 150ms ease-out;
+  background: var(--press);
+  transition: background-color 250ms var(--ease);
 }
 .switch::after {
   content: "";
   position: absolute;
   top: 2px;
   left: 2px;
-  width: 12px;
-  height: 12px;
+  width: 16px;
+  height: 16px;
   border-radius: 999px;
   background: #ffffff;
-  transition: translate 180ms var(--ease);
+  box-shadow: 0 0 0 1px #0000000d, 0 2px 4px #0000000a;
+  transition: translate 250ms var(--ease);
 }
-.switch:is(:hover, :focus-visible) {
-  background: var(--ink-3);
+.switch:is(:hover, :focus-visible):not(:disabled) {
+  background: var(--ink-4);
 }
 .switch[aria-checked="true"] {
   background: var(--solid);
 }
-.switch[aria-checked="true"]:is(:hover, :focus-visible) {
+.switch[aria-checked="true"]:is(:hover, :focus-visible):not(:disabled) {
   background: color-mix(in srgb, var(--solid) 70%, transparent);
 }
 .switch[aria-checked="true"]::after {
   translate: 12px 0;
+}
+.switch:disabled {
+  opacity: 0.5;
 }
 @media (prefers-color-scheme: dark) {
   .switch[aria-checked="true"]::after {
@@ -718,8 +828,11 @@ button.field:is(:hover, :focus-visible, [data-open]) {
 .checkbox:is(:hover, :focus-visible) {
   box-shadow: inset 0 0 0 1px var(--ink-3);
 }
-.checkbox:active {
+.checkbox:not([data-disabled]):active {
   scale: 0.94;
+}
+.checkbox[data-disabled] {
+  opacity: 0.5;
 }
 .checkbox:not([aria-checked="false"]) {
   background: var(--solid);
@@ -758,9 +871,9 @@ button.field:is(:hover, :focus-visible, [data-open]) {
   letter-spacing: 0;
   user-select: none;
 }
-/* As dark as a panel is then, it needs an edge. */
+/* As dark as the page is then, it needs an edge. */
 @media (prefers-color-scheme: dark) {
-  :is(.panel, .card, .menu) .avatar {
+  .avatar {
     background: #454545;
   }
 }
@@ -768,6 +881,40 @@ button.field:is(:hover, :focus-visible, [data-open]) {
   width: 100%;
   height: 100%;
   object-fit: cover;
+}
+
+/* Every scroll bar, as Agentbase's: a thin round thumb on no track, there while the pointer is over what scrolls and
+   darker under it. Chrome leaves this out where `scrollbar-width` or `scrollbar-color` is set, so nothing sets them but
+   `scrollbar-width: none`, for what shows none. */
+::-webkit-scrollbar {
+  width: 10px;
+  height: 10px;
+  background: transparent;
+}
+::-webkit-scrollbar-track,
+::-webkit-scrollbar-corner {
+  background: transparent;
+}
+::-webkit-scrollbar-thumb {
+  border: 1px solid transparent;
+  border-radius: 999px;
+  background-clip: padding-box;
+  background-color: transparent;
+}
+:hover::-webkit-scrollbar-thumb {
+  background-color: color-mix(in srgb, var(--ink) 12%, transparent);
+}
+::-webkit-scrollbar-thumb:hover {
+  background-color: color-mix(in srgb, var(--ink) 25%, transparent);
+}
+::-webkit-scrollbar-button {
+  display: none;
+}
+@supports not selector(::-webkit-scrollbar) {
+  * {
+    scrollbar-width: thin;
+    scrollbar-color: color-mix(in srgb, var(--ink) 12%, transparent) transparent;
+  }
 }
 
 /* Where things stand. */
@@ -811,6 +958,61 @@ button.field:is(:hover, :focus-visible, [data-open]) {
 }
 .pill.is-words > svg {
   flex: none;
+}
+/* The app's mark. */
+.pill-app {
+  justify-content: center;
+  width: 32px;
+  padding: 0;
+}
+.pill-app > img {
+  width: 20px;
+  height: 20px;
+}
+/* What is open. */
+.pill-name {
+  max-width: 280px;
+}
+.pill-name > svg:last-child {
+  margin: 0 -4px 0 -2px;
+  color: var(--ink-3);
+}
+.pill > .like {
+  justify-content: center;
+  width: 28px;
+  padding: 0;
+}
+/* Who is here, and Share. */
+.pill-share {
+  gap: 0;
+  padding: 0 3px;
+}
+.pill-share > button {
+  display: flex;
+  align-items: center;
+  height: 26px;
+  padding: 0 10px 0 7px;
+  border-radius: 999px;
+  white-space: nowrap;
+}
+.pill-share > button:has(> svg) {
+  padding: 0 6px;
+}
+.pill-share > .pill-faces {
+  padding: 0 4px 0 2px;
+}
+.pill-share > button:is(:hover, :focus-visible, [aria-pressed="true"]) {
+  background: var(--hover);
+}
+.pill-faces > .avatar {
+  box-shadow: 0 0 0 2px var(--surface);
+}
+.pill-faces > .avatar + .avatar {
+  margin-inline-start: -5px;
+}
+.pill-faces > small {
+  margin-inline-start: 5px;
+  color: var(--ink-2);
 }
 
 /* Things in a list, on the page: 6px in, so a row's corner is its own less that. */
@@ -873,17 +1075,159 @@ button.field:is(:hover, :focus-visible, [data-open]) {
   height: 44px;
   padding: 0 8px 0 16px;
 }
-.panel-head > h2 {
+.panel-title {
   flex: 1;
   min-width: 0;
+}
+.panel-title > * {
   overflow: hidden;
-  font-size: 14px;
-  font-weight: 500;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-.panel-head > .ib {
+.panel-title > h2 {
+  font-size: 14px;
+  font-weight: 500;
+}
+.panel-title > p {
+  color: var(--ink-2);
+  font-size: 13px;
+  line-height: 18px;
+}
+.panel-actions {
+  display: flex;
+  flex: none;
+}
+.panel-actions > .ib {
   color: var(--ink-3);
+}
+/* What is selected, by its picture. It is as tall as what is in it. */
+.panel.has-cover {
+  border-radius: 20px;
+}
+.panel.has-cover:not(.is-sheet) {
+  bottom: auto;
+  max-height: calc(100% - 61px);
+}
+.panel-head.is-cover {
+  position: relative;
+  display: block;
+  height: auto;
+  padding: 8px 8px 0;
+}
+.panel-cover {
+  display: block;
+  height: 168px;
+  overflow: hidden;
+  border-radius: 12px;
+  background: var(--track);
+}
+.panel-cover > * {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.is-cover > .panel-title {
+  padding: 14px 8px 0;
+}
+.is-cover > .panel-title > h2 {
+  font-size: 18px;
+  line-height: 24px;
+  letter-spacing: -0.01em;
+}
+.is-cover > .panel-actions {
+  position: absolute;
+  top: 16px;
+  right: 16px;
+  gap: 6px;
+}
+.is-cover > .panel-actions > .ib,
+.is-cover > .panel-actions > .ib:is(:hover, :focus-visible, [data-open]) {
+  border-radius: 999px;
+  background: var(--surface);
+  color: var(--ink);
+}
+/* Another one is selected: it fades in where the last one was. */
+.panel-cover,
+.is-cover > .panel-title,
+.panel-parts.is-of {
+  animation: panel-of 220ms var(--ease);
+}
+@keyframes panel-of {
+  from {
+    opacity: 0;
+  }
+}
+/* A sheet has a grip, and is dragged by all of its head. */
+.panel.is-sheet > .panel-head {
+  position: relative;
+  padding-top: 10px;
+  touch-action: none;
+  cursor: grab;
+}
+.panel.is-sheet > .panel-head:not(.is-cover) {
+  height: 52px;
+}
+.panel.is-sheet > .panel-head.is-cover {
+  padding-top: 16px;
+}
+.is-sheet > .is-cover > .panel-actions {
+  top: 24px;
+}
+.panel.is-sheet > .panel-head::before {
+  content: "";
+  position: absolute;
+  top: 6px;
+  left: calc(50% - 18px);
+  width: 36px;
+  height: 4px;
+  border-radius: 999px;
+  background: var(--line-2);
+}
+.panel.is-sheet:not(.is-held) {
+  transition: transform 220ms var(--ease);
+}
+.panel-foot {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  flex: none;
+  padding: 4px 16px 16px;
+}
+.panel-foot > :only-child {
+  flex: 1;
+  height: 40px;
+}
+/* The inner edge, to drag: a line in it shows where. */
+.panel-size {
+  position: absolute;
+  top: 16px;
+  bottom: 16px;
+  left: -5px;
+  width: 10px;
+  outline: none;
+  cursor: col-resize;
+  touch-action: none;
+}
+.panel.is-left > .panel-size {
+  right: -5px;
+  left: auto;
+}
+.panel-size::after {
+  content: "";
+  position: absolute;
+  top: calc(50% - 16px);
+  left: 3px;
+  width: 4px;
+  height: 32px;
+  border-radius: 999px;
+  background: var(--ink-4);
+  opacity: 0;
+  scale: 1 0.5;
+  transition: opacity 150ms ease-out, scale 200ms var(--ease);
+}
+.panel-size:is(:hover, :focus-visible, :active)::after {
+  opacity: 1;
+  scale: 1;
 }
 
 /* Its sections, 32px apart. They keep their width beside a scrollbar that takes room of its own. */
@@ -893,8 +1237,51 @@ button.field:is(:hover, :focus-visible, [data-open]) {
   padding: 16px 0 176px 16px;
   overflow: hidden auto;
   overscroll-behavior: contain;
-  scrollbar-color: var(--line-2) transparent;
-  scrollbar-width: thin;
+}
+/* What scrolls fades at its top, and over a foot at its end too. */
+@property --panel-over {
+  syntax: "<length>";
+  inherits: false;
+  initial-value: 0px;
+}
+@property --panel-past {
+  syntax: "<length>";
+  inherits: false;
+  initial-value: 0px;
+}
+@supports (animation-timeline: scroll()) {
+  .panel-body {
+    mask-image: linear-gradient(transparent, #000 var(--panel-over), #000 calc(100% - var(--panel-past)), transparent);
+    animation: panel-over linear both;
+    animation-timeline: scroll(self);
+    animation-range: 0 24px;
+  }
+  .panel-body.has-foot {
+    animation: panel-over linear both, panel-past linear both;
+    animation-timeline: scroll(self), scroll(self);
+    animation-range: 0 24px, calc(100% - 24px) 100%;
+  }
+}
+@keyframes panel-over {
+  to {
+    --panel-over: 24px;
+  }
+}
+@keyframes panel-past {
+  from {
+    --panel-past: 24px;
+  }
+}
+.panel-body.has-foot {
+  padding-bottom: 16px;
+}
+.has-cover > .panel-body {
+  flex: 0 1 auto;
+  padding-bottom: 20px;
+}
+.is-sheet.has-cover > .panel-body {
+  flex: 1;
+  padding-top: 16px;
 }
 .panel-parts {
   display: flex;
@@ -924,6 +1311,16 @@ button.field:is(:hover, :focus-visible, [data-open]) {
 .panel-name > h3 {
   font-size: 12px;
   font-weight: 400;
+}
+.panel-parts:has(> .settings-section) {
+  gap: 20px;
+}
+@media (prefers-reduced-motion: reduce) {
+  .panel-cover,
+  .is-cover > .panel-title,
+  .panel-parts.is-of {
+    animation: none;
+  }
 }
 .panel-divider {
   height: 1px;
@@ -969,7 +1366,7 @@ button.field:is(:hover, :focus-visible, [data-open]) {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  height: 16px;
+  height: 20px;
   color: var(--ink-2);
   font-size: 12px;
   cursor: pointer;
@@ -1053,6 +1450,16 @@ button.field:is(:hover, :focus-visible, [data-open]) {
   padding: 24px;
   color: var(--ink-2);
   text-align: center;
+}
+/* Its buttons: the main one, and an outlined one beside it. */
+.alone-do {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
+}
+.alone-do > .outline-btn {
+  height: 32px;
 }
 
 @media (prefers-reduced-motion: reduce) {

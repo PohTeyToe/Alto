@@ -8,10 +8,12 @@ import { Dialog as DialogRoot, DialogBackdrop, DialogContent, DialogDescription,
 import { Checkbox as CheckboxRoot } from "@ui-sdk/react/checkbox";
 import { Menu as MenuRoot, MenuCheckboxItem, MenuContent, MenuItem, MenuSub, MenuSubContent, MenuSubTrigger, MenuTrigger } from "@ui-sdk/react/menu";
 import { Popover, PopoverContent, PopoverTrigger } from "@ui-sdk/react/popover";
+import { SegmentedControl, SegmentedControlIndicator, SegmentedControlItem } from "@ui-sdk/react/segmented-control";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@ui-sdk/react/tooltip";
-import { useEffect, useId, useLayoutEffect, useRef, useState, useSyncExternalStore, type ButtonHTMLAttributes, type CSSProperties, type KeyboardEvent, type MouseEvent, type ReactElement, type ReactNode } from "react";
+import { useEffect, useId, useLayoutEffect, useRef, useState, useSyncExternalStore, type ButtonHTMLAttributes, type CSSProperties, type KeyboardEvent, type MouseEvent, type PointerEvent, type ReactElement, type ReactNode } from "react";
 import { flushSync } from "react-dom";
-import { commitFirst, composing, escapes, radioKeys } from "../keys";
+import { commitFirst, composing, escapes } from "../keys";
+import { useInField, useName } from "./field";
 import { Icon, type AnyIcon, type IconName } from "./icons";
 import { IconSwap } from "./motion";
 import { ScrollFade } from "./scroll-fade";
@@ -23,25 +25,96 @@ export { Icon, type AnyIcon, type IconName };
 export * from "./motion";
 export * from "./notice";
 export { ScrollFade } from "./scroll-fade";
+export * from "./accordion";
+export * from "./agent-dots";
+export * from "./ask-bar";
+export * from "./autocomplete";
 export * from "./avatar";
+export * from "./badge";
+export { Calendar } from "./calendar";
+export * from "./card-fan";
+export * from "./carousel";
+export * from "./collapsible";
+export * from "./color-picker";
+export * from "./combobox";
+export * from "./command";
+export * from "./conversation-search";
+export * from "./create-tiles";
+export * from "./critter";
+export { DateInput } from "./date-input";
+export * from "./date-picker";
+export * from "./data-table";
+export * from "./deck-card";
+export * from "./drawer";
 export * from "./fold";
+export * from "./account";
+export * from "./comments";
+export * from "./edit-table";
+export * from "./emoji-picker";
+export * from "./field";
+export * from "./file-card";
+export * from "./file-input";
+export * from "./hover-card";
+export * from "./image-cropper";
+export * from "./image-generation";
+export * from "./list-row";
+export * from "./logo-list";
+export * from "./outline";
+export * from "./picture-card";
+export * from "./place-card";
+export * from "./rating-pin";
+export * from "./scroll-area";
+export * from "./scrubber";
+export * from "./separator";
+export * from "./settings";
 export * from "./sidebar";
+export * from "./suggestions";
+export * from "./tab-bar";
 export * from "./tabs";
+export * from "./tags";
+export * from "./text-field";
+export * from "./thread-summary";
+export * from "./toggle";
 export * from "./trace";
+export * from "./usage-meter";
+export * from "./voice-bar";
 export * from "./waterfall";
+export * from "./way-bar";
+export * from "./web-preview";
+export * from "./prompt-box";
+export * from "./bubbles";
+export * from "./diff-view";
+export * from "./pull-request";
+export * from "./page-card";
+export * from "./stripe-meter";
+export * from "./schedule";
+export * from "./mail-draft";
+export * from "./stat";
+export * from "./layers";
+export * from "./bar";
+export * from "./glass";
+export * from "./glass-actions";
+export * from "./glass-bar";
+export * from "./glass-sheet";
+export * from "./composer";
+export * from "./people";
+export * from "./preview-list";
 export { cx } from "./cx";
 export { keep } from "./keep";
-export { Toasts, type Connection, type Toast } from "./toasts";
+export { ToastCard, Toasts, type Connection, type Toast } from "./toasts";
 
 export const MAC = /Mac|iP(hone|ad|od)/.test(navigator.platform);
 /** A shortcut as this computer's keyboard names it: keys("mod+shift+z") is ⇧⌘Z on a Mac, Ctrl+Shift+Z elsewhere. */
-export function keys(shortcut: string): string {
+export const keys = (shortcut: string): string => keyParts(shortcut).join(MAC ? "" : "+");
+
+/** The keys of a shortcut, each as its own words: "⌘" and "K". */
+export function keyParts(shortcut: string): string[] {
   const parts = shortcut.split("+");
   const key = parts.pop()!;
   const names: Record<string, string> = { enter: "↵", delete: "⌫", up: "↑", down: "↓", left: "←", right: "→" };
   const last = names[key] ?? (key.length === 1 ? key.toUpperCase() : key[0]!.toUpperCase() + key.slice(1));
-  if (!MAC) return [...parts.map((p) => (p === "mod" ? "Ctrl" : p[0]!.toUpperCase() + p.slice(1))), last].join("+");
-  return ["alt", "shift", "mod"].flatMap((p) => (parts.includes(p) ? [p === "alt" ? "⌥" : p === "shift" ? "⇧" : "⌘"] : [])).join("") + last;
+  if (!MAC) return [...parts.map((p) => (p === "mod" ? "Ctrl" : p[0]!.toUpperCase() + p.slice(1))), last];
+  return [...["alt", "shift", "mod"].flatMap((p) => (parts.includes(p) ? [p === "alt" ? "⌥" : p === "shift" ? "⇧" : "⌘"] : [])), last];
 }
 
 type Side = "top" | "right" | "bottom" | "left";
@@ -240,28 +313,36 @@ export function Pop({ trigger, disabled, tip, side = "bottom", align = "center",
   );
 }
 
-/** One choice of a few, as icons on a grey track: one stop for Tab, where the arrow keys choose. `value` undefined: none is chosen. */
-export function Segments<T extends string>({ label, value, options, onChange }: { label: string; value: T | undefined; options: { value: T; label: string; icon: AnyIcon }[]; onChange: (value: T) => void }) {
-  const stop = Math.max(0, options.findIndex((o) => o.value === value));
+/** One choice of a few, on a grey track: its icons, or its words where it has none. One stop for Tab, where the arrow keys choose. `value` undefined: none is chosen. */
+export function Segments<T extends string>({ label, value, options, onChange }: { label: string; value: T | undefined; options: { value: T; label: string; icon?: AnyIcon }[]; onChange: (value: T) => void }) {
   return (
-    <div className="seg" role="radiogroup" aria-label={label} onKeyDown={(e) => radioKeys(e, (i) => onChange(options[i]!.value))}>
-      {options.map((o, i) => (
-        <Tip key={o.value} label={o.label}>
-          <button type="button" role="radio" tabIndex={i === stop ? 0 : -1} aria-checked={o.value === value} aria-label={o.label} onMouseDown={keep} onClick={() => onChange(o.value)}>
-            <Icon name={o.icon} />
-          </button>
-        </Tip>
-      ))}
-    </div>
+    <SegmentedControl className={cx("seg", options.some((o) => !o.icon) && "is-words")} aria-label={label} value={value ?? null} onValueChange={(to: T | null) => to !== null && onChange(to)}>
+      <SegmentedControlIndicator className="seg-thumb" />
+      {options.map((o) =>
+        o.icon ? (
+          <Tip key={o.value} label={o.label}>
+            <SegmentedControlItem value={o.value} aria-label={o.label} onMouseDown={keep}>
+              <Icon name={o.icon} />
+            </SegmentedControlItem>
+          </Tip>
+        ) : (
+          <SegmentedControlItem key={o.value} value={o.value} onMouseDown={keep}>
+            {o.label}
+          </SegmentedControlItem>
+        ),
+      )}
+    </SegmentedControl>
   );
 }
 
-export function Switch({ label, on, onChange }: { label: string; on: boolean; onChange: (on: boolean) => void }) {
-  return <button type="button" className="switch" role="switch" aria-checked={on} aria-label={label} onClick={() => onChange(!on)} />;
+/** One thing that is on or off. In a `Label`, which names it, it needs no `label`. */
+export function Switch({ label, on, disabled, onChange }: { label?: string; on: boolean; disabled?: boolean; onChange: (on: boolean) => void }) {
+  const named = useInField({ "aria-label": useName(label) || undefined, disabled });
+  return <button type="button" className="switch" role="switch" aria-checked={on} {...named} onClick={() => onChange(!on)} />;
 }
 
-/** One of several things that can be chosen, or, over them, all of them: `mixed` when only some are. A press leaves the focus where it is. */
-export function Checkbox({ label, checked, mixed, disabled, tabIndex, onChange }: { label: string; checked: boolean; mixed?: boolean; disabled?: boolean; tabIndex?: number; onChange: (checked: boolean) => void }) {
+/** One of several things that can be chosen, or, over them, all of them: `mixed` when only some are. In a `Label` it needs no `label`. A press leaves the focus where it is. */
+export function Checkbox({ label, checked, mixed, disabled, tabIndex, onChange }: { label?: string; checked: boolean; mixed?: boolean; disabled?: boolean; tabIndex?: number; onChange: (checked: boolean) => void }) {
   return (
     <CheckboxRoot className="checkbox" aria-label={label} checked={mixed ? "indeterminate" : checked} disabled={disabled} tabIndex={tabIndex} onMouseDown={keep} onCheckedChange={(on) => onChange(on === true)}>
       <svg viewBox="0 0 12 12" width={12} height={12} aria-hidden>
@@ -276,16 +357,18 @@ export function Checkbox({ label, checked, mixed, disabled, tabIndex, onChange }
  * A number in a field, with its unit after it and, with `options`, a menu of the usual ones. What is typed is taken on
  * Enter and when the field is left; up and down arrows step it (by ten with Shift). `value` undefined: there is none, or several.
  */
-export function NumberField({ label, value, unit, min = 0, max = 10_000, options, before, onChange }: {
-  label: string;
+export function NumberField({ label: own, value, unit, min = 0, max = 10_000, options, before, readOnly, onChange }: {
+  label?: string;
   value: number | undefined;
   unit?: string;
   min?: number;
   max?: number;
   options?: { value: number; label: string; end?: string }[];
   before?: ReactNode;
+  readOnly?: boolean;
   onChange: (value: number) => void;
 }) {
+  const label = useName(own);
   const shown = value === undefined ? "" : String(Math.round(value * 100) / 100);
   const [draft, setDraft] = useState<string>();
   const input = useRef<HTMLInputElement>(null);
@@ -308,21 +391,22 @@ export function NumberField({ label, value, unit, min = 0, max = 10_000, options
       input.current?.blur();
     } else if (e.key === "ArrowUp" || e.key === "ArrowDown") {
       // With no value, or several, there is nothing to step from.
-      if (text) onChange(Math.min(max, Math.max(min, (Number(text) || 0) + (e.key === "ArrowUp" ? 1 : -1) * (e.shiftKey ? 10 : 1))));
+      if (text && !readOnly) onChange(Math.min(max, Math.max(min, (Number(text) || 0) + (e.key === "ArrowUp" ? 1 : -1) * (e.shiftKey ? 10 : 1))));
       setDraft(undefined);
     } else return;
     e.preventDefault();
     e.stopPropagation();
   };
   const text = draft ?? shown;
+  const named = useInField({ ref: input, "aria-label": label });
   return (
     <div className="field">
       {before && <span className="field-unit">{before}</span>}
       {/* As wide as its number, so the unit stands right after it. */}
       <input
-        ref={input}
-        aria-label={label}
+        {...named}
         inputMode="decimal"
+        readOnly={readOnly}
         value={text}
         placeholder="—"
         style={unit && text ? { flex: "none", width: `${text.length + 0.2}ch` } : undefined}
@@ -361,16 +445,18 @@ export function NumberField({ label, value, unit, min = 0, max = 10_000, options
 }
 
 /** A choice from a menu, in a field. */
-export function ChoiceField<T extends string>({ label, value, text, icon, options, onChange }: { label: string; value: T | undefined; text?: ReactNode; icon?: AnyIcon; options: { value: T; label: string; icon?: AnyIcon; media?: ReactNode; style?: CSSProperties }[]; onChange: (value: T) => void }) {
+export function ChoiceField<T extends string>({ label: own, value, text, icon, options, onChange }: { label?: string; value: T | undefined; text?: ReactNode; icon?: AnyIcon; options: { value: T; label: string; icon?: AnyIcon; media?: ReactNode; style?: CSSProperties }[]; onChange: (value: T) => void }) {
+  const label = useName(own);
   const picked = options.find((o) => o.value === value);
   const chosen = picked?.label;
+  const named = useInField({ "aria-label": `${label}: ${chosen ?? "mixed"}` });
   return (
     <Menu
       label={label}
       align="end"
       offset={2}
       trigger={
-        <button type="button" className="field" aria-label={`${label}: ${chosen ?? "mixed"}`}>
+        <button type="button" className="field" {...named}>
           {/* What the choices have beside them, the field has too, unless it has an icon of its own. */}
           {icon ? <Icon name={icon} size={16} /> : picked?.media}
           <span className="field-text">{text ?? chosen ?? "Mixed"}</span>
@@ -387,15 +473,27 @@ export function ChoiceField<T extends string>({ label, value, text, icon, option
   );
 }
 
+/** How wide a panel can be made, and is until somebody does. */
+const [NARROWEST, WIDEST, USUAL] = [264, 480, 296];
+
 /**
  * A panel beside what it is about, or a sheet under it on a narrow page (`sheet`, else by the window's width; `top` is where
- * the sheet starts). Escape closes it. The page leaves it its room: it floats over what is there. `actions` go before Close.
- * `left`: at the window's left side, where it comes in from, so a page can have one open at each side. `width`: how wide
- * it is beside the page, for one that holds more than a column of fields (296 without); a sheet is as wide as its window.
+ * the sheet starts). Escape closes it, and a sheet is dragged down to close too. The page leaves it its room: it floats over
+ * what is there. `actions` go before Close. `left`: at the window's left side, where it comes in from, so a page can have one
+ * open at each side. `width`: how wide it is beside the page, for one that holds more than a column of fields (296 without); a
+ * sheet is as wide as its window. `onWidth`: its inner edge can be dragged, or stepped with the arrow keys, to another width.
+ *
+ * For what is selected, `cover` is a picture of it, over its name, and `about` a line under that. `of` says which it is, so that
+ * another one fades in. The panel is then only as tall as what is in it. `foot`: the one thing to do with it, always in sight.
+ * What is in it goes in `SettingsSection`s, a `SettingsRow` for each thing.
  */
-export function Panel({ name, sheet, left, width, top = "40%", actions, onClose, children }: { name: string; sheet?: boolean; left?: boolean; width?: number; top?: number | string; actions?: ReactNode; onClose: () => void; children: ReactNode }) {
+export function Panel({ name, about, cover, of, foot, sheet, left, width, onWidth, top = "40%", actions, onClose, children }: { name: string; about?: ReactNode; cover?: ReactNode; of?: string; foot?: ReactNode; sheet?: boolean; left?: boolean; width?: number; onWidth?: (width: number) => void; top?: number | string; actions?: ReactNode; onClose: () => void; children: ReactNode }) {
   const narrow = useNarrow();
+  const isSheet = sheet ?? narrow;
   const node = useRef<HTMLElement>(null);
+  const from = useRef<number>(undefined);
+  const [down, setDown] = useState(0);
+  const [held, setHeld] = useState(false);
   useLayoutEffect(() => {
     const self = node.current!;
     const from = document.activeElement as HTMLElement | null;
@@ -409,17 +507,82 @@ export function Panel({ name, sheet, left, width, top = "40%", actions, onClose,
     e.preventDefault();
     onClose();
   }
+  const letGo = () => {
+    if (from.current === undefined) return;
+    from.current = undefined;
+    setHeld(false);
+    if (down < 80) return setDown(0);
+    setDown(window.innerHeight);
+    setTimeout(onClose, 200);
+  };
+  const drag = isSheet && {
+    onPointerDown: (e: PointerEvent<HTMLElement>) => {
+      if (!e.isPrimary || (e.target as Element).closest("button, a, input")) return;
+      e.currentTarget.setPointerCapture(e.pointerId);
+      from.current = e.clientY;
+      setHeld(true);
+    },
+    onPointerMove: (e: PointerEvent<HTMLElement>) => from.current !== undefined && setDown(Math.max(0, e.clientY - from.current)),
+    onPointerUp: letGo,
+    onPointerCancel: letGo,
+  };
+  const wide = width ?? USUAL;
+  const size = (to: number) => onWidth!(Math.round(Math.min(WIDEST, Math.max(NARROWEST, to))));
   return (
-    <aside ref={node} className={cx("panel", (sheet ?? narrow) ? "is-sheet" : left && "is-left")} style={{ "--top": typeof top === "number" ? `${top}px` : top, ...(width && { "--panel-width": `${width}px` }) } as CSSProperties} tabIndex={-1} aria-label={name} onKeyDown={onKeyDown}>
-      <header className="panel-head">
-        <h2>{name}</h2>
-        {actions}
-        {/* Hugeicons' cross, not the kit's own heavier one: it stands beside the panel's actions, whose icons are theirs. */}
-        <IconButton icon={Cancel01Icon} label="Close" onClick={onClose} />
+    <aside
+      ref={node}
+      className={cx("panel", isSheet ? "is-sheet" : left && "is-left", !!cover && "has-cover", held && "is-held")}
+      style={{ "--top": typeof top === "number" ? `${top}px` : top, ...(width && { "--panel-width": `${width}px` }), ...(isSheet && down && { transform: `translateY(${down}px)` }) } as CSSProperties}
+      tabIndex={-1}
+      aria-label={name}
+      onKeyDown={onKeyDown}
+    >
+      <header className={cx("panel-head", !!cover && "is-cover")} {...drag}>
+        {cover && (
+          <span key={of} className="panel-cover">
+            {cover}
+          </span>
+        )}
+        <div key={`${of} name`} className="panel-title">
+          <h2>{name}</h2>
+          {about && <p>{about}</p>}
+        </div>
+        <span className="panel-actions">
+          {actions}
+          {/* Hugeicons' cross, not the kit's own heavier one: it stands beside the panel's actions, whose icons are theirs. */}
+          <IconButton icon={Cancel01Icon} label="Close" onClick={onClose} />
+        </span>
       </header>
-      <div className="panel-body">
-        <div className="panel-parts">{children}</div>
+      <div className={cx("panel-body", !!foot && "has-foot")}>
+        <div key={of} className={cx("panel-parts", of !== undefined && "is-of")}>
+          {children}
+        </div>
       </div>
+      {foot && <footer className="panel-foot">{foot}</footer>}
+      {onWidth && !isSheet && (
+        <div
+          className="panel-size"
+          role="separator"
+          aria-orientation="vertical"
+          aria-label={`Width of ${name}`}
+          aria-valuenow={wide}
+          aria-valuemin={NARROWEST}
+          aria-valuemax={WIDEST}
+          tabIndex={0}
+          onPointerDown={(e) => e.button === 0 && e.currentTarget.setPointerCapture(e.pointerId)}
+          onPointerMove={(e) => {
+            if (!e.currentTarget.hasPointerCapture(e.pointerId)) return;
+            const box = node.current!.getBoundingClientRect();
+            size(left ? e.clientX - box.left : box.right - e.clientX);
+          }}
+          onDoubleClick={() => size(USUAL)}
+          onKeyDown={(e) => {
+            if (e.key !== "ArrowLeft" && e.key !== "ArrowRight") return;
+            e.preventDefault();
+            size(wide + ((e.key === "ArrowLeft") === !left ? 16 : -16));
+          }}
+        />
+      )}
     </aside>
   );
 }

@@ -1,6 +1,6 @@
 // The rules that are easiest to get wrong, right and wrong side by side, then all of them: design.md, as agents read it.
 import { Cancel01Icon, Layers01Icon, PlayIcon, Route01Icon, Tick02Icon } from "@hugeicons/core-free-icons";
-import { cx, Icon } from "alto-ui/kit";
+import { cx, Icon, ToastCard } from "alto-ui/kit";
 import type { ReactNode } from "react";
 import design from "../../../.claude/skills/alto-app/design.md?raw";
 import { Doc } from "./doc";
@@ -79,8 +79,8 @@ const PAIRS: { rule: string; yes: ReactNode; no: ReactNode }[] = [
   },
   {
     rule: "Say what went wrong, then what to do",
-    yes: <span className="toast is-problem">That picture is too large. Use one under 10 MB.</span>,
-    no: <span className="toast is-problem">Error 413: upload failed</span>,
+    yes: <ToastCard toast={{ problem: true, text: "That picture is too large", detail: "Use one under 10 MB" }} />,
+    no: <ToastCard toast={{ problem: true, text: "Error 413: upload failed" }} />,
   },
 ];
 

@@ -9,7 +9,9 @@ import { Strip } from "./strip";
 export interface StripTab {
   id: string;
   label: string;
+  /** What it is of: a brand's mark, from `alto-ui/kit/logos`, for a brand's site or file. */
   icon?: AnyIcon;
+  /** Its own picture, such as a site's icon, in place of `icon`. */
   media?: ReactNode;
   fixed?: boolean;
   /** What it is of isn't read yet: it has its shape, and `label` is for a screen reader. */

@@ -1,7 +1,7 @@
 // What went wrong, or is going on, and that the page is offline: the kit's toasts (Toasts), on their own so a page that
 // doesn't load the rest of the kit draws them too: Alto's shell (workers/dashboard/src/pages/Dashboard.tsx). Their look is
 // toasts.css, in the kit's tokens that the shell has as well (shared.css --kit-*).
-import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
+import { useEffect, useRef, useState, type HTMLAttributes, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
 import { cx } from "./cx";
 import { Icon } from "./icons";
 import { keep } from "./keep";
@@ -9,11 +9,54 @@ import { keep } from "./keep";
 /** Whether the page reaches its file (useStatewire's `connection`): offline, it says so, and Try again once it stopped. */
 export type Connection = { reconnect: () => void } & ({ degraded: false } | { degraded: true; status: "retrying" | "stopped"; message?: string });
 
-/** `detail`, `media`: a toast as a card, for one the person acts on: what happened over what it is about, a picture where one says something, and `action`, the way on. Its Dismiss is on its corner. Any toast goes with a swipe up, but one that is `busy` with an `action`: closing it would hide the action while the work goes on, so it stays till that is over, with no Dismiss. */
-export type Toast = { id: number; text: string; problem?: boolean; busy?: boolean; action?: { label: string; run: () => void }; detail?: string; media?: ReactNode };
+/** Its mark says what it is before its words do: `good` a green tick, `problem` a red one to read, `busy` a ring that turns. `detail`: a second, quieter line. `media`: a picture or a logo in place of the mark. `action`: the way on. Any toast goes with a swipe up, but one that is `busy` with an `action`: closing it would hide the action while the work goes on, so it stays till that is over, with no Dismiss. */
+export type Toast = { id: number; text: string; good?: boolean; problem?: boolean; busy?: boolean; action?: { label: string; run: () => void }; detail?: string; media?: ReactNode };
 const stays = (t: Toast) => !!t.busy && !!t.action;
 /** No toasts, as one list: a new one at every render would read as a change each time. */
 const NONE: Toast[] = [];
+
+/** One toast, as `Toasts` draws it. On its own only in a picture of one. */
+export function ToastCard({ toast: t, offline, onClose, className, ...props }: { toast: Omit<Toast, "id">; offline?: boolean; onClose?: () => void } & HTMLAttributes<HTMLDivElement>) {
+  return (
+    <div className={cx("toast", t.problem && "is-problem", t.good && "is-good", className)} {...props}>
+      {t.media != null ? (
+        <span className="toast-media">{t.media}</span>
+      ) : t.busy ? (
+        <span className="spin" />
+      ) : (
+        (t.good || t.problem || offline) && (
+          <svg className="toast-mark" viewBox="0 0 20 20" aria-hidden>
+            <circle cx="10" cy="10" r={t.problem ? 8.5 : 10} />
+            <path d={t.good ? "M6 10.4 8.9 13.2 14 7.2" : offline ? "M6 10h8" : "M10 5.6v5.2M10 14v.1"} pathLength={1} />
+          </svg>
+        )
+      )}
+      <p className="toast-text">
+        <span>{t.text}</span>
+        {t.detail !== undefined && <span>{t.detail}</span>}
+      </p>
+      {t.action && (
+        <button
+          type="button"
+          className="toast-act"
+          onMouseDown={keep}
+          onClick={() => {
+            t.action!.run();
+            onClose?.();
+          }}
+        >
+          {t.action.label}
+        </button>
+      )}
+      {onClose && (
+        <button type="button" className="toast-close" aria-label="Dismiss" title="Dismiss" onMouseDown={keep} onClick={onClose}>
+          <Icon name="close" size={12} />
+        </button>
+      )}
+    </div>
+  );
+}
+
 /** What went wrong, or is going on, and that the page is offline: at the top, over every popup and dialog. `at`: the middle of what they are about, from the left; `top`: how far down (the kit's, under its bars, unless given). No `connection`: no offline toast (a page with no file). */
 export function Toasts({ connection, canEdit = true, toasts = NONE, at = "50%", top, onClose }: { connection?: Connection; canEdit?: boolean; toasts?: Toast[]; at?: number | string; top?: number | string; onClose?: (id: number) => void }) {
   const stopped = !!connection?.degraded && connection.status === "stopped";
@@ -76,48 +119,28 @@ export function Toasts({ connection, canEdit = true, toasts = NONE, at = "50%", 
   return (
     <div ref={node} className="toasts" role="status" popover="manual" style={{ left: at, ...(top !== undefined && { top }) }}>
       {connection?.degraded && (
-        <div className="toast">
-          <p>{stopped ? "Disconnected. Changes aren't saved." : canEdit ? "Offline. Keep this tab open so changes save." : "Offline. Connecting again..."}</p>
-          {stopped ? (
-            <button type="button" className="toast-act" onMouseDown={keep} onClick={() => connection.reconnect()}>
-              Try again
-            </button>
-          ) : (
-            <span className="spin" style={{ marginRight: 8 }} />
-          )}
-        </div>
+        <ToastCard
+          offline={stopped}
+          toast={{
+            busy: !stopped,
+            text: stopped ? "Disconnected" : "Offline",
+            detail: stopped ? "Changes aren't saved" : canEdit ? "Keep this tab open so changes save" : "Connecting again",
+            action: stopped ? { label: "Try again", run: () => connection.reconnect() } : undefined,
+          }}
+        />
       )}
       {shown.map((t) => (
-        <div key={t.id} data-id={t.id} data-leaving={t.leaving !== undefined || undefined} inert={t.leaving !== undefined} style={t.leaving !== undefined ? { top: t.leaving } : undefined} className={cx("toast", t.problem && "is-problem", (t.detail !== undefined || t.media != null) && "is-card")} onPointerDown={stays(t) ? undefined : swipe(t.id)} role={t.problem && t.leaving === undefined ? "alert" : undefined}>
-          {t.busy && <span className="spin" />}
-          {t.media != null && <span className="toast-media">{t.media}</span>}
-          {t.detail !== undefined ? (
-            <p className="toast-text">
-              <span>{t.text}</span>
-              <span>{t.detail}</span>
-            </p>
-          ) : (
-            <p>{t.text}</p>
-          )}
-          {t.action && (
-            <button
-              type="button"
-              className="toast-act"
-              onMouseDown={keep}
-              onClick={() => {
-                t.action!.run();
-                onClose?.(t.id);
-              }}
-            >
-              {t.action.label}
-            </button>
-          )}
-          {!stays(t) && (
-            <button type="button" className="toast-close" aria-label="Dismiss" title="Dismiss" onMouseDown={keep} onClick={() => onClose?.(t.id)}>
-              <Icon name="close" size={14} />
-            </button>
-          )}
-        </div>
+        <ToastCard
+          key={t.id}
+          toast={t}
+          data-id={t.id}
+          data-leaving={t.leaving !== undefined || undefined}
+          inert={t.leaving !== undefined}
+          style={t.leaving !== undefined ? { top: t.leaving } : undefined}
+          onPointerDown={stays(t) ? undefined : swipe(t.id)}
+          role={t.problem && t.leaving === undefined ? "alert" : undefined}
+          onClose={stays(t) ? undefined : () => onClose?.(t.id)}
+        />
       ))}
     </div>
   );

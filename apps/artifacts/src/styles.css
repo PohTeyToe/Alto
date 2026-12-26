@@ -12,8 +12,6 @@
   min-height: 0;
   overflow-y: auto;
   overscroll-behavior: contain;
-  scrollbar-color: var(--line-2) transparent;
-  scrollbar-width: thin;
 }
 .library-column {
   display: grid;

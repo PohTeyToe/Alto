@@ -175,7 +175,7 @@ export function GooeyPlus({ label, actions }: { label: string; actions: { icon: 
  * A field that shakes as its `error` arrives, with the error under it. `tries` goes up with each try, so the same error
  * shakes again. Around a `.field`; its input gets `aria-invalid`.
  */
-export function ErrorShake({ error, tries, children }: { error?: string; tries?: number; children: ReactNode }) {
+export function ErrorShake({ error, tries, said, children }: { error?: string; tries?: number; said?: ReactNode; children: ReactNode }) {
   const field = useRef<HTMLDivElement>(null);
   const shown = useRef(false);
   useEffect(() => {
@@ -191,11 +191,12 @@ export function ErrorShake({ error, tries, children }: { error?: string; tries?:
   return (
     <div className="error-shake" data-error={error ? "" : undefined}>
       <div ref={field}>{children}</div>
-      {error && (
-        <p key={error} role="alert">
-          {error}
-        </p>
-      )}
+      {error &&
+        (said ?? (
+          <p key={error} role="alert">
+            {error}
+          </p>
+        ))}
     </div>
   );
 }

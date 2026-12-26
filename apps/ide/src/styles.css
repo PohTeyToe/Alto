@@ -27,8 +27,6 @@
   overflow: auto;
   overscroll-behavior: contain;
   font: 400 13px/20px var(--mono);
-  scrollbar-color: var(--line-2) transparent;
-  scrollbar-width: thin;
 }
 .editor-rows {
   display: flex;

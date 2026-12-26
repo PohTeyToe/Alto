@@ -1,11 +1,6 @@
 /* The look is the kit's (alto-ui/kit.css, .claude/skills/alto-app/design.md). Below is only Pages' own: the page of writing, which is the person's and has its own sizes, and what floats over it. */
 @import "alto-ui/kit.css";
 
-/* Every scrollbar's thumb is a line's color, on no track, as Alto's own are. It inherits, so the one rule covers the page and what opens over it. */
-:root {
-  scrollbar-color: var(--line-2) transparent;
-}
-
 /* The glass look, for a person who turns it on in Settings (main.tsx says so on the document): what floats over the page
    is see-through, with the page blurred under it. The kit's menus are so already (its --glass); with the look on they
    are lighter still, and the bar's pills, the panels, dialogs, popovers and notices are of the same glass. A notice of
@@ -46,11 +41,10 @@
 }
 
 /* What deletes or removes is red, and under the pointer or the keyboard its ground is a wash of the kit's lightest
-   red, half of it: a menu's row, and a button on the page. */
+   red, half of it. A menu's row has the kit's own. */
 :is(.ib, .tb).is-danger {
   color: var(--danger);
 }
-.mi.is-danger:is([data-highlighted], [data-open]):not([data-disabled]),
 :is(.ib, .tb).is-danger:is(:hover, :focus-visible) {
   background: color-mix(in srgb, var(--danger-soft) 50%, transparent);
 }
@@ -271,7 +265,6 @@
   background: var(--hover);
   font: 400 11px/16px var(--mono);
   white-space: pre;
-  scrollbar-width: thin;
 }
 
 /* The page waits behind its own shape, which fades into it (the kit's SkeletonReveal): both fill the window. */
@@ -768,7 +761,6 @@ button.page-icon:is(:hover, :focus-visible, [data-open]) {
   margin-right: -8px;
   padding-right: 8px;
   overflow-y: auto;
-  scrollbar-width: thin;
 }
 .commands h3 {
   margin: 0 0 2px;
@@ -1769,7 +1761,6 @@ code.blk {
   max-height: min(360px, 50dvh);
   padding: 0;
   overflow-y: auto;
-  scrollbar-width: thin;
 }
 .link-page {
   display: flex;

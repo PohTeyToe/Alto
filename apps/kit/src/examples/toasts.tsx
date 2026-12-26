@@ -1,28 +1,36 @@
-import { Settings01Icon } from "@hugeicons/core-free-icons";
-import { Icon, Toasts, type Toast } from "alto-ui/kit";
+import { Icon, ToastCard, Toasts, type Toast } from "alto-ui/kit";
+import { GmailLogo } from "alto-ui/kit/logos";
 import { useState } from "react";
+import rooftops from "./places/rooftops.jpg";
 
-export default function ToastsExample() {
+const KINDS: Omit<Toast, "id">[] = [
+  { good: true, text: "Plan saved" },
+  { text: "Lisbon in May moved to the bin", media: <img src={rooftops} alt="" />, action: { label: "Undo", run: () => {} } },
+  { busy: true, text: "Adding 12 pictures", detail: "About a minute left" },
+  { problem: true, text: "That picture is too large", detail: "Use one under 10 MB", action: { label: "Change", run: () => {} } },
+  { text: "Ben sent the hotel booking", detail: "Two nights in Sintra", media: <Icon name={GmailLogo} size={22} />, action: { label: "Open", run: () => {} } },
+];
+
+export default function Messages() {
   const [toasts, setToasts] = useState<Toast[]>([]);
-  const [offline, setOffline] = useState(false);
-  const say = (toast: Omit<Toast, "id">) => setToasts([{ id: Date.now(), ...toast }]);
-  // In an app this is useStatewire's `connection`.
-  const reconnect = () => setOffline(false);
+  const [next, setNext] = useState(0);
   return (
-    <>
-      <button type="button" className="outline-btn" onClick={() => say({ text: "Plan removed.", action: { label: "Undo", run: () => {} } })}>
-        Say something
+    <div style={{ display: "grid", justifyItems: "center", gap: 12, width: "100%" }}>
+      {KINDS.map((toast) => (
+        <ToastCard key={toast.text} toast={toast} onClose={() => {}} />
+      ))}
+      <button
+        type="button"
+        className="muted-btn"
+        style={{ marginTop: 8 }}
+        onClick={() => {
+          setToasts([{ id: Date.now(), ...KINDS[next % KINDS.length]! }]);
+          setNext(next + 1);
+        }}
+      >
+        Show one
       </button>
-      <button type="button" className="outline-btn" onClick={() => say({ text: "That picture is too large. Use one under 10 MB.", problem: true })}>
-        Say what went wrong
-      </button>
-      <button type="button" className="outline-btn" onClick={() => say({ text: "Set up AI", detail: "Settings", problem: true, media: <Icon name={Settings01Icon} size={24} />, action: { label: "Open", run: () => {} } })}>
-        Say what to do about it
-      </button>
-      <button type="button" className="outline-btn" onClick={() => setOffline(!offline)}>
-        {offline ? "Go online" : "Go offline"}
-      </button>
-      <Toasts connection={offline ? { degraded: true, status: "retrying", reconnect } : { degraded: false, reconnect }} toasts={toasts} onClose={() => setToasts([])} />
-    </>
+      <Toasts toasts={toasts} onClose={() => setToasts([])} />
+    </div>
   );
 }
