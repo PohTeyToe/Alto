@@ -218,7 +218,7 @@ function tips(touch: boolean): Tip[] {
           </span>
         </span>
       ),
-      at: () => all(".header .account-bar, .nav-sidebar .sidebar-account"),
+      at: () => all(".header .account-bar"),
       round: true,
     },
   ];

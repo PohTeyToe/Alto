@@ -285,7 +285,7 @@ function GetMacApp({ mayAdd = false }: { mayAdd?: boolean }) {
       </Button>
       {mayAdd && (
         <ol className="m-0 pl-5 flex flex-col gap-1 [&_li]:pl-1">
-          <li>Open Alto and choose Log in: your browser opens and brings you back signed in.</li>
+          <li>Open Alto and choose Sign in: your browser opens and brings you back signed in.</li>
           <li>Open Agents and choose Use this Mac. It says what is still missing, such as Claude Code, and installs it.</li>
         </ol>
       )}
