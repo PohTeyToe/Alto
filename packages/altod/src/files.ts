@@ -479,7 +479,8 @@ function openFile(o: FilesOptions) {
         try {
           return await call(...args);
         } catch (e) {
-          if (!(e instanceof Error) || !("path" in e)) throw e;
+          // By its system call: one that fails past the open, as a write to a full disk, has no path.
+          if (!(e instanceof Error) || !("syscall" in e)) throw e;
           o.onAppLog?.(id, `${name} failed: ${e.message}`);
           throw new Error("altod couldn't read or write this file's data, and altod's log says why.");
         }
