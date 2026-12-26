@@ -465,10 +465,12 @@ paths, then `launchctl bootstrap gui/$(id -u) ~/Library/LaunchAgents/dev.altod.p
 
 Run `node packages/altod/src/cli.ts help` (or `--help`, `-h`) to list the commands and their options.
 
+- `altod init` takes your name from `--name` or the prompt. It collapses whitespace, drops invisible characters
+  and keeps up to 100 UTF-16 code units without splitting a code point. It prints the name it saves.
 - If two `altod init` commands share a data folder, the first to save the owner succeeds. The other exits with
   code `2` and leaves the owner and password unchanged.
 - For scripted setup, pipe the password into `node packages/altod/src/cli.ts init --name "Your Name" --password-stdin`.
-  This requires a non-empty owner name.
+  If `--name` is missing or has no visible characters, `init` exits with code `2` before writing any files.
 - `--origin`: the address shells reach this host at. It defaults to `http://localhost:<port>`, or `http://localhost`
   on port 80. Every sign-in and proof is checked against it.
 - `--always-on`: tells Alto this is a server that stays up.

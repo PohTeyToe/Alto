@@ -13,6 +13,7 @@ import { MIN_PASSWORD, hashPassword } from "./password.ts";
 import { DEFAULT_STORAGE_MB, checkBoxes } from "./files.ts";
 import { closeAfterFailure, createAltod, DEFAULT_LIMITS, printable } from "./server.ts";
 import { checkPlace, openStore, storePath } from "./store.ts";
+import { cleanText } from "../../../workers/dashboard/src/lib/shown-name.ts";
 
 const PORT_USAGE = "--port must be an integer from 1 to 65535. Use decimal digits only.";
 const LISTEN_USAGE = "--listen cannot be blank. Omit it to use the default (127.0.0.1).";
@@ -175,20 +176,22 @@ async function main(argv: string[]): Promise<number> {
       store.close();
     }
   } else if (passwordCommand) {
+    const fromStdin = values["password-stdin"] === true;
+    const cleanName = (value: string | undefined) => cleanText(value, 100) ?? "";
+    let name = command === "init" ? cleanName(values.name) : "";
+    if (command === "init" && fromStdin && !name)
+      throw new Usage("Pass --name with at least one visible character for init --password-stdin.");
+
     // Check for an owner before asking for input. Even an empty new database would hide an older host.
     let store = hasDatabase ? openStore(db, noOwner) : undefined;
     try {
       const existing = store?.owner();
       if (command === "init" && existing) throw alreadyOwned(existing.name, values.data);
       if (command === "passwd" && !existing) throw noOwner;
-      const fromStdin = values["password-stdin"] === true;
-      let name = values.name?.trim() ?? "";
-      if (command === "init" && fromStdin && !name)
-        throw new Usage("Pass a non-empty --name <your name> when using init --password-stdin.");
       const password = await readPassword(fromStdin);
       const hash = await hashPassword(password);
       if (command === "init" && !name) {
-        name = (await ask("Your name, as Alto shows this host's account: ")).trim();
+        name = cleanName(await ask("Your name, as Alto shows this host's account: "));
         if (!name) throw new Usage(`Give a name: ${altodCommand('init --name "Your Name"', values.data)}`);
       }
       if (!store) {
@@ -198,7 +201,7 @@ async function main(argv: string[]): Promise<number> {
       if (command === "init") {
         const created = store.createOwner({
           id: `u_${randomBytes(12).toString("base64url")}`,
-          name: name.slice(0, 100),
+          name,
           password: hash,
         });
         if (!created) throw alreadyOwned(store.owner()!.name, values.data);
