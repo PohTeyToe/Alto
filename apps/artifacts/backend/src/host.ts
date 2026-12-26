@@ -156,22 +156,26 @@ const ArtifactsHost = resource((file: File) => {
     make(title: string, kind: Kind, html: string, once?: string, n?: number) {
       writer(this);
       if (!file.once.newest(once, n)) throw new StatewireReject("What was sent later came first.", { code: "overtaken" });
-      const put = () => {
-        const artifact: Artifact = { title: titleOf(title), kind: kindOf(kind), at: Date.now(), version: crypto.randomUUID() };
+      /** `was`: the title it was made with. One it was renamed to since stays. */
+      const put = (was?: string) => {
+        const sent = titleOf(title);
+        const now = state.artifact?.title;
+        const artifact: Artifact = { title: now !== undefined && now !== was ? now : sent, kind: kindOf(kind), at: Date.now(), version: crypto.randomUUID() };
         htmlOf(html);
         file.store.unmake();
         file.store.make(artifact, html);
         state.artifact = artifact;
         file.events.emit("changed", told(artifact, "made"), this.caller);
-        return { version: artifact.version };
+        return { version: artifact.version, title: sent };
       };
       const first = () => {
         if (!state.artifact) return put();
         // An agent's, sent twice, is made once. A person's stays with them, as it isn't what the file holds.
         if (typeof once === "string") throw new StatewireReject(`This file holds ${state.artifact.title} already. Make yours in a new file.`, { code: "taken" });
-        return { version: state.artifact.version };
+        return { version: state.artifact.version, title: state.artifact.title };
       };
-      return file.once.do(once, [title, kind, html], first, ({ version }) => (state.artifact?.version === version ? put() : first()));
+      const { version } = file.once.do(once, [title, kind, html], first, (made) => (state.artifact?.version === made.version ? put(made.title) : first()));
+      return { version };
     },
     write(html: string, version: string) {
       writer(this);
