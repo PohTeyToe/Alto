@@ -28,7 +28,7 @@ import { createAnyFile, isCloudDraft, sandboxed, type Tried } from "./picker";
 import { pinBefore, pinnedId, pinOf, readPinned, setPinned } from "./pinned";
 import { getLiveFile, notifyLiveFilesChanged, removeAppConfirm, removeAppsConfirm, updateLiveFile, type Eraser } from "./live-files";
 import { openWebTarget } from "./open-web-close.ts";
-import { removalOf, removeApps } from "./remove-app";
+import { removalOf, removeSaid } from "./remove-app";
 import { triedInCloud } from "./try-files";
 import { isBrowseApp, mayListFiles, slotKeys, TUCKED } from "./public-apps";
 import { AI_GATEWAY_DETAIL, atprotoDetail, CAPABILITIES, GITHUB_WRITE_DETAIL, grantsOf, isCapability, PROVIDERS, setGrant, type Capability, type Grant } from "./permissions";
@@ -368,13 +368,7 @@ export async function removeListed(key: string, ask: Ask): Promise<void> {
   if (!app) throw new CloudError("no-app", "That app is gone.");
   const { local, ...question } = await removeAppConfirm(app);
   if (!(await ask(question))) throw new CloudError("cancelled", "Nothing was removed.");
-  void removeSaid([{ id: app.id, local, install: app.install }], [app]);
-}
-/** Removes them, and says which are still here after all: Browse hears nothing more once it has its answer. Home says why (removeApps). */
-async function removeSaid(removals: Parameters<typeof removeApps>[0], apps: AppSummary[]): Promise<void> {
-  await removeApps(removals);
-  const still = (await Promise.all(apps.map((a) => getApp(a.id)))).flatMap((a) => (a ? [a.name] : []));
-  if (still.length) say(`Couldn't remove ${new Intl.ListFormat("en").format(still)}. Home says why.`, true);
+  void removeSaid([{ id: app.id, local, install: app.install }]);
 }
 
 /** What Browse's Delete and Remove open for several things at once, before their keys as JSON: files alone, or apps alone. `several` in alto.files.all() says this shell has it. */
@@ -388,7 +382,7 @@ export async function dropListed(list: string, ask: Ask, erase: Eraser): Promise
     if (apps.length !== keys.length) throw new CloudError("changed", "One of them is gone. Nothing was removed.");
     const { local, ...question } = await removeAppsConfirm(apps);
     if (!(await ask(question))) throw new CloudError("cancelled", "Nothing was removed.");
-    void removeSaid(apps.map((a, i) => ({ id: a.id, local: local[i]!, install: a.install })), apps);
+    void removeSaid(apps.map((a, i) => ({ id: a.id, local: local[i]!, install: a.install })));
     return;
   }
   dropCloudTreeCache();

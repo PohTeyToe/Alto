@@ -16,6 +16,7 @@ import { liveFilesOf, removeAppWithFiles } from "./live-files";
 import { eraseAppData, type EraseMark } from "./sandbox";
 import { assistantRole } from "./assistant";
 import { storeRole } from "./store-role";
+import { say } from "./say";
 
 /** How many apps a Remove erases at once: each waits mostly on its own sandbox page, so ten take about as long as three. */
 const REMOVE_AT_ONCE = 4;
@@ -125,6 +126,13 @@ export async function removeApps(apps: Removal[]): Promise<void> {
   // Kept once their locks are asked for: another tab hears of them now, and waits behind this one.
   fresh.forEach(keep);
   await done;
+}
+
+/** Removes them from somewhere Home may not be, and says which are still here after all, unless Home, open beside it, has said why by then. */
+export async function removeSaid(apps: Removal[]): Promise<void> {
+  await removeApps(apps);
+  const still = (await Promise.all(apps.map((a) => getApp(a.id)))).flatMap((a) => (a ? [a.name] : []));
+  if (still.length && failure !== undefined) say(`Couldn't remove ${new Intl.ListFormat("en").format(still)}. Home says why.`, true);
 }
 
 /** Goes on with removals another page asked for, each once no tab is at it, unless one saw it to its end. */

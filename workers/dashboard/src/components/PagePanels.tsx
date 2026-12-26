@@ -17,7 +17,7 @@ import { removeAppsConfirm } from "../lib/live-files";
 import { addOthers, openOther, otherLists, othersOf } from "../lib/other-apps";
 import { appPin } from "../lib/pinned";
 import { STARTERS, isExploreApp } from "../lib/public-apps";
-import { removeApps, useRemovals } from "../lib/remove-app";
+import { removeSaid, useRemovals } from "../lib/remove-app";
 import { say } from "../lib/say";
 import { useStorePlace } from "../lib/store-role";
 import { BACKGROUNDS, GLASS, THEMES, backgroundMotion, glassParts, onThemeChanged, setBackgroundMotion, setGlass, setSidebarFloats, setTheme, sidebarFloats, theme } from "../lib/theme";
@@ -336,7 +336,7 @@ function AppsList({ open }: { open: (what: Opens) => void }) {
   };
   const remove = async (app: AppSummary) => {
     const { local, ...words } = await removeAppsConfirm([app]);
-    setAsk({ ...words, run: () => void removeApps([{ id: app.id, local: local[0]!, install: app.install }]) });
+    setAsk({ ...words, run: () => void removeSaid([{ id: app.id, local: local[0]!, install: app.install }]) });
   };
   const at = (of: string) => (e: MouseEvent) => {
     e.preventDefault();
