@@ -994,6 +994,8 @@ export function DevPreview({ app, restart, at, onPath }: { app: DevApp; restart:
       }
       // A newer save has a run of its own.
       if (cancelled) return;
+      const first = firstRun.current;
+      firstRun.current = false;
       // However the build went, what ran before is over.
       end.current?.();
       setProblem(failed || null);
@@ -1005,10 +1007,7 @@ export function DevPreview({ app, restart, at, onPath }: { app: DevApp; restart:
         end.current = markRunning(app.id);
         return;
       }
-      if (!firstRun.current) {
-        pushLog(app.id, { level: "system", text: "Reloaded", time: Date.now() });
-      }
-      firstRun.current = false;
+      if (!first) pushLog(app.id, { level: "system", text: "Reloaded", time: Date.now() });
       end.current = launch(
         iframe,
         run,
