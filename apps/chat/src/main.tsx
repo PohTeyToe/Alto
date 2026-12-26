@@ -41,8 +41,15 @@ const DEVICE = (() => {
   keep("device", id);
   return id;
 })();
-/** What the page that writes an answer in `chat` holds while it does. */
+/** What the page that writes an answer in `chat`, or sends the message `chat`, holds while it does. */
 const lockOf = (chat: string) => `chat:${chat}`;
+/** Holds it from now on, as long as this page is there, until what this gives is called. */
+function hold(chat: string) {
+  let done!: () => void;
+  const over = new Promise<void>((resolve) => (done = resolve));
+  void navigator.locks.request(lockOf(chat), () => over);
+  return done;
+}
 
 /** An answer written on another device is taken for stopped once nothing came of it for this long. */
 const QUIET_MS = 4 * 60_000;
@@ -77,7 +84,7 @@ interface Held {
 /** A message the account hasn't said it has: the box it was sent from, where it goes, and its words while they aren't back in that box. */
 type Unsent = { id: string; box: string; chat: string; text?: string };
 const unsent = () => kept<Unsent[]>("unsent") ?? [];
-const note = (id: string, now?: Unsent) => keep("unsent", [...unsent().filter((m) => m.id !== id), ...(now ? [now] : [])]);
+const note = (id: string, now?: Unsent) => keep("unsent", [...unsent().filter((m) => m.id !== id), ...(now ? [now] : [])], "now");
 /** An answer being written, by this page or another here. */
 interface Run {
   stop(): void;
@@ -212,9 +219,8 @@ function Chats({ state, loading, commands, outbox, connection, canEdit, worker }
     let writing: Promise<unknown> = Promise.resolve();
     const write = (extra: Partial<Answer>) => (writing = writing.catch(() => {}).then(() => save(chat, message(extra))));
     show();
-    // Held as long as this page is there and answers, so another one here knows.
-    let done = () => {};
-    void navigator.locks.request(lockOf(chat), () => new Promise<void>((resolve) => (done = resolve)));
+    // So another page here knows that this one answers.
+    const done = hold(chat);
     void write({ going: DEVICE }).catch(() => {});
     const work = {
       made: about ?? now.current.state.chats.find((c) => c.id === chat)?.made,
@@ -259,6 +265,8 @@ function Chats({ state, loading, commands, outbox, connection, canEdit, worker }
     const { id, chat } = again ?? { id: newId(), chat: fresh ? newId() : open! };
     const before: Held = held[chat] ?? { messages: [], rev: 0 };
     const message: Message = { id, from: "person", text, ...(files.length && { files }) };
+    // So another page here knows that this one sends it.
+    const sent = hold(id);
     note(id, { id, box, chat, text });
     const was = before.messages.find((m) => m.id === id);
     let messages = [...before.messages, message];
@@ -270,6 +278,12 @@ function Chats({ state, loading, commands, outbox, connection, canEdit, worker }
     } catch (e) {
       // Not kept, or nobody knows: the words go back to the box.
       setHeld((all) => ({ ...all, [chat]: { ...all[chat]!, messages: all[chat]!.messages.flatMap((m) => (m.id !== message.id ? [m] : was ? [was] : [])) } }));
+      if (refusedAs(e) === "went-on") {
+        // What is there under this name stays, and this is a message of its own.
+        note(id);
+        sent();
+        return ask(text, own, quoted);
+      }
       if (chat !== open) {
         // Its conversation is none after all: what was written there meanwhile goes to the new one's box too.
         putBack("new", kept(`text:${chat}`) ?? "", attached.get(chat) ?? []);
@@ -278,6 +292,7 @@ function Chats({ state, loading, commands, outbox, connection, canEdit, worker }
       putBack(box, text, own);
       setBoxes((n) => n + 1);
       note(id, { id, box, chat });
+      sent();
       // Statewire would send one that waits once it is connected again. One on its way can't be taken back.
       for (const { id: waits, command } of now.current.outbox.entries)
         try {
@@ -287,6 +302,7 @@ function Chats({ state, loading, commands, outbox, connection, canEdit, worker }
       return false;
     }
     note(id);
+    sent();
     sentAfterAll();
     // A new conversation beside a draft Chat may change is about that draft.
     const made = fresh && front?.draft ? { id: front.draft, name: front.app.name } : undefined;
@@ -412,7 +428,18 @@ function Chats({ state, loading, commands, outbox, connection, canEdit, worker }
     return () => (window.removeEventListener("focus", back), document.removeEventListener("visibilitychange", back));
   }, []);
   useEffect(() => void (open && setReading(undefined)), [open]);
-  // One of those, once it is seen to be there: it leaves the box, and nobody has to look for it.
+  // What a page that closed was still sending is back in its box. The lock of one that is open is free once it is done.
+  useEffect(() => {
+    for (const { text, ...m } of unsent())
+      if (text !== undefined)
+        void navigator.locks.request(lockOf(m.id), () => {
+          if (unsent().find((o) => o.id === m.id)?.text === undefined) return;
+          putBack(m.box, text, []);
+          note(m.id, m);
+          setBoxes((n) => n + 1);
+        });
+  }, []);
+  // A message that is back in its box, once it is seen to be there: it leaves the box, and nobody has to look for it.
   useEffect(() => {
     let current = true;
     for (const { id, box, chat, text } of unsent()) {
@@ -1037,9 +1064,6 @@ function putBack(chat: string, text: string, files: Attached[]) {
   keep(`text:${chat}`, [text, kept<string>(`text:${chat}`)].filter(Boolean).join("\n\n") || undefined);
   if (files.length) attached.set(chat, [...files, ...(attached.get(chat) ?? [])]);
 }
-
-// What a page that closed was still sending.
-for (const { text, ...m } of unsent()) if (text !== undefined) (putBack(m.box, text, []), note(m.id, m));
 
 /** Takes a message out of the box it was put back in: false where it was changed there. */
 function takeOut(chat: string, { text, files }: Extract<Message, { from: "person" }>): boolean {

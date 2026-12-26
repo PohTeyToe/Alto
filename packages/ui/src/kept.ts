@@ -28,8 +28,8 @@ export function kept<T>(key: string): T | undefined {
   }
 }
 
-/** Keeps `value` under `key`, a moment after the last call; undefined drops it, at once. */
-export function keep(key: string, value: unknown) {
+/** Keeps `value` under `key`, a moment after the last call, or `now`, for what another tab must find; undefined drops it, at once. */
+export function keep(key: string, value: unknown, now?: "now") {
   const was = due.get(key);
   if (was) clearTimeout(was.timer);
   due.delete(key);
@@ -41,6 +41,7 @@ export function keep(key: string, value: unknown) {
     }
     return;
   }
+  if (now) return write(key, value);
   due.set(key, {
     value,
     timer: setTimeout(() => {

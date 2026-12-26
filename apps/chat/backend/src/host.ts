@@ -67,6 +67,11 @@ export class Store {
     }
   }
 
+  /** Whether the message `id` is there with another body, and something was said after it. */
+  wentOn(chat: string, id: string, body: string): boolean {
+    return !!this.#sql(`SELECT 1 FROM messages m WHERE chat = ? AND id = ? AND body <> ? AND EXISTS (SELECT 1 FROM messages WHERE chat = m.chat AND n > m.n)`, chat, id, body).length;
+  }
+
   ids(chat: string): Set<string> {
     return new Set(this.#sql(`SELECT id FROM messages WHERE chat = ?`, chat).map((r) => String(r.id)));
   }
@@ -123,6 +128,7 @@ const ChatHost = resource(({ store, originals }: { store: Store; originals: Orig
           if (state.chats.length >= MAX_CHATS) throw refuse("full", `Chat keeps ${MAX_CHATS} conversations. Delete some to start another.`);
           state.chats = [{ id: chat, title: "", at: Date.now(), rev: 0 }, ...state.chats];
         }
+        if (store.wentOn(chat, message.id, body)) throw refuse("went-on", "The conversation went on from this message, so it stays as it was.");
       } else if (message.from !== "assistant" || !Array.isArray(message.parts)) throw refuse("bad-message", "A message is the person's or the assistant's.");
       // An answer never brings back a conversation that was deleted while it was written.
       there(chat);
