@@ -13,7 +13,7 @@
 //
 // The OAuth client is @atcute/oauth-node-client (PAR, PKCE, DPoP with server nonces, refresh), over web crypto and
 // fetch. No Workers imports here.
-import { OAuthCallbackError, OAuthClient, OAuthResolverError, TokenInvalidError, TokenRefreshError, TokenRevokedError, type OAuthSession, type StoredSession, type StoredState } from "@atcute/oauth-node-client";
+import { OAuthCallbackError, OAuthClient, OAuthResolverError, TokenInvalidError, TokenRefreshError, TokenRevokedError, type StoredSession, type StoredState } from "@atcute/oauth-node-client";
 import {
   CompositeDidDocumentResolver,
   CompositeHandleResolver,
@@ -124,17 +124,6 @@ function session(store: SessionStore, egress: typeof fetch): ProviderSession {
         },
       },
     });
-  /**
-   * The sign-in in the row, renewed when it is near its end. Calls at once share it, its failure too: the library has
-   * each one waiting renew anew after another's fails, and a refresh token sent twice ends the sign-in at the PDS.
-   */
-  let restoring: { row: string | undefined; session: Promise<OAuthSession> } | undefined;
-  const restore = (k: Kept, row: string | undefined) => {
-    if (restoring && restoring.row === row) return restoring.session;
-    const mine = { row, session: client(k.origin).restore(k.session.tokenSet.sub).finally(() => restoring === mine && (restoring = undefined)) };
-    restoring = mine;
-    return mine.session;
-  };
   const notRenewed = () => refusal("unavailable", "Alto's Atmosphere sign-in couldn't be checked or refreshed just now. Try again.");
   return {
     async start(redirectUri, account) {
@@ -168,13 +157,12 @@ function session(store: SessionStore, egress: typeof fetch): ProviderSession {
       }
     },
     async send(req) {
-      const row = store.row("token");
       const k = await kept();
       if (!k) throw refusal("not-connected");
       let res: Response;
       let sent = false;
       try {
-        const s = await restore(k, row);
+        const s = await client(k.origin).restore(k.session.tokenSet.sub);
         sent = true;
         res = await s.handle(req.url.pathname, { method: req.method, headers: req.headers, body: req.body });
       } catch (e) {
