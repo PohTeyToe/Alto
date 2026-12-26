@@ -1133,13 +1133,13 @@ function Composer({ chat, empty, running, waiting, model, onModel, onSend, onSto
       }
     }
   };
-  // Dictation: what is said goes after what the box had.
+  // Dictation: what is said goes after what is in the box.
   const [listening, setListening] = useState<{ stop(): void }>();
   const speak = () => {
-    const before = text.trim();
     setListening(
       dictate({
-        heard: (said) => type([before, said].filter(Boolean).join(" ")),
+        into: box.current!,
+        write: type,
         ended: (problem) => {
           setListening(undefined);
           if (problem) onProblem(new Error(problem));
