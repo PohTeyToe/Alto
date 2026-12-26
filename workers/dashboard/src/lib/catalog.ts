@@ -17,7 +17,7 @@ import { getApp, listApps, type AppSummary } from "./apps";
 import { accountNow, useAccount } from "./cloud";
 import { openApp } from "./files";
 import { addedByPerson } from "./first-open";
-import { appBytes, appFileText, installBuild, installHosted, servedFrom } from "./hosted";
+import { appBytes, hostedListing, installBuild, installHosted, servedFrom } from "./hosted";
 import { appIcon, type HomeApp } from "./home-records";
 import { alreadyOffered, offered } from "./offered";
 import { getSalt } from "./origins";
@@ -25,7 +25,7 @@ import { prioritizeApp } from "./pwa";
 import { DEV_ORIGINS } from "./remote-apps";
 import { untilRemoved } from "./remove-app";
 import { parseDid } from "./swbn/identity";
-import { parseMcpListing, type McpTool } from "./swbn/mcp-listing";
+import type { McpTool } from "./swbn/mcp-listing";
 import { bundleUrl } from "./bundle-url";
 import { parseUpdateManifest, pickUpdate, type UpdateEntry } from "./swbn/updates";
 import { STORE_NAME } from "../name";
@@ -160,13 +160,8 @@ export async function newestBuild(c: CatalogApp): Promise<StoreCheck | undefined
  */
 export async function storeTools(c: CatalogApp): Promise<McpTool[] | null> {
   const build = c.latest ?? (await newestBuild(c));
-  let path: string | undefined;
-  const text = await appFileText({ bundle: new ArrayBuffer(0), bundleUrl: build?.entry.src ?? c.bundle, bundleHash: build?.entry.hash }, (m) => {
-    path = m.mcpListing;
-    return path && `/${path}`;
-  });
-  const listing = text === undefined || !path ? null : parseMcpListing(text, path);
-  return listing && !("error" in listing) ? listing.tools : null;
+  const { listing } = await hostedListing({ bundle: new ArrayBuffer(0), bundleUrl: build?.entry.src ?? c.bundle, bundleHash: build?.entry.hash });
+  return listing?.tools ?? null;
 }
 
 /** The store's entry of an app on the person's Home, whichever of its DIDs each has. */
