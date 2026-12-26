@@ -264,9 +264,7 @@ export function NewTabPane({ active, side }: { active: boolean; side?: boolean }
       </div>
       </div>
       {/* The person, or a guest's Sign in, where the shell's own pages have it (Layout.tsx). In the page, so a phone's sheet comes over it. */}
-      <div className="absolute z-1 pointer-events-none left-4 bottom-[calc(14px_+_var(--safe-bottom))]">
-        <AccountButton away={navOpen} onHome={false} />
-      </div>
+      <AccountButton className="absolute z-1 left-4 bottom-[calc(14px_+_var(--safe-bottom))]" away={navOpen} onHome={false} />
       <PageBar panels={panels} />
       <PagePanels panels={panels} apps={listed && all} onPick={(app) => pick(app.open)}>
         <section aria-labelledby="new-tab-parts">

@@ -763,9 +763,7 @@ export function StartPane({ id, active, side, onPick }: { id: string; active: bo
           </div>
           </div>
           {!onPick && (
-            <div className="absolute z-1 pointer-events-none left-4 bottom-[calc(14px_+_var(--safe-bottom))]">
-              <AccountButton away={navOpen} onHome={false} />
-            </div>
+            <AccountButton className="absolute z-1 left-4 bottom-[calc(14px_+_var(--safe-bottom))]" away={navOpen} onHome={false} />
           )}
           {onPick ? <PanelCard panels={panels} items={appPanels} /> : <PagePanels panels={panels} own={appPanels} apps={listed && mine(listed).map(appThing)} onPick={(other) => openOther(other.key.slice(appPin("").length))} />}
           </>

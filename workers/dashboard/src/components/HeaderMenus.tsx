@@ -30,10 +30,9 @@ export const GuestFigure = ({ size = 20 }: { size?: number }) => (
  * The person, in the bottom left corner of the shell's own pages (Layout.tsx), across from the assistant's face and as
  * high; a new tab's page has it itself (start/NewTabPane.tsx). The first signed-in account's face or
  * letters and its name, or a guest's figure and the words Sign in, in a pill as the Pages app's faces and Share are (apps/pages/src/styles.css .pill.share), level with the face's middle. It opens Alto's menu over it,
- * which for a guest begins with Sign in. `away`: faded out, since something else has the corner, above all the open sidebar, whose foot has the same button.
+ * which for a guest begins with Sign in. `away`: faded out, since something else has the corner, above all the open sidebar, whose foot has the same button. `className`: its place, on itself, so that nothing of it is in the way while `away`.
  */
-/** The boxes that place it let presses through, as it is there but unseen while `away`, over what has the same corner then. */
-export function AccountButton({ away, onHome }: { away: boolean; onHome: boolean }) {
+export function AccountButton({ away, onHome, className }: { away: boolean; onHome: boolean; className: string }) {
   const { accounts, cloud } = useAccounts();
   const button = useRef<HTMLButtonElement>(null);
   const [open, setOpen] = useState(false);
@@ -45,7 +44,7 @@ export function AccountButton({ away, onHome }: { away: boolean; onHome: boolean
   const guest = !first && cloud.status === "signed-out";
   const who = first?.label ?? "Account";
   return (
-    <div className={`pointer-events-auto w-max flex items-center h-8 my-1 px-[3px] rounded-full bg-kit-surface shadow-kit-pill motion-safe:[transition:opacity_150ms_ease-out,visibility_150ms] ${away ? "opacity-0 invisible" : ""}`} inert={away}>
+    <div className={`${className} w-max flex items-center h-8 my-1 px-[3px] rounded-full bg-kit-surface shadow-kit-pill motion-safe:[transition:opacity_150ms_ease-out,visibility_150ms] ${away ? "opacity-0 invisible" : ""}`} inert={away}>
       <button
         ref={button}
         type="button"
