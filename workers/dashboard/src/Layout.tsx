@@ -125,7 +125,8 @@ export function Layout() {
   // A draft the assistant made, beside the assistant's own tab and no other (pages/DraftBeside.tsx), on any screen.
   const activeDid = useTabInfo(active ?? "")?.app?.did;
   const draftBeside = active && kept && isDraftId(kept) && assistant && activeDid === assistant.did ? kept : undefined;
-  const [draftView, setDraftView] = useState<DraftView>("preview");
+  // "chat" is the conversation on a narrow screen, also after a reload, and the preview on a wide one (DraftBeside).
+  const [draftView, setDraftView] = useState<DraftView>("chat");
   // The file the side window shows was opened too (a preload behind what shows isn't).
   useEffect(() => {
     if (side) markOpened(side);
@@ -208,7 +209,7 @@ export function Layout() {
       const { id, by, made } = (e as CustomEvent<DraftShown>).detail;
       const front = activeAppId(window.location.pathname);
       if (assistantNow()?.did === by && front && getTabInfo(front)?.app?.did === by) {
-        setDraftView(made && !isWide() ? "chat" : "preview");
+        setDraftView(made ? "chat" : "preview");
         return openDraftBeside(id);
       }
       navigate(`/dev/${encodeURIComponent(id)}`);
