@@ -1060,6 +1060,8 @@ button.field:is(:hover, :focus-visible, [data-open]) {
   top: var(--top);
   left: 8px;
   width: auto;
+  /* One as high as what is in it stays in the window, and scrolls. */
+  max-height: calc(100% - 16px);
   box-shadow: var(--shadow-float);
   animation-name: panel-up;
 }
