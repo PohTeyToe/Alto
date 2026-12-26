@@ -4,6 +4,7 @@
 import { alto, CloudError, type Linkable } from "@alto-os/sdk";
 import { FolderLibraryIcon } from "@hugeicons/core-free-icons";
 import { errorText } from "alto-ui/error-text";
+import { plainKind } from "alto-ui/file-kinds";
 import { type AnyIcon, byTags, Icon, type Tag } from "alto-ui/kit";
 import { linkIcon, SignMenu, type SignRow } from "alto-ui/kit/sign-menu";
 import { useEffect, useState, type CSSProperties } from "react";
@@ -28,15 +29,39 @@ export const iconOf = (link: Linked, name: string): AnyIcon => linkIcon({ kind: 
 /** A link as it stands in words: its app's icon, or what it is, and its name in that icon's color. */
 export const tagOf = ({ name, link }: Named): Tag => ({ name, icon: link.icon ? <img src={link.icon} alt="" /> : <Icon name={iconOf(link, name)} size={16} />, color: link.color ?? "var(--blue)" });
 
-/** The name a thing gets in `words` as it is linked: its own, the one it has there already, or, where another thing of its name is there, "Untitled (2)". */
+/** The name a thing gets in `words` as it is linked: its own, the one it has there already, or, where another thing of its name is there, "Untitled (2)", or "report (2).pdf" for a plain file, which is known by its extension. */
 export function nameFor(name: string, link: Linked, words: string, named: Named[]): string {
   const there = byTags(words, named).filter((w) => typeof w !== "string");
   const same = there.find((n) => n.link.kind === link.kind && n.link.to === link.to);
   if (same) return same.name;
   if (!there.some((n) => n.name === name)) return name;
+  const end = link.kind === "file" && plainKind(link.app ?? {}, name) ? name.lastIndexOf(".") : name.length;
+  const numbered = (i: number) => `${name.slice(0, end)} (${i})${name.slice(end)}`;
   let i = 2;
-  while (words.includes(`${name} (${i})`)) i++;
-  return `${name} (${i})`;
+  while (words.includes(numbered(i))) i++;
+  return numbered(i);
+}
+
+/** Words and what they link to. */
+export type Linking = { text: string; links: Named[] };
+/**
+ * What comes `back` to a box, before what is in it by `now`. What comes back stays as it was, for it may turn out to be
+ * sent and is found by its words then: a thing that is in the box by the name of another one there gets one of its own.
+ */
+export function joined(back: Linking, now: Linking): Linking {
+  let all = `${back.text}\n\n${now.text}`;
+  const own = new Map<Named, Named>();
+  const text = byTags(now.text, now.links).map((w) => {
+    if (typeof w === "string") return w;
+    if (!own.has(w)) {
+      own.set(w, { ...w, name: nameFor(w.name, w.link, all, back.links) });
+      all += ` ${own.get(w)!.name}`;
+    }
+    return own.get(w)!.name;
+  }).join("");
+  // One of a name: what the words name goes before what they named once.
+  const links = [...back.links, ...own.values(), ...now.links.filter((n) => !own.has(n))];
+  return { text: [back.text, text].filter(Boolean).join("\n\n"), links: links.filter((n, i) => links.findIndex((x) => x.name === n.name) === i) };
 }
 
 /** The color an icon is known by: the middle of its strong ones, as "rgb(…)", or "" for one in greys. By the icon. */

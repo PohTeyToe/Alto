@@ -29,7 +29,7 @@ import type { Commands } from "../backend/src/host";
 import { answer, isCut, type Progress } from "./assistant";
 import { canDictate, dictate } from "alto-ui/dictate";
 import { ACCEPT, attach } from "alto-ui/attach";
-import { iconOf, linked as linkedAs, LinkMenu, nameFor, tagOf, useLinks, type LinkRow, type Named } from "./linking";
+import { iconOf, joined, linked as linkedAs, LinkMenu, nameFor, tagOf, useLinks, type LinkRow, type Named } from "./linking";
 import { MODES, modeOf, type Mode } from "./modes";
 import { dropOld, hereOld, idOf, listOld, mayDrop, moveOld, originalHere, readOld, type Compared, type Here, type OldChat } from "./old";
 import { inAccount, keepOriginal, originalFile, originalHas, originalOf, placeFor, type Found } from "./original";
@@ -84,8 +84,8 @@ interface Held {
   rev: number;
   failed?: string;
 }
-/** A message the account hasn't said it has: the box it was sent from, where it goes, and its words while they aren't back in that box. */
-type Unsent = { id: string; box: string; chat: string; text?: string };
+/** A message the account hasn't said it has: the box it was sent from, where it goes, and its words, with what they link to, while they aren't back in that box. */
+type Unsent = { id: string; box: string; chat: string; text?: string; links?: Named[] };
 const unsent = () => kept<Unsent[]>("unsent") ?? [];
 const note = (id: string, now?: Unsent) => keep("unsent", [...unsent().filter((m) => m.id !== id), ...(now ? [now] : [])], "now");
 /** An answer being written, by this page or another here. */
@@ -272,7 +272,7 @@ function Chats({ state, loading, commands, outbox, connection, canEdit, worker }
     const message: Message = { id, from: "person", text, ...(files.length && { files }) };
     // So another page here knows that this one sends it.
     const sent = hold(id);
-    note(id, { id, box, chat, text });
+    note(id, { id, box, chat, text, links: own.flatMap(({ name, link }) => (link ? [{ name, link }] : [])) });
     const was = before.messages.find((m) => m.id === id);
     let messages = [...before.messages, message];
     put(chat, message);
@@ -291,7 +291,7 @@ function Chats({ state, loading, commands, outbox, connection, canEdit, worker }
       }
       if (chat !== open) {
         // Its conversation is none after all: what was written there meanwhile goes to the new one's box too.
-        putBack("new", kept(`text:${chat}`) ?? "", attached.get(chat) ?? []);
+        putBack("new", kept(`text:${chat}`) ?? "", attached.get(chat) ?? [], kept(`links:${chat}`) ?? []);
         go(undefined);
       }
       putBack(box, text, own);
@@ -435,11 +435,11 @@ function Chats({ state, loading, commands, outbox, connection, canEdit, worker }
   useEffect(() => void (open && setReading(undefined)), [open]);
   // What a page that closed was still sending is back in its box. The lock of one that is open is free once it is done.
   useEffect(() => {
-    for (const { text, ...m } of unsent())
+    for (const { text, links, ...m } of unsent())
       if (text !== undefined)
         void navigator.locks.request(lockOf(m.id), () => {
           if (unsent().find((o) => o.id === m.id)?.text === undefined) return;
-          putBack(m.box, text, []);
+          putBack(m.box, text, [], links ?? []);
           note(m.id, m);
           setBoxes((n) => n + 1);
         });
@@ -1110,12 +1110,12 @@ function inFront(front: AssistantContext | null): string | undefined {
 /** What is attached in each box of this page and not sent yet, by its conversation, as its words are kept. */
 const attached = new Map<string, Attached[]>();
 /** Puts words and files back in a box, before what is in it by now. The box shows them once it starts again. */
-function putBack(chat: string, text: string, files: Attached[]) {
-  keep(`text:${chat}`, [text, kept<string>(`text:${chat}`)].filter(Boolean).join("\n\n") || undefined);
+function putBack(chat: string, text: string, files: Attached[], links = files.flatMap(({ name, link }): Named[] => (link ? [{ name, link }] : []))) {
+  const all = joined({ text, links }, { text: kept<string>(`text:${chat}`) ?? "", links: kept<Named[]>(`links:${chat}`) ?? [] });
+  keep(`text:${chat}`, all.text || undefined);
+  keep(`links:${chat}`, all.links.length ? all.links : undefined);
   const own = files.filter((f) => !f.link);
   if (own.length) attached.set(chat, [...own, ...(attached.get(chat) ?? [])]);
-  const links = files.flatMap(({ name, link }) => (link ? [{ name, link }] : []));
-  if (links.length) keep(`links:${chat}`, [...links, ...(kept<Named[]>(`links:${chat}`) ?? [])]);
 }
 
 /** Takes a message out of the box it was put back in: false where it was changed there. */
@@ -1161,7 +1161,7 @@ function Composer({ chat, empty, running, waiting, model, onModel, mode, onMode,
   const type = (next: string) => (setText(next), keep(`text:${chat}`, next || undefined));
   // The same box in another tab.
   useEffect(() => {
-    const changed = () => setText(kept<string>(`text:${chat}`) ?? "");
+    const changed = () => (setText(kept<string>(`text:${chat}`) ?? ""), setNamed(kept(`links:${chat}`) ?? []));
     addEventListener("storage", changed);
     return () => removeEventListener("storage", changed);
   }, [chat]);
