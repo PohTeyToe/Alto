@@ -311,50 +311,60 @@ function didOf(edit: Edit, before: Page): string {
 
 /** The page's tools for the model: who can't change the page gets none that does. `did` hears what each one did. */
 function toolsOf(desk: () => Desk, did: (part: Part) => void): LanguageModelTool[] {
-  const read: LanguageModelTool = {
+  /** A tool: `act` says what it did, and answers the model. Whatever that is, no more of it than WHOLE goes. */
+  const tool = ({ act, ...about }: Omit<LanguageModelTool, "execute"> & { act: (input: any) => { said: string; answer: object } }): LanguageModelTool => ({
+    ...about,
+    execute: (input: unknown) => {
+      const { said, answer } = act(input);
+      const size = JSON.stringify(answer).length;
+      if (size > WHOLE) throw new Error(`That is ${size.toLocaleString("en-US")} characters, and one answer has ${WHOLE.toLocaleString("en-US")} at most. Ask for less: read takes the blocks (ids) and files (files) to give, and gives comments beside them only when asked (comments).`);
+      did({ did: said });
+      return answer;
+    },
+  });
+  const read = tool({
     name: "read",
     description: `${READ.description} As the page is now, after your own edits.`,
     inputSchema: {
       type: "object",
       properties: {
         ids: { type: "array", items: { type: "string" }, description: "Only these blocks, and no files but the ones named." },
-        files: { type: "array", items: { type: "string" }, description: "Only these files, by path, and no blocks but the ones named. With neither, the whole page." },
+        files: { type: "array", items: { type: "string" }, description: "Only these files, by path, and no blocks but the ones named." },
+        comments: { type: "boolean", description: "The comments too: with ids, the threads about those blocks, else all of them. With none of the three, the whole page, comments and all." },
       },
     },
-    execute: ({ ids, files }: { ids?: unknown; files?: unknown }) => {
+    act: ({ ids, files, comments }: { ids?: unknown; files?: unknown; comments?: unknown }) => {
       const page = pageOf(desk());
-      const named = Array.isArray(ids) || Array.isArray(files);
+      const named = Array.isArray(ids) || Array.isArray(files) || comments === true;
       const has = (list: unknown, one: string) => (Array.isArray(list) ? list.includes(one) : !named);
+      const threads = desk().page.comments;
+      const blockOf = (c: Comment) => (c.parent ? threads.find((one) => one.id === c.parent) : c)?.block ?? "";
       const answer = {
         ...metadataOf(page),
         blocks: blocksOf(page).filter((b) => has(ids, b.id)),
         files: Object.fromEntries(Object.entries(page.files).filter(([path]) => has(files, path))),
-        comments: desk().page.comments,
+        ...((comments === true || !named) && { comments: threads.filter((c) => !Array.isArray(ids) || ids.includes(blockOf(c))) }),
       };
-      const size = JSON.stringify([answer.blocks, answer.files]).length;
-      if (size > WHOLE) throw new Error(`That is ${size.toLocaleString("en-US")} characters, and one read gives ${WHOLE.toLocaleString("en-US")} at most. Name fewer blocks (ids) or files (files).`);
-      did({ did: "Read the page" });
-      return answer;
+      return { said: "Read the page", answer };
     },
-  };
-  const edit: LanguageModelTool = {
+  });
+  const edit = tool({
     name: "edit",
     description: EDIT.description,
     inputSchema: EDIT.parameters,
-    execute: (input: unknown) => {
+    act: (input: unknown) => {
       const { editor, canEdit } = desk();
       const before = pageOf(desk());
       try {
         if (!canEdit || !editor) throw new Error("Only the page's owner and its editors change it.");
         const edit = readEdit(input, before);
         editor.edit(edit, before);
-        did({ did: didOf(edit, before) });
-        return { blocks: editor.held.length };
+        return { said: didOf(edit, before), answer: { blocks: editor.held.length } };
       } catch (e) {
         did({ did: "Couldn't change the page", failed: true });
         throw e;
       }
     },
-  };
+  });
   return desk().canEdit ? [read, edit] : [read];
 }
