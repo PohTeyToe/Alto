@@ -44,8 +44,8 @@ Alto is made by AgentbaseAI Inc., a Delaware company in San Francisco. This page
 To run Alto for you, keep it secure, fix it, and answer you. In the EEA, the UK and Switzerland, our legal bases are:
 
 - **Contract:** your account, files, connections, agents and notices. Without them we can't give you Alto.
-- **Legitimate interests:** logs, error reports and sign-in records, to keep Alto safe and working.
-- **Consent:** connections and notifications you turn on, which you can turn off again.
+- **Legitimate interests:** logs, error reports and sign-in records, to keep Alto safe and working. During the beta also your Discord ID and what we keep with it, so that nobody makes many Alto accounts and the people who try Alto can tell us what breaks.
+- **Consent:** connections and notifications you turn on, which you can turn off again. Discord isn't one of them: you can leave our server, but then you can't use Alto signed in.
 - **Legal obligation:** when the law makes us keep or hand over something.
 
 We don't make automated decisions about you that have legal or similarly serious effects.
@@ -65,6 +65,8 @@ We don't make automated decisions about you that have legal or similarly serious
 - Voice: transcription uses your browser's speech recognition, which may send audio to the browser's maker, or ElevenLabs if you pick it.
 - Connections: GitHub, your Atmosphere server, and any server you add receive the requests apps make through them.
 - Notifications travel, encrypted, through your browser's push service, such as Apple's or Google's.
+
+**Discord, during the beta.** It learns that you connected your Discord account to Alto. While you use Alto signed in, we ask it from time to time whether that account is still in our server. We don't give it your Alto name or email.
 
 **People you share with.** They see the file, and your name, picture and handle. The file's owner sees which agents you let into it. Whoever added a server to it sees how often you used it, and when last. Anyone signed in to Alto who knows your handle can see your name and picture. A file you open to the web can be read by anyone. Some files have no owner: anyone with the link can read and change them.
 

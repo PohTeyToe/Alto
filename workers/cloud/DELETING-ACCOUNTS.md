@@ -59,7 +59,8 @@ passes to the one they named, or stays with those it is shared with, and has no 
 
 ## What stays
 
-Each of these must be in the privacy policy too (workers/dashboard/explore/legal/privacy.md, "How long we keep it").
+Each of these must be in the privacy policy too (workers/dashboard/explore/legal/privacy.md): in "How long we keep it", with its
+reason in "Why we use it", and in "Who else gets it" when someone else is told of it.
 
 - What they wrote in other people's files. It is the files' owners'. The plan counts these files.
 - What an app sent elsewhere, and copies others made of their files.
