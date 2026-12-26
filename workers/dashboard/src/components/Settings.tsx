@@ -2,6 +2,7 @@ import { Fragment, useEffect, useRef, useState, useSyncExternalStore, type FormE
 import { useLocation, useNavigate } from "react-router";
 import { Group, Panel, Separator } from "react-resizable-panels";
 import { findByName } from "alto-ui/find";
+import { composing, escapes } from "alto-ui/keys";
 import { ScrollFade } from "alto-ui/kit/scroll-fade";
 import { Accounts } from "./Accounts";
 import { Dialog } from "./Dialog";
@@ -174,7 +175,8 @@ export function SettingsDialog({ pane, setting, onPane, onClose }: { pane: Setti
             }}
             onKeyDown={(e) => {
               // While an input method is choosing a word, its keys are its own (QuickOpen.tsx).
-              if (e.nativeEvent.isComposing || e.keyCode === 229 || !found.length) return;
+              if (e.key === "Escape" && !escapes(e)) e.preventDefault();
+              if (composing(e) || !found.length) return;
               if (e.key !== "ArrowDown" && e.key !== "ArrowUp") return;
               e.preventDefault();
               go(found[(pick + (e.key === "ArrowDown" ? 1 : -1) + found.length) % found.length]!);

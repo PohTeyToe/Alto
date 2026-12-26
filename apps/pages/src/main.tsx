@@ -69,6 +69,7 @@ import {
 import { alto, CloudError, type AppFile, type LiveWorker } from "@alto-os/sdk";
 import { cloudTransport } from "@alto-os/sdk/statewire";
 import { useAppName } from "alto-ui/app-name";
+import { commitFirst, composing, escapes } from "alto-ui/keys";
 import { copyText } from "alto-ui/clipboard";
 import { Avatar, ChoiceField, Confirm, Dialog, Fold, Icon, IconButton, Item, keep, keys, LikeButton, Line, Menu, Panel, Pop, SidebarItem, SidebarSection, Skeleton, SkeletonReveal, Sub, Switch, Tip, Toasts, useBack, useNarrow, Waiting, type AnyIcon, type Toast } from "alto-ui/kit";
 import { BACKGROUNDS, Bg } from "alto-ui/kit/bg";
@@ -606,7 +607,7 @@ function Tags({ tags, canEdit, onChange }: { tags: string[]; canEdit: boolean; o
             }}
             onBlur={() => add()}
             onKeyDown={(e) => {
-              if (e.nativeEvent.isComposing) return;
+              if (composing(e) || (e.key === "Enter" && commitFirst(e))) return;
               if (e.key === "Enter") (e.preventDefault(), add());
               else if (e.key === "Backspace" && !text && tags.length) onChange(tags.slice(0, -1));
             }}
@@ -1424,8 +1425,8 @@ function Sheet({ file, state, canEdit, people, cursors, onWhere, author, who, se
         if (!slash || !found.length || e.metaKey || e.ctrlKey || e.altKey) return false;
         if (e.key === "ArrowDown") setRow((at + 1) % found.length);
         else if (e.key === "ArrowUp") setRow((at + found.length - 1) % found.length);
-        else if (e.key === "Enter" || e.key === "Tab") choose(found[at]!);
-        else if (e.key === "Escape") made.dismiss();
+        else if (e.key === "Enter" || e.key === "Tab") commitFirst(e) || choose(found[at]!);
+        else if (escapes(e)) made.dismiss();
         else return false;
         return true;
       },
@@ -1813,7 +1814,7 @@ function Sheet({ file, state, canEdit, people, cursors, onWhere, author, who, se
             }}
             onBlur={() => setDraft(undefined)}
             onKeyDown={(e) => {
-              if (e.nativeEvent.isComposing) return;
+              if (composing(e) || (e.key === "Enter" && commitFirst(e))) return;
               const end = e.currentTarget.selectionStart === shown.length && e.currentTarget.selectionEnd === shown.length;
               if (e.key === "Enter" || (e.key === "ArrowDown" && end)) e.preventDefault();
               if (e.key === "Enter" && canEdit) editor?.open();

@@ -4,6 +4,7 @@
 // at the words too. The Comments panel is the list of the threads, which goes to one. The comments are the file's
 // (doc.ts's Comment); main.tsx hands them over and sends what is done here as commands.
 import { ArrowUp02Icon, Delete02Icon, MoreHorizontalIcon, PencilEdit02Icon, Search01Icon, SmileIcon, SparklesIcon, Tick02Icon, UndoIcon, UserIcon } from "@hugeicons/core-free-icons";
+import { commitFirst, composing, escapes } from "alto-ui/keys";
 import { Avatar, Confirm, Icon, IconButton, Item, Menu, Pop } from "alto-ui/kit";
 import { useEffect, useLayoutEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { COMMENTS, REACTIONS, type Comment } from "../backend/src/doc";
@@ -78,9 +79,9 @@ function Field({ placeholder, was = "", focus, onSend, onCancel }: { placeholder
         value={text}
         onChange={(e) => setText(e.target.value)}
         onKeyDown={(e) => {
-          if (e.nativeEvent.isComposing) return;
-          if (e.key === "Enter" && !e.shiftKey) (e.preventDefault(), send());
-          else if (e.key === "Escape" && onCancel) (e.stopPropagation(), onCancel());
+          if (composing(e)) return;
+          if (e.key === "Enter" && !e.shiftKey) commitFirst(e) || (e.preventDefault(), send());
+          else if (escapes(e) && onCancel) (e.stopPropagation(), onCancel());
         }}
       />
       <IconButton type="submit" icon={ArrowUp02Icon} label="Send" className="send" disabled={!text.trim()} />
@@ -315,7 +316,7 @@ export function Marks({ root, el, threads, about, active, who, narrow, card, onO
     const own = ".comment-card, .menu, .pop, [role='dialog'], [role='alertdialog']";
     const away = (e: PointerEvent) => !(e.target as Element).closest?.(`${own}, .comment-marker`) && onClose();
     const key = (e: KeyboardEvent) => {
-      if (e.key !== "Escape" || (e.target as Element).closest?.(own)) return;
+      if (!escapes(e) || (e.target as Element).closest?.(own)) return;
       e.preventDefault();
       e.stopPropagation();
       onClose();
@@ -350,7 +351,7 @@ export function Marks({ root, el, threads, about, active, who, narrow, card, onO
         })}
       {card && (
         // Escape in the card, where no field of its took it, puts the card away.
-        <div ref={holder} className="comment-place" data-under={beside ? undefined : ""} style={{ top: at ? (beside ? at.top - 12 : at.bottom + 8) : 0 }} onKeyDown={(e) => e.key === "Escape" && (e.stopPropagation(), onClose())}>
+        <div ref={holder} className="comment-place" data-under={beside ? undefined : ""} style={{ top: at ? (beside ? at.top - 12 : at.bottom + 8) : 0 }} onKeyDown={(e) => escapes(e) && (e.stopPropagation(), onClose())}>
           {card}
         </div>
       )}

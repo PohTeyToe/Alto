@@ -10,6 +10,7 @@ import { Add01Icon, AiMagicIcon, ArrowDown01Icon, ArrowExpand01Icon, ArrowUp02Ic
 import { alto, CloudError, type AssistantContext, type EmbeddedSelection, type LiveWorker } from "@alto-os/sdk";
 import { cloudTransport } from "@alto-os/sdk/statewire";
 import { AppName } from "alto-ui/app-name";
+import { commitFirst, composing } from "alto-ui/keys";
 import { copyText } from "alto-ui/clipboard";
 import { keep, kept } from "alto-ui/kept";
 import { type AnyIcon, Confirm, Icon, IconButton, Item, Line, Menu, Notice, ShimmerText, Sidebar, SidebarGroup, SidebarItem, Skeleton, Toasts, Trace, TraceStep, Waiting, type Toast } from "alto-ui/kit";
@@ -1022,7 +1023,7 @@ function Composer({ chat, empty, running, waiting, model, onModel, onSend, onSto
     setSending(false);
   }
   const onKey = (e: KeyboardEvent) => {
-    if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) void submit(e as unknown as FormEvent);
+    if (e.key === "Enter" && !e.shiftKey && !composing(e) && !commitFirst(e)) void submit(e as unknown as FormEvent);
   };
   const onPaste = (e: ClipboardEvent) => {
     if (!e.clipboardData.files.length) return;

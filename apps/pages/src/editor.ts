@@ -20,6 +20,7 @@ import { $createListItemNode, $createListNode, $isListItemNode, $isListNode, Lis
 import { BOLD_ITALIC_STAR, BOLD_STAR, CHECK_LIST, CODE, HEADING, HIGHLIGHT, INLINE_CODE, ITALIC_STAR, ORDERED_LIST, QUOTE, registerMarkdownShortcuts, STRIKETHROUGH, UNORDERED_LIST, type ElementTransformer } from "@lexical/markdown";
 import { $createHeadingNode, $createQuoteNode, $isHeadingNode, $isQuoteNode, HeadingNode, QuoteNode, registerRichText } from "@lexical/rich-text";
 import { $patchStyleText } from "@lexical/selection";
+import { composing } from "alto-ui/keys";
 import { stretch } from "alto-ui/rebase";
 import {
   $createLineBreakNode,
@@ -1069,13 +1070,15 @@ export class Editor {
   // What the browser tells
 
   #key(e: KeyboardEvent) {
-    if (e.isComposing || this.#editor.isComposing()) return;
+    if (composing(e)) return;
     const take = (act?: () => unknown) => {
       e.preventDefault();
       e.stopImmediatePropagation();
       act?.();
     };
     if (this.#opts.onKey(e)) return take();
+    // A word is still being finished (macOS): its keys are the browser's.
+    if (this.#editor.isComposing()) return;
     if (!this.#editable) return;
     if (this.picks.length) return this.#pickedKey(e) ? take() : undefined;
     const mod = e.metaKey || e.ctrlKey;
