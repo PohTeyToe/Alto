@@ -2161,15 +2161,15 @@ function Sheet({ file, state, canEdit, people, members, onMembers, cursors, onWh
           onGo={goTo}
         />
       )}
+      {/* The app's own mark, in the window's lower left corner: a press shows what the app is, in the panel at the left. */}
+      <Tip label={`About ${name}`} side="right">
+        <button type="button" className="pill app-btn" style={leftWidth} aria-label={`About ${name}`} aria-pressed={left === "about"} onClick={() => showLeft(left === "about" ? undefined : "about")}>
+          <img src="/icon.svg" alt="" />
+        </button>
+      </Tip>
       <Chat assistant={assistant} canEdit={canEdit} blank={blank} />
       <header className="bar">
         <div className="bar-side">
-          {/* The app's own mark, first in the bar: a press shows what the app is, in the panel at the left. */}
-          <Tip label={`About ${name}`}>
-            <button type="button" className="pill app-btn" aria-label={`About ${name}`} aria-pressed={left === "about"} onClick={() => showLeft(left === "about" ? undefined : "about")}>
-              <img src="/icon.svg" alt="" />
-            </button>
-          </Tip>
           {/* The panel of the person's pages, at the left. Its icon says what a press does, and it is tinted while the panel is open, as a button that is on. */}
           <div className="pill">
             <IconButton swap icon={listing ? PanelLeftCloseIcon : PanelLeftOpenIcon} label={listing ? `Hide ${name}` : `Show ${name}`} on={listing} onClick={() => showLeft(listing ? undefined : "pages")} />

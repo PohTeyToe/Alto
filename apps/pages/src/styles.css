@@ -76,11 +76,26 @@
   padding: 0;
 }
 
-/* The app's icon, a button of its own at the bar's start. */
+/* The app's icon, a button of its own in the window's lower left corner, as the assistant's is in the right one
+   (chat.css). It steps aside for the panel at the page's left. */
 .app-btn {
+  position: absolute;
+  bottom: 16px;
+  left: 16px;
+  z-index: 20;
   justify-content: center;
-  width: 32px;
+  width: 36px;
+  height: 36px;
   padding: 0;
+  transition: left 300ms var(--ease);
+}
+@media (min-width: 721px) {
+  .page[data-left] ~ .app-btn {
+    left: calc(var(--left-width) + 24px);
+  }
+  .page[data-sizing] ~ .app-btn {
+    transition: none;
+  }
 }
 .app-btn > img {
   width: 20px;
