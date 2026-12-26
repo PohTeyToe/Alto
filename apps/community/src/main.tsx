@@ -50,8 +50,8 @@ function optimistic(draft: State, command: Statewire.Command<Commands>) {
     }
   }
   if (command.method === "channelNew") {
-    const [id, name, category, forum = false] = command.params;
-    if (!draft.channels.some((c) => c.id === id)) draft.channels.push({ id, name: channelName(name), topic: "", forum, tags: [], category, pos: draft.channels.filter((c) => c.category === category).length, adminsOnly: false, slow: 0, at: Date.now() });
+    const [id, name, category, forum = false, settings] = command.params;
+    if (!draft.channels.some((c) => c.id === id)) draft.channels.push({ id, name: channelName(name), topic: settings?.topic?.trim() ?? "", forum, tags: [], category, pos: draft.channels.filter((c) => c.category === category).length, adminsOnly: !!settings?.adminsOnly, slow: settings?.slow ?? 0, at: Date.now() });
   }
   if (command.method === "channelEdit") {
     const [id, changes] = command.params;
@@ -1031,7 +1031,6 @@ function ChannelDialog({ editing, categories, send, once, problem, onClose, onDo
   const [forum, setForum] = useState(c?.forum ?? false);
   const [tags, setTags] = useState(c?.tags.join(", ") ?? "");
   const dialog = useRef(crypto.randomUUID()).current;
-  const made = useRef<string>(undefined);
   const kept = channelName(name);
   const more = () => ({ topic, adminsOnly, slow: Number(slow), ...(forum ? { tags: tags.split(",") } : {}) });
   async function submit(): Promise<boolean> {
@@ -1041,11 +1040,7 @@ function ChannelDialog({ editing, categories, send, once, problem, onClose, onDo
         if ((c.category ?? "") !== category) await send.channelMove(c.id, category || null, Number.MAX_SAFE_INTEGER);
         return true;
       }
-      const add = (id: string) => send.channelNew(id, name, category || null, forum);
-      // Made already where the second part failed before: no second channel, and it is as it was sent last.
-      made.current = (await (made.current ? add(made.current) : once(dialog, add))).id;
-      if (topic.trim() || adminsOnly || slow !== "0" || tags.trim()) await send.channelEdit(made.current, more());
-      onDone(made.current);
+      onDone((await once(dialog, (id) => send.channelNew(id, name, category || null, forum, more()))).id);
       return true;
     } catch (e) {
       problem(e);

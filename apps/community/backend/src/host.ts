@@ -60,6 +60,7 @@ import type { Files } from "./files";
 import { EVERYONE, EVERYONE_NAME, mentionsIn } from "./mentions";
 
 export type { State };
+type ChannelSettings = { topic?: string; adminsOnly?: boolean; slow?: number; tags?: string[] };
 export type Commands = {
   me(): { id: string };
   view(stream: string, thread?: string): Record<string, never>;
@@ -77,8 +78,8 @@ export type Commands = {
   postNew(id: string, channel: string, title: string, tags: string[], text: string): { id: string };
   threadEdit(id: string, changes: { title?: string; tags?: string[]; locked?: boolean; solved?: boolean }): { id: string };
   communityEdit(changes: { name?: string; about?: string }): Record<string, never>;
-  channelNew(id: string, name: string, category: string | null, forum?: boolean): { id: string };
-  channelEdit(id: string, changes: { name?: string; topic?: string; adminsOnly?: boolean; slow?: number; tags?: string[] }): { id: string };
+  channelNew(id: string, name: string, category: string | null, forum?: boolean, settings?: ChannelSettings): { id: string };
+  channelEdit(id: string, changes: ChannelSettings & { name?: string }): { id: string };
   channelMove(id: string, category: string | null, index: number): { id: string };
   channelDelete(id: string): { deleted: string };
   categoryNew(id: string, name: string): { id: string };
@@ -1036,6 +1037,17 @@ const CommunityHost = resource((file: CommunityFile) => {
     return m && (m.thread ?? m.channel) === stream ? m.n : reject(`${what} names a message of this channel or thread.`, "not-found");
   };
 
+  /** A channel's name and settings once `changes` are made: every part checked before any is taken. */
+  const settingsOf = (c: Channel, changes?: ChannelSettings & { name?: string }) => {
+    if (changes?.tags !== undefined && !c.forum) reject("Only a forum has tags.", "not-forum");
+    return {
+      name: changes?.name !== undefined ? nameFor(changes.name, c.id) : c.name,
+      topic: changes?.topic !== undefined ? text(changes.topic, LIMITS.topic, "A topic") : c.topic,
+      adminsOnly: changes?.adminsOnly !== undefined ? changes.adminsOnly === true : c.adminsOnly,
+      slow: changes?.slow !== undefined ? (SLOW.find((s) => s === changes.slow) ?? reject(`Slow mode waits ${SLOW.map(wait).join(", ")}.`, "bad-slow")) : c.slow,
+      tags: changes?.tags !== undefined ? tagsOf(changes.tags) : [...c.tags],
+    };
+  };
   /** Gives a message other words, for its author. */
   const reword = (ctx: StatewireHost.Ctx, m: Message, raw: string) => {
     const kept = words(raw, !!m.files);
@@ -1290,40 +1302,34 @@ const CommunityHost = resource((file: CommunityFile) => {
       Object.assign(state.community, next);
       return {};
     },
-    channelNew(id: string, name: string, category: string | null, forum = false) {
+    channelNew(id: string, name: string, category: string | null, forum = false, settings?: ChannelSettings) {
       admin(this, "make channels");
       checkId(id, "channel");
+      forum = forum === true;
       const had = state.channels.find((c) => c.id === id);
       if (had) {
         // Sent again after its answer was lost, it is as it was sent last.
-        const next = nameFor(name, id);
         if (category !== null) categoryOf(category);
         if (had.forum !== forum && had.last) reject(`#${had.name} was made, and someone wrote in it: what kind it is stays.`, "not-empty");
-        Object.assign(had, { name: next, forum: forum === true, ...(had.category !== category && { category, pos: siblings(category).length }) });
+        const next = settingsOf({ ...had, forum, ...(!forum && { tags: [] }) }, { name, ...settings });
+        Object.assign(had, { ...next, forum, ...(had.category !== category && { category, pos: siblings(category).length }) });
         file.store.setChannel(had);
         return { id };
       }
       freshStream(id);
       if (state.channels.length >= LIMITS.channels) reject(`A community has at most ${LIMITS.channels} channels.`, "full");
       if (category !== null) categoryOf(category);
-      const c: Channel = { id, name: nameFor(name), topic: "", forum: forum === true, tags: [], category, pos: siblings(category).length, adminsOnly: false, slow: 0, at: Date.now() };
+      const c: Channel = { id, name: "", topic: "", forum, tags: [], category, pos: siblings(category).length, adminsOnly: false, slow: 0, at: Date.now() };
+      Object.assign(c, settingsOf(c, { name, ...settings }));
       file.store.addChannel(c);
       state.channels.push(c);
       return { id };
     },
-    channelEdit(id: string, changes: { name?: string; topic?: string; adminsOnly?: boolean; slow?: number; tags?: string[] }) {
+    channelEdit(id: string, changes: ChannelSettings & { name?: string }) {
       admin(this, "change channels");
       const c = channelOf(id);
-      // Every part checked before any is taken.
-      const next = { ...c };
-      if (changes?.name !== undefined) next.name = nameFor(changes.name, c.id);
-      if (changes?.topic !== undefined) next.topic = text(changes.topic, LIMITS.topic, "A topic");
-      if (changes?.adminsOnly !== undefined) next.adminsOnly = changes.adminsOnly === true;
-      if (changes?.slow !== undefined) next.slow = SLOW.find((s) => s === changes.slow) ?? reject(`Slow mode waits ${SLOW.map(wait).join(", ")}.`, "bad-slow");
-      if (changes?.tags !== undefined && !c.forum) reject("Only a forum has tags.", "not-forum");
-      if (changes?.tags !== undefined) next.tags = tagsOf(changes.tags);
-      file.store.setChannel(next);
-      Object.assign(c, { name: next.name, topic: next.topic, adminsOnly: next.adminsOnly, slow: next.slow, tags: next.tags });
+      Object.assign(c, settingsOf(c, changes));
+      file.store.setChannel(c);
       return { id: c.id };
     },
     channelMove(id: string, category: string | null, index: number) {
