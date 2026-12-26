@@ -15,26 +15,24 @@ import { AccountButton } from "../components/HeaderMenus";
 import { usePages } from "../components/HeaderNav";
 import { Icon } from "../components/Icon";
 import { NavOpen } from "../components/NavSidebar";
-import { PageBar, PagePanels, SwitchRow, TellNewTabPanels, Tile, appPin, appThing, useApps, usePagePanels, type Thing } from "../components/PagePanels";
+import { PageBar, PagePanels, SwitchRow, TellPanePanels, Tile, appPin, appThing, useApps, usePagePanels, type Thing } from "../components/PagePanels";
 import { Wallpaper } from "../components/Wallpaper";
 import { HitIcon, NothingFound, goTo, useFound, type Hit, type Where } from "../components/QuickOpen";
 import { alone, appPane } from "../components/looks";
 import type { AppSummary } from "../lib/apps";
 import { mine } from "../lib/brought";
-import { tabAt } from "../lib/file-addresses";
 import { openHomeFile, type HomeFile } from "../lib/files";
 import { isAppItself } from "../lib/live-files";
 import { forkRefusal } from "../lib/fork";
 import { useOpenedApps } from "../lib/opened-apps";
 import { usePinned } from "../lib/pinned";
-import { markOpenStart } from "../lib/sandbox";
 import { say } from "../lib/say";
 import { useStorePlace } from "../lib/store-role";
 import { NEW_TAB_ID, STORE_PATH, pageTabAt } from "../lib/tab-ids";
 import { closeTab, replaceTab, setTabInfo } from "../lib/tabs";
 import { useFiles } from "../lib/use-files";
 import { useKept } from "../lib/use-kept";
-import { renameScreen } from "../lib/windows";
+import { become } from "./become";
 
 /** The most it suggests: two rows of tiles on a wide screen. */
 const SUGGESTED = 12;
@@ -100,21 +98,18 @@ export function NewTabPane({ active, side }: { active: boolean; side?: boolean }
       return navigate(to.path);
     }
     const id = typeof to.tab === "string" ? to.tab : to.tab.id;
-    markOpenStart();
-    renameScreen(NEW_TAB_ID, id);
-    replaceTab(NEW_TAB_ID, id);
-    if (tabAt(window.location.pathname)?.id === NEW_TAB_ID) navigate(`/apps/${id}`, { replace: true });
+    become(NEW_TAB_ID, id, navigate);
   };
   const pick = (open: () => Promise<Where | undefined>) => void open().then(go, failed);
 
   const navOpen = useContext(NavOpen);
   const pane = useRef<HTMLDivElement>(null);
   const panels = usePagePanels("new-tab", pane);
-  const tell = useContext(TellNewTabPanels);
+  const tell = useContext(TellPanePanels);
   const sheet = panels.phone && !!panels.open;
   useLayoutEffect(() => {
-    if (!side) tell({ taken: panels.taken, sheet });
-  }, [tell, side, panels.taken, sheet]);
+    if (active && !side) tell({ taken: panels.taken, sheet });
+  }, [tell, active, side, panels.taken, sheet]);
 
   // Create's widget: its size, kept on this device, or "off" once the person took it off the page.
   const [create, setCreate] = useKept<WidgetSize | "off">("alto:new-tab-create", "medium");
@@ -160,7 +155,7 @@ export function NewTabPane({ active, side }: { active: boolean; side?: boolean }
     // Home's wallpaper is behind it, the shell's own, as behind Home (Layout.tsx), so it goes on under the header and the
     // panels beside the page. The pane is clear, and reaches up under the header (AppView.tsx .app-host), which what is
     // on the page scrolls under. Beside another tab it is over a wallpaper of its own.
-    <div ref={pane} className={`${appPane} new-tab-pane [&:not(.side)]:bg-transparent ${active ? " active [.app-host.active_&.app-pane]:visible" : ""}${side ? " side" : ""}`} data-app-id={NEW_TAB_ID} inert={!active}>
+    <div ref={pane} className={`${appPane} page-pane [&:not(.side)]:bg-transparent ${active ? " active [.app-host.active_&.app-pane]:visible" : ""}${side ? " side" : ""}`} data-app-id={NEW_TAB_ID} inert={!active}>
       {side && <Wallpaper still={!active} />}
       {/* Beside the open panel the page keeps to the room that is left, as beside the shell's own (Layout.tsx .main). */}
       <div

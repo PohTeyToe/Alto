@@ -5,7 +5,7 @@ import { AltoFace } from "./AltoFace";
 import { AppIcon } from "./AppIcon";
 import { IconButton } from "./Button";
 import { floatBar } from "./looks";
-import { NEW_TAB_ID, isPageId } from "../lib/tab-ids";
+import { isPageId, isPagePane } from "../lib/tab-ids";
 import { glassParts, onThemeChanged } from "../lib/theme";
 import { useKept } from "../lib/use-kept";
 import { TOGGLE_CHAT, askName, pickedApp, recheckAssistant, toggleChat, useAssistant } from "../lib/assistant";
@@ -126,7 +126,7 @@ export function ChatPanel({ sidebar, tab }: { sidebar: ReturnType<typeof useSide
       )}
       {ever && assistant && (
         <LazyPart>
-          <AssistantPanel key={assistant.did} glass={glass && (panel || !tab || isPageId(tab) || tab === NEW_TAB_ID)} assistant={assistant} tab={tab} slot={slot} open={open} byPress={byPress} docked={panel} onClose={close} onDock={popup && !phone ? dock : undefined} />
+          <AssistantPanel key={assistant.did} glass={glass && (panel || !tab || isPageId(tab) || isPagePane(tab))} assistant={assistant} tab={tab} slot={slot} open={open} byPress={byPress} docked={panel} onClose={close} onDock={popup && !phone ? dock : undefined} />
         </LazyPart>
       )}
     </>

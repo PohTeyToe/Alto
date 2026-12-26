@@ -13,7 +13,7 @@ import { getTabInfo, getTabs, openTab, reorderTabs, setTabInfo, setTabPath, useI
 import { closeSide, isWide, openFromApp, pruneSide, setMain, sideId, useWindows } from "./lib/windows";
 import { appManifest } from "./lib/hosted";
 import { usePages } from "./components/HeaderNav";
-import { HomeBar, HomePanelsProvider, TellNewTabPanels, usePagePanels, type NewTabPanels } from "./components/PagePanels";
+import { HomeBar, HomePanelsProvider, TellPanePanels, usePagePanels, type PanePanels } from "./components/PagePanels";
 import { loadMenus } from "./components/Menu";
 import { AltoFace } from "./components/AltoFace";
 import { TabMenu, showAgent } from "./components/TabMenu";
@@ -44,7 +44,7 @@ import { saveTab } from "./lib/drafts";
 import { SaveDraft } from "./components/SaveDraft";
 import { Said } from "./components/Said";
 import { useShortcut } from "./lib/use-shortcut";
-import { HOME_TAB_ID, NEW_TAB_ID, PAGE_TABS, STORE_ID, STORE_PATH, isBuiltinId, pageTabAt } from "./lib/tab-ids";
+import { HOME_TAB_ID, NEW_TAB_ID, PAGE_TABS, STORE_ID, STORE_PATH, isBuiltinId, isPagePane, pageTabAt } from "./lib/tab-ids";
 import { useBrought } from "./lib/brought";
 import { useStorePlace } from "./lib/store-role";
 import { AppHost, activeAppId, markOpened } from "./pages/AppView";
@@ -352,9 +352,9 @@ export function Layout() {
   const homePanels = usePagePanels("home", main, onHome && !allTabs);
   /** A sheet of Home's is up, on a phone: it has the foot of the page, so its corners are out of sight. */
   const homeSheet = homePanels.phone && !!homePanels.open;
-  // The new tab's page has the assistant in its corner too, but not with an app beside it, which has that corner. Its panels are its own.
-  const onNewTab = active === NEW_TAB_ID && !side;
-  const [newTabPanels, setNewTabPanels] = useState<NewTabPanels>({ taken: 0, sheet: false });
+  // A new tab's page and an app's start page have the assistant in their corner too, but not with an app beside them, which has that corner. Their panels are their own.
+  const [panePanels, setPanePanels] = useState<PanePanels>({ taken: 0, sheet: false });
+  const onPane = !!active && isPagePane(active) && !side && !panePanels.frame;
   /** There is one new tab at a time. While it is open the button is off, and the keys go to it. */
   const newTab = () => {
     if (allTabs && tabs.includes(NEW_TAB_ID)) return zoom.current?.leave(NEW_TAB_ID);
@@ -373,10 +373,10 @@ export function Layout() {
   return (
     <AddMenu value={add}>
     <NavOpen value={nav.open || nav.peek || nav.sheet}>
-    <div data-deploy-check="shell" style={{ "--header-h": headerH, "--beside": `${onNewTab ? newTabPanels.taken : homePanels.taken}px` } as CSSProperties} className={`shell fixed top-[var(--vv-top,0px)] left-0 right-0 h-[var(--vv-height,100dvh)] flex flex-col overflow-hidden bg-background [--bar-surface:var(--kit-surface)] [--bar-shadow:var(--kit-shadow-pill)] [--bar-icon:var(--kit-icon)] [--bar-hover:var(--kit-hover)] [--bar-press:var(--kit-press)] [&:has(.panel-edge[data-sizing])_iframe]:pointer-events-none ${inApp ? " in-app" : ""}`}>
+    <div data-deploy-check="shell" style={{ "--header-h": headerH, "--beside": `${onPane ? panePanels.taken : homePanels.taken}px` } as CSSProperties} className={`shell fixed top-[var(--vv-top,0px)] left-0 right-0 h-[var(--vv-height,100dvh)] flex flex-col overflow-hidden bg-background [--bar-surface:var(--kit-surface)] [--bar-shadow:var(--kit-shadow-pill)] [--bar-icon:var(--kit-icon)] [--bar-hover:var(--kit-hover)] [--bar-press:var(--kit-press)] [&:has(.panel-edge[data-sizing])_iframe]:pointer-events-none ${inApp ? " in-app" : ""}`}>
         {/* The header is the window's top, from edge to edge, and under it are the page and the panels that open beside it, as an app's are under its bar (apps/pages): at the start the sidebar that goes places (NavSidebar.tsx), at the end the assistant (Sidebar.tsx). */}
-        {/* Behind Home and a new tab's page, the whole window: the panels beside the page are over it too. */}
-        {(onHome || active === NEW_TAB_ID) && <Wallpaper />}
+        {/* Behind Home, a new tab's page and an app's start page, the whole window: the panels beside the page are over it too. */}
+        {(onHome || (active && isPagePane(active))) && <Wallpaper />}
         {allTabs && <AllTabs ref={zoom} tabs={allOpen} front={active ?? pageTab ?? (onHome ? HOME_TAB_ID : undefined)} beside={beside} onStay={() => (staying.current = true)} onNew={newTab} onClose={() => setAllTabs(false)} />}
         {/* The header, as a site's: a pane of glass over a line, solid if Customize says so, so the page that scrolls
            under it (and Home's wallpaper) shows through, blurred, with no bars of its own for what is in it
@@ -406,7 +406,7 @@ export function Layout() {
                 <PinnedAgents />
                 {/* Alto Desktop's own page has the corner taken: there the assistant's button is in the row. So it is over an open app where the person may have no keys for it: on a phone, and on a touch screen. */}
                 {thisMac && <AssistantButton open={sidebar.open} always />}
-                {inApp && !onNewTab && (
+                {inApp && !onPane && (
                   <div className={sidebar.phone ? "contents" : "hidden no-hover:contents"}>
                     <AssistantButton open={sidebar.open} />
                   </div>
@@ -446,15 +446,15 @@ export function Layout() {
               </HomePanelsProvider>
             </Suspense>
           </ErrorBoundary>
-          <TellNewTabPanels value={setNewTabPanels}>
+          <TellPanePanels value={setPanePanels}>
             <AppHost side={side} />
-          </TellNewTabPanels>
+          </TellPanePanels>
         </main>
         {onHome && <HomeBar panels={homePanels} right={beside.marginRight} bar={!allTabs} />}
         <NavPanel nav={nav} onHome={onHome} onNew={newTab} onPage={goPage} />
         <ChatPanel sidebar={sidebar} tab={active ?? draftAt(location.pathname) ?? pageTab ?? (onHome ? HOME_TAB_ID : undefined)} />
-      {/* The assistant in the bottom right corner of the shell's own pages, the new tab's among them, Alto's face or the app's icon, which opens the app in its small panel over it (Sidebar.tsx). Not over an open app, nor while the panel is docked. */}
-      {(!inApp || onNewTab) && !thisMac && !sidebar.panel && !allTabs && !homeSheet && !(onNewTab && newTabPanels.sheet) && (
+      {/* The assistant in the bottom right corner of the shell's own pages, a new tab's and a start page among them, Alto's face or the app's icon, which opens the app in its small panel over it (Sidebar.tsx). Not over an open app, nor while the panel is docked. */}
+      {(!inApp || onPane) && !thisMac && !sidebar.panel && !allTabs && !homeSheet && !(onPane && panePanels.sheet) && (
         <button
           type="button"
           className="chat-face fixed right-[calc(16px_+_var(--beside))] motion-safe:[transition:right_300ms_var(--kit-ease)] [.shell:has(.panel-edge[data-sizing=drag])_&]:[transition:none] bottom-[calc(14px_+_var(--safe-bottom))] z-30 size-10 [--icon:40px] [&_.icon-tile]:rounded-full p-0 border-0 rounded-full bg-transparent [box-shadow:var(--kit-shadow-pill)] outline-none"
@@ -465,8 +465,8 @@ export function Layout() {
           {picked ? <AppIcon name={picked.name} icon={picked.icon} appKey={picked.key} /> : <AltoFace size={40} />}
         </button>
       )}
-      {/* The person, or a guest's Sign in, in the other corner of the same pages, and of an app's start page. A new tab's page has it itself. */}
-      {!NATIVE_BAR && !thisMac && active !== NEW_TAB_ID && (!inApp || isBuiltinId(active!)) && (
+      {/* The person, or a guest's Sign in, in the other corner of the same pages. A new tab's page and a start page have it themselves. */}
+      {!NATIVE_BAR && !thisMac && !inApp && (
         <div className="fixed left-[max(16px,var(--safe-left))] bottom-[calc(14px_+_var(--safe-bottom))] z-30">
           <AccountButton away={nav.open || nav.peek || nav.sheet || allTabs || homeSheet} onHome={onHome} />
         </div>

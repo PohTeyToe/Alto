@@ -29,7 +29,7 @@ import { launch, sandboxOrigin } from "../lib/sandbox";
 import { frameAllowFor, grantsOf } from "../lib/permissions";
 import { classesOf } from "../lib/picker";
 import { mayListFiles } from "../lib/public-apps";
-import { appManifest, builtListing } from "../lib/hosted";
+import { appManifest, builtListing, servesMcp } from "../lib/hosted";
 import { runsOn } from "../lib/origins";
 import { holdsBack as deviceHold, onOldKey, type Hold } from "../lib/device-moves";
 import { appsElsewhere, holdsBack, moveStatus, type DidMove } from "../lib/did-moves";
@@ -53,11 +53,17 @@ import {
 } from "../lib/updates";
 import { appInfo, appInfoMore, newApp, newAppCard, newAppCards, newAppClose, newAppScroll, previewPanel } from "./looks";
 
+/** The page of what is known of an app: each part under its heading. */
+const aboutPage = "about grid grid-cols-[minmax(0,1fr)] gap-7 pt-1 px-1 pb-2 [&_p]:m-0 [&>section]:grid [&>section]:grid-cols-[minmax(0,1fr)] [&&.about]:[&_h4]:flex [&_h4]:items-center [&&.about]:[&_h4]:m-0 [&_h4]:pb-2.5 [&_h4]:[box-shadow:inset_0_-1px_var(--start-tile-2)] [&_h4]:text-[length:15px] [&_h4]:font-medium [&_h4]:leading-[20px] [&.about]:[&_h4>span]:ml-2 [&_h4>span]:text-ink-subtle [&_h4>span]:font-normal [&.about]:[&_h4>:is(small,_.about-pick)]:ml-auto [&_h4>:is(small,_.about-pick)]:text-[length:13px] [&_h4>:is(small,_.about-pick)]:font-normal [&_h4>button:not(.about-pick)]:grid [&_h4>button:not(.about-pick)]:place-items-center [&_h4>button:not(.about-pick)]:w-7 [&_h4>button:not(.about-pick)]:h-7 [&.about]:[&_h4>button:not(.about-pick)]:-my-1 [&.about]:[&_h4>button:not(.about-pick)]:-mr-1 [&.about]:[&_h4>button:not(.about-pick)]:ml-auto [&_h4>button:not(.about-pick)]:rounded-[50%] [&_h4>button:not(.about-pick)]:text-muted-foreground [&_h4>button:not(.about-pick)]:[transition:background-color_80ms_ease-out] [&_h4>button:not(.about-pick):is(:hover,_:focus-visible)]:bg-(color:--start-tile) motion-safe:[&_h4>button:not(.about-pick)[aria-busy='true']_svg]:[animation:update-check_900ms_linear_infinite] [&&.about.about]:[&_ul]:m-0 [&&.about]:[&_ul]:p-0 [&_ul]:list-none [&&.about]:[&_code]:[font:12.5px/18px_var(--font-mono)]";
+
+/** A panel's page, in the panel's own colors. */
+const panelPage = `${appInfo} ${newAppScroll} [--start-tile:var(--kit-hover)] [--start-tile-2:var(--kit-press)] [--start-tile-3:var(--kit-press)] [--start-card:var(--kit-hover)] [--start-card-edge:transparent] text-ui leading-ui`;
+
 const aboutTag = "about-tag py-0 px-1.5 rounded-[999px] bg-(color:--start-tile) text-muted-foreground text-[length:12px] leading-[18px]";
 
-const aboutLists = "about-lists [&>section]:grid grid gap-7";
+const aboutLists = "about-lists grid grid-cols-[minmax(0,1fr)] gap-7 [&>section]:grid [&>section]:grid-cols-[minmax(0,1fr)]";
 
-const aboutList = "about-list [&>li]:grid [&>li]:gap-0.5 [&>li]:py-2.5 [&>li]:px-0 [&>li]:text-[length:inherit] [&>li+li]:m-0 [&>li+li]:[box-shadow:inset_0_1px_var(--start-tile)] [&>li>span:first-child]:flex [&>li>span:first-child]:flex-wrap [&>li>span:first-child]:items-center [&>li>span:first-child]:gap-2";
+const aboutList = "about-list [&>li]:grid [&>li]:grid-cols-[minmax(0,1fr)] [&>li]:gap-0.5 [&>li]:py-2.5 [&>li]:px-0 [&>li]:text-[length:inherit] [&>li+li]:m-0 [&>li+li]:[box-shadow:inset_0_1px_var(--start-tile)] [&>li>span:first-child]:flex [&>li>span:first-child]:flex-wrap [&>li>span:first-child]:items-center [&>li>span:first-child]:gap-2";
 
 const aboutFacts = "about-facts grid grid-cols-[148px_minmax(0,1fr)] items-center gap-[4px_16px] m-0 pt-2.5 [&_dt]:text-muted-foreground [&_dd]:flex [&_dd]:items-center [&_dd]:gap-1 [&_dd]:min-w-0 [&_dd]:min-h-7 [&_dd]:m-0 [&_dd]:select-text @max-[560px]:grid-cols-[minmax(0,1fr)] @max-[560px]:gap-0 @max-[560px]:[&_dd]:mb-1.5";
 
@@ -149,7 +155,7 @@ export function AppInfo({ app, onClose, onOpen, onFork, onPublish, files }: { ap
         {/* * The app's page: what it is; a card lit by the app's own icon behind it, with everything that can be done
            with the * app on it, a row each; then each part under its own heading, the files first, and what is known
            of it a fact a * line, the name of each at the left. */}
-        <div className="about grid gap-7 pt-1 px-1 pb-2 [&_p]:m-0 [&>section]:grid [&&.about]:[&_h4]:flex [&_h4]:items-center [&&.about]:[&_h4]:m-0 [&_h4]:pb-2.5 [&_h4]:[box-shadow:inset_0_-1px_var(--start-tile-2)] [&_h4]:text-[length:15px] [&_h4]:font-medium [&_h4]:leading-[20px] [&.about]:[&_h4>span]:ml-2 [&_h4>span]:text-ink-subtle [&_h4>span]:font-normal [&.about]:[&_h4>:is(small,_.about-pick)]:ml-auto [&_h4>:is(small,_.about-pick)]:text-[length:13px] [&_h4>:is(small,_.about-pick)]:font-normal [&_h4>button:not(.about-pick)]:grid [&_h4>button:not(.about-pick)]:place-items-center [&_h4>button:not(.about-pick)]:w-7 [&_h4>button:not(.about-pick)]:h-7 [&.about]:[&_h4>button:not(.about-pick)]:-my-1 [&.about]:[&_h4>button:not(.about-pick)]:-mr-1 [&.about]:[&_h4>button:not(.about-pick)]:ml-auto [&_h4>button:not(.about-pick)]:rounded-[50%] [&_h4>button:not(.about-pick)]:text-muted-foreground [&_h4>button:not(.about-pick)]:[transition:background-color_80ms_ease-out] [&_h4>button:not(.about-pick):is(:hover,_:focus-visible)]:bg-(color:--start-tile) motion-safe:[&_h4>button:not(.about-pick)[aria-busy='true']_svg]:[animation:update-check_900ms_linear_infinite] [&&.about.about]:[&_ul]:m-0 [&&.about]:[&_ul]:p-0 [&_ul]:list-none [&&.about]:[&_code]:[font:12.5px/18px_var(--font-mono)]">
+        <div className={aboutPage}>
           <div className="about-start grid gap-3.5">
             {/* Its own words, where it has any beyond its name. */}
             {app.description && app.description !== app.name && <p className="about-says text-pretty">{app.description}</p>}
@@ -180,6 +186,64 @@ export function AppInfo({ app, onClose, onOpen, onFork, onPublish, files }: { ap
         </div>
       </div>
     </Dialog>
+  );
+}
+
+/**
+ * App info in a panel beside the app's start page (start/StartPane.tsx): what the app is and what it may do. What the
+ * page has itself, the files, New, Download and Fork, isn't here, nor Updates and Tools, which have panels of their own
+ * (below); nor its sandbox and code, which a panel is too narrow for.
+ */
+export function AppInfoPanel({ app, tree, onOpen }: { app: InstalledApp } & Pick<AppFilesProps, "tree" | "onOpen">) {
+  const publisher = publisherLabel(app);
+  const heritage = heritageLine(app.heritage ?? app.manifest?.heritage);
+  const description = appManifest(app).description;
+  const own = (tree instanceof Error ? [] : (tree?.files ?? [])).filter((f) => f.app.id === app.id);
+  return (
+    <div className={panelPage}>
+      <header className="[--icon:44px] flex items-center gap-3 pt-1 pb-4">
+        <AppIcon name={app.name} icon={app.icon} appKey={app.key} />
+        <div className="flex-1 min-w-0 [&>p]:m-0 [&>p]:text-kit-ink-2 [&>p]:wrap-anywhere">
+          <h3 className="m-0 text-body leading-body font-medium">{app.name}</h3>
+          <p>{publisher.text}</p>
+          {heritage && <p data-heritage>{heritage}</p>}
+        </div>
+      </header>
+      {app.problem && (
+        <p className={aboutProblem} role="alert">
+          {app.problem}
+        </p>
+      )}
+      <div className={aboutPage}>
+        {description && description !== app.name && <p className="text-pretty">{description}</p>}
+        <Held app={app} files={own} tree={tree} onOpen={onOpen} keeps={false} />
+        <About app={app} />
+        <Permissions did={app.bundleId} name={app.name} declared={app.permissions} network={app.network} />
+      </div>
+    </div>
+  );
+}
+
+/** Updates in a panel of its own. */
+export function AppUpdatesPanel({ app }: { app: InstalledApp }) {
+  return (
+    <div className={panelPage}>
+      <div className={aboutPage}>
+        <Updates app={app} alone />
+      </div>
+    </div>
+  );
+}
+
+/** Tools in a panel of its own, for an app that serves agents (servesMcp in lib/hosted.ts). */
+export function AppToolsPanel({ app, tree }: { app: InstalledApp } & Pick<AppFilesProps, "tree">) {
+  const own = (tree instanceof Error ? [] : (tree?.files ?? [])).filter((f) => f.app.id === app.id);
+  return (
+    <div className={panelPage}>
+      <div className={aboutPage}>
+        <Tools app={app} full={app} files={own} alone />
+      </div>
+    </div>
   );
 }
 
@@ -644,8 +708,8 @@ const MODES: { value: UpdateMode; label: string }[] = [
   { value: "off", label: "Off" },
 ];
 
-/** Where the app's builds come from, for an app that names an update manifest: how they are installed, the channel, and how the last check went. */
-function Updates({ app }: { app: AppSummary }) {
+/** Where the app's builds come from, for an app that names an update manifest: how they are installed, the channel, and how the last check went. `alone`: in a panel that has its name, where the check is a button with its words. */
+function Updates({ app, alone }: { app: AppSummary; alone?: boolean }) {
   const [busy, setBusy] = useState(false);
   const u = app.updates;
   const status = updateStatus(app);
@@ -655,26 +719,28 @@ function Updates({ app }: { app: AppSummary }) {
   };
   return (
     <section>
-      <h4>
-        Updates
-        {/* The button isn't disabled as it checks: that would take the focus and the pointer from it, and the preview with them. */}
-        <HoverPreview
-          label="Check for updates"
-          pressShows
-          className={`${previewPanel} [&_p]:mt-0.5 [&_p]:mx-0 [&_p]:mb-0 [&_p]:text-muted-foreground`}
-          content={
-            <div role="status">
-              <strong>{busy ? "Checking" : "Check for updates"}</strong>
-              {u?.lastCheck && <p>Last checked {when(u.lastCheck)}</p>}
-              {!busy && <p>{u?.lastError ? "Check failed." : status ?? (u?.lastCheck ? "Up to date." : "Not checked yet.")}</p>}
-            </div>
-          }
-        >
-          <button type="button" aria-label="Check for updates" aria-busy={busy} aria-disabled={busy} onClick={() => busy || run(() => checkForUpdate(app.id, { manual: true }))}>
-            <Icon name="refresh" />
-          </button>
-        </HoverPreview>
-      </h4>
+      {!alone && (
+        <h4>
+          Updates
+          {/* The button isn't disabled as it checks: that would take the focus and the pointer from it, and the preview with them. */}
+          <HoverPreview
+            label="Check for updates"
+            pressShows
+            className={`${previewPanel} [&_p]:mt-0.5 [&_p]:mx-0 [&_p]:mb-0 [&_p]:text-muted-foreground`}
+            content={
+              <div role="status">
+                <strong>{busy ? "Checking" : "Check for updates"}</strong>
+                {u?.lastCheck && <p>Last checked {when(u.lastCheck)}</p>}
+                {!busy && <p>{u?.lastError ? "Check failed." : status ?? (u?.lastCheck ? "Up to date." : "Not checked yet.")}</p>}
+              </div>
+            }
+          >
+            <button type="button" aria-label="Check for updates" aria-busy={busy} aria-disabled={busy} onClick={() => busy || run(() => checkForUpdate(app.id, { manual: true }))}>
+              <Icon name="refresh" />
+            </button>
+          </HoverPreview>
+        </h4>
+      )}
       <dl className={aboutFacts}>
         <Fact label="Install updates">
           <Pick label="Install updates" value={updateMode(app)} choices={MODES} onPick={(mode) => void setUpdateMode(app.id, mode)} />
@@ -705,6 +771,17 @@ function Updates({ app }: { app: AppSummary }) {
               Update to {releaseLabel(u.available)}
             </button>
           )}
+        </div>
+      )}
+      {alone && (
+        <div className={aboutRow}>
+          <span role="status">
+            {busy ? "Checking" : u?.lastError ? "Check failed" : u?.lastCheck ? (status ? "Checked" : "Up to date") : "Not checked yet"}
+            {!busy && u?.lastCheck && <small>Last checked {when(u.lastCheck)}</small>}
+          </span>
+          <button type="button" className={ghostButton} aria-busy={busy} aria-disabled={busy} onClick={() => busy || run(() => checkForUpdate(app.id, { manual: true }))}>
+            Check now
+          </button>
         </div>
       )}
     </section>
@@ -788,9 +865,6 @@ function SchemaFold({ label, schema, none }: { label: string; schema: unknown; n
 
 type Listing = McpListing | { error: string };
 
-/** Whether the app's build declares alto.mcp: each of its files serves agents tools and events at /mcp. */
-const servesMcp = (app: InstalledApp): boolean => appManifest(app).mcp === true;
-
 /** The app as it is installed here, with its build, and whether it serves agents: alto.mcp is in the build's manifest, which App info's summary doesn't carry. */
 function useInstalled(app: AppSummary): { full: InstalledApp; serves: boolean } | undefined {
   const [found, setFound] = useState<{ full: InstalledApp; serves: boolean }>();
@@ -824,9 +898,10 @@ function useSeen(ref: React.RefObject<Element | null>): boolean {
  * What the app offers agents (alto.mcp): each file's MCP server's tools, with their input schemas, and the events it
  * emits, with their payloads, once this part of the page comes into sight. A file of the app on a host answers
  * (tools/list, events/list): the server itself is the truth. Only with no such file, or when it can't answer, is the
- * build's own listing shown (alto.mcpListing), which starts nothing. Read-only: nothing is called.
+ * build's own listing shown (alto.mcpListing), which starts nothing. Read-only: nothing is called. `alone`: in a panel
+ * that has its name.
  */
-function Tools({ app, full, files }: { app: AppSummary; full: InstalledApp; files: HomeFile[] }) {
+function Tools({ app, full, files, alone }: { app: AppSummary; full: InstalledApp; files: HomeFile[]; alone?: boolean }) {
   const part = useRef<HTMLDivElement>(null);
   const seen = useSeen(part);
   const live = files.filter((f) => f.liveWorker && !f.workspace);
@@ -882,7 +957,7 @@ function Tools({ app, full, files }: { app: AppSummary; full: InstalledApp; file
       )}
       {!file && built === null ? (
         <section>
-          <h4>Tools</h4>
+          {!alone && <h4>Tools</h4>}
           <p className={aboutRow}>Each of {app.name}'s files serves tools and events to agents. Make a file to see them.</p>
         </section>
       ) : (
@@ -898,20 +973,20 @@ function Tools({ app, full, files }: { app: AppSummary; full: InstalledApp; file
             </div>
           }
         >
-          {lists && <ListingView listing={lists} from={from} />}
+          {lists && <ListingView listing={lists} from={from} alone={alone} />}
         </SkeletonReveal>
       )}
     </div>
   );
 }
 
-/** A server's tools and events, each with its words and its schemas folded. `from`: what stands at the end of the tools' heading. */
-function ListingView({ listing, from }: { listing: McpListing; from: ReactNode }) {
+/** A server's tools and events, each with its words and its schemas folded. `from`: what stands at the end of the tools' heading. `alone`: under a panel's name, Tools, which the heading doesn't say again. */
+function ListingView({ listing, from, alone }: { listing: McpListing; from: ReactNode; alone?: boolean }) {
   return (
     <div className={aboutLists}>
       <section>
         <h4>
-          Tools <span>{listing.tools.length}</span>
+          {alone ? `${listing.tools.length} ${listing.tools.length === 1 ? "tool" : "tools"}` : <>Tools <span>{listing.tools.length}</span></>}
           {from}
         </h4>
         {listing.tools.length > 0 && (
@@ -932,7 +1007,7 @@ function ListingView({ listing, from }: { listing: McpListing; from: ReactNode }
       </section>
       <section>
         <h4>
-          Events <span>{listing.events.length}</span>
+          {alone ? `${listing.events.length} ${listing.events.length === 1 ? "event" : "events"}` : <>Events <span>{listing.events.length}</span></>}
         </h4>
         {listing.events.length > 0 && (
           <ul className={aboutList} aria-label="Events">

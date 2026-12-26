@@ -71,7 +71,7 @@ import { fileShellTiming } from "../lib/error-filing";
 import { releaseLabel } from "../lib/swbn/release";
 import { Tips, type TipShows } from "../components/Tips";
 import { fileName } from "../lib/shown-name";
-import { homeGrid, homeLook } from "../components/looks";
+import { homeGrid, homeLook, marqueeBand } from "../components/looks";
 
 
 
@@ -863,7 +863,7 @@ export function Dashboard() {
         </div>
       )}
 
-      {marquee.rect && <div className="marquee fixed z-5 rounded-[6px] bg-[color-mix(in_srgb,var(--kit-blue)_12%,transparent)] [box-shadow:inset_0_0_0_1px_color-mix(in_srgb,var(--kit-blue)_55%,transparent)] pointer-events-none" style={marquee.rect} aria-hidden />}
+      {marquee.rect && <div className={marqueeBand} style={marquee.rect} aria-hidden />}
       {/* Once the band or the drag lets go, so it isn't in their way: how many are picked, what is done with them, and
           what lets them go, as aiellie.apps' Apps has it (apps/apps/src/chosen.tsx): Home in words, the
           rest as icons. */}

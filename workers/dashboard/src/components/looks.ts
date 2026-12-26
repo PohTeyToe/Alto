@@ -47,6 +47,12 @@ export const headerBar = `${bar} [&&>:is(button,a)]:h-8 [&&>:is(button,a):first-
 /** What one of those bars holds, flat in a panel (the sidebar's foot, its sheet's head): no surface or edge, its icons as quiet as the panel's rows until the pointer is on one. */
 export const flatBar = "float-bar flex-none flex items-center gap-0.5 [--bar-icon:var(--kit-ink-2)] [&_button:hover]:[--bar-icon:var(--kit-ink)]";
 
+/** A bar's button with the focus has the hover's ground, and no ring, as the kit's have. */
+export const barFocus = "[&&]:focus-visible:outline-none [&:focus-visible:not([aria-pressed='true'])]:bg-kit-hover";
+
+/** The band a drag over the ground draws (alto-ui/marquee): on Home and an app's start page. */
+export const marqueeBand = "marquee fixed z-5 rounded-[6px] bg-[color-mix(in_srgb,var(--kit-blue)_12%,transparent)] [box-shadow:inset_0_0_0_1px_color-mix(in_srgb,var(--kit-blue)_55%,transparent)] pointer-events-none";
+
 /** Alone on the page, where there is nothing to list yet, as the kit has it (packages/ui/src/kit/kit.css .alone): a quiet line in the middle, and under it the one button that makes the first. */
 export const alone = "alone grid place-content-center justify-items-center gap-3 min-h-60 p-6 text-kit-ink-2 text-center [&>p]:m-0";
 

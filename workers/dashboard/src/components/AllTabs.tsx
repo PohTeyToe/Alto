@@ -6,7 +6,7 @@
 import { useEffect, useImperativeHandle, useLayoutEffect, useRef, useState, type MouseEvent, type PointerEvent as ReactPointerEvent, type Ref } from "react";
 import { flushSync } from "react-dom";
 import { useNavigate } from "react-router";
-import { HOME_TAB_ID, isPageId, NEW_TAB_ID } from "../lib/tab-ids";
+import { HOME_TAB_ID, isPageId, isPagePane } from "../lib/tab-ids";
 import { reorderTabs, useTabInfo } from "../lib/tabs";
 import { Icon } from "./Icon";
 import { TabPage, lay, moved, panesOf, release, sizePages, type Move } from "./LiveTab";
@@ -109,8 +109,8 @@ export function AllTabs({ ref, tabs, front, beside, onStay, onNew, onClose }: {
     for (const l of live.current) {
       const card = cards.current.get(l.id)!;
       const { base, el } = l;
-      // What of it the card shows. A page scrolls under the header, and a new tab's reaches up under it: from the header's end.
-      const from = isPageId(l.id) ? view : { left: base.left, top: l.id === NEW_TAB_ID ? view.top : base.top, width: base.width };
+      // What of it the card shows. A page scrolls under the header, and a pane that is one reaches up under it: from the header's end.
+      const from = isPageId(l.id) ? view : { left: base.left, top: el.matches(".page-pane") ? view.top : base.top, width: base.width };
       l.at = lay(el, base, from, card, RADIUS);
     }
   };
@@ -431,8 +431,8 @@ function Card({ id, front, onPick, onPress, onMenu, onClose }: { id: string; fro
         className="relative overflow-hidden flex items-center justify-center w-full rounded-[12px] bg-background text-(color:--kit-ink-3) shadow-kit-pill [--icon:44px] [&_.icon-tile]:rounded-[10px] group-has-[>a:is(:hover,:focus-visible)]:[box-shadow:0_0_0_1px_color-mix(in_srgb,var(--fg)_28%,transparent),var(--kit-shadow-pill)] group-data-lifted:[box-shadow:0_0_0_1px_color-mix(in_srgb,var(--fg)_28%,transparent),var(--kit-shadow-pill)] motion-safe:[transition:box-shadow_150ms_var(--kit-ease)]"
         style={{ aspectRatio: "var(--page-shape)" }}
       >
-        {/* Home in front, and a new tab's page always, is laid over its card without its wallpaper, which stays behind it (Layout.tsx). */}
-        {id === NEW_TAB_ID || (front && id === HOME_TAB_ID) ? <Wallpaper /> : front ? null : isPageId(id) ? <TabPage id={id} icon={icon} /> : icon}
+        {/* Home in front, and a new tab's page or a start page always, is laid over its card without its wallpaper, which stays behind it (Layout.tsx). */}
+        {isPagePane(id) || (front && id === HOME_TAB_ID) ? <Wallpaper /> : front ? null : isPageId(id) ? <TabPage id={id} icon={icon} /> : icon}
       </div>
       <div className="flex items-center gap-1.5 h-8 pl-1 pr-7 text-ui leading-ui [--icon:14px] [&_.icon-tile]:rounded-xs [&>svg]:flex-none" aria-hidden>
         <TabIcon info={info} name={name} id={id} size={14} />

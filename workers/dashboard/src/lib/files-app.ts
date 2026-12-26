@@ -211,6 +211,13 @@ export async function appOnHome(key: string, on: boolean): Promise<void> {
   await setHomeHidden(on ? [app.id, ...(slot ? [slot] : [])] : [slot ?? app.id], !on);
 }
 
+/** Whether an app's icon is on Home. */
+export async function isOnHome(key: string): Promise<boolean> {
+  const [apps, { hidden }] = await Promise.all([listApps(), getHomeLayout()]);
+  const id = key.slice(APP.length);
+  return ![id, slotKeys(apps).get(id)].some((k) => k && hidden?.includes(k));
+}
+
 /** What Browse's Favorite opens, on and off, before the thing's id there. `favorites` in alto.files.all() says this shell has it. */
 export const FAVORITE = "favorite:";
 export const UNFAVORITE = "unfavorite:";

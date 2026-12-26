@@ -66,6 +66,7 @@ import { appUrl, cleanAppPath, moveFor, pageAt, pageStep } from "../lib/app-url"
 import { ErrorBoundary, errorText } from "../components/ErrorBoundary";
 import { StartPane } from "../start/StartPane";
 import { NewTabPane } from "../start/NewTabPane";
+import { stepTo } from "../start/become";
 import { ConfirmDialog } from "../components/HomeSheets";
 import { ForkButton } from "../components/ForkButton";
 import { Button, ghostButton } from "../components/Button";
@@ -139,13 +140,17 @@ export function AppRoute({ tab }: { tab?: string } = {}) {
 }
 
 function TabRoute({ id }: { id?: string }) {
+  const { state } = useLocation();
   // Before the route paints: its tab shows in the same frame as its pane.
   useLayoutEffect(() => {
     if (!id) return;
+    stepTo(id, state);
     openTab(id);
     // Its pane, if it opened behind what showed (src/lib/opening.ts), is the tab's now.
     opened(id);
     markOpened(id);
+    // The state of the step that came to it; what it says later is the app's pages (showInUrl).
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [id]);
   return null;
 }
@@ -311,11 +316,11 @@ export function AppHost({ side }: { side?: string }) {
   return (
     // Open apps. Always mounted, so app frames survive navigation; hidden unless the route is an app tab. Inactive
     // frames keep their size, so their scroll positions survive too. They fill what is under the header, edge to edge:
-    // the header's line is all there is between (Layout.tsx). A new tab's page reaches up under the header, but not beside
-    // a side window, whose bar is at the host's top; it is over the shell's wallpaper, so this is clear under it.
-    <div className={`app-host absolute top-[var(--header-h)] [&:has(.new-tab-pane.active):not(:has(.side-bar))]:top-0 right-[var(--safe-right)] bottom-0 left-[var(--safe-left)] bg-background invisible pointer-events-none ${active ? " active [&:is(.home-tab,_.app-tab)]:bg-selected [&.active]:visible [&.active]:pointer-events-auto" : ""} [&:has(.new-tab-pane.active:not(.side))]:bg-transparent group-data-all-tabs/main:bg-transparent [&:is(:not(:has(.new-tab-pane.active)),:has(.side-bar))_.new-tab-pane]:[--header-h:0px]`} aria-hidden={active ? undefined : true}>
+    // the header's line is all there is between (Layout.tsx). A new tab's page and an app's start page (.page-pane) reach up under the header, but not beside
+    // a side window, whose bar is at the host's top; they are over the shell's wallpaper, so this is clear under them.
+    <div className={`app-host absolute top-[var(--header-h)] [&:has(.page-pane.active):not(:has(.side-bar))]:top-0 right-[var(--safe-right)] bottom-0 left-[var(--safe-left)] bg-background invisible pointer-events-none ${active ? " active [&:is(.home-tab,_.app-tab)]:bg-selected [&.active]:visible [&.active]:pointer-events-auto" : ""} [&:has(.page-pane.active:not(.side))]:bg-transparent group-data-all-tabs/main:bg-transparent [&:is(:not(:has(.page-pane.active)),:has(.side-bar))_.page-pane]:[--header-h:0px]`} aria-hidden={active ? undefined : true}>
       {/* Clear of the sides already, so what is in it counts them as nothing. */}
-      <div className="app-host-inner [--safe-left:0px] [--safe-right:0px] absolute inset-0 overflow-hidden bg-background [&:has(.new-tab-pane.active:not(.side))]:bg-transparent group-data-all-tabs/main:bg-transparent">
+      <div className="app-host-inner [--safe-left:0px] [--safe-right:0px] absolute inset-0 overflow-hidden bg-background [&:has(.page-pane.active:not(.side))]:bg-transparent group-data-all-tabs/main:bg-transparent">
         {mounted.map((id) => (
           <TabPane key={id} id={id} active={id === active || id === side} side={id === side} behind={openingSet.has(id)} />
         ))}

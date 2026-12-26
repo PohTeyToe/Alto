@@ -1,8 +1,8 @@
-// What a page over Home's wallpaper has at its top right, Home (Layout.tsx) and a new tab's page (start/NewTabPane.tsx):
+// What a page over Home's wallpaper has at its top right, Home (Layout.tsx), a new tab's page (start/NewTabPane.tsx) and an app's start page (start/StartPane.tsx):
 // a bar of two buttons, as Canvas and Pages have theirs, each with a panel beside the page, as Pages has its own
-// (Panels.tsx UnderPanel). Customize changes Alto's theme, the background, which is one for both pages, the sidebar, what is of glass, and what is the
-// page's own; Apps has every app there is. One is open at a time, and on a phone each is a sheet over the page.
-import { createContext, useContext, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode, type Ref, type RefObject } from "react";
+// (Panels.tsx UnderPanel). The open ones share one card, as tabs across its top (PanelTabs.tsx). Customize changes Alto's theme, the background, which is one for them all, the sidebar, what is of glass, and what is the
+// page's own; Apps has every app there is. On a phone the card is a sheet over the page.
+import { createContext, useContext, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode, type RefObject } from "react";
 import { listApps, onAppsChanged, type AppSummary } from "../lib/apps";
 import { useAssistant } from "../lib/assistant";
 import { mine } from "../lib/brought";
@@ -20,8 +20,9 @@ import { BackgroundChoice } from "./BackgroundChoice";
 import { Button, IconButton } from "./Button";
 import { Icon, type IconName } from "./Icon";
 import { UnderPanel, useIsMobile } from "./Panels";
+import { PanelTabs, type PanelTab } from "./PanelTabs";
 import type { Where } from "./QuickOpen";
-import { flatBar, floatBar, switchToggle } from "./looks";
+import { barFocus, flatBar, floatBar, switchToggle } from "./looks";
 
 export type Thing = { key: string; name: string; picture: ReactNode; open: () => Promise<Where | undefined> };
 
@@ -71,45 +72,19 @@ const PANEL_LIMITS = [200, 480] as const;
 /** The least the page keeps beside it: with less, the panel is a sheet, as on a phone. */
 const PAGE_LEAST = 320;
 
-/** A bar's button with the focus has the hover's ground, and no ring, as the kit's have. */
-const barFocus = "[&&]:focus-visible:outline-none [&:focus-visible:not([aria-pressed='true'])]:bg-kit-hover";
-
-/** What is in a panel beside the page, under its name and its Close. Escape closes it too. */
-function PanelBody({ title, onClose, ref, children }: { title: string; onClose: () => void; ref: Ref<HTMLDivElement>; children: ReactNode }) {
-  return (
-    <div
-      ref={ref}
-      className="flex-1 min-h-0 flex flex-col outline-none"
-      tabIndex={-1}
-      onKeyDown={(e) => {
-        if (e.key !== "Escape") return;
-        e.preventDefault();
-        onClose();
-      }}
-    >
-      <header className="flex-none h-11 flex items-center pl-4 pr-2">
-        <h2 className="flex-1 min-w-0 m-0 text-body leading-body font-medium">{title}</h2>
-        <div className={flatBar}>
-          <IconButton icon="cancel-01" label="Close" tip="Close" onClick={onClose} />
-        </div>
-      </header>
-      <div className="flex-1 min-h-0 overflow-y-auto [overscroll-behavior:contain] [scrollbar-width:thin] px-2 pb-2">{children}</div>
-    </div>
-  );
-}
-
 const PANELS = [
   { id: "customize", label: "Customize", icon: "magic-wand-01" },
   { id: "apps", label: "Apps", icon: "grid-view" },
 ] as const satisfies { id: string; label: string; icon: IconName }[];
-type PanelId = (typeof PANELS)[number]["id"];
+/** The two, and a start page's own (start/StartPane.tsx). */
+export type PanelId = (typeof PANELS)[number]["id"] | "info" | "updates" | "tools" | "new";
 
 /**
- * Which of `page`'s two panels is open, and how wide they are. Apps stays open, and both as wide as they were left, on
- * this device, as Pages keeps its own; on a phone, or where the page (`pane`) would be left too little, it is a sheet, which
+ * Which of `page`'s panels are open, as tabs of one card, which of them is in front, and how wide the card is. Apps stays open, and the card as
+ * wide as it was left, on this device, as Pages keeps its own; on a phone, or where the page (`pane`) would be left too little, it is a sheet, which
  * never comes up by itself. `here`: the page is there.
  */
-export function usePagePanels(page: "home" | "new-tab", pane: RefObject<HTMLElement | null>, here = true) {
+export function usePagePanels(page: "home" | "new-tab" | "start" | "preview", pane: RefObject<HTMLElement | null>, here = true) {
   const [room, setRoom] = useState(Infinity);
   useLayoutEffect(() => {
     const read = () => setRoom(pane.current!.clientWidth - 16 - PAGE_LEAST);
@@ -120,38 +95,65 @@ export function usePagePanels(page: "home" | "new-tab", pane: RefObject<HTMLElem
   }, [pane]);
   const mobile = useIsMobile();
   const phone = mobile || room < PANEL_LIMITS[0];
-  const [beside, setBeside] = useKept(`alto:${page}-apps`, false);
+  const [stays, setStays] = useKept(`alto:${page}-apps`, false);
+  /** The tabs, and the one in front. A closed card keeps them: it shows them on its way out, and a drag can open it again. */
+  const [{ tabs, front }, setTabs] = useState<{ tabs: PanelId[]; front: PanelId }>({ tabs: ["apps"], front: "apps" });
+  const [beside, setBeside] = useState(stays);
   const [sheet, setSheet] = useState(false);
-  const [customizing, setCustomizing] = useState(false);
   const [kept, setWidth] = useKept(`alto:${page}-apps-width`, PANEL_WIDTH);
   const width = Math.min(kept, Math.max(PANEL_LIMITS[0], room));
-  const open: PanelId | undefined = !here ? undefined : customizing ? "customize" : (phone ? sheet : beside) ? "apps" : undefined;
+  const up = here && (phone ? sheet : beside);
+  const open = up ? front : undefined;
   const buttons = useRef<Partial<Record<PanelId, HTMLButtonElement | null>>>({});
-  const bodies = useRef<Partial<Record<PanelId, HTMLDivElement | null>>>({});
-  const show = (id: PanelId | undefined) => {
-    setCustomizing(id === "customize");
-    (phone ? setSheet : setBeside)(id === "apps");
+  const body = useRef<HTMLDivElement>(null);
+  const put = (up: boolean, to = { tabs, front }) => {
+    setTabs(to);
+    if (phone) return setSheet(up);
+    setBeside(up);
+    setStays(up && to.tabs.includes("apps"));
+  };
+  /** Opens one: its tab, where it has one. Else it takes the place of a panel that is alone, and is one more beside several. */
+  const show = (id: PanelId) => put(true, { tabs: !up ? [id] : tabs.includes(id) ? tabs : tabs.length === 1 ? [id] : [...tabs, id], front: id });
+  const close = () => {
+    put(false);
+    buttons.current[front]?.focus({ preventScroll: true });
+  };
+  /** Closes one: the next is in front then, and with the last the card goes. */
+  const drop = (id: PanelId) => {
+    const left = tabs.filter((t) => t !== id);
+    if (!left.length) return close();
+    put(true, { tabs: left, front: front === id ? left[Math.min(tabs.indexOf(id), left.length - 1)]! : front });
   };
   return {
     phone,
+    /** The one in front. */
     open,
+    tabs,
+    front,
+    /** Whether it is open, in front or not. */
+    has: (id: PanelId) => up && tabs.includes(id),
     show,
-    /** Opens or closes one. Opened from the keyboard, it has the focus next. */
+    /** Opens one as a tab beside the others. */
+    add: (id: PanelId) => put(true, { tabs: [...tabs, id], front: id }),
+    drop,
+    /** Closes all but this one, where it is open. */
+    only: (id: PanelId) => put(up && tabs.includes(id), up && tabs.includes(id) ? { tabs: [id], front: id } : undefined),
+    /** A button's press opens its panel, and closes it once it is in front. Opened from the keyboard, it has the focus next. */
     press: (id: PanelId, detail: number) => {
-      show(open === id ? undefined : id);
-      if (open !== id && detail === 0) requestAnimationFrame(() => bodies.current[id]?.focus({ preventScroll: true }));
+      if (open === id) return drop(id);
+      show(id);
+      if (detail === 0) requestAnimationFrame(() => body.current?.focus({ preventScroll: true }));
     },
-    close: (id: PanelId) => {
-      show(undefined);
-      buttons.current[id]?.focus({ preventScroll: true });
-    },
+    close,
+    /** A drag of the card's edge shut it, or opened it again. */
+    slide: (up: boolean) => put(up),
     width,
     limits: [PANEL_LIMITS[0], Math.min(PANEL_LIMITS[1], room)] as const,
     setWidth,
-    /** The room the open one takes from the page: none on a phone, where it is over it. */
-    taken: open && !phone ? width + 16 : 0,
+    /** The room the card takes from the page: none on a phone, where it is over it. */
+    taken: up && !phone ? width + 16 : 0,
     buttons,
-    bodies,
+    body,
   };
 }
 export type OfPage = ReturnType<typeof usePagePanels>;
@@ -160,9 +162,18 @@ export type OfPage = ReturnType<typeof usePagePanels>;
 export function PageBar({ panels }: { panels: OfPage }) {
   return (
     <div
-      className={`${floatBar} page-bar absolute z-1 top-[calc(var(--header-h)_+_7px)] motion-safe:[transition:right_300ms_var(--kit-ease)] [.shell:has(.panel-edge[data-sizing=drag])_&]:[transition:none]`}
+      className="page-bar absolute z-1 top-[calc(var(--header-h)_+_7px)] motion-safe:[transition:right_300ms_var(--kit-ease)] [.shell:has(.panel-edge[data-sizing=drag])_&]:[transition:none]"
       style={{ right: panels.taken + 8 }}
     >
+      <PanelButtons panels={panels} />
+    </div>
+  );
+}
+
+/** Customize and Apps, in a pill. */
+export function PanelButtons({ panels }: { panels: OfPage }) {
+  return (
+    <div className={floatBar}>
       {PANELS.map(({ id, label, icon }) => (
         <IconButton
           key={id}
@@ -179,16 +190,53 @@ export function PageBar({ panels }: { panels: OfPage }) {
   );
 }
 
-/** The two panels. `children`: what Customize has of the page's own. `apps`: undefined until they are read. */
-export function PagePanels({ panels, apps, onPick, children }: { panels: OfPage; apps: Thing[] | undefined; onPick: (app: Thing) => void; children: ReactNode }) {
+/** One of a page's panels. `scroll` false: what is in it scrolls itself. */
+export interface PanelItem extends PanelTab<PanelId> {
+  scroll?: false;
+  body: ReactNode;
+}
+
+/** A page's panels: Customize and Apps, after its own (`own`). `children`: what Customize has of the page's. `apps`: undefined until they are read. */
+export function PagePanels({ panels, own = [], apps, onPick, children }: { panels: OfPage; own?: PanelItem[]; apps: Thing[] | undefined; onPick: (app: Thing) => void; children?: ReactNode }) {
+  return (
+    <PanelCard
+      panels={panels}
+      items={[...own, ...PANELS.map((p): PanelItem => ({ ...p, body: p.id === "apps" ? <AppsList apps={apps} onPick={onPick} /> : <Customize>{children}</Customize> }))]}
+    />
+  );
+}
+
+/** The card the open ones share, under their tabs and its Close. Escape closes it too. One behind another keeps what was done in it. */
+export function PanelCard({ panels, items }: { panels: OfPage; items: PanelItem[] }) {
   const clear = useSyncExternalStore(onThemeChanged, glassParts).panels;
-  return PANELS.map(({ id, label }) => (
-    <UnderPanel key={id} at="right" clear={clear} sheet={panels.phone} label={label} open={panels.open === id} onOpen={(to) => panels.show(to ? id : undefined)} width={panels.width} limits={panels.limits} onWidth={panels.setWidth}>
-      <PanelBody ref={(el) => void (panels.bodies.current[id] = el)} title={label} onClose={() => panels.close(id)}>
-        {id === "apps" ? <AppsList apps={apps} onPick={onPick} /> : <Customize>{children}</Customize>}
-      </PanelBody>
+  const tabs = panels.tabs.flatMap((id) => items.find((i) => i.id === id) ?? []);
+  const label = tabs.find((t) => t.id === panels.front)?.label ?? "Panel";
+  return (
+    <UnderPanel at="right" clear={clear} sheet={panels.phone} label={label} open={!!panels.open} onOpen={panels.slide} width={panels.width} limits={panels.limits} onWidth={panels.setWidth}>
+      <div
+        ref={panels.body}
+        className="flex-1 min-h-0 flex flex-col outline-none"
+        tabIndex={-1}
+        onKeyDown={(e) => {
+          if (e.key !== "Escape" || e.defaultPrevented) return;
+          e.preventDefault();
+          panels.close();
+        }}
+      >
+        <header className="flex-none h-11 flex items-center gap-1 px-2">
+          <PanelTabs tabs={tabs} value={panels.front} more={items.filter((i) => !panels.tabs.includes(i.id))} onChange={panels.show} onAdd={panels.add} onClose={panels.drop} />
+          <div className={flatBar}>
+            <IconButton icon="cancel-01" label="Close" tip="Close" className={barFocus} onClick={panels.close} />
+          </div>
+        </header>
+        {tabs.map(({ id, label, scroll, body }) => (
+          <div key={id} role="tabpanel" aria-label={label} hidden={id !== panels.front} className={`flex-1 min-h-0 ${scroll === false ? "" : "overflow-y-auto [overscroll-behavior:contain] [scrollbar-width:thin] px-2 pb-2"}`}>
+            {body}
+          </div>
+        ))}
+      </div>
     </UnderPanel>
-  ));
+  );
 }
 
 /** Every app the person has, in Home's order. `apps` is undefined until they are read. */
@@ -287,13 +335,14 @@ const HomePanelsContext = createContext<OfPage | null>(null);
 export const HomePanelsProvider = HomePanelsContext.Provider;
 export const useHomePanels = () => useContext(HomePanelsContext);
 
-/** What the shell knows of the new tab's panels, which are the page's own: the room the open one takes, and whether it is a sheet. */
-export interface NewTabPanels {
+/** What the shell knows of the panels of the pane in front, where that is a page of its own (tab-ids.ts isPagePane): the room the open one takes, and whether it is a sheet. `frame`: the page is an app's own, which has none. */
+export interface PanePanels {
   taken: number;
   sheet: boolean;
+  frame?: boolean;
 }
-/** The new tab's page says it here as it changes, so the assistant's button in the corner keeps clear of them (Layout.tsx). */
-export const TellNewTabPanels = createContext<(now: NewTabPanels) => void>(() => {});
+/** That page says it here as it changes, so the assistant's button in the corner keeps clear of them (Layout.tsx). */
+export const TellPanePanels = createContext<(now: PanePanels) => void>(() => {});
 
 /** How Home shows its apps (lib/home-view.ts), in its Customize: as icons or a list, their order, and their size, which a phone's icons don't have. */
 function HomeChoices() {

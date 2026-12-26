@@ -43,5 +43,8 @@ export const isPageId = (id: string) => id === HOME_TAB_ID || isPageTabId(id);
 /** The page tab an address is of: the page's own address, or one under it. */
 export const pageTabAt = (pathname: string) => Object.keys(PAGE_TABS).find((id) => pathname === PAGE_TABS[id] || pathname.startsWith(`${PAGE_TABS[id]}/`));
 
+/** A tab's pane that is a page of the shell's, over Home's wallpaper: a new tab's, and an app's start page. */
+export const isPagePane = (id: string) => isStartId(id) || id === NEW_TAB_ID;
+
 /** Built-in tabs: shell UI, not live files. Start pages, the new tab's page, and the pages that open as tabs. */
-export const isBuiltinId = (id: string) => isStartId(id) || id === NEW_TAB_ID || isPageTabId(id);
+export const isBuiltinId = (id: string) => isPagePane(id) || isPageTabId(id);

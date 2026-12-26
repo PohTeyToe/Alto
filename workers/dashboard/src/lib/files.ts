@@ -29,7 +29,7 @@ import { fileName } from "./shown-name";
 import { say } from "./say";
 import { SO_FAR_MS } from "./so-far";
 import { parseUpdateManifest, pickUpdate } from "./swbn/updates";
-import { canMakeOnHosts, classesOf, createFile, lastPlace, newHosts } from "./picker";
+import { canMakeOnHosts, classesOf, createFile, lastPlace, newHosts, newOnHost, rememberPlace } from "./picker";
 import { noteDraft, startsAsDraft, takeBlank } from "./drafts";
 import { getTabs } from "./tabs";
 import { startId } from "./tab-ids";
@@ -1050,6 +1050,28 @@ export async function newOf(app: InstalledApp): Promise<string | null> {
   }
   const id = await createFile(app);
   return id ? liveFileForLiveWorker(app, id, "new") : null;
+}
+
+/** Where a new file goes and what it is called: a host, or this device, a folder in the cloud ("" its top) and a name ("" none). */
+export interface NewFileAt {
+  host: FileHost;
+  folder: string;
+  name: string;
+}
+
+/** New with the place and the name given already (start/NewFilePanel.tsx), so nothing is asked. With neither a name nor a folder it is newOf's, a draft where it makes one. The live file id, as newOf's. */
+export async function makeFile(app: InstalledApp, { host, folder, name }: NewFileAt): Promise<string | null> {
+  if (host === DEVICE) {
+    const id = await newFile(app);
+    if (name && id !== startId(app.id)) await updateLiveFile(id, { title: name });
+    return id;
+  }
+  rememberPlace(app.bundleId, { host, folder });
+  if (host === CLOUD && !name && !folder && startsAsDraft(app)) return newOf(app);
+  const named = name || app.name;
+  const id = await newOnHost(app, host, undefined, { name: named, folder });
+  dropCloudTreeCache();
+  return liveFileForLiveWorker(app, id, "new", host === CLOUD && named !== app.name ? named : undefined);
 }
 
 // --- The Files app
