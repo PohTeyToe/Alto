@@ -731,9 +731,15 @@ export const filesUnread = (missing: readonly string[] = [CLOUD]) => {
   return new CloudError("unreachable", said.filter(Boolean).join(" "));
 };
 
-/** The file a path names (/<handle>/<folders>/<name>), for someone who may open it. Throws CloudError "not-found". */
-export function resolvePath(path: string): Promise<{ app: string; id: string; role: string; hash?: string }> {
-  return cloudJson(`/path?p=${encodeURIComponent(path)}`);
+/**
+ * The file a path names (/<handle>/<folders>/<name>), for someone who may open it. Throws CloudError "not-found".
+ * `hash`: the newest build of its app the cloud holds, as latestCloudBundle says it: so it needn't be asked whether it
+ * holds that one (ensureUploaded).
+ */
+export async function resolvePath(path: string): Promise<{ app: string; id: string; role: string; hash?: string }> {
+  const at = await cloudJson<{ app: string; id: string; role: string; hash?: string }>(`/path?p=${encodeURIComponent(path)}`);
+  if (at.hash) uploaded.add(`${at.app} ${at.hash}`);
+  return at;
 }
 
 /** One change to the person's cloud files (workers/cloud/drive.ts): rename, move, mkdir, folder, rmdir. Throws the cloud's refusal. */

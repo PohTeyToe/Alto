@@ -1033,7 +1033,7 @@ function embedShell(app: InstalledApp, hold?: () => () => void): EmbedShell<Inst
         resolve: resolvePath,
         app: async (at) => {
           const { appForLink } = await import("../pages/ShareOpen");
-          const got = await appForLink(at.app, at.hash, address, alreadyOffered(at));
+          const got = await appForLink(at.app, at.hash, address, alreadyOffered(at), true);
           return (await appForLaunch(got.id)) ?? null;
         },
       });

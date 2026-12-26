@@ -51,6 +51,9 @@ import { pageWait, shareOpen } from "../components/looks";
 
 type Allowed = (did: string) => Promise<void>;
 
+/** How long the cloud's word on an address (PathOpen) stands for its newest build: the open it was asked for, not one a restored tab makes later. */
+const JUST_NOW_MS = 60_000;
+
 /**
  * The app by its DID (app-source.ts fromDidFeeds): the highest build its document's AltoUpdates feeds list, the next
  * feed's when one's can't be got, read by range from its URL where it can be (src/lib/hosted.ts), else downloaded
@@ -94,20 +97,25 @@ async function linkedApp(did: string, build: { src: string; hash?: string }, lin
  * when the cloud holds a newer build), else a verified bundle from the cloud
  * or the publisher's feed, cached out of sight (its file goes to Recent). `allowed`: whether the link may bring it
  * (offered.ts): `offered` for one that names the app alone or a file nobody owns, `offeredWith` its file, `alreadyOffered`
- * once a host said the file is this person's.
+ * once a host said the file is this person's. `newest`: the hint is no link's word but the cloud's of just now
+ * (resolvePath), so it is the newest build it holds, and isn't asked for again.
  */
-export async function appForLink(linked: string, linkedHint: string | undefined, link: string, allowed: (did: string) => Promise<void>): Promise<Pick<AppSummary, "id" | "bundleId" | "name">> {
+export async function appForLink(linked: string, linkedHint: string | undefined, link: string, allowed: (did: string) => Promise<void>, newest = false): Promise<Pick<AppSummary, "id" | "bundleId" | "name">> {
   // A link to an app's old DID (from before a move: did-moves.ts) opens the app as it moved; its hint names an old build.
   const did = (await movedApp(linked)).did;
   const hint = did === linked ? linkedHint : undefined;
   let app: Pick<AppSummary, "id" | "bundleId" | "name"> | undefined = (await listApps()).find((a) => a.bundleId === did);
   // The newest build the cloud holds beats an older hint (links outlive builds). One signed as the DID this copy is still
   // to move to isn't its to run: the move brings it (did-moves.ts).
-  const newest = await latestCloudBundle(did);
-  const latest = newest?.did && newest.did !== did ? undefined : newest;
+  const ask = async () => {
+    const held = await latestCloudBundle(did);
+    return held?.did && held.did !== did ? undefined : held;
+  };
   if (app) {
     // One origin, one active version: another build only if it is newer.
     const installed = (await getApp(app.id))!;
+    if (newest && hint && hint === (await appHash(installed))) return app;
+    const latest = await ask();
     const have = { version: installed.version ?? "0", build: installed.build };
     for (const h of [latest?.hash, hint]) {
       if (!h || h === (await appHash(installed))) continue;
@@ -119,6 +127,7 @@ export async function appForLink(linked: string, linkedHint: string | undefined,
       }
     }
   } else {
+    const latest = newest && hint ? undefined : await ask();
     const best =
       latest && hint && latest.hash !== hint
         ? compareReleases(latest, (await cloudBundleInfo(did, hint)) ?? { version: "0" }) > 0
@@ -170,6 +179,10 @@ export function ShareOpen() {
 
   useEffect(() => {
     let dead = false;
+    // The cloud's word on this file and its app alone, not on another link's. A clock set back since makes it none.
+    const asked = (location.state as { asked?: { app: string; id: string; at: number } } | null)?.asked;
+    const age = Date.now() - (asked?.at ?? 0);
+    const justNow = asked?.app === did && asked.id === id && age >= 0 && age < JUST_NOW_MS;
     (async () => {
       if (!parseDid(did)) throw new Error("This link is broken. Ask for it again.");
       if (hint !== undefined && !BUNDLE_HASH.test(hint)) throw new Error("This link is broken. Ask for it again.");
@@ -199,7 +212,7 @@ export function ShareOpen() {
       // An app for the team alone comes only with a file that is theirs, so they join that first, by the app's DID.
       const first = !!key && !!id && isTeamOnly(did) && !copyOf(await listApps(), did);
       if (first && !(await join("its app", () => callByDid(did, id, "_join", { key })))) return;
-      const app = await appForLink(did, hint, link, id ? offeredWith(id) : offered);
+      const app = await appForLink(did, hint, link, id ? offeredWith(id) : offered, justNow);
       if (key && id) {
         if (!first && !(await join(app.name ?? "this app", async () => shareCall(backendApp((await getApp(app.id))!), id, "_join", "POST", { key })))) return;
         noteShellJoin(id, key);
