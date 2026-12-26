@@ -100,7 +100,7 @@ const stampOf = (path: string, file: Stats) =>
 const moduleHash = (code: Uint8Array) => createHash("sha256").update(code).digest("hex");
 
 // A restore can change the extracted module alone. Share its hash across callers until that file changes.
-const moduleHashes = new Map<string, { stamp: string; hash: Promise<string> }>();
+const moduleHashes = new Map<string, { stamp: string; hash: Promise<string | undefined> }>();
 
 async function moduleMatches(path: string, record: BuildRow["record"]): Promise<boolean> {
   const file = lstatSync(path, { throwIfNoEntry: false });
@@ -108,15 +108,15 @@ async function moduleMatches(path: string, record: BuildRow["record"]): Promise<
   const stamp = stampOf(path, file);
   let cached = moduleHashes.get(path);
   if (cached?.stamp !== stamp) {
-    cached = { stamp, hash: readFile(path).then(moduleHash) };
+    cached = { stamp, hash: readFile(path).then(moduleHash, () => undefined) };
     moduleHashes.set(path, cached);
   }
+  let hash: string | undefined;
   try {
-    return (await cached.hash) === record.codeHash;
-  } catch (e) {
-    if (moduleHashes.get(path) === cached) moduleHashes.delete(path);
-    if ((e as NodeJS.ErrnoException).code === "ENOENT") return false;
-    throw e;
+    hash = await cached.hash;
+    return hash !== undefined && hash === record.codeHash;
+  } finally {
+    if (hash === undefined && moduleHashes.get(path) === cached) moduleHashes.delete(path);
   }
 }
 

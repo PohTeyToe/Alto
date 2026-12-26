@@ -59,10 +59,11 @@ Anything else is refused at `start`, before altod serves.
   For an app without an update feed, `GET /files` lists the bundle URL as the app's `src`.
   A run uses the LiveWorker module (`<hash>.js`) directly when its hash matches the one saved at deploy
   and `<hash>.wbn` is present. Otherwise, it tries the same recovery as a download.
-  Either request can restore a missing or damaged module from the verified bundle. If neither signed copy
-  passes, the run returns `bundle-unknown` (409) and the shell sends the build again.
-  If altod can read and verify `<hash>.wbn` but can't read or write `<hash>.js`, GET (including a byte range)
-  and HEAD still work. altod prints the filesystem error code. Runs and resends fail with that error.
+  With write access to `builds/`, altod restores a missing, damaged or unreadable module from the verified
+  bundle on the next run, download or resend. If neither signed copy passes, the run returns `bundle-unknown`
+  (409) and the shell sends the build again.
+  If altod can verify `<hash>.wbn` but can't write `<hash>.js`, GET (including a byte range) and HEAD still
+  work. altod prints the filesystem error code. Runs and resends fail with that error.
   Restore access to `builds/` or move a directory named `<hash>.js` aside. altod leaves that directory alone
   and retries the repair on the next download, run or resend.
   On a resend, altod leaves an intact `<hash>.wbn` in place for active downloads and replaces a damaged one
