@@ -58,7 +58,7 @@ import {
 } from "lexical";
 import { apply, CODES, diff, LISTS, lookOf, MAX, same, sameLook, SOLIDS, type Block, type Edit, type Kind, type Look, type Page } from "../backend/src/doc";
 import { fromText, toHtml, toText, type Loose } from "./clip";
-import { BIT, colorOf, fromMarkdown, inAlto, length, linkAt, linkOf, pageOf, personOf, plain, slice, tidy, toMarkdown, type Color, type Mark, type Run } from "./inline";
+import { BIT, colorOf, dateOf, fromMarkdown, inAlto, isTag, length, linkAt, linkOf, pageOf, plain, slice, tidy, toMarkdown, type Color, type Mark, type Run } from "./inline";
 
 /** A place in the page: how far into a block's text. */
 export type Pos = { id: string; at: number };
@@ -202,10 +202,10 @@ const TINT = { color: (name: Color) => `var(--tx-${name})`, bg: (name: Color) =>
 const shared = (runs: Run[], which: "color" | "bg"): Color | undefined => (runs.length && runs.every((run) => run[which] === runs[0]![which]) ? runs[0]![which] : undefined);
 
 /**
- * What a link to a page or a person carries besides its address. Lexical draws an address it doesn't know as a blank one, so the
+ * What a link to a page, a person or a day carries besides its address. Lexical draws an address it doesn't know as a blank one, so the
  * element says where it goes in its `rel`: the styles find such a link by it, and so does a press.
  */
-const linked = (href: string) => (pageOf(href) || personOf(href) ? { rel: href } : inAlto(href) ? { rel: `alto:${inAlto(href)}` } : undefined);
+const linked = (href: string) => (pageOf(href) || isTag(href) ? { rel: href } : inAlto(href) ? { rel: `alto:${inAlto(href)}` } : undefined);
 
 const parsed = new WeakMap<object, Run[]>();
 function runsOf(b: Loose): Run[] {
@@ -407,6 +407,8 @@ export interface EditorOptions {
   onTop(): void;
   /** A link was pressed to be opened. */
   onOpen(href: string): void;
+  /** A day in the words was pressed, by someone who can change it. */
+  onDate(el: HTMLElement, day: string): void;
   /** ⌘K: a link is asked for. */
   onLink(): void;
 }
@@ -1081,8 +1083,8 @@ export class Editor {
     }
   }
 
-  /** The "@" and what was typed after it become words, which link to a person, a page or a file (a date's to nothing), and a space to go on after, on their own line. */
-  tag(href: string | undefined, words: string) {
+  /** The "@" and what was typed after it become words, which link to a person, a day, a page or a file, and a space to go on after, on their own line. */
+  tag(href: string, words: string) {
     const s = this.slash;
     const i = s ? this.#index(s.id) : -1;
     if (!s || i < 0) return;
@@ -1090,8 +1092,27 @@ export class Editor {
     const b = this.blocks[i]!;
     const runs = runsOf(b);
     const rest = slice(runs, s.from + 1 + s.query.length);
-    const next = [...slice(runs, 0, s.from), { text: words, marks: 0, ...(href ? { href } : {}) }, ...(/^[^\S\n]/.test(plain(rest)) ? [] : [{ text: " ", marks: 0 }]), ...rest];
+    const next = [...slice(runs, 0, s.from), { text: words, marks: 0, href }, ...(/^[^\S\n]/.test(plain(rest)) ? [] : [{ text: " ", marks: 0 }]), ...rest];
     this.#rebuild(this.blocks.map((one) => (one === b ? withRuns(b, next) : one)), caret(b.id, s.from + words.length + 1));
+  }
+
+  /** The day whose element is `el` becomes another one, in the look it has. */
+  redate(el: HTMLElement, day: string, words: string) {
+    if (!this.#editable) return;
+    this.#editor.update(
+      () => {
+        const at = $getNearestNodeFromDOMNode(el);
+        const link = $isLinkNode(at) ? at : at?.getParent();
+        // Somebody else may have changed it since the calendar opened.
+        if (!$isLinkNode(link) || !dateOf(link.getURL())) return;
+        const [first, ...rest] = link.getAllTextNodes();
+        first?.setTextContent(words);
+        for (const node of rest) node.remove();
+        link.setURL(`date:${day}`).setRel(`date:${day}`);
+        link.selectNext(0, 0);
+      },
+      { discrete: true },
+    );
   }
 
   /** Ends the menu, leaving what was typed. */
@@ -1305,6 +1326,8 @@ export class Editor {
     e.preventDefault();
     // A link to a page says where it goes in its rel (linked, above).
     const href = linkOf(link.getAttribute("rel") ?? "") ?? linkOf(link.getAttribute("href") ?? "");
+    const day = dateOf(href);
+    if (day) return void (this.#editable && this.#opts.onDate(link, day));
     if (href && (!this.#editable || e.metaKey || e.ctrlKey)) this.#opts.onOpen(href);
   }
 }

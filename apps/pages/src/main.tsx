@@ -81,6 +81,7 @@ import { errorText } from "alto-ui/error-text";
 import { fileIcon } from "alto-ui/file-icon";
 import { Avatar, ChoiceField, Confirm, cx, Dialog, Fold, Icon, IconButton, Item, keep, keys, LikeButton, Line, Menu, Panel, Pop, SidebarItem, SidebarSection, Skeleton, SkeletonReveal, Sub, Switch, Tip, Toasts, useBack, useNarrow, Waiting, type AnyIcon, type Toast } from "alto-ui/kit";
 import { BACKGROUNDS, Bg } from "alto-ui/kit/bg";
+import { CalendarPop } from "alto-ui/kit/calendar";
 import { ScrollFade } from "alto-ui/kit/scroll-fade";
 import { isDark, setDark, useDark } from "alto-ui/kit/theme";
 import { useCanWrite } from "alto-ui/live";
@@ -103,7 +104,7 @@ import { Example, type Ran } from "./example";
 import { componentsOf } from "./react";
 import { Files, Sandbox, SandboxHead } from "./sandbox";
 import { DocTable } from "./table";
-import { BIT, COLORS, fromMarkdown, inAlto, linkOf, pageOf, personOf, plain, type Color, type Mark } from "./inline";
+import { BIT, COLORS, fromMarkdown, inAlto, isTag, linkOf, pageOf, plain, type Color, type Mark } from "./inline";
 import { AppPage } from "./app";
 import { DocGrid } from "./grid";
 import { PROJECT as SANDBOX_PAGE, templateBlocks, TEMPLATES, type Template } from "./templates";
@@ -168,7 +169,14 @@ const DOES: { kind: "assistant" | "page" | "link" | "templates"; label: string; 
 /** The tabs of the "@" menu, and the days it offers, by how far off they are. */
 const TABS = ["All", "People", "Files", "Apps", "Chats"] as const;
 const DAYS = [["Today", 0], ["Tomorrow", 1], ["Yesterday", -1]] as const;
-const DAY = new Intl.DateTimeFormat(undefined, { dateStyle: "medium" });
+const DAY = new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeZone: "UTC" });
+/** A day ("2026-12-26") in the person's own way of writing one. */
+const sayDay = (day: string) => DAY.format(new Date(day));
+/** The day here that is `off` days from now. */
+const dayFrom = (off: number) => {
+  const now = new Date();
+  return new Date(Date.UTC(now.getFullYear(), now.getMonth(), now.getDate() + off)).toISOString().slice(0, 10);
+};
 /** A block that holds words can become any of these. */
 const TURNS = KINDS.filter((k) => !SOLIDS.includes(k.kind));
 /**
@@ -447,7 +455,7 @@ function Covers({ value, dark, motion, onPick, onMotion }: { value: string; dark
 /** The field a link is typed in: Enter, or its button, sets it. */
 function LinkForm({ href, pages, onSet }: { href?: string; pages: Listed[]; onSet: (href: string) => void }) {
   // A link to a page has no address to show: the page it goes to is marked among the pages under the field.
-  const [text, setText] = useState(pageOf(href) || personOf(href) ? "" : (href ?? ""));
+  const [text, setText] = useState(pageOf(href) || isTag(href) ? "" : (href ?? ""));
   const link = linkOf(text);
   const set = (e: FormEvent) => {
     e.preventDefault();
@@ -1424,11 +1432,13 @@ function Sheet({ file, state, canEdit, people, members, onMembers, cursors, onWh
   const [clearing, setClearing] = useState(false);
   /** The templates' dialog: for this page (it is filled while it is empty), or for a new one whatever is on this one. */
   const [templates, setTemplates] = useState<false | "here" | "new">(false);
+  /** The day in the words whose calendar is open. */
+  const [dating, setDating] = useState<{ anchor: HTMLElement; day: string }>();
   /** The person's pages are shown to link to one, where the caret is. */
   const [linking, setLinking] = useState(false);
   /** Opens what a link goes to: another page in Alto, by its file, or an address in a new tab. */
   const openLink = async (href: string) => {
-    if (personOf(href)) return;
+    if (isTag(href)) return;
     const to = pageOf(href);
     // A mail link is the browser's to hand to the person's mail program.
     if (/^mailto:/i.test(href)) return void window.open(href, "_blank", "noopener,noreferrer");
@@ -1526,8 +1536,8 @@ function Sheet({ file, state, canEdit, people, members, onMembers, cursors, onWh
     ...(members ?? []).filter((m) => m.name && has(m.name)).sort((a, b) => Number(a.id === self.id) - Number(b.id === self.id)).map((m): Offer => ({ kind: "tag", label: m.name!, icon: <Avatar name={m.name} image={m.image} size={20} />, about: m.id === self.id ? "You" : m.role === "viewer" ? "View only" : "Can edit", group: "People", text: `@${m.name}`, href: `person:${m.id}` })),
     ...(members && !typed && !members.some((m) => m.name && m.id !== self.id) ? [{ kind: "share", label: "Share this page", icon: UserAdd01Icon, about: "To tag other people", group: "People" } satisfies Offer] : []),
     ...DAYS.filter(([name]) => has(name)).map(([name, days]): Offer => {
-      const text = DAY.format(new Date().setDate(new Date().getDate() + days));
-      return { kind: "tag", label: name, about: text, group: "Dates", text };
+      const day = dayFrom(days);
+      return { kind: "tag", label: name, about: sayDay(day), group: "Dates", text: sayDay(day), href: `date:${day}` };
     }),
     ...(linkable?.all ?? []).filter((x) => has(x.name)).map((x): Offer => ({
       kind: "tag",
@@ -1567,7 +1577,7 @@ function Sheet({ file, state, canEdit, people, members, onMembers, cursors, onWh
   const found: Offer[] = typed !== undefined ? tagged : slash ? offered.filter((k) => k.kind !== "app" && (k.kind !== "example" || project) && `${k.label} ${k.kind} ${k.find}`.toLowerCase().includes(slash.query.trim().toLowerCase())) : [];
   /** A row of the "/" or "@" menu, picked: a block of its kind, a name in the words, or what the page does, with the sign taken out first. */
   const choose = (k: Offer) => {
-    if (k.kind === "tag") return held.current?.tag(k.href, k.text!);
+    if (k.kind === "tag") return held.current?.tag(k.href!, k.text!);
     if (k.kind === "share") return (held.current?.pick(), onShare());
     if (k.kind === "names") return outside ? readLinkable(true) : openTab("Files");
     // A new table is three columns of headings over two rows, and takes the keyboard.
@@ -1619,6 +1629,7 @@ function Sheet({ file, state, canEdit, people, members, onMembers, cursors, onWh
         field.setSelectionRange(field.value.length, field.value.length);
       },
       onOpen: (href) => latest.current.openLink(href),
+      onDate: (anchor, day) => setDating({ anchor, day }),
       onLink: () => document.querySelector<HTMLElement>("[data-link]")?.click(),
     });
     held.current = made;
@@ -1711,7 +1722,7 @@ function Sheet({ file, state, canEdit, people, members, onMembers, cursors, onWh
   const worded = !whole || picked.some((b) => !CODES.includes(b.kind) && !SOLIDS.includes(b.kind));
   // While a comment is being written about the words, they are the comment's: its card stands where their bar did.
   const marking = canEdit && !!chosen && !chosen.collapsed && !!box && !slash && !dragging && !about && (whole ? !gripOpen && !band.rect : !(chosen.kind && (CODES.includes(chosen.kind) || SOLIDS.includes(chosen.kind))));
-  const linked = canEdit && !!chosen?.collapsed && !!chosen.href && !personOf(chosen.href) && !!live && !slash;
+  const linked = canEdit && !!chosen?.collapsed && !!chosen.href && !isTag(chosen.href) && !!live && !slash;
   const kind = KINDS.find((k) => k.kind === chosen?.kind);
 
   /** Over what is selected, or under it where a finger's own menu is over it; within the window either way. */
@@ -2373,6 +2384,8 @@ function Sheet({ file, state, canEdit, people, members, onMembers, cursors, onWh
         </div>
         )}
       </Float>
+
+      <CalendarPop at={dating} onChange={(day) => held.current?.redate(dating!.anchor, day, sayDay(day))} onClose={() => setDating(undefined)} refocus={() => root.current} />
 
       <Float show={linked && !marking}>
         {() => (

@@ -1742,6 +1742,22 @@ code.blk {
   -webkit-box-decoration-break: clone;
   box-decoration-break: clone;
 }
+/* A day: quiet, and a press opens its calendar for who can change it. */
+.blk a[rel^="date:"] {
+  padding: 1px 4px;
+  border-radius: 6px;
+  background: var(--hover);
+  color: inherit;
+  text-decoration: none;
+  -webkit-box-decoration-break: clone;
+  box-decoration-break: clone;
+}
+.doc[contenteditable="true"] a[rel^="date:"] {
+  cursor: pointer;
+}
+.doc[contenteditable="true"] a[rel^="date:"]:hover {
+  background: var(--press);
+}
 /* The person's pages to link to: under the link's field, the few that what is typed finds; in the dialog, all of
    them, a subpage set in under its page. The one a link goes to already is marked. */
 .link-pages {
@@ -1781,8 +1797,11 @@ code.blk {
   padding: 8px;
   color: var(--ink-3);
 }
-.doc[contenteditable="false"] a:not([rel^="person:"]) {
+.doc[contenteditable="false"] a:not([rel^="person:"], [rel^="date:"]) {
   cursor: pointer;
+}
+.doc[contenteditable="false"] a:is([rel^="person:"], [rel^="date:"]) {
+  cursor: inherit;
 }
 
 /* What an empty block says it is for, on its one line: the page's first line, and each kind that isn't plain text. */

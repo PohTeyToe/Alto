@@ -66,6 +66,15 @@ export const pageOf = (href: string | undefined): string | undefined => (href &&
 const PERSON = /^person:[\w.:-]{1,128}$/;
 export const personOf = (href: string | undefined): string | undefined => (href && PERSON.test(href) ? href.slice(7) : undefined);
 
+/** A day in the words: "date:" and the day, as "date:2026-12-26". Its words say it as the one who wrote it writes days. */
+const DATE = /^date:(\d{4}-\d\d-\d\d)$/;
+export const dateOf = (href: string | undefined): string | undefined => {
+  const day = DATE.exec(href ?? "")?.[1];
+  return day && !Number.isNaN(Date.parse(day)) ? day : undefined;
+};
+/** Whether a link is a person or a day tagged in the words, which goes nowhere. */
+export const isTag = (href: string | undefined): boolean => !!(personOf(href) || dateOf(href));
+
 /** Where Alto is, and where it was before: a link anywhere else isn't Alto's, whatever its path. */
 const ALTO = ["https://alto-os.com", "https://appos.assistant-ui.workers.dev"];
 /** What of Alto's a web link goes to, if to one: a file of any app, an app, or a conversation in Chat (alto.files.links()). */
@@ -76,11 +85,11 @@ export const inAlto = (href: string | undefined): "file" | "app" | "chat" | unde
   return did ? (id ? "file" : "app") : /^\/chat\/./.test(url.pathname) ? "chat" : undefined;
 };
 
-/** A link a page may hold: http, https or mailto, with https put before a bare address; or one to another page, or to a person. Undefined for anything else. */
+/** A link a page may hold: http, https or mailto, with https put before a bare address; or one to another page, a person or a day. Undefined for anything else. */
 export function linkOf(typed: string): string | undefined {
   const text = typed.trim();
   if (!text || /\s/.test(text)) return undefined;
-  if (PAGE.test(text) || PERSON.test(text)) return text;
+  if (PAGE.test(text) || isTag(text)) return text;
   const href = /^[a-z][a-z0-9+.-]*:/i.test(text) ? text : `https://${text}`;
   // A ")" would end the link where Markdown writes it.
   return /^(https?:\/\/|mailto:)[^\s]+$/i.test(href) && href.length <= 2000 ? href.replace(/\)/g, "%29") : undefined;

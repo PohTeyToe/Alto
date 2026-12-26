@@ -462,3 +462,90 @@ button.waterfall-row:is(:hover, :focus-visible, [aria-expanded="true"]) {
   background: var(--press);
   color: var(--ink);
 }
+
+/* Calendar (calendar.tsx): days of 32px, 2px between the weeks, today with a dot under it and the one picked in ink. */
+.calendar {
+  display: inline-flex;
+  flex-direction: column;
+  gap: 12px;
+  color: var(--ink);
+  font-size: 13px;
+  line-height: 18px;
+}
+.calendar-pop {
+  width: max-content;
+  padding: 12px;
+}
+.calendar-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.calendar-head h2 {
+  margin: 0;
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 18px;
+}
+.calendar table {
+  margin: -2px 0;
+  border-spacing: 0 2px;
+  border-collapse: separate;
+  font-variant-numeric: tabular-nums;
+}
+.calendar :is(th, td) {
+  width: 32px;
+  padding: 0;
+  text-align: center;
+}
+.calendar th {
+  height: 24px;
+  color: var(--ink-3);
+  font-size: 12px;
+  font-weight: 400;
+}
+.calendar td {
+  height: 32px;
+  outline: 0;
+  cursor: pointer;
+  user-select: none;
+  -webkit-user-select: none;
+}
+.calendar td > span {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+}
+.calendar td:hover > span {
+  background: var(--hover);
+}
+/* The one picked stands out as it is: it has the focus as the calendar opens, by a press too. */
+.calendar td:focus-visible:not([data-selected]) > span {
+  z-index: 1;
+  outline: 2px solid var(--ink);
+  outline-offset: 2px;
+}
+.calendar td[data-outside] {
+  color: var(--ink-3);
+}
+.calendar td[data-today] > span {
+  font-weight: 500;
+}
+.calendar td[data-today] > span::after {
+  position: absolute;
+  bottom: 4px;
+  left: calc(50% - 1.5px);
+  width: 3px;
+  height: 3px;
+  border-radius: 50%;
+  background: currentcolor;
+  content: "";
+}
+.calendar td[data-selected] > span {
+  background: var(--solid);
+  color: var(--on-solid);
+}

@@ -26,6 +26,7 @@
     "./keys": "./src/keys.ts",
     "./kit": "./src/kit/index.tsx",
     "./kit/activity-graph": "./src/kit/activity-graph.tsx",
+    "./kit/calendar": "./src/kit/calendar.tsx",
     "./kit/chart": "./src/kit/chart.tsx",
     "./kit/code": "./src/kit/code.tsx",
     "./kit/code-files": "./src/kit/code-files.tsx",
