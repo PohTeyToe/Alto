@@ -25,7 +25,7 @@ import { Icon } from "../components/Icon";
 import { openApp } from "../lib/files";
 import { StorageBlocked } from "../lib/db";
 import { getTabInfo, openTab, relaunchTab, useTabInfoVersion, useTabs } from "../lib/tabs";
-import { PIN, WELCOME_FILE, addHomePin, downloadApp, getApp, getHomeLayout, getHomePins, listApps, movedFromOf, onAppsChanged, removeHomePins, setHomeHidden, setHomeLayout, setHomePinView, welcomeHome, type AppSummary, type HomePin, type SavedHome } from "../lib/apps";
+import { PIN, WELCOME_FILE, addHomePin, downloadApp, getApp, getHomeLayout, getHomePins, hideFromHome, listApps, movedFromOf, onAppsChanged, removeFromHome, removeHomePins, setHomeLayout, setHomePinView, showOnHome, welcomeHome, type AppSummary, type HomePin, type SavedHome } from "../lib/apps";
 import { forkRefusal } from "../lib/fork";
 import { canPublish } from "../lib/publisher";
 import { awayEntry, catalogEntry, loadCatalog, openStoreApp, storeApp, useStoreAccess, type CatalogApp } from "../lib/catalog";
@@ -456,12 +456,16 @@ export function Dashboard() {
     if (!entry) throw new Error("That app isn't here.");
     return storeApp(entry);
   }
-  /** Takes icons off Home, by their keys, or puts them back on it. */
-  function setOff(ids: string[], hidden: boolean) {
-    // Back on Home under every name it was saved by.
-    if (!hidden) ids = [...ids, ...[...names].flatMap(([was, now]) => (ids.includes(now) ? was : []))];
-    setSaved((was) => ({ ...was, hidden: [...(was.hidden ?? []).filter((k) => !ids.includes(k)), ...(hidden ? ids : [])] }));
-    void setHomeHidden(ids, hidden).catch(fail);
+  /** Takes icons off Home, by their keys: hidden, or removed (lib/apps.ts says what each is). */
+  function takeOff(ids: string[], off: typeof hideFromHome | typeof removeFromHome) {
+    setSaved((was) => ({ ...was, hidden: [...(was.hidden ?? []).filter((k) => !ids.includes(k)), ...ids] }));
+    void off(ids).catch(fail);
+  }
+  /** Puts them back, under every name each was saved by. */
+  function putBack(ids: string[]) {
+    ids = [...ids, ...[...names].flatMap(([was, now]) => (ids.includes(now) ? was : []))];
+    setSaved((was) => ({ ...was, hidden: (was.hidden ?? []).filter((k) => !ids.includes(k)) }));
+    void showOnHome(ids).catch(fail);
   }
   /** Whether an icon is one Home adds by itself, for what isn't here: the store, or an app until its first open. It keeps nothing, so Remove only takes it away. */
   const standsIn = (id: string) => id === STORE_ID || notHere.has(id);
@@ -473,7 +477,7 @@ export function Dashboard() {
     const list = ids.flatMap((id) => appOf(id) ?? []);
     const others = ids.filter((id) => !appOf(id) && standsIn(id));
     const drop = async () => {
-      setOff(others, true);
+      takeOff(others, removeFromHome);
       setPicked((was) => was.filter((id) => !others.includes(id)));
     };
     if (list.length) return confirmRemoveApps(list, others.length ? drop : undefined);
@@ -482,7 +486,7 @@ export function Dashboard() {
     const detail = others.includes(STORE_ID)
       ? `${touched() ? "Touch and hold" : "Right-click"} Home to show it again`
       : `${others.some((id) => mayListFiles(notHere.get(id)?.id)) ? "Your files stay where they are. " : ""}${account === "signed-in" ? "Gone on all your devices. " : ""}${notHere.get(one?.key ?? "")?.away ? "A device that has it keeps it" : `${storePlace.name} has it`}`;
-    setAlert({ id: Date.now(), text: `${one?.name ?? `${others.length} apps`} removed`, detail: one || others.includes(STORE_ID) ? detail : "", action: { label: "Undo", run: () => setOff(others, false) } });
+    setAlert({ id: Date.now(), text: `${one?.name ?? `${others.length} apps`} removed`, detail: one || others.includes(STORE_ID) ? detail : "", action: { label: "Undo", run: () => putBack(others) } });
   }
   const appItem = (a: AppSummary): AppsItem => ({
     key: a.id,
@@ -668,9 +672,9 @@ export function Dashboard() {
   const hideIcons = (ids: string[]) => {
     const what = ids.some((id) => pinOf(id)) ? "item" : "app";
     const count = ids.length === 1 ? `1 ${what}` : `${ids.length} ${what}s`;
-    setOff(ids, true);
+    takeOff(ids, hideFromHome);
     setPicked([]);
-    setAlert({ id: Date.now(), text: `${count} hidden from Home`, action: { label: "Undo", run: () => setOff(ids, false) } });
+    setAlert({ id: Date.now(), text: `${count} hidden from Home`, action: { label: "Undo", run: () => putBack(ids) } });
   };
   /** Takes a file or a folder off Home: it stays where it is, Browse puts it back, and so does the toast. */
   const unpin = ({ key, ...pin }: HomePin) => {
@@ -888,7 +892,7 @@ export function Dashboard() {
           {/* What may be off Home: the store, always here, with the way back for its icon once that is removed. */}
           {store && <MenuSeparator />}
           {store && <MenuItem icon="store-01" onClick={() => navigate(STORE_PATH)}>{storePlace.name}</MenuItem>}
-          {storeHidden && <MenuItem icon="home-01" onClick={() => setOff([STORE_ID], false)}>Show {storePlace.name} on Home</MenuItem>}
+          {storeHidden && <MenuItem icon="home-01" onClick={() => putBack([STORE_ID])}>Show {storePlace.name} on Home</MenuItem>}
           {/* Then what a click on the ground can't say: every app picked, or none, and how Home looks (components/PagePanels.tsx). */}
           <MenuSeparator />
           <MenuItem icon="cursor-02" disabled={!pickable.current.length} onClick={() => setPicked(pickable.current)}>Select all</MenuItem>

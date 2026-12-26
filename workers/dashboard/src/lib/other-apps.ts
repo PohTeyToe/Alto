@@ -2,7 +2,7 @@
 // the server lets read each list (catalog.ts), kept while the shell runs, and added or opened from there.
 import { copyOf } from "../../app-moves";
 import { CATEGORIES, OTHER_CATEGORY } from "../../explore/categories";
-import { getHomeLayout, setAwayHidden, type AppSummary, type InstalledApp, type SavedHome } from "./apps";
+import { getHomeLayout, hideFromHome, showOnHome, type AppSummary, type InstalledApp, type SavedHome } from "./apps";
 import { awayEntry, loadCatalog, loadUnpublished, newestBuild, openStoreApp, storeApp, type CatalogApp } from "./catalog";
 import { accountNow, CloudError } from "./cloud";
 import { addedByPerson } from "./first-open";
@@ -167,7 +167,8 @@ export async function addOthers(list: string): Promise<void> {
 /** Puts the icon of one from another device on Home, or takes it off. */
 export async function otherOnHome(key: string, on: boolean): Promise<void> {
   const away = awayOf(await getHomeLayout(), key.slice(OTHER.length));
-  if (!away || !(await setAwayHidden(away.key, !on))) throw new CloudError("no-app", "That app isn't on your other devices any more.");
+  if (!away) throw new CloudError("no-app", "That app isn't on your other devices any more.");
+  await (on ? showOnHome : hideFromHome)([away.key]);
 }
 /** Its newest build, to read from where it is served. */
 export async function otherBuild(key: string): Promise<Pick<InstalledApp, "bundleId" | "bundle" | "bundleUrl" | "bundleHash">> {

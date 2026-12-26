@@ -180,7 +180,7 @@ const append = (r: Records, icons: string[]): Records => (icons.length ? arrange
 export function changes(r: Records, local: LocalHome): { records: Records; arranged: boolean } {
   const { apps, icon } = here(local);
   const hidden = new Set((local.hidden ?? []).flatMap((k) => icon(k) ?? []));
-  /** Hidden, and still the person's (apps.ts setAwayHidden). */
+  /** Hidden, and still the person's (apps.ts hideFromHome). */
   const off = new Set((local.away ?? []).flatMap((a) => (a.off ? (icon(a.key) ?? []) : [])));
   const out: Records = {};
   let arranged = false;

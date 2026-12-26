@@ -870,34 +870,27 @@ async function putHidden(meta: IDBObjectStore, keys: string[], hidden: boolean):
   meta.delete(NO_STARTER_KEY);
 }
 
-/** Takes icons off Home, by their keys, or puts them back on it: an app here then under every key that stands for it. One that isn't here is removed so (setAwayHidden hides it). */
-export async function setHomeHidden(keys: string[], hidden: boolean): Promise<void> {
-  if (!hidden) {
-    const names = (await listApps()).map((a) => [a.id, ...standInsOf(a)]);
-    keys = [...new Set([...keys, ...names.filter((of) => of.some((key) => keys.includes(key))).flat()])];
-  }
-  const tx = await transaction(META, "readwrite");
-  await putHidden(tx.objectStore(META), keys, hidden);
-  await done(tx);
-  notifyAppsChanged();
-}
-
 /**
- * Hides the icon of an app that only another device has (`away`), or puts it back: it is still the person's then. Hidden by
- * setHomeHidden alone, such an app is removed, from their Home everywhere (home-records.ts changes). False when it isn't there any more.
+ * Hides icons, by their keys: each app is still the person's, on the device that has it, and Library puts it back. One
+ * that only another device has (`away`) says so (`off`), as it would count as removed without (home-records.ts changes).
  */
-export async function setAwayHidden(key: string, hidden: boolean): Promise<boolean> {
+export const hideFromHome = (keys: string[]): Promise<void> => setIcons(keys, true, true);
+/** Removes the icons that stand for what isn't here (the store, an app until its first open): from the person's Home on every device. An app here goes with removeApps, its data too. */
+export const removeFromHome = (keys: string[]): Promise<void> => setIcons(keys, true, false);
+/** Puts hidden or removed icons back: an app here under every key that stands for it. */
+export async function showOnHome(keys: string[]): Promise<void> {
+  const names = (await listApps()).map((a) => [a.id, ...standInsOf(a)]);
+  await setIcons([...new Set([...keys, ...names.filter((of) => of.some((key) => keys.includes(key))).flat()])], false, false);
+}
+/** `hidden`: off Home; `off`: and still the person's, where only another device has it. */
+async function setIcons(keys: string[], hidden: boolean, off: boolean): Promise<void> {
   const tx = await transaction(META, "readwrite");
   const meta = tx.objectStore(META);
-  const away = ((await req(meta.get(AWAY_KEY))) as SavedHome["away"]) ?? [];
-  const there = away.some((a) => a.key === key);
-  if (there) {
-    meta.put(away.map((a) => (a.key === key ? { ...a, off: hidden } : a)), AWAY_KEY);
-    await putHidden(meta, [key], hidden);
-  }
+  const away = (await req(meta.get(AWAY_KEY))) as SavedHome["away"];
+  if (away?.some((a) => keys.includes(a.key))) meta.put(away.map((a) => (keys.includes(a.key) ? { ...a, off } : a)), AWAY_KEY);
+  await putHidden(meta, keys, hidden);
   await done(tx);
-  if (there) notifyAppsChanged();
-  return there;
+  notifyAppsChanged();
 }
 
 /** Saves Home's layout after a drag there. */

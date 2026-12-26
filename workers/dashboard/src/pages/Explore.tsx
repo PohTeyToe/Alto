@@ -14,7 +14,7 @@ import { useLocation, useNavigate } from "react-router";
 import { copyOf } from "../../app-moves";
 import { Explore as LandingPage, type InShell } from "../../explore/Explore";
 import type { App } from "../../explore/AppDetails";
-import { listApps, onAppsChanged, setHomeHidden, type AppSummary } from "../lib/apps";
+import { listApps, onAppsChanged, showOnHome, type AppSummary } from "../lib/apps";
 import { loadCatalog, loadUnpublished, storeApp, type CatalogApp } from "../lib/catalog";
 import { useAccount } from "../lib/cloud";
 import { mine as added } from "../lib/brought";
@@ -99,7 +99,7 @@ export function Explore() {
   const toHome = ({ did }: App) => {
     // Off Home under what stands for it before it is here, or, hidden there since, under its own id.
     void listApps()
-      .then((apps) => setHomeHidden([...standInKeys(did), ...(copyOf(apps, did) ? [copyOf(apps, did)!.id] : [])], false))
+      .then((apps) => showOnHome([...standInKeys(did), ...(copyOf(apps, did) ? [copyOf(apps, did)!.id] : [])]))
       .then(() => navigate("/"), failed);
   };
   /** The app whose + someone signed out pressed: it says why it leaves for sign-in, before it does. */

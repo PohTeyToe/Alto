@@ -7,7 +7,7 @@
 // capability is the shell's to give, by DID: no prompt, no grant in Settings.
 // The DID is a did:web on Alto's own domain, so only Alto's key signs a
 // bundle that passes as it.
-import { addHomePin, forgetFavorites, getApp, getHomeLayout, getHomePins, listApps, oldFavorites, PIN, pinKey, removeHomePins, setHomeHidden, sourceLabel, type AppSummary, type HomePin, type InstalledApp } from "./apps";
+import { addHomePin, forgetFavorites, getApp, getHomeLayout, getHomePins, hideFromHome, listApps, oldFavorites, PIN, pinKey, removeHomePins, showOnHome, sourceLabel, type AppSummary, type HomePin, type InstalledApp } from "./apps";
 import { accountsOf } from "./accounts";
 import { forkPlan } from "./file-fork";
 import { forkFile, forkRefusal } from "./fork";
@@ -268,7 +268,7 @@ export async function appOnHome(key: string, on: boolean): Promise<void> {
   const app = apps.find((a) => APP + a.id === key);
   if (!app) throw new CloudError("no-app", "That app is gone.");
   const slot = slotKeys(apps).get(app.id);
-  await setHomeHidden(on ? [app.id, ...(slot ? [slot] : [])] : [slot ?? app.id], !on);
+  await (on ? showOnHome([app.id, ...(slot ? [slot] : [])]) : hideFromHome([slot ?? app.id]));
 }
 
 /** Whether an app's icon is on Home. */

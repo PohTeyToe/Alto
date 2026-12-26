@@ -6,7 +6,7 @@
 // It stays in Recents for KEPT_MS after it was last open, then goes with what it kept on this device. One with a file of
 // the person's (an app that keeps files, or a file on a host) stays: only they delete what they made.
 import { useEffect, useState } from "react";
-import { getApp, listApps, onAppsChanged, setHomeHidden, updateApp, type AppSummary } from "./apps";
+import { getApp, listApps, onAppsChanged, showOnHome, updateApp, type AppSummary } from "./apps";
 import { addedByPerson } from "./first-open";
 import { getLiveFile, isAppItself, listLiveFiles, liveFilesOf, removeAppsConfirm } from "./live-files";
 import { authorLine } from "./publisher";
@@ -52,7 +52,7 @@ export const broughtFrom = (app: AppSummary, verifiedId?: string) => `${app.brou
 /** Add: it is the person's from now on, and on Home. */
 export async function addBrought(app: AppSummary): Promise<void> {
   await addedByPerson(app.id);
-  await setHomeHidden([app.id], false);
+  await showOnHome([app.id]);
   say(`${broughtName(app)} is on your Home`);
 }
 
