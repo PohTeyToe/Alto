@@ -66,7 +66,7 @@ export type Sel = { anchor: Pos; focus: Pos };
 /** A "/" or an "@" being typed after: where it is, and what was typed since. */
 export type Slash = { sign: "/" | "@"; id: string; from: number; query: string };
 /** Whether what was typed after it can still be a name in its menu: a person's or a page's has spaces in it. */
-const naming = (sign: Slash["sign"], query: string) => (sign === "/" ? !/\s/.test(query) && query.length <= 24 : !/^\s|\n|\s\s/.test(query) && query.length <= 60);
+export const naming = (sign: Slash["sign"], query: string) => (sign === "/" ? !/\s/.test(query) && query.length <= 24 : !/^\s|\n|\s\s/.test(query) && query.length <= 60);
 /** What is selected, for the controls: the marks all of it has, its link, its color and the color it stands on if all of it has one, and its blocks' kind if they share one. */
 /** `whole`: it is blocks picked whole, not a stretch of the text. */
 export type Chosen = { collapsed: boolean; marks: number; href?: string; color?: Color; bg?: Color; kind?: Kind; ids: string[]; whole?: true };

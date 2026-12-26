@@ -2,6 +2,8 @@
 // of its own, so an app ships only the ones it uses, and each goes wherever the kit takes an icon. They belong to their owners.
 import type { LogoMark } from "./icons";
 
+/** Alto's own: its face, a circle with two eyes that what is behind it shows through. */
+export const AltoLogo: LogoMark = { w: 40, h: 40, body: "<path fill='currentColor' fill-rule='evenodd' d='M20 0a20 20 0 1 0 0 40 20 20 0 0 0 0-40zM15.2 14.5a3 3 0 1 1 0 6 3 3 0 0 1 0-6zM24.8 14.5a3 3 0 1 1 0 6 3 3 0 0 1 0-6z'/>" };
 export const BaseUiLogo: LogoMark = { w: 24, h: 24, body: "<path fill='currentColor' d='M13.082 6.562a.52.52 0 0 0-.546.529V24a8.727 8.727 0 0 0 .546-17.438M11.446 9.6V24c-4.82 0-8.728-4.298-8.728-9.6V0c4.82 0 8.728 4.298 8.728 9.6Z'></path>" };
 export const NextjsLogo: LogoMark = { w: 24, h: 24, body: "<path fill='currentColor' d='M18.665 21.978C16.758 23.255 14.465 24 12 24 5.377 24 0 18.623 0 12S5.377 0 12 0s12 5.377 12 12c0 3.583-1.574 6.801-4.067 9.001L9.219 7.2H7.2v9.596h1.615V9.251l9.85 12.727Zm-3.332-8.533 1.6 2.061V7.2h-1.6v6.245Z'></path>" };
 export const PnpmLogo: LogoMark = { w: 24, h: 24, body: "<path fill='#f69220' d='M0 0v7.5h7.5V0zm8.25 0v7.5h7.498V0zm8.25 0v7.5H24V0zM2 2h3.5v3.5H2zm8.25 0h3.498v3.5H10.25zm8.25 0H22v3.5h-3.5zM8.25 8.25v7.5h7.498v-7.5zm8.25 0v7.5H24v-7.5zm2 2H22v3.5h-3.5zM0 16.5V24h7.5v-7.5zm8.25 0V24h7.498v-7.5zm8.25 0V24H24v-7.5z'></path>" };

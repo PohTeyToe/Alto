@@ -2,6 +2,8 @@
 // 24 grid, in one line 1.5 wide with round ends, in the color of where they stand. What a thing is is drawn in full;
 // what is inside it or behind it is lighter, by opacity, so a glyph reads the same in light and in dark. They are
 // shown from 16px to 44px, so each is a few lines and nothing is finer than the grid.
+import { File01Icon } from "@hugeicons/core-free-icons";
+import { Icon } from "alto-ui/kit";
 import type { ReactNode } from "react";
 import type { GlyphName } from "../backend/src/glyphs";
 
@@ -334,3 +336,14 @@ export function Glyph({ name, size = 20 }: { name: string; size?: number }) {
     </svg>
   );
 }
+
+/** Whether a page's icon is one this page draws: an emoji, or a glyph it has. A glyph it doesn't know is no icon. */
+export const drawn = (icon: string) => !!icon && (!icon.startsWith(GLYPH) || !!glyphOf(icon));
+/** A page's icon as it is drawn: its emoji as itself, its glyph at `size`. */
+export const PageIcon = ({ icon, size }: { icon: string; size: number }) => (icon.startsWith(GLYPH) ? <Glyph name={glyphOf(icon) ?? ""} size={size} /> : icon);
+/** A page's icon in a list of pages: its emoji or its glyph, or the plain page's. */
+export const PageMark = ({ icon }: { icon: string }) => (
+  <span className="page-row-icon" aria-hidden>
+    {drawn(icon) ? <PageIcon icon={icon} size={16} /> : <Icon name={File01Icon} />}
+  </span>
+);

@@ -80,18 +80,7 @@ export function Composer({ label = "Message", text, hints = NO_HINTS, files = []
           onFiles!([...e.dataTransfer.files]);
         }}
       >
-        {files.length > 0 && (
-          <ul className="composer-files" aria-label="Files">
-            {files.map((file) => (
-              <li key={file.id} data-problem={!!file.problem || undefined} title={file.problem}>
-                <span className="composer-thumb">{file.waiting ? <span className="spin" /> : file.image ? <img src={file.image} alt="" /> : <Icon name={file.icon ?? File01Icon} size={14} />}</span>
-                <span className="composer-name">{file.name}</span>
-                {(file.waiting || file.problem) && <span className="sr-only">{file.problem ?? "Being added"}</span>}
-                {onRemoveFile && <Remove name={file.name} onClick={() => onRemoveFile(file.id)} />}
-              </li>
-            ))}
-          </ul>
-        )}
+        {files.length > 0 && <ComposerFiles files={files} onRemove={onRemoveFile} />}
         <div className="composer-words" data-listening={!!listening || undefined}>
           <textarea
             ref={field}
@@ -153,6 +142,19 @@ export function Composer({ label = "Message", text, hints = NO_HINTS, files = []
     </form>
   );
 }
+/** What goes with a message, each small, by its name. `onRemove`: while it isn't sent. */
+export const ComposerFiles = ({ files, onRemove }: { files: ComposerFile[]; onRemove?: (id: string) => void }) => (
+  <ul className="composer-files" aria-label="Files">
+    {files.map((file) => (
+      <li key={file.id} data-problem={!!file.problem || undefined} title={file.problem}>
+        <span className="composer-thumb">{file.waiting ? <span className="spin" /> : file.image ? <img src={file.image} alt="" /> : <Icon name={file.icon ?? File01Icon} size={14} />}</span>
+        <span className="composer-name">{file.name}</span>
+        {(file.waiting || file.problem) && <span className="sr-only">{file.problem ?? "Being added"}</span>}
+        {onRemove && <Remove name={file.name} onClick={() => onRemove(file.id)} />}
+      </li>
+    ))}
+  </ul>
+);
 const NO_HINTS: string[] = [];
 const LISTENING = ["Listening"];
 

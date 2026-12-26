@@ -1,6 +1,6 @@
 // Dictation: the browser's own speech recognition, where it has one (Chrome and Edge, whose maker turns the sound into
 // text, and Safari). A frame gets the microphone only once the person allowed the app, as its page starts: the first time,
-// Chat asks and starts again.
+// the app asks and starts again. It names "microphone" in its manifest's alto.apis.
 import { alto } from "@alto-os/sdk";
 
 interface Recognition {
@@ -38,8 +38,8 @@ export function dictate({ heard, ended, mayRestart }: { heard: (text: string) =>
 /** After a refusal: asks the person where they never were, and starts the page again to have the microphone. The words where that doesn't help. */
 async function allow(mayRestart: () => boolean): Promise<string | undefined> {
   const was = await alto.permissions.query("microphone");
-  if (was === "granted" && sessionStorage.getItem("mic")) return "This browser doesn't let Chat listen. Your keyboard's own dictation works.";
-  if (was !== "granted" && (await alto.permissions.request("microphone")) !== "granted") return "Chat isn't allowed to use the microphone. Allow it in Settings, under App permissions.";
+  if (was === "granted" && sessionStorage.getItem("mic")) return "This browser doesn't let apps in Alto listen. Your keyboard's own dictation works.";
+  if (was !== "granted" && (await alto.permissions.request("microphone")) !== "granted") return "This app isn't allowed to use the microphone. Allow it in Settings, under App permissions.";
   if (!mayRestart()) return "Allowed. Press Dictate again once this answer is done.";
   sessionStorage.setItem("mic", "1");
   await alto.restart();

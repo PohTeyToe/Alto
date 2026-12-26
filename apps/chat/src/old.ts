@@ -11,7 +11,7 @@ import { CloudError } from "@alto-os/sdk";
 import { MAX_MESSAGE, type Attached, type Made, type Message, type Part } from "../backend/src/chat";
 import type { Brought } from "../backend/src/host";
 import { cut, cutAll, cutOutput, cutTo } from "./assistant";
-import { attach } from "./files";
+import { attach } from "alto-ui/attach";
 import type { OldChatHere, OldChatsAsk, OldChatsHere } from "../../../workers/dashboard/src/lib/old-chats.ts";
 import { NotReached, type Found, type Line } from "./original";
 

@@ -1,5 +1,7 @@
-// What may be attached: pictures, made as small as the model looks at them, and text files.
-import type { Attached } from "../backend/src/chat";
+// What may be attached to a message for a model: pictures, made as small as the model looks at them, and text files.
+
+/** A picture (a data: address) or a text file, as it was attached. */
+export type Attached = { name: string; type: "image" | "text"; data: string };
 
 /** The longer side the model sees a picture at; a bigger one only takes room. */
 const SIDE = 1568;
@@ -24,7 +26,7 @@ export async function attach(file: File): Promise<Attached> {
   if (PICTURES.includes(file.type)) {
     if (file.size <= SMALL) return { name: file.name, type: "image", data: await dataUrl(file) };
     const picture = await createImageBitmap(file).catch(() => {
-      throw new Error(`${file.name} isn't a picture Chat can read.`);
+      throw new Error(`${file.name} isn't a picture that can be read.`);
     });
     const canvas = document.createElement("canvas");
     const pen = canvas.getContext("2d")!;
@@ -44,7 +46,7 @@ export async function attach(file: File): Promise<Attached> {
     }
   }
   const text = await file.text();
-  if (text.includes("\0")) throw new Error(`Chat can't read ${file.name}: it takes pictures and text files.`);
+  if (text.includes("\0")) throw new Error(`${file.name} can't be read: only pictures and text files can.`);
   if (text.length > MAX_TEXT) throw new Error(`${file.name} is too long: a text file may have ${MAX_TEXT.toLocaleString("en")} characters.`);
   return { name: file.name, type: "text", data: text };
 }

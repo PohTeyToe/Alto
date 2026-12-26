@@ -13,7 +13,7 @@
   border-radius: 999px;
   background: var(--surface);
   box-shadow: var(--shadow-card);
-  color: var(--ink-2);
+  color: var(--ink);
   transition: right 300ms var(--ease);
 }
 .chat-bubble:is(:hover, :focus-visible) {
@@ -94,18 +94,20 @@
   display: flex;
   align-items: center;
   flex: none;
+  gap: 8px;
   height: 46px;
-  padding: 0 6px 0 16px;
+  padding: 0 6px 0 14px;
   color: var(--ink-2);
   font-size: 13px;
   line-height: 18px;
 }
+.chat-head > svg {
+  flex: none;
+  color: var(--ink);
+}
 .chat-title {
   margin-right: auto;
   font-weight: 500;
-}
-.chat-head > .chat-spin {
-  margin-inline: 8px;
 }
 .chat-head > .ib {
   color: var(--ink-3);
@@ -164,6 +166,13 @@
   background: var(--hover);
   overflow-wrap: anywhere;
   white-space: pre-wrap;
+}
+.chat-turn > .composer-files {
+  justify-content: flex-end;
+  padding: 0;
+}
+.chat-turn > .composer-files + .chat-said {
+  margin-top: 6px;
 }
 .chat-answer {
   margin-top: 16px;
@@ -265,16 +274,37 @@
   background: var(--line);
 }
 
-/* The field and the button that sends, under a hairline. */
+/* What is attached, and under it the field with its buttons, under a hairline. */
 .chat-write {
-  display: flex;
-  align-items: flex-end;
+  display: grid;
   flex: none;
   gap: 8px;
-  padding: 8px 8px 8px 16px;
+  padding: 8px;
   border-top: 1px solid var(--line);
 }
-.chat-write > textarea {
+.chat-write > .composer-files {
+  max-height: 120px;
+  overflow-y: auto;
+  padding: 0;
+}
+.chat-problem {
+  padding: 0 8px;
+  color: var(--danger-ink);
+  font-size: 13px;
+  line-height: 18px;
+}
+.chat-field {
+  display: flex;
+  align-items: flex-end;
+  gap: 4px;
+}
+.chat-field > .ib {
+  color: var(--ink-2);
+}
+.chat-field > .is-hearing {
+  color: var(--danger-ink);
+}
+.chat-field > textarea {
   flex: 1;
   min-width: 0;
   margin: 3px 0;
@@ -286,6 +316,6 @@
   font: inherit;
   resize: none;
 }
-.chat-write > textarea::placeholder {
+.chat-field > textarea::placeholder {
   color: var(--ink-4);
 }

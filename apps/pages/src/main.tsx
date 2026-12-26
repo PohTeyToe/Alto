@@ -24,8 +24,6 @@ import {
   Download01Icon,
   DragDropVerticalIcon,
   File01Icon,
-  DashboardSquare01Icon,
-  FolderLibraryIcon,
   FunctionIcon,
   FileAddIcon,
   Heading01Icon,
@@ -42,7 +40,6 @@ import {
   MoreHorizontalIcon,
   Link02Icon,
   LinkSquare02Icon,
-  Message01Icon,
   PanelLeftCloseIcon,
   PanelLeftOpenIcon,
   PencilEdit02Icon,
@@ -57,7 +54,6 @@ import {
   SolidLine01Icon,
   SourceCodeIcon,
   SourceCodeSquareIcon,
-  SparklesIcon,
   TableIcon,
   Tag01Icon,
   TextBoldIcon,
@@ -68,7 +64,6 @@ import {
   TextStrikethroughIcon,
   TextUnderlineIcon,
   Undo02Icon,
-  UserAdd01Icon,
   UserIcon,
   Unlink02Icon,
   Upload01Icon,
@@ -76,35 +71,38 @@ import {
 import { alto, CloudError, type AppFile, type Linkable, type LiveWorker, type LiveWorkerProfile } from "@alto-os/sdk";
 import { cloudTransport } from "@alto-os/sdk/statewire";
 import { useAppName } from "alto-ui/app-name";
-import { commitFirst, composing, escapes } from "alto-ui/keys";
+import { commitFirst, composing } from "alto-ui/keys";
 import { copyText } from "alto-ui/clipboard";
 import { errorText } from "alto-ui/error-text";
-import { fileIcon } from "alto-ui/file-icon";
-import { Avatar, ChoiceField, Confirm, cx, Dialog, Fold, Icon, IconButton, Item, keep, keys, LikeButton, Line, Menu, Panel, Pop, SidebarItem, SidebarSection, Skeleton, SkeletonReveal, Sub, Switch, Tip, Toasts, useBack, useNarrow, Waiting, type AnyIcon, type Toast } from "alto-ui/kit";
+import { Avatar, ChoiceField, Confirm, Dialog, Fold, Icon, IconButton, Item, keep, keys, LikeButton, Line, Menu, Panel, Pop, SidebarItem, SidebarSection, Skeleton, SkeletonReveal, Sub, Switch, Tip, Toasts, useBack, useNarrow, Waiting, type AnyIcon, type Toast } from "alto-ui/kit";
 import { BACKGROUNDS, Bg } from "alto-ui/kit/bg";
 import { CalendarPop } from "alto-ui/kit/calendar";
+import { AltoLogo } from "alto-ui/kit/logos";
 import { ScrollFade } from "alto-ui/kit/scroll-fade";
 import { isDark, setDark, useDark } from "alto-ui/kit/theme";
 import { useCanWrite } from "alto-ui/live";
 import { useMarquee } from "alto-ui/marquee";
-import { Fragment, isValidElement, lazy, Suspense, useCallback, useEffect, useId, useLayoutEffect, useMemo, useReducer, useRef, useState, type CSSProperties, type FormEvent, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
+import { Fragment, lazy, Suspense, useCallback, useEffect, useId, useLayoutEffect, useMemo, useReducer, useRef, useState, type CSSProperties, type FormEvent, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
 import { createRoot } from "react-dom/client";
-import { StatewireClient, useStatewire, type Statewire } from "statewire";
+import { useStatewire, type Statewire } from "statewire";
 import { addComment, apply, CODES, COMMENTS, diff, editComment, gridText, MAX, skillName, reactComment, readComment, readEdit, removeComment, resolveComment, sandboxText, PROJECT, SOLIDS, tableText, type SandboxFile, type Block, type CommentInput, type Edit, type Kind, type Where } from "../backend/src/doc";
 import type { About, Commands, State } from "../backend/src/host";
 import { GLYPHS } from "../backend/src/glyphs";
 import { assistantOf } from "./assistant";
 import { Chat } from "./chat";
+import { Float } from "./float";
 import { filesOf, fromText, gridIn, rowsOf, toDocument, toPlain, toText } from "./clip";
 import { Editor } from "./editor";
-import { Glyph, GLYPH, glyphOf } from "./glyphs";
+import { drawn, GLYPH, glyphOf, PageIcon, PageMark } from "./glyphs";
 import { IconPicker } from "./icon-picker";
 import { Composer, Marks, offsetIn, Thread, Threads, type About as Quoted, type Writer } from "./comments";
 import { Peers, whereNow, type Cursor } from "./peers";
+import { reach } from "./reach";
 import { Example, type Ran } from "./example";
 import { componentsOf } from "./react";
 import { Files, Sandbox, SandboxHead } from "./sandbox";
 import { DocTable } from "./table";
+import { menuKey, Rows, sayDay, TagMenu, useTags, type Tag, type TagSources } from "./tagging";
 import { BIT, COLORS, fromMarkdown, inAlto, isTag, linkOf, pageOf, plain, type Color, type Mark } from "./inline";
 import { AppPage } from "./app";
 import { DocGrid } from "./grid";
@@ -135,7 +133,7 @@ function optimistic(draft: State, command: Statewire.Command<Commands>) {
 }
 
 /** The sections the menus of blocks are in, in their order, after Base's DocSlashMenu. */
-const GROUPS = ["Assistant", "People", "Dates", "Files", "Apps", "Chats", "Pages", "Components", "Basic", "Advanced"] as const;
+const GROUPS = ["Alto", "People", "Dates", "Files", "Apps", "Chats", "Pages", "Components", "Basic", "Advanced"] as const;
 type Group = (typeof GROUPS)[number];
 /**
  * What a block can be, as the menus name it, in the order they list it. `about`: a few words on what it is, beside its
@@ -162,22 +160,11 @@ const KINDS: { kind: Kind; label: string; icon: AnyIcon; about: string; group: G
 ];
 /** What the "/" menu offers before the blocks: things the page does. */
 const DOES: { kind: "assistant" | "page" | "link" | "templates"; label: string; icon: AnyIcon; about: string; group: Group; find: string }[] = [
-  { kind: "assistant", label: "Ask the assistant", icon: SparklesIcon, about: "Write or edit this page", group: "Assistant", find: "ai chat help generate" },
+  { kind: "assistant", label: "Ask Alto", icon: AltoLogo, about: "Write or edit this page", group: "Alto", find: "ai assistant chat help generate" },
   { kind: "page", label: "Page", icon: FileAddIcon, about: "A new page inside this one", group: "Pages", find: "subpage new" },
   { kind: "link", label: "Link to page", icon: LinkSquare02Icon, about: "A link to one of your pages", group: "Pages", find: "mention reference" },
   { kind: "templates", label: "Templates", icon: LayoutTemplateIcon, about: "Start from a ready page", group: "Pages", find: "template start" },
 ];
-/** The tabs of the "@" menu, and the days it offers, by how far off they are. */
-const TABS = ["All", "People", "Files", "Apps", "Chats"] as const;
-const DAYS = [["Today", 0], ["Tomorrow", 1], ["Yesterday", -1]] as const;
-const DAY = new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeZone: "UTC" });
-/** A day ("2026-12-26") in the person's own way of writing one. */
-const sayDay = (day: string) => DAY.format(new Date(day));
-/** The day here that is `off` days from now. */
-const dayFrom = (off: number) => {
-  const now = new Date();
-  return new Date(Date.UTC(now.getFullYear(), now.getMonth(), now.getDate() + off)).toISOString().slice(0, 10);
-};
 /** A block that holds words can become any of these. */
 const TURNS = KINDS.filter((k) => !SOLIDS.includes(k.kind));
 /**
@@ -484,29 +471,8 @@ function LinkForm({ href, pages, onSet }: { href?: string; pages: Listed[]; onSe
   );
 }
 
-/**
- * What floats over the page while `show`: it comes in (styles.css, .floats) and, a little quicker, goes the way it
- * came, showing as it goes what it showed last. `children` is asked only while it shows.
- */
-function Float({ show, children }: { show: boolean; children: () => ReactNode }) {
-  const last = useRef<ReactNode>(null);
-  const [here, setHere] = useState(show);
-  if (show) last.current = children();
-  if (show && !here) setHere(true);
-  useEffect(() => {
-    if (show) return;
-    const gone = setTimeout(() => setHere(false), 80);
-    return () => clearTimeout(gone);
-  }, [show]);
-  return here ? (
-    <div className="float" data-leaving={!show || undefined} inert={!show}>
-      {last.current}
-    </div>
-  ) : null;
-}
-
 /** One of the person's pages, as their list shows it: its file, and what the page says of itself (its name while it can't be asked). */
-type Listed = About & { file: AppFile };
+export type Listed = About & { file: AppFile };
 const LISTED = "pages.list";
 /** The list as it was last read on this device: shown at once the next time, while it is read again. */
 function listKept(): Listed[] | undefined {
@@ -581,13 +547,9 @@ function usePages(): { pages?: Listed[]; failed?: string; reload: () => void } {
       (e: unknown) => setFailed(errorText(e)),
     );
   }, []);
-  return { pages, failed, reload };
+  return useMemo(() => ({ pages, failed, reload }), [pages, failed, reload]);
 }
 
-/** Whether a page's icon is one this page draws: an emoji, or a glyph it has (glyphs.tsx). A glyph it doesn't know is no icon. */
-const drawn = (icon: string) => !!icon && (!icon.startsWith(GLYPH) || !!glyphOf(icon));
-/** A page's icon as it is drawn: its emoji as itself, its glyph at `size`. */
-const PageIcon = ({ icon, size }: { icon: string; size: number }) => (icon.startsWith(GLYPH) ? <Glyph name={glyphOf(icon) ?? ""} size={size} /> : icon);
 /** A page's icon as it is said: its emoji, or its glyph's name. */
 const iconSaid = (icon: string) => (icon.startsWith(GLYPH) ? (GLYPHS.find((g) => g.name === glyphOf(icon))?.label ?? "None") : icon);
 
@@ -683,13 +645,6 @@ function Skill({ name, about, canEdit, onChange }: { name: string; about: string
     </div>
   );
 }
-
-/** A page's icon in a list of pages: its emoji or its glyph, or the plain page's. */
-const PageMark = ({ icon }: { icon: string }) => (
-  <span className="page-row-icon" aria-hidden>
-    {drawn(icon) ? <PageIcon icon={icon} size={16} /> : <Icon name={File01Icon} />}
-  </span>
-);
 
 /**
  * The person's pages, in the panel the app's own button opens, in the kit's sidebar rows: those pinned under their own
@@ -1373,8 +1328,7 @@ function Sheet({ file, state, canEdit, people, members, onMembers, cursors, onWh
   const [draft, setDraft] = useState<string>();
   /** Which row of the "/" menu the keys are on. */
   const [row, setRow] = useState(0);
-  /** The "@" menu's tab, and what outside Pages it can link to. `ask`: the person hasn't been asked for the names. */
-  const [tab, setTab] = useState<(typeof TABS)[number]>("All");
+  /** What outside Pages there is to link to. `ask`: the person hasn't been asked for the names. */
   const [linkable, setLinkable] = useState<{ all?: Linkable[]; ask?: boolean; problem?: string }>();
   /** A popup of the marks' pill is open: the pill stays while the focus is in it. */
   const [busy, setBusy] = useState(false);
@@ -1567,63 +1521,26 @@ function Sheet({ file, state, canEdit, people, members, onMembers, cursors, onWh
   // A sandbox page's components are rows of it, each an example that starts with its name.
   const components = slash && project ? componentsOf(files).map(({ name, path }) => ({ kind: "example" as const, label: name, icon: ComponentIcon, about: `From ${path}`, group: "Components" as const, find: "example component", text: `<${name} />` })) : [];
   const offered = [...DOES, ...components, ...KINDS.filter((k) => k.kind === "example"), ...KINDS.filter((k) => k.kind !== "example")];
-  type Offer = ((typeof DOES)[number] | (typeof KINDS)[number] | { kind: "tag" | "share" | "names"; label: string; icon?: ReactNode | AnyIcon; about?: string; group: Group }) & { text?: string; href?: string };
-  /**
-   * What the "@" menu offers, by the tab it is on: those on the page by name, the person last (with nobody else to tag,
-   * a way to have them here), a few days, then their other apps' files, their apps, their conversations in Chat, and their pages. All has the first
-   * few of each.
-   */
+  type Offer = ((typeof DOES)[number] | (typeof KINDS)[number] | Tag) & { text?: string; href?: string };
   const typed = slash?.sign === "@" ? slash.query.trim().toLowerCase() : undefined;
-  const has = (name: string) => name.toLowerCase().includes(typed!);
-  const outside = tab === "Files" || tab === "Apps" || tab === "Chats";
-  const offers: Offer[] = typed === undefined ? [] : [
-    ...(members ?? []).filter((m) => m.name && has(m.name)).sort((a, b) => Number(a.id === self.id) - Number(b.id === self.id)).map((m): Offer => ({ kind: "tag", label: m.name!, icon: <Avatar name={m.name} image={m.image} size={20} />, about: m.id === self.id ? "You" : m.role === "viewer" ? "View only" : "Can edit", group: "People", text: `@${m.name}`, href: `person:${m.id}` })),
-    ...(members && !typed && !members.some((m) => m.name && m.id !== self.id) ? [{ kind: "share", label: "Share this page", icon: UserAdd01Icon, about: "To tag other people", group: "People" } satisfies Offer] : []),
-    ...DAYS.filter(([name]) => has(name)).map(([name, days]): Offer => {
-      const day = dayFrom(days);
-      return { kind: "tag", label: name, about: sayDay(day), group: "Dates", text: sayDay(day), href: `date:${day}` };
-    }),
-    ...(linkable?.all ?? []).filter((x) => has(x.name)).map((x): Offer => ({
-      kind: "tag",
-      label: x.name,
-      icon: x.kind === "file" ? fileIcon(x.app, x.name) : x.kind === "chat" ? Message01Icon : x.app.icon ? <img src={x.app.icon} alt="" /> : DashboardSquare01Icon,
-      group: x.kind === "file" ? "Files" : x.kind === "app" ? "Apps" : "Chats",
-      text: x.name,
-      href: linkOf(x.url),
-    })),
-    // Until the person was asked, what opening one of their tabs does.
-    ...(linkable?.ask && (!typed || outside) ? [{ kind: "names", label: "Show your files, apps and chats", icon: FolderLibraryIcon, about: "Alto asks once", group: outside ? tab : "Files" } satisfies Offer] : []),
-    ...(listed.pages ?? []).filter((p) => p.file.actor !== file && has(p.title || "Untitled")).map((p): Offer => ({ kind: "tag", label: p.title || "Untitled", icon: <PageMark icon={p.icon} />, group: "Pages", text: p.title || "Untitled", href: `page:${p.file.actor}` })),
-  ];
-  const few = typed ? 6 : 3;
-  const tagged = tab === "All" ? offers.filter((o, i) => o.group === "People" || i - offers.findIndex((x) => x.group === o.group) < few) : offers.filter((o) => o.group === tab || (tab === "Files" && o.group === "Pages"));
-  /** Its names are on their way: the menu waits for them. */
-  const waiting = typed !== undefined && (!members || (!listed.pages && !listed.failed) || !linkable);
   /** What outside Pages there is to link to, by name. `ask`: Alto may ask the person now. */
-  const readLinkable = (ask: boolean) =>
-    void alto.files.links({ ask }).then(
-      (all) => setLinkable({ all }),
-      (e: unknown) => setLinkable((was) => (e instanceof CloudError && e.code === "not-asked" ? { ask: true } : { all: was?.all, problem: errorText(e) })),
-    );
-  /** Another tab of the "@" menu. Opening one of what is outside Pages is what Alto's question is asked for. */
-  const openTab = (to: (typeof TABS)[number]) => {
-    setTab(to);
-    setRow(0);
-    if (to !== "All" && to !== "People" && !linkable?.all) readLinkable(true);
-  };
-  useEffect(() => {
-    if (typed === undefined) return;
-    setTab("All");
-    onMembers();
-    listed.reload();
-    readLinkable(false);
-  }, [typed === undefined]);
-  const found: Offer[] = typed !== undefined ? tagged : slash ? offered.filter((k) => k.kind !== "app" && (k.kind !== "example" || project) && `${k.label} ${k.kind} ${k.find}`.toLowerCase().includes(slash.query.trim().toLowerCase())) : [];
+  const readLinkable = useCallback(
+    (ask: boolean) =>
+      void alto.files.links({ ask }).then(
+        (all) => setLinkable({ all }),
+        (e: unknown) => setLinkable((was) => (e instanceof CloudError && e.code === "not-asked" ? { ask: true } : { all: was?.all, problem: errorText(e) })),
+      ),
+    [],
+  );
+  const sources = useMemo((): TagSources => ({ file, self: self.id, members, onMembers, onShare, listed, linkable, onLinkable: readLinkable }), [file, self.id, members, onMembers, onShare, listed, linkable, readLinkable]);
+  const tags = useTags(typed, sources);
+  const found: Offer[] = typed !== undefined ? tags.found : slash ? offered.filter((k) => k.kind !== "app" && (k.kind !== "example" || project) && `${k.label} ${k.kind} ${k.find}`.toLowerCase().includes(slash.query.trim().toLowerCase())) : [];
   /** A row of the "/" or "@" menu, picked: a block of its kind, a name in the words, or what the page does, with the sign taken out first. */
   const choose = (k: Offer) => {
     if (k.kind === "tag") return held.current?.tag(k.href!, k.text!);
     if (k.kind === "share") return (held.current?.pick(), onShare());
-    if (k.kind === "names") return outside ? readLinkable(true) : openTab("Files");
+    if (k.kind === "names") return tags.names();
+    if (k.kind === "upload") return;
     // A new table is three columns of headings over two rows, and takes the keyboard.
     if (k.kind === "table") return setMade(held.current?.pick("table", tableText([["", "", ""], ["", "", ""], ["", "", ""]])));
     // HTML starts as one empty box, with the keyboard in its code.
@@ -1639,12 +1556,12 @@ function Sheet({ file, state, canEdit, people, members, onMembers, cursors, onWh
   };
   const at = Math.min(row, found.length - 1);
   /** The "/" or "@" menu has something to show. A tab of "@" may be empty while another isn't. */
-  const offering = (typed === undefined ? found : offers).length > 0;
+  const offering = typed === undefined ? found.length > 0 : tags.any;
   /** The sections of the "/" menu that have a row now. */
   const sections = GROUPS.filter((group) => found.some((k) => k.group === group));
 
   // What the editor asks of the page reads the page as it is now.
-  const now = { state, send, found, at, slash, offering, tab, openTab, choose, openLink };
+  const now = { state, send, found, at, slash, offering, tags, choose, openLink };
   const latest = useRef(now);
   latest.current = now;
 
@@ -1655,17 +1572,8 @@ function Sheet({ file, state, canEdit, people, members, onMembers, cursors, onWh
       onChange: (edit) => latest.current.send(edit),
       onSelect: redraw,
       onKey(e) {
-        const { found, at, slash, offering, tab, openTab, choose } = latest.current;
-        if (!slash || !offering || e.metaKey || e.ctrlKey || e.altKey) return false;
-        // The "@" menu has tabs, and Tab goes through them.
-        if (slash.sign === "@" && e.key === "Tab" && !composing(e)) return openTab(TABS[(TABS.indexOf(tab) + (e.shiftKey ? TABS.length - 1 : 1)) % TABS.length]!), true;
-        if (escapes(e)) return made.dismiss(), true;
-        if (!found.length) return false;
-        if (e.key === "ArrowDown") setRow((at + 1) % found.length);
-        else if (e.key === "ArrowUp") setRow((at + found.length - 1) % found.length);
-        else if (e.key === "Enter" || e.key === "Tab") commitFirst(e) || choose(found[at]!);
-        else return false;
-        return true;
+        const { found, at, slash, offering, tags, choose } = latest.current;
+        return !!slash && offering && menuKey(e, { rows: found, at, onAt: setRow, onPick: choose, onTab: slash.sign === "@" ? tags.next : undefined, onClose: () => made.dismiss() });
       },
       onTop() {
         const field = title.current!;
@@ -1687,9 +1595,9 @@ function Sheet({ file, state, canEdit, people, members, onMembers, cursors, onWh
   });
   // A "/" or an "@" with nothing to offer is only that.
   useEffect(() => {
-    if (slash && !offering && !waiting) editor?.dismiss();
+    if (slash && !offering && !tags.waiting) editor?.dismiss();
   });
-  useEffect(() => setRow(0), [slash?.query]);
+  useEffect(() => setRow(0), [slash?.query, tags.tab]);
   // A grip that went with its menu open (its block was dragged, or deleted) takes the menu with it, unheard: no menu
   // is open then, or the next block's grip would never come.
   useEffect(() => {
@@ -1838,7 +1746,7 @@ function Sheet({ file, state, canEdit, people, members, onMembers, cursors, onWh
   const blank = blocks.every((b) => b.kind === "text" && !b.text);
   // The page's assistant works on the page as it is now, with what this person has selected in it.
   const assistant = assistantOf(file);
-  assistant.desk = { page: state, editor, canEdit, at: chosen?.ids ?? [], caret: !!chosen?.collapsed && !chosen.whole };
+  assistant.desk = { page: state, editor, canEdit, at: chosen?.ids ?? [], caret: !!chosen?.collapsed && !chosen.whole, members };
   /**
    * A file of Markdown or plain text from the person's computer, as a page's writing: this page's while it is empty, or
    * a new page's (`fresh`, as the menu's New page asks). Its first heading, or its name, is the title of a page with none.
@@ -2167,7 +2075,7 @@ function Sheet({ file, state, canEdit, people, members, onMembers, cursors, onWh
           <img src="/icon.svg" alt="" />
         </button>
       </Tip>
-      <Chat assistant={assistant} canEdit={canEdit} blank={blank} />
+      <Chat assistant={assistant} canEdit={canEdit} blank={blank} sources={sources} />
       <header className="bar">
         <div className="bar-side">
           {/* The panel of the person's pages, at the left. Its icon says what a press does, and it is tinted while the panel is open, as a button that is on. */}
@@ -2332,41 +2240,13 @@ function Sheet({ file, state, canEdit, people, members, onMembers, cursors, onWh
 
       <Float show={!!slash && offering && !!live}>
         {() => {
+          if (slash!.sign === "@") return <TagMenu tags={tags} at={at} onAt={setRow} onPick={choose} style={under(live!, 400, 360)} />;
           // After Base's DocSlashMenu: a section under its name, a hairline between two, and beside each row what it is.
-          // The "@" menu has tabs over it and no hairlines, and only All has the sections' names.
-          const tagging = slash!.sign === "@";
-          const height = tagging ? 400 : Math.min(8 + found.length * 32 + sections.length * 28 + (sections.length - 1) * 9, 352);
+          const height = Math.min(8 + found.length * 32 + sections.length * 28 + (sections.length - 1) * 9, 352);
           return (
-            <div className={cx("menu floats slash", tagging && "is-tagging")} style={under(live!, height, tagging ? 360 : 320)} onMouseDown={(e) => e.preventDefault()}>
-              {tagging && (
-                <div className="slash-tabs" role="tablist" aria-label="What to tag">
-                  {TABS.map((name) => (
-                    <button key={name} type="button" role="tab" tabIndex={-1} aria-selected={name === tab} onClick={() => openTab(name)}>
-                      {name}
-                    </button>
-                  ))}
-                </div>
-              )}
-              <ScrollFade key={tagging ? tab : "blocks"} role="listbox" aria-label={tagging ? "Tag a person, a day, a file, an app or a chat" : "Insert a block"}>
-                {found.map((k, i) => (
-                  <Fragment key={`${k.kind} ${k.href ?? k.label}`}>
-                    {k.group !== found[i - 1]?.group && (!tagging || tab === "All") && (
-                      <>
-                        {i > 0 && !tagging && <div className="slash-line" role="presentation" />}
-                        <div className="slash-group" role="presentation">
-                          {k.group}
-                        </div>
-                      </>
-                    )}
-                    <div className="slash-item" role="option" aria-selected={i === at} ref={i === at ? (el) => el?.scrollIntoView({ block: "nearest" }) : undefined} onPointerMove={() => i !== at && setRow(i)} onClick={() => choose(k)}>
-                      {isValidElement(k.icon) ? <span className="slash-face">{k.icon}</span> : k.icon ? <Icon name={k.icon as AnyIcon} size={16} /> : null}
-                      <span>{k.label}</span>
-                      {k.about && <small>{k.about}</small>}
-                    </div>
-                  </Fragment>
-                ))}
-                {tagging && outside && linkable?.problem && <p className="slash-note">{linkable.problem}</p>}
-                {tagging && !found.length && !(outside && linkable?.problem) && <p className="slash-note">{tab === "People" ? "Nobody on this page with that name" : outside && !linkable ? "Loading…" : `No ${tab.toLowerCase()} ${typed ? "with that name" : "yet"}`}</p>}
+            <div className="menu floats slash" style={under(live!, height, 320)} onMouseDown={(e) => e.preventDefault()}>
+              <ScrollFade role="listbox" aria-label="Insert a block">
+                <Rows rows={found} at={at} onAt={setRow} onPick={choose} named lined />
               </ScrollFade>
             </div>
           );
@@ -2760,7 +2640,7 @@ function Page({ worker, onSettled }: { worker: LiveWorker; onSettled: () => void
   /** A change to the comments, sent to the file: one it refuses says why. */
   const commented = (sent: Promise<unknown>) => void sent.catch((e: unknown) => said(errorText(e)));
 
-  const share = () => void alto.share().catch((e: unknown) => said(errorText(e)));
+  const share = useCallback(() => void alto.share().catch((e: unknown) => said(errorText(e))), []);
 
   /** This page's file among the person's, as Alto's file calls name it. */
   async function mine() {
@@ -2781,13 +2661,7 @@ function Page({ worker, onSettled }: { worker: LiveWorker; onSettled: () => void
   /** An edit to one of the person's pages by its file: this one through its own connection, another through one opened for it. */
   const change = async (actor: string, edit: Edit) => {
     if (actor === worker.id) return commands.edit(edit);
-    const client = new StatewireClient<State | undefined, Commands>({ transport: cloudTransport<State, Commands>(await alto.liveWorkers.open(actor)) });
-    try {
-      await client.until();
-      return await client.commands.edit(edit);
-    } finally {
-      client.dispose();
-    }
+    return reach(actor, (_, theirs) => theirs.edit(edit));
   };
   /** Another file of the person's that starts as `edit`, opened in its own tab. */
   const make = (edit: Edit) =>

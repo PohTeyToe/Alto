@@ -26,8 +26,8 @@ import { chatModel, CLAUDE_MODELS, DEFAULT_CHAT_MODEL, GPT_MODELS } from "./mode
 import type { Attached, Head, Message, Part, State, Stop } from "../backend/src/chat";
 import type { Commands } from "../backend/src/host";
 import { answer, isCut, type Progress } from "./assistant";
-import { canDictate, dictate } from "./dictate";
-import { ACCEPT, attach } from "./files";
+import { canDictate, dictate } from "alto-ui/dictate";
+import { ACCEPT, attach } from "alto-ui/attach";
 import { dropOld, hereOld, idOf, listOld, mayDrop, moveOld, originalHere, readOld, type Compared, type Here, type OldChat } from "./old";
 import { inAccount, keepOriginal, originalFile, originalHas, originalOf, placeFor, type Found } from "./original";
 

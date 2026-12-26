@@ -111,7 +111,7 @@ export const TEMPLATES: Template[] = [
     text: `Pages is a page of writing per file. This page is the guide: everything the app does, in one place. It is a page like any other, so try things out right here.
 ## Writing
 Click anywhere and type. **Enter** starts a new block: a paragraph, a heading, a row of a list, a quote, a code block, a sandbox, a table or a divider.
-- Type \`/\` for commands: a menu of every kind of block in its sections, with the assistant, a new subpage, a link to another of your pages and Templates at its top.
+- Type \`/\` for commands: a menu of every kind of block in its sections, with Ask Alto, a new subpage, a link to another of your pages and Templates at its top.
 - Type \`@\` to tag someone the page is shared with, to add a date, or to link to a page, a file, an app or a chat by its name.
 - Markdown works as you type. At the start of a line, then a space: \`#\` for a heading, \`-\` for a bullet, \`1.\` for a number, \`[ ]\` for a to-do, \`>\` for a quote. Three backticks make a code block and \`---\` a divider.
 - Select some words and a bar appears: **bold**, *italic*, <u>underline</u>, ~~strikethrough~~, ==highlight==, \`code\` and [links](https://alto-os.com), and the letter **A** gives them <color blue>a color</color> or <bg green>a ground</bg>.
@@ -309,8 +309,8 @@ Drag from the empty space beside the page to draw a band over several blocks. Th
 An empty page offers **Templates** and **Import**. Each template is shown as the page it makes. On an empty page a template fills that page; on a page with writing it opens a new one. Typing \`/templates\` opens them too.
 ## App info
 The app's icon at the bottom left opens App info: what Pages is, who it is by, what it may use and where its updates come from.
-## The assistant
-The round button at the bottom right opens the assistant. Ask it about the page, or say what to write or change: it edits the page as you watch, and Undo takes back what it did. It works on what you have selected when you say "this".
+## Ask Alto
+The round button at the bottom right opens Ask Alto. Ask it about the page, or say what to write or change: it edits the page as you watch, and Undo takes back what it did. It works on what you have selected when you say "this". Type \`@\` there, or press the plus, to name someone or to send along a file, one of your pages, an app or a chat.
 ## Together
 A page is live for everyone on it: what others write appears as they type. Agents can read and edit it too, by the same rules as people. Changes to different blocks all stay; when two people change the same block, the later one wins.
 ## Every command
