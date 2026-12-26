@@ -7,11 +7,36 @@
 //   - base.css: Base's Alto tokens (the --os-* and --font-os-* of its tokens.css) and the rules of its appos.css (its name in Base) whose
 //     classes those files use. Docs' src/styles.css loads it after UI SDK's layer.css, as Base's main.tsx does.
 //
-// Run it again when Base changes or Docs needs another part (add it to PARTS). src/base is never edited by hand.
+//   - ALTO's changes to those files: where Docs needs its copy to differ from Base.
+//
+// Run it again when Base changes or Docs needs another part (add it to PARTS). src/base is never edited by hand: a change
+// goes in ALTO, or in Base.
 import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join, relative, resolve } from "node:path";
 
 const PARTS = ["DocEditor.tsx", "DocTopBar.tsx", "DocOutline.tsx"];
+
+// What Docs changes in a file, as [Base's words, Docs' words]: Enter and Esc go by alto-ui/keys, so Enter works while macOS
+// finishes a word. Base has no alto-ui. Each must be found exactly once, or the copy stops before it writes anything:
+// Base changed there, so look again at what Docs needs.
+const KEYS = ["from 'react';\n", "from 'react';\nimport { commitFirst, composing, escapes } from 'alto-ui/keys';\n"];
+const COMPOSING = ["if (event.nativeEvent.isComposing) return;", "if (composing(event)) return;"];
+const ALTO = {
+  "DocEditor.tsx": [
+    KEYS,
+    COMPOSING,
+    ["if (event.key === 'Enter') {\n", "if (event.key === 'Enter') {\n        if (commitFirst(event)) return;\n"],
+    ["if (event.key === 'Escape') {", "if (escapes(event)) {"],
+    ["block.type !== 'code') {\n", "block.type !== 'code') {\n      if (commitFirst(event)) return;\n"],
+    ["if (event.key !== 'Enter') return;", "if (event.key !== 'Enter' || composing(event) || commitFirst(event)) return;"],
+  ],
+  "DocTopBar.tsx": [
+    KEYS,
+    COMPOSING,
+    ["if (event.key === 'Enter') {\n", "if (event.key === 'Enter') {\n            if (commitFirst(event)) return;\n"],
+    ["else if (event.key === 'Escape') {", "else if (escapes(event)) {"],
+  ],
+};
 
 const base = process.argv[2] && resolve(process.argv[2]);
 if (!base || !existsSync(join(base, "src/components/DocEditor.tsx"))) {
@@ -34,6 +59,19 @@ function take(file) {
   }
 }
 PARTS.forEach(take);
+
+for (const [file, changes] of Object.entries(ALTO)) {
+  let source = files.get(file);
+  for (const [was, now] of changes) {
+    const found = source?.split(was) ?? [];
+    if (found.length !== 2) {
+      console.error(`base: ${file} has this ${Math.max(0, found.length - 1)} times, not once, so Docs' change to it (ALTO in base.mjs) can't go in:\n${was}`);
+      process.exit(1);
+    }
+    source = found.join(now);
+  }
+  files.set(file, source);
+}
 
 const own = readdirSync(join(app, "src")).filter((name) => name.endsWith(".tsx")).map((name) => readFileSync(join(app, "src", name), "utf8"));
 const sources = [...[...files].filter(([file]) => file !== "Icon.tsx").map(([, source]) => source), ...own].join("\n");

@@ -9,6 +9,7 @@ import { Icon } from "../components/Icon";
 import { Skeleton, SkeletonWait } from "../components/SkeletonReveal";
 import { FileWidgets, WIDGET_SLOT, type FileWidget, type WidgetState } from "../components/FileWidgets";
 import { ago } from "alto-ui/ago";
+import { escapes } from "alto-ui/keys";
 import { asQueued, downloadApp, getApp, isDevBuild, onAppsChanged, type InstalledApp } from "../lib/apps";
 import { loadOwnFiles, ownFolders, startLists, type Own, type OwnFiles } from "../lib/app-files";
 import { canRename, changeFile } from "../lib/change-file";
@@ -519,7 +520,7 @@ export function StartPane({ id, active, side, onPick }: { id: string; active: bo
               <section className="start-section mt-6 [&_h2]:m-0 [&_h2]:text-caption [&_h2]:font-book [&_h2]:text-muted-foreground [&>h2]:mb-1.5" aria-labelledby={`${id}-all`}>
                 <div className="start-section-head mb-1.5 flex items-center justify-between gap-3 min-h-7">
                   <h2 id={`${id}-all`}>Files</h2>
-                  {all.length > FILTER_FROM && <input type="search" className="start-filter w-[min(220px,50%)] h-7 text-ui" placeholder="Filter…" aria-label="Filter files" value={filter} onChange={(e) => setFilter(e.target.value)} />}
+                  {all.length > FILTER_FROM && <input type="search" className="start-filter w-[min(220px,50%)] h-7 text-ui" placeholder="Filter…" aria-label="Filter files" value={filter} onChange={(e) => setFilter(e.target.value)} onKeyDown={(e) => e.key === "Escape" && !escapes(e) && e.preventDefault()} />}
                 </div>
                 <ul className="start-grid list-none m-0 p-0 grid grid-cols-[repeat(auto-fill,minmax(168px,1fr))] gap-[24px_16px]" aria-label="Files" data-picking={picked.size ? "" : undefined}>
                   {shown.map((o) => card(app, o))}
