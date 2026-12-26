@@ -206,10 +206,7 @@ export async function keepBundle(
 ): Promise<BuildRow> {
   const kept = o.store.build(hash);
   if (kept && kept.did !== did) throw new DeployError("That bundle is another app's.", "wrong-app", 422);
-  const bundle = bundlePath(o.dataDir, hash);
-  const module = codePath(o.dataDir, hash);
-  const hasModule = kept && (await moduleMatches(module, kept.record));
-  if (kept && hasModule && onDisk(bundle)) return kept;
+  if (kept && (await recoverBundle(o.dataDir, kept))) return kept;
 
   const lookup = o.lookup ?? systemLookup;
   // No `previous`, as in the cloud: a build older than another kept one is kept too, for a shell that is behind. What a
@@ -226,7 +223,8 @@ export async function keepBundle(
   if (record.did !== did) throw new DeployError(`That bundle is ${record.did}, not ${did}, the app this request is for.`, "wrong-app", 422);
   if (!record.backend) throw new DeployError("That app has no LiveWorkers (alto.actors), so it has nothing to run here.", "no-backend", 422);
 
-  // Share a download's repair. Replacing an intact .wbn would interrupt anyone streaming it through openAsBlob.
+  // Another request may have repaired the .wbn during verification. Replacing it would interrupt openAsBlob.
+  const bundle = bundlePath(o.dataDir, hash);
   if (kept && onDisk(bundle) && (await recoverBundle(o.dataDir, kept))) return kept;
   const code = moduleOf(signed, kept?.record ?? record);
   if (!code)
@@ -238,7 +236,8 @@ export async function keepBundle(
   await mkdir(join(o.dataDir, "builds"), { recursive: true });
   // A partial restore can leave a damaged .wbn. Replace it before the module makes the build runnable.
   await writeAtomic(bundle, signed);
-  if (!hasModule) await writeAtomic(module, code);
+  const module = codePath(o.dataDir, hash);
+  if (!kept || !(await moduleMatches(module, kept.record))) await writeAtomic(module, code);
   if (kept) return kept;
   const row = { hash, did, record, kept: o.now };
   o.store.keepBuild(row);
