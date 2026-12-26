@@ -95,9 +95,13 @@ export function rowsOf(text: string): string[][] {
     return [[""]];
   }
 }
-/** A cell in a line of a Markdown table: its line breaks as <br>, its bars escaped. And back. */
-const toCell = (words: string) => words.replace(/\\/g, "\\\\").replace(/\|/g, "\\|").replace(/\n/g, "<br>");
-const fromCell = (cell: string) => cell.trim().replace(/<br\s*\/?>/gi, "\n").replace(/\\([\\|])/g, "$1");
+/** Escape literal break tags before writing newlines as <br>. Read escapes and breaks in one pass so escaped tags stay text. */
+const toCell = (words: string) =>
+  words.replace(/[\\|]|<br[^\S\n]*\/?>/gi, "\\$&").replace(/\n/g, "<br>");
+const fromCell = (cell: string) =>
+  cell
+    .trim()
+    .replace(/\\[\\|]|\\?<br\s*\/?>/gi, (part) => (part.startsWith("\\") ? part.slice(1) : "\n"));
 /** A line of a Markdown table as its cells: split at the bars that aren't escaped, without the bars at its ends. */
 function cellsOf(line: string): string[] {
   const row = line.trim();
