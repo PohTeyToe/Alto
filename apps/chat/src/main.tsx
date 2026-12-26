@@ -61,8 +61,8 @@ function Live({ worker }: { worker: LiveWorker }) {
   const [transport] = useState(() => cloudTransport<State, Commands>(worker));
   const { state, commands, connection } = useStatewire<State | undefined, Commands>({ transport });
   const canEdit = useCanWrite(worker);
-  // Until the list comes, the page is there with skeletons for what it doesn't know; Waiting says why it can't come.
-  if (!state && connection.degraded) return <Waiting connection={connection} worker={worker} what="conversations" />;
+  // Until the list comes, the page is there with skeletons for what it doesn't know. It stays where the list can't come:
+  // what the person wrote or sent meanwhile is only in it.
   return <Chats state={state ?? NONE} loading={!state} commands={commands} connection={connection} canEdit={canEdit} worker={worker} />;
 }
 
@@ -98,7 +98,7 @@ async function readAll(worker: LiveWorker, chat: string): Promise<Message[]> {
   return all;
 }
 
-function Chats({ state, loading, commands, connection, canEdit, worker }: { state: State; /** The list isn't here yet, so nothing is known to be missing from it. */ loading: boolean; commands: Send; connection: Parameters<typeof Toasts>[0]["connection"]; canEdit: boolean; worker: LiveWorker }) {
+function Chats({ state, loading, commands, connection, canEdit, worker }: { state: State; /** The list isn't here yet, so nothing is known to be missing from it. */ loading: boolean; commands: Send; connection: Parameters<typeof Waiting>[0]["connection"]; canEdit: boolean; worker: LiveWorker }) {
   const [open, setOpen] = useState(() => named() ?? justMade());
   const [held, setHeld] = useState<Record<string, Held>>({});
   const [runs, setRuns] = useState<Record<string, Run>>({});
@@ -129,6 +129,8 @@ function Chats({ state, loading, commands, connection, canEdit, worker }: { stat
   const shown = open ? held[open] : undefined;
   // One deleted elsewhere, or an address of none, is a new conversation.
   const fresh = !head && !shown && !(loading && open);
+  /** Why nothing comes: in the conversation while that isn't read yet, else in the list. */
+  const cant = (what: string) => loading && connection.degraded && <Waiting connection={connection} worker={worker} what={what} />;
   const go = useCallback((id: string | undefined) => {
     setOpen(id);
     history.replaceState(null, "", id ? `/c/${id}` : "/");
@@ -238,6 +240,8 @@ function Chats({ state, loading, commands, connection, canEdit, worker }: { stat
     setRuns(({ [chat]: _, ...rest }) => rest);
   }
 
+  /** Counts what couldn't be sent and went back to its box, which starts again with it. */
+  const [unsent, setUnsent] = useState(0);
   async function ask(text: string, files: Attached[]): Promise<boolean> {
     const chat = !fresh && open ? open : newId();
     const message: Message = { id: newId(), from: "person", text, ...(files.length && { files }) };
@@ -259,7 +263,11 @@ function Chats({ state, loading, commands, connection, canEdit, worker }: { stat
     } catch (e) {
       // Not kept: the words go back to the box.
       setHeld((all) => ({ ...all, [chat]: { ...all[chat]!, messages: all[chat]!.messages.filter((m) => m.id !== message.id) } }));
-      if (chat !== open) go(undefined);
+      if (chat !== open) {
+        // Its conversation is none after all: what was written there meanwhile goes to the new one's box too.
+        putBack("new", kept(`text:${chat}`) ?? "", attached.get(chat) ?? []);
+        go(undefined);
+      }
       problem(e);
       return false;
     }
@@ -473,7 +481,7 @@ function Chats({ state, loading, commands, connection, canEdit, worker }: { stat
       <Panels
         glassHeader
         headers={{ left: <span className="chat-name"><AppName /></span>, main: <Bar head={head} waiting={loading && !!open} other={!!reading} here={!!head?.made && front?.draft === head.made.id} canEdit={canEdit} onNew={() => (setReading(undefined), go(undefined))} onSave={(h) => void originalFile(worker, h.id).then((file) => { const url = URL.createObjectURL(file); saveFile(url, `${h.title.replace(/[^\p{L}\p{N} ]+/gu, " ").trim().slice(0, 60) || "Conversation"}.jsonl`); setTimeout(() => URL.revokeObjectURL(url), 60_000); }).catch(problem)} onDelete={setDeleting} onProblem={problem} /> }}
-        left={<List old={old && (old.asked || !onlyHere.length) ? { ...old, toMove: toMove.length, rest: toMove.every((c) => kind(c) !== "here"), kind, reading: reading?.chat.id, onShow: () => void oldAgain(true).catch(problem), onRead: readOne, onMove: () => void move(toMove), toDrop, onDrop: () => void drop(toDrop) } : undefined} chats={state.chats} loading={loading} open={open} running={{ ...others, ...runs }} onOpen={(id) => (setReading(undefined), go(id))} />}
+        left={<List old={old && (old.asked || !onlyHere.length) ? { ...old, toMove: toMove.length, rest: toMove.every((c) => kind(c) !== "here"), kind, reading: reading?.chat.id, onShow: () => void oldAgain(true).catch(problem), onRead: readOne, onMove: () => void move(toMove), toDrop, onDrop: () => void drop(toDrop) } : undefined} chats={state.chats} loading={loading} cant={(fresh || !!shown) && cant("list")} open={open} running={{ ...others, ...runs }} onOpen={(id) => (setReading(undefined), go(id))} />}
       >
         <section className="chat" aria-label={reading?.chat.title ?? head?.title ?? (fresh ? "New conversation" : "Conversation")}>
           {reading ? (
@@ -516,7 +524,7 @@ function Chats({ state, loading, commands, connection, canEdit, worker }: { stat
                 </Notice>
               )}
             </Hello>
-          ) : (
+          ) : (!shown && cant("conversation")) || (
             <Thread
               key={open}
               chat={open!}
@@ -529,7 +537,7 @@ function Chats({ state, loading, commands, connection, canEdit, worker }: { stat
               onReload={() => (setHeld((all) => ({ ...all, [open!]: { ...all[open!]!, rev: -1, failed: undefined } })), setAgain((n) => n + 1))}
             />
           )}
-          {canEdit && !reading && <Composer key={fresh ? "to-new" : `to-${open}`} chat={fresh ? "new" : open!} empty={fresh} running={running} waiting={!fresh && !shown} model={model} onModel={pick} onSend={ask} onStop={() => running?.stop()} quote={selection !== left ? selection : null} onQuoted={(gone) => setLeft(gone ? selection : null)} about={fresh && front?.draft ? front.app.name : undefined} onProblem={problem} mayRestart={() => !Object.keys(now.current.runs).length} />}
+          {canEdit && !reading && <Composer key={`${unsent} ${fresh ? "to-new" : `to-${open}`}`} chat={fresh ? "new" : open!} empty={fresh} running={running} waiting={!fresh && !shown} model={model} onModel={pick} onSend={ask} onUnsent={() => setUnsent((n) => n + 1)} onStop={() => running?.stop()} quote={selection !== left ? selection : null} onQuoted={(gone) => setLeft(gone ? selection : null)} about={fresh && front?.draft ? front.app.name : undefined} onProblem={problem} mayRestart={() => !Object.keys(now.current.runs).length} />}
         </section>
       </Panels>
       <Confirm open={!!deleting} onOpenChange={(on) => !on && setDeleting(undefined)} title="Delete this conversation?" action="Delete" onAction={() => remove(deleting!)}>
@@ -641,7 +649,7 @@ const ListWait = ({ n }: { n: number }) =>
     </div>
   );
 
-function List({ old, chats, loading, open, running, onOpen }: { old?: OldList; chats: Head[]; loading: boolean; open?: string; running: Record<string, unknown>; onOpen: (id: string) => void }) {
+function List({ old, chats, loading, cant, open, running, onOpen }: { old?: OldList; chats: Head[]; loading: boolean; /** Why the list can't come. */ cant: ReactNode; open?: string; running: Record<string, unknown>; onOpen: (id: string) => void }) {
   const { closeSheet } = usePanels();
   const days = new Map<string, Head[]>();
   for (const c of [...chats].sort((a, b) => b.at - a.at)) days.set(dayOf(c.at), [...(days.get(dayOf(c.at)) ?? []), c]);
@@ -649,7 +657,7 @@ function List({ old, chats, loading, open, running, onOpen }: { old?: OldList; c
   useEffect(() => void (!loading && keep("listed", Math.min(chats.length, 12))), [loading, chats.length]);
   return (
     <Sidebar label="Conversations">
-      <SkeletonReveal loading={loading} skeleton={<ListWait n={had} />}>
+      {cant || <SkeletonReveal loading={loading} skeleton={<ListWait n={had} />}>
         {!chats.length && !old && <p className="chat-none">No conversations yet.</p>}
         {[...days].map(([day, some]) => (
           <SidebarGroup key={day} label={day}>
@@ -681,7 +689,7 @@ function List({ old, chats, loading, open, running, onOpen }: { old?: OldList; c
             )}
           </SidebarGroup>
         )}
-      </SkeletonReveal>
+      </SkeletonReveal>}
     </Sidebar>
   );
 }
@@ -983,7 +991,15 @@ function inFront(front: AssistantContext | null): string | undefined {
   return `In Alto the person has this open beside you, by the names others gave it: ${names}. You can't read it or change it; if they ask about it, have them select or paste what they mean.`;
 }
 
-function Composer({ chat, empty, running, waiting, model, onModel, onSend, onStop, onProblem, mayRestart, quote, onQuoted, about }: {
+/** What is attached in each box of this page and not sent yet, by its conversation, as its words are kept. */
+const attached = new Map<string, Attached[]>();
+/** Puts words and files back in a box, before what is in it by now. The box shows them once it starts again. */
+function putBack(chat: string, text: string, files: Attached[]) {
+  keep(`text:${chat}`, [text, kept<string>(`text:${chat}`)].filter(Boolean).join("\n\n") || undefined);
+  attached.set(chat, [...files, ...(attached.get(chat) ?? [])]);
+}
+
+function Composer({ chat, empty, running, waiting, model, onModel, onSend, onUnsent, onStop, onProblem, mayRestart, quote, onQuoted, about }: {
   chat: string;
   empty: boolean;
   running?: Run;
@@ -992,6 +1008,8 @@ function Composer({ chat, empty, running, waiting, model, onModel, onSend, onSto
   model: string;
   onModel: (id: string) => void;
   onSend: (text: string, files: Attached[]) => Promise<boolean>;
+  /** A message couldn't be sent, and is kept for this box again. */
+  onUnsent: () => void;
   onStop: () => void;
   onProblem: (e: unknown) => void;
   /** Whether the page may start again now: no answer is being written. */
@@ -1006,7 +1024,8 @@ function Composer({ chat, empty, running, waiting, model, onModel, onSend, onSto
   // Words not sent yet come back with the conversation, after a restart of the page too.
   const [text, setText] = useState(() => kept<string>(`text:${chat}`) ?? "");
   const type = (next: string) => (setText(next), keep(`text:${chat}`, next || undefined));
-  const [files, setFiles] = useState<Attached[]>([]);
+  const [files, setFiles] = useState<Attached[]>(() => attached.get(chat) ?? []);
+  const change = (next: Attached[]) => (attached.set(chat, next), setFiles(next));
   const [sending, setSending] = useState(false);
   const picker = useRef<HTMLInputElement>(null);
   const box = useRef<HTMLTextAreaElement>(null);
@@ -1025,7 +1044,7 @@ function Composer({ chat, empty, running, waiting, model, onModel, onSend, onSto
     for (const file of list) {
       try {
         const one = await attach(file);
-        setFiles((all) => [...all, one]);
+        change([...(attached.get(chat) ?? []), one]);
       } catch (e) {
         onProblem(e);
       }
@@ -1056,12 +1075,13 @@ function Composer({ chat, empty, running, waiting, model, onModel, onSend, onSto
     const quoted: Attached[] = quote ? [{ name: quote.label, type: "text", data: `Selected in ${quote.app.name}${quote.lines ? `, lines ${quote.lines.join(" to ")}` : ""}: ${quote.text ?? quote.label}` }] : [];
     const sent = { text: text.trim(), files: [...files, ...quoted] };
     type("");
-    setFiles([]);
+    change([]);
     onQuoted(true);
     if (!(await onSend(sent.text, sent.files))) {
-      setText((now) => now || sent.text);
-      setFiles((now) => (now.length ? now : files));
+      // Not into this one: it may be gone, as a first message opens its conversation.
+      putBack(chat, sent.text, files);
       onQuoted(false);
+      onUnsent();
     }
     setSending(false);
   }
@@ -1075,7 +1095,7 @@ function Composer({ chat, empty, running, waiting, model, onModel, onSend, onSto
   };
   return (
     <form className="field chat-composer" aria-label="Write" onSubmit={submit} onDragOver={(e) => e.preventDefault()} onDrop={(e) => (e.preventDefault(), void add(e.dataTransfer.files))}>
-      {files.length > 0 && <Files files={files} onRemove={(i) => setFiles((all) => all.filter((_, j) => j !== i))} />}
+      {files.length > 0 && <Files files={files} onRemove={(i) => change(files.filter((_, j) => j !== i))} />}
       {quote && <Files files={[{ name: `${quote.label} in ${quote.app.name}`, type: "text", data: "" }]} onRemove={() => onQuoted(true)} />}
       <textarea ref={box} aria-label="Message" rows={1} placeholder={about ? `Ask for a change to ${about}` : empty ? "Describe an app" : "Ask for a change"} value={text} onChange={(e) => type(e.target.value)} onKeyDown={onKey} onPaste={onPaste} />
       <div className="chat-tools">
