@@ -921,8 +921,8 @@ function makeAlto(state) {
      * Blob storage: this LiveWorker's files (what doesn't belong in its SQLite). Keys are the LiveWorker's own names
      * (letters, digits, . _ -, up to 128). A put is at most 1 MB; larger files are appended part by part, up to
      * 1 GB a blob. get() answers { key, size, type, body } or null. Its stream reads the parts indexed at open
-     * and errors with the code "damaged" if a part is missing, the total size differs, or a replacement or deletion takes
-     * a part it still needs; any other error is a read that failed, and may work again.
+     * and errors with the code "damaged" if a part is missing or the total size differs. Any other error is a read that
+     * failed, or a replacement or deletion that took a part it still needed: get(key) again then.
      * list({ after?, limit? }) answers a page of up to 1,000, oldest first. Pass its last blob as after for the next.
      * Undefined on a host without blob storage.
      */
