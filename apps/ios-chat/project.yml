@@ -11,7 +11,7 @@ settings:
     # No name in it: the id stays for good, the name may not.
     PRODUCT_BUNDLE_IDENTIFIER: com.alto-os.chat
     MARKETING_VERSION: "0.1"
-    CURRENT_PROJECT_VERSION: "1"
+    CURRENT_PROJECT_VERSION: "2"
     SWIFT_VERSION: "6.0"
     SWIFT_DEFAULT_ACTOR_ISOLATION: MainActor
     CODE_SIGN_STYLE: Automatic
