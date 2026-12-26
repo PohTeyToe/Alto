@@ -32,7 +32,8 @@ block's words are inline Markdown (`backend/src/doc.ts` says how).
 - **Skills.** A page can be a skill (`Page.skill`): how to do something, written
   down for agents. It says so under its title, with the name agents call it by
   and when to use it, agents that read the page are told, and it downloads as a
-  `SKILL.md`. The Skill template makes one.
+  `SKILL.md`. An agent follows it only when its person asks for it: anyone who
+  edits the page can write one. The Skill template makes one.
 - **The assistant** in the corner answers, writes and edits through
   `alto.LanguageModel` (`src/assistant.ts`), with the page's own read and edit
   tools.
