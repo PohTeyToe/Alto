@@ -20,7 +20,7 @@ import { canMove, dropMoves, isDraft, ownsFile, pathTo } from "alto-ui/files";
 import { keep, kept } from "alto-ui/kept";
 import { choosesAll } from "alto-ui/marquee";
 import { folderPicture, type FolderLook } from "alto-ui/folder";
-import { accountIn, addsLocations, appEntries, appsOf, awaited, choicesIn, countOf, draftsOf, dropWord, dropWordOf, entriesIn, entryOf, facetsOf, going, holderOf, isAway, othersComing, pinsIn, filters, findEntries, folderId, gathers, hasSandbox, hasStore, hostLabel, inOrder, isTimed, items, isComing, joining, keepingWhile, keepsLooks, seenAt, moveTargets, nearest, NO_FILTER, opensInTrash, opensPages, passes, peopleComing, placeName, readTools, samePlace, saysTools, settled, sharedTargets, says, canSay, askFor, onSaid, saidOf, silentApps, sortsOf, toolCount, trashUnread, unlisted, unlistedOf, wayTo, withPin, type Entry, type FileEntry, type Filter, type Made, type Order, type Place, type SortBy, type Told, stopUpload, listsApps, takesUploads, upload as uploadTo, uploadShare, whereIs } from "./files";
+import { accountIn, addsLocations, allAnswered, appEntries, appsOf, awaited, choicesIn, countOf, draftsOf, dropWord, dropWordOf, entriesIn, entryOf, facetsOf, going, holderOf, isAway, othersComing, pinsIn, filters, findEntries, folderId, gathers, hasSandbox, hasStore, hostLabel, inOrder, isTimed, items, isComing, joining, keepingWhile, keepsLooks, seenAt, moveTargets, nearest, NO_FILTER, opensInTrash, opensPages, passes, peopleComing, placeName, readTools, samePlace, saysTools, settled, sharedTargets, says, canSay, askFor, onSaid, saidOf, silentApps, sortsOf, toolCount, trashUnread, unlisted, unlistedOf, wayTo, withPin, type Entry, type FileEntry, type Filter, type Made, type Order, type Place, type SortBy, type Told, stopUpload, listsApps, takesUploads, upload as uploadTo, uploadShare, whereIs } from "./files";
 import altoMark from "../../../workers/dashboard/public/icons/icon.svg";
 import { PRODUCT_NAME, STORE_NAME } from "../../../workers/dashboard/src/name";
 import { LookFields, LookPicture } from "./look";
@@ -531,6 +531,8 @@ function Bar({ trail, step, searching, setSearching, box }: { trail: { places: P
 function PathBar() {
   const b = useBrowse();
   const index = b.index;
+  // They couldn't be listed, which the page says: nothing here is on its way.
+  if (!index && b.failed) return <footer className="path" />;
   const found = index && b.gathered && b.picked ? holderOf(index, b.picked) : undefined;
   const place = found ?? b.place;
   const crumbs: { label: ReactNode; to?: Place; drop?: string }[] = [];
@@ -704,6 +706,8 @@ function App() {
   const [beside, setBeside] = useState<Beside>({ tabs: [], shown: last?.shown ?? [""] });
   /** The tabs still to come back: once their files are listed. */
   const [coming, setComing] = useState<string[]>(last?.tabs ?? []);
+  /** Some are where a host or an app didn't answer: they are kept, unseen, for when it does. */
+  const [missed, setMissed] = useState(false);
   const [query, setQuery] = useState(back?.query ?? "");
   const [searching, setSearching] = useState(false);
   const [view, setView] = useKept<View>("view", ["icons", "list", "table", "columns", "gallery"], "icons");
@@ -834,7 +838,6 @@ function App() {
   // Recents and Trash have an order of their own, and every other page shares one: by name where it has no such order.
   const chosen = orderFrom(isTimed(place) ? timed : sort);
   const held = index ? entriesIn(index, trash, place) : [];
-  /** What there is to order by, from everything here: a filter takes none of it away, or the order in use could be gone from the menu. */
   const sorts = sortsOf(place, query.trim(), held);
   const order = sortsOf(place, "", held).some((s) => s.value === chosen.by) ? chosen : { by: isTimed(place) ? ("date" as const) : ("name" as const), back: false };
   const all = !index ? [] : query.trim() ? findEntries(index, query, place) : inOrder(index, held, order);
@@ -884,14 +887,24 @@ function App() {
 
   useEffect(() => {
     if (!index || !coming.length) return;
-    const found = coming.flatMap((id) => entryOf(index, id) ?? []).filter((e) => e.kind === "file");
-    const over = !isComing(index);
-    if (!found.length && !over) return;
-    setComing(over ? [] : coming.filter((id) => !found.some((f) => f.id === id)));
+    // By the id each was kept by: a file that moved since is listed under another.
+    const found = new Map<string, FileEntry>();
+    for (const id of coming) {
+      const entry = entryOf(index, id);
+      if (entry?.kind === "file") found.set(id, entry);
+    }
+    const waiting = isComing(index);
+    if (!found.size && waiting) return;
+    // One that is gone is forgotten, once everything answered.
+    const left = allAnswered(index) ? [] : coming.filter((id) => !found.has(id));
+    if (left.length !== coming.length) setComing(left);
+    if (left.length && !waiting) setMissed(true);
     setBeside(({ tabs, shown }) => {
-      const all = [...tabs, ...found.filter((f) => !tabs.some((t) => t.id === f.id))];
-      // One that is gone is forgotten.
-      return { tabs: all, shown: over ? shown.filter((id) => !id || all.some((t) => t.id === id)) : shown };
+      const all = [...tabs];
+      for (const e of found.values()) if (!all.some((t) => t.id === e.id)) all.push(e);
+      const ids = [...new Set(shown.map((id) => found.get(id)?.id ?? id))];
+      // One that isn't here by now isn't the one shown, also when it comes later.
+      return { tabs: all, shown: waiting ? ids : ids.filter((id) => !id || all.some((t) => t.id === id)) };
     });
   }, [index, coming]);
 
@@ -940,13 +953,13 @@ function App() {
     let gone = false;
     /** A few at a time: one that isn't here is read from its host. */
     const read = async (again: boolean) => {
-      const left = asking.current.filter(({ what, app }) => again || saidOf(what, app) === undefined);
+      const left = asking.current.filter(({ what, app }) => (again && (what !== "dependencies" || !saidOf(what, app))) || saidOf(what, app) === undefined);
       await Promise.all(Array.from({ length: 6 }, async () => {
         for (let next = left.shift(); next && !gone; next = left.shift()) await askFor(next.what, next.app);
       }));
     };
     void read(false);
-    // Alto's Settings, over this page, may have changed them.
+    // Alto's Settings, over this page, may have changed them: not what a build is made with, which is read once a version.
     const again = () => void read(true);
     addEventListener("focus", again);
     return () => {
@@ -1334,7 +1347,7 @@ function App() {
     tabs: beside.tabs,
     shown: beside.shown,
     had: had.current,
-    coming,
+    coming: missed ? [] : coming,
     showTab: (id) => setBeside((was) => ({ ...was, shown: [id, ...was.shown.filter((x) => x !== id)] })),
     openHere: (entry) =>
       setBeside(({ tabs, shown }) => {

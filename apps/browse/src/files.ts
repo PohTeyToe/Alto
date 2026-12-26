@@ -397,6 +397,8 @@ export function keepingWhile(next: FileIndex, was: FileIndex | undefined): FileI
 const cameOf = (index: FileIndex) => (index as { came?: ReadonlyMap<string, number> }).came;
 /** Whether some host, or an app's store, is still being asked for its files. */
 export const isComing = (index: FileIndex) => hostsThat(index, "loading").length > 0 || filesComing(index).length > 0;
+/** Whether every host and every app's store answered: what isn't in the index then is gone. */
+export const allAnswered = (index: FileIndex) => !isComing(index) && !hostsThat(index, "unreachable").length && !silentDids(index).length;
 /** Whether what a host has, of one app in the cloud, wasn't in the index: it was still being asked for, or didn't answer. Not one asked again, whose files stayed (`kept`). */
 function lacked(index: FileIndex, host: string, did?: string): boolean {
   const kept = partsOf(index).kept?.includes(host);
@@ -489,7 +491,7 @@ const mixes = (entries: Entry[]) => entries.some((e) => !("file" in e));
 /** Whether apps are listed there, so a table has a column for what is said of them. */
 export const listsApps = (place: Place, query: string) => !!query || place.at === "library" || place.at === "home" || place.at === "apps";
 
-/** The orders to choose from in a place, or for what a search found, by the words its list has over its columns, and which way each runs. `entries`: what is shown. */
+/** The orders to choose from in a place, or for what a search found, by the words its list has over its columns, and which way each runs. `entries`: everything in the place, before any filter, or a filter could take the order in use out of the menu. */
 export function sortsOf(place: Place, query: string, entries: Entry[]): { value: SortBy; label: string; ways: [string, string] }[] {
   const name = { value: "name" as const, label: "Name", ways: AZ };
   const ways: [string, string] = [place.at === "library" ? "Locations first" : "Folders first", "Files first"];
