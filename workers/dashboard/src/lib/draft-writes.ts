@@ -71,7 +71,7 @@ export async function writing(id: string, by: string, write: () => Promise<void>
 /** Starts the draft with what is saved, for the app to read its log, and waits until it has. */
 export async function startNow(id: string): Promise<void> {
   done(id);
-  await new Promise((r) => setTimeout(r, (doneAt.get(id) ?? 0) + STARTS_MS - Date.now()));
+  await new Promise((r) => setTimeout(r, Math.max(0, (doneAt.get(id) ?? 0) + STARTS_MS - Date.now())));
 }
 
 /** Once no app is writing the draft, in any tab, or `signal` ends the wait. */
