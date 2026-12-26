@@ -59,6 +59,7 @@ import {
   type SessionCall,
   type SessionFile,
   disconnectAgent,
+  endSession,
   purgeSession,
   restoreSession,
   getSession,
@@ -898,6 +899,13 @@ function SessionPage({ id, where }: { id: string; where: Where }) {
     : ended
       ? `Ended ${when(s.ended!)}. Start a new session to connect again.`
       : `${connected === 0 ? "No agents connected" : `${connected} ${connected === 1 ? "agent" : "agents"} connected`} · started ${when(s.at)}${where ? ` · on ${where}` : ""}`;
+  /** Its agent, which its computer couldn't be told to stop: it has none of the session's files any more. */
+  const unstopped =
+    s.stop === "trying"
+      ? "Alto couldn't tell the computer to stop this session's agent yet, and keeps trying for some hours. The agent can't use anything of this session any more."
+      : s.stop === "failed"
+        ? "Alto couldn't tell the computer to stop this session's agent, and gave up. The agent can't use anything of this session any more, but it may still run: stop it on that computer."
+        : undefined;
   const end = () => {
     const stops = onHost ? `Its agent on ${onHost.host.name} stops.` : "Every agent is disconnected.";
     const then = where ? "This can't be undone." : "The session is in Trash for 30 days, then deleted for good.";
@@ -1089,6 +1097,17 @@ function SessionPage({ id, where }: { id: string; where: Where }) {
           <p className={agentsStatus}>
             {!ended && <span className={connected ? `${agentsDot} on [&.agents-dot]:bg-[#22a06b]` : agentsDot} aria-hidden />}
             {status}
+          </p>
+        )}
+        {unstopped && (
+          <p className={`${agentsError} mt-1 mb-0`}>
+            {unstopped}{" "}
+            {s.stop === "failed" && (
+              // Ending an ended session tells its computer to stop its agent again.
+              <button type="button" className={linkButton} onClick={() => void act(async () => (await endSession(where, id), getSession(where, id)))}>
+                Try again
+              </button>
+            )}
           </p>
         )}
         {onHost && !ended && onHost.session.waits && onHost.host.online && onHost.host.hello?.asks === "terminal" && (

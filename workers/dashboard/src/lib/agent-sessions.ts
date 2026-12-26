@@ -73,6 +73,8 @@ export interface AgentSessionView {
   why?: EndedWhy;
   /** Since when it is in Trash; one that ended before Trash took sessions goes there as its person's sessions are next read. */
   trashed?: number;
+  /** Its agent's computer couldn't be told to stop it: Alto tries again by itself, or gave up. */
+  stop?: "trying" | "failed";
   /** Its agent's log is kept (readTrace): it ran on a host, whether it does now or not. getSession alone says so. */
   trace?: true;
   /** "Agents can open files": files.open, and files.list's available files. */

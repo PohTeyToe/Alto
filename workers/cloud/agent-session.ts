@@ -21,7 +21,7 @@ import { addressPath } from "../dashboard/src/lib/address";
 import { parseLiveWorkerId, purgeAt, trashExpired, type Role } from "../dashboard/src/lib/live-workers/model";
 import { loggedAlarm } from "./alarm-error";
 import { log, type Call, type Env } from "./worker";
-import { errorKind, twice } from "./agentbase";
+import { HOST_ID, errorKind, twice } from "./agentbase";
 import { fileToOpen } from "./agent-sessions-routes";
 import { SESSION_APP, sessionIdIn, type EndedWhy } from "./agent-sessions";
 import { SessionCore, UpstreamError, type OpenFile, type SessionCaller, type SessionPair, type SessionPlace, type SwitchesInput, type Turn } from "./session-core";
@@ -33,6 +33,14 @@ const SESSION_CALLER = { app: SESSION_APP, declared: { custom: true as const } }
 
 /** How soon a session that couldn't be deleted is tried again. */
 const PURGE_AGAIN_MS = 60 * 60_000;
+/** How long after each failed try the agent's computer is told again to stop it; after the last, Alto gives up. */
+const STOP_AGAIN_MS = [10_000, 60_000, 5 * 60_000, 30 * 60_000, 2 * 3_600_000, 6 * 3_600_000];
+/**
+ * An agent that has to stop on its computer, until the computer's own object has it (AgentbaseHost.stop, which keeps it
+ * until the computer did it). `next`: when it is tried again; none: Alto gave up. While it is tried, it is kept through a
+ * restore: the agent of before is no agent of the session's any more.
+ */
+type Stop = { id: string; owner: string; tries: number; next?: number };
 
 export class AgentSession extends DurableObject<Env> {
   #core: SessionCore;
@@ -50,7 +58,7 @@ export class AgentSession extends DurableObject<Env> {
     const place: SessionPlace = {
       kv: ctx.storage.kv,
       sql: ctx.storage.sql,
-      alarm: { get: () => ctx.storage.getAlarm(), set: (at) => ctx.storage.setAlarm(at) },
+      alarm: { get: () => ctx.storage.getAlarm(), set: (at) => this.#alarmAt(at) },
       log,
       connections: {
         list: (owner) => exports.GithubAccount.getByName(owner).list(SESSION_CALLER, "custom"),
@@ -72,8 +80,11 @@ export class AgentSession extends DurableObject<Env> {
   create(input: { id: string; owner: string; name: string; origin: string; url: string; agentsOpen?: boolean; startedBy?: { app: string; lw: string } }) {
     return this.#core.create(input);
   }
+  /** `stop`, of an ended one: its agent's computer couldn't be told to stop it: Alto is trying, or gave up. */
   view(user: string) {
-    return this.#core.view(user);
+    const v = this.#core.view(user);
+    const stop = this.ctx.storage.kv.get<Stop>("stop");
+    return v?.ended !== undefined && stop?.tries ? { ...v, stop: stop.next === undefined ? ("failed" as const) : ("trying" as const) } : v;
   }
   openFile(user: string, input: { alias: string; suggested?: boolean; app: string; lw: string; name: string; role: Role; viewing?: true; aud: string; with?: string }, handle?: string) {
     return this.#core.openFile(user, input, handle);
@@ -120,6 +131,53 @@ export class AgentSession extends DurableObject<Env> {
     });
   }
   /**
+   * Its person ends it: as end(), and its agent stops on its computer, now or as Alto tries again by itself. Whether it is
+   * ended: also when it was, and then its agent is stopped again.
+   */
+  endAndStop(user: string): Promise<boolean> {
+    return this.#inTurn(async () => {
+      const v = this.#core.view(user);
+      if (!v) return false;
+      // Kept with the end itself, before anything waits: whatever is cut off after this, the alarm goes on with it.
+      this.ctx.storage.kv.put("stop", { id: v.id, owner: user, tries: 0, next: Date.now() + STOP_AGAIN_MS[0]! } satisfies Stop);
+      if (await this.#core.end(user, true)) await this.#toTrash().catch((e: unknown) => log("session-trash-failed", { error: errorKind(e) }));
+      await this.#stop();
+      await this.#wake();
+      return true;
+    });
+  }
+  /** Tells the computer that runs its agent to stop it, if that is still to be done. False: it couldn't, and is tried again, or given up. */
+  async #stop(): Promise<boolean> {
+    const kv = this.ctx.storage.kv;
+    const stop = kv.get<Stop>("stop");
+    if (stop?.next === undefined) return true;
+    const exports = this.ctx.exports;
+    try {
+      await twice(async () => {
+        const placed: { host: string } | null = await exports.AgentTrace.getByName(stop.id).placement(stop.owner);
+        if (placed && HOST_ID.test(placed.host)) await exports.AgentbaseHost.getByName(placed.host).stop(stop.owner, stop.id);
+      });
+      kv.delete("stop");
+      return true;
+    } catch (e) {
+      // A purge asks between two tries: that is none of them, or a few presses would use them up.
+      if (stop.tries && stop.next > Date.now()) return false;
+      const again = STOP_AGAIN_MS[stop.tries];
+      const { next: _, ...rest } = stop;
+      kv.put("stop", { ...rest, tries: stop.tries + 1, ...(again !== undefined && { next: Date.now() + again }) } satisfies Stop);
+      log("session-stop-failed", { tries: stop.tries + 1, error: errorKind(e) });
+      return false;
+    }
+  }
+  /** Sets the object's one alarm: at `at`, or for the next try to stop its agent when that is sooner. */
+  #alarmAt(at: number): Promise<void> {
+    return this.ctx.storage.setAlarm(Math.min(at, this.ctx.storage.kv.get<Stop>("stop")?.next ?? Infinity));
+  }
+  /** After what may have left no alarm, or a later one: it comes for the next try to stop its agent. */
+  async #wake() {
+    if (this.ctx.storage.kv.get<Stop>("stop")?.next !== undefined) await this.#alarmAt((await this.ctx.storage.getAlarm()) ?? Infinity);
+  }
+  /**
    * Lists an ended session in Trash: one whose Workspace didn't answer when it ended, or that ended before ending put it
    * there. That one has all its days from now, however long ago it ended.
    */
@@ -131,7 +189,7 @@ export class AgentSession extends DurableObject<Env> {
   async #toTrash() {
     const { id, owner, name, why } = this.#core.ended()!;
     const deleted = this.#core.trash();
-    await this.ctx.storage.setAlarm(purgeAt(deleted));
+    await this.#alarmAt(purgeAt(deleted));
     await this.ctx.exports.Workspace.getByName(owner).trashSession({ id, name, deleted, ...(why ? { why } : {}) });
   }
   /** Out of Trash: it goes on, with what was open in it. "full": its person has as many sessions as Alto keeps. */
@@ -141,7 +199,10 @@ export class AgentSession extends DurableObject<Env> {
       if (s?.owner !== user || this.ctx.storage.kv.get("purge")) return false;
       if (!(await this.ctx.exports.Workspace.getByName(user).restoreSession(s.id))) return "full";
       await this.ctx.storage.deleteAlarm();
-      return this.#core.restore(user);
+      const restored = this.#core.restore(user);
+      if (this.ctx.storage.kv.get<Stop>("stop")?.next === undefined) this.ctx.storage.kv.delete("stop");
+      await this.#wake();
+      return restored;
     });
   }
   /**
@@ -158,15 +219,17 @@ export class AgentSession extends DurableObject<Env> {
     });
   }
   /**
-   * Its agent's log, then where its person's Workspace lists it, then all it kept here: while anything is left, this
+   * Its agent, if its computer is still to be told (the log says which one that is), its log, then where its person's Workspace lists it, then all it kept here: while anything is left, this
    * object is too, and its alarm tries again. False when something failed. From the first try on it can't be restored.
    */
   async #purge(): Promise<boolean> {
     const { id, owner } = this.#core.ended()!;
     this.ctx.storage.kv.put("purge", true);
-    await this.ctx.storage.setAlarm(Date.now() + PURGE_AGAIN_MS);
-    let step = "trace";
+    await this.#alarmAt(Date.now() + PURGE_AGAIN_MS);
+    let step = "stop";
     try {
+      if (!(await this.#stop())) throw new Error("Its agent isn't stopped yet.");
+      step = "trace";
       await this.ctx.exports.AgentTrace.getByName(id).forget(owner);
       step = "list";
       await this.ctx.exports.Workspace.getByName(owner).forgetSession(id);
@@ -229,9 +292,11 @@ export class AgentSession extends DurableObject<Env> {
     await loggedAlarm("AgentSession", () =>
       this.#inTurn(async () => {
         const s = this.#core.ended();
-        if (!s) return this.#core.alarm();
-        if (this.ctx.storage.kv.get("purge") || (s.trashed !== undefined && trashExpired(s.trashed, Date.now()))) await this.#purge();
+        if ((this.ctx.storage.kv.get<Stop>("stop")?.next ?? Infinity) <= Date.now()) await this.#stop();
+        if (!s) await this.#core.alarm();
+        else if (this.ctx.storage.kv.get("purge") || (s.trashed !== undefined && trashExpired(s.trashed, Date.now()))) await this.#purge();
         else await this.#toTrash();
+        await this.#wake();
       }),
     );
   }

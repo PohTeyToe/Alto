@@ -1257,7 +1257,12 @@ export class SessionCore {
     if (!this.#live() || !this.#agentNear()) return;
     const files = this.#files();
     for (const f of files) for (const e of f.events) void (f.kind ? this.#poll(f, e.name) : this.#read(f, e.name));
-    if (files.length) void this.#place.alarm.get().then((a) => (a === null ? this.#place.alarm.set(this.#nextKeep(files)) : undefined));
+    if (!files.length) return;
+    // One set for later may be the place's own (the next try to stop an agent, agent-session.ts), not the one that looks again here.
+    void this.#place.alarm.get().then((a) => {
+      const next = this.#nextKeep(files);
+      return a === null || a > next ? this.#place.alarm.set(next) : undefined;
+    });
   }
   async alarm() {
     const ended = this.#meta()?.ended;

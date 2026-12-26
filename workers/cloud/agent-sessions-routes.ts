@@ -220,7 +220,7 @@ export async function agentsRoute(request: Request, path: string, user: string, 
     const purged: boolean | "later" | "not-in-trash" | "trashed-again" = await stub.purge(user, { trashed: deleted === null ? undefined : Number(deleted) });
     if (purged === "not-in-trash") return fail("not-in-trash", "This session isn't in Trash, so it wasn't deleted.", 409);
     if (purged === "trashed-again") return fail("trashed-again", "This session went to Trash again since this page read it, so it wasn't deleted for good. Reload and try again.", 409);
-    if (purged === "later") return fail("try-again", "Alto couldn't delete all of it just now. It tries again by itself within the hour.", 503);
+    if (purged === "later") return fail("try-again", "Alto couldn't delete all of it just now. It keeps trying by itself, which can take some hours.", 503);
     return purged ? json({ purged: true }) : fail("no-session", "No such session in Trash.", 404);
   }
   if (rest === "/restore" && request.method === "POST") {

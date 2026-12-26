@@ -980,6 +980,9 @@ export async function registerHost(env: { ALTO_HOST_OWNERS?: string }, user: str
  */
 export async function trashSession(exports: any, user: string, id: string): Promise<boolean> {
   const session = exports.AgentSession.getByName(id);
+  // Undefined: it was cut off, or runs the build before this for the minutes a deploy takes.
+  const done: boolean | undefined = await session.endAndStop(user).catch(() => undefined);
+  if (done !== undefined) return done;
   const ended: boolean = (await session.end(user)) || (await session.view(user))?.ended !== undefined;
   const placed: { host: string } | null = ended ? await exports.AgentTrace.getByName(id).placement(user) : null;
   // Now, or when the host connects again.
