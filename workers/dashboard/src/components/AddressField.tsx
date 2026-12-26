@@ -4,7 +4,7 @@
 import { useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { useNavigate } from "react-router";
 import { Icon } from "./Icon";
-import { FoundRow, goTo, useSearch } from "./QuickOpen";
+import { FoundRow, NothingFound, goTo, useSearch } from "./QuickOpen";
 
 const row =
   "[&_button]:[--icon:20px] [&_button]:flex [&_button]:items-center [&_button]:gap-2.5 [&_button]:w-full [&_button]:h-8.5 [&_button]:py-0 [&_button]:px-2.5 [&_button]:border-0 [&_button]:rounded-[10px] [&_button]:bg-transparent [&_button]:text-inherit [&_button]:[font:inherit] [&_button]:text-start [&_button[aria-selected=true]]:bg-kit-hover [&_button>span:last-child]:min-w-0 [&_button>span:last-child]:overflow-hidden [&_button>span:last-child]:text-ellipsis [&_button>span:last-child]:whitespace-nowrap";
@@ -18,7 +18,7 @@ export function AddressField({ className, name, icon, onClose }: { className: st
     onClose();
     goTo(to, navigate);
   });
-  const { shown, waiting, partly, typed, notes } = search;
+  const { shown, typed, notes } = search;
   // No row is lit until something is typed or a row is picked, so Enter on the name alone opens nothing.
   const lit = typed || search.picked ? search.on : undefined;
 
@@ -58,7 +58,7 @@ export function AddressField({ className, name, icon, onClose }: { className: st
             if (e.key === "Escape") {
               e.preventDefault();
               onClose(true);
-            } else if (e.key === "Enter" && !lit) {
+            } else if (e.key === "Enter" && !typed && !lit) {
               e.preventDefault();
               onClose(true);
             } else if (e.key === "ArrowDown" && !lit) {
@@ -82,7 +82,7 @@ export function AddressField({ className, name, icon, onClose }: { className: st
           </ul>
         ) : (
           <div className="py-8 px-4 text-(color:--kit-ink-2) text-center">
-            {!waiting && (partly ? <p>Nothing found so far for “{typed}”.</p> : <p>Nothing here is called “{typed}”. Search looks at names, not at what's in files.</p>)}
+            <NothingFound search={search} />
             {notes}
           </div>
         )}

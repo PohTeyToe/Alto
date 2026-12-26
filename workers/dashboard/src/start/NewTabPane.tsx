@@ -6,7 +6,7 @@
 // (StartPane.tsx). In its corner is a button for every app there is, as a browser's new tab has one, in
 // a panel beside the page, as Pages has its own (components/Panels.tsx UnderPanel). Among the shell's pages is Create, as
 // a widget (components/CreateWidget.tsx).
-import { useEffect, useMemo, useRef, useState, type ReactNode, type Ref } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode, type Ref } from "react";
 import { useNavigate } from "react-router";
 import { AltoFace } from "../components/AltoFace";
 import { AppIcon } from "../components/AppIcon";
@@ -17,7 +17,7 @@ import { usePages } from "../components/HeaderNav";
 import { Icon } from "../components/Icon";
 import { UnderPanel, useIsMobile } from "../components/Panels";
 import { Wallpaper } from "../components/Wallpaper";
-import { HitIcon, goTo, useFound, type Hit, type Where } from "../components/QuickOpen";
+import { HitIcon, NothingFound, goTo, useFound, type Hit, type Where } from "../components/QuickOpen";
 import { alone, appPane, flatBar } from "../components/looks";
 import { listApps, onAppsChanged, type AppSummary } from "../lib/apps";
 import { useAssistant } from "../lib/assistant";
@@ -32,7 +32,7 @@ import { useRemovals } from "../lib/remove-app";
 import { markOpenStart } from "../lib/sandbox";
 import { say } from "../lib/say";
 import { useStorePlace } from "../lib/store-role";
-import { NEW_TAB_ID, pageTabAt } from "../lib/tab-ids";
+import { NEW_TAB_ID, STORE_PATH, pageTabAt } from "../lib/tab-ids";
 import { closeTab, replaceTab, setTabInfo } from "../lib/tabs";
 import { useFiles } from "../lib/use-files";
 import { useKept } from "../lib/use-kept";
@@ -68,6 +68,8 @@ function Tile({ thing, onPick }: { thing: Pick<Thing, "name" | "picture">; onPic
 /** How wide the panel of apps is at first, as Pages' panels are, and the least and the most a drag of its edge makes it. */
 const APPS_WIDTH = 296;
 const APPS_LIMITS = [200, 480] as const;
+/** The least the page keeps beside it: with less, the panel is a sheet, as on a phone. */
+const PAGE_LEAST = 320;
 
 /**
  * What is in the panel of apps: every app the person has, in Home's order, and under them Create's widget while
@@ -174,7 +176,8 @@ export function NewTabPane({ active, side }: { active: boolean; side?: boolean }
     if (!to) return;
     if ("settings" in to) return goTo(to, navigate);
     if ("path" in to) {
-      const page = pageTabAt(to.path);
+      // An app that is the store has a tab of its own, which Explore's address opens (Layout.tsx).
+      const page = store && to.path === STORE_PATH ? undefined : pageTabAt(to.path);
       if (page) replaceTab(NEW_TAB_ID, page);
       else closeTab(NEW_TAB_ID);
       return navigate(to.path);
@@ -188,11 +191,22 @@ export function NewTabPane({ active, side }: { active: boolean; side?: boolean }
   const pick = (open: () => Promise<Where | undefined>) => void open().then(go, failed);
 
   // The panel of apps: beside the page, kept open and as wide as it was left on this device, as Pages keeps its own; on a
-  // phone a sheet, which never comes up by itself.
-  const phone = useIsMobile();
+  // phone, or where the page would be left too little, a sheet, which never comes up by itself.
+  const pane = useRef<HTMLDivElement>(null);
+  const [room, setRoom] = useState(Infinity);
+  useLayoutEffect(() => {
+    const read = () => setRoom(pane.current!.clientWidth - 16 - PAGE_LEAST);
+    read();
+    const sizes = new ResizeObserver(read);
+    sizes.observe(pane.current!);
+    return () => sizes.disconnect();
+  }, []);
+  const mobile = useIsMobile();
+  const phone = mobile || room < APPS_LIMITS[0];
   const [beside, setBeside] = useKept("alto:new-tab-apps", false);
   const [sheet, setSheet] = useState(false);
-  const [width, setWidth] = useKept("alto:new-tab-apps-width", APPS_WIDTH);
+  const [kept, setWidth] = useKept("alto:new-tab-apps-width", APPS_WIDTH);
+  const width = Math.min(kept, Math.max(APPS_LIMITS[0], room));
   const showsApps = phone ? sheet : beside;
   const setShowsApps = phone ? setSheet : setBeside;
   const appsButton = useRef<HTMLButtonElement>(null);
@@ -206,7 +220,8 @@ export function NewTabPane({ active, side }: { active: boolean; side?: boolean }
   const field = useRef<HTMLInputElement>(null);
   const [query, setQuery] = useState("");
   const [on, setOn] = useState(0);
-  const { found, typed } = useFound(query);
+  const search = useFound(query);
+  const { found, typed, missing } = search;
   const hits: Hit[] = typed ? found.slice(0, FOUND) : [];
   // The field has the keys as the tab comes to the front, as a browser's new tab does; not on a touch screen, where that brings the keyboard up.
   useEffect(() => {
@@ -230,8 +245,8 @@ export function NewTabPane({ active, side }: { active: boolean; side?: boolean }
   return (
     // Home's wallpaper is behind it, as behind Home: the pane reaches up under the header for it (AppView.tsx .app-host),
     // so the header's glass has the wallpaper too, and what is on the page starts under the header and scrolls over it.
-    <div className={`${appPane} new-tab-pane ${active ? " active [.app-host.active_&.app-pane]:visible" : ""}${side ? " side" : ""}`} data-app-id={NEW_TAB_ID} inert={!active}>
-      <Wallpaper />
+    <div ref={pane} className={`${appPane} new-tab-pane ${active ? " active [.app-host.active_&.app-pane]:visible" : ""}${side ? " side" : ""}`} data-app-id={NEW_TAB_ID} inert={!active}>
+      <Wallpaper still={!active} />
       {/* Beside the open panel the page keeps to the room that is left, as beside the shell's own (Layout.tsx .main). */}
       <div
         className="absolute inset-0 overflow-y-auto [overscroll-behavior:contain] pt-[var(--header-h)] motion-safe:[transition:right_300ms_var(--kit-ease)] [.shell:has(.panel-edge[data-sizing])_&]:[transition:none]"
@@ -321,10 +336,17 @@ export function NewTabPane({ active, side }: { active: boolean; side?: boolean }
                   </button>
                 </li>
               ))}
+              {(found.length > FOUND || missing.length > 0) && (
+                <li role="presentation" className="px-3 pt-2 text-(color:--kit-ink-2) text-ui leading-ui">
+                  {found.length > FOUND && <p className="m-0">{found.length - FOUND} more. Type more of the name to find them.</p>}
+                  {missing.map((text) => <p key={text} className="m-0" role="alert">{text}</p>)}
+                </li>
+              )}
             </ul>
           ) : (
             <div className={alone}>
-              <p>Nothing here is called “{typed}”. Search looks at names, not at what's in files.</p>
+              <NothingFound search={search} />
+              {missing.map((text) => <p key={text} role="alert">{text}</p>)}
             </div>
           )
         ) : (
@@ -337,7 +359,7 @@ export function NewTabPane({ active, side }: { active: boolean; side?: boolean }
       </div>
       </div>
       {showsApps && (
-        <UnderPanel at="right" sheet={phone} label="Apps" width={width} limits={APPS_LIMITS} onWidth={setWidth}>
+        <UnderPanel at="right" sheet={phone} label="Apps" width={width} limits={[APPS_LIMITS[0], Math.min(APPS_LIMITS[1], room)]} onWidth={setWidth}>
           <Apps
             ref={appsPanel}
             apps={listed && all}

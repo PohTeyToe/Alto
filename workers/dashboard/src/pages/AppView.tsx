@@ -180,7 +180,7 @@ function tabInfoOf(
     name,
     icon: shown.icon,
     appKey: shown.key,
-    ...(liveFile && !isAppItself(shown, liveFile, all) && { file: { bundleId: shown.bundleId, name: shown.name, extension: shown.extension } }),
+    ...(liveFile && !isAppItself(shown, liveFile, all) && { file: { bundleId: shown.bundleId, extension: shown.extension } }),
     error: extra?.error ?? undefined,
     dev: isDevBuild(shown),
     app: { did: shown.bundleId, name: shown.name },
@@ -311,8 +311,9 @@ export function AppHost({ side }: { side?: string }) {
   return (
     // Open apps. Always mounted, so app frames survive navigation; hidden unless the route is an app tab. Inactive
     // frames keep their size, so their scroll positions survive too. They fill what is under the header, edge to edge:
-    // the header's line is all there is between (Layout.tsx).
-    <div className={`app-host absolute top-[var(--header-h)] [&:has(.new-tab-pane.active)]:top-0 right-[var(--safe-right)] bottom-0 left-[var(--safe-left)] bg-background invisible pointer-events-none ${active ? " active [&:is(.home-tab,_.app-tab)]:bg-selected [&.active]:visible [&.active]:pointer-events-auto" : ""} group-data-all-tabs/main:bg-transparent [&:not(:has(.new-tab-pane.active))_.new-tab-pane]:[--header-h:0px]`} aria-hidden={active ? undefined : true}>
+    // the header's line is all there is between (Layout.tsx). A new tab's page reaches up under the header, but not beside
+    // a side window, whose bar is at the host's top.
+    <div className={`app-host absolute top-[var(--header-h)] [&:has(.new-tab-pane.active):not(:has(.side-bar))]:top-0 right-[var(--safe-right)] bottom-0 left-[var(--safe-left)] bg-background invisible pointer-events-none ${active ? " active [&:is(.home-tab,_.app-tab)]:bg-selected [&.active]:visible [&.active]:pointer-events-auto" : ""} group-data-all-tabs/main:bg-transparent [&:is(:not(:has(.new-tab-pane.active)),:has(.side-bar))_.new-tab-pane]:[--header-h:0px]`} aria-hidden={active ? undefined : true}>
       {/* Clear of the sides already, so what is in it counts them as nothing. */}
       <div className="app-host-inner [--safe-left:0px] [--safe-right:0px] absolute inset-0 overflow-hidden bg-background group-data-all-tabs/main:bg-transparent">
         {mounted.map((id) => (

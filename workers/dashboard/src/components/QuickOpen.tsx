@@ -10,11 +10,11 @@ import { AppIcon } from "./AppIcon";
 import { Dialog } from "./Dialog";
 import { FileGlyph } from "./Glyph";
 import { Icon, type IconName } from "./Icon";
-import { listApps, type AppSummary } from "../lib/apps";
+import { listApps, onAppsChanged, type AppSummary } from "../lib/apps";
 import { useAccount } from "../lib/cloud";
 import { mine } from "../lib/brought";
 import { useStorePlace } from "../lib/store-role";
-import { listDevApps, promotedApp, type DevAppSummary } from "../lib/dev-store";
+import { listDevApps, onDevAppsChanged, promotedApp, type DevAppSummary } from "../lib/dev-store";
 import { folderNames, hostLabel, openApp, openHomeFile, unlisted, type HomeFile } from "../lib/files";
 import { openAt, type OpenAt } from "../lib/opening";
 import { hostsThat, useFiles } from "../lib/use-files";
@@ -60,7 +60,8 @@ export function HitIcon({ icon, large }: { icon: Hit["icon"]; large?: boolean })
 /**
  * Everything a name finds (all there is, for none typed): by kind, in the order the list has them, each kind's best
  * match first. Search's dialog lists it, and so does a new tab's page (start/NewTabPane.tsx), under its own field.
- * With it, what there is to say of the files and apps that couldn't be listed.
+ * With it, what there is to say of the files and apps that couldn't be listed (`missing`), and whether what is found is all
+ * there is: files may still be on their way (`waiting`), or not listed (`partly`).
  */
 export function useFound(query: string) {
   const signedIn = useAccount().status === "signed-in";
@@ -71,14 +72,21 @@ export function useFound(query: string) {
   const tree = useFiles();
   useEffect(() => {
     let stale = false;
-    // Apps are on this device and come first.
-    listApps().then(
-      (a) => !stale && setApps(mine(a)),
-      (e: unknown) => !stale && setApps(e instanceof Error ? e : new Error(String(e))),
-    );
-    listDevApps().then((d) => !stale && setDrafts(d), () => {});
+    // Apps are on this device and come first. Read again as they change: a new tab's page stays as long as its tab.
+    const readApps = () =>
+      void listApps().then(
+        (a) => !stale && setApps(mine(a)),
+        (e: unknown) => !stale && setApps(e instanceof Error ? e : new Error(String(e))),
+      );
+    const readDrafts = () => void listDevApps().then((d) => !stale && setDrafts(d), () => {});
+    readApps();
+    readDrafts();
+    const offApps = onAppsChanged(readApps);
+    const offDrafts = onDevAppsChanged(readDrafts);
     return () => {
       stale = true;
+      offApps();
+      offDrafts();
     };
   }, []);
 
@@ -115,7 +123,11 @@ export function useFound(query: string) {
   // Each kind keeps its own order (Home's for files: the last opened first) until a name is typed, then its best match
   // is first.
   const found = kinds.flatMap((kind) => (typed ? findByName<Hit>(kind, typed, (h) => h.finds ?? h.name) : kind));
-  return { found, typed, apps, tree, loaded };
+  const missing = [
+    apps instanceof Error && `Couldn't list your apps: ${apps.message}`,
+    tree instanceof Error ? `Couldn't list your files: ${tree.message}` : unlisted(loaded) && `Some files aren't here: ${unlisted(loaded)}`,
+  ].filter((text) => typeof text === "string");
+  return { found, typed, missing, waiting: !tree || hostsThat(loaded, "loading").length > 0, partly: !loaded || !!unlisted(loaded) };
 }
 
 /** Goes where a pick goes: a pane of Settings, a page of the shell, or a tab. */
@@ -133,7 +145,7 @@ export function useSearch(query: string, done: (to: Where) => void) {
   const [picked, setPicked] = useState<string>();
   const [opening, setOpening] = useState<string>();
   const [error, setError] = useState<string>();
-  const { found, typed, apps, tree, loaded } = useFound(query);
+  const { found, typed, missing, waiting, partly } = useFound(query);
   const shown = found.slice(0, SHOWN);
   // The pick follows its row as files join the list; the top one until another is picked.
   const pick = Math.max(0, shown.findIndex((h) => h.key === picked));
@@ -161,8 +173,7 @@ export function useSearch(query: string, done: (to: Where) => void) {
 
   const notes = [
     found.length > SHOWN && `${found.length - SHOWN} more. Type more of the name to find them.`,
-    apps instanceof Error && `Couldn't list your apps: ${apps.message}`,
-    tree instanceof Error ? `Couldn't list your files: ${tree.message}` : unlisted(loaded) && `Some files aren't here: ${unlisted(loaded)}`,
+    ...missing,
     error,
   ].map((text, i) => text && (
     <p key={i} className={i ? `error [.home-invited_&]:basis-full [.home-invited_&]:mt-0 [.home-invited_&]:mx-3 [.home-invited_&]:mb-2 [.home-invited_&]:text-ui ${findNote}` : findNote} role={i ? "alert" : undefined}>
@@ -182,9 +193,13 @@ export function useSearch(query: string, done: (to: Where) => void) {
       if (on && !opening) open(on);
     }
   };
-  // Files still on their way may yet have the name.
-  const waiting = !tree || hostsThat(loaded, "loading").length > 0;
-  return { shown, typed, picked, setPicked, pick, on, opening, open, move, onKeyDown, notes, waiting, partly: !loaded || !!unlisted(loaded) };
+  return { shown, typed, picked, setPicked, pick, on, opening, open, move, onKeyDown, notes, waiting, partly };
+}
+
+/** The words where a name finds nothing: none while files are on their way, which may yet have it. */
+export function NothingFound({ search: { typed, waiting, partly } }: { search: Pick<ReturnType<typeof useFound>, "typed" | "waiting" | "partly"> }) {
+  if (waiting) return null;
+  return partly ? <p>Nothing found so far for “{typed}”.</p> : <p>Nothing here is called “{typed}”. Search looks at names, not at what's in files.</p>;
 }
 
 /** A row of what was found, under its kind's name where that begins. `lit`: the one Enter opens. */
@@ -224,7 +239,7 @@ export function QuickOpen({ onClose }: { onClose: () => void }) {
     dialog.current?.close();
     goTo(to, navigate);
   });
-  const { shown, typed, pick, on, notes, waiting, partly } = search;
+  const { shown, pick, on, notes } = search;
 
   return (
     // Search (src/components/QuickOpen.tsx, ⌘K), as aiellie.apps' Apps has it (apps/apps/src/app.css .find): a field
@@ -258,7 +273,7 @@ export function QuickOpen({ onClose }: { onClose: () => void }) {
       </label>
       {!on ? (
         <div className="find-none min-h-28.5 py-12 px-4 text-(color:--find-ink-2) text-center">
-          {!waiting && (partly ? <p>Nothing found so far for “{typed}”.</p> : <p>Nothing here is called “{typed}”. Search looks at names, not at what's in files.</p>)}
+          <NothingFound search={search} />
           {notes}
         </div>
       ) : (
