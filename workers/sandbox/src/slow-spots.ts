@@ -2,8 +2,8 @@
  * A page's slow spots, each group handed to `emit` (workers/dashboard/src/lib/perf-reports.ts PerfReport): long
  * animation frames (Chromium; else long tasks) of 50 ms or more, with the scripts that ran in them and what the person
  * was doing (tap, typing, scroll; `load` in the first 5 s, else `idle`), and the web vitals past good (LCP 2.5 s, INP
- * 200 ms, CLS 0.1 in thousandths) once, as the page hides. Gathered by what they share and handed on every 15 s at
- * most, 20 groups at a time and 120 an hour. Times, element shapes (tag and data-slot or role, never text) and script
+ * 200 ms, CLS 0.1 in thousandths) once, as the page hides; LCP is under the path it was painted on. Gathered by what
+ * they share and handed on every 15 s at most, 20 groups at a time and 120 an hour. Times, element shapes (tag and data-slot or role, never text) and script
  * URLs without queries only, and the device and page state as fixed words (`device`: cores, memory, browser engine and
  * form, power, and whether the frame came as the page was hidden or shown). A frame that overlaps a time the page was
  * away (hidden, frozen, in the back-forward cache, or held by a native dialog) or runs past 30 s isn't one: its clock
@@ -121,10 +121,9 @@ export function watchSlowSpots(emit: (report: Record<string, unknown>) => void, 
     ]
       .filter(Boolean)
       .join(" ");
-  const addPerf = (source: string, ms: number, interaction: string, more: { target?: string; scripts?: { url: string; ms: number; invoker?: string }[]; blockingMs?: number; phases?: Phases; split?: Split; frames?: number; react?: unknown; times?: string[] } = {}, start?: number) => {
+  const addPerf = (source: string, ms: number, interaction: string, more: { target?: string; scripts?: { url: string; ms: number; invoker?: string }[]; blockingMs?: number; phases?: Phases; split?: Split; frames?: number; react?: unknown; times?: string[] } = {}, start?: number, route = location.pathname) => {
     if (!(ms >= 50)) return;
     const extra = { ...more, device: start === undefined ? deviceOf() : deviceOf(start, start + ms) };
-    const route = location.pathname;
     const key = [source, route, interaction, extra.target ?? "", extra.scripts?.[0]?.url ?? "", extra.scripts?.[0]?.invoker ?? ""].join("|");
     const g = groups.get(key);
     ms = Math.round(ms);
@@ -177,13 +176,16 @@ export function watchSlowSpots(emit: (report: Record<string, unknown>) => void, 
     });
   } else
     watch("longtask", {}, (e) => document.visibilityState === "visible" && !wasAway(e.startTime, e.startTime + e.duration) && e.duration <= MAX_FRAME_MS && addPerf("longtask", e.duration, actOf(e.startTime), {}, e.startTime));
-  let lcp: { ms: number; target?: string } | undefined;
+  let lcp: { ms: number; target?: string; route: string } | undefined;
   let lcpDone = false;
   // A page loaded or left in the background paints its LCP whenever it's shown, minutes later: only count paints from
   // before it was first hidden (web-vitals' rule).
   let firstHidden = document.visibilityState === "hidden" ? 0 : Infinity;
   addEventListener("visibilitychange", () => document.visibilityState === "hidden" && (firstHidden = Math.min(firstHidden, performance.now())), { capture: true });
-  watch("largest-contentful-paint", {}, (e) => void (!lcpDone && e.startTime < firstHidden && (lcp = { ms: e.startTime, target: shape(e.element) })));
+  // The browser goes on until a press in this page. One in a frame of it (an app's, in the shell) is the person's too, and
+  // what it brings here (a tab's name) isn't the load's: only the activation, which a frame gives its parents, tells of it.
+  const pressed = () => lcpDone || !!(navigator as { userActivation?: { hasBeenActive: boolean } }).userActivation?.hasBeenActive;
+  watch("largest-contentful-paint", {}, (e) => void (!pressed() && e.startTime < firstHidden && (lcp = { ms: e.startTime, target: shape(e.element), route: location.pathname })));
   // An interaction is several events (pointerdown, pointerup, click) with one id: its longest event names it and is its
   // time. The events that ran before the same paint (a pointerup's frame also runs the click) say how that time split.
   type Input = { ms: number; target?: string; start: number; handlersFrom: number; handlersTo: number; react?: unknown };
@@ -213,7 +215,7 @@ export function watchSlowSpots(emit: (report: Record<string, unknown>) => void, 
   const tellVitals = () => {
     if (!vitalsTold) {
       vitalsTold = true;
-      if (lcp && lcp.ms >= 2500) addPerf("lcp", lcp.ms, "load", lcp.target ? { target: lcp.target } : {});
+      if (lcp && lcp.ms >= 2500) addPerf("lcp", lcp.ms, "load", lcp.target ? { target: lcp.target } : {}, undefined, lcp.route);
       // One whose paint came while the page was away timed the time away, as a frame would. A page hidden before its
       // paint ends the event at the hide, a moment before the hide is seen here: within 50 ms of it is away too.
       const worst = [...inputs.values()].filter((i) => !wasAway(i.start, i.start + i.ms + 50)).sort((a, b) => b.ms - a.ms);
