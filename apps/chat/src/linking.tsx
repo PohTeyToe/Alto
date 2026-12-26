@@ -4,7 +4,7 @@
 import { alto, CloudError, type Linkable } from "@alto-os/sdk";
 import { FolderLibraryIcon } from "@hugeicons/core-free-icons";
 import { errorText } from "alto-ui/error-text";
-import { type AnyIcon, Icon, type Tag } from "alto-ui/kit";
+import { type AnyIcon, byTags, Icon, type Tag } from "alto-ui/kit";
 import { linkIcon, SignMenu, type SignRow } from "alto-ui/kit/sign-menu";
 import { useEffect, useState, type CSSProperties } from "react";
 import type { Attached, Head, Linked, Message } from "../backend/src/chat";
@@ -27,6 +27,17 @@ export const iconOf = (link: Linked, name: string): AnyIcon => linkIcon({ kind: 
 
 /** A link as it stands in words: its app's icon, or what it is, and its name in that icon's color. */
 export const tagOf = ({ name, link }: Named): Tag => ({ name, icon: link.icon ? <img src={link.icon} alt="" /> : <Icon name={iconOf(link, name)} size={16} />, color: link.color ?? "var(--blue)" });
+
+/** The name a thing gets in `words` as it is linked: its own, the one it has there already, or, where another thing of its name is there, "Untitled (2)". */
+export function nameFor(name: string, link: Linked, words: string, named: Named[]): string {
+  const there = byTags(words, named).filter((w) => typeof w !== "string");
+  const same = there.find((n) => n.link.kind === link.kind && n.link.to === link.to);
+  if (same) return same.name;
+  if (!there.some((n) => n.name === name)) return name;
+  let i = 2;
+  while (words.includes(`${name} (${i})`)) i++;
+  return `${name} (${i})`;
+}
 
 /** The color an icon is known by: the middle of its strong ones, as "rgb(…)", or "" for one in greys. By the icon. */
 const colors = new Map<string, string>();

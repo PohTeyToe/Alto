@@ -29,7 +29,7 @@ import type { Commands } from "../backend/src/host";
 import { answer, isCut, type Progress } from "./assistant";
 import { canDictate, dictate } from "alto-ui/dictate";
 import { ACCEPT, attach } from "alto-ui/attach";
-import { iconOf, linked as linkedAs, LinkMenu, tagOf, useLinks, type LinkRow, type Named } from "./linking";
+import { iconOf, linked as linkedAs, LinkMenu, nameFor, tagOf, useLinks, type LinkRow, type Named } from "./linking";
 import { MODES, modeOf, type Mode } from "./modes";
 import { dropOld, hereOld, idOf, listOld, mayDrop, moveOld, originalHere, readOld, type Compared, type Here, type OldChat } from "./old";
 import { inAccount, keepOriginal, originalFile, originalHas, originalOf, placeFor, type Found } from "./original";
@@ -1202,8 +1202,9 @@ function Composer({ chat, empty, running, waiting, model, onModel, mode, onMode,
   const name = (next: Named[]) => (setNamed(next), keep(`links:${chat}`, next.length ? next : undefined));
   const link = ({ label, link }: LinkRow) => {
     if (!link) return links.ask();
-    name([{ name: label, link }, ...named.filter((n) => n.name !== label)]);
-    sign.put(`${label} `);
+    const own = nameFor(label, link, sign.rest, named);
+    name([{ name: own, link }, ...named.filter((n) => n.name !== own)]);
+    sign.put(`${own} `);
   };
   // Dictation: what is said goes after what is in the box, until the person types.
   const [listening, setListening] = useState<{ stop(): void; drop(): void }>();

@@ -139,6 +139,8 @@ export function useAt(field: RefObject<Field | null>, words: string, onWords: (w
   }, [!sign]);
   return {
     query,
+    /** The words without the "@" and what is typed after it. */
+    rest: sign ? words.slice(0, sign.from) + words.slice(caret) : words,
     /** The "@" is a button's, not typed. */
     byButton: !!sign?.put,
     put,
