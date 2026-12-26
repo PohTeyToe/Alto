@@ -24,6 +24,18 @@ export function watchPageReports(report: (code: PageCode, message: string) => vo
     }
   };
   const urlShape = (u: string) => (/^(data|blob):/i.test(u) ? `${u.split(":", 1)[0]}:` : u.split(/[?#]/, 1)[0]);
+  /**
+   * Where an error was thrown: the function, and the file's name, line and column. From its stack's first line with an
+   * address ("at f (https://host/a.js:1:2)", "f@https://host/a.js:1:2"). Never the address itself: an inline script's is
+   * the page's own, with its path and query.
+   */
+  const place = (e: unknown) => {
+    const line = e instanceof Error ? /^(?:.*[\s(@])?[a-z][\w+.-]*:\/\/\S+:\d+:\d+\)?$/m.exec(e.stack ?? "")?.[0] : undefined;
+    if (!line) return "";
+    const fn = /^\s*(?:at (?:async |new )?([\w$.]{1,60}) \(|([\w$.]{1,60})@)/.exec(line);
+    const file = /\/([\w.-]{1,80}\.[cm]?js)$/.exec(urlShape(/[a-z][\w+.-]*:\/\/.*(?=:\d+:\d+\)?$)/.exec(line)![0]))?.[1] ?? "inline";
+    return `${fn?.[1] ?? fn?.[2] ?? ""} ${file}${/:\d+:\d+(?=\)?$)/.exec(line)![0]}`.trim();
+  };
   const foreign = (u: unknown) => {
     if (typeof u !== "string" || !/^[a-z][\w+.-]*:/i.test(u)) return false;
     try {
@@ -48,9 +60,9 @@ export function watchPageReports(report: (code: PageCode, message: string) => vo
       const again = e.error instanceof Error && /React error #520;|error during concurrent rendering/.test(e.error.message) && e.error.cause;
       const reason = again || (e.error ?? e.message);
       if (skip(reason) || foreign(e.filename) || foreign(firstFrame(reason))) return;
-      // In parentheses: detail, which a case isn't told apart by. The first line of the stack with a place in it.
-      const at = again instanceof Error && /^.*:\d+:\d+\)?$/m.exec(again.stack ?? "")?.[0].trim().replace(/https?:\/\/[^/\s]+/, "").replace(/[()]/g, "");
-      report("uncaught", again ? `${text(again).split("\n", 1)[0]!.slice(0, 180)} (React drew again after it${at ? `; ${at.slice(0, 80)}` : ""})` : text(reason));
+      // In parentheses: detail, which a case isn't told apart by.
+      const at = place(again);
+      report("uncaught", again ? `${text(again).split("\n", 1)[0]!.slice(0, 180)} (React drew again after it${at && `; ${at}`})` : text(reason));
     },
     true,
   );

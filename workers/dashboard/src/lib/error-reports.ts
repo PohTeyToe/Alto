@@ -94,6 +94,27 @@ const routeOf = (v: unknown): string | undefined => {
   return v.split(/[?#]/, 1)[0].slice(0, MAX_ROUTE);
 };
 
+/** A file of a build: its path says what broke, and is nobody's. */
+const BUILT = /\.(?:[cm]?js|css|wasm|wbn|woff2?)$/i;
+
+/**
+ * A message as it may be kept, whatever put an address in it (the error's own words, a stack's line, an older script):
+ * from an address's query or fragment on, encoded or not, nothing, as words with spaces may follow in it; of its path only a build's file; no
+ * user or password; of a data: or mailto: address the scheme. The one place for this: the shell asks it before it sends,
+ * and the cloud and hosts as they read, for a tab on an older shell.
+ */
+export function withoutAddresses(message: string): string {
+  return message
+    .replace(/\b(data|blob|mailto|tel|sms):(?=\S).*$/is, "$1:…")
+    .replace(/((?:[a-z][\w+.-]*:\/\/|\/)[^\s"<>`?#]*?)(?:[?#]|%(?:25)*(?:3f|23)).*$/is, "$1…")
+    .replace(/[?&#][^\s=?&#]{1,80}=.*$/s, "…")
+    .replace(/[a-z][\w+.-]*%(?:25)*3a(?:%(?:25)*2f|\/)\S*/gi, "[address]")
+    .replace(/\b([a-z][\w+.-]*:\/\/)([^\s"<>`]*)/gi, (_, scheme: string, rest: string) => {
+      const [, host = "", path = "", end = ""] = /^(?:[^/]*@)?([^/]*)(\/.*?)?((?::\d+)*[)\]}'",.;:…]*)$/s.exec(rest) ?? [];
+      return `${scheme}${host}${path.length < 2 || BUILT.test(path) ? path : "/…"}${end}`;
+    });
+}
+
 /**
  * A page's report as the shell files it: a plain object with a string `code` (lower-cased, anything outside
  * [a-z0-9/_-] made "-"), its `message`'s first line and `route`'s path, clipped. Other fields stay in the page's log.
@@ -104,7 +125,7 @@ function cleanReport(raw: unknown): Omit<ErrorReport, "count"> | undefined {
   if (typeof r.code !== "string") return undefined;
   const code = r.code.toLowerCase().replace(/[^a-z0-9/_-]/g, "-").slice(0, MAX_CODE);
   if (!code) return undefined;
-  const message = typeof r.message === "string" ? r.message.split("\n", 1)[0].slice(0, MAX_MESSAGE) : "";
+  const message = typeof r.message === "string" ? withoutAddresses(r.message.split("\n", 1)[0].slice(0, 2000)).slice(0, MAX_MESSAGE) : "";
   const route = routeOf(r.route);
   return { code, message, ...(route && { route }) };
 }
@@ -144,7 +165,7 @@ export function readErrorReports(body: unknown): ErrorReport[] | undefined {
     if (typeof message !== "string" || message.length > MAX_MESSAGE) return [];
     if (route !== undefined && (typeof route !== "string" || route.length > MAX_ROUTE || routeOf(route) !== route)) return [];
     if (typeof count !== "number" || !Number.isSafeInteger(count) || count < 1) return [];
-    return [{ code, message, ...(route !== undefined && { route }), count }];
+    return [{ code, message: withoutAddresses(message), ...(route !== undefined && { route }), count }];
   });
 }
 
