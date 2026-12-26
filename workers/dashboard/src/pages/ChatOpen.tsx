@@ -40,7 +40,7 @@ export function ChatOpen() {
         <AltoFace size={56} />
         <h2>Chat</h2>
         <p>Say what you want to make, and Chat makes the app. It keeps your conversations in your account, so you need one.</p>
-        <Button onClick={() => signIn(location.pathname)}>Log in</Button>
+        <Button onClick={() => signIn(location.pathname)}>Sign in</Button>
       </div>
     );
   return problem ? (

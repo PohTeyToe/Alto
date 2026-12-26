@@ -40,7 +40,7 @@ export const CANVAS_ENTRY = {
   bundle: "canvas/canvas.wbn",
 };
 
-/** Browse: its folder is public, as Stickies' is. Home's dock starts with it, for everyone (SLOTS). */
+/** Browse: its folder is public, as Stickies' is. Home has it, for everyone (SLOTS). */
 export const BROWSE_ENTRY = {
   id: "did:web:alto-os.com:apps:browse",
   name: "Browse",
@@ -80,7 +80,7 @@ export const FOR_EVERYONE = [...FOR_GUESTS, CHAT_ENTRY];
 /**
  * The store's apps Home has an icon for before they are here, by that icon's key, which stays the app's once it is here:
  * so its place, and its removal, are kept whether it is installed, updated or moved to another DID. Browse and Alto
- * examples start in the dock, Files in the library alone (pages/Dashboard.tsx DOCKED, TUCKED).
+ * examples start at Home's end, Files in the library alone (pages/Dashboard.tsx LAST, TUCKED).
  */
 export const SLOTS: Record<string, string> = {
   browse: BROWSE_ENTRY.id,
