@@ -98,35 +98,37 @@ function pack(app, stdout) {
   }
 }
 
-/** An error after which nothing went out, for sure (app-releases.mjs). */
-const refused = (message) => Object.assign(new Error(message), { refused: true });
-
 /**
- * Releases the build in `app`'s dist/ as `did`: packs it (the same .wbn changedSinceNewest compares), has Mint sign it,
- * writes the signed bundle to `file` and uploads it with Mint's proof. Live once this returns { file, hash }. `who`
+ * The build in `app`'s dist/ as `did`, ready to go out: packed (the same .wbn changedSinceNewest compares), signed by Mint
+ * and written to `file`. Answers the upload, with Mint's proof (good for 5 minutes): live once that returns { file, hash }. `who`
  * begins an error's line; `automatic`: a release nobody asked for by hand, whose missing key is "skipped:" in the
  * release job's summary.
  */
-export async function release(did, app, file, { who, automatic = false }) {
+export async function signed(did, app, file, { who, automatic = false }) {
   // Only here: a deploy and the pre-push hook read builds' numbers from this file, and need none of Mint.
   const { MintRefused, signWithMint } = await import("../apps/mint/cli/sign-client.ts");
   const { SignedOut } = await import("../packages/cli/src/auth.ts");
   const bytes = pack(app, "inherit");
-  let signed;
+  let bundle;
   try {
-    signed = await signWithMint(bytes);
+    bundle = await signWithMint(bytes);
   } catch (e) {
-    if (e instanceof SignedOut) throw refused(`${who}: not signed in to Alto for Mint. Run: node ${join(import.meta.dirname, "../apps/mint/cli/mint.ts")} login`);
+    if (e instanceof SignedOut) throw new Error(`${who}: not signed in to Alto for Mint. Run: node ${join(import.meta.dirname, "../apps/mint/cli/mint.ts")} login`);
     if (e instanceof MintRefused && e.code === "not-held") {
-      throw refused(`${who}: ${automatic ? "skipped: " : ""}${e.message} Give Mint its key (node apps/mint/cli/mint.ts key add ${did} --key <file.pem>), or list a key Mint makes in its DID document.`);
+      throw new Error(`${who}: ${automatic ? "skipped: " : ""}${e.message} Give Mint its key (node apps/mint/cli/mint.ts key add ${did} --key <file.pem>), or list a key Mint makes in its DID document.`);
     }
-    throw refused(`${who}: Mint didn't sign it: ${e instanceof Error ? e.message : String(e)}`);
+    throw new Error(`${who}: Mint didn't sign it: ${e instanceof Error ? e.message : String(e)}`);
   }
-  if (signed.did !== did) throw refused(`${who}: Mint signed it as ${signed.did}, not ${did}.`);
-  writeFileSync(file, signed.bundle);
-  await upload(did, file, { proof: signed.proof });
-  return { file, hash: signed.hash };
+  if (bundle.did !== did) throw new Error(`${who}: Mint signed it as ${bundle.did}, not ${did}.`);
+  writeFileSync(file, bundle.bundle);
+  return async () => {
+    await upload(did, file, { proof: bundle.proof });
+    return { file, hash: bundle.hash };
+  };
 }
+
+/** Signs it and uploads it at once. The Board's release calls this until it takes `signed` (its apps/board/scripts/publish.mjs). */
+export const release = async (...args) => (await signed(...args))();
 
 /**
  * The hash of the build `alto publish <app> --no-build` would sign from the app's dist/ (`alto pack` packs it the same
@@ -145,7 +147,7 @@ async function upload(did, file, { proof }) {
   const url = `${CLOUD}/store/${encodeURIComponent(did)}`;
   const answer = async (res) => {
     const body = await res.json().catch(() => ({}));
-    if (!res.ok) throw Object.assign(new Error(`The App Store refused ${file}: ${body.message ?? body.error ?? res.status}`), { code: body.error, refused: res.status < 500 && !!body.error });
+    if (!res.ok) throw Object.assign(new Error(`The App Store refused ${file}: ${body.message ?? body.error ?? res.status}`), { code: body.error });
     return body;
   };
   const { size } = statSync(file);

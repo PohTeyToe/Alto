@@ -37,7 +37,7 @@ import { execFileSync } from "node:child_process";
 import { copyFileSync, existsSync, mkdtempSync, readdirSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
-import { changedSinceNewest, namedTooEarly, newestBuild, release, releasedBuild } from "./app-store.mjs";
+import { changedSinceNewest, namedTooEarly, newestBuild, releasedBuild, signed } from "./app-store.mjs";
 import { NotReleased, releaseFrom } from "./app-releases.mjs";
 import { checkAppLoad } from "./check-app-load.mjs";
 
@@ -115,12 +115,12 @@ try {
     buildAs(version, build);
     const problems = await checkAppLoad(join(app, "dist"));
     if (problems.length) throw new Error(`app publish ${name}: its page failed in the shell's frame (scripts/check-app-load.mjs), so nothing was released: ${problems.join("; ")}.`);
-    return () => release(did, app, join(out, `${name}.wbn`), { who: `app publish ${name}`, automatic: args.includes("--if-changed") });
+    return signed(did, app, join(out, `${name}.wbn`), { who: `app publish ${name}`, automatic: args.includes("--if-changed") });
   });
 } catch (e) {
   if (!(e instanceof NotReleased)) throw e;
   console.error(`${title}: skipped: ${e.message}`);
-  process.exitCode = e.later && args.includes("--if-changed") ? 0 : 1;
+  process.exitCode = e.why === "older" && args.includes("--if-changed") ? 0 : 1;
 } finally {
   rmSync(out, { recursive: true, force: true });
 }
