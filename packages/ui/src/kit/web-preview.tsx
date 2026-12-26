@@ -12,11 +12,13 @@ import { TabStrip, type StripTab } from "./tabs";
  * where it is, which can be typed over. A tab's `icon` is the mark of a
  * brand's site, or its `media` the site's own icon in an `img`; with neither it has a globe. `onPick`: Annotate is there, and hears the part of the page that was pressed while it
  * is on. That is for a page drawn here: what is in an iframe is its own. `actions`: what else is in the bar, each an `IconButton` in a `.pill`.
+ * Without an `address` there is no bar, as for a tab that isn't a page. `add`: a plus of the app's own after the tabs, such as
+ * one with a menu, for `onNewTab`. `end`: what is across from the tabs, each an `IconButton`.
  */
-export function WebPreview({ tabs, tab, address, onTab, onCloseTab, onNewTab, onGo, onBack, onForward, onReload, onPick, actions, className, children }: {
-  tabs: (Omit<StripTab, "fixed"> & { id: string })[];
+export function WebPreview({ tabs, tab, address, onTab, onCloseTab, onNewTab, onGo, onBack, onForward, onReload, onPick, actions, add, end, className, children }: {
+  tabs: StripTab[];
   tab: string;
-  address: string;
+  address?: string;
   onTab: (id: string) => void;
   onCloseTab?: (id: string) => void;
   onNewTab?: () => void;
@@ -26,6 +28,8 @@ export function WebPreview({ tabs, tab, address, onTab, onCloseTab, onNewTab, on
   onReload: () => void;
   onPick?: (element: Element) => void;
   actions?: ReactNode;
+  add?: ReactNode;
+  end?: ReactNode;
   className?: string;
   children: ReactNode;
 }) {
@@ -33,9 +37,10 @@ export function WebPreview({ tabs, tab, address, onTab, onCloseTab, onNewTab, on
   return (
     <div className={cx("web", className)} onKeyDown={(e) => e.key === "Escape" && picking && (e.stopPropagation(), setPicking(false))}>
       <div className="web-tabs">
-        <TabStrip label="Tabs" tabs={tabs.map((t) => (t.icon || t.media || t.waiting ? t : { ...t, icon: Globe02Icon }))} value={tab} onChange={onTab} onClose={onCloseTab} add={onNewTab && <IconButton icon={Add01Icon} label="New tab" onClick={onNewTab} />} />
+        <TabStrip label="Tabs" tabs={tabs.map((t) => (t.icon || t.media || t.waiting ? t : { ...t, icon: Globe02Icon }))} value={tab} onChange={onTab} onClose={onCloseTab} add={add ?? (onNewTab && <IconButton icon={Add01Icon} label="New tab" onClick={onNewTab} />)} />
+        {end}
       </div>
-      <div className="web-bar">
+      {address !== undefined && <div className="web-bar">
         <div className="pill">
           <IconButton icon={ArrowLeft02Icon} label="Go back" disabled={!onBack} onClick={onBack} />
           <IconButton icon={ArrowRight02Icon} label="Go forward" disabled={!onForward} onClick={onForward} />
@@ -50,7 +55,7 @@ export function WebPreview({ tabs, tab, address, onTab, onCloseTab, onNewTab, on
         )}
         <Address key={`${tab} ${address}`} address={address} onGo={onGo} />
         {actions}
-      </div>
+      </div>}
       <div className="web-page" role="tabpanel" aria-label={tabs.find((t) => t.id === tab)?.label}>
         {picking && onPick ? <Picking onPick={onPick}>{children}</Picking> : <div className="web-view">{children}</div>}
       </div>

@@ -1,13 +1,11 @@
 // The "@" menu: who, which day, and what of the person's there is to name, in tabs. The page has it where the caret is
-// (main.tsx), and Ask Alto over its field (chat.tsx), where a pick also goes with the message. The page's "/" menu has
-// the same rows and keys.
+// (main.tsx), and Ask Alto over its field (chat.tsx), where a pick also goes with the message. How it is drawn, and its
+// keys, are the kit's (alto-ui/kit/sign-menu), as the page's "/" menu's are.
 import type { Linkable, LiveWorkerProfile } from "@alto-os/sdk";
-import { DashboardSquare01Icon, FolderLibraryIcon, Message01Icon, UserAdd01Icon } from "@hugeicons/core-free-icons";
-import { fileIcon } from "alto-ui/file-icon";
-import { commitFirst, composing, escapes } from "alto-ui/keys";
-import { Avatar, Icon, type AnyIcon } from "alto-ui/kit";
-import { ScrollFade } from "alto-ui/kit/scroll-fade";
-import { Fragment, isValidElement, useEffect, useState, type CSSProperties, type ReactNode } from "react";
+import { FolderLibraryIcon, UserAdd01Icon } from "@hugeicons/core-free-icons";
+import { Avatar, type AnyIcon } from "alto-ui/kit";
+import { linkIcon, SignMenu } from "alto-ui/kit/sign-menu";
+import { useEffect, useState, type CSSProperties, type ReactNode } from "react";
 import { PageMark } from "./glyphs";
 import { linkOf } from "./inline";
 import type { Listed } from "./main";
@@ -23,9 +21,6 @@ const dayFrom = (off: number) => {
   const now = new Date();
   return new Date(Date.UTC(now.getFullYear(), now.getMonth(), now.getDate() + off)).toISOString().slice(0, 10);
 };
-
-/** A link's icon: its file's, or what it is. */
-export const linkIcon = (x: Pick<Linkable, "kind" | "app" | "name">): AnyIcon => (x.kind === "file" ? fileIcon(x.app, x.name) : x.kind === "chat" ? Message01Icon : DashboardSquare01Icon);
 
 /**
  * Where what the menu offers comes from. `file`: this page's own. `self`: this person. `listed`: their pages.
@@ -104,55 +99,7 @@ export function useTags(typed: string | undefined, { file, self, members, onMemb
   };
 }
 
-/** A key pressed while a menu is open over a field that keeps the focus. Whether it was the menu's. `onTab`: Tab goes through its tabs. */
-export function menuKey<T>(e: Pick<KeyboardEvent, "key" | "metaKey" | "ctrlKey" | "altKey" | "shiftKey" | "target" | "preventDefault" | "stopPropagation">, { rows, at, onAt, onPick, onTab, onClose }: { rows: T[]; at: number; onAt: (row: number) => void; onPick: (row: T) => void; onTab?: (by: number) => void; onClose: () => void }): boolean {
-  if (e.metaKey || e.ctrlKey || e.altKey) return false;
-  if (onTab && e.key === "Tab" && !composing(e)) return onTab(e.shiftKey ? -1 : 1), true;
-  if (escapes(e)) return onClose(), true;
-  if (!rows.length) return false;
-  if (e.key === "ArrowDown") onAt((at + 1) % rows.length);
-  else if (e.key === "ArrowUp") onAt((at + rows.length - 1) % rows.length);
-  else if (e.key === "Enter" || e.key === "Tab") commitFirst(e) || onPick(rows[at]!);
-  else return false;
-  return true;
-}
-
-/** A menu's rows, each section under its name (`named`), with a hairline between two (`lined`). `at`: the one the keys are on. */
-export function Rows<T extends Pick<Tag, "label" | "icon" | "about" | "group" | "href"> & { kind: string }>({ rows, at, onAt, onPick, named, lined }: { rows: T[]; at: number; onAt: (row: number) => void; onPick: (row: T) => void; named?: boolean; lined?: boolean }) {
-  return rows.map((k, i) => (
-    <Fragment key={`${k.kind} ${k.href ?? k.label}`}>
-      {named && k.group && k.group !== rows[i - 1]?.group && (
-        <>
-          {i > 0 && lined && <div className="slash-line" role="presentation" />}
-          <div className="slash-group" role="presentation">
-            {k.group}
-          </div>
-        </>
-      )}
-      <div className="slash-item" role="option" aria-selected={i === at} ref={i === at ? (el) => el?.scrollIntoView({ block: "nearest" }) : undefined} onPointerMove={() => i !== at && onAt(i)} onClick={() => onPick(k)}>
-        {isValidElement(k.icon) ? <span className="slash-face">{k.icon}</span> : k.icon ? <Icon name={k.icon as AnyIcon} size={16} /> : null}
-        <span>{k.label}</span>
-        {k.about && <small>{k.about}</small>}
-      </div>
-    </Fragment>
-  ));
-}
-
-/** The menu: its tabs, which stay while what is under them scrolls, and only All has the sections' names. */
-export function TagMenu({ tags, at, onAt, onPick, style }: { tags: ReturnType<typeof useTags>; at: number; onAt: (row: number) => void; onPick: (row: Tag) => void; style: CSSProperties }) {
-  return (
-    <div className="menu floats slash is-tagging" style={style} onMouseDown={(e) => e.preventDefault()}>
-      <div className="slash-tabs" role="tablist" aria-label="What to tag">
-        {TABS.map((name) => (
-          <button key={name} type="button" role="tab" tabIndex={-1} aria-selected={name === tags.tab} onClick={() => tags.openTab(name)}>
-            {name}
-          </button>
-        ))}
-      </div>
-      <ScrollFade key={tags.tab} role="listbox" aria-label="Tag a person, a day, a file, an app or a chat">
-        <Rows rows={tags.found} at={at} onAt={onAt} onPick={onPick} named={tags.tab === "All"} />
-        {tags.note && <p className="slash-note">{tags.note}</p>}
-      </ScrollFade>
-    </div>
-  );
-}
+/** The menu, its rows from `useTags`: only All has the sections' names. */
+export const TagMenu = ({ tags, ...rest }: { tags: ReturnType<typeof useTags>; at: number; onAt: (row: number) => void; onPick: (row: Tag) => void; style: CSSProperties }) => (
+  <SignMenu label="Tag a person, a day, a file, an app or a chat" tabs={TABS} tab={tags.tab} onTab={tags.openTab} note={tags.note} rows={tags.found} named={tags.tab === "All"} {...rest} />
+);

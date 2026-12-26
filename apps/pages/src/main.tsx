@@ -79,6 +79,7 @@ import { BACKGROUNDS, Bg } from "alto-ui/kit/bg";
 import { CalendarPop } from "alto-ui/kit/calendar";
 import { AltoLogo } from "alto-ui/kit/logos";
 import { ScrollFade } from "alto-ui/kit/scroll-fade";
+import { Float, menuKey, SignRows } from "alto-ui/kit/sign-menu";
 import { isDark, setDark, useDark } from "alto-ui/kit/theme";
 import { useCanWrite } from "alto-ui/live";
 import { useMarquee } from "alto-ui/marquee";
@@ -90,7 +91,6 @@ import type { About, Commands, State } from "../backend/src/host";
 import { GLYPHS } from "../backend/src/glyphs";
 import { assistantOf } from "./assistant";
 import { Chat } from "./chat";
-import { Float } from "./float";
 import { filesOf, fromText, gridIn, rowsOf, toDocument, toPlain, toText } from "./clip";
 import { Editor } from "./editor";
 import { drawn, GLYPH, glyphOf, PageIcon, PageMark } from "./glyphs";
@@ -102,7 +102,7 @@ import { Example, type Ran } from "./example";
 import { componentsOf } from "./react";
 import { Files, Sandbox, SandboxHead } from "./sandbox";
 import { DocTable } from "./table";
-import { menuKey, Rows, sayDay, TagMenu, useTags, type Tag, type TagSources } from "./tagging";
+import { sayDay, TagMenu, useTags, type Tag, type TagSources } from "./tagging";
 import { BIT, COLORS, fromMarkdown, inAlto, isTag, linkOf, pageOf, plain, type Color, type Mark } from "./inline";
 import { AppPage } from "./app";
 import { DocGrid } from "./grid";
@@ -2246,7 +2246,7 @@ function Sheet({ file, state, canEdit, people, members, onMembers, cursors, onWh
           return (
             <div className="menu floats slash" style={under(live!, height, 320)} onMouseDown={(e) => e.preventDefault()}>
               <ScrollFade role="listbox" aria-label="Insert a block">
-                <Rows rows={found} at={at} onAt={setRow} onPick={choose} named lined />
+                <SignRows rows={found} at={at} onAt={setRow} onPick={choose} named lined />
               </ScrollFade>
             </div>
           );

@@ -21,6 +21,8 @@
   --kit-ink: #171717;
   --kit-ink-2: #666666;
   --kit-ink-3: #8f8f8f;
+  --kit-ink-4: #c7c7c7;
+  --kit-line: #ededed;
   /* A hairline in a toolbar, and the blue of what is picked: Home's apps (the shell) as an app's own. */
   --kit-track: #f4f4f4;
   --kit-blue: #3b66bf;
@@ -46,6 +48,8 @@
     --kit-shadow-menu: 0 8px 20px #00000066, 0 0 0 0.5px #ffffff2b;
     --kit-ink: #f3f3f3;
     --kit-ink-2: #b0b0b0;
+    --kit-ink-4: #6a6a6a;
+    --kit-line: #ffffff17;
     --kit-track: #ffffff12;
     --kit-blue: #4a79d8;
     --kit-tint: #2a3a56;
@@ -67,6 +71,8 @@
   --kit-shadow-menu: 0 8px 20px #00000066, 0 0 0 0.5px #ffffff2b;
   --kit-ink: #f3f3f3;
   --kit-ink-2: #b0b0b0;
+  --kit-ink-4: #6a6a6a;
+  --kit-line: #ffffff17;
   --kit-track: #ffffff12;
   --kit-blue: #4a79d8;
   --kit-tint: #2a3a56;

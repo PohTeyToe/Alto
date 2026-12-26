@@ -20,10 +20,8 @@ type Side = "preview" | "code";
 export function Sandbox({ label = "Sandbox", icon, files, foot, className, children }: { label?: string; icon?: string; files: SandboxFile[]; foot?: ReactNode; className?: string; children: ReactNode }) {
   const [side, setSide] = useState<Side>("preview");
   const [runs, setRuns] = useState(0);
-  const [path, setPath] = useState<string>();
-  const [closed, setClosed] = useState<string[]>([]);
-  const [at, setAt] = useState<FilesAt>({});
-  const open = files.find((f) => f.path === path) ?? files.find((f) => f.path === "index.html") ?? files[0];
+  const [reading, setReading] = useState<Reading>({});
+  const open = fileOf(files, reading);
   return (
     <section className={cx("sand", className)} aria-label={label}>
       {icon && (
@@ -52,17 +50,35 @@ export function Sandbox({ label = "Sandbox", icon, files, foot, className, child
         <div className="sand-live" hidden={side !== "preview"}>
           <Fragment key={runs}>{children}</Fragment>
         </div>
-        {side === "code" && open && (
-          <FilesSplit at={at} onAt={(now) => setAt({ ...at, ...now })}>
-            <Files files={files} open={open.path} closed={closed} onOpen={setPath} onClosed={setClosed} />
-            <div key={open.path} className="sand-text">
-              <Code bare code={open.text} language={open.path.split(".").at(-1)} title={open.path} />
-            </div>
-          </FilesSplit>
-        )}
+        {side === "code" && <CodeOf files={files} at={reading} onAt={setReading} />}
       </div>
       {foot && <p className="sand-foot">{foot}</p>}
     </section>
+  );
+}
+
+/** What is read of an app's code: the file, the folders that are shut, and the room its files take. */
+export type Reading = FilesAt & { path?: string; closed?: string[] };
+const fileOf = (files: SandboxFile[], at: Reading) => files.find((f) => f.path === at.path) ?? files.find((f) => f.path === "index.html") ?? files[0];
+
+/** An app's files and the code of the one that is open, all of what they are put in. `named`: over the code is its name, with a button that copies it, where nothing else has them. */
+export function CodeOf({ files, at, onAt, named }: { files: SandboxFile[]; at: Reading; onAt: (now: Reading) => void; named?: boolean }) {
+  const open = fileOf(files, at);
+  return (
+    open && (
+      <FilesSplit at={at} onAt={(now) => onAt({ ...at, ...now })}>
+        <Files files={files} open={open.path} closed={at.closed ?? []} onOpen={(path) => onAt({ ...at, path })} onClosed={(closed) => onAt({ ...at, closed })} />
+        <div key={open.path} className="sand-text">
+          {named && (
+            <div className="code-head">
+              <span>{open.path}</span>
+              <CopyButton text={open.text} label="Copy code" />
+            </div>
+          )}
+          <Code bare code={open.text} language={open.path.split(".").at(-1)} title={open.path} />
+        </div>
+      </FilesSplit>
+    )
   );
 }
 

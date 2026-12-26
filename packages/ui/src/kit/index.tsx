@@ -82,6 +82,7 @@ export * from "./waterfall";
 export * from "./way-bar";
 export * from "./web-preview";
 export * from "./prompt-box";
+export * from "./tag-field";
 export * from "./bubbles";
 export * from "./diff-view";
 export * from "./pull-request";

@@ -23,7 +23,7 @@ export const canDictate = !!Recognizer;
  * by then. `ended`: why it is over, in words where something is wrong. `stop` still takes the last words, on their way as it
  * is pressed; `drop` takes none, for a field that is sent.
  */
-export function dictate({ into, write, heard, ended, mayRestart }: ({ into: HTMLTextAreaElement; write: (text: string) => void; heard?: undefined } | { into?: undefined; write?: undefined; heard: (text: string) => void }) & { ended: (problem?: string) => void; mayRestart: () => boolean }): { stop(): void; drop(): void } {
+export function dictate({ into, write, heard, ended, mayRestart }: ({ into: HTMLElement & Pick<HTMLTextAreaElement, "value" | "selectionStart" | "selectionEnd" | "setSelectionRange">; write: (text: string) => void; heard?: undefined } | { into?: undefined; write?: undefined; heard: (text: string) => void }) & { ended: (problem?: string) => void; mayRestart: () => boolean }): { stop(): void; drop(): void } {
   const r = new Recognizer!();
   r.lang = navigator.language;
   r.continuous = true;

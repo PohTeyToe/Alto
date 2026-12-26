@@ -63,7 +63,7 @@ written under it.
 | go back and forward through what was open | `WayBar` |
 | pick a look, a style or a cover by its name | `PreviewList`, which shows the picture of the one pointed at |
 | show what people made, in a grid | `PageCard`, by its first page |
-| ask for something that takes a few lines | `PromptBox`; an app named in it, or in any sentence, is an `AppName` with its logo |
+| ask for something that takes a few lines | `PromptBox`; an app named in it, or in any sentence, is an `AppName` with its logo. Where what is typed can name things, as with an "@" (`alto-ui/kit/sign-menu`), the field is a `TagField`: its text stays plain |
 | compare how much several things have | `StripeList`; one alone, `StripeMeter` |
 | show who does what when, for a day | `Schedule` |
 | show a short talk | `Bubbles` |
@@ -136,7 +136,7 @@ written under it.
 | show what an agent did on the way to its answer | `Trace` with a `TraceStep` for each thing: thinking, a tool, its sources. The title is a sentence that says how it went |
 | show what a conversation made, read and used | `ThreadSummary`, in a `.card` or a `Pop` |
 | show where the others in a file are | `PersonCaret` in the text, with `PersonSelection` before it; `PersonBox` around a block they picked; `PersonPointer` over a board. A color each from `PEOPLE_COLORS` |
-| show a site, with its tabs and address | `WebPreview` |
+| show a site, with its tabs and address | `WebPreview`; a tab beside it for an app's code, `CodeOf` from `alto-ui/kit/sandbox` |
 | let people try an app, and read its code | `Sandbox` from `alto-ui/kit/sandbox`, with the app's `icon` and its `files`. Code that isn't trusted runs in an iframe with a `sandbox` of its own |
 | show how long each step of a run took | `TraceWaterfall` with a span for each step |
 | say something that stays true, in the page | `Notice`, its `tone` `info`, `good`, `warning` or `problem`. One at a time where you can |

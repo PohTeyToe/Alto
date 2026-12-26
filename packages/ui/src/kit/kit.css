@@ -12,11 +12,14 @@
 @import "./like-button.css";
 @import "./chart.css";
 @import "./panels.css";
+@import "./sandbox.css";
 @import "./pieces.css";
 @import "./strip.css";
 @import "./sidebar.css";
+@import "./sign-menu.css";
 @import "./scroll-fade.css";
 @import "../highlight.css";
+@import "./controls.css";
 
 /* Geist and Geist Mono for Latin alphabets, from alto-ui's fonts (../../fonts/OFL.txt). Other scripts take the system's. */
 @font-face {
@@ -57,11 +60,11 @@
   --ink: var(--kit-ink);
   --ink-2: var(--kit-ink-2);
   --ink-3: var(--kit-ink-3);
-  --ink-4: #c7c7c7;
+  --ink-4: var(--kit-ink-4);
   --icon: var(--kit-icon);
   --hover: var(--kit-hover);
   --press: var(--kit-press);
-  --line: #ededed;
+  --line: var(--kit-line);
   --line-2: #00000012;
   --track: var(--kit-track);
   --solid: #171717;
@@ -102,8 +105,6 @@
 @media (prefers-color-scheme: dark) {
   :root {
     --ground: #181818;
-    --ink-4: #6a6a6a;
-    --line: #ffffff17;
     --line-2: #ffffff21;
     --solid: #f3f3f3;
     --on-solid: #171717;
@@ -205,84 +206,6 @@ canvas {
   clip-path: inset(50%);
   white-space: nowrap;
 }
-
-/* Pills: what the bars are made of. A 32px pill holds 28px round buttons, 2px apart. */
-.pill {
-  display: flex;
-  align-items: center;
-  gap: 2px;
-  flex: none;
-  height: 32px;
-  padding: 0 2px;
-  border-radius: 999px;
-  background: var(--surface);
-  box-shadow: var(--shadow-pill);
-}
-button.pill:is(:hover, :focus-visible, [data-open]) {
-  background: var(--hover);
-}
-@media (prefers-color-scheme: dark) {
-  button.pill:is(:hover, :focus-visible, [data-open]) {
-    background: #333333;
-  }
-}
-button.pill[aria-disabled="true"] {
-  background: var(--surface);
-  color: var(--ink-4);
-}
-.pill-line {
-  flex: none;
-  width: 1px;
-  height: 16px;
-  margin: 0 1px;
-  background: var(--line);
-}
-.ib {
-  display: grid;
-  place-items: center;
-  flex: none;
-  width: 28px;
-  height: 28px;
-  border-radius: 999px;
-  color: inherit;
-  transition: background-color 80ms ease-out;
-}
-.ib:is(:hover, :focus-visible, [data-open]) {
-  background: var(--hover);
-}
-.ib:active {
-  background: var(--press);
-}
-.ib[aria-pressed="true"],
-.ib.is-on {
-  background: var(--tint);
-  color: var(--on-tint);
-}
-.ib:is([aria-pressed="true"], .is-on):is(:hover, :focus-visible) {
-  background: var(--tint-2);
-}
-/* A dot over its corner, with the icon cut away around it. */
-.ib.is-fresh {
-  position: relative;
-}
-.ib.is-fresh::after {
-  content: "";
-  position: absolute;
-  top: 3px;
-  right: 3px;
-  width: 8px;
-  height: 8px;
-  border-radius: 50%;
-  background: currentColor;
-}
-.ib.is-fresh > svg {
-  mask: radial-gradient(circle at 15px 1px, transparent 5.5px, #000 6px);
-}
-.ib:disabled,
-.ib[aria-disabled="true"] {
-  background: none;
-  color: var(--ink-4);
-}
 /* A button with words, in a pill or on its own: `tb` is 28px tall, as the icon buttons beside it. */
 .tb {
   display: flex;
@@ -310,7 +233,7 @@ button.pill[aria-disabled="true"] {
   color: var(--ink-4);
 }
 /* The keyboard goes to a disabled one too, for its tooltip. */
-:is(.ib, .tb, .pill)[aria-disabled="true"]:focus-visible {
+.tb[aria-disabled="true"]:focus-visible {
   background: var(--hover);
 }
 /* An outlined pill: "Add comment" in an empty panel. */
@@ -413,10 +336,9 @@ button.pill[aria-disabled="true"] {
   }
 }
 
-/* Popups: menus, popovers and tooltips. They are drawn in the browser's top layer, where they are written in the page. */
+/* Popups: menus and popovers (a tooltip's are in controls.css). They are drawn in the browser's top layer, where they are written in the page. */
 .menu,
-.pop,
-.tip {
+.pop {
   margin: 0;
   border: 0;
   color: var(--ink);
@@ -431,11 +353,11 @@ button.pill[aria-disabled="true"] {
     opacity 150ms ease-out,
     scale 150ms var(--ease);
 }
-:is(.menu, .pop, .tip):is([data-starting-style], [data-ending-style]) {
+:is(.menu, .pop):is([data-starting-style], [data-ending-style]) {
   opacity: 0;
   scale: 0.97;
 }
-:is(.menu, .pop, .tip)[data-ending-style] {
+:is(.menu, .pop)[data-ending-style] {
   transition-duration: 80ms;
 }
 .menu {
@@ -527,36 +449,6 @@ button.pill[aria-disabled="true"] {
   border-radius: 16px;
   background: var(--surface);
   box-shadow: var(--shadow-menu);
-}
-.tip {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  max-width: 280px;
-  min-height: 24px;
-  padding: 3px 10px;
-  border-radius: 999px;
-  background: #171717;
-  font-size: 12px;
-  color: #ffffff;
-  letter-spacing: -0.15px;
-  box-shadow: inset 0 0 0 1px #ffffff0d, 0 8px 18px #0f172a30;
-  pointer-events: none;
-  white-space: nowrap;
-}
-.tip[data-instant] {
-  transition: none;
-}
-/* Its shortcut, in a pill at its end. */
-.tip:has(> .tip-keys) {
-  gap: 7px;
-  padding-right: 4px;
-}
-.tip-keys {
-  padding: 0 6px;
-  border-radius: 999px;
-  background: #ffffff29;
-  line-height: 17px;
 }
 
 /* Fields: 32px, radius 16 (so one line is a pill, and more keep its corner), one hairline. */
@@ -706,60 +598,6 @@ button.field:is(:hover, :focus-visible, [data-open]) {
   .swatch {
     box-shadow: inset 0 0 0 1px #ffffff3d;
   }
-}
-/* A round track, its parts all as wide as the widest, and a thumb under the picked one that slides to the next. */
-.seg {
-  --thumb: var(--surface);
-  position: relative;
-  isolation: isolate;
-  display: grid;
-  grid-auto-flow: column;
-  grid-auto-columns: minmax(0, 1fr);
-  width: 100%;
-  height: 32px;
-  padding: 2px;
-  border-radius: 999px;
-  background: var(--track);
-}
-@media (prefers-color-scheme: dark) {
-  .seg {
-    --thumb: #3a3a3a;
-  }
-}
-.seg-thumb {
-  position: absolute;
-  z-index: -1;
-  top: var(--segmented-control-indicator-top);
-  left: var(--segmented-control-indicator-left);
-  width: var(--segmented-control-indicator-width);
-  height: var(--segmented-control-indicator-height);
-  border-radius: 999px;
-  background: var(--thumb);
-  transition: left 200ms var(--ease), width 200ms var(--ease);
-}
-.seg-thumb[data-activation-direction="none"] {
-  transition: none;
-}
-.seg > button {
-  display: grid;
-  place-items: center;
-  min-width: 0;
-  border-radius: 999px;
-  color: var(--ink-2);
-  font: 400 13px/18px var(--font);
-  white-space: nowrap;
-  transition: color 80ms var(--ease), background-color 80ms var(--ease);
-}
-.seg.is-words > button {
-  padding: 0 12px;
-}
-.seg > button[aria-checked="true"] {
-  color: var(--ink);
-  font-weight: 500;
-}
-.seg > button:focus-visible,
-.seg > button:hover:not([aria-checked="true"]) {
-  background: var(--press);
 }
 /* Base's switch: a light track that turns ink, and a white thumb that slides across it. */
 .switch {
@@ -937,13 +775,6 @@ button.field:is(:hover, :focus-visible, [data-open]) {
 .bar-side > * {
   pointer-events: auto;
 }
-/* A pill with words in it. A long name is cut short before it meets what is across from it. */
-.pill.is-words {
-  gap: 8px;
-  min-width: 0;
-  padding: 0 14px 0 12px;
-  white-space: nowrap;
-}
 .bar-side > .pill.is-words {
   flex: 0 1 auto;
 }
@@ -951,13 +782,6 @@ button.field:is(:hover, :focus-visible, [data-open]) {
   flex: 0 1 auto;
   min-width: 0;
   margin-right: 6px;
-}
-.is-words > span {
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-.pill.is-words > svg {
-  flex: none;
 }
 /* The app's mark. */
 .pill-app {

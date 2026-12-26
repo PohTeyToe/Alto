@@ -118,15 +118,7 @@ export function Composer({ label = "Message", text, hints = NO_HINTS, files = []
               />
             </>
           )}
-          <div className="composer-tools">
-            {tools.map((tool) => (
-              <span key={tool.id} style={tool.color ? ({ "--color": tool.color } as CSSProperties) : undefined}>
-                <Icon name={tool.icon} size={14} />
-                {tool.label}
-                {onRemoveTool && <Remove name={tool.label} onClick={() => onRemoveTool(tool.id)} />}
-              </span>
-            ))}
-          </div>
+          <ComposerTools tools={tools} onRemove={onRemoveTool} />
           {listening && <Waves {...listening} />}
           {onDictate && <IconButton swap icon={listening ? StopIcon : Mic01Icon} label={listening ? "Stop dictation" : "Dictate"} className={listening && "is-hearing"} onClick={onDictate} />}
           {onStop ? (
@@ -142,6 +134,18 @@ export function Composer({ label = "Message", text, hints = NO_HINTS, files = []
     </form>
   );
 }
+/** What a message is asked with, each in its color. */
+export const ComposerTools = ({ tools, onRemove }: { tools: ComposerTool[]; onRemove?: (id: string) => void }) => (
+  <div className="composer-tools">
+    {tools.map((tool) => (
+      <span key={tool.id} style={tool.color ? ({ "--color": tool.color } as CSSProperties) : undefined}>
+        <Icon name={tool.icon} size={14} />
+        {tool.label}
+        {onRemove && <Remove name={tool.label} onClick={() => onRemove(tool.id)} />}
+      </span>
+    ))}
+  </div>
+);
 /** What goes with a message, each small, by its name. `onRemove`: while it isn't sent. */
 export const ComposerFiles = ({ files, onRemove }: { files: ComposerFile[]; onRemove?: (id: string) => void }) => (
   <ul className="composer-files" aria-label="Files">
