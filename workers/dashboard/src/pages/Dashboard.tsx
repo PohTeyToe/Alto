@@ -136,7 +136,7 @@ function renamed(saved: SavedHome, names: ReadonlyMap<string, string>): SavedHom
   if (!lists.some((l) => l.some((k) => names.has(k)))) return saved;
   const placed = new Set([...saved.order, ...(saved.dock ?? [])].flatMap((k) => names.get(k) ?? []));
   const at = (l: string[]) => l.filter((k) => !placed.has(k)).map((k) => names.get(k) ?? k);
-  return { order: at(saved.order), ...(saved.dock && { dock: at(saved.dock) }), ...(saved.hidden && { hidden: [...new Set(saved.hidden.map((k) => names.get(k) ?? k))] }) };
+  return { ...saved, order: at(saved.order), ...(saved.dock && { dock: at(saved.dock) }), ...(saved.hidden && { hidden: [...new Set(saved.hidden.map((k) => names.get(k) ?? k))] }) };
 }
 
 /** Whether the person is on touch now (lib/input-mode.ts): which gesture a toast names. */
