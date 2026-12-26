@@ -763,7 +763,7 @@ export function StartPane({ id, active, side, onPick }: { id: string; active: bo
           </div>
           </div>
           {!onPick && (
-            <div className="absolute z-1 left-4 bottom-[calc(14px_+_var(--safe-bottom))]">
+            <div className="absolute z-1 pointer-events-none left-4 bottom-[calc(14px_+_var(--safe-bottom))]">
               <AccountButton away={navOpen} onHome={false} />
             </div>
           )}

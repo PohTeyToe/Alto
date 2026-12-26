@@ -493,7 +493,7 @@ export function Layout() {
       )}
       {/* The person, or a guest's Sign in, in the other corner of the same pages. A new tab's page and a start page have it themselves. */}
       {!NATIVE_BAR && !thisMac && !inApp && (
-        <div className="fixed left-[max(16px,var(--safe-left))] bottom-[calc(14px_+_var(--safe-bottom))] z-30">
+        <div className="fixed pointer-events-none left-[max(16px,var(--safe-left))] bottom-[calc(14px_+_var(--safe-bottom))] z-30">
           <AccountButton away={nav.open || nav.peek || nav.sheet || allTabs || homeSheet} onHome={onHome} />
         </div>
       )}
