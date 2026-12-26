@@ -262,7 +262,9 @@ export async function agentsRoute(request: Request, path: string, user: string, 
     return await changed();
   }
   if (rest === "/end" && request.method === "POST") {
-    if (!(await trashSession(exports, user, id))) return fail("no-session", "No such session.", 404);
+    const ended = await trashSession(exports, user, id).catch((e: unknown) => log("session-end-failed", { error: errorKind(e) }));
+    if (ended === undefined) return fail("try-again", "Alto is updating: try again in a minute.", 503);
+    if (!ended) return fail("no-session", "No such session.", 404);
     return json({ ended: true });
   }
   // What a person sends an agent on a computer that takes it signed alone (agentbase.ts Hello.signs).

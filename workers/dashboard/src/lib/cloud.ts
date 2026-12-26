@@ -7,7 +7,7 @@
 // /api/cloud/* (forwarded to the cloud with the access token). The Vite dev
 // server passes both to that worker and a local cloud (scripts/dev-backend.ts).
 import type { EndedWhy } from "../../../cloud/agent-sessions";
-import { takenBack } from "./answer-limit";
+import { limited, takenBack } from "./answer-limit";
 import { bundleHash } from "./swbn/verify";
 import { uploadParts } from "./swbn/parts";
 import { startWork } from "./work";
@@ -288,6 +288,14 @@ export class CloudError extends Error {
 async function cloudJson<T>(path: string, init: RequestInit = {}): Promise<T> {
   return cloudAnswer<T>(await fetch(`/api/cloud${path}`, { credentials: "same-origin", cache: "no-store", ...init }));
 }
+
+/** The same for who has a way in to the person's files, limited (answer-limit.ts). */
+const readSoon = <T>(path: string): Promise<T> =>
+  limited("read", () => new CloudError("unreachable", "The Alto cloud didn't answer. Reload the page to try again."), async (signal, heard) => {
+    const res = await fetch(`/api/cloud${path}`, { credentials: "same-origin", cache: "no-store", signal });
+    heard();
+    return cloudAnswer<T>(res);
+  });
 
 async function cloudAnswer<T>(res: Response): Promise<T> {
   const type = res.headers.get("content-type") ?? "";
@@ -810,7 +818,7 @@ export interface FileAgent {
 
 /** The Accounts page: the person's agents in files on the Alto cloud, newest first. */
 export async function fileAgents(): Promise<FileAgent[]> {
-  return (await cloudJson<{ agents: FileAgent[] }>("/oauth/agents")).agents;
+  return (await readSoon<{ agents: FileAgent[] }>("/oauth/agents")).agents;
 }
 
 /** Ends one of them: its tokens are refused from the next request on, and what it has open closes. */
@@ -823,7 +831,7 @@ export interface AllowedShell {
   origin: string;
   at: number;
 }
-export const allowedShells = async (): Promise<AllowedShell[]> => (await cloudJson<{ shells: AllowedShell[] }>("/shells")).shells;
+export const allowedShells = async (): Promise<AllowedShell[]> => (await readSoon<{ shells: AllowedShell[] }>("/shells")).shells;
 /** Takes that back: the shell gets no more tokens for the person's apps, and has to ask again. */
 export async function removeShell(origin: string): Promise<void> {
   await takenBack("The Alto cloud", () => cloudJson("/shells", { method: "DELETE", headers: { "content-type": "application/json" }, body: JSON.stringify({ origin }) }));

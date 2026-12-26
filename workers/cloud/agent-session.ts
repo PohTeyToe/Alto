@@ -136,15 +136,21 @@ export class AgentSession extends DurableObject<Env> {
    */
   endAndStop(user: string): Promise<boolean> {
     return this.#inTurn(async () => {
+      const alarm = await this.ctx.storage.getAlarm();
       const v = this.#core.view(user);
       if (!v) return false;
-      // Kept with the end itself, before anything waits: whatever is cut off after this, the alarm goes on with it.
-      this.ctx.storage.kv.put("stop", { id: v.id, owner: user, tries: 0, next: Date.now() + STOP_AGAIN_MS[0]! } satisfies Stop);
-      if (await this.#core.end(user, true)) await this.#toTrash().catch((e: unknown) => log("session-trash-failed", { error: errorKind(e) }));
+      // The stop, its alarm and the end are one write, as nothing waits between them: whatever is cut off after it, the alarm goes on.
+      const kept = this.#keepStop({ id: v.id, owner: user, tries: 0, next: Date.now() + STOP_AGAIN_MS[0]! }, alarm);
+      const [ended] = await Promise.all([this.#core.end(user, true), kept]);
+      if (ended) await this.#toTrash().catch((e: unknown) => log("session-trash-failed", { error: errorKind(e) }));
       await this.#stop();
-      await this.#wake();
       return true;
     });
+  }
+  /** Keeps a stop with the alarm of its next try, in one write. `alarm`: the one set now, read before; a sooner one stays. */
+  #keepStop(stop: Stop, alarm: number | null): Promise<void> | undefined {
+    this.ctx.storage.kv.put("stop", stop);
+    return stop.next === undefined ? undefined : this.ctx.storage.setAlarm(Math.min(alarm ?? Infinity, stop.next));
   }
   /** Tells the computer that runs its agent to stop it, if that is still to be done. False: it couldn't, and is tried again, or given up. */
   async #stop(): Promise<boolean> {
@@ -164,7 +170,8 @@ export class AgentSession extends DurableObject<Env> {
       if (stop.tries && stop.next > Date.now()) return false;
       const again = STOP_AGAIN_MS[stop.tries];
       const { next: _, ...rest } = stop;
-      kv.put("stop", { ...rest, tries: stop.tries + 1, ...(again !== undefined && { next: Date.now() + again }) } satisfies Stop);
+      const alarm = await this.ctx.storage.getAlarm();
+      await this.#keepStop({ ...rest, tries: stop.tries + 1, ...(again !== undefined && { next: Date.now() + again }) }, alarm);
       log("session-stop-failed", { tries: stop.tries + 1, error: errorKind(e) });
       return false;
     }

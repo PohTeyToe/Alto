@@ -975,20 +975,10 @@ export async function registerHost(env: { ALTO_HOST_OWNERS?: string }, user: str
 }
 
 /**
- * Ends a session for its person: to Trash (AgentSession.end), its agent stopped on its host. Answers whether it is ended
- * now: one that was already is stopped there again, as its first stop may not have got through.
+ * Ends a session for its person: to Trash, its agent stopped on its host (AgentSession.endAndStop). Answers whether it is
+ * ended now, also when it was. Throws while its object can't: it restarts, or runs the build before this during a deploy.
  */
-export async function trashSession(exports: any, user: string, id: string): Promise<boolean> {
-  const session = exports.AgentSession.getByName(id);
-  // Undefined: it was cut off, or runs the build before this for the minutes a deploy takes.
-  const done: boolean | undefined = await session.endAndStop(user).catch(() => undefined);
-  if (done !== undefined) return done;
-  const ended: boolean = (await session.end(user)) || (await session.view(user))?.ended !== undefined;
-  const placed: { host: string } | null = ended ? await exports.AgentTrace.getByName(id).placement(user) : null;
-  // Now, or when the host connects again.
-  if (placed && HOST_ID.test(placed.host)) await twice(() => exports.AgentbaseHost.getByName(placed.host).stop(user, id));
-  return ended;
-}
+export const trashSession = (exports: any, user: string, id: string): Promise<boolean> => twice(() => exports.AgentSession.getByName(id).endAndStop(user));
 
 /** Deletes a session for good, without Trash, whether it goes on or ended: one that never started. Throws when some of it is left, which Alto then tries again. */
 export async function deleteSession(exports: any, user: string, id: string): Promise<void> {
