@@ -11,13 +11,16 @@ interface Outbox {
   remove(id: string): void;
 }
 
+/** How long an id kept past its page is still the same try: well under what the file remembers. */
+const KEEP_MS = 86_400_000;
+
 /** What to say where nobody knows whether it was done, and doing it again is safe. */
 export const TRY_AGAIN = "This wasn't confirmed, as the connection ended. Try again once it is back: it is done only once.";
 
 /**
  * Sends what `key` names (a box, a dialog) with an id that stays the same from try to try, until the file answers it, or
  * refuses it. `id` is a parameter of the command. Where the connection ended first, it throws TRY_AGAIN. `keepId`: the id
- * outlives the page, as what the person wrote in that box does (alto-ui/kept).
+ * outlives the page for a day, as what the person wrote in that box does (alto-ui/kept).
  */
 export function useOnce(outbox: Outbox, { keepId = false } = {}) {
   const ids = useRef(new Map<string, string>()).current;
@@ -36,11 +39,12 @@ export function useOnce(outbox: Outbox, { keepId = false } = {}) {
   });
   return useCallback(async <T>(key: string, send: (id: string) => Promise<T>): Promise<T> => {
     const name = `once:${key}`;
-    const id = ids.get(key) ?? (keepId ? kept<string>(name) : undefined) ?? crypto.randomUUID();
+    const before = keepId ? kept<{ id: string; at: number }>(name) : undefined;
+    const id = ids.get(key) ?? (before && before.at > Date.now() - KEEP_MS ? before.id : undefined) ?? crypto.randomUUID();
     const note = (id?: string) => {
       if (id) ids.set(key, id);
       else ids.delete(key);
-      if (keepId) keep(name, id, "now");
+      if (keepId) keep(name, id && { id, at: Date.now() }, "now");
     };
     note(id);
     failed.delete(id);
