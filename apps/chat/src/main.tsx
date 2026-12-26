@@ -80,7 +80,10 @@ interface Unsure {
   id: string;
   text: string;
   files: string[];
+  quoted: string[];
 }
+/** Those of them this page still holds and sends once it is connected again, by their ids. */
+const holds = new Set<string>();
 /** A file as Unsure tells it from another. */
 const fileKey = (f: Attached) => `${f.data.length} ${f.name}`;
 /** An answer being written, by this page or another here. */
@@ -258,24 +261,28 @@ function Chats({ state, loading, commands, connection, canEdit, worker }: { stat
   /** Sends a message, with what is `quoted` in it. One that can't be sent is back in its box, but for the quote, and this says false. */
   async function ask(text: string, own: Attached[] = [], quoted: Attached[] = []): Promise<boolean> {
     const files = [...own, ...quoted];
-    // One the account may have already goes to the same place under the same name, so it is there once.
     const from = fresh ? "new" : open!;
-    const sent = { text, files: files.map(fileKey) };
-    const unsure = kept<Unsure>(`unsure:${from}`);
-    const again = unsure && unsure.text === text && String(unsure.files) === String(sent.files) ? unsure : undefined;
-    const chat = fresh ? (again?.chat ?? newId()) : open!;
-    const message: Message = { id: again?.id ?? newId(), from: "person", text, ...(files.length && { files }) };
     const back = () => (putBack(from, text, own), setUnsent((n) => n + 1));
     // What was said before, as far as this page knows: read again if it couldn't be, or changed since.
-    let before = fresh ? { messages: [], rev: 0 } : held[chat]!;
+    let before = fresh ? { messages: [], rev: 0 } : held[open!]!;
     const known = head?.rev ?? 0;
     try {
-      if (before.failed || before.rev < known) before = await read(chat, known);
+      if (before.failed || before.rev < known) before = await read(open!, known);
     } catch (e) {
       setToasts([{ id: Date.now(), text: `Not sent: what was said before can't be read now. ${errorText(e)}`, problem: true, unsent: true }]);
       back();
       return false;
     }
+    // One the account may have already goes to the same place under the same name, so it is there once. One this page still
+    // holds is taken over by whatever is sent from its box next, unless the conversation went on from it.
+    const sent = { text, files: own.map(fileKey), quoted: quoted.map(fileKey) };
+    const unsure = kept<Unsure>(`unsure:${from}`);
+    const same = unsure?.text === text && String([unsure.files, unsure.quoted]) === String([sent.files, sent.quoted]);
+    const last = fresh ? (now.current.state.chats.find((c) => c.id === unsure?.chat)?.rev ?? 1) === 1 : !before.messages.slice(0, -1).some((m) => m.id === unsure?.id);
+    const again = unsure && (same || (last && holds.has(unsure.id))) ? unsure : undefined;
+    const chat = fresh ? (again?.chat ?? newId()) : open!;
+    const message: Message = { id: again?.id ?? newId(), from: "person", text, ...(files.length && { files }) };
+    const was = before.messages.find((m) => m.id === message.id);
     let messages = [...before.messages, message];
     put(chat, message);
     go(chat);
@@ -284,14 +291,16 @@ function Chats({ state, loading, commands, connection, canEdit, worker }: { stat
       rev = await save(chat, message);
     } catch (e) {
       // Not kept, or nobody knows: the words go back to the box.
-      setHeld((all) => ({ ...all, [chat]: { ...all[chat]!, messages: all[chat]!.messages.filter((m) => m.id !== message.id) } }));
+      setHeld((all) => ({ ...all, [chat]: { ...all[chat]!, messages: all[chat]!.messages.flatMap((m) => (m.id !== message.id ? [m] : was ? [was] : [])) } }));
       if (chat !== open) {
         // Its conversation is none after all: what was written there meanwhile goes to the new one's box too.
         putBack("new", kept(`text:${chat}`) ?? "", attached.get(chat) ?? []);
         go(undefined);
       }
       back();
-      const did = again && carriedOut(e) === "no" ? "maybe" : carriedOut(e);
+      const did = again && !holds.has(again.id) && carriedOut(e) === "no" ? "maybe" : carriedOut(e);
+      if (did === "no") holds.add(message.id);
+      else holds.delete(message.id);
       if (did) keep(`unsure:${from}`, { chat, id: message.id, ...sent } satisfies Unsure);
       const why = did === "no" ? "Not sent yet: Chat isn't connected to your account. Your message is back in the box, to send once it is." : did ? "Your account didn't say whether it has this message, so it is back in the box. Send it again as it is: it is kept only once." : errorText(e);
       setToasts([{ id: Date.now(), text: why, problem: true, unsent: true }]);
@@ -429,11 +438,16 @@ function Chats({ state, loading, commands, connection, canEdit, worker }: { stat
     for (const box of ["new", ...(open ? [open] : [])]) {
       const unsure = kept<Unsure>(`unsure:${box}`);
       if (!unsure || !(box === "new" ? state.chats.some((c) => c.id === unsure.chat) : shown?.messages.some((m) => m.id === unsure.id))) continue;
+      const holding = holds.has(unsure.id);
+      const out = takeOut(box, unsure, holding);
+      const left = !!kept(`text:${box}`) || !!attached.get(box)?.length;
+      // Written otherwise by now, it is still to be taken over by that.
+      if (!out && holding && left) continue;
       keep(`unsure:${box}`, undefined);
-      if (!takeOut(box, unsure)) continue;
-      setUnsent((n) => n + 1);
       sentAfterAll();
-      if (box === "new" && fresh && !reading && !kept("text:new")) go(unsure.chat);
+      if (!out) continue;
+      setUnsent((n) => n + 1);
+      if (box === "new" && fresh && !reading && !left) go(unsure.chat);
     }
   }, [loading, state.chats, shown, open, fresh, reading, unsent, go]);
   const oldAgain = async (listed: boolean) => {
@@ -1042,11 +1056,12 @@ function putBack(chat: string, text: string, files: Attached[]) {
   attached.set(chat, [...files, ...(attached.get(chat) ?? [])]);
 }
 
-/** Takes a message out of the box it was put back in; false where it isn't there as it was. */
-function takeOut(chat: string, { text, files }: Unsure): boolean {
+/** Takes a message out of the box it was put back in; false where it isn't there as it was, or, if `alone`, where something was added to it. */
+function takeOut(chat: string, { text, files }: Unsure, alone: boolean): boolean {
   const now = kept<string>(`text:${chat}`) ?? "";
   const has = attached.get(chat) ?? [];
-  if (!(text ? now === text || now.startsWith(`${text}\n\n`) : files.some((f) => has.some((h) => fileKey(h) === f)))) return false;
+  if (!(text || files.length) || !(now === text || (!alone && now.startsWith(`${text}\n\n`)))) return false;
+  if (!files.every((f) => has.some((h) => fileKey(h) === f)) || (alone && has.length > files.length)) return false;
   keep(`text:${chat}`, now.slice(text.length).replace(/^\n\n/, "") || undefined);
   attached.set(chat, has.filter((h) => !files.includes(fileKey(h))));
   return true;

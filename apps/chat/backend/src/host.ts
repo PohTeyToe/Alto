@@ -126,8 +126,10 @@ const ChatHost = resource(({ store, originals }: { store: Store; originals: Orig
       } else if (message.from !== "assistant" || !Array.isArray(message.parts)) throw refuse("bad-message", "A message is the person's or the assistant's.");
       // An answer never brings back a conversation that was deleted while it was written.
       there(chat);
+      // The first message again, before anything else was said: it may be worded otherwise by now.
+      const first = message.from === "person" && state.chats.some((c) => c.id === chat && c.rev === 1) && store.ids(chat).has(message.id);
       store.write(chat, message.id, body);
-      return changed(chat, () => {});
+      return changed(chat, (head) => void (first && (head.title = titleOf(message.text))));
     },
     about(chat: string, made: Made) {
       writer(this);
