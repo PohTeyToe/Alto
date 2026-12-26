@@ -8,7 +8,7 @@ import { markOpenStart } from "../lib/sandbox";
 import { getTabs, isHeld, replaceTab } from "../lib/tabs";
 import { renameScreen } from "../lib/windows";
 
-/** What the two steps say of each other, in their state: the page's, the tab it became; that tab's, the page it was; and both, whether the tab was open already (`own`). */
+/** What the two steps say of each other, in their state: the page's, the tab it became; that tab's, the page it was; and both, whether the tab was open already (`own`). They name tabs, not steps: every new tab has the one id. */
 type Step = { became?: string; own?: boolean; was?: string } | null;
 
 /** Whether something was picked already on the page this step of the history is, so Back came to it. */
@@ -34,8 +34,8 @@ export function become(from: string, at: string | OpenAt, navigate: NavigateFunc
   navigate(url, { state: { was: from, own } });
 }
 
-/** The tab the history was at before, and what its step says. */
-let last: ({ id: string } & Step) | undefined;
+/** The tab the history was at before, what its step says, and which step it is, as React Router counts them. */
+let last: ({ id: string; at: number } & Step) | undefined;
 
 /** The page Back opened beside the tab it became, until Forward. */
 let beside: string | undefined;
@@ -44,10 +44,11 @@ let beside: string | undefined;
 export function stepTo(id: string, state: unknown): void {
   const from = last;
   const step = (state as Step) ?? {};
-  last = { id, ...step };
+  const at = (window.history.state as { idx?: number } | null)?.idx ?? NaN;
+  last = { id, at, ...step };
   const { was } = step;
-  // What the page became may have become another by itself since (`skip`): that one's step says it was this page.
-  const { id: became, own } = step.became && from?.was === id ? from : { id: step.became, own: step.own };
+  // What the page became may have become another by itself since (`skip`): the step after this one says it was this page.
+  const { id: became, own } = step.became && from?.was === id && from.at === at + 1 ? from : { id: step.became, own: step.own };
   const tabs = getTabs();
   if (became && tabs.includes(became) && !tabs.includes(id)) {
     if (own || isHeld(became)) beside = id;
