@@ -62,7 +62,11 @@ const exported = (name: string) => name.replace(/^type\s+/, "").split(/\s+as\s+/
 const REEXPORT = /^export\s+(?:type\s+)?(?:\*|\{([^}]*)\})\s+from\s+"(\.[^"]+)";?\n/gm;
 const index = readFileSync(INDEX, "utf8");
 /** The index's own components (Menu, IconButton, Dialog…), without what it only passes on: a module like the others, called core. */
-const core = index.replace(REEXPORT, "").replace(/^export\s+\{[^}]*\};?\n/gm, "");
+const core = index
+  .replace(REEXPORT, "")
+  .replace(/^export\s+\{[^}]*\};?\n/gm, "")
+  // A name it imported only to pass on is unused now, which a new Vite project's build refuses.
+  .replace(IMPORT, (whole, _, list: string, __, ___, all: string) => whole.replace(list, ` ${names(list).filter((n) => all.match(new RegExp(`\\b${n.split(" ").at(-1)}\\b`, "g"))!.length > 1).join(", ")} `));
 const declared = (source: string) => [...source.matchAll(/^export\s+(?:async\s+)?(?:function|const|let|class|type|interface)\s+(\w+)/gm)].map((m) => m[1]!);
 /** Which file has each of the index's names. */
 const HAS = new Map<string, string>(declared(core).map((n) => [n, INDEX]));
@@ -77,12 +81,27 @@ for (const [, , list, spec] of index.matchAll(IMPORT)) if (spec!.startsWith(".")
 
 /** What an example brings of its own: a helper, a small game. Pictures aren't text, so they stay where the items are served. */
 const isOwn = (file: string) => file.startsWith(join(REPO, "apps/kit/src/"));
-const PICTURE = /^import (\w+) from "(\.[^"]+\.(?:jpg|svg))";$/gm;
+const PICTURE = /^import (\w+) from "(\.[^"]+\.(?:jpg|svg))";\n/gm;
+/** A file an example takes as text. Only Vite knows `?raw`, so the text itself lands in its place. */
+const RAW = /^import (\w+) from "(\.[^"]+)\?raw";\n/gm;
 const pictureName = (file: string) => relative(EXAMPLES, file).replaceAll("/", "-");
 
 /** A file's name in components/alto, an example's own in its examples folder. */
 const landed = (file: string) => (file === INDEX ? "core.tsx" : isOwn(file) ? (file.startsWith(EXAMPLES) ? relative(EXAMPLES, file) : basename(file)) : basename(file));
 const at = (file: string, from: "kit" | "examples") => `${from === "kit" ? "./" : "../"}${landed(file).replace(/\.tsx?$/, "")}`;
+
+/**
+ * A script file with "use client" where it needs it, so that a server page (Next.js) can import it: it calls a hook or
+ * what else only a client has, or it hands a function on, which can't go from the server to a client component.
+ */
+const CLIENT = /\b(?:use[A-Z]\w*|createContext|flushSync)\s*[(<]|\bon[A-Z]\w*(?:=\{|: )|\{(?:\([^)]*\)|\w+) =>/;
+const script = (content: string, code = content) => (CLIENT.test(code) ? `"use client";\n\n${content}` : content);
+
+/** A server that renders a page has no matchMedia: no query matches there, and the browser answers when it takes over. */
+const rendered = (code: string) =>
+  code
+    .replace(/^(const \w+ = )(matchMedia\(.*\));$/gm, '$1typeof matchMedia === "undefined" ? ({ matches: false } as MediaQueryList) : $2;')
+    .replace(/\(\) => \w+\.matches(?=,?\s*\))/g, "$&, () => false");
 
 /** A file as it lands: every import from the kit's index split by the module that has what it names. */
 function moved(file: string, from: "kit" | "examples") {
@@ -90,11 +109,18 @@ function moved(file: string, from: "kit" | "examples") {
   const own = new Set<string>();
   const pictures = new Set<string>();
   const packages = new Set<string>();
-  const source = (file === INDEX ? core : readFileSync(file, "utf8"))
+  /** What was an import and is a value here. */
+  const consts: string[] = [];
+  const code = rendered(file === INDEX ? core : readFileSync(file, "utf8"))
     .replace(PICTURE, (_, name: string, spec: string) => {
       const picture = fileOf(file, spec)!;
       pictures.add(picture);
-      return `const ${name} = "${HOME}/pictures/${pictureName(picture)}";`;
+      consts.push(`const ${name} = "${HOME}/pictures/${pictureName(picture)}";`);
+      return "";
+    })
+    .replace(RAW, (_, name: string, spec: string) => {
+      consts.push(`const ${name} = ${JSON.stringify(readFileSync(fileOf(file, spec)!, "utf8"))};`);
+      return "";
     })
     .replace(IMPORT, (whole, type: string | undefined, list: string, spec: string) => {
       const to = fileOf(file, spec);
@@ -123,11 +149,11 @@ function moved(file: string, from: "kit" | "examples") {
     });
   uses.delete(file);
   // An import has to stay above what isn't one.
-  const lines = source.split("\n");
-  const kept = lines.filter((l) => !l.startsWith(`const `) || !l.includes(`"${HOME}/pictures/`));
-  const last = kept.reduce((at, l, i) => (/^(import .*;|\} from ".*";)$/.test(l) ? i : at), -1);
-  if (pictures.size) kept.splice(last + 1, 0, "", ...lines.filter((l) => !kept.includes(l)));
-  return { source: kept.join("\n"), uses, own, pictures, packages };
+  const lines = code.split("\n");
+  const last = lines.reduce((at, l, i) => (/^(import .*;|\} from ".*";)$/.test(l) ? i : at), -1);
+  if (consts.length) lines.splice(last + 1, 0, "", ...consts);
+  if (file.endsWith(".tsx")) lines.unshift(`import "${from === "kit" ? "./" : "../"}kit.css";`);
+  return { source: script(lines.join("\n"), code), uses, own, pictures, packages };
 }
 
 const pinned = (packages: Iterable<string>) => [...packages].filter((p) => p !== "react" && p !== "react-dom").sort().map((p) => (VERSIONS[p] && !/^(workspace|catalog|link|file):/.test(VERSIONS[p]!) ? `${p}@${VERSIONS[p]}` : p));
@@ -221,7 +247,7 @@ export async function registry(): Promise<{ items: Item[]; pictures: Map<string,
       registryDependencies: [url("kit-styles"), ...needs(own.flatMap((f) => [...modules.get(f)!.uses]), name)],
       files: own.map((f) => ({
         path: landed(f), type: "registry:file", target: `${FOLDER}/${landed(f)}`,
-        content: f.endsWith(".tsx") ? modules.get(f)!.source.replace(/^import /m, 'import "./kit.css";\nimport ') : modules.get(f)!.source,
+        content: modules.get(f)!.source,
       })),
     });
   }
@@ -231,8 +257,8 @@ export async function registry(): Promise<{ items: Item[]; pictures: Map<string,
       $schema: schema, name: p.name, type: "registry:block", title: p.title, description: p.description,
       dependencies: pinned(e.packages), registryDependencies: [url("kit-styles"), ...needs(e.uses)],
       files: [
-        { path: `${p.name}.tsx`, type: "registry:file", target: `${FOLDER}/examples/${p.name}.tsx`, content: `import "../kit.css";\n${e.source}` },
-        ...withOwn(e).map((f) => ({ path: landed(f), type: "registry:file" as const, target: `${FOLDER}/examples/${landed(f)}`, content: readFileSync(f, "utf8") })),
+        { path: `${p.name}.tsx`, type: "registry:file", target: `${FOLDER}/examples/${p.name}.tsx`, content: e.source },
+        ...withOwn(e).map((f) => ({ path: landed(f), type: "registry:file" as const, target: `${FOLDER}/examples/${landed(f)}`, content: /\.tsx?$/.test(f) ? script(readFileSync(f, "utf8")) : readFileSync(f, "utf8") })),
       ],
     });
   }
