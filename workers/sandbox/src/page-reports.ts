@@ -9,7 +9,8 @@ export type PageCode = "uncaught" | "rejection" | "console-error" | "console-war
  * never what people wrote: a console line is its first argument's text and the other arguments' types, a URL is
  * without its query (a data: or blob: URL by its scheme). Another site's script's errors, a browser extension's, and
  * another site's fonts and pictures the CSP keeps out are noise: not reported. `skip` leaves out what the page files
- * its own way (the shell's stale chunks). Console lines are still printed.
+ * its own way (the shell's stale chunks). Console lines are still printed. React's word that it drew the page again
+ * after an error (#520) names none: the error it came from (its cause) is reported in its place, with where it was thrown.
  *
  * Kept free of imports and of anything outside it: an app's page runs it stringified (inject.ts), the shell as it is
  * (workers/dashboard/src/lib/error-filing.ts).
@@ -44,9 +45,12 @@ export function watchPageReports(report: (code: PageCode, message: string) => vo
         report("resource", `${el.tagName.toLowerCase()} ${urlShape(url)}`.trim());
         return;
       }
-      const reason = e.error ?? e.message;
-      if (skip(reason) || foreign(e.filename) || foreign(firstFrame(e.error))) return;
-      report("uncaught", text(reason));
+      const again = e.error instanceof Error && /React error #520;|error during concurrent rendering/.test(e.error.message) && e.error.cause;
+      const reason = again || (e.error ?? e.message);
+      if (skip(reason) || foreign(e.filename) || foreign(firstFrame(reason))) return;
+      // In parentheses: detail, which a case isn't told apart by. The first line of the stack with a place in it.
+      const at = again instanceof Error && /^.*:\d+:\d+\)?$/m.exec(again.stack ?? "")?.[0].trim().replace(/https?:\/\/[^/\s]+/, "").replace(/[()]/g, "");
+      report("uncaught", again ? `${text(again).split("\n", 1)[0]!.slice(0, 180)} (React drew again after it${at ? `; ${at.slice(0, 80)}` : ""})` : text(reason));
     },
     true,
   );
