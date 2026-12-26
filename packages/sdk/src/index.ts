@@ -1551,7 +1551,10 @@ export type LiveTextStatus =
 
 /** The text of the live file this frame runs, when it is shared by link (alto.liveText()). */
 export class LiveText {
-  /** The link that opens this file, to copy and send. */
+  /**
+   * The link that opens this file, to copy and send. In a page that is only shown (a file shown read-only: Home's
+   * widgets, Library's Info) it has no key, so it names the file and opens nothing.
+   */
   readonly url: string;
   #port: MessagePort;
   #data: string | undefined;
