@@ -37,13 +37,12 @@ export function roleHolder(role: RoleName, entry: () => typeof BROWSE_ENTRY | un
   /** The committed moves, read only for a holder no app here is named by. */
   let moves: Awaited<ReturnType<typeof committedMoves>> | undefined;
   let current: Holder | null | undefined;
-  /** It didn't come up here (giveUp). */
-  let down = false;
+  /** The DID of the one that didn't come up here (giveUp), until they pick another. */
+  let down: string | undefined;
   const listeners = new Set<() => void>();
 
   /** Who it is now: undefined until the account and the apps say, null for what the shell has itself. */
   function who(): Holder | null | undefined {
-    if (down) return null;
     const own = guests || user ? entry() : undefined;
     if (holder === undefined || ((holder || own) && !apps)) return undefined;
     // The account has the DID the app was picked under, here or on another device.
@@ -55,7 +54,8 @@ export function roleHolder(role: RoleName, entry: () => typeof BROWSE_ENTRY | un
   }
 
   function settle() {
-    const next = who();
+    let next = who();
+    if (next && next.did === down) next = null;
     if (next === current || (next && current && next.did === current.did && next.app === current.app && next.own === current.own)) return;
     current = next;
     for (const fn of listeners) fn();
@@ -84,7 +84,9 @@ export function roleHolder(role: RoleName, entry: () => typeof BROWSE_ENTRY | un
     const asked = user;
     const roles = await loadRoles(again);
     if (asked !== user) return;
-    holder = roles ? (roles.holders[role] ?? null) : (holder ?? null);
+    const now = roles ? (roles.holders[role] ?? null) : (holder ?? null);
+    if (now !== holder) down = undefined;
+    holder = now;
     settle();
     // It may be an app here that hasn't followed its move yet, picked on a device where it has.
     if (holder && !appNamed(apps ?? (await listApps()), holder, moves)) {
@@ -128,8 +130,8 @@ export function roleHolder(role: RoleName, entry: () => typeof BROWSE_ENTRY | un
       if (ask && current?.did === did) await Promise.race([readHolder(true), new Promise((done) => setTimeout(done, ASK_MS))]);
       return current?.did === did;
     },
-    /** Its app can't open or shows nothing: what the shell has itself does the job, until the page is loaded again. */
-    giveUp: () => ((down = true), settle()),
+    /** Its app can't open or shows nothing: what the shell has itself does the job, until they pick another or the page is loaded again. */
+    giveUp: () => ((down = current?.did), settle()),
     recheck: () => void (current && readHolder(true)),
     /** This app was removed here: were it the one they picked, under any DID it had, none is again, on every device. */
     async removed(app: AppSummary | InstalledApp): Promise<void> {
