@@ -9,7 +9,7 @@ import { DropToInstall } from "./components/DropToInstall";
 import { InstallLink } from "./components/InstallLink";
 import { UpdateBar } from "./components/UpdateBar";
 import { AllowSheet, DbatBroker, useAllowWanted } from "./lib/dbat";
-import { getTabInfo, getTabs, openTab, reorderTabs, setTabInfo, setTabPath, useIsAwake, useTabBadge, useTabInfo, useTabs } from "./lib/tabs";
+import { closeTab, getTabInfo, getTabs, openTab, reorderTabs, setTabInfo, setTabPath, useIsAwake, useTabBadge, useTabInfo, useTabInfoVersion, useTabs } from "./lib/tabs";
 import { closeSide, isWide, openDraftBeside, openFromApp, pruneSide, setMain, sideId, useWindows } from "./lib/windows";
 import { appManifest } from "./lib/hosted";
 import { usePages } from "./components/HeaderNav";
@@ -519,6 +519,7 @@ export function Layout() {
       {!NATIVE_BAR && !thisMac && !inApp && (
         <AccountButton className="fixed left-[max(16px,var(--safe-left))] bottom-[calc(14px_+_var(--safe-bottom))] z-30" away={nav.open || nav.peek || nav.sheet || allTabs || homeSheet || pageBeside.sheet} onHome={onHome} />
       )}
+      <NoStoreTab />
       {add.dialogs}
       <DropToInstall />
       <Said />
@@ -586,6 +587,24 @@ function TabBadge({ count }: { count: number }) {
 const PEEK_MS = 300;
 
 type Reorder = ReturnType<typeof useReorder<string>>;
+
+/** Explore's app has no tab while nobody's store is an app: the shell's own page is Explore then, also in its place. */
+function NoStoreTab() {
+  const store = storeRole.use();
+  const tabs = useTabs();
+  const info = useTabInfoVersion();
+  const navigate = useNavigate();
+  useEffect(() => {
+    if (store !== null) return;
+    for (const id of tabs) {
+      if (!isExploreApp(getTabInfo(id)?.app?.did)) continue;
+      const front = activeAppId(window.location.pathname) === id;
+      closeTab(id);
+      if (front) navigate(STORE_PATH, { replace: true });
+    }
+  }, [store, tabs, info, navigate]);
+  return null;
+}
 
 /** Home's tab, and the open apps' tabs. Drag these to reorder (touch: hold, then drag). A right-click, or a touch held still, opens a tab's menu (TabMenu). `face`: Home's is Alto's face alone. `onPick`: what a press does instead of going to the tab, while all tabs show. */
 function AppTabs({ side, onHome, face, onPick }: { side: string | undefined; onHome: boolean; face: boolean; onPick?: (id: string) => void }) {

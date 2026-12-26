@@ -15,6 +15,7 @@ import { useIsMobile } from "./Panels";
 import { listApps, onAppsChanged, type AppSummary } from "../lib/apps";
 import { useAccount } from "../lib/cloud";
 import { mine } from "../lib/brought";
+import { isExploreApp } from "../lib/public-apps";
 import { useStorePlace } from "../lib/store-role";
 import { listDevApps, onDevAppsChanged, promotedApp, type DevAppSummary } from "../lib/dev-store";
 import { folderNames, hostLabel, openApp, openHomeFile, unlisted, type HomeFile } from "../lib/files";
@@ -118,7 +119,7 @@ export function useFound(query: string) {
   // By kind, in the order the list has them: files last, as there are the most of them.
   const kinds: Hit[][] = [
     [
-      ...(apps instanceof Error ? [] : apps).filter((a) => a.bundleId !== storePlace.did).map((a): Hit => ({ ...app, key: `app:${a.id}`, name: a.name, finds: searchName(a.name, a.bundleId), meta: a.description && a.description !== a.name ? a.description : "An app.", icon: { name: a.name, icon: a.icon, appKey: a.key }, open: async () => tabOf(await openApp(a.id)) })),
+      ...(apps instanceof Error ? [] : apps).filter((a) => a.bundleId !== storePlace.did && !isExploreApp(a.bundleId)).map((a): Hit => ({ ...app, key: `app:${a.id}`, name: a.name, finds: searchName(a.name, a.bundleId), meta: a.description && a.description !== a.name ? a.description : "An app.", icon: { name: a.name, icon: a.icon, appKey: a.key }, open: async () => tabOf(await openApp(a.id)) })),
       // The store, by the names it had too.
       { ...app, key: "app:store", name: storePlace.name, finds: `${storePlace.name} ${STORE.name} App Store`, meta: "Apps to add to Alto.", icon: storePlace, open: async () => ({ path: STORE_PATH }) },
     ],

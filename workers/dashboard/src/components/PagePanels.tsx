@@ -60,7 +60,7 @@ export function useApps(): AppSummary[] | undefined {
     read();
     return onAppsChanged(read);
   }, []);
-  return useMemo(() => listed?.filter((a) => !removing.has(a.id) && a.bundleId !== store && a.bundleId !== assistant), [listed, removing, store, assistant]);
+  return useMemo(() => listed?.filter((a) => !removing.has(a.id) && a.bundleId !== store && a.bundleId !== assistant && !isExploreApp(a.bundleId)), [listed, removing, store, assistant]);
 }
 
 // A thing's tile: its picture, as large as the list around it says (--icon), over its name.

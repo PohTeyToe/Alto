@@ -29,7 +29,7 @@ import { PIN, WELCOME_FILE, addHomePin, downloadApp, getApp, getHomeLayout, getH
 import { forkRefusal } from "../lib/fork";
 import { canPublish } from "../lib/publisher";
 import { awayEntry, catalogEntry, loadCatalog, openStoreApp, storeApp, useStoreAccess, type CatalogApp } from "../lib/catalog";
-import { BROWSE_ENTRY, CANVAS_ENTRY, CHAT_ENTRY, EXPLORE_ENTRY, SLOTS, STARTERS, TUCKED, mayListFiles, slotKeys, standInKeys, starterKey } from "../lib/public-apps";
+import { BROWSE_ENTRY, CANVAS_ENTRY, CHAT_ENTRY, SLOTS, STARTERS, TUCKED, isExploreApp, mayListFiles, slotKeys, standInKeys, starterKey } from "../lib/public-apps";
 import { mine } from "../lib/brought";
 import { earlierHome, tellFull, toldEarlier, restoreEarlier } from "../lib/home-sync";
 import { browseAt, openBrowse } from "../lib/open-browse";
@@ -475,7 +475,7 @@ export function Dashboard() {
   // The apps Home shows: every one the person has here (not one only opened, lib/brought.ts) but those being removed (useRemovals), which go at once. Every icon built from
   // the apps starts from these.
   // Chat is Alto's own, in the corner and the top bar, whether it is here yet or not; the app that is the store has the store's icon.
-  const homeApps = mine([...(apps?.values() ?? [])]).filter((a) => !removing.has(a.id) && a.bundleId !== CHAT_ENTRY.id && a.bundleId !== EXPLORE_ENTRY?.id && !(store && a.bundleId === storePlace.did));
+  const homeApps = mine([...(apps?.values() ?? [])]).filter((a) => !removing.has(a.id) && a.bundleId !== CHAT_ENTRY.id && !isExploreApp(a.bundleId) && !(store && a.bundleId === storePlace.did));
   // The app here each of SLOTS is, by its id: its icon keeps the slot's key, whatever a saved layout calls it.
   const inSlot = slotKeys(homeApps);
   const names = iconNames(homeApps);
