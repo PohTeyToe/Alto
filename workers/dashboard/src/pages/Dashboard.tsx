@@ -25,12 +25,11 @@ import { Icon } from "../components/Icon";
 import { openApp } from "../lib/files";
 import { StorageBlocked } from "../lib/db";
 import { getTabInfo, openTab, relaunchTab, useTabInfoVersion, useTabs } from "../lib/tabs";
-import { PIN, WELCOME_FILE, addHomePin, downloadApp, getApp, getHomeLayout, getHomePins, hideFromHome, listApps, movedFromOf, onAppsChanged, removeFromHome, removeHomePins, setHomeLayout, setHomePinView, showOnHome, welcomeHome, type AppSummary, type HomePin, type SavedHome } from "../lib/apps";
+import { PIN, WELCOME_FILE, addHomePin, downloadApp, getApp, getHomeLayout, getHomePins, hideFromHome, iconNames, listApps, onAppsChanged, placed, removeFromHome, removeHomePins, renamed, setHomeLayout, setHomePinView, showOnHome, welcomeHome, type AppSummary, type HomePin, type SavedHome } from "../lib/apps";
 import { forkRefusal } from "../lib/fork";
 import { canPublish } from "../lib/publisher";
 import { awayEntry, catalogEntry, loadCatalog, openStoreApp, storeApp, useStoreAccess, type CatalogApp } from "../lib/catalog";
 import { BROWSE_ENTRY, CANVAS_ENTRY, CHAT_ENTRY, EXPLORE_ENTRY, SLOTS, STARTERS, TUCKED, mayListFiles, slotKeys, standInKeys, starterKey } from "../lib/public-apps";
-import { appIcon } from "../lib/home-records";
 import { mine } from "../lib/brought";
 import { earlierHome, tellFull, toldEarlier, restoreEarlier } from "../lib/home-sync";
 import { browseAt, openBrowse } from "../lib/open-browse";
@@ -96,16 +95,9 @@ const PublishDialog = lazy(() => import("../components/PublishDialog"));
 const AppInfo = lazy(() => import("../components/AppInfo").then((m) => ({ default: m.AppInfo })));
 
 /**
- * The icons Home adds by itself, in this order, which stand at its end until the person moves them: the store, and two of the
- * store's apps, Browse and Alto examples. Browse is for everyone, signed in or not (lib/public-apps.ts BROWSE_ENTRY);
- * the other two are the store's members'. Agents, Developer and Settings have no icon on Home, in any view: Agents and
- * Settings are in the account's menu, Developer is Create's and Quick Open's.
- */
-const LAST = [STORE_ID, "browse", "examples"];
-/**
  * Every icon Home adds by itself, by its key: the store's own, and the store's apps with one before they are here
  * (lib/public-apps.ts SLOTS). Each keeps its saved place while it isn't shown for now (while the catalog loads,
- * offline), so a drag meanwhile doesn't drop it (saveLayout). LAST only says where some of them start. It is no
+ * offline), so a drag meanwhile doesn't drop it (saveLayout). lib/apps.ts LAST only says where some of them start. It is no
  * list of what can be removed: every app can (removeIcons).
  */
 const SHELL_KEYS = new Set([STORE_ID, ...Object.keys(SLOTS)]);
@@ -115,29 +107,6 @@ const SHELL_KEYS = new Set([STORE_ID, ...Object.keys(SLOTS)]);
  * there until the person has the app, which the first click adds. Removed, it stays off Home, and the store puts it back.
  */
 const starters = () => STARTERS.flatMap((raw) => catalogEntry(raw) ?? []);
-
-/**
- * Where Home's icons (`keys`) go: as last saved, then the ones never placed, then those of the dock, which Home had until
- * Dec 25, 2026 and a saved layout may still name, and those it began with (LAST). They are the grid's own once the person
- * moves an icon: nothing saved changes before that. The saved layout also places the icons hidden for now (the store's,
- * offline): each comes back where it was (withHidden).
- */
-function placed(keys: string[], saved: SavedHome): string[] {
-  const known = new Set([...saved.order, ...(saved.dock ?? [])]);
-  const last = [...(saved.dock ?? []), ...LAST.filter((k) => !known.has(k))].filter((k) => keys.includes(k));
-  const rank = new Map(saved.order.map((k, i) => [k, i]));
-  // A stable sort: icons never placed keep the order they came in, after the placed ones.
-  return [...keys.filter((k) => !last.includes(k)).sort((a, b) => (rank.get(a) ?? Infinity) - (rank.get(b) ?? Infinity)), ...last];
-}
-
-/** The saved layout with each icon by the key it has now (`names`: what it was saved by, to its key): the place saved by the old name, which is where it was last seen, over one saved by the new. */
-function renamed(saved: SavedHome, names: ReadonlyMap<string, string>): SavedHome {
-  const lists = [saved.order, saved.dock ?? [], saved.hidden ?? []];
-  if (!lists.some((l) => l.some((k) => names.has(k)))) return saved;
-  const placed = new Set([...saved.order, ...(saved.dock ?? [])].flatMap((k) => names.get(k) ?? []));
-  const at = (l: string[]) => l.filter((k) => !placed.has(k)).map((k) => names.get(k) ?? k);
-  return { ...saved, order: at(saved.order), ...(saved.dock && { dock: at(saved.dock) }), ...(saved.hidden && { hidden: [...new Set(saved.hidden.map((k) => names.get(k) ?? k))] }) };
-}
 
 /** Whether the person is on touch now (lib/input-mode.ts): which gesture a toast names. */
 const touched = () => document.documentElement.dataset.input === "touch";
@@ -509,7 +478,7 @@ export function Dashboard() {
   const homeApps = mine([...(apps?.values() ?? [])]).filter((a) => !removing.has(a.id) && a.bundleId !== CHAT_ENTRY.id && a.bundleId !== EXPLORE_ENTRY?.id && !(store && a.bundleId === storePlace.did));
   // The app here each of SLOTS is, by its id: its icon keeps the slot's key, whatever a saved layout calls it.
   const inSlot = slotKeys(homeApps);
-  const names = new Map([...inSlot, ...homeApps.map((a) => [appIcon(a.bundleId, movedFromOf(a)), inSlot.get(a.id) ?? a.id] as const)]);
+  const names = iconNames(homeApps);
   const saved = renamed(kept, names);
   /** Whether an app with this DID is being removed: nothing stands in for it meanwhile, and it is off Home once it is gone (apps.ts removeApp). */
   const leaving = (did: string) => !!copyOf([...(apps?.values() ?? [])].filter((a) => removing.has(a.id)), did);

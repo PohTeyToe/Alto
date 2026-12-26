@@ -7,7 +7,7 @@ import { createPortal } from "react-dom";
 import { getHomeLayout, listApps, onAppsChanged, setAppsOrder, type AppSummary } from "../lib/apps";
 import { useAssistant } from "../lib/assistant";
 import { mine } from "../lib/brought";
-import { catalogEntry, openStoreApp, storeApp } from "../lib/catalog";
+import { catalogEntry, openStoreApp, storeApp, useStoreAccess } from "../lib/catalog";
 import { useAccount } from "../lib/cloud";
 import { addedByPerson } from "../lib/first-open";
 import { openApp } from "../lib/files";
@@ -307,6 +307,7 @@ function AppsList({ open }: { open: (what: Opens) => void }) {
   const apps = useMemo(() => listed && mine(listed), [listed]);
   const others = useOthers(apps);
   const store = useStorePlace().name;
+  const storeShown = useStoreAccess();
   const [menu, setMenu] = useState<{ of: string; x: number; y: number } | null>(null);
   const [ask, setAsk] = useState<{ title: string; text: string; action: string; run: () => void }>();
   const [adding, setAdding] = useState<string[]>([]);
@@ -322,7 +323,7 @@ function AppsList({ open }: { open: (what: Opens) => void }) {
     onMove: setMoved,
     onDrop: (next, changed) => {
       setMoved(changed ? next : null);
-      if (changed) void setAppsOrder(next).catch((e) => (setMoved(null), failed(e)));
+      if (changed) void setAppsOrder(next, storeShown).catch((e) => (setMoved(null), failed(e)));
     },
   });
   const openMine = (app: AppSummary) => open(() => openApp(app.id));

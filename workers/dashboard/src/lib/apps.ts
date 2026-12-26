@@ -17,9 +17,10 @@ import { asDidSource, didSource, keepPin, pinnableKey, pinnedSource, pinOf, pinR
 import type { RoleName } from "./roles";
 import type { FolderLook } from "alto-ui/folder";
 import { offered } from "./offered";
-import { DRAW_ENTRY, STARTER, slotKeys, standInKeys } from "./public-apps";
+import { CHAT_ENTRY, DRAW_ENTRY, SLOTS, STARTER, STARTERS, TUCKED, slotKeys, standInKeys, starterKey } from "./public-apps";
 import { appIcon, type HomeApp } from "./home-records";
 import { removalLock, removalOf } from "./remove-app";
+import { STORE_ID } from "./tab-ids";
 
 /** An installed app, kept in the dashboard's IndexedDB. */
 export interface InstalledApp {
@@ -760,8 +761,8 @@ export async function appToInstallOver(bundleId: string): Promise<InstalledApp |
 
 const appsMemo = tabMemo("apps", async (): Promise<AppSummary[]> => {
   const tx = await transaction([APPS, META], "readonly");
-  const [all, ...kept] = await Promise.all([readApps(tx.objectStore(APPS)), ...[ORDER_KEY, DOCK_KEY].map((key) => req(tx.objectStore(META).get(key)))]);
-  return sortApps(all.map(summarize), kept.flatMap((keys) => (Array.isArray(keys) ? (keys as string[]) : [])));
+  const [all, home] = await Promise.all([readApps(tx.objectStore(APPS)), homeIn(tx.objectStore(META))]);
+  return sortApps(all.map(summarize), home);
 });
 
 const invalidateAppsCache = appsMemo.invalidate;
@@ -777,22 +778,47 @@ export const onAppsChanged = appsMemo.onChange;
 /** Installed app summaries in home-screen order, memoized in memory until an app record changes in any tab. */
 export const listApps = appsMemo.get;
 
+/** Orders apps as Home has them: those never placed by when they came. */
+function sortApps(apps: AppSummary[], saved: SavedHome): AppSummary[] {
+  const names = iconNames(apps.filter((a) => !a.brought));
+  const byKey = new Map([...apps].sort((a, b) => a.addedAt - b.addedAt).map((a) => [names.get(a.id) ?? a.id, a]));
+  return placed([...byKey.keys()], renamed(saved, names)).map((key) => byKey.get(key)!);
+}
+
 /**
- * Orders apps by the saved home screen order, its grid and then its dock, each by the key Home has it under (slotKeys).
- * Apps missing from it, such as new installs, go at the end by install time.
+ * The icons Home adds by itself, in this order, which stand at its end until the person moves them: the store, and two of the
+ * store's apps, Browse and Alto examples. Browse is for everyone, signed in or not (public-apps.ts BROWSE_ENTRY);
+ * the other two are the store's members'. Agents, Developer and Settings have no icon on Home, in any view: Agents and
+ * Settings are in the account's menu, Developer is Create's and Quick Open's.
  */
-function sortApps<T extends Pick<AppSummary, "id" | "bundleId" | "addedAt">>(
-  apps: T[],
-  order: string[],
-): T[] {
-  const rank = new Map(order.map((key, i) => [key, i]));
+const LAST = [STORE_ID, "browse", "examples"];
+/** What a saved layout may call the icons of these apps, to the key each has: one of SLOTS has the slot's, any other its id, and one placed before it was here has its name in the account (home-sync.ts). */
+export function iconNames(apps: readonly AppSummary[]): Map<string, string> {
   const slots = slotKeys(apps);
-  const rankOf = (a: T) => rank.get(slots.get(a.id) ?? a.id) ?? Infinity;
-  return [...apps].sort((a, b) => {
-    const ra = rankOf(a);
-    const rb = rankOf(b);
-    return ra === rb ? a.addedAt - b.addedAt : ra - rb;
-  });
+  return new Map([...slots, ...apps.map((a) => [appIcon(a.bundleId, movedFromOf(a)), slots.get(a.id) ?? a.id] as const)]);
+}
+
+/**
+ * Where Home's icons (`keys`) go: as last saved, then the ones never placed, then those of the dock, which Home had until
+ * Dec 25, 2026 and a saved layout may still name, and those it began with (LAST). They are the grid's own once the person
+ * moves an icon: nothing saved changes before that. The saved layout also places the icons hidden for now (the store's,
+ * offline): each comes back where it was (withHidden).
+ */
+export function placed(keys: string[], saved: SavedHome): string[] {
+  const known = new Set([...saved.order, ...(saved.dock ?? [])]);
+  const last = [...(saved.dock ?? []), ...LAST.filter((k) => !known.has(k))].filter((k) => keys.includes(k));
+  const rank = new Map(saved.order.map((k, i) => [k, i]));
+  // A stable sort: icons never placed keep the order they came in, after the placed ones.
+  return [...keys.filter((k) => !last.includes(k)).sort((a, b) => (rank.get(a) ?? Infinity) - (rank.get(b) ?? Infinity)), ...last];
+}
+
+/** The saved layout with each icon by the key it has now (`names`: what it was saved by, to its key): the place saved by the old name, which is where it was last seen, over one saved by the new. */
+export function renamed(saved: SavedHome, names: ReadonlyMap<string, string>): SavedHome {
+  const lists = [saved.order, saved.dock ?? [], saved.hidden ?? []];
+  if (!lists.some((l) => l.some((k) => names.has(k)))) return saved;
+  const placed = new Set([...saved.order, ...(saved.dock ?? [])].flatMap((k) => names.get(k) ?? []));
+  const at = (l: string[]) => l.filter((k) => !placed.has(k)).map((k) => names.get(k) ?? k);
+  return { ...saved, order: at(saved.order), ...(saved.dock && { dock: at(saved.dock) }), ...(saved.hidden && { hidden: [...new Set(saved.hidden.map((k) => names.get(k) ?? k))] }) };
 }
 
 const ORDER_KEY = "home-order";
@@ -816,7 +842,7 @@ const hiddenKeys = (hidden: unknown, noStarter: unknown): string[] => [
 /**
  * Home's saved layout: the ids of its icons (an app's id, or one of the shell's own: pages/Dashboard.tsx SHELL_KEYS,
  * such as "store" or "browse") in the grid's order, and the ones in the dock in its order. Home had
- * the dock until Dec 25, 2026: one saved there stands after the grid's (pages/Dashboard.tsx placed), until the person
+ * the dock until Dec 25, 2026: one saved there stands after the grid's (placed), until the person
  * moves an icon.
  */
 export interface SavedHome {
@@ -911,13 +937,41 @@ export async function setHomeLayout(layout: { order: string[]; dock: string[] })
   notifyAppsChanged();
 }
 
-/** Saves the order of the apps with these ids after a drag in a list of them that has Home's (components/PagePanels.tsx): they change places among themselves, and Home's other icons keep theirs. */
-export async function setAppsOrder(ids: readonly string[]): Promise<void> {
-  const [apps, { order, dock = [] }] = await Promise.all([listApps(), getHomeLayout()]);
-  const slots = slotKeys(apps);
-  const keys = ids.map((id) => slots.get(id) ?? id);
-  const next = keys.values();
-  await setHomeLayout({ order: [...new Set([...order, ...dock, ...keys])].map((key) => (keys.includes(key) ? next.next().value! : key)), dock: [] });
+/**
+ * Saves the order of the apps with these ids after a drag in a list of them that has Home's (components/PagePanels.tsx): the
+ * ones on Home change places among themselves there, and its other icons keep theirs. One that isn't on it goes after the
+ * app before it, which moves nothing there. `store`: the store's icons are on Home.
+ */
+export async function setAppsOrder(ids: readonly string[], store: boolean): Promise<void> {
+  const [listed, kept, pins] = await Promise.all([listApps(), getHomeLayout(), getHomePins()]);
+  const apps = listed.filter((a) => !a.brought);
+  const names = iconNames(apps);
+  const saved = renamed(kept, names);
+  const keyOf = (id: string) => names.get(id) ?? id;
+  const before = new Set([...saved.order, ...(saved.dock ?? [])]);
+  const none = new Set([...(saved.hidden ?? []), ...TUCKED, ...apps.filter((a) => a.bundleId === CHAT_ENTRY.id).map((a) => a.id)]);
+  const moved = ids.map(keyOf);
+  const on = moved.filter((k) => !none.has(k));
+  // Every icon Home may have, as it adds them: which of them it shows now is the page's to say.
+  const all = [
+    ...new Set([
+      ...apps.map((a) => keyOf(a.id)),
+      ...STARTERS.filter((e) => !copyOf(apps, e.id)).map((e) => starterKey(e.id)),
+      ...pins.map((p) => p.key),
+      ...(store ? Object.keys(SLOTS) : ["browse"]),
+      ...(saved.away ?? []).map((a) => a.key),
+      ...(store ? [STORE_ID] : []),
+      ...before,
+    ]),
+  ].filter((k) => before.has(k) || !none.has(k));
+  const next = on.values();
+  const order = placed(all, saved).flatMap((k) => (on.includes(k) ? [next.next().value!] : moved.includes(k) ? [] : [k]));
+  moved.forEach((k, i) => none.has(k) && order.splice(i && order.indexOf(moved[i - 1]!) + 1, 0, k));
+  // One never placed that stands where it would anyway stays so: what comes to Home next still goes before the store.
+  const rest = [...all, ...moved.filter((k) => !all.includes(k))];
+  let to = order.length;
+  while (to && !before.has(order[to - 1]!) && placed(rest, { order: order.slice(0, to - 1) }).join() === order.join()) to--;
+  await setHomeLayout({ order: order.slice(0, to), dock: [] });
 }
 
 /**
