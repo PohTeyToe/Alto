@@ -1,6 +1,6 @@
 // Home's wallpaper (src/lib/theme.ts): the kit's, colour that flows slowly behind Home, in the look of the shell's
 // theme. Its colours show at once, still; the shader that moves them is loaded after, over them. With Motion off
-// (a new tab's Customize, start/NewTabPane.tsx) it holds still.
+// (Customize, on Home and a new tab: components/PagePanels.tsx) it holds still.
 import { lazy, useSyncExternalStore } from "react";
 import { LazyPart } from "./ErrorBoundary";
 import { bgColors, bgGradient } from "alto-ui/kit/bg-colors";
@@ -15,7 +15,7 @@ export function Wallpaper({ still }: { still?: boolean }) {
   const dark = useSyncExternalStore(onThemeChanged, shellScheme) === "dark";
   if (name === "none") return null;
   return (
-    // Home's wallpaper: colour that flows slowly, the person's pick in a new tab's Customize. On the pane, behind the
+    // Home's wallpaper: colour that flows slowly, the person's pick in Customize. On the pane, behind the
     // header and the page, so it stays put while Home scrolls over it; a press goes through it.
     <div className="wallpaper absolute inset-0 overflow-hidden pointer-events-none" aria-hidden style={{ background: bgGradient(bgColors(name, dark)) }}>
       {!still && (
