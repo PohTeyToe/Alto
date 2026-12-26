@@ -1089,9 +1089,8 @@ function RemoveApp({ app, className }: { app: InstalledApp; className: string })
 
 /**
  * An installed app whose build is below the floor its DID document sets now (boot.ts keepFloor, code "below-floor"), or
- * whose build can't be checked anymore (code "verify": signed before signed file lists, say), which any newer build
- * fixes (`floor` false). When
- * any source the shell updates from (its feed, its file's host, the cloud) has a build at or above that floor, the
+ * whose build can't be verified (code "verify": changed after it was signed, a bad signature, or signed before signed
+ * file lists), which any newer build fixes (`floor` false). When any source the shell updates from (its feed, its file's host, the cloud) has a build at or above that floor, the
  * person updates it (installed, then opened). When every source answered and none does, a copy that can't be checked
  * is an app that can no longer open, with Remove (NoLongerOpens); one below the floor stays here with its data, since
  * a newer build may still come: the pane says none is out yet, and Update asks again. So does a source that couldn't
@@ -1101,6 +1100,7 @@ function TooOld({ app, actor, detail, floor, onUpdated }: { app: InstalledApp; a
   const [state, setState] = useState<"checking" | "update" | "updating" | "none">("checking");
   const [failed, setFailed] = useState<string>();
   const found = useRef<FloorUpdate>(undefined);
+  const title = `This version of ${app.name} ${floor ? "is too old to open" : "can't be verified"}`;
   const look = async () => {
     const r = await updateToFloor(app, floor ? await didFloor(app.bundleId) : undefined, actor);
     found.current = r;
@@ -1123,7 +1123,7 @@ function TooOld({ app, actor, detail, floor, onUpdated }: { app: InstalledApp; a
       // App info keeps what this found: an update to take, or a copy that can't be checked and can no longer open.
       // Otherwise (a source that couldn't be asked, no build at the floor yet) it stays as the boot said ("too old to
       // open"): the next open asks again.
-      else if (r.status === "found") void updateApp(app.id, { problem: `This version of ${app.name} is too old to open. Update it.` }).catch(() => {});
+      else if (r.status === "found") void updateApp(app.id, { problem: `${title}. Update it.` }).catch(() => {});
       else if (r.status === "none" && !floor) void updateApp(app.id, { problem: `${app.name} can no longer open.` }).catch(() => {});
     });
     return () => {
@@ -1152,8 +1152,8 @@ function TooOld({ app, actor, detail, floor, onUpdated }: { app: InstalledApp; a
   };
   return (
     <div className={appMessage} role="status" data-too-old>
-      <h2>This version of {app.name} is too old to open</h2>
-      <p>Update it to keep using it.</p>
+      <h2>{title}</h2>
+      <p>{floor ? "" : "Alto won't run it. "}Update it to keep using it.</p>
       {failed && <p role="alert">{failed}</p>}
       <button disabled={state !== "update"} aria-busy={state !== "update"} onClick={() => void update()}>
         {state === "checking" ? "Checking for updates…" : state === "updating" ? `Updating ${app.name}…` : "Update"}

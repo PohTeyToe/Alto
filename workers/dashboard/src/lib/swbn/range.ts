@@ -10,7 +10,7 @@
 // WebCrypto only: the sandbox's boot page and service worker, the dashboard
 // and Node share this file.
 import { equal, hex, sha256, sha256Hex } from "./digest.ts";
-import { FormatError, parseSignedBundle, verifySignatures, type SignedBundle } from "./integrity.ts";
+import { FormatError, isWebBundle, parseSignedBundle, verifySignatures, type SignedBundle } from "./integrity.ts";
 import { decodeResponse } from "./sections.ts";
 import { bootManifestInfo, findManifestAsync, type ManifestJson } from "./boot-manifest.ts";
 import { releaseError } from "./release.ts";
@@ -45,15 +45,15 @@ interface FileList {
 
 export class BundleRangeError extends Error {
   readonly code: string;
-  constructor(message: string, code = "range") {
-    super(message);
+  constructor(message: string, code = "range", options?: ErrorOptions) {
+    super(message, options);
     this.code = code;
   }
 }
 
 /**
- * Whether a bundle's host couldn't be read (offline, down, a dropped connection), so its check wasn't made. Only a read
- * from its host says so (HttpRangeSource): any other error of reading a bundle is a check that said no, or "gone", a build its host no longer keeps.
+ * Whether a bundle's host couldn't be read (offline, down, a dropped connection, an answer cut short, a
+ * page where the bundle should be), so its check wasn't made. Only a read from its host says so: any other error of reading a bundle is a check that said no, or "gone", a build its host no longer keeps.
  */
 export const outage = (error: unknown): boolean => error instanceof BundleRangeError && error.code === "fetch";
 
@@ -315,9 +315,10 @@ export interface RangeHead {
   base: number;
 }
 
-/** Whether a head failed to parse because the read stopped short of its end. */
+/** Whether a head failed to parse because the read stopped short of its end: as it says itself, or readHead's outage. */
 export function truncated(error: unknown) {
-  return error instanceof FormatError && error.truncated;
+  const why = error instanceof BundleRangeError ? error.cause : error;
+  return why instanceof FormatError && why.truncated;
 }
 
 /** The list of a bundle, from its head: every response but the sandbox's own (/__alto/), and the release. */
@@ -345,7 +346,11 @@ export function parseHead(bytes: Uint8Array): RangeHead {
   return { signed, list: appFileList(signed), block: bytes.slice(0, signed.app.end), base: signed.app.base };
 }
 
-/** Reads the head with as few reads as it takes: HEAD_READ bytes, then more if the head is bigger. */
+/**
+ * Reads the head with as few reads as it takes: HEAD_READ bytes, then more if the head is bigger. An answer that is no
+ * Web Bundle at all (a maintenance page, a proxy's or a hotel network's sign-in), or ends inside the head, is an
+ * `outage`: nothing was checked.
+ */
 export async function readHead(source: RangeSource, first = HEAD_READ): Promise<RangeHead> {
   let want = first;
   // A complete small bundle handed over by the parent can be shorter than HEAD_READ. Do not seek past EOF.
@@ -355,10 +360,13 @@ export async function readHead(source: RangeSource, first = HEAD_READ): Promise<
   }
   for (;;) {
     const bytes = await source.read(0, want);
+    if (!isWebBundle(bytes)) throw new BundleRangeError("What its host answered isn't an app bundle.", "fetch");
     try {
       return parseHead(bytes);
     } catch (error) {
-      if (!truncated(error) || bytes.length < want || want >= MAX_HEAD) throw error;
+      if (!truncated(error)) throw error;
+      if (bytes.length < want) throw new BundleRangeError("Its host answered only part of the bundle.", "fetch", { cause: error });
+      if (want >= MAX_HEAD) throw error;
       want = Math.min(Math.max(want * 4, (error as FormatError).need ?? 0), MAX_HEAD);
     }
   }
@@ -671,6 +679,7 @@ export class RangeBundle {
       // A whole file comes compressed where the host answers BatchRead; by range where it doesn't, or failed.
       const batched = entry && this.batch ? (await this.batch([entry]).catch(() => undefined))?.[0] : undefined;
       const bytes = batched ?? (await this.source.read(base + start, base + end));
+      if (bytes.length < end - start) throw new BundleRangeError(`Its host answered only part of ${what}.`, "fetch");
       if (bytes.length !== end - start || !equal(await sha256(bytes), hash)) {
         throw new BundleRangeError(`${what} does not match the bundle's signed file list. The bundle at its URL may have changed or been tampered with.`, "mismatch");
       }

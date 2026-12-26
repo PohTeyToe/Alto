@@ -5,7 +5,7 @@
 import { bundleMeta, iconDataUrl } from "./bundle-meta";
 import { isSigned } from "./swbn/integrity";
 import { manifestInfo, manifestPaths, type ManifestInfo } from "./swbn/manifest";
-import { BundleRangeError, HttpRangeSource, KeptSource, RangeBundle, readHead, type RangeHead } from "./swbn/range";
+import { BundleRangeError, HttpRangeSource, KeptSource, outage, RangeBundle, readHead, type RangeHead } from "./swbn/range";
 import { hex } from "./swbn/digest";
 
 export interface BundleAt {
@@ -49,6 +49,7 @@ async function readFrom(url: string, http: HttpRangeSource, options: ReadOptions
   const { cached, onHead } = options;
   const source = new KeptSource(http);
   const head = await readHead(source).catch(async (e: unknown) => {
+    if (outage(e)) throw e;
     // The first read is kept, so this costs nothing.
     const first = await source.read(0, 4096).catch(() => undefined);
     if (first && first.length > 10 && !isSigned(first)) throw new BundleRangeError(`${url} isn't a signed bundle.`, "unsigned");
