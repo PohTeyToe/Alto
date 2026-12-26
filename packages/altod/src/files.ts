@@ -160,8 +160,23 @@ function makeSealKey(dataDir: string, id: string) {
 }
 
 /** A file's schedules, by the shared rules, in its host SQLite. */
-const schedulesIn = (db: DatabaseSync, id: string, o: Pick<FilesOptions, "now" | "setWake">, log?: ScheduleRuntime["log"]) =>
-  new Schedules({ exec: (q, ...a) => db.prepare(q).all(...a), setAlarm: (at) => o.setWake(id, at), now: o.now, ...(log ? { log } : {}) });
+const schedulesIn = (
+  db: DatabaseSync,
+  id: string,
+  o: Pick<FilesOptions, "now" | "setWake">,
+  checkRunning?: () => void,
+  log?: ScheduleRuntime["log"],
+) =>
+  new Schedules({
+    exec: (q, ...a) => {
+      // Stopping the box rejects onSchedule. Leave the same attempt due, even on its last try.
+      checkRunning?.();
+      return db.prepare(q).all(...a);
+    },
+    setAlarm: (at) => o.setWake(id, at),
+    now: o.now,
+    ...(log ? { log } : {}),
+  });
 
 /** A file's host SQLite. In its journal mode a commit can be undone by a power cut unless the folder is synced too (EXTRA). */
 function openHostDb(path: string): DatabaseSync {
@@ -470,9 +485,13 @@ function openFile(o: FilesOptions) {
       }
       tryPersistChange();
     };
-    const schedules = schedulesIn(db, id, o, (_, { attempt, attempts, retryInMs, message }) => {
-      // A handler cut off by a delete or by altod stopping didn't fail.
-      if (stopped) return;
+    let stopped = false;
+    const checkRunning = () => {
+      if (stopped)
+        throw new FileError("box-stopped", "This file's box was stopping. Call it again.", 503);
+    };
+    const schedules = schedulesIn(db, id, o, checkRunning, (_, fields) => {
+      const { attempt, attempts, retryInMs, message } = fields;
       o.onScheduleError?.(id, retryInMs === undefined ? `onSchedule failed ${attempts} times, so this schedule is dropped: ${message}` : `onSchedule failed (try ${attempt}, the next in ${Number(retryInMs) / 1000} s): ${message}`);
     });
     if (o.unarmed.has(id)) {
@@ -514,7 +533,6 @@ function openFile(o: FilesOptions) {
       new Set([...o.store.shellOrigins(), ...(o.appOrigins?.(did) ?? [])]);
 
     let current: Live | undefined;
-    let stopped = false;
     let calls = 0;
     let wake: (() => void) | undefined;
     // One start or switch at a time: two requests that both find a new build mustn't both start a box for it.
@@ -621,7 +639,7 @@ function openFile(o: FilesOptions) {
     const file = () => {
       const row = o.store.file(id);
       if (!row) throw new FileError("no-actor", "This file was deleted.", 404);
-      if (stopped) throw new FileError("box-stopped", "This file's box was stopping. Call it again.", 503);
+      checkRunning();
       return row;
     };
 
