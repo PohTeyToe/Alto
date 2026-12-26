@@ -2407,7 +2407,7 @@ function Sheet({ file, state, canEdit, people, cursors, onWhere, author, who, se
       )}
       {/* The file Import reads, picked in the browser's own dialog. */}
       <input ref={chooser} type="file" accept=".md,.markdown,.txt,text/markdown,text/plain" hidden onChange={(e) => (void bring(e.target.files?.[0]), (e.target.value = ""))} />
-      <Dialog open={!!templates} onOpenChange={(open) => !open && setTemplates(false)} title="Templates" about={templates === "here" && blank && canEdit ? "Pick one to start this page with." : "Pick one to start a new page with."} width={520}>
+      <Dialog open={!!templates} onOpenChange={(open) => !open && setTemplates(false)} title="Templates" about={templates === "here" && blank && canEdit ? "Pick one to start this page with." : "Pick one to start a new page with."} width={960}>
         <div className="templates">
           {TEMPLATES.map((t) => (
             <button key={t.name} type="button" className="template" onClick={() => start(t)}>

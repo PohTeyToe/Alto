@@ -989,11 +989,12 @@ button.page-icon:is(:hover, :focus-visible, [data-open]) {
   }
 }
 
-/* The templates: cards two across, each its icon, its name and a line on what it is for. */
+/* The templates: cards as many across as fit, each its page small, its name and a line on what it is for. */
 .templates {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(min(264px, 100%), 1fr));
   gap: 8px;
+  margin: 0 -8px;
 }
 .template {
   display: grid;
@@ -1009,10 +1010,10 @@ button.page-icon:is(:hover, :focus-visible, [data-open]) {
 .template > :is(.template-name, .template-about) {
   padding: 0 4px;
 }
-/* The picture of its page: the page itself at half its size, cut off where the card ends and fading out there. */
+/* The picture of its page: the page itself at 0.6 of its size, cut off where the card ends and fading out there. */
 .template-look {
   display: block;
-  height: 168px;
+  height: 256px;
   margin-bottom: 8px;
   overflow: hidden;
   border-radius: 10px;
@@ -1022,12 +1023,14 @@ button.page-icon:is(:hover, :focus-visible, [data-open]) {
 }
 .template-sheet {
   display: block;
-  width: 200%;
+  width: calc(100% / 0.6);
+  height: calc(100% / 0.6);
   padding: 28px 32px 0;
-  transform: scale(0.5);
+  overflow: hidden;
+  transform: scale(0.6);
   transform-origin: 0 0;
-  -webkit-mask-image: linear-gradient(#000 260px, transparent 336px);
-  mask-image: linear-gradient(#000 260px, transparent 336px);
+  -webkit-mask-image: linear-gradient(#000 80%, transparent);
+  mask-image: linear-gradient(#000 80%, transparent);
 }
 .template-mark {
   display: block;
@@ -1052,12 +1055,6 @@ button.page-icon:is(:hover, :focus-visible, [data-open]) {
   font-size: 12px;
   line-height: 17px;
 }
-@media (max-width: 480px) {
-  .templates {
-    grid-template-columns: minmax(0, 1fr);
-  }
-}
-
 /* The person's pages, in the app's panel: the kit's sidebar rows under its folding labels, a step in for each level a
    page is under another. A page's icon is its emoji, or the plain page's. */
 .page-rows {
