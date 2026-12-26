@@ -1,6 +1,5 @@
 // Markdown as the document it makes: alto-ui/markdown's reading of it, in the kit's look (styles.css .prose), its fenced
 // code in color.
-import { alto } from "@alto-os/sdk";
 import { Code } from "alto-ui/kit/code";
 import { Markdown } from "alto-ui/markdown";
 import { isValidElement, type ComponentProps, type MouseEvent } from "react";
@@ -17,14 +16,10 @@ const withFacts = (text: string) => text.replace(/^\uFEFF?---\r?\n([\s\S]*?)\r?\
 /** A heading's name in a link, as GitHub makes it. */
 const slug = (text: string) => text.trim().toLowerCase().replace(/[^\p{L}\p{N}\s_-]/gu, "").replace(/\s/g, "-");
 
+/** A link to a heading scrolls there. The others are alto-ui/markdown's. */
 function follow(e: MouseEvent<HTMLElement>) {
   const href = (e.target as Element).closest("a")?.getAttribute("href");
-  // A mail link is the browser's.
-  if (href == null || /^mailto:/i.test(href)) return;
-  // Only this one file is here, so a link to a file beside it leads nowhere.
-  e.preventDefault();
-  if (/^https?:/i.test(href)) return void alto.openExternal(href).catch(() => {});
-  if (!href.startsWith("#")) return;
+  if (!href?.startsWith("#")) return;
   let name = href.slice(1);
   try {
     name = decodeURIComponent(name);
