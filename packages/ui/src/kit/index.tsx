@@ -499,7 +499,12 @@ export function Panel({ name, about, cover, of, foot, sheet, left, width, onWidt
     const from = document.activeElement as HTMLElement | null;
     // Opened with the keyboard, it has the focus next, and gives it back.
     if (from?.matches("button:focus-visible")) self.focus({ preventScroll: true });
-    return () => void (self.contains(document.activeElement) && from?.focus({ preventScroll: true }));
+    return () => {
+      if (!self.contains(document.activeElement)) return;
+      from?.focus({ preventScroll: true });
+      // What opened it may be hidden until the page is drawn without it. By then the focus may be somewhere else, and stays.
+      queueMicrotask(() => document.activeElement === document.body && from?.focus({ preventScroll: true }));
+    };
   }, []);
   function onKeyDown(e: KeyboardEvent) {
     // A popup opened from it has the first Escape, and an input method has its own.
