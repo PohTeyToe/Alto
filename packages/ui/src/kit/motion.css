@@ -326,9 +326,17 @@
   background: var(--solid);
   color: var(--on-solid);
 }
+/* A thing's icon is ink on a quiet ground, and its picture has its own. */
+:is(.avatar-group > span, .avatar-group-rest .mi) > .avatar:has(> svg) {
+  background: var(--track);
+  color: var(--ink);
+}
+.avatar-group-rest .avatar:has(> img) {
+  background: none;
+}
 /* The next face covers this one's end: its letters center in what shows. A picture keeps its whole circle, and so does
    the lifted face, over its neighbour. */
-.avatar-group > span:not(:last-child, [data-over]) > .avatar:not(:has(> img)) {
+.avatar-group > span:not(:last-child, [data-over]) > .avatar:not(:has(> :is(img, svg))) {
   padding-inline-end: 14%;
 }
 .avatar-group > :nth-child(even) > .avatar,
@@ -351,12 +359,18 @@
   position: absolute;
   inset: -6px -8px -6px 0;
 }
-.avatar-group-more:is(:hover, :focus-visible, [data-open]) {
+:is(.avatar-group-more:is(:hover, :focus-visible, [data-open]), button.avatar-group:is(:hover, :focus-visible, [data-open]) .avatar-group-more) {
   background: color-mix(in srgb, var(--surface), var(--ink) 20%);
 }
 /* The rest of them, drawn as a menu. There is nothing to press in it. */
 .avatar-group-rest {
   width: 220px;
+}
+/* All of them may have longer names than people do. */
+.menu.avatar-group-all {
+  width: max-content;
+  min-width: 220px;
+  max-width: min(340px, calc(100vw - 16px));
 }
 .avatar-group-rest .mi {
   min-height: 32px;
@@ -384,7 +398,7 @@
     opacity 150ms ease-in-out,
     transform 150ms ease-in-out;
 }
-.avatar-group > [data-over] > .avatar-group-name {
+.avatar-group:not([data-open]) > [data-over] > .avatar-group-name {
   opacity: 1;
   transform: translate(-50%, 0);
 }

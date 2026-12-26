@@ -76,6 +76,13 @@ export const draftsOf = (index: FileIndex) => (index as { drafts?: ListedDraft[]
 export const hasStore = (index: FileIndex) => (index as { store?: true }).store === true;
 /** Whether Alto's own pages open from here (the shell's `pages`, in no SDK type yet): an older shell has no way to them. */
 export const opensPages = (index: FileIndex) => (index as { pages?: true }).pages === true;
+/** Whether files from the person's computer can be put here (its `uploads`, in no SDK type yet). */
+export const takesUploads = (index: FileIndex) => (index as { uploads?: true }).uploads === true;
+/** Puts one there, under `id`, which the two below ask about while it goes. Answers its key. */
+export const upload = async (id: string, file: File, host: string, folder: string) =>
+  ((await alto.files.openInApp({ upload: id, file, host, folder } as unknown as string)) as unknown as { key: string }).key;
+export const uploadShare = async (id: string) => ((await alto.files.openInApp(`uploading:${id}`)) as unknown as { share: number }).share;
+export const stopUpload = (id: string) => alto.files.openInApp(`stop-upload:${id}`);
 /** Whether Alto's New app dialog opens from here (the shell's `newApp`, in no SDK type yet): an older shell has no way to it. */
 export const makesApps = (index: FileIndex) => (index as { newApp?: true }).newApp === true;
 /**

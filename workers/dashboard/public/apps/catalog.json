@@ -358,6 +358,16 @@
       "bundle": "pages/pages.wbn"
     },
     {
+      "id": "did:web:alto-os.com:apps:preview",
+      "name": "Preview",
+      "category": "create",
+      "description": "One file as it is, in a viewer made for its kind: pictures, PDFs, video, audio, tables and code. Upload one in Library, share it by link.",
+      "icon": "preview/icon.svg",
+      "publisher": "alto-os.com",
+      "feed": "preview/feed.json",
+      "bundle": "preview/preview.wbn"
+    },
+    {
       "id": "did:web:alto-os.com:apps:shortcuts",
       "name": "Shortcuts",
       "category": "create",

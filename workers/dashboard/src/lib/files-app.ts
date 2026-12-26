@@ -125,7 +125,7 @@ const BROWSE_WAIT_MS = 400;
  * once some of its apps' files are in: `filesComing` has the apps, by DID, whose store is still being asked, and
  * `silentDids` the ones whose store didn't answer.
  */
-export async function allFiles(self: string, soFar = false, parts = false): Promise<FileIndex & { apps: ListedApp[]; newApp: true; newLocation: true; pages: true; offHome: true; downloads: true; tools: true; updates: true; permissions: true; connections: true; dependencies: true; publisher: true; opensHere: true; several: true; favorites: string[]; peopleComing?: true; filesComing?: string[]; silentDids?: string[]; store?: true; appsHome: true; drafts?: ListedDraft[]; otherApps?: OtherApp[]; otherAppsComing?: true; account?: { name: string; image?: string; host: string } | null }> {
+export async function allFiles(self: string, soFar = false, parts = false): Promise<FileIndex & { apps: ListedApp[]; newApp: true; newLocation: true; pages: true; offHome: true; downloads: true; tools: true; updates: true; permissions: true; connections: true; dependencies: true; publisher: true; uploads: true; opensHere: true; several: true; favorites: string[]; peopleComing?: true; filesComing?: string[]; silentDids?: string[]; store?: true; appsHome: true; drafts?: ListedDraft[]; otherApps?: OtherApp[]; otherAppsComing?: true; account?: { name: string; image?: string; host: string } | null }> {
   // Who is signed in isn't waited for: until that is read the cloud is still being asked too.
   const people = () => {
     const account = accountNow();
@@ -175,6 +175,7 @@ export async function allFiles(self: string, soFar = false, parts = false): Prom
     connections: true,
     dependencies: true,
     publisher: true,
+    uploads: true,
     opensHere: true,
     several: true,
     appsHome: true,

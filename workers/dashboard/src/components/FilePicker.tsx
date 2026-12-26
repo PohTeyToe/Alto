@@ -1,5 +1,6 @@
 import { Fragment, useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import { Dialog, dialogActions } from "./Dialog";
+import { shownExtension } from "alto-ui/file-kinds";
 import { folderPicture } from "alto-ui/folder";
 import { commitFirst, composing, escapes, radioKeys } from "alto-ui/keys";
 import { AppIcon } from "./AppIcon";
@@ -406,13 +407,14 @@ function PickerDialog({ pick }: { pick: PickRequest }) {
     }
     const f = r.file;
     const title = fileName(titleOf(f.id)) ?? "Untitled";
+    const ext = shownExtension({ ext: app?.extension }, title);
     const label = `${title} on ${hostLabel(place!.host)}`;
     const role = tree?.named.get(f.id)?.draft ? "Draft" : roleWords(f.role);
     if (mode === "new" || mode === "save") {
       return (
         <div className="picker-row w-full h-8 flex items-center gap-2.5 py-0 px-2 [border:none] rounded-md [background:none] text-ui font-normal text-left hover:[outline:none] [&.picker-row]:focus-visible:[outline:none] focus-visible:bg-hover [&.picker-row]:[&:has(input:focus-visible)]:[outline:none] [&:has(input:focus-visible)]:bg-hover focus-visible:[box-shadow:inset_0_0_0_1px_var(--muted)] [&:has(input[type='checkbox']:focus-visible)]:[box-shadow:inset_0_0_0_1px_var(--muted)] [&_input[type='checkbox']]:w-4 [&_input[type='checkbox']]:h-4 [&_input[type='checkbox']]:m-0 [&_input[type='checkbox']]:flex-none [&_input[type='checkbox']]:accent-foreground [&>svg]:flex-none [&>svg]:text-muted-foreground dim cursor-default text-muted-foreground [&.picker-row:hover]:[background:none]" aria-disabled="true">
           <Icon name="file-01" />
-          <Named name={title} ext={app?.extension} />
+          <Named name={title} ext={ext} />
         </div>
       );
     }
@@ -420,7 +422,7 @@ function PickerDialog({ pick }: { pick: PickRequest }) {
       return (
         <label className={pickerRow}>
           <input type="checkbox" data-row={r.key} tabIndex={tabIndexOf(r)} checked={chosen.includes(f.id)} onChange={() => toggle(f.id)} aria-label={label} />
-          <Named name={title} ext={app?.extension} />
+          <Named name={title} ext={ext} />
           {role && <span className={pickerRowMeta}>{role}</span>}
         </label>
       );
@@ -428,7 +430,7 @@ function PickerDialog({ pick }: { pick: PickRequest }) {
     return (
       <button type="button" className={pickerRow} data-row={r.key} tabIndex={tabIndexOf(r)} aria-label={label} onClick={() => open([f.id])}>
         <Icon name="file-01" />
-        <Named name={title} ext={app?.extension} />
+        <Named name={title} ext={ext} />
         {role && <span className={pickerRowMeta}>{role}</span>}
       </button>
     );

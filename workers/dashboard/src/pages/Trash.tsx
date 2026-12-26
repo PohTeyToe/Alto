@@ -105,7 +105,7 @@ export function Trash() {
                   const left = Math.max(1, Math.ceil((purgeAt(t.deleted) - now) / DAY));
                   return (
                     <li key={t.key} className="flex items-center gap-3 py-1.5 [--icon:40px]">
-                      <FileGlyph app={t.app} size={40} />
+                      <FileGlyph app={t.app} name={t.title} size={40} />
                       <span className="flex-1 min-w-0 flex flex-col [&>span]:truncate">
                         <span className="text-body leading-body font-medium">{t.session ? <Link className="text-inherit no-underline hover:underline" to={`/agents/${t.key}`}>{t.title}</Link> : t.title}</span>
                         <span className="text-ui leading-ui text-muted-foreground">{`${t.app.name}${t.why ? ` · Ended: ${endedWhy(t.why)}` : ""} · ${left === 1 ? "1 day left" : `${left} days left`}`}</span>

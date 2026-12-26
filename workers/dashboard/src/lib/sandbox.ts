@@ -45,6 +45,7 @@ import { MAX_FILE_BYTES, byteLength, liveFileUrl } from "../livefile/protocol";
 import { serveLiveFile } from "../livefile/serve";
 import { logFromMessage, markRunning, pushLog } from "./logs";
 import { appForLaunch, noteOpen, updateNow } from "./updates";
+import { isUpload, STOP_UPLOAD, stopUpload, uploadFile, UPLOADING, uploadShare } from "./upload-files";
 import { whenQuiet } from "./build-moves";
 import { externalUrl, openPage } from "./external-link";
 import { linkedPage } from "./shell-paths";
@@ -540,6 +541,16 @@ async function cloudRequest(
       if (typeof msg.key === "string" && msg.key.startsWith(PERMISSIONS)) return { ...(await permissionsOf(msg.key.slice(PERMISSIONS.length), msg.pressed === true)) };
       if (typeof msg.key === "string" && msg.key.startsWith(NEW_LOCATION)) {
         await addLocation(msg.key.slice(NEW_LOCATION.length));
+        return {};
+      }
+      // Upload in Library. A drop is no press the browser tells of, so none is asked for: Library brings the bytes, and which app takes them is Alto's to say.
+      if (isUpload(msg.key)) {
+        if (!isBrowseApp(did)) throw new CloudError("forbidden", "Only Library uploads files.");
+        return { ...(await uploadFile(msg.key)) };
+      }
+      if (typeof msg.key === "string" && msg.key.startsWith(UPLOADING)) return { ...uploadShare(msg.key.slice(UPLOADING.length)) };
+      if (typeof msg.key === "string" && msg.key.startsWith(STOP_UPLOAD)) {
+        stopUpload(msg.key.slice(STOP_UPLOAD.length));
         return {};
       }
       const key = typeof msg.key === "string" ? msg.key : "";

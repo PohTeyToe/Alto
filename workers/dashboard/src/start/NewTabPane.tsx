@@ -62,7 +62,7 @@ export function NewTabPane({ active, side }: { active: boolean; side?: boolean }
   const files = useMemo(() => (tree && !(tree instanceof Error) ? tree.files : []), [tree]);
 
   const { pinned, suggested, all } = useMemo(() => {
-    const ofFile = (file: HomeFile): Thing => ({ key: file.key, name: file.title, picture: <FileGlyph app={file.app} size={56} />, open: async () => ({ tab: await openHomeFile(file) }) });
+    const ofFile = (file: HomeFile): Thing => ({ key: file.key, name: file.title, picture: <FileGlyph app={file.app} name={file.title} size={56} />, open: async () => ({ tab: await openHomeFile(file) }) });
     // Which files are an app itself, not a file of it (live-files.ts), or its home file: the app's tile stands for those.
     const here = files.flatMap((f) => f.liveFile ?? []);
     const own = files.filter((f) => !(f.home || (f.liveFile && isAppItself(f.app, f.liveFile, here))));

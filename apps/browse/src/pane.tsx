@@ -56,21 +56,35 @@ import {
   CheckmarkBadge01Icon,
   GithubIcon,
   PackageIcon,
+  BotIcon,
+  ClipboardIcon,
+  DollarCircleIcon,
+  Mic01Icon,
+  Notification03Icon,
+  SparklesIcon,
+  Wifi01Icon,
+  ChatGptIcon,
+  ClaudeIcon,
+  GoogleGeminiIcon,
+  GoogleIcon,
   Globe02Icon,
+  Upload04Icon,
 } from "@hugeicons/core-free-icons";
 import type { IconSvgElement } from "@hugeicons/react";
 import { alto, type FileIndex, type IndexedFile, type IndexedFolder, type TrashedFile } from "@alto-os/sdk";
 import { Menu as MenuRoot, MenuContent, MenuContextTrigger } from "@ui-sdk/react/menu";
 import { ago } from "alto-ui/ago";
-import { Avatar, AvatarGroup, Checkbox, cx, Fold, Icon, IconButton, Item, LikeButton, Line, ScrollFade, Menu, Skeleton, SkeletonReveal, Sub, Switch, Tip, useNarrow, type AnyIcon } from "alto-ui/kit";
+import { Avatar, AvatarGroup, Checkbox, cx, Fold, Icon, IconButton, Item, LikeButton, Line, ScrollFade, Menu, Skeleton, SkeletonReveal, Sub, Switch, Tip, useNarrow, type AnyIcon, type Face } from "alto-ui/kit";
 import { drivePicture, folderPicture } from "alto-ui/folder";
 import { chooses, useMarquee } from "alto-ui/marquee";
 import { usePanels } from "alto-ui/kit/panels";
 import { createContext, Fragment, useContext, useEffect, useId, useLayoutEffect, useRef, useState, type CSSProperties, type DragEvent, type HTMLAttributes, type KeyboardEvent, type MouseEvent, type PointerEvent, type ReactNode, type RefObject } from "react";
 import { createPortal, flushSync } from "react-dom";
+import { shownExtension } from "alto-ui/file-kinds";
 import { canMove, daysLeft, fileKind, formatSize, isDraft, ownsFile, pathTo } from "alto-ui/files";
 import { keep, kept } from "alto-ui/kept";
 import { logoOf } from "./logos";
+import { eventIcon, toolIcon } from "./tool-icons";
 import { appAwaited, appFiles, appsOf, appUnlisted, authorOf, awaited, changedAt, fromOf, FROMS, startsOn, countIn, countOf, didDocument, downloadsFiles, dropsNot, dropWord, dropWordOf, entryOf, favoritesIn, filesOf, filters, folderId, folderInOrder, groupsOf, hasLink, hostLabel, isCounted, items, keepsLooks, liveUrl, makesApps, movesAppsHome, movesNot, moveTargets, onHome, takesOffHome, NO_FILTER, opensInTrash, peopleIn, placeName, holderOf, placeOf, roleOf, ROLES, samePlace, sharedTargets, sharingOf, sharingUnknown, sortsOf, whereIs, accountOn, readTools, saysTools, toolCount, toolName, toolsKnown, toolWords, trashUnread, unlisted, updatesOf, eventsKnown, permissionsOf, connectionsOf, dependenciesOf, says, canSay, saidOf, isVerified, authorIn, updateWord, hasSandbox, type AppConnection, type AppPermission, type AppUpdates, type Choices, type Entry, type FileEntry, type Filter, type FilterBy, type Order, type Place, type SortBy, type ListedApp, type Told } from "./files";
 import { Sandbox } from "./sandbox";
 import { STORE_NAME } from "../../../workers/dashboard/src/name";
@@ -217,6 +231,8 @@ export interface Browse {
   /** New, on every page: in this folder, or at the top of the host that keeps folders. Undefined with no such host here. */
   newFolder: (() => void) | undefined;
   newFile: (() => void) | undefined;
+  /** Asks for files from the person's computer, to put here. */
+  pickFiles: (() => void) | undefined;
   /** Alto's New app dialog. */
   newApp: () => void;
   /** Library's alone, as it has every location's things. */
@@ -258,14 +274,14 @@ export function Glyph({ entry, size }: { entry: Entry; size: number }) {
   const small = size < 32;
   return (
     <span className={cx("glyph", !small && "is-file")} style={{ width: size, height: size }} aria-hidden>
-      <Icon name={fileIcon(entry.file.app)} size={small ? size : Math.round(size * 0.5)} />
+      <Icon name={fileIcon(entry.file.app, entry.name)} size={small ? size : Math.round(size * 0.5)} />
     </span>
   );
 }
 
 /** A file's name, with its app's extension after it: for show, never part of the name. */
 function Name({ entry }: { entry: Entry }) {
-  const ext = entry.kind === "file" ? entry.file.app.ext : undefined;
+  const ext = entry.kind === "file" ? shownExtension(entry.file.app, entry.name) : undefined;
   return (
     <>
       {entry.name}
@@ -291,23 +307,27 @@ function SharedWith({ entry, lead }: { entry: Entry; lead?: boolean }) {
 
 const NONE = "None";
 const counted = (n: number, what: string) => (n ? `${n} ${n === 1 ? what : `${what}s`}` : NONE);
-/** How many tools an app gives agents: the page reads them while its table shows (main.tsx). */
-function ToolCount({ app }: { app: ListedApp }) {
+const DOES = { reads: "Read-only", destroys: "Destructive" };
+/** The tools an app gives agents: the page reads them while its table shows (main.tsx). */
+function ToolGroup({ app, lead }: { app: ListedApp; lead?: boolean }) {
   // One with no build has nothing to read.
   const n = app.soon ? null : toolCount(app);
+  const all = (typeof n === "number" && toolsKnown(app)) || [];
+  const faces = all.map((t): Face => ({ name: toolName(t), icon: toolIcon(t), note: t.does && DOES[t.does] }));
   return (
-    <SkeletonReveal loading={n === undefined} skeleton={<Words width={40} />}>
-      {typeof n === "number" ? counted(n, "tool") : null}
+    <SkeletonReveal loading={n === undefined} skeleton={<GroupWait />}>
+      {typeof n === "number" ? <IconGroup label={counted(n, "tool")} first={onceEach(faces)} all={faces} lead={lead} /> : null}
     </SkeletonReveal>
   );
 }
 
-/** How many events it tells agents of, read with its tools. */
-function EventCount({ app }: { app: ListedApp }) {
+/** The events it tells agents of, read with its tools. */
+function EventGroup({ app, lead }: { app: ListedApp; lead?: boolean }) {
   const n = app.soon ? null : toolCount(app);
+  const faces = eventsKnown(app).map((e): Face => ({ name: toolName(e), icon: eventIcon(e) }));
   return (
-    <SkeletonReveal loading={n === undefined} skeleton={<Words width={40} />}>
-      {typeof n === "number" ? counted(eventsKnown(app).length, "event") : null}
+    <SkeletonReveal loading={n === undefined} skeleton={<GroupWait />}>
+      {typeof n === "number" ? <IconGroup label={counted(faces.length, "event")} first={onceEach(faces)} all={faces} lead={lead} /> : null}
     </SkeletonReveal>
   );
 }
@@ -321,30 +341,54 @@ function StartPage({ app }: { app: ListedApp }) {
     </SkeletonReveal>
   );
 }
+/** A few faces or icons, on their way. */
+const GroupWait = () => <Skeleton width={54} height={20} radius={10} />;
 /** What is said of an app once it is asked (main.tsx), in a cell: nothing where it can't be said, or couldn't be read. */
-function Says<W extends Told>({ what, app, width = 40, children }: { what: W; app: ListedApp; width?: number; children: (now: NonNullable<ReturnType<typeof saidOf<W>>>) => ReactNode }) {
+function Says<W extends Told>({ what, app, width = 40, group, children }: { what: W; app: ListedApp; width?: number; group?: boolean; children: (now: NonNullable<ReturnType<typeof saidOf<W>>>) => ReactNode }) {
   const now = canSay(what, app) ? saidOf(what, app) : null;
   return (
-    <SkeletonReveal loading={now === undefined} skeleton={<Words width={width} />}>
+    <SkeletonReveal loading={now === undefined} skeleton={group ? <GroupWait /> : <Words width={width} />}>
       {now ? children(now) : null}
     </SkeletonReveal>
   );
 }
 /** Their names, as many as there is room for. */
-const named = (all: { name: string }[]) => all.map((one) => one.name).join(", ") || NONE;
-/** The packages an app is built with: the logos it has, a few of them, and how many there are. */
-function Packages({ all }: { all: { name: string }[] }) {
-  const logos = [...new Set(all.flatMap(({ name }) => logoOf(name) ?? []))].slice(0, 3);
-  if (!all.length) return NONE;
+/** What an app is built with, or uses, as people are: a few of their icons, and a press opens them all. */
+function IconGroup({ label, first, all, lead }: { label: string; first: Face[]; all: Face[]; lead?: boolean }) {
+  if (!all.length)
+    return (
+      <span className="no-things" role="img" aria-label={NONE}>
+        –
+      </span>
+    );
   return (
-    <span className="packages">
-      {logos.map((logo) => (
-        <img key={logo} src={logo} alt="" width={16} height={16} draggable={false} />
-      ))}
-      {all.length}
+    <span className="things" onClick={ofRest} onPointerDown={ofRest} onContextMenu={ofRest}>
+      <AvatarGroup label={label} people={first} count={all.length} max={4} size={20} list={all} tabIndex={lead ? 0 : -1} />
     </span>
   );
 }
+/** Each picture once, then each icon once, and only then the ones that look like one before. */
+const onceEach = (faces: Face[]) => {
+  const again = (f: Face) => faces.find((o) => (f.image ? o.image === f.image : !o.image && o.icon === f.icon)) !== f;
+  const rank = (f: Face) => (again(f) ? 2 : f.image ? 0 : 1);
+  return [...faces].sort((a, b) => rank(a) - rank(b));
+};
+/** The packages an app is built with. */
+function Packages({ all, lead }: { all: { name: string; version: string }[]; lead?: boolean }) {
+  const faces = all.map(({ name, version }): Face => ({ name, note: version, ...(logoOf(name) ? { image: logoOf(name) } : { icon: PackageIcon }) }));
+  return <IconGroup label={counted(all.length, "package")} first={onceEach(faces)} all={faces} lead={lead} />;
+}
+const Connected = ({ all, lead }: { all: AppConnection[]; lead?: boolean }) => {
+  const faces = all.map((c): Face => ({ name: c.name, ...(c.kind === "site" ? {} : { note: c.detail }), ...(c.icon ? { image: c.icon } : c.kind === "app" ? {} : { icon: connectsBy(c) }) }));
+  return <IconGroup label={counted(all.length, "connection")} first={faces} all={faces} lead={lead} />;
+};
+const MAY: Readonly<Record<string, IconSvgElement>> = { ai: SparklesIcon, microphone: Mic01Icon, github: GithubIcon, atproto: AtIcon, clipboard: ClipboardIcon, "local-network": Wifi01Icon, agents: BotIcon, notifications: Notification03Icon };
+/** An icon for what an app may use. */
+const mayIcon = ({ cap }: { cap: string }) => MAY[cap] ?? SquareLock02Icon;
+const Permitted = ({ all, lead }: { all: AppPermission[]; lead?: boolean }) => {
+  const faces = all.map((p): Face => ({ name: p.name, icon: mayIcon(p), note: STATES[p.state] }));
+  return <IconGroup label={counted(all.length, "permission")} first={faces} all={faces} lead={lead} />;
+};
 /** Who an app is by, with Alto's check where it made sure of them. */
 function Author({ entry }: { entry: Entry }) {
   const by = authorIn(entry);
@@ -467,7 +511,7 @@ function columnsOf(b: Browse): Column[] {
   const others = b.place.at === "apps" && b.entries.some((e) => e.kind === "app" && e.app.away);
   const apps = listed && (!b.index || others || !!appsOf(b.index)?.some((a) => a.startPage !== undefined));
   /** What Info says of an app, a column each, in Applications. */
-  const ofApp = (id: ColumnId, label: string, least: number, cell: (app: ListedApp, entry: Entry) => ReactNode, more?: Partial<Column>): Column => ({ id, label, least, track: `${least}px`, cell: (entry) => entry.kind === "app" && cell(entry.app, entry), ...more });
+  const ofApp = (id: ColumnId, label: string, least: number, cell: (app: ListedApp, entry: Entry, lead?: boolean) => ReactNode, more?: Partial<Column>): Column => ({ id, label, least, track: `${least}px`, cell: (entry, lead) => entry.kind === "app" && cell(entry.app, entry, lead), ...more });
   const told = (what: Told, ...columns: Column[]) => (!b.index || says(what, b.index) ? columns : []);
   const facts: Column[] =
     b.place.at !== "apps"
@@ -475,14 +519,14 @@ function columnsOf(b: Browse): Column[] {
       : [
           ofApp("author", "Author", 144, () => "", { sort: sort("author"), filter: ["author"], cell: (entry) => <Author entry={entry} /> }),
           ofApp("category", "Category", 112, (app) => app.category, { sort: sort("category"), filter: ["category"] }),
-          ...(!b.index || saysTools(b.index) ? [ofApp("events", "Events", 72, (app) => <EventCount app={app} />)] : []),
+          ...(!b.index || saysTools(b.index) ? [ofApp("events", "Events", 112, (app, _, lead) => <EventGroup app={app} lead={lead} />)] : []),
           ...told(
             "permissions",
-            ofApp("permissions", "Permissions", 168, (app) => <Says what="permissions" app={app} width={96}>{named}</Says>, { filter: ["permissions"] }),
+            ofApp("permissions", "Permissions", 112, (app, _, lead) => <Says what="permissions" app={app} group>{(all) => <Permitted all={all} lead={lead} />}</Says>, { filter: ["permissions"] }),
             ofApp("limit", "AI limit", 80, (app) => <Says what="permissions" app={app}>{(all) => all.find((p) => p.spend)?.spend?.label}</Says>),
           ),
-          ...told("connections", ofApp("connections", "Connections", 168, (app) => <Says what="connections" app={app} width={96}>{named}</Says>, { filter: ["connections"] })),
-          ...told("dependencies", ofApp("dependencies", "Dependencies", 104, (app) => <Says what="dependencies" app={app}>{(all) => (all === "unlisted" ? null : <Packages all={all} />)}</Says>)),
+          ...told("connections", ofApp("connections", "Connections", 112, (app, _, lead) => <Says what="connections" app={app} group>{(all) => <Connected all={all} lead={lead} />}</Says>, { filter: ["connections"] })),
+          ...told("dependencies", ofApp("dependencies", "Dependencies", 112, (app, _, lead) => <Says what="dependencies" app={app} group>{(all) => (all === "unlisted" ? null : <Packages all={all} lead={lead} />)}</Says>)),
           ofApp("version", "Version", 80, (app) => app.version ?? (app.soon ? "No build" : "")),
           ...told(
             "updates",
@@ -527,7 +571,7 @@ function columnsOf(b: Browse): Column[] {
           },
         ]),
     apps ? { id: "start", label: "Start page", filter: ["start"], least: 72, track: "72px", cell: (entry) => entry.kind === "app" && <StartPage app={entry.app} /> } : undefined,
-    listed && (!b.index || (saysTools(b.index) && (others || !!appsOf(b.index)?.length))) ? { id: "tools", label: "Tools", filter: ["tools"], least: 72, track: "72px", cell: (entry) => entry.kind === "app" && <ToolCount app={entry.app} /> } : undefined,
+    listed && (!b.index || (saysTools(b.index) && (others || !!appsOf(b.index)?.length))) ? { id: "tools", label: "Tools", filter: ["tools"], least: 112, track: "112px", cell: (entry, lead) => entry.kind === "app" && <ToolGroup app={entry.app} lead={lead} /> } : undefined,
     sort("size") && { id: "size", label: sort("size")!.label, sort: sort("size"), filter: ["size"], least: 72, track: "72px", cell: (entry) => sizeOf(b.index!, entry) },
     {
       id: "date",
@@ -672,6 +716,7 @@ export function NewItems({ named }: { named?: boolean }) {
     <>
       <Item icon={FolderAddIcon} disabled={!b.newFolder} onSelect={b.newFolder}>{label("folder")}</Item>
       <Item icon={FileAddIcon} disabled={!b.newFile} onSelect={b.newFile}>{label("file")}</Item>
+      {b.pickFiles && <Item icon={Upload04Icon} onSelect={b.pickFiles}>Upload files</Item>}
       {(!b.index || makesApps(b.index)) && <Item icon={DashboardSquareAddIcon} disabled={!b.index} onSelect={b.newApp}>{label("app")}</Item>}
       {b.newLocation && <Item icon={HardDriveIcon} onSelect={b.newLocation}>{label("location")}</Item>}
     </>
@@ -1515,8 +1560,9 @@ function Gallery() {
 // --- The Info panel: what a thing looks like, then what there is to say about it.
 
 /** A row, as a settings page has them: what it is, with more to say of it under that (`note`), then what it is set to or what changes it. */
-const Fact = ({ name, note, children }: { name: string; note?: ReactNode; children?: ReactNode }) => (
+const Fact = ({ name, icon, note, children }: { name: string; icon?: IconSvgElement; note?: ReactNode; children?: ReactNode }) => (
   <div>
+    {icon && <Icon name={icon} size={18} />}
     <dt>
       {name}
       {note && <small>{note}</small>}
@@ -1682,10 +1728,11 @@ const PartSkeleton = ({ label, n }: { label: string; n: number }) => (
 );
 
 /** Rows as Facts has them. `noted`: with a line under each name. */
-const FactsSkeleton = ({ n, noted }: { n: number; noted?: boolean }) => (
+const FactsSkeleton = ({ n, noted, icons }: { n: number; noted?: boolean; icons?: boolean }) => (
   <dl>
     {Array.from({ length: n }, (_, i) => (
       <div key={i}>
+        {icons && <Skeleton width={18} height={18} radius={5} />}
         <dt>
           <Words width={56 + ((i * 2) % 3) * 16} />
           {noted && (
@@ -2010,6 +2057,15 @@ function Dependencies({ app }: { app: ListedApp }) {
 }
 
 const CONNECTS = { github: GithubIcon, atproto: AtIcon, server: ServerStack01Icon, site: Globe02Icon };
+/** The websites with a mark of their own, by their domain: the first that fits. */
+const MARKS: [string, IconSvgElement][] = [
+  ["anthropic.com", ClaudeIcon],
+  ["claude.com", ClaudeIcon],
+  ["openai.com", ChatGptIcon],
+  ["generativelanguage.googleapis.com", GoogleGeminiIcon],
+  ["googleapis.com", GoogleIcon],
+];
+const connectsBy = ({ kind, name }: AppConnection) => (kind === "site" && MARKS.find(([domain]) => name === domain || name.endsWith(`.${domain}`))?.[1]) || CONNECTS[kind as keyof typeof CONNECTS];
 /** What an app uses outside itself: other apps, each a press away, then accounts, servers and websites. */
 function Connections({ app }: { app: ListedApp }) {
   const b = useBrowse();
@@ -2058,7 +2114,7 @@ function Connections({ app }: { app: ListedApp }) {
                   </button>
                 ) : (
                   <>
-                    <Icon name={CONNECTS[kind]} size={18} />
+                    <Icon name={connectsBy({ kind, name, detail })} size={18} />
                     <span>{name}</span>
                     <small>{detail}</small>
                   </>
@@ -2101,12 +2157,12 @@ function Tools({ app, children }: { app: ListedApp; children?: ReactNode }) {
     <>
       <Part label="Tools" count={!tools ? null : unread ? undefined : tools.length}>
         {tools?.length !== 0 && <p>What agents can do in {app.name}</p>}
-        <SkeletonReveal loading={!tools} skeleton={<FactsSkeleton n={3} noted />}>
+        <SkeletonReveal loading={!tools} skeleton={<FactsSkeleton n={3} noted icons />}>
           {tools && tools.length > 0 ? (
             <dl>
               {tools.map((t) => (
-                <Fact key={t.name} name={toolName(t)} note={toolWords(t)}>
-                  {t.does === "reads" ? "Read-only" : t.does === "destroys" ? "Destructive" : undefined}
+                <Fact key={t.name} name={toolName(t)} icon={toolIcon(t)} note={toolWords(t)}>
+                  {t.does && DOES[t.does]}
                 </Fact>
               ))}
             </dl>
@@ -2118,11 +2174,11 @@ function Tools({ app, children }: { app: ListedApp; children?: ReactNode }) {
       {children}
       <Part label="Events" count={!tools ? null : unread ? undefined : events.length}>
         {events.length > 0 && <p>What {app.name} tells agents of</p>}
-        <SkeletonReveal loading={!tools} skeleton={<FactsSkeleton n={1} noted />}>
+        <SkeletonReveal loading={!tools} skeleton={<FactsSkeleton n={1} noted icons />}>
           {events.length > 0 ? (
             <dl>
               {events.map((e) => (
-                <Fact key={e.name} name={toolName(e)} note={toolWords(e)} />
+                <Fact key={e.name} name={toolName(e)} icon={eventIcon(e)} note={toolWords(e)} />
               ))}
             </dl>
           ) : (
@@ -2173,7 +2229,7 @@ function Permissions({ app }: { app: ListedApp }) {
     );
   return (
     <Part label="Permissions" count={read ? read.length : null}>
-      <SkeletonReveal loading={!read} skeleton={<FactsSkeleton n={2} noted />}>
+      <SkeletonReveal loading={!read} skeleton={<FactsSkeleton n={2} noted icons />}>
         {failed === "change" && <p role="alert">That wasn't saved. Try again.</p>}
         {!read?.length ? (
           <p>No permissions</p>
@@ -2181,7 +2237,7 @@ function Permissions({ app }: { app: ListedApp }) {
           <dl>
             {read.map(({ cap, name, detail, state, spend }) => (
               <Fragment key={name}>
-              <Fact name={name} note={detail.split(/(?<=\.)\s/)[0]!.replace(/\.$/, "")}>
+              <Fact name={name} icon={mayIcon({ cap })} note={detail.split(/(?<=\.)\s/)[0]!.replace(/\.$/, "")}>
                 {/* One that isn't here has nothing to take back yet. */}
                 {state !== "unread" && !app.away ? (
                   <Menu
@@ -2207,7 +2263,7 @@ function Permissions({ app }: { app: ListedApp }) {
                 )}
               </Fact>
               {spend && (
-                <Fact name={`${name} spend limit`} note={spend.spent && `${spend.spent} spent today`}>
+                <Fact name={`${name} spend limit`} icon={DollarCircleIcon} note={spend.spent && `${spend.spent} spent today`}>
                   <Menu
                     label={`${name} spend limit`}
                     align="end"
@@ -2707,7 +2763,8 @@ function PaneSkeleton() {
 }
 
 /** The columns with only a word or a number in them. */
-const NARROW: Column["id"][] = ["size", "events", "limit", "dependencies", "version", "channel"];
+const NARROW: Column["id"][] = ["size", "limit", "version", "channel"];
+const GROUPED: Column["id"][] = ["people", "tools", "events", "permissions", "connections", "dependencies"];
 function RowsSkeleton({ n, wide, grouped }: { n: number[]; wide: (i: number, least: number, step: number) => number; grouped: (things: ReactNode) => ReactNode }) {
   const b = useBrowse();
   const table = useRef<HTMLDivElement>(null);
@@ -2751,7 +2808,7 @@ function RowsSkeleton({ n, wide, grouped }: { n: number[]; wide: (i: number, lea
               {shown.map(({ id }, at) => (
                 <span key={id} className="row-cell">
                   {/* Few files are shared, so few rows have anything there. */}
-                  {id === "from" ? <Skeleton width={i % 3 ? 56 : 44} height={20} radius={6} /> : id === "people" ? i % 4 === 1 && <Skeleton width={54} height={20} radius={10} /> : id === "link" ? i % 4 === 1 && <Words width={62} /> : id === "start" || id === "tools" ? (inApps(b) || i % 3 === 0) && <Words width={20} /> : <Words width={NARROW.includes(id) ? 40 : wide(i + at, 60, 10)} />}
+                  {id === "from" ? <Skeleton width={i % 3 ? 56 : 44} height={20} radius={6} /> : GROUPED.includes(id) ? (id === "people" ? i % 4 === 1 : id !== "tools" || inApps(b) || i % 3 === 0) && <GroupWait /> : id === "link" ? i % 4 === 1 && <Words width={62} /> : id === "start" ? (inApps(b) || i % 3 === 0) && <Words width={20} /> : <Words width={NARROW.includes(id) ? 40 : wide(i + at, 60, 10)} />}
                 </span>
               ))}
               {more}
@@ -2908,7 +2965,7 @@ export function Pane() {
             <MenuRoot onOpenChange={(open, { event }) => void (open && pick(event?.target))}>
               <MenuContextTrigger
                 className="pane"
-                data-over={(here && b.over === "pane") || undefined}
+                data-over={b.over === "pane" || undefined}
                 onContextMenuCapture={(e) => pick(e.target)}
                 onKeyDown={onKeyDown}
                 onPointerDown={onPointerDown}

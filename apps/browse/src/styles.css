@@ -243,8 +243,13 @@ button.app-name {
   pointer-events: none;
 }
 /* What a dragged file would go into has the outline of what is selected. */
-:is(.tile, .item, .row, .column-row, .thumb, .column, .pane, .tree-row, .path-crumb > *)[data-over] {
+:is(.tile, .item, .row, .column-row, .thumb, .column, .tree-row, .path-crumb > *)[data-over] {
   box-shadow: inset 0 0 0 1.5px var(--navy);
+}
+/* The whole page is no one thing to outline: its ground takes the hover tone. */
+.pane[data-over] {
+  border-radius: 16px;
+  background: var(--hover);
 }
 
 /* A group: its days or its kind, then its things. As far in as a row's words, with room over every group but the first. */
@@ -419,12 +424,12 @@ button.app-name {
 .row-start {
   position: sticky;
   left: 8px;
-  z-index: 1;
+  z-index: 2;
 }
 .row-end {
   position: sticky;
   right: 8px;
-  z-index: 1;
+  z-index: 2;
 }
 [data-before] > div > * .row-start::before,
 [data-before] > div > * .row-start::after,
@@ -469,7 +474,7 @@ button.app-name {
   --under: var(--surface);
   position: sticky;
   top: 0;
-  z-index: 2;
+  z-index: 3;
   flex: none;
   height: 32px;
   margin: 0 8px;
@@ -547,8 +552,17 @@ button.app-name {
   text-overflow: ellipsis;
 }
 /* The name of one pointed at comes up over the row. */
-.row-cell[data-column="people"] {
+.row-cell:is([data-column="people"], [data-column="tools"], [data-column="events"], [data-column="permissions"], [data-column="connections"], [data-column="dependencies"]),
+.row-cell:is([data-column="tools"], [data-column="events"], [data-column="permissions"], [data-column="connections"], [data-column="dependencies"]) .skeleton-reveal-now {
   overflow: visible;
+}
+/* The faces stay under the names and the menus the row scrolls under, and the one pointed at is over the rows beside it. */
+.row-cell {
+  position: relative;
+  isolation: isolate;
+}
+.row-cell:has([data-over]) {
+  z-index: 1;
 }
 .by-link {
   display: inline-flex;
@@ -556,17 +570,24 @@ button.app-name {
   align-items: center;
   gap: 4px;
 }
-.packages {
+/* What an app is built with, or connects to: marks, not faces, so each stands on the page's own ground inside a fine edge. */
+.things {
   display: inline-flex;
   vertical-align: top;
-  align-items: center;
-  gap: 6px;
 }
-.packages img {
-  border-radius: 4px;
+.no-things {
+  color: var(--ink-3);
 }
-.packages img + img {
-  margin-left: -2px;
+.things .avatar-group > span > .avatar {
+  background: var(--surface);
+  color: var(--ink);
+}
+.things .avatar-group > span > .avatar::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  box-shadow: inset 0 0 0 1px var(--line);
 }
 .by-link svg {
   color: var(--tint-ink);
@@ -1166,6 +1187,10 @@ button.app-name {
   min-height: 44px;
   padding: 8px 0;
   box-shadow: inset 0 1px var(--line);
+}
+.about dl > div > :is(svg, .skeleton) {
+  flex: none;
+  margin-inline-end: -4px;
 }
 .about dt {
   flex: 1 0 auto;

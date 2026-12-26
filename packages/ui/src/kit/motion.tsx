@@ -202,52 +202,85 @@ export function ErrorShake({ error, tries, children }: { error?: string; tries?:
 
 const LIFT = [6, 3, 1];
 const GROW = [1.12, 1.04, 1.01];
+/** One in an AvatarGroup: a person, or a thing by its picture or its `icon`. `note`: what the list says beside its name. */
+export interface Face {
+  name: string;
+  image?: string;
+  icon?: AnyIcon;
+  note?: string;
+}
+const Faces = ({ of }: { of: Face[] }) => (
+  <ul>
+    {of.map(({ name, image, icon, note }, i) => (
+      <li key={i} className="mi">
+        <Avatar name={name} image={image} icon={icon} size={20} />
+        <span className="mi-text">{name}</span>
+        {note && <span className="mi-end">{note}</span>}
+      </li>
+    ))}
+  </ul>
+);
 /**
- * People in a row. The one under the pointer lifts and says its name, and its neighbours follow a little. A press on how many
- * more there are opens the rest. `count`: how many there are, when `people` is only the first of them. `note`: what the rest
- * say beside a name. `tabIndex`: of that press, where the row it is in is the tab stop.
+ * People in a row, or things. The one under the pointer lifts and says its name, and its neighbours follow a little. A press on
+ * how many more there are opens the rest, or with `list` one anywhere opens that: all of them, in an order of its own. `count`:
+ * how many there are, when `people` is only the first of them. `tabIndex`: of that press, where the row it is in is the tab stop.
  */
-export function AvatarGroup({ label, people, max = people.length, count = people.length, size = 32, tabIndex }: { label: string; people: { name: string; image?: string; note?: string }[]; max?: number; count?: number; size?: number; tabIndex?: number }) {
+export function AvatarGroup({ label, people, max = people.length, count = people.length, size = 32, list, tabIndex }: { label: string; people: Face[]; max?: number; count?: number; size?: number; list?: Face[]; tabIndex?: number }) {
   const [over, setOver] = useState<number>();
   const rest = people.slice(max);
   const more = count - (people.length - rest.length);
   const overlap = -Math.round(size * 0.14);
+  const box = { width: size, height: size, fontSize: Math.round(size * 0.36) };
+  const leave = () => setOver(undefined);
+  const faces = people.slice(0, max).map(({ name, image, icon }, i) => {
+    const far = over === undefined ? LIFT.length : Math.abs(over - i);
+    return (
+      <span key={i} data-over={far === 0 || undefined} style={{ "--lift": `${LIFT[far] ?? 0}px`, "--grow": GROW[far] ?? 1, zIndex: far === 0 ? 2 : 1, marginInlineStart: i && overlap } as CSSProperties} onPointerEnter={() => setOver(i)}>
+        <Avatar name={name} image={image} icon={icon} size={size} />
+        <span className="avatar-group-name">{name}</span>
+      </span>
+    );
+  });
+  const end = (what: ReactNode) => (
+    <span style={{ marginInlineStart: overlap, zIndex: 1 }} onPointerEnter={leave}>
+      {what}
+    </span>
+  );
+  if (list)
+    return (
+      <Pop
+        label={label}
+        align="start"
+        className="menu avatar-group-rest avatar-group-all"
+        trigger={
+          <button type="button" className="avatar-group" tabIndex={tabIndex} aria-label={label} data-over={over !== undefined || undefined} onPointerLeave={leave}>
+            {faces}
+            {more > 0 && end(<span className="avatar-group-more" style={box}>+{more}</span>)}
+          </button>
+        }
+      >
+        <Faces of={list} />
+      </Pop>
+    );
   return (
-    <div className="avatar-group" role="group" aria-label={label} data-over={over !== undefined || undefined} onPointerLeave={() => setOver(undefined)}>
-      {people.slice(0, max).map(({ name, image }, i) => {
-        const far = over === undefined ? LIFT.length : Math.abs(over - i);
-        return (
-          <span key={i} data-over={far === 0 || undefined} style={{ "--lift": `${LIFT[far] ?? 0}px`, "--grow": GROW[far] ?? 1, zIndex: far === 0 ? 2 : 1, marginInlineStart: i && overlap } as CSSProperties} onPointerEnter={() => setOver(i)}>
-            <Avatar name={name} image={image} size={size} />
-            <span className="avatar-group-name">{name}</span>
-          </span>
-        );
-      })}
-      {more > 0 && (
-        <span style={{ marginInlineStart: overlap, zIndex: 1 }} onPointerEnter={() => setOver(undefined)}>
+    <div className="avatar-group" role="group" aria-label={label} data-over={over !== undefined || undefined} onPointerLeave={leave}>
+      {faces}
+      {more > 0 &&
+        end(
           <Pop
             label={`${more} more`}
             align="start"
             className="menu avatar-group-rest"
             trigger={
-              <button type="button" className="avatar-group-more" tabIndex={tabIndex} style={{ width: size, height: size, fontSize: Math.round(size * 0.36) }} aria-label={`Show ${more} more`} disabled={!rest.length}>
+              <button type="button" className="avatar-group-more" tabIndex={tabIndex} style={box} aria-label={`Show ${more} more`} disabled={!rest.length}>
                 +{more}
               </button>
             }
           >
-            <ul>
-              {rest.map(({ name, image, note }, i) => (
-                <li key={i} className="mi">
-                  <Avatar name={name} image={image} size={20} />
-                  <span className="mi-text">{name}</span>
-                  {note && <span className="mi-end">{note}</span>}
-                </li>
-              ))}
-            </ul>
+            <Faces of={rest} />
             {more > rest.length && <p className="mi">And {more - rest.length} more</p>}
-          </Pop>
-        </span>
-      )}
+          </Pop>,
+        )}
     </div>
   );
 }

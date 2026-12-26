@@ -4,6 +4,7 @@
 // (alto-ui/find, as the Files app's search), never by what's in a file, and opened as Home and Alto's menus open it.
 import { useEffect, useRef, useState, type KeyboardEvent } from "react";
 import { useNavigate } from "react-router";
+import { shownExtension } from "alto-ui/file-kinds";
 import { findByName } from "alto-ui/find";
 import { commitFirst, composing, escapes } from "alto-ui/keys";
 import { AppIcon } from "./AppIcon";
@@ -44,11 +45,11 @@ export type Where = { tab: string | OpenAt } | { path: string } | { settings: Se
 const tabOf = (tab: string | OpenAt | undefined): Where | undefined => (tab ? { tab } : undefined);
 
 /** Something found: its kind, its name, what it is (for a file, where), what Enter does in a word, and where it goes. */
-export type Hit = { key: string; group: string; name: string; /** What a name typed is matched to, when not its name alone. */ finds?: string; ext?: string; within?: string; meta: string; does: string; icon: { name: string; icon?: string; appKey: string } | { file: HomeFile["app"] } | IconName; open: () => Promise<Where | undefined> };
+export type Hit = { key: string; group: string; name: string; /** What a name typed is matched to, when not its name alone. */ finds?: string; ext?: string; within?: string; meta: string; does: string; icon: { name: string; icon?: string; appKey: string } | { file: HomeFile["app"]; name: string } | IconName; open: () => Promise<Where | undefined> };
 
 /** An app's picture; for a file the icon of its kind, as the sidebar and Browse draw one (Glyph.tsx); or for one of Alto's places its icon, in the room the picture would take. */
 export function HitIcon({ icon, large }: { icon: Hit["icon"]; large?: boolean }) {
-  if (typeof icon !== "string") return "file" in icon ? <FileGlyph app={icon.file} size={large ? 56 : 20} /> : <AppIcon {...icon} />;
+  if (typeof icon !== "string") return "file" in icon ? <FileGlyph app={icon.file} name={icon.name} size={large ? 56 : 20} /> : <AppIcon {...icon} />;
   return (
     // One of Alto's places: its icon, where an app has its picture; on the card, on a tile.
     <span className="find-glyph grid flex-none place-items-center w-[var(--icon)] h-[var(--icon)] [.find-shown_&]:rounded-[14px] [.find-shown_&]:bg-(color:--find-tile-2)">
@@ -97,10 +98,10 @@ export function useFound(query: string) {
     key: `file:${f.key}`,
     group: "Files",
     name: f.title,
-    ext: f.app.extension,
+    ext: shownExtension({ ext: f.app.extension }, f.title),
     meta: `A ${f.draft ? "draft" : "file"} in ${f.app.name}, on ${place(f)}.`,
     does: `Open in ${f.app.name}`,
-    icon: { file: f.app },
+    icon: { file: f.app, name: f.title },
     open: async () => ({ tab: await openHomeFile(f) }),
   }));
   const typed = query.trim();

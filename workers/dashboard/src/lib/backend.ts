@@ -520,8 +520,8 @@ async function actorCall(app: BackendApp, id: string, call: string, method: stri
   const req = {
     method,
     path,
-    headers: new Headers({ [SHELL_CALL_HEADER]: "1", ...(body === undefined ? {} : { "content-type": "application/json" }), ...(accept && { accept }), ...more }),
-    ...(body === undefined ? {} : { body: new TextEncoder().encode(JSON.stringify(body)).buffer as ArrayBuffer }),
+    headers: new Headers({ [SHELL_CALL_HEADER]: "1", ...(body === undefined ? {} : { "content-type": body instanceof ArrayBuffer ? "application/octet-stream" : "application/json" }), ...(accept && { accept }), ...more }),
+    ...(body === undefined ? {} : { body: body instanceof ArrayBuffer ? body : (new TextEncoder().encode(JSON.stringify(body)).buffer as ArrayBuffer) }),
     ...(signal && { signal }),
   };
   const side = cloudSide(app);
@@ -631,6 +631,15 @@ export async function liveWorkerCall(app: BackendApp, id: string, call: ShellCal
   const res = await actorCall(app, id, call, "POST", body ?? {});
   if (!res.ok) throw refusal(res, await res.json().catch(() => null));
   dropLiveWorkersCache(app.did);
+}
+
+/** What the shell puts in a file it made for the person (upload-files.ts): a call of its LiveWorker's as JSON, or bytes. Its answer's JSON, if any. Throws its refusal, with the `status`. */
+export async function liveWorkerRequest(app: BackendApp, id: string, path: string, body: { json: unknown } | { bytes: ArrayBuffer }, signal?: AbortSignal): Promise<unknown> {
+  const res = await ("bytes" in body ? actorCall(app, id, path, "PUT", body.bytes, signal) : actorCall(app, id, path, "POST", body.json, signal));
+  const out = await res.json().catch(() => null);
+  if (res.ok) return out;
+  const { code, message } = refusal(res, out);
+  throw new CloudError(code, message, { status: res.status });
 }
 
 /**

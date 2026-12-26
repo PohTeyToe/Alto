@@ -1,3 +1,4 @@
+import { shownExtension } from "alto-ui/file-kinds";
 import { setFileAddress, tabAt } from "../lib/file-addresses";
 import { fileAppErrorReport, fileShellError, noLongerOpens, reportOpenRefusal } from "../lib/error-filing";
 import { removeApps } from "../lib/remove-app";
@@ -888,7 +889,8 @@ function AppPane({ id, active, side, behind }: PaneProps) {
           });
         }
         if (!path) return;
-        const shownPath = extension && !path.toLowerCase().endsWith(`.${extension.toLowerCase()}`) ? `${path}.${extension}` : path;
+        const ext = shownExtension({ ext: extension }, path);
+        const shownPath = ext && !path.toLowerCase().endsWith(`.${ext.toLowerCase()}`) ? `${path}.${ext}` : path;
         setFileAddress(id, { path, shown: shownPath });
         showInUrl(id, at.current, navigateNow.current, { push: false, state: atState.current });
       };

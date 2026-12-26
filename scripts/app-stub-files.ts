@@ -34,7 +34,7 @@ const listed = (name: string, description: string, days: number, version: string
 /** The store's and the repository's apps that aren't here (in no SDK type yet): the last has no build. */
 const other = (name: string, description: string, from: "catalog" | "repo", version?: string) => ({ key: `other:${app(name).did}`, ...app(name), by: "by alto-os.com", description, version, ...(version ? {} : { soon: true as const }), category: from === "catalog" ? "Create" : null, from });
 
-const index: FileIndex & { otherApps: ReturnType<typeof other>[]; apps: ReturnType<typeof listed>[]; store: true; newApp: true; newLocation: true; pages: true; offHome: true; tools: true; updates: true; permissions: true; connections: true; dependencies: true; publisher: true; opensHere: true; several: true; appsHome: true; drafts: { key: string; name: string; edited: number; added?: true }[]; favorites: string[]; account: { name: string; host: string } | null } = {
+const index: FileIndex & { otherApps: ReturnType<typeof other>[]; apps: ReturnType<typeof listed>[]; store: true; newApp: true; newLocation: true; pages: true; offHome: true; tools: true; updates: true; permissions: true; connections: true; dependencies: true; publisher: true; uploads: true; opensHere: true; several: true; appsHome: true; drafts: { key: string; name: string; edited: number; added?: true }[]; favorites: string[]; account: { name: string; host: string } | null } = {
   store: true,
   pages: true,
   newApp: true,
@@ -46,6 +46,7 @@ const index: FileIndex & { otherApps: ReturnType<typeof other>[]; apps: ReturnTy
   connections: true,
   dependencies: true,
   publisher: true,
+  uploads: true,
   opensHere: true,
   several: true,
   appsHome: true,
@@ -159,7 +160,28 @@ const codeOf = (key: string) => {
   };
   return { files: [...Object.entries(texts).map(([path, text]) => ({ path, size: text.length, text })), { path: "assets/Geist.woff2", size: 58_340 }] };
 };
+/** Files on their way here, and how much of each is. They stay in this page: only their names are kept. */
+const going = new Map<string, { share: number; stopped?: true }>();
+async function take({ upload, file, host, folder }: { upload: string; file: File; host: string; folder: string }) {
+  const now: { share: number; stopped?: true } = { share: 0 };
+  going.set(upload, now);
+  if (!file.size) throw new CloudError("empty", `${file.name} is empty.`);
+  for (; now.share < 1; now.share += 0.1) {
+    await new Promise((r) => setTimeout(r, Math.min(400, 40 + file.size / 50_000)));
+    if (now.stopped) throw new CloudError("cancelled", "Stopped.");
+  }
+  const markdown = /\.(md|markdown)$/i.test(file.name);
+  const [, base, ext = ""] = /^(.+?)(\.[^.]+)?$/.exec(markdown ? file.name.replace(/\.[^.]+$/, "") : file.name)!;
+  let title = base + ext;
+  for (let n = 2; index.files.some((f) => f.host === host && (f.folder ?? "") === folder && f.title === title); n++) title = `${base} (${n})${ext}`;
+  const key = `upload-${++made}`;
+  index.files.push({ key, title, app: { ...app(markdown ? "Markdown" : "Preview"), ext: markdown ? "md" : "preview" }, ...cloud, role: "owner", at: Date.now(), size: file.size, ...(folder ? { folder } : {}) } as IndexedFile);
+  return { key };
+}
 alto.files.openInApp = async (key) => {
+  if (typeof key === "object") return (await take(key)) as unknown as void;
+  if (key.startsWith("uploading:")) return { share: going.get(key.slice("uploading:".length))?.share ?? 0 } as unknown as void;
+  if (key.startsWith("stop-upload:")) return void (going.get(key.slice("stop-upload:".length))!.stopped = true);
   if (key.startsWith("sandbox:")) return (key === "sandbox:app:board" ? { preview: false } : key !== "sandbox:app:docs" ? { preview: true } : index.account ? { preview: true, cloud: true } : { preview: false, signIn: true }) as unknown as void;
   if (key.startsWith("code:")) {
     await new Promise((r) => setTimeout(r, 300));

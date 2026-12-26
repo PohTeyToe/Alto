@@ -18,8 +18,8 @@ export const HostIcon = ({ host, size = 16 }: { host: string; size?: number }) =
  * A file: the icon of its kind (alto-ui/file-icon), in the color of the words beside it. From 32px on it is on a tile,
  * as an app's icon is one, so a row of things lines up: the page's own ground inside a fine edge, as Home has a file.
  */
-export function FileGlyph({ app, size }: { app: { bundleId: string; extension?: string }; size: number }) {
-  const icon = fileIcon({ did: app.bundleId, ext: app.extension });
+export function FileGlyph({ app, name, size }: { app: { bundleId: string; extension?: string }; /** The file's, which says what a plain one is. */ name?: string; size: number }) {
+  const icon = fileIcon({ did: app.bundleId, ext: app.extension }, name);
   if (size < 32) return <HugeiconsIcon className="flex-none" icon={icon} size={size} aria-hidden />;
   return (
     <span className="flex-none grid place-items-center rounded-[22%] bg-popover text-ink-secondary [box-shadow:inset_0_0_0_1px_var(--tile-edge)]" style={{ width: size, height: size }} aria-hidden>

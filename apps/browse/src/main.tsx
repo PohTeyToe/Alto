@@ -20,7 +20,7 @@ import { canMove, dropMoves, isDraft, ownsFile, pathTo } from "alto-ui/files";
 import { keep, kept } from "alto-ui/kept";
 import { choosesAll } from "alto-ui/marquee";
 import { folderPicture, type FolderLook } from "alto-ui/folder";
-import { accountIn, addsLocations, appEntries, appsOf, awaited, choicesIn, countOf, draftsOf, dropWord, dropWordOf, entriesIn, entryOf, facetsOf, going, holderOf, isAway, othersComing, favoritesIn, filters, findEntries, folderId, gathers, hasSandbox, hasStore, hostLabel, inOrder, isTimed, items, isComing, joining, keepingWhile, keepsLooks, liveUrl, moveTargets, nearest, NO_FILTER, opensInTrash, opensPages, passes, peopleComing, placeName, readTools, samePlace, saysTools, settled, sharedTargets, says, canSay, askFor, onSaid, saidOf, silentApps, sortsOf, toolCount, trashUnread, unlisted, unlistedOf, wayTo, withFavorite, type Entry, type FileEntry, type Filter, type Made, type Order, type Place, type SortBy, type Told } from "./files";
+import { accountIn, addsLocations, appEntries, appsOf, awaited, choicesIn, countOf, draftsOf, dropWord, dropWordOf, entriesIn, entryOf, facetsOf, going, holderOf, isAway, othersComing, favoritesIn, filters, findEntries, folderId, gathers, hasSandbox, hasStore, hostLabel, inOrder, isTimed, items, isComing, joining, keepingWhile, keepsLooks, liveUrl, moveTargets, nearest, NO_FILTER, opensInTrash, opensPages, passes, peopleComing, placeName, readTools, samePlace, saysTools, settled, sharedTargets, says, canSay, askFor, onSaid, saidOf, silentApps, sortsOf, toolCount, trashUnread, unlisted, unlistedOf, wayTo, withFavorite, type Entry, type FileEntry, type Filter, type Made, type Order, type Place, type SortBy, type Told, stopUpload, takesUploads, upload as uploadTo, uploadShare } from "./files";
 import altoMark from "../../../workers/dashboard/public/icons/icon.svg";
 import { PRODUCT_NAME, STORE_NAME } from "../../../workers/dashboard/src/name";
 import { LookFields, LookPicture } from "./look";
@@ -32,6 +32,10 @@ import { BrowseContext, canFilter, COLUMNS, DRAG, dragged, FilterItems, Glyph, N
 const SORTS = (["name", "kind", "from", "author", "category", "size", "date"] as const).flatMap((by) => [by, `-${by}`] as const);
 type Kept = (typeof SORTS)[number];
 const orderFrom = (kept: Kept): Order => ({ by: kept.replace("-", "") as SortBy, back: kept.startsWith("-") });
+/** A drag that began on this page. */
+let dragsOwn = false;
+const fromOutside = (data: DataTransfer | null) => !dragsOwn && !!data?.types.includes("Files");
+
 /** Browse runs no file of its own, so there is no connection to lose: the toasts only say what went wrong. */
 const ONLINE = { degraded: false as const, reconnect() {} };
 
@@ -774,6 +778,43 @@ function App() {
     await load();
   }
 
+  /** What goes up now, one after another: a line says how far, with a way to stop them all. */
+  async function upload(files: File[], host: string, folder: string) {
+    const toast = ++said;
+    const id = crypto.randomUUID();
+    let stopped = false;
+    let i = 0;
+    let share = 0;
+    const tell = () => {
+      const text = `Uploading ${files.length > 1 ? `${i + 1} of ${files.length}: ` : ""}${files[i]!.name}${share ? `, ${Math.floor(share * 100)}%` : ""}`;
+      const stop = () => ((stopped = true), void stopUpload(`${id}-${i}`).catch(() => {}));
+      setToasts((all) => [...all.filter((t) => t.id !== toast), { id: toast, text, busy: true, action: { label: "Cancel", run: stop } }]);
+    };
+    const asking = setInterval(() => {
+      const at = i;
+      void uploadShare(`${id}-${at}`).then((now) => void (at === i && now > share && now < 1 && ((share = now), tell())), () => {});
+    }, 700);
+    const keys: string[] = [];
+    for (; i < files.length && !stopped; i++) {
+      share = 0;
+      tell();
+      try {
+        const key = await uploadTo(`${id}-${i}`, files[i]!, host, folder);
+        keys.push(key);
+        made.current.ids.push(`file:${key}`);
+        void list();
+      } catch (e) {
+        if (!cancelled(e)) say(why(e), true);
+      }
+    }
+    clearInterval(asking);
+    setToasts((all) => all.filter((t) => t.id !== toast));
+    if (!keys.length) return;
+    await load();
+    setMarked(keys.map((key) => `file:${key}`));
+    say(keys.length > 1 ? `Uploaded ${keys.length} files` : "Uploaded");
+  }
+
   const restore = (t: TrashedFile) => (made.current.ids.push(`file:${t.key}`), alto.files.restore(t.key));
 
   /** A tab's file as it is listed now, or as it was when the tab was opened. */
@@ -989,6 +1030,45 @@ function App() {
     const moving = what.filter((d) => index && (dropMoves(index, d, host, into) || index.files.some((f) => f.key === d.key && isDraft(f))));
     if (moving.length) return run(() => each(moving, (d) => (d.kind === "file" ? alto.files.move(d.key, into) : alto.files.folders.move(host, d.key, into))), moving.length > 1 ? "Couldn't move them all." : moving[0]!.kind === "file" ? "Couldn't move it." : "Couldn't move the folder.");
   };
+
+  const uploads = !!index && !!takes && takesUploads(index);
+  // Files let go anywhere else on the page go where New puts things. Never the browser's own way with them, which opens one in place of Library.
+  const picker = useRef<HTMLInputElement>(null);
+  const onFiles = useRef<(files: File[] | undefined) => void>(undefined);
+  onFiles.current = (files) => {
+    if (files) setOver("");
+    if (!uploads || place.at === "trash") return;
+    if (files) void upload(files, takes!.id, folderOn(takes!));
+    else if (over !== "pane") setOver("pane");
+  };
+  useEffect(() => {
+    // An image or a link dragged from the page itself is no file of theirs.
+    const from = () => (dragsOwn = true);
+    const ended = () => (dragsOwn = false);
+    const hover = (e: globalThis.DragEvent) => {
+      if (!fromOutside(e.dataTransfer)) return;
+      e.preventDefault();
+      onFiles.current!(undefined);
+    };
+    const drop = (e: globalThis.DragEvent) => {
+      if (!fromOutside(e.dataTransfer)) return;
+      e.preventDefault();
+      onFiles.current!([...e.dataTransfer!.files]);
+    };
+    const left = (e: globalThis.DragEvent) => void (!e.relatedTarget && setOver(""));
+    addEventListener("dragstart", from, true);
+    addEventListener("dragend", ended, true);
+    addEventListener("dragover", hover);
+    addEventListener("drop", drop);
+    addEventListener("dragleave", left);
+    return () => {
+      removeEventListener("dragstart", from, true);
+      removeEventListener("dragend", ended, true);
+      removeEventListener("dragover", hover);
+      removeEventListener("drop", drop);
+      removeEventListener("dragleave", left);
+    };
+  }, []);
 
   const b: Browse = {
     index,
@@ -1300,6 +1380,7 @@ function App() {
         made.current.since = Math.min(made.current.since, Date.now());
         void run(() => alto.files.newFile(takes.id, folderOn(takes)), "Couldn't make the file.");
       }),
+    pickFiles: uploads ? () => picker.current?.click() : undefined,
     askFeed: (app, value, done) =>
       asks({
         kind: "name",
@@ -1350,7 +1431,9 @@ function App() {
     },
     dropOn: (id, at, into) => ({
       onDragOver: (e: DragEvent) => {
-        if (!e.dataTransfer.types.includes(DRAG)) return;
+        const theirs = uploads && at !== "device" && fromOutside(e.dataTransfer);
+        if (!theirs && !e.dataTransfer.types.includes(DRAG)) return;
+        if (theirs) e.dataTransfer.dropEffect = "copy";
         e.preventDefault();
         e.stopPropagation();
         if (over !== id) setOver(id);
@@ -1358,6 +1441,11 @@ function App() {
       onDragLeave: (e: DragEvent) => void (e.currentTarget.contains(e.relatedTarget as Node | null) || setOver((now) => (now === id ? "" : now))),
       onDrop: (e: DragEvent) => {
         setOver("");
+        if (uploads && at !== "device" && fromOutside(e.dataTransfer)) {
+          e.preventDefault();
+          e.stopPropagation();
+          return void upload([...e.dataTransfer.files], at, into);
+        }
         const what = dragged(e);
         if (!what) return;
         e.preventDefault();
@@ -1420,6 +1508,17 @@ function App() {
         {b.view === "table" ? <TableFoot /> : <PathBar />}
       </Panels>
       <Toasts connection={ONLINE} toasts={toasts} onClose={(id) => setToasts((all) => all.filter((t) => t.id !== id))} />
+      <input
+        ref={picker}
+        type="file"
+        multiple
+        hidden
+        onChange={(e) => {
+          const files = [...(e.target.files ?? [])];
+          e.target.value = "";
+          if (files.length && takes) void upload(files, takes.id, folderOn(takes));
+        }}
+      />
       <Asking ask={ask} onClose={() => setAsk(undefined)} />
     </BrowseContext>
   );

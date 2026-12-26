@@ -651,7 +651,7 @@ function Recents({ Section = SidebarSection }: { Section?: (props: { label: stri
     r.kind === "file" ? (
       <SidebarItem
         key={r.file.key}
-        media={<FileGlyph app={r.file.app} size={16} />}
+        media={<FileGlyph app={r.file.app} name={r.file.title} size={16} />}
         selected={!!tab && r.file.liveFile?.id === tab}
         onClick={() => openFile(r.file)}
         end={
@@ -742,7 +742,7 @@ function Recents({ Section = SidebarSection }: { Section?: (props: { label: stri
             return (
             <SidebarItem
               key={file.key}
-              media={<FileGlyph app={file.app} size={16} />}
+              media={<FileGlyph app={file.app} name={file.title} size={16} />}
               selected={!!tab && file.liveFile?.id === tab}
               onClick={() => openFile(file)}
               end={

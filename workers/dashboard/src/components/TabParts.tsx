@@ -18,7 +18,7 @@ export function TabIcon({ info, name, id, size }: { info: ReturnType<typeof useT
   // A new tab's is a plus, as Base's TabStrip has it, and a page of the shell's its own icon.
   if (id === NEW_TAB_ID) return <Icon name="add-01" size={size} />;
   if (isPageTabId(id)) return <Icon name={PAGE_ICONS[id]!} size={size} />;
-  return info?.file ? <FileGlyph app={info.file} size={size} /> : <AppIcon name={name} icon={info?.icon} appKey={info?.appKey ?? id} />;
+  return info?.file ? <FileGlyph app={info.file} name={name} size={size} /> : <AppIcon name={name} icon={info?.icon} appKey={info?.appKey ?? id} />;
 }
 
 /** Where a tab's link goes: an app's tab, or for one of the shell's pages the page, where the person last was in it. */

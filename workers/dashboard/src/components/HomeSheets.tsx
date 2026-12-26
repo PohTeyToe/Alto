@@ -90,11 +90,11 @@ export interface AppsItem {
 function Tile({ a, small }: { small?: boolean; a: Pick<AppsItem, "name" | "icon" | "appKey" | "folder" | "file"> }) {
   // A folder on Home (lib/apps.ts HomePin): the picture Browse has of one.
   if (a.folder) return <AppIcon name={a.name} icon={folderPicture(a.folder)} appKey={a.appKey} />;
-  if (a.file && small) return <HugeiconsIcon className="flex-none size-(--icon) text-ink-secondary" icon={fileIcon(a.file)} aria-hidden />;
+  if (a.file && small) return <HugeiconsIcon className="flex-none size-(--icon) text-ink-secondary" icon={fileIcon(a.file, a.name)} aria-hidden />;
   return a.file ? (
     // A file on Home: the icon of its kind (alto-ui/file-icon) on a tile, as the sidebar and Search draw one (Glyph.tsx), so it isn't taken for the app beside it. In the small list (28px) it is alone.
     <span className={`${iconTile} file-tile bg-popover text-ink-secondary [box-shadow:inset_0_0_0_1px_var(--tile-edge)] [&>svg]:w-1/2 [&>svg]:h-1/2 [[data-size='small']_.home-column_&]:bg-transparent! [[data-size='small']_.home-column_&]:[box-shadow:none]! [[data-size='small']_.home-column_&]:[&>svg]:size-full!`} aria-hidden>
-      <HugeiconsIcon icon={fileIcon(a.file)} />
+      <HugeiconsIcon icon={fileIcon(a.file, a.name)} />
     </span>
   ) : (
     <AppIcon name={a.name} icon={a.icon} appKey={a.appKey} />
