@@ -79,8 +79,13 @@ export const MAX_ANSWER = 8 * 1024 * 1024;
 export const CONNECT_TTL_MS = 10 * 60_000;
 /** A token this close to its end is refreshed before a call. */
 const REFRESH_EARLY_MS = 5 * 60_000;
-/** How long Alto waits for a custom connection's whole answer. */
-export const CUSTOM_ANSWER_MS = 120_000;
+/** How long Alto waits for the whole answer to one call through a connection. */
+export const ANSWER_MS = 120_000;
+/**
+ * How long each request of a sign-in or its renewal may take, its answer's body too. A renewal's answer that is lost may
+ * have used up the refresh token (many servers take one once), so a slow server gets a while.
+ */
+export const SIGN_IN_MS = 30_000;
 /** The most custom connections one person keeps, and the most one file uses. */
 export const MAX_CUSTOM = 200;
 export const MAX_CUSTOM_PER_FILE = 50;

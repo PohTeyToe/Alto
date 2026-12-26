@@ -8,7 +8,7 @@
 // go out and come back, and GitHub's OAuth calls (sign-in, refresh, revoke). `github` at the end is its row of the
 // provider table.
 import { parseGithub, type GithubScope } from "../dashboard/src/lib/swbn/manifest";
-import { CONNECT_TTL_MS, MAX_REQUEST_BODY, PROVIDER_REFUSALS, Refusal, needsRefresh, noAnswer, withCredential, type OAuthApp, type Provider, type ProviderEnv, type ProviderSession, type RefusalCode, type SessionStore, type Tokens } from "./connections";
+import { ANSWER_MS, CONNECT_TTL_MS, MAX_REQUEST_BODY, PROVIDER_REFUSALS, Refusal, SIGN_IN_MS, needsRefresh, noAnswer, withCredential, type OAuthApp, type Provider, type ProviderEnv, type ProviderSession, type RefusalCode, type SessionStore, type Tokens } from "./connections";
 import { randomId } from "./b64";
 
 const GITHUB_API = "https://api.github.com";
@@ -230,25 +230,32 @@ function tokensOf(body: unknown): Tokens {
   };
 }
 
-async function tokenCall(app: OAuthApp, form: Record<string, string>): Promise<Tokens> {
-  let res: Response;
+/** `unanswered`: what to say when GitHub's whole answer didn't come. */
+async function tokenCall(app: OAuthApp, form: Record<string, string>, unanswered?: string): Promise<Tokens> {
+  let text: string;
   try {
-    res = await fetch(`${GITHUB_WEB}/login/oauth/access_token`, {
+    const res = await fetch(`${GITHUB_WEB}/login/oauth/access_token`, {
       method: "POST",
       headers: { accept: "application/json", "content-type": "application/x-www-form-urlencoded", "user-agent": "Alto" },
       body: new URLSearchParams({ client_id: app.clientId, client_secret: app.clientSecret, ...form }),
+      signal: AbortSignal.timeout(SIGN_IN_MS),
     });
+    text = await res.text();
   } catch {
-    throw refusal("unavailable");
+    throw refusal("unavailable", unanswered);
   }
-  return tokensOf(await res.json().catch(() => null));
+  let body: unknown = null;
+  try {
+    body = JSON.parse(text);
+  } catch {}
+  return tokensOf(body);
 }
 
 /** Trades the code GitHub sent the browser back with for the user's tokens. */
 const exchangeCode = (app: OAuthApp, code: string, redirectUri: string) => tokenCall(app, { code, redirect_uri: redirectUri });
 
 /** New tokens for ones near their end (GitHub rotates the refresh token too). */
-const refreshTokens = (app: OAuthApp, refresh: string) => tokenCall(app, { grant_type: "refresh_token", refresh_token: refresh });
+const refreshTokens = (app: OAuthApp, refresh: string) => tokenCall(app, { grant_type: "refresh_token", refresh_token: refresh }, "Alto's GitHub sign-in couldn't be refreshed just now. Try again.");
 
 /**
  * Ends the user's authorization of Alto's App at GitHub: every token it gave Alto stops working, the refresh token too.
@@ -275,10 +282,10 @@ async function revokeGrant(app: OAuthApp, access: string, signal: AbortSignal): 
 /** Who the token signs in as: their login, id and avatar (never an email). */
 async function whoIs(_app: OAuthApp, access: string): Promise<{ login: string; id: number; avatar?: string }> {
   const headers = withCredential(new URL(`${GITHUB_API}/user`), HOSTS, outgoingHeaders({}), access);
-  const res = await fetch(`${GITHUB_API}/user`, { headers }).catch(() => undefined);
+  const res = await fetch(`${GITHUB_API}/user`, { headers, signal: AbortSignal.timeout(SIGN_IN_MS) }).catch(() => undefined);
   if (!res?.ok) throw refusal(res?.status === 401 ? "reconnect" : "unavailable");
-  const u = (await res.json()) as { login?: unknown; id?: unknown; avatar_url?: unknown };
-  if (typeof u.login !== "string" || typeof u.id !== "number") throw refusal("unavailable");
+  const u = (await res.json().catch(() => null)) as { login?: unknown; id?: unknown; avatar_url?: unknown } | null;
+  if (typeof u?.login !== "string" || typeof u.id !== "number") throw refusal("unavailable");
   return { login: u.login, id: u.id, ...(typeof u.avatar_url === "string" && u.avatar_url.startsWith("https://") ? { avatar: u.avatar_url } : {}) };
 }
 
@@ -342,7 +349,7 @@ function githubSession(store: SessionStore, env: ProviderEnv): ProviderSession |
       let res: Response;
       try {
         // The request's own path, at GitHub's API.
-        res = await fetch(`${GITHUB_API}${req.url.pathname}${req.url.search}`, { method: req.method, headers, body: req.body, redirect: "manual" });
+        res = await fetch(`${GITHUB_API}${req.url.pathname}${req.url.search}`, { method: req.method, headers, body: req.body, redirect: "manual", signal: AbortSignal.timeout(ANSWER_MS) });
       } catch {
         throw noAnswer(req.method);
       }
