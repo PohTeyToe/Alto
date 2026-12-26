@@ -2546,7 +2546,7 @@ function Details({ entry, picked }: { entry: Entry | undefined; picked: boolean 
       <>
         <Facts label="Actions">
           {main}
-          {(!away || entry.app.elsewhere) && !entry.app.tucked && home(entry.app)}
+          {(!away || entry.app.otherDevice) && !entry.app.tucked && home(entry.app)}
           <DidDocument did={did} />
         </Facts>
         <Facts label="Details">

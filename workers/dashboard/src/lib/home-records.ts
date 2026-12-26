@@ -180,6 +180,8 @@ const append = (r: Records, icons: string[]): Records => (icons.length ? arrange
 export function changes(r: Records, local: LocalHome): { records: Records; arranged: boolean } {
   const { apps, icon } = here(local);
   const hidden = new Set((local.hidden ?? []).flatMap((k) => icon(k) ?? []));
+  /** Hidden, and still the person's (apps.ts setAwayHidden). */
+  const off = new Set((local.away ?? []).flatMap((a) => (a.off ? (icon(a.key) ?? []) : [])));
   const out: Records = {};
   let arranged = false;
   const say = (k: string, v: unknown) => void (JSON.stringify(r[k]) === JSON.stringify(v) || (out[k] = v));
@@ -199,7 +201,7 @@ export function changes(r: Records, local: LocalHome): { records: Records; arran
   for (const i of new Set([...SLOT_ICONS.values(), ...STARTER_ICONS.values(), "store", "chat", ...Object.keys(r).filter((k) => k.startsWith("s|") && !k.startsWith("s|pin:") && !k.startsWith(`s|${HERE}`)).map(iconOf)])) {
     if (apps.has(i)) continue;
     const now = shown(r, i);
-    if (hidden.has(i) && now !== "off" && now !== "gone") say(`s|${i}`, "gone");
+    if (hidden.has(i) && now !== "off" && now !== "gone") say(`s|${i}`, off.has(i) ? "off" : "gone");
     if (!hidden.has(i) && (now === "off" || now === "gone")) say(`s|${i}`, "on");
   }
   // Files and folders: one that isn't among the pins was taken off.

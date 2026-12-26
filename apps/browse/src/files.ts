@@ -43,7 +43,7 @@ export interface ListedApp {
   soon?: true;
   onHome?: true;
   /** It isn't here, and is on the person's Home from another device of theirs. */
-  elsewhere?: true;
+  otherDevice?: true;
   /** Home has no icon for it, and none can be put there. */
   tucked?: true;
   /** It can be removed from here. Not from an older shell. */
@@ -66,7 +66,7 @@ export const othersComing = (index: FileIndex) => (index as { otherAppsComing?: 
 /** Whether any of these says where it is from, or may yet: the same lists say it of the apps here. */
 export const saysFrom = (index: FileIndex, entries: Entry[]) => !entries.length || othersComing(index) || entries.some(fromOf);
 /** Whether an app's icon can be put on Home, or taken off. */
-export const homeable = (index: FileIndex, app: ListedApp) => movesAppsHome(index) && !app.tucked && (!app.away || !!app.elsewhere);
+export const homeable = (index: FileIndex, app: ListedApp) => movesAppsHome(index) && !app.tucked && (!app.away || !!app.otherDevice);
 /** An app being made here (the shell's `drafts`, in no SDK type yet). */
 export interface ListedDraft {
   /** What alto.files.openInApp() opens it by. */
@@ -644,7 +644,7 @@ export function facetsOf(index: FileIndex, place: Place, query: string): Facet[]
         return host === undefined ? [] : [{ value: host, label: hostLabel(index, host) }];
       },
     },
-    { by: "home", label: "Home", order: HOME, of: (e) => (e.kind === "trashed" || e.kind === "location" || e.kind === "draft" || (e.kind === "app" && e.app.away && !e.app.elsewhere) || !appsOf(index) ? [] : say(onHome(e.kind === "folder" ? e.folder : e.kind === "app" ? e.app : e.file) ? HOME[0] : HOME[1])) },
+    { by: "home", label: "Home", order: HOME, of: (e) => (e.kind === "trashed" || e.kind === "location" || e.kind === "draft" || (e.kind === "app" && e.app.away && !e.app.otherDevice) || !appsOf(index) ? [] : say(onHome(e.kind === "folder" ? e.folder : e.kind === "app" ? e.app : e.file) ? HOME[0] : HOME[1])) },
     { by: "start", label: "Start page", order: START, of: (e) => (e.kind === "app" && startsOn(e.app) !== undefined ? say(START[startsOn(e.app) ? 0 : 1]) : []) },
     { by: "tools", label: "Tools", order: TOOLS, of: (e) => (e.kind === "app" && typeof toolCount(e.app) === "number" ? say(TOOLS[toolCount(e.app) ? 0 : 1]) : []) },
     // The folders listed are the person's own.

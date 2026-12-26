@@ -2,7 +2,7 @@
 // the server lets read each list (catalog.ts), kept while the shell runs, and added or opened from there.
 import { copyOf } from "../../app-moves";
 import { CATEGORIES, OTHER_CATEGORY } from "../../explore/categories";
-import { getHomeLayout, setHomeHidden, type AppSummary, type InstalledApp, type SavedHome } from "./apps";
+import { getHomeLayout, setAwayHidden, type AppSummary, type InstalledApp, type SavedHome } from "./apps";
 import { awayEntry, loadCatalog, loadUnpublished, newestBuild, openStoreApp, storeApp, type CatalogApp } from "./catalog";
 import { accountNow, CloudError } from "./cloud";
 import { addedByPerson } from "./first-open";
@@ -38,7 +38,7 @@ export interface OtherApp {
   /** It has no build yet, so there is nothing to open or add. */
   soon?: true;
   /** It is the person's, on their Home from another device of theirs. Only then is it on Home, or can be put there (`onHome`). */
-  elsewhere?: true;
+  otherDevice?: true;
   onHome?: true;
 }
 /** What the key of one begins with, before its DID, and what adds some without opening them, before their keys as JSON. */
@@ -99,7 +99,7 @@ export function listedAs(read: Listed[] | undefined, app: Pick<AppSummary, "bund
 /** The one of `home`'s that only the person's other devices have (home-sync.ts) that is the app `did`. */
 const awayOf = (home: SavedHome, did: string) => home.away?.find(({ app }) => copyOf([{ bundleId: app.did }], did));
 /** Whether it is on Home: its icon there is one the person takes off and puts back as any other's. */
-const elsewhere = (home: SavedHome, away: { key: string }) => ({ elsewhere: true as const, ...(home.hidden?.includes(away.key) ? {} : { onHome: true as const }) });
+const elsewhere = (home: SavedHome, away: { key: string }) => ({ otherDevice: true as const, ...(home.hidden?.includes(away.key) ? {} : { onHome: true as const }) });
 
 /** The ones that aren't among the person's `apps`: the lists', once they are read, and the ones on their Home from their other devices, at once. */
 export function othersOf(read: Listed[] | undefined, apps: readonly AppSummary[], home: SavedHome): OtherApp[] {
@@ -167,8 +167,7 @@ export async function addOthers(list: string): Promise<void> {
 /** Puts the icon of one from another device on Home, or takes it off. */
 export async function otherOnHome(key: string, on: boolean): Promise<void> {
   const away = awayOf(await getHomeLayout(), key.slice(OTHER.length));
-  if (!away) throw new CloudError("no-app", "That app isn't on your other devices any more.");
-  await setHomeHidden([away.key], !on);
+  if (!away || !(await setAwayHidden(away.key, !on))) throw new CloudError("no-app", "That app isn't on your other devices any more.");
 }
 /** Its newest build, to read from where it is served. */
 export async function otherBuild(key: string): Promise<Pick<InstalledApp, "bundleId" | "bundle" | "bundleUrl" | "bundleHash">> {
