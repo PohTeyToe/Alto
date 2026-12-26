@@ -41,8 +41,6 @@ import {
   PencilEdit02Icon,
   PaintBoardIcon,
   PinIcon,
-  PlayIcon,
-  ReloadIcon,
   QuoteDownIcon,
   Redo02Icon,
   Settings01Icon,
@@ -52,7 +50,6 @@ import {
   SourceCodeIcon,
   SourceCodeSquareIcon,
   SparklesIcon,
-  StopIcon,
   TableIcon,
   Tag01Icon,
   TextBoldIcon,
@@ -74,21 +71,21 @@ import { copyText } from "alto-ui/clipboard";
 import { Avatar, ChoiceField, Confirm, Dialog, Fold, Icon, IconButton, Item, keep, keys, LikeButton, Line, Menu, Panel, Pop, SidebarItem, SidebarSection, Skeleton, SkeletonReveal, Sub, Switch, Tip, Toasts, useBack, useNarrow, Waiting, type AnyIcon, type Toast } from "alto-ui/kit";
 import { BACKGROUNDS, Bg } from "alto-ui/kit/bg";
 import { isDark, setDark, useDark } from "alto-ui/kit/theme";
-import { radioKeys } from "alto-ui/keys";
 import { useCanWrite } from "alto-ui/live";
 import { useMarquee } from "alto-ui/marquee";
 import { Fragment, lazy, Suspense, useCallback, useEffect, useId, useLayoutEffect, useReducer, useRef, useState, type CSSProperties, type FormEvent, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
 import { createRoot } from "react-dom/client";
 import { StatewireClient, useStatewire, type Statewire } from "statewire";
-import { apply, CODES, diff, MAX, readEdit, SOLIDS, tableText, type Block, type Edit, type Kind } from "../backend/src/doc";
+import { apply, CODES, diff, MAX, readEdit, sandboxText, SOLIDS, tableText, type Block, type Edit, type Kind } from "../backend/src/doc";
 import type { About, Commands, State } from "../backend/src/host";
 import { GLYPHS } from "../backend/src/glyphs";
 import { assistantOf } from "./assistant";
 import { Chat } from "./chat";
-import { fromText, rowsOf, toDocument, toPlain, toText } from "./clip";
+import { filesOf, fromText, rowsOf, toDocument, toPlain, toText } from "./clip";
 import { Editor } from "./editor";
 import { Glyph, GLYPH, glyphOf } from "./glyphs";
 import { IconPicker } from "./icon-picker";
+import { Sandbox } from "./sandbox";
 import { DocTable } from "./table";
 import { BIT, COLORS, fromMarkdown, linkOf, pageOf, plain, type Color, type Mark } from "./inline";
 import { templateBlocks, TEMPLATES, type Template } from "./templates";
@@ -121,7 +118,7 @@ const KINDS: { kind: Kind; label: string; icon: AnyIcon; about: string; group: G
   { kind: "table", label: "Table", icon: TableIcon, about: "Rows and columns", group: "Basic", find: "data grid cells" },
   { kind: "divider", label: "Divider", icon: SolidLine01Icon, about: "A line between sections", group: "Basic", find: "line rule hr" },
   { kind: "math", label: "Math", icon: FunctionIcon, about: "An equation, in LaTeX", group: "Advanced", find: "equation formula katex" },
-  { kind: "sandbox", label: "Sandbox", icon: SourceCodeSquareIcon, about: "A small web page that runs", group: "Advanced", find: "html preview live run demo embed" },
+  { kind: "sandbox", label: "Sandbox", icon: SourceCodeSquareIcon, about: "A small web app, in files, that runs", group: "Advanced", find: "html preview live run demo embed code files tree app" },
 ];
 /** What the "/" menu offers before the blocks: things the page does. */
 const DOES: { kind: "assistant" | "page" | "link" | "templates"; label: string; icon: AnyIcon; about: string; group: Group; find: string }[] = [
@@ -183,20 +180,12 @@ const Turns = ({ checked, onTurn }: { checked?: Kind; onTurn: (kind: Kind) => vo
       )
     );
   });
-/** What a sandbox picked from the "/" menu starts with: enough to see what its three parts do. */
-const STARTER = `<h1>Hello</h1>
-<p>Change this, and the preview follows.</p>
-<button>Pressed 0 times</button>
-
-<style>
-  body { font: 15px/1.5 system-ui; padding: 8px 16px; }
-</style>
-
-<script>
-  let presses = 0;
-  const button = document.querySelector("button");
-  button.onclick = () => (button.textContent = \`Pressed \${++presses} times\`);
-</script>`;
+/** What a sandbox picked from the "/" menu starts with: a page, its styles and its script, each a file, enough to see what the three do. */
+const STARTER = sandboxText([
+  { path: "index.html", text: `<link rel="stylesheet" href="styles.css">\n\n<h1>Hello</h1>\n<p>Change a file, and the preview follows.</p>\n<button>Pressed 0 times</button>\n\n<script src="main.js"></script>` },
+  { path: "styles.css", text: `body {\n  font: 15px/1.5 system-ui;\n  padding: 8px 16px;\n}` },
+  { path: "main.js", text: `let presses = 0;\nconst button = document.querySelector("button");\nbutton.onclick = () => (button.textContent = \`Pressed \${++presses} times\`);` },
+]);
 
 const MARKS: { mark: Mark; label: string; icon: AnyIcon; shortcut: string }[] = [
   { mark: "bold", label: "Bold", icon: TextBoldIcon, shortcut: "mod+b" },
@@ -551,11 +540,12 @@ const PageIcon = ({ icon, size }: { icon: string; size: number }) => (icon.start
 const iconSaid = (icon: string) => (icon.startsWith(GLYPH) ? (GLYPHS.find((g) => g.name === glyphOf(icon))?.label ?? "None") : icon);
 
 /** A day and the time of it, as the person's own language writes them: when a page was made. */
-const WHEN = new Intl.DateTimeFormat(undefined, { dateStyle: "long", timeStyle: "short" });
+const WHEN = new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "short" });
 
 /**
- * A page's tags as chips, and for who can change them a field that adds one: Enter or a comma adds what is typed (a
- * comma however it comes, a paste of several too), and Backspace in the empty field takes the last one off.
+ * A page's tags, each a pill after Base's Badge, and for who can change them a field after them that adds one: Enter
+ * or a comma adds what is typed (a comma however it comes, a paste of several too), and Backspace in the empty field
+ * takes the last one off. A tag's own cross, which takes it off, shows under the pointer (styles.css).
  */
 function Tags({ tags, canEdit, onChange }: { tags: string[]; canEdit: boolean; onChange: (tags: string[]) => void }) {
   const [text, setText] = useState("");
@@ -566,40 +556,42 @@ function Tags({ tags, canEdit, onChange }: { tags: string[]; canEdit: boolean; o
     setText("");
   };
   return (
-    <span className="tags">
+    <div className="tags" role="group" aria-label="Tags">
       {tags.map((tag) => (
         <span key={tag} className="tag">
-          {tag}
+          <span>{tag}</span>
           {canEdit && (
             <button type="button" aria-label={`Remove ${tag}`} onClick={() => onChange(tags.filter((t) => t !== tag))}>
-              <Icon name={Cancel01Icon} size={11} />
+              <Icon name={Cancel01Icon} size={10} />
             </button>
           )}
         </span>
       ))}
       {canEdit && tags.length < MAX.tags && (
-        <input
-          aria-label="Add a tag"
-          placeholder={tags.length ? "Add" : "Add a tag"}
-          value={text}
-          maxLength={MAX.tag}
-          onChange={(e) => {
-            // What comes after the last comma is still being typed: it stays in the field.
-            const at = e.target.value.lastIndexOf(",");
-            if (at < 0) return setText(e.target.value);
-            add(e.target.value.slice(0, at));
-            setText(e.target.value.slice(at + 1).trimStart());
-          }}
-          onBlur={() => add()}
-          onKeyDown={(e) => {
-            if (e.nativeEvent.isComposing) return;
-            if (e.key === "Enter") (e.preventDefault(), add());
-            else if (e.key === "Backspace" && !text && tags.length) onChange(tags.slice(0, -1));
-          }}
-        />
+        <label className="tag-add">
+          <Icon name={Add01Icon} size={12} />
+          <input
+            aria-label="Add a tag"
+            placeholder="Add tag"
+            value={text}
+            maxLength={MAX.tag}
+            onChange={(e) => {
+              // What comes after the last comma is still being typed: it stays in the field.
+              const at = e.target.value.lastIndexOf(",");
+              if (at < 0) return setText(e.target.value);
+              add(e.target.value.slice(0, at));
+              setText(e.target.value.slice(at + 1).trimStart());
+            }}
+            onBlur={() => add()}
+            onKeyDown={(e) => {
+              if (e.nativeEvent.isComposing) return;
+              if (e.key === "Enter") (e.preventDefault(), add());
+              else if (e.key === "Backspace" && !text && tags.length) onChange(tags.slice(0, -1));
+            }}
+          />
+        </label>
       )}
-      {!canEdit && !tags.length && <span className="detail-none">None</span>}
-    </span>
+    </div>
   );
 }
 
@@ -733,6 +725,13 @@ function TemplateLook({ template }: { template: Template }) {
                       ))}
                     </span>
                   ))}
+                </span>
+              );
+            // A sandbox, small: its page's code, as a block of code.
+            if (b.kind === "sandbox")
+              return (
+                <span key={i} className="blk" data-kind="code">
+                  {filesOf(b.text).find((f) => f.path === "index.html")?.text || "\u200b"}
                 </span>
               );
             return (
@@ -1021,73 +1020,6 @@ function About({ onCommands, say }: { onCommands: () => void; say: (text: string
   );
 }
 
-/**
- * A sandbox's head and its preview, which lie over the top of its block. The head has the two tabs, Preview and Code:
- * one shows at a time, and the block is as high as the one that shows (styles.css, by the block's data-view). The
- * preview is the block's HTML drawn in a frame. That HTML is code this app doesn't trust (anyone who edits the page
- * writes it, and so do agents), so it is written into the sandboxed frame inside /frame.html, which says why there are
- * two. A frame has an origin of its own but not a thread: a script that never ends holds this page up too. So it is
- * shown with no script, following the code as it is typed, until the person presses Run; then that code runs, and goes
- * on running as it was until they press Run again or Stop. `caret`: the caret is in the block's code, which shows it.
- * `place`: tells the block which tab shows now.
- */
-function Sandbox({ id, code, caret, place }: { id: string; code: string; caret: boolean; place: () => void }) {
-  const dark = useDark();
-  const outer = useRef<HTMLIFrameElement>(null);
-  const [loaded, setLoaded] = useState(false);
-  const [view, setView] = useState<"preview" | "code">("preview");
-  // The caret come into the code shows the code: the keyboard never writes where nothing is seen.
-  useEffect(() => {
-    if (caret) setView("code");
-  }, [caret]);
-  useLayoutEffect(place, [view]);
-  /** The code that is running since Run was pressed; undefined while it is only shown. `runs` counts the presses, so the same code starts again. */
-  const [ran, setRan] = useState<string>();
-  const [runs, setRuns] = useState(0);
-  // Shown, it follows the code a moment after the last key: a frame drawn again at every key flickers.
-  const [shown, setShown] = useState(code);
-  useEffect(() => {
-    const later = setTimeout(() => setShown(code), 300);
-    return () => clearTimeout(later);
-  }, [code]);
-  const html = ran ?? shown;
-  const running = ran !== undefined;
-  useEffect(() => {
-    const page = loaded ? outer.current?.contentDocument : undefined;
-    const inner = page?.querySelector("iframe");
-    if (!page || !inner) return;
-    // Both frames in the page's own light or dark, so the card shows through where the HTML sets no ground.
-    const scheme = dark ? "dark" : "light";
-    page.documentElement.style.colorScheme = scheme;
-    // Never with allow-same-origin: with scripts it would be no sandbox.
-    inner.setAttribute("sandbox", running ? "allow-scripts allow-forms" : "");
-    inner.srcdoc = `<!doctype html><meta charset="utf-8"><meta name="color-scheme" content="${scheme}">${html}`;
-  }, [loaded, html, running, runs, dark]);
-  // What runs is there to be looked at.
-  const run = () => (setRan(code), setRuns(runs + 1), setView("preview"));
-  const scripted = /<script[\s>]/i.test(code);
-  const views = ["preview", "code"] as const;
-  return (
-    <div className="sandbox" data-for={id} data-kind="sandbox" data-view={view}>
-      <div className="sandbox-head">
-        {/* The kit's Segments, with words where it has icons. */}
-        <div className="seg" role="radiogroup" aria-label="Sandbox" onKeyDown={(e) => radioKeys(e, (i) => setView(views[i]!))}>
-          {views.map((v) => (
-            <button key={v} type="button" role="radio" tabIndex={v === view ? 0 : -1} aria-checked={v === view} onClick={() => setView(v)}>
-              {v === "preview" ? "Preview" : "Code"}
-            </button>
-          ))}
-        </div>
-        <span className="sandbox-note">{running ? (ran === code ? "Running" : "Edited since it ran") : scripted ? "Scripts are off" : ""}</span>
-        <IconButton icon={running ? ReloadIcon : PlayIcon} label={running ? "Run again" : "Run"} onClick={run} />
-        {running && <IconButton icon={StopIcon} label="Stop" onClick={() => setRan(undefined)} />}
-      </div>
-      {/* It stays, hidden, under the code: what runs goes on running. */}
-      <iframe ref={outer} className="sandbox-frame" title="Sandbox preview" src="/frame.html" onLoad={() => setLoaded(true)} />
-    </div>
-  );
-}
-
 /** What draws an equation is KaTeX, a good part of the page's code and its own letters: it comes with the first equation. */
 const Equation = lazy(() => import("./math"));
 
@@ -1122,16 +1054,16 @@ function MathBlock({ id, tex, editing, onEdit, place }: { id: string; tex: strin
 }
 
 /**
- * What is drawn over blocks: the heads and previews of the page's sandboxes, its tables, its equations and its callouts' icons. Each lies over its block,
- * so it lasts while the editor draws its rows again: a frame goes on running, a cell keeps the keyboard. A sandbox lies
- * over the top of its block, in the room the block's padding keeps for it (styles.css), with its code, the editor's
- * own text, under it; a table lies over the whole of its block, which is only as high as the table is. They are placed
- * from where their blocks are, and tell their blocks which tab shows and how high they are, again whenever the page's
+ * What is drawn over blocks: the page's sandboxes, its tables, its equations and its callouts' icons. Each lies over its block,
+ * so it lasts while the editor draws its rows again: a frame goes on running, a cell keeps the keyboard. A sandbox
+ * and a table each lie over the whole of their block, which is only as high as they are. They are placed
+ * from where their blocks are, and tell their blocks how high they are, again whenever the page's
  * rows change or a size does. `at`: the one block the caret, or what is selected, is in. `made`: the table this person just made, which takes
  * the keyboard.
  */
 function Drawn({ editor, root, blocks, at, canEdit, made, say }: { editor: Editor | undefined; root: { current: HTMLDivElement | null }; blocks: Block[]; at?: string; canEdit: boolean; made?: string; say: (text: string, problem?: boolean) => void }) {
   const layer = useRef<HTMLDivElement>(null);
+  const dark = useDark();
   const place = () => {
     const base = layer.current?.getBoundingClientRect();
     if (!base) return;
@@ -1142,11 +1074,11 @@ function Drawn({ editor, root, blocks, at, canEdit, made, say }: { editor: Edito
       if (el.dataset.view && row.dataset.view !== el.dataset.view) row.dataset.view = el.dataset.view;
       el.style.width = `${row.offsetWidth}px`;
     }
-    // A table is as high as its rows make it, at the width its block has: the block takes that height. An equation
+    // A table is as high as its rows make it, at the width its block has: the block takes that height, as a sandbox's takes its card's. An equation
     // tells its block how high it is, and the block keeps that room over its LaTeX (styles.css).
     for (const { el, row } of over) {
       const high = `${el.offsetHeight}px`;
-      if (row && el.dataset.kind === "table" && row.style.height !== high) row.style.height = high;
+      if (row && (el.dataset.kind === "table" || el.dataset.kind === "sandbox") && row.style.height !== high) row.style.height = high;
       if (row && el.dataset.kind === "math" && row.style.getPropertyValue("--drawn") !== high) row.style.setProperty("--drawn", high);
     }
     for (const { el, row } of over) {
@@ -1171,7 +1103,7 @@ function Drawn({ editor, root, blocks, at, canEdit, made, say }: { editor: Edito
     <div ref={layer} className="drawn">
       {blocks.map((b) =>
         b.kind === "sandbox" ? (
-          <Sandbox key={b.id} id={b.id} code={b.text} caret={b.id === at} place={place} />
+          <Sandbox key={b.id} id={b.id} text={b.text} canEdit={canEdit} dark={dark} place={place} onWrite={(text) => editor?.write(b.id, text)} onProblem={(text) => say(text, true)} />
         ) : b.kind === "math" ? (
           <MathBlock key={b.id} id={b.id} tex={b.text} editing={canEdit && b.id === at} onEdit={canEdit ? () => editor?.into(b.id) : undefined} place={place} />
         ) : b.kind === "callout" ? (
@@ -1512,7 +1444,7 @@ function Sheet({ file, state, canEdit, people, author, send, say, onDuplicate, o
     const el = over ? editor?.el(over.dataset.for!) : hit?.closest<HTMLElement>(".blk");
     if (!el?.dataset.id) return setGrip(undefined);
     const style = getComputedStyle(el);
-    // A sandbox's first line is under its preview, and a table has none: their grip is at the top of their card. An
+    // A sandbox and a table have no line of their own: their grip is at the top of their card. An
     // equation's is beside its middle, or the middle of its first lines where it is a tall one.
     const drawn = { sandbox: 6, table: 6, math: Math.min(over?.offsetHeight ?? 48, 96) / 2 - 14 }[el.dataset.kind as string];
     const top = el.getBoundingClientRect().top + (drawn ?? parseFloat(style.paddingTop) + (parseFloat(style.lineHeight) - 28) / 2);
@@ -1785,29 +1717,19 @@ function Sheet({ file, state, canEdit, people, author, send, say, onDuplicate, o
               else if (e.key === "Enter" || (e.key === "ArrowDown" && end)) editor?.focus();
             }}
           />
-          {/* The page's details, where it shows them: its tags, which are given here, when it was made and by whom. */}
+          {/* The page's details, where it shows them: who made it and when on one quiet line, and under it its tags, which are given here. */}
           <Fold open={state.details}>
             {state.details && (
               <div className="details">
-                <div className="detail">
-                  <span>Tags</span>
-                  <Tags tags={state.tags} canEdit={canEdit} onChange={(tags) => send({ tags })} />
-                </div>
-                {state.created > 0 && (
-                  <div className="detail">
-                    <span>Created</span>
-                    <span>{WHEN.format(state.created)}</span>
-                  </div>
+                {(author || state.created > 0) && (
+                  <p className="byline">
+                    {author && <Avatar name={author.name} image={author.image} icon={author.name || author.image ? undefined : UserIcon} size={18} />}
+                    {author && <span className="byline-who">{author.name ?? (author.me ? "You" : "Someone")}</span>}
+                    {author && state.created > 0 && <span aria-hidden>·</span>}
+                    {state.created > 0 && <time dateTime={new Date(state.created).toISOString()}>{WHEN.format(state.created)}</time>}
+                  </p>
                 )}
-                {author && (
-                  <div className="detail">
-                    <span>Author</span>
-                    <span className="detail-who">
-                      <Avatar name={author.name} image={author.image} icon={author.name || author.image ? undefined : UserIcon} size={18} />
-                      {author.name ?? (author.me ? "You" : "Someone")}
-                    </span>
-                  </div>
-                )}
+                <Tags tags={state.tags} canEdit={canEdit} onChange={(tags) => send({ tags })} />
                 {canEdit && <IconButton icon={Cancel01Icon} label="Hide details" className="details-hide" onClick={() => send({ details: false })} />}
               </div>
             )}
@@ -2464,10 +2386,19 @@ function Wait({ shape }: { shape?: Shape }) {
           <div className="wait-title">
             <Skeleton width={shape.title} height={26} radius={8} />
           </div>
-          {/* Its details, as high as they were. */}
+          {/* Its details, as high as they were: the line of who and when, and where there was a second row, tags. */}
           {!!shape.details && (
             <div className="details" style={{ height: shape.details }}>
-              <Skeleton width={220} height={12} />
+              <p className="byline">
+                <Skeleton width={18} height={18} radius={999} />
+                <Skeleton width={190} height={12} />
+              </p>
+              {shape.details >= 40 && (
+                <div className="tags">
+                  <Skeleton width={52} height={20} radius={999} />
+                  <Skeleton width={44} height={20} radius={999} />
+                </div>
+              )}
             </div>
           )}
           {/* The blocks' own elements and styles, with a bar for each line of words: each is as high as it will be. */}
@@ -2480,8 +2411,11 @@ function Wait({ shape }: { shape?: Shape }) {
                 <div key={i} className="blk" data-kind="table" style={{ height: row.high }}>
                   <Skeleton width="100%" height="100%" radius={10} />
                 </div>
+              ) : row.kind === "sandbox" ? (
+                // A sandbox waits as its card, empty.
+                <div key={i} className="blk" data-kind="sandbox" />
               ) : (
-                <div key={i} className="blk" data-kind={row.kind} data-indent={row.indent} data-view={row.kind === "sandbox" ? "preview" : undefined}>
+                <div key={i} className="blk" data-kind={row.kind} data-indent={row.indent}>
                   {Array.from({ length: row.lines }, (_, line) => (
                     <span key={line} className="wait-line">
                       {(line < row.lines - 1 || row.last > 0) && <Skeleton width={`${line < row.lines - 1 ? 100 : row.last}%`} height="0.7em" />}

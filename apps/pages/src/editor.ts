@@ -85,28 +85,35 @@ const FORMATS: [Mark, TextFormatType][] = [
   ["highlight", "highlight"],
 ];
 
+/** The kinds drawn whole over their rows, with text of their own making: a table's rows, a sandbox's files. */
+type Drawn = "table" | "sandbox";
 /**
- * A table's row in Lexical's tree: one node with no caret in it, as a rule is, that holds the table's text (its rows,
- * doc.ts's tableText). Its element is only the room the table takes: main.tsx draws the table over it, and says how
- * high it is.
+ * A table's or a sandbox's row in Lexical's tree: one node with no caret in it, as a rule is, that holds the block's
+ * text (a table's rows, doc.ts's tableText; a sandbox's files, its sandboxText). Its element is only the room the
+ * block takes: main.tsx draws the table or the sandbox over it, and says how high it is.
  */
 class TableNode extends DecoratorNode<null> {
+  __kind: Drawn;
   __text: string;
   static getType() {
-    return "pages-table";
+    return "pages-drawn";
   }
   static clone(node: TableNode) {
-    return new TableNode(node.__text, node.__key);
+    return new TableNode(node.__kind, node.__text, node.__key);
   }
-  static importJSON(json: SerializedLexicalNode & { text?: string }) {
-    return new TableNode(typeof json.text === "string" ? json.text : "");
+  static importJSON(json: SerializedLexicalNode & { kind?: string; text?: string }) {
+    return new TableNode(json.kind === "sandbox" ? "sandbox" : "table", typeof json.text === "string" ? json.text : "");
   }
-  constructor(text = "", key?: NodeKey) {
+  constructor(kind: Drawn = "table", text = "", key?: NodeKey) {
     super(key);
+    this.__kind = kind;
     this.__text = text;
   }
   exportJSON() {
-    return { ...super.exportJSON(), text: this.__text };
+    return { ...super.exportJSON(), kind: this.__kind, text: this.__text };
+  }
+  getKind(): Drawn {
+    return this.getLatest().__kind;
   }
   getText(): string {
     return this.getLatest().__text;
@@ -198,18 +205,17 @@ const linked = (href: string) => (pageOf(href) ? { rel: href } : undefined);
 const parsed = new WeakMap<object, Run[]>();
 function runsOf(b: Loose): Run[] {
   let runs = parsed.get(b);
-  if (!runs) parsed.set(b, (runs = b.kind === "divider" ? [] : CODES.includes(b.kind) || b.kind === "table" ? tidy([{ text: b.text, marks: 0 }]) : fromMarkdown(b.text)));
+  if (!runs) parsed.set(b, (runs = b.kind === "divider" ? [] : CODES.includes(b.kind) || SOLIDS.includes(b.kind) ? tidy([{ text: b.text, marks: 0 }]) : fromMarkdown(b.text)));
   return runs;
 }
 const len = (b: Block) => length(runsOf(b));
 /** Whether a block's text is words that take marks and links: not code, and not a rule or a table. */
 const worded = (b: Block) => !CODES.includes(b.kind) && !SOLIDS.includes(b.kind);
-/** The language Lexical's code node has when it is a sandbox or math: how the kinds of code are told apart in its tree. */
-const SANDBOX = "sandbox";
+/** The language Lexical's code node has when it is math: how the two kinds of code are told apart in its tree. */
 const MATH = "math";
 const loose = (kind: Kind, runs: Run[], more: { checked?: boolean; indent?: number } & Look = {}): Loose => ({
   kind,
-  text: kind === "divider" ? "" : CODES.includes(kind) || kind === "table" ? plain(runs) : toMarkdown(runs),
+  text: kind === "divider" ? "" : CODES.includes(kind) || SOLIDS.includes(kind) ? plain(runs) : toMarkdown(runs),
   ...(kind === "todo" && more.checked && { checked: true as const }),
   ...(LISTS.includes(kind) && more.indent ? { indent: Math.min(more.indent, MAX.indent) } : {}),
   ...(kind === "callout" && more.color && { color: more.color }),
@@ -305,8 +311,8 @@ function $rows(): { key: NodeKey; block: Loose }[] {
     const key = node.getKey();
     if ($isListNode(node)) list(node, 0);
     else if ($isHorizontalRuleNode(node)) rows.push({ key, block: loose("divider", []) });
-    else if ($isTableNode(node)) rows.push({ key, block: loose("table", [{ text: node.getText(), marks: 0 }]) });
-    else if ($isCodeNode(node)) rows.push({ key, block: loose(node.getLanguage() === SANDBOX ? "sandbox" : node.getLanguage() === MATH ? "math" : "code", [{ text: node.getTextContent(), marks: 0 }]) });
+    else if ($isTableNode(node)) rows.push({ key, block: loose(node.getKind(), [{ text: node.getText(), marks: 0 }]) });
+    else if ($isCodeNode(node)) rows.push({ key, block: loose(node.getLanguage() === MATH ? "math" : "code", [{ text: node.getTextContent(), marks: 0 }]) });
     else if ($isHeadingNode(node)) rows.push({ key, block: loose(node.getTag() === "h1" ? "h1" : node.getTag() === "h2" ? "h2" : "h3", $runs(node)) });
     else if ($isQuoteNode(node)) rows.push({ key, block: loose("quote", $runs(node)) });
     else if ($isCalloutNode(node)) rows.push({ key, block: loose("callout", $runs(node), node.getLook()) });
@@ -326,7 +332,7 @@ function $nodes<B extends Loose>(blocks: B[], made: (node: LexicalNode, block: B
   for (const b of blocks) {
     if (!LISTS.includes(b.kind)) {
       lists = [];
-      const node = b.kind === "divider" ? $createHorizontalRuleNode() : b.kind === "table" ? new TableNode(b.text) : (b.kind === "sandbox" ? $createCodeNode(SANDBOX) : b.kind === "math" ? $createCodeNode(MATH) : b.kind === "code" ? $createCodeNode() : b.kind === "callout" ? new CalloutNode(b) : b.kind === "quote" ? $createQuoteNode() : b.kind === "text" ? $createParagraphNode() : $createHeadingNode(b.kind as "h1" | "h2" | "h3")).append(...$inline(runsOf(b)));
+      const node = b.kind === "divider" ? $createHorizontalRuleNode() : b.kind === "table" || b.kind === "sandbox" ? new TableNode(b.kind, b.text) : (b.kind === "math" ? $createCodeNode(MATH) : b.kind === "code" ? $createCodeNode() : b.kind === "callout" ? new CalloutNode(b) : b.kind === "quote" ? $createQuoteNode() : b.kind === "text" ? $createParagraphNode() : $createHeadingNode(b.kind as "h1" | "h2" | "h3")).append(...$inline(runsOf(b)));
       out.push(node);
       made(node, b);
       continue;
@@ -932,8 +938,8 @@ export class Editor {
   }
 
   /**
-   * A table's text, set in its row as this person's change: what they type in the table drawn over it. The row stays
-   * the row it was, so what draws the table keeps its place and its focus.
+   * A table's or a sandbox's text, set in its row as this person's change: what they type in what is drawn over it.
+   * The row stays the row it was, so what draws it keeps its place and its focus.
    */
   write(id: string, text: string) {
     const key = this.#keys.get(id);
@@ -1045,7 +1051,7 @@ export class Editor {
     const id = this.#opts.id();
     const first: Run[] = text ? [{ text, marks: 0 }] : [];
     if (SOLIDS.includes(kind)) {
-      // A line to go on typing under it: the caret is there after a rule. A table takes the keyboard itself (main.tsx).
+      // A line to go on typing under it: the caret is there after a rule or a sandbox. A table takes the keyboard itself (main.tsx).
       const line = made(this.#opts.id(), "text", []);
       blocks.splice(i, 1, ...(length(rest) ? [withRuns(b, rest)] : []), made(id, kind, first), line);
       this.#rebuild(blocks, kind === "table" ? undefined : caret(line.id, 0));

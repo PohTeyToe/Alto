@@ -11,9 +11,10 @@
 //   [a page's name](page:<its file's id>)   a link to another page
 //
 // A backslash before one of \ * ~ ` [ ] < = writes it plainly, and a line break inside a block is "\n". A code block's
-// words are plain: nothing in them is a mark. So are a sandbox's, which are an HTML page: the page shows it over its
-// code, with its scripts running once a person presses Run. So are a math block's, which are LaTeX: the page shows the
-// equation they write. A callout's are inline Markdown, as a paragraph's: it is a note set apart on a ground of its own. A table's are its rows as JSON, each a list of its cells'
+// words are plain: nothing in them is a mark. So are a math block's, which are LaTeX: the page shows the equation they
+// write. A sandbox's are its files as JSON, a list of each one's path and its text, plain too:
+// [["index.html","<h1>Hi</h1>"],["src/main.js","…"]]. Its index.html is a page the app shows, with the files it
+// names beside it, and its scripts run once a person presses Run; HTML alone is that one page (sandboxFiles). A callout's are inline Markdown, as a paragraph's: it is a note set apart on a ground of its own. A table's are its rows as JSON, each a list of its cells'
 // words, the first row its headings: [["Name","Due"],["Ana","4 March"]]. Its cells are plain too.
 
 export const KINDS = ["text", "h1", "h2", "h3", "bullet", "number", "todo", "quote", "callout", "code", "math", "sandbox", "table", "divider"] as const;
@@ -24,9 +25,9 @@ export const COLORS = ["gray", "brown", "orange", "yellow", "green", "blue", "pu
 export type Color = (typeof COLORS)[number];
 
 /** The kinds whose text is code, kept as it is typed: no marks, no links. */
-export const CODES: readonly Kind[] = ["code", "math", "sandbox"];
+export const CODES: readonly Kind[] = ["code", "math"];
 /** The kinds that are one thing on the page, with no caret in them: picked, moved and deleted whole. */
-export const SOLIDS: readonly Kind[] = ["table", "divider"];
+export const SOLIDS: readonly Kind[] = ["table", "sandbox", "divider"];
 
 /** The most a table holds. Its JSON is a block's text, so MAX.text bounds it too. */
 export const TABLE = { rows: 200, columns: 20 };
@@ -55,7 +56,7 @@ export const LISTS: readonly Kind[] = ["bullet", "number", "todo"];
 export type Block = {
   id: string;
   kind: Kind;
-  /** Its words, as inline Markdown; a code block's and a sandbox's are plain; a table's are its rows (tableText). A divider's is "". */
+  /** Its words, as inline Markdown; a code block's are plain; a table's are its rows (tableText) and a sandbox's its files (sandboxText). A divider's is "". */
   text: string;
   /** A ticked to-do. */
   checked?: true;
@@ -134,6 +135,43 @@ const id = (value: unknown): string => {
   return value;
 };
 
+/** What a sandbox holds at most: its files, and the letters of one's path. */
+export const SANDBOX = { files: 24, path: 80 };
+/** One of a sandbox's files: where it is, folders and name with a stroke between them, and what it holds. */
+export type SandboxFile = { path: string; text: string };
+/** A file's path: names of letters, digits, . - and _ with a stroke between them, none of them only dots. */
+const PATH = /^(?!\.+(\/|$))(?!.*\/\.+(\/|$))[\w.-]+(\/[\w.-]+)*$/;
+/** Why a path can't be a sandbox file's, in words for whoever wrote it; undefined when it can. */
+export const pathProblem = (path: string): string | undefined =>
+  path.length > SANDBOX.path || !PATH.test(path) ? `A file's path is at most ${SANDBOX.path} letters, digits, . - or _, with / between its folders: src/main.js.` : undefined;
+
+/**
+ * A sandbox's files from its text, in the order of their paths. The text is the files as JSON, a list of [path, text]
+ * pairs. Any other text is one page, index.html: what a sandbox was before it had files, and what an agent may still
+ * send. Throws, in words for whoever wrote it, when the list isn't one a sandbox holds.
+ */
+export function sandboxFiles(text: string): SandboxFile[] {
+  let list: unknown;
+  try {
+    list = text.trimStart().startsWith("[") ? JSON.parse(text) : undefined;
+  } catch {
+    // Not a list: a page that happens to start with a bracket.
+  }
+  if (!Array.isArray(list)) return [{ path: "index.html", text }];
+  if (!list.length) return [{ path: "index.html", text: "" }];
+  if (list.length > SANDBOX.files || !list.every((f): f is [string, string] => Array.isArray(f) && f.length === 2 && typeof f[0] === "string" && typeof f[1] === "string"))
+    throw new Error(`A sandbox's files are a list of [path, text] pairs, at most ${SANDBOX.files} of them: [["index.html","<h1>Hi</h1>"],["main.js","…"]].`);
+  const files = list.map(([path, held]) => ({ path, text: held })).sort((a, b) => (a.path < b.path ? -1 : a.path > b.path ? 1 : 0));
+  for (const [i, f] of files.entries()) {
+    const problem = pathProblem(f.path);
+    if (problem) throw new Error(problem);
+    if (files[i + 1]?.path === f.path) throw new Error(`A sandbox has one file at each path: ${f.path} is there twice.`);
+  }
+  return files;
+}
+/** A sandbox's text from its files: how the page keeps it, so two that hold the same are the same text. */
+export const sandboxText = (files: SandboxFile[]): string => JSON.stringify([...files].sort((a, b) => (a.path < b.path ? -1 : a.path > b.path ? 1 : 0)).map((f) => [f.path, f.text]));
+
 /** A block as the page keeps it, from what a caller sent: only what its kind holds, so two that look alike are alike. */
 export function block(input: unknown): Block {
   const b = (typeof input === "object" && input ? input : {}) as { [K in keyof Block]?: unknown };
@@ -143,7 +181,10 @@ export function block(input: unknown): Block {
   const given = b.text ?? "";
   if (typeof given !== "string" || given.length > MAX.text) throw new Error(`A block holds at most ${MAX.text.toLocaleString("en-US")} characters.`);
   // A table is kept as tableText writes it, so two that hold the same are the same text. One with no text is one cell.
-  const text = kind === "table" ? tableText(given ? tableRows(given) : []) : given;
+  // A sandbox is kept as sandboxText writes it, the same way: HTML alone becomes its one page.
+  const text = kind === "table" ? tableText(given ? tableRows(given) : []) : kind === "sandbox" ? sandboxText(sandboxFiles(given)) : given;
+  // What is kept can be longer than what was sent: JSON's quotes and escapes.
+  if (text.length > MAX.text) throw new Error(`A block holds at most ${MAX.text.toLocaleString("en-US")} characters.`);
   const indent = LISTS.includes(kind) && Number.isInteger(b.indent) ? Math.min(Math.max(b.indent as number, 0), MAX.indent) : 0;
   const color = kind === "callout" ? COLORS.find((c) => c === b.color) : undefined;
   const ink = kind === "callout" ? COLORS.find((c) => c === b.ink) : undefined;
