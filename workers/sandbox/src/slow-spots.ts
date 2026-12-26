@@ -2,12 +2,12 @@
  * A page's slow spots, each group handed to `emit` (workers/dashboard/src/lib/perf-reports.ts PerfReport): long
  * animation frames (Chromium; else long tasks) of 50 ms or more, with the scripts that ran in them and what the
  * person was doing (tap, typing, scroll; `load` in the first 5 s, else `idle`), and the web vitals past good (LCP 2.5
- * s, INP 200 ms, CLS 0.1 in thousandths) once, as the page hides, each under the path it happened on. Gathered by
- * what they share and handed on every 15 s at most, 20 groups at a time and 120 an hour. Times, element shapes (tag
- * and data-slot or role, never text) and script URLs without queries only, and the device and page state as fixed
- * words (`device`: cores, memory, browser engine and form, power, and whether the frame came as the page was hidden
- * or shown). A frame that overlaps a time the page was away (hidden, frozen, in the back-forward cache, or held by a
- * native dialog) or runs past 30 s isn't one: its clock ran while nothing was drawn. The same goes for the
+ * s, INP 200 ms, CLS 0.1 in thousandths) once, as the page hides, each report under the path it began on (pathAt).
+ * Gathered by what they share and handed on every 15 s at most, 20 groups at a time and 120 an hour. Times, element
+ * shapes (tag and data-slot or role, never text) and script URLs without queries only, and the device and page state
+ * as fixed words (`device`: cores, memory, browser engine and form, power, and whether the frame came as the page was
+ * hidden or shown). A frame that overlaps a time the page was away (hidden, frozen, in the back-forward cache, or
+ * held by a native dialog) or runs past 30 s isn't one: its clock ran while nothing was drawn. The same goes for the
  * interactions INP is taken from. INP also says when its interaction began (`times`) and how its time split
  * (`phases`): waiting for the page to take the input, its handlers, and waiting for the next paint.
  * A long frame after a tap or a key also names the element pressed (`target`, as INP's), and every long frame says how
@@ -34,11 +34,39 @@ export function watchSlowSpots(emit: (report: Record<string, unknown>) => void, 
     const by = named && (["data-slot", "role", "data-testid"].find((a) => named.getAttribute(a)) ?? "");
     return named && by ? `${named.tagName.toLowerCase()}[${by}=${String(named.getAttribute(by)).replace(/[^\w.:-]+/g, "-").slice(0, 40)}]` : n.tagName.toLowerCase();
   };
-  let lastAct: { type: string; at: number; route: string; target?: string } | undefined;
+  // The browser tells of a paint, a press, a frame or a jump once it is over, and the path may have changed since: a press
+  // that opens a page, that page's scroll to its top, Back. So each asks here by its own start: the last few paths, each
+  // from when it was first there. The browser says so as it changes (the Navigation API); where it doesn't, it is seen at
+  // the next act or entry, before anything asks.
+  const paths = [{ path: location.pathname, from: -Infinity }];
+  const seePath = (from: number) => {
+    if (location.pathname !== paths.at(-1)!.path) paths.push({ path: location.pathname, from });
+    if (paths.length > 20) paths.shift();
+  };
+  (window as { navigation?: EventTarget }).navigation?.addEventListener("currententrychange", () => seePath(performance.now()));
+  /** The path the page was on at `start`: what began then belongs to it, and in the same millisecond, to the one before (a clock may tell no more). */
+  const pathAt = (start: number) => (seePath(performance.now()), (paths.findLast((p) => p.from < start) ?? paths[0]!).path);
+  // Where the browser doesn't say so: Back, and a link within the page.
+  for (const ev of ["popstate", "hashchange"]) window.addEventListener(ev, () => seePath(performance.now()), { capture: true });
+  // What the person did last, a run of scrolling as one, with when it began: a page that scrolls as it opens leaves the
+  // press that opened it, and a frame in the middle of a scroll isn't the press's before it.
+  type Act = { type: string; from: number; at: number; target?: string };
+  const acts: Act[] = [];
   for (const [ev, type] of [["pointerdown", "tap"], ["keydown", "typing"], ["scroll", "scroll"], ["wheel", "scroll"]] as const)
-    window.addEventListener(ev, (e) => void (lastAct = { type, at: e.timeStamp, route: location.pathname, ...(type !== "scroll" && { target: shape(e.target) }) }), { capture: true, passive: true });
-  const isAct = (start: number) => !!lastAct && start - lastAct.at < 1000 && start >= lastAct.at - 50;
-  const actOf = (start: number) => (isAct(start) ? lastAct!.type : start - started < 5000 ? "load" : "idle");
+    window.addEventListener(
+      ev,
+      (e) => {
+        // Before the page's own handlers: a path not seen till now was there before this act.
+        seePath(e.timeStamp - 1);
+        const run = type === "scroll" && acts.at(-1)?.type === type ? acts.pop() : undefined;
+        acts.push({ type, from: run && e.timeStamp - run.at < 1000 ? run.from : e.timeStamp, at: e.timeStamp, ...(type !== "scroll" && { target: shape(e.target) }) });
+        if (acts.length > 8) acts.shift();
+      },
+      { capture: true, passive: true },
+    );
+  /** What the person was doing at `start`: their last act of the second before it (its time may be a little after). */
+  const actAt = (start: number) => acts.findLast((a) => a.from <= start && start - a.at < 1000) ?? acts.find((a) => a.from > start && a.from <= start + 50);
+  const actOf = (start: number) => actAt(start)?.type ?? (start - started < 5000 ? "load" : "idle");
   type Phases = { inputMs: number; handlersMs: number; paintMs: number };
   type Split = { tasksMs: number; callbacksMs: number; layoutMs: number; scriptsMs: number };
   type Group = { source: string; route: string; interaction: string; target?: string; count: number; durations: number[]; scripts?: unknown[]; blockingMs?: number; phases?: Phases; split?: Split; frames?: number; react?: unknown; times?: string[]; device?: string; at: string };
@@ -121,7 +149,7 @@ export function watchSlowSpots(emit: (report: Record<string, unknown>) => void, 
     ]
       .filter(Boolean)
       .join(" ");
-  /** `route`: the path it happened on, which a vital told later no longer is on. */
+  /** `route`: the path it happened on (pathAt), never the page's now. */
   const addPerf = (source: string, route: string, ms: number, interaction: string, more: { target?: string; scripts?: { url: string; ms: number; invoker?: string }[]; blockingMs?: number; phases?: Phases; split?: Split; frames?: number; react?: unknown; times?: string[] } = {}, start?: number) => {
     if (!(ms >= 50)) return;
     const extra = { ...more, device: start === undefined ? deviceOf() : deviceOf(start, start + ms) };
@@ -161,7 +189,7 @@ export function watchSlowSpots(emit: (report: Record<string, unknown>) => void, 
         .sort((a, b) => b.ms - a.ms)
         .slice(0, 3);
       const from = e.firstUIEventTimestamp > 0 ? e.firstUIEventTimestamp : e.startTime;
-      const target = isAct(from) ? lastAct!.target : undefined;
+      const target = actAt(from)?.target;
       // Where the frame's time went: its tasks until rendering began (renderStart; none: the frame never rendered), the
       // rendering's callbacks until style and layout began (requestAnimationFrame, resize and intersection observers),
       // and the browser's style, layout and paint to the frame's end. A task's time is more than its scripts': input's
@@ -173,10 +201,10 @@ export function watchSlowSpots(emit: (report: Record<string, unknown>) => void, 
       const split = { tasksMs: Math.round(render - e.startTime), callbacksMs: Math.round(Math.max(0, layout - render)), layoutMs: Math.round(end - layout), scriptsMs: Math.round(ran.reduce((n, x) => n + (x.duration || 0), 0)) };
       const frames = document.getElementsByTagName("iframe").length;
       const react = work?.(e.startTime, end);
-      addPerf("loaf", location.pathname, e.duration, actOf(from), { ...(target && { target }), ...(scripts.length && { scripts }), ...(e.blockingDuration && { blockingMs: Math.round(e.blockingDuration) }), split, frames, ...(react !== undefined && { react }) }, e.startTime);
+      addPerf("loaf", pathAt(from), e.duration, actOf(from), { ...(target && { target }), ...(scripts.length && { scripts }), ...(e.blockingDuration && { blockingMs: Math.round(e.blockingDuration) }), split, frames, ...(react !== undefined && { react }) }, e.startTime);
     });
   } else
-    watch("longtask", {}, (e) => document.visibilityState === "visible" && !wasAway(e.startTime, e.startTime + e.duration) && e.duration <= MAX_FRAME_MS && addPerf("longtask", location.pathname, e.duration, actOf(e.startTime), {}, e.startTime));
+    watch("longtask", {}, (e) => document.visibilityState === "visible" && !wasAway(e.startTime, e.startTime + e.duration) && e.duration <= MAX_FRAME_MS && addPerf("longtask", pathAt(e.startTime), e.duration, actOf(e.startTime), {}, e.startTime));
   let lcp: { ms: number; target?: string; route: string } | undefined;
   let lcpDone = false;
   // A page loaded or left in the background paints its LCP whenever it's shown, minutes later: only count paints from
@@ -186,7 +214,8 @@ export function watchSlowSpots(emit: (report: Record<string, unknown>) => void, 
   // The browser goes on until a press in this page. One in a frame of it (an app's, in the shell) is the person's too, and
   // what it brings here (a tab's name) isn't the load's: only the activation, which a frame gives its parents, tells of it.
   const pressed = () => lcpDone || !!(navigator as { userActivation?: { hasBeenActive: boolean } }).userActivation?.hasBeenActive;
-  watch("largest-contentful-paint", {}, (e) => void (!pressed() && e.startTime < firstHidden && (lcp = { ms: e.startTime, target: shape(e.element), route: location.pathname })));
+  // Its start is when it was on the screen, which can be after the path changed: it belongs to where it was drawn.
+  watch("largest-contentful-paint", {}, (e) => void (!pressed() && e.startTime < firstHidden && (lcp = { ms: e.startTime, target: shape(e.element), route: pathAt(e.paintTime || e.startTime) })));
   // An interaction is several events (pointerdown, pointerup, click) with one id: its longest event names it and is its
   // time. The events that ran before the same paint (a pointerup's frame also runs the click) say how that time split.
   type Input = { ms: number; route: string; target?: string; start: number; handlersFrom: number; handlersTo: number; react?: unknown };
@@ -199,12 +228,10 @@ export function watchSlowSpots(emit: (report: Record<string, unknown>) => void, 
     const ran = [...(was?.ran ?? []), { end: e.startTime + e.duration, from: e.processingStart, to: e.processingEnd }].slice(-8);
     // React's work is read as the entry comes, a moment after its paint: INP is told as the page hides, long after.
     const longest = !was || e.duration > was.ms ? { ms: e.duration, target: `${e.name}${shape(e.target) ? ` ${shape(e.target)}` : ""}`, start: e.startTime, react: work?.(e.startTime, e.startTime + e.duration) } : was;
-    // A press that opens another page is told once that one is drawn: its path is the one it was pressed on.
-    const route = was?.route ?? (isAct(e.startTime) ? lastAct!.route : location.pathname);
     // An event's end is its paint, to 8 ms (the browser rounds durations so).
     const paint = ran.filter((r) => Math.abs(r.end - (longest.start + longest.ms)) <= 8);
     const same = paint.length ? paint : ran.slice(-1);
-    inputs.set(e.interactionId, { ms: longest.ms, route, target: longest.target, start: longest.start, react: longest.react, handlersFrom: Math.min(...same.map((r) => r.from)), handlersTo: Math.max(...same.map((r) => r.to)), ran });
+    inputs.set(e.interactionId, { ms: longest.ms, route: was?.route ?? pathAt(e.startTime), target: longest.target, start: longest.start, react: longest.react, handlersFrom: Math.min(...same.map((r) => r.from)), handlersTo: Math.max(...same.map((r) => r.to)), ran });
     if (inputs.size > 500) inputs.delete(inputs.keys().next().value!);
   });
   let cls = { value: 0, route: "" };
@@ -212,7 +239,7 @@ export function watchSlowSpots(emit: (report: Record<string, unknown>) => void, 
   watch("layout-shift", {}, (e) => {
     if (e.hadRecentInput) return;
     burst = burst.value && e.startTime - burst.last < 1000 && e.startTime - burst.start < 5000 ? { value: burst.value + e.value, start: burst.start, last: e.startTime } : { value: e.value, start: e.startTime, last: e.startTime };
-    if (burst.value > cls.value) cls = { value: burst.value, route: location.pathname };
+    if (burst.value > cls.value) cls = { value: burst.value, route: pathAt(e.startTime) };
   });
   let vitalsTold = false;
   const tellVitals = () => {
