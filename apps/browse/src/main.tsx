@@ -880,11 +880,12 @@ function App() {
     for (const app of unread) void readTools(app).catch(() => {}).then(() => setCounted((n) => n + 1));
   }, [unreadKeys]);
   // What else its columns say of an app is asked only for the ones on the page, and for a filter by it, of all.
-  const wanted = (["permissions", "connections", "dependencies", "updates"] as Told[]).flatMap((what) => {
-    if (!index || place.at !== "apps" || !says(what, index)) return [];
-    const by = what !== "dependencies" && !!filter[what]?.length;
-    const over = by ? all : view === "table" && !(what === "permissions" ? ["permissions", "limit"] : what === "updates" ? ["updates", "channel"] : [what]).every((id) => (columns.off as string[]).includes(id)) ? [...onPage] : [];
-    return over.flatMap((e) => (e.kind === "app" && canSay(what, e.app) ? [{ what, app: e.app }] : []));
+  const wanted = (["publisher", "permissions", "connections", "dependencies", "updates"] as Told[]).flatMap((what) => {
+    if (!index || !says(what, index)) return [];
+    const by = place.at === "apps" && what !== "dependencies" && what !== "publisher" && !!filter[what]?.length;
+    const over = by ? all : view === "table" && place.at === "apps" && !(what === "permissions" ? ["permissions", "limit"] : what === "updates" ? ["updates", "channel"] : what === "publisher" ? ["author"] : [what]).every((id) => (columns.off as string[]).includes(id)) ? [...onPage] : [];
+    // Info names who the selected one is by, whatever the table shows.
+    return [...new Set(what === "publisher" && picked ? [...over, picked] : over)].flatMap((e) => (e.kind === "app" && canSay(what, e.app) ? [{ what, app: e.app }] : []));
   });
   const asking = useRef(wanted);
   asking.current = wanted;

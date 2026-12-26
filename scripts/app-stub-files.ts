@@ -34,7 +34,7 @@ const listed = (name: string, description: string, days: number, version: string
 /** The store's and the repository's apps that aren't here (in no SDK type yet): the last has no build. */
 const other = (name: string, description: string, from: "catalog" | "repo", version?: string) => ({ key: `other:${app(name).did}`, ...app(name), by: "by alto-os.com", description, version, ...(version ? {} : { soon: true as const }), category: from === "catalog" ? "Create" : null, from });
 
-const index: FileIndex & { otherApps: ReturnType<typeof other>[]; apps: ReturnType<typeof listed>[]; store: true; newApp: true; newLocation: true; pages: true; offHome: true; tools: true; updates: true; permissions: true; connections: true; dependencies: true; opensHere: true; several: true; appsHome: true; drafts: { key: string; name: string; edited: number; added?: true }[]; favorites: string[]; account: { name: string; host: string } | null } = {
+const index: FileIndex & { otherApps: ReturnType<typeof other>[]; apps: ReturnType<typeof listed>[]; store: true; newApp: true; newLocation: true; pages: true; offHome: true; tools: true; updates: true; permissions: true; connections: true; dependencies: true; publisher: true; opensHere: true; several: true; appsHome: true; drafts: { key: string; name: string; edited: number; added?: true }[]; favorites: string[]; account: { name: string; host: string } | null } = {
   store: true,
   pages: true,
   newApp: true,
@@ -45,6 +45,7 @@ const index: FileIndex & { otherApps: ReturnType<typeof other>[]; apps: ReturnTy
   permissions: true,
   connections: true,
   dependencies: true,
+  publisher: true,
   opensHere: true,
   several: true,
   appsHome: true,
@@ -163,6 +164,12 @@ alto.files.openInApp = async (key) => {
   if (key.startsWith("code:")) {
     await new Promise((r) => setTimeout(r, 300));
     return codeOf(key.slice("code:".length)) as unknown as void;
+  }
+  // Mail's doesn't check out.
+  if (key.startsWith("publisher:")) {
+    await new Promise((r) => setTimeout(r, 300));
+    if (key.endsWith("mail")) throw new Error("Its signature doesn't match.");
+    return { verified: true } as unknown as void;
   }
   if (key.startsWith("dependencies:")) {
     await new Promise((r) => setTimeout(r, 300));

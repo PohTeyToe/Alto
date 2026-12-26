@@ -5,7 +5,8 @@ import type { AppSummary, InstalledApp } from "./apps";
 import { loadCatalog, loadUnpublished, newestBuild, openStoreApp, storeApp, type CatalogApp } from "./catalog";
 import { accountNow, CloudError } from "./cloud";
 import { addedByPerson } from "./first-open";
-import { hostedListing } from "./hosted";
+import { hostedListing, readBuild } from "./hosted";
+import { publisherLabel } from "./publisher";
 import { parseDid } from "./swbn/identity";
 
 /** The store's categories, in Explore's words (workers/dashboard/explore/strings.ts). */
@@ -96,7 +97,8 @@ export const othersOf = (read: Listed[], apps: readonly AppSummary[]): OtherApp[
       key: OTHER + app.id,
       did: app.id,
       name: app.name,
-      by: `by ${app.publisher}`,
+      // As it is named once it is added. Its ✓ takes a read of its build (checkOther).
+      by: publisherLabel({ bundleId: app.id }).text,
       ...(icon ? { icon } : {}),
       ...(app.description ? { description: app.description } : {}),
       ...(app.latest ? { version: app.latest.entry.version } : {}),
@@ -132,6 +134,26 @@ export async function otherBuild(key: string): Promise<Pick<InstalledApp, "bundl
   const app = await otherApp(key);
   const build = app.latest ?? (await newestBuild(app));
   return { bundleId: app.id, bundle: new ArrayBuffer(0), bundleUrl: build?.entry.src ?? app.bundle, bundleHash: build?.entry.hash };
+}
+
+/** What Library opens to have the publisher of one checked, before its key. `publisher` in alto.files.all() says this shell has it. */
+export const PUBLISHER = "publisher:";
+const checks = new Map<string, { at: number; checked: Promise<{ verified?: true }> }>();
+/**
+ * Whether its newest build is signed by its publisher, checked as it would be to add it (readBuild): every signature, a
+ * signer among the keys its DID lists now, and the build its feed names. Throws when it isn't, or can't be read. Nothing is added.
+ */
+export async function checkOther(key: string): Promise<{ verified?: true }> {
+  const { bundleId, bundleUrl, bundleHash } = await otherBuild(key);
+  const of = `${bundleId} ${bundleHash ?? bundleUrl}`;
+  const had = checks.get(of);
+  if (had && Date.now() - had.at < FRESH_MS) return had.checked;
+  const checked = readBuild({ src: bundleUrl!, hash: bundleHash }, bundleId).then((read) =>
+    read && publisherLabel({ bundleId, verifiedId: read.did }).check ? { verified: true as const } : {},
+  );
+  checks.set(of, { at: Date.now(), checked });
+  checked.catch(() => checks.delete(of));
+  return checked;
 }
 
 const readings = new Map<string, ReturnType<typeof hostedListing>>();

@@ -160,6 +160,7 @@ interface Said {
   connections: AppConnection[];
   dependencies: { name: string; version: string }[] | "unlisted";
   updates: AppUpdates;
+  publisher: { verified?: true };
 }
 export type Told = keyof Said;
 const said = new Map<string, unknown>();
@@ -185,13 +186,13 @@ async function keepSaid<W extends Told>(what: W, app: ListedApp, answer: Promise
 }
 /** Whether the shell says it of any app. */
 export const says = (what: Told, index: FileIndex) => (index as { [what in Told]?: true })[what] === true;
-/** Whether it can be said of this one: an app with no build says nothing, and one that isn't here gets no updates. */
-export const canSay = (what: Told, app: ListedApp) => !app.soon && !(what === "updates" && app.away);
+/** Whether it can be said of this one: an app with no build says nothing, and one that isn't here gets no updates. Whether its publisher is checked is asked only of that one: one here says so itself. */
+export const canSay = (what: Told, app: ListedApp) => !app.soon && (what === "updates" ? !app.away : what !== "publisher" || !!app.away);
 const askings = new Map<string, Promise<unknown>>();
 /** Asks it for a table, once at a time. */
 export function askFor(what: Told, app: ListedApp): Promise<unknown> {
   const key = saidKey(what, app);
-  const asking = askings.get(key) ?? (what === "permissions" ? permissionsOf(app, "brief") : what === "connections" ? connectionsOf(app) : what === "dependencies" ? dependenciesOf(app) : updatesOf(app, "read")).catch(() => {}).finally(() => askings.delete(key));
+  const asking = askings.get(key) ?? (what === "permissions" ? permissionsOf(app, "brief") : what === "connections" ? connectionsOf(app) : what === "dependencies" ? dependenciesOf(app) : what === "publisher" ? publisherOf(app) : updatesOf(app, "read")).catch(() => {}).finally(() => askings.delete(key));
   askings.set(key, asking);
   return asking;
 }
@@ -244,6 +245,11 @@ export const connectionsOf = (app: ListedApp) => keepSaid("connections", app, (a
 /** The packages an app's build lists, as the shell answers it, in no SDK type yet. "unlisted": its build has no list. */
 export const dependenciesOf = (app: ListedApp) =>
   keepSaid("dependencies", app, (alto.files.openInApp(`dependencies:${app.key}`) as unknown as Promise<{ dependencies?: { name: string; version: string }[] }>).then((a) => a.dependencies ?? "unlisted"));
+
+/** Has Alto check that the publisher of an app that isn't here signed it. */
+const publisherOf = (app: ListedApp) => keepSaid("publisher", app, alto.files.openInApp(`publisher:${app.key}`) as unknown as Promise<{ verified?: true }>);
+/** Whether Alto checked that its publisher signed it, and that the publisher's name is theirs. */
+export const isVerified = (app: ListedApp) => !!(app.verified || saidOf("publisher", app)?.verified);
 
 /** Whether an app has a sandbox (the shell's `sandbox`, in no SDK type yet): a copy to try, and its code. */
 export const hasSandbox = (app: ListedApp) => (app as { sandbox?: true }).sandbox === true;

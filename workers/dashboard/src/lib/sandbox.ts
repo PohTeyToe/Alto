@@ -28,7 +28,7 @@ import { findOwnFile, listOwn, loadOwnFiles, ownFolderId, recentOwn } from "./ap
 import { saveTab } from "./drafts";
 import { accountNeeded, createFile, isCloudDraft, pickFiles, saveFile, sandboxed, sandboxFile } from "./picker";
 import { addLocation, allFiles, APP_OFF_HOME, APP_ON_HOME, appOnHome, BROWSE_ASKS_AGAIN, BROWSE_PARTS, closeOpenWebOf, DOWNLOAD, downloadListed, DRAFT, DROP, dropListed, FAVORITE, favorite, filesChange, FORK, forkListed, IN_TRASH, LEAVE, leave, liveFileToOpen, NEW_APP, NEW_LOCATION, OFF_HOME, offHome, REMOVE, removeListed, TOOLS, toolsOf, CONNECTIONS, connectionsOf, DEPENDENCIES, dependenciesOf, PERMISSIONS, permissionsOf, UNFAVORITE, UPDATES, updatesOf, CODE, codeOf, listedApp, SANDBOX, sandboxOf } from "./files-app";
-import { ADD, addOthers, openOther, OTHER } from "./other-apps";
+import { ADD, addOthers, checkOther, openOther, OTHER, PUBLISHER } from "./other-apps";
 import { isBrowseApp, mayListFiles } from "./public-apps";
 import { askOwner } from "./owner-prompts";
 import { askGone } from "./delete-question";
@@ -533,6 +533,7 @@ async function cloudRequest(
       if (typeof msg.key === "string" && msg.key.startsWith(TOOLS)) return { ...(await toolsOf(msg.key.slice(TOOLS.length))) };
       if (typeof msg.key === "string" && msg.key.startsWith(UPDATES)) return { ...(await updatesOf(msg.key.slice(UPDATES.length))) };
       if (typeof msg.key === "string" && msg.key.startsWith(CONNECTIONS)) return { ...(await connectionsOf(msg.key.slice(CONNECTIONS.length))) };
+      if (typeof msg.key === "string" && msg.key.startsWith(PUBLISHER)) return { ...(await checkOther(msg.key.slice(PUBLISHER.length))) };
       if (typeof msg.key === "string" && msg.key.startsWith(DEPENDENCIES)) return { ...(await dependenciesOf(msg.key.slice(DEPENDENCIES.length))) };
       if (typeof msg.key === "string" && msg.key.startsWith(SANDBOX)) return { ...(await sandboxOf(msg.key.slice(SANDBOX.length))) };
       if (typeof msg.key === "string" && msg.key.startsWith(CODE)) return { ...(await codeOf(msg.key.slice(CODE.length))) };
