@@ -16,7 +16,7 @@ import { SandboxError, createSandbox, type Sandbox } from "@assistant-ui/pinboar
 import { Hono } from "hono";
 import { codePath, keptBuild } from "./bundles.ts";
 import { altodCommand } from "./commands.ts";
-import { boxOutbound, type Lookup } from "./egress.ts";
+import { HOP, boxOutbound, type Lookup } from "./egress.ts";
 import { BOX_PLATFORM, Blobs, FILE_STORAGE_BYTES, NoMethodError, Schedules, boxModules, boxPlatform, boxedLiveWorker, fileBlobObjects, releaseLess, releaseOf, type BoxedLiveWorker, type Deployed, type ScheduleRuntime } from "./kit.ts";
 import {
   MIN_PAGE_BYTES,
@@ -706,7 +706,7 @@ function openFile(o: FilesOptions) {
       const request = new Request(`${o.origin}${path}${url.search}`, { method, headers, body, redirect: "manual" });
       try {
         const res = await withWorker((worker) => worker.fetch(request));
-        return appAnswer(res);
+        return appAnswer(res, method);
       } catch (e) {
         return answer(e, "fetch-error", 500);
       } finally {
@@ -740,12 +740,16 @@ function attachOf(record: Deployed, row: FileRow, owner: string, origins: string
   };
 }
 
-/** The app's answer without x-alto-* headers or Pinboard's refusal header: those are the platform's word, never an app's. */
-function appAnswer(res: Response): Response {
+/**
+ * The app's answer without x-alto-* headers or Pinboard's refusal header: those are the platform's word, never an app's.
+ * Nor does the app say where its answer ends on the connection: past a Content-Length too short, its text would pass for
+ * the next answer there. As in the cloud, only HEAD's, which no body follows, keeps that header.
+ */
+function appAnswer(res: Response, method: string): Response {
   const headers = new Headers(res.headers);
   let changed = false;
   for (const k of Array.from(headers.keys())) {
-    if (isPlatformHeader(k) || k === REFUSAL_HEADER) {
+    if (isPlatformHeader(k) || k === REFUSAL_HEADER || HOP.has(k) || (k === "content-length" && method !== "HEAD")) {
       headers.delete(k);
       changed = true;
     }

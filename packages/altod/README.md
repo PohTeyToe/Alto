@@ -119,6 +119,8 @@ Anything else is refused at `start`, before altod serves.
   through the shell. An open stream can outlast a call's time limit, and its box makes it on a tenth of a core. A stream ends,
   in an error, at its first chunk after the sign-in it was opened with ends: `altod revoke` or `passwd`, or for an
   app's own call, its token's 10 minutes.
+  altod doesn't wait for a body's end to know its length, so a page gets no `Content-Length`, which the cloud sends for
+  a body the app has whole. An answer to `HEAD` keeps the app's, as in the cloud.
 - **Gives the app `env.alto`**: who's calling (you, as the owner, or as a viewer when the file is shown inside
   another app), people, blobs, a sealing key, and the origins its pages call from (`env.alto.origins`, which Statewire's origin check reads): the shells signed in, and the app's own
   page, on each origin one of its app tokens was handed to. altod keeps blobs and the key in a folder of its own beside
@@ -554,7 +556,9 @@ around the file from changing it, not the file's own app.
 
 The token stays with the host: a file's `fetch()` and `onMcp()` never see `authorization` or `dpop`. Nor do they see the
 headers common proxies add about who is calling, such as your IP address (`X-Forwarded-For`) or the login, name and
-photo `tailscale serve` sends. An app's answer can't set `x-alto-*` headers. What an app writes (its log, its errors, its
+photo `tailscale serve` sends. An app's answer can't set `x-alto-*` headers. Nor can it say where it ends on the
+connection (`Content-Length`, `Transfer-Encoding`, `Connection`), or its text could pass for another file's answer.
+What an app writes (its log, its errors, its
 pages' error reports), a shell's address and what a device calls itself reach your terminal with control characters
 shown as escapes, so they can't write your clipboard or forge a log line. altod logs at most 256 KB in 5 minutes (76 MB
 a day) of what each file's app prints and its boxes' errors, as much of why each file's schedules failed, and as much of

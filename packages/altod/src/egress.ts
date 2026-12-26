@@ -40,7 +40,7 @@ const ANSWER_MS = 30_000;
  */
 const CONNECT_MS = 2_000;
 /** Headers a hop owns: never passed on. */
-const HOP = new Set([
+export const HOP = new Set([
   "connection",
   "keep-alive",
   "proxy-authenticate",
