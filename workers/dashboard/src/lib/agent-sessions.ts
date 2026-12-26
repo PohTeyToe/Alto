@@ -132,7 +132,17 @@ type Listing = { files?: { lw: string; kind?: string }[] };
  */
 export type Where = string | undefined;
 
-async function call<T>(where: Where, path: string, init: { method?: string; body?: unknown; as?: string } = {}): Promise<T> {
+/** How long a server may take over a read, or over closing a file: longer than it gives an app to list its files (BESIDE_MS). */
+const ANSWER_MS = 15_000;
+/** `soon`: given up after ANSWER_MS, as every read is: nothing after it waits on a server that never answers. It may have been done all the same. */
+function call<T>(where: Where, path: string, init: { method?: string; body?: unknown; as?: string; soon?: true } = {}): Promise<T> {
+  const asked = ask<T>(where, path, init);
+  if (init.method !== undefined && !init.soon) return asked;
+  let timer: ReturnType<typeof setTimeout>;
+  const late = new Promise<never>((_, no) => (timer = setTimeout(() => no(new SessionError("try-again", `${where ?? "The Alto cloud"} didn't answer. Try again.`)), ANSWER_MS)));
+  return Promise.race([asked, late]).finally(() => clearTimeout(timer));
+}
+async function ask<T>(where: Where, path: string, init: { method?: string; body?: unknown; as?: string }): Promise<T> {
   const res = where
     ? await hostSessionCall(where, init.method ?? "GET", `/agents${path}`, init.body)
     : await fetch(`/api/cloud/agents${path}${init.as === undefined ? "" : `?as=${encodeURIComponent(init.as)}`}`, {
@@ -197,7 +207,7 @@ export const openInSession = async (where: Where, id: string, file: { app: strin
 export const attachInSession = async (id: string, file: { app: string; lw: string; name?: string; role: "editor" }) =>
   (await call<{ session: AgentSessionView }>(undefined, `/${id}/files`, { method: "POST", body: { ...file, hear: true } })).session;
 /** Closes a file on its own server alone: session-pair.ts's closeFile is the whole close, and the only caller. */
-export const closeInSession = async (where: Where, id: string, alias: string, as?: string) => (await call<{ session: AgentSessionView }>(where, `/${id}/files/${encodeURIComponent(alias)}`, { as, method: "DELETE" })).session;
+export const closeInSession = async (where: Where, id: string, alias: string, as?: string) => (await call<{ session: AgentSessionView }>(where, `/${id}/files/${encodeURIComponent(alias)}`, { as, method: "DELETE", soon: true })).session;
 export const openConnection = async (where: Where, id: string, connection: string, alias?: string) =>
   (await call<{ session: AgentSessionView }>(where, `/${id}/connections`, { method: "POST", body: { connection, ...(alias ? { alias } : {}) } })).session;
 /** What a page changes of an open file's switches: `off` with `was`, `off` as the page had it, so two pages don't undo each other. */
@@ -296,26 +306,50 @@ export async function signOpened(on: { id: string; host: string }, v: AgentSessi
   return sent;
 }
 /** signOpened away from the session's page, which shows what became of it: here the person is told when the computer refuses. */
-export const signOpenedAway = async (on: { id: string; host: string }, v: AgentSessionView, picked: Picked): Promise<void> => {
+const signOpenedAway = async (on: { id: string; host: string }, v: AgentSessionView, picked: Picked): Promise<void> => {
   const sent = await signOpened(on, v, picked);
   void outcomeOf(on.id, on.host, sent).then((now) => {
     for (const s of refusedOpens(now ?? []))
       window.alert(`${s.own.file.name} is open for the agent. ${nameRefused(s, "its computer")} The session's page in Agents shows how to send it again.`);
   }, () => {});
 };
-/** listHosts for what follows a change already made: given up after 10 seconds, so a list that never comes holds nothing up. */
-export const hostsSoon = (): Promise<AgentbaseHostView[]> => Promise.race([listHosts(), new Promise<never>((_, late) => setTimeout(() => late(new Error("No answer.")), 10_000))]);
-/** The computer a session's agent runs on, when what the person sends there has to be signed. Throws when the list of computers can't be read, or not soon. */
-export const signsOn = async (id: string): Promise<{ id: string; host: string } | undefined> => {
-  const h = (await hostsSoon()).find((x) => x.sessions.some((s) => s.id === id));
+/** The computer a session's agent runs on, when what the person sends there has to be signed. */
+const signsOn = async (id: string): Promise<{ id: string; host: string } | undefined> => {
+  const h = (await listHosts()).find((x) => x.sessions.some((s) => s.id === id));
   return h?.hello?.signs ? { id, host: h.id } : undefined;
 };
+/** What a session's computer is still being told, by session. */
+const telling = new Map<string, Promise<void>>();
+/**
+ * Tells a cloud session's computer, signed, what the person just opened or closed in it: names, never access, which the
+ * session has already given or taken. So nobody waits for it and it fails nothing: it goes in the background, one after
+ * another. A computer that isn't told (its list never came, nothing can be kept here to sign with) hears of an open file
+ * without its name, or keeps a closed one's.
+ */
+function tell(session: string, send: () => Promise<unknown>): void {
+  const next: Promise<void> = (telling.get(session) ?? Promise.resolve())
+    .then(send)
+    .then(() => {}, () => {})
+    .finally(() => telling.get(session) === next && telling.delete(session));
+  telling.set(session, next);
+}
+/** Once it has been told all so far. */
+export const told = (session: string): Promise<void> => telling.get(session) ?? Promise.resolve();
+/** `on`: its computer, when the caller knows it. A file closed again by then isn't told of. */
+export const tellOpened = (session: string, picked: Picked, on?: { id: string; host: string }): void =>
+  tell(session, async () => {
+    const to = on ?? (await signsOn(session));
+    if (to) await signOpenedAway(to, await getSession(undefined, session), picked);
+  });
+export const tellClosed = (session: string, files: readonly string[]): void =>
+  tell(session, async () => {
+    const on = files.length ? await signsOn(session) : undefined;
+    if (on) for (const file of files) await sendCommand(on.id, on.host, { event: "close", file });
+  });
 /** attachInSession after the person picked the session for this file (a sheet of Alto's), and its computer told so. */
 export async function attachPicked(id: string, file: { app: string; lw: string; name?: string; role: "editor" }): Promise<AgentSessionView> {
   const v = await attachInSession(id, file);
-  // It is attached by now: without the list its agent hears of the file without its name.
-  const on = await signsOn(id).catch(() => undefined);
-  if (on) await signOpenedAway(on, v, { [file.lw]: file.name ?? "" });
+  tellOpened(id, { [file.lw]: file.name ?? "" });
   return v;
 }
 
@@ -375,7 +409,7 @@ export async function startOnHost({ host, name, open, known, asksThere, provider
   const made = (await call<{ session: AgentSessionView }>(undefined, "", { method: "POST", body: { host, ...start, ...(name ? { name } : {}), ...(open ? { open } : {}), ...signed } })).session;
   startedHere.add(made.id);
   // The file the person started it from is opened next.
-  if (h?.hello?.signs && signature && open) await signOpenedAway({ id: made.id, host }, made, { [open.lw]: open.name ?? "" });
+  if (h?.hello?.signs && signature && open) tellOpened(made.id, { [open.lw]: open.name ?? "" }, { id: made.id, host });
   try {
     localStorage.setItem(STARTED_KEY, JSON.stringify([...startedBefore(), made.id].slice(-STARTED_KEPT)));
   } catch {

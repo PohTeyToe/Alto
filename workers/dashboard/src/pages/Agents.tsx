@@ -46,6 +46,7 @@ import {
   isStartedHere,
   yesLetsWrite,
   signOpened,
+  told,
   type Picked,
   addLine,
   whereToAdd,
@@ -805,7 +806,8 @@ function SessionPage({ id, where }: { id: string; where: Where }) {
     void f()
       .then(async (v) => {
         show(v);
-        if (signs) await signOpened(signs, v, picked);
+        // After what its computer is still being told: a file closed and opened again is open.
+        if (signs) await told(id).then(() => signOpened(signs, v, picked));
       })
       .catch((e: Error) => setFileError(e.message));
   };

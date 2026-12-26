@@ -236,6 +236,6 @@ export async function removeFromSession(file: TabFile, id: string): Promise<void
   const f = asFile(file);
   const open = known.sessions.find((s) => s.id === id)?.files.find((x) => isFile(x, f));
   const left = open ? (await closeFile(undefined, id, open)).left : [];
-  await refresh();
   tellLeft(left);
+  await refresh();
 }
