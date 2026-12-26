@@ -235,7 +235,8 @@ export async function pin(id: string, on: boolean): Promise<void> {
 export async function removeFromSession(file: TabFile, id: string): Promise<void> {
   const f = asFile(file);
   const open = known.sessions.find((s) => s.id === id)?.files.find((x) => isFile(x, f));
-  const left = open ? (await closeFile(undefined, id, open)).left : [];
-  tellLeft(left);
+  const done = open && (await closeFile(undefined, id, open));
+  tellLeft(done?.left ?? []);
   await refresh();
+  if (done?.no) throw done.no;
 }

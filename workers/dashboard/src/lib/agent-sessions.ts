@@ -132,17 +132,37 @@ type Listing = { files?: { lw: string; kind?: string }[] };
  */
 export type Where = string | undefined;
 
-/** How long a server may take over a read, or over closing a file: longer than it gives an app to list its files (BESIDE_MS). */
-const ANSWER_MS = 15_000;
-/** `soon`: given up after ANSWER_MS, as every read is: nothing after it waits on a server that never answers. It may have been done all the same. */
+/** How long a server may say nothing during a read, or over closing a file: longer than it gives an app to list its files (BESIDE_MS). */
+const SILENT_MS = 15_000;
+/**
+ * `soon`: given up after SILENT_MS without a word, as every read is: nothing after it waits on a server that never
+ * answers, or a connection that died. It may have been done all the same. An answer that comes slowly is waited for: an
+ * agent's log is up to 2 MiB a page.
+ */
 function call<T>(where: Where, path: string, init: { method?: string; body?: unknown; as?: string; soon?: true } = {}): Promise<T> {
-  const asked = ask<T>(where, path, init);
-  if (init.method !== undefined && !init.soon) return asked;
-  let timer: ReturnType<typeof setTimeout>;
-  const late = new Promise<never>((_, no) => (timer = setTimeout(() => no(new SessionError("try-again", `${where ?? "The Alto cloud"} didn't answer. Try again.`)), ANSWER_MS)));
-  return Promise.race([asked, late]).finally(() => clearTimeout(timer));
+  if (init.method !== undefined && !init.soon) return ask<T>(where, path, init);
+  return new Promise<T>((resolve, reject) => {
+    let timer: ReturnType<typeof setTimeout>;
+    const heard = () => {
+      clearTimeout(timer);
+      timer = setTimeout(() => reject(new SessionError("try-again", `${where ?? "The Alto cloud"} didn't answer. Try again.`)), SILENT_MS);
+    };
+    heard();
+    ask<T>(where, path, init, heard).then(resolve, reject).finally(() => clearTimeout(timer));
+  });
 }
-async function ask<T>(where: Where, path: string, init: { method?: string; body?: unknown; as?: string }): Promise<T> {
+/** An answer's text, `heard` with each piece of it. */
+async function textOf(res: Response, heard: () => void): Promise<string> {
+  let text = "";
+  const decoder = new TextDecoder();
+  const reader = res.body?.getReader();
+  for (let r = await reader?.read(); r && !r.done; r = await reader!.read()) {
+    heard();
+    text += decoder.decode(r.value, { stream: true });
+  }
+  return text + decoder.decode();
+}
+async function ask<T>(where: Where, path: string, init: { method?: string; body?: unknown; as?: string }, heard: () => void = () => {}): Promise<T> {
   const res = where
     ? await hostSessionCall(where, init.method ?? "GET", `/agents${path}`, init.body)
     : await fetch(`/api/cloud/agents${path}${init.as === undefined ? "" : `?as=${encodeURIComponent(init.as)}`}`, {
@@ -151,7 +171,8 @@ async function ask<T>(where: Where, path: string, init: { method?: string; body?
         method: init.method ?? "GET",
         ...(init.body !== undefined && { body: JSON.stringify(init.body), headers: { "content-type": "application/json" } }),
       });
-  const body = (await res.json().catch(() => null)) as T | null;
+  heard();
+  const body = await textOf(res, heard).then((text) => JSON.parse(text) as T | null).catch(() => null);
   if (!res.ok || !body) {
     if (where && (body as { error?: unknown } | null)?.error === SIGN_IN_ENDED) throw new SessionError(SIGN_IN_ENDED, `You're signed out of ${where}.`);
     // "try-again" is what apps are told an agent call that got no answer says (the SDK's alto.agents).

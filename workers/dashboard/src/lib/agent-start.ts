@@ -317,8 +317,9 @@ export async function agentsCall(app: InstalledApp, file: AgentsFile, msg: Recor
       const open = view?.files.find((f) => isFile(f, file));
       // What stays open on the person's other server they are told, and the app isn't. Its answer doesn't wait for them.
       if (view && open) {
-        const { left } = await closeFile(undefined, view.id, open);
+        const { left, no } = await closeFile(undefined, view.id, open);
         setTimeout(() => tellLeft(left));
+        if (no) throw no;
       }
       return {};
     }
