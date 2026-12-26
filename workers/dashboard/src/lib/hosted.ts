@@ -6,7 +6,8 @@
 // What needs the whole bundle (a host that runs the app's LiveWorkers and lacks this build) gets it once, fetched from
 // the same URL and checked like an install (appBytes).
 import { addApp, appToInstallOver, broughtMarks, fetchBundle, installBundle, manifestFields, notifyAppsChanged, type AppSource, type AppSummary, type InstalledApp } from "./apps";
-import { bundleHash, bytesHash, VerifyError, verifyRangeHead } from "./swbn/verify";
+import { bundleHash, bytesHash, verifyRangeHead } from "./swbn/verify";
+import { VerifyError } from "./swbn/verify-error";
 import { committed, req, store } from "./db";
 import { isStorePath } from "../../store";
 import { DEV_ORIGINS } from "./remote-apps";

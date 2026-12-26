@@ -19,6 +19,7 @@ import { type BootManifestInfo } from "./boot-manifest.ts";
 import { readManifest, type ManifestInfo } from "./manifest.ts";
 import { parseHead, verifyHead, type RangeHead } from "./range.ts";
 import { equal, hex, sha256 } from "./digest.ts";
+import { VerifyError } from "./verify-error.ts";
 import {
   asRelease,
   compareReleases,
@@ -57,20 +58,6 @@ export interface VerifiedBundle {
   highest: Release;
   /** The manifest, as read from the verified bundle. */
   manifest: ManifestInfo;
-}
-
-/**
- * What a VerifyError is: a bundle that fails its checks, an update no newer than what runs, a build this copy won't run
- * again (release.ts ranRefuses), or one below the floor its DID document sets now (identity.ts buildFloorFromDidDocument).
- */
-export type VerifyCode = "verify" | "not-newer" | "rollback" | "same-build" | "below-floor";
-
-export class VerifyError extends Error {
-  readonly code: VerifyCode;
-  constructor(message: string, code: VerifyCode = "verify") {
-    super(message);
-    this.code = code;
-  }
 }
 
 /** Check 2: alto.did matches. */

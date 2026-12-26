@@ -11,7 +11,8 @@ import type { RoleName } from "../dashboard/src/lib/roles";
 import { BundleRangeError, checkAllFiles, RangeBundle, rangeManifest, readHead, truncated, verifyHead, type RangeHead, type RangeSource } from "../dashboard/src/lib/swbn/range";
 import { hex } from "../dashboard/src/lib/swbn/digest";
 import { asRelease, compareReleases, type Release } from "../dashboard/src/lib/swbn/release";
-import { verifyBundle, verifyRangeHead, VerifyError, type VerifiedBundle } from "../dashboard/src/lib/swbn/verify";
+import { verifyBundle, verifyRangeHead, type VerifiedBundle } from "../dashboard/src/lib/swbn/verify";
+import { VerifyError } from "../dashboard/src/lib/swbn/verify-error";
 import { pathOfUrl, readWbn } from "../dashboard/src/lib/swbn/wbn";
 import { BUNDLE_MAX_BYTES } from "../dashboard/src/lib/swbn/updates";
 

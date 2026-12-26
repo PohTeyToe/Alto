@@ -10,7 +10,7 @@ import { hostedListing, readBuild } from "./hosted";
 import { publisherLabel } from "./publisher";
 import { IdentityError, parseDid } from "./swbn/identity";
 import { BundleRangeError } from "./swbn/range";
-import { VerifyError } from "./swbn/verify";
+import { VerifyError } from "./swbn/verify-error";
 
 /** The store's category for it, in Explore's words. */
 const categoryOf = ({ category }: CatalogApp) => (category && Object.hasOwn(CATEGORIES, category) ? CATEGORIES[category as keyof typeof CATEGORIES] : OTHER_CATEGORY);

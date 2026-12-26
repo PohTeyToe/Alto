@@ -8,6 +8,7 @@ import { bootManifestInfo, findManifestAt, linkManifest, pageTitle, type Manifes
 import { pathOfUrl, readWbn, wbnText } from "./wbn.ts";
 import { platformFields, withPlatformFields } from "./platform-key.ts";
 import { decodeCbor, readCbor } from "./cbor.ts";
+import { VerifyError } from "./verify-error.ts";
 
 export { FormatError };
 
@@ -117,7 +118,7 @@ export function verifyOne(key: PublicKey, signature: Uint8Array, data: Uint8Arra
 }
 
 /**
- * Checks every signature against the bundle's build hash. Throws unless all of them are valid. Returns the signing
+ * Checks every signature against the bundle's build hash. Throws a VerifyError unless all of them are valid. Returns the signing
  * keys as "<type>:<base64url>" strings. Says nothing about whether the keys may sign for the bundle's id.
  */
 export async function verifySignatures(signed: SignedBundle): Promise<string[]> {
@@ -127,7 +128,7 @@ export async function verifySignatures(signed: SignedBundle): Promise<string[]> 
     let ok = false;
     for (const d of data) if (!ok && (await verifyOne(sig.key, sig.signature, d))) ok = true;
     if (!ok) {
-      throw new Error("The bundle's signature does not match its contents. It may have been changed after signing.");
+      throw new VerifyError("The bundle's signature does not match its contents. It may have been changed after signing.");
     }
     keys.push(formatKey(sig.key));
   }
