@@ -19,10 +19,10 @@ export const TEMPLATES: Template[] = [
     about: "Everything Pages does, on one page you can try things out on.",
     text: `Pages is a page of writing per file. This page is the guide: everything the app does, in one place. It is a page like any other, so try things out right here.
 ## Writing
-Click anywhere and type. **Enter** starts a new block: a paragraph, a heading, a row of a list, a quote, a code block, a sandbox or a divider.
-- Type \`/\` for commands: a menu of every kind of block, and Templates.
+Click anywhere and type. **Enter** starts a new block: a paragraph, a heading, a row of a list, a quote, a code block, a sandbox, a table or a divider.
+- Type \`/\` for commands: a menu of every kind of block in its sections, with the assistant, a new subpage, a link to another of your pages and Templates at its top.
 - Markdown works as you type. At the start of a line, then a space: \`#\` for a heading, \`-\` for a bullet, \`1.\` for a number, \`[ ]\` for a to-do, \`>\` for a quote. Three backticks make a code block and \`---\` a divider.
-- Select some words and a bar appears: **bold**, *italic*, <u>underline</u>, ~~strikethrough~~, \`code\` and [links](https://alto-os.com).
+- Select some words and a bar appears: **bold**, *italic*, <u>underline</u>, ~~strikethrough~~, ==highlight==, \`code\` and [links](https://alto-os.com), and the letter **A** gives them <color blue>a color</color> or <bg green>a ground</bg>.
 ## Blocks
 - [x] Tick a to-do by clicking its box, like this one
 - [ ] Hover over a block and drag the grip at its left to move it
@@ -30,10 +30,13 @@ Click anywhere and type. **Enter** starts a new block: a paragraph, a heading, a
 - **Tab** sets a list's row in
   - like this, and **Shift Tab** brings it back out.
 > A quote stands apart from the rest, with a line beside it.
+> [!NOTE] A **callout** is a note that stands out, on a ground of its own. Its grip's menu gives it a background and a text color, and a press on its icon picks another.
 \`\`\`
 Code keeps its spacing and its letters.
 const pages = "one per file";
 \`\`\`
+**Math** is an equation written in LaTeX. Click it to see what it is written with.
+$$x = \\frac{-b \\pm \\sqrt{b^2 - 4ac}}{2a}$$
 A **sandbox** is a small web page: its HTML is the block's code, and the page shows it right above. It is drawn without its scripts until you press **Run**.
 \`\`\`html sandbox
 <button>Pressed 0 times</button>
@@ -48,11 +51,17 @@ A **sandbox** is a small web page: its HTML is the block's code, and the page sh
   button.onclick = () => (button.textContent = "Pressed " + ++presses + " times");
 </script>
 \`\`\`
+A **table** is rows of cells with headings over them. Click a cell and type; **Tab** goes to the next one. The grips on its edge insert, move and delete rows and columns, and the bars at its right and under it add one.
+| Block | Type this | Good for |
+| --- | --- | --- |
+| Heading | # | A section's name |
+| To-do | [ ] | What is left to do |
+| Table | /table | Things with the same parts |
 ---
 ## Highlighting blocks
 Drag from the empty space beside the page to draw a band over several blocks. The same bar comes up for all of them, with Duplicate and Delete. **Backspace** deletes them, **Esc** lets go, and copying takes them whole.
 ## The page itself
-- **Title, icon and cover.** Hover just above the title for Add icon and Add cover. A cover can move: turn on Motion where you pick it.
+- **Title, icon and cover.** Hover just above the title for Add icon and Add cover. An icon is an emoji or one of the drawn icons. Add details puts the page's tags, when it was made and its author under the title. A cover can move: turn on Motion where you pick it.
 - **Pin.** A pinned page comes first in your list of pages.
 - **Headings.** The dashes at the right edge are this page's headings. Hover to see their names, and click one to go there.
 - **Undo and redo** take back your own changes, never someone else's.
@@ -224,8 +233,8 @@ What are we trying to work out?
 ];
 
 /**
- * A template's writing as blocks, with no ids yet: a line each, and the lines between two fences of three backticks
- * one block of code, or a sandbox where the first fence says `html sandbox`.
+ * A template's writing as blocks, with no ids yet: a line each, the lines between two fences of three backticks one
+ * block of code, or a sandbox where the first fence says `html sandbox`, and the lines of a Markdown table one table.
  */
 export function templateBlocks(template: Template): Loose[] {
   const lines = template.text.split("\n");
@@ -236,6 +245,11 @@ export function templateBlocks(template: Template): Loose[] {
     if (close > 0) {
       out.push({ kind: fenceKind(line), text: lines.slice(i + 1, close).join("\n") });
       i = close;
+    } else if (line.startsWith("|")) {
+      let end = i;
+      while (lines[end + 1]?.startsWith("|")) end++;
+      out.push(...fromText(lines.slice(i, end + 1).join("\n")));
+      i = end;
     } else if (!line) out.push({ kind: "text", text: "" });
     else out.push(...fromText(/^(-|\d+\.|- \[[ x]\]|>)$/.test(line) ? `${line} ` : line));
   }

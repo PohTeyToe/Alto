@@ -6,17 +6,48 @@
 // A block's words are inline Markdown, so a person's bold and an agent's are the same text (src/inline.ts reads and
 // writes it for the page):
 //
-//   **bold**   *italic*   <u>underline</u>   ~~struck~~   `code`   [words](https://example.com)
+//   **bold**   *italic*   <u>underline</u>   ~~struck~~   ==highlighted==   `code`   [words](https://example.com)
+//   <color red>words in a color</color>   <bg yellow>words on one</bg>   (COLORS, below, has the colors' names)
+//   [a page's name](page:<its file's id>)   a link to another page
 //
-// A backslash before one of \ * ~ ` [ ] < writes it plainly, and a line break inside a block is "\n". A code block's
+// A backslash before one of \ * ~ ` [ ] < = writes it plainly, and a line break inside a block is "\n". A code block's
 // words are plain: nothing in them is a mark. So are a sandbox's, which are an HTML page: the page shows it over its
-// code, with its scripts running once a person presses Run.
+// code, with its scripts running once a person presses Run. So are a math block's, which are LaTeX: the page shows the
+// equation they write. A callout's are inline Markdown, as a paragraph's: it is a note set apart on a ground of its own. A table's are its rows as JSON, each a list of its cells'
+// words, the first row its headings: [["Name","Due"],["Ana","4 March"]]. Its cells are plain too.
 
-export const KINDS = ["text", "h1", "h2", "h3", "bullet", "number", "todo", "quote", "code", "sandbox", "divider"] as const;
+export const KINDS = ["text", "h1", "h2", "h3", "bullet", "number", "todo", "quote", "callout", "code", "math", "sandbox", "table", "divider"] as const;
 export type Kind = (typeof KINDS)[number];
 
+/** The colors by their names: what words are written in and stand on (src/inline.ts), and the ground a callout has. The page draws each in its own light and dark. */
+export const COLORS = ["gray", "brown", "orange", "yellow", "green", "blue", "purple", "pink", "red"] as const;
+export type Color = (typeof COLORS)[number];
+
 /** The kinds whose text is code, kept as it is typed: no marks, no links. */
-export const CODES: readonly Kind[] = ["code", "sandbox"];
+export const CODES: readonly Kind[] = ["code", "math", "sandbox"];
+/** The kinds that are one thing on the page, with no caret in them: picked, moved and deleted whole. */
+export const SOLIDS: readonly Kind[] = ["table", "divider"];
+
+/** The most a table holds. Its JSON is a block's text, so MAX.text bounds it too. */
+export const TABLE = { rows: 200, columns: 20 };
+/** A table's text for these rows: every row as wide as the widest, and at least one cell. */
+export function tableText(rows: readonly (readonly string[])[]): string {
+  const wide = Math.max(1, ...rows.map((r) => r.length));
+  return JSON.stringify((rows.length ? rows : [[]]).map((r) => Array.from({ length: wide }, (_, i) => r[i] ?? "")));
+}
+/** A table's rows from its text, as tableText writes them. Throws an Error that says what is wrong with it. */
+export function tableRows(text: string): string[][] {
+  const said = `A table's text is its rows as JSON, each a list of its cells' words, the first row its headings: [["Name","Due"],["Ana","4 March"]]. At most ${TABLE.rows} rows of ${TABLE.columns} cells.`;
+  let rows: unknown;
+  try {
+    rows = JSON.parse(text);
+  } catch {
+    throw new Error(said);
+  }
+  if (!Array.isArray(rows) || !rows.length || rows.length > TABLE.rows) throw new Error(said);
+  for (const row of rows) if (!Array.isArray(row) || row.length > TABLE.columns || row.some((cell) => typeof cell !== "string")) throw new Error(said);
+  return JSON.parse(tableText(rows as string[][])) as string[][];
+}
 
 /** The kinds that are rows of a list: they can be set in, under the row above. */
 export const LISTS: readonly Kind[] = ["bullet", "number", "todo"];
@@ -24,17 +55,24 @@ export const LISTS: readonly Kind[] = ["bullet", "number", "todo"];
 export type Block = {
   id: string;
   kind: Kind;
-  /** Its words, as inline Markdown; a code block's and a sandbox's are plain. A divider's is "". */
+  /** Its words, as inline Markdown; a code block's and a sandbox's are plain; a table's are its rows (tableText). A divider's is "". */
   text: string;
   /** A ticked to-do. */
   checked?: true;
   /** How far in a list's row is set, from 1. Left out at the edge. */
   indent?: number;
+  /**
+   * A callout's look: the color of its ground (color), the color of its words and its mark (ink), and its icon, one
+   * emoji or a glyph as a page's. Each is left out for the plain one: the sunken ground, the page's ink, a note's mark.
+   */
+  color?: Color;
+  ink?: Color;
+  icon?: string;
 };
 
 export type Page = {
   title: string;
-  /** One emoji beside the title, or "" for none. */
+  /** What stands beside the title: one emoji, or one of the page's own glyphs by name ("glyph:rocket"). "" for none. */
   icon: string;
   /** The wallpaper over the title, by its name (alto-ui/kit/bg), or "" for none. */
   cover: string;
@@ -44,6 +82,13 @@ export type Page = {
   pinned: boolean;
   /** The page this one is a subpage of: that page's file, by its LiveWorker's id, or "" for none. */
   parent: string;
+  /** Whether its details show under its title, for everyone on it: its tags, when it was made and by whom. */
+  details: boolean;
+  /** Its tags, in the order they were given: a word or a few each. */
+  tags: string[];
+  /** When it was first written on, in milliseconds, and who wrote then (their id in this app). 0 and "" while nobody has: the file says, not an edit. */
+  created: number;
+  author: string;
   blocks: Record<string, Block>;
   order: string[];
 };
@@ -58,6 +103,9 @@ export type Edit = {
   pinned?: boolean;
   /** "" makes it a page of its own. */
   parent?: string;
+  details?: boolean;
+  /** All of its tags, as they are to be. */
+  tags?: string[];
   /** Blocks that are new or changed, whole. A new one goes last unless `place` names it. */
   put?: Block[];
   /** Where blocks go, one after another: after that block, or first (null). One whose `after` is gone stays where it is. */
@@ -67,10 +115,12 @@ export type Edit = {
 
 // `chars` is all the blocks' text together. The file's host loads the whole page (SQLite's rows, then its blocks) and
 // builds a browser's snapshot of it: about 6 bytes a character in CJK, so 2,000,000 is some 13 MB of a 128 MB isolate.
-export const MAX = { title: 200, text: 20_000, blocks: 2000, chars: 2_000_000, indent: 4 };
+export const MAX = { title: 200, text: 20_000, blocks: 2000, chars: 2_000_000, indent: 4, tags: 12, tag: 32 };
 
 /** One emoji, as a person sees it: its parts joined, with its skin tone or flag. */
 const EMOJI = /^\p{Extended_Pictographic}[\p{Extended_Pictographic}\p{Emoji_Modifier}\p{Regional_Indicator}\u200d\ufe0f]{0,15}$|^\p{Regional_Indicator}{2}$/u;
+/** A glyph, by its name: what the page draws for it is the page's (src/glyphs.tsx); a name it doesn't know shows as no icon. */
+const GLYPH = /^glyph:[a-z0-9-]{1,32}$/;
 const COVER = /^[a-z0-9-]{1,32}$/;
 
 const ID = /^[\w-]{1,64}$/;
@@ -90,14 +140,24 @@ export function block(input: unknown): Block {
   const kind = KINDS.find((k) => k === b.kind);
   if (!kind) throw new Error(`A block's kind is one of ${KINDS.join(", ")}.`);
   if (kind === "divider") return { id: id(b.id), kind, text: "" };
-  const text = b.text ?? "";
-  if (typeof text !== "string" || text.length > MAX.text) throw new Error(`A block holds at most ${MAX.text.toLocaleString("en-US")} characters.`);
+  const given = b.text ?? "";
+  if (typeof given !== "string" || given.length > MAX.text) throw new Error(`A block holds at most ${MAX.text.toLocaleString("en-US")} characters.`);
+  // A table is kept as tableText writes it, so two that hold the same are the same text. One with no text is one cell.
+  const text = kind === "table" ? tableText(given ? tableRows(given) : []) : given;
   const indent = LISTS.includes(kind) && Number.isInteger(b.indent) ? Math.min(Math.max(b.indent as number, 0), MAX.indent) : 0;
-  return { id: id(b.id), kind, text, ...(kind === "todo" && b.checked === true && { checked: true as const }), ...(indent > 0 && { indent }) };
+  const color = kind === "callout" ? COLORS.find((c) => c === b.color) : undefined;
+  const ink = kind === "callout" ? COLORS.find((c) => c === b.ink) : undefined;
+  const icon = kind === "callout" && typeof b.icon === "string" && (EMOJI.test(b.icon) || GLYPH.test(b.icon)) ? b.icon : undefined;
+  return { id: id(b.id), kind, text, ...(kind === "todo" && b.checked === true && { checked: true as const }), ...(indent > 0 && { indent }), ...(color && { color }), ...(ink && { ink }), ...(icon && { icon }) };
 }
 
+/** A callout's look, of a block or on its own. */
+export type Look = Pick<Block, "color" | "ink" | "icon">;
+export const lookOf = (b: Look): Look => ({ color: b.color, ink: b.ink, icon: b.icon });
+export const sameLook = (a: Look, b: Look): boolean => a.color === b.color && a.ink === b.ink && a.icon === b.icon;
+
 /** Whether two blocks hold the same. */
-export const same = (a: Block | undefined, b: Block | undefined): boolean => a === b || (!!a && !!b && a.id === b.id && a.kind === b.kind && a.text === b.text && a.checked === b.checked && a.indent === b.indent);
+export const same = (a: Block | undefined, b: Block | undefined): boolean => a === b || (!!a && !!b && a.id === b.id && a.kind === b.kind && a.text === b.text && a.checked === b.checked && a.indent === b.indent && sameLook(a, b));
 
 /**
  * An Edit read from what a caller sent, for the page it is about to change: only what a page holds, within MAX, and
@@ -111,7 +171,7 @@ export function readEdit(input: unknown, page: Page): Edit {
     edit.title = e.title;
   }
   if (e.icon !== undefined) {
-    if (typeof e.icon !== "string" || (e.icon && !EMOJI.test(e.icon))) throw new Error("An icon is one emoji.");
+    if (typeof e.icon !== "string" || (e.icon && !EMOJI.test(e.icon) && !GLYPH.test(e.icon))) throw new Error('An icon is one emoji, or a glyph by its name, as "glyph:rocket".');
     edit.icon = e.icon;
   }
   if (e.cover !== undefined) {
@@ -122,7 +182,15 @@ export function readEdit(input: unknown, page: Page): Edit {
     if (typeof e.parent !== "string" || !/^[\w.:-]{0,128}$/.test(e.parent)) throw new Error("A parent is another page's file, by its id.");
     edit.parent = e.parent;
   }
-  for (const flag of ["coverMotion", "pinned"] as const) {
+  if (e.tags !== undefined) {
+    const said = `Tags are at most ${MAX.tags}, each one line of 1 to ${MAX.tag} characters.`;
+    if (!Array.isArray(e.tags) || e.tags.length > MAX.tags) throw new Error(said);
+    const tags = e.tags.map((tag: unknown) => (typeof tag === "string" ? tag.trim() : ""));
+    if (tags.some((tag) => !tag || tag.length > MAX.tag || tag.includes("\n"))) throw new Error(said);
+    // One of each: a tag given twice is the first of the two.
+    edit.tags = tags.filter((tag, i) => tags.indexOf(tag) === i);
+  }
+  for (const flag of ["coverMotion", "pinned", "details"] as const) {
     if (e[flag] === undefined) continue;
     if (typeof e[flag] !== "boolean") throw new Error(`${flag} is true or false.`);
     edit[flag] = e[flag];
@@ -156,6 +224,8 @@ export function apply(page: Page, edit: Edit): void {
   if (edit.coverMotion !== undefined && edit.coverMotion !== page.coverMotion) page.coverMotion = edit.coverMotion;
   if (edit.pinned !== undefined && edit.pinned !== page.pinned) page.pinned = edit.pinned;
   if (edit.parent !== undefined && edit.parent !== page.parent) page.parent = edit.parent;
+  if (edit.details !== undefined && edit.details !== page.details) page.details = edit.details;
+  if (edit.tags !== undefined && edit.tags.join("\n") !== page.tags.join("\n")) page.tags = edit.tags;
   // The order is made here and set once: the file's state keeps and sends each set of it whole.
   const was = page.order;
   let order = [...was];

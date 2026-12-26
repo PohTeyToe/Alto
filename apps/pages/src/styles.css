@@ -350,6 +350,23 @@
   text-align: center;
   transition: background-color 80ms ease-out;
 }
+/* A glyph for an icon is drawn in the page's ink, in the middle of where an emoji would stand. */
+.page-icon > span:has(> svg) {
+  display: grid;
+  place-items: center;
+  height: 100%;
+  color: var(--ink);
+}
+/* And under the pointer its lighter lines are blue, as they are where it is picked (icon-picker.css). */
+.page-icon svg :is([opacity], [data-accent]) {
+  transition:
+    stroke 120ms ease-out,
+    opacity 120ms ease-out;
+}
+button.page-icon:is(:hover, :focus-visible, [data-open]) svg :is([opacity], [data-accent]) {
+  stroke: var(--blue);
+  opacity: 1;
+}
 button.page-icon:is(:hover, :focus-visible, [data-open]) {
   background: var(--hover);
 }
@@ -386,6 +403,134 @@ button.page-icon:is(:hover, :focus-visible, [data-open]) {
 }
 .head > .fold > div {
   padding-inline: 12px;
+}
+/* A page's details, under its title where it shows them: on each line what it is, quiet, and then it. Its tags are
+   chips, with a field after them that adds one; the button that hides the details shows under the pointer. */
+.details {
+  position: relative;
+  display: grid;
+  align-content: start;
+  margin: 2px 0 12px;
+  /* Room for the button that hides them. */
+  padding-right: 28px;
+  color: var(--ink-2);
+  font: 400 13px/20px var(--font);
+}
+.detail {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  min-height: 28px;
+  padding: 4px 0;
+}
+.detail > span:first-child {
+  flex: none;
+  width: 80px;
+  color: var(--ink-3);
+}
+.tags {
+  display: flex;
+  flex: 1;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+}
+.tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  height: 20px;
+  padding: 0 6px;
+  border-radius: 6px;
+  background: var(--track);
+  color: var(--ink);
+  font-size: 12.5px;
+}
+.tag > button {
+  display: grid;
+  place-items: center;
+  width: 14px;
+  height: 14px;
+  margin-right: -3px;
+  border-radius: 4px;
+  color: var(--ink-3);
+}
+.tag > button:is(:hover, :focus-visible) {
+  background: var(--press);
+  color: var(--ink);
+}
+.tags > input {
+  flex: 1;
+  min-width: 88px;
+  height: 20px;
+  padding: 0 2px;
+  border: 0;
+  outline: 0;
+  background: none;
+  color: var(--ink);
+  font: inherit;
+}
+.tags > input::placeholder,
+.detail-none {
+  color: var(--ink-4);
+}
+.detail-who {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.details-hide {
+  position: absolute;
+  top: 0;
+  right: -4px;
+  color: var(--ink-3);
+  opacity: 0;
+  transition: opacity 80ms ease-out;
+}
+.details:is(:hover, :focus-within) > .details-hide {
+  opacity: 1;
+}
+@media (pointer: coarse) {
+  .details-hide {
+    opacity: 1;
+  }
+}
+/* Over a subpage's title: the pages it is inside, outermost first with a stroke after each, small and quiet. Each
+   is a way back to that page, on the tone of what is under the pointer. */
+.crumbs {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px;
+  min-height: 24px;
+  margin-left: -6px;
+  padding-bottom: 4px;
+  color: var(--ink-3);
+  font: 400 13px/20px var(--font);
+}
+.crumb {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  max-width: 220px;
+  height: 24px;
+  padding: 0 6px;
+  border-radius: 6px;
+  color: inherit;
+}
+.crumb > span:last-child {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.crumb:is(:hover, :focus-visible) {
+  background: var(--hover);
+  color: var(--ink);
+}
+.crumbs > span[aria-hidden] {
+  color: var(--ink-4);
 }
 /* An icon that takes another's place comes in softly, here and in the bar's pill. */
 .page-icon > span,
@@ -1038,6 +1183,254 @@ button.page-icon:is(:hover, :focus-visible, [data-open]) {
   padding-left: 14px;
   border-left: 2px solid var(--ink);
 }
+/* A callout, after Base's: a note on a sunken ground, with the mark of a note (Hugeicons' information circle) before
+   its words. Picked whole it keeps its corners. */
+.blk[data-kind="callout"],
+.doc > .blk[data-kind="callout"]:first-child {
+  margin: 6px 0;
+  padding: 12px 16px 12px 46px;
+  border-radius: 16px;
+  background: var(--callout, var(--track));
+}
+/* A callout of a color stands on that color's ground, with its mark in the color itself. */
+.blk[data-color="gray"] {
+  --callout: var(--bg-gray);
+  --callout-mark: var(--tx-gray);
+}
+.blk[data-color="brown"] {
+  --callout: var(--bg-brown);
+  --callout-mark: var(--tx-brown);
+}
+.blk[data-color="orange"] {
+  --callout: var(--bg-orange);
+  --callout-mark: var(--tx-orange);
+}
+.blk[data-color="yellow"] {
+  --callout: var(--bg-yellow);
+  --callout-mark: var(--tx-yellow);
+}
+.blk[data-color="green"] {
+  --callout: var(--bg-green);
+  --callout-mark: var(--tx-green);
+}
+.blk[data-color="blue"] {
+  --callout: var(--bg-blue);
+  --callout-mark: var(--tx-blue);
+}
+.blk[data-color="purple"] {
+  --callout: var(--bg-purple);
+  --callout-mark: var(--tx-purple);
+}
+.blk[data-color="pink"] {
+  --callout: var(--bg-pink);
+  --callout-mark: var(--tx-pink);
+}
+.blk[data-color="red"] {
+  --callout: var(--bg-red);
+  --callout-mark: var(--tx-red);
+}
+/* And its words, with its mark, are in the color it has for them, whatever its ground. */
+.blk[data-ink="gray"] {
+  --callout-mark: var(--tx-gray);
+  color: var(--tx-gray);
+}
+.blk[data-ink="brown"] {
+  --callout-mark: var(--tx-brown);
+  color: var(--tx-brown);
+}
+.blk[data-ink="orange"] {
+  --callout-mark: var(--tx-orange);
+  color: var(--tx-orange);
+}
+.blk[data-ink="yellow"] {
+  --callout-mark: var(--tx-yellow);
+  color: var(--tx-yellow);
+}
+.blk[data-ink="green"] {
+  --callout-mark: var(--tx-green);
+  color: var(--tx-green);
+}
+.blk[data-ink="blue"] {
+  --callout-mark: var(--tx-blue);
+  color: var(--tx-blue);
+}
+.blk[data-ink="purple"] {
+  --callout-mark: var(--tx-purple);
+  color: var(--tx-purple);
+}
+.blk[data-ink="pink"] {
+  --callout-mark: var(--tx-pink);
+  color: var(--tx-pink);
+}
+.blk[data-ink="red"] {
+  --callout-mark: var(--tx-red);
+  color: var(--tx-red);
+}
+/* And in the menus that pick them: a dot of each ground, and of each color for the words, the plain one first. */
+.callout-swatch {
+  background: var(--c, var(--track));
+}
+.callout-swatch.is-ink {
+  background: var(--c, var(--ink));
+}
+.blk[data-kind="callout"]::before {
+  content: "";
+  position: absolute;
+  top: calc(12px + (1lh - 18px) / 2);
+  left: 16px;
+  width: 18px;
+  height: 18px;
+  background: var(--callout-mark, var(--ink-3));
+  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='12' cy='12' r='10'/%3E%3Cpath d='M12 16V12'/%3E%3Cpath d='M12.125 8.25H12M12.25 8.25C12.25 8.11193 12.1381 8 12 8C11.8619 8 11.75 8.11193 11.75 8.25C11.75 8.38807 11.8619 8.5 12 8.5C12.1381 8.5 12.25 8.38807 12.25 8.25Z'/%3E%3C/svg%3E") center / contain no-repeat;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='12' cy='12' r='10'/%3E%3Cpath d='M12 16V12'/%3E%3Cpath d='M12.125 8.25H12M12.25 8.25C12.25 8.11193 12.1381 8 12 8C11.8619 8 11.75 8.11193 11.75 8.25C11.75 8.38807 11.8619 8.5 12 8.5C12.1381 8.5 12.25 8.38807 12.25 8.25Z'/%3E%3C/svg%3E") center / contain no-repeat;
+}
+/* On the page itself a callout's icon is drawn over where that mark stands (main.tsx's CalloutMark), in the block's
+   letters so it sits on the first line as the mark does: its own icon, or the same mark. The mark above is for a
+   callout's picture, in a template and while a page is read. */
+.doc[role="textbox"] .blk[data-kind="callout"]::before {
+  content: none;
+}
+.drawn-mark {
+  position: absolute;
+  z-index: 1;
+  height: 0;
+  color: var(--ink-3);
+  font: 400 15px/24px var(--font);
+}
+.drawn-mark[hidden] {
+  display: none;
+}
+.page[data-size="small"] .drawn-mark {
+  font-size: 14px;
+  line-height: 22px;
+}
+.page[data-size="large"] .drawn-mark {
+  font-size: 17px;
+  line-height: 28px;
+}
+.callout-icon {
+  position: absolute;
+  top: calc(12px + (1lh - 26px) / 2);
+  left: 12px;
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  border-radius: 8px;
+  color: inherit;
+  font-size: 17px;
+  line-height: 1;
+  transition: background-color 80ms ease-out;
+}
+button.callout-icon:is(:hover, :focus-visible, [data-open]) {
+  background: var(--press);
+}
+.callout-icon svg :is([opacity], [data-accent]) {
+  transition:
+    stroke 120ms ease-out,
+    opacity 120ms ease-out;
+}
+button.callout-icon:is(:hover, :focus-visible, [data-open]) svg :is([opacity], [data-accent]) {
+  stroke: var(--blue);
+  opacity: 1;
+}
+.blk[data-kind="callout"].is-chosen {
+  border-radius: 16px;
+  box-shadow: none;
+}
+/* The colors words are written in (--tx) and stand on (--bg), by their names (inline.ts's COLORS), light and dark:
+   the editor puts them on its text as these variables, so a page follows the theme it is read in. clip.ts's HUES
+   has the light ones again, for HTML that leaves the page. */
+:root {
+  --tx-gray: #787774;
+  --tx-brown: #976d57;
+  --tx-orange: #cc772f;
+  --tx-yellow: #b8860b;
+  --tx-green: #448361;
+  --tx-blue: #337ea9;
+  --tx-purple: #9065b0;
+  --tx-pink: #c14c8a;
+  --tx-red: #d44c47;
+  --bg-gray: #e3e2e0;
+  --bg-brown: #eee0da;
+  --bg-orange: #fadec9;
+  --bg-yellow: #fdecc8;
+  --bg-green: #dbeddb;
+  --bg-blue: #d3e5ef;
+  --bg-purple: #e8deee;
+  --bg-pink: #f5e0e9;
+  --bg-red: #ffe2dd;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --tx-gray: #9b9b9b;
+    --tx-brown: #ba856f;
+    --tx-orange: #c77d48;
+    --tx-yellow: #ca9849;
+    --tx-green: #529e72;
+    --tx-blue: #5e87c9;
+    --tx-purple: #9d68d3;
+    --tx-pink: #d15796;
+    --tx-red: #df5452;
+    --bg-gray: #373737;
+    --bg-brown: #603b2c;
+    --bg-orange: #854c1d;
+    --bg-yellow: #89632a;
+    --bg-green: #2b593f;
+    --bg-blue: #28456c;
+    --bg-purple: #492f64;
+    --bg-pink: #69314c;
+    --bg-red: #6e3630;
+  }
+}
+/* Words on a color have it a little past their ends, with its corners rounded, on every line they take. */
+.doc span[style*="background-color"] {
+  border-radius: 3px;
+  -webkit-box-decoration-break: clone;
+  box-decoration-break: clone;
+}
+/* The colors to pick from (main.tsx's Colors): a row to write in, each a letter in its color, and a row to stand on,
+   each the color itself. The one that is on has a line around it in the ink; none has a focus ring. */
+.color-pick {
+  display: grid;
+  gap: 2px;
+  padding: 2px 4px 6px;
+}
+.color-pick > .menu-label {
+  margin: 0;
+  padding: 6px 2px 4px;
+}
+.colors {
+  display: flex;
+  gap: 4px;
+}
+.color {
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 7px;
+  box-shadow: inset 0 0 0 1px var(--line-2);
+  color: var(--c, var(--ink));
+  font: 500 13px/1 var(--font);
+}
+.color[data-which="bg"] {
+  background: var(--c, transparent);
+}
+.color:is(:hover, :focus-visible) {
+  box-shadow: inset 0 0 0 1px var(--ink-4);
+}
+.color[aria-pressed="true"] {
+  box-shadow: inset 0 0 0 1.5px var(--ink);
+}
+/* What is highlighted, as under a marker's stroke: Lexical's own element for it. */
+.doc mark {
+  border-radius: 3px;
+  background: color-mix(in srgb, #ffd43b 45%, transparent);
+  color: inherit;
+  -webkit-box-decoration-break: clone;
+  box-decoration-break: clone;
+}
 /* Code stands on a card, as the kit's does. */
 .blk:is([data-kind="code"], [data-kind="sandbox"]) {
   margin: 6px 0;
@@ -1069,10 +1462,122 @@ button.page-icon:is(:hover, :focus-visible, [data-open]) {
 .blk[data-kind="sandbox"][data-view="preview"]::after {
   content: none;
 }
-/* Where the heads and previews are placed from: the top of the page's blocks, taking no room of its own. */
-.sandboxes {
+/* A math block: its equation is drawn over its top (main.tsx's MathBlock), in the room the block keeps for it
+   (--drawn, which the equation says), and under that is its LaTeX. With the caret in it (data-view="code") it is a
+   card of code with the equation over a hairline; else it is only as high as the equation, its LaTeX clipped away. */
+.blk[data-kind="math"],
+.doc > .blk[data-kind="math"]:first-child {
+  margin: 6px 0;
+  padding: calc(var(--drawn, 48px) + 12px) 16px 12px;
+  border-radius: 16px;
+  background: var(--surface);
+  box-shadow: var(--shadow-card);
+  font: 400 12.5px/20px var(--mono);
+  tab-size: 2;
+}
+.blk[data-kind="math"][data-view="preview"],
+.doc > .blk[data-kind="math"][data-view="preview"]:first-child {
+  box-sizing: border-box;
+  height: var(--drawn, 48px);
+  padding-top: var(--drawn, 48px);
+  padding-bottom: 0;
+  overflow: hidden;
+  background: none;
+  box-shadow: none;
+}
+.blk[data-kind="math"][data-view="preview"]::after {
+  content: none;
+}
+.blk[data-kind="math"].is-chosen {
+  border-radius: 16px;
+}
+.math {
+  position: absolute;
+  z-index: 1;
+  display: grid;
+  place-items: center;
+  box-sizing: border-box;
+  min-height: 48px;
+  padding: 10px 16px;
+  overflow-x: auto;
+  border-radius: 12px;
+  font: 400 15px/24px var(--font);
+  cursor: default;
+  user-select: none;
+  -webkit-user-select: none;
+}
+.math[hidden] {
+  display: none;
+}
+.math[data-view="code"] {
+  border-bottom: 1px solid var(--line);
+  border-radius: 16px 16px 0 0;
+}
+/* Who can change it presses the equation to write it: it is on the tone of what is under the pointer. */
+.math[data-edits] {
+  cursor: text;
+}
+.math[data-edits][data-view="preview"]:hover {
+  background: var(--hover);
+}
+.math-empty {
+  color: var(--ink-4);
+}
+.page[data-size="small"] .math {
+  font-size: 14px;
+}
+.page[data-size="large"] .math {
+  font-size: 17px;
+}
+/* Where what is drawn over blocks is placed from (main.tsx's Drawn): the top of the page's blocks, taking no room
+   of its own. */
+.drawn {
   position: relative;
   height: 0;
+}
+/* A table's block is only the room its table takes, which is drawn over it (table.tsx) in the page's own letters. */
+.blk[data-kind="table"],
+.doc > .blk[data-kind="table"]:first-child {
+  margin: 6px 0;
+  padding: 0;
+}
+.blk[data-kind="table"].is-chosen {
+  border-radius: 10px;
+}
+.drawn-table {
+  position: absolute;
+  z-index: 1;
+  font: 400 15px/24px var(--font);
+  cursor: default;
+}
+.drawn-table[hidden] {
+  display: none;
+}
+.page[data-size="small"] .drawn-table {
+  font-size: 14px;
+  line-height: 22px;
+}
+.page[data-size="large"] .drawn-table {
+  font-size: 17px;
+  line-height: 28px;
+}
+/* And in a template's picture: rows of cells with a hairline between them, the first row sunken. */
+.template-table {
+  display: table;
+  width: 100%;
+  border-collapse: collapse;
+}
+.template-table > span {
+  display: table-row;
+}
+.template-table > span > span {
+  display: table-cell;
+  padding: 2px 6px;
+  border: 1px solid var(--line);
+}
+.template-table > span:first-child > span {
+  background: var(--track);
+  font-weight: 500;
 }
 /* The pointer goes through a head to the block under it, which is how the block's grip finds it; its tabs, its
    buttons and its frame take it. */
@@ -1245,6 +1750,63 @@ code.blk {
   text-decoration-color: color-mix(in srgb, var(--blue), transparent 60%);
   text-underline-offset: 3px;
 }
+/* A link to another page is that page's name, in the ink, with a page's mark before it (Hugeicons' file) and a quiet
+   line under it. */
+.blk a[rel^="page:"] {
+  color: var(--ink);
+  font-weight: 500;
+  text-decoration-color: var(--ink-4);
+}
+.blk a[rel^="page:"]::before {
+  content: "";
+  display: inline-block;
+  width: 1em;
+  height: 1em;
+  margin-right: 0.25em;
+  vertical-align: -0.14em;
+  background: var(--ink-3);
+  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M8 7L16 7'/%3E%3Cpath d='M8 11L12 11'/%3E%3Cpath d='M13 21.5V21C13 18.1716 13 16.7574 13.8787 15.8787C14.7574 15 16.1716 15 19 15H19.5M20 13.3431V10C20 6.22876 20 4.34315 18.8284 3.17157C17.6569 2 15.7712 2 12 2C8.22877 2 6.34315 2 5.17157 3.17157C4 4.34314 4 6.22876 4 10L4 14.5442C4 17.7892 4 19.4117 4.88607 20.5107C5.06508 20.7327 5.26731 20.9349 5.48933 21.1139C6.58831 22 8.21082 22 11.4558 22C12.1614 22 12.5141 22 12.8372 21.886C12.9044 21.8623 12.9702 21.835 13.0345 21.8043C13.3436 21.6564 13.593 21.407 14.0919 20.9081L18.8284 16.1716C19.4065 15.5935 19.6955 15.3045 19.8478 14.9369C20 14.5694 20 14.1606 20 13.3431Z'/%3E%3C/svg%3E") center / contain no-repeat;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M8 7L16 7'/%3E%3Cpath d='M8 11L12 11'/%3E%3Cpath d='M13 21.5V21C13 18.1716 13 16.7574 13.8787 15.8787C14.7574 15 16.1716 15 19 15H19.5M20 13.3431V10C20 6.22876 20 4.34315 18.8284 3.17157C17.6569 2 15.7712 2 12 2C8.22877 2 6.34315 2 5.17157 3.17157C4 4.34314 4 6.22876 4 10L4 14.5442C4 17.7892 4 19.4117 4.88607 20.5107C5.06508 20.7327 5.26731 20.9349 5.48933 21.1139C6.58831 22 8.21082 22 11.4558 22C12.1614 22 12.5141 22 12.8372 21.886C12.9044 21.8623 12.9702 21.835 13.0345 21.8043C13.3436 21.6564 13.593 21.407 14.0919 20.9081L18.8284 16.1716C19.4065 15.5935 19.6955 15.3045 19.8478 14.9369C20 14.5694 20 14.1606 20 13.3431Z'/%3E%3C/svg%3E") center / contain no-repeat;
+}
+/* The person's pages to link to: under the link's field, the few that what is typed finds; in the dialog, all of
+   them, a subpage set in under its page. The one a link goes to already is marked. */
+.link-pages {
+  display: grid;
+  gap: 1px;
+  padding: 4px 4px 4px;
+}
+.link-pages.is-all {
+  max-height: min(360px, 50dvh);
+  padding: 0;
+  overflow-y: auto;
+  scrollbar-width: thin;
+}
+.link-page {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  height: 30px;
+  padding: 0 8px;
+  border-radius: 8px;
+  text-align: start;
+}
+.link-page > span:last-child {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.link-page:is(:hover, :focus-visible) {
+  background: var(--hover);
+}
+.link-page[aria-pressed="true"] {
+  background: var(--press);
+}
+.link-none {
+  margin: 0;
+  padding: 8px;
+  color: var(--ink-3);
+}
 .doc[contenteditable="false"] a {
   cursor: pointer;
 }
@@ -1263,10 +1825,10 @@ code.blk {
 .blk[data-empty]:is([data-kind="bullet"], [data-kind="number"], [data-kind="todo"])::after {
   left: calc(28px + var(--in, 0px));
 }
-.blk[data-empty]:is([data-kind="quote"], [data-kind="code"], [data-kind="sandbox"])::after {
+.blk[data-empty]:is([data-kind="quote"], [data-kind="code"], [data-kind="sandbox"], [data-kind="math"])::after {
   left: 16px;
 }
-.blk[data-empty]:is([data-kind="code"], [data-kind="sandbox"])::after {
+.blk[data-empty]:is([data-kind="code"], [data-kind="sandbox"], [data-kind="math"])::after {
   bottom: 12px;
 }
 .doc[contenteditable="true"] > .blk[data-kind="text"][data-empty]:only-child::after {
@@ -1296,8 +1858,78 @@ code.blk {
 .doc[contenteditable="true"] .blk[data-kind="code"][data-empty]::after {
   content: "Code";
 }
+.doc[contenteditable="true"] .blk[data-kind="math"][data-empty]::after {
+  content: "LaTeX, such as E = mc^2";
+}
+.blk[data-empty][data-kind="callout"]::after {
+  bottom: 12px;
+  left: 46px;
+}
+.doc[contenteditable="true"] .blk[data-kind="callout"][data-empty]::after {
+  content: "Callout";
+}
 .doc[contenteditable="true"] .blk[data-kind="sandbox"][data-empty]::after {
   content: "HTML, with a style and a script if it needs them";
+}
+
+/* The "/" menu, after Base's DocSlashMenu, in its sizes: sections under their names with a hairline between two, and
+   in each row a block's icon, its name, and at the row's end a few words on what it is. */
+.menu.floats.slash {
+  width: 320px;
+  max-width: calc(100vw - 16px);
+  max-height: 352px;
+  padding: 4px;
+  font-size: 13px;
+  line-height: 18px;
+}
+.slash-group {
+  display: flex;
+  align-items: center;
+  flex: none;
+  height: 28px;
+  padding: 0 8px;
+  color: var(--ink-3);
+  font-size: 12px;
+  line-height: 16px;
+}
+.slash-line {
+  flex: none;
+  height: 1px;
+  margin: 4px 8px;
+  background: var(--line);
+}
+.slash-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex: none;
+  min-height: 32px;
+  padding: 0 8px;
+  border-radius: 12px;
+  cursor: default;
+  user-select: none;
+  -webkit-user-select: none;
+}
+.slash-item[aria-selected="true"] {
+  background: var(--hover);
+}
+.slash-item > svg {
+  flex: none;
+  color: var(--ink-2);
+}
+.slash-item > span {
+  flex: none;
+}
+.slash-item > small {
+  min-width: 0;
+  margin-left: auto;
+  padding-left: 12px;
+  overflow: hidden;
+  color: var(--ink-3);
+  font-size: 12px;
+  line-height: 16px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 /* What floats over the page, placed from where the selection is (main.tsx). */
@@ -1324,13 +1956,6 @@ code.blk {
   transition:
     opacity 80ms ease-out,
     scale 80ms var(--ease);
-}
-.menu.floats {
-  width: 240px;
-  max-height: 320px;
-}
-.menu.floats > .mi {
-  gap: 10px;
 }
 /* The marks' pill and a link's: centred on the selection, and never past the window's edge. `--w` is its own width. */
 .marks,

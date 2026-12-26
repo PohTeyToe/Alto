@@ -49,10 +49,13 @@ export class Store {
     sql(`CREATE TABLE IF NOT EXISTS page (id INTEGER PRIMARY KEY CHECK (id = 1), title TEXT NOT NULL, icon TEXT NOT NULL, cover TEXT NOT NULL, motion INTEGER NOT NULL, pinned INTEGER NOT NULL, ids TEXT NOT NULL)`);
     sql(`CREATE TABLE IF NOT EXISTS blocks (id TEXT PRIMARY KEY, data TEXT NOT NULL)`);
     // A file made before pages had subpages has no column for its parent: it gets one, and is a page of its own.
-    try {
-      sql(`ALTER TABLE page ADD COLUMN parent TEXT NOT NULL DEFAULT ''`);
-    } catch {
-      // It has the column.
+    // And one made before pages had details has none of theirs: no tags, hidden, and not known when or by whom.
+    for (const column of ["parent TEXT NOT NULL DEFAULT ''", "details INTEGER NOT NULL DEFAULT 0", "tags TEXT NOT NULL DEFAULT '[]'", "created INTEGER NOT NULL DEFAULT 0", "author TEXT NOT NULL DEFAULT ''"]) {
+      try {
+        sql(`ALTER TABLE page ADD COLUMN ${column}`);
+      } catch {
+        // It has the column.
+      }
     }
   }
 
@@ -67,18 +70,18 @@ export class Store {
   }
 
   read(): Page {
-    const [row] = this.#sql(`SELECT title, icon, cover, motion, pinned, parent, ids FROM page`);
+    const [row] = this.#sql(`SELECT title, icon, cover, motion, pinned, parent, details, tags, created, author, ids FROM page`);
     const blocks = Object.fromEntries(this.#sql(`SELECT id, data FROM blocks`).map((r) => [String(r.id), JSON.parse(String(r.data)) as Block]));
-    return { title: String(row?.title ?? ""), icon: String(row?.icon ?? ""), cover: String(row?.cover ?? ""), coverMotion: !!row?.motion, pinned: !!row?.pinned, parent: String(row?.parent ?? ""), blocks, order: (JSON.parse(String(row?.ids ?? "[]")) as string[]).filter((id) => blocks[id]) };
+    return { title: String(row?.title ?? ""), icon: String(row?.icon ?? ""), cover: String(row?.cover ?? ""), coverMotion: !!row?.motion, pinned: !!row?.pinned, parent: String(row?.parent ?? ""), details: !!row?.details, tags: JSON.parse(String(row?.tags ?? "[]")) as string[], created: Number(row?.created ?? 0), author: String(row?.author ?? ""), blocks, order: (JSON.parse(String(row?.ids ?? "[]")) as string[]).filter((id) => blocks[id]) };
   }
 
   /** Keeps what an edit changed: `page` is the page after it. */
   write(page: Page, edit: Edit): void {
     for (const block of edit.put ?? []) this.#sql(`INSERT OR REPLACE INTO blocks (id, data) VALUES (?, ?)`, block.id, JSON.stringify(block));
     for (const id of edit.remove ?? []) this.#sql(`DELETE FROM blocks WHERE id = ?`, id);
-    const row = [page.title, page.icon, page.cover, Number(page.coverMotion), Number(page.pinned), page.parent, JSON.stringify(page.order)];
+    const row = [page.title, page.icon, page.cover, Number(page.coverMotion), Number(page.pinned), page.parent, Number(page.details), JSON.stringify(page.tags), page.created, page.author, JSON.stringify(page.order)];
     if (this.#kept === row.join("\n")) return;
-    this.#sql(`INSERT OR REPLACE INTO page (id, title, icon, cover, motion, pinned, parent, ids) VALUES (1, ?, ?, ?, ?, ?, ?, ?)`, ...row);
+    this.#sql(`INSERT OR REPLACE INTO page (id, title, icon, cover, motion, pinned, parent, details, tags, created, author, ids) VALUES (1, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`, ...row);
     this.#kept = row.join("\n");
   }
 }
@@ -134,6 +137,9 @@ const PagesHost = resource((file: PagesFile) => {
         throw new StatewireReject((e as Error).message, { code: "invalid" });
       }
       apply(state, edit);
+      // The first edit is when the page was made, and whoever makes it its author: an edit can't say either.
+      if (!state.created) state.created = Date.now();
+      if (!state.author && this.caller.auth) state.author = this.caller.auth;
       file.page.write(state, edit);
       file.changed(state, this.caller);
       return { blocks: state.order.length };
@@ -147,7 +153,7 @@ const PagesHost = resource((file: PagesFile) => {
       read: tool({
         ...READ,
         annotations: { readOnlyHint: true },
-        execute: () => ({ title: state.title, icon: state.icon, cover: state.cover, coverMotion: state.coverMotion, pinned: state.pinned, parent: state.parent, blocks: state.order.map((id) => state.blocks[id]) }),
+        execute: () => ({ title: state.title, icon: state.icon, cover: state.cover, coverMotion: state.coverMotion, pinned: state.pinned, parent: state.parent, details: state.details, tags: state.tags, created: state.created, author: state.author, blocks: state.order.map((id) => state.blocks[id]) }),
       }),
       edit: tool({
         ...EDIT,

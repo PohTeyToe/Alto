@@ -17,8 +17,9 @@ import { $createCodeNode, $isCodeNode, CodeNode } from "@lexical/code";
 import { $createHorizontalRuleNode, $isHorizontalRuleNode, HorizontalRuleNode } from "@lexical/extension";
 import { $createLinkNode, $isLinkNode, $toggleLink, LinkNode } from "@lexical/link";
 import { $createListItemNode, $createListNode, $isListItemNode, $isListNode, ListItemNode, ListNode, registerList } from "@lexical/list";
-import { BOLD_ITALIC_STAR, BOLD_STAR, CHECK_LIST, CODE, HEADING, INLINE_CODE, ITALIC_STAR, ORDERED_LIST, QUOTE, registerMarkdownShortcuts, STRIKETHROUGH, UNORDERED_LIST, type ElementTransformer } from "@lexical/markdown";
+import { BOLD_ITALIC_STAR, BOLD_STAR, CHECK_LIST, CODE, HEADING, HIGHLIGHT, INLINE_CODE, ITALIC_STAR, ORDERED_LIST, QUOTE, registerMarkdownShortcuts, STRIKETHROUGH, UNORDERED_LIST, type ElementTransformer } from "@lexical/markdown";
 import { $createHeadingNode, $createQuoteNode, $isHeadingNode, $isQuoteNode, HeadingNode, QuoteNode, registerRichText } from "@lexical/rich-text";
+import { $patchStyleText } from "@lexical/selection";
 import { stretch } from "alto-ui/rebase";
 import {
   $createLineBreakNode,
@@ -36,6 +37,8 @@ import {
   $setSelection,
   COMMAND_PRIORITY_HIGH,
   createEditor,
+  DecoratorNode,
+  ElementNode,
   FORMAT_TEXT_COMMAND,
   INDENT_CONTENT_COMMAND,
   mergeRegister,
@@ -44,25 +47,26 @@ import {
   REDO_COMMAND,
   SKIP_SCROLL_INTO_VIEW_TAG,
   UNDO_COMMAND,
-  type ElementNode,
   type LexicalEditor,
   type LexicalNode,
   type NodeKey,
   type PointType,
+  type SerializedElementNode,
+  type SerializedLexicalNode,
   type TextFormatType,
 } from "lexical";
-import { apply, CODES, diff, LISTS, MAX, same, type Block, type Edit, type Kind } from "../backend/src/doc";
+import { apply, CODES, diff, LISTS, lookOf, MAX, same, sameLook, SOLIDS, type Block, type Edit, type Kind, type Look } from "../backend/src/doc";
 import { fromText, toHtml, toText, type Loose } from "./clip";
-import { BIT, fromMarkdown, length, linkAt, linkOf, plain, slice, tidy, toMarkdown, type Mark, type Run } from "./inline";
+import { BIT, colorOf, fromMarkdown, length, linkAt, linkOf, pageOf, plain, slice, tidy, toMarkdown, type Color, type Mark, type Run } from "./inline";
 
 /** A place in the page: how far into a block's text. */
 export type Pos = { id: string; at: number };
 export type Sel = { anchor: Pos; focus: Pos };
 /** A "/" being typed after: where it is, and what was typed since. */
 export type Slash = { id: string; from: number; query: string };
-/** What is selected, for the controls: the marks all of it has, its link, and its blocks' kind if they share one. */
+/** What is selected, for the controls: the marks all of it has, its link, its color and the color it stands on if all of it has one, and its blocks' kind if they share one. */
 /** `whole`: it is blocks picked whole, not a stretch of the text. */
-export type Chosen = { collapsed: boolean; marks: number; href?: string; kind?: Kind; ids: string[]; whole?: true };
+export type Chosen = { collapsed: boolean; marks: number; href?: string; color?: Color; bg?: Color; kind?: Kind; ids: string[]; whole?: true };
 
 /** The line a page with no blocks shows, so there is somewhere to type. It is kept with the first edit. */
 const START: Block = { id: "start", kind: "text", text: "" };
@@ -78,26 +82,141 @@ const FORMATS: [Mark, TextFormatType][] = [
   ["underline", "underline"],
   ["strike", "strikethrough"],
   ["code", "code"],
+  ["highlight", "highlight"],
 ];
+
+/**
+ * A table's row in Lexical's tree: one node with no caret in it, as a rule is, that holds the table's text (its rows,
+ * doc.ts's tableText). Its element is only the room the table takes: main.tsx draws the table over it, and says how
+ * high it is.
+ */
+class TableNode extends DecoratorNode<null> {
+  __text: string;
+  static getType() {
+    return "pages-table";
+  }
+  static clone(node: TableNode) {
+    return new TableNode(node.__text, node.__key);
+  }
+  static importJSON(json: SerializedLexicalNode & { text?: string }) {
+    return new TableNode(typeof json.text === "string" ? json.text : "");
+  }
+  constructor(text = "", key?: NodeKey) {
+    super(key);
+    this.__text = text;
+  }
+  exportJSON() {
+    return { ...super.exportJSON(), text: this.__text };
+  }
+  getText(): string {
+    return this.getLatest().__text;
+  }
+  setText(text: string) {
+    this.getWritable().__text = text;
+  }
+  createDOM() {
+    return document.createElement("div");
+  }
+  updateDOM() {
+    return false;
+  }
+  isInline() {
+    return false;
+  }
+  getTextContent() {
+    return "\n";
+  }
+  decorate() {
+    return null;
+  }
+}
+const $isTableNode = (node: LexicalNode | null | undefined): node is TableNode => node instanceof TableNode;
+
+/**
+ * A callout's row: words with their marks, as a quote's are. Enter at its end goes on in a paragraph under it, and
+ * Backspace at its start makes it a paragraph, as a quote does both.
+ */
+class CalloutNode extends ElementNode {
+  /** Its look: its ground's color, its words' and its icon, each if it has one. */
+  __look: Look;
+  static getType() {
+    return "pages-callout";
+  }
+  static clone(node: CalloutNode) {
+    return new CalloutNode(node.__look, node.__key);
+  }
+  static importJSON(json: SerializedElementNode & { color?: string; ink?: string; icon?: string }) {
+    return new CalloutNode({ color: colorOf(json.color), ink: colorOf(json.ink), icon: json.icon }).updateFromJSON(json);
+  }
+  constructor(look: Look = {}, key?: NodeKey) {
+    super(key);
+    this.__look = lookOf(look);
+  }
+  exportJSON() {
+    return { ...super.exportJSON(), ...this.__look };
+  }
+  getLook(): Look {
+    return this.getLatest().__look;
+  }
+  setLook(look: Look) {
+    this.getWritable().__look = lookOf(look);
+  }
+  createDOM() {
+    return document.createElement("div");
+  }
+  updateDOM() {
+    return false;
+  }
+  insertNewAfter(_: unknown, restoreSelection?: boolean) {
+    const line = $createParagraphNode();
+    this.insertAfter(line, restoreSelection);
+    return line;
+  }
+  collapseAtStart() {
+    const line = $createParagraphNode();
+    line.append(...this.getChildren());
+    this.replace(line);
+    return true;
+  }
+  canMergeWhenEmpty() {
+    return true;
+  }
+}
+const $isCalloutNode = (node: LexicalNode | null | undefined): node is CalloutNode => node instanceof CalloutNode;
+
+/** A color as a text node's style has it: the page's own variable of its name (styles.css), so it follows light and dark. */
+const TINT = { color: (name: Color) => `var(--tx-${name})`, bg: (name: Color) => `var(--bg-${name})` };
+/** The color, or the ground, every one of these runs has. */
+const shared = (runs: Run[], which: "color" | "bg"): Color | undefined => (runs.length && runs.every((run) => run[which] === runs[0]![which]) ? runs[0]![which] : undefined);
+
+/**
+ * What a link to a page carries besides its address. Lexical draws an address it doesn't know as a blank one, so the
+ * element says where it goes in its `rel`: the styles find a page's link by it, and so does a press.
+ */
+const linked = (href: string) => (pageOf(href) ? { rel: href } : undefined);
 
 const parsed = new WeakMap<object, Run[]>();
 function runsOf(b: Loose): Run[] {
   let runs = parsed.get(b);
-  if (!runs) parsed.set(b, (runs = b.kind === "divider" ? [] : CODES.includes(b.kind) ? tidy([{ text: b.text, marks: 0 }]) : fromMarkdown(b.text)));
+  if (!runs) parsed.set(b, (runs = b.kind === "divider" ? [] : CODES.includes(b.kind) || b.kind === "table" ? tidy([{ text: b.text, marks: 0 }]) : fromMarkdown(b.text)));
   return runs;
 }
 const len = (b: Block) => length(runsOf(b));
-/** Whether a block's text is words that take marks and links: not code, and not a rule. */
-const worded = (b: Block) => !CODES.includes(b.kind) && b.kind !== "divider";
-/** The language Lexical's code node has when it is a sandbox: how the two kinds of code are told apart in its tree. */
+/** Whether a block's text is words that take marks and links: not code, and not a rule or a table. */
+const worded = (b: Block) => !CODES.includes(b.kind) && !SOLIDS.includes(b.kind);
+/** The language Lexical's code node has when it is a sandbox or math: how the kinds of code are told apart in its tree. */
 const SANDBOX = "sandbox";
-const loose = (kind: Kind, runs: Run[], more: { checked?: boolean; indent?: number } = {}): Loose => ({
+const MATH = "math";
+const loose = (kind: Kind, runs: Run[], more: { checked?: boolean; indent?: number } & Look = {}): Loose => ({
   kind,
-  text: kind === "divider" ? "" : CODES.includes(kind) ? plain(runs) : toMarkdown(runs),
+  text: kind === "divider" ? "" : CODES.includes(kind) || kind === "table" ? plain(runs) : toMarkdown(runs),
   ...(kind === "todo" && more.checked && { checked: true as const }),
   ...(LISTS.includes(kind) && more.indent ? { indent: Math.min(more.indent, MAX.indent) } : {}),
+  ...(kind === "callout" && more.color && { color: more.color }),
+  ...(kind === "callout" && more.ink && { ink: more.ink }),
+  ...(kind === "callout" && more.icon && { icon: more.icon }),
 });
-const made = (id: string, kind: Kind, runs: Run[], more: { checked?: boolean; indent?: number } = {}): Block => ({ id, ...loose(kind, runs, more) });
+const made = (id: string, kind: Kind, runs: Run[], more: { checked?: boolean; indent?: number } & Look = {}): Block => ({ id, ...loose(kind, runs, more) });
 const withRuns = (b: Block, runs: Run[]): Block => made(b.id, b.kind, runs, b);
 const retype = (b: Block, kind: Kind): Block => (b.kind === kind ? b : made(b.id, kind, runsOf(b), b));
 const caret = (id: string, at: number): Sel => ({ anchor: { id, at }, focus: { id, at } });
@@ -105,7 +224,7 @@ const samePos = (a: Pos, b: Pos) => a.id === b.id && a.at === b.at;
 
 /** The blocks with an edit made in them. */
 function edited(blocks: Block[], edit: Edit): Block[] {
-  const page = { title: "", icon: "", cover: "", coverMotion: false, pinned: false, parent: "", blocks: Object.fromEntries(blocks.map((b) => [b.id, b])), order: blocks.map((b) => b.id) };
+  const page = { title: "", icon: "", cover: "", coverMotion: false, pinned: false, parent: "", details: false, tags: [], created: 0, author: "", blocks: Object.fromEntries(blocks.map((b) => [b.id, b])), order: blocks.map((b) => b.id) };
   apply(page, edit);
   return page.order.map((id) => page.blocks[id]!);
 }
@@ -118,7 +237,7 @@ function $inline(runs: Run[]): LexicalNode[] {
   let link: LinkNode | undefined;
   for (const run of tidy(runs)) {
     if (!run.href) link = undefined;
-    else if (link?.getURL() !== run.href) out.push((link = $createLinkNode(run.href)));
+    else if (link?.getURL() !== run.href) out.push((link = $createLinkNode(run.href, linked(run.href))));
     const into = link;
     const add = (node: LexicalNode) => void (into ? into.append(node) : out.push(node));
     run.text.split("\n").forEach((line, i) => {
@@ -126,6 +245,7 @@ function $inline(runs: Run[]): LexicalNode[] {
       if (!line) return;
       const text = $createTextNode(line);
       for (const [mark, format] of FORMATS) if (run.marks & BIT[mark]) text.toggleFormat(format);
+      if (run.color || run.bg) text.setStyle([run.color && `color: ${TINT.color(run.color)}`, run.bg && `background-color: ${TINT.bg(run.bg)}`].filter(Boolean).join("; "));
       add(text);
     });
   }
@@ -140,7 +260,10 @@ function $runs(row: ElementNode): Run[] {
       if ($isTextNode(child)) {
         let marks = 0;
         for (const [mark, format] of FORMATS) if (child.hasFormat(format)) marks |= BIT[mark];
-        runs.push({ text: child.getTextContent(), marks, ...(href && { href }) });
+        const style = child.getStyle();
+        const color = colorOf(/(?:^|;)\s*color:\s*var\(--tx-(\w+)\)/.exec(style)?.[1]);
+        const bg = colorOf(/background-color:\s*var\(--bg-(\w+)\)/.exec(style)?.[1]);
+        runs.push({ text: child.getTextContent(), marks, ...(href && { href }), ...(color && { color }), ...(bg && { bg }) });
       } else if ($isLineBreakNode(child)) runs.push({ text: "\n", marks: 0, ...(href && { href }) });
       else if ($isLinkNode(child)) walk(child, linkOf(child.getURL()) ?? href);
       else if ($isElementNode(child) && !$isListNode(child)) walk(child, href);
@@ -182,9 +305,11 @@ function $rows(): { key: NodeKey; block: Loose }[] {
     const key = node.getKey();
     if ($isListNode(node)) list(node, 0);
     else if ($isHorizontalRuleNode(node)) rows.push({ key, block: loose("divider", []) });
-    else if ($isCodeNode(node)) rows.push({ key, block: loose(node.getLanguage() === SANDBOX ? "sandbox" : "code", [{ text: node.getTextContent(), marks: 0 }]) });
+    else if ($isTableNode(node)) rows.push({ key, block: loose("table", [{ text: node.getText(), marks: 0 }]) });
+    else if ($isCodeNode(node)) rows.push({ key, block: loose(node.getLanguage() === SANDBOX ? "sandbox" : node.getLanguage() === MATH ? "math" : "code", [{ text: node.getTextContent(), marks: 0 }]) });
     else if ($isHeadingNode(node)) rows.push({ key, block: loose(node.getTag() === "h1" ? "h1" : node.getTag() === "h2" ? "h2" : "h3", $runs(node)) });
     else if ($isQuoteNode(node)) rows.push({ key, block: loose("quote", $runs(node)) });
+    else if ($isCalloutNode(node)) rows.push({ key, block: loose("callout", $runs(node), node.getLook()) });
     else if ($isElementNode(node)) rows.push({ key, block: loose("text", $runs(node)) });
   }
   return rows;
@@ -201,7 +326,7 @@ function $nodes<B extends Loose>(blocks: B[], made: (node: LexicalNode, block: B
   for (const b of blocks) {
     if (!LISTS.includes(b.kind)) {
       lists = [];
-      const node = b.kind === "divider" ? $createHorizontalRuleNode() : (b.kind === "sandbox" ? $createCodeNode(SANDBOX) : b.kind === "code" ? $createCodeNode() : b.kind === "quote" ? $createQuoteNode() : b.kind === "text" ? $createParagraphNode() : $createHeadingNode(b.kind as "h1" | "h2" | "h3")).append(...$inline(runsOf(b)));
+      const node = b.kind === "divider" ? $createHorizontalRuleNode() : b.kind === "table" ? new TableNode(b.text) : (b.kind === "sandbox" ? $createCodeNode(SANDBOX) : b.kind === "math" ? $createCodeNode(MATH) : b.kind === "code" ? $createCodeNode() : b.kind === "callout" ? new CalloutNode(b) : b.kind === "quote" ? $createQuoteNode() : b.kind === "text" ? $createParagraphNode() : $createHeadingNode(b.kind as "h1" | "h2" | "h3")).append(...$inline(runsOf(b)));
       out.push(node);
       made(node, b);
       continue;
@@ -293,7 +418,7 @@ export class Editor {
     this.#opts = opts;
     const editor = (this.#editor = createEditor({
       namespace: "pages",
-      nodes: [HeadingNode, QuoteNode, ListNode, ListItemNode, LinkNode, CodeNode, HorizontalRuleNode],
+      nodes: [HeadingNode, QuoteNode, CalloutNode, ListNode, ListItemNode, LinkNode, CodeNode, HorizontalRuleNode, TableNode],
       // Underline and strike are classes on Lexical's spans; bold, italic and code are elements of their own.
       theme: { text: { underline: "u", strikethrough: "s", underlineStrikethrough: "u s" } },
       onError: (e) => console.error(e),
@@ -311,7 +436,7 @@ export class Editor {
     this.#off = mergeRegister(
       registerRichText(editor),
       registerList(editor),
-      registerMarkdownShortcuts(editor, [HEADING, QUOTE, CHECK_LIST, UNORDERED_LIST, ORDERED_LIST, RULE, CODE, INLINE_CODE, BOLD_ITALIC_STAR, BOLD_STAR, ITALIC_STAR, STRIKETHROUGH]),
+      registerMarkdownShortcuts(editor, [HEADING, QUOTE, CHECK_LIST, UNORDERED_LIST, ORDERED_LIST, RULE, CODE, INLINE_CODE, BOLD_ITALIC_STAR, BOLD_STAR, ITALIC_STAR, STRIKETHROUGH, HIGHLIGHT]),
       editor.registerCommand(PASTE_COMMAND, (e) => this.#paste(e), COMMAND_PRIORITY_HIGH),
       // Undo asked for some other way than its keys (a menu, a shake): the page's own, as the keys'.
       editor.registerCommand(UNDO_COMMAND, () => (this.undo(), true), COMMAND_PRIORITY_HIGH),
@@ -386,9 +511,14 @@ export class Editor {
           next.forEach((b, i) => {
             if (drawn(b, this.blocks[i])) return;
             const row = $getNodeByKey(this.#keys.get(b.id)!);
+            if ($isTableNode(row)) {
+              row.setText(b.text);
+              this.#from.set(b.id, b);
+            }
             if (!$isElementNode(row)) return;
             row.clear().append(...$inline(runsOf(b)));
             if ($isListItemNode(row) && b.kind === "todo") row.setChecked(!!b.checked);
+            if ($isCalloutNode(row) && !sameLook(row.getLook(), b)) row.setLook(b);
             this.#from.set(b.id, b);
           });
         if (carried) this.#select(carried);
@@ -481,7 +611,7 @@ export class Editor {
       if (!el) continue;
       el.classList.add("blk");
       el.classList.toggle("is-chosen", this.picks.includes(b.id));
-      const data = { id: b.id, kind: b.kind, indent: depth || undefined, checked: b.checked ? "" : undefined, empty: b.kind !== "divider" && !b.text ? "" : undefined, n: b.kind === "number" ? String(counts[depth]) : undefined };
+      const data = { id: b.id, kind: b.kind, color: b.color, ink: b.ink, indent: depth || undefined, checked: b.checked ? "" : undefined, empty: b.kind !== "divider" && !b.text ? "" : undefined, n: b.kind === "number" ? String(counts[depth]) : undefined };
       for (const [name, value] of Object.entries(data)) {
         if (value === undefined) delete el.dataset[name];
         else if (el.dataset[name] !== String(value)) el.dataset[name] = String(value);
@@ -623,11 +753,13 @@ export class Editor {
     const kind = parts.every((p) => p.b.kind === parts[0]!.b.kind) ? parts[0]!.b.kind : undefined;
     if (range.collapsed) {
       const b = parts[0]!.b;
-      return { collapsed: true, marks: CODES.includes(b.kind) ? 0 : this.#marks, href: linkAt(runsOf(b), range.from.at)?.href, kind, ids };
+      // The caret takes after the letter before it.
+      const before = CODES.includes(b.kind) ? [] : slice(runsOf(b), Math.max(range.from.at - 1, 0), Math.max(range.from.at, 1));
+      return { collapsed: true, marks: CODES.includes(b.kind) ? 0 : this.#marks, href: linkAt(runsOf(b), range.from.at)?.href, color: shared(before, "color"), bg: shared(before, "bg"), kind, ids };
     }
     const runs = parts.flatMap((p) => (CODES.includes(p.b.kind) ? [] : slice(runsOf(p.b), p.from, p.to)));
     const href = runs[0]?.href;
-    return { collapsed: false, marks: runs.length ? runs.reduce((all, run) => all & run.marks, ~0) : 0, href: runs.every((run) => run.href === href) ? href : undefined, kind, ids };
+    return { collapsed: false, marks: runs.length ? runs.reduce((all, run) => all & run.marks, ~0) : 0, href: runs.every((run) => run.href === href) ? href : undefined, color: shared(runs, "color"), bg: shared(runs, "bg"), kind, ids };
   }
 
   /** An update on what is selected, or was before a control took the focus; the page has the focus after it. */
@@ -680,15 +812,41 @@ export class Editor {
     this.#act(() => this.#editor.dispatchCommand(FORMAT_TEXT_COMMAND, FORMATS.find(([m]) => m === mark)![1]));
   }
 
+  /** Writes what is selected in a color (`color`), or on one (`bg`); with no name, takes that off. With nothing selected, it is for what is typed next. */
+  color(which: "color" | "bg", name: Color | undefined) {
+    if (this.picks.length) return this.#whole((runs) => runs.map(({ [which]: _, ...run }) => ({ ...run, ...(name && { [which]: name }) })));
+    this.#act(() => {
+      const s = $getSelection();
+      if ($isRangeSelection(s)) $patchStyleText(s, { [which === "color" ? "color" : "background-color"]: name ? TINT[which](name) : null });
+    });
+  }
+
+  /** Changes these callouts' look in what `change` names: their ground, their words' color, their icon. One named with nothing is the plain one again. */
+  look(ids: string[], change: Look) {
+    if (!this.#editable) return;
+    const next = this.blocks.map((b) => (ids.includes(b.id) && b.kind === "callout" && !sameLook(b, { ...lookOf(b), ...change }) ? made(b.id, b.kind, runsOf(b), { ...b, ...change }) : b));
+    if (next.some((b, i) => b !== this.blocks[i])) this.#rebuild(next, this.picks.length ? undefined : this.#sel());
+  }
+
   /** Makes what is selected a link to `href`, or with none takes its link off. With nothing selected, it is the link the caret is in. */
   link(href: string | undefined) {
     if (this.picks.length) return this.#whole((runs) => runs.map(({ href: _, ...run }) => (href ? { ...run, href } : run)));
-    this.#act(() => $toggleLink(href ?? null));
+    this.#act(() => $toggleLink(href ?? null, href ? linked(href) : undefined));
+  }
+
+  /** Puts words that link somewhere where the caret is, or in place of what is selected: a link to a page, under its name. Not in code. */
+  linkTo(href: string, words: string) {
+    const b = this.#sel() && this.#block(this.#sel()!.focus.id);
+    if (!b || !worded(b)) return;
+    this.#act(() => {
+      const s = $getSelection();
+      if ($isRangeSelection(s)) s.insertNodes([$createLinkNode(href, linked(href)).append($createTextNode(words))]);
+    });
   }
 
   /** Makes the blocks (those selected, unless named) a kind. `toggle`: back to text if they all are that already. */
   turn(kind: Kind, ids = this.chosen()?.ids ?? [], toggle = false) {
-    if (!this.#editable || !ids.length || kind === "divider") return;
+    if (!this.#editable || !ids.length || SOLIDS.includes(kind)) return;
     const to = toggle && ids.every((id) => this.#block(id)?.kind === kind) ? "text" : kind;
     // Blocks picked whole stay picked, with no caret.
     const whole = this.picks.length > 0;
@@ -723,7 +881,7 @@ export class Editor {
     const rest = this.blocks.filter((b) => !ids.includes(b.id));
     const near = rest[Math.max(i - 1, 0)];
     this.choose([]);
-    this.#rebuild(rest, near && near.kind !== "divider" ? caret(near.id, i ? len(near) : 0) : undefined);
+    this.#rebuild(rest, near && !SOLIDS.includes(near.kind) ? caret(near.id, i ? len(near) : 0) : undefined);
   }
 
   /** A copy of each of these blocks, together under the last of them. Copies of blocks picked whole are what is picked then. */
@@ -733,14 +891,14 @@ export class Editor {
     if (!last || !this.#editable) return;
     const i = this.blocks.map((b) => ids.includes(b.id)).lastIndexOf(true);
     const whole = this.picks.length > 0;
-    this.#rebuild([...this.blocks.slice(0, i + 1), ...copies, ...this.blocks.slice(i + 1)], whole || last.kind === "divider" ? undefined : caret(last.id, len(last)));
+    this.#rebuild([...this.blocks.slice(0, i + 1), ...copies, ...this.blocks.slice(i + 1)], whole || SOLIDS.includes(last.kind) ? undefined : caret(last.id, len(last)));
     if (whole) this.choose(copies.map((b) => b.id));
   }
 
-  /** The caret at the page's start, or its end. At the end, a page that ends in a rule or code gets a line to type on. */
+  /** The caret at the page's start, or its end. At the end, a page that ends in a rule, a table or code gets a line to type on. */
   focus(end = false) {
     const last = this.blocks.at(-1)!;
-    if (end && this.#editable && (last.kind === "divider" || CODES.includes(last.kind))) {
+    if (end && this.#editable && (SOLIDS.includes(last.kind) || CODES.includes(last.kind))) {
       const line = made(this.#opts.id(), "text", []);
       return this.#rebuild([...this.blocks, line], caret(line.id, 0));
     }
@@ -761,7 +919,32 @@ export class Editor {
     if (!this.#editable || !blocks.length) return;
     const next = blocks.map((b) => ({ id: this.#opts.id(), ...b }));
     this.choose([]);
-    this.#rebuild(next, next[0]!.kind === "divider" ? undefined : caret(next[0]!.id, 0));
+    this.#rebuild(next, SOLIDS.includes(next[0]!.kind) ? undefined : caret(next[0]!.id, 0));
+  }
+
+  /** The caret at the end of a block's words, with the keyboard in the page: a press on what is drawn over the block. */
+  into(id: string) {
+    const b = this.#block(id);
+    if (!b || SOLIDS.includes(b.kind)) return;
+    this.choose([]);
+    this.#editor.update(() => void this.#select(caret(id, len(b))), { discrete: true });
+    this.#editor.focus();
+  }
+
+  /**
+   * A table's text, set in its row as this person's change: what they type in the table drawn over it. The row stays
+   * the row it was, so what draws the table keeps its place and its focus.
+   */
+  write(id: string, text: string) {
+    const key = this.#keys.get(id);
+    if (!this.#editable || !key) return;
+    this.#editor.update(
+      () => {
+        const row = $getNodeByKey(key);
+        if ($isTableNode(row)) row.setText(text);
+      },
+      { discrete: true },
+    );
   }
 
   /** The file's blocks as the page has them now: none while only the line to start on is shown. */
@@ -844,8 +1027,8 @@ export class Editor {
     this.#opts.onSelect();
   }
 
-  /** The "/" and what was typed after it become a block of `kind`: this one if it holds nothing else, else a new one under it. With no kind they are only taken out. `text`: what the new block starts with, as plain words. */
-  pick(kind?: Kind, text = "") {
+  /** The "/" and what was typed after it become a block of `kind`: this one if it holds nothing else, else a new one under it. With no kind they are only taken out. `text`: what the new block starts with, as plain words. Answers a rule's or a table's id, which is always a new block. */
+  pick(kind?: Kind, text = ""): string | undefined {
     const s = this.slash;
     const i = s ? this.#index(s.id) : -1;
     if (!s || i < 0) return;
@@ -857,19 +1040,20 @@ export class Editor {
     // With no kind, what was picked is something the page does: only the "/" and what was typed after it go.
     if (!kind) {
       blocks[i] = withRuns(b, rest);
-      return this.#rebuild(blocks, caret(b.id, s.from));
+      return void this.#rebuild(blocks, caret(b.id, s.from));
     }
     const id = this.#opts.id();
-    if (kind === "divider") {
-      // A line to go on typing under it.
-      const line = made(this.#opts.id(), "text", []);
-      blocks.splice(i, 1, ...(length(rest) ? [withRuns(b, rest)] : []), made(id, "divider", []), line);
-      return this.#rebuild(blocks, caret(line.id, 0));
-    }
     const first: Run[] = text ? [{ text, marks: 0 }] : [];
+    if (SOLIDS.includes(kind)) {
+      // A line to go on typing under it: the caret is there after a rule. A table takes the keyboard itself (main.tsx).
+      const line = made(this.#opts.id(), "text", []);
+      blocks.splice(i, 1, ...(length(rest) ? [withRuns(b, rest)] : []), made(id, kind, first), line);
+      this.#rebuild(blocks, kind === "table" ? undefined : caret(line.id, 0));
+      return id;
+    }
     if (!length(rest)) {
       blocks[i] = made(b.id, kind, first, b);
-      return this.#rebuild(blocks, caret(b.id, 0));
+      return void this.#rebuild(blocks, caret(b.id, 0));
     }
     blocks[i] = withRuns(b, rest);
     blocks.splice(i + 1, 0, made(id, kind, first, LISTS.includes(b.kind) ? b : {}));
@@ -897,6 +1081,7 @@ export class Editor {
       if (key === "y" && !e.shiftKey) return take(() => this.undo(true));
       if (key === "e" && !e.shiftKey) return take(() => this.mark("code"));
       if (key === "x" && e.shiftKey) return take(() => this.mark("strike"));
+      if (key === "h" && e.shiftKey) return take(() => this.mark("highlight"));
       if (key === "k" && !e.shiftKey) return take(() => this.#opts.onLink());
       if (key === "enter") {
         const todo = this.chosen()?.ids.find((id) => this.#block(id)?.kind === "todo");
@@ -1010,7 +1195,7 @@ export class Editor {
     const pos = node && this.#root.contains(node) ? this.#place(node, at?.offset ?? range!.startOffset) : undefined;
     const b = pos && this.#block(pos.id);
     if (!pos || !b) return;
-    if (b.kind === "divider") return this.choose([b.id]);
+    if (SOLIDS.includes(b.kind)) return this.choose([b.id]);
     const all: Sel = { anchor: { id: pos.id, at: 0 }, focus: { id: pos.id, at: len(b) } };
     const sel = count >= 3 ? all : ((count === 2 && this.#word(pos)) || caret(pos.id, pos.at));
     this.#editor.update(() => void this.#select(sel), { discrete: true });
@@ -1023,7 +1208,7 @@ export class Editor {
     const el = (e.target as HTMLElement).closest<HTMLElement>(".blk");
     const b = el?.dataset.id ? this.#block(el.dataset.id) : undefined;
     if (!el || !b || e.button) return;
-    if (b.kind === "divider") {
+    if (SOLIDS.includes(b.kind)) {
       e.preventDefault();
       this.choose([b.id]);
     } else if (b.kind === "todo" && this.#editable) {
@@ -1043,7 +1228,8 @@ export class Editor {
     const link = (e.target as HTMLElement).closest("a");
     if (!link) return;
     e.preventDefault();
-    const href = linkOf(link.getAttribute("href") ?? "");
+    // A link to a page says where it goes in its rel (linked, above).
+    const href = linkOf(link.getAttribute("rel") ?? "") ?? linkOf(link.getAttribute("href") ?? "");
     if (href && (!this.#editable || e.metaKey || e.ctrlKey)) this.#opts.onOpen(href);
   }
 }

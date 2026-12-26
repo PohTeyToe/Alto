@@ -12,6 +12,7 @@ import {
   Add01Icon,
   ArrowMoveDownRightIcon,
   ArrowUp02Icon,
+  Cancel01Icon,
   CheckmarkBadge01Icon,
   CheckListIcon,
   ClipboardIcon,
@@ -20,10 +21,13 @@ import {
   Download01Icon,
   DragDropVerticalIcon,
   File01Icon,
+  FunctionIcon,
   FileAddIcon,
   Heading01Icon,
   Heading02Icon,
   Heading03Icon,
+  HighlighterIcon,
+  InformationCircleIcon,
   Image01Icon,
   KeyboardIcon,
   LayoutTemplateIcon,
@@ -31,9 +35,11 @@ import {
   LeftToRightListNumberIcon,
   MoreHorizontalIcon,
   Link02Icon,
+  LinkSquare02Icon,
   PanelLeftCloseIcon,
   PanelLeftOpenIcon,
   PencilEdit02Icon,
+  PaintBoardIcon,
   PinIcon,
   PlayIcon,
   ReloadIcon,
@@ -45,8 +51,12 @@ import {
   SolidLine01Icon,
   SourceCodeIcon,
   SourceCodeSquareIcon,
+  SparklesIcon,
   StopIcon,
+  TableIcon,
+  Tag01Icon,
   TextBoldIcon,
+  TextColorIcon,
   TextFontIcon,
   TextIcon,
   TextItalicIcon,
@@ -61,22 +71,26 @@ import { alto, CloudError, type AppFile, type LiveWorker } from "@alto-os/sdk";
 import { cloudTransport } from "@alto-os/sdk/statewire";
 import { useAppName } from "alto-ui/app-name";
 import { copyText } from "alto-ui/clipboard";
-import { Avatar, ChoiceField, Confirm, Dialog, Fold, Icon, IconButton, Item, keys, LikeButton, Line, Menu, Panel, Pop, SidebarItem, SidebarSection, Skeleton, SkeletonReveal, Sub, Switch, Tip, Toasts, useBack, useNarrow, Waiting, type AnyIcon, type Toast } from "alto-ui/kit";
+import { Avatar, ChoiceField, Confirm, Dialog, Fold, Icon, IconButton, Item, keep, keys, LikeButton, Line, Menu, Panel, Pop, SidebarItem, SidebarSection, Skeleton, SkeletonReveal, Sub, Switch, Tip, Toasts, useBack, useNarrow, Waiting, type AnyIcon, type Toast } from "alto-ui/kit";
 import { BACKGROUNDS, Bg } from "alto-ui/kit/bg";
 import { isDark, setDark, useDark } from "alto-ui/kit/theme";
 import { radioKeys } from "alto-ui/keys";
 import { useCanWrite } from "alto-ui/live";
 import { useMarquee } from "alto-ui/marquee";
-import { useCallback, useEffect, useId, useLayoutEffect, useReducer, useRef, useState, type CSSProperties, type FormEvent, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
+import { Fragment, lazy, Suspense, useCallback, useEffect, useId, useLayoutEffect, useReducer, useRef, useState, type CSSProperties, type FormEvent, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
 import { createRoot } from "react-dom/client";
 import { StatewireClient, useStatewire, type Statewire } from "statewire";
-import { apply, CODES, diff, MAX, readEdit, type Block, type Edit, type Kind } from "../backend/src/doc";
+import { apply, CODES, diff, MAX, readEdit, SOLIDS, tableText, type Block, type Edit, type Kind } from "../backend/src/doc";
 import type { About, Commands, State } from "../backend/src/host";
+import { GLYPHS } from "../backend/src/glyphs";
 import { assistantOf } from "./assistant";
 import { Chat } from "./chat";
-import { fromText, toDocument, toPlain, toText } from "./clip";
+import { fromText, rowsOf, toDocument, toPlain, toText } from "./clip";
 import { Editor } from "./editor";
-import { BIT, fromMarkdown, linkOf, plain, type Mark } from "./inline";
+import { Glyph, GLYPH, glyphOf } from "./glyphs";
+import { IconPicker } from "./icon-picker";
+import { DocTable } from "./table";
+import { BIT, COLORS, fromMarkdown, linkOf, pageOf, plain, type Color, type Mark } from "./inline";
 import { templateBlocks, TEMPLATES, type Template } from "./templates";
 
 const errorText = (e: unknown) => (e instanceof CloudError || e instanceof Error ? e.message : String(e));
@@ -86,24 +100,89 @@ function optimistic(draft: State, command: Statewire.Command<Commands>) {
   if (command.method === "edit") apply(draft, command.params[0]);
 }
 
-/** What a block can be, as the menus name it. `find`: more words the "/" menu knows it by. */
-const KINDS: { kind: Kind; label: string; icon: AnyIcon; find?: string }[] = [
-  { kind: "text", label: "Text", icon: TextIcon, find: "paragraph plain" },
-  { kind: "h1", label: "Heading 1", icon: Heading01Icon, find: "h1 title" },
-  { kind: "h2", label: "Heading 2", icon: Heading02Icon, find: "h2" },
-  { kind: "h3", label: "Heading 3", icon: Heading03Icon, find: "h3" },
-  { kind: "bullet", label: "Bulleted list", icon: LeftToRightListBulletIcon, find: "ul" },
-  { kind: "number", label: "Numbered list", icon: LeftToRightListNumberIcon, find: "ol ordered" },
-  { kind: "todo", label: "To-do list", icon: CheckListIcon, find: "todo task checkbox" },
-  { kind: "quote", label: "Quote", icon: QuoteDownIcon, find: "blockquote" },
-  { kind: "code", label: "Code", icon: SourceCodeIcon, find: "pre snippet" },
-  { kind: "sandbox", label: "Sandbox", icon: SourceCodeSquareIcon, find: "html preview live run demo embed" },
-  { kind: "divider", label: "Divider", icon: SolidLine01Icon, find: "line rule hr" },
+/** The sections the menus of blocks are in, in their order, after Base's DocSlashMenu. */
+const GROUPS = ["Assistant", "Pages", "Basic", "Advanced"] as const;
+type Group = (typeof GROUPS)[number];
+/**
+ * What a block can be, as the menus name it, in the order they list it. `about`: a few words on what it is, beside its
+ * name in the "/" menu. `group`: the section it is in. `find`: more words the "/" menu knows it by.
+ */
+const KINDS: { kind: Kind; label: string; icon: AnyIcon; about: string; group: Group; find?: string }[] = [
+  { kind: "text", label: "Text", icon: TextIcon, about: "Plain writing", group: "Basic", find: "paragraph plain" },
+  { kind: "h1", label: "Heading 1", icon: Heading01Icon, about: "Large section heading", group: "Basic", find: "h1 title" },
+  { kind: "h2", label: "Heading 2", icon: Heading02Icon, about: "Medium section heading", group: "Basic", find: "h2" },
+  { kind: "h3", label: "Heading 3", icon: Heading03Icon, about: "Small section heading", group: "Basic", find: "h3" },
+  { kind: "todo", label: "To-do list", icon: CheckListIcon, about: "Tasks you can tick off", group: "Basic", find: "todo task checkbox" },
+  { kind: "bullet", label: "Bulleted list", icon: LeftToRightListBulletIcon, about: "A simple list", group: "Basic", find: "ul" },
+  { kind: "number", label: "Numbered list", icon: LeftToRightListNumberIcon, about: "A list in order", group: "Basic", find: "ol ordered" },
+  { kind: "quote", label: "Quote", icon: QuoteDownIcon, about: "A passage set apart", group: "Basic", find: "blockquote" },
+  { kind: "callout", label: "Callout", icon: InformationCircleIcon, about: "A note that stands out", group: "Basic", find: "note aside info tip" },
+  { kind: "code", label: "Code", icon: SourceCodeIcon, about: "A block of code", group: "Basic", find: "pre snippet" },
+  { kind: "table", label: "Table", icon: TableIcon, about: "Rows and columns", group: "Basic", find: "data grid cells" },
+  { kind: "divider", label: "Divider", icon: SolidLine01Icon, about: "A line between sections", group: "Basic", find: "line rule hr" },
+  { kind: "math", label: "Math", icon: FunctionIcon, about: "An equation, in LaTeX", group: "Advanced", find: "equation formula katex" },
+  { kind: "sandbox", label: "Sandbox", icon: SourceCodeSquareIcon, about: "A small web page that runs", group: "Advanced", find: "html preview live run demo embed" },
 ];
-/** What the "/" menu offers after the blocks: things the page does. */
-const DOES: { kind: "templates"; label: string; icon: AnyIcon; find: string }[] = [{ kind: "templates", label: "Templates", icon: LayoutTemplateIcon, find: "template start page" }];
+/** What the "/" menu offers before the blocks: things the page does. */
+const DOES: { kind: "assistant" | "page" | "link" | "templates"; label: string; icon: AnyIcon; about: string; group: Group; find: string }[] = [
+  { kind: "assistant", label: "Ask the assistant", icon: SparklesIcon, about: "Write or edit this page", group: "Assistant", find: "ai chat help generate" },
+  { kind: "page", label: "Page", icon: FileAddIcon, about: "A new page inside this one", group: "Pages", find: "subpage new" },
+  { kind: "link", label: "Link to page", icon: LinkSquare02Icon, about: "A link to one of your pages", group: "Pages", find: "mention reference" },
+  { kind: "templates", label: "Templates", icon: LayoutTemplateIcon, about: "Start from a ready page", group: "Pages", find: "template start" },
+];
 /** A block that holds words can become any of these. */
-const TURNS = KINDS.filter((k) => k.kind !== "divider");
+const TURNS = KINDS.filter((k) => !SOLIDS.includes(k.kind));
+/**
+ * The colors to write words in and to stand them on, a row of each under its name: the first of a row is none. They
+ * stay open after a press, so a color and a ground are picked in one go. `callout`: what is selected is in callouts,
+ * which have a row for the color of their own ground (the color of their words and their icon are in their grip's
+ * menu and on the icon itself).
+ */
+function Colors({ color, bg, callout, onPick }: { color?: Color; bg?: Color; callout?: { now?: Color }; onPick: (which: "color" | "bg" | "callout", name: Color | undefined) => void }) {
+  const row = (which: "color" | "bg" | "callout", label: string, now: Color | undefined) => (
+    <>
+      <p className="menu-label">{label}</p>
+      <div className="colors" role="group" aria-label={label}>
+        {[undefined, ...COLORS].map((name) => {
+          const said = name ? name[0]!.toUpperCase() + name.slice(1) : "Default";
+          return (
+            <Tip key={name ?? "none"} label={said} side="top">
+              <button type="button" className="color" data-which={which === "color" ? "color" : "bg"} aria-label={`${label}: ${said}`} aria-pressed={name === now} style={name && ({ "--c": `var(--${which === "color" ? "tx" : "bg"}-${name})` } as CSSProperties)} onMouseDown={keep} onClick={() => onPick(which, name)}>
+                {which === "color" && "A"}
+              </button>
+            </Tip>
+          );
+        })}
+      </div>
+    </>
+  );
+  return (
+    <div className="color-pick">
+      {row("color", "Text color", color)}
+      {row("bg", "Background color", bg)}
+      {callout && row("callout", "Callout background", callout.now)}
+    </div>
+  );
+}
+
+/** The kinds a block can become, as a menu's rows: a section after another, each under its name. `checked`: the kind it is now. */
+const Turns = ({ checked, onTurn }: { checked?: Kind; onTurn: (kind: Kind) => void }) =>
+  GROUPS.map((group, g) => {
+    const kinds = TURNS.filter((k) => k.group === group);
+    return (
+      kinds.length > 0 && (
+        <Fragment key={group}>
+          {GROUPS.slice(0, g).some((before) => TURNS.some((k) => k.group === before)) && <Line />}
+          <div className="menu-label">{group}</div>
+          {kinds.map((k) => (
+            <Item key={k.kind} icon={k.icon} checked={k.kind === checked} onSelect={() => onTurn(k.kind)}>
+              {k.label}
+            </Item>
+          ))}
+        </Fragment>
+      )
+    );
+  });
 /** What a sandbox picked from the "/" menu starts with: enough to see what its three parts do. */
 const STARTER = `<h1>Hello</h1>
 <p>Change this, and the preview follows.</p>
@@ -125,6 +204,7 @@ const MARKS: { mark: Mark; label: string; icon: AnyIcon; shortcut: string }[] = 
   { mark: "underline", label: "Underline", icon: TextUnderlineIcon, shortcut: "mod+u" },
   { mark: "strike", label: "Strikethrough", icon: TextStrikethroughIcon, shortcut: "mod+shift+x" },
   { mark: "code", label: "Code", icon: SourceCodeIcon, shortcut: "mod+e" },
+  { mark: "highlight", label: "Highlight", icon: HighlighterIcon, shortcut: "mod+shift+h" },
 ];
 
 /**
@@ -140,6 +220,7 @@ const COMMANDS: { name: string; rows: { label: string; keys?: string; type?: str
       { label: "Underline", keys: "mod+u" },
       { label: "Strikethrough", keys: "mod+shift+x", type: "~~struck~~" },
       { label: "Code", keys: "mod+e", type: "`code`" },
+      { label: "Highlight", keys: "mod+shift+h", type: "==highlight==" },
       { label: "Link", keys: "mod+k" },
     ],
   },
@@ -232,7 +313,7 @@ function usePrefs(): [Prefs, (change: Partial<Prefs>) => void] {
  * far its last line goes (a hundredth of the column each), with how wide the column was (`col`), since a narrower one
  * takes more lines. It is a cache: with none kept, the skeleton is a plain page.
  */
-type Shape = { cover: boolean; icon: boolean; adds: boolean; title: number; col?: number; rows: { kind: Kind; indent?: number; lines: number; last: number }[] };
+type Shape = { cover: boolean; crumbs?: boolean; icon: boolean; adds: boolean; details?: number; title: number; col?: number; rows: { kind: Kind; indent?: number; lines: number; last: number; high?: number }[] };
 const PLAIN: Shape = { cover: false, icon: false, adds: true, title: 180, rows: [100, 92, 97, 58].map((last) => ({ kind: "text", lines: 1, last })) };
 const shapeKey = (file: string) => `pages.shape.${file}`;
 function shapeOf(file: string): Shape {
@@ -268,10 +349,11 @@ function measured(sheet: HTMLElement, adds: boolean): Shape {
       kind,
       ...(el.dataset.indent && { indent: Number(el.dataset.indent) }),
       lines: kind === "divider" ? 0 : Math.max(1, Math.round((box.height - top - bottom) / parseFloat(style.lineHeight))),
+      ...(kind === "table" && { high: Math.round(box.height) }),
       last: end && !("empty" in el.dataset) ? Math.round(Math.max(4, Math.min(100, ((end.right - box.left - left) / (box.width - left - right)) * 100))) : 0,
     });
   }
-  return { cover: !!sheet.querySelector(".cover"), icon: !!sheet.querySelector(".page-icon"), adds, title: wide, col: sheet.querySelector(".doc")!.clientWidth, rows };
+  return { cover: !!sheet.querySelector(".cover"), crumbs: !!sheet.querySelector(".crumbs"), details: sheet.querySelector<HTMLElement>(".details")?.offsetHeight, icon: !!sheet.querySelector(".page-icon"), adds, title: wide, col: sheet.querySelector(".doc")!.clientWidth, rows };
 }
 
 /**
@@ -309,32 +391,6 @@ const coarse = matchMedia("(pointer: coarse)");
 const narrow = matchMedia("(max-width: 720px)");
 const newId = () => `b${Math.random().toString(36).slice(2, 12)}`;
 
-/** The emoji a page's icon is picked from: faces, marks, work, places, nature, food, play, animals. */
-const EMOJI = "😀 😊 😎 🥳 🤔 👋 🤝 🙌 ❤️ 🔥 ⭐ ✨ 🎉 💡 📌 🎯 📝 📚 📖 📅 ✅ 📈 💼 💰 💻 🛠️ 🔬 🧪 🔒 🔑 💬 📣 🚀 🧭 🗺️ ✈️ 🏠 🏝️ ⛰️ 🌍 🌱 🌸 🌳 🌈 ☀️ 🌙 ❄️ 🌊 ☕ 🍕 🍎 🥑 🍰 🍷 🎵 🎨 🎬 📷 🎮 ⚽ 🏃 🧘 🐶 🐱 🦊 🐻 🐝 🦋 🐢 🐳 🦉 🌵".split(" ");
-
-/** The emoji to pick a page's icon from, and with one picked already, the way to take it off. */
-function Icons({ value, onPick }: { value: string; onPick: (icon: string) => void }) {
-  return (
-    <>
-      <div className="icons" role="group" aria-label="Icons">
-        {EMOJI.map((emoji) => (
-          <button key={emoji} type="button" aria-pressed={emoji === value} onClick={() => onPick(emoji)}>
-            {emoji}
-          </button>
-        ))}
-      </div>
-      {value && (
-        <div className="pick-foot">
-          <button type="button" className="tb is-danger" onClick={() => onPick("")}>
-            <Icon name={Delete02Icon} />
-            <span>Remove icon</span>
-          </button>
-        </div>
-      )}
-    </>
-  );
-}
-
 /** The wallpapers to pick a page's cover from, each a small picture of itself, and under them whether the cover flows. */
 function Covers({ value, dark, motion, onPick, onMotion }: { value: string; dark: boolean; motion: boolean; onPick: (cover: string) => void; onMotion: (motion: boolean) => void }) {
   return (
@@ -357,18 +413,33 @@ function Covers({ value, dark, motion, onPick, onMotion }: { value: string; dark
 }
 
 /** The field a link is typed in: Enter, or its button, sets it. */
-function LinkForm({ href, onSet }: { href?: string; onSet: (href: string) => void }) {
-  const [text, setText] = useState(href ?? "");
+function LinkForm({ href, pages, onSet }: { href?: string; pages: Listed[]; onSet: (href: string) => void }) {
+  // A link to a page has no address to show: the page it goes to is marked among the pages under the field.
+  const [text, setText] = useState(pageOf(href) ? "" : (href ?? ""));
   const link = linkOf(text);
   const set = (e: FormEvent) => {
     e.preventDefault();
     if (link) onSet(link);
   };
+  // What is typed finds a page by its name as well: the first few that have it, or the first few of all.
+  const found = pages.filter((p) => (p.title || "Untitled").toLowerCase().includes(text.trim().toLowerCase())).slice(0, 5);
   return (
-    <form className="field link-field" aria-label="Link" onSubmit={set}>
-      <input aria-label="Address" placeholder="Paste or type a link" autoFocus autoComplete="off" spellCheck={false} value={text} onChange={(e) => setText(e.target.value)} />
-      <IconButton type="submit" icon={ArrowUp02Icon} label={href ? "Change link" : "Add link"} className="send" disabled={!link || link === href} />
-    </form>
+    <>
+      <form className="field link-field" aria-label="Link" onSubmit={set}>
+        <input aria-label="Address" placeholder="Paste a link, or find a page" autoFocus autoComplete="off" spellCheck={false} value={text} onChange={(e) => setText(e.target.value)} />
+        <IconButton type="submit" icon={ArrowUp02Icon} label={href ? "Change link" : "Add link"} className="send" disabled={!link || link === href} />
+      </form>
+      {found.length > 0 && (
+        <div className="link-pages" role="group" aria-label="Your pages">
+          {found.map((p) => (
+            <button key={p.file.actor} type="button" className="link-page" aria-pressed={pageOf(href) === p.file.actor} onClick={() => onSet(`page:${p.file.actor}`)}>
+              <PageMark icon={p.icon} />
+              <span>{p.title || "Untitled"}</span>
+            </button>
+          ))}
+        </div>
+      )}
+    </>
   );
 }
 
@@ -472,10 +543,70 @@ function usePages(): { pages?: Listed[]; failed?: string; reload: () => void } {
   return { pages, failed, reload };
 }
 
-/** A page's icon in a list of pages: its emoji, or the plain page's. */
+/** Whether a page's icon is one this page draws: an emoji, or a glyph it has (glyphs.tsx). A glyph it doesn't know is no icon. */
+const drawn = (icon: string) => !!icon && (!icon.startsWith(GLYPH) || !!glyphOf(icon));
+/** A page's icon as it is drawn: its emoji as itself, its glyph at `size`. */
+const PageIcon = ({ icon, size }: { icon: string; size: number }) => (icon.startsWith(GLYPH) ? <Glyph name={glyphOf(icon) ?? ""} size={size} /> : icon);
+/** A page's icon as it is said: its emoji, or its glyph's name. */
+const iconSaid = (icon: string) => (icon.startsWith(GLYPH) ? (GLYPHS.find((g) => g.name === glyphOf(icon))?.label ?? "None") : icon);
+
+/** A day and the time of it, as the person's own language writes them: when a page was made. */
+const WHEN = new Intl.DateTimeFormat(undefined, { dateStyle: "long", timeStyle: "short" });
+
+/**
+ * A page's tags as chips, and for who can change them a field that adds one: Enter or a comma adds what is typed (a
+ * comma however it comes, a paste of several too), and Backspace in the empty field takes the last one off.
+ */
+function Tags({ tags, canEdit, onChange }: { tags: string[]; canEdit: boolean; onChange: (tags: string[]) => void }) {
+  const [text, setText] = useState("");
+  const add = (typed = text) => {
+    const next = [...tags];
+    for (const tag of typed.split(",").map((t) => t.trim().slice(0, MAX.tag))) if (tag && !next.includes(tag) && next.length < MAX.tags) next.push(tag);
+    if (next.length > tags.length) onChange(next);
+    setText("");
+  };
+  return (
+    <span className="tags">
+      {tags.map((tag) => (
+        <span key={tag} className="tag">
+          {tag}
+          {canEdit && (
+            <button type="button" aria-label={`Remove ${tag}`} onClick={() => onChange(tags.filter((t) => t !== tag))}>
+              <Icon name={Cancel01Icon} size={11} />
+            </button>
+          )}
+        </span>
+      ))}
+      {canEdit && tags.length < MAX.tags && (
+        <input
+          aria-label="Add a tag"
+          placeholder={tags.length ? "Add" : "Add a tag"}
+          value={text}
+          maxLength={MAX.tag}
+          onChange={(e) => {
+            // What comes after the last comma is still being typed: it stays in the field.
+            const at = e.target.value.lastIndexOf(",");
+            if (at < 0) return setText(e.target.value);
+            add(e.target.value.slice(0, at));
+            setText(e.target.value.slice(at + 1).trimStart());
+          }}
+          onBlur={() => add()}
+          onKeyDown={(e) => {
+            if (e.nativeEvent.isComposing) return;
+            if (e.key === "Enter") (e.preventDefault(), add());
+            else if (e.key === "Backspace" && !text && tags.length) onChange(tags.slice(0, -1));
+          }}
+        />
+      )}
+      {!canEdit && !tags.length && <span className="detail-none">None</span>}
+    </span>
+  );
+}
+
+/** A page's icon in a list of pages: its emoji or its glyph, or the plain page's. */
 const PageMark = ({ icon }: { icon: string }) => (
   <span className="page-row-icon" aria-hidden>
-    {icon || <Icon name={File01Icon} />}
+    {drawn(icon) ? <PageIcon icon={icon} size={16} /> : <Icon name={File01Icon} />}
   </span>
 );
 
@@ -591,6 +722,19 @@ function TemplateLook({ template }: { template: Template }) {
               counts[depth] = (counts[depth] ?? 0) + 1;
               counts.length = depth + 1;
             } else counts.length = b.kind === "bullet" || b.kind === "todo" ? Math.min(counts.length, depth) : 0;
+            // A table, small: its rows of cells, with no way to type in them.
+            if (b.kind === "table")
+              return (
+                <span key={i} className="blk template-table">
+                  {rowsOf(b.text).map((row, r) => (
+                    <span key={r}>
+                      {row.map((cell, c) => (
+                        <span key={c}>{cell || "\u200b"}</span>
+                      ))}
+                    </span>
+                  ))}
+                </span>
+              );
             return (
               <span key={i} className="blk" data-kind={b.kind} data-indent={depth || undefined} data-checked={b.checked ? "" : undefined} data-n={b.kind === "number" ? counts[depth] : undefined}>
                 {(CODES.includes(b.kind) ? b.text : plain(fromMarkdown(b.text))) || "\u200b"}
@@ -924,7 +1068,7 @@ function Sandbox({ id, code, caret, place }: { id: string; code: string; caret: 
   const scripted = /<script[\s>]/i.test(code);
   const views = ["preview", "code"] as const;
   return (
-    <div className="sandbox" data-for={id} data-view={view}>
+    <div className="sandbox" data-for={id} data-kind="sandbox" data-view={view}>
       <div className="sandbox-head">
         {/* The kit's Segments, with words where it has icons. */}
         <div className="seg" role="radiogroup" aria-label="Sandbox" onKeyDown={(e) => radioKeys(e, (i) => setView(views[i]!))}>
@@ -944,38 +1088,123 @@ function Sandbox({ id, code, caret, place }: { id: string; code: string; caret: 
   );
 }
 
+/** What draws an equation is KaTeX, a good part of the page's code and its own letters: it comes with the first equation. */
+const Equation = lazy(() => import("./math"));
+
 /**
- * The heads and previews of the page's sandboxes. Each lies over the top of its block, in the room the block's padding
- * keeps for it (styles.css), so the code under it stays the editor's own text and the frame lasts while the editor
- * draws its rows again. They are placed from where their blocks are, and tell their blocks which tab shows, again
- * whenever the page's rows change or its size does. `at`: the block the caret is in.
+ * A math block's equation, over the top of its block. The block's own text is its LaTeX, which shows under the
+ * equation, on a card, while the caret is in it (`editing`); the rest of the time the block is only as high as the
+ * equation. A press on the equation puts the caret in the LaTeX (`onEdit`). `place`: tells the block which shows now.
  */
-function Sandboxes({ editor, root, blocks, at }: { editor: Editor | undefined; root: { current: HTMLDivElement | null }; blocks: Block[]; at?: string }) {
+function MathBlock({ id, tex, editing, onEdit, place }: { id: string; tex: string; editing: boolean; onEdit?: () => void; place: () => void }) {
+  useLayoutEffect(place, [editing]);
+  return (
+    <div
+      className="math"
+      data-for={id}
+      data-kind="math"
+      data-view={editing ? "code" : "preview"}
+      data-edits={onEdit ? "" : undefined}
+      onMouseDown={(e) => {
+        e.preventDefault();
+        onEdit?.();
+      }}
+    >
+      {tex.trim() ? (
+        <Suspense fallback={<Skeleton width={160} height={20} />}>
+          <Equation tex={tex} />
+        </Suspense>
+      ) : (
+        <span className="math-empty">Empty equation</span>
+      )}
+    </div>
+  );
+}
+
+/**
+ * What is drawn over blocks: the heads and previews of the page's sandboxes, its tables, its equations and its callouts' icons. Each lies over its block,
+ * so it lasts while the editor draws its rows again: a frame goes on running, a cell keeps the keyboard. A sandbox lies
+ * over the top of its block, in the room the block's padding keeps for it (styles.css), with its code, the editor's
+ * own text, under it; a table lies over the whole of its block, which is only as high as the table is. They are placed
+ * from where their blocks are, and tell their blocks which tab shows and how high they are, again whenever the page's
+ * rows change or a size does. `at`: the one block the caret, or what is selected, is in. `made`: the table this person just made, which takes
+ * the keyboard.
+ */
+function Drawn({ editor, root, blocks, at, canEdit, made, say }: { editor: Editor | undefined; root: { current: HTMLDivElement | null }; blocks: Block[]; at?: string; canEdit: boolean; made?: string; say: (text: string, problem?: boolean) => void }) {
   const layer = useRef<HTMLDivElement>(null);
   const place = () => {
     const base = layer.current?.getBoundingClientRect();
     if (!base) return;
-    for (const el of layer.current!.children as HTMLCollectionOf<HTMLElement>) {
-      const row = editor?.el(el.dataset.for!);
+    const over = [...(layer.current!.children as HTMLCollectionOf<HTMLElement>)].map((el) => ({ el, row: editor?.el(el.dataset.for!) }));
+    for (const { el, row } of over) {
       el.hidden = !row;
       if (!row) continue;
-      if (row.dataset.view !== el.dataset.view) row.dataset.view = el.dataset.view;
+      if (el.dataset.view && row.dataset.view !== el.dataset.view) row.dataset.view = el.dataset.view;
+      el.style.width = `${row.offsetWidth}px`;
+    }
+    // A table is as high as its rows make it, at the width its block has: the block takes that height. An equation
+    // tells its block how high it is, and the block keeps that room over its LaTeX (styles.css).
+    for (const { el, row } of over) {
+      const high = `${el.offsetHeight}px`;
+      if (row && el.dataset.kind === "table" && row.style.height !== high) row.style.height = high;
+      if (row && el.dataset.kind === "math" && row.style.getPropertyValue("--drawn") !== high) row.style.setProperty("--drawn", high);
+    }
+    for (const { el, row } of over) {
+      if (!row) continue;
       const box = row.getBoundingClientRect();
-      Object.assign(el.style, { top: `${box.top - base.top}px`, left: `${box.left - base.left}px`, width: `${box.width}px` });
+      Object.assign(el.style, { top: `${box.top - base.top}px`, left: `${box.left - base.left}px` });
     }
   };
   useLayoutEffect(place);
+  // What sizes itself: a table by its rows, an equation by what it draws.
+  const tables = blocks.flatMap((b) => (b.kind === "table" || b.kind === "math" ? b.id : [])).join(" ");
   useEffect(() => {
     if (!root.current) return;
     const rows = new MutationObserver(place);
     rows.observe(root.current, { childList: true, subtree: true, characterData: true });
     const size = new ResizeObserver(place);
     size.observe(root.current);
+    for (const el of layer.current!.querySelectorAll(':scope > :is([data-kind="table"], [data-kind="math"])')) size.observe(el);
     return () => (rows.disconnect(), size.disconnect());
-  }, [editor]);
+  }, [editor, tables]);
   return (
-    <div ref={layer} className="sandboxes">
-      {blocks.map((b) => b.kind === "sandbox" && <Sandbox key={b.id} id={b.id} code={b.text} caret={b.id === at} place={place} />)}
+    <div ref={layer} className="drawn">
+      {blocks.map((b) =>
+        b.kind === "sandbox" ? (
+          <Sandbox key={b.id} id={b.id} code={b.text} caret={b.id === at} place={place} />
+        ) : b.kind === "math" ? (
+          <MathBlock key={b.id} id={b.id} tex={b.text} editing={canEdit && b.id === at} onEdit={canEdit ? () => editor?.into(b.id) : undefined} place={place} />
+        ) : b.kind === "callout" ? (
+          <CalloutMark key={b.id} block={b} onPick={canEdit ? (icon) => editor?.look([b.id], { icon: icon || undefined }) : undefined} />
+        ) : (
+          b.kind === "table" && (
+            <div key={b.id} className="drawn-table" data-for={b.id} data-kind="table">
+              <DocTable text={b.text} canEdit={canEdit} focus={b.id === made} onWrite={(text) => editor?.write(b.id, text)} onProblem={(text) => say(text, true)} />
+            </div>
+          )
+        ),
+      )}
+    </div>
+  );
+}
+
+/**
+ * A callout's icon, before its words: its emoji or its glyph, or with none the mark of a note, in the color of its
+ * words or of its ground. For who can write it is a button that picks another, as a page's icon is picked.
+ */
+function CalloutMark({ block, onPick }: { block: Block; onPick?: (icon: string) => void }) {
+  const icon = drawn(block.icon ?? "") ? block.icon! : "";
+  const tone = block.ink ?? block.color;
+  const mark = icon ? <PageIcon icon={icon} size={18} /> : <Icon name={InformationCircleIcon} size={18} />;
+  return (
+    <div className="drawn-mark" data-for={block.id} data-kind="callout" style={tone && { color: `var(--tx-${tone})` }}>
+      {onPick ? (
+        <Pop label="Callout icon" align="start" tip="Change icon" trigger={<button type="button" className="callout-icon" aria-label={icon ? `Callout icon: ${iconSaid(icon)}` : "Callout icon"}>{mark}</button>}>
+          {(close) => <IconPicker value={icon} onPick={(to) => (close(), onPick(to))} />}
+        </Pop>
+      ) : (
+        <span className="callout-icon">{mark}</span>
+      )}
     </div>
   );
 }
@@ -1027,7 +1256,7 @@ function Outline({ heads, reading, onGo }: { heads: Head[]; reading?: string; on
  * pages, this one or another (its pin, the page it is under). `people`: who has the page open now, this
  * person first.
  */
-function Sheet({ file, state, canEdit, people, send, say, onDuplicate, onDelete, onMake, onChange, onShare, editor: held }: { file: string; state: State; canEdit: boolean; people: Person[]; send: (edit: Edit) => void; say: (text: string, problem?: boolean) => void; onDuplicate: () => void; onDelete: () => void; onMake: (edit: Edit) => void; onChange: (actor: string, edit: Edit) => Promise<unknown>; onShare: () => void; editor: { current: Editor | undefined } }) {
+function Sheet({ file, state, canEdit, people, author, send, say, onDuplicate, onDelete, onMake, onChange, onShare, editor: held }: { file: string; state: State; canEdit: boolean; people: Person[]; author?: { name?: string; image?: string; me: boolean }; send: (edit: Edit) => void; say: (text: string, problem?: boolean) => void; onDuplicate: () => void; onDelete: () => void; onMake: (edit: Edit) => void; onChange: (actor: string, edit: Edit) => Promise<unknown>; onShare: () => void; editor: { current: Editor | undefined } }) {
   const root = useRef<HTMLDivElement>(null);
   const title = useRef<HTMLTextAreaElement>(null);
   const [, redraw] = useReducer((n: number) => n + 1, 0);
@@ -1101,8 +1330,27 @@ function Sheet({ file, state, canEdit, people, send, say, onDuplicate, onDelete,
   const [clearing, setClearing] = useState(false);
   /** The templates' dialog: for this page (it is filled while it is empty), or for a new one whatever is on this one. */
   const [templates, setTemplates] = useState<false | "here" | "new">(false);
+  /** The person's pages are shown to link to one, where the caret is. */
+  const [linking, setLinking] = useState(false);
+  /** Opens what a link goes to: another page in Alto, by its file, or an address in a new tab. */
+  const openLink = (href: string) => {
+    const to = pageOf(href);
+    if (!to) return void alto.openExternal(href).catch(() => {});
+    const there = listed.pages?.find((p) => p.file.actor === to);
+    if (!there) return say("That page isn't among your pages: it was deleted, or it is someone else's.", true);
+    if (to !== file) void alto.files.open(there.file.address).catch((e: unknown) => say(errorText(e), true));
+  };
+  /** The table this person just made from the "/" menu: the keyboard starts in it. */
+  const [madeTable, setMadeTable] = useState<string>();
   /** The person's pages, for the menu's Pages: read again each time the menu opens. */
   const listed = usePages();
+  // A page inside another names the pages it is inside: they are read again as it opens, so the names are as they are now.
+  useEffect(() => {
+    if (state.parent) listed.reload();
+  }, [state.parent, listed.reload]);
+  /** The pages this one is inside, outermost first: its parent, that page's own, and so on, as far as the person's pages go. */
+  const trail: Listed[] = [];
+  for (let at = listed.pages?.find((p) => p.file.actor === state.parent); at && trail.length < 6 && !trail.includes(at) && at.file.actor !== file; at = listed.pages?.find((p) => p.file.actor === at!.parent)) trail.unshift(at);
   // From anywhere on the page, in its words too: the list of commands opens, and the theme turns to the other one.
   useEffect(() => {
     const key = (e: KeyboardEvent) => {
@@ -1119,17 +1367,24 @@ function Sheet({ file, state, canEdit, people, send, say, onDuplicate, onDelete,
   const blocks = state.order.flatMap((id) => state.blocks[id] ?? []);
   const editor = held.current;
   const slash = canEdit ? editor?.slash : undefined;
-  const found = slash ? [...KINDS, ...DOES].filter((k) => `${k.label} ${k.kind} ${k.find}`.toLowerCase().includes(slash.query.trim().toLowerCase())) : [];
+  const found = slash ? [...DOES, ...KINDS].filter((k) => `${k.label} ${k.kind} ${k.find}`.toLowerCase().includes(slash.query.trim().toLowerCase())) : [];
   /** A row of the "/" menu, picked: a block of its kind, or what the page does, with the "/" taken out first. */
   const choose = (k: (typeof found)[number]) => {
-    if (k.kind !== "templates") return held.current?.pick(k.kind, k.kind === "sandbox" ? STARTER : "");
+    // A new table is three columns of headings over two rows, and takes the keyboard.
+    if (k.kind === "table") return setMadeTable(held.current?.pick("table", tableText([["", "", ""], ["", "", ""], ["", "", ""]])));
+    if (k.kind !== "templates" && k.kind !== "assistant" && k.kind !== "page" && k.kind !== "link") return void held.current?.pick(k.kind, k.kind === "sandbox" ? STARTER : "");
     held.current?.pick();
-    setTemplates("here");
+    if (k.kind === "templates") setTemplates("here");
+    else if (k.kind === "link") (listed.reload(), setLinking(true));
+    else if (k.kind === "assistant") assistant.set({ open: true, news: false });
+    else onMake({ parent: file });
   };
   const at = Math.min(row, found.length - 1);
+  /** The sections of the "/" menu that have a row now. */
+  const sections = GROUPS.filter((group) => found.some((k) => k.group === group));
 
   // What the editor asks of the page reads the page as it is now.
-  const now = { send, found, at, slash, choose };
+  const now = { send, found, at, slash, choose, openLink };
   const latest = useRef(now);
   latest.current = now;
 
@@ -1153,7 +1408,7 @@ function Sheet({ file, state, canEdit, people, send, say, onDuplicate, onDelete,
         field.focus();
         field.setSelectionRange(field.value.length, field.value.length);
       },
-      onOpen: (href) => void alto.openExternal(href).catch(() => {}),
+      onOpen: (href) => latest.current.openLink(href),
       onLink: () => document.querySelector<HTMLElement>("[data-link]")?.click(),
     });
     held.current = made;
@@ -1203,7 +1458,7 @@ function Sheet({ file, state, canEdit, people, send, say, onDuplicate, onDelete,
       if (gone) return;
       still = setTimeout(() => {
         try {
-          localStorage.setItem(shapeKey(file), JSON.stringify(measured(root.current!.closest<HTMLElement>(".sheet")!, canEdit && (!state.icon || !state.cover))));
+          localStorage.setItem(shapeKey(file), JSON.stringify(measured(root.current!.closest<HTMLElement>(".sheet")!, canEdit && (!state.icon || !state.cover || !state.details))));
         } catch {
           // No room to keep it: the next skeleton is the plain one.
         }
@@ -1232,9 +1487,9 @@ function Sheet({ file, state, canEdit, people, send, say, onDuplicate, onDelete,
   // Blocks picked whole have the pill too, once the band that picks them is drawn; a block's own menu is its grip's.
   const whole = !!chosen?.whole;
   const picked = whole ? blocks.filter((b) => chosen!.ids.includes(b.id)) : [];
-  const turned = whole ? picked.filter((b) => b.kind !== "divider").map((b) => b.id) : chosen?.ids;
-  const worded = !whole || picked.some((b) => !CODES.includes(b.kind) && b.kind !== "divider");
-  const marking = canEdit && !!chosen && !chosen.collapsed && !!box && !slash && !dragging && (whole ? !gripOpen && !band.rect : !(chosen.kind && CODES.includes(chosen.kind)) && chosen.kind !== "divider");
+  const turned = whole ? picked.filter((b) => !SOLIDS.includes(b.kind)).map((b) => b.id) : chosen?.ids;
+  const worded = !whole || picked.some((b) => !CODES.includes(b.kind) && !SOLIDS.includes(b.kind));
+  const marking = canEdit && !!chosen && !chosen.collapsed && !!box && !slash && !dragging && (whole ? !gripOpen && !band.rect : !(chosen.kind && (CODES.includes(chosen.kind) || SOLIDS.includes(chosen.kind))));
   const linked = canEdit && !!chosen?.collapsed && !!chosen.href && !!live && !slash;
   const kind = KINDS.find((k) => k.kind === chosen?.kind);
 
@@ -1245,17 +1500,22 @@ function Sheet({ file, state, canEdit, people, send, say, onDuplicate, onDelete,
   } as CSSProperties);
   /** A pill tells the styles how wide it is, so they keep it inside the window. */
   const sized = (el: HTMLElement | null) => void el?.style.setProperty("--w", `${el.offsetWidth}px`);
-  const under = (b: DOMRect, height: number): CSSProperties => ({ left: Math.max(8, Math.min(b.left, innerWidth - 248)), ...(innerHeight - b.bottom > height + 16 ? { top: b.bottom + 6 } : { bottom: innerHeight - b.top + 6 }) });
+  const under = (b: DOMRect, height: number, width = 240): CSSProperties => ({ left: Math.max(8, Math.min(b.left, innerWidth - width - 8)), ...(innerHeight - b.bottom > height + 16 ? { top: b.bottom + 6 } : { bottom: innerHeight - b.top + 6 }) });
 
   /** The block level with the pointer gets the grip, beside its first line. */
   function hover(e: ReactPointerEvent) {
     if (!canEdit || coarse.matches || narrow.matches || gripOpen || drop || e.buttons) return;
     const page = root.current!.getBoundingClientRect();
-    const el = document.elementFromPoint(page.left + 4, e.clientY)?.closest<HTMLElement>(".blk");
+    // A table, an equation and a sandbox are drawn over their blocks: the pointer finds what is drawn, which says whose it is.
+    const hit = document.elementFromPoint(page.left + 4, e.clientY);
+    const over = hit?.closest<HTMLElement>("[data-for]");
+    const el = over ? editor?.el(over.dataset.for!) : hit?.closest<HTMLElement>(".blk");
     if (!el?.dataset.id) return setGrip(undefined);
     const style = getComputedStyle(el);
-    // A sandbox's first line is under its preview: its grip is beside its head, at the top of its card.
-    const top = el.getBoundingClientRect().top + (el.dataset.kind === "sandbox" ? 6 : parseFloat(style.paddingTop) + (parseFloat(style.lineHeight) - 28) / 2);
+    // A sandbox's first line is under its preview, and a table has none: their grip is at the top of their card. An
+    // equation's is beside its middle, or the middle of its first lines where it is a tall one.
+    const drawn = { sandbox: 6, table: 6, math: Math.min(over?.offsetHeight ?? 48, 96) / 2 - 14 }[el.dataset.kind as string];
+    const top = el.getBoundingClientRect().top + (drawn ?? parseFloat(style.paddingTop) + (parseFloat(style.lineHeight) - 28) / 2);
     if (grip?.id !== el.dataset.id || grip.top !== top) setGrip({ id: el.dataset.id, top, left: page.left - 30 });
   }
 
@@ -1425,20 +1685,24 @@ function Sheet({ file, state, canEdit, people, send, say, onDuplicate, onDelete,
                     align="start"
                     tip="Change icon"
                     trigger={
-                      <button type="button" className="page-icon" aria-label={`Icon: ${icon}`} data-pick="icon">
-                        <span key={icon}>{icon}</span>
+                      <button type="button" className="page-icon" aria-label={`Icon: ${iconSaid(icon)}`} data-pick="icon">
+                        <span key={icon}>
+                          <PageIcon icon={icon} size={44} />
+                        </span>
                       </button>
                     }
                   >
-                    {(close) => <Icons value={state.icon} onPick={(to) => (close(), send({ icon: to }))} />}
+                    {(close) => <IconPicker value={state.icon} onPick={(to) => (close(), send({ icon: to }))} />}
                   </Pop>
                 ) : (
-                  <div className="page-icon" role="img" aria-label={`Icon: ${icon}`}>
-                    <span key={icon}>{icon}</span>
+                  <div className="page-icon" role="img" aria-label={`Icon: ${iconSaid(icon)}`}>
+                    <span key={icon}>
+                      <PageIcon icon={icon} size={44} />
+                    </span>
                   </div>
                 ))}
             </Fold>
-            <Fold open={canEdit && (!state.icon || !state.cover)}>
+            <Fold open={canEdit && (!state.icon || !state.cover || !state.details)}>
               <div className="adds">
                 {!state.icon && (
                   <Pop
@@ -1451,7 +1715,7 @@ function Sheet({ file, state, canEdit, people, send, say, onDuplicate, onDelete,
                       </button>
                     }
                   >
-                    {(close) => <Icons value="" onPick={(to) => (close(), send({ icon: to }))} />}
+                    {(close) => <IconPicker value="" onPick={(to) => (close(), send({ icon: to }))} />}
                   </Pop>
                 )}
                 {!state.cover && (
@@ -1468,7 +1732,29 @@ function Sheet({ file, state, canEdit, people, send, say, onDuplicate, onDelete,
                     {(close) => <Covers value="" dark={dark} motion={state.coverMotion} onPick={(to) => (close(), send({ cover: to }))} onMotion={(coverMotion) => send({ coverMotion })} />}
                   </Pop>
                 )}
+                {!state.details && (
+                  <button type="button" className="tb" onClick={() => send({ details: true })}>
+                    <Icon name={Tag01Icon} />
+                    <span>Add details</span>
+                  </button>
+                )}
               </div>
+            </Fold>
+            {/* On a page inside another, right over its title: the pages it is inside, outermost first, each a way back to it. */}
+            <Fold open={trail.length > 0}>
+              {trail.length > 0 && (
+                <nav className="crumbs" aria-label="Inside">
+                  {trail.map((p) => (
+                    <Fragment key={p.file.actor}>
+                      <button type="button" className="crumb" onClick={() => void alto.files.open(p.file.address).catch((e: unknown) => say(errorText(e), true))}>
+                        <PageMark icon={p.icon} />
+                        <span>{p.title || "Untitled"}</span>
+                      </button>
+                      <span aria-hidden>/</span>
+                    </Fragment>
+                  ))}
+                </nav>
+              )}
             </Fold>
           </div>
           <textarea
@@ -1499,7 +1785,34 @@ function Sheet({ file, state, canEdit, people, send, say, onDuplicate, onDelete,
               else if (e.key === "Enter" || (e.key === "ArrowDown" && end)) editor?.focus();
             }}
           />
-          <Sandboxes editor={editor} root={root} blocks={blocks} at={chosen?.collapsed && !chosen.whole ? chosen.ids[0] : undefined} />
+          {/* The page's details, where it shows them: its tags, which are given here, when it was made and by whom. */}
+          <Fold open={state.details}>
+            {state.details && (
+              <div className="details">
+                <div className="detail">
+                  <span>Tags</span>
+                  <Tags tags={state.tags} canEdit={canEdit} onChange={(tags) => send({ tags })} />
+                </div>
+                {state.created > 0 && (
+                  <div className="detail">
+                    <span>Created</span>
+                    <span>{WHEN.format(state.created)}</span>
+                  </div>
+                )}
+                {author && (
+                  <div className="detail">
+                    <span>Author</span>
+                    <span className="detail-who">
+                      <Avatar name={author.name} image={author.image} icon={author.name || author.image ? undefined : UserIcon} size={18} />
+                      {author.name ?? (author.me ? "You" : "Someone")}
+                    </span>
+                  </div>
+                )}
+                {canEdit && <IconButton icon={Cancel01Icon} label="Hide details" className="details-hide" onClick={() => send({ details: false })} />}
+              </div>
+            )}
+          </Fold>
+          <Drawn editor={editor} root={root} blocks={blocks} at={chosen && !chosen.whole && chosen.ids.length === 1 ? chosen.ids[0] : undefined} canEdit={canEdit} made={madeTable} say={say} />
           <div ref={root} className="doc" role="textbox" aria-multiline aria-label="Page" aria-readonly={!canEdit} spellCheck={prefs.spell} data-refocus />
           {/* An empty page, in the look of Alto's Home when empty: two ways to start, a template or a file of the person's. */}
           {blank && canEdit && (
@@ -1546,7 +1859,7 @@ function Sheet({ file, state, canEdit, people, send, say, onDuplicate, onDelete,
             trigger={
               <button type="button" className="pill is-words page-name">
                 <span key={state.icon} aria-hidden>
-                  {state.icon || <Icon name={File01Icon} />}
+                  {drawn(state.icon) ? <PageIcon icon={state.icon} size={16} /> : <Icon name={File01Icon} />}
                 </span>
                 <span>{state.title || "Untitled"}</span>
                 <Icon name="chevron-down" />
@@ -1688,12 +2001,24 @@ function Sheet({ file, state, canEdit, people, send, say, onDuplicate, onDelete,
 
       <Float show={!!slash && found.length > 0 && !!live}>
         {() => (
-        <div className="menu floats" role="listbox" aria-label="Blocks" style={under(live!, Math.min(found.length * 29 + 12, 320))} onMouseDown={(e) => e.preventDefault()}>
+        // After Base's DocSlashMenu: a section under its name, a hairline between two, and beside each row what it is.
+        <div className="menu floats slash" role="listbox" aria-label="Insert a block" style={under(live!, Math.min(8 + found.length * 32 + sections.length * 28 + (sections.length - 1) * 9, 352), 320)} onMouseDown={(e) => e.preventDefault()}>
           {found.map((k, i) => (
-            <div key={k.kind} className="mi" role="option" aria-selected={i === at} data-highlighted={i === at || undefined} onPointerMove={() => i !== at && setRow(i)} onClick={() => choose(k)}>
-              <Icon name={k.icon} size={16} />
-              <span className="mi-text">{k.label}</span>
-            </div>
+            <Fragment key={k.kind}>
+              {k.group !== found[i - 1]?.group && (
+                <>
+                  {i > 0 && <div className="slash-line" role="presentation" />}
+                  <div className="slash-group" role="presentation">
+                    {k.group}
+                  </div>
+                </>
+              )}
+              <div className="slash-item" role="option" aria-selected={i === at} ref={i === at ? (el) => el?.scrollIntoView({ block: "nearest" }) : undefined} onPointerMove={() => i !== at && setRow(i)} onClick={() => choose(k)}>
+                <Icon name={k.icon} size={16} />
+                <span>{k.label}</span>
+                <small>{k.about}</small>
+              </div>
+            </Fragment>
           ))}
         </div>
         )}
@@ -1716,11 +2041,7 @@ function Sheet({ file, state, canEdit, people, send, say, onDuplicate, onDelete,
               </button>
             }
           >
-            {TURNS.map((k) => (
-              <Item key={k.kind} icon={k.icon} checked={k.kind === chosen!.kind} onSelect={() => editor!.turn(k.kind, turned)}>
-                {k.label}
-              </Item>
-            ))}
+            <Turns checked={chosen!.kind} onTurn={(to) => editor!.turn(to, turned)} />
           </Menu>
           )}
           {worded && (
@@ -1729,8 +2050,18 @@ function Sheet({ file, state, canEdit, people, send, say, onDuplicate, onDelete,
               {MARKS.map((m) => (
                 <IconButton key={m.mark} icon={m.icon} label={m.label} shortcut={whole ? undefined : m.shortcut} on={!!(chosen!.marks & BIT[m.mark])} onClick={() => editor!.mark(m.mark)} />
               ))}
-              <Pop label="Link" side="bottom" onOpenChange={setBusy} trigger={<IconButton icon={Link02Icon} label="Link" shortcut={whole ? undefined : "mod+k"} on={!!chosen!.href} data-link />}>
-                {(close) => <LinkForm href={chosen!.href} onSet={(href) => (close(), editor!.link(href))} />}
+              <Pop label="Color" side="bottom" onOpenChange={setBusy} trigger={<IconButton icon={TextColorIcon} label="Color" on={!!(chosen!.color || chosen!.bg)} />}>
+                {() => (
+                  <Colors
+                    color={chosen!.color}
+                    bg={chosen!.bg}
+                    callout={chosen!.kind === "callout" ? { now: blocks.find((b) => b.id === chosen!.ids[0])?.color } : undefined}
+                    onPick={(which, name) => (which === "callout" ? editor!.look(chosen!.ids, { color: name }) : editor!.color(which, name))}
+                  />
+                )}
+              </Pop>
+              <Pop label="Link" side="bottom" onOpenChange={(open) => (setBusy(open), open && listed.reload())} trigger={<IconButton icon={Link02Icon} label="Link" shortcut={whole ? undefined : "mod+k"} on={!!chosen!.href} data-link />}>
+                {(close) => <LinkForm href={chosen!.href} pages={(listed.pages ?? []).filter((p) => p.file.actor !== file)} onSet={(href) => (close(), editor!.link(href))} />}
               </Pop>
               {chosen!.href && <IconButton icon={Unlink02Icon} label="Remove link" onClick={() => editor!.link(undefined)} />}
             </>
@@ -1750,9 +2081,10 @@ function Sheet({ file, state, canEdit, people, send, say, onDuplicate, onDelete,
         {() => (
         <div ref={sized} className="pill floats linked" style={over(live!, 32, true)}>
           <Tip label="Open link">
-            <button type="button" className="tb" onMouseDown={(e) => e.preventDefault()} onClick={() => void alto.openExternal(chosen!.href!).catch(() => {})}>
-              <Icon name={Link02Icon} />
-              <span>{chosen!.href!.replace(/^https?:\/\/(www\.)?|^mailto:/, "")}</span>
+            <button type="button" className="tb" onMouseDown={(e) => e.preventDefault()} onClick={() => openLink(chosen!.href!)}>
+              {/* A link to a page is said by that page's name, as it is now. */}
+              <Icon name={pageOf(chosen!.href) ? LinkSquare02Icon : Link02Icon} />
+              <span>{pageOf(chosen!.href) ? (listed.pages?.find((p) => p.file.actor === pageOf(chosen!.href))?.title || "Untitled") : chosen!.href!.replace(/^https?:\/\/(www\.)?|^mailto:/, "")}</span>
             </button>
           </Tip>
           <IconButton icon={Unlink02Icon} label="Remove link" onClick={() => editor!.link(undefined)} />
@@ -1773,15 +2105,22 @@ function Sheet({ file, state, canEdit, people, send, say, onDuplicate, onDelete,
               if (open) held.current?.choose([grip!.id]);
             }}
             trigger={<IconButton icon={DragDropVerticalIcon} label="Drag to move, press for more" side="left" onPointerDown={(e) => drag(e, grip!.id)} />}>
-            {gripped!.kind !== "divider" && (
+            {!SOLIDS.includes(gripped!.kind) && (
               <>
                 <Sub icon={TextFontIcon} label="Turn into" width={188}>
-                  {TURNS.map((k) => (
-                    <Item key={k.kind} icon={k.icon} checked={k.kind === gripped!.kind} onSelect={() => editor!.turn(k.kind, [grip!.id])}>
-                      {k.label}
-                    </Item>
-                  ))}
+                  <Turns checked={gripped!.kind} onTurn={(to) => editor!.turn(to, [grip!.id])} />
                 </Sub>
+                {/* A callout's ground and the color of its words: the plain one, or one of the colors, each shown as it is. Its icon is picked on the icon itself. */}
+                {gripped!.kind === "callout" &&
+                  (["color", "ink"] as const).map((which) => (
+                    <Sub key={which} icon={which === "color" ? PaintBoardIcon : TextColorIcon} label={which === "color" ? "Background" : "Text color"} width={172}>
+                      {[undefined, ...COLORS].map((name) => (
+                        <Item key={name ?? "none"} media={<span className={`swatch callout-swatch is-${which}`} style={name && ({ "--c": `var(--${which === "color" ? "bg" : "tx"}-${name})` } as CSSProperties)} />} checked={gripped![which] === name} onSelect={() => editor!.look([grip!.id], { [which]: name })}>
+                          {name ? name[0]!.toUpperCase() + name.slice(1) : "Default"}
+                        </Item>
+                      ))}
+                    </Sub>
+                  ))}
                 <Line />
               </>
             )}
@@ -1910,6 +2249,27 @@ function Sheet({ file, state, canEdit, people, send, say, onDuplicate, onDelete,
           </section>
         </Panel>
       )}
+      {/* The person's pages, to link to one where the caret is: the link is that page's name. */}
+      <Dialog open={linking} onOpenChange={setLinking} title="Link to a page" about="Pick one of your pages. A link to it goes where you were typing." width={400}>
+        <div className="link-pages is-all" role="group" aria-label="Your pages">
+          {tree((listed.pages ?? []).filter((p) => p.file.actor !== file)).map((p) => (
+            <button
+              key={p.file.actor}
+              type="button"
+              className="link-page"
+              style={{ paddingLeft: 8 + p.depth * 16 }}
+              onClick={() => {
+                setLinking(false);
+                editor?.linkTo(`page:${p.file.actor}`, p.title || "Untitled");
+              }}
+            >
+              <PageMark icon={p.icon} />
+              <span>{p.title || "Untitled"}</span>
+            </button>
+          ))}
+          {!listed.pages?.some((p) => p.file.actor !== file) && <p className="link-none">You have no other pages yet.</p>}
+        </div>
+      </Dialog>
       <Confirm open={clearing} onOpenChange={setClearing} title="Clear this page?" action="Clear" onAction={() => editor?.remove(blocks.map((b) => b.id))}>
         Everything written on it goes, for everyone on it. Its title, icon and cover stay, and Undo brings the writing back.
       </Confirm>
@@ -1953,7 +2313,8 @@ function Page({ worker, onSettled }: { worker: LiveWorker; onSettled: () => void
   // has no name for stays without.
   const [known, setKnown] = useState<Record<string, { name?: string; image?: string }>>({});
   const peers = state?.peers ?? [];
-  const unknown = [...new Set(peers.map((p) => p.user))].filter((u) => u && !(u in known)).join(" ");
+  // And the page's author's, who may not be here.
+  const unknown = [...new Set([...peers.map((p) => p.user), state?.author ?? ""])].filter((u) => u && !(u in known)).join(" ");
   useEffect(() => {
     if (!unknown) return;
     let gone = false;
@@ -2046,7 +2407,7 @@ function Page({ worker, onSettled }: { worker: LiveWorker; onSettled: () => void
   /** A copy of what this page holds now. Who this one is shared with, and its pin, stay with it. */
   const duplicate = () => {
     const now = page.current;
-    if (now) make({ title: `${now.title || "Untitled"} copy`.slice(0, MAX.title), ...(now.icon && { icon: now.icon }), ...(now.cover && { cover: now.cover, coverMotion: now.coverMotion }), ...diff([], now.order.flatMap((b) => now.blocks[b] ?? [])) });
+    if (now) make({ title: `${now.title || "Untitled"} copy`.slice(0, MAX.title), ...(now.icon && { icon: now.icon }), ...(now.cover && { cover: now.cover, coverMotion: now.coverMotion }), ...(now.tags.length > 0 && { tags: now.tags }), ...(now.details && { details: true }), ...diff([], now.order.flatMap((b) => now.blocks[b] ?? [])) });
   };
   // Alto asks the person first, saying what Delete does to this file, and closes the page once it is gone.
   const remove = () =>
@@ -2058,7 +2419,7 @@ function Page({ worker, onSettled }: { worker: LiveWorker; onSettled: () => void
   return (
     <>
       {/* Until its state comes there is the skeleton (App); Waiting says why it can't come. */}
-      {state ? <Sheet file={worker.id} state={state} canEdit={canEdit} people={people} send={send} say={said} onDuplicate={duplicate} onDelete={remove} onMake={make} onChange={change} onShare={share} editor={editor} /> : connection.degraded && <Waiting connection={connection} worker={worker} what="page" />}
+      {state ? <Sheet file={worker.id} state={state} canEdit={canEdit} people={people} author={state.author ? { ...known[state.author], me: state.author === self } : undefined} send={send} say={said} onDuplicate={duplicate} onDelete={remove} onMake={make} onChange={change} onShare={share} editor={editor} /> : connection.degraded && <Waiting connection={connection} worker={worker} what="page" />}
       <Toasts connection={connection} canEdit={canEdit} toasts={toasts} onClose={(id) => setToasts((all) => all.filter((t) => t.id !== id))} />
     </>
   );
@@ -2094,15 +2455,31 @@ function Wait({ shape }: { shape?: Shape }) {
               </div>
             )}
             {shape.adds && <div className="adds" />}
+            {shape.crumbs && (
+              <div className="crumbs">
+                <Skeleton width={120} height={12} />
+              </div>
+            )}
           </div>
           <div className="wait-title">
             <Skeleton width={shape.title} height={26} radius={8} />
           </div>
+          {/* Its details, as high as they were. */}
+          {!!shape.details && (
+            <div className="details" style={{ height: shape.details }}>
+              <Skeleton width={220} height={12} />
+            </div>
+          )}
           {/* The blocks' own elements and styles, with a bar for each line of words: each is as high as it will be. */}
           <div ref={doc} className="doc">
             {rows.map((row, i) =>
               row.kind === "divider" ? (
                 <hr key={i} className="blk" />
+              ) : row.kind === "table" ? (
+                // A table waits as one piece, as high as it was.
+                <div key={i} className="blk" data-kind="table" style={{ height: row.high }}>
+                  <Skeleton width="100%" height="100%" radius={10} />
+                </div>
               ) : (
                 <div key={i} className="blk" data-kind={row.kind} data-indent={row.indent} data-view={row.kind === "sandbox" ? "preview" : undefined}>
                   {Array.from({ length: row.lines }, (_, line) => (

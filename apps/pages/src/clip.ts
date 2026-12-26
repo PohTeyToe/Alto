@@ -1,14 +1,14 @@
 // Blocks in and out as text: lines of Markdown pasted alone read as blocks, and blocks written as Markdown and as HTML,
 // for a copy of whole blocks and for Copy as Markdown. What is pasted with its HTML is Lexical's to read (editor.ts).
-import { CODES, LISTS, MAX, type Block, type Kind } from "../backend/src/doc";
-import { BIT, fromMarkdown, plain, toMarkdown, type Run } from "./inline";
+import { CODES, LISTS, MAX, TABLE, tableRows, tableText, type Block, type Kind } from "../backend/src/doc";
+import { BIT, fromMarkdown, plain, toMarkdown, type Color, type Run } from "./inline";
 
 /** A block with no id yet. */
 export type Loose = Omit<Block, "id">;
 
 const loose = (kind: Kind, runs: Run[], more: { checked?: boolean; indent?: number } = {}): Loose => ({
   kind,
-  text: CODES.includes(kind) ? plain(runs) : kind === "divider" ? "" : toMarkdown(runs),
+  text: CODES.includes(kind) || kind === "table" ? plain(runs) : kind === "divider" ? "" : toMarkdown(runs),
   ...(kind === "todo" && more.checked && { checked: true as const }),
   ...(LISTS.includes(kind) && more.indent && { indent: Math.min(more.indent, MAX.indent) }),
 });
@@ -16,7 +16,26 @@ const loose = (kind: Kind, runs: Run[], more: { checked?: boolean; indent?: numb
 /** Whether a fence's first line says that what it holds is a sandbox: the word after its ticks, alone or after a language. */
 export const fenceKind = (line: string): Kind => (/^\s*```.*\bsandbox\s*$/.test(line) ? "sandbox" : "code");
 
-/** Copied text as blocks, a line each, read as Markdown: "# ", "- ", "1. ", "- [ ] ", "> ", a fence of ``` and "---". */
+/** GitHub's kinds of note that are a callout of a color: a callout of another color, or of none, is a plain NOTE there. */
+const NOTES: [string, Color][] = [["TIP", "green"], ["IMPORTANT", "purple"], ["WARNING", "yellow"], ["CAUTION", "red"]];
+
+/** A table's rows, or one empty cell where its text can't be read. */
+export function rowsOf(text: string): string[][] {
+  try {
+    return tableRows(text);
+  } catch {
+    return [[""]];
+  }
+}
+/** A cell in a line of a Markdown table: its line breaks as <br>, its bars escaped. And back. */
+const toCell = (words: string) => words.replace(/\\/g, "\\\\").replace(/\|/g, "\\|").replace(/\n/g, "<br>");
+const fromCell = (cell: string) => cell.trim().replace(/<br\s*\/?>/gi, "\n").replace(/\\([\\|])/g, "$1");
+/** A line of a Markdown table as its cells: split at the bars that aren't escaped, without the bars at its ends. */
+const cellsOf = (line: string) => (line.trim().replace(/^\|/, "").replace(/\|$/, "").match(/(?:\\.|[^|\\])*(?:\||$)/g) ?? []).slice(0, -1).map((cell) => fromCell(cell.replace(/\|$/, "")));
+/** Whether a line is the one under a Markdown table's headings: |---|:--:|. */
+const ruled = (line: string) => /^\s*\|?\s*:?-{1,}:?\s*(\|\s*:?-{1,}:?\s*)*\|?\s*$/.test(line) && line.includes("-") && line.includes("|");
+
+/** Copied text as blocks, a line each, read as Markdown: "# ", "- ", "1. ", "- [ ] ", "> ", a fence of ```, "---", and a table's lines of cells between bars. */
 export function fromText(text: string): Loose[] {
   const out: Loose[] = [];
   const lines = text.replace(/\r\n?/g, "\n").split("\n");
@@ -30,7 +49,41 @@ export function fromText(text: string): Loose[] {
         continue;
       }
     }
+    // Math: the lines between two lines of two dollar signs, or one line between them.
+    const equation = /^\s*\$\$(.+)\$\$\s*$/.exec(line);
+    if (equation) {
+      out.push({ kind: "math", text: equation[1]!.trim() });
+      continue;
+    }
+    if (/^\s*\$\$\s*$/.test(line)) {
+      const close = lines.findIndex((l, j) => j > i && /^\s*\$\$\s*$/.test(l));
+      if (close > 0) {
+        out.push({ kind: "math", text: lines.slice(i + 1, close).join("\n") });
+        i = close;
+        continue;
+      }
+    }
     if (!line.trim()) continue;
+    // A callout: a quote whose first line is a note's mark, [!NOTE], with the quote's lines after it.
+    const note = /^>\s?\[!(\w+)\]\s*(.*)$/.exec(line);
+    if (note) {
+      const said = note[2] ? [note[2]] : [];
+      let j = i + 1;
+      for (; j < lines.length && /^>/.test(lines[j]!); j++) said.push(lines[j]!.replace(/^>\s?/, ""));
+      const color = NOTES.find(([kind]) => kind === note[1]!.toUpperCase())?.[1];
+      out.push({ ...loose("callout", fromMarkdown(said.join("\n"))), ...(color && { color }) });
+      i = j - 1;
+      continue;
+    }
+    // A table: a line of headings between bars, the line of dashes under it, and a line a row after.
+    if (line.includes("|") && ruled(lines[i + 1] ?? "")) {
+      const rows = [cellsOf(line)];
+      let j = i + 2;
+      for (; j < lines.length && lines[j]!.includes("|") && lines[j]!.trim(); j++) rows.push(cellsOf(lines[j]!));
+      out.push({ kind: "table", text: tableText(rows.slice(0, TABLE.rows).map((r) => r.slice(0, TABLE.columns))) });
+      i = j - 1;
+      continue;
+    }
     const row = /^(\s*)(?:([-*+])|(\d+)[.)])\s+(?:\[([ xX])\]\s+)?(.*)$/.exec(line);
     const head = /^(#{1,6})\s+(.*)$/.exec(line);
     const quote = /^>\s?(.*)$/.exec(line);
@@ -43,21 +96,37 @@ export function fromText(text: string): Loose[] {
   return out;
 }
 
-const PREFIX: Record<Kind, string> = { text: "", h1: "# ", h2: "## ", h3: "### ", bullet: "- ", number: "1. ", todo: "- [ ] ", quote: "> ", code: "", sandbox: "", divider: "---" };
+const PREFIX: Record<Kind, string> = { text: "", h1: "# ", h2: "## ", h3: "### ", bullet: "- ", number: "1. ", todo: "- [ ] ", quote: "> ", callout: "", code: "", math: "", sandbox: "", table: "", divider: "---" };
+
+/** A table as Markdown: its headings between bars, a line of dashes, and a line a row. */
+const tableMarkdown = (rows: string[][]) => [rows[0]!, rows[0]!.map(() => "---"), ...rows.slice(1)].map((row, i) => `| ${row.map((cell) => (i === 1 ? cell : toCell(cell))).join(" | ")} |`).join("\n");
 
 /** Blocks as Markdown, a line each, with an empty line between those that aren't rows of one list. */
 export function toText(blocks: Loose[]): string {
   return blocks
     .map((b, i) => {
       // A sandbox is a fence of HTML that says so, which this app reads back as one and any other reads as code.
-      const line = CODES.includes(b.kind) ? `\`\`\`${b.kind === "sandbox" ? "html sandbox" : ""}\n${b.text}\n\`\`\`` : "  ".repeat(b.indent ?? 0) + (b.checked ? "- [x] " : PREFIX[b.kind]) + b.text;
+      // A callout is GitHub's note: a quote whose first line says so. Math is its LaTeX between lines of two dollar signs.
+      const line = b.kind === "callout" ? [`[!${NOTES.find(([, color]) => color === b.color)?.[0] ?? "NOTE"}]`, ...b.text.split("\n")].map((l) => `> ${l}`).join("\n") : b.kind === "math" ? `$$\n${b.text}\n$$` : b.kind === "table" ? tableMarkdown(rowsOf(b.text)) : CODES.includes(b.kind) ? `\`\`\`${b.kind === "sandbox" ? "html sandbox" : ""}\n${b.text}\n\`\`\`` : "  ".repeat(b.indent ?? 0) + (b.checked ? "- [x] " : PREFIX[b.kind]) + b.text;
       const next = blocks[i + 1];
       return line + (!next ? "" : LISTS.includes(b.kind) && LISTS.includes(next.kind) ? "\n" : "\n\n");
     })
     .join("");
 }
 
-const TAG: Record<number, string> = { [BIT.bold]: "strong", [BIT.italic]: "em", [BIT.underline]: "u", [BIT.strike]: "s", [BIT.code]: "code" };
+/** Each color as a light page draws it (styles.css's --tx and --bg): to write in, and to stand on. */
+const HUES: Record<Color, [string, string]> = {
+  gray: ["#787774", "#e3e2e0"],
+  brown: ["#976d57", "#eee0da"],
+  orange: ["#cc772f", "#fadec9"],
+  yellow: ["#b8860b", "#fdecc8"],
+  green: ["#448361", "#dbeddb"],
+  blue: ["#337ea9", "#d3e5ef"],
+  purple: ["#9065b0", "#e8deee"],
+  pink: ["#c14c8a", "#f5e0e9"],
+  red: ["#d44c47", "#ffe2dd"],
+};
+const TAG: Record<number, string> = { [BIT.bold]: "strong", [BIT.italic]: "em", [BIT.underline]: "u", [BIT.strike]: "s", [BIT.code]: "code", [BIT.highlight]: "mark" };
 const safe = (text: string) => text.replace(/[&<>"]/g, (ch) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[ch]!);
 
 function inlineHtml(b: Loose): string {
@@ -65,6 +134,8 @@ function inlineHtml(b: Loose): string {
     .map((run) => {
       let html = safe(run.text).replace(/\n/g, "<br>");
       for (const [bit, tag] of Object.entries(TAG)) if (run.marks & Number(bit)) html = `<${tag}>${html}</${tag}>`;
+      // A color goes out as the one a light page draws: what reads the HTML has none of the page's own.
+      if (run.color || run.bg) html = `<span style="${[run.color && `color:${HUES[run.color][0]}`, run.bg && `background-color:${HUES[run.bg][1]}`].filter(Boolean).join(";")}">${html}</span>`;
       return run.href ? `<a href="${safe(run.href)}">${html}</a>` : html;
     })
     .join("");
@@ -90,8 +161,10 @@ export function toHtml(blocks: Loose[]): string {
     }
     shut(0);
     if (b.kind === "divider") out += "<hr>";
+    else if (b.kind === "table") out += `<table>${rowsOf(b.text).map((row, i) => `<tr>${row.map((cell) => `<t${i ? "d" : "h"}>${safe(cell).replace(/\n/g, "<br>")}</t${i ? "d" : "h"}>`).join("")}</tr>`).join("")}</table>`;
     else if (CODES.includes(b.kind)) out += `<pre><code>${safe(b.text)}</code></pre>`;
     else if (b.kind === "quote") out += `<blockquote>${inlineHtml(b)}</blockquote>`;
+    else if (b.kind === "callout") out += `<aside${b.color || b.ink ? ` style="${[b.color && `background-color:${HUES[b.color][1]}`, b.ink && `color:${HUES[b.ink][0]}`].filter(Boolean).join(";")}"` : ""}>${inlineHtml(b)}</aside>`;
     else out += `<${b.kind === "text" ? "p" : b.kind}>${inlineHtml(b)}</${b.kind === "text" ? "p" : b.kind}>`;
   }
   shut(0);
@@ -110,6 +183,8 @@ export function toPlain(blocks: Loose[]): string {
         counts.length = depth + 1;
       } else counts.length = LISTS.includes(b.kind) ? Math.min(counts.length, depth) : 0;
       const mark = b.kind === "bullet" ? "\u2022 " : b.kind === "number" ? `${counts[depth]}. ` : b.kind === "todo" ? (b.checked ? "[x] " : "[ ] ") : "";
+      // A table's rows are lines of their cells with a tab between, as a sheet pastes them.
+      if (b.kind === "table") return rowsOf(b.text).map((row) => row.map((cell) => cell.replace(/\s+/g, " ")).join("\t")).join("\n");
       return b.kind === "divider" ? "\u2014\u2014\u2014" : "  ".repeat(depth) + mark + (CODES.includes(b.kind) ? b.text : plain(fromMarkdown(b.text)));
     })
     .join("\n");
