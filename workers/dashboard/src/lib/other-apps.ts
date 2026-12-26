@@ -2,7 +2,7 @@
 // the server lets read each list (catalog.ts), kept while the shell runs, and added or opened from there.
 import { copyOf } from "../../app-moves";
 import { CATEGORIES, OTHER_CATEGORY } from "../../explore/categories";
-import { getHomeLayout, hideFromHome, showOnHome, type AppSummary, type InstalledApp, type SavedHome } from "./apps";
+import { getApp, getHomeLayout, hideFromHome, listApps, showOnHome, type AppSummary, type InstalledApp, type SavedHome } from "./apps";
 import { awayEntry, loadCatalog, loadUnpublished, newestBuild, openStoreApp, storeApp, type CatalogApp } from "./catalog";
 import { accountNow, CloudError } from "./cloud";
 import { addedByPerson } from "./first-open";
@@ -11,8 +11,8 @@ import { publisherLabel } from "./publisher";
 import { parseDid, PublisherUnavailableError } from "./swbn/identity";
 import { BundleRangeError, outage } from "./swbn/range";
 
-/** The store's category for it, in Explore's words. */
-const categoryOf = ({ category }: CatalogApp) => (category && Object.hasOwn(CATEGORIES, category) ? CATEGORIES[category as keyof typeof CATEGORIES] : OTHER_CATEGORY);
+/** The store's category for it, in Explore's words: null for one not published yet that has none. */
+const categoryOf = ({ category }: CatalogApp, from: From) => (category && Object.hasOwn(CATEGORIES, category) ? CATEGORIES[category as keyof typeof CATEGORIES] : from === "catalog" ? OTHER_CATEGORY : null);
 
 /** Which list an app is in: the store's, else the repository's of what the store doesn't list yet. */
 type From = "catalog" | "repo";
@@ -36,6 +36,8 @@ export interface OtherApp {
   from?: From;
   /** It has no build yet, so there is nothing to open or add. */
   soon?: true;
+  /** It has a sandbox, as one here does: a copy to try before it is added (openedOther), and its code. */
+  sandbox?: true;
   /** It is the person's, on their Home from another device of theirs. Only then is it on Home, or can be put there (`onHome`). */
   otherDevice?: true;
   onHome?: true;
@@ -92,7 +94,7 @@ export async function otherLists(): Promise<{ read?: Listed[]; coming?: true }> 
 export function listedAs(read: Listed[] | undefined, app: Pick<AppSummary, "bundleId">): { from?: From; category: string | null } | undefined {
   if (!read) return undefined;
   const one = read.find(({ app: c }) => copyOf([app], c.id));
-  return { ...(one ? { from: one.from } : {}), category: one?.from === "catalog" ? categoryOf(one.app) : null };
+  return { ...(one ? { from: one.from } : {}), category: one ? categoryOf(one.app, one.from) : null };
 }
 
 /** The one of `home`'s that only the person's other devices have (home-sync.ts) that is the app `did`. */
@@ -132,9 +134,9 @@ const listedOf = (read: Listed[], apps: readonly AppSummary[]): OtherApp[] =>
       ...(icon ? { icon } : {}),
       ...(app.description ? { description: app.description } : {}),
       ...(app.latest ? { version: app.latest.entry.version } : {}),
-      category: from === "catalog" ? categoryOf(app) : null,
+      category: categoryOf(app, from),
       from,
-      ...(from === "repo" && !app.latest ? { soon: true as const } : {}),
+      ...(from === "repo" && !app.latest ? { soon: true as const } : { sandbox: true as const }),
     }));
 
 async function otherApp(key: string): Promise<CatalogApp> {
@@ -168,6 +170,14 @@ export async function otherOnHome(key: string, on: boolean): Promise<void> {
   const away = awayOf(await getHomeLayout(), key.slice(OTHER.length));
   if (!away) throw new CloudError("no-app", "That app isn't on your other devices any more.");
   await (on ? showOnHome : hideFromHome)([away.key]);
+}
+/** Its newest build here, to try before it is added: only opened (brought.ts), so it is in none of the person's lists until they add it. */
+export async function openedOther(key: string): Promise<InstalledApp> {
+  const app = await otherApp(key);
+  const here = copyOf(await listApps(), app.id);
+  const build = app.latest ?? (await newestBuild(app));
+  const { id } = here && build?.entry.hash && here.bundleHash === build.entry.hash ? here : await storeApp(app, true);
+  return (await getApp(id))!;
 }
 /** Its newest build, to read from where it is served. */
 export async function otherBuild(key: string): Promise<Pick<InstalledApp, "bundleId" | "bundle" | "bundleUrl" | "bundleHash">> {

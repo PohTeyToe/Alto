@@ -88,7 +88,7 @@ export function newHosts(): string[] {
 }
 
 /** The app's declared LiveWorker classes, in manifest order. */
-export function classesOf(app: InstalledApp): string[] {
+export function classesOf(app: Pick<InstalledApp, "manifest" | "bundle">): string[] {
   try {
     return appManifest(app).backend?.classes ?? [];
   } catch {
@@ -96,12 +96,14 @@ export function classesOf(app: InstalledApp): string[] {
   }
 }
 
+/** What says how an app is tried: its record here, or its build's manifest for one that isn't here (files-app.ts sandboxOf). */
+export type Tried = Pick<InstalledApp, "bundleId" | "remote" | "movesIn" | "placement" | "manifest" | "bundle">;
 /**
  * Whether the app runs on a file on this device with no LiveWorker behind it: it has no LiveWorkers, or its build says
  * it keeps such a file in its frame (alto.movesIn). Never an app from a URL, whose server keeps what is done in it, nor
  * Files or Browse, which show the person's own files wherever they run.
  */
-export const sandboxed = (app: InstalledApp): boolean => !app.remote && !mayListFiles(app.bundleId) && (app.movesIn === true || !classesOf(app).length);
+export const sandboxed = (app: Tried): boolean => !app.remote && !mayListFiles(app.bundleId) && (app.movesIn === true || !classesOf(app).length);
 
 /** The file an app runs on in its sandbox: nobody's, on this device only and in none of the person's lists, so what is done there stays there. */
 export const sandboxFile = (app: InstalledApp): LiveFile => ({ id: "sandbox", app: app.id, did: app.bundleId, kind: "local", title: "Sandbox", from: "new", createdAt: 0 });

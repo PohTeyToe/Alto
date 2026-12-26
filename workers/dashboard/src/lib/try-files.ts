@@ -9,7 +9,7 @@ import { backendApp, discardByDid, newLiveWorker } from "./backend";
 import { cloudTree, CloudError, dropCloudTreeCache, hasFile, loadAccount } from "./cloud";
 import type { LiveFile } from "./live-files";
 import { CLOUD } from "./live-workers/model";
-import { classesOf, sandboxed } from "./picker";
+import { classesOf, sandboxed, type Tried } from "./picker";
 import { mayListFiles } from "./public-apps";
 import { dropTryFile, noteTryFile, tryFiles, type TryFile } from "./try-list";
 
@@ -22,7 +22,7 @@ const DAY_MS = 86_400_000;
 const HIDDEN_MS = 7 * DAY_MS;
 
 /** Whether the app is tried on a file in the cloud. Not one whose files are servers (alto.placement): others reach those by their address. */
-export const triedInCloud = (app: InstalledApp): boolean => !app.remote && !mayListFiles(app.bundleId) && !sandboxed(app) && app.placement !== "server" && classesOf(app).length > 0;
+export const triedInCloud = (app: Tried): boolean => !app.remote && !mayListFiles(app.bundleId) && !sandboxed(app) && app.placement !== "server" && classesOf(app).length > 0;
 
 /** Deletes `file` for good, when it is surely nobody's (above). It stays on the list while that can't be told. */
 async function remove(file: TryFile): Promise<void> {

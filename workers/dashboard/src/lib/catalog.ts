@@ -183,12 +183,12 @@ export const awayEntry = (app: HomeApp, catalog?: readonly CatalogApp[]): Catalo
  * newest build the app's feed lists, which then updates it like any app; with no feed, the catalog's bundle, followed
  * as it changes. A members-only app's feed lists its builds at their public address by hash (workers/dashboard/store-uploads.ts
  * uploadsFeed), so it opens the same way. Downloaded and installed whole only when the build is on a host that
- * doesn't serve apps (servedFrom).
+ * doesn't serve apps (servedFrom). `opened`: only opened, not added (brought.ts), to try it.
  */
-export async function storeApp(c: CatalogApp): Promise<AppSummary> {
+export async function storeApp(c: CatalogApp, opened = false): Promise<AppSummary> {
   if (c.away) {
     const listed = (await storeOpen()) && listing(await loadCatalog().catch(() => []), c.away);
-    if (listed) return storeApp(listed);
+    if (listed) return storeApp(listed, opened);
     // From a URL, it opens from there.
     if (c.away.url) {
       const { openRemoteApp } = await import("./remote-apps");
@@ -206,7 +206,7 @@ export async function storeApp(c: CatalogApp): Promise<AppSummary> {
   if (hint && Date.now() >= hint.checked && Date.now() - hint.checked < 60_000) {
     const { src, hash } = hint.entry;
     // A pruned or stale hint falls back to the feed. No record is written before checking the expected hash.
-    const hosted = await installHosted(src, { kind: "url", value: src }, c.id, { expectedHash: hash, allowed }).catch(() => null);
+    const hosted = await installHosted(src, { kind: "url", value: src }, c.id, { expectedHash: hash, allowed, fromLink: opened }).catch(() => null);
     if (hosted) {
       await storeChecked(hosted.id, hint.entry, hint.checked);
       return hosted;
@@ -214,7 +214,7 @@ export async function storeApp(c: CatalogApp): Promise<AppSummary> {
   }
   const build = await newestBuild(c);
   const src = build?.entry.src ?? c.bundle;
-  const app = await installBuild(build?.entry ?? { src }, { did: c.id, followsUrl: !build, allowed });
+  const app = await installBuild(build?.entry ?? { src }, { did: c.id, followsUrl: !build, allowed, fromLink: opened });
   if (build && servedFrom(src)) await storeChecked(app.id, build.entry, build.checked);
   return app;
 }

@@ -24,7 +24,7 @@ import { listDevApps, promotedApp } from "./dev-store";
 import { deleteAsk, leaveAsk, type DeletePrompt } from "./delete-question";
 import { canLeave, DEVICE, deleteFile, deleteKind, fileIndex, filesSoFar, findFile, hostsOf, leaveFile, liveFileForLiveWorker, loadFileTree, loadTrash, SESSIONS_UNREAD, mustAnswer, openApp, openHomeFile, purgeFiles, restoreFile, savedName, type HomeFile } from "./files";
 import type { FileIndex, TrashedFile } from "../../../../packages/sdk/src/index.ts";
-import { createAnyFile, isCloudDraft, sandboxed } from "./picker";
+import { createAnyFile, isCloudDraft, sandboxed, type Tried } from "./picker";
 import { pinBefore, pinnedId, pinOf, readPinned, setPinned } from "./pinned";
 import { getLiveFile, notifyLiveFilesChanged, removeAppConfirm, removeAppsConfirm, updateLiveFile, type Eraser } from "./live-files";
 import { openWebTarget } from "./open-web-close.ts";
@@ -678,14 +678,20 @@ export async function dependenciesOf(key: string): Promise<{ dependencies?: Depe
 /** What Browse's Sandbox opens, before the app's key: whether there is a copy to try, and the files of its build. `sandbox` on an app in alto.files.all() says it has one. */
 export const SANDBOX = "sandbox:";
 export const CODE = "code:";
+/** What says how it is tried: its record here, or for one that isn't here its build's manifest. */
+async function triedOf(key: string): Promise<Tried> {
+  if (!key.startsWith(OTHER)) return listedApp(key);
+  const { manifest } = await otherSays(key);
+  return { bundleId: key.slice(OTHER.length), remote: undefined, movesIn: manifest?.movesIn, placement: manifest?.placement, manifest, bundle: new ArrayBuffer(0) };
+}
 /** `cloud`: the copy is a temporary file in the cloud, which is someone's, so there is one once they are signed in (`signIn`). */
 export async function sandboxOf(key: string): Promise<{ preview: boolean; cloud?: true; signIn?: true }> {
-  const app = await listedApp(key);
+  const app = await triedOf(key);
   if (sandboxed(app)) return { preview: true };
   if (!triedInCloud(app)) return { preview: false };
   return (await loadAccount()).status === "signed-in" ? { preview: true, cloud: true } : { preview: false, signIn: true };
 }
-export const codeOf = async (key: string): Promise<{ files: BuiltFile[] }> => ({ files: await builtFiles(await listedApp(key)) });
+export const codeOf = async (key: string): Promise<{ files: BuiltFile[] }> => ({ files: await builtFiles(await (key.startsWith(OTHER) ? otherBuild(key) : listedApp(key))) });
 
 /** Browse's New › Location: off to the sign-in of the host at this address, and back to where the person was once it's added. */
 export async function addLocation(address: string): Promise<void> {

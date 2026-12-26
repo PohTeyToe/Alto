@@ -5,7 +5,7 @@
 import { Add01Icon, ArrowUpRight01Icon, Delete02Icon, DollarCircleIcon, GitForkIcon, PackageIcon, PinIcon } from "@hugeicons/core-free-icons";
 import { Fragment, useEffect, useRef, useState, type ReactNode } from "react";
 import { ago } from "../ago";
-import { Icon, Item, LikeButton, Menu, ScrollFade, Skeleton, SkeletonReveal, Switch, Tip } from "../kit";
+import { Icon, IconButton, Item, LikeButton, Menu, ScrollFade, Skeleton, SkeletonReveal, Switch, Tip } from "../kit";
 import { logoOf } from "./logos";
 import { AppPicture, channelName, connectsBy, CUSTOM, DOES, Fact, Facts, FactsSkeleton, Long, mayIcon, Part, PartSkeleton, sentence, Source, STATES, ThingsSkeleton, Verified, When, Words } from "./parts";
 import { Sandbox } from "./sandbox";
@@ -55,9 +55,9 @@ export interface AppInfoProps {
   onInstalled: () => void;
 }
 
-/** Its picture, its name and who it is by, staying at the top, then its sandbox and all there is to say of it, scrolling under them, and at the foot what adds it, forks it and takes it away. */
+/** Its picture, its name and who it is by, with Open and its pin, staying at the top, then its sandbox and all there is to say of it, scrolling under them, and at the foot what adds it, forks it and takes it away. */
 export function AppInfo(props: AppInfoProps) {
-  const { app, live, cover, pin, add, adding, fork, remove } = props;
+  const { app, live, cover, open, pin, add, adding, fork, remove } = props;
   return (
     <div className="info">
       <header className="info-head">
@@ -66,6 +66,7 @@ export function AppInfo(props: AppInfoProps) {
           <h3>{app.name}</h3>
           {app.by && isVerified(app) ? <Verified by={sentence(app.by.replace(/ ✓$/, ""))} /> : <p>{app.by ? sentence(app.by) : "Application"}</p>}
         </div>
+        {open && !app.soon && <IconButton icon={ArrowUpRight01Icon} label="Open" side="top" aria-label={`Open ${app.name}`} onClick={open} />}
         {pin && (
           <Tip key={app.key} label={pin.on ? "Unpin" : "Pin"} side="top">
             <LikeButton icon={PinIcon} liked={pin.on} label={`${pin.on ? "Unpin" : "Pin"} ${app.name}`} onChange={pin.set} />
@@ -106,7 +107,7 @@ export function AppInfo(props: AppInfoProps) {
 }
 
 /** Laid out as settings are, with what can be changed changed right there. What isn't known of it is left out. */
-function About({ app, says, files, meta, open, home, onApp, askLimit, askFeed, onInstalled }: AppInfoProps) {
+function About({ app, says, files, meta, home, onApp, askLimit, askFeed, onInstalled }: AppInfoProps) {
   const { did, category, version, servedBy, source, from, added, soon } = app;
   const startPage = startsOn(app);
   const can = (what: Told) => canSay(what, app) && says(what);
@@ -115,13 +116,6 @@ function About({ app, says, files, meta, open, home, onApp, askLimit, askFeed, o
   return (
     <>
       <Facts label="Actions">
-        {open && (
-          <Fact name="Open app">
-            <button type="button" className="outline-btn" disabled={soon} onClick={open}>
-              Open
-            </button>
-          </Fact>
-        )}
         {home && <Fact name="On Home">{home.set ? <Switch label="On Home" on={home.on} onChange={home.set} /> : home.on ? "Yes" : "No"}</Fact>}
         <DidDocument did={did} />
       </Facts>
@@ -164,6 +158,7 @@ export function AppInfoSkeleton({ sandbox, preview }: { sandbox?: boolean; previ
           <Words width={112} line={22} />
           <Words width={64} />
         </div>
+        <Skeleton width={28} height={28} radius={14} />
       </div>
       <div className="info-about">
         <div>
@@ -172,7 +167,7 @@ export function AppInfoSkeleton({ sandbox, preview }: { sandbox?: boolean; previ
             <Words width="90%" line={18} />
           </div>
           <div className="about">
-            <PartSkeleton label="Actions" n={2} />
+            <PartSkeleton label="Actions" n={1} />
             <PartSkeleton label="Details" n={5} />
             <PartSkeleton label="Meta" n={2} />
           </div>

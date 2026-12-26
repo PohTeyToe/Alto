@@ -68,6 +68,7 @@
   height: 100%;
 }
 .info-head {
+  container: info-head / inline-size;
   display: flex;
   flex: none;
   align-items: center;
@@ -78,9 +79,15 @@
   flex: 1;
   min-width: 0;
 }
-.info-head > .like {
+.info-head > :is(.ib, .like) {
   flex: none;
   margin-right: -4px;
+}
+.info-head > .ib {
+  color: var(--ink-2);
+}
+.info-head > .ib + .like {
+  margin-left: -6px;
 }
 .info-head h3 {
   margin: 0;
@@ -109,6 +116,15 @@
 }
 .info-by svg {
   display: block;
+}
+/* In the narrowest panel, who it is by is cut short, not broken in a word: its App ID says it whole. */
+@container info-head (max-width: 280px) {
+  .info-by > :first-child,
+  .info-head p {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
 }
 .info-words {
   margin: 0 0 20px;

@@ -133,8 +133,8 @@ const FONTS: Readonly<Record<string, string>> = { woff2: "font/woff2", woff: "fo
 /** A larger picture or font isn't sent along to look at. */
 const SHOWN_BYTES = 1 << 20;
 
-/** Every file of the build the app runs, as its publisher built them. */
-export async function builtFiles(app: InstalledApp): Promise<BuiltFile[]> {
+/** Every file of the build the app runs, or of the newest of one that isn't here, as its publisher built them. */
+export async function builtFiles(app: Parameters<typeof appBytes>[0]): Promise<BuiltFile[]> {
   const utf8 = new TextDecoder("utf-8", { fatal: true });
   return packedFiles(readWbn(innerBundle(new Uint8Array(await appBytes(app))))).map(({ path: at, body }) => {
     const path = at.slice(1);

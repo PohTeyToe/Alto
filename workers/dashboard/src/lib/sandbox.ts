@@ -28,7 +28,7 @@ import { findOwnFile, linksFor, listOwn, loadOwnFiles, ownFolderId, recentOwn } 
 import { saveTab } from "./drafts";
 import { accountNeeded, createFile, isCloudDraft, pickFiles, saveFile, sandboxed, sandboxFile } from "./picker";
 import { addLocation, allFiles, APP_OFF_HOME, APP_ON_HOME, appOnHome, BROWSE_ASKS_AGAIN, BROWSE_PARTS, closeOpenWebOf, DOWNLOAD, downloadListed, DRAFT, DROP, dropListed, filesChange, FORK, forkListed, IN_TRASH, LEAVE, leave, liveFileToOpen, NEW_APP, NEW_LOCATION, OFF_HOME, offHome, REMOVE, removeListed, UNPIN_IT, PIN_IT, pinListed, listedApp, appSays, PERMISSIONS } from "./files-app";
-import { ADD, addOthers, openOther, OTHER } from "./other-apps";
+import { ADD, addOthers, openedOther, openOther, OTHER } from "./other-apps";
 import { isBrowseApp, mayListFiles } from "./public-apps";
 import { askOwner } from "./owner-prompts";
 import { askGone } from "./delete-question";
@@ -1035,11 +1035,13 @@ export async function showAssistant(box: HTMLElement, appId: string, front: Fron
   return openToUse(box, () => getLiveFile(id), on, { hold: startWork, front });
 }
 
-/** A copy of the app `key` names (listedApp) to try, in `box`, on a file that is nobody's (picker.ts sandboxFile, try-files.ts): in Library, and in the panel beside Explore (components/ExploreInfo.tsx). Answers what takes it away. */
+/** A copy of the app `key` names (listedApp), here or not yet added (openedOther), to try, in `box`, on a file that is nobody's (picker.ts sandboxFile, try-files.ts): in Library, and in the panel beside Explore (components/ExploreInfo.tsx). Answers what takes it away. */
 export async function tryApp(box: HTMLElement, key: string, on: InBox, hold: LaunchOptions["hold"]): Promise<() => void> {
-  const tried = await listedApp(key);
+  const tried = key.startsWith(OTHER) ? await openedOther(key) : await listedApp(key);
   if (sandboxed(tried)) return openToUse(box, async () => sandboxFile(tried), on, { hold });
   if (!triedInCloud(tried)) throw new CloudError("unsupported", `${tried.name} has no copy to try.`);
+  // They pressed Try a copy: as good as a press in it.
+  await pressedInAlto(tried.id);
   const { file, end } = await newTryFile(tried);
   try {
     const stop = await openToUse(box, async () => file, on, { hold });
