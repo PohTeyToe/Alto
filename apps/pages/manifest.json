@@ -1,7 +1,7 @@
 {
   "name": "Pages",
   "short_name": "Pages",
-  "description": "A page to write on, one per file: headings, lists, to-dos, quotes and code, with links and bold where you want them. Live for everyone on it and for their agents.",
+  "description": "Pages to write on, one per file: headings, lists, to-dos, tables, callouts, math and code, with comments beside the words. Live for everyone on a page and for their agents.",
   "start_url": "/",
   "display": "standalone",
   "icons": [{ "src": "/icon.svg", "sizes": "any", "type": "image/svg+xml" }],

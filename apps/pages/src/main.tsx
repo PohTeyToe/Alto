@@ -1322,6 +1322,8 @@ function Sheet({ file, state, canEdit, people, author, who, self, send, onCommen
   /** Opens what a link goes to: another page in Alto, by its file, or an address in a new tab. */
   const openLink = (href: string) => {
     const to = pageOf(href);
+    // Alto opens https pages alone. Another address (http, mailto) is said instead, for the person to copy.
+    if (!to && !/^https:/i.test(href)) return say(`Alto opens only https links. This one is ${href.slice(0, 200)}`);
     if (!to) return void alto.openExternal(href).catch(() => {});
     const there = listed.pages?.find((p) => p.file.actor === to);
     if (!there) return say("That page isn't among your pages: it was deleted, or it is someone else's.", true);
