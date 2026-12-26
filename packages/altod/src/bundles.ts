@@ -121,7 +121,15 @@ async function moduleMatches(path: string, record: BuildRow["record"]): Promise<
 }
 
 /**
- * Earlier hosts kept signed bundles as .swbn. If the .wbn is missing or damaged, try that copy
+ * A signed copy altod has no permission to read counts as one that fails verification: it is replaced. Any other read
+ * error can pass, so it throws and the file stays.
+ */
+function ifDenied(e: NodeJS.ErrnoException): undefined {
+  if (e.code !== "EACCES" && e.code !== "EPERM") throw e;
+}
+
+/**
+ * Earlier hosts kept signed bundles as .swbn. If the .wbn is missing, damaged or unreadable, try that copy
  * on the same request. Leave it in place even if it fails verification.
  */
 async function restoreFiles(dataDir: string, { hash, record, did }: BuildRow): Promise<Recovery> {
@@ -158,7 +166,7 @@ async function restoreFiles(dataDir: string, { hash, record, did }: BuildRow): P
       if (result) return result;
     }
 
-    const bytes = file.size <= MAX_BUNDLE_BYTES ? await readFile(source) : undefined;
+    const bytes = file.size <= MAX_BUNDLE_BYTES ? await readFile(source).catch(ifDenied) : undefined;
     if (!bytes || !(await verifies(bytes, hash, record))) {
       if (current) await removeIfSame(bundle, stamp);
       else if (bytes) failures.set(bundle, { stamp, until: Date.now() + RETRY_FAILED_MS });
