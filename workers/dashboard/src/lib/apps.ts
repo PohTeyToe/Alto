@@ -964,6 +964,8 @@ export async function setAppsOrder(ids: readonly string[], store: boolean): Prom
   const names = iconNames(apps);
   const saved = renamed(kept, names);
   const keyOf = (id: string) => names.get(id) ?? id;
+  /** The ones in that list: it has no Chat, or whichever app is the assistant. */
+  const inList = apps.filter((a) => ids.includes(a.id));
   const before = new Set([...saved.order, ...(saved.dock ?? [])]);
   const none = new Set([...(saved.hidden ?? []), ...TUCKED, ...apps.filter((a) => a.bundleId === CHAT_ENTRY.id).map((a) => a.id)]);
   const moved = ids.map(keyOf);
@@ -984,7 +986,7 @@ export async function setAppsOrder(ids: readonly string[], store: boolean): Prom
   const order = placed(all, saved).flatMap((k) => (on.includes(k) ? [next.next().value!] : moved.includes(k) ? [] : [k]));
   moved.forEach((k, i) => none.has(k) && order.splice(i && order.indexOf(moved[i - 1]!) + 1, 0, k));
   // One never placed that stands where it would anyway stays so, on Home and in the list as they are read: what comes to Home next still goes before the store.
-  const read = (order: string[]) => [...placed(all.filter((k) => !none.has(k)), { order }), "", ...sortApps(apps, { order }).map((a) => a.id)].join();
+  const read = (order: string[]) => [...placed(all.filter((k) => !none.has(k)), { order }), "", ...sortApps(inList, { order }).map((a) => a.id)].join();
   let to = order.length;
   while (to && !before.has(order[to - 1]!) && read(order.slice(0, to - 1)) === read(order)) to--;
   await setHomeLayout({ order: order.slice(0, to), dock: [] });
