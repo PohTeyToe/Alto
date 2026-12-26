@@ -31,6 +31,13 @@ export const NEW_TAB_ID = "new-tab";
  */
 export const PAGE_TABS: Readonly<Record<string, string>> = { "page-agents": "/agents", "page-explore": STORE_PATH, "page-library": "/library" };
 export const isPageTabId = (id: string) => Object.hasOwn(PAGE_TABS, id);
+/**
+ * Home, as a tab: the first in the strip, always there, with no Close (Layout.tsx HomeTab). It is not among the open tabs
+ * (tabs.ts), which can be closed and moved.
+ */
+export const HOME_TAB_ID = "page-home";
+/** A tab that is one of the shell's pages, Home among them. */
+export const isPageId = (id: string) => id === HOME_TAB_ID || isPageTabId(id);
 /** The page tab an address is of: the page's own address, or one under it. */
 export const pageTabAt = (pathname: string) => Object.keys(PAGE_TABS).find((id) => pathname === PAGE_TABS[id] || pathname.startsWith(`${PAGE_TABS[id]}/`));
 

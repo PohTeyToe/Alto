@@ -5,11 +5,12 @@
 import { Suspense, lazy, useEffect, useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from "react";
 import { Route, Routes } from "react-router";
 import { altoDesktop } from "../lib/alto-desktop";
-import { pageTabAt } from "../lib/tab-ids";
+import { HOME_TAB_ID, pageTabAt } from "../lib/tab-ids";
 import { getTabs } from "../lib/tabs";
 import { ErrorBoundary } from "./ErrorBoundary";
 import { PageSkeleton, SkeletonReveal } from "./SkeletonReveal";
 import { tabHref } from "./TabParts";
+import { Wallpaper } from "./Wallpaper";
 
 const Agents = lazy(() => import("../pages/Agents").then((m) => ({ default: m.Agents })));
 const Explore = lazy(() => import("../pages/Explore").then((m) => ({ default: m.Explore })));
@@ -18,19 +19,19 @@ const Library = lazy(() => import("../pages/Library").then((m) => ({ default: m.
 /** The shell's pages as they were when the person last left each, by its tab: the page's own elements, which React has let go of. */
 const left = new Map<string, HTMLElement>();
 
-/** Keeps each page that opens as a tab as it goes from `main`, for its picture. */
+/** Keeps Home, and each page that opens as a tab, as it goes from `main`, for its picture. */
 export function useLeftPages(main: RefObject<HTMLElement | null>) {
   useEffect(() => {
     const of = new WeakMap<Node, string>();
     const came = (nodes: Iterable<Node>) => {
-      const id = pageTabAt(window.location.pathname);
+      const id = window.location.pathname === "/" ? HOME_TAB_ID : pageTabAt(window.location.pathname);
       if (id) for (const n of nodes) of.set(n, id);
     };
     came(main.current!.children);
     const watch = new MutationObserver((changes) => {
       for (const { removedNodes } of changes) for (const n of removedNodes) if (of.has(n)) left.set(of.get(n)!, n as HTMLElement);
       for (const { addedNodes } of changes) came(addedNodes);
-      for (const id of left.keys()) if (!getTabs().includes(id)) left.delete(id);
+      for (const id of left.keys()) if (id !== HOME_TAB_ID && !getTabs().includes(id)) left.delete(id);
     });
     watch.observe(main.current!, { childList: true });
     return () => watch.disconnect();
@@ -41,32 +42,43 @@ export function useLeftPages(main: RefObject<HTMLElement | null>) {
 export const SmallSkeleton = () => <div className="[zoom:0.4]"><PageSkeleton /></div>;
 
 /** A page of the shell's laid out at the page's size and scaled to what it is in. */
-function ScaledPage({ children, onDrawn }: { children: ReactNode; onDrawn?: () => void }) {
+function ScaledPage({ children, clear, onDrawn }: { children: ReactNode; /** It has no ground of its own. */ clear?: boolean; onDrawn?: () => void }) {
   const ref = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => {
     const main = document.querySelector<HTMLElement>(".shell > main")!;
     sizePages(ref.current!.parentElement!, { width: main.clientWidth, height: main.clientHeight - parseFloat(getComputedStyle(main).paddingTop) });
     onDrawn?.();
   }, []);
-  return <div ref={ref} data-page="" inert aria-hidden className="absolute top-0 left-0 flex overflow-hidden bg-background text-foreground [transform-origin:0_0] [--header-h:0px]">{children}</div>;
+  return <div ref={ref} data-page="" inert aria-hidden className={`absolute top-0 left-0 flex overflow-hidden text-foreground [transform-origin:0_0] [--header-h:0px] ${clear ? "" : "bg-background"}`}>{children}</div>;
 }
 
-/** A copy of a page that was left. */
+/** A copy of a page that was left, without the apps' frames in it (Home's widgets), which would load again. */
 function LeftPage({ page }: { page: HTMLElement }) {
   const ref = useRef<HTMLDivElement>(null);
-  useLayoutEffect(() => ref.current!.replaceChildren(page.cloneNode(true)), [page]);
+  useLayoutEffect(() => {
+    const copy = page.cloneNode(true) as HTMLElement;
+    for (const frame of copy.querySelectorAll("iframe")) frame.remove();
+    ref.current!.replaceChildren(copy);
+  }, [page]);
   return <div ref={ref} className="contents" />;
 }
 
 /**
  * The shell's page of tab `id`, filling what it is in; a skeleton while its code is on its way. `icon` for one that
  * isn't only drawn, until it was opened: an agent's session, and Agents in Alto Desktop, where the app draws a part of
- * its own over the page.
+ * its own over the page. Home is over its wallpaper, and until it was opened is that and its icon.
  */
 export function TabPage({ id, icon }: { id: string; icon: ReactNode }) {
   const page = left.get(id);
   const [drawn, setDrawn] = useState(false);
   const at = tabHref(id);
+  if (id === HOME_TAB_ID)
+    return (
+      <div className="absolute inset-0 grid place-items-center">
+        <Wallpaper />
+        {page ? <ScaledPage clear><LeftPage page={page} /></ScaledPage> : <span className="relative">{icon}</span>}
+      </div>
+    );
   if (!page && at.startsWith("/agents") && (at !== "/agents" || altoDesktop())) return icon;
   const draw = (of: ReactNode) => <ScaledPage onDrawn={() => setDrawn(true)}>{of}</ScaledPage>;
   return (

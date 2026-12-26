@@ -3,7 +3,7 @@
 // (lib/tabs.ts), are moved over their cards. A tab that sleeps has its icon on its card.
 import { useEffect, useImperativeHandle, useLayoutEffect, useRef, type Ref } from "react";
 import { useNavigate } from "react-router";
-import { isPageTabId, NEW_TAB_ID } from "../lib/tab-ids";
+import { HOME_TAB_ID, isPageId, NEW_TAB_ID } from "../lib/tab-ids";
 import { useTabInfo } from "../lib/tabs";
 import { Icon } from "./Icon";
 import { TabPage, lay, moved, panesOf, release, sizePages, type Move } from "./LiveTab";
@@ -26,8 +26,9 @@ export type AllTabsHandle = {
 
 export function AllTabs({ ref, tabs, front, beside, onStay, onClose }: {
   ref: Ref<AllTabsHandle>;
+  /** Home's tab, and the open ones after it. */
   tabs: string[];
-  /** The tab in front; none on Home and on a page that is no tab. */
+  /** The tab in front; none on a page that is no tab. */
   front: string | undefined;
   /** The room the open panels take beside the page (Layout.tsx). */
   beside: { marginLeft: number; marginRight: number };
@@ -72,17 +73,17 @@ export function AllTabs({ ref, tabs, front, beside, onStay, onClose }: {
       for (const { el } of live.current) release(el);
       live.current = [];
       for (const id of tabs) {
-        const els = isPageTabId(id) ? (id === now.current ? page() : []) : panesOf(main(), id);
+        const els = isPageId(id) ? (id === now.current ? page() : []) : panesOf(main(), id);
         for (const el of els) live.current.push({ id, el, base: el.getBoundingClientRect(), at: STILL });
       }
-      // Home, or a page that is no tab, has no card: it is out of sight.
+      // A page that is no tab has no card: it is out of sight.
       if (!now.current || !cards.current.has(now.current)) for (const el of page()) el.style.opacity = "0";
     }
     for (const l of live.current) {
       const card = cards.current.get(l.id)!;
       const { base, el } = l;
       // What of it the card shows. A page scrolls under the header, and a new tab's reaches up under it: from the header's end.
-      const from = isPageTabId(l.id) ? view : { left: base.left, top: l.id === NEW_TAB_ID ? view.top : base.top, width: base.width };
+      const from = isPageId(l.id) ? view : { left: base.left, top: l.id === NEW_TAB_ID ? view.top : base.top, width: base.width };
       l.at = lay(el, base, from, card, RADIUS);
     }
   };
@@ -222,7 +223,7 @@ export function AllTabs({ ref, tabs, front, beside, onStay, onClose }: {
               id={id}
               front={id === front}
               onPick={() => leave(id)}
-              onClose={() => {
+              onClose={id === HOME_TAB_ID ? undefined : () => {
                 if (id === front && tabs.length > 1) onStay();
                 root.current?.focus({ preventScroll: true });
                 close(id, id === front);
@@ -235,8 +236,8 @@ export function AllTabs({ ref, tabs, front, beside, onStay, onClose }: {
   );
 }
 
-/** A tab's card, in the page's own shape, and its name under it with Close at its end, which nothing that is over the card covers. */
-function Card({ id, front, onPick, onClose }: { id: string; front: boolean; onPick: () => void; onClose: () => void }) {
+/** A tab's card, in the page's own shape, and its name under it with Close at its end, which nothing that is over the card covers; Home's has none. */
+function Card({ id, front, onPick, onClose }: { id: string; front: boolean; onPick: () => void; onClose?: () => void }) {
   const info = useTabInfo(id);
   const name = info?.name ?? "…";
   const icon = <TabIcon info={info} name={name} id={id} size={44} />;
@@ -247,7 +248,8 @@ function Card({ id, front, onPick, onClose }: { id: string; front: boolean; onPi
         className="relative overflow-hidden flex items-center justify-center w-full rounded-[12px] bg-background text-(color:--kit-ink-3) shadow-kit-pill [--icon:44px] [&_.icon-tile]:rounded-[10px] group-has-[>a:is(:hover,:focus-visible)]:[box-shadow:0_0_0_3px_color-mix(in_srgb,var(--fg)_12%,transparent),var(--kit-shadow-pill)] motion-safe:[transition:box-shadow_150ms_var(--kit-ease)]"
         style={{ aspectRatio: "var(--page-shape)" }}
       >
-        {!front && (isPageTabId(id) ? <TabPage id={id} icon={icon} /> : icon)}
+        {/* Home in front is laid over its card without its wallpaper, which stays behind it (Layout.tsx). */}
+        {front ? id === HOME_TAB_ID && <Wallpaper /> : isPageId(id) ? <TabPage id={id} icon={icon} /> : icon}
       </div>
       <div className="flex items-center gap-1.5 h-8 pl-1 pr-7 text-ui leading-ui [--icon:14px] [&_.icon-tile]:rounded-xs [&>svg]:flex-none" aria-hidden>
         <TabIcon info={info} name={name} id={id} size={14} />
@@ -266,19 +268,21 @@ function Card({ id, front, onPick, onClose }: { id: string; front: boolean; onPi
           onPick();
         }}
         onAuxClick={(e) => {
-          if (e.button !== 1) return;
+          if (e.button !== 1 || !onClose) return;
           e.preventDefault();
           onClose();
         }}
       />
-      <button
-        type="button"
-        className="absolute right-0 bottom-1.5 size-5 p-0 inline-flex items-center justify-center border-none rounded-full bg-transparent text-(color:--kit-ink-2) after:content-[''] after:absolute after:-inset-1.5 [&:is(:hover,:focus-visible)]:bg-hover [&:is(:hover,:focus-visible)]:text-ink outline-none"
-        aria-label={`Close ${name}`}
-        onClick={onClose}
-      >
-        <Icon name="cancel-01" size={12} />
-      </button>
+      {onClose && (
+        <button
+          type="button"
+          className="absolute right-0 bottom-1.5 size-5 p-0 inline-flex items-center justify-center border-none rounded-full bg-transparent text-(color:--kit-ink-2) after:content-[''] after:absolute after:-inset-1.5 [&:is(:hover,:focus-visible)]:bg-hover [&:is(:hover,:focus-visible)]:text-ink outline-none"
+          aria-label={`Close ${name}`}
+          onClick={onClose}
+        >
+          <Icon name="cancel-01" size={12} />
+        </button>
+      )}
     </li>
   );
 }

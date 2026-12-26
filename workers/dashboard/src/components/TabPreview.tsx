@@ -5,7 +5,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { keepOpening, useOpenings, useShowing } from "../lib/opening";
-import { isBuiltinId, isPageTabId } from "../lib/tab-ids";
+import { isBuiltinId, isPageId } from "../lib/tab-ids";
 import { useTabInfo } from "../lib/tabs";
 import { SmallSkeleton, TabPage, lay, panesOf, release } from "./LiveTab";
 import { SkeletonReveal } from "./SkeletonReveal";
@@ -65,7 +65,7 @@ function Content({ id, on, first, height }: { id: string; on: boolean; first: bo
   const info = useTabInfo(id);
   return (
     <div className={`absolute inset-0 flex items-center justify-center text-(color:--kit-ink-3) [--icon:36px] [&_.icon-tile]:rounded-[8px] [transition:opacity_200ms_ease-in-out] motion-reduce:[transition:none] ${first ? "" : "starting:opacity-0"} ${on ? "" : "opacity-0"}`}>
-      {isPageTabId(id) ? <TabPage id={id} icon={<TabIcon info={info} name={info?.name ?? "…"} id={id} size={36} />} /> : <Pane id={id} on={on} height={height} />}
+      {isPageId(id) ? <TabPage id={id} icon={<TabIcon info={info} name={info?.name ?? "…"} id={id} size={36} />} /> : <Pane id={id} on={on} height={height} />}
     </div>
   );
 }

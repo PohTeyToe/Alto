@@ -54,7 +54,7 @@ const RECENTS = 20;
 
 /**
  * Alto's sidebar, in a panel under the header at the window's start: whether it is open and how wide, kept for this
- * device. On a `phone` it is the header's menu instead (NavMenu), over the page under the header's top row, and going
+ * device. On a `phone` it is the header's menu instead (NavMenu), over the page under the header, and going
  * anywhere puts it away, as does what acts on the page under it: Tips, a pick in View. ⌘B or Ctrl+B opens and closes
  * it. `away`: not there at all, and what is kept stays.
  */
@@ -81,8 +81,8 @@ export function useNavSidebar(phone: boolean, away = false) {
 }
 
 /**
- * The sidebar's toggle, before the tabs: tinted while its panel is open, as a button that is on. On a phone it is the
- * header's menu button, first in it, as Base's NavBar has one while it is collapsed: three lines, which a cross takes
+ * The sidebar's toggle, at the start of the tabs' row, before Home: tinted while its panel is open, as a button that is on. On a phone it is the
+ * header's menu button, first in that row, as Base's NavBar has one while it is collapsed: three lines, which a cross takes
  * the place of while the menu is open.
  */
 export function NavToggle({ nav: { phone, open, sheet, toggle } }: { nav: ReturnType<typeof useNavSidebar> }) {
@@ -125,7 +125,7 @@ const menuLink =
 
 /**
  * A phone's menu, which the header's first button opens: Base's NavBar as it is while collapsed (base-omega-six.vercel.app/NavBar,
- * .os-navbar-sheet). It fills the window under the header's top row, coming in from 6px over its place: the shell's
+ * .os-navbar-sheet). It fills the window under the header, coming in from 6px over its place: the shell's
  * pages, each a row over a hairline; Pinned and Recents, each a row that folds its own open under it (MenuFold); Trash;
  * and at its foot Create, and signed out Sign in under it, each as wide as the window. A pick puts it away, and so does Escape.
  */
@@ -156,7 +156,7 @@ function NavMenu({ onClose }: { onClose: () => void }) {
     },
   });
   return (
-    <div id="nav-menu" className="nav-menu absolute inset-x-0 top-[var(--header-top)] bottom-0 z-40 flex flex-col bg-background motion-safe:[animation:nav-menu-in_250ms_var(--kit-ease)_both]">
+    <div id="nav-menu" className="nav-menu absolute inset-x-0 top-[var(--header-h)] bottom-0 z-40 flex flex-col bg-background motion-safe:[animation:nav-menu-in_250ms_var(--kit-ease)_both]">
       <nav className="flex-1 min-h-0 overflow-auto pt-2 pr-[max(16px,var(--safe-right))] pb-4 pl-[max(16px,var(--safe-left))]" aria-label="Main menu">
         {pages.map((p) => (
           <a key={p.href} className={menuLink} aria-current={p.selected ? "page" : undefined} {...to(p.href)}>

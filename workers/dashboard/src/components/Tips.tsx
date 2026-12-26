@@ -142,10 +142,10 @@ function tips(touch: boolean): Tip[] {
           </span>
         </span>
       ),
-      // A file or a folder that is on Home (lib/apps.ts PIN); with none, the header's start.
+      // A file or a folder that is on Home (lib/apps.ts PIN); with none, Home's tab.
       at: () => {
         const pins = all('.home-grid > li[data-id^="pin:"]');
-        return pins.length ? pins.slice(0, 1) : all(".header-nav");
+        return pins.length ? pins.slice(0, 1) : all(".home-tab-link");
       },
     },
     {
