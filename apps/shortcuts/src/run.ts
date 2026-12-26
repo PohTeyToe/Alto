@@ -25,19 +25,38 @@ function cleanLink(link: string) {
   return address.slice(0, query) + (kept.length ? "?" + kept.join("&") : "") + link.slice(address.length);
 }
 
+/** What ends an address in a text: white space, quotes, a table's bar, East Asian punctuation, and a comma before the next one. */
+const linkEnd = /[\s<>"“”„«»‹›`|\\。，、；：）」』】]|['’](?![\p{L}\p{N}])|[,;](?=https?:\/\/)/u;
+
 function links(text: string): string[] {
   const source = text.trim();
-  const found = source.matchAll(/https?:\/\/[^\s<>"']+/gi);
-  return [...found].flatMap(([raw]) => {
-    let link = raw === source ? raw : raw.replace(/[.,;!]+$/, "");
-    // Markdown wraps links in parentheses. Keep balanced ones that belong to the path.
-    let extra = (link.match(/\)/g)?.length ?? 0) - (link.match(/\(/g)?.length ?? 0);
-    while (extra-- > 0 && link.endsWith(")")) link = link.slice(0, -1);
-    if (!URL.canParse(link)) return [];
+  const found: string[] = [];
+  const start = /https?:\/\//gi;
+  for (let at = start.exec(source); at; at = start.exec(source)) {
+    let link = source.slice(at.index);
+    const end = link.search(linkEnd);
+    if (end >= 0) link = link.slice(0, end);
+    // A bracket that closes nothing in the link belongs to the text around it.
+    const open: string[] = [];
+    for (let i = 0; i < link.length; i++) {
+      const char = link[i]!;
+      if (char === "(" || char === "[") open.push(char === "(" ? ")" : "]");
+      else if ((char === ")" || char === "]") && open.pop() !== char) link = link.slice(0, i);
+    }
+    start.lastIndex = at.index + link.length;
+    // Alone, or between brackets made for it, a link is whole. In a sentence the punctuation at its end isn't the link's.
+    const before = source.slice(Math.max(0, at.index - 2), at.index);
+    if (link !== source && before !== "](" && !before.endsWith("<")) {
+      const ends = before.endsWith("_") || before.endsWith("~") ? ".,;:!?*…_~" : ".,;:!?*…";
+      let length = link.length;
+      while (length && ends.includes(link[length - 1]!)) length--;
+      link = link.slice(0, length);
+    }
+    if (!URL.canParse(link)) continue;
     const url = new URL(link);
-    if (url.username || url.password) return [];
-    return [cleanLink(link)];
-  });
+    if (!url.username && !url.password) found.push(cleanLink(link));
+  }
+  return found;
 }
 
 function unchecked(text: string): string[] {
@@ -49,7 +68,7 @@ function unchecked(text: string): string[] {
       if (marker?.startsWith(fence) && line.trim() === marker) fence = "";
     } else if (marker) fence = marker;
     else {
-      const item = /^\s*(?:[-*+]|\d+[.)])\s+\[ \]\s+(.+)$/.exec(line)?.[1].trim();
+      const item = /^\s*(?:>\s*)*(?:[-*+]|\d+[.)])\s+\[\s\]\s+(.+)$/.exec(line)?.[1].trim();
       if (item) tasks.push(item);
     }
   }
@@ -72,14 +91,38 @@ function today(now = new Date()) {
 
 const escape = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
-/** A list's markers: bullets, numbers, checkboxes and quote marks, at the start of an item. */
-const marker = /^\s*(?:>\s*)*(?:[-*+–]\s+|[•‣◦▪]\s*|\d+[.)]\s+)?(?:\[[ xX]\]\s+)?/;
+/** "3. Oktober" is a day, not a list's third item. */
+const month =
+  /(?:Jan(?:uar)?|Jän(?:ner)?|Feb(?:ruar)?|März?|Mrz|Apr(?:il)?|Mai|Juni?|Juli?|Aug(?:ust)?|Sept?(?:ember)?|Okt(?:ober)?|Nov(?:ember)?|Dez(?:ember)?|January|February|March|May|June|July|October|December)(?![\p{L}\p{N}-])/u
+    .source;
+const quote = String.raw`^\s*(?:>(?!\s*\d)\s*)*`;
+const numbered = new RegExp(String.raw`${quote}(\d+)\.\s+(?!${month})`, "u");
+/** A list's markers at the start of an item: quote marks, bullets, "1)" and checkboxes. With `numbers`, "1." too. */
+const markers = (numbers: boolean) =>
+  new RegExp(String.raw`${quote}(?:[-*+–]\s+|[•‣◦▪●·]\s*|\d+\)\s+${numbers ? String.raw`|\d+\.\s+(?!${month})` : ""})?(?:\[[ xX]\]\s+|[☐☑☒]\s*)?`, "u");
+
+/** Whether the numbers in front of items count them (1. 2. 3., or 1. 1. 1.), rather than say something: a day, a floor, "1. FC Köln". */
+function inOrder(items: string[]) {
+  const numbers = items.flatMap((item) => numbered.exec(item)?.[1] ?? []).map(Number);
+  return numbers.length > 1 && numbers[0] === 1 && numbers.every((n, i) => !i || n === 1 || n === numbers[i - 1]! + 1);
+}
+
+/**
+ * Numbers are copied as they are written, whole: with their . and , (which is the decimal one depends on the language),
+ * sign, currency or %, and dates, times, ranges and phone numbers in one piece. Half of one looks like another number.
+ */
+const digit = String.raw`[\d¼½¾⅓⅔⅛]`;
+const phone = String.raw`\+\d(?:[ ()./-]{0,2}\d){6,14}(?!\d)|\(\d{2,5}\) ?\d{2,}(?:[ -]\d{2,})*|(?<![\p{L}\p{N}_.,])0\d{2,4} \d{3,}(?:[ -]\d{2,})*`;
+const amount =
+  String.raw`(?:(?<![\p{L}\p{N}_])[-−])?(?:(?:(?<![\p{L}\p{N}_])[A-Z]{1,3})?\p{Sc}[ \u00a0\u202f]?[-−]?)?(?:(?<![\p{L}\p{N}.])\.)?` +
+  String.raw`(?<![\p{L}\p{M}\p{N}_]|\d[.,])${digit}+(?:[.,:/'’–-]${digit}+|[\u00a0\u202f]\d{3}(?!\d))*` +
+  String.raw`(?:,[-–]{1,2}(?![\p{L}\p{N}]))?(?:[ \u00a0\u202f]?[%‰\p{Sc}](?!\d))?(?![\ufe0f\u20e3])`;
 
 const patterns = {
-  emails: /(?<![\p{L}\p{N}._%+-])[\p{L}\p{N}._%+-]+@[\p{L}\p{N}-]+(?:\.[\p{L}\p{N}-]+)*\.\p{L}{2,}/gu,
-  tags: /(?<![\p{L}\p{N}_&/#])#[\p{L}_][\p{L}\p{N}_-]*/gu,
-  mentions: /(?<![\p{L}\p{N}_.@/])@[\p{L}\p{N}_](?:[\p{L}\p{N}_.-]*[\p{L}\p{N}_])?/gu,
-  numbers: /(?<![\p{L}\p{N}_.,])(?:[$€£¥₹]\s?)?-?\d+(?:,\d{3})*(?:\.\d+)?%?/gu,
+  emails: /(?<![\p{L}\p{N}._%+-]|[\p{L}\p{N}]['’])[\p{L}\p{N}._%+-]+(?:['’][\p{L}\p{N}._%+-]+)*@[\p{L}\p{N}-]+(?:\.[\p{L}\p{N}-]+)*\.\p{L}{2,}/gu,
+  tags: /(?<![\p{L}\p{N}_&/#?=])#[\p{L}_][\p{L}\p{N}_-]*/gu,
+  mentions: /(?<![\p{L}\p{N}_.@/])@[\p{L}\p{N}_](?:[\p{L}\p{N}_.-]*[\p{L}\p{N}_])?(?:@[\p{L}\p{N}-]+(?:\.[\p{L}\p{N}-]+)+)?/gu,
+  numbers: new RegExp(`${phone}|${amount}`, "gu"),
 };
 const none = {
   emails: "No email addresses found.",
@@ -140,8 +183,9 @@ export async function run(shortcut: Shortcut, input: string, signal: AbortSignal
   const date = today();
   const title = shortcut.title.replaceAll("{date}", date).trim();
   if (!title) throw new RunError("Give your list a title before running.");
-  let items = [input];
-  let length = input.length;
+  // One way to write each letter: a Mac may write "ä" as two characters, which look the same and never match.
+  let items = [input.normalize("NFC")];
+  let length = items[0]!.length;
   let duplicates = 0;
   const counts: number[] = [];
   for (const step of shortcut.steps) {
@@ -155,7 +199,8 @@ export async function run(shortcut: Shortcut, input: string, signal: AbortSignal
     }
     switch (step.kind) {
       case "split": {
-        const by = step.by === "commas" ? /[,\r\n]/ : step.by === "semicolons" ? /[;\r\n]/ : /[\r\n]/;
+        // A comma inside a number ("1,5 l", "1,200") is the number's.
+        const by = step.by === "commas" ? /,(?!\d)|(?<!\d),|[\r\n\u2028\u2029]/ : step.by === "semicolons" ? /[;\r\n\u2028\u2029]/ : /[\r\n\u2028\u2029]/;
         items = items
           .flatMap((item) => item.split(by))
           .map((s) => s.trim())
@@ -188,11 +233,13 @@ export async function run(shortcut: Shortcut, input: string, signal: AbortSignal
         items.sort((a, b) => (step.descending ? -1 : 1) * order.compare(a, b));
         break;
       }
-      case "clean":
+      case "clean": {
+        const marker = markers(inOrder(items));
         items = items.map((item) => item.replace(marker, "").replace(/\s+/g, " ").trim()).filter(Boolean);
         break;
+      }
       case "filter": {
-        const text = step.text.trim().toLowerCase();
+        const text = step.text.trim().normalize("NFC").toLowerCase();
         if (!text) throw new RunError("Filter items needs the text to look for.");
         items = items.filter((item) => item.toLowerCase().includes(text) === step.keep);
         if (!items.length) throw new RunError(step.keep ? "No items contain “" + step.text.trim() + "”." : "Every item contains “" + step.text.trim() + "”.");
@@ -200,7 +247,7 @@ export async function run(shortcut: Shortcut, input: string, signal: AbortSignal
       }
       case "replace": {
         if (!step.find) throw new RunError("Replace text needs the text to find.");
-        const find = new RegExp(escape(step.find), "gi");
+        const find = new RegExp(escape(step.find.normalize("NFC")), "gi");
         expanded = length;
         items = items.map((item) => item.replace(find, (match) => insert(step.with, match.length)).trim()).filter(Boolean);
         break;
