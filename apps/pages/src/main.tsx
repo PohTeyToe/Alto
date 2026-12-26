@@ -798,8 +798,8 @@ type AppInfo = {
   /** This copy is a development build (`alto dev`): signed with a key on this device, under a DID of its own (`devDid`), not a release. */
   dev: boolean;
   devDid?: string;
-  /** The newest release the app's feed lists, as "0.0.1 (1)"; undefined where the feed has none or couldn't be read. */
-  released?: string;
+  /** The newest release the app's feed lists, as "0.0.1 (1)"; null when it lists none; undefined when it couldn't be read. */
+  released?: string | null;
 };
 /**
  * Who Pages is, as it is published: its DID and its feed. A development build's manifest has a key's DID in their
@@ -823,7 +823,9 @@ const readAppInfo = () =>
       document ? fetch(document).then((r) => (r.ok ? (r.json() as Promise<unknown>) : null), () => undefined) : undefined,
       alto.ready().then(() => true, () => false),
       // The releases its feed lists: the newest is the one a new copy gets.
-      fetch(update).then((r) => (r.ok ? (r.json() as Promise<{ versions?: { version?: string; build?: number }[] }>) : undefined), () => undefined),
+      fetch(update)
+        .then((r) => (r.ok ? (r.json() as Promise<{ versions?: { version?: string; build?: number }[] }>) : undefined))
+        .catch(() => undefined),
     ]);
     const newest = [...(feed?.versions ?? [])].sort((a, b) => (b.build ?? 0) - (a.build ?? 0))[0];
     return {
@@ -848,7 +850,7 @@ const readAppInfo = () =>
       inAlto,
       dev,
       devDid: dev ? m.alto?.did : undefined,
-      released: newest?.version ? `${newest.version}${newest.build !== undefined ? ` (${newest.build})` : ""}` : undefined,
+      released: newest?.version ? `${newest.version}${newest.build !== undefined ? ` (${newest.build})` : ""}` : feed && null,
     };
   })());
 /** The first sentence of what a tool or an event says of itself: the rest is for the agent that calls it. */
@@ -1005,8 +1007,9 @@ function About({ onCommands, say }: { onCommands: () => void; say: (text: string
                 </li>
               )}
               <li>
-                <span>{info.network === "public" ? "The whole web" : info.network?.length ? `The web, at ${info.network.join(", ")}` : "No network"}</span>
-                <small>{info.network === "public" || info.network?.length ? "Its page may reach there." : "Its page reaches nothing outside Alto."}</small>
+                {/* The manifest's network is what the backend may reach. Nothing holds the page, or a sandbox on it, to that. */}
+                <span>{info.network === "public" ? "Any public website" : info.network?.length ? "Websites" : "No websites for its backend"}</span>
+                <small>{info.network === "public" ? "Its backend can reach any public website over https." : info.network?.length ? `Its backend can reach ${info.network.join(", ")} over https.` : "The page itself is not held to that: a sandbox on it can load from the web, in your browser."}</small>
               </li>
             </ul>
           </Part>
@@ -1017,7 +1020,7 @@ function About({ onCommands, say }: { onCommands: () => void; say: (text: string
                 <dt>This build</dt>
                 <dd>{build}</dd>
                 <dt>Newest release</dt>
-                <dd>{info.released ?? "None yet"}</dd>
+                <dd>{info.released ?? (info.released === null ? "None yet" : "Couldn't be read")}</dd>
                 <dt>Feed</dt>
                 <dd>
                   <button type="button" className="about-link" onClick={() => open(info.update!)}>
