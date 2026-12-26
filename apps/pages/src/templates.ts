@@ -11,6 +11,8 @@ export interface Template {
   icon: string;
   about: string;
   text: string;
+  /** Makes the page a skill (doc.ts Page.skill), with this for what it does and when to use it. */
+  skill?: string;
   /** The files of a sandbox page, which its examples draw from. */
   files?: Record<string, string>;
 }
@@ -322,6 +324,24 @@ Press **⌘ /** (Ctrl / on Windows) for the full list of commands and keyboard s
 ${PIECES.map((p, i) => `\`\`\`html grid ${p.name}\n${p.html}\n\`\`\`\n${i % 2 ? "\n" : ""}`).join("")}`,
   },
   {
+    name: "Skill",
+    icon: "🪄",
+    about: "Teach agents how you do something, so they do it your way.",
+    skill: "",
+    text: `What an agent has made or done once it has followed this page, in a sentence or two.
+## Steps
+1.
+2.
+3.
+## Rules
+-
+## Example
+> What someone asks for
+What a good answer to that looks like.
+## Before finishing
+- [ ] `,
+  },
+  {
     name: "Meeting notes",
     icon: "🗓️",
     about: "Who was there, what was decided, and who does what next.",
@@ -334,140 +354,6 @@ ${PIECES.map((p, i) => `\`\`\`html grid ${p.name}\n${p.html}\n\`\`\`\n${i % 2 ? 
 ## Decisions
 -
 ## Action items
-- [ ] `,
-  },
-  {
-    name: "To-do list",
-    icon: "✅",
-    about: "Today, this week and later, each a list to tick off.",
-    text: `## Today
-- [ ]
-## This week
-- [ ]
-## Later
-- [ ] `,
-  },
-  {
-    name: "Project plan",
-    icon: "🚀",
-    about: "The goal, the milestones on the way, and what could go wrong.",
-    text: `## Goal
-What this project is for, in a sentence or two.
-## Milestones
-- [ ] Kickoff
-- [ ] First version
-- [ ] Review
-- [ ] Launch
-## Who does what
--
-## Risks
--
-## Open questions
-- `,
-  },
-  {
-    name: "Weekly plan",
-    icon: "📅",
-    about: "The week's priorities, then a list for each day.",
-    text: `## This week's priorities
-1.
-2.
-3.
-## Monday
-- [ ]
-## Tuesday
-- [ ]
-## Wednesday
-- [ ]
-## Thursday
-- [ ]
-## Friday
-- [ ]
-## Notes
-`,
-  },
-  {
-    name: "Journal",
-    icon: "📔",
-    about: "A day's entry: what happened, what you're grateful for, what's next.",
-    text: `## How today went
-
-## Grateful for
--
-## On my mind
-
-## Tomorrow
-- [ ] `,
-  },
-  {
-    name: "Trip plan",
-    icon: "✈️",
-    about: "What to book before you go, a day-by-day plan, and what to pack.",
-    text: `## Before we leave
-- [ ] Book flights
-- [ ] Book a place to stay
-- [ ] Check passports
-## Itinerary
-### Day 1
--
-### Day 2
--
-## Ideas
--
-## Packing
-- [ ] `,
-  },
-  {
-    name: "Reading list",
-    icon: "📚",
-    about: "What you're reading now, what's next, and what you've finished.",
-    text: `## Reading now
--
-## Up next
-- [ ]
-## Finished
-- [x]
-## Notes and quotes
-> `,
-  },
-  {
-    name: "Recipe",
-    icon: "🍳",
-    about: "Ingredients to tick off and steps to follow in order.",
-    text: `Serves 4 · 30 minutes
-## Ingredients
-- [ ]
-## Steps
-1.
-2.
-3.
-## Notes
-- `,
-  },
-  {
-    name: "One-on-one",
-    icon: "🤝",
-    about: "Topics from each side, feedback, and what was agreed.",
-    text: `## Their topics
--
-## My topics
--
-## Feedback
--
-## Agreed next steps
-- [ ] `,
-  },
-  {
-    name: "Brainstorm",
-    icon: "💡",
-    about: "A question, every idea that comes, then the few worth doing.",
-    text: `## The question
-What are we trying to work out?
-## Ideas
--
-## Worth trying
-1.
-## Next steps
 - [ ] `,
   },
 ];

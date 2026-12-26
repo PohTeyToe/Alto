@@ -10,6 +10,7 @@
 import "./styles.css";
 import {
   Add01Icon,
+  AiMagicIcon,
   ArrowMoveDownRightIcon,
   ArrowUp02Icon,
   Cancel01Icon,
@@ -89,7 +90,7 @@ import { useMarquee } from "alto-ui/marquee";
 import { Fragment, isValidElement, lazy, Suspense, useCallback, useEffect, useId, useLayoutEffect, useMemo, useReducer, useRef, useState, type CSSProperties, type FormEvent, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
 import { createRoot } from "react-dom/client";
 import { StatewireClient, useStatewire, type Statewire } from "statewire";
-import { addComment, apply, CODES, COMMENTS, diff, editComment, gridText, MAX, reactComment, readComment, readEdit, removeComment, resolveComment, sandboxText, PROJECT, SOLIDS, tableText, type SandboxFile, type Block, type CommentInput, type Edit, type Kind, type Where } from "../backend/src/doc";
+import { addComment, apply, CODES, COMMENTS, diff, editComment, gridText, MAX, skillName, reactComment, readComment, readEdit, removeComment, resolveComment, sandboxText, PROJECT, SOLIDS, tableText, type SandboxFile, type Block, type CommentInput, type Edit, type Kind, type Where } from "../backend/src/doc";
 import type { About, Commands, State } from "../backend/src/host";
 import { GLYPHS } from "../backend/src/glyphs";
 import { assistantOf } from "./assistant";
@@ -353,7 +354,7 @@ function usePrefs(): [Prefs, (change: Partial<Prefs>) => void] {
  * far its last line goes (a hundredth of the column each), with how wide the column was (`col`), since a narrower one
  * takes more lines. It is a cache: with none kept, the skeleton is a plain page.
  */
-type Shape = { project?: boolean; cover: boolean; crumbs?: boolean; icon: boolean; adds: boolean; details?: number; title: number; col?: number; rows: { kind: Kind; indent?: number; lines: number; last: number; high?: number }[] };
+type Shape = { project?: boolean; cover: boolean; crumbs?: boolean; icon: boolean; adds: boolean; skill?: number; details?: number; title: number; col?: number; rows: { kind: Kind; indent?: number; lines: number; last: number; high?: number }[] };
 const PLAIN: Shape = { cover: false, icon: false, adds: true, title: 180, rows: [100, 92, 97, 58].map((last) => ({ kind: "text", lines: 1, last })) };
 const shapeKey = (file: string) => `pages.shape.${file}`;
 function shapeOf(file: string): Shape {
@@ -393,7 +394,7 @@ function measured(sheet: HTMLElement, adds: boolean): Shape {
       last: end && !("empty" in el.dataset) ? Math.round(Math.max(4, Math.min(100, ((end.right - box.left - left) / (box.width - left - right)) * 100))) : 0,
     });
   }
-  return { project: sheet.classList.contains("is-project"), cover: !!sheet.querySelector(".cover"), crumbs: !!sheet.querySelector(".crumbs"), details: sheet.querySelector<HTMLElement>(".details")?.offsetHeight, icon: !!sheet.querySelector(".page-icon"), adds, title: wide, col: sheet.querySelector(".doc")!.clientWidth, rows };
+  return { project: sheet.classList.contains("is-project"), cover: !!sheet.querySelector(".cover"), crumbs: !!sheet.querySelector(".crumbs"), skill: sheet.querySelector<HTMLElement>(".skill")?.offsetHeight, details: sheet.querySelector<HTMLElement>(".details")?.offsetHeight, icon: !!sheet.querySelector(".page-icon"), adds, title: wide, col: sheet.querySelector(".doc")!.clientWidth, rows };
 }
 
 /**
@@ -646,6 +647,43 @@ function Tags({ tags, canEdit, onChange }: { tags: string[]; canEdit: boolean; o
   );
 }
 
+/**
+ * What says a page is a skill, under its title: the mark, the name agents call it by, and what it does and when to use
+ * it, which is written here.
+ */
+function Skill({ name, about, canEdit, onChange }: { name: string; about: string; canEdit: boolean; onChange: (skill: string | null) => void }) {
+  const [draft, setDraft] = useState<string>();
+  return (
+    <div className="skill" role="group" aria-label="Skill">
+      <p>
+        <span className="tag">
+          <Icon name={AiMagicIcon} size={12} />
+          <span>Skill</span>
+        </span>
+        <code>{name}</code>
+      </p>
+      {(canEdit || about) && (
+        <textarea
+          aria-label="What it does and when to use it"
+          placeholder="What does it do, and when should an agent use it?"
+          rows={1}
+          maxLength={MAX.skill}
+          readOnly={!canEdit}
+          value={draft ?? about}
+          onChange={(e) => {
+            const text = e.target.value.replace(/\s*\n\s*/g, " ");
+            setDraft(text);
+            onChange(text);
+          }}
+          onBlur={() => setDraft(undefined)}
+          onKeyDown={(e) => !composing(e) && e.key === "Enter" && !commitFirst(e) && e.preventDefault()}
+        />
+      )}
+      {canEdit && <IconButton icon={Cancel01Icon} label="Make it an ordinary page" className="details-hide" onClick={() => onChange(null)} />}
+    </div>
+  );
+}
+
 /** A page's icon in a list of pages: its emoji or its glyph, or the plain page's. */
 const PageMark = ({ icon }: { icon: string }) => (
   <span className="page-row-icon" aria-hidden>
@@ -758,6 +796,12 @@ function TemplateLook({ template }: { template: Template }) {
       <span className="template-sheet">
         <span className="template-mark">{template.icon}</span>
         <span className="template-title">{template.name}</span>
+        {template.skill !== undefined && (
+          <span className="tag">
+            <Icon name={AiMagicIcon} size={12} />
+            <span>Skill</span>
+          </span>
+        )}
         <span className="doc">
           {templateBlocks(template).map((b, i) => {
             const depth = b.indent ?? 0;
@@ -1788,6 +1832,8 @@ function Sheet({ file, state, canEdit, people, members, onMembers, cursors, onWh
   const gripped = grip && blocks.find((b) => b.id === grip.id);
   /** What the page is called where a file of it is saved. */
   const named = state.title || "Untitled";
+  /** The page as Markdown. A skill's is a SKILL.md: its name, and what it does and when to use it, over its writing. */
+  const markdown = (title = named) => (state.skill === null ? (title ? `# ${title}\n\n` : "") : `---\nname: ${skillName(state.title)}\ndescription: ${JSON.stringify(state.skill)}\n---\n\n# ${named}\n\n`) + toText(blocks);
   /** Nothing is written on the page: there is nothing to clear. */
   const blank = blocks.every((b) => b.kind === "text" && !b.text);
   // The page's assistant works on the page as it is now, with what this person has selected in it.
@@ -1819,8 +1865,8 @@ function Sheet({ file, state, canEdit, people, members, onMembers, cursors, onWh
   function start(t: Template, anew = templates === "new") {
     setTemplates(false);
     const made = templateBlocks(t);
-    if (anew || !blank || !canEdit) return onMake({ title: t.name, icon: t.icon, ...(t.files && { files: t.files }), ...diff([], made.map((b) => ({ id: newId(), ...b }))) });
-    editor?.fill(made, { ...(!state.title && { title: t.name }), ...(!state.icon && { icon: t.icon }), ...(t.files && { files: t.files }) });
+    if (anew || !blank || !canEdit) return onMake({ title: t.name, icon: t.icon, ...(t.skill !== undefined && { skill: t.skill }), ...(t.files && { files: t.files }), ...diff([], made.map((b) => ({ id: newId(), ...b }))) });
+    editor?.fill(made, { ...(!state.title && { title: t.name }), ...(!state.icon && { icon: t.icon }), ...(t.skill !== undefined && { skill: t.skill }), ...(t.files && { files: t.files }) });
   }
 
   // A level is counted from the page's shallowest heading: a page of second headings alone has them at the edge.
@@ -2040,6 +2086,7 @@ function Sheet({ file, state, canEdit, people, members, onMembers, cursors, onWh
               else if (e.key === "Enter" || (e.key === "ArrowDown" && end)) editor?.focus();
             }}
           />
+          <Fold open={state.skill !== null}>{state.skill !== null && <Skill name={skillName(state.title)} about={state.skill} canEdit={canEdit} onChange={(skill) => send({ skill })} />}</Fold>
           {/* The page's details, where it shows them: who made it and when on one quiet line, and under it its tags, which are given here. */}
           <Fold open={state.details}>
             {state.details && (
@@ -2202,7 +2249,7 @@ function Sheet({ file, state, canEdit, people, members, onMembers, cursors, onWh
             <Item
               icon={ClipboardIcon}
               onSelect={() =>
-                void copyText((state.title ? `# ${state.title}\n\n` : "") + toText(blocks)).then(
+                void copyText(markdown(state.title)).then(
                   () => say("Copied as Markdown.", false),
                   (e: unknown) => say(errorText(e), true),
                 )
@@ -2211,8 +2258,8 @@ function Sheet({ file, state, canEdit, people, members, onMembers, cursors, onWh
               Copy as Markdown
             </Item>
             <Sub icon={Download01Icon} label="Download" width={188}>
-              <Item end=".md" onSelect={() => download(`${named}.md`, "text/markdown", `# ${named}\n\n${toText(blocks)}\n`)}>
-                Markdown
+              <Item end=".md" onSelect={() => download(state.skill === null ? `${named}.md` : "SKILL.md", "text/markdown", `${markdown()}\n`)}>
+                {state.skill === null ? "Markdown" : "Skill"}
               </Item>
               <Item end=".html" onSelect={() => download(`${named}.html`, "text/html", toDocument(named, blocks))}>
                 Web page
@@ -2615,8 +2662,8 @@ function Sheet({ file, state, canEdit, people, members, onMembers, cursors, onWh
 function Page({ worker, onSettled }: { worker: LiveWorker; onSettled: () => void }) {
   const [transport] = useState(() => cloudTransport<State, Commands>(worker));
   const { state: served, commands, connection, setContext } = useStatewire<State | undefined, Commands>({ transport, optimistic });
-  // A file still served by a build from before pages had files says none.
-  const state = useMemo(() => served && { ...served, files: served.files ?? {} }, [served]);
+  // A file still served by a build from before pages had files, or could be skills, says none.
+  const state = useMemo(() => served && { ...served, files: served.files ?? {}, skill: served.skill ?? null }, [served]);
   /** Where this page's person is in it, as last said to the file: said again only when it moves, a moment after it does. */
   const placed = useRef<{ where?: Where; timer?: ReturnType<typeof setTimeout> }>({});
   // This page says it is here as it attaches (the host's contextChanged): `tab` is its own name for itself, so it knows
@@ -2754,7 +2801,7 @@ function Page({ worker, onSettled }: { worker: LiveWorker; onSettled: () => void
   /** A copy of what this page holds now. Who this one is shared with, and its pin, stay with it. */
   const duplicate = () => {
     const now = page.current;
-    if (now) make({ title: `${now.title || "Untitled"} copy`.slice(0, MAX.title), ...(now.icon && { icon: now.icon }), ...(now.cover && { cover: now.cover, coverMotion: now.coverMotion }), ...(now.tags.length > 0 && { tags: now.tags }), ...(now.details && { details: true }), ...(Object.keys(now.files).length > 0 && { files: now.files }), ...diff([], now.order.flatMap((b) => now.blocks[b] ?? [])) });
+    if (now) make({ title: `${now.title || "Untitled"} copy`.slice(0, MAX.title), ...(now.icon && { icon: now.icon }), ...(now.cover && { cover: now.cover, coverMotion: now.coverMotion }), ...(now.tags.length > 0 && { tags: now.tags }), ...(now.details && { details: true }), ...(now.skill !== null && { skill: now.skill }), ...(Object.keys(now.files).length > 0 && { files: now.files }), ...diff([], now.order.flatMap((b) => now.blocks[b] ?? [])) });
   };
   // Alto asks the person first, saying what Delete does to this file, and closes the page once it is gone.
   const remove = () =>
@@ -2812,6 +2859,12 @@ function Wait({ shape }: { shape?: Shape }) {
           <div className="wait-title">
             <Skeleton width={shape.title} height={26} radius={8} />
           </div>
+          {!!shape.skill && (
+            <div className="skill" style={{ height: shape.skill }}>
+              <Skeleton width={56} height={20} radius={999} />
+              <Skeleton width="60%" height={12} />
+            </div>
+          )}
           {/* Its details, as high as they were: the line of who and when, and where there was a second row, tags. */}
           {!!shape.details && (
             <div className="details" style={{ height: shape.details }}>

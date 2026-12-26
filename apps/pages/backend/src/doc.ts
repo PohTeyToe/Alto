@@ -89,6 +89,8 @@ export type Page = {
   details: boolean;
   /** Its tags, in the order they were given: a word or a few each. */
   tags: string[];
+  /** On a page that is a skill, a way of doing something written down for agents: what it does and when to use it. Null on any other page. */
+  skill: string | null;
   /** When it was first written on, in milliseconds, and who wrote then (their id in this app). 0 and "" while nobody has: the file says, not an edit. */
   created: number;
   author: string;
@@ -100,9 +102,19 @@ export type Page = {
 
 /** The assistant's page header and both read tools share these fields. The live state also carries comments and peers. */
 export function metadataOf(page: Page): Omit<Page, "blocks" | "order" | "files"> {
-  const { title, icon, cover, coverMotion, pinned, parent, details, tags, created, author } = page;
-  return { title, icon, cover, coverMotion, pinned, parent, details, tags, created, author };
+  const { title, icon, cover, coverMotion, pinned, parent, details, tags, skill, created, author } = page;
+  return { title, icon, cover, coverMotion, pinned, parent, details, tags, skill, created, author };
 }
+
+/** What agents call a skill: its page's title in lowercase letters and digits, with a hyphen between two words. */
+export const skillName = (title: string): string =>
+  title
+    .normalize("NFKD")
+    .toLowerCase()
+    .replace(/\p{M}/gu, "")
+    .replace(/[^a-z0-9]+/g, "-")
+    .slice(0, 64)
+    .replace(/^-|-$/g, "") || "skill";
 
 export type Edit = {
   title?: string;
@@ -117,6 +129,8 @@ export type Edit = {
   details?: boolean;
   /** All of its tags, as they are to be. */
   tags?: string[];
+  /** What the skill does and when to use it, which makes the page a skill. Null makes it an ordinary page. */
+  skill?: string | null;
   /** Blocks that are new or changed, whole. A new one goes last unless `place` names it. */
   put?: Block[];
   /** Where blocks go, one after another: after that block, or first (null). One whose `after` is gone stays where it is. */
@@ -128,7 +142,7 @@ export type Edit = {
 
 // `chars` is all the blocks' text together. The file's host loads the whole page (SQLite's rows, then its blocks) and
 // builds a browser's snapshot of it: about 6 bytes a character in CJK, so 2,000,000 is some 13 MB of a 128 MB isolate.
-export const MAX = { title: 200, text: 20_000, blocks: 2000, chars: 2_000_000, indent: 4, tags: 12, tag: 32 };
+export const MAX = { title: 200, text: 20_000, blocks: 2000, chars: 2_000_000, indent: 4, tags: 12, tag: 32, skill: 1024 };
 
 /** One emoji, as a person sees it: its parts joined, with its skin tone or flag. */
 const EMOJI = /^\p{Extended_Pictographic}[\p{Extended_Pictographic}\p{Emoji_Modifier}\p{Regional_Indicator}\u200d\ufe0f]{0,15}$|^\p{Regional_Indicator}{2}$/u;
@@ -393,6 +407,10 @@ export function readEdit(input: unknown, page: Page): Edit {
     // One of each: a tag given twice is the first of the two.
     edit.tags = tags.filter((tag, i) => tags.indexOf(tag) === i);
   }
+  if (e.skill !== undefined) {
+    if (e.skill !== null && (typeof e.skill !== "string" || e.skill.length > MAX.skill || e.skill.includes("\n"))) throw new Error(`skill is one line of at most ${MAX.skill} characters, or null where the page is no skill.`);
+    edit.skill = e.skill;
+  }
   if (e.files !== undefined) {
     if (typeof e.files !== "object" || !e.files || Array.isArray(e.files)) throw new Error('files is each file\'s text by its path, or null to take it away: { "button.tsx": "…", "old.css": null }.');
     const files: Record<string, string | null> = {};
@@ -444,6 +462,7 @@ export function apply(page: Page, edit: Edit): void {
   if (edit.parent !== undefined && edit.parent !== page.parent) page.parent = edit.parent;
   if (edit.details !== undefined && edit.details !== page.details) page.details = edit.details;
   if (edit.tags !== undefined && edit.tags.join("\n") !== page.tags.join("\n")) page.tags = edit.tags;
+  if (edit.skill !== undefined && edit.skill !== page.skill) page.skill = edit.skill;
   for (const [path, text] of Object.entries(edit.files ?? {})) {
     if (text === null) delete page.files[path];
     else if (page.files[path] !== text) page.files[path] = text;

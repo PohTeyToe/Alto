@@ -3,9 +3,9 @@
 // row per block; the state is what the browser shows, read from there when the host is built and kept in step by each
 // edit.
 //
-//   State   { title, icon, cover, coverMotion, pinned, parent, blocks: { [id]: block }, order: [id], files: { [path]: text }, comments: [comment], peers: [who has it open] }
+//   State   { title, icon, cover, coverMotion, pinned, parent, skill, blocks: { [id]: block }, order: [id], files: { [path]: text }, comments: [comment], peers: [who has it open] }
 //   Tools   read {}                              anyone on the file: the title, icon, cover and pin, the blocks in order, and the comments
-//           edit { title?, icon?, cover?, coverMotion?, pinned?, parent?, put?, place?, remove?, files? }   owner, editor: an Edit (doc.ts)
+//           edit { title?, icon?, cover?, coverMotion?, pinned?, parent?, skill?, put?, place?, remove?, files? }   owner, editor: an Edit (doc.ts)
 //           comment { id, text, parent?, block?, quote? }   owner, editor: a comment beside the page, or an answer to one
 //           resolve_comment { id, resolved }     owner, editor: settles a thread, or opens it again
 //           wait_for_events { names?, cursor? }  statewire's: waits for `changed`
@@ -62,7 +62,8 @@ export class Store {
     sql(`CREATE TABLE IF NOT EXISTS comments (id TEXT PRIMARY KEY, data TEXT NOT NULL)`);
     // A file made before pages had subpages has no column for its parent: it gets one, and is a page of its own.
     // And one made before pages had details has none of theirs: no tags, hidden, and not known when or by whom.
-    for (const column of ["parent TEXT NOT NULL DEFAULT ''", "details INTEGER NOT NULL DEFAULT 0", "tags TEXT NOT NULL DEFAULT '[]'", "created INTEGER NOT NULL DEFAULT 0", "author TEXT NOT NULL DEFAULT ''"]) {
+    // One made before pages could be skills is none.
+    for (const column of ["parent TEXT NOT NULL DEFAULT ''", "details INTEGER NOT NULL DEFAULT 0", "tags TEXT NOT NULL DEFAULT '[]'", "created INTEGER NOT NULL DEFAULT 0", "author TEXT NOT NULL DEFAULT ''", "skill TEXT"]) {
       try {
         sql(`ALTER TABLE page ADD COLUMN ${column}`);
       } catch {
@@ -82,10 +83,10 @@ export class Store {
   }
 
   read(): Page {
-    const [row] = this.#sql(`SELECT title, icon, cover, motion, pinned, parent, details, tags, created, author, ids FROM page`);
+    const [row] = this.#sql(`SELECT title, icon, cover, motion, pinned, parent, details, tags, skill, created, author, ids FROM page`);
     const blocks = Object.fromEntries(this.#sql(`SELECT id, data FROM blocks`).map((r) => [String(r.id), JSON.parse(String(r.data)) as Block]));
     const files = Object.fromEntries(this.#sql(`SELECT path, text FROM files`).map((r) => [String(r.path), String(r.text)]));
-    return { title: String(row?.title ?? ""), icon: String(row?.icon ?? ""), cover: String(row?.cover ?? ""), coverMotion: !!row?.motion, pinned: !!row?.pinned, parent: String(row?.parent ?? ""), details: !!row?.details, tags: JSON.parse(String(row?.tags ?? "[]")) as string[], created: Number(row?.created ?? 0), author: String(row?.author ?? ""), blocks, order: (JSON.parse(String(row?.ids ?? "[]")) as string[]).filter((id) => blocks[id]), files };
+    return { title: String(row?.title ?? ""), icon: String(row?.icon ?? ""), cover: String(row?.cover ?? ""), coverMotion: !!row?.motion, pinned: !!row?.pinned, parent: String(row?.parent ?? ""), details: !!row?.details, tags: JSON.parse(String(row?.tags ?? "[]")) as string[], skill: typeof row?.skill === "string" ? row.skill : null, created: Number(row?.created ?? 0), author: String(row?.author ?? ""), blocks, order: (JSON.parse(String(row?.ids ?? "[]")) as string[]).filter((id) => blocks[id]), files };
   }
 
   /** The comments beside the page, the oldest first. */
@@ -111,10 +112,11 @@ export class Store {
       if (text === null) this.#sql(`DELETE FROM files WHERE path = ?`, path);
       else this.#sql(`INSERT OR REPLACE INTO files (path, text) VALUES (?, ?)`, path, text);
     }
-    const row = [page.title, page.icon, page.cover, Number(page.coverMotion), Number(page.pinned), page.parent, Number(page.details), JSON.stringify(page.tags), page.created, page.author, JSON.stringify(page.order)];
-    if (this.#kept === row.join("\n")) return;
-    this.#sql(`INSERT OR REPLACE INTO page (id, title, icon, cover, motion, pinned, parent, details, tags, created, author, ids) VALUES (1, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`, ...row);
-    this.#kept = row.join("\n");
+    const row = [page.title, page.icon, page.cover, Number(page.coverMotion), Number(page.pinned), page.parent, Number(page.details), JSON.stringify(page.tags), page.skill, page.created, page.author, JSON.stringify(page.order)];
+    const kept = JSON.stringify(row);
+    if (this.#kept === kept) return;
+    this.#sql(`INSERT OR REPLACE INTO page (id, title, icon, cover, motion, pinned, parent, details, tags, skill, created, author, ids) VALUES (1, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`, ...row);
+    this.#kept = kept;
   }
 }
 

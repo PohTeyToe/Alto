@@ -397,6 +397,44 @@ button.page-icon:is(:hover, :focus-visible, [data-open]) {
 .head > .fold > div {
   padding-inline: 12px;
 }
+/* What says a page is a skill, under its title: its mark, the name agents call it by, and what it does and when to use it. */
+.skill {
+  position: relative;
+  display: grid;
+  align-content: start;
+  gap: 8px;
+  margin: 4px 0 14px;
+  /* Room for the button that takes it away. */
+  padding-right: 28px;
+}
+.skill > p {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  margin: 0;
+}
+.skill code {
+  overflow: hidden;
+  color: var(--ink-3);
+  font: 400 12px/20px var(--mono);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.skill > textarea {
+  width: 100%;
+  field-sizing: content;
+  resize: none;
+  color: var(--ink-2);
+  font: 400 14px/22px var(--font);
+}
+.skill > textarea::placeholder {
+  color: var(--ink-4);
+}
+.tag > svg {
+  flex: none;
+  margin-right: 4px;
+}
 /* A page's details, under its title where it shows them: who made it and when on one quiet line, after Base's
    byline (a small face, the name, then the time, quieter), and under it its tags, each a pill after Base's Badge. What
    changes them stays out of the way until the pointer or the keyboard is on the details: a tag's cross, the field
@@ -521,7 +559,7 @@ button.page-icon:is(:hover, :focus-visible, [data-open]) {
   opacity: 0;
   transition: opacity 80ms ease-out;
 }
-.details:is(:hover, :focus-within) > .details-hide {
+:is(.details, .skill):is(:hover, :focus-within) > .details-hide {
   opacity: 1;
 }
 /* Where nothing is under a pointer, they are always there, and a tag keeps room for its cross. */
@@ -1034,6 +1072,9 @@ button.page-icon:is(:hover, :focus-visible, [data-open]) {
   display: block;
   margin-bottom: 8px;
   font: 500 32px/40px var(--font);
+}
+.template-sheet > .tag {
+  margin-bottom: 10px;
 }
 .template-sheet > .doc,
 .template-sheet .blk {

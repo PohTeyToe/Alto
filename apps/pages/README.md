@@ -29,6 +29,10 @@ block's words are inline Markdown (`backend/src/doc.ts` says how).
 - **Sandbox pages.** A page with files of its own (`Page.files`) is a sandbox
   page: its Code tab shows them, and each example block (`src/example.tsx`) is
   one of their components, live. A design system written as a document.
+- **Skills.** A page can be a skill (`Page.skill`): how to do something, written
+  down for agents. It says so under its title, with the name agents call it by
+  and when to use it, agents that read the page are told, and it downloads as a
+  `SKILL.md`. The Skill template makes one.
 - **The assistant** in the corner answers, writes and edits through
   `alto.LanguageModel` (`src/assistant.ts`), with the page's own read and edit
   tools.

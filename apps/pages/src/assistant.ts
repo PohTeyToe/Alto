@@ -302,6 +302,7 @@ function didOf(edit: Edit, before: Page): string {
     edit.icon !== undefined && (edit.icon ? "set its icon" : "took its icon away"),
     edit.cover !== undefined && (edit.cover ? "set its cover" : "took its cover away"),
     edit.tags !== undefined && (edit.tags.length ? "changed the page's tags" : "removed all tags"),
+    edit.skill !== undefined && (edit.skill === null ? "made it an ordinary page" : before.skill === null ? "made the page a skill" : "changed when to use the skill"),
     edit.details !== undefined && (edit.details ? "showed the page's details" : "hid the page's details"),
     (edit.pinned !== undefined || edit.parent !== undefined || edit.coverMotion !== undefined) && "changed how the page is kept",
   ].filter((said): said is string => !!said);
