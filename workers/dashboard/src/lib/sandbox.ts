@@ -1218,7 +1218,7 @@ export function launch(
       .then(() => showing(async () => {
         // Pressed here for sure, started elsewhere or closed meanwhile.
         const now = await getApp(app.id);
-        if (disposed || settled || presses.latest() || !unpressed(now) || !(await askStart(app))) return;
+        if (disposed || settled || presses.latest() || !unpressed(now) || !(await askStart(app.id))) return;
         await pressedInAlto(app.id, true).catch(() => say(`${app.name} started, but Alto couldn't keep that on this device. It asks again the next time you open it.`, true));
         saidYes();
       }))
