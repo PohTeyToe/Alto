@@ -82,6 +82,26 @@ const CALLS: Record<string, (worker: Facet, args: unknown[]) => unknown> = {
 };
 let worker: Facet | undefined;
 
+/** The bodies of the answers so far: the runner locks one a moment after sendable(), and another call may answer with it in between. */
+const sent = new WeakSet<ReadableStream>();
+
+/**
+ * The app's answer, or an error for that call alone, as in the cloud, if it can't be sent. Pinboard's runner finds that
+ * it can't read a body only once it has sent the answer's headers, and the host then ends the box. altod ends it for a
+ * Response.error() too.
+ */
+function sendable(answer: Response): Response {
+  // What isn't a Response, the runner refuses itself.
+  if (!(answer instanceof Response)) return answer;
+  if (answer.type === "error") throw new TypeError("This app answered with Response.error(), which can't be sent. Answer with a Response that has a status, such as 500.");
+  const { body } = answer;
+  if (!body) return answer;
+  if (answer.bodyUsed || body.locked || sent.has(body))
+    throw new TypeError("This app answered with a Response whose body has already been used. A body can only be used once: make a new Response for each request, or keep one and answer with its clone().");
+  sent.add(body);
+  return answer;
+}
+
 export default {
   async fetch(request: Request, env: Record<string, unknown>): Promise<Response> {
     // Made at the first call, the host's attach, with the env the host gave the box: the app's own secrets.
@@ -91,7 +111,7 @@ export default {
       worker = new LiveWorker({ storage }, secrets as Record<string, string>);
     }
     const op = request.headers.get(CALL_HEADER);
-    if (op === null) return worker.fetch(request);
+    if (op === null) return sendable(await worker.fetch(request));
     const call = Object.hasOwn(CALLS, op) ? CALLS[op] : undefined;
     if (!call) return Response.json({ error: `There's no call ${JSON.stringify(op)} into a LiveWorker.` }, { status: 400 });
     try {
