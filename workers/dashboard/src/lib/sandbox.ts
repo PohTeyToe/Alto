@@ -67,6 +67,7 @@ import { CapabilityError } from "./capabilities/errors";
 import { ADD_PAUSED, addCancelled, mayAct, mayAdd, RATE_LIMITED, isShellAction } from "./shell-actions";
 import { ConnectionError, connectionCall, connectionList, loadCloudProvider, removeConnection, requestConnection } from "./connections-account";
 import { serveAi } from "./capabilities/ai";
+import { outage } from "./swbn/range";
 import { identitySummary } from "./swbn/verify";
 import { onThemeChanged, theme } from "./theme";
 import { checkHostedHead, watchKeys, createSandboxFrame, confirmTrust, directOpenUrl, hiddenBootFrame, warmSandboxOrigin, type BootErrorData, type BootLoadedData, type SandboxFrameOptions } from "./sandbox-frame";
@@ -235,7 +236,7 @@ const READ_ONLY = "This file is shown inside another app, read-only. Open it to 
  */
 function told(e: unknown): { error: string; message: string } {
   const error = (e as { code?: string })?.code ?? "error";
-  if (error === "unreachable" || error === "no-host" || error === "no-answer") return { error, message: NO_ANSWER };
+  if (error === "unreachable" || error === "no-host" || error === "no-answer" || outage(e)) return { error, message: NO_ANSWER };
   if (e instanceof TypeError) return { error, message: "Alto couldn't do that. Try again in a moment." };
   return { error, message: e instanceof Error ? e.message : String(e) };
 }
@@ -1636,12 +1637,12 @@ export function launch(
     }
     // Only text: whatever else a message carries never reaches the page as it is.
     let problem = data.message || "Unknown error";
-    // An app read from its URL that couldn't be read (no code: not a bad bundle) and that this device has no copy
+    // An app read from its URL that couldn't be read (no code: boot.ts fail) and that this device has no copy
     // of yet: say so plainly, offline above all.
     if (app.bundleUrl && code === undefined) {
       const host = new URL(app.bundleUrl).host;
       problem = navigator.onLine
-        ? `${app.name} loads from ${host}, which didn't answer (${problem}). Try again in a moment.`
+        ? `${app.name} loads from ${host}, which can't be read right now. Try again in a moment. (${problem})`
         : `You're offline. ${app.name} loads from ${host}, and opens offline only once it has run on this device.`;
     }
     pushLog(app.id, { level: "error", text: problem, time: Date.now() });

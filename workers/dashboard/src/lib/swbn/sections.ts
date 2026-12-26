@@ -18,6 +18,7 @@
 // so the head parses where WebCrypto can't wait.
 import { cborHead, CborError, decodeCbor, encodeCbor, encodeHead, readCbor, type CborValue } from "./cbor.ts";
 import { sha256Sync } from "./sha256.ts";
+import { VerifyError } from "./verify-error.ts";
 
 /** Web Bundle magic "🌐📦" and version "b2": the first 15 bytes of every b2 bundle, this one's included. */
 const WBN_MAGIC = [0xf0, 0x9f, 0x8c, 0x90, 0xf0, 0x9f, 0x93, 0xa6];
@@ -30,8 +31,8 @@ const MAX_SIGNATURES = 8;
 /** The Web Bundle spec's cap on the section table. */
 const MAX_TABLE = 8192;
 
-/** A head that doesn't parse. `need`: the bytes stopped short; this many from the start would hold what it wants. */
-export class FormatError extends Error {
+/** A head that doesn't parse, or whose page or manifest was changed. `need`: the bytes stopped short; this many from the start would hold what it wants. */
+export class FormatError extends VerifyError {
   readonly truncated: boolean;
   readonly need?: number;
   constructor(message: string, truncated = false, need?: number) {

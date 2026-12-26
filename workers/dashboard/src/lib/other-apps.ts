@@ -8,9 +8,8 @@ import { accountNow, CloudError } from "./cloud";
 import { addedByPerson } from "./first-open";
 import { hostedListing, readBuild } from "./hosted";
 import { publisherLabel } from "./publisher";
-import { IdentityError, parseDid } from "./swbn/identity";
-import { BundleRangeError } from "./swbn/range";
-import { VerifyError } from "./swbn/verify-error";
+import { parseDid, PublisherUnavailableError } from "./swbn/identity";
+import { BundleRangeError, outage } from "./swbn/range";
 
 /** The store's category for it, in Explore's words. */
 const categoryOf = ({ category }: CatalogApp) => (category && Object.hasOwn(CATEGORIES, category) ? CATEGORIES[category as keyof typeof CATEGORIES] : OTHER_CATEGORY);
@@ -180,8 +179,8 @@ export async function otherBuild(key: string): Promise<Pick<InstalledApp, "bundl
 /** What Library opens to have the publisher of one checked, before its key. `publisher` in alto.files.all() says this shell has it. */
 export const PUBLISHER = "publisher:";
 const checks = new Map<string, { at: number; checked: Promise<{ verified: boolean }> }>();
-/** Whether a check said no, rather than that it couldn't be made: a signer its DID doesn't list, a bad signature, or another build or app than its feed names. */
-const saysNo = (e: unknown) => e instanceof IdentityError || e instanceof VerifyError || (e instanceof BundleRangeError && (e.code === "mismatch" || e.code === "unsigned"));
+/** Whether a check couldn't be made: its host is out of reach or no longer has the build, or its publisher is out of reach. Any other error is a no. */
+const notMade = (e: unknown) => outage(e) || e instanceof PublisherUnavailableError || (e instanceof BundleRangeError && e.code === "gone");
 /**
  * Whether its newest build is signed by its publisher, checked as it would be to add it (readBuild): every signature, a
  * signer among the keys its DID lists now, and the build its feed names. Throws when its host or its publisher can't be reached. Nothing is added.
@@ -194,8 +193,8 @@ export async function checkOther(key: string): Promise<{ verified: boolean }> {
   const checked = readBuild({ src: bundleUrl!, hash: bundleHash }, bundleId).then(
     (read) => ({ verified: !!read && !!publisherLabel({ bundleId, verifiedId: read.did }).check }),
     (e: unknown) => {
-      if (saysNo(e)) return { verified: false };
-      throw e;
+      if (notMade(e)) throw e;
+      return { verified: false };
     },
   );
   checks.set(of, { at: Date.now(), checked });

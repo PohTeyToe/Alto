@@ -36,7 +36,8 @@ type ReadOptions = {
 
 /**
  * Reads the head, manifest, name, and icon of the signed bundle at `url` via HTTP Range requests. Throws a
- * BundleRangeError with code "unsigned" for a bundle that isn't signed (it doesn't install).
+ * BundleRangeError with code "unsigned" for a bundle that isn't signed (it doesn't install), and an `outage` for a host
+ * that can't be read.
  * When `cached` matches the signed head's DID and build hash, returns cached metadata without reading files.
  */
 export async function readBundleAt(url: string, options: ReadOptions = {}): Promise<BundleAt> {
@@ -47,11 +48,11 @@ export async function readBundleAt(url: string, options: ReadOptions = {}): Prom
 async function readFrom(url: string, http: HttpRangeSource, options: ReadOptions): Promise<BundleAt> {
   const { cached, onHead } = options;
   const source = new KeptSource(http);
-  const head = await readHead(source).catch(async (e: Error) => {
+  const head = await readHead(source).catch(async (e: unknown) => {
     // The first read is kept, so this costs nothing.
     const first = await source.read(0, 4096).catch(() => undefined);
     if (first && first.length > 10 && !isSigned(first)) throw new BundleRangeError(`${url} isn't a signed bundle.`, "unsigned");
-    throw new Error(`Could not read ${url}: ${e.message}`);
+    throw e;
   });
   const did = head.signed.did;
   const hash = hex(head.list.hash);

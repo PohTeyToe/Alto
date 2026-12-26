@@ -51,6 +51,12 @@ export class BundleRangeError extends Error {
   }
 }
 
+/**
+ * Whether a bundle's host couldn't be read (offline, down, a dropped connection), so its check wasn't made. Only a read
+ * from its host says so (HttpRangeSource): any other error of reading a bundle is a check that said no, or "gone", a build its host no longer keeps.
+ */
+export const outage = (error: unknown): boolean => error instanceof BundleRangeError && error.code === "fetch";
+
 /** A range-loaded build's name, the shell's and the sandbox's alike: "range:" and the SHA-256 of its head (RangeHead.block), hex. */
 export const rangeHash = async (block: Uint8Array): Promise<string> => `range:${await sha256Hex(block)}`;
 
@@ -112,7 +118,7 @@ export class KeptSource implements RangeSource {
         at = held.start + to;
         continue;
       }
-      if (!this.inner) throw new BundleRangeError("Those bytes weren't handed over.", "fetch");
+      if (!this.inner) throw new BundleRangeError("Those bytes weren't handed over.", "mismatch");
       const next = Math.min(end, ...this.#parts.filter((p) => p.start > at).map((p) => p.start));
       pieces.push({ want: next - at, bytes: this.#read(at, next) });
       at = next;
@@ -193,7 +199,7 @@ class Download {
   }
 }
 
-/** Cold opens stream the start of a bundle. Head checks and seeks use Range. No cookies, no referrer. */
+/** Cold opens stream the start of a bundle. Head checks and seeks use Range. No cookies, no referrer. Each failure is an `outage`, or "gone". */
 export class HttpRangeSource implements RangeSource {
   #download?: Download;
   #whole?: Promise<Uint8Array>;
@@ -204,6 +210,11 @@ export class HttpRangeSource implements RangeSource {
   constructor(url: string, fetcher: typeof fetch = (input, init) => fetch(input, init)) {
     this.url = url;
     this.fetcher = fetcher;
+  }
+
+  /** What a read or a start failed with. */
+  #failed(error: unknown): BundleRangeError {
+    return error instanceof BundleRangeError ? error : new BundleRangeError(`Could not read ${this.url}: ${error instanceof Error ? error.message : String(error)}`, "fetch");
   }
 
   async #get(range?: string): Promise<Response> {
@@ -222,7 +233,9 @@ export class HttpRangeSource implements RangeSource {
 
   /** Start a plain GET when the head and the files after it are both wanted. */
   async start() {
-    const res = await this.#get();
+    const res = await this.#get().catch((e: unknown) => {
+      throw this.#failed(e);
+    });
     if (!res.body) throw new BundleRangeError(`${this.url} answered with no body.`, "fetch");
     this.#download = new Download(res.body);
   }
@@ -254,7 +267,13 @@ export class HttpRangeSource implements RangeSource {
     }
   }
 
-  async read(start: number, end: number): Promise<Uint8Array> {
+  read(start: number, end: number): Promise<Uint8Array> {
+    return this.#read(start, end).catch((e: unknown) => {
+      throw this.#failed(e);
+    });
+  }
+
+  async #read(start: number, end: number): Promise<Uint8Array> {
     if (end <= start) return new Uint8Array(0);
     if (this.#whole) return this.#fromWhole(start, end);
     if (this.#download) {
@@ -265,7 +284,7 @@ export class HttpRangeSource implements RangeSource {
     const res = await this.#get(`bytes=${start}-${end - 1}`);
     if (res.status === 206) {
       const bytes = new Uint8Array(await res.arrayBuffer());
-      if (bytes.length > end - start) throw new BundleRangeError(`${this.url} answered more bytes than asked for.`);
+      if (bytes.length > end - start) throw new BundleRangeError(`${this.url} answered more bytes than asked for.`, "fetch");
       return bytes;
     }
     if (res.status === 416) {

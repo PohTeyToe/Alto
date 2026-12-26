@@ -25,7 +25,7 @@ import {
 } from "./store";
 import { verifyStoredHead } from "../../dashboard/src/lib/swbn/verify";
 import { formatKey } from "../../dashboard/src/lib/swbn/keys";
-import { BundleRangeError, HttpRangeSource, keptParts, NULL_BODY, parseHead, RangeBundle, rangeHash, rangeManifest, type FileEntry, type RangeSource, type WaitUntil } from "../../dashboard/src/lib/swbn/range";
+import { BundleRangeError, HttpRangeSource, keptParts, NULL_BODY, outage, parseHead, RangeBundle, rangeHash, rangeManifest, type FileEntry, type RangeSource, type WaitUntil } from "../../dashboard/src/lib/swbn/range";
 import { hex, sha256Hex, sha512Hex } from "../../dashboard/src/lib/swbn/digest";
 import { platformFields } from "../../dashboard/src/lib/swbn/platform-key.ts";
 import { bundleBatch, cachedScript, cacheStorageBytes, checkedBundleUrl, isScript, keepOnly, migrateRangeCache } from "./range";
@@ -472,7 +472,7 @@ async function serveRange(
     // long way and sends the bundle again.
     if (navigate && error instanceof BundleRangeError && error.code === "missing") return fetch(request);
     // A file this device hasn't read yet, with the bundle's host out of reach: offline, say that plainly.
-    if (!(error instanceof BundleRangeError) && !self.navigator.onLine) {
+    if (outage(error) && !self.navigator.onLine) {
       return text(503, `You're offline, and ${entry.path} isn't on this device yet. Reconnect and try again.`);
     }
     return text(502, `Alto: ${error instanceof Error ? error.message : String(error)}`);

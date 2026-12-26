@@ -28,7 +28,7 @@ import { asRelease, ranAfter, ranRefuses, withFloor, type RanBuilds, type Releas
 import { keepFloor } from "./floor";
 import { identitySummary, verifyRangeHead, verifyStoredHead } from "../../dashboard/src/lib/swbn/verify";
 import { VerifyError } from "../../dashboard/src/lib/swbn/verify-error";
-import { HEAD_READ, HttpRangeSource, KeptSource, parseHead, RangeBundle, rangeHash, rangeManifest, readHead, BundleRangeError, type KeptPart, type RangeHead } from "../../dashboard/src/lib/swbn/range";
+import { HEAD_READ, HttpRangeSource, KeptSource, parseHead, RangeBundle, rangeHash, rangeManifest, readHead, BundleRangeError, outage, type KeptPart, type RangeHead } from "../../dashboard/src/lib/swbn/range";
 import { hex, sha256Hex, sha512Hex } from "../../dashboard/src/lib/swbn/digest";
 import { bootManifestInfo } from "../../dashboard/src/lib/swbn/boot-manifest";
 import { bundleBatch, cacheStorageBytes, checkedBundleUrl, DEV_ORIGINS, primeScripts } from "./range";
@@ -297,7 +297,8 @@ function fail(origin: string, error: unknown) {
     message = PUBLISHER_UNREACHED;
   }
   say(`Could not load app: ${message}`);
-  reply(origin, { type: "alto:error", message, code: typeof code === "string" ? code : undefined });
+  // No code means the bundle's host couldn't be read, and only that: @alto-os/host then sends the bundle whole.
+  reply(origin, { type: "alto:error", message, code: outage(error) ? undefined : typeof code === "string" ? code : "sandbox" });
 }
 
 /**
@@ -493,6 +494,8 @@ async function loadRange(
       if (!kept || !previous) throw why;
       await labelFor(previous.id);
       const head = await verifyStoredHead(kept.block, previous);
+      // The host of an update is out of reach: that is why it doesn't open, not the older build kept here.
+      if (why && pin && hex(head.list.hash) !== pin) throw why;
       const release = keptBuild(head, ran, pin);
       const identity = await recheck(db, kept, head, previous, forceRecheck, release);
       const loaded = { hash: kept.hash, primaryPath: head.list.primary, identity: identitySummary(identity), ...release, bundleHash: hex(head.list.hash) };
@@ -526,7 +529,7 @@ async function loadRange(
       head = await readHead(source, batch && stored ? Math.min(HEAD_READ, stored.block.length * 2) : HEAD_READ);
     } catch (error) {
       // Offline, or the host is down: the copy this origin checked last still opens. A bad bundle doesn't.
-      if (error instanceof VerifyError || error instanceof BundleRangeError) throw error;
+      if (!outage(error)) throw error;
       return await reopen(error);
     }
     if (pin && hex(head.list.hash) !== pin) throw new BundleRangeError(`${new URL(url).host} served another build than the one this app runs.`, "mismatch");
