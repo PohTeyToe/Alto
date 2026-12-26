@@ -676,7 +676,7 @@ function AppTab({ id, active, reorder, onPick, peeked, onPeek, onMenu }: { id: s
     closeIt(id, active);
   };
   return (
-    // A tab, as Base's TabStrip has one (base-omega-six.vercel.app/TabStrip .os-doctab; the kit's is pieces.css .doctab):
+    // A tab, as Base's TabStrip has one (base-omega-six.vercel.app/TabStrip .os-doctab; the kit's is strip.css .doctab):
     // 28px high, but a pill, as the other controls are, and as wide as what is in it, up to 160px; narrower as there are
     // more, down to 88px, and then the strip scrolls. A draft stays wider, by what its Save (and its agent) takes, so
     // its name has as much room. It is quiet until it is the one shown, which is filled (tabTone); under the pointer, and while its preview shows, it has the
