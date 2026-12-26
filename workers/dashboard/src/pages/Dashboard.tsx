@@ -564,8 +564,8 @@ export function Dashboard() {
     notHere.set(key, e);
     icons.set(key, { key, name: e.name, icon: e.icon, appKey: e.id, description: e.description, open: () => openFromStore(e) });
   }
-  // Files and folders on Home (Browse's Add to Home; lib/apps.ts HomePin), each an icon as an app's: a file's is its
-  // app's under the file's name, a folder's is a folder. Shown as a widget (its menu's View as), one says more: where a
+  // Files and folders on Home (Browse's Add to Home; lib/apps.ts HomePin), each an icon as an app's: a file's is that
+  // of its kind, a folder's is a folder. Shown as a widget (its menu's View as), one says more: where a
   // file is and when it was opened, or what a folder holds (HomeSheets.tsx AppGrid).
   const pinOf = (key: string) => (key.startsWith(PIN) ? pins.find((p) => p.key === key) : undefined);
   /** A pin's name as it shows: a file's may be someone else's words. */
@@ -612,7 +612,7 @@ export function Dashboard() {
     if (pin.kind === "folder") {
       const inside = [
         ...folders.filter((d) => d.host === pin.host && d.parent === pin.id).map((d) => ({ key: d.id, name: d.name, appKey: d.id, folder: { color: d.color } })),
-        ...files.filter((f) => f.host === pin.host && f.folder === pin.id).map((f) => ({ key: f.key, name: f.title, icon: f.app.icon, appKey: f.app.key, file: { did: f.app.bundleId, ext: f.app.extension } })),
+        ...files.filter((f) => f.host === pin.host && f.folder === pin.id).map((f) => ({ key: f.key, name: f.title, appKey: f.app.key, file: { did: f.app.bundleId, ext: f.app.extension } })),
       ];
       const folder = folders.find((d) => d.host === pin.host && d.id === pin.id);
       icons.set(pin.key, {
@@ -636,13 +636,12 @@ export function Dashboard() {
       continue;
     }
     const f = files.find(isPinned(pin));
-    // Its app: the file's, or before the file is made (Welcome) the one here or the store's entry, for its icon and name.
+    // Its app: the file's, or before the file is made (Welcome) the one here or the store's entry, for its name.
     const app = f?.app ?? (pin.app ? (copyOf(homeApps, pin.app) ?? starters().find((e) => firstPartyDids(e.id).includes(pin.app!))) : undefined);
     const what = app ? `${app.name} file` : "File";
     icons.set(pin.key, {
       key: pin.key,
       name: f?.title ?? pinName(pin),
-      icon: app?.icon,
       appKey: pin.app ?? pin.key,
       file: { did: f?.app.bundleId ?? pin.app ?? "", ext: f?.app.extension },
       running: !!f?.liveFile && tabs.includes(f.liveFile.id),
