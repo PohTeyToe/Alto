@@ -13,6 +13,7 @@
 // `confirms` has no question, and runs every start whose signature checks out. Nor does
 // this signature cover an agent that runs: what its files say reaches it through the cloud unsigned, and so does what the
 // person writes to it in an app that doesn't have their words signed. A start with no first message is signed as such, and that agent hears everything it is told that way.
+import { limited } from "./answer-limit";
 import { formatCode, pairingCode, sign, signedBytes } from "@statewire/signature";
 import type { HostStart } from "../../../cloud/agent-sessions";
 import { randomId } from "../../../cloud/b64";
@@ -79,12 +80,8 @@ export async function thisDevice(): Promise<ThisDevice> {
 export async function tellHosts(): Promise<void> {
   const user = await personNow();
   const passkey = await shellPasskey(user);
-  const res = await fetch("/api/cloud/agents/devices", {
-    method: "POST",
-    headers: { "content-type": "application/json" },
-    body: JSON.stringify({ key: await publicKeyOf(await deviceKey()), ...(passkey ? { passkey: passkey.key } : {}) }),
-    signal: AbortSignal.timeout(15_000),
-  }).catch(() => undefined);
+  const body = JSON.stringify({ key: await publicKeyOf(await deviceKey()), ...(passkey ? { passkey: passkey.key } : {}) });
+  const res = await limited("closing", () => new Error("No answer."), () => fetch("/api/cloud/agents/devices", { method: "POST", headers: { "content-type": "application/json" }, body })).catch(() => undefined);
   if (!res?.ok) throw new Error("Alto couldn't tell your computer of this browser. Try again.");
 }
 

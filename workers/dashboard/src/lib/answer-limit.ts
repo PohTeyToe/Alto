@@ -1,5 +1,7 @@
-// How long a call to a server is waited for. Every call of the Agents page to one is limited here (agent-sessions.ts,
-// connections-account.ts, saved-hosts.ts hostLogins): a new one is too, and one that may take longer says so.
+// How long a call to a server is waited for: every one about the person's agents is limited here (their sessions,
+// computers, commands, connections and sign-ins: agent-sessions.ts, agent-commands.ts, device-key.ts tellHosts,
+// connections-account.ts, saved-hosts.ts). A new one is too, and one that may take longer says so. Who is signed in and
+// the person's files, which the same pages read, have ends of their own (cloud.ts, live-workers/host-client.ts).
 
 /** How long a server may say nothing: longer than it gives an app to list its files (BESIDE_MS). */
 const SILENT_MS = 15_000;
@@ -9,7 +11,8 @@ const WHOLE_MS = 60_000;
 /**
  * `read`: given up after SILENT_MS without a word, or WHOLE_MS in all. `log`: a big read (an agent's log, up to 2 MiB a
  * page), waited for as long as it comes. `change`: the server may work before it says a word, so WHOLE_MS alone.
- * `closing`: a change that takes access away, which the person waits to know of: limited as a read.
+ * `closing`: a change that takes access away, which the person waits to know of, or one that Alto only passes on:
+ * limited as a read.
  */
 export type Asked = "read" | "log" | "change" | "closing";
 
@@ -50,10 +53,10 @@ export function limited<T>(asked: Asked, late: () => Error, ask: (signal: AbortS
  * A press on the Accounts page that takes somebody's way in away (`from`: where): limited as `closing`, and out of reach
  * is no answer either. It is then not known whether they are out, which is what is said.
  */
-export function takenBack(from: string, ask: (signal: AbortSignal) => Promise<void>): Promise<void> {
+export function takenBack(from: string, ask: () => Promise<void>): Promise<void> {
   const unsure = () => new Error(`${from} didn't answer, so this may still have its access. Try again.`);
-  return limited("closing", unsure, (signal) =>
-    ask(signal).catch((e: unknown) => {
+  return limited("closing", unsure, () =>
+    ask().catch((e: unknown) => {
       throw e instanceof TypeError ? unsure() : e;
     }),
   );

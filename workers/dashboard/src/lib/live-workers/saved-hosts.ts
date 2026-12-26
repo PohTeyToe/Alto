@@ -269,7 +269,7 @@ export async function hostLogins(id: string): Promise<HostLogin[]> {
 /** Ends one of them at once: its tokens stop working on that host. Again does no harm. */
 export async function endHostLogin(id: string, login: string): Promise<void> {
   const host = (await loadHosts()).hosts.find((h) => h.id === id);
-  if (host) await takenBack(id, (signal) => hostClient(host).endLogin(login, signal));
+  if (host) await takenBack(id, () => hostClient(host).endLogin(login));
 }
 
 /**

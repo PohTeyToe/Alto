@@ -815,7 +815,7 @@ export async function fileAgents(): Promise<FileAgent[]> {
 
 /** Ends one of them: its tokens are refused from the next request on, and what it has open closes. */
 export async function endFileAgent(a: Pick<FileAgent, "app" | "lw" | "id">): Promise<void> {
-  await takenBack("The Alto cloud", (signal) => cloudJson("/oauth/agents", { method: "DELETE", headers: { "content-type": "application/json" }, body: JSON.stringify({ app: a.app, lw: a.lw, id: a.id }), signal }));
+  await takenBack("The Alto cloud", () => cloudJson("/oauth/agents", { method: "DELETE", headers: { "content-type": "application/json" }, body: JSON.stringify({ app: a.app, lw: a.lw, id: a.id }) }));
 }
 
 /** Another site's shell the person let open their apps with their account here. */
@@ -826,7 +826,7 @@ export interface AllowedShell {
 export const allowedShells = async (): Promise<AllowedShell[]> => (await cloudJson<{ shells: AllowedShell[] }>("/shells")).shells;
 /** Takes that back: the shell gets no more tokens for the person's apps, and has to ask again. */
 export async function removeShell(origin: string): Promise<void> {
-  await takenBack("The Alto cloud", (signal) => cloudJson("/shells", { method: "DELETE", headers: { "content-type": "application/json" }, body: JSON.stringify({ origin }), signal }));
+  await takenBack("The Alto cloud", () => cloudJson("/shells", { method: "DELETE", headers: { "content-type": "application/json" }, body: JSON.stringify({ origin }) }));
 }
 
 /** The provider's host a cloud file's sign-in goes to, as the cloud keeps it (its /dbcr start's `flow`), never as the app says. */
