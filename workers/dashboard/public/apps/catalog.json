@@ -371,7 +371,7 @@
       "id": "did:web:alto-os.com:apps:registry",
       "name": "Registry",
       "category": "design",
-      "description": "Alto's components, to add to any React project with one command. See each one live, then copy its code or install it with shadcn.",
+      "description": "Alto's components and your team's, to add to any React project with one command. See each one live, add your own or ask Alto to make one, and share the registry with your team.",
       "icon": "registry/icon.svg",
       "publisher": "alto-os.com",
       "feed": "registry/feed.json",
