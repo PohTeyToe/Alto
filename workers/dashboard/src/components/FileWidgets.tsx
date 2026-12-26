@@ -85,10 +85,12 @@ function Frame({ widget, paused, onState }: { widget: FileWidget; paused: boolea
     const slot = document.querySelector<HTMLElement>(`[${WIDGET_SLOT}="${CSS.escape(widget.key)}"]`);
     const place = () => {
       const layer = el.parentElement!.getBoundingClientRect();
+      // In Home's own pixels: in all tabs it is on its card, scaled down (AllTabs.tsx).
+      const k = layer.width / el.parentElement!.offsetWidth || 1;
       const at = slot?.getBoundingClientRect();
       if (!at || !at.width || paused) return void (el.hidden = true);
       el.hidden = false;
-      Object.assign(el.style, { left: `${at.left - layer.left}px`, top: `${at.top - layer.top}px`, width: `${at.width}px`, height: `${at.height}px` });
+      Object.assign(el.style, { left: `${(at.left - layer.left) / k}px`, top: `${(at.top - layer.top) / k}px`, width: `${at.width / k}px`, height: `${at.height / k}px` });
     };
     place();
     if (!slot) return;
