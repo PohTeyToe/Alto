@@ -1361,14 +1361,22 @@ function Sheet({ file, state, canEdit, people, cursors, onWhere, author, who, se
   /** The person's pages are shown to link to one, where the caret is. */
   const [linking, setLinking] = useState(false);
   /** Opens what a link goes to: another page in Alto, by its file, or an address in a new tab. */
-  const openLink = (href: string) => {
+  const openLink = async (href: string) => {
     const to = pageOf(href);
-    // Alto opens https pages alone. Another address (http, mailto) is said instead, for the person to copy.
-    if (!to && !/^https:/i.test(href)) return say(`Alto opens only https links. This one is ${href.slice(0, 200)}`);
+    // A mail link is the browser's to hand to the person's mail program.
+    if (/^mailto:/i.test(href)) return void window.open(href, "_blank", "noopener,noreferrer");
+    // Of web pages Alto opens only https ones. An http address is said instead, for the person to copy.
+    if (!to && !/^https:/i.test(href)) return say(`Alto opens only https pages. This one is ${href.slice(0, 200)}`);
     if (!to) return void alto.openExternal(href).catch(() => {});
-    const there = listed.pages?.find((p) => p.file.actor === to);
-    if (!there) return say("That page isn't among your pages: it was deleted, or it is someone else's.", true);
-    if (to !== file) void alto.files.open(there.file.address).catch((e: unknown) => say(errorText(e), true));
+    if (to === file) return;
+    try {
+      // The list may not be read yet, or be older than the page: only the files as they are now say that it is gone.
+      const there = listed.pages?.find((p) => p.file.actor === to)?.file ?? (await alto.files.list()).find((f) => f.actor === to);
+      if (!there) return say("That page isn't among your pages: it was deleted, or it is someone else's.", true);
+      await alto.files.open(there.address);
+    } catch (e) {
+      say(errorText(e), true);
+    }
   };
   /** The table this person just made from the "/" menu: the keyboard starts in it. */
   const [madeTable, setMadeTable] = useState<string>();
