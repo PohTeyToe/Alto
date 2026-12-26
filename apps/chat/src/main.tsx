@@ -1133,8 +1133,8 @@ function Composer({ chat, empty, running, waiting, model, onModel, onSend, onSto
       }
     }
   };
-  // Dictation: what is said goes after what is in the box.
-  const [listening, setListening] = useState<{ stop(): void }>();
+  // Dictation: what is said goes after what is in the box, until the person types.
+  const [listening, setListening] = useState<{ stop(): void; drop(): void }>();
   const speak = () => {
     setListening(
       dictate({
@@ -1153,7 +1153,7 @@ function Composer({ chat, empty, running, waiting, model, onModel, onSend, onSto
   async function submit(e?: FormEvent) {
     e?.preventDefault();
     if (!ready) return;
-    listening?.stop();
+    listening?.drop();
     setSending(true);
     const quoted: Attached[] = quote ? [{ name: quote.label, type: "text", data: `Selected in ${quote.app.name}${quote.lines ? `, lines ${quote.lines.join(" to ")}` : ""}: ${quote.text ?? quote.label}` }] : [];
     type("");
