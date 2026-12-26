@@ -15,6 +15,7 @@ import { closeAfterFailure, createAltod, DEFAULT_LIMITS, printable } from "./ser
 import { checkPlace, openStore, storePath } from "./store.ts";
 
 const PORT_USAGE = "--port must be an integer from 1 to 65535. Use decimal digits only.";
+const LISTEN_USAGE = "--listen cannot be blank. Omit it to use the default (127.0.0.1).";
 const BYTES_PER_MB = 1024 * 1024;
 const MAX_STORAGE_MB = Math.floor(Number.MAX_SAFE_INTEGER / BYTES_PER_MB);
 
@@ -28,6 +29,7 @@ Run it as: ${ALTOD} <command>
         [--always-on] [--local-network] [--box-memory-mb ${DEFAULT_LIMITS.memoryMb}] [--call-ms ${DEFAULT_LIMITS.callMs}] [--max-boxes 32]
         [--storage-mb ${DEFAULT_STORAGE_MB}]
       Serves the host. ${PORT_USAGE}
+      ${LISTEN_USAGE}
       --box-memory-mb and --call-ms are each box's limits; start refuses ones Pinboard's sandbox can't use.
       --max-boxes limits how many files run at once. Use a whole number from 1 to ${Number.MAX_SAFE_INTEGER}.
       --storage-mb limits each file's database on disk. Use a whole number from 1 to ${MAX_STORAGE_MB}.
@@ -130,6 +132,7 @@ async function main(argv: string[]): Promise<number> {
   const port = Number(values.port);
   if (command === "start" && (!/^\d+$/.test(values.port) || port < 1 || port > 65535))
     throw new Usage(PORT_USAGE);
+  if (command === "start" && values.listen?.trim() === "") throw new Usage(LISTEN_USAGE);
   const dataDir = values.data ?? defaultData();
   const db = storePath(dataDir);
   const noOwner = new Usage(
