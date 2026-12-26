@@ -1,5 +1,5 @@
 // The explore page's directory, after the design system's Explore and Catalog: a title, then every app the store lists
-// (./store-apps.ts) by name, as catalog rows: those to start with, then the rest. A press on one opens its details in a
+// (./store-apps.ts) by name, as catalog rows under their categories. A press on one opens its details in a
 // sheet (AppDetails.tsx). Search is in the bar above (Explore.tsx).
 import type { ReactNode } from "react";
 import type { App } from "./AppDetails";
@@ -18,6 +18,10 @@ type Shows = { t: Strings; open: (app: App) => void; onDetails: (app: App) => vo
 export function Apps({ apps, end, catalog, ...shows }: Shows & { apps: App[]; end?: ReactNode; catalog?: string }) {
   const { t } = shows;
   const sorted = [...apps].sort((a, b) => a.name.localeCompare(b.name));
+  const shelves = [
+    ...Object.entries(t.categories).map(([key, label]) => ({ key, label, apps: sorted.filter((app) => app.category === key) })),
+    { key: "other", label: t.catOther, apps: sorted.filter((app) => !Object.hasOwn(t.categories, app.category)) },
+  ].filter((shelf) => shelf.apps.length > 0);
   return (
     <div className="ex-explore" data-deploy-check="explore">
       <header className="ex-explore-head">
@@ -28,8 +32,9 @@ export function Apps({ apps, end, catalog, ...shows }: Shows & { apps: App[]; en
         {end}
       </header>
         <div className="ex-explore-shelves">
-          <Rows id="ex-apps-start" label={t.catStart} apps={sorted.filter((app) => app.category === "start")} {...shows} />
-          <Rows id="ex-apps-more" label={t.more} apps={sorted.filter((app) => app.category !== "start")} {...shows} />
+          {shelves.map(({ key, ...shelf }) => (
+            <Rows key={key} id={`ex-apps-${key}`} {...shelf} {...shows} />
+          ))}
           {/* The list itself, as the file Alto reads it from. */}
           {catalog && (
             <p className="ex-catalog">

@@ -3,7 +3,7 @@
     {
       "id": "did:web:simonfarshid.com:apps:draw",
       "name": "Draw",
-      "category": "create",
+      "category": "design",
       "description": "Shared whiteboards.",
       "needs": "sign-in",
       "icon": "draw/icon.svg",
@@ -14,7 +14,7 @@
     {
       "id": "did:web:alto-os.com:apps:canvas",
       "name": "Canvas",
-      "category": "create",
+      "category": "design",
       "description": "Boards without edges. Draw, write, drop in shapes, stickies and pictures, and connect them, live for everyone on the board and for their agents.",
       "icon": "canvas/icon.svg",
       "publisher": "alto-os.com",
@@ -35,7 +35,7 @@
     {
       "id": "did:web:alto-os.com:apps:markdown",
       "name": "Markdown",
-      "category": "create",
+      "category": "design",
       "description": "Markdown documents, one per file. Edit, import, share by link.",
       "icon": "markdown/icon.svg",
       "publisher": "alto-os.com",
@@ -45,7 +45,7 @@
     {
       "id": "did:web:alto-os.com:apps:files",
       "name": "Files",
-      "category": "system",
+      "category": "files",
       "description": "Every app's files, by host: where your data lives.",
       "icon": "files/icon.svg",
       "publisher": "alto-os.com",
@@ -55,7 +55,7 @@
     {
       "id": "did:web:alto-os.com:apps:browse",
       "name": "Library",
-      "category": "system",
+      "category": "files",
       "description": "Your files on every host, as a file manager shows them: places in a sidebar, folders, search, Trash.",
       "icon": "browse/icon.svg",
       "publisher": "alto-os.com",
@@ -65,7 +65,7 @@
     {
       "id": "did:web:alto-os.com:apps:lightbox",
       "name": "Lightbox",
-      "category": "create",
+      "category": "review",
       "description": "Every screen of an app as live frames on one canvas. Pin feedback anywhere.",
       "icon": "lightbox/icon.svg",
       "publisher": "alto-os.com",
@@ -75,7 +75,7 @@
     {
       "id": "did:web:alto-os.com:apps:codestorage",
       "name": "Forge",
-      "category": "developer",
+      "category": "coding",
       "description": "Git repositories, one per file: browse, commit and branch here; clone and push with git.",
       "icon": "codestorage/icon.svg",
       "publisher": "alto-os.com",
@@ -85,7 +85,7 @@
     {
       "id": "did:web:alto-os.com:apps:indexical",
       "name": "Indexical",
-      "category": "agents",
+      "category": "ai",
       "description": "Which AI coding account to use now: limits, resets and what you pay.",
       "icon": "indexical/icon.svg",
       "publisher": "assistant-ui",
@@ -95,7 +95,7 @@
     {
       "id": "did:web:assistant-ui.com:apps:board",
       "name": "Board",
-      "category": "agents",
+      "category": "planning",
       "description": "Tasks your coding agents file and work, alone or with your team. Create a board, connect an agent.",
       "icon": "board/did-web/icon.svg",
       "publisher": "assistant-ui",
@@ -105,7 +105,7 @@
     {
       "id": "did:web:alto-os.com:apps:harvest",
       "name": "Harvest",
-      "category": "agents",
+      "category": "planning",
       "description": "Ideas and feedback your coding agents post, for you to triage.",
       "icon": "harvest/icon.svg",
       "publisher": "alto-os.com",
@@ -115,7 +115,7 @@
     {
       "id": "did:web:alto-os.com:apps:prsummary",
       "name": "PR Summaries",
-      "category": "developer",
+      "category": "review",
       "description": "One-page summaries of GitHub pull requests, written by Claude.",
       "needs": "a GitHub token and your Anthropic key in Settings \u2192 AI & voice",
       "icon": "prsummary/icon.svg",
@@ -136,7 +136,7 @@
     {
       "id": "did:web:alto-os.com:apps:tracehub",
       "name": "TraceHub",
-      "category": "agents",
+      "category": "history",
       "description": "Your own TraceHub host: the agent conversations behind your commits, from the tracehub CLI.",
       "icon": "tracehub/icon.svg",
       "publisher": "alto-os.com",
@@ -146,7 +146,7 @@
     {
       "id": "did:web:alto-os.com:apps:tracelake",
       "name": "Tracelake",
-      "category": "agents",
+      "category": "history",
       "description": "Your coding agents' sessions from Claude Code and Antigravity, in one place.",
       "icon": "tracelake/icon.svg",
       "publisher": "alto-os.com",
@@ -156,7 +156,7 @@
     {
       "id": "did:web:alto-os.com:apps:mint",
       "name": "Mint",
-      "category": "start",
+      "category": "coding",
       "description": "Your own app store: deploy Alto apps, share each build by link, promote to production, roll back.",
       "icon": "mint/icon.svg",
       "publisher": "alto-os.com",
@@ -166,7 +166,7 @@
     {
       "id": "did:web:alto-os.com:apps:code",
       "name": "Code",
-      "category": "developer",
+      "category": "coding",
       "description": "Code-OSS, the open source core of VS Code, on files kept on this device, with a Linux terminal (git, Node.js) in Chrome and Edge.",
       "icon": "code/icon.svg",
       "publisher": "alto-os.com",
@@ -176,7 +176,7 @@
     {
       "id": "did:web:alto-os.com:apps:aigateway",
       "name": "AI Gateway",
-      "category": "system",
+      "category": "ai",
       "description": "Your AI provider keys in one place: Anthropic, OpenAI and Google. Make it your AI gateway in Alto Settings, under Roles, and every app's AI calls go through it. Apps never see a key.",
       "icon": "aigateway/icon.svg",
       "publisher": "alto-os.com",
@@ -186,7 +186,7 @@
     {
       "id": "did:web:alto-os.com:apps:blueprints",
       "name": "Blueprints",
-      "category": "agents",
+      "category": "review",
       "description": "Your philosophies, and your software as it is now, one short blueprint per system. You look at every change agents make, one at a time.",
       "icon": "blueprints/icon.svg",
       "publisher": "alto-os.com",
@@ -196,7 +196,7 @@
     {
       "id": "did:web:alto-os.com:apps:calendar",
       "name": "Calendar",
-      "category": "accounts",
+      "category": "planning",
       "description": "Today's and upcoming events from your primary Google Calendar, read-only. You sign in to Google once in Calendar; your events go from Google to your file and nowhere else.",
       "icon": "calendar/icon.svg",
       "publisher": "alto-os.com",
@@ -216,7 +216,7 @@
     {
       "id": "did:web:appos.assistant-ui.workers.dev:mint:assistant-ui:examples",
       "name": "Alto examples",
-      "category": "start",
+      "category": "coding",
       "description": "Every Alto example, each running as an app inside this one, with its source beside it.",
       "icon": "examples/icon.svg",
       "publisher": "assistant-ui",
@@ -226,7 +226,7 @@
     {
       "id": "did:web:alto-os.com:apps:shiplog",
       "name": "Shiplog",
-      "category": "developer",
+      "category": "coding",
       "description": "assistant-ui/alto's commits, newest or oldest first, everyone's or one person's.",
       "needs": "GitHub connected",
       "icon": "shiplog/icon.svg",
@@ -237,7 +237,7 @@
     {
       "id": "did:web:alto-os.com:apps:frame",
       "name": "Frame",
-      "category": "create",
+      "category": "design",
       "description": "Design on an infinite canvas. Frames, shapes, paths and text, exported as PNG or SVG.",
       "icon": "frame/icon.svg",
       "publisher": "alto-os.com",
@@ -247,7 +247,7 @@
     {
       "id": "did:web:alto-os.com:apps:slides",
       "name": "Slides",
-      "category": "create",
+      "category": "design",
       "description": "Slide decks in Markdown, one per file. Present from any device.",
       "icon": "slides/icon.svg",
       "publisher": "alto-os.com",
@@ -257,7 +257,7 @@
     {
       "id": "did:web:alto-os.com:apps:mail",
       "name": "Mail",
-      "category": "accounts",
+      "category": "communication",
       "description": "Your Gmail, read-only: inbox, threads, search and labels. You sign in to Google once in Mail; your mail goes from Google to your file and nowhere else.",
       "icon": "mail/icon.svg",
       "publisher": "alto-os.com",
@@ -267,7 +267,7 @@
     {
       "id": "did:web:alto-os.com:apps:baseline",
       "name": "Baseline",
-      "category": "start",
+      "category": "notes",
       "description": "Notes in one file. Live for everyone on it and for their agents. Every Alto app starts as a copy of it.",
       "icon": "baseline/icon.svg",
       "publisher": "alto-os.com",
@@ -277,7 +277,7 @@
     {
       "id": "did:web:alto-os.com:apps:stickies",
       "name": "Stickies",
-      "category": "create",
+      "category": "notes",
       "description": "Sticky notes on one board. Jot one down, give it a color, and it is live for everyone on the board and for their agents.",
       "icon": "stickies/icon.svg",
       "publisher": "alto-os.com",
@@ -298,7 +298,7 @@
     {
       "id": "did:web:alto-os.com:apps:community",
       "name": "Community",
-      "category": "create",
+      "category": "communication",
       "description": "A community in one file, like a Discord server: channels, messages and the people in it, live for everyone in it and for their agents.",
       "needs": "sign-in",
       "icon": "community/icon.svg",
@@ -309,7 +309,7 @@
     {
       "id": "did:web:alto-os.com:apps:tictactoe",
       "name": "Tic-tac-toe",
-      "category": "agents",
+      "category": "games",
       "description": "Tic-tac-toe against your agent. Tap your pinned agent in the top bar and it plays you.",
       "icon": "tictactoe/icon.svg",
       "publisher": "alto-os.com",
@@ -329,7 +329,7 @@
     {
       "id": "did:web:alto-os.com:apps:chat",
       "name": "Chat",
-      "category": "create",
+      "category": "agents",
       "description": "Say what you want to make, and it makes the app. Ask for a change, and it changes it.",
       "needs": "your Anthropic key, in Settings \u2192 AI & voice",
       "icon": "chat/icon.svg",
@@ -340,7 +340,7 @@
     {
       "id": "did:web:alto-os.com:apps:pages",
       "name": "Pages",
-      "category": "create",
+      "category": "design",
       "description": "Pages to write on, one per file: headings, lists, to-dos, tables, callouts, math and code, with comments beside the words. Live for everyone on a page and for their agents.",
       "icon": "pages/icon.svg",
       "publisher": "alto-os.com",
@@ -350,7 +350,7 @@
     {
       "id": "did:web:alto-os.com:apps:preview",
       "name": "Preview",
-      "category": "create",
+      "category": "files",
       "description": "One file as it is, in a viewer made for its kind: pictures, PDFs, video, audio, tables and code. Upload one in Library, share it by link.",
       "icon": "preview/icon.svg",
       "publisher": "alto-os.com",
@@ -360,7 +360,7 @@
     {
       "id": "did:web:alto-os.com:apps:shortcuts",
       "name": "Shortcuts",
-      "category": "create",
+      "category": "notes",
       "description": "Save the steps you repeat on a note, like making a checklist or pulling out links, and run them again on new text. One step can ask AI.",
       "icon": "shortcuts/icon.svg",
       "publisher": "alto-os.com",

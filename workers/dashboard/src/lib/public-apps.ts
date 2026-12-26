@@ -7,7 +7,7 @@ import { copyOf, firstPartyDids } from "../../app-moves.ts";
 export const STICKIES_ENTRY = {
   id: "did:web:alto-os.com:apps:stickies",
   name: "Stickies",
-  category: "create",
+  category: "notes",
   description: "Sticky notes on one board. Jot one down, give it a color, and it is live for everyone on the board and for their agents.",
   icon: "stickies/icon.svg",
   publisher: "alto-os.com",
@@ -19,7 +19,7 @@ export const STICKIES_ENTRY = {
 export const DRAW_ENTRY = {
   id: "did:web:simonfarshid.com:apps:draw",
   name: "Draw",
-  category: "create",
+  category: "design",
   description: "Shared whiteboards.",
   needs: "sign-in",
   icon: "draw/icon.svg",
@@ -32,7 +32,7 @@ export const DRAW_ENTRY = {
 export const CANVAS_ENTRY = {
   id: "did:web:alto-os.com:apps:canvas",
   name: "Canvas",
-  category: "create",
+  category: "design",
   description: "Boards without edges. Draw, write, drop in shapes, stickies and pictures, and connect them, live for everyone on the board and for their agents.",
   icon: "canvas/icon.svg",
   publisher: "alto-os.com",
@@ -44,7 +44,7 @@ export const CANVAS_ENTRY = {
 export const BROWSE_ENTRY = {
   id: "did:web:alto-os.com:apps:browse",
   name: "Library",
-  category: "system",
+  category: "files",
   description: "Your files on every host, as a file manager shows them: places in a sidebar, folders, search, Trash.",
   icon: "browse/icon.svg",
   publisher: "alto-os.com",
@@ -63,7 +63,7 @@ export const STARTERS = [STICKIES_ENTRY, CANVAS_ENTRY];
 export const CHAT_ENTRY = {
   id: "did:web:alto-os.com:apps:chat",
   name: "Chat",
-  category: "create",
+  category: "agents",
   description: "Say what you want to make, and it makes the app. Ask for a change, and it changes it.",
   needs: "your Anthropic key, in Settings → AI & voice",
   icon: "chat/icon.svg",
