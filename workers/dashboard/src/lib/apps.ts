@@ -983,10 +983,10 @@ export async function setAppsOrder(ids: readonly string[], store: boolean): Prom
   const next = on.values();
   const order = placed(all, saved).flatMap((k) => (on.includes(k) ? [next.next().value!] : moved.includes(k) ? [] : [k]));
   moved.forEach((k, i) => none.has(k) && order.splice(i && order.indexOf(moved[i - 1]!) + 1, 0, k));
-  // One never placed that stands where it would anyway stays so: what comes to Home next still goes before the store.
-  const rest = [...all, ...moved.filter((k) => !all.includes(k))];
+  // One never placed that stands where it would anyway stays so, on Home and in the list as they are read: what comes to Home next still goes before the store.
+  const read = (order: string[]) => [...placed(all.filter((k) => !none.has(k)), { order }), "", ...sortApps(apps, { order }).map((a) => a.id)].join();
   let to = order.length;
-  while (to && !before.has(order[to - 1]!) && placed(rest, { order: order.slice(0, to - 1) }).join() === order.join()) to--;
+  while (to && !before.has(order[to - 1]!) && read(order.slice(0, to - 1)) === read(order)) to--;
   await setHomeLayout({ order: order.slice(0, to), dock: [] });
 }
 
