@@ -11,19 +11,19 @@ import { BesidePage } from "./PagePanels";
 
 export function StoreInfo({ tab }: { tab: string }) {
   const shown = useSyncExternalStore(onStoreShown, storeShown);
-  const open = shown?.tab === tab;
+  const now = shown?.tab === tab ? shown : undefined;
   const store = useStore();
   /** It stays drawn while the panel leaves. */
-  const [last, setLast] = useState(open ? shown.did : undefined);
-  if (open && shown.did !== last) setLast(shown.did);
-  const app = apps.find((a) => a.did === last) ?? store?.more.find((a) => a.did === last);
-  const show = (did: string) => showInStore({ tab, did });
+  const [last, setLast] = useState(now);
+  if (now && now !== last) setLast(now);
+  const did = last?.did;
+  const app = apps.find((a) => a.did === did) ?? store?.more.find((a) => a.did === did);
   return (
-    <BesidePage name="explore-app" title="Info" label={app?.name ?? "App"} open={open} onClose={() => showInStore(undefined)} onOpen={() => last && show(last)}>
-      {last && (
-        <ErrorBoundary resetOn={last} fallback={() => <p className="m-0 py-1 px-4 text-ui leading-ui text-kit-ink-2">Couldn't open this app's info. Reload to try again.</p>}>
+    <BesidePage name="explore-app" title="Info" label={app?.name ?? "App"} open={!!now} onClose={() => showInStore(undefined)} onOpen={() => showInStore(last)}>
+      {did && (
+        <ErrorBoundary resetOn={did} fallback={() => <p className="m-0 py-1 px-4 text-ui leading-ui text-kit-ink-2">Couldn't open this app's info. Reload to try again.</p>}>
           <Suspense>
-            <ExploreInfo shown={{ did: last, app }} add={(app) => store?.add(app)} adding={(app) => store?.adding(app) === true} onShow={({ did }) => show(did)} />
+            <ExploreInfo shown={{ did, app }} add={(app) => store?.add(app)} adding={(app) => store?.adding(app) === true} onShow={({ did }) => showInStore({ tab, did })} />
           </Suspense>
         </ErrorBoundary>
       )}

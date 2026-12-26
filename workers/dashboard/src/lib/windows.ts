@@ -64,6 +64,9 @@ export function useWindows(): wm.Wm {
 /** The file the side window shows, if it is open. */
 export const sideId = (w: wm.Wm) => idOf(wm.current(w, "side"));
 
+/** The same, now. */
+export const sideNow = () => sideId(state);
+
 /** The main window's screen follows the route. */
 export const setMain = (path: string) => set(wm.replace(state, "main", path), true);
 

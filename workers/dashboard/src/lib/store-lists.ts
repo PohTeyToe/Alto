@@ -10,8 +10,6 @@ import { loadCatalog, loadUnpublished, storeTools, type CatalogApp } from "./cat
 import { CloudError } from "./cloud";
 import { isExploreApp } from "./public-apps";
 import { storeRole } from "./store-role";
-import { showInStore } from "./store-shown";
-import { parseDid } from "./swbn/identity";
 
 /** The rows that aren't in everyone's list. `here`: the person's apps. */
 export function rowsBeside(catalog: readonly CatalogApp[], unpublished: readonly CatalogApp[], here: readonly AppSummary[]): App[] {
@@ -33,18 +31,9 @@ function toolsOf(c: CatalogApp): Promise<Tool[] | null> {
   return read;
 }
 
-/** alto:store-show, on the person's press in tab `tab`: the info of the app `did` beside it, which Alto draws. Nothing of it is told. */
-export function showFor(asker: InstalledApp, did: unknown, tab: string | undefined): void {
-  if (!isExploreApp(asker.bundleId) || storeRole.now()?.did !== asker.bundleId) throw notTheStore();
-  if (!tab || typeof did !== "string" || !parseDid(did)) throw new CloudError("bad-request", "Name the app by its DID.");
-  showInStore({ tab, did });
-}
-
-const notTheStore = () => new CloudError("forbidden", "Only Explore, while it is the person's store, asks this.");
-
 /** Only Alto's own Explore, by its DID, and only while it is the person's store: any other hears no more than that. */
 async function mustBeExplore(asker: InstalledApp): Promise<void> {
-  if (!isExploreApp(asker.bundleId) || !(await storeRole.is(asker.bundleId, true))) throw notTheStore();
+  if (!isExploreApp(asker.bundleId) || !(await storeRole.is(asker.bundleId, true))) throw new CloudError("forbidden", "Only Explore, while it is the person's store, asks this.");
 }
 
 const lists = () => Promise.all([loadCatalog().catch(() => []), loadUnpublished().catch(() => [])]);

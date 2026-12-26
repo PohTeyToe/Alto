@@ -40,8 +40,10 @@ function ask<T>(type: string, data: Record<string, unknown> = {}, wait = 20_000)
 
 export const moreRows = () => ask<{ apps: App[] }>("alto:store-rows").then((r) => r?.apps);
 export const toolsOf = ({ did }: App) => ask<{ tools: Tool[] | null }>("alto:store-tools", { did }).then((r) => r?.tools ?? null);
-/** Shows `app`'s info beside this page, in Alto's own panel. False where Alto doesn't: it is from before this, or this app isn't the person's store. */
-export const showInfo = ({ did }: App) => ask("alto:store-show", { did }, 1000).then((r) => !!r);
+/** How long Alto has to show it: later it doesn't, as this page has its own sheet open then. */
+const SHOW_MS = 1000;
+/** Shows `app`'s info beside this page, in Alto's own panel. False where Alto doesn't: it is from before this, this page is in the side window, or this app isn't the person's store. */
+export const showInfo = ({ did }: App) => ask("alto:store-show", { did, until: Date.now() + SHOW_MS }, SHOW_MS).then((r) => !!r);
 /** Calls `fn` with whose info is open there, as that changes; undefined for none. */
 export function onShown(fn: (did: string | undefined) => void): () => void {
   const hear = (e: MessageEvent) => {

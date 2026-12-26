@@ -30,7 +30,7 @@ import { accountNeeded, createFile, isCloudDraft, pickFiles, saveFile, sandboxed
 import { addLocation, allFiles, APP_OFF_HOME, APP_ON_HOME, appOnHome, BROWSE_ASKS_AGAIN, BROWSE_PARTS, closeOpenWebOf, DOWNLOAD, downloadListed, DRAFT, DROP, dropListed, filesChange, FORK, forkListed, IN_TRASH, LEAVE, leave, liveFileToOpen, NEW_APP, NEW_LOCATION, OFF_HOME, offHome, REMOVE, removeListed, UNPIN_IT, PIN_IT, pinListed, listedApp, appSays, PERMISSIONS } from "./files-app";
 import { ADD, addOthers, openedOther, openOther, OTHER } from "./other-apps";
 import { isBrowseApp, isExploreApp, mayListFiles } from "./public-apps";
-import { onStoreShown, storeShown } from "./store-shown";
+import { onStoreShown, showFor, toldTo } from "./store-shown";
 import { askOwner } from "./owner-prompts";
 import { askGone } from "./delete-question";
 import { requestOpenWeb } from "./open-web";
@@ -424,7 +424,7 @@ async function cloudRequest(
     case "alto:store-tools":
       return { tools: await (await import("./store-lists")).toolsFor(current, msg.did) };
     case "alto:store-show":
-      (await import("./store-lists")).showFor(current, msg.did, liveFile?.id);
+      showFor(current, msg, liveFile?.id);
       return {};
     case "alto:agents-start":
     case "alto:agents-list":
@@ -1672,6 +1672,8 @@ export function launch(
    */
   let tappedAt = 0;
   let keyCounted = false;
+  /** The page told of a press since it last had another app's info shown beside it (alto:store-show). */
+  let maySwap = false;
   /**
    * Counts, once a launch, whether the app's page sends the browser's word with its keys (inject.ts): one served by an
    * older service worker doesn't. For when Alto may ask for that word.
@@ -1691,14 +1693,22 @@ export function launch(
   const signs = declares(app.apis, "agents") && !embed ? new Signs() : undefined;
   const onMessage = async (type: string, data: Record<string, unknown>, event: MessageEvent, post: (msg: unknown, transfer?: Transferable[]) => void): Promise<void> => {
     presses.hear(event);
-    if (type === "alto:pressed") toldAt = performance.now();
+    if (type === "alto:pressed") {
+      toldAt = performance.now();
+      maySwap = true;
+    }
     if (SDK_REQUESTS.has(type)) {
       // The @alto-os/sdk SDK in the frame (packages/sdk). Answers go
       // to this app's own origin only.
       const msg = event.data as { type: string; id?: unknown } & Record<string, unknown>;
       const reply = (body: Record<string, unknown>) =>
         post({ type: `${msg.type}:reply`, id: typeof msg.id === "string" ? msg.id : "", ...body });
-      if (msg.type === "alto:store-rows" && isExploreApp(app.bundleId)) onDrawn?.(true);
+      if (msg.type === "alto:store-rows" && isExploreApp(app.bundleId)) {
+        onDrawn?.(true);
+        // A page that just loaded beside a panel that is open.
+        heardShown = undefined;
+        if (!embed) tellShown();
+      }
       // The Share sheet, like Settings, opens only from the person's click or key press in the app.
       if (msg.type === "alto:share-sheet" && !clickedIn(iframe)) {
         pushLog(app.id, { level: "warn", text: `alto.share() was refused: ${NEEDS_SHARE_GESTURE}`, time: Date.now() });
@@ -1715,8 +1725,10 @@ export function launch(
         reply({ error: "needs-user-gesture", message: NEEDS_SHOW_GESTURE });
         return;
       }
-      // And an app's info beside Explore.
-      if (msg.type === "alto:store-show" && (embed || !clickedIn(iframe))) return reply({ error: "needs-user-gesture", message: "Alto shows an app's info only from the person's press." });
+      // And an app's info beside Explore, one for each press.
+      const panel = maySwap;
+      if (msg.type === "alto:store-show") maySwap = false;
+      if (msg.type === "alto:store-show" && (embed || !panel || !clickedIn(iframe))) return reply({ error: "needs-user-gesture", message: "Alto shows an app's info only from the person's press." });
       // The person's words, signed for the file they are in: the one the app names, of its own, else the one it runs.
       if (msg.type === "alto:sign") {
         if (embed) return reply({ error: "read-only", message: READ_ONLY });
@@ -2353,7 +2365,11 @@ export function launch(
   // A frame booted early (store-boot.ts) started on "system".
   frame.setColorScheme(theme());
   // Explore hears whose info is open beside it.
-  const offShown = isExploreApp(app.bundleId) && !embed ? onStoreShown(() => frame.post({ type: "alto:store-shown", did: storeShown()?.tab === liveFile?.id ? storeShown()?.did : undefined })) : undefined;
+  let heardShown: string | undefined;
+  const tellShown = () => {
+    if (heardShown !== (heardShown = toldTo(liveFile?.id))) frame.post({ type: "alto:store-shown", did: heardShown });
+  };
+  const offShown = isExploreApp(app.bundleId) && !embed ? onStoreShown(tellShown) : undefined;
   const offTheme = onThemeChanged(() => frame.setColorScheme(theme()));
 
   const open = (placed: InstalledApp, initialBootUrl?: string, initialKey?: string) => {
