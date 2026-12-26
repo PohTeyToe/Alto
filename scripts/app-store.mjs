@@ -115,7 +115,7 @@ export async function signed(did, app, file, { who, automatic = false }) {
   } catch (e) {
     if (e instanceof SignedOut) throw new Error(`${who}: not signed in to Alto for Mint. Run: node ${join(import.meta.dirname, "../apps/mint/cli/mint.ts")} login`);
     if (e instanceof MintRefused && e.code === "not-held") {
-      throw new Error(`${who}: ${automatic ? "skipped: " : ""}${e.message} Give Mint its key (node apps/mint/cli/mint.ts key add ${did} --key <file.pem>), or list a key Mint makes in its DID document.`);
+      throw new Error(`${who}: ${automatic ? "skipped: " : ""}${e.message} If Mint made its key for somebody else, they share it with the account signed in here: node apps/mint/cli/mint.ts key share ${did} <@its handle>. An app whose key Mint never had: mint key create, or key add.`);
     }
     throw new Error(`${who}: Mint didn't sign it: ${e instanceof Error ? e.message : String(e)}`);
   }
