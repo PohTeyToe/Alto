@@ -271,15 +271,15 @@ function altoAgent(parent: string | null, cleanPath: typeof appPath, tokenKey: s
   // A link to Alto itself, in Alto, goes to the shell whatever its target and however it is clicked: people write them for
   // each other, and only the shell knows which of its pages a link may open. Another site that shows the app keeps
   // its own links as they are. One with a name or password in it (https://alto-os.com@evil.example) reads like another
-  // site's: it goes to the shell the same way, on every site, and the shell refuses it (external-link.ts externalUrl),
-  // unless a host opens links by a rule of its own.
+  // site's and opens nowhere. Alto's shell hears of it, refuses it and says so (external-link.ts externalUrl); another
+  // site doesn't, as it may open what it is asked to (@alto-os/host up to 0.0.7 does).
   // The app has the last word, as with the keys above: a click it prevents is its own. One it stops on its way up still
   // follows the link, so this listens at each element up from it, last, and acts where the click ends. Three get past it
   // and take the frame there as before: one stopped on its way down, one stopped with stopImmediatePropagation, and one on
   // a link in a closed shadow root.
   const LINK = "alto:link";
   const inAlto = ["https://alto-os.com", "https://appos.assistant-ui.workers.dev", "http://localhost:10031"].includes(target);
-  const askShell = (url: URL) => /^https?:$/.test(url.protocol) && (!!(url.username || url.password) || (inAlto && url.origin === target));
+  const isNamed = (url: URL) => /^https?:$/.test(url.protocol) && !!(url.username || url.password);
   const hrefOf = (el: Element) => el.getAttribute("href") ?? el.getAttributeNS("http://www.w3.org/1999/xlink", "href");
   let way: AbortController | undefined;
   const webkit = "GestureEvent" in window;
@@ -298,13 +298,14 @@ function altoAgent(parent: string | null, cleanPath: typeof appPath, tokenKey: s
       // _top and _parent do nothing in this frame.
       const name = link.getAttribute("target") ?? document.querySelector("base[target]")?.getAttribute("target") ?? "";
       const url = URL.parse(hrefOf(link) ?? "", link.baseURI);
-      if (!url || (!askShell(url) && (tab || !/^(_self|_top|_parent)?$/i.test(name)))) return;
+      if (!url || (!isNamed(url) && !(inAlto && url.origin === target) && (tab || !/^(_self|_top|_parent)?$/i.test(name)))) return;
       // Mail and calls: Chromium refuses this frame them as it does another site. In a new tab the browser hands them to
       // the person's own program, by its own rules. Chrome leaves no empty tab behind; whether Safari does isn't known.
       const program = /^(mailto|tel):$/.test(url.protocol);
       if (!program && (!/^https?:$/.test(url.protocol) || url.origin === location.origin)) return;
       e.preventDefault();
       if (program) window.open(url.href, "_blank", "noopener,noreferrer");
+      else if (isNamed(url) && !inAlto) send("warn", ["A link wasn't opened: its address has a name or password in front of the host."]);
       else post({ type: "alto:open-external", id: LINK, url: url.href });
     };
     for (const step of path) step.addEventListener(e.type, last, { signal: way.signal });
