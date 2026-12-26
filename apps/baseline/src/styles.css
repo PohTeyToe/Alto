@@ -37,6 +37,11 @@
   overflow-wrap: anywhere;
   user-select: text;
 }
+/* One on its way, as high as a note of one line. */
+.note.is-waiting {
+  align-items: center;
+  height: 42px;
+}
 .card {
   margin: 0;
 }

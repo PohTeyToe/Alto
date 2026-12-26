@@ -7,7 +7,7 @@ import { ArrowUp02Icon, Delete02Icon, Note01Icon } from "@hugeicons/core-free-ic
 import { alto, CloudError, type LiveWorker } from "@alto-os/sdk";
 import { cloudTransport } from "@alto-os/sdk/statewire";
 import { AppName } from "alto-ui/app-name";
-import { Confirm, Icon, IconButton, Toasts, Waiting, type Toast } from "alto-ui/kit";
+import { Confirm, Icon, IconButton, Skeleton, SkeletonReveal, Toasts, Waiting, type Toast } from "alto-ui/kit";
 import { useCanWrite } from "alto-ui/live";
 import { useRef, useState, type FormEvent } from "react";
 import { createRoot } from "react-dom/client";
@@ -54,29 +54,31 @@ function Notes({ worker }: { worker: LiveWorker }) {
   return (
     <>
       <Bar viewOnly={!!state && !canEdit} />
-      {!state ? (
+      {!state && connection.degraded ? (
         <Waiting connection={connection} worker={worker} what="notes" />
       ) : (
         <main className="page">
-          <div className="column">
-            {canEdit && (
-              <form aria-label="Add a note" className="field" onSubmit={add}>
-                <input aria-label="Note" placeholder={state.notes.length ? "A note" : "No notes yet. Add one"} value={text} onChange={(e) => setText(e.target.value)} />
-                <IconButton type="submit" icon={ArrowUp02Icon} label="Add" className="send" disabled={!text.trim() || sending} />
-              </form>
-            )}
-            {state.notes.length > 0 && (
-              <ul className="card">
-                {state.notes.map((note) => (
-                  <li key={note.id} className="note">
-                    <p>{note.text}</p>
-                    {canEdit && <IconButton icon={Delete02Icon} label="Remove" onClick={() => setRemoving(note)} />}
-                  </li>
-                ))}
-              </ul>
-            )}
-            {!canEdit && !state.notes.length && <p className="quiet">No notes yet.</p>}
-          </div>
+          <SkeletonReveal loading={!state} skeleton={<NotesWait />}>
+            {state && <div className="column">
+              {canEdit && (
+                <form aria-label="Add a note" className="field" onSubmit={add}>
+                  <input aria-label="Note" placeholder={state.notes.length ? "A note" : "No notes yet. Add one"} value={text} onChange={(e) => setText(e.target.value)} />
+                  <IconButton type="submit" icon={ArrowUp02Icon} label="Add" className="send" disabled={!text.trim() || sending} />
+                </form>
+              )}
+              {state.notes.length > 0 && (
+                <ul className="card">
+                  {state.notes.map((note) => (
+                    <li key={note.id} className="note">
+                      <p>{note.text}</p>
+                      {canEdit && <IconButton icon={Delete02Icon} label="Remove" onClick={() => setRemoving(note)} />}
+                    </li>
+                  ))}
+                </ul>
+              )}
+              {!canEdit && !state.notes.length && <p className="quiet">No notes yet.</p>}
+            </div>}
+          </SkeletonReveal>
         </main>
       )}
       <Confirm open={!!removing} onOpenChange={(open) => !open && setRemoving(undefined)} title="Remove this note?" action="Remove" onAction={() => run(() => commands.remove(removing!.id))}>
@@ -86,6 +88,20 @@ function Notes({ worker }: { worker: LiveWorker }) {
     </>
   );
 }
+
+/** The notes' shape while they are on their way. */
+const NotesWait = () => (
+  <div className="column">
+    <Skeleton width="100%" height={32} radius={10} />
+    <div className="card">
+      {[64, 82, 48].map((width) => (
+        <div key={width} className="note is-waiting">
+          <Skeleton width={`${width}%`} />
+        </div>
+      ))}
+    </div>
+  </div>
+);
 
 function Bar({ viewOnly }: { viewOnly?: boolean }) {
   return (

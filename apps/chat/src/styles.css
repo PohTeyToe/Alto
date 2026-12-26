@@ -10,6 +10,19 @@
   padding: 4px 12px;
   color: var(--ink-3);
 }
+/* A conversation's row in the sidebar, and its day, before they are known. */
+.chat-row-wait {
+  display: flex;
+  align-items: center;
+  height: 32px;
+  padding: 0 10px;
+}
+.chat-row-wait.is-day {
+  height: 22px;
+}
+.chat-row-wait:not(.is-day) + .chat-row-wait {
+  margin-top: 2px;
+}
 
 /* Over the conversation: its name gives way before it meets its app. */
 .chat-bar {

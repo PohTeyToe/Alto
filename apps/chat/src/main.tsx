@@ -13,10 +13,10 @@ import { AppName } from "alto-ui/app-name";
 import { commitFirst, composing } from "alto-ui/keys";
 import { copyText } from "alto-ui/clipboard";
 import { keep, kept } from "alto-ui/kept";
-import { type AnyIcon, Confirm, Icon, IconButton, Item, Line, Menu, Notice, ShimmerText, Sidebar, SidebarGroup, SidebarItem, Skeleton, Toasts, Trace, TraceStep, Waiting, type Toast } from "alto-ui/kit";
+import { type AnyIcon, Confirm, Icon, IconButton, Item, Line, Menu, Notice, ShimmerText, Sidebar, SidebarGroup, SidebarItem, Skeleton, SkeletonReveal, Toasts, Trace, TraceStep, Waiting, type Toast } from "alto-ui/kit";
 import { Panels, usePanels } from "alto-ui/kit/panels";
 import { useCanWrite } from "alto-ui/live";
-import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ClipboardEvent, type FormEvent, type KeyboardEvent, type ReactNode } from "react";
+import { Fragment, useCallback, useEffect, useLayoutEffect, useRef, useState, type ClipboardEvent, type FormEvent, type KeyboardEvent, type ReactNode } from "react";
 import { createRoot } from "react-dom/client";
 import type { ThreadMessage } from "@assistant-ui/react";
 import { useStatewire } from "statewire";
@@ -55,12 +55,15 @@ const justMade = () => {
   return made && Date.now() - made.at < 60_000 ? made.chat : undefined;
 };
 
+const NONE: State = { chats: [] };
+
 function Live({ worker }: { worker: LiveWorker }) {
   const [transport] = useState(() => cloudTransport<State, Commands>(worker));
   const { state, commands, connection } = useStatewire<State | undefined, Commands>({ transport });
   const canEdit = useCanWrite(worker);
-  if (!state) return <Waiting connection={connection} worker={worker} what="conversations" />;
-  return <Chats state={state} commands={commands} connection={connection} canEdit={canEdit} worker={worker} />;
+  // Until the list comes, the page is there with skeletons for what it doesn't know; Waiting says why it can't come.
+  if (!state && connection.degraded) return <Waiting connection={connection} worker={worker} what="conversations" />;
+  return <Chats state={state ?? NONE} loading={!state} commands={commands} connection={connection} canEdit={canEdit} worker={worker} />;
 }
 
 type Send = { [K in keyof Commands]: (...args: Parameters<Commands[K]>) => Promise<Awaited<ReturnType<Commands[K]>>> };
@@ -95,7 +98,7 @@ async function readAll(worker: LiveWorker, chat: string): Promise<Message[]> {
   return all;
 }
 
-function Chats({ state, commands, connection, canEdit, worker }: { state: State; commands: Send; connection: Parameters<typeof Toasts>[0]["connection"]; canEdit: boolean; worker: LiveWorker }) {
+function Chats({ state, loading, commands, connection, canEdit, worker }: { state: State; /** The list isn't here yet, so nothing is known to be missing from it. */ loading: boolean; commands: Send; connection: Parameters<typeof Toasts>[0]["connection"]; canEdit: boolean; worker: LiveWorker }) {
   const [open, setOpen] = useState(() => named() ?? justMade());
   const [held, setHeld] = useState<Record<string, Held>>({});
   const [runs, setRuns] = useState<Record<string, Run>>({});
@@ -125,13 +128,13 @@ function Chats({ state, commands, connection, canEdit, worker }: { state: State;
   const head = state.chats.find((c) => c.id === open);
   const shown = open ? held[open] : undefined;
   // One deleted elsewhere, or an address of none, is a new conversation.
-  const fresh = !head && !shown;
+  const fresh = !head && !shown && !(loading && open);
   const go = useCallback((id: string | undefined) => {
     setOpen(id);
     history.replaceState(null, "", id ? `/c/${id}` : "/");
   }, []);
   useEffect(() => {
-    if (!open || head || runs[open]) return;
+    if (loading || !open || head || runs[open]) return;
     // Its first message may be on its way to the file.
     const gone = setTimeout(() => {
       if (now.current.held[open]?.rev === 0) return;
@@ -139,7 +142,7 @@ function Chats({ state, commands, connection, canEdit, worker }: { state: State;
       go(undefined);
     }, 0);
     return () => clearTimeout(gone);
-  }, [open, head, runs, go]);
+  }, [loading, open, head, runs, go]);
 
   const running: Run | undefined = open ? (runs[open] ?? (others[open] && { now: others[open], stop: () => tellPages({ stop: open }) })) : undefined;
   useEffect(() => {
@@ -360,15 +363,15 @@ function Chats({ state, commands, connection, canEdit, worker }: { state: State;
   }, []);
   const toDrop = whole.length ? whole : (old?.here ?? []);
   useEffect(() => {
-    if (canEdit) void hereOld().then((here) => here.length && setOld({ here, asked: !!kept("old-chats") }), () => {});
-  }, [canEdit]);
+    if (canEdit && !loading) void hereOld().then((here) => here.length && setOld({ here, asked: !!kept("old-chats") }), () => {});
+  }, [canEdit, loading]);
   const dropping = useRef(false);
   // An old tab of Alto may have gone on with one: read again when the person comes back here.
   const look = useRef(() => {});
   /** Counts the lists the person asked for: a press brings the focus too, and what is read for that never takes the place of one. */
   const reads = useRef(0);
   look.current = () => {
-    if (!canEdit || old?.moving || dropping.current) return;
+    if (!canEdit || loading || old?.moving || dropping.current) return;
     const turn = reads.current;
     void (async () => {
       const chats = old?.chats && (await listOld(false));
@@ -469,10 +472,10 @@ function Chats({ state, commands, connection, canEdit, worker }: { state: State;
     <>
       <Panels
         glassHeader
-        headers={{ left: <span className="chat-name"><AppName /></span>, main: <Bar head={head} other={!!reading} here={!!head?.made && front?.draft === head.made.id} canEdit={canEdit} onNew={() => (setReading(undefined), go(undefined))} onSave={(h) => void originalFile(worker, h.id).then((file) => { const url = URL.createObjectURL(file); saveFile(url, `${h.title.replace(/[^\p{L}\p{N} ]+/gu, " ").trim().slice(0, 60) || "Conversation"}.jsonl`); setTimeout(() => URL.revokeObjectURL(url), 60_000); }).catch(problem)} onDelete={setDeleting} onProblem={problem} /> }}
-        left={<List old={old && (old.asked || !onlyHere.length) ? { ...old, toMove: toMove.length, rest: toMove.every((c) => kind(c) !== "here"), kind, reading: reading?.chat.id, onShow: () => void oldAgain(true).catch(problem), onRead: readOne, onMove: () => void move(toMove), toDrop, onDrop: () => void drop(toDrop) } : undefined} chats={state.chats} open={open} running={{ ...others, ...runs }} onOpen={(id) => (setReading(undefined), go(id))} />}
+        headers={{ left: <span className="chat-name"><AppName /></span>, main: <Bar head={head} waiting={loading && !!open} other={!!reading} here={!!head?.made && front?.draft === head.made.id} canEdit={canEdit} onNew={() => (setReading(undefined), go(undefined))} onSave={(h) => void originalFile(worker, h.id).then((file) => { const url = URL.createObjectURL(file); saveFile(url, `${h.title.replace(/[^\p{L}\p{N} ]+/gu, " ").trim().slice(0, 60) || "Conversation"}.jsonl`); setTimeout(() => URL.revokeObjectURL(url), 60_000); }).catch(problem)} onDelete={setDeleting} onProblem={problem} /> }}
+        left={<List old={old && (old.asked || !onlyHere.length) ? { ...old, toMove: toMove.length, rest: toMove.every((c) => kind(c) !== "here"), kind, reading: reading?.chat.id, onShow: () => void oldAgain(true).catch(problem), onRead: readOne, onMove: () => void move(toMove), toDrop, onDrop: () => void drop(toDrop) } : undefined} chats={state.chats} loading={loading} open={open} running={{ ...others, ...runs }} onOpen={(id) => (setReading(undefined), go(id))} />}
       >
-        <section className="chat" aria-label={reading?.chat.title ?? head?.title ?? "New conversation"}>
+        <section className="chat" aria-label={reading?.chat.title ?? head?.title ?? (fresh ? "New conversation" : "Conversation")}>
           {reading ? (
             <>
               <Thread
@@ -627,58 +630,74 @@ interface OldList {
   onDrop: () => void;
 }
 
-function List({ old, chats, open, running, onOpen }: { old?: OldList; chats: Head[]; open?: string; running: Record<string, unknown>; onOpen: (id: string) => void }) {
+/** The conversations' rows before they are known: as many as were here the last time. */
+const ListWait = ({ n }: { n: number }) =>
+  n > 0 && (
+    <div className="sidebar-group">
+      <div className="chat-row-wait is-day"><Skeleton width={40} /></div>
+      {Array.from({ length: n }, (_, i) => (
+        <div key={i} className="chat-row-wait"><Skeleton width={`${72 - ((i * 2) % 3) * 14}%`} /></div>
+      ))}
+    </div>
+  );
+
+function List({ old, chats, loading, open, running, onOpen }: { old?: OldList; chats: Head[]; loading: boolean; open?: string; running: Record<string, unknown>; onOpen: (id: string) => void }) {
   const { closeSheet } = usePanels();
   const days = new Map<string, Head[]>();
   for (const c of [...chats].sort((a, b) => b.at - a.at)) days.set(dayOf(c.at), [...(days.get(dayOf(c.at)) ?? []), c]);
+  const [had] = useState(() => kept<number>("listed") ?? 3);
+  useEffect(() => void (!loading && keep("listed", Math.min(chats.length, 12))), [loading, chats.length]);
   return (
     <Sidebar label="Conversations">
-      {!chats.length && !old && <p className="chat-none">No conversations yet.</p>}
-      {[...days].map(([day, some]) => (
-        <SidebarGroup key={day} label={day}>
-          {some.map((c) => (
-            <SidebarItem key={c.id} selected={c.id === open} note={running[c.id] ? "…" : undefined} onClick={() => (onOpen(c.id), closeSheet())}>
-              {c.title}
-            </SidebarItem>
-          ))}
-        </SidebarGroup>
-      ))}
-      {old && (
-        <SidebarGroup label="Alto's earlier chat, in this browser">
-          {old.moving ? (
-            <p className="chat-none" role="status">Moving {old.moving.done} of {old.moving.all}</p>
-          ) : (
-            <>
-              {old.chats?.map((c) => (
-                <SidebarItem key={c.id} selected={c.id === old.reading} note={{ here: undefined, part: "In part", older: "In part", apart: "Different", title: "Details differ", unknown: "Not compared", more: "Moved", whole: "Moved" }[old.kind(c)]} onClick={() => (old.onRead(c), closeSheet())}>
-                  {c.title}
-                </SidebarItem>
-              ))}
-              {!old.chats && <SidebarItem icon={Clock01Icon} onClick={old.onShow}>Show {conversations(old.here.length)}</SidebarItem>}
-              {old.toMove > 0 && <SidebarItem icon={CloudUploadIcon} onClick={old.onMove}>{old.rest ? `Bring the rest of ${old.toMove} over` : `Move ${old.toMove} to your account`}</SidebarItem>}
-              <SidebarItem icon={Delete02Icon} onClick={old.onDrop}>
-                {old.toDrop.length < old.here.length ? `Delete the ${old.toDrop.length} that moved` : `Delete ${old.here.length === 1 ? "it" : `all ${old.here.length}`} here`}
+      <SkeletonReveal loading={loading} skeleton={<ListWait n={had} />}>
+        {!chats.length && !old && <p className="chat-none">No conversations yet.</p>}
+        {[...days].map(([day, some]) => (
+          <SidebarGroup key={day} label={day}>
+            {some.map((c) => (
+              <SidebarItem key={c.id} selected={c.id === open} note={running[c.id] ? "…" : undefined} onClick={() => (onOpen(c.id), closeSheet())}>
+                {c.title}
               </SidebarItem>
-              <p className="chat-none">{lostIf(old.toDrop.map(old.kind))} Apps you made stay in Library.</p>
-            </>
-          )}
-        </SidebarGroup>
-      )}
+            ))}
+          </SidebarGroup>
+        ))}
+        {old && (
+          <SidebarGroup label="Alto's earlier chat, in this browser">
+            {old.moving ? (
+              <p className="chat-none" role="status">Moving {old.moving.done} of {old.moving.all}</p>
+            ) : (
+              <>
+                {old.chats?.map((c) => (
+                  <SidebarItem key={c.id} selected={c.id === old.reading} note={{ here: undefined, part: "In part", older: "In part", apart: "Different", title: "Details differ", unknown: "Not compared", more: "Moved", whole: "Moved" }[old.kind(c)]} onClick={() => (old.onRead(c), closeSheet())}>
+                    {c.title}
+                  </SidebarItem>
+                ))}
+                {!old.chats && <SidebarItem icon={Clock01Icon} onClick={old.onShow}>Show {conversations(old.here.length)}</SidebarItem>}
+                {old.toMove > 0 && <SidebarItem icon={CloudUploadIcon} onClick={old.onMove}>{old.rest ? `Bring the rest of ${old.toMove} over` : `Move ${old.toMove} to your account`}</SidebarItem>}
+                <SidebarItem icon={Delete02Icon} onClick={old.onDrop}>
+                  {old.toDrop.length < old.here.length ? `Delete the ${old.toDrop.length} that moved` : `Delete ${old.here.length === 1 ? "it" : `all ${old.here.length}`} here`}
+                </SidebarItem>
+                <p className="chat-none">{lostIf(old.toDrop.map(old.kind))} Apps you made stay in Library.</p>
+              </>
+            )}
+          </SidebarGroup>
+        )}
+      </SkeletonReveal>
     </Sidebar>
   );
 }
 
 /** Over the conversation: a new one, this one's name with what can be done to it, and across from them its app. */
-function Bar({ head, other, here, canEdit, onNew, onSave, onDelete, onProblem }: { /** Saves a moved conversation as it was, in a file. */ onSave: (head: Head) => void; head?: Head; /** Something else shows, which a new conversation leaves. */ other: boolean; /** Its app is what Alto shows beside this. */ here: boolean; canEdit: boolean; onNew: () => void; onDelete: (head: Head) => void; onProblem: (e: unknown) => void }) {
+function Bar({ head, waiting, other, here, canEdit, onNew, onSave, onDelete, onProblem }: { /** Saves a moved conversation as it was, in a file. */ onSave: (head: Head) => void; head?: Head; /** There is one, and its name isn't here yet. */ waiting: boolean; /** Something else shows, which a new conversation leaves. */ other: boolean; /** Its app is what Alto shows beside this. */ here: boolean; canEdit: boolean; onNew: () => void; onDelete: (head: Head) => void; onProblem: (e: unknown) => void }) {
   const show = () => alto.drafts.open(head!.made!.id).catch((e: unknown) => onProblem(e instanceof CloudError && e.code === "no-draft" ? new Error(`${head!.made!.name} isn't in this browser: it was deleted, or made in another one.`) : e));
   return (
     <div className="chat-bar">
       <div className="bar-side">
-        {canEdit && (head || other) && (
+        {canEdit && (head || waiting || other) && (
           <div className="pill">
             <IconButton icon={Add01Icon} label="New conversation" onClick={onNew} />
           </div>
         )}
+        {waiting && <p className="pill is-words chat-title"><Skeleton width={120} /></p>}
         {head &&
           (canEdit ? (
             <Menu label="Conversation" trigger={<button type="button" className="pill is-words chat-title"><span>{head.title}</span></button>}>
@@ -723,6 +742,18 @@ function Hello({ canEdit, onPick, children }: { canEdit: boolean; onPick: (text:
   );
 }
 
+/** A conversation's shape while it is read: what was asked, and what came back. */
+const ThreadWait = () => (
+  <div className="chat-messages">
+    {[["46%", 92, 84, 52], ["32%", 88, 64]].map(([asked, ...lines]) => (
+      <Fragment key={asked}>
+        <div className="chat-asked"><Skeleton width={asked} height={40} radius={16} /></div>
+        <div className="chat-answer">{lines.map((width) => <Skeleton key={width} width={`${width}%`} />)}</div>
+      </Fragment>
+    ))}
+  </div>
+);
+
 function Thread({ chat, held, original, running, at, past, canEdit, onRetry, onReload }: { /** It moved here, and what was cut can be had whole. */ original?: Original; /** It is only read: nothing is being answered in it. */ past?: boolean; chat: string; held?: Held; running?: Run; at: number; canEdit: boolean; onRetry: () => void; onReload: () => void }) {
   const box = useRef<HTMLDivElement>(null);
   // The newest words stay in view until the person scrolls away from them.
@@ -760,22 +791,18 @@ function Thread({ chat, held, original, running, at, past, canEdit, onRetry, onR
         follow.current = el.scrollHeight - el.scrollTop - el.clientHeight < 60;
       }}
     >
-      {!held ? (
-        <div className="chat-messages" role="status" aria-label="Opening the conversation">
-          <Skeleton width="60%" height={16} />
-          <Skeleton width="80%" height={16} />
-          <Skeleton width="45%" height={16} />
-        </div>
-      ) : (
-        <ol className="chat-messages" aria-label="Messages">
+      {!held && <span className="sr-only" role="status">Opening the conversation</span>}
+      <SkeletonReveal loading={!held} skeleton={<ThreadWait />}>
+        {held && <ol className="chat-messages" aria-label="Messages">
           {held.failed && <li><Notice tone="problem" title="This conversation can't be read" action={{ label: "Try again", run: onReload }}>{held.failed}</Notice></li>}
           {messages.map((m) => (m.from === "person" ? <Asked key={m.id} message={m} original={original?.has.has(m.id) ? original : undefined} /> : running && m.id === last?.id && m.going ? null : <Answered key={m.id} parts={m.parts} whole={original?.has.has(m.id) && !m.again ? () => original.of(m.id) : undefined} model={m.model} onAgain={canEdit && !running && m.id === last?.id && !m.going && !m.stop ? onRetry : undefined} />))}
           {running && <Answered parts={running.now.parts} doing={running.now.doing} live />}
           {going && !quiet && <li><ShimmerText>{going === DEVICE ? "Answering in another window" : "Answering on another device"}</ShimmerText></li>}
           {!running && last?.from === "assistant" && last.stop && <li><Why stop={last.stop} onRetry={canEdit ? onRetry : undefined} /></li>}
-          {!running && !past && (going ? quiet : last?.from === "person") && <li><Why stop={{ code: "closed", message: "Chat closed before this was answered." }} onRetry={canEdit ? onRetry : undefined} /></li>}
-        </ol>
-      )}
+          {/* A first message still on its way to the file has no answer to miss. */}
+          {!running && !past && held.rev !== 0 && (going ? quiet : last?.from === "person") && <li><Why stop={{ code: "closed", message: "Chat closed before this was answered." }} onRetry={canEdit ? onRetry : undefined} /></li>}
+        </ol>}
+      </SkeletonReveal>
     </div>
   );
 }
