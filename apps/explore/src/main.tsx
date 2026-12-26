@@ -10,7 +10,7 @@ import "../../../workers/dashboard/explore/ds/bundle.css";
 import "../../../workers/dashboard/explore/explore.css";
 import "../../../workers/dashboard/explore/dark.css";
 import "./app.css";
-import { moreRows, toolsOf } from "./shell";
+import { moreRows, stopped, toolsOf } from "./shell";
 import { AppDetails, AppSheet, type App } from "../../../workers/dashboard/explore/AppDetails";
 import { Apps } from "../../../workers/dashboard/explore/Apps";
 import { AppIcon } from "../../../workers/dashboard/explore/AppIcon";
@@ -105,7 +105,11 @@ const paint = () => (document.documentElement.dataset.theme = dark.matches ? "da
 paint();
 dark.addEventListener("change", paint);
 document.documentElement.lang = detected;
-createRoot(document.getElementById("root")!).render(
+const onUncaughtError = (error: unknown) => {
+  reportError(error);
+  stopped();
+};
+createRoot(document.getElementById("root")!, { onUncaughtError }).render(
   <StrictMode>
     <Explore />
   </StrictMode>,

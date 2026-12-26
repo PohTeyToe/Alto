@@ -57,6 +57,9 @@ import { holds } from "../lib/let-go";
 import { appForHostFile, appForOpen, matchBackend, takesUpdates, updateGone, updateToFloor, type FloorUpdate } from "../lib/updates";
 import { allowedKeys, parseDid } from "../lib/swbn/identity";
 import { takeStoreBoot } from "../lib/store-boot";
+import { isExploreApp } from "../lib/public-apps";
+import { STORE_WAIT_MS, giveUpStore, storeRole } from "../lib/store-role";
+import { STORE_PATH } from "../lib/tab-ids";
 import { opened, openingPath, ready, useOpenings } from "../lib/opening";
 import { PageSkeleton } from "../components/SkeletonReveal";
 import { getLiveFile, isAppItself, liveFileTitle, listLiveFiles, onLiveFilesChanged, removeAppConfirm, updateLiveFile, type LiveFile } from "../lib/live-files";
@@ -434,6 +437,9 @@ function AppPane({ id, active, side, behind }: PaneProps) {
   const [access, setAccess] = useState<AccessProblem | null>(null);
   /** The file never opened here, for `access`: FileShut stands over whatever its app draws instead. */
   const [unread, setUnread] = useState(false);
+  /** Whether the store's page has its list on it (LaunchHandlers onStoreDrawn). */
+  const [drawn, setDrawn] = useState<boolean>();
+  const store = storeRole.use();
   const account = useAccount();
   // Signed in since, from another tab: an app that had no file starts over, and asks for one again.
   const retry = access === "needs-account" && account.status === "signed-in";
@@ -708,6 +714,7 @@ function AppPane({ id, active, side, behind }: PaneProps) {
     setIdentity(null);
     setAccess(null);
     setUnread(false);
+    setDrawn(undefined);
     // A share link's landing, else the page the open it is for asked for (it may still be behind what shows), else the
     // page the URL names (a reload, a copied link), else the page this tab was last on
     // before hibernating or reloading. After alto.restart(), the page the app was on.
@@ -776,6 +783,7 @@ function AppPane({ id, active, side, behind }: PaneProps) {
           } else showInUrl(id, at.current, navigateNow.current, step);
         },
         onBadge: (count) => setTabBadge(id, count),
+        onStoreDrawn: setDrawn,
         onSelection: (selection) => setTabSelection(id, selection),
         // The new frame's allow is read as it loads: the grants first, as they are now.
         // The build too, as it is now: its origin no longer opens the one before.
@@ -818,6 +826,20 @@ function AppPane({ id, active, side, behind }: PaneProps) {
   useEffect(() => {
     frame.current?.classList.toggle("loaded", loaded && !error);
   }, [loaded, error]);
+
+  // The person's store doesn't open, or Explore stays empty: the shell's own page, in its place.
+  const isStore = !!app && store?.app?.id === app.id;
+  const stopped = !!error || drawn === false;
+  const waitsForList = !drawn && isExploreApp(bundleDid);
+  useEffect(() => {
+    if (!isStore || !routed || !(stopped || waitsForList)) return;
+    const timer = setTimeout(() => {
+      giveUpStore();
+      closeTab(id);
+      navigateNow.current(STORE_PATH, { replace: true });
+    }, stopped ? 0 : STORE_WAIT_MS);
+    return () => clearTimeout(timer);
+  }, [id, isStore, routed, stopped, waitsForList, app, generation]);
 
   // Under a message the frame takes no key or focus.
   const covered = unread || access === "needs-account";

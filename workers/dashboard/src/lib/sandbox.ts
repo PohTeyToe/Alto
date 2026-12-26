@@ -836,6 +836,8 @@ interface LaunchHandlers {
   onOpenFile?: (id: string) => void;
   /** What the app says is selected in it (alto.setSelection); null for nothing, and once its page goes. */
   onSelection?: (selection: EmbeddedSelection | null) => void;
+  /** Explore has drawn its list (it asks for the person's rows then), or (false) stopped at an error of its own, with nothing left to see. */
+  onStoreDrawn?: (drawn: boolean) => void;
   /** The frame is the assistant's, in its panel: its key was pressed there, which closes the panel. */
   onAssistantKey?: () => void;
 }
@@ -1177,7 +1179,7 @@ const movesGoing = new Map<string, Promise<boolean>>();
 export function launch(
   iframe: HTMLIFrameElement,
   app: InstalledApp,
-  { onError: shown, onAppLoaded, onHide, onLocation, onBadge, onRestart, onIdentity, onAccess, onOpenFile, onSelection, onAssistantKey }: LaunchHandlers,
+  { onError: shown, onAppLoaded, onHide, onLocation, onBadge, onRestart, onIdentity, onAccess, onOpenFile, onSelection, onStoreDrawn, onAssistantKey }: LaunchHandlers,
   { startPath, persist = true, liveFile, embed, front, early, paints = false, hold, looked = () => document.visibilityState === "visible", seen: shows = Promise.resolve() }: LaunchOptions = {},
 ): () => void {
   // Settles once the person sees the frame (LaunchOptions.seen); stopped unseen, it is refused, ending every wait on it.
@@ -1688,6 +1690,7 @@ export function launch(
       const msg = event.data as { type: string; id?: unknown } & Record<string, unknown>;
       const reply = (body: Record<string, unknown>) =>
         post({ type: `${msg.type}:reply`, id: typeof msg.id === "string" ? msg.id : "", ...body });
+      if (msg.type === "alto:store-rows") onStoreDrawn?.(true);
       // The Share sheet, like Settings, opens only from the person's click or key press in the app.
       if (msg.type === "alto:share-sheet" && !clickedIn(iframe)) {
         pushLog(app.id, { level: "warn", text: `alto.share() was refused: ${NEEDS_SHARE_GESTURE}`, time: Date.now() });
@@ -1790,6 +1793,9 @@ export function launch(
       case "alto:painted":
         painted = true;
         settle();
+        break;
+      case "alto:store-stopped":
+        onStoreDrawn?.(false);
         break;
       case "alto:save-key":
         // From the app's page (inject.ts): ⌘S or Ctrl+S that the app did nothing with. An app may say it falsely: with no

@@ -37,10 +37,13 @@ export function roleHolder(role: RoleName, entry: () => typeof BROWSE_ENTRY | un
   /** The committed moves, read only for a holder no app here is named by. */
   let moves: Awaited<ReturnType<typeof committedMoves>> | undefined;
   let current: Holder | null | undefined;
+  /** It didn't come up here (giveUp). */
+  let down = false;
   const listeners = new Set<() => void>();
 
   /** Who it is now: undefined until the account and the apps say, null for what the shell has itself. */
   function who(): Holder | null | undefined {
+    if (down) return null;
     const own = guests || user ? entry() : undefined;
     if (holder === undefined || ((holder || own) && !apps)) return undefined;
     // The account has the DID the app was picked under, here or on another device.
@@ -125,6 +128,8 @@ export function roleHolder(role: RoleName, entry: () => typeof BROWSE_ENTRY | un
       if (ask && current?.did === did) await Promise.race([readHolder(true), new Promise((done) => setTimeout(done, ASK_MS))]);
       return current?.did === did;
     },
+    /** Its app can't open or shows nothing: what the shell has itself does the job, until the page is loaded again. */
+    giveUp: () => ((down = true), settle()),
     recheck: () => void (current && readHolder(true)),
     /** This app was removed here: were it the one they picked, under any DID it had, none is again, on every device. */
     async removed(app: AppSummary | InstalledApp): Promise<void> {

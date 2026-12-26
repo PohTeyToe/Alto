@@ -49,9 +49,9 @@ export type ShellCode = (typeof SHELL_CODES)[number];
  * ("heard") or not ("unsure", so Alto asked). And the apps a device has twice, under an address each, so that the old copy
  * can't follow its move (did-moves.ts), once a day per browser. And, once a launch where the browser does say it, whether
  * an app's save or assistant key came with the browser's word ("told") or from an older script without it ("old",
- * sandbox.ts countKey).
+ * sandbox.ts countKey). And how often the store's app didn't come up, so that Alto's own page took its place (store-role.ts).
  */
-export const COUNT_CODES = ["install-press/safari-heard", "install-press/safari-unsure", "install-press/firefox-heard", "install-press/firefox-unsure", "old-key-apps/installed", "old-key-apps/moved", "old-key-apps/no-key", "old-key-apps/cloud", "old-key-apps/failed", "moved-twice/apps", "app-key/told", "app-key/old"] as const;
+export const COUNT_CODES = ["store/gave-up", "install-press/safari-heard", "install-press/safari-unsure", "install-press/firefox-heard", "install-press/firefox-unsure", "old-key-apps/installed", "old-key-apps/moved", "old-key-apps/no-key", "old-key-apps/cloud", "old-key-apps/failed", "moved-twice/apps", "app-key/told", "app-key/old"] as const;
 export type CountCode = (typeof COUNT_CODES)[number];
 const isCount = (code: unknown) => (COUNT_CODES as readonly unknown[]).includes(code);
 const isShellCode = (code: string): boolean => (SHELL_CODES as readonly string[]).includes(code) || isCount(code);
