@@ -8,9 +8,9 @@
 //                                             apps/alto-desktop/src/alto-links.json. Copy it there when a list changes.
 import { writeFileSync } from "node:fs";
 import { HANDLE_RE, RESERVED } from "../workers/dashboard/src/lib/handles.ts";
-import { LINKED, NOT_LINKED, SHELL_PAGES } from "../workers/dashboard/src/lib/shell-paths.ts";
+import { LINKED, SHELL_PAGES } from "../workers/dashboard/src/lib/shell-paths.ts";
 
-const rule = { linked: LINKED, pages: SHELL_PAGES, never: NOT_LINKED, reserved: [...RESERVED].sort(), handle: HANDLE_RE.source };
+const rule = { linked: LINKED, pages: SHELL_PAGES, reserved: [...RESERVED].sort(), handle: HANDLE_RE.source };
 const [file] = process.argv.slice(2);
 if (!file) console.log(JSON.stringify(rule, null, 2));
 else {
@@ -21,7 +21,6 @@ else {
 nonisolated enum LinkRule {
   static let linked: Set<String> = ${set(rule.linked)}
   static let pages: Set<String> = ${set(rule.pages)}
-  static let never: Set<String> = ${set(rule.never)}
   static let reserved: Set<String> = ${set(rule.reserved)}
   static let handle = ${JSON.stringify(rule.handle).replace(/^"|"$/g, '#"').replace(/#"$/, '"#').replaceAll("\\\\", "\\")}
 }

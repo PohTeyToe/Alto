@@ -11,7 +11,6 @@ nonisolated enum Linked {
     let parts = path.split(separator: "/").map(String.init)
     guard !["\\", "%5c", "%2e"].contains(where: path.lowercased().contains), !parts.contains(".."), !parts.contains(".") else { return false }
     guard let first = parts.first?.lowercased() else { return true }
-    if LinkRule.never.contains(first) { return false }
     if LinkRule.pages.contains(first) { return LinkRule.linked.contains(first) }
     return parts.count > 1 && isHandle(first)
   }
