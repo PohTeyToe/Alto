@@ -666,7 +666,7 @@ export async function closeOpenWebOf(key: string): Promise<boolean> {
   mustAnswer(tree, key);
   const target = openWebTarget(tree.files, key);
   if (!target) return false;
-  if (target !== "closed") await callByDid(target.did, target.liveWorker, "_openweb", { open: false });
+  if (target !== "closed") await callByDid(target.did, target.liveWorker, "_openweb", { open: false }, "POST", "this file may still be open to the web").finally(dropCloudTreeCache);
   return true;
 }
 

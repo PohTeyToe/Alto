@@ -504,8 +504,12 @@ export const canLeave = (f: HomeFile): boolean => f.host === CLOUD && !!f.liveWo
 export async function leaveFile(f: HomeFile, erase: Eraser): Promise<void> {
   const account = await loadAccount();
   if (account.status !== "signed-in") throw new CloudError("signed-out", `Sign in to ${hostLabel(f.host)} to leave.`);
-  await callByDid(f.app.bundleId, f.liveWorker!, "_members", { user: account.user.id }, "DELETE");
-  dropCloudTreeCache();
+  try {
+    await callByDid(f.app.bundleId, f.liveWorker!, "_members", { user: account.user.id }, "DELETE", "you may still be on this file");
+  } finally {
+    // Without an answer too: whoever lists the files next sees whether it is there.
+    dropCloudTreeCache();
+  }
   await deleteLiveWorkerLiveFiles(f.liveWorker!, erase);
 }
 

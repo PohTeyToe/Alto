@@ -79,8 +79,13 @@ interface State {
   url: (key: string) => string;
 }
 
-/** What a change did, in words; some of it only the links as they are now can say. */
-type Said = string | ((links?: ShareLinkRow[]) => string);
+/** One change to a file: `make` asks for it, `done` says whether the file as it is `now` has it, and `said` what it did. */
+interface Change {
+  make: (b: BackendApp) => Promise<unknown>;
+  done: (now: State) => boolean;
+  said: (now?: State) => string;
+}
+const FROM_BEFORE = "What you see here is from before: close it and open it again.";
 
 const ROLE: Record<Role, string> = { owner: "Owner", editor: "Editor", viewer: "Viewer" };
 const ACCESS: Record<LinkAccess, string> = {
@@ -120,8 +125,11 @@ export function ShareSheet({ appId, liveWorker, title: given, onClose }: { appId
   const [leaving, setLeaving] = useState(false);
   const whoField = useRef<HTMLInputElement>(null);
 
-  const load = useCallback(async () => {
-    if (!liveWorker) return void setState(HERE_ONLY);
+  // The change made last: what an earlier one reads afterwards shows no more.
+  const turn = useRef(0);
+
+  const read = useCallback(async (): Promise<State> => {
+    if (!liveWorker) return HERE_ONLY;
     const app = await getApp(appId);
     if (!app) throw new Error("That app is gone.");
     const b = backendApp(app);
@@ -137,7 +145,7 @@ export function ShareSheet({ appId, liveWorker, title: given, onClose }: { appId
     const links = info.isOwner ? (await shareCall<{ links: ShareLinkRow[] }>(b, liveWorker, "_links")).links : [];
     // Opened by an app (alto.share): the file's name as this device knows it.
     if (!given) setTitle(liveFileTitle((await liveFilesOf(appId)).find((g) => g.actor === liveWorker) ?? {}, app));
-    setState({
+    return {
       isOwner: info.isOwner,
       me: info.me ?? "",
       agents,
@@ -147,23 +155,12 @@ export function ShareSheet({ appId, liveWorker, title: given, onClose }: { appId
       people: people.people,
       links,
       url: (key) => shareLink(app.bundleId, liveWorker, hash, key),
-    });
-    return links;
+    };
   }, [appId, liveWorker, given]);
 
   useEffect(() => {
-    load().catch((e: Error) => setError(e.message));
-  }, [load]);
-
-  /** Shows the file as it is after a change that was made (`said`). When it can't be read, what was made is still said, and that the sheet is from before. */
-  const reload = async (said: Said) => {
-    const say = (links?: ShareLinkRow[]) => (typeof said === "string" ? said : said(links));
-    try {
-      setNote(say(await load()));
-    } catch {
-      setError(`${say()} What you see here is from before: close it and open it again.`.trim());
-    }
-  };
+    read().then(setState, (e: Error) => setError(e.message));
+  }, [read]);
 
   /** Takes something away in this file. No answer: what may `still` be so is said. Gone already, as after one that got none, is done. */
   const takeAway = <T,>(b: BackendApp, call: "_members" | "_links" | "_agents", body: unknown, still: string) =>
@@ -172,20 +169,41 @@ export function ShareSheet({ appId, liveWorker, title: given, onClose }: { appId
       throw e;
     });
 
-  /** Runs one change, then shows the file as it is now, with what happened in the footer. */
-  const run = async (fn: (b: BackendApp) => Promise<Said | void>) => {
+  /**
+   * Makes one change, then reads the file again and shows it as it is, whatever came of it: one that got no answer may be
+   * done all the same, and is then said to be. What went wrong shows at once (`fail`), before that read, and another try
+   * needn't wait for it. A read that fails is said too: the sheet is from before.
+   */
+  const run = async ({ make, done, said }: Change, fail: (say: (was: string) => string) => void = setError) => {
     if (busy) return;
+    const mine = ++turn.current;
     setBusy(true);
     setError("");
+    setInviteError("");
     setNote("");
+    let failed = false;
     try {
       const app = await getApp(appId);
       if (!app) throw new Error("That app is gone.");
-      await reload((await fn(backendApp(app))) ?? "");
+      await make(backendApp(app));
     } catch (e) {
-      setError((e as Error).message);
-    } finally {
+      failed = true;
+      fail(() => (e as Error).message);
       setBusy(false);
+    }
+    try {
+      const now = await read();
+      if (mine !== turn.current) return;
+      setState(now);
+      if (failed && !done(now)) return;
+      fail(() => "");
+      setNote(said(now));
+    } catch {
+      if (mine !== turn.current) return;
+      if (failed) fail((was) => was && `${was} ${FROM_BEFORE}`);
+      else setError(`${said()} ${FROM_BEFORE}`.trim());
+    } finally {
+      if (!failed) setBusy(false);
     }
   };
 
@@ -199,70 +217,82 @@ export function ShareSheet({ appId, liveWorker, title: given, onClose }: { appId
   const ids = state ? [state.owner, ...Object.keys(state.roles).filter((id) => id !== state.owner)] : [];
 
   /** Revokes an agent: its tokens stop working and what it has open closes. */
-  function revoke(agent: Agent) {
-    void run(async (b) => {
-      await takeAway(b, "_agents", { id: agent.id }, `${agent.name} may still have its access`);
-      return `${agent.name} can no longer act in this file.`;
+  const revoke = (agent: Agent) =>
+    void run({
+      make: (b) => takeAway(b, "_agents", { id: agent.id }, `${agent.name} may still have its access`),
+      done: (now) => !!now.agents && !now.agents.some((a) => a.id === agent.id),
+      said: () => `${agent.name} can no longer act in this file.`,
     });
-  }
 
   /** Invites by handle or Alto ID with the picked role. Whatever goes wrong shows under the field. */
-  async function invite(e: FormEvent) {
+  function invite(e: FormEvent) {
     e.preventDefault();
     const raw = who.trim();
-    if (!raw || !state || busy) return;
-    setBusy(true);
-    setInviteError("");
-    setError("");
-    setNote("");
-    try {
-      const app = await getApp(appId);
-      if (!app) throw new Error("That app is gone.");
-      // A handle (@ada), else an Alto ID as Accounts shows it (ids have a "_", handles never do).
-      const found = await personByHandle(raw).catch((err: unknown) => {
-        if (!/^[A-Za-z0-9-]*_[A-Za-z0-9_-]+$/.test(raw)) throw err;
-        return { id: raw, handle: undefined as string | undefined, name: undefined as string | undefined };
-      });
-      const name = found.name ?? (found.handle ? `@${found.handle}` : found.id);
-      if (found.id === state.owner) throw new Error(`${name} owns this file.`);
-      const had = state.roles[found.id];
-      const lowers = had === "editor" && inviteRole === "viewer";
-      const r = await shareCall<{ pending?: string }>(backendApp(app), liveWorker, "_members", "POST", { user: found.id, role: inviteRole }, lowers ? `${name} may still be an editor` : undefined);
-      setWho("");
-      const as = inviteRole === "editor" ? "an editor" : "a viewer";
-      // Someone with no link to the owner yet is invited: no access until they accept in their Home.
-      await reload(r.pending ? `Invited ${name} as ${as}. They get access once they accept.` : had ? `${name} is ${as} now.` : `Added ${name} as ${as}.`);
-    } catch (err) {
-      setInviteError((err as Error).message);
-    } finally {
-      setBusy(false);
-      whoField.current?.focus();
-    }
+    if (!raw || !state) return;
+    const role = inviteRole;
+    let id = "";
+    let name = "";
+    let pending = false;
+    void run(
+      {
+        make: async (b) => {
+          try {
+            // A handle (@ada), else an Alto ID as Accounts shows it (ids have a "_", handles never do).
+            const found = await personByHandle(raw).catch((err: unknown) => {
+              if (!/^[A-Za-z0-9-]*_[A-Za-z0-9_-]+$/.test(raw)) throw err;
+              return { id: raw, handle: undefined as string | undefined, name: undefined as string | undefined };
+            });
+            name = found.name ?? (found.handle ? `@${found.handle}` : found.id);
+            if (found.id === state.owner) throw new Error(`${name} owns this file.`);
+            id = found.id;
+            const lowers = state.roles[id] === "editor" && role === "viewer";
+            const r = await shareCall<{ pending?: string }>(b, liveWorker, "_members", "POST", { user: id, role }, lowers ? `${name} may still be an editor` : undefined);
+            pending = !!r.pending;
+          } finally {
+            whoField.current?.focus();
+          }
+        },
+        done: (now) => !!id && (now.roles[id] ?? now.invited[id]?.role) === role,
+        said: (now) => {
+          setWho((w) => (w.trim() === raw ? "" : w));
+          const as = role === "editor" ? "an editor" : "a viewer";
+          // Someone with no link to the owner yet is invited: no access until they accept in their Home.
+          return pending || (now && id in now.invited) ? `Invited ${name} as ${as}. They get access once they accept.` : state.roles[id] ? `${name} is ${as} now.` : `Added ${name} as ${as}.`;
+        },
+      },
+      setInviteError,
+    );
   }
 
   const setRole = (id: string, role: GrantRole) =>
-    void run(async (b) => {
-      const lowers = role === "viewer" && state?.roles[id] === "editor";
-      await shareCall(b, liveWorker, "_members", "POST", { user: id, role }, lowers ? `${nameOf(id)} may still be an editor` : undefined);
-      return `${nameOf(id)} is ${role === "editor" ? "an editor" : "a viewer"} now.`;
+    void run({
+      make: (b) => shareCall(b, liveWorker, "_members", "POST", { user: id, role }, role === "viewer" && state?.roles[id] === "editor" ? `${nameOf(id)} may still be an editor` : undefined),
+      done: (now) => now.roles[id] === role,
+      said: () => `${nameOf(id)} is ${role === "editor" ? "an editor" : "a viewer"} now.`,
     });
 
-  const remove = (id: string) =>
-    void run(async (b) => {
-      const r = await takeAway<{ rotated?: { id: string } }>(b, "_members", { user: id }, `${nameOf(id)} may still have access`);
-      const before = state?.links.filter((l) => l.state === "live") ?? [];
-      // `rotated` is lost with the answer of a first try: then the links themselves say it.
-      return (links) =>
-        r?.rotated || links?.some((l) => l.state === "revoked" && before.some((o) => o.id === l.id))
+  const remove = (id: string) => {
+    const before = state?.links.filter((l) => l.state === "live") ?? [];
+    let rotated = false;
+    void run({
+      make: async (b) => {
+        rotated = !!(await takeAway<{ rotated?: { id: string } }>(b, "_members", { user: id }, `${nameOf(id)} may still have access`))?.rotated;
+      },
+      done: (now) => !(id in now.roles),
+      // `rotated` is lost with an answer that didn't come: then the links themselves say it.
+      said: (now) =>
+        rotated || now?.links.some((l) => l.state === "revoked" && before.some((o) => o.id === l.id))
           ? `Removed ${nameOf(id)}. Links they had stopped working for everyone. Share the new link with anyone who still needs it.`
-          : `Removed ${nameOf(id)}.`;
+          : `Removed ${nameOf(id)}.`,
     });
+  };
 
   /** Withdraws an invite not yet answered: gone from their Home too. */
   const withdraw = (id: string, name: string) =>
-    void run(async (b) => {
-      await takeAway(b, "_members", { user: id }, `${name} may still be able to accept`);
-      return `Withdrew ${name}'s invite.`;
+    void run({
+      make: (b) => takeAway(b, "_members", { user: id }, `${name} may still be able to accept`),
+      done: (now) => !(id in now.invited) && !(id in now.roles),
+      said: () => `Withdrew ${name}'s invite.`,
     });
 
   /**
@@ -272,6 +302,7 @@ export function ShareSheet({ appId, liveWorker, title: given, onClose }: { appId
   async function leave() {
     setLeaving(false);
     if (!state?.me || busy) return;
+    turn.current++;
     setBusy(true);
     setError("");
     setNote("");
@@ -288,14 +319,17 @@ export function ShareSheet({ appId, liveWorker, title: given, onClose }: { appId
   }
 
   const setAccess = (next: LinkAccess) =>
-    void run(async (b) => {
-      // Revoke first, so a change that fails halfway leaves less access, not more.
-      const change = accessChange(state?.links ?? [], next);
-      const still = next === "none" ? "the link may still work" : "people with the old link may still join as editors";
-      for (const id of change.revoke) await takeAway(b, "_links", { id }, still);
-      if (change.make) await shareCall(b, liveWorker, "_links", "POST", { role: change.make });
-      setManual("");
-      return next === "none" ? "The link is off. People already added keep access." : "";
+    void run({
+      make: async (b) => {
+        setManual("");
+        // Revoke first, so a change that fails halfway leaves less access, not more.
+        const change = accessChange(state?.links ?? [], next);
+        const still = next === "none" ? "the link may still work" : "people with the old link may still join as editors";
+        for (const id of change.revoke) await takeAway(b, "_links", { id }, still);
+        if (change.make) await shareCall(b, liveWorker, "_links", "POST", { role: change.make });
+      },
+      done: (now) => linkAccess(now.links) === next,
+      said: () => (next === "none" ? "The link is off. People already added keep access." : ""),
     });
 
   /** Copies the link; where the clipboard is refused, it shows in a box to copy by hand. */
@@ -356,7 +390,7 @@ export function ShareSheet({ appId, liveWorker, title: given, onClose }: { appId
       )}
       {state?.isOwner && (
         <div className="sharing-invite-block grid gap-1.5">
-          <form className="sharing-invite flex items-center justify-stretch gap-2" onSubmit={(e) => void invite(e)} noValidate>
+          <form className="sharing-invite flex items-center justify-stretch gap-2" onSubmit={invite} noValidate>
             <div className={`sharing-field flex-1 min-w-0 h-8.5 flex items-center pr-1 border border-border rounded-sm bg-background focus-within:border-focus-line [&_input]:flex-1 [&_input]:h-full [&_input]:py-0 [&_input]:pr-0 [&_input]:pl-[11px] [&_input]:[border:none] [&_input]:[background:none] [&.sharing-field]:[&_input:focus-visible]:[outline:none] ${inviteError ? " invalid [&.invalid]:border-danger" : ""}`}>
               <input
                 ref={whoField}

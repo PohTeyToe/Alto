@@ -651,15 +651,13 @@ export async function liveWorkerRequest(app: BackendApp, id: string, path: strin
  * the web (_openweb { open: false }), leaving someone else's (DELETE _members { user: the person }), joining one by a
  * link's key before its app is here (_join { key }, pages/ShareOpen.tsx), or a copy to download (fileCopy). None runs app
  * code (the cloud's runner answers them before it picks a build, workers/cloud/app-runner.ts), so they need no build, no
- * bundle and no app on this device: a file whose app isn't here can still be deleted, closed, left or downloaded. Throws
- * the cloud's refusal, as a CloudError.
+ * bundle and no app on this device: a file whose app isn't here can still be deleted, closed, left or downloaded. Limited,
+ * and throws, as shareCall does; the download alone has no limit.
  */
 export async function callByDid(did: string, id: string, call: "_purge", body: { deleted: number }): Promise<void>;
-export async function callByDid(did: string, id: string, call: "_openweb" | "_members" | "_join", body: unknown, method?: "POST" | "DELETE"): Promise<void>;
-export async function callByDid(did: string, id: string, call: "_purge" | "_openweb" | "_members" | "_join", body: unknown, method: "POST" | "DELETE" = "POST"): Promise<void> {
-  dropWarmedInfo(id);
-  await askByDid(did, id, call, method, body);
-  dropLiveWorkersCache(did);
+export async function callByDid(did: string, id: string, call: "_openweb" | "_members" | "_join", body: unknown, method?: "POST" | "DELETE", still?: string): Promise<void>;
+export async function callByDid(did: string, id: string, call: "_purge" | "_openweb" | "_members" | "_join", body: unknown, method: "POST" | "DELETE" = "POST", still?: string): Promise<void> {
+  await limitedCall(did, id, method, still, (signal) => sendByDid(did, id, call, method, body, signal));
 }
 /**
  * Deletes for good a cloud file Alto made and nobody has yet: half an upload, a file to try an app on. The cloud deletes
@@ -667,11 +665,11 @@ export async function callByDid(did: string, id: string, call: "_purge" | "_open
  * Trash, which empties itself.
  */
 export async function discardByDid(did: string, id: string): Promise<void> {
-  const { deleted } = (await (await askByDid(did, id, "_delete", "POST", {})).json()) as { deleted: number };
+  const { deleted } = await limitedCall<{ deleted: number }>(did, id, "POST", undefined, (signal) => sendByDid(did, id, "_delete", "POST", {}, signal));
   await callByDid(did, id, "_purge", { deleted });
 }
-/** That call itself: the cloud's answer, once it isn't a refusal. */
-async function askByDid(did: string, id: string, call: string, method: string, body?: unknown, signal?: AbortSignal): Promise<Response> {
+/** That call itself: the cloud's answer, a refusal too. */
+async function sendByDid(did: string, id: string, call: string, method: string, body?: unknown, signal?: AbortSignal): Promise<Response> {
   const url = backendUrl(`/actor/${id}/${call}`);
   if (!url) throw new CloudError("bad-path", "Not a file in the cloud.");
   const go = async (fresh = false) => {
@@ -686,32 +684,43 @@ async function askByDid(did: string, id: string, call: string, method: string, b
       signal,
     });
   };
-  let res = await go();
+  const res = await go();
   // An expired or rotated token: once more with a new one.
-  if (res.status === 401) res = await go(true);
+  return res.status === 401 ? go(true) : res;
+}
+
+/** A copy of a file as a .zip, for its owner (GET /actor/<id>/_export, workers/cloud/export.ts), as it starts to come. */
+export async function fileCopy(did: string, id: string, signal?: AbortSignal): Promise<Response> {
+  const res = await sendByDid(did, id, "_export", "GET", undefined, signal);
   if (!res.ok) throw refusal(res, await res.json().catch(() => null));
   return res;
 }
 
-/** A copy of a file as a .zip, for its owner (GET /actor/<id>/_export, workers/cloud/export.ts), as it starts to come. */
-export const fileCopy = (did: string, id: string, signal?: AbortSignal): Promise<Response> => askByDid(did, id, "_export", "GET", undefined, signal);
+/** The shell's Share sheet: a file's people, links and info, as its host answers them (limitedCall). */
+export async function shareCall<T>(app: BackendApp, id: string, call: "_info" | "_members" | "_links" | "_people" | "_openweb" | "_agents" | "_storage" | "_join", method = "GET", body?: unknown, still?: string): Promise<T> {
+  return limitedCall<T>(app.did, id, method, still, (signal) => actorCall(app, id, call, method, body, signal));
+}
 
 /**
- * The shell's Share sheet: a file's people, links and info, as its host answers them, limited (answer-limit.ts). Throws
- * the host's refusal. `still`: for a call that takes something away, what may be so all the same when no answer says
- * ("Ada may still have access"); without one it isn't known, and that is what is thrown.
+ * The answer of one of the shell's own calls on a file, sent by `send`: limited (answer-limit.ts), and the host's refusal
+ * thrown. `still`: for a call that takes something away, what may be so all the same when no answer says ("Ada may still
+ * have access"); without one it isn't known, and that is what is thrown.
  */
-export async function shareCall<T>(app: BackendApp, id: string, call: "_info" | "_members" | "_links" | "_people" | "_openweb" | "_agents" | "_storage" | "_join", method = "GET", body?: unknown, still?: string): Promise<T> {
+async function limitedCall<T>(did: string, id: string, method: string, still: string | undefined, send: (signal: AbortSignal) => Promise<Response>): Promise<T> {
   if (method !== "GET") dropWarmedInfo(id);
   const host = parseLiveWorkerId(id)?.host ?? CLOUD;
   const from = host === CLOUD ? "The Alto cloud" : host;
   const asked = still ? "closing" : method === "GET" ? "read" : "change";
-  const late = () => new CloudError("unreachable", still ? maybeStill(from, still) : `${from} didn't answer. ${asked === "read" ? "Try again." : "It may be done all the same: look before you try again."}`);
+  // "unsure": a code of its own, so an app that asked for it (Library, Files) hears these words (sandbox.ts told).
+  const late = () => (still ? new CloudError("unsure", maybeStill(from, still)) : new CloudError("unreachable", `${from} didn't answer. ${asked === "read" ? "Try again." : "It may be done all the same: look before you try again."}`));
   return limited(asked, late, async (signal, heard) => {
-    const res = await actorCall(app, id, call, method, body, signal);
+    const res = await send(signal).catch((e: unknown) => {
+      // Out of reach: fetch's own words differ by browser.
+      throw !(e instanceof TypeError) ? e : still ? late() : new CloudError("unreachable", noAnswer());
+    });
     heard();
     // Closing to the web, members, links, room: the person's own change, so the file list is read again.
-    if (res.ok && method !== "GET") dropLiveWorkersCache(app.did);
+    if (res.ok && method !== "GET") dropLiveWorkersCache(did);
     const out = (await res.json().catch(() => null)) as (T & { error?: string; message?: string; unsent?: boolean }) | null;
     if (res.ok && out) return out;
     // Taking away, a failure on the way (cloud-refusal.ts) is no answer either, unless it was never asked.
