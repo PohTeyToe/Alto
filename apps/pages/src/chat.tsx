@@ -3,7 +3,7 @@
 // assistant's, so the card goes on where it was left, and the bubble says when it works or has answered meanwhile.
 import { alto } from "@alto-os/sdk";
 import { ArrowUp02Icon, BubbleChatIcon, MinusSignIcon, PencilEdit02Icon, StopIcon, Tick02Icon } from "@hugeicons/core-free-icons";
-import { composing } from "alto-ui/keys";
+import { commitFirst, composing, escapes } from "alto-ui/keys";
 import { Icon, IconButton, keep, Notice, ShimmerText, Tip, Trace, TraceStep } from "alto-ui/kit";
 import { lazy, memo, Suspense, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { isBusy, useAssistant, type Assistant, type Part, type Turn } from "./assistant";
@@ -51,7 +51,7 @@ export const Chat = memo(function Chat({ assistant, canEdit, blank }: { assistan
       role="dialog"
       aria-label="Assistant"
       onKeyDown={(e) => {
-        if (e.key !== "Escape" || e.defaultPrevented || composing(e)) return;
+        if (!escapes(e) || e.defaultPrevented) return;
         e.preventDefault();
         away(true);
       }}
@@ -220,7 +220,7 @@ function Composer({ assistant, canEdit }: { assistant: Assistant; canEdit: boole
         value={words}
         onChange={(e) => assistant.set({ words: e.target.value })}
         onKeyDown={(e) => {
-          if (e.key !== "Enter" || e.shiftKey || composing(e)) return;
+          if (e.key !== "Enter" || e.shiftKey || composing(e) || commitFirst(e)) return;
           e.preventDefault();
           assistant.send();
         }}
