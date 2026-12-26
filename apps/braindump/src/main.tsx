@@ -7,14 +7,15 @@ import { alto, CloudError, type LiveWorker } from "@alto-os/sdk";
 import { cloudTransport } from "@alto-os/sdk/statewire";
 import { AppName } from "alto-ui/app-name";
 import { Button, cn, confirm } from "alto-ui";
-import { errorText } from "alto-ui/error-text";
+import { carriedOut, errorText } from "alto-ui/error-text";
 import { radioKeys } from "alto-ui/keys";
 import { Offline, useCanWrite, Waiting } from "alto-ui/live";
+import { TRY_AGAIN } from "alto-ui/once";
 import { sameItems, useKept } from "alto-ui/shared-kept";
 import { Copy, Mic, Square, X } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
-import { StatewireSendError, useStatewire } from "statewire";
+import { useStatewire } from "statewire";
 import type { Commands, Kind, Output, State } from "../backend/src/host";
 import { format } from "./format";
 import { evaluationOf, type NoteType, optionParts, untagged } from "./prompt";
@@ -399,11 +400,11 @@ function LocalDump({ storage }: { storage: string }) {
     };
     return {
       write: async (text) => change((s) => ({ ...s, text })),
-      add: async (kind, title, items) => {
+      add: async (kind, title, items, alone) => {
         // Made once: a change may be laid again over what another window wrote. Two windows can make one in the same
         // millisecond.
         const made = { id: Date.now() + Math.random(), kind, title, items, at: Date.now() };
-        change((s) => (s.outputs.some((o) => o.id === made.id) ? s : { ...s, outputs: [made, ...s.outputs] }));
+        change((s) => (s.outputs.some((o) => o.id === made.id) ? s : { ...s, outputs: [made, ...(alone ? [] : s.outputs)] }));
       },
       remove: async (id) =>
         change((s) => ({
@@ -554,22 +555,12 @@ function Dump({ state, commands, canEdit = true }: Source & { canEdit?: boolean 
       const kept = unkept.current;
       const made = kept && kept.kind === kind && kept.text === text ? kept.made : await format(kind, text);
       unkept.current = { kind, text, made };
-      const old = state?.outputs.map((o) => o.id) ?? [];
-      const removeOld = async () => {
-        for (const id of old.splice(0)) await commands.remove(id).catch(() => {});
-      };
-      await commands.add(kind, made.title, made.items).catch(async (e: unknown) => {
-        // The file keeps only so many (agents add them too): the old ones go first then.
-        if (!(e instanceof StatewireSendError && "code" in e.failure && e.failure.code === "full")) throw e;
-        await removeOld();
-        return commands.add(kind, made.title, made.items);
-      });
+      // One result at a time: the new one takes the old one's place, also one of a try nobody answered.
+      await commands.add(kind, made.title, made.items, true);
       unkept.current = undefined;
-      // One result at a time: the new one takes the old one's place.
-      await removeOld();
       setNote(made.note);
     } catch (e) {
-      setProblem(errorText(e));
+      setProblem(carriedOut(e) ? TRY_AGAIN : errorText(e));
     } finally {
       setBusy(false);
     }

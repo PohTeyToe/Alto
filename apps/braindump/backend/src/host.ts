@@ -30,7 +30,8 @@ export type Output = { id: number; kind: Kind; title: string; items: string[]; a
 export type State = { text: string; outputs: Output[] };
 export type Commands = {
   write(text: string): { saved: true };
-  add(kind: Kind, title: string, items: string[]): { id: number };
+  /** `alone`: in place of every version there is, as the page's Format adds its own. */
+  add(kind: Kind, title: string, items: string[], alone?: boolean): { id: number };
   remove(id: number): { removed: number };
 };
 
@@ -103,12 +104,16 @@ const BrainDumpHost = resource((file: BrainDumpFile) => {
       file.events.emit("changed", { what: "text" }, this.caller);
       return { saved: true as const };
     },
-    add(kind: Kind, title: string, items: string[]) {
+    add(kind: Kind, title: string, items: string[], alone = false) {
       if (!canWrite(this)) throw new StatewireReject("Only the file's owner and editors add to it.", { code: "forbidden" });
       if (!KINDS.includes(kind)) throw new StatewireReject(`A kind is one of ${KINDS.join(", ")}.`, { code: "bad-kind" });
       if (typeof title !== "string" || title.length > 200) throw new StatewireReject("A title is up to 200 characters.", { code: "bad-title" });
       if (!Array.isArray(items) || !items.length || items.length > MAX_ITEMS || items.some((i) => typeof i !== "string" || !i.trim() || i.length > MAX_ITEM_CHARS)) {
         throw new StatewireReject(`Send 1 to ${MAX_ITEMS} items of text, each up to ${MAX_ITEM_CHARS} characters.`, { code: "bad-items" });
+      }
+      if (alone === true) {
+        for (const { id } of state.outputs) file.store.remove(id);
+        state.outputs = [];
       }
       if (state.outputs.length >= MAX_OUTPUTS) throw new StatewireReject(`A file keeps at most ${MAX_OUTPUTS} formatted versions. Remove some first.`, { code: "full" });
       const output = file.store.add(kind, title.trim(), items.map((i) => i.trim()));
