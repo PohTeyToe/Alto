@@ -360,6 +360,8 @@ let hello: Promise<Hello> | undefined;
 interface TargetState {
   broker?: Promise<BrokerInfo | undefined>;
   kept?: { token: string; until: number };
+  /** A token asked for ahead of the first call that needs one (tokenAhead). */
+  ahead?: Promise<void>;
   build?: Promise<string>;
   connect?: Promise<boolean>;
 }
@@ -439,11 +441,34 @@ async function brokerOf(h: Hello, target: CallTarget): Promise<BrokerInfo | unde
   return info;
 }
 
+const keepToken = (st: TargetState, got: { token: string; expires_in: number }) => void (st.kept = { token: got.token, until: Date.now() + Math.max(0, got.expires_in - 60) * 1000 });
+
+/** How long that may take: the call that needs the token waits for it, then asks with the broker's whole time. */
+const AHEAD_MS = 10_000;
+/**
+ * Asks for the app's token for the file at `path` while its shell is asked something else about it, so the app's first
+ * own call finds it here. On the shell's own host alone, where it asks the person nothing; one that fails is asked for
+ * again by the call that needs it, which says why.
+ */
+async function tokenAhead(path: string): Promise<void> {
+  const h = await getHello();
+  const t = callTarget(h, path, parentOrigin());
+  if (h.site || !h.dbat || !t || t.host !== hostOrigin(parentOrigin())) return;
+  const to = directHost(t, h.dbat);
+  const st = stateOf(t);
+  if (!to || "refused" in to || st.ahead || st.kept) return;
+  const { dbat } = h;
+  st.ahead = originProof()
+    .then((proof) => askBroker(dbat, proof, AHEAD_MS))
+    .then((got) => keepToken(st, got), () => {});
+}
+
 /** The app's token from `target`'s host (the frame's own file's when none is named: backend.token()). */
 async function dbatToken(fresh = false, target?: CallTarget): Promise<{ token: string; expires_in: number }> {
   const h = await getHello();
   const t = target ?? (await targetOf(h, h.grain?.actor ? `/actor/${encodeURIComponent(h.grain.actor)}/` : "/server/"));
   const st = stateOf(t);
+  if (!fresh) await st.ahead;
   const now = Date.now();
   if (!fresh && st.kept && st.kept.until > now) return { token: st.kept.token, expires_in: Math.floor((st.kept.until - now) / 1000) + 60 };
   const ok = (b: BrokerInfo | undefined) => {
@@ -463,7 +488,7 @@ async function dbatToken(fresh = false, target?: CallTarget): Promise<{ token: s
         return askBroker(ok(await brokerOf(h, t)), proof);
       },
     );
-    st.kept = { token: got.token, until: Date.now() + Math.max(0, got.expires_in - 60) * 1000 };
+    keepToken(st, got);
     return got;
   } catch (e) {
     if (e instanceof DbatError) throw new CloudError(e.code === "no_broker" ? "no-broker" : e.code === "wrong_host" ? "wrong-host" : e.code, e.message);
@@ -1407,6 +1432,7 @@ const liveWorkers = {
   async open(id: string): Promise<LiveWorker> {
     if (launchLink && launchLink.actor === id) return (await liveWorkers.launched())!;
     const a = new LiveWorker(id);
+    void tokenAhead(a.path).catch(() => {});
     await a.info();
     opened.add(id);
     return a;
