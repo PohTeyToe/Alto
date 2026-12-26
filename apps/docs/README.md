@@ -34,5 +34,6 @@ light stand-in, so marks are on a whole block, and there are no links or nested 
 holds 2000 blocks of 20,000 characters, and 2,000,000 characters in all; the page puts back an edit past a limit and
 says why.
 
-Not in the App Store yet. Release: `pnpm app publish docs` (Mint signs it), then add it to
-`workers/dashboard/public/apps/catalog.json`. See it with no shell: `pnpm app:stub docs`.
+Pages took its place, so Explore doesn't offer Docs to anyone new (`workers/dashboard/unlisted-apps.ts`). Whoever has it keeps
+it, with updates, and links to its files open for everyone. Release: `pnpm app publish docs` (Mint signs it), or by itself
+once a change is on main. See it with no shell: `pnpm app:stub docs`.

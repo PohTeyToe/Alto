@@ -235,16 +235,6 @@
       "bundle": "shiplog/shiplog.wbn"
     },
     {
-      "id": "did:web:alto-os.com:apps:docs",
-      "name": "Docs",
-      "category": "create",
-      "description": "Documents in blocks, one per file: headings, lists, to-dos, tables and code.",
-      "icon": "docs/icon.svg",
-      "publisher": "alto-os.com",
-      "feed": "docs/feed.json",
-      "bundle": "docs/docs.wbn"
-    },
-    {
       "id": "did:web:alto-os.com:apps:frame",
       "name": "Frame",
       "category": "create",

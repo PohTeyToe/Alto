@@ -29,6 +29,7 @@
 import type { Session } from "aui-auth";
 import { sanitizeReturnPath } from "aui-auth";
 import catalog from "./public/apps/catalog.json";
+import { UNLISTED } from "./unlisted-apps";
 import { copyOf } from "./app-moves";
 import { page, SIGN_IN_SCRIPT } from "./members-only";
 import { isConfirmed } from "./store";
@@ -169,7 +170,7 @@ function fileAt(pathname: string): { title: string; text: string } | undefined {
   if (a !== "a" || !did || !id || more.length) return undefined;
   try {
     if (parseLiveWorkerId(decodeURIComponent(id))?.host !== CLOUD) return undefined;
-    const app = copyOf(catalog.apps.map(({ id: bundleId, name }) => ({ bundleId, name })), decodeURIComponent(did))?.name;
+    const app = copyOf([...catalog.apps, ...UNLISTED].map(({ id: bundleId, name }) => ({ bundleId, name })), decodeURIComponent(did))?.name;
     return { title: "Open a shared file", text: app ? `Someone shared a ${app} file with you.` : "Someone shared a file with you." };
   } catch {
     return undefined;

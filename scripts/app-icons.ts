@@ -7,6 +7,7 @@ import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, writeFi
 import { dirname, join, resolve } from "node:path";
 import type { Plugin } from "vite";
 import { STORE_ONLY_DIRS } from "../workers/dashboard/store.ts";
+import { UNLISTED } from "../workers/dashboard/unlisted-apps.ts";
 import { FOR_EVERYONE } from "../workers/dashboard/src/lib/public-apps.ts";
 import { NEW_HOST, newApp, newDid, newFeedPath, oldDid } from "../workers/dashboard/app-moves.ts";
 
@@ -69,11 +70,11 @@ export function checkCatalog(publicDir: string) {
  * The apps in apps/ that the catalog doesn't list yet, as catalog entries: each one this dashboard is the DID host of,
  * from its manifest, at the feed and bundle it has once a build is uploaded (workers/dashboard/store-uploads.ts OWN_APP).
  * Explore lists them for members (/apps/unpublished.json, a store path: workers/dashboard/store.ts). An app leaves
- * when the catalog lists it.
+ * when the catalog lists it. One it listed once and no longer offers (unlisted-apps.ts) isn't among them.
  */
 function unpublished(publicDir: string) {
   const catalog = JSON.parse(readFileSync(join(publicDir, "apps/catalog.json"), "utf8")) as { apps: { id: string }[] };
-  const listed = new Set(catalog.apps.map((a) => a.id));
+  const listed = new Set([...catalog.apps, ...UNLISTED].map((a) => a.id));
   return readdirSync(APPS).flatMap((dir) => {
     const manifest = join(APPS, dir, "manifest.json");
     if (!existsSync(manifest)) return [];

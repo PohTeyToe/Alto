@@ -7,6 +7,7 @@ import catalog from "./public/apps/catalog.json";
 import didkeyMoves from "./didkey-moves.json";
 import { normalize } from "./store";
 import { isTeamOnly } from "./team-apps";
+import { UNLISTED } from "./unlisted-apps";
 import { bundleUrl } from "./src/lib/bundle-url";
 import { keyedDid, MOVE_PROOFS, movedAway, NEW_HOST, newApp, newDid, newFeedPath, oldDid } from "./app-moves";
 
@@ -17,11 +18,6 @@ export interface Upload {
   hash: string;
 }
 
-/**
- * The Board before its did:web DID, which the catalog no longer lists: its last build, 0.0.14, still runs installed.
- * Remove on Jan 12, 2027, with boot-manifest.ts's fallback paths.
- */
-const UNLISTED = [{ id: "did:key:z6MktEmoxXEPsrSB5N5F9UiskX3i1iA623mS3u6818AcyUag", feed: "board/updates.json", bundle: "board/board.wbn" }];
 const LISTED = [...catalog.apps, ...UNLISTED].filter((a) => !/^[a-z]+:/i.test(a.feed));
 
 /**
