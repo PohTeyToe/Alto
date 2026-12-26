@@ -5,33 +5,54 @@
 .panels-title:has(> .pill) {
   gap: 6px;
 }
-.bar-title {
-  flex: 1 1 auto;
+/* The app's name, a menu, and Alto's, over the sidebar or before the app's. What is after it goes to the other end. */
+.app-name {
+  flex: 0 1 auto;
+  min-width: 0;
+  margin-right: auto;
 }
-/* It gives way before the name does. */
-.search {
-  flex: 0 9999 184px;
-  min-width: 72px;
-  gap: 6px;
-  padding: 0 2px 0 10px;
-  cursor: text;
+button.app-name {
+  padding: 0 10px 0 8px;
 }
-.search > svg {
+.app-name img {
   flex: none;
-  color: var(--ink-3);
+}
+.app-name > .tb:last-child {
+  flex: 0 1 auto;
+  min-width: 0;
+}
+.app-slash {
+  flex: none;
+  color: var(--ink-4);
+}
+/* Search, an icon that opens into the field. Open, it gives way before the name does. */
+.search {
+  display: flex;
+  align-items: center;
+  flex: 0 1 auto;
+  width: 28px;
+  overflow: hidden;
+  border-radius: 999px;
+  transition: width 200ms var(--ease);
+}
+.search.is-open {
+  width: 208px;
+}
+.tools:has(> .is-open) {
+  flex: 0 9999 auto;
+  min-width: 180px;
 }
 .search > input {
   flex: 1;
   min-width: 0;
+  padding-left: 4px;
 }
-.search > input::placeholder {
-  color: var(--ink-3);
-}
-.search > .ib {
+.search > input::placeholder,
+.search.is-open > .ib {
   color: var(--ink-3);
 }
 /* On a short bar it is all of it while it is open. */
-.search.is-all {
+.search.pill {
   flex: 1;
 }
 /* An iPhone enlarges the page around a field with smaller words. */
@@ -39,11 +60,6 @@
   .search {
     font-size: 16px;
   }
-}
-
-.views {
-  display: flex;
-  gap: 2px;
 }
 
 /* The sidebar's tree. Its rows are the sidebar's own, each level 14px further in, and it opens as a Fold does. */
@@ -797,7 +813,6 @@ button.about-goes:is(:hover, :focus-visible) > span:last-child {
   gap: 12px;
   height: 32px;
   padding: 0 12px 0 6px;
-  box-shadow: inset 0 1px var(--line);
   color: var(--ink-2);
   font-size: 12px;
   line-height: 16px;

@@ -530,7 +530,7 @@ function Chats({ state, commands, connection, canEdit, worker }: { state: State;
         </section>
       </Panels>
       <Confirm open={!!deleting} onOpenChange={(on) => !on && setDeleting(undefined)} title="Delete this conversation?" action="Delete" onAction={() => remove(deleting!)}>
-        It is gone on all your devices{deleting?.original !== undefined ? ", its original too" : ""}.{deleting?.made ? ` The draft of ${deleting.made.name} stays in Browse.` : ""}{old?.here.some(({ id }) => idOf(id) === deleting?.id) ? " This browser keeps its copy from Alto's earlier chat, in the list." : ""}
+        It is gone on all your devices{deleting?.original !== undefined ? ", its original too" : ""}.{deleting?.made ? ` The draft of ${deleting.made.name} stays in Library.` : ""}{old?.here.some(({ id }) => idOf(id) === deleting?.id) ? " This browser keeps its copy from Alto's earlier chat, in the list." : ""}
       </Confirm>
       <Toasts connection={connection} canEdit={canEdit} toasts={toasts} onClose={(id) => setToasts((all) => all.filter((t) => t.id !== id))} />
     </>
@@ -659,7 +659,7 @@ function List({ old, chats, open, running, onOpen }: { old?: OldList; chats: Hea
               <SidebarItem icon={Delete02Icon} onClick={old.onDrop}>
                 {old.toDrop.length < old.here.length ? `Delete the ${old.toDrop.length} that moved` : `Delete ${old.here.length === 1 ? "it" : `all ${old.here.length}`} here`}
               </SidebarItem>
-              <p className="chat-none">{lostIf(old.toDrop.map(old.kind))} Apps you made stay in Browse.</p>
+              <p className="chat-none">{lostIf(old.toDrop.map(old.kind))} Apps you made stay in Library.</p>
             </>
           )}
         </SidebarGroup>

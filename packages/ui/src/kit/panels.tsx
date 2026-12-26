@@ -3,7 +3,7 @@
 // right ones are sheets. Drawn with panels.css. An entry of its own, so an app without it doesn't load the resizing.
 import { LayoutAlignBottomIcon, LayoutAlignLeftIcon, LayoutAlignRightIcon, SidebarBottomIcon, SidebarLeftIcon, SidebarRightIcon } from "@hugeicons/core-free-icons";
 import { Dialog, DialogBackdrop, DialogContent, DialogTitle } from "@ui-sdk/react/dialog";
-import { createContext, useContext, useEffect, useRef, useState, type ReactNode, type RefObject } from "react";
+import { createContext, useContext, useEffect, useRef, useState, type CSSProperties, type PointerEvent, type ReactNode, type RefObject } from "react";
 import { Group, Panel, Separator, usePanelRef, type Layout, type LayoutChangedMeta } from "react-resizable-panels";
 import { cx, IconButton, useBack, useNarrow } from "./index";
 
@@ -22,6 +22,8 @@ interface PanelsControl {
   toggle: (side: Side) => void;
   /** Closes the sheet that a side panel is on a narrow page. Does nothing on a wide one. */
   closeSheet: () => void;
+  /** The pointer came to the closed left panel's toggle, or left it. Undefined where the panel doesn't float (Panels `peek`). */
+  onRest?: (on: boolean) => void;
 }
 const Control = createContext<PanelsControl | null>(null);
 export function usePanels() {
@@ -32,10 +34,12 @@ export function usePanels() {
 
 /** Gray while the right or bottom panel is open. The left one is a sidebar: it being there says it. For an app's own bar, with `toggles` false for that panel. */
 export function PanelToggle({ side, close = false }: { side: Side; close?: boolean }) {
-  const { isOpen, toggle } = usePanels();
+  const { isOpen, toggle, onRest } = usePanels();
   const open = isOpen(side);
   const { key, open: shown, closed } = SIDES[side];
-  return <IconButton swap={!close} icon={close ? "close" : open ? shown : closed} label={`${open ? "Hide" : "Show"} ${side} panel`} shortcut={`mod+${key}`} data-open={(open && !close && side !== "left") || undefined} onClick={() => toggle(side)} />;
+  // Its tip is beside it: under it is the panel.
+  const rest = side === "left" && !open && onRest ? { side: "right" as const, "data-peeks": "", onPointerEnter: (e: PointerEvent) => e.pointerType === "mouse" && onRest(true), onPointerLeave: () => onRest(false) } : undefined;
+  return <IconButton {...rest} swap={!close} icon={close ? "close" : open ? shown : closed} label={`${open ? "Hide" : "Show"} ${side} panel`} shortcut={`mod+${key}`} data-open={(open && !close && side !== "left") || undefined} onClick={() => toggle(side)} />;
 }
 
 function Header({ title, start, end, border = false, glass }: { title?: ReactNode; start?: ReactNode; end?: ReactNode; border?: boolean; glass?: boolean }) {
@@ -48,11 +52,68 @@ function Header({ title, start, end, border = false, glass }: { title?: ReactNod
   );
 }
 
+/** How long the pointer rests on the left panel's toggle before it floats in, how long after it left both the panel goes, and how long that takes: as Alto's own sidebar. */
+const PEEK_MS = 200;
+const PEEK_OUT_MS = 300;
+const SLIDE = 300;
+type Peek = "in" | "out" | undefined;
+
+/** The closed left panel, floating over the page while the pointer is on its toggle or on it. */
+function usePeek(on: boolean) {
+  const [peek, setPeek] = useState<Peek>();
+  const rest = useRef<ReturnType<typeof setTimeout>>(undefined);
+  const node = useRef<HTMLDivElement>(null);
+  useEffect(() => () => clearTimeout(rest.current), []);
+  if (!on && peek) setPeek(undefined);
+  function onRest(to: boolean) {
+    clearTimeout(rest.current);
+    if (to) rest.current = setTimeout(() => setPeek("in"), PEEK_MS);
+  }
+  useEffect(() => {
+    if (peek === "out") {
+      const gone = setTimeout(() => setPeek(undefined), SLIDE);
+      return () => clearTimeout(gone);
+    }
+    if (!peek) return;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    // A menu or a dialog opened from it keeps it there.
+    const leave = () => {
+      if (document.querySelector("[role=menu], dialog[open]")) timer = setTimeout(leave, PEEK_OUT_MS);
+      else setPeek("out");
+    };
+    const wait = () => {
+      clearTimeout(timer);
+      timer = setTimeout(leave, PEEK_OUT_MS);
+    };
+    const onOver = (e: Event) => {
+      const to = e.target as Element;
+      if (node.current?.contains(to) || to.closest("[data-peeks], [role=menu]")) clearTimeout(timer);
+      else wait();
+    };
+    // Out of the window.
+    const onOut = (e: globalThis.PointerEvent) => void (e.relatedTarget || wait());
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape" && !e.defaultPrevented && !document.querySelector("[role=menu], dialog[open]")) setPeek("out");
+    };
+    document.addEventListener("pointerover", onOver);
+    document.addEventListener("pointerout", onOut);
+    document.addEventListener("keydown", onKey);
+    return () => {
+      clearTimeout(timer);
+      document.removeEventListener("pointerover", onOver);
+      document.removeEventListener("pointerout", onOut);
+      document.removeEventListener("keydown", onKey);
+    };
+  }, [peek]);
+  return { peek, node, onRest };
+}
+
 /**
  * Closes to nothing rather than going: one that goes hands its room to a neighbour, which can throw the other side out to
- * its largest. Its handle is disabled rather than gone, or the gap could be dragged.
+ * its largest. Its handle is disabled rather than gone, or the gap could be dragged. Closed, what is in it can still float
+ * over the page (`peek`), out of the panel it is in, so it keeps its state.
  */
-function Collapsible({ side, size, open, children }: { side: Side; size: Size; open: boolean; children: ReactNode }) {
+function Collapsible({ side, size, open, peek, fill, children }: { side: Side; size: Size; open: boolean; peek?: Peek; fill?: RefObject<HTMLDivElement | null>; children: ReactNode }) {
   const panel = usePanelRef();
   const node = useRef<HTMLDivElement>(null);
   const [start, min, max] = size;
@@ -65,12 +126,12 @@ function Collapsible({ side, size, open, children }: { side: Side; size: Size; o
     else panel.current.collapse();
   }, [open, panel, start]);
   // Tab passes a closed one by.
-  useEffect(() => void node.current?.toggleAttribute("inert", !open), [open]);
+  useEffect(() => void node.current?.toggleAttribute("inert", !open && peek !== "in"), [open, peek]);
   const handle = <Separator key="handle" className="panels-handle" disabled={!open} />;
   // `defaultSize` and `minSize` are read once, so they go by how it is drawn first.
   const body = (
     <Panel key="panel" id={`panel-${side}`} panelRef={panel} elementRef={node} className="panels-side" style={{ overflow: "hidden" }} collapsible collapsedSize={0} defaultSize={open ? start : 0} minSize={open ? min : 0} maxSize={max} groupResizeBehavior="preserve-pixel-size">
-      <div style={side === "bottom" ? { minHeight: min } : { minWidth: min }}>{children}</div>
+      <div ref={fill} data-peek={peek} style={side === "bottom" ? { minHeight: min } : ({ minWidth: min, "--panel": start } as CSSProperties)}>{children}</div>
     </Panel>
   );
   return side === "left" ? [body, handle] : [handle, body];
@@ -113,7 +174,7 @@ function useSnap(skip: RefObject<boolean>) {
   return { elementRef, onLayoutChange };
 }
 
-export function Panels({ left, right, bottom, headers = {}, headerBorder = {}, glassHeader = false, toggleAt = {}, toggles = {}, sizes = {}, defaultOpen, className, children }: {
+export function Panels({ left, right, bottom, headers = {}, headerBorder = {}, glassHeader = false, toggleAt = {}, toggles = {}, sizes = {}, defaultOpen, peek = false, className, children }: {
   left?: ReactNode;
   right?: ReactNode;
   bottom?: ReactNode;
@@ -131,6 +192,8 @@ export function Panels({ left, right, bottom, headers = {}, headerBorder = {}, g
   sizes?: Partial<Record<Side, Size>>;
   /** The left one, unless it says otherwise. */
   defaultOpen?: Partial<Record<Side, boolean>>;
+  /** The closed left panel floats over the page while the pointer rests on its toggle, as Alto's own sidebar does, without its header. For an app's outer Panels, whose main header has what is in the left one's. */
+  peek?: boolean;
   className?: string;
   children: ReactNode;
 }) {
@@ -163,7 +226,8 @@ export function Panels({ left, right, bottom, headers = {}, headerBorder = {}, g
     }, DURATION);
     setOpen((now) => ({ ...now, [side]: !now[side] }));
   }
-  const control: PanelsControl = { isOpen: (side) => (narrow && side !== "bottom" ? sheet === side : open[side]), toggle, closeSheet: () => setSheet(undefined) };
+  const floating = usePeek(peek && !narrow && !open.left);
+  const control: PanelsControl = { isOpen: (side) => (narrow && side !== "bottom" ? sheet === side : open[side]), toggle, closeSheet: () => setSheet(undefined), onRest: peek && !narrow ? floating.onRest : undefined };
 
   const onKey = useRef<(e: KeyboardEvent) => void>(undefined);
   useEffect(() => {
@@ -205,7 +269,7 @@ export function Panels({ left, right, bottom, headers = {}, headerBorder = {}, g
     <Control value={control}>
       <Group className={cx("panels", className)} data-panels data-animating={animating || undefined} {...row} onLayoutChanged={follow(narrow ? [] : ["left", "right"])}>
         {has("left") && (
-          <Collapsible side="left" size={size("left")} open={leftOpen}>
+          <Collapsible side="left" size={size("left")} open={leftOpen} peek={floating.peek} fill={floating.node}>
             <Header title={headers.left} border={headerBorder.left} {...{ [toggleAt.left ?? "end"]: <PanelToggle side="left" /> }} />
             {/* On a narrow page it is in its sheet, and not here too. */}
             <div className="panels-body">{!narrow && left}</div>

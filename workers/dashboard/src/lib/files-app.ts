@@ -31,7 +31,7 @@ import { publisherLabel } from "./publisher";
 import { storeOpen } from "./catalog";
 import { say, sayWhile } from "./say";
 import { fileName } from "./shown-name";
-import { STORE_ID } from "./tab-ids";
+import { HOME_TAB_ID, NEW_TAB_ID, STORE_ID } from "./tab-ids";
 import { mine } from "./brought";
 
 /**
@@ -48,6 +48,8 @@ const APP = "app:";
 export const NEW_APP = "app:new";
 /** What Browse's New › Location opens, before the address typed there. `newLocation` in alto.files.all() says this shell has it. */
 export const NEW_LOCATION = "location:";
+/** Alto's own pages, by what Browse's menu under Alto's name opens them by: each one's tab. `pages` in alto.files.all() says this shell has them. */
+const PAGES: Readonly<Record<string, string>> = { "page:home": HOME_TAB_ID, "page:new-tab": NEW_TAB_ID, "page:agents": "page-agents" };
 /** An app on this device, as alto.files.all() lists it. Read by Browse alone (apps/browse/src/files.ts), in no SDK type yet. */
 interface ListedApp {
   /** What alto.files.openInApp() opens it by. */
@@ -94,7 +96,7 @@ const BROWSE_WAIT_MS = 400;
  * once some of its apps' files are in: `filesComing` has the apps, by DID, whose store is still being asked, and
  * `silentDids` the ones whose store didn't answer.
  */
-export async function allFiles(self: string, soFar = false, parts = false): Promise<FileIndex & { apps: ListedApp[]; newApp: true; newLocation: true; offHome: true; downloads: true; tools: true; opensHere: true; several: true; favorites: string[]; peopleComing?: true; filesComing?: string[]; silentDids?: string[]; store?: true; appsHome: true; drafts?: ListedDraft[]; account?: { name: string; image?: string; host: string } | null }> {
+export async function allFiles(self: string, soFar = false, parts = false): Promise<FileIndex & { apps: ListedApp[]; newApp: true; newLocation: true; pages: true; offHome: true; downloads: true; tools: true; opensHere: true; several: true; favorites: string[]; peopleComing?: true; filesComing?: string[]; silentDids?: string[]; store?: true; appsHome: true; drafts?: ListedDraft[]; account?: { name: string; image?: string; host: string } | null }> {
   // Who is signed in isn't waited for: until that is read the cloud is still being asked too.
   const people = () => {
     const account = accountNow();
@@ -129,6 +131,7 @@ export async function allFiles(self: string, soFar = false, parts = false): Prom
     ...index,
     newApp: true,
     newLocation: true,
+    pages: true,
     offHome: true,
     downloads: true,
     tools: true,
@@ -377,8 +380,9 @@ export async function addLocation(address: string): Promise<void> {
   }
 }
 
-/** alto.files.openInApp(key): the live file to open, for a file alto.files.all() listed; for an app, what opening it from Home opens. */
+/** alto.files.openInApp(key): the live file to open, for a file alto.files.all() listed; for an app, what opening it from Home opens; for one of Alto's pages (PAGES), its tab. */
 export async function liveFileToOpen(key: string): Promise<string | undefined> {
+  if (Object.hasOwn(PAGES, key)) return PAGES[key];
   if (key.startsWith(APP)) {
     const id = key.slice(APP.length);
     if (id === STORE_ID) return id;

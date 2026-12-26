@@ -446,7 +446,7 @@ function OtherFileDialog({ prompt }: { prompt: Extract<HomePrompt, { opens: stri
   return (
     <Dialog onClose={() => answerHomePrompt(prompt.id, undefined)} heading={`${name} has two files`} icon={<AppIcon name={name} icon={prompt.app.icon} appKey={prompt.app.key} />}>
       <p className={noticeLine}>
-        {name} opens the one on {prompt.opens}. There is another on {prompt.other}. Both stay, and Browse lists them.
+        {name} opens the one on {prompt.opens}. There is another on {prompt.other}. Both stay, and Library lists them.
       </p>
       <div className={dialogActions}>
         <button type="button" className="ghost" onClick={() => answerHomePrompt(prompt.id, "other")}>

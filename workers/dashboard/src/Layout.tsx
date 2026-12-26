@@ -172,8 +172,11 @@ export function Layout() {
   useEffect(() => {
     const open = (e: Event) => {
       const id = (e as CustomEvent<string>).detail;
-      // Browse opens the store by its id, as when it was a tab.
+      // Browse opens the store by its id, as when it was a tab, and Alto's pages by their tabs'.
       if (id === STORE_ID) return void navigate(STORE_PATH);
+      if (id === HOME_TAB_ID) return void navigate("/");
+      if (Object.hasOwn(PAGE_TABS, id)) return void navigate(PAGE_TABS[id]!);
+      if (id === NEW_TAB_ID) return openTab(id), void navigate(`/apps/${id}`);
       const from = activeAppId(window.location.pathname);
       if (openFromApp(id, { wide: isWide(), from })) return void openTab(id);
       openAt({ id }, navigate);

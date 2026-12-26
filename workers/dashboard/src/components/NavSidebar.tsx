@@ -660,7 +660,7 @@ function Recents({ Section = SidebarSection }: { Section?: (props: { label: stri
               Open
             </MenuItem>
             <MenuItem icon="folder-01" onClick={() => void openBrowse(browseAt(r.file.host, r.file.folder)).then(goFromHere(), failed)}>
-              Show in Browse
+              Show in Library
             </MenuItem>
             <MenuItem icon="pin" onClick={() => setPinned(r.file.key, true)}>
               Pin

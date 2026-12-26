@@ -35,7 +35,7 @@ export function BrowseOpen() {
       </button>
     </div>
   ) : (
-    <div className={`${appMessage} ${appLoading}`} role="status" aria-label="Opening Browse">
+    <div className={`${appMessage} ${appLoading}`} role="status" aria-label="Opening Library">
       <PageSkeleton />
     </div>
   );

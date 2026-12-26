@@ -40,10 +40,10 @@ export const CANVAS_ENTRY = {
   bundle: "canvas/canvas.wbn",
 };
 
-/** Browse: its folder is public, as Stickies' is. Home has it, for everyone (SLOTS). */
+/** Browse, which people know as Library: its folder is public, as Stickies' is. Home has it, for everyone (SLOTS). */
 export const BROWSE_ENTRY = {
   id: "did:web:alto-os.com:apps:browse",
-  name: "Browse",
+  name: "Library",
   category: "system",
   description: "Your files on every host, as a file manager shows them: places in a sidebar, folders, search, Trash.",
   icon: "browse/icon.svg",

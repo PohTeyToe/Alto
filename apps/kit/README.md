@@ -2,7 +2,7 @@
 
 `apps/kit` shows the design system every new Alto app is drawn in. Opened by itself it is the whole kit. Open on a piece
 (Buttons, Menu, Orb) makes that piece a file of the person's own the first time, and opens the same one after that: to
-find in Browse, put on Home and share. A file keeps only which piece it is (`backend/index.ts`), so it always shows the
+find in Library, put on Home and share. A file keeps only which piece it is (`backend/index.ts`), so it always shows the
 piece as the kit has it now. One given another name is left alone, and the piece gets a new file.
 
 It keeps no copy of anything:

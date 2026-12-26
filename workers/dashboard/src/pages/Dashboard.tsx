@@ -857,7 +857,7 @@ export function Dashboard() {
             </Button>
             {/* Every app of the person's, on Home or not. */}
             <Button outlined className={emptyButton} onClick={() => void openBrowse("/").then(goFromHere(), fail)}>
-              Browse
+              Library
             </Button>
           </div>
         </div>
@@ -942,7 +942,7 @@ export function Dashboard() {
               <MenuSeparator />
             </>
           )}
-          <MenuItem icon="arrow-up-right-01" onClick={menuIcon.open}>{menuPin?.kind === "folder" ? "Open in Browse" : "Open"}</MenuItem>
+          <MenuItem icon="arrow-up-right-01" onClick={menuIcon.open}>{menuPin?.kind === "folder" ? "Open in Library" : "Open"}</MenuItem>
           {menuApp && <MenuItem icon="add-01" onClick={() => void makeNew(menuApp.id).catch(fail)}>New file</MenuItem>}
           <MenuSeparator />
           {menuIsApp && <MenuItem icon="information-circle" onClick={() => void appHere(menuKey).then((a) => setSheet({ kind: "info", appId: a.id }), fail)}>App info</MenuItem>}

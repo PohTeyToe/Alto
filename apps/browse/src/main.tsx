@@ -1,4 +1,4 @@
-// Browse: the person's files on every host, as a file manager shows them. Places in a sidebar (Library, Recents, Home,
+// Browse, which people know as Library: the person's files on every host, as a file manager shows them. Places in a sidebar (Library, Recents, Home,
 // Files, Drafts, Shared, each host, Applications and Trash), the place's folders and files as icons, a list, columns or a gallery, in groups of days or kinds when in that
 // order, what there is to say about the selected one beside them, with files open there to use, and the path to it under
 // them. A double press opens a file in its own app. Its owner renames, moves, shares and deletes it; Delete goes to its
@@ -8,23 +8,24 @@
 // Nothing is kept here but how the person likes to look at it. Drawn with the kit (alto-ui/kit,
 // .claude/skills/alto-app/design.md).
 import "./styles.css";
-import { Add01Icon, ArrowLeft01Icon, ArrowRight01Icon, Delete02Icon, FilterIcon, MoreHorizontalIcon, Search01Icon, Settings01Icon, SortByDown02Icon, Store01Icon } from "@hugeicons/core-free-icons";
+import { Add01Icon, ArrowLeft02Icon, ArrowRight02Icon, Delete02Icon, DiscoverCircleIcon, FilterIcon, Home01Icon, MoreHorizontalIcon, Robot01Icon, Search01Icon, Settings01Icon, SortByDown02Icon } from "@hugeicons/core-free-icons";
 import { alto, CloudError, type FileIndex, type TrashedFile } from "@alto-os/sdk";
 import { copyText } from "alto-ui/clipboard";
-import { composing, escapes, radioKeys } from "alto-ui/keys";
-import { ChoiceField, Confirm, cx, Dialog, ErrorShake, Icon, IconButton, Line, Menu, ScrollFade, Sidebar, SidebarAccount, SidebarItem, SidebarSection, Skeleton, SkeletonReveal, Toasts, useNarrow, type Toast } from "alto-ui/kit";
+import { composing, escapes } from "alto-ui/keys";
+import { ChoiceField, Confirm, cx, Dialog, ErrorShake, Icon, type AnyIcon, IconButton, Item, Line, Menu, ScrollFade, Sidebar, SidebarAccount, SidebarItem, SidebarSection, Skeleton, SkeletonReveal, Toasts, useNarrow, type Toast } from "alto-ui/kit";
 import { Panels, PanelToggle, usePanels } from "alto-ui/kit/panels";
 import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type DragEvent, type FormEvent, type ReactNode, type RefObject } from "react";
 import { createRoot } from "react-dom/client";
 import { canMove, dropMoves, isDraft, ownsFile, pathTo } from "alto-ui/files";
 import { choosesAll } from "alto-ui/marquee";
 import { folderPicture, type FolderLook } from "alto-ui/folder";
-import { accountIn, addsLocations, appsOf, awaited, choicesIn, countOf, draftsOf, dropWord, dropWordOf, entriesIn, entryOf, facetsOf, going, holderOf, favoritesIn, filters, findEntries, folderId, gathers, hasStore, hostLabel, inOrder, isTimed, items, isComing, joining, keepingWhile, keepsLooks, moveTargets, nearest, NO_FILTER, opensInTrash, passes, peopleComing, placeName, samePlace, settled, sharedTargets, silentApps, sortsOf, trashUnread, unlisted, unlistedOf, wayTo, withFavorite, type Entry, type FileEntry, type Made, type Order, type Place, type SortBy } from "./files";
-import { STORE_NAME } from "../../../workers/dashboard/src/name";
+import { accountIn, addsLocations, appsOf, awaited, choicesIn, countOf, draftsOf, dropWord, dropWordOf, entriesIn, entryOf, facetsOf, going, holderOf, favoritesIn, filters, findEntries, folderId, gathers, hasStore, hostLabel, inOrder, isTimed, items, isComing, joining, keepingWhile, keepsLooks, moveTargets, nearest, NO_FILTER, opensInTrash, opensPages, passes, peopleComing, placeName, samePlace, settled, sharedTargets, silentApps, sortsOf, trashUnread, unlisted, unlistedOf, wayTo, withFavorite, type Entry, type FileEntry, type Made, type Order, type Place, type SortBy } from "./files";
+import altoMark from "../../../workers/dashboard/public/icons/icon.svg";
+import { PRODUCT_NAME, STORE_NAME } from "../../../workers/dashboard/src/name";
 import { LookFields, LookPicture } from "./look";
 import { Side, SideTabs } from "./side";
 import { PlaceTree } from "./tree";
-import { BrowseContext, canFilter, DRAG, dragged, FilterItems, Glyph, MenuItems, NewItems, Pane, Picture, placeIcon, SortItems, touch, useBrowse, useViews, ViewItems, VIEWS, type Browse, type Dragged, type View } from "./pane";
+import { BrowseContext, canFilter, DRAG, dragged, FilterItems, Glyph, MenuItems, NewItems, Pane, Picture, placeIcon, SortItems, touch, useBrowse, ViewItems, VIEWS, type Browse, type Dragged, type View } from "./pane";
 
 /** The orders as they are kept: a "-" before one that runs the other way. */
 const SORTS = (["name", "kind", "size", "date"] as const).flatMap((by) => [by, `-${by}`] as const);
@@ -167,6 +168,12 @@ function Applications({ index }: { index: FileIndex }) {
   );
 }
 
+/** The places that are lists of their own, in the sidebar and in the menu under the app's name: those there is something for. */
+function listsOf(index: FileIndex | undefined): Exclude<Place["at"], "folder">[] {
+  return ["library", "recents", ...(!index || appsOf(index) ? (["home"] as const) : []), "files", ...(index && draftsOf(index) ? (["drafts"] as const) : []), "shared"];
+}
+const hasTrash = (index: FileIndex | undefined) => !index || index.hosts.some((h) => h.trash);
+
 function Places() {
   const b = useBrowse();
   const { closeSheet } = usePanels();
@@ -181,25 +188,19 @@ function Places() {
       label="Places"
       nav={
         <>
-          <SidebarItem {...row({ at: "library" })}>Library</SidebarItem>
-          <SidebarItem {...row({ at: "recents" })}>Recents</SidebarItem>
-          {(!index || appsOf(index)) && <SidebarItem {...row({ at: "home" })}>Home</SidebarItem>}
-          <SidebarItem {...row({ at: "files" })}>Files</SidebarItem>
-          {index && draftsOf(index) && <SidebarItem {...row({ at: "drafts" })}>Drafts</SidebarItem>}
-          <SidebarItem {...row({ at: "shared" })}>Shared</SidebarItem>
+          {listsOf(index).map((at) => (
+            <SidebarItem key={at} {...row({ at })}>
+              {placeName(index, { at })}
+            </SidebarItem>
+          ))}
         </>
       }
       last={
-        <>
-          {(!index || index.hosts.some((h) => h.trash)) && (
-            <SidebarItem note={b.trashRead ? b.trash.length || undefined : <Skeleton width={14} />} {...row({ at: "trash" })}>
-              Trash
-            </SidebarItem>
-          )}
-          <SidebarItem icon={Settings01Icon} onClick={() => (closeSheet(), b.openSettings())}>
-            Settings
+        hasTrash(index) && (
+          <SidebarItem note={b.trashRead ? b.trash.length || undefined : <Skeleton width={14} />} {...row({ at: "trash" })}>
+            Trash
           </SidebarItem>
-        </>
+        )
       }
       foot={(b.index ? accountIn(b.index) !== undefined : !b.failed) && <You />}
     >
@@ -224,42 +225,138 @@ function Places() {
 }
 
 // --- The bar: the kit's pills, in the main panel's header, the same on every page. Left: going back and forward, then
-// where this is. Right: New, how the page is shown, what of it is shown (its order and the filter), Search, then what is
+// the app's name, a menu. Right: New, how the page is shown, what of it is shown (its order and the filter), Search, then what is
 // selected (More, and the Info panel's toggle). What a page can't do stays in its place, off, so nothing moves.
 
-function Search({ box, autoFocus, onClose }: { box: RefObject<HTMLInputElement | null>; autoFocus?: boolean; onClose?: () => void }) {
+/** An icon that opens into the field, in its pill; `whole`, the field alone, over a short bar. Left empty, it is the icon again. */
+function Search({ box, open, whole, setOpen }: { box: RefObject<HTMLInputElement | null>; open: boolean; whole?: boolean; setOpen: (on: boolean) => void }) {
   const { query, find, focusSoon } = useBrowse();
-  const leave = () => (find(""), onClose?.());
+  const shown = open || !!query;
+  const leave = () => (find(""), setOpen(false));
   return (
-    <label className={cx("pill", "search", onClose && "is-all")}>
-      <Icon name={Search01Icon} />
-      <input
-        ref={box}
-        role="searchbox"
-        aria-label="Search files and apps by name"
-        placeholder="Search"
-        autoComplete="off"
-        spellCheck={false}
-        enterKeyHint="search"
-        autoFocus={autoFocus}
-        value={query}
-        onChange={(e) => find(e.target.value)}
-        onKeyDown={(e) => {
-          // While an input method is choosing a word, its keys are its own.
-          if (composing(e)) return;
-          if (escapes(e)) {
-            e.preventDefault();
-            if (query && !onClose) find("");
-            else (e.currentTarget.blur(), leave());
-          } else if (e.key === "ArrowDown" || e.key === "Enter") {
-            // Down to what it found.
-            e.preventDefault();
-            focusSoon();
-          }
-        }}
-      />
-      {(query || onClose) && <IconButton icon="close" label={onClose ? "Close search" : "Clear"} size={14} onClick={leave} />}
-    </label>
+    <div className={cx("search", whole && "pill", shown && "is-open")}>
+      <IconButton icon={Search01Icon} label="Search" shortcut="/" aria-expanded={shown} onClick={() => (shown ? box.current?.focus() : setOpen(true))} />
+      {shown && (
+        <>
+          <input
+            ref={box}
+            role="searchbox"
+            aria-label="Search files and apps by name"
+            placeholder="Search"
+            autoComplete="off"
+            spellCheck={false}
+            enterKeyHint="search"
+            autoFocus={open}
+            value={query}
+            onChange={(e) => find(e.target.value)}
+            onFocus={() => setOpen(true)}
+            // Not as the window loses the focus: the field still has it then.
+            onBlur={(e) => !whole && document.activeElement !== e.currentTarget && setOpen(false)}
+            onKeyDown={(e) => {
+              // While an input method is choosing a word, its keys are its own.
+              if (composing(e)) return;
+              if (escapes(e)) {
+                e.preventDefault();
+                leave();
+              } else if (e.key === "ArrowDown" || e.key === "Enter") {
+                // Down to what it found.
+                e.preventDefault();
+                focusSoon();
+              }
+            }}
+          />
+          <IconButton icon="close" label="Close search" size={14} onClick={leave} />
+        </>
+      )}
+    </div>
+  );
+}
+
+/** What Alto's menu has: its own pages, where the shell has a way to them, and its settings. */
+function AltoItems() {
+  const { index, openPage, openSettings } = useBrowse();
+  const { closeSheet } = usePanels();
+  const pages = [
+    ...(index && opensPages(index) ? [["page:home", "Home", Home01Icon], ["page:new-tab", "New tab", Add01Icon]] as const : []),
+    ...(index && hasStore(index) ? [["app:store", STORE_NAME, DiscoverCircleIcon]] as const : []),
+    ...(index && opensPages(index) ? [["page:agents", "Agents", Robot01Icon]] as const : []),
+  ];
+  return (
+    <>
+      {pages.map(([key, name, icon]) => (
+        <Item key={key} icon={icon} onSelect={() => (closeSheet(), openPage(key, name))}>
+          {name}
+        </Item>
+      ))}
+      {pages.length > 0 && <Line />}
+      <Item icon={Settings01Icon} onSelect={() => (closeSheet(), openSettings())}>
+        Settings
+      </Item>
+    </>
+  );
+}
+
+/** A menu under a name with its picture: a pill of its own, or, `inside` one, a button there. `bare`: the name alone. */
+function NameMenu({ name, picture, inside, bare, children }: { name: string; picture: string; inside?: boolean; bare?: boolean; children: ReactNode }) {
+  return (
+    <Menu
+      label={name}
+      width={200}
+      trigger={
+        <button type="button" className={inside ? "tb" : "pill is-words app-name"}>
+          {!bare && <img src={picture} alt="" width={18} height={18} draggable={false} />}
+          <span>{name}</span>
+          {!bare && <Icon name="chevron-down" />}
+        </button>
+      }
+    >
+      {children}
+    </Menu>
+  );
+}
+
+/** Alto's menu: over the sidebar, or while that is away before the app's. */
+const AltoMenu = (props: { inside?: boolean; bare?: boolean }) => (
+  <NameMenu name={PRODUCT_NAME} picture={altoMark} {...props}>
+    <AltoItems />
+  </NameMenu>
+);
+
+/**
+ * The app's own menu, under its name: where to go in it, and what only this page has on a bar with no room for it (`own`).
+ * `alone`, with the sidebar away, Alto's is before it in the same pill. `short`: words only.
+ */
+function AppMenu({ own, alone, short }: { alone: boolean; short: boolean; own?: { label: string; icon: AnyIcon; run: () => void } | false }) {
+  const b = useBrowse();
+  const index = b.index;
+  const lists = [...listsOf(index), ...(index && appsOf(index) ? (["apps"] as const) : []), ...(hasTrash(index) ? (["trash"] as const) : [])];
+  const bare = alone && short;
+  const menu = (
+    <NameMenu name="Library" picture="/icon.svg" inside={alone} bare={bare}>
+      {lists.map((at) => (
+        <Item key={at} icon={placeIcon({ at })} checked={!b.query && b.place.at === at} onSelect={() => b.go({ at })}>
+          {placeName(index, { at })}
+        </Item>
+      ))}
+      {own && (
+        <>
+          <Line />
+          <Item icon={own.icon} onSelect={own.run}>
+            {own.label}
+          </Item>
+        </>
+      )}
+    </NameMenu>
+  );
+  if (!alone) return menu;
+  return (
+    <div className="pill app-name">
+      <AltoMenu inside bare={bare} />
+      <span className="app-slash" aria-hidden>
+        /
+      </span>
+      {menu}
+    </div>
   );
 }
 
@@ -267,31 +364,27 @@ function Bar({ trail, step, searching, setSearching, box }: { trail: { places: P
   const b = useBrowse();
   const { isOpen } = usePanels();
   const narrow = useNarrow();
-  const views = useViews();
   // With both panels open the bar may be short of room on a wide page too: what it holds goes by its own width.
   const first = useRef<HTMLDivElement>(null);
   const [fits, setFits] = useState<"words" | "icons" | "pill">(narrow ? "pill" : "words");
   /** No room for words on buttons. */
   const tight = fits !== "words";
-  /** One pill, with a menu for the views, and Search over the bar. */
+  /** One pill, with the order in the views' menu, and Search over the bar. */
   const short = fits === "pill";
   useLayoutEffect(() => {
-    const sizes = new ResizeObserver(([bar]) => setFits(bar!.contentRect.width < 540 ? "pill" : bar!.contentRect.width < 690 ? "icons" : "words"));
+    const sizes = new ResizeObserver(([bar]) => setFits(bar!.contentRect.width < 590 ? "pill" : bar!.contentRect.width < 700 ? "icons" : "words"));
     sizes.observe(first.current!.parentElement!);
     return () => sizes.disconnect();
   }, []);
-  // A bar with room has Search in it already.
-  useEffect(() => {
-    if (!short && searching) setSearching(false);
-  }, [short, searching, setSearching]);
+  const search = <Search box={box} open={searching} whole={short && (searching || !!b.query)} setOpen={setSearching} />;
   // On a short one it takes the whole bar while it is open.
-  if (short && (searching || b.query)) return <Search box={box} autoFocus={searching} onClose={() => setSearching(false)} />;
+  if (short && (searching || b.query)) return search;
   const filtered = filters(b.filter);
   /** What only this page has. */
-  const own = b.openStore ? { label: STORE_NAME, icon: Store01Icon, run: b.openStore } : b.place.at === "trash" && !b.query && b.trash.length > 0 ? { label: "Empty Trash", icon: Delete02Icon, run: b.emptyTrash } : undefined;
+  const own = b.openStore ? { label: STORE_NAME, icon: DiscoverCircleIcon, run: b.openStore } : b.place.at === "trash" && !b.query && b.trash.length > 0 ? { label: "Empty Trash", icon: Delete02Icon, run: b.emptyTrash } : undefined;
   const add = (
     <>
-      {own && tight && <IconButton icon={own.icon} label={own.label} onClick={own.run} />}
+      {own && fits === "icons" && <IconButton icon={own.icon} label={own.label} onClick={own.run} />}
       <Menu
         label="New"
         align="end"
@@ -310,6 +403,12 @@ function Bar({ trail, step, searching, setSearching, box }: { trail: { places: P
         <NewItems />
       </Menu>
     </>
+  );
+  /** The views, under the icon of the one that is on. */
+  const view = (items: ReactNode) => (
+    <Menu label="View" align="end" width={180} trigger={<IconButton icon={VIEWS.find((v) => v.value === b.view)!.icon} label="View" />}>
+      {items}
+    </Menu>
   );
   const filter = (
     <Menu label="Filter" align="end" width={200} disabled={!canFilter(b)} trigger={<IconButton icon={FilterIcon} label={filtered ? "Filter, on" : "Filter"} className={cx(filtered && "is-on")} />}>
@@ -330,10 +429,10 @@ function Bar({ trail, step, searching, setSearching, box }: { trail: { places: P
     <>
       <div className="pill" ref={first}>
         {left}
-        <IconButton icon={ArrowLeft01Icon} label="Back" shortcut="mod+[" disabled={trail.at === 0} onClick={() => step(-1)} />
-        {!short && <IconButton icon={ArrowRight01Icon} label="Forward" shortcut="mod+]" disabled={trail.at === trail.places.length - 1} onClick={() => step(1)} />}
+        <IconButton icon={ArrowLeft02Icon} label="Back" shortcut="mod+[" disabled={trail.at === 0} onClick={() => step(-1)} />
+        {!short && <IconButton icon={ArrowRight02Icon} label="Forward" shortcut="mod+]" disabled={trail.at === trail.places.length - 1} onClick={() => step(1)} />}
       </div>
-      <span className="bar-title">{b.query ? "Search" : placeName(b.index, b.place)}</span>
+      <AppMenu own={short && own} alone={!!left} short={short} />
       {own && !tight && (
         <button type="button" className="pill is-words" onClick={own.run}>
           {own.label}
@@ -343,38 +442,34 @@ function Bar({ trail, step, searching, setSearching, box }: { trail: { places: P
         // With little room it is one pill, and the order is with the views.
         <div className="pill">
           {add}
-          <Menu label="View" align="end" width={180} trigger={<IconButton icon={VIEWS.find((v) => v.value === b.view)!.icon} label="View" />}>
-            <ViewItems />
-            <Line />
-            <div role="group" aria-label="Sort by">
-              <div className="menu-label" aria-hidden>
-                Sort by
+          {view(
+            <>
+              <ViewItems />
+              <Line />
+              <div role="group" aria-label="Sort">
+                <div className="menu-label" aria-hidden>
+                  Sort
+                </div>
+                <SortItems />
               </div>
-              <SortItems />
-            </div>
-          </Menu>
+            </>,
+          )}
           {filter}
-          <IconButton icon={Search01Icon} label="Search" shortcut="/" onClick={() => setSearching(true)} />
+          {search}
           {!narrow && more}
           {right}
         </div>
       ) : (
         <>
           {tight ? <div className="pill">{add}</div> : add}
-          <div className="pill">
-            <div className="views" role="radiogroup" aria-label="View" onKeyDown={(e) => radioKeys(e, (i) => b.setView(views[i]!.value))}>
-              {views.map((v) => (
-                <IconButton key={v.value} icon={v.icon} label={v.label} role="radio" aria-checked={b.view === v.value} tabIndex={b.view === v.value ? 0 : -1} className={cx(b.view === v.value && "is-on")} onClick={() => b.setView(v.value)} />
-              ))}
-            </div>
-          </div>
-          <div className="pill">
-            <Menu label="Sort by" align="end" width={180} disabled={!!b.query} trigger={<IconButton icon={SortByDown02Icon} label="Sort by" />}>
+          <div className="pill tools">
+            {view(<ViewItems />)}
+            <Menu label="Sort" align="end" width={180} disabled={!!b.query} trigger={<IconButton icon={SortByDown02Icon} label="Sort" />}>
               <SortItems />
             </Menu>
             {filter}
+            {search}
           </div>
-          <Search box={box} />
           {(more || right) && (
             <div className="pill">
               {more}
@@ -965,7 +1060,8 @@ function App() {
     // Alto's Settings are over this page, which has the focus again once they are closed: an account or a location may be gone by then.
     openSettings: () => (addEventListener("focus", () => void load(), { once: true }), void alto.openSettings().catch((e: unknown) => say(`Couldn't open Settings. ${why(e)}`, true))),
     // Alto goes to its page, in this one's place.
-    openStore: index && hasStore(index) && place.at === "apps" && !query.trim() ? () => void alto.files.openInApp("app:store").catch((e: unknown) => say(`Couldn't open ${STORE_NAME}. ${why(e)}`, true)) : undefined,
+    openPage: (key, name) => void alto.files.openInApp(key).catch((e: unknown) => say(`Couldn't open ${name}. ${why(e)}`, true)),
+    openStore: index && hasStore(index) && place.at === "apps" && !query.trim() ? () => b.openPage("app:store", STORE_NAME) : undefined,
     newFolder: keeps && (() => {
       // On a page that wouldn't show it, it says where it goes, and goes there.
       const there: Place = { at: "folder", host: keeps.id, folder: folderOn(keeps) };
@@ -1005,7 +1101,7 @@ function App() {
               kind: "name",
               title: "Add location",
               value: "",
-              address: "Connect a server that runs Alto. You'll sign in there, then its files show up in Browse.",
+              address: "Connect a server that runs Alto. You'll sign in there, then its files show up in Library.",
               action: "Continue",
               done: async (address) => {
                 try {
@@ -1083,9 +1179,10 @@ function App() {
   return (
     <BrowseContext value={b}>
       <Panels
-        headers={{ left: "Browse", main: <Bar trail={trail} step={step} searching={searching} setSearching={setSearching} box={box} />, right: <SideTabs /> }}
+        headers={{ left: <AltoMenu />, main: <Bar trail={trail} step={step} searching={searching} setSearching={setSearching} box={box} />, right: <SideTabs /> }}
         sizes={{ left: ["208px", "160px", "320px"], right: ["320px", "232px", "70%"] }}
         toggles={{ left: false, right: false }}
+        peek
         left={<Places />}
         right={<Side />}
       >

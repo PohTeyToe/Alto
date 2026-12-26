@@ -129,7 +129,7 @@ function tips(touch: boolean): Tip[] {
         ]),
     {
       title: "Keep files on Home",
-      text: `In Browse, a file's menu has Add to Home. ${touch ? "Touch and hold" : "Right-click"} it here for a widget.`,
+      text: `In Library, a file's menu has Add to Home. ${touch ? "Touch and hold" : "Right-click"} it here for a widget.`,
       // A file's icon is pressed, and its widget opens out beside it.
       art: (
         // Keep files on Home: a file's icon, and the widget it opens out into beside it.

@@ -39,7 +39,7 @@ import {
   SmartPhone01Icon,
   SortByDown02Icon,
   SquareLock02Icon,
-  Store01Icon,
+  DiscoverCircleIcon,
   Undo02Icon,
   UserAdd01Icon,
   UserMultipleIcon,
@@ -164,6 +164,8 @@ export interface Browse {
   emptyTrash: () => void;
   /** Opens Alto's Settings, over Browse. */
   openSettings: () => void;
+  /** Alto's own pages, by the keys the shell opens them by: the menu under its name. */
+  openPage: (key: string, name: string) => void;
   /** Opens Alto's store, from Applications, for a person who has it. */
   openStore: (() => void) | undefined;
   /** New, on every page: in this folder, or at the top of the host that keeps folders. Undefined with no such host here. */
@@ -286,7 +288,7 @@ const lineOf = (b: Browse, entry: Entry): string =>
 // bar's More, have what can be done with it.
 
 /** The views there is room for: columns need a wide page. */
-export function useViews() {
+function useViews() {
   const narrow = useNarrow();
   return VIEWS.filter((v) => !narrow || v.value !== "columns");
 }
@@ -528,13 +530,13 @@ function PlaceItems() {
   return (
     <>
       <NewItems named />
-      {b.openStore && <Item icon={Store01Icon} onSelect={b.openStore}>Open {STORE_NAME}</Item>}
+      {b.openStore && <Item icon={DiscoverCircleIcon} onSelect={b.openStore}>Open {STORE_NAME}</Item>}
       <Line />
       <Sub icon={VIEWS.find((v) => v.value === b.view)!.icon} label="View" width={180}>
         <ViewItems />
       </Sub>
       {!b.query && (
-        <Sub icon={SortByDown02Icon} label="Sort by" width={180}>
+        <Sub icon={SortByDown02Icon} label="Sort" width={180}>
           <SortItems />
         </Sub>
       )}

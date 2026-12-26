@@ -1,6 +1,6 @@
 {
-  "name": "Browse",
-  "short_name": "Browse",
+  "name": "Library",
+  "short_name": "Library",
   "description": "Your files on every host, as a file manager shows them: places in a sidebar, folders, search, Trash.",
   "start_url": "/",
   "display": "standalone",

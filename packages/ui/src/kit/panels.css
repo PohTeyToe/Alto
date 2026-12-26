@@ -20,6 +20,37 @@
   height: 100%;
   min-height: 0;
 }
+/* The closed left panel, floating: a card under the header, in from the side and out the same way. What its header has is in the main one. */
+.panels-side > [data-peek] {
+  position: fixed;
+  inset: 45px auto 8px 8px;
+  z-index: 30;
+  width: var(--panel);
+  height: auto;
+  padding-top: 8px;
+  overflow: hidden;
+  border-radius: 16px;
+  background: var(--surface);
+  box-shadow: var(--shadow-float);
+  animation: panels-peek 300ms var(--ease);
+}
+.panels-side > [data-peek="out"] {
+  translate: calc(-100% - 16px) 0;
+  animation-name: panels-peek-out;
+}
+.panels-side > [data-peek] > .panels-head {
+  display: none;
+}
+@keyframes panels-peek {
+  from {
+    translate: calc(-100% - 16px) 0;
+  }
+}
+@keyframes panels-peek-out {
+  from {
+    translate: 0 0;
+  }
+}
 .panels-head {
   display: flex;
   align-items: center;

@@ -54,7 +54,7 @@
     },
     {
       "id": "did:web:alto-os.com:apps:browse",
-      "name": "Browse",
+      "name": "Library",
       "category": "system",
       "description": "Your files on every host, as a file manager shows them: places in a sidebar, folders, search, Trash.",
       "icon": "browse/icon.svg",

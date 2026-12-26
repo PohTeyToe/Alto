@@ -49,6 +49,8 @@ export interface ListedDraft {
 export const draftsOf = (index: FileIndex) => (index as { drafts?: ListedDraft[] }).drafts;
 /** Whether the person has the store (the shell's `store`, in no SDK type yet). */
 export const hasStore = (index: FileIndex) => (index as { store?: true }).store === true;
+/** Whether Alto's own pages open from here (the shell's `pages`, in no SDK type yet): an older shell has no way to them. */
+export const opensPages = (index: FileIndex) => (index as { pages?: true }).pages === true;
 /** Whether Alto's New app dialog opens from here (the shell's `newApp`, in no SDK type yet): an older shell has no way to it. */
 export const makesApps = (index: FileIndex) => (index as { newApp?: true }).newApp === true;
 /**
