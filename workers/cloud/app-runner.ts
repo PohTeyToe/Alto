@@ -536,7 +536,7 @@ export class AppRunner extends DurableObject<Env> {
   /** The file is deleted for good (#purge). Calls that were under way then go on in this object, which nothing starts again. */
   #gone = false;
   /** The supervisor's rows. Once the file is gone nothing more is kept, whatever a call waited for: nobody would find it there again, to forget a person say. */
-  get #kv(): DurableObjectStorage["kv"] {
+  get #kv(): DurableObject["ctx"]["storage"]["kv"] {
     const kv = this.ctx.storage.kv;
     return this.#gone ? { get: (key) => kv.get(key), list: (options) => kv.list(options), put: () => {}, delete: (key) => kv.delete(key) } : kv;
   }
