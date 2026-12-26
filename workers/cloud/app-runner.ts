@@ -187,7 +187,7 @@ class FileGone extends Error {
 }
 
 /** The supervisor's rows a restore keeps as they are (platformRewind): whose the file is, who may open it and how, and what agent sessions told it that waits. */
-const KEPT_ROWS = ["meta", "grants", "grant-via", "join-cap", "ever", "link-secret", "links", "invites", "open-web", "hook", "connections", "agreed", "old-people", "profiles", "acl-rev", "ids", "session-events", "turn-ended-queue", "session-ended-queue"];
+const KEPT_ROWS = ["meta", "grants", "grant-via", "join-cap", "ever", "unindexed", "link-secret", "links", "invites", "open-web", "hook", "connections", "agreed", "old-people", "profiles", "acl-rev", "ids", "session-events", "turn-ended-queue", "session-ended-queue"];
 
 /** How long a file waits, as it starts, to hear whether it is being restored (#shut). */
 const SHUT_READ_MS = 1_000;
@@ -324,6 +324,17 @@ type RefusalMarker = true | { before: number };
 const FORK_PARTS = 100;
 /** A fork left unfinished this long is deleted. */
 const FORK_ABANDONED_MS = 86400_000;
+/** "unindexed": whose role the app's index may not have yet, how often sending them failed, and when they are sent next (AppRunner #index). */
+interface Unindexed {
+  users: string[];
+  tries: number;
+  at: number;
+}
+/** The wait before those are sent again: this, four times as long after each try, INDEX_WAIT_MAX_MS at most. */
+const INDEX_WAIT_MS = 10_000;
+const INDEX_WAIT_MAX_MS = 6 * 3600_000;
+/** How long the index is waited for: by whoever made the change, and by a wake that has more to do. An answer that comes later still counts. */
+const INDEX_SEND_MS = 10_000;
 
 interface Pending {
   hash: string;
@@ -407,6 +418,8 @@ export class AppRunner extends DurableObject<Env> {
     this.#dropSpool(this.#kv.get<string>("exporting"));
     this.#dropCopies();
     void this.#shut();
+    // The object before this one ended with a role on its way to the index.
+    if (this.#kv.get("unindexed")) this.ctx.waitUntil(this.#wakeForIndex().catch((e) => log("index-wake-error", { message: e instanceof Error ? e.message : String(e) })));
   }
 
   /**
@@ -504,7 +517,7 @@ export class AppRunner extends DurableObject<Env> {
       exec: (query, ...params) => storage.sql.exec(query, ...params).toArray() as Record<string, unknown>[],
       setAlarm: (at) => {
         const maker = this.#kv.get<Maker>("maker");
-        const next = Math.min(at ?? Infinity, maker ? maker.at + BLANK_KNOWN_MS : Infinity);
+        const next = Math.min(at ?? Infinity, maker ? maker.at + BLANK_KNOWN_MS : Infinity, this.#kv.get<Unindexed>("unindexed")?.at ?? Infinity);
         return next === Infinity ? storage.deleteAlarm() : storage.setAlarm(next);
       },
       log: (event, fields) => log(event, { app: this.#meta()?.app, ...fields }),
@@ -712,11 +725,12 @@ export class AppRunner extends DurableObject<Env> {
     // A role's or a service's call reaches the home file only for its owner, as the host sends it (roles.ts toHome).
     if (call.serving && (!isOwner || target.call !== undefined)) return fail("bad-call", "A role's or a service's call goes to the person's own home file.", 400);
     if (!isMember) {
-      // Leaving again: a leave whose index call failed (#setRole) sends it again, so the file leaves their lists.
+      // Not on it, and it is in their lists all the same (a leave from before the runner kept what the index hadn't
+      // heard, #index): it leaves them.
       if (target.call === "_members" && request.method === "DELETE") {
         const body = (await jsonBody(request)) as { user?: unknown } | null | undefined;
         if ((call.shell ? body?.user : await this.#userOf(body?.user)) === user) {
-          await this.#store(meta.app).setGrant(meta.className, meta.name, user, null);
+          await this.#index(meta, user);
           return json({ left: true });
         }
       }
@@ -1088,6 +1102,8 @@ export class AppRunner extends DurableObject<Env> {
       await this.#setRole(meta, user, null, { type: "left" });
       knew = true;
     }
+    // Sent later, it would have the index know them again.
+    if (this.#kv.get<Unindexed>("unindexed")?.users.includes(user) && !(await this.#indexRole(meta, user))) throw new Error("The app's index didn't hear that they left.");
     for (const g of this.#agents().revokeUser(user)) await this.#agentGone(g);
     for (const key of ["profiles", "profile-lookups", "ever", "grant-via", "join-cap", "ids"]) {
       const { [user]: was, ...rest } = this.#kv.get<Record<string, unknown>>(key) ?? {};
@@ -2787,7 +2803,55 @@ export class AppRunner extends DurableObject<Env> {
     return rev;
   }
 
-  /** Writes one person's role (null: none), the index for "my files", and what the app is told. */
+  /**
+   * Sends one person's role, as it is now, to the app's index for "my files", and the app to their own list, so the file
+   * is in their files on every device (ShellEntry GET /actors), opened or not. False: it couldn't.
+   */
+  async #indexRole(meta: Meta, user: string): Promise<boolean> {
+    const role = () => this.#grants().grants[user] ?? null;
+    try {
+      for (;;) {
+        const sent = role();
+        await this.#store(meta.app).setGrant(meta.className, meta.name, user, sent);
+        if (sent !== null) await this.ctx.exports.Inbox.getByName(user).noteApp(meta.app);
+        // Changed meanwhile: whichever call came last there, the index ends with this one's.
+        if (role() === sent) break;
+      }
+    } catch (e) {
+      log("index-error", { app: meta.app, message: e instanceof Error ? e.message : String(e) });
+      return false;
+    }
+    const left = this.#kv.get<Unindexed>("unindexed");
+    const users = left?.users.filter((u) => u !== user) ?? [];
+    if (users.length) this.#kv.put("unindexed", { ...left!, users });
+    else if (left) this.#kv.delete("unindexed");
+    return true;
+  }
+
+  /** The same, and when it couldn't, the file sends it again by itself (alarm): nobody has to make the change again. */
+  async #index(meta: Meta, user: string): Promise<void> {
+    if ((await within(INDEX_SEND_MS, this.#indexRole(meta, user)).catch(() => false)) || !this.#meta()) return;
+    this.#unindexed(user);
+    await this.#wakeForIndex();
+  }
+
+  /** Keeps that `user`'s role is still to be sent (#index), INDEX_WAIT_MS from now at the latest. */
+  #unindexed(user: string) {
+    const was = this.#kv.get<Unindexed>("unindexed");
+    this.#kv.put("unindexed", { users: [...new Set([...(was?.users ?? []), user])], tries: 0, at: Math.min(was?.at ?? Infinity, Date.now() + INDEX_WAIT_MS) } satisfies Unindexed);
+  }
+
+  /** Wakes the file by when "unindexed" is sent next (alarm). Without one it does nothing. */
+  async #wakeForIndex(): Promise<void> {
+    if (!this.#kv.get("unindexed")) return;
+    const set = await this.ctx.storage.getAlarm();
+    const next = this.#kv.get<Unindexed>("unindexed")?.at;
+    if (next === undefined || (set !== null && set <= next)) return;
+    this.#schedulesOnce?.forget();
+    await this.ctx.storage.setAlarm(next);
+  }
+
+  /** Writes one person's role (null: none), and tells the app's index and the app. */
   async #setRole(meta: Meta, user: string, role: GrantRole | null, how: { type?: AccessType; via?: string } = {}) {
     const g = this.#grants();
     const was = g.grants[user];
@@ -2795,6 +2859,8 @@ export class AppRunner extends DurableObject<Env> {
     if (role === null) delete grants[user];
     else grants[user] = role;
     this.#setGrants({ owner: g.owner, grants });
+    // In the same write: a restart before the index has it leaves this to say so.
+    this.#unindexed(user);
     const vias = this.#vias();
     if (role === null) delete vias[user];
     else if (!was || how.via) vias[user] = { via: how.via ?? "direct" };
@@ -2803,7 +2869,7 @@ export class AppRunner extends DurableObject<Env> {
     const rev = this.#bump();
     const type: AccessType = how.type ?? (role === null ? "revoked" : was ? "role" : "granted");
     const changed = role !== was || type === "revoked" || type === "left";
-    // The runner's own steps first, so a failing index call below (a retry sends it again) leaves no way in open.
+    // The runner's own steps first: nothing below that fails leaves a way in open.
     if (changed) {
       // Out: the agents they let in go with them.
       if (role === null) this.#agents().revokeUser(user);
@@ -2816,12 +2882,10 @@ export class AppRunner extends DurableObject<Env> {
       // GET /connections hides all the same (membersOnly).
       if (role === null && was) this.ctx.waitUntil(this.#forgetUses(user));
     }
-    await this.#store(meta.app).setGrant(meta.className, meta.name, user, role);
+    await this.#index(meta, user);
     // No longer an editor: the connections they added for the file come off it now (#connectionsNow checks again
     // on every use).
     if (role !== "editor") await this.#sweepConnections(meta);
-    // So the file is in their files on every device from now on (ShellEntry GET /actors), opened or not.
-    if (role !== null && !was) await this.ctx.exports.Inbox.getByName(user).noteApp(meta.app);
     // In by another way (a link): an invite they had waiting is spent.
     if (role !== null && user in this.#invites()) await this.#endInvite(meta, user);
     if (changed) await this.#deliverAccess();
@@ -2996,8 +3060,8 @@ export class AppRunner extends DurableObject<Env> {
       return refused ?? json({ ...(await view()), pending: who });
     }
     if (role === null && !(who in g.grants)) {
-      // Out already: the index call again, for a removal whose first try failed there (#setRole).
-      await this.#store(meta.app).setGrant(meta.className, meta.name, who, null);
+      // Out already: their lists hear it again, for a removal from before the runner kept what the index hadn't heard.
+      await this.#index(meta, who);
       return json(await view());
     }
     let rotated: { id: string; key: string; role: GrantRole } | undefined;
@@ -4409,6 +4473,21 @@ export class AppRunner extends DurableObject<Env> {
       this.#schedules.forget();
       return void (await this.ctx.storage.setAlarm(Date.now() + 60_000));
     }
+    // Roles the app's index hasn't got yet: in Trash too, since what is put back is listed as it was.
+    const meta = this.#meta();
+    const owed = this.#kv.get<Unindexed>("unindexed");
+    if (meta && owed && Date.now() >= owed.at) {
+      await within(INDEX_SEND_MS, Promise.all(owed.users.map((user) => this.#indexRole(meta, user)))).catch(() => {});
+      const left = this.#meta() && this.#kv.get<Unindexed>("unindexed");
+      if (left) this.#kv.put("unindexed", { ...left, tries: left.tries + 1, at: Date.now() + Math.min(INDEX_WAIT_MS * 4 ** (left.tries + 1), INDEX_WAIT_MAX_MS) } satisfies Unindexed);
+    }
+    await this.#woken();
+    // Whatever wake that left, or none.
+    await this.#wakeForIndex();
+  }
+
+  /** What else the file woke for. */
+  async #woken(): Promise<void> {
     // A fork that was never finished (#forkCall): deleted after a day, nothing else runs for it.
     const forking = this.#meta()?.forking;
     if (forking) {
