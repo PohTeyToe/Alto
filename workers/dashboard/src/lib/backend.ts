@@ -624,9 +624,9 @@ export async function mcpToolsChanged(app: BackendApp, id: string, changed: () =
   }
 }
 
-/** A host's refusal, as a CloudError: its JSON error, else its status. */
+/** A host's refusal, as a CloudError: its JSON error, else its status, which is in its details either way. */
 function refusal(res: Response, out: { error?: string; message?: string } | null): CloudError {
-  return new CloudError(out?.error ?? "error", out?.message ?? `Something went wrong (${res.status}). Try again.`);
+  return new CloudError(out?.error ?? "error", out?.message ?? `Something went wrong (${res.status}). Try again.`, { status: res.status });
 }
 
 /** A shell call on one LiveWorker, on the host its id names. Throws the host's refusal, as a CloudError. */
@@ -637,13 +637,12 @@ export async function liveWorkerCall(app: BackendApp, id: string, call: ShellCal
   dropLiveWorkersCache(app.did);
 }
 
-/** What the shell puts in a file it made for the person (upload-files.ts): a call of its LiveWorker's as JSON, or bytes. Its answer's JSON, if any. Throws its refusal, with the `status`. */
+/** What the shell puts in a file it made for the person (upload-files.ts): a call of its LiveWorker's as JSON, or bytes. Its answer's JSON, if any. Throws its refusal. */
 export async function liveWorkerRequest(app: BackendApp, id: string, path: string, body: { json: unknown } | { bytes: ArrayBuffer }, signal?: AbortSignal): Promise<unknown> {
   const res = await ("bytes" in body ? actorCall(app, id, path, "PUT", body.bytes, signal) : actorCall(app, id, path, "POST", body.json, signal));
   const out = await res.json().catch(() => null);
   if (res.ok) return out;
-  const { code, message } = refusal(res, out);
-  throw new CloudError(code, message, { status: res.status });
+  throw refusal(res, out);
 }
 
 /**
