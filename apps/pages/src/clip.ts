@@ -1,7 +1,7 @@
 // Blocks in and out as text: lines of Markdown pasted alone read as blocks, and blocks written as Markdown and as HTML,
 // for a copy of whole blocks and for Copy as Markdown. What is pasted with its HTML is Lexical's to read (editor.ts).
 import { appPage, CODES, GRID, gridRows, gridText, LISTS, MAX, sandboxFiles, sandboxText, SOLIDS, TABLE, tableRows, tableText, type Block, type Cell, type Kind, type SandboxFile } from "../backend/src/doc";
-import { BIT, fromMarkdown, plain, toMarkdown, type Color, type Run } from "./inline";
+import { BIT, fromMarkdown, personOf, plain, toMarkdown, type Color, type Run } from "./inline";
 
 /** A block with no id yet. */
 export type Loose = Omit<Block, "id">;
@@ -250,7 +250,8 @@ function inlineHtml(b: Loose): string {
       for (const [bit, tag] of Object.entries(TAG)) if (run.marks & Number(bit)) html = `<${tag}>${html}</${tag}>`;
       // A color goes out as the one a light page draws: what reads the HTML has none of the page's own.
       if (run.color || run.bg) html = `<span style="${[run.color && `color:${HUES[run.color][0]}`, run.bg && `background-color:${HUES[run.bg][1]}`].filter(Boolean).join(";")}">${html}</span>`;
-      return run.href ? `<a href="${safe(run.href)}">${html}</a>` : html;
+      // A person is their name: nothing but Pages knows who the id is.
+      return run.href && !personOf(run.href) ? `<a href="${safe(run.href)}">${html}</a>` : html;
     })
     .join("");
 }

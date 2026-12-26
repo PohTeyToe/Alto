@@ -23,6 +23,8 @@ import {
   Download01Icon,
   DragDropVerticalIcon,
   File01Icon,
+  DashboardSquare01Icon,
+  FolderLibraryIcon,
   FunctionIcon,
   FileAddIcon,
   Heading01Icon,
@@ -39,6 +41,7 @@ import {
   MoreHorizontalIcon,
   Link02Icon,
   LinkSquare02Icon,
+  Message01Icon,
   PanelLeftCloseIcon,
   PanelLeftOpenIcon,
   PencilEdit02Icon,
@@ -64,22 +67,25 @@ import {
   TextStrikethroughIcon,
   TextUnderlineIcon,
   Undo02Icon,
+  UserAdd01Icon,
   UserIcon,
   Unlink02Icon,
   Upload01Icon,
 } from "@hugeicons/core-free-icons";
-import { alto, CloudError, type AppFile, type LiveWorker } from "@alto-os/sdk";
+import { alto, CloudError, type AppFile, type Linkable, type LiveWorker, type LiveWorkerProfile } from "@alto-os/sdk";
 import { cloudTransport } from "@alto-os/sdk/statewire";
 import { useAppName } from "alto-ui/app-name";
 import { commitFirst, composing, escapes } from "alto-ui/keys";
 import { copyText } from "alto-ui/clipboard";
 import { errorText } from "alto-ui/error-text";
-import { Avatar, ChoiceField, Confirm, Dialog, Fold, Icon, IconButton, Item, keep, keys, LikeButton, Line, Menu, Panel, Pop, SidebarItem, SidebarSection, Skeleton, SkeletonReveal, Sub, Switch, Tip, Toasts, useBack, useNarrow, Waiting, type AnyIcon, type Toast } from "alto-ui/kit";
+import { fileIcon } from "alto-ui/file-icon";
+import { Avatar, ChoiceField, Confirm, cx, Dialog, Fold, Icon, IconButton, Item, keep, keys, LikeButton, Line, Menu, Panel, Pop, SidebarItem, SidebarSection, Skeleton, SkeletonReveal, Sub, Switch, Tip, Toasts, useBack, useNarrow, Waiting, type AnyIcon, type Toast } from "alto-ui/kit";
 import { BACKGROUNDS, Bg } from "alto-ui/kit/bg";
+import { ScrollFade } from "alto-ui/kit/scroll-fade";
 import { isDark, setDark, useDark } from "alto-ui/kit/theme";
 import { useCanWrite } from "alto-ui/live";
 import { useMarquee } from "alto-ui/marquee";
-import { Fragment, lazy, Suspense, useCallback, useEffect, useId, useLayoutEffect, useMemo, useReducer, useRef, useState, type CSSProperties, type FormEvent, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
+import { Fragment, isValidElement, lazy, Suspense, useCallback, useEffect, useId, useLayoutEffect, useMemo, useReducer, useRef, useState, type CSSProperties, type FormEvent, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
 import { createRoot } from "react-dom/client";
 import { StatewireClient, useStatewire, type Statewire } from "statewire";
 import { addComment, apply, CODES, COMMENTS, diff, editComment, gridText, MAX, reactComment, readComment, readEdit, removeComment, resolveComment, sandboxText, PROJECT, SOLIDS, tableText, type SandboxFile, type Block, type CommentInput, type Edit, type Kind, type Where } from "../backend/src/doc";
@@ -97,7 +103,7 @@ import { Example, type Ran } from "./example";
 import { componentsOf } from "./react";
 import { Files, Sandbox, SandboxHead } from "./sandbox";
 import { DocTable } from "./table";
-import { BIT, COLORS, fromMarkdown, linkOf, pageOf, plain, type Color, type Mark } from "./inline";
+import { BIT, COLORS, fromMarkdown, inAlto, linkOf, pageOf, personOf, plain, type Color, type Mark } from "./inline";
 import { AppPage } from "./app";
 import { DocGrid } from "./grid";
 import { PROJECT as SANDBOX_PAGE, templateBlocks, TEMPLATES, type Template } from "./templates";
@@ -127,7 +133,7 @@ function optimistic(draft: State, command: Statewire.Command<Commands>) {
 }
 
 /** The sections the menus of blocks are in, in their order, after Base's DocSlashMenu. */
-const GROUPS = ["Assistant", "Pages", "Components", "Basic", "Advanced"] as const;
+const GROUPS = ["Assistant", "People", "Dates", "Files", "Apps", "Chats", "Pages", "Components", "Basic", "Advanced"] as const;
 type Group = (typeof GROUPS)[number];
 /**
  * What a block can be, as the menus name it, in the order they list it. `about`: a few words on what it is, beside its
@@ -159,6 +165,10 @@ const DOES: { kind: "assistant" | "page" | "link" | "templates"; label: string; 
   { kind: "link", label: "Link to page", icon: LinkSquare02Icon, about: "A link to one of your pages", group: "Pages", find: "mention reference" },
   { kind: "templates", label: "Templates", icon: LayoutTemplateIcon, about: "Start from a ready page", group: "Pages", find: "template start" },
 ];
+/** The tabs of the "@" menu, and the days it offers, by how far off they are. */
+const TABS = ["All", "People", "Files", "Apps", "Chats"] as const;
+const DAYS = [["Today", 0], ["Tomorrow", 1], ["Yesterday", -1]] as const;
+const DAY = new Intl.DateTimeFormat(undefined, { dateStyle: "medium" });
 /** A block that holds words can become any of these. */
 const TURNS = KINDS.filter((k) => !SOLIDS.includes(k.kind));
 /**
@@ -249,6 +259,7 @@ const COMMANDS: { name: string; rows: { label: string; keys?: string; type?: str
     name: "Blocks",
     rows: [
       { label: "Any block", type: "/" },
+      { label: "A person, a page or a file", type: "@" },
       { label: "Text", keys: "mod+alt+0" },
       { label: "Heading 1", keys: "mod+alt+1", type: "#" },
       { label: "Heading 2", keys: "mod+alt+2", type: "##" },
@@ -436,7 +447,7 @@ function Covers({ value, dark, motion, onPick, onMotion }: { value: string; dark
 /** The field a link is typed in: Enter, or its button, sets it. */
 function LinkForm({ href, pages, onSet }: { href?: string; pages: Listed[]; onSet: (href: string) => void }) {
   // A link to a page has no address to show: the page it goes to is marked among the pages under the field.
-  const [text, setText] = useState(pageOf(href) ? "" : (href ?? ""));
+  const [text, setText] = useState(pageOf(href) || personOf(href) ? "" : (href ?? ""));
   const link = linkOf(text);
   const set = (e: FormEvent) => {
     e.preventDefault();
@@ -1302,7 +1313,7 @@ function Outline({ heads, reading, onGo }: { heads: Head[]; reading?: string; on
  * pages, this one or another (its pin, the page it is under). `people`: who has the page open now, this
  * person first.
  */
-function Sheet({ file, state, canEdit, people, cursors, onWhere, author, who, self, send, onComment, onResolve, onUncomment, onRecomment, onReact, say, onDuplicate, onDelete, onMake, onChange, onShare, editor: held }: { file: string; state: State; canEdit: boolean; people: Person[]; cursors: Cursor[]; onWhere: (where: Where | undefined) => void; author?: { name?: string; image?: string; me: boolean }; who: (author: string) => Writer; self: Writer; send: (edit: Edit) => void; onComment: (comment: CommentInput) => void; onResolve: (id: string, resolved: boolean) => void; onUncomment: (id: string) => void; onRecomment: (id: string, text: string) => void; onReact: (id: string, reaction: string) => void; say: (text: string, problem?: boolean) => void; onDuplicate: () => void; onDelete: () => void; onMake: (edit: Edit) => void; onChange: (actor: string, edit: Edit) => Promise<unknown>; onShare: () => void; editor: { current: Editor | undefined } }) {
+function Sheet({ file, state, canEdit, people, members, onMembers, cursors, onWhere, author, who, self, send, onComment, onResolve, onUncomment, onRecomment, onReact, say, onDuplicate, onDelete, onMake, onChange, onShare, editor: held }: { file: string; state: State; canEdit: boolean; people: Person[]; members?: LiveWorkerProfile[]; onMembers: () => void; cursors: Cursor[]; onWhere: (where: Where | undefined) => void; author?: { name?: string; image?: string; me: boolean }; who: (author: string) => Writer; self: Writer; send: (edit: Edit) => void; onComment: (comment: CommentInput) => void; onResolve: (id: string, resolved: boolean) => void; onUncomment: (id: string) => void; onRecomment: (id: string, text: string) => void; onReact: (id: string, reaction: string) => void; say: (text: string, problem?: boolean) => void; onDuplicate: () => void; onDelete: () => void; onMake: (edit: Edit) => void; onChange: (actor: string, edit: Edit) => Promise<unknown>; onShare: () => void; editor: { current: Editor | undefined } }) {
   const root = useRef<HTMLDivElement>(null);
   const title = useRef<HTMLTextAreaElement>(null);
   const [, redraw] = useReducer((n: number) => n + 1, 0);
@@ -1310,6 +1321,9 @@ function Sheet({ file, state, canEdit, people, cursors, onWhere, author, who, se
   const [draft, setDraft] = useState<string>();
   /** Which row of the "/" menu the keys are on. */
   const [row, setRow] = useState(0);
+  /** The "@" menu's tab, and what outside Pages it can link to. `ask`: the person hasn't been asked for the names. */
+  const [tab, setTab] = useState<(typeof TABS)[number]>("All");
+  const [linkable, setLinkable] = useState<{ all?: Linkable[]; ask?: boolean; problem?: string }>();
   /** A popup of the marks' pill is open: the pill stays while the focus is in it. */
   const [busy, setBusy] = useState(false);
   /** The button is down in the page: the marks wait until the selection is made. */
@@ -1414,6 +1428,7 @@ function Sheet({ file, state, canEdit, people, cursors, onWhere, author, who, se
   const [linking, setLinking] = useState(false);
   /** Opens what a link goes to: another page in Alto, by its file, or an address in a new tab. */
   const openLink = async (href: string) => {
+    if (personOf(href)) return;
     const to = pageOf(href);
     // A mail link is the browser's to hand to the person's mail program.
     if (/^mailto:/i.test(href)) return void window.open(href, "_blank", "noopener,noreferrer");
@@ -1498,9 +1513,63 @@ function Sheet({ file, state, canEdit, people, cursors, onWhere, author, who, se
   // A sandbox page's components are rows of it, each an example that starts with its name.
   const components = slash && project ? componentsOf(files).map(({ name, path }) => ({ kind: "example" as const, label: name, icon: ComponentIcon, about: `From ${path}`, group: "Components" as const, find: "example component", text: `<${name} />` })) : [];
   const offered = [...DOES, ...components, ...KINDS.filter((k) => k.kind === "example"), ...KINDS.filter((k) => k.kind !== "example")];
-  const found: (((typeof DOES)[number] | (typeof KINDS)[number]) & { text?: string })[] = slash ? offered.filter((k) => k.kind !== "app" && (k.kind !== "example" || project) && `${k.label} ${k.kind} ${k.find}`.toLowerCase().includes(slash.query.trim().toLowerCase())) : [];
-  /** A row of the "/" menu, picked: a block of its kind, or what the page does, with the "/" taken out first. */
-  const choose = (k: (typeof found)[number]) => {
+  type Offer = ((typeof DOES)[number] | (typeof KINDS)[number] | { kind: "tag" | "share" | "names"; label: string; icon?: ReactNode | AnyIcon; about?: string; group: Group }) & { text?: string; href?: string };
+  /**
+   * What the "@" menu offers, by the tab it is on: those on the page by name, the person last (with nobody else to tag,
+   * a way to have them here), a few days, then their other apps' files, their apps, their conversations in Chat, and their pages. All has the first
+   * few of each.
+   */
+  const typed = slash?.sign === "@" ? slash.query.trim().toLowerCase() : undefined;
+  const has = (name: string) => name.toLowerCase().includes(typed!);
+  const outside = tab === "Files" || tab === "Apps" || tab === "Chats";
+  const offers: Offer[] = typed === undefined ? [] : [
+    ...(members ?? []).filter((m) => m.name && has(m.name)).sort((a, b) => Number(a.id === self.id) - Number(b.id === self.id)).map((m): Offer => ({ kind: "tag", label: m.name!, icon: <Avatar name={m.name} image={m.image} size={20} />, about: m.id === self.id ? "You" : m.role === "viewer" ? "View only" : "Can edit", group: "People", text: `@${m.name}`, href: `person:${m.id}` })),
+    ...(members && !typed && !members.some((m) => m.name && m.id !== self.id) ? [{ kind: "share", label: "Share this page", icon: UserAdd01Icon, about: "To tag other people", group: "People" } satisfies Offer] : []),
+    ...DAYS.filter(([name]) => has(name)).map(([name, days]): Offer => {
+      const text = DAY.format(new Date().setDate(new Date().getDate() + days));
+      return { kind: "tag", label: name, about: text, group: "Dates", text };
+    }),
+    ...(linkable?.all ?? []).filter((x) => has(x.name)).map((x): Offer => ({
+      kind: "tag",
+      label: x.name,
+      icon: x.kind === "file" ? fileIcon(x.app, x.name) : x.kind === "chat" ? Message01Icon : x.app.icon ? <img src={x.app.icon} alt="" /> : DashboardSquare01Icon,
+      group: x.kind === "file" ? "Files" : x.kind === "app" ? "Apps" : "Chats",
+      text: x.name,
+      href: linkOf(x.url),
+    })),
+    // Until the person was asked, what opening one of their tabs does.
+    ...(linkable?.ask && (!typed || outside) ? [{ kind: "names", label: "Show your files, apps and chats", icon: FolderLibraryIcon, about: "Alto asks once", group: outside ? tab : "Files" } satisfies Offer] : []),
+    ...(listed.pages ?? []).filter((p) => p.file.actor !== file && has(p.title || "Untitled")).map((p): Offer => ({ kind: "tag", label: p.title || "Untitled", icon: <PageMark icon={p.icon} />, group: "Pages", text: p.title || "Untitled", href: `page:${p.file.actor}` })),
+  ];
+  const few = typed ? 6 : 3;
+  const tagged = tab === "All" ? offers.filter((o, i) => o.group === "People" || i - offers.findIndex((x) => x.group === o.group) < few) : offers.filter((o) => o.group === tab || (tab === "Files" && o.group === "Pages"));
+  /** Its names are on their way: the menu waits for them. */
+  const waiting = typed !== undefined && (!members || (!listed.pages && !listed.failed) || !linkable);
+  /** What outside Pages there is to link to, by name. `ask`: Alto may ask the person now. */
+  const readLinkable = (ask: boolean) =>
+    void alto.files.links({ ask }).then(
+      (all) => setLinkable({ all }),
+      (e: unknown) => setLinkable((was) => (e instanceof CloudError && e.code === "not-asked" ? { ask: true } : { all: was?.all, problem: errorText(e) })),
+    );
+  /** Another tab of the "@" menu. Opening one of what is outside Pages is what Alto's question is asked for. */
+  const openTab = (to: (typeof TABS)[number]) => {
+    setTab(to);
+    setRow(0);
+    if (to !== "All" && to !== "People" && !linkable?.all) readLinkable(true);
+  };
+  useEffect(() => {
+    if (typed === undefined) return;
+    setTab("All");
+    onMembers();
+    listed.reload();
+    readLinkable(false);
+  }, [typed === undefined]);
+  const found: Offer[] = typed !== undefined ? tagged : slash ? offered.filter((k) => k.kind !== "app" && (k.kind !== "example" || project) && `${k.label} ${k.kind} ${k.find}`.toLowerCase().includes(slash.query.trim().toLowerCase())) : [];
+  /** A row of the "/" or "@" menu, picked: a block of its kind, a name in the words, or what the page does, with the sign taken out first. */
+  const choose = (k: Offer) => {
+    if (k.kind === "tag") return held.current?.tag(k.href, k.text!);
+    if (k.kind === "share") return (held.current?.pick(), onShare());
+    if (k.kind === "names") return outside ? readLinkable(true) : openTab("Files");
     // A new table is three columns of headings over two rows, and takes the keyboard.
     if (k.kind === "table") return setMade(held.current?.pick("table", tableText([["", "", ""], ["", "", ""], ["", "", ""]])));
     // HTML starts as one empty box, with the keyboard in its code.
@@ -1515,11 +1584,13 @@ function Sheet({ file, state, canEdit, people, cursors, onWhere, author, who, se
     else onMake({ parent: file });
   };
   const at = Math.min(row, found.length - 1);
+  /** The "/" or "@" menu has something to show. A tab of "@" may be empty while another isn't. */
+  const offering = (typed === undefined ? found : offers).length > 0;
   /** The sections of the "/" menu that have a row now. */
   const sections = GROUPS.filter((group) => found.some((k) => k.group === group));
 
   // What the editor asks of the page reads the page as it is now.
-  const now = { state, send, found, at, slash, choose, openLink };
+  const now = { state, send, found, at, slash, offering, tab, openTab, choose, openLink };
   const latest = useRef(now);
   latest.current = now;
 
@@ -1530,12 +1601,15 @@ function Sheet({ file, state, canEdit, people, cursors, onWhere, author, who, se
       onChange: (edit) => latest.current.send(edit),
       onSelect: redraw,
       onKey(e) {
-        const { found, at, slash, choose } = latest.current;
-        if (!slash || !found.length || e.metaKey || e.ctrlKey || e.altKey) return false;
+        const { found, at, slash, offering, tab, openTab, choose } = latest.current;
+        if (!slash || !offering || e.metaKey || e.ctrlKey || e.altKey) return false;
+        // The "@" menu has tabs, and Tab goes through them.
+        if (slash.sign === "@" && e.key === "Tab" && !composing(e)) return openTab(TABS[(TABS.indexOf(tab) + (e.shiftKey ? TABS.length - 1 : 1)) % TABS.length]!), true;
+        if (escapes(e)) return made.dismiss(), true;
+        if (!found.length) return false;
         if (e.key === "ArrowDown") setRow((at + 1) % found.length);
         else if (e.key === "ArrowUp") setRow((at + found.length - 1) % found.length);
         else if (e.key === "Enter" || e.key === "Tab") commitFirst(e) || choose(found[at]!);
-        else if (escapes(e)) made.dismiss();
         else return false;
         return true;
       },
@@ -1556,9 +1630,9 @@ function Sheet({ file, state, canEdit, people, cursors, onWhere, author, who, se
     held.current?.editable(canEdit);
     held.current?.set(blocks);
   });
-  // A "/" with nothing to offer is only a "/".
+  // A "/" or an "@" with nothing to offer is only that.
   useEffect(() => {
-    if (slash && !found.length) editor?.dismiss();
+    if (slash && !offering && !waiting) editor?.dismiss();
   });
   useEffect(() => setRow(0), [slash?.query]);
   // A grip that went with its menu open (its block was dragged, or deleted) takes the menu with it, unheard: no menu
@@ -1637,7 +1711,7 @@ function Sheet({ file, state, canEdit, people, cursors, onWhere, author, who, se
   const worded = !whole || picked.some((b) => !CODES.includes(b.kind) && !SOLIDS.includes(b.kind));
   // While a comment is being written about the words, they are the comment's: its card stands where their bar did.
   const marking = canEdit && !!chosen && !chosen.collapsed && !!box && !slash && !dragging && !about && (whole ? !gripOpen && !band.rect : !(chosen.kind && (CODES.includes(chosen.kind) || SOLIDS.includes(chosen.kind))));
-  const linked = canEdit && !!chosen?.collapsed && !!chosen.href && !!live && !slash;
+  const linked = canEdit && !!chosen?.collapsed && !!chosen.href && !personOf(chosen.href) && !!live && !slash;
   const kind = KINDS.find((k) => k.kind === chosen?.kind);
 
   /** Over what is selected, or under it where a finger's own menu is over it; within the window either way. */
@@ -2198,29 +2272,47 @@ function Sheet({ file, state, canEdit, people, cursors, onWhere, author, who, se
         </div>
       </header>
 
-      <Float show={!!slash && found.length > 0 && !!live}>
-        {() => (
-        // After Base's DocSlashMenu: a section under its name, a hairline between two, and beside each row what it is.
-        <div className="menu floats slash" role="listbox" aria-label="Insert a block" style={under(live!, Math.min(8 + found.length * 32 + sections.length * 28 + (sections.length - 1) * 9, 352), 320)} onMouseDown={(e) => e.preventDefault()}>
-          {found.map((k, i) => (
-            <Fragment key={`${k.kind} ${k.label}`}>
-              {k.group !== found[i - 1]?.group && (
-                <>
-                  {i > 0 && <div className="slash-line" role="presentation" />}
-                  <div className="slash-group" role="presentation">
-                    {k.group}
-                  </div>
-                </>
+      <Float show={!!slash && offering && !!live}>
+        {() => {
+          // After Base's DocSlashMenu: a section under its name, a hairline between two, and beside each row what it is.
+          // The "@" menu has tabs over it and no hairlines, and only All has the sections' names.
+          const tagging = slash!.sign === "@";
+          const height = tagging ? 400 : Math.min(8 + found.length * 32 + sections.length * 28 + (sections.length - 1) * 9, 352);
+          return (
+            <div className={cx("menu floats slash", tagging && "is-tagging")} style={under(live!, height, tagging ? 360 : 320)} onMouseDown={(e) => e.preventDefault()}>
+              {tagging && (
+                <div className="slash-tabs" role="tablist" aria-label="What to tag">
+                  {TABS.map((name) => (
+                    <button key={name} type="button" role="tab" tabIndex={-1} aria-selected={name === tab} onClick={() => openTab(name)}>
+                      {name}
+                    </button>
+                  ))}
+                </div>
               )}
-              <div className="slash-item" role="option" aria-selected={i === at} ref={i === at ? (el) => el?.scrollIntoView({ block: "nearest" }) : undefined} onPointerMove={() => i !== at && setRow(i)} onClick={() => choose(k)}>
-                <Icon name={k.icon} size={16} />
-                <span>{k.label}</span>
-                <small>{k.about}</small>
-              </div>
-            </Fragment>
-          ))}
-        </div>
-        )}
+              <ScrollFade key={tagging ? tab : "blocks"} role="listbox" aria-label={tagging ? "Tag a person, a day, a file, an app or a chat" : "Insert a block"}>
+                {found.map((k, i) => (
+                  <Fragment key={`${k.kind} ${k.href ?? k.label}`}>
+                    {k.group !== found[i - 1]?.group && (!tagging || tab === "All") && (
+                      <>
+                        {i > 0 && !tagging && <div className="slash-line" role="presentation" />}
+                        <div className="slash-group" role="presentation">
+                          {k.group}
+                        </div>
+                      </>
+                    )}
+                    <div className="slash-item" role="option" aria-selected={i === at} ref={i === at ? (el) => el?.scrollIntoView({ block: "nearest" }) : undefined} onPointerMove={() => i !== at && setRow(i)} onClick={() => choose(k)}>
+                      {isValidElement(k.icon) ? <span className="slash-face">{k.icon}</span> : k.icon ? <Icon name={k.icon as AnyIcon} size={16} /> : null}
+                      <span>{k.label}</span>
+                      {k.about && <small>{k.about}</small>}
+                    </div>
+                  </Fragment>
+                ))}
+                {tagging && outside && linkable?.problem && <p className="slash-note">{linkable.problem}</p>}
+                {tagging && !found.length && !(outside && linkable?.problem) && <p className="slash-note">{tab === "People" ? "Nobody on this page with that name" : outside && !linkable ? "Loading…" : `No ${tab.toLowerCase()} ${typed ? "with that name" : "yet"}`}</p>}
+              </ScrollFade>
+            </div>
+          );
+        }}
       </Float>
 
       <Float show={marking}>
@@ -2289,7 +2381,7 @@ function Sheet({ file, state, canEdit, people, cursors, onWhere, author, who, se
             <button type="button" className="tb" onMouseDown={(e) => e.preventDefault()} onClick={() => openLink(chosen!.href!)}>
               {/* A link to a page is said by that page's name, as it is now. */}
               <Icon name={pageOf(chosen!.href) ? LinkSquare02Icon : Link02Icon} />
-              <span>{pageOf(chosen!.href) ? (listed.pages?.find((p) => p.file.actor === pageOf(chosen!.href))?.title || "Untitled") : chosen!.href!.replace(/^https?:\/\/(www\.)?|^mailto:/, "")}</span>
+              <span>{pageOf(chosen!.href) ? (listed.pages?.find((p) => p.file.actor === pageOf(chosen!.href))?.title || "Untitled") : inAlto(chosen!.href) ? `Open ${inAlto(chosen!.href)}` : chosen!.href!.replace(/^https?:\/\/(www\.)?|^mailto:/, "")}</span>
             </button>
           </Tip>
           <IconButton icon={Unlink02Icon} label="Remove link" onClick={() => editor!.link(undefined)} />
@@ -2556,6 +2648,9 @@ function Page({ worker, onSettled }: { worker: LiveWorker; onSettled: () => void
     );
     return () => void (gone = true);
   }, [unknown, worker]);
+  /** Everyone the page is shared with, here now or not, for its "@" menu: read as that opens. */
+  const [members, setMembers] = useState<LiveWorkerProfile[]>();
+  const readMembers = useCallback(() => void worker.profiles().then(setMembers, () => setMembers((m) => m ?? [])), [worker]);
   /** The people here: one each however many pages they have it open in, this page's own person first. */
   const self = peers.find((p) => p.id === tab)?.user;
   me.user = self ?? "";
@@ -2658,7 +2753,7 @@ function Page({ worker, onSettled }: { worker: LiveWorker; onSettled: () => void
   return (
     <>
       {/* Until its state comes there is the skeleton (App); Waiting says why it can't come. */}
-      {state ? <Sheet file={worker.id} state={state} canEdit={canEdit} people={people} cursors={cursors} onWhere={tellWhere} author={state.author ? who(state.author) : undefined} who={who} self={who(self ?? "")} send={send} onComment={(comment) => commented(commands.comment(comment))} onResolve={(id, resolved) => commented(commands.resolve({ id, resolved }))} onUncomment={(id) => commented(commands.uncomment({ id }))} onRecomment={(id, text) => commented(commands.recomment({ id, text }))} onReact={(id, reaction) => commented(commands.react({ id, reaction }))} say={said} onDuplicate={duplicate} onDelete={remove} onMake={make} onChange={change} onShare={share} editor={editor} /> : connection.degraded && <Waiting connection={connection} worker={worker} what="page" />}
+      {state ? <Sheet file={worker.id} state={state} canEdit={canEdit} people={people} members={members} onMembers={readMembers} cursors={cursors} onWhere={tellWhere} author={state.author ? who(state.author) : undefined} who={who} self={who(self ?? "")} send={send} onComment={(comment) => commented(commands.comment(comment))} onResolve={(id, resolved) => commented(commands.resolve({ id, resolved }))} onUncomment={(id) => commented(commands.uncomment({ id }))} onRecomment={(id, text) => commented(commands.recomment({ id, text }))} onReact={(id, reaction) => commented(commands.react({ id, reaction }))} say={said} onDuplicate={duplicate} onDelete={remove} onMake={make} onChange={change} onShare={share} editor={editor} /> : connection.degraded && <Waiting connection={connection} worker={worker} what="page" />}
       <Toasts connection={connection} canEdit={canEdit} toasts={toasts} onClose={(id) => setToasts((all) => all.filter((t) => t.id !== id))} />
     </>
   );

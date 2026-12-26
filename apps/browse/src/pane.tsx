@@ -383,7 +383,7 @@ const Connected = ({ all, lead }: { all: AppConnection[]; lead?: boolean }) => {
   const faces = all.map((c): Face => ({ name: c.name, ...(c.kind === "site" ? {} : { note: c.detail }), ...(c.icon ? { image: c.icon } : c.kind === "app" ? {} : { icon: connectsBy(c) }) }));
   return <IconGroup label={counted(all.length, "connection")} first={faces} all={faces} lead={lead} />;
 };
-const MAY: Readonly<Record<string, IconSvgElement>> = { ai: SparklesIcon, microphone: Mic01Icon, github: GithubIcon, atproto: AtIcon, clipboard: ClipboardIcon, "local-network": Wifi01Icon, agents: BotIcon, notifications: Notification03Icon };
+const MAY: Readonly<Record<string, IconSvgElement>> = { ai: SparklesIcon, microphone: Mic01Icon, github: GithubIcon, atproto: AtIcon, clipboard: ClipboardIcon, "local-network": Wifi01Icon, agents: BotIcon, names: Files01Icon, notifications: Notification03Icon };
 /** An icon for what an app may use. */
 const mayIcon = ({ cap }: { cap: string }) => MAY[cap] ?? SquareLock02Icon;
 const Permitted = ({ all, lead }: { all: AppPermission[]; lead?: boolean }) => {

@@ -6,6 +6,12 @@ Versions below 0.0.1 (0.0.50 and down) were published as `@assistant-ui/appos`, 
 0.0.1 still had `appos()`, `withAppOS` (with `AppOSPluginOptions` and `AppOSNextOptions`) and the `appos:` messages,
 `x-appos-*` headers and `/__appos/` paths; 0.0.2 renamed them.
 
+## Unreleased
+
+- `alto.files.links()` lists what the person can go to outside the app, to link to: other apps' files, their apps and
+  their conversations in Chat, each with its `kind`, `name`, `app` and a `url` that opens it, never what is in it. Alto asks the person once per app, and a no rejects with CloudError `"denied"`.
+  With `{ ask: false }` it rejects with `"not-asked"` rather than ask them now.
+
 ## 0.0.9
 
 - For every app, whatever version it is built with: a server's and a LiveWorker's requests no longer carry headers that

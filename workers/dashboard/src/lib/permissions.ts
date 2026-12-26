@@ -13,6 +13,7 @@
 // account holds the grant, and the cloud pushes only for the apps the person allowed (src/lib/push.ts).
 // "agents" is asked by alto.agents' first call alone (sandbox.ts), never through alto.permissions, and kept on this
 // device: each start still takes the person's pick in Alto's own sheet (src/lib/agent-start.ts).
+// "names" is asked by alto.files.links() alone (sandbox.ts), the same way.
 //
 // Some grants also go into the app's frame (frameAllowFor): the browser keys
 // those on Alto's origin, not the app's, so the frame gets them only once
@@ -32,7 +33,7 @@ import { APIS, BASE_FRAME_ALLOW, declares, frameAllow, type Api, type Connection
 
 import type { Capability as AppCapability } from "@alto-os/sdk";
 /** The SDK's capabilities (alto.permissions), what an app may ask the shell for, and the ones Alto asks about itself. */
-export type Capability = AppCapability | "notifications" | "agents";
+export type Capability = AppCapability | "notifications" | "agents" | "names";
 import { promptQueue } from "./prompt-queue";
 /** The capabilities that are a provider's connection (src/lib/connections-account.ts): the decision lives in the account. */
 export type ProviderCapability = "github" | "atproto";
@@ -83,6 +84,12 @@ export const CAPABILITIES: Record<Capability, { label: string; ask: string; deta
     ask: "wants to start and manage agent sessions on your computers",
     detail:
       "It can start a coding agent on one of your computers with its file open, after you pick the computer and the folder each time, and end the sessions it started. It sees only sessions with its file open, never what else is on your computers.",
+  },
+  // Asked at an app's first alto.files.links() that may ask.
+  names: {
+    label: "Names of files, apps and chats",
+    ask: "wants to see the names of your files, apps and chats",
+    detail: "It can see what your files, apps and conversations in Chat are called, those shared with you too, and link to them. It never sees what's in them.",
   },
   // For an app that lists "notifications" in alto.apis, asked as it opens or from its notice in the avatar's menu.
   notifications: {

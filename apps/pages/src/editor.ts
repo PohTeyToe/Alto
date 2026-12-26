@@ -58,13 +58,15 @@ import {
 } from "lexical";
 import { apply, CODES, diff, LISTS, lookOf, MAX, same, sameLook, SOLIDS, type Block, type Edit, type Kind, type Look, type Page } from "../backend/src/doc";
 import { fromText, toHtml, toText, type Loose } from "./clip";
-import { BIT, colorOf, fromMarkdown, length, linkAt, linkOf, pageOf, plain, slice, tidy, toMarkdown, type Color, type Mark, type Run } from "./inline";
+import { BIT, colorOf, fromMarkdown, inAlto, length, linkAt, linkOf, pageOf, personOf, plain, slice, tidy, toMarkdown, type Color, type Mark, type Run } from "./inline";
 
 /** A place in the page: how far into a block's text. */
 export type Pos = { id: string; at: number };
 export type Sel = { anchor: Pos; focus: Pos };
-/** A "/" being typed after: where it is, and what was typed since. */
-export type Slash = { id: string; from: number; query: string };
+/** A "/" or an "@" being typed after: where it is, and what was typed since. */
+export type Slash = { sign: "/" | "@"; id: string; from: number; query: string };
+/** Whether what was typed after it can still be a name in its menu: a person's or a page's has spaces in it. */
+const naming = (sign: Slash["sign"], query: string) => (sign === "/" ? !/\s/.test(query) && query.length <= 24 : !/^\s|\n|\s\s/.test(query) && query.length <= 60);
 /** What is selected, for the controls: the marks all of it has, its link, its color and the color it stands on if all of it has one, and its blocks' kind if they share one. */
 /** `whole`: it is blocks picked whole, not a stretch of the text. */
 export type Chosen = { collapsed: boolean; marks: number; href?: string; color?: Color; bg?: Color; kind?: Kind; ids: string[]; whole?: true };
@@ -200,10 +202,10 @@ const TINT = { color: (name: Color) => `var(--tx-${name})`, bg: (name: Color) =>
 const shared = (runs: Run[], which: "color" | "bg"): Color | undefined => (runs.length && runs.every((run) => run[which] === runs[0]![which]) ? runs[0]![which] : undefined);
 
 /**
- * What a link to a page carries besides its address. Lexical draws an address it doesn't know as a blank one, so the
- * element says where it goes in its `rel`: the styles find a page's link by it, and so does a press.
+ * What a link to a page or a person carries besides its address. Lexical draws an address it doesn't know as a blank one, so the
+ * element says where it goes in its `rel`: the styles find such a link by it, and so does a press.
  */
-const linked = (href: string) => (pageOf(href) ? { rel: href } : undefined);
+const linked = (href: string) => (pageOf(href) || personOf(href) ? { rel: href } : inAlto(href) ? { rel: `alto:${inAlto(href)}` } : undefined);
 
 const parsed = new WeakMap<object, Run[]>();
 function runsOf(b: Loose): Run[] {
@@ -397,7 +399,7 @@ export interface EditorOptions {
   page(): Page;
   /** The person changed the page: what changed. */
   onChange(edit: Edit): void;
-  /** What is selected, or the "/" being typed after, changed. */
+  /** What is selected, or the "/" or "@" being typed after, changed. */
   onSelect(): void;
   /** A key, before the editor acts on it. True: it is taken. */
   onKey(e: KeyboardEvent): boolean;
@@ -1058,9 +1060,9 @@ export class Editor {
     return !(e.metaKey || e.ctrlKey) && e.key.length === 1;
   }
 
-  // The "/" menu
+  // The "/" menu, and the "@" one
 
-  /** Keeps `slash` in step: it starts as a "/" is typed after a space or at a line's start, and lasts while the caret is after it. */
+  /** Keeps `slash` in step: it starts as a "/" or an "@" is typed after a space or at a line's start, and lasts while the caret is after it. */
   #slashed(prev: Block[]) {
     const at = this.#at && samePos(this.#at.anchor, this.#at.focus) ? this.#at.focus : undefined;
     const b = at && this.#block(at.id);
@@ -1068,16 +1070,31 @@ export class Editor {
     const s = this.slash;
     if (s) {
       const query = at?.id === s.id && text ? text.slice(s.from + 1, at.at) : "";
-      if (!at || at.id !== s.id || at.at <= s.from || text?.[s.from] !== "/" || /\s/.test(query) || query.length > 24) this.slash = undefined;
+      if (!at || at.id !== s.id || at.at <= s.from || text?.[s.from] !== s.sign || !naming(s.sign, query)) this.slash = undefined;
       else s.query = query;
-    } else if (at && text && text[at.at - 1] === "/" && (at.at < 2 || /\s/.test(text[at.at - 2]!))) {
+    } else if (at && text && (at.at < 2 || /\s/.test(text[at.at - 2]!))) {
+      const sign = text[at.at - 1];
+      if (sign !== "/" && sign !== "@") return;
       // Typed just now: the block is one character longer than it was.
       const was = prev.find((one) => one.id === at.id);
-      if (was !== b && plain(runsOf(was ?? START)).length === text.length - 1) this.slash = { id: at.id, from: at.at - 1, query: "" };
+      if (was !== b && plain(runsOf(was ?? START)).length === text.length - 1) this.slash = { sign, id: at.id, from: at.at - 1, query: "" };
     }
   }
 
-  /** Ends the "/" menu, leaving what was typed. */
+  /** The "@" and what was typed after it become words, which link to a person, a page or a file (a date's to nothing), and a space to go on after. */
+  tag(href: string | undefined, words: string) {
+    const s = this.slash;
+    const i = s ? this.#index(s.id) : -1;
+    if (!s || i < 0) return;
+    this.slash = undefined;
+    const b = this.blocks[i]!;
+    const runs = runsOf(b);
+    const rest = slice(runs, s.from + 1 + s.query.length);
+    const next = [...slice(runs, 0, s.from), { text: words, marks: 0, ...(href ? { href } : {}) }, ...(/^\s/.test(plain(rest)) ? [] : [{ text: " ", marks: 0 }]), ...rest];
+    this.#rebuild(this.blocks.map((one) => (one === b ? withRuns(b, next) : one)), caret(b.id, s.from + words.length + 1));
+  }
+
+  /** Ends the menu, leaving what was typed. */
   dismiss() {
     this.slash = undefined;
     this.#opts.onSelect();

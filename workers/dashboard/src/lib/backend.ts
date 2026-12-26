@@ -761,6 +761,21 @@ export async function fileTitle(app: BackendApp, id: string): Promise<string | u
   }
 }
 
+/**
+ * The person's conversations in Chat by name, as their file `id` lists them, the last added to first: its LiveWorker's
+ * titles(). None when the build it runs has no such method, or no answer comes in 5 s: the rest of what can be linked to
+ * doesn't wait on Chat.
+ */
+export async function chatNames(app: BackendApp, id: string): Promise<{ id: string; title: string }[]> {
+  try {
+    const res = await actorCall(app, id, "_rpc", "POST", { method: "titles", args: [] }, AbortSignal.timeout(5000));
+    const { result } = (res.ok ? await res.json() : {}) as { result?: { id: string; title: string }[] };
+    return result ?? [];
+  } catch {
+    return [];
+  }
+}
+
 /** This app's LiveWorkers in the user's cloud Trash ([] signed out, or when the app has none there); undefined when the cloud didn't answer. */
 export async function listTrash(app: BackendApp): Promise<TrashEntry[] | undefined> {
   if (!declares(app)) return [];

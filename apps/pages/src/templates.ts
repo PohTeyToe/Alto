@@ -110,6 +110,7 @@ export const TEMPLATES: Template[] = [
 ## Writing
 Click anywhere and type. **Enter** starts a new block: a paragraph, a heading, a row of a list, a quote, a code block, a sandbox, a table or a divider.
 - Type \`/\` for commands: a menu of every kind of block in its sections, with the assistant, a new subpage, a link to another of your pages and Templates at its top.
+- Type \`@\` to tag someone the page is shared with, to add a date, or to link to a page, a file, an app or a chat by its name.
 - Markdown works as you type. At the start of a line, then a space: \`#\` for a heading, \`-\` for a bullet, \`1.\` for a number, \`[ ]\` for a to-do, \`>\` for a quote. Three backticks make a code block and \`---\` a divider.
 - Select some words and a bar appears: **bold**, *italic*, <u>underline</u>, ~~strikethrough~~, ==highlight==, \`code\` and [links](https://alto-os.com), and the letter **A** gives them <color blue>a color</color> or <bg green>a ground</bg>.
 ## Blocks

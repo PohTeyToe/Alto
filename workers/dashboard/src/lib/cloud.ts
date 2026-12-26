@@ -894,8 +894,8 @@ export function shareLink(did: string, liveWorker: string, hash: string, key: st
 }
 
 /** A link that opens the app on a LiveWorker, for people who already hold a role in it: a share link without a key. */
-export function liveWorkerLink(did: string, id: string, hash: string): string {
-  return `${location.origin}/a/${encodeURIComponent(did)}/${encodeURIComponent(id)}?h=${hash}`;
+export function liveWorkerLink(did: string, id: string, hash?: string): string {
+  return `${location.origin}/a/${encodeURIComponent(did)}/${encodeURIComponent(id)}${hash ? `?h=${hash}` : ""}`;
 }
 
 /** The app path a share link lands on: the SDK reads it (alto.liveWorkers.launched()). */

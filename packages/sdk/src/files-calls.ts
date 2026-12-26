@@ -7,6 +7,7 @@
  */
 export const FILES_CALLS = [
   "open",
+  "links",
   "list",
   "recent",
   "create",

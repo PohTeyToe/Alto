@@ -1708,14 +1708,21 @@ code.blk {
   text-decoration-color: color-mix(in srgb, var(--blue), transparent 60%);
   text-underline-offset: 3px;
 }
-/* A link to another page is that page's name, in the ink, with a page's mark before it (Hugeicons' file) and a quiet
-   line under it. */
-.blk a[rel^="page:"] {
+/* A link to another page, or to a file, an app or a conversation in Alto (inline.ts inAlto), is its name, in the ink, with a
+   mark of what it is before it (Hugeicons') and a quiet line under it. */
+.blk a:is([rel^="page:"], [rel^="alto:"]) {
+  --mark: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M8 7L16 7'/%3E%3Cpath d='M8 11L12 11'/%3E%3Cpath d='M13 21.5V21C13 18.1716 13 16.7574 13.8787 15.8787C14.7574 15 16.1716 15 19 15H19.5M20 13.3431V10C20 6.22876 20 4.34315 18.8284 3.17157C17.6569 2 15.7712 2 12 2C8.22877 2 6.34315 2 5.17157 3.17157C4 4.34314 4 6.22876 4 10L4 14.5442C4 17.7892 4 19.4117 4.88607 20.5107C5.06508 20.7327 5.26731 20.9349 5.48933 21.1139C6.58831 22 8.21082 22 11.4558 22C12.1614 22 12.5141 22 12.8372 21.886C12.9044 21.8623 12.9702 21.835 13.0345 21.8043C13.3436 21.6564 13.593 21.407 14.0919 20.9081L18.8284 16.1716C19.4065 15.5935 19.6955 15.3045 19.8478 14.9369C20 14.5694 20 14.1606 20 13.3431Z'/%3E%3C/svg%3E");
   color: var(--ink);
   font-weight: 500;
   text-decoration-color: var(--ink-4);
 }
-.blk a[rel^="page:"]::before {
+.blk a[rel="alto:app"] {
+  --mark: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3 6.5C3 5.56936 3 5.10404 3.12236 4.72746C3.36965 3.96636 3.96636 3.36965 4.72746 3.12236C5.10404 3 5.56936 3 6.5 3C7.43064 3 7.89596 3 8.27254 3.12236C9.03364 3.36965 9.63035 3.96636 9.87764 4.72746C10 5.10404 10 5.56936 10 6.5C10 7.43064 10 7.89596 9.87764 8.27254C9.63035 9.03364 9.03364 9.63035 8.27254 9.87764C7.89596 10 7.43064 10 6.5 10C5.56936 10 5.10404 10 4.72746 9.87764C3.96636 9.63035 3.36965 9.03364 3.12236 8.27254C3 7.89596 3 7.43064 3 6.5Z'/%3E%3Cpath d='M14 6.5C14 5.56936 14 5.10404 14.1224 4.72746C14.3697 3.96636 14.9664 3.36965 15.7275 3.12236C16.104 3 16.5694 3 17.5 3C18.4306 3 18.896 3 19.2725 3.12236C20.0336 3.36965 20.6303 3.96636 20.8776 4.72746C21 5.10404 21 5.56936 21 6.5C21 7.43064 21 7.89596 20.8776 8.27254C20.6303 9.03364 20.0336 9.63035 19.2725 9.87764C18.896 10 18.4306 10 17.5 10C16.5694 10 16.104 10 15.7275 9.87764C14.9664 9.63035 14.3697 9.03364 14.1224 8.27254C14 7.89596 14 7.43064 14 6.5Z'/%3E%3Cpath d='M3 17.5C3 16.5694 3 16.104 3.12236 15.7275C3.36965 14.9664 3.96636 14.3697 4.72746 14.1224C5.10404 14 5.56936 14 6.5 14C7.43064 14 7.89596 14 8.27254 14.1224C9.03364 14.3697 9.63035 14.9664 9.87764 15.7275C10 16.104 10 16.5694 10 17.5C10 18.4306 10 18.896 9.87764 19.2725C9.63035 20.0336 9.03364 20.6303 8.27254 20.8776C7.89596 21 7.43064 21 6.5 21C5.56936 21 5.10404 21 4.72746 20.8776C3.96636 20.6303 3.36965 20.0336 3.12236 19.2725C3 18.896 3 18.4306 3 17.5Z'/%3E%3Cpath d='M14 17.5C14 16.5694 14 16.104 14.1224 15.7275C14.3697 14.9664 14.9664 14.3697 15.7275 14.1224C16.104 14 16.5694 14 17.5 14C18.4306 14 18.896 14 19.2725 14.1224C20.0336 14.3697 20.6303 14.9664 20.8776 15.7275C21 16.104 21 16.5694 21 17.5C21 18.4306 21 18.896 20.8776 19.2725C20.6303 20.0336 20.0336 20.6303 19.2725 20.8776C18.896 21 18.4306 21 17.5 21C16.5694 21 16.104 21 15.7275 20.8776C14.9664 20.6303 14.3697 20.0336 14.1224 19.2725C14 18.896 14 18.4306 14 17.5Z'/%3E%3C/svg%3E");
+}
+.blk a[rel="alto:chat"] {
+  --mark: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M21.9598 12.9919C21.6856 17.2342 18.3536 20.6134 14.1706 20.8915C13.4574 20.9389 12.7285 21.001 12 21.001C10.4054 21.001 8.95127 20.8637 7.44544 20.2902C7.44544 20.2902 5.56108 21.7589 3.69962 21.4587C3.31009 21.3959 3.11532 21.3644 3.00091 21.1343C2.8865 20.9042 3.00788 20.6756 3.25063 20.2185C3.65964 19.4483 3.92248 18.6737 3.80076 17.8306C3.73703 17.3892 3.50433 16.9974 3.27644 16.6136L3.26529 16.5948C2.62637 15.5188 2.12462 14.2975 2.04024 12.9919C1.98659 12.1617 1.98659 11.3019 2.04024 10.4717C2.31441 6.22935 5.64639 2.85011 9.8294 2.57205C11.2536 2.47738 12.7435 2.47719 14.1706 2.57205C18.3536 2.85011 21.6856 6.22935 21.9598 10.4717C22.0134 11.3019 22.0134 12.1617 21.9598 12.9919Z'/%3E%3Cpath d='M8.75 14.501H15.25M8.75 9.50098H12.25'/%3E%3C/svg%3E");
+}
+.blk a:is([rel^="page:"], [rel^="alto:"])::before {
   content: "";
   display: inline-block;
   width: 1em;
@@ -1723,8 +1730,17 @@ code.blk {
   margin-right: 0.25em;
   vertical-align: -0.14em;
   background: var(--ink-3);
-  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M8 7L16 7'/%3E%3Cpath d='M8 11L12 11'/%3E%3Cpath d='M13 21.5V21C13 18.1716 13 16.7574 13.8787 15.8787C14.7574 15 16.1716 15 19 15H19.5M20 13.3431V10C20 6.22876 20 4.34315 18.8284 3.17157C17.6569 2 15.7712 2 12 2C8.22877 2 6.34315 2 5.17157 3.17157C4 4.34314 4 6.22876 4 10L4 14.5442C4 17.7892 4 19.4117 4.88607 20.5107C5.06508 20.7327 5.26731 20.9349 5.48933 21.1139C6.58831 22 8.21082 22 11.4558 22C12.1614 22 12.5141 22 12.8372 21.886C12.9044 21.8623 12.9702 21.835 13.0345 21.8043C13.3436 21.6564 13.593 21.407 14.0919 20.9081L18.8284 16.1716C19.4065 15.5935 19.6955 15.3045 19.8478 14.9369C20 14.5694 20 14.1606 20 13.3431Z'/%3E%3C/svg%3E") center / contain no-repeat;
-  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M8 7L16 7'/%3E%3Cpath d='M8 11L12 11'/%3E%3Cpath d='M13 21.5V21C13 18.1716 13 16.7574 13.8787 15.8787C14.7574 15 16.1716 15 19 15H19.5M20 13.3431V10C20 6.22876 20 4.34315 18.8284 3.17157C17.6569 2 15.7712 2 12 2C8.22877 2 6.34315 2 5.17157 3.17157C4 4.34314 4 6.22876 4 10L4 14.5442C4 17.7892 4 19.4117 4.88607 20.5107C5.06508 20.7327 5.26731 20.9349 5.48933 21.1139C6.58831 22 8.21082 22 11.4558 22C12.1614 22 12.5141 22 12.8372 21.886C12.9044 21.8623 12.9702 21.835 13.0345 21.8043C13.3436 21.6564 13.593 21.407 14.0919 20.9081L18.8284 16.1716C19.4065 15.5935 19.6955 15.3045 19.8478 14.9369C20 14.5694 20 14.1606 20 13.3431Z'/%3E%3C/svg%3E") center / contain no-repeat;
+  -webkit-mask: var(--mark) center / contain no-repeat;
+  mask: var(--mark) center / contain no-repeat;
+}
+/* Somebody tagged: their name on a quiet ground, not a link to anywhere. */
+.blk a[rel^="person:"] {
+  padding: 1px 4px;
+  border-radius: 6px;
+  background: color-mix(in srgb, var(--blue), transparent 88%);
+  text-decoration: none;
+  -webkit-box-decoration-break: clone;
+  box-decoration-break: clone;
 }
 /* The person's pages to link to: under the link's field, the few that what is typed finds; in the dialog, all of
    them, a subpage set in under its page. The one a link goes to already is marked. */
@@ -1765,7 +1781,7 @@ code.blk {
   padding: 8px;
   color: var(--ink-3);
 }
-.doc[contenteditable="false"] a {
+.doc[contenteditable="false"] a:not([rel^="person:"]) {
   cursor: pointer;
 }
 
@@ -1833,9 +1849,40 @@ code.blk {
   width: 320px;
   max-width: calc(100vw - 16px);
   max-height: 352px;
+  overflow: hidden;
   padding: 4px;
   font-size: 13px;
   line-height: 18px;
+}
+/* The "@" menu's own: a row of tabs, which stays while what is under it scrolls. */
+.menu.floats.slash.is-tagging {
+  width: 360px;
+  max-height: 400px;
+  padding: 6px;
+}
+.slash-tabs {
+  display: flex;
+  flex: none;
+  gap: 2px;
+  padding: 4px 4px 8px;
+}
+.slash-tabs button {
+  height: 26px;
+  padding: 0 10px;
+  border-radius: 13px;
+  color: var(--ink-3);
+}
+.slash-tabs button:hover {
+  color: var(--ink);
+}
+.slash-tabs button[aria-selected="true"] {
+  background: var(--hover);
+  color: var(--ink);
+}
+.slash-note {
+  margin: 0;
+  padding: 7px 8px;
+  color: var(--ink-3);
 }
 .slash-group {
   display: flex;
@@ -1874,6 +1921,24 @@ code.blk {
 }
 .slash-item > span {
   flex: none;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.is-tagging .slash-item > span:not(.slash-face) {
+  flex: 0 1 auto;
+}
+.slash-item > .slash-face {
+  display: grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+}
+.slash-face > img {
+  width: 18px;
+  height: 18px;
+  border-radius: 5px;
 }
 .slash-item > small {
   min-width: 0;

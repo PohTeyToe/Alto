@@ -24,7 +24,7 @@ import { NO_ANSWER, liveWorkerHost } from "./live-workers/hosts";
 import { fileAppErrorReport, fileAppPerfReport, fileShellCount, fileShellError, noLongerOpens, reportOpenRefusal } from "./error-filing";
 import { ackRemoved, findLiveWorkerLiveFile, getLiveFile, liveFilesOf, liveFileTitle, peekRemoved, takeRemoved, updateLiveFile, type LiveFile } from "./live-files";
 import { DEVICE, fileShown, findFile, hostLabel, keepsFilesOnHosts, loadTrash, moveToHost, newOf, openHomeFile } from "./files";
-import { findOwnFile, listOwn, loadOwnFiles, ownFolderId, recentOwn } from "./app-files";
+import { findOwnFile, linksFor, listOwn, loadOwnFiles, ownFolderId, recentOwn } from "./app-files";
 import { saveTab } from "./drafts";
 import { accountNeeded, createFile, isCloudDraft, pickFiles, saveFile, sandboxed, sandboxFile } from "./picker";
 import { addLocation, allFiles, APP_OFF_HOME, APP_ON_HOME, appOnHome, BROWSE_ASKS_AGAIN, BROWSE_PARTS, closeOpenWebOf, DOWNLOAD, downloadListed, DRAFT, DROP, dropListed, filesChange, FORK, forkListed, IN_TRASH, LEAVE, leave, liveFileToOpen, NEW_APP, NEW_LOCATION, OFF_HOME, offHome, REMOVE, removeListed, TOOLS, toolsOf, CONNECTIONS, connectionsOf, DEPENDENCIES, dependenciesOf, PERMISSIONS, permissionsOf, UNPIN_IT, PIN_IT, pinListed, UPDATES, updatesOf, CODE, codeOf, listedApp, SANDBOX, sandboxOf } from "./files-app";
@@ -172,6 +172,7 @@ const API_OF: Record<string, Api> = {
   "alto:files-list": "files",
   "alto:files-recent": "files",
   "alto:files-open": "files",
+  "alto:files-links": "files",
   "alto:files-new": "files",
   "alto:files-save": "files",
   "alto:files-open-address": "files",
@@ -376,6 +377,12 @@ async function cloudRequest(
       const picked = await pickFiles(current, { multiple: msg.multiple === true, ...(kind ? { kind } : {}) });
       if (!picked) throw new CloudError("cancelled", "Nothing was picked.");
       return picked;
+    }
+    case "alto:files-links": {
+      // alto.files.links(): the person's files, apps and chats by name, once they allowed it; with `ask` false they aren't asked.
+      if (msg.ask === false && !(await grantsOf(did)).names) throw new CloudError("not-asked", `${current.name} hasn't asked to see the names of your files.`);
+      if (!(await requestPermission(current, "names"))) throw new CloudError("denied", `${current.name} isn't allowed to see the names of your files, apps and chats. Allow it in Settings or App info.`);
+      return { links: await linksFor(did) };
     }
     case "alto:files-list":
     case "alto:files-recent": {
@@ -2091,8 +2098,8 @@ export function launch(
         const reply = (body: Record<string, unknown>) =>
           post({ type: "alto:permission:reply", id: typeof msg.id === "string" ? msg.id : "", ...body });
         // Notifications are Alto's to ask about (as the app opens, or from its notice in the avatar's menu), and agent
-        // sessions alto.agents' to (cloudRequest): the frame can neither ask for them here nor read them.
-        if (!isCapability(msg.cap) || msg.cap === "notifications" || msg.cap === "agents") {
+        // sessions alto.agents' to, and names alto.files.links()'s (cloudRequest): the frame can neither ask for them here nor read them.
+        if (!isCapability(msg.cap) || msg.cap === "notifications" || msg.cap === "agents" || msg.cap === "names") {
           reply({ error: "bad-request", message: "Unknown capability." });
           break;
         }

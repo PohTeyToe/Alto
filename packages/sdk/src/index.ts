@@ -212,6 +212,15 @@ export interface AssistantContext {
   draft?: string;
 }
 
+/** Something outside the app to link to (alto.files.links()): its name and a link that opens it, never what is in it. */
+export interface Linkable {
+  kind: "file" | "app" | "chat";
+  name: string;
+  url: string;
+  /** The app it is in, or the app itself. `ext`: a file's, its app's alto.extension, never part of the name. `icon`: an app's, a data: URL. */
+  app: { did: string; name: string; ext?: string; icon?: string };
+}
+
 /** One file in alto.files.all(): where it is and what it is, never its data. */
 export interface IndexedFile {
   key: string;
@@ -2212,9 +2221,19 @@ export const alto = {
     /** The shell's Open dialog, or with an address, one of this app's own files in its tab (see openFiles). */
     open: openFiles,
     /**
+     * What the person can go to outside this app, to link to: the other apps' files, their apps, and their conversations
+     * in Chat, in that order. Each is a name and a link that opens it (alto.openExternal(url)), never what is in it.
+     * Alto asks the person once per app; when they say no this rejects with CloudError "denied". `ask: false`: rejects
+     * with "not-asked" rather than ask them now. A file's link keeps working when it is renamed or moved, and opens only
+     * for those it is shared with; a conversation's opens only for the person.
+     */
+    async links({ ask: mayAsk = true }: { ask?: boolean } = {}): Promise<Linkable[]> {
+      return (await ask<{ links: Linkable[] }>("alto:files-links", { ask: mayAsk }, PERSON_MS)).links;
+    },
+    /**
      * This app's files the person owns or that are shared with them, on every host the shell is signed in to and this
-     * device, by name: what each is and where, never its data. Only this app's own type: other apps' files come only
-     * through the shell's Open dialog. `folder`: only those in that folder ("" the top, "Work/Plans" deeper).
+     * device, by name: what each is and where, never its data. Only this app's own type: another app's file is
+     * only linked to, by links(). `folder`: only those in that folder ("" the top, "Work/Plans" deeper).
      * Rejects with CloudError "unreachable" while Alto can't read the person's cloud files, rather than leave them out;
      * files on another host of theirs that doesn't answer are left out.
      */

@@ -5,16 +5,20 @@
 // given its address, after finding that address among this app's files the person can reach. Anything else
 // (another app's file, one they can't reach, an address that names nothing) gets the one answer "no-file", but while a
 // host that may have it doesn't answer: "unreachable". Other
-// apps' files reach an app only through the shell's Open and New dialogs (src/lib/picker.ts).
-import type { AppSummary, InstalledApp } from "./apps";
-import { backendApp, liveWorkersByHost } from "./backend";
-import { filesOfApp, filesUnread, FOLDERS, ownCloudTree } from "./cloud";
-import type { AppFile } from "../../../../packages/sdk/src/index.ts";
-import { fileUrl, folderNames, homeFiles, hostLabel, isShared, type HomeFile, type HostFolder, type HostName } from "./files";
+// apps' files reach an app only as names and links (linksFor), once the person allowed it that ("names", permissions.ts).
+import { getApp, listApps, type AppSummary, type InstalledApp } from "./apps";
+import { assistantNow } from "./assistant";
+import { backendApp, chatNames, liveWorkersByHost } from "./backend";
+import { filesOfApp, filesUnread, FOLDERS, liveWorkerLink, ownCloudTree } from "./cloud";
+import type { AppFile, Linkable } from "../../../../packages/sdk/src/index.ts";
+import { fileUrl, folderNames, homeFiles, hostLabel, isShared, loadFileTree, type HomeFile, type HostFolder, type HostName } from "./files";
 import { hiddenLiveWorkers, liveFilesOf, type LiveFile } from "./live-files";
 import type { LiveWorkerEntry } from "./live-workers/hosts";
 import { CLOUD } from "./live-workers/model";
+import { mayListFiles } from "./public-apps";
+import { shownName } from "./shown-name";
 import { asTheyCome } from "./so-far";
+import { parseDid } from "./swbn/identity";
 import { toBase64Url } from "./swbn/keys";
 
 
@@ -103,6 +107,33 @@ export function startLists(own: readonly Own[]): { recent: Own[]; all: Own[] } {
   return { recent: homeFirst(recentOwn(own, START_RECENT)), all: homeFirst(listOwn(own)) };
 }
 
+
+/**
+ * alto.files.links(): what the person can go to outside the app, by name: the other apps' files, the last opened here
+ * first, then the other apps here in Home's order, then their conversations in Chat. A file is by its id, not its address: the
+ * link outlives a rename and doesn't say whose it is. No draft, which goes when it isn't saved.
+ */
+export async function linksFor(did: string): Promise<Linkable[]> {
+  const [{ files, states }, apps] = await Promise.all([loadFileTree(), listApps()]);
+  if (states.get(CLOUD) === "unreachable") throw filesUnread();
+  // Chat's one file is the person's conversations. A link opens one only in Chat itself (pages/ChatOpen.tsx).
+  const chat = assistantNow();
+  const chats = chat?.own ? files.find((f) => f.app.bundleId === chat.did && f.liveWorker && f.role === "owner") : undefined;
+  return [
+    ...files.flatMap(({ app, title, liveWorker, role, draft }): Linkable[] =>
+      liveWorker && role && !draft && app.bundleId !== did && app.bundleId !== chat?.did && !mayListFiles(app.bundleId)
+        ? [{ kind: "file", name: title, url: liveWorkerLink(app.bundleId, liveWorker), app: { did: app.bundleId, name: shownName(app.name, app.bundleId), ...(app.extension ? { ext: app.extension } : {}) } }]
+        : [],
+    ),
+    ...apps.flatMap((app): Linkable[] => {
+      const name = shownName(app.name, app.bundleId);
+      return app.bundleId !== did && parseDid(app.bundleId) ? [{ kind: "app", name, url: `${location.origin}/a/${encodeURIComponent(app.bundleId)}`, app: { did: app.bundleId, name, ...(app.icon ? { icon: app.icon } : {}) } }] : [];
+    }),
+    ...(chats && chat?.app ? await chatNames(backendApp((await getApp(chat.app.id))!), chats.liveWorker!) : []).map(
+      ({ id, title }): Linkable => ({ kind: "chat", name: title, url: `${location.origin}/chat/${encodeURIComponent(id)}`, app: { did: chat!.did, name: chat!.name } }),
+    ),
+  ];
+}
 
 /**
  * One app's files as the Files app lists them, but each on its own: a workspace (a file on this device naming several) doesn't

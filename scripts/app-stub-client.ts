@@ -121,6 +121,20 @@ alto.liveFile = async () => (__ALTO_STUB_START__ && !opened && !localId ? undefi
 alto.files.open = (async () => ({ ids: [file.actor ?? file.id] })) as typeof alto.files.open;
 alto.liveWorkers.open = async (id) => Object.assign(new LiveWorker(id), { roles: [shared ?? ("owner" as const)] });
 alto.markSpace = async () => 0;
+// What there is to link to, which Alto asks the person about once: here the first call that may ask is their yes.
+let linksAllowed = false;
+alto.files.links = async ({ ask = true } = {}) => {
+  if (!(linksAllowed ||= ask)) throw new CloudError("not-asked", "This app hasn't asked to see the names of your files.");
+  const link = (kind: "file" | "app" | "chat", name: string, ext: string, path: string) => {
+    const did = `did:web:alto-os.com:apps:${ext}`;
+    return { kind, name, url: `https://alto-os.com/${path.replace("*", encodeURIComponent(did))}`, app: { did, name: ext[0]!.toUpperCase() + ext.slice(1), ...(kind === "file" ? { ext } : {}) } };
+  };
+  return [
+    ...[["Launch board", "canvas"], ["Alto-Satin.png", "preview"], ["Q1 plan", "slides"], ["Demo.mp4", "preview"], ["Landing", "frame"]].map(([name, ext], i) => link("file", name!, ext!, `a/*/cloud-File-stub${i}`)),
+    ...["Canvas", "Slides", "Stickies"].map((name) => link("app", name, name.toLowerCase(), "a/*")),
+    ...["A tracker for my plants", "Make the header smaller", "Which font does Alto use on the home screen?"].map((name, i) => link("chat", name, "chat", `chat/stub${i}`)),
+  ];
+};
 /** A file of the app in this tab, with the rest of the address (?role) as it is. "stub" is the one an app without a start page opens on. */
 const go = (id: string) => {
   const to = new URL(location.href);

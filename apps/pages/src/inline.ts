@@ -62,11 +62,21 @@ const PAGE = /^page:[\w.:-]{1,128}$/;
 /** The page a link is to, by its file's id, if it is to one. */
 export const pageOf = (href: string | undefined): string | undefined => (href && PAGE.test(href) ? href.slice(5) : undefined);
 
-/** A link a page may hold: http, https or mailto, with https put before a bare address; or one to another page. Undefined for anything else. */
+/** Somebody on the page, tagged in its words: "person:" and their id in this app. */
+const PERSON = /^person:[\w.:-]{1,128}$/;
+export const personOf = (href: string | undefined): string | undefined => (href && PERSON.test(href) ? href.slice(7) : undefined);
+
+/** What of Alto's a web link goes to, if to one: a file of any app, an app, or a conversation in Chat (alto.files.links()). */
+export const inAlto = (href: string | undefined): "file" | "app" | "chat" | undefined => {
+  const [, did, id] = /^https?:\/\/[^/]+\/a\/(did%3A[^/?#]+)(\/.)?/i.exec(href ?? "") ?? [];
+  return did ? (id ? "file" : "app") : /^https:\/\/alto-os\.com\/chat\/./.test(href ?? "") ? "chat" : undefined;
+};
+
+/** A link a page may hold: http, https or mailto, with https put before a bare address; or one to another page, or to a person. Undefined for anything else. */
 export function linkOf(typed: string): string | undefined {
   const text = typed.trim();
   if (!text || /\s/.test(text)) return undefined;
-  if (PAGE.test(text)) return text;
+  if (PAGE.test(text) || PERSON.test(text)) return text;
   const href = /^[a-z][a-z0-9+.-]*:/i.test(text) ? text : `https://${text}`;
   // A ")" would end the link where Markdown writes it.
   return /^(https?:\/\/|mailto:)[^\s]+$/i.test(href) && href.length <= 2000 ? href.replace(/\)/g, "%29") : undefined;

@@ -94,6 +94,7 @@ Handled by Alto's shell.
 | `alto:files-list` | `app ↔ shell` (`ask`) | `{ folder?: string }` → `{ files: AppFile[] }` | Lists this app's own reachable files (optionally within a folder). |
 | `alto:files-recent` | `app ↔ shell` (`ask`) | `{ limit?: number }` → `{ files: AppFile[] }` | Returns this app's recently opened files. |
 | `alto:files-open` | `app ↔ shell` (`ask`) | `{ multiple?: boolean, kind?: string }` → `{ ids: string[], workspace?: string }` | Opens the shell's file picker for this app. |
+| `alto:files-links` | `app ↔ shell` (`ask`) | `{ ask?: boolean }` → `{ links: Linkable[] }` | Lists the person's other apps' files, apps and conversations in Chat by name, each with a link that opens it, once they allowed the app that. `ask: false` rejects with `not-asked` instead of asking. |
 | `alto:files-new` | `app ↔ shell` (`ask`) | `{ kind?: string }` → `{ actor: string }` | Opens the shell's New file dialog and returns the new LiveWorker actor ID. |
 | `alto:files-open-address` | `app ↔ shell` (`ask`) | `{ address: string }` → `{}` | Opens one of this app's own files by address. |
 | `alto:files-all` | `app ↔ shell` (`ask`) | `{}` → `FileIndex` | Privileged (Files app only): lists indexed files and folders across all apps and hosts. |

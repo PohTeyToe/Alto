@@ -12,6 +12,11 @@ block's words are inline Markdown (`backend/src/doc.ts` says how).
 
 - **Subpages and links.** A page can be inside another (its `parent`), and a
   link can go to another of the person's pages (`page:<file id>`).
+- **"@"** opens a menu of who the page is shared with, a few days, and what
+  the person can link to: their pages, and their files in other apps, their apps
+  and their conversations in Chat, by name (`alto.files.links()`, which Alto asks
+  the person about the first time they open one of those tabs). A person tagged is a link too (`person:<their id in this app>`). Nobody is told
+  that they were tagged.
 - **Comments** are beside the page, not in it (`src/comments.tsx`): about some
   words, which stay marked, or a whole block, in threads with replies and
   reactions.

@@ -9,6 +9,7 @@
 //   **bold**   *italic*   <u>underline</u>   ~~struck~~   ==highlighted==   `code`   [words](https://example.com)
 //   <color red>words in a color</color>   <bg yellow>words on one</bg>   (COLORS, below, has the colors' names)
 //   [a page's name](page:<its file's id>)   a link to another page
+//   [@their name](person:<their id>)   somebody the page is shared with, tagged
 //
 // A backslash before one of \ * ~ ` [ ] < = writes it plainly, and a line break inside a block is "\n". A code block's
 // words are plain: nothing in them is a mark. So are a math block's, which are LaTeX: the page shows the equation they
