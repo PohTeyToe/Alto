@@ -35,7 +35,8 @@ the real cloud, ending a real Google sign-in, an app's own token being refused.
    request came from, and deletes. If it stops, or a line says `FAILED`, run it again: it goes on from what is left. It ends
    only when every app's store was asked again and has nothing of them. What fails each time, for good, can be left out:
    `--skip="<its name, as the line has it>"`. It may go on naming them: look at it first, tell them, and the record keeps
-   its name. Their own data in the account still goes.
+   its name. Their own data in the account still goes. Once it is deleted by hand, and they were told what step 7 lists:
+   `told <id> --gone`. Until then the record stays, past its 6 months too.
 7. Read the list under `NOT ENDED THERE`, at the end: sign-ins whose provider (GitHub, their Atmosphere server, Google, a
    server they added) didn't say it ended them, or where a run stopped before anyone knew. Tell the person to remove Alto
    there. The record keeps the list, of every run: `due` shows it again. Once the account is deleted and
@@ -60,7 +61,7 @@ passes to the one they named, or stays with those it is shared with, and has no 
 ## What stays
 
 Each of these must be in the privacy policy too (workers/dashboard/explore/legal/privacy.md): in "How long we keep it", with its
-reason in "Why we use it", and in "Who else gets it" when someone else is told of it.
+reason in "Why we use it", and in "Who else gets it" when someone else is told of it. So must an entry's exceptions.
 
 - What they wrote in other people's files. It is the files' owners'. The plan counts these files.
 - What an app sent elsewhere, and copies others made of their files.
