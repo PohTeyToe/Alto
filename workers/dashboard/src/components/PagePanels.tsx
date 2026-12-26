@@ -9,6 +9,7 @@ import { mine } from "../lib/brought";
 import { openApp } from "../lib/files";
 import { earlierHome, restoreEarlier } from "../lib/home-sync";
 import { setHomeView, useHomeView } from "../lib/home-view";
+import { appPin } from "../lib/pinned";
 import { useRemovals } from "../lib/remove-app";
 import { say } from "../lib/say";
 import { useStorePlace } from "../lib/store-role";
@@ -25,9 +26,6 @@ import type { Where } from "./QuickOpen";
 import { barFocus, flatBar, floatBar, switchToggle } from "./looks";
 
 export type Thing = { key: string; name: string; picture: ReactNode; open: () => Promise<Where | undefined> };
-
-/** A pinned app's key among the pins (lib/pinned.ts), beside the files' own keys, as the sidebar has it. */
-export const appPin = (id: string) => `app:${id}`;
 
 export const appThing = (app: AppSummary): Thing => ({
   key: appPin(app.id),

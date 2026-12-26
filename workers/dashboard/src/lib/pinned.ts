@@ -1,7 +1,9 @@
 // The files, folders and apps the person pinned: they stand in the sidebar's Pinned, over Recents (components/NavSidebar.tsx),
 // on a new tab and in Library, and a start page's card says a file is (start/StartPane.tsx). Kept on this device, as how Recents shows is: each file
-// by its key (lib/files.ts HomeFile.key), each app by appPin ("app:<id>", NavSidebar.tsx), each folder by folderPin, the newest pin last.
+// by its key (lib/files.ts HomeFile.key), each app by appPin, each folder by folderPin, the newest pin last.
+import type { AppSummary } from "./apps";
 import { deviceStore } from "./device-store";
+import type { HomeFile, HostFolder } from "./files";
 
 const pins = deviceStore<readonly string[]>("alto:pinned", (kept) => (Array.isArray(kept) ? kept.filter((k): k is string => typeof k === "string") : []));
 
@@ -9,8 +11,20 @@ const pins = deviceStore<readonly string[]>("alto:pinned", (kept) => (Array.isAr
 export const usePinned = pins.use;
 export const readPinned = pins.read;
 
+/** An app's key among the pins. */
+export const appPin = (id: string) => `app:${id}`;
+
 /** A folder's key among the pins, which is Library's id for it. */
 export const folderPin = (host: string, id: string) => `folder:${host}:${id}`;
+
+/** What is pinned as it shows, the newest pin first: each pin's app, file or folder among all there are, and none for one that isn't there. */
+export const pinnedThings = (pins: readonly string[], apps: AppSummary[], files: HomeFile[], folders: HostFolder[] = []) =>
+  [...pins].reverse().flatMap((key): ({ app: AppSummary } | { file: HomeFile } | { folder: HostFolder })[] => {
+    const app = apps.find((a) => appPin(a.id) === key);
+    const file = files.find((f) => f.key === key);
+    const folder = folders.find((d) => folderPin(d.host, d.id) === key);
+    return app ? [{ app }] : file ? [{ file }] : folder ? [{ folder }] : [];
+  });
 
 // Library names a file "file:" and its key, and an app and a folder as they are pinned.
 const FILE = "file:";

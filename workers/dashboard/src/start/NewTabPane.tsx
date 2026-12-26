@@ -17,7 +17,7 @@ import { AccountButton } from "../components/HeaderMenus";
 import { usePages } from "../components/HeaderNav";
 import { Icon } from "../components/Icon";
 import { NavOpen } from "../components/NavSidebar";
-import { PageBar, PagePanels, SwitchRow, TellPanePanels, Tile, appPin, appThing, useApps, usePagePanels, type Thing } from "../components/PagePanels";
+import { PageBar, PagePanels, SwitchRow, TellPanePanels, Tile, appThing, useApps, usePagePanels, type Thing } from "../components/PagePanels";
 import { Wallpaper } from "../components/Wallpaper";
 import { HitIcon, NothingFound, goTo, useFound, type Hit, type Where } from "../components/QuickOpen";
 import { alone, appPane } from "../components/looks";
@@ -28,7 +28,7 @@ import { isAppItself } from "../lib/live-files";
 import { forkRefusal } from "../lib/fork";
 import { useOpenedApps } from "../lib/opened-apps";
 import { browseAt, openBrowse } from "../lib/open-browse";
-import { folderPin, usePinned } from "../lib/pinned";
+import { appPin, folderPin, pinnedThings, usePinned } from "../lib/pinned";
 import { say } from "../lib/say";
 import { useStorePlace } from "../lib/store-role";
 import { NEW_TAB_ID, STORE_PATH, pageTabAt } from "../lib/tab-ids";
@@ -77,16 +77,10 @@ export function NewTabPane({ active, side }: { active: boolean; side?: boolean }
       },
     });
     const ofFile = (file: HomeFile): Thing => ({ key: file.key, name: file.title, picture: <FileGlyph app={file.app} name={file.title} size={56} />, open: async () => ({ tab: await openHomeFile(file) }) });
-    // Which files are an app itself, not a file of it (live-files.ts), or its home file: the app's tile stands for those.
+    const pinned = pinnedThings(pins, apps, files, folders).map((p) => ("app" in p ? appThing(p.app) : "file" in p ? ofFile(p.file) : ofFolder(p.folder)));
+    // Which files are an app itself, not a file of it (live-files.ts), or its home file: among what was used last, the app's tile stands for those.
     const here = files.flatMap((f) => f.liveFile ?? []);
     const own = files.filter((f) => !(f.home || (f.liveFile && isAppItself(f.app, f.liveFile, here))));
-    // The newest pin first, as the sidebar's Pinned has them.
-    const pinned = [...pins].reverse().flatMap((key): Thing[] => {
-      const app = apps.find((a) => appPin(a.id) === key);
-      const file = own.find((f) => f.key === key);
-      const folder = folders?.find((d) => folderPin(d.host, d.id) === key);
-      return app ? [appThing(app)] : file ? [ofFile(file)] : folder ? [ofFolder(folder)] : [];
-    });
     // What was used last, a file or an app, the latest first.
     const used = [
       ...own.flatMap((file) => (file.at && !pins.includes(file.key) ? [{ at: Math.max(file.at, file.updated ?? 0), thing: ofFile(file) }] : [])),
