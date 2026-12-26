@@ -111,7 +111,9 @@ final class FilePage: NSObject, WKNavigationDelegate, WKUIDelegate {
   }
 
   func webView(_ view: WKWebView, createWebViewWith config: WKWebViewConfiguration, for action: WKNavigationAction, windowFeatures: WKWindowFeatures) -> WKWebView? {
-    if let url = action.request.url, ["https", "http", "mailto", "tel"].contains(url.scheme) { UIApplication.shared.open(url) }
+    // Safari is signed in to Alto too: of Alto's own addresses it gets only those a link may open.
+    if let url = action.request.url, ["https", "http", "mailto", "tel"].contains(url.scheme),
+      url.originText != AltoServer.shared.origin.originText || Linked.has(url) { UIApplication.shared.open(url) }
     return nil
   }
 

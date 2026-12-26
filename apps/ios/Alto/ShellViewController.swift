@@ -145,9 +145,19 @@ final class ShellViewController: UIViewController {
   func openLink(_ url: URL) {
     guard let page = Origin.page(for: url) else { return }
     topmost.dismiss(animated: true)
+    enter(page)
+  }
+
+  /// The one way a link gets into Alto's page, whoever made it: another app, or an app's frame that asks for a new window.
+  /// Only a page a link may open, by its address alone (never the request, which a form can fill in), and asked again as
+  /// WebKit is about to load it (`linking`). False: it isn't one.
+  @discardableResult
+  private func enter(_ page: URL) -> Bool {
+    guard Origin.opens(page) else { return false }
     web.stopLoading()
     linking = true
     web.load(URLRequest(url: page))
+    return true
   }
 
   func openAppFile(_ url: URL) {
@@ -269,7 +279,7 @@ extension ShellViewController: WKNavigationDelegate {
 extension ShellViewController: WKUIDelegate {
   func webView(_ webView: WKWebView, createWebViewWith configuration: WKWebViewConfiguration, for action: WKNavigationAction, windowFeatures: WKWindowFeatures) -> WKWebView? {
     guard let url = action.request.url else { return nil }
-    if Origin.owns(url) { web.load(action.request) } else { openOutside(url) }
+    if !Origin.owns(url) { openOutside(url) } else if !enter(url) { tell("Alto can't open this link", "It goes to a part of Alto that no link opens.") }
     return nil
   }
 
