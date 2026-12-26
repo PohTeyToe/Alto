@@ -39,8 +39,8 @@ export function dictate({ into, write, heard, ended, mayRestart }: ({ into: HTML
     if (dropped) return;
     const said = Array.from(e.results, (one) => one[0]!.transcript).join(" ").replace(/\s+/g, " ").trim();
     if (!into) return heard(said);
-    // Changed by something other than typing, such as a menu.
-    if (into.value !== wrote) return drop();
+    // Changed by something other than typing, such as a menu, or no longer on the page: its words may be elsewhere by now.
+    if (into.value !== wrote || !into.isConnected) return drop();
     const { selectionStart: from, selectionEnd: to } = into;
     const within = from < wrote.length;
     flushSync(() => write(before + (said && /\S$/.test(before) ? " " : "") + said));
