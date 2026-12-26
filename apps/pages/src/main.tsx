@@ -78,7 +78,7 @@ import { useMarquee } from "alto-ui/marquee";
 import { Fragment, lazy, Suspense, useCallback, useEffect, useId, useLayoutEffect, useReducer, useRef, useState, type CSSProperties, type FormEvent, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
 import { createRoot } from "react-dom/client";
 import { StatewireClient, useStatewire, type Statewire } from "statewire";
-import { addComment, apply, CODES, COMMENTS, diff, editComment, MAX, reactComment, readComment, readEdit, removeComment, resolveComment, sandboxText, SOLIDS, tableText, type Block, type CommentInput, type Edit, type Kind } from "../backend/src/doc";
+import { addComment, apply, CODES, COMMENTS, diff, editComment, MAX, reactComment, readComment, readEdit, removeComment, resolveComment, sandboxText, SOLIDS, tableText, type Block, type CommentInput, type Edit, type Kind, type Where } from "../backend/src/doc";
 import type { About, Commands, State } from "../backend/src/host";
 import { GLYPHS } from "../backend/src/glyphs";
 import { assistantOf } from "./assistant";
@@ -88,6 +88,7 @@ import { Editor } from "./editor";
 import { Glyph, GLYPH, glyphOf } from "./glyphs";
 import { IconPicker } from "./icon-picker";
 import { Composer, Marks, offsetIn, Thread, Threads, type About as Quoted, type Writer } from "./comments";
+import { Peers, whereNow, type Cursor } from "./peers";
 import { Sandbox } from "./sandbox";
 import { DocTable } from "./table";
 import { BIT, COLORS, fromMarkdown, linkOf, pageOf, plain, type Color, type Mark } from "./inline";
@@ -793,22 +794,37 @@ type AppInfo = {
   events: { name: string; description?: string }[];
   /** Alto is around the page (alto.ready() answered): it is what checks an app's keys. */
   inAlto: boolean;
+  /** This copy is a development build (`alto dev`): signed with a key on this device, under a DID of its own (`devDid`), not a release. */
+  dev: boolean;
+  devDid?: string;
+  /** The newest release the app's feed lists, as "0.0.1 (1)"; undefined where the feed has none or couldn't be read. */
+  released?: string;
 };
+/**
+ * Who Pages is, as it is published: its DID and its feed. A development build's manifest has a key's DID in their
+ * place, and App info says of the app what is true of the app, whichever copy of it is running.
+ */
+const PUBLISHED = { did: "did:web:alto-os.com:apps:pages", feed: "https://alto-os.com/apps/pages/feed.json" };
 let appInfo: Promise<AppInfo> | undefined;
 const readAppInfo = () =>
   (appInfo ??= (async () => {
     type Manifest = { name?: string; description?: string; version?: string; alto?: { did?: string; build?: number; extension?: string; apis?: string[]; network?: string[] | "public"; actors?: object; mcp?: boolean; mcpListing?: string; update?: string } };
     const m = (await (await fetch("/manifest.webmanifest")).json()) as Manifest;
-    const did = m.alto?.did;
+    const dev = !!m.alto?.did && !m.alto.did.startsWith("did:web:");
+    const did = dev || !m.alto?.did ? PUBLISHED.did : m.alto.did;
+    const update = m.alto?.update ?? PUBLISHED.feed;
     // did:web:<host>:<a>:<b> is the document at https://<host>/<a>/<b>/did.json (at /.well-known/did.json with no path).
     const web = did?.startsWith("did:web:") ? did.slice(8).split(":").map(decodeURIComponent) : undefined;
     const document = web && `https://${web[0]}/${web.length > 1 ? web.slice(1).join("/") : ".well-known"}/did.json`;
-    const [listed, keys, inAlto] = await Promise.all([
+    const [listed, keys, inAlto, feed] = await Promise.all([
       // What it offers agents, where its listing can be read: an app with none lists nothing.
       (m.alto?.mcpListing ? fetch(`/${m.alto.mcpListing}`).then((r) => r.json(), () => ({})) : {}) as Promise<Partial<Pick<AppInfo, "tools" | "events">>>,
       document ? fetch(document).then((r) => (r.ok ? (r.json() as Promise<unknown>) : null), () => undefined) : undefined,
       alto.ready().then(() => true, () => false),
+      // The releases its feed lists: the newest is the one a new copy gets.
+      fetch(update).then((r) => (r.ok ? (r.json() as Promise<{ versions?: { version?: string; build?: number }[] }>) : undefined), () => undefined),
     ]);
+    const newest = [...(feed?.versions ?? [])].sort((a, b) => (b.build ?? 0) - (a.build ?? 0))[0];
     return {
       name: m.name ?? "",
       description: m.description ?? "",
@@ -825,10 +841,13 @@ const readAppInfo = () =>
       network: m.alto?.network,
       backend: !!m.alto?.actors,
       agents: !!m.alto?.mcp,
-      update: m.alto?.update,
+      update,
       tools: listed.tools ?? [],
       events: listed.events ?? [],
       inAlto,
+      dev,
+      devDid: dev ? m.alto?.did : undefined,
+      released: newest?.version ? `${newest.version}${newest.build !== undefined ? ` (${newest.build})` : ""}` : undefined,
     };
   })());
 /** The first sentence of what a tool or an event says of itself: the rest is for the agent that calls it. */
@@ -890,8 +909,11 @@ function About({ onCommands, say }: { onCommands: () => void; say: (text: string
   };
   const open = (href: string) => void alto.openExternal(href).catch((e: unknown) => say(errorText(e), true));
   // Verified is Alto's word: it opens a did:web app only when the build is signed by a key that DID's document lists.
-  const dev = !!info?.did && !info.did.startsWith("did:web:");
+  // A development build is this device's own copy: what is said of the app holds for its releases, not for this copy.
+  const dev = !!info?.dev;
   const verified = !!info && info.inAlto && !dev && !!info.author;
+  /** This copy's version: a release's number, or what it is in its place. */
+  const build = info?.version ?? (dev ? "A development build, on this device" : "Not a release");
   return (
     <SkeletonReveal
       loading={!info}
@@ -919,6 +941,7 @@ function About({ onCommands, say }: { onCommands: () => void; say: (text: string
               <p>
                 {info.author ? `By ${info.author}` : "A development build"}
                 {verified && <Icon name={CheckmarkBadge01Icon} size={14} />}
+                {dev && info.author && " · development build"}
               </p>
             </div>
           </div>
@@ -927,7 +950,13 @@ function About({ onCommands, say }: { onCommands: () => void; say: (text: string
             <p>{info.description}</p>
             <dl>
               <dt>Version</dt>
-              <dd>{info.version ?? "Not released yet"}</dd>
+              <dd>{build}</dd>
+              {info.released && info.released !== info.version && (
+                <>
+                  <dt>Released</dt>
+                  <dd>{info.released}</dd>
+                </>
+              )}
               <dt>Files</dt>
               <dd>One page a file{info.extension ? `, ending in .${info.extension}` : ""}</dd>
               <dt>Keyboard</dt>
@@ -948,7 +977,7 @@ function About({ onCommands, say }: { onCommands: () => void; say: (text: string
                 {verified
                   ? `Yes. Alto checked that this build is signed by a key ${info.author} lists.`
                   : dev
-                    ? "No. A development build is signed with a key on this device, which no author answers for."
+                    ? `Not this copy. It is a development build, signed with a key on this device. The released Pages is signed by a key ${info.author ?? "its author"} lists, which Alto checks as it installs it.`
                     : "Not checked here. Alto checks an app's keys as it installs it, and this page runs outside Alto."}
               </dd>
             </dl>
@@ -985,7 +1014,9 @@ function About({ onCommands, say }: { onCommands: () => void; say: (text: string
             {info.update ? (
               <dl>
                 <dt>This build</dt>
-                <dd>{info.version ?? "Not released yet"}</dd>
+                <dd>{build}</dd>
+                <dt>Newest release</dt>
+                <dd>{info.released ?? "None yet"}</dd>
                 <dt>Feed</dt>
                 <dd>
                   <button type="button" className="about-link" onClick={() => open(info.update!)}>
@@ -1004,6 +1035,12 @@ function About({ onCommands, say }: { onCommands: () => void; say: (text: string
             <dl>
               <dt>DID</dt>
               <dd className="about-code">{info.did ?? "None"}</dd>
+              {info.devDid && (
+                <>
+                  <dt>This copy</dt>
+                  <dd className="about-code">{info.devDid}</dd>
+                </>
+              )}
               {info.document && (
                 <>
                   <dt>did.json</dt>
@@ -1209,7 +1246,7 @@ function Outline({ heads, reading, onGo }: { heads: Head[]; reading?: string; on
  * pages, this one or another (its pin, the page it is under). `people`: who has the page open now, this
  * person first.
  */
-function Sheet({ file, state, canEdit, people, author, who, self, send, onComment, onResolve, onUncomment, onRecomment, onReact, say, onDuplicate, onDelete, onMake, onChange, onShare, editor: held }: { file: string; state: State; canEdit: boolean; people: Person[]; author?: { name?: string; image?: string; me: boolean }; who: (author: string) => Writer; self: Writer; send: (edit: Edit) => void; onComment: (comment: CommentInput) => void; onResolve: (id: string, resolved: boolean) => void; onUncomment: (id: string) => void; onRecomment: (id: string, text: string) => void; onReact: (id: string, reaction: string) => void; say: (text: string, problem?: boolean) => void; onDuplicate: () => void; onDelete: () => void; onMake: (edit: Edit) => void; onChange: (actor: string, edit: Edit) => Promise<unknown>; onShare: () => void; editor: { current: Editor | undefined } }) {
+function Sheet({ file, state, canEdit, people, cursors, onWhere, author, who, self, send, onComment, onResolve, onUncomment, onRecomment, onReact, say, onDuplicate, onDelete, onMake, onChange, onShare, editor: held }: { file: string; state: State; canEdit: boolean; people: Person[]; cursors: Cursor[]; onWhere: (where: Where | undefined) => void; author?: { name?: string; image?: string; me: boolean }; who: (author: string) => Writer; self: Writer; send: (edit: Edit) => void; onComment: (comment: CommentInput) => void; onResolve: (id: string, resolved: boolean) => void; onUncomment: (id: string) => void; onRecomment: (id: string, text: string) => void; onReact: (id: string, reaction: string) => void; say: (text: string, problem?: boolean) => void; onDuplicate: () => void; onDelete: () => void; onMake: (edit: Edit) => void; onChange: (actor: string, edit: Edit) => Promise<unknown>; onShare: () => void; editor: { current: Editor | undefined } }) {
   const root = useRef<HTMLDivElement>(null);
   const title = useRef<HTMLTextAreaElement>(null);
   const [, redraw] = useReducer((n: number) => n + 1, 0);
@@ -1475,6 +1512,14 @@ function Sheet({ file, state, canEdit, people, author, who, self, send, onCommen
   const box = live ?? (busy ? lastBox.current : undefined);
   // Blocks picked whole have the pill too, once the band that picks them is drawn; a block's own menu is its grip's.
   const whole = !!chosen?.whole;
+  // Where this person is in the page goes to the file as it changes, for the others' pages to draw (peers.tsx).
+  const pickedWhole = whole ? chosen!.ids.join(" ") : "";
+  useEffect(() => {
+    const tell = () => onWhere(whereNow(root.current, pickedWhole ? pickedWhole.split(" ") : []));
+    tell();
+    document.addEventListener("selectionchange", tell);
+    return () => document.removeEventListener("selectionchange", tell);
+  }, [onWhere, pickedWhole]);
   const picked = whole ? blocks.filter((b) => chosen!.ids.includes(b.id)) : [];
   const turned = whole ? picked.filter((b) => !SOLIDS.includes(b.kind)).map((b) => b.id) : chosen?.ids;
   const worded = !whole || picked.some((b) => !CODES.includes(b.kind) && !SOLIDS.includes(b.kind));
@@ -1792,6 +1837,8 @@ function Sheet({ file, state, canEdit, people, author, who, self, send, onCommen
               </div>
             )}
           </Fold>
+          {/* The other people on the page: their carets, their names and what they have selected. */}
+          <Peers root={root} el={(block) => editor?.el(block)} cursors={cursors} />
           {/* The comments on the page itself: the marked words, the faces beside them, and the card of the open thread or the new comment. */}
           <Marks
             root={root}
@@ -2325,16 +2372,34 @@ function Sheet({ file, state, canEdit, people, author, who, self, send, onCommen
 function Page({ worker, onSettled }: { worker: LiveWorker; onSettled: () => void }) {
   const [transport] = useState(() => cloudTransport<State, Commands>(worker));
   const { state, commands, connection, setContext } = useStatewire<State | undefined, Commands>({ transport, optimistic });
+  /** Where this page's person is in it, as last said to the file: said again only when it moves, a moment after it does. */
+  const placed = useRef<{ where?: Where; timer?: ReturnType<typeof setTimeout> }>({});
   // This page says it is here as it attaches (the host's contextChanged): `tab` is its own name for itself, so it knows
   // which of the people on the page it is.
   const [tab] = useState(newId);
   useEffect(() => {
     try {
-      setContext("default", { tab });
+      setContext("default", { tab, ...(placed.current.where && { where: placed.current.where }) });
     } catch {
       // Not said: the page is on nobody's list of who is here, its own too.
     }
   }, [setContext, tab]);
+  const tellWhere = useCallback(
+    (where: Where | undefined) => {
+      if (JSON.stringify(where) === JSON.stringify(placed.current.where)) return;
+      placed.current.where = where;
+      // Once for a run of keys: the others see a caret that keeps up, not every place it passed.
+      placed.current.timer ??= setTimeout(() => {
+        placed.current.timer = undefined;
+        try {
+          setContext("default", { tab, ...(placed.current.where && { where: placed.current.where }) });
+        } catch {
+          // Not said: the others keep the last place they heard.
+        }
+      }, 60);
+    },
+    [setContext, tab],
+  );
   // Their names and pictures, asked of Alto when someone comes whose name isn't known yet. Asked once each: one Alto
   // has no name for stays without.
   const [known, setKnown] = useState<Record<string, { name?: string; image?: string }>>({});
@@ -2359,6 +2424,8 @@ function Page({ worker, onSettled }: { worker: LiveWorker; onSettled: () => void
   const people: Person[] = [];
   for (const p of peers) if (!people.some((x) => x.id === p.user)) people.push({ id: p.user, ...known[p.user], color: p.color, write: p.write, me: p.user === self });
   people.sort((a, b) => Number(b.me) - Number(a.me));
+  /** Everyone else's place in the page: each other page it is open in, this person's own other windows too. */
+  const cursors: Cursor[] = peers.filter((p) => p.id !== tab && p.where).map((p) => ({ id: p.id, name: known[p.user]?.name, image: known[p.user]?.image, color: p.color, where: p.where }));
   const canEdit = useCanWrite(worker);
   const [toasts, setToasts] = useState<Toast[]>([]);
   const editor = useRef<Editor>(undefined);
@@ -2451,7 +2518,7 @@ function Page({ worker, onSettled }: { worker: LiveWorker; onSettled: () => void
   return (
     <>
       {/* Until its state comes there is the skeleton (App); Waiting says why it can't come. */}
-      {state ? <Sheet file={worker.id} state={state} canEdit={canEdit} people={people} author={state.author ? who(state.author) : undefined} who={who} self={who(self ?? "")} send={send} onComment={(comment) => commented(commands.comment(comment))} onResolve={(id, resolved) => commented(commands.resolve({ id, resolved }))} onUncomment={(id) => commented(commands.uncomment({ id }))} onRecomment={(id, text) => commented(commands.recomment({ id, text }))} onReact={(id, reaction) => commented(commands.react({ id, reaction }))} say={said} onDuplicate={duplicate} onDelete={remove} onMake={make} onChange={change} onShare={share} editor={editor} /> : connection.degraded && <Waiting connection={connection} worker={worker} what="page" />}
+      {state ? <Sheet file={worker.id} state={state} canEdit={canEdit} people={people} cursors={cursors} onWhere={tellWhere} author={state.author ? who(state.author) : undefined} who={who} self={who(self ?? "")} send={send} onComment={(comment) => commented(commands.comment(comment))} onResolve={(id, resolved) => commented(commands.resolve({ id, resolved }))} onUncomment={(id) => commented(commands.uncomment({ id }))} onRecomment={(id, text) => commented(commands.recomment({ id, text }))} onReact={(id, reaction) => commented(commands.react({ id, reaction }))} say={said} onDuplicate={duplicate} onDelete={remove} onMake={make} onChange={change} onShare={share} editor={editor} /> : connection.degraded && <Waiting connection={connection} worker={worker} what="page" />}
       <Toasts connection={connection} canEdit={canEdit} toasts={toasts} onClose={(id) => setToasts((all) => all.filter((t) => t.id !== id))} />
     </>
   );

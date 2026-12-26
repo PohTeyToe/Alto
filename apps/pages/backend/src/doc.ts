@@ -235,6 +235,23 @@ export function removeComment(comments: Comment[], which: string): string[] {
   return gone;
 }
 
+/** A color each for the people on a page, the ones Canvas gives its own: a person's caret and what they select are drawn in theirs. */
+export const PEER_COLORS = ["#0090ff", "#8e4ec6", "#12a594", "#f76b15", "#e93d82", "#30a46c"];
+/**
+ * Where someone on the page is in it: their caret and what they have selected, as a place in a block's words at each
+ * end (`at` and `to`, each a block's id and how many characters in, a line break one; the same place twice is a caret),
+ * or the blocks they picked whole. None of it is kept: it is said by a page while it is open.
+ */
+export type Where = { at: [string, number]; to: [string, number] } | { picks: string[] };
+/** Where someone says they are, as far as it is a place a page can be in: undefined for anything else. */
+export function readWhere(said: unknown): Where | undefined {
+  const w = (typeof said === "object" && said ? said : {}) as { at?: unknown; to?: unknown; picks?: unknown };
+  const place = (p: unknown): p is [string, number] => Array.isArray(p) && p.length === 2 && typeof p[0] === "string" && ID.test(p[0]) && Number.isInteger(p[1]) && p[1] >= 0 && p[1] <= MAX.text;
+  if (place(w.at) && place(w.to)) return { at: [w.at[0], w.at[1]], to: [w.to[0], w.to[1]] };
+  if (Array.isArray(w.picks) && w.picks.length > 0 && w.picks.length <= 64 && w.picks.every((id) => typeof id === "string" && ID.test(id))) return { picks: [...(w.picks as string[])] };
+  return undefined;
+}
+
 /** What a sandbox holds at most: its files, and the letters of one's path. */
 export const SANDBOX = { files: 24, path: 80 };
 /** One of a sandbox's files: where it is, folders and name with a stroke between them, and what it holds. */

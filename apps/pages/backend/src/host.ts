@@ -24,18 +24,17 @@ import { canWrite, statewireFile, type AltoClaims, type FileEvents, type Sql as 
 import { StatewireReject, useStatewireCommands, useStatewireState, type StatewireHost } from "statewire/host";
 import { useEffect, useState } from "react";
 import { tool, useMcpEvent, useMcpServer } from "statewire/mcp";
-import { addComment, apply, editComment, reactComment, readComment, readEdit, removeComment, resolveComment, type Block, type Comment, type CommentInput, type Edit, type Page } from "./doc";
+import { addComment, apply, editComment, PEER_COLORS, readWhere, reactComment, readComment, readEdit, removeComment, resolveComment, type Block, type Comment, type CommentInput, type Edit, type Page, type Where } from "./doc";
 import { COMMENT, EDIT, GUIDE, READ, RESOLVE } from "./tools";
 
 /**
  * A page that has the file open now: `id` is the page's own name for itself (a tab), `user` the person it is open as
  * (their id in this app, as LiveWorker.profiles() names them), `write` whether they can change it. One person with it
- * open twice is two of these. None of it is kept: it is who is attached.
+ * open twice is two of these. `where`: their caret and selection in the page, as their page last said it. None of it is
+ * kept: it is who is attached.
  */
-export type Peer = { id: string; user: string; color: string; write: boolean };
+export type Peer = { id: string; user: string; color: string; write: boolean; where?: Where };
 export type State = Page & { comments: Comment[]; peers: Peer[] };
-/** A color each for the people on a page, the ones Canvas gives its own. */
-const PEER_COLORS = ["#0090ff", "#8e4ec6", "#12a594", "#f76b15", "#e93d82", "#30a46c"];
 /** What a list of the person's pages shows of one: the LiveWorker's `about`. */
 export type About = Pick<Page, "title" | "icon" | "pinned" | "parent">;
 export type Commands = {
@@ -133,7 +132,15 @@ const PagesHost = resource((file: PagesFile) => {
       here.timer = undefined;
       const now = [...here.peers.values()];
       for (let i = state.peers.length - 1; i >= 0; i--) if (!now.some((p) => p.id === state.peers[i]!.id)) state.peers.splice(i, 1);
-      for (const peer of now) if (!state.peers.some((p) => p.id === peer.id)) state.peers.push(peer);
+      for (const peer of now) {
+        const was = state.peers.find((p) => p.id === peer.id);
+        if (!was) state.peers.push(peer);
+        // Where they are moves with every key: only that is brought in step, and only when it differs.
+        else if (JSON.stringify(was.where) !== JSON.stringify(peer.where)) {
+          if (peer.where) was.where = peer.where;
+          else delete was.where;
+        }
+      }
     }, 0);
   };
   const contextChanged = (_protocol: string, said: Readonly<Record<string, unknown>>, attach: StatewireHost.Attach) => {
@@ -141,7 +148,8 @@ const PagesHost = resource((file: PagesFile) => {
     const taken = [...here.peers.values()].map((p) => p.color);
     const color = was?.color ?? PEER_COLORS.map((c) => ({ c, n: taken.filter((t) => t === c).length })).reduce((a, b) => (b.n < a.n ? b : a)).c;
     const id = was?.id ?? (typeof said.tab === "string" && /^[\w-]{1,64}$/.test(said.tab) && ![...here.peers.values()].some((p) => p.id === said.tab) ? said.tab : crypto.randomUUID());
-    here.peers.set(attach, { id, user: attach.caller.auth ?? "", color, write: canWrite((attach.caller.claims as AltoClaims).roles) });
+    const where = readWhere(said.where);
+    here.peers.set(attach, { id, user: attach.caller.auth ?? "", color, write: canWrite((attach.caller.claims as AltoClaims).roles), ...(where && { where }) });
     tell();
   };
   const detached = (attach: StatewireHost.Attach) => {
