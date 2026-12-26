@@ -46,8 +46,8 @@ const refuse = (status: number, error: string, message: string, more = {}) => Re
 const hex = (bytes: ArrayBuffer) => [...new Uint8Array(bytes)].map((b) => b.toString(16).padStart(2, "0")).join("");
 /**
  * Takes the bytes as they come, so a long line is never whole in memory. Workers' DigestStream does too, but altod has none.
- * "", which is no line's, where they can't be read to their end, as a stored part is gone or cut short: then nobody deletes a
- * copy for it, and it is sent again.
+ * "", which is no line's, where a stored part is gone or cut short: then nobody deletes a copy for it, and it is sent again.
+ * A read that failed for another reason says nothing about what is stored, so it throws.
  */
 async function summed(read: () => Promise<ReadableStream<Uint8Array> | null | undefined>): Promise<string> {
   try {
@@ -56,8 +56,9 @@ async function summed(read: () => Promise<ReadableStream<Uint8Array> | null | un
     const hash = createHash("sha256");
     for await (const bytes of body) hash.update(bytes);
     return hash.digest("hex");
-  } catch {
-    return "";
+  } catch (e) {
+    if ((e as { code?: unknown } | null)?.code === "damaged") return "";
+    throw e;
   }
 }
 const count = (v: string | null) => (v !== null && /^\d{1,16}$/.test(v) ? Number(v) : -1);

@@ -221,7 +221,7 @@ An attachment stream reads only the parts indexed when `blobs.get(key)` opened i
 next read. If you replace or delete the attachment while the stream still needs parts, the read fails. Call
 `blobs.get(key)` again to read the current attachment.
 
-If a part is missing or the byte count differs from `size`, the stream fails even if it has already returned
+If a part is missing or the byte count differs from `size`, the stream fails with the code `damaged`, even if it has already returned
 some bytes. The remaining parts stay on disk. Restore the missing or damaged parts and call `blobs.get(key)` again.
 
 **To back up a host, stop altod and copy its whole data folder (`--data`). To restore it, stop altod and put the copy in

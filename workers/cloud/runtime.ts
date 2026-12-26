@@ -921,7 +921,8 @@ function makeAlto(state) {
      * Blob storage: this LiveWorker's files (what doesn't belong in its SQLite). Keys are the LiveWorker's own names
      * (letters, digits, . _ -, up to 128). A put is at most 1 MB; larger files are appended part by part, up to
      * 1 GB a blob. get() answers { key, size, type, body } or null. Its stream reads the parts indexed at open
-     * and errors if a part is missing, the total size differs, or a replacement or deletion takes a part it still needs.
+     * and errors with the code "damaged" if a part is missing, the total size differs, or a replacement or deletion takes
+     * a part it still needs; any other error is a read that failed, and may work again.
      * list({ after?, limit? }) answers a page of up to 1,000, oldest first. Pass its last blob as after for the next.
      * Undefined on a host without blob storage.
      */
@@ -959,12 +960,12 @@ function makeAlto(state) {
               let part;
               if (n < info.parts) {
                 part = await p.blobPart(read, n++);
-                if (!part) throw new Error("An attachment part is missing. Restore it and try again.");
+                if (!part) throw codedError("damaged", "An attachment part is missing. Restore it and try again.");
                 size += part.byteLength;
               }
               const done = n >= info.parts;
               if (size > info.size || (done && size !== info.size)) {
-                throw new Error("The attachment doesn't match its recorded size. Restore it and try again.");
+                throw codedError("damaged", "The attachment doesn't match its recorded size. Restore it and try again.");
               }
               if (part) controller.enqueue(new Uint8Array(part));
               if (done) controller.close();
