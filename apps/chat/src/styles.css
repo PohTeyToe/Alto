@@ -45,6 +45,14 @@
   min-height: 0;
   background: var(--ground);
 }
+/* Why nothing comes: over the box, and in the middle where nothing else is there. */
+.chat > .alone {
+  height: auto;
+  padding: 12px 16px;
+}
+.chat > .alone:first-child {
+  flex: 1;
+}
 .chat-scroll {
   flex: 1;
   min-height: 0;

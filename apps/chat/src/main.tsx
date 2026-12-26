@@ -129,8 +129,8 @@ function Chats({ state, loading, commands, connection, canEdit, worker }: { stat
   const shown = open ? held[open] : undefined;
   // One deleted elsewhere, or an address of none, is a new conversation.
   const fresh = !head && !shown && !(loading && open);
-  /** Why nothing comes: in the conversation while that isn't read yet, else in the list. */
-  const cant = (what: string) => loading && connection.degraded && <Waiting connection={connection} worker={worker} what={what} />;
+  /** Nothing can come now: why is said over the box, where a narrow page shows it too. */
+  const cant = loading && connection.degraded;
   const go = useCallback((id: string | undefined) => {
     setOpen(id);
     history.replaceState(null, "", id ? `/c/${id}` : "/");
@@ -480,7 +480,7 @@ function Chats({ state, loading, commands, connection, canEdit, worker }: { stat
       <Panels
         glassHeader
         headers={{ left: <span className="chat-name"><AppName /></span>, main: <Bar head={head} waiting={loading && !!open} other={!!reading} here={!!head?.made && front?.draft === head.made.id} canEdit={canEdit} onNew={() => (setReading(undefined), go(undefined))} onSave={(h) => void originalFile(worker, h.id).then((file) => { const url = URL.createObjectURL(file); saveFile(url, `${h.title.replace(/[^\p{L}\p{N} ]+/gu, " ").trim().slice(0, 60) || "Conversation"}.jsonl`); setTimeout(() => URL.revokeObjectURL(url), 60_000); }).catch(problem)} onDelete={setDeleting} onProblem={problem} /> }}
-        left={<List old={old && (old.asked || !onlyHere.length) ? { ...old, toMove: toMove.length, rest: toMove.every((c) => kind(c) !== "here"), kind, reading: reading?.chat.id, onShow: () => void oldAgain(true).catch(problem), onRead: readOne, onMove: () => void move(toMove), toDrop, onDrop: () => void drop(toDrop) } : undefined} chats={state.chats} loading={loading} cant={(fresh || !!shown) && cant("list")} open={open} running={{ ...others, ...runs }} onOpen={(id) => (setReading(undefined), go(id))} />}
+        left={<List old={old && (old.asked || !onlyHere.length) ? { ...old, toMove: toMove.length, rest: toMove.every((c) => kind(c) !== "here"), kind, reading: reading?.chat.id, onShow: () => void oldAgain(true).catch(problem), onRead: readOne, onMove: () => void move(toMove), toDrop, onDrop: () => void drop(toDrop) } : undefined} chats={state.chats} loading={loading} open={open} running={{ ...others, ...runs }} onOpen={(id) => (setReading(undefined), go(id))} />}
       >
         <section className="chat" aria-label={reading?.chat.title ?? head?.title ?? (fresh ? "New conversation" : "Conversation")}>
           {reading ? (
@@ -523,7 +523,7 @@ function Chats({ state, loading, commands, connection, canEdit, worker }: { stat
                 </Notice>
               )}
             </Hello>
-          ) : (!shown && cant("conversation")) || (
+          ) : (shown || !cant) && (
             <Thread
               key={open}
               chat={open!}
@@ -536,7 +536,8 @@ function Chats({ state, loading, commands, connection, canEdit, worker }: { stat
               onReload={() => (setHeld((all) => ({ ...all, [open!]: { ...all[open!]!, rev: -1, failed: undefined } })), setAgain((n) => n + 1))}
             />
           )}
-          {canEdit && !reading && <Composer key={`${unsent} ${fresh ? "to-new" : `to-${open}`}`} chat={fresh ? "new" : open!} empty={fresh} running={running} waiting={!fresh && !shown} model={model} onModel={pick} onSend={ask} onUnsent={() => setUnsent((n) => n + 1)} onStop={() => running?.stop()} quote={selection !== left ? selection : null} onQuoted={(gone) => setLeft(gone ? selection : null)} about={fresh && front?.draft ? front.app.name : undefined} onProblem={problem} mayRestart={() => !Object.keys(now.current.runs).length} />}
+          {cant && <Waiting connection={connection} worker={worker} what="chat" />}
+          {canEdit && !reading && <Composer key={`${unsent} ${fresh ? "to-new" : `to-${open}`}`} chat={fresh ? "new" : open!} empty={fresh} running={running} waiting={!fresh && (!shown || (!head && shown.rev === 0))} model={model} onModel={pick} onSend={ask} onUnsent={() => setUnsent((n) => n + 1)} onStop={() => running?.stop()} quote={selection !== left ? selection : null} onQuoted={(gone) => setLeft(gone ? selection : null)} about={fresh && front?.draft ? front.app.name : undefined} onProblem={problem} mayRestart={() => !Object.keys(now.current.runs).length} />}
         </section>
       </Panels>
       <Confirm open={!!deleting} onOpenChange={(on) => !on && setDeleting(undefined)} title="Delete this conversation?" action="Delete" onAction={() => remove(deleting!)}>
@@ -648,7 +649,7 @@ const ListWait = ({ n }: { n: number }) =>
     </div>
   );
 
-function List({ old, chats, loading, cant, open, running, onOpen }: { old?: OldList; chats: Head[]; loading: boolean; /** Why the list can't come. */ cant: ReactNode; open?: string; running: Record<string, unknown>; onOpen: (id: string) => void }) {
+function List({ old, chats, loading, open, running, onOpen }: { old?: OldList; chats: Head[]; loading: boolean; open?: string; running: Record<string, unknown>; onOpen: (id: string) => void }) {
   const { closeSheet } = usePanels();
   const days = new Map<string, Head[]>();
   for (const c of [...chats].sort((a, b) => b.at - a.at)) days.set(dayOf(c.at), [...(days.get(dayOf(c.at)) ?? []), c]);
@@ -656,7 +657,7 @@ function List({ old, chats, loading, cant, open, running, onOpen }: { old?: OldL
   useEffect(() => void (!loading && keep("listed", Math.min(chats.length, 12))), [loading, chats.length]);
   return (
     <Sidebar label="Conversations">
-      {cant || <SkeletonReveal loading={loading} skeleton={<ListWait n={had} />}>
+      <SkeletonReveal loading={loading} skeleton={<ListWait n={had} />}>
         {!chats.length && !old && <p className="chat-none">No conversations yet.</p>}
         {[...days].map(([day, some]) => (
           <SidebarGroup key={day} label={day}>
@@ -688,7 +689,7 @@ function List({ old, chats, loading, cant, open, running, onOpen }: { old?: OldL
             )}
           </SidebarGroup>
         )}
-      </SkeletonReveal>}
+      </SkeletonReveal>
     </Sidebar>
   );
 }
@@ -1002,7 +1003,7 @@ function Composer({ chat, empty, running, waiting, model, onModel, onSend, onUns
   chat: string;
   empty: boolean;
   running?: Run;
-  /** The conversation isn't read yet. */
+  /** The conversation isn't read yet, or its first message isn't kept yet: if that comes back to the box, nothing was sent after it. */
   waiting: boolean;
   model: string;
   onModel: (id: string) => void;
