@@ -30,6 +30,7 @@ import {
   parseHostLiveWorkerId,
   parseLiveWorkerId,
   rangeAnswer,
+  readErrorReports,
   releaseLess,
   releaseOf,
   shellOnlyCall,
@@ -629,20 +630,15 @@ async function startAltod(options: AltodOptions, startup: AsyncDisposableStack) 
     if (head === "error-reports" && segments.length === 1 && method === "POST") {
       const text = await readBytes(request, REPORTS_BYTES);
       if (!text) return fail(413, "too-big", "Send at most 256 KB of reports.");
-      let reports: unknown;
+      let body: unknown;
       try {
-        reports = (JSON.parse(new TextDecoder().decode(text)) as { reports?: unknown }).reports;
+        body = JSON.parse(new TextDecoder().decode(text));
       } catch {
-        reports = undefined;
+        body = undefined;
       }
-      if (!Array.isArray(reports)) return fail(400, "bad-reports", "Send { reports }.");
-      const kept = reports.slice(0, 50).flatMap((r: Record<string, unknown>) => {
-        if (!r || typeof r.code !== "string" || typeof r.message !== "string") return [];
-        const count = typeof r.count === "number" && Number.isInteger(r.count) && r.count > 0 ? Math.min(r.count, 1_000_000) : 1;
-        return [
-          { code: r.code.slice(0, 64), message: r.message.slice(0, 2_000), count, ...(typeof r.route === "string" ? { route: r.route.slice(0, 512) } : {}) },
-        ];
-      });
+      // As the cloud reads them: what an older shell left in a message (an address's query or path) goes here.
+      const kept = readErrorReports(body);
+      if (!kept) return fail(400, "bad-reports", "Send { reports: [{ code, message, route?, count }] }, at most 20.");
       store.addReports(app, now(), kept);
       for (const r of kept) appLog.line(`page error in ${app}`, `${r.code}: ${r.message}${r.count > 1 ? ` (x${r.count})` : ""}`);
       return json({ kept: kept.length }, 202);

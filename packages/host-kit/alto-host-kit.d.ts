@@ -352,6 +352,8 @@ export interface ErrorReport {
   route?: string;
   count: number;
 }
+/** Kit 62: the `{ reports }` a shell posts (parsed), as the cloud reads it: at most 20, only the well-formed ones, with no address's query, fragment or path in a message. Undefined when it isn't such a body. */
+export declare function readErrorReports(body: unknown): ErrorReport[] | undefined;
 export interface LiveWorkerHost {
   readonly id: string;
   readonly alwaysOn?: boolean;

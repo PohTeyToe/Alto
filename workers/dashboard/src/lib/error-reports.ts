@@ -13,7 +13,7 @@
 // message and no route (guestReport). It keeps only a code the shell files (SHELL_CODES, else "other"), a name of
 // ERROR_NAMES (else "other"), the shell's build and a count: anyone can send one.
 //
-// Pure: the cloud worker reads the wire with readErrorReports; the shell's sending is error-filing.ts.
+// Pure: the cloud worker and altod read the wire with readErrorReports; the shell's sending is error-filing.ts.
 import { parseDid } from "./swbn/identity.ts";
 import { reportVersion } from "./perf-reports.ts";
 

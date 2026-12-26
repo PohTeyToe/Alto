@@ -97,6 +97,8 @@ export async function committedMove(
 }
 export { sha512Hex } from "../../workers/dashboard/src/lib/swbn/digest";
 export { packFiles } from "../../workers/dashboard/src/lib/pack";
+// Kit 62: the reader of a shell's error reports, the cloud's own: it checks each and takes addresses out of its message.
+export { readErrorReports, type ErrorReport } from "../../workers/dashboard/src/lib/error-reports";
 
 // What every Alto host gives a LiveWorker, from one source: schedules delivered at
 // least once over the runtime's one wake primitive, the auth adapter (accounts, or a host's single account),
@@ -201,7 +203,7 @@ export { Refusal as ConnectionRefusal, type ConnectionAnswer, type ConnectionInf
 export const APP_SANDBOXES = ["https://{key}.apps.auiusercontent.com"] as const;
 
 /** Bumped when the kit's API or wire changes; a host may check it. */
-export const KIT_VERSION = 61;
+export const KIT_VERSION = 62;
 
 /**
  * The cloud's deploy checks, plus one of a host's own: it refuses an app whose backend may reach any public host
