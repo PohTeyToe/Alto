@@ -1,243 +1,164 @@
 ---
-name: "base-design"
-description: "Use when designing or building UI, mockups, pages or components in the Base design system (Assistant UI's Base / Alto look): tokens, type, radii, density, motion and rules."
+name: "kit"
+description: "How an app looks: Alto's kit, its stylesheet, pieces, icons and rules. Read it before you write or restyle any page, menu, dialog or control of an app."
 ---
 
-# Base design system
+# The kit
 
-Base is a quiet, monochrome, tone-driven system for AI app interfaces (chat, composer, menus, attachments, citations, settings). Reference showcase: https://base-omega-six.vercel.app/ (sections: Primitives, Components, UI SDK, Pages, Motion, Scenes, Icons, Type, Tokens, Rules).
+An app has Alto's look from the kit, which is two files it starts with: `/kit.css`, the tokens and the pieces, and `/icons.svg`, the icons. Build with them unless the person asks for another look. **The content is the page, and the controls float over it** as white pills and panels on a near-white ground, in black ink. Nothing is decorated, nothing shouts, and nothing is there without a job.
 
-The feel: near-white grey ground, white raised surfaces, black ink, pill controls, big soft panel corners, almost no shadow, no bold, no colour except a single blue accent and semantic red/green.
+## Setting it up
+- Link both sheets from each page's `<head>`, the kit first: `<link rel="stylesheet" href="/kit.css" />`, then `<link rel="stylesheet" href="/style.css" />`. Put `<meta name="viewport" content="width=device-width, initial-scale=1" />` and `<meta name="color-scheme" content="light dark" />` there too.
+- `/style.css` is the app's own: where things stand, and what the kit has no piece for, in the kit's tokens. Never write a color, a shadow or a font out in it. Never change `/kit.css` or `/icons.svg`, and don't read them: what is in them is here.
+- **Another look.** If the person asks for one ("playful", "like a terminal", "make it green"), their word wins. Give the tokens other values in `/style.css`, in `:root` and again in `@media (prefers-color-scheme: dark) { :root { … } }`. The pieces follow. For one change, change that token and leave the rest.
+- **An app without `/kit.css`** was made before the kit or brought in. Keep the look it has, with its own tokens. If the person wants Alto's look or the kit, call add_kit, then write its pages with the pieces.
+- Light and dark follow the system by themselves. No theme toggle unless they ask.
 
-## In a dev app
-A dev app is plain HTML, CSS and ES modules with no build step and nothing loaded from another site. This section wins over the rest of this page there.
-- Build every dev app with Base by default. If the person asks for another style (playful, brutalist, retro, a brand's colours, "like a terminal"), their word wins: change the tokens first (colours, font, radius), then whatever else the style needs, and keep the states every control has, the spacing scale and both themes. If they ask for one change ("make it green", "square corners"), change that token and leave the rest as Base.
-- The look is the Alto layer, and these are its tokens. Every dev app's /style.css starts with them; the html and React templates write them. read_file /style.css first. If it has them, keep their names and values: a restyle changes values, not names. If there is no /style.css, or it doesn't have them (an empty or imported app), put this block at its top and link it from each page's `<head>` with `<link rel="stylesheet" href="/style.css" />`, a React app's too (its CSS is a file the page links, not an import). A token you add goes in both blocks. Where Base's tables below differ (its palette, radii, sizes, Geist), these win.
+## The page
+- The ground is there already. What the app is about stands on it: something that fills the window (a board, a canvas), or one column 560 to 720px wide in the middle, 72px from the top so it clears the bar, with 16px at its sides on a phone.
+- The bar floats at the top: two groups of pills, 6px apart. Left: what this is, and what you add. Right: how it is seen, and the main action. No full-width header, no line under it, and no big title: the name is in its pill, a plain `div` with the same classes when it has no menu. Leave out a bar with nothing to put in it.
+- A second page, such as settings, takes the first one's place, with an `ib` with `arrow-left-01` before the name to go back.
+- Few controls. Show what is used all the time; the rest goes in a menu. One main button (`solid-btn`) in sight at most.
+- No boxes in boxes. Group with space first, then with a hairline.
 
-```css
-/* Alto's look: its colours, corners and type. Change any of it. */
-:root {
-  color-scheme: light dark;
-
-  /* Colours. The second set, below, is for dark. */
-  --bg: #ffffff;
-  --fg: #171717;
-  --muted: #686868;
-  --ink-subtle: #737373;
-  --border: #e6e6e6;
-  --line: #eeeeee;
-  --fill: #f3f3f3;
-  --hover: #0000000d;
-  --solid: #303030;
-  --accent: #1f8ae6;
-  --success: #047857;
-  --danger: #701315;
-  --danger-soft: #fdeded;
-
-  /* Corners. */
-  --radius-xs: 5px;
-  --radius-sm: 7px;
-  --radius-md: 10px;
-  --radius-lg: 16px;
-  --radius-xl: 20px;
-  --radius-full: 9999px;
-
-  /* Type: two families, three weights, four sizes. */
-  --font-sans: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", system-ui, sans-serif;
-  --font-mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
-  --weight-medium: 400;
-  --weight-bold: 450;
-  --weight-extra-bold: 500;
-  --text-caption: 12px;
-  --text-ui: 13px;
-  --text-body: 14px;
-  --text-title: 24px;
-}
-
-@media (prefers-color-scheme: dark) {
-  :root {
-    --bg: #0a0a0a;
-    --fg: #ededed;
-    --muted: #8f8f8f;
-    --ink-subtle: #a3a3a3;
-    --border: #262626;
-    --line: #262626;
-    --fill: #1a1a1a;
-    --hover: #ffffff14;
-    --solid: #ededed;
-    --accent: #3b8eff;
-    --success: #34d399;
-    --danger: #ff6369;
-    --danger-soft: #ff63691a;
-  }
-}
+```html
+<header class="bar">
+  <div class="bar-side">
+    <button class="pill is-words pill-name" type="button" popovertarget="list-menu"><span>Groceries</span><svg class="icon"><use href="/icons.svg#arrow-down-01" /></svg></button>
+    <div class="pill">
+      <button class="ib" type="button" aria-label="Undo"><svg class="icon"><use href="/icons.svg#undo-02" /></svg></button>
+      <span class="pill-line"></span>
+      <button class="tb" type="button"><svg class="icon"><use href="/icons.svg#add-01" /></svg>Add</button>
+    </div>
+  </div>
+  <div class="bar-side"><button class="solid-btn" type="button">Share</button></div>
+</header>
 ```
 
-- The theme follows the system only. No theme toggle, no `data-theme`, nothing stored.
-- Icons are inline SVG drawn in the Hugeicons style (24px viewBox, stroke 1.5, round caps and joins, `currentColor`), not its packages. Charts are inline SVG too, coloured with the tokens: Diagrammatic can't be loaded.
-- An app is product UI: use the compact density. The font is the system's, as in the tokens.
-- "Building components (code)" describes Base's own React code and does not apply here.
-- The app has to work at 375px wide.
+## The pieces
+Take the piece when there is one, with its markup as it is here. A piece's state is in its attributes, which your script sets: `aria-pressed`, `aria-checked`, `aria-disabled` (on a checkbox `data-disabled` too). `hidden` hides any of them. Every button that isn't a form's own has `type="button"`.
 
-## Priority of rules
-1. The **Hard rules** below (from RULES.md) win over everything.
-2. Then the **Design rules**.
-3. Then token values. Never hard-code a value a token covers: always `var(--name)`.
+**Buttons.** `ib` is an icon alone, for one everybody knows; its `aria-label` is also its tooltip, so never add a `title`. `tb` has words, in a pill. `solid-btn` is the main one, `outline-btn` and `muted-btn` go beside it, and `is-danger` deletes. `send` sends or adds what was typed: 28px, at the end of its `field`.
+```html
+<button class="solid-btn" type="button">Save</button>
+<button class="outline-btn" type="button">Cancel</button>
+<button class="muted-btn" type="button">Later</button>
+<button class="solid-btn is-danger" type="button">Delete list</button>
+<button class="send" type="button" aria-label="Add"><svg class="icon"><use href="/icons.svg#arrow-up-02" /></svg></button>
+<button class="ib" type="button" aria-label="Pin" aria-pressed="true"><svg class="icon"><use href="/icons.svg#pin" /></svg></button>
+```
 
-## Hard rules
-1. No blue focus rings, ever. Focus is shown with tone: the hover look, or a slightly darker border on inputs. Nothing more.
-2. No font weight above 500 anywhere. Where a source design uses 600, draw 500.
-3. Every one-line control (button, select, input, tab, segmented item, tooltip, toolbar) is a full pill, 32px tall or 28px where tight.
-4. Same job = same look = same radius in every component. A Select trigger matches the DropdownMenu trigger (fill, height, weight, chevron). Accordion/Collapsible rows share chevron and text rules.
-5. Segmented control: no shadow; selected item is a white thumb on a grey track.
-6. Density belongs to the component, not the page. No density switcher.
-7. Selected text: light see-through blue (`--selection`), text keeps its colour.
-8. Motion: state changes ease; popups grow from their trigger and leave faster than they came; chevrons and panel heights share one curve. Buttons never bounce, a press is a small quick give. Respect reduced motion.
-9. Anything clickable shows `cursor: pointer`. Every icon button has a tooltip.
-10. Glass / floating glass is an option, never a default look.
-11. Errors: dark red text on a light red ground, everywhere (toasts, fields, failed output, destructive buttons). Stop buttons are red.
-12. Popup menus hold rows close: 4px panel padding.
-13. Icon button with a badge sits on the light blue ground. Timeline dots are the blue. Tokens in a token input are blue mentions, not grey chips.
-14. Top bar is glass tinted the colour of the page beneath it.
+**Menus.** A button with `popovertarget`, and a `popover` with the same id: the browser opens it beside its button and closes it, with no script. Call `hidePopover()` once something in it is chosen. Things in a list each have a menu of their own. `pop` is the same for anything that isn't a list of rows; it has no padding of its own. Never a native `<select>`: a `field` button that opens a menu.
+```html
+<div class="menu" id="list-menu" popover>
+  <div class="menu-label">This list</div>
+  <button class="mi" type="button"><svg class="icon"><use href="/icons.svg#pencil-edit-02" /></svg><span class="mi-text">Rename</span><span class="mi-end">R</span></button>
+  <button class="mi" type="button"><span class="mi-text">Newest first</span><svg class="icon mi-check"><use href="/icons.svg#tick-02" /></svg></button>
+  <div class="menu-line"></div>
+  <button class="mi is-danger" type="button"><svg class="icon"><use href="/icons.svg#delete-02" /></svg><span class="mi-text">Delete</span></button>
+</div>
+<div class="pop" id="about" popover></div>
+```
 
-## Design rules
-- **Depth from tone, not shadow.** Only floating things (dialog, menu, popover) get `--shadow-overlay`.
-- **One primary button per view.** Everything else is outline or ghost.
-- **Field colours** (`--field-*`) are for media frames and generated critters only, never text, buttons or card fills.
-- **Type:** Geist (fallback Albert Sans). Weights 400 and 500 only. 500 is for small text: labels, buttons, headings up to 24px. Anything larger (display, headline, lead) and all body text is 400. Note: the type tokens currently encode 500 for display/headline/lead; the rule wins, so set those to 400.
-- **Light and dark must both work.** Follow system until the user picks; store the pick in localStorage, set `data-theme` on `<html>`. Showcase toggles theme with the D key (ignored while typing).
-- **Copy:** sentence case, no exclamation marks, no emoji, no all-caps. Button labels start with a verb, 2 to 4 words ("Upload files", "Manage usage").
-- **Icons:** Hugeicons free stroke set (`@hugeicons/react`, `@hugeicons/core-free-icons`), stroke width 1.5, `currentColor`, 16px inside controls and rows. Never hand-draw icons or mix sets.
-- **No logo.** Set "Base" in plain type.
+**Fields.** One line is a pill, more grow with their words. A name over it and a hint under it when it stands in a form. A date or a time is an `input` of that `type`.
+```html
+<label class="field"><svg class="icon"><use href="/icons.svg#search-01" /></svg><input type="text" placeholder="Search" aria-label="Search" /></label>
+<div class="field-named">
+  <div class="field-name"><label for="amount">Amount</label><span>Optional</span></div>
+  <div class="field"><input id="amount" inputmode="decimal" /><span class="field-unit">kg</span></div>
+  <p>What went wrong or helps, in a line.</p>
+</div>
+<div class="field"><textarea placeholder="Notes" aria-label="Notes"></textarea></div>
+<button class="field" type="button" popovertarget="kind-menu"><span class="field-text">Weekly</span><svg class="icon"><use href="/icons.svg#arrow-down-01" /></svg></button>
+```
 
-## Radii
-Short scale only, no in-between values:
-- `--radius-sm` 8px, `--radius-md` 12px, `--radius-lg` 16px, `--radius-xl` 24px (media frames, largest surfaces)
-- `--radius-menu` 25px (16px compact): every content panel: menu, dropdown, popover, search dialog, dialog, header panel, cards, notes, composer
-- `--radius-full` 999px: all controls
-- Highlighted rows inside a panel (menu items, search results, sidebar rows): `calc(var(--radius-menu) - var(--pad-panel))` so nested corners stay concentric.
+**On, off and which one.** A press flips `aria-checked` in your script. `seg` is one of two to four, or two views of one thing: a `radiogroup` whose arrow keys move the choice.
+```html
+<label class="label"><button class="switch" type="button" role="switch" aria-checked="true"></button>Remind me</label>
+<button class="checkbox" type="button" role="checkbox" aria-checked="true" aria-label="Milk"><svg viewBox="0 0 12 12" width="12" height="12" aria-hidden="true"><path class="checkbox-tick" pathLength="1" d="M2.6 6.3 5 8.6l4.5-5.1" /></svg></button>
+<div class="seg is-words" role="radiogroup" aria-label="Show"><button type="button" role="radio" aria-checked="true">All</button><button type="button" role="radio" aria-checked="false">Done</button></div>
+```
 
-## Sizes and density
-Every text control is `--control-lg` tall; icon-only buttons are `--control-sm`. Set heights with tokens, never with vertical padding.
+**Lists and figures.** Rows go in a `card`, which has 6px around them; a row of your own has 8px at its sides and 10px corners. A row that opens something is a `mi`; one with a picture and two lines is a `list-row`. Settings are rows with a line between them and no card behind; a `field` button there is as wide as its words. A `stat` stands on the page as it is, several side by side.
+```html
+<div class="card">
+  <button class="mi" type="button"><span class="mi-text">Bread</span><span class="mi-end">2</span></button>
+</div>
+<div class="list-row"><span class="list-media"><svg class="icon"><use href="/icons.svg#book-open-01" /></svg></span><span class="list-words"><strong>Dune</strong><span>Frank Herbert</span></span><span class="badge">Reading</span></div>
+<section class="settings-section"><h3>Reminders</h3><div>
+  <div class="settings-row"><div>Every morning<p>At eight, on this device.</p></div><div><button class="switch" type="button" role="switch" aria-checked="false" aria-label="Every morning"></button></div></div>
+</div></section>
+<div class="stat"><span>This week</span><p>42 km <small class="is-good">↑ 12%</small></p></div>
+<span class="badge is-accent">New</span> <span class="badge is-danger">Late</span> <span class="badge is-solid">3</span> <span class="badge is-outline">Draft</span>
+<hr class="separator" />
+<span class="avatar" style="width: 28px; height: 28px">E</span>
+```
 
-| Token | Comfortable (default) | Compact (`.base-compact`) |
-|---|---|---|
-| --control-sm | 34px | 24px |
-| --control-lg | 44px | 28px |
-| --thumb-height | 36px | 24px |
-| --nav-height | 60px | 40px |
-| --radius-menu | 25px | 16px |
-| --pad-panel | 8px | 6px |
-| --pad-row-y / -x | 8 / 16px | 4 / 8px |
-| --pad-control-x | 16px | 10px |
-| --pad-card | 20px | 12px |
-| --pad-dialog | 32px | 20px |
-| --pad-inset | 24px | 12px |
-| --pad-snug | 16px | 10px |
-| --gap-stack | 12px | 6px |
-| --text-ui | 14px | 13px |
-| --text-input | 16px | 13px |
-| --text-title-sm | 18px | 14px |
-| --text-title | 24px | 16px |
-| --switch-width / height | 40 / 24px | 28 / 16px |
+**What is selected.** Its options open beside it in a `panel` at the right, a sheet at the foot of a phone (640px and under). `hidden` closes it, and Escape does; the focus goes back to what was selected. On a wide window move the content over by 304px when the panel would cover it.
+```html
+<aside class="panel" aria-label="Card">
+  <div class="panel-head"><div class="panel-title"><h2>Design review</h2></div><div class="panel-actions"><button class="ib" type="button" aria-label="Close"><svg class="icon"><use href="/icons.svg#cancel-01" /></svg></button></div></div>
+  <div class="panel-body"><div class="panel-parts"><div class="panel-part"><div class="panel-name"><h3>Details</h3></div></div></div></div>
+</aside>
+```
 
-Comfortable suits marketing pages and standalone primitives. Compact is for app components: settings rows, sidebars, message composer, account menu. Put `base-compact` on the component root, and on its popup too when the popup renders outside that root. Primitives inherit; never give a primitive its own density. When creating a component, state which density it is.
+**Asking and saying.** A `<dialog class="confirm">` opened with `showModal()` asks before something is gone for good, or for a few things to fill in: its fields go in a `<form>` or a `<section>` after the `h2`, as a `div` right in it is its row of buttons. `notice` says what stays true, in the page. An empty page is `alone`: one line on what goes here and the button that adds it. While something loads, `skeleton`s in the shape of what comes, never the word "Loading".
+```html
+<dialog class="confirm"><h2>Delete Groceries?</h2><p>Its 12 items go with it.</p><div><button class="outline-btn" type="button">Cancel</button><button class="solid-btn is-danger" type="button">Delete list</button></div></dialog>
+<div class="notice is-problem" role="alert"><svg class="icon"><use href="/icons.svg#alert-circle" /></svg><div class="notice-words"><p>Couldn't save</p><div>Check your connection, then try again.</div></div></div>
+<div class="notice is-info"></div><div class="notice is-good"></div><div class="notice is-warning"></div>
+<div class="alone"><p>Add the first thing you need to buy.</p><div class="alone-do"><button class="solid-btn" type="button">Add item</button></div></div>
+<span class="skeleton" style="width: 120px"></span>
+<span class="sr-only">Words only a screen reader says</span>
+```
 
-Other sizes: `--menu-width` 275px, `--dialog-width` 576px, `--critter-size` 96px.
+If the kit has no piece for something (a chart, a calendar, a board), build it in `/style.css` from the tokens, in the kit's sizes and corners. What is dragged is at half its opacity, and where it would land is `--pick`; a menu does the same without dragging. On a phone a board's columns stand under each other, or scroll sideways in a place of their own. Charts are inline SVG in `--blue`, one color for each measure.
 
-## Spacing
-`--space-1` 4, `-2` 8, `-3` 12, `-4` 16, `-5` 20, `-6` 24, `-8` 32, `-10` 40, `-16` 64, `-24` 96, `-32` 128 (px).
+## Icons
+`<svg class="icon"><use href="/icons.svg#name" /></svg>`, 16px. They are Hugeicons. Never draw one yourself, never use emoji for one, and never set a stroke width. If none of these says it, use a word. One idea has one icon in the whole app. The names:
 
-## Colour (light / dark)
-| Token | Light | Dark |
-|---|---|---|
-| --bg | #f9f9f9 | #131313 |
-| --surface | #f3f3f3 | #222222 |
-| --surface-raised | #ffffff | #303030 |
-| --surface-dialog / -menu | #ffffff | #212121 |
-| --surface-glass | rgba(243,243,243,.8) | rgba(48,48,48,.75) |
-| --ink-strong | #000000 | #ffffff |
-| --ink | #0d0d0d | #ffffff |
-| --ink-secondary | #5d5d5d | #cdcdcd |
-| --ink-tertiary | #8f8f8f | #afafaf |
-| --primary | #0d0d0d | #ffffff |
-| --primary-hover | rgba(0,0,0,.8) | rgba(255,255,255,.8) |
-| --on-primary | #ffffff | #0d0d0d |
-| --fill-hover | rgba(0,0,0,.05) | rgba(255,255,255,.1) |
-| --fill-muted | rgba(0,0,0,.1) | rgba(255,255,255,.15) |
-| --border | rgba(0,0,0,.1) | rgba(255,255,255,.15) |
-| --border-subtle | rgba(0,0,0,.05) | rgba(255,255,255,.05) |
-| --border-faint | rgba(0,0,0,.02) | rgba(255,255,255,.02) |
+```icons
+add-01 minus-sign cancel-01 tick-02 checkmark-circle-02 more-horizontal search-01 filter sorting-05 settings-01
+arrow-up-01 arrow-down-01 arrow-left-01 arrow-right-01 arrow-up-02 arrow-down-02 arrow-left-02 arrow-right-02 arrow-up-right-01
+undo-02 redo-02 refresh pencil-edit-02 delete-02 copy-01 download-01 upload-01 share-08 link-01 attachment-01
+home-01 user user-group mail-01 message-01 notification-01 calendar-03 clock-01 alarm-clock timer-01
+star favourite pin bookmark-01 tag-01 flag-01 lock view view-off information-circle alert-circle alert-02 help-circle
+file-01 folder-01 image-01 camera-01 video-01 music-note-01 mic-01 volume-high volume-off play pause stop next previous shuffle repeat
+list-view grid-view kanban table-01 chart-line-data-01 analytics-01 pie-chart calculator-01 dollar-circle credit-card shopping-cart-01 gift
+sun-03 moon-02 cloud rain-drop leaf-01 fire zap sparkles idea-01 target-01 award-01 book-open-01 note-01 paint-brush-01 color-picker source-code
+location-01 maps airplane-01 car-01 restaurant-01 coffee-01 dumbbell-01 game-controller-01 dice drag-drop-vertical keyboard globe-02
+```
 
-Shared: `--overlay` rgba(32,32,32,.91) with `--overlay-border` rgba(255,255,255,.22) and `--on-overlay` #fff (tooltips, dark chips); `--scrim` rgba(0,0,0,.5); `--accent-periwinkle` #bac1d3 / `--on-accent` #151515; `--selection` color-mix(oklch(62.3% .214 259.815) 18%, transparent) (25% of oklch(70.7% .165 254.624) in dark).
+## Tokens
+All have a dark value already.
 
-Field colours (media frames and critters only): butter #f9eda1, coral #ec9b80, sky #58b8f4, orchid #d378d8, mist #c7e8fb.
+| Token | For |
+|---|---|
+| `--ground`, `--surface`, `--glass` | the page; pills, panels and cards; a menu |
+| `--ink`, `--ink-2`, `--ink-3`, `--ink-4` | words; second words; hints; what is off |
+| `--hover`, `--press`, `--track` | under the pointer; pressed; the ground of a track or a quiet area |
+| `--line`, `--line-2` | a line inside a surface; the hairline around a field |
+| `--solid`, `--on-solid` | the main button |
+| `--navy`, `--pick` | the outline and the ground of what is selected on the page |
+| `--tint`, `--on-tint`, `--blue` | a control that is on; the one accent |
+| `--danger`, `--danger-soft`, `--danger-ink`; `--warn-soft`, `--warn-ink`; `--good-soft`, `--good-ink` | deleting and what went wrong; a warning; all is well |
+| `--shadow-pill`, `--shadow-card`, `--shadow-menu`, `--shadow-float` | one for each kind of thing that floats. Nothing else has a shadow |
+| `--font`, `--mono`, `--ease` | Geist, Geist Mono, the one curve |
 
-Semantic (Alto layer): accent #1f8ae6, accent-soft #edf2fd (hover #e1e9fb), accent-ink #143680, accent-pale #a7d7fb; success #10b981 / ink #047857; danger-soft #fdeded (hover #fbdfdf) / danger-ink #701315; highlight #931cef.
+Color means something or isn't there. What people put in (a label's color, a cover) brings its own.
 
-## Typography tokens
-Font stack: `"Geist", "OpenAI Sans", "Albert Sans", system-ui, sans-serif`. Chat bubbles use the system font (`--type-bubble` 400 16/20).
+## Type, shape, motion
+- 13px on 18px is everything: controls, rows, text. 14/20 is a panel's name and text meant for reading, 15/20 a dialog's question, 12/16 small print, and nothing is under 11. What the app is about may be large (a timer's digits, a score). Weights are 400 and 500 only. Numbers that change have `font-variant-numeric: tabular-nums`.
+- Controls are pills, 28px high in a 32px pill, or 32px. Cards, panels and popovers have 16px corners, menus 18, dialogs 20. What lies inside a rounded thing has its corner less the gap: 16 less 6 is 10.
+- Gaps: 2px in a pill, 4 to 8 between what belongs together, 12 to 16 in a card, 32 between groups.
+- What can be pressed takes `--hover` under the pointer and on keyboard focus alike: `:is(:hover, :focus-visible)`. **Never a focus ring.** Selected is `--pick`, or an outline in `--navy`.
+- A hover changes in 80ms, a popup in 150, a panel in 300, all on `--ease`. Nothing bounces and content doesn't move by itself.
 
-| Token | Size / line | Tracking | Weight to use |
-|---|---|---|---|
-| display | 80/88 | -0.02em | 400 |
-| headline | 64/76 | -0.02em | 400 |
-| headline-sm | 48/1.2 | -0.02em | 400 |
-| lead | 36/44 | -0.02em | 400 |
-| title | 24/32 | -0.01em | 500 |
-| title-sm | 18/24 | -0.01em | 500 |
-| body-lg | 24/32 | 0 | 400 |
-| body | 16/24 | 0 | 400 |
-| body-sm | 14/20 | 0 | 400 |
-| caption | 12/16 | 0 | 400 |
-| label | 14/14 | -0.01em | 500 |
-| label-strong | 14/20 | 0 | 500 |
+## Words
+Sentence case. No exclamation marks, no emoji, no all-caps. A button says what it does: "Delete list", not "OK". For a problem: what went wrong, then what to do.
 
-Keyboard hints (Kbd) are small grey pills (⌘N, ⌥Space); shown right-aligned in menu rows in `--ink-tertiary`.
-
-## Shadows and blur
-- `--shadow-overlay`: 0 20px 25px -5px rgba(0,0,0,.1), 0 8px 10px -6px rgba(0,0,0,.1): dialogs, menus, popovers only
-- `--shadow-float`: 0 4px 18px rgba(0,0,0,.1); `--shadow-halo`: 0 4px 36px rgba(0,0,0,.1)
-- `--shadow-thumb`: 0 9px 4.5px rgba(0,0,0,.01), 0 2px 2.5px rgba(0,0,0,.06)
-- Blur: `--blur-overlay` 10px, `--blur-glass` 140px; motion blurs 2px (swaps), 3px (text rising, toast in), 8px (cleared words streaking out), 4px (behind glass)
-
-## Motion
-Durations: stagger 40ms, micro 80ms, quick 150ms, fast 250ms, medium 350ms, slow 400ms, very-slow 500ms.
-Easing: default `cubic-bezier(.22, 1, .36, 1)` (smooth-out); `cubic-bezier(.215, .61, .355, 1)` (out); ease-in-out for symmetric moves. Bounce curves exist for playful scenes only, never buttons.
-Distances: 4, 6, 8, 12, 30px.
-Patterns: popups scale/fade in from trigger origin, exit faster; text and icon swaps cross-fade with a 2px blur; skeleton to content uses the same; toasts rise in with 3px blur. All off under `prefers-reduced-motion`.
-
-## Alto layer (inside product UI)
-App chrome components use the `--os-*` tokens: system font stack (SF Pro / Segoe UI Variable), 13px UI text (`--os-type-ui` 400 13/18), 14px body, mono 12/18 for code; controls 32px (`--os-control`), 28px small; bars 36px, headers 40px; radii 5/7/10/16/20/32px; lines #eeeeee / #e6e6e6, focused line #c7c7c7; ink #171717 / #444 / #686868 / #8f8f8f; placeholder #c7c7c7; ground #fcfcfc, sunken #f7f7f7. Disabled is 50% opacity. Shadows are hairline-ringed and layered (e.g. menu: 0 0 0 1px #00000008, 0 2px 4px #00000008, 0 8px 24px #00000014). Hard rules still apply (no 600, no focus ring).
-
-## Component patterns to match
-- **Menu:** white panel, `--radius-menu`, `--shadow-overlay`, 4px padding, 16px icons left, label in `--ink`, shortcut or meta right in `--ink-tertiary`, hairline separators, disabled rows greyed with a "Coming soon" meta, submenu chevron right. Account row: avatar initial + name + plan.
-- **Status dot:** tiny solid dot + label (online green, offline grey, new/accent blue, failed red, ink black).
-- **Badge:** small pill, grey for neutral (Draft, Beta, Read only), red-tinted for Failed, blue for New.
-- **Attachment:** pill/tile with file-type icon and name, remove button, uploading spinner state, error state with a tooltip reason ("File is larger than 25 MB").
-- **Inline citation:** small numbered pill after the sentence, linking to the source.
-- **Link preview:** card with source label, title link, one-line description.
-- **Learn more link:** text + chevron, no underline.
-- **Tile:** square-ish button with icon and label (Page, Slides, Sheet).
-- **Color mode picker:** System / Light / Dark segmented thumbnails.
-- **Critter / Gradient:** generated from a text seed via seeded random, so the same seed always gives the same output; interactive versions are an option on the same component.
-- **Charts:** drawn with Diagrammatic (Column, Line, Area) coloured via `--dg-*`, never hand-drawn SVG.
-
-## Building components (code)
-- React 19, UI SDK for behaviour, Hugeicons for icons. No other UI, styling or icon library (exceptions: `@paper-design/shaders-react` for the Orb only, `diagrammatic` for charts, `shiki` core for code highlighting with github-light).
-- Named function exports; accept `className` and merge with `cx`.
-- Stateful components support controlled (`value` + `onChange`) and uncontrolled (`defaultValue`).
-- Keep UI SDK's roles, aria and keyboard handling; do not add your own `role` on top.
-- Change token values in `tokens.json` then `npm run tokens`, never in a component.
-
-## Checklist before handing off
-- [ ] No weight above 500; anything over 24px is 400
-- [ ] No focus rings; no shadows except floating overlays
-- [ ] Controls are pills at token heights; panels use `--radius-menu`; nested rows concentric
-- [ ] One primary button; others outline/ghost
-- [ ] Density chosen and applied at component root (and portal popup)
-- [ ] Works in light and dark
-- [ ] Hugeicons at 1.5 stroke, 16px in controls; every icon button has a tooltip
-- [ ] Sentence-case copy, verb-first buttons, no emoji or exclamation marks
-- [ ] Errors are dark red on light red; stop is red
-- [ ] Motion eases, no bouncing buttons, reduced motion respected
+## Before you say it is done
+- The content is what you see first, and it is all there at 375px wide with nothing cut off: in the bar, hide words before icons, in your own CSS.
+- Only tokens, two weights and the pieces. Dark works.
+- Every icon alone has an `aria-label`. Everything works from the keyboard.
+- An empty app says what goes there. What the person makes is still there after a reload: `localStorage` keeps it, in this browser only, so say so when you are done.

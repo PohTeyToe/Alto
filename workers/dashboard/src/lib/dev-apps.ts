@@ -13,7 +13,7 @@ import { platformFields } from "./swbn/platform-key.ts";
 
 /** The most a .zip may unpack to: an app file's limit (swbn/updates.ts BUNDLE_MAX_BYTES). */
 const ZIP_MAX_BYTES = 32 * 1024 * 1024;
-import { STARTER_TOKENS, starterFiles } from "./starter";
+import { starterFiles } from "./starter";
 
 export type Template = "html" | "react" | "empty";
 
@@ -23,11 +23,14 @@ export const MAX_FILE_CHARS = 5 * 1024 * 1024;
 async function templateFiles(name: string, template: Template): Promise<Record<string, string>> {
   const title = name.replace(/[<>&"]/g, "");
   if (template === "empty") return {};
+  // Its own copy of the kit, so a later one changes no app.
+  const { default: kit } = await import("virtual:app-kit");
   if (template === "react") {
     // The signed project stays self-contained, even after the dashboard upgrades React.
     const react = { ...(await import("virtual:react-template")).default };
     react["runtime.js"] ??= await reactSource();
     return {
+      ...kit,
       ...Object.fromEntries(Object.entries(react).map(([file, code]) => [`/react/${file}`, code])),
       "/index.html": `<!doctype html>
 <html lang="en">
@@ -36,6 +39,7 @@ async function templateFiles(name: string, template: Template): Promise<Record<s
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>${title}</title>
     <meta name="color-scheme" content="light dark" />
+    <link rel="stylesheet" href="/kit.css" />
     <link rel="stylesheet" href="/style.css" />
     <script type="importmap">
       {
@@ -59,31 +63,21 @@ function App() {
   const [count, setCount] = useState(0);
   return h("main", null,
     h("h1", null, ${JSON.stringify(title)}),
-    h("button", { onClick: () => setCount(count + 1) }, \`Clicked \${count} times\`),
+    h("button", { className: "solid-btn", onClick: () => setCount(count + 1) }, \`Clicked \${count} times\`),
   );
 }
 
 createRoot(document.getElementById("root")).render(h(App));
 `,
-      "/style.css": STARTER_CSS,
+      "/style.css": `/* This app's own look, over the kit's (kit.css), in the kit's tokens. */
+main {
+  padding: 24px;
+}
+`,
     };
   }
-  return starterFiles(title);
+  return { ...kit, ...starterFiles(title) };
 }
-
-/** The React template's style sheet: the dev app tokens, then the page. */
-const STARTER_CSS = `${STARTER_TOKENS}
-body {
-  margin: 0;
-  padding: 24px;
-  background: var(--bg);
-  color: var(--fg);
-  font-family: var(--font-sans);
-  font-size: var(--text-body);
-  line-height: 1.5;
-  -webkit-font-smoothing: antialiased;
-}
-`;
 
 /** `icon` is an SVG, saved as the app's icon file; without one the app shows its letter. `files` go over the template's, with a forked build's `assets`. */
 export async function createDevApp(

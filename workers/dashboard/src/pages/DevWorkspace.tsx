@@ -88,7 +88,7 @@ export function useLogs(appId: string | undefined): LogEntry[] {
  * delete it. `element` draws the menu while it is open, with `more` in it, and the question before a delete. `onStatus` hears
  * what came of it, `onGone` that the draft is deleted. `promoted`: its app on Home.
  */
-export function useDraftMenu({ app, flush, onStatus, onGone }: { app: DevApp | undefined; flush: { current: () => Promise<void> }; onStatus: (text: string) => void; onGone: () => void }) {
+export function useDraftMenu({ app, flush = NO_FLUSH, onStatus, onGone }: { app: DevApp | undefined; flush?: { current: () => Promise<void> }; onStatus: (text: string) => void; onGone: () => void }) {
   const navigate = useNavigate();
   const [anchor, setAnchor] = useState<HTMLElement | null>(null);
   const [deleting, setDeleting] = useState(false);
@@ -927,22 +927,26 @@ function AppFrame({ app, restart, file, onFile }: { app: InstalledApp; restart: 
   );
 }
 
-/** Runs the dev app; rebuilds its bundle and reloads on every change. */
-export function DevPreview({ app, restart }: { app: DevApp; restart: number }) {
+/**
+ * Runs the dev app; rebuilds its bundle and reloads on every change. Each new `restart` starts it over, at `at`, or at its
+ * first page without one. `onPath` hears each page it is on.
+ */
+export function DevPreview({ app, restart, at, onPath }: { app: DevApp; restart: number; at?: string; onPath?: (path: string) => void }) {
   const frame = useRef<HTMLIFrameElement>(null);
   const [loaded, setLoaded] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
   const lastPath = useRef<string | undefined>(undefined);
   const firstRun = useRef(true);
-  // Reload starts the app over at its first page.
   const restarted = useRef(restart);
+  const heard = useRef(onPath);
+  heard.current = onPath;
 
   useEffect(() => {
     const iframe = frame.current;
     if (!iframe) return;
     if (restarted.current !== restart) {
       restarted.current = restart;
-      lastPath.current = undefined;
+      lastPath.current = at;
     }
     let dispose: (() => void) | undefined;
     let cancelled = false;
@@ -988,6 +992,7 @@ export function DevPreview({ app, restart }: { app: DevApp; restart: number }) {
           onHide: () => {},
           onLocation: (p) => {
             lastPath.current = p;
+            heard.current?.(p);
           },
         },
         { startPath: lastPath.current, persist: false },

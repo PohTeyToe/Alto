@@ -4,6 +4,7 @@ import { defineConfig, type Plugin } from "vite";
 import react from "@vitejs/plugin-react";
 import tailwindcss from "@tailwindcss/vite";
 import { altoAppIcons } from "../../scripts/app-icons.ts";
+import { appKit } from "../../scripts/app-kit.ts";
 import { altoPwa } from "../../scripts/pwa.ts";
 import { reactRuntime, reactTemplate } from "../../scripts/react-runtime.ts";
 import { altoRelay } from "../../scripts/relay.ts";
@@ -59,6 +60,7 @@ export default defineConfig({
     altoPwa(),
     altoAppIcons(),
     reactTemplate(),
+    appKit(),
     // This shell's client metadata (client-metadata.ts), as the worker serves it, for a local host.
     {
       name: "oauth-client-metadata",

@@ -48,7 +48,6 @@ import { HOME_TAB_ID, NEW_TAB_ID, PAGE_TABS, STORE_ID, STORE_PATH, isBuiltinId, 
 import { useBrought } from "./lib/brought";
 import { useStorePlace } from "./lib/store-role";
 import { AppHost, activeAppId, markOpened } from "./pages/AppView";
-import type { DraftView } from "./pages/DraftBeside";
 import { PRODUCT_NAME } from "./name";
 import { useGoHome } from "./lib/use-go-home";
 import { withParam } from "./lib/app-url";
@@ -125,8 +124,8 @@ export function Layout() {
   // A draft the assistant made, beside the assistant's own tab and no other (pages/DraftBeside.tsx), on any screen.
   const activeDid = useTabInfo(active ?? "")?.app?.did;
   const draftBeside = active && kept && isDraftId(kept) && assistant && activeDid === assistant.did ? kept : undefined;
-  // "chat" is the conversation on a narrow screen, also after a reload, and the preview on a wide one (DraftBeside).
-  const [draftView, setDraftView] = useState<DraftView>("chat");
+  /** On a narrow screen, whether it is over the conversation, which shows first, also after a reload. */
+  const [draftOver, setDraftOver] = useState(false);
   // The file the side window shows was opened too (a preload behind what shows isn't).
   useEffect(() => {
     if (side) markOpened(side);
@@ -209,7 +208,7 @@ export function Layout() {
       const { id, by, made } = (e as CustomEvent<DraftShown>).detail;
       const front = activeAppId(window.location.pathname);
       if (assistantNow()?.did === by && front && getTabInfo(front)?.app?.did === by) {
-        setDraftView(made ? "chat" : "preview");
+        setDraftOver(!made);
         return openDraftBeside(id);
       }
       navigate(`/dev/${encodeURIComponent(id)}`);
@@ -470,7 +469,7 @@ export function Layout() {
             <AppHost side={side}>
               {draftBeside && (
                 <LazyPart>
-                  <DraftBeside key={draftBeside} id={draftBeside} tab={active!} wide={wide} view={draftView} onView={setDraftView} />
+                  <DraftBeside key={draftBeside} id={draftBeside} tab={active!} wide={wide} open={draftOver} onHide={() => setDraftOver(false)} />
                 </LazyPart>
               )}
             </AppHost>

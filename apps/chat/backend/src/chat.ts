@@ -8,8 +8,10 @@ export type Head = { id: string; title: string; at: number; rev: number; made?: 
 /** Conversations, the one added to last first. */
 export type State = { chats: Head[] };
 
-/** A picture (a data: address) or a text file, as it was attached. */
-export type Attached = { name: string; type: "image" | "text"; data: string };
+/** What a message links to: `to` is a file's or an app's address in Alto, or the id of a conversation here. `icon`: an app's own, a data: address, and `color` the one it is known by. */
+export type Linked = { kind: "file" | "app" | "chat"; to: string; app?: { did: string; name: string; ext?: string }; icon?: string; color?: string };
+/** A picture (a data: address) or a text file, as it was attached, or something linked, with what the assistant may know of it as its text. */
+export type Attached = { name: string; type: "image" | "text"; data: string; link?: Linked };
 /** What an answer is made of, in order: words, and what the assistant did. Long input and output are cut (MAX_KEPT). */
 export type Part = { type: "text"; text: string } | { type: "step"; name: string; input: Record<string, unknown>; output?: unknown; error?: string };
 /** Why an answer ended before its end: a code ("stopped" by the person, else the error's) and the words for it. */

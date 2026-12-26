@@ -2,14 +2,6 @@
 // works and what the Developer page does with it, written so that every part is something to read, try or delete.
 // What it claims is what the workspace does (pages/DevWorkspace.tsx, pages/Dev.tsx): change one, change the other.
 
-import design from "./skills/design.md?raw";
-
-/**
- * The tokens every dev app's style.css starts with (the html and React templates write them): the design skill's css
- * block (skills/design.md, "In a dev app"), so what the skill tells the assistant to keep is what the app has.
- */
-export const STARTER_TOKENS = /```css\n([\s\S]*?)```/.exec(design)![1]!;
-
 /** The welcome page's files. `title` is the app's name, already safe to put in HTML. */
 export function starterFiles(title: string): Record<string, string> {
   return {
@@ -20,6 +12,7 @@ export function starterFiles(title: string): Record<string, string> {
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>${title}</title>
     <meta name="color-scheme" content="light dark" />
+    <link rel="stylesheet" href="/kit.css" />
     <link rel="stylesheet" href="/style.css" />
   </head>
   <body>
@@ -29,7 +22,7 @@ export function starterFiles(title: string): Record<string, string> {
         <p class="eyebrow">New app</p>
         <h1>${title}</h1>
         <p class="lede">
-          Your app is running. This page is what it starts as: three small files you can read, change and replace.
+          Your app is running. This page is what it starts as: a few files you can read, change and replace.
           None of it is needed, so delete whatever you don't want.
         </p>
       </header>
@@ -50,11 +43,11 @@ export function starterFiles(title: string): Record<string, string> {
         <h2>Try it</h2>
         <ol>
           <li>Open <code>index.html</code> and change the heading at the top of this page.</li>
-          <li>Open <code>style.css</code> and set <code>--solid</code>, the button's colour, to another one.</li>
+          <li>Open <code>style.css</code> and give <code>--solid</code>, the button's color, another value, as its first lines show.</li>
           <li>Open <code>main.js</code> and change what the button below does.</li>
         </ol>
         <div class="demo">
-          <button id="count" type="button">Clicked 0 times</button>
+          <button id="count" class="solid-btn" type="button">Clicked 0 times</button>
           <p>This button is <code>main.js</code> at work. Each click also writes a line to Logs.</p>
         </div>
       </section>
@@ -68,7 +61,11 @@ export function starterFiles(title: string): Record<string, string> {
           </div>
           <div>
             <dt><code>style.css</code></dt>
-            <dd>How the page looks, in light and in dark. It starts as a small copy of Alto's own look.</dd>
+            <dd>How the page looks, over the kit.</dd>
+          </div>
+          <div>
+            <dt><code>kit.css</code></dt>
+            <dd>Alto's own look, in light and in dark: buttons, menus, fields. <code>icons.svg</code> has its icons.</dd>
           </div>
           <div>
             <dt><code>main.js</code></dt>
@@ -166,70 +163,45 @@ button.addEventListener("click", () => {
 
 console.log(${JSON.stringify(`${title} started`)});
 `,
-    "/style.css": `${STARTER_TOKENS}
-* {
-  box-sizing: border-box;
-}
-
-body {
-  margin: 0;
-  padding: 48px 24px 72px;
-  background: var(--bg);
-  color: var(--fg);
-  font-family: var(--font-sans);
-  font-size: var(--text-body);
-  font-weight: var(--weight-medium);
-  line-height: 1.5;
-  -webkit-font-smoothing: antialiased;
-}
-
+    "/style.css": `/* This app's own look, over the kit's (kit.css), in the kit's tokens. Give one another value here to change it everywhere:
+   :root { --solid: #1d4ed8; } */
 main {
   max-width: 600px;
   margin: 0 auto;
-}
-
-h1,
-h2,
-p,
-ol,
-ul,
-dl,
-dd {
-  margin: 0;
+  padding: 72px 16px;
+  font-size: 14px;
+  line-height: 20px;
 }
 
 /* The page's head: a quiet label, the title, a line about it. */
 .eyebrow {
-  color: var(--ink-subtle);
-  font-size: var(--text-ui);
+  color: var(--ink-3);
+  font-size: 13px;
   line-height: 18px;
 }
 
 h1 {
   margin-top: 2px;
-  font-size: var(--text-title);
-  line-height: 32px;
-  font-weight: var(--weight-medium);
-  letter-spacing: -0.01em;
+  font-size: 22px;
+  line-height: 30px;
+  letter-spacing: -0.3px;
 }
 
 .lede {
   margin-top: 4px;
-  color: var(--muted);
+  color: var(--ink-2);
 }
 
-/* A section: a line over it, a small bold heading, quiet text. */
+/* A section: a line over it, a small heading, quiet text. */
 section,
 footer {
   margin-top: 32px;
   padding-top: 24px;
-  border-top: 1px solid var(--border);
+  border-top: 1px solid var(--line);
 }
 
 h2 {
-  font-size: var(--text-body);
-  line-height: 20px;
-  font-weight: var(--weight-bold);
+  font-weight: 500;
 }
 
 section p,
@@ -237,13 +209,21 @@ footer p,
 ol,
 ul,
 dl {
-  margin-top: 8px;
-  color: var(--muted);
+  margin: 8px 0 0;
+  color: var(--ink-2);
 }
 
 ol,
 ul {
   padding-left: 20px;
+}
+
+ol {
+  list-style: decimal;
+}
+
+ul {
+  list-style: disc;
 }
 
 li + li {
@@ -259,71 +239,39 @@ dl > div {
 }
 
 dl > div + div {
-  border-top: 1px solid var(--border);
+  border-top: 1px solid var(--line);
 }
 
 dt {
-  color: var(--fg);
+  color: var(--ink);
+}
+
+dd {
+  margin: 0;
 }
 
 code {
   padding: 1px 5px;
-  border-radius: var(--radius-xs);
-  background: var(--fill);
-  color: var(--fg);
-  font-family: var(--font-mono);
-  font-size: var(--text-caption);
+  border-radius: 6px;
+  background: var(--track);
+  color: var(--ink);
+  font: 12px/16px var(--mono);
 }
 
-/* A place to try something: a dashed box. */
+/* A place to try something. */
 .demo {
-  margin-top: 16px;
-  padding: 16px;
   display: flex;
   align-items: center;
   gap: 16px;
-  border: 1px dashed var(--border);
-  border-radius: var(--radius-lg);
+  margin-top: 16px;
 }
 
 .demo p {
   margin: 0;
-  font-size: var(--text-ui);
-  line-height: 18px;
-}
-
-/* The button: a dark pill. */
-button {
-  flex: none;
-  min-height: 32px;
-  padding: 6px 16px;
-  border: 0;
-  border-radius: var(--radius-full);
-  background: var(--solid);
-  color: var(--bg);
-  font-family: inherit;
-  font-size: var(--text-ui);
-  line-height: 18px;
-  font-weight: var(--weight-bold);
-  cursor: pointer;
-  transition: background-color 150ms ease-in-out;
-}
-
-button:hover {
-  background: var(--fg);
-}
-
-button:focus-visible {
-  outline: 2px solid var(--fg);
-  outline-offset: 2px;
 }
 
 /* A phone: the two columns become one, and the button sits over its line. */
 @media (max-width: 520px) {
-  body {
-    padding: 32px 20px 56px;
-  }
-
   dl > div {
     grid-template-columns: 1fr;
   }

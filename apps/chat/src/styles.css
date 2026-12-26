@@ -24,19 +24,28 @@
   margin-top: 2px;
 }
 
-/* Over the conversation: its name gives way before it meets its app. */
-.chat-bar {
-  display: flex;
-  flex: 1;
-  align-items: center;
-  justify-content: space-between;
-  gap: 6px;
+/* Over the conversation: its name, in plain words as the kit's titles are, though a menu opens from it. */
+.chat-title {
+  flex: 0 1 auto;
+  gap: 4px;
   min-width: 0;
+  padding: 0 8px;
+  font-size: 14px;
+  font-weight: 500;
 }
-.chat-bar > .bar-side:last-child {
-  max-width: 55%;
+.chat-title > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.chat-title > svg {
+  flex: none;
+  color: var(--ink-3);
 }
 
+/* The bar over it has the conversation's own ground. */
+.panels-main .panels-head.is-glass {
+  background: color-mix(in srgb, var(--ground) 80%, transparent);
+}
 /* The conversation: one column that scrolls and fades out under the bar, and the composer at its foot. */
 .chat {
   display: flex;
@@ -103,6 +112,27 @@
   max-height: 320px;
   overflow: auto;
 }
+/* The app it made. */
+.chat-made {
+  width: min(320px, 100%);
+  padding: 0 14px 0 10px;
+  text-align: left;
+  transition: background-color 80ms ease-out;
+}
+.chat-made:is(:hover, :focus-visible) {
+  background: var(--hover);
+}
+.chat-made:active {
+  background: var(--press);
+}
+.chat-made:disabled {
+  background: var(--surface);
+  color: var(--ink-3);
+}
+.chat-made img {
+  width: 100%;
+  height: 100%;
+}
 /* Copy and Regenerate: the newest answer's stay, another's come as it is pointed at or gone through. */
 .chat-under {
   display: flex;
@@ -154,7 +184,7 @@
   background: var(--track);
   font: 400 13px/18px var(--font);
 }
-.chat-files > li:has(button) {
+.chat-files > li:has(.ib) {
   padding-right: 2px;
 }
 .chat-files img {
@@ -167,7 +197,10 @@
 .chat-files > li > svg {
   margin-left: 6px;
 }
-.chat-files span {
+.chat-link:hover {
+  text-decoration: underline;
+}
+.chat-files :is(span, .chat-link) {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -218,11 +251,13 @@
 .chat-composer > .chat-files {
   padding: 8px 8px 0;
 }
-.chat-composer > textarea {
+.chat-composer > .tag-field {
   min-height: 40px;
   max-height: 240px;
   padding: 11px 14px 4px;
-  overflow-y: auto;
+}
+.chat-composer .app-tag > :is(svg, img) {
+  vertical-align: -3.5px;
 }
 .chat-tools {
   display: flex;

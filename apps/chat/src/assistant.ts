@@ -2,11 +2,13 @@
 // (aiCall: Alto asks them once, and holds the key and the limit), and works on a draft through alto.drafts, which reaches
 // only the drafts Chat made. All of it is what any app may do.
 //
-// Its skills (how an app looks, how its icon is drawn) are in the shell's lib, beside the look a new draft starts with
-// (skills/design.md).
+// Its skills (how an app looks, how its icon is drawn) are in the shell's lib. A new draft starts with the kit's stylesheet
+// and icons (scripts/app-kit.ts), which the first of them says how to use.
+import KIT from "virtual:app-kit";
 import { aiCall, alto, CloudError, type StreamPart } from "@alto-os/sdk";
 import { NOT_RUN, runToolLoop, type LoopMessage, type LoopTool } from "../../../packages/sdk/src/tool-loop.ts";
 import { SKILLS } from "../../../workers/dashboard/src/lib/dev-skills.ts";
+import type { Mode } from "./modes";
 import { MAX_KEPT, type Made, type Message, type Part } from "../backend/src/chat";
 
 /** The most model calls one question gets: enough to write an app's files and read back what they log. */
@@ -18,7 +20,7 @@ const SYSTEM = `You are Chat, the assistant in Alto. You help the person make an
 
 This conversation is about one app at a time: a draft, which runs beside it. An app is a folder of text files that runs in the browser with no build step: plain HTML, CSS and ES modules. /index.html at the root is its page, and /favicon.svg its icon. Files are text only, so draw pictures as SVG. Keep an app in its own files rather than loading scripts or styles from other sites. Saving a file starts the draft again.
 
-To make an app, call create_dev_app, then write_file each file whole, its icon first (the app-icon skill), styled as the base-design skill says: every app you make or restyle is in Base unless the person asks for another look. To change it, read_file what you will change, since the person may have changed it too, then write_file it whole. What you wrote earlier may be cut short here: read it again before you change it. get_app_logs shows what the app logged, errors included, while the person has it open.
+To make an app, call create_dev_app, then write_file each file whole, its icon first (the app-icon skill), styled as the kit skill says: every new app starts with the kit's /kit.css and /icons.svg, and is drawn with them unless the person asks for another look. To change it, read_file what you will change, since the person may have changed it too, then write_file it whole. What you wrote earlier may be cut short here: read it again before you change it. get_app_logs shows what the app logged, errors included, while the person has it open.
 
 A draft is on Home only once the person adds it: the menu over it has Add to Home. You can't do that for them, nor open or delete their apps.
 
@@ -29,8 +31,25 @@ Before work of more than a step or two, call plan with the steps, then carry the
 
 Answer in a few plain sentences without Markdown: what you made or changed, and what to try.`;
 
+/** What the mode the person picked means for the work, and the tools there are for it. Build has all of them. */
+const LOOKS = ["read_file", "list_files", "get_app_logs", "skill"];
+const MODE: Record<Exclude<Mode, "build">, { say: string; tools: string[] }> = {
+  edit: {
+    say: "The person picked Edit: change the app this conversation is about, as far as they ask and no further, and make no other. If there is no app in it yet, say that an app is changed in the conversation it was made in, and that Build, behind the plus, makes a new one.",
+    tools: [...LOOKS, "add_kit", "write_file", "delete_file", "plan"],
+  },
+  plan: {
+    say: "The person picked Plan: work out with them what the app, or the change, should be. Ask the few things you need to know, then say in short steps what you would make. Change nothing now. Once they are happy with it, tell them to pick Build behind the plus and have you go ahead.",
+    tools: LOOKS,
+  },
+  ask: {
+    say: "The person picked Ask: answer what they want to know, reading the app where that helps. Change nothing. If they ask for a change, say that Edit or Build, behind the plus, does that.",
+    tools: LOOKS,
+  },
+};
+
 /** What a new draft shows until its page is written. */
-const START = `<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width"><meta name="color-scheme" content="light dark"><title>New app</title><style>body{display:grid;place-items:center;height:100vh;margin:0;font:14px system-ui;opacity:.6}</style><p>Being made…</p>`;
+const START = `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="color-scheme" content="light dark"><title>New app</title><link rel="stylesheet" href="/kit.css"></head><body><div class="alone" role="status" aria-label="Being made"><span class="skeleton" style="width:180px"></span><span class="skeleton" style="width:240px"></span><span class="skeleton" style="width:120px"></span></div></body></html>`;
 
 const object = (properties: Record<string, unknown>, required = Object.keys(properties)) => ({ type: "object", properties, required, additionalProperties: false });
 const PATH = { type: "string", description: 'File path inside the app, e.g. "/index.html" or "src/main.js".' };
@@ -66,9 +85,19 @@ function toolsOf(work: Work): LoopTool[] {
       description: "Makes a new app, a draft, and shows it. This conversation is about it from then on.",
       inputSchema: object({ name: { type: "string", description: "Display name." } }),
       execute: async ({ name }: { name: string }) => {
-        const id = await alto.drafts.create(name, { "/index.html": START });
+        const id = await alto.drafts.create(name, { "/index.html": START, ...KIT });
         work.make({ id, name });
-        return { made: name, icon: "None yet. Write /favicon.svg as the app-icon skill says, unless the person gave an icon or asked for none." };
+        return { made: name, files: ["/index.html", ...Object.keys(KIT)], icon: "None yet. Write /favicon.svg as the app-icon skill says, unless the person gave an icon or asked for none." };
+      },
+    },
+    {
+      name: "add_kit",
+      description: "Puts the kit's /kit.css and /icons.svg in an app that was made without them, or brings them up to date. A new app has them.",
+      inputSchema: object({}),
+      execute: async () => {
+        await on((id) => alto.drafts.write(id, KIT));
+        written = Date.now();
+        return { files: Object.keys(KIT) };
       },
     },
     {
@@ -216,17 +245,18 @@ export interface Progress {
 }
 
 /** Answers the last of `messages`, telling how far it is; throws why it couldn't go on, or the signal's reason. */
-export async function answer({ messages, model, work, front, signal, tell }: { messages: readonly Message[]; model: string; work: Work; /** What the person has in front, in Alto's words. */ front?: string; signal: AbortSignal; tell: (now: Progress) => void }): Promise<void> {
+export async function answer({ messages, model, mode, work, front, signal, tell }: { messages: readonly Message[]; model: string; mode: Mode; work: Work; /** What the person has in front, in Alto's words. */ front?: string; signal: AbortSignal; tell: (now: Progress) => void }): Promise<void> {
   const now: Part[] = [];
   let doing: string | undefined;
   let answered: string | undefined;
   const say = (stepped?: true) => tell({ parts: [...now], ...(doing && { doing }), ...(answered && { model: answered }), ...(stepped && { stepped }) });
   const about = work.made ? `The app this conversation is about is "${work.made.name}".` : "There is no app in this conversation yet.";
+  const only = mode === "build" ? undefined : MODE[mode];
   await runToolLoop({
     call: (options, signal) => parts(aiCall(options, model, signal)),
     options: { maxOutputTokens: 16_000 },
-    messages: [{ role: "system", content: [SYSTEM, about, front].filter(Boolean).join("\n\n") }, ...toWire(messages)],
-    tools: toolsOf(work),
+    messages: [{ role: "system", content: [SYSTEM, about, only?.say, front].filter(Boolean).join("\n\n") }, ...toWire(messages)],
+    tools: toolsOf(work).filter((t) => !only || only.tools.includes(t.name)),
     signal,
     maxSteps: MAX_STEPS,
     failed: (code, message) => new CloudError(code, message),
