@@ -13,7 +13,7 @@
 //
 // The OAuth client is @atcute/oauth-node-client (PAR, PKCE, DPoP with server nonces, refresh), over web crypto and
 // fetch. No Workers imports here.
-import { OAuthCallbackError, OAuthClient, OAuthResolverError, TokenInvalidError, TokenRefreshError, TokenRevokedError, type StoredSession, type StoredState } from "@atcute/oauth-node-client";
+import { OAuthCallbackError, OAuthClient, OAuthResolverError, TokenInvalidError, TokenRefreshError, TokenRevokedError, type OAuthSession, type StoredSession, type StoredState } from "@atcute/oauth-node-client";
 import {
   CompositeDidDocumentResolver,
   CompositeHandleResolver,
@@ -25,7 +25,7 @@ import {
 } from "@atcute/identity-resolver";
 import { parseAtproto } from "../dashboard/src/lib/swbn/manifest";
 import { atprotoClientMetadata } from "./atproto-client";
-import { CONNECT_TTL_MS, MAX_REQUEST_BODY, PROVIDER_REFUSALS, Refusal, noAnswer, type CheckedRequest, type ProviderSession, type Provider, type RefusalCode, type SessionStore, type Who } from "./connections";
+import { ANSWER_MS, CONNECT_TTL_MS, MAX_REQUEST_BODY, PROVIDER_REFUSALS, Refusal, SIGN_IN_MS, noAnswer, type CheckedRequest, type ProviderSession, type Provider, type RefusalCode, type SessionStore, type Who } from "./connections";
 
 const REFUSALS = PROVIDER_REFUSALS.atproto;
 
@@ -72,7 +72,13 @@ interface Pending {
 }
 
 /** One person's sign-in: @atcute's client over the account's two sealed rows. */
-function session(store: SessionStore, f: typeof fetch): ProviderSession {
+function session(store: SessionStore, egress: typeof fetch): ProviderSession {
+  /** Each request within its limit, its answer's body too: a call as any connection's, all else as part of a sign-in. */
+  const f: typeof fetch = (input, init) => {
+    const req = new Request(input, init);
+    const limit = AbortSignal.timeout(WRITES.test(new URL(req.url).pathname) ? ANSWER_MS : SIGN_IN_MS);
+    return egress(req, { signal: AbortSignal.any([req.signal, limit]) });
+  };
   const actors = new LocalActorResolver({
     handleResolver: new CompositeHandleResolver({ methods: { dns: new DohJsonHandleResolver({ dohUrl: "https://cloudflare-dns.com/dns-query", fetch: f }), http: new WellKnownHandleResolver({ fetch: f }) } }),
     didDocumentResolver: new CompositeDidDocumentResolver({ methods: { plc: new PlcDidDocumentResolver({ fetch: f }), web: new WebDidDocumentResolver({ fetch: f }) } }),
@@ -118,6 +124,18 @@ function session(store: SessionStore, f: typeof fetch): ProviderSession {
         },
       },
     });
+  /**
+   * The sign-in in the row, renewed when it is near its end. Calls at once share it, its failure too: the library has
+   * each one waiting renew anew after another's fails, and a refresh token sent twice ends the sign-in at the PDS.
+   */
+  let restoring: { row: string | undefined; session: Promise<OAuthSession> } | undefined;
+  const restore = (k: Kept, row: string | undefined) => {
+    if (restoring && restoring.row === row) return restoring.session;
+    const mine = { row, session: client(k.origin).restore(k.session.tokenSet.sub).finally(() => restoring === mine && (restoring = undefined)) };
+    restoring = mine;
+    return mine.session;
+  };
+  const notRenewed = () => refusal("unavailable", "Alto's Atmosphere sign-in couldn't be checked or refreshed just now. Try again.");
   return {
     async start(redirectUri, account) {
       const origin = new URL(redirectUri).origin;
@@ -131,8 +149,8 @@ function session(store: SessionStore, f: typeof fetch): ProviderSession {
         return (await client(origin).authorize({ target: { type: "account", identifier: identifier as never }, redirectUri })).url.href;
       } catch (e) {
         if (e instanceof Refusal) throw e;
-        if (e instanceof OAuthResolverError) throw refusal("bad-request", "Alto couldn't find that Atmosphere account. Check the handle.");
-        throw refusal("unavailable", `The Atmosphere account's server refused the sign-in: ${e instanceof Error ? e.message.slice(0, 200) : "no answer"}`);
+        if (e instanceof OAuthResolverError) throw refusal("bad-request", "Alto couldn't find that Atmosphere account just now. Check the handle, or try again.");
+        throw refusal("unavailable", `The sign-in didn't start: ${e instanceof Error ? e.message.slice(0, 200) : "no answer"}`);
       }
     },
     async finish(query) {
@@ -150,12 +168,13 @@ function session(store: SessionStore, f: typeof fetch): ProviderSession {
       }
     },
     async send(req) {
+      const row = store.row("token");
       const k = await kept();
       if (!k) throw refusal("not-connected");
       let res: Response;
       let sent = false;
       try {
-        const s = await client(k.origin).restore(k.session.tokenSet.sub);
+        const s = await restore(k, row);
         sent = true;
         res = await s.handle(req.url.pathname, { method: req.method, headers: req.headers, body: req.body });
       } catch (e) {
@@ -164,12 +183,17 @@ function session(store: SessionStore, f: typeof fetch): ProviderSession {
         const moved = e instanceof TypeError && e.message.startsWith("issuer mismatch");
         if (e instanceof TokenRefreshError || e instanceof TokenRevokedError || e instanceof TokenInvalidError || moved) throw refusal("reconnect");
         if (e instanceof Refusal) throw e;
-        throw sent ? noAnswer(req.method) : refusal("unavailable");
+        throw sent ? noAnswer(req.method) : notRenewed();
       }
-      // The library already refreshed and tried again: invalid_token now means the PDS no longer takes this sign-in.
+      // The library asked for a new token first. It took the sign-in out of the row if the server refused that, or the new
+      // token: the PDS no longer takes it.
       if (res.status === 401 && /error="invalid_token"/.test(res.headers.get("www-authenticate") ?? "")) {
         await res.body?.cancel().catch(() => {});
-        throw refusal("reconnect");
+        if (store.row("token") === undefined) throw refusal("reconnect");
+        // Still there: the renewal got no answer, or the account moved to another server, which that says nothing of.
+        const { sub, aud } = k.session.tokenSet;
+        const now = await actors.resolve(sub).catch(() => undefined);
+        throw now && new URL(now.pds).origin !== new URL(aud).origin ? refusal("reconnect") : notRenewed();
       }
       return res;
     },
