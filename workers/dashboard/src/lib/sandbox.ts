@@ -27,7 +27,7 @@ import { DEVICE, fileShown, findFile, hostLabel, keepsFilesOnHosts, loadTrash, m
 import { findOwnFile, listOwn, loadOwnFiles, ownFolderId, recentOwn } from "./app-files";
 import { saveTab } from "./drafts";
 import { accountNeeded, createFile, isCloudDraft, pickFiles, saveFile, sandboxed, sandboxFile } from "./picker";
-import { addLocation, allFiles, APP_OFF_HOME, APP_ON_HOME, appOnHome, BROWSE_ASKS_AGAIN, BROWSE_PARTS, closeOpenWebOf, DOWNLOAD, downloadListed, DRAFT, DROP, dropListed, FAVORITE, favorite, filesChange, FORK, forkListed, IN_TRASH, LEAVE, leave, liveFileToOpen, NEW_APP, NEW_LOCATION, OFF_HOME, offHome, REMOVE, removeListed, TOOLS, toolsOf, CONNECTIONS, connectionsOf, DEPENDENCIES, dependenciesOf, PERMISSIONS, permissionsOf, UNFAVORITE, UPDATES, updatesOf, CODE, codeOf, listedApp, SANDBOX, sandboxOf } from "./files-app";
+import { addLocation, allFiles, APP_OFF_HOME, APP_ON_HOME, appOnHome, BROWSE_ASKS_AGAIN, BROWSE_PARTS, closeOpenWebOf, DOWNLOAD, downloadListed, DRAFT, DROP, dropListed, filesChange, FORK, forkListed, IN_TRASH, LEAVE, leave, liveFileToOpen, NEW_APP, NEW_LOCATION, OFF_HOME, offHome, REMOVE, removeListed, TOOLS, toolsOf, CONNECTIONS, connectionsOf, DEPENDENCIES, dependenciesOf, PERMISSIONS, permissionsOf, UNPIN_IT, PIN_IT, pinListed, UPDATES, updatesOf, CODE, codeOf, listedApp, SANDBOX, sandboxOf } from "./files-app";
 import { ADD, addOthers, checkOther, openOther, OTHER, PUBLISHER } from "./other-apps";
 import { isBrowseApp, mayListFiles } from "./public-apps";
 import { askOwner } from "./owner-prompts";
@@ -498,9 +498,9 @@ async function cloudRequest(
         window.dispatchEvent(new CustomEvent<DraftShown>(OPEN_DRAFT, { detail: { id, by: did } }));
         return {};
       }
-      if (typeof msg.key === "string" && (msg.key.startsWith(FAVORITE) || msg.key.startsWith(UNFAVORITE))) {
-        const on = msg.key.startsWith(FAVORITE);
-        await favorite(msg.key.slice((on ? FAVORITE : UNFAVORITE).length), on);
+      if (typeof msg.key === "string" && (msg.key.startsWith(PIN_IT) || msg.key.startsWith(UNPIN_IT))) {
+        const on = msg.key.startsWith(PIN_IT);
+        await pinListed(msg.key.slice((on ? PIN_IT : UNPIN_IT).length), on);
         return {};
       }
       if (typeof msg.key === "string" && msg.key.startsWith(LEAVE)) {

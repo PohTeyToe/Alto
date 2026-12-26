@@ -101,10 +101,10 @@ export const takesOffHome = (index: FileIndex) => (index as { offHome?: true }).
 export const downloadsFiles = (index: FileIndex) => (index as { downloads?: true }).downloads === true;
 /** The same for an app (its `appsHome`, in no SDK type yet), which it puts back there too. */
 export const movesAppsHome = (index: FileIndex) => (index as { appsHome?: true }).appsHome === true;
-/** What the person made a favorite, by the ids of entries, in order (the shell's `favorites`, in no SDK type yet). Undefined from an older shell, which keeps none. */
-export const favoritesIn = (index: FileIndex) => (index as { favorites?: string[] }).favorites;
-/** `index` with it a favorite, or not one: what is shown until the shell lists again. */
-export const withFavorite = (index: FileIndex, id: string, on: boolean): FileIndex => ({ ...index, favorites: [...(favoritesIn(index) ?? []).filter((x) => x !== id), ...(on ? [id] : [])] }) as FileIndex;
+/** What the person pinned, by the ids of entries, the oldest first (the shell's `favorites`, in no SDK type yet). Undefined from an older shell, which keeps none. */
+export const pinsIn = (index: FileIndex) => (index as { favorites?: string[] }).favorites;
+/** `index` with it pinned, or not: what is shown until the shell lists again. */
+export const withPin = (index: FileIndex, id: string, on: boolean): FileIndex => ({ ...index, favorites: [...(pinsIn(index) ?? []).filter((x) => x !== id), ...(on ? [id] : [])] }) as FileIndex;
 /** Whether the shell opens a file in this page to use (its `opensHere`, in no SDK type yet), and not only to see (seenAt). */
 export const opensHere = (index: FileIndex) => (index as { opensHere?: true }).opensHere === true;
 /** Whether the shell deletes several files, or removes several apps, after one question (its `several`, in no SDK type yet). */

@@ -20,7 +20,7 @@ import { canMove, dropMoves, isDraft, ownsFile, pathTo } from "alto-ui/files";
 import { keep, kept } from "alto-ui/kept";
 import { choosesAll } from "alto-ui/marquee";
 import { folderPicture, type FolderLook } from "alto-ui/folder";
-import { accountIn, addsLocations, appEntries, appsOf, awaited, choicesIn, countOf, draftsOf, dropWord, dropWordOf, entriesIn, entryOf, facetsOf, going, holderOf, isAway, othersComing, favoritesIn, filters, findEntries, folderId, gathers, hasSandbox, hasStore, hostLabel, inOrder, isTimed, items, isComing, joining, keepingWhile, keepsLooks, seenAt, moveTargets, nearest, NO_FILTER, opensInTrash, opensPages, passes, peopleComing, placeName, readTools, samePlace, saysTools, settled, sharedTargets, says, canSay, askFor, onSaid, saidOf, silentApps, sortsOf, toolCount, trashUnread, unlisted, unlistedOf, wayTo, withFavorite, type Entry, type FileEntry, type Filter, type Made, type Order, type Place, type SortBy, type Told, stopUpload, listsApps, takesUploads, upload as uploadTo, uploadShare, whereIs } from "./files";
+import { accountIn, addsLocations, appEntries, appsOf, awaited, choicesIn, countOf, draftsOf, dropWord, dropWordOf, entriesIn, entryOf, facetsOf, going, holderOf, isAway, othersComing, pinsIn, filters, findEntries, folderId, gathers, hasSandbox, hasStore, hostLabel, inOrder, isTimed, items, isComing, joining, keepingWhile, keepsLooks, seenAt, moveTargets, nearest, NO_FILTER, opensInTrash, opensPages, passes, peopleComing, placeName, readTools, samePlace, saysTools, settled, sharedTargets, says, canSay, askFor, onSaid, saidOf, silentApps, sortsOf, toolCount, trashUnread, unlisted, unlistedOf, wayTo, withPin, type Entry, type FileEntry, type Filter, type Made, type Order, type Place, type SortBy, type Told, stopUpload, listsApps, takesUploads, upload as uploadTo, uploadShare, whereIs } from "./files";
 import altoMark from "../../../workers/dashboard/public/icons/icon.svg";
 import { PRODUCT_NAME, STORE_NAME } from "../../../workers/dashboard/src/name";
 import { LookFields, LookPicture } from "./look";
@@ -112,7 +112,7 @@ interface Visit {
 /** By this version's name: a page that keeps something else under another one can't trip over it. */
 const VISIT = "visit:4";
 /** What a first visit is taken to have. */
-const HAD: Had = { here: 0, favorites: 0, hosts: 2, apps: 3, preview: false };
+const HAD: Had = { here: 0, pinned: 0, hosts: 2, apps: 3, preview: false };
 /** What scrolls: the things here, and the sidebar. */
 const SCROLLS = { pane: ".pane .pane-scroll", places: ".sidebar-list", across: ".pane .rows > .pane-scroll" };
 /** Which way each is scrolled: a table goes sideways too. */
@@ -173,16 +173,16 @@ const rowsWait = (n: number) => (
   </>
 );
 
-/** What the person made a favorite, over their locations: none, and there is no such section. */
-function Favorites({ index }: { index: FileIndex | undefined }) {
+/** What the person pinned, the newest first as Alto's own sidebar has it, over their locations: none, and there is no such section. */
+function Pinned({ index }: { index: FileIndex | undefined }) {
   const b = useBrowse();
   const { closeSheet } = usePanels();
   // One that went away, or is on a host that hasn't answered, isn't shown.
-  const kept = (index && favoritesIn(index)?.flatMap((id) => entryOf(index, id) ?? [])) ?? [];
-  if (!(index ? kept.length : b.had.favorites && !b.failed)) return null;
+  const kept = (index && [...(pinsIn(index) ?? [])].reverse().flatMap((id) => entryOf(index, id) ?? [])) ?? [];
+  if (!(index ? kept.length : b.had.pinned && !b.failed)) return null;
   return (
-    <SidebarSection label="Favorites" keepAs="favorites">
-      <SkeletonReveal loading={!index} skeleton={rowsWait(b.had.favorites)}>
+    <SidebarSection label="Pinned" keepAs="pinned">
+      <SkeletonReveal loading={!index} skeleton={rowsWait(b.had.pinned)}>
         {kept.map((entry) => (
           <SidebarItem key={entry.id} media={<Glyph entry={entry} size={20} />} onClick={() => (b.go(...wayTo(index!, entry)), closeSheet())}>
             {entry.name}
@@ -254,7 +254,7 @@ function Places() {
       }
       foot={(b.index ? accountIn(b.index) !== undefined : !b.failed) && <You />}
     >
-      <Favorites index={index} />
+      <Pinned index={index} />
       <SidebarSection label="Locations" keepAs="locations">
         <SkeletonReveal
           loading={!index && !b.failed}
@@ -765,8 +765,11 @@ function App() {
     // Back from another app: what changed there.
     const back = () => void (document.visibilityState === "visible" && load());
     document.addEventListener("visibilitychange", back);
-    return () => document.removeEventListener("visibilitychange", back);
-  }, [load]);
+    // Back from Alto's own sidebar beside this: what was pinned or unpinned there.
+    const beside = () => void list();
+    window.addEventListener("focus", beside);
+    return () => (document.removeEventListener("visibilitychange", back), window.removeEventListener("focus", beside));
+  }, [load, list]);
 
   /** Does it, says why if it couldn't, and lists again either way. A no to Alto's own question is not a failure. */
   async function run(work: () => Promise<unknown>, failing: string) {
@@ -907,8 +910,8 @@ function App() {
     const tab = beside.tabs.find((t) => t.id === id);
     return tab ? nowOf(tab).id : id;
   };
-  const had = useRef<Had>(last ? { ...last.had, here: back?.had.here ?? 0 } : HAD);
-  if (index && !isComing(index) && !(place.at === "apps" && othersComing(index))) had.current = { here: entries.length, favorites: favoritesIn(index)?.filter((id) => entryOf(index, id)).length ?? 0, hosts: index.hosts.length, apps: appsOf(index)?.length ?? 0, preview: picked?.kind === "file" && !!seenAt(index, picked.file), sandbox: picked?.kind === "app" && hasSandbox(picked.app) };
+  const had = useRef<Had>(last ? { ...HAD, ...last.had, here: back?.had.here ?? 0 } : HAD);
+  if (index && !isComing(index) && !(place.at === "apps" && othersComing(index))) had.current = { here: entries.length, pinned: pinsIn(index)?.filter((id) => entryOf(index, id)).length ?? 0, hosts: index.hosts.length, apps: appsOf(index)?.length ?? 0, preview: picked?.kind === "file" && !!seenAt(index, picked.file), sandbox: picked?.kind === "app" && hasSandbox(picked.app) };
   const size = perPage === "all" ? Number.MAX_SAFE_INTEGER : Number(perPage);
   const pages = Math.max(1, Math.ceil((index ? entries.length : had.current.here) / size));
   const page = { at: Math.min(leaf, pages - 1), of: pages, size };
@@ -1319,12 +1322,12 @@ function App() {
         (e: unknown) => say(`Couldn't remove ${entry.name} from Home. ${why(e)}`, true),
       );
     },
-    favorite(entry, on) {
-      const keep = (yes: boolean) => setListed((was) => was && withFavorite(was, entry.id, yes));
+    pin(entry, on) {
+      const keep = (yes: boolean) => setListed((was) => was && withPin(was, entry.id, yes));
       keep(on);
       alto.files.openInApp(`${on ? "favorite" : "unfavorite"}:${entry.id}`).catch((e: unknown) => {
         keep(!on);
-        say(`Couldn't ${on ? "add" : "remove"} ${entry.name}. ${why(e)}`, true);
+        say(`Couldn't ${on ? "pin" : "unpin"} ${entry.name}. ${why(e)}`, true);
       });
     },
     // A file keeps its tab, and runs on in it, when its key changes, as one on this device does when Alto moves it to the cloud.

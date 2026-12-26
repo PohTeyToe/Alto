@@ -236,7 +236,7 @@ export async function moveLiveFileTo(id: string, actor: string): Promise<LiveFil
   if (!g || g.kind !== "local" || g.live || g.actors) return g;
   const moved: LiveFile = { ...g, kind: "cloud", actor };
   await putLiveFile(moved);
-  // Home and Favorites find it by its id here too (files-app.ts); the sidebar's Pinned by its key alone.
+  // Home finds it by its id here too (files-app.ts); Pinned by its key alone.
   movePin(id, actor);
   notifyLiveFilesChanged();
   return moved;

@@ -7,7 +7,7 @@
 // capability is the shell's to give, by DID: no prompt, no grant in Settings.
 // The DID is a did:web on Alto's own domain, so only Alto's key signs a
 // bundle that passes as it.
-import { addHomePin, changeFavorites, getApp, getFavorites, getHomeLayout, getHomePins, listApps, PIN, pinKey, removeHomePins, setHomeHidden, sourceLabel, type AppSummary, type HomePin, type InstalledApp } from "./apps";
+import { addHomePin, forgetFavorites, getApp, getHomeLayout, getHomePins, listApps, oldFavorites, PIN, pinKey, removeHomePins, setHomeHidden, sourceLabel, type AppSummary, type HomePin, type InstalledApp } from "./apps";
 import { accountsOf } from "./accounts";
 import { forkPlan } from "./file-fork";
 import { forkFile, forkRefusal } from "./fork";
@@ -24,7 +24,8 @@ import { deleteAsk, leaveAsk, type DeletePrompt } from "./delete-question";
 import { canLeave, DEVICE, deleteFile, deleteKind, fileIndex, filesSoFar, findFile, hostsOf, leaveFile, liveFileForLiveWorker, loadFileTree, loadTrash, SESSIONS_UNREAD, mustAnswer, openApp, openHomeFile, purgeFiles, restoreFile, savedName, type HomeFile } from "./files";
 import type { FileIndex, TrashedFile } from "../../../../packages/sdk/src/index.ts";
 import { createAnyFile, isCloudDraft, sandboxed } from "./picker";
-import { notifyLiveFilesChanged, removeAppConfirm, removeAppsConfirm, updateLiveFile, type Eraser } from "./live-files";
+import { pinBefore, pinnedId, pinOf, readPinned, setPinned } from "./pinned";
+import { getLiveFile, notifyLiveFilesChanged, removeAppConfirm, removeAppsConfirm, updateLiveFile, type Eraser } from "./live-files";
 import { openWebTarget } from "./open-web-close.ts";
 import { removalOf, removeApps } from "./remove-app";
 import { triedInCloud } from "./try-files";
@@ -118,7 +119,7 @@ const BROWSE_WAIT_MS = 400;
 /**
  * alto.files.all(): every file on every host and the hosts' folders, read-only (a draft's `location` says it is one); not
  * the file apps' own (the caller's, `self`, and the other's). With them, the apps here but the file apps, which of it all is
- * on Home, what of it is a favorite, and whether the person has the store (shown in Browse's Applications). `soFar`: what is known within a moment,
+ * on Home, what of it is pinned, and whether the person has the store (shown in Browse's Applications). `soFar`: what is known within a moment,
  * each host still being asked or out of reach marked. Browse's also has the drafts, and names who is in the shared cloud files (cloudPeople);
  * until that is known `peopleComing` says so, and Browse lists again. The cloud's state stays its files' own: Browse keeps
  * what it had of a host still being asked, so a rename or a delete wouldn't show. So `parts` doesn't call the cloud loading
@@ -133,7 +134,7 @@ export async function allFiles(self: string, soFar = false, parts = false): Prom
   };
   // Asked for beside the listing, and read once that is here.
   people();
-  const [t, apps, { hidden }, pins, saved, favorites, drafts, others] = await Promise.all([soFar ? filesSoFar(parts, isBrowseApp(self) ? BROWSE_WAIT_MS : undefined) : loadFileTree(), listApps(), getHomeLayout(), getHomePins(), loadHosts(), getFavorites(), isBrowseApp(self) ? listDevApps() : undefined, isBrowseApp(self) ? otherLists() : undefined]);
+  const [t, apps, { hidden }, pins, saved, , drafts, others] = await Promise.all([soFar ? filesSoFar(parts, isBrowseApp(self) ? BROWSE_WAIT_MS : undefined) : loadFileTree(), listApps(), getHomeLayout(), getHomePins(), loadHosts(), keepFavorites(), isBrowseApp(self) ? listDevApps() : undefined, isBrowseApp(self) ? otherLists() : undefined]);
   const made = new Set(drafts?.map((d) => promotedApp(d, new Set(apps.map((a) => a.id)))));
   const account = accountNow();
   // Not another host's while the cloud's sign-in is unread.
@@ -150,8 +151,6 @@ export async function allFiles(self: string, soFar = false, parts = false): Prom
   const filesOn = new Set(t.files.filter((f) => [f.key, f.liveFile?.id].some((id) => id && pinned.has(pinKey({ kind: "file", id })))).map((f) => f.key));
   // What takes a file away, where that isn't Delete.
   const drops = new Map(t.files.map((f) => [f.key, canLeave(f) ? ("leave" as const) : deleteKind(f) === "remove" ? ("remove" as const) : undefined]));
-  // A favorite that was on this device when it was made one is named by its live file here, as a pin may be.
-  const keys = new Map<string, string>(t.files.flatMap((f) => (f.liveFile ? [[`file:${f.liveFile.id}`, `file:${f.key}`]] : [])));
   // And so may a file open in Browse: its key was that until it moved to a host.
   const was = new Map(t.files.flatMap((f) => (f.liveFile && f.liveFile.id !== f.key ? [[f.key, f.liveFile.id] as const] : [])));
   const slots = slotKeys(apps);
@@ -193,7 +192,8 @@ export async function allFiles(self: string, soFar = false, parts = false): Prom
       : {}),
     // The apps the person could have too.
     ...(others?.read ? { otherApps: othersOf(others.read, mine(apps)) } : others?.coming ? { otherAppsComing: true as const } : {}),
-    favorites: [...new Set(favorites.map((id) => keys.get(id) ?? id))],
+    // What is pinned, the oldest first.
+    favorites: readPinned().map(pinnedId),
     ...(coming ? { peopleComing: true as const } : {}),
     ...(late?.size ? { filesComing: [...late] } : {}),
     // At once, whatever is still being asked: an app is coming, silent, or in, never neither.
@@ -274,10 +274,21 @@ export async function isOnHome(key: string): Promise<boolean> {
   return ![id, slotKeys(apps).get(id)].some((k) => k && hidden?.includes(k));
 }
 
-/** What Browse's Favorite opens, on and off, before the thing's id there. `favorites` in alto.files.all() says this shell has it. */
-export const FAVORITE = "favorite:";
-export const UNFAVORITE = "unfavorite:";
-export const favorite = async (id: string, on: boolean): Promise<void> => changeFavorites(await namesOf(id), on ? id : undefined);
+/** What Library's Pin and Unpin open, before the thing's id there. `favorites` in alto.files.all(), as pins were called there first, says this shell has them. */
+export const PIN_IT = "favorite:";
+export const UNPIN_IT = "unfavorite:";
+export async function pinListed(id: string, on: boolean): Promise<void> {
+  const pin = pinOf(id);
+  // A file listed on this device may have moved to a host since, and its pin with it.
+  setPinned(pin === id ? pin : ((await getLiveFile(pin))?.actor ?? pin), on);
+}
+/** Library's Favorites, from when it kept its own, become pins, once. */
+async function keepFavorites(): Promise<void> {
+  const were = await oldFavorites();
+  if (!were.length) return;
+  pinBefore(await Promise.all(were.map(async (id) => (id.startsWith("file:") ? ((await getLiveFile(pinOf(id)))?.actor ?? pinOf(id)) : id))));
+  await forgetFavorites();
+}
 
 /** What Browse's Leave opens, before the file's key. `drop: "leave"` on a file in alto.files.all() says it can be left. */
 export const LEAVE = "leave:";

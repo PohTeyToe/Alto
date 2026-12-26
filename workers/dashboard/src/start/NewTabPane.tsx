@@ -7,9 +7,11 @@
 // which of its parts the page has. Among the shell's pages is Create, as a widget (components/CreateWidget.tsx).
 import { useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useNavigate } from "react-router";
+import { folderPicture } from "alto-ui/folder";
 import { commitFirst, composing, escapes } from "alto-ui/keys";
 import { AltoFace } from "../components/AltoFace";
 import { CreateWidget, type WidgetSize } from "../components/CreateWidget";
+import { AppIcon } from "../components/AppIcon";
 import { FileGlyph } from "../components/Glyph";
 import { AccountButton } from "../components/HeaderMenus";
 import { usePages } from "../components/HeaderNav";
@@ -21,11 +23,12 @@ import { HitIcon, NothingFound, goTo, useFound, type Hit, type Where } from "../
 import { alone, appPane } from "../components/looks";
 import type { AppSummary } from "../lib/apps";
 import { mine } from "../lib/brought";
-import { openHomeFile, type HomeFile } from "../lib/files";
+import { openHomeFile, type HomeFile, type HostFolder } from "../lib/files";
 import { isAppItself } from "../lib/live-files";
 import { forkRefusal } from "../lib/fork";
 import { useOpenedApps } from "../lib/opened-apps";
-import { usePinned } from "../lib/pinned";
+import { browseAt, openBrowse } from "../lib/open-browse";
+import { folderPin, usePinned } from "../lib/pinned";
 import { say } from "../lib/say";
 import { useStorePlace } from "../lib/store-role";
 import { NEW_TAB_ID, STORE_PATH, pageTabAt } from "../lib/tab-ids";
@@ -61,7 +64,18 @@ export function NewTabPane({ active, side }: { active: boolean; side?: boolean }
 
   const files = useMemo(() => (tree && !(tree instanceof Error) ? tree.files : []), [tree]);
 
+  const folders = tree && !(tree instanceof Error) ? tree.folders : undefined;
+
   const { pinned, suggested, all } = useMemo(() => {
+    const ofFolder = (d: HostFolder): Thing => ({
+      key: folderPin(d.host, d.id),
+      name: d.name,
+      picture: <AppIcon name={d.name} icon={folderPicture({ color: d.color })} appKey={d.id} />,
+      open: async () => {
+        const tab = await openBrowse(browseAt(d.host, d.id));
+        return tab ? { tab } : undefined;
+      },
+    });
     const ofFile = (file: HomeFile): Thing => ({ key: file.key, name: file.title, picture: <FileGlyph app={file.app} name={file.title} size={56} />, open: async () => ({ tab: await openHomeFile(file) }) });
     // Which files are an app itself, not a file of it (live-files.ts), or its home file: the app's tile stands for those.
     const here = files.flatMap((f) => f.liveFile ?? []);
@@ -70,7 +84,8 @@ export function NewTabPane({ active, side }: { active: boolean; side?: boolean }
     const pinned = [...pins].reverse().flatMap((key): Thing[] => {
       const app = apps.find((a) => appPin(a.id) === key);
       const file = own.find((f) => f.key === key);
-      return app ? [appThing(app)] : file ? [ofFile(file)] : [];
+      const folder = folders?.find((d) => folderPin(d.host, d.id) === key);
+      return app ? [appThing(app)] : file ? [ofFile(file)] : folder ? [ofFolder(folder)] : [];
     });
     // What was used last, a file or an app, the latest first.
     const used = [
@@ -78,7 +93,7 @@ export function NewTabPane({ active, side }: { active: boolean; side?: boolean }
       ...apps.flatMap((app) => (pins.includes(appPin(app.id)) ? [] : [{ at: opened[app.id]?.last ?? 0, thing: appThing(app) }])),
     ];
     return { pinned, suggested: used.sort((a, b) => b.at - a.at).slice(0, SUGGESTED).map((u) => u.thing), all: mine(apps).map(appThing) };
-  }, [files, apps, pins, opened]);
+  }, [files, folders, apps, pins, opened]);
   // The shell's own pages (components/HeaderNav.tsx): each opens as a tab, in this one's place.
   const places = pages.map((p): Thing => ({ key: p.href, name: p.name, picture: <span className={iconTile}>{p.media}</span>, open: async () => ({ path: p.href }) }));
 
@@ -97,8 +112,7 @@ export function NewTabPane({ active, side }: { active: boolean; side?: boolean }
       else closeTab(NEW_TAB_ID);
       return navigate(to.path);
     }
-    const id = typeof to.tab === "string" ? to.tab : to.tab.id;
-    become(NEW_TAB_ID, id, navigate);
+    become(NEW_TAB_ID, to.tab, navigate);
   };
   const pick = (open: () => Promise<Where | undefined>) => void open().then(go, failed);
 

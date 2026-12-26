@@ -2,7 +2,8 @@ import { createContext, lazy, useEffect, useMemo, useRef, useState, useSyncExter
 import { canRename, changeFile } from "../lib/change-file";
 import { deleteAsk, deleteGuards } from "../lib/delete-question";
 import { RenameDialog } from "./RenameDialog";
-import { setPinned, usePinned } from "../lib/pinned";
+import { folderPicture } from "alto-ui/folder";
+import { folderPin, setPinned, usePinned } from "../lib/pinned";
 import { useLocation, useNavigate } from "react-router";
 import { Sidebar, SidebarAccount, SidebarGroup, SidebarItem, SidebarSection } from "alto-ui/kit/sidebar";
 import { useAccounts } from "../lib/accounts";
@@ -17,7 +18,7 @@ import { isAppItself } from "../lib/live-files";
 import { NEW_TAB_ID, startId } from "../lib/tab-ids";
 import { isUnread } from "../lib/cloud";
 import { listDevApps, onDevAppsChanged, promotedApp, type DevAppSummary } from "../lib/dev-store";
-import { newOf, openHomeFile, type HomeFile } from "../lib/files";
+import { newOf, openHomeFile, type HomeFile, type HostFolder } from "../lib/files";
 import { MAC_PAGE, onMac, useMacApp } from "../lib/mac-app";
 import { altoDesktop } from "../lib/alto-desktop";
 import { applyUpdate, usePwa } from "../lib/pwa";
@@ -517,7 +518,7 @@ function Recents({ Section = SidebarSection }: { Section?: (props: { label: stri
   const [filter, setFilter] = useState<HTMLElement | null>(null);
   const [deleting, setDeleting] = useState<DevAppSummary>();
   const tab = activeAppId(pathname);
-  // The files the person pinned (lib/pinned.ts), the newest pin first: over Recents, only while there are some, and
+  // What the person pinned (lib/pinned.ts), the newest pin first: over Recents, only while there are some, and
   // not in Recents too.
   const pins = usePinned();
   const files = useMemo(() => (tree && !(tree instanceof Error) ? tree.files : []), [tree]);
@@ -642,10 +643,11 @@ function Recents({ Section = SidebarSection }: { Section?: (props: { label: stri
   };
   /** The tabs that are an app itself, by the app's id. */
   const appTabs = new Set(files.flatMap((f) => (isApp(f) && f.liveFile ? [`${f.app.id} ${f.liveFile.id}`] : [])));
-  const pinned = [...pins].reverse().flatMap((key): ({ app: AppSummary } | { file: HomeFile })[] => {
+  const pinned = [...pins].reverse().flatMap((key): ({ app: AppSummary } | { file: HomeFile } | { folder: HostFolder })[] => {
     const app = apps.find((a) => appPin(a.id) === key);
     const file = files.find((f) => f.key === key);
-    return app ? [{ app }] : file ? [{ file }] : [];
+    const folder = tree && !(tree instanceof Error) ? tree.folders.find((d) => folderPin(d.host, d.id) === key) : undefined;
+    return app ? [{ app }] : file ? [{ file }] : folder ? [{ folder }] : [];
   });
   const row = (r: Recent) =>
     r.kind === "file" ? (
@@ -738,6 +740,29 @@ function Recents({ Section = SidebarSection }: { Section?: (props: { label: stri
         <Section label="Pinned">
           {pinned.map((p) => {
             if ("app" in p) return appRow(p.app);
+            if ("folder" in p) {
+              const { host, id, name, color } = p.folder;
+              const open = () => void openBrowse(browseAt(host, id)).then(goFromHere(), failed);
+              return (
+                <SidebarItem
+                  key={folderPin(host, id)}
+                  media={<img className="flex-none" src={folderPicture({ color })} alt="" width={16} height={16} draggable={false} />}
+                  onClick={open}
+                  end={
+                    <More name={name}>
+                      <MenuItem icon="arrow-up-right-01" onClick={open}>
+                        Open in Library
+                      </MenuItem>
+                      <MenuItem icon="pin" onClick={() => setPinned(folderPin(host, id), false)}>
+                        Unpin
+                      </MenuItem>
+                    </More>
+                  }
+                >
+                  {name}
+                </SidebarItem>
+              );
+            }
             const { file } = p;
             return (
             <SidebarItem

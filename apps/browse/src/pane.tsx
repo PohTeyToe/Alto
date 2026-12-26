@@ -20,7 +20,7 @@ import {
   Download01Icon,
   Edit02Icon,
   PencilRulerIcon,
-  FavouriteIcon,
+  PinIcon,
   FileAddIcon,
   Files01Icon,
   FilterIcon,
@@ -85,7 +85,7 @@ import { canMove, daysLeft, fileKind, formatSize, isDraft, ownsFile, pathTo } fr
 import { keep, kept } from "alto-ui/kept";
 import { logoOf } from "./logos";
 import { eventIcon, toolIcon } from "./tool-icons";
-import { appAwaited, appFiles, appsOf, appUnlisted, authorOf, awaited, changedAt, fromOf, FROMS, startsOn, countIn, countOf, didDocument, downloadsFiles, dropsNot, dropWord, dropWordOf, entryOf, favoritesIn, filesOf, filters, folderId, folderInOrder, groupsOf, hasLink, hostLabel, isCounted, items, keepsLooks, seenAt, makesApps, movesAppsHome, movesNot, moveTargets, onHome, takesOffHome, NO_FILTER, opensInTrash, peopleIn, placeName, holderOf, placeOf, roleOf, ROLES, samePlace, sharedTargets, sharingOf, sharingUnknown, type sortsOf, whereIs, accountOn, readTools, saysTools, toolCount, toolName, toolsKnown, toolWords, trashUnread, unlisted, updatesOf, eventsKnown, permissionsOf, connectionsOf, dependenciesOf, says, canSay, saidOf, isVerified, authorIn, updateWord, hasSandbox, type AppConnection, type AppPermission, type AppUpdates, type Choices, type Entry, type FileEntry, type Filter, type FilterBy, type Order, type Place, type SortBy, type ListedApp, type Told, listsApps } from "./files";
+import { appAwaited, appFiles, appsOf, appUnlisted, authorOf, awaited, changedAt, fromOf, FROMS, startsOn, countIn, countOf, didDocument, downloadsFiles, dropsNot, dropWord, dropWordOf, entryOf, pinsIn, filesOf, filters, folderId, folderInOrder, groupsOf, hasLink, hostLabel, isCounted, items, keepsLooks, seenAt, makesApps, movesAppsHome, movesNot, moveTargets, onHome, takesOffHome, NO_FILTER, opensInTrash, peopleIn, placeName, holderOf, placeOf, roleOf, ROLES, samePlace, sharedTargets, sharingOf, sharingUnknown, type sortsOf, whereIs, accountOn, readTools, saysTools, toolCount, toolName, toolsKnown, toolWords, trashUnread, unlisted, updatesOf, eventsKnown, permissionsOf, connectionsOf, dependenciesOf, says, canSay, saidOf, isVerified, authorIn, updateWord, hasSandbox, type AppConnection, type AppPermission, type AppUpdates, type Choices, type Entry, type FileEntry, type Filter, type FilterBy, type Order, type Place, type SortBy, type ListedApp, type Told, listsApps } from "./files";
 import { FilePreview, Sandbox } from "./sandbox";
 import { STORE_NAME } from "../../../workers/dashboard/src/name";
 import { fileIcon } from "alto-ui/file-icon";
@@ -113,7 +113,7 @@ export function placeIcon(place: Place): AnyIcon {
 }
 
 /** How many there are of what loads (Browse `had`). `preview` and `sandbox`: whether what was selected had one. */
-export type Had = { here: number; favorites: number; hosts: number; apps: number; preview: boolean; sandbox?: boolean };
+export type Had = { here: number; pinned: number; hosts: number; apps: number; preview: boolean; sandbox?: boolean };
 
 /** What the page is showing, and what can be done with it. */
 export interface Browse {
@@ -206,8 +206,8 @@ export interface Browse {
   addToHome: (entry: Entry) => void;
   /** Takes it off: it stays where it is. */
   offHome: (entry: Entry) => void;
-  /** Makes it one of the sidebar's Favorites, or takes it out of them. */
-  favorite: (entry: Entry, on: boolean) => void;
+  /** Puts it in the sidebar's Pinned, here and in Alto's own, or takes it out. */
+  pin: (entry: Entry, on: boolean) => void;
   /** How many there were here, and of each part of the sidebar, when the page was last whole: for the shape of what is on its way. */
   had: Had;
   /** The files that were open in the right panel before a reload, by their ids, until they are listed. */
@@ -755,16 +755,16 @@ function HomeItem({ entry, thing }: { entry: Entry; thing: object }) {
   );
 }
 
-/** Whether it can be a favorite: a file, a folder or an app, with a shell that keeps them. */
-const canFavorite = (index: FileIndex, entry: Entry) => !!favoritesIn(index) && (entry.kind === "file" || entry.kind === "folder" || (entry.kind === "app" && !entry.app.away));
+/** Whether it can be pinned: a file, a folder or an app, with a shell that keeps them. */
+const canPin = (index: FileIndex, entry: Entry) => !!pinsIn(index) && (entry.kind === "file" || entry.kind === "folder" || (entry.kind === "app" && !entry.app.away));
 
-function FavoriteItem({ entry }: { entry: Entry }) {
+function PinItem({ entry }: { entry: Entry }) {
   const b = useBrowse();
-  if (!canFavorite(b.index!, entry)) return null;
-  const on = favoritesIn(b.index!)!.includes(entry.id);
+  if (!canPin(b.index!, entry)) return null;
+  const on = pinsIn(b.index!)!.includes(entry.id);
   return (
-    <Item icon={FavouriteIcon} onSelect={() => b.favorite(entry, !on)}>
-      {on ? "Remove from Favorites" : "Add to Favorites"}
+    <Item icon={PinIcon} onSelect={() => b.pin(entry, !on)}>
+      {on ? "Unpin" : "Pin"}
     </Item>
   );
 }
@@ -809,7 +809,7 @@ function EntryItems({ entry }: { entry: Entry }) {
         <Item icon={ArrowUpRight01Icon} shortcut="enter" onSelect={() => b.open(entry)}>Open</Item>
         <InfoItem select={entry.id} />
         <HomeItem entry={entry} thing={entry.folder} />
-        <FavoriteItem entry={entry} />
+        <PinItem entry={entry} />
         <Line />
         <Item icon={Edit02Icon} shortcut="f2" onSelect={() => b.rename(entry)}>{keepsLooks(index, entry.folder.host) ? "Edit…" : "Rename…"}</Item>
         <Item icon={FolderExportIcon} onSelect={() => b.move(entry)}>Move to…</Item>
@@ -832,7 +832,7 @@ function EntryItems({ entry }: { entry: Entry }) {
         {!inApps(b) && <Item icon={DashboardSquare01Icon} onSelect={() => b.go({ at: "apps" }, entry.id)}>Show in Applications</Item>}
         <InfoItem select={entry.id} />
         <HomeItem entry={entry} thing={entry.app} />
-        <FavoriteItem entry={entry} />
+        <PinItem entry={entry} />
         {entry.app.forkable && <Item icon={GitForkIcon} onSelect={() => b.forkApp(entry.app)}>Fork…</Item>}
         <DropItem entry={entry} />
       </>
@@ -848,7 +848,7 @@ function EntryItems({ entry }: { entry: Entry }) {
       {elsewhere && <Item icon={placeIcon(at)} onSelect={() => b.go(at, entry.id)}>Show in {at.folder ? `“${placeName(index, at)}”` : placeName(index, at)}</Item>}
       <InfoItem select={entry.id} />
       <HomeItem entry={entry} thing={f} />
-      <FavoriteItem entry={entry} />
+      <PinItem entry={entry} />
       <Line />
       {b.canRename(entry) && <Item icon={Edit02Icon} shortcut="f2" onSelect={() => b.rename(entry)}>Rename…</Item>}
       {canMove(index, f) && <Item icon={FolderExportIcon} onSelect={() => b.move(entry)}>Move to…</Item>}
@@ -930,16 +930,16 @@ function useDoings(entries: Entry[]): Doing[] {
     run: () => (only ? b.remove(only) : b.removeAll(entries)),
   };
   if (entries.every((e) => e.kind === "trashed")) return [{ icon: Undo02Icon, label: "Put back", word: "Put back", run: () => b.putBackAll(entries) }, dropping];
-  const kept = favoritesIn(index);
-  const liked = entries.filter((e) => canFavorite(index, e));
-  const on = liked.length > 0 && liked.every((e) => kept!.includes(e.id));
+  const kept = pinsIn(index);
+  const pinnable = entries.filter((e) => canPin(index, e));
+  const on = pinnable.length > 0 && pinnable.every((e) => kept!.includes(e.id));
   // In Applications nothing moves, and what isn't here can be added.
   const apps = entries.flatMap((e) => (e.kind === "app" ? [e.app] : []));
   const adding = apps.filter((a) => a.away && !a.soon);
   const adds = b.place.at === "apps" && entries.every((e) => e.kind === "app" || e.kind === "draft");
   return [
     ...(kept
-      ? [{ icon: FavouriteIcon, label: on ? "Remove from Favorites" : "Add to Favorites", word: on ? "Unfavorite" : "Favorite", not: liked.length ? undefined : "Only files, folders and apps can be favorites", run: () => liked.forEach((e) => kept.includes(e.id) === on && b.favorite(e, !on)) }]
+      ? [{ icon: PinIcon, label: on ? "Unpin" : "Pin", word: on ? "Unpin" : "Pin", not: pinnable.length ? undefined : "Only files, folders and apps can be pinned", run: () => pinnable.forEach((e) => kept.includes(e.id) === on && b.pin(e, !on)) }]
       : []),
     adds
       ? { icon: Add01Icon, label: "Add to your apps", word: "Add", not: adding.length ? undefined : apps.some((a) => a.soon) ? "It has no build yet" : apps.length ? "Already in your apps" : "A draft is added from its own page", run: () => b.addApps(adding) }
@@ -964,7 +964,7 @@ function SeveralItems({ entries }: { entries: Entry[] }) {
     <>
       {!panels.isOpen("right") && <Item icon={InformationCircleIcon} onSelect={() => (b.showTab(""), panels.toggle("right"))}>Get info</Item>}
       {homes.length > 0 && <Item icon={Home01Icon} end={part(homes)} onSelect={() => b.homeAll(homes, !off)}>{off ? "Remove from Home" : "Add to Home"}</Item>}
-      {doings.map((d) => !d.danger && !d.not && <Item key={d.label} icon={d.icon} end={d.icon === FavouriteIcon ? part(entries.filter((e) => canFavorite(index, e))) : undefined} onSelect={d.run}>{d.label}</Item>)}
+      {doings.map((d) => !d.danger && !d.not && <Item key={d.label} icon={d.icon} end={d.icon === PinIcon ? part(entries.filter((e) => canPin(index, e))) : undefined} onSelect={d.run}>{d.label}</Item>)}
       {mine.length > 0 && <Item icon={Copy01Icon} end={part(mine)} onSelect={() => b.forkAll(mine)}>Duplicate</Item>}
       {mine.length > 0 && downloadsFiles(index) && <Item icon={Download01Icon} end={part(mine)} onSelect={() => b.downloadAll(mine)}>Download copies</Item>}
       {linked.length > 0 && <Item icon={Link01Icon} end={part(linked)} onSelect={() => b.copyLinks(linked)}>{linked.length > 1 ? "Copy links" : "Copy link"}</Item>}
@@ -1405,7 +1405,7 @@ export function TableFoot() {
                 <span> selected</span>
               </span>
               {doings.map((d) => (
-                <Tip key={d.icon === FavouriteIcon ? "favorite" : d.danger ? "drop" : d.word} label={d.not ?? d.label} shortcut={d.danger && !d.not ? "mod+delete" : undefined} side="top">
+                <Tip key={d.icon === PinIcon ? "pin" : d.danger ? "drop" : d.word} label={d.not ?? d.label} shortcut={d.danger && !d.not ? "mod+delete" : undefined} side="top">
                   <button type="button" className={cx("tb", d.danger && "is-danger")} aria-label={d.word} aria-disabled={!!d.not || undefined} onClick={d.not ? undefined : d.run}>
                     <Icon name={d.icon} size={16} />
                     <span>{d.word}</span>
@@ -1645,13 +1645,13 @@ export function LiveFile({ address, away = false }: { address: string; away?: bo
   return <div ref={slot} className="preview-live" data-aside={aside || undefined} />;
 }
 
-/** Whether it is one of the sidebar's Favorites, and a press away from being one. */
-function Heart({ entry }: { entry: Entry }) {
+/** Whether it is in the sidebar's Pinned, and a press away from it. */
+function PinToggle({ entry }: { entry: Entry }) {
   const b = useBrowse();
-  const on = favoritesIn(b.index!)!.includes(entry.id);
+  const on = pinsIn(b.index!)!.includes(entry.id);
   return (
-    <Tip label={on ? "Remove from Favorites" : "Add to Favorites"} side="top">
-      <LikeButton liked={on} label="Favorite" onChange={(next) => b.favorite(entry, next)} />
+    <Tip label={on ? "Unpin" : "Pin"} side="top">
+      <LikeButton icon={PinIcon} liked={on} label={`${on ? "Unpin" : "Pin"} ${entry.name}`} onChange={(next) => b.pin(entry, next)} />
     </Tip>
   );
 }
@@ -1773,7 +1773,7 @@ function InfoOf() {
               <p>{by ? sentence(by) : shown ? (shown.kind === "location" ? sizeOf(index, shown) : typeOf(shown)) : b.short === "waiting" ? <Skeleton width={44} /> : b.short ? "Not all listed" : b.query ? `${b.total} found` : items(b.total)}</p>
             )}
           </div>
-          {shown && canFavorite(index, shown) && <Heart key={shown.id} entry={shown} />}
+          {shown && canPin(index, shown) && <PinToggle key={shown.id} entry={shown} />}
         </header>
       )}
       <ScrollFade className="info-about">

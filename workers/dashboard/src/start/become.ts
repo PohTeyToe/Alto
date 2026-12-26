@@ -2,6 +2,8 @@
 // place in the strip, and a step of its own in the history, so Back is the page again and Forward what was picked.
 import type { NavigateFunction } from "react-router";
 import { tabAt } from "../lib/file-addresses";
+import { appUrl } from "../lib/app-url";
+import type { OpenAt } from "../lib/opening";
 import { markOpenStart } from "../lib/sandbox";
 import { getTabs, isHeld, replaceTab } from "../lib/tabs";
 import { renameScreen } from "../lib/windows";
@@ -13,21 +15,23 @@ type Step = { became?: string; own?: boolean; was?: string } | null;
 export const pickedHere = (state: unknown): boolean => !!(state as Step)?.became;
 
 /**
- * Tab `from` becomes tab `to`: its place in the strip, the side window, the URL. `skip`: the page opened it by itself,
- * the person saw nothing of it, so Back goes past it.
+ * Tab `from` becomes tab `at`: its place in the strip, the side window, the URL. `skip`: the page opened it by itself,
+ * the person saw nothing of it, so Back goes past it. `at` may name a page of its app, as openAt has it.
  */
-export function become(from: string, to: string, navigate: NavigateFunction, skip = false): void {
+export function become(from: string, at: string | OpenAt, navigate: NavigateFunction, skip = false): void {
+  const { id: to, path } = typeof at === "string" ? { id: at, path: undefined } : at;
+  const url = path === undefined ? `/apps/${to}` : appUrl(to, path);
   // One that had a tab of its own keeps it: Back opens the page beside it, and Forward closes the page again.
   const own = getTabs().includes(to);
   markOpenStart();
   renameScreen(from, to);
   replaceTab(from, to);
   if (tabAt(window.location.pathname)?.id !== from) return;
-  if (skip) return void navigate(`/apps/${to}`, { replace: true });
+  if (skip) return void navigate(url, { replace: true });
   const kept = window.history.state as { usr?: object } | null;
   // No render: React Router reads it on Back.
   window.history.replaceState({ ...kept, usr: { ...kept?.usr, became: to, own } }, "");
-  navigate(`/apps/${to}`, { state: { was: from } });
+  navigate(url, { state: { was: from } });
 }
 
 /** The page Back opened beside the tab it became, until Forward. */

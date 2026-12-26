@@ -1,15 +1,27 @@
-// The files and apps the person pinned: they stand in the sidebar's Pinned, over Recents (components/NavSidebar.tsx),
-// and a start page's card says a file is (start/StartPane.tsx). Kept on this device, as how Recents shows is: each file
-// by its key (lib/files.ts HomeFile.key), each app by appPin ("app:<id>", NavSidebar.tsx), the newest pin last.
+// The files, folders and apps the person pinned: they stand in the sidebar's Pinned, over Recents (components/NavSidebar.tsx),
+// on a new tab and in Library, and a start page's card says a file is (start/StartPane.tsx). Kept on this device, as how Recents shows is: each file
+// by its key (lib/files.ts HomeFile.key), each app by appPin ("app:<id>", NavSidebar.tsx), each folder by folderPin, the newest pin last.
 import { deviceStore } from "./device-store";
 
 const pins = deviceStore<readonly string[]>("alto:pinned", (kept) => (Array.isArray(kept) ? kept.filter((k): k is string => typeof k === "string") : []));
 
 /** What is pinned, by those keys, in the order it was pinned. */
 export const usePinned = pins.use;
+export const readPinned = pins.read;
+
+/** A folder's key among the pins, which is Library's id for it. */
+export const folderPin = (host: string, id: string) => `folder:${host}:${id}`;
+
+// Library names a file "file:" and its key, and an app and a folder as they are pinned.
+const FILE = "file:";
+export const pinOf = (id: string) => (id.startsWith(FILE) ? id.slice(FILE.length) : id);
+export const pinnedId = (pin: string) => (/^(app|folder):/.test(pin) ? pin : FILE + pin);
 
 /** Pins the file or app with this key, or takes its pin off. */
 export const setPinned = (key: string, on: boolean) => pins.change((was) => (on || was.includes(key) ? [...was.filter((k) => k !== key), ...(on ? [key] : [])] : was));
+
+/** Pins these under the ones there, as pinned before them. */
+export const pinBefore = (keys: string[]) => pins.change((was) => [...new Set(keys)].filter((k) => !was.includes(k)).concat(was));
 
 /** A file's key changed, as it moved to a host (live-files.ts moveLiveFileTo): its pin is that key's now, in its place. */
 export const movePin = (from: string, to: string) => pins.change((was) => (was.includes(from) ? was.map((k) => (k === from ? to : k)) : was));
