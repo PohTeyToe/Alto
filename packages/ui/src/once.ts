@@ -12,6 +12,8 @@ interface Outbox {
   remove(id: string): void;
 }
 
+/** How long an id is. */
+const UUID = 36;
 /** An id, when it was first sent, how many times it was tried, and whether one of those may have reached the file. */
 type Try = { id: string; at: number; n?: number; left?: true };
 
@@ -21,7 +23,8 @@ export const TRY_AGAIN = "This wasn't confirmed, as the connection ended. Try ag
 /**
  * Sends what `key` names (a box, a dialog) with an id that stays the same from try to try, until the file answers it, or
  * refuses it as "already": done, with something else in it. Refused for another reason, nothing was done now, but an
- * earlier try may have been, so the id stays. `id` is a parameter of the command. Where the connection ended first, it
+ * earlier try may have been, so the id stays. `id` is a parameter of the command, or begins one: several things sent
+ * under one key are `${id}/0`, `${id}/1`. Where the connection ended first, it
  * throws TRY_AGAIN. `keepId`: the id outlives the page, as what the person wrote in that box does (alto-ui/kept).
  *
  * `lastWins`: a later press may ask for something else (Allow, then Don't allow; Format, then Clear). The presses share a
@@ -36,7 +39,7 @@ export function useOnce(outbox: Outbox, { keepId = false } = {}) {
   const [, again] = useState(0);
   useEffect(() => {
     for (const entry of outbox.entries) {
-      if (!entry.command.params.some((p) => failed.has(p as string))) continue;
+      if (!entry.command.params.some((p) => typeof p === "string" && failed.has(p.slice(0, UUID)))) continue;
       try {
         outbox.remove(entry.id);
       } catch {

@@ -67,32 +67,24 @@ function Notes({ worker }: { worker: LiveWorker }) {
     setHearing(dictate({ into, write, ended, mayRestart: () => true }));
   };
 
-  /** The pictures on their way, and those that several picked at once had added before one of them failed. */
+  /** The picks on their way. */
   const sending = useRef(new Set<string>()).current;
-  const had = useRef<string[]>([]);
   /**
-   * A new note for each picture, with nothing said on it yet: what one alone says is written next. Picked again after it
-   * failed, a picture is added once (`once`, by what is in it), and of several only those that weren't yet.
+   * A new note for each picture of a pick, with nothing said on it yet: what one alone says is written next. The same pick
+   * again after it failed is sent whole under the same ids, so what the file has of it already isn't added twice.
    */
   const addPictures = (picks: Pick[]) =>
     void run(async () => {
-      const before = picks.length > 1 ? had.current : [];
-      const added: string[] = (had.current = []);
-      let last: { id: number } | undefined;
-      for (const pick of picks) {
-        const data = await small(pick);
-        const at = before.indexOf(data);
-        if (at >= 0) before.splice(at, 1);
-        else {
-          // The same one picked while the first is still on its way is a second note.
-          let key = `picture:${data}`;
-          while (sending.has(key)) key += "+";
-          sending.add(key);
-          last = await once(key, (id) => commands.add("", id, data)).finally(() => sending.delete(key));
-        }
-        added.push(data);
-      }
-      if (had.current === added) had.current = [];
+      const pictures = await Promise.all(picks.map(small));
+      let key = `pictures:${pictures.join()}`;
+      // Picked again while the first is still on its way, it is meant twice.
+      while (sending.has(key)) key += "+";
+      sending.add(key);
+      const last = await once(key, async (id) => {
+        let note: { id: number } | undefined;
+        for (const [i, picture] of pictures.entries()) note = await commands.add("", `${id}/${i}`, picture);
+        return note;
+      }).finally(() => sending.delete(key));
       if (picks.length === 1) requestAnimationFrame(() => document.querySelector<HTMLElement>(`[data-id="${last!.id}"] > textarea`)?.focus());
     });
 
