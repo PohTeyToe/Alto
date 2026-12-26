@@ -220,6 +220,8 @@ export async function allFiles(self: string, soFar = false, parts = false): Prom
         ...(appOn(a) ? onHome : {}),
         drop: "remove" as const,
         ...(forkRefusal(a) ? {} : { forkable: true as const }),
+        // An app at its own address has no build to read.
+        ...(a.remote ? {} : { sandbox: true as const }),
       })),
   };
 }
