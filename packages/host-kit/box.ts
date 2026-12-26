@@ -10,6 +10,7 @@ import type { GrantRole, Role } from "../../workers/dashboard/src/lib/live-worke
 import entry from "./box-entry.ts?raw";
 import { PLATFORM_CALLS, fromBody, toBody } from "./box-wire";
 import boxWire from "./box-wire.ts?raw";
+import cloudRequest from "./cloud-request.ts?raw";
 import cloudflareWorkers from "./cloudflare-workers.ts?raw";
 import durableSql from "./durable-sql.ts?raw";
 
@@ -107,7 +108,7 @@ export type BoxedLiveWorker = {
  */
 export function boxModules(code: string, className: string, options: { dropsKeys?: boolean; storageBytes?: number } = {}): { modules: Record<string, string>; mainModule: string } {
   if (!CLASS_NAME.test(className)) throw new TypeError(`boxModules: ${JSON.stringify(className)} isn't a class name; pass the one the manifest's alto.actors names.`);
-  const modules: Record<string, string> = { "box-entry.ts": entry, "box-wire.ts": boxWire, "cloudflare-workers.ts": cloudflareWorkers, "durable-sql.ts": durableSql };
+  const modules: Record<string, string> = { "box-entry.ts": entry, "box-wire.ts": boxWire, "cloud-request.ts": cloudRequest, "cloudflare-workers.ts": cloudflareWorkers, "durable-sql.ts": durableSql };
   for (const [path, { js }] of Object.entries(backendModules(code, [className], { ...options, attachFirst: true }))) modules[path] = js;
   return { modules, mainModule: "box-entry.ts" };
 }

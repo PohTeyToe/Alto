@@ -194,6 +194,8 @@ export interface BoxedLiveWorker {
  * the one to start. The box runs Node 22.18 or later, which loads TypeScript, and starts in its own folder, where the
  * LiveWorker's storage is kept (liveworker.sqlite). Kit 45: `storageBytes`, its storage quota, as backendModules takes
  * it; none without it. Kit 48: `dropsKeys`, as backendModules takes it. The quota is checked in the box, beside the app's code, which can write its folder's files past it.
+ * Kit 61: cloud-request.ts is one of them. A host whose box runs a main module of its own imports it there, before the app's
+ * code, in place of a Request of its own making.
  */
 export declare function boxModules(code: string, className: string, options?: { dropsKeys?: boolean; storageBytes?: number }): { modules: Record<string, string>; mainModule: string };
 /**
