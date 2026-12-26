@@ -6,9 +6,9 @@ import { useSyncExternalStore } from "react";
  * What is kept under `key`, as `parse` reads it (null: nothing yet; it takes whatever is there, as an older build may
  * have kept it otherwise). `use` is it on a page, as any window changes it, and `read` it as it is now. `change` makes a change on what is there
  * now, so one another window just made stays; the same value back changes nothing. Where storage can't be reached or
- * is full, it is kept for this visit only.
+ * is full, it is kept for this visit only, and `change` answers false.
  */
-export function deviceStore<T>(key: string, parse: (kept: unknown) => T): { use(): T; read(): T; change(next: (was: T) => T): void } {
+export function deviceStore<T>(key: string, parse: (kept: unknown) => T): { use(): T; read(): T; change(next: (was: T) => T): boolean } {
   const listeners = new Set<() => void>();
   let value: { now: T } | undefined;
   let unkept = false;
@@ -42,7 +42,7 @@ export function deviceStore<T>(key: string, parse: (kept: unknown) => T): { use(
     change(next) {
       const was = fresh();
       const now = next(was);
-      if (now === was) return;
+      if (now === was) return !unkept;
       value = { now };
       try {
         localStorage.setItem(key, JSON.stringify(now));
@@ -51,6 +51,7 @@ export function deviceStore<T>(key: string, parse: (kept: unknown) => T): { use(
         unkept = true;
       }
       for (const fn of listeners) fn();
+      return !unkept;
     },
   };
 }

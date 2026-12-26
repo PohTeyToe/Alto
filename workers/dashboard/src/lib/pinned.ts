@@ -20,7 +20,7 @@ export const pinnedId = (pin: string) => (/^(app|folder):/.test(pin) ? pin : FIL
 /** Pins the file or app with this key, or takes its pin off. */
 export const setPinned = (key: string, on: boolean) => pins.change((was) => (on || was.includes(key) ? [...was.filter((k) => k !== key), ...(on ? [key] : [])] : was));
 
-/** Pins these under the ones there, as pinned before them. */
+/** Pins these under the ones there, as pinned before them. False: not stored, so gone with this visit. */
 export const pinBefore = (keys: string[]) => pins.change((was) => [...new Set(keys)].filter((k) => !was.includes(k)).concat(was));
 
 /** A file's key changed, as it moved to a host (live-files.ts moveLiveFileTo): its pin is that key's now, in its place. */

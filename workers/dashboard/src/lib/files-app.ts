@@ -282,12 +282,18 @@ export async function pinListed(id: string, on: boolean): Promise<void> {
   // A file listed on this device may have moved to a host since, and its pin with it.
   setPinned(pin === id ? pin : ((await getLiveFile(pin))?.actor ?? pin), on);
 }
-/** Library's Favorites, from when it kept its own, become pins, once. */
+/**
+ * Library's Favorites, from when it kept its own, become pins, once. Where the pins can't be stored, the old list stays
+ * for the next visit; not for the next listing, which would pin again what the person took off since.
+ */
+let favoritesTried = false;
 async function keepFavorites(): Promise<void> {
   const were = await oldFavorites();
   if (!were.length) return;
-  pinBefore(await Promise.all(were.map(async (id) => (id.startsWith("file:") ? ((await getLiveFile(pinOf(id)))?.actor ?? pinOf(id)) : id))));
-  await forgetFavorites();
+  const pins = await Promise.all(were.map(async (id) => (id.startsWith("file:") ? ((await getLiveFile(pinOf(id)))?.actor ?? pinOf(id)) : id)));
+  if (favoritesTried) return;
+  favoritesTried = true;
+  if (pinBefore(pins)) await forgetFavorites();
 }
 
 /** What Browse's Leave opens, before the file's key. `drop: "leave"` on a file in alto.files.all() says it can be left. */
