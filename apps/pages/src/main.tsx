@@ -1994,7 +1994,7 @@ function Sheet({ file, state, canEdit, people, members, onMembers, cursors, onWh
               else if (e.key === "Enter" || (e.key === "ArrowDown" && end)) editor?.focus();
             }}
           />
-          <Fold open={state.skill !== null}>{state.skill !== null && <Skill name={skillName(state.title)} about={state.skill} canEdit={canEdit} onChange={(skill) => send({ skill })} />}</Fold>
+          <Fold open={state.skill !== null}>{state.skill !== null && <Skill name={skillName(state.title)} about={state.skill} canEdit={canEdit} onChange={(skill) => (skill === null ? editor?.edit({ skill }, state) : send({ skill }))} />}</Fold>
           {/* The page's details, where it shows them: who made it and when on one quiet line, and under it its tags, which are given here. */}
           <Fold open={state.details}>
             {state.details && (
@@ -2617,7 +2617,7 @@ function Page({ worker, onSettled }: { worker: LiveWorker; onSettled: () => void
 
   /**
    * Sends the file an edit. One it would refuse (a block too long) is never sent: it says why, and the editor shows the
-   * file's blocks again.
+   * file's blocks again. Undo doesn't know of it: what takes away something written goes through the editor's edit.
    */
   function send(raw: Edit) {
     const now = page.current;
