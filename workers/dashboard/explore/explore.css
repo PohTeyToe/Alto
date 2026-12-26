@@ -299,7 +299,7 @@ main {
   gap: var(--space-8);
 }
 /* Focus is the hover look, as everywhere in the design system. */
-.ex-row-open:is(:hover, :focus-visible) + .hs-row .hs-row-title {
+.ex-row-open:is(:hover, :focus-visible, [aria-expanded="true"]) + .hs-row .hs-row-title {
   text-decoration: underline;
   text-underline-offset: 3px;
 }

@@ -51,7 +51,7 @@ import {
   Wrench01Icon,
 } from "@hugeicons/core-free-icons";
 import type { IconSvgElement } from "@hugeicons/react";
-import type { AppTool } from "./files";
+import type { AppTool } from "./says";
 
 /** What a tool does, by the word it starts with. */
 const DOES: Readonly<Record<string, IconSvgElement>> = {

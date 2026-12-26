@@ -9,10 +9,10 @@ import "../../explore/ds/bundle.css?scoped";
 import "../../explore/explore.css?scoped";
 import "../../../../apps/examples/gallery/diagram.css?scoped";
 import "../../explore/dark.css?scoped";
-import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
+import { lazy, Suspense, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { useLocation, useNavigate } from "react-router";
 import { copyOf } from "../../app-moves";
-import { Explore as LandingPage, type InShell } from "../../explore/Explore";
+import { Explore as LandingPage, GUEST_APPS, type InShell } from "../../explore/Explore";
 import type { App } from "../../explore/AppDetails";
 import { listApps, onAppsChanged, showOnHome, type AppSummary } from "../lib/apps";
 import { loadCatalog, loadUnpublished, storeApp, type CatalogApp } from "../lib/catalog";
@@ -22,10 +22,18 @@ import { addedByPerson } from "../lib/first-open";
 import { standInKeys } from "../lib/public-apps";
 import { say } from "../lib/say";
 import { signIn } from "../lib/sign-in";
-import { rowsBeside, toolsOf } from "../lib/store-lists";
+import { rowsBeside } from "../lib/store-lists";
+import type { Shown } from "../components/ExploreInfo";
+import { ErrorBoundary } from "../components/ErrorBoundary";
 import { ConfirmDialog } from "../components/HomeSheets";
+import { BesidePage } from "../components/PagePanels";
+import { NARROW } from "../components/Panels";
+import { useKept } from "../lib/use-kept";
 import { useOpenApp } from "../lib/use-open-app";
 import { onThemeChanged, setTheme, shellScheme } from "../lib/theme";
+
+const loadInfo = () => import("../components/ExploreInfo");
+const ExploreInfo = lazy(() => loadInfo().then((m) => ({ default: m.ExploreInfo })));
 
 const failed = (e: unknown) => say(e instanceof Error ? e.message : String(e), true);
 
@@ -84,10 +92,6 @@ function useStore(): InShell["store"] {
     has: ({ did }) => !!copyOf(mine, did),
     add: (app) => void add(app),
     open: ({ did }) => void launch(copyOf(mine, did)!.id),
-    tools: async ({ did }) => {
-      const c = entry(catalog ?? (await loadCatalog()), did);
-      return c ? toolsOf(c) : null;
-    },
   };
 }
 
@@ -104,6 +108,18 @@ export function Explore() {
   };
   /** The app whose + someone signed out pressed: it says why it leaves for sign-in, before it does. */
   const [wanted, setWanted] = useState<App>();
+  /** The app whose info is beside the page, and the page it was opened on. It stays drawn while it leaves, and a reload finds it open, but for a phone's sheet. */
+  const [kept, setKept] = useKept<(Shown & { path: string }) | null>("alto:explore-app", null);
+  const [info, setInfo] = useState(() => (matchMedia(NARROW).matches ? null : kept));
+  const [open, setOpen] = useState(!!info);
+  const show = (to: Shown) => {
+    const next = { ...to, path };
+    setInfo(next);
+    setKept(next);
+    setOpen(true);
+  };
+  const close = () => (setOpen(false), setKept(null));
+  const opened = open && info?.path === path;
   const dark = useSyncExternalStore(onThemeChanged, shellScheme) === "dark";
   // Each of them starts at its top, but at a heading its link names: the shell's page is what scrolls. Drawn for its tab's picture (components/LiveTab.tsx) it is in no page.
   const root = useRef<HTMLDivElement>(null);
@@ -118,8 +134,17 @@ export function Explore() {
         data-ds-root
         data-theme={dark ? "dark" : "light"}
       >
-        <LandingPage shell={{ path, member, dark, setDark: (on) => setTheme(on ? "dark" : "light"), go: (to, replace) => void navigate(to, { replace }), toHome, needsAccount: setWanted, store }} />
+        <LandingPage shell={{ path, member, dark, setDark: (on) => setTheme(on ? "dark" : "light"), go: (to, replace) => void navigate(to, { replace }), toHome, needsAccount: setWanted, store, detailed: opened ? info.did : undefined, details: (app) => show({ did: app.did, app }) }} />
       </div>
+      <BesidePage name="explore-app" title="Info" label={info?.app?.name ?? "App"} open={opened} onClose={close} onOpen={() => info && show(info)}>
+        {info && (
+          <ErrorBoundary resetOn={info.did} fallback={() => <p className="m-0 py-1 px-4 text-ui leading-ui text-kit-ink-2">Couldn't open this app's info. Reload to try again.</p>}>
+            <Suspense>
+              <ExploreInfo shown={info} add={(app) => (store ? store.add(app) : GUEST_APPS.has(app.did) ? toHome(app) : setWanted(app))} adding={(app) => store?.adding(app) === true} onShow={show} />
+            </Suspense>
+          </ErrorBoundary>
+        )}
+      </BesidePage>
       {wanted && (
         // Out of the page above, whose own styles would restyle it.
         <ConfirmDialog title={`Add ${wanted.name}`} text={`Adding ${wanted.name} takes an account. Sign in or create one.`} action="Sign in" harmless onClose={() => setWanted(undefined)} onConfirm={() => signIn("/explore")} />

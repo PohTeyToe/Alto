@@ -27,8 +27,8 @@ import { DEVICE, fileShown, findFile, hostLabel, keepsFilesOnHosts, loadTrash, m
 import { findOwnFile, linksFor, listOwn, loadOwnFiles, ownFolderId, recentOwn } from "./app-files";
 import { saveTab } from "./drafts";
 import { accountNeeded, createFile, isCloudDraft, pickFiles, saveFile, sandboxed, sandboxFile } from "./picker";
-import { addLocation, allFiles, APP_OFF_HOME, APP_ON_HOME, appOnHome, BROWSE_ASKS_AGAIN, BROWSE_PARTS, closeOpenWebOf, DOWNLOAD, downloadListed, DRAFT, DROP, dropListed, filesChange, FORK, forkListed, IN_TRASH, LEAVE, leave, liveFileToOpen, NEW_APP, NEW_LOCATION, OFF_HOME, offHome, REMOVE, removeListed, TOOLS, toolsOf, CONNECTIONS, connectionsOf, DEPENDENCIES, dependenciesOf, PERMISSIONS, permissionsOf, UNPIN_IT, PIN_IT, pinListed, UPDATES, updatesOf, CODE, codeOf, listedApp, SANDBOX, sandboxOf } from "./files-app";
-import { ADD, addOthers, checkOther, openOther, OTHER, PUBLISHER } from "./other-apps";
+import { addLocation, allFiles, APP_OFF_HOME, APP_ON_HOME, appOnHome, BROWSE_ASKS_AGAIN, BROWSE_PARTS, closeOpenWebOf, DOWNLOAD, downloadListed, DRAFT, DROP, dropListed, filesChange, FORK, forkListed, IN_TRASH, LEAVE, leave, liveFileToOpen, NEW_APP, NEW_LOCATION, OFF_HOME, offHome, REMOVE, removeListed, UNPIN_IT, PIN_IT, pinListed, listedApp, appSays, PERMISSIONS } from "./files-app";
+import { ADD, addOthers, openOther, OTHER } from "./other-apps";
 import { isBrowseApp, mayListFiles } from "./public-apps";
 import { askOwner } from "./owner-prompts";
 import { askGone } from "./delete-question";
@@ -539,14 +539,8 @@ async function cloudRequest(
         await downloadListed(msg.key.slice(DOWNLOAD.length));
         return {};
       }
-      if (typeof msg.key === "string" && msg.key.startsWith(TOOLS)) return { ...(await toolsOf(msg.key.slice(TOOLS.length))) };
-      if (typeof msg.key === "string" && msg.key.startsWith(UPDATES)) return { ...(await updatesOf(msg.key.slice(UPDATES.length))) };
-      if (typeof msg.key === "string" && msg.key.startsWith(CONNECTIONS)) return { ...(await connectionsOf(msg.key.slice(CONNECTIONS.length))) };
-      if (typeof msg.key === "string" && msg.key.startsWith(PUBLISHER)) return { ...(await checkOther(msg.key.slice(PUBLISHER.length))) };
-      if (typeof msg.key === "string" && msg.key.startsWith(DEPENDENCIES)) return { ...(await dependenciesOf(msg.key.slice(DEPENDENCIES.length))) };
-      if (typeof msg.key === "string" && msg.key.startsWith(SANDBOX)) return { ...(await sandboxOf(msg.key.slice(SANDBOX.length))) };
-      if (typeof msg.key === "string" && msg.key.startsWith(CODE)) return { ...(await codeOf(msg.key.slice(CODE.length))) };
-      if (typeof msg.key === "string" && msg.key.startsWith(PERMISSIONS)) return { ...(await permissionsOf(msg.key.slice(PERMISSIONS.length), msg.pressed === true)) };
+      const said = typeof msg.key === "string" ? await appSays(msg.key, msg.pressed === true) : undefined;
+      if (said) return { ...said };
       if (typeof msg.key === "string" && msg.key.startsWith(NEW_LOCATION)) {
         await addLocation(msg.key.slice(NEW_LOCATION.length));
         return {};
@@ -1041,6 +1035,24 @@ export async function showAssistant(box: HTMLElement, appId: string, front: Fron
   return openToUse(box, () => getLiveFile(id), on, { hold: startWork, front });
 }
 
+/** A copy of the app `key` names (listedApp) to try, in `box`, on a file that is nobody's (picker.ts sandboxFile, try-files.ts): in Library, and in the panel beside Explore (components/ExploreInfo.tsx). Answers what takes it away. */
+export async function tryApp(box: HTMLElement, key: string, on: InBox, hold: LaunchOptions["hold"]): Promise<() => void> {
+  const tried = await listedApp(key);
+  if (sandboxed(tried)) return openToUse(box, async () => sandboxFile(tried), on, { hold });
+  if (!triedInCloud(tried)) throw new CloudError("unsupported", `${tried.name} has no copy to try.`);
+  const { file, end } = await newTryFile(tried);
+  try {
+    const stop = await openToUse(box, async () => file, on, { hold });
+    return () => {
+      stop();
+      end();
+    };
+  } catch (e) {
+    end();
+    throw e;
+  }
+}
+
 /** What Browse puts before a file's key, in place of an address, for the file to use and not only see. `opensHere` in alto.files.all() says this shell has it. */
 const USE = "use:";
 /** And before a file's key, for the file only to see, whatever its app says of other apps showing its files. `previews` in alto.files.all() says this shell has it. */
@@ -1083,20 +1095,7 @@ function embedShell(app: InstalledApp, hold?: () => () => void): EmbedShell<Inst
         return showFileIn(box, appId, liveFile, on);
       }
       if (isBrowseApp(app.bundleId) && address.startsWith(TRY)) {
-        const tried = await listedApp(address.slice(TRY.length));
-        if (sandboxed(tried)) return openToUse(box, async () => sandboxFile(tried), on, { hold });
-        if (!triedInCloud(tried)) throw new CloudError("unsupported", `${tried.name} has no copy to try.`);
-        const { file, end } = await newTryFile(tried);
-        try {
-          const stop = await openToUse(box, async () => file, on, { hold });
-          return () => {
-            stop();
-            end();
-          };
-        } catch (e) {
-          end();
-          throw e;
-        }
+        return tryApp(box, address.slice(TRY.length), on, hold);
       }
       const file = await fileToEmbed(address, {
         origin: location.origin,

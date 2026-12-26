@@ -9,7 +9,7 @@ import type { Strings } from "./strings";
 import { STORE_NAME } from "../src/name";
 
 /** `open`: where an app's add button goes (Home, or sign-in first: the store is in Home; Explore.tsx open). `onDetails`: its row was pressed. `added`: whether an app is the person's already: its button is a tick, and opens it. */
-type Shows = { t: Strings; open: (app: App) => void; onDetails: (app: App) => void; added: (app: App) => boolean; /** An app is being added: its button waits. */ adding: (app: App) => boolean };
+type Shows = { t: Strings; open: (app: App) => void; onDetails: (app: App) => void; added: (app: App) => boolean; /** An app is being added: its button waits. */ adding: (app: App) => boolean; /** An app's details open beside the page, and not over it: whose are, by its DID. */ beside?: { open?: string } };
 
 /**
  * `apps`: what is listed. `end`: a button at the end of the title's row (the shell's page has its search there).
@@ -58,7 +58,7 @@ function Rows({ id, label, apps, ...shows }: Shows & { id: string; label: string
 }
 
 /** One app: the design system's ListRow, its icon as the media. The whole row opens its details, but for its button. */
-function Row({ app, t, open, onDetails, added, adding }: Shows & { app: App }) {
+function Row({ app, t, open, onDetails, beside, added, adding }: Shows & { app: App }) {
   const button = app.soon ? null : added(app) ? (
     <IconButton icon="tick-02" iconSize={18} label={`${t.added}: ${app.name}`} onClick={() => open(app)} />
   ) : (
@@ -66,7 +66,7 @@ function Row({ app, t, open, onDetails, added, adding }: Shows & { app: App }) {
   );
   return (
     <li className="ex-row">
-      <button type="button" className="ex-row-open" aria-label={app.name} aria-haspopup="dialog" onClick={() => onDetails(app)} />
+      <button type="button" className="ex-row-open" aria-label={app.name} {...(beside ? { "aria-expanded": beside.open === app.did } : { "aria-haspopup": "dialog" as const })} onClick={() => onDetails(app)} />
       <ListRow title={app.name} description={app.description} media={<AppIcon name={app.name} {...(app.icon && { icon: app.icon })} size={36} />} action={app.team ? <span className="ex-row-end"><span className="ex-app-soon">Team</span>{button}</span> : button} />
     </li>
   );

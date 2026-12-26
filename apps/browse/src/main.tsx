@@ -20,13 +20,15 @@ import { canMove, dropMoves, isDraft, ownsFile, pathTo } from "alto-ui/files";
 import { keep, kept } from "alto-ui/kept";
 import { choosesAll } from "alto-ui/marquee";
 import { folderPicture, type FolderLook } from "alto-ui/folder";
-import { accountIn, addsLocations, allAnswered, appEntries, appsOf, awaited, choicesIn, countOf, draftsOf, dropWord, dropWordOf, entriesIn, entryOf, facetsOf, going, holderOf, isAway, othersComing, pinsIn, filters, findEntries, folderId, gathers, hasSandbox, hasStore, hostLabel, inOrder, isTimed, items, isComing, joining, keepingWhile, keepsLooks, seenAt, moveTargets, nearest, NO_FILTER, opensInTrash, opensPages, passes, peopleComing, placeName, readTools, samePlace, saysTools, settled, sharedTargets, says, canSay, askFor, onSaid, saidOf, silentApps, sortsOf, toolCount, trashUnread, unlisted, unlistedOf, wayTo, withPin, type Entry, type FileEntry, type Filter, type Made, type Order, type Place, type SortBy, type Told, stopUpload, listsApps, takesUploads, upload as uploadTo, uploadShare, whereIs } from "./files";
+import { readTools, canSay, askFor, onSaid, saidOf, toolCount, type Told } from "alto-ui/app-info/says";
+import { accountIn, addsLocations, allAnswered, appEntries, appsOf, awaited, choicesIn, countOf, draftsOf, dropWord, dropWordOf, entriesIn, entryOf, facetsOf, going, holderOf, isAway, othersComing, pinsIn, filters, findEntries, folderId, gathers, hasStore, hostLabel, inOrder, isTimed, items, isComing, joining, keepingWhile, keepsLooks, seenAt, moveTargets, nearest, NO_FILTER, opensInTrash, opensPages, passes, peopleComing, placeName, samePlace, saysTools, settled, sharedTargets, says, silentApps, sortsOf, trashUnread, unlisted, unlistedOf, withPin, wayTo, type Entry, type FileEntry, type Filter, type Made, type Order, type Place, type SortBy, stopUpload, listsApps, takesUploads, upload as uploadTo, uploadShare, whereIs } from "./files";
 import altoMark from "../../../workers/dashboard/public/icons/icon.svg";
 import { PRODUCT_NAME, STORE_NAME } from "../../../workers/dashboard/src/name";
 import { LookFields, LookPicture } from "./look";
 import { Side, SideTabs } from "./side";
 import { PlaceTree } from "./tree";
-import { BrowseContext, canFilter, COLUMNS, DRAG, dragged, FilterItems, Glyph, NewItems, PAGE_SIZES, Pane, Picture, placeIcon, SortItems, TableFoot, useBrowse, ViewItems, VIEWS, WIDE, Words, type Browse, type Dragged, type Had, type PageSize, type TableColumns, type View } from "./pane";
+import { Picture, Words } from "alto-ui/app-info";
+import { BrowseContext, canFilter, COLUMNS, DRAG, dragged, FilterItems, Glyph, NewItems, PAGE_SIZES, Pane, placeIcon, SortItems, TableFoot, useBrowse, ViewItems, VIEWS, WIDE, type Browse, type Dragged, type Had, type PageSize, type TableColumns, type View } from "./pane";
 
 /** The orders as they are kept: a "-" before one that runs the other way. */
 const SORTS = (["name", "kind", "from", "author", "category", "size", "date"] as const).flatMap((by) => [by, `-${by}`] as const);
@@ -924,7 +926,7 @@ function App() {
     return tab ? nowOf(tab).id : id;
   };
   const had = useRef<Had>(last ? { ...HAD, ...last.had, here: back?.had.here ?? 0 } : HAD);
-  if (index && !isComing(index) && !(place.at === "apps" && othersComing(index))) had.current = { here: entries.length, pinned: pinsIn(index)?.filter((id) => entryOf(index, id)).length ?? 0, hosts: index.hosts.length, apps: appsOf(index)?.length ?? 0, preview: picked?.kind === "file" && !!seenAt(index, picked.file), sandbox: picked?.kind === "app" && hasSandbox(picked.app) };
+  if (index && !isComing(index) && !(place.at === "apps" && othersComing(index))) had.current = { here: entries.length, pinned: pinsIn(index)?.filter((id) => entryOf(index, id)).length ?? 0, hosts: index.hosts.length, apps: appsOf(index)?.length ?? 0, preview: picked?.kind === "file" && !!seenAt(index, picked.file), sandbox: picked?.kind === "app" && !!picked.app.sandbox };
   const size = perPage === "all" ? Number.MAX_SAFE_INTEGER : Number(perPage);
   const pages = Math.max(1, Math.ceil((index ? entries.length : had.current.here) / size));
   const page = { at: Math.min(leaf, pages - 1), of: pages, size };

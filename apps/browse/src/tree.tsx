@@ -1,12 +1,12 @@
 // The sidebar's tree: each location, with its folders and files under it. A press goes to where the thing is, its arrow
 // shows what is in it, and a double press opens a file.
-import { ArrowRight01Icon } from "@hugeicons/core-free-icons";
-import { Tree, TreeGroup, TreeItem, TreeItemIndicator, TreeItemLabel } from "@ui-sdk/react/tree";
+import { Tree } from "@ui-sdk/react/tree";
 import type { FileIndex } from "@alto-os/sdk";
+import { Branch } from "alto-ui/app-info/sandbox";
 import { pathTo } from "alto-ui/files";
 import { Icon, Skeleton } from "alto-ui/kit";
 import { usePanels } from "alto-ui/kit/panels";
-import { useEffect, useState, type HTMLAttributes, type ReactNode } from "react";
+import { useEffect, useState, type HTMLAttributes } from "react";
 import { awaited, entryOf, folderId, folderInOrder, isCounted, wayTo, type Entry, type Place } from "./files";
 import { Glyph, placeIcon, useBrowse } from "./pane";
 
@@ -32,31 +32,6 @@ function useOpened() {
     }
   };
   return [opened, keep] as const;
-}
-
-/** One row, and under it what is in it. `children` draws that only once it is open. */
-export function Branch({ id, label, icon, note, inside, row, children }: { id: string; label: string; icon: ReactNode; note?: ReactNode; inside?: boolean; row?: HTMLAttributes<HTMLElement>; children?: ReactNode }) {
-  return (
-    <TreeItem value={id} label={label}>
-      <div className="tree-row" {...row}>
-        <span className="tree-arrow">
-          {inside && (
-            <TreeItemIndicator>
-              <Icon name={ArrowRight01Icon} size={14} />
-            </TreeItemIndicator>
-          )}
-        </span>
-        {icon}
-        <TreeItemLabel className="tree-name">{label}</TreeItemLabel>
-        {note != null && <small>{note}</small>}
-      </div>
-      {inside && (
-        <TreeGroup className="tree-group">
-          <div>{children}</div>
-        </TreeGroup>
-      )}
-    </TreeItem>
-  );
 }
 
 function Things({ entries }: { entries: Entry[] }) {

@@ -13,7 +13,7 @@ import { getTabInfo, getTabs, openTab, reorderTabs, setTabInfo, setTabPath, useI
 import { closeSide, isWide, openDraftBeside, openFromApp, pruneSide, setMain, sideId, useWindows } from "./lib/windows";
 import { appManifest } from "./lib/hosted";
 import { usePages } from "./components/HeaderNav";
-import { HomeBar, HomePanelsProvider, TellPanePanels, usePagePanels, type PanePanels } from "./components/PagePanels";
+import { BesidePageContext, HomeBar, HomePanelsProvider, TellPanePanels, usePagePanels, type PanePanels } from "./components/PagePanels";
 import { loadMenus } from "./components/Menu";
 import { AltoFace } from "./components/AltoFace";
 import { TabMenu, showAgent } from "./components/TabMenu";
@@ -370,6 +370,10 @@ export function Layout() {
   const homeSheet = homePanels.phone && !!homePanels.open;
   // A new tab's page and an app's start page have the assistant in their corner too, but not with an app beside them, which has that corner. Their panels are their own.
   const [panePanels, setPanePanels] = useState<PanePanels>({ taken: 0, sheet: false });
+  // A panel of the shell's own page in front (Explore's, components/PagePanels.tsx BesidePage): where it goes, and the room it takes.
+  const [place, setPlace] = useState<HTMLElement | null>(null);
+  const [pageBeside, setPageBeside] = useState<PanePanels>({ taken: 0, sheet: false });
+  const besidePage = useMemo(() => (place && !allTabs ? { place, tell: setPageBeside } : undefined), [place, allTabs]);
   const onPane = !!active && isPagePane(active) && !side && !panePanels.frame;
   /** An app is under the chat's floating panel: the one in front, beside it, or a draft's page or an app `alto dev` serves, which have no tab. */
   const appUnder = (inApp && !onPane) || location.pathname.startsWith("/dev/");
@@ -392,7 +396,7 @@ export function Layout() {
   return (
     <AddMenu value={add}>
     <NavOpen value={nav.open || nav.peek || nav.sheet}>
-    <div data-deploy-check="shell" style={{ "--header-h": headerH, "--beside": `${onPane ? panePanels.taken : homePanels.taken}px` } as CSSProperties} className={`shell fixed top-[var(--vv-top,0px)] left-0 right-0 h-[var(--vv-height,100dvh)] flex flex-col overflow-hidden bg-background [--bar-surface:var(--kit-surface)] [--bar-shadow:var(--kit-shadow-pill)] [--bar-icon:var(--kit-icon)] [--bar-hover:var(--kit-hover)] [--bar-press:var(--kit-press)] [&:has(.panel-edge[data-sizing])_iframe]:pointer-events-none ${inApp ? " in-app" : ""}`}>
+    <div data-deploy-check="shell" style={{ "--header-h": headerH, "--beside": `${onPane ? panePanels.taken : homePanels.taken + pageBeside.taken}px` } as CSSProperties} className={`shell fixed top-[var(--vv-top,0px)] left-0 right-0 h-[var(--vv-height,100dvh)] flex flex-col overflow-hidden bg-background [--bar-surface:var(--kit-surface)] [--bar-shadow:var(--kit-shadow-pill)] [--bar-icon:var(--kit-icon)] [--bar-hover:var(--kit-hover)] [--bar-press:var(--kit-press)] [&:has(.panel-edge[data-sizing])_iframe]:pointer-events-none ${inApp ? " in-app" : ""}`}>
         {/* The header is the window's top, from edge to edge, and under it are the page and the panels that open beside it, as an app's are under its bar (apps/pages): at the start the sidebar that goes places (NavSidebar.tsx), at the end the assistant (Sidebar.tsx). */}
         {/* Behind Home, a new tab's page and an app's start page, the whole window: the panels beside the page are over it too. */}
         {(onHome || (active && isPagePane(active) && !panePanels.frame)) && <Wallpaper />}
@@ -447,7 +451,7 @@ export function Layout() {
            there is its own. */}
         {/* Beside an open panel it keeps to the room that is left (`beside`), so the card covers none of it: it gives way as the card comes in, and keeps up with a drag of the card's edge with no easing between. */}
         {/* Under all tabs it is inert, and lets the cards behind it be pressed: what is open lies over them (AllTabs.tsx). */}
-        <main ref={main} style={beside} inert={allTabs} data-all-tabs={allTabs || undefined} className={`main group/main data-all-tabs:overflow-hidden motion-safe:[transition:margin_300ms_var(--kit-ease)] [.shell:has(.panel-edge[data-sizing=drag])_&]:[transition:none] [&:has(.home-dashboard)]:[overscroll-behavior-y:none] relative flex-1 min-h-0 flex overflow-x-hidden overflow-y-auto [scrollbar-gutter:stable] [overscroll-behavior:contain] [-webkit-overflow-scrolling:touch] pt-[var(--header-h)] pr-[var(--safe-right)] pb-[var(--safe-bottom)] pl-[var(--safe-left)] [&:has(>_:is(.fills,.app-host.active))]:overflow-hidden [&:has(>_:is(.fills,.app-host.active))]:[scrollbar-gutter:auto]`}>
+        <main ref={main} style={{ ...beside, marginRight: beside.marginRight + pageBeside.taken }} inert={allTabs} data-all-tabs={allTabs || undefined} className={`main group/main data-all-tabs:overflow-hidden motion-safe:[transition:margin_300ms_var(--kit-ease)] [.shell:has(.panel-edge[data-sizing=drag])_&]:[transition:none] [&:has(.home-dashboard)]:[overscroll-behavior-y:none] relative flex-1 min-h-0 flex overflow-x-hidden overflow-y-auto [scrollbar-gutter:stable] [overscroll-behavior:contain] [-webkit-overflow-scrolling:touch] pt-[var(--header-h)] pr-[var(--safe-right)] pb-[var(--safe-bottom)] pl-[var(--safe-left)] [&:has(>_:is(.fills,.app-host.active))]:overflow-hidden [&:has(>_:is(.fills,.app-host.active))]:[scrollbar-gutter:auto]`}>
           {/* A page that fails (a lazy page whose download failed) stops alone: the open apps beside it stay. Going elsewhere clears it. */}
           <ErrorBoundary
             resetOn={location.pathname}
@@ -461,7 +465,9 @@ export function Layout() {
           >
             <Suspense fallback={<SkeletonWait label="Opening the page" className={pageWait} />}>
               <HomePanelsProvider value={homePanels}>
-                <Outlet />
+                <BesidePageContext value={besidePage}>
+                  <Outlet />
+                </BesidePageContext>
               </HomePanelsProvider>
             </Suspense>
           </ErrorBoundary>
@@ -475,11 +481,17 @@ export function Layout() {
             </AppHost>
           </TellPanePanels>
         </main>
+        {/* Over the page, not in it, where it would scroll. */}
+        <div
+          ref={setPlace}
+          className="absolute inset-y-0 overflow-hidden pointer-events-none [&>:not([inert],.pointer-events-none)]:pointer-events-auto motion-safe:[transition:right_300ms_var(--kit-ease)] [.shell:has(.panel-edge[data-sizing=drag])_&]:[transition:none]"
+          style={{ left: beside.marginLeft, right: beside.marginRight }}
+        />
         {onHome && <HomeBar panels={homePanels} right={beside.marginRight} bar={!allTabs} />}
         <NavPanel nav={nav} onHome={onHome} onNew={newTab} onPage={goPage} />
         <ChatPanel sidebar={sidebar} appUnder={appUnder} tab={active ?? draftAt(location.pathname) ?? pageTab ?? (onHome ? HOME_TAB_ID : undefined)} />
       {/* The assistant in the bottom right corner of the shell's own pages, a new tab's and a start page among them, Alto's face or the app's icon, which opens the app in its small panel over it (Sidebar.tsx). Not over an open app, nor while the panel is docked. */}
-      {(!inApp || onPane) && !thisMac && !sidebar.panel && !allTabs && !homeSheet && !(onPane && panePanels.sheet) && (
+      {(!inApp || onPane) && !thisMac && !sidebar.panel && !allTabs && !homeSheet && !pageBeside.sheet && !(onPane && panePanels.sheet) && (
         <button
           type="button"
           className="chat-face fixed right-[calc(16px_+_var(--beside))] motion-safe:[transition:right_300ms_var(--kit-ease)] [.shell:has(.panel-edge[data-sizing=drag])_&]:[transition:none] bottom-[calc(14px_+_var(--safe-bottom))] z-30 size-10 [--icon:40px] [&_.icon-tile]:rounded-full p-0 border-0 rounded-full bg-transparent [box-shadow:var(--kit-shadow-pill)] outline-none"
@@ -492,7 +504,7 @@ export function Layout() {
       )}
       {/* The person, or a guest's Sign in, in the other corner of the same pages. A new tab's page and a start page have it themselves. */}
       {!NATIVE_BAR && !thisMac && !inApp && (
-        <AccountButton className="fixed left-[max(16px,var(--safe-left))] bottom-[calc(14px_+_var(--safe-bottom))] z-30" away={nav.open || nav.peek || nav.sheet || allTabs || homeSheet} onHome={onHome} />
+        <AccountButton className="fixed left-[max(16px,var(--safe-left))] bottom-[calc(14px_+_var(--safe-bottom))] z-30" away={nav.open || nav.peek || nav.sheet || allTabs || homeSheet || pageBeside.sheet} onHome={onHome} />
       )}
       {add.dialogs}
       <DropToInstall />

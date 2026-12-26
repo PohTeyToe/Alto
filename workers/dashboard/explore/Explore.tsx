@@ -3,7 +3,7 @@ import docs from "virtual:docs";
 import legal from "virtual:legal";
 import storeApps from "virtual:store-apps";
 import { Button, Footer, Icon, IconButton, IconSwap, NavBar, SearchDialog } from "./ds";
-import { AppDetails, AppSheet, type App, type Tool } from "./AppDetails";
+import { AppDetails, AppSheet, type App } from "./AppDetails";
 import { AppIcon } from "./AppIcon";
 import { Apps } from "./Apps";
 import { demoPath, demos } from "./Demos";
@@ -37,18 +37,22 @@ export interface InShell {
   go: (path: string, replace?: boolean) => void;
   /** Goes Home, with one of the apps Home has for everyone back on it if it was taken off. */
   toHome: (app: App) => void;
+  /** What an app's row opens: its info, beside the page. */
+  details: (app: App) => void;
+  /** The DID of the app whose info is open. */
+  detailed?: string;
   /** Signed out, says that adding this one takes an account, with Sign in. */
   needsAccount: (app: App) => void;
   /**
    * Signed in: whether an app is one of the person's already, and what its button does: adds it, or opens the one that is
    * here. `more`: what is listed for this person and not for everyone, among the rest. `catalog`: where the list is as
-   * data, once it was read. `tools`: what an app's files serve agents, for its details; null for one that says none.
+   * data, once it was read.
    */
-  store?: { more: App[]; catalog?: string; has: (app: App) => boolean; /** It is being added now: its button waits. */ adding: (app: App) => boolean; add: (app: App) => void; open: (app: App) => void; tools: (app: App) => Promise<Tool[] | null> };
+  store?: { more: App[]; catalog?: string; has: (app: App) => boolean; /** It is being added now: its button waits. */ adding: (app: App) => boolean; add: (app: App) => void; open: (app: App) => void };
 }
 
 /** The apps that work signed out (src/lib/public-apps.ts). */
-const GUEST_APPS = new Set<string>(FOR_GUESTS.map((a) => a.id));
+export const GUEST_APPS = new Set<string>(FOR_GUESTS.map((a) => a.id));
 
 export function Explore({ shell }: { shell?: InShell }) {
   const more = shell?.store?.more;
@@ -71,10 +75,10 @@ export function Explore({ shell }: { shell?: InShell }) {
     signIn(HOME + location.hash);
   }
   const [lang, setLang] = useState(() => chosen() ?? detected);
-  /** The app whose details the sheet has: the last one pressed, so it stays drawn while the sheet closes. */
+  /** The app whose details the sheet has, on the landing page: the last one pressed, so it stays drawn while the sheet closes. */
   const [detail, setDetail] = useState<App>();
   const [detailed, setDetailed] = useState(false);
-  const showDetails = (app: App) => (setDetail(app), setDetailed(true));
+  const showDetails = (app: App) => (shell ? shell.details(app) : (setDetail(app), setDetailed(true)));
   const closeDetails = () => setDetailed(false);
   /** Whether an app is the person's already, which only the shell knows: its button is a tick, and opens it. */
   const added = (app: App) => shell?.store?.has(app) === true;
@@ -195,7 +199,7 @@ export function Explore({ shell }: { shell?: InShell }) {
       )}
       <Main className="ex-main">
         {page === "explore" ? (
-          <Apps apps={apps} t={t} open={open} onDetails={showDetails} added={added} adding={adding} end={shell && <IconButton icon="search-01" label={t.searchAlto} onClick={() => setFinding(true)} />} catalog={shell?.store?.catalog} />
+          <Apps apps={apps} t={t} open={open} onDetails={showDetails} beside={shell && { open: shell.detailed }} added={added} adding={adding} end={shell && <IconButton icon="search-01" label={t.searchAlto} onClick={() => setFinding(true)} />} catalog={shell?.store?.catalog} />
         ) : page === "docs" ? (
           // One that isn't there is the list, as the worker's 404 for it says.
           doc ? <DocPage doc={doc} t={t} go={turnTo} /> : <Docs t={t} go={turnTo} />
@@ -205,9 +209,11 @@ export function Explore({ shell }: { shell?: InShell }) {
         ) : page === "mac" ? (
           <AltoForMac dark={dark} />
         ) : null}
-        <AppSheet open={detailed} onClose={closeDetails} t={t}>
-          {detail && <AppDetails app={detail} t={t} added={added(detail)} adding={adding(detail)} add={() => open(detail)} tools={shell?.store?.tools} />}
-        </AppSheet>
+        {!shell && (
+          <AppSheet open={detailed} onClose={closeDetails} t={t}>
+            {detail && <AppDetails app={detail} t={t} added={false} adding={false} add={() => open(detail)} />}
+          </AppSheet>
+        )}
       </Main>
       <Footer
         note={

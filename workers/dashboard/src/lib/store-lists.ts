@@ -24,7 +24,7 @@ export function rowsBeside(catalog: readonly CatalogApp[], unpublished: readonly
 
 /** Each app's tools as they were read, by its DID, so its details open again without another read. */
 const TOOLS = new Map<string, Promise<Tool[] | null>>();
-export function toolsOf(c: CatalogApp): Promise<Tool[] | null> {
+function toolsOf(c: CatalogApp): Promise<Tool[] | null> {
   const read = TOOLS.get(c.id) ?? storeTools(c).catch(() => null);
   TOOLS.set(c.id, read);
   return read;

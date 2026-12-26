@@ -2,7 +2,7 @@
 // each grammar is a chunk of the bundle, loaded the first time a file needs it. A build's file can be a megabyte on one
 // line, so it is colored as far as the person has scrolled, a little at a time, and only what is near has its colors in
 // the page. The rest is plain.
-import { languageOf, readerOf, readTo, runsOf, type Reader } from "alto-ui/code-colors";
+import { languageOf, readerOf, readTo, runsOf, type Reader } from "../code-colors";
 import { memo, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 
 /** A part of the file, in one run with the ones around it. `reader`: once it has come past it, while it is near. */
@@ -22,8 +22,15 @@ const Piece = memo(function Piece({ text, from, reader, watch }: { text: string;
   );
 });
 
+// The system's, or in Alto itself the one it has on (<html data-theme>).
 const scheme = matchMedia("(prefers-color-scheme: dark)");
-const onScheme = (heard: () => void) => (scheme.addEventListener("change", heard), () => scheme.removeEventListener("change", heard));
+const isDark = () => (document.documentElement.dataset.theme ? document.documentElement.dataset.theme === "dark" : scheme.matches);
+function onScheme(heard: () => void) {
+  const chosen = new MutationObserver(heard);
+  chosen.observe(document.documentElement, { attributeFilter: ["data-theme"] });
+  scheme.addEventListener("change", heard);
+  return () => (chosen.disconnect(), scheme.removeEventListener("change", heard));
+}
 
 const PIECE = 4_000;
 function piecesOf(text: string) {
@@ -39,7 +46,7 @@ function piecesOf(text: string) {
 }
 
 export function FileCode({ text, path }: { text: string; path: string }) {
-  const dark = useSyncExternalStore(onScheme, () => scheme.matches);
+  const dark = useSyncExternalStore(onScheme, isDark);
   const pre = useRef<HTMLPreElement>(null);
   const pieces = useMemo(() => piecesOf(text), [text]);
   /** The pieces in sight or close to it, by their place among them. */

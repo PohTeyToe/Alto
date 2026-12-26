@@ -7,7 +7,8 @@
 // capability is the shell's to give, by DID: no prompt, no grant in Settings.
 // The DID is a did:web on Alto's own domain, so only Alto's key signs a
 // bundle that passes as it.
-import { addHomePin, forgetFavorites, getApp, getHomeLayout, getHomePins, hideFromHome, listApps, oldFavorites, PIN, pinKey, removeHomePins, showOnHome, sourceLabel, type AppSummary, type HomePin, type InstalledApp } from "./apps";
+import { addHomePin, forgetFavorites, getApp, getHomeLayout, getHomePins, hideFromHome, listApps, oldFavorites, PIN, pinKey, removeHomePins, showOnHome, sourceLabel, type AppSummary, type HomePin, type InstalledApp, type SavedHome } from "./apps";
+import { copyOf } from "../../app-moves";
 import { accountsOf } from "./accounts";
 import { forkPlan } from "./file-fork";
 import { forkFile, forkRefusal } from "./fork";
@@ -36,7 +37,7 @@ import { limitOf, localSpent, setLimit } from "./ai-budget";
 import { formatLimit, formatMicros, LIMIT_PRESETS, MAX_LIMIT, parseLimit, type SpendLimit } from "./ai-spend";
 import { loadRoles } from "./roles-account";
 import { loadCloudConnections } from "./connections-account";
-import { listedAs, OTHER, otherBuild, otherLists, otherOnHome, otherSays, othersOf, type OtherApp } from "./other-apps";
+import { checkOther, PUBLISHER, listedAs, OTHER, otherBuild, otherLists, otherOnHome, otherSays, othersOf, type OtherApp } from "./other-apps";
 import { publisherLabel } from "./publisher";
 import { declares } from "./swbn/manifest";
 import { storeOpen } from "./catalog";
@@ -94,6 +95,8 @@ interface ListedApp {
   drop: "remove";
   /** It can be forked (`FORK`). */
   forkable?: true;
+  /** Whether it opens on a start page, where a file is picked or made. */
+  startPage: boolean;
   /** It has a sandbox: its code, and a copy to try where it has one (`SANDBOX`). */
   sandbox?: true;
 }
@@ -118,6 +121,78 @@ interface ListedDraft {
 /** The longest Browse shows no files for (Simon, Dec 24): what has answered by then shows, and Browse puts the rest after it. */
 const BROWSE_WAIT_MS = 400;
 
+/** How the apps here are listed: whether one's icon is on Home, and its row in Library. `read`: the lists that say where one is from. */
+function appRows(apps: AppSummary[], home: SavedHome, read: Awaited<ReturnType<typeof otherLists>>["read"], drafts: Awaited<ReturnType<typeof listDevApps>> | undefined) {
+  const made = new Set(drafts?.map((d) => promotedApp(d, new Set(apps.map((a) => a.id)))));
+  const off = new Set(home.hidden);
+  const slots = slotKeys(apps);
+  const tucked = (a: AppSummary) => TUCKED.has(slots.get(a.id) ?? "");
+  const on = (a: AppSummary) => !tucked(a) && ![a.id, slots.get(a.id)].some((key) => key && off.has(key));
+  const fromOf = (a: AppSummary): Pick<ListedApp, "from" | "category"> => {
+    const listed = listedAs(read, a);
+    const from = listed?.from ?? (made.has(a.id) ? "draft" : listed && a.source && FROM[a.source.kind]);
+    return { ...(from ? { from } : {}), ...(listed ? { category: listed.category } : {}) };
+  };
+  const row = (a: AppSummary): ListedApp => ({
+    key: APP + a.id,
+    did: a.bundleId,
+    name: a.name,
+    by: publisherLabel(a).text,
+    // The ✓ in `by` as Alto says it, not as a name might: Browse draws it.
+    ...(publisherLabel(a).check ? { verified: true as const } : {}),
+    ...(a.icon ? { icon: a.icon } : {}),
+    ...(a.description ? { description: a.description } : {}),
+    ...(a.version ? { version: a.version } : {}),
+    ...(a.bundleUrl ? { servedBy: new URL(a.bundleUrl).host } : {}),
+    source: sourceLabel(a),
+    ...fromOf(a),
+    added: a.addedAt,
+    // A file-based one opens on its start page, any other on its file or itself (files.ts whereAppOpens).
+    startPage: !!a.extension,
+    ...(on(a) ? { onHome: true as const } : tucked(a) ? { tucked: true as const } : {}),
+    drop: "remove" as const,
+    ...(forkRefusal(a) ? {} : { forkable: true as const }),
+    // An app at its own address has no build to read.
+    ...(a.remote ? {} : { sandbox: true as const }),
+  });
+  return { on, row };
+}
+
+/**
+ * The app `did` as Library lists it, here or not: what the panel beside Explore is about
+ * (components/ExploreInfo.tsx). `coming`: the lists that say more of it are still being read. With no `app`, nothing here tells of it.
+ */
+export async function appRow(did: string): Promise<{ app?: ListedApp | (OtherApp & { away: true }); coming: boolean }> {
+  const [apps, home, others, drafts] = await Promise.all([listApps(), getHomeLayout(), otherLists(), listDevApps()]);
+  const here = mine(apps).filter((a) => !removalOf(a.id));
+  const one = copyOf(here, did);
+  const other = one ? undefined : othersOf(others.read, here, home).find((o) => o.did === did);
+  return {
+    ...(one ? { app: appRows(apps, home, others.read, drafts).row(one) } : other ? { app: { ...other, away: true as const } } : {}),
+    coming: !!others.coming,
+  };
+}
+
+/** What Library, and the panel beside Explore, ask of one app: a key that says what, before the app's own. Undefined for any other key. `pressed`: by the person's own press. */
+export async function appSays(key: string, pressed: boolean): Promise<object | undefined> {
+  const of = (what: string) => (key.startsWith(what) ? key.slice(what.length) : undefined);
+  const says: [string, (of: string) => Promise<object>][] = [
+    [TOOLS, toolsOf],
+    [UPDATES, updatesOf],
+    [PERMISSIONS, (asked) => permissionsOf(asked, pressed)],
+    [CONNECTIONS, connectionsOf],
+    [DEPENDENCIES, dependenciesOf],
+    [PUBLISHER, checkOther],
+    [SANDBOX, sandboxOf],
+    [CODE, codeOf],
+  ];
+  for (const [what, answer] of says) {
+    const app = of(what);
+    if (app !== undefined) return answer(app);
+  }
+  return undefined;
+}
+
 /**
  * alto.files.all(): every file on every host and the hosts' folders, read-only (a draft's `location` says it is one); not
  * the file apps' own (the caller's, `self`, and the other's). With them, the apps here but Browse while it is on Home, which of it all is
@@ -137,7 +212,6 @@ export async function allFiles(self: string, soFar = false, parts = false): Prom
   // Asked for beside the listing, and read once that is here.
   people();
   const [t, apps, home, pins, saved, , drafts, others] = await Promise.all([soFar ? filesSoFar(parts, isBrowseApp(self) ? BROWSE_WAIT_MS : undefined) : loadFileTree(), listApps(), getHomeLayout(), getHomePins(), loadHosts(), keepFavorites(), isBrowseApp(self) ? listDevApps() : undefined, isBrowseApp(self) ? otherLists() : undefined]);
-  const made = new Set(drafts?.map((d) => promotedApp(d, new Set(apps.map((a) => a.id)))));
   const account = accountNow();
   // Not another host's while the cloud's sign-in is unread.
   const first = account.status === "loading" ? undefined : accountsOf(account, saved)[0];
@@ -155,15 +229,8 @@ export async function allFiles(self: string, soFar = false, parts = false): Prom
   const drops = new Map(t.files.map((f) => [f.key, canLeave(f) ? ("leave" as const) : deleteKind(f) === "remove" ? ("remove" as const) : undefined]));
   // And so may a file open in Browse: its key was that until it moved to a host.
   const was = new Map(t.files.flatMap((f) => (f.liveFile && f.liveFile.id !== f.key ? [[f.key, f.liveFile.id] as const] : [])));
-  const slots = slotKeys(apps);
-  const tucked = (a: AppSummary) => TUCKED.has(slots.get(a.id) ?? "");
-  const appOn = (a: AppSummary) => !tucked(a) && ![a.id, slots.get(a.id)].some((key) => key && off.has(key));
+  const rows = appRows(apps, home, others?.read, drafts);
   const onHome = { onHome: true as const };
-  const fromOf = (a: AppSummary): Pick<ListedApp, "from" | "category"> => {
-    const listed = listedAs(others?.read, a);
-    const from = listed?.from ?? (made.has(a.id) ? "draft" : listed && a.source && FROM[a.source.kind]);
-    return { ...(from ? { from } : {}), ...(listed ? { category: listed.category } : {}) };
-  };
   return {
     ...index,
     newApp: true,
@@ -208,29 +275,8 @@ export async function allFiles(self: string, soFar = false, parts = false): Prom
     folders: index.folders.map((d) => ({ ...d, ...(pinned.has(pinKey({ kind: "folder", ...d })) ? onHome : {}) })),
     apps: mine(apps)
       // Browse lists itself only while it is off Home: this is where it is put back.
-      .filter((a) => !(isBrowseApp(a.bundleId) && appOn(a)) && !removalOf(a.id))
-      .map((a) => ({
-        key: APP + a.id,
-        did: a.bundleId,
-        name: a.name,
-        by: publisherLabel(a).text,
-        // The ✓ in `by` as Alto says it, not as a name might: Browse draws it.
-        ...(publisherLabel(a).check ? { verified: true as const } : {}),
-        ...(a.icon ? { icon: a.icon } : {}),
-        ...(a.description ? { description: a.description } : {}),
-        ...(a.version ? { version: a.version } : {}),
-        ...(a.bundleUrl ? { servedBy: new URL(a.bundleUrl).host } : {}),
-        source: sourceLabel(a),
-        ...fromOf(a),
-        added: a.addedAt,
-        // A file-based one opens on its start page, any other on its file or itself (files.ts whereAppOpens).
-        startPage: !!a.extension,
-        ...(appOn(a) ? onHome : tucked(a) ? { tucked: true as const } : {}),
-        drop: "remove" as const,
-        ...(forkRefusal(a) ? {} : { forkable: true as const }),
-        // An app at its own address has no build to read.
-        ...(a.remote ? {} : { sandbox: true as const }),
-      })),
+      .filter((a) => !(isBrowseApp(a.bundleId) && rows.on(a)) && !removalOf(a.id))
+      .map(rows.row),
   };
 }
 

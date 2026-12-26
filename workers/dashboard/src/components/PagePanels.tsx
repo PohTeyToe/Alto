@@ -3,6 +3,7 @@
 // (Panels.tsx UnderPanel). The open ones share one card, as tabs across its top (PanelTabs.tsx). Customize changes Alto's theme, the background, which is one for them all, the sidebar, what is of glass, and what is the
 // page's own; Apps has every app there is. On a phone the card is a sheet over the page.
 import { createContext, useContext, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode, type RefObject } from "react";
+import { createPortal } from "react-dom";
 import { listApps, onAppsChanged, type AppSummary } from "../lib/apps";
 import { useAssistant } from "../lib/assistant";
 import { mine } from "../lib/brought";
@@ -341,6 +342,81 @@ export interface PanePanels {
 }
 /** That page says it here as it changes, so the assistant's button in the corner keeps clear of them (Layout.tsx). */
 export const TellPanePanels = createContext<(now: PanePanels) => void>(() => {});
+
+/**
+ * The place beside the shell's own page in front, for a panel of that page's (BesidePage): over the window from Alto's sidebar to
+ * the assistant's panel, and what tells the shell (Layout.tsx) how much room the panel takes there. Undefined for a page
+ * that isn't in front: a tab's picture (LiveTab.tsx), or under all tabs.
+ */
+export const BesidePageContext = createContext<{ place: HTMLElement; tell: (now: PanePanels) => void } | undefined>(undefined);
+
+const BESIDE_WIDTH = 360;
+const BESIDE_LIMITS = [280, 560] as const;
+
+/**
+ * One panel beside the page, as Home's are: the page moves over for it, a drag of its edge sizes it, and Close and Escape
+ * put it away. On a phone, or where the page would be left too little, it is a sheet over the page's foot. How wide it
+ * is is kept under `name`.
+ */
+export function BesidePage({ name, title, label, open, onClose, onOpen, children }: { name: string; /** What its head says. */ title: string; label: string; open: boolean; onClose: () => void; /** A drag that shut it opened it again. */ onOpen: () => void; children: ReactNode }) {
+  const at = useContext(BesidePageContext);
+  const place = at?.place;
+  const clear = useSyncExternalStore(onThemeChanged, glassParts).panels;
+  const mobile = useIsMobile();
+  const [room, setRoom] = useState(Infinity);
+  const [kept, setWidth] = useKept(`alto:${name}-width`, BESIDE_WIDTH);
+  useLayoutEffect(() => {
+    if (!place) return;
+    const read = () => setRoom(place.clientWidth - 16 - PAGE_LEAST);
+    read();
+    const sizes = new ResizeObserver(read);
+    sizes.observe(place);
+    return () => sizes.disconnect();
+  }, [place]);
+  const sheet = mobile || room < BESIDE_LIMITS[0];
+  const width = Math.min(kept, Math.max(BESIDE_LIMITS[0], room));
+  const taken = open && !sheet ? width + 16 : 0;
+  const tell = at?.tell;
+  useLayoutEffect(() => tell?.({ taken, sheet: open && sheet }), [tell, taken, open, sheet]);
+  useLayoutEffect(() => () => tell?.({ taken: 0, sheet: false }), [tell]);
+  // Opened from the keyboard, it has the focus next; closed, what opened it has it again.
+  const body = useRef<HTMLDivElement>(null);
+  const from = useRef<Element | null>(null);
+  useEffect(() => {
+    if (!open) return;
+    from.current = document.activeElement;
+    if (from.current?.matches(":focus-visible")) body.current?.focus({ preventScroll: true });
+  }, [open]);
+  const close = () => {
+    onClose();
+    if (from.current instanceof HTMLElement && from.current.isConnected) from.current.focus({ preventScroll: true });
+  };
+  if (!place) return null;
+  return createPortal(
+    <UnderPanel at="right" clear={clear} sheet={sheet} label={label} open={open} onOpen={(on) => (on ? onOpen() : onClose())} width={width} limits={[BESIDE_LIMITS[0], Math.max(BESIDE_LIMITS[0], Math.min(BESIDE_LIMITS[1], room))]} onWidth={setWidth} className={sheet ? "h-[80%] max-h-[80%]!" : ""}>
+      <div
+        ref={body}
+        className="flex-1 min-h-0 flex flex-col outline-none"
+        tabIndex={-1}
+        onKeyDown={(e) => {
+          // A dialog or a menu opened from it has the first Escape.
+          if (e.key !== "Escape" || e.defaultPrevented || (e.target as Element).closest("dialog, [popover]")) return;
+          e.preventDefault();
+          close();
+        }}
+      >
+        <header className="flex-none h-11 flex items-center justify-between pl-4 pr-2 text-ui leading-ui font-book">
+          {title}
+          <div className={flatBar}>
+            <IconButton icon="cancel-01" label="Close" tip="Close" className={barFocus} onClick={close} />
+          </div>
+        </header>
+        {children}
+      </div>
+    </UnderPanel>,
+    place,
+  );
+}
 
 /** How Home shows its apps (lib/home-view.ts), in its Customize: as icons or a list, their order, and their size, which a phone's icons don't have. */
 function HomeChoices() {

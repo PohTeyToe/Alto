@@ -51,6 +51,8 @@ export default defineConfig({
     chunkRetry(),
     keepComponentNames,
     react(),
+    // Before Tailwind, which would put a kit sheet's @imports in it.
+    scopedCss,
     // Tailwind's utilities for the shell (src/tailwind.css).
     tailwindcss(),
     reactRuntime(),
@@ -78,7 +80,6 @@ export default defineConfig({
     // page's own code (explore/), with its styles kept to that page (explore/scoped-css.ts). What it lists are modules:
     // the store's apps, made from the catalog (explore/store-apps.ts), the docs and the two texts. The landing page
     // itself, which the worker serves whoever may not have the shell (worker.ts shellFile), is /explore/index.html here.
-    scopedCss,
     storeApps(),
     docs(false),
     legal(),

@@ -1,19 +1,17 @@
-// What a thing is like, at the top of its Info. A file's preview is the file itself, live in its own app, only to see
-// (pane.tsx LiveFile). An app's sandbox has two sides: Preview, a copy of the app to use, and Code, every file of the
-// build it runs as a tree beside the one that is open, to read. The shell runs the copy over this page on a file that is
-// nobody's (pane.tsx LiveFile), and reads the build (files.ts readCode). Both wait until it is in sight. It comes
-// back after a reload on the side, the file and the folders it was left on, the line between the files and the code too.
-import { Folder01Icon, ReloadIcon, SidebarRight01Icon, SourceCodeIcon, ViewIcon } from "@hugeicons/core-free-icons";
-import { Tree } from "@ui-sdk/react/tree";
-import { formatSize } from "alto-ui/files";
-import { Icon, IconButton, ScrollFade, Segments, SkeletonReveal } from "alto-ui/kit";
-import { CopyButton } from "alto-ui/kit/code";
-import { FilesSplit, KindIcon, type FilesAt } from "alto-ui/kit/code-files";
-import { keep, kept } from "alto-ui/kept";
-import { lazy, Suspense, useEffect, useMemo, useRef, useState, type RefObject } from "react";
-import { opensHere, readCode, readTries, roleOf, type CodeFile, type FileEntry, type ListedApp, type Tries } from "./files";
-import { AppPicture, Glyph, LiveFile, useBrowse, Words } from "./pane";
-import { Branch } from "./tree";
+// An app's sandbox, at the top of its info. It has two sides: Preview, a copy of the app to use, and Code, every file of the
+// build it runs as a tree beside the one that is open, to read. Alto runs the copy on a file that is nobody's (`live`), and
+// reads the build (says.ts readCode). Both wait until it is in sight. It comes back after a reload on the side, the file
+// and the folders it was left on, the line between the files and the code too.
+import { ArrowRight01Icon, Folder01Icon, ReloadIcon, SourceCodeIcon, ViewIcon } from "@hugeicons/core-free-icons";
+import { Tree, TreeGroup, TreeItem, TreeItemIndicator, TreeItemLabel } from "@ui-sdk/react/tree";
+import { Fragment, lazy, Suspense, useEffect, useMemo, useRef, useState, type HTMLAttributes, type ReactNode, type RefObject } from "react";
+import { formatSize } from "../files";
+import { keep, kept } from "../kept";
+import { Icon, IconButton, ScrollFade, Segments, SkeletonReveal } from "../kit";
+import { CopyButton } from "../kit/code";
+import { FilesSplit, KindIcon, type FilesAt } from "../kit/code-files";
+import { AppPicture, Words } from "./parts";
+import { readCode, readTries, type CodeFile, type ListedApp, type Tries } from "./says";
 
 // What colors code is loaded with the first code that shows.
 const FileCode = lazy(() => import("./file-code").then((m) => ({ default: m.FileCode })));
@@ -35,14 +33,14 @@ interface Left extends FilesAt {
 }
 
 /** What it all stands on: an app's icon, so large and soft that only its colors are left. */
-const Ground = ({ icon }: { icon?: string }) => (
+export const Ground = ({ icon }: { icon?: string }) => (
   <div className="sandbox-ground" aria-hidden>
     {icon && [0, 1, 2].map((i) => <img key={i} src={icon} alt="" draggable={false} />)}
   </div>
 );
 
 /** Whether `node` has been in sight: an app that runs out of sight would run for nothing. */
-function useSeen(node: RefObject<HTMLElement | null>) {
+export function useSeen(node: RefObject<HTMLElement | null>) {
   const [seen, setSeen] = useState(false);
   useEffect(() => {
     if (seen) return;
@@ -54,38 +52,8 @@ function useSeen(node: RefObject<HTMLElement | null>) {
   return seen;
 }
 
-/** A file as it is now, at `address` (files.ts seenAt). What draws it is named: a file goes by its app nowhere else in sight. */
-export function FilePreview({ entry, address }: { entry: FileEntry; address: string }) {
-  const b = useBrowse();
-  const { app } = entry.file;
-  const [runs, setRuns] = useState(0);
-  const box = useRef<HTMLDivElement>(null);
-  const seen = useSeen(box);
-  return (
-    <section className="sandbox" aria-label="Preview">
-      <Ground icon={app.icon} />
-      <div className="sandbox-bar">
-        <div className="sandbox-pill sandbox-app">
-          <AppPicture app={app} size={18} />
-          <span className="sandbox-path">{app.name}</span>
-        </div>
-        <div className="sandbox-pill">
-          {opensHere(b.index!) && <IconButton icon={SidebarRight01Icon} label="Open here" onClick={() => b.openHere(entry)} />}
-          <IconButton icon={ReloadIcon} label="Reload" onClick={() => setRuns(runs + 1)} />
-        </div>
-      </div>
-      <div ref={box} className="sandbox-box">
-        <div className="sandbox-live">
-          <Glyph entry={entry} size={56} />
-          {seen && <LiveFile key={runs} address={address} />}
-        </div>
-      </div>
-      {roleOf(entry.file) !== "viewer" && <p className="sandbox-foot">Open it to make changes</p>}
-    </section>
-  );
-}
-
-export function Sandbox({ app }: { app: ListedApp }) {
+/** `live`: a copy of it, running. `away`: its code is over it. */
+export function Sandbox({ app, live }: { app: ListedApp; live: (away: boolean) => ReactNode }) {
   const [left, setLeft] = useState<Left>(() => kept<Left>(`sandbox:${app.key}`) ?? { closed: [] });
   const leave = (now: Partial<Left>) => {
     const next = { ...left, ...now };
@@ -151,7 +119,7 @@ export function Sandbox({ app }: { app: ListedApp }) {
         {/* It stays under the code: the copy runs on while its code is read. */}
         <div className="sandbox-live" hidden={side !== "preview"}>
           <AppPicture app={app} size={56} />
-          {runsNow && <LiveFile key={`${app.version}:${runs}`} address={`try:${app.key}`} away={side !== "preview"} />}
+          {runsNow && <Fragment key={`${app.version}:${runs}`}>{live(side !== "preview")}</Fragment>}
           {tries?.cloud && !runs && (
             <button type="button" className="outline-btn" onClick={() => setRuns(1)}>
               Try a copy
@@ -180,6 +148,31 @@ export function Sandbox({ app }: { app: ListedApp }) {
       </div>
       {side === "preview" && tries?.preview && <p className="sandbox-foot">{tries.cloud ? "It runs on a temporary file, deleted when you leave" : "What you do here stays out of your files"}</p>}
     </section>
+  );
+}
+
+/** A row of a tree, and under it what is in it. `children` draws that only once it is open. Library's own tree has it too. */
+export function Branch({ id, label, icon, note, inside, row, children }: { id: string; label: string; icon: ReactNode; note?: ReactNode; inside?: boolean; row?: HTMLAttributes<HTMLElement>; children?: ReactNode }) {
+  return (
+    <TreeItem value={id} label={label}>
+      <div className="tree-row" {...row}>
+        <span className="tree-arrow">
+          {inside && (
+            <TreeItemIndicator>
+              <Icon name={ArrowRight01Icon} size={14} />
+            </TreeItemIndicator>
+          )}
+        </span>
+        {icon}
+        <TreeItemLabel className="tree-name">{label}</TreeItemLabel>
+        {note != null && <small>{note}</small>}
+      </div>
+      {inside && (
+        <TreeGroup className="tree-group">
+          <div>{children}</div>
+        </TreeGroup>
+      )}
+    </TreeItem>
   );
 }
 
