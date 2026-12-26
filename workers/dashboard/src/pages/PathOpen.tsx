@@ -1,7 +1,8 @@
 import { useEffect, useState } from "react";
 import { SkeletonWait } from "../components/SkeletonReveal";
 import { useLocation, useNavigate } from "react-router";
-import { CloudError, resolvePath, useAccount } from "../lib/cloud";
+import { appToken, CloudError, resolvePath, useAccount } from "../lib/cloud";
+import { committedMoves } from "../lib/did-moves";
 import { signIn } from "../lib/sign-in";
 import { isAddress } from "../lib/shell-paths";
 import { splitAddress, tabAt } from "../lib/file-addresses";
@@ -33,6 +34,10 @@ export function PathOpen() {
   const tab = tabAt(pathname)?.id;
   const address = !tab && isAddress(pathname);
 
+  // ShareOpen reads this public list next where the app isn't here: the browser has it by then.
+  useEffect(() => {
+    if (address) void committedMoves().catch(() => {});
+  }, [address]);
   useEffect(() => {
     if (!address || account.status !== "signed-in") return;
     let dead = false;
@@ -47,6 +52,8 @@ export function PathOpen() {
       .then(
         (f) => {
           if (dead) return;
+          // The file is theirs to open, and every call to it goes with the app's token: asked for while the app is got.
+          void appToken(f.app).catch(() => {});
           navigate(`/a/${encodeURIComponent(f.app)}/${encodeURIComponent(f.id)}${f.hash ? `?h=${f.hash}` : ""}`, { replace: true, state: { address: true, page: startPage, asked: { app: f.app, id: f.id, at: Date.now() } } });
         },
         (e: unknown) => {
