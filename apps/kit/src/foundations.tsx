@@ -1,11 +1,19 @@
-// The tokens as kit.css has them, light and dark, and the sizes design.md sets.
+// The tokens as kit.css has them, light and dark, with the values of those it takes from shared.css, and the sizes design.md sets.
 import css from "../../../packages/ui/src/kit/kit.css?raw";
+import shared from "../../../packages/ui/src/kit/shared.css?raw";
 import { CopyButton } from "alto-ui/kit/code";
 
-const tokens = (block: string) => new Map([...block.matchAll(/^\s*(--[\w-]+):\s*([^;]+);/gm)].map((m) => [m[1]!, m[2]!]));
-const [, LIGHT = "", DARK = ""] = /:root \{([\s\S]*?)\n\}[\s\S]*?prefers-color-scheme: dark\) \{\s*:root \{([\s\S]*?)\n {2}\}/.exec(css) ?? [];
-const light = tokens(LIGHT);
-const dark = tokens(DARK);
+const tokens = (block: string) => [...block.matchAll(/^\s*(--[\w-]+):\s*([^;]+);/gm)].map((m) => [m[1]!, m[2]!] as const);
+const blocks = (sheet: string) => /:root[^{]*\{([\s\S]*?)\n\}[\s\S]*?prefers-color-scheme: dark\) \{\s*:root[^{]*\{([\s\S]*?)\n {2}\}/.exec(sheet) ?? [];
+const [, KIT_LIGHT = "", KIT_DARK = ""] = blocks(css);
+const [, SHARED_LIGHT = "", SHARED_DARK = ""] = blocks(shared);
+/** Each of kit.css's tokens as its value: a `var(--kit-…)` as shared.css has it. */
+const values = (kit: string, kits: string) => {
+  const from = new Map(tokens(kits));
+  return new Map(tokens(kit).map(([name, value]) => [name, value.replace(/^var\((--kit-[\w-]+)\)$/, (whole, of: string) => from.get(of) ?? whole)]));
+};
+const light = values(KIT_LIGHT, SHARED_LIGHT);
+const dark = values(KIT_LIGHT + KIT_DARK, SHARED_LIGHT + SHARED_DARK);
 const names = [...light.keys()];
 
 const COLORS: [title: string, names: string[]][] = [
@@ -44,10 +52,10 @@ export function Foundations() {
             {of.map((name) => (
               <li key={name} className="row">
                 <Swatch color={light.get(name)!} on={light.get("--ground")!} />
-                <Swatch color={dark.get(name) ?? light.get(name)!} on={dark.get("--ground")!} />
+                <Swatch color={dark.get(name)!} on={dark.get("--ground")!} />
                 <code>{name}</code>
                 <span className="row-end">
-                  {light.get(name)} · {dark.get(name) ?? light.get(name)}
+                  {light.get(name)} · {dark.get(name)}
                 </span>
                 <CopyButton text={`var(${name})`} label={`Copy ${name}`} />
               </li>
