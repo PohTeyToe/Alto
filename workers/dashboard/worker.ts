@@ -48,6 +48,7 @@ import { sessionOfPath } from "../cloud/agent-sessions";
 import { OAUTH_FRONT } from "../cloud/oauth-routes";
 import { ipKey } from "../cloud/ip-key";
 import { GUEST_REPORTS, MAX_REPORTS_BYTES, errorReportLines, reportEvent } from "./src/lib/error-reports";
+import { GUEST_TIMINGS, MAX_TIMINGS_BYTES, readTimings, timingFields } from "./src/lib/timings";
 import { MEMBERS_ONLY } from "../cloud/auth";
 import { atprotoClientMetadata } from "../cloud/atproto-client";
 import { clientMetadata } from "./client-metadata";
@@ -1254,16 +1255,36 @@ async function macDownload(request: Request, env: Env, pathname: string): Promis
  * per address (GUEST_REPORT_LIMIT). Who sent it isn't logged.
  */
 async function guestErrorReports(request: Request, env: Env): Promise<Response> {
+  const no = await guestRefused(request, env);
+  if (no) return no;
+  const r = errorReportLines(await readRequestCapped(request, MAX_REPORTS_BYTES), true);
+  if ("refused" in r) return Response.json({ error: r.refused.code, message: r.refused.message }, { status: r.refused.status });
+  for (const line of r.lines) console.log(JSON.stringify({ src: "alto", event: reportEvent(line), ...line }));
+  return Response.json({ kept: r.lines.length }, { status: 202 });
+}
+
+/**
+ * POST GUEST_TIMINGS: how long a signed-out visitor's shell took (src/lib/timings.ts), as the cloud's shell-timings takes a
+ * signed-in one's: one line, marked guest, as anyone can send one. Taken as guestErrorReports' are, and
+ * counted apart from them.
+ */
+async function guestTimings(request: Request, env: Env): Promise<Response> {
+  const no = await guestRefused(request, env, "timings ");
+  if (no) return no;
+  const timings = readTimings(await readRequestCapped(request, MAX_TIMINGS_BYTES));
+  if (!timings) return Response.json({ error: "bad-request" }, { status: 400 });
+  console.log(JSON.stringify({ src: "alto", event: "shell-timings", guest: true, ...timingFields(timings) }));
+  return Response.json({ kept: timings.rows.length }, { status: 202 });
+}
+
+/** Why a guest's report isn't taken; undefined when it is. `kind`: what it counts with, of an address's. */
+async function guestRefused(request: Request, env: Env, kind = ""): Promise<Response | undefined> {
   if (request.method !== "POST") return Response.json({ error: "method" }, { status: 405 });
   // This site's own pages only: a browser says where a request comes from, and another site's is refused.
   const site = request.headers.get("sec-fetch-site");
   if (site && site !== "same-origin") return Response.json({ error: "cross-site" }, { status: 403 });
   const ip = request.headers.get("cf-connecting-ip") ?? "unknown";
-  if (!env.GUEST_REPORT_LIMIT || !(await env.GUEST_REPORT_LIMIT.limit({ key: ipKey(ip) })).success) return Response.json({ error: "too-many" }, { status: 429 });
-  const r = errorReportLines(await readRequestCapped(request, MAX_REPORTS_BYTES), true);
-  if ("refused" in r) return Response.json({ error: r.refused.code, message: r.refused.message }, { status: r.refused.status });
-  for (const line of r.lines) console.log(JSON.stringify({ src: "alto", event: reportEvent(line), ...line }));
-  return Response.json({ kept: r.lines.length }, { status: 202 });
+  if (!env.GUEST_REPORT_LIMIT || !(await env.GUEST_REPORT_LIMIT.limit({ key: kind + ipKey(ip) })).success) return Response.json({ error: "too-many" }, { status: 429 });
 }
 
 export default {
@@ -1298,6 +1319,7 @@ async function answer(request: Request, env: Env, ctx: Ctx): Promise<Response> {
   // /appos-cli.json, the same CLI under that name (packages/cli/scripts/site.mjs). Newer ones ask with ?names=alto-cli.
   if (pathname === "/alto-cli.json" && !requestUrl.searchParams.has("names")) return Response.json({ error: "not-found" }, { status: 404 });
   if (pathname === GUEST_REPORTS) return guestErrorReports(request, env);
+  if (pathname === GUEST_TIMINGS) return guestTimings(request, env);
   const moved = movedTo(request, env);
   if (moved) return moved;
   // DBAT (dbat.ts): the broker sets its own headers (any shell frames it; every other page of it, none).

@@ -91,6 +91,8 @@ export interface Env {
    * Only AppStore writes it, and only a bundle it verified.
    */
   BUNDLES: R2BucketLike;
+  /** The shell's timings (shell-entry.ts #shellTimings), per person. */
+  TIMINGS_LIMIT?: { limit(options: { key: string }): Promise<{ success: boolean }> };
   /** The accounts origin whose access tokens the shell presents. */
   AUI_ISSUER: string;
   /** The dashboards' resources (space-separated): each one's origin client id. */

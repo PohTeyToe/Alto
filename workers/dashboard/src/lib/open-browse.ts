@@ -8,14 +8,16 @@ import { openApp } from "./files";
 import type { OpenAt } from "./opening";
 import { BROWSE_ENTRY } from "./public-apps";
 import { untilRemoved } from "./remove-app";
+import { looksUp } from "./timing-watch";
 
 /** The path in Browse of a location, or of a folder in it. */
 export const browseAt = (host: string, folder = "") => `/?${new URLSearchParams({ host, folder })}`;
 
 /** Browse at `path`, to open as any file is (opening.ts openAt): adds Browse where it isn't here. Undefined as openApp has it. */
 export async function openBrowse(path: string): Promise<OpenAt | undefined> {
+  const found = looksUp();
   await untilRemoved(BROWSE_ENTRY.id);
   const app = copyOf(await listApps(), BROWSE_ENTRY.id) ?? (await storeApp(catalogEntry(BROWSE_ENTRY)!));
-  const id = await openApp(app.id);
+  const id = found(await openApp(app.id));
   return id === undefined ? undefined : { id, path };
 }

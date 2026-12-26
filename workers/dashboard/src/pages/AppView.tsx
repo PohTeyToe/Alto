@@ -61,6 +61,7 @@ import { isExploreApp } from "../lib/public-apps";
 import { STORE_WAIT_MS, giveUpStore, storeRole } from "../lib/store-role";
 import { STORE_PATH } from "../lib/tab-ids";
 import { opened, openingPath, ready, useOpenings } from "../lib/opening";
+import { going, refused, shown as tellShown } from "../lib/timing-watch";
 import { PageSkeleton } from "../components/SkeletonReveal";
 import { getLiveFile, isAppItself, liveFileTitle, listLiveFiles, onLiveFilesChanged, removeAppConfirm, updateLiveFile, type LiveFile } from "../lib/live-files";
 import { NEW_TAB_ID, isBuiltinId, isPageTabId, isStartId, startId } from "../lib/tab-ids";
@@ -858,6 +859,20 @@ function AppPane({ id, active, side, behind }: PaneProps) {
   useEffect(() => {
     if (settled) return ready(id);
   }, [id, settled, behind]);
+
+  // How long the open took (lib/timing-watch.ts): till the app shows, or none when it can't.
+  const readyAt = useRef(0);
+  useEffect(() => {
+    if (loaded) readyAt.current = performance.now();
+  }, [loaded]);
+  const opensAs = app?.bundleId;
+  useEffect(() => {
+    if (!routed) return;
+    if (error || app === null || covered) refused(id);
+    else if (loaded && opensAs) tellShown(id, { did: opensAs, ready: readyAt.current });
+    else going(id);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [id, routed, loaded, error, covered, opensAs, app === null]);
 
   // The app the route shows takes the keyboard once it's there (frame-focus.ts).
   useEffect(() => {

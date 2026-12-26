@@ -53,6 +53,7 @@ import { PRODUCT_NAME } from "./name";
 import { useGoHome } from "./lib/use-go-home";
 import { withParam } from "./lib/app-url";
 import { abandonOpenings, cancelPreload, hover, openAt, preload, unhover } from "./lib/opening";
+import { going, pageShown } from "./lib/timing-watch";
 import { floatBar, glass, appMessage, pageWait } from "./components/looks";
 
 const appTabName = "app-tab-name overflow-hidden text-ellipsis whitespace-nowrap [.app-tab.has-error_&]:text-danger";
@@ -468,6 +469,7 @@ export function Layout() {
             )}
           >
             <Suspense fallback={<SkeletonWait label="Opening the page" className={pageWait} />}>
+              <RouteShown where={where} page={!active || isBuiltinId(active)} />
               <HomePanelsProvider value={homePanels}>
                 <BesidePageContext value={besidePage}>
                   <Outlet />
@@ -565,6 +567,15 @@ export function Layout() {
     </NavOpen>
     </AddMenu>
   );
+}
+
+/** Beside the route's page, so it is there once that is (its code loaded): the page has shown (lib/timing-watch.ts). An app's pane tells for itself. */
+function RouteShown({ where, page }: { where: string; page: boolean }) {
+  useEffect(() => {
+    if (page) pageShown(where);
+    else going(where);
+  }, [where, page]);
+  return null;
 }
 
 /** A badge in words, for a screen reader, as iOS says an app's. */

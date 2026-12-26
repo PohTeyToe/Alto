@@ -39,6 +39,7 @@ import { filesAsTheyCome, listFiles } from "./file-list";
 import { homeWrites } from "./home-layout";
 import { cleanHandle } from "../dashboard/src/lib/handles";
 import { MAX_REPORTS_BYTES, SHELL_APP, errorReportLines, isReportApp, reportEvent, urlAppReportId } from "../dashboard/src/lib/error-reports";
+import { MAX_TIMINGS_BYTES, readTimings, timingFields } from "../dashboard/src/lib/timings";
 import { MAX_PERF, MAX_PERF_BYTES, readPerfReports, reportVersion } from "../dashboard/src/lib/perf-reports";
 import { TOKEN_LIFETIME_S, importSigningKey, isJkt, mintAppToken, type SigningKey } from "./token";
 import { closeBroker, cloudDbatStore, mintFor, openBroker, parseBrokerCookie, parseRefreshCookie, type MintResult, type Requester } from "./dbat";
@@ -913,6 +914,18 @@ export class ShellEntry extends WorkerEntrypoint<Env> {
   }
 
   /**
+   * How long the signed-in person's shell took, fast or slow (workers/dashboard/src/lib/timings.ts): counts by fixed
+   * words, one shell-timings line in Workers Logs, which nomOS adds up. The line doesn't say who sent it. Counted per person.
+   */
+  async #shellTimings(request: Request, user: string): Promise<Response> {
+    if (this.env.TIMINGS_LIMIT && !(await this.env.TIMINGS_LIMIT.limit({ key: user })).success) return fail("too-many", "Too many at once.", 429);
+    const timings = readTimings(await readRequestCapped(request, MAX_TIMINGS_BYTES));
+    if (!timings) return fail("bad-request", `Send { version, device, net, rows }, at most ${MAX_TIMINGS_BYTES / 1024} KB.`, 400);
+    log("shell-timings", timingFields(timings));
+    return json({ kept: timings.rows.length }, 202);
+  }
+
+  /**
    * A file's address, /<owner's handle>/<folders>/<name>[.<extension>]: the file
    * it names, for someone who may open it. Anyone else gets the same 404 as for a path that names nothing.
    */
@@ -1264,6 +1277,7 @@ export class ShellEntry extends WorkerEntrypoint<Env> {
     }
     if (path === "/error-reports" && request.method === "POST") return this.#errorReports(request);
     if (path === "/perf-reports" && request.method === "POST") return this.#perfReports(request);
+    if (path === "/shell-timings" && request.method === "POST") return this.#shellTimings(request, user);
     // Whether the person may add an app by link (offers.ts).
     if (path === "/offers" && request.method === "GET") {
       const app = new URL(request.url).searchParams.get("app") ?? "";

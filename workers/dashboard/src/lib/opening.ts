@@ -3,6 +3,7 @@ import { isBuiltinId } from "./tab-ids";
 import { markOpenStart } from "./sandbox";
 import { appUrl } from "./app-url";
 import { isAwake } from "./tabs";
+import { asked } from "./timing-watch";
 
 // Opening an app (AUI-876). Its pane mounts behind what shows (AppHost), where its frame loads and paints out of
 // sight, and the open goes on (its tab, its route) once the app has painted: the click takes a moment instead of
@@ -93,6 +94,7 @@ export type OpenAt = { id: string; path?: string };
  * names it for any other, which AppView sends there.
  */
 export function openAt({ id, path }: OpenAt, navigate: (to: string) => void) {
+  asked(id);
   const go = () => navigate(path === undefined ? `/apps/${id}` : appUrl(id, path));
   for (const [other, o] of openings) if (other !== id && o.go) abandon(other);
   if (!waits(id)) {

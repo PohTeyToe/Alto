@@ -30,6 +30,7 @@ import { BesidePage } from "../components/PagePanels";
 import { NARROW } from "../components/Panels";
 import { useKept } from "../lib/use-kept";
 import { useOpenApp } from "../lib/use-open-app";
+import { shown } from "../lib/timing-watch";
 import { onThemeChanged, setTheme, shellScheme } from "../lib/theme";
 
 const loadInfo = () => import("../components/ExploreInfo");
@@ -97,6 +98,7 @@ export function useStore(): InShell["store"] {
 
 export function Explore() {
   const { pathname: path } = useLocation();
+  useEffect(() => shown(path), [path]);
   const navigate = useNavigate();
   const member = useAccount().status === "signed-in";
   const store = useStore();

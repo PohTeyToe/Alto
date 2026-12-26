@@ -7,6 +7,7 @@ import { openStoreApp, type CatalogApp } from "./catalog";
 import { openApp } from "./files";
 import { openAt, type OpenAt } from "./opening";
 import { markOpenStart } from "./sandbox";
+import { looksUp } from "./timing-watch";
 
 /** A list row's line about an app: its description's first sentence, which says what the app is. The rest is on its start page. One line fits about 42 characters. */
 export const snippet = (description?: string) => description?.match(/^.*?[.!?](?=\s|$)/)?.[0] ?? description;
@@ -19,7 +20,12 @@ export function useOpenApp(fail: (e: unknown) => void) {
   /** `go`, unless the person went elsewhere (another tab) while the file was looked up: then it doesn't open over them. Nothing to open (openApp's no) opens nothing. */
   const goFromHere = () => {
     const at = window.location.href;
-    return (to: string | OpenAt | undefined) => void (to && window.location.href === at && go(to));
+    const found = looksUp();
+    return (to: string | OpenAt | undefined) => {
+      if (!to || window.location.href !== at) return;
+      found(typeof to === "string" ? to : to.id);
+      go(to);
+    };
   };
   /** An app opened without a file: a file-based app's open tab or start page; any other's home file, else its last-used file, or a new one. */
   const launch = (appId: string) => openApp(appId).then(goFromHere(), fail);

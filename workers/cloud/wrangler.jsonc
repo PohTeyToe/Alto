@@ -74,5 +74,7 @@
   "triggers": { "crons": ["23 * * * *"] },
   // Store-only app folders (feeds, bundles) are read through the dashboard's StoreFiles entrypoint.
   "services": [{ "binding": "STORE_FILES", "service": "appos", "entrypoint": "StoreFiles" }],
+  // The shell's timings (shell-entry.ts #shellTimings), per person: one or two each time the page hides.
+  "ratelimits": [{ "name": "TIMINGS_LIMIT", "namespace_id": "4170205", "simple": { "limit": 30, "period": 60 } }],
   "observability": { "enabled": true, "head_sampling_rate": 1 }
 }

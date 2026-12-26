@@ -33,6 +33,7 @@ import { canMakeOnHosts, classesOf, createFile, lastPlace, newHosts, newOnHost, 
 import { noteDraft, startsAsDraft, takeBlank } from "./drafts";
 import { getTabs } from "./tabs";
 import { startId } from "./tab-ids";
+import { looksUp } from "./timing-watch";
 import { withoutTryFiles } from "./try-list";
 // What the shell answers alto.files.all(): the SDK's published types (packages/sdk).
 import type { FileIndex } from "../../../../packages/sdk/src/index.ts";
@@ -634,10 +635,11 @@ export async function liveFileForLiveWorker(app: Pick<InstalledApp, "id" | "bund
  */
 export async function openHomeFile(f: HomeFile): Promise<string> {
   if (f.liveFile) return f.liveFile.id;
+  const found = looksUp();
   const app = f.install ? await installRef(f.install, f.role === "owner" ? undefined : "link") : f.app;
   if (f.install) await pressedInAlto(app.id);
   else if (f.role && f.role !== "owner") await openedHere(app.id, "link");
-  return liveFileForLiveWorker(app, f.liveWorker!, "home", f.saved !== app.name ? f.saved : undefined);
+  return found(await liveFileForLiveWorker(app, f.liveWorker!, "home", f.saved !== app.name ? f.saved : undefined));
 }
 
 /** The class an app's new LiveWorkers are: the first its manifest declares. */
@@ -673,6 +675,7 @@ export function openApp(appId: string): Promise<string | undefined> {
   if (!run) {
     // The person asks anew: a host that just ran out of time may be on by now.
     askHostsAgain();
+    const found = looksUp();
     run = (async () => {
       await pressedInAlto(appId);
       const id = await whereAppOpens(appId, true);
@@ -680,7 +683,7 @@ export function openApp(appId: string): Promise<string | undefined> {
       if (id && app && !app.extension) void sayOther(app, id).catch(() => {});
       // It is in the sidebar's Recents from now.
       if (id) noteAppOpened(appId);
-      return id;
+      return found(id);
     })().finally(() => openings.delete(appId));
     openings.set(appId, run);
   }
@@ -1043,19 +1046,20 @@ export async function newPlace(app: InstalledApp): Promise<string> {
  * newFile answers signed out), or null when the person cancelled.
  */
 export async function newOf(app: InstalledApp): Promise<string | null> {
+  const found = looksUp();
   const place = await newPlace(app);
-  if (place === DEVICE) return newFile(app);
+  if (place === DEVICE) return found(await newFile(app));
   if (place === CLOUD && startsAsDraft(app)) {
     const blank = await takeBlank(app);
-    if (blank) return blank;
+    if (blank) return found(blank);
     const made = await newLiveWorker(backendApp(app), classesOf(app)[0], { host: CLOUD, draft: true, title: "Untitled" });
     dropCloudTreeCache();
     const id = await liveFileForLiveWorker(app, made.id, "new", "Untitled");
     noteDraft(id);
-    return id;
+    return found(id);
   }
   const id = await createFile(app);
-  return id ? liveFileForLiveWorker(app, id, "new") : null;
+  return id ? found(await liveFileForLiveWorker(app, id, "new")) : null;
 }
 
 /** Where a new file goes and what it is called: a host, or this device, a folder in the cloud ("" its top) and a name ("" none). */
@@ -1067,17 +1071,18 @@ export interface NewFileAt {
 
 /** New with the place and the name given already (start/NewFilePanel.tsx), so nothing is asked. With neither a name nor a folder it is newOf's, a draft where it makes one. The live file id, as newOf's. */
 export async function makeFile(app: InstalledApp, { host, folder, name }: NewFileAt): Promise<string | null> {
+  const found = looksUp();
   if (host === DEVICE) {
     const id = await newFile(app);
     if (name && id !== startId(app.id)) await updateLiveFile(id, { title: name });
-    return id;
+    return found(id);
   }
   rememberPlace(app.bundleId, { host, folder });
   if (host === CLOUD && !name && !folder && startsAsDraft(app)) return newOf(app);
   const named = name || app.name;
   const id = await newOnHost(app, host, undefined, { name: named, folder });
   dropCloudTreeCache();
-  return liveFileForLiveWorker(app, id, "new", host === CLOUD && named !== app.name ? named : undefined);
+  return found(await liveFileForLiveWorker(app, id, "new", host === CLOUD && named !== app.name ? named : undefined));
 }
 
 // --- The Files app

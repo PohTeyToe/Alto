@@ -31,6 +31,7 @@ import { parseUpdateManifest, pickUpdate, type UpdateEntry } from "./swbn/update
 import { STORE_NAME } from "../name";
 import { startStoreBoot } from "./store-boot";
 import { isStartId } from "./tab-ids";
+import { looksUp } from "./timing-watch";
 import { storeChecked } from "./updates";
 
 const CATALOG_URL = "/apps/catalog.json";
@@ -236,6 +237,7 @@ export async function storeBuild(c: CatalogApp): Promise<{ bytes: ArrayBuffer; v
  * (store-boot.ts), and the shell's own offline downloads wait for it (prioritizeApp).
  */
 export async function openStoreApp(c: CatalogApp): Promise<string | undefined> {
+  const found = looksUp();
   // Its sandbox is on the origin of its copy here: none starts while that copy is still being erased (the install waits
   // for that too, apps.ts appToInstallOver).
   await untilRemoved(c.id);
@@ -248,7 +250,7 @@ export async function openStoreApp(c: CatalogApp): Promise<string | undefined> {
     const id = await openApp(app.id);
     if (!id || isStartId(id)) resume();
     if (!id || app.bundleId !== c.id) cancelBoot();
-    return id;
+    return found(id);
   } catch (e) {
     resume();
     cancelBoot();

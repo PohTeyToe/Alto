@@ -10,6 +10,8 @@ import { CLOUD, parseLiveWorkerId } from "./live-workers/model";
 import { liveWorkerHosts } from "./live-workers/hosts";
 import { GUEST_REPORTS, SHELL_APP, errorFiler, guestReport, urlAppReportId, type ErrorDest, type CountCode, type ErrorReport, type ShellCode } from "./error-reports";
 import { perfFiler, type PerfDest, type PerfReport } from "./perf-reports";
+import { GUEST_TIMINGS, type Timing } from "./timings";
+import { deviceNow, watchTimings } from "./timing-watch";
 import { watchSlowSpots } from "../../../sandbox/src/slow-spots";
 import { watchPageReports } from "../../../sandbox/src/page-reports";
 import { watchCommits } from "./react-commits";
@@ -62,6 +64,20 @@ async function sendPerf(dest: PerfDest, reports: PerfReport[]): Promise<void> {
 }
 
 const perf = perfFiler(sendPerf);
+
+/** How long the shell took (timings.ts): to the cloud's log, or signed out to this site's. */
+async function sendTimings(requests: Timing[][]): Promise<void> {
+  const known = accountNow();
+  const status = known.status === "signed-in" || known.status === "signed-out" ? known.status : (await loadAccount()).status;
+  if (status !== "signed-in" && status !== "signed-out") return;
+  for (const rows of requests) {
+    const body = JSON.stringify({ version: shellBuild().slice(0, 12), ...deviceNow(), rows });
+    // Once, answered or not (signedInFetch asks again): one sent twice counts twice.
+    void withKeepalive(body, (keepalive) =>
+      fetch(status === "signed-in" ? "/api/cloud/shell-timings" : GUEST_TIMINGS, { method: "POST", headers: { "content-type": "application/json" }, body, cache: "no-store", credentials: status === "signed-in" ? "same-origin" : "omit", keepalive }),
+    ).catch(() => {});
+  }
+}
 
 /** The app as a report names it: its DID, or an app from a URL's urlAppReportId; and the version this shell ran. */
 const reportApp = (app: Pick<InstalledApp, "bundleId" | "key" | "remote" | "version">) => ({
@@ -179,7 +195,7 @@ export function fileShellTiming(target: string, ms: number, interaction: "tap" |
 
 /**
  * The shell's own uncaught errors and rejections, console.error and .warn, CSP violations, resources that didn't load
- * and slow spots, filed as app "alto-shell" (another site's script's and a browser extension's are noise, not filed);
+ * and slow spots, filed as app "alto-shell" (another site's script's and a browser extension's are noise, not filed), and how long it takes (timings.ts);
  * and every report still held, sent when the page hides (another tab, the app in the background) or goes away, so
  * closing it within the wait loses none.
  */
@@ -190,7 +206,7 @@ export function watchShellErrors(): void {
   // Storage that is blocked is told and filed once (main.tsx), not for everyone who asked for it.
   watchPageReports(fileShellError, (reason) => isStaleChunk(reason) || reason instanceof StorageBlocked);
   // The shell's own slow spots, as an app page's are (sandbox/src/slow-spots.ts), with the React work in each (react-commits.ts).
-  watchSlowSpots((report) => perf.file({ app: SHELL_APP, version: shellBuild().slice(0, 12) }, report), watchCommits());
+  const spots = watchSlowSpots((report) => perf.file({ app: SHELL_APP, version: shellBuild().slice(0, 12) }, report), watchCommits());
   const flushAll = () => {
     filer.flushNow();
     perf.flushNow();
@@ -199,4 +215,10 @@ export function watchShellErrors(): void {
   document.addEventListener("visibilitychange", () => {
     if (document.visibilityState === "hidden") flushAll();
   });
+  // How long everything took, fast or slow (timing-watch.ts). This runs before the page draws: a browser without a part of it goes uncounted.
+  try {
+    watchTimings(spots, (requests) => void sendTimings(requests).catch(() => {}));
+  } catch {
+    // Nothing is counted.
+  }
 }
