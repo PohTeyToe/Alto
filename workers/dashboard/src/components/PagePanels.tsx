@@ -610,13 +610,13 @@ function HomeChoices() {
   );
 }
 
-/** Home's bar and panels, over the page as the shell's own are. `right`: the room the docked chat takes, which they are beside. */
-export function HomeBar({ panels, right, bar }: { panels: OfPage; right: number; /** Not in all tabs, where the open panel is on its way out. */ bar: boolean }) {
+/** Home's bar and panels, over the page as the shell's own are. `left` and `right`: the room the sidebar and the docked chat take, which they are between. */
+export function HomeBar({ panels, left, right, bar }: { panels: OfPage; left: number; right: number; /** Not in all tabs, where the open panel is on its way out. */ bar: boolean }) {
   const { goFromHere } = useOpenApp(failed);
   return (
     <div
-      className="absolute inset-y-0 left-0 overflow-hidden pointer-events-none [&>:not([inert],.pointer-events-none)]:pointer-events-auto motion-safe:[transition:right_300ms_var(--kit-ease)] [.shell:has(.panel-edge[data-sizing=drag])_&]:[transition:none]"
-      style={{ right }}
+      className="absolute inset-y-0 overflow-hidden pointer-events-none [&>:not([inert],.pointer-events-none)]:pointer-events-auto motion-safe:[transition:left_300ms_var(--kit-ease),right_300ms_var(--kit-ease)] [.shell:has(.panel-edge[data-sizing=drag])_&]:[transition:none]"
+      style={{ left, right }}
     >
       {bar && <PageBar panels={panels} />}
       <PagePanels panels={panels} open={(what) => void what().then(goFromHere(), failed)}>
