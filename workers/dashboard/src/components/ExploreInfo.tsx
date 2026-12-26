@@ -93,8 +93,8 @@ const ofRow = ({ did, name, icon, publisher, description, category, soon }: App)
   ...(soon ? { soon: true as const } : {}),
 });
 
-/** Its files, the last opened first, with what Library says of each and of those that aren't here. */
-function filesOf(tree: FileTree | Error | undefined, did: string, open: (f: HomeFile) => void): { things: Thing[]; coming?: boolean; unread?: string } {
+/** The files of `app`, by the DID of the person's own copy, which may still be on its old one: the last opened first, with what Library says of each and of those that aren't here. */
+function filesOf(tree: FileTree | Error | undefined, { did }: ListedApp, open: (f: HomeFile) => void): { things: Thing[]; coming?: boolean; unread?: string } {
   if (!tree) return { things: [], coming: true };
   if (tree instanceof Error) return { things: [], unread: "Couldn't list its files." };
   const files = tree.files.filter((f) => f.app.bundleId === did).sort((a, b) => (b.at ?? b.updated ?? 0) - (a.at ?? a.updated ?? 0));
@@ -244,7 +244,7 @@ export function ExploreInfo({ shown: { did, app: listed }, add, adding, onShow }
               key={did}
               app={app}
               says={() => said}
-              files={filesOf(tree, did, (f) => void openHomeFile(f).then(goFromHere(), failed))}
+              files={filesOf(tree, app, (f) => void openHomeFile(f).then(goFromHere(), failed))}
               live={() => <Live app={app.key} />}
               cover={shot && <img className="block w-full h-auto mb-4 rounded-[16px] aspect-[8/5] object-cover object-top" src={shot} alt="" width={800} height={500} />}
               meta={
