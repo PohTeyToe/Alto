@@ -121,15 +121,16 @@ const ChatHost = resource(({ store, originals }: { store: Store; originals: Orig
         if (typeof message.text !== "string") throw refuse("bad-message", "A message has words.");
         if (!state.chats.some((c) => c.id === chat)) {
           if (state.chats.length >= MAX_CHATS) throw refuse("full", `Chat keeps ${MAX_CHATS} conversations. Delete some to start another.`);
-          state.chats = [{ id: chat, title: titleOf(message.text), at: Date.now(), rev: 0 }, ...state.chats];
+          state.chats = [{ id: chat, title: "", at: Date.now(), rev: 0 }, ...state.chats];
         }
       } else if (message.from !== "assistant" || !Array.isArray(message.parts)) throw refuse("bad-message", "A message is the person's or the assistant's.");
       // An answer never brings back a conversation that was deleted while it was written.
       there(chat);
-      // The first message again, before anything else was said: it may be worded otherwise by now.
-      const first = message.from === "person" && state.chats.some((c) => c.id === chat && c.rev === 1) && store.ids(chat).has(message.id);
       store.write(chat, message.id, body);
-      return changed(chat, (head) => void (first && (head.title = titleOf(message.text))));
+      return changed(chat, (head) => {
+        // Named by its first message, which may be sent again, worded otherwise, before anything else is said.
+        if (message.from === "person" && store.ids(chat).size === 1) head.title = titleOf(message.text);
+      });
     },
     about(chat: string, made: Made) {
       writer(this);

@@ -20,7 +20,7 @@ import { useCanWrite } from "alto-ui/live";
 import { Fragment, useCallback, useEffect, useLayoutEffect, useRef, useState, type ClipboardEvent, type FormEvent, type KeyboardEvent, type ReactNode } from "react";
 import { createRoot } from "react-dom/client";
 import type { ThreadMessage } from "@assistant-ui/react";
-import { useStatewire } from "statewire";
+import { useStatewire, type StatewireClient } from "statewire";
 import { someIdeas } from "./ideas";
 import { chatModel, CLAUDE_MODELS, DEFAULT_CHAT_MODEL, GPT_MODELS } from "./models";
 import type { Attached, Head, Message, Part, State, Stop } from "../backend/src/chat";
@@ -59,11 +59,11 @@ const NONE: State = { chats: [] };
 
 function Live({ worker }: { worker: LiveWorker }) {
   const [transport] = useState(() => cloudTransport<State, Commands>(worker));
-  const { state, commands, connection } = useStatewire<State | undefined, Commands>({ transport });
+  const { state, commands, connection, outbox } = useStatewire<State | undefined, Commands>({ transport });
   const canEdit = useCanWrite(worker);
   // Until the list comes, the page is there with skeletons for what it doesn't know. It stays where the list can't come:
   // what the person wrote or sent meanwhile is only in it.
-  return <Chats state={state ?? NONE} loading={!state} commands={commands} connection={connection} canEdit={canEdit} worker={worker} />;
+  return <Chats state={state ?? NONE} loading={!state} commands={commands} outbox={outbox} connection={connection} canEdit={canEdit} worker={worker} />;
 }
 
 type Send = { [K in keyof Commands]: (...args: Parameters<Commands[K]>) => Promise<Awaited<ReturnType<Commands[K]>>> };
@@ -74,18 +74,10 @@ interface Held {
   rev: number;
   failed?: string;
 }
-/** A message the account may have, kept by the box it was sent from and is back in: where it went, and what it was. */
-interface Unsure {
-  chat: string;
-  id: string;
-  text: string;
-  files: string[];
-  quoted: string[];
-}
-/** Those of them this page still holds and sends once it is connected again, by their ids. */
-const holds = new Set<string>();
-/** A file as Unsure tells it from another. */
-const fileKey = (f: Attached) => `${f.data.length} ${f.name}`;
+/** A message the account hasn't said it has: the box it was sent from, where it goes, and its words while they aren't back in that box. */
+type Unsent = { id: string; box: string; chat: string; text?: string };
+const unsent = () => kept<Unsent[]>("unsent") ?? [];
+const note = (id: string, now?: Unsent) => keep("unsent", [...unsent().filter((m) => m.id !== id), ...(now ? [now] : [])]);
 /** An answer being written, by this page or another here. */
 interface Run {
   stop(): void;
@@ -110,7 +102,7 @@ async function readAll(worker: LiveWorker, chat: string): Promise<Message[]> {
   return all;
 }
 
-function Chats({ state, loading, commands, connection, canEdit, worker }: { state: State; /** The list isn't here yet, so nothing is known to be missing from it. */ loading: boolean; commands: Send; connection: Parameters<typeof Waiting>[0]["connection"]; canEdit: boolean; worker: LiveWorker }) {
+function Chats({ state, loading, commands, outbox, connection, canEdit, worker }: { state: State; /** The list isn't here yet, so nothing is known to be missing from it. */ loading: boolean; commands: Send; outbox: StatewireClient.Outbox; connection: Parameters<typeof Waiting>[0]["connection"]; canEdit: boolean; worker: LiveWorker }) {
   const [open, setOpen] = useState(() => named() ?? justMade());
   const [held, setHeld] = useState<Record<string, Held>>({});
   const [runs, setRuns] = useState<Record<string, Run>>({});
@@ -138,8 +130,8 @@ function Chats({ state, loading, commands, connection, canEdit, worker }: { stat
   /** The same for what an answer still saves: that its conversation was deleted meanwhile is nothing to say. */
   const unlessDeleted = (e: unknown) => refusedAs(e) !== "gone" && problem(e);
   // As they are now, for what goes on after a render.
-  const now = useRef({ state, runs, held, front });
-  now.current = { state, runs, held, front };
+  const now = useRef({ state, runs, held, front, outbox });
+  now.current = { state, runs, held, front, outbox };
 
   const head = state.chats.find((c) => c.id === open);
   const shown = open ? held[open] : undefined;
@@ -191,7 +183,7 @@ function Chats({ state, loading, commands, connection, canEdit, worker }: { stat
   const put = (chat: string, message: Message) => setHeld((all) => {
     const messages = all[chat]?.messages ?? [];
     const next = messages.some((m) => m.id === message.id) ? messages.map((m) => (m.id === message.id ? message : m)) : [...messages, message];
-    return { ...all, [chat]: { messages: next, rev: all[chat]?.rev ?? 0 } };
+    return { ...all, [chat]: { ...(all[chat] ?? { rev: 0 }), messages: next } };
   });
   const save = async (chat: string, message: Message) => {
     const { rev } = await commands.write(chat, message);
@@ -256,33 +248,19 @@ function Chats({ state, loading, commands, connection, canEdit, worker }: { stat
     setRuns(({ [chat]: _, ...rest }) => rest);
   }
 
-  /** Counts what couldn't be sent and went back to its box, which starts again with it. */
-  const [unsent, setUnsent] = useState(0);
+  /** Counts the times a message went back to its box, or out of it: the box starts again with what is in it. */
+  const [boxes, setBoxes] = useState(0);
   /** Sends a message, with what is `quoted` in it. One that can't be sent is back in its box, but for the quote, and this says false. */
   async function ask(text: string, own: Attached[] = [], quoted: Attached[] = []): Promise<boolean> {
     const files = [...own, ...quoted];
-    const from = fresh ? "new" : open!;
-    const back = () => (putBack(from, text, own), setUnsent((n) => n + 1));
-    // What was said before, as far as this page knows: read again if it couldn't be, or changed since.
-    let before = fresh ? { messages: [], rev: 0 } : held[open!]!;
-    const known = head?.rev ?? 0;
-    try {
-      if (before.failed || before.rev < known) before = await read(open!, known);
-    } catch (e) {
-      setToasts([{ id: Date.now(), text: `Not sent: what was said before can't be read now. ${errorText(e)}`, problem: true, unsent: true }]);
-      back();
-      return false;
-    }
-    // One the account may have already goes to the same place under the same name, so it is there once. One this page still
-    // holds is taken over by whatever is sent from its box next, unless the conversation went on from it.
-    const sent = { text, files: own.map(fileKey), quoted: quoted.map(fileKey) };
-    const unsure = kept<Unsure>(`unsure:${from}`);
-    const same = unsure?.text === text && String([unsure.files, unsure.quoted]) === String([sent.files, sent.quoted]);
-    const last = fresh ? (now.current.state.chats.find((c) => c.id === unsure?.chat)?.rev ?? 1) === 1 : !before.messages.slice(0, -1).some((m) => m.id === unsure?.id);
-    const again = unsure && (same || (last && holds.has(unsure.id))) ? unsure : undefined;
-    const chat = fresh ? (again?.chat ?? newId()) : open!;
-    const message: Message = { id: again?.id ?? newId(), from: "person", text, ...(files.length && { files }) };
-    const was = before.messages.find((m) => m.id === message.id);
+    const box = fresh ? "new" : open!;
+    // Sent before from this box, and the account may have it: whatever is in the box now takes its place, so it is there once.
+    const again = unsent().find((m) => m.box === box && m.text === undefined);
+    const { id, chat } = again ?? { id: newId(), chat: fresh ? newId() : open! };
+    const before: Held = held[chat] ?? { messages: [], rev: 0 };
+    const message: Message = { id, from: "person", text, ...(files.length && { files }) };
+    note(id, { id, box, chat, text });
+    const was = before.messages.find((m) => m.id === id);
     let messages = [...before.messages, message];
     put(chat, message);
     go(chat);
@@ -297,26 +275,28 @@ function Chats({ state, loading, commands, connection, canEdit, worker }: { stat
         putBack("new", kept(`text:${chat}`) ?? "", attached.get(chat) ?? []);
         go(undefined);
       }
-      back();
-      const did = again && !holds.has(again.id) && carriedOut(e) === "no" ? "maybe" : carriedOut(e);
-      if (did === "no") holds.add(message.id);
-      else holds.delete(message.id);
-      if (did) keep(`unsure:${from}`, { chat, id: message.id, ...sent } satisfies Unsure);
-      const why = did === "no" ? "Not sent yet: Chat isn't connected to your account. Your message is back in the box, to send once it is." : did ? "Your account didn't say whether it has this message, so it is back in the box. Send it again as it is: it is kept only once." : errorText(e);
-      setToasts([{ id: Date.now(), text: why, problem: true, unsent: true }]);
+      putBack(box, text, own);
+      setBoxes((n) => n + 1);
+      note(id, { id, box, chat });
+      // Statewire would send one that waits once it is connected again. One on its way can't be taken back.
+      for (const { id: waits, command } of now.current.outbox.entries)
+        try {
+          if ((command.params[1] as Message | undefined)?.id === id) outbox.remove(waits);
+        } catch {}
+      setToasts([{ id: Date.now(), text: carriedOut(e) ? "Your account didn't confirm this message, so it is back in the box. Send it again once Chat is connected: it is kept only once." : errorText(e), problem: true, unsent: true }]);
       return false;
     }
-    keep(`unsure:${from}`, undefined);
+    note(id);
     sentAfterAll();
     // A new conversation beside a draft Chat may change is about that draft.
     const made = fresh && front?.draft ? { id: front.draft, name: front.app.name } : undefined;
     if (made) await commands.about(chat, made).catch(problem);
     // This page may not have heard yet of what another device added: the file's revision tells. Never answered on a part.
-    if (again || rev !== before.rev + 1)
+    if (again || before.failed || rev !== before.rev + 1)
       try {
         ({ messages } = await read(chat, rev));
       } catch (e) {
-        setToasts([{ id: Date.now(), text: `Kept, but not answered yet: what was said on another device can't be read now. ${errorText(e)}`, problem: true }]);
+        setToasts([{ id: Date.now(), text: `Kept, but not answered yet: what was said before can't be read now. ${errorText(e)}`, problem: true }]);
         return true;
       }
     // It was there, and the conversation went on from it.
@@ -432,24 +412,26 @@ function Chats({ state, loading, commands, connection, canEdit, worker }: { stat
     return () => (window.removeEventListener("focus", back), document.removeEventListener("visibilitychange", back));
   }, []);
   useEffect(() => void (open && setReading(undefined)), [open]);
-  // A message the account may have, once it is seen to be there: it leaves the box, and nobody has to look for it.
+  // One of those, once it is seen to be there: it leaves the box, and nobody has to look for it.
   useEffect(() => {
-    if (loading) return;
-    for (const box of ["new", ...(open ? [open] : [])]) {
-      const unsure = kept<Unsure>(`unsure:${box}`);
-      if (!unsure || !(box === "new" ? state.chats.some((c) => c.id === unsure.chat) : shown?.messages.some((m) => m.id === unsure.id))) continue;
-      const holding = holds.has(unsure.id);
-      const out = takeOut(box, unsure, holding);
-      const left = !!kept(`text:${box}`) || !!attached.get(box)?.length;
-      // Written otherwise by now, it is still to be taken over by that.
-      if (!out && holding && left) continue;
-      keep(`unsure:${box}`, undefined);
-      sentAfterAll();
-      if (!out) continue;
-      setUnsent((n) => n + 1);
-      if (box === "new" && fresh && !reading && !left) go(unsure.chat);
+    let current = true;
+    for (const { id, box, chat, text } of unsent()) {
+      if (text !== undefined || !state.chats.some((c) => c.id === chat)) continue;
+      void readAll(worker, chat).then((messages) => {
+        const there = messages.find((m) => m.id === id);
+        if (!current || there?.from !== "person") return;
+        const out = takeOut(box, there);
+        const left = kept(`text:${box}`) || attached.get(box)?.length;
+        // Written otherwise by now, that takes its place, unless the conversation went on from it.
+        if (!out && left && there === messages.at(-1)) return;
+        note(id);
+        sentAfterAll();
+        setBoxes((n) => n + 1);
+        if (!left && box === "new" && fresh && !reading) go(chat);
+      }, () => {});
     }
-  }, [loading, state.chats, shown, open, fresh, reading, unsent, go]);
+    return () => void (current = false);
+  }, [state.chats, fresh, reading, boxes, worker, go]);
   const oldAgain = async (listed: boolean) => {
     const chats = listed ? await listOld() : undefined;
     const here = chats?.map(({ id, at }) => ({ id, at })) ?? (await hereOld());
@@ -594,7 +576,7 @@ function Chats({ state, loading, commands, connection, canEdit, worker }: { stat
             />
           )}
           {cant && <Waiting connection={connection} worker={worker} what="chat" />}
-          {canEdit && !reading && <Composer key={`${unsent} ${fresh ? "to-new" : `to-${open}`}`} chat={fresh ? "new" : open!} empty={fresh} running={running} waiting={!fresh && (!shown || (!head && shown.rev === 0))} model={model} onModel={pick} onSend={ask} onStop={() => running?.stop()} quote={selection !== left ? selection : null} onQuoted={(gone) => setLeft(gone ? selection : null)} about={fresh && front?.draft ? front.app.name : undefined} onProblem={problem} mayRestart={() => !Object.keys(now.current.runs).length} />}
+          {canEdit && !reading && <Composer key={`${boxes} ${fresh ? "to-new" : `to-${open}`}`} chat={fresh ? "new" : open!} empty={fresh} running={running} waiting={!fresh && (!shown || (!head && shown.rev === 0))} model={model} onModel={pick} onSend={ask} onStop={() => running?.stop()} quote={selection !== left ? selection : null} onQuoted={(gone) => setLeft(gone ? selection : null)} about={fresh && front?.draft ? front.app.name : undefined} onProblem={problem} mayRestart={() => !Object.keys(now.current.runs).length} />}
         </section>
       </Panels>
       <Confirm open={!!deleting} onOpenChange={(on) => !on && setDeleting(undefined)} title="Delete this conversation?" action="Delete" onAction={() => remove(deleting!)}>
@@ -1053,17 +1035,21 @@ const attached = new Map<string, Attached[]>();
 /** Puts words and files back in a box, before what is in it by now. The box shows them once it starts again. */
 function putBack(chat: string, text: string, files: Attached[]) {
   keep(`text:${chat}`, [text, kept<string>(`text:${chat}`)].filter(Boolean).join("\n\n") || undefined);
-  attached.set(chat, [...files, ...(attached.get(chat) ?? [])]);
+  if (files.length) attached.set(chat, [...files, ...(attached.get(chat) ?? [])]);
 }
 
-/** Takes a message out of the box it was put back in; false where it isn't there as it was, or, if `alone`, where something was added to it. */
-function takeOut(chat: string, { text, files }: Unsure, alone: boolean): boolean {
-  const now = kept<string>(`text:${chat}`) ?? "";
-  const has = attached.get(chat) ?? [];
-  if (!(text || files.length) || !(now === text || (!alone && now.startsWith(`${text}\n\n`)))) return false;
-  if (!files.every((f) => has.some((h) => fileKey(h) === f)) || (alone && has.length > files.length)) return false;
-  keep(`text:${chat}`, now.slice(text.length).replace(/^\n\n/, "") || undefined);
-  attached.set(chat, has.filter((h) => !files.includes(fileKey(h))));
+// What a page that closed was still sending.
+for (const { text, ...m } of unsent()) if (text !== undefined) (putBack(m.box, text, []), note(m.id, m));
+
+/** Takes a message out of the box it was put back in: false where it was changed there. */
+function takeOut(chat: string, { text, files }: Extract<Message, { from: "person" }>): boolean {
+  // None where the page started again since: it keeps no files.
+  const has = attached.get(chat);
+  const left = has?.filter((h) => !files?.some((f) => f.name === h.name && f.data === h.data));
+  const parts = `\n\n${kept<string>(`text:${chat}`) ?? ""}\n\n`.split(`\n\n${text}\n\n`);
+  if (text ? parts.length < 2 : has && left?.length === has.length) return false;
+  if (text) keep(`text:${chat}`, parts.join("\n\n").trim() || undefined);
+  if (left) attached.set(chat, left);
   return true;
 }
 
@@ -1091,6 +1077,12 @@ function Composer({ chat, empty, running, waiting, model, onModel, onSend, onSto
   // Words not sent yet come back with the conversation, after a restart of the page too.
   const [text, setText] = useState(() => kept<string>(`text:${chat}`) ?? "");
   const type = (next: string) => (setText(next), keep(`text:${chat}`, next || undefined));
+  // The same box in another tab.
+  useEffect(() => {
+    const changed = () => setText(kept<string>(`text:${chat}`) ?? "");
+    addEventListener("storage", changed);
+    return () => removeEventListener("storage", changed);
+  }, [chat]);
   const [files, setFiles] = useState<Attached[]>(() => attached.get(chat) ?? []);
   const change = (next: Attached[]) => (attached.set(chat, next), setFiles(next));
   const [sending, setSending] = useState(false);
