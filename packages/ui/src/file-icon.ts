@@ -65,4 +65,4 @@ const ICONS = new Map<string, IconSvgElement>([
 const PLAIN: Record<Kind, IconSvgElement> = { pdf: Pdf01Icon, video: Video01Icon, audio: MusicNote01Icon, image: Image01Icon, table: TableIcon, text: SourceCodeIcon, other: File01Icon };
 
 /** A file's icon: its kind's, or a plain page for a kind that has none of its own. `name`: the file's, which says what a plain one is (a picture, a PDF). */
-export const fileIcon = (app: { did: string; ext?: string }, name?: string): IconSvgElement => PLAIN[plainKind(app, name)!] ?? ICONS.get(app.ext ?? "") ?? ICONS.get(app.did.split(":").at(-1)!) ?? File01Icon;
+export const fileIcon = (app: { did: string; ext?: string }, name: string | undefined): IconSvgElement => PLAIN[plainKind(app, name)!] ?? ICONS.get(app.ext ?? "") ?? ICONS.get(app.did.split(":").at(-1)!) ?? File01Icon;

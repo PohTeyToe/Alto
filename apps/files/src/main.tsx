@@ -33,6 +33,7 @@ import { ArrowUpDown, Cloud, Ellipsis, FilePlus, Folder, FolderPlus, LayoutGrid,
 import { useSyncExternalStore, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { createRoot } from "react-dom/client";
+import { shownExtension } from "alto-ui/file-kinds";
 import { canMove, daysLeft, dropMoves, fileKind, formatSize, isDraft, ownsFile, pathTo } from "alto-ui/files";
 import { fileMeta, findFiles, hostMeta, hostTiles, itemsIn, moveTargets, where, type SortBy } from "./group";
 import { ago } from "alto-ui/ago";
@@ -651,7 +652,7 @@ function Results({ v, found }: { v: typeof shown; found: Found }) {
       id={f.key}
       optionId={`found-${i}`}
       label={f.title}
-      ext={f.app.ext}
+      ext={shownExtension(f.app, f.title)}
       icon={<AppIcon name={f.app.name} icon={f.app.icon} />}
       meta={place}
       cols={[place, fileKind(f), f.at !== undefined ? ago(f.at) : ""]}
@@ -724,7 +725,7 @@ function Host({ v, view }: { v: typeof shown; view: Extract<View, { level: "host
           key={f.key}
           id={f.key}
           label={f.title}
-          ext={f.app.ext}
+          ext={shownExtension(f.app, f.title)}
           icon={<AppIcon name={f.app.name} icon={f.app.icon} />}
           meta={fileMeta(f)}
           cols={[fileKind(f), f.size !== undefined ? formatSize(f.size) : "", f.at !== undefined ? ago(f.at) : ""]}
