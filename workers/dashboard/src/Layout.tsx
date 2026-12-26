@@ -46,7 +46,7 @@ import { Said } from "./components/Said";
 import { useShortcut } from "./lib/use-shortcut";
 import { HOME_TAB_ID, NEW_TAB_ID, PAGE_TABS, STORE_ID, STORE_PATH, isBuiltinId, isDraftId, isPagePane, pageTabAt } from "./lib/tab-ids";
 import { useBrought } from "./lib/brought";
-import { useStorePlace } from "./lib/store-role";
+import { storeRole } from "./lib/store-role";
 import { AppHost, activeAppId, markOpened } from "./pages/AppView";
 import { PRODUCT_NAME } from "./name";
 import { useGoHome } from "./lib/use-go-home";
@@ -137,10 +137,12 @@ export function Layout() {
   }, []);
   useEffect(() => setMain(location.pathname), [location.pathname]);
   // A page of the shell that opens as a tab (lib/tab-ids.ts PAGE_TABS) has its tab in the strip while the person is on
-  // it, however they came, and the tab remembers where in the page they were. Explore is a page only while no app has
-  // the store's role: that app opens in a tab of its own.
+  // it, however they came, and the tab remembers where in the page they were. Explore is a page only while no app that is
+  // here has the store's role: that app opens in a tab of its own, in this one's place (pages/StoreOpen.tsx). Until it is
+  // known who has it, there is no tab yet.
   const pages = usePages();
-  const storeIsApp = !!useStorePlace().did;
+  const store = storeRole.use();
+  const storeIsApp = store === undefined || !!store?.app;
   const pageTab = pageTabAt(location.pathname);
   const pageName = pages.find((p) => p.href === PAGE_TABS[pageTab ?? ""])?.name;
   const pageAt = location.pathname + location.search;

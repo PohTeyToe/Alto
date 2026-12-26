@@ -10,7 +10,12 @@ import { openApp } from "../lib/files";
 import { openAt } from "../lib/opening";
 import { say } from "../lib/say";
 import { STORE_WAIT_MS, giveUpStore, storeRole } from "../lib/store-role";
+import { getTabs, replaceTab } from "../lib/tabs";
+import { STORE_PATH, pageTabAt } from "../lib/tab-ids";
 import { Explore } from "./Explore";
+
+/** Explore's tab while it is a page. */
+const PAGE = pageTabAt(STORE_PATH)!;
 
 export function StoreOpen() {
   const navigate = useNavigate();
@@ -29,7 +34,11 @@ export function StoreOpen() {
     let gone = false;
     const late = setTimeout(giveUpStore, STORE_WAIT_MS);
     void openApp(appId)
-      .then((id) => !gone && id && openAt({ id, path: "/" }, (to) => navigate(to, { replace: true })))
+      .then((id) => !gone && id && openAt({ id, path: "/" }, (to) => {
+        // The page's tab, from before the app was here.
+        if (getTabs().includes(PAGE)) replaceTab(PAGE, id);
+        navigate(to, { replace: true });
+      }))
       .catch((e: unknown) => {
         if (gone) return;
         say(`${store.name} can't open: ${e instanceof Error ? e.message : String(e)}`, true);
