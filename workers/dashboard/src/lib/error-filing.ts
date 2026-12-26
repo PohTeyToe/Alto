@@ -3,6 +3,7 @@
 // or there is no file; the shell's own go to the cloud as app "alto-shell". Signed out of the cloud, the shell's own
 // go to this site's guest path (GUEST_REPORTS). Nothing goes to a host the shell isn't signed in to; a host without
 // the path (404) or no connection drops the batch.
+import { ENTRY_TRIES } from "../../entry-retry";
 import { accountNow, loadAccount, signedInFetch } from "./cloud";
 import { isDevRun, type InstalledApp } from "./apps";
 import { CLOUD, parseLiveWorkerId } from "./live-workers/model";
@@ -142,6 +143,21 @@ export function fileRemoveFailed(e: unknown, seconds: number): void {
 /** One of the shell's own errors, filed as app "alto-shell" with the shell's route. */
 export function fileShellError(code: ShellCode, message: string): void {
   fileErrorReport({ host: CLOUD, app: SHELL_APP, version: shellBuild().slice(0, 12) }, { code, message, route: location.pathname });
+}
+
+/** Files that this page had to load itself again before it started (entry-retry.ts): the failed tries, and the wait since the first. */
+export function tellEntryTries(): void {
+  try {
+    const { tries, at, since } = JSON.parse(sessionStorage.getItem(ENTRY_TRIES) ?? "{}") as { tries?: number; at: number; since?: number };
+    if (!tries || !since) return;
+    sessionStorage.removeItem(ENTRY_TRIES);
+    // A last try over a minute ago isn't this load's: they gave up then, and came back later.
+    const loaded = Date.now() - at < 60_000;
+    const seconds = Math.round(((loaded ? Date.now() : at) - since) / 1000);
+    fileShellError("entry-retry", `The page ${loaded ? "loaded" : "didn't load"} after ${tries} failed ${tries === 1 ? "try" : "tries"}, ${seconds} s from the first`);
+  } catch {
+    // Storage blocked: nothing counted them.
+  }
 }
 
 /** `n` of something the shell counts (error-reports.ts COUNT_CODES), with no message and no route. */

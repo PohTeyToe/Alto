@@ -7,6 +7,11 @@ declare global {
   }
 }
 
+/**
+ * The tab's tries (sessionStorage): how many, when the last was, and when the first page began. The shell files them once
+ * as it starts, else nobody would hear of the wait: each try is a page of its own (src/lib/error-filing.ts tellEntryTries).
+ */
+export const ENTRY_TRIES = "alto:entry-retry";
 /** The tries' pauses, in ms: 15.5 s in all. */
 const PAUSES = [500, 1000, 2000, 4000, 8000];
 /** How long the page may stay blank before it says so. */
@@ -24,7 +29,7 @@ const SLOW_MS = 8_000;
 // Only what the page's HTML names, until the page has loaded: a lazy chunk is asked for again on its own
 // (src/lib/chunk-retry.ts).
 export const ENTRY_RETRY = `{
-  const KEY = "alto:entry-retry", PAUSES = ${JSON.stringify(PAUSES)};
+  const KEY = "${ENTRY_TRIES}", PAUSES = ${JSON.stringify(PAUSES)};
   const say = (text) => {
     const show = () => {
       const root = document.getElementById("root");
@@ -67,7 +72,7 @@ export const ENTRY_RETRY = `{
       if (window.altoNoStorage) throw 0;
       const last = JSON.parse(sessionStorage.getItem(KEY) || "{}");
       tries = Date.now() - last.at < 60000 ? last.tries : 0;
-      sessionStorage.setItem(KEY, JSON.stringify({ tries: tries + 1, at: Date.now() }));
+      sessionStorage.setItem(KEY, JSON.stringify({ tries: tries + 1, at: Date.now(), since: tries ? last.since : performance.timeOrigin }));
     } catch {}
     if (tries >= PAUSES.length) return say("Alto couldn't load. Reload in a moment.");
     window.altoRetrying = true;

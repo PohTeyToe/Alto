@@ -22,7 +22,7 @@ import { startHomeSync } from "./lib/home-sync";
 import { finishSignOut, loadAccount, onPerson } from "./lib/cloud";
 import { restoreReturnHash, resumeHandoff } from "./lib/sign-in";
 import { syncAi } from "./lib/ai-account";
-import { fileShellError, watchShellErrors } from "./lib/error-filing";
+import { fileShellError, tellEntryTries, watchShellErrors } from "./lib/error-filing";
 import { ensureShellStyles } from "./lib/shell-styles";
 import { ErrorBoundary, errorText } from "./components/ErrorBoundary";
 import { dbcrReturn } from "./lib/dbcr";
@@ -69,6 +69,7 @@ function start() {
   resumeHandoff();
   watchBrought();
   watchShellErrors();
+  tellEntryTries();
   ensureShellStyles(fileShellError);
   pinViewport();
   watchInputMode();
