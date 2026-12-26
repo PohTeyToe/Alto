@@ -106,15 +106,26 @@ export function metadataOf(page: Page): Omit<Page, "blocks" | "order" | "files">
   return { title, icon, cover, coverMotion, pinned, parent, details, tags, skill, created, author };
 }
 
-/** What agents call a skill: its page's title in lowercase letters and digits, with a hyphen between two words. */
+/**
+ * What agents call a skill: its page's title in lowercase letters and digits, with a hyphen between two words. Letters of
+ * every script stay, which Claude Code and Codex take (claude.ai's upload takes a to z alone), or two titles in Japanese
+ * would be one name. "skill" where the title has neither letter nor digit.
+ */
 export const skillName = (title: string): string =>
-  title
-    .normalize("NFKD")
-    .toLowerCase()
-    .replace(/\p{M}/gu, "")
-    .replace(/[^a-z0-9]+/g, "-")
+  [
+    ...title
+      .normalize("NFKD")
+      // What an emoji carries unseen, and a Latin letter's accents.
+      .replace(/[\p{Variation_Selector}\p{Me}]|(?<=\p{Script=Latin})\p{M}+/gu, "")
+      .normalize("NFC")
+      .toLowerCase()
+      .replace(/ß/g, "ss")
+      .replace(/[^\p{L}\p{M}\p{N}]+/gu, "-")
+      .replace(/^-/, ""),
+  ]
     .slice(0, 64)
-    .replace(/^-|-$/g, "") || "skill";
+    .join("")
+    .replace(/-$/, "") || "skill";
 
 export type Edit = {
   title?: string;
