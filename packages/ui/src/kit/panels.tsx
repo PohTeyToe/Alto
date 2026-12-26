@@ -6,7 +6,8 @@ import { Dialog, DialogBackdrop, DialogContent, DialogTitle } from "@ui-sdk/reac
 import { createContext, useContext, useEffect, useRef, useState, type CSSProperties, type PointerEvent, type ReactNode, type RefObject } from "react";
 import { Group, Panel, Separator, usePanelRef, type Layout, type LayoutChangedMeta } from "react-resizable-panels";
 import { keep, kept } from "../kept";
-import { cx, IconButton, MODAL, useBack, useNarrow } from "./index";
+import { cx, IconButton, useBack, useNarrow } from "./index";
+import { usePeek, type Peek } from "./peek";
 
 type Side = "left" | "right" | "bottom";
 type Size = [start: string, min: string, max: string];
@@ -53,68 +54,12 @@ function Header({ title, start, end, border = false, glass }: { title?: ReactNod
   );
 }
 
-/** How long the pointer rests on the left panel's toggle before it floats in, how long after it left both the panel goes, and how long that takes: as Alto's own sidebar. */
-const PEEK_MS = 200;
-const PEEK_OUT_MS = 300;
-const SLIDE = 300;
-type Peek = "in" | "out" | undefined;
-
-/** The closed left panel, floating over the page while the pointer is on its toggle or on it. */
-function usePeek(on: boolean) {
-  const [peek, setPeek] = useState<Peek>();
-  const rest = useRef<ReturnType<typeof setTimeout>>(undefined);
-  const node = useRef<HTMLDivElement>(null);
-  useEffect(() => () => clearTimeout(rest.current), []);
-  if (!on && peek) setPeek(undefined);
-  function onRest(to: boolean) {
-    clearTimeout(rest.current);
-    if (to) rest.current = setTimeout(() => setPeek("in"), PEEK_MS);
-  }
-  useEffect(() => {
-    if (peek === "out") {
-      const gone = setTimeout(() => setPeek(undefined), SLIDE);
-      return () => clearTimeout(gone);
-    }
-    if (!peek) return;
-    let timer: ReturnType<typeof setTimeout> | undefined;
-    // A menu or a dialog opened from it keeps it there.
-    const leave = () => {
-      if (document.querySelector(`[role=menu], ${MODAL}`)) timer = setTimeout(leave, PEEK_OUT_MS);
-      else setPeek("out");
-    };
-    const wait = () => {
-      clearTimeout(timer);
-      timer = setTimeout(leave, PEEK_OUT_MS);
-    };
-    const onOver = (e: Event) => {
-      const to = e.target as Element;
-      if (node.current?.contains(to) || to.closest("[data-peeks], [role=menu]")) clearTimeout(timer);
-      else wait();
-    };
-    // Out of the window.
-    const onOut = (e: globalThis.PointerEvent) => void (e.relatedTarget || wait());
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape" && !e.defaultPrevented && !document.querySelector(`[role=menu], ${MODAL}`)) setPeek("out");
-    };
-    document.addEventListener("pointerover", onOver);
-    document.addEventListener("pointerout", onOut);
-    document.addEventListener("keydown", onKey);
-    return () => {
-      clearTimeout(timer);
-      document.removeEventListener("pointerover", onOver);
-      document.removeEventListener("pointerout", onOut);
-      document.removeEventListener("keydown", onKey);
-    };
-  }, [peek]);
-  return { peek, node, onRest };
-}
-
 /**
  * Closes to nothing rather than going: one that goes hands its room to a neighbour, which can throw the other side out to
  * its largest. Its handle is disabled rather than gone, or the gap could be dragged. Closed, what is in it can still float
  * over the page (`peek`), out of the panel it is in, so it keeps its state.
  */
-function Collapsible({ side, size, open, peek, fill, children }: { side: Side; size: Size; open: boolean; peek?: Peek; fill?: RefObject<HTMLDivElement | null>; children: ReactNode }) {
+function Collapsible({ side, size, open, peek, children }: { side: Side; size: Size; open: boolean; peek?: Peek; children: ReactNode }) {
   const panel = usePanelRef();
   const node = useRef<HTMLDivElement>(null);
   const [start, min, max] = size;
@@ -132,7 +77,7 @@ function Collapsible({ side, size, open, peek, fill, children }: { side: Side; s
   // `defaultSize` and `minSize` are read once, so they go by how it is drawn first.
   const body = (
     <Panel key="panel" id={`panel-${side}`} panelRef={panel} elementRef={node} className="panels-side" style={{ overflow: "hidden" }} collapsible collapsedSize={0} defaultSize={open ? start : 0} minSize={open ? min : 0} maxSize={max} groupResizeBehavior="preserve-pixel-size">
-      <div ref={fill} data-peek={peek} style={side === "bottom" ? { minHeight: min } : ({ minWidth: min, "--panel": start } as CSSProperties)}>{children}</div>
+      <div data-peek={peek} style={side === "bottom" ? { minHeight: min } : ({ minWidth: min, "--panel": start } as CSSProperties)}>{children}</div>
     </Panel>
   );
   return side === "left" ? [body, handle] : [handle, body];
@@ -236,7 +181,7 @@ export function Panels({ left, right, bottom, headers = {}, headerBorder = {}, g
     }, DURATION);
     setOpen((now) => ({ ...now, [side]: !now[side] }));
   }
-  const floating = usePeek(peek && !narrow && !open.left);
+  const floating = usePeek(peek && !narrow && !open.left, "[data-peek], [data-peeks]");
   const control: PanelsControl = { isOpen: (side) => (narrow && side !== "bottom" ? sheet === side : open[side]), toggle, closeSheet: () => setSheet(undefined), onRest: peek && !narrow ? floating.onRest : undefined };
 
   const onKey = useRef<(e: KeyboardEvent) => void>(undefined);
@@ -283,7 +228,7 @@ export function Panels({ left, right, bottom, headers = {}, headerBorder = {}, g
     <Control value={control}>
       <Group className={cx("panels", className)} data-panels data-animating={animating || undefined} {...row} onLayoutChanged={follow(narrow ? [] : ["left", "right"])}>
         {has("left") && (
-          <Collapsible side="left" size={size("left")} open={leftOpen} peek={floating.peek} fill={floating.node}>
+          <Collapsible side="left" size={size("left")} open={leftOpen} peek={floating.peek}>
             <Header title={headers.left} border={headerBorder.left} {...{ [toggleAt.left ?? "end"]: <PanelToggle side="left" /> }} />
             {/* On a narrow page it is in its sheet, and not here too. */}
             <div className="panels-body">{!narrow && left}</div>

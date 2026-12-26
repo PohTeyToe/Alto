@@ -40,6 +40,7 @@
     "./kit/orb": "./src/kit/orb.tsx",
     "./kit/panels": "./src/kit/panels.tsx",
     "./kit/sandbox": "./src/kit/sandbox.tsx",
+    "./kit/peek": "./src/kit/peek.ts",
     "./kit/sidebar": "./src/kit/sidebar.tsx",
     "./kit/sidebar.css": "./src/kit/sidebar.css",
     "./kit/theme": "./src/kit/theme.tsx",

@@ -6,6 +6,7 @@ import { folderPicture } from "alto-ui/folder";
 import { appPin, folderPin, pinnedThings, setPinned, usePinned } from "../lib/pinned";
 import { useLocation, useNavigate } from "react-router";
 import { Sidebar, SidebarAccount, SidebarGroup, SidebarItem, SidebarSection } from "alto-ui/kit/sidebar";
+import { usePeek } from "alto-ui/kit/peek";
 import { useAccounts } from "../lib/accounts";
 import { useAssistant } from "../lib/assistant";
 import { downloadApp, getApp, listApps, onAppsChanged, type AppSummary } from "../lib/apps";
@@ -51,9 +52,6 @@ import { flatBar } from "./looks";
 /** Its width at first, and the least and the most a drag of its edge makes it: Agentbase's, in px, as the shell's rem is 14. */
 const WIDTH = 288;
 const LIMITS = [192, 448] as const;
-/** How long the pointer rests on the toggle before the sidebar floats in, and how long after it left both the sidebar goes, in ms. */
-const PEEK_MS = 200;
-const PEEK_OUT_MS = 300;
 /** The most Recents has: Search has them all. */
 const RECENTS = 20;
 
@@ -71,14 +69,9 @@ export function useNavSidebar(phone: boolean, away = false) {
   const [up, setUp] = useState(false);
   const view = useHomeView();
   useEffect(() => setUp(false), [key, phone, view]);
-  const [peeking, setPeeking] = useState(false);
-  const rest = useRef<ReturnType<typeof setTimeout>>(undefined);
-  const setOpen = (to: boolean) => {
-    clearTimeout(rest.current);
-    setPeeking(false);
-    set(to);
-  };
-  const toggle = () => (away ? undefined : phone ? setUp((was) => !was) : setOpen(!kept));
+  const open = !phone && !away && kept;
+  const { peek, onRest } = usePeek(!phone && !away && !kept, ".nav-panel, .nav-toggle");
+  const toggle = () => (away ? undefined : phone ? setUp((was) => !was) : set(!kept));
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.key?.toLowerCase() !== "b" || !(e.metaKey || e.ctrlKey) || e.altKey || e.shiftKey || e.defaultPrevented) return;
@@ -89,46 +82,7 @@ export function useNavSidebar(phone: boolean, away = false) {
     document.addEventListener("keydown", onKey);
     return () => document.removeEventListener("keydown", onKey);
   });
-  const open = !phone && !away && kept;
-  const peek = peeking && !phone && !away && !kept;
-  /** The pointer came to the toggle, or left it. */
-  const onRest = (on: boolean) => {
-    clearTimeout(rest.current);
-    if (on && !phone && !open) rest.current = setTimeout(() => setPeeking(true), PEEK_MS);
-  };
-  useEffect(() => () => clearTimeout(rest.current), []);
-  useEffect(() => {
-    if (!peek) return;
-    let timer: ReturnType<typeof setTimeout> | undefined;
-    // A menu or a dialog opened from it, or a drag of its edge, keeps it there.
-    const leave = () => {
-      if (document.querySelector("[role=menu], dialog:modal, .nav-panel [data-sizing]")) timer = setTimeout(leave, PEEK_OUT_MS);
-      else setPeeking(false);
-    };
-    const onOver = (e: PointerEvent) => {
-      clearTimeout(timer);
-      if (!(e.target instanceof Element && e.target.closest(".nav-panel, .nav-toggle, [role=menu]"))) timer = setTimeout(leave, PEEK_OUT_MS);
-    };
-    // Out of the window.
-    const onOut = (e: PointerEvent) => {
-      if (e.relatedTarget) return;
-      clearTimeout(timer);
-      timer = setTimeout(leave, PEEK_OUT_MS);
-    };
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape" && !e.defaultPrevented && !document.querySelector("dialog:modal, [role=menu]")) setPeeking(false);
-    };
-    document.addEventListener("pointerover", onOver);
-    document.addEventListener("pointerout", onOut);
-    document.addEventListener("keydown", onKey);
-    return () => {
-      clearTimeout(timer);
-      document.removeEventListener("pointerover", onOver);
-      document.removeEventListener("pointerout", onOut);
-      document.removeEventListener("keydown", onKey);
-    };
-  }, [peek]);
-  return { phone, open, setOpen, peek, onRest, width, setWidth, sheet: phone && up, setSheet: setUp, toggle };
+  return { phone, open, setOpen: set, peek: peek === "in", onRest, width, setWidth, sheet: phone && up, setSheet: setUp, toggle };
 }
 
 /**
