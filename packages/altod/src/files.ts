@@ -6,7 +6,7 @@
 // schedule due (wakes.ts), starts it again on the same folder. A deleted file's row is gone before its instance is
 // evicted and its folders removed (server.ts finishDeletion), so an instance started for it after that creates nothing.
 import { randomBytes } from "node:crypto";
-import { existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
+import { existsSync, lstatSync, mkdirSync, readFileSync, readdirSync, renameSync, statSync, writeFileSync } from "node:fs";
 import { mkdtemp, readFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { basename, join } from "node:path";
@@ -88,6 +88,8 @@ const LOCK_MS = 1_000;
 const SQLITE_BUSY = 5;
 /** The key env.alto.sealKey() answers, beside it: what the app sealed can be read with no other. */
 const SEAL_KEY = "seal-key";
+/** Its 32 bytes in base64url. */
+const SEAL_KEY_BYTES = 43;
 /** Pinboard's wire REFUSAL_HEADER: each 503 Pinboard mints itself names its reason here. */
 export const REFUSAL_HEADER = "pinned-refusal";
 /** Pinboard's reason when every box slot is taken. */
@@ -133,9 +135,28 @@ function commitsOf(path: string): string {
 function dataAt(path: string): string | undefined {
   const s = statSync(path, { throwIfNoEntry: false });
   if (!s?.isFile()) return;
-  // The 32-byte key is 43 bytes in base64url. Each database must hold at least one page.
-  if (basename(path) === SEAL_KEY ? s.size !== 43 : s.size < MIN_PAGE_BYTES) return;
+  // Each database must hold at least one page.
+  if (basename(path) === SEAL_KEY ? s.size !== SEAL_KEY_BYTES : s.size < MIN_PAGE_BYTES) return;
   return `${s.dev}:${s.ino}`;
+}
+
+/**
+ * Makes a file's sealing key before its first start, where it has none, or one an altod from before Dec 26, 2026 was cut
+ * off writing. Only while nothing else was ever kept for the file: whatever else is there may be sealed with the key it
+ * had, which a new one could never read, so checkData refuses it.
+ */
+function makeSealKey(dataDir: string, id: string) {
+  const own = hostDir(dataDir, id);
+  const path = join(own, SEAL_KEY);
+  const tmp = `${path}.tmp`;
+  const inside = (dir: string) => (lstatSync(dir, { throwIfNoEntry: false }) ? readdirSync(dir) : []);
+  const key = lstatSync(path, { throwIfNoEntry: false });
+  if (key && !(key.isFile() && key.size < SEAL_KEY_BYTES)) return;
+  if (inside(boxDir(dataDir, id)).length || inside(own).some((name) => name !== SEAL_KEY && name !== basename(tmp))) return;
+  mkdirSync(own, { recursive: true, mode: 0o700 });
+  // Whole at its name or not there: altod may be killed at any moment.
+  writeFileSync(tmp, randomBytes(32).toString("base64url"), { mode: 0o600, flush: true });
+  renameSync(tmp, path);
 }
 
 /** A file's schedules, by the shared rules, in its host SQLite. */
@@ -306,8 +327,9 @@ interface DatabaseIdentities {
 /**
  * Refuses a file that has run and has lost a piece of its data (a backup without one of its folders, a disk that isn't
  * mounted): opened, it would get a new, empty one in its place, as if nothing were wrong. Every altod has made all
- * three before it recorded `ran`, so neither a crash nor a file from an older one brings this. Refuses one whose
- * databases aren't the ones in `open` (by dataAt) as well: what it has open is no longer the file's.
+ * three before it recorded `ran`, so neither a crash nor a file from an older one brings this. One that hasn't run is
+ * refused for its sealing key alone, where makeSealKey didn't dare make another. Refuses one whose databases aren't the
+ * ones in `open` (by dataAt) as well: what it has open is no longer the file's.
  */
 function checkData(o: FilesOptions, { id, ran }: FileRow, open?: DatabaseIdentities) {
   const own = hostDir(o.dataDir, id);
@@ -392,15 +414,7 @@ function openFile(o: FilesOptions) {
     if (!owner) throw new Error(`altod has no owner in ${o.dataDir}. Run: ${altodCommand("init", o.dataDir)}`);
     const own = hostDir(o.dataDir, id);
     const sealPath = join(own, SEAL_KEY);
-    if (!opened.ran && !existsSync(sealPath)) {
-      mkdirSync(own, { recursive: true, mode: 0o700 });
-      writeFileSync(sealPath, randomBytes(32).toString("base64url"), {
-        mode: 0o600,
-        flag: "wx",
-        flush: true,
-      });
-    }
-    // An interrupted first start can leave a partial key before either database exists.
+    if (!opened.ran) makeSealKey(o.dataDir, id);
     checkData(o, opened);
     const db = openHostDb(join(own, HOST_DATABASE));
     const closeDb = () => {

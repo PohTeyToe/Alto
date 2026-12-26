@@ -247,8 +247,8 @@ regular file. The same goes for a database shorter than SQLite's smallest page (
 isn't exactly 43 bytes long. Calls get `data-missing` (409), schedules wait, and the log names the affected path.
 altod leaves the files in place.
 
-An incomplete `seal-key` left by an interrupted first start also gives `data-missing` (409). If the file has never
-run, you can stop altod, move the incomplete `host/<id>/seal-key` aside and restart altod. The next call retries setup.
+A file that has never run gets its `seal-key` at its first start. If the key is missing or incomplete while anything else
+is already kept for the file, altod refuses it in the same way: what is there may need the key it had.
 
 When opening either database, altod lets SQLite roll an interrupted write back first. It accepts a short last page only
 if the `-wal` beside the database holds what is missing. Otherwise the file stays closed, its schedules wait, and beyond
