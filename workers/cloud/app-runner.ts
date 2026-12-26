@@ -3368,7 +3368,8 @@ export class AppRunner extends DurableObject<Env> {
     const bytes = body?.bytes;
     if (typeof bytes !== "number" || !Number.isSafeInteger(bytes) || bytes < 0) return fail("bad-request", "Send { bytes: <a whole number> }.", 400);
     const blobs = await this.#blobs();
-    if (bytes > blobs.room().bytes && !this.#running()?.storage) return fail("not-declared", "This app's build doesn't declare alto.storage.", 409);
+    const previousBytes = blobs.room().bytes;
+    if (bytes > previousBytes && !this.#running()?.storage) return fail("not-declared", "This app's build doesn't declare alto.storage.", 409);
     let room: BlobRoom;
     try {
       room = blobs.setRoom(bytes);
@@ -3376,6 +3377,7 @@ export class AppRunner extends DurableObject<Env> {
       if (e instanceof BlobError) return json({ error: e.code, message: e.message, most: blobs.room().most }, 409);
       throw e;
     }
+    if (room.bytes > previousBytes) this.#saved("attachment");
     await this.#store(meta.app).setStorage(meta.className, meta.name, room.bytes > BLOB_LIMITS.totalBytes ? room.bytes : null).catch(() => {});
     log("storage", { app: meta.app, class: meta.className, bytes: room.bytes });
     return json({ storage: room });
@@ -3411,6 +3413,7 @@ export class AppRunner extends DurableObject<Env> {
   }
   async platformBlobDelete(key: unknown) {
     const deleted = await this.#blobCall((b) => b.delete(key));
+    if (deleted) this.#saved("attachment");
     void this.#tellStored();
     return deleted;
   }
