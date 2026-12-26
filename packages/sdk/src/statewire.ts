@@ -38,7 +38,7 @@
 // REFUSAL_GRACE_MS of the first in a row, Statewire attaches again and sends the commands it still holds under their
 // own numbers, which the file's host remembers (fileClients), so none is lost and none runs twice. A 410 is the file's
 // host closing for a restart; a 403 is often a token that was being refreshed. Refused past that, the stream stops,
-// and the page reports why to Alto (stream-stopped: the reason and status only).
+// and the page reports why to Alto (stream-stopped: the reason and status only), unless the file was deleted.
 import { credential, serveHost, type StatewireHost } from "statewire/host";
 import type { StatewireMcp } from "statewire/mcp";
 import { DAY_MS, fileClients, withSocket, type Sql } from "./statewire-serve.ts";

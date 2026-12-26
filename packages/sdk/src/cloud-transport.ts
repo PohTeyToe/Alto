@@ -17,6 +17,8 @@ export function cloudTransport<TState = unknown, TCommands extends Commands = Co
   options: Omit<HttpOptions, "url" | "fetch"> = {},
 ) {
   const send = statewireFetch(liveWorker);
+  /** The file's host said that the file was deleted. */
+  let deleted = false;
   return StatewireHttp<TState, TCommands>({
     refusalGraceMs: REFUSAL_GRACE_MS,
     ...options,
@@ -26,12 +28,15 @@ export function cloudTransport<TState = unknown, TCommands extends Commands = Co
       // Statewire passes `${url}/stream` and `${url}/frames`: backend paths under the LiveWorker's. LiveWorker.fetch
       // gives sign-in, update and approval problems the SDK's own sheets, for this LiveWorker.
       if (typeof input !== "string" || !input.startsWith(`${liveWorker.path}/`)) throw new TypeError("cloudTransport sends the LiveWorker's backend paths only.");
-      return send(input.slice(liveWorker.path.length), init);
+      const res = await send(input.slice(liveWorker.path.length), init);
+      if (res.status === 404) deleted = ((await res.clone().json().catch(() => null)) as { error?: unknown } | null)?.error === "no-actor";
+      return res;
     },
     onChange: (connection: Parameters<NonNullable<HttpOptions["onChange"]>>[0]) => {
       options.onChange?.(connection);
-      // Why it stopped, in fixed words only: the reason, and the HTTP status when that is what Statewire says.
-      if (connection.status === "stopped")
+      // Why it stopped, in fixed words only: the reason, and the HTTP status when that is what Statewire says. A file
+      // deleted while its page was open ends so, and is no error.
+      if (connection.status === "stopped" && !(deleted && connection.message === "HTTP 404"))
         alto.reportError("stream-stopped", `${connection.reason}${/^HTTP \d{3}$/.test(connection.message ?? "") ? ` (${connection.message})` : ""}`);
     },
   } as HttpOptions);
