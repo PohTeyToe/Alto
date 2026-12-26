@@ -4,6 +4,7 @@
 // selection and the settings are their own files, and get what they need from here.
 import { Add01Icon, AiSparklesIcon, CanvasIcon, MinusSignIcon, Redo02Icon, Settings01Icon, Share08Icon, Undo02Icon } from "@hugeicons/core-free-icons";
 import { useAppName } from "alto-ui/app-name";
+import { errorText } from "alto-ui/error-text";
 import { commitFirst, composing } from "alto-ui/keys";
 import { Confirm, Dialog, Icon, IconButton, Item as Row, Line, Menu, Notice, NumberPop, Tip, Toasts, useNarrow, type Connection, type Toast } from "alto-ui/kit";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
@@ -47,7 +48,6 @@ const K_MIN = 0.05;
 const K_MAX = 8;
 const R = (n: number) => Math.round(n * 100) / 100;
 const clamp = (n: number, min: number, max: number) => Math.min(max, Math.max(min, n));
-const errorText = (e: unknown) => (e instanceof Error ? e.message : String(e));
 /** A turn kept between -180 and 180. */
 const upright = (deg: number) => R(((((deg + 180) % 360) + 360) % 360) - 180);
 /** Whether the keyboard is somewhere of its own: a field, words being written, a menu, a panel. */

@@ -4,11 +4,12 @@
 // <img src> carries no sign-in.
 import type { LiveWorker } from "@alto-os/sdk";
 import { Button, Input, PANEL, cn } from "alto-ui";
+import { errorText } from "alto-ui/error-text";
 import { AppWindow, Check, ChevronRight, CircleCheck, CircleX, ImageOff, LoaderCircle, X } from "lucide-react";
 import { useEffect, useState } from "react";
 import { STEPS, type Answer, type Card, type Check as Checked, type Progress, type Step } from "../backend/src/craft";
 import type { Run } from "../backend/src/store";
-import { errorText, plural, size } from "./words";
+import { plural, size } from "./words";
 
 const ORDER = Object.keys(STEPS) as Step[];
 

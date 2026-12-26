@@ -3,10 +3,10 @@ import { Dialog, Icon, IconButton, ShimmerText, TabStrip, Tip, useNarrow, type T
 import { commitFirst, composing } from "alto-ui/keys";
 import { Panels, usePanels } from "alto-ui/kit/panels";
 import { alto } from "@alto-os/sdk";
+import { errorText as message } from "alto-ui/error-text";
 import { useEffect, useRef, useState, type DragEvent, type ReactNode } from "react";
 import { same } from "./edit";
 import { Actions, Flow, tooLong, type DragAction, type Typing } from "./flow";
-import { message } from "./library";
 import { MAX_INPUT, MAX_STEPS, type Shortcut, type Step } from "./model";
 import { Result, type Snapshot } from "./result";
 import { run, RunError } from "./run";

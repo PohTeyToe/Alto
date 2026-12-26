@@ -15,6 +15,7 @@ import { Add01Icon, Archive01Icon, ArchiveArrowUpIcon, ArrowUp02Icon, ComputerIc
 import { alto, CloudError, type AgentSession, type LiveWorker } from "@alto-os/sdk";
 import { cloudTransport } from "@alto-os/sdk/statewire";
 import { AppName } from "alto-ui/app-name";
+import { errorText } from "alto-ui/error-text";
 import { commitFirst, composing } from "alto-ui/keys";
 import { Confirm, Icon, IconButton, Item, Line, Menu, Notice, ShimmerText, Sidebar, SidebarGroup, SidebarItem, SidebarSection, Toasts, useNarrow, Waiting, type Toast } from "alto-ui/kit";
 import { Orb } from "alto-ui/kit/orb";
@@ -34,7 +35,6 @@ const endedAlready = (e: unknown) => {
   if (!(e instanceof CloudError && e.code === "no-session")) throw e;
 };
 
-const errorText = (e: unknown) => (e instanceof CloudError || e instanceof Error ? e.message : String(e));
 
 /** The first words of every session a thread starts: who it answers, and where to look. */
 const BRIEF =

@@ -1,11 +1,11 @@
 import { alto, CloudError, type LiveWorker } from "@alto-os/sdk";
+import { errorText as message } from "alto-ui/error-text";
 import { cloudTransport } from "@alto-os/sdk/statewire";
 import { useEffect, useRef, useState } from "react";
 import { useStatewire, type Statewire } from "statewire";
 import { applyEdit, edited, same, type Commands, type Edit } from "./edit";
 import { examples, readShortcuts, type Library } from "./model";
 
-export const message = (e: unknown) => (e instanceof Error ? e.message : String(e));
 const key = (id: string) => "shortcuts:" + id;
 const initial = { shortcuts: examples, rev: 0 };
 

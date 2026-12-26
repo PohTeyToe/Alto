@@ -28,8 +28,8 @@ import { ChoiceField, Confirm, Icon, IconButton, Item, Line, Menu, Notice, Numbe
 import { usePanels } from "alto-ui/kit/panels";
 import { escapes } from "alto-ui/keys";
 import { useRef, useState, type DragEvent } from "react";
-import { message } from "./library";
 import { MAX_INPUT, MAX_STEPS, type Shortcut, type Step } from "./model";
+import { errorText as message } from "alto-ui/error-text";
 
 export const actions = {
   split: { title: "Split text", icon: GitBranchIcon, initial: { kind: "split", by: "commas" }, hint: "Separate a note into items. “1,5” stays one" },

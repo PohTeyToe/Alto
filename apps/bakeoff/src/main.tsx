@@ -26,9 +26,10 @@ import { baseOfQuery, defaultBase, type Base } from "./compare";
 import { CraftPanel } from "./craft";
 import { EMPTY, Files } from "./files";
 import { ago } from "alto-ui/ago";
+import { errorText } from "alto-ui/error-text";
 import { useCanWrite, Waiting } from "alto-ui/live";
 import { keep, kept } from "alto-ui/kept";
-import { baseLink, baseName, baseOfText, baseText, errorText, hostOf, makerOf, plural, size, titleOf, took } from "./words";
+import { baseLink, baseName, baseOfText, baseText, hostOf, makerOf, plural, size, titleOf, took } from "./words";
 
 /** A run's output (the transcript of its trace or log), loaded when a run's output is first shown. */
 const Output = lazy(() => import("./output").then((m) => ({ default: m.Output })));

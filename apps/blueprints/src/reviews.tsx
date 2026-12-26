@@ -8,10 +8,11 @@
 import { Button, cn, ConfirmButton, Input, Select } from "alto-ui";
 import { escapes } from "alto-ui/keys";
 import { LineCounts } from "alto-ui/diff";
+import { errorText } from "alto-ui/error-text";
 import { useEffect, useRef, useState } from "react";
 import type { Answer, Evidence, Hunch, Miss, PrincipleTrust, Review, ReviewSummary, Trust } from "../backend/src/reviews";
 import { inline } from "./markdown";
-import { call, Colophon, errorText, Header, isOwner, Lede, Link, plural, post, Quiet, Row, Screen, Section, Tag, Time } from "./page";
+import { call, Colophon, Header, isOwner, Lede, Link, plural, post, Quiet, Row, Screen, Section, Tag, Time } from "./page";
 
 type Shown = { review: Review; answers: Answer[]; misses: Miss[]; principles: string[] };
 type OpenProposal = { id: number; blueprint: string; reason: string; by: string; status: string; updated: number };

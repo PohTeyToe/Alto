@@ -23,6 +23,7 @@ import { AppName } from "alto-ui/app-name";
 import { Button, confirm, Textarea } from "alto-ui";
 import { History } from "lucide-react";
 import { DiffRows, LineCounts, lineDiff, patchLines, tally, type DiffLine } from "alto-ui/diff";
+import { errorText } from "alto-ui/error-text";
 import { keep, kept } from "alto-ui/kept";
 import { Offline } from "alto-ui/live";
 import { commitFirst, composing, escapes } from "alto-ui/keys";
@@ -32,7 +33,7 @@ import { createRoot } from "react-dom/client";
 import { useStatewire } from "statewire";
 import type { Proposal } from "../backend/src/store";
 import { inline, render } from "./markdown";
-import { call, Colophon, errorText, go, Header, isOwner, keepPlace, Link, liveWorker, onNavigate, Page, plural, post, Quiet, reportSelection, Row, Screen, Section, setMarkSpace, setWorker, Status, Tag, Time } from "./page";
+import { call, Colophon, go, Header, isOwner, keepPlace, Link, liveWorker, onNavigate, Page, plural, post, Quiet, reportSelection, Row, Screen, Section, setMarkSpace, setWorker, Status, Tag, Time } from "./page";
 import { ReviewRow, ReviewScreen, ReviewsScreen } from "./reviews";
 import { blueprintShown, liveRead, load, routeOf, type Asking, type BlueprintShown, type HistoryShown, type Listed, type Shown, type Summary, type View } from "./routes";
 

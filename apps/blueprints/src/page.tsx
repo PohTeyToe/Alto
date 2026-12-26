@@ -1,7 +1,7 @@
 // What every screen of Blueprints' page draws with (main.tsx, reviews.tsx): the file's LiveWorker, links that route
 // inside the page, times, the header, lists of rows, and the foot every screen shares: its review bar and the Board's
 // composer. The look is alto-ui's, as nomOS's and the Board's.
-import { alto, CloudError, type LiveWorker } from "@alto-os/sdk";
+import { alto, type LiveWorker } from "@alto-os/sdk";
 import { Button, cn } from "alto-ui";
 import { ChevronLeft } from "lucide-react";
 import { createContext, use, useEffect, useRef, useState, type ComponentProps, type ReactNode } from "react";
@@ -15,7 +15,6 @@ export const liveWorker = () => worker!;
 export const isOwner = () => worker!.roles.includes("owner");
 
 export const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
-export const errorText = (e: unknown) => (e instanceof CloudError || e instanceof Error ? e.message : String(e));
 
 export async function call<T>(path: string, init: RequestInit = {}): Promise<T> {
   const res = await worker!.fetch(path, init);

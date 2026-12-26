@@ -20,6 +20,7 @@ import type { Commands, State } from "../backend/src/host";
 import type { Session } from "../backend/src/store";
 import { SessionPage } from "./viewer";
 import { ago } from "alto-ui/ago";
+import { errorText } from "alto-ui/error-text";
 import { Waiting } from "alto-ui/live";
 import { agentName, count, projectOf, size, tokens } from "./words";
 
@@ -90,7 +91,6 @@ function MakeRoom({ room, used, onMost, onGrant }: { room: Room; used: number; o
   );
 }
 
-const errorText = (e: unknown) => (e instanceof CloudError || e instanceof Error ? e.message : String(e));
 
 type Place = { machine: string; agent: string; session: string } | undefined;
 const placeOf = (path: string): Place => {

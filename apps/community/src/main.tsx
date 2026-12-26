@@ -12,6 +12,7 @@ import { alto, CloudError, type AgentSession, type LiveWorker } from "@alto-os/s
 import { cloudTransport } from "@alto-os/sdk/statewire";
 import { Avatar, ChoiceField, Confirm, GooeyPlus, IconButton, Item, Line, Menu, Pop, Sidebar, SidebarAccount, SidebarItem, SidebarSection, Sub, Switch, Toasts, useNarrow, Waiting, type Toast } from "alto-ui/kit";
 import { ago } from "alto-ui/ago";
+import { errorText } from "alto-ui/error-text";
 import { Panels, usePanels } from "alto-ui/kit/panels";
 import { useCanWrite } from "alto-ui/live";
 import { useEffect, useLayoutEffect, useRef, useState, type DragEvent } from "react";
@@ -29,7 +30,6 @@ import { EVERYONE } from "../backend/src/mentions";
 import { AgentDialog, AgentFace, hearsWords, useAgents } from "./agents";
 import { draftsOf, dropDrafts, keepDrafts, putBack, StreamView, when, type Pending } from "./stream";
 
-const errorText = (e: unknown) => (e instanceof CloudError || e instanceof Error ? e.message : String(e));
 
 export type Send = { [K in keyof Commands]: (...args: Parameters<Commands[K]>) => Promise<Awaited<ReturnType<Commands[K]>>> };
 type Connection = Parameters<typeof Toasts>[0]["connection"];

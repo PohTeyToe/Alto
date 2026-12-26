@@ -8,8 +8,9 @@
 // importer or the owner can delete it, after a confirm.
 import type { TrajectoryDocument } from "@assistant-ui/trajectory";
 import { TrajectoryTranscript } from "@assistant-ui/trajectory/react";
-import { CloudError, type LiveWorker } from "@alto-os/sdk";
+import { type LiveWorker } from "@alto-os/sdk";
 import { Button, confirm } from "alto-ui";
+import { errorText } from "alto-ui/error-text";
 import { useEffect, useState } from "react";
 import { rawText, sessionFiles } from "../backend/src/read";
 import type { Part, Session } from "../backend/src/store";
@@ -31,7 +32,6 @@ async function raw(worker: LiveWorker, part: Part, signal: AbortSignal): Promise
   return rawText(bytes);
 }
 
-const errorText = (e: unknown) => (e instanceof CloudError || e instanceof Error ? e.message : String(e));
 
 /** The files of a session, eight fetched at a time, into `texts`. */
 async function fetchAll(worker: LiveWorker, parts: Part[], texts: Map<string, string>, signal: AbortSignal) {

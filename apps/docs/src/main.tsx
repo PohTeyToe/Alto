@@ -4,7 +4,8 @@
 // whole list of blocks after every change; the page sends the file what differs (diff), and Statewire lays the edits
 // the file hasn't answered yet over the document it has (optimistic), so typing never waits. Nothing is kept here.
 import "./styles.css";
-import { alto, CloudError, type LiveWorker } from "@alto-os/sdk";
+import { alto, type LiveWorker } from "@alto-os/sdk";
+import { errorText } from "alto-ui/error-text";
 import { cloudTransport } from "@alto-os/sdk/statewire";
 import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
 import { createRoot } from "react-dom/client";
@@ -16,7 +17,6 @@ import { DocOutline, type DocOutlineHeading } from "./base/DocOutline";
 import { DocTopBar } from "./base/DocTopBar";
 import { pasteList } from "./paste-list";
 
-const errorText = (e: unknown) => (e instanceof CloudError || e instanceof Error ? e.message : String(e));
 
 /** This page's edits the file hasn't answered yet, made in the document as the file has it. */
 function optimistic(draft: State, command: Statewire.Command<Commands>) {

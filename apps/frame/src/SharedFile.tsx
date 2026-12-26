@@ -3,6 +3,7 @@
 // its batches go out as `apply` commands, and the shared nodes, with its own unanswered batches on top, come back
 // through editor.receive. Where this person points and what they selected go out as `presence`.
 import { alto, type LiveWorker } from "@alto-os/sdk";
+import { errorText } from "alto-ui/error-text";
 import { cloudTransport } from "@alto-os/sdk/statewire";
 import { Offline, Waiting } from "alto-ui/live";
 import { createContext, useContext, useEffect, useMemo, useRef, useState } from "react";
@@ -150,7 +151,7 @@ export function SharedFile({ worker, viewport, moveIn }: { worker: LiveWorker; v
         .apply([...ops])
         .catch((error: unknown) => {
           console.error("[frame] the file refused a change:", error);
-          made.refused(error instanceof Error ? error.message : String(error));
+          made.refused(errorText(error));
         })
         .finally(() => unsent.current--);
     };

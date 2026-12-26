@@ -5,9 +5,10 @@
 // the controls floating over it.
 import "./styles.css";
 import { ArrowReloadHorizontalIcon, TicTacToeIcon } from "@hugeicons/core-free-icons";
-import { alto, CloudError, type LiveWorker } from "@alto-os/sdk";
+import { alto, type LiveWorker } from "@alto-os/sdk";
 import { cloudTransport } from "@alto-os/sdk/statewire";
 import { AppName } from "alto-ui/app-name";
+import { errorText } from "alto-ui/error-text";
 import { Icon, IconButton, Toasts, Waiting, type Toast } from "alto-ui/kit";
 import { useCanWrite } from "alto-ui/live";
 import { useState } from "react";
@@ -16,7 +17,6 @@ import { useStatewire, type Statewire } from "statewire";
 import { play, type State } from "../backend/src/game";
 import type { Commands } from "../backend/src/host";
 
-const errorText = (e: unknown) => (e instanceof CloudError || e instanceof Error ? e.message : String(e));
 
 /** The person's X shows as it is played; the file answers with the agent's O. */
 function optimistic(draft: State, command: Statewire.Command<Commands>) {

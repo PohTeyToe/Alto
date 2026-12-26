@@ -6,6 +6,7 @@ import { useStatewire } from "statewire";
 import { alto, CloudError, type LiveWorker } from "@alto-os/sdk";
 import { cloudTransport } from "@alto-os/sdk/statewire";
 import { useAppName } from "alto-ui/app-name";
+import { errorText } from "alto-ui/error-text";
 import { Confirm, Icon, IconButton, Pop, Tip, Toasts, Waiting, useNarrow, type Toast } from "alto-ui/kit";
 import { radioKeys } from "alto-ui/keys";
 import { useCanWrite } from "alto-ui/live";
@@ -80,7 +81,7 @@ function useBoard(): Phase {
       if (e instanceof CloudError && e.code === "signed-out") setPhase({ kind: "signed-out" });
       else if (e instanceof CloudError && e.code === "bad-key") {
         setPhase({ kind: "error", message: "This share link no longer works. Ask for a new one." });
-      } else setPhase({ kind: "error", message: e instanceof Error ? e.message : String(e) });
+      } else setPhase({ kind: "error", message: errorText(e) });
     });
     return () => {
       dead = true;
@@ -271,7 +272,7 @@ function Board({ board, kept }: { board: LiveWorker; kept?: Picked["kept"] }) {
     const s = drawing.current;
     if (!s) return;
     drawing.current = null;
-    void commands.commit(s).catch((e: Error) => flash(e.message));
+    void commands.commit(s).catch((e: unknown) => flash(errorText(e)));
     paint();
   };
 
@@ -280,7 +281,7 @@ function Board({ board, kept }: { board: LiveWorker; kept?: Picked["kept"] }) {
     try {
       await alto.share(board.id);
     } catch (e) {
-      flash(e instanceof Error ? e.message : String(e));
+      flash(errorText(e));
     }
   };
 
@@ -307,7 +308,7 @@ function Board({ board, kept }: { board: LiveWorker; kept?: Picked["kept"] }) {
           {writer ? (
             // Only over a board that shows: one still on its way isn't what they'd undo or clear.
             <div className="pill">
-              <IconButton icon={Undo02Icon} label="Undo" disabled={!state} onClick={() => void commands.undo().catch((e: Error) => flash(e.message))} />
+              <IconButton icon={Undo02Icon} label="Undo" disabled={!state} onClick={() => void commands.undo().catch((e: unknown) => flash(errorText(e)))} />
               <IconButton icon={Delete02Icon} label="Clear" disabled={!state} onClick={() => setClearing(true)} />
             </div>
           ) : (
@@ -323,7 +324,7 @@ function Board({ board, kept }: { board: LiveWorker; kept?: Picked["kept"] }) {
           </Tip>
         </div>
       </header>
-      <Confirm open={clearing} onOpenChange={setClearing} title="Clear the board?" action="Clear" onAction={() => void commands.clear().catch((e: Error) => flash(e.message))}>
+      <Confirm open={clearing} onOpenChange={setClearing} title="Clear the board?" action="Clear" onAction={() => void commands.clear().catch((e: unknown) => flash(errorText(e)))}>
         Every stroke is gone for everyone on it, and Undo can't bring them back.
       </Confirm>
       <Toasts connection={connection} canEdit={writer} toasts={toasts} onClose={(id) => setToasts((all) => all.filter((t) => t.id !== id))} />

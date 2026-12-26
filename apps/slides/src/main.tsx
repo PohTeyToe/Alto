@@ -3,10 +3,11 @@
 // the deck (every slide, small), Edit (the Markdown beside the slide the caret is in) and Present (one slide filling
 // the frame). Drawn with alto-ui, as the Baseline is: quiet, no spinners, nothing moves.
 import "./styles.css";
-import { alto, CloudError, type LiveWorker } from "@alto-os/sdk";
+import { alto, type LiveWorker } from "@alto-os/sdk";
 import { cloudTransport } from "@alto-os/sdk/statewire";
 import { AppName } from "alto-ui/app-name";
 import { Button, cn } from "alto-ui";
+import { errorText } from "alto-ui/error-text";
 import { Offline, useCanWrite, Waiting } from "alto-ui/live";
 import { Markdown } from "alto-ui/markdown";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ChangeEvent, type KeyboardEvent, type MouseEvent, type ReactNode } from "react";
@@ -21,7 +22,6 @@ const SAVE_MS = 400;
 /** The deck as the text box has it: a textarea reads every line break as \n, so its offsets count them so. */
 const lf = (text: string) => text.replace(/\r\n?/g, "\n");
 
-const errorText = (e: unknown) => (e instanceof CloudError || e instanceof Error ? e.message : String(e));
 
 /** The LiveWorker refused a save over a revision that isn't the deck's any more (host.ts, `conflict`). */
 const isConflict = (e: unknown) => e instanceof StatewireSendError && "code" in e.failure && e.failure.code === "conflict";

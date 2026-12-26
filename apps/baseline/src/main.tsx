@@ -4,9 +4,10 @@
 // controls floating over them.
 import "./styles.css";
 import { ArrowUp02Icon, Delete02Icon, Note01Icon } from "@hugeicons/core-free-icons";
-import { alto, CloudError, type LiveWorker } from "@alto-os/sdk";
+import { alto, type LiveWorker } from "@alto-os/sdk";
 import { cloudTransport } from "@alto-os/sdk/statewire";
 import { AppName } from "alto-ui/app-name";
+import { errorText } from "alto-ui/error-text";
 import { Confirm, Icon, IconButton, Skeleton, SkeletonReveal, Toasts, Waiting, type Toast } from "alto-ui/kit";
 import { useCanWrite } from "alto-ui/live";
 import { useRef, useState, type FormEvent } from "react";
@@ -14,7 +15,6 @@ import { createRoot } from "react-dom/client";
 import { useStatewire } from "statewire";
 import type { Commands, State } from "../backend/src/host";
 
-const errorText = (e: unknown) => (e instanceof CloudError || e instanceof Error ? e.message : String(e));
 
 type Note = State["notes"][number];
 

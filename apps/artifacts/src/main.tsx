@@ -15,6 +15,7 @@ import { alto, CloudError, type AppFile, type LiveWorker } from "@alto-os/sdk";
 import { cloudTransport } from "@alto-os/sdk/statewire";
 import { ago } from "alto-ui/ago";
 import { AppName } from "alto-ui/app-name";
+import { errorText } from "alto-ui/error-text";
 import { findByName } from "alto-ui/find";
 import { radioKeys } from "alto-ui/keys";
 import { type AnyIcon, Dialog, Icon, IconButton, Item, Line, Menu, Segments, Sidebar, SidebarItem, SidebarSection, Skeleton, SkeletonReveal, Sub, Toasts, Waiting, type Toast } from "alto-ui/kit";
@@ -27,7 +28,6 @@ import { useStatewire } from "statewire";
 import type { Artifact, Commands, Page as Html, State } from "../backend/src/host";
 import { cleanTitle, htmlProblem, KINDS, MAX_CHARS, MAX_TITLE, titleProblem, type Kind } from "../backend/src/kinds";
 
-const errorText = (e: unknown) => (e instanceof CloudError || e instanceof Error ? e.message : String(e));
 
 /** Each kind as a person reads it: one of it, its tab, and its icon. */
 const KIND: Record<Kind, { one: string; many: string; icon: AnyIcon }> = {

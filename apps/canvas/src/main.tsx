@@ -10,6 +10,7 @@ import { CanvasIcon } from "@hugeicons/core-free-icons";
 import { alto, CloudError, type LiveText, type LiveWorker } from "@alto-os/sdk";
 import { cloudTransport } from "@alto-os/sdk/statewire";
 import { useAppName } from "alto-ui/app-name";
+import { errorText } from "alto-ui/error-text";
 import { Icon, Skeleton, SkeletonReveal, Waiting, type Connection } from "alto-ui/kit";
 import { sameItems, useKept } from "alto-ui/shared-kept";
 import { useCanWrite } from "alto-ui/live";
@@ -33,7 +34,6 @@ alto.onSelection(() => {
   document.documentElement.setAttribute("data-shown", "");
 });
 
-const errorText = (e: unknown) => (e instanceof CloudError || e instanceof Error ? e.message : String(e));
 /** A board in this browser has no connection to lose. */
 const HERE: Connection = { reconnect: () => {}, degraded: false };
 

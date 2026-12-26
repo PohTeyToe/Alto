@@ -13,6 +13,7 @@
     "./diff-counts": "./src/diff-counts.ts",
     "./cn": "./src/cn.ts",
     "./dropdown-menu": "./src/dropdown-menu.tsx",
+    "./error-text": "./src/error-text.ts",
     "./files": "./src/files.ts",
     "./folder": "./src/folder.ts",
     "./file-icon": "./src/file-icon.ts",

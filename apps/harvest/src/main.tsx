@@ -10,11 +10,12 @@
 // as the baseline app's page syncs), and the page reads what it shows again; a line under the tabs says when the file
 // can't be reached. Drawn with alto-ui, as nomOS and the Board are: quiet, no spinners, nothing moves.
 import "./styles.css";
-import { alto, CloudError, type LiveWorker } from "@alto-os/sdk";
+import { alto, type LiveWorker } from "@alto-os/sdk";
 import { cloudTransport } from "@alto-os/sdk/statewire";
 import { AppName } from "alto-ui/app-name";
 import { escapes } from "alto-ui/keys";
 import { Button, cn, CommandLine, Input, SEGMENT, SEGMENT_ON, SEGMENTS } from "alto-ui";
+import { errorText } from "alto-ui/error-text";
 import { ChevronDown, ChevronRight } from "lucide-react";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { createRoot } from "react-dom/client";
@@ -67,7 +68,6 @@ const SEVERITY: Record<NonNullable<Facts["severity"]>, string> = {
   low: "bg-foreground/[0.05] text-muted-foreground",
 };
 
-const errorText = (e: unknown) => (e instanceof CloudError || e instanceof Error ? e.message : String(e));
 
 let worker: LiveWorker | undefined;
 async function call<T>(path: string, init: RequestInit = {}): Promise<T> {

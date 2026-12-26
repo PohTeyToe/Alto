@@ -7,6 +7,7 @@ import { alto, CloudError, type LiveWorker } from "@alto-os/sdk";
 import { cloudTransport } from "@alto-os/sdk/statewire";
 import { AppName } from "alto-ui/app-name";
 import { Button, cn, confirm } from "alto-ui";
+import { errorText } from "alto-ui/error-text";
 import { radioKeys } from "alto-ui/keys";
 import { Offline, useCanWrite, Waiting } from "alto-ui/live";
 import { sameItems, useKept } from "alto-ui/shared-kept";
@@ -17,20 +18,6 @@ import { StatewireSendError, useStatewire } from "statewire";
 import type { Commands, Kind, Output, State } from "../backend/src/host";
 import { format } from "./format";
 import { evaluationOf, type NoteType, optionParts, untagged } from "./prompt";
-
-/**
- * A command that failed because the page's stream to the file stopped: statewire held it through a refusal for a
- * moment (cloudTransport's refusalGraceMs), so the file stayed out of reach past that. The next command attaches again.
- */
-const streamGone = (e: unknown) =>
-  e instanceof StatewireSendError && (e.failure.fate === "aborted" || e.failure.fate === "lost") && e.failure.cause === "stream-gone";
-
-const errorText = (e: unknown) =>
-  streamGone(e)
-    ? "Couldn't reach this file, so that wasn't saved. Try again."
-    : e instanceof CloudError || e instanceof Error
-      ? e.message
-      : String(e);
 
 /** How long after the last change the dump is saved. */
 const SAVE_AFTER_MS = 500;

@@ -1,5 +1,6 @@
 import "./styles.css";
 import { alto, type LiveWorker } from "@alto-os/sdk";
+import { errorText as message } from "alto-ui/error-text";
 import {
   Add01Icon,
   CheckListIcon,
@@ -37,7 +38,7 @@ import { useCanWrite } from "alto-ui/live";
 import { useEffect, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { change, edited, type Edit } from "./edit";
-import { download, message, openLibrary, useDevice, useHosted, watchRemoved } from "./library";
+import { download, openLibrary, useDevice, useHosted, watchRemoved } from "./library";
 import { examples, MAX_BYTES, MAX_INPUT, MAX_SHORTCUTS, newShortcut, readShortcuts, type Library, type Shortcut } from "./model";
 import { Studio } from "./studio";
 

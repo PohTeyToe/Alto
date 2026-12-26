@@ -16,9 +16,6 @@ export const hostOf = (address: string) => (URL.canParse(address) ? new URL(addr
 /** What a run is, in a line: its prompt, or for a convert run, what it makes. */
 export const titleOf = (run: Run) => (run.from === undefined ? run.prompt : `Make run ${run.from}'s output an Alto app${run.app ? `: ${run.app.name}` : ""}`);
 
-/** What went wrong, in the words it came with: a CloudError or a command the file refused says its own message. */
-export const errorText = (e: unknown) => (e instanceof Error ? e.message : String(e));
-
 /** A GitHub link to a branch, tag or commit of a repository, or a folder at one: its repository, ref and folder. */
 const GITHUB_TREE = /^https:\/\/github\.com\/([^/]+)\/([^/]+?)(?:\.git)?\/(?:tree|blob)\/([^/]+)(?:\/(.*?))?\/?$/;
 
