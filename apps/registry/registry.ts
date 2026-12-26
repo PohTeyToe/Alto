@@ -188,8 +188,8 @@ async function styles(): Promise<Item> {
   };
 }
 
-/** Every item, and what a piece brings in all: itself, its modules and theirs. */
-export async function registry(): Promise<{ items: Item[]; pictures: Map<string, string>; pieces: { name: string; title: string; description: string; packages: string[]; modules: string[] }[] }> {
+/** Every item, and what a piece brings in all: itself, its modules and theirs. `left`: the pieces no item could be made of, and why. */
+export async function registry(): Promise<{ left: string[]; items: Item[]; pictures: Map<string, string>; pieces: { name: string; title: string; description: string; packages: string[]; modules: string[] }[] }> {
   const modules = new Map<string, ReturnType<typeof moved>>();
   const add = (file: string) => {
     if (modules.has(file)) return;
@@ -197,9 +197,6 @@ export async function registry(): Promise<{ items: Item[]; pictures: Map<string,
     modules.set(file, m);
     m.uses.forEach(add);
   };
-  const list = [...COMPONENTS, ...MOTION, ...DATA].map(([file, title, description]) => ({ file: join(EXAMPLES, `${file}.tsx`), name: file, title, description }));
-  const examples = new Map(list.map((p) => [p.name, moved(p.file, "examples")]));
-  examples.forEach((e) => e.uses.forEach(add));
   /** An example's own files, and what those bring. */
   const withOwn = (e: ReturnType<typeof moved>) => {
     const all = new Set<string>();
@@ -212,6 +209,23 @@ export async function registry(): Promise<{ items: Item[]; pictures: Map<string,
     }
     return [...all].sort();
   };
+  const examples = new Map<string, ReturnType<typeof moved>>();
+  const left: string[] = [];
+  const list = [...COMPONENTS, ...MOTION, ...DATA].map(([name, title, description]) => ({ name, title, description })).filter(({ name }) => {
+    const had = [...modules];
+    try {
+      const e = moved(join(EXAMPLES, `${name}.tsx`), "examples");
+      e.uses.forEach(add);
+      withOwn(e);
+      examples.set(name, e);
+      return true;
+    } catch (e) {
+      modules.clear();
+      for (const [file, m] of had) modules.set(file, m);
+      left.push(`${name}: ${e instanceof Error ? e.message : e}`);
+      return false;
+    }
+  });
 
   const reach = (from: Iterable<string>) => {
     const all = new Set<string>();
@@ -257,6 +271,7 @@ export async function registry(): Promise<{ items: Item[]; pictures: Map<string,
     });
   }
   return {
+    left,
     items,
     pictures: new Map([...examples.values()].flatMap((e) => [...e.pictures].map((f) => [pictureName(f), f] as const))),
     pieces: list.map(({ name, title, description }) => {
