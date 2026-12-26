@@ -1249,7 +1249,7 @@ function Tools({ app }: { app: ListedApp }) {
   );
 }
 
-/** An app's DID, and the document its publisher keeps at it. A plain link: alto.openExternal refuses Alto's own pages, where most of them are. */
+/** An app's DID, and the document its publisher keeps at it. A plain link. */
 function AppId({ did }: { did: string }) {
   const url = didDocument(did);
   return (

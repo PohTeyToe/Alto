@@ -269,8 +269,8 @@ function altoAgent(parent: string | null, cleanPath: typeof appPath, tokenKey: s
   // script's click. A link with a target of its own the browser opens in a tab itself, and so one clicked with ⌘, Ctrl,
   // Shift or the middle button, but in WebKit: it checks those against the shell's page too, and opens nothing.
   // A link to Alto itself, in Alto, goes to the shell whatever its target and however it is clicked: people write them for
-  // each other, and only the shell knows which of its pages a link may open. A form that names Alto goes nowhere else
-  // either. Another site that shows the app keeps its own links as they are.
+  // each other, and only the shell knows which of its pages a link may open. Another site that shows the app keeps
+  // its own links as they are.
   // The app has the last word, as with the keys above: a click it prevents is its own. One it stops on its way up still
   // follows the link, so this listens at each element up from it, last, and acts where the click ends. Three get past it
   // and take the frame there as before: one stopped on its way down, one stopped with stopImmediatePropagation, and one on
@@ -308,17 +308,6 @@ function altoAgent(parent: string | null, cleanPath: typeof appPath, tokenKey: s
     for (const step of path) step.addEventListener(e.type, last, { signal: way.signal });
   };
   for (const type of ["click", "auxclick"] as const) window.addEventListener(type, clicked, true);
-  window.addEventListener(
-    "submit",
-    (e) => {
-      const form = e.target as HTMLFormElement;
-      const url = URL.parse(e.submitter?.getAttribute("formaction") ?? form.getAttribute("action") ?? "", form.baseURI);
-      if (!url || !toAlto(url)) return;
-      e.preventDefault();
-      post({ type: "alto:open-external", id: LINK, url: url.href });
-    },
-    true,
-  );
   // One the shell didn't open says why in the app's log.
   window.addEventListener("message", (e) => {
     if (e.source !== window.parent || e.origin !== target) return;
