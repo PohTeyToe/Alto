@@ -1,89 +1,124 @@
 // Baseline's page: the file's notes, live for everyone on the file. The state and the commands are the file's
 // Statewire host's (backend/src/host.ts), over cloudTransport; an agent's note shows the moment it is added. Nothing
-// is kept here. Drawn with the kit (alto-ui/kit, .claude/skills/alto-app/design.md): the notes on the ground, the
-// controls floating over them.
+// is kept here. Drawn with the kit (alto-ui/kit, .claude/skills/alto-app/design.md): a wall of cards to write in, and
+// one place to add another, floating over them, with Ask Alto (assistant.ts) in the corner.
 import "./styles.css";
-import { ArrowUp02Icon, Delete02Icon, Note01Icon } from "@hugeicons/core-free-icons";
-import { alto, type LiveWorker } from "@alto-os/sdk";
+import { alto, CloudError, type LiveWorker } from "@alto-os/sdk";
 import { cloudTransport } from "@alto-os/sdk/statewire";
-import { AppName } from "alto-ui/app-name";
+import { AskAlto } from "alto-ui/ask-alto";
+import { canDictate, dictate } from "alto-ui/dictate";
 import { errorText } from "alto-ui/error-text";
-import { Confirm, Icon, IconButton, Skeleton, SkeletonReveal, Toasts, Waiting, type Toast } from "alto-ui/kit";
+import { useHere, useProfiles } from "alto-ui/here";
+import { AskBar, Confirm, Skeleton, SkeletonReveal, Toasts, Waiting, type Toast } from "alto-ui/kit";
 import { useCanWrite } from "alto-ui/live";
 import { useOnce } from "alto-ui/once";
-import { useRef, useState, type FormEvent } from "react";
+import { useState } from "react";
 import { createRoot } from "react-dom/client";
-import { useStatewire } from "statewire";
+import { useStatewire, type Statewire } from "statewire";
 import type { Commands, State } from "../backend/src/host";
+import { place } from "../backend/src/order";
+import { NotesAssistant } from "./assistant";
+import { Bar } from "./bar";
+import { useMoves } from "./moves";
+import { filesOf, NoteCard, PictureButton, small, type Note, type Pick } from "./note";
 
+/** What Ask Alto says it is for, over a few things to ask first: for who can write here, and for who only reads. */
+const WRITES = { about: "Ask about your notes, or say what to write.", placeholder: "Ask, or say what to write", starts: ["What should I do first?", "Sum up my notes", "Write a packing list for a weekend"] };
+const READS = { about: "Ask about these notes.", placeholder: "Ask about these notes", starts: ["What should happen first?", "Sum up these notes"] };
 
-type Note = State["notes"][number];
+/** A moved note is where it was let go at once, before the file answers. */
+function optimistic(draft: State, command: Statewire.Command<Commands>) {
+  if (command.method === "move") draft.notes = place(draft.notes, ...command.params);
+}
 
 function Notes({ worker }: { worker: LiveWorker }) {
   const [transport] = useState(() => cloudTransport<State, Commands>(worker));
-  const { state, commands, connection, outbox } = useStatewire<State | undefined, Commands>({ transport });
+  const { state, commands, connection, outbox, setContext } = useStatewire<State | undefined, Commands>({ transport, optimistic });
   const once = useOnce(outbox);
   const canEdit = useCanWrite(worker);
-  const [text, setText] = useState("");
+  const people = useHere(worker, state?.here, setContext);
+  const names = useProfiles(worker, (state?.notes ?? []).flatMap((note) => note.by?.user ?? []));
+  const me = people.find((person) => person.me)?.id;
+  const [assistant] = useState(() => new NotesAssistant(`baseline.chat.${worker.id}`));
+  assistant.desk = { notes: state?.notes ?? [], commands: canEdit ? commands : undefined };
   const [toasts, setToasts] = useState<Toast[]>([]);
   const [removing, setRemoving] = useState<Note>();
 
-  async function run(work: () => Promise<unknown>) {
+  /** Whether it worked. If not, the page says why. */
+  async function run(work: () => Promise<unknown>): Promise<boolean> {
     setToasts([]);
     try {
       await work();
+      return true;
     } catch (e) {
-      setToasts([{ id: Date.now(), text: errorText(e), problem: true }]);
+      // Their no to a question of Alto's is no problem.
+      if (!(e instanceof CloudError && e.code === "cancelled")) setToasts([{ id: Date.now(), text: errorText(e), problem: true }]);
+      return false;
     }
   }
 
-  /** The note on its way: Add waits until it's in, so neither it nor a note typed meanwhile is lost or added twice. */
-  const adding = useRef(false);
-  const [sending, setSending] = useState(false);
+  /** A note that is spoken: its words come into the field, to look at before they are added. */
+  const [hearing, setHearing] = useState<ReturnType<typeof dictate>>();
+  const speak = (into: HTMLTextAreaElement, write: (text: string) => void) => {
+    const ended = (why?: string) => {
+      setHearing(undefined);
+      if (why) setToasts([{ id: Date.now(), text: why, problem: true }]);
+    };
+    setHearing(dictate({ into, write, ended, mayRestart: () => true }));
+  };
 
-  function add(e: FormEvent) {
-    e.preventDefault();
-    const sent = text;
-    if (!sent.trim() || adding.current) return;
-    adding.current = true;
-    setSending(true);
-    // Once added, the box empties, unless something new was typed in it meanwhile.
-    void run(() => once("add", (id) => commands.add(sent, id)).then(() => setText((now) => (now === sent ? "" : now)))).finally(() => {
-      adding.current = false;
-      setSending(false);
+  /** A new note for each picture, with nothing said on it yet: what one alone says is written next. */
+  const addPictures = (picks: Pick[]) =>
+    void run(async () => {
+      let last: { id: number } | undefined;
+      for (const pick of picks) last = await commands.add("", crypto.randomUUID(), await small(pick));
+      if (picks.length === 1) requestAnimationFrame(() => document.querySelector<HTMLElement>(`[data-id="${last!.id}"] > textarea`)?.focus());
     });
-  }
+
+  const moves = useMoves(state?.notes ?? [], (id, under) => void run(() => commands.move(id, under)));
 
   return (
     <>
-      <Bar viewOnly={!!state && !canEdit} />
       {!state && connection.degraded ? (
         <Waiting connection={connection} worker={worker} what="notes" />
       ) : (
-        <main className="page">
-          <SkeletonReveal loading={!state} skeleton={<NotesWait />}>
-            {state && <div className="column">
-              {canEdit && (
-                <form aria-label="Add a note" className="field" onSubmit={add}>
-                  <input aria-label="Note" placeholder={state.notes.length ? "A note" : "No notes yet. Add one"} value={text} onChange={(e) => setText(e.target.value)} />
-                  <IconButton type="submit" icon={ArrowUp02Icon} label="Add" className="send" disabled={!text.trim() || sending} />
-                </form>
-              )}
-              {state.notes.length > 0 && (
-                <ul className="card">
-                  {state.notes.map((note) => (
-                    <li key={note.id} className="note">
-                      <p>{note.text}</p>
-                      {canEdit && <IconButton icon={Delete02Icon} label="Remove" onClick={() => setRemoving(note)} />}
-                    </li>
-                  ))}
-                </ul>
-              )}
-              {!canEdit && !state.notes.length && <p className="quiet">No notes yet.</p>}
-            </div>}
-          </SkeletonReveal>
-        </main>
+        <SkeletonReveal loading={!state} skeleton={<NotesWait />}>
+          {state && (
+            <main className="page" onPaste={(e) => canEdit && addPictures(filesOf(e))} onDragOver={(e) => canEdit && e.dataTransfer.types.includes("Files") && e.preventDefault()} onDrop={(e) => canEdit && addPictures(filesOf(e))}>
+              <ul className="wall" ref={moves.wall}>
+                {[...state.notes].reverse().map((note) => (
+                  <NoteCard
+                    key={note.id}
+                    note={note}
+                    by={note.by && { ...names[note.by.user], agent: note.by.agent, me: note.by.user === me }}
+                    canEdit={canEdit}
+                    onChange={(text, from) => run(() => commands.change(note.id, text, from))}
+                    onPicture={(pick) => void run(async () => commands.picture(note.id, pick && (await small(pick))))}
+                    onLook={async () => (await commands.look(note.id)).data}
+                    onRemove={() => setRemoving(note)}
+                    moves={moves}
+                  />
+                ))}
+              </ul>
+              <div className="add" data-empty={!state.notes.length || undefined}>
+                {!state.notes.length && <h2>{canEdit ? "What's on your mind?" : "No notes yet"}</h2>}
+                {canEdit && (
+                  <AskBar
+                    label="Write a note"
+                    action="Add"
+                    add={<PictureButton label="Add a picture" multiple onPick={addPictures} />}
+                    onSpeak={canDictate ? speak : undefined}
+                    hearing={hearing}
+                    onSend={(text) => run(() => once("add", (id) => commands.add(text, id)))}
+                  />
+                )}
+              </div>
+            </main>
+          )}
+        </SkeletonReveal>
       )}
+      <Bar open={state && { file: worker.id, text: () => [...state.notes].reverse().map((note) => note.text).join("\n\n"), canEdit, people, run, onCopied: () => setToasts([{ id: Date.now(), text: "Copied", good: true }]) }} />
+      {state && <AskAlto assistant={assistant} {...(canEdit ? WRITES : READS)} />}
       <Confirm open={!!removing} onOpenChange={(open) => !open && setRemoving(undefined)} title="Remove this note?" action="Remove" onAction={() => run(() => commands.remove(removing!.id))}>
         It's gone for everyone on the file.
       </Confirm>
@@ -94,37 +129,17 @@ function Notes({ worker }: { worker: LiveWorker }) {
 
 /** The notes' shape while they are on their way. */
 const NotesWait = () => (
-  <div className="column">
-    <Skeleton width="100%" height={32} radius={10} />
-    <div className="card">
+  <div className="page">
+    <ul className="wall">
       {[64, 82, 48].map((width) => (
-        <div key={width} className="note is-waiting">
+        <li key={width} className="note is-waiting">
           <Skeleton width={`${width}%`} />
-        </div>
+          <Skeleton width="36%" />
+        </li>
       ))}
-    </div>
+    </ul>
   </div>
 );
-
-function Bar({ viewOnly }: { viewOnly?: boolean }) {
-  return (
-    <header className="bar">
-      <div className="bar-side">
-        <h1 className="pill is-words">
-          <Icon name={Note01Icon} />
-          <span><AppName /></span>
-        </h1>
-      </div>
-      <div className="bar-side">
-        {viewOnly && (
-          <p className="pill is-words">
-            <span>View only</span>
-          </p>
-        )}
-      </div>
-    </header>
-  );
-}
 
 function Page({ worker, problem }: { worker?: LiveWorker; problem?: string }) {
   if (worker) return <Notes worker={worker} />;

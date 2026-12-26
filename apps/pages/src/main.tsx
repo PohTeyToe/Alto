@@ -76,7 +76,8 @@ import { commitFirst, composing } from "alto-ui/keys";
 import { copyText } from "alto-ui/clipboard";
 import { errorText } from "alto-ui/error-text";
 import { Avatar, ChoiceField, Confirm, Dialog, Fold, Icon, IconButton, Item, keep, keys, LikeButton, Line, Menu, Panel, Pop, SidebarItem, SidebarSection, Skeleton, SkeletonReveal, Sub, Switch, Tip, Toasts, useBack, useNarrow, Waiting, type AnyIcon, type Toast } from "alto-ui/kit";
-import { BACKGROUNDS, Bg } from "alto-ui/kit/bg";
+import { Bg } from "alto-ui/kit/bg";
+import { BgChoice } from "alto-ui/kit/bg-choice";
 import { CalendarPop } from "alto-ui/kit/calendar";
 import { AltoLogo } from "alto-ui/kit/logos";
 import { ScrollFade } from "alto-ui/kit/scroll-fade";
@@ -425,23 +426,15 @@ const coarse = matchMedia("(pointer: coarse)");
 const narrow = matchMedia("(max-width: 720px)");
 const newId = () => `b${Math.random().toString(36).slice(2, 12)}`;
 
-/** The wallpapers to pick a page's cover from, each a small picture of itself, and under them whether the cover flows. */
-function Covers({ value, dark, motion, onPick, onMotion }: { value: string; dark: boolean; motion: boolean; onPick: (cover: string) => void; onMotion: (motion: boolean) => void }) {
+/** What a page's cover is picked from, and under it whether the cover flows. */
+function Covers({ value, motion, onPick, onMotion }: { value: string; motion: boolean; onPick: (cover: string) => void; onMotion: (motion: boolean) => void }) {
   return (
     <>
-    <div className="covers" role="group" aria-label="Covers">
-      {Object.keys(BACKGROUNDS).map((name) => (
-        <Tip key={name} label={name[0]!.toUpperCase() + name.slice(1)}>
-          <button type="button" aria-label={name} aria-pressed={name === value} onClick={() => onPick(name)}>
-            <Bg name={name} dark={dark} swatch />
-          </button>
-        </Tip>
-      ))}
-    </div>
-    <label className="panel-switch covers-motion">
-      Motion
-      <Switch label="Motion" on={motion} onChange={onMotion} />
-    </label>
+      <BgChoice label="Covers" value={value} onPick={onPick} />
+      <label className="panel-switch covers-motion">
+        Motion
+        <Switch label="Motion" on={motion} onChange={onMotion} />
+      </label>
     </>
   );
 }
@@ -1885,7 +1878,7 @@ function Sheet({ file, state, canEdit, people, members, onMembers, cursors, onWh
                   {canEdit && (
                     <div className="pill">
                       <Pop label="Cover" align="end" trigger={<button type="button" className="tb" data-pick="cover">Change cover</button>}>
-                        {(close) => <Covers value={state.cover} dark={dark} motion={state.coverMotion} onPick={(to) => (close(), send({ cover: to }))} onMotion={(coverMotion) => send({ coverMotion })} />}
+                        {(close) => <Covers value={state.cover} motion={state.coverMotion} onPick={(to) => (close(), send({ cover: to }))} onMotion={(coverMotion) => send({ coverMotion })} />}
                       </Pop>
                       <IconButton icon={Delete02Icon} label="Remove cover" className="is-danger" onClick={() => send({ cover: "" })} />
                     </div>
@@ -1945,7 +1938,7 @@ function Sheet({ file, state, canEdit, people, members, onMembers, cursors, onWh
                       </button>
                     }
                   >
-                    {(close) => <Covers value="" dark={dark} motion={state.coverMotion} onPick={(to) => (close(), send({ cover: to }))} onMotion={(coverMotion) => send({ coverMotion })} />}
+                    {(close) => <Covers value="" motion={state.coverMotion} onPick={(to) => (close(), send({ cover: to }))} onMotion={(coverMotion) => send({ coverMotion })} />}
                   </Pop>
                 )}
                 {!state.details && (

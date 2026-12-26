@@ -3,9 +3,11 @@ import { useLayoutEffect, useRef, useState, type FormEvent, type ReactNode } fro
 import { commitFirst, composing } from "../keys";
 import { IconButton } from "./index";
 
-/** Where a person asks an assistant, at the foot of a page. Enter sends, Shift Enter starts a line. `add`: what goes before the words, an `IconButton` or a `Menu` with one. `onSpeak`: a microphone, until there are words to send. `onStop`: there while an answer comes, and stops it. */
-export function AskBar({ label = "Ask anything", add, onSend, onSpeak, onStop }: { label?: string; add?: ReactNode; onSend: (text: string) => void; onSpeak?: () => void; onStop?: () => void }) {
+/** Where a person asks an assistant, or adds what a page is of (its `action` "Add"), at the foot of a page. Enter sends, Shift Enter starts a line. The words stay until an `onSend` that answers a promise says they were taken. `add`: what goes before the words, an `IconButton` or a `Menu` with one. `onSpeak`: a microphone, until there are words to send; it gets the field and what sets its words, for alto-ui/dictate, whose answer is `hearing` for as long as it listens. `onStop`: there while an answer comes, and stops it. */
+export function AskBar({ label = "Ask anything", action = "Send", add, onSend, onSpeak, hearing, onStop }: { label?: string; action?: string; add?: ReactNode; onSend: (text: string) => void | Promise<boolean>; onSpeak?: (field: HTMLTextAreaElement, write: (text: string) => void) => void; hearing?: { stop(): void; drop(): void }; onStop?: () => void }) {
   const [text, setText] = useState("");
+  /** The words on their way, so that they are sent once. */
+  const going = useRef(false);
   const field = useRef<HTMLTextAreaElement>(null);
   useLayoutEffect(() => {
     const el = field.current!;
@@ -14,9 +16,13 @@ export function AskBar({ label = "Ask anything", add, onSend, onSpeak, onStop }:
   }, [text]);
   const send = (e?: FormEvent) => {
     e?.preventDefault();
-    if (!text.trim() || onStop) return;
-    onSend(text.trim());
-    setText("");
+    if (!text.trim() || onStop || going.current) return;
+    hearing?.drop();
+    const taken = onSend(text.trim());
+    if (!taken) return setText("");
+    going.current = true;
+    // What was typed meanwhile stays too.
+    void taken.then((yes) => yes && setText((now) => (now === text ? "" : now))).finally(() => (going.current = false));
   };
   return (
     <form className="ask-bar" onSubmit={send}>
@@ -25,7 +31,7 @@ export function AskBar({ label = "Ask anything", add, onSend, onSpeak, onStop }:
         ref={field}
         rows={1}
         aria-label={label}
-        placeholder={label}
+        placeholder={hearing ? "Listening" : label}
         value={text}
         onChange={(e) => setText(e.target.value)}
         onKeyDown={(e) => {
@@ -35,10 +41,12 @@ export function AskBar({ label = "Ask anything", add, onSend, onSpeak, onStop }:
       />
       {onStop ? (
         <IconButton icon={StopIcon} label="Stop" size={12} className="send is-stop" onClick={onStop} />
+      ) : hearing ? (
+        <IconButton icon={StopIcon} label="Stop dictation" className="is-hearing" onClick={() => hearing.stop()} />
       ) : text.trim() || !onSpeak ? (
-        <IconButton type="submit" icon={ArrowUp02Icon} label="Send" className="send" disabled={!text.trim()} />
+        <IconButton type="submit" icon={ArrowUp02Icon} label={action} className="send" disabled={!text.trim()} />
       ) : (
-        <IconButton icon={Mic01Icon} label="Dictate" size={20} onClick={onSpeak} />
+        <IconButton icon={Mic01Icon} label="Dictate" size={20} onClick={() => onSpeak(field.current!, setText)} />
       )}
     </form>
   );

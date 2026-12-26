@@ -336,6 +336,15 @@ canvas {
   }
 }
 
+/* What deletes or removes is red, and under the pointer or the keyboard its ground is a wash of the lightest
+   red, half of it. */
+:is(.ib, .tb).is-danger {
+  color: var(--danger);
+}
+:is(.ib, .tb).is-danger:is(:hover, :focus-visible) {
+  background: color-mix(in srgb, var(--danger-soft) 50%, transparent);
+}
+
 /* Popups: menus and popovers (a tooltip's are in controls.css). They are drawn in the browser's top layer, where they are written in the page. */
 .menu,
 .pop {
@@ -837,6 +846,62 @@ button.field:is(:hover, :focus-visible, [data-open]) {
 .pill-faces > small {
   margin-inline-start: 5px;
   color: var(--ink-2);
+}
+
+/* Wallpapers to pick from. One has a 1px grey ring, close around it: a light one under the pointer or the keyboard, a
+   darker one on the one that is on. */
+.bg-choice {
+  display: grid;
+  grid-template-columns: repeat(3, 84px);
+  gap: 8px;
+  padding: 10px;
+}
+.bg-choice > button {
+  height: 52px;
+  border-radius: 10px;
+  transition: box-shadow 80ms ease-out;
+}
+.bg-choice > button:is(:hover, :focus-visible) {
+  box-shadow: 0 0 0 1px var(--ink-4);
+}
+.bg-choice > button[aria-pressed="true"] {
+  box-shadow: 0 0 0 1px var(--ink-3);
+}
+
+/* Who is here, under their faces. */
+.here {
+  width: 248px;
+  max-height: min(360px, var(--available-height, 360px));
+  padding: 10px 12px;
+  overflow-y: auto;
+}
+.here-title {
+  margin: 0 0 4px;
+  color: var(--ink-2);
+  font-size: 12px;
+}
+.here > ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.here li {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 40px;
+}
+.here li > span:not(.avatar) {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.here small {
+  flex: none;
+  color: var(--ink-3);
+  font-size: 12px;
 }
 
 /* Things in a list, on the page: 6px in, so a row's corner is its own less that. */

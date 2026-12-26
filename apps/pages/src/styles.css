@@ -40,15 +40,6 @@
   padding: 0 40px;
 }
 
-/* What deletes or removes is red, and under the pointer or the keyboard its ground is a wash of the kit's lightest
-   red, half of it. A menu's row has the kit's own. */
-:is(.ib, .tb).is-danger {
-  color: var(--danger);
-}
-:is(.ib, .tb).is-danger:is(:hover, :focus-visible) {
-  background: color-mix(in srgb, var(--danger-soft) 50%, transparent);
-}
-
 /* The page's own pill: its icon, or the one every page starts with, and its title, cut short when long. */
 .page-name {
   max-width: 280px;
@@ -656,7 +647,7 @@ button.page-icon:is(:hover, :focus-visible, [data-open]) {
   }
 }
 
-/* What an icon or a cover is picked from. */
+/* What an icon is picked from. */
 .icons {
   display: grid;
   grid-template-columns: repeat(8, 32px);
@@ -681,14 +672,6 @@ button.page-icon:is(:hover, :focus-visible, [data-open]) {
   display: flex;
   padding: 0 6px 6px;
 }
-.covers {
-  display: grid;
-  grid-template-columns: repeat(3, 84px);
-  gap: 8px;
-  padding: 10px;
-}
-/* A picture has a 1px grey ring, close around it: a light one under the pointer or the keyboard, a darker one on the
-   one the page has. */
 /* Under the pictures, the cover's one setting, a hairline over it. */
 .covers-motion {
   height: 36px;
@@ -696,22 +679,6 @@ button.page-icon:is(:hover, :focus-visible, [data-open]) {
   border-top: 1px solid var(--line);
   color: var(--ink);
   font-size: 13px;
-}
-.covers > button {
-  height: 52px;
-  overflow: hidden;
-  border-radius: 10px;
-  transition: box-shadow 80ms ease-out;
-}
-.covers > button > div {
-  width: 100%;
-  height: 100%;
-}
-.covers > button:is(:hover, :focus-visible) {
-  box-shadow: 0 0 0 1px var(--ink-4);
-}
-.covers > button[aria-pressed="true"] {
-  box-shadow: 0 0 0 1px var(--ink-3);
 }
 
 /* The headings at the page's right edge, level with its middle: a dash each. With the pointer on them, or the keyboard

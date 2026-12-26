@@ -2791,7 +2791,7 @@ button.voice-orb:is(:hover, :focus-visible) {
   }
 }
 
-/* Where an assistant is asked. Its label is in the middle until somebody writes. */
+/* Where an assistant is asked. Beside what goes before it, its label is in the middle until somebody writes. */
 .ask-bar {
   display: grid;
   grid-template-columns: 36px minmax(0, 1fr) 36px;
@@ -2803,6 +2803,10 @@ button.voice-orb:is(:hover, :focus-visible) {
   border-radius: 24px;
   background: var(--surface);
   box-shadow: var(--shadow-card);
+}
+/* With nothing before the words, they start where the bar does. */
+.ask-bar:has(> span:first-child) {
+  grid-template-columns: 6px minmax(0, 1fr) 36px;
 }
 .ask-bar > :is(.ib, .send) {
   width: 36px;
@@ -2820,7 +2824,7 @@ button.voice-orb:is(:hover, :focus-visible) {
 .ask-bar > textarea::placeholder {
   color: var(--ink-3);
 }
-.ask-bar > textarea:placeholder-shown:not(:focus) {
+.ask-bar > :not(span) + textarea:placeholder-shown:not(:focus) {
   text-align: center;
 }
 @media (pointer: coarse) {
@@ -5314,9 +5318,11 @@ button.agent-dots:is(:hover, :focus-visible) {
   width: 32px;
   height: 32px;
 }
+.ask-bar > .is-hearing,
 .composer-foot > .is-hearing {
   color: var(--danger-ink);
 }
+.ask-bar > .is-hearing path,
 .composer-foot > .is-hearing path {
   fill: currentColor;
 }

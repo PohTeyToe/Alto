@@ -1,7 +1,7 @@
 // Ask Alto, an assistant's chat (assistant.ts), after aiellie.apps' Decks (its chat.tsx): a bubble in the window's lower
 // right corner, and once it is pressed a card there with what was said and a field to write in. What is said is the
 // assistant's, so the card goes on where it was left, and the bubble says when it works or has answered meanwhile. What
-// it is about, what to ask it first and what an "@" offers are the app's (Pages, Registry).
+// it is about, what to ask it first and what an "@" offers are the app's (Pages, Registry, Baseline).
 import { alto } from "@alto-os/sdk";
 import { Add01Icon, ArrowUp02Icon, Image01Icon, Mic01Icon, MinusSignIcon, PencilEdit02Icon, StopIcon, Tick02Icon, Upload01Icon } from "@hugeicons/core-free-icons";
 import { lazy, memo, Suspense, useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
@@ -35,12 +35,15 @@ export type Offers = {
 };
 /**
  * `about`: a line on what it is for, over a few things to ask first (`starts`). `placeholder`: the field's. `useOffers`: a
- * hook, what the "@" menu has for what was `typed` after it (undefined: it is closed), `first` before the rest.
+ * hook, what the "@" menu has for what was `typed` after it (undefined: it is closed), `first` before the rest. Without it an
+ * "@" is only a sign, and the plus picks files.
  */
 type Words = { about: string; starts: string[]; placeholder: string };
 type UseOffers = (typed: string | undefined, first: SignRow[]) => Offers;
+const NOTHING: Offers = { rows: [], tab: "", next: () => {}, any: false, menu: () => null, pick: () => undefined };
+const useNothing: UseOffers = () => NOTHING;
 
-export const AskAlto = memo(function AskAlto({ assistant, about, starts, placeholder, useOffers }: { assistant: Assistant; useOffers: UseOffers } & Words) {
+export const AskAlto = memo(function AskAlto({ assistant, about, starts, placeholder, useOffers = useNothing }: { assistant: Assistant; useOffers?: UseOffers } & Words) {
   const open = useAssistant(assistant, (a) => a.open);
   const said = useAssistant(assistant, (a) => a.turns.length > 0);
   const busy = useAssistant(assistant, (a) => a.turns.some(isBusy));
@@ -337,7 +340,7 @@ function Composer({ assistant, placeholder, useOffers }: { assistant: Assistant;
       )}
       <div className="chat-field">
         <input ref={picker} type="file" hidden multiple accept={ACCEPT} onChange={(e) => (add([...e.target.files!]), (e.target.value = ""))} />
-        <IconButton icon={Add01Icon} label="Attach" side="top" data-plus aria-expanded={query !== undefined} onClick={sign.toggle} />
+        <IconButton icon={Add01Icon} label="Attach" side="top" data-plus aria-expanded={useOffers === useNothing ? undefined : query !== undefined} onClick={useOffers === useNothing ? () => picker.current!.click() : sign.toggle} />
         <textarea
           ref={field}
           rows={1}

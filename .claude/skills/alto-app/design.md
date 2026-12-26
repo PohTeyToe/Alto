@@ -51,6 +51,7 @@ written under it.
 | do something that needs its word | `.tb` in a pill; `button.pill` on its own |
 | do the one main thing in a dialog or an empty page | `.solid-btn`, one at most in sight; beside it `.outline-btn` or `.muted-btn` |
 | delete or remove, in a dialog | `.solid-btn.is-danger`: dark red words on light red |
+| delete or remove, with an icon | `IconButton` with the class `is-danger`: a red icon, on light red under the pointer |
 | delete or remove, in a menu | `Item` with `danger`: red words, on light red under the pointer |
 | send or add what was typed | `.send`, round, at the end of its field |
 | choose from a list, or find the less used things | `Menu` with `Item`, `Sub`, `Line` |
@@ -141,6 +142,7 @@ written under it.
 | show how long each step of a run took | `TraceWaterfall` with a span for each step |
 | say something that stays true, in the page | `Notice`, its `tone` `info`, `good`, `warning` or `problem`. One at a time where you can |
 | give an assistant a face | `Orb` from `alto-ui/kit/orb`, with its name as the `seed` and half its size as the `radius`. One large one to a page |
+| let people pick a wallpaper (a cover, a card's picture) | `BgChoice` from `alto-ui/kit/bg-choice`, in a `Pop`; `bgGradient(bgColors(name, dark))` from `alto-ui/kit/bg-colors` draws the one picked, small |
 | put color behind a page, as a wallpaper | `Bg` from `alto-ui/kit/bg`, with its `name` (one of `BACKGROUNDS`, or any name) and `dark` for its dark look. It fills what it is put in. `motion` off holds it still. One to a page; `swatch` for a small picture of it |
 | scroll a part of the page | `ScrollFade`, which fades an edge while there is more. Anything else that scrolls has the kit's scroll bar by itself: a thin round thumb on no track, there while the pointer is over it. Never set `scrollbar-width: thin` or `scrollbar-color`, which turn it off; `scrollbar-width: none` hides it |
 | let a person choose light or dark | `ThemeToggle` from `alto-ui/kit/theme`. Only where an app needs its own: without it an app follows the system |
