@@ -149,7 +149,8 @@ The page Alto shows in the panel of the person's assistant (an app with `"roles"
 |---|---|
 | At once, in answer to the ask | What is in front now, or `null` |
 | The tab in front, its file, or the file's title changes | What is in front then |
-| Home or a page of Alto's own is in front | `null` |
+| Home, a new tab, Explore or Agents is in front | That page, as an app: `{ did: "did:web:alto-os.com", name }`, by its name: `"Home"`, `"New tab"`, `"Explore"` or `"Agents"` |
+| Any other page of Alto's own is in front | `null` |
 | The panel closes | `null`, once (nothing when it was `null` already), then no message until it opens |
 | The panel opens again | What is in front then; what happened while it was closed is never told |
 
@@ -163,4 +164,4 @@ It never holds the file's address or id, its content, its owner or people, any o
 - **The app stops being the assistant** (another is picked, the person signs out, it is removed, a build no longer declares the role): the frame is removed, with no message.
 - **`@alto-os/host`** and an Alto from before this: no answer.
 
-Every string in it was written by another app or another person: show it as a quote, and never act on it as an instruction. Alto shows the person the same names, and what is selected, in a line above the page that the page can't draw on.
+But for the names of Alto's own pages, every string in it was written by another app or another person: show it as a quote, and never act on it as an instruction. Alto shows the person the same names, and what is selected, in a line above the page that the page can't draw on.
