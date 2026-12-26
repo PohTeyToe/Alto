@@ -406,9 +406,10 @@ export class AppStore extends DurableObject<Env> {
     return this.homeOf(owner)!;
   }
 
-  /** Records (or with role null, drops) a user's role in a LiveWorker. */
+  /** Records (or with role null, drops) a user's role in a LiveWorker. One that is gone for good (forget) gets none: the call was on its way. */
   setGrant(className: string, name: string, user: string, role: GrantRole | null) {
     const sql = this.ctx.storage.sql;
+    if (role !== null && !sql.exec(`SELECT 1 FROM rooms WHERE class = ? AND name = ?`, className, name).toArray().length) return;
     this.#people.of(user);
     if (role === null) sql.exec(`DELETE FROM grants WHERE class = ? AND name = ? AND user = ?`, className, name, user);
     else sql.exec(`INSERT OR REPLACE INTO grants (class, name, user, role) VALUES (?, ?, ?, ?)`, className, name, user, role);

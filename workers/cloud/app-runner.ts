@@ -533,8 +533,12 @@ export class AppRunner extends DurableObject<Env> {
     }));
   }
 
-  get #kv() {
-    return this.ctx.storage.kv;
+  /** The file is deleted for good (#purge). Calls that were under way then go on in this object, which nothing starts again. */
+  #gone = false;
+  /** The supervisor's rows. Once the file is gone nothing more is kept, whatever a call waited for: nobody would find it there again, to forget a person say. */
+  get #kv(): DurableObjectStorage["kv"] {
+    const kv = this.ctx.storage.kv;
+    return this.#gone ? { get: (key) => kv.get(key), list: (options) => kv.list(options), put: () => {}, delete: (key) => kv.delete(key) } : kv;
   }
   #meta() {
     return this.#kv.get<Meta>("meta");
@@ -641,7 +645,7 @@ export class AppRunner extends DurableObject<Env> {
     if (target.call === "_create" && meta && (meta.deleted !== undefined || meta.owner !== user)) return fail("exists", "This live file exists already.", 409);
     if (!meta) {
       // Only alto.liveWorkers.create() makes a LiveWorker; any other path to one that doesn't exist finds nothing.
-      if (target.call !== "_create") return fail("no-actor", "This live file does not exist.", 404);
+      if (target.call !== "_create" || this.#gone) return fail("no-actor", "This live file does not exist.", 404);
       // It starts on the build that made it, as on a personal host, so a CLI that made it can call it at once.
       const store = this.#store(call.app);
       const record: Deployed | null = call.client.hash ? await store.get(call.client.hash) : null;
@@ -1243,7 +1247,11 @@ export class AppRunner extends DurableObject<Env> {
     }
     this.#dropSpool(this.#kv.get<string>("exporting"));
     await this.ctx.storage.deleteAlarm();
-    await this.ctx.storage.deleteAll();
+    this.#gone = true;
+    await this.ctx.storage.deleteAll().catch((e: unknown) => {
+      this.#gone = false;
+      throw e;
+    });
     return { notEnded };
   }
 
@@ -1897,7 +1905,7 @@ export class AppRunner extends DurableObject<Env> {
 
   /** A fork's first step, on the new file's runner: it is `to`, `owner`'s, on the build `record`, with the room and the "ran" build of the file it is copied from. False if a file is here already. */
   async platformForkBegin(to: FileName, owner: string, record: Deployed, from: FileName, ran: Ran | null, room: number, ids: Record<string, string> = {}, size?: number): Promise<boolean> {
-    if (this.#meta()) return false;
+    if (this.#meta() || this.#gone) return false;
     // For its owner's storage, until it is measured itself (#updateUnmeasured wants that done, so not "size").
     if (size !== undefined) this.#kv.put("copied-size", size);
     // The copied data names people as the app it comes from does: in a duplicate they all keep those ids, in a fork of the
@@ -2869,20 +2877,18 @@ export class AppRunner extends DurableObject<Env> {
    * Every change of what the app's index holds of this file goes there through here. When the index can't be told, or a
    * restart comes first, the file sends it again by itself (alarm, constructor): nobody has to make the change again.
    * Called with nothing awaited since the change, so both are one write; a caller that has to wait calls #unindexed first.
+   * Deleted for good meanwhile, there is no change to tell of (#kv kept none), and the caller hears so.
    */
   async #index(meta: Meta, what: Entry): Promise<void> {
+    if (!this.#meta()) throw new FileGone();
     this.#unindexed(what);
     if (await within(INDEX_SEND_MS, this.#indexed(meta, what)).catch(() => false)) return;
     this.#unindexed(what);
     await this.#wakeForIndex();
   }
 
-  /**
-   * Keeps that `what` is still to be sent (#index), INDEX_WAIT_MS from now at the latest. `title`: of a file going to
-   * Trash. A file deleted for good while its caller waited keeps nothing.
-   */
+  /** Keeps that `what` is still to be sent (#index), INDEX_WAIT_MS from now at the latest. `title`: of a file going to Trash. */
   #unindexed(what: Entry, title?: string | null) {
-    if (!this.#meta()) return;
     const was = this.#kv.get<Unindexed>("unindexed");
     this.#kv.put("unindexed", {
       users: [...new Set([...(was?.users ?? []), ...(typeof what === "string" ? [] : [what.user])])],
@@ -3016,6 +3022,11 @@ export class AppRunner extends DurableObject<Env> {
       if (stale.length) put = await inbox.addInvite(invite);
     }
     if (!put) return fail("too-many-invites", `They have ${LIMITS.invitesPendingFromOne} of your invites waiting already: wait for their answer.`, 409);
+    if (!this.#meta()) {
+      // Deleted for good meanwhile, which ended the invites it knew.
+      await inbox.removeInvite(meta.app, id);
+      throw new FileGone();
+    }
     this.#kv.put("invites", { ...this.#invites(), [who]: { role, at, expiresAt, ...(handle ? { handle } : {}), ...(profile?.name ? { name: profile.name } : {}) } });
     if (!had) await inbox.add({ app: meta.app, key: inviteNoticeKey(meta.app, id), title: `${ownerHandle ? `@${ownerHandle}` : "Someone"} invited you to ${fileName(title) ? `“${fileName(title)}”` : "a file"}`, body: "Accept or decline it in Alto Home.", path: "/", at: now } satisfies Notice);
     return undefined;
