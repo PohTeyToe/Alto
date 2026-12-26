@@ -290,9 +290,14 @@ function altoAgent(parent: string | null, cleanPath: typeof appPath, tokenKey: s
       // _top and _parent do nothing in this frame.
       const name = link.getAttribute("target") ?? document.querySelector("base[target]")?.getAttribute("target") ?? "";
       const url = URL.parse(hrefOf(link) ?? "", link.baseURI);
-      if (!/^(_self|_top|_parent)?$/i.test(name) || !url || !/^https?:$/.test(url.protocol) || url.origin === location.origin) return;
+      if (!/^(_self|_top|_parent)?$/i.test(name) || !url) return;
+      // Mail and calls: Chromium refuses this frame them as it does another site. In a new tab the browser hands them to
+      // the person's own program, by its own rules. Chrome leaves no empty tab behind; whether Safari does isn't known.
+      const program = /^(mailto|tel):$/.test(url.protocol);
+      if (!program && (!/^https?:$/.test(url.protocol) || url.origin === location.origin)) return;
       e.preventDefault();
-      post({ type: "alto:open-external", id: LINK, url: url.href });
+      if (program) window.open(url.href, "_blank", "noopener,noreferrer");
+      else post({ type: "alto:open-external", id: LINK, url: url.href });
     };
     for (const step of path) step.addEventListener(e.type, last, { signal: way.signal });
   };

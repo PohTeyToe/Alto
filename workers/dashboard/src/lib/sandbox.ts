@@ -2214,9 +2214,11 @@ export function launch(
     },
     // At once from a press that is surely here, as the browser opens a page only then. Else Alto asks, and its Open is the press.
     openExternal: (value) => {
-      if (presses.here()) return openExternal(value);
       const url = externalUrl(value);
-      if (url) {
+      // The person pressed, and nothing would show for it.
+      if (!url) say("Alto can't open this link", true);
+      else if (presses.here()) return openExternal(url);
+      else {
         linksQuiet = Infinity;
         void seen
           .then(() => !disposed && askLink(app, url, () => openExternal(url)))
