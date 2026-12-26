@@ -1,0 +1,53 @@
+// What a sandbox's React files run on (src/react.ts), as two files of the app's own that load when one first runs:
+//
+//   /sandbox-packages.js  src/react-frame.ts with React, UI SDK and @hugeicons/react inside, one classic script: the
+//                         frame it is written into has an origin of its own, and can load nothing from this one.
+//   /sandbox-icons.json   every icon of @hugeicons/core-free-icons, { icons, names }: `names` says which of `icons`
+//                         a name is, as many are two names of one. The page picks out the ones the files name.
+import { readFileSync } from "node:fs";
+import { createRequire } from "node:module";
+import { resolve } from "node:path";
+import { build } from "esbuild-wasm";
+import type { Plugin } from "vite";
+
+const require = createRequire(import.meta.url);
+
+/** Every module of UI SDK's a file can import: its package's exports. */
+const uiSdk = () =>
+  Object.keys(JSON.parse(readFileSync(require.resolve("@ui-sdk/react/package.json"), "utf8")).exports as object)
+    .filter((path) => path !== "." && !path.endsWith(".json"))
+    .map((path) => `@ui-sdk/react${path.slice(1)}`);
+
+async function packages(): Promise<string> {
+  const ids = ["react", "react-dom", "react-dom/client", "react/jsx-runtime", "@hugeicons/react", ...uiSdk()];
+  const contents = `import { start } from "./src/react-frame";\n${ids.map((id, i) => `import * as m${i} from "${id}";`).join("\n")}\nstart({ ${ids.map((id, i) => `"${id}": m${i}`).join(", ")} });`;
+  const made = await build({ stdin: { contents, resolveDir: import.meta.dirname, loader: "ts" }, bundle: true, write: false, format: "iife", target: "es2022", minify: true, legalComments: "none", define: { "process.env.NODE_ENV": '"production"' } });
+  return made.outputFiles[0]!.text;
+}
+
+async function icons(): Promise<string> {
+  const all = Object.entries(await import("@hugeicons/core-free-icons")).filter(([, icon]) => Array.isArray(icon));
+  const unique = [...new Set(all.map(([, icon]) => icon))];
+  const at = new Map(unique.map((icon, i) => [icon, i]));
+  return JSON.stringify({ icons: unique, names: Object.fromEntries(all.map(([name, icon]) => [name, at.get(icon)])) });
+}
+
+const FILES = { "sandbox-packages.js": { type: "text/javascript", make: packages }, "sandbox-icons.json": { type: "application/json", make: icons } };
+
+export function sandboxPackages(): Plugin {
+  return {
+    name: "pages-sandbox-packages",
+    configureServer(server) {
+      for (const [name, { type, make }] of Object.entries(FILES)) {
+        let made: Promise<string> | undefined;
+        if (name.endsWith(".js")) server.watcher.on("change", (path) => path === resolve(import.meta.dirname, "src/react-frame.ts") && (made = undefined));
+        server.middlewares.use(`/${name}`, (_req, res, next) => {
+          (made ??= make()).then((text) => (res.setHeader("content-type", type), res.end(text)), next);
+        });
+      }
+    },
+    async generateBundle() {
+      await Promise.all(Object.entries(FILES).map(async ([fileName, { make }]) => this.emitFile({ type: "asset", fileName, source: await make() })));
+    },
+  };
+}

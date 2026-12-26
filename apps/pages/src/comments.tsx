@@ -14,7 +14,7 @@ import "./comments.css";
 /** Who wrote a comment, as the page knows them: their id, their name and picture where Alto gives them, and whether they are this page's own person. */
 export type Writer = { id: string; name?: string; image?: string; me: boolean };
 /** The words a new thread is about: some of a block's, which the person selected, and how far into the block they begin. */
-export type About = { block: string; quote: string; from?: number };
+export type About = { block: string; quote?: string; from?: number };
 
 /** Who a comment is by, as it is said: an agent's is its person's assistant. */
 const nameOf = (c: Comment, by: Writer) => (c.agent ? (by.me ? "Your assistant" : by.name ? `${by.name}'s assistant` : "Assistant") : by.me ? "You" : (by.name ?? "Someone"));

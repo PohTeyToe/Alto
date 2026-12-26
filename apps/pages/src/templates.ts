@@ -3,6 +3,7 @@
 // empty row of that list, and an empty line an empty line of text to write on. The first is the guide to the app itself. Picking one fills an empty page, or
 // starts a new page when this one has writing on it (main.tsx).
 import { fenceAt, fromText, type Loose } from "./clip";
+import { PIECES } from "./pieces";
 
 export interface Template {
   name: string;
@@ -10,7 +11,95 @@ export interface Template {
   icon: string;
   about: string;
   text: string;
+  /** The files of a sandbox page, which its examples draw from. */
+  files?: Record<string, string>;
 }
+
+/** A sandbox page to start from: two components and their styles, written about with each of them live. */
+export const PROJECT: Template = {
+  name: "Design system",
+  icon: "🎨",
+  about: "Your components live in a document, all from one set of files.",
+  text: `Write about your components here, with each one live beside the words. **Run** at the top starts them all.
+> [!TIP] The page's **Code** tab has the files every example uses: change one there and it changes everywhere. Type \`/\` and a component's name to add an example of it.
+## Button
+For the one thing to do next. Use \`quiet\` for everything beside it.
+\`\`\`tsx example
+<Button>Save</Button>
+<Button tone="quiet">Cancel</Button>
+<Button disabled>Saved</Button>
+\`\`\`
+## Card
+A few things that belong together.
+\`\`\`tsx example
+<Card title="Lisbon" about="Four nights in May">
+  <Button>Book</Button>
+</Card>
+\`\`\`
+`,
+  files: {
+    "button.tsx": `import type { ComponentProps } from "react";
+
+export function Button({ tone = "solid", ...props }: ComponentProps<"button"> & { tone?: "solid" | "quiet" }) {
+  return <button type="button" className={\`button is-\${tone}\`} {...props} />;
+}
+`,
+    "card.tsx": `import type { ReactNode } from "react";
+
+export function Card({ title, about, children }: { title: string; about?: string; children?: ReactNode }) {
+  return (
+    <section className="card">
+      <h3>{title}</h3>
+      {about && <p>{about}</p>}
+      {children}
+    </section>
+  );
+}
+`,
+    "styles.css": `:root {
+  --ink: light-dark(#171717, #f5f5f5);
+  --quiet: light-dark(#f0f0f0, #333333);
+  --ground: light-dark(#ffffff, #262626);
+  --line: light-dark(#e5e5e5, #404040);
+  --round: 10px;
+}
+
+.button {
+  height: 36px;
+  padding: 0 14px;
+  border: 0;
+  border-radius: var(--round);
+  background: var(--quiet);
+  color: var(--ink);
+  font: inherit;
+  cursor: pointer;
+}
+.button.is-solid {
+  background: var(--ink);
+  color: var(--ground);
+}
+.button:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+.card {
+  width: 260px;
+  padding: 16px;
+  border: 1px solid var(--line);
+  border-radius: calc(var(--round) + 6px);
+}
+.card h3,
+.card p {
+  margin: 0 0 4px;
+}
+.card p {
+  margin-bottom: 16px;
+  opacity: 0.6;
+}
+`,
+  },
+};
 
 export const TEMPLATES: Template[] = [
   {
@@ -222,6 +311,14 @@ The round button at the bottom right opens the assistant. Ask it about the page,
 A page is live for everyone on it: what others write appears as they type. Agents can read and edit it too, by the same rules as people. Changes to different blocks all stay; when two people change the same block, the later one wins.
 ## Every command
 Press **⌘ /** (Ctrl / on Windows) for the full list of commands and keyboard shortcuts.`,
+  },
+  PROJECT,
+  {
+    name: "Components",
+    icon: "🧩",
+    about: "A grid of components, each with its look and its code to change.",
+    text: `The pieces our apps are made of. Press Code on any of them to change it, or add your own beside it from its menu.
+${PIECES.map((p, i) => `\`\`\`html grid ${p.name}\n${p.html}\n\`\`\`\n${i % 2 ? "\n" : ""}`).join("")}`,
   },
   {
     name: "Meeting notes",

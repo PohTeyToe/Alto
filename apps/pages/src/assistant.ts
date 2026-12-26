@@ -272,9 +272,11 @@ function inputOf(desk: Desk, words: string): string {
   const shown = long ? blocks.map((b) => JSON.stringify(b.text.length > SHORT ? { ...b, text: `${b.text.slice(0, SHORT)}…` } : b)) : lines;
   const head = JSON.stringify(metadataOf(page));
   const here = desk.at.filter((id) => page.blocks[id]);
+  const files = Object.keys(page.files);
   return [
     tagged("page", [head, ...shown].join("\n")),
     !blocks.length && "The page has no blocks yet.",
+    files.length > 0 && `It is a sandbox page. Its files, which read gives whole: ${files.join(", ")}.`,
     long && "The page is long, so each block's text is cut short here, with … at its end. read gives the blocks you name whole.",
     here.length > 0 && (desk.caret ? `Their caret is in block ${here[0]}.` : `They have selected ${here.length === 1 ? `block ${here[0]}, or a part of it` : `the blocks ${here.join(", ")}, or parts of them`}.`),
     `What the person says:\n${words}`,
@@ -295,6 +297,7 @@ function didOf(edit: Edit, before: Page): string {
     put.length > added && `changed ${count(put.length - added, "block")}`,
     removed > 0 && `removed ${count(removed, "block")}`,
     moved > 0 && `moved ${count(moved, "block")}`,
+    edit.files !== undefined && `changed ${count(Object.keys(edit.files).length, "file")}`,
     edit.title !== undefined && "renamed the page",
     edit.icon !== undefined && (edit.icon ? "set its icon" : "took its icon away"),
     edit.cover !== undefined && (edit.cover ? "set its cover" : "took its cover away"),
@@ -316,7 +319,7 @@ function toolsOf(desk: () => Desk, did: (part: Part) => void): LanguageModelTool
       const page = pageOf(desk());
       const only = Array.isArray(ids) ? new Set(ids) : undefined;
       did({ did: "Read the page" });
-      return { ...metadataOf(page), blocks: blocksOf(page).filter((b) => !only || only.has(b.id)), comments: desk().page.comments };
+      return { ...metadataOf(page), blocks: blocksOf(page).filter((b) => !only || only.has(b.id)), files: page.files, comments: desk().page.comments };
     },
   };
   const edit: LanguageModelTool = {

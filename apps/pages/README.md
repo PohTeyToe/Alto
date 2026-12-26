@@ -3,8 +3,8 @@
 `apps/pages` (did:web:alto-os.com:apps:pages, DID document
 `workers/dashboard/public/apps/pages/did.json`) is a page of writing per file: a
 title, an icon and a cover if it has them, and blocks in an order (paragraphs,
-headings, lists, to-dos, quotes, callouts, code, math, tables, sandboxes and
-dividers). The page lives in the file's LiveWorker (`backend/src`,
+headings, lists, to-dos, quotes, callouts, code, math, tables, sandboxes,
+boxes of HTML and dividers). The page lives in the file's LiveWorker (`backend/src`,
 alto.actors.Pages), a row per block in its SQLite, and is live for everyone on
 it through Statewire: two people's edits to different blocks both stay, and on
 one block the later one wins. The editor is Lexical (`src/editor.ts`); a
@@ -13,10 +13,16 @@ block's words are inline Markdown (`backend/src/doc.ts` says how).
 - **Subpages and links.** A page can be inside another (its `parent`), and a
   link can go to another of the person's pages (`page:<file id>`).
 - **Comments** are beside the page, not in it (`src/comments.tsx`): about some
-  words, which stay marked, in threads with replies and reactions.
+  words, which stay marked, or a whole block, in threads with replies and
+  reactions.
 - **Sandbox.** A sandbox block is a small web app in files. It is code the app
   doesn't trust, so it is drawn in a sandboxed frame inside `public/frame.html`
   (which says why there are two), with no script until the person presses Run.
+  With an `App.tsx` it is a React app: `src/react.ts` compiles its files in the
+  page, and `sandbox-packages.ts` builds the packages they may import.
+- **Sandbox pages.** A page with files of its own (`Page.files`) is a sandbox
+  page: its Code tab shows them, and each example block (`src/example.tsx`) is
+  one of their components, live. A design system written as a document.
 - **The assistant** in the corner answers, writes and edits through
   `alto.LanguageModel` (`src/assistant.ts`), with the page's own read and edit
   tools.

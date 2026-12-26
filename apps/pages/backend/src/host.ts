@@ -3,9 +3,9 @@
 // row per block; the state is what the browser shows, read from there when the host is built and kept in step by each
 // edit.
 //
-//   State   { title, icon, cover, coverMotion, pinned, parent, blocks: { [id]: block }, order: [id], comments: [comment], peers: [who has it open] }
+//   State   { title, icon, cover, coverMotion, pinned, parent, blocks: { [id]: block }, order: [id], files: { [path]: text }, comments: [comment], peers: [who has it open] }
 //   Tools   read {}                              anyone on the file: the title, icon, cover and pin, the blocks in order, and the comments
-//           edit { title?, icon?, cover?, coverMotion?, pinned?, parent?, put?, place?, remove? }   owner, editor: an Edit (doc.ts)
+//           edit { title?, icon?, cover?, coverMotion?, pinned?, parent?, put?, place?, remove?, files? }   owner, editor: an Edit (doc.ts)
 //           comment { id, text, parent?, block?, quote? }   owner, editor: a comment beside the page, or an answer to one
 //           resolve_comment { id, resolved }     owner, editor: settles a thread, or opens it again
 //           wait_for_events { names?, cursor? }  statewire's: waits for `changed`
@@ -48,7 +48,7 @@ export type Commands = {
 
 type Sql = (query: string, ...bindings: unknown[]) => Record<string, unknown>[];
 
-/** The file's page, in its SQLite: a row per block, and one row for the title, the icon, the cover, the pin and the blocks' order. */
+/** The file's page, in its SQLite: a row per block, a row per file of its code, and one row for the title, the icon, the cover, the pin and the blocks' order. */
 export class Store {
   readonly #sql: Sql;
   /** That one row as last kept, so typing in a block writes that block alone. */
@@ -58,6 +58,7 @@ export class Store {
     this.#sql = sql;
     sql(`CREATE TABLE IF NOT EXISTS page (id INTEGER PRIMARY KEY CHECK (id = 1), title TEXT NOT NULL, icon TEXT NOT NULL, cover TEXT NOT NULL, motion INTEGER NOT NULL, pinned INTEGER NOT NULL, ids TEXT NOT NULL)`);
     sql(`CREATE TABLE IF NOT EXISTS blocks (id TEXT PRIMARY KEY, data TEXT NOT NULL)`);
+    sql(`CREATE TABLE IF NOT EXISTS files (path TEXT PRIMARY KEY, text TEXT NOT NULL)`);
     sql(`CREATE TABLE IF NOT EXISTS comments (id TEXT PRIMARY KEY, data TEXT NOT NULL)`);
     // A file made before pages had subpages has no column for its parent: it gets one, and is a page of its own.
     // And one made before pages had details has none of theirs: no tags, hidden, and not known when or by whom.
@@ -83,7 +84,8 @@ export class Store {
   read(): Page {
     const [row] = this.#sql(`SELECT title, icon, cover, motion, pinned, parent, details, tags, created, author, ids FROM page`);
     const blocks = Object.fromEntries(this.#sql(`SELECT id, data FROM blocks`).map((r) => [String(r.id), JSON.parse(String(r.data)) as Block]));
-    return { title: String(row?.title ?? ""), icon: String(row?.icon ?? ""), cover: String(row?.cover ?? ""), coverMotion: !!row?.motion, pinned: !!row?.pinned, parent: String(row?.parent ?? ""), details: !!row?.details, tags: JSON.parse(String(row?.tags ?? "[]")) as string[], created: Number(row?.created ?? 0), author: String(row?.author ?? ""), blocks, order: (JSON.parse(String(row?.ids ?? "[]")) as string[]).filter((id) => blocks[id]) };
+    const files = Object.fromEntries(this.#sql(`SELECT path, text FROM files`).map((r) => [String(r.path), String(r.text)]));
+    return { title: String(row?.title ?? ""), icon: String(row?.icon ?? ""), cover: String(row?.cover ?? ""), coverMotion: !!row?.motion, pinned: !!row?.pinned, parent: String(row?.parent ?? ""), details: !!row?.details, tags: JSON.parse(String(row?.tags ?? "[]")) as string[], created: Number(row?.created ?? 0), author: String(row?.author ?? ""), blocks, order: (JSON.parse(String(row?.ids ?? "[]")) as string[]).filter((id) => blocks[id]), files };
   }
 
   /** The comments beside the page, the oldest first. */
@@ -105,6 +107,10 @@ export class Store {
   write(page: Page, edit: Edit): void {
     for (const block of edit.put ?? []) this.#sql(`INSERT OR REPLACE INTO blocks (id, data) VALUES (?, ?)`, block.id, JSON.stringify(block));
     for (const id of edit.remove ?? []) this.#sql(`DELETE FROM blocks WHERE id = ?`, id);
+    for (const [path, text] of Object.entries(edit.files ?? {})) {
+      if (text === null) this.#sql(`DELETE FROM files WHERE path = ?`, path);
+      else this.#sql(`INSERT OR REPLACE INTO files (path, text) VALUES (?, ?)`, path, text);
+    }
     const row = [page.title, page.icon, page.cover, Number(page.coverMotion), Number(page.pinned), page.parent, Number(page.details), JSON.stringify(page.tags), page.created, page.author, JSON.stringify(page.order)];
     if (this.#kept === row.join("\n")) return;
     this.#sql(`INSERT OR REPLACE INTO page (id, title, icon, cover, motion, pinned, parent, details, tags, created, author, ids) VALUES (1, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`, ...row);
@@ -249,7 +255,7 @@ const PagesHost = resource((file: PagesFile) => {
       read: tool({
         ...READ,
         annotations: { readOnlyHint: true },
-        execute: () => ({ ...metadataOf(state), blocks: state.order.map((id) => state.blocks[id]), comments: state.comments }),
+        execute: () => ({ ...metadataOf(state), blocks: state.order.map((id) => state.blocks[id]), files: state.files, comments: state.comments }),
       }),
       edit: tool({
         ...EDIT,

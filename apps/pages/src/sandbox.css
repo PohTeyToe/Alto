@@ -1,4 +1,4 @@
-/* A sandbox (sandbox.tsx): a card as high as its head, 40px and a hairline, and what shows under it, which is as high
+/* A sandbox (sandbox.tsx): a card as high as its head, 88px, and what shows under it, which is as high
    for the preview as for the code, so changing tabs moves nothing on the page. The block itself is only that card's
    room and ground: the sandbox is drawn over it. Where nothing is drawn over it (a template's picture, a page while it
    is read) it is the empty card. The first block of a page keeps that room as well. */
@@ -8,7 +8,7 @@
 .blk[data-kind="sandbox"],
 .doc > .blk[data-kind="sandbox"]:first-child {
   box-sizing: border-box;
-  height: calc(41px + var(--sandbox-frame));
+  height: calc(88px + var(--sandbox-frame));
   margin: 6px 0;
   padding: 0;
   border-radius: 16px;
@@ -25,58 +25,151 @@
   z-index: 1;
   display: flex;
   flex-direction: column;
-  height: calc(41px + var(--sandbox-frame));
+  height: calc(88px + var(--sandbox-frame));
   overflow: hidden;
   border-radius: 16px;
   cursor: default;
   user-select: none;
   -webkit-user-select: none;
-  /* The tree goes over the code where the card is narrow (below). */
-  container-type: inline-size;
 }
 .sandbox[hidden] {
   display: none;
 }
+/* As a browser's: a strip of tabs, and under it a bar of pills. */
 .sandbox-head {
-  display: flex;
+  position: relative;
+  z-index: 2;
   flex: none;
+  box-sizing: border-box;
+  height: 88px;
+  container-type: inline-size;
+}
+.sandbox-strip,
+.sandbox-bar {
+  display: flex;
   align-items: center;
-  gap: 2px;
-  box-sizing: content-box;
-  height: 40px;
-  padding: 0 6px;
+  box-sizing: border-box;
+  height: 43px;
+  padding: 0 8px;
   border-bottom: 1px solid var(--line);
 }
-/* The tabs: the kit's track, as wide as its two words. */
-.sandbox-head > .seg {
+.sandbox-bar {
+  gap: 6px;
+  height: 45px;
+}
+.sandbox-tabs {
+  display: flex;
+  flex: 1;
+  gap: 4px;
+  min-width: 0;
+}
+.sandbox-tabs > button {
+  display: flex;
+  flex: 0 1 160px;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  height: 28px;
+  padding: 0 10px;
+  border-radius: 8px;
+  color: var(--ink-3);
+  font: 400 13px/18px var(--font);
+}
+.sandbox-tabs > button:is(:hover, :focus-visible) {
+  background: var(--hover);
+}
+.sandbox-tabs > button[aria-checked="true"] {
+  background: var(--press);
+  color: var(--ink);
+}
+.sandbox-dots {
+  display: flex;
+  flex: none;
+  gap: 6px;
+  margin-inline: 6px 14px;
+}
+.sandbox-dots > i {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: #ee6c5e;
+}
+.sandbox-dots > :nth-child(2) {
+  background: #f3bf49;
+}
+.sandbox-dots > :nth-child(3) {
+  background: #5dc753;
+}
+/* The tabs, a grid's cells' too: the kit's track, as wide as its two words. */
+.view-tabs {
+  flex: none;
+}
+.view-tabs.seg {
   width: auto;
   height: 28px;
   border-radius: 9px;
 }
-.sandbox-head > .seg > button {
+.view-tabs.seg > button {
   flex: none;
   height: 28px;
   padding: 0 12px;
   border-radius: 9px;
   font: 500 12.5px/20px var(--font);
 }
-.sandbox-head > .seg > button:not([aria-checked="true"]) {
+.view-tabs.seg > button:not([aria-checked="true"]) {
   color: var(--ink-2);
 }
-.sandbox-note {
+.sandbox-steps {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+}
+.sandbox-annotate {
+  gap: 6px;
+  padding: 0 12px 0 10px;
+  font: 400 13px/18px var(--font);
+}
+.sandbox-annotate[aria-pressed="true"],
+.sandbox-annotate[aria-pressed="true"]:is(:hover, :focus-visible) {
+  background: var(--tint);
+  color: var(--on-tint);
+}
+/* What is shown, in the middle as an address is. */
+.sandbox-address {
   flex: 1;
+  justify-content: center;
   min-width: 0;
+  padding: 0 12px;
+  color: var(--ink);
+  font: 400 13px/18px var(--font);
+}
+.sandbox-name {
   overflow: hidden;
-  padding: 0 6px;
-  color: var(--ink-3);
-  font: 400 12px/20px var(--font);
-  text-align: end;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+.sandbox-note {
+  flex: none;
+  padding: 0 6px;
+  color: var(--ink-3);
+  font: 400 12px/18px var(--font);
+}
+@container (max-width: 560px) {
+  .sandbox-annotate {
+    justify-content: center;
+    width: 32px;
+    padding: 0;
+  }
+  .sandbox-annotate > span,
+  .sandbox-note {
+    display: none;
+  }
 }
 .sandbox-frame {
   flex: 1;
   width: 100%;
+  max-width: var(--preview, none);
+  margin: 0 auto;
   min-height: 0;
   border: 0;
 }
@@ -86,19 +179,17 @@
   display: none;
 }
 .sandbox-code {
-  display: grid;
   flex: 1;
-  grid-template-columns: 184px minmax(0, 1fr);
   min-height: 0;
 }
 
-/* The files' tree, after the tree of Base's IDE: rows 28px high with 16px a level, a folder's chevron and then its
-   picture and name, the open file on a sunken ground. A file's menu shows under the pointer. */
+/* The files' tree: rows 28px high with 16px a level, a folder's chevron and then its picture and name, a file's kind in
+   its color, the open file on a sunken ground. A file's menu shows under the pointer. */
 .tree {
-  min-height: 0;
+  box-sizing: border-box;
+  height: 100%;
   overflow-y: auto;
   padding: 6px;
-  border-right: 1px solid var(--line);
   scrollbar-width: thin;
 }
 .tree-item {
@@ -194,13 +285,12 @@ button.tree-row:is(:hover, :focus-visible),
   -webkit-user-select: text;
 }
 
-/* The open file: its lines' numbers, which stay at its left edge, and its text, in the letters code is in. It scrolls
-   both ways; the text itself is as high and as wide as it is long. */
+/* The open file (code-field.tsx): its lines' numbers, which stay at its left edge, and its text, in the letters code is
+   in. It scrolls both ways; the text itself is as high and as wide as it is long. */
 .sandbox-file {
   display: flex;
   align-items: flex-start;
-  min-width: 0;
-  min-height: 0;
+  height: 100%;
   overflow: auto;
   font: 400 12.5px/20px var(--mono);
   tab-size: 2;
@@ -208,6 +298,7 @@ button.tree-row:is(:hover, :focus-visible),
 }
 .sandbox-lines {
   position: sticky;
+  z-index: 1;
   left: 0;
   flex: none;
   min-width: 20px;
@@ -217,34 +308,39 @@ button.tree-row:is(:hover, :focus-visible),
   text-align: end;
   white-space: pre;
 }
-.sandbox-text {
+/* The colored letters and the field over them, whose own letters are clear: in one place, so they are the same size. */
+.sandbox-typed {
+  display: grid;
   flex: 1 0 auto;
+  min-height: 100%;
+}
+.sandbox-typed > * {
+  grid-area: 1 / 1;
   box-sizing: border-box;
+  margin: 0;
   padding: 12px 16px 12px 2px;
+  font: inherit;
+  letter-spacing: 0;
+  tab-size: inherit;
+  white-space: pre;
+}
+.sandbox-typed > pre {
+  color: var(--ink);
+}
+.sandbox-text {
+  width: 100%;
+  height: 100%;
   border: 0;
   outline: 0;
   overflow: hidden;
   background: none;
-  color: var(--ink);
-  font: inherit;
-  white-space: pre;
+  color: transparent;
+  caret-color: var(--ink);
   resize: none;
   user-select: text;
   -webkit-user-select: text;
 }
 
-/* On a narrow card the tree lies over the code, a few rows high. */
-@container (max-width: 480px) {
-  .sandbox-code {
-    grid-template-rows: auto minmax(0, 1fr);
-    grid-template-columns: minmax(0, 1fr);
-  }
-  .tree {
-    max-height: 96px;
-    border-right: 0;
-    border-bottom: 1px solid var(--line);
-  }
-}
 @media (pointer: coarse) {
   .tree-more {
     opacity: 1;

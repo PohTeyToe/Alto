@@ -17,6 +17,7 @@ import {
   CheckmarkBadge01Icon,
   CheckListIcon,
   ClipboardIcon,
+  ComponentIcon,
   Copy01Icon,
   Delete02Icon,
   Download01Icon,
@@ -31,6 +32,7 @@ import {
   InformationCircleIcon,
   Image01Icon,
   KeyboardIcon,
+  HtmlFile01Icon,
   LayoutTemplateIcon,
   LeftToRightListBulletIcon,
   LeftToRightListNumberIcon,
@@ -77,24 +79,28 @@ import { BACKGROUNDS, Bg } from "alto-ui/kit/bg";
 import { isDark, setDark, useDark } from "alto-ui/kit/theme";
 import { useCanWrite } from "alto-ui/live";
 import { useMarquee } from "alto-ui/marquee";
-import { Fragment, lazy, Suspense, useCallback, useEffect, useId, useLayoutEffect, useReducer, useRef, useState, type CSSProperties, type FormEvent, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
+import { Fragment, lazy, Suspense, useCallback, useEffect, useId, useLayoutEffect, useMemo, useReducer, useRef, useState, type CSSProperties, type FormEvent, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
 import { createRoot } from "react-dom/client";
 import { StatewireClient, useStatewire, type Statewire } from "statewire";
-import { addComment, apply, CODES, COMMENTS, diff, editComment, MAX, reactComment, readComment, readEdit, removeComment, resolveComment, sandboxText, SOLIDS, tableText, type Block, type CommentInput, type Edit, type Kind, type Where } from "../backend/src/doc";
+import { addComment, apply, CODES, COMMENTS, diff, editComment, gridText, MAX, reactComment, readComment, readEdit, removeComment, resolveComment, sandboxText, PROJECT, SOLIDS, tableText, type SandboxFile, type Block, type CommentInput, type Edit, type Kind, type Where } from "../backend/src/doc";
 import type { About, Commands, State } from "../backend/src/host";
 import { GLYPHS } from "../backend/src/glyphs";
 import { assistantOf } from "./assistant";
 import { Chat } from "./chat";
-import { filesOf, fromText, rowsOf, toDocument, toPlain, toText } from "./clip";
+import { filesOf, fromText, gridIn, rowsOf, toDocument, toPlain, toText } from "./clip";
 import { Editor } from "./editor";
 import { Glyph, GLYPH, glyphOf } from "./glyphs";
 import { IconPicker } from "./icon-picker";
 import { Composer, Marks, offsetIn, Thread, Threads, type About as Quoted, type Writer } from "./comments";
 import { Peers, whereNow, type Cursor } from "./peers";
-import { Sandbox } from "./sandbox";
+import { Example, type Ran } from "./example";
+import { componentsOf } from "./react";
+import { Files, Sandbox, SandboxHead } from "./sandbox";
 import { DocTable } from "./table";
 import { BIT, COLORS, fromMarkdown, linkOf, pageOf, plain, type Color, type Mark } from "./inline";
-import { templateBlocks, TEMPLATES, type Template } from "./templates";
+import { AppPage } from "./app";
+import { DocGrid } from "./grid";
+import { PROJECT as SANDBOX_PAGE, templateBlocks, TEMPLATES, type Template } from "./templates";
 
 
 /** Who this page is open as, once the file has said (the page's root keeps it in step): a comment not yet answered is theirs. */
@@ -121,7 +127,7 @@ function optimistic(draft: State, command: Statewire.Command<Commands>) {
 }
 
 /** The sections the menus of blocks are in, in their order, after Base's DocSlashMenu. */
-const GROUPS = ["Assistant", "Pages", "Basic", "Advanced"] as const;
+const GROUPS = ["Assistant", "Pages", "Components", "Basic", "Advanced"] as const;
 type Group = (typeof GROUPS)[number];
 /**
  * What a block can be, as the menus name it, in the order they list it. `about`: a few words on what it is, beside its
@@ -141,7 +147,10 @@ const KINDS: { kind: Kind; label: string; icon: AnyIcon; about: string; group: G
   { kind: "table", label: "Table", icon: TableIcon, about: "Rows and columns", group: "Basic", find: "data grid cells" },
   { kind: "divider", label: "Divider", icon: SolidLine01Icon, about: "A line between sections", group: "Basic", find: "line rule hr" },
   { kind: "math", label: "Math", icon: FunctionIcon, about: "An equation, in LaTeX", group: "Advanced", find: "equation formula katex" },
+  { kind: "grid", label: "HTML", icon: HtmlFile01Icon, about: "A box of HTML, with room for more", group: "Advanced", find: "box component design system kit preview embed" },
   { kind: "sandbox", label: "Sandbox", icon: SourceCodeSquareIcon, about: "A small web app, in files, that runs", group: "Advanced", find: "html preview live run demo embed code files tree app" },
+  { kind: "example", label: "Example", icon: ComponentIcon, about: "Code that uses this page's files, live", group: "Components", find: "component react jsx" },
+  { kind: "app", label: "App", icon: LayoutTemplateIcon, about: "A page of another app, live", group: "Advanced" },
 ];
 /** What the "/" menu offers before the blocks: things the page does. */
 const DOES: { kind: "assistant" | "page" | "link" | "templates"; label: string; icon: AnyIcon; about: string; group: Group; find: string }[] = [
@@ -325,7 +334,7 @@ function usePrefs(): [Prefs, (change: Partial<Prefs>) => void] {
  * far its last line goes (a hundredth of the column each), with how wide the column was (`col`), since a narrower one
  * takes more lines. It is a cache: with none kept, the skeleton is a plain page.
  */
-type Shape = { cover: boolean; crumbs?: boolean; icon: boolean; adds: boolean; details?: number; title: number; col?: number; rows: { kind: Kind; indent?: number; lines: number; last: number; high?: number }[] };
+type Shape = { project?: boolean; cover: boolean; crumbs?: boolean; icon: boolean; adds: boolean; details?: number; title: number; col?: number; rows: { kind: Kind; indent?: number; lines: number; last: number; high?: number }[] };
 const PLAIN: Shape = { cover: false, icon: false, adds: true, title: 180, rows: [100, 92, 97, 58].map((last) => ({ kind: "text", lines: 1, last })) };
 const shapeKey = (file: string) => `pages.shape.${file}`;
 function shapeOf(file: string): Shape {
@@ -361,11 +370,11 @@ function measured(sheet: HTMLElement, adds: boolean): Shape {
       kind,
       ...(el.dataset.indent && { indent: Number(el.dataset.indent) }),
       lines: kind === "divider" ? 0 : Math.max(1, Math.round((box.height - top - bottom) / parseFloat(style.lineHeight))),
-      ...(kind === "table" && { high: Math.round(box.height) }),
+      ...((kind === "table" || kind === "grid" || kind === "example") && { high: Math.round(box.height) }),
       last: end && !("empty" in el.dataset) ? Math.round(Math.max(4, Math.min(100, ((end.right - box.left - left) / (box.width - left - right)) * 100))) : 0,
     });
   }
-  return { cover: !!sheet.querySelector(".cover"), crumbs: !!sheet.querySelector(".crumbs"), details: sheet.querySelector<HTMLElement>(".details")?.offsetHeight, icon: !!sheet.querySelector(".page-icon"), adds, title: wide, col: sheet.querySelector(".doc")!.clientWidth, rows };
+  return { project: sheet.classList.contains("is-project"), cover: !!sheet.querySelector(".cover"), crumbs: !!sheet.querySelector(".crumbs"), details: sheet.querySelector<HTMLElement>(".details")?.offsetHeight, icon: !!sheet.querySelector(".page-icon"), adds, title: wide, col: sheet.querySelector(".doc")!.clientWidth, rows };
 }
 
 /**
@@ -737,11 +746,11 @@ function TemplateLook({ template }: { template: Template }) {
               counts[depth] = (counts[depth] ?? 0) + 1;
               counts.length = depth + 1;
             } else counts.length = b.kind === "bullet" || b.kind === "todo" ? Math.min(counts.length, depth) : 0;
-            // A table, small: its rows of cells, with no way to type in them.
-            if (b.kind === "table")
+            // A table, small: its rows of cells, with no way to type in them. A grid is one of its boxes' names.
+            if (b.kind === "table" || b.kind === "grid")
               return (
                 <span key={i} className="blk template-table">
-                  {rowsOf(b.text).map((row, r) => (
+                  {(b.kind === "grid" ? gridIn(b.text).map((row) => row.map((c) => c.name)) : rowsOf(b.text)).map((row, r) => (
                     <span key={r}>
                       {row.map((cell, c) => (
                         <span key={c}>{cell || "\u200b"}</span>
@@ -750,7 +759,15 @@ function TemplateLook({ template }: { template: Template }) {
                   ))}
                 </span>
               );
-            // A sandbox, small: its page's code, as a block of code.
+            // Another app's page has no small picture: its room.
+            if (b.kind === "app") return <span key={i} className="blk" data-kind="app" />;
+            // A sandbox, small: its page's code, as a block of code. So is an example.
+            if (b.kind === "example")
+              return (
+                <span key={i} className="blk" data-kind="code">
+                  {b.text}
+                </span>
+              );
             if (b.kind === "sandbox")
               return (
                 <span key={i} className="blk" data-kind="code">
@@ -1120,15 +1137,16 @@ function MathBlock({ id, tex, editing, onEdit, place }: { id: string; tex: strin
  * so it lasts while the editor draws its rows again: a frame goes on running, a cell keeps the keyboard. A sandbox
  * and a table each lie over the whole of their block, which is only as high as they are. They are placed
  * from where their blocks are, and tell their blocks how high they are, again whenever the page's
- * rows change or a size does. `at`: the one block the caret, or what is selected, is in. `made`: the table this person just made, which takes
- * the keyboard.
+ * rows change or a size does. `at`: the one block the caret, or what is selected, is in. `made`: the table, HTML or example this person just made, which takes
+ * the keyboard. `ran`, `onRun`: a sandbox page's files as they run, and what runs them.
  */
-function Drawn({ editor, root, blocks, at, canEdit, made, say }: { editor: Editor | undefined; root: { current: HTMLDivElement | null }; blocks: Block[]; at?: string; canEdit: boolean; made?: string; say: (text: string, problem?: boolean) => void }) {
+function Drawn({ editor, root, blocks, at, canEdit, made, ran, onRun, onAnnotate, say }: { onAnnotate: (id: string) => void; ran: Ran | undefined; onRun: () => void; editor: Editor | undefined; root: { current: HTMLDivElement | null }; blocks: Block[]; at?: string; canEdit: boolean; made?: string; say: (text: string, problem?: boolean) => void }) {
   const layer = useRef<HTMLDivElement>(null);
   const dark = useDark();
   const place = () => {
     const base = layer.current?.getBoundingClientRect();
-    if (!base) return;
+    // Behind a sandbox page's Code tab nothing has a size: the blocks keep the ones they had.
+    if (!base?.width) return;
     const over = [...(layer.current!.children as HTMLCollectionOf<HTMLElement>)].map((el) => ({ el, row: editor?.el(el.dataset.for!) }));
     for (const { el, row } of over) {
       el.hidden = !row;
@@ -1140,7 +1158,7 @@ function Drawn({ editor, root, blocks, at, canEdit, made, say }: { editor: Edito
     // tells its block how high it is, and the block keeps that room over its LaTeX (styles.css).
     for (const { el, row } of over) {
       const high = `${el.offsetHeight}px`;
-      if (row && (el.dataset.kind === "table" || el.dataset.kind === "sandbox") && row.style.height !== high) row.style.height = high;
+      if (row && (el.dataset.kind === "table" || el.dataset.kind === "sandbox" || el.dataset.kind === "grid" || el.dataset.kind === "example") && row.style.height !== high) row.style.height = high;
       if (row && el.dataset.kind === "math" && row.style.getPropertyValue("--drawn") !== high) row.style.setProperty("--drawn", high);
     }
     for (const { el, row } of over) {
@@ -1151,21 +1169,31 @@ function Drawn({ editor, root, blocks, at, canEdit, made, say }: { editor: Edito
   };
   useLayoutEffect(place);
   // What sizes itself: a table by its rows, an equation by what it draws.
-  const tables = blocks.flatMap((b) => (b.kind === "table" || b.kind === "math" ? b.id : [])).join(" ");
+  const tables = blocks.flatMap((b) => (b.kind === "table" || b.kind === "grid" || b.kind === "example" || b.kind === "math" ? b.id : [])).join(" ");
   useEffect(() => {
     if (!root.current) return;
     const rows = new MutationObserver(place);
     rows.observe(root.current, { childList: true, subtree: true, characterData: true });
     const size = new ResizeObserver(place);
     size.observe(root.current);
-    for (const el of layer.current!.querySelectorAll(':scope > :is([data-kind="table"], [data-kind="math"])')) size.observe(el);
+    for (const el of layer.current!.querySelectorAll(':scope > :is([data-kind="table"], [data-kind="grid"], [data-kind="example"], [data-kind="math"])')) size.observe(el);
     return () => (rows.disconnect(), size.disconnect());
   }, [editor, tables]);
   return (
     <div ref={layer} className="drawn">
       {blocks.map((b) =>
         b.kind === "sandbox" ? (
-          <Sandbox key={b.id} id={b.id} text={b.text} canEdit={canEdit} dark={dark} place={place} onWrite={(text) => editor?.write(b.id, text)} onProblem={(text) => say(text, true)} />
+          <Sandbox key={b.id} id={b.id} text={b.text} canEdit={canEdit} dark={dark} place={place} onAnnotate={canEdit ? () => onAnnotate(b.id) : undefined} onWrite={(text) => editor?.write(b.id, text)} onProblem={(text) => say(text, true)} />
+        ) : b.kind === "grid" ? (
+          <div key={b.id} className="drawn-grid" data-for={b.id} data-kind="grid">
+            <DocGrid text={b.text} canEdit={canEdit} focus={b.id === made} dark={dark} onRemove={() => editor?.remove([b.id])} onWrite={(text) => editor?.write(b.id, text)} onProblem={(text) => say(text, true)} />
+          </div>
+        ) : b.kind === "example" ? (
+          <div key={b.id} className="drawn-example" data-for={b.id} data-kind="example">
+            <Example text={b.text} ran={ran} canEdit={canEdit} dark={dark} focus={b.id === made} onRun={onRun} onWrite={(text) => editor?.write(b.id, text)} onProblem={(text) => say(text, true)} />
+          </div>
+        ) : b.kind === "app" ? (
+          <AppPage key={b.id} id={b.id} text={b.text} place={place} />
         ) : b.kind === "math" ? (
           <MathBlock key={b.id} id={b.id} tex={b.text} editing={canEdit && b.id === at} onEdit={canEdit ? () => editor?.into(b.id) : undefined} place={place} />
         ) : b.kind === "callout" ? (
@@ -1214,6 +1242,30 @@ const Face = ({ person, size }: { person: Person; size: number }) => (
     <Avatar name={person.name} image={person.image} icon={person.name || person.image ? undefined : UserIcon} size={size} />
   </span>
 );
+
+/** Over a sandbox page's writing while a comment's block is picked: the one under the pointer is marked, and a press takes it. Escape puts it away. */
+function Annotate({ onPick, onClose }: { onPick: (id: string) => void; onClose: () => void }) {
+  const [over, setOver] = useState<{ id: string; style: CSSProperties }>();
+  useEffect(() => {
+    const key = (e: KeyboardEvent) => e.key === "Escape" && onClose();
+    addEventListener("keydown", key);
+    return () => removeEventListener("keydown", key);
+  }, [onClose]);
+  /** The block at the pointer: a drawn one says whose it is, as for the grip. */
+  const find = (e: ReactPointerEvent) => {
+    const sheet = e.currentTarget.parentElement!;
+    const hit = document.elementsFromPoint(e.clientX, e.clientY).map((el) => el.closest<HTMLElement>("[data-for], .blk[data-id]")).find((el) => el && sheet.contains(el));
+    const id = hit?.dataset.for ?? hit?.dataset.id;
+    if (!hit || !id) return setOver(undefined);
+    const [box, base] = [hit.getBoundingClientRect(), e.currentTarget.getBoundingClientRect()];
+    setOver({ id, style: { top: box.top - base.top, left: box.left - base.left - 6, width: box.width + 12, height: box.height } });
+  };
+  return (
+    <div className="annotate" onPointerMove={find} onPointerDown={(e) => (e.stopPropagation(), e.preventDefault(), find(e))} onPointerLeave={() => setOver(undefined)} onClick={() => over && onPick(over.id)}>
+      {over && <span style={over.style} />}
+    </div>
+  );
+}
 
 type Head = { id: string; level: number; text: string };
 /**
@@ -1378,8 +1430,8 @@ function Sheet({ file, state, canEdit, people, cursors, onWhere, author, who, se
       say(errorText(e), true);
     }
   };
-  /** The table this person just made from the "/" menu: the keyboard starts in it. */
-  const [madeTable, setMadeTable] = useState<string>();
+  /** The table or HTML this person just made from the "/" menu: the keyboard starts in it. */
+  const [made, setMade] = useState<string>();
   /** The person's pages, for the menu's Pages: read again each time the menu opens. */
   const listed = usePages();
   // A page inside another names the pages it is inside: they are read again as it opens, so the names are as they are now.
@@ -1404,12 +1456,56 @@ function Sheet({ file, state, canEdit, people, cursors, onWhere, author, who, se
 
   const blocks = state.order.flatMap((id) => state.blocks[id] ?? []);
   const editor = held.current;
+  /** A sandbox page's files, the same list for as long as they hold the same. */
+  const code = JSON.stringify(state.files);
+  const files = useMemo(() => Object.entries(state.files).map(([path, text]) => ({ path, text })), [code]);
+  const project = files.length > 0;
+  /** Its Code tab is open. */
+  const [coding, setCoding] = useState(false);
+  /** How far down its writing was as the tab opened, for the way back. */
+  const depth = useRef(0);
+  const turn = (code: boolean) => {
+    setAnnotating(false);
+    if (code) depth.current = root.current!.closest(".page")!.scrollTop;
+    setCoding(code);
+  };
+  useLayoutEffect(() => {
+    root.current!.closest(".page")!.scrollTop = coding ? 0 : depth.current;
+  }, [coding]);
+  /** The person is picking the block a comment is to be about; how wide its examples are drawn. */
+  const [annotating, setAnnotating] = useState(false);
+  const [device, setDevice] = useState<number>();
+  const annotate = (block: string) => (setAnnotating(false), setThread(undefined), setAbout({ block }));
+  /** Its files as they run since Run was pressed: no example runs before. */
+  const [ran, setRan] = useState<Ran>();
+  const run = () => (turn(false), setRan({ files }));
+  /** Takes its files as they were just made. What was typed in one is its field's to undo; a file added, renamed or deleted is the page's. */
+  const rewrite = (made: SandboxFile[]) => {
+    const edit: Edit = { files: { ...Object.fromEntries(files.filter((f) => !made.some((m) => m.path === f.path)).map((f) => [f.path, null])), ...Object.fromEntries(made.filter((m) => state.files[m.path] !== m.text).map((m) => [m.path, m.text])) } };
+    try {
+      readEdit(edit, state);
+    } catch (e) {
+      say(errorText(e), true);
+      return false;
+    }
+    if (made.length === files.length && made.every((m) => m.path in state.files)) send(edit);
+    else editor?.edit(edit, state);
+    return true;
+  };
   const slash = canEdit ? editor?.slash : undefined;
-  const found = slash ? [...DOES, ...KINDS].filter((k) => `${k.label} ${k.kind} ${k.find}`.toLowerCase().includes(slash.query.trim().toLowerCase())) : [];
+  // An app's page comes with a template: there is no way yet to pick one here.
+  // A sandbox page's components are rows of it, each an example that starts with its name.
+  const components = slash && project ? componentsOf(files).map(({ name, path }) => ({ kind: "example" as const, label: name, icon: ComponentIcon, about: `From ${path}`, group: "Components" as const, find: "example component", text: `<${name} />` })) : [];
+  const offered = [...DOES, ...components, ...KINDS.filter((k) => k.kind === "example"), ...KINDS.filter((k) => k.kind !== "example")];
+  const found: (((typeof DOES)[number] | (typeof KINDS)[number]) & { text?: string })[] = slash ? offered.filter((k) => k.kind !== "app" && (k.kind !== "example" || project) && `${k.label} ${k.kind} ${k.find}`.toLowerCase().includes(slash.query.trim().toLowerCase())) : [];
   /** A row of the "/" menu, picked: a block of its kind, or what the page does, with the "/" taken out first. */
   const choose = (k: (typeof found)[number]) => {
     // A new table is three columns of headings over two rows, and takes the keyboard.
-    if (k.kind === "table") return setMadeTable(held.current?.pick("table", tableText([["", "", ""], ["", "", ""], ["", "", ""]])));
+    if (k.kind === "table") return setMade(held.current?.pick("table", tableText([["", "", ""], ["", "", ""], ["", "", ""]])));
+    // HTML starts as one empty box, with the keyboard in its code.
+    if (k.kind === "grid") return setMade(held.current?.pick("grid", gridText([[{ name: "", html: "" }]])));
+    // An example starts on its code, with the keyboard in it.
+    if (k.kind === "example") return setMade(held.current?.pick("example", k.text ?? ""));
     if (k.kind !== "templates" && k.kind !== "assistant" && k.kind !== "page" && k.kind !== "link") return void held.current?.pick(k.kind, k.kind === "sandbox" ? STARTER : "");
     held.current?.pick();
     if (k.kind === "templates") setTemplates("here");
@@ -1496,6 +1592,8 @@ function Sheet({ file, state, canEdit, people, cursors, onWhere, author, who, se
     void document.fonts.ready.then(() => {
       if (gone) return;
       still = setTimeout(() => {
+        // On a sandbox page's Code tab there is nothing of the writing to measure.
+        if (!root.current?.offsetWidth) return;
         try {
           localStorage.setItem(shapeKey(file), JSON.stringify(measured(root.current!.closest<HTMLElement>(".sheet")!, canEdit && (!state.icon || !state.cover || !state.details))));
         } catch {
@@ -1552,7 +1650,7 @@ function Sheet({ file, state, canEdit, people, cursors, onWhere, author, who, se
 
   /** The block level with the pointer gets the grip, beside its first line. */
   function hover(e: ReactPointerEvent) {
-    if (!canEdit || coarse.matches || narrow.matches || gripOpen || drop || e.buttons) return;
+    if (!canEdit || coding || coarse.matches || narrow.matches || gripOpen || drop || e.buttons) return;
     const page = root.current!.getBoundingClientRect();
     // A table, an equation and a sandbox are drawn over their blocks: the pointer finds what is drawn, which says whose it is.
     const hit = document.elementFromPoint(page.left + 4, e.clientY);
@@ -1562,7 +1660,7 @@ function Sheet({ file, state, canEdit, people, cursors, onWhere, author, who, se
     const style = getComputedStyle(el);
     // A sandbox and a table have no line of their own: their grip is at the top of their card. An
     // equation's is beside its middle, or the middle of its first lines where it is a tall one.
-    const drawn = { sandbox: 6, table: 6, math: Math.min(over?.offsetHeight ?? 48, 96) / 2 - 14 }[el.dataset.kind as string];
+    const drawn = { sandbox: 6, table: 6, example: 6, math: Math.min(over?.offsetHeight ?? 48, 96) / 2 - 14 }[el.dataset.kind as string];
     const top = el.getBoundingClientRect().top + (drawn ?? parseFloat(style.paddingTop) + (parseFloat(style.lineHeight) - 28) / 2);
     if (grip?.id !== el.dataset.id || grip.top !== top) setGrip({ id: el.dataset.id, top, left: page.left - 30 });
   }
@@ -1633,12 +1731,12 @@ function Sheet({ file, state, canEdit, people, cursors, onWhere, author, who, se
    * Starts a page from a template: a new one when that was asked for (the menu's New page), else this one while nothing is written on it (with the template's name and icon where
    * the page has none), else a new page, so what is written here stays.
    */
-  function start(t: Template) {
+  function start(t: Template, anew = templates === "new") {
     setTemplates(false);
     const made = templateBlocks(t);
-    if (templates === "new" || !blank || !canEdit) return onMake({ title: t.name, icon: t.icon, ...diff([], made.map((b) => ({ id: newId(), ...b }))) });
+    if (anew || !blank || !canEdit) return onMake({ title: t.name, icon: t.icon, ...(t.files && { files: t.files }), ...diff([], made.map((b) => ({ id: newId(), ...b }))) });
     editor?.fill(made);
-    send({ ...(!state.title && { title: t.name }), ...(!state.icon && { icon: t.icon }) });
+    send({ ...(!state.title && { title: t.name }), ...(!state.icon && { icon: t.icon }), ...(t.files && { files: t.files }) });
   }
 
   // A level is counted from the page's shallowest heading: a page of second headings alone has them at the edge.
@@ -1694,9 +1792,10 @@ function Sheet({ file, state, canEdit, people, cursors, onWhere, author, who, se
         }}
         onPointerDown={(e) => {
           if ((e.target as HTMLElement).closest(".doc")) setDragging(true);
-          else if (canEdit && (e.target === e.currentTarget || e.target === root.current!.parentElement)) band.onPointerDown(e);
+          else if (canEdit && !coding && (e.target === e.currentTarget || e.target === root.current!.parentElement)) band.onPointerDown(e);
         }}
         onMouseDown={(e) => {
+          if (coding) return;
           // A press beside the column is a press in the text nearest to it, and one under the last block a press at its end.
           if (e.target !== e.currentTarget && e.target !== root.current!.parentElement) return;
           const column = root.current!.getBoundingClientRect();
@@ -1706,7 +1805,31 @@ function Sheet({ file, state, canEdit, people, cursors, onWhere, author, who, se
           else editor?.press(e.clientX, e.clientY, e.detail);
         }}
       >
-        <article className="sheet">
+        <article className={project ? "sheet is-project" : "sheet"} data-view={coding && project ? "code" : undefined} style={{ "--preview": device && `${device}px` } as CSSProperties}>
+          {project && (
+            <SandboxHead
+              label="Page"
+              annotating={annotating}
+              width={device}
+              onWidth={(px) => (turn(false), setDevice(px))}
+              onAnnotate={canEdit ? () => (turn(false), closeCard(), setAnnotating(!annotating)) : undefined}
+              name={state.title || "Untitled"}
+              places={coding ? undefined : { all: heads, at: reading, onGo: goTo }}
+              code={coding}
+              edited={!!ran && ran.files !== files}
+              running={!!ran}
+              scripted
+              onCode={(code) => (turn(code), !code && ran && ran.files !== files && setRan({ files }))}
+              onRun={run}
+              onStop={() => setRan(undefined)}
+            />
+          )}
+          {project && annotating && <Annotate onPick={annotate} onClose={() => setAnnotating(false)} />}
+          {project && coding && (
+            <div className="project-code">
+              <Files name={file} files={files} most={PROJECT.files} canEdit={canEdit} dark={dark} onChange={rewrite} onProblem={(text) => say(text, true)} />
+            </div>
+          )}
           {/* Each folds open as it comes and shut as it goes (the kit's Fold), so the title under them never jumps. */}
           <div className="head">
             <Fold open={!!state.cover}>
@@ -1884,7 +2007,7 @@ function Sheet({ file, state, canEdit, people, cursors, onWhere, author, who, se
               )
             }
           />
-          <Drawn editor={editor} root={root} blocks={blocks} at={chosen && !chosen.whole && chosen.ids.length === 1 ? chosen.ids[0] : undefined} canEdit={canEdit} made={madeTable} say={say} />
+          <Drawn editor={editor} root={root} blocks={blocks} at={chosen && !chosen.whole && chosen.ids.length === 1 ? chosen.ids[0] : undefined} canEdit={canEdit} made={made} ran={ran} onRun={run} onAnnotate={annotate} say={say} />
           <div ref={root} className="doc" role="textbox" aria-multiline aria-label="Page" aria-readonly={!canEdit} spellCheck={prefs.spell} data-refocus />
           {/* An empty page, in the look of Alto's Home when empty: two ways to start, a template or a file of the person's. */}
           {blank && canEdit && (
@@ -1900,7 +2023,7 @@ function Sheet({ file, state, canEdit, people, cursors, onWhere, author, who, se
         </article>
       </main>
       {/* After the page, which fades under it: so its buttons are over the page, and take the presses. */}
-      {heads.length > 0 && !side && (
+      {heads.length > 0 && !side && !coding && (
         <Outline
           heads={heads}
           reading={reading}
@@ -1942,6 +2065,9 @@ function Sheet({ file, state, canEdit, people, cursors, onWhere, author, who, se
             <Sub icon={Add01Icon} label="New page" width={188}>
               <Item icon={File01Icon} onSelect={() => void alto.newLiveFile().catch((e: unknown) => say(errorText(e), true))}>
                 Blank page
+              </Item>
+              <Item icon={SourceCodeSquareIcon} onSelect={() => start(SANDBOX_PAGE, true)}>
+                Sandbox page
               </Item>
               <Item icon={LayoutTemplateIcon} onSelect={() => setTemplates("new")}>
                 Templates
@@ -2078,7 +2204,7 @@ function Sheet({ file, state, canEdit, people, cursors, onWhere, author, who, se
         // After Base's DocSlashMenu: a section under its name, a hairline between two, and beside each row what it is.
         <div className="menu floats slash" role="listbox" aria-label="Insert a block" style={under(live!, Math.min(8 + found.length * 32 + sections.length * 28 + (sections.length - 1) * 9, 352), 320)} onMouseDown={(e) => e.preventDefault()}>
           {found.map((k, i) => (
-            <Fragment key={k.kind}>
+            <Fragment key={`${k.kind} ${k.label}`}>
               {k.group !== found[i - 1]?.group && (
                 <>
                   {i > 0 && <div className="slash-line" role="presentation" />}
@@ -2384,7 +2510,9 @@ function Sheet({ file, state, canEdit, people, cursors, onWhere, author, who, se
 /** `onSettled`: the page has the file's state, or its word on why it can't come. */
 function Page({ worker, onSettled }: { worker: LiveWorker; onSettled: () => void }) {
   const [transport] = useState(() => cloudTransport<State, Commands>(worker));
-  const { state, commands, connection, setContext } = useStatewire<State | undefined, Commands>({ transport, optimistic });
+  const { state: served, commands, connection, setContext } = useStatewire<State | undefined, Commands>({ transport, optimistic });
+  // A file still served by a build from before pages had files says none.
+  const state = useMemo(() => served && { ...served, files: served.files ?? {} }, [served]);
   /** Where this page's person is in it, as last said to the file: said again only when it moves, a moment after it does. */
   const placed = useRef<{ where?: Where; timer?: ReturnType<typeof setTimeout> }>({});
   // This page says it is here as it attaches (the host's contextChanged): `tab` is its own name for itself, so it knows
@@ -2519,7 +2647,7 @@ function Page({ worker, onSettled }: { worker: LiveWorker; onSettled: () => void
   /** A copy of what this page holds now. Who this one is shared with, and its pin, stay with it. */
   const duplicate = () => {
     const now = page.current;
-    if (now) make({ title: `${now.title || "Untitled"} copy`.slice(0, MAX.title), ...(now.icon && { icon: now.icon }), ...(now.cover && { cover: now.cover, coverMotion: now.coverMotion }), ...(now.tags.length > 0 && { tags: now.tags }), ...(now.details && { details: true }), ...diff([], now.order.flatMap((b) => now.blocks[b] ?? [])) });
+    if (now) make({ title: `${now.title || "Untitled"} copy`.slice(0, MAX.title), ...(now.icon && { icon: now.icon }), ...(now.cover && { cover: now.cover, coverMotion: now.coverMotion }), ...(now.tags.length > 0 && { tags: now.tags }), ...(now.details && { details: true }), ...(Object.keys(now.files).length > 0 && { files: now.files }), ...diff([], now.order.flatMap((b) => now.blocks[b] ?? [])) });
   };
   // Alto asks the person first, saying what Delete does to this file, and closes the page once it is gone.
   const remove = () =>
@@ -2554,7 +2682,8 @@ function Wait({ shape }: { shape?: Shape }) {
     <div className="page wait" data-size={prefs.size === "default" ? undefined : prefs.size} data-wide={prefs.wide || undefined}>
       {/* Which page it is comes in a moment: until then there is no shape to draw, and a wrong one would jump. */}
       {shape && (
-        <div className="sheet">
+        <div className={shape.project ? "sheet is-project" : "sheet"}>
+          {shape.project && <div className="sandbox-head" />}
           <div className="head">
             {shape.cover && (
               <div className="cover">
@@ -2596,14 +2725,16 @@ function Wait({ shape }: { shape?: Shape }) {
             {rows.map((row, i) =>
               row.kind === "divider" ? (
                 <hr key={i} className="blk" />
-              ) : row.kind === "table" ? (
-                // A table waits as one piece, as high as it was.
-                <div key={i} className="blk" data-kind="table" style={{ height: row.high }}>
+              ) : row.kind === "table" || row.kind === "grid" || row.kind === "example" ? (
+                // A table waits as one piece, as high as it was, and so do a grid and an example.
+                <div key={i} className="blk" data-kind={row.kind} style={{ height: row.high }}>
                   <Skeleton width="100%" height="100%" radius={10} />
                 </div>
               ) : row.kind === "sandbox" ? (
                 // A sandbox waits as its card, empty.
                 <div key={i} className="blk" data-kind="sandbox" />
+              ) : row.kind === "app" ? (
+                <div key={i} className="blk" data-kind="app" />
               ) : (
                 <div key={i} className="blk" data-kind={row.kind} data-indent={row.indent}>
                   {Array.from({ length: row.lines }, (_, line) => (

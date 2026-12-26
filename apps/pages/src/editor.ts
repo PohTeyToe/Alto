@@ -86,8 +86,10 @@ const FORMATS: [Mark, TextFormatType][] = [
   ["highlight", "highlight"],
 ];
 
-/** The kinds drawn whole over their rows, with text of their own making: a table's rows, a sandbox's files. */
-type Drawn = "table" | "sandbox";
+/** The kinds drawn whole over their rows, with text of their own making: a table's rows, a sandbox's files, the page an app shows, a grid's components, an example's code. */
+const DRAWN = ["table", "sandbox", "app", "grid", "example"] as const;
+type Drawn = (typeof DRAWN)[number];
+const isDrawn = (kind: unknown): kind is Drawn => DRAWN.some((k) => k === kind);
 /**
  * A table's or a sandbox's row in Lexical's tree: one node with no caret in it, as a rule is, that holds the block's
  * text (a table's rows, doc.ts's tableText; a sandbox's files, its sandboxText). Its element is only the room the
@@ -103,7 +105,7 @@ class TableNode extends DecoratorNode<null> {
     return new TableNode(node.__kind, node.__text, node.__key);
   }
   static importJSON(json: SerializedLexicalNode & { kind?: string; text?: string }) {
-    return new TableNode(json.kind === "sandbox" ? "sandbox" : "table", typeof json.text === "string" ? json.text : "");
+    return new TableNode(isDrawn(json.kind) ? json.kind : "table", typeof json.text === "string" ? json.text : "");
   }
   constructor(kind: Drawn = "table", text = "", key?: NodeKey) {
     super(key);
@@ -231,7 +233,7 @@ const samePos = (a: Pos, b: Pos) => a.id === b.id && a.at === b.at;
 
 /** The blocks with an edit made in them. */
 function edited(blocks: Block[], edit: Edit): Block[] {
-  const page = { title: "", icon: "", cover: "", coverMotion: false, pinned: false, parent: "", details: false, tags: [], created: 0, author: "", blocks: Object.fromEntries(blocks.map((b) => [b.id, b])), order: blocks.map((b) => b.id) };
+  const page = { title: "", icon: "", cover: "", coverMotion: false, pinned: false, parent: "", details: false, tags: [], created: 0, author: "", blocks: Object.fromEntries(blocks.map((b) => [b.id, b])), order: blocks.map((b) => b.id), files: {} };
   apply(page, edit);
   return page.order.map((id) => page.blocks[id]!);
 }
@@ -333,7 +335,7 @@ function $nodes<B extends Loose>(blocks: B[], made: (node: LexicalNode, block: B
   for (const b of blocks) {
     if (!LISTS.includes(b.kind)) {
       lists = [];
-      const node = b.kind === "divider" ? $createHorizontalRuleNode() : b.kind === "table" || b.kind === "sandbox" ? new TableNode(b.kind, b.text) : (b.kind === "math" ? $createCodeNode(MATH) : b.kind === "code" ? $createCodeNode() : b.kind === "callout" ? new CalloutNode(b) : b.kind === "quote" ? $createQuoteNode() : b.kind === "text" ? $createParagraphNode() : $createHeadingNode(b.kind as "h1" | "h2" | "h3")).append(...$inline(runsOf(b)));
+      const node = b.kind === "divider" ? $createHorizontalRuleNode() : isDrawn(b.kind) ? new TableNode(b.kind, b.text) : (b.kind === "math" ? $createCodeNode(MATH) : b.kind === "code" ? $createCodeNode() : b.kind === "callout" ? new CalloutNode(b) : b.kind === "quote" ? $createQuoteNode() : b.kind === "text" ? $createParagraphNode() : $createHeadingNode(b.kind as "h1" | "h2" | "h3")).append(...$inline(runsOf(b)));
       out.push(node);
       made(node, b);
       continue;
@@ -376,8 +378,11 @@ type Step = { before: Block[]; after: Block[]; was?: Sel; now?: Sel; group?: str
  * What turns a step's page fields from what it left (`from`) to `to`, on the page as it is now: a field someone changed
  * since stays as they left it, and of the tags only the ones the step added or removed change.
  */
-function turned({ tags: left, ...from }: Edit, { tags: aim, ...to }: Edit, now: Page): Edit {
+function turned({ tags: left, files: held, ...from }: Edit, { tags: aim, files: put, ...to }: Edit, now: Page): Edit {
   const back: Edit = Object.fromEntries(Object.entries(to).filter(([f]) => now[f as keyof typeof to & keyof Page] === from[f as keyof typeof from]));
+  // Its files one at a time: one that was changed again since stays as it is.
+  const files = Object.entries(put ?? {}).filter(([path]) => (now.files[path] ?? null) === (held?.[path] ?? null));
+  if (files.length) back.files = Object.fromEntries(files);
   if (!left || !aim) return back;
   if (now.tags.join("\n") === left.join("\n")) return { ...back, tags: aim };
   const tags = now.tags.filter((t) => aim.includes(t) || !left.includes(t));
@@ -1000,7 +1005,7 @@ export class Editor {
       this.#rebuild(next);
     }
     if (!fields.length) return;
-    const step = { before: Object.fromEntries(fields.map((f) => [f, was[f]])), after: page };
+    const step = { before: { ...Object.fromEntries(fields.map((f) => [f, was[f]])), ...(page.files && { files: Object.fromEntries(Object.keys(page.files).map((path) => [path, was.files[path] ?? null])) }) }, after: page };
     const drew = this.#undo.at(-1);
     if (drew && drew !== last) drew.page = step;
     else {
@@ -1074,7 +1079,7 @@ export class Editor {
     this.#opts.onSelect();
   }
 
-  /** The "/" and what was typed after it become a block of `kind`: this one if it holds nothing else, else a new one under it. With no kind they are only taken out. `text`: what the new block starts with, as plain words. Answers a rule's or a table's id, which is always a new block. */
+  /** The "/" and what was typed after it become a block of `kind`: this one if it holds nothing else, else a new one under it. With no kind they are only taken out. `text`: what the new block starts with, as plain words. Answers the id of a block that is drawn over its row (SOLIDS), which is always a new one. */
   pick(kind?: Kind, text = ""): string | undefined {
     const s = this.slash;
     const i = s ? this.#index(s.id) : -1;
@@ -1092,10 +1097,10 @@ export class Editor {
     const id = this.#opts.id();
     const first: Run[] = text ? [{ text, marks: 0 }] : [];
     if (SOLIDS.includes(kind)) {
-      // A line to go on typing under it: the caret is there after a rule or a sandbox. A table takes the keyboard itself (main.tsx).
+      // A line to go on typing under it: the caret is there after a rule or a sandbox. A table, a grid and an example take the keyboard themselves (main.tsx).
       const line = made(this.#opts.id(), "text", []);
       blocks.splice(i, 1, ...(length(rest) ? [withRuns(b, rest)] : []), made(id, kind, first), line);
-      this.#rebuild(blocks, kind === "table" ? undefined : caret(line.id, 0));
+      this.#rebuild(blocks, kind === "table" || kind === "grid" || kind === "example" ? undefined : caret(line.id, 0));
       return id;
     }
     if (!length(rest)) {

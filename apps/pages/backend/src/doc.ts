@@ -12,12 +12,12 @@
 //
 // A backslash before one of \ * ~ ` [ ] < = writes it plainly, and a line break inside a block is "\n". A code block's
 // words are plain: nothing in them is a mark. So are a math block's, which are LaTeX: the page shows the equation they
-// write. A sandbox's are its files as JSON, a list of each one's path and its text, plain too:
+// write. An example's are code too: how a component of the page's own files is used, which shows it live. A sandbox's are its files as JSON, a list of each one's path and its text, plain too:
 // [["index.html","<h1>Hi</h1>"],["src/main.js","…"]]. Its index.html is a page the app shows, with the files it
 // names beside it, and its scripts run once a person presses Run; HTML alone is that one page (sandboxFiles). A callout's are inline Markdown, as a paragraph's: it is a note set apart on a ground of its own. A table's are its rows as JSON, each a list of its cells'
 // words, the first row its headings: [["Name","Due"],["Ana","4 March"]]. Its cells are plain too.
 
-export const KINDS = ["text", "h1", "h2", "h3", "bullet", "number", "todo", "quote", "callout", "code", "math", "sandbox", "table", "divider"] as const;
+export const KINDS = ["text", "h1", "h2", "h3", "bullet", "number", "todo", "quote", "callout", "code", "math", "sandbox", "app", "grid", "example", "table", "divider"] as const;
 export type Kind = (typeof KINDS)[number];
 
 /** The colors by their names: what words are written in and stand on (src/inline.ts), and the ground a callout has. The page draws each in its own light and dark. */
@@ -27,7 +27,7 @@ export type Color = (typeof COLORS)[number];
 /** The kinds whose text is code, kept as it is typed: no marks, no links. */
 export const CODES: readonly Kind[] = ["code", "math"];
 /** The kinds that are one thing on the page, with no caret in them: picked, moved and deleted whole. */
-export const SOLIDS: readonly Kind[] = ["table", "sandbox", "divider"];
+export const SOLIDS: readonly Kind[] = ["table", "sandbox", "app", "grid", "example", "divider"];
 
 /** The most a table holds. Its JSON is a block's text, so MAX.text bounds it too. */
 export const TABLE = { rows: 200, columns: 20 };
@@ -56,7 +56,7 @@ export const LISTS: readonly Kind[] = ["bullet", "number", "todo"];
 export type Block = {
   id: string;
   kind: Kind;
-  /** Its words, as inline Markdown; a code block's are plain; a table's are its rows (tableText) and a sandbox's its files (sandboxText). A divider's is "". */
+  /** Its words, as inline Markdown; a code block's are plain; a table's are its rows (tableText) a sandbox's its files (sandboxText), an app's the page of it that shows (appPage), and a grid's its rows of boxes (gridText). A divider's is "". */
   text: string;
   /** A ticked to-do. */
   checked?: true;
@@ -92,10 +92,12 @@ export type Page = {
   author: string;
   blocks: Record<string, Block>;
   order: string[];
+  /** The code its examples are made of, by path: components and styles. A page with any is a sandbox page, whose Code tab shows them; most have none. */
+  files: Record<string, string>;
 };
 
 /** The assistant's page header and both read tools share these fields. The live state also carries comments and peers. */
-export function metadataOf(page: Page): Omit<Page, "blocks" | "order"> {
+export function metadataOf(page: Page): Omit<Page, "blocks" | "order" | "files"> {
   const { title, icon, cover, coverMotion, pinned, parent, details, tags, created, author } = page;
   return { title, icon, cover, coverMotion, pinned, parent, details, tags, created, author };
 }
@@ -118,6 +120,8 @@ export type Edit = {
   /** Where blocks go, one after another: after that block, or first (null). One whose `after` is gone stays where it is. */
   place?: { id: string; after: string | null }[];
   remove?: string[];
+  /** Files of its code that are new or changed, each whole by its path; null takes one away. */
+  files?: Record<string, string | null>;
 };
 
 // `chars` is all the blocks' text together. The file's host loads the whole page (SQLite's rows, then its blocks) and
@@ -258,6 +262,15 @@ export function readWhere(said: unknown): Where | undefined {
   return undefined;
 }
 
+/**
+ * The page of another app that an app block shows, from its text: that app's DID, then the page's path in it
+ * (did:web:alto-os.com:apps:kit/components). Undefined where the text isn't one.
+ */
+export function appPage(text: string): { app: string; path: string } | undefined {
+  const [, app, path] = /^(did:[a-z0-9]+:[\w.:%-]+)(\/(?![/\\])\S*)$/.exec(text.trim()) ?? [];
+  return app && path ? { app, path } : undefined;
+}
+
 /** What a sandbox holds at most: its files, and the letters of one's path. */
 export const SANDBOX = { files: 24, path: 80 };
 /** One of a sandbox's files: where it is, folders and name with a stroke between them, and what it holds. */
@@ -292,8 +305,31 @@ export function sandboxFiles(text: string): SandboxFile[] {
   }
   return files;
 }
+/** What the files of a sandbox page hold at most: how many, and all their text together. Each is as long as a block at most. */
+export const PROJECT = { files: 100, chars: 500_000 };
+
 /** A sandbox's text from its files: how the page keeps it, so two that hold the same are the same text. */
 export const sandboxText = (files: SandboxFile[]): string => JSON.stringify([...files].sort((a, b) => (a.path < b.path ? -1 : a.path > b.path ? 1 : 0)).map((f) => [f.path, f.text]));
+
+/** The most cells a grid holds, and how many of them side by side; and the letters of a cell's name. */
+export const GRID = { cells: 48, across: 3, name: 80 };
+/** One of a grid's boxes: its name, and its HTML, which is drawn with the kit's styles. */
+export type Cell = { name: string; html: string };
+const isCell = (c: unknown): c is [string, string] => Array.isArray(c) && c.length === 2 && typeof c[0] === "string" && typeof c[1] === "string";
+/** A grid's rows of cells from its text: a list of rows, each a list of [name, html] pairs, as JSON. Throws, in words for whoever wrote it, when it isn't one. */
+export function gridRows(text: string): Cell[][] {
+  let list: unknown;
+  try {
+    list = JSON.parse(text);
+  } catch {
+    // Said below.
+  }
+  if (!Array.isArray(list) || list.flat().length > GRID.cells || !list.every((row): row is [string, string][] => Array.isArray(row) && row.length <= GRID.across && row.every(isCell)))
+    throw new Error(`A grid's text is its rows as JSON, each a list of up to ${GRID.across} [name, html] pairs, at most ${GRID.cells} in all: [[["Button","<button class=solid-btn>Create</button>"],["Field","<label class=field><input></label>"]]].`);
+  return list.map((row) => row.map(([name, html]) => ({ name, html })));
+}
+/** A grid's text from its rows: how the page keeps it, with no empty row. A name is one line, with no backtick, as a fence says it in Markdown (src/clip.ts). */
+export const gridText = (rows: readonly (readonly Cell[])[]): string => JSON.stringify(rows.filter((row) => row.length).map((row) => row.map((c) => [c.name.replace(/[\n`]/g, " ").slice(0, GRID.name), c.html])));
 
 /** A block as the page keeps it, from what a caller sent: only what its kind holds, so two that look alike are alike. */
 export function block(input: unknown): Block {
@@ -303,9 +339,10 @@ export function block(input: unknown): Block {
   if (kind === "divider") return { id: id(b.id), kind, text: "" };
   const given = b.text ?? "";
   if (typeof given !== "string" || given.length > MAX.text) throw new Error(`A block holds at most ${MAX.text.toLocaleString("en-US")} characters.`);
+  if (kind === "app" && !appPage(given)) throw new Error("An app block's text is an app's DID and the path of a page in it: did:web:alto-os.com:apps:kit/components.");
   // A table is kept as tableText writes it, so two that hold the same are the same text. One with no text is one cell.
   // A sandbox is kept as sandboxText writes it, the same way: HTML alone becomes its one page.
-  const text = kind === "table" ? tableText(given ? tableRows(given) : []) : kind === "sandbox" ? sandboxText(sandboxFiles(given)) : given;
+  const text = kind === "table" ? tableText(given ? tableRows(given) : []) : kind === "sandbox" ? sandboxText(sandboxFiles(given)) : kind === "grid" ? gridText(given ? gridRows(given) : []) : given;
   // What is kept can be longer than what was sent: JSON's quotes and escapes.
   if (text.length > MAX.text) throw new Error(`A block holds at most ${MAX.text.toLocaleString("en-US")} characters.`);
   const indent = LISTS.includes(kind) && Number.isInteger(b.indent) ? Math.min(Math.max(b.indent as number, 0), MAX.indent) : 0;
@@ -354,6 +391,21 @@ export function readEdit(input: unknown, page: Page): Edit {
     // One of each: a tag given twice is the first of the two.
     edit.tags = tags.filter((tag, i) => tags.indexOf(tag) === i);
   }
+  if (e.files !== undefined) {
+    if (typeof e.files !== "object" || !e.files || Array.isArray(e.files)) throw new Error('files is each file\'s text by its path, or null to take it away: { "button.tsx": "…", "old.css": null }.');
+    const files: Record<string, string | null> = {};
+    for (const [path, text] of Object.entries(e.files as Record<string, unknown>)) {
+      const problem = pathProblem(path);
+      if (problem) throw new Error(problem);
+      if (text !== null && (typeof text !== "string" || text.length > MAX.text)) throw new Error(`A file holds at most ${MAX.text.toLocaleString("en-US")} characters.`);
+      files[path] = text;
+    }
+    const size = (of: Record<string, string | null>) => Object.values(of).reduce((sum, text) => sum + (text?.length ?? 0), 0);
+    const after = { ...page.files, ...files };
+    if (Object.values(after).filter((text) => text !== null).length > PROJECT.files) throw new Error(`A page holds at most ${PROJECT.files} files.`);
+    if (size(after) > Math.max(PROJECT.chars, size(page.files))) throw new Error(`A page's files hold at most ${PROJECT.chars.toLocaleString("en-US")} characters.`);
+    edit.files = files;
+  }
   for (const flag of ["coverMotion", "pinned", "details"] as const) {
     if (e[flag] === undefined) continue;
     if (typeof e[flag] !== "boolean") throw new Error(`${flag} is true or false.`);
@@ -390,6 +442,10 @@ export function apply(page: Page, edit: Edit): void {
   if (edit.parent !== undefined && edit.parent !== page.parent) page.parent = edit.parent;
   if (edit.details !== undefined && edit.details !== page.details) page.details = edit.details;
   if (edit.tags !== undefined && edit.tags.join("\n") !== page.tags.join("\n")) page.tags = edit.tags;
+  for (const [path, text] of Object.entries(edit.files ?? {})) {
+    if (text === null) delete page.files[path];
+    else if (page.files[path] !== text) page.files[path] = text;
+  }
   // The order is made here and set once: the file's state keeps and sends each set of it whole.
   const was = page.order;
   let order = [...was];

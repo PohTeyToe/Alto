@@ -2,20 +2,20 @@
 // and the assistant in the page, which changes the page as the person it works for (src/assistant.ts). One wording, so
 // an agent and the assistant are told the same thing about the same page.
 import { BACKGROUNDS } from "alto-ui/kit/bg-colors";
-import { COLORS, COMMENTS, KINDS, MAX } from "./doc";
+import { COLORS, COMMENTS, KINDS, MAX, PROJECT } from "./doc";
 import { GLYPHS } from "./glyphs";
 
 export const INLINE = "Inline Markdown: **bold**, *italic*, <u>underline</u>, ~~struck~~, ==highlighted==, `code`, [words](https://…), [a page's name](page:<that page's file id>) for a link to another of the person's pages, <color red>words in a color</color> and <bg yellow>words on one</bg> (gray, brown, orange, yellow, green, blue, purple, pink or red); a backslash before one of \\ * ~ ` [ ] < = writes it plainly.";
 
 /** What a page is, in a few lines: an MCP server's instructions begin with it, and so does what the assistant is told. */
-export const GUIDE = `A page of writing: a title, an icon and a cover if it has them, and blocks in order (${KINDS.join(", ")}). read gives them. edit changes them by block id: put adds or replaces whole blocks, place moves them, remove deletes them. A block's text is inline Markdown; write a list as one block per row.`;
+export const GUIDE = `A page of writing: a title, an icon and a cover if it has them, and blocks in order (${KINDS.join(", ")}). read gives them. edit changes them by block id: put adds or replaces whole blocks, place moves them, remove deletes them. A block's text is inline Markdown; write a list as one block per row. A page with files is a sandbox page: its files are code (React components and CSS) that every example block on it draws from, so a design system is written as a document with its components live in it.`;
 
 export const BLOCK = {
   type: "object",
   properties: {
     id: { type: "string", description: "1 to 64 letters, digits, - or _. Make one up for a new block." },
-    kind: { type: "string", enum: [...KINDS], description: "text is a paragraph; bullet, number and todo are rows of a list; divider is a line across the page; callout is a note that stands out; math is an equation; sandbox is a small web page shown over its files; table is rows of cells." },
-    text: { type: "string", description: `Its words. ${INLINE} A code block's are plain, with its line breaks. A math block's are its equation in LaTeX, plain too, with no $ around it: E = mc^2. A sandbox's are its files as JSON, a list of [path, text] pairs with each file's text plain: [["index.html","<link rel=stylesheet href=src/styles.css><h1>Hi</h1><script src=src/main.js></script>"],["src/main.js","…"],["src/styles.css","…"]]. index.html is the page shown, with the stylesheets, scripts and images it names by their paths among the files; a script's import of another file is not followed. HTML alone is taken as index.html. It is shown without scripts until a person presses Run. A table's are its rows as JSON, each a list of its cells' plain words, the first row its headings: [["Name","Due"],["Ana","4 March"]]. A divider has none.` },
+    kind: { type: "string", enum: [...KINDS], description: "text is a paragraph; bullet, number and todo are rows of a list; divider is a line across the page; callout is a note that stands out; math is an equation; sandbox is a small web page shown over its files; app is a page of another Alto app, live; grid is boxes of HTML in rows, each with its name, look and code; example is a component of the page's own files, live, with the code that uses it; table is rows of cells." },
+    text: { type: "string", description: `Its words. ${INLINE} A code block's are plain, with its line breaks. A math block's are its equation in LaTeX, plain too, with no $ around it: E = mc^2. A sandbox's are its files as JSON, a list of [path, text] pairs with each file's text plain: [["index.html","<link rel=stylesheet href=src/styles.css><h1>Hi</h1><script src=src/main.js></script>"],["src/main.js","…"],["src/styles.css","…"]]. index.html is the page shown, with the stylesheets, scripts and images it names by their paths among the files; a script's import of another file is not followed. HTML alone is taken as index.html. With an App.tsx (or App.jsx, or either in src/) the sandbox is a React app instead: that file's default export is shown, and it may import the other files, react, react-dom, @ui-sdk/react/<part>, @hugeicons/react and @hugeicons/core-free-icons; every .css file is applied. It is shown without scripts until a person presses Run. An app's is that app's DID and the path of a page it lets others show: did:web:alto-os.com:apps:kit/components. A grid's are its rows as JSON, each a list of up to 3 [name, html] pairs side by side: [[["Button","<button class=solid-btn>Create</button>"],["Field","<label class=field><input></label>"]]]; each is drawn with the styles of Alto's kit, by its class names. An example's are the JSX that uses the page's files, and what they export is there by its name with no import: <Button tone="quiet">Save</Button>. For state or an import of its own it is a whole module instead, with an export default. It has the same packages as a React sandbox, every .css file of the page is applied, and it runs once a person presses Run on the page. A table's are its rows as JSON, each a list of its cells' plain words, the first row its headings: [["Name","Due"],["Ana","4 March"]]. A divider has none.` },
     checked: { type: "boolean", description: "A ticked to-do (kind todo)." },
     indent: { type: "integer", description: `How far in a list's row is set, 0 to ${MAX.indent} (bullet, number, todo).` },
     color: { type: "string", enum: [...COLORS], description: "The color of a callout's ground (kind callout). Without it, the plain one." },
@@ -26,7 +26,7 @@ export const BLOCK = {
 } as const;
 
 export const READ = {
-  description: `The page's title, its icon and cover ("" for none), whether it is pinned, the page it is a subpage of (parent, a file's id, "" for none), its tags, whether its details show under its title (details), when it was first written on (created, in milliseconds, 0 if never) and by whom (author, their id in this app), its blocks, in order, and the comments beside it (comments: each its id, author, at, text, and agent where an agent wrote it; an answer names its thread's first comment as parent; a thread's first may name the block and the words it is about, and is resolved once settled; reactions are who answered it with which emoji). ${INLINE}`,
+  description: `The page's title, its icon and cover ("" for none), whether it is pinned, the page it is a subpage of (parent, a file's id, "" for none), its tags, whether its details show under its title (details), when it was first written on (created, in milliseconds, 0 if never) and by whom (author, their id in this app), its blocks, in order, the files its examples are made of (files: each one's text by its path; {} where it is no sandbox page), and the comments beside it (comments: each its id, author, at, text, and agent where an agent wrote it; an answer names its thread's first comment as parent; a thread's first may name the block and the words it is about, and is resolved once settled; reactions are who answered it with which emoji). ${INLINE}`,
   parameters: { type: "object", properties: {} },
 };
 
@@ -58,7 +58,7 @@ export const RESOLVE = {
 };
 
 export const EDIT = {
-  description: `Changes the page. put: blocks that are new or changed, whole (a new one goes last unless place names it). place: where blocks go, one after another, each after another block's id or first (null). remove: ids. A page holds at most ${MAX.blocks} blocks of ${MAX.text} characters, ${MAX.chars} in all. The same edit sent twice changes nothing more. Answers how many blocks the page has.`,
+  description: `Changes the page. put: blocks that are new or changed, whole (a new one goes last unless place names it). place: where blocks go, one after another, each after another block's id or first (null). remove: ids. files: the code its examples draw from, by path. A page holds at most ${MAX.blocks} blocks of ${MAX.text} characters, ${MAX.chars} in all. The same edit sent twice changes nothing more. Answers how many blocks the page has.`,
   parameters: {
     type: "object",
     properties: {
@@ -73,6 +73,7 @@ export const EDIT = {
       put: { type: "array", items: BLOCK },
       place: { type: "array", items: { type: "object", properties: { id: { type: "string" }, after: { type: ["string", "null"] } }, required: ["id", "after"] } },
       remove: { type: "array", items: { type: "string" } },
+      files: { type: "object", additionalProperties: { type: ["string", "null"] }, description: `Files of a sandbox page that are new or changed, each whole by its path, or null to take it away: { "button.tsx": "export function Button…", "styles.css": "…" }. A page's first file makes it a sandbox page. At most ${PROJECT.files} files of ${MAX.text} characters, ${PROJECT.chars} in all. They import each other by path ("./button"), and react, react-dom, @ui-sdk/react/<part>, @hugeicons/react and @hugeicons/core-free-icons.` },
     },
   },
 };
