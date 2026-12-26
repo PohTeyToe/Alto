@@ -4626,7 +4626,7 @@ export class AppRunner extends DurableObject<Env> {
               await this.#orEnd(this.#withFacet((facet) => facet.__altoScheduled(id, data, info)));
             }
           : undefined,
-        // Moved to Trash while the batch runs: what is left of it waits for the restore.
+        // Moved to Trash while the batch runs: the handler that cut off and what is left wait for the restore.
         live,
       ),
     );

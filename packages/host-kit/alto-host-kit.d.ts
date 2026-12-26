@@ -501,8 +501,8 @@ export declare class Schedules {
   schedule(at: unknown, data: unknown, options?: unknown): Promise<string>;
   cancel(id: unknown): Promise<boolean>;
   arm(): Promise<void>;
-  /** The runtime's wake. `deliver` undefined: the actor can't run now; its schedules wait. */
-  run(deliver: Deliver | undefined, canRun?: () => boolean): Promise<void>;
+  /** The runtime's wake. `deliver` undefined: the actor can't run now; its schedules wait. `canRun`, asked before each delivery and after one that failed: false (the actor was stopped) leaves what is due as it is, on the same try. */
+  run(deliver: Deliver | undefined, canRun: () => boolean): Promise<void>;
   clear(): void;
 }
 

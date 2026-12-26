@@ -164,15 +164,10 @@ const schedulesIn = (
   db: DatabaseSync,
   id: string,
   o: Pick<FilesOptions, "now" | "setWake">,
-  checkRunning?: () => void,
   log?: ScheduleRuntime["log"],
 ) =>
   new Schedules({
-    exec: (q, ...a) => {
-      // Stopping the box rejects onSchedule. Leave the same attempt due, even on its last try.
-      checkRunning?.();
-      return db.prepare(q).all(...a);
-    },
+    exec: (q, ...a) => db.prepare(q).all(...a),
     setAlarm: (at) => o.setWake(id, at),
     now: o.now,
     ...(log ? { log } : {}),
@@ -485,13 +480,7 @@ function openFile(o: FilesOptions) {
       }
       tryPersistChange();
     };
-    let stopped = false;
-    const checkRunning = () => {
-      if (stopped)
-        throw new FileError("box-stopped", "This file's box was stopping. Call it again.", 503);
-    };
-    const schedules = schedulesIn(db, id, o, checkRunning, (_, fields) => {
-      const { attempt, attempts, retryInMs, message } = fields;
+    const schedules = schedulesIn(db, id, o, (_, { attempt, attempts, retryInMs, message }) => {
       o.onScheduleError?.(id, retryInMs === undefined ? `onSchedule failed ${attempts} times, so this schedule is dropped: ${message}` : `onSchedule failed (try ${attempt}, the next in ${Number(retryInMs) / 1000} s): ${message}`);
     });
     if (o.unarmed.has(id)) {
@@ -533,6 +522,7 @@ function openFile(o: FilesOptions) {
       new Set([...o.store.shellOrigins(), ...(o.appOrigins?.(did) ?? [])]);
 
     let current: Live | undefined;
+    let stopped = false;
     let calls = 0;
     let wake: (() => void) | undefined;
     // One start or switch at a time: two requests that both find a new build mustn't both start a box for it.
@@ -639,7 +629,7 @@ function openFile(o: FilesOptions) {
     const file = () => {
       const row = o.store.file(id);
       if (!row) throw new FileError("no-actor", "This file was deleted.", 404);
-      checkRunning();
+      if (stopped) throw new FileError("box-stopped", "This file's box was stopping. Call it again.", 503);
       return row;
     };
 

@@ -157,10 +157,11 @@ export class Schedules {
 
   /**
    * The runtime's wake: delivers what is due, then arms the next wake. `deliver` undefined: the LiveWorker can't
-   * run right now (no build started); its schedules wait. `canRun`, asked before each delivery: false (the LiveWorker
-   * went to Trash during the batch) stops it there, the rest untouched and with no wake, as with `deliver` undefined.
+   * run right now (no build started); its schedules wait. `canRun`, asked before each delivery and after one that
+   * failed: false (the LiveWorker went to Trash or its host stops) ends the batch there, with no wake, as with
+   * `deliver` undefined. A handler that this cut off didn't fail: its schedule stays due, on the same try.
    */
-  async run(deliver: Deliver | undefined, canRun?: () => boolean): Promise<void> {
+  async run(deliver: Deliver | undefined, canRun: () => boolean): Promise<void> {
     // The wake that called this is spent: none is set now.
     this.#armed = null;
     this.#wokeAt = this.#now();
@@ -170,7 +171,7 @@ export class Schedules {
     const due = exec(`SELECT id, data, attempts FROM schedules WHERE at <= ? ORDER BY at LIMIT ${SCHEDULE_LIMITS.batch}`, this.#now());
     {
       for (const row of due) {
-        if (canRun && !canRun()) return;
+        if (!canRun()) return;
         // Cancelled or replaced by a handler earlier in this batch.
         if (!exec(`SELECT 1 AS x FROM schedules WHERE id = ?`, row.id as string).length) continue;
         const attempt = (row.attempts as number) + 1;
@@ -180,6 +181,7 @@ export class Schedules {
           await deliver(row.id as string, JSON.parse(row.data as string), { attempt });
           exec(`DELETE FROM schedules WHERE id = ?`, row.id as string);
         } catch (e) {
+          if (!canRun()) return;
           const message = e instanceof Error ? e.message : String(e);
           if (attempt >= SCHEDULE_LIMITS.attempts) {
             exec(`DELETE FROM schedules WHERE id = ?`, row.id as string);
