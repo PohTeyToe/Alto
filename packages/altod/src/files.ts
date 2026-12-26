@@ -626,10 +626,11 @@ function openFile(o: FilesOptions) {
       }
     };
 
+    const boxStopped = () => new FileError("box-stopped", "This file's box was stopping. Call it again.", 503);
     const file = () => {
       const row = o.store.file(id);
       if (!row) throw new FileError("no-actor", "This file was deleted.", 404);
-      if (stopped) throw new FileError("box-stopped", "This file's box was stopping. Call it again.", 503);
+      if (stopped) throw boxStopped();
       return row;
     };
 
@@ -769,7 +770,9 @@ function openFile(o: FilesOptions) {
       try {
         // A box that can't start is the host's trouble, not a try of the app's: its schedules wait as they are.
         await withWorker(async () => {});
-        await schedules.run((...due) => withWorker((worker) => worker.scheduled(...due)), () => !stopped);
+        const end = await schedules.run((...due) => withWorker((worker) => worker.scheduled(...due)), () => !stopped);
+        // This instance ended under a handler, and altod may go on without it: a wake that failed is tried again (wakes.ts).
+        if (end === "waiting") throw boxStopped();
         return new Response(null, { status: 204 });
       } catch (e) {
         return answer(e, "wake-failed", 500);

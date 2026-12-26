@@ -54,6 +54,12 @@ export interface ScheduleOptions {
 /** What delivers one schedule to the app: resolves when onSchedule resolved, throws when it threw. */
 export type Deliver = (id: string, data: unknown, info: { attempt: number }) => Promise<unknown>;
 
+/**
+ * How a wake ended. "done": the next one is armed. "waiting": the LiveWorker can't run or was stopped, so what is due
+ * waits and no wake is armed for it. The host arms or wakes again once it can run.
+ */
+export type WakeEnd = "done" | "waiting";
+
 export class Schedules {
   readonly #rt: ScheduleRuntime;
   /** Ids whose handler is running now: not pending. */
@@ -158,20 +164,20 @@ export class Schedules {
   /**
    * The runtime's wake: delivers what is due, then arms the next wake. `deliver` undefined: the LiveWorker can't
    * run right now (no build started); its schedules wait. `canRun`, asked before each delivery and after one that
-   * failed: false (the LiveWorker went to Trash or its host stops) ends the batch there, with no wake, as with
+   * failed: false (the LiveWorker went to Trash or its host stops) ends the batch there, "waiting" as with
    * `deliver` undefined. A handler that this cut off didn't fail: its schedule stays due, on the same try.
    */
-  async run(deliver: Deliver | undefined, canRun: () => boolean): Promise<void> {
+  async run(deliver: Deliver | undefined, canRun: () => boolean): Promise<WakeEnd> {
     // The wake that called this is spent: none is set now.
     this.#armed = null;
     this.#wokeAt = this.#now();
     // Nothing can run them now: they wait, with no wake, until a schedule, a cancel or the host (a restore) arms it.
-    if (!deliver) return;
+    if (!deliver) return "waiting";
     const exec = this.#rt.exec;
     const due = exec(`SELECT id, data, attempts FROM schedules WHERE at <= ? ORDER BY at LIMIT ${SCHEDULE_LIMITS.batch}`, this.#now());
     {
       for (const row of due) {
-        if (!canRun()) return;
+        if (!canRun()) return "waiting";
         // Cancelled or replaced by a handler earlier in this batch.
         if (!exec(`SELECT 1 AS x FROM schedules WHERE id = ?`, row.id as string).length) continue;
         const attempt = (row.attempts as number) + 1;
@@ -181,7 +187,7 @@ export class Schedules {
           await deliver(row.id as string, JSON.parse(row.data as string), { attempt });
           exec(`DELETE FROM schedules WHERE id = ?`, row.id as string);
         } catch (e) {
-          if (!canRun()) return;
+          if (!canRun()) return "waiting";
           const message = e instanceof Error ? e.message : String(e);
           if (attempt >= SCHEDULE_LIMITS.attempts) {
             exec(`DELETE FROM schedules WHERE id = ?`, row.id as string);
@@ -197,6 +203,7 @@ export class Schedules {
       }
     }
     await this.arm();
+    return "done";
   }
 
   /** Forgets every schedule (the LiveWorker was deleted). */

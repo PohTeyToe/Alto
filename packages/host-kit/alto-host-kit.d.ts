@@ -495,6 +495,8 @@ export interface ScheduleOptions {
   /** Replaces any pending schedule of this actor with the same key. */
   key?: string;
 }
+/** How a wake ended. "waiting": the actor can't run or was stopped, so what is due waits and no wake is set for it: the host arms or wakes again once it can run. */
+export type WakeEnd = "done" | "waiting";
 export declare class Schedules {
   constructor(runtime: ScheduleRuntime);
   /** The schedule being delivered isn't pending: it doesn't count toward the cap and no key replaces it. */
@@ -502,7 +504,7 @@ export declare class Schedules {
   cancel(id: unknown): Promise<boolean>;
   arm(): Promise<void>;
   /** The runtime's wake. `deliver` undefined: the actor can't run now; its schedules wait. `canRun`, asked before each delivery and after one that failed: false (the actor was stopped) leaves what is due as it is, on the same try. */
-  run(deliver: Deliver | undefined, canRun: () => boolean): Promise<void>;
+  run(deliver: Deliver | undefined, canRun: () => boolean): Promise<WakeEnd>;
   clear(): void;
 }
 

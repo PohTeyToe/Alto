@@ -4618,8 +4618,9 @@ export class AppRunner extends DurableObject<Env> {
         return;
       }
     }
-    await loggedAlarm("AppRunner", () =>
-      this.#schedules.run(
+    await loggedAlarm("AppRunner", async () => {
+      // "waiting" needs nothing here: the file is in Trash, and its restore arms the wake (#finishRestore), or has no build.
+      await this.#schedules.run(
         this.#running() && live()
           ? async (id, data, info) => {
               await this.#scheduleRuns();
@@ -4628,8 +4629,8 @@ export class AppRunner extends DurableObject<Env> {
           : undefined,
         // Moved to Trash while the batch runs: the handler that cut off and what is left wait for the restore.
         live,
-      ),
-    );
+      );
+    });
     await this.wakeForMaker();
   }
 }
