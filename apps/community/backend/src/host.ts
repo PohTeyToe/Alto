@@ -505,7 +505,7 @@ export class Store {
     this.#sql(`INSERT INTO channels (id, name, topic, forum, post_tags, category, pos, admins_only, slow, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`, c.id, c.name, c.topic, c.forum ? 1 : 0, JSON.stringify(c.tags), c.category, c.pos, c.adminsOnly ? 1 : 0, c.slow, c.at);
   }
   setChannel(c: Channel): void {
-    this.#sql(`UPDATE channels SET name = ?, topic = ?, post_tags = ?, category = ?, pos = ?, admins_only = ?, slow = ? WHERE id = ?`, c.name, c.topic, JSON.stringify(c.tags), c.category, c.pos, c.adminsOnly ? 1 : 0, c.slow, c.id);
+    this.#sql(`UPDATE channels SET name = ?, topic = ?, forum = ?, post_tags = ?, category = ?, pos = ?, admins_only = ?, slow = ? WHERE id = ?`, c.name, c.topic, c.forum ? 1 : 0, JSON.stringify(c.tags), c.category, c.pos, c.adminsOnly ? 1 : 0, c.slow, c.id);
   }
   /** A channel and everything in it: its threads, its messages with their reactions and files, pins and read markers. */
   removeChannel(id: string): void {
@@ -1036,6 +1036,17 @@ const CommunityHost = resource((file: CommunityFile) => {
     return m && (m.thread ?? m.channel) === stream ? m.n : reject(`${what} names a message of this channel or thread.`, "not-found");
   };
 
+  /** Gives a message other words, for its author. */
+  const reword = (ctx: StatewireHost.Ctx, m: Message, raw: string) => {
+    const kept = words(raw, !!m.files);
+    if (kept === m.text) return;
+    const mentions = mentioned(ctx, kept, m.mentions);
+    file.store.edit(m.id, kept, mentions, Date.now());
+    tell(mentions, m.id, m.author, m.thread ?? m.channel, m.n);
+    if (m.authorKind === "person") hear(mentions, m.id, m.channel, m.thread);
+    changed(m);
+  };
+
   const commands = useStatewireCommands({
     /** The caller's own id, which the page reads its markers and name by. One the member list doesn't have yet is looked up. */
     me() {
@@ -1119,13 +1130,7 @@ const CommunityHost = resource((file: CommunityFile) => {
       const m = messageOfId(id);
       within(this.caller, m.channel, m.thread);
       if (m.authorKind !== me.kind || m.author !== me.id) reject("Only its author edits a message.", "forbidden");
-      const kept = words(raw, !!m.files);
-      if (kept === m.text) return { id };
-      const mentions = mentioned(this, kept, m.mentions);
-      file.store.edit(id, kept, mentions, Date.now());
-      tell(mentions, id, m.author, m.thread ?? m.channel, m.n);
-      if (me.kind === "person") hear(mentions, id, m.channel, m.thread);
-      changed(m);
+      reword(this, m, raw);
       return { id };
     },
     delete(id: string) {
@@ -1194,7 +1199,14 @@ const CommunityHost = resource((file: CommunityFile) => {
       const c = channelOf(channel);
       checkId(id, "post");
       const had = state.threads.find((t) => t.id === id);
-      if (had && had.channel === c.id && had.root === id && had.by === user) return { id };
+      if (had && had.channel === c.id && had.root === id && had.by === user) {
+        // Sent again after its answer was lost, it is as it was sent last.
+        const next = { title: text(title, LIMITS.title, "A post's title", true), tags: tagsOf(tags, c.tags) };
+        reword(this, messageOfId(id), raw);
+        Object.assign(had, next);
+        file.store.setThread(had);
+        return { id };
+      }
       if (!c.forum) reject(`#${c.name} takes messages, not posts.`, "not-forum");
       freshStream(id);
       if (file.store.message(id)) reject("That id is taken. Send a new one.", "taken");
@@ -1281,7 +1293,16 @@ const CommunityHost = resource((file: CommunityFile) => {
     channelNew(id: string, name: string, category: string | null, forum = false) {
       admin(this, "make channels");
       checkId(id, "channel");
-      if (state.channels.some((c) => c.id === id)) return { id };
+      const had = state.channels.find((c) => c.id === id);
+      if (had) {
+        // Sent again after its answer was lost, it is as it was sent last.
+        const next = nameFor(name, id);
+        if (category !== null) categoryOf(category);
+        if (had.forum !== forum && had.last) reject(`#${had.name} was made, and someone wrote in it: what kind it is stays.`, "not-empty");
+        Object.assign(had, { name: next, forum: forum === true, ...(had.category !== category && { category, pos: siblings(category).length }) });
+        file.store.setChannel(had);
+        return { id };
+      }
       freshStream(id);
       if (state.channels.length >= LIMITS.channels) reject(`A community has at most ${LIMITS.channels} channels.`, "full");
       if (category !== null) categoryOf(category);

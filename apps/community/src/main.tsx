@@ -201,7 +201,9 @@ function CommunityPage({ worker, state, send, outbox, documents, me, canEdit, co
   }, [channel?.id, thread?.id, live]);
 
   /** What a dialog adds, by the dialog: once however often it is tried, and never later, when the dialog may be gone. */
-  const once = useOnce(outbox);
+  const sendOnce = useOnce(outbox);
+  // What went wrong before is over once it is tried again.
+  const once: typeof sendOnce = (key, send) => (setToasts([]), sendOnce(key, send));
   function post(p: Pending) {
     setPending((all) => [...all.filter((x) => x.id !== p.id), { ...p, failed: false }]);
     // The file has it. Still waiting a moment later, it was deleted before this page saw it.
@@ -1039,8 +1041,9 @@ function ChannelDialog({ editing, categories, send, once, problem, onClose, onDo
         if ((c.category ?? "") !== category) await send.channelMove(c.id, category || null, Number.MAX_SAFE_INTEGER);
         return true;
       }
-      // Made already where the second part failed before: no second channel.
-      made.current ??= (await once(dialog, (id) => send.channelNew(id, name, category || null, forum))).id;
+      const add = (id: string) => send.channelNew(id, name, category || null, forum);
+      // Made already where the second part failed before: no second channel, and it is as it was sent last.
+      made.current = (await (made.current ? add(made.current) : once(dialog, add))).id;
       if (topic.trim() || adminsOnly || slow !== "0" || tags.trim()) await send.channelEdit(made.current, more());
       onDone(made.current);
       return true;
