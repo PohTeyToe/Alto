@@ -3,7 +3,7 @@ import { Command as Root, CommandEmpty, CommandGroup, CommandGroupLabel, Command
 import { Dialog, DialogBackdrop, DialogClose, DialogContent } from "@ui-sdk/react/dialog";
 import { useState, type ReactNode } from "react";
 import { Icon, type AnyIcon } from "./icons";
-import { keyParts } from "./index";
+import { keyParts, useMac } from "./index";
 
 /** `about`: a line on what it does. `action`: what Enter does with it, "Open" without. `preview`: what shows beside the list in place of its icon, name and line. */
 export type CommandAction = { value: string; label: string; icon?: AnyIcon; shortcut?: string; end?: string; about?: string; action?: string; preview?: ReactNode; keywords?: string[]; disabled?: boolean; onSelect: () => void };
@@ -11,7 +11,7 @@ export type CommandGroups = { label: string; items: CommandAction[] }[];
 
 const Keys = ({ shortcut }: { shortcut: string }) => (
   <span className="command-keys">
-    {keyParts(shortcut).map((key) => (
+    {keyParts(shortcut, useMac()).map((key) => (
       <kbd key={key}>{key}</kbd>
     ))}
   </span>

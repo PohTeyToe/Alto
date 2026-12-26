@@ -2,7 +2,7 @@ import { useId, useLayoutEffect, useRef, useState, type CSSProperties, type Poin
 import { cx } from "./cx";
 
 // Only Chromium bends what is behind an element. Safari takes the filter and draws nothing, so it isn't given it.
-const BENDS = "userAgentData" in navigator;
+const BENDS = "userAgentData" in (globalThis.navigator ?? {});
 
 /** What the glass bends: how far each point's picture comes from, across in red and down in blue. Gray, the middle, stays where it is. */
 function map(width: number, height: number, radius: number) {
