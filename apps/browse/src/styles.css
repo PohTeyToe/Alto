@@ -5,10 +5,10 @@
 .panels-title:has(> .pill) {
   gap: 6px;
 }
-/* Its pills stand 12px clear of what is under them, in every panel alike. */
+/* Its pills stand 40px clear of what is under them, in every panel alike. */
 .panels-head {
-  height: 48px;
-  padding-bottom: 8px;
+  height: 76px;
+  padding-bottom: 36px;
 }
 /* The app's name, a menu, and Alto's, over the sidebar or before the app's. What is after it goes to the other end. */
 .app-name {
