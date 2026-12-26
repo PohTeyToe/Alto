@@ -1,4 +1,4 @@
-// Explore, the app: the store's list, an app's details in a sheet, and a search over them, in the landing page's own parts
+// Explore, the app: the store's list, an app's info in Alto's panel beside it (in a sheet of its own where Alto has none), and a search over them, in the landing page's own parts
 // (workers/dashboard/explore). The list is there at once from this build, then as alto-os.com has it now. Adding is
 // Alto's: this app names the one the person pressed, and hears which of its list they have.
 import { StrictMode, useEffect, useMemo, useState } from "react";
@@ -10,7 +10,7 @@ import "../../../workers/dashboard/explore/ds/bundle.css";
 import "../../../workers/dashboard/explore/explore.css";
 import "../../../workers/dashboard/explore/dark.css";
 import "./app.css";
-import { moreRows, stopped, toolsOf } from "./shell";
+import { moreRows, onShown, showInfo, stopped, toolsOf } from "./shell";
 import { AppDetails, AppSheet, type App } from "../../../workers/dashboard/explore/AppDetails";
 import { Apps } from "../../../workers/dashboard/explore/Apps";
 import { AppIcon } from "../../../workers/dashboard/explore/AppIcon";
@@ -72,7 +72,15 @@ function Explore() {
       })
       .finally(() => setAsking((dids) => dids.filter((d) => d !== app.did)));
   };
-  const show = (app: App) => (setDetail(app), setDetailed(true));
+  /** Whose info Alto has beside this page. */
+  const [beside, setBeside] = useState<string>();
+  useEffect(() => onShown(setBeside), []);
+  /** In Alto's panel, or this app's own sheet where Alto has none for it. */
+  const show = async (app: App) => {
+    if (await showInfo(app)) return;
+    setDetail(app);
+    setDetailed(true);
+  };
   const added = (app: App) => here.has(app.did);
   const adding = (app: App) => asking.includes(app.did);
   const byId = new Map(apps.map((app) => [`app-${app.did}`, app]));
@@ -89,14 +97,14 @@ function Explore() {
           )}
         </p>
       )}
-      <Apps apps={apps} t={t} open={add} onDetails={show} added={added} adding={adding} end={<IconButton icon="search-01" label={t.searchAlto} onClick={() => setFinding(true)} />} />
+      <Apps apps={apps} t={t} open={add} onDetails={(app) => void show(app)} beside={{ open: beside }} added={added} adding={adding} end={<IconButton icon="search-01" label={t.searchAlto} onClick={() => setFinding(true)} />} />
       <SearchDialog
         label={t.searchAlto}
         placeholder={t.searchAlto}
         emptyLabel={t.noMatch}
         groups={[{ label: t.apps, items: apps.map((app) => ({ id: `app-${app.did}`, label: app.name, keywords: [app.description, app.finds ?? ""], media: <AppIcon name={app.name} {...(app.icon && { icon: app.icon })} size={20} /> })) }]}
         preview={(item: { id?: string }) => (found(item) ? <AppPreview app={found(item)!} t={t} /> : null)}
-        onSelect={(item: { id?: string }) => found(item) && show(found(item)!)}
+        onSelect={(item: { id?: string }) => found(item) && void show(found(item)!)}
         open={finding}
         onClose={() => setFinding(false)}
       />

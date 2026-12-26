@@ -1,5 +1,6 @@
 // What Alto tells this app and no other (workers/dashboard/src/lib/store-lists.ts), so the SDK has no call for it: the rows
-// beside everyone's list, and the tools an app's files serve agents. And what it tells Alto: that it stopped.
+// beside everyone's list, and the tools an app's files serve agents. And what it tells Alto: that it
+// stopped, and whose info to show beside it, which Alto draws and says nothing of.
 import type { App, Tool } from "../../../workers/dashboard/explore/AppDetails";
 import { NO_CHECKED_PARENT, parentOrigin } from "../../../packages/sdk/src/parent-origin";
 
@@ -17,7 +18,7 @@ export function stopped() {
 
 let seq = 0;
 /** Undefined when Alto refuses, is from before this, or doesn't answer. */
-function ask<T>(type: string, data: Record<string, unknown> = {}): Promise<T | undefined> {
+function ask<T>(type: string, data: Record<string, unknown> = {}, wait = 20_000): Promise<T | undefined> {
   const origin = shell();
   if (!origin) return Promise.resolve(undefined);
   const id = `explore-${++seq}`;
@@ -31,7 +32,7 @@ function ask<T>(type: string, data: Record<string, unknown> = {}): Promise<T | u
       const d = e.data as { type?: unknown; id?: unknown; error?: unknown } | null;
       if (e.source === window.parent && e.origin === origin && d?.type === `${type}:reply` && d.id === id) done(d.error ? undefined : (d as T));
     };
-    const timer = setTimeout(done, 20_000);
+    const timer = setTimeout(done, wait);
     addEventListener("message", hear);
     window.parent.postMessage({ type, id, ...data }, origin);
   });
@@ -39,3 +40,14 @@ function ask<T>(type: string, data: Record<string, unknown> = {}): Promise<T | u
 
 export const moreRows = () => ask<{ apps: App[] }>("alto:store-rows").then((r) => r?.apps);
 export const toolsOf = ({ did }: App) => ask<{ tools: Tool[] | null }>("alto:store-tools", { did }).then((r) => r?.tools ?? null);
+/** Shows `app`'s info beside this page, in Alto's own panel. False where Alto doesn't: it is from before this, or this app isn't the person's store. */
+export const showInfo = ({ did }: App) => ask("alto:store-show", { did }, 1000).then((r) => !!r);
+/** Calls `fn` with whose info is open there, as that changes; undefined for none. */
+export function onShown(fn: (did: string | undefined) => void): () => void {
+  const hear = (e: MessageEvent) => {
+    const d = e.data as { type?: unknown; did?: string } | null;
+    if (e.source === window.parent && e.origin === shell() && d?.type === "alto:store-shown") fn(d.did);
+  };
+  addEventListener("message", hear);
+  return () => removeEventListener("message", hear);
+}
