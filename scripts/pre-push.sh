@@ -8,7 +8,7 @@
 # a build, record or request to a storage DID (keptDid), or awaits a dashboard IndexedDB write with req() (committed()) or a transaction's oncomplete with no abort (done()), or forks an app outside ForkFlow.tsx, or changes @alto-os/host's boot messages without a new version, or pastes a kit token's value into the shell's
 # tailwind.css, gives a toast a class toasts.css lacks, or sets the kit's dark tokens apart for a dark device and the
 # shell's dark (scripts/check-kit-tokens.mjs), or writes a Tailwind utility against a template's ${…} where Tailwind
-# can't read it (scripts/check-class-words.mjs), or reads a key's isComposing outside packages/ui/src/keys.ts, or lists an app (catalog.json, store-uploads.ts) whose DID no longer
+# can't read it (scripts/check-class-words.mjs), or reads a key's isComposing outside packages/ui/src/keys.ts, or lists an app (catalog.json, unlisted-apps.ts) whose DID no longer
 # parses, or whose manifest names a DID its move isn't committed to, or takes away what the deploy's check waits for. No
 # typecheck (Simon, Dec 12): a build error is caught when the release builds.
 # A push to Alto's main that passes tells this Mac's deploy runner (infra/deploy-runner) its commit, so it deploys it
@@ -134,12 +134,13 @@ while read -r _ local_sha remote_ref remote_sha; do
       status=1
     fi
   done
-  # Every app the catalog and store-uploads.ts list (the Board before its did:web among them) still parses as a DID:
-  # an app whose DID stops parsing leaves the catalog and stops opening for everyone who has it.
+  # Every app the catalog lists, and those it no longer offers (unlisted-apps.ts), still parses as a DID: an app whose DID
+  # stops parsing leaves the catalog and stops opening for everyone who has it.
   node --input-type=module -e '
     import { readFileSync } from "node:fs";
     import { parseDid } from "./workers/dashboard/src/lib/swbn/identity.ts";
-    const ids = [...JSON.parse(readFileSync("workers/dashboard/public/apps/catalog.json", "utf8")).apps.map((a) => a.id), ...readFileSync("workers/dashboard/store-uploads.ts", "utf8").match(/did:key:z[1-9A-HJ-NP-Za-km-z]+/g) ?? []];
+    import { UNLISTED } from "./workers/dashboard/unlisted-apps.ts";
+    const ids = [...JSON.parse(readFileSync("workers/dashboard/public/apps/catalog.json", "utf8")).apps, ...UNLISTED].map((a) => a.id);
     const bad = ids.filter((id) => !parseDid(id));
     if (bad.length) { console.error(`pre-push: these listed apps no longer parse as DIDs (identity.ts parseDid), so they would stop opening: ${bad.join(", ")}`); process.exit(1); }
   ' || status=1

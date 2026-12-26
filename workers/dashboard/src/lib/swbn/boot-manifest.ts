@@ -122,7 +122,7 @@ export function linkManifest(html: string, path: string): string {
  * Where an app's manifest may be, in order: the page's link (manifestPath), then /manifest.webmanifest and
  * /manifest.json. Only for builds already installed that link none (Board 0.0.429 and before, and the did:key Board):
  * new builds are signed and minted only with the link (packages/cli/dev/commands.mjs, workers/cloud/mint-core.ts). Remove the two
- * fallbacks on Jan 12, 2027 (AUI-843), with store-uploads.ts UNLISTED.
+ * fallbacks on Jan 12, 2027 (AUI-843), with the did:key Board in unlisted-apps.ts.
  */
 export function manifestPaths(html: string, primary: string): string[] {
   const linked = manifestPath(html, primary);
