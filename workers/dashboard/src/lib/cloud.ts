@@ -289,9 +289,9 @@ async function cloudJson<T>(path: string, init: RequestInit = {}): Promise<T> {
   return cloudAnswer<T>(await fetch(`/api/cloud${path}`, { credentials: "same-origin", cache: "no-store", ...init }));
 }
 
-/** The same for who has a way in to the person's files, limited (answer-limit.ts). */
-const readSoon = <T>(path: string): Promise<T> =>
-  limited("read", () => new CloudError("unreachable", "The Alto cloud didn't answer. Reload the page to try again."), async (signal, heard) => {
+/** The same, limited (answer-limit.ts): who has a way in to the person's files, and who a handle is. */
+const readSoon = <T>(path: string, then = "Reload the page to try again."): Promise<T> =>
+  limited("read", () => new CloudError("unreachable", `The Alto cloud didn't answer. ${then}`), async (signal, heard) => {
     const res = await fetch(`/api/cloud${path}`, { credentials: "same-origin", cache: "no-store", signal });
     heard();
     return cloudAnswer<T>(res);
@@ -796,7 +796,7 @@ export const unpublishApp = (as: string, slug: string): Promise<Publishing> => c
 
 /** Who a handle names, to invite them: their id and what Alto shows of them. Throws CloudError "no-person". */
 export function personByHandle(handle: string): Promise<{ id: string; handle: string; name?: string; image?: string }> {
-  return cloudJson(`/people/${encodeURIComponent(handle.trim().replace(/^@/, ""))}`);
+  return readSoon(`/people/${encodeURIComponent(handle.trim().replace(/^@/, ""))}`, "Try again.");
 }
 
 /** One of the person's agents in a file: what it is, where, and the file it reaches. */

@@ -1,8 +1,8 @@
 // How long a call to a server is waited for: every one about the person's agents is limited here (their sessions,
 // computers, commands, connections and sign-ins: agent-sessions.ts, agent-commands.ts, device-key.ts tellHosts,
-// connections-account.ts, saved-hosts.ts). A new one is too, and one that may take longer says so. Who is signed in and
-// the person's files, which the same pages read, have ends of their own (cloud.ts, live-workers/host-client.ts). The
-// agents let into one file, on its Share sheet, go with the rest of that sheet (backend.ts shareCall), which has no limit.
+// connections-account.ts, saved-hosts.ts), and every one of a file's Share sheet (backend.ts shareCall). A new one is too,
+// and one that may take longer says so. Who is signed in and the person's files, which the same pages read, have ends of
+// their own (cloud.ts, live-workers/host-client.ts).
 
 /** How long a server may say nothing: longer than it gives an app to list its files (BESIDE_MS). */
 const SILENT_MS = 15_000;
@@ -50,12 +50,15 @@ export function limited<T>(asked: Asked, late: () => Error, ask: (signal: AbortS
   });
 }
 
+/** What is said when taking something away got no answer from `from`: it isn't known to be gone, so what may `still` be so. */
+export const maybeStill = (from: string, still = "this may still have its access"): string => `${from} didn't answer, so ${still}. Try again.`;
+
 /**
  * A press on the Accounts page that takes somebody's way in away (`from`: where): limited as `closing`, and out of reach
  * is no answer either. It is then not known whether they are out, which is what is said.
  */
 export function takenBack(from: string, ask: () => Promise<void>): Promise<void> {
-  const unsure = () => new Error(`${from} didn't answer, so this may still have its access. Try again.`);
+  const unsure = () => new Error(maybeStill(from));
   return limited("closing", unsure, () =>
     ask().catch((e: unknown) => {
       throw e instanceof TypeError ? unsure() : e;

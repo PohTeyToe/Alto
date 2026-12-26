@@ -22,6 +22,7 @@ import { appBytes, isHosted } from "./hosted";
 import { CLOUD, isRole, parseLiveWorkerId, type Role } from "./live-workers/model";
 import { createLiveWorker, listOnHosts, liveWorkerHosts, routeLiveWorker, type LiveWorkerEntry, type LiveWorkerList, type CloudSide } from "./live-workers/hosts";
 import { deviceId } from "./account-resource";
+import { limited, maybeStill } from "./answer-limit";
 import { AI_REFUSED_HEADER, AI_SINCE_HEADER, DEVICE_HEADER, ROLE_CAP_HEADER, ROLE_CAP_PARAM, ROLE_HEADER, SHELL_CALL_HEADER, isPlatformHeader } from "./cloud-headers";
 import { noteHostApps, rememberHome } from "./live-files";
 import { innerBundle } from "./swbn/integrity";
@@ -134,8 +135,10 @@ async function sendToCloud(app: BackendApp, url: URL, method: string, headers: H
   try {
     // Signed out: say so before uploading the bundle for nothing; signed in, mint the token and check the bundle in parallel.
     await checkSignedIn();
-    const needsUpload =
-      !(method === "GET" && /^\/(actors|trash)$/.test(url.pathname.slice(BASE.length))) && !shellOnlyCall(url.pathname.slice(BASE.length), method);
+    const path = url.pathname.slice(BASE.length);
+    // Nor does the shell's own look at who is on a file need the build (callByDid): it doesn't wait for one going up.
+    const aboutFile = headers.has(SHELL_CALL_HEADER) && /^\/actor\/[^/]+\/_(?:info|members)$/.test(path);
+    const needsUpload = !(method === "GET" && /^\/(actors|trash)$/.test(path)) && !shellOnlyCall(path, method) && !aboutFile;
     const [, hash] = await Promise.all([
       token(app.did, false),
       needsUpload ? ensureUploaded(app.did, uploadOf(app)) : Promise.resolve(""),
@@ -152,7 +155,8 @@ async function sendToCloud(app: BackendApp, url: URL, method: string, headers: H
     return res.status === 401 ? await go(true) : res;
   } catch (e) {
     if (signal.aborted) throw e;
-    if (e instanceof CloudError) return jsonError(e.code === "signed-out" ? 401 : 503, e.code, e.message);
+    // `unsent`: said before the call went out (who is signed in, the app's token, its build), so nothing was done.
+    if (e instanceof CloudError) return Response.json({ error: e.code, message: e.message, unsent: true }, { status: e.code === "signed-out" ? 401 : 503 });
     return jsonError(503, "cloud-unavailable", e instanceof TypeError ? noAnswer() : String(e));
   }
 }
@@ -692,15 +696,28 @@ async function askByDid(did: string, id: string, call: string, method: string, b
 /** A copy of a file as a .zip, for its owner (GET /actor/<id>/_export, workers/cloud/export.ts), as it starts to come. */
 export const fileCopy = (did: string, id: string, signal?: AbortSignal): Promise<Response> => askByDid(did, id, "_export", "GET", undefined, signal);
 
-/** The shell's Share sheet: a file's people, links and info, as its host answers them. Throws the host's refusal. */
-export async function shareCall<T>(app: BackendApp, id: string, call: "_info" | "_members" | "_links" | "_people" | "_openweb" | "_agents" | "_storage" | "_join", method = "GET", body?: unknown): Promise<T> {
+/**
+ * The shell's Share sheet: a file's people, links and info, as its host answers them, limited (answer-limit.ts). Throws
+ * the host's refusal. `still`: for a call that takes something away, what may be so all the same when no answer says
+ * ("Ada may still have access"); without one it isn't known, and that is what is thrown.
+ */
+export async function shareCall<T>(app: BackendApp, id: string, call: "_info" | "_members" | "_links" | "_people" | "_openweb" | "_agents" | "_storage" | "_join", method = "GET", body?: unknown, still?: string): Promise<T> {
   if (method !== "GET") dropWarmedInfo(id);
-  const res = await actorCall(app, id, call, method, body);
-  // Closing to the web, members, links, room: the person's own change, so the file list is read again.
-  if (res.ok && method !== "GET") dropLiveWorkersCache(app.did);
-  const out = (await res.json().catch(() => null)) as (T & { error?: string; message?: string }) | null;
-  if (!res.ok || !out) throw refusal(res, out);
-  return out;
+  const host = parseLiveWorkerId(id)?.host ?? CLOUD;
+  const from = host === CLOUD ? "The Alto cloud" : host;
+  const asked = still ? "closing" : method === "GET" ? "read" : "change";
+  const late = () => new CloudError("unreachable", still ? maybeStill(from, still) : `${from} didn't answer. ${asked === "read" ? "Try again." : "It may be done all the same: look before you try again."}`);
+  return limited(asked, late, async (signal, heard) => {
+    const res = await actorCall(app, id, call, method, body, signal);
+    heard();
+    // Closing to the web, members, links, room: the person's own change, so the file list is read again.
+    if (res.ok && method !== "GET") dropLiveWorkersCache(app.did);
+    const out = (await res.json().catch(() => null)) as (T & { error?: string; message?: string; unsent?: boolean }) | null;
+    if (res.ok && out) return out;
+    // Taking away, a failure on the way (cloud-refusal.ts) is no answer either, unless it was never asked.
+    if (still && !out?.unsent && out?.error !== "no-host" && (res.ok || (res.status >= 500 && !readRefusal(res.status, out).answered))) throw late();
+    throw refusal(res, out);
+  });
 }
 
 /**

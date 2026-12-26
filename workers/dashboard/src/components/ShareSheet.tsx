@@ -13,7 +13,7 @@ import { Fragment, useCallback, useEffect, useRef, useState, type FormEvent, typ
 import { Skeleton, SkeletonWait } from "./SkeletonReveal";
 import { getApp } from "../lib/apps";
 import { backendApp, shareCall, type BackendApp } from "../lib/backend";
-import { personByHandle, shareLink, useAccount } from "../lib/cloud";
+import { CloudError, personByHandle, shareLink, useAccount } from "../lib/cloud";
 import { leaveAsk } from "../lib/delete-question";
 import { appHash } from "../lib/hosted";
 import { deleteLiveWorkerLiveFiles, liveFilesOf, liveFileTitle } from "../lib/live-files";
@@ -68,7 +68,8 @@ interface Agent {
 interface State {
   isOwner: boolean;
   me: string;
-  agents: Agent[];
+  /** Undefined: they couldn't be read. */
+  agents?: Agent[];
   owner: string;
   roles: Record<string, GrantRole>;
   /** People invited who haven't answered (no access yet): the owner's view only. */
@@ -77,6 +78,9 @@ interface State {
   links: ShareLinkRow[];
   url: (key: string) => string;
 }
+
+/** What a change did, in words; some of it only the links as they are now can say. */
+type Said = string | ((links?: ShareLinkRow[]) => string);
 
 const ROLE: Record<Role, string> = { owner: "Owner", editor: "Editor", viewer: "Viewer" };
 const ACCESS: Record<LinkAccess, string> = {
@@ -117,7 +121,7 @@ export function ShareSheet({ appId, liveWorker, title: given, onClose }: { appId
   const whoField = useRef<HTMLInputElement>(null);
 
   const load = useCallback(async () => {
-    if (!liveWorker) return setState(HERE_ONLY);
+    if (!liveWorker) return void setState(HERE_ONLY);
     const app = await getApp(appId);
     if (!app) throw new Error("That app is gone.");
     const b = backendApp(app);
@@ -128,7 +132,7 @@ export function ShareSheet({ appId, liveWorker, title: given, onClose }: { appId
       shareCall<{ isOwner: boolean; me?: string; roles: string[] }>(b, liveWorker, "_info"),
       shareCall<{ owner: string; roles: Record<string, GrantRole>; invited?: State["invited"] }>(b, liveWorker, "_members"),
       shareCall<{ people: Person[] }>(b, liveWorker, "_people"),
-      cloud ? shareCall<{ agents: Agent[] }>(b, liveWorker, "_agents").then((r) => r.agents, () => []) : Promise.resolve([]),
+      cloud ? shareCall<{ agents: Agent[] }>(b, liveWorker, "_agents").then((r) => r.agents, () => undefined) : Promise.resolve([]),
     ]);
     const links = info.isOwner ? (await shareCall<{ links: ShareLinkRow[] }>(b, liveWorker, "_links")).links : [];
     // Opened by an app (alto.share): the file's name as this device knows it.
@@ -144,14 +148,32 @@ export function ShareSheet({ appId, liveWorker, title: given, onClose }: { appId
       links,
       url: (key) => shareLink(app.bundleId, liveWorker, hash, key),
     });
+    return links;
   }, [appId, liveWorker, given]);
 
   useEffect(() => {
     load().catch((e: Error) => setError(e.message));
   }, [load]);
 
+  /** Shows the file as it is after a change that was made (`said`). When it can't be read, what was made is still said, and that the sheet is from before. */
+  const reload = async (said: Said) => {
+    const say = (links?: ShareLinkRow[]) => (typeof said === "string" ? said : said(links));
+    try {
+      setNote(say(await load()));
+    } catch {
+      setError(`${say()} What you see here is from before: close it and open it again.`.trim());
+    }
+  };
+
+  /** Takes something away in this file. No answer: what may `still` be so is said. Gone already, as after one that got none, is done. */
+  const takeAway = <T,>(b: BackendApp, call: "_members" | "_links" | "_agents", body: unknown, still: string) =>
+    shareCall<T>(b, liveWorker, call, "DELETE", body, still).catch((e: unknown) => {
+      if (e instanceof CloudError && (e.code === "no-agent" || e.code === "no-link")) return undefined;
+      throw e;
+    });
+
   /** Runs one change, then shows the file as it is now, with what happened in the footer. */
-  const run = async (fn: (b: BackendApp) => Promise<string | void>) => {
+  const run = async (fn: (b: BackendApp) => Promise<Said | void>) => {
     if (busy) return;
     setBusy(true);
     setError("");
@@ -159,9 +181,7 @@ export function ShareSheet({ appId, liveWorker, title: given, onClose }: { appId
     try {
       const app = await getApp(appId);
       if (!app) throw new Error("That app is gone.");
-      const said = await fn(backendApp(app));
-      await load();
-      setNote(said ?? "");
+      await reload((await fn(backendApp(app))) ?? "");
     } catch (e) {
       setError((e as Error).message);
     } finally {
@@ -181,7 +201,7 @@ export function ShareSheet({ appId, liveWorker, title: given, onClose }: { appId
   /** Revokes an agent: its tokens stop working and what it has open closes. */
   function revoke(agent: Agent) {
     void run(async (b) => {
-      await shareCall(b, liveWorker, "_agents", "DELETE", { id: agent.id });
+      await takeAway(b, "_agents", { id: agent.id }, `${agent.name} may still have its access`);
       return `${agent.name} can no longer act in this file.`;
     });
   }
@@ -206,12 +226,12 @@ export function ShareSheet({ appId, liveWorker, title: given, onClose }: { appId
       const name = found.name ?? (found.handle ? `@${found.handle}` : found.id);
       if (found.id === state.owner) throw new Error(`${name} owns this file.`);
       const had = state.roles[found.id];
-      const r = await shareCall<{ pending?: string }>(backendApp(app), liveWorker, "_members", "POST", { user: found.id, role: inviteRole });
-      await load();
+      const lowers = had === "editor" && inviteRole === "viewer";
+      const r = await shareCall<{ pending?: string }>(backendApp(app), liveWorker, "_members", "POST", { user: found.id, role: inviteRole }, lowers ? `${name} may still be an editor` : undefined);
       setWho("");
       const as = inviteRole === "editor" ? "an editor" : "a viewer";
       // Someone with no link to the owner yet is invited: no access until they accept in their Home.
-      setNote(r.pending ? `Invited ${name} as ${as}. They get access once they accept.` : had ? `${name} is ${as} now.` : `Added ${name} as ${as}.`);
+      await reload(r.pending ? `Invited ${name} as ${as}. They get access once they accept.` : had ? `${name} is ${as} now.` : `Added ${name} as ${as}.`);
     } catch (err) {
       setInviteError((err as Error).message);
     } finally {
@@ -222,20 +242,26 @@ export function ShareSheet({ appId, liveWorker, title: given, onClose }: { appId
 
   const setRole = (id: string, role: GrantRole) =>
     void run(async (b) => {
-      await shareCall(b, liveWorker, "_members", "POST", { user: id, role });
+      const lowers = role === "viewer" && state?.roles[id] === "editor";
+      await shareCall(b, liveWorker, "_members", "POST", { user: id, role }, lowers ? `${nameOf(id)} may still be an editor` : undefined);
       return `${nameOf(id)} is ${role === "editor" ? "an editor" : "a viewer"} now.`;
     });
 
   const remove = (id: string) =>
     void run(async (b) => {
-      const r = await shareCall<{ rotated?: { id: string } }>(b, liveWorker, "_members", "DELETE", { user: id });
-      return r.rotated ? `Removed ${nameOf(id)}. Links they had stopped working for everyone. Share the new link with anyone who still needs it.` : `Removed ${nameOf(id)}.`;
+      const r = await takeAway<{ rotated?: { id: string } }>(b, "_members", { user: id }, `${nameOf(id)} may still have access`);
+      const before = state?.links.filter((l) => l.state === "live") ?? [];
+      // `rotated` is lost with the answer of a first try: then the links themselves say it.
+      return (links) =>
+        r?.rotated || links?.some((l) => l.state === "revoked" && before.some((o) => o.id === l.id))
+          ? `Removed ${nameOf(id)}. Links they had stopped working for everyone. Share the new link with anyone who still needs it.`
+          : `Removed ${nameOf(id)}.`;
     });
 
   /** Withdraws an invite not yet answered: gone from their Home too. */
   const withdraw = (id: string, name: string) =>
     void run(async (b) => {
-      await shareCall(b, liveWorker, "_members", "DELETE", { user: id });
+      await takeAway(b, "_members", { user: id }, `${name} may still be able to accept`);
       return `Withdrew ${name}'s invite.`;
     });
 
@@ -252,7 +278,7 @@ export function ShareSheet({ appId, liveWorker, title: given, onClose }: { appId
     try {
       const app = await getApp(appId);
       if (!app) throw new Error("That app is gone.");
-      await shareCall(backendApp(app), liveWorker, "_members", "DELETE", { user: state.me });
+      await takeAway(backendApp(app), "_members", { user: state.me }, "you may still be on this file");
       await deleteLiveWorkerLiveFiles(liveWorker, eraseAppData);
       onClose();
     } catch (e) {
@@ -265,7 +291,8 @@ export function ShareSheet({ appId, liveWorker, title: given, onClose }: { appId
     void run(async (b) => {
       // Revoke first, so a change that fails halfway leaves less access, not more.
       const change = accessChange(state?.links ?? [], next);
-      for (const id of change.revoke) await shareCall(b, liveWorker, "_links", "DELETE", { id });
+      const still = next === "none" ? "the link may still work" : "people with the old link may still join as editors";
+      for (const id of change.revoke) await takeAway(b, "_links", { id }, still);
       if (change.make) await shareCall(b, liveWorker, "_links", "POST", { role: change.make });
       setManual("");
       return next === "none" ? "The link is off. People already added keep access." : "";
@@ -448,7 +475,8 @@ export function ShareSheet({ appId, liveWorker, title: given, onClose }: { appId
           )}
         </section>
       )}
-      {state && state.agents.length > 0 && (
+      {state && !state.agents && <p className={sharingQuiet}>The agents let into this file couldn't be read. Close this and open it again to see them.</p>}
+      {state?.agents && state.agents.length > 0 && (
         <section className={sharingSection} aria-labelledby="sharing-agents-title">
           <h3 id="sharing-agents-title">Connected agents</h3>
           <ul className={`${sharingPeople} sharing-agents`} aria-label="Connected agents">

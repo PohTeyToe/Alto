@@ -31,7 +31,7 @@ function declaresOpenWeb(app: Pick<InstalledApp, "bundle" | "manifest">): boolea
 
 /** Opens or closes one file (its LiveWorker) to the web: the shell's own call, which app frames never reach. */
 export async function setOpenWeb(app: InstalledApp, liveWorker: string, open: boolean): Promise<OpenWebState | null> {
-  return (await shareCall<{ openWeb: OpenWebState | null }>(backendApp(app), liveWorker, "_openweb", "POST", { open })).openWeb;
+  return (await shareCall<{ openWeb: OpenWebState | null }>(backendApp(app), liveWorker, "_openweb", "POST", { open }, open ? undefined : "this file may still be open to the web")).openWeb;
 }
 
 /**
