@@ -1,18 +1,15 @@
 // Where the shell's pages are named: where one goes places. Alto, at the header's start, is Home, and on a wide screen
-// the four others, Agents, Explore, Chat and Library, are beside it in the header's top row (HeaderNav), on every page
-// and over an open app. A phone, whose top row has no room for them, has them in a bar at the page's foot (PagesBar),
+// the others, Agents, Explore and Library, are beside it in the header (HeaderNav), on every page and over an open
+// app. Chat is not one of them: it opens in a tab, and the assistant's face has it. A phone, whose top row has no room for them, has them in a bar at the page's foot (PagesBar),
 // and as rows of its menu (NavSidebar.tsx NavMenu), which is there over an open app, where the bar isn't.
 import type { MouseEvent, ReactNode } from "react";
 import { useLocation, useNavigate } from "react-router";
-import { pickedApp, useAssistant } from "../lib/assistant";
-import { CHAT_ENTRY } from "../lib/public-apps";
 import { useStorePlace } from "../lib/store-role";
 import { STORE_PATH } from "../lib/tab-ids";
 import { useTabInfo } from "../lib/tabs";
 import { useGoHome } from "../lib/use-go-home";
 import { PRODUCT_NAME } from "../name";
 import { activeAppId } from "../pages/AppView";
-import { AgentDots } from "./AgentDots";
 import { AltoFace } from "./AltoFace";
 import { AppIcon } from "./AppIcon";
 import { Icon } from "./Icon";
@@ -22,7 +19,6 @@ type Page = { href: string; name: string; media: ReactNode; selected: boolean; b
 /** The shell's pages, in their order. */
 export function usePages(): Page[] {
   const { pathname } = useLocation();
-  const assistant = useAssistant();
   const store = useStorePlace();
   const front = useTabInfo(activeAppId(pathname) ?? "");
   const at = (path: string) => pathname === path || pathname.startsWith(`${path}/`);
@@ -32,8 +28,6 @@ export function usePages(): Page[] {
     { href: "/agents", name: "Agents", media: <Icon name="robot-01" />, selected: at("/agents"), badge: "Beta" },
     // An app that is the store is this page, with its own icon.
     { href: STORE_PATH, name: store.name, media: store.did ? <AppIcon name={store.name} icon={store.icon} appKey={store.appKey} /> : <Icon name="discover-circle" />, selected: pathname === STORE_PATH || inFront(store.did) },
-    // A new conversation with the assistant, which makes apps: the agent's two dots. While /chat is Alto's own chat, that is what it opens, whatever app is picked.
-    { href: "/chat", name: CHAT_ENTRY && pickedApp(assistant) ? assistant!.name : "Chat", media: <AgentDots />, selected: at("/chat") || inFront(assistant?.did) },
     { href: "/library", name: "Library", media: <Icon name="library" />, selected: at("/library") },
   ];
 }

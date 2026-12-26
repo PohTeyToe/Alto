@@ -24,7 +24,6 @@ import { AssistantButton, ChatPanel, useSidebar } from "./components/Sidebar";
 import { NavPanel, NavToggle, useNavSidebar } from "./components/NavSidebar";
 import { askName, assistantNow, isAssistantKey, pickedApp, toggleChat, useAssistant } from "./lib/assistant";
 import { Wallpaper } from "./components/Wallpaper";
-import { HistoryButtons } from "./components/HistoryButtons";
 import { HeaderMenus } from "./components/HeaderMenus";
 import { SkeletonWait } from "./components/SkeletonReveal";
 import { AddMenu, useNewApp } from "./components/NewApp";
@@ -34,7 +33,7 @@ import { OPEN_DRAFT, type DraftShown } from "./lib/shell-actions";
 import { CHAT_ENTRY } from "./lib/public-apps";
 import { anyPrompt, onAnyPrompt } from "./lib/prompt-kinds";
 import { toggleTheme } from "./lib/theme";
-import { DRAGS, altoDesktop, onThisMac, windowBar } from "./lib/alto-desktop";
+import { altoDesktop, onThisMac, windowBar } from "./lib/alto-desktop";
 import { currentPick, onPicks } from "./lib/picker";
 import { saveTab } from "./lib/drafts";
 import { SaveDraft } from "./components/SaveDraft";
@@ -290,10 +289,9 @@ export function Layout() {
     window.addEventListener("alto:voice-notice", show, { once: true });
     return () => window.removeEventListener("alto:voice-notice", show);
   }, []);
-  // The header's top row, a phone's higher, for a finger, and under it the open apps' tabs in a strip of their own,
-  // which is there only while there are any. Alto Desktop, which has no browser's Back and Forward over it, always has
-  // the strip, for its own.
-  const tabsRow = tabs.length > 0 || (!sidebar.phone && !!altoDesktop());
+  // The header is one row, a phone's higher, for a finger. A phone has no room in it for the open apps' tabs: while
+  // there are any they are in a strip of their own under it.
+  const tabsRow = sidebar.phone && tabs.length > 0;
   const top = altoDesktop() ? 40 : sidebar.phone ? 52 : 48;
   const under = (px: number) => (NATIVE_BAR ? "0px" : altoDesktop() ? `${px}px` : `calc(${px}px + var(--safe-top))`);
   // --header-top: where the top row ends, which is where a phone's menu starts (NavSidebar.tsx NavMenu).
@@ -311,35 +309,37 @@ export function Layout() {
         {/* The header is the window's top, from edge to edge, and under it are the page and the panels that open beside it, as an app's are under its bar (apps/pages): at the start the sidebar that goes places (NavSidebar.tsx), at the end the one that is the assistant or the chat (Sidebar.tsx). */}
         {onHome && <Wallpaper />}
         {/* The header, as a site's: flat on the shell's ground, over a line, with no bars of its own for what is in it
-           (--bar-surface, --bar-shadow). --header-h is its height, with the status bar's inset: the page, an app's
-           pane (.app-host) and the panels start under it. It reads from the top down. Its top row is where one goes
-           and what one can do: the sidebar's toggle; Alto, which is Home, and the shell's pages (HeaderNav); and at
-           its end Update (while a new version waits), the agents pinned to the top bar (PinnedAgents), Search, Create
-           and the person (HeaderMenus). Under it, only while apps are open, is what is open: Base's TabStrip, 43px
-           with the line, with Back and Forward, the tabs and a plus after them, and at its end, over an open app, the
-           person's assistant. A phone's is the same bar made for a finger and a narrow screen: the toggle is a menu
-           button (NavSidebar.tsx NavMenu); what is in the top row is 36px; the pages, which that row has no room for,
-           are in the bar at the page's foot (PagesBar); and the strip has no Back and Forward (its own back does that). */}
+           (--bar-surface, --bar-shadow), and all in one row. --header-h is its height, with the status bar's inset:
+           the page, an app's pane (.app-host) and the panels start under it. First where one goes: the sidebar's
+           toggle; Alto, which is Home, and the shell's pages (HeaderNav). Then what is open: the open apps' tabs and
+           a plus after them, Base's TabStrip. And at its end what one can do: Update (while a new version waits), the
+           agents pinned to the top bar (PinnedAgents), Search, Create and the person (HeaderMenus). It has no Back
+           and Forward, and no button for the assistant: over an open app its keys open it (lib/assistant.ts). A phone's is the same bar made for a finger and a narrow
+           screen: the toggle is a menu button (NavSidebar.tsx NavMenu); what is in the row is 36px; the pages, which
+           the row has no room for, are in the bar at the page's foot (PagesBar); and so are the tabs not in it, but in
+           a strip under it, 43px with the line, with the assistant at its end, there only while apps are open. */}
         {!NATIVE_BAR && (
           <header className="header absolute top-0 left-0 right-0 z-10 h-[var(--header-h)] min-w-0 flex flex-col bg-background [box-shadow:inset_0_-1px_var(--border)] [--bar-surface:transparent] [--bar-shadow:none] pt-[var(--safe-top)]">
-            {/* A line under the top row too while the strip is under it, so the two read as two. */}
+            {/* A line under the top row too while a phone's strip is under it, so the two read as two. */}
             <div className={`flex-1 min-h-0 min-w-0 flex items-center gap-1 pr-[max(8px,var(--safe-right))] pl-[max(8px,var(--safe-left))] ${tabsRow ? "[box-shadow:inset_0_-1px_var(--border)]" : ""} ${windowBar}`}>
               <div className={sidebar.phone ? headerBar : floatBar}>
                 <NavToggle nav={nav} />
               </div>
               <HeaderNav onHome={onHome} />
+              {!sidebar.phone && <AppTabs />}
               {/* While a phone's menu is open the row is its button and Alto alone, as Base's NavBar is: the menu's foot has Create and Sign in. */}
               {!nav.sheet && (
                 <div className="flex-none ml-auto pl-2 flex items-center justify-end gap-1">
                   <UpdateBar />
                   <PinnedAgents />
+                  {/* Alto Desktop's own page has the corner taken: there alone the assistant's button is in the row. */}
+                  {!sidebar.phone && thisMac && assistantButton}
                   <HeaderMenus onHome={onHome} />
                 </div>
               )}
             </div>
             {tabsRow && (
-              <div className={`flex-none h-[43px] min-w-0 flex items-center gap-1 pr-[max(8px,var(--safe-right))] pl-[max(8px,var(--safe-left))] ${DRAGS}`}>
-                {!sidebar.phone && <HistoryButtons />}
+              <div className="flex-none h-[43px] min-w-0 flex items-center gap-1 pr-[max(8px,var(--safe-right))] pl-[max(8px,var(--safe-left))]">
                 <AppTabs />
                 {assistantButton && <div className="flex-none ml-auto">{assistantButton}</div>}
               </div>
@@ -570,13 +570,13 @@ function AppTab({ id, active, reorder, onMenu }: { id: string; active: boolean; 
   };
   return (
     // A tab, as Base's TabStrip has one (base-omega-six.vercel.app/TabStrip .os-doctab; the kit's is pieces.css .doctab):
-    // 28px high with 10px corners, 238px wide, narrower as there are more down to 88px, and then the strip scrolls. A
+    // 28px high with 10px corners, but 160px wide where Base's is 238, narrower as there are more down to 88px, and then the strip scrolls. A
     // draft stays wider, by what its Save (and its agent) takes, so its name has as much room. It is quiet, in the
     // faint ink, until it is the one shown, which is filled. What is at its end is always there, each in its own
     // place after the name: Save, its agent, its tools, and Close.
     <li
       ref={ref}
-      className={`app-tab relative w-[238px] min-w-22 shrink grow-0 h-7 inline-flex items-center rounded-[10px] text-(color:--kit-ink-3) [--icon:14px] [&_.icon-tile]:rounded-xs [-webkit-touch-callout:none] select-none motion-safe:[transition:background-color_150ms_var(--kit-ease),color_150ms_var(--kit-ease)] [&:has(.dev-tag)]:min-w-31 [&:has(.app-tab-tools)]:min-w-30 [&:has(.save-draft)]:min-w-34 [&:has(.save-draft):has(.app-tab-agent)]:min-w-40 [.app-tabs.reordering>&]:[transition:transform_0.2s_cubic-bezier(0.2,0.8,0.2,1)] motion-reduce:[.app-tabs.reordering>&]:[transition:none]! [.app-tabs.reordering>&.is-dragging]:z-2 [.app-tabs.reordering>&.is-dragging]:bg-background [.app-tabs.reordering>&.is-dragging]:[box-shadow:0_0_0_1px_var(--border)] [.app-tabs.reordering>&.is-dragging]:[transition:none] [&.is-settling]:z-2 [&.is-settling]:bg-background [&.is-settling]:[box-shadow:0_0_0_1px_var(--border)] [&.is-lifted]:bg-selected ${active ? " active bg-kit-hover [&.app-tab]:text-ink" : ""}${info?.error ? " has-error" : ""}`}
+      className={`app-tab relative w-40 min-w-22 shrink grow-0 h-7 inline-flex items-center rounded-[10px] text-(color:--kit-ink-3) [--icon:14px] [&_.icon-tile]:rounded-xs [-webkit-touch-callout:none] select-none motion-safe:[transition:background-color_150ms_var(--kit-ease),color_150ms_var(--kit-ease)] [&:has(.dev-tag)]:min-w-31 [&:has(.app-tab-tools)]:min-w-30 [&:has(.save-draft)]:min-w-34 [&:has(.save-draft):has(.app-tab-agent)]:min-w-40 [.app-tabs.reordering>&]:[transition:transform_0.2s_cubic-bezier(0.2,0.8,0.2,1)] motion-reduce:[.app-tabs.reordering>&]:[transition:none]! [.app-tabs.reordering>&.is-dragging]:z-2 [.app-tabs.reordering>&.is-dragging]:bg-background [.app-tabs.reordering>&.is-dragging]:[box-shadow:0_0_0_1px_var(--border)] [.app-tabs.reordering>&.is-dragging]:[transition:none] [&.is-settling]:z-2 [&.is-settling]:bg-background [&.is-settling]:[box-shadow:0_0_0_1px_var(--border)] [&.is-lifted]:bg-selected ${active ? " active bg-kit-hover [&.app-tab]:text-ink" : ""}${info?.error ? " has-error" : ""}`}
       role="tab"
       aria-selected={active}
       data-id={id}
