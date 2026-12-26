@@ -68,7 +68,12 @@ reason in "Why we use it", and in "Who else gets it" when someone else is told o
   id and their notes on each build.
 - A handle an app was made under: it leads to that app for good. Of any other only a hash stays, so nobody else ever gets
   it: old links may name it. (The hash is made with ALTO_AI_KEYS_SECRET: change that, and these names are free again.)
-- Server logs, 7 days. Cloudflare's recovery history, up to 30 days.
+- Server logs, 7 days. Cloudflare's recovery history, up to 30 days. The sign-in database's at Neon, about two weeks: a
+  daily snapshot is kept for 14 days.
+- Our emails with them, the request itself too, for as long as we need them.
+- What is taken out of our error tracker or our email stays in the encrypted backups at Backblaze for more than a year:
+  12 monthly ones, and 60 days after they go.
+- If the sign-in account goes too: its id and the date, in the sign-in site's staff log and list of events, for good.
 - Link files with no owner: nothing says whose they are. Whoever has the link can empty one; it goes after 90 days unopened.
 - Files on a host of their own.
 - An agent session beyond their newest 100, if it was made before Dec 22, 2026: the account kept no list of those.

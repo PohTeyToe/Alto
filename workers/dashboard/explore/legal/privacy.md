@@ -2,7 +2,7 @@
 
 Last updated December 26, 2026
 
-Alto is made by AgentbaseAI Inc., a Delaware company in San Francisco. This page says what Alto keeps about you, who else gets it, and what you can do about it. It covers alto-os.com, the Alto cloud and Alto's command line tools. Questions: [privacy@assistant-ui.com](mailto:privacy@assistant-ui.com).
+Alto is made by AgentbaseAI Inc., a Delaware company in San Francisco. This page says what Alto keeps about you, who else gets it, and what you can do about it. It covers alto-os.com, Alto for Mac, the Alto cloud and Alto's command line tools. Questions: [privacy@assistant-ui.com](mailto:privacy@assistant-ui.com).
 
 ## In short
 
@@ -57,7 +57,8 @@ We don't make automated decisions about you that have legal or similarly serious
 - Cloudflare hosts Alto and the sign-in site, their storage and Alto's logs, and sends our sign-in emails.
 - Neon, part of Databricks, hosts the sign-in database.
 - AI coding tools, from companies such as Anthropic, help us find and fix bugs. They can process error reports and logs.
-- Backblaze stores backups of our error reports, encrypted so that it can't read them.
+- Google hosts our email.
+- Backblaze stores backups of our error reports and email, encrypted so that it can't read them.
 
 **Services you choose**
 
@@ -74,7 +75,7 @@ We don't make automated decisions about you that have legal or similarly serious
 
 ## Apps made by others
 
-Anyone can make an app for Alto. We don't review them all. An app you use gets an ID for you that other apps don't see, your role in the file, and everything in the files you use with it. Once you add it, or join or share one of its files, it also gets your name, picture and handle. It gets the same about others who are or were in that file. It gets more only if you allow it, such as using your AI key or GitHub. Alto doesn't give apps your email address or your keys.
+Anyone can make an app for Alto. We don't review them all. An app you use gets an ID for you that other apps don't see, your role in the file, and everything in the files you use with it. Once you add it, or join, share or click in one of its files, it also gets your name, picture and handle. It gets the same about others who are or were in that file. Exceptions: apps that knew you before December 23, 2026 have your Alto ID, name, picture and handle, and if you fork an app with one of your files, both can know you by the same ID. It gets more only if you allow it, such as using your AI key or GitHub. Alto doesn't give apps your email address or your keys.
 
 An app can send what it reads to its own servers or to others. App info shows which websites its backend may reach. What its maker does with your information is covered by their policy, not this one.
 
@@ -115,10 +116,11 @@ We are in the United States, and so is our sign-in database. Files in Alto's clo
 - **Agent sessions:** until 30 days after they end, in Trash. You can also delete them at once.
 - **Server logs:** up to 7 days.
 - **Error reports:** as long as they help us fix or recognize a problem. There is no fixed date.
+- **Emails you send us:** as long as we need them. There is no fixed date.
 - **Your account and sign-in records:** as long as you have the account.
-- **After your account is deleted:** for 6 months its Alto ID, when it was deleted and what couldn't be, so that we can delete old data that comes back. For good, a code made from your handle, so that nobody else can take it.
+- **After your account is deleted:** for 6 months its Alto ID, when it was deleted and what couldn't be, so that we can delete old data that comes back. For good, a code made from your handle, so that nobody else can take it. If your sign-in account is deleted too, our log keeps its ID and the date for good.
 
-Deleted data can stay in Cloudflare's recovery history for up to 30 days. Copies others made of a file you shared are theirs.
+Deleted data can stay in Cloudflare's and Neon's recovery history for up to 30 days, and error reports and emails in our backups for more than a year. Copies others made of a file you shared are theirs.
 
 ## Cookies
 

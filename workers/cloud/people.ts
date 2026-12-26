@@ -23,6 +23,8 @@
 // (`agreed`): they joined one of its files by a link or took an invite to one, shared one of theirs or opened it to
 // the web, pressed in one that someone shared with them, or added the app themselves. People an app knew before count
 // as agreed.
+//
+// The privacy policy says this under "Apps made by others" (workers/dashboard/explore/legal/privacy.md): change both.
 import type { Sql } from "./drive";
 
 /** A person as one app may know them. */
