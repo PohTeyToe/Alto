@@ -100,6 +100,8 @@ export interface InstalledApp {
   movesIn?: true;
   /** The signed manifest's alto.connections: what the app uses through Alto. */
   connections?: ConnectionsInfo;
+  /** The apps whose pages or files it showed inside its own here (alto.embed, alto.embedFile), by DID: no manifest says so. */
+  shows?: string[];
   /** The signed manifest's alto.roles: the OS roles it can fill, which Settings offers it for (src/lib/roles.ts). */
   roles?: RoleName[];
   /** The signed manifest's alto.multiple: the picker picks several files, saved as a workspace (src/lib/picker.ts). */
@@ -1060,6 +1062,17 @@ export async function setPinned(id: string, pinned: boolean): Promise<void> {
   // A build queued or offered before goes: the next check finds what this source takes.
   await committed(s.put({ ...app, source, pendingBundle: undefined, updates: app.updates && { ...app.updates, pending: undefined, available: undefined, lastError: undefined } }));
   notifyAppsChanged();
+}
+
+/** The most apps noted as shown inside one. */
+const MAX_SHOWS = 20;
+/** Notes that the app showed `did`'s page or file inside its own. */
+export async function noteShown(id: string, did: string): Promise<void> {
+  const s = await store("readwrite");
+  const app = (await req(s.get(id))) as InstalledApp | undefined;
+  if (!app || app.bundleId === did || app.shows?.includes(did)) return;
+  await committed(s.put({ ...app, shows: [...(app.shows ?? []), did].slice(-MAX_SHOWS) }));
+  invalidateAppsCache();
 }
 
 /** Merges fields into a stored app, leaving the bundle as it is. */

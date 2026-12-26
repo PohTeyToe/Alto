@@ -35,7 +35,7 @@ function useOpened() {
 }
 
 /** One row, and under it what is in it. `children` draws that only once it is open. */
-function Branch({ id, label, icon, note, inside, row, children }: { id: string; label: string; icon: ReactNode; note?: ReactNode; inside?: boolean; row?: HTMLAttributes<HTMLElement>; children?: ReactNode }) {
+export function Branch({ id, label, icon, note, inside, row, children }: { id: string; label: string; icon: ReactNode; note?: ReactNode; inside?: boolean; row?: HTMLAttributes<HTMLElement>; children?: ReactNode }) {
   return (
     <TreeItem value={id} label={label}>
       <div className="tree-row" {...row}>

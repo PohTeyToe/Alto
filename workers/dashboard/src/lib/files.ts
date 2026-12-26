@@ -33,6 +33,7 @@ import { canMakeOnHosts, classesOf, createFile, lastPlace, newHosts, newOnHost, 
 import { noteDraft, startsAsDraft, takeBlank } from "./drafts";
 import { getTabs } from "./tabs";
 import { startId } from "./tab-ids";
+import { withoutTryFiles } from "./try-list";
 // What the shell answers alto.files.all(): the SDK's published types (packages/sdk).
 import type { FileIndex } from "../../../../packages/sdk/src/index.ts";
 
@@ -277,7 +278,7 @@ function askCloud(apps: AppSummary[], got?: () => void): { now(): CloudListed | 
     }
     const unread = unknown || (over && !tree());
     return {
-      files: said.files.filter((f) => !heldApps.has(f.app.did) && !heldIds.has(f.id)),
+      files: withoutTryFiles(said.files).filter((f) => !heldApps.has(f.app.did) && !heldIds.has(f.id)),
       actors,
       trash,
       trashElsewhere: said.trash.filter((t) => !installed.has(t.app.did)),

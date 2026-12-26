@@ -21,6 +21,7 @@ import { compareReleases, releaseLabel } from "./swbn/release";
 import { HttpRangeSource, KeptSource, RangeBundle, rangeHash, rangeManifest, readHead, verifyHead } from "./swbn/range";
 import { readWbn } from "./swbn/wbn";
 import { hex } from "./swbn/digest";
+import { packedFiles } from "./pack";
 import { readBundleAt, type BundleAt } from "./read-hosted";
 import { didSource, hostedOverPin, keepPin } from "./app-source";
 
@@ -116,6 +117,36 @@ export async function appFileText(app: Pick<InstalledApp, "bundle" | "bundleUrl"
   } finally {
     http.stop();
   }
+}
+
+/** A file of a build: its `text`, or a small picture or font as a data: address (`image`, `font`). None of them for any other (a sound). */
+export interface BuiltFile {
+  path: string;
+  size: number;
+  text?: string;
+  image?: string;
+  font?: string;
+}
+const PICTURES: Readonly<Record<string, string>> = { png: "image/png", jpg: "image/jpeg", jpeg: "image/jpeg", gif: "image/gif", webp: "image/webp", avif: "image/avif", ico: "image/x-icon" };
+const FONTS: Readonly<Record<string, string>> = { woff2: "font/woff2", woff: "font/woff", ttf: "font/ttf", otf: "font/otf" };
+/** A larger picture or font isn't sent along to look at. */
+const SHOWN_BYTES = 1 << 20;
+
+/** Every file of the build the app runs, as its publisher built them. */
+export async function builtFiles(app: InstalledApp): Promise<BuiltFile[]> {
+  const utf8 = new TextDecoder("utf-8", { fatal: true });
+  return packedFiles(readWbn(innerBundle(new Uint8Array(await appBytes(app))))).map(({ path: at, body }) => {
+    const path = at.slice(1);
+    const bytes = typeof body === "string" ? new TextEncoder().encode(body) : body;
+    const ext = path.split(".").at(-1)!.toLowerCase();
+    const type = PICTURES[ext] ?? FONTS[ext];
+    if (type) return { path, size: bytes.length, ...(bytes.length <= SHOWN_BYTES ? { [PICTURES[ext] ? "image" : "font"]: `data:${type};base64,${btoa(Array.from(bytes, (b) => String.fromCharCode(b)).join(""))}` } : {}) };
+    try {
+      return { path, size: bytes.length, text: utf8.decode(bytes) };
+    } catch {
+      return { path, size: bytes.length };
+    }
+  });
 }
 
 /** The build's own listing (alto.mcpListing), or null when it has none or it can't be read: then a file's server answers. */

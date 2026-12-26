@@ -10,6 +10,8 @@
 //   alto:embed { id, app, path, rect }   show the page at `path` of the app with DID `app` over `rect` (CSS px of
 //                                         the frame's viewport), or move it there; another app or path starts again
 //   alto:embed { id, address, rect }     the same for the file at `address`, in the app that opens it (embedFile)
+//   alto:embed { …, seen }               the part of rect that shows, where the slot's own page cuts it off (a slot that
+//                                         scrolls): the rest of it is cut off here too, and can't be clicked
 //   alto:embed-end { id }                take it away
 //   alto:selection { selection }         what is selected in it now ({ label, address?, lines?, text? }, or null): every page
 //                                         it shows gets it, with { did, name } of the app
@@ -184,7 +186,14 @@ export function serveEmbeds<App extends { embeddable?: string[] }>(host: HTMLIFr
   /** A page (`app`, `path`) or a file (`address`). */
   type Shown = { box: HTMLDivElement; app: string; path: string; address?: string; stop?: () => void };
   const shown = new Map<string, Shown>();
-  const place = (box: HTMLDivElement, r: Rect) => Object.assign(box.style, { left: `${r.x}px`, top: `${r.y}px`, width: `${r.width}px`, height: `${r.height}px` });
+  const place = (box: HTMLDivElement, r: Rect, seen: Rect | null) =>
+    Object.assign(box.style, {
+      left: `${r.x}px`,
+      top: `${r.y}px`,
+      width: `${r.width}px`,
+      height: `${r.height}px`,
+      clipPath: seen ? `inset(${seen.y - r.y}px ${r.x + r.width - seen.x - seen.width}px ${r.y + r.height - seen.y - seen.height}px ${seen.x - r.x}px)` : "",
+    });
   const end = (id: string) => {
     const s = shown.get(id);
     if (!s) return;
@@ -273,6 +282,7 @@ export function serveEmbeds<App extends { embeddable?: string[] }>(host: HTMLIFr
       if (!id) return;
       if (data.type === "alto:embed-end") return end(id);
       const rect = readRect(data.rect);
+      const seen = readRect(data.seen);
       const address = data.address === undefined ? undefined : readAddress(data.address);
       const app = address === undefined ? data.app : "";
       const path = address === undefined ? data.path : "";
@@ -280,13 +290,13 @@ export function serveEmbeds<App extends { embeddable?: string[] }>(host: HTMLIFr
       const had = shown.get(id);
       if (had && (had.app !== app || had.path !== path || had.address !== address)) end(id);
       const now = shown.get(id);
-      if (now) return void place(now.box, rect);
+      if (now) return void place(now.box, rect, seen);
       if (shown.size >= MAX_EMBEDS) return;
       // The page's frame goes in here, hidden until it has loaded, the slot's light or dark around it.
       const box = document.createElement("div");
       box.className = "app-embed [&_iframe]:block [&_iframe]:w-full [&_iframe]:h-full [&_iframe]:[border:none] [&_iframe]:bg-transparent [.app-host:not(.active)_&]:invisible! [.app-pane:not(.active)_&]:invisible!";
       Object.assign(box.style, { position: "absolute", pointerEvents: "auto", visibility: "hidden", colorScheme: "light dark" });
-      place(box, rect);
+      place(box, rect, seen);
       layer.append(box);
       const s: Shown = { box, app, path, ...(address !== undefined && { address }) };
       shown.set(id, s);

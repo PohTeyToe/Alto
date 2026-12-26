@@ -27,8 +27,7 @@ import { setStorage } from "../lib/storage";
 import { gb } from "../../../cloud/blobs";
 import { launch, sandboxOrigin } from "../lib/sandbox";
 import { frameAllowFor, grantsOf } from "../lib/permissions";
-import { classesOf } from "../lib/picker";
-import { mayListFiles } from "../lib/public-apps";
+import { sandboxed, sandboxFile } from "../lib/picker";
 import { appManifest, builtListing, servesMcp } from "../lib/hosted";
 import { runsOn } from "../lib/origins";
 import { holdsBack as deviceHold, onOldKey, type Hold } from "../lib/device-moves";
@@ -385,13 +384,6 @@ function FileMore({ file, items }: { file: HomeFile; items: { label: string; run
 
 // Sandbox
 
-/**
- * Whether the app runs on a file on this device with no LiveWorker behind it: it has no LiveWorkers, or its build says
- * it keeps such a file in its frame (alto.movesIn). Never an app from a URL, whose server keeps what is done in it, nor
- * Files or Browse, which show the person's own files wherever they run.
- */
-const sandboxed = (app: InstalledApp): boolean => !app.remote && !mayListFiles(app.bundleId) && (app.movesIn === true || !classesOf(app).length);
-
 type Side = "preview" | "code";
 const SIDES: Record<Side, string> = { preview: "Preview", code: "Code" };
 
@@ -470,7 +462,7 @@ function Try({ app, seen }: { app: InstalledApp; seen: boolean }) {
         iframe,
         app,
         { onError: setProblem, onAppLoaded: () => setLoaded(true), onHide: () => setLoaded(false) },
-        { liveFile: { id: "sandbox", app: app.id, did: app.bundleId, kind: "local", title: "Sandbox", from: "new", createdAt: 0 } },
+        { liveFile: sandboxFile(app) },
       );
     });
     return () => {

@@ -496,6 +496,11 @@ button.app-name {
 .row[aria-selected="true"] {
   --under: var(--pick);
 }
+.shared-with {
+  display: inline-flex;
+  flex: none;
+  vertical-align: top;
+}
 .item .avatar-group,
 .row .avatar-group {
   flex: none;
@@ -665,9 +670,25 @@ button.app-name {
   margin: 0;
   color: var(--ink-2);
 }
-.info-words {
+.info-by {
+  display: flex;
+  color: var(--ink-2);
+  align-items: center;
+  gap: 4px;
+}
+.info-by > :first-child {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.info-by > [role="img"] {
   flex: none;
-  margin: 12px 16px 0;
+  color: var(--blue);
+}
+.info-by svg {
+  display: block;
+}
+.info-words {
+  margin: 0 0 20px;
 }
 .preview {
   position: relative;
@@ -730,6 +751,235 @@ button.app-name {
 .side-file > .preview-live {
   inset: 0;
 }
+/* An app's sandbox (sandbox.tsx): the side of it that shows, on the colors of the app's icon, and its buttons on them too. */
+.sandbox {
+  --on-ground: color-mix(in srgb, var(--surface) 46%, transparent);
+  position: relative;
+  isolation: isolate;
+  container-type: inline-size;
+  margin-bottom: 16px;
+  padding: 10px 12px 12px;
+  overflow: hidden;
+  border-radius: 16px;
+  background: var(--track);
+}
+/* As tall as it comes to be, with the line under it. */
+.sandbox.is-waiting {
+  padding-bottom: 38px;
+}
+.sandbox-ground {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  overflow: hidden;
+}
+.sandbox-ground > img {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 130%;
+  aspect-ratio: 1;
+  filter: blur(44px) saturate(1.3);
+  transform: translate(-82%, -72%) rotate(-24deg);
+}
+.sandbox-ground > img:nth-child(2) {
+  transform: translate(-16%, -34%) rotate(150deg);
+}
+.sandbox-ground > img:nth-child(3) {
+  width: 90%;
+  transform: translate(-60%, -8%) rotate(70deg);
+}
+/* Paler than the icon, so what is written on it reads. */
+.sandbox-ground::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: color-mix(in srgb, var(--surface) 54%, transparent);
+}
+.sandbox-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  height: 32px;
+}
+.sandbox-pill {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  height: 32px;
+  padding: 0 2px;
+  border-radius: 999px;
+  background: var(--on-ground);
+}
+.sandbox-box {
+  position: relative;
+  height: 400px;
+  margin-top: 10px;
+  overflow: hidden;
+  border-radius: 12px;
+  background: var(--surface);
+}
+.sandbox-bar > .seg {
+  flex: none;
+  width: auto;
+  padding: 2px;
+  border-radius: 999px;
+  background: var(--on-ground);
+}
+.sandbox-bar > .seg > button {
+  height: 28px;
+  padding: 0 12px;
+  border-radius: 999px;
+  font: 500 12.5px/20px var(--font);
+}
+.sandbox-bar > .seg > button[aria-checked="true"] {
+  box-shadow: none;
+}
+.sandbox-path {
+  padding: 0 4px 0 10px;
+  overflow: hidden;
+  font-size: 12px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.sandbox-pill > .seg {
+  flex: none;
+  width: auto;
+  height: 28px;
+  margin: 0 2px 0 4px;
+  background: none;
+}
+.sandbox-pill > .seg > button {
+  width: 28px;
+  height: 28px;
+  border-radius: 999px;
+}
+.sandbox-pill > .seg > button[aria-checked="true"] {
+  box-shadow: none;
+}
+.sandbox-path:last-child {
+  padding-right: 10px;
+}
+.sandbox p {
+  margin: 0;
+  text-wrap: balance;
+}
+.sandbox > .sandbox-foot {
+  margin-top: 10px;
+  color: var(--ink);
+  text-align: center;
+}
+.sandbox-live {
+  position: relative;
+  display: grid;
+  place-items: center;
+  align-content: center;
+  gap: 16px;
+  min-width: 0;
+  height: 100%;
+  padding: 24px;
+  text-align: center;
+}
+/* At its own size out of sight: the copy runs on there. */
+.sandbox-live[hidden] {
+  position: absolute;
+  inset: 0;
+  visibility: hidden;
+}
+/* It has no size of its own to keep. */
+.sandbox-live > img.is-drawing {
+  width: 160px;
+}
+.sandbox-font {
+  max-width: 100%;
+  font-size: 32px;
+  line-height: 40px;
+  overflow-wrap: anywhere;
+}
+.sandbox-live > img:not(.glyph) {
+  max-width: 100%;
+  max-height: 240px;
+  object-fit: contain;
+}
+/* Held to the box's height, so the files and the code each scroll in it. */
+.sandbox-box > .skeleton-reveal {
+  grid-template: minmax(0, 1fr) / minmax(0, 1fr);
+  height: 100%;
+}
+.sandbox-split,
+.sandbox-files,
+.sandbox-text {
+  height: 100%;
+}
+/* No room for the name beside the switch, and the file is marked among the others. */
+@container (max-width: 400px) {
+  .sandbox-pill[data-views] > .sandbox-path {
+    display: none;
+  }
+}
+/* What waits for them: the files over the open one, until there is room for them side by side. */
+.sandbox-code {
+  display: grid;
+  grid-template-rows: 36% minmax(0, 1fr);
+  grid-template-columns: minmax(0, 1fr);
+  height: 100%;
+}
+.sandbox-code > :first-child {
+  border-bottom: 1px solid var(--line);
+}
+.sandbox-files .tree {
+  padding: 2px 8px 8px;
+}
+.sandbox-files .tree-row {
+  height: 28px;
+}
+/* A file's kind, dark in its color on a light tile of it. */
+.sandbox-kind {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 20px;
+  height: 20px;
+  border-radius: 6px;
+  background: color-mix(in srgb, var(--kind) 10%, var(--surface));
+  color: color-mix(in oklab, var(--kind) 82%, #000);
+}
+.sandbox-kind > span {
+  display: grid;
+}
+@media (prefers-color-scheme: dark) {
+  .sandbox-kind {
+    background: color-mix(in srgb, var(--kind) 18%, var(--surface));
+    color: color-mix(in oklab, var(--kind) 62%, #fff);
+  }
+}
+.sandbox-files .tree-arrow > * {
+  height: 28px;
+}
+.sandbox-text > .code-block,
+.sandbox-text > .code-block > pre {
+  height: 100%;
+  max-height: none;
+  overscroll-behavior: contain;
+}
+.sandbox-text > .code-block > pre {
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+.sandbox-wait {
+  padding: 8px 16px;
+}
+@container (min-width: 480px) {
+  .sandbox-code {
+    grid-template-rows: minmax(0, 1fr);
+    grid-template-columns: 36% minmax(0, 1fr);
+  }
+  .sandbox-code > :first-child {
+    border-right: 1px solid var(--line);
+    border-bottom: 0;
+  }
+}
 .about {
   display: grid;
   justify-items: start;
@@ -746,10 +996,45 @@ button.app-name {
 }
 .about h4 {
   margin: 0;
-  padding-bottom: 8px;
   font-size: 13px;
   font-weight: 500;
   line-height: 18px;
+}
+/* A press on the name folds what is under it, as in the sidebar. */
+.about h4 > button {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  width: 100%;
+}
+.about h4 > button::after {
+  content: "";
+  position: absolute;
+  inset: -8px 0;
+}
+.about h4 small {
+  color: var(--ink-3);
+  font-size: inherit;
+  font-weight: 400;
+  font-variant-numeric: tabular-nums;
+}
+.about h4 > button > svg {
+  margin-left: auto;
+  color: var(--ink-3);
+  transition: rotate 200ms cubic-bezier(0.4, 0, 0.2, 1);
+}
+.about h4 > button:is(:hover, :focus-visible) > svg {
+  color: var(--ink);
+}
+.about h4 > [aria-expanded="true"] > svg {
+  rotate: 90deg;
+}
+.about section > .fold > div {
+  padding-top: 8px;
+}
+.about section > .fold:not([data-open]) > div {
+  padding-top: 0;
 }
 .about dl {
   margin: 0;
@@ -806,16 +1091,31 @@ button.app-name {
   margin-inline: -2px -3px;
   color: var(--ink-2);
 }
+/* An ID or an address: as much of it as there is room for. */
+.about-long {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+a.about-long {
+  color: inherit;
+  text-decoration: none;
+}
+a.about-long:is(:hover, :focus-visible) {
+  color: var(--ink);
+  text-decoration: underline;
+  text-decoration-color: var(--ink-3);
+  text-underline-offset: 3px;
+}
 .about dd > .switch {
   display: block;
 }
-.about section > p {
-  margin: -6px 0 8px;
+.about section p {
+  margin: 0 0 8px;
 }
-.about-all {
-  height: 28px;
-  margin-top: 8px;
-  padding: 0 10px;
+.about section > .fold > div:has(> p:first-child) {
+  padding-top: 2px;
 }
 .about-goes {
   display: flex;
@@ -844,7 +1144,7 @@ button.about-goes:is(:hover, :focus-visible) > span:last-child {
 }
 
 /* Who a shared file is shared with: their picture, their name and what they may do. */
-.about section > p,
+.about section p,
 .about li small {
   color: var(--ink-2);
   font-size: 12px;
@@ -855,7 +1155,7 @@ button.about-goes:is(:hover, :focus-visible) > span:last-child {
   padding: 0;
   list-style: none;
 }
-.about ul + p {
+.about section ul + p {
   margin: 8px 0 0;
 }
 .about li {
@@ -874,6 +1174,13 @@ button.about-goes:is(:hover, :focus-visible) > span:last-child {
 }
 .about li > small {
   flex: none;
+}
+/* A package's logo, on a tile of its own color in light and dark. */
+.about-logo {
+  flex: none;
+  border-radius: 4px;
+  outline: 1px solid var(--line);
+  outline-offset: -1px;
 }
 /* One of an app's files: the row is the button. */
 .about-file {
@@ -896,7 +1203,11 @@ button.about-goes:is(:hover, :focus-visible) > span:last-child {
   white-space: nowrap;
 }
 .about-file > small {
-  flex: none;
+  flex: 0 1 auto;
+  max-width: 60%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 .about-file:is(:hover, :focus-visible) > span:not(.glyph) {
   text-decoration: underline;

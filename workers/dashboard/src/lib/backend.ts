@@ -29,6 +29,7 @@ import { shellOnlyCall } from "./shell-calls";
 import { controlCall } from "../../../../packages/sdk/src/dbat";
 import { readManifest } from "./swbn/manifest";
 import type { McpEvent, McpListing, McpTool } from "./swbn/mcp-listing";
+import { withoutTryFiles } from "./try-list";
 
 /** What the bridge needs to know about the app on the other end. */
 export interface BackendApp {
@@ -422,7 +423,8 @@ export interface HostList {
 
 /**
  * The user's LiveWorkers of this app, each host's as it answers: the cloud's first. `hosts`: the ones to ask besides the
- * cloud. The home file each names is remembered on this device (live-files.ts rememberHome).
+ * cloud. The home file each names is remembered on this device (live-files.ts rememberHome). None is one made to try an
+ * app on (try-list.ts).
  */
 export function liveWorkersByHost(app: BackendApp, hosts = liveWorkerHosts()): HostList[] {
   const said = async (host: string, entries: LiveWorkerEntry[]) => {
@@ -441,7 +443,7 @@ export function liveWorkersByHost(app: BackendApp, hosts = liveWorkerHosts()): H
     });
   };
   return [
-    { host: CLOUD, entries: cloud() },
+    { host: CLOUD, entries: cloud().then((entries) => entries && withoutTryFiles(entries)) },
     ...hosts.map((h) => ({ host: h.id, entries: kept(`${h.id}\0${app.did}`, () => h.list(app).then((entries) => said(h.id, entries), () => undefined)) })),
   ];
 }

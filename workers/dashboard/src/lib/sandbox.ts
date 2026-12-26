@@ -1,4 +1,4 @@
-import { getApp, onAppsChanged, replaced, sameInstall, sandboxTrust, updateApp, type AppSummary, type InstalledApp, type VerifiedSummary } from "./apps";
+import { getApp, noteShown, onAppsChanged, replaced, sameInstall, sandboxTrust, updateApp, type AppSummary, type InstalledApp, type VerifiedSummary } from "./apps";
 import { authorLine } from "./publisher";
 import { asTrust, canOpenCached, PUBLISHER_REQUIRED, type Trust } from "./swbn/identity";
 import { backendApp, serveBackend, tellAgreed, uploadedBuild, warmBackend } from "./backend";
@@ -26,8 +26,8 @@ import { ackRemoved, findLiveWorkerLiveFile, getLiveFile, liveFilesOf, liveFileT
 import { DEVICE, hostLabel, keepsFilesOnHosts, loadTrash, moveToHost, newOf, openHomeFile } from "./files";
 import { findOwnFile, listOwn, loadOwnFiles, ownFolderId, recentOwn } from "./app-files";
 import { saveTab } from "./drafts";
-import { accountNeeded, createFile, isCloudDraft, pickFiles, saveFile } from "./picker";
-import { addLocation, allFiles, APP_OFF_HOME, APP_ON_HOME, appOnHome, BROWSE_ASKS_AGAIN, BROWSE_PARTS, closeOpenWebOf, DOWNLOAD, downloadListed, DRAFT, DROP, dropListed, FAVORITE, favorite, filesChange, FORK, forkListed, IN_TRASH, LEAVE, leave, liveFileToOpen, NEW_APP, NEW_LOCATION, OFF_HOME, offHome, REMOVE, removeListed, TOOLS, toolsOf, UNFAVORITE } from "./files-app";
+import { accountNeeded, createFile, isCloudDraft, pickFiles, saveFile, sandboxed, sandboxFile } from "./picker";
+import { addLocation, allFiles, APP_OFF_HOME, APP_ON_HOME, appOnHome, BROWSE_ASKS_AGAIN, BROWSE_PARTS, closeOpenWebOf, DOWNLOAD, downloadListed, DRAFT, DROP, dropListed, FAVORITE, favorite, filesChange, FORK, forkListed, IN_TRASH, LEAVE, leave, liveFileToOpen, NEW_APP, NEW_LOCATION, OFF_HOME, offHome, REMOVE, removeListed, TOOLS, toolsOf, CONNECTIONS, connectionsOf, DEPENDENCIES, dependenciesOf, PERMISSIONS, permissionsOf, UNFAVORITE, UPDATES, updatesOf, CODE, codeOf, listedApp, SANDBOX, sandboxOf } from "./files-app";
 import { isBrowseApp, mayListFiles } from "./public-apps";
 import { askOwner } from "./owner-prompts";
 import { askGone } from "./delete-question";
@@ -51,6 +51,8 @@ import { firstPress, framePresses, mayBePressed, type Press, pressedIn, pressedI
 import { holds } from "./let-go";
 import { askDropChats, askLink, askReadChats, askStart } from "./press-question";
 import { say } from "./say";
+import { newTryFile, triedInCloud } from "./try-files";
+import { isTryFile } from "./try-list";
 import { alreadyOffered } from "./offered";
 import { PRODUCT_NAME } from "../name";
 import { appVisible } from "./pwa";
@@ -528,6 +530,12 @@ async function cloudRequest(
         return {};
       }
       if (typeof msg.key === "string" && msg.key.startsWith(TOOLS)) return { ...(await toolsOf(msg.key.slice(TOOLS.length))) };
+      if (typeof msg.key === "string" && msg.key.startsWith(UPDATES)) return { ...(await updatesOf(msg.key.slice(UPDATES.length))) };
+      if (typeof msg.key === "string" && msg.key.startsWith(CONNECTIONS)) return { ...(await connectionsOf(msg.key.slice(CONNECTIONS.length))) };
+      if (typeof msg.key === "string" && msg.key.startsWith(DEPENDENCIES)) return { ...(await dependenciesOf(msg.key.slice(DEPENDENCIES.length))) };
+      if (typeof msg.key === "string" && msg.key.startsWith(SANDBOX)) return { ...(await sandboxOf(msg.key.slice(SANDBOX.length))) };
+      if (typeof msg.key === "string" && msg.key.startsWith(CODE)) return { ...(await codeOf(msg.key.slice(CODE.length))) };
+      if (typeof msg.key === "string" && msg.key.startsWith(PERMISSIONS)) return { ...(await permissionsOf(msg.key.slice(PERMISSIONS.length), msg.pressed === true)) };
       if (typeof msg.key === "string" && msg.key.startsWith(NEW_LOCATION)) {
         await addLocation(msg.key.slice(NEW_LOCATION.length));
         return {};
@@ -543,7 +551,8 @@ async function cloudRequest(
       // Someone else's file goes by its owner's name for it.
       if (!liveFile || !title || (await getLiveFile(liveFile.id))?.theirs) return {};
       // A cloud file its user owns: its name in their files too, until they rename it (workers/cloud/drive.ts). Anyone else's: no-file.
-      if (liveFile.actor && parseLiveWorkerId(liveFile.actor)?.host === "cloud") {
+      // Not one made to try the app on, which goes by its name (try-files.ts).
+      if (liveFile.actor && parseLiveWorkerId(liveFile.actor)?.host === "cloud" && !isTryFile(liveFile.actor)) {
         const named = await driveChange({ op: "rename", auto: true, app: did, id: liveFile.actor, name: title.replace(/[/\\]/g, "-") }).catch(() => undefined);
         // Its tab shows the name it has there: the one the person gave it, or this one. Unanswered, the one it had here.
         title = named?.file?.name ?? (await getLiveFile(liveFile.id))?.title ?? title;
@@ -971,12 +980,12 @@ const frameIn = (box: HTMLElement, app: InstalledApp, embed: EmbedOf | undefined
     { hold, onPause: () => on.loaded(false) },
   );
 
-/** This device's live file `id` opened in `box` as its tab runs it, with the person's role: Browse's file to use, and the assistant's home file. */
-async function openToUse(box: HTMLElement, id: string | undefined, on: InBox & { key?(): void }, opts: Pick<LaunchOptions, "hold" | "front">): Promise<() => void> {
+/** The live file `find` names, opened in `box` as its tab runs it, with the person's role: Browse's file to use or app to try, and the assistant's home file. */
+async function openToUse(box: HTMLElement, find: () => Promise<LiveFile | undefined>, on: InBox & { key?(): void }, opts: Pick<LaunchOptions, "hold" | "front">): Promise<() => void> {
   let ended = false;
   let stop = () => {};
   const run = async () => {
-    const liveFile = id === undefined ? undefined : await getLiveFile(id);
+    const liveFile = await find();
     const target = liveFile && (await appForLaunch(liveFile.app));
     if (!target) throw new CloudError("no-file", "That file is gone.");
     const restart = () => {
@@ -1000,11 +1009,13 @@ export async function showAssistant(box: HTMLElement, appId: string, front: Fron
   const id = await openApp(appId);
   if (!id) throw new CloudError("cancelled", "Nothing was opened.");
   on.file(id);
-  return openToUse(box, id, on, { hold: startWork, front });
+  return openToUse(box, () => getLiveFile(id), on, { hold: startWork, front });
 }
 
 /** What Browse puts before a file's key, in place of an address, for the file to use and not only see. `opensHere` in alto.files.all() says this shell has it. */
 const USE = "use:";
+/** And before an app's key, for a copy of the app to try, on a file that is nobody's (picker.ts sandboxFile, try-files.ts). `sandbox` on an app in alto.files.all() says this shell has it. */
+const TRY = "try:";
 
 /**
  * How Alto shows another app's page in `app`'s frame (embeds.ts): an app installed here, launched in a frame of its
@@ -1012,7 +1023,7 @@ const USE = "use:";
  * one). A file (alto.embedFile) is the cloud's file at its address, for the person here (embed-file.ts), in the app
  * that opens it, as opening the address gets that app (ShareOpen's appForLink); it runs on this device's live file for
  * it, else on one made for this frame alone, kept nowhere: shown in another app, it isn't opened, so it isn't in Recent.
- * Browse alone opens one to use (USE): the file as its own tab runs it, with the person's role. Browse is Alto's own, by
+ * Browse alone opens one to use (USE), the file as its own tab runs it, with the person's role, or an app to try (TRY). Browse is Alto's own, by
  * its DID, as Home is, so it asks the file's app nothing and can't be the app whose trick a click is (embeds.ts).
  * A page that didn't show goes to `app`'s log.
  */
@@ -1024,10 +1035,30 @@ function embedShell(app: InstalledApp, hold?: () => () => void): EmbedShell<Inst
       return (listed && (await appForLaunch(listed.id))) ?? null;
     },
     async mount(box, target, path, embed, on) {
+      void noteShown(app.id, target.bundleId).catch(() => {});
       return frameIn(box, target, embed, on, { startPath: path, liveFile: (await liveFilesOf(target.id))[0], hold });
     },
     async openFile(box, address, embed, on) {
-      if (isBrowseApp(app.bundleId) && address.startsWith(USE)) return openToUse(box, await liveFileToOpen(address.slice(USE.length)), on, { hold });
+      if (isBrowseApp(app.bundleId) && address.startsWith(USE)) {
+        const id = await liveFileToOpen(address.slice(USE.length));
+        return openToUse(box, async () => (id === undefined ? undefined : getLiveFile(id)), on, { hold });
+      }
+      if (isBrowseApp(app.bundleId) && address.startsWith(TRY)) {
+        const tried = await listedApp(address.slice(TRY.length));
+        if (sandboxed(tried)) return openToUse(box, async () => sandboxFile(tried), on, { hold });
+        if (!triedInCloud(tried)) throw new CloudError("unsupported", `${tried.name} has no copy to try.`);
+        const { file, end } = await newTryFile(tried);
+        try {
+          const stop = await openToUse(box, async () => file, on, { hold });
+          return () => {
+            stop();
+            end();
+          };
+        } catch (e) {
+          end();
+          throw e;
+        }
+      }
       const file = await fileToEmbed(address, {
         origin: location.origin,
         resolve: resolvePath,
@@ -1042,6 +1073,7 @@ function embedShell(app: InstalledApp, hold?: () => () => void): EmbedShell<Inst
         return () => {};
       }
       const target = file.app;
+      void noteShown(app.id, target.bundleId).catch(() => {});
       const kept = (await liveFilesOf(target.id)).find((g) => g.actor === file.actor);
       const liveFile: LiveFile = kept ?? { id: crypto.randomUUID(), app: target.id, did: target.bundleId, kind: "cloud", actor: file.actor, from: "file", createdAt: Date.now() };
       return frameIn(box, target, embed, on, { liveFile, hold });
@@ -1668,6 +1700,12 @@ export function launch(
         if (likely && !TELLS_PRESS) fileShellCount(`install-press/${navigator.userAgent.includes("Firefox/") ? "firefox" : "safari"}-${press ? "heard" : "unsure"}`, 1);
         // A bundle opens at once. By its DID (the person's store), only Alto's reading says whether an app opens or is asked about: a likely press is enough to ask.
         (msg as { pressed?: boolean }).pressed = (msg as { did?: unknown }).did === undefined ? !!press?.spend() : !!press || likely;
+      }
+      // A spend limit set in Browse: the shell's word again, over any of the page's. Where the browser doesn't say, a likely press will do.
+      if (msg.type === "alto:files-open-in" && typeof msg.key === "string" && msg.key.startsWith(`${PERMISSIONS}limit=`)) {
+        const likely = !TELLS_PRESS && clickedIn(iframe);
+        await presses.settled();
+        (msg as { pressed?: boolean }).pressed = !!presses.now() || likely;
       }
       if (waitsForPress(app, msg, liveFile?.actor)) {
         try {

@@ -13,6 +13,8 @@ import { asTheyCome } from "./so-far";
 import { backendApp, fileTitle, listLiveWorkers, liveWorkersByHost, newLiveWorker } from "./backend";
 import { createLiveFile, findLiveWorkerLiveFile, liveFilesOf, updateLiveFile, type LiveFile } from "./live-files";
 import { appManifest } from "./hosted";
+import { mayListFiles } from "./public-apps";
+import { dropTryFile } from "./try-list";
 import { CloudError, driveChange, filesUnread, dropCloudTreeCache, filesOfApp, hasFile, loadAccount, ownCloudTree, WHOLE, type CloudFolder } from "./cloud";
 
 export interface PickRequest {
@@ -94,6 +96,16 @@ export function classesOf(app: InstalledApp): string[] {
   }
 }
 
+/**
+ * Whether the app runs on a file on this device with no LiveWorker behind it: it has no LiveWorkers, or its build says
+ * it keeps such a file in its frame (alto.movesIn). Never an app from a URL, whose server keeps what is done in it, nor
+ * Files or Browse, which show the person's own files wherever they run.
+ */
+export const sandboxed = (app: InstalledApp): boolean => !app.remote && !mayListFiles(app.bundleId) && (app.movesIn === true || !classesOf(app).length);
+
+/** The file an app runs on in its sandbox: nobody's, on this device only and in none of the person's lists, so what is done there stays there. */
+export const sandboxFile = (app: InstalledApp): LiveFile => ({ id: "sandbox", app: app.id, did: app.bundleId, kind: "local", title: "Sandbox", from: "new", createdAt: 0 });
+
 /** Throws unless `kind` is one of the app's LiveWorker classes (none given: fine). */
 function checkKind(app: InstalledApp, kind: string | undefined) {
   if (kind !== undefined && !classesOf(app).includes(kind)) throw new CloudError("bad-request", `${app.name} has no kind of file named ${kind}.`);
@@ -159,6 +171,8 @@ export async function pickTree(did?: string): Promise<{ folders: CloudFolder[]; 
 /** Saves a draft into `folder` under `name`, in the cloud, the one host that has drafts. */
 export async function saveOnHost(app: InstalledApp, liveWorker: string, { name, folder }: { name: string; folder: string }): Promise<{ name: string; folder: string }> {
   const res = await driveChange({ op: "save", app: app.bundleId, id: liveWorker, name, folder });
+  // Saved from its app's sandbox: the person's file now.
+  dropTryFile(liveWorker);
   dropCloudTreeCache();
   const savedName = res.file?.name ?? name;
   const savedFolder = res.file?.folder ?? folder;

@@ -51,6 +51,11 @@ import {
   UserAdd01Icon,
   UserMultipleIcon,
   ViewOffIcon,
+  AtIcon,
+  CheckmarkBadge01Icon,
+  GithubIcon,
+  PackageIcon,
+  Globe02Icon,
 } from "@hugeicons/core-free-icons";
 import type { IconSvgElement } from "@hugeicons/react";
 import { alto, type FileIndex, type IndexedFile, type IndexedFolder, type TrashedFile } from "@alto-os/sdk";
@@ -60,10 +65,13 @@ import { Avatar, AvatarGroup, Checkbox, cx, Fold, Icon, IconButton, Item, LikeBu
 import { drivePicture, folderPicture } from "alto-ui/folder";
 import { chooses, useMarquee } from "alto-ui/marquee";
 import { usePanels } from "alto-ui/kit/panels";
-import { createContext, Fragment, useContext, useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type DragEvent, type HTMLAttributes, type KeyboardEvent, type MouseEvent, type PointerEvent, type ReactNode, type RefObject } from "react";
+import { createContext, Fragment, useContext, useEffect, useId, useLayoutEffect, useRef, useState, type CSSProperties, type DragEvent, type HTMLAttributes, type KeyboardEvent, type MouseEvent, type PointerEvent, type ReactNode, type RefObject } from "react";
 import { createPortal, flushSync } from "react-dom";
 import { canMove, daysLeft, fileKind, formatSize, isDraft, ownsFile, pathTo } from "alto-ui/files";
-import { appAwaited, appFiles, appsOf, appUnlisted, authorOf, awaited, changedAt, countIn, countOf, didDocument, downloadsFiles, dropsNot, dropWord, dropWordOf, entryOf, favoritesIn, filesOf, filters, folderId, folderInOrder, groupsOf, hasLink, hostLabel, isCounted, items, keepsLooks, liveUrl, makesApps, movesAppsHome, movesNot, moveTargets, onHome, takesOffHome, NO_FILTER, opensInTrash, peopleIn, placeName, holderOf, placeOf, roleOf, ROLES, samePlace, sharedTargets, sharingOf, sharingUnknown, sortsOf, whereIs, accountOn, readTools, saysTools, toolName, toolsKnown, toolWords, trashUnread, unlisted, type Choices, type Entry, type FileEntry, type Filter, type FilterBy, type Order, type Place, type SortBy, type AppTool, type ListedApp } from "./files";
+import { keep, kept } from "alto-ui/kept";
+import { logoOf } from "./logos";
+import { appAwaited, appFiles, appsOf, appUnlisted, authorOf, awaited, changedAt, countIn, countOf, didDocument, downloadsFiles, dropsNot, dropWord, dropWordOf, entryOf, favoritesIn, filesOf, filters, folderId, folderInOrder, groupsOf, hasLink, hostLabel, isCounted, items, keepsLooks, liveUrl, makesApps, movesAppsHome, movesNot, moveTargets, onHome, takesOffHome, NO_FILTER, opensInTrash, peopleIn, placeName, holderOf, placeOf, roleOf, ROLES, samePlace, sharedTargets, sharingOf, sharingUnknown, sortsOf, whereIs, accountOn, readTools, saysTools, toolCount, toolName, toolsKnown, toolWords, trashUnread, unlisted, updatesOf, eventsKnown, permissionsOf, connectionsOf, dependenciesOf, saysConnections, saysDependencies, saysPermissions, saysUpdates, hasSandbox, type AppConnection, type AppPermission, type AppUpdates, type Choices, type Entry, type FileEntry, type Filter, type FilterBy, type Order, type Place, type SortBy, type ListedApp } from "./files";
+import { Sandbox } from "./sandbox";
 import { STORE_NAME } from "../../../workers/dashboard/src/name";
 import { fileIcon } from "alto-ui/file-icon";
 
@@ -89,8 +97,8 @@ export function placeIcon(place: Place): AnyIcon {
   return place.host === "device" ? (touch ? SmartPhone01Icon : LaptopIcon) : place.host === "cloud" ? CloudIcon : ServerStack01Icon;
 }
 
-/** How many there are of what loads (Browse `had`). `preview`: whether what was selected had one. */
-export type Had = { here: number; favorites: number; hosts: number; apps: number; preview: boolean };
+/** How many there are of what loads (Browse `had`). `preview` and `sandbox`: whether what was selected had one. */
+export type Had = { here: number; favorites: number; hosts: number; apps: number; preview: boolean; sandbox?: boolean };
 
 /** What the page is showing, and what can be done with it. */
 export interface Browse {
@@ -199,6 +207,10 @@ export interface Browse {
   openPage: (key: string, name: string) => void;
   /** Opens Alto's store, from Applications, for a person who has it. */
   openStore: (() => void) | undefined;
+  /** Asks for a feed of the person's own for an app's updates. `done` throws why it can't be. */
+  askFeed: (app: ListedApp, value: string, done: (url: string) => Promise<void>) => void;
+  /** Asks for the dollars a day it may spend on AI. */
+  askLimit: (app: ListedApp, value: string, done: (dollars: number) => Promise<void>) => void;
   /** New, on every page: in this folder, or at the top of the host that keeps folders. Undefined with no such host here. */
   newFolder: (() => void) | undefined;
   newFile: (() => void) | undefined;
@@ -231,7 +243,7 @@ function Plate({ size, icon, letter }: { size: number; icon?: AnyIcon; letter?: 
 export const Picture = ({ src, size }: { src: string; size: number }) => <img className="glyph" src={src} alt="" width={size} height={size} draggable={false} />;
 
 /** An app's icon: its first letter when it has none. */
-const AppPicture = ({ app, size }: { app: { name: string; icon?: string }; size: number }) => (app.icon ? <Picture src={app.icon} size={size} /> : <Plate size={size} letter={[...app.name][0]?.toUpperCase()} />);
+export const AppPicture = ({ app, size }: { app: { name: string; icon?: string }; size: number }) => (app.icon ? <Picture src={app.icon} size={size} /> : <Plate size={size} letter={[...app.name][0]?.toUpperCase()} />);
 
 /** A location's drive, a folder, an app's icon, or for a file the icon of its kind (alto-ui/file-icon): from 32px on, on a tile. */
 export function Glyph({ entry, size }: { entry: Entry; size: number }) {
@@ -259,25 +271,42 @@ function Name({ entry }: { entry: Entry }) {
   );
 }
 
+/** A press on how many more there are, or in the list that opens, is none on the row. One on a face is. */
+const ofRest = (e: MouseEvent) => void ((e.target as Element).closest("button, .pop") && e.stopPropagation());
 /** Who a shared file is shared with, or only that it is, where its host doesn't say who. */
-function SharedWith({ entry }: { entry: Entry }) {
+function SharedWith({ entry, lead }: { entry: Entry; lead?: boolean }) {
   if (entry.kind !== "file" || !entry.file.shared) return null;
   const shared = peopleIn(entry.file);
-  if (shared) return <AvatarGroup label={`Shared, ${shared.count} ${shared.count === 1 ? "person" : "people"}`} people={shared.people} count={shared.count} max={4} size={20} />;
+  if (shared)
+    return (
+      <span className="shared-with" onClick={ofRest} onPointerDown={ofRest} onContextMenu={ofRest}>
+        <AvatarGroup label={`Shared, ${shared.count} ${shared.count === 1 ? "person" : "people"}`} people={shared.people.map((p) => ({ name: p.name, image: p.image, note: p.you ? "You" : ROLES[p.role] }))} count={shared.count} max={4} size={20} tabIndex={lead ? 0 : -1} />
+      </span>
+    );
   return hasLink(entry.file) ? null : "Shared";
+}
+
+/** How many tools an app gives agents: the page reads them while its table shows (main.tsx). */
+function ToolCount({ app }: { app: ListedApp }) {
+  const n = toolCount(app);
+  return (
+    <SkeletonReveal loading={n === undefined} skeleton={<Words width={40} />}>
+      {n === undefined || n === null ? null : n ? `${n} ${n === 1 ? "tool" : "tools"}` : "None"}
+    </SkeletonReveal>
+  );
 }
 
 /**
  * Who a shared file is shared with, and a link when one opens it; only that it is shared, where its host says neither.
  * `brief`: an icon alone, where there is no room for people.
  */
-function SharedMark({ entry, brief }: { entry: Entry; brief?: boolean }) {
+function SharedMark({ entry, brief, lead }: { entry: Entry; brief?: boolean; lead?: boolean }) {
   if (entry.kind !== "file" || !entry.file.shared) return null;
   const shared = brief ? undefined : peopleIn(entry.file);
   const link = hasLink(entry.file);
   return (
     <>
-      {shared && <SharedWith entry={entry} />}
+      {shared && <SharedWith entry={entry} lead={lead} />}
       {(link || !shared) && (
         <span className={cx("shared-mark", link && "is-link")} role="img" aria-label={link ? "Shared by link" : "Shared"}>
           <Icon name={link ? Link01Icon : UserMultipleIcon} size={14} />
@@ -298,6 +327,17 @@ function sizeOf(index: FileIndex, entry: Entry): string {
   const files = entry.kind === "app" && !appAwaited(index, entry.app.did) && !appUnlisted(index, entry.app.did) ? filesOf(index, entry.app) : 0;
   return files ? `${files} ${files === 1 ? "file" : "files"}` : "";
 }
+/** What a list in the Info panel says at a thing's end: how large it is and when it last changed, else was opened, as far as that is known, or else where it is. */
+function endOf(index: FileIndex, entry: Entry): string {
+  if (entry.kind === "app" || entry.kind === "draft") return sentence(openedOf(entry));
+  if (entry.kind === "trashed") return `Deleted ${ago(entry.file.deleted)}`;
+  const at = entry.kind === "file" ? (changedAt(entry.file) ?? entry.file.at) : undefined;
+  const known = [sizeOf(index, entry), at === undefined ? "" : ago(at)].filter(Boolean).join(" · ");
+  if (known) return sentence(known);
+  if (entry.kind === "file" && isDraft(entry.file)) return "Draft";
+  const holder = holderOf(index, entry);
+  return holder ? whereIs(index, holder) : "";
+}
 const leftOf = (file: TrashedFile) => {
   const days = daysLeft(file.purgeAt);
   return `${days} ${days === 1 ? "day" : "days"}`;
@@ -317,10 +357,10 @@ const whatOf = (b: Browse, entry: Entry) =>
 
 // --- A table's columns
 
-type ColumnId = "what" | "people" | "link" | "start" | "size" | "date" | "left";
+type ColumnId = "what" | "people" | "link" | "start" | "tools" | "size" | "date" | "left";
 /** How the person likes a table's columns: in which order, and without which. The name is always first. */
 export type TableColumns = { order: ColumnId[]; off: ColumnId[] };
-export const COLUMNS: TableColumns = { order: ["what", "people", "link", "start", "size", "date", "left"], off: [] };
+export const COLUMNS: TableColumns = { order: ["what", "people", "link", "start", "tools", "size", "date", "left"], off: [] };
 
 /** How many things a table may have on a page. "all" is one page of everything. */
 export const PAGE_SIZES = ["10", "25", "50", "100", "all"] as const;
@@ -336,7 +376,8 @@ interface Column {
   /** The least it takes, and its track in the grid. */
   least: number;
   track: string;
-  cell: (entry: Entry) => ReactNode;
+  /** `lead`: its row is the one in the tab order. */
+  cell: (entry: Entry, lead?: boolean) => ReactNode;
 }
 
 /** All the columns in the person's order, those another place has too. One that is new since they chose goes after the one it is after here. */
@@ -353,8 +394,9 @@ function columnsOf(b: Browse): Column[] {
   const sort = (by: SortBy) => sorts.find((s) => s.value === by);
   // Where a thing is, and what an app does, take more room than a kind.
   const more = b.gathered || inApps(b) || inDrafts(b);
+  const listed = (!!b.query || ["library", "home", "apps"].includes(b.place.at)) && !trash;
   // Where apps are listed, once the shell says which have a start page.
-  const apps = (!!b.query || ["library", "home", "apps"].includes(b.place.at)) && !trash && (!b.index || !!appsOf(b.index)?.some((a) => a.startPage !== undefined));
+  const apps = listed && (!b.index || !!appsOf(b.index)?.some((a) => a.startPage !== undefined));
   const all: (Column | undefined)[] = [
     {
       id: "what",
@@ -368,7 +410,7 @@ function columnsOf(b: Browse): Column[] {
     ...(trash || inApps(b) || inDrafts(b)
       ? []
       : [
-          { id: "people" as const, label: "People", filter: ["sharing" as const], least: 104, track: "104px", cell: (entry: Entry) => <SharedWith entry={entry} /> },
+          { id: "people" as const, label: "People", filter: ["people" as const, "sharing" as const], least: 104, track: "104px", cell: (entry: Entry, lead?: boolean) => <SharedWith entry={entry} lead={lead} /> },
           {
             id: "link" as const,
             label: "Link",
@@ -387,6 +429,7 @@ function columnsOf(b: Browse): Column[] {
           },
         ]),
     apps ? { id: "start", label: "Start page", filter: ["start"], least: 72, track: "72px", cell: (entry) => (entry.kind === "app" && entry.app.startPage !== undefined ? (entry.app.startPage ? "Yes" : "No") : "") } : undefined,
+    listed && (!b.index || (saysTools(b.index) && !!appsOf(b.index)?.length)) ? { id: "tools", label: "Tools", filter: ["tools"], least: 72, track: "72px", cell: (entry) => entry.kind === "app" && <ToolCount app={entry.app} /> } : undefined,
     sort("size") && { id: "size", label: sort("size")!.label, sort: sort("size"), filter: ["size"], least: 72, track: "72px", cell: (entry) => sizeOf(b.index!, entry) },
     {
       id: "date",
@@ -481,7 +524,7 @@ function ChoiceItems({ of: { by, choices } }: { of: Choices }) {
     <Item
       key={c.value}
       icon={by === "host" ? placeIcon({ at: "folder", host: c.value, folder: "" }) : undefined}
-      media={by !== "app" ? undefined : c.icon ? <img src={c.icon} alt="" width={16} height={16} /> : <Plate size={16} letter={[...c.label][0]?.toUpperCase()} />}
+      media={c.person ? <Avatar name={c.person.name} image={c.person.image} size={20} /> : by !== "app" ? undefined : c.icon ? <img src={c.icon} alt="" width={16} height={16} /> : <Plate size={16} letter={[...c.label][0]?.toUpperCase()} />}
       checked={chosen.includes(c.value)}
       keepOpen
       onSelect={() => b.setFilter({ ...b.filter, [by]: chosen.includes(c.value) ? chosen.filter((v) => v !== c.value) : [...chosen, c.value] })}
@@ -951,7 +994,7 @@ function ListItem({ entry, lead }: { entry: Entry; lead: boolean }) {
           <span>
             <Name entry={entry} />
           </span>
-          <SharedMark entry={entry} />
+          <SharedMark entry={entry} lead={lead} />
         </span>
         <span className="item-line">{(entry.kind === "app" && entry.app.description) || lineOf(b, entry)}</span>
       </span>
@@ -994,14 +1037,14 @@ function Row({ entry, lead, columns, line }: { entry: Entry; lead: boolean; colu
               <Name entry={entry} />
             </span>
             {/* These have columns of their own, where there is room for any. */}
-            {line && <SharedMark entry={entry} />}
+            {line && <SharedMark entry={entry} lead={lead} />}
           </span>
           <span className="row-meta">{lineOf(b, entry)}</span>
         </span>
       </span>
       {columns.map((column) => (
         <span key={column.id} className="row-cell" data-column={column.id}>
-          {column.cell(entry)}
+          {column.cell(entry, lead)}
         </span>
       ))}
       <MoreButton entry={entry} lead={lead} option={option} />
@@ -1323,7 +1366,7 @@ function Gallery() {
         </h3>
         <p>{lineOf(b, shown)}</p>
         <span className="gallery-shared">
-          <SharedMark entry={shown} />
+          <SharedMark entry={shown} lead />
         </span>
         <MainButton entry={shown} className="outline-btn" />
       </div>
@@ -1353,11 +1396,28 @@ const Fact = ({ name, note, children }: { name: string; note?: ReactNode; childr
   </div>
 );
 const Facts = ({ label, children }: { label: string; children: ReactNode }) => (
-  <section>
-    <h4>{label}</h4>
+  <Part label={label}>
     <dl>{children}</dl>
-  </section>
+  </Part>
 );
+const partOpen = (label: string) => kept<boolean>(`info:${label}`) ?? true;
+/** A part of the Info panel, under a name that folds it. One folded stays so for everything it is about, and after a reload. `count`: how many it lists, null while that is still read. */
+function Part({ label, count, children }: { label: string; count?: number | null; children: ReactNode }) {
+  const [open, setOpen] = useState(() => partOpen(label));
+  const id = useId();
+  return (
+    <section aria-labelledby={id}>
+      <h4>
+        <button type="button" id={id} aria-expanded={open} onClick={() => (setOpen(!open), keep(`info:${label}`, !open))}>
+          {label}
+          {count !== undefined && <small>{count ?? <Skeleton width={8} />}</small>}
+          <Icon name="chevron-right" size={14} />
+        </button>
+      </h4>
+      <Fold open={open}>{children}</Fold>
+    </section>
+  );
+}
 
 /** Whether a dialog that `slot` isn't in is open, or a menu over the box it is in. */
 function useCovered(slot: RefObject<HTMLElement | null>) {
@@ -1395,8 +1455,15 @@ export function LiveFile({ address, away = false }: { address: string; away?: bo
     const start = setTimeout(() => (shown = alto.embedFile(slot.current!, address)), 350);
     return () => (clearTimeout(start), shown?.remove());
   }, [address]);
-  // Alto follows the slot as it scrolls or sizes, and this is neither.
+  // Alto follows the slot as it scrolls or sizes, and this is neither, nor is what is over it in Info coming in.
   useLayoutEffect(() => void slot.current!.dispatchEvent(new Event("scroll")), [aside]);
+  useEffect(() => {
+    const over = slot.current!.closest(".info-about > div");
+    if (!over) return;
+    const moved = new ResizeObserver(() => slot.current?.dispatchEvent(new Event("scroll")));
+    moved.observe(over);
+    return () => moved.disconnect();
+  }, []);
   return <div ref={slot} className="preview-live" data-aside={aside || undefined} />;
 }
 
@@ -1443,13 +1510,23 @@ function InfoSkeleton() {
       {(b.selected || b.place.at === "folder") && (
         <div className="info-about">
           <div>
+            {b.selected && b.had.sandbox && (
+              <>
+                <div className="sandbox is-waiting">
+                  <div className="sandbox-bar">
+                    <Skeleton width={128} height={32} radius={16} />
+                  </div>
+                  <div className="sandbox-box" />
+                </div>
+                <div className="info-words">
+                  <Words width="90%" line={18} />
+                </div>
+              </>
+            )}
             <div className="about">
-              <section>
-                <h4>
-                  <Words width={44} line={18} />
-                </h4>
-                <FactsSkeleton n={b.selected ? 7 : 4} />
-              </section>
+              <PartSkeleton label="Actions" n={2} />
+              <PartSkeleton label="Details" n={!b.selected ? 4 : b.had.sandbox ? 5 : 6} />
+              {b.selected && b.had.sandbox && <PartSkeleton label="Meta" n={2} />}
             </div>
           </div>
         </div>
@@ -1462,6 +1539,18 @@ function InfoSkeleton() {
     </div>
   );
 }
+
+/** A part of it, folded if the person left it so. */
+const PartSkeleton = ({ label, n }: { label: string; n: number }) => (
+  <section>
+    <h4>
+      <Words width={label.length * 6} line={18} />
+    </h4>
+    <Fold open={partOpen(label)}>
+      <FactsSkeleton n={n} />
+    </Fold>
+  </section>
+);
 
 /** Rows as Facts has them. `noted`: with a line under each name. */
 const FactsSkeleton = ({ n, noted }: { n: number; noted?: boolean }) => (
@@ -1503,12 +1592,15 @@ function InfoOf() {
           {shown ? <Glyph entry={shown} size={56} /> : <Plate size={56} icon={b.query ? Search01Icon : placeIcon(b.place)} />}
           <div>
             <h3>{entry ? <Name entry={entry} /> : b.query ? "Search" : placeName(index, b.place)}</h3>
-            <p>{by ? sentence(by) : shown ? (shown.kind === "location" ? sizeOf(index, shown) : typeOf(shown)) : b.short === "waiting" ? <Skeleton width={44} /> : b.short ? "Not all listed" : b.query ? `${b.total} found` : items(b.total)}</p>
+            {by && entry?.kind === "app" && entry.app.verified ? (
+              <Verified by={by.replace(/ ✓$/, "")} />
+            ) : (
+              <p>{by ? sentence(by) : shown ? (shown.kind === "location" ? sizeOf(index, shown) : typeOf(shown)) : b.short === "waiting" ? <Skeleton width={44} /> : b.short ? "Not all listed" : b.query ? `${b.total} found` : items(b.total)}</p>
+            )}
           </div>
           {shown && canFavorite(index, shown) && <Heart key={shown.id} entry={shown} />}
         </header>
       )}
-      {entry?.kind === "app" && entry.app.description && <p className="info-words">{entry.app.description}</p>}
       {url && (
         <div className="preview">
           <Glyph entry={entry!} size={72} />
@@ -1516,6 +1608,8 @@ function InfoOf() {
         </div>
       )}
       <ScrollFade className="info-about">
+        {entry?.kind === "app" && hasSandbox(entry.app) && <Sandbox key={entry.id} app={entry.app} />}
+        {entry?.kind === "app" && entry.app.description && <p className="info-words">{entry.app.description}</p>}
         <About entry={entry} place={shown} />
       </ScrollFade>
       {(fork || drop) && (
@@ -1548,8 +1642,7 @@ function About({ entry, place }: { entry: Entry | undefined; place: Entry | unde
     <div className="about">
       <Details entry={entry ?? place} picked={!!entry} />
       {within && (
-        <section>
-          <h4>People</h4>
+        <Part label="People" count={within.count}>
           <ul aria-label="People">
             {within.people.map((p, i) => (
               <li key={i}>
@@ -1563,7 +1656,7 @@ function About({ entry, place }: { entry: Entry | undefined; place: Entry | unde
             ))}
           </ul>
           {within.count > within.people.length && <p>And {within.count - within.people.length} more</p>}
-        </section>
+        </Part>
       )}
     </div>
   );
@@ -1587,11 +1680,34 @@ function Goes({ icon, onClick, children }: { icon: ReactNode; onClick?: () => vo
   );
 }
 
-/** When something was, as people say it, and to the minute under its name. */
-const When = ({ name, at }: { name: string; at: number }) => (
-  <Fact name={name} note={new Date(at).toLocaleString("en", { dateStyle: "long", timeStyle: "short" })}>
-    <time dateTime={new Date(at).toISOString()}>{sentence(ago(at))}</time>
+/** When something was, to the minute. */
+const When = ({ name, note, at }: { name: string; note?: string; at: number }) => (
+  <Fact name={name} note={note}>
+    <time dateTime={new Date(at).toISOString()}>{new Date(at).toLocaleString("en", { dateStyle: "medium", timeStyle: "short" })}</time>
   </Fact>
+);
+/** Who an app is by, with the mark that Alto checked it. */
+const Verified = ({ by }: { by: string }) => (
+  <div className="info-by">
+    <span>{sentence(by)}</span>
+    <Tip label={`Verified: signed by ${by.replace(/^by /, "")}`}>
+      <span role="img" aria-label="Verified">
+        <Icon name={CheckmarkBadge01Icon} size={16} />
+      </span>
+    </Tip>
+  </div>
+);
+/** What may be too long for its row, such as an ID: its start, and all of it in its tooltip. */
+const Long = ({ children, href }: { children: string; href?: string }) => (
+  <Tip label={children} side="top">
+    {href ? (
+      <a className="about-long" href={href} target="_blank" rel="noopener noreferrer">
+        {children.replace(/^https:\/\//, "")}
+      </a>
+    ) : (
+      <span className="about-long">{children}</span>
+    )}
+  </Tip>
 );
 
 /** The folder a thing is in, and the others it could be in: choosing one moves it there. */
@@ -1621,45 +1737,23 @@ function FolderPick({ entry, host, folder, unsaved }: { entry: Entry; host: stri
 }
 const TargetIcon = ({ folder }: { folder?: IndexedFolder }) => (folder ? <Picture src={folderPicture({ color: folder.color })} size={16} /> : null);
 
-/** How many of a long list show before Show all. */
-const FEW = 5;
-/** A list's first few, and a button for the rest. `rows` draws some of them. */
-function Few<T>({ of, rows }: { of: T[]; rows: (some: T[]) => ReactNode }) {
-  const [all, setAll] = useState(false);
-  // One more row is no longer than the button to show it.
-  if (of.length <= FEW + 1) return rows(of);
-  return (
-    <>
-      {rows(of.slice(0, FEW))}
-      <Fold open={all}>{rows(of.slice(FEW))}</Fold>
-      <button type="button" className="outline-btn about-all" aria-expanded={all} onClick={() => setAll(!all)}>
-        {all ? "Show fewer" : `Show all ${of.length}`}
-      </button>
-    </>
-  );
-}
-
-/** Things in the Info panel, the first few until all are asked for, each a press away from what `onPress` does. */
+/** Things in the Info panel, each a press away from what `onPress` does. */
 function Things({ entries, onPress }: { entries: Entry[]; onPress: (entry: Entry) => void }) {
+  const index = useBrowse().index!;
   return (
-    <Few
-      of={entries}
-      rows={(some) => (
-        <ul>
-          {some.map((entry) => (
-            <li key={entry.id}>
-              <button type="button" className="about-file" onClick={() => onPress(entry)}>
-                <Glyph entry={entry} size={24} />
-                <span>
-                  <Name entry={entry} />
-                </span>
-                <small>{sentence(openedOf(entry))}</small>
-              </button>
-            </li>
-          ))}
-        </ul>
-      )}
-    />
+    <ul>
+      {entries.map((entry) => (
+        <li key={entry.id}>
+          <button type="button" className="about-file" onClick={() => onPress(entry)}>
+            <Glyph entry={entry} size={18} />
+            <span>
+              <Name entry={entry} />
+            </span>
+            <small>{endOf(index, entry)}</small>
+          </button>
+        </li>
+      ))}
+    </ul>
   );
 }
 
@@ -1678,10 +1772,9 @@ function SeveralInfo({ entries }: { entries: Entry[] }) {
       </header>
       <ScrollFade className="info-about">
         <div className="about">
-          <section>
-            <h4>Selected</h4>
+          <Part label="Selected" count={entries.length}>
             <Things entries={entries} onPress={(e) => b.select(e.id)} />
-          </section>
+          </Part>
         </div>
       </ScrollFade>
       {drop && (
@@ -1696,28 +1789,150 @@ function SeveralInfo({ entries }: { entries: Entry[] }) {
   );
 }
 
+/** Two rows as Things has them. */
+const ThingsSkeleton = () => (
+  <ul aria-hidden>
+    {[88, 64].map((width) => (
+      <li key={width}>
+        <Skeleton width={18} height={18} radius={4} />
+        <Words width={width} />
+        <small>
+          <Words width={96} />
+        </small>
+      </li>
+    ))}
+  </ul>
+);
+
 /** The files of an app, each a press away from open. */
 function AppFiles({ app }: { app: ListedApp }) {
   const b = useBrowse();
   const files = appFiles(b.index!, app);
+  const awaited = appAwaited(b.index!, app.did);
+  const unlisted = appUnlisted(b.index!, app.did);
   return (
-    <section>
-      <h4>Files</h4>
+    <Part label="Files" count={awaited ? null : unlisted ? undefined : files.length}>
       {files.length ? (
         <Things entries={files} onPress={b.open} />
-      ) : appAwaited(b.index!, app.did) ? (
-        <ul aria-hidden>
-          {[88, 64].map((width) => (
-            <li key={width}>
-              <Skeleton width={20} height={20} radius={5} />
-              <Words width={width} />
-            </li>
-          ))}
-        </ul>
+      ) : awaited ? (
+        <ThingsSkeleton />
       ) : (
-        <p>{appUnlisted(b.index!, app.did) ?? "No files yet"}</p>
+        <p>{unlisted ?? "No files yet"}</p>
       )}
-    </section>
+    </Part>
+  );
+}
+
+/** The packages an app is built with, each with its logo and version. */
+function Dependencies({ app }: { app: ListedApp }) {
+  const [read, setRead] = useState<Awaited<ReturnType<typeof dependenciesOf>> | "failed">();
+  const [tries, setTries] = useState(0);
+  useEffect(() => {
+    let gone = false;
+    void dependenciesOf(app).then(
+      (now) => !gone && setRead(now),
+      () => !gone && setRead("failed"),
+    );
+    return () => {
+      gone = true;
+    };
+  }, [app.key, app.version, tries]);
+  if (read === "failed")
+    return (
+      <Facts label="Dependencies">
+        <Fact name="Couldn't read its dependencies">
+          <button type="button" className="outline-btn" onClick={() => (setRead(undefined), setTries(tries + 1))}>
+            Try again
+          </button>
+        </Fact>
+      </Facts>
+    );
+  return (
+    <Part label="Dependencies" count={!read ? null : read === "unlisted" ? undefined : read.length}>
+      <SkeletonReveal loading={!read} skeleton={<ThingsSkeleton />}>
+        {read === "unlisted" ? (
+          <p>This version doesn't list them</p>
+        ) : !read?.length ? (
+          <p>No dependencies</p>
+        ) : (
+          <ul>
+            {read.map(({ name, version }) => {
+              const logo = logoOf(name);
+              return (
+                <li key={name}>
+                  {logo ? <img className="about-logo" src={logo} alt="" width={18} height={18} draggable={false} /> : <Icon name={PackageIcon} size={18} />}
+                  <span>{name}</span>
+                  <small>{version}</small>
+                </li>
+              );
+            })}
+          </ul>
+        )}
+      </SkeletonReveal>
+    </Part>
+  );
+}
+
+const CONNECTS = { github: GithubIcon, atproto: AtIcon, server: ServerStack01Icon, site: Globe02Icon };
+/** What an app uses outside itself: other apps, each a press away, then accounts, servers and websites. */
+function Connections({ app }: { app: ListedApp }) {
+  const b = useBrowse();
+  const { closeSheet } = usePanels();
+  const [read, setRead] = useState<AppConnection[] | "failed">();
+  const [tries, setTries] = useState(0);
+  useEffect(() => {
+    let gone = false;
+    const load = () =>
+      void connectionsOf(app).then(
+        (now) => !gone && setRead(now),
+        () => !gone && setRead((had) => (Array.isArray(had) ? had : "failed")),
+      );
+    load();
+    // An account connected in Alto's Settings, over this page, shows here.
+    addEventListener("focus", load);
+    return () => {
+      gone = true;
+      removeEventListener("focus", load);
+    };
+  }, [app.key, app.version, tries]);
+  if (read === "failed")
+    return (
+      <Facts label="Connections">
+        <Fact name="Couldn't read its connections">
+          <button type="button" className="outline-btn" onClick={() => (setRead(undefined), setTries(tries + 1))}>
+            Try again
+          </button>
+        </Fact>
+      </Facts>
+    );
+  return (
+    <Part label="Connections" count={read ? read.length : null}>
+      <SkeletonReveal loading={!read} skeleton={<ThingsSkeleton />}>
+        {!read?.length ? (
+          <p>No connections</p>
+        ) : (
+          <ul>
+            {read.map(({ kind, name, detail, key, icon }) => (
+              <li key={`${kind}:${key ?? name}:${detail}`}>
+                {kind === "app" ? (
+                  <button type="button" className="about-file" onClick={() => (b.go({ at: "apps" }, key), closeSheet())}>
+                    <AppPicture app={{ name, icon }} size={18} />
+                    <span>{name}</span>
+                    <small>{detail}</small>
+                  </button>
+                ) : (
+                  <>
+                    <Icon name={CONNECTS[kind]} size={18} />
+                    <span>{name}</span>
+                    <small>{detail}</small>
+                  </>
+                )}
+              </li>
+            ))}
+          </ul>
+        )}
+      </SkeletonReveal>
+    </Part>
   );
 }
 
@@ -1728,10 +1943,9 @@ function Count({ host, n }: { host: string; n: number }) {
   return awaited(index, place, "").length ? <Skeleton width={14} /> : <>{isCounted(index, host) ? n : "Not all listed"}</>;
 }
 
-/** What agents can do with a file, through its app. An app that gives them nothing to do has no such part. */
-function Tools({ app }: { app: ListedApp }) {
-  const b = useBrowse();
-  const can = saysTools(b.index!);
+/** What agents can do with a file, through its app, and what it tells them of as it happens. `children`: what goes between the two. */
+function Tools({ app, children }: { app: ListedApp; children?: ReactNode }) {
+  const can = saysTools(useBrowse().index!);
   const [tools, setTools] = useState(() => toolsKnown(app));
   useEffect(() => {
     if (!can || tools) return;
@@ -1744,44 +1958,275 @@ function Tools({ app }: { app: ListedApp }) {
       gone = true;
     };
   }, [can, app, tools]);
-  if (!can || tools?.length === 0) return null;
-  const rows = (list: AppTool[]) => (
-    <dl>
-      {list.map((t) => (
-        <Fact key={t.name} name={toolName(t)} note={toolWords(t)}>
-          {t.does === "reads" ? "Read-only" : t.does === "destroys" ? "Destructive" : undefined}
-        </Fact>
-      ))}
-    </dl>
-  );
+  if (!can) return children;
+  const events = eventsKnown(app);
+  const unread = toolCount(app) === null;
   return (
-    <section aria-label="Tools">
-      <h4>Tools</h4>
-      <p>What agents can do in {app.name}</p>
-      <SkeletonReveal
-        loading={!tools}
-        skeleton={
-          <FactsSkeleton n={3} noted />
-        }
-      >
-        {tools && <Few of={tools} rows={rows} />}
-      </SkeletonReveal>
-    </section>
+    <>
+      <Part label="Tools" count={!tools ? null : unread ? undefined : tools.length}>
+        {tools?.length !== 0 && <p>What agents can do in {app.name}</p>}
+        <SkeletonReveal loading={!tools} skeleton={<FactsSkeleton n={3} noted />}>
+          {tools && tools.length > 0 ? (
+            <dl>
+              {tools.map((t) => (
+                <Fact key={t.name} name={toolName(t)} note={toolWords(t)}>
+                  {t.does === "reads" ? "Read-only" : t.does === "destroys" ? "Destructive" : undefined}
+                </Fact>
+              ))}
+            </dl>
+          ) : (
+            <p>{unread ? "Couldn't be read" : "No tools"}</p>
+          )}
+        </SkeletonReveal>
+      </Part>
+      {children}
+      <Part label="Events" count={!tools ? null : unread ? undefined : events.length}>
+        {events.length > 0 && <p>What {app.name} tells agents of</p>}
+        <SkeletonReveal loading={!tools} skeleton={<FactsSkeleton n={1} noted />}>
+          {events.length > 0 ? (
+            <dl>
+              {events.map((e) => (
+                <Fact key={e.name} name={toolName(e)} note={toolWords(e)} />
+              ))}
+            </dl>
+          ) : (
+            <p>{unread ? "Couldn't be read" : "No events"}</p>
+          )}
+        </SkeletonReveal>
+      </Part>
+    </>
   );
 }
 
-/** An app's DID, and the document its publisher keeps at it. A plain link. */
-function AppId({ did }: { did: string }) {
+const STATES = { granted: "Allowed", asks: "Asks first", denied: "Not allowed", unread: "Not known" };
+const custom = ({ limit, choices }: NonNullable<AppPermission["spend"]>) => choices.every((c) => c.limit !== limit);
+/** What an app may use, and what the person answered. One is taken back here; allowing it is for Alto's own prompt, the next time the app asks. */
+function Permissions({ app }: { app: ListedApp }) {
+  const b = useBrowse();
+  const [read, setRead] = useState<AppPermission[]>();
+  const [failed, setFailed] = useState<"read" | "change">();
+  const here = useRef(true);
+  const ask = async (op: Parameters<typeof permissionsOf>[1]) => {
+    try {
+      const now = await permissionsOf(app, op);
+      if (here.current) (setRead(now), setFailed(undefined));
+    } catch {
+      if (here.current) setFailed(op === "read" ? "read" : "change");
+    }
+  };
+  useEffect(() => {
+    here.current = true;
+    const again = () => void ask("read");
+    again();
+    // Alto's Settings, over this page, may have changed them.
+    addEventListener("focus", again);
+    return () => {
+      here.current = false;
+      removeEventListener("focus", again);
+    };
+  }, [app.key, app.version]);
+  if (failed === "read" && !read)
+    return (
+      <Facts label="Permissions">
+        <Fact name="Couldn't read its permissions">
+          <button type="button" className="outline-btn" onClick={() => void ask("read")}>
+            Try again
+          </button>
+        </Fact>
+      </Facts>
+    );
+  return (
+    <Part label="Permissions" count={read ? read.length : null}>
+      <SkeletonReveal loading={!read} skeleton={<FactsSkeleton n={2} noted />}>
+        {failed === "change" && <p role="alert">That wasn't saved. Try again.</p>}
+        {!read?.length ? (
+          <p>No permissions</p>
+        ) : (
+          <dl>
+            {read.map(({ cap, name, detail, state, spend }) => (
+              <Fragment key={name}>
+              <Fact name={name} note={detail.split(/(?<=\.)\s/)[0]!.replace(/\.$/, "")}>
+                {state !== "unread" ? (
+                  <Menu
+                    label={name}
+                    align="end"
+                    trigger={
+                      <button type="button" className="outline-btn" aria-label={`${name}: ${STATES[state]}`}>
+                        <span>{STATES[state]}</span>
+                        <Icon name="chevron-down" size={14} />
+                      </button>
+                    }
+                  >
+                    {state === "granted" && <Item checked>{STATES.granted}</Item>}
+                    <Item checked={state === "asks"} onSelect={() => state !== "asks" && void ask(`ask=${cap}`)}>
+                      {STATES.asks}
+                    </Item>
+                    <Item checked={state === "denied"} onSelect={() => state !== "denied" && void ask(`off=${cap}`)}>
+                      {STATES.denied}
+                    </Item>
+                  </Menu>
+                ) : (
+                  STATES[state]
+                )}
+              </Fact>
+              {spend && (
+                <Fact name={`${name} spend limit`} note={spend.spent && `${spend.spent} spent today`}>
+                  <Menu
+                    label={`${name} spend limit`}
+                    align="end"
+                    trigger={
+                      <button type="button" className="outline-btn" aria-label={`${name} spend limit: ${spend.label}`}>
+                        <span>{spend.label}</span>
+                        <Icon name="chevron-down" size={14} />
+                      </button>
+                    }
+                  >
+                    {spend.choices.map(({ limit, label }) => (
+                      <Item key={label} checked={limit === spend.limit} onSelect={() => limit !== spend.limit && void ask(`limit=${limit ?? "none"}`)}>
+                        {label}
+                      </Item>
+                    ))}
+                    <Item checked={custom(spend)} onSelect={() => b.askLimit(app, custom(spend) ? String(spend.limit) : "", async (dollars) => setRead(await permissionsOf(app, `limit=${dollars}`)))}>
+                      Custom
+                    </Item>
+                  </Menu>
+                </Fact>
+              )}
+              </Fragment>
+            ))}
+          </dl>
+        )}
+      </SkeletonReveal>
+    </Part>
+  );
+}
+
+const CUSTOM = "custom";
+/** A channel by the name its publisher gave it, "stable" where it is the only one. */
+const channelName = (name: string) => (name === CUSTOM ? "Custom feed URL" : sentence(name));
+const MODES = { auto: "Automatic", ask: "Ask first", off: "Off" };
+/** How an app gets its updates, and how the last check went. */
+function Updates({ app }: { app: ListedApp }) {
+  const b = useBrowse();
+  const [read, setRead] = useState<AppUpdates | "failed">();
+  const [doing, setDoing] = useState<"check" | "install">();
+  const here = useRef(true);
+  const ask = async (op: Parameters<typeof updatesOf>[1]) => {
+    if (op === "check" || op === "install") setDoing(op);
+    try {
+      const now = await updatesOf(app, op);
+      if (here.current) setRead(now);
+      // Its version is in the listing.
+      if (op === "install") b.load();
+    } catch {
+      if (here.current) setRead("failed");
+    } finally {
+      if (here.current) setDoing(undefined);
+    }
+  };
+  useEffect(() => {
+    here.current = true;
+    void ask("read");
+    return () => void (here.current = false);
+  }, [app.key, app.version]);
+  if (read === "failed")
+    return (
+      <Facts label="Updates">
+        <Fact name="Couldn't read its updates">
+          <button type="button" className="outline-btn" onClick={() => void ask("read")}>
+            Try again
+          </button>
+        </Fact>
+      </Facts>
+    );
+  return (
+    <Part label="Updates">
+      <SkeletonReveal loading={!read} skeleton={<FactsSkeleton n={3} noted />}>
+        {/* One made here, or opened from its own address, follows no feed. */}
+        {!read?.mode ? (
+          <p>No updates</p>
+        ) : (
+          <dl>
+            <Fact name={doing === "check" ? "Checking" : read.failed ? "Check failed" : read.status ? "Checked" : read.lastCheck ? "Up to date" : "Not checked yet"} note={read.lastCheck && `Last checked ${ago(read.lastCheck)}`}>
+              <button type="button" className="outline-btn" aria-busy={doing === "check"} aria-disabled={!!doing} onClick={() => doing || void ask("check")}>
+                Check now
+              </button>
+            </Fact>
+            {(read.status || read.available) && (
+              <Fact name={read.failed ? "What went wrong" : "Update"} note={read.status}>
+                {read.available && (
+                  <button type="button" className="outline-btn" aria-busy={doing === "install"} aria-disabled={!!doing} onClick={() => doing || void ask("install")}>
+                    {doing === "install" ? "Updating" : "Update"}
+                  </button>
+                )}
+              </Fact>
+            )}
+            <Fact name="Install updates">
+              <Menu
+                label="Install updates"
+                align="end"
+                trigger={
+                  <button type="button" className="outline-btn" aria-label={`Install updates: ${MODES[read.mode]}`}>
+                    <span>{MODES[read.mode]}</span>
+                    <Icon name="chevron-down" size={14} />
+                  </button>
+                }
+              >
+                {(Object.keys(MODES) as (keyof typeof MODES)[]).map((mode) => (
+                  <Item key={mode} checked={mode === read.mode} onSelect={() => mode !== read.mode && void ask(mode)}>
+                    {MODES[mode]}
+                  </Item>
+                ))}
+              </Menu>
+            </Fact>
+            {read.channel && (
+              <Fact name="Channel">
+                <Menu
+                  label="Channel"
+                  align="end"
+                  trigger={
+                    <button type="button" className="outline-btn" aria-label={`Channel: ${channelName(read.channel)}`}>
+                      <span>{channelName(read.channel)}</span>
+                      <Icon name="chevron-down" size={14} />
+                    </button>
+                  }
+                >
+                  {read.channels?.map((name) => (
+                    <Item key={name} checked={name === read.channel} onSelect={() => name !== read.channel && void ask(`channel=${encodeURIComponent(name)}`)}>
+                      {channelName(name)}
+                    </Item>
+                  ))}
+                  <Item checked={read.channel === CUSTOM} onSelect={() => b.askFeed(app, read.channel === CUSTOM ? (read.feed ?? "") : "", async (url) => setRead(await updatesOf(app, `feed=${encodeURIComponent(url)}`)))}>
+                    {channelName(CUSTOM)}
+                  </Item>
+                </Menu>
+              </Fact>
+            )}
+            {read.feed && (
+              <Fact name="Feed">
+                <Long href={read.feed}>{read.feed}</Long>
+              </Fact>
+            )}
+            {read.updated && <When name="Last updated" note={read.updated.from ? `${read.updated.from} to ${read.updated.to}` : `To ${read.updated.to}`} at={read.updated.at} />}
+          </dl>
+        )}
+      </SkeletonReveal>
+    </Part>
+  );
+}
+
+/** The document an app's publisher keeps at its DID. A plain link. */
+function DidDocument({ did }: { did: string }) {
   const url = didDocument(did);
   return (
-    <Fact name="App ID" note={did}>
-      {url && (
+    url && (
+      <Fact name="DID document">
         <a className="outline-btn" href={url} target="_blank" rel="noopener noreferrer">
           {did.startsWith("did:web:") ? "did.json" : "Document"}
           <Icon name={ArrowUpRight01Icon} size={14} />
         </a>
-      )}
-    </Fact>
+      </Fact>
+    )
   );
 }
 
@@ -1826,58 +2271,68 @@ function Details({ entry, picked }: { entry: Entry | undefined; picked: boolean 
   if (entry.kind === "trashed") {
     const f = entry.file;
     return (
-      <Facts label="Details">
-        {main}
-        {picked && opensInTrash(entry) && (
-          <Fact name="Read it in Agents">
-            <button type="button" className="outline-btn" onClick={() => b.open(entry)}>
-              Open
-            </button>
-          </Fact>
+      <>
+        {picked && (
+          <Facts label="Actions">
+            {main}
+            {opensInTrash(entry) && (
+              <Fact name="Read it in Agents">
+                <button type="button" className="outline-btn" onClick={() => b.open(entry)}>
+                  Open
+                </button>
+              </Fact>
+            )}
+          </Facts>
         )}
-        {type}
-        {!opensInTrash(entry) && app(f.app)}
-        {location(f.host)}
-        <When name="Deleted" at={f.deleted} />
-        <Fact name="Gone for good">In {leftOf(f)}</Fact>
-      </Facts>
+        <Facts label="Details">
+          {type}
+          {!opensInTrash(entry) && app(f.app)}
+          {location(f.host)}
+          <When name="Deleted" at={f.deleted} />
+          <Fact name="Gone for good">In {leftOf(f)}</Fact>
+        </Facts>
+      </>
     );
   }
   if (entry.kind === "location") {
     const { host } = entry.folder;
     const you = accountOn(index, host);
     return (
-      <Facts label="Details">
-        {main}
-        {type}
-        {you && (
-          <Fact name="Account">
-            <Goes icon={<Avatar name={you.name} image={you.image} size={16} />}>{you.name}</Goes>
-          </Fact>
-        )}
-        <Fact name="Files"><Count host={host} n={index.files.filter((f) => f.host === host).length} /></Fact>
-        {index.hosts.some((h) => h.id === host && h.folders) && <Fact name="Folders"><Count host={host} n={index.folders.filter((d) => d.host === host).length} /></Fact>}
-      </Facts>
+      <>
+        {main && <Facts label="Actions">{main}</Facts>}
+        <Facts label="Details">
+          {type}
+          {you && (
+            <Fact name="Account">
+              <Goes icon={<Avatar name={you.name} image={you.image} size={16} />}>{you.name}</Goes>
+            </Fact>
+          )}
+          <Fact name="Files"><Count host={host} n={index.files.filter((f) => f.host === host).length} /></Fact>
+          {index.hosts.some((h) => h.id === host && h.folders) && <Fact name="Folders"><Count host={host} n={index.folders.filter((d) => d.host === host).length} /></Fact>}
+        </Facts>
+      </>
     );
   }
   if (entry.kind === "folder") {
     const d = entry.folder;
     return (
       <>
-        <Facts label="Details">
+        <Facts label="Actions">
           {main}
-          {type}
-          <Fact name="Items"><Count host={d.host} n={countIn(index, d)} /></Fact>
-          {location(d.host)}
-          <Fact name="Folder">
-            <FolderPick entry={entry} host={d.host} folder={d.parent} />
-          </Fact>
           <Fact name={keepsLooks(index, d.host) ? "Name, color and icon" : "Name"}>
             <button type="button" className="outline-btn" onClick={() => b.rename(entry)}>
               Edit
             </button>
           </Fact>
           {home(d)}
+        </Facts>
+        <Facts label="Details">
+          {type}
+          <Fact name="Items"><Count host={d.host} n={countIn(index, d)} /></Fact>
+          {location(d.host)}
+          <Fact name="Folder">
+            <FolderPick entry={entry} host={d.host} folder={d.parent} />
+          </Fact>
         </Facts>
         <Facts label="Access">
           <Fact name="Role">{ROLES.owner}</Fact>
@@ -1887,27 +2342,43 @@ function Details({ entry, picked }: { entry: Entry | undefined; picked: boolean 
   }
   if (entry.kind === "draft")
     return (
-      <Facts label="Details">
-        {main}
-        {type}
-        <Fact name="In your apps">{entry.draft.added ? "Yes" : "No"}</Fact>
-        <When name="Edited" at={entry.draft.edited} />
-      </Facts>
+      <>
+        {main && <Facts label="Actions">{main}</Facts>}
+        <Facts label="Details">
+          {type}
+          <Fact name="In your apps">{entry.draft.added ? "Yes" : "No"}</Fact>
+          <When name="Edited" at={entry.draft.edited} />
+        </Facts>
+      </>
     );
   if (entry.kind === "app") {
-    const { version, added } = entry.app;
+    const { did, category, version, servedBy, source, added, startPage } = entry.app;
     return (
       <>
-        <Facts label="Details">
+        <Facts label="Actions">
           {main}
-          {type}
-          {version && <Fact name="Version">{version}</Fact>}
-          <When name="Added" at={added} />
           {home(entry.app)}
-          <AppId did={entry.app.did} />
+          <DidDocument did={did} />
+        </Facts>
+        <Facts label="Details">
+          <Fact name="Version">{version ?? "Not known"}</Fact>
+          <When name="Added" at={added} />
+          {/* An older shell says neither. */}
+          {source !== undefined && <Fact name="Served by">{servedBy ? <Long>{servedBy}</Long> : "This device"}</Fact>}
+          {source !== undefined && <Fact name={source.startsWith("did:") ? "Source DID" : "Source"}><Long>{source}</Long></Fact>}
+          <Fact name="App ID"><Long>{did}</Long></Fact>
+        </Facts>
+        <Facts label="Meta">
+          {category !== undefined && <Fact name="Category">{category ?? "None"}</Fact>}
+          <Fact name="Start page">{startPage === undefined ? "Not known" : startPage ? "Yes" : "No"}</Fact>
         </Facts>
         <AppFiles key={`files:${entry.id}`} app={entry.app} />
-        <Tools key={entry.id} app={entry.app} />
+        {saysPermissions(index) && <Permissions key={`permissions:${entry.id}`} app={entry.app} />}
+        {saysConnections(index) && <Connections key={`connections:${entry.id}`} app={entry.app} />}
+        {saysDependencies(index) && <Dependencies key={`dependencies:${entry.id}`} app={entry.app} />}
+        <Tools key={entry.id} app={entry.app}>
+          {saysUpdates(index) && <Updates key={`updates:${entry.id}`} app={entry.app} />}
+        </Tools>
       </>
     );
   }
@@ -1919,8 +2390,11 @@ function Details({ entry, picked }: { entry: Entry | undefined; picked: boolean 
   const shared = sharingOf(f, true).map((c, i) => (i ? c.label.toLowerCase() : c.label));
   return (
     <>
-      <Facts label="Details">
+      <Facts label="Actions">
         {main}
+        {home(f)}
+      </Facts>
+      <Facts label="Details">
         {type}
         {app(f.app, f.install && "Not on this device yet. Opening the file gets it.")}
         {location(f.host)}
@@ -1941,7 +2415,6 @@ function Details({ entry, picked }: { entry: Entry | undefined; picked: boolean 
         {f.workspace !== undefined && <Fact name="Holds">{f.workspace} {f.workspace === 1 ? "file" : "files"}</Fact>}
         {changed !== undefined && <When name="Changed" at={changed} />}
         {f.at !== undefined && <When name="Opened" at={f.at} />}
-        {home(f)}
       </Facts>
       <Facts label="Access">
         {role && <Fact name="Role">{ROLES[role]}</Fact>}
@@ -2133,7 +2606,7 @@ function RowsSkeleton({ n, wide, grouped }: { n: number[]; wide: (i: number, lea
               {shown.map(({ id }, at) => (
                 <span key={id} className="row-cell">
                   {/* Few files are shared, so few rows have anything there. */}
-                  {id === "people" ? i % 4 === 1 && <Skeleton width={54} height={20} radius={10} /> : id === "link" ? i % 4 === 1 && <Words width={62} /> : id === "start" ? (inApps(b) || i % 3 === 0) && <Words width={20} /> : <Words width={id === "size" ? 44 : wide(i + at, 60, 10)} />}
+                  {id === "people" ? i % 4 === 1 && <Skeleton width={54} height={20} radius={10} /> : id === "link" ? i % 4 === 1 && <Words width={62} /> : id === "start" || id === "tools" ? (inApps(b) || i % 3 === 0) && <Words width={20} /> : <Words width={id === "size" ? 44 : wide(i + at, 60, 10)} />}
                 </span>
               ))}
               {more}

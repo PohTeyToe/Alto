@@ -36,8 +36,8 @@
 // for it, another stub's, as Alto's cloud would find the file for the person; any other address is refused, as one
 // they can't open. The file's app is that stub's (its manifest at <its url>/__alto/manifest): one without
 // alto.embeddableFiles is refused, and one with it runs read-only, its page given ?role=viewer as the shell caps its
-// role. A shown page's hello says it is shown. Browse's address of a file to use, "use:" and its key, is one too: that
-// stub's page as it is.
+// role. A shown page's hello says it is shown. Browse's address of a file to use, "use:" and its key, is one too, and
+// of an app to try, "try:" and its key: that stub's page as it is.
 //
 // It listens on the app's dev port, or the next free one, and prints the page's URL. The LiveWorker's env is the app's
 // apps/<app>/.env, if it has one (git ignores it): the secrets `alto secrets` gives it in the cloud, Calendar's
@@ -447,7 +447,7 @@ const embeds = serveEmbeds(frame, by, post, {
       f.addEventListener("load", () => loaded(true), { once: true });
       return f;
     };
-    if (address.startsWith("use:") && url) {
+    if (/^(use|try):/.test(address) && url) {
       const f = frame(url);
       return () => f.remove();
     }

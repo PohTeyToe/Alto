@@ -617,6 +617,23 @@ function embedFile(slot: HTMLElement, address: string): { remove(): void } {
   return showIn(slot, { address });
 }
 
+/** The part of `slot` (at `r`) that shows, where what it scrolls in cuts it off; undefined for all of it. */
+function seenOf(slot: HTMLElement, r: DOMRect): { x: number; y: number; width: number; height: number } | undefined {
+  let [left, top, right, bottom] = [r.left, r.top, r.right, r.bottom];
+  let position = getComputedStyle(slot).position;
+  for (let el = slot.parentElement; el && el !== document.body && position !== "fixed"; el = el.parentElement) {
+    const style = getComputedStyle(el);
+    // What isn't placed in it isn't cut off by it.
+    if (position === "absolute" && style.position === "static" && style.transform === "none") continue;
+    position = style.position;
+    if (style.overflowX === "visible" && style.overflowY === "visible") continue;
+    const box = el.getBoundingClientRect();
+    [left, top, right, bottom] = [Math.max(left, box.left), Math.max(top, box.top), Math.min(right, box.right), Math.min(bottom, box.bottom)];
+  }
+  if (left <= r.left && top <= r.top && right >= r.right && bottom >= r.bottom) return undefined;
+  return { x: left, y: top, width: Math.max(0, right - left), height: Math.max(0, bottom - top) };
+}
+
 /** Asks the shell to show `what` over `slot`, and follows the slot as it moves and sizes. */
 function showIn(slot: HTMLElement, what: { app: string; path: string } | { address: string }): { remove(): void } {
   if (window.parent === window) return { remove() {} };
@@ -628,10 +645,11 @@ function showIn(slot: HTMLElement, what: { app: string; path: string } | { addre
     frame = 0;
     const r = slot.getBoundingClientRect();
     const rect = { x: r.left, y: r.top, width: r.width, height: r.height };
-    const key = JSON.stringify(rect);
+    const seen = seenOf(slot, r);
+    const key = JSON.stringify([rect, seen]);
     if (key === sent) return;
     sent = key;
-    tell("alto:embed", { id, ...what, rect });
+    tell("alto:embed", { id, ...what, rect, ...(seen && { seen }) });
   };
   const later = () => void (frame ||= requestAnimationFrame(send));
   const sizes = new ResizeObserver(later);

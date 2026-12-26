@@ -7,13 +7,14 @@
 // capability is the shell's to give, by DID: no prompt, no grant in Settings.
 // The DID is a did:web on Alto's own domain, so only Alto's key signs a
 // bundle that passes as it.
-import { addHomePin, changeFavorites, getApp, getFavorites, getHomeLayout, getHomePins, listApps, PIN, pinKey, removeHomePins, setHomeHidden, type AppSummary, type HomePin } from "./apps";
+import { addHomePin, changeFavorites, getApp, getFavorites, getHomeLayout, getHomePins, listApps, PIN, pinKey, removeHomePins, setHomeHidden, sourceLabel, type AppSummary, type HomePin } from "./apps";
 import { accountsOf } from "./accounts";
 import { forkPlan } from "./file-fork";
 import { forkFile, forkRefusal } from "./fork";
-import { builtListing } from "./hosted";
+import { appFileText, builtListing, servesMcp, builtFiles, type BuiltFile } from "./hosted";
+import { DEPENDENCIES_PATH, parseDependencies, type Dependency } from "./dependency-list";
 import { callByDid, fileCopy } from "./backend";
-import { accountNow, CloudError, cloudPeople, driveChange, dropCloudTreeCache, filesUnread, FOLDERS, ownCloudTree, peopleComing } from "./cloud";
+import { accountNow, CloudError, cloudPeople, driveChange, dropCloudTreeCache, filesUnread, FOLDERS, ownCloudTree, peopleComing, loadAccount } from "./cloud";
 import { liveWorkerHosts } from "./live-workers/hosts";
 import { parseHostInput } from "./live-workers/host-client";
 import { CLOUD, purgeAt } from "./live-workers/model";
@@ -22,17 +23,28 @@ import { listDevApps, promotedApp } from "./dev-store";
 import { deleteAsk, leaveAsk, type DeletePrompt } from "./delete-question";
 import { canLeave, DEVICE, deleteFile, deleteKind, fileIndex, filesSoFar, findFile, hostsOf, leaveFile, liveFileForLiveWorker, loadFileTree, loadTrash, SESSIONS_UNREAD, mustAnswer, openApp, openHomeFile, purgeFiles, restoreFile, savedName, type HomeFile } from "./files";
 import type { FileIndex, TrashedFile } from "../../../../packages/sdk/src/index.ts";
-import { createAnyFile, isCloudDraft } from "./picker";
+import { createAnyFile, isCloudDraft, sandboxed } from "./picker";
 import { notifyLiveFilesChanged, removeAppConfirm, removeAppsConfirm, updateLiveFile, type Eraser } from "./live-files";
 import { openWebTarget } from "./open-web-close.ts";
 import { removalOf, removeApps } from "./remove-app";
+import { triedInCloud } from "./try-files";
 import { isBrowseApp, mayListFiles, slotKeys } from "./public-apps";
+import { AI_GATEWAY_DETAIL, atprotoDetail, CAPABILITIES, GITHUB_WRITE_DETAIL, grantsOf, isCapability, PROVIDERS, setGrant, type Capability, type Grant } from "./permissions";
+import { loadCloudAi } from "./ai-account";
+import { limitOf, localSpent, setLimit } from "./ai-budget";
+import { formatLimit, formatMicros, LIMIT_PRESETS, MAX_LIMIT, parseLimit, type SpendLimit } from "./ai-spend";
+import { loadRoles } from "./roles-account";
+import { loadCloudConnections } from "./connections-account";
 import { publisherLabel } from "./publisher";
-import { storeOpen } from "./catalog";
+import { declares } from "./swbn/manifest";
+import { loadCatalog, storeOpen } from "./catalog";
 import { say, sayWhile } from "./say";
 import { fileName } from "./shown-name";
 import { HOME_TAB_ID, NEW_TAB_ID, STORE_ID } from "./tab-ids";
 import { mine } from "./brought";
+import { channelOptions, checkForUpdate, currentChannel, feedUrl, installUpdate, setChannel, setUpdateMode, takesUpdates, updateMode, updateStatus } from "./updates";
+import { releaseLabel } from "./swbn/release";
+import type { UpdateMode } from "./swbn/updates";
 
 /**
  * The first build of Browse that lists again while a host is still being asked. An older one shows the first answer as
@@ -61,6 +73,14 @@ interface ListedApp {
   by: string;
   description?: string;
   version?: string;
+  /** Alto checked that its publisher signed it, and the publisher's name is proven (publisher.ts `check`). */
+  verified?: true;
+  /** The host its build is read from, for one that isn't kept here whole. */
+  servedBy?: string;
+  /** Where it came from, as App info says it: a DID, else in words. */
+  source: string;
+  /** The store's category for it, null for an app the store doesn't list. Left out while the store's list can't be read. */
+  category?: string | null;
   added: number;
   /** It is on Home. A file or a folder that is says so too. */
   onHome?: true;
@@ -68,6 +88,21 @@ interface ListedApp {
   drop: "remove";
   /** It can be forked (`FORK`). */
   forkable?: true;
+  /** It has a sandbox: its code, and a copy to try where it has one (`SANDBOX`). */
+  sandbox?: true;
+}
+
+/** The store's categories, in Explore's words (workers/dashboard/explore/strings.ts). */
+const CATEGORIES: Readonly<Record<string, string>> = { start: "Start", create: "Create", voice: "Voice", accounts: "Personal", agents: "Agents", developer: "Developer", system: "System" };
+/** How long a listing waits for the store's list, which the next one has. */
+const CATEGORIES_WAIT_MS = 500;
+let categories: Promise<ReadonlyMap<string, string> | undefined> | undefined;
+/** Each store app's category, by its DID. Undefined where the list can't be read, or isn't here in time: it is asked for again then. */
+function categoriesOf() {
+  categories ??= loadCatalog()
+    .then((listed) => new Map(listed.map((c) => [c.id, (c.category && Object.hasOwn(CATEGORIES, c.category) && CATEGORIES[c.category]) || "Other"])))
+    .catch(() => (categories = undefined));
+  return Promise.race([categories, new Promise<undefined>((done) => setTimeout(done, CATEGORIES_WAIT_MS))]);
 }
 
 /** What the key of a draft in alto.files.all() begins with, before its id: an app being made here (dev-store.ts). Its page opens it. */
@@ -96,7 +131,7 @@ const BROWSE_WAIT_MS = 400;
  * once some of its apps' files are in: `filesComing` has the apps, by DID, whose store is still being asked, and
  * `silentDids` the ones whose store didn't answer.
  */
-export async function allFiles(self: string, soFar = false, parts = false): Promise<FileIndex & { apps: ListedApp[]; newApp: true; newLocation: true; pages: true; offHome: true; downloads: true; tools: true; opensHere: true; several: true; favorites: string[]; peopleComing?: true; filesComing?: string[]; silentDids?: string[]; store?: true; appsHome: true; drafts?: ListedDraft[]; account?: { name: string; image?: string; host: string } | null }> {
+export async function allFiles(self: string, soFar = false, parts = false): Promise<FileIndex & { apps: ListedApp[]; newApp: true; newLocation: true; pages: true; offHome: true; downloads: true; tools: true; updates: true; permissions: true; connections: true; dependencies: true; opensHere: true; several: true; favorites: string[]; peopleComing?: true; filesComing?: string[]; silentDids?: string[]; store?: true; appsHome: true; drafts?: ListedDraft[]; account?: { name: string; image?: string; host: string } | null }> {
   // Who is signed in isn't waited for: until that is read the cloud is still being asked too.
   const people = () => {
     const account = accountNow();
@@ -104,7 +139,7 @@ export async function allFiles(self: string, soFar = false, parts = false): Prom
   };
   // Asked for beside the listing, and read once that is here.
   people();
-  const [t, apps, { hidden }, pins, saved, favorites, drafts] = await Promise.all([soFar ? filesSoFar(parts, isBrowseApp(self) ? BROWSE_WAIT_MS : undefined) : loadFileTree(), listApps(), getHomeLayout(), getHomePins(), loadHosts(), getFavorites(), isBrowseApp(self) ? listDevApps() : undefined]);
+  const [t, apps, { hidden }, pins, saved, favorites, drafts, shelves] = await Promise.all([soFar ? filesSoFar(parts, isBrowseApp(self) ? BROWSE_WAIT_MS : undefined) : loadFileTree(), listApps(), getHomeLayout(), getHomePins(), loadHosts(), getFavorites(), isBrowseApp(self) ? listDevApps() : undefined, isBrowseApp(self) ? categoriesOf() : undefined]);
   const account = accountNow();
   // Not another host's while the cloud's sign-in is unread.
   const first = account.status === "loading" ? undefined : accountsOf(account, saved)[0];
@@ -135,6 +170,10 @@ export async function allFiles(self: string, soFar = false, parts = false): Prom
     offHome: true,
     downloads: true,
     tools: true,
+    updates: true,
+    permissions: true,
+    connections: true,
+    dependencies: true,
     opensHere: true,
     several: true,
     appsHome: true,
@@ -167,9 +206,14 @@ export async function allFiles(self: string, soFar = false, parts = false): Prom
         did: a.bundleId,
         name: a.name,
         by: publisherLabel(a).text,
+        // The ✓ in `by` as Alto says it, not as a name might: Browse draws it.
+        ...(publisherLabel(a).check ? { verified: true as const } : {}),
         ...(a.icon ? { icon: a.icon } : {}),
         ...(a.description ? { description: a.description } : {}),
         ...(a.version ? { version: a.version } : {}),
+        ...(a.bundleUrl ? { servedBy: new URL(a.bundleUrl).host } : {}),
+        source: sourceLabel(a),
+        ...(shelves ? { category: shelves.get(a.bundleId) ?? null } : {}),
         added: a.addedAt,
         // A file-based one opens on its start page, any other on its file or itself (files.ts whereAppOpens).
         startPage: !!a.extension,
@@ -355,11 +399,13 @@ interface ListedTool {
   /** What the app says calling it does: only reads, or may lose something. */
   does?: "reads" | "destroys";
 }
-/** The tools the app's build lists (alto.mcpListing): none for an app that serves none. Read from the build, so it starts no file. */
-export async function toolsOf(key: string): Promise<{ tools: ListedTool[] }> {
+/** The tools and events the app's build lists (alto.mcpListing): none for an app that serves none. Read from the build, so it starts no file. `unlisted`: it serves tools, and its build doesn't say which. */
+export async function toolsOf(key: string): Promise<{ tools: ListedTool[]; events: { name: string; description?: string }[]; unlisted?: true }> {
   const app = key.startsWith(APP) ? await getApp(key.slice(APP.length)) : undefined;
   const listing = app && (await builtListing(app));
   return {
+    ...(app && !listing && servesMcp(app) ? { unlisted: true as const } : {}),
+    events: (listing?.events ?? []).map(({ name, description }) => ({ name, ...(description ? { description } : {}) })),
     tools: (listing?.tools ?? []).map(({ name, title, description, annotations: a }) => ({
       name,
       ...(title ? { title } : {}),
@@ -368,6 +414,194 @@ export async function toolsOf(key: string): Promise<{ tools: ListedTool[] }> {
     })),
   };
 }
+
+/** What Browse's Info panel opens for an app's updates, before what is to be done, a colon and the app's key: "read", "check", "install", a mode to install them by, "channel=" and a channel's name, or "feed=" and a custom feed's URL, each URI-encoded. `updates` in alto.files.all() says this shell has it. */
+export const UPDATES = "updates:";
+/** How an app gets its updates, as App info shows it. */
+interface ListedUpdates {
+  /** Undefined for an app that follows no feed: nothing else is said of it. */
+  mode?: UpdateMode;
+  /** What needs the person's attention, in Alto's words. */
+  status?: string;
+  /** The last check failed, and `status` is why. */
+  failed?: true;
+  /** The build there is to install. */
+  available?: string;
+  lastCheck?: number;
+  /** The last update installed. */
+  updated?: { to: string; from?: string; at: number };
+  feed?: string;
+  /** The channel followed, "custom" for a feed of the person's own, and the ones there are. */
+  channel?: string;
+  channels?: string[];
+}
+/** Does what Browse's Info panel asks, then says how the app's updates stand. */
+export async function updatesOf(asked: string): Promise<{ updates: ListedUpdates }> {
+  const [, op, key] = /^(read|check|install|auto|ask|off|(?:channel|feed)=[^:]+):(.+)$/.exec(asked) ?? [];
+  const id = key?.startsWith(APP) ? key.slice(APP.length) : undefined;
+  if (!op || !id || !(await getApp(id))) throw new CloudError("no-app", "That app is gone.");
+  if (op === "check") await checkForUpdate(id, { manual: true });
+  else if (op === "install") await installUpdate(id);
+  else if (op.startsWith("channel=")) await setChannel(id, { channel: decodeURIComponent(op.slice("channel=".length)) });
+  else if (op.startsWith("feed=")) {
+    const url = decodeURIComponent(op.slice("feed=".length));
+    const followed = await setChannel(id, { customFeed: url });
+    // One that can't be followed is said where it was typed.
+    if (followed.status === "failed" && (await getApp(id))?.updates?.customFeed !== URL.parse(url.trim())?.href) throw new CloudError("bad-request", followed.error);
+  } else if (op !== "read") await setUpdateMode(id, op as UpdateMode);
+  const app = await getApp(id);
+  if (!app || !takesUpdates(app)) return { updates: {} };
+  const u = app.updates;
+  const status = updateStatus(app);
+  const feed = feedUrl(app);
+  return {
+    updates: {
+      mode: updateMode(app),
+      ...(status ? { status } : {}),
+      ...(status && status === u?.lastError ? { failed: true as const } : {}),
+      ...(u?.available ? { available: releaseLabel(u.available) } : {}),
+      ...(u?.lastCheck ? { lastCheck: u.lastCheck } : {}),
+      ...(u?.updated ? { updated: { to: releaseLabel(u.updated), ...(u.updated.from || u.updated.fromBuild !== undefined ? { from: releaseLabel({ version: u.updated.from, build: u.updated.fromBuild }) } : {}), at: u.updated.at } } : {}),
+      ...(feed ? { feed } : {}),
+      channel: currentChannel(app),
+      channels: channelOptions(app).map((c) => c.name),
+    },
+  };
+}
+
+/** What Browse's Info panel opens for what an app may use, before what is to be done, a colon and the app's key: "read", "off=" or "ask=" and a capability, or "limit=" and dollars a day for AI, "none" for no limit. Nothing here allows one: that yes is given in Alto's own prompt or Settings, never through an app's page. `permissions` in alto.files.all() says this shell has it. */
+export const PERMISSIONS = "permissions:";
+/** Something an app may use, as Browse shows it. */
+interface ListedPermission {
+  cap: Capability;
+  name: string;
+  detail: string;
+  /** "asks": the app's first use of it asks the person. "unread": the account that holds the answer couldn't be read. */
+  state: Grant | "asks" | "unread";
+  /** AI's, once allowed: its daily limit (null: none), what it spent today, unless that couldn't be read, and the limits there are to pick beside an amount of one's own. */
+  spend?: { limit: SpendLimit; label: string; spent?: string; choices: { limit: SpendLimit; label: string }[] };
+}
+/** An app's AI spend, as Settings has it. Undefined while the account that holds its limit can't be read. */
+async function spendOf(did: string): Promise<ListedPermission["spend"]> {
+  const [limit, cloud] = await Promise.all([limitOf(did), accountNow().status === "signed-in" ? loadCloudAi(true) : undefined]);
+  if (limit === "unread") return undefined;
+  const spent = cloud === undefined ? await localSpent(did) : cloud && (cloud.apps[did]?.spent ?? 0);
+  return {
+    limit,
+    label: formatLimit(limit),
+    ...(spent === null ? {} : { spent: formatMicros(spent) }),
+    choices: [...LIMIT_PRESETS, null].map((c) => ({ limit: c, label: formatLimit(c) })),
+  };
+}
+/** The app Browse listed by this key. */
+export async function listedApp(key = "") {
+  const app = key.startsWith(APP) ? await getApp(key.slice(APP.length)) : undefined;
+  if (!app) throw new CloudError("no-app", "That app is gone.");
+  return app;
+}
+/** Takes one back, or sets the AI limit, where that is asked, then says what the app may use: what its manifest names, and what it was ever answered. */
+export async function permissionsOf(asked: string, pressed: boolean): Promise<{ permissions: ListedPermission[] }> {
+  const [, op, cap, key] = /^(?:read|(off|ask|limit)=([^:]+)):(.+)$/.exec(asked) ?? [];
+  const app = await listedApp(key);
+  const did = app.bundleId;
+  if (op === "limit") {
+    const to = cap === "none" ? null : parseLimit(Number(cap));
+    if (to === undefined) throw new CloudError("bad-request", `Enter an amount from $0.01 to $${MAX_LIMIT.toLocaleString("en-US")}.`);
+    // The person's money: their own press, and only for an app they allowed AI.
+    if (!pressed || (await grantsOf(did)).ai !== "granted") throw new CloudError("forbidden", "That limit can't be changed here.");
+    await setLimit(did, to);
+  } else if (op) {
+    if (!isCapability(cap)) throw new CloudError("bad-request", "Alto has no such permission.");
+    // One listening now stops, as a Turn off in Settings does.
+    if (cap === "microphone") void import("./capabilities/voice").then((voice) => voice.stopVoice(did));
+    await setGrant(did, cap, op === "off" ? "denied" : undefined);
+  }
+  const [answers, roles] = await Promise.all([grantsOf(did), loadRoles()]);
+  // The person's AI gateway app serves the calls then, under its own keys and limits.
+  const gateway = !!roles?.holders["ai-gateway"];
+  const spend = answers.ai === "granted" && !gateway ? await spendOf(did) : undefined;
+  const { github, atproto } = app.connections ?? {};
+  // An app from a URL has no manifest Alto reads: it has what it was answered.
+  const may: Partial<Record<Capability, boolean>> = app.remote
+    ? {}
+    : {
+        ...Object.fromEntries((["ai", "microphone", "notifications", "agents"] as const).map((api) => [api, declares(app.apis, api)])),
+        clipboard: !!app.permissions?.includes("clipboard-read"),
+        "local-network": !!app.permissions?.includes("local-network"),
+        github: !!github,
+        atproto: !!atproto,
+      };
+  const detailOf = (c: Capability) => (c === "ai" && gateway ? AI_GATEWAY_DETAIL : c === "github" && github?.scopes.includes("write") ? GITHUB_WRITE_DETAIL : c === "atproto" && atproto ? atprotoDetail(atproto.scopes) : CAPABILITIES[c].detail);
+  return {
+    permissions: [
+      ...(Object.keys(CAPABILITIES) as Capability[]).filter((c) => may[c] || answers[c]).map((c) => ({ cap: c, name: CAPABILITIES[c].label, detail: detailOf(c), state: answers[c] ?? ("asks" as const), ...(c === "ai" && spend ? { spend } : {}) })),
+    ],
+  };
+}
+
+/** What Browse's Info panel opens for what an app connects to, before the app's key. */
+export const CONNECTIONS = "connections:";
+/** Something outside itself that an app uses, as Browse shows it. */
+interface ListedConnection {
+  kind: "app" | "github" | "atproto" | "server" | "site";
+  name: string;
+  /** What it is to the app, or whose account it is. */
+  detail: string;
+  /** An app's: what alto.files.all() lists it by, and its icon. */
+  key?: string;
+  icon?: string;
+}
+/** The other apps it uses, as far as this device saw or the person chose, then the accounts, servers and websites its manifest names. */
+export async function connectionsOf(key: string): Promise<{ connections: ListedConnection[] }> {
+  const app = await listedApp(key);
+  const [apps, roles, cloud] = await Promise.all([listApps(), loadRoles(), loadCloudConnections()]);
+  // Null is nobody's account signed out, and one that can't be read otherwise.
+  const unread = !cloud && accountNow().status !== "signed-out";
+  const theApp = (did: string, detail: string): ListedConnection[] => {
+    const a = apps.find((other) => other.bundleId === did && other.bundleId !== app.bundleId);
+    return a ? [{ kind: "app", name: a.name, detail, key: APP + a.id, ...(a.icon ? { icon: a.icon } : {}) }] : [];
+  };
+  const gateway = roles?.holders["ai-gateway"];
+  const { github, atproto, custom } = app.connections ?? {};
+  const account = (kind: "github" | "atproto"): ListedConnection => {
+    const who = cloud?.providers[kind]?.connected?.login;
+    return { kind, name: PROVIDERS[kind].title, detail: who ? `@${who}` : unread ? "Not known" : "Not connected" };
+  };
+  const servers = cloud?.custom.filter((c) => c.app === app.bundleId) ?? [];
+  return {
+    connections: [
+      ...(app.shows ?? []).flatMap((did) => theApp(did, "Shown inside it")),
+      ...(gateway && !app.remote && declares(app.apis, "ai") ? theApp(gateway, "Runs its AI") : []),
+      ...(github ? [account("github")] : []),
+      ...(atproto ? [account("atproto")] : []),
+      ...servers.map((c) => ({ kind: "server" as const, name: c.label, detail: new URL(c.url).host })),
+      ...(custom && !servers.length ? [{ kind: "server" as const, name: "Servers you add", detail: unread ? "Not known" : "None yet" }] : []),
+      ...(app.network === "public" ? ["Any public website"] : (app.network ?? [])).map((name) => ({ kind: "site" as const, name, detail: "Website" })),
+    ],
+  };
+}
+
+/** What Browse's Info panel opens for what an app is built with, before the app's key. */
+export const DEPENDENCIES = "dependencies:";
+/** The packages the app's build lists. None said for a build with no list. */
+export async function dependenciesOf(key: string): Promise<{ dependencies?: Dependency[] }> {
+  const app = await listedApp(key);
+  const text = app.remote ? undefined : await appFileText(app, `/${DEPENDENCIES_PATH}`);
+  const dependencies = text === undefined ? undefined : parseDependencies(text);
+  return dependencies ? { dependencies } : {};
+}
+
+/** What Browse's Sandbox opens, before the app's key: whether there is a copy to try, and the files of its build. `sandbox` on an app in alto.files.all() says it has one. */
+export const SANDBOX = "sandbox:";
+export const CODE = "code:";
+/** `cloud`: the copy is a temporary file in the cloud, which is someone's, so there is one once they are signed in (`signIn`). */
+export async function sandboxOf(key: string): Promise<{ preview: boolean; cloud?: true; signIn?: true }> {
+  const app = await listedApp(key);
+  if (sandboxed(app)) return { preview: true };
+  if (!triedInCloud(app)) return { preview: false };
+  return (await loadAccount()).status === "signed-in" ? { preview: true, cloud: true } : { preview: false, signIn: true };
+}
+export const codeOf = async (key: string): Promise<{ files: BuiltFile[] }> => ({ files: await builtFiles(await listedApp(key)) });
 
 /** Browse's New › Location: off to the sign-in of the host at this address, and back to where the person was once it's added. */
 export async function addLocation(address: string): Promise<void> {

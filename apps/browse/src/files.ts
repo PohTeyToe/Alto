@@ -23,8 +23,16 @@ export interface ListedApp {
   icon?: string;
   /** Who it is by, in Alto's words, such as "by example.com ✓". Not from an older shell. */
   by?: string;
+  /** Alto checked that its publisher signed it, and that the publisher's name is theirs: the ✓ of `by`. Not from an older shell. */
+  verified?: true;
   description?: string;
   version?: string;
+  /** The host its build is read from. Not for one kept here whole, or from an older shell. */
+  servedBy?: string;
+  /** Where it came from: a DID, else in words. Not from an older shell. */
+  source?: string;
+  /** The store's category for it, null for an app the store doesn't list. Not where the store's list can't be read, or from an older shell. */
+  category?: string | null;
   added: number;
   onHome?: true;
   /** It can be removed from here. Not from an older shell. */
@@ -88,20 +96,130 @@ export interface AppTool {
   description?: string;
   does?: "reads" | "destroys";
 }
+/** Something an app's files tell agents of as it happens. */
+export interface AppEvent {
+  name: string;
+  description?: string;
+}
 const toolsRead = new Map<string, AppTool[]>();
+const eventsRead = new Map<string, AppEvent[]>();
+/** The events of an app, once its tools are read: they come together. */
+export const eventsKnown = (app: ListedApp) => eventsRead.get(toolsKey(app)) ?? [];
+/** The apps, by the same key, whose tools can't be counted: their build doesn't list them, or they couldn't be read. */
+const uncounted = new Set<string>();
+const toolsReading = new Map<string, Promise<AppTool[]>>();
 const toolsKey = (app: ListedApp) => `${app.key} ${app.version ?? ""}`;
 export const toolsKnown = (app: ListedApp) => toolsRead.get(toolsKey(app));
 /** The tools of an app here, but the one every app has, which only waits for its events. Read once a version. */
-export async function readTools(app: ListedApp): Promise<AppTool[]> {
-  const { tools } = (await alto.files.openInApp(`tools:${app.key}`)) as unknown as { tools: AppTool[] };
-  const shown = tools.filter((t) => t.name !== "wait_for_events");
-  toolsRead.set(toolsKey(app), shown);
-  return shown;
+export function readTools(app: ListedApp): Promise<AppTool[]> {
+  const key = toolsKey(app);
+  const read = async () => {
+    try {
+      const { tools, events, unlisted } = (await alto.files.openInApp(`tools:${app.key}`)) as unknown as { tools: AppTool[]; events?: AppEvent[]; unlisted?: true };
+      const shown = tools.filter((t) => t.name !== "wait_for_events");
+      toolsRead.set(key, shown);
+      eventsRead.set(key, events ?? []);
+      if (unlisted) uncounted.add(key);
+      else uncounted.delete(key);
+      return shown;
+    } catch (e) {
+      uncounted.add(key);
+      throw e;
+    } finally {
+      toolsReading.delete(key);
+    }
+  };
+  const reading = toolsReading.get(key) ?? read();
+  if (!toolsRead.has(key) && !uncounted.has(key)) toolsReading.set(key, reading);
+  return reading;
 }
-/** "add_slide" as "Add slide". */
-export const toolName = (t: AppTool) => t.title ?? t.name.replace(/[_-]+/g, " ").replace(/^./, (c) => c.toUpperCase());
+/** How many tools an app gives agents. Undefined until they are read (readTools), null where nothing says. */
+export const toolCount = (app: ListedApp): number | null | undefined => (uncounted.has(toolsKey(app)) ? null : toolsKnown(app)?.length);
+/** Whether the shell says how an app gets its updates (its `updates`, in no SDK type yet). */
+export const saysUpdates = (index: FileIndex) => (index as { updates?: true }).updates === true;
+/** How an app gets its updates, as the shell answers it, in no SDK type yet. With no `mode` it gets none. */
+export interface AppUpdates {
+  mode?: "auto" | "ask" | "off";
+  /** What needs the person's attention, in Alto's words. `failed`: it is why the last check failed. */
+  status?: string;
+  failed?: true;
+  /** The build there is to install. */
+  available?: string;
+  lastCheck?: number;
+  updated?: { to: string; from?: string; at: number };
+  feed?: string;
+  /** The channel followed, "custom" for a feed of the person's own, and the ones there are. */
+  channel?: string;
+  channels?: string[];
+}
+/** Reads them, after checking for one, installing it, or choosing how they are installed or where they come from. */
+export const updatesOf = async (app: ListedApp, op: "read" | "check" | "install" | NonNullable<AppUpdates["mode"]> | `channel=${string}` | `feed=${string}`) =>
+  ((await alto.files.openInApp(`updates:${op}:${app.key}`)) as unknown as { updates: AppUpdates }).updates;
+
+/** Whether the shell says what an app may use (its `permissions`, in no SDK type yet). */
+export const saysPermissions = (index: FileIndex) => (index as { permissions?: true }).permissions === true;
+/** Something an app may use, as the shell answers it, in no SDK type yet. */
+export interface AppPermission {
+  /** What it is taken back by. */
+  cap: string;
+  name: string;
+  detail: string;
+  state: "granted" | "denied" | "asks" | "unread";
+  /** AI's, once allowed: its daily limit (null: none), what it spent today where that is known, and the limits there are to pick beside an amount of one's own. */
+  spend?: { limit: number | null; label: string; spent?: string; choices: { limit: number | null; label: string }[] };
+}
+/** Reads them, after taking one back: "off" for good, "ask" until its next use, or after setting AI's "limit", in dollars a day. Allowing one is Alto's own to ask. */
+export const permissionsOf = async (app: ListedApp, op: "read" | `off=${string}` | `ask=${string}` | `limit=${number | "none"}`) =>
+  ((await alto.files.openInApp(`permissions:${op}:${app.key}`)) as unknown as { permissions: AppPermission[] }).permissions;
+
+/** Whether the shell says what an app connects to (its `connections`, in no SDK type yet). */
+export const saysConnections = (index: FileIndex) => (index as { connections?: true }).connections === true;
+/** Something outside itself that an app uses, as the shell answers it, in no SDK type yet. */
+export interface AppConnection {
+  kind: "app" | "github" | "atproto" | "server" | "site";
+  name: string;
+  /** What it is to the app, or whose account it is. */
+  detail: string;
+  /** An app's: its key in the listing, and its icon. */
+  key?: string;
+  icon?: string;
+}
+export const connectionsOf = async (app: ListedApp) => ((await alto.files.openInApp(`connections:${app.key}`)) as unknown as { connections: AppConnection[] }).connections;
+
+/** Whether the shell says what an app is built with (its `dependencies`, in no SDK type yet). */
+export const saysDependencies = (index: FileIndex) => (index as { dependencies?: true }).dependencies === true;
+/** The packages an app's build lists, as the shell answers it, in no SDK type yet. "unlisted": its build has no list. */
+export const dependenciesOf = async (app: ListedApp) =>
+  ((await alto.files.openInApp(`dependencies:${app.key}`)) as unknown as { dependencies?: { name: string; version: string }[] }).dependencies ?? "unlisted";
+
+/** Whether an app has a sandbox (the shell's `sandbox`, in no SDK type yet): a copy to try, and its code. */
+export const hasSandbox = (app: ListedApp) => (app as { sandbox?: true }).sandbox === true;
+/** Whether there is a copy of it to try: on this device, or for an app whose files are in the cloud alone, on a temporary file there (`cloud`), which only someone signed in has (`signIn`: once they are). */
+export interface Tries {
+  preview: boolean;
+  cloud?: true;
+  signIn?: true;
+}
+export const readTries = async (app: ListedApp) => (await alto.files.openInApp(`sandbox:${app.key}`)) as unknown as Tries;
+/** A file of an app's build: its `text`, or a small picture or font as a data: address (`image`, `font`), or none of them. */
+export interface CodeFile {
+  path: string;
+  size: number;
+  text?: string;
+  image?: string;
+  font?: string;
+}
+export const readCode = async (app: ListedApp) => ((await alto.files.openInApp(`code:${app.key}`)) as unknown as { files: CodeFile[] }).files;
+
+/** "add_slide" as "Add slide", and "newGame" as "New game". */
+export const toolName = (t: { name: string; title?: string }) =>
+  t.title ??
+  t.name
+    .replace(/([a-z])([A-Z])/g, (_, a: string, b: string) => `${a} ${b.toLowerCase()}`)
+    .replace(/[_-]+/g, " ")
+    .replace(/^./, (c) => c.toUpperCase());
 /** The first sentence of what it says of itself: the rest is for agents. */
-export const toolWords = (t: AppTool) => t.description?.replace(/`/g, "").split(/(?<=\.)\s|: |\s\(/)[0]!.replace(/\.$/, "");
+export const toolWords = (t: { description?: string }) => t.description?.replace(/`/g, "").split(/(?<=\.)\s|: |\s\(/)[0]!.replace(/\.$/, "");
 
 /** Whether a location can be added from here (the shell's `newLocation`, in no SDK type yet). */
 export const addsLocations = (index: FileIndex) => (index as { newLocation?: true }).newLocation === true;
@@ -342,7 +460,7 @@ export function inOrder(index: FileIndex, entries: Entry[], { by, back }: Order)
 
 // --- What a filter lets through
 
-export type FilterBy = "kind" | "app" | "host" | "home" | "start" | "role" | "sharing" | "by" | "date" | "size";
+export type FilterBy = "kind" | "app" | "host" | "home" | "start" | "tools" | "role" | "people" | "sharing" | "by" | "date" | "size";
 /** What was chosen of each thing there is to filter by. One of them is enough; with nothing chosen, everything is. */
 export type Filter = { [by in FilterBy]?: string[] };
 export const NO_FILTER: Filter = {};
@@ -352,6 +470,8 @@ export interface Choice {
   value: string;
   label: string;
   icon?: string;
+  /** It is a person, who is shown by their picture or their initials. */
+  person?: { name: string; image?: string };
 }
 /** Something to filter by. `of`: what it says of a thing, nothing where it has nothing to say. `order`: its choices', else they go by name. */
 export interface Facet {
@@ -368,6 +488,7 @@ const SHARING = { none: "Only you", people: "Shared with people", link: "Shared 
 const SIZES = ["Under 10 KB", "10 to 100 KB", "100 KB to 1 MB", "Over 1 MB"];
 const HOME = ["On Home", "Not on Home"];
 const START = ["Has a start page", "No start page"];
+const TOOLS = ["Has tools", "No tools"];
 
 /** What a file's role is: its host's word, and the person's own on this device. */
 export const roleOf = (f: IndexedFile) => f.role ?? (f.host === "device" ? "owner" : undefined);
@@ -406,8 +527,11 @@ export function facetsOf(index: FileIndex, place: Place, query: string): Facet[]
     },
     { by: "home", label: "Home", order: HOME, of: (e) => (e.kind === "trashed" || e.kind === "location" || e.kind === "draft" || !appsOf(index) ? [] : say(onHome(e.kind === "folder" ? e.folder : e.kind === "app" ? e.app : e.file) ? HOME[0] : HOME[1])) },
     { by: "start", label: "Start page", order: START, of: (e) => (e.kind === "app" && e.app.startPage !== undefined ? say(START[e.app.startPage ? 0 : 1]) : []) },
+    { by: "tools", label: "Tools", order: TOOLS, of: (e) => (e.kind === "app" && typeof toolCount(e.app) === "number" ? say(TOOLS[toolCount(e.app) ? 0 : 1]) : []) },
     // The folders listed are the person's own.
     { by: "role", label: "Role", order: Object.values(ROLES), of: (e) => (e.kind === "folder" ? say(ROLES.owner) : ofFile((f) => say(ROLES[roleOf(f)!]))(e)) },
+    // By name: a file says no more of who somebody is.
+    { by: "people", label: "People", of: ofFile((f) => (peopleIn(f)?.people ?? []).map(({ name, image, you }) => ({ value: name, label: you ? `${name} (you)` : name, person: { name, image } }))) },
     { by: "sharing", label: "Sharing", order: Object.values(SHARING), of: ofFile(sharingOf) },
     { by: "by", label: "Shared by", of: ofFile((f) => say(sharerOf(f))) },
     {

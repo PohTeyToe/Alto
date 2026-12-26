@@ -29,15 +29,19 @@ const onHome = { onHome: true };
 const leave = { drop: "leave" };
 const remove = { drop: "remove" };
 /** The apps here, all but Slides on Home (in no SDK type yet). */
-const listed = (name: string, description: string, days: number, version: string) => ({ key: `app:${name.toLowerCase()}`, ...app(name), by: name === "Board" ? "by example.com" : name === "Notes" ? "Made on this device" : "by alto-os.com ✓", description, version, added: now - days * DAY, startPage: name !== "Notes", ...remove, forkable: true as const, ...(name === "Slides" ? {} : onHome) });
+const listed = (name: string, description: string, days: number, version: string) => ({ key: `app:${name.toLowerCase()}`, ...app(name), by: name === "Board" ? "by example.com" : name === "Notes" ? "Made on this device" : "by alto-os.com ✓", ...(name === "Board" || name === "Notes" ? {} : { verified: true as const }), description, version, ...(name === "Notes" ? {} : { servedBy: "bundles.cdn.auiusercontent.com" }), category: name === "Notes" ? null : name === "Board" ? "Agents" : "Create", source: name === "Notes" ? "Uploaded file" : `did:web:alto-os.com:apps:${name.toLowerCase()}`, added: now - days * DAY, startPage: name !== "Notes", ...remove, forkable: true as const, sandbox: true as const, ...(name === "Slides" ? {} : onHome) });
 
-const index: FileIndex & { apps: ReturnType<typeof listed>[]; store: true; newApp: true; newLocation: true; pages: true; offHome: true; tools: true; opensHere: true; several: true; appsHome: true; drafts: { key: string; name: string; edited: number; added?: true }[]; favorites: string[]; account: { name: string; host: string } | null } = {
+const index: FileIndex & { apps: ReturnType<typeof listed>[]; store: true; newApp: true; newLocation: true; pages: true; offHome: true; tools: true; updates: true; permissions: true; connections: true; dependencies: true; opensHere: true; several: true; appsHome: true; drafts: { key: string; name: string; edited: number; added?: true }[]; favorites: string[]; account: { name: string; host: string } | null } = {
   store: true,
   pages: true,
   newApp: true,
   newLocation: true,
   offHome: true,
   tools: true,
+  updates: true,
+  permissions: true,
+  connections: true,
+  dependencies: true,
   opensHere: true,
   several: true,
   appsHome: true,
@@ -95,10 +99,101 @@ const TOOLS: Record<string, { name: string; description: string; does?: "reads" 
     { name: "remove_slide", description: "Removes a slide by its number (1 is the first).", does: "destroys" },
   ],
 };
+/** How each app gets its updates: Docs has one to install, Notes was made here and gets none. */
+const updates: Record<string, { mode?: string; status?: string; available?: string; lastCheck?: number; updated?: { to: string; from?: string; at: number }; feed?: string; channel?: string; channels?: string[] }> = Object.fromEntries(
+  index.apps.map((a) => [a.key, a.name === "Notes" ? {} : { mode: a.name === "Docs" ? "ask" : "auto", lastCheck: now - 2 * HOUR, channel: "stable", channels: a.name === "Docs" ? ["stable", "beta"] : ["stable"], feed: `https://alto-os.com/apps/${a.name.toLowerCase()}/feed.json`, ...(a.name === "Docs" ? { available: "0.0.19 (19)", status: "Update available: 0.0.19 (19)." } : { updated: { from: "0.0.8 (8)", to: `${a.version}`, at: now - 3 * DAY } }) }]),
+);
+const LIMITS: { limit: number | null; label: string }[] = [...[1, 5, 20].map((limit) => ({ limit, label: `$${limit}/day` })), { limit: null, label: "No limit" }];
+/** What each app may use: Docs was allowed AI up to $20 a day, Slides refused it, Board asks for GitHub, and the others ask for nothing. */
+const AI = { cap: "ai", name: "AI", detail: "It can send text and files to the AI model set up in Settings. Calls use your key, up to the daily limit you set." };
+const permissions: Record<string, { cap?: string; name: string; detail: string; state: string; spend?: { limit: number | null; label: string; spent?: string; choices: typeof LIMITS } }[]> = {
+  "app:docs": [
+    { ...AI, state: "granted", spend: { limit: 20, label: "$20/day", spent: "$0.42", choices: LIMITS } },
+    { cap: "notifications", name: "Notifications", detail: "Its notices reach the devices where you turned notifications on, even with Alto closed, under its name.", state: "asks" },
+  ],
+  "app:slides": [{ ...AI, state: "denied" }],
+  "app:board": [
+    { cap: "github", name: "GitHub", detail: "Alto makes GitHub calls for it as you: it can read the repositories, pull requests and issues your GitHub account can see. It never sees your GitHub sign-in.", state: "unread" },
+  ],
+};
+/** What each app uses outside itself: Docs shows Board, and Board has an account, a server and a website. */
+const connections: Record<string, { kind: string; name: string; detail: string; key?: string }[]> = {
+  "app:docs": [{ kind: "app", name: "Board", detail: "Shown inside it", key: "app:board" }],
+  "app:board": [
+    { kind: "github", name: "GitHub", detail: "@simon" },
+    { kind: "server", name: "Team tracker", detail: "mcp.example.com" },
+    { kind: "site", name: "api.example.com", detail: "Website" },
+  ],
+};
+/** What each app is built with: Notes has no list, as a build from before they had one. */
+const dependencies: Record<string, { name: string; version: string }[]> = {
+  "app:docs": [
+    { name: "@alto-os/sdk", version: "0.0.9" },
+    { name: "alto-ui", version: "0.0.1" },
+    { name: "react", version: "19.3.1" },
+    { name: "react-dom", version: "19.3.1" },
+  ],
+  "app:board": [{ name: "react", version: "19.3.1" }],
+  "app:markdown": [],
+};
+/** The build of an app here, as its sandbox shows it. Docs keeps its files in the cloud, so its copy is a file there, for someone signed in; Board has none to try. */
+const codeOf = (key: string) => {
+  const { name, description, version } = index.apps.find((a) => a.key === key)!;
+  const texts = {
+    "index.html": `<!doctype html>\n<html lang="en">\n  <head>\n    <meta charset="utf-8" />\n    <title>${name}</title>\n    <link rel="stylesheet" href="/assets/main.css" />\n  </head>\n  <body>\n    <div id="root"></div>\n    <script type="module" src="/assets/main.js"></script>\n  </body>\n</html>\n`,
+    "manifest.json": `${JSON.stringify({ name, description, version, display: "standalone" }, null, 2)}\n`,
+    "assets/main.js": `import { board } from "./chunks/board.js";\n\nconst root = document.getElementById("root");\n\n// Draws ${name} again each time its file changes.\nexport function draw(items) {\n  root.replaceChildren(\n    ...items.map((item) => {\n      const row = document.createElement("p");\n      row.textContent = item.text ?? "Untitled";\n      return row;\n    }),\n  );\n}\n\nboard.subscribe(draw);\n`,
+    "icon.svg": `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24">\n  <rect width="24" height="24" rx="6" fill="#4f7cff" />\n  <path d="M7 8h10M7 12h10M7 16h6" stroke="#fff" stroke-width="2" stroke-linecap="round" />\n</svg>\n`,
+    "assets/main.css": ":root {\n  color-scheme: light dark;\n}\n\nbody {\n  margin: 0;\n  font: 14px/20px system-ui, sans-serif;\n}\n",
+    "assets/chunks/board.js": "const heard = new Set();\n\nexport const board = {\n  subscribe(fn) {\n    heard.add(fn);\n    return () => heard.delete(fn);\n  },\n};\n",
+  };
+  return { files: [...Object.entries(texts).map(([path, text]) => ({ path, size: text.length, text })), { path: "assets/Geist.woff2", size: 58_340 }] };
+};
 alto.files.openInApp = async (key) => {
+  if (key.startsWith("sandbox:")) return (key === "sandbox:app:board" ? { preview: false } : key !== "sandbox:app:docs" ? { preview: true } : index.account ? { preview: true, cloud: true } : { preview: false, signIn: true }) as unknown as void;
+  if (key.startsWith("code:")) {
+    await new Promise((r) => setTimeout(r, 300));
+    return codeOf(key.slice("code:".length)) as unknown as void;
+  }
+  if (key.startsWith("dependencies:")) {
+    await new Promise((r) => setTimeout(r, 300));
+    return { dependencies: dependencies[key.slice("dependencies:".length)] } as unknown as void;
+  }
+  if (key.startsWith("connections:")) {
+    await new Promise((r) => setTimeout(r, 300));
+    return { connections: connections[key.slice("connections:".length)] ?? [] } as unknown as void;
+  }
+  const permission = /^permissions:(?:read|(off|ask|limit)=([^:]+)):(.+)$/.exec(key);
+  if (permission) {
+    const [, op, cap, of] = permission;
+    await new Promise((r) => setTimeout(r, 300));
+    const had = (permissions[of!] ??= []);
+    const limit = cap === "none" ? null : Number(cap);
+    if (op === "limit" && limit !== null && !(limit >= 0.01 && limit <= 10_000)) throw new Error("Enter an amount from $0.01 to $10,000.");
+    if (op === "limit") permissions[of!] = had.map((p) => (p.spend ? { ...p, spend: { ...p.spend, limit, label: limit === null ? "No limit" : `$${Number.isInteger(limit) ? limit : limit.toFixed(2)}/day` } } : p));
+    else if (op) permissions[of!] = had.map((p) => (p.cap === cap ? { ...p, state: op === "off" ? "denied" : "asks", spend: undefined } : p));
+    return { permissions: permissions[of!] } as unknown as void;
+  }
+  const update = /^updates:([^:]+):(.+)$/.exec(key);
+  if (update) {
+    const [, op, of] = update as unknown as [string, string, string];
+    await new Promise((r) => setTimeout(r, op === "read" ? 300 : 900));
+    const had = updates[of]!;
+    if (op === "check") had.lastCheck = Date.now();
+    else if (op === "install") updates[of] = { ...had, available: undefined, status: undefined, lastCheck: Date.now(), updated: { from: index.apps.find((a) => a.key === of)!.version, to: had.available!, at: Date.now() } };
+    else if (op.startsWith("feed=")) {
+      const url = decodeURIComponent(op.slice("feed=".length));
+      if (!url.startsWith("https://")) throw new Error("That feed URL is not allowed: it must be https.");
+      Object.assign(had, { channel: "custom", feed: url });
+    } else if (op.startsWith("channel=")) {
+      const name = decodeURIComponent(op.slice("channel=".length));
+      Object.assign(had, { channel: name, feed: `https://alto-os.com/apps/docs/${name === "stable" ? "feed" : name}.json` });
+    } else if (op !== "read") had.mode = op;
+    return { updates: { ...updates[of] } } as unknown as void;
+  }
   if (key.startsWith("tools:")) {
     await new Promise((r) => setTimeout(r, 300));
-    return { tools: TOOLS[key.slice("tools:".length)] ?? [] } as unknown as void;
+    return { tools: TOOLS[key.slice("tools:".length)] ?? [], events: key === "tools:app:slides" ? [{ name: "deckChanged", description: "The deck was written, on the page or by an agent." }] : [] } as unknown as void;
   }
   const favorite = /^(un)?favorite:(.+)$/.exec(key);
   if (favorite) {

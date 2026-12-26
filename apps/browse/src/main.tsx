@@ -20,7 +20,7 @@ import { canMove, dropMoves, isDraft, ownsFile, pathTo } from "alto-ui/files";
 import { keep, kept } from "alto-ui/kept";
 import { choosesAll } from "alto-ui/marquee";
 import { folderPicture, type FolderLook } from "alto-ui/folder";
-import { accountIn, addsLocations, appsOf, awaited, choicesIn, countOf, draftsOf, dropWord, dropWordOf, entriesIn, entryOf, facetsOf, going, holderOf, favoritesIn, filters, findEntries, folderId, gathers, hasStore, hostLabel, inOrder, isTimed, items, isComing, joining, keepingWhile, keepsLooks, liveUrl, moveTargets, nearest, NO_FILTER, opensInTrash, opensPages, passes, peopleComing, placeName, samePlace, settled, sharedTargets, silentApps, sortsOf, trashUnread, unlisted, unlistedOf, wayTo, withFavorite, type Entry, type Filter, type FileEntry, type Made, type Order, type Place, type SortBy } from "./files";
+import { accountIn, addsLocations, appsOf, awaited, choicesIn, countOf, draftsOf, dropWord, dropWordOf, entriesIn, entryOf, facetsOf, going, holderOf, favoritesIn, filters, findEntries, folderId, gathers, hasSandbox, hasStore, hostLabel, inOrder, isTimed, items, isComing, joining, keepingWhile, keepsLooks, liveUrl, moveTargets, nearest, NO_FILTER, opensInTrash, opensPages, passes, peopleComing, placeName, readTools, samePlace, saysTools, settled, sharedTargets, silentApps, sortsOf, toolCount, trashUnread, unlisted, unlistedOf, wayTo, withFavorite, type Entry, type FileEntry, type Filter, type Made, type Order, type Place, type SortBy } from "./files";
 import altoMark from "../../../workers/dashboard/public/icons/icon.svg";
 import { PRODUCT_NAME, STORE_NAME } from "../../../workers/dashboard/src/name";
 import { LookFields, LookPicture } from "./look";
@@ -127,8 +127,8 @@ const without = ({ tabs, shown }: Beside, gone: (tab: FileEntry) => boolean): Be
 
 /** A question over the page: a name to type, a folder to pick, or a yes before something is gone. */
 type Ask = { n: number } & (
-  /** `look`: it is a folder's, whose color and icon are asked for too. `address`: it is a server's, with what to say of it. */
-  | { kind: "name"; title: string; value: string; address?: string; look?: FolderLook; action: string; done: (name: string, look?: FolderLook) => Promise<string | undefined> }
+  /** `look`: it is a folder's, whose color and icon are asked for too. `address`: it is a server's or a page's, with what to say of it, and `like`, one as an example. `dollars`: it is an amount, said the same way. */
+  | { kind: "name"; title: string; value: string; address?: string; like?: string; dollars?: true; look?: FolderLook; action: string; done: (name: string, look?: FolderLook) => Promise<string | undefined> }
   | { kind: "move"; title: string; value: string; draft?: boolean; targets: { value: string; label: string; media: ReactNode }[]; done: (folder: string) => void }
   | { kind: "confirm"; title: string; text: string; action: string; done: () => unknown }
 );
@@ -615,7 +615,7 @@ function NameDialog({ ask, open, onClose }: { ask: AskOf<"name">; open: boolean;
         {ask.address && <p>{ask.address}</p>}
         <ErrorShake error={error} tries={tries}>
           <label className="field">
-            <input aria-label={ask.address ? "Address" : "Name"} {...(ask.address ? { placeholder: "home.example.com", inputMode: "url" as const, autoCapitalize: "off" } : {})} aria-invalid={!!error} maxLength={ask.address ? 320 : 120} autoComplete="off" spellCheck={false} value={name} onChange={(e) => (setName(e.target.value), setError(undefined))} onFocus={(e) => e.target.select()} />
+            <input aria-label={ask.dollars ? "Dollars a day" : ask.address ? "Address" : "Name"} {...(ask.address ? { placeholder: ask.like ?? "home.example.com", inputMode: ask.dollars ? ("decimal" as const) : ("url" as const), autoCapitalize: "off" } : {})} aria-invalid={!!error} maxLength={ask.like ? 2048 : ask.address ? 320 : 120} autoComplete="off" spellCheck={false} value={name} onChange={(e) => (setName(e.target.value), setError(undefined))} onFocus={(e) => e.target.select()} />
           </label>
         </ErrorShake>
         {look && <LookFields look={look} onChange={setLook} />}
@@ -792,6 +792,13 @@ function App() {
   const all = !index ? [] : query.trim() ? findEntries(index, query) : inOrder(index, held, order);
   const facets = index ? facetsOf(index, place, query.trim()) : [];
   const entries = filters(filter) ? all.filter((e) => passes(facets, filter, e)) : all;
+  // The table counts the tools of the apps in it, and a filter by them does in any view.
+  const [, setCounted] = useState(0);
+  const unread = index && saysTools(index) && (view === "table" || filter.tools?.length) ? all.flatMap((e) => (e.kind === "app" && toolCount(e.app) === undefined ? [e.app] : [])) : [];
+  const unreadKeys = unread.map((a) => `${a.key} ${a.version ?? ""}`).join("\n");
+  useEffect(() => {
+    for (const app of unread) void readTools(app).catch(() => {}).then(() => setCounted((n) => n + 1));
+  }, [unreadKeys]);
   // What is selected is one of the things here: one that moved away or was deleted is selected no more.
   const there = entries.filter((e) => marked.includes(e.id));
   // The gallery shows one thing large, so there it is one.
@@ -863,7 +870,7 @@ function App() {
     return tab ? nowOf(tab).id : id;
   };
   const had = useRef<Had>(last ? { ...last.had, here: back?.had.here ?? 0 } : HAD);
-  if (index && !isComing(index)) had.current = { here: entries.length, favorites: favoritesIn(index)?.filter((id) => entryOf(index, id)).length ?? 0, hosts: index.hosts.length, apps: appsOf(index)?.length ?? 0, preview: picked?.kind === "file" && !!liveUrl(picked.file) };
+  if (index && !isComing(index)) had.current = { here: entries.length, favorites: favoritesIn(index)?.filter((id) => entryOf(index, id)).length ?? 0, hosts: index.hosts.length, apps: appsOf(index)?.length ?? 0, preview: picked?.kind === "file" && !!liveUrl(picked.file), sandbox: picked?.kind === "app" && hasSandbox(picked.app) };
   const size = perPage === "all" ? Number.MAX_SAFE_INTEGER : Number(perPage);
   const pages = Math.max(1, Math.ceil((index ? entries.length : had.current.here) / size));
   const page = { at: Math.min(leaf, pages - 1), of: pages, size };
@@ -1246,6 +1253,27 @@ function App() {
       (() => {
         made.current.since = Math.min(made.current.since, Date.now());
         void run(() => alto.files.newFile(takes.id, folderOn(takes)), "Couldn't make the file.");
+      }),
+    askFeed: (app, value, done) =>
+      asks({
+        kind: "name",
+        title: "Custom feed URL",
+        value,
+        address: `${app.name} gets its updates from this feed instead. Alto still checks that they are signed by its publisher.`,
+        like: "https://example.com/app/updates.json",
+        action: "Use feed",
+        done: (url) => done(url).then(() => undefined, why),
+      }),
+    askLimit: (app, value, done) =>
+      asks({
+        kind: "name",
+        title: "Custom spend limit",
+        value,
+        address: `The most ${app.name} can spend on AI each day, in dollars.`,
+        like: "10",
+        dollars: true,
+        action: "Set limit",
+        done: (dollars) => done(Number(dollars.replace(/[$,\s]/g, ""))).then(() => undefined, why),
       }),
     newApp: () => void alto.files.openInApp("app:new").catch((e: unknown) => say(`Couldn't start a new app. ${why(e)}`, true)),
     // The shell goes to that server's sign-in, and comes back here with it added.

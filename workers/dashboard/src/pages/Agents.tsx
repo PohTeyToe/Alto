@@ -17,6 +17,7 @@ import { Menu, MenuItem, MenuWords } from "../components/Menu";
 import { Tabs } from "../components/Tabs";
 import { listApps, onAppsChanged, type AppSummary } from "../lib/apps";
 import { dropCloudTreeCache, isUnread, ownCloudTree, UNREAD_WORDS, useAccount, WHOLE } from "../lib/cloud";
+import { withoutTryFiles } from "../lib/try-list";
 import { COMING_SOON, MAC_PAGE, onMac, useMacApp } from "../lib/mac-app";
 import { THIS_MAC_PATH, altoDesktop } from "../lib/alto-desktop";
 import { CLOUD, SIGN_IN_ENDED, parseLiveWorkerId, purgeAt } from "../lib/live-workers/model";
@@ -1600,7 +1601,7 @@ function OpenFile({ where, logins, onOpen, onCancel, session, other, shut }: { w
   const [role, setRole] = useState<"own" | "viewer">("own");
   useEffect(() => {
     if (where) void namedFilesOn(where).then(setFiles, () => setUnread(true));
-    else void ownCloudTree(WHOLE).then((t) => (t.unread ? setUnread(true) : setFiles(t.files)));
+    else void ownCloudTree(WHOLE).then((t) => (t.unread ? setUnread(true) : setFiles(withoutTryFiles(t.files))));
   }, [where]);
   const chosen = files?.find((f) => f.id === pick);
   const name = chosen ? (chosen.title ?? chosen.name) : "";

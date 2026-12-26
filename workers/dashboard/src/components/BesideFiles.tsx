@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { firstPartyDids } from "../../app-moves";
 import { filesBeside, type BesideFile } from "../lib/agent-sessions";
 import { ownCloudTree, WHOLE } from "../lib/cloud";
+import { withoutTryFiles } from "../lib/try-list";
 import { loadFileTree } from "../lib/files";
 import { liveWorkerHosts, type HostFile } from "../lib/live-workers/hosts";
 import { CLOUD, parseLiveWorkerId, type Role } from "../lib/live-workers/model";
@@ -132,7 +133,7 @@ async function listOn(where: string | undefined): Promise<HostFile[]> {
   if (where) return namedFilesOn(where);
   const { files, unread } = await ownCloudTree(WHOLE);
   if (unread) throw new Error("Can't reach your files right now.");
-  return files;
+  return withoutTryFiles(files);
 }
 
 export const nameOf = (f: HostFile) => fileName(f.title) ?? f.name;

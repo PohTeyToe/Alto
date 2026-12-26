@@ -20,6 +20,7 @@ import { defineConfig, parseAst, type Plugin } from "vite";
 import { apisGate } from "../packages/sdk/src/apis-gate.ts";
 import { bundleBackend, reactShim } from "../packages/sdk/src/backend-build.ts";
 import { startupAssets } from "../packages/sdk/src/startup.ts";
+import { dependencyList } from "../scripts/dependency-list.ts";
 import { reactRuntime } from "../scripts/react-runtime.ts";
 import { mcpListingPath } from "../workers/dashboard/src/lib/swbn/mcp-listing.ts";
 
@@ -73,6 +74,8 @@ export function staticApp(root: string, port: number, { backend, server, startup
     };
   }
 
+  const dependencies = dependencyList(root, outDir);
+
   /** One module of the app's code that runs in the cloud: its LiveWorker (backend.js) or its server (_alto/server.js). */
   function backendModule(backend: string, fileName = "backend.js"): Plugin {
     return {
@@ -81,7 +84,7 @@ export function staticApp(root: string, port: number, { backend, server, startup
       async closeBundle() {
         // The one way Alto builds a backend (backend-build.ts), as alto() builds an app's LiveWorkers.
         const path = resolve(root, backend);
-        await bundleBackend({ root, entry: statSync(path).isDirectory() ? join(path, "src/index.ts") : path, outDir, fileName, shimIn: (importer) => BACKEND_SRC.test(importer) });
+        await bundleBackend({ root, entry: statSync(path).isDirectory() ? join(path, "src/index.ts") : path, outDir, fileName, shimIn: (importer) => BACKEND_SRC.test(importer), plugins: [dependencies.plugin()] });
       },
     };
   }
@@ -137,7 +140,7 @@ export function staticApp(root: string, port: number, { backend, server, startup
     // Its own, or a second dev server (pnpm dev's, another app's) replaces the dependencies this one serves, and both go blank.
     cacheDir: resolve(import.meta.dirname, "../node_modules/.vite", `app-${name}`),
     base: "/",
-    plugins: [react(), reactRuntime(), tailwindcss(), manifest(), apis, pageCsp, evalCheck, startupAssets(startup), ...(backend ? [backendModule(backend)] : []), ...(server ? [backendModule(server, "_alto/server.js")] : []), listing],
+    plugins: [react(), reactRuntime(), tailwindcss(), manifest(), apis, pageCsp, evalCheck, startupAssets(startup), dependencies.plugin(), ...(backend ? [backendModule(backend)] : []), ...(server ? [backendModule(server, "_alto/server.js")] : []), listing],
     server: { port, strictPort: true, host: "127.0.0.1" },
     build: { outDir, emptyOutDir: true, rolldownOptions: { output: { intro } } },
   });

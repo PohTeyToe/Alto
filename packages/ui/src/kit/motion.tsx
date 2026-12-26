@@ -2,7 +2,7 @@
 // (its Motion page), timings and all; drawn with motion.css. With less motion asked for, what they say just shows.
 import { Children, useEffect, useId, useLayoutEffect, useRef, useState, type ComponentProps, type CSSProperties, type ReactNode } from "react";
 import { useChange } from "./change";
-import { Avatar, cx, Tip } from "./index";
+import { Avatar, cx, Pop, Tip } from "./index";
 import { Icon, type AnyIcon } from "./icons";
 
 export { LikeButton } from "./like-button";
@@ -202,10 +202,15 @@ export function ErrorShake({ error, tries, children }: { error?: string; tries?:
 
 const LIFT = [6, 3, 1];
 const GROW = [1.12, 1.04, 1.01];
-/** People in a row. The one under the pointer lifts and says its name, and its neighbours follow a little. `count`: how many there are, when `people` is only the first of them. */
-export function AvatarGroup({ label, people, max = people.length, count = people.length, size = 32 }: { label: string; people: { name: string; image?: string }[]; max?: number; count?: number; size?: number }) {
+/**
+ * People in a row. The one under the pointer lifts and says its name, and its neighbours follow a little. A press on how many
+ * more there are opens the rest. `count`: how many there are, when `people` is only the first of them. `note`: what the rest
+ * say beside a name. `tabIndex`: of that press, where the row it is in is the tab stop.
+ */
+export function AvatarGroup({ label, people, max = people.length, count = people.length, size = 32, tabIndex }: { label: string; people: { name: string; image?: string; note?: string }[]; max?: number; count?: number; size?: number; tabIndex?: number }) {
   const [over, setOver] = useState<number>();
-  const more = count - Math.min(max, people.length);
+  const rest = people.slice(max);
+  const more = count - (people.length - rest.length);
   const overlap = -Math.round(size * 0.14);
   return (
     <div className="avatar-group" role="group" aria-label={label} data-over={over !== undefined || undefined} onPointerLeave={() => setOver(undefined)}>
@@ -219,8 +224,28 @@ export function AvatarGroup({ label, people, max = people.length, count = people
         );
       })}
       {more > 0 && (
-        <span className="avatar-group-more" style={{ marginInlineStart: overlap, width: size, height: size, fontSize: Math.round(size * 0.36) }} role="img" aria-label={`${more} more`}>
-          +{more}
+        <span style={{ marginInlineStart: overlap, zIndex: 1 }} onPointerEnter={() => setOver(undefined)}>
+          <Pop
+            label={`${more} more`}
+            align="start"
+            className="menu avatar-group-rest"
+            trigger={
+              <button type="button" className="avatar-group-more" tabIndex={tabIndex} style={{ width: size, height: size, fontSize: Math.round(size * 0.36) }} aria-label={`Show ${more} more`} disabled={!rest.length}>
+                +{more}
+              </button>
+            }
+          >
+            <ul>
+              {rest.map(({ name, image, note }, i) => (
+                <li key={i} className="mi">
+                  <Avatar name={name} image={image} size={20} />
+                  <span className="mi-text">{name}</span>
+                  {note && <span className="mi-end">{note}</span>}
+                </li>
+              ))}
+            </ul>
+            {more > rest.length && <p className="mi">And {more - rest.length} more</p>}
+          </Pop>
         </span>
       )}
     </div>

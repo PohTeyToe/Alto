@@ -10,6 +10,7 @@ import { pinViewport } from "./lib/viewport";
 import { watchInputMode } from "./lib/input-mode";
 import { startHosts } from "./lib/live-workers/saved-hosts";
 import { warmSandbox } from "./lib/sandbox";
+import { tryFiles } from "./lib/try-list";
 import { resumeRemovals } from "./lib/remove-app";
 import { db, storageBlocked } from "./lib/db";
 import { notice } from "./lib/stale-chunks";
@@ -185,6 +186,8 @@ function start() {
     void loadAccount().then((a) => {
       if (a.status === "signed-in") void syncAi();
     });
+    // What an app was tried on, left by a window that went without closing it.
+    if (tryFiles().length) void import("./lib/try-files").then((m) => m.sweepTryFiles()).catch(() => {});
     // This device's notifications: only for who is signed in here, and closed once their notice is gone.
     void import("./lib/push").then((m) => m.startPush()).catch(() => {});
   });
