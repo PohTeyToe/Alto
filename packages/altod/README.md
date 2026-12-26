@@ -56,12 +56,15 @@ Anything else is refused at `start`, before altod serves.
   altod checks the 64-digit build hash, signatures and file contents offline using the saved build and keys.
   It restores `<hash>.wbn` from a verified `<hash>.swbn` and leaves the original in place. If neither copy passes,
   the download returns 404. altod removes a damaged or oversized `<hash>.wbn` so the shell can resend it.
-  If a restore leaves the LiveWorker module (`<hash>.js`) missing or incomplete in `builds/`, a new device can still
-  download the signed bundle. For an app without an update feed, `GET /files` lists that URL as the app's `src`.
-  A run uses `<hash>.js` directly when its hash matches the one saved at deploy and `<hash>.wbn` is present.
-  Otherwise, it tries the same recovery as a download. Either request can restore a missing or damaged module
-  from the verified bundle. The run then continues without a separate download or resend. If recovery fails,
-  the run returns `bundle-unknown` (409) and the shell sends the build again.
+  For an app without an update feed, `GET /files` lists the bundle URL as the app's `src`.
+  A run uses the LiveWorker module (`<hash>.js`) directly when its hash matches the one saved at deploy
+  and `<hash>.wbn` is present. Otherwise, it tries the same recovery as a download.
+  Either request can restore a missing or damaged module from the verified bundle. If neither signed copy
+  passes, the run returns `bundle-unknown` (409) and the shell sends the build again.
+  If altod can read and verify `<hash>.wbn` but can't read or write `<hash>.js`, GET (including a byte range)
+  and HEAD still work. altod prints the filesystem error code. Runs and resends fail with that error.
+  Restore access to `builds/` or move a directory named `<hash>.js` aside. altod leaves that directory alone
+  and retries the repair on the next download, run or resend.
   On a resend, altod leaves an intact `<hash>.wbn` in place for active downloads and replaces a damaged one
   before restoring the module.
   altod reuses the checks while both files are unchanged. It waits 10 minutes before checking a failed

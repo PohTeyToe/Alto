@@ -43,7 +43,8 @@ export async function keptBuild(o: BundleStore, hash: string): Promise<BuildRow 
 export async function bundleForDownload(o: BundleStore, hash: string): Promise<Blob | undefined> {
   const build = storedBuild(o.store, hash);
   if (!build) return;
-  if (await recoverBundle(o.dataDir, build)) return openAsBlob(bundlePath(o.dataDir, hash));
+  if (await recoverBundle(o.dataDir, build, "bundle"))
+    return openAsBlob(bundlePath(o.dataDir, hash));
 }
 
 // What each build calls its app, by hash, once read: a hash's bytes never change, and a bundle can be 32 MB.
@@ -70,19 +71,28 @@ export async function buildName(o: BundleStore, hash: string): Promise<string | 
 // Recovery checks and restores a build's files once, never per request: callers at once share one, keyed by the
 // bundle's path. A .wbn that passed isn't read again unless it changes or the module needs repair. A .swbn that
 // failed isn't read again until it changes or RETRY_FAILED_MS passes.
-const recoveries = new Map<string, Promise<boolean>>();
+type Recovery = boolean | { moduleError: NodeJS.ErrnoException };
+const recoveries = new Map<string, Promise<Recovery>>();
 const verified = new Map<string, string>();
 const failures = new Map<string, { stamp: string; until: number }>();
 const RETRY_FAILED_MS = 10 * 60_000;
 
-function recoverBundle(dataDir: string, build: BuildRow): Promise<boolean> {
+async function recoverBundle(
+  dataDir: string,
+  build: BuildRow,
+  need: "bundle" | "module" = "module",
+): Promise<boolean> {
   const key = bundlePath(dataDir, build.hash);
   let recovery = recoveries.get(key);
   if (!recovery) {
     recovery = restoreFiles(dataDir, build).finally(() => recoveries.delete(key));
     recoveries.set(key, recovery);
   }
-  return recovery;
+  // A download can share a repair with a run or resend. Only the download can use the bundle alone.
+  const result = await recovery;
+  if (typeof result === "boolean") return result;
+  if (need === "bundle") return true;
+  throw result.moduleError;
 }
 
 const stampOf = (path: string, file: Stats) =>
@@ -114,22 +124,38 @@ async function moduleMatches(path: string, record: BuildRow["record"]): Promise<
  * Earlier hosts kept signed bundles as .swbn. If the .wbn is missing or damaged, try that copy
  * on the same request. Leave it in place even if it fails verification.
  */
-async function restoreFiles(dataDir: string, { hash, record, did }: BuildRow): Promise<boolean> {
+async function restoreFiles(dataDir: string, { hash, record, did }: BuildRow): Promise<Recovery> {
   if (record.bundleHash !== hash || record.did !== did || record.identity?.id !== did) return false;
 
   const bundle = bundlePath(dataDir, hash);
   const module = codePath(dataDir, hash);
+  async function restoreModule(bytes?: Uint8Array): Promise<Recovery> {
+    try {
+      if (await moduleMatches(module, record)) return true;
+      const code = bytes && moduleOf(bytes, record);
+      if (!code) return false;
+      await writeAtomic(module, code);
+      return true;
+    } catch (e) {
+      const moduleError = e as NodeJS.ErrnoException;
+      if (!moduleError.syscall) throw e;
+      console.warn(`[altod] Could not restore builds/${hash}.js (${moduleError.code}).`);
+      return { moduleError };
+    }
+  }
+
   for (const source of [bundle, join(dataDir, "builds", `${hash}.swbn`)]) {
     const file = lstatSync(source, { throwIfNoEntry: false });
     if (!file) continue;
     if (!file.isFile()) return false;
     const current = source === bundle;
     const stamp = stampOf(source, file);
-    if (current) {
-      if (verified.get(bundle) === stamp && (await moduleMatches(module, record))) return true;
-    } else {
+    if (!current) {
       const failed = failures.get(bundle);
       if (failed?.stamp === stamp && failed.until > Date.now()) return false;
+    } else if (verified.get(bundle) === stamp) {
+      const result = await restoreModule();
+      if (result) return result;
     }
 
     const bytes = file.size <= MAX_BUNDLE_BYTES ? await readFile(source) : undefined;
@@ -139,14 +165,11 @@ async function restoreFiles(dataDir: string, { hash, record, did }: BuildRow): P
       continue;
     }
     failures.delete(bundle);
-    if (!(await moduleMatches(module, record))) {
-      const code = moduleOf(bytes, record);
-      if (!code) return false;
-      await writeAtomic(module, code);
-    }
-    if (!current) return publishBundle(bundle, bytes, record);
-    verified.set(bundle, stamp);
-    return true;
+    const result = await restoreModule(bytes);
+    if (!result) return false;
+    if (current) verified.set(bundle, stamp);
+    else if (!(await publishBundle(bundle, bytes, record))) return false;
+    return result;
   }
   return false;
 }
