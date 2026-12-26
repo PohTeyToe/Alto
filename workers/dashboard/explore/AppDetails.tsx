@@ -4,6 +4,7 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import apps from "virtual:store-apps";
 import { AppIcon } from "./AppIcon";
+import { type CATEGORIES } from "./categories";
 import { Button, IconButton } from "./ds";
 import type { Strings } from "./strings";
 import { besideDialog } from "../src/lib/beside-dialog";
@@ -32,7 +33,7 @@ export function AppDetails({ app, t, added, adding, add, tools }: { app: App; t:
   const document = didDocument(app.did);
   // What the manifest lists, in the person's words; a name this page doesn't know is shown as written.
   const names: Record<string, string> = { ai: t.apiAi, microphone: t.apiMicrophone, files: t.apiFiles, install: t.apiInstall, "sign-in": t.apiSignIn, notifications: t.apiNotifications };
-  const categories: Record<string, string> = { start: t.catStart, create: t.catCreate, voice: t.catVoice, accounts: t.catAccounts, agents: t.catAgents, developer: t.catDeveloper, system: t.catSystem };
+  const categories: Record<keyof typeof CATEGORIES, string> = { start: t.catStart, create: t.catCreate, voice: t.catVoice, accounts: t.catAccounts, agents: t.catAgents, developer: t.catDeveloper, system: t.catSystem };
   return (
     <article className="ex-app" aria-labelledby="ex-app-name">
       <header className="ex-app-head">
@@ -62,7 +63,7 @@ export function AppDetails({ app, t, added, adding, add, tools }: { app: App; t:
           </div>
           <div>
             <dt>{t.category}</dt>
-            <dd>{categories[app.category] ?? t.catOther}</dd>
+            <dd>{(categories as Record<string, string>)[app.category] ?? t.catOther}</dd>
           </div>
           {app.needs ? (
             <div>

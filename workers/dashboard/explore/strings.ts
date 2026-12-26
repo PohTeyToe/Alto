@@ -1,4 +1,6 @@
 // The explore page's words, per language. The choice is kept in localStorage; with none, the browser's languages pick.
+import { CATEGORIES, OTHER_CATEGORY } from "./categories";
+
 const en = {
   logIn: "Log in",
   cookies: "Cookies",
@@ -28,15 +30,15 @@ const en = {
   category: "Category",
   mayUse: "May use",
   soon: "Coming soon",
-  catStart: "Start",
+  catStart: CATEGORIES.start,
   more: "More",
-  catCreate: "Create",
-  catVoice: "Voice",
-  catAccounts: "Personal",
-  catAgents: "Agents",
-  catDeveloper: "Developer",
-  catSystem: "System",
-  catOther: "Other",
+  catCreate: CATEGORIES.create,
+  catVoice: CATEGORIES.voice,
+  catAccounts: CATEGORIES.accounts,
+  catAgents: CATEGORIES.agents,
+  catDeveloper: CATEGORIES.developer,
+  catSystem: CATEGORIES.system,
+  catOther: OTHER_CATEGORY,
   docs: "Docs",
   docsText: "How Alto works, and how to make apps for it.",
   docConcepts: "Concepts",
