@@ -43,7 +43,8 @@ import { serveLiveFile } from "../livefile/serve";
 import { logFromMessage, markRunning, pushLog } from "./logs";
 import { appForLaunch, noteOpen, updateNow } from "./updates";
 import { whenQuiet } from "./build-moves";
-import { externalUrl, openExternal } from "./external-link";
+import { externalUrl, openPage } from "./external-link";
+import { linkedPage } from "./shell-paths";
 import { firstPress, framePresses, mayBePressed, type Press, pressedIn, pressedInAlto, TELLS_PRESS, unpressed, waitsForPress } from "./first-open";
 import { holds } from "./let-go";
 import { askDropChats, askLink, askReadChats, askStart } from "./press-question";
@@ -2213,14 +2214,15 @@ export function launch(
     },
     // At once from a press that is surely here, as the browser opens a page only then. Else Alto asks, and its Open is the press.
     openExternal: (value) => {
-      const url = externalUrl(value);
+      // Alto's own pages too, where a link may go: a file or an app someone shared in a message.
+      const url = externalUrl(value) ?? linkedPage(value);
       // The person pressed, and nothing would show for it.
       if (!url) say("Alto can't open this link", true);
-      else if (presses.here()) return openExternal(url);
+      else if (presses.here()) openPage(url);
       else {
         linksQuiet = Infinity;
         void seen
-          .then(() => !disposed && askLink(app, url, () => openExternal(url)))
+          .then(() => !disposed && askLink(app, url, () => openPage(url)))
           .then((yes) => (linkNos = yes ? 0 : linkNos + 1), () => {})
           .finally(() => (linksQuiet = linkNos < 2 ? 0 : performance.now() + 60_000));
       }

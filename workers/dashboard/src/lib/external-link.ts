@@ -9,7 +9,8 @@
 /**
  * The URL to open: https, or http on a loopback host, with no name or password in front of its host. Anything else (javascript:, data:, blob:, file:) is refused, and
  * so is the shell's own origin: an app sending the person to Alto's pages (an install link, say) would be Alto
- * acting on the app's word. In an embed the shell is the host site, and the same holds for its pages.
+ * acting on the app's word. Alto's shell opens those a link may go to all the same (shell-paths.ts linkedPage). In an
+ * embed the shell is the host site, and its pages are refused too.
  */
 export function externalUrl(value: unknown): string | undefined {
   if (typeof value !== "string" || value.length > 8192) return undefined;
@@ -31,6 +32,8 @@ export function externalUrl(value: unknown): string | undefined {
 export function openExternal(value: unknown): boolean {
   const url = externalUrl(value);
   if (!url) return false;
-  window.open(url, "_blank", "noopener,noreferrer");
+  openPage(url);
   return true;
 }
+
+export const openPage = (url: string): void => void window.open(url, "_blank", "noopener,noreferrer");

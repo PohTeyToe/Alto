@@ -23,6 +23,23 @@ export function isAddress(pathname: string): boolean {
   }
 }
 
+/**
+ * The shell's pages that a link anyone wrote may open, as the iPhone app and Alto for Mac list them too (apps/ios/Alto/Origin.swift):
+ * never one that does something by its address alone (Settings, accounts, consent, a sign-in's way back, a dev build).
+ */
+const LINKED = ["a", "f", "apps", "agents", "library", "trash", "explore", "privacy", "terms", "docs", "mac", "chat"];
+
+/** `value`, when it is a page of this shell's that a link may open: Home, one of LINKED, or a file's address. */
+export function linkedPage(value: unknown): string | undefined {
+  const url = typeof value === "string" && value.length <= 8192 ? URL.parse(value) : null;
+  if (!url || url.origin !== location.origin || url.username || url.password) return undefined;
+  const first = url.pathname.split("/").find(Boolean)?.toLowerCase();
+  // The host's sign-in frame (worker.ts) looks like a file's address, and an encoded dot or backslash is no link's.
+  if (first === "dbat" || /%(2e|5c)/i.test(url.pathname)) return undefined;
+  const may = first === undefined || (SHELL_PAGES.includes(first) ? LINKED.includes(first) : isAddress(url.pathname));
+  return may ? url.href : undefined;
+}
+
 /** Whether nothing can be at a path: none of the shell's pages (which the router finds in any case), and no file's address. */
 export function isNowhere(pathname: string): boolean {
   const first = pathname.split("/").find(Boolean);
