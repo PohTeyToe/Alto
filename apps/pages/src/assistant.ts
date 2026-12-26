@@ -58,14 +58,14 @@ const KEPT = 400_000;
 const WHOLE = 240_000;
 /** A long page's blocks are cut to this for the message: read gives the ones it needs whole. */
 const SHORT = 160;
-/** What a picture counts for among the characters: four go with a message, and as many from before it, within the 4 MB Alto takes. */
-const PICTURE = 50_000;
+/** What a picture counts for among the characters: four go with a message, and as many from before it beside a talk's words, within the 4 MB Alto takes. */
+const PICTURE = 45_000;
 
 export const isBusy = (turn: Turn): boolean => turn.state === "working";
 /** Nothing answers any more in a conversation that comes back. */
 const halted = (turn: Turn): Turn => (isBusy(turn) ? { ...turn, state: "stopped" } : turn);
 const wordsOf = (parts: readonly Part[]): string => parts.flatMap((p) => ("text" in p ? p.text.trim() : [])).join("\n\n");
-const sizeOf = (files: readonly Given[] = []): number => files.reduce((n, f) => n + (f.type === "image" ? PICTURE : f.type === "text" ? f.data.length : 200), 0);
+const sizeOf = (files: readonly Given[] = []): number => files.reduce((n, f) => n + (f.type === "image" && f.data ? PICTURE : f.type === "text" ? f.data.length : 200), 0);
 /** The newest messages, as many as there is room to keep, without their pictures. */
 function newest(turns: Turn[]): Turn[] {
   let room = KEPT;
@@ -290,17 +290,30 @@ function blobOf(data: string): Blob {
   return new Blob([Uint8Array.from(atob(body), (c) => c.charCodeAt(0))], { type: /^data:([^;]+)/.exec(head)?.[1] });
 }
 
-/** What was said before, as much of it as goes along. */
+/** Something attached, by its name alone. */
+const nameOnly = (f: Given): Given => (f.type === "image" ? { ...f, data: "" } : f.type === "text" ? { ...f, data: "(What is in it is left out here: there was no more room for it.)" } : f);
+
+/** What was said before, as much of it as goes along: the words first, then what was attached, the newest of each. */
 function saidIn(turns: readonly Turn[]): LanguageModelMessage[] {
-  const said: LanguageModelMessage[] = [];
+  const said: { turn: Turn; answered: string }[] = [];
   let room = SAID;
   for (const turn of [...turns].reverse()) {
     const answered = [wordsOf(turn.parts), ...turn.parts.flatMap((p) => ("did" in p && !p.failed ? `(${p.did}.)` : []))].filter(Boolean).join("\n\n");
-    room -= turn.words.length + sizeOf(turn.files) + answered.length;
-    if (room < 0) break;
-    said.unshift({ role: "user", content: contentOf(turn.words, turn.files) }, ...(answered ? [{ role: "assistant" as const, content: answered }] : []));
+    const size = turn.words.length + answered.length;
+    if (size > room) break;
+    room -= size;
+    said.push({ turn, answered });
   }
-  return said;
+  const messages = said.map(({ turn, answered }): LanguageModelMessage[] => {
+    const files = turn.files?.map((f) => {
+      const size = sizeOf([f]);
+      if (size > room) return nameOnly(f);
+      room -= size;
+      return f;
+    });
+    return [{ role: "user", content: contentOf(turn.words, files) }, ...(answered ? [{ role: "assistant" as const, content: answered }] : [])];
+  });
+  return messages.reverse().flat();
 }
 
 /** The page as the editor has it now, which is ahead of what the file last said by what was just typed or edited. */
