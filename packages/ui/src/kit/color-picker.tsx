@@ -43,7 +43,7 @@ export function ColorPicker({ label, value, presets, alpha, disabled, readOnly, 
     ));
   };
   return (
-    <Root className="field color" aria-label={label} value={value} format="hex" disabled={disabled} readOnly={readOnly} controller={controller} onValueChange={(to) => onChange(taken(to))} onValueCommit={(to) => onSave?.(taken(to))}>
+    <Root className="field color-field" aria-label={label} value={value} format="hex" disabled={disabled} readOnly={readOnly} controller={controller} onValueChange={(to) => onChange(taken(to))} onValueCommit={(to) => onSave?.(taken(to))}>
       {({ color }) => (
         <>
           <Pop

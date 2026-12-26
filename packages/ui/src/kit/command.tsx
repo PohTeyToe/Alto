@@ -22,7 +22,7 @@ export function Command({ open, onOpenChange, label, placeholder = "Search", gro
   return (
     <Dialog open={open} onOpenChange={(next) => onOpenChange(next)}>
       <DialogBackdrop className="confirm-scrim is-blurred" />
-      <DialogContent className="dialog command" aria-label={label}>
+      <DialogContent className="dialog command-box" aria-label={label}>
         <Found label={label} placeholder={placeholder} groups={groups} close={() => onOpenChange(false)} />
       </DialogContent>
     </Dialog>

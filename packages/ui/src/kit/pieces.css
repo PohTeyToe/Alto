@@ -659,14 +659,14 @@ button.waterfall-row:is(:hover, :focus-visible, [aria-expanded="true"]) {
 }
 
 /* A color in a field, and the picker its swatch opens. A thumb stays whole at an edge: the ground reaches 8px past what it moves on. */
-.field.color {
+.field.color-field {
   gap: 6px;
   padding: 0 12px 0 4px;
 }
-.field.color[data-disabled] {
+.field.color-field[data-disabled] {
   color: var(--ink-4);
 }
-.color input[data-slot="color-picker-input"] {
+.color-field input[data-slot="color-picker-input"] {
   text-transform: uppercase;
 }
 .color-open {
@@ -681,7 +681,7 @@ button.waterfall-row:is(:hover, :focus-visible, [aria-expanded="true"]) {
   background: var(--hover);
 }
 /* What shows behind a color that is see-through. */
-.color {
+.color-field {
   --see-through: repeating-conic-gradient(#d4d4d4 0 25%, #ffffff 0 50%) 0 0 / 8px 8px;
 }
 .color-swatch {
@@ -900,7 +900,7 @@ button.waterfall-row:is(:hover, :focus-visible, [aria-expanded="true"]) {
   -webkit-backdrop-filter: blur(8px);
   backdrop-filter: blur(8px);
 }
-.dialog.command {
+.dialog.command-box {
   --width: 768px;
   height: min(492px, 100dvh - 32px);
   margin-top: max(16px, 12dvh);
@@ -934,7 +934,7 @@ button.waterfall-row:is(:hover, :focus-visible, [aria-expanded="true"]) {
 .command-head > input::placeholder {
   color: var(--ink-2);
 }
-.command :is(kbd, .command-esc) {
+.command-box :is(kbd, .command-esc) {
   display: grid;
   place-items: center;
   flex: none;
@@ -946,7 +946,7 @@ button.waterfall-row:is(:hover, :focus-visible, [aria-expanded="true"]) {
   color: var(--ink-2);
   font: 400 11px/16px var(--mono);
 }
-.command .mi[data-highlighted] kbd {
+.command-box .mi[data-highlighted] kbd {
   background: var(--press);
 }
 .command-esc:is(:hover, :focus-visible) {
@@ -2437,14 +2437,14 @@ button.place-card:is(:hover, :focus-visible) {
 }
 
 /* Files to add: where they are dropped, the ones that are there, and those that couldn't be. */
-.files {
+.files-box {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   gap: 8px;
   width: 100%;
   min-width: 0;
 }
-.files[data-disabled] {
+.files-box[data-disabled] {
   opacity: 0.5;
 }
 .files-zone {
@@ -4154,11 +4154,11 @@ button.agent-dots:is(:hover, :focus-visible) {
 .prompt-foot > span:empty {
   flex: 1;
 }
-.app-name {
+.app-tag {
   color: color-mix(in oklab, var(--color, var(--ink-2)) 80%, var(--ink));
   white-space: nowrap;
 }
-.app-name > svg {
+.app-tag > svg {
   display: inline-block;
   margin: 0 4px 0 1px;
   color: var(--color, var(--ink));
@@ -5451,7 +5451,7 @@ button.agent-dots:is(:hover, :focus-visible) {
 }
 
 /* A chat's composer (composer.tsx): a card to write in, and a gray tray that comes out from behind it. */
-.composer {
+.composer-box {
   container-type: inline-size;
   display: flex;
   flex-direction: column;
@@ -5485,7 +5485,7 @@ button.agent-dots:is(:hover, :focus-visible) {
   border-radius: 0 0 20px 20px;
   background: var(--track);
 }
-.composer.is-docked > .composer-tray {
+.composer-box.is-docked > .composer-tray {
   margin: 0 14px -18px;
   padding: 5px 5px 23px;
   border-radius: 20px 20px 0 0;
@@ -5543,10 +5543,10 @@ button.agent-dots:is(:hover, :focus-visible) {
 .effort-bars > [data-on] {
   opacity: 1;
 }
-.composer-field {
+.composer-words {
   position: relative;
 }
-.composer-field > textarea,
+.composer-words > textarea,
 .composer-heard,
 .composer-hint {
   padding: 6px 8px;
@@ -5555,7 +5555,7 @@ button.agent-dots:is(:hover, :focus-visible) {
   overflow-wrap: anywhere;
   white-space: pre-wrap;
 }
-.composer-field > textarea {
+.composer-words > textarea {
   display: block;
   width: 100%;
   min-height: 36px;
@@ -5574,7 +5574,7 @@ button.agent-dots:is(:hover, :focus-visible) {
 }
 /* An iPhone enlarges the page around a field with smaller words. */
 @media (pointer: coarse) {
-  .composer-field > textarea,
+  .composer-words > textarea,
   .composer-heard,
   .composer-hint {
     font-size: 16px;
@@ -5592,7 +5592,7 @@ button.agent-dots:is(:hover, :focus-visible) {
     translate: 0 4px;
   }
 }
-.composer-field[data-listening] > textarea {
+.composer-words[data-listening] > textarea {
   color: transparent;
   caret-color: transparent;
 }

@@ -63,7 +63,7 @@ export function Composer({ label = "Message", text, hints = NO_HINTS, files = []
     </div>
   );
   return (
-    <form className={cx("composer", docked && "is-docked", className)} onSubmit={send}>
+    <form className={cx("composer-box", docked && "is-docked", className)} onSubmit={send}>
       {docked && strip}
       <div
         className="composer-card"
@@ -92,7 +92,7 @@ export function Composer({ label = "Message", text, hints = NO_HINTS, files = []
             ))}
           </ul>
         )}
-        <div className="composer-field" data-listening={!!listening || undefined}>
+        <div className="composer-words" data-listening={!!listening || undefined}>
           <textarea
             ref={field}
             rows={1}

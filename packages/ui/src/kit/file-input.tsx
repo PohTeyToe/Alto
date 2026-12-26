@@ -101,7 +101,7 @@ export function FileInput({ label, value, multiple, button, accept, maxFiles, ma
   const browse = action ?? (multiple ? "Browse files" : "Choose a file");
   return (
     <Root
-      className="files"
+      className="files-box"
       value={value}
       multiple={multiple}
       accept={accept}
