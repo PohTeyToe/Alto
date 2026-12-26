@@ -32,7 +32,7 @@ Alto is made by AgentbaseAI Inc., a Delaware company in San Francisco. This page
 
 **Logs and error reports.** Our servers log requests, with your IP address, browser, and the page asked for. We also count some requests by IP address to stop abuse. When something breaks or is slow, Alto sends us the error message, the app, the page's path and what kind of device it is. We don't add your name, but these can contain a handle, a file name, or words an app put there.
 
-**Discord.** During the beta we may ask you to connect Discord. If you do, we keep your Discord ID and whether you are in our server. Joining through Discord adds you to our Discord server, where other members can see you.
+**Discord.** During the beta, using Alto signed in takes joining our Discord. We keep your Discord ID, whether you are in our server, and which Alto accounts your Discord account was used for. Joining adds you to our Discord server, where other members can see you.
 
 ## What stays with you
 
@@ -109,6 +109,7 @@ We are in the United States, and so is our sign-in database. Files in Alto's clo
 - **Short notes:** which browser you decided a permission in, about an hour, and when, 30 days; which browser made a new file, about a week.
 - **A handle you gave up:** for good, so that nobody else can take it.
 - **That you were on someone's file:** your name and picture, as long as the file or until you delete your account, also after you leave, so that what you wrote there keeps its author.
+- **Which Alto accounts a Discord account was used for:** 30 days after it was last connected to that account, also if you delete your Alto account.
 - **Agent sessions:** until 30 days after they end, in Trash. You can also delete them at once.
 - **Server logs:** up to 7 days.
 - **Error reports:** as long as they help us fix or recognize a problem. There is no fixed date.
