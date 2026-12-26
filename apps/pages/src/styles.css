@@ -962,10 +962,6 @@ button.page-icon:is(:hover, :focus-visible, [data-open]) {
 .is-sheet .settings-foot {
   position: static;
 }
-/* As a sheet the panel is as high as its settings (its `top` is auto), and never higher than the room under the bar. */
-.panel.is-sheet:has(.settings-foot) {
-  max-height: calc(100% - 61px);
-}
 .outline-btn[aria-disabled] {
   color: var(--ink-4);
   cursor: default;
