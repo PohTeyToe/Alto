@@ -1,6 +1,6 @@
 import { Suspense, lazy, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type CSSProperties, type MouseEvent } from "react";
 import { useReorder } from "./components/useReorder";
-import { NavLink, Outlet, useLocation, useNavigate } from "react-router";
+import { NavLink, Outlet, useLocation, useNavigate, useNavigationType } from "react-router";
 import { AppIcon } from "./components/AppIcon";
 import { Icon } from "./components/Icon";
 import { IconButton } from "./components/Button";
@@ -83,6 +83,7 @@ const draftAt = (pathname: string) => /^\/dev\/(dev-[^/]+)/.exec(pathname)?.[1];
 
 export function Layout() {
   const location = useLocation();
+  const navigationType = useNavigationType();
   const navigate = useNavigate();
   const inApp = Boolean(activeAppId(location.pathname));
   // Alto Desktop's own part is over this tab (pages/Agents.tsx), the corner Alto's face is in too: it is in the header there.
@@ -328,10 +329,13 @@ export function Layout() {
   const main = useRef<HTMLElement>(null);
   useLeftPages(main);
   const front = active ?? pageTab ?? location.pathname;
+  // Going to what is in front already counts too (a pick in the header's search); the URL put right in its place doesn't.
+  const went = useRef(location.key);
+  if (navigationType !== "REPLACE") went.current = location.key;
   useLayoutEffect(() => {
     if (staying.current) staying.current = false;
     else setAllTabs(false);
-  }, [front]);
+  }, [front, went.current]);
   // The header's top row is a phone's higher, for a finger; under it the tabs have a row of their own.
   // As the window's title bar the top row is 40px, as high as the browser's and macOS's own, so what is in it is level with the window's buttons.
   const titleBar = useTitleBar();
@@ -356,25 +360,30 @@ export function Layout() {
            Close (HomeTab); the open apps' tabs, the shell's own pages among them (lib/tab-ids.ts PAGE_TABS), and at
            its end two buttons as one group: a new tab, whose page is where one goes from (start/NewTabPane.tsx), so
            the pages have no links here beside their own tabs, and all tabs (AllTabs.tsx). It has no Back and Forward,
-           and no button for the assistant: over an open app its keys open it (lib/assistant.ts). A phone's is the same
+           and with a keyboard no button for the assistant: over an open app its keys open it (lib/assistant.ts). A phone's is the same
            made for a finger: the toggle is a menu button (NavSidebar.tsx NavMenu), which has the pages too, Home's tab is
            its face alone, and what is in the rows is 36px. */}
         {!NATIVE_BAR && (
           <header className="header absolute top-0 left-0 right-0 z-10 h-[var(--header-h)] min-w-0 flex flex-col bg-[color-mix(in_srgb,var(--bg)_62%,transparent)] [-webkit-backdrop-filter:blur(28px)_saturate(1.8)] [backdrop-filter:blur(28px)_saturate(1.8)] [box-shadow:inset_0_-1px_color-mix(in_srgb,var(--fg)_8%,transparent)] [--bar-surface:transparent] [--bar-shadow:none] pt-[var(--safe-top)]">
             {/* A line under the top row too, so the two read as two. */}
             <div className={`flex-1 min-h-0 min-w-0 flex items-center gap-1 pr-[max(8px,var(--safe-right))] pl-[max(8px,var(--safe-left))] [box-shadow:inset_0_-1px_var(--border)] ${titleBar ? windowBar : ""}`}>
-              {/* As much room before the bar as after it, so it is in the window's middle, until the end needs more. */}
+              {/* As much room before the bar as after it, so it is in the window's middle, until the end needs more; the bar keeps 160px, and past that the pinned agents' names give way. */}
               {!sidebar.phone && <div className="flex-1 basis-0" />}
               <div className={`${sidebar.phone ? "flex-1" : "flex-[0_1_480px]"} min-w-0`}>
                 <AddressBar id={active ?? pageTab ?? draftAt(location.pathname)} open={finding && !sidebar.phone} onOpen={() => setFinding(true)} onClose={() => setFinding(false)} />
               </div>
               {/* While a phone's menu is open the bar has the row to itself: the menu's foot has Create and Sign in. */}
               {!nav.sheet && (
-                <div className={`${sidebar.phone ? "flex-none" : "flex-1 basis-0"} flex items-center justify-end gap-1`}>
+                <div className={`${sidebar.phone ? "flex-none" : "flex-1 basis-0 max-w-[calc(100%_-_168px)]"} flex items-center justify-end gap-1`}>
                   <UpdateBar />
                   <PinnedAgents />
-                  {/* Alto Desktop's own page has the corner taken: there alone the assistant's button is in the row. */}
+                  {/* Alto Desktop's own page has the corner taken: there the assistant's button is in the row. So it is over an open app where the person may have no keys for it: on a phone, and on a touch screen. */}
                   {chat && thisMac && <AssistantButton open={sidebar.open} always />}
+                  {chat && inApp && (
+                    <div className={sidebar.phone ? "contents" : "hidden no-hover:contents"}>
+                      <AssistantButton open={sidebar.open} />
+                    </div>
+                  )}
                   <HeaderMenus onHome={onHome} />
                 </div>
               )}

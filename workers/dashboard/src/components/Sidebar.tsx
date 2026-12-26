@@ -59,8 +59,8 @@ export function useSidebar(away: boolean) {
 }
 
 /**
- * The top bar's button for the assistant, where Alto Desktop's own page has the corner taken (Layout.tsx): the shell's
- * other pages have it in their corner. None for Alto's own chat in the shell, which has no button there but `always`.
+ * The top bar's button for the assistant, where Alto Desktop's own page has the corner taken, and over an open app on a
+ * phone or a touch screen (Layout.tsx): the shell's other pages have it in their corner. None for Alto's own chat in the shell, which has no button there but `always`.
  */
 export function AssistantButton({ open, always }: { open: boolean; always?: boolean }) {
   const assistant = useAssistant();

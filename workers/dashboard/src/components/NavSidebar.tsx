@@ -156,7 +156,8 @@ function NavMenu({ onClose }: { onClose: () => void }) {
     },
   });
   return (
-    <div id="nav-menu" className="nav-menu absolute inset-x-0 top-[var(--header-h)] bottom-0 z-40 flex flex-col bg-background motion-safe:[animation:nav-menu-in_250ms_var(--kit-ease)_both]">
+    // A dialog, as what is drawn over the page is known by that (pages/Agents.tsx OVER).
+    <div id="nav-menu" role="dialog" aria-label="Menu" className="nav-menu absolute inset-x-0 top-[var(--header-h)] bottom-0 z-40 flex flex-col bg-background motion-safe:[animation:nav-menu-in_250ms_var(--kit-ease)_both]">
       <nav className="flex-1 min-h-0 overflow-auto pt-2 pr-[max(16px,var(--safe-right))] pb-4 pl-[max(16px,var(--safe-left))]" aria-label="Main menu">
         {pages.map((p) => (
           <a key={p.href} className={menuLink} aria-current={p.selected ? "page" : undefined} {...to(p.href)}>
