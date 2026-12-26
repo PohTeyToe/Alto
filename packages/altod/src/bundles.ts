@@ -120,12 +120,10 @@ async function moduleMatches(path: string, record: BuildRow["record"]): Promise<
   }
 }
 
-/**
- * A signed copy altod has no permission to read counts as one that fails verification: it is replaced. Any other read
- * error can pass, so it throws and the file stays.
- */
-function ifDenied(e: NodeJS.ErrnoException): undefined {
+/** A denied read says nothing about the signed bytes. Keep them until a replacement passes verification. */
+function ifDenied(e: NodeJS.ErrnoException): "denied" {
   if (e.code !== "EACCES" && e.code !== "EPERM") throw e;
+  return "denied";
 }
 
 /**
@@ -152,6 +150,7 @@ async function restoreFiles(dataDir: string, { hash, record, did }: BuildRow): P
     }
   }
 
+  let deniedStamp: string | undefined;
   for (const source of [bundle, join(dataDir, "builds", `${hash}.swbn`)]) {
     const file = lstatSync(source, { throwIfNoEntry: false });
     if (!file) continue;
@@ -167,6 +166,10 @@ async function restoreFiles(dataDir: string, { hash, record, did }: BuildRow): P
     }
 
     const bytes = file.size <= MAX_BUNDLE_BYTES ? await readFile(source).catch(ifDenied) : undefined;
+    if (bytes === "denied") {
+      if (current) deniedStamp = stamp;
+      continue;
+    }
     if (!bytes || !(await verifies(bytes, hash, record))) {
       if (current) await removeIfSame(bundle, stamp);
       else if (bytes) failures.set(bundle, { stamp, until: Date.now() + RETRY_FAILED_MS });
@@ -176,7 +179,7 @@ async function restoreFiles(dataDir: string, { hash, record, did }: BuildRow): P
     const result = await restoreModule(bytes);
     if (!result) return false;
     if (current) verified.set(bundle, stamp);
-    else if (!(await publishBundle(bundle, bytes, record))) return false;
+    else if (!(await publishBundle(bundle, bytes, record, deniedStamp))) return false;
     return result;
   }
   return false;
@@ -187,6 +190,7 @@ async function publishBundle(
   bundle: string,
   bytes: Uint8Array,
   record: BuildRow["record"],
+  deniedStamp: string | undefined,
 ): Promise<boolean> {
   const tmp = `${bundle}.${randomBytes(8).toString("hex")}.tmp`;
   try {
@@ -194,10 +198,11 @@ async function publishBundle(
     await link(tmp, bundle);
   } catch (e) {
     if ((e as NodeJS.ErrnoException).code !== "EEXIST") throw e;
-    // The download will open the file that won the race, so check that file too.
+    // Replace only the unreadable file we saw. If another request won the race, check its file instead.
     const file = lstatSync(bundle, { throwIfNoEntry: false });
     if (!file?.isFile() || file.size > MAX_BUNDLE_BYTES) return false;
-    return verifies(await readFile(bundle), record.bundleHash, record);
+    if (stampOf(bundle, file) === deniedStamp) await rename(tmp, bundle);
+    else return verifies(await readFile(bundle), record.bundleHash, record);
   } finally {
     await rm(tmp, { force: true });
   }
