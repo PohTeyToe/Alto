@@ -22,6 +22,7 @@ import { type AnyIcon, Dialog, Icon, IconButton, Item, Line, Menu, Segments, Sid
 import { Code, CopyButton } from "alto-ui/kit/code";
 import { Panels, usePanels } from "alto-ui/kit/panels";
 import { useCanWrite } from "alto-ui/live";
+import { useOnce } from "alto-ui/once";
 import { useCallback, useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { createRoot } from "react-dom/client";
 import { useStatewire } from "statewire";
@@ -643,7 +644,8 @@ function Start() {
 
 function OneArtifact({ worker }: { worker: LiveWorker }) {
   const [transport] = useState(() => cloudTransport<State, Commands>(worker));
-  const { state, commands, connection } = useStatewire<State | undefined, Commands>({ transport });
+  const { state, commands, connection, outbox } = useStatewire<State | undefined, Commands>({ transport });
+  const once = useOnce(outbox);
   const canEdit = useCanWrite(worker);
   const [toasts, setToasts] = useState<Toast[]>([]);
   const say = (e: unknown) => setToasts([{ id: Date.now(), text: errorText(e), problem: true }]);
@@ -674,8 +676,9 @@ function OneArtifact({ worker }: { worker: LiveWorker }) {
   const make = async (draft: Draft): Promise<boolean> => {
     if (sending.current) return false;
     sending.current = true;
+    setToasts([]);
     try {
-      await commands.make(draft.title, draft.kind, draft.html);
+      await once("make", (id, n) => commands.make(draft.title, draft.kind, draft.html, id, n), { lastWins: true });
       setMaking(undefined);
       return true;
     } catch (e) {

@@ -25,6 +25,7 @@ import { resource } from "@assistant-ui/tap";
 import { canWrite, statewireFile, type FileEvents, type Sql as FileSql } from "@alto-os/sdk/statewire";
 import { StatewireReject, useStatewireCommands, useStatewireState, type StatewireHost } from "statewire/host";
 import { GivenTexts } from "alto-ui/given-texts";
+import type { Once } from "alto-ui/once-host";
 import { useEffect } from "react";
 import { tool, useMcpEvent, useMcpServer } from "statewire/mcp";
 import { cleanTitle, htmlProblem, KINDS, MAX_CHARS, MAX_TITLE, titleProblem, type Kind, type Problem } from "./kinds";
@@ -33,8 +34,11 @@ import { cleanTitle, htmlProblem, KINDS, MAX_CHARS, MAX_TITLE, titleProblem, typ
 export type Artifact = { title: string; kind: Kind; at: number; version: string };
 export type State = { artifact: Artifact | null };
 export type Commands = {
-  /** What an empty file holds from now on. One already made answers as made. */
-  make(title: string, kind: Kind, html: string): { version: string };
+  /**
+   * What an empty file holds from now on. One already made answers as made. `once` and `n`: the page's id for its Create,
+   * and which press of it this is (alto-ui/once). What it made is made again as it was sent last, until it is changed.
+   */
+  make(title: string, kind: Kind, html: string, once?: string, n?: number): { version: string };
   /** `version`: the one `html` was changed from. Refused as `stale` when the artifact has another. */
   write(html: string, version: string): { version: string };
   rename(title: string): { title: string };
@@ -73,6 +77,11 @@ export class Store {
     this.#sql(`INSERT OR IGNORE INTO artifact (one, title, kind, html, version, at) VALUES (1, ?, ?, ?, ?, ?)`, title, kind, html, version, at);
   }
 
+  /** Takes the file's artifact away, to be made again. */
+  unmake() {
+    this.#sql(`DELETE FROM artifact`);
+  }
+
   write({ at, version }: Artifact, html: string) {
     this.#sql(`UPDATE artifact SET html = ?, version = ?, at = ?`, html, version, at);
   }
@@ -85,6 +94,7 @@ export class Store {
 /** The file as the host reads and writes it. Artifacts (index.ts) gives it. */
 export interface File {
   store: Store;
+  once: Once;
   /** The file's events (@alto-os/sdk/statewire's fileEvents): every change raises its own through it. */
   events: FileEvents;
   /** Gives the artifact the title its file was named, where every page on it hears: set once the host runs. */
@@ -143,16 +153,25 @@ const ArtifactsHost = resource((file: File) => {
   };
 
   const commands = useStatewireCommands({
-    make(title: string, kind: Kind, html: string) {
+    make(title: string, kind: Kind, html: string, once?: string, n?: number) {
       writer(this);
-      // One already made answers as made: sent twice, it is made once.
-      if (state.artifact) return { version: state.artifact.version };
-      const artifact: Artifact = { title: titleOf(title), kind: kindOf(kind), at: Date.now(), version: crypto.randomUUID() };
-      htmlOf(html);
-      file.store.make(artifact, html);
-      state.artifact = artifact;
-      file.events.emit("changed", told(artifact, "made"), this.caller);
-      return { version: artifact.version };
+      if (!file.once.newest(once, n)) throw new StatewireReject("What was sent later came first.", { code: "overtaken" });
+      const put = () => {
+        const artifact: Artifact = { title: titleOf(title), kind: kindOf(kind), at: Date.now(), version: crypto.randomUUID() };
+        htmlOf(html);
+        file.store.unmake();
+        file.store.make(artifact, html);
+        state.artifact = artifact;
+        file.events.emit("changed", told(artifact, "made"), this.caller);
+        return { version: artifact.version };
+      };
+      const first = () => {
+        if (!state.artifact) return put();
+        // An agent's, sent twice, is made once. A person's stays with them, as it isn't what the file holds.
+        if (typeof once === "string") throw new StatewireReject(`This file holds ${state.artifact.title} already. Make yours in a new file.`, { code: "taken" });
+        return { version: state.artifact.version };
+      };
+      return file.once.do(once, [title, kind, html], first, ({ version }) => (state.artifact?.version === version ? put() : first()));
     },
     write(html: string, version: string) {
       writer(this);

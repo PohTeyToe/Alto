@@ -12,6 +12,7 @@
 // in without one.
 import { DurableObject } from "cloudflare:workers";
 import { fileEvents } from "@alto-os/sdk/statewire";
+import { Once } from "alto-ui/once-host";
 import { artifactsHost, htmlOf, kindOf, Store, titleOf, type Artifact, type File, type Page } from "./host";
 
 type AltoHost = { caller(): { roles: string[] } | undefined };
@@ -20,7 +21,8 @@ export class Artifacts extends DurableObject {
   #store = new Store((query, ...bindings) => this.ctx.storage.sql.exec(query, ...bindings).toArray());
   /** The file's MCP events, kept in its SQLite: made with the file, so none is lost before the host is built. */
   #events = fileEvents(this.ctx.storage.sql);
-  #file: File = { store: this.#store, events: this.#events };
+  #once = new Once((query, ...bindings) => this.ctx.storage.sql.exec(query, ...bindings).toArray());
+  #file: File = { store: this.#store, once: this.#once, events: this.#events };
   #host: ((request: Request) => Promise<Response>) | undefined;
 
   /** The file's Statewire host, built on its first request (env.alto is ready then). */
