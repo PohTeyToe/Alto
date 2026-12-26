@@ -242,8 +242,20 @@ export function watchSlowSpots(emit: (report: Record<string, unknown>) => void, 
   });
   let cls = { value: 0, route: "" };
   let burst = { value: 0, start: 0, last: 0 };
+  // What moves as its place in Alto does (a tab shown, a panel opened beside it) is no jump: browsers leave that out for a
+  // window that changes size, and not for a frame.
+  let size = "";
+  let sizedAt = -Infinity;
+  const sized = (at: number) => {
+    size = `${innerWidth} ${innerHeight}`;
+    sizedAt = at;
+  };
+  sized(-Infinity);
+  window.addEventListener("resize", () => sized(performance.now()), { passive: true });
   watch("layout-shift", {}, (e) => {
-    if (e.hadRecentInput) return;
+    // The first shift comes before the event does.
+    if (size !== `${innerWidth} ${innerHeight}`) sized(e.startTime);
+    if (e.hadRecentInput || e.startTime - sizedAt < 500) return;
     burst = burst.value && e.startTime - burst.last < 1000 && e.startTime - burst.start < 5000 ? { value: burst.value + e.value, start: burst.start, last: e.startTime } : { value: e.value, start: e.startTime, last: e.startTime };
     if (burst.value > cls.value) cls = { value: burst.value, route: pathAt(e.startTime) };
   });
