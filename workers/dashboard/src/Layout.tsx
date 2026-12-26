@@ -358,9 +358,12 @@ export function Layout() {
   // A new tab's page and an app's start page have the assistant in their corner too, but not with an app beside them, which has that corner. Their panels are their own.
   const [panePanels, setPanePanels] = useState<PanePanels>({ taken: 0, sheet: false });
   const onPane = !!active && isPagePane(active) && !side && !panePanels.frame;
-  /** There is one new tab at a time. While it is open the button is off, and the keys go to it. */
+  /** An app is under the chat's floating panel: the one in front, beside it, or a draft's page or an app `alto dev` serves, which have no tab. */
+  const appUnder = (inApp && !onPane) || location.pathname.startsWith("/dev/");
+  /** There is one new tab at a time. While it is open the button is off, and the keys go to it. In front already, New has nowhere to go. */
   const newTab = () => {
     if (allTabs && tabs.includes(NEW_TAB_ID)) return zoom.current?.leave(NEW_TAB_ID);
+    if (active === NEW_TAB_ID) return;
     openTab(NEW_TAB_ID);
     navigate(`/apps/${NEW_TAB_ID}`);
   };
@@ -379,7 +382,7 @@ export function Layout() {
     <div data-deploy-check="shell" style={{ "--header-h": headerH, "--beside": `${onPane ? panePanels.taken : homePanels.taken}px` } as CSSProperties} className={`shell fixed top-[var(--vv-top,0px)] left-0 right-0 h-[var(--vv-height,100dvh)] flex flex-col overflow-hidden bg-background [--bar-surface:var(--kit-surface)] [--bar-shadow:var(--kit-shadow-pill)] [--bar-icon:var(--kit-icon)] [--bar-hover:var(--kit-hover)] [--bar-press:var(--kit-press)] [&:has(.panel-edge[data-sizing])_iframe]:pointer-events-none ${inApp ? " in-app" : ""}`}>
         {/* The header is the window's top, from edge to edge, and under it are the page and the panels that open beside it, as an app's are under its bar (apps/pages): at the start the sidebar that goes places (NavSidebar.tsx), at the end the assistant (Sidebar.tsx). */}
         {/* Behind Home, a new tab's page and an app's start page, the whole window: the panels beside the page are over it too. */}
-        {(onHome || (active && isPagePane(active))) && <Wallpaper />}
+        {(onHome || (active && isPagePane(active) && !panePanels.frame)) && <Wallpaper />}
         {allTabs && <AllTabs ref={zoom} tabs={allOpen} front={active ?? pageTab ?? (onHome ? HOME_TAB_ID : undefined)} beside={beside} onStay={() => (staying.current = true)} onNew={newTab} onClose={() => setAllTabs(false)} />}
         {/* The header, as a site's: a pane of glass over a line, solid if Customize says so, so the page that scrolls
            under it (and Home's wallpaper) shows through, blurred, with no bars of its own for what is in it
@@ -455,7 +458,7 @@ export function Layout() {
         </main>
         {onHome && <HomeBar panels={homePanels} right={beside.marginRight} bar={!allTabs} />}
         <NavPanel nav={nav} onHome={onHome} onNew={newTab} onPage={goPage} />
-        <ChatPanel sidebar={sidebar} tab={active ?? draftAt(location.pathname) ?? pageTab ?? (onHome ? HOME_TAB_ID : undefined)} />
+        <ChatPanel sidebar={sidebar} appUnder={appUnder} tab={active ?? draftAt(location.pathname) ?? pageTab ?? (onHome ? HOME_TAB_ID : undefined)} />
       {/* The assistant in the bottom right corner of the shell's own pages, a new tab's and a start page among them, Alto's face or the app's icon, which opens the app in its small panel over it (Sidebar.tsx). Not over an open app, nor while the panel is docked. */}
       {(!inApp || onPane) && !thisMac && !sidebar.panel && !allTabs && !homeSheet && !(onPane && panePanels.sheet) && (
         <button

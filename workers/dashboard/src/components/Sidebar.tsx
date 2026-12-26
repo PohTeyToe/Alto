@@ -5,7 +5,6 @@ import { AltoFace } from "./AltoFace";
 import { AppIcon } from "./AppIcon";
 import { IconButton } from "./Button";
 import { floatBar } from "./looks";
-import { isPageId, isPagePane } from "../lib/tab-ids";
 import { glassParts, onThemeChanged } from "../lib/theme";
 import { useKept } from "../lib/use-kept";
 import { TOGGLE_CHAT, askName, pickedApp, recheckAssistant, toggleChat, useAssistant } from "../lib/assistant";
@@ -83,7 +82,7 @@ export function AssistantButton({ open, always }: { open: boolean; always?: bool
  * edge sizes it. Until then the chat floats over Alto's face on Home, in a panel whose header has the button
  * that docks it (not on a phone, which has no sidebar); Escape closes that. The chat is loaded when it first opens, and stays from then on.
  */
-export function ChatPanel({ sidebar, tab }: { sidebar: ReturnType<typeof useSidebar>; /** The tab in front, for the assistant. */ tab: string | undefined }) {
+export function ChatPanel({ sidebar, appUnder, tab }: { sidebar: ReturnType<typeof useSidebar>; /** An app is under the floating panel. */ appUnder: boolean; /** The tab in front, for the assistant. */ tab: string | undefined }) {
   const { open, panel, setPanel, popup, phone, byPress, width, setWidth, close, dock } = sidebar;
   useEffect(() => {
     if (!open) byPress.current = false;
@@ -126,7 +125,7 @@ export function ChatPanel({ sidebar, tab }: { sidebar: ReturnType<typeof useSide
       )}
       {ever && assistant && (
         <LazyPart>
-          <AssistantPanel key={assistant.did} glass={glass && (panel || !tab || isPageId(tab) || isPagePane(tab))} assistant={assistant} tab={tab} slot={slot} open={open} byPress={byPress} docked={panel} onClose={close} onDock={popup && !phone ? dock : undefined} />
+          <AssistantPanel key={assistant.did} glass={glass && (panel || !appUnder)} assistant={assistant} tab={tab} slot={slot} open={open} byPress={byPress} docked={panel} onClose={close} onDock={popup && !phone ? dock : undefined} />
         </LazyPart>
       )}
     </>
