@@ -2669,7 +2669,7 @@ export class AppRunner extends DurableObject<Env> {
     if (!meta || (what !== "owner" && what !== "file")) return;
     const user = await this.#userOf(caller);
     const now = Date.now();
-    if (!user || now - (this.#refusedTold.get(user) ?? 0) < REFUSED_AGAIN_MS) return;
+    if (!user) return;
     // A schedule's, with nobody there to see it, and perhaps again every minute: one notice, kept until #saved.
     if (scheduled) {
       const kind: RefusedKind = attachment ? "attachment" : "database";
@@ -2679,6 +2679,7 @@ export class AppRunner extends DurableObject<Env> {
       this.#kv.put(`refused:${kind}`, true);
       return;
     }
+    if (now - (this.#refusedTold.get(user) ?? 0) < REFUSED_AGAIN_MS) return;
     if (this.#refusedTold.size > 1000) this.#refusedTold.clear();
     this.#refusedTold.set(user, now);
     await this.ctx.exports.Drive.getByName(user).say(refusedText(what, user === meta.owner));
