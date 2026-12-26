@@ -36,7 +36,7 @@ function records(git, app) {
 
 /**
  * Releases `app` from the commit checked out in `repo`, as the build after the Store's newest: `upload(build)` makes and
- * uploads it. Refuses (NotReleased) unless the newest build's commit is this one or one before it. `back`: go out all the
+ * uploads it. Refuses (NotReleased) a commit that isn't on main, and one older than the newest build's. `back`: go out all the
  * same, a way back on purpose; it lasts until the release job's next run, so a lasting one is a revert on main. `newest()`: the Store's newest build, 0 for none. Answers what `upload` does;
  * an error of it with `refused` says that nothing went out.
  */
@@ -55,20 +55,25 @@ export async function releaseFrom({ repo, app, newest, back = false }, make) {
   };
   if (git("status", "--porcelain")) throw new NotReleased("this checkout has changes that aren't committed, so no commit says what the build is made of. Commit them first.");
   const head = git("rev-parse", "HEAD");
+  // Landing gives a commit a new name (pnpm land rebases, a pull request is squashed), so one released before it landed
+  // would never be part of main, and every later release would be refused for want of it.
+  git("fetch", "-q", "origin", "main");
+  const main = git("rev-parse", "FETCH_HEAD");
+  if (!succeeds(["merge-base", "--is-ancestor", head, main]))
+    throw new NotReleased(
+      `${head.slice(0, 9)} isn't on main. Land it first (pnpm land, or merge its pull request): the release job then releases it by itself within minutes. If it can't wait, or this is the app's first release, check out origin/main once it has landed and run this again.`,
+    );
   const live = await newest();
   const known = records(git, app);
   const last = known.get(live);
   if (live && !back) {
     if (last) {
       git("fetch", "-q", "origin", `refs/releases/${app}/${live}`);
-      if (!succeeds(["merge-base", "--is-ancestor", last.commit, head])) {
-        const older = succeeds(["merge-base", "--is-ancestor", head, last.commit]);
-        const which = `build ${live}, the App Store's newest, is from ${last.commit.slice(0, 9)}`;
-        throw new NotReleased(
-          older ? `${which}, newer than ${head.slice(0, 9)} here. Nothing to do.` : `${which}, which isn't part of ${head.slice(0, 9)} here: this would take its changes away. Land them, or add --back to go back on purpose.`,
-          older,
-        );
-      }
+      // Read as "older" below, a wrong record would end the app's releases without a word.
+      if (!succeeds(["merge-base", "--is-ancestor", last.commit, main]))
+        throw new NotReleased(`the record of build ${live}, the App Store's newest, names ${last.commit.slice(0, 9)}, which isn't on main. Correct refs/releases/${app}/${live}.`);
+      if (!succeeds(["merge-base", "--is-ancestor", last.commit, head]))
+        throw new NotReleased(`build ${live}, the App Store's newest, is from ${last.commit.slice(0, 9)}, newer than ${head.slice(0, 9)} here. Nothing to do. (To go back on purpose: --back.)`, true);
     } else if (known.size) {
       // An app with no record at all is from before there were any: its next release starts them.
       throw new NotReleased(`nothing says which commit build ${live}, the App Store's newest, is from. Check that ${head.slice(0, 9)} has all of it, then release it with --back.`);

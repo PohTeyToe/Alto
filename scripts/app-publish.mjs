@@ -20,11 +20,12 @@
 //                                   build (its version and build number) and asks the cloud whether it holds a build
 //                                   with the packed .wbn's hash, so a commit that changes nothing in the app releases nothing.
 //                                   An app the cloud has no build of isn't released (its first release is --first).
-//   pnpm app publish <app> --back   goes out though the Store's newest build is from a commit this one doesn't have: a way
-//                                   back on purpose. The release job's next run puts main's code out again, so a lasting way
-//                                   back is a revert on main. Without --back such a release is refused, by hand and by the job alike
-//                                   (scripts/app-releases.mjs, which keeps each build's commit in this repository)
+//   pnpm app publish <app> --back   from a commit of main older than the Store's newest build: a way back on purpose. The
+//                                   release job's next run puts main's code out again, so a lasting way back is a revert
+//                                   on main. Without --back an older commit is refused, by hand and by the job alike
 //   pnpm app publish <app> --check  only says whether it differs (exit 0 either way), releasing nothing
+//
+// Only a commit that is on main is released: land first. scripts/app-releases.mjs keeps each build's commit.
 //
 // An app with a command-line tool names it in its manifest (`alto.cli`: ["<command>"]): its apps/<app>/cli/vite.config.ts builds it to cli/dist/<command>.mjs, one file that runs on Node, which
 // goes into the build at /<command>.mjs; the dashboard serves the newest build's at <feed>/<command>.mjs, where
