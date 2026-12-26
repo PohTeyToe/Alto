@@ -678,7 +678,7 @@ export function Dashboard() {
   // which the library puts back. The dock's end is no part of the layout.
   const off = [...icons.keys()].filter((k) => saved.hidden?.includes(k) && !TUCKED.has(k) && !DOCK_END.includes(k));
   const tucked = [...[...icons.keys()].filter((k) => TUCKED.has(k)), ...off];
-  // Home has no dock to show now: the pages' bar is where it was, on every page (components/HeaderNav.tsx PagesBar). What a saved
+  // Home has no dock to show now. What a saved
   // layout has in the dock, or would start there, stands after the grid's own, and is the grid's once the person
   // moves an icon: nothing saved changes before that.
   const at = placed([...icons.keys()].filter((k) => !tucked.includes(k) && !DOCK_END.includes(k)), saved, DOCKED);

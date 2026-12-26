@@ -39,14 +39,14 @@ const PLACES: ({ key: string; name: string; within?: string; meta: string; glyph
 ];
 
 /** Where a pick goes: a tab (an app's file, or its start page), a page of the shell, or a pane of Settings (with a setting in it in view). */
-type Where = { tab: string | OpenAt } | { path: string } | { settings: SettingsPane; setting?: string };
+export type Where = { tab: string | OpenAt } | { path: string } | { settings: SettingsPane; setting?: string };
 const tabOf = (tab: string | OpenAt | undefined): Where | undefined => (tab ? { tab } : undefined);
 
 /** Something found: its kind, its name, what it is (for a file, where), what Enter does in a word, and where it goes. */
-type Hit = { key: string; group: string; name: string; /** What a name typed is matched to, when not its name alone. */ finds?: string; ext?: string; within?: string; meta: string; does: string; icon: { name: string; icon?: string; appKey: string } | { file: HomeFile["app"] } | IconName; open: () => Promise<Where | undefined> };
+export type Hit = { key: string; group: string; name: string; /** What a name typed is matched to, when not its name alone. */ finds?: string; ext?: string; within?: string; meta: string; does: string; icon: { name: string; icon?: string; appKey: string } | { file: HomeFile["app"] } | IconName; open: () => Promise<Where | undefined> };
 
 /** An app's picture; for a file the icon of its kind, as the sidebar, Library and Browse draw one (Glyph.tsx); or for one of Alto's places its icon, in the room the picture would take. */
-function HitIcon({ icon, large }: { icon: Hit["icon"]; large?: boolean }) {
+export function HitIcon({ icon, large }: { icon: Hit["icon"]; large?: boolean }) {
   if (typeof icon !== "string") return "file" in icon ? <FileGlyph app={icon.file} size={large ? 56 : 20} /> : <AppIcon {...icon} />;
   return (
     // One of Alto's places: its icon, where an app has its picture; on the card, on a tile.
@@ -56,19 +56,18 @@ function HitIcon({ icon, large }: { icon: Hit["icon"]; large?: boolean }) {
   );
 }
 
-export function QuickOpen({ onClose }: { onClose: () => void }) {
-  const dialog = useRef<HTMLDialogElement>(null);
-  const navigate = useNavigate();
+/**
+ * Everything a name finds (all there is, for none typed): by kind, in the order the list has them, each kind's best
+ * match first. Search's dialog lists it, and so does a new tab's page (start/NewTabPane.tsx), under its own field.
+ * With it, what there is to say of the files and apps that couldn't be listed.
+ */
+export function useFound(query: string) {
   const signedIn = useAccount().status === "signed-in";
   const storePlace = useStorePlace();
   const [apps, setApps] = useState<AppSummary[] | Error>([]);
   const [drafts, setDrafts] = useState<DevAppSummary[]>([]);
   // Files wait on their hosts, and join the list as they come in.
   const tree = useFiles();
-  const [query, setQuery] = useState("");
-  const [picked, setPicked] = useState<string>();
-  const [opening, setOpening] = useState<string>();
-  const [error, setError] = useState<string>();
   useEffect(() => {
     let stale = false;
     // Apps are on this device and come first.
@@ -115,6 +114,24 @@ export function QuickOpen({ onClose }: { onClose: () => void }) {
   // Each kind keeps its own order (Home's for files: the last opened first) until a name is typed, then its best match
   // is first.
   const found = kinds.flatMap((kind) => (typed ? findByName<Hit>(kind, typed, (h) => h.finds ?? h.name) : kind));
+  return { found, typed, apps, tree, loaded };
+}
+
+/** Goes where a pick goes: a pane of Settings, a page of the shell, or a tab. */
+export function goTo(to: Where, navigate: ReturnType<typeof useNavigate>) {
+  if ("settings" in to) openSettings(to.settings, to.setting);
+  else if ("path" in to) navigate(to.path);
+  else openAt(typeof to.tab === "string" ? { id: to.tab } : to.tab, navigate);
+}
+
+export function QuickOpen({ onClose }: { onClose: () => void }) {
+  const dialog = useRef<HTMLDialogElement>(null);
+  const navigate = useNavigate();
+  const [query, setQuery] = useState("");
+  const [picked, setPicked] = useState<string>();
+  const [opening, setOpening] = useState<string>();
+  const [error, setError] = useState<string>();
+  const { found, typed, apps, tree, loaded } = useFound(query);
   const shown = found.slice(0, SHOWN);
   // The pick follows its row as files join the list; the top one until another is picked.
   const pick = Math.max(0, shown.findIndex((h) => h.key === picked));
@@ -128,9 +145,7 @@ export function QuickOpen({ onClose }: { onClose: () => void }) {
         // Not opened (openApp's no): the person is still here.
         if (!to) return setOpening(undefined);
         dialog.current?.close();
-        if ("settings" in to) openSettings(to.settings, to.setting);
-        else if ("path" in to) navigate(to.path);
-        else openAt(typeof to.tab === "string" ? { id: to.tab } : to.tab, navigate);
+        goTo(to, navigate);
       },
       (e: unknown) => {
         setOpening(undefined);

@@ -142,10 +142,10 @@ function tips(touch: boolean): Tip[] {
           </span>
         </span>
       ),
-      // A file or a folder that is on Home (lib/apps.ts PIN); with none, where Library is: the header's pages, or a phone's bar of them.
+      // A file or a folder that is on Home (lib/apps.ts PIN); with none, the header's start.
       at: () => {
         const pins = all('.home-grid > li[data-id^="pin:"]');
-        return pins.length ? pins.slice(0, 1) : all(".pages-bar, .header-nav").slice(0, 1);
+        return pins.length ? pins.slice(0, 1) : all(".header-nav");
       },
     },
     {
@@ -188,7 +188,7 @@ function tips(touch: boolean): Tip[] {
     },
     {
       title: "Ask Alto",
-      text: "Alto's face, at the foot of the page, opens a chat with the assistant.",
+      text: "Alto's face, in the corner, opens a chat with the assistant.",
       // Alto asks what the Chat page asks (pages/DevChat.tsx).
       art: (
         // Ask Alto: its face, and what it asks.

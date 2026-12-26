@@ -212,8 +212,8 @@ function MenuFold({ label, end, children }: { label: string; end?: ReactNode; ch
 
 /**
  * What is in the panel, laid out as Agentbase's: the person's own things. Create; under it Recents, the files the person had open last, the newest first; then Trash; and at its foot the
- * person, over Alto's menu. The shell's pages are not here: the header's top row is where one goes places
- * (HeaderNav.tsx), and each thing has one place.
+ * person, over Alto's menu. The shell's pages are not here: a new tab's page is where one goes places
+ * (start/NewTabPane.tsx), and each thing has one place.
  */
 function Places({ onHome }: { onHome: boolean }) {
   const navigate = useNavigate();

@@ -3,17 +3,17 @@ import { useReorder } from "./components/useReorder";
 import { NavLink, Outlet, useLocation, useNavigate } from "react-router";
 import { AppIcon } from "./components/AppIcon";
 import { FileGlyph } from "./components/Glyph";
-import { Icon } from "./components/Icon";
+import { Icon, type IconName } from "./components/Icon";
 import { IconButton } from "./components/Button";
 import { ErrorBoundary, LazyPart, errorText } from "./components/ErrorBoundary";
 import { DropToInstall } from "./components/DropToInstall";
 import { InstallLink } from "./components/InstallLink";
 import { UpdateBar } from "./components/UpdateBar";
 import { AllowSheet, DbatBroker, useAllowWanted } from "./lib/dbat";
-import { closeTab, getTabInfo, getTabs, lastUsedTab, openTab, reorderTabs, useIsAwake, useTabBadge, useTabInfo, useTabs } from "./lib/tabs";
+import { closeTab, getTabInfo, getTabPath, getTabs, lastUsedTab, openTab, reorderTabs, setTabInfo, setTabPath, useIsAwake, useTabBadge, useTabInfo, useTabs } from "./lib/tabs";
 import { closeSide, isWide, openFromApp, pruneSide, setMain, sideId, useWindows } from "./lib/windows";
 import { appManifest } from "./lib/hosted";
-import { HeaderNav, PagesBar } from "./components/HeaderNav";
+import { HeaderNav, usePages } from "./components/HeaderNav";
 import { loadMenus } from "./components/Menu";
 import { AltoFace } from "./components/AltoFace";
 import { TabMenu, showAgent } from "./components/TabMenu";
@@ -27,7 +27,7 @@ import { Wallpaper } from "./components/Wallpaper";
 import { HeaderMenus } from "./components/HeaderMenus";
 import { SkeletonWait } from "./components/SkeletonReveal";
 import { AddMenu, useNewApp } from "./components/NewApp";
-import { OPEN_FORK, OPEN_LIVE_FILE, OPEN_NEW_APP, OPEN_QUICK, OPEN_SETTINGS, OPEN_SHARE, openQuickOpen, type ForkAsk, type SettingsPane } from "./lib/sandbox";
+import { OPEN_FORK, OPEN_LIVE_FILE, OPEN_NEW_APP, OPEN_QUICK, OPEN_SETTINGS, OPEN_SHARE, type ForkAsk, type SettingsPane } from "./lib/sandbox";
 import { OPEN_AGENT_SESSION } from "./lib/agent-start";
 import { OPEN_DRAFT, type DraftShown } from "./lib/shell-actions";
 import { CHAT_ENTRY } from "./lib/public-apps";
@@ -38,8 +38,9 @@ import { currentPick, onPicks } from "./lib/picker";
 import { saveTab } from "./lib/drafts";
 import { SaveDraft } from "./components/SaveDraft";
 import { Said } from "./components/Said";
-import { STORE_ID, STORE_PATH, isBuiltinId } from "./lib/tab-ids";
+import { NEW_TAB_ID, PAGE_TABS, STORE_ID, STORE_PATH, isBuiltinId, isPageTabId, pageTabAt } from "./lib/tab-ids";
 import { useBrought } from "./lib/brought";
+import { useStorePlace } from "./lib/store-role";
 import { AppHost, activeAppId, markOpened } from "./pages/AppView";
 import { withParam } from "./lib/app-url";
 import { abandon, abandonOpenings, cancelPreload, hover, openAt, preload, unhover } from "./lib/opening";
@@ -87,7 +88,7 @@ export function Layout() {
   const windows = useWindows();
   const tabs = useTabs();
   const active = activeAppId(location.pathname);
-  // The sidebar is the person's assistant, or the chat with Alto, which its face opens: in the corner of the shell's pages, and on a phone at the end of the pages' bar. Where Alto's own chat is the page it is away, and with no app picked on a draft's too, whose corner has that chat.
+  // The sidebar is the person's assistant, or the chat with Alto, which its face opens, in the corner of the shell's pages. Where Alto's own chat is the page it is away, and with no app picked on a draft's too, whose corner has that chat.
   const assistant = useAssistant();
   const chat = !!CHAT_ENTRY || !(assistant ? /^\/chat(\/|$)/ : /^\/(chat|dev)(\/|$)/).test(location.pathname);
   const chatBar = useSidebar(!chat);
@@ -117,6 +118,26 @@ export function Layout() {
     if (linked) openTab(linked);
   }, []);
   useEffect(() => setMain(location.pathname), [location.pathname]);
+  // A page of the shell that opens as a tab (lib/tab-ids.ts PAGE_TABS) has its tab in the strip while the person is on
+  // it, however they came, and the tab remembers where in the page they were. Explore is a page only while no app has
+  // the store's role: that app opens in a tab of its own.
+  const pages = usePages();
+  const storeIsApp = !!useStorePlace().did;
+  const pageTab = pageTabAt(location.pathname);
+  const pageName = pages.find((p) => p.href === PAGE_TABS[pageTab ?? ""])?.name;
+  const pageAt = location.pathname + location.search;
+  useEffect(() => {
+    if (!pageTab || !pageName || (pageTab === "page-explore" && storeIsApp)) return;
+    openTab(pageTab);
+    setTabPath(pageTab, pageAt);
+  }, [pageTab, pageName, pageAt, storeIsApp]);
+  // Each of those tabs says its page's name, also one kept from an earlier visit, which no page is open to say it for.
+  useEffect(() => {
+    for (const id of tabs) {
+      const name = pages.find((p) => p.href === PAGE_TABS[id])?.name;
+      if (name && getTabInfo(id)?.name !== name) setTabInfo(id, { name, appKey: id, title: name });
+    }
+  });
   // The person went elsewhere (another tab, a page) while a file was opening behind: it doesn't open over them.
   const where = active ?? location.pathname;
   useEffect(() => abandonOpenings(), [where]);
@@ -297,29 +318,28 @@ export function Layout() {
   // --header-top: where the top row ends, which is where a phone's menu starts (NavSidebar.tsx NavMenu).
   const headerH = under(top + (tabsRow ? 43 : 0));
   const assistantButton = chat && (inApp || thisMac) && <AssistantButton open={sidebar.open} always={thisMac} />;
-  // A phone's pages' bar is at the foot of every page of the shell: not over an open app or a draft's workspace, which
-  // fill what is under the header. --bar-room is the room the page keeps for it: its 60px and the 8px under it. A wide
-  // screen has the pages in the header.
-  const pagesBar = sidebar.phone && !NATIVE_BAR && !inApp && !/^\/dev\/[^/]/.test(location.pathname);
-  // Beside an open panel the page keeps to the room that is left, 8px from the card, and so does the bar under it.
+  // Beside an open panel the page keeps to the room that is left, 8px from the card.
   const beside = { marginLeft: nav.open ? nav.width + 16 : 0, marginRight: sidebar.panel ? sidebar.width + 16 : 0 };
   return (
     <AddMenu value={add}>
-    <div data-deploy-check="shell" style={{ "--header-h": headerH, "--header-top": under(top), "--bar-room": pagesBar ? "68px" : "0px" } as CSSProperties} className={`shell fixed top-[var(--vv-top,0px)] left-0 right-0 h-[var(--vv-height,100dvh)] flex flex-col overflow-hidden bg-background [--bar-surface:var(--kit-surface)] [--bar-shadow:var(--kit-shadow-pill)] [--bar-icon:var(--kit-icon)] [--bar-hover:var(--kit-hover)] [--bar-press:var(--kit-press)] [&:has(.panel-edge[data-sizing])_iframe]:pointer-events-none ${inApp ? " in-app" : ""}`}>
+    <div data-deploy-check="shell" style={{ "--header-h": headerH, "--header-top": under(top) } as CSSProperties} className={`shell fixed top-[var(--vv-top,0px)] left-0 right-0 h-[var(--vv-height,100dvh)] flex flex-col overflow-hidden bg-background [--bar-surface:var(--kit-surface)] [--bar-shadow:var(--kit-shadow-pill)] [--bar-icon:var(--kit-icon)] [--bar-hover:var(--kit-hover)] [--bar-press:var(--kit-press)] [&:has(.panel-edge[data-sizing])_iframe]:pointer-events-none ${inApp ? " in-app" : ""}`}>
         {/* The header is the window's top, from edge to edge, and under it are the page and the panels that open beside it, as an app's are under its bar (apps/pages): at the start the sidebar that goes places (NavSidebar.tsx), at the end the one that is the assistant or the chat (Sidebar.tsx). */}
         {onHome && <Wallpaper />}
-        {/* The header, as a site's: flat on the shell's ground, over a line, with no bars of its own for what is in it
+        {/* The header, as a site's: a pane of glass over a line, as the floating chat is one, so the page that scrolls
+           under it (and Home's wallpaper) shows through, blurred, with no bars of its own for what is in it
            (--bar-surface, --bar-shadow), and all in one row. --header-h is its height, with the status bar's inset:
-           the page, an app's pane (.app-host) and the panels start under it. First where one goes: the sidebar's
-           toggle; Alto, which is Home, and the shell's pages (HeaderNav). Then what is open: the open apps' tabs and
-           a plus after them, Base's TabStrip. And at its end what one can do: Update (while a new version waits), the
-           agents pinned to the top bar (PinnedAgents), Search, Create and the person (HeaderMenus). It has no Back
-           and Forward, and no button for the assistant: over an open app its keys open it (lib/assistant.ts). A phone's is the same bar made for a finger and a narrow
-           screen: the toggle is a menu button (NavSidebar.tsx NavMenu); what is in the row is 36px; the pages, which
-           the row has no room for, are in the bar at the page's foot (PagesBar); and so are the tabs not in it, but in
-           a strip under it, 43px with the line, with the assistant at its end, there only while apps are open. */}
+           the page, an app's pane (.app-host) and the panels start under it. First the sidebar's toggle and Alto,
+           which is Home (HeaderNav). Then what is open: the open apps' tabs, the shell's own pages among them
+           (lib/tab-ids.ts PAGE_TABS), and a plus after them, Base's TabStrip. The plus opens a new tab, whose page is
+           where one goes from (start/NewTabPane.tsx): the pages have no links here beside their own tabs. And at its
+           end what one can do: Update (while a new version waits), the agents pinned to the top bar (PinnedAgents),
+           Search, Create and the person (HeaderMenus). It has no Back and Forward, and no button for the assistant:
+           over an open app its keys open it (lib/assistant.ts). A phone's is the same bar made for a finger and a
+           narrow screen: the toggle is a menu button (NavSidebar.tsx NavMenu), which has the pages too; what is in
+           the row is 36px; and the tabs, which the row has no room for, are in a strip under it, 43px with the line,
+           with the assistant at its end, there only while apps are open. */}
         {!NATIVE_BAR && (
-          <header className="header absolute top-0 left-0 right-0 z-10 h-[var(--header-h)] min-w-0 flex flex-col bg-background [box-shadow:inset_0_-1px_var(--border)] [--bar-surface:transparent] [--bar-shadow:none] pt-[var(--safe-top)]">
+          <header className="header absolute top-0 left-0 right-0 z-10 h-[var(--header-h)] min-w-0 flex flex-col bg-[color-mix(in_srgb,var(--bg)_62%,transparent)] [-webkit-backdrop-filter:blur(28px)_saturate(1.8)] [backdrop-filter:blur(28px)_saturate(1.8)] [box-shadow:inset_0_-1px_color-mix(in_srgb,var(--fg)_8%,transparent)] [--bar-surface:transparent] [--bar-shadow:none] pt-[var(--safe-top)]">
             {/* A line under the top row too while a phone's strip is under it, so the two read as two. */}
             <div className={`flex-1 min-h-0 min-w-0 flex items-center gap-1 pr-[max(8px,var(--safe-right))] pl-[max(8px,var(--safe-left))] ${tabsRow ? "[box-shadow:inset_0_-1px_var(--border)]" : ""} ${windowBar}`}>
               <div className={sidebar.phone ? headerBar : floatBar}>
@@ -352,8 +372,8 @@ export function Layout() {
            anywhere. .main doesn't bounce under Home either, so only the pull moves it. Only on Home (.home-dashboard,
            pages/Dashboard.tsx), not every .home: an agent's session (pages/Agents.tsx) is a .home too, and a pull
            there is its own. */}
-        {/* Beside an open panel it keeps to the room that is left (`beside`), so the card covers none of it: it gives way as the card comes in, and keeps up with a drag of the card's edge with no easing between. At its foot it keeps the pages' bar's room (--bar-room): a page that scrolls goes under the bar and ends over it. */}
-        <main style={beside} className={`main motion-safe:[transition:margin_300ms_var(--kit-ease)] [.shell:has(.panel-edge[data-sizing])_&]:[transition:none] [&:has(.home-dashboard)]:[overscroll-behavior-y:none] relative flex-1 min-h-0 flex overflow-x-hidden overflow-y-auto [scrollbar-gutter:stable] [overscroll-behavior:contain] [-webkit-overflow-scrolling:touch] pt-[var(--header-h)] pr-[var(--safe-right)] pb-[calc(var(--bar-room)_+_var(--safe-bottom))] pl-[var(--safe-left)] [&:has(>_:is(.fills,.app-host.active))]:overflow-hidden [&:has(>_:is(.fills,.app-host.active))]:[scrollbar-gutter:auto]`}>
+        {/* Beside an open panel it keeps to the room that is left (`beside`), so the card covers none of it: it gives way as the card comes in, and keeps up with a drag of the card's edge with no easing between. */}
+        <main style={beside} className={`main motion-safe:[transition:margin_300ms_var(--kit-ease)] [.shell:has(.panel-edge[data-sizing])_&]:[transition:none] [&:has(.home-dashboard)]:[overscroll-behavior-y:none] relative flex-1 min-h-0 flex overflow-x-hidden overflow-y-auto [scrollbar-gutter:stable] [overscroll-behavior:contain] [-webkit-overflow-scrolling:touch] pt-[var(--header-h)] pr-[var(--safe-right)] pb-[var(--safe-bottom)] pl-[var(--safe-left)] [&:has(>_:is(.fills,.app-host.active))]:overflow-hidden [&:has(>_:is(.fills,.app-host.active))]:[scrollbar-gutter:auto]`}>
           {/* A page that fails (a lazy page whose download failed) stops alone: the open apps beside it stay. Going elsewhere clears it. */}
           <ErrorBoundary
             resetOn={location.pathname}
@@ -373,31 +393,8 @@ export function Layout() {
         </main>
         <NavPanel nav={nav} onHome={onHome} />
         <ChatPanel sidebar={sidebar} tab={active ?? draftAt(location.pathname)} />
-        {/* A phone's pages' bar (components/HeaderNav.tsx PagesBar), across the page's foot. At its end, past a line, is the assistant: Alto's face or the app's icon, which opens the chat, or
-           the app, in its small panel over the bar (Sidebar.tsx). Not on Chat, which is Alto's chat as a page, nor
-           while the chat is docked. */}
-        {pagesBar && (
-          <div style={beside} className="absolute left-0 right-0 bottom-[calc(8px_+_var(--safe-bottom))] z-20 flex justify-center px-2 pointer-events-none motion-safe:[transition:margin_300ms_var(--kit-ease)] [.shell:has(.panel-edge[data-sizing])_&]:[transition:none]">
-            <PagesBar
-              end={
-                chat &&
-                !sidebar.panel && (
-                  <button
-                    type="button"
-                    className="chat-face flex-none grid place-items-center size-12 p-0 border-0 rounded-[16px] bg-transparent [--icon:28px] [&_.icon-tile]:rounded-full outline-none [transition:background-color_120ms_ease-out] [&:is(:hover,:focus-visible,[aria-expanded=true])]:bg-[color-mix(in_srgb,var(--kit-hover)_70%,transparent)]"
-                    aria-label={askName(assistant)}
-                    aria-expanded={sidebar.popup}
-                    onClick={sidebar.toggle}
-                  >
-                    {picked ? <AppIcon name={picked.name} icon={picked.icon} appKey={picked.key} /> : <AltoFace size={28} />}
-                  </button>
-                )
-              }
-            />
-          </div>
-        )}
-      {/* The assistant where there is no pages' bar to have it: in the bottom right corner of the shell's own pages, Alto's face or the app's icon, which opens the chat, or the app, in its small panel over it (Sidebar.tsx). Not over an open app, whose strip has its button, nor while the chat is docked. */}
-      {chat && !pagesBar && !inApp && !thisMac && !sidebar.panel && (
+      {/* The assistant in the bottom right corner of the shell's own pages, Alto's face or the app's icon, which opens the chat, or the app, in its small panel over it (Sidebar.tsx). Not over an open app, nor while the chat is docked. */}
+      {chat && !inApp && !thisMac && !sidebar.panel && (
         <button
           type="button"
           className="chat-face fixed right-4 bottom-[calc(14px_+_var(--safe-bottom))] z-30 size-10 [--icon:40px] [&_.icon-tile]:rounded-full p-0 border-0 rounded-full bg-transparent [box-shadow:var(--kit-shadow-pill)] outline-none"
@@ -456,6 +453,9 @@ export function Layout() {
 
 /** A tab's picture: its app's icon, or for a file of the app the icon of its kind, as the sidebar, Library and Search draw a file (components/Glyph.tsx). */
 function TabIcon({ info, name, appKey, size }: { info: ReturnType<typeof useTabInfo>; name: string; appKey: string; size: number }) {
+  // A new tab's is a plus, as Base's TabStrip has it, and a page of the shell's its own icon.
+  if (appKey === NEW_TAB_ID) return <Icon name="add-01" size={size} />;
+  if (isPageTabId(appKey)) return <Icon name={PAGE_ICONS[appKey]!} size={size} />;
   return info?.file ? <FileGlyph app={info.file} size={size} /> : <AppIcon name={name} icon={info?.icon} appKey={info?.appKey ?? appKey} />;
 }
 
@@ -480,7 +480,10 @@ type Reorder = ReturnType<typeof useReorder<string>>;
 /** The open apps' tabs. Drag to reorder (touch: hold, then drag). A right-click, or a touch held still, opens a tab's menu (TabMenu). */
 function AppTabs() {
   const tabs = useTabs();
-  const active = activeAppId(useLocation().pathname);
+  const navigate = useNavigate();
+  // The tab shown: an app's, or the tab of the shell's page the person is on.
+  const { pathname } = useLocation();
+  const active = activeAppId(pathname) ?? pageTabAt(pathname);
   const [menu, setMenu] = useState<{ id: string; x: number; y: number } | null>(null);
   const reorder = useReorder<string>({
     items: tabs,
@@ -502,7 +505,8 @@ function AppTabs() {
     {/* Open apps: the strip in the header, Base's TabStrip (base-omega-six.vercel.app/TabStrip): tabs 4px
        apart, as wide as they are up to the room there is, narrower as there are more, and then it scrolls sideways.
        Its padding at its sides, which its margin takes back, is where tabs that scroll by fade out, so a press there
-       is what is beside the strip's. After the tabs is a plus, as Base's has one: it opens Search, which opens anything. */}
+       is what is beside the strip's. After the tabs is a plus, as Base's has one: it opens a new tab, whose page has
+       what the person pinned and what they may want next (start/NewTabPane.tsx). */}
     <ul
       className="app-tabs relative flex items-center gap-1 flex-initial min-w-0 -mx-4 px-4 pointer-events-none! [&>*]:pointer-events-auto [mask-image:linear-gradient(to_right,transparent,#000_16px,#000_calc(100%_-_16px),transparent)] list-none overflow-x-auto [overscroll-behavior-x:contain] [scroll-padding:0_16px] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden [&[hidden]]:hidden"
       ref={reorder.gridRef}
@@ -514,12 +518,18 @@ function AppTabs() {
         <AppTab key={id} id={id} active={id === active} reorder={reorder} onMenu={(x, y) => setMenu({ id, x, y })} />
       ))}
     </ul>
-    <IconButton size="sm" icon="add-01" label="New tab" tip="New tab" shortcut="mod+k" onClick={() => openQuickOpen()} />
+    <IconButton size="sm" icon="add-01" label="New tab" tip="New tab" onClick={() => (openTab(NEW_TAB_ID), navigate(`/apps/${NEW_TAB_ID}`))} />
     {/* Outside the tabs: no press in the menu reaches a tab's drag or preload. */}
     {menu && tabs.includes(menu.id) && <AppTabMenu key={menu.id} id={menu.id} active={menu.id === active} x={menu.x} y={menu.y} onClose={() => setMenu(null)} />}
     </>
   );
 }
+
+/** Where a tab's link goes: an app's tab, or for one of the shell's pages the page, where the person last was in it. */
+const tabHref = (id: string) => (isPageTabId(id) ? (getTabPath(id) ?? PAGE_TABS[id]!) : `/apps/${id}`);
+
+/** The icons of the shell's pages that open as tabs, as the header's pages have them (components/HeaderNav.tsx). */
+const PAGE_ICONS: Record<string, IconName> = { "page-agents": "robot-01", "page-explore": "discover-circle", "page-library": "library" };
 
 /** Closes tab `id`; the one shown gives way to the last one used, or Home. */
 function useCloseTab() {
@@ -530,7 +540,7 @@ function useCloseTab() {
     closeTab(id);
     if (active) {
       const next = lastUsedTab(id);
-      navigate(next ? `/apps/${next}` : "/");
+      navigate(next ? tabHref(next) : "/");
     }
   };
 }
@@ -605,7 +615,7 @@ function AppTab({ id, active, reorder, onMenu }: { id: string; active: boolean; 
       title={info?.title}
     >
       <NavLink
-        to={`/apps/${id}`}
+        to={tabHref(id)}
         className="app-tab-link flex-1 min-w-0 h-7 flex items-center gap-1.5 py-0 pr-1 pl-2.5 rounded-[10px] text-inherit text-[length:13px] leading-[18px] no-underline outline-none focus-visible:bg-kit-hover focus-visible:text-ink"
         draggable={false}
         onDragStart={(e) => e.preventDefault()}

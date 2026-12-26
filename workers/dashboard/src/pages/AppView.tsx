@@ -59,12 +59,13 @@ import { takeStoreBoot } from "../lib/store-boot";
 import { opened, openingPath, ready, useOpenings } from "../lib/opening";
 import { PageSkeleton } from "../components/SkeletonReveal";
 import { getLiveFile, isAppItself, liveFileTitle, listLiveFiles, onLiveFilesChanged, removeAppConfirm, updateLiveFile, type LiveFile } from "../lib/live-files";
-import { isBuiltinId, isStartId, startId } from "../lib/tab-ids";
+import { NEW_TAB_ID, isBuiltinId, isPageTabId, isStartId, startId } from "../lib/tab-ids";
 import { forgetAiNotNow, frameAllowFor, grantsOf, onPermissionsChanged, requestPermission, withFileNetwork, type Grants } from "../lib/permissions";
 import { fileOnLocalNetwork } from "../lib/live-workers/saved-hosts";
 import { appUrl, cleanAppPath, moveFor, pageAt, pageStep } from "../lib/app-url";
 import { ErrorBoundary, errorText } from "../components/ErrorBoundary";
 import { StartPane } from "../start/StartPane";
+import { NewTabPane } from "../start/NewTabPane";
 import { ConfirmDialog } from "../components/HomeSheets";
 import { ForkButton } from "../components/ForkButton";
 import { Button, ghostButton } from "../components/Button";
@@ -311,7 +312,7 @@ export function AppHost({ side }: { side?: string }) {
     // Open apps. Always mounted, so app frames survive navigation; hidden unless the route is an app tab. Inactive
     // frames keep their size, so their scroll positions survive too. They fill what is under the header, edge to edge:
     // the header's line is all there is between (Layout.tsx).
-    <div className={`app-host absolute top-[var(--header-h)] right-[var(--safe-right)] bottom-0 left-[var(--safe-left)] bg-background invisible pointer-events-none ${active ? " active [&:is(.home-tab,_.app-tab)]:bg-selected [&.active]:visible [&.active]:pointer-events-auto" : ""}`} aria-hidden={active ? undefined : true}>
+    <div className={`app-host absolute top-[var(--header-h)] [&:has(.new-tab-pane.active)]:top-0 right-[var(--safe-right)] bottom-0 left-[var(--safe-left)] bg-background invisible pointer-events-none ${active ? " active [&:is(.home-tab,_.app-tab)]:bg-selected [&.active]:visible [&.active]:pointer-events-auto" : ""}`} aria-hidden={active ? undefined : true}>
       {/* Clear of the sides already, so what is in it counts them as nothing. */}
       <div className="app-host-inner [--safe-left:0px] [--safe-right:0px] absolute inset-0 overflow-hidden bg-background">
         {mounted.map((id) => (
@@ -387,7 +388,11 @@ export function TabPane(props: PaneProps) {
 }
 
 function Pane({ id, active, side, behind }: PaneProps) {
-  return isStartId(id) ? (
+  // A page of the shell that is open as a tab has no pane: the page is its route's (Layout.tsx).
+  if (isPageTabId(id)) return null;
+  return id === NEW_TAB_ID ? (
+    <NewTabPane active={active} side={side} />
+  ) : isStartId(id) ? (
     <StartPane id={id} active={active} side={side} />
   ) : (
     <AppPane id={id} active={active} side={side} behind={behind} />
