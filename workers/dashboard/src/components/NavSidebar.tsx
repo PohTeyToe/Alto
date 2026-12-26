@@ -384,8 +384,8 @@ const dayOf = (at: number, now: number) => {
 
 /**
  * Recents: what the person had open or worked on last, whatever it is: files, apps, the apps being made (drafts) and
- * the conversations with the assistant, the last changed first. Opening one doesn't move it: only a change to it does. Each by its picture, as Browse draws them (Glyph.tsx): a file is a
- * page with its app's icon on the corner, a draft its app's icon; a chat has none. Under the pointer the section has Filter
+ * the conversations with the assistant, the last changed first. Opening one doesn't move it: only a change to it does. Each by its picture, as Browse draws them (Glyph.tsx): a file is
+ * the icon of its kind, a draft its app's icon; a chat has none. Under the pointer the section has Filter
  * and sort, and each row More. `Section`: what its two sections are drawn as, the sidebar's or a fold of the phone's menu.
  */
 function Recents({ Section = SidebarSection }: { Section?: (props: { label: string; end?: ReactNode; children: ReactNode }) => ReactNode }) {

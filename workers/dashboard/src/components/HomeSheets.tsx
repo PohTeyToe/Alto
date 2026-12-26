@@ -1,5 +1,7 @@
 // Home's apps, as a grid and as a list, and Home's sheets. Shared dialogs live in Dialog.tsx.
 import { useRef, useState } from "react";
+import { HugeiconsIcon } from "@hugeicons/react";
+import { fileIcon } from "alto-ui/file-icon";
 import { folderPicture, type FolderLook } from "alto-ui/folder";
 import { IconButton, ghostButton } from "./Button";
 import { Dialog, dialogActions } from "./Dialog";
@@ -80,7 +82,7 @@ export interface AppsItem {
   /** A folder on Home, by how it looks: its picture is a folder, where an app's is its icon. */
   folder?: FolderLook;
   /** A file on Home: its picture is its app's icon, small on a sheet, so it isn't taken for the app. */
-  file?: true;
+  file?: { did: string; ext?: string };
   /** The assistant, at the dock's end: its picture is Alto's face, or the app's own ("app"). */
   face?: true | "app";
   /**
@@ -93,7 +95,7 @@ export interface AppsItem {
   widget?: { size: "small" | "medium" | "large"; state?: "shown" | "failed"; rows?: Pick<AppsItem, "key" | "name" | "icon" | "appKey" | "folder" | "file">[] };
 }
 
-/** An item's picture: its app's icon; a folder's; or for a file, its app's icon on a sheet. */
+/** An item's picture: its app's icon; a folder's; or for a file, the icon of its kind on a tile. */
 function Tile({ a }: { a: Pick<AppsItem, "name" | "icon" | "appKey" | "folder" | "file" | "face"> }) {
   if (a.face === true)
     return (
@@ -106,9 +108,9 @@ function Tile({ a }: { a: Pick<AppsItem, "name" | "icon" | "appKey" | "folder" |
   // The assistant is "Ask" and its name (lib/assistant.ts askName): without an icon, the letter is its name's.
   const icon = <AppIcon name={a.face ? a.name.replace(/^Ask /, "") : a.name} icon={a.icon} appKey={a.appKey} />;
   return a.file ? (
-    // A file on Home: its app's icon, small on a sheet, so it isn't taken for the app beside it.
-    <span className={`${iconTile} file-tile [--sheet:var(--icon,72px)] bg-popover [box-shadow:inset_0_0_0_1px_var(--tile-edge)] [&>.icon-tile]:[--icon:calc(var(--sheet)_*_0.56)] [.dock_li_&>.icon-tile]:w-[56%]`} aria-hidden>
-      {icon}
+    // A file on Home: the icon of its kind (alto-ui/file-icon) on a tile, as Library and Search draw one (Glyph.tsx), so it isn't taken for the app beside it.
+    <span className={`${iconTile} file-tile bg-popover text-ink-secondary [box-shadow:inset_0_0_0_1px_var(--tile-edge)] [&>svg]:w-1/2 [&>svg]:h-1/2`} aria-hidden>
+      <HugeiconsIcon icon={fileIcon(a.file)} />
     </span>
   ) : (
     icon

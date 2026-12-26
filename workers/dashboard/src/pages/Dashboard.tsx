@@ -612,7 +612,7 @@ export function Dashboard() {
     if (pin.kind === "folder") {
       const inside = [
         ...folders.filter((d) => d.host === pin.host && d.parent === pin.id).map((d) => ({ key: d.id, name: d.name, appKey: d.id, folder: { color: d.color } })),
-        ...files.filter((f) => f.host === pin.host && f.folder === pin.id).map((f) => ({ key: f.key, name: f.title, icon: f.app.icon, appKey: f.app.key, file: true as const })),
+        ...files.filter((f) => f.host === pin.host && f.folder === pin.id).map((f) => ({ key: f.key, name: f.title, icon: f.app.icon, appKey: f.app.key, file: { did: f.app.bundleId, ext: f.app.extension } })),
       ];
       const folder = folders.find((d) => d.host === pin.host && d.id === pin.id);
       icons.set(pin.key, {
@@ -644,7 +644,7 @@ export function Dashboard() {
       name: f?.title ?? pinName(pin),
       icon: app?.icon,
       appKey: pin.app ?? pin.key,
-      file: true,
+      file: { did: f?.app.bundleId ?? pin.app ?? "", ext: f?.app.extension },
       running: !!f?.liveFile && tabs.includes(f.liveFile.id),
       description: f ? `${what} · ${fileLocation(f)}` : what,
       open: () => openPin(pin),

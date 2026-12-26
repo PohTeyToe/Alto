@@ -454,9 +454,9 @@ export function Layout() {
   );
 }
 
-/** A tab's picture: its app's icon, or for a file of the app a page with that icon on its corner, as the sidebar, Library and Search draw a file (components/Glyph.tsx). */
+/** A tab's picture: its app's icon, or for a file of the app the icon of its kind, as the sidebar, Library and Search draw a file (components/Glyph.tsx). */
 function TabIcon({ info, name, appKey, size }: { info: ReturnType<typeof useTabInfo>; name: string; appKey: string; size: number }) {
-  return info?.file ? <FileGlyph app={{ ...info.file, icon: info.icon }} size={size} /> : <AppIcon name={name} icon={info?.icon} appKey={info?.appKey ?? appKey} />;
+  return info?.file ? <FileGlyph app={info.file} size={size} /> : <AppIcon name={name} icon={info?.icon} appKey={info?.appKey ?? appKey} />;
 }
 
 /** A badge in words, for a screen reader, as iOS says an app's. */
