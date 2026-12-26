@@ -1,12 +1,13 @@
 // A page of another app in this one, live (alto.embed): the kit's components, say. Alto runs it as a frame of its own
 // app, laid over the slot, so this page never holds it, and only a page that app lets others show appears.
 import { alto } from "@alto-os/sdk";
+import { MODAL } from "alto-ui/kit";
 import { useLayoutEffect, useRef } from "react";
 import { appPage } from "../backend/src/doc";
 import "./app.css";
 
 /** What floats over the page, which Alto's frame would lie over: it is cut off under these. */
-const FLOATS = "[role=menu], [role=dialog]:not(dialog), .pop";
+const FLOATS = "[role=menu], [role=dialog], .pop";
 /** The bar's foot. */
 const BAR = 47;
 
@@ -20,7 +21,7 @@ export function AppPage({ id, text, place }: { id: string; text: string; place: 
     const trim = () => {
       const { top, bottom, left, right, height } = box.current!.getBoundingClientRect();
       let to = BAR;
-      if (document.querySelector("dialog[open]")) to = bottom;
+      if (document.querySelector(MODAL)) to = bottom;
       else
         for (const el of document.querySelectorAll(FLOATS)) {
           const r = el.getBoundingClientRect();
@@ -37,7 +38,7 @@ export function AppPage({ id, text, place }: { id: string; text: string; place: 
     trim();
     const shown = page && alto.embed(slot.current!, page.app, page.path);
     const floats = new MutationObserver(() => requestAnimationFrame(trim));
-    floats.observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ["open"] });
+    floats.observe(document.body, { childList: true, subtree: true });
     addEventListener("scroll", trim, { capture: true, passive: true });
     addEventListener("resize", trim);
     return () => {

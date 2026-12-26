@@ -20,7 +20,12 @@
 .drawn-app[hidden] {
   display: none;
 }
-/* What is under the page's bar, or a menu, is cut off (app.tsx). */
+/* What is under the page's bar, or a menu, is cut off (app.tsx), at once: with less motion the kit gives everything a
+   moment's transition, and Alto would place the frame by where this was. */
+.app-cut,
+.app-slot {
+  transition: none;
+}
 .app-cut {
   position: absolute;
   inset: 0;

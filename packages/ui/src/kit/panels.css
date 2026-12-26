@@ -175,8 +175,7 @@
   box-shadow: var(--shadow-float);
   transition: translate 250ms var(--ease);
 }
-.panels-sheet[open],
-.panels-sheet[data-open] {
+.panels-sheet:is([data-open], [data-ending-style]) {
   display: flex;
 }
 .panels-sheet[data-at="right"] {

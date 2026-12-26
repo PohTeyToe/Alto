@@ -8,7 +8,7 @@
 # a build, record or request to a storage DID (keptDid), or awaits a dashboard IndexedDB write with req() (committed()) or a transaction's oncomplete with no abort (done()), or forks an app outside ForkFlow.tsx, or changes @alto-os/host's boot messages without a new version, or pastes a kit token's value into the shell's
 # tailwind.css, gives a toast a class toasts.css lacks, or sets the kit's dark tokens apart for a dark device and the
 # shell's dark (scripts/check-kit-tokens.mjs), or writes a Tailwind utility against a template's ${…} where Tailwind
-# can't read it (scripts/check-class-words.mjs), or reads a key's isComposing outside packages/ui/src/keys.ts, or lists an app (catalog.json, unlisted-apps.ts) whose DID no longer
+# can't read it (scripts/check-class-words.mjs), or reads a key's isComposing outside packages/ui/src/keys.ts, or looks for the kit's dialogs by dialog[open], or lists an app (catalog.json, unlisted-apps.ts) whose DID no longer
 # parses, or whose manifest names a DID its move isn't committed to, or takes away what the deploy's check waits for. No
 # typecheck (Simon, Dec 12): a build error is caught when the release builds.
 # A push to Alto's main that passes tells this Mac's deploy runner (infra/deploy-runner) its commit, so it deploys it
@@ -168,6 +168,13 @@ while read -r _ local_sha remote_ref remote_sha; do
   raw=$(grep -rnE --exclude-dir=node_modules --exclude-dir=dist --include='*.ts' --include='*.tsx' 'isComposing([^(A-Za-z0-9_]|$)' apps packages workers | grep -v '^packages/ui/src/keys\.ts:')
   if [ -n "$raw" ]; then
     echo "pre-push: a key's isComposing is read only in packages/ui/src/keys.ts; use composing, commitFirst and escapes from alto-ui/keys:" >&2
+    echo "$raw" >&2
+    status=1
+  fi
+  # The kit's dialogs are no <dialog>, so dialog[open] never finds one: MODAL (alto-ui/kit) does. The shell's own are.
+  raw=$(grep -rnF --exclude-dir=node_modules --exclude-dir=dist --include='*.ts' --include='*.tsx' --include='*.css' 'dialog[open]' apps packages/ui/src)
+  if [ -n "$raw" ]; then
+    echo "pre-push: the kit's dialogs are no <dialog>; find an open one with MODAL (alto-ui/kit), not dialog[open]:" >&2
     echo "$raw" >&2
     status=1
   fi

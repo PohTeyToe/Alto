@@ -468,6 +468,9 @@ export function useDraft(value: string, save: (text: string) => Promise<boolean>
   };
 }
 
+/** Finds the kit's dialogs while they are open: Dialog, Confirm and a panel's sheet. Popovers aren't among them, though their role is dialog too. */
+export const MODAL = '[aria-modal="true"]';
+
 /**
  * A few things to fill in or look at, over the page. Escape, its Close and a press beside it close it, unless `onOpenChange`
  * doesn't. `foot`: its buttons, the main one last. For a question before something is gone, use `Confirm`.

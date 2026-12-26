@@ -835,7 +835,11 @@ button.app-name {
   position: absolute;
   inset: 4px;
 }
-/* Out of sight at its own size: the page Alto has over it is where it is. */
+/* Out of sight at its own size: the page Alto has over it is where it is. At once: with less motion the kit gives
+   everything a moment's transition, and Alto would place the page by where this was. */
+.preview-live {
+  transition: none;
+}
 .preview-live[data-aside] {
   transform: translateX(-300vw);
 }

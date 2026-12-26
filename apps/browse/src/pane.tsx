@@ -74,7 +74,7 @@ import type { IconSvgElement } from "@hugeicons/react";
 import { alto, type FileIndex, type IndexedFile, type IndexedFolder, type TrashedFile } from "@alto-os/sdk";
 import { Menu as MenuRoot, MenuContent, MenuContextTrigger } from "@ui-sdk/react/menu";
 import { ago } from "alto-ui/ago";
-import { Avatar, AvatarGroup, Checkbox, cx, Fold, Icon, IconButton, Item, LikeButton, Line, ScrollFade, Menu, Skeleton, SkeletonReveal, Sub, Switch, Tip, useNarrow, type AnyIcon, type Face } from "alto-ui/kit";
+import { Avatar, AvatarGroup, Checkbox, cx, Fold, Icon, IconButton, Item, LikeButton, Line, ScrollFade, Menu, MODAL, Skeleton, SkeletonReveal, Sub, Switch, Tip, useNarrow, type AnyIcon, type Face } from "alto-ui/kit";
 import { drivePicture, folderPicture } from "alto-ui/folder";
 import { chooses, useMarquee } from "alto-ui/marquee";
 import { usePanels } from "alto-ui/kit/panels";
@@ -1607,12 +1607,12 @@ function useCovered(slot: RefObject<HTMLElement | null>) {
       const [a, b] = [el, slot.current!.parentElement!].map((x) => x.getBoundingClientRect()) as [DOMRect, DOMRect];
       return a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom;
     };
-    const look = () => slot.current && setCovered([...document.querySelectorAll(".menu:popover-open, .dialog:popover-open, dialog[open]")].some(over));
+    const look = () => slot.current && setCovered([...document.querySelectorAll(`.menu:popover-open, ${MODAL}`)].some(over));
     // A menu has its place a moment after it opens.
     const toggled = () => (look(), requestAnimationFrame(look));
     // One taken out of the page while it is open says nothing as it goes.
     const gone = new MutationObserver(look);
-    gone.observe(document.body, { childList: true, subtree: true, attributeFilter: ["open"] });
+    gone.observe(document.body, { childList: true, subtree: true });
     document.addEventListener("toggle", toggled, true);
     look();
     return () => (gone.disconnect(), document.removeEventListener("toggle", toggled, true));

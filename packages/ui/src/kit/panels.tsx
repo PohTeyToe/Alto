@@ -6,7 +6,7 @@ import { Dialog, DialogBackdrop, DialogContent, DialogTitle } from "@ui-sdk/reac
 import { createContext, useContext, useEffect, useRef, useState, type CSSProperties, type PointerEvent, type ReactNode, type RefObject } from "react";
 import { Group, Panel, Separator, usePanelRef, type Layout, type LayoutChangedMeta } from "react-resizable-panels";
 import { keep, kept } from "../kept";
-import { cx, IconButton, useBack, useNarrow } from "./index";
+import { cx, IconButton, MODAL, useBack, useNarrow } from "./index";
 
 type Side = "left" | "right" | "bottom";
 type Size = [start: string, min: string, max: string];
@@ -79,7 +79,7 @@ function usePeek(on: boolean) {
     let timer: ReturnType<typeof setTimeout> | undefined;
     // A menu or a dialog opened from it keeps it there.
     const leave = () => {
-      if (document.querySelector("[role=menu], dialog[open]")) timer = setTimeout(leave, PEEK_OUT_MS);
+      if (document.querySelector(`[role=menu], ${MODAL}`)) timer = setTimeout(leave, PEEK_OUT_MS);
       else setPeek("out");
     };
     const wait = () => {
@@ -94,7 +94,7 @@ function usePeek(on: boolean) {
     // Out of the window.
     const onOut = (e: globalThis.PointerEvent) => void (e.relatedTarget || wait());
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape" && !e.defaultPrevented && !document.querySelector("[role=menu], dialog[open]")) setPeek("out");
+      if (e.key === "Escape" && !e.defaultPrevented && !document.querySelector(`[role=menu], ${MODAL}`)) setPeek("out");
     };
     document.addEventListener("pointerover", onOver);
     document.addEventListener("pointerout", onOut);
