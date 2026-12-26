@@ -481,13 +481,14 @@ export function Layout() {
             </AppHost>
           </TellPanePanels>
         </main>
-        {/* Over the page, not in it, where it would scroll. */}
+        {/* A page's bar and panels, Home's or Explore's (BesidePage): over the page, not in it, where it would scroll, and between the sidebar and the docked chat. */}
         <div
           ref={setPlace}
           className="absolute inset-y-0 overflow-hidden pointer-events-none [&>:not([inert],.pointer-events-none)]:pointer-events-auto motion-safe:[transition:left_300ms_var(--kit-ease),right_300ms_var(--kit-ease)] [.shell:has(.panel-edge[data-sizing=drag])_&]:[transition:none]"
           style={{ left: beside.marginLeft, right: beside.marginRight }}
-        />
-        {onHome && <HomeBar panels={homePanels} left={beside.marginLeft} right={beside.marginRight} bar={!allTabs} />}
+        >
+          {onHome && <HomeBar panels={homePanels} bar={!allTabs} />}
+        </div>
         <NavPanel nav={nav} onHome={onHome} onNew={newTab} onPage={goPage} />
         <ChatPanel sidebar={sidebar} appUnder={appUnder} tab={active ?? draftAt(location.pathname) ?? pageTab ?? (onHome ? HOME_TAB_ID : undefined)} />
       {/* The assistant in the bottom right corner of the shell's own pages, a new tab's and a start page among them, Alto's face or the app's icon, which opens the app in its small panel over it (Sidebar.tsx). Not over an open app, nor while the panel is docked. */}
