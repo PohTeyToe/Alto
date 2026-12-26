@@ -105,7 +105,7 @@ export const movesAppsHome = (index: FileIndex) => (index as { appsHome?: true }
 export const favoritesIn = (index: FileIndex) => (index as { favorites?: string[] }).favorites;
 /** `index` with it a favorite, or not one: what is shown until the shell lists again. */
 export const withFavorite = (index: FileIndex, id: string, on: boolean): FileIndex => ({ ...index, favorites: [...(favoritesIn(index) ?? []).filter((x) => x !== id), ...(on ? [id] : [])] }) as FileIndex;
-/** Whether the shell opens a file in this page to use (its `opensHere`, in no SDK type yet), and not only to see (liveUrl). */
+/** Whether the shell opens a file in this page to use (its `opensHere`, in no SDK type yet), and not only to see (seenAt). */
 export const opensHere = (index: FileIndex) => (index as { opensHere?: true }).opensHere === true;
 /** Whether the shell deletes several files, or removes several apps, after one question (its `several`, in no SDK type yet). */
 const dropsSeveral = (index: FileIndex) => (index as { several?: true }).several === true;
@@ -828,8 +828,8 @@ const BY_LINK = "shared by link";
 /** Whether a link opens the file for whoever has it: one shared by link alone, or the person's own with a share link that works now (the shell's `link`, in no SDK type yet). */
 export const hasLink = (f: IndexedFile): boolean => sharedHow(f) === BY_LINK || (f as { link?: true }).link === true;
 
-/** The address to show the file live at (alto.embedFile), when its app lets other apps show its files (the shell's `embeds`, in no SDK type yet). */
-export const liveUrl = (f: IndexedFile): string | undefined => ((f as { embeds?: true }).embeds ? f.url : undefined);
+/** What the shell shows the file by, only to see (alto.embedFile; its `previews`, in no SDK type yet). None for one whose app isn't here: opening the file is what brings that. */
+export const seenAt = (index: FileIndex, f: IndexedFile): string | undefined => ((index as { previews?: true }).previews && !f.install ? `see:${f.key}` : undefined);
 
 /** When a file last changed, when its host says (the shell's `updated`, in no SDK type yet). */
 export const changedAt = (f: IndexedFile) => (f as { updated?: number }).updated;

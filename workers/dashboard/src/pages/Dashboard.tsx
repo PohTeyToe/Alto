@@ -51,7 +51,7 @@ import {
   homeFiles,
   hostLabel,
   followListed,
-  findFile,
+  fileShown, findFile,
   newFile,
   findOpen,
   openHomeFile,
@@ -566,11 +566,8 @@ export function Dashboard() {
     return findOrCreateLiveFile(await appFor(CANVAS_ENTRY), (all) => all.find((g) => g.id === WELCOME_FILE), { id: WELCOME_FILE, from: "new", title: pin.name });
   }
   /**
-   * What a file runs as when Home shows it itself, as a widget (components/FileWidgets.tsx): its app here, and this
-   * device's live file for it. One never opened here runs on a live file of the frame's own, kept nowhere, so showing
-   * a file doesn't open it (it isn't in Recents), as a file another app shows doesn't (lib/sandbox.ts embedShell).
-   * And it adds no app: a file whose app isn't here can't be shown until it is opened. Only Welcome, on a Home that
-   * starts with it, brings Canvas, and not once the person has removed that.
+   * What a file runs as when Home shows it itself, as a widget (components/FileWidgets.tsx; lib/files.ts fileShown).
+   * Only Welcome, on a Home that starts with it, brings its app, Canvas, and not once the person has removed that.
    */
   async function pinShown(pin: HomePin): Promise<{ appId: string; liveFile: LiveFile }> {
     const f = await pinnedFile(pin);
@@ -580,7 +577,7 @@ export function Dashboard() {
       return { appId: liveFile.app, liveFile };
     }
     if (f.install) throw new Error(`${pinName(pin)}'s app isn't here.`);
-    return { appId: f.app.id, liveFile: f.liveFile ?? { id: crypto.randomUUID(), app: f.app.id, did: f.app.bundleId, kind: "cloud", actor: f.liveWorker!, from: "file", createdAt: Date.now() } };
+    return fileShown(f);
   }
   const openPin = (pin: HomePin) => void pinTab(pin).then(goFromHere(), fail);
   for (const pin of pins) {

@@ -1,8 +1,9 @@
-// An app's sandbox, at the top of its Info, with two sides: Preview, a copy of the app to use, and Code, every file of the
+// What a thing is like, at the top of its Info. A file's preview is the file itself, live in its own app, only to see
+// (pane.tsx LiveFile). An app's sandbox has two sides: Preview, a copy of the app to use, and Code, every file of the
 // build it runs as a tree beside the one that is open, to read. The shell runs the copy over this page on a file that is
 // nobody's (pane.tsx LiveFile), and reads the build (files.ts readCode). Both wait until it is in sight. It comes
 // back after a reload on the side, the file and the folders it was left on, the line between the files and the code too.
-import { Archive01Icon, BinaryCodeIcon, BracesIcon, CodeXmlIcon, ComputerTerminal01Icon, CssFile02Icon, Database01Icon, File01Icon, FlashIcon, Folder01Icon, GitBranchIcon, HashtagIcon, Image01Icon, JavaScriptIcon, Legal01Icon, MusicNote01Icon, NpmIcon, Pdf02Icon, PythonIcon, ReactIcon, ReloadIcon, Settings01Icon, SourceCodeIcon, Svg01Icon, Table01Icon, TextAlignLeftIcon, TextFontIcon, Typescript01Icon, Video01Icon, ViewIcon } from "@hugeicons/core-free-icons";
+import { Archive01Icon, BinaryCodeIcon, BracesIcon, CodeXmlIcon, ComputerTerminal01Icon, CssFile02Icon, Database01Icon, File01Icon, FlashIcon, Folder01Icon, GitBranchIcon, HashtagIcon, Image01Icon, JavaScriptIcon, Legal01Icon, MusicNote01Icon, NpmIcon, Pdf02Icon, PythonIcon, ReactIcon, ReloadIcon, Settings01Icon, SidebarRight01Icon, SourceCodeIcon, Svg01Icon, Table01Icon, TextAlignLeftIcon, TextFontIcon, Typescript01Icon, Video01Icon, ViewIcon } from "@hugeicons/core-free-icons";
 import { Tree } from "@ui-sdk/react/tree";
 import { formatSize } from "alto-ui/files";
 import { Icon, IconButton, ScrollFade, Segments, SkeletonReveal, type AnyIcon } from "alto-ui/kit";
@@ -11,8 +12,8 @@ import { keep, kept } from "alto-ui/kept";
 import { radioKeys } from "alto-ui/keys";
 import { lazy, Suspense, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode, type RefObject } from "react";
 import { Group, Panel, Separator } from "react-resizable-panels";
-import { readCode, readTries, type CodeFile, type ListedApp, type Tries } from "./files";
-import { AppPicture, LiveFile, Words } from "./pane";
+import { opensHere, readCode, readTries, type CodeFile, type FileEntry, type ListedApp, type Tries } from "./files";
+import { AppPicture, Glyph, LiveFile, useBrowse, Words } from "./pane";
 import { Branch } from "./tree";
 
 // What colors code is loaded with the first code that shows.
@@ -105,6 +106,13 @@ interface Left {
   over?: number;
 }
 
+/** What it all stands on: an app's icon, so large and soft that only its colors are left. */
+const Ground = ({ icon }: { icon?: string }) => (
+  <div className="sandbox-ground" aria-hidden>
+    {icon && [0, 1, 2].map((i) => <img key={i} src={icon} alt="" draggable={false} />)}
+  </div>
+);
+
 /** Whether `node` has been in sight: an app that runs out of sight would run for nothing. */
 function useSeen(node: RefObject<HTMLElement | null>) {
   const [seen, setSeen] = useState(false);
@@ -116,6 +124,37 @@ function useSeen(node: RefObject<HTMLElement | null>) {
     return () => look.disconnect();
   }, [seen]);
   return seen;
+}
+
+/** A file as it is now, at `address` (files.ts seenAt). What draws it is named: a file goes by its app nowhere else in sight. */
+export function FilePreview({ entry, address }: { entry: FileEntry; address: string }) {
+  const b = useBrowse();
+  const { app } = entry.file;
+  const [runs, setRuns] = useState(0);
+  const box = useRef<HTMLDivElement>(null);
+  const seen = useSeen(box);
+  return (
+    <section className="sandbox" aria-label="Preview">
+      <Ground icon={app.icon} />
+      <div className="sandbox-bar">
+        <div className="sandbox-pill sandbox-app">
+          <AppPicture app={app} size={18} />
+          <span className="sandbox-path">{app.name}</span>
+        </div>
+        <div className="sandbox-pill">
+          {opensHere(b.index!) && <IconButton icon={SidebarRight01Icon} label="Open here" onClick={() => b.openHere(entry)} />}
+          <IconButton icon={ReloadIcon} label="Reload" onClick={() => setRuns(runs + 1)} />
+        </div>
+      </div>
+      <div ref={box} className="sandbox-box">
+        <div className="sandbox-live">
+          <Glyph entry={entry} size={56} />
+          {seen && <LiveFile key={runs} address={address} />}
+        </div>
+      </div>
+      <p className="sandbox-foot">Open it to make changes</p>
+    </section>
+  );
 }
 
 export function Sandbox({ app }: { app: ListedApp }) {
@@ -154,10 +193,7 @@ export function Sandbox({ app }: { app: ListedApp }) {
   const runsNow = seen && !!tries?.preview && (!tries.cloud || runs > 0);
   return (
     <section className="sandbox" aria-label="Sandbox">
-      {/* What it all stands on: the app's icon, so large and soft that only its colors are left. */}
-      <div className="sandbox-ground" aria-hidden>
-        {app.icon && [0, 1, 2].map((i) => <img key={i} src={app.icon} alt="" draggable={false} />)}
-      </div>
+      <Ground icon={app.icon} />
       <div className="sandbox-bar">
         {/* The kit's Segments, with words where it has icons. */}
         <div className="seg" role="radiogroup" aria-label="Show" onKeyDown={(e) => radioKeys(e, (i) => leave({ side: SIDES[i]!.value }))}>

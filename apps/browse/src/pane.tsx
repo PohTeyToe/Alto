@@ -85,8 +85,8 @@ import { canMove, daysLeft, fileKind, formatSize, isDraft, ownsFile, pathTo } fr
 import { keep, kept } from "alto-ui/kept";
 import { logoOf } from "./logos";
 import { eventIcon, toolIcon } from "./tool-icons";
-import { appAwaited, appFiles, appsOf, appUnlisted, authorOf, awaited, changedAt, fromOf, FROMS, startsOn, countIn, countOf, didDocument, downloadsFiles, dropsNot, dropWord, dropWordOf, entryOf, favoritesIn, filesOf, filters, folderId, folderInOrder, groupsOf, hasLink, hostLabel, isCounted, items, keepsLooks, liveUrl, makesApps, movesAppsHome, movesNot, moveTargets, onHome, takesOffHome, NO_FILTER, opensInTrash, peopleIn, placeName, holderOf, placeOf, roleOf, ROLES, samePlace, sharedTargets, sharingOf, sharingUnknown, type sortsOf, whereIs, accountOn, readTools, saysTools, toolCount, toolName, toolsKnown, toolWords, trashUnread, unlisted, updatesOf, eventsKnown, permissionsOf, connectionsOf, dependenciesOf, says, canSay, saidOf, isVerified, authorIn, updateWord, hasSandbox, type AppConnection, type AppPermission, type AppUpdates, type Choices, type Entry, type FileEntry, type Filter, type FilterBy, type Order, type Place, type SortBy, type ListedApp, type Told, listsApps } from "./files";
-import { Sandbox } from "./sandbox";
+import { appAwaited, appFiles, appsOf, appUnlisted, authorOf, awaited, changedAt, fromOf, FROMS, startsOn, countIn, countOf, didDocument, downloadsFiles, dropsNot, dropWord, dropWordOf, entryOf, favoritesIn, filesOf, filters, folderId, folderInOrder, groupsOf, hasLink, hostLabel, isCounted, items, keepsLooks, seenAt, makesApps, movesAppsHome, movesNot, moveTargets, onHome, takesOffHome, NO_FILTER, opensInTrash, peopleIn, placeName, holderOf, placeOf, roleOf, ROLES, samePlace, sharedTargets, sharingOf, sharingUnknown, type sortsOf, whereIs, accountOn, readTools, saysTools, toolCount, toolName, toolsKnown, toolWords, trashUnread, unlisted, updatesOf, eventsKnown, permissionsOf, connectionsOf, dependenciesOf, says, canSay, saidOf, isVerified, authorIn, updateWord, hasSandbox, type AppConnection, type AppPermission, type AppUpdates, type Choices, type Entry, type FileEntry, type Filter, type FilterBy, type Order, type Place, type SortBy, type ListedApp, type Told, listsApps } from "./files";
+import { FilePreview, Sandbox } from "./sandbox";
 import { STORE_NAME } from "../../../workers/dashboard/src/name";
 import { fileIcon } from "alto-ui/file-icon";
 
@@ -1621,7 +1621,7 @@ function useCovered(slot: RefObject<HTMLElement | null>) {
 }
 
 /**
- * The file itself, live, in its own app: at its address only to see, at its key after "use:" to use (opensHere). Alto lays
+ * The file itself, live, in its own app: at its key after "see:" only to see (files.ts seenAt), after "use:" to use (opensHere). Alto lays
  * that app's page over this one, so it steps aside for a menu or a dialog, or while `away`, and it starts once the panel
  * is still and the person has stopped on the file. Aside it keeps its size, so its page doesn't move.
  */
@@ -1656,7 +1656,7 @@ function Heart({ entry }: { entry: Entry }) {
   );
 }
 
-/** The Info tab, about what is selected, else about the place: its picture, its name and who it is by, the file itself where its app shows it, both staying at the top, what there is to say scrolling under them, and at the foot what forks an app and what takes a thing away. */
+/** The Info tab, about what is selected, else about the place: its picture, its name and who it is by, staying at the top, then the file itself or the app's sandbox and what there is to say, scrolling under them, and at the foot what forks an app and what takes a thing away. */
 export function Info() {
   const b = useBrowse();
   // What was selected before a reload is known once its file is listed.
@@ -1679,27 +1679,23 @@ function InfoSkeleton() {
           <Words width={64} />
         </div>
       </div>
-      {b.selected && b.had.preview && (
-        <div className="preview">
-          <Skeleton width={72} height={72} radius={16} />
-        </div>
-      )}
       {/* A list such as Library has nothing more to say. */}
       {(b.selected || b.place.at === "folder") && (
         <div className="info-about">
           <div>
+            {b.selected && (b.had.sandbox || b.had.preview) && (
+              <div className="sandbox is-waiting">
+                <div className="sandbox-bar">
+                  <Skeleton width={b.had.sandbox ? 128 : 96} height={32} radius={16} />
+                  {b.had.preview && <Skeleton width={68} height={32} radius={16} />}
+                </div>
+                <div className="sandbox-box" />
+              </div>
+            )}
             {b.selected && b.had.sandbox && (
-              <>
-                <div className="sandbox is-waiting">
-                  <div className="sandbox-bar">
-                    <Skeleton width={128} height={32} radius={16} />
-                  </div>
-                  <div className="sandbox-box" />
-                </div>
-                <div className="info-words">
-                  <Words width="90%" line={18} />
-                </div>
-              </>
+              <div className="info-words">
+                <Words width="90%" line={18} />
+              </div>
             )}
             <div className="about">
               <PartSkeleton label="Actions" n={2} />
@@ -1755,9 +1751,8 @@ const FactsSkeleton = ({ n, noted, icons }: { n: number; noted?: boolean; icons?
 function InfoOf() {
   const b = useBrowse();
   const { index } = b;
-  const open = usePanels().isOpen("right");
   const entry = b.picked;
-  const url = entry?.kind === "file" ? liveUrl(entry.file) : undefined;
+  const seen = index && entry?.kind === "file" ? seenAt(index, entry.file) : undefined;
   // With nothing picked it is about the place: a folder looks as it does in its own.
   const shown = entry ?? (b.index && !b.query && b.place.at === "folder" ? entryOf(b.index, folderId(b.place.host, b.place.folder)) : undefined);
   const by = index && shown && authorOf(index, shown);
@@ -1781,13 +1776,8 @@ function InfoOf() {
           {shown && canFavorite(index, shown) && <Heart key={shown.id} entry={shown} />}
         </header>
       )}
-      {url && (
-        <div className="preview">
-          <Glyph entry={entry!} size={72} />
-          {open && <LiveFile key={url} address={url} />}
-        </div>
-      )}
       <ScrollFade className="info-about">
+        {entry?.kind === "file" && seen && <FilePreview key={entry.id} entry={entry} address={seen} />}
         {entry?.kind === "app" && hasSandbox(entry.app) && <Sandbox key={entry.id} app={entry.app} />}
         {entry?.kind === "app" && entry.app.description && <p className="info-words">{entry.app.description}</p>}
         <About entry={entry} place={shown} />

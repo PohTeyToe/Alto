@@ -830,18 +830,6 @@ button.app-name {
 .info-words {
   margin: 0 0 20px;
 }
-.preview {
-  position: relative;
-  display: grid;
-  flex: none;
-  place-items: center;
-  aspect-ratio: 4 / 3;
-  max-height: 50%;
-  margin: 16px 16px 0;
-  overflow: hidden;
-  border-radius: 12px;
-  box-shadow: inset 0 0 0 1px var(--line);
-}
 /* Its corners are square: this far in, they are inside the round ones. */
 .preview-live {
   position: absolute;
@@ -891,7 +879,7 @@ button.app-name {
 .side-file > .preview-live {
   inset: 0;
 }
-/* An app's sandbox (sandbox.tsx): the side of it that shows, on the colors of the app's icon, and its buttons on them too. */
+/* An app's sandbox or a file's preview (sandbox.tsx): what shows of it, on the colors of the app's icon, and its buttons on them too. */
 .sandbox {
   --on-ground: color-mix(in srgb, var(--surface) 46%, transparent);
   position: relative;
@@ -905,7 +893,7 @@ button.app-name {
 }
 /* As tall as it comes to be, with the line under it. */
 .sandbox.is-waiting {
-  padding-bottom: 38px;
+  padding-bottom: 40px;
 }
 .sandbox-ground {
   position: absolute;
@@ -976,6 +964,9 @@ button.app-name {
 .sandbox-bar > .seg > button[aria-checked="true"] {
   box-shadow: none;
 }
+.sandbox-app {
+  padding: 0 2px 0 8px;
+}
 .sandbox-path {
   padding: 0 4px 0 10px;
   overflow: hidden;
@@ -1000,6 +991,10 @@ button.app-name {
 }
 .sandbox-path:last-child {
   padding-right: 10px;
+}
+.sandbox-app > .sandbox-path {
+  padding-left: 6px;
+  color: var(--ink);
 }
 .sandbox p {
   margin: 0;

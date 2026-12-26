@@ -16,8 +16,6 @@ const sharedWith = (...names: string[]) => ({
   people: names.map((name, i) => ({ name, role: i === 0 ? "owner" : i % 3 === 0 ? "viewer" : "editor", ...(name === "Simon Reed" ? { you: true } : {}) })),
   peopleCount: names.length,
 });
-/** One whose app lets other apps show its files (in no SDK type yet): inside <url>/__alto/shell, the stub the CLI's address=url names. */
-const embeds = { embeds: true };
 /** One of theirs with a share link that works (in no SDK type yet). */
 const linked = { link: true };
 
@@ -34,7 +32,7 @@ const listed = (name: string, description: string, days: number, version: string
 /** The store's and the repository's apps that aren't here (in no SDK type yet): the last has no build. */
 const other = (name: string, description: string, from: "catalog" | "repo", version?: string) => ({ key: `other:${app(name).did}`, ...app(name), by: "by alto-os.com", description, version, ...(version ? {} : { soon: true as const }), category: from === "catalog" ? "Create" : null, from });
 
-const index: FileIndex & { otherApps: ReturnType<typeof other>[]; apps: ReturnType<typeof listed>[]; store: true; newApp: true; newLocation: true; pages: true; offHome: true; tools: true; updates: true; permissions: true; connections: true; dependencies: true; publisher: true; uploads: true; opensHere: true; several: true; appsHome: true; drafts: { key: string; name: string; edited: number; added?: true }[]; favorites: string[]; account: { name: string; host: string } | null } = {
+const index: FileIndex & { otherApps: ReturnType<typeof other>[]; apps: ReturnType<typeof listed>[]; store: true; newApp: true; newLocation: true; pages: true; offHome: true; tools: true; updates: true; permissions: true; connections: true; dependencies: true; publisher: true; uploads: true; opensHere: true; previews: true; several: true; appsHome: true; drafts: { key: string; name: string; edited: number; added?: true }[]; favorites: string[]; account: { name: string; host: string } | null } = {
   store: true,
   pages: true,
   newApp: true,
@@ -48,6 +46,7 @@ const index: FileIndex & { otherApps: ReturnType<typeof other>[]; apps: ReturnTy
   publisher: true,
   uploads: true,
   opensHere: true,
+  previews: true,
   several: true,
   appsHome: true,
   drafts: [
@@ -81,7 +80,7 @@ const index: FileIndex & { otherApps: ReturnType<typeof other>[]; apps: ReturnTy
   ],
   files: [
     { key: "device-groceries", title: "Groceries", app: app("Notes"), host: "device", hostLabel: "This device", location: "This device", size: 2_400, at: now - 2 * HOUR },
-    { key: "cloud-roadmap", ...changed(now - 3 * HOUR), title: "Roadmap", app: app("Slides"), ...cloud, role: "owner", folder: "plans", ...onHome, size: 48_000, at: now - DAY, openWeb: true, ...embeds, url: `${location.origin}/simon/Work/Plans/Roadmap` },
+    { key: "cloud-roadmap", ...changed(now - 3 * HOUR), title: "Roadmap", app: app("Slides"), ...cloud, role: "owner", folder: "plans", ...onHome, size: 48_000, at: now - DAY, openWeb: true, url: `${location.origin}/simon/Work/Plans/Roadmap` },
     { key: "cloud-board", ...changed(now - DAY), title: "Team board", app: app("Board"), ...cloud, location: "Alto cloud · shared with you", role: "editor", shared: true, ...sharedWith("Ana Sousa", "Simon Reed"), ...leave, at: now - 3 * DAY },
     { key: "cloud-launch", ...changed(now - 26 * HOUR), title: "Launch notes", app: app("Docs"), ...cloud, role: "owner", shared: true, ...sharedWith("Simon Reed", "Theo Park", "Mina Cole", "Jun Ito", "Lea Roy", "Sam Diaz"), ...linked, size: 12_000, at: now - 5 * HOUR },
     { key: "cloud-packing", title: "Packing list", app: app("Markdown"), ...cloud, location: "Alto cloud · shared by link", shared: true, size: 1_200, at: now - 2 * DAY },

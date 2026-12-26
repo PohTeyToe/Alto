@@ -1123,8 +1123,6 @@ export function fileIndex(
       // Read by Browse (apps/browse/src/files.ts peopleIn, hasLink), in no SDK type yet. The cloud's word alone, not another host's.
       ...(f.host === CLOUD && f.shared ? people[f.key] : {}),
       ...(f.host === CLOUD && f.link ? { link: true } : {}),
-      // Its app lets other apps show its files (alto.embedFile): Browse shows it at its `url`. In no SDK type yet, too.
-      ...(f.host === CLOUD && !f.draft && f.app.embeddableFiles ? { embeds: true } : {}),
       ...(f.workspace ? { workspace: f.workspace.length } : {}),
       ...(f.install ? { install: true as const } : {}),
       ...(f.openWeb ? { openWeb: true as const } : {}),
@@ -1268,6 +1266,17 @@ export async function findFile(named: unknown): Promise<HomeFile | undefined> {
   const file = tree.files.find((f) => f.key === key);
   if (!file) mustAnswer(tree, key);
   return file;
+}
+
+/**
+ * What a file runs as where Alto shows it itself, on Home or in Browse (sandbox.ts showFileIn): its app here, and this
+ * device's live file for it. One never opened here runs on a live file of the frame's own, kept nowhere, so showing a
+ * file doesn't open it (it isn't in Recents). And it adds no app: a file whose app isn't here can't be shown until it is
+ * opened.
+ */
+export function fileShown(f: HomeFile): { appId: string; liveFile: LiveFile } {
+  if (f.install) throw new Error(`${f.app.name} isn't here yet. Opening the file adds it.`);
+  return { appId: f.app.id, liveFile: f.liveFile ?? { id: crypto.randomUUID(), app: f.app.id, did: f.app.bundleId, kind: "cloud", actor: f.liveWorker!, from: "file", createdAt: Date.now() } };
 }
 
 /** Throws filesUnread while the host of the file `key` names didn't answer for it: what it is now isn't known. */

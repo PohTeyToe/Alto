@@ -23,7 +23,7 @@ import { CLOUD, parseLiveWorkerId, type Role } from "./live-workers/model";
 import { NO_ANSWER, liveWorkerHost } from "./live-workers/hosts";
 import { fileAppErrorReport, fileAppPerfReport, fileShellCount, fileShellError, noLongerOpens, reportOpenRefusal } from "./error-filing";
 import { ackRemoved, findLiveWorkerLiveFile, getLiveFile, liveFilesOf, liveFileTitle, peekRemoved, takeRemoved, updateLiveFile, type LiveFile } from "./live-files";
-import { DEVICE, hostLabel, keepsFilesOnHosts, loadTrash, moveToHost, newOf, openHomeFile } from "./files";
+import { DEVICE, fileShown, findFile, hostLabel, keepsFilesOnHosts, loadTrash, moveToHost, newOf, openHomeFile } from "./files";
 import { findOwnFile, listOwn, loadOwnFiles, ownFolderId, recentOwn } from "./app-files";
 import { saveTab } from "./drafts";
 import { accountNeeded, createFile, isCloudDraft, pickFiles, saveFile, sandboxed, sandboxFile } from "./picker";
@@ -1035,6 +1035,8 @@ export async function showAssistant(box: HTMLElement, appId: string, front: Fron
 
 /** What Browse puts before a file's key, in place of an address, for the file to use and not only see. `opensHere` in alto.files.all() says this shell has it. */
 const USE = "use:";
+/** And before a file's key, for the file only to see, whatever its app says of other apps showing its files. `previews` in alto.files.all() says this shell has it. */
+const SEE = "see:";
 /** And before an app's key, for a copy of the app to try, on a file that is nobody's (picker.ts sandboxFile, try-files.ts). `sandbox` on an app in alto.files.all() says this shell has it. */
 const TRY = "try:";
 
@@ -1044,7 +1046,7 @@ const TRY = "try:";
  * one). A file (alto.embedFile) is the cloud's file at its address, for the person here (embed-file.ts), in the app
  * that opens it, as opening the address gets that app (ShareOpen's appForLink); it runs on this device's live file for
  * it, else on one made for this frame alone, kept nowhere: shown in another app, it isn't opened, so it isn't in Recent.
- * Browse alone opens one to use (USE), the file as its own tab runs it, with the person's role, or an app to try (TRY). Browse is Alto's own, by
+ * Browse alone opens one to use (USE), the file as its own tab runs it, with the person's role, to see (SEE), as Home shows one, or an app to try (TRY). Browse is Alto's own, by
  * its DID, as Home is, so it asks the file's app nothing and can't be the app whose trick a click is (embeds.ts).
  * A page that didn't show goes to `app`'s log.
  */
@@ -1063,6 +1065,14 @@ function embedShell(app: InstalledApp, hold?: () => () => void): EmbedShell<Inst
       if (isBrowseApp(app.bundleId) && address.startsWith(USE)) {
         const id = await liveFileToOpen(address.slice(USE.length));
         return openToUse(box, async () => (id === undefined ? undefined : getLiveFile(id)), on, { hold });
+      }
+      if (isBrowseApp(app.bundleId) && address.startsWith(SEE)) {
+        const f = await findFile(address.slice(SEE.length));
+        if (!f) throw new CloudError("no-file", "That file is gone.");
+        const { appId, liveFile } = fileShown(f);
+        // The cloud holds a file of its own to reading. One on this device alone is its app's to write, so a press never reaches it.
+        box.inert = !liveFile.actor;
+        return showFileIn(box, appId, liveFile, on);
       }
       if (isBrowseApp(app.bundleId) && address.startsWith(TRY)) {
         const tried = await listedApp(address.slice(TRY.length));
@@ -1105,9 +1115,9 @@ function embedShell(app: InstalledApp, hold?: () => () => void): EmbedShell<Inst
 }
 
 /**
- * A file on Home, itself (a file shown as a widget, components/FileWidgets.tsx): the file in its own app, in a frame of
+ * A file on Home, itself (a file shown as a widget, components/FileWidgets.tsx), or in Browse to see: the file in its own app, in a frame of
  * its own in `box`, run as a file another app shows is (embedShell's openFile): read-only whoever's it is, never moved
- * to a host, and without the clipboard. Home is Alto's own page, so it asks the file's app nothing: alto.embeddableFiles
+ * to a host, and without the clipboard. Both are Alto's own pages, so it asks the file's app nothing: alto.embeddableFiles
  * is an app's say over what other apps show. `liveFile`: this device's live file for it, or one made for this frame
  * alone, kept nowhere, so showing a file doesn't open it. Answers what takes the frame away.
  */
@@ -1125,7 +1135,7 @@ export async function showFileIn(box: HTMLElement, appId: string, liveFile: Live
       const frame = document.createElement("iframe");
       frame.referrerPolicy = "no-referrer";
       frame.title = liveFileTitle(liveFile, target);
-      // Nothing in it takes focus or a press: Home's own widget under it opens the file.
+      // Nothing in it takes focus, nor a press on Home: its own widget under it opens the file.
       frame.tabIndex = -1;
       frame.allow = frameAllowFor(target.permissions, { ...grants, clipboard: undefined }, target.apis);
       box.append(frame);
