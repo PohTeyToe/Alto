@@ -43,15 +43,18 @@ export function when(at: number): string {
 }
 
 /**
- * A link in a message opens in a new tab by itself, but for two. One with no whole address leads nowhere: the tab would be
- * this app's page, outside Alto. One with a name or password in it (https://alto-os.com@evil.example) reads like another
- * site's, and anyone may write here: Alto refuses it, and says so.
+ * A link in a message opens in a new tab by itself, but for three. One with no whole address leads nowhere: the tab would
+ * be this app's page, outside Alto. One to Alto itself, and one with a name or password in it
+ * (https://alto-os.com@evil.example), which reads like another site's: anyone may write here, so both go through Alto,
+ * which refuses them and says so.
  */
 function stopBadLinks(e: MouseEvent) {
   const href = (e.target as Element).closest("a")?.getAttribute("href");
   if (href == null || e.button === 2) return;
   const url = URL.parse(href);
-  if (url && !url.username && !url.password) return;
+  // Alto's origin, as its script in the page checked it (workers/sandbox/src/inject.ts).
+  const own = (window as { "alto:parent"?: string })["alto:parent"];
+  if (url && !url.username && !url.password && url.origin !== own) return;
   e.preventDefault();
   if (url) void alto.openExternal(url.href).catch(() => {});
 }
