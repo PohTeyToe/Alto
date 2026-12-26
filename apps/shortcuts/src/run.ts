@@ -97,7 +97,7 @@ const month =
 /** Quote marks, but not the ">" of "> 1.5 kg", which says more than. */
 const quote = String.raw`^\s*(?:>(?!\s*\d(?!\d*[.)]\s))\s*)*`;
 /** "3. Milk", but not "3. Oktober". */
-const numbered = new RegExp(String.raw`${quote}\d+\.\s+(?!${month}(?![\p{L}\p{N}-]))`, "u");
+const numbered = new RegExp(String.raw`${quote}\d+\.\s+(?!\s|${month}(?![\p{L}\p{N}-]))`, "u");
 const marked = new RegExp(String.raw`${quote}(?:[-*+–]\s+|[•‣◦▪●·]\s*|\d+\)\s+)?`, "u");
 const box = /^\s*(?:\[[ xX]\]\s+|[☐☑☒]\s*)/;
 
