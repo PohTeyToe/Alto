@@ -12,6 +12,7 @@ import { cloudTransport } from "@alto-os/sdk/statewire";
 import { AppName } from "alto-ui/app-name";
 import { commitFirst, composing } from "alto-ui/keys";
 import { copyText } from "alto-ui/clipboard";
+import { carriedOut, errorText, refusedAs } from "alto-ui/error-text";
 import { keep, kept } from "alto-ui/kept";
 import { type AnyIcon, Confirm, Icon, IconButton, Item, Line, Menu, Notice, ShimmerText, Sidebar, SidebarGroup, SidebarItem, Skeleton, SkeletonReveal, Toasts, Trace, TraceStep, Waiting, type Toast } from "alto-ui/kit";
 import { Panels, usePanels } from "alto-ui/kit/panels";
@@ -19,7 +20,7 @@ import { useCanWrite } from "alto-ui/live";
 import { Fragment, useCallback, useEffect, useLayoutEffect, useRef, useState, type ClipboardEvent, type FormEvent, type KeyboardEvent, type ReactNode } from "react";
 import { createRoot } from "react-dom/client";
 import type { ThreadMessage } from "@assistant-ui/react";
-import { StatewireSendError, useStatewire } from "statewire";
+import { useStatewire } from "statewire";
 import { someIdeas } from "./ideas";
 import { chatModel, CLAUDE_MODELS, DEFAULT_CHAT_MODEL, GPT_MODELS } from "./models";
 import type { Attached, Head, Message, Part, State, Stop } from "../backend/src/chat";
@@ -30,18 +31,6 @@ import { ACCEPT, attach } from "./files";
 import { dropOld, hereOld, idOf, listOld, mayDrop, moveOld, originalHere, readOld, type Compared, type Here, type OldChat } from "./old";
 import { inAccount, keepOriginal, originalFile, originalHas, originalOf, placeFor, type Found } from "./original";
 
-/** Whether a change got to the account, where that didn't say: "no", as it was never sent, or "maybe". Undefined where it said why not, or for any other error. */
-const arrived = (e: unknown): "no" | "maybe" | undefined => {
-  if (!(e instanceof StatewireSendError)) return undefined;
-  const { failure } = e;
-  return failure.fate === "aborted" ? "no" : "message" in failure && failure.message ? undefined : "maybe";
-};
-const errorText = (e: unknown) => {
-  const did = arrived(e);
-  if (did === "no") return "This didn't reach your account, as Chat isn't connected to it. Try again once it is.";
-  if (did === "maybe") return "Your account didn't say whether this went through. Look before you try again.";
-  return e instanceof Error ? e.message : String(e);
-};
 const newId = () => crypto.randomUUID();
 type Answer = Extract<Message, { from: "assistant" }>;
 type Step = Extract<Part, { type: "step" }>;
@@ -85,6 +74,15 @@ interface Held {
   rev: number;
   failed?: string;
 }
+/** A message the account may have, kept by the box it was sent from and is back in: where it went, and what it was. */
+interface Unsure {
+  chat: string;
+  id: string;
+  text: string;
+  files: string[];
+}
+/** A file as Unsure tells it from another. */
+const fileKey = (f: Attached) => `${f.data.length} ${f.name}`;
 /** An answer being written, by this page or another here. */
 interface Run {
   stop(): void;
@@ -122,7 +120,9 @@ function Chats({ state, loading, commands, connection, canEdit, worker }: { stat
   const [left, setLeft] = useState<EmbeddedSelection | null>(null);
   useEffect(() => alto.onAssistantContext(setFront), []);
   useEffect(() => alto.onSelection(setSelection), []);
-  const [toasts, setToasts] = useState<(Toast & { busy?: true })[]>([]);
+  const [toasts, setToasts] = useState<(Toast & { busy?: true; /** That a message is back in its box. */ unsent?: true })[]>([]);
+  /** No longer: it is sent, or was there. */
+  const sentAfterAll = () => setToasts((all) => (all.some((t) => t.unsent) ? all.filter((t) => !t.unsent) : all));
   const [deleting, setDeleting] = useState<Head>();
   // Good news goes by itself; a problem stays until it is closed, and what is under way until it is done.
   useEffect(() => {
@@ -132,6 +132,8 @@ function Chats({ state, loading, commands, connection, canEdit, worker }: { stat
   }, [toasts]);
   const [model, setModel] = useState(() => chatModel(kept<string>("model") ?? DEFAULT_CHAT_MODEL).id);
   const problem = (e: unknown) => setToasts([{ id: Date.now(), text: errorText(e), problem: true }]);
+  /** The same for what an answer still saves: that its conversation was deleted meanwhile is nothing to say. */
+  const unlessDeleted = (e: unknown) => refusedAs(e) !== "gone" && problem(e);
   // As they are now, for what goes on after a render.
   const now = useRef({ state, runs, held, front });
   now.current = { state, runs, held, front };
@@ -226,7 +228,7 @@ function Chats({ state, loading, commands, connection, canEdit, worker }: { stat
         // Alto shows it, with the assistant's panel beside it: that page goes to this conversation.
         keep("made", { chat, at: Date.now() });
         tellPages({ look: chat });
-        void commands.about(chat, made).catch(problem);
+        void commands.about(chat, made).catch(unlessDeleted);
       },
     };
     let ended: Stop | undefined;
@@ -245,7 +247,7 @@ function Chats({ state, loading, commands, connection, canEdit, worker }: { stat
     const last = message(ended ? { stop: ended } : {});
     put(chat, last);
     await writing.catch(() => {});
-    await save(chat, last).catch((e: unknown) => !(e as { code?: string })?.code?.includes("gone") && problem(arrived(e) ? new Error("An answer may not be saved whole, as your account didn't confirm it. Copy it if you need it.") : e));
+    await save(chat, last).catch((e: unknown) => unlessDeleted(carriedOut(e) ? new Error("An answer may not be saved whole, as your account didn't confirm it. Copy it if you need it.") : e));
     done();
     tellPages({ chat, now: null });
     setRuns(({ [chat]: _, ...rest }) => rest);
@@ -254,8 +256,13 @@ function Chats({ state, loading, commands, connection, canEdit, worker }: { stat
   /** Counts what couldn't be sent and went back to its box, which starts again with it. */
   const [unsent, setUnsent] = useState(0);
   async function ask(text: string, files: Attached[]): Promise<boolean> {
-    const chat = !fresh && open ? open : newId();
-    const message: Message = { id: newId(), from: "person", text, ...(files.length && { files }) };
+    // One the account may have already goes to the same place under the same name, so it is there once.
+    const from = fresh ? "new" : open!;
+    const sent = { text, files: files.map(fileKey) };
+    const unsure = kept<Unsure>(`unsure:${from}`);
+    const again = unsure && unsure.text === text && String(unsure.files) === String(sent.files) ? unsure : undefined;
+    const chat = fresh ? (again?.chat ?? newId()) : open!;
+    const message: Message = { id: again?.id ?? newId(), from: "person", text, ...(files.length && { files }) };
     // What was said before, as far as this page knows: read again if it couldn't be, or changed since.
     let before = fresh ? { messages: [], rev: 0 } : held[chat]!;
     const known = head?.rev ?? 0;
@@ -272,28 +279,34 @@ function Chats({ state, loading, commands, connection, canEdit, worker }: { stat
     try {
       rev = await save(chat, message);
     } catch (e) {
-      // Not kept: the words go back to the box.
+      // Not kept, or nobody knows: the words go back to the box.
       setHeld((all) => ({ ...all, [chat]: { ...all[chat]!, messages: all[chat]!.messages.filter((m) => m.id !== message.id) } }));
       if (chat !== open) {
         // Its conversation is none after all: what was written there meanwhile goes to the new one's box too.
         putBack("new", kept(`text:${chat}`) ?? "", attached.get(chat) ?? []);
         go(undefined);
       }
-      const did = arrived(e);
-      problem(did === "no" ? new Error("Not sent: Chat isn't connected to your account. Your message is back in the box, to send once it is.") : did ? new Error("Your account didn't say whether it has this message. It is back in the box: before you send it again, look whether it is in Chat already.") : e);
+      const did = again && carriedOut(e) === "no" ? "maybe" : carriedOut(e);
+      if (did === "maybe") keep(`unsure:${from}`, { chat, id: message.id, ...sent } satisfies Unsure);
+      const why = did === "no" ? "Not sent: Chat isn't connected to your account. Your message is back in the box, to send once it is." : did ? "Your account didn't say whether it has this message, so it is back in the box. Send it again as it is: it is kept only once." : errorText(e);
+      setToasts([{ id: Date.now(), text: why, problem: true, unsent: true }]);
       return false;
     }
+    keep(`unsure:${from}`, undefined);
+    sentAfterAll();
     // A new conversation beside a draft Chat may change is about that draft.
     const made = fresh && front?.draft ? { id: front.draft, name: front.app.name } : undefined;
     if (made) await commands.about(chat, made).catch(problem);
     // This page may not have heard yet of what another device added: the file's revision tells. Never answered on a part.
-    if (rev !== before.rev + 1)
+    if (again || rev !== before.rev + 1)
       try {
         ({ messages } = await read(chat, rev));
       } catch (e) {
         setToasts([{ id: Date.now(), text: `Kept, but not answered yet: what was said on another device can't be read now. ${errorText(e)}`, problem: true }]);
         return true;
       }
+    // It was there, and the conversation went on from it.
+    if (again && messages.at(-1)?.id !== message.id) return true;
     void run(chat, messages, newId(), made);
     return true;
   }
@@ -405,6 +418,19 @@ function Chats({ state, loading, commands, connection, canEdit, worker }: { stat
     return () => (window.removeEventListener("focus", back), document.removeEventListener("visibilitychange", back));
   }, []);
   useEffect(() => void (open && setReading(undefined)), [open]);
+  // A message the account may have, once it is seen to be there: it leaves the box, and nobody has to look for it.
+  useEffect(() => {
+    if (loading) return;
+    for (const box of ["new", ...(open ? [open] : [])]) {
+      const unsure = kept<Unsure>(`unsure:${box}`);
+      if (!unsure || !(box === "new" ? state.chats.some((c) => c.id === unsure.chat) : shown?.messages.some((m) => m.id === unsure.id))) continue;
+      keep(`unsure:${box}`, undefined);
+      if (!takeOut(box, unsure)) continue;
+      setUnsent((n) => n + 1);
+      sentAfterAll();
+      if (box === "new" && fresh && !reading && !kept("text:new")) go(unsure.chat);
+    }
+  }, [loading, state.chats, shown, open, fresh, reading, unsent, go]);
   const oldAgain = async (listed: boolean) => {
     const chats = listed ? await listOld() : undefined;
     const here = chats?.map(({ id, at }) => ({ id, at })) ?? (await hereOld());
@@ -1009,6 +1035,16 @@ const attached = new Map<string, Attached[]>();
 function putBack(chat: string, text: string, files: Attached[]) {
   keep(`text:${chat}`, [text, kept<string>(`text:${chat}`)].filter(Boolean).join("\n\n") || undefined);
   attached.set(chat, [...files, ...(attached.get(chat) ?? [])]);
+}
+
+/** Takes a message out of the box it was put back in; false where it isn't there as it was. */
+function takeOut(chat: string, { text, files }: Unsure): boolean {
+  const now = kept<string>(`text:${chat}`) ?? "";
+  const has = attached.get(chat) ?? [];
+  if (!(text ? now === text || now.startsWith(`${text}\n\n`) : files.length && files.every((f) => has.some((h) => fileKey(h) === f)))) return false;
+  keep(`text:${chat}`, now.slice(text.length).replace(/^\n\n/, "") || undefined);
+  attached.set(chat, has.filter((h) => !files.includes(fileKey(h))));
+  return true;
 }
 
 function Composer({ chat, empty, running, waiting, model, onModel, onSend, onUnsent, onStop, onProblem, mayRestart, quote, onQuoted, about }: {
