@@ -61,8 +61,8 @@ Drag from the empty space beside the page to draw a band over several blocks. Th
 - **The sidebar button** beside it lists all your pages, each with a menu of its own. Click one to open it.
 - **The page's name** opens its menu: New page (blank, from a template, or from a Markdown file), Rename, the icon and cover, Duplicate, Copy as Markdown, Download (as Markdown, a web page or plain text), Commands and Delete.
 - **Settings** has text size, full width, spell check, the glass look and the dark theme, with Clear page and Delete page at the bottom.
-- **Here** shows who has the page open right now. Click it to see them.
-- **Share** invites people and sets who the page's link lets in.
+- **The faces** at the far right are who has the page open right now. Click them to see who is who.
+- **Share**, beside them, invites people and sets who the page's link lets in.
 ## Templates
 An empty page offers **Templates** and **Import**. Each template is shown as the page it makes. On an empty page a template fills that page; on a page with writing it opens a new one. Typing \`/templates\` opens them too.
 ## The assistant

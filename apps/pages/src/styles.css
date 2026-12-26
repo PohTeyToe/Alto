@@ -611,21 +611,70 @@ button.page-icon:is(:hover, :focus-visible, [data-open]) {
   text-align: right;
 }
 
-/* Who is here, in the bar: a dot each in their color, a little over one another, as Canvas has them. */
-.here-dots {
-  display: inline-flex;
-  align-items: center;
-}
-.here-dots > span {
-  width: 8px;
-  height: 8px;
+/* A person's face, with a dot at its foot in their color: the same dot in the bar and in the panel. */
+.face {
+  position: relative;
+  display: block;
+  flex: none;
   border-radius: 999px;
+}
+.face::after {
+  content: "";
+  position: absolute;
+  right: -1px;
+  bottom: -1px;
+  width: max(7px, 30%);
+  aspect-ratio: 1;
+  border-radius: 999px;
+  background: var(--color);
   box-shadow: 0 0 0 1.5px var(--surface);
 }
-.here-dots > span + span {
-  margin-left: -3px;
+/* Who is here and Share, in one pill at the bar's end: each a button of its own inside it. The faces overlap, each
+   on a ring of the pill's own ground, the first on top, so that every one's dot shows. */
+.pill.share {
+  gap: 0;
+  padding: 0 3px;
 }
-/* And in the panel: a row each, the face ringed in the same color, the name, and what they can do. */
+.faces,
+.share-word {
+  display: flex;
+  align-items: center;
+  height: 26px;
+  border-radius: 999px;
+  white-space: nowrap;
+}
+.faces {
+  padding: 0 4px 0 2px;
+}
+.share-word {
+  padding: 0 10px 0 7px;
+}
+.share-word:has(> svg) {
+  padding: 0 6px;
+}
+:is(.faces, .share-word):is(:hover, :focus-visible),
+.faces[aria-pressed="true"] {
+  background: var(--hover);
+}
+.faces > .face {
+  z-index: 1;
+  box-shadow: 0 0 0 2px var(--surface);
+}
+.faces > .face:first-child {
+  z-index: 3;
+}
+.faces > .face:nth-child(2) {
+  z-index: 2;
+}
+.faces > .face + .face {
+  margin-left: -5px;
+}
+.faces > small {
+  margin-left: 5px;
+  color: var(--ink-2);
+  font-size: 12px;
+}
+/* And in the panel: a row each, the face, the name, and what they can do. */
 .here-list {
   display: grid;
   gap: 4px;
@@ -638,13 +687,6 @@ button.page-icon:is(:hover, :focus-visible, [data-open]) {
   align-items: center;
   gap: 10px;
   min-height: 40px;
-}
-.here-face {
-  flex: none;
-  border-radius: 999px;
-  box-shadow:
-    0 0 0 2px var(--surface),
-    0 0 0 3.5px var(--color);
 }
 .here-name {
   flex: 1;

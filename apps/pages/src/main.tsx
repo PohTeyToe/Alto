@@ -53,6 +53,7 @@ import {
   TextStrikethroughIcon,
   TextUnderlineIcon,
   Undo02Icon,
+  UserIcon,
   Unlink02Icon,
   Upload01Icon,
 } from "@hugeicons/core-free-icons";
@@ -60,7 +61,7 @@ import { alto, CloudError, type AppFile, type LiveWorker } from "@alto-os/sdk";
 import { cloudTransport } from "@alto-os/sdk/statewire";
 import { useAppName } from "alto-ui/app-name";
 import { copyText } from "alto-ui/clipboard";
-import { Avatar, ChoiceField, Confirm, Dialog, Fold, Icon, IconButton, Item, keys, LikeButton, Line, Menu, NumberPop, Panel, Pop, SidebarItem, SidebarSection, Skeleton, SkeletonReveal, Sub, Switch, Tip, Toasts, useBack, useNarrow, Waiting, type AnyIcon, type Toast } from "alto-ui/kit";
+import { Avatar, ChoiceField, Confirm, Dialog, Fold, Icon, IconButton, Item, keys, LikeButton, Line, Menu, Panel, Pop, SidebarItem, SidebarSection, Skeleton, SkeletonReveal, Sub, Switch, Tip, Toasts, useBack, useNarrow, Waiting, type AnyIcon, type Toast } from "alto-ui/kit";
 import { BACKGROUNDS, Bg } from "alto-ui/kit/bg";
 import { isDark, setDark, useDark } from "alto-ui/kit/theme";
 import { radioKeys } from "alto-ui/keys";
@@ -981,6 +982,15 @@ function Sandboxes({ editor, root, blocks, at }: { editor: Editor | undefined; r
 
 /** Someone who has the page open now: their name and picture where Alto gives them, their color among the others, and whether they are this page's own person. */
 type Person = { id: string; name?: string; image?: string; color: string; write: boolean; me: boolean };
+/**
+ * A person's face: their picture or their initials, or a figure for as long as Alto hasn't said who they are, with a
+ * dot at its foot in their color among the others.
+ */
+const Face = ({ person, size }: { person: Person; size: number }) => (
+  <span className="face" style={{ "--color": person.color } as CSSProperties}>
+    <Avatar name={person.name} image={person.image} icon={person.name || person.image ? undefined : UserIcon} size={size} />
+  </span>
+);
 
 type Head = { id: string; level: number; text: string };
 /**
@@ -1653,35 +1663,26 @@ function Sheet({ file, state, canEdit, people, send, say, onDuplicate, onDelete,
               </p>
             </>
           )}
-          {/* Who has the page open now, this person too: a dot each and how many. A press lists them in the panel beside the page. */}
-          {people.length > 0 && (
-            <Tip label="Who is here">
-              <button type="button" className="pill is-words" aria-label={`${people.length} here`} aria-pressed={side === "people"} onClick={() => show(side === "people" ? undefined : "people")}>
-                <span className="here-dots" aria-hidden>
-                  {people.slice(0, 4).map((p) => (
-                    <span key={p.id} style={{ background: p.color }} />
+          {/* Who has the page open now, and Alto's Share sheet, in one pill at the bar's end. First the faces of who is
+              here, this person's too, which list them in the panel beside the page; then Share, the word, or its icon
+              in a narrow bar. */}
+          <div className="pill share">
+            {people.length > 0 && (
+              <Tip label="Who is here">
+                <button type="button" className="faces" aria-label={`${people.length} here`} aria-pressed={side === "people"} onClick={() => show(side === "people" ? undefined : "people")}>
+                  {people.slice(0, tight ? 2 : 3).map((p) => (
+                    <Face key={p.id} person={p} size={22} />
                   ))}
-                </span>
-                <span>
-                  <NumberPop value={people.length} />
-                  {!tight && " here"}
-                </span>
-              </button>
-            </Tip>
-          )}
-          {/* Alto's Share sheet, from the bar's end, as Canvas has it: the word beside its icon, or the icon alone in a narrow bar. */}
-          {tight ? (
-            <div className="pill">
-              <IconButton icon={Share08Icon} label="Share" onClick={onShare} />
-            </div>
-          ) : (
+                  {people.length > (tight ? 2 : 3) && <small>+{people.length - (tight ? 2 : 3)}</small>}
+                </button>
+              </Tip>
+            )}
             <Tip label="Share">
-              <button type="button" className="pill is-words" onClick={onShare}>
-                <Icon name={Share08Icon} />
-                <span>Share</span>
+              <button type="button" className="share-word" aria-label="Share" onClick={onShare}>
+                {tight ? <Icon name={Share08Icon} /> : "Share"}
               </button>
             </Tip>
-          )}
+          </div>
         </div>
       </header>
 
@@ -1900,9 +1901,7 @@ function Sheet({ file, state, canEdit, people, send, say, onDuplicate, onDelete,
             <ul className="here-list">
               {people.map((p) => (
                 <li key={p.id}>
-                  <span className="here-face" style={{ "--color": p.color } as CSSProperties}>
-                    <Avatar name={p.name ?? (p.me ? "You" : undefined)} image={p.image} size={28} />
-                  </span>
+                  <Face person={p} size={28} />
                   <span className="here-name">{p.me ? (p.name ? `${p.name} (you)` : "You") : (p.name ?? "Someone")}</span>
                   <small>{p.write ? "Can edit" : "View only"}</small>
                 </li>
