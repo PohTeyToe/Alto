@@ -66,10 +66,14 @@ export const pageOf = (href: string | undefined): string | undefined => (href &&
 const PERSON = /^person:[\w.:-]{1,128}$/;
 export const personOf = (href: string | undefined): string | undefined => (href && PERSON.test(href) ? href.slice(7) : undefined);
 
+/** Where Alto is, and where it was before: a link anywhere else isn't Alto's, whatever its path. */
+const ALTO = ["https://alto-os.com", "https://appos.assistant-ui.workers.dev"];
 /** What of Alto's a web link goes to, if to one: a file of any app, an app, or a conversation in Chat (alto.files.links()). */
 export const inAlto = (href: string | undefined): "file" | "app" | "chat" | undefined => {
-  const [, did, id] = /^https?:\/\/[^/]+\/a\/(did%3A[^/?#]+)(\/.)?/i.exec(href ?? "") ?? [];
-  return did ? (id ? "file" : "app") : /^https:\/\/alto-os\.com\/chat\/./.test(href ?? "") ? "chat" : undefined;
+  const url = href ? URL.parse(href) : null;
+  if (!url || !ALTO.includes(url.origin)) return undefined;
+  const [, did, id] = /^\/a\/(did%3A[^/]+)(\/.)?/i.exec(url.pathname) ?? [];
+  return did ? (id ? "file" : "app") : /^\/chat\/./.test(url.pathname) ? "chat" : undefined;
 };
 
 /** A link a page may hold: http, https or mailto, with https put before a bare address; or one to another page, or to a person. Undefined for anything else. */
