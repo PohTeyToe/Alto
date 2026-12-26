@@ -33,7 +33,7 @@ import { OPEN_DRAFT, type DraftShown } from "./lib/shell-actions";
 import { CHAT_ENTRY } from "./lib/public-apps";
 import { anyPrompt, onAnyPrompt } from "./lib/prompt-kinds";
 import { toggleTheme } from "./lib/theme";
-import { altoDesktop, onThisMac, windowBar } from "./lib/alto-desktop";
+import { onThisMac, useTitleBar, windowBar } from "./lib/alto-desktop";
 import { currentPick, onPicks } from "./lib/picker";
 import { saveTab } from "./lib/drafts";
 import { SaveDraft } from "./components/SaveDraft";
@@ -313,8 +313,10 @@ export function Layout() {
   // The header is one row, a phone's higher, for a finger. A phone has no room in it for the open apps' tabs: while
   // there are any they are in a strip of their own under it.
   const tabsRow = sidebar.phone && tabs.length > 0;
-  const top = altoDesktop() ? 40 : sidebar.phone ? 52 : 48;
-  const under = (px: number) => (NATIVE_BAR ? "0px" : altoDesktop() ? `${px}px` : `calc(${px}px + var(--safe-top))`);
+  // As the window's title bar it is 40px, as high as the browser's and macOS's own, so what is in it is level with the window's buttons.
+  const titleBar = useTitleBar();
+  const top = titleBar ? 40 : sidebar.phone ? 52 : 48;
+  const under = (px: number) => (NATIVE_BAR ? "0px" : titleBar ? `${px}px` : `calc(${px}px + var(--safe-top))`);
   // --header-top: where the top row ends, which is where a phone's menu starts (NavSidebar.tsx NavMenu).
   const headerH = under(top + (tabsRow ? 43 : 0));
   const assistantButton = chat && (inApp || thisMac) && <AssistantButton open={sidebar.open} always={thisMac} />;
@@ -341,7 +343,7 @@ export function Layout() {
         {!NATIVE_BAR && (
           <header className="header absolute top-0 left-0 right-0 z-10 h-[var(--header-h)] min-w-0 flex flex-col bg-[color-mix(in_srgb,var(--bg)_62%,transparent)] [-webkit-backdrop-filter:blur(28px)_saturate(1.8)] [backdrop-filter:blur(28px)_saturate(1.8)] [box-shadow:inset_0_-1px_color-mix(in_srgb,var(--fg)_8%,transparent)] [--bar-surface:transparent] [--bar-shadow:none] pt-[var(--safe-top)]">
             {/* A line under the top row too while a phone's strip is under it, so the two read as two. */}
-            <div className={`flex-1 min-h-0 min-w-0 flex items-center gap-1 pr-[max(8px,var(--safe-right))] pl-[max(8px,var(--safe-left))] ${tabsRow ? "[box-shadow:inset_0_-1px_var(--border)]" : ""} ${windowBar}`}>
+            <div className={`flex-1 min-h-0 min-w-0 flex items-center gap-1 pr-[max(8px,var(--safe-right))] pl-[max(8px,var(--safe-left))] ${tabsRow ? "[box-shadow:inset_0_-1px_var(--border)]" : ""} ${titleBar ? windowBar : ""}`}>
               <div className={sidebar.phone ? headerBar : floatBar}>
                 <NavToggle nav={nav} />
               </div>
