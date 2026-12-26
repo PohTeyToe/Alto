@@ -357,11 +357,10 @@ function Chats({ state, loading, commands, connection, canEdit, worker }: { stat
   /** The one a link was for, while it is only in this browser. Alto gives its title only from a press, so that is what Show it is. */
   const [link, setLink] = useState(named);
   const linked = link ? onlyHere.find((c) => idOf(c.id) === link) : undefined;
-  // A link pressed while Chat is open already: Alto changes this page's address and says so, as Back does.
+  // A link pressed while Chat is open already: Alto changes this page's address and says so, as Back does, which may be to a new one.
   useEffect(() => {
     const moved = () => {
       const id = named();
-      if (!id) return;
       setReading(undefined);
       setOpen(id);
       setLink(id);
