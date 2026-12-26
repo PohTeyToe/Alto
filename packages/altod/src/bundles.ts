@@ -48,6 +48,8 @@ export async function keptBuild(o: BundleStore, hash: string): Promise<BuildRow 
   try {
     if (await recoverBundle(o.dataDir, build, "bundle")) return build;
     await access(join(o.dataDir, "builds"), constants.W_OK | constants.X_OK);
+    // A folder there: a resend can't take its place.
+    if (lstatSync(bundlePath(o.dataDir, hash), { throwIfNoEntry: false })?.isDirectory()) return build;
   } catch {
     // It can't be written now, or a read failed in a way that can pass: neither keeps a good module from running.
     return build;
@@ -166,12 +168,11 @@ async function restoreFiles(dataDir: string, { hash, record, did }: BuildRow): P
     }
   }
 
-  /** The .wbn that can't be handed out: damaged, or altod may not read it. */
+  /** The .wbn that can't be handed out: damaged, too large, a link or folder, or altod may not read it. */
   let unusable: string | undefined;
   for (const source of [bundle, join(dataDir, "builds", `${hash}.swbn`)]) {
     const file = lstatSync(source, { throwIfNoEntry: false });
     if (!file) continue;
-    if (!file.isFile()) return false;
     const current = source === bundle;
     const stamp = stampOf(source, file);
     if (current && verified.get(bundle) === stamp) {
@@ -179,11 +180,12 @@ async function restoreFiles(dataDir: string, { hash, record, did }: BuildRow): P
       if (result) return result;
     }
     if (current) unusable = stamp;
+    if (!file.isFile() || file.size > MAX_BUNDLE_BYTES) continue;
     const failed = failures.get(source);
     if (failed?.stamp === stamp && failed.until > Date.now()) continue;
 
-    const bytes = file.size <= MAX_BUNDLE_BYTES ? await readFile(source).catch(ifDenied) : undefined;
-    if (!bytes || bytes === "denied") continue;
+    const bytes = await readFile(source).catch(ifDenied);
+    if (bytes === "denied") continue;
     if (!(await verifies(bytes, hash, record))) {
       failures.set(source, { stamp, until: Date.now() + RETRY_FAILED_MS });
       continue;
@@ -211,10 +213,11 @@ async function publishBundle(
     await link(tmp, bundle);
   } catch (e) {
     if ((e as NodeJS.ErrnoException).code !== "EEXIST") throw e;
-    // Replace only the unusable file we saw. If another request won the race, check its file instead.
+    // Replace only the unusable one we saw, whatever it is. A folder stays: a file can't take its place. If another
+    // request won the race, check its file instead.
     const file = lstatSync(bundle, { throwIfNoEntry: false });
-    if (!file?.isFile() || file.size > MAX_BUNDLE_BYTES) return false;
-    if (stampOf(bundle, file) === unusable) await rename(tmp, bundle);
+    if (file && !file.isDirectory() && stampOf(bundle, file) === unusable) await rename(tmp, bundle);
+    else if (!file?.isFile() || file.size > MAX_BUNDLE_BYTES) return false;
     else return verifies(await readFile(bundle), record.bundleHash, record);
   } finally {
     await rm(tmp, { force: true });

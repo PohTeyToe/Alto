@@ -52,12 +52,12 @@ Anything else is refused at `start`, before altod serves.
   one altod already keeps is kept too, so a device that still has an older version of the app can open its files.
   The no-downgrade rule is each file's: once a file has run, it never moves to an older build.
   altod runs the LiveWorker module out of a kept build, and nothing else. A download tries `<hash>.wbn` first.
-  If it's missing, damaged, oversized or unreadable due to permissions, the same request tries `<hash>.swbn`,
+  If it's missing, damaged, oversized, a link or unreadable due to permissions, the same request tries `<hash>.swbn`,
   the signed copy earlier hosts kept.
   altod checks the 64-digit build hash, signatures and file contents offline using the saved build and keys.
   It restores `<hash>.wbn` from a verified `<hash>.swbn` and leaves the older copy in place. If neither copy passes,
   the download returns 404. altod removes neither copy: a `<hash>.wbn` it can't use stays until a verified one
-  replaces it.
+  replaces it. A folder of that name stays until you move it aside.
   Any other read error fails the request and leaves the file alone.
   For an app without an update feed, `GET /files` lists the bundle URL as the app's `src`.
   A run uses the LiveWorker module (`<hash>.js`) directly when its hash matches the one saved at deploy.
