@@ -388,7 +388,8 @@ export function Layout() {
                 </div>
               )}
             </div>
-            <div className="flex-none h-[43px] min-w-0 flex items-center gap-1 pr-[max(8px,var(--safe-right))] pl-[max(8px,var(--safe-left))]">
+            {/* A phone's open menu is under this row, over the page: any press here but the menu's own button puts it away, also one that goes nowhere (All tabs, the tab in front). */}
+            <div onClickCapture={(e) => nav.sheet && !(e.target as Element).closest(".nav-toggle") && nav.setSheet(false)} className="flex-none h-[43px] min-w-0 flex items-center gap-1 pr-[max(8px,var(--safe-right))] pl-[max(8px,var(--safe-left))]">
               <div className={sidebar.phone ? "flex-none flex items-center" : floatBar}>
                 <NavToggle nav={nav} />
               </div>
