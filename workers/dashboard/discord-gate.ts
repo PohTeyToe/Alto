@@ -10,6 +10,11 @@
 //                                               then back to <path>. Only a browser signed in as the account that
 //                                               started it may finish it (signed out: sign in first, then on).
 //   GET /api/auth/discord/check?return=<path>   Check again: asks Discord now, then back to <path>, or why not
+//   GET /api/auth/discord/done?for=<account>    The end for someone who came from Alto for Mac: back to the app
+//
+// Alto for Mac's window goes to no other website, so its gate page opens all of this in the person's browser, with /done as
+// <path>. /done names the app's account by a hash, never by its address: a browser signed in with another account would
+// join for that one, so it says which it has and what to do instead.
 //
 // Before that, a browser's first Sign in says that joining the Discord comes with it (beforeSignIn).
 //
@@ -37,6 +42,7 @@ import { DISCORD_INVITE, DISCORD_REQUIRED, type DiscordAccess, type DiscordFinis
 export const DISCORD_START = "/api/auth/discord/start";
 export const DISCORD_CALLBACK = "/api/auth/discord/callback";
 export const DISCORD_CHECK = "/api/auth/discord/check";
+const DISCORD_DONE = "/api/auth/discord/done";
 /** Where Discord sends people back: registered in Alto's Discord application, OAuth2 redirects. Only alto-os.com's. */
 const REDIRECT_ORIGIN = "https://alto-os.com";
 
@@ -73,6 +79,39 @@ export async function discordAccessOf(cloud: DiscordCloud, user: string): Promis
 
 const userOf = (session: Session) => session.principal.sub;
 
+/** An account as /done names it: enough to tell two apart, and nobody by it. */
+async function accountHash(session: Session): Promise<string> {
+  const bytes = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(`alto-discord ${userOf(session)}`));
+  return [...new Uint8Array(bytes).subarray(0, 8)].map((b) => b.toString(16).padStart(2, "0")).join("");
+}
+const doneFor = async (session: Session) => `${DISCORD_DONE}?${new URLSearchParams({ for: await accountHash(session) })}`;
+
+/** For a path that is /done, the page for a browser signed in with another account than the app's; else null. */
+async function otherAccount(path: string, session: Session): Promise<Response | null> {
+  const to = new URL(path, REDIRECT_ORIGIN);
+  const app = to.pathname === DISCORD_DONE && to.searchParams.get("for");
+  if (!app || app === (await accountHash(session))) return null;
+  const who = escape(session.user.email ?? "another account");
+  const res = page(
+    200,
+    `<p>This browser is signed in to Alto as ${who}, and the Alto app with another account.</p>
+<p>Sign out here, press Join with Discord in the app again, and sign in with the app's account.</p>
+<nav><form method="post" action="/api/auth/logout"><button>Sign out</button></form></nav>
+<p class="small">Or keep ${who}: sign out in the app, and sign in there with it.</p>`,
+    "Two different accounts",
+  );
+  res.headers.set("Cache-Control", "no-store");
+  return res;
+}
+
+/** The end in the browser: the app's own page goes on by itself once it is in front again (explore/members-only.ts). */
+function donePage(): Response {
+  const res = page(200, `<p>Go back to the Alto app to go on.</p>
+<nav><a href="/">Open Alto here</a></nav>`, "You're in");
+  res.headers.set("Cache-Control", "no-store");
+  return res;
+}
+
 /** Whether someone is signed in under an email address they haven't confirmed. accounts signs nobody in like that; this is Alto's own check. */
 const unconfirmed = (session: Session) => !isConfirmed({ staff: session.staff, emailVerified: session.principal.claims.email_verified === true });
 
@@ -105,7 +144,7 @@ export async function discordRefusal(request: Request, session: Session | null |
     );
   }
   const url = new URL(request.url);
-  return gatePage(url.pathname + url.search, { signedIn: true, ...(access === "left" ? { problem: LEFT } : {}) });
+  return gatePage(url.pathname + url.search, { signedIn: true, done: await doneFor(session), ...(access === "left" ? { problem: LEFT } : {}) });
 }
 
 /** While the gate is on, someone signed out at a link to a cloud file (its address, or a share link): the gate page, before they sign in. Null for any other page. */
@@ -150,11 +189,11 @@ type Problem = { text: string; invite?: true; other?: true };
  * without an account (signed in: by signing out). Someone linked whom Discord didn't let in gets the invite, and the page looks
  * again when they come back to it (explore/members-only.ts).
  */
-function gatePage(to: string, { signedIn, problem }: { signedIn: boolean; problem?: Problem }): Response {
+function gatePage(to: string, { signedIn, problem, done }: { signedIn: boolean; problem?: Problem; /** Where joining ends for Alto for Mac, which has the browser do it. */ done?: string }): Response {
   const back = sanitizeReturnPath(to);
   const file = fileAt(new URL(back, REDIRECT_ORIGIN).pathname);
   const start = `${DISCORD_START}?${new URLSearchParams({ return: back })}${problem?.other ? "&other" : ""}`;
-  const join = (label: string) => `<a class="primary" id="join" data-deploy-check="refused" data-back="${escape(back)}" href="${escape(signedIn ? start : `/api/auth/login?${new URLSearchParams({ return: start })}`)}">${label}</a>`;
+  const join = (label: string) => `<a class="primary" id="join" data-deploy-check="refused" data-back="${escape(back)}"${done ? ` data-done="${escape(done)}"` : ""} href="${escape(signedIn ? start : `/api/auth/login?${new URLSearchParams({ return: start })}`)}">${label}</a>`;
   const notNow = signedIn ? `<form method="post" action="/api/auth/logout"><button>Not now</button></form>` : `<a href="/">Not now</a>`;
   const why = file
     ? `${file.text} Alto is new, so ${signedIn ? "using it" : "signing in"} means joining our Discord, to tell us what breaks. Then the file opens.`
@@ -220,7 +259,7 @@ const PROBLEMS: Record<DiscordFinishError | "not-yet", Problem> = {
 };
 
 /**
- * /api/auth/discord/start, /callback and /check, or null for another path. `session` resolves the browser's sign-in (with the
+ * /api/auth/discord/start, /callback, /check and /done, or null for another path. `session` resolves the browser's sign-in (with the
  * cookies its renewal sets).
  */
 export async function discordAuthRoute(
@@ -228,10 +267,10 @@ export async function discordAuthRoute(
   deps: { cloud: DiscordCloud | undefined; session: () => Promise<{ session: Session | null; setCookies: string[] }> },
 ): Promise<Response | null> {
   const url = new URL(request.url);
-  if (![DISCORD_START, DISCORD_CALLBACK, DISCORD_CHECK].includes(url.pathname)) return null;
+  if (![DISCORD_START, DISCORD_CALLBACK, DISCORD_CHECK, DISCORD_DONE].includes(url.pathname)) return null;
   if (request.method !== "GET") return new Response(null, { status: 405, headers: { Allow: "GET" } });
-  const back = sanitizeReturnPath(url.searchParams.get("return") ?? "/");
-  if (!deps.cloud) return go(back);
+  const back = url.pathname === DISCORD_DONE ? url.pathname + url.search : sanitizeReturnPath(url.searchParams.get("return") ?? "/");
+  if (!deps.cloud) return go(url.pathname === DISCORD_DONE ? "/" : back);
   // Discord comes back to alto-os.com only: a start elsewhere (appos's own host) goes there first.
   if (url.origin !== REDIRECT_ORIGIN && !/^http:\/\/localhost(:\d+)?$/.test(url.origin)) return go(`${REDIRECT_ORIGIN}${url.pathname}${url.search}`);
   const redirect = `${url.origin}${DISCORD_CALLBACK}`;
@@ -244,26 +283,30 @@ export async function discordAuthRoute(
   if (!session) return withCookies(signInFirst(url.pathname + url.search));
   if (unconfirmed(session)) return withCookies(confirmPage(session));
   const user = userOf(session);
-  const refuse = (problem: Problem, to: string) => withCookies(gatePage(to, { signedIn: true, problem }));
+  const done = await doneFor(session);
+  const refuse = (problem: Problem, to: string) => withCookies(gatePage(to, { signedIn: true, problem, done }));
+  const other = await otherAccount(back, session);
+  if (other) return withCookies(other);
+  if (url.pathname === DISCORD_DONE) return withCookies((await deps.cloud.discordAccess(user)) === "member" ? donePage() : gatePage(back, { signedIn: true, done }));
   if (url.pathname === DISCORD_CHECK) {
     const access = await deps.cloud.discordAccess(user, true);
-    return access === "member" ? withCookies(go(back)) : access === "left" ? refuse(PROBLEMS["not-yet"], back) : withCookies(gatePage(back, { signedIn: true }));
+    return access === "member" ? withCookies(go(back)) : access === "left" ? refuse(PROBLEMS["not-yet"], back) : withCookies(gatePage(back, { signedIn: true, done }));
   }
   if (url.pathname === DISCORD_START) {
-    const other = url.searchParams.has("other");
-    if (!other && (await deps.cloud.discordAccess(user)) === "member") return withCookies(go(back));
-    const consent = await deps.cloud.discordBegin(user, back, redirect, other);
+    const pickOther = url.searchParams.has("other");
+    if (!pickOther && (await deps.cloud.discordAccess(user)) === "member") return withCookies(go(back));
+    const consent = await deps.cloud.discordBegin(user, back, redirect, pickOther);
     return consent ? withCookies(go(consent)) : refuse(PROBLEMS["not-configured"], back);
   }
   const code = url.searchParams.get("code");
   const state = url.searchParams.get("state");
   // No code: declined on Discord's page (error=access_denied), or anything else Discord sent instead of one.
-  const done = await deps.cloud.discordFinish(user, state ?? "", code ?? "", redirect);
-  if (done.error) {
+  const finished = await deps.cloud.discordFinish(user, state ?? "", code ?? "", redirect);
+  if (finished.error) {
     // Reloaded, or Back after it worked: they are in.
-    if (done.error === "expired" && (await deps.cloud.discordAccess(user)) === "member") return withCookies(go("/"));
-    return refuse(PROBLEMS[done.error], done.back ?? "/");
+    if (finished.error === "expired" && (await deps.cloud.discordAccess(user)) === "member") return withCookies(go("/"));
+    return refuse(PROBLEMS[finished.error], finished.back ?? "/");
   }
   seen.delete(user);
-  return withCookies(go(sanitizeReturnPath(done.back), 303));
+  return withCookies(go(sanitizeReturnPath(finished.back), 303));
 }

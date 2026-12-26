@@ -17,7 +17,8 @@ document.getElementById("sign-in")?.addEventListener("click", (e) => {
  * in the person's browser. The app hands that every address but alto-os.com's own, and www leads to it.
  */
 const inBrowser = (to: URL) => {
-  to.searchParams.set("return", "/");
+  // its end says to come back here, and tells a browser signed in with another account
+  to.searchParams.set("return", join!.dataset.done ?? "/");
   return `https://www.alto-os.com${to.pathname}${to.search}`;
 };
 

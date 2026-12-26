@@ -195,7 +195,7 @@ function askContinue(id: string, takes?: string, back?: string, link = false): R
     page(
       200,
       `<p>${back ? "A program on this computer wants to sign in as you." : "Sign in to the Alto app on this device."}${takes ? ` ${escape(takes)}` : ""}</p>
-<p>Only continue if you just ${back ? "pressed Log in in the Alto app" : "tapped Sign in in the Alto app"}. If you didn't, close this page.</p>
+<p>Only continue if you just ${back ? "pressed Sign in in the Alto app" : "tapped Sign in in the Alto app"}. If you didn't, close this page.</p>
 <form method="post" action="${HANDOFF}/open?h=${id}${back ? `&amp;back=${back}${link ? "&amp;go=link" : ""}` : ""}"><nav><button>Continue</button></nav></form>`,
     ),
   );
