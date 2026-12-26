@@ -44,7 +44,7 @@ Alto is made by AgentbaseAI Inc., a Delaware company in San Francisco. This page
 To run Alto for you, keep it secure, fix it, and answer you. In the EEA, the UK and Switzerland, our legal bases are:
 
 - **Contract:** your account, files, connections, agents and notices. Without them we can't give you Alto.
-- **Legitimate interests:** logs, error reports and sign-in records, to keep Alto safe and working. During the beta also your Discord ID and what we keep with it, so that nobody makes many Alto accounts and the people who try Alto can tell us what breaks.
+- **Legitimate interests:** logs, error reports, sign-in records and what we keep of a deleted account, to keep Alto safe and working. During the beta also your Discord ID and what we keep with it, so that nobody makes many Alto accounts and the people who try Alto can tell us what breaks.
 - **Consent:** connections and notifications you turn on, which you can turn off again. Discord isn't one of them: you can leave our server, but then you can't use Alto signed in.
 - **Legal obligation:** when the law makes us keep or hand over something.
 
@@ -116,6 +116,7 @@ We are in the United States, and so is our sign-in database. Files in Alto's clo
 - **Server logs:** up to 7 days.
 - **Error reports:** as long as they help us fix or recognize a problem. There is no fixed date.
 - **Your account and sign-in records:** as long as you have the account.
+- **After your account is deleted:** for 6 months its Alto ID, when it was deleted and what couldn't be, so that we can delete old data that comes back. For good, a code made from your handle, so that nobody else can take it.
 
 Deleted data can stay in Cloudflare's recovery history for up to 30 days. Copies others made of a file you shared are theirs.
 
