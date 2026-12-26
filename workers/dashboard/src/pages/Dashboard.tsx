@@ -633,6 +633,8 @@ export function Dashboard() {
   // The apps on the person's Home that only their other devices have (lib/home-sync.ts): each is added by its first open.
   const away = new Map((saved.away ?? []).filter(({ app }) => !copyOf(homeApps, app.did) && !leaving(app.did)).map((a) => [a.key, a]));
   for (const [key, { app }] of away) {
+    // One of SLOTS has its icon already, once the store's list is in.
+    if (key in SLOTS && icons.has(key)) continue;
     const entry = awayEntry(app, catalog);
     notHere.set(key, entry);
     icons.set(key, { key, name: app.name, icon: entry.icon, appKey: app.did, description: app.description, open: () => openFromStore(entry) });

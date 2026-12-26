@@ -16,7 +16,7 @@ import { generateNKeysBetween } from "fractional-indexing";
 import { firstPartyDids, newApp, newDid } from "../../app-moves";
 import type { HomePin, InstalledApp, SavedHome } from "./apps";
 import { goneMark, onOwnHost } from "./home-icons";
-import { SLOTS, STARTERS, standInKeys, starterKey } from "./public-apps";
+import { SLOTS, STARTERS, TUCKED, standInKeys, starterKey } from "./public-apps";
 import { parseDid } from "./swbn/identity";
 
 export interface Place {
@@ -235,7 +235,7 @@ export function changes(r: Records, local: LocalHome): { records: Records; arran
   return { records: out, arranged };
 }
 
-/** This browser's Home as `r` has it: `away`, the apps on it that aren't here, by the keys of their icons. */
+/** This browser's Home as `r` has it: `away`, the apps on it that aren't here, by the keys of their icons, but for those Home has no icon for. */
 export function project(r: Records, local: LocalHome): SavedHome & { pins: HomePin[] } {
   const { apps } = here(local);
   const pins = Object.keys(r).flatMap((k) => (/^a\|(here:)?pin:/.test(k) && (shown(r, iconOf(k)) ?? "on") !== "gone" ? [r[k] as HomePin] : []));
@@ -263,7 +263,7 @@ export function project(r: Records, local: LocalHome): SavedHome & { pins: HomeP
       if (state === "gone" && apps.has(i) && absentKey(i) !== own) hidden.push(absentKey(i));
     }
     const what = r[`a|${i}`] as HomeApp | undefined;
-    if (i.startsWith(APP) && !apps.has(i) && state !== "gone" && what && !(absentKey(i) in SLOTS)) away.push({ key: absentKey(i), off: state === "off", app: what });
+    if (i.startsWith(APP) && !apps.has(i) && state !== "gone" && what && !TUCKED.has(absentKey(i))) away.push({ key: absentKey(i), off: state === "off", app: what });
   }
   return { order, ...((dock.length || local.dock) && { dock }), hidden, ...(away.length && { away }), pins };
 }
