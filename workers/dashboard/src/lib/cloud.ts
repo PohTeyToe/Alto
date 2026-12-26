@@ -547,7 +547,12 @@ type TreeLine = { folders: CloudFolder[]; trashedSessions: TrashedSession[] | nu
 const TREE_QUIET_MS = 20_000;
 
 async function readTree(got: (tree: CloudTreeSoFar) => void): Promise<void> {
-  const abs = <T extends { app: AppRef }>(f: T): T => ({ ...f, app: { ...f.app, src: new URL(f.app.src, location.origin).href } });
+  const abs = <T extends { app: AppRef }>(f: T): T => {
+    const src = new URL(f.app.src, location.origin).href;
+    // The newest build the cloud holds of the file's app: it needn't be asked whether it holds it (ensureUploaded).
+    uploaded.add(`${f.app.did} ${src.split("/").pop()}`);
+    return { ...f, app: { ...f.app, src } };
+  };
   // It goes with the sign-in, which it may renew: given up on only as signedInFetch does.
   const res = await signedInFetch("/api/cloud/actors?parts", { cache: "no-store" });
   if (!res.ok || !res.body || !res.headers.get("content-type")?.includes("ndjson")) {
