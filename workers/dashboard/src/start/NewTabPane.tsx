@@ -3,22 +3,29 @@
 // last, over Home's wallpaper. Each is a tile: its picture over its name, as Home has its icons. A name typed in the field is searched for
 // here, in the page, as Search's dialog finds it (components/QuickOpen.tsx useFound; ⌘K still opens the dialog).
 // Picking anything turns this tab into it, in its place, as an app's start page turns into the file picked there
-// (StartPane.tsx).
-import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+// (StartPane.tsx). In its corner is a button for every app there is, as a browser's new tab has one, in
+// a panel beside the page, as Pages has its own (components/Panels.tsx UnderPanel). Among the shell's pages is Create, as
+// a widget (components/CreateWidget.tsx).
+import { useEffect, useMemo, useRef, useState, type ReactNode, type Ref } from "react";
 import { useNavigate } from "react-router";
 import { AltoFace } from "../components/AltoFace";
 import { AppIcon } from "../components/AppIcon";
+import { IconButton } from "../components/Button";
+import { CreateWidget, type WidgetSize } from "../components/CreateWidget";
 import { FileGlyph } from "../components/Glyph";
 import { usePages } from "../components/HeaderNav";
 import { Icon } from "../components/Icon";
+import { UnderPanel, useIsMobile } from "../components/Panels";
 import { Wallpaper } from "../components/Wallpaper";
 import { HitIcon, goTo, useFound, type Hit, type Where } from "../components/QuickOpen";
-import { alone, appPane } from "../components/looks";
+import { alone, appPane, flatBar } from "../components/looks";
 import { listApps, onAppsChanged, type AppSummary } from "../lib/apps";
 import { useAssistant } from "../lib/assistant";
+import { mine } from "../lib/brought";
 import { tabAt } from "../lib/file-addresses";
 import { openApp, openHomeFile, type HomeFile } from "../lib/files";
 import { isAppItself } from "../lib/live-files";
+import { forkRefusal } from "../lib/fork";
 import { useOpenedApps } from "../lib/opened-apps";
 import { usePinned } from "../lib/pinned";
 import { useRemovals } from "../lib/remove-app";
@@ -28,6 +35,7 @@ import { useStorePlace } from "../lib/store-role";
 import { NEW_TAB_ID, pageTabAt } from "../lib/tab-ids";
 import { closeTab, replaceTab, setTabInfo } from "../lib/tabs";
 import { useFiles } from "../lib/use-files";
+import { useKept } from "../lib/use-kept";
 import { renameScreen } from "../lib/windows";
 
 /** The most it suggests: two rows of tiles on a wide screen. */
@@ -43,6 +51,68 @@ const failed = (e: unknown) => say(e instanceof Error ? e.message : String(e), t
 
 // A tile's picture for what has an icon and no picture of its own (a page of the shell): the icon on a tile, as a file's is (components/Glyph.tsx).
 const iconTile = "flex-none grid place-items-center size-14 rounded-[22%] bg-popover text-ink-secondary [box-shadow:inset_0_0_0_1px_var(--tile-edge)] [--icon:28px] [&>svg]:size-7 [&>.agent-dots]:scale-150";
+
+// A thing's tile: its picture, as large as the list around it says (--icon), over its name.
+const tile =
+  "w-full h-auto flex flex-col items-center gap-2 pt-3 pb-2 px-1 border-0 rounded-[14px] bg-transparent text-ink text-ui leading-ui [font-family:inherit] font-normal outline-none [transition:background-color_120ms_ease-out] [&:is(:hover,:focus-visible)]:bg-[color-mix(in_srgb,var(--kit-hover)_70%,transparent)] active:bg-kit-hover";
+
+function Tile({ thing, onPick }: { thing: Pick<Thing, "name" | "picture">; onPick: () => void }) {
+  return (
+    <button type="button" className={tile} onClick={onPick}>
+      {thing.picture}
+      <span className="flex-none max-w-full overflow-hidden text-ellipsis whitespace-nowrap">{thing.name}</span>
+    </button>
+  );
+}
+
+/** How wide the panel of apps is at first, as Pages' panels are, and the least and the most a drag of its edge makes it. */
+const APPS_WIDTH = 296;
+const APPS_LIMITS = [200, 480] as const;
+
+/**
+ * What is in the panel of apps: every app the person has, in Home's order, and under them Create's widget while
+ * it is off the page (`onCreateWidget` puts it back). `apps` is undefined until they are read.
+ */
+function Apps({ apps, onPick, onCreateWidget, onClose, ref }: { apps: Thing[] | undefined; onPick: (app: Thing) => void; onCreateWidget?: () => void; onClose: () => void; ref: Ref<HTMLDivElement> }) {
+  const store = useStorePlace().name;
+  return (
+    <div
+      ref={ref}
+      className="flex-1 min-h-0 flex flex-col outline-none"
+      tabIndex={-1}
+      onKeyDown={(e) => {
+        if (e.key !== "Escape") return;
+        e.preventDefault();
+        onClose();
+      }}
+    >
+      <header className="flex-none h-11 flex items-center pl-4 pr-2">
+        <h2 className="flex-1 min-w-0 m-0 text-body leading-body font-medium">Apps</h2>
+        <div className={flatBar}>
+          <IconButton icon="cancel-01" label="Close" tip="Close" onClick={onClose} />
+        </div>
+      </header>
+      <div className="flex-1 min-h-0 overflow-y-auto [overscroll-behavior:contain] [scrollbar-width:thin] px-2 pb-2">
+        {apps?.length === 0 && <p className="m-0 py-1 px-2 text-ui leading-ui text-kit-ink-2">No apps yet. Find some in {store}.</p>}
+        <ul className="list-none m-0 p-0 grid grid-cols-[repeat(auto-fill,minmax(84px,1fr))] gap-1 [--icon:48px]">
+          {apps?.map((app) => (
+            <li key={app.key} className="min-w-0">
+              <Tile thing={app} onPick={() => onPick(app)} />
+            </li>
+          ))}
+        </ul>
+        {onCreateWidget && (
+          <section className="mt-6" aria-label="Widgets">
+            <h3 className="m-0 mb-1 px-2 text-ui leading-ui font-normal text-kit-ink-2">Widgets</h3>
+            <div className="w-22">
+              <Tile thing={{ name: "Create", picture: <span className={iconTile}><Icon name="add-01" /></span> }} onPick={onCreateWidget} />
+            </div>
+          </section>
+        )}
+      </div>
+    </div>
+  );
+}
 
 export function NewTabPane({ active, side }: { active: boolean; side?: boolean }) {
   const navigate = useNavigate();
@@ -65,7 +135,7 @@ export function NewTabPane({ active, side }: { active: boolean; side?: boolean }
   const files = useMemo(() => (tree && !(tree instanceof Error) ? tree.files : []), [tree]);
   const apps = useMemo(() => (listed ?? []).filter((a) => !removing.has(a.id) && a.bundleId !== store && a.bundleId !== assistant), [listed, removing, store, assistant]);
 
-  const { pinned, suggested } = useMemo(() => {
+  const { pinned, suggested, all } = useMemo(() => {
     const ofFile = (file: HomeFile): Thing => ({ key: file.key, name: file.title, picture: <FileGlyph app={file.app} size={56} />, open: async () => ({ tab: await openHomeFile(file) }) });
     const ofApp = (app: AppSummary): Thing => ({
       key: appPin(app.id),
@@ -90,7 +160,7 @@ export function NewTabPane({ active, side }: { active: boolean; side?: boolean }
       ...own.flatMap((file) => (file.at && !pins.includes(file.key) ? [{ at: Math.max(file.at, file.updated ?? 0), thing: ofFile(file) }] : [])),
       ...apps.flatMap((app) => (pins.includes(appPin(app.id)) ? [] : [{ at: opened[app.id]?.last ?? 0, thing: ofApp(app) }])),
     ];
-    return { pinned, suggested: used.sort((a, b) => b.at - a.at).slice(0, SUGGESTED).map((u) => u.thing) };
+    return { pinned, suggested: used.sort((a, b) => b.at - a.at).slice(0, SUGGESTED).map((u) => u.thing), all: mine(apps).map(ofApp) };
   }, [files, apps, pins, opened]);
   // The shell's own pages (components/HeaderNav.tsx): each opens as a tab, in this one's place.
   const places = pages.map((p): Thing => ({ key: p.href, name: p.name, picture: <span className={iconTile}>{p.media}</span>, open: async () => ({ path: p.href }) }));
@@ -117,6 +187,21 @@ export function NewTabPane({ active, side }: { active: boolean; side?: boolean }
   };
   const pick = (open: () => Promise<Where | undefined>) => void open().then(go, failed);
 
+  // The panel of apps: beside the page, kept open and as wide as it was left on this device, as Pages keeps its own; on a
+  // phone a sheet, which never comes up by itself.
+  const phone = useIsMobile();
+  const [beside, setBeside] = useKept("alto:new-tab-apps", false);
+  const [sheet, setSheet] = useState(false);
+  const [width, setWidth] = useKept("alto:new-tab-apps-width", APPS_WIDTH);
+  const showsApps = phone ? sheet : beside;
+  const setShowsApps = phone ? setSheet : setBeside;
+  const appsButton = useRef<HTMLButtonElement>(null);
+  const appsPanel = useRef<HTMLDivElement>(null);
+
+  // Create's widget: its size, kept on this device, or "off" once the person took it off the page.
+  const [create, setCreate] = useKept<WidgetSize | "off">("alto:new-tab-create", "medium");
+  const copies = useMemo(() => mine(apps).filter((a) => !forkRefusal(a)), [apps]);
+
   // A name typed: what it finds, the best match of each kind first, and the row the keys are on.
   const field = useRef<HTMLInputElement>(null);
   const [query, setQuery] = useState("");
@@ -128,20 +213,14 @@ export function NewTabPane({ active, side }: { active: boolean; side?: boolean }
     if (active && !matchMedia("(hover: none)").matches) field.current?.focus({ preventScroll: true });
   }, [active]);
 
-  const tiles = (label: string, things: Thing[]) => (
-    <section className="flex flex-col gap-2" aria-label={label}>
+  const tiles = (label: string, things: Thing[], widget?: ReactNode) => (
+    <section className="@container flex flex-col gap-2" aria-label={label}>
       <h2 className="m-0 px-1 text-ui leading-ui font-normal text-kit-ink-2">{label}</h2>
-      <ul className="list-none m-0 p-0 grid grid-cols-[repeat(auto-fill,minmax(96px,1fr))] gap-1">
+      <ul className="list-none m-0 p-0 grid grid-cols-[repeat(auto-fill,minmax(96px,1fr))] gap-1 [--icon:56px]">
+        {widget}
         {things.map((t) => (
           <li key={t.key}>
-            <button
-              type="button"
-              className="w-full h-auto flex flex-col items-center gap-2 pt-3 pb-2 px-1 border-0 rounded-[14px] bg-transparent text-ink text-ui leading-ui [font-family:inherit] font-normal outline-none [--icon:56px] [transition:background-color_120ms_ease-out] [&:is(:hover,:focus-visible)]:bg-[color-mix(in_srgb,var(--kit-hover)_70%,transparent)] active:bg-kit-hover"
-              onClick={() => pick(t.open)}
-            >
-              {t.picture}
-              <span className="flex-none max-w-full overflow-hidden text-ellipsis whitespace-nowrap">{t.name}</span>
-            </button>
+            <Tile thing={t} onPick={() => pick(t.open)} />
           </li>
         ))}
       </ul>
@@ -153,7 +232,25 @@ export function NewTabPane({ active, side }: { active: boolean; side?: boolean }
     // so the header's glass has the wallpaper too, and what is on the page starts under the header and scrolls over it.
     <div className={`${appPane} new-tab-pane ${active ? " active [.app-host.active_&.app-pane]:visible" : ""}${side ? " side" : ""}`} data-app-id={NEW_TAB_ID} inert={!active}>
       <Wallpaper />
-      <div className="absolute inset-0 overflow-y-auto [overscroll-behavior:contain] pt-[var(--header-h)]">
+      {/* Beside the open panel the page keeps to the room that is left, as beside the shell's own (Layout.tsx .main). */}
+      <div
+        className="absolute inset-0 overflow-y-auto [overscroll-behavior:contain] pt-[var(--header-h)] motion-safe:[transition:right_300ms_var(--kit-ease)] [.shell:has(.panel-edge[data-sizing])_&]:[transition:none]"
+        style={{ right: beside && !phone ? width + 16 : 0 }}
+      >
+      <div className="absolute top-[calc(var(--header-h)_+_8px)] right-3 z-1">
+        <IconButton
+          ref={appsButton}
+          icon="grid-view"
+          label="Apps"
+          tip="Apps"
+          aria-expanded={showsApps}
+          onClick={(e) => {
+            setShowsApps(!showsApps);
+            // Opened from the keyboard, the panel has the focus next.
+            if (!showsApps && e.detail === 0) requestAnimationFrame(() => appsPanel.current?.focus({ preventScroll: true }));
+          }}
+        />
+      </div>
       <div className="w-full max-w-160 my-0 mx-auto pt-[min(14vh,120px)] px-4 pb-[calc(32px_+_var(--safe-bottom))] flex flex-col gap-8" role="region" aria-label="New tab">
         <div className="flex flex-col items-center gap-6">
           <AltoFace size={48} />
@@ -233,12 +330,26 @@ export function NewTabPane({ active, side }: { active: boolean; side?: boolean }
         ) : (
           <>
             {pinned.length > 0 && tiles("Pinned", pinned)}
-            {tiles("Alto", places)}
+            {tiles("Alto", places, create !== "off" && <CreateWidget size={create} copies={copies} onSize={setCreate} onRemove={() => setCreate("off")} />)}
             {suggested.length > 0 && tiles("Suggested", suggested)}
           </>
         )}
       </div>
       </div>
+      {showsApps && (
+        <UnderPanel at="right" sheet={phone} label="Apps" width={width} limits={APPS_LIMITS} onWidth={setWidth}>
+          <Apps
+            ref={appsPanel}
+            apps={listed && all}
+            onPick={(app) => pick(app.open)}
+            onCreateWidget={create === "off" ? () => setCreate("medium") : undefined}
+            onClose={() => {
+              setShowsApps(false);
+              appsButton.current?.focus({ preventScroll: true });
+            }}
+          />
+        </UnderPanel>
+      )}
     </div>
   );
 }

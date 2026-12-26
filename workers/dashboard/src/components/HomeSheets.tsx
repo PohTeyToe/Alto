@@ -13,7 +13,7 @@ import { Tooltip } from "./Tooltip";
 import { WIDGET_SLOT } from "./FileWidgets";
 import type { HomeDrag } from "./useHomeDrag";
 import { chooses } from "alto-ui/marquee";
-import { appFieldError, appGrid, homeGridCells, iconTile, sheetLook } from "./looks";
+import { appFieldError, appGrid, homeGridCells, iconTile, sheetLook, widgetCard } from "./looks";
 
 
 
@@ -29,10 +29,6 @@ const appList = "app-list [.home-column_&]:grid-cols-[1fr] [.home-column_&]:gap-
 const widgetSays = "widget-says place-self-center text-muted-foreground text-[length:12px] leading-[16px]";
 
 const appLabel = "app-label max-w-full overflow-hidden text-ellipsis whitespace-nowrap text-caption leading-caption [&>.skeleton]:my-[3px] [&>.skeleton]:mx-auto [.home-grid_&]:max-w-full [.home-grid_&]:text-[length:13px] [.home-grid_&]:font-normal [.home-grid_&]:leading-[18px] [.home-grid_.app-widget_&]:justify-self-center";
-
-const widgetCard = "widget-card overflow-hidden rounded-widget bg-popover grid min-h-0 outline outline-tile-edge text-left [&>.skeleton]:block";
-
-
 
 /** An app's cell: its icon over its name; picked, it takes the blue of what is selected. */
 const appIcon = [

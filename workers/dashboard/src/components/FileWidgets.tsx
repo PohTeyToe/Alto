@@ -25,6 +25,13 @@ export interface FileWidget {
   show: () => Promise<{ appId: string; liveFile: LiveFile }>;
 }
 
+/** A widget's sizes, as its menu has them (MenuParts.tsx MenuChoices). */
+export const WIDGET_SIZES = [
+  { value: "small", label: "Small widget", icon: "square" },
+  { value: "medium", label: "Medium widget", icon: "rectangular" },
+  { value: "large", label: "Large widget", icon: "layout-bottom" },
+] as const;
+
 function Frame({ widget, paused, onState }: { widget: FileWidget; paused: boolean; onState: (key: string, state: WidgetState | undefined) => void }) {
   const box = useRef<HTMLDivElement>(null);
   const [shown, setShown] = useState(false);

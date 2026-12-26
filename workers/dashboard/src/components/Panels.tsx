@@ -291,10 +291,11 @@ export function Split({ id, side, at = "left", size, open, onOpenChange, childre
  * A panel under the shell's header, as an app has one under its bar (the kit's Panel, apps/pages): a card along the
  * window's left or right side, 8px in, which comes in from that side as the kit's does. The page keeps to the room that
  * is left (Layout.tsx `.main`), so the card covers none of it. Its inner edge is dragged to size it, as Pages' App info is.
- * There only while it is open.
+ * There only while it is open. `sheet`: on a phone, a card at the foot of the page, as wide as it is, over what is there.
  */
-export function UnderPanel({ at = "left", label, width, limits: [min, max], onWidth, className = "", ref, children }: {
+export function UnderPanel({ at = "left", sheet, label, width, limits: [min, max], onWidth, className = "", ref, children }: {
   at?: "left" | "right";
+  sheet?: boolean;
   label: string;
   /** How wide it is, in px, and the least and most a drag makes it. */
   width: number;
@@ -310,29 +311,31 @@ export function UnderPanel({ at = "left", label, width, limits: [min, max], onWi
     <>
       <aside
         ref={ref}
-        className={`under-panel absolute z-5 top-[calc(var(--header-h)_+_5px)] bottom-[max(8px,var(--safe-bottom))] flex flex-col overflow-hidden rounded-[16px] bg-kit-surface shadow-kit-pill motion-safe:[animation:under-panel_300ms_var(--kit-ease)] ${className}`}
-        style={{ [at]: edge, width, "--from": at === "left" ? "calc(-100% - 8px)" : "calc(100% + 8px)" } as CSSProperties}
+        className={`under-panel absolute z-5 ${sheet ? "inset-x-2 max-h-[60%] shadow-kit-menu" : "top-[calc(var(--header-h)_+_5px)] shadow-kit-pill"} bottom-[max(8px,var(--safe-bottom))] flex flex-col overflow-hidden rounded-[16px] bg-kit-surface motion-safe:[animation:under-panel_300ms_var(--kit-ease)] ${className}`}
+        style={{ ...(sheet ? { "--from-foot": "calc(100% + 8px)" } : { [at]: edge, width, "--from": at === "left" ? "calc(-100% - 8px)" : "calc(100% + 8px)" }) } as CSSProperties}
         aria-label={label}
       >
         {children}
       </aside>
       {/* Its inner edge: 8px to take hold of, over the gap between the card and the page, and a hairline under the pointer. */}
-      <div
-        className="panel-edge absolute z-6 top-[calc(var(--header-h)_+_21px)] bottom-6 w-2 cursor-col-resize touch-none after:content-[''] after:absolute after:inset-y-0 after:inset-x-[3px] after:rounded-[1px] after:[transition:background-color_120ms_ease-out] [&:is(:hover,:active,[data-sizing])]:after:bg-[color-mix(in_srgb,var(--kit-ink-3)_50%,transparent)]"
-        style={{ [at]: `calc(${edge} + ${width - 4}px)` }}
-        role="separator"
-        aria-orientation="vertical"
-        aria-label={`Width of ${label}`}
-        data-sizing={sizing || undefined}
-        onPointerDown={(e) => (e.currentTarget.setPointerCapture(e.pointerId), setSizing(true))}
-        onPointerMove={(e) => {
-          if (!sizing) return;
-          const card = e.currentTarget.previousElementSibling!.getBoundingClientRect();
-          onWidth(Math.round(Math.min(max, Math.max(min, at === "left" ? e.clientX - card.left : card.right - e.clientX))));
-        }}
-        onPointerUp={() => setSizing(false)}
-        onPointerCancel={() => setSizing(false)}
-      />
+      {!sheet && (
+        <div
+          className="panel-edge absolute z-6 top-[calc(var(--header-h)_+_21px)] bottom-6 w-2 cursor-col-resize touch-none after:content-[''] after:absolute after:inset-y-0 after:inset-x-[3px] after:rounded-[1px] after:[transition:background-color_120ms_ease-out] [&:is(:hover,:active,[data-sizing])]:after:bg-[color-mix(in_srgb,var(--kit-ink-3)_50%,transparent)]"
+          style={{ [at]: `calc(${edge} + ${width - 4}px)` }}
+          role="separator"
+          aria-orientation="vertical"
+          aria-label={`Width of ${label}`}
+          data-sizing={sizing || undefined}
+          onPointerDown={(e) => (e.currentTarget.setPointerCapture(e.pointerId), setSizing(true))}
+          onPointerMove={(e) => {
+            if (!sizing) return;
+            const card = e.currentTarget.previousElementSibling!.getBoundingClientRect();
+            onWidth(Math.round(Math.min(max, Math.max(min, at === "left" ? e.clientX - card.left : card.right - e.clientX))));
+          }}
+          onPointerUp={() => setSizing(false)}
+          onPointerCancel={() => setSizing(false)}
+        />
+      )}
     </>
   );
 }

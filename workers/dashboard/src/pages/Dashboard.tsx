@@ -14,7 +14,7 @@ import {
 import { ViewMenu, ViewRows } from "../components/HeaderMenus";
 import { AppFileItems } from "../components/AppFileItems";
 import { Menu, MenuChoices, MenuItem, MenuLabel, MenuSeparator } from "../components/Menu";
-import { FileWidgets, type FileWidget, type WidgetState } from "../components/FileWidgets";
+import { FileWidgets, WIDGET_SIZES, type FileWidget, type WidgetState } from "../components/FileWidgets";
 import { SkeletonReveal } from "../components/SkeletonReveal";
 import { useHomeDrag, type HomeLayout } from "../components/useHomeDrag";
 import { usePullToRefresh } from "../components/usePullToRefresh";
@@ -970,9 +970,7 @@ export function Dashboard() {
                 value={menuPin.view ?? "icon"}
                 options={[
                   { value: "icon", label: "Icon", icon: "grid-view" },
-                  { value: "small", label: "Small widget", icon: "square" },
-                  { value: "medium", label: "Medium widget", icon: "rectangular" },
-                  { value: "large", label: "Large widget", icon: "layout-bottom" },
+                  ...WIDGET_SIZES,
                 ]}
                 onChange={(view) => void setHomePinView(menuPin.key, view === "icon" ? undefined : view).catch(fail)}
               />

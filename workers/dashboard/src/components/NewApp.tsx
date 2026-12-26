@@ -36,6 +36,8 @@ export function useNewApp() {
   const start = () => setSheet("start");
   const create = () => setSheet("create");
   const fromUrl = () => setSheet("url");
+  // The assistant's page is a member's: signed out, sign-in comes first and comes back to it.
+  const assistant = () => void (account === "signed-out" ? signIn("/chat") : navigate("/chat"));
   const withAgents = () => void window.open(AGENTS_DOCS, "_blank", "noopener,noreferrer");
   const actions: { icon: IconName; label: string; onClick: () => void }[] = [
     { icon: "pencil-edit-02", label: "Create app", onClick: create },
@@ -43,9 +45,13 @@ export function useNewApp() {
     { icon: "file-01", label: "App file", onClick: file.pick },
     { icon: "git-branch", label: "Build with agents", onClick: withAgents },
   ];
+  /** The ways besides the dialog's two large ones. */
+  const more = actions.slice(1);
   return {
     start,
     create,
+    assistant,
+    more,
     fromUrl,
     fromFile: file.pick,
     withAgents,
@@ -60,10 +66,9 @@ export function useNewApp() {
             <StartDialog
               onClose={close}
               onScratch={create}
-              // The assistant's page is a member's: signed out, sign-in comes first and comes back to it.
-              onAssistant={() => (account === "signed-out" ? signIn("/chat") : navigate("/chat"))}
+              onAssistant={assistant}
               onCopy={fork}
-              more={actions.slice(1)}
+              more={more}
             />
           )}
           {sheet === "create" && (
