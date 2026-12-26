@@ -73,7 +73,9 @@ export function Editor({ component: opened, components, commands, once, connecti
   /** Which new one this is, for `once`. */
   const [dialog] = useState(() => crypto.randomUUID());
   /** What the code's file is called while the person hasn't named it: after the component, once Add is pressed. */
-  const unnamed = useRef(UNNAMED);
+  const unnamed = useRef<string | undefined>(UNNAMED);
+  // Named or deleted by hand: another file that gets this name later is theirs.
+  if (!draft.files.some((f) => f.path === unnamed.current)) unnamed.current = undefined;
   const latest = useRef(draft);
   latest.current = draft;
   const dirty = !same(draft, base);
@@ -107,12 +109,17 @@ export function Editor({ component: opened, components, commands, once, connecti
       }
       // The code's file is called what the component is, unless the person called it something. Before it is sent: they
       // may type on in it, and a file of another name is another field.
-      if (!component) {
-        const path = `${nameFor(draft.title, [])}.tsx`;
-        setDraft((shown = { ...draft, files: draft.files.map((f) => (f.path === unnamed.current ? { ...f, path } : f)) }));
-        unnamed.current = path;
+      const auto = component ? undefined : draft.files.find((f) => f.path === unnamed.current);
+      if (auto) {
+        // A file is told from the others by its path (Files), so never one that another has.
+        const taken = draft.files.filter((f) => f !== auto).map((f) => f.path.replace(/\.[jt]sx?$/, ""));
+        shown = { ...draft, files: draft.files.map((f) => (f === auto ? { ...f, path: `${nameFor(draft.title, taken)}.tsx` } : f)) };
       }
       const checked = draftOf(shown);
+      if (auto) {
+        unnamed.current = shown.files[draft.files.indexOf(auto)]!.path;
+        setDraft(shown);
+      }
       const saved = component
         ? { ...component, ...checked, ...(await commands.save(component.id, version, checked)) }
         : await once(dialog, async (id, n) => ({ ...checked, id, ...(await commands.add(id, checked, n)) }));
