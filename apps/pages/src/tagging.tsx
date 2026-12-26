@@ -1,14 +1,16 @@
 // The "@" menu: who, which day, and what of the person's there is to name, in tabs. The page has it where the caret is
-// (main.tsx), and Ask Alto over its field (chat.tsx), where a pick also goes with the message. How it is drawn, and its
+// (main.tsx), and Ask Alto over its field (useOffers), where a pick also goes with the message. How it is drawn, and its
 // keys, are the kit's (alto-ui/kit/sign-menu), as the page's "/" menu's are.
 import type { Linkable, LiveWorkerProfile } from "@alto-os/sdk";
 import { FolderLibraryIcon, UserAdd01Icon } from "@hugeicons/core-free-icons";
+import type { Offers } from "alto-ui/ask-alto";
 import { Avatar, type AnyIcon } from "alto-ui/kit";
-import { linkIcon, SignMenu } from "alto-ui/kit/sign-menu";
-import { useEffect, useState, type CSSProperties, type ReactNode } from "react";
+import { linkIcon, SignMenu, type SignRow } from "alto-ui/kit/sign-menu";
+import { useCallback, useEffect, useState, type CSSProperties, type ReactNode } from "react";
 import { PageMark } from "./glyphs";
 import { linkOf } from "./inline";
 import type { Listed } from "./main";
+import { readPage } from "./reach";
 
 /** The tabs of the "@" menu, and the days it offers, by how far off they are. */
 const TABS = ["All", "People", "Files", "Apps", "Chats"] as const;
@@ -103,3 +105,31 @@ export function useTags(typed: string | undefined, { file, self, members, onMemb
 export const TagMenu = ({ tags, ...rest }: { tags: ReturnType<typeof useTags>; at: number; onAt: (row: number) => void; onPick: (row: Tag) => void; style: CSSProperties }) => (
   <SignMenu label="Tag a person, a day, a file, an app or a chat" tabs={TABS} tab={tags.tab} onTab={tags.openTab} note={tags.note} rows={tags.found} named={tags.tab === "All"} {...rest} />
 );
+
+/** The same menu for Ask Alto. A person or a day is words, and anything else goes with the message, by its name in the words too where an "@" was typed for it. */
+export const useOffers = (sources: TagSources) =>
+  useCallback(
+    (typed: string | undefined, first: SignRow[]): Offers => {
+      const tags = useTags(typed, sources, first as Tag[]);
+      return {
+        rows: tags.found,
+        tab: tags.tab,
+        next: tags.next,
+        any: tags.any,
+        waiting: tags.waiting,
+        menu: (at) => <TagMenu tags={tags} {...at} />,
+        pick: (row, byButton) => {
+          const { kind, page, link, text = "" } = row as Tag;
+          if (kind === "names") return void tags.names();
+          return {
+            words: kind !== "tag" || (byButton && (page || link)) ? "" : `${text} `,
+            then: kind === "share" ? sources.onShare : undefined,
+            give: page
+              ? { name: text, read: async () => ({ type: "text", name: text, about: { page: text, address: `page:${page.file.actor!}` }, data: await readPage(page.file.actor!) }) }
+              : link && { name: text, read: () => ({ ...link, type: "link" }) },
+          };
+        },
+      };
+    },
+    [sources],
+  );

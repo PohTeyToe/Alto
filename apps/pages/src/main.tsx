@@ -71,6 +71,7 @@ import {
 import { alto, CloudError, type AppFile, type Linkable, type LiveWorker, type LiveWorkerProfile } from "@alto-os/sdk";
 import { cloudTransport } from "@alto-os/sdk/statewire";
 import { useAppName } from "alto-ui/app-name";
+import { AskAlto } from "alto-ui/ask-alto";
 import { commitFirst, composing } from "alto-ui/keys";
 import { copyText } from "alto-ui/clipboard";
 import { errorText } from "alto-ui/error-text";
@@ -90,7 +91,6 @@ import { addComment, apply, CODES, COMMENTS, diff, editComment, gridText, MAX, s
 import type { About, Commands, State } from "../backend/src/host";
 import { GLYPHS } from "../backend/src/glyphs";
 import { assistantOf } from "./assistant";
-import { Chat } from "./chat";
 import { filesOf, fromText, gridIn, rowsOf, toDocument, toPlain, toText } from "./clip";
 import { Editor } from "./editor";
 import { drawn, GLYPH, glyphOf, PageIcon, PageMark } from "./glyphs";
@@ -102,7 +102,7 @@ import { Example, type Ran } from "./example";
 import { componentsOf } from "./react";
 import { Files, Sandbox, SandboxHead } from "./sandbox";
 import { DocTable } from "./table";
-import { sayDay, TagMenu, useTags, type Tag, type TagSources } from "./tagging";
+import { sayDay, TagMenu, useOffers, useTags, type Tag, type TagSources } from "./tagging";
 import { BIT, COLORS, fromMarkdown, inAlto, isTag, linkOf, pageOf, plain, type Color, type Mark } from "./inline";
 import { AppPage } from "./app";
 import { DocGrid } from "./grid";
@@ -132,6 +132,12 @@ function optimistic(draft: State, command: Statewire.Command<Commands>) {
   }
 }
 
+/** What to ask Alto first, for a page with nothing on it, one with writing, and one that is only read. */
+const STARTS = {
+  blank: ["Draft a project plan", "Write meeting notes to fill in", "Make a packing list for a week away", "Outline a blog post"],
+  written: ["Summarize this page", "Fix the spelling and grammar", "Make it shorter", "Suggest a title and an icon"],
+  read: ["Summarize this page", "What are the main points?", "Explain this simply"],
+};
 /** The sections the menus of blocks are in, in their order, after Base's DocSlashMenu. */
 const GROUPS = ["Alto", "People", "Dates", "Files", "Apps", "Chats", "Pages", "Components", "Basic", "Advanced"] as const;
 type Group = (typeof GROUPS)[number];
@@ -1533,6 +1539,7 @@ function Sheet({ file, state, canEdit, people, members, onMembers, cursors, onWh
     [],
   );
   const sources = useMemo((): TagSources => ({ file, self: self.id, members, onMembers, onShare, listed, linkable, onLinkable: readLinkable }), [file, self.id, members, onMembers, onShare, listed, linkable, readLinkable]);
+  const offers = useOffers(sources);
   const tags = useTags(typed, sources);
   const found: Offer[] = typed !== undefined ? tags.found : slash ? offered.filter((k) => k.kind !== "app" && (k.kind !== "example" || project) && `${k.label} ${k.kind} ${k.find}`.toLowerCase().includes(slash.query.trim().toLowerCase())) : [];
   /** A row of the "/" or "@" menu, picked: a block of its kind, a name in the words, or what the page does, with the sign taken out first. */
@@ -2075,7 +2082,13 @@ function Sheet({ file, state, canEdit, people, members, onMembers, cursors, onWh
           <img src="/icon.svg" alt="" />
         </button>
       </Tip>
-      <Chat assistant={assistant} canEdit={canEdit} blank={blank} sources={sources} />
+      <AskAlto
+        assistant={assistant}
+        about={canEdit ? "Ask about this page, or say what to write or change." : "Ask about this page."}
+        starts={STARTS[!canEdit ? "read" : blank ? "blank" : "written"]}
+        placeholder={canEdit ? "Ask, or say what to write" : "Ask about this page"}
+        useOffers={offers}
+      />
       <header className="bar">
         <div className="bar-side">
           {/* The panel of the person's pages, at the left. Its icon says what a press does, and it is tinted while the panel is open, as a button that is on. */}

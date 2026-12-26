@@ -1,33 +1,46 @@
-// Ask Alto, the assistant's chat (assistant.ts), after aiellie.apps' Decks (its chat.tsx): a bubble in the window's lower right
-// corner, and once it is pressed a card there with what was said and a field to write in. What is said is the
-// assistant's, so the card goes on where it was left, and the bubble says when it works or has answered meanwhile.
+// Ask Alto, an assistant's chat (assistant.ts), after aiellie.apps' Decks (its chat.tsx): a bubble in the window's lower
+// right corner, and once it is pressed a card there with what was said and a field to write in. What is said is the
+// assistant's, so the card goes on where it was left, and the bubble says when it works or has answered meanwhile. What
+// it is about, what to ask it first and what an "@" offers are the app's (Pages, Registry).
 import { alto } from "@alto-os/sdk";
 import { Add01Icon, ArrowUp02Icon, Image01Icon, Mic01Icon, MinusSignIcon, PencilEdit02Icon, StopIcon, Tick02Icon, Upload01Icon } from "@hugeicons/core-free-icons";
-import { ACCEPT, attach } from "alto-ui/attach";
-import { canDictate, dictate } from "alto-ui/dictate";
-import { errorText } from "alto-ui/error-text";
-import { commitFirst, composing, escapes } from "alto-ui/keys";
-import { ComposerFiles, Icon, IconButton, keep, Notice, ShimmerText, Tip, Trace, TraceStep, type ComposerFile } from "alto-ui/kit";
-import { AltoLogo } from "alto-ui/kit/logos";
-import { Float, linkIcon, menuKey, useAt } from "alto-ui/kit/sign-menu";
-import { lazy, memo, Suspense, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { lazy, memo, Suspense, useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { isBusy, useAssistant, type Assistant, type Given, type Part, type Turn } from "./assistant";
-import { readPage } from "./reach";
-import { TagMenu, useTags, type Tag, type TagSources } from "./tagging";
-import "./chat.css";
+import { ACCEPT, attach } from "./attach";
+import { canDictate, dictate } from "./dictate";
+import { errorText } from "./error-text";
+import { commitFirst, composing, escapes } from "./keys";
+import { ComposerFiles, Icon, IconButton, keep, Notice, ShimmerText, Tip, Trace, TraceStep, type ComposerFile } from "./kit";
+import { AltoLogo } from "./kit/logos";
+import { Float, linkIcon, menuKey, useAt, type SignRow } from "./kit/sign-menu";
+import "./ask-alto.css";
 
 /** The highest the field gets before it scrolls. */
 const FIELD = 132;
 
-/** What to ask first, for a page with nothing on it, one with writing, and one that is only read. */
-const STARTS = {
-  blank: ["Draft a project plan", "Write meeting notes to fill in", "Make a packing list for a week away", "Outline a blog post"],
-  written: ["Summarize this page", "Fix the spelling and grammar", "Make it shorter", "Suggest a title and an icon"],
-  read: ["Summarize this page", "What are the main points?", "Explain this simply"],
+/** What an "@" in the field offers. */
+export type Offers = {
+  rows: SignRow[];
+  /** The tab it is on: another starts at the first row. */
+  tab: string;
+  /** Goes to a tab further on, or back. */
+  next: (by: number) => void;
+  /** There is something to show: a tab may be empty while another isn't. */
+  any: boolean;
+  /** Its rows are on their way: the menu waits for them. */
+  waiting?: boolean;
+  menu: (at: { at: number; onAt: (row: number) => void; onPick: (row: SignRow) => void; style: CSSProperties }) => ReactNode;
+  /** What a row picked puts in the place of the "@", what goes with the message for it, and what else it does. With nothing the menu stays. */
+  pick: (row: SignRow, byButton: boolean) => { words?: string; give?: { name: string; read: () => Given | Promise<Given> }; then?: () => void } | undefined;
 };
+/**
+ * `about`: a line on what it is for, over a few things to ask first (`starts`). `placeholder`: the field's. `useOffers`: a
+ * hook, what the "@" menu has for what was `typed` after it (undefined: it is closed), `first` before the rest.
+ */
+type Words = { about: string; starts: string[]; placeholder: string };
+type UseOffers = (typed: string | undefined, first: SignRow[]) => Offers;
 
-/** `blank`: the page has nothing on it yet. `canEdit`: the person can change it, so the assistant can. */
-export const Chat = memo(function Chat({ assistant, canEdit, blank, sources }: { assistant: Assistant; canEdit: boolean; blank: boolean; sources: TagSources }) {
+export const AskAlto = memo(function AskAlto({ assistant, about, starts, placeholder, useOffers }: { assistant: Assistant; useOffers: UseOffers } & Words) {
   const open = useAssistant(assistant, (a) => a.open);
   const said = useAssistant(assistant, (a) => a.turns.length > 0);
   const busy = useAssistant(assistant, (a) => a.turns.some(isBusy));
@@ -43,7 +56,7 @@ export const Chat = memo(function Chat({ assistant, canEdit, blank, sources }: {
     return (
       <Tip label={busy ? "Alto is working" : "Ask Alto"} side="left">
         <button ref={bubble} type="button" className="chat-bubble" aria-label={busy ? "Ask Alto: working" : news ? "Ask Alto: answered" : "Ask Alto"} onClick={() => assistant.set({ open: true, news: false })}>
-          <Icon name={AltoLogo} size={20} />
+          <Icon name={AltoLogo} size={36} />
           {(busy || news) && <span className="chat-news">{busy && <span className="spin chat-spin" />}</span>}
         </button>
       </Tip>
@@ -70,14 +83,14 @@ export const Chat = memo(function Chat({ assistant, canEdit, blank, sources }: {
         {said && <IconButton icon={PencilEdit02Icon} label="New chat" side="top" onClick={() => assistant.clear()} />}
         <IconButton icon={MinusSignIcon} label="Minimize" side="top" onClick={(e) => away(!e.detail)} />
       </header>
-      <Messages assistant={assistant} canEdit={canEdit} blank={blank} />
-      <Composer assistant={assistant} canEdit={canEdit} sources={sources} />
+      <Messages assistant={assistant} about={about} starts={starts} />
+      <Composer assistant={assistant} placeholder={placeholder} useOffers={useOffers} />
     </section>
   );
 });
 
 /** The messages, at the newest words for as long as the person doesn't scroll away from them. With none yet, what to ask first. */
-function Messages({ assistant, canEdit, blank }: { assistant: Assistant; canEdit: boolean; blank: boolean }) {
+function Messages({ assistant, about, starts }: { assistant: Assistant } & Omit<Words, "placeholder">) {
   const turns = useAssistant(assistant, (a) => a.turns);
   const box = useRef<HTMLDivElement>(null);
   const awayRef = useRef(false);
@@ -85,7 +98,6 @@ function Messages({ assistant, canEdit, blank }: { assistant: Assistant; canEdit
   useLayoutEffect(() => {
     if (!awayRef.current) box.current!.scrollTop = box.current!.scrollHeight;
   }, [turns]);
-  const starts = STARTS[!canEdit ? "read" : blank ? "blank" : "written"];
   return (
     <div
       ref={box}
@@ -103,7 +115,7 @@ function Messages({ assistant, canEdit, blank }: { assistant: Assistant; canEdit
         </div>
       ) : (
         <div className="chat-welcome">
-          <p>{canEdit ? "Ask about this page, or say what to write or change." : "Ask about this page."}</p>
+          <p>{about}</p>
           <div className="chat-starts" role="group" aria-label="Things to ask">
             {starts.map((words) => (
               <button key={words} type="button" className="chat-start" onMouseDown={keep} onClick={() => assistant.set({ words })}>
@@ -121,7 +133,7 @@ function Messages({ assistant, canEdit, blank }: { assistant: Assistant; canEdit
 const Said = memo(function Said({ assistant, turn, last }: { assistant: Assistant; turn: Turn; last: boolean }) {
   const { id, words, files, parts, state, error } = turn;
   const busy = isBusy(turn);
-  // What it did to the page, one after another, is one list.
+  // What it did, one after another, is one list.
   const pieces: (Part | Part[])[] = [];
   for (const part of parts) {
     const before = pieces.at(-1);
@@ -172,8 +184,8 @@ const Said = memo(function Said({ assistant, turn, last }: { assistant: Assistan
   );
 });
 
-/** What draws Markdown is a good part of the page's code, so it comes once the chat is open. Until then, and without it, words are drawn as they were written. */
-const markdown = () => import("alto-ui/markdown").then((m) => ({ default: m.Markdown }), () => ({ default: Plain }));
+/** What draws Markdown is a good part of an app's code, so it comes once the chat is open. Until then, and without it, words are drawn as they were written. */
+const markdown = () => import("./markdown").then((m) => ({ default: m.Markdown }), () => ({ default: Plain }));
 const Markdown = lazy(markdown);
 const Plain = ({ text }: { text: string }) => (
   <div className="prose">
@@ -212,10 +224,10 @@ const chipOf = (f: Given, i: number): ComposerFile => ({
 });
 
 /** What "@" and the plus offer before the rest: something from this device. */
-const UPLOAD: Tag[] = [{ kind: "upload", label: "Upload a file", icon: Upload01Icon, about: "A picture or text", group: "" }];
+const UPLOAD: SignRow[] = [{ kind: "upload", label: "Upload a file", icon: Upload01Icon, about: "A picture or text", group: "" }];
 
 /** What is attached, over the field, as tall as its words up to a few lines, between the plus and what dictates and sends, or stops what is being answered. */
-function Composer({ assistant, canEdit, sources }: { assistant: Assistant; canEdit: boolean; sources: TagSources }) {
+function Composer({ assistant, placeholder, useOffers }: { assistant: Assistant; placeholder: string; useOffers: UseOffers }) {
   const words = useAssistant(assistant, (a) => a.words);
   const files = useAssistant(assistant, (a) => a.files);
   const busy = useAssistant(assistant, (a) => a.turns.some(isBusy));
@@ -250,27 +262,25 @@ function Composer({ assistant, canEdit, sources }: { assistant: Assistant; canEd
   const leave = (id: string) => (waits.current.delete(id), setReading((was) => was.filter((one) => one.id !== id)));
   const add = (list: File[]) => list.forEach((one) => void give(one.name, () => attach(one)));
 
-  // The page's "@" menu (tagging.tsx), over the field.
+  // The "@" menu, over the field.
   const picker = useRef<HTMLInputElement>(null);
   const box = useRef<HTMLDivElement>(null);
   const sign = useAt(field, words, (words) => assistant.set({ words }));
   const { query, put, close } = sign;
   const [row, setRow] = useState(0);
-  const tags = useTags(query?.trim().toLowerCase(), sources, UPLOAD);
-  const at = Math.min(row, tags.found.length - 1);
-  useEffect(() => setRow(0), [query, tags.tab]);
+  const offers = useOffers(query?.trim().toLowerCase(), UPLOAD);
+  const at = Math.min(row, offers.rows.length - 1);
+  useEffect(() => setRow(0), [query, offers.tab]);
   useEffect(() => {
-    if (query !== undefined && !tags.any && !tags.waiting) close();
+    if (query !== undefined && !offers.any && !offers.waiting) close();
   });
-  /** A row, picked: a person or a day is words, and anything else goes with the message, by its name in the words too where an "@" was typed for it. */
-  const pick = (k: Tag) => {
-    if (k.kind === "names") return tags.names();
-    const { page, link, text = "" } = k;
-    put(k.kind !== "tag" || (sign.byButton && (page || link)) ? "" : `${text} `);
-    if (k.kind === "upload") picker.current!.click();
-    else if (k.kind === "share") sources.onShare();
-    else if (page) void give(text, async () => ({ type: "text", name: text, page: page.file.actor!, data: await readPage(page.file.actor!) }));
-    else if (link) void give(text, () => ({ ...link, type: "link" }));
+  const pick = (row: SignRow) => {
+    if (row.kind === "upload") return put(""), picker.current!.click();
+    const picked = offers.pick(row, sign.byButton);
+    if (!picked) return;
+    put(picked.words ?? "");
+    picked.then?.();
+    if (picked.give) void give(picked.give.name, picked.give.read);
   };
 
   // Dictation: what is said goes after what is in the field, until the person types.
@@ -308,10 +318,10 @@ function Composer({ assistant, canEdit, sources }: { assistant: Assistant; canEd
         add([...e.dataTransfer.files]);
       }}
     >
-      <Float show={query !== undefined && tags.any}>
+      <Float show={query !== undefined && offers.any}>
         {() => {
           const { left, top, width } = box.current!.getBoundingClientRect();
-          return <TagMenu tags={tags} at={at} onAt={setRow} onPick={pick} style={{ left: left + 6, bottom: innerHeight - top + 6, width: width - 12, maxHeight: Math.min(400, top - 14) }} />;
+          return offers.menu({ at, onAt: setRow, onPick: pick, style: { left: left + 6, bottom: innerHeight - top + 6, width: width - 12, maxHeight: Math.min(400, top - 14) } });
         }}
       </Float>
       {problem && (
@@ -332,7 +342,7 @@ function Composer({ assistant, canEdit, sources }: { assistant: Assistant; canEd
           ref={field}
           rows={1}
           aria-label="Message to Alto"
-          placeholder={hearing ? "Listening" : canEdit ? "Ask, or say what to write" : "Ask about this page"}
+          placeholder={hearing ? "Listening" : placeholder}
           enterKeyHint="send"
           value={words}
           onChange={(e) => sign.typed(e.target)}
@@ -343,7 +353,7 @@ function Composer({ assistant, canEdit, sources }: { assistant: Assistant; canEd
             add([...e.clipboardData.files]);
           }}
           onKeyDown={(e) => {
-            if (query !== undefined && tags.any && menuKey(e, { rows: tags.found, at, onAt: setRow, onPick: pick, onTab: tags.next, onClose: close })) return e.preventDefault();
+            if (query !== undefined && offers.any && menuKey(e, { rows: offers.rows, at, onAt: setRow, onPick: pick, onTab: offers.next, onClose: close })) return e.preventDefault();
             if (e.key !== "Enter" || e.shiftKey || composing(e) || commitFirst(e)) return;
             e.preventDefault();
             send();

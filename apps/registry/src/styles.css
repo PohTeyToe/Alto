@@ -1,4 +1,5 @@
-/* Registry's own parts. A piece's cell is Kit's (apps/kit/src/styles.css), the rest the kit's (alto-ui/kit.css). */
+/* Registry's own parts. A piece's cell is Kit's (apps/kit/src/styles.css), the files and their code Pages' (its sandbox.css),
+   the rest the kit's (alto-ui/kit.css). */
 @import "../../kit/src/styles.css";
 
 .lead > code {
@@ -9,10 +10,18 @@
 .registry-find {
   width: 240px;
 }
-.registry-count {
+/* It floats over the page, as the bar's pills do. */
+.registry-find .field {
+  box-shadow: var(--shadow-pill);
+}
+.registry-none {
   padding: 48px 16px;
   color: var(--ink-2);
   text-align: center;
+}
+/* Room at the end for Ask Alto, which stands over the last row's buttons otherwise. */
+.page.is-kit {
+  padding-bottom: 68px;
 }
 /* What installs a piece, under it. Where it is too long its middle goes, never the piece's name: the button copies all of it. */
 .command {
@@ -36,8 +45,88 @@
   overflow: hidden;
   text-overflow: ellipsis;
 }
+/* A component somebody added, in its frame: as high as what it draws. */
+.view,
+.view-frame {
+  display: block;
+  width: 100%;
+  border: 0;
+}
+.view-frame {
+  height: 100%;
+}
+/* On the ground its frame has. */
+.cell .stage:has(> .view) {
+  padding: 0;
+  background: var(--surface);
+}
+.view-problem {
+  max-width: 320px;
+  padding: 16px;
+  color: var(--ink-2);
+  text-align: center;
+  text-wrap: pretty;
+}
+/* Writing one: its words over its files, and how it looks beside them. */
+.editor {
+  display: grid;
+  grid-template: auto minmax(320px, 1fr) auto / minmax(0, 3fr) minmax(0, 2fr);
+  gap: 12px;
+  padding: 56px 16px 16px;
+}
+.editor-words {
+  display: grid;
+  grid-column: 1 / -1;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 2fr);
+  gap: 12px;
+}
+.editor-code,
+.editor-view {
+  min-height: 0;
+  overflow: hidden;
+  border-radius: 16px;
+  background: var(--surface);
+  box-shadow: var(--shadow-card);
+}
+.editor-view {
+  display: grid;
+  place-items: center;
+  overflow-y: auto;
+}
+.editor > .about {
+  grid-column: 1 / -1;
+  margin: 0;
+}
 @media (max-width: 720px) {
+  .editor {
+    grid-template: auto 360px auto auto / minmax(0, 1fr);
+  }
+  .editor-words {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .editor-view {
+    min-height: 200px;
+  }
+  .bar-side:has(> .registry-find) {
+    flex: 0 1 auto;
+    min-width: 0;
+    margin-right: 6px;
+  }
   .registry-find {
-    width: 160px;
+    flex: 0 1 160px;
+    min-width: 0;
+  }
+  /* Only its plus shows, so that the search has room beside Share. Its word is still read out. */
+  .is-add {
+    justify-content: center;
+    width: 32px;
+    padding: 0;
+  }
+  .is-add > span {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
   }
 }

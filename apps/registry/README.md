@@ -11,4 +11,12 @@ It keeps no copy of anything. The pieces, their notes and how they are shown are
 the items from the kit's source (`packages/ui/src/kit`), and `serve.ts` writes them to `/r` as the dashboard is built. A
 piece brings only the modules it needs, whatever the kit's index has, and its styles need no Tailwind.
 
+A file is a team's registry: the components its people added, over the kit's. `backend/` keeps them and gives agents the
+same commands. A file is private and shadcn's command can't sign in, so Copy command makes an address of that one component
+that works for an hour (`env.alto.signUrl`), once the file's owner has allowed it. A component somebody added runs in Pages'
+sandboxed frame, after a press.
+
+Ask Alto, in the corner (`alto-ui/ask-alto`, `src/assistant.ts`), reads the team's components and Alto's, and adds or
+changes the team's for who can. The kit's code comes to it in `/kit-code.json` (`kit-code.ts`), its styles from the page.
+
 See it with `pnpm app:stub registry`. Release: `pnpm app publish registry` (Mint signs it).

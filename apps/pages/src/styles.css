@@ -76,8 +76,19 @@
   padding: 0;
 }
 
+/* Ask Alto (alto-ui/ask-alto.css) steps aside for the panel at the page's right. */
+@media (min-width: 721px) {
+  .page[data-panel] ~ :is(.chat, .chat-bubble) {
+    right: 320px;
+  }
+  /* The comments' panel is 32px wider than the others. */
+  .page[data-panel="comments"] ~ :is(.chat, .chat-bubble) {
+    right: 352px;
+  }
+}
+
 /* The app's icon, a button of its own in the window's lower left corner, as the assistant's is in the right one
-   (chat.css). It steps aside for the panel at the page's left. */
+   (alto-ui/ask-alto.css). It steps aside for the panel at the page's left. */
 .app-btn {
   position: absolute;
   bottom: 16px;

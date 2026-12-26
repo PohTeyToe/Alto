@@ -1,6 +1,5 @@
-/* The assistant's chat (chat.tsx), after aiellie.apps' Decks: its bubble in the window's lower right corner, and the
-   card it opens there. Both step aside for the panel at the page's right, and in a narrow window the card is as wide
-   as the window. */
+/* Ask Alto (ask-alto.tsx), after aiellie.apps' Decks: its bubble in the window's lower right corner, and the card it opens
+   there. In a narrow window the card is as wide as the window. An app with a panel at the right moves both aside for it. */
 .chat-bubble {
   position: absolute;
   right: 16px;
@@ -16,8 +15,17 @@
   color: var(--ink);
   transition: right 300ms var(--ease);
 }
-.chat-bubble:is(:hover, :focus-visible) {
-  background-image: linear-gradient(var(--hover), var(--hover));
+/* Alto's face is all of it: its eyes are the ground under it. */
+.chat-bubble > svg {
+  transition: scale 200ms var(--ease);
+}
+.chat-bubble:is(:hover, :focus-visible) > svg {
+  scale: 1.06;
+}
+@media (prefers-reduced-motion: reduce) {
+  .chat-bubble > svg {
+    transition: none;
+  }
 }
 /* It has answered meanwhile: a dot. It is working: a spinner in the dot's place. */
 .chat-news {
@@ -69,15 +77,6 @@
   from {
     opacity: 0;
     translate: 0 8px;
-  }
-}
-@media (min-width: 721px) {
-  .page[data-panel] ~ :is(.chat, .chat-bubble) {
-    right: 320px;
-  }
-  /* The comments' panel is 32px wider than the others. */
-  .page[data-panel="comments"] ~ :is(.chat, .chat-bubble) {
-    right: 352px;
   }
 }
 @media (max-width: 720px) {
