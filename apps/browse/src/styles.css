@@ -5,8 +5,8 @@
 .panels-title:has(> .pill) {
   gap: 6px;
 }
-/* Its pills stand 64px clear of what is under them, in every panel alike. */
-.panels-head {
+/* Its pills stand 64px clear of what is under them. The side panels' are as near to theirs as in every app. */
+.panels-main > .panels-head {
   height: 100px;
   padding-bottom: 60px;
 }
@@ -377,17 +377,12 @@ button.app-name {
   }
 }
 
-/* A table: a name, then what it is, how large and when it was opened. Its head stays while the rows scroll. */
+/* A table: a checkbox, a name, what it is, how large and when it was opened, then its menu. The tracks are set where the columns are (useColumns). Its head stays while the rows scroll. */
 .rows {
-  --cols: minmax(0, 1fr) 132px 84px 128px;
   display: flex;
   flex: 1;
   flex-direction: column;
   min-height: 0;
-}
-/* Where a file is, and what an app does, take more room than a kind. */
-.rows[data-wide] {
-  --cols: minmax(0, 1fr) minmax(0, 0.8fr) 84px 128px;
 }
 .rows-head,
 .row {
@@ -395,7 +390,7 @@ button.app-name {
   grid-template-columns: var(--cols);
   align-items: center;
   gap: 12px;
-  padding: 0 10px;
+  padding: 0 4px 0 10px;
 }
 /* A row is the sidebar's, in a table and in the columns. */
 .row,
@@ -415,14 +410,27 @@ button.app-name {
   font-size: 12px;
   line-height: 16px;
 }
-.rows-head > :is(button, span:not(.skeleton)) {
+/* A column's name opens its menu: gray under the pointer, its words in line with what is under them. */
+.head-btn {
   display: flex;
   align-items: center;
-  gap: 2px;
-  height: 100%;
+  justify-self: start;
+  gap: 4px;
+  max-width: 100%;
+  height: 24px;
+  margin-left: -6px;
+  padding: 0 6px;
+  border-radius: 8px;
+  color: inherit;
+  transition: background-color 80ms ease-out;
 }
-.rows-head > button:is(:hover, :focus-visible),
-.rows-head > [aria-pressed="true"] {
+.head-btn > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.head-btn:is(:hover, :focus-visible, [aria-expanded="true"]) {
+  background: var(--hover);
   color: var(--ink);
 }
 .rows-body {
@@ -458,6 +466,19 @@ button.app-name {
 .row-cell {
   font-variant-numeric: tabular-nums;
 }
+/* The name of one pointed at comes up over the row. */
+.row-cell[data-column="people"] {
+  overflow: visible;
+}
+.by-link {
+  display: inline-flex;
+  vertical-align: top;
+  align-items: center;
+  gap: 4px;
+}
+.by-link svg {
+  color: var(--tint-ink);
+}
 .row-meta {
   display: none;
   font-size: 12px;
@@ -486,21 +507,11 @@ button.app-name {
   bottom: auto;
 }
 /* With no room for columns, what they said is a line under the name. */
-@container (max-width: 680px) {
-  .rows,
-  .rows[data-wide] {
-    --cols: minmax(0, 1fr);
-  }
-  .rows-head,
-  .row-cell {
-    display: none;
-  }
-  .row {
-    height: 48px;
-  }
-  .row-meta {
-    display: block;
-  }
+.rows[data-line] .row {
+  height: 48px;
+}
+.rows[data-line] .row-meta {
+  display: block;
 }
 
 /* Columns: each a folder deeper, a hairline between them. */
@@ -945,6 +956,69 @@ button.about-goes:is(:hover, :focus-visible) > span:last-child {
 }
 .path-count {
   font-variant-numeric: tabular-nums;
+}
+
+/* Under a table: one pill in the middle, with its pages and what to do with what is selected. */
+.table-foot {
+  display: grid;
+  container-type: inline-size;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  align-items: center;
+  flex: none;
+  gap: 10px;
+  height: 56px;
+  padding: 0 8px;
+  color: var(--ink-2);
+  font-size: 12px;
+  line-height: 16px;
+}
+.table-foot .pill {
+  grid-column: 2;
+  color: var(--ink);
+}
+.table-pages,
+.table-chosen {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+}
+.table-foot .skeleton-reveal {
+  flex: none;
+  align-items: center;
+  justify-items: center;
+}
+.table-count {
+  display: block;
+  padding: 0 8px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.table-foot .tb {
+  padding: 0 10px 0 8px;
+}
+.table-foot .table-size {
+  gap: 4px;
+  padding: 0 8px 0 10px;
+  font-variant-numeric: tabular-nums;
+}
+.table-foot .is-danger:not([aria-disabled="true"]) {
+  color: var(--danger);
+}
+/* With little room, what can be done is by its icon alone. */
+@container (max-width: 640px) {
+  .table-foot .tb:not(.table-size) {
+    width: 28px;
+    justify-content: center;
+    padding: 0;
+  }
+  .table-foot .tb > span {
+    display: none;
+  }
+}
+@container (max-width: 440px) {
+  .table-count > span {
+    display: none;
+  }
 }
 
 /* What a folder is called and how it looks. */

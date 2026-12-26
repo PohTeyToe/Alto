@@ -5,6 +5,7 @@ import { alto, type LiveWorker } from "@alto-os/sdk";
 import { Cancel01Icon } from "@hugeicons/core-free-icons";
 import { AlertDialog, AlertDialogBackdrop, AlertDialogClose, AlertDialogContent, AlertDialogDescription, AlertDialogTitle } from "@ui-sdk/react/alert-dialog";
 import { Dialog as DialogRoot, DialogBackdrop, DialogContent, DialogDescription, DialogTitle } from "@ui-sdk/react/dialog";
+import { Checkbox as CheckboxRoot } from "@ui-sdk/react/checkbox";
 import { Menu as MenuRoot, MenuCheckboxItem, MenuContent, MenuItem, MenuSub, MenuSubContent, MenuSubTrigger, MenuTrigger } from "@ui-sdk/react/menu";
 import { Popover, PopoverContent, PopoverTrigger } from "@ui-sdk/react/popover";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@ui-sdk/react/tooltip";
@@ -257,6 +258,18 @@ export function Segments<T extends string>({ label, value, options, onChange }: 
 
 export function Switch({ label, on, onChange }: { label: string; on: boolean; onChange: (on: boolean) => void }) {
   return <button type="button" className="switch" role="switch" aria-checked={on} aria-label={label} onClick={() => onChange(!on)} />;
+}
+
+/** One of several things that can be chosen, or, over them, all of them: `mixed` when only some are. A press leaves the focus where it is. */
+export function Checkbox({ label, checked, mixed, disabled, tabIndex, onChange }: { label: string; checked: boolean; mixed?: boolean; disabled?: boolean; tabIndex?: number; onChange: (checked: boolean) => void }) {
+  return (
+    <CheckboxRoot className="checkbox" aria-label={label} checked={mixed ? "indeterminate" : checked} disabled={disabled} tabIndex={tabIndex} onMouseDown={keep} onCheckedChange={(on) => onChange(on === true)}>
+      <svg viewBox="0 0 12 12" width={12} height={12} aria-hidden>
+        <path className="checkbox-tick" pathLength={1} d="M2.6 6.3 5 8.6l4.5-5.1" />
+        <path className="checkbox-some" pathLength={1} d="M3 6h6" />
+      </svg>
+    </CheckboxRoot>
+  );
 }
 
 /**

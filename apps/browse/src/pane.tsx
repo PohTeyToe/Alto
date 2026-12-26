@@ -3,6 +3,10 @@
 // press on a touch screen), and a right press or a long one opens what can be done.
 // The arrow keys move through them; only one is in the tab order.
 import {
+  ArrowDown02Icon,
+  ArrowLeft02Icon,
+  ArrowRight02Icon,
+  ArrowUp02Icon,
   ArrowUpRight01Icon,
   Cancel01Icon,
   Clock01Icon,
@@ -29,6 +33,7 @@ import {
   Home01Icon,
   InformationCircleIcon,
   LaptopIcon,
+  LayoutTable01Icon,
   LayoutThreeColumnIcon,
   LibraryIcon,
   Link01Icon,
@@ -45,19 +50,20 @@ import {
   Undo02Icon,
   UserAdd01Icon,
   UserMultipleIcon,
+  ViewOffIcon,
 } from "@hugeicons/core-free-icons";
 import type { IconSvgElement } from "@hugeicons/react";
 import { alto, type FileIndex, type IndexedFile, type IndexedFolder, type TrashedFile } from "@alto-os/sdk";
 import { Menu as MenuRoot, MenuContent, MenuContextTrigger } from "@ui-sdk/react/menu";
 import { ago } from "alto-ui/ago";
-import { Avatar, AvatarGroup, cx, Fold, Icon, IconButton, Item, LikeButton, Line, ScrollFade, Menu, Skeleton, SkeletonReveal, Sub, Switch, Tip, useNarrow, type AnyIcon } from "alto-ui/kit";
+import { Avatar, AvatarGroup, Checkbox, cx, Fold, Icon, IconButton, Item, LikeButton, Line, ScrollFade, Menu, Skeleton, SkeletonReveal, Sub, Switch, Tip, useNarrow, type AnyIcon } from "alto-ui/kit";
 import { drivePicture, folderPicture } from "alto-ui/folder";
 import { chooses, useMarquee } from "alto-ui/marquee";
 import { usePanels } from "alto-ui/kit/panels";
-import { createContext, Fragment, useContext, useEffect, useLayoutEffect, useRef, useState, type DragEvent, type HTMLAttributes, type KeyboardEvent, type MouseEvent, type PointerEvent, type ReactNode, type RefObject } from "react";
+import { createContext, Fragment, useContext, useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type DragEvent, type HTMLAttributes, type KeyboardEvent, type MouseEvent, type PointerEvent, type ReactNode, type RefObject } from "react";
 import { createPortal, flushSync } from "react-dom";
 import { canMove, daysLeft, fileKind, formatSize, isDraft, ownsFile, pathTo } from "alto-ui/files";
-import { appAwaited, appFiles, appsOf, appUnlisted, authorOf, awaited, changedAt, countIn, countOf, didDocument, downloadsFiles, dropWord, dropWordOf, entryOf, favoritesIn, filesOf, filters, folderId, folderInOrder, groupsOf, hasLink, hostLabel, isCounted, items, keepsLooks, liveUrl, makesApps, movesAppsHome, moveTargets, onHome, takesOffHome, NO_FILTER, opensInTrash, peopleIn, placeName, holderOf, placeOf, roleOf, ROLES, samePlace, sharedTargets, sharingOf, sharingUnknown, sortsOf, whereIs, accountOn, readTools, saysTools, toolName, toolsKnown, toolWords, trashUnread, unlisted, type Choices, type Entry, type FileEntry, type Filter, type Order, type Place, type SortBy, type AppTool, type ListedApp } from "./files";
+import { appAwaited, appFiles, appsOf, appUnlisted, authorOf, awaited, changedAt, countIn, countOf, didDocument, downloadsFiles, dropsNot, dropWord, dropWordOf, entryOf, favoritesIn, filesOf, filters, folderId, folderInOrder, groupsOf, hasLink, hostLabel, isCounted, items, keepsLooks, liveUrl, makesApps, movesAppsHome, movesNot, moveTargets, onHome, takesOffHome, NO_FILTER, opensInTrash, peopleIn, placeName, holderOf, placeOf, roleOf, ROLES, samePlace, sharedTargets, sharingOf, sharingUnknown, sortsOf, whereIs, accountOn, readTools, saysTools, toolName, toolsKnown, toolWords, trashUnread, unlisted, type Choices, type Entry, type FileEntry, type Filter, type FilterBy, type Order, type Place, type SortBy, type AppTool, type ListedApp } from "./files";
 import { STORE_NAME } from "../../../workers/dashboard/src/name";
 import { fileIcon } from "alto-ui/file-icon";
 
@@ -121,6 +127,14 @@ export interface Browse {
   /** What the things are in order of. What Search found is best match first. */
   order: Order;
   setOrder: (order: Order) => void;
+  /** A table's columns, as the person likes them. */
+  columns: TableColumns;
+  setColumns: (columns: TableColumns) => void;
+  /** The page a table is on, from 0, how many it has and how many things are on one. */
+  page: { at: number; of: number; size: number };
+  turnTo: (page: number) => void;
+  perPage: PageSize;
+  setPerPage: (size: PageSize) => void;
   filter: Filter;
   setFilter: (filter: Filter) => void;
   /** What there is to filter by here. */
@@ -148,6 +162,11 @@ export interface Browse {
   moveAll: (entries: Entry[]) => void;
   removeAll: (entries: Entry[]) => void;
   putBackAll: (entries: Entry[]) => void;
+  /** Puts them all on Home, or takes them off it. */
+  homeAll: (entries: Entry[], on: boolean) => void;
+  forkAll: (files: IndexedFile[]) => void;
+  downloadAll: (files: IndexedFile[]) => void;
+  copyLinks: (files: IndexedFile[]) => void;
   /** Makes an app the person's own, as another one: Alto asks first, and opens it. */
   forkApp: (app: ListedApp) => void;
   share: (file: IndexedFile) => void;
@@ -240,6 +259,14 @@ function Name({ entry }: { entry: Entry }) {
   );
 }
 
+/** Who a shared file is shared with, or only that it is, where its host doesn't say who. */
+function SharedWith({ entry }: { entry: Entry }) {
+  if (entry.kind !== "file" || !entry.file.shared) return null;
+  const shared = peopleIn(entry.file);
+  if (shared) return <AvatarGroup label={`Shared, ${shared.count} ${shared.count === 1 ? "person" : "people"}`} people={shared.people} count={shared.count} max={4} size={20} />;
+  return hasLink(entry.file) ? null : "Shared";
+}
+
 /**
  * Who a shared file is shared with, and a link when one opens it; only that it is shared, where its host says neither.
  * `brief`: an icon alone, where there is no room for people.
@@ -250,7 +277,7 @@ function SharedMark({ entry, brief }: { entry: Entry; brief?: boolean }) {
   const link = hasLink(entry.file);
   return (
     <>
-      {shared && <AvatarGroup label={`Shared, ${shared.count} ${shared.count === 1 ? "person" : "people"}`} people={shared.people} count={shared.count} max={4} size={20} />}
+      {shared && <SharedWith entry={entry} />}
       {(link || !shared) && (
         <span className={cx("shared-mark", link && "is-link")} role="img" aria-label={link ? "Shared by link" : "Shared"}>
           <Icon name={link ? Link01Icon : UserMultipleIcon} size={14} />
@@ -288,16 +315,120 @@ const whereOf = (b: Browse, entry: Entry) => {
 const whatOf = (b: Browse, entry: Entry) =>
   entry.kind === "app" ? (inApps(b) && entry.app.description) || (b.gathered ? "Applications" : kindOf(entry)) : entry.kind === "draft" ? (entry.draft.added ? "In your apps" : inDrafts(b) ? "Not in your apps yet" : kindOf(entry)) : whereOf(b, entry) ?? kindOf(entry);
 
-/** What a table says of a thing, a column each. */
-const cellsOf = (b: Browse, entry: Entry): string[] =>
-  entry.kind === "trashed" ? [kindOf(entry), sentence(ago(entry.file.deleted)), leftOf(entry.file)] : [whatOf(b, entry), sizeOf(b.index!, entry), sentence(entry.kind === "app" && inApps(b) ? ago(entry.app.added) : entry.kind === "draft" && inDrafts(b) ? ago(entry.draft.edited) : openedOf(entry))];
+// --- A table's columns
+
+type ColumnId = "what" | "people" | "link" | "start" | "size" | "date" | "left";
+/** How the person likes a table's columns: in which order, and without which. The name is always first. */
+export type TableColumns = { order: ColumnId[]; off: ColumnId[] };
+export const COLUMNS: TableColumns = { order: ["what", "people", "link", "start", "size", "date", "left"], off: [] };
+
+/** How many things a table may have on a page. "all" is one page of everything. */
+export const PAGE_SIZES = ["10", "25", "50", "100", "all"] as const;
+export type PageSize = (typeof PAGE_SIZES)[number];
+
+interface Column {
+  id: ColumnId | "name";
+  label: string;
+  /** The order it gives, by the way each end of it runs. */
+  sort?: { value: SortBy; ways: [string, string] };
+  /** What a filter on it is by: the first of these that tells things apart here. */
+  filter?: FilterBy[];
+  /** The least it takes, and its track in the grid. */
+  least: number;
+  track: string;
+  cell: (entry: Entry) => ReactNode;
+}
+
+/** All the columns in the person's order, those another place has too. One that is new since they chose goes after the one it is after here. */
+function orderOf({ columns }: Browse): ColumnId[] {
+  const order = columns.order.filter((id) => COLUMNS.order.includes(id));
+  COLUMNS.order.forEach((id, i) => order.includes(id) || order.splice(i ? order.indexOf(COLUMNS.order[i - 1]!) + 1 : 0, 0, id));
+  return order;
+}
+
+/** Every column there is to have here, in the person's order, after the name. */
+function columnsOf(b: Browse): Column[] {
+  const trash = b.place.at === "trash" && !b.query;
+  const sorts = sortsOf(b.place, b.query, b.entries);
+  const sort = (by: SortBy) => sorts.find((s) => s.value === by);
+  // Where a thing is, and what an app does, take more room than a kind.
+  const more = b.gathered || inApps(b) || inDrafts(b);
+  // Where apps are listed, once the shell says which have a start page.
+  const apps = (!!b.query || ["library", "home", "apps"].includes(b.place.at)) && !trash && (!b.index || !!appsOf(b.index)?.some((a) => a.startPage !== undefined));
+  const all: (Column | undefined)[] = [
+    {
+      id: "what",
+      label: inApps(b) ? "About" : inDrafts(b) ? "Status" : b.gathered ? "Where" : "Kind",
+      sort: sort("kind"),
+      filter: inApps(b) || inDrafts(b) ? undefined : b.gathered ? ["host"] : ["kind", "app"],
+      least: more ? 140 : 132,
+      track: more ? "minmax(0, 0.8fr)" : "132px",
+      cell: (entry) => (trash ? kindOf(entry) : whatOf(b, entry)),
+    },
+    ...(trash || inApps(b) || inDrafts(b)
+      ? []
+      : [
+          { id: "people" as const, label: "People", filter: ["sharing" as const], least: 104, track: "104px", cell: (entry: Entry) => <SharedWith entry={entry} /> },
+          {
+            id: "link" as const,
+            label: "Link",
+            least: 72,
+            track: "72px",
+            cell: (entry: Entry) =>
+              entry.kind === "file" &&
+              hasLink(entry.file) && (
+                <Tip label="Anyone with the link can open it" side="top">
+                  <span className="by-link">
+                    <Icon name={Link01Icon} size={14} />
+                    Anyone
+                  </span>
+                </Tip>
+              ),
+          },
+        ]),
+    apps ? { id: "start", label: "Start page", filter: ["start"], least: 72, track: "72px", cell: (entry) => (entry.kind === "app" && entry.app.startPage !== undefined ? (entry.app.startPage ? "Yes" : "No") : "") } : undefined,
+    sort("size") && { id: "size", label: sort("size")!.label, sort: sort("size"), filter: ["size"], least: 72, track: "72px", cell: (entry) => sizeOf(b.index!, entry) },
+    {
+      id: "date",
+      label: sort("date")!.label,
+      sort: sort("date"),
+      filter: ["date"],
+      least: 128,
+      track: "128px",
+      cell: (entry) => sentence(entry.kind === "trashed" ? ago(entry.file.deleted) : entry.kind === "app" && inApps(b) ? ago(entry.app.added) : entry.kind === "draft" && inDrafts(b) ? ago(entry.draft.edited) : openedOf(entry)),
+    },
+    trash ? { id: "left", label: "Gone for good in", least: 128, track: "128px", cell: (entry) => (entry.kind === "trashed" ? leftOf(entry.file) : "") } : undefined,
+  ];
+  return orderOf(b).flatMap((id) => all.find((c) => c?.id === id) ?? []);
+}
+
+/** What a row takes before its columns: the margins, the checkbox, the picture with some of the name, and the menu. */
+const ROW_LEAST = 16 + 14 + 16 + 140 + 28 + 2 * 12;
+
+/** The columns a table has room for, the first ones first. `line`: there is room for none, so what they say is a line under the name. */
+function useColumns(b: Browse, table: RefObject<HTMLElement | null>) {
+  const [width, setWidth] = useState(Infinity);
+  useLayoutEffect(() => {
+    const measure = () => setWidth(table.current!.clientWidth || Infinity);
+    measure();
+    const watch = new ResizeObserver(measure);
+    watch.observe(table.current!);
+    return () => watch.disconnect();
+  }, [table]);
+  const all = columnsOf(b);
+  const on = all.filter((c) => c.id === "name" || !b.columns.off.includes(c.id));
+  let room = width - ROW_LEAST;
+  const past = on.findIndex((c) => (room -= c.least + 12) < 0);
+  const shown = past < 0 ? on : on.slice(0, past);
+  return { all, shown, line: (on.length > 0 && !shown.length) || undefined, style: { "--cols": ["16px minmax(0, 1fr)", ...shown.map((c) => c.track), "28px"].join(" ") } as CSSProperties };
+}
 
 /** The same in one line, where there are no columns: in the list, a table with little room, and the gallery. */
 const lineOf = (b: Browse, entry: Entry): string =>
   (entry.kind === "app" && inApps(b) ? [whatOf(b, entry)] : entry.kind === "trashed" ? [kindOf(entry), `deleted ${ago(entry.file.deleted)}`, `${leftOf(entry.file)} left`] : [whatOf(b, entry), sizeOf(b.index!, entry), openedOf(entry)]).filter(Boolean).join(" · ");
 
 // --- The menus. The bar has each of them, and a right press on the page all of them; a right press on a thing, and the
-// bar's More, have what can be done with it.
+// "…" at the end of its row, have what can be done with it.
 
 /** The views there is room for. */
 function useViews() {
@@ -339,31 +470,42 @@ export function SortItems() {
 /** Whether there is anything to filter by, or a filter to take off. */
 export const canFilter = ({ choices, filter }: Browse) => choices.some((c) => c.tells) || filters(filter);
 
-/** All there is to filter by, each with its choices beside it: any number of them, and the menu stays for the next. One that says the same of everything here is off. */
+/** Whether filtering by it does anything here, or is done. */
+const offers = (b: Browse, { by, tells }: Choices) => tells || !!b.filter[by]?.length;
+
+/** What there is to choose of one thing to filter by: any number of them, and the menu stays for the next. */
+function ChoiceItems({ of: { by, choices } }: { of: Choices }) {
+  const b = useBrowse();
+  const chosen = b.filter[by] ?? [];
+  return choices.map((c) => (
+    <Item
+      key={c.value}
+      icon={by === "host" ? placeIcon({ at: "folder", host: c.value, folder: "" }) : undefined}
+      media={by !== "app" ? undefined : c.icon ? <img src={c.icon} alt="" width={16} height={16} /> : <Plate size={16} letter={[...c.label][0]?.toUpperCase()} />}
+      checked={chosen.includes(c.value)}
+      keepOpen
+      onSelect={() => b.setFilter({ ...b.filter, [by]: chosen.includes(c.value) ? chosen.filter((v) => v !== c.value) : [...chosen, c.value] })}
+    >
+      {c.label}
+    </Item>
+  ));
+}
+
+/** All there is to filter by, each with its choices beside it. One that says the same of everything here is off. */
 export function FilterItems() {
   const b = useBrowse();
   return (
     <>
-      {b.choices.map(({ by, label, choices, tells }) => {
+      {b.choices.map((of) => {
+        const { by, label, choices } = of;
         const chosen = b.filter[by] ?? [];
         const [first, ...more] = choices.filter((c) => chosen.includes(c.value));
         return (
           <Fragment key={by}>
             {(by === "role" || by === "date") && <Line />}
-            {tells || chosen.length > 0 ? (
+            {offers(b, of) ? (
               <Sub label={first ? `${label}: ${first.label}${more.length ? ` +${more.length}` : ""}` : label}>
-                {choices.map((c) => (
-                  <Item
-                    key={c.value}
-                    icon={by === "host" ? placeIcon({ at: "folder", host: c.value, folder: "" }) : undefined}
-                    media={by !== "app" ? undefined : c.icon ? <img src={c.icon} alt="" width={16} height={16} /> : <Plate size={16} letter={[...c.label][0]?.toUpperCase()} />}
-                    checked={chosen.includes(c.value)}
-                    keepOpen
-                    onSelect={() => b.setFilter({ ...b.filter, [by]: chosen.includes(c.value) ? chosen.filter((v) => v !== c.value) : [...chosen, c.value] })}
-                  >
-                    {c.label}
-                  </Item>
-                ))}
+                <ChoiceItems of={of} />
               </Sub>
             ) : (
               <Item disabled end={<Icon name="chevron-right" size={16} />}>
@@ -571,35 +713,78 @@ function PlaceItems() {
   );
 }
 
-/** What can be done with several things at once: only what can be with every one of them. */
+interface Doing {
+  icon: AnyIcon;
+  label: string;
+  /** Its short name, for a button. */
+  word: string;
+  /** Why it can't be done with these. */
+  not?: string;
+  danger?: boolean;
+  run: () => void;
+}
+/** The first things to do with what is selected, one or several: always the same ones, and one that can't be done says why. */
+function useDoings(entries: Entry[]): Doing[] {
+  const b = useBrowse();
+  const index = b.index;
+  if (!index || !entries.length) return [];
+  const [only] = entries.length === 1 ? entries : [];
+  // One alone may be left too, and says so as it does in its own menu.
+  const drop = only ? dropWord(only) : dropWordOf(index, entries);
+  const dropping: Doing = {
+    icon: dropIcon(drop ?? ""),
+    label: !drop || entries.every((e) => e.kind === "folder") ? (drop ?? "Delete") : `${drop}…`,
+    word: drop ?? "Delete",
+    not: drop ? undefined : dropsNot(entries),
+    danger: true,
+    run: () => (only ? b.remove(only) : b.removeAll(entries)),
+  };
+  if (entries.every((e) => e.kind === "trashed")) return [{ icon: Undo02Icon, label: "Put back", word: "Put back", run: () => b.putBackAll(entries) }, dropping];
+  const kept = favoritesIn(index);
+  const liked = entries.filter((e) => canFavorite(index, e));
+  const on = liked.length > 0 && liked.every((e) => kept!.includes(e.id));
+  return [
+    ...(kept
+      ? [{ icon: FavouriteIcon, label: on ? "Remove from Favorites" : "Add to Favorites", word: on ? "Unfavorite" : "Favorite", not: liked.length ? undefined : "Only files, folders and apps can be favorites", run: () => liked.forEach((e) => kept.includes(e.id) === on && b.favorite(e, !on)) }]
+      : []),
+    { icon: FolderExportIcon, label: "Move to…", word: "Move", not: sharedTargets(index, entries) ? undefined : movesNot(index, entries), run: () => (only ? b.move(only) : b.moveAll(entries)) },
+    dropping,
+  ];
+}
+
+/** What can be done with several things at once. What only some of them can have done says how many it is for. */
 function SeveralItems({ entries }: { entries: Entry[] }) {
   const b = useBrowse();
+  const panels = usePanels();
   const index = b.index!;
-  const drop = dropWordOf(index, entries);
-  const kept = favoritesIn(index);
-  const on = entries.every((e) => kept?.includes(e.id));
+  const doings = useDoings(entries);
+  const part = (some: unknown[]) => (some.length < entries.length ? `${some.length} of ${entries.length}` : undefined);
+  const homes = entries.filter((e) => e.kind === "file" || e.kind === "folder" || (e.kind === "app" && movesAppsHome(index)));
+  const off = takesOffHome(index) && homes.every((e) => onHome(e.kind === "folder" ? e.folder : e.kind === "app" ? e.app : (e as FileEntry).file));
+  const files = entries.flatMap((e) => (e.kind === "file" ? [e.file] : []));
+  const mine = files.filter((f) => ownsFile(index, f) && f.host === "cloud" && !f.install && !f.workspace);
+  const linked = files.filter((f) => f.url);
   return (
     <>
-      {entries.every((e) => e.kind === "trashed") && <Item icon={Undo02Icon} onSelect={() => b.putBackAll(entries)}>Put back</Item>}
-      {entries.every((e) => canFavorite(index, e)) && (
-        <Item icon={FavouriteIcon} onSelect={() => entries.forEach((e) => kept!.includes(e.id) === on && b.favorite(e, !on))}>
-          {on ? "Remove from Favorites" : "Add to Favorites"}
-        </Item>
-      )}
-      {sharedTargets(index, entries) && <Item icon={FolderExportIcon} onSelect={() => b.moveAll(entries)}>Move to…</Item>}
-      <Item icon={Cancel01Icon} onSelect={() => b.mark([])}>Deselect</Item>
-      {drop && (
-        <>
+      {!panels.isOpen("right") && <Item icon={InformationCircleIcon} onSelect={() => (b.showTab(""), panels.toggle("right"))}>Get info</Item>}
+      {homes.length > 0 && <Item icon={Home01Icon} end={part(homes)} onSelect={() => b.homeAll(homes, !off)}>{off ? "Remove from Home" : "Add to Home"}</Item>}
+      {doings.map((d) => !d.danger && !d.not && <Item key={d.label} icon={d.icon} end={d.icon === FavouriteIcon ? part(entries.filter((e) => canFavorite(index, e))) : undefined} onSelect={d.run}>{d.label}</Item>)}
+      {mine.length > 0 && <Item icon={Copy01Icon} end={part(mine)} onSelect={() => b.forkAll(mine)}>Duplicate</Item>}
+      {mine.length > 0 && downloadsFiles(index) && <Item icon={Download01Icon} end={part(mine)} onSelect={() => b.downloadAll(mine)}>Download copies</Item>}
+      {linked.length > 0 && <Item icon={Link01Icon} end={part(linked)} onSelect={() => b.copyLinks(linked)}>{linked.length > 1 ? "Copy links" : "Copy link"}</Item>}
+      <Item icon={Cancel01Icon} shortcut="esc" onSelect={() => b.mark([])}>Deselect</Item>
+      {doings.map((d) => d.danger && !d.not && (
+        <Fragment key={d.label}>
           <Line />
-          <Item icon={dropIcon(drop)} danger shortcut="mod+delete" onSelect={() => b.removeAll(entries)}>{entries.every((e) => e.kind === "folder") ? drop : `${drop}…`}</Item>
-        </>
-      )}
+          <Item icon={d.icon} danger shortcut="mod+delete" onSelect={d.run}>{d.label}</Item>
+        </Fragment>
+      ))}
     </>
   );
 }
 
 /** What can be done with what is selected, else with the page. */
-export function MenuItems() {
+function MenuItems() {
   const { picked, several } = useBrowse();
   if (several.length) return <SeveralItems entries={several} />;
   return picked ? <EntryItems entry={picked} /> : <PlaceItems />;
@@ -726,24 +911,28 @@ function Tiles() {
   );
 }
 
+/** For a control in a row, or over the rows: what happens in it or in its menu bubbles through here, and is no press on the row or beside it. */
+const APART: HTMLAttributes<HTMLElement> = {
+  onClick: (e) => e.stopPropagation(),
+  onPointerDown: (e) => e.stopPropagation(),
+  onContextMenu: (e) => void (e.currentTarget.contains(e.target as Node) || e.stopPropagation()),
+};
+
 /** What a right press on it has, at the end of its row, for who doesn't know of that press. */
-function MoreButton({ entry, option }: { entry: Entry; option: RefObject<HTMLElement | null> }) {
+function MoreButton({ entry, lead, option }: { entry: Entry; lead: boolean; option: RefObject<HTMLElement | null> }) {
   const b = useBrowse();
+  // On one of several, it is for them all.
+  const name = b.several.includes(entry) ? items(b.several.length) : entry.name;
   return (
-    // What happens in its menu bubbles through here, and is no press on the row or beside it.
-    <span
-      onClick={(e) => e.stopPropagation()}
-      onPointerDown={(e) => e.stopPropagation()}
-      onContextMenu={(e) => void (e.currentTarget.contains(e.target as Node) || e.stopPropagation())}
-    >
+    <span {...APART}>
       <Menu
-        label={entry.name}
+        label={name}
         align="end"
         width={220}
         refocus={() => option.current}
         onOpenChange={(open) => void (open && !b.marked.includes(entry.id) && b.select(entry.id))}
-        // One tab stop is enough for a list: from its things the keyboard has this menu by its own key, and the bar's More.
-        trigger={<IconButton icon={MoreHorizontalIcon} label={`More for ${entry.name}`} tabIndex={-1} />}
+        // The one in the tab order is the selected thing's, or the first one's: as the things' own.
+        trigger={<IconButton icon={MoreHorizontalIcon} label={`More for ${name}`} tabIndex={lead ? 0 : -1} />}
       >
         <MenuItems />
       </Menu>
@@ -766,7 +955,7 @@ function ListItem({ entry, lead }: { entry: Entry; lead: boolean }) {
         </span>
         <span className="item-line">{(entry.kind === "app" && entry.app.description) || lineOf(b, entry)}</span>
       </span>
-      <MoreButton entry={entry} option={option} />
+      <MoreButton entry={entry} lead={lead} option={option} />
     </div>
   );
 }
@@ -784,10 +973,19 @@ function List() {
   );
 }
 
-function Row({ entry, lead }: { entry: Entry; lead: boolean }) {
+/** A checkbox leaves the focus where it is, but not on a row: a menu that closes gives it back there, which would select that row alone. */
+const letGo = () => void (document.activeElement?.matches(".row") && (document.activeElement as HTMLElement).blur());
+
+function Row({ entry, lead, columns, line }: { entry: Entry; lead: boolean; columns: Column[]; line?: boolean }) {
   const b = useBrowse();
+  const option = useRef<HTMLDivElement>(null);
+  const on = b.marked.includes(entry.id);
   return (
-    <div className="row" {...useOption(entry, lead)}>
+    <div className="row" ref={option} {...useOption(entry, lead)}>
+      <span {...APART}>
+        {/* The row says itself whether it is selected, and is the tab stop. */}
+        <Checkbox label={`Select ${entry.name}`} checked={on} tabIndex={-1} onChange={() => (letGo(), b.mark(on ? b.marked.filter((id) => id !== entry.id) : [...b.marked, entry.id]))} />
+      </span>
       <span className="row-name">
         <Glyph entry={entry} size={20} />
         <span className="row-words">
@@ -795,58 +993,216 @@ function Row({ entry, lead }: { entry: Entry; lead: boolean }) {
             <span>
               <Name entry={entry} />
             </span>
-            <SharedMark entry={entry} />
+            {/* These have columns of their own, where there is room for any. */}
+            {line && <SharedMark entry={entry} />}
           </span>
           <span className="row-meta">{lineOf(b, entry)}</span>
         </span>
       </span>
-      {cellsOf(b, entry).map((cell, i) => (
-        <span key={i} className="row-cell">
-          {cell}
+      {columns.map((column) => (
+        <span key={column.id} className="row-cell" data-column={column.id}>
+          {column.cell(entry)}
         </span>
       ))}
+      <MoreButton entry={entry} lead={lead} option={option} />
     </div>
   );
 }
 
-/** What is over a table's columns. */
-function headsOf(b: Browse): { label: string; value?: SortBy }[] {
-  const sorts = sortsOf(b.place, b.query, b.entries);
-  if (b.place.at === "trash" && !b.query) return [...sorts, { label: "Gone for good in" }];
-  if (inApps(b)) return sorts.flatMap((s) => (s.value === "name" ? [s, { label: "About" }] : [s]));
-  return sorts.map((s) => (b.gathered && s.value === "kind" ? { label: "Where" } : s));
+/** What is over a column: a press opens what can be done with it. `beside`: the columns shown on each side of it, which the name has none of. */
+function Head({ column, beside, onHide }: { column: Column; beside?: [Column | undefined, Column | undefined]; onHide?: () => void }) {
+  const b = useBrowse();
+  const { id, label, sort } = column;
+  const button = useRef<HTMLButtonElement>(null);
+  const { by, back } = b.order;
+  // What Search found is best match first.
+  const sorted = !b.query && sort?.value === by;
+  /** Whether a way runs up: A to Z does, and the oldest or the smallest first. */
+  const up = (back: boolean) => (sort!.value === "size" || sort!.value === "date") === back;
+  const filter = column.filter?.map((by) => b.choices.find((c) => c.by === by)).find((c) => c && offers(b, c));
+  const move = (to: Column | undefined, after: number) => {
+    const order = orderOf(b).filter((one) => one !== id);
+    order.splice(order.indexOf(to!.id as ColumnId) + after, 0, id as ColumnId);
+    b.setColumns({ ...b.columns, order });
+  };
+  return (
+    <Menu
+      label={label}
+      width={200}
+      // Not back to a row, which that would select.
+      refocus={() => button.current}
+      trigger={
+        <button ref={button} type="button" className="head-btn" aria-label={sorted ? `${label}, ${sort!.ways[back ? 1 : 0]}` : label}>
+          <span>{label}</span>
+          {sorted && <Icon name={up(back) ? ArrowUp02Icon : ArrowDown02Icon} size={14} />}
+        </button>
+      }
+    >
+      {sort?.ways.map((way, i) => (
+        <Item key={way} icon={up(i === 1) ? ArrowUp02Icon : ArrowDown02Icon} checked={sorted && back === (i === 1)} disabled={!!b.query} onSelect={() => b.setOrder({ by: sort.value, back: i === 1 })}>
+          {way}
+        </Item>
+      ))}
+      {filter && (
+        <>
+          {sort && <Line />}
+          <Sub icon={FilterIcon} label={(b.filter[filter.by] ?? []).length ? "Filter, on" : "Filter"}>
+            <ChoiceItems of={filter} />
+          </Sub>
+        </>
+      )}
+      {beside && (
+        <>
+          {(sort || filter) && <Line />}
+          <Item icon={ArrowLeft02Icon} disabled={!beside[0]} onSelect={() => move(beside[0], 0)}>Move left</Item>
+          <Item icon={ArrowRight02Icon} disabled={!beside[1]} onSelect={() => move(beside[1], 1)}>Move right</Item>
+          <Item icon={ViewOffIcon} onSelect={onHide}>Hide column</Item>
+        </>
+      )}
+    </Menu>
+  );
 }
-/** Whether its second column says where a thing is, or what it does, which takes more room than a kind. */
-const saysMore = (b: Browse) => b.gathered || inApps(b) || undefined;
 
-/** A table: a column for each thing there is to say. */
+/** A table: a column for each thing there is to say, as many as there is room for, each with a menu of its own. It has pages (TableFoot). */
 function Rows() {
   const b = useBrowse();
-  const lead = leadOf(b.entries, b.selected);
-  const heads = headsOf(b);
-  const { by, back } = b.order;
+  const table = useRef<HTMLDivElement>(null);
+  const head = useRef<HTMLDivElement>(null);
+  const chooser = () => head.current?.lastElementChild as HTMLElement | null;
+  const { all, shown, line, style } = useColumns(b, table);
+  const { at, size } = b.page;
+  const entries = b.entries.slice(at * size, (at + 1) * size);
+  const lead = leadOf(entries, b.selected);
+  const chosen = entries.filter((e) => b.marked.includes(e.id)).length;
+  // Another page starts at its top. The first one drawn may be scrolled still, after a reload.
+  const was = useRef(at);
+  useLayoutEffect(() => {
+    if (was.current !== at) table.current!.querySelector(".pane-scroll")!.scrollTop = 0;
+    was.current = at;
+  }, [at]);
+  const { off } = b.columns;
+  const turn = (id: ColumnId) => b.setColumns({ ...b.columns, off: off.includes(id) ? off.filter((o) => o !== id) : [...off, id] });
+  const every = chosen === entries.length;
+  /** All on this page, or none of them. What is selected on another stays so. */
+  const turnAll = () => {
+    const others = b.marked.filter((id) => !entries.some((e) => e.id === id));
+    letGo();
+    b.mark(every ? others : [...others, ...entries.map((e) => e.id)]);
+  };
   return (
-    <div className="rows" data-wide={saysMore(b)}>
-      <div className="rows-head">
-        {heads.map(({ label, value }) => {
-          const on = value === by;
-          // Pressed again, it runs the other way. What Search found has no order to choose.
-          return value && !b.query ? (
-            <button key={label} type="button" aria-pressed={on} onClick={() => b.setOrder({ by: value, back: on && !back })}>
+    <div className="rows" ref={table} data-line={line} style={style}>
+      <div className="rows-head" ref={head} {...APART}>
+        <Checkbox label={`${every ? "Deselect" : "Select"} all${b.page.of > 1 ? " on this page" : ""}`} checked={every} mixed={chosen > 0 && !every} onChange={turnAll} />
+        <Head column={{ id: "name", label: "Name", sort: sortsOf(b.place, b.query, b.entries)[0], least: 0, track: "", cell: () => "" }} />
+        {shown.map((column, i) => (
+          <Head
+            key={column.id}
+            column={column}
+            beside={[shown[i - 1], shown[i + 1]]}
+            // Its own button goes with it, so the focus is on the one that brings it back.
+            onHide={() => (turn(column.id as ColumnId), requestAnimationFrame(() => chooser()?.focus({ preventScroll: true })))}
+          />
+        ))}
+        <Menu label="Columns" align="end" width={180} refocus={chooser} trigger={<IconButton icon={LayoutTable01Icon} label="Columns" />}>
+          {all.map(({ id, label }) => (
+            <Item key={id} checked={!off.includes(id as ColumnId)} keepOpen onSelect={() => turn(id as ColumnId)}>
               {label}
-              {on && <Icon name={back ? "chevron-up" : "chevron-down"} size={14} />}
-            </button>
-          ) : (
-            <span key={label}>{label}</span>
-          );
-        })}
+            </Item>
+          ))}
+        </Menu>
       </div>
       <ScrollFade className="pane-scroll">
         <div className="rows-body" role="listbox" aria-multiselectable aria-label={b.query ? "Found" : placeName(b.index, b.place)}>
-          <Grouped entries={b.entries}>{(entry) => <Row key={entry.id} entry={entry} lead={entry.id === lead} />}</Grouped>
+          <Grouped entries={entries}>{(entry) => <Row key={entry.id} entry={entry} lead={entry.id === lead} columns={shown} line={line} />}</Grouped>
         </div>
       </ScrollFade>
     </div>
+  );
+}
+
+/** Under a table, in place of the path: one pill with its pages, and with what can be done with what is selected. */
+export function TableFoot() {
+  const b = useBrowse();
+  const { page, turnTo } = b;
+  const { at, of, size } = page;
+  const chosen = b.several.length ? b.several : b.picked ? [b.picked] : [];
+  const doings = useDoings(chosen);
+  const waiting = b.short === "waiting";
+  // What was selected before a reload is known before the things are.
+  const n = chosen.length || (b.index ? 0 : b.marked.length);
+  const first = at * size + 1;
+  const last = Math.min(first + size - 1, b.entries.length);
+  const range = `${first === last ? first : `${first}–${last}`}${b.short === "unread" ? "" : ` of ${b.entries.length}`}`;
+  const all = b.entries.length < b.total ? `${b.entries.length} of ${items(b.total)}` : b.query ? `${b.total} found` : items(b.total);
+  const text = of > 1 || b.short === "unread" ? range : all;
+  // With no more than the least a page may have, there is nothing to choose.
+  const sized = (b.index ? b.entries.length : b.had.here) > Number(PAGE_SIZES[0]);
+  const pages = waiting || (b.entries.length > 0 && (sized || !b.short));
+  const note = b.index && unlisted(b.index, { at: "library" }, "");
+  return (
+    <footer className="table-foot">
+      <span className="path-note" role="status">
+        {note}
+      </span>
+      {(pages || n > 0) && (
+        <div className="pill">
+          {pages && (
+            <nav className="table-pages" aria-label="Pages">
+              {of > 1 && <IconButton icon={ArrowLeft02Icon} label="Previous page" side="top" disabled={at === 0} onClick={() => turnTo(at - 1)} />}
+              <SkeletonReveal loading={waiting} skeleton={<Words width={sized ? 76 : 40} line={16} />}>
+                {sized ? (
+                  <Menu
+                    label="Items at once"
+                    side="top"
+                    align="center"
+                    width={160}
+                    tip="Items at once"
+                    trigger={
+                      <button type="button" className="tb table-size">
+                        {text}
+                        <Icon name="chevron-down" size={14} />
+                      </button>
+                    }
+                  >
+                    {PAGE_SIZES.map((one) => (
+                      <Item key={one} checked={one === b.perPage} onSelect={() => b.setPerPage(one)}>
+                        {one === "all" ? "All" : one}
+                      </Item>
+                    ))}
+                  </Menu>
+                ) : (
+                  <span className="table-count">{text}</span>
+                )}
+              </SkeletonReveal>
+              {of > 1 && <IconButton icon={ArrowRight02Icon} label="Next page" side="top" disabled={at >= of - 1} onClick={() => turnTo(at + 1)} />}
+            </nav>
+          )}
+          {n > 0 && (
+            <div className="table-chosen" role="toolbar" aria-label="Selected">
+              {pages && <span className="pill-line" />}
+              <span className="table-count" role="status">
+                {n}
+                <span> selected</span>
+              </span>
+              {doings.map((d) => (
+                <Tip key={d.icon === FavouriteIcon ? "favorite" : d.danger ? "drop" : d.word} label={d.not ?? d.label} shortcut={d.danger && !d.not ? "mod+delete" : undefined} side="top">
+                  <button type="button" className={cx("tb", d.danger && "is-danger")} aria-label={d.word} aria-disabled={!!d.not || undefined} onClick={d.not ? undefined : d.run}>
+                    <Icon name={d.icon} size={16} />
+                    <span>{d.word}</span>
+                  </button>
+                </Tip>
+              ))}
+              {chosen.length > 0 && (
+                <Menu label={n > 1 ? items(n) : chosen[0]!.name} side="top" align="end" width={220} trigger={<IconButton icon={MoreHorizontalIcon} label="More actions" side="top" />}>
+                  <MenuItems />
+                </Menu>
+              )}
+              <IconButton icon={Cancel01Icon} label="Deselect" shortcut="esc" side="top" onClick={() => b.mark([])} />
+            </div>
+          )}
+        </div>
+      )}
+    </footer>
   );
 }
 
@@ -1646,7 +2002,8 @@ export const Words = ({ width, line = 18 }: { width: number | string; line?: num
 function PaneSkeleton() {
   const b = useBrowse();
   const { view } = b;
-  const n = Array.from({ length: Math.min(b.had.here || 8, 40) }, (_, i) => i);
+  const here = b.had.here || 8;
+  const n = Array.from({ length: view === "table" ? Math.max(1, Math.min(b.page.size, here - b.page.at * b.page.size)) : Math.min(here, 40) }, (_, i) => i);
   const wide = (i: number, least: number, step: number) => least + ((i * 2) % 5) * step;
   const grouped = (things: ReactNode) =>
     !b.query && (b.order.by === "kind" || b.order.by === "date") ? (
@@ -1734,18 +2091,36 @@ function PaneSkeleton() {
         )}
       </div>
     );
-  const heads = headsOf(b);
+  return <RowsSkeleton n={n} wide={wide} grouped={grouped} />;
+}
+
+function RowsSkeleton({ n, wide, grouped }: { n: number[]; wide: (i: number, least: number, step: number) => number; grouped: (things: ReactNode) => ReactNode }) {
+  const b = useBrowse();
+  const table = useRef<HTMLDivElement>(null);
+  const { shown, line, style } = useColumns(b, table);
+  const more = (
+    <span className="more-wait">
+      <Skeleton width={14} height={4} />
+    </span>
+  );
+  const box = <Skeleton width={16} height={16} radius={5} />;
   return (
-    <div className="rows" data-wide={saysMore(b)}>
+    <div className="rows" ref={table} data-line={line} style={style}>
       <div className="rows-head">
-        {heads.map(({ label }) => (
-          <Words key={label} width={label.length * 6} line={16} />
+        {box}
+        <Words width={32} line={16} />
+        {shown.map(({ id, label }) => (
+          <Words key={id} width={label.length * 6} line={16} />
         ))}
+        <span className="more-wait">
+          <Skeleton width={16} height={16} radius={5} />
+        </span>
       </div>
       <div className="rows-body">
         {grouped(
           n.map((i) => (
             <div key={i} className="row">
+              {box}
               <span className="row-name">
                 <Skeleton width={20} height={20} radius={5} />
                 <span className="row-words">
@@ -1755,11 +2130,13 @@ function PaneSkeleton() {
                   </span>
                 </span>
               </span>
-              {heads.slice(1).map(({ label }, at) => (
-                <span key={label} className="row-cell">
-                  <Words width={at === 1 ? 44 : wide(i + at, 60, 10)} />
+              {shown.map(({ id }, at) => (
+                <span key={id} className="row-cell">
+                  {/* Few files are shared, so few rows have anything there. */}
+                  {id === "people" ? i % 4 === 1 && <Skeleton width={54} height={20} radius={10} /> : id === "link" ? i % 4 === 1 && <Words width={62} /> : id === "start" ? (inApps(b) || i % 3 === 0) && <Words width={20} /> : <Words width={id === "size" ? 44 : wide(i + at, 60, 10)} />}
                 </span>
               ))}
+              {more}
             </div>
           )),
         )}

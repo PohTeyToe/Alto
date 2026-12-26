@@ -1,11 +1,12 @@
 import { TextAlignCenterIcon, TextAlignLeft01Icon, TextAlignRight01Icon } from "@hugeicons/core-free-icons";
-import { ChoiceField, Segments, Switch } from "alto-ui/kit";
+import { Checkbox, ChoiceField, Segments, Switch } from "alto-ui/kit";
 import { useState } from "react";
 
 export default function Choices() {
   const [align, setAlign] = useState("left");
   const [who, setWho] = useState("ana");
   const [booked, setBooked] = useState(true);
+  const [days, setDays] = useState(["Friday"]);
   return (
     <div style={{ display: "grid", gap: 12, width: 232 }}>
       <Segments
@@ -23,6 +24,12 @@ export default function Choices() {
         Booked
         <Switch label="Booked" on={booked} onChange={setBooked} />
       </label>
+      {["Friday", "Saturday"].map((day) => (
+        <label key={day} className="panel-switch">
+          {day}
+          <Checkbox label={day} checked={days.includes(day)} onChange={(on) => setDays(on ? [...days, day] : days.filter((d) => d !== day))} />
+        </label>
+      ))}
     </div>
   );
 }

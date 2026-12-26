@@ -31,6 +31,8 @@ export interface ListedApp {
   drop?: "remove";
   /** It can be forked from here. Not from an older shell. */
   forkable?: true;
+  /** Whether it opens on a start page, where a file is picked or made. Not from an older shell. */
+  startPage?: boolean;
 }
 /** The apps here. Undefined from an older shell, which says neither them nor what is on Home. */
 export const appsOf = (index: FileIndex) => (index as { apps?: ListedApp[] }).apps;
@@ -340,7 +342,7 @@ export function inOrder(index: FileIndex, entries: Entry[], { by, back }: Order)
 
 // --- What a filter lets through
 
-export type FilterBy = "kind" | "app" | "host" | "home" | "role" | "sharing" | "by" | "date" | "size";
+export type FilterBy = "kind" | "app" | "host" | "home" | "start" | "role" | "sharing" | "by" | "date" | "size";
 /** What was chosen of each thing there is to filter by. One of them is enough; with nothing chosen, everything is. */
 export type Filter = { [by in FilterBy]?: string[] };
 export const NO_FILTER: Filter = {};
@@ -365,6 +367,7 @@ export const ROLES = { owner: "Owner", editor: "Can edit", viewer: "Can view" };
 const SHARING = { none: "Only you", people: "Shared with people", link: "Shared by link", web: "Open to the web" };
 const SIZES = ["Under 10 KB", "10 to 100 KB", "100 KB to 1 MB", "Over 1 MB"];
 const HOME = ["On Home", "Not on Home"];
+const START = ["Has a start page", "No start page"];
 
 /** What a file's role is: its host's word, and the person's own on this device. */
 export const roleOf = (f: IndexedFile) => f.role ?? (f.host === "device" ? "owner" : undefined);
@@ -402,6 +405,7 @@ export function facetsOf(index: FileIndex, place: Place, query: string): Facet[]
       },
     },
     { by: "home", label: "Home", order: HOME, of: (e) => (e.kind === "trashed" || e.kind === "location" || e.kind === "draft" || !appsOf(index) ? [] : say(onHome(e.kind === "folder" ? e.folder : e.kind === "app" ? e.app : e.file) ? HOME[0] : HOME[1])) },
+    { by: "start", label: "Start page", order: START, of: (e) => (e.kind === "app" && e.app.startPage !== undefined ? say(START[e.app.startPage ? 0 : 1]) : []) },
     // The folders listed are the person's own.
     { by: "role", label: "Role", order: Object.values(ROLES), of: (e) => (e.kind === "folder" ? say(ROLES.owner) : ofFile((f) => say(ROLES[roleOf(f)!]))(e)) },
     { by: "sharing", label: "Sharing", order: Object.values(SHARING), of: ofFile(sharingOf) },
@@ -529,6 +533,22 @@ export function dropWordOf(index: FileIndex, entries: Entry[]): "Delete" | "Dele
   const kinds = new Set(entries.map((e) => e.kind));
   if (kinds.has("app") && kinds.size > 1) return undefined;
   return kinds.has("app") || kinds.has("file") ? (dropsSeveral(index) ? word : undefined) : word;
+}
+
+/** Why these can't be deleted at once (dropWordOf), in a few words. */
+export function dropsNot(entries: Entry[]): string {
+  if (entries.some((e) => e.kind === "location")) return "A location can't be deleted here";
+  if (entries.some((e) => e.kind === "draft")) return "A draft app can't be deleted here";
+  if (entries.length > 1 && entries.some((e) => dropWord(e) === "Leave")) return "One of these is someone else's: leave it on its own";
+  const apps = entries.filter((e) => e.kind === "app").length;
+  if (apps && apps < entries.length) return "Apps and files are deleted separately";
+  return entries.length > 1 ? "These can't be deleted together" : "This can't be deleted";
+}
+/** Why these can't move at once (sharedTargets), in a few words. */
+export function movesNot(index: FileIndex, entries: Entry[]): string {
+  if (entries.some((e) => e.kind !== "file" && e.kind !== "folder")) return "Only files and folders can move";
+  const fixed = entries.find((e) => e.kind === "file" && !canMove(index, e.file));
+  return fixed ? `${fixed.name} can't be moved` : "These are in different locations";
 }
 
 /** Where several things may all move to: files and folders of one host, each the person's to move. Undefined where they can't. */

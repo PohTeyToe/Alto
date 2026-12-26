@@ -171,6 +171,8 @@ export async function allFiles(self: string, soFar = false, parts = false): Prom
         ...(a.description ? { description: a.description } : {}),
         ...(a.version ? { version: a.version } : {}),
         added: a.addedAt,
+        // A file-based one opens on its start page, any other on its file or itself (files.ts whereAppOpens).
+        startPage: !!a.extension,
         ...(appOn(a) ? onHome : {}),
         drop: "remove" as const,
         ...(forkRefusal(a) ? {} : { forkable: true as const }),

@@ -56,6 +56,7 @@ written under it.
 | choose one of two to four | `Segments`; choices drawn another way are a `radiogroup` too, whose arrow keys are `alto-ui/keys`' `radioKeys` |
 | choose one of more | `ChoiceField` |
 | turn one thing on or off | `Switch`, in a `.panel-switch` label |
+| choose any of several things in a list or a table | `Checkbox`; over them all, one with `mixed` while only some are chosen |
 | type | `.field` around an `input` or a `textarea`, with `useDraft` when the words are the file's; `NumberField` for a number; `.field` around an `input type="time"` for a time |
 | list things on the page | rows in a `.card` |
 | ask before something is gone | `Confirm` |

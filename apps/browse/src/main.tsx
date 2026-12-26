@@ -8,7 +8,7 @@
 // Nothing is kept here but how the person likes to look at it, and where they were. Drawn with the kit (alto-ui/kit,
 // .claude/skills/alto-app/design.md).
 import "./styles.css";
-import { Add01Icon, ArrowLeft02Icon, ArrowRight02Icon, Delete02Icon, DiscoverCircleIcon, FilterIcon, Home01Icon, MoreHorizontalIcon, Robot01Icon, Search01Icon, Settings01Icon, SortByDown02Icon } from "@hugeicons/core-free-icons";
+import { Add01Icon, ArrowLeft02Icon, ArrowRight02Icon, Delete02Icon, DiscoverCircleIcon, FilterIcon, Home01Icon, Robot01Icon, Search01Icon, Settings01Icon, SortByDown02Icon } from "@hugeicons/core-free-icons";
 import { alto, CloudError, type FileIndex, type TrashedFile } from "@alto-os/sdk";
 import { copyText } from "alto-ui/clipboard";
 import { composing, escapes } from "alto-ui/keys";
@@ -26,7 +26,7 @@ import { PRODUCT_NAME, STORE_NAME } from "../../../workers/dashboard/src/name";
 import { LookFields, LookPicture } from "./look";
 import { Side, SideTabs } from "./side";
 import { PlaceTree } from "./tree";
-import { BrowseContext, canFilter, DRAG, dragged, FilterItems, Glyph, MenuItems, NewItems, Pane, Picture, placeIcon, SortItems, touch, useBrowse, ViewItems, VIEWS, WIDE, Words, type Browse, type Dragged, type Had, type View } from "./pane";
+import { BrowseContext, canFilter, COLUMNS, DRAG, dragged, FilterItems, Glyph, NewItems, PAGE_SIZES, Pane, Picture, placeIcon, SortItems, TableFoot, useBrowse, ViewItems, VIEWS, WIDE, Words, type Browse, type Dragged, type Had, type PageSize, type TableColumns, type View } from "./pane";
 
 /** The orders as they are kept: a "-" before one that runs the other way. */
 const SORTS = (["name", "kind", "size", "date"] as const).flatMap((by) => [by, `-${by}`] as const);
@@ -102,9 +102,11 @@ interface Visit {
   shown: string[];
   scrolled: Scrolled;
   had: Had;
+  /** The table's page. */
+  page: number;
 }
 /** By this version's name: a page that keeps something else under another one can't trip over it. */
-const VISIT = "visit:3";
+const VISIT = "visit:4";
 /** What a first visit is taken to have. */
 const HAD: Had = { here: 0, favorites: 0, hosts: 2, apps: 3, preview: false };
 /** What scrolls: the things here, and the sidebar. */
@@ -463,13 +465,6 @@ function Bar({ trail, step, searching, setSearching, box }: { trail: { places: P
       <FilterItems />
     </Menu>
   );
-  // What a right press on the selected thing has. On a touch screen a long press has it, and a tap opens, so nothing stays selected.
-  const chosen = b.several.length ? items(b.several.length) : b.picked?.name;
-  const more = !touch && (
-    <Menu label={chosen ?? "More"} align="end" width={220} disabled={!chosen} trigger={<IconButton icon={MoreHorizontalIcon} label={chosen ? `More for ${chosen}` : "More"} />}>
-      <MenuItems />
-    </Menu>
-  );
   // An open panel has its toggle itself. A sheet's stays here, under it, for the focus to come back to.
   const left = (narrow || !isOpen("left")) && <PanelToggle side="left" />;
   const right = (narrow || !isOpen("right")) && <PanelToggle side="right" />;
@@ -504,7 +499,6 @@ function Bar({ trail, step, searching, setSearching, box }: { trail: { places: P
           )}
           {filter}
           {search}
-          {!narrow && more}
           {right}
         </div>
       ) : (
@@ -518,12 +512,7 @@ function Bar({ trail, step, searching, setSearching, box }: { trail: { places: P
             {filter}
             {search}
           </div>
-          {(more || right) && (
-            <div className="pill">
-              {more}
-              {right}
-            </div>
-          )}
+          {right && <div className="pill">{right}</div>}
         </>
       )}
     </>
@@ -714,6 +703,9 @@ function App() {
   const [view, setView] = useKept<View>("view", ["icons", "list", "table", "columns", "gallery"], "icons");
   const [sort, setSort] = useKept<Kept>("sort", SORTS, "name");
   const [timed, setTimed] = useKept<Kept>("sort-timed", SORTS, "date");
+  const [columns, setColumns] = useState(() => kept<TableColumns>("columns") ?? COLUMNS);
+  const [perPage, setPerPage] = useKept<PageSize>("page-size", PAGE_SIZES, "10");
+  const [leaf, setLeaf] = useState(back?.page ?? 0);
   const [filter, setFilter] = useState(back?.filter ?? NO_FILTER);
   const [over, setOver] = useState("");
   const [toasts, setToasts] = useState<Toast[]>([]);
@@ -872,6 +864,21 @@ function App() {
   };
   const had = useRef<Had>(last ? { ...last.had, here: back?.had.here ?? 0 } : HAD);
   if (index && !isComing(index)) had.current = { here: entries.length, favorites: favoritesIn(index)?.filter((id) => entryOf(index, id)).length ?? 0, hosts: index.hosts.length, apps: appsOf(index)?.length ?? 0, preview: picked?.kind === "file" && !!liveUrl(picked.file) };
+  const size = perPage === "all" ? Number.MAX_SAFE_INTEGER : Number(perPage);
+  const pages = Math.max(1, Math.ceil((index ? entries.length : had.current.here) / size));
+  const page = { at: Math.min(leaf, pages - 1), of: pages, size };
+  // Another place, search or view starts where what is selected is, or on the first page, which another order or filter always
+  // does. What is newly selected is gone to, once it is listed: not one that stays selected as others are let go.
+  const paged = { at: JSON.stringify([here, query, size, view]), by: JSON.stringify([order, filter]), seen: marked };
+  const wasOn = useRef(paged);
+  useLayoutEffect(() => {
+    const { at, by, seen } = wasOn.current;
+    const i = entries.findIndex((e) => e.id === selected);
+    if (paged.at !== at) setLeaf(i < 0 ? 0 : Math.floor(i / size));
+    else if (paged.by !== by) setLeaf(0);
+    else if (i >= 0 && !seen.includes(selected)) setLeaf(Math.floor(i / size));
+    wasOn.current = { ...paged, seen: marked.filter((id) => seen.includes(id) || there.some((e) => e.id === id)) };
+  });
   const remember = useRef(() => {});
   remember.current = () =>
     keep(VISIT, {
@@ -884,8 +891,9 @@ function App() {
       shown: beside.shown.map(idNow),
       scrolled: Object.fromEntries(scrollers().map(([of, box]) => [of, toScroll.current[of] || (box?.scrollTop ?? 0)])),
       had: had.current,
+      page: leaf,
     } satisfies Visit);
-  useEffect(() => remember.current(), [trail, marked, query, filter, beside, coming, view, index]);
+  useEffect(() => remember.current(), [trail, marked, query, filter, beside, coming, view, leaf, index]);
   useEffect(() => {
     const scrolled = () => remember.current();
     // The person's own scroll is not taken back.
@@ -953,6 +961,12 @@ function App() {
     mark: setMarked,
     view: narrow && WIDE.includes(view) ? "list" : view,
     setView,
+    page,
+    turnTo: setLeaf,
+    perPage,
+    setPerPage,
+    columns,
+    setColumns: (next) => (setColumns(next), keep("columns", next)),
     order,
     setOrder({ by, back }) {
       setListed(settled);
@@ -1102,6 +1116,28 @@ function App() {
       void run(gone, failing);
     },
     putBackAll: (entries) => void run(() => each(entries, (e) => (e.kind === "trashed" ? restore(e.file) : undefined)), "Couldn't put them all back."),
+    homeAll: (entries, on) =>
+      void run(async () => {
+        await each(entries, (e) => {
+          if (e.kind === "app") return alto.files.openInApp(`${on ? "app-on-home" : "app-off-home"}:${e.app.key}`);
+          if (e.kind === "file") return on ? alto.files.addToHome(e.file.key) : alto.files.openInApp(`off-home:file:${e.file.key}`);
+          if (e.kind === "folder") return on ? alto.files.folders.addToHome(e.folder.host, e.folder.id) : alto.files.openInApp(`off-home:folder:${e.folder.host}:${e.folder.id}`);
+        });
+        say(on ? `${items(entries.length)} on Home.` : `${items(entries.length)} removed from Home.`);
+      }, `Couldn't ${on ? "add" : "remove"} them all.`),
+    forkAll: (files) =>
+      void run(async () => {
+        await each(files, async (f) => void made.current.copies.push({ did: f.app.did, title: await alto.files.fork(f.key, { from: f.title }) }));
+        say(`Duplicated ${items(files.length)}.`);
+      }, "Couldn't duplicate them all."),
+    // Alto says that each is under way, and how it ended.
+    downloadAll: (files) => void run(() => each(files, (f) => alto.files.openInApp(`download:${f.key}`)), "Couldn't download them all."),
+    copyLinks(files) {
+      // Their addresses now, as for one (copyLink).
+      const urls = files.flatMap(({ key }) => index?.files.find((f) => f.key === key)?.url ?? []);
+      if (!urls.length) return say("They have no links now.", true);
+      copyText(urls.join("\n")).then(() => say(urls.length > 1 ? `${urls.length} links copied. They open for people the files are shared with.` : "Link copied. It opens for people the file is shared with."), () => say(urls.join(" ")));
+    },
     forkApp: ({ key, name }) => void run(() => alto.files.openInApp(`fork:${key}`), `Couldn't fork ${name}.`),
     download(f) {
       // Alto says that it is under way, and how it ended.
@@ -1307,7 +1343,7 @@ function App() {
         right={<Side />}
       >
         <Pane />
-        <PathBar />
+        {b.view === "table" ? <TableFoot /> : <PathBar />}
       </Panels>
       <Toasts connection={ONLINE} toasts={toasts} onClose={(id) => setToasts((all) => all.filter((t) => t.id !== id))} />
       <Asking ask={ask} onClose={() => setAsk(undefined)} />

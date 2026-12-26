@@ -10,7 +10,7 @@ export const COMPONENTS: Pieces = [
   ["bar", "Bar", "Pills that float over the page. On the left, what this is and what you add. On the right, the view and Share.", "bar"],
   ["menu", "Menu", "To choose from a list, and for what is used less."],
   ["popover", "Popover", "For anything else a button shows."],
-  ["choices", "Choices", "Segments for two to four, a field with a menu for more, a switch for one thing that is on or off."],
+  ["choices", "Choices", "Segments for two to four, a field with a menu for more, a switch for one thing that is on or off, checkboxes to choose any of several."],
   ["fields", "Fields", "Text, a number, longer text. They save as you type, and keep your words when somebody else changes the file."],
   ["card", "Card", "Things in a list, on the page."],
   ["panel", "Panel", "Options for what is selected, beside it. On a phone it's a sheet.", "page"],
