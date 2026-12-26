@@ -317,7 +317,7 @@ function toolsOf(desk: () => Desk, did: (part: Part) => void): LanguageModelTool
     execute: (input: unknown) => {
       const { said, answer } = act(input);
       const size = JSON.stringify(answer).length;
-      if (size > WHOLE) throw new Error(`That is ${size.toLocaleString("en-US")} characters, and one answer has ${WHOLE.toLocaleString("en-US")} at most. Ask for less: read takes the blocks (ids) and files (files) to give, and gives comments beside them only when asked (comments).`);
+      if (size > WHOLE) throw new Error(`That is ${size.toLocaleString("en-US")} characters, and one answer has ${WHOLE.toLocaleString("en-US")} at most. Ask for less: read takes the blocks (ids) and files (files) to give, and leaves the comments out with comments: false.`);
       did({ did: said });
       return answer;
     },
@@ -330,7 +330,7 @@ function toolsOf(desk: () => Desk, did: (part: Part) => void): LanguageModelTool
       properties: {
         ids: { type: "array", items: { type: "string" }, description: "Only these blocks, and no files but the ones named." },
         files: { type: "array", items: { type: "string" }, description: "Only these files, by path, and no blocks but the ones named." },
-        comments: { type: "boolean", description: "The comments too: with ids, the threads about those blocks, else all of them. With none of the three, the whole page, comments and all." },
+        comments: { type: "boolean", description: "true: the comments too. With ids, only the threads about those blocks, or with no id in it ([]) those about no block; else all of them. false: no comments. Without it, a read that names blocks or files has none. A read that names nothing gives the whole page, with its comments unless this is false." },
       },
     },
     act: ({ ids, files, comments }: { ids?: unknown; files?: unknown; comments?: unknown }) => {
@@ -338,12 +338,16 @@ function toolsOf(desk: () => Desk, did: (part: Part) => void): LanguageModelTool
       const named = Array.isArray(ids) || Array.isArray(files) || comments === true;
       const has = (list: unknown, one: string) => (Array.isArray(list) ? list.includes(one) : !named);
       const threads = desk().page.comments;
-      const blockOf = (c: Comment) => (c.parent ? threads.find((one) => one.id === c.parent) : c)?.block ?? "";
+      /** Whether a comment's thread is about one of `ids`, or with none in it about no block there is. */
+      const asked = (c: Comment) => {
+        const block = (c.parent ? threads.find((one) => one.id === c.parent) : c)?.block ?? "";
+        return !Array.isArray(ids) || (ids.length ? ids.includes(block) : !page.blocks[block]);
+      };
       const answer = {
         ...metadataOf(page),
         blocks: blocksOf(page).filter((b) => has(ids, b.id)),
         files: Object.fromEntries(Object.entries(page.files).filter(([path]) => has(files, path))),
-        ...((comments === true || !named) && { comments: threads.filter((c) => !Array.isArray(ids) || ids.includes(blockOf(c))) }),
+        ...((comments === true || (comments !== false && !named)) && { comments: threads.filter(asked) }),
       };
       return { said: "Read the page", answer };
     },
