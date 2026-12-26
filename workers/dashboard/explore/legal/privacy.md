@@ -34,6 +34,8 @@ Alto is made by AgentbaseAI Inc., a Delaware company in San Francisco. This page
 
 **Discord.** During the beta, using Alto signed in takes joining our Discord. We keep your Discord ID, whether you are in our server, and which Alto accounts your Discord account was used for. Joining adds you to our Discord server, where other members can see you.
 
+**Emails you send us.** Your address, what you write and attach, and our answers.
+
 ## What stays with you
 
 - Drafts of apps you build, some settings, and an ElevenLabs key are stored in your browser. So are your conversations in Alto's earlier chat: they go to your account only if you say yes to moving them.
@@ -44,7 +46,7 @@ Alto is made by AgentbaseAI Inc., a Delaware company in San Francisco. This page
 To run Alto for you, keep it secure, fix it, and answer you. In the EEA, the UK and Switzerland, our legal bases are:
 
 - **Contract:** your account, files, connections, agents and notices. Without them we can't give you Alto.
-- **Legitimate interests:** logs, error reports, timings, sign-in records and what we keep of a deleted account, to keep Alto safe and working. During the beta also your Discord ID and what we keep with it, so that nobody makes many Alto accounts and the people who try Alto can tell us what breaks.
+- **Legitimate interests:** logs, error reports, timings, sign-in records and what we keep of a deleted account, to keep Alto safe and working. Emails you send us, to answer you and to have a record of what you asked. During the beta also your Discord ID and what we keep with it, so that nobody makes many Alto accounts and the people who try Alto can tell us what breaks.
 - **Consent:** connections and notifications you turn on, which you can turn off again. Discord isn't one of them: you can leave our server, but then you can't use Alto signed in.
 - **Legal obligation:** when the law makes us keep or hand over something.
 
@@ -56,7 +58,7 @@ We don't make automated decisions about you that have legal or similarly serious
 
 - Cloudflare hosts Alto and the sign-in site, their storage and Alto's logs, and sends our sign-in emails.
 - Neon, part of Databricks, hosts the sign-in database.
-- AI coding tools, from companies such as Anthropic, help us find and fix bugs. They can process error reports and logs.
+- AI coding tools, from companies such as Anthropic, help us find and fix bugs. They can process error reports, logs, timings and emails you send us, and help us answer you.
 - Google hosts our email.
 - Backblaze stores backups of our error reports, timings and email, encrypted so that it can't read them.
 
@@ -119,7 +121,7 @@ We are in the United States, and so is our sign-in database. Files in Alto's clo
 - **Timings:** up to 90 days, and longer in our backups.
 - **Emails you send us:** as long as we need them. There is no fixed date.
 - **Your account and sign-in records:** as long as you have the account.
-- **After your account is deleted:** for 6 months its Alto ID, when it was deleted and what couldn't be, so that we can delete old data that comes back. For good, a code made from your handle, so that nobody else can take it. If your sign-in account is deleted too, our log keeps its ID and the date for good.
+- **After your account is deleted:** for 6 months its Alto ID, when it was deleted and what couldn't be, so that we can delete old data that comes back. If we couldn't delete something or end a connection, we keep all this past the 6 months, until that is settled. For good, a code made from your handle, so that nobody else can take it. If your sign-in account is deleted too, our log keeps its ID and the date for good.
 
 Deleted data can stay in Cloudflare's and Neon's recovery history for up to 30 days, and error reports, timings and emails in our backups for more than a year. Copies others made of a file you shared are theirs.
 
