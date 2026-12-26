@@ -11,15 +11,12 @@ const InLink = createContext(false);
 const stop = (e: MouseEvent) => e.preventDefault();
 
 /**
- * An address somebody wrote, as a link: it opens in a new tab, but for two kinds. One with no whole address ("notes.md",
- * "#part"), which would open this app's own page outside Alto, and one with a name or password in it
- * (https://alto-os.com@evil.example), which reads like another site's, open nothing. One to Alto itself Alto answers, as
- * for any link in an app (workers/sandbox/src/inject.ts).
+ * An address somebody wrote, as a link: it opens in a new tab. One with no whole address ("notes.md", "#part") would open
+ * this app's own page there, outside Alto, so it opens nothing. What Alto does with the others is the same for any link in
+ * an app (workers/sandbox/src/inject.ts).
  */
 function Written(props: ComponentProps<"a">) {
-  const url = URL.parse(props.href ?? "");
-  const open = url && !url.username && !url.password;
-  return <a {...props} rel="noreferrer" {...(open ? { target: "_blank" } : { onClick: stop, onAuxClick: stop })} />;
+  return <a {...props} rel="noreferrer" {...(URL.canParse(props.href ?? "") ? { target: "_blank" } : { onClick: stop, onAuxClick: stop })} />;
 }
 
 /** Markdown's link and image, for a renderer of its own (Bakeoff's agent output). */
