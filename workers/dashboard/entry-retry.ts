@@ -8,8 +8,9 @@ declare global {
 }
 
 /**
- * The tab's tries (sessionStorage): how many, when the last was, and when the first page began. The shell files them once
- * as it starts, else nobody would hear of the wait: each try is a page of its own (src/lib/error-filing.ts tellEntryTries).
+ * The tab's tries (sessionStorage): how many, when the last was, and when the first page began. Each page clears them as it
+ * starts, so none is taken for the other's. The shell files them first, else nobody would hear of the wait: each try is a
+ * page of its own (src/lib/error-filing.ts tellEntryTries).
  */
 export const ENTRY_TRIES = "alto:entry-retry";
 /** The tries' pauses, in ms: 15.5 s in all. */
