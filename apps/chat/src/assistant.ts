@@ -13,12 +13,10 @@ import { MAX_KEPT, type Made, type Message, type Part } from "../backend/src/cha
 
 /** The most model calls one question gets: enough to write an app's files and read back what they log. */
 const MAX_STEPS = 24;
-/** How long a draft takes to start again after a write, before its logs say how that went. */
-const STARTS_MS = 1500;
 
 const SYSTEM = `You are Chat, the assistant in Alto. You help the person make and change apps with your tools: do the work, don't describe how. You can also just talk, when that is what they want.
 
-This conversation is about one app at a time: a draft, which runs beside it. An app is a folder of text files that runs in the browser with no build step: plain HTML, CSS and ES modules. /index.html at the root is its page, and /favicon.svg its icon. Files are text only, so draw pictures as SVG. Keep an app in its own files rather than loading scripts or styles from other sites. Saving a file starts the draft again, with the files there are by then: write what a file loads before the file itself, and /index.html last.
+This conversation is about one app at a time: a draft, which runs beside it. An app is a folder of text files that runs in the browser with no build step: plain HTML, CSS and ES modules. /index.html at the root is its page, and /favicon.svg its icon. Files are text only, so draw pictures as SVG. Keep an app in its own files rather than loading scripts or styles from other sites. The draft starts again with what you saved once your answer is over, or when you call get_app_logs: write every file of a change before that.
 
 To make an app, call create_dev_app, then write_file each file whole, its icon first (the app-icon skill), styled as the kit skill says: every new app starts with the kit's /kit.css and /icons.svg, and is drawn with them unless the person asks for another look. To change it, read_file what you will change, since the person may have changed it too, then write_file it whole. What you wrote earlier may be cut short here: read it again before you change it. get_app_logs shows what the app logged, errors included, while the person has it open.
 
@@ -65,7 +63,6 @@ export interface Work {
 }
 
 function toolsOf(work: Work): LoopTool[] {
-  let written = 0;
   const draft = () => {
     if (!work.made) throw new Error("There is no app in this conversation yet. create_dev_app makes one.");
     return work.made.id;
@@ -96,17 +93,15 @@ function toolsOf(work: Work): LoopTool[] {
       inputSchema: object({}),
       execute: async () => {
         await on((id) => alto.drafts.write(id, KIT));
-        written = Date.now();
         return { files: Object.keys(KIT) };
       },
     },
     {
       name: "write_file",
-      description: "Creates or replaces a text file of the app, which starts again.",
+      description: "Creates or replaces a text file of the app.",
       inputSchema: object({ path: PATH, content: { type: "string", description: "Full file text." } }),
       execute: async ({ path, content }: { path: string; content: string }) => {
         await on((id) => alto.drafts.write(id, { [path]: String(content ?? "") }));
-        written = Date.now();
         return { ok: true, size: String(content ?? "").length };
       },
     },
@@ -137,7 +132,6 @@ function toolsOf(work: Work): LoopTool[] {
       description: "Console output, uncaught errors and failed loads of the app, oldest first. `since`: the last seq you saw, for only what came after.",
       inputSchema: object({ since: { type: "number" } }, []),
       execute: async ({ since }: { since?: number }) => {
-        await new Promise((r) => setTimeout(r, Math.max(0, written + STARTS_MS - Date.now())));
         try {
           return { logs: await on((id) => alto.drafts.logs(id, since)) };
         } catch (e) {
@@ -280,5 +274,8 @@ export async function answer({ messages, model, mode, work, front, signal, tell 
       now.push({ type: "step", name, input: cutAll((input ?? {}) as Record<string, unknown>), ...(error !== undefined ? { error: cut(error) } : { output: cutOutput(output) }) });
       say(true);
     },
+  }).finally(() => {
+    // The answer is over, however it ended: the draft starts at once with what is saved, also while another one goes on.
+    if (work.made) void alto.drafts.logs(work.made.id).catch(() => {});
   });
 }

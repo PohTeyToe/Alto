@@ -40,6 +40,7 @@ import { assistantNow, toggleChat, type Front } from "./assistant";
 import { requestStorage } from "./storage";
 import { agentsCall, appDids, OPEN_AGENT_SESSION, watchAgents, type AgentsWatch } from "./agent-start";
 import { listDevApps } from "./dev-store";
+import { modelAnswers } from "./draft-writes";
 import { OPEN_DRAFT, type DraftShown } from "./shell-actions";
 import { MAX_FILE_BYTES, byteLength, liveFileUrl } from "../livefile/protocol";
 import { serveLiveFile } from "../livefile/serve";
@@ -1971,8 +1972,9 @@ export function launch(
           port.close();
           break;
         }
-        capPort((ended) =>
-          serveAi(port, a.bundleId, {
+        capPort((ended) => {
+          const answered = modelAnswers(a.bundleId);
+          const stop = serveAi(port, a.bundleId, {
             allowed: async () => {
               mustDeclare(a, "ai", (m) => new CapabilityError("not-declared", m));
               return ask(a, "ai");
@@ -1980,9 +1982,16 @@ export function launch(
             onNotConfigured: () => askToSetUpAi(a),
             onOverLimit: () => askToRaiseLimit(a),
             hold,
-            ended,
-          }),
-        );
+            ended: () => {
+              answered();
+              ended();
+            },
+          });
+          return () => {
+            answered();
+            stop();
+          };
+        });
         break;
       }
       case "alto:voice": {

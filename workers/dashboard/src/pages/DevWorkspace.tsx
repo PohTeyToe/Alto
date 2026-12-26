@@ -12,6 +12,7 @@ import { NARROW, Split, usePanels } from "../components/Panels";
 import { listApps, onAppsChanged, type InstalledApp } from "../lib/apps";
 import { buildFiles, bundleDevApp, createFile, deleteFile, getDevApp, removeDevApp, renameFile, updateDevApp, writeFile } from "../lib/dev-apps";
 import { codeKey, devIcon, onDevAppsChanged, promotedApp, type DevApp } from "../lib/dev-store";
+import { whenWritten } from "../lib/draft-writes";
 import { appBytes } from "../lib/hosted";
 import { clearLogs, getLogs, onLogs, pushLog, type LogEntry } from "../lib/logs";
 import { changerNames, makerName } from "../lib/draft-changers";
@@ -928,8 +929,9 @@ function AppFrame({ app, restart, file, onFile }: { app: InstalledApp; restart: 
 }
 
 /**
- * Runs the dev app; rebuilds its bundle and reloads on every change. Each new `restart` starts it over, at `at`, or at its
- * first page without one. `onPath` hears each page it is on.
+ * Runs the dev app; rebuilds its bundle and reloads on every change, one an app makes once that app is done
+ * (draft-writes.ts): until then what ran before runs on. Each new `restart` starts it over at once, at `at`, or at its first
+ * page without one. `onPath` hears each page it is on.
  */
 export function DevPreview({ app, restart, at, onPath }: { app: DevApp; restart: number; at?: string; onPath?: (path: string) => void }) {
   const frame = useRef<HTMLIFrameElement>(null);
@@ -940,18 +942,30 @@ export function DevPreview({ app, restart, at, onPath }: { app: DevApp; restart:
   const restarted = useRef(restart);
   const heard = useRef(onPath);
   heard.current = onPath;
+  const [waits, setWaits] = useState(false);
+  /** Ends what runs now. */
+  const end = useRef<() => void>(undefined);
+  useEffect(() => () => end.current?.(), []);
 
   useEffect(() => {
     const iframe = frame.current;
     if (!iframe) return;
-    if (restarted.current !== restart) {
+    const pressed = restarted.current !== restart;
+    if (pressed) {
       restarted.current = restart;
       lastPath.current = at;
     }
-    let dispose: (() => void) | undefined;
     let cancelled = false;
+    const gone = new AbortController();
     // Coalesce bursts of writes (an agent writing several files).
     const t = setTimeout(async () => {
+      if (!pressed) {
+        const said = setTimeout(() => setWaits(true), 300);
+        await whenWritten(app.id, gone.signal);
+        clearTimeout(said);
+        if (cancelled) return;
+      }
+      setWaits(false);
       let bytes: Uint8Array;
       let key: string;
       let did: string;
@@ -983,7 +997,8 @@ export function DevPreview({ app, restart, at, onPath }: { app: DevApp; restart:
       // Placed up front: a preview isn't stored, so bootTarget couldn't keep a placement it made.
       Object.assign(run, await newPlacement(run));
       if (cancelled) return;
-      dispose = launch(
+      end.current?.();
+      end.current = launch(
         iframe,
         run,
         {
@@ -1001,7 +1016,7 @@ export function DevPreview({ app, restart, at, onPath }: { app: DevApp; restart:
     return () => {
       cancelled = true;
       clearTimeout(t);
-      dispose?.();
+      gone.abort();
     };
     // Files change only with updatedAt; renames and promotes don't reload.
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -1009,6 +1024,11 @@ export function DevPreview({ app, restart, at, onPath }: { app: DevApp; restart:
 
   return (
     <div className={appStage}>
+      {waits && !loaded && !problem && (
+        <div className={appLoading} role="status">
+          Being changed. It starts when that is done.
+        </div>
+      )}
       {problem && (
         <div className={`${appLoading} ${errorLine}`} role="alert">
           {problem}

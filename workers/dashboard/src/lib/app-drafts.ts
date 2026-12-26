@@ -6,9 +6,10 @@
 //
 //   create  a new draft of `files`, which shows at once when the person is looking at the app. The answer is its id.
 //   read    its files, as they are now: the person may have changed them.
-//   write   some of its files in one go (null deletes one): all of them or none. A running draft starts again once.
+//   write   some of its files in one go (null deletes one): all of them or none. A running draft starts again once the app
+//           is done writing (draft-writes.ts).
 //   open    shows it, from the person's press in the app.
-//   logs    what it logged after `since`, while it runs in this window.
+//   logs    what it logged after `since`, while it runs in this window: with every file there is by then.
 //
 // For now only the person's assistant may call it (assistant.ts): picking it in Settings says that it can make apps. Losing
 // the role ends it at once, a write under way too; its drafts stay the person's, and it may change them again once it has
@@ -21,6 +22,7 @@ import { CloudError } from "./cloud";
 import { createDevApp, getDevApp, MAX_FILE_CHARS, writeFiles } from "./dev-apps";
 import { listDevApps } from "./dev-store";
 import { madeBy, mayChange } from "./draft-changers";
+import { startNow, writing } from "./draft-writes";
 import { getLogs, runningApps } from "./logs";
 import { OPEN_DRAFT, type DraftShown } from "./shell-actions";
 import { normalizePath } from "./pack";
@@ -95,13 +97,16 @@ export async function draftsCall(app: InstalledApp, msg: Record<string, unknown>
   switch (msg.type) {
     case "alto:drafts-read":
       return { files: draft.files };
-    case "alto:drafts-write":
-      await writeFiles(id, filesOf(msg.files, true), (after) => (still(), fits(after)));
+    case "alto:drafts-write": {
+      const files = filesOf(msg.files, true);
+      await writing(id, app.bundleId, () => writeFiles(id, files, (after) => (still(), fits(after))));
       return {};
+    }
     case "alto:drafts-open":
       show({ id, by: app.bundleId });
       return {};
     default: {
+      await startNow(id);
       if (!runningApps().includes(id)) throw new CloudError("not-running", "This draft isn't open in this window, so it logs nothing here.");
       return { logs: getLogs(id, { since: typeof msg.since === "number" ? msg.since : 0 }).map(({ seq, level, text }) => ({ seq, level, text })) };
     }

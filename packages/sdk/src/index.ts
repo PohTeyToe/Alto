@@ -2055,7 +2055,7 @@ const drafts = {
   async read(id: string): Promise<Record<string, string>> {
     return (await ask<{ files: Record<string, string> }>("alto:drafts-read", { draft: id }, PERSON_MS)).files;
   },
-  /** Writes these files, null deleting one: all of them or, when it rejects, none. A draft that runs starts again, once. What is on Home stays as it is. */
+  /** Writes these files, null deleting one: all of them or, when it rejects, none. A draft that runs starts again once this app is done: it asks for the draft's logs, or has no answer of the model under way and wrote nothing for a second. What is on Home stays as it is. */
   async write(id: string, files: Record<string, string | null>): Promise<void> {
     await ask("alto:drafts-write", { draft: id, files }, PERSON_MS);
   },
@@ -2063,7 +2063,7 @@ const drafts = {
   async open(id: string): Promise<void> {
     await ask("alto:drafts-open", { draft: id }, PERSON_MS);
   },
-  /** What it logged after the line `since` (its seq), oldest first, uncaught errors too. CloudError "not-running" while it isn't open in this window. */
+  /** What it logged after the line `since` (its seq), oldest first, uncaught errors too, once it started with what was written. CloudError "not-running" while it isn't open in this window. */
   async logs(id: string, since = 0): Promise<DraftLog[]> {
     return (await ask<{ logs: DraftLog[] }>("alto:drafts-logs", { draft: id, since }, PERSON_MS)).logs;
   },
