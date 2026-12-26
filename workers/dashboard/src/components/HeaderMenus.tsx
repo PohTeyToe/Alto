@@ -10,7 +10,6 @@ import { grantsOf, requestPermission } from "../lib/permissions";
 import { shownName } from "../lib/shown-name";
 import { applyUpdate, usePwa } from "../lib/pwa";
 import { openSettings } from "../lib/sandbox";
-import { Tooltip } from "./Tooltip";
 import { THEMES, onThemeChanged, setTheme, theme } from "../lib/theme";
 import { PRODUCT_NAME, PRODUCT_VERSION } from "../name";
 import { Avatar } from "./Avatar";
@@ -30,7 +29,7 @@ export const GuestFigure = ({ size = 20 }: { size?: number }) => (
 /**
  * The person, in the bottom left corner of the shell's own pages (Layout.tsx), across from the assistant's face and as
  * high; a new tab's page has it itself (start/NewTabPane.tsx). The first signed-in account's face or
- * letters, as large as the assistant's; a guest's is a figure and the words Sign in, in a pill as the Pages app's faces and Share are (apps/pages/src/styles.css .pill.share), level with the face's middle. It opens Alto's menu over it,
+ * letters and its name, or a guest's figure and the words Sign in, in a pill as the Pages app's faces and Share are (apps/pages/src/styles.css .pill.share), level with the face's middle. It opens Alto's menu over it,
  * which for a guest begins with Sign in. `away`: faded out, since something else has the corner, above all the open sidebar, whose foot has the same button.
  */
 export function AccountButton({ away, onHome }: { away: boolean; onHome: boolean }) {
@@ -44,34 +43,21 @@ export function AccountButton({ away, onHome }: { away: boolean; onHome: boolean
   // Signed in nowhere, the person is a guest, unless that couldn't be read just now.
   const guest = !first && cloud.status === "signed-out";
   const who = first?.label ?? "Account";
-  const opens = { ref: button, type: "button", "aria-haspopup": "menu", "aria-expanded": open, onClick: () => setOpen((o) => !o) } as const;
   return (
-    <div className={`w-max rounded-full bg-kit-surface shadow-kit-pill ${guest ? "flex items-center h-8 my-1 px-[3px]" : ""} motion-safe:[transition:opacity_150ms_ease-out,visibility_150ms] ${away ? "opacity-0 invisible" : ""}`} inert={away}>
-      {guest ? (
-        <button
-          {...opens}
-          // A finger has the pill and a little around it to press.
-          className="account-button relative after:absolute after:-inset-[7px] after:content-[''] flex items-center gap-[7px] h-[26px] py-0 pl-0.5 pr-2.5 border-0 rounded-full bg-transparent text-ink text-ui leading-ui [font-family:inherit] font-normal whitespace-nowrap outline-none [transition:background-color_80ms_ease-out] [&:is(:hover,:focus-visible,[aria-expanded='true'])]:bg-kit-hover"
-          aria-label={`Sign in: ${PRODUCT_NAME} menu`}
-        >
-          <GuestFigure size={22} />
-          Sign in
-        </button>
-      ) : (
-        <Tooltip
-          trigger={
-            <button
-              {...opens}
-              className="account-button block size-10 p-0 border-0 rounded-full bg-transparent outline-none [transition:opacity_80ms_ease-out] [&:is(:hover,:focus-visible,[aria-expanded='true'])]:opacity-85 [&_.avatar]:size-10 [&_.avatar]:border-none [&_.avatar]:bg-foreground [&_.avatar]:text-background [&_.avatar]:text-ui"
-              aria-label={`${PRODUCT_NAME} menu: ${isUnread(cloud) && !first ? "can't check your sign-in" : who}`}
-            >
-              <Avatar label={who} image={first?.image} text={who.slice(0, 2)} />
-            </button>
-          }
-        >
-          {who}
-        </Tooltip>
-      )}
+    <div className={`w-max flex items-center h-8 my-1 px-[3px] rounded-full bg-kit-surface shadow-kit-pill motion-safe:[transition:opacity_150ms_ease-out,visibility_150ms] ${away ? "opacity-0 invisible" : ""}`} inert={away}>
+      <button
+        ref={button}
+        type="button"
+        // A finger has the pill and a little around it to press.
+        className="account-button relative after:absolute after:-inset-[7px] after:content-[''] flex items-center gap-[7px] h-[26px] max-w-50 py-0 pl-0.5 pr-2.5 border-0 rounded-full bg-transparent text-ink text-ui leading-ui [font-family:inherit] font-normal outline-none [transition:background-color_80ms_ease-out] [&:is(:hover,:focus-visible,[aria-expanded='true'])]:bg-kit-hover [&>.avatar]:size-[22px] [&>.avatar]:border-none [&>.avatar]:bg-foreground [&>.avatar]:text-background [&>.avatar]:text-[length:10px]"
+        aria-label={guest ? `Sign in: ${PRODUCT_NAME} menu` : `${PRODUCT_NAME} menu: ${isUnread(cloud) && !first ? "can't check your sign-in" : who}`}
+        aria-haspopup="menu"
+        aria-expanded={open}
+        onClick={() => setOpen((o) => !o)}
+      >
+        {guest ? <GuestFigure size={22} /> : <Avatar label={who} image={first?.image} text={who.slice(0, 2)} />}
+        <span className="min-w-0 overflow-hidden text-ellipsis whitespace-nowrap">{guest ? "Sign in" : who}</span>
+      </button>
       {open && !away && <AltoMenu anchor={button.current} side="top" align="start" onClose={() => setOpen(false)} help={help.actions} />}
       {help.video}
     </div>
