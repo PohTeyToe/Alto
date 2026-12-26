@@ -317,7 +317,7 @@ export interface Purged {
 
 /** How long until Alto tells someone again that a write in this file was refused (platformRefused). */
 const REFUSED_AGAIN_MS = 20_000;
-/** The database size before a scheduled write was refused. Attachments and older runtimes leave only `true`. */
+/** `before`: the database's size once a scheduled write was refused and its transaction had ended (runtime.ts sealCtx). Attachments and older runtimes leave only `true`. */
 type RefusalMarker = true | { before: number };
 
 /** The most blob parts one _fork call copies (each a read and a write of up to 1 MB): the call after goes on. */
