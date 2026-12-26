@@ -11,6 +11,7 @@
     "extension": "kit",
     "startPage": true,
     "update": "https://alto-os.com/apps/kit/feed.json",
+    "embeddable": ["/components", "/motion", "/data", "/foundations"],
     "embeddableFiles": true,
     "actors": { "Kit": { "main": "backend.js" } }
   }

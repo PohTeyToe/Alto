@@ -1,12 +1,11 @@
 // Kit: the design system of Alto apps, to look at. Opened by itself it is the whole kit: a page for each part, listed in
-// its sidebar, and the kit's own pieces for everything. Each piece opens as a file of its own (files.ts), which shows that piece alone
+// its bar, and the kit's own pieces for everything. Each piece opens as a file of its own (files.ts), which shows that piece alone
 // (file.tsx). A new file nobody picked a piece for yet is the whole kit too: the one opened there is what it becomes.
 import "./styles.css";
-import { ChartColumnIcon, ColorsIcon, Layers01Icon, Motion01Icon, RulerIcon, Shapes01Icon, Wrench01Icon } from "@hugeicons/core-free-icons";
 import { alto, CloudError, type LiveWorker } from "@alto-os/sdk";
 import { AppName } from "alto-ui/app-name";
-import { type AnyIcon, Sidebar, SidebarItem, Skeleton, SkeletonReveal, Toasts, type Toast } from "alto-ui/kit";
-import { Panels, usePanels } from "alto-ui/kit/panels";
+import { cx, ScrollFade, Skeleton, SkeletonReveal, Toasts, type Toast } from "alto-ui/kit";
+import { Panels } from "alto-ui/kit/panels";
 import { ThemeToggle } from "alto-ui/kit/theme";
 import { useCanWrite } from "alto-ui/live";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
@@ -32,29 +31,36 @@ const ABOUT: Record<Page, string> = {
   icons: "Icons are Hugeicons, with the line they come with. Nobody draws their own or makes one bolder.",
   build: "The skill an agent follows. Ask for an app in the Alto repo and it reads this by itself.",
 };
-const ICONS: Record<Page, AnyIcon> = { components: Layers01Icon, motion: Motion01Icon, data: ChartColumnIcon, foundations: ColorsIcon, rules: RulerIcon, icons: Shapes01Icon, build: Wrench01Icon };
 const LIST = Object.keys(PAGES) as Page[];
 /** The pages that are a grid of pieces. */
 const GRIDS: Partial<Record<Page, Pieces>> = { components: COMPONENTS, motion: MOTION, data: DATA };
 
-/** The pages, in the sidebar. On a phone it is a sheet, which a page picked there closes. */
+/** The pages, in a pill of the bar. Where they don't all fit they scroll sideways, and the open one comes into sight. */
 function Pages({ page }: { page: Page }) {
-  const { closeSheet } = usePanels();
+  const nav = useRef<HTMLElement>(null);
+  // scrollIntoView would scroll what the bar is in too.
+  useLayoutEffect(() => {
+    const scroller = nav.current!.querySelector(".scroll-fade")!;
+    const [box, link] = [scroller, scroller.querySelector("[aria-current]")!].map((el) => el.getBoundingClientRect()) as [DOMRect, DOMRect];
+    scroller.scrollLeft += Math.min(0, link.left - box.left - 24) + Math.max(0, link.right - box.right + 24);
+  }, [page]);
   return (
-    <Sidebar
-      label="Pages"
-      nav={LIST.map((to) => (
-        <SidebarItem key={to} icon={ICONS[to]} href={`#${to}`} selected={to === page} onClick={closeSheet}>
-          {PAGES[to]}
-        </SidebarItem>
-      ))}
-    />
+    <nav ref={nav} className="pill kit-pages" aria-label="Pages">
+      <ScrollFade x>
+        {LIST.map((to) => (
+          <a key={to} className="tb" href={`#${to}`} aria-current={to === page ? "page" : undefined}>
+            {PAGES[to]}
+          </a>
+        ))}
+      </ScrollFade>
+    </nav>
   );
 }
 
-/** The whole kit. `onOpen`: what opening a piece does, none for who may only look. */
-function Kit({ onOpen }: { onOpen?: (piece: string) => Promise<void> }) {
-  const page = usePage();
+/** The whole kit. `onOpen`: what opening a piece does, none for who may only look. `only`: that page alone, with no bar. */
+function Kit({ onOpen, only }: { onOpen?: (piece: string) => Promise<void>; only?: Page }) {
+  const hash = usePage();
+  const page = only ?? hash;
   const top = useRef<HTMLElement>(null);
   const [toasts, setToasts] = useState<Toast[]>([]);
   // The piece whose code the right panel shows.
@@ -79,27 +85,13 @@ function Kit({ onOpen }: { onOpen?: (piece: string) => Promise<void> }) {
   return (
     <>
       <Panels
-        glassHeader
-        headers={{
-          left: (
-            <>
-              <span className="kit-name">
-                <Mark />
-                <span><AppName /></span>
-              </span>
-              <ThemeToggle />
-            </>
-          ),
-          main: <span role="heading" aria-level={1}>{PAGES[page]}</span>,
-          right: (shown && nameOf(shown)) ?? "Code",
-        }}
-        sizes={{ left: ["15rem", "10rem", "24rem"] }}
+        headers={{ right: (shown && nameOf(shown)) ?? "Code" }}
         toggles={{ right: false }}
-        left={<Pages page={page} />}
         right={<Detail piece={shown} />}
       >
-        <main ref={top} className="page">
-          <p className="about lead">{ABOUT[page]}</p>
+        <main ref={top} className={cx("page", only && "is-only")}>
+          <h1 className="sr-only">{PAGES[page]}</h1>
+          {!only && <p className="about lead">{ABOUT[page]}</p>}
           {GRIDS[page] && <Grid pieces={GRIDS[page]} open={open} shown={shown} show={setShown} />}
           {page === "foundations" && <Foundations />}
           {page === "rules" && <Rules />}
@@ -110,6 +102,20 @@ function Kit({ onOpen }: { onOpen?: (piece: string) => Promise<void> }) {
             </div>
           )}
         </main>
+        {!only && <header className="bar">
+          <div className="bar-side">
+            <span className="pill kit-mark">
+              <Mark />
+              <span className="sr-only"><AppName /></span>
+            </span>
+            <Pages page={page} />
+          </div>
+          <div className="bar-side">
+            <div className="pill">
+              <ThemeToggle />
+            </div>
+          </div>
+        </header>}
       </Panels>
       <Toasts connection={{ degraded: false, reconnect() {} }} toasts={toasts} onClose={(id) => setToasts((now) => now.filter((t) => t.id !== id))} />
     </>
@@ -173,6 +179,8 @@ const Wait = () => (
 );
 
 // Shown inside another page (Alto's Home shows a file as a widget, Browse a preview): the piece alone (styles.css).
-alto.onSelection(() => document.documentElement.setAttribute("data-shown", ""));
+// A page of the kit another app shows, by its path (the manifest's alto.embeddable: a page of Pages shows /components), is that page alone.
+const only = Object.keys(PAGES).find((page): page is Page => location.pathname === `/${page}`);
+if (!only) alto.onSelection(() => document.documentElement.setAttribute("data-shown", ""));
 
-createRoot(document.getElementById("root")!).render(<App />);
+createRoot(document.getElementById("root")!).render(only ? <Kit only={only} /> : <App />);

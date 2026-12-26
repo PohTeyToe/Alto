@@ -9,7 +9,7 @@ code {
   font: 12px/18px var(--mono);
 }
 
-/* A piece's file: what scrolls under the bar fades out before it reaches the pills, so no words show between them. */
+/* What scrolls under the bar fades out before it reaches the pills, so no words show between them. */
 .page {
   height: 100%;
   overflow-y: auto;
@@ -17,11 +17,23 @@ code {
   -webkit-mask-image: linear-gradient(transparent 16px, #000 60px);
   mask-image: linear-gradient(transparent 16px, #000 60px);
 }
-/* The whole kit: the page scrolls under the main panel's header, which blurs it, and its grid goes from edge to edge. */
+/* The whole kit: its grid goes from edge to edge, on the ground, with the bar in place of the main panel's header. */
 .panels-content > .page {
-  padding: 40px 0 0;
+  padding: 56px 0 0;
+}
+.panels-content > .page.is-only {
+  padding: 0;
   -webkit-mask-image: none;
   mask-image: none;
+}
+.is-only > .grid {
+  border-top: 0;
+}
+.panels-main:has(> .panels-content > .page) {
+  background: var(--ground);
+}
+.panels-head:has(+ .panels-content > .page) {
+  display: none;
 }
 .panels-content .column {
   padding: 16px 16px 96px;
@@ -45,20 +57,37 @@ code {
   color: var(--ink-2);
   text-wrap: pretty;
 }
-/* The app's icon and name: in the sidebar's header, which keeps the theme at its end, and in a piece's bar. */
+/* The app's icon: at the start of the bar, and before a piece's name. */
 .mark {
   flex: none;
   width: 20px;
   height: 20px;
 }
-.kit-name {
-  display: flex;
-  flex: 1;
-  align-items: center;
-  gap: 8px;
+.kit-mark {
+  justify-content: center;
+  width: 32px;
+}
+/* The pages: a pill that gives way to the theme across from it, and scrolls. The open one is gray, as in a sidebar. */
+.bar-side:has(> .kit-pages) {
+  flex: 0 1 auto;
   min-width: 0;
-  padding: 0 4px;
-  font-weight: 500;
+  margin-right: 6px;
+}
+.kit-pages {
+  flex: 0 1 auto;
+  min-width: 0;
+}
+.kit-pages > .scroll-fade {
+  border-radius: 999px;
+}
+.kit-pages > .scroll-fade > div {
+  gap: 2px;
+}
+.kit-pages a:not(:hover, :focus-visible, [aria-current]) {
+  color: var(--ink-2);
+}
+.kit-pages [aria-current] {
+  background: var(--hover);
 }
 
 /*
@@ -114,7 +143,6 @@ code {
   }
 }
 .cell > .stage {
-  --under: var(--surface);
   flex: 1;
   background: none;
 }

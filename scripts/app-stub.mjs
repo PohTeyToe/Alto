@@ -31,7 +31,8 @@
 // An app with no LiveWorker in its manifest gets its page alone, on a local file (alto.liveFile() has no actor).
 //
 // <url>/__alto/shell[?<the page's query>] is the page inside a stand-in for Alto's shell: the page framed, and the
-// shell's real embeds.ts and embed-file.ts showing what it embeds (alto.embedFile; alto.embed's pages are none here).
+// shell's real embeds.ts and embed-file.ts showing what it embeds (alto.embedFile, alto.embed). An app whose pages it
+// shows is another stub's, given as a file is: <its DID>=<its url>.
 // An address is a file when startStub's `files` ({ address: url }, the CLI's address=url after the app) names a page
 // for it, another stub's, as Alto's cloud would find the file for the person; any other address is refused, as one
 // they can't open. The file's app is that stub's (its manifest at <its url>/__alto/manifest): one without
@@ -434,8 +435,16 @@ const refusal = { error: "unavailable", message: "The stub's shell doesn't do th
 // The files' frames it shows, each with what embeds.ts gave it.
 const shown = new Set();
 const embeds = serveEmbeds(frame, by, post, {
-  find: async () => null,
-  mount: () => () => {},
+  find: async (did) => (files[did] ? { ...(await (await fetch(new URL("/__alto/manifest", files[did]))).json()).alto, did } : null),
+  mount(box, app, path, embed, { loaded }) {
+    const f = document.createElement("iframe");
+    f.src = new URL(path, files[app.did]).href;
+    box.append(f);
+    f.addEventListener("load", () => loaded(true), { once: true });
+    const page = { f, embed };
+    shown.add(page);
+    return () => (shown.delete(page), f.remove());
+  },
   cleanText,
   report: (text) => console.warn("[stub shell]", text),
   async openFile(box, address, embed, { loaded, refuse }) {
