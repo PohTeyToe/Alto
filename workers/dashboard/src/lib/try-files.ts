@@ -5,7 +5,7 @@
 // Deleting for good can't be undone, so only what is surely nobody's goes: a file this browser made for this, still a
 // draft under the name it was made with, open in no window. One the person saved or named is theirs, and stays.
 import type { InstalledApp } from "./apps";
-import { backendApp, callByDid, newLiveWorker } from "./backend";
+import { backendApp, discardByDid, newLiveWorker } from "./backend";
 import { cloudTree, CloudError, dropCloudTreeCache, hasFile, loadAccount } from "./cloud";
 import type { LiveFile } from "./live-files";
 import { CLOUD } from "./live-workers/model";
@@ -32,7 +32,7 @@ async function remove(file: TryFile): Promise<void> {
   dropCloudTreeCache();
   const there = (await cloudTree(file.user, hasFile(file.id))).files.find((f) => f.id === file.id);
   if (there?.draft && there.title === TITLE) {
-    await callByDid(file.did, file.id, "_purge").catch((e: unknown) => {
+    await discardByDid(file.did, file.id).catch((e: unknown) => {
       if (!(e instanceof CloudError && e.code === "no-actor")) throw e;
     });
   }

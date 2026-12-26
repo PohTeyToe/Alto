@@ -4,7 +4,7 @@
 // under its name once all of it is there, so one that stops halfway never shows up in the person's files.
 import { copyOf } from "../../app-moves";
 import { getApp, listApps, type InstalledApp } from "./apps";
-import { backendApp, callByDid, liveWorkerCall, liveWorkerRequest, newLiveWorker } from "./backend";
+import { backendApp, discardByDid, liveWorkerCall, liveWorkerRequest, newLiveWorker } from "./backend";
 import { loadCatalog, loadUnpublished, storeApp } from "./catalog";
 import { CloudError, driveChange, dropCloudTreeCache } from "./cloud";
 import { addedByPerson } from "./first-open";
@@ -81,12 +81,12 @@ async function sendParts(to: Filling, name: string, file: File, onShare: (share:
 /** The file's own no, not a host that is off for a moment. */
 const isFinal = (status: unknown) => typeof status === "number" && (status < 500 || status === 507);
 /** Once more, a few times, after a failure that may pass. */
-async function again(work: () => Promise<void>, signal: AbortSignal): Promise<void> {
+async function again(work: () => Promise<void>, signal?: AbortSignal): Promise<void> {
   for (let tries = 0; ; tries++) {
     try {
       return await work();
     } catch (e) {
-      if (signal.aborted || tries === 3 || (e instanceof CloudError && isFinal(e.details.status))) throw e;
+      if (signal?.aborted || tries === 3 || (e instanceof CloudError && isFinal(e.details.status))) throw e;
       await new Promise((done) => setTimeout(done, 500 * 2 ** tries));
     }
   }
@@ -144,7 +144,12 @@ export async function uploadFile({ upload, file, host, folder }: UploadAsk): Pro
       if (inCloud) await save(app.bundleId, id, name, folder);
     } catch (e) {
       // Half a file is nobody's: it goes for good, where it can.
-      await (inCloud ? callByDid(app.bundleId, id, "_purge") : liveWorkerCall(backend, id, "_delete", { title: name })).catch(() => {});
+      try {
+        await again(() => (inCloud ? discardByDid(app.bundleId, id) : liveWorkerCall(backend, id, "_delete", { title: name })));
+      } catch (left) {
+        // Gone already, by a try whose answer was lost.
+        if (!(left instanceof CloudError && left.code === "no-actor")) throw new CloudError("left-behind", `${name} wasn't uploaded, but the part that was sent couldn't be deleted. Look for it in Library or its Trash, and delete it there.`);
+      }
       throw stop.signal.aborted ? new CloudError("cancelled", "Stopped.") : e;
     }
     return { key: id };

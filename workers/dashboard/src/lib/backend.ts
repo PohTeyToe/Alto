@@ -650,10 +650,21 @@ export async function liveWorkerRequest(app: BackendApp, id: string, path: strin
  * bundle and no app on this device: a file whose app isn't here can still be deleted, closed, left or downloaded. Throws
  * the cloud's refusal, as a CloudError.
  */
-export async function callByDid(did: string, id: string, call: "_purge" | "_openweb" | "_members" | "_join", body: unknown = {}, method: "POST" | "DELETE" = "POST"): Promise<void> {
+export async function callByDid(did: string, id: string, call: "_purge", body: { deleted: number }): Promise<void>;
+export async function callByDid(did: string, id: string, call: "_openweb" | "_members" | "_join", body: unknown, method?: "POST" | "DELETE"): Promise<void>;
+export async function callByDid(did: string, id: string, call: "_purge" | "_openweb" | "_members" | "_join", body: unknown, method: "POST" | "DELETE" = "POST"): Promise<void> {
   dropWarmedInfo(id);
   await askByDid(did, id, call, method, body);
   dropLiveWorkersCache(did);
+}
+/**
+ * Deletes for good a cloud file Alto made and nobody has yet: half an upload, a file to try an app on. The cloud deletes
+ * for good only what is in Trash, as of when it went there, so it goes there first. Stopped between the two, it is in
+ * Trash, which empties itself.
+ */
+export async function discardByDid(did: string, id: string): Promise<void> {
+  const { deleted } = (await (await askByDid(did, id, "_delete", "POST", {})).json()) as { deleted: number };
+  await callByDid(did, id, "_purge", { deleted });
 }
 /** That call itself: the cloud's answer, once it isn't a refusal. */
 async function askByDid(did: string, id: string, call: string, method: string, body?: unknown, signal?: AbortSignal): Promise<Response> {
