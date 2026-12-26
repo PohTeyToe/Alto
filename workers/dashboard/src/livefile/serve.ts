@@ -1,13 +1,15 @@
 // The shell's side of a live file (protocol.ts): the dashboard page holds the
 // WebSocket to the cloud, with the link's key, and relays the file's messages
 // to the app's frame over a MessagePort. The frame gets the file's link to
-// share, but syncing needs nothing from it. The socket reconnects by itself;
-// every new connection starts with a welcome that carries the file as it is,
-// so the SDK can resend a write that was lost.
+// share (without the key if it is read-only), but syncing needs nothing from
+// it. The socket reconnects by itself; every new connection starts with a
+// welcome that carries the file as it is, so the SDK can resend a write that
+// was lost.
 import { CloudError, liveFileInfo } from "../lib/cloud";
 import { FILE_KEY_PROTOCOL, FILE_PROTOCOL, MAX_FILE_BYTES, byteLength, type FileMessage } from "./protocol";
 
-export function serveLiveFile(port: MessagePort, file: { id: string; key: string }): () => void {
+/** `readOnly`: the frame hears the file and changes nothing: what it writes stops here, and is never sent. */
+export function serveLiveFile(port: MessagePort, file: { id: string; key: string }, readOnly: boolean): () => void {
   let ws: WebSocket | undefined;
   let closed = false;
   let delay = 500;
@@ -62,7 +64,12 @@ export function serveLiveFile(port: MessagePort, file: { id: string; key: string
 
   port.onmessage = (e: MessageEvent) => {
     const m = e.data as { t?: string; data?: unknown } | null;
-    if (m?.t === "put" && typeof m.data === "string" && byteLength(m.data) > MAX_FILE_BYTES) {
+    if (m?.t === "put" && readOnly) {
+      // Let go quietly, as a shown file's set-title is (sandbox.ts): no press reaches the page, so this is an app's own
+      // tidying (Canvas writes back what it merged). A refusal would have it say its changes aren't saved, and a write
+      // left unanswered would keep the SDK from showing what others write.
+      toFrame({ t: "ack", rev: 0, at: Date.now() });
+    } else if (m?.t === "put" && typeof m.data === "string" && byteLength(m.data) > MAX_FILE_BYTES) {
       // The cloud would refuse it the same way: answered here, before it is sent.
       toFrame({ t: "error", code: "too-big", message: `Files are capped at ${MAX_FILE_BYTES / 1024} KB.` });
     } else if (m?.t === "put" && typeof m.data === "string" && ws?.readyState === WebSocket.OPEN) {

@@ -1939,15 +1939,16 @@ export function launch(
         const id = (event.data as { id?: unknown }).id;
         const reply = (body: Record<string, unknown>) =>
           post({ type: "alto:live-file:reply", id: typeof id === "string" ? id : "", ...body });
-        // A file another app shows (embed.role) holds no key: it is read-only, and a link's key writes.
-        const g = liveFile && !app.remote && !embed?.role ? await getLiveFile(liveFile.id) : undefined;
+        // A file only shown (embed.role) is read-only, and a link's key writes: its frame hears the file, and gets no key.
+        const readOnly = !!embed?.role;
+        const g = liveFile && !app.remote ? await getLiveFile(liveFile.id) : undefined;
         if (!port || !g?.live) {
           port?.close();
           reply({ error: "not-live", message: "This file is not a live file." });
           break;
         }
-        dataPorts.push(serveLiveFile(port, g.live));
-        reply({ url: liveFileUrl(location.origin, g.live.id, g.live.key) });
+        dataPorts.push(serveLiveFile(port, g.live, readOnly));
+        reply({ url: liveFileUrl(location.origin, g.live.id, readOnly ? undefined : g.live.key) });
         break;
       }
       case "alto:ai": {

@@ -74,8 +74,9 @@ export function parseClientMessage(raw: string): ClientMessage | undefined {
 }
 
 
-export function liveFileUrl(origin: string, id: string, key: string): string {
-  return `${origin}/f/${id}#k=${key}`;
+/** A file's link. Without `key` it only names the file, and opens nothing. */
+export function liveFileUrl(origin: string, id: string, key?: string): string {
+  return `${origin}/f/${id}${key ? `#k=${key}` : ""}`;
 }
 
 // --- Creation limits: a sliding window of creation times per client

@@ -77,7 +77,7 @@ Handled by Alto's shell.
 |---|---|---|---|
 | `alto:backend` / `alto:backend:reply` | `app ↔ shell` (`ask`, `[port2]`) | `{}` → `{}` (or `error: "no-cloud"`) | Establishes the authenticated backend RPC `MessagePort` (`serveBackend`) for LiveWorker and app-server calls. Pipelined so the first call does not wait for the reply. |
 | `alto:access` | `shell → app` (`tell`) | `{ actor: string, role: Role \| null }` | Pushed by the shell whenever a backend response updates or revokes the user's role on a LiveWorker. |
-| `alto:live-file` / `alto:live-file:reply` | `app ↔ shell` (`ask`, `[port2]`) | `{}` → `{ url: string }` (or `error: "not-live"`) | Attaches a `MessagePort` to the current collaborative live file (`serveLiveFile`). |
+| `alto:live-file` / `alto:live-file:reply` | `app ↔ shell` (`ask`, `[port2]`) | `{}` → `{ url: string }` (or `error: "not-live"`) | Attaches a `MessagePort` to the current collaborative live file (`serveLiveFile`). A frame that is only shown (`embedded.role`) hears the file and can't change it, and its `url` has no key. |
 | `alto:share-file` | `app ↔ shell` (`ask`) | `{ data: unknown }` → `{ url: string, created: boolean }` | Creates or updates a shareable live file link. |
 | `alto:share-sheet` | `app ↔ shell` (`ask`) | `{ actor?: string }` → `{}` | Opens the shell's Share sheet for a file (requires user gesture). |
 | `alto:new-grain` | `app ↔ shell` (`ask`) | `{}` → `{ file: string, kind: "local" \| "cloud" }` | Makes a new file of this app, a blank draft or through the shell's New dialog, and returns its live file ID. |
