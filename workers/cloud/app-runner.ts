@@ -3022,7 +3022,7 @@ export class AppRunner extends DurableObject<Env> {
       if (stale.length) put = await inbox.addInvite(invite);
     }
     if (!put) return fail("too-many-invites", `They have ${LIMITS.invitesPendingFromOne} of your invites waiting already: wait for their answer.`, 409);
-    if (!this.#takesPeople()) {
+    if (!this.#isHere()) {
       // Deleted meanwhile, which ended the invites it knew.
       await inbox.removeInvite(meta.app, id);
       throw new FileGone();
@@ -3032,8 +3032,11 @@ export class AppRunner extends DurableObject<Env> {
     return undefined;
   }
 
-  /** Whether an invite to this file counts now: it is here, and not in Trash. */
-  #takesPeople(): boolean {
+  /**
+   * Whether this file is here, and not in Trash. Asked right before a write of what Trash ends (its invites, the open
+   * web), once whatever its caller waited for is in: written after, it would come back with the file.
+   */
+  #isHere(): boolean {
     const meta = this.#meta();
     return !!meta && meta.deleted === undefined;
   }
@@ -3041,7 +3044,7 @@ export class AppRunner extends DurableObject<Env> {
   /** Whether this file holds an open invite for `who`: one in their Home that still counts. */
   async platformInviteOpen(who: string): Promise<boolean> {
     await this.#notRestoring();
-    return this.#takesPeople() && who in this.#invites();
+    return this.#isHere() && who in this.#invites();
   }
 
   /** Ends every invite of this file, here and in each invited person's Home: the file was deleted. */
@@ -3068,7 +3071,7 @@ export class AppRunner extends DurableObject<Env> {
   async platformAnswerInvite(user: string, accept: boolean): Promise<{ ok: true } | { error: string; message: string; status: number }> {
     if (await this.#shut()) return { error: "restoring", message: new FileRestoring().message, status: 503 };
     const meta = this.#meta();
-    const invite = this.#takesPeople() ? this.#invites()[user] : undefined;
+    const invite = this.#isHere() ? this.#invites()[user] : undefined;
     if (!meta || !invite) {
       if (meta) await this.#endInvite(meta, user);
       return { error: "no-invite", message: "That invite was withdrawn or expired.", status: 404 };
@@ -4087,7 +4090,9 @@ export class AppRunner extends DurableObject<Env> {
   async platformWebhookUrl(): Promise<string> {
     this.#budget.charge();
     const meta = this.#meta()!;
-    if (!(await this.#openWebGrant())) throw new Error(NOT_OPEN);
+    await this.#openWebGrant();
+    // As it is now: closed, or in Trash, while the index was told, a new key would open it again (#openWebGrant).
+    if (!this.#kv.get("open-web")) throw new Error(NOT_OPEN);
     let key = this.#kv.get<string>("hook");
     if (!key) {
       key = randomId(24);
@@ -4260,7 +4265,8 @@ export class AppRunner extends DurableObject<Env> {
       if (unsaved) return unsaved;
       // The web reaches it at its address, which starts with its owner's handle: Alto's prompt showed it.
       await this.#agree(user);
-      if (!(await this.#openWebGrant())) this.#kv.put("open-web", { at: Date.now() });
+      if (!this.#isHere()) throw new FileGone();
+      if (!this.#kv.get("open-web")) this.#kv.put("open-web", { at: Date.now() });
     } else {
       this.#kv.delete("open-web");
       this.#kv.delete("hook");
