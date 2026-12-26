@@ -512,7 +512,7 @@ export function Layout() {
       )}
       {finding && (
         <LazyPart>
-          <QuickOpen onClose={() => setFinding(false)} />
+          <QuickOpen onClose={() => setFinding(false)} onCustomize={() => (goPage("/"), homePanels.show("customize"))} />
         </LazyPart>
       )}
     </div>

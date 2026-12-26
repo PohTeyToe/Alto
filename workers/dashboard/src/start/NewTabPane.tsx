@@ -94,10 +94,11 @@ export function NewTabPane({ active, side }: { active: boolean; side?: boolean }
   /**
    * This tab becomes what was picked, where it is. A file or an app takes its tab and the URL; a page of the shell that
    * opens as a tab takes its place in the strip; any other page is gone to, and this tab is put away; a pane of
-   * Settings opens over it. Nothing to open (the person said not now) leaves the page.
+   * Settings opens over it, and Customize beside it. Nothing to open (the person said not now) leaves the page.
    */
   const go = (to: Where | undefined) => {
     if (!to) return;
+    if ("customize" in to) return panels.show("customize");
     if ("settings" in to) return goTo(to, navigate);
     if ("path" in to) {
       // An app that is the store has a tab of its own, which Explore's address opens (Layout.tsx).

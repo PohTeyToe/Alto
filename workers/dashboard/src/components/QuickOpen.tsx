@@ -11,6 +11,7 @@ import { AppIcon } from "./AppIcon";
 import { Dialog } from "./Dialog";
 import { FileGlyph } from "./Glyph";
 import { Icon, type IconName } from "./Icon";
+import { useIsMobile } from "./Panels";
 import { listApps, onAppsChanged, type AppSummary } from "../lib/apps";
 import { useAccount } from "../lib/cloud";
 import { mine } from "../lib/brought";
@@ -30,18 +31,24 @@ const findNote = "find-note m-0 p-2.5 text-(color:--find-ink-2) [&.error]:text-d
 /** The most it lists: enough to pick from; more of the name finds the rest. */
 const SHOWN = 50;
 
+/** Customize's, but for a phone, which has none. */
+const SIDEBAR = "Sidebar";
+
 /**
  * Alto's own places: Settings itself (no pane's name says "settings"), its panes and what is in them as its own field
- * finds them (lib/settings-panes.ts), and Dev. What is in a pane is listed only for a name typed, as in Settings.
+ * finds them (lib/settings-panes.ts), Customize and what is in that (components/PagePanels.tsx), and Chat. What is in a
+ * pane is listed only for a name typed, as in Settings.
  */
 const PLACES: ({ key: string; name: string; within?: string; meta: string; glyph: IconName } & Where)[] = [
   { key: "settings", name: "Settings", settings: "ai", meta: `${PRODUCT_NAME}'s settings.`, glyph: "settings-01" },
   ...SETTINGS_FINDS.map((f) => ({ key: f.key, name: f.name, within: f.within, settings: f.pane, setting: f.within && f.name, meta: f.within ? `In Settings, under ${f.within}.` : "A part of Settings.", glyph: f.icon })),
+  { key: "customize", name: "Customize", customize: true, meta: "How Alto looks.", glyph: "magic-wand-01" },
+  ...["Theme", "Background", "Motion", SIDEBAR].map((name) => ({ key: `customize:${name}`, name, within: "Customize", customize: true as const, meta: "In Customize, on Home and new tabs.", glyph: "magic-wand-01" as const })),
   { key: "chat", name: "Chat", path: "/chat", meta: "A conversation with the assistant, which makes apps.", glyph: "message-01" },
 ];
 
-/** Where a pick goes: a tab (an app's file, or its start page), a page of the shell, or a pane of Settings (with a setting in it in view). */
-export type Where = { tab: string | OpenAt } | { path: string } | { settings: SettingsPane; setting?: string };
+/** Where a pick goes: a tab (an app's file, or its start page), a page of the shell, a pane of Settings (with a setting in it in view), or Customize. */
+export type Where = { tab: string | OpenAt } | { path: string } | { settings: SettingsPane; setting?: string } | { customize: true };
 const tabOf = (tab: string | OpenAt | undefined): Where | undefined => (tab ? { tab } : undefined);
 
 /** Something found: its kind, its name, what it is (for a file, where), what Enter does in a word, and where it goes. */
@@ -67,6 +74,7 @@ export function HitIcon({ icon, large }: { icon: Hit["icon"]; large?: boolean })
 export function useFound(query: string) {
   const signedIn = useAccount().status === "signed-in";
   const storePlace = useStorePlace();
+  const phone = useIsMobile();
   const [apps, setApps] = useState<AppSummary[] | Error>([]);
   const [drafts, setDrafts] = useState<DevAppSummary[]>([]);
   // Files wait on their hosts, and join the list as they come in.
@@ -116,7 +124,7 @@ export function useFound(query: string) {
     ],
     // A dev app put on the home screen is that app there (an App hit), not a draft, as Home and Developer count it.
     drafts.filter((d) => !promotedApp(d, installed)).map((d) => ({ key: `draft:${d.id}`, group: "Drafts", name: d.name, meta: "A draft in Dev.", does: "Open in Dev", icon: { name: d.name, icon: d.icon, appKey: d.id }, open: async () => ({ path: `/dev/${d.id}` }) })),
-    PLACES.filter((p) => typed || !p.within).map(({ key, name, within, meta, glyph, ...to }) => ({ key: `place:${key}`, group: "Settings", name, within, meta, does: "Open", icon: glyph, open: async () => to })),
+    PLACES.filter((p) => (typed || !p.within) && !(phone && p.name === SIDEBAR)).map(({ key, name, within, meta, glyph, ...to }) => ({ key: `place:${key}`, group: "Settings", name, within, meta, does: "Open", icon: glyph, open: async () => to })),
     // Trash is the Alto cloud's: its page (pages/Trash.tsx).
     signedIn ? [{ key: "place:trash", group: "Files", name: "Trash", meta: "What you deleted, kept 30 days.", does: "Open", icon: "delete-02", open: async () => ({ path: "/trash" }) }] : [],
     files,
@@ -132,7 +140,7 @@ export function useFound(query: string) {
 }
 
 /** Goes where a pick goes: a pane of Settings, a page of the shell, or a tab. */
-export function goTo(to: Where, navigate: ReturnType<typeof useNavigate>) {
+export function goTo(to: Exclude<Where, { customize: true }>, navigate: ReturnType<typeof useNavigate>) {
   if ("settings" in to) openSettings(to.settings, to.setting);
   else if ("path" in to) navigate(to.path);
   else openAt(typeof to.tab === "string" ? { id: to.tab } : to.tab, navigate);
@@ -233,13 +241,15 @@ function FoundRow({ search, hit: h, i, lit }: { search: ReturnType<typeof useSea
   );
 }
 
-export function QuickOpen({ onClose }: { onClose: () => void }) {
+/** `onCustomize`: shows Customize, which is a panel of the page's. */
+export function QuickOpen({ onClose, onCustomize }: { onClose: () => void; onCustomize: () => void }) {
   const dialog = useRef<HTMLDialogElement>(null);
   const navigate = useNavigate();
   const [query, setQuery] = useState("");
   const search = useSearch(query, (to) => {
     dialog.current?.close();
-    goTo(to, navigate);
+    if ("customize" in to) onCustomize();
+    else goTo(to, navigate);
   });
   const { shown, pick, on, notes } = search;
 
