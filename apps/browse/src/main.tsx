@@ -20,7 +20,7 @@ import { canMove, dropMoves, isDraft, ownsFile, pathTo } from "alto-ui/files";
 import { keep, kept } from "alto-ui/kept";
 import { choosesAll } from "alto-ui/marquee";
 import { folderPicture, type FolderLook } from "alto-ui/folder";
-import { accountIn, addsLocations, appEntries, appsOf, awaited, choicesIn, countOf, draftsOf, dropWord, dropWordOf, entriesIn, entryOf, facetsOf, going, holderOf, isAway, othersComing, favoritesIn, filters, findEntries, folderId, gathers, hasSandbox, hasStore, hostLabel, inOrder, isTimed, items, isComing, joining, keepingWhile, keepsLooks, liveUrl, moveTargets, nearest, NO_FILTER, opensInTrash, opensPages, passes, peopleComing, placeName, readTools, samePlace, saysTools, settled, sharedTargets, says, canSay, askFor, onSaid, saidOf, silentApps, sortsOf, toolCount, trashUnread, unlisted, unlistedOf, wayTo, withFavorite, type Entry, type FileEntry, type Filter, type Made, type Order, type Place, type SortBy, type Told, stopUpload, listsApps, takesUploads, upload as uploadTo, uploadShare } from "./files";
+import { accountIn, addsLocations, appEntries, appsOf, awaited, choicesIn, countOf, draftsOf, dropWord, dropWordOf, entriesIn, entryOf, facetsOf, going, holderOf, isAway, othersComing, favoritesIn, filters, findEntries, folderId, gathers, hasSandbox, hasStore, hostLabel, inOrder, isTimed, items, isComing, joining, keepingWhile, keepsLooks, liveUrl, moveTargets, nearest, NO_FILTER, opensInTrash, opensPages, passes, peopleComing, placeName, readTools, samePlace, saysTools, settled, sharedTargets, says, canSay, askFor, onSaid, saidOf, silentApps, sortsOf, toolCount, trashUnread, unlisted, unlistedOf, wayTo, withFavorite, type Entry, type FileEntry, type Filter, type Made, type Order, type Place, type SortBy, type Told, stopUpload, listsApps, takesUploads, upload as uploadTo, uploadShare, whereIs } from "./files";
 import altoMark from "../../../workers/dashboard/public/icons/icon.svg";
 import { PRODUCT_NAME, STORE_NAME } from "../../../workers/dashboard/src/name";
 import { LookFields, LookPicture } from "./look";
@@ -812,7 +812,7 @@ function App() {
     if (!keys.length) return;
     await load();
     setMarked(keys.map((key) => `file:${key}`));
-    say(keys.length > 1 ? `Uploaded ${keys.length} files` : "Uploaded");
+    say(`Uploaded ${keys.length > 1 ? `${keys.length} files ` : ""}to ${whereIs(index!, { at: "folder", host, folder })}`);
   }
 
   const restore = (t: TrashedFile) => (made.current.ids.push(`file:${t.key}`), alto.files.restore(t.key));
@@ -831,6 +831,8 @@ function App() {
   // Recents and Trash have an order of their own, and every other page shares one: by name where it has no such order.
   const chosen = orderFrom(isTimed(place) ? timed : sort);
   const held = index ? entriesIn(index, trash, place) : [];
+  /** What there is to order by, from everything here: a filter takes none of it away, or the order in use could be gone from the menu. */
+  const sorts = sortsOf(place, query.trim(), held);
   const order = sortsOf(place, "", held).some((s) => s.value === chosen.by) ? chosen : { by: isTimed(place) ? ("date" as const) : ("name" as const), back: false };
   const all = !index ? [] : query.trim() ? findEntries(index, query, place) : inOrder(index, held, order);
   const facets = index ? facetsOf(index, place, query.trim()) : [];
@@ -1032,12 +1034,18 @@ function App() {
   };
 
   const uploads = !!index && !!takes && takesUploads(index);
-  // Files let go anywhere else on the page go where New puts things. Never the browser's own way with them, which opens one in place of Library.
+  // Files let go anywhere else on the page go where New puts things, and in the sidebar only on a folder or a host. Never the
+  // browser's own way with them, which opens one in place of Library. A drop on This device stays here: Library can't keep it
+  // there, and sending it to the cloud isn't what was asked.
   const picker = useRef<HTMLInputElement>(null);
-  const onFiles = useRef<(files: File[] | undefined) => void>(undefined);
-  onFiles.current = (files) => {
-    if (files) setOver("");
-    if (!uploads || place.at === "trash") return;
+  const onDevice = () => say(`Files can't be put on ${index ? hostLabel(index, "device") : "this device"} from here.${uploads ? ` Drop them on ${hostLabel(index!, keeps?.id ?? takes!.id)} to upload them.` : ""}`, true);
+  const onFiles = useRef<(files: File[] | undefined, on: EventTarget | null) => void>(undefined);
+  onFiles.current = (files, on) => {
+    const beside = on instanceof Element && !!on.closest(".sidebar");
+    if (files || beside) setOver("");
+    if (place.at === "trash" || beside) return void (files && uploads && say("Drop files on a folder to upload them.", true));
+    if (own?.id === "device") return void (files && onDevice());
+    if (!uploads) return;
     if (files) void upload(files, takes!.id, folderOn(takes!));
     else if (over !== "pane") setOver("pane");
   };
@@ -1048,12 +1056,12 @@ function App() {
     const hover = (e: globalThis.DragEvent) => {
       if (!fromOutside(e.dataTransfer)) return;
       e.preventDefault();
-      onFiles.current!(undefined);
+      onFiles.current!(undefined, e.target);
     };
     const drop = (e: globalThis.DragEvent) => {
       if (!fromOutside(e.dataTransfer)) return;
       e.preventDefault();
-      onFiles.current!([...e.dataTransfer!.files]);
+      onFiles.current!([...e.dataTransfer!.files], e.target);
     };
     const left = (e: globalThis.DragEvent) => void (!e.relatedTarget && setOver(""));
     addEventListener("dragstart", from, true);
@@ -1095,6 +1103,7 @@ function App() {
     columns,
     setColumns: (next) => (setColumns(next), keep("columns", next)),
     order,
+    sorts,
     setOrder({ by, back }) {
       setListed(settled);
       (isTimed(place) ? setTimed : setSort)(back ? `-${by}` : by);
@@ -1431,19 +1440,21 @@ function App() {
     },
     dropOn: (id, at, into) => ({
       onDragOver: (e: DragEvent) => {
-        const theirs = uploads && at !== "device" && fromOutside(e.dataTransfer);
+        const theirs = (uploads || at === "device") && fromOutside(e.dataTransfer);
         if (!theirs && !e.dataTransfer.types.includes(DRAG)) return;
         if (theirs) e.dataTransfer.dropEffect = "copy";
         e.preventDefault();
         e.stopPropagation();
-        if (over !== id) setOver(id);
+        const lit = theirs && at === "device" ? "" : id;
+        if (over !== lit) setOver(lit);
       },
       onDragLeave: (e: DragEvent) => void (e.currentTarget.contains(e.relatedTarget as Node | null) || setOver((now) => (now === id ? "" : now))),
       onDrop: (e: DragEvent) => {
         setOver("");
-        if (uploads && at !== "device" && fromOutside(e.dataTransfer)) {
+        if ((uploads || at === "device") && fromOutside(e.dataTransfer)) {
           e.preventDefault();
           e.stopPropagation();
+          if (at === "device") return onDevice();
           return void upload([...e.dataTransfer.files], at, into);
         }
         const what = dragged(e);

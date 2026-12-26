@@ -535,19 +535,18 @@ export function inOrder(index: FileIndex, entries: Entry[], { by, back }: Order)
   const way = back ? -1 : 1;
   const parts = by === "kind" ? way : by === "size" ? 1 : 0;
   const froms = Object.keys(FROMS);
-  const from = (e: Entry) => (by === "from" ? froms.indexOf(fromOf(e) ?? "") + (fromOf(e) ? 0 : froms.length + 1) : 0);
+  const from = (e: Entry) => (by === "from" && fromOf(e) ? froms.indexOf(fromOf(e)!) : undefined);
   const came = cameOf(index);
   const late = (e: Entry) => came?.get(e.id) ?? 0;
   const word = (e: Entry) => (by === "author" ? authorIn(e) : by === "category" ? categoryOf(e) : undefined);
-  /** By a word of its own: what has none is last either way. */
-  const worded = (a?: string, b?: string) => (a === b ? 0 : a === undefined ? 1 : b === undefined ? -1 : byName(a, b) * way);
+  /** By something of its own: what has none is last either way. */
+  const known = <T>(a: T | undefined, b: T | undefined, compare: (a: T, b: T) => number) => (a === b ? 0 : a === undefined ? 1 : b === undefined ? -1 : compare(a, b) * way);
   const kind = (e: Entry) => (by === "kind" && (e.kind === "file" || e.kind === "trashed") ? e.file.app.name : "");
   return entries
     .map((entry) => ({ entry, amount: amountOf(index, entry, by) }))
     .sort(({ entry: a, amount: x }, { entry: b, amount: y }) => {
-      const amounts = x === y ? 0 : x === undefined ? 1 : y === undefined ? -1 : (y - x) * way;
       const rank = RANK[a.kind] - RANK[b.kind];
-      return late(a) - late(b) || rank * parts || (from(a) - from(b)) * way || worded(word(a), word(b)) || amounts || byName(kind(a), kind(b)) * way || byName(a.name, b.name) * (by === "name" ? way : 1) || rank || a.id.localeCompare(b.id);
+      return late(a) - late(b) || rank * parts || known(from(a), from(b), (m, n) => m - n) || (by === "from" ? rank : 0) || known(word(a), word(b), byName) || known(x, y, (m, n) => n - m) || byName(kind(a), kind(b)) * way || byName(a.name, b.name) * (by === "name" ? way : 1) || rank || a.id.localeCompare(b.id);
     })
     .map(({ entry }) => entry);
 }
@@ -690,7 +689,7 @@ export function groupsOf(index: FileIndex, entries: Entry[], by: SortBy): { labe
   const mixed = mixes(entries);
   for (const entry of entries) {
     const at = amountOf(index, entry, "date");
-    const label = by === "from" ? (fromOf(entry) ? FROMS[fromOf(entry)!] : "Not known") : by === "date" ? (isAway(entry) ? NOT_ADDED : at === undefined ? "No date" : daysOf(at)) : mixed || !("file" in entry) ? KINDS[entry.kind] : entry.file.app.name;
+    const label = by === "from" ? (fromOf(entry) ? FROMS[fromOf(entry)!] : entry.kind === "app" ? "Not known" : KINDS[entry.kind]) : by === "date" ? (isAway(entry) ? NOT_ADDED : at === undefined ? "No date" : daysOf(at)) : mixed || !("file" in entry) ? KINDS[entry.kind] : entry.file.app.name;
     const group = groups.get(label);
     if (group) group.push(entry);
     else groups.set(label, [entry]);

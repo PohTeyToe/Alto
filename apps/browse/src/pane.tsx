@@ -85,7 +85,7 @@ import { canMove, daysLeft, fileKind, formatSize, isDraft, ownsFile, pathTo } fr
 import { keep, kept } from "alto-ui/kept";
 import { logoOf } from "./logos";
 import { eventIcon, toolIcon } from "./tool-icons";
-import { appAwaited, appFiles, appsOf, appUnlisted, authorOf, awaited, changedAt, fromOf, FROMS, startsOn, countIn, countOf, didDocument, downloadsFiles, dropsNot, dropWord, dropWordOf, entryOf, favoritesIn, filesOf, filters, folderId, folderInOrder, groupsOf, hasLink, hostLabel, isCounted, items, keepsLooks, liveUrl, makesApps, movesAppsHome, movesNot, moveTargets, onHome, takesOffHome, NO_FILTER, opensInTrash, peopleIn, placeName, holderOf, placeOf, roleOf, ROLES, samePlace, sharedTargets, sharingOf, sharingUnknown, sortsOf, whereIs, accountOn, readTools, saysTools, toolCount, toolName, toolsKnown, toolWords, trashUnread, unlisted, updatesOf, eventsKnown, permissionsOf, connectionsOf, dependenciesOf, says, canSay, saidOf, isVerified, authorIn, updateWord, hasSandbox, type AppConnection, type AppPermission, type AppUpdates, type Choices, type Entry, type FileEntry, type Filter, type FilterBy, type Order, type Place, type SortBy, type ListedApp, type Told, listsApps } from "./files";
+import { appAwaited, appFiles, appsOf, appUnlisted, authorOf, awaited, changedAt, fromOf, FROMS, startsOn, countIn, countOf, didDocument, downloadsFiles, dropsNot, dropWord, dropWordOf, entryOf, favoritesIn, filesOf, filters, folderId, folderInOrder, groupsOf, hasLink, hostLabel, isCounted, items, keepsLooks, liveUrl, makesApps, movesAppsHome, movesNot, moveTargets, onHome, takesOffHome, NO_FILTER, opensInTrash, peopleIn, placeName, holderOf, placeOf, roleOf, ROLES, samePlace, sharedTargets, sharingOf, sharingUnknown, type sortsOf, whereIs, accountOn, readTools, saysTools, toolCount, toolName, toolsKnown, toolWords, trashUnread, unlisted, updatesOf, eventsKnown, permissionsOf, connectionsOf, dependenciesOf, says, canSay, saidOf, isVerified, authorIn, updateWord, hasSandbox, type AppConnection, type AppPermission, type AppUpdates, type Choices, type Entry, type FileEntry, type Filter, type FilterBy, type Order, type Place, type SortBy, type ListedApp, type Told, listsApps } from "./files";
 import { Sandbox } from "./sandbox";
 import { STORE_NAME } from "../../../workers/dashboard/src/name";
 import { fileIcon } from "alto-ui/file-icon";
@@ -149,6 +149,8 @@ export interface Browse {
   setView: (view: View) => void;
   /** What the things are in order of. What Search found is best match first. */
   order: Order;
+  /** What it can be ordered by here. */
+  sorts: ReturnType<typeof sortsOf>;
   setOrder: (order: Order) => void;
   /** A table's columns, as the person likes them. */
   columns: TableColumns;
@@ -352,7 +354,6 @@ function Says<W extends Told>({ what, app, width = 40, group, children }: { what
     </SkeletonReveal>
   );
 }
-/** Their names, as many as there is room for. */
 /** What an app is built with, or uses, as people are: a few of their icons, and a press opens them all. */
 function IconGroup({ label, first, all, lead }: { label: string; first: Face[]; all: Face[]; lead?: boolean }) {
   if (!all.length)
@@ -502,7 +503,7 @@ function orderOf({ columns }: Browse): ColumnId[] {
 /** Every column there is to have here, in the person's order, after the name. */
 function columnsOf(b: Browse): Column[] {
   const trash = b.place.at === "trash" && !b.query;
-  const sorts = sortsOf(b.place, b.query, b.entries);
+  const { sorts } = b;
   const sort = (by: SortBy) => sorts.find((s) => s.value === by);
   // Where a thing is, and what an app does, take more room than a kind.
   const more = b.gathered || inApps(b) || inDrafts(b);
@@ -636,7 +637,7 @@ export function ViewItems() {
 export function SortItems() {
   const b = useBrowse();
   const { by, back } = b.order;
-  const sorts = sortsOf(b.place, b.query, b.entries);
+  const { sorts } = b;
   return (
     <>
       {sorts.map((s) => (
@@ -645,7 +646,7 @@ export function SortItems() {
         </Item>
       ))}
       <Line />
-      {sorts.find((s) => s.value === by)!.ways.map((way, i) => (
+      {sorts.find((s) => s.value === by)?.ways.map((way, i) => (
         <Item key={way} checked={back === (i === 1)} onSelect={() => b.setOrder({ by, back: i === 1 })}>
           {way}
         </Item>
@@ -1310,7 +1311,7 @@ function Rows() {
         <div className="rows-head" ref={head} {...APART}>
           <span className="row-start">
             <Checkbox label={`${every ? "Deselect" : "Select"} all${b.page.of > 1 ? " on this page" : ""}`} checked={every} mixed={chosen > 0 && !every} onChange={turnAll} />
-            <Head column={{ id: "name", label: "Name", sort: sortsOf(b.place, b.query, b.entries)[0], least: 0, track: "", cell: () => "" }} />
+            <Head column={{ id: "name", label: "Name", sort: b.sorts[0], least: 0, track: "", cell: () => "" }} />
           </span>
           {shown.map((column, i) => (
             <Head
