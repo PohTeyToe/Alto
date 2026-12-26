@@ -12,7 +12,7 @@ import { useHere, useProfiles } from "alto-ui/here";
 import { AskBar, Confirm, Skeleton, SkeletonReveal, Toasts, Waiting, type Toast } from "alto-ui/kit";
 import { useCanWrite } from "alto-ui/live";
 import { useOnce } from "alto-ui/once";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { useStatewire, type Statewire } from "statewire";
 import type { Commands, State } from "../backend/src/host";
@@ -67,11 +67,32 @@ function Notes({ worker }: { worker: LiveWorker }) {
     setHearing(dictate({ into, write, ended, mayRestart: () => true }));
   };
 
-  /** A new note for each picture, with nothing said on it yet: what one alone says is written next. */
+  /** The pictures on their way, and those that several picked at once had added before one of them failed. */
+  const sending = useRef(new Set<string>()).current;
+  const had = useRef<string[]>([]);
+  /**
+   * A new note for each picture, with nothing said on it yet: what one alone says is written next. Picked again after it
+   * failed, a picture is added once (`once`, by what is in it), and of several only those that weren't yet.
+   */
   const addPictures = (picks: Pick[]) =>
     void run(async () => {
+      const before = picks.length > 1 ? had.current : [];
+      const added: string[] = (had.current = []);
       let last: { id: number } | undefined;
-      for (const pick of picks) last = await commands.add("", crypto.randomUUID(), await small(pick));
+      for (const pick of picks) {
+        const data = await small(pick);
+        const at = before.indexOf(data);
+        if (at >= 0) before.splice(at, 1);
+        else {
+          // The same one picked while the first is still on its way is a second note.
+          let key = `picture:${data}`;
+          while (sending.has(key)) key += "+";
+          sending.add(key);
+          last = await once(key, (id) => commands.add("", id, data)).finally(() => sending.delete(key));
+        }
+        added.push(data);
+      }
+      if (had.current === added) had.current = [];
       if (picks.length === 1) requestAnimationFrame(() => document.querySelector<HTMLElement>(`[data-id="${last!.id}"] > textarea`)?.focus());
     });
 
