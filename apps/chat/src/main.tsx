@@ -1197,12 +1197,12 @@ function Composer({ chat, empty, running, waiting, model, onModel, mode, onMode,
   useEffect(() => {
     if (query !== undefined && !links.any && !links.waiting) sign.close();
   });
-  /** All that was linked in this box, also what the words name no more: an undo brings that back. */
+  /** All that was linked in this box, one of a name, also what the words name no more: an undo brings that back. */
   const [named, setNamed] = useState<Named[]>(() => kept(`links:${chat}`) ?? []);
   const name = (next: Named[]) => (setNamed(next), keep(`links:${chat}`, next.length ? next : undefined));
   const link = ({ label, link }: LinkRow) => {
     if (!link) return links.ask();
-    if (!named.some((n) => n.name === label && n.link.to === link.to)) name([{ name: label, link }, ...named]);
+    name([{ name: label, link }, ...named.filter((n) => n.name !== label)]);
     sign.put(`${label} `);
   };
   // Dictation: what is said goes after what is in the box, until the person types.
@@ -1221,6 +1221,15 @@ function Composer({ chat, empty, running, waiting, model, onModel, mode, onMode,
     );
   };
   useEffect(() => () => listening?.stop(), [listening]);
+  /** The conversations that are linked are being read. The box keeps its words until that is done, and can't be changed. */
+  const [reading, setReading] = useState(false);
+  const refocus = useRef(false);
+  useLayoutEffect(() => {
+    if (reading || !refocus.current) return;
+    refocus.current = false;
+    box.current!.focus();
+    box.current!.setSelectionRange(text.length, text.length);
+  }, [reading]);
   const ready = !!(text.trim() || files.length) && !sending && !waiting && !running;
   async function submit(e?: FormEvent) {
     e?.preventDefault();
@@ -1229,16 +1238,25 @@ function Composer({ chat, empty, running, waiting, model, onModel, mode, onMode,
     setSending(true);
     const quoted: Attached[] = quote ? [{ name: quote.label, type: "text", data: `Selected in ${quote.app.name}${quote.lines ? `, lines ${quote.lines.join(" to ")}` : ""}: ${quote.text ?? quote.label}` }] : [];
     const words = byTags(text, named);
-    type("");
-    let linked: Attached[];
-    try {
-      linked = await Promise.all(named.filter((n) => words.some((w) => typeof w !== "string" && w.name === n.name)).map((n) => linkedAs(n, read)));
-    } catch (e) {
-      type(text);
-      onProblem(e);
-      return setSending(false);
+    const used = named.filter((n) => words.includes(n));
+    let linked: Attached[] = [];
+    if (used.length) {
+      refocus.current = form.current!.contains(document.activeElement);
+      setReading(true);
+      try {
+        linked = await Promise.all(used.map((n) => linkedAs(n, read)));
+      } catch (e) {
+        onProblem(e);
+        return setSending(false);
+      } finally {
+        setReading(false);
+      }
+      // The person went to another conversation, and may have changed this box since: it is there, not sent.
+      if (!form.current) return;
     }
-    change([]);
+    type("");
+    // One that was still being added when this was sent stays.
+    change((attached.get(chat) ?? []).filter((f) => !files.includes(f)));
     name([]);
     onQuoted(true);
     if (!(await onSend(text.trim(), [...files, ...linked], quoted))) onQuoted(false);
@@ -1254,7 +1272,7 @@ function Composer({ chat, empty, running, waiting, model, onModel, mode, onMode,
     void add(e.clipboardData.files);
   };
   return (
-    <form ref={form} className="field chat-composer" aria-label="Write" onSubmit={submit} onDragOver={(e) => e.preventDefault()} onDrop={(e) => (e.preventDefault(), void add(e.dataTransfer.files))}>
+    <form ref={form} inert={reading} className="field chat-composer" aria-label="Write" onSubmit={submit} onDragOver={(e) => e.preventDefault()} onDrop={(e) => (e.preventDefault(), void add(e.dataTransfer.files))}>
       <Float show={query !== undefined && links.any}>
         {() => {
           const { left, top, width } = form.current!.getBoundingClientRect();
