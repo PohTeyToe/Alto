@@ -12,7 +12,7 @@ import { keep, kept } from "alto-ui/kept";
 import { radioKeys } from "alto-ui/keys";
 import { lazy, Suspense, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode, type RefObject } from "react";
 import { Group, Panel, Separator } from "react-resizable-panels";
-import { opensHere, readCode, readTries, type CodeFile, type FileEntry, type ListedApp, type Tries } from "./files";
+import { opensHere, readCode, readTries, roleOf, type CodeFile, type FileEntry, type ListedApp, type Tries } from "./files";
 import { AppPicture, Glyph, LiveFile, useBrowse, Words } from "./pane";
 import { Branch } from "./tree";
 
@@ -152,7 +152,7 @@ export function FilePreview({ entry, address }: { entry: FileEntry; address: str
           {seen && <LiveFile key={runs} address={address} />}
         </div>
       </div>
-      <p className="sandbox-foot">Open it to make changes</p>
+      {roleOf(entry.file) !== "viewer" && <p className="sandbox-foot">Open it to make changes</p>}
     </section>
   );
 }
