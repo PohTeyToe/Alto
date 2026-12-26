@@ -69,7 +69,7 @@ export async function takeBundle(asker: InstalledApp, bytes: unknown, pressed: b
       await mayHave();
       const { here, have } = await haveOf(what);
       if (here && !here.brought) return show(have?.kind === "update" && (await askToAdd(what, have, asker)) ? await installBundle(bytes as ArrayBuffer, source) : here);
-      const app = !here || compareReleases(what.manifest, here) > 0 ? await installBundle(bytes as ArrayBuffer, source, { fromLink: true, by: { name: asker.name, did: asker.bundleId } }) : here;
+      const app = !here || compareReleases(what.manifest, here) > 0 ? await installBundle(bytes as ArrayBuffer, source, { opened: "link", by: { name: asker.name, did: asker.bundleId } }) : here;
       // Its file as a link's is (ShareOpen.tsx): the press was in the app that asked, so it waits for one of its own.
       open((await findOrCreateLiveFile(app, (files) => files[0], { from: "link" })).id);
     })().catch((e: unknown) => say(e instanceof Error ? e.message : String(e), true));

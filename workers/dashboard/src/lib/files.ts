@@ -14,7 +14,7 @@ import { forksOf, mayFork } from "./file-fork";
 import { CLOUD, parseLiveWorkerId, type Role } from "./live-workers/model";
 import { signedOutOf } from "./live-workers/saved-hosts";
 import { askHostsAgain, liveWorkerHosts, defaultLiveWorkerHost, type LiveWorkerEntry, type LiveWorkerHost, type AppRef, type HostFile } from "./live-workers/hosts";
-import { getApp, listApps, type AppSummary, type InstalledApp } from "./apps";
+import { getApp, listApps, type AppSummary, type InstalledApp, type Opened } from "./apps";
 import { pressedInAlto } from "./first-open";
 import { liveWorkerCall, backendApp, listLiveWorkers, listTrash, liveWorkersByHost, newLiveWorker, callByDid, type HostList, type TrashEntry } from "./backend";
 import type { EndedWhy } from "../../../cloud/agent-sessions";
@@ -435,22 +435,22 @@ const bundlePath = (url: string) => /(\.wbn|\/bundles\/[^/]+\/[0-9a-f]{64})$/i.t
 /**
  * Gets the app a host named for one of its files: the build the host keeps, its bundle, or the newest build its update
  * feed lists. Read by range where it is served (src/lib/hosted.ts), so nothing is downloaded; else installed whole.
- * `fromLink`: a link or a file someone shared brings it here, so it isn't one the person added (first-open.ts).
+ * `opened`: a link or a file someone shared brings it here, so it isn't one the person added (first-open.ts).
  */
-export async function installRef(ref: AppRef, fromLink: boolean): Promise<AppSummary> {
+export async function installRef(ref: AppRef, opened: Opened | undefined): Promise<AppSummary> {
   // Only the app the host named: its file runs under that DID.
-  if (ref.bundle && servedFrom(ref.bundle)) return installFrom(ref.bundle, { allowed: alreadyOffered(ref), did: ref.did, fromLink });
+  if (ref.bundle && servedFrom(ref.bundle)) return installFrom(ref.bundle, { allowed: alreadyOffered(ref), did: ref.did, opened });
   const src = ref.src;
-  if (bundlePath(src) && servedFrom(src)) return installFrom(src, { allowed: alreadyOffered(ref), did: ref.did, fromLink });
+  if (bundlePath(src) && servedFrom(src)) return installFrom(src, { allowed: alreadyOffered(ref), did: ref.did, opened });
   const res = await fetch(src, { credentials: "omit" });
   if (!res.ok) throw new Error(`Couldn't get ${ref.name ?? "the app"} from ${src} (${res.status}).`);
   if ((res.headers.get("content-type") ?? "").includes("json")) {
     const newest = pickUpdate(parseUpdateManifest(await res.json(), src), undefined);
     if (!newest) throw new Error(`${src} lists no build of ${ref.name ?? "the app"}.`);
-    return installBuild(newest, { allowed: alreadyOffered(ref), did: ref.did, fromLink });
+    return installBuild(newest, { allowed: alreadyOffered(ref), did: ref.did, opened });
   }
   const bytes = await res.arrayBuffer();
-  return installFrom(src, { allowed: alreadyOffered(ref), did: ref.did, fromLink, download: async () => bytes });
+  return installFrom(src, { allowed: alreadyOffered(ref), did: ref.did, opened, download: async () => bytes });
 }
 
 // --- Delete
@@ -560,7 +560,7 @@ export function trashFiles(apps: AppSummary[], trash: Map<string, TrashEntry[]>,
 
 /** The installed app of a file Restore brings back: installed now when it isn't on this device (as opening one of its files does). */
 async function trashApp(t: TrashFile): Promise<InstalledApp> {
-  const id = t.install ? (await installRef(t.install, false)).id : t.app.id;
+  const id = t.install ? (await installRef(t.install, undefined)).id : t.app.id;
   if (t.install) dropCloudTreeCache();
   const app = await getApp(id);
   if (!app) throw new Error("That app is gone.");
@@ -634,7 +634,7 @@ export async function liveFileForLiveWorker(app: Pick<InstalledApp, "id" | "bund
  */
 export async function openHomeFile(f: HomeFile): Promise<string> {
   if (f.liveFile) return f.liveFile.id;
-  const app = f.install ? await installRef(f.install, f.role !== "owner") : f.app;
+  const app = f.install ? await installRef(f.install, f.role === "owner" ? undefined : "link") : f.app;
   if (f.install) await pressedInAlto(app.id);
   return liveFileForLiveWorker(app, f.liveWorker!, "home", f.saved !== app.name ? f.saved : undefined);
 }

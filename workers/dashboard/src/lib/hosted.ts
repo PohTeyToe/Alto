@@ -5,7 +5,7 @@
 //
 // What needs the whole bundle (a host that runs the app's LiveWorkers and lacks this build) gets it once, fetched from
 // the same URL and checked like an install (appBytes).
-import { addApp, appToInstallOver, broughtMarks, fetchBundle, installBundle, manifestFields, notifyAppsChanged, showOnHome, type AppSource, type AppSummary, type InstalledApp } from "./apps";
+import { addApp, appToInstallOver, broughtMarks, fetchBundle, installBundle, manifestFields, notifyAppsChanged, showOnHome, type AppSource, type AppSummary, type InstalledApp, type Opened } from "./apps";
 import { bundleHash, bytesHash, verifyRangeHead } from "./swbn/verify";
 import { VerifyError } from "./swbn/verify-error";
 import { committed, req, store } from "./db";
@@ -190,7 +190,7 @@ export async function readHosted(url: string, didHint?: string, { trust }: { tru
 export async function saveHosted(
   read: BundleAt,
   source: AppSource,
-  { followsUrl: asked = false, updating, installing = false, fromLink = false }: { followsUrl?: boolean; updating?: InstalledApp; installing?: boolean; fromLink?: boolean } = {},
+  { followsUrl: asked = false, updating, installing = false, opened }: { followsUrl?: boolean; updating?: InstalledApp; installing?: boolean; opened?: Opened } = {},
 ): Promise<InstalledApp> {
   // Not over one being removed (appToInstallOver). An update of it goes on: it only rewrites the record, which the
   // removal then deletes all the same.
@@ -223,8 +223,8 @@ export async function saveHosted(
     const app: InstalledApp = {
       ...(prev ?? { id: crypto.randomUUID(), addedAt: Date.now(), size: 0 }),
       ...(prev && !installing ? {} : { install: crypto.randomUUID() }),
-      // Brought by a link, or added by the person, who then has it as any app they added (first-open.ts).
-      ...(fromLink ? (prev ? {} : await broughtMarks(read.did)) : installing ? { fromLink: undefined, brought: undefined } : {}),
+      // Brought by a link or a try, or added by the person, who then has it as any app they added (first-open.ts).
+      ...(opened ? (prev ? {} : await broughtMarks(read.did, opened)) : installing ? { fromLink: undefined, brought: undefined } : {}),
       // Nothing stored: an app installed here from its bundle gives its copy up (its sandbox drops its own as it
       // loads this build by range, and keeps the app's data).
       bundle: new ArrayBuffer(0),
@@ -256,7 +256,7 @@ export async function saveHosted(
       Object.assign(app, await (await import("./origins")).newPlacement(app));
       // Another install of this DID got here first (a second open, another tab): this build moves that app instead.
       const same = await addApp(app);
-      return same ? saveHosted(read, source, { followsUrl: asked, installing, fromLink }) : app;
+      return same ? saveHosted(read, source, { followsUrl: asked, installing, opened }) : app;
     }
     await committed(target!.put(app));
     notifyAppsChanged();
@@ -281,12 +281,12 @@ export async function installHosted(
   url: string,
   source: AppSource,
   did: string | undefined,
-  { followsUrl = false, expectedHash, allowed, fromLink = false }: { followsUrl?: boolean; expectedHash?: string; allowed: (did: string) => Promise<void>; fromLink?: boolean },
+  { followsUrl = false, expectedHash, allowed, opened }: { followsUrl?: boolean; expectedHash?: string; allowed: (did: string) => Promise<void>; opened?: Opened },
 ): Promise<AppSummary> {
   const read = await readHosted(url, did);
   mustBe(url, { did, hash: expectedHash }, read);
   await allowed(read.did);
-  const { bundle: _, ...summary } = await saveHosted(read, source, { followsUrl, installing: true, fromLink });
+  const { bundle: _, ...summary } = await saveHosted(read, source, { followsUrl, installing: true, opened });
   return summary;
 }
 
@@ -297,13 +297,13 @@ export async function installHosted(
  * read that fails is downloaded whole instead (else its error is the answer). `allowed`
  * throws for an app this person may not add, before anything is read where `did` says which it is, else before anything
  * is kept (offered.ts).
- * `fromLink`: a link brings it here, not the person (first-open.ts).
+ * `opened`: why it comes here without the person adding it.
  */
 export async function installFrom(
   url: string,
-  options: { allowed: (did: string) => Promise<void>; did?: string; hash?: string; source?: AppSource; followsUrl?: boolean; fallBack?: boolean; download?: () => Promise<ArrayBuffer>; fromLink?: boolean },
+  options: { allowed: (did: string) => Promise<void>; did?: string; hash?: string; source?: AppSource; followsUrl?: boolean; fallBack?: boolean; download?: () => Promise<ArrayBuffer>; opened?: Opened },
 ): Promise<AppSummary> {
-  const { did, hash, source = { kind: "url", value: url }, followsUrl, fallBack = false, download = () => fetchBundle(url), allowed, fromLink } = options;
+  const { did, hash, source = { kind: "url", value: url }, followsUrl, fallBack = false, download = () => fetchBundle(url), allowed, opened } = options;
   // The DID an app here moved from: that app, as it moved (did-moves.ts), not a second copy on the old DID.
   const moved = did ? (await (await import("./did-moves")).movedApp(did)).app : undefined;
   if (moved && moved.bundleId !== did) return moved;
@@ -311,7 +311,7 @@ export async function installFrom(
   if (did) await allowed(did);
   const known = did ? async () => {} : allowed;
   if (servedFrom(url)) {
-    const hosted = installHosted(url, source, did, { followsUrl, expectedHash: hash, allowed: known, fromLink });
+    const hosted = installHosted(url, source, did, { followsUrl, expectedHash: hash, allowed: known, opened });
     const got = await (fallBack ? hosted.catch(() => null) : hosted);
     if (got) return got;
   }
@@ -321,7 +321,7 @@ export async function installFrom(
     mustBe(url, { did, hash }, { did: signed ? parseSignedBundle(new Uint8Array(bytes)).did : "", hash: signed && hash ? await bundleHash(bytes) : undefined });
   }
   if (isSigned(new Uint8Array(bytes))) await known(parseSignedBundle(new Uint8Array(bytes)).did);
-  return installBundle(bytes, source, { fromLink });
+  return installBundle(bytes, source, { opened });
 }
 
 /** What a feed says of one of its builds: where it is and, from most, which it is. */

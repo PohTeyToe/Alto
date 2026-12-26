@@ -109,10 +109,10 @@ const files = (home: SavedHome) => (home.hidden ?? []).filter((k) => parseLiveWo
  * The person's own always are the account's.
  */
 type Alone = (said: Shown | undefined, opened: boolean) => boolean;
-/** In a first sync: it says nothing, but where the account has it on Home. So it neither puts back one hidden or removed there, nor makes this Home the later one. */
-const AT_FIRST: Alone = (said) => said !== "on";
-/** From then on: what the account says of it holds here too, so a removal takes it off Home here. One only opened stays out of a removal. */
-const SINCE: Alone = (said, opened) => said === undefined || (said === "gone" && opened);
+/** In a first sync: it says nothing, but where the account has it on Home and it is more than opened. So it neither puts back one hidden or removed there, nor makes this Home the later one. */
+const AT_FIRST: Alone = (said, opened) => said !== "on" || opened;
+/** From then on: what the account says of it holds here too, so a removal takes it off Home here. One only opened has no part in it: the icon it has from another device stays that one's. */
+const SINCE: Alone = (said, opened) => said === undefined || opened;
 
 async function local(tx: Tx, kept: Kept, alone = SINCE): Promise<LocalHome> {
   const home = await readHome(tx);

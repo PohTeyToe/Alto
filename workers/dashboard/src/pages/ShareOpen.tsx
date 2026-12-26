@@ -82,7 +82,7 @@ async function linkedApp(did: string, build: { src: string; hash?: string }, lin
       did,
       source: { kind: "url", value: link },
       fallBack: true,
-      fromLink: true,
+      opened: "link",
       download: () => download().catch((e: unknown) => ((failed = e), Promise.reject(e))),
     });
   } catch (e) {

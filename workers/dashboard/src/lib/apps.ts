@@ -426,9 +426,11 @@ function summarize(app: InstalledApp): AppSummary {
   return description ? { ...summary, description } : summary;
 }
 
-/** The marks of an app that something else than the person brings (first-open.ts, brought.ts). One that is on their Home already, from another device, is theirs. */
-export async function broughtMarks(did: string, by?: Brought["by"]): Promise<Pick<InstalledApp, "fromLink" | "brought">> {
-  const theirs = ((await getHomeLayout()).away ?? []).some(({ app }) => copyOf([{ bundleId: app.did }], did));
+/** Why an app comes here that the person doesn't add: a "link", a shared file or another app brings it (first-open.ts), or it is a "try" of one of the store's (other-apps.ts openedOther). */
+export type Opened = "link" | "try";
+/** The marks of one that comes so (first-open.ts, brought.ts). A link to one that is on their Home already, from another device, opens theirs; a try never adds it here. */
+export async function broughtMarks(did: string, opened: Opened, by?: Brought["by"]): Promise<Pick<InstalledApp, "fromLink" | "brought">> {
+  const theirs = opened === "link" && ((await getHomeLayout()).away ?? []).some(({ app }) => copyOf([{ bundleId: app.did }], did));
   return { fromLink: "new", ...(theirs ? {} : { brought: { at: Date.now(), ...(by && { by }) } }) };
 }
 
@@ -437,13 +439,13 @@ export async function broughtMarks(did: string, by?: Brought["by"]): Promise<Pic
  * that app instead, so its origin and data stay.
  * It makes no file: opening the app does (src/lib/files.ts).
  */
-export async function installBundle(bytes: ArrayBuffer, source: AppSource, { fromLink = false, by }: { fromLink?: boolean; by?: Brought["by"] } = {}): Promise<AppSummary> {
+export async function installBundle(bytes: ArrayBuffer, source: AppSource, { opened, by }: { opened?: Opened; by?: Brought["by"] } = {}): Promise<AppSummary> {
   const input = new Uint8Array(bytes);
   if (isSigned(input)) {
     const id = parseSignedBundle(input).did;
     const existing = await appToInstallOver(id);
     if (existing) {
-      return replaceBundle(existing.id, bytes, source, { installing: true, fromLink });
+      return replaceBundle(existing.id, bytes, source, { installing: true, opened });
     }
     const moved = await movedFrom(id);
     if (moved) return moved;
@@ -466,7 +468,7 @@ export async function installBundle(bytes: ArrayBuffer, source: AppSource, { fro
     size: ready.bundle.byteLength,
     addedAt: Date.now(),
     install: crypto.randomUUID(),
-    ...(fromLink ? await broughtMarks(ready.bundleId, by) : {}),
+    ...(opened ? await broughtMarks(ready.bundleId, opened, by) : {}),
     bundle: ready.bundle,
     hash: await sha256Hex(ready.bundle),
     ...manifestFields(ready.manifest),
@@ -474,7 +476,7 @@ export async function installBundle(bytes: ArrayBuffer, source: AppSource, { fro
   Object.assign(app, await (await import("./origins")).newPlacement(app));
   // Another install of this DID got here first (a second open, another tab): this build updates that app instead.
   const same = await addApp(app);
-  if (same) return replaceBundle(same.id, bytes, source, { installing: true, fromLink });
+  if (same) return replaceBundle(same.id, bytes, source, { installing: true, opened });
   return summarize(app);
 }
 
@@ -530,14 +532,14 @@ function followChannel(
  * `staged`: a bundle the app's copy took already (updates.ts stage, which checks it against its floor and stores it),
  * with verifySigned's answer for it: neither verified nor put to the copy again.
  * `over`: the hash of the build it was made from; an app that has another by now keeps that one.
- * `installing`: the person installs it, so it is a new install (InstalledApp.install); `fromLink`: a link does, so the
- * app keeps the mark it has (first-open.ts).
+ * `installing`: the person installs it, so it is a new install (InstalledApp.install); `opened`: it comes without
+ * that, so the app keeps the mark it has (first-open.ts).
  */
 export async function replaceBundle(
   id: string,
   bytes: ArrayBuffer,
   source?: AppSource,
-  { staged, over, installing = false, fromLink = false }: { staged?: VerifiedBundle; over?: string; installing?: boolean; fromLink?: boolean } = {},
+  { staged, over, installing = false, opened }: { staged?: VerifiedBundle; over?: string; installing?: boolean; opened?: Opened } = {},
 ): Promise<AppSummary> {
   // An update or a move (staged) doesn't wait for a removal, as saveHosted's doesn't: it only rewrites the record, which
   // the removal then deletes all the same, and a move holds the lock the removal's erase waits on (did-moves.ts).
@@ -584,7 +586,7 @@ export async function replaceBundle(
     icon: ready.meta.icon,
     source: source ? (ready.signedHere ? source : keepPin(base.source, didSource(source, ready.bundleId, ready.manifest.update))) : base.source,
     size: ready.bundle.byteLength,
-    ...(installing ? { install: crypto.randomUUID(), ...(fromLink ? {} : { fromLink: undefined, brought: undefined }) } : {}),
+    ...(installing ? { install: crypto.randomUUID(), ...(opened ? {} : { fromLink: undefined, brought: undefined }) } : {}),
     bundle: ready.bundle,
     hash,
     sandbox: undefined,
