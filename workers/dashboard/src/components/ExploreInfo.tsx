@@ -237,7 +237,7 @@ export function ExploreInfo({ shown: { did, app: listed }, add, adding, onShow }
   return (
     <>
       {/* The kit's page is this element here (?scoped): on the panel's ground. */}
-      <div className="app-info flex-1 min-h-0 [&>.skeleton-reveal]:h-full [&>.skeleton-reveal]:[grid-template:minmax(0,1fr)/minmax(0,1fr)]" style={{ background: "none" }}>
+      <div className="app-info flex-1 min-h-0 [&_:where(button)]:h-auto [&_:where(button)]:rounded-none [&_:where(button)]:opacity-100 [&>.skeleton-reveal]:h-full [&>.skeleton-reveal]:[grid-template:minmax(0,1fr)/minmax(0,1fr)]" style={{ background: "none" }}>
         <SkeletonReveal loading={!app} skeleton={<AppInfoSkeleton sandbox preview />}>
           {app && (
             <AppInfo
