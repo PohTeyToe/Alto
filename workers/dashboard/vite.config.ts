@@ -3,6 +3,7 @@ import path from "node:path";
 import { defineConfig, type Plugin } from "vite";
 import react from "@vitejs/plugin-react";
 import tailwindcss from "@tailwindcss/vite";
+import { altoRegistry } from "../../apps/registry/serve.ts";
 import { altoAppIcons } from "../../scripts/app-icons.ts";
 import { appKit } from "../../scripts/app-kit.ts";
 import { altoPwa } from "../../scripts/pwa.ts";
@@ -61,6 +62,7 @@ export default defineConfig({
     devBackend(),
     altoPwa(),
     altoAppIcons(),
+    altoRegistry(),
     reactTemplate(),
     appKit(),
     // This shell's client metadata (client-metadata.ts), as the worker serves it, for a local host.

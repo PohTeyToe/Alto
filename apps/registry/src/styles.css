@@ -1,0 +1,43 @@
+/* Registry's own parts. A piece's cell is Kit's (apps/kit/src/styles.css), the rest the kit's (alto-ui/kit.css). */
+@import "../../kit/src/styles.css";
+
+.lead > code {
+  padding: 1px 4px;
+  border-radius: 4px;
+  background: var(--track);
+}
+.registry-find {
+  width: 240px;
+}
+.registry-count {
+  padding: 48px 16px;
+  color: var(--ink-2);
+  text-align: center;
+}
+/* What installs a piece, under it. Where it is too long its middle goes, never the piece's name: the button copies all of it. */
+.command {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px;
+  height: 40px;
+  padding: 0 6px 0 16px;
+  border-top: 1px solid var(--line);
+  color: var(--ink-2);
+}
+.command > code {
+  display: flex;
+  min-width: 0;
+  white-space: nowrap;
+  user-select: all;
+  -webkit-user-select: all;
+}
+.command span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+@media (max-width: 720px) {
+  .registry-find {
+    width: 160px;
+  }
+}

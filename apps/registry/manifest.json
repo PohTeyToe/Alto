@@ -1,0 +1,13 @@
+{
+  "name": "Registry",
+  "short_name": "Registry",
+  "description": "Alto's components, to add to any React project with one command. See each one live, then copy its code or install it with shadcn.",
+  "start_url": "/",
+  "display": "standalone",
+  "icons": [{ "src": "/icon.svg", "sizes": "any", "type": "image/svg+xml" }],
+  "alto": {
+    "apis": [],
+    "did": "did:web:alto-os.com:apps:registry",
+    "update": "https://alto-os.com/apps/registry/feed.json"
+  }
+}

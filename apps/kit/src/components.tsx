@@ -2,7 +2,7 @@
 import { ArrowUpRight01Icon, Note01Icon } from "@hugeicons/core-free-icons";
 import { cx, IconButton, Pop, Segments } from "alto-ui/kit";
 import { Code, CopyButton } from "alto-ui/kit/code";
-import { useState, type ComponentType } from "react";
+import { useState, type ComponentType, type ReactNode } from "react";
 import type { Pieces, Stage } from "./pieces";
 
 const RUN = import.meta.glob<ComponentType>("./examples/*.tsx", { eager: true, import: "default" });
@@ -53,7 +53,7 @@ export function Shown({ file, name, stage }: { file: string; name: string; stage
   );
 }
 
-function Cell({ piece: [file, name, about, stage], open }: { piece: Pieces[number]; open: Open }) {
+function Cell({ piece: [file, name, about, stage], open, foot }: { piece: Pieces[number]; open: Open; foot?: ReactNode }) {
   const [view, setView] = useState<View>("preview");
   return (
     <section id={file} className={cx("cell", (stage || file === "code") && "is-wide", view === "code" && "is-code")} aria-labelledby={`${file}-name`}>
@@ -68,18 +68,19 @@ function Cell({ piece: [file, name, about, stage], open }: { piece: Pieces[numbe
         </div>
       </div>
       <Body file={file} stage={stage} view={view} />
+      {foot}
     </section>
   );
 }
 
 /**
  * A page's pieces as a grid, each in a cell under its name and its tabs. One with a stage of its own size takes a whole
- * row, as code does, which is wide.
+ * row, as code does, which is wide. `foot`: what goes under a piece (Registry's command to install it).
  */
-export const Grid = ({ pieces, open }: { pieces: Pieces; open: Open }) => (
+export const Grid = ({ pieces, open, foot }: { pieces: Pieces; open?: Open; foot?: (piece: string) => ReactNode }) => (
   <div className="grid">
     {pieces.map((piece) => (
-      <Cell key={piece[0]} piece={piece} open={open} />
+      <Cell key={piece[0]} piece={piece} open={open} foot={foot?.(piece[0])} />
     ))}
   </div>
 );
