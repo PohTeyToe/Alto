@@ -356,6 +356,16 @@
       "publisher": "alto-os.com",
       "feed": "pages/feed.json",
       "bundle": "pages/pages.wbn"
+    },
+    {
+      "id": "did:web:alto-os.com:apps:shortcuts",
+      "name": "Shortcuts",
+      "category": "create",
+      "description": "Save the steps you repeat on a note, like making a checklist or pulling out links, and run them again on new text. One step can ask AI.",
+      "icon": "shortcuts/icon.svg",
+      "publisher": "alto-os.com",
+      "feed": "shortcuts/feed.json",
+      "bundle": "shortcuts/shortcuts.wbn"
     }
   ]
 }

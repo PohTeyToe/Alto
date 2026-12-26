@@ -42,8 +42,7 @@ opened works across installations and leaves that new public contract out of thi
 
 Import takes a snapshot. Import or paste again after changing the source. A run alone never writes to Docs.
 Direct rereading or appending would need a separately approved, revocable file grant with explicit read or
-append rights. This change uses the existing "ai" capability and adds no platform API, new permission,
-published identity or release.
+append rights. This change uses the existing "ai" capability and adds no platform API and no new permission.
 
 ## Verification plan
 
