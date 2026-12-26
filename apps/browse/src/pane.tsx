@@ -85,7 +85,7 @@ import { canMove, daysLeft, fileKind, formatSize, isDraft, ownsFile, pathTo } fr
 import { keep, kept } from "alto-ui/kept";
 import { logoOf } from "./logos";
 import { eventIcon, toolIcon } from "./tool-icons";
-import { appAwaited, appFiles, appsOf, appUnlisted, authorOf, awaited, changedAt, fromOf, FROMS, startsOn, countIn, countOf, didDocument, downloadsFiles, dropsNot, dropWord, dropWordOf, entryOf, favoritesIn, filesOf, filters, folderId, folderInOrder, groupsOf, hasLink, hostLabel, isCounted, items, keepsLooks, liveUrl, makesApps, movesAppsHome, movesNot, moveTargets, onHome, takesOffHome, NO_FILTER, opensInTrash, peopleIn, placeName, holderOf, placeOf, roleOf, ROLES, samePlace, sharedTargets, sharingOf, sharingUnknown, sortsOf, whereIs, accountOn, readTools, saysTools, toolCount, toolName, toolsKnown, toolWords, trashUnread, unlisted, updatesOf, eventsKnown, permissionsOf, connectionsOf, dependenciesOf, says, canSay, saidOf, isVerified, authorIn, updateWord, hasSandbox, type AppConnection, type AppPermission, type AppUpdates, type Choices, type Entry, type FileEntry, type Filter, type FilterBy, type Order, type Place, type SortBy, type ListedApp, type Told } from "./files";
+import { appAwaited, appFiles, appsOf, appUnlisted, authorOf, awaited, changedAt, fromOf, FROMS, startsOn, countIn, countOf, didDocument, downloadsFiles, dropsNot, dropWord, dropWordOf, entryOf, favoritesIn, filesOf, filters, folderId, folderInOrder, groupsOf, hasLink, hostLabel, isCounted, items, keepsLooks, liveUrl, makesApps, movesAppsHome, movesNot, moveTargets, onHome, takesOffHome, NO_FILTER, opensInTrash, peopleIn, placeName, holderOf, placeOf, roleOf, ROLES, samePlace, sharedTargets, sharingOf, sharingUnknown, sortsOf, whereIs, accountOn, readTools, saysTools, toolCount, toolName, toolsKnown, toolWords, trashUnread, unlisted, updatesOf, eventsKnown, permissionsOf, connectionsOf, dependenciesOf, says, canSay, saidOf, isVerified, authorIn, updateWord, hasSandbox, type AppConnection, type AppPermission, type AppUpdates, type Choices, type Entry, type FileEntry, type Filter, type FilterBy, type Order, type Place, type SortBy, type ListedApp, type Told, listsApps } from "./files";
 import { Sandbox } from "./sandbox";
 import { STORE_NAME } from "../../../workers/dashboard/src/name";
 import { fileIcon } from "alto-ui/file-icon";
@@ -469,10 +469,10 @@ const whatOf = (b: Browse, entry: Entry) =>
 
 // --- A table's columns
 
-type ColumnId = "from" | "what" | "author" | "category" | "people" | "link" | "start" | "tools" | "events" | "permissions" | "limit" | "connections" | "dependencies" | "size" | "date" | "version" | "updates" | "channel" | "served" | "source" | "did" | "left";
+type ColumnId = "from" | "what" | "about" | "author" | "category" | "people" | "link" | "start" | "tools" | "events" | "permissions" | "limit" | "connections" | "dependencies" | "size" | "date" | "version" | "updates" | "channel" | "served" | "source" | "did" | "left";
 /** How the person likes a table's columns: in which order, and without which. The name is always first. */
 export type TableColumns = { order: ColumnId[]; off: ColumnId[] };
-export const COLUMNS: TableColumns = { order: ["from", "what", "author", "category", "people", "link", "start", "tools", "events", "permissions", "limit", "connections", "dependencies", "size", "date", "version", "updates", "channel", "served", "source", "did", "left"], off: [] };
+export const COLUMNS: TableColumns = { order: ["from", "what", "about", "author", "category", "people", "link", "start", "tools", "events", "permissions", "limit", "connections", "dependencies", "size", "date", "version", "updates", "channel", "served", "source", "did", "left"], off: [] };
 
 /** How many things a table may have on a page. "all" is one page of everything. */
 export const PAGE_SIZES = ["10", "25", "50", "100", "all"] as const;
@@ -506,17 +506,19 @@ function columnsOf(b: Browse): Column[] {
   const sort = (by: SortBy) => sorts.find((s) => s.value === by);
   // Where a thing is, and what an app does, take more room than a kind.
   const more = b.gathered || inApps(b) || inDrafts(b);
-  const listed = (!!b.query || ["library", "home", "apps"].includes(b.place.at)) && !trash;
+  const listed = listsApps(b.place, b.query);
   // Where apps are listed, once the shell says which have a start page. One that isn't here says so with its tools.
-  const others = b.place.at === "apps" && b.entries.some((e) => e.kind === "app" && e.app.away);
+  const others = b.entries.some((e) => e.kind === "app" && e.app.away);
   const apps = listed && (!b.index || others || !!appsOf(b.index)?.some((a) => a.startPage !== undefined));
-  /** What Info says of an app, a column each, in Applications. */
+  /** What Info says of an app, a column each, wherever apps are listed. */
   const ofApp = (id: ColumnId, label: string, least: number, cell: (app: ListedApp, entry: Entry, lead?: boolean) => ReactNode, more?: Partial<Column>): Column => ({ id, label, least, track: `${least}px`, cell: (entry, lead) => entry.kind === "app" && cell(entry.app, entry, lead), ...more });
   const told = (what: Told, ...columns: Column[]) => (!b.index || says(what, b.index) ? columns : []);
   const facts: Column[] =
-    b.place.at !== "apps"
+    !listed
       ? []
       : [
+          // In Applications it is what a row says first.
+          ...(inApps(b) ? [] : [ofApp("about", "About", 240, (app) => app.description)]),
           ofApp("author", "Author", 144, () => "", { sort: sort("author"), filter: ["author"], cell: (entry) => <Author entry={entry} /> }),
           ofApp("category", "Category", 112, (app) => app.category, { sort: sort("category"), filter: ["category"] }),
           ...(!b.index || saysTools(b.index) ? [ofApp("events", "Events", 112, (app, _, lead) => <EventGroup app={app} lead={lead} />)] : []),
@@ -539,7 +541,7 @@ function columnsOf(b: Browse): Column[] {
         ];
   const all: (Column | undefined)[] = [
     ...facts,
-    b.place.at === "apps" && (!b.index || b.entries.some(fromOf)) ? { id: "from", label: "Source", sort: sort("from"), filter: ["from"], least: 80, track: "80px", cell: (entry) => <Source entry={entry} /> } : undefined,
+    listed && (!b.index || b.entries.some(fromOf)) ? { id: "from", label: "Source", sort: sort("from"), filter: ["from"], least: 80, track: "80px", cell: (entry) => <Source entry={entry} /> } : undefined,
     {
       id: "what",
       label: inApps(b) ? "About" : inDrafts(b) ? "Status" : b.gathered ? "Where" : "Kind",

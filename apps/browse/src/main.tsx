@@ -20,7 +20,7 @@ import { canMove, dropMoves, isDraft, ownsFile, pathTo } from "alto-ui/files";
 import { keep, kept } from "alto-ui/kept";
 import { choosesAll } from "alto-ui/marquee";
 import { folderPicture, type FolderLook } from "alto-ui/folder";
-import { accountIn, addsLocations, appEntries, appsOf, awaited, choicesIn, countOf, draftsOf, dropWord, dropWordOf, entriesIn, entryOf, facetsOf, going, holderOf, isAway, othersComing, favoritesIn, filters, findEntries, folderId, gathers, hasSandbox, hasStore, hostLabel, inOrder, isTimed, items, isComing, joining, keepingWhile, keepsLooks, liveUrl, moveTargets, nearest, NO_FILTER, opensInTrash, opensPages, passes, peopleComing, placeName, readTools, samePlace, saysTools, settled, sharedTargets, says, canSay, askFor, onSaid, saidOf, silentApps, sortsOf, toolCount, trashUnread, unlisted, unlistedOf, wayTo, withFavorite, type Entry, type FileEntry, type Filter, type Made, type Order, type Place, type SortBy, type Told, stopUpload, takesUploads, upload as uploadTo, uploadShare } from "./files";
+import { accountIn, addsLocations, appEntries, appsOf, awaited, choicesIn, countOf, draftsOf, dropWord, dropWordOf, entriesIn, entryOf, facetsOf, going, holderOf, isAway, othersComing, favoritesIn, filters, findEntries, folderId, gathers, hasSandbox, hasStore, hostLabel, inOrder, isTimed, items, isComing, joining, keepingWhile, keepsLooks, liveUrl, moveTargets, nearest, NO_FILTER, opensInTrash, opensPages, passes, peopleComing, placeName, readTools, samePlace, saysTools, settled, sharedTargets, says, canSay, askFor, onSaid, saidOf, silentApps, sortsOf, toolCount, trashUnread, unlisted, unlistedOf, wayTo, withFavorite, type Entry, type FileEntry, type Filter, type Made, type Order, type Place, type SortBy, type Told, stopUpload, listsApps, takesUploads, upload as uploadTo, uploadShare } from "./files";
 import altoMark from "../../../workers/dashboard/public/icons/icon.svg";
 import { PRODUCT_NAME, STORE_NAME } from "../../../workers/dashboard/src/name";
 import { LookFields, LookPicture } from "./look";
@@ -923,8 +923,8 @@ function App() {
   // What else its columns say of an app is asked only for the ones on the page, and for a filter by it, of all.
   const wanted = (["publisher", "permissions", "connections", "dependencies", "updates"] as Told[]).flatMap((what) => {
     if (!index || !says(what, index)) return [];
-    const by = place.at === "apps" && what !== "dependencies" && what !== "publisher" && !!filter[what]?.length;
-    const over = by ? all : view === "table" && place.at === "apps" && !(what === "permissions" ? ["permissions", "limit"] : what === "updates" ? ["updates", "channel"] : what === "publisher" ? ["author"] : [what]).every((id) => (columns.off as string[]).includes(id)) ? [...onPage] : [];
+    const by = listsApps(place, query.trim()) && what !== "dependencies" && what !== "publisher" && !!filter[what]?.length;
+    const over = by ? all : view === "table" && listsApps(place, query.trim()) && !(what === "permissions" ? ["permissions", "limit"] : what === "updates" ? ["updates", "channel"] : what === "publisher" ? ["author"] : [what]).every((id) => (columns.off as string[]).includes(id)) ? [...onPage] : [];
     // Info names who the selected one is by, whatever the table shows.
     return [...new Set(what === "publisher" && picked ? [...over, picked] : over)].flatMap((e) => (e.kind === "app" && canSay(what, e.app) ? [{ what, app: e.app }] : []));
   });

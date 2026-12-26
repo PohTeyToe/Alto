@@ -486,16 +486,27 @@ export function entriesIn(index: FileIndex, trash: TrashedFile[], place: Place):
 /** Whether there is more among these than files. */
 const mixes = (entries: Entry[]) => entries.some((e) => !("file" in e));
 
+/** Whether apps are listed there, so a table has a column for what is said of them. */
+export const listsApps = (place: Place, query: string) => !!query || place.at === "library" || place.at === "home" || place.at === "apps";
+
 /** The orders to choose from in a place, or for what a search found, by the words its list has over its columns, and which way each runs. `entries`: what is shown. */
 export function sortsOf(place: Place, query: string, entries: Entry[]): { value: SortBy; label: string; ways: [string, string] }[] {
   const name = { value: "name" as const, label: "Name", ways: AZ };
   const ways: [string, string] = [place.at === "library" ? "Locations first" : "Folders first", "Files first"];
   // Where there are only files, a file's kind is the app it is of.
   const kind = { value: "kind" as const, label: "Kind", ways: mixes(entries) ? ways : AZ };
-  if (place.at === "apps" && !query) return [name, ...(!entries.length || entries.some(fromOf) ? [{ value: "from" as const, label: "Source", ways: ["Drafts first", "Drafts last"] as [string, string] }] : []), { value: "author", label: "Author", ways: AZ }, { value: "category", label: "Category", ways: AZ }, { value: "size", label: "Files", ways: ["Most first", "Fewest first"] }, { value: "date", label: "Added", ways: DATES }];
+  // What only an app has: anything else comes after them.
+  const ofApps = listsApps(place, query)
+    ? [
+        ...(!entries.length || entries.some(fromOf) ? [{ value: "from" as const, label: "Source", ways: ["Drafts first", "Drafts last"] as [string, string] }] : []),
+        { value: "author" as const, label: "Author", ways: AZ },
+        { value: "category" as const, label: "Category", ways: AZ },
+      ]
+    : [];
+  if (place.at === "apps" && !query) return [name, ...ofApps, { value: "size", label: "Files", ways: ["Most first", "Fewest first"] }, { value: "date", label: "Added", ways: DATES }];
   if (place.at === "drafts" && !query) return [name, { value: "date", label: "Edited", ways: DATES }];
   if (place.at === "trash" && !query) return [name, kind, { value: "date", label: "Deleted", ways: DATES }];
-  return [name, kind, { value: "size", label: "Size", ways: ["Largest first", "Smallest first"] }, { value: "date", label: "Opened", ways: DATES }];
+  return [name, kind, ...ofApps, { value: "size", label: "Size", ways: ["Largest first", "Smallest first"] }, { value: "date", label: "Opened", ways: DATES }];
 }
 const AZ: [string, string] = ["A to Z", "Z to A"];
 const DATES: [string, string] = ["Newest first", "Oldest first"];
@@ -594,19 +605,20 @@ const sizeIn = (bytes: number) => SIZES[bytes < 10 * 1024 ? 0 : bytes < 100 * 10
 /** All there is to filter by, the same in every place, in the order it is shown. Only the date is another: when an app was added, a draft edited, or a file deleted. */
 export function facetsOf(index: FileIndex, place: Place, query: string): Facet[] {
   const at = query ? "library" : place.at;
+  const apps = listsApps(place, query);
   const ofFile = (what: (f: IndexedFile) => Choice[]) => (e: Entry) => (e.kind === "file" ? what(e.file) : []);
   const ofApp =
     <W extends Told>(what: W, choices: (now: Said[W]) => Choice[]) =>
     (e: Entry) => {
-      const now = place.at === "apps" && e.kind === "app" ? saidOf(what, e.app) : undefined;
+      const now = apps && e.kind === "app" ? saidOf(what, e.app) : undefined;
       return now ? choices(now) : [];
     };
   const names = (all: { name: string }[], none: string) => say(...(all.length ? all.map((one) => one.name) : [none]));
   return [
     { by: "kind", label: "Kind", order: Object.values(KINDS), of: (e) => say(KINDS[e.kind]) },
-    { by: "from", label: "Source", order: Object.values(FROMS), of: (e) => (place.at === "apps" ? say(fromOf(e) && FROMS[fromOf(e)!]) : []) },
-    { by: "author", label: "Author", of: (e) => (place.at === "apps" ? say(authorIn(e)) : []) },
-    { by: "category", label: "Category", of: (e) => (place.at === "apps" ? say(categoryOf(e)) : []) },
+    { by: "from", label: "Source", order: Object.values(FROMS), of: (e) => (apps ? say(fromOf(e) && FROMS[fromOf(e)!]) : []) },
+    { by: "author", label: "Author", of: (e) => (apps ? say(authorIn(e)) : []) },
+    { by: "category", label: "Category", of: (e) => (apps ? say(categoryOf(e)) : []) },
     { by: "permissions", label: "Permissions", of: ofApp("permissions", (all) => names(all, "No permissions")) },
     { by: "connections", label: "Connections", of: ofApp("connections", (all) => names(all, "No connections")) },
     { by: "updates", label: "Updates", of: ofApp("updates", (u) => say(updateWord(u))) },
