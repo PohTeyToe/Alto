@@ -463,8 +463,9 @@ function columnsOf(b: Browse): Column[] {
   // Where a thing is, and what an app does, take more room than a kind.
   const more = b.gathered || inApps(b) || inDrafts(b);
   const listed = (!!b.query || ["library", "home", "apps"].includes(b.place.at)) && !trash;
-  // Where apps are listed, once the shell says which have a start page.
-  const apps = listed && (!b.index || !!appsOf(b.index)?.some((a) => a.startPage !== undefined));
+  // Where apps are listed, once the shell says which have a start page. One that isn't here says so with its tools.
+  const others = b.place.at === "apps" && b.entries.some((e) => e.kind === "app" && e.app.away);
+  const apps = listed && (!b.index || others || !!appsOf(b.index)?.some((a) => a.startPage !== undefined));
   /** What Info says of an app, a column each, in Applications. */
   const ofApp = (id: ColumnId, label: string, least: number, cell: (app: ListedApp, entry: Entry) => ReactNode, more?: Partial<Column>): Column => ({ id, label, least, track: `${least}px`, cell: (entry) => entry.kind === "app" && cell(entry.app, entry), ...more });
   const told = (what: Told, ...columns: Column[]) => (!b.index || says(what, b.index) ? columns : []);
@@ -526,7 +527,7 @@ function columnsOf(b: Browse): Column[] {
           },
         ]),
     apps ? { id: "start", label: "Start page", filter: ["start"], least: 72, track: "72px", cell: (entry) => entry.kind === "app" && <StartPage app={entry.app} /> } : undefined,
-    listed && (!b.index || (saysTools(b.index) && !!appsOf(b.index)?.length)) ? { id: "tools", label: "Tools", filter: ["tools"], least: 72, track: "72px", cell: (entry) => entry.kind === "app" && <ToolCount app={entry.app} /> } : undefined,
+    listed && (!b.index || (saysTools(b.index) && (others || !!appsOf(b.index)?.length))) ? { id: "tools", label: "Tools", filter: ["tools"], least: 72, track: "72px", cell: (entry) => entry.kind === "app" && <ToolCount app={entry.app} /> } : undefined,
     sort("size") && { id: "size", label: sort("size")!.label, sort: sort("size"), filter: ["size"], least: 72, track: "72px", cell: (entry) => sizeOf(b.index!, entry) },
     {
       id: "date",
