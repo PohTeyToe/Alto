@@ -2872,13 +2872,17 @@ export class AppRunner extends DurableObject<Env> {
    */
   async #index(meta: Meta, what: Entry): Promise<void> {
     this.#unindexed(what);
-    if ((await within(INDEX_SEND_MS, this.#indexed(meta, what)).catch(() => false)) || !this.#meta()) return;
+    if (await within(INDEX_SEND_MS, this.#indexed(meta, what)).catch(() => false)) return;
     this.#unindexed(what);
     await this.#wakeForIndex();
   }
 
-  /** Keeps that `what` is still to be sent (#index), INDEX_WAIT_MS from now at the latest. `title`: of a file going to Trash. */
+  /**
+   * Keeps that `what` is still to be sent (#index), INDEX_WAIT_MS from now at the latest. `title`: of a file going to
+   * Trash. A file deleted for good while its caller waited keeps nothing.
+   */
   #unindexed(what: Entry, title?: string | null) {
+    if (!this.#meta()) return;
     const was = this.#kv.get<Unindexed>("unindexed");
     this.#kv.put("unindexed", {
       users: [...new Set([...(was?.users ?? []), ...(typeof what === "string" ? [] : [what.user])])],
@@ -2902,6 +2906,8 @@ export class AppRunner extends DurableObject<Env> {
   /** Wakes the file by when "unindexed" is sent next (alarm). Without one it does nothing. */
   async #wakeForIndex(): Promise<void> {
     if (!this.#kv.get("unindexed")) return;
+    // Left in a file deleted for good: it would wake for this without end.
+    if (!this.#meta()) return void this.#kv.delete("unindexed");
     const set = await this.ctx.storage.getAlarm();
     const next = this.#kv.get<Unindexed>("unindexed")?.at;
     if (next === undefined || (set !== null && set <= next)) return;
