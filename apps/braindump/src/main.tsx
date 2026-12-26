@@ -7,15 +7,15 @@ import { alto, CloudError, type LiveWorker } from "@alto-os/sdk";
 import { cloudTransport } from "@alto-os/sdk/statewire";
 import { AppName } from "alto-ui/app-name";
 import { Button, cn, confirm } from "alto-ui";
-import { carriedOut, errorText } from "alto-ui/error-text";
+import { errorText } from "alto-ui/error-text";
 import { radioKeys } from "alto-ui/keys";
 import { Offline, useCanWrite, Waiting } from "alto-ui/live";
-import { TRY_AGAIN } from "alto-ui/once";
+import { useOnce } from "alto-ui/once";
 import { sameItems, useKept } from "alto-ui/shared-kept";
 import { Copy, Mic, Square, X } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
-import { useStatewire } from "statewire";
+import { useStatewire, type StatewireClient } from "statewire";
 import type { Commands, Kind, Output, State } from "../backend/src/host";
 import { format } from "./format";
 import { evaluationOf, type NoteType, optionParts, untagged } from "./prompt";
@@ -280,12 +280,13 @@ type Source = {
       ...args: Parameters<Commands[K]>
     ) => Promise<unknown>;
   };
+  outbox: Pick<StatewireClient.Outbox, "entries" | "remove">;
 };
 
 /** The file's own dump, live for everyone on it. `moveIn`: dumps this browser kept (moveKept), to move into it. */
 function LiveDump({ worker, moveIn = [] }: { worker: LiveWorker; moveIn?: string[] }) {
   const [transport] = useState(() => cloudTransport<State, Commands>(worker));
-  const { state, commands, connection } = useStatewire<State | undefined, Commands>({ transport });
+  const { state, commands, connection, outbox } = useStatewire<State | undefined, Commands>({ transport });
   const canEdit = useCanWrite(worker);
   const moving = useRef(false);
   // Dumps that didn't fit in the file: they stay in this browser, and the person can copy them out.
@@ -304,7 +305,7 @@ function LiveDump({ worker, moveIn = [] }: { worker: LiveWorker; moveIn?: string
       {left.map((text, i) => (
         <LeftOver key={i} text={text} />
       ))}
-      <Dump state={state} commands={commands} canEdit={canEdit} />
+      <Dump state={state} commands={commands} outbox={outbox} canEdit={canEdit} />
     </>
   );
 }
@@ -387,6 +388,9 @@ function dumpIn(text: string, was?: State): State | undefined {
 }
 const kept = (key: string) => dumpIn(localStorage.getItem(key) ?? "");
 
+/** Nothing waits to be sent where nothing is sent. */
+const NO_OUTBOX: Source["outbox"] = { entries: [], remove: () => {} };
+
 /**
  * A dump kept in this browser only, under `storage`: a file on this device, which has no LiveWorker behind it (signed
  * out of Alto Cloud). Speaking and formatting work the same; nothing is shared and agents can't reach it. Every window
@@ -411,13 +415,14 @@ function LocalDump({ storage }: { storage: string }) {
           ...s,
           outputs: s.outputs.filter((o) => o.id !== id),
         })),
+      clear: async () => change((s) => ({ ...s, outputs: [] })),
     };
   });
-  return <Dump state={state} commands={commands} />;
+  return <Dump state={state} commands={commands} outbox={NO_OUTBOX} />;
 }
 
 /** `canEdit`: false for a viewer, who reads the dump and its result and changes nothing. */
-function Dump({ state, commands, canEdit = true }: Source & { canEdit?: boolean }) {
+function Dump({ state, commands, outbox, canEdit = true }: Source & { canEdit?: boolean }) {
   const [text, setText] = useState("");
   /** The text last loaded or saved: a state that equals it is our own echo. */
   const shown = useRef<string | null>(null);
@@ -432,6 +437,8 @@ function Dump({ state, commands, canEdit = true }: Source & { canEdit?: boolean 
   const [listening, setListening] = useState(false);
   const [partial, setPartial] = useState("");
   const [level, setLevel] = useState(0);
+  /** Format and Clear, as one: whichever is pressed last wins. */
+  const once = useOnce(outbox);
   /** The last result Format made and couldn't keep: Format again with the same text and shape keeps it, no new AI call. */
   const unkept = useRef<{ kind: Kind; text: string; made: Awaited<ReturnType<typeof format>> }>(undefined);
 
@@ -556,11 +563,11 @@ function Dump({ state, commands, canEdit = true }: Source & { canEdit?: boolean 
       const made = kept && kept.kind === kind && kept.text === text ? kept.made : await format(kind, text);
       unkept.current = { kind, text, made };
       // One result at a time: the new one takes the old one's place, also one of a try nobody answered.
-      await commands.add(kind, made.title, made.items, true);
+      await once("result", (id, n) => commands.add(kind, made.title, made.items, true, id, n), { lastWins: true });
       unkept.current = undefined;
       setNote(made.note);
     } catch (e) {
-      setProblem(carriedOut(e) ? TRY_AGAIN : errorText(e));
+      setProblem(errorText(e));
     } finally {
       setBusy(false);
     }
@@ -574,9 +581,8 @@ function Dump({ state, commands, canEdit = true }: Source & { canEdit?: boolean 
     setText("");
     setPartial("");
     setNote(undefined);
-    const old = state?.outputs.map((o) => o.id) ?? [];
     await save();
-    for (const id of old) await commands.remove(id).catch(() => {});
+    await once("result", (id, n) => commands.clear(id, n), { lastWins: true }).catch((e: unknown) => setProblem(errorText(e)));
   }
 
   const result = state?.outputs[0];

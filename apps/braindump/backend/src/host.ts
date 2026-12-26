@@ -21,6 +21,7 @@
 import { resource } from "@assistant-ui/tap";
 import { canWrite, statewireFile, type FileEvents, type Sql as FileSql } from "@alto-os/sdk/statewire";
 import { StatewireReject, useStatewireCommands, useStatewireState } from "statewire/host";
+import type { Once } from "alto-ui/once-host";
 import { useEffect } from "react";
 import { tool, useMcpEvent, useMcpServer } from "statewire/mcp";
 
@@ -30,9 +31,14 @@ export type Output = { id: number; kind: Kind; title: string; items: string[]; a
 export type State = { text: string; outputs: Output[] };
 export type Commands = {
   write(text: string): { saved: true };
-  /** `alone`: in place of every version there is, as the page's Format adds its own. */
-  add(kind: Kind, title: string, items: string[], alone?: boolean): { id: number };
+  /**
+   * `alone`: in place of every version there is, as the page's Format adds its own. `once` and `n`, here and in clear:
+   * the page's id for its Formats and Clears, and which of them this is (alto-ui/once). The last one pressed wins.
+   */
+  add(kind: Kind, title: string, items: string[], alone?: boolean, once?: string, n?: number): { id: number };
   remove(id: number): { removed: number };
+  /** Removes every version, as the page's Clear does. */
+  clear(once?: string, n?: number): Record<string, never>;
 };
 
 /** The longest dump, the most outputs a file keeps, and the most and longest items in one. */
@@ -82,6 +88,7 @@ export class Store {
 /** The file as the host reads and writes it. BrainDump (index.ts) gives it. */
 export interface BrainDumpFile {
   store: Store;
+  once: Once;
   /** The file's events (@alto-os/sdk/statewire's fileEvents): every change raises its own through it. */
   events: FileEvents;
 }
@@ -94,6 +101,14 @@ const BrainDumpHost = resource((file: BrainDumpFile) => {
   const { emit } = changed;
   useEffect(() => file.events.attach({ changed: emit }), [file, emit]);
 
+  const inOrder = (once?: string, n?: number) => {
+    if (!file.once.newest(once, n)) throw new StatewireReject("What was pressed later came first.", { code: "overtaken" });
+  };
+  const removeAll = () => {
+    for (const { id } of state.outputs) file.store.remove(id);
+    state.outputs = [];
+  };
+
   const commands = useStatewireCommands({
     write(text: string) {
       if (!canWrite(this)) throw new StatewireReject("Only the file's owner and editors change the dump.", { code: "forbidden" });
@@ -104,17 +119,15 @@ const BrainDumpHost = resource((file: BrainDumpFile) => {
       file.events.emit("changed", { what: "text" }, this.caller);
       return { saved: true as const };
     },
-    add(kind: Kind, title: string, items: string[], alone = false) {
+    add(kind: Kind, title: string, items: string[], alone = false, once?: string, n?: number) {
       if (!canWrite(this)) throw new StatewireReject("Only the file's owner and editors add to it.", { code: "forbidden" });
       if (!KINDS.includes(kind)) throw new StatewireReject(`A kind is one of ${KINDS.join(", ")}.`, { code: "bad-kind" });
       if (typeof title !== "string" || title.length > 200) throw new StatewireReject("A title is up to 200 characters.", { code: "bad-title" });
       if (!Array.isArray(items) || !items.length || items.length > MAX_ITEMS || items.some((i) => typeof i !== "string" || !i.trim() || i.length > MAX_ITEM_CHARS)) {
         throw new StatewireReject(`Send 1 to ${MAX_ITEMS} items of text, each up to ${MAX_ITEM_CHARS} characters.`, { code: "bad-items" });
       }
-      if (alone === true) {
-        for (const { id } of state.outputs) file.store.remove(id);
-        state.outputs = [];
-      }
+      inOrder(once, n);
+      if (alone === true) removeAll();
       if (state.outputs.length >= MAX_OUTPUTS) throw new StatewireReject(`A file keeps at most ${MAX_OUTPUTS} formatted versions. Remove some first.`, { code: "full" });
       const output = file.store.add(kind, title.trim(), items.map((i) => i.trim()));
       state.outputs.unshift(output);
@@ -129,6 +142,14 @@ const BrainDumpHost = resource((file: BrainDumpFile) => {
       state.outputs = state.outputs.filter((o) => o.id !== id);
       file.events.emit("changed", { what: "outputs" }, this.caller);
       return { removed: id };
+    },
+    clear(once?: string, n?: number) {
+      if (!canWrite(this)) throw new StatewireReject("Only the file's owner and editors remove from it.", { code: "forbidden" });
+      inOrder(once, n);
+      if (!state.outputs.length) return {};
+      removeAll();
+      file.events.emit("changed", { what: "outputs" }, this.caller);
+      return {};
     },
   });
 

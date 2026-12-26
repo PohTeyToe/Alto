@@ -10,17 +10,19 @@
 // in without one.
 import { DurableObject } from "cloudflare:workers";
 import { fileEvents } from "@alto-os/sdk/statewire";
+import { Once } from "alto-ui/once-host";
 import { brainDumpHost, Store } from "./host";
 
 export class BrainDump extends DurableObject {
   #store = new Store((query, ...bindings) => this.ctx.storage.sql.exec(query, ...bindings).toArray());
+  #once = new Once((query, ...bindings) => this.ctx.storage.sql.exec(query, ...bindings).toArray());
   /** The file's MCP events, kept in its SQLite: made with the file, so none is lost before the host is built. */
   #events = fileEvents(this.ctx.storage.sql);
   #host: ((request: Request) => Promise<Response>) | undefined;
 
   /** The file's Statewire host, built on its first request (env.alto is ready then). */
   #serve(request: Request): Promise<Response> {
-    this.#host ??= brainDumpHost({ store: this.#store, events: this.#events }, this.env, this.ctx.storage.sql);
+    this.#host ??= brainDumpHost({ store: this.#store, once: this.#once, events: this.#events }, this.env, this.ctx.storage.sql);
     return this.#host(request);
   }
 
