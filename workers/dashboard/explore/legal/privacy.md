@@ -1,6 +1,6 @@
 # Privacy policy
 
-Last updated December 25, 2026
+Last updated December 26, 2026
 
 Alto is made by AgentbaseAI Inc., a Delaware company in San Francisco. This page says what Alto keeps about you, who else gets it, and what you can do about it. It covers alto-os.com, the Alto cloud and Alto's command line tools. Questions: [privacy@assistant-ui.com](mailto:privacy@assistant-ui.com).
 
@@ -14,7 +14,7 @@ Alto is made by AgentbaseAI Inc., a Delaware company in San Francisco. This page
 
 ## What we keep
 
-**Your account.** You sign in with an assistant-ui account. It holds your name, email address, picture, and how you sign in (password as a hash, passkey, Google or Apple). It also records each sign-in: time, IP address, browser, city and country. Alto keeps your email, name, picture, handle and the organizations you belong to. Your handle starts as the part of your email before the @, and you can change it.
+**Your account.** You sign in with an assistant-ui account. It holds your name, email address, picture, and how you sign in (password as a hash, passkey, Google or Apple). It also records each sign-in and security change: time, IP address, browser, city and country. Alto keeps your email, name, picture, handle and the organizations you belong to. Your handle starts as the part of your email before the @, and you can change it.
 
 **Your files.** What you and your apps put in files, their names and folders, attachments, and who you share them with. Also who was on a file before, when it was made and last changed, and who last had it open and when. We also keep count of how much you store.
 
@@ -24,13 +24,13 @@ Alto is made by AgentbaseAI Inc., a Delaware company in San Francisco. This page
 
 **Connections and keys.** The credentials for what you connect: GitHub, an Atmosphere account, other servers, AI keys. For a server you add to a shared file, also how often each person on it used it, and when last.
 
-**Apps you publish.** Their name, description and builds, your notes on them, and when each was published and by whom. Published apps are public.
+**Apps you publish.** Their name, description and builds, your notes on them, and when each was published and by whom. Published apps are public, under your handle.
 
-**Agents.** Which files your agents may open, when you let each in and when it was last active, a log of what they do there and of what happens in those files, and your messages to them. If you run agents on your own computer through Alto, also that computer's name and folders, which agents are on it, when it was last online, and the agent's full log, with your prompts and what its tools printed.
+**Agents.** Which files your agents may open, when you let each in and when it was last active, a log of what they do there and of what happens in those files, and your messages to them. If you run agents on your own computer through Alto, also that computer's name and folders, which agents are on it, when it was last online, the public keys of the browsers you start agents from, and the agent's full log, with your prompts and what its tools printed.
 
 **Settings and notices.** What you allowed each app, and when and in which of your browsers you last decided it, what each app spent of your AI key today, other sites you let open your apps, your invites, recent notices from apps, and the devices you turned notifications on for.
 
-**Logs and error reports.** Our servers log requests, with your IP address, browser, and the page asked for. We also count some requests by IP address to stop abuse. When something breaks or is slow, Alto sends us the error message, the app, the page's path and what kind of device it is. We don't add your name, but these can contain a handle, a file name, or words an app put there.
+**Logs and error reports.** Our servers log requests, with your IP address, browser, and the page asked for. We also count some requests by IP address to stop abuse. When something breaks or is slow, Alto sends us the error message, the app, the page's path and what kind of device it is. We don't add your name, but these can contain your Alto ID, a handle, a file name, or words an app put there.
 
 **Discord.** During the beta, using Alto signed in takes joining our Discord. We keep your Discord ID, whether you are in our server, and which Alto accounts your Discord account was used for. Joining adds you to our Discord server, where other members can see you.
 
@@ -54,10 +54,10 @@ We don't make automated decisions about you that have legal or similarly serious
 
 **Companies that run Alto for us**
 
-- Cloudflare hosts Alto, its storage and logs, and sends our sign-in emails.
-- Vercel hosts the sign-in site and counts its page views, without cookies.
+- Cloudflare hosts Alto and the sign-in site, their storage and Alto's logs, and sends our sign-in emails.
 - Neon, part of Databricks, hosts the sign-in database.
 - AI coding tools, from companies such as Anthropic, help us find and fix bugs. They can process error reports and logs.
+- Backblaze stores backups of our error reports, encrypted so that it can't read them.
 
 **Services you choose**
 
@@ -74,7 +74,7 @@ We don't make automated decisions about you that have legal or similarly serious
 
 ## Apps made by others
 
-Anyone can make an app for Alto. We don't review them all. An app you use gets your Alto ID, name, picture, and role in the file, the same for others who are or were in that file, and everything in the files you use with it. It gets more only if you allow it, such as using your AI key or GitHub. Alto doesn't give apps your email address or your keys.
+Anyone can make an app for Alto. We don't review them all. An app you use gets an ID for you that other apps don't see, your role in the file, and everything in the files you use with it. Once you add it, or join or share one of its files, it also gets your name, picture and handle. It gets the same about others who are or were in that file. It gets more only if you allow it, such as using your AI key or GitHub. Alto doesn't give apps your email address or your keys.
 
 An app can send what it reads to its own servers or to others. App info shows which websites its backend may reach. What its maker does with your information is covered by their policy, not this one.
 
@@ -85,7 +85,7 @@ Alto's Mail and Calendar apps can read your Gmail and your main Google Calendar,
 - **What is used:** your messages and labels, or your events, and your Google email address. They are used only to show you your mail and calendar, and to search them.
 - **What is stored:** Google's access tokens, encrypted, in your Mail or Calendar file. Mail also keeps up to 500 messages and 40 lists you opened, encrypted, so they open fast and offline. Some of it is kept in your browser as well. Calendar doesn't keep your events on our servers.
 - **Who sees it:** only you, in the app. Agents can't read it. It passes through Cloudflare, which hosts Alto, and goes to no one else.
-- **How to end it:** sign out in the app. That asks Google to end the access, and deletes the mail kept on our servers. Two other ways do only half: removing Alto in your Google account doesn't delete the kept mail, and deleting the file doesn't end the access at Google.
+- **How to end it:** sign out in the app. That asks Google to end the access, and deletes the mail kept on our servers. Deleting the file for good does the same. Removing Alto in your Google account ends the access, but doesn't delete the kept mail.
 
 The use of information received from Google Workspace scopes will adhere to the [Google User Data Policy](https://developers.google.com/terms/api-services-user-data-policy), including the Limited Use requirements. We don't use it for ads, don't sell it, and don't use it to create, train or improve AI models. Nobody here reads it, unless you ask us to look at something specific, it is needed for security, or the law requires it.
 
@@ -99,7 +99,7 @@ No service is perfectly secure. If a breach affects your information, we will te
 
 ## Where it is
 
-We are in the United States, and so is our sign-in database. Files in Alto's cloud are usually stored in a Cloudflare data center near where they were created, which can be in another country. By using Alto you send information to a US company. Our terms with Cloudflare and Vercel include the EU's standard contractual clauses. Ask us if you want a copy.
+We are in the United States, and so is our sign-in database. Files in Alto's cloud are usually stored in a Cloudflare data center near where they were created, which can be in another country. By using Alto you send information to a US company. Our terms with Cloudflare include the EU's standard contractual clauses. Ask us if you want a copy.
 
 ## How long we keep it
 
@@ -127,7 +127,7 @@ Alto uses cookies only for signing in and keeping that safe, none for ads or ana
 
 In Alto you can delete files, remove connections and keys, sign out agents, turn off notifications, and change your handle.
 
-Email [privacy@assistant-ui.com](mailto:privacy@assistant-ui.com) to get a copy of your information, correct it, move it, limit or object to how we use it, or delete your account. We may check that it is you. We answer within a month, or tell you if we need more time. Your sign-in account also works for assistant-ui's other products, so tell us if you want to keep that part.
+Email [privacy@assistant-ui.com](mailto:privacy@assistant-ui.com) to get a copy of your information, correct it, move it, limit or object to how we use it, or delete your account. We may check that it is you. We answer within a month, or tell you if we need more time. We delete an account 30 days after you ask; until then you can change your mind. Your sign-in account also works for assistant-ui's other products, so tell us if you want to keep that part.
 
 If you are in the EEA, the UK or Switzerland, you can also complain to your data protection authority. If you live in California or another US state with a privacy law, you can ask for the same things, use someone you authorize to ask for you, and appeal if we say no. We don't sell your personal information or share it for cross-site advertising, and we won't treat you worse for asking.
 
