@@ -7,14 +7,14 @@ import { byName, canMove, folderOf, moveTargets as targetsOn, pathTo, sharedHow 
 /** Where the pane is: one of the sidebar's lists, or a folder on a host ("" is the host's top). Library is everything, Home what is on Alto's Home, and Files every host's top as one. */
 export type Place = { at: "library" } | { at: "recents" } | { at: "apps" } | { at: "drafts" } | { at: "home" } | { at: "files" } | { at: "shared" } | { at: "trash" } | { at: "folder"; host: string; folder: string };
 export type FolderPlace = Extract<Place, { at: "folder" }>;
-export type SortBy = "name" | "kind" | "size" | "date";
+export type SortBy = "name" | "kind" | "from" | "author" | "category" | "size" | "date";
 /** What things are in order of. Sizes and dates run from the largest and the newest; `back`: the other way. */
 export interface Order {
   by: SortBy;
   back: boolean;
 }
 
-/** An app on this device (the shell's `apps`, in no SDK type yet). */
+/** An app: one on this device (the shell's `apps`), or one the person could have too (`otherApps`). In no SDK type yet. */
 export interface ListedApp {
   /** What alto.files.openInApp() opens it by. */
   key: string;
@@ -33,7 +33,14 @@ export interface ListedApp {
   source?: string;
   /** The store's category for it, null for an app the store doesn't list. Not where the store's list can't be read, or from an older shell. */
   category?: string | null;
-  added: number;
+  /** Where it is from. Not where the lists can't be read, or from an older shell. */
+  from?: From;
+  /** When it was added here. Not for one that wasn't. */
+  added?: number;
+  /** It isn't here: opening it adds it. */
+  away?: true;
+  /** It isn't here, and has no build to open yet. */
+  soon?: true;
   onHome?: true;
   /** It can be removed from here. Not from an older shell. */
   drop?: "remove";
@@ -44,6 +51,14 @@ export interface ListedApp {
 }
 /** The apps here. Undefined from an older shell, which says neither them nor what is on Home. */
 export const appsOf = (index: FileIndex) => (index as { apps?: ListedApp[] }).apps;
+/** Where an app is from, in the order Applications groups them. "repo": in Alto's repository, and not in the store's catalog yet. */
+export type From = "draft" | "catalog" | "repo" | "dev" | "fork" | "file" | "link";
+export const FROMS: Record<From, string> = { draft: "Draft", catalog: "Catalog", repo: "Repo", dev: "Dev build", fork: "Fork", file: "File", link: "Link" };
+export const fromOf = (entry: Entry): From | undefined => (entry.kind === "draft" ? "draft" : entry.kind === "app" ? entry.app.from : undefined);
+/** The store's and the repository's apps that aren't here. */
+const otherApps = (index: FileIndex) => ((index as { otherApps?: ListedApp[] }).otherApps ?? []).map((app): ListedApp => ({ ...app, away: true }));
+/** Whether they are still being read (the shell's `otherAppsComing`): Applications waits for them, so nothing moves under the pointer. */
+export const othersComing = (index: FileIndex) => (index as { otherAppsComing?: true }).otherAppsComing === true;
 /** An app being made here (the shell's `drafts`, in no SDK type yet). */
 export interface ListedDraft {
   /** What alto.files.openInApp() opens it by. */
@@ -107,6 +122,9 @@ const eventsRead = new Map<string, AppEvent[]>();
 export const eventsKnown = (app: ListedApp) => eventsRead.get(toolsKey(app)) ?? [];
 /** The apps, by the same key, whose tools can't be counted: their build doesn't list them, or they couldn't be read. */
 const uncounted = new Set<string>();
+/** Whether an app that isn't here has a start page: its build says so, read with its tools. */
+const starts = new Map<string, boolean>();
+export const startsOn = (app: ListedApp): boolean | undefined => app.startPage ?? starts.get(toolsKey(app));
 const toolsReading = new Map<string, Promise<AppTool[]>>();
 const toolsKey = (app: ListedApp) => `${app.key} ${app.version ?? ""}`;
 export const toolsKnown = (app: ListedApp) => toolsRead.get(toolsKey(app));
@@ -115,7 +133,8 @@ export function readTools(app: ListedApp): Promise<AppTool[]> {
   const key = toolsKey(app);
   const read = async () => {
     try {
-      const { tools, events, unlisted } = (await alto.files.openInApp(`tools:${app.key}`)) as unknown as { tools: AppTool[]; events?: AppEvent[]; unlisted?: true };
+      const { tools, events, unlisted, startPage } = (await alto.files.openInApp(`tools:${app.key}`)) as unknown as { tools: AppTool[]; events?: AppEvent[]; unlisted?: true; startPage?: boolean };
+      if (startPage !== undefined) starts.set(key, startPage);
       const shown = tools.filter((t) => t.name !== "wait_for_events");
       toolsRead.set(key, shown);
       eventsRead.set(key, events ?? []);
@@ -135,8 +154,48 @@ export function readTools(app: ListedApp): Promise<AppTool[]> {
 }
 /** How many tools an app gives agents. Undefined until they are read (readTools), null where nothing says. */
 export const toolCount = (app: ListedApp): number | null | undefined => (uncounted.has(toolsKey(app)) ? null : toolsKnown(app)?.length);
-/** Whether the shell says how an app gets its updates (its `updates`, in no SDK type yet). */
-export const saysUpdates = (index: FileIndex) => (index as { updates?: true }).updates === true;
+/** What the shell last said of an app, each once it was asked, for a table's columns and what they filter by. Null where it couldn't be read. */
+interface Said {
+  permissions: AppPermission[];
+  connections: AppConnection[];
+  dependencies: { name: string; version: string }[] | "unlisted";
+  updates: AppUpdates;
+}
+export type Told = keyof Said;
+const said = new Map<string, unknown>();
+const hearers = new Set<() => void>();
+/** Calls back as more is said of an app, until the function it gives is called. */
+export const onSaid = (heard: () => void) => (hearers.add(heard), () => void hearers.delete(heard));
+const saidKey = (what: Told, app: ListedApp) => `${what} ${toolsKey(app)}`;
+export const saidOf = <W extends Told>(what: W, app: ListedApp) => said.get(saidKey(what, app)) as Said[W] | null | undefined;
+function hear<W extends Told>(what: W, app: ListedApp, now: Said[W] | null) {
+  said.set(saidKey(what, app), now);
+  hearers.forEach((heard) => heard());
+}
+/** Asks for one, and keeps the answer: a try that fails leaves the last one. */
+async function keepSaid<W extends Told>(what: W, app: ListedApp, answer: Promise<Said[W]>): Promise<Said[W]> {
+  try {
+    const now = await answer;
+    hear(what, app, now);
+    return now;
+  } catch (e) {
+    if (!saidOf(what, app)) hear(what, app, null);
+    throw e;
+  }
+}
+/** Whether the shell says it of any app. */
+export const says = (what: Told, index: FileIndex) => (index as { [what in Told]?: true })[what] === true;
+/** Whether it can be said of this one: an app with no build says nothing, and one that isn't here gets no updates. */
+export const canSay = (what: Told, app: ListedApp) => !app.soon && !(what === "updates" && app.away);
+const askings = new Map<string, Promise<unknown>>();
+/** Asks it for a table, once at a time. */
+export function askFor(what: Told, app: ListedApp): Promise<unknown> {
+  const key = saidKey(what, app);
+  const asking = askings.get(key) ?? (what === "permissions" ? permissionsOf(app, "brief") : what === "connections" ? connectionsOf(app) : what === "dependencies" ? dependenciesOf(app) : updatesOf(app, "read")).catch(() => {}).finally(() => askings.delete(key));
+  askings.set(key, asking);
+  return asking;
+}
+
 /** How an app gets its updates, as the shell answers it, in no SDK type yet. With no `mode` it gets none. */
 export interface AppUpdates {
   mode?: "auto" | "ask" | "off";
@@ -153,11 +212,9 @@ export interface AppUpdates {
   channels?: string[];
 }
 /** Reads them, after checking for one, installing it, or choosing how they are installed or where they come from. */
-export const updatesOf = async (app: ListedApp, op: "read" | "check" | "install" | NonNullable<AppUpdates["mode"]> | `channel=${string}` | `feed=${string}`) =>
-  ((await alto.files.openInApp(`updates:${op}:${app.key}`)) as unknown as { updates: AppUpdates }).updates;
+export const updatesOf = (app: ListedApp, op: "read" | "check" | "install" | NonNullable<AppUpdates["mode"]> | `channel=${string}` | `feed=${string}`) =>
+  keepSaid("updates", app, (alto.files.openInApp(`updates:${op}:${app.key}`) as unknown as Promise<{ updates: AppUpdates }>).then((a) => a.updates));
 
-/** Whether the shell says what an app may use (its `permissions`, in no SDK type yet). */
-export const saysPermissions = (index: FileIndex) => (index as { permissions?: true }).permissions === true;
 /** Something an app may use, as the shell answers it, in no SDK type yet. */
 export interface AppPermission {
   /** What it is taken back by. */
@@ -168,12 +225,10 @@ export interface AppPermission {
   /** AI's, once allowed: its daily limit (null: none), what it spent today where that is known, and the limits there are to pick beside an amount of one's own. */
   spend?: { limit: number | null; label: string; spent?: string; choices: { limit: number | null; label: string }[] };
 }
-/** Reads them, after taking one back: "off" for good, "ask" until its next use, or after setting AI's "limit", in dollars a day. Allowing one is Alto's own to ask. */
-export const permissionsOf = async (app: ListedApp, op: "read" | `off=${string}` | `ask=${string}` | `limit=${number | "none"}`) =>
-  ((await alto.files.openInApp(`permissions:${op}:${app.key}`)) as unknown as { permissions: AppPermission[] }).permissions;
+/** Reads them ("brief" without what AI spent, for a table), after taking one back: "off" for good, "ask" until its next use, or after setting AI's "limit", in dollars a day. Allowing one is Alto's own to ask. */
+export const permissionsOf = (app: ListedApp, op: "read" | "brief" | `off=${string}` | `ask=${string}` | `limit=${number | "none"}`) =>
+  keepSaid("permissions", app, (alto.files.openInApp(`permissions:${op}:${app.key}`) as unknown as Promise<{ permissions: AppPermission[] }>).then((a) => a.permissions));
 
-/** Whether the shell says what an app connects to (its `connections`, in no SDK type yet). */
-export const saysConnections = (index: FileIndex) => (index as { connections?: true }).connections === true;
 /** Something outside itself that an app uses, as the shell answers it, in no SDK type yet. */
 export interface AppConnection {
   kind: "app" | "github" | "atproto" | "server" | "site";
@@ -184,13 +239,11 @@ export interface AppConnection {
   key?: string;
   icon?: string;
 }
-export const connectionsOf = async (app: ListedApp) => ((await alto.files.openInApp(`connections:${app.key}`)) as unknown as { connections: AppConnection[] }).connections;
+export const connectionsOf = (app: ListedApp) => keepSaid("connections", app, (alto.files.openInApp(`connections:${app.key}`) as unknown as Promise<{ connections: AppConnection[] }>).then((a) => a.connections));
 
-/** Whether the shell says what an app is built with (its `dependencies`, in no SDK type yet). */
-export const saysDependencies = (index: FileIndex) => (index as { dependencies?: true }).dependencies === true;
 /** The packages an app's build lists, as the shell answers it, in no SDK type yet. "unlisted": its build has no list. */
-export const dependenciesOf = async (app: ListedApp) =>
-  ((await alto.files.openInApp(`dependencies:${app.key}`)) as unknown as { dependencies?: { name: string; version: string }[] }).dependencies ?? "unlisted";
+export const dependenciesOf = (app: ListedApp) =>
+  keepSaid("dependencies", app, (alto.files.openInApp(`dependencies:${app.key}`) as unknown as Promise<{ dependencies?: { name: string; version: string }[] }>).then((a) => a.dependencies ?? "unlisted"));
 
 /** Whether an app has a sandbox (the shell's `sandbox`, in no SDK type yet): a copy to try, and its code. */
 export const hasSandbox = (app: ListedApp) => (app as { sandbox?: true }).sandbox === true;
@@ -380,9 +433,15 @@ export function settled(index: FileIndex | undefined): FileIndex | undefined {
 /** Whether a host keeps a folder's color and icon (the shell's `looks`, in no SDK type yet): an older shell drops them. */
 export const keepsLooks = (index: FileIndex, host: string) => (index.hosts.find((h) => h.id === host) as { looks?: true } | undefined)?.looks === true;
 
+/** Whether it is an app that isn't here. */
+export const isAway = (entry: Entry): boolean => entry.kind === "app" && !!entry.app.away;
 const fileEntry = (file: IndexedFile): Entry => ({ id: `file:${file.key}`, kind: "file", name: file.title, file });
 const appEntry = (app: ListedApp): Entry => ({ id: app.key, kind: "app", name: app.name, app });
-const appEntries = (index: FileIndex) => (appsOf(index) ?? []).map(appEntry);
+/** The apps here. */
+export const appEntries = (index: FileIndex) => (appsOf(index) ?? []).map(appEntry);
+const otherEntries = (index: FileIndex) => otherApps(index).map(appEntry);
+/** Every app there is: the ones here, the drafts not among them, and the rest of the store's and the repository's. */
+const everyApp = (index: FileIndex) => [...appEntries(index), ...draftEntries(index).filter((e) => e.kind === "draft" && !e.draft.added), ...otherEntries(index)];
 const draftEntries = (index: FileIndex) => (draftsOf(index) ?? []).map((draft): Entry => ({ id: draft.key, kind: "draft", name: draft.name, draft }));
 /** How many files an app has. */
 export const filesOf = (index: FileIndex, app: ListedApp) => index.files.filter((f) => f.app.did === app.did).length;
@@ -400,7 +459,7 @@ export const folderInOrder = (index: FileIndex, host: string, folder: string, or
 export function entriesIn(index: FileIndex, trash: TrashedFile[], place: Place): Entry[] {
   if (place.at === "folder") return folderEntries(index, place.host, place.folder);
   if (place.at === "library") return [...locationEntries(index), ...index.folders.map(folderEntry), ...appEntries(index), ...draftEntries(index), ...index.files.map(fileEntry)];
-  if (place.at === "apps") return appEntries(index);
+  if (place.at === "apps") return othersComing(index) ? [] : everyApp(index);
   if (place.at === "drafts") return draftEntries(index);
   if (place.at === "home") return [...index.folders.filter(onHome).map(folderEntry), ...(appsOf(index) ?? []).filter(onHome).map(appEntry), ...index.files.filter(onHome).map(fileEntry)];
   if (place.at === "files") return [...index.folders.filter((d) => !d.parent).map(folderEntry), ...index.files.filter((f) => !folderOf(index, f)).map(fileEntry)];
@@ -420,7 +479,7 @@ export function sortsOf(place: Place, query: string, entries: Entry[]): { value:
   const ways: [string, string] = [place.at === "library" ? "Locations first" : "Folders first", "Files first"];
   // Where there are only files, a file's kind is the app it is of.
   const kind = { value: "kind" as const, label: "Kind", ways: mixes(entries) ? ways : AZ };
-  if (place.at === "apps" && !query) return [name, { value: "size", label: "Files", ways: ["Most first", "Fewest first"] }, { value: "date", label: "Added", ways: DATES }];
+  if (place.at === "apps" && !query) return [name, ...(!entries.length || entries.some(fromOf) ? [{ value: "from" as const, label: "Source", ways: ["Drafts first", "Drafts last"] as [string, string] }] : []), { value: "author", label: "Author", ways: AZ }, { value: "category", label: "Category", ways: AZ }, { value: "size", label: "Files", ways: ["Most first", "Fewest first"] }, { value: "date", label: "Added", ways: DATES }];
   if (place.at === "drafts" && !query) return [name, { value: "date", label: "Edited", ways: DATES }];
   if (place.at === "trash" && !query) return [name, kind, { value: "date", label: "Deleted", ways: DATES }];
   return [name, kind, { value: "size", label: "Size", ways: ["Largest first", "Smallest first"] }, { value: "date", label: "Opened", ways: DATES }];
@@ -430,6 +489,12 @@ const DATES: [string, string] = ["Newest first", "Oldest first"];
 
 /** The places that are about what was last, so they start from the newest and keep an order of their own. */
 export const isTimed = (place: Place) => place.at === "recents" || place.at === "drafts" || place.at === "trash";
+
+/** Who an app is by, without Alto's ✓. */
+export const authorIn = (entry: Entry) => (entry.kind === "app" ? entry.app.by?.replace(/^by /, "").replace(/ ✓$/, "") : entry.kind === "draft" ? "You" : undefined);
+export const categoryOf = (entry: Entry) => (entry.kind === "app" ? (entry.app.category ?? undefined) : undefined);
+/** How an app stands with its updates, in a word or two. */
+export const updateWord = (u: AppUpdates) => (!u.mode ? "None" : u.available ? "Update ready" : u.failed ? "Check failed" : u.status || u.lastCheck ? "Up to date" : "Not checked yet");
 
 const RANK = { location: 0, folder: 1, app: 2, draft: 3, file: 4, trashed: 4 };
 /** What a thing's order goes by, where that is a number: its size, how much it holds, or when. Undefined when nothing says. */
@@ -445,22 +510,27 @@ function amountOf(index: FileIndex, entry: Entry, by: SortBy): number | undefine
 export function inOrder(index: FileIndex, entries: Entry[], { by, back }: Order): Entry[] {
   const way = back ? -1 : 1;
   const parts = by === "kind" ? way : by === "size" ? 1 : 0;
+  const froms = Object.keys(FROMS);
+  const from = (e: Entry) => (by === "from" ? froms.indexOf(fromOf(e) ?? "") + (fromOf(e) ? 0 : froms.length + 1) : 0);
   const came = cameOf(index);
   const late = (e: Entry) => came?.get(e.id) ?? 0;
+  const word = (e: Entry) => (by === "author" ? authorIn(e) : by === "category" ? categoryOf(e) : undefined);
+  /** By a word of its own: what has none is last either way. */
+  const worded = (a?: string, b?: string) => (a === b ? 0 : a === undefined ? 1 : b === undefined ? -1 : byName(a, b) * way);
   const kind = (e: Entry) => (by === "kind" && (e.kind === "file" || e.kind === "trashed") ? e.file.app.name : "");
   return entries
     .map((entry) => ({ entry, amount: amountOf(index, entry, by) }))
     .sort(({ entry: a, amount: x }, { entry: b, amount: y }) => {
       const amounts = x === y ? 0 : x === undefined ? 1 : y === undefined ? -1 : (y - x) * way;
       const rank = RANK[a.kind] - RANK[b.kind];
-      return late(a) - late(b) || rank * parts || amounts || byName(kind(a), kind(b)) * way || byName(a.name, b.name) * (by === "name" ? way : 1) || rank || a.id.localeCompare(b.id);
+      return late(a) - late(b) || rank * parts || (from(a) - from(b)) * way || worded(word(a), word(b)) || amounts || byName(kind(a), kind(b)) * way || byName(a.name, b.name) * (by === "name" ? way : 1) || rank || a.id.localeCompare(b.id);
     })
     .map(({ entry }) => entry);
 }
 
 // --- What a filter lets through
 
-export type FilterBy = "kind" | "app" | "host" | "home" | "start" | "tools" | "role" | "people" | "sharing" | "by" | "date" | "size";
+export type FilterBy = "kind" | "from" | "author" | "category" | "permissions" | "connections" | "updates" | "app" | "host" | "home" | "start" | "tools" | "role" | "people" | "sharing" | "by" | "date" | "size";
 /** What was chosen of each thing there is to filter by. One of them is enough; with nothing chosen, everything is. */
 export type Filter = { [by in FilterBy]?: string[] };
 export const NO_FILTER: Filter = {};
@@ -512,8 +582,21 @@ const sizeIn = (bytes: number) => SIZES[bytes < 10 * 1024 ? 0 : bytes < 100 * 10
 export function facetsOf(index: FileIndex, place: Place, query: string): Facet[] {
   const at = query ? "library" : place.at;
   const ofFile = (what: (f: IndexedFile) => Choice[]) => (e: Entry) => (e.kind === "file" ? what(e.file) : []);
+  const ofApp =
+    <W extends Told>(what: W, choices: (now: Said[W]) => Choice[]) =>
+    (e: Entry) => {
+      const now = place.at === "apps" && e.kind === "app" ? saidOf(what, e.app) : undefined;
+      return now ? choices(now) : [];
+    };
+  const names = (all: { name: string }[], none: string) => say(...(all.length ? all.map((one) => one.name) : [none]));
   return [
     { by: "kind", label: "Kind", order: Object.values(KINDS), of: (e) => say(KINDS[e.kind]) },
+    { by: "from", label: "Source", order: Object.values(FROMS), of: (e) => (place.at === "apps" ? say(fromOf(e) && FROMS[fromOf(e)!]) : []) },
+    { by: "author", label: "Author", of: (e) => (place.at === "apps" ? say(authorIn(e)) : []) },
+    { by: "category", label: "Category", of: (e) => (place.at === "apps" ? say(categoryOf(e)) : []) },
+    { by: "permissions", label: "Permissions", of: ofApp("permissions", (all) => names(all, "No permissions")) },
+    { by: "connections", label: "Connections", of: ofApp("connections", (all) => names(all, "No connections")) },
+    { by: "updates", label: "Updates", of: ofApp("updates", (u) => say(updateWord(u))) },
     { by: "app", label: "App", of: (e) => (e.kind === "file" || e.kind === "trashed" ? [{ value: e.file.app.did, label: e.file.app.name, icon: e.file.app.icon }] : []) },
     {
       by: "host",
@@ -525,8 +608,8 @@ export function facetsOf(index: FileIndex, place: Place, query: string): Facet[]
         return host === undefined ? [] : [{ value: host, label: hostLabel(index, host) }];
       },
     },
-    { by: "home", label: "Home", order: HOME, of: (e) => (e.kind === "trashed" || e.kind === "location" || e.kind === "draft" || !appsOf(index) ? [] : say(onHome(e.kind === "folder" ? e.folder : e.kind === "app" ? e.app : e.file) ? HOME[0] : HOME[1])) },
-    { by: "start", label: "Start page", order: START, of: (e) => (e.kind === "app" && e.app.startPage !== undefined ? say(START[e.app.startPage ? 0 : 1]) : []) },
+    { by: "home", label: "Home", order: HOME, of: (e) => (e.kind === "trashed" || e.kind === "location" || e.kind === "draft" || isAway(e) || !appsOf(index) ? [] : say(onHome(e.kind === "folder" ? e.folder : e.kind === "app" ? e.app : e.file) ? HOME[0] : HOME[1])) },
+    { by: "start", label: "Start page", order: START, of: (e) => (e.kind === "app" && startsOn(e.app) !== undefined ? say(START[startsOn(e.app) ? 0 : 1]) : []) },
     { by: "tools", label: "Tools", order: TOOLS, of: (e) => (e.kind === "app" && typeof toolCount(e.app) === "number" ? say(TOOLS[toolCount(e.app) ? 0 : 1]) : []) },
     // The folders listed are the person's own.
     { by: "role", label: "Role", order: Object.values(ROLES), of: (e) => (e.kind === "folder" ? say(ROLES.owner) : ofFile((f) => say(ROLES[roleOf(f)!]))(e)) },
@@ -538,7 +621,7 @@ export function facetsOf(index: FileIndex, place: Place, query: string): Facet[]
       by: "date",
       label: at === "apps" ? "Added" : at === "drafts" ? "Edited" : at === "trash" ? "Deleted" : "Opened",
       order: DAYS,
-      of: (e) => (e.kind === "file" ? say(daysOf(e.file.at)) : e.kind === "trashed" ? say(daysOf(e.file.deleted)) : e.kind === "app" && at === "apps" ? say(daysOf(e.app.added)) : e.kind === "draft" && at === "drafts" ? say(daysOf(e.draft.edited)) : []),
+      of: (e) => (e.kind === "file" ? say(daysOf(e.file.at)) : e.kind === "trashed" ? say(daysOf(e.file.deleted)) : e.kind === "app" && at === "apps" ? say(e.app.added === undefined ? NOT_ADDED : daysOf(e.app.added)) : e.kind === "draft" && at === "drafts" ? say(daysOf(e.draft.edited)) : []),
     },
     { by: "size", label: "Size", order: SIZES, of: ofFile((f) => (f.size === undefined ? [] : say(sizeIn(f.size)))) },
   ];
@@ -566,7 +649,8 @@ export function choicesIn(facets: Facet[], entries: Entry[]): Choices[] {
 export const gathers = (place: Place, query: string) => !!query || place.at === "library" || place.at === "recents" || place.at === "shared";
 
 const NEVER = "Not opened on this device";
-const DAYS = ["Today", "Previous 7 days", "Previous 30 days", "Earlier", NEVER];
+const NOT_ADDED = "Not added";
+const DAYS = ["Today", "Previous 7 days", "Previous 30 days", "Earlier", NEVER, NOT_ADDED];
 /** The days a date is in, by the calendar. No "Yesterday": ago() counts hours, and would say it of another day at times. */
 function daysOf(at: number | undefined): string {
   if (at === undefined) return NEVER;
@@ -576,12 +660,12 @@ function daysOf(at: number | undefined): string {
 
 /** Things in order of `by`, in the groups it makes, each with its name: the kinds, or the days. Any other order has none. Files alone are of one kind, so theirs are the apps they are of. */
 export function groupsOf(index: FileIndex, entries: Entry[], by: SortBy): { label?: string; entries: Entry[] }[] {
-  if (by !== "kind" && by !== "date") return [{ entries }];
+  if (by !== "kind" && by !== "date" && by !== "from") return [{ entries }];
   const groups = new Map<string, Entry[]>();
   const mixed = mixes(entries);
   for (const entry of entries) {
     const at = amountOf(index, entry, "date");
-    const label = by === "date" ? (at === undefined ? "No date" : daysOf(at)) : mixed || !("file" in entry) ? KINDS[entry.kind] : entry.file.app.name;
+    const label = by === "from" ? (fromOf(entry) ? FROMS[fromOf(entry)!] : "Not known") : by === "date" ? (isAway(entry) ? NOT_ADDED : at === undefined ? "No date" : daysOf(at)) : mixed || !("file" in entry) ? KINDS[entry.kind] : entry.file.app.name;
     const group = groups.get(label);
     if (group) group.push(entry);
     else groups.set(label, [entry]);
@@ -591,8 +675,8 @@ export function groupsOf(index: FileIndex, entries: Entry[], by: SortBy): { labe
   return [...groups].map(([label, entries]) => ({ label, entries }));
 }
 
-/** Search: the apps and drafts here and the files on every host whose name has `query` in it, best match first. Names only. */
-export const findEntries = (index: FileIndex, query: string): Entry[] => findByName([...appEntries(index), ...draftEntries(index), ...index.files.map(fileEntry)].sort((a, b) => byName(a.name, b.name)), query, (e) => e.name);
+/** Search: the apps and drafts here and the files on every host whose name has `query` in it, best match first. Names only. From Applications it finds every app there is. */
+export const findEntries = (index: FileIndex, query: string, place: Place): Entry[] => findByName([...(place.at === "apps" ? everyApp(index) : [...appEntries(index), ...draftEntries(index)]), ...index.files.map(fileEntry)].sort((a, b) => byName(a.name, b.name)), query, (e) => e.name);
 
 
 export const hostLabel = (index: FileIndex, host: string) => index.hosts.find((h) => h.id === host)?.label ?? host;
@@ -603,7 +687,7 @@ const wasKey = (f: IndexedFile) => (f as { was?: string }).was;
 export const entryOf = (index: FileIndex, id: string): Entry | undefined => {
   const folder = index.folders.find((d) => folderId(d.host, d.id) === id);
   const file = index.files.find((f) => fileEntry(f).id === id || (wasKey(f) && `file:${wasKey(f)}` === id));
-  return folder ? folderEntry(folder) : file ? fileEntry(file) : [...locationEntries(index), ...appEntries(index), ...draftEntries(index)].find((e) => e.id === id);
+  return folder ? folderEntry(folder) : file ? fileEntry(file) : [...locationEntries(index), ...appEntries(index), ...draftEntries(index), ...otherEntries(index)].find((e) => e.id === id);
 };
 
 const NAMES = { library: "Library", recents: "Recents", apps: "Applications", drafts: "Drafts", home: "Home", files: "Files", shared: "Shared", trash: "Trash" };
@@ -664,6 +748,7 @@ export function dropsNot(entries: Entry[]): string {
   if (entries.some((e) => e.kind === "location")) return "A location can't be deleted here";
   if (entries.some((e) => e.kind === "draft")) return "A draft app can't be deleted here";
   if (entries.length > 1 && entries.some((e) => dropWord(e) === "Leave")) return "One of these is someone else's: leave it on its own";
+  if (entries.some(isAway)) return entries.length > 1 ? "Some of these aren't added" : "This app isn't added";
   const apps = entries.filter((e) => e.kind === "app").length;
   if (apps && apps < entries.length) return "Apps and files are deleted separately";
   return entries.length > 1 ? "These can't be deleted together" : "This can't be deleted";

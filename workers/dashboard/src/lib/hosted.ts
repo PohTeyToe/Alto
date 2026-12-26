@@ -157,6 +157,14 @@ export async function builtListing(app: InstalledApp): Promise<McpListing | null
   return listing && !("error" in listing) ? listing : null;
 }
 
+/** The same for a build that isn't here (other-apps.ts), with its manifest: where its listing is, it says itself. */
+export async function hostedListing(app: Parameters<typeof appFileText>[0]): Promise<{ manifest?: ManifestInfo; listing: McpListing | null }> {
+  let manifest: ManifestInfo | undefined;
+  const text = await appFileText(app, (m) => ((manifest = m), m.mcpListing && `/${m.mcpListing}`));
+  const listing = text !== undefined ? parseMcpListing(text, manifest!.mcpListing!) : null;
+  return { manifest, listing: listing && !("error" in listing) ? listing : null };
+}
+
 /**
  * Reads the head, manifest, name, and icon of the signed bundle at `url` (readBundleAt), then checks the head as its
  * sandbox checks it (verifyRangeHead): every signature, alto.did, and a signer among the keys its DID lists. The

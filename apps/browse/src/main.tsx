@@ -20,7 +20,7 @@ import { canMove, dropMoves, isDraft, ownsFile, pathTo } from "alto-ui/files";
 import { keep, kept } from "alto-ui/kept";
 import { choosesAll } from "alto-ui/marquee";
 import { folderPicture, type FolderLook } from "alto-ui/folder";
-import { accountIn, addsLocations, appsOf, awaited, choicesIn, countOf, draftsOf, dropWord, dropWordOf, entriesIn, entryOf, facetsOf, going, holderOf, favoritesIn, filters, findEntries, folderId, gathers, hasSandbox, hasStore, hostLabel, inOrder, isTimed, items, isComing, joining, keepingWhile, keepsLooks, liveUrl, moveTargets, nearest, NO_FILTER, opensInTrash, opensPages, passes, peopleComing, placeName, readTools, samePlace, saysTools, settled, sharedTargets, silentApps, sortsOf, toolCount, trashUnread, unlisted, unlistedOf, wayTo, withFavorite, type Entry, type FileEntry, type Filter, type Made, type Order, type Place, type SortBy } from "./files";
+import { accountIn, addsLocations, appEntries, appsOf, awaited, choicesIn, countOf, draftsOf, dropWord, dropWordOf, entriesIn, entryOf, facetsOf, going, holderOf, isAway, othersComing, favoritesIn, filters, findEntries, folderId, gathers, hasSandbox, hasStore, hostLabel, inOrder, isTimed, items, isComing, joining, keepingWhile, keepsLooks, liveUrl, moveTargets, nearest, NO_FILTER, opensInTrash, opensPages, passes, peopleComing, placeName, readTools, samePlace, saysTools, settled, sharedTargets, says, canSay, askFor, onSaid, saidOf, silentApps, sortsOf, toolCount, trashUnread, unlisted, unlistedOf, wayTo, withFavorite, type Entry, type FileEntry, type Filter, type Made, type Order, type Place, type SortBy, type Told } from "./files";
 import altoMark from "../../../workers/dashboard/public/icons/icon.svg";
 import { PRODUCT_NAME, STORE_NAME } from "../../../workers/dashboard/src/name";
 import { LookFields, LookPicture } from "./look";
@@ -29,7 +29,7 @@ import { PlaceTree } from "./tree";
 import { BrowseContext, canFilter, COLUMNS, DRAG, dragged, FilterItems, Glyph, NewItems, PAGE_SIZES, Pane, Picture, placeIcon, SortItems, TableFoot, useBrowse, ViewItems, VIEWS, WIDE, Words, type Browse, type Dragged, type Had, type PageSize, type TableColumns, type View } from "./pane";
 
 /** The orders as they are kept: a "-" before one that runs the other way. */
-const SORTS = (["name", "kind", "size", "date"] as const).flatMap((by) => [by, `-${by}`] as const);
+const SORTS = (["name", "kind", "from", "author", "category", "size", "date"] as const).flatMap((by) => [by, `-${by}`] as const);
 type Kept = (typeof SORTS)[number];
 const orderFrom = (kept: Kept): Order => ({ by: kept.replace("-", "") as SortBy, back: kept.startsWith("-") });
 /** Browse runs no file of its own, so there is no connection to lose: the toasts only say what went wrong. */
@@ -110,7 +110,9 @@ const VISIT = "visit:4";
 /** What a first visit is taken to have. */
 const HAD: Had = { here: 0, favorites: 0, hosts: 2, apps: 3, preview: false };
 /** What scrolls: the things here, and the sidebar. */
-const SCROLLS = { pane: ".pane .pane-scroll", places: ".sidebar-list" };
+const SCROLLS = { pane: ".pane .pane-scroll", places: ".sidebar-list", across: ".pane .rows > .pane-scroll" };
+/** Which way each is scrolled: a table goes sideways too. */
+const sideOf = (of: keyof typeof SCROLLS) => (of === "across" ? "scrollLeft" : "scrollTop");
 type Scrolled = Partial<Record<keyof typeof SCROLLS, number>>;
 const scrollers = () => (Object.keys(SCROLLS) as (keyof typeof SCROLLS)[]).map((of) => [of, document.querySelector(SCROLLS[of])] as const);
 
@@ -196,7 +198,7 @@ function Applications({ index }: { index: FileIndex | undefined }) {
     <SidebarSection label="Applications" keepAs="applications" end={<IconButton icon={placeIcon(all)} label="Show all applications" onClick={() => (b.go(all), closeSheet())} />}>
       <SkeletonReveal loading={!index} skeleton={rowsWait(b.had.apps)}>
         {index &&
-          inOrder(index, entriesIn(index, [], all), { by: "name", back: false }).map((entry) => (
+          inOrder(index, appEntries(index), { by: "name", back: false }).map((entry) => (
             <SidebarItem
               key={entry.id}
               media={<Glyph entry={entry} size={20} />}
@@ -748,7 +750,7 @@ function App() {
   const tries = useRef(0);
   useEffect(() => {
     if (!listed || failed) return;
-    const coming = isComing(listed) || peopleComing(listed);
+    const coming = isComing(listed) || peopleComing(listed) || othersComing(listed);
     if (!coming && !silentApps(listed)) return void (tries.current = 0);
     if (!coming && tries.current === 5) return;
     const again = setTimeout(list, coming ? 300 : 5000 * 2 ** tries.current++);
@@ -789,16 +791,9 @@ function App() {
   const chosen = orderFrom(isTimed(place) ? timed : sort);
   const held = index ? entriesIn(index, trash, place) : [];
   const order = sortsOf(place, "", held).some((s) => s.value === chosen.by) ? chosen : { by: isTimed(place) ? ("date" as const) : ("name" as const), back: false };
-  const all = !index ? [] : query.trim() ? findEntries(index, query) : inOrder(index, held, order);
+  const all = !index ? [] : query.trim() ? findEntries(index, query, place) : inOrder(index, held, order);
   const facets = index ? facetsOf(index, place, query.trim()) : [];
   const entries = filters(filter) ? all.filter((e) => passes(facets, filter, e)) : all;
-  // The table counts the tools of the apps in it, and a filter by them does in any view.
-  const [, setCounted] = useState(0);
-  const unread = index && saysTools(index) && (view === "table" || filter.tools?.length) ? all.flatMap((e) => (e.kind === "app" && toolCount(e.app) === undefined ? [e.app] : [])) : [];
-  const unreadKeys = unread.map((a) => `${a.key} ${a.version ?? ""}`).join("\n");
-  useEffect(() => {
-    for (const app of unread) void readTools(app).catch(() => {}).then(() => setCounted((n) => n + 1));
-  }, [unreadKeys]);
   // What is selected is one of the things here: one that moved away or was deleted is selected no more.
   const there = entries.filter((e) => marked.includes(e.id));
   // The gallery shows one thing large, so there it is one.
@@ -806,7 +801,7 @@ function App() {
   const selected = several.length ? "" : marked.length === 1 ? marked[0]! : (there[0]?.id ?? "");
   const picked = entries.find((e) => e.id === selected);
   const inTrash = place.at === "trash" && !query.trim();
-  const short = !index || (inTrash && !binned) || awaited(index, place, query.trim()).length ? "waiting" : (inTrash && (binned === "failed" || trashUnread(trash))) || unlisted(index, place, query.trim()) ? "unread" : undefined;
+  const short = !index || (inTrash && !binned) || (place.at === "apps" && othersComing(index)) || awaited(index, place, query.trim()).length ? "waiting" : (inTrash && (binned === "failed" || trashUnread(trash))) || unlisted(index, place, query.trim()) ? "unread" : undefined;
   // Where New puts things: in this folder, else at the top of the host that keeps folders. This device takes neither.
   const own = place.at === "folder" ? index?.hosts.find((h) => h.id === place.host) : undefined;
   const keeps = own?.folders ? own : index?.hosts.find((h) => h.folders);
@@ -855,13 +850,13 @@ function App() {
   }, [index, coming]);
 
   /** How far each is still to be scrolled, as what is in it comes. */
-  const toScroll = useRef<Scrolled>({ places: last?.scrolled.places, pane: back?.scrolled.pane });
+  const toScroll = useRef<Scrolled>({ places: last?.scrolled.places, pane: back?.scrolled.pane, across: back?.scrolled.across });
   useLayoutEffect(() => {
     for (const [of, box] of scrollers()) {
       const to = toScroll.current[of];
-      if (!to || !box || (of === "pane" && !entries.length)) continue;
-      box.scrollTop = to;
-      if (box.scrollTop >= to - 1 || (index && !isComing(index))) toScroll.current[of] = undefined;
+      if (!to || !box || (of !== "places" && !entries.length)) continue;
+      box[sideOf(of)] = to;
+      if (box[sideOf(of)] >= to - 1 || (index && !isComing(index))) toScroll.current[of] = undefined;
     }
   });
   /** A tab's id as its file is listed now: a file made here gets another one once its host has it. */
@@ -870,10 +865,54 @@ function App() {
     return tab ? nowOf(tab).id : id;
   };
   const had = useRef<Had>(last ? { ...last.had, here: back?.had.here ?? 0 } : HAD);
-  if (index && !isComing(index)) had.current = { here: entries.length, favorites: favoritesIn(index)?.filter((id) => entryOf(index, id)).length ?? 0, hosts: index.hosts.length, apps: appsOf(index)?.length ?? 0, preview: picked?.kind === "file" && !!liveUrl(picked.file), sandbox: picked?.kind === "app" && hasSandbox(picked.app) };
+  if (index && !isComing(index) && !(place.at === "apps" && othersComing(index))) had.current = { here: entries.length, favorites: favoritesIn(index)?.filter((id) => entryOf(index, id)).length ?? 0, hosts: index.hosts.length, apps: appsOf(index)?.length ?? 0, preview: picked?.kind === "file" && !!liveUrl(picked.file), sandbox: picked?.kind === "app" && hasSandbox(picked.app) };
   const size = perPage === "all" ? Number.MAX_SAFE_INTEGER : Number(perPage);
   const pages = Math.max(1, Math.ceil((index ? entries.length : had.current.here) / size));
   const page = { at: Math.min(leaf, pages - 1), of: pages, size };
+  // The table counts the tools of the apps in it, and a filter by them does in any view. An app that isn't here is read
+  // from its host, so only once it is on the page, or a filter asks.
+  const [, setCounted] = useState(0);
+  const byTools = !!(filter.tools?.length || filter.start?.length);
+  const onPage = new Set(entries.slice(page.at * size, (page.at + 1) * size));
+  const unread = index && saysTools(index) && (view === "table" || byTools) ? all.flatMap((e) => (e.kind === "app" && !e.app.soon && toolCount(e.app) === undefined && (!isAway(e) || byTools || onPage.has(e)) ? [e.app] : [])) : [];
+  const unreadKeys = unread.map((a) => `${a.key} ${a.version ?? ""}`).join("\n");
+  useEffect(() => {
+    for (const app of unread) void readTools(app).catch(() => {}).then(() => setCounted((n) => n + 1));
+  }, [unreadKeys]);
+  // What else its columns say of an app is asked only for the ones on the page, and for a filter by it, of all.
+  const wanted = (["permissions", "connections", "dependencies", "updates"] as Told[]).flatMap((what) => {
+    if (!index || place.at !== "apps" || !says(what, index)) return [];
+    const by = what !== "dependencies" && !!filter[what]?.length;
+    const over = by ? all : view === "table" && !(what === "permissions" ? ["permissions", "limit"] : what === "updates" ? ["updates", "channel"] : [what]).every((id) => (columns.off as string[]).includes(id)) ? [...onPage] : [];
+    return over.flatMap((e) => (e.kind === "app" && canSay(what, e.app) ? [{ what, app: e.app }] : []));
+  });
+  const asking = useRef(wanted);
+  asking.current = wanted;
+  const wantedKey = wanted.map(({ what, app }) => `${what} ${app.key} ${app.version ?? ""}`).join("\n");
+  useEffect(() => {
+    let gone = false;
+    /** A few at a time: one that isn't here is read from its host. */
+    const read = async (again: boolean) => {
+      const left = asking.current.filter(({ what, app }) => again || saidOf(what, app) === undefined);
+      await Promise.all(Array.from({ length: 6 }, async () => {
+        for (let next = left.shift(); next && !gone; next = left.shift()) await askFor(next.what, next.app);
+      }));
+    };
+    void read(false);
+    // Alto's Settings, over this page, may have changed them.
+    const again = () => void read(true);
+    addEventListener("focus", again);
+    return () => {
+      gone = true;
+      removeEventListener("focus", again);
+    };
+  }, [wantedKey]);
+  useEffect(() => {
+    let frame = 0;
+    // What comes together is drawn once.
+    const stop = onSaid(() => void (frame ||= requestAnimationFrame(() => ((frame = 0), setCounted((n) => n + 1)))));
+    return () => (stop(), cancelAnimationFrame(frame));
+  }, []);
   // Another place, search or view starts where what is selected is, or on the first page, which another order or filter always
   // does. What is newly selected is gone to, once it is listed: not one that stays selected as others are let go.
   const paged = { at: JSON.stringify([here, query, size, view]), by: JSON.stringify([order, filter]), seen: marked };
@@ -896,7 +935,7 @@ function App() {
       filter,
       tabs: [...beside.tabs.map((t) => idNow(t.id)), ...coming],
       shown: beside.shown.map(idNow),
-      scrolled: Object.fromEntries(scrollers().map(([of, box]) => [of, toScroll.current[of] || (box?.scrollTop ?? 0)])),
+      scrolled: Object.fromEntries(scrollers().map(([of, box]) => [of, toScroll.current[of] || (box?.[sideOf(of)] ?? 0)])),
       had: had.current,
       page: leaf,
     } satisfies Visit);
@@ -991,7 +1030,8 @@ function App() {
     focusSoon,
     find: (text) => (setQuery(text), setSelected("")),
     open(entry) {
-      if ("folder" in entry) go({ at: "folder", host: entry.folder.host, folder: entry.folder.id });
+      if (entry.kind === "app" && entry.app.soon) say(`${entry.name} has no build to open yet.`, true);
+      else if ("folder" in entry) go({ at: "folder", host: entry.folder.host, folder: entry.folder.id });
       else if (entry.kind !== "trashed" || opensInTrash(entry)) alto.files.openInApp(entry.kind === "app" ? entry.app.key : entry.kind === "draft" ? entry.draft.key : entry.kind === "trashed" ? `trashed:${entry.file.key}` : entry.file.key).catch((e: unknown) => cancelled(e) || say(`Couldn't open ${entry.name}. ${why(e)}`, true));
     },
     canRename,
@@ -1145,6 +1185,11 @@ function App() {
       if (!urls.length) return say("They have no links now.", true);
       copyText(urls.join("\n")).then(() => say(urls.length > 1 ? `${urls.length} links copied. They open for people the files are shared with.` : "Link copied. It opens for people the file is shared with."), () => say(urls.join(" ")));
     },
+    addApps: (apps) =>
+      void run(async () => {
+        await alto.files.openInApp(`add:${JSON.stringify(apps.map((a) => a.key))}`);
+        say(apps.length > 1 ? `${apps.length} apps added.` : `${apps[0]!.name} is in your apps.`);
+      }, `Couldn't add ${apps.length > 1 ? "them all" : apps[0]!.name}.`),
     forkApp: ({ key, name }) => void run(() => alto.files.openInApp(`fork:${key}`), `Couldn't fork ${name}.`),
     download(f) {
       // Alto says that it is under way, and how it ended.

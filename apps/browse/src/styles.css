@@ -377,12 +377,23 @@ button.app-name {
   }
 }
 
-/* A table: a checkbox, a name, what it is, how large and when it was opened, then its menu. The tracks are set where the columns are (useColumns). Its head stays while the rows scroll. */
+/* A table: a checkbox, a name, what it is, how large and when it was opened, then its menu. The tracks are set where the columns are (useColumns). Past its room it scrolls sideways, and its head, the names and the menus stay. */
 .rows {
   display: flex;
   flex: 1;
   flex-direction: column;
   min-height: 0;
+  overflow: hidden;
+}
+/* What scrolls goes under the head, so only the foot fades. */
+.rows > .pane-scroll {
+  overflow: auto;
+  scroll-padding-top: 36px;
+  mask-image: linear-gradient(to bottom, #000 calc(100% - var(--after, 0px)), transparent);
+}
+.rows > .pane-scroll > div,
+.rows > :is(.rows-head, .rows-body) {
+  min-width: var(--least);
 }
 .rows-head,
 .row {
@@ -390,7 +401,60 @@ button.app-name {
   grid-template-columns: var(--cols);
   align-items: center;
   gap: 12px;
-  padding: 0 4px 0 10px;
+}
+.row-start {
+  display: grid;
+  grid-template-columns: 16px minmax(0, 1fr);
+  align-items: center;
+  gap: 12px;
+  height: 100%;
+  padding-left: 10px;
+}
+.row-end {
+  display: grid;
+  align-items: center;
+  height: 100%;
+}
+/* With columns past an edge, the row's end there is drawn over them, and they fade out as they go under it. */
+.row-start {
+  position: sticky;
+  left: 8px;
+  z-index: 1;
+}
+.row-end {
+  position: sticky;
+  right: 8px;
+  z-index: 1;
+}
+[data-before] > div > * .row-start::before,
+[data-before] > div > * .row-start::after,
+[data-after] > div > * .row-end::before,
+[data-after] > div > * .row-end::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: var(--surface);
+}
+[data-before] > div > * .row-start::before {
+  left: -8px;
+}
+[data-after] > div > * .row-end::before {
+  right: -8px;
+}
+[data-before] > div > * .row-start::after {
+  right: -20px;
+  border-radius: 12px 0 0 12px;
+  background: var(--under);
+  mask-image: linear-gradient(to left, transparent, #000 20px);
+  pointer-events: none;
+}
+[data-after] > div > * .row-end::after {
+  left: -20px;
+  border-radius: 0 12px 12px 0;
+  background: var(--under);
+  mask-image: linear-gradient(to right, transparent, #000 20px);
+  pointer-events: none;
 }
 /* A row is the sidebar's, in a table and in the columns. */
 .row,
@@ -402,13 +466,25 @@ button.app-name {
   margin-top: 2px;
 }
 .rows-head {
+  --under: var(--surface);
+  position: sticky;
+  top: 0;
+  z-index: 2;
   flex: none;
   height: 32px;
   margin: 0 8px;
+  background: var(--surface);
   box-shadow: inset 0 -1px var(--line);
   color: var(--ink-2);
   font-size: 12px;
   line-height: 16px;
+}
+.rows-head :is(.row-start, .row-end)::before {
+  box-shadow: inset 0 -1px var(--line);
+}
+.rows-head :is(.row-start, .row-end)::after {
+  height: calc(100% - 1px);
+  border-radius: 0;
 }
 /* A column's name opens its menu: gray under the pointer, its words in line with what is under them. */
 .head-btn {
@@ -466,6 +542,10 @@ button.app-name {
 .row-cell {
   font-variant-numeric: tabular-nums;
 }
+.row-cell .skeleton-reveal-now {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
 /* The name of one pointed at comes up over the row. */
 .row-cell[data-column="people"] {
   overflow: visible;
@@ -476,8 +556,47 @@ button.app-name {
   align-items: center;
   gap: 4px;
 }
+.packages {
+  display: inline-flex;
+  vertical-align: top;
+  align-items: center;
+  gap: 6px;
+}
+.packages img {
+  border-radius: 4px;
+}
+.packages img + img {
+  margin-left: -2px;
+}
 .by-link svg {
   color: var(--tint-ink);
+}
+/* Where an app is from: a word on a tone of its own, dark on light as the file kinds of a sandbox are. */
+.source {
+  --kind: #6b7280;
+  display: inline-block;
+  vertical-align: top;
+  padding: 0 7px;
+  border-radius: 6px;
+  background: color-mix(in srgb, var(--kind) 10%, var(--surface));
+  color: color-mix(in oklab, var(--kind) 82%, #000);
+  font-size: 12px;
+  line-height: 20px;
+}
+.source[data-from="draft"] {
+  --kind: #d97706;
+}
+.source[data-from="catalog"] {
+  --kind: #2563eb;
+}
+.source[data-from="repo"] {
+  --kind: #7c3aed;
+}
+@media (prefers-color-scheme: dark) {
+  .source {
+    background: color-mix(in srgb, var(--kind) 18%, var(--surface));
+    color: color-mix(in oklab, var(--kind) 62%, #fff);
+  }
 }
 .row-meta {
   display: none;

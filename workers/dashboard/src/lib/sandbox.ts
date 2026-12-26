@@ -28,6 +28,7 @@ import { findOwnFile, listOwn, loadOwnFiles, ownFolderId, recentOwn } from "./ap
 import { saveTab } from "./drafts";
 import { accountNeeded, createFile, isCloudDraft, pickFiles, saveFile, sandboxed, sandboxFile } from "./picker";
 import { addLocation, allFiles, APP_OFF_HOME, APP_ON_HOME, appOnHome, BROWSE_ASKS_AGAIN, BROWSE_PARTS, closeOpenWebOf, DOWNLOAD, downloadListed, DRAFT, DROP, dropListed, FAVORITE, favorite, filesChange, FORK, forkListed, IN_TRASH, LEAVE, leave, liveFileToOpen, NEW_APP, NEW_LOCATION, OFF_HOME, offHome, REMOVE, removeListed, TOOLS, toolsOf, CONNECTIONS, connectionsOf, DEPENDENCIES, dependenciesOf, PERMISSIONS, permissionsOf, UNFAVORITE, UPDATES, updatesOf, CODE, codeOf, listedApp, SANDBOX, sandboxOf } from "./files-app";
+import { ADD, addOthers, openOther, OTHER } from "./other-apps";
 import { isBrowseApp, mayListFiles } from "./public-apps";
 import { askOwner } from "./owner-prompts";
 import { askGone } from "./delete-question";
@@ -540,7 +541,15 @@ async function cloudRequest(
         await addLocation(msg.key.slice(NEW_LOCATION.length));
         return {};
       }
-      const id = typeof msg.key === "string" ? await liveFileToOpen(msg.key) : undefined;
+      const key = typeof msg.key === "string" ? msg.key : "";
+      // One that isn't here yet is added by it, so only by the person's own press.
+      const other = key.startsWith(OTHER);
+      if ((other || key.startsWith(ADD)) && !(isBrowseApp(did) && msg.pressed === true)) throw new CloudError("forbidden", "Only a press in Library adds an app.");
+      if (key.startsWith(ADD)) {
+        await addOthers(key.slice(ADD.length));
+        return {};
+      }
+      const id = other ? await openOther(key) : key ? await liveFileToOpen(key) : undefined;
       if (!id) throw new CloudError("no-file", "That file is gone.");
       window.dispatchEvent(new CustomEvent(OPEN_LIVE_FILE, { detail: id }));
       return {};
@@ -1701,8 +1710,8 @@ export function launch(
         // A bundle opens at once. By its DID (the person's store), only Alto's reading says whether an app opens or is asked about: a likely press is enough to ask.
         (msg as { pressed?: boolean }).pressed = (msg as { did?: unknown }).did === undefined ? !!press?.spend() : !!press || likely;
       }
-      // A spend limit set in Browse: the shell's word again, over any of the page's. Where the browser doesn't say, a likely press will do.
-      if (msg.type === "alto:files-open-in" && typeof msg.key === "string" && msg.key.startsWith(`${PERMISSIONS}limit=`)) {
+      // A spend limit set in Browse, or an app added there: the shell's word again, over any of the page's. Where the browser doesn't say, a likely press will do.
+      if (msg.type === "alto:files-open-in" && typeof msg.key === "string" && [`${PERMISSIONS}limit=`, ADD, OTHER].some((what) => (msg.key as string).startsWith(what))) {
         const likely = !TELLS_PRESS && clickedIn(iframe);
         await presses.settled();
         (msg as { pressed?: boolean }).pressed = !!presses.now() || likely;

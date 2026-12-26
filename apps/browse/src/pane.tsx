@@ -11,6 +11,7 @@ import {
   Cancel01Icon,
   Clock01Icon,
   CloudIcon,
+  Add01Icon,
   Copy01Icon,
   CursorRectangleSelection01Icon,
   DashboardSquare01Icon,
@@ -70,7 +71,7 @@ import { createPortal, flushSync } from "react-dom";
 import { canMove, daysLeft, fileKind, formatSize, isDraft, ownsFile, pathTo } from "alto-ui/files";
 import { keep, kept } from "alto-ui/kept";
 import { logoOf } from "./logos";
-import { appAwaited, appFiles, appsOf, appUnlisted, authorOf, awaited, changedAt, countIn, countOf, didDocument, downloadsFiles, dropsNot, dropWord, dropWordOf, entryOf, favoritesIn, filesOf, filters, folderId, folderInOrder, groupsOf, hasLink, hostLabel, isCounted, items, keepsLooks, liveUrl, makesApps, movesAppsHome, movesNot, moveTargets, onHome, takesOffHome, NO_FILTER, opensInTrash, peopleIn, placeName, holderOf, placeOf, roleOf, ROLES, samePlace, sharedTargets, sharingOf, sharingUnknown, sortsOf, whereIs, accountOn, readTools, saysTools, toolCount, toolName, toolsKnown, toolWords, trashUnread, unlisted, updatesOf, eventsKnown, permissionsOf, connectionsOf, dependenciesOf, saysConnections, saysDependencies, saysPermissions, saysUpdates, hasSandbox, type AppConnection, type AppPermission, type AppUpdates, type Choices, type Entry, type FileEntry, type Filter, type FilterBy, type Order, type Place, type SortBy, type ListedApp } from "./files";
+import { appAwaited, appFiles, appsOf, appUnlisted, authorOf, awaited, changedAt, fromOf, FROMS, startsOn, countIn, countOf, didDocument, downloadsFiles, dropsNot, dropWord, dropWordOf, entryOf, favoritesIn, filesOf, filters, folderId, folderInOrder, groupsOf, hasLink, hostLabel, isCounted, items, keepsLooks, liveUrl, makesApps, movesAppsHome, movesNot, moveTargets, onHome, takesOffHome, NO_FILTER, opensInTrash, peopleIn, placeName, holderOf, placeOf, roleOf, ROLES, samePlace, sharedTargets, sharingOf, sharingUnknown, sortsOf, whereIs, accountOn, readTools, saysTools, toolCount, toolName, toolsKnown, toolWords, trashUnread, unlisted, updatesOf, eventsKnown, permissionsOf, connectionsOf, dependenciesOf, says, canSay, saidOf, authorIn, updateWord, hasSandbox, type AppConnection, type AppPermission, type AppUpdates, type Choices, type Entry, type FileEntry, type Filter, type FilterBy, type Order, type Place, type SortBy, type ListedApp, type Told } from "./files";
 import { Sandbox } from "./sandbox";
 import { STORE_NAME } from "../../../workers/dashboard/src/name";
 import { fileIcon } from "alto-ui/file-icon";
@@ -175,6 +176,8 @@ export interface Browse {
   forkAll: (files: IndexedFile[]) => void;
   downloadAll: (files: IndexedFile[]) => void;
   copyLinks: (files: IndexedFile[]) => void;
+  /** Adds apps that aren't here, and opens none. */
+  addApps: (apps: ListedApp[]) => void;
   /** Makes an app the person's own, as another one: Alto asks first, and opens it. */
   forkApp: (app: ListedApp) => void;
   share: (file: IndexedFile) => void;
@@ -286,13 +289,77 @@ function SharedWith({ entry, lead }: { entry: Entry; lead?: boolean }) {
   return hasLink(entry.file) ? null : "Shared";
 }
 
+const NONE = "None";
+const counted = (n: number, what: string) => (n ? `${n} ${n === 1 ? what : `${what}s`}` : NONE);
 /** How many tools an app gives agents: the page reads them while its table shows (main.tsx). */
 function ToolCount({ app }: { app: ListedApp }) {
-  const n = toolCount(app);
+  // One with no build has nothing to read.
+  const n = app.soon ? null : toolCount(app);
   return (
     <SkeletonReveal loading={n === undefined} skeleton={<Words width={40} />}>
-      {n === undefined || n === null ? null : n ? `${n} ${n === 1 ? "tool" : "tools"}` : "None"}
+      {typeof n === "number" ? counted(n, "tool") : null}
     </SkeletonReveal>
+  );
+}
+
+/** How many events it tells agents of, read with its tools. */
+function EventCount({ app }: { app: ListedApp }) {
+  const n = app.soon ? null : toolCount(app);
+  return (
+    <SkeletonReveal loading={n === undefined} skeleton={<Words width={40} />}>
+      {typeof n === "number" ? counted(eventsKnown(app).length, "event") : null}
+    </SkeletonReveal>
+  );
+}
+
+/** Whether an app has a start page. One that isn't here says so with its tools. */
+function StartPage({ app }: { app: ListedApp }) {
+  const has = startsOn(app);
+  return (
+    <SkeletonReveal loading={has === undefined && !!app.away && !app.soon && toolCount(app) === undefined} skeleton={<Words width={24} />}>
+      {has === undefined ? null : has ? "Yes" : "No"}
+    </SkeletonReveal>
+  );
+}
+/** What is said of an app once it is asked (main.tsx), in a cell: nothing where it can't be said, or couldn't be read. */
+function Says<W extends Told>({ what, app, width = 40, children }: { what: W; app: ListedApp; width?: number; children: (now: NonNullable<ReturnType<typeof saidOf<W>>>) => ReactNode }) {
+  const now = canSay(what, app) ? saidOf(what, app) : null;
+  return (
+    <SkeletonReveal loading={now === undefined} skeleton={<Words width={width} />}>
+      {now ? children(now) : null}
+    </SkeletonReveal>
+  );
+}
+/** Their names, as many as there is room for. */
+const named = (all: { name: string }[]) => all.map((one) => one.name).join(", ") || NONE;
+/** The packages an app is built with: the logos it has, a few of them, and how many there are. */
+function Packages({ all }: { all: { name: string }[] }) {
+  const logos = [...new Set(all.flatMap(({ name }) => logoOf(name) ?? []))].slice(0, 3);
+  if (!all.length) return NONE;
+  return (
+    <span className="packages">
+      {logos.map((logo) => (
+        <img key={logo} src={logo} alt="" width={16} height={16} draggable={false} />
+      ))}
+      {all.length}
+    </span>
+  );
+}
+/** Who an app is by, with Alto's check where it made sure of them. */
+function Author({ entry }: { entry: Entry }) {
+  const by = authorIn(entry);
+  return by && entry.kind === "app" && entry.app.verified ? <Verified by={by} /> : by;
+}
+
+/** Where an app is from, each on a tone of its own. */
+function Source({ entry }: { entry: Entry }) {
+  const from = fromOf(entry);
+  return (
+    from && (
+      <span className="source" data-from={from}>
+        {FROMS[from]}
+      </span>
+    )
   );
 }
 
@@ -319,7 +386,8 @@ function SharedMark({ entry, brief, lead }: { entry: Entry; brief?: boolean; lea
 const kindOf = (entry: Entry) => (entry.kind === "location" ? "Location" : entry.kind === "folder" ? "Folder" : entry.kind === "app" ? "Application" : entry.kind === "draft" ? "Draft app" : entry.kind === "file" ? fileKind(entry.file) : entry.file.app.name);
 /** The same for Details, where the app a file is of has a row of its own. */
 const typeOf = (entry: Entry) => (entry.kind === "file" && isDraft(entry.file) ? "Draft" : "file" in entry && !opensInTrash(entry) ? "File" : kindOf(entry));
-const openedOf = (entry: Entry) => (entry.kind === "app" ? `added ${ago(entry.app.added)}` : entry.kind === "draft" ? `edited ${ago(entry.draft.edited)}` : entry.kind === "file" && entry.file.at !== undefined ? ago(entry.file.at) : "");
+const addedOf = ({ added }: ListedApp) => (added === undefined ? "not added" : ago(added));
+const openedOf = (entry: Entry) => (entry.kind === "app" ? (entry.app.away ? addedOf(entry.app) : `added ${addedOf(entry.app)}`) : entry.kind === "draft" ? `edited ${ago(entry.draft.edited)}` : entry.kind === "file" && entry.file.at !== undefined ? ago(entry.file.at) : "");
 /** A file's size, or how much there is in a folder or of an app: nothing while there may be more. */
 function sizeOf(index: FileIndex, entry: Entry): string {
   if ("folder" in entry) return !isCounted(index, entry.folder.host) ? "" : items(countIn(index, entry.folder));
@@ -353,14 +421,14 @@ const whereOf = (b: Browse, entry: Entry) => {
 };
 /** What a thing is, or where it is in a place that gathers them. */
 const whatOf = (b: Browse, entry: Entry) =>
-  entry.kind === "app" ? (inApps(b) && entry.app.description) || (b.gathered ? "Applications" : kindOf(entry)) : entry.kind === "draft" ? (entry.draft.added ? "In your apps" : inDrafts(b) ? "Not in your apps yet" : kindOf(entry)) : whereOf(b, entry) ?? kindOf(entry);
+  entry.kind === "app" ? (inApps(b) && entry.app.description) || (b.gathered ? "Applications" : kindOf(entry)) : entry.kind === "draft" ? (entry.draft.added ? "In your apps" : inDrafts(b) || inApps(b) ? "Not in your apps yet" : kindOf(entry)) : whereOf(b, entry) ?? kindOf(entry);
 
 // --- A table's columns
 
-type ColumnId = "what" | "people" | "link" | "start" | "tools" | "size" | "date" | "left";
+type ColumnId = "from" | "what" | "author" | "category" | "people" | "link" | "start" | "tools" | "events" | "permissions" | "limit" | "connections" | "dependencies" | "size" | "date" | "version" | "updates" | "channel" | "served" | "source" | "did" | "left";
 /** How the person likes a table's columns: in which order, and without which. The name is always first. */
 export type TableColumns = { order: ColumnId[]; off: ColumnId[] };
-export const COLUMNS: TableColumns = { order: ["what", "people", "link", "start", "tools", "size", "date", "left"], off: [] };
+export const COLUMNS: TableColumns = { order: ["from", "what", "author", "category", "people", "link", "start", "tools", "events", "permissions", "limit", "connections", "dependencies", "size", "date", "version", "updates", "channel", "served", "source", "did", "left"], off: [] };
 
 /** How many things a table may have on a page. "all" is one page of everything. */
 export const PAGE_SIZES = ["10", "25", "50", "100", "all"] as const;
@@ -397,13 +465,42 @@ function columnsOf(b: Browse): Column[] {
   const listed = (!!b.query || ["library", "home", "apps"].includes(b.place.at)) && !trash;
   // Where apps are listed, once the shell says which have a start page.
   const apps = listed && (!b.index || !!appsOf(b.index)?.some((a) => a.startPage !== undefined));
+  /** What Info says of an app, a column each, in Applications. */
+  const ofApp = (id: ColumnId, label: string, least: number, cell: (app: ListedApp, entry: Entry) => ReactNode, more?: Partial<Column>): Column => ({ id, label, least, track: `${least}px`, cell: (entry) => entry.kind === "app" && cell(entry.app, entry), ...more });
+  const told = (what: Told, ...columns: Column[]) => (!b.index || says(what, b.index) ? columns : []);
+  const facts: Column[] =
+    b.place.at !== "apps"
+      ? []
+      : [
+          ofApp("author", "Author", 144, () => "", { sort: sort("author"), filter: ["author"], cell: (entry) => <Author entry={entry} /> }),
+          ofApp("category", "Category", 112, (app) => app.category, { sort: sort("category"), filter: ["category"] }),
+          ...(!b.index || saysTools(b.index) ? [ofApp("events", "Events", 72, (app) => <EventCount app={app} />)] : []),
+          ...told(
+            "permissions",
+            ofApp("permissions", "Permissions", 168, (app) => <Says what="permissions" app={app} width={96}>{named}</Says>, { filter: ["permissions"] }),
+            ofApp("limit", "AI limit", 80, (app) => <Says what="permissions" app={app}>{(all) => all.find((p) => p.spend)?.spend?.label}</Says>),
+          ),
+          ...told("connections", ofApp("connections", "Connections", 168, (app) => <Says what="connections" app={app} width={96}>{named}</Says>, { filter: ["connections"] })),
+          ...told("dependencies", ofApp("dependencies", "Dependencies", 104, (app) => <Says what="dependencies" app={app}>{(all) => (all === "unlisted" ? null : <Packages all={all} />)}</Says>)),
+          ofApp("version", "Version", 80, (app) => app.version ?? (app.soon ? "No build" : "")),
+          ...told(
+            "updates",
+            ofApp("updates", "Updates", 112, (app) => <Says what="updates" app={app} width={64}>{updateWord}</Says>, { filter: ["updates"] }),
+            ofApp("channel", "Channel", 88, (app) => <Says what="updates" app={app}>{(u) => u.channel && channelName(u.channel)}</Says>),
+          ),
+          ofApp("served", "Served by", 208, (app) => app.servedBy ?? (app.source !== undefined && !app.away ? "This device" : "")),
+          ofApp("source", "Source DID", 264, (app) => app.source),
+          ofApp("did", "App ID", 264, (app) => app.did),
+        ];
   const all: (Column | undefined)[] = [
+    ...facts,
+    b.place.at === "apps" && (!b.index || b.entries.some(fromOf)) ? { id: "from", label: "Source", sort: sort("from"), filter: ["from"], least: 80, track: "80px", cell: (entry) => <Source entry={entry} /> } : undefined,
     {
       id: "what",
       label: inApps(b) ? "About" : inDrafts(b) ? "Status" : b.gathered ? "Where" : "Kind",
       sort: sort("kind"),
       filter: inApps(b) || inDrafts(b) ? undefined : b.gathered ? ["host"] : ["kind", "app"],
-      least: more ? 140 : 132,
+      least: inApps(b) ? 240 : more ? 140 : 132,
       track: more ? "minmax(0, 0.8fr)" : "132px",
       cell: (entry) => (trash ? kindOf(entry) : whatOf(b, entry)),
     },
@@ -428,7 +525,7 @@ function columnsOf(b: Browse): Column[] {
               ),
           },
         ]),
-    apps ? { id: "start", label: "Start page", filter: ["start"], least: 72, track: "72px", cell: (entry) => (entry.kind === "app" && entry.app.startPage !== undefined ? (entry.app.startPage ? "Yes" : "No") : "") } : undefined,
+    apps ? { id: "start", label: "Start page", filter: ["start"], least: 72, track: "72px", cell: (entry) => entry.kind === "app" && <StartPage app={entry.app} /> } : undefined,
     listed && (!b.index || (saysTools(b.index) && !!appsOf(b.index)?.length)) ? { id: "tools", label: "Tools", filter: ["tools"], least: 72, track: "72px", cell: (entry) => entry.kind === "app" && <ToolCount app={entry.app} /> } : undefined,
     sort("size") && { id: "size", label: sort("size")!.label, sort: sort("size"), filter: ["size"], least: 72, track: "72px", cell: (entry) => sizeOf(b.index!, entry) },
     {
@@ -438,7 +535,7 @@ function columnsOf(b: Browse): Column[] {
       filter: ["date"],
       least: 128,
       track: "128px",
-      cell: (entry) => sentence(entry.kind === "trashed" ? ago(entry.file.deleted) : entry.kind === "app" && inApps(b) ? ago(entry.app.added) : entry.kind === "draft" && inDrafts(b) ? ago(entry.draft.edited) : openedOf(entry)),
+      cell: (entry) => sentence(entry.kind === "trashed" ? ago(entry.file.deleted) : entry.kind === "app" && inApps(b) ? addedOf(entry.app) : entry.kind === "draft" && inDrafts(b) ? ago(entry.draft.edited) : openedOf(entry)),
     },
     trash ? { id: "left", label: "Gone for good in", least: 128, track: "128px", cell: (entry) => (entry.kind === "trashed" ? leftOf(entry.file) : "") } : undefined,
   ];
@@ -446,9 +543,9 @@ function columnsOf(b: Browse): Column[] {
 }
 
 /** What a row takes before its columns: the margins, the checkbox, the picture with some of the name, and the menu. */
-const ROW_LEAST = 16 + 14 + 16 + 140 + 28 + 2 * 12;
+const ROW_LEAST = 16 + 10 + 16 + 12 + 180 + 12 + 32;
 
-/** The columns a table has room for, the first ones first. `line`: there is room for none, so what they say is a line under the name. */
+/** The columns a table has, which scroll sideways past its room. `line`: there is no room for columns, so what they say is a line under the name. */
 function useColumns(b: Browse, table: RefObject<HTMLElement | null>) {
   const [width, setWidth] = useState(Infinity);
   useLayoutEffect(() => {
@@ -460,15 +557,15 @@ function useColumns(b: Browse, table: RefObject<HTMLElement | null>) {
   }, [table]);
   const all = columnsOf(b);
   const on = all.filter((c) => c.id === "name" || !b.columns.off.includes(c.id));
-  let room = width - ROW_LEAST;
-  const past = on.findIndex((c) => (room -= c.least + 12) < 0);
-  const shown = past < 0 ? on : on.slice(0, past);
-  return { all, shown, line: (on.length > 0 && !shown.length) || undefined, style: { "--cols": ["16px minmax(0, 1fr)", ...shown.map((c) => c.track), "28px"].join(" ") } as CSSProperties };
+  const line = (width < 480 && on.length > 0) || undefined;
+  const shown = line ? [] : on;
+  const least = shown.reduce((sum, c) => sum + c.least + 12, ROW_LEAST);
+  return { all, shown, line, style: { "--cols": ["minmax(0, 1fr)", ...shown.map((c) => c.track), "32px"].join(" "), "--least": line ? undefined : `${least}px` } as CSSProperties };
 }
 
 /** The same in one line, where there are no columns: in the list, a table with little room, and the gallery. */
 const lineOf = (b: Browse, entry: Entry): string =>
-  (entry.kind === "app" && inApps(b) ? [whatOf(b, entry)] : entry.kind === "trashed" ? [kindOf(entry), `deleted ${ago(entry.file.deleted)}`, `${leftOf(entry.file)} left`] : [whatOf(b, entry), sizeOf(b.index!, entry), openedOf(entry)]).filter(Boolean).join(" · ");
+  (inApps(b) ? [fromOf(entry) && FROMS[fromOf(entry)!], whatOf(b, entry), entry.kind === "draft" && openedOf(entry)] : entry.kind === "trashed" ? [kindOf(entry), `deleted ${ago(entry.file.deleted)}`, `${leftOf(entry.file)} left`] : [whatOf(b, entry), sizeOf(b.index!, entry), openedOf(entry)]).filter(Boolean).join(" · ");
 
 // --- The menus. The bar has each of them, and a right press on the page all of them; a right press on a thing, and the
 // "…" at the end of its row, have what can be done with it.
@@ -600,7 +697,7 @@ function InfoItem({ select }: { select: string }) {
 
 function HomeItem({ entry, thing }: { entry: Entry; thing: object }) {
   const b = useBrowse();
-  if (entry.kind === "app" && !movesAppsHome(b.index!)) return null;
+  if (entry.kind === "app" && (entry.app.away || !movesAppsHome(b.index!))) return null;
   const off = onHome(thing) && takesOffHome(b.index!);
   return (
     <Item icon={Home01Icon} onSelect={() => (off ? b.offHome(entry) : b.addToHome(entry))}>
@@ -610,7 +707,7 @@ function HomeItem({ entry, thing }: { entry: Entry; thing: object }) {
 }
 
 /** Whether it can be a favorite: a file, a folder or an app, with a shell that keeps them. */
-const canFavorite = (index: FileIndex, entry: Entry) => !!favoritesIn(index) && (entry.kind === "file" || entry.kind === "folder" || entry.kind === "app");
+const canFavorite = (index: FileIndex, entry: Entry) => !!favoritesIn(index) && (entry.kind === "file" || entry.kind === "folder" || (entry.kind === "app" && !entry.app.away));
 
 function FavoriteItem({ entry }: { entry: Entry }) {
   const b = useBrowse();
@@ -681,7 +778,8 @@ function EntryItems({ entry }: { entry: Entry }) {
   if (entry.kind === "app")
     return (
       <>
-        <Item icon={ArrowUpRight01Icon} shortcut="enter" onSelect={() => b.open(entry)}>Open</Item>
+        <Item icon={ArrowUpRight01Icon} shortcut="enter" disabled={entry.app.soon} end={entry.app.soon && "No build yet"} onSelect={() => b.open(entry)}>Open</Item>
+        {entry.app.away && !entry.app.soon && <Item icon={Add01Icon} onSelect={() => b.addApps([entry.app])}>Add to your apps</Item>}
         {!inApps(b) && <Item icon={DashboardSquare01Icon} onSelect={() => b.go({ at: "apps" }, entry.id)}>Show in Applications</Item>}
         <InfoItem select={entry.id} />
         <HomeItem entry={entry} thing={entry.app} />
@@ -786,11 +884,17 @@ function useDoings(entries: Entry[]): Doing[] {
   const kept = favoritesIn(index);
   const liked = entries.filter((e) => canFavorite(index, e));
   const on = liked.length > 0 && liked.every((e) => kept!.includes(e.id));
+  // In Applications nothing moves, and what isn't here can be added.
+  const apps = entries.flatMap((e) => (e.kind === "app" ? [e.app] : []));
+  const adding = apps.filter((a) => a.away && !a.soon);
+  const adds = b.place.at === "apps" && entries.every((e) => e.kind === "app" || e.kind === "draft");
   return [
     ...(kept
       ? [{ icon: FavouriteIcon, label: on ? "Remove from Favorites" : "Add to Favorites", word: on ? "Unfavorite" : "Favorite", not: liked.length ? undefined : "Only files, folders and apps can be favorites", run: () => liked.forEach((e) => kept.includes(e.id) === on && b.favorite(e, !on)) }]
       : []),
-    { icon: FolderExportIcon, label: "Move to…", word: "Move", not: sharedTargets(index, entries) ? undefined : movesNot(index, entries), run: () => (only ? b.move(only) : b.moveAll(entries)) },
+    adds
+      ? { icon: Add01Icon, label: "Add to your apps", word: "Add", not: adding.length ? undefined : apps.some((a) => a.soon) ? "It has no build yet" : apps.length ? "Already in your apps" : "A draft is added from its own page", run: () => b.addApps(adding) }
+      : { icon: FolderExportIcon, label: "Move to…", word: "Move", not: sharedTargets(index, entries) ? undefined : movesNot(index, entries), run: () => (only ? b.move(only) : b.moveAll(entries)) },
     dropping,
   ];
 }
@@ -802,7 +906,7 @@ function SeveralItems({ entries }: { entries: Entry[] }) {
   const index = b.index!;
   const doings = useDoings(entries);
   const part = (some: unknown[]) => (some.length < entries.length ? `${some.length} of ${entries.length}` : undefined);
-  const homes = entries.filter((e) => e.kind === "file" || e.kind === "folder" || (e.kind === "app" && movesAppsHome(index)));
+  const homes = entries.filter((e) => e.kind === "file" || e.kind === "folder" || (e.kind === "app" && !e.app.away && movesAppsHome(index)));
   const off = takesOffHome(index) && homes.every((e) => onHome(e.kind === "folder" ? e.folder : e.kind === "app" ? e.app : (e as FileEntry).file));
   const files = entries.flatMap((e) => (e.kind === "file" ? [e.file] : []));
   const mine = files.filter((f) => ownsFile(index, f) && f.host === "cloud" && !f.install && !f.workspace);
@@ -996,7 +1100,7 @@ function ListItem({ entry, lead }: { entry: Entry; lead: boolean }) {
           </span>
           <SharedMark entry={entry} lead={lead} />
         </span>
-        <span className="item-line">{(entry.kind === "app" && entry.app.description) || lineOf(b, entry)}</span>
+        <span className="item-line">{(!inApps(b) && entry.kind === "app" && entry.app.description) || lineOf(b, entry)}</span>
       </span>
       <MoreButton entry={entry} lead={lead} option={option} />
     </div>
@@ -1025,7 +1129,8 @@ function Row({ entry, lead, columns, line }: { entry: Entry; lead: boolean; colu
   const on = b.marked.includes(entry.id);
   return (
     <div className="row" ref={option} {...useOption(entry, lead)}>
-      <span {...APART}>
+      <span className="row-start">
+        <span {...APART}>
         {/* The row says itself whether it is selected, and is the tab stop. */}
         <Checkbox label={`Select ${entry.name}`} checked={on} tabIndex={-1} onChange={() => (letGo(), b.mark(on ? b.marked.filter((id) => id !== entry.id) : [...b.marked, entry.id]))} />
       </span>
@@ -1042,12 +1147,15 @@ function Row({ entry, lead, columns, line }: { entry: Entry; lead: boolean; colu
           <span className="row-meta">{lineOf(b, entry)}</span>
         </span>
       </span>
+      </span>
       {columns.map((column) => (
         <span key={column.id} className="row-cell" data-column={column.id}>
           {column.cell(entry, lead)}
         </span>
       ))}
-      <MoreButton entry={entry} lead={lead} option={option} />
+      <span className="row-end">
+        <MoreButton entry={entry} lead={lead} option={option} />
+      </span>
     </div>
   );
 }
@@ -1106,15 +1214,31 @@ function Head({ column, beside, onHide }: { column: Column; beside?: [Column | u
   );
 }
 
-/** A table: a column for each thing there is to say, as many as there is room for, each with a menu of its own. It has pages (TableFoot). */
+/** A table: a column for each thing there is to say, each with a menu of its own. Its name and menu stay as the rest scroll sideways. It has pages (TableFoot). */
 function Rows() {
   const b = useBrowse();
   const table = useRef<HTMLDivElement>(null);
   const head = useRef<HTMLDivElement>(null);
-  const chooser = () => head.current?.lastElementChild as HTMLElement | null;
+  const chooser = () => head.current?.querySelector<HTMLElement>(".row-end button") ?? null;
+  /** Whether there are columns past either side of what is seen. */
+  const [sides, setSides] = useState({ before: false, after: false });
   const { all, shown, line, style } = useColumns(b, table);
   const { at, size } = b.page;
   const entries = b.entries.slice(at * size, (at + 1) * size);
+  useLayoutEffect(() => {
+    const self = table.current!.querySelector<HTMLElement>(".pane-scroll")!;
+    const measure = () => {
+      const from = Math.abs(self.scrollLeft);
+      const now = { before: from > 0, after: self.scrollWidth - self.clientWidth - from > 1 };
+      setSides((had) => (had.before === now.before && had.after === now.after ? had : now));
+    };
+    measure();
+    self.addEventListener("scroll", measure, { passive: true });
+    const watch = new ResizeObserver(measure);
+    watch.observe(self);
+    watch.observe(self.firstElementChild!);
+    return () => (self.removeEventListener("scroll", measure), watch.disconnect());
+  }, []);
   const lead = leadOf(entries, b.selected);
   const chosen = entries.filter((e) => b.marked.includes(e.id)).length;
   // Another page starts at its top. The first one drawn may be scrolled still, after a reload.
@@ -1134,27 +1258,31 @@ function Rows() {
   };
   return (
     <div className="rows" ref={table} data-line={line} style={style}>
-      <div className="rows-head" ref={head} {...APART}>
-        <Checkbox label={`${every ? "Deselect" : "Select"} all${b.page.of > 1 ? " on this page" : ""}`} checked={every} mixed={chosen > 0 && !every} onChange={turnAll} />
-        <Head column={{ id: "name", label: "Name", sort: sortsOf(b.place, b.query, b.entries)[0], least: 0, track: "", cell: () => "" }} />
-        {shown.map((column, i) => (
-          <Head
-            key={column.id}
-            column={column}
-            beside={[shown[i - 1], shown[i + 1]]}
-            // Its own button goes with it, so the focus is on the one that brings it back.
-            onHide={() => (turn(column.id as ColumnId), requestAnimationFrame(() => chooser()?.focus({ preventScroll: true })))}
-          />
-        ))}
-        <Menu label="Columns" align="end" width={180} refocus={chooser} trigger={<IconButton icon={LayoutTable01Icon} label="Columns" />}>
-          {all.map(({ id, label }) => (
-            <Item key={id} checked={!off.includes(id as ColumnId)} keepOpen onSelect={() => turn(id as ColumnId)}>
-              {label}
-            </Item>
+      <ScrollFade className="pane-scroll" data-before={sides.before || undefined} data-after={sides.after || undefined}>
+        <div className="rows-head" ref={head} {...APART}>
+          <span className="row-start">
+            <Checkbox label={`${every ? "Deselect" : "Select"} all${b.page.of > 1 ? " on this page" : ""}`} checked={every} mixed={chosen > 0 && !every} onChange={turnAll} />
+            <Head column={{ id: "name", label: "Name", sort: sortsOf(b.place, b.query, b.entries)[0], least: 0, track: "", cell: () => "" }} />
+          </span>
+          {shown.map((column, i) => (
+            <Head
+              key={column.id}
+              column={column}
+              beside={[shown[i - 1], shown[i + 1]]}
+              // Its own button goes with it, so the focus is on the one that brings it back.
+              onHide={() => (turn(column.id as ColumnId), requestAnimationFrame(() => chooser()?.focus({ preventScroll: true })))}
+            />
           ))}
-        </Menu>
-      </div>
-      <ScrollFade className="pane-scroll">
+          <span className="row-end">
+            <Menu label="Columns" align="end" width={180} refocus={chooser} trigger={<IconButton icon={LayoutTable01Icon} label="Columns" />}>
+              {all.map(({ id, label }) => (
+                <Item key={id} checked={!off.includes(id as ColumnId)} keepOpen onSelect={() => turn(id as ColumnId)}>
+                  {label}
+                </Item>
+              ))}
+            </Menu>
+          </span>
+        </div>
         <div className="rows-body" role="listbox" aria-multiselectable aria-label={b.query ? "Found" : placeName(b.index, b.place)}>
           <Grouped entries={entries}>{(entry) => <Row key={entry.id} entry={entry} lead={entry.id === lead} columns={shown} line={line} />}</Grouped>
         </div>
@@ -1328,7 +1456,7 @@ function Thumb({ entry, lead, shown }: { entry: Entry; lead: boolean; shown: boo
 function MainButton({ entry, className }: { entry: Entry; className: string }) {
   const b = useBrowse();
   return (
-    <button type="button" className={className} onClick={() => (entry.kind === "trashed" ? b.putBack(entry.file) : b.open(entry))}>
+    <button type="button" className={className} disabled={entry.kind === "app" && entry.app.soon} onClick={() => (entry.kind === "trashed" ? b.putBack(entry.file) : b.open(entry))}>
       {entry.kind === "trashed" ? "Put back" : "Open"}
     </button>
   );
@@ -1585,6 +1713,7 @@ function InfoOf() {
   if (b.several.length) return <SeveralInfo entries={b.several} />;
   const drop = entry && dropWord(entry);
   const fork = entry?.kind === "app" && entry.app.forkable ? entry.app : undefined;
+  const add = entry?.kind === "app" && entry.app.away && !entry.app.soon ? entry.app : undefined;
   return (
     <div className="info">
       {index && (
@@ -1593,7 +1722,7 @@ function InfoOf() {
           <div>
             <h3>{entry ? <Name entry={entry} /> : b.query ? "Search" : placeName(index, b.place)}</h3>
             {by && entry?.kind === "app" && entry.app.verified ? (
-              <Verified by={by.replace(/ ✓$/, "")} />
+              <Verified by={sentence(by.replace(/ ✓$/, ""))} />
             ) : (
               <p>{by ? sentence(by) : shown ? (shown.kind === "location" ? sizeOf(index, shown) : typeOf(shown)) : b.short === "waiting" ? <Skeleton width={44} /> : b.short ? "Not all listed" : b.query ? `${b.total} found` : items(b.total)}</p>
             )}
@@ -1612,8 +1741,14 @@ function InfoOf() {
         {entry?.kind === "app" && entry.app.description && <p className="info-words">{entry.app.description}</p>}
         <About entry={entry} place={shown} />
       </ScrollFade>
-      {(fork || drop) && (
+      {(fork || drop || add) && (
         <footer className="info-foot">
+          {add && (
+            <button type="button" className="solid-btn" onClick={() => b.addApps([add])}>
+              <Icon name={Add01Icon} />
+              Add to your apps
+            </button>
+          )}
           {fork && (
             <button type="button" className="muted-btn" onClick={() => b.forkApp(fork)}>
               <Icon name={GitForkIcon} />
@@ -1689,8 +1824,8 @@ const When = ({ name, note, at }: { name: string; note?: string; at: number }) =
 /** Who an app is by, with the mark that Alto checked it. */
 const Verified = ({ by }: { by: string }) => (
   <div className="info-by">
-    <span>{sentence(by)}</span>
-    <Tip label={`Verified: signed by ${by.replace(/^by /, "")}`}>
+    <span>{by}</span>
+    <Tip label={`Verified: signed by ${by.replace(/^by /i, "")}`}>
       <span role="img" aria-label="Verified">
         <Icon name={CheckmarkBadge01Icon} size={16} />
       </span>
@@ -2046,7 +2181,8 @@ function Permissions({ app }: { app: ListedApp }) {
             {read.map(({ cap, name, detail, state, spend }) => (
               <Fragment key={name}>
               <Fact name={name} note={detail.split(/(?<=\.)\s/)[0]!.replace(/\.$/, "")}>
-                {state !== "unread" ? (
+                {/* One that isn't here has nothing to take back yet. */}
+                {state !== "unread" && !app.away ? (
                   <Menu
                     label={name}
                     align="end"
@@ -2352,20 +2488,22 @@ function Details({ entry, picked }: { entry: Entry | undefined; picked: boolean 
       </>
     );
   if (entry.kind === "app") {
-    const { did, category, version, servedBy, source, added, startPage } = entry.app;
+    const { did, category, version, servedBy, source, added, away, soon } = entry.app;
+    const startPage = startsOn(entry.app);
     return (
       <>
         <Facts label="Actions">
           {main}
-          {home(entry.app)}
+          {!away && home(entry.app)}
           <DidDocument did={did} />
         </Facts>
         <Facts label="Details">
-          <Fact name="Version">{version ?? "Not known"}</Fact>
-          <When name="Added" at={added} />
+          <Fact name="Version">{version ?? (soon ? "No build yet" : "Not known")}</Fact>
+          {added === undefined ? <Fact name="Added">No</Fact> : <When name="Added" at={added} />}
+          {fromOf(entry) && <Fact name="Source"><Source entry={entry} /></Fact>}
           {/* An older shell says neither. */}
           {source !== undefined && <Fact name="Served by">{servedBy ? <Long>{servedBy}</Long> : "This device"}</Fact>}
-          {source !== undefined && <Fact name={source.startsWith("did:") ? "Source DID" : "Source"}><Long>{source}</Long></Fact>}
+          {source !== undefined && <Fact name={source.startsWith("did:") ? "Source DID" : "Got from"}><Long>{source}</Long></Fact>}
           <Fact name="App ID"><Long>{did}</Long></Fact>
         </Facts>
         <Facts label="Meta">
@@ -2373,12 +2511,12 @@ function Details({ entry, picked }: { entry: Entry | undefined; picked: boolean 
           <Fact name="Start page">{startPage === undefined ? "Not known" : startPage ? "Yes" : "No"}</Fact>
         </Facts>
         <AppFiles key={`files:${entry.id}`} app={entry.app} />
-        {saysPermissions(index) && <Permissions key={`permissions:${entry.id}`} app={entry.app} />}
-        {saysConnections(index) && <Connections key={`connections:${entry.id}`} app={entry.app} />}
-        {saysDependencies(index) && <Dependencies key={`dependencies:${entry.id}`} app={entry.app} />}
-        <Tools key={entry.id} app={entry.app}>
-          {saysUpdates(index) && <Updates key={`updates:${entry.id}`} app={entry.app} />}
-        </Tools>
+        {canSay("permissions", entry.app) && says("permissions", index) && <Permissions key={`permissions:${entry.id}`} app={entry.app} />}
+        {canSay("connections", entry.app) && says("connections", index) && <Connections key={`connections:${entry.id}`} app={entry.app} />}
+        {canSay("dependencies", entry.app) && says("dependencies", index) && <Dependencies key={`dependencies:${entry.id}`} app={entry.app} />}
+        {!soon && <Tools key={entry.id} app={entry.app}>
+          {canSay("updates", entry.app) && says("updates", index) && <Updates key={`updates:${entry.id}`} app={entry.app} />}
+        </Tools>}
       </>
     );
   }
@@ -2567,6 +2705,8 @@ function PaneSkeleton() {
   return <RowsSkeleton n={n} wide={wide} grouped={grouped} />;
 }
 
+/** The columns with only a word or a number in them. */
+const NARROW: Column["id"][] = ["size", "events", "limit", "dependencies", "version", "channel"];
 function RowsSkeleton({ n, wide, grouped }: { n: number[]; wide: (i: number, least: number, step: number) => number; grouped: (things: ReactNode) => ReactNode }) {
   const b = useBrowse();
   const table = useRef<HTMLDivElement>(null);
@@ -2580,8 +2720,10 @@ function RowsSkeleton({ n, wide, grouped }: { n: number[]; wide: (i: number, lea
   return (
     <div className="rows" ref={table} data-line={line} style={style}>
       <div className="rows-head">
-        {box}
-        <Words width={32} line={16} />
+        <span className="row-start">
+          {box}
+          <Words width={32} line={16} />
+        </span>
         {shown.map(({ id, label }) => (
           <Words key={id} width={label.length * 6} line={16} />
         ))}
@@ -2593,6 +2735,7 @@ function RowsSkeleton({ n, wide, grouped }: { n: number[]; wide: (i: number, lea
         {grouped(
           n.map((i) => (
             <div key={i} className="row">
+              <span className="row-start">
               {box}
               <span className="row-name">
                 <Skeleton width={20} height={20} radius={5} />
@@ -2603,10 +2746,11 @@ function RowsSkeleton({ n, wide, grouped }: { n: number[]; wide: (i: number, lea
                   </span>
                 </span>
               </span>
+              </span>
               {shown.map(({ id }, at) => (
                 <span key={id} className="row-cell">
                   {/* Few files are shared, so few rows have anything there. */}
-                  {id === "people" ? i % 4 === 1 && <Skeleton width={54} height={20} radius={10} /> : id === "link" ? i % 4 === 1 && <Words width={62} /> : id === "start" || id === "tools" ? (inApps(b) || i % 3 === 0) && <Words width={20} /> : <Words width={id === "size" ? 44 : wide(i + at, 60, 10)} />}
+                  {id === "from" ? <Skeleton width={i % 3 ? 56 : 44} height={20} radius={6} /> : id === "people" ? i % 4 === 1 && <Skeleton width={54} height={20} radius={10} /> : id === "link" ? i % 4 === 1 && <Words width={62} /> : id === "start" || id === "tools" ? (inApps(b) || i % 3 === 0) && <Words width={20} /> : <Words width={NARROW.includes(id) ? 40 : wide(i + at, 60, 10)} />}
                 </span>
               ))}
               {more}
