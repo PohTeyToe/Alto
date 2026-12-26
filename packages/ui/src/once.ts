@@ -12,8 +12,8 @@ interface Outbox {
   remove(id: string): void;
 }
 
-/** An id, and when it was first sent. */
-type Try = { id: string; at: number };
+/** An id, when it was first sent, how many times it was tried, and whether one of those may have reached the file. */
+type Try = { id: string; at: number; n?: number; left?: true };
 
 /** What to say where nobody knows whether it was done, and doing it again is safe. */
 export const TRY_AGAIN = "This wasn't confirmed, as the connection ended. Try again once it is back: it is done only once.";
@@ -23,6 +23,11 @@ export const TRY_AGAIN = "This wasn't confirmed, as the connection ended. Try ag
  * refuses it as "already": done, with something else in it. Refused for another reason, nothing was done now, but an
  * earlier try may have been, so the id stays. `id` is a parameter of the command. Where the connection ended first, it
  * throws TRY_AGAIN. `keepId`: the id outlives the page, as what the person wrote in that box does (alto-ui/kept).
+ *
+ * `lastWins`: a later press may ask for something else (Allow, then Don't allow; Format, then Clear). The presses share a
+ * key and each sends its number `n` too: an earlier one may still arrive after it, and the file leaves that out
+ * (once-host's newest). Where an earlier one may have reached the file, a later one that never left isn't taken back: it
+ * goes once connected again, or the earlier one would stand.
  */
 export function useOnce(outbox: Outbox, { keepId = false } = {}) {
   const ids = useRef(new Map<string, Try>()).current;
@@ -39,26 +44,36 @@ export function useOnce(outbox: Outbox, { keepId = false } = {}) {
       }
     }
   });
-  return useCallback(async <T>(key: string, send: (id: string) => Promise<T>): Promise<T> => {
+  return useCallback(async <T>(key: string, send: (id: string, n: number) => Promise<T>, { lastWins = false } = {}): Promise<T> => {
     const name = `once:${key}`;
-    const before = ids.get(key) ?? (keepId ? kept<Try>(name) : undefined);
-    const now = before && before.at > Date.now() - ONCE_MS ? before : { id: crypto.randomUUID(), at: Date.now() };
+    // What is kept first: another tab may have tried since.
+    const last = () => (keepId ? kept<Try>(name) : undefined) ?? ids.get(key);
+    const before = last();
+    const n = (before?.n ?? 0) + 1;
+    const now: Try = before && before.at > Date.now() - ONCE_MS ? { ...before, n } : { id: crypto.randomUUID(), at: Date.now(), n };
     const { id } = now;
     ids.set(key, now);
     if (keepId) keep(name, now, "now");
     const over = () => {
+      // A later press is still on its way: the next one comes after it.
+      if (last()?.n !== n) return;
       ids.delete(key);
       if (keepId) keep(name, undefined);
     };
     failed.delete(id);
     try {
-      const answer = await send(id);
+      const answer = await send(id, n);
       over();
       return answer;
     } catch (e) {
       if (refusedAs(e) === "already") over();
-      if (!carriedOut(e)) throw e;
-      failed.add(id);
+      const did = carriedOut(e);
+      if (!did) throw e;
+      if (!(lastWins && did === "no" && now.left)) failed.add(id);
+      if (did === "maybe" && last()?.n === n) {
+        now.left = true;
+        if (keepId) keep(name, now, "now");
+      }
       again((n) => n + 1);
       throw new Error(TRY_AGAIN, { cause: e });
     }

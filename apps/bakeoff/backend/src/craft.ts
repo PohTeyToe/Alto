@@ -40,7 +40,8 @@ export interface Answer {
 /**
  * A question or approval Craft Anything is waiting on (its inbox's Request), as a card on the run's page. `answer` is
  * the page's, until the runner takes it (`sent`); `closed` once Craft Anything no longer waits on it, answered here or
- * not.
+ * not. A press after one that wasn't confirmed changes the answer, also one the runner took: that one is `taken` until the
+ * runner's next look says which of them reached Craft Anything.
  */
 export interface Card {
   id: string;
@@ -51,6 +52,9 @@ export interface Card {
   /** Whether a typed answer is taken too. */
   text: boolean;
   answer?: Answer;
+  /** The id of the presses that gave the answer (alto-ui/once), when the page did. */
+  once?: string;
+  taken?: Answer;
   sent?: true;
   closed?: true;
 }
@@ -80,7 +84,7 @@ export interface Progress {
 }
 
 /** What a runner reports at each look (the progress tool): Craft Anything's state, and its questions still waiting. */
-export type Report = Omit<Progress, "cards"> & { questions: Omit<Card, "answer" | "sent" | "closed">[] };
+export type Report = Omit<Progress, "cards"> & { questions: Omit<Card, "answer" | "once" | "taken" | "sent" | "closed">[] };
 
 /** What a craft run may hold. */
 export const CRAFT_LIMITS = {
@@ -122,11 +126,15 @@ export function refusal(craft: Craft, place: Place): string | undefined {
  * The progress after a runner's report: its state, the cards with each question still waiting kept as it was (with
  * the page's answer), new ones added and the ones no longer waiting closed; and the answers to hand the runner now,
  * which count as sent. `delivered`: the cards whose answers the runner says it handed Craft Anything; with it, every
- * other answer comes back at each report until it is, so one whose reply was lost on the way is handed again.
+ * other answer comes back at each report until it is, so one whose reply was lost on the way is handed again. One changed
+ * after the runner took it goes in its place, or, where the first was delivered, the card says that one again.
  */
 export function merge(before: Progress | undefined, report: Report, delivered?: ReadonlySet<string>): { progress: Progress; answers: (Answer & { id: string })[] } {
   const waiting = new Map(report.questions.map((q) => [q.id, q]));
-  const cards: Card[] = (before?.cards ?? []).map((c) => (waiting.has(c.id) || c.closed ? c : { ...c, closed: true }));
+  const cards: Card[] = (before?.cards ?? []).map(({ taken, ...c }) => {
+    const card: Card = taken && (!delivered || delivered.has(c.id)) ? { ...c, answer: taken, sent: true } : c;
+    return waiting.has(c.id) || c.closed ? card : { ...card, closed: true };
+  });
   for (const q of report.questions) if (!cards.some((c) => c.id === q.id)) cards.push({ ...q });
   const answers: (Answer & { id: string })[] = [];
   for (const [i, c] of cards.entries()) {

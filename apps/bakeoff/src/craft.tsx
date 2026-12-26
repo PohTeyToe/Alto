@@ -136,7 +136,7 @@ function CardBox({ card, answer }: { card: Card; answer?: (answer: Answer) => Pr
       {said ? (
         <p className="text-meta">
           {answerText(said)}
-          <span className="text-muted-foreground">{card.sent ? " · Sent" : " · Sends at Craft Anything's next look"}</span>
+          <span className="text-muted-foreground">{card.sent ? " · Sent" : ` · Sends at Craft Anything's next look${card.taken ? `, unless “${answerText(card.taken)}” got there first` : ""}`}</span>
         </p>
       ) : !answer ? (
         <p className="text-meta text-muted-foreground">Not answered yet</p>
@@ -179,7 +179,7 @@ function CardBox({ card, answer }: { card: Card; answer?: (answer: Answer) => Pr
           )}
         </>
       )}
-      {problem && <p className="text-meta text-destructive">{problem}</p>}
+      {problem && !said && <p className="text-meta text-destructive">{problem}</p>}
     </div>
   );
 }

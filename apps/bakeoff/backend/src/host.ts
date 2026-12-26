@@ -73,14 +73,15 @@ import { AGENTS, EFFORTS, KINDS, KINDS_OF_RUN, LIMITS, MODELS, PARTS, TESTS, TES
 /** runs: newest first. agents: what the runners heard from lately run (the page offers only those). */
 export type State = { runs: Run[]; agents: Agent[] };
 export type Commands = {
-  /** `once`, here and in craft: the page's id for this run, the same when it is sent again (alto-ui/once). */
+  /** `once`, here, in craft and in answer: the page's id for this run or card, the same when it is sent again (alto-ui/once). */
   start(prompt: string | undefined, agent?: Agent, model?: string, effort?: string, base?: RunBase, test?: Test, once?: string): { id: number };
   open(id: number): Record<string, never>;
   play(id: number): { id: number };
   cancel(id: number): Run;
   remove(id: number): Record<string, never>;
   craft(request: string, target?: string, mode?: Mode, on?: Place, once?: string): { id: number };
-  answer(id: number, card: string, answer: Answer): Record<string, never>;
+  /** `n`: which press on the card it is, of those with that id. The last one pressed is the answer. */
+  answer(id: number, card: string, answer: Answer, once?: string, n?: number): Record<string, never>;
   claim(runner: string, agents: Agent[], kinds?: Kind[], on?: Place, ticket?: string): { run: Run | null };
   progress(id: number, report: Report): { answers: (Answer & { id: string })[]; stop?: true };
   addImage(id: number, name: string, part: number, data: string): { size: number };
@@ -567,14 +568,14 @@ const BakeoffHost = resource((file: BakeoffFile) => {
       const craft = cleanCraft({ ...(target?.trim() && { target: target.trim() }), mode }, on);
       return queue(this, once, { request, craft, on }, () => file.runs.addCraft(request, craft, on, author(this)));
     },
-    answer(id: number, card: string, answer: Answer) {
+    answer(id: number, card: string, answer: Answer, once?: string, n?: number) {
       writer(this, "answer runs' questions");
+      if (!file.once.newest(once, n)) reject("A later answer came first.", "overtaken");
       const run = running(id);
       const progress = file.runs.progress(run.id);
       const at = progress?.cards.findIndex((c) => c.id === card) ?? -1;
       const asked = progress?.cards[at] ?? reject(`Run ${run.id} isn't waiting on ${String(card)}.`, "not-found");
       if (asked.closed) reject("Craft Anything isn't waiting on that any more.", "closed");
-      if (asked.answer) reject("That's answered already.", "answered");
       if (!answer || typeof answer !== "object") reject("An answer is { choice?, text?, allow?, always? }.", "bad-answer");
       const clean: Answer =
         asked.kind === "approval"
@@ -586,7 +587,12 @@ const BakeoffHost = resource((file: BakeoffFile) => {
               ...(answer.text !== undefined && asked.text && { text: text(answer.text, CRAFT_LIMITS.text, "An answer") }),
             };
       if (asked.kind === "question" && !clean.choice && !clean.text?.trim()) reject(asked.text ? "Pick a choice or write an answer." : "Pick a choice.", "bad-answer");
-      const cards = progress!.cards.map((c, i) => (i === at ? { ...asked, answer: clean } : c));
+      const { sent, ...waiting } = asked;
+      // Answered already: only the same person's later press changes it, and anyone's Don't allow stops an Allow, as nobody
+      // knows which of two pages was pressed last.
+      if (asked.answer && !(typeof once === "string" && (asked.once === once || (asked.answer.allow && clean.allow === false)))) reject("That's answered already.", "answered");
+      if (JSON.stringify(asked.answer) === JSON.stringify(clean)) return {};
+      const cards = progress!.cards.map((c, i) => (i === at ? { ...waiting, answer: clean, once, ...(sent && { taken: asked.answer }) } : c));
       file.runs.setProgress(run.id, { ...progress!, cards });
       if (mounted.has(run.id)) remount(run.id, file.runs.detail(run.id));
       return {};

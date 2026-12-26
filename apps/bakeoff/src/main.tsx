@@ -684,7 +684,7 @@ function RunPage({ client, worker, run, runs, output, picked, again, canEdit, pr
         )}
       </section>
       {again && <NewRun client={client} from={run} />}
-      {run.craft && <CraftPanel run={run} progress={detail?.craft} loading={!detail} worker={worker} answer={canEdit ? (card, answer) => client.commands.answer(run.id, card, answer) : undefined} />}
+      {run.craft && <CraftPanel run={run} progress={detail?.craft} loading={!detail} worker={worker} answer={canEdit ? (card, answer) => client.once(`answer:${run.id}:${card}`, (id, n) => client.commands.answer(run.id, card, answer, id, n), { lastWins: true }) : undefined} />}
       <nav aria-label="Show" className={cn(SEGMENTS, "mt-5 w-fit")}>
         {tabs.map(({ label, icon: Icon, on, count }) => (
           <button key={label} type="button" aria-pressed={output === on} className={cn(SEGMENT, "inline-flex items-center gap-1.5", output === on && SEGMENT_ON)} onClick={() => go({ run: run.id, output: on, base: asked })}>

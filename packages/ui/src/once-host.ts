@@ -1,5 +1,5 @@
 // What a file did for each id its pages sent (alto-ui/once), in its SQLite: an id sent again gets the same answer, and
-// nothing is done twice.
+// nothing is done twice. Of presses that ask for different things under one id, the last one pressed wins (newest).
 
 /**
  * How long an id is one try: on the page from its first press, and in the file from when it was done, which is later, so
@@ -28,16 +28,28 @@ export class Once {
     // For an hour on Dec 26, 2026, this kept the words themselves, also of what was removed since.
     sql(`DROP TABLE IF EXISTS once`);
     sql(`CREATE TABLE IF NOT EXISTS once_done (id TEXT PRIMARY KEY, sent TEXT NOT NULL, answer TEXT NOT NULL, at INTEGER NOT NULL)`);
+    sql(`CREATE TABLE IF NOT EXISTS once_newest (id TEXT PRIMARY KEY, n INTEGER NOT NULL, at INTEGER NOT NULL)`);
     this.#dropOld();
   }
 
   #dropOld() {
-    this.#sql(`DELETE FROM once_done WHERE at < ?`, Date.now() - ONCE_MS);
+    for (const table of ["once_done", "once_newest"]) this.#sql(`DELETE FROM ${table} WHERE at < ?`, Date.now() - ONCE_MS);
+  }
+
+  /**
+   * Whether no later press of `id` than its `n`th came before: false for one that was overtaken, which does nothing. No id
+   * (an agent's call, a page from before it): true.
+   */
+  newest(id: string | null | undefined, n: number | null | undefined): boolean {
+    if (typeof id !== "string" || !Number.isSafeInteger(n)) return true;
+    this.#dropOld();
+    return this.#sql(`INSERT INTO once_newest (id, n, at) VALUES (?, ?, ?) ON CONFLICT (id) DO UPDATE SET n = excluded.n, at = excluded.at WHERE excluded.n >= n RETURNING id`, id, n, Date.now()).length > 0;
   }
 
   /**
    * Does `work` for `id`, once, and answers what it answered then. `sent` is what was asked for: an id that comes back
-   * with something else is `changed`'s, which says so. No id (an agent's call, a page from before it): done each time.
+   * with something else is `changed`'s, which says so, or does that instead and answers for it. No id (an agent's call, a
+   * page from before it): done each time.
    */
   do<T>(id: string | null | undefined, sent: unknown, work: () => T, changed: (answer: T) => T): T {
     if (typeof id !== "string") return work();
@@ -45,7 +57,10 @@ export class Once {
     const [had] = this.#sql(`SELECT sent, answer FROM once_done WHERE id = ?`, id);
     if (had) {
       const answer = JSON.parse(String(had.answer)) as T;
-      return had.sent === asked ? answer : changed(answer);
+      if (had.sent === asked) return answer;
+      const next = changed(answer);
+      this.#sql(`UPDATE once_done SET sent = ?, answer = ? WHERE id = ?`, asked, JSON.stringify(next), id);
+      return next;
     }
     const answer = work();
     this.#dropOld();
