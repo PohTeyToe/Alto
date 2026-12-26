@@ -944,8 +944,8 @@ export function Dashboard() {
           {menuApp && <MenuItem icon="add-01" onClick={() => void makeNew(menuApp.id).catch(fail)}>New file</MenuItem>}
           <MenuSeparator />
           {menuIsApp && <MenuItem icon="information-circle" onClick={() => void appHere(menuKey).then((a) => setSheet({ kind: "info", appId: a.id }), fail)}>App info</MenuItem>}
-          {/* One that isn't here keeps nothing: off Home it is removed, which is its Remove below. */}
-          {!standsIn(menuKey) && !menuPin && (
+          {/* Also for an app that only another device has. One no device has keeps nothing: off Home it is removed, which is its Remove below. */}
+          {(!standsIn(menuKey) || away.has(menuKey)) && !menuPin && (
             <MenuItem icon="view-off" onClick={() => hideIcons([menuKey])}>Hide from Home</MenuItem>
           )}
           {pickable.current.includes(menuKey) && (
