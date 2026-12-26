@@ -44,7 +44,7 @@ export function onLogs(fn: (appId: string) => void): () => void {
   return () => events.removeEventListener("log", listener);
 }
 
-// Apps with a live frame in this tab, counted (an app can be framed twice).
+// Apps with a live frame in this tab, counted (an app can be framed twice), and a draft open here that couldn't be built.
 const running = new Map<string, number>();
 
 /** The Web Lock each tab with a live frame of the app holds, shared: how many tabs run it (let-go.ts). */

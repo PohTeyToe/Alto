@@ -14,7 +14,7 @@ import { buildFiles, bundleDevApp, createFile, deleteFile, getDevApp, removeDevA
 import { codeKey, devIcon, onDevAppsChanged, promotedApp, type DevApp } from "../lib/dev-store";
 import { whenWritten } from "../lib/draft-writes";
 import { appBytes } from "../lib/hosted";
-import { clearLogs, getLogs, onLogs, pushLog, type LogEntry } from "../lib/logs";
+import { clearLogs, getLogs, markRunning, onLogs, pushLog, type LogEntry } from "../lib/logs";
 import { changerNames, makerName } from "../lib/draft-changers";
 import { newPlacement } from "../lib/origins";
 import { frameAllowFor, grantsOf } from "../lib/permissions";
@@ -928,6 +928,25 @@ function AppFrame({ app, restart, file, onFile }: { app: InstalledApp; restart: 
   );
 }
 
+/** The dev app as it is now, built and signed, for launch. Throws why it can't be built, such as with no index.html. */
+async function runOf(app: DevApp): Promise<InstalledApp> {
+  const { bundle: bytes, key, did } = await bundleDevApp(app);
+  const bundle = bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength) as ArrayBuffer;
+  const run: InstalledApp = {
+    id: app.id,
+    key,
+    bundleId: did,
+    name: app.name,
+    size: bundle.byteLength,
+    addedAt: app.createdAt,
+    bundle,
+    hash: await sha256Hex(bundle),
+    changedBy: await changerNames(app),
+  };
+  // Placed up front: a preview isn't stored, so bootTarget couldn't keep a placement it made.
+  return Object.assign(run, await newPlacement(run));
+}
+
 /**
  * Runs the dev app; rebuilds its bundle and reloads on every change, one an app makes once that app is done
  * (draft-writes.ts): until then what ran before runs on. Each new `restart` starts it over at once, at `at`, or at its first
@@ -966,38 +985,30 @@ export function DevPreview({ app, restart, at, onPath }: { app: DevApp; restart:
         if (cancelled) return;
       }
       setWaits(false);
-      let bytes: Uint8Array;
-      let key: string;
-      let did: string;
+      let run: InstalledApp | undefined;
+      let failed = "";
       try {
-        ({ bundle: bytes, key, did } = await bundleDevApp(app));
+        run = await runOf(app);
       } catch (e) {
-        setProblem(e instanceof Error ? e.message : String(e));
+        failed = e instanceof Error ? e.message : String(e);
+      }
+      // A newer save has a run of its own.
+      if (cancelled) return;
+      // However the build went, what ran before is over.
+      end.current?.();
+      setProblem(failed || null);
+      if (!run) {
+        iframe.contentWindow?.location.replace("about:blank");
+        setLoaded(false);
+        pushLog(app.id, { level: "error", text: failed, time: Date.now() });
+        // It is open here, so its log is there to read.
+        end.current = markRunning(app.id);
         return;
       }
-      setProblem(null);
-      const bundle = bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength) as ArrayBuffer;
-      const hash = await sha256Hex(bundle);
-      if (cancelled) return;
       if (!firstRun.current) {
         pushLog(app.id, { level: "system", text: "Reloaded", time: Date.now() });
       }
       firstRun.current = false;
-      const run: InstalledApp = {
-        id: app.id,
-        key,
-        bundleId: did,
-        name: app.name,
-        size: bundle.byteLength,
-        addedAt: app.createdAt,
-        bundle,
-        hash,
-        changedBy: await changerNames(app),
-      };
-      // Placed up front: a preview isn't stored, so bootTarget couldn't keep a placement it made.
-      Object.assign(run, await newPlacement(run));
-      if (cancelled) return;
-      end.current?.();
       end.current = launch(
         iframe,
         run,
