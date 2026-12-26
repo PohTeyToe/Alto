@@ -72,6 +72,8 @@ export function Editor({ component: opened, components, commands, once, connecti
   const [draft, setDraft] = useState<Draft>(() => plain(base));
   /** Which new one this is, for `once`. */
   const [dialog] = useState(() => crypto.randomUUID());
+  /** What the code's file is called while the person hasn't named it: after the component, once Add is pressed. */
+  const unnamed = useRef(UNNAMED);
   const latest = useRef(draft);
   latest.current = draft;
   const dirty = !same(draft, base);
@@ -103,9 +105,14 @@ export function Editor({ component: opened, components, commands, once, connecti
         version = now.version;
         if (both.clash) return say({ text: "Somebody else changed the same lines", detail: "Yours are kept here. Look it over, then save again.", problem: true });
       }
-      // The code's file is called what the component is, unless the person called it something.
-      const called = (files: SandboxFile[]) => (component ? files : files.map((f) => (f.path === UNNAMED ? { ...f, path: `${nameFor(shown.title, [])}.tsx` } : f)));
-      const checked = draftOf({ ...shown, files: called(shown.files) });
+      // The code's file is called what the component is, unless the person called it something. Before it is sent: they
+      // may type on in it, and a file of another name is another field.
+      if (!component) {
+        const path = `${nameFor(draft.title, [])}.tsx`;
+        setDraft((shown = { ...draft, files: draft.files.map((f) => (f.path === unnamed.current ? { ...f, path } : f)) }));
+        unnamed.current = path;
+      }
+      const checked = draftOf(shown);
       const saved = component
         ? { ...component, ...checked, ...(await commands.save(component.id, version, checked)) }
         : await once(dialog, async (id, n) => ({ ...checked, id, ...(await commands.add(id, checked, n)) }));
@@ -113,7 +120,6 @@ export function Editor({ component: opened, components, commands, once, connecti
       // They wrote on while it was sent: that stays here, to save next.
       setComponent(saved);
       setBase(saved);
-      setDraft((d) => ({ ...d, files: called(d.files) }));
       say({ text: component ? "Saved" : "Added", detail: "What you changed since isn't saved yet." });
     } catch (e) {
       say({ text: errorText(e), problem: true });
