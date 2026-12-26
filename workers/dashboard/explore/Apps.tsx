@@ -49,8 +49,8 @@ export function Apps({ apps, end, catalog, docs, ...shows }: Shows & { apps: App
   );
 }
 
-/** Where Docs goes, and its press. */
-type DocsLink = { href: string; onClick: (e: MouseEvent) => void };
+/** Where Docs goes, and its press; in the Explore app a page of Alto's, in a tab of the browser. */
+type DocsLink = { href: string; onClick?: (e: MouseEvent) => void; target?: "_blank" };
 
 /** Apps under a heading. */
 function Rows({ id, label, apps, docs, ...shows }: Shows & { id: string; label: string; apps: App[]; docs?: DocsLink }) {
@@ -61,7 +61,7 @@ function Rows({ id, label, apps, docs, ...shows }: Shows & { id: string; label: 
         {docs && (
           <li className="ex-row">
             <a className="ex-row-open" aria-label={shows.t.docs} {...docs} />
-            <ListRow title={shows.t.docs} description={shows.t.docsText} media={<AppIcon name={shows.t.docs} icon="/apps/docs/icon.svg" size={36} />} />
+            <ListRow title={shows.t.docs} description={shows.t.docsText} media={<AppIcon name={shows.t.docs} icon={new URL("/apps/docs/icon.svg", new URL(docs.href, location.href)).href} size={36} />} />
           </li>
         )}
         {apps.map((app) => (
