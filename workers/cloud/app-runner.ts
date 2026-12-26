@@ -3022,8 +3022,8 @@ export class AppRunner extends DurableObject<Env> {
       if (stale.length) put = await inbox.addInvite(invite);
     }
     if (!put) return fail("too-many-invites", `They have ${LIMITS.invitesPendingFromOne} of your invites waiting already: wait for their answer.`, 409);
-    if (!this.#meta()) {
-      // Deleted for good meanwhile, which ended the invites it knew.
+    if (!this.#takesPeople()) {
+      // Deleted meanwhile, which ended the invites it knew.
       await inbox.removeInvite(meta.app, id);
       throw new FileGone();
     }
@@ -3032,11 +3032,16 @@ export class AppRunner extends DurableObject<Env> {
     return undefined;
   }
 
-  /** Whether this file is here, not deleted, and holds an open invite for `who`: one in their Home that still counts. */
+  /** Whether an invite to this file counts now: it is here, and not in Trash. */
+  #takesPeople(): boolean {
+    const meta = this.#meta();
+    return !!meta && meta.deleted === undefined;
+  }
+
+  /** Whether this file holds an open invite for `who`: one in their Home that still counts. */
   async platformInviteOpen(who: string): Promise<boolean> {
     await this.#notRestoring();
-    const meta = this.#meta();
-    return !!meta && meta.deleted === undefined && who in this.#invites();
+    return this.#takesPeople() && who in this.#invites();
   }
 
   /** Ends every invite of this file, here and in each invited person's Home: the file was deleted. */
@@ -3063,7 +3068,7 @@ export class AppRunner extends DurableObject<Env> {
   async platformAnswerInvite(user: string, accept: boolean): Promise<{ ok: true } | { error: string; message: string; status: number }> {
     if (await this.#shut()) return { error: "restoring", message: new FileRestoring().message, status: 503 };
     const meta = this.#meta();
-    const invite = meta && meta.deleted === undefined ? this.#invites()[user] : undefined;
+    const invite = this.#takesPeople() ? this.#invites()[user] : undefined;
     if (!meta || !invite) {
       if (meta) await this.#endInvite(meta, user);
       return { error: "no-invite", message: "That invite was withdrawn or expired.", status: 404 };
