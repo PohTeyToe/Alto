@@ -207,13 +207,13 @@ export function changes(r: Records, local: LocalHome): { records: Records; arran
     else if (hidden.has(i) && now !== "off" && now !== "gone") say(`s|${i}`, "off");
     if (!hidden.has(i) && (now === "off" || now === "gone")) say(`s|${i}`, "on");
   }
-  // Files and folders: one that isn't among the pins was taken off.
+  // Files and folders: one that isn't among the pins was taken off, but for one this browser hasn't heard the whole of.
   const pins = new Map(local.pins.map((p) => [pinIcon(p), p]));
   for (const [i, pin] of pins) {
     say(`s|${i}`, hidden.has(i) ? "off" : "on");
     say(`a|${i}`, pin);
   }
-  for (const k of Object.keys(r)) if (/^s\|(here:)?pin:/.test(k) && r[k] !== "gone" && !pins.has(iconOf(k))) say(k, "gone");
+  for (const k of Object.keys(r)) if (/^s\|(here:)?pin:/.test(k) && r[k] !== "gone" && r[`a|${iconOf(k)}`] !== undefined && !pins.has(iconOf(k))) say(k, "gone");
   arranged = Object.keys(out).some((k) => k.startsWith("s|") && (r[k] !== undefined || out[k] !== "on"));
 
   // Where they stand. An icon the lists leave out keeps the place it had (one an older Alto here doesn't know).
@@ -269,6 +269,13 @@ export function project(r: Records, local: LocalHome): SavedHome & { pins: HomeP
     if (i.startsWith(APP) && !apps.has(i) && state !== "gone" && what && !TUCKED.has(absentKey(i))) away.push({ key: absentKey(i), off: state === "off", app: what });
   }
   return { order, ...((dock.length || local.dock) && { dock }), hidden, ...(away.length && { away }), pins };
+}
+
+/** The keys off Home here of the icons that are removed and that a Home with `had` on it had no place for. */
+export function removedSince(r: Records, local: LocalHome, had: string[]): string[] {
+  const { icon } = here(local);
+  const then = new Set(had.map(icon));
+  return (local.hidden ?? []).filter((k) => icon(k) && !then.has(icon(k)) && (shown(r, icon(k)!) === "gone" || local.removed?.includes(k)));
 }
 
 /** The account's records as this browser knows them, the marks of removed icons as those icons: one it never heard of is left out, as there is nothing here to remove. */

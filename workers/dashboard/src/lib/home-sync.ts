@@ -14,7 +14,7 @@ import { WELCOME_FILE, invalidateApps, pinKey, listApps, movedFromOf, notifyApps
 import { accountNow, loadAccount, onAccountChanged } from "./cloud";
 import { APPS, LIVE_FILES, META, done, req, transaction } from "./db";
 import { setHomeView, viewNow, onHomeViewPicked, type HomeView } from "./home-view";
-import { appIcon, changes, isHere, iconOf, join, keepHere, project, sameHome, twins, unmarked, type LocalHome, type Records } from "./home-records";
+import { appIcon, changes, isHere, iconOf, join, keepHere, project, removedSince, sameHome, twins, unmarked, type LocalHome, type Records } from "./home-records";
 import { unpressed } from "./first-open";
 import { say } from "./say";
 import { parseLiveWorkerId } from "./live-workers/model";
@@ -400,7 +400,7 @@ export const toldEarlier = (): Promise<void> =>
     if (last) put(tx, EARLIER, all.map((e) => (e === last ? { ...e, told: true } : e)));
     return { answer: undefined };
   });
-/** Home as this browser had it before, now on every device, with what came since at its end. The one it replaces is kept in turn, behind the others. */
+/** Home as this browser had it before, now on every device, with what came since at its end; what was removed since stays so. The one it replaces is kept in turn, behind the others. */
 export const restoreEarlier = (): Promise<void> =>
   onHome(async (tx) => {
     const { all, last } = await theirs(tx);
@@ -408,10 +408,12 @@ export const restoreEarlier = (): Promise<void> =>
     const { away, removed, ...now } = await readHome(tx);
     const { order, dock, hidden, pins } = last.home;
     const placed = new Set([...order, ...(dock ?? [])]);
+    const kept = (await keptOf(tx, last.user)) ?? fresh();
+    const gone = removedSince(kept.records, await local(tx, kept), [...placed]);
     writeHome(tx, {
       order: [...order, ...[...(now.dock ?? []), ...now.order].filter((k) => !placed.has(k))],
       ...(dock ? { dock } : now.dock && { dock: [] }),
-      hidden: [...files(now), ...(hidden ?? [])],
+      hidden: [...new Set([...files(now), ...(hidden ?? []), ...gone])],
       removed,
       pins: [...pins, ...now.pins.filter((p) => !pins.some((q) => q.key === p.key))],
       away,
