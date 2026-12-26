@@ -193,7 +193,7 @@ export const otherNow = (of: Placed): Promise<Placed | null | (Error & { code?: 
  * `no` alone).
  * The agent's computer is told of all that closed (tellClosed), whoever closes: a person, or an app that detaches its agent.
  */
-export async function closeFile(where: string | undefined, id: string, file: Pick<SessionFile, "lw" | "kind" | "connection"> & { name?: string }, as?: string): Promise<{ session: AgentSessionView; left: string[]; no?: Error & { code?: string } }> {
+export async function closeFile(where: string | undefined, id: string, file: Pick<SessionFile, "lw" | "kind" | "connection" | "name">, as?: string): Promise<{ session: AgentSessionView; left: string[]; no?: Error & { code?: string } }> {
   const read = await getSession(where, id, as);
   const f = read.files.find((x) => (file.kind ? x.kind && x.connection === file.connection : !x.kind && x.lw === file.lw));
   // Closed already, by whatever else, or by a press whose answer was lost: what goes with it may still be open there.
@@ -215,7 +215,7 @@ export async function closeFile(where: string | undefined, id: string, file: Pic
   const left: string[] = [];
   let session = first.session;
   if (other instanceof Error) {
-    const names = closesWith(root, read.files).filter((x) => !x.kind).map((x) => x.name ?? "it");
+    const names = closesWith(root, read.files).filter((x) => !x.kind).map((x) => x.name);
     if (names.length) left.push(`Files opened with ${names.join(" or ")} may still be open ${inPlace(read.pair?.host)}: ${noAnswer(other)}`);
   } else if (other) {
     // What was opened with one across is this shell's to close.

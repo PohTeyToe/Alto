@@ -134,21 +134,30 @@ export type Where = string | undefined;
 
 /** How long a server may say nothing during a read, or over closing a file: longer than it gives an app to list its files (BESIDE_MS). */
 const SILENT_MS = 15_000;
+/** How long one may take in all, however it trickles: a close, or an end, waits for some. */
+const WHOLE_MS = 60_000;
+type Init = { method?: string; body?: unknown; as?: string; soon?: true; long?: true };
+/** No answer, or one that broke off. A change may have been made all the same, so only what can be asked twice says to try again. */
+const noAnswer = (where: Where, { method, soon }: Init) => new SessionError("try-again", `${where ?? "The Alto cloud"} didn't answer.${method === undefined || soon ? " Try again." : ""}`);
 /**
  * `soon`: given up after SILENT_MS without a word, as every read is: nothing after it waits on a server that never
- * answers, or a connection that died. It may have been done all the same. An answer that comes slowly is waited for: an
- * agent's log is up to 2 MiB a page.
+ * answers, or a connection that died; and after WHOLE_MS in all, but for `long`: an agent's log is up to 2 MiB a page,
+ * waited for as long as it comes. It may have been done all the same.
  */
-function call<T>(where: Where, path: string, init: { method?: string; body?: unknown; as?: string; soon?: true } = {}): Promise<T> {
+function call<T>(where: Where, path: string, init: Init = {}): Promise<T> {
   if (init.method !== undefined && !init.soon) return ask<T>(where, path, init);
   return new Promise<T>((resolve, reject) => {
-    let timer: ReturnType<typeof setTimeout>;
+    const giveUp = () => reject(noAnswer(where, init));
+    const whole = init.long ? undefined : setTimeout(giveUp, WHOLE_MS);
+    let silent: ReturnType<typeof setTimeout>;
     const heard = () => {
-      clearTimeout(timer);
-      timer = setTimeout(() => reject(new SessionError("try-again", `${where ?? "The Alto cloud"} didn't answer. Try again.`)), SILENT_MS);
+      clearTimeout(silent);
+      silent = setTimeout(giveUp, SILENT_MS);
     };
     heard();
-    ask<T>(where, path, init, heard).then(resolve, reject).finally(() => clearTimeout(timer));
+    ask<T>(where, path, init, heard)
+      .then(resolve, reject)
+      .finally(() => (clearTimeout(silent), clearTimeout(whole)));
   });
 }
 /** An answer's text, `heard` with each piece of it. */
@@ -162,7 +171,7 @@ async function textOf(res: Response, heard: () => void): Promise<string> {
   }
   return text + decoder.decode();
 }
-async function ask<T>(where: Where, path: string, init: { method?: string; body?: unknown; as?: string }, heard: () => void = () => {}): Promise<T> {
+async function ask<T>(where: Where, path: string, init: Init, heard: () => void = () => {}): Promise<T> {
   const res = where
     ? await hostSessionCall(where, init.method ?? "GET", `/agents${path}`, init.body)
     : await fetch(`/api/cloud/agents${path}${init.as === undefined ? "" : `?as=${encodeURIComponent(init.as)}`}`, {
@@ -172,7 +181,15 @@ async function ask<T>(where: Where, path: string, init: { method?: string; body?
         ...(init.body !== undefined && { body: JSON.stringify(init.body), headers: { "content-type": "application/json" } }),
       });
   heard();
-  const body = await textOf(res, heard).then((text) => JSON.parse(text) as T | null).catch(() => null);
+  const text = await textOf(res, heard).catch(() => {
+    throw noAnswer(where, init);
+  });
+  let body: T | null = null;
+  try {
+    body = JSON.parse(text) as T | null;
+  } catch {
+    // Not one of ours: its status is said.
+  }
   if (!res.ok || !body) {
     if (where && (body as { error?: unknown } | null)?.error === SIGN_IN_ENDED) throw new SessionError(SIGN_IN_ENDED, `You're signed out of ${where}.`);
     // "try-again" is what apps are told an agent call that got no answer says (the SDK's alto.agents).
@@ -458,7 +475,7 @@ export const sendMessage = async (id: string, text: string) => void (await call(
 /** What the session's agent's channel carries: open files' events (their aliases), or null for the session's own and every file's. */
 export const setChannel = async (id: string, channel: string[] | null) => (await call<{ session: AgentSessionView }>(undefined, `/${id}`, { method: "PATCH", body: { channel } })).session;
 /** The session's agent log after `after` (a row's seq); `more` when there is more to read now. */
-export const readTrace = (id: string, after: number) => call<{ rows: TraceRow[]; more: boolean }>(undefined, `/${id}/trace?after=${after}`);
+export const readTrace = (id: string, after: number) => call<{ rows: TraceRow[]; more: boolean }>(undefined, `/${id}/trace?after=${after}`, { long: true });
 
 /** An alias from a file's name, as the cloud makes one (workers/cloud/agent-sessions.ts aliasFrom). */
 export function aliasFrom(name: string): string {
