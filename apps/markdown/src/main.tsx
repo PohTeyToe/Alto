@@ -40,6 +40,8 @@ let worker: LiveWorker | undefined;
 let writes = 0;
 /** The text couldn't be stored, or its host refused it: only this page has it. */
 let unstored = false;
+/** Why the file refused the text, in its words, until a save goes through: only this page has the last changes, and it says so over the document. */
+let refusal = "";
 /** False for a viewer of a file on a host (Page says, following role changes): the text is theirs to read only. */
 let writable = true;
 /** The LiveWorker's revision of the text this page last read or wrote, and that text: what the typing here is over. */
@@ -70,10 +72,10 @@ let box = 0;
 let carry: { range: [number, number]; scroll: number; focused: boolean } | undefined;
 /** While an input method composes in the text box: a fresh one would end the composition. */
 let composing = false;
-let view = { text, editing, started, message, failed, box, worker, linked: false };
+let view = { text, editing, started, message, failed, box, worker, linked: false, refusal };
 const redraws = new Set<() => void>();
 function redraw() {
-  view = { text, editing, started, message, failed, box, worker, linked: !!live };
+  view = { text, editing, started, message, failed, box, worker, linked: !!live, refusal };
   for (const r of redraws) r();
 }
 
@@ -194,9 +196,10 @@ async function write(): Promise<boolean> {
   live?.save(text);
   nameFile();
   unstored = !stored;
+  refusal = refused ?? "";
   if (stored) return say("Saved"), true;
   // Not tried again: the next edit tries once more, and someone else's text goes under it meanwhile (hear).
-  if (refused) return say(`Couldn't save. ${refused}`, 0), false;
+  if (refused) return say("Not saved", 0), false;
   // Still to be saved: it says so until a save goes through, and Save (or the next try) writes it again.
   saveTimer ??= setTimeout(() => void flush(), RETRY_MS);
   say(worker ? "Couldn't save. Trying again…" : "Couldn't save on this device. Trying again…", 0);
@@ -223,6 +226,7 @@ async function hear(doc: { text: string; rev: number }): Promise<boolean> {
   // The file has it: a save whose answer was lost went through after all.
   if (unstored) say("Saved");
   unstored = false;
+  if (refusal) ((refusal = ""), redraw());
   return true;
 }
 
@@ -280,6 +284,16 @@ async function importFile(file: File) {
   // What a document on a host holds (backend/index.ts MAX_BYTES), so it fits there once it moves.
   if (file.size > 900 * 1024) return say("That file is over 900 KB.");
   await place(await file.text());
+}
+
+/** Puts the text as it is here on the person's computer, for one that can't be saved. */
+function download() {
+  const url = URL.createObjectURL(new Blob([text], { type: "text/markdown" }));
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = `${(titleOf(text) ?? "Document").replace(/[\\/:*?"<>|\s\p{Cc}]+/gu, " ").trim().slice(0, 100) || "Document"}.md`;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(url), 60_000);
 }
 
 async function newDocument() {
@@ -521,6 +535,22 @@ function Markdown() {
           }}
         />
       </header>
+      {v.refusal && (
+        <div role="alert" className="flex shrink-0 flex-wrap items-center gap-x-4 gap-y-2 border-b bg-destructive/10 px-4 py-3">
+          <div className="min-w-0 flex-1 basis-64">
+            <p className="font-medium">Your last changes aren't saved</p>
+            <p className="text-meta text-muted-foreground">{v.refusal} Keep a copy before you close this: they are only on this page. Alto tries again after your next change.</p>
+          </div>
+          <div className="flex gap-2">
+            <Button variant="outline" size="sm" onClick={() => void copyText(text).then(() => say("Text copied. Not saved here yet", 0), () => say("The browser blocked copying the text.", 0))}>
+              Copy text
+            </Button>
+            <Button variant="outline" size="sm" onClick={download}>
+              Download
+            </Button>
+          </div>
+        </div>
+      )}
       <main className="flex min-h-0 flex-1 flex-col overflow-auto">
         {v.failed && (
           <div role="alert" className="mx-auto flex max-w-md flex-col items-center gap-3 px-4 py-10 text-center">
