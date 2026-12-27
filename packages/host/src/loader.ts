@@ -13,6 +13,13 @@
 // - the boot page's messages taken only from the boot page (sandbox-frame.ts BOOT_STATES)
 // - the frame shown at the page's first paint, once its alto.delayShow() holds are released
 //
+// The addresses it contacts, for a page's Content-Security-Policy (docs/08-embedding/01-host-options.md):
+//   frame-src     the sandbox: https://*.apps.auiusercontent.com, or the page's own `sandbox`
+//   connect-src   the bundle's URL, and any it redirects to
+//                 a did:web app's DID document, on its domain; a did:plc app's, at https://plc.directory. Blocked, the
+//                 app opens all the same, with no error: this page then keeps no identity for its copy, so it checks no
+//                 keys while the app runs, and every open goes through the boot page
+//
 // Wire (workers/sandbox/src/boot.ts has the boot side, workers/dashboard/src/lib/sandbox.ts Alto's):
 //   host -> frame a direct open of the app's page (directOpenUrl), when this page holds the bundle's hash and start
 //                 path from an earlier visit and the identity needs no fresh read; the service worker serves it
