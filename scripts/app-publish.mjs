@@ -1,5 +1,6 @@
 #!/usr/bin/env node
-// Publishes a build of an app built with apps/static-app.vite.ts (every app whose vite.config.ts calls staticApp()) to
+// Publishes a build of an app built with apps/static-app.vite.ts (every app whose vite.config.ts calls staticApp()), or
+// of Alto examples, which builds as a site's app does (its build:app), to
 // the App Store: it builds the app, has Mint sign it (the key Mint holds for the app, which
 // its DID document lists) and uploads it with Mint's upload proof (scripts/app-store.mjs signed). Only Mint signs: when it can't
 // be reached the publish fails, and no key file on this machine is used. It is live once the upload answers: the
@@ -34,16 +35,20 @@
 //   pnpm app publish <app> --did <did>
 //                                   as another DID whose document lists the app's keys (its new DID while it moves)
 import { execFileSync } from "node:child_process";
-import { copyFileSync, existsSync, mkdtempSync, readdirSync, readFileSync, rmSync } from "node:fs";
+import { copyFileSync, cpSync, existsSync, mkdtempSync, readdirSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { changedSinceNewest, namedTooEarly, newestBuild, releasedBuild, signed } from "./app-store.mjs";
+import { firstPartyDids } from "../workers/dashboard/app-moves.ts";
 import { NotReleased, releaseFrom } from "./app-releases.mjs";
 import { checkAppLoad } from "./check-app-load.mjs";
 
 const repo = resolve(import.meta.dirname, "..");
-/** The apps it publishes: each folder in apps/ whose Vite config is staticApp's. */
+/** Alto examples' folder. */
+const EXAMPLES = "examples";
+/** The apps it publishes: each folder in apps/ whose Vite config is staticApp's, and Alto examples. */
 const APPS = readdirSync(join(repo, "apps")).filter((dir) => {
+  if (dir === EXAMPLES) return true;
   try {
     return readFileSync(join(repo, "apps", dir, "vite.config.ts"), "utf8").includes("staticApp(");
   } catch {
@@ -82,6 +87,13 @@ if (args.includes("--local-key") || args.includes("--key")) {
 /** Builds the app into its dist/ as `version` and `build`. */
 function buildAs(version, build) {
   const env = { ...process.env, INIT_CWD: repo, [`${ENV}_VERSION`]: version, [`${ENV}_BUILD`]: String(build), ...(asDid ? { [`${ENV}_DID`]: asDid } : {}) };
+  if (name === EXAMPLES) {
+    execFileSync("pnpm", ["--dir", app, "build:app"], { cwd: repo, env, stdio: ["ignore", "inherit", "inherit"] });
+    // What alto() staged before it packed it (packages/sdk/src/vite.ts STAGE).
+    rmSync(join(app, "dist"), { recursive: true, force: true });
+    cpSync(join(app, "node_modules/.alto/dist"), join(app, "dist"), { recursive: true });
+    return;
+  }
   const node = (a) => execFileSync(process.execPath, a, { cwd: repo, env, stdio: ["ignore", "inherit", "inherit"] });
   node([join(repo, "node_modules/vite/bin/vite.js"), "build", "--config", join(app, "vite.config.ts"), "--logLevel", "warn"]);
   // The app's CLI, in the build: the dashboard serves the newest build's beside the DID document.
@@ -106,7 +118,7 @@ if (args.includes("--if-changed") || args.includes("--check")) {
 }
 
 // As another DID: above the newest of both, so a device that moves never steps back.
-const newest = async () => (asDid ? Math.max((await newestBuild(did))?.build ?? 0, (await releasedBuild(manifest.alto?.did)).build) : (await releasedBuild(did, args.includes("--first"))).build);
+const newest = async () => (asDid ? Math.max((await newestBuild(did))?.build ?? 0, (await releasedBuild(manifest.alto?.did ?? firstPartyDids(did).at(-1))).build) : (await releasedBuild(did, args.includes("--first"))).build);
 const out = mkdtempSync(join(tmpdir(), `app-publish-${name}-`));
 let version;
 try {

@@ -19,7 +19,7 @@ for (const { folder, slug } of listExamples(resolve(root, "examples"))) {
   const dir = resolve(root, "examples", folder, "app");
   console.log(`${slug}:`);
   try {
-    execFileSync("pnpm", ["run", "--silent", "build"], { cwd: dir, stdio: ["ignore", "ignore", "inherit"] });
+    execFileSync("pnpm", ["run", "--silent", "build"], { cwd: dir, stdio: ["ignore", "ignore", "inherit"], env: { ...process.env, BUILD_ID: "alto-examples" } });
     cpSync(resolve(dir, "dist/app.wbn"), resolve(out, `${slug}.wbn`));
   } catch (error) {
     failed = true;

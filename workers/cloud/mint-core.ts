@@ -89,7 +89,7 @@ export function parseMintPath(pathname: string): { store: string; app?: string; 
 }
 
 /** The DID document: the signing key(s) Mint holds for the app, and its production feed. */
-export function didDocument(did: string, keys: PublicKey[], feed: string) {
+export function didDocument(did: string, keys: PublicKey[], feed: string, moved?: { to: string; proof: string }) {
   const verificationMethod = keys.map((k, i) => ({
     id: i === 0 ? `${did}#mint` : `${did}#mint-${i}`,
     type: "Multikey",
@@ -101,7 +101,7 @@ export function didDocument(did: string, keys: PublicKey[], feed: string) {
     id: did,
     verificationMethod,
     assertionMethod: verificationMethod.map((m) => m.id),
-    service: [{ id: `${did}#updates`, type: UPDATES_TYPE, serviceEndpoint: feed }],
+    service: [{ id: `${did}#updates`, type: UPDATES_TYPE, serviceEndpoint: feed }, ...(moved ? [{ id: `${did}#moved-to`, type: "AltoMovedTo", serviceEndpoint: moved.to, proof: moved.proof }] : [])],
   };
 }
 

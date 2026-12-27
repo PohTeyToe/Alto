@@ -53,6 +53,7 @@ import {
 import { readMintDid } from "./mint-did";
 import { readTownDid, TOWN, townDid, townFeed, townPage } from "./town-did";
 import { personStore } from "./town";
+import { FROM_MINT, newDid } from "../dashboard/app-moves";
 import { aiKeysSecret, keysKey, openKey, sealKey } from "./ai-keys";
 import { BUNDLE_PART_BYTES, MAX_PARTS_BUNDLE_BYTES, signedByDid, verifyDeployRange } from "./deploy";
 import { hex } from "../dashboard/src/lib/swbn/digest";
@@ -461,7 +462,9 @@ async function heldCall(exports: any, user: string, op: string, i: Record<string
       return unwrap(held.heldAdd(user, did, fromBase64(key)));
     }
     case "key-sign-move":
-      // The old DID's proof for its move (identity.ts moveStatement), signed with the key Mint holds for it.
+      // The old DID's proof for its move (identity.ts moveStatement), signed with the key Mint holds for it, or made for
+      // an app in a store from before alto.town.
+      if (did === FROM_MINT.did) return unwrap(exports.MintStore.getByName(storeName("assistant-ui")).signMove(user, FROM_MINT.app, heldDid(i.to)));
       return unwrap(held.heldSignMove(user, did, heldDid(i.to)));
     case "key-rotate":
       return unwrap(held.heldRotate(user, did));
@@ -616,17 +619,7 @@ export class MintStore extends DurableObject<MintEnv> {
     return row ? (row.slug as string) : null;
   }
 
-  /** Every store from before alto.town, and whose it is. */
-  oldStores(): { slug: string; owner: string }[] {
-    return this.ctx.storage.sql.exec(`SELECT slug, owner FROM stores ORDER BY slug`).toArray() as never;
-  }
-
   // --- a store
-
-  /** Its apps for an operator (operator.ts): what is offered, and what Alto took down. */
-  oldApps(): { slug: string; did: string; offered: boolean; unlisted: boolean; down: boolean; builds: number }[] {
-    return this.#apps().map((a) => ({ slug: a.slug, did: a.did, offered: !!a.production, unlisted: !!a.unlisted, down: this.#isDown(this.#app(a.slug)), builds: a.deployments }));
-  }
 
   /** Makes this object `owner`'s store, once. */
   init(owner: string): void {
@@ -850,7 +843,7 @@ export class MintStore extends DurableObject<MintEnv> {
       const keys: PublicKey[] = key.p384_raw
         ? [{ type: "p384", raw: new Uint8Array(key.p384_raw as ArrayBuffer) }, primary]
         : [primary];
-      return didDocument(urls.did, keys, urls.feed);
+      return didDocument(urls.did, keys, urls.feed, FROM_MINT.did === urls.did && FROM_MINT.proof ? { to: newDid(FROM_MINT.app), proof: FROM_MINT.proof } : undefined);
     }
     if (file === "updates.json") {
       if (row.unlisted) return { versions: [] };
@@ -866,6 +859,19 @@ export class MintStore extends DurableObject<MintEnv> {
     const current = this.#promotions(app)[0];
     const d = current && this.#deployment(current.deployment);
     return d ? [d.hash] : [];
+  }
+
+  /** The proof that an app of this old store moves to `to`, whose document names it, for its owner. */
+  signMove(user: string, slug: string, to: string): Promise<Answer<{ did: string; to: string; proof: string }>> {
+    return answer(async () => {
+      this.#store(user);
+      const { did } = this.#urls(this.#app(slug));
+      await this.#takes(to, did);
+      const k = this.ctx.storage.sql.exec(`SELECT private_pkcs8, public_raw, p384_pkcs8, p384_raw FROM keys WHERE app = ?`, slug).one();
+      const key = await importMintPrivateKey((k.p384_pkcs8 ?? k.private_pkcs8) as ArrayBuffer, new Uint8Array((k.p384_raw ?? k.public_raw) as ArrayBuffer));
+      console.log(JSON.stringify({ src: "alto-cloud", event: "mint-move-signed", did, to }));
+      return { did, to, proof: toBase64Url(await signWithMintKey(key, moveStatement(did, to))) };
+    });
   }
 
   // --- a held key ("k:<did>")
@@ -1077,11 +1083,16 @@ export class MintStore extends DurableObject<MintEnv> {
   /** What `user` owns for `did`, when `to`'s live document names `did` as moved from: Mint helps only a move `to` takes. */
   async #movingTo(user: string, did: string, to: string): Promise<Held> {
     const h = this.#owned(user, did);
+    await this.#takes(to, did);
+    return h;
+  }
+
+  /** Throws unless `to`'s live document names `did` as moved from. */
+  async #takes(to: string, did: string): Promise<void> {
     const next = await readDidDocument(to, this.#didFetcher());
     if (next.doc === undefined || !movedFromDidDocument(next.doc, to).includes(did)) {
       throw new MintError("not-moved", `${to}'s DID document doesn't name ${did} as moved from (AltoMovedFrom or alsoKnownAs), or can't be read.`, 403);
     }
-    return h;
   }
 
   heldRemove(user: string, did: string): Promise<Answer<unknown>> {
@@ -1091,12 +1102,6 @@ export class MintStore extends DurableObject<MintEnv> {
       console.log(JSON.stringify({ src: "alto-cloud", event: "mint-key-removed", did }));
       return { did, removed: true };
     });
-  }
-
-  /** Whose key is held here, for an operator (operator.ts). */
-  heldBy(): { did: string; owner: string } | null {
-    const h = this.ctx.storage.kv.get<Held>("held");
-    return h ? { did: h.did, owner: h.owner } : null;
   }
 
   /** The key held here, if `user` owns it or signs with it, and who else signs with it. */

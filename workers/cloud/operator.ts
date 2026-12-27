@@ -15,10 +15,6 @@
 //   told   { user, gone? }       the person was told which sign-ins weren't ended: the record's list of them goes; `gone`:
 //                               what was left out too, deleted by hand meanwhile
 //   reopen { user, by }         lets a deleted account in again, empty
-//   old-stores  {}              every Mint store from before alto.town with its apps, and the files each app has here.
-//                               Changes nothing
-//   on-home { apps, after? }    on how many people's Homes each of these apps is, 25 people a call: with after: next until null
-//   held   { ids }              the keys Mint holds for DIDs on Alto's own hosts whose owner isn't on the team, among these objects
 //   wake   { app, after? }      runs one call into each file of an app, so a build's onUpgrade runs in files nobody opened
 //
 // `all`: the id of every object there is of each of ALL's classes, as Cloudflare lists them (scripts/account.mjs). Nothing
@@ -36,7 +32,6 @@ import { parseLiveWorkerId } from "../dashboard/src/lib/live-workers/model";
 import { deleteSession, removeHost } from "./agentbase";
 import { SESSION_APP } from "./agent-sessions";
 import { personStore } from "./town";
-import { isPlatformHost, parseDid } from "../dashboard/src/lib/swbn/identity";
 import type { ConnectionsSummary } from "./connections";
 import type { Purged } from "./app-runner";
 import type { StoreAbout } from "./app-store";
@@ -135,9 +130,6 @@ export class Operator extends WorkerEntrypoint<Env> {
     try {
       if (b?.op === "find") return json({ user: await this.#find(b) });
       if (b?.op === "due") return json({ closings: await this.#dir.closings() });
-      if (b?.op === "old-stores") return json({ stores: await this.#oldStores() });
-      if (b?.op === "on-home") return json(await this.#onHome(b.apps as string[], typeof b.after === "string" ? b.after : ""));
-      if (b?.op === "held") return json({ held: await this.#strangersKeys(b.ids as string[]) });
       if (b?.op === "wake") return json(await this.#wake(String(b.app), Number(b.after) || 0));
       const user = b?.user;
       if (typeof user !== "string" || !user) return fail("bad-request", "Name the account by its id (find).", 400);
@@ -545,43 +537,6 @@ export class Operator extends WorkerEntrypoint<Env> {
     if (!left.empty) throw new Error("Something of the account is still there: look at the plan, and run it again.");
     await this.#dir.closingFinish(user, by, [...skip]);
     return to(null);
-  }
-
-  async #oldStores() {
-    const x = this.#x;
-    const stores: { slug: string; owner: string }[] = await x.MintStore.getByName("dir").oldStores();
-    const out = [];
-    for (const { slug, owner } of stores) {
-      const apps: { slug: string; did: string }[] = await x.MintStore.getByName(`s:${slug}`).oldApps();
-      const handle: string | null = await this.#dir.handleOf(owner);
-      out.push({
-        slug,
-        owner,
-        handle,
-        team: await this.#team(owner),
-        public: !!handle && ((await this.#dir.mayPublish(owner, handle)) as boolean),
-        town: await personStore(x, owner).slugs(),
-        apps: await each(apps, async (a) => ({ ...a, files: (await appStore(x, await storageDid(x, a.did)).fileCount()) as number })),
-      });
-    }
-    return out;
-  }
-
-  async #onHome(apps: string[], after: string): Promise<{ people: number; on: Record<string, number>; next: string | null }> {
-    const people: string[] = await this.#dir.handled(after, VISIT);
-    const on: Record<string, number> = {};
-    for (const has of await each(people, (user) => within(() => this.#x.Drive.getByName(user).homeHas(apps) as Promise<string[]>))) for (const app of has) on[app] = (on[app] ?? 0) + 1;
-    return { people: people.length, on, next: people.length === VISIT ? people.at(-1)! : null };
-  }
-
-  async #strangersKeys(ids: string[]) {
-    const { MintStore } = this.#x;
-    const held = (await each(ids, (id) => within(() => MintStore.get(MintStore.idFromString(id)).heldBy() as Promise<{ did: string; owner: string } | null>))).filter((h) => h !== null);
-    const ours = held.filter((h) => {
-      const at = parseDid(h.did);
-      return at?.method === "web" && isPlatformHost(at.host);
-    });
-    return (await each(ours, async (h) => ({ ...h, team: await this.#team(h.owner) }))).filter((h) => !h.team);
   }
 
   async #wake(app: string, after: number): Promise<{ woke: number; failed: number; next: number | null }> {

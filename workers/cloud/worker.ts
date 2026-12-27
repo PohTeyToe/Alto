@@ -773,10 +773,6 @@ export class Drive extends DurableObject<Env> {
     if (answer.rev !== was) this.#send({ t: "home", rev: answer.rev });
     return answer;
   }
-  /** Which of `apps` their Home knows. */
-  homeHas(apps: string[]): string[] {
-    return apps.filter((app) => this.#home.has(app));
-  }
   /** Shows `text`, Alto's own words, in each page of Alto they have open. */
   say(text: string): void {
     this.#send({ t: "say", text });
@@ -1019,10 +1015,6 @@ export class Directory extends DurableObject<Env> {
   }
   sameOrg(a: string, b: string): boolean {
     return this.#dir.sameOrg(a, b);
-  }
-  /** Everyone with a handle, by id, past `after`. */
-  handled(after: string, limit: number): string[] {
-    return this.#dir.people(after, limit);
   }
   /** The next people for the cleanup of ended sessions (sweepSessions), by id; none once it went over everyone. */
   sweep(limit: number): string[] | null {

@@ -31,9 +31,16 @@ export const newDid = (app: string) => `did:web:${NEW_HOST}:apps:${app}`;
 /** The new DID's update feed. */
 export const newFeedPath = (app: string) => `/apps/${app}/feed.json`;
 
+/**
+ * Alto examples was published in a Mint store until it moved here: its old DID, whose document Mint serves
+ * (workers/cloud/mint.ts), with AltoMovedTo once `proof` is here (the old key's: mint key sign-move). Landing the proof
+ * starts the move, as one in app-moves.json does; taking it out within 72 hours cancels it.
+ */
+export const FROM_MINT: { app: string; did: string; proof?: string } = { app: "examples", did: "did:web:appos.assistant-ui.workers.dev:mint:assistant-ui:examples" };
+
 /** The ops the did:keys of Riff, Indexical and PR Summaries signed for their move here (Dec 24, 2026), by app folder. */
-const KEYED: Readonly<Record<string, { did: string }>> = keyed;
-/** The did:key an app was before it moved here, for the three that were one. */
+export const KEYED: Readonly<Record<string, { did: string }>> = { ...keyed, [FROM_MINT.app]: FROM_MINT };
+/** The DID an app was before it moved here, where that isn't oldDid: a did:key for three, Mint's for one. */
 export const keyedDid = (app: string): string | undefined => (Object.hasOwn(KEYED, app) ? KEYED[app]!.did : undefined);
 
 /** Every DID a first-party app has had, its newest first; any other app's DID alone. */

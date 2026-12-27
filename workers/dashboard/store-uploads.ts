@@ -4,12 +4,11 @@
 // stable bundle path, each build's own file name and its CLI. public/apps/ keeps only the DID documents, icons and
 // catalog (most icons are the apps' own, copied in by scripts/app-icons.ts).
 import catalog from "./public/apps/catalog.json";
-import didkeyMoves from "./didkey-moves.json";
 import { normalize } from "./store";
 import { isTeamOnly } from "./team-apps";
 import { UNLISTED } from "./unlisted-apps";
 import { bundleUrl } from "./src/lib/bundle-url";
-import { keyedDid, MOVE_PROOFS, movedAway, NEW_HOST, newApp, newDid, newFeedPath, oldDid } from "./app-moves";
+import { KEYED, keyedDid, MOVE_PROOFS, movedAway, NEW_HOST, newApp, newDid, newFeedPath, oldDid } from "./app-moves";
 
 /** An uploaded build, as the cloud lists them: newest first. */
 export interface Upload {
@@ -76,8 +75,8 @@ export function appFileAt(pathname: string, host?: string): AppFile | undefined 
   return undefined;
 }
 
-/** The new DIDs of the apps that moved, or whose move is on, and the did:keys among their old ones. */
-const MOVES: ReadonlySet<string> = new Set([...Object.keys(MOVE_PROOFS).map(newDid), ...Object.keys(didkeyMoves).map(newDid), ...Object.values(didkeyMoves).map((m) => m.did)]);
+/** The new DIDs of the apps that moved, or whose move is on, and what isn't oldDid among their old ones. */
+const MOVES: ReadonlySet<string> = new Set([...Object.keys(MOVE_PROOFS).map(newDid), ...Object.keys(KEYED).map(newDid), ...Object.values(KEYED).map((m) => m.did)]);
 
 /**
  * Whether the feed of `did` may list no build: a moved app's old DID may have none left, and its new one none yet. An
@@ -91,7 +90,7 @@ export function feedPath(did: string): string | undefined {
   if (app) return `/apps/${app.feed}`;
   const own = OWN_APP.exec(did)?.[1];
   if (own) return `/apps/${own}/updates.json`;
-  const keyed = Object.entries(didkeyMoves).find(([, op]) => op.did === did)?.[0];
+  const keyed = Object.entries(KEYED).find(([, op]) => op.did === did)?.[0];
   if (keyed) return `/apps/${keyed}/updates.json`;
   const moved = newApp(did);
   return moved && newFeedPath(moved);
