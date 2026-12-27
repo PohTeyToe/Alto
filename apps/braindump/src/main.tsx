@@ -15,7 +15,7 @@ import { MoveNotes } from "alto-ui/move-notes";
 import { useOnce } from "alto-ui/once";
 import { sameItems, useKept } from "alto-ui/shared-kept";
 import { Copy, Mic, Square, X } from "lucide-react";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState, type RefObject } from "react";
 import { createRoot } from "react-dom/client";
 import { useStatewire, type StatewireClient } from "statewire";
 import type { Commands, Kind, Output, State } from "../backend/src/host";
@@ -290,14 +290,15 @@ function LiveDump({ worker, moveIn = [] }: { worker: LiveWorker; moveIn?: string
   const [transport] = useState(() => cloudTransport<State, Commands>(worker));
   const { state, getState, commands, connection, outbox } = useStatewire<State | undefined, Commands>({ transport });
   const canEdit = useCanWrite(worker);
-  const moved = useMoveIn(!!state, () => moveIn.map((key) => moveOf(key, worker.id, () => getState()!, commands)), MOVE_WORDS);
+  const settle = useRef<() => Promise<void>>(async () => {});
+  const moved = useMoveIn(!!state, () => moveIn.map((key) => moveOf(key, worker.id, () => getState()!, commands, () => settle.current())), MOVE_WORDS);
+  const moving = moveIn.length > 0 && moved.moving;
   if (!state) return <Waiting connection={connection} worker={worker} loading="Loading the dump…" failed="The dump didn't load." />;
   return (
     <>
       <Offline connection={connection} unsaved={canEdit} className="mx-auto mt-3 max-w-2xl px-gutter" />
       <MoveNotes moved={moved} />
-      {/* A dump is saved whole: one typed while another moves in would be saved over it. */}
-      <Dump state={state} commands={commands} outbox={outbox} canEdit={canEdit && !(moveIn.length && moved.moving)} />
+      <Dump state={state} commands={commands} outbox={outbox} canEdit={canEdit && !moving} held={moving} settle={settle} />
     </>
   );
 }
@@ -313,9 +314,10 @@ const outputKey = (o: Pick<Output, "kind" | "title" | "items">) => JSON.stringif
 /**
  * How the dump this browser kept under `key` (a file on this device before it moved to the person's host, or one made
  * signed out with no file) moves into the file `to` (alto-ui/move-in): its text after the file's own, then its formatted
- * versions, oldest first, so the newest ends up on top as it was. One the file has already isn't added twice.
+ * versions, oldest first, so the newest ends up on top as it was. One the file has already isn't added twice. `settle`:
+ * saves what is in the box first.
  */
-function moveOf(key: string, to: string, file: () => State, commands: Source["commands"]): MoveIn {
+function moveOf(key: string, to: string, file: () => State, commands: Source["commands"], settle: () => Promise<void>): MoveIn {
   return {
     key,
     to,
@@ -333,6 +335,7 @@ function moveOf(key: string, to: string, file: () => State, commands: Source["co
     there: () => undefined,
     next: (left) => left,
     async add(parts, got) {
+      await settle();
       for (const { id, what } of parts) {
         if (typeof what === "string") {
           const next = joined(file().text, what);
@@ -406,8 +409,12 @@ function LocalDump({ storage }: { storage: string }) {
   return <Dump state={state} commands={commands} outbox={NO_OUTBOX} />;
 }
 
-/** `canEdit`: false for a viewer, who reads the dump and its result and changes nothing. */
-function Dump({ state, commands, outbox, canEdit = true }: Source & { canEdit?: boolean }) {
+/**
+ * `canEdit`: false for a viewer, who reads the dump and its result and changes nothing. `held`: another dump moves into
+ * the file. This one is saved whole, so its box says nothing until that is done: `settle` stops the microphone and saves
+ * what is here before the move writes, and a phrase heard after that is added to the file's text once it is.
+ */
+function Dump({ state, commands, outbox, canEdit = true, held = false, settle }: Source & { canEdit?: boolean; held?: boolean; settle?: RefObject<() => Promise<void>> }) {
   const [text, setText] = useState("");
   /** The text last loaded or saved: a state that equals it is our own echo. */
   const shown = useRef<string | null>(null);
@@ -415,6 +422,9 @@ function Dump({ state, commands, outbox, canEdit = true }: Source & { canEdit?: 
   const latest = useRef("");
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
   const stopVoice = useRef<(() => void) | null>(null);
+  /** The save on its way, and once the box says nothing (settle) what was heard since. */
+  const saving = useRef<Promise<void>>(undefined);
+  const waiting = useRef<string[]>(undefined);
   const [kind, setKind] = useState<Kind>("stickies");
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<string>();
@@ -435,18 +445,18 @@ function Dump({ state, commands, outbox, canEdit = true }: Source & { canEdit?: 
     setText(state.text);
   }, [state]);
 
-  const save = useCallback(async () => {
-    const saving = latest.current;
+  const save = useCallback(() => {
+    const text = latest.current;
     dirty.current = false;
-    shown.current = saving;
-    try {
-      await commands.write(saving);
-      setProblem(undefined);
-    } catch (e) {
-      // Not in the file: the box keeps it, and the next change saves it again.
-      dirty.current = true;
-      setProblem(errorText(e));
-    }
+    shown.current = text;
+    return (saving.current = commands.write(text).then(
+      () => setProblem(undefined),
+      (e: unknown) => {
+        // Not in the file: the box keeps it, and the next change saves it again.
+        dirty.current = true;
+        setProblem(errorText(e));
+      },
+    ));
   }, [commands]);
 
   const change = useCallback(
@@ -460,11 +470,29 @@ function Dump({ state, commands, outbox, canEdit = true }: Source & { canEdit?: 
     [save],
   );
 
+  if (settle)
+    settle.current = async () => {
+      waiting.current ??= [];
+      stopVoice.current?.();
+      clearTimeout(timer.current);
+      await saving.current;
+      if (dirty.current) await save();
+      if (dirty.current) throw new Error("What is in the box isn't saved yet.");
+    };
+  // After the file's text came into the box, above.
+  useEffect(() => {
+    const phrases = waiting.current;
+    if (held || !phrases) return;
+    waiting.current = undefined;
+    for (const phrase of phrases) heard(phrase);
+  });
+
   /** A finished phrase from the microphone, added to the end of the dump. */
   const heard = useCallback(
     (phrase: string) => {
       const said = phrase.trim();
       if (!said) return;
+      if (waiting.current) return void waiting.current.push(said);
       const before = latest.current;
       change(
         before && !/\s$/.test(before) ? `${before} ${said}` : before + said,
