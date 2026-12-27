@@ -12,9 +12,9 @@ The tab may say **Canvas 2**. If you see **Welcome**, you’ve opened the sample
 
 ![The finished board. An arrow connects yellow notes for Station at 10:00 and Lake at 11:00. The tools are along the bottom.](../screens/route.png)
 
-1. Choose **Sticky note** beside the picture icon. Click or tap near the top left and type *Station, 10:00*. Tap an empty spot or press Escape to finish.
+1. Choose **Sticky note** beside the picture icon (or press **N** on a computer). Click or tap near the top left and type *Station, 10:00*. Tap an empty spot or press Escape to finish.
 2. Add another note for *Lake, 11:00* to the right, or below the station on a phone. Pinch to zoom out if you need room.
-3. Choose **Arrow**. Drag from inside the station note to the lake note.
+3. Choose **Arrow** (or press **A** on a computer). Drag from inside the station note to the lake note.
 4. Choose **Select**. Drag the lake a little. The arrow should follow it.
 
 ## Name it and find it again
