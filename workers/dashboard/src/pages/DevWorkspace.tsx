@@ -1,6 +1,7 @@
 import { waited } from "../lib/stale-chunks";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ComponentProps, type ReactNode } from "react";
 import { commitFirst, composing, escapes } from "alto-ui/keys";
+import { useNavigate } from "react-router";
 import { AppIcon } from "../components/AppIcon";
 import { Button, IconButton } from "../components/Button";
 import { errorText } from "../components/ErrorBoundary";
@@ -24,7 +25,6 @@ import { StartPane } from "../start/StartPane";
 import { sha256Hex } from "../lib/swbn/digest";
 import { promoteDevApp } from "../lib/tools";
 import { useKept } from "../lib/use-kept";
-import { useOpenApp } from "../lib/use-open-app";
 import { devCount, errorLine, panelTitle, appLoading, appStage, appFrame } from "../components/looks";
 
 
@@ -90,7 +90,7 @@ export function useLogs(appId: string | undefined): LogEntry[] {
  * what came of it, `onGone` that the draft is deleted. `promoted`: its app on Home.
  */
 export function useDraftMenu({ app, flush = NO_FLUSH, onStatus, onGone }: { app: DevApp | undefined; flush?: { current: () => Promise<void> }; onStatus: (text: string) => void; onGone: () => void }) {
-  const { launch } = useOpenApp((e) => onStatus(errorText(e)));
+  const navigate = useNavigate();
   const [anchor, setAnchor] = useState<HTMLElement | null>(null);
   const [deleting, setDeleting] = useState(false);
   const [promoting, setPromoting] = useState(false);
@@ -127,7 +127,7 @@ export function useDraftMenu({ app, flush = NO_FLUSH, onStatus, onGone }: { app:
           <MenuItem icon="add-01" disabled={promoting} onClick={() => void promote()}>
             {promoted ? "Update home screen app" : "Add to home screen"}
           </MenuItem>
-          {promoted && <MenuItem icon="arrow-up-right-01" onClick={() => void launch(promoted)}>Open installed</MenuItem>}
+          {promoted && <MenuItem icon="arrow-up-right-01" onClick={() => navigate(`/apps/${promoted}`)}>Open installed</MenuItem>}
           {more}
           <MenuSeparator />
           <MenuItem icon="delete-02" danger onClick={() => setDeleting(true)}>Delete</MenuItem>

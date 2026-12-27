@@ -40,6 +40,7 @@ import { MintRefused, signSecretsWithMint } from "../../../apps/mint/cli/sign-cl
 import { SAFARI_BRIDGE_PATH, serveSafariBridge } from "./safari-bridge.mjs";
 import { SignedOut } from "../src/auth.ts";
 import { configDir } from "../src/config.ts";
+import { installedDir } from "../src/edition.ts";
 import { asRelease, compareReleases, isDisplayVersion, MAX_BUILD, minimumBuildError, parseBuild, releaseLabel, sameRelease } from "../../../workers/dashboard/src/lib/swbn/release.ts";
 
 /**
@@ -92,7 +93,8 @@ const USAGE =
   "             cloud: a Next app's .env files, else <dir>/.env; --env <file> (relative to <dir>) reads only that file; without --key, Mint signs their digest\n" +
   "             with the key it holds for the app (alto login): the Alto cloud's, or --mint's for another host\n" +
   "  alto git-setup [<Alto origin>]\n" +
-  "             git signs in to Alto's files (git clone <Alto>/<handle>/<name>.git) through alto git-credential\n" +
+  "             git signs in to Alto's files (git clone <Alto>/<handle>/<name>.git) through alto git-credential:\n" +
+  "             sets credential.<Alto origin>.helper and .useHttpPath in your global Git config, nothing else\n" +
   "  alto git-credential --origin <Alto origin> <get|store|erase>\n" +
   "             git's credential helper (git runs it)\n" +
   "  alto --version\n" +
@@ -1922,11 +1924,16 @@ function helpersFor(origin) {
   return list;
 }
 
+/** What marks a credential.helper of git-setup's own, whichever install wrote it: an extended regular expression. */
+const GIT_HELPER = " git-credential --origin ";
+
 /**
- * Points git (global config) at this helper for one Alto: a fresh `credential.<origin>` section at the end of the
+ * Points git (global config) at this helper for one Alto: a `credential.<origin>` section at the end of the
  * global config, whose helper list starts empty (so a keychain helper set before it, such as the system's, never
  * sees Alto's tokens), then this helper pinned to the origin (--origin), then useHttpPath, since tokens are per file.
- * Running it again replaces the section and moves it last. A helper git runs after it (one set later in the global
+ * Running it again changes nothing while git still runs this helper alone; else its own entries (GIT_HELPER, the empty
+ * one, useHttpPath) are taken out and written again, last. Everything else set for the origin stays, another helper too:
+ * the empty entry after it keeps git from running it. A helper git runs after it (one set later in the global
  * config, or in a repository's) still gets git's `store`, with the token: it says which.
  */
 function gitSetup(target) {
@@ -1939,19 +1946,46 @@ function gitSetup(target) {
   }
   if (u.origin !== raw) die(`Give Alto's origin only, like ${DEFAULT_CLOUD}.`);
   if (u.protocol !== "https:" && !(u.protocol === "http:" && LOOPBACK_HOSTS.has(u.hostname))) die("git signs in to Alto over https (or http to this machine).");
-  // The CLI that runs now, as git will run it: the script node started (this file is a module of it).
-  const cli = realpathSync(process.argv[1] ?? fileURLToPath(import.meta.url));
+  // The CLI that runs now, as git will run it: the script node started (this file is a module of it), by the install's
+  // own path, which every update keeps, not the folder of the release it is now (edition.ts), which a later one deletes.
+  const cli = installedDir(realpathSync(process.argv[1] ?? fileURLToPath(import.meta.url)));
   const helper = `!${shellQuote(nodePath())} ${shellQuote(cli)} git-credential --origin ${shellQuote(u.origin)}`;
   const key = `credential.${u.origin}`;
-  const git = (...args) => execFileSync("git", ["config", "--global", ...args], { stdio: ["ignore", "pipe", "pipe"] });
-  try {
-    git("--remove-section", key);
-  } catch {
-    // None yet.
+  const git = (...args) => execFileSync("git", ["config", "--global", ...args], { stdio: ["ignore", "pipe", "pipe"], encoding: "utf8" });
+  /** The global values of one of the origin's settings, oldest first. */
+  const values = (name) => {
+    try {
+      return git("-z", "--get-all", `${key}.${name}`).split("\0").slice(0, -1);
+    } catch {
+      return [];
+    }
+  };
+  /** Takes the values that match out of one of the origin's settings. */
+  const unset = (name, ...match) => {
+    try {
+      git("--unset-all", `${key}.${name}`, ...match);
+    } catch (e) {
+      // 5: none there.
+      if (e.status !== 5) throw e;
+    }
+  };
+  const runs = helpersFor(u.origin).filter((h) => h.scope === "global" || h.scope === "system");
+  const set = values("helper").slice(-2).join("\0") === `\0${helper}` && runs.length === 1 && runs[0].value === helper && values("useHttpPath").join() === "true";
+  if (set) console.log(`Your global Git config has these for ${u.origin} already; nothing changed:`);
+  else {
+    // Written under a name of its own first, then renamed: git adds to a section where it stands, and this one goes last.
+    const fresh = `credential.alto-git-setup-${process.pid}`;
+    git("--add", `${fresh}.helper`, "");
+    git("--add", `${fresh}.helper`, helper);
+    git("--add", `${fresh}.useHttpPath`, "true");
+    unset("helper", `^$|${GIT_HELPER}`);
+    unset("useHttpPath");
+    git("--rename-section", fresh, key);
+    console.log(`Set in your global Git config, for ${u.origin} only (its other settings stay):`);
   }
-  git("--add", `${key}.helper`, "");
-  git("--add", `${key}.helper`, helper);
-  git(`${key}.useHttpPath`, "true");
+  console.log(`  ${key}.helper = (empty: git asks no helper set before Alto's)`);
+  console.log(`  ${key}.helper = ${helper}`);
+  console.log(`  ${key}.useHttpPath = true`);
   console.log(`git signs in to ${u.origin} through Alto now: the first clone, fetch or push of a file's repository`);
   console.log("opens Alto to allow it, once per file. Tokens are kept in ~/.config/alto/git/.");
   const list = helpersFor(u.origin);

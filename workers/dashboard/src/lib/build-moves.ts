@@ -114,19 +114,17 @@ export const blockedBy = async (o: Held, quiet: number): Promise<Waits | undefin
 
 /**
  * Calls `move`, once, at the first moment none of `frames` holds something a new page wouldn't have. `working`: the
- * shell has work of theirs in flight. `looked`: the person sees them. `reopened`: when they opened the app again on
- * the frame it had: untouched since, it is quiet as one nobody looks at (AWAY_MS). `waits` hears what holds them, till
- * then, and `held`, once, that text or the app's word has held them for HELD_MS without a touch. Answers how to stop.
+ * shell has work of theirs in flight. `looked`: the person sees them. `waits` hears what holds them, till then, and
+ * `held`, once, that text or the app's word has held them for HELD_MS without a touch. Answers how to stop.
  */
-export function whenQuiet(o: { frames: () => HTMLIFrameElement[]; working: () => boolean; looked: () => boolean; reopened?: () => number | undefined; move: () => void; waits?: (why: Waits) => void; held?: (why: Waits) => void }): () => void {
+export function whenQuiet(o: { frames: () => HTMLIFrameElement[]; working: () => boolean; looked: () => boolean; move: () => void; waits?: (why: Waits) => void; held?: (why: Waits) => void }): () => void {
   let stopped = false;
   let timer: ReturnType<typeof setTimeout> | undefined;
   let told = false;
   /** Since when text or the app's word has held them, with no touch. */
   let since: number | undefined;
   const look = async () => {
-    const quiet = Math.min(QUIET_MS, Math.max(AWAY_MS, Date.now() - (o.reopened?.() ?? 0)));
-    const { why, idle } = await heldBy(o, o.looked() ? quiet : AWAY_MS);
+    const { why, idle } = await heldBy(o, o.looked() ? QUIET_MS : AWAY_MS);
     if (stopped) return;
     const now = Date.now();
     since = why === "text" || why === "app" ? Math.max(since ?? now, now - idle) : undefined;
