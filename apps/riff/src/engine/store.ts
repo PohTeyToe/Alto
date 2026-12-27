@@ -72,10 +72,13 @@ function tx<T>(mode: IDBTransactionMode, fn: (s: IDBObjectStore) => IDBRequest<T
 interface Kept {
   load(): Promise<RecordingRecord | undefined>;
   save(rec: RecordingRecord): Promise<void>;
+  /** What names it among the words kept here (Heard): a file on a host by its LiveWorker, as another file may get its id here once it is deleted. */
+  heard: string;
 }
 
 function deviceKept(id: string): Kept {
   return {
+    heard: id,
     load: async () => (await tx("readonly", (s) => s.get(id))) as RecordingRecord | undefined,
     save: async (rec) => void (await tx("readwrite", (s) => s.put(rec))),
   };
@@ -87,8 +90,8 @@ function deviceKept(id: string): Kept {
  * the next page that runs the recording here adds it (Recording.recover).
  */
 type Heard = { id: string; lines: Segment[]; partial: Utterance | null };
-const heardId = (id: string) => `heard:${id}`;
-const loadHeard = (id: string) => tx("readonly", (s) => s.get(heardId(id))).catch(() => undefined) as Promise<Heard | undefined>;
+const heardId = (name: string) => `heard:${name}`;
+const loadHeard = (name: string) => tx("readonly", (s) => s.get(heardId(name))).catch(() => undefined) as Promise<Heard | undefined>;
 
 /** A save the file refused, or that failed, while the file has a newer copy than the one the save was made from. */
 class NewerCopy extends Error {
@@ -104,6 +107,7 @@ function fileKept(id: string, worker: LiveWorker): Kept {
   let rev = 0;
   let saving = Promise.resolve();
   return {
+    heard: worker.id,
     async load() {
       // A save already on its way was made from the copy before this one, so it goes (or is refused) first.
       await saving.catch(() => {});
@@ -172,13 +176,17 @@ export const openFile = () =>
     const kept = fileKept(file.id, worker);
     const here = await deviceKept(file.id).load().catch(() => undefined);
     if (here) {
+      let own = false;
       try {
-        if (!(await kept.load())) await kept.save(here);
+        own = !!(await kept.load());
+        if (!own) await kept.save(here);
         // In the file now (or the file has its own): this device's copy goes only once it's in.
         const there = await kept.load();
         if (there && !diff(toItems(there.state), toItems(here.state)).length) await tx("readwrite", (s) => s.delete(file.id));
       } catch (e) {
         console.error("[riff] couldn't move this device's recording into the file; it stays here:", e);
+        // Opened empty, the next words would be the file's own recording, and this one could never go in.
+        if (!own) throw e;
       }
     }
     return { id: file.id, kept, worker };
@@ -287,6 +295,8 @@ export class Recording {
   /** Adds what a page before this one heard and didn't save. Words that were still being spoken become a line. */
   recover(heard: Heard | undefined) {
     if (!heard) return this;
+    // It is on this device, so it goes from here once the file has it.
+    this.heard = JSON.stringify(heard);
     const had = this.state.transcript;
     const ids = new Set(had.map((line) => line.id));
     const lines: Utterance[] = heard.lines.filter((line) => !ids.has(line.id));
@@ -325,12 +335,12 @@ export class Recording {
     if (this.readOnly) return;
     const lines = plain(this.state.transcript.slice(this.savedLines));
     const partial = plain(this.state.partial);
-    const heard: Heard | undefined = lines.length || partial ? { id: heardId(this.id), lines, partial } : undefined;
+    const heard: Heard | undefined = lines.length || partial ? { id: heardId(this.kept.heard), lines, partial } : undefined;
     const now = heard ? JSON.stringify(heard) : "";
     if (now === this.heard) return;
     this.heard = now;
     // Where it can't be kept, the save alone counts, as its failure does.
-    const kept = heard ? tx("readwrite", (s) => s.put(heard)) : tx("readwrite", (s) => s.delete(heardId(this.id)));
+    const kept = heard ? tx("readwrite", (s) => s.put(heard)) : tx("readwrite", (s) => s.delete(heardId(this.kept.heard)));
     void kept.catch(() => (this.heard = "?"));
   }
 
@@ -444,8 +454,8 @@ export function useRecording(writer: boolean): Recording | "failed" | undefined 
     const run = async () => {
       const held = new Promise<void>((resolve) => (release = resolve));
       if (!live) return;
-      const { id } = await openFile();
-      const [mine, heard] = await Promise.all([openRecording(false), loadHeard(id)]);
+      const { kept } = await openFile();
+      const [mine, heard] = await Promise.all([openRecording(false), loadHeard(kept.heard)]);
       show(mine.recover(heard));
       return held;
     };

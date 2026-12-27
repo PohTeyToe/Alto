@@ -166,10 +166,10 @@ export class Session {
     this.run(runId)?.calls.push(call);
   }
 
-  /** Appends newly finalized lines. */
-  addLines(lines: Utterance[]) {
+  /** Appends newly finalized lines. One that comes from a copy of this recording keeps its id, which tells it is the same. */
+  addLines(lines: (Utterance & { id?: string })[]) {
     if (lines.length === 0) return;
-    const fresh = lines.map((line) => ({ ...line, id: crypto.randomUUID() }));
+    const fresh = lines.map((line) => ({ ...line, id: line.id ?? crypto.randomUUID() }));
     this.state.transcript.push(...fresh);
     this.relink(fresh);
     this.waitingSince ??= Date.now();
