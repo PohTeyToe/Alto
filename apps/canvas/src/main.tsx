@@ -13,7 +13,7 @@ import { cloudTransport } from "@alto-os/sdk/statewire";
 import { useAppName } from "alto-ui/app-name";
 import { errorText } from "alto-ui/error-text";
 import { Icon, Skeleton, SkeletonReveal, Waiting, type Connection, type Toast } from "alto-ui/kit";
-import { goneNote, sameItems, useKept } from "alto-ui/shared-kept";
+import { fullNote, goneNote, sameItems, useKept } from "alto-ui/shared-kept";
 import { useCanWrite } from "alto-ui/live";
 import { markOf, MOVING, movingOut, useMoveIn, type MoveIn, type MoveWords } from "alto-ui/move-in";
 import { MoveQuestion } from "alto-ui/move-question";
@@ -331,17 +331,8 @@ function putPicture(key: string, data: string): boolean {
   }
 }
 const NO_PICTURE = "This browser has no room left for that picture, so it isn't on the board. Delete something to make room, or sign in to keep your board in your account.";
-/**
- * This browser didn't keep the last changes. Signing in leaves the page, and only what is kept moves into the account: so
- * room comes first.
- */
-const FULL: Toast = {
-  id: 1,
-  problem: true,
-  text: "This browser has no room left: your last changes stay only while this page is open",
-  detail: "Delete a picture or something else to make room. Once this message is gone, you can sign in to keep the board in your account.",
-};
-
+/** This browser has no room for the last changes. */
+const FULL: Toast = { id: 1, problem: true, ...fullNote("board") };
 /** The board is gone from this browser, and was changed here since. */
 const GONE: Toast = { id: 2, problem: true, ...goneNote("board") };
 

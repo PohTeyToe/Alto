@@ -13,7 +13,7 @@ import { Offline, useCanWrite, Waiting } from "alto-ui/live";
 import { useMoveIn, type MoveIn, type MoveWords } from "alto-ui/move-in";
 import { MoveNotes } from "alto-ui/move-notes";
 import { useOnce } from "alto-ui/once";
-import { goneNote, sameItems, useKept } from "alto-ui/shared-kept";
+import { fullNote, goneNote, sameItems, useKept } from "alto-ui/shared-kept";
 import { Copy, Mic, Square, X } from "lucide-react";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
@@ -366,13 +366,8 @@ const NO_OUTBOX: Source["outbox"] = { entries: [], remove: () => {} };
  * that has it open shares it (alto-ui/shared-kept).
  */
 function LocalDump({ storage }: { storage: string }) {
-  const [state, put] = useKept<State>(storage, dumpIn, () => ({ text: "", rev: 0, outputs: [] }));
+  const [state, change, unkept] = useKept<State>(storage, dumpIn, () => ({ text: "", rev: 0, outputs: [] }));
   const [commands] = useState<Source["commands"]>(() => {
-    const change = (next: (s: State) => State) => {
-      const why = put(next);
-      if (why === "gone") throw new Error(`${goneNote("dump").text}. ${goneNote("dump").detail}`);
-      if (why) throw new Error("This browser has no room left: your last changes stay only while this page is open. Delete something to make room, then sign in to keep the dump in your account.");
-    };
     return {
       // As the file does (Commands.write): over another window's newer text it isn't saved, and that is answered.
       write: async (text, base) => {
@@ -398,11 +393,12 @@ function LocalDump({ storage }: { storage: string }) {
       clear: async () => change((s) => ({ ...s, outputs: [] })),
     };
   });
-  return <Dump state={state} commands={commands} outbox={NO_OUTBOX} />;
+  const note = unkept && (unkept === "gone" ? goneNote : fullNote)("dump");
+  return <Dump state={state} commands={commands} outbox={NO_OUTBOX} unkept={note && `${note.text}. ${note.detail}`} />;
 }
 
-/** `canEdit`: false for a viewer, who reads the dump and its result and changes nothing. */
-function Dump({ state, commands, outbox, canEdit = true }: Source & { canEdit?: boolean }) {
+/** `canEdit`: false for a viewer, who reads the dump and its result and changes nothing. `unkept`: that this browser hasn't kept the last changes, while it hasn't. */
+function Dump({ state, commands, outbox, canEdit = true, unkept: stays }: Source & { canEdit?: boolean; unkept?: string }) {
   const [text, setText] = useState("");
   /** What is in the box. */
   const latest = useRef("");
@@ -774,6 +770,9 @@ function Dump({ state, commands, outbox, canEdit = true }: Source & { canEdit?: 
             )}
           </footer>
         </section>
+        {stays && (
+          <p role="alert" className="px-1 pt-3 text-meta text-destructive">{stays}</p>
+        )}
         {problem && (
           <p className="px-1 pt-3 text-meta text-destructive">{problem}</p>
         )}

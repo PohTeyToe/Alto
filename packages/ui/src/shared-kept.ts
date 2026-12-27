@@ -208,6 +208,15 @@ export function useKept<S>(key: string, read: (text: string, was: S | undefined)
 }
 
 /**
+ * What a page says for as long as this browser hasn't kept its last changes for want of room (Unkept). Signing in leaves the
+ * page and takes only what is kept into the account, so room comes first. `what`: "board".
+ */
+export const fullNote = (what: string) => ({
+  text: "This browser has no room left: your last changes stay only while this page is open",
+  detail: `Delete something to make room. Once this message is gone, you can sign in to keep the ${what} in your account.`,
+});
+
+/**
  * What a page says once a change was made to a document that is gone from this browser (Unkept). Loaded again, the page is
  * where the document is now: Alto and the app look for it anew. `what`: "board".
  */
