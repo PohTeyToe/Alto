@@ -28,10 +28,9 @@ import { say } from "../lib/say";
 import { hostsThat, useFiles } from "../lib/use-files";
 import { useOpenApp } from "../lib/use-open-app";
 import { startWork } from "../lib/work";
-import { nameField } from "./CreateAppDialog";
 import { Dialog, dialogActions } from "./Dialog";
 import { ConfirmDialog } from "./HomeSheets";
-import { appFieldError, sheetLook } from "./looks";
+import { appFieldError, nameField, sheetLook } from "./looks";
 
 answerWith(async (key) => {
   const said = await appSays(key, true);

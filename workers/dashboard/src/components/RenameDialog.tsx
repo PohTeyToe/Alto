@@ -1,9 +1,8 @@
 import { useState } from "react";
-import { EMOJI } from "../lib/app-icon";
-import { createAppGrid, nameField } from "./CreateAppDialog";
+import { EMOJI } from "../lib/emoji";
 import { Dialog, dialogActions } from "./Dialog";
 import { Icon } from "./Icon";
-import { sheetLook } from "./looks";
+import { createAppGrid, nameField, sheetLook } from "./looks";
 
 /**
  * A file's emoji and the rest of its name. The emoji is the start of the name ("🎨 Sketches"), so every place that

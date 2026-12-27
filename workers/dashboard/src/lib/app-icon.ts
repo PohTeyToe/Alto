@@ -28,13 +28,6 @@ export const ICON_COLORS = [
 ] as const;
 export type IconColor = (typeof ICON_COLORS)[number];
 
-export const EMOJI = [
-  "😀", "😎", "🤖", "👻", "🐱", "🐶", "🦊", "🐼", "🦄", "🐝", "🌱", "🌸", "🌈", "⭐️", "🔥", "⚡️",
-  "🌙", "☀️", "🌍", "🍎", "🍕", "☕️", "🎂", "🎮", "🎲", "🎨", "🎵", "🎬", "📷", "📚", "✏️", "📝",
-  "📅", "📌", "📦", "💡", "🔑", "🔒", "🧭", "🗺️", "🚀", "✈️", "🚲", "🏠", "💰", "🛒", "💬", "✉️",
-  "❤️", "✅", "⏰", "🏆", "🧩", "🧪", "🔭", "💎", "🎁", "🏃", "🧘", "🎯", "📈", "🛠️", "🧠", "👋",
-] as const;
-
 /** The image's side in the file. Icons are drawn at 96px and under, twice that on a dense screen. */
 export const IMAGE_SIZE = 256;
 
