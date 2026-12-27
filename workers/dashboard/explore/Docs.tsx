@@ -114,7 +114,8 @@ function Outline({ doc, drawn, children }: { doc: Doc; drawn: boolean; children?
     if (!headings.length) return;
     const scroller = headings[0].closest(".main") ?? window;
     const update = () => {
-      const line = (scroller instanceof Element ? scroller.getBoundingClientRect().top : 0) + 120;
+      // A few pixels under where a link to a heading puts it (docs.css), which the phone's status bar and its row move.
+      const line = (scroller instanceof Element ? scroller.getBoundingClientRect().top : 0) + parseFloat(getComputedStyle(headings[0]).scrollMarginTop) + 8;
       setCurrent(headings.find((h) => h.getBoundingClientRect().top <= line)?.id ?? "");
     };
     scroller.addEventListener("scroll", update, { passive: true });
@@ -149,22 +150,38 @@ function ReadingRow({ doc, drawn, onSearch }: { doc: Doc; drawn: boolean; onSear
     const title = el.parentElement!.querySelector(".ex-doc h1")!;
     const main = el.closest(".main");
     const low = matchMedia("(max-height: 500px)");
-    let last = 0, anchor = "";
+    let last = 0, anchor = "", jumping = false;
+    let ended: ReturnType<typeof setTimeout>;
     const update = () => {
       const at = main ? main.scrollTop : scrollY;
       const past = title.getBoundingClientRect().bottom < el.getBoundingClientRect().top;
       const inUse = !!el.querySelector("[open], :focus-visible");
       const up = at < last, still = at === last;
-      // A jump to a heading still needs the title, even in landscape.
-      const jumped = !!location.hash && location.hash !== anchor;
-      anchor = past ? location.hash : "";
+      // A jump to a heading still needs the title, even in landscape. A smooth one is many scrolls, and is over once
+      // they stop: by time, as Safari has scrollend only since 26.2.
+      if (location.hash && location.hash !== anchor) jumping = location.hash !== "#guide-top";
+      anchor = location.hash;
+      clearTimeout(ended);
+      ended = setTimeout(() => (jumping = false), 150);
+      const show = !low.matches || jumping || up;
       last = at;
-      setShown((was) => inUse || (past && (!low.matches || jumped || up || (still && was))));
+      setShown((was) => inUse || (past && (show || (still && was))));
+    };
+    // The heading the address has already, pressed again, is a jump too.
+    const press = (e: Event) => {
+      if ((e.target as Element).closest?.('a[href^="#"]')) anchor = "";
     };
     const scroller = main ?? window;
     scroller.addEventListener("scroll", update, { passive: true });
+    document.addEventListener("click", press);
     update();
-    return () => scroller.removeEventListener("scroll", update);
+    // A linked heading is gone to once its chapter is here.
+    anchor = "";
+    return () => {
+      clearTimeout(ended);
+      scroller.removeEventListener("scroll", update);
+      document.removeEventListener("click", press);
+    };
   }, []);
   useEffect(() => {
     if (!open) return;

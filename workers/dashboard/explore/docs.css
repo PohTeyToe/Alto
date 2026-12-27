@@ -735,7 +735,6 @@
     align-items: center;
     gap: 6px;
     color: var(--ink);
-    font: var(--text-ui-strong);
     min-height: 24px;
   }
   .ex-reading .ex-outline a {
