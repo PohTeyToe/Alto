@@ -38,7 +38,7 @@ export const docTerms: Record<string, string[]> = {
   "sharing#stop-sharing": ["unshare", "revoke link", "remove someone", "remove access", "kick out", "kick someone off"],
   "your-data#who-can-read-a-file": ["privacy", "data access", "who can see", "what can alto see"],
   "your-data#close-your-account": ["delete account", "account deletion"],
-  "your-data#leave-a-shared-computer": ["sign out", "log out", "logout", "shared computer", "borrowed laptop", "shared browser", "browser profile", "switch users"],
+  "your-data#leave-a-shared-computer": ["sign out", "signing out", "log out", "logout", "shared computer", "borrowed laptop", "shared browser", "browser profile", "switch users"],
   "stickies": ["sticky notes", "stickies", "post it", "grocery list", "packing list"],
   "pages-comments": ["pages", "comment", "comments", "add comment", "checklist"],
   "slides-deck": ["slides", "slide show", "presentation"],

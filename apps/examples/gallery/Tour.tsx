@@ -44,8 +44,8 @@ const walk: Place[] = [
   { label: "On Home", description: "Open Saturday walk here to go straight to your three files in Library.", desktop: [406, 103, 110, 113], phone: [285, 104, 92, 111] },
   { label: "Folder", picture: "walk-folder", description: "Right-click the folder or touch and hold it. Add to Home puts it on your desktop. Pin puts it in the sidebar.", desktop: [279, 265, 208, 29], phone: [76, 265, 208, 29] },
   { label: "Files", picture: "walk-files", description: "Open the menu of Packing list.pages to share just that file. The route and timetable keep their own sharing settings.", desktop: [219, 151, 110, 112], phone: [9, 151, 123, 112] },
-  { label: "Editor", picture: "walk-invite", description: "Give your friend Editor access if they’ll tick things off. Choose Viewer if they only need to read.", desktop: [476, 130, 78, 35], phone: [208, 153, 78, 37] },
-  { label: "Link access", picture: "walk-invite", description: "Only people added keeps others from joining through a link. Check People to see who’s already on the list.", desktop: [210, 299, 165, 34], phone: [70, 323, 163, 34] },
+  { label: "Editor", picture: "walk-invite", description: "Choose Editor so your friend can tick things off. Check the folder names under their handle before you invite them.", desktop: [476, 118, 78, 35], phone: [208, 131, 78, 37] },
+  { label: "Link access", picture: "walk-invite", description: "Only people added keeps others from joining through a link. Check People to see who’s already on the list.", desktop: [210, 311, 165, 34], phone: [70, 345, 163, 34] },
 ];
 
 const tours = {

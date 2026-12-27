@@ -10,13 +10,13 @@ You and your friend each need an [Alto account](../01-start-here/02-sign-in.md).
 2. Right-click the folder, or touch and hold it on a phone. Choose **Add to Home**. **Pin** adds it to the sidebar.
 3. Open the menu for *Saturday route.canvas*. Choose **Move to…**, open the **Alto cloud** menu, pick *Saturday walk* and choose **Move**. Library takes you into the folder.
 
-![The Saturday walk folder on Home beside Pages, Preview and Canvas.](../screens/walk.png)
-
 ## Add the timetable and checklist
 
 1. [Download the sample timetable (PDF)](https://alto-os.com/explore/docs/Timetable.pdf). In *Saturday walk*, choose **+ → Upload files** and select *Timetable.pdf*. Open the PDF. In **Preview**, look for the first shuttle back at 13:10.
 2. In [Explore](https://alto-os.com/explore), choose **Add** on **Pages**. Reopen *Saturday walk* from Home. Choose **+ → File**, select **Pages**, enter *Packing list* and choose **Create**.
 3. On the page, type `/` on a blank line in the body. Choose **To-do list** and type *Pack the blue mug*. Press Enter and add *Bring sandwiches*.
+
+![The Saturday walk folder on Home beside Pages, Preview and Canvas.](../screens/walk.png)
 
 ## Share just the list
 
