@@ -7,13 +7,14 @@
 // ground, and the bar, the tools and the settings float over it.
 import "./styles.css";
 import { CanvasIcon } from "@hugeicons/core-free-icons";
-import { alto, CloudError, type LiveText, type LiveWorker } from "@alto-os/sdk";
+import { alto, CloudError, type LiveFile, type LiveText, type LiveWorker } from "@alto-os/sdk";
 import { cloudTransport } from "@alto-os/sdk/statewire";
 import { useAppName } from "alto-ui/app-name";
 import { errorText } from "alto-ui/error-text";
 import { Icon, Skeleton, SkeletonReveal, Waiting, type Connection } from "alto-ui/kit";
 import { sameItems, useKept } from "alto-ui/shared-kept";
 import { useCanWrite } from "alto-ui/live";
+import { moveIn as move, type MoveIn } from "alto-ui/move-in";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { useStatewire, type Statewire } from "statewire";
@@ -119,10 +120,10 @@ function useHere(): boolean {
   return here && !shownInside;
 }
 
-/** The file's board, live for everyone on it. `moveIn`: where this browser kept boards (kept), to move into it. */
+/** The file's board, live for everyone on it. `moveIn`: where this browser kept boards (kept), to move into it (moveOf). */
 function LiveBoard({ worker, moveIn }: { worker: LiveWorker; moveIn: string[] }) {
   const [transport] = useState(() => cloudTransport<State, Commands>(worker));
-  const { state, commands, connection, setContext } = useStatewire<State | undefined, Commands>({ transport, optimistic: fold });
+  const { state, getState, commands, connection, setContext } = useStatewire<State | undefined, Commands>({ transport, optimistic: fold });
   const canEdit = useCanWrite(worker);
   const [tab] = useState(() => newId());
   const [profileNames, setProfileNames] = useState<Record<string, string>>({});
@@ -196,8 +197,9 @@ function LiveBoard({ worker, moveIn }: { worker: LiveWorker; moveIn: string[] })
   useEffect(() => {
     if (!state || moving.current || !moveIn.length) return;
     moving.current = true;
-    // A file's own board always moves into it; the one made signed out, with no file, only into a board with nothing on it.
-    void moveKept(moveIn.filter((key) => key !== LOCAL_KEY || !state.items.length), commands).catch((e: unknown) => console.error("[canvas] this browser's board didn't all move into the file; it stays here, and moves on the next open:", e));
+    void (async () => {
+      for (const key of moveIn) await move(moveOf(key, worker.id, getState as () => State, commands));
+    })().catch((e: unknown) => console.error("[canvas] this browser's board didn't all move into the file; it stays here, and moves on the next open:", e));
   }, [state, commands, moveIn]);
   // The others, by the names their accounts have; one whose account shows none is a guest. An agent, by its own.
   const others = useMemo(
@@ -238,22 +240,42 @@ function boardIn(text: string, was?: State): State | undefined {
 const kept = (key: string) => boardIn(localStorage.getItem(key) ?? "");
 
 /**
- * Moves the boards this browser kept into the file: their pictures, then their items, each under its own id and where
- * it was, so one the file has already (a move cut short, run again) adds nothing. A board leaves this browser once all
- * of it is in the file.
+ * How the board this browser kept under `key` moves into the file `to` (alto-ui/move-in): each item under its own id and
+ * where it was, its picture before it. The board made signed out, with
+ * no file, goes only into one with nothing on it, or one that has some of it: a move cut short before moves were remembered.
  */
-async function moveKept(keys: string[], send: Send) {
-  for (const key of keys) {
-    const items = kept(key)?.items ?? [];
-    for (const item of items) {
-      const data = item.kind === "image" ? localStorage.getItem(pictureKey(key, item.image)) : null;
-      if (data) await send.image((item as { image: string }).image, data);
-    }
-    // One whose picture this browser lost would be refused, and the rest with it.
-    const whole = items.filter((item) => item.kind !== "image" || localStorage.getItem(pictureKey(key, item.image)));
-    for (const batch of batches(whole)) await send.add(batch);
-    for (const name of Object.keys(localStorage)) if (name === key || name.startsWith(`${key}/image/`)) localStorage.removeItem(name);
-  }
+function moveOf(key: string, to: string, board: () => State, send: Send): MoveIn {
+  const items = (parts: { what: unknown }[]) => parts.map((p) => p.what as Item);
+  const has = (id: string) => board().items.some((item) => item.id === id);
+  return {
+    key,
+    to,
+    read() {
+      const state = kept(key);
+      return state && { parts: state.items.map((item) => ({ id: item.id, what: item })) };
+    },
+    takes: (parts) => key !== LOCAL_KEY || !board().items.length || parts.some((p) => has(p.id)),
+    has,
+    next: (left) => left.slice(0, batches(items(left))[0]!.length),
+    async add(parts) {
+      const whole: Item[] = [];
+      for (const item of items(parts)) {
+        const data = item.kind === "image" ? localStorage.getItem(pictureKey(key, item.image)) : null;
+        if (item.kind === "image" && data) await send.image(item.image, data);
+        // One whose picture this browser lost would be refused, and the rest with it.
+        if (item.kind !== "image" || data) whole.push(item);
+      }
+      if (whole.length) await send.add(whole);
+    },
+    // Whole, so what one no longer has is taken away.
+    change: (parts) => send.change(items(parts).map((item) => ({ group: null, lock: null, from: null, to: null, ...item }))),
+    drop: () => dropKept(key),
+  };
+}
+
+/** Takes the board kept under `key` out of this browser, with its pictures. */
+function dropKept(key: string) {
+  for (const name of Object.keys(localStorage)) if (name === key || name.startsWith(`${key}/image/`)) localStorage.removeItem(name);
 }
 
 /** Too much for a link: what it holds, and the two ways on. */
@@ -316,7 +338,7 @@ function LocalBoard({ storage, first, onLinked }: { storage: string; first?: () 
     await alto.shareFile(text);
     const live = await alto.liveText();
     if (!live) throw new Error("The link was made, but this page couldn't join it. Open the board again.");
-    for (const name of Object.keys(localStorage)) if (name === storage || name.startsWith(`${storage}/image/`)) localStorage.removeItem(name);
+    dropKept(storage);
     onLinked(live);
   }
   return (
@@ -468,14 +490,13 @@ async function start(): Promise<Shown> {
   const link = await alto.liveText().catch(() => undefined);
   if (link) return { link };
   let id: string | undefined;
-  const moveIn: string[] = [];
+  let file: LiveFile | undefined;
   try {
-    const file = await alto.liveFile();
+    file = await alto.liveFile();
     // A file on this device has no LiveWorker behind it yet: its board stays in this browser until it does. Signed in
     // too, while no host can take it.
     if (file && !file.actor) return { local: localKey(file.id), welcome: file.id === WELCOME_FILE };
     id = file?.actor ?? (await alto.files.open({ kind: "Canvas" }))?.ids[0];
-    if (file) moveIn.push(localKey(file.id));
   } catch (e) {
     if (signedOut(e)) return { local: localKey() };
     return { problem: `Open Canvas from Alto. (${errorText(e)})` };
@@ -483,9 +504,10 @@ async function start(): Promise<Shown> {
   if (!id) return { problem: "Open a board from Alto's Home." };
   try {
     const worker = await alto.liveWorkers.open(id);
-    // The board made signed out, with no file, goes into a file of the person's own, never one shared with them.
-    if (worker.roles.includes("owner") && localStorage.getItem(LOCAL_KEY)) moveIn.push(LOCAL_KEY);
-    return { worker, moveIn: [...new Set(moveIn)] };
+    // Only into a file of the person's own, never one shared with them: what the file kept here while it was on this
+    // device, then the board made signed out, with no file.
+    const keys = worker.roles.includes("owner") ? [...(file ? [localKey(file.id)] : []), LOCAL_KEY] : [];
+    return { worker, moveIn: keys.filter((key) => localStorage.getItem(key)) };
   } catch (e) {
     // Signed out too: a board kept here in its place would pass for the file, empty. In a tab Alto says so over the page,
     // with Sign in.

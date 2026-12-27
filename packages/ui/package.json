@@ -80,6 +80,7 @@
     "./markdown": "./src/markdown.tsx",
     "./marquee": "./src/marquee.ts",
     "./merge-lines": "./src/merge-lines.ts",
+    "./move-in": "./src/move-in.ts",
     "./once": "./src/once.ts",
     "./once-host": "./src/once-host.ts",
     "./rebase": "./src/rebase.ts",
