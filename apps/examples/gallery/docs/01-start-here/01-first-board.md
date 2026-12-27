@@ -34,7 +34,7 @@ The tab may say **Canvas 2**. If you see **Welcome**, you’ve opened the sample
 
 To invite just one friend, use an Alto account for each of you.
 
-1. Choose **Share**, then **Add people** if offered. If you’re signed out, **Create link** gives anyone with the link edit access you can’t turn off.
+1. Choose **Share**. If you’re signed out, choose **Sign in** there first, then open **Share** on the board again.
 2. Enter your friend’s **@handle** or **Alto ID**, choose **Editor** and select **Invite**. Ask them to choose **Accept** on Home and add a picnic spot. You should both see it.
 3. Reopen **Share**. Check **People** for just you and your friend. **Link access** should say **Only people added**. [Change who has access](../02-apps-and-files/03-sharing.md#stop-sharing).
 

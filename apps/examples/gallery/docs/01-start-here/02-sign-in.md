@@ -25,7 +25,7 @@ Sign in to your own account **in the browser and profile where you started**. An
 
 **Everyone on a shared Stickies board can read the notes you move into it.** For private notes, [check who has access](../02-apps-and-files/03-sharing.md#stop-sharing) first, including pending invitations and connected agents. The move prompt can’t show those.
 
-A [Canvas board shared without an account](../02-apps-and-files/03-sharing.md#canvas-boards-shared-without-an-account) stays on its guest link. Signing in can’t give you ownership.
+A board on an [older link made without an account](../02-apps-and-files/03-sharing.md#older-links-made-without-an-account) stays on that link. Signing in can’t give you ownership.
 
 If the app says some items may still be on this device, keep this browser’s data, check your connection and choose **Try again**.
 

@@ -3,8 +3,8 @@
 // and an agent's item shows the moment it is added. Signed out, or on a file still on this device, it is a board in
 // this browser, which is only a cache (Safari wipes it at every quit). Signed in, it moves into the person's own file:
 // by itself while that is empty and nobody else is seen to have it, else once they say yes (alto-ui/move-in).
-// Shared from this browser, it is a link's board (link.ts): in the cloud with no owner, live for everyone who has the
-// link, with no account. Drawn with the kit (alto-ui/kit, .claude/skills/alto-app/design.md): the board is the
+// Sharing takes an account (alto.share). A board shared before it did is a link's board (link.ts): in the cloud with no
+// owner, live for everyone who has the link. Drawn with the kit (alto-ui/kit, .claude/skills/alto-app/design.md): the board is the
 // ground, and the bar, the tools and the settings float over it.
 import "./styles.css";
 import { CanvasIcon } from "@hugeicons/core-free-icons";
@@ -26,7 +26,7 @@ import { Board, type Send } from "./board";
 import { EMPTY, LINK_CHARS, LINK_IMAGE_CHARS, merge, parse, stampNow, textOf, type Linked } from "./link";
 import { endsOf } from "./geometry";
 import { batches, newId } from "./ops";
-import { ShareByLink } from "./share";
+import { LinkDialog } from "./share";
 import { welcome, WELCOME_FILE } from "./welcome";
 
 // Shown inside another page (Alto's Home shows a file as a widget; another app shows one with alto.embedFile): the
@@ -336,16 +336,14 @@ const FULL: Toast = { id: 1, problem: true, ...fullNote("board") };
 /** The board is gone from this browser, and was changed here since. */
 const GONE: Toast = { id: 2, problem: true, ...goneNote("board") };
 
-/** Too much for a link: what it holds, and the two ways on. */
-const TOO_BIG = "A board shared by a link holds about 500 KB. Take some pictures or drawing off it, or sign in to share it from your account.";
+/** Too much for a link: what it holds, and the way on. */
+const TOO_BIG = "A board shared by a link holds about 500 KB. Take some pictures or drawing off it.";
 
 /**
  * A board kept in this browser only, under `storage`: nobody else is on it and agents can't reach it. Every window that
- * has it open shares it (alto-ui/shared-kept). Its Share makes
- * it a link anyone can open with no account (ShareByLink): the board goes to the cloud as that link's text, this page
- * goes on as one of the link's (`onLinked`, LinkBoard), and what this browser kept of it goes, since the link has it.
+ * has it open shares it (alto-ui/shared-kept).
  */
-function LocalBoard({ storage, first, onLinked }: { storage: string; first?: () => State; onLinked: (live: LiveText) => void }) {
+function LocalBoard({ storage, first }: { storage: string; first?: () => State }) {
   // Where this browser's storage is full, the board goes on in this page, which says so (FULL).
   const [state, change, unkept] = useKept<State>(storage, boardIn, () => {
     if (!first) return { items: [], settings: DEFAULTS };
@@ -361,7 +359,6 @@ function LocalBoard({ storage, first, onLinked }: { storage: string; first?: () 
   });
   /** The data of pictures taken out of this browser to make room (sweep), for an undo. */
   const memory = useRef(new Map<string, string>());
-  const [sharing, setSharing] = useState(false);
   /** The person closed the note that the last change isn't kept: it is back with the next that isn't. */
   const [closed, setClosed] = useState(false);
   const latest = useRef(state);
@@ -412,23 +409,9 @@ function LocalBoard({ storage, first, onLinked }: { storage: string; first?: () 
   });
   const picture = (id: string) => memory.current.get(id) ?? localStorage.getItem(pictureKey(storage, id));
   const pictures = useCallback(async (id: string) => picture(id), [storage]);
-  async function link() {
-    const now = Date.now();
-    const images = Object.fromEntries(state.items.flatMap((item) => (item.kind === "image" && picture(item.image) ? [[item.image, picture(item.image)!]] : [])));
-    const text = textOf({ items: state.items, settings: state.settings, settingsAt: now, at: Object.fromEntries(state.items.map((item) => [item.id, now])), gone: {}, images });
-    if (text.length > LINK_CHARS) throw new Error(TOO_BIG);
-    await alto.shareFile(text);
-    const live = await alto.liveText();
-    if (!live) throw new Error("The link was made, but this page couldn't join it. Open the board again.");
-    dropKept(storage);
-    onLinked(live);
-  }
   return (
-    <>
-      {/* Its pictures are kept as small as a link's, so the board can become one. */}
-      <Board state={state} send={send} canEdit connection={HERE} pictures={pictures} keepPicture={send.image} pictureMax={LINK_IMAGE_CHARS} movingOut={() => movingOut(storage)} onShare={async () => setSharing(true)} note={!unkept || closed ? undefined : unkept === "gone" ? GONE : FULL} onCloseNote={(id) => (id === FULL.id || id === GONE.id) && setClosed(true)} />
-      <ShareByLink open={sharing} onOpenChange={setSharing} onCreate={link} onPeople={() => (setSharing(false), void alto.share().catch(() => {}))} />
-    </>
+    // Its pictures are kept small, so that many fit in this browser. Shared from an account only: Alto's sheet says so, with Sign in.
+    <Board state={state} send={send} canEdit connection={HERE} pictures={pictures} keepPicture={send.image} pictureMax={LINK_IMAGE_CHARS} movingOut={() => movingOut(storage)} onShare={() => alto.share()} note={!unkept || closed ? undefined : unkept === "gone" ? GONE : FULL} onCloseNote={(id) => (id === FULL.id || id === GONE.id) && setClosed(true)} />
   );
 }
 
@@ -436,15 +419,14 @@ function LocalBoard({ storage, first, onLinked }: { storage: string; first?: () 
  * A board shared by a link (link.ts): its text is in the cloud with no owner, and everyone who has the link, signed in
  * or not, is on it now. Every change here is written to it a moment later, whole; what others write is merged with
  * what is here, item by item, its stamps held to when the cloud stored it, and written back when this page had more.
- * `sharing`: the link was just made here, and its dialog is open to copy it.
  */
-function LinkBoard({ live, sharing: made = false }: { live: LiveText; sharing?: boolean }) {
+function LinkBoard({ live }: { live: LiveText }) {
   const [board, setBoard] = useState<Linked>();
   /** The board as it is now, for what runs between two draws. */
   const now = useRef<Linked>(EMPTY);
   const [here, setHere] = useState(live.status.state === "live" ? live.status.peers : 1);
   const [connection, setConnection] = useState<Connection>(HERE);
-  const [sharing, setSharing] = useState(made);
+  const [sharing, setSharing] = useState(false);
   const writing = useRef<ReturnType<typeof setTimeout>>(undefined);
   /**
    * When the cloud stored the text last here, and when that came (performance.now): the cloud's clock is at least that
@@ -539,21 +521,21 @@ function LinkBoard({ live, sharing: made = false }: { live: LiveText; sharing?: 
   return (
     <>
       <Board state={state} send={send} canEdit connection={connection} pictures={pictures} keepPicture={send.image} pictureMax={LINK_IMAGE_CHARS} here={here} onShare={async () => setSharing(true)} />
-      <ShareByLink open={sharing} onOpenChange={setSharing} url={live.url} onCreate={async () => {}} onPeople={() => (setSharing(false), void alto.share().catch(() => {}))} />
+      <LinkDialog open={sharing} onOpenChange={setSharing} url={live.url} />
     </>
   );
 }
 
-/** `link`: the board is shared by a link; `sharing`: one just made on this page. `welcome`: the board in this browser is Home's Welcome file, which starts as the Welcome board (welcome.ts). */
-type Shown = { worker?: LiveWorker; local?: string; welcome?: boolean; link?: LiveText; sharing?: boolean; problem?: string; moveIn?: string[] };
+/** `link`: the board is shared by a link. `welcome`: the board in this browser is Home's Welcome file, which starts as the Welcome board (welcome.ts). */
+type Shown = { worker?: LiveWorker; local?: string; welcome?: boolean; link?: LiveText; problem?: string; moveIn?: string[] };
 
 function Page() {
   const [shown, setShown] = useState<Shown>();
   useEffect(() => void start().then(setShown), []);
   if (!shown) return <Opening />;
   if (shown.worker) return <LiveBoard worker={shown.worker} moveIn={shown.moveIn ?? []} />;
-  if (shown.link) return <LinkBoard live={shown.link} sharing={shown.sharing} />;
-  if (shown.local) return <LocalBoard key={shown.local} storage={shown.local} first={shown.welcome ? welcome : undefined} onLinked={(link) => setShown({ link, sharing: true })} />;
+  if (shown.link) return <LinkBoard live={shown.link} />;
+  if (shown.local) return <LocalBoard key={shown.local} storage={shown.local} first={shown.welcome ? welcome : undefined} />;
   return (
     <>
       <div className="alone" role="alert">

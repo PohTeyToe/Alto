@@ -1,10 +1,8 @@
 // Markdown on Alto: each file is one document, kept in its LiveWorker on the person's host (backend/index.ts), or on this
 // device while signed out (store.ts). View renders it; Edit is a plain text box that saves as you type. The first H1 names the file on
 // Home and in Recent. New makes another file; Import and drop fill an empty
-// document, or open the text as a new one. Share opens Alto's Share sheet for a
-// file on a host. On this device, Copy link moves the document to the Alto cloud
-// as a live file (no account; the link is the key) and copies its short link:
-// anyone who opens it sees the document and edits it live.
+// document, or open the text as a new one. Share opens Alto's Share sheet, which takes an account. A document shared
+// before it did is on a link of its own: whoever has it edits the document live, and Copy link copies it again.
 // A viewer of a file on a host only reads it: no Edit, no Import.
 // Drawn with alto-ui, as nomOS and the Board are.
 import "./styles.css";
@@ -72,10 +70,10 @@ let box = 0;
 let carry: { range: [number, number]; scroll: number; focused: boolean } | undefined;
 /** While an input method composes in the text box: a fresh one would end the composition. */
 let composing = false;
-let view = { text, editing, started, message, failed, box, worker };
+let view = { text, editing, started, message, failed, box, worker, linked: false };
 const redraws = new Set<() => void>();
 function redraw() {
-  view = { text, editing, started, message, failed, box, worker };
+  view = { text, editing, started, message, failed, box, worker, linked: !!live };
   for (const r of redraws) r();
 }
 
@@ -247,16 +245,6 @@ function attach(file: LiveText) {
   });
 }
 
-/**
- * Takes the live file just made from this document. Its text is this device's when it was shared, so text here that
- * differs is newer (saved in another window, or typed while the link was made) and goes to the live file.
- */
-async function adopt(file: LiveText) {
-  attach(file);
-  const shared = await file.loaded();
-  if (started && !saveTimer && text !== shared) file.save(text);
-}
-
 function typed(value: string) {
   text = value;
   clearTimeout(saveTimer);
@@ -304,24 +292,11 @@ async function newDocument() {
 
 async function share() {
   await flush();
-  // A file on a host is shared in Alto's Share sheet: its people, their roles and its links.
-  if (worker) return alto.share(worker.id).catch((e: unknown) => say(e instanceof Error && e.message ? e.message : "Couldn't share this document.", 4000));
-  if (!text.trim()) return say("Nothing to share yet.");
-  let url: string;
+  // Alto's Share sheet: people, their roles and the links. For a document on this device it says that sharing takes an
+  // account, with Sign in. One shared by a link of its own, from before it did, has that link to copy again.
+  if (!live) return alto.share(worker?.id).catch((e: unknown) => say(e instanceof Error && e.message ? e.message : "Couldn't share this document.", 4000));
   try {
-    if (live) url = live.url;
-    else {
-      url = (await alto.shareFile(text)).url;
-      const file = await alto.liveText();
-      if (file) await adopt(file);
-      // This document open in another window joins the live file too, or what it saves stays on this device only.
-      channel.postMessage({ type: "shared", id });
-    }
-  } catch (e) {
-    return say(e instanceof Error && e.message ? e.message : "Couldn't share this document.", 4000);
-  }
-  try {
-    await copyText(url);
+    await copyText(live.url);
   } catch {
     return say("The browser blocked copying the link.");
   }
@@ -361,7 +336,6 @@ alto.onRestart(async () => {
 
 // A file made by Import in another tab, or this file saved elsewhere.
 channel.addEventListener("message", (e: MessageEvent<{ type: string; id: string }>) => {
-  if (e.data?.type === "shared" && e.data.id === id && !live) return void join();
   if (e.data?.type !== "saved" || e.data.id !== id || saveTimer) return;
   // A live file hears changes from the cloud instead.
   if (live) return;
@@ -378,15 +352,6 @@ channel.addEventListener("message", (e: MessageEvent<{ type: string; id: string 
     setEditing(keepEditing);
   });
 });
-
-/** Another window shared this document: this one edits the live file from now on, as one opened after would. */
-async function join() {
-  const file = await alto.liveText().catch(() => undefined);
-  if (!file) return;
-  if (live) return file.close();
-  // Typing not yet saved goes to the live file with its save.
-  await adopt(file);
-}
 
 /** The text on the file's host, when it changed there since this page read it (another window, another device). */
 async function refresh() {
@@ -531,8 +496,8 @@ function Markdown() {
             Import
           </Button>
         )}
-        <Button variant="ghost" size="sm" title={worker ? "Share this document" : "Copy a link: anyone with it can open and edit this document"} onClick={() => void share()}>
-          {worker ? "Share" : "Copy link"}
+        <Button variant="ghost" size="sm" title={v.linked ? "Copy the link: anyone with it can open and edit this document" : "Share this document"} onClick={() => void share()}>
+          {v.linked ? "Copy link" : "Share"}
         </Button>
         <span className="min-w-0 flex-1 truncate px-1 text-right text-meta text-muted-foreground" role="status" aria-live="polite">
           {v.message}

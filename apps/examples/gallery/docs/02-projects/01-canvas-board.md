@@ -23,6 +23,6 @@ Choose **Shapes** and draw a circle around the station. Use **Text** for a label
 
 To choose exactly who can edit, [save the board in your account](../01-start-here/02-sign-in.md#bring-a-board-with-you) and [invite a friend as Editor](../02-apps-and-files/03-sharing.md#invite-someone). Ask them to add a third stop. You should see it appear on your board.
 
-If Canvas offers **Create link**, anyone who gets that link can edit the board and you can’t revoke it. [How guest links work](../02-apps-and-files/03-sharing.md#canvas-boards-shared-without-an-account).
+If you’re signed out, **Share** asks you to sign in first. [How sharing works](../02-apps-and-files/03-sharing.md).
 
 For a written plan with comments, [start a page](02-pages-comments.md).

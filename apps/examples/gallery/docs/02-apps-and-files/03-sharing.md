@@ -2,7 +2,7 @@
 
 For a private invitation, share a file from **Alto cloud** with someone by name. You’ll each need an [Alto account](../01-start-here/02-sign-in.md), which includes joining Alto’s Discord during the alpha. Choose **Viewer** if they only need to read.
 
-**Using Canvas without an account?** Its [**Create link** option](#canvas-boards-shared-without-an-account) lets anyone with the link edit, and you can’t turn it off. For a private invitation, choose **Add people** and sign in before you make a link.
+**Not signed in?** Sharing takes an account. Choose **Share** and then **Sign in**. A board or document you started on this device moves into your account when you open it again. Then choose **Share** once more.
 
 ## Invite someone
 
@@ -35,7 +35,7 @@ If someone sends you a link, [sign in](../01-start-here/02-sign-in.md) if asked.
 
 **Can someone still edit after you turned off a link?** Anyone who already joined keeps their role. Turn off the link and check **People** on the original file.
 
-If you made a [Canvas link without an account](#canvas-boards-shared-without-an-account), no one can turn it off. For a file you own in Alto cloud, open **Share**.
+An [older link made without an account](#older-links-made-without-an-account) can’t be turned off. For a file you own in Alto cloud, open **Share**.
 
 1. Under **Link access**, choose **Only people added**.
 2. Under **People**, open the role beside each person who should lose access. Choose **Remove**, or change **Editor** to **Viewer** to keep read access. Withdraw any outstanding invitations you no longer want.
@@ -69,12 +69,10 @@ Closing access or moving the file to Trash also invalidates temporary download a
 
 Check **Share** separately for people, links and [connected agents](../03-ai-and-agents/06-connect-an-agent.md#revoke-access).
 
-## Canvas boards shared without an account
+## Older links made without an account
 
-If Canvas offers **Create link** and **Add people**, those choices work differently.
+Until December 27, 2026, a Canvas board or a Markdown document could be shared by a link with no account. No new ones are made. Links from before still work: anyone with the link can open the board and edit it, and **Share** on it copies the link again.
 
-**Create link** turns the board into a live board anyone with the link can edit. No one owns the board. Signing in later doesn’t make you its owner. No one can remove a person or turn off that link. Removing the board from your device leaves the shared board available. Alto deletes it after 90 days without anyone opening it.
+No one owns such a board. Signing in doesn’t make you its owner, and no one can remove a person or turn off the link. Removing the board from your device leaves the shared board available. Alto deletes it after 90 days without anyone opening it. It holds about 500 KB, so a large picture can fill it.
 
-A link board holds about 500 KB. A large picture can fill it. For more room, save the board in your account before sharing.
-
-For a private follow-up, start a [new Canvas file](../01-start-here/01-first-board.md#start-a-blank-board) in your account. Copy over the text you want to keep and add the pictures you need. [Invite people by name](#invite-someone) there. The original link still opens the first board.
+To go on in private, start a [new Canvas file](../01-start-here/01-first-board.md#start-a-blank-board) in your account. Copy over the text you want to keep and add the pictures you need. [Invite people by name](#invite-someone) there. The original link still opens the first board.
