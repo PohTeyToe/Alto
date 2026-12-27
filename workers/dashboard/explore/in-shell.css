@@ -35,6 +35,7 @@
 }
 /* The docs' lists beside an article end above them too. They hold under .main's own room for the header, so that counts again. */
 .explore-page {
+  --reading-top: 0px;
   --reader-end: calc(var(--header-h) + var(--corner-room) + var(--safe-bottom));
 }
 /* Wider, only the page's end leaves them room. */

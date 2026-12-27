@@ -1,5 +1,5 @@
 // Guides and examples in the standalone site and the Alto shell. Only this reader loads the articles.
-import { Suspense, use, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type MouseEvent, type ReactNode } from "react";
+import { Suspense, use, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type MouseEvent, type ReactNode, type Ref } from "react";
 import { escapes } from "alto-ui/keys";
 import { ArticleBody } from "../../../apps/examples/gallery/Article.tsx";
 import docs from "virtual:docs";
@@ -7,7 +7,7 @@ import { readChapter } from "./doc-content";
 import { DocStarts } from "./DocStarts";
 import { DocSearch } from "./DocSearch";
 import { chapterOf, docPath, markdownPath, plainPress, SECTIONS, toHeading, type Category, type Doc } from "./doc-list";
-import { Button, CodeBlock, Icon } from "./ds";
+import { Button, CodeBlock, Icon, IconButton } from "./ds";
 import { ErrorBoundary } from "../src/components/ErrorBoundary";
 
 type Go = (path: string) => void;
@@ -65,7 +65,7 @@ function Index({ go, missing }: { go: Go; missing: boolean }) {
   );
 }
 
-function Sidebar({ doc, go }: { doc: Doc; go: Go }) {
+function Sidebar({ doc, go, search }: { doc: Doc; go: Go; search: Ref<() => void> }) {
   const nav = useRef<HTMLElement>(null);
   const toggle = useRef<HTMLButtonElement>(null);
   const chapters = useId();
@@ -93,7 +93,7 @@ function Sidebar({ doc, go }: { doc: Doc; go: Go }) {
       }}>
         Browse <Icon name="arrow-down-01" size={14} />
       </button>
-      <DocSearch go={go} />
+      <DocSearch go={go} open={search} />
       <nav id={chapters} ref={nav} aria-label="Alto guides" data-open={expanded}>
         {sections.map(({ key, title, groups, icon }) => (
           <details key={key} open={doc.category === key}>
@@ -130,6 +130,65 @@ function Outline({ doc, drawn }: { doc: Doc; drawn: boolean }) {
           onClick={(e) => { if (plainPress(e)) e.currentTarget.closest("details")?.removeAttribute("open"); }}>{title}</a>
       ))}
     </nav>
+  );
+}
+
+/**
+ * Where there is no room beside the article (docs.css): a row over its top once its title has scrolled away, with the
+ * title, which opens its headings, and search. In a low window it makes way while the page scrolls down.
+ */
+function ReadingRow({ doc, drawn, onSearch }: { doc: Doc; drawn: boolean; onSearch: () => void }) {
+  const row = useRef<HTMLDivElement>(null);
+  const headings = useRef<HTMLDetailsElement>(null);
+  const [shown, setShown] = useState(false);
+  const [open, setOpen] = useState(false);
+  useEffect(() => {
+    const el = row.current!;
+    const title = el.parentElement!.querySelector(".ex-doc h1")!;
+    const main = el.closest(".main");
+    const low = matchMedia("(max-height: 500px)");
+    let last = 0;
+    const update = () => {
+      const at = main ? main.scrollTop : scrollY;
+      const past = title.getBoundingClientRect().bottom < el.getBoundingClientRect().top;
+      const inUse = !!el.querySelector("[open], :focus-visible");
+      const up = at < last, still = at === last;
+      last = at;
+      setShown((was) => inUse || (past && (!low.matches || up || (still && was))));
+    };
+    const scroller = main ?? window;
+    scroller.addEventListener("scroll", update, { passive: true });
+    update();
+    return () => scroller.removeEventListener("scroll", update);
+  }, []);
+  useEffect(() => {
+    if (!open) return;
+    const away = (e: Event) => {
+      if (!headings.current?.contains(e.target as Node)) headings.current?.removeAttribute("open");
+    };
+    document.addEventListener("pointerdown", away);
+    document.addEventListener("focusin", away);
+    return () => {
+      document.removeEventListener("pointerdown", away);
+      document.removeEventListener("focusin", away);
+    };
+  }, [open]);
+  return (
+    <div className="ex-reading" ref={row} data-shown={shown}>
+      <div>
+        {doc.headings.length > 0 ? (
+          <details ref={headings} onToggle={(e) => setOpen(e.currentTarget.open)} onKeyDown={(e) => {
+            if (!open || !escapes(e)) return;
+            e.currentTarget.removeAttribute("open");
+            e.currentTarget.querySelector("summary")!.focus();
+          }}>
+            <summary aria-label={`${doc.title}: on this page`}><span>{doc.title}</span><Icon name="arrow-down-01" size={14} /></summary>
+            {open && <Outline doc={doc} drawn={drawn} />}
+          </details>
+        ) : <span>{doc.title}</span>}
+        <IconButton icon="search-01" label="Search docs" size="lg" aria-haspopup="dialog" onClick={onSearch} />
+      </div>
+    </div>
   );
 }
 
@@ -231,9 +290,12 @@ function Article({ doc, go }: { doc: Doc; go: Go }) {
   const group = docs.filter((p) => p.category === doc.category);
   const i = group.indexOf(doc);
   const before = group[i - 1], after = group[i + 1];
+  const search = useRef<() => void>(null);
   return (
+    <>
+    <ReadingRow key={`row-${doc.slug}`} doc={doc} drawn={drawn} onSearch={() => search.current?.()} />
     <div className="ex-reader">
-      <Sidebar doc={doc} go={go} />
+      <Sidebar doc={doc} go={go} search={search} />
       <article className="ex-doc ex-prose" key={doc.slug}>
         <header>
           <div className="ex-doc-meta">{doc.group} <span>·</span> {doc.minutes} min read</div>
@@ -269,6 +331,7 @@ function Article({ doc, go }: { doc: Doc; go: Go }) {
         <Markdown doc={doc} />
       </aside>
     </div>
+    </>
   );
 }
 

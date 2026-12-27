@@ -1,5 +1,5 @@
 // Local search across titles, headings and the text under each heading. Keep the best passage per page.
-import { useEffect, useId, useMemo, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from "react";
+import { useEffect, useId, useImperativeHandle, useMemo, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type Ref } from "react";
 import { commitFirst, composing, escapes } from "alto-ui/keys";
 import { destination, openSearch, results } from "./doc-matches";
 import { docIcon, plainPress } from "./doc-list";
@@ -10,7 +10,8 @@ type Match = ReturnType<typeof results>[number];
 /** Split by a pattern in one group, every second piece is a match. */
 const highlight = (text: string, mark?: RegExp) => (mark ? text.split(new RegExp(`(${mark.source})`, mark.flags)).map((piece, i) => (i % 2 ? <mark key={i}>{piece}</mark> : piece)) : text);
 
-export function DocSearch({ go }: { go: (path: string) => void }) {
+/** `open`: opens it from elsewhere on the page. */
+export function DocSearch({ go, open }: { go: (path: string) => void; open?: Ref<() => void> }) {
   const dialog = useRef<HTMLDialogElement>(null);
   const list = useId();
   const [query, setQuery] = useState("");
@@ -27,6 +28,7 @@ export function DocSearch({ go }: { go: (path: string) => void }) {
     dialog.current?.showModal();
     dialog.current?.querySelector("input")?.focus();
   }
+  useImperativeHandle(open, () => show);
   function choose(item: Match) {
     dialog.current?.close();
     go(destination(item));

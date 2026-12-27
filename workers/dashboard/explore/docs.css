@@ -310,7 +310,7 @@
   padding-bottom: 16px;
   border-bottom: 1px solid var(--line-strong);
 }
-.ex-outline-small, .ex-tools-small {
+.ex-outline-small, .ex-tools-small, .ex-reading {
   display: none;
 }
 .ex-doc-tools {
@@ -660,6 +660,74 @@
   .ex-chapters .ex-docs-back {
     align-self: center;
   }
+  /* No room of its own, so the page is as high with it as without. */
+  .ex-reading {
+    display: block;
+    position: sticky;
+    top: var(--reading-top, 60px);
+    z-index: 2;
+    height: 0;
+  }
+  .ex-reading > div {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-height: 44px;
+    box-sizing: border-box;
+    padding-inline: 22px 12px;
+    background: var(--ground);
+    border-bottom: 1px solid var(--line-strong);
+    font: var(--text-body-strong);
+    transition: opacity 150ms ease-out, visibility 150ms;
+  }
+  .ex-reading[data-shown="false"] > div {
+    visibility: hidden;
+    opacity: 0;
+  }
+  .ex-reading :is(details, div > span) {
+    flex: 1;
+    min-width: 0;
+  }
+  .ex-reading summary {
+    min-height: 43px;
+    margin-left: -8px;
+    padding-left: 8px;
+  }
+  .ex-reading summary:focus-visible {
+    outline-offset: -4px;
+  }
+  .ex-reading summary .hs-icon:last-child {
+    margin-left: 0;
+    flex: none;
+  }
+  .ex-reading span:first-child {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .ex-reading .ex-outline {
+    position: absolute;
+    inset-inline: 0;
+    top: 44px;
+    max-height: min(50dvh, 420px);
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    box-sizing: border-box;
+    padding: 4px 22px 12px;
+    background: var(--ground);
+    border-bottom: 1px solid var(--line-strong);
+  }
+  .ex-reading .ex-outline > span {
+    display: none;
+  }
+  .ex-reading .ex-outline a {
+    font: var(--text-body);
+    padding-block: 8px;
+  }
+  /* What a link, a search result or the keyboard goes to stands under the row. */
+  .ex-docs .ex-doc :is(h2, h3, a, button, summary) {
+    scroll-margin-top: calc(var(--header-h, 60px) + 44px + var(--space-12));
+  }
   .ex-browse {
     display: inline-flex;
     align-items: center;
@@ -741,6 +809,9 @@
   .ex-reader {
     padding-inline: 18px;
   }
+  .ex-reading > div, .ex-reading .ex-outline {
+    padding-left: 18px;
+  }
   .ex-find-docs .hs-kbd {
     display: none;
   }
@@ -780,6 +851,9 @@
   }
 }
 @media (prefers-reduced-motion: reduce) {
+  .ex-reading > div {
+    transition: none;
+  }
   html {
     scroll-behavior: auto;
   }
