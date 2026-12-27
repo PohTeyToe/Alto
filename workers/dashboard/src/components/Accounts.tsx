@@ -1,8 +1,9 @@
-import { useEffect, useRef, useState, type FormEvent } from "react";
+import { useEffect, useId, useRef, useState, type FormEvent } from "react";
 import { useNavigate } from "react-router";
+import { Fold } from "alto-ui/kit/fold";
 import { Avatar } from "./Avatar";
 import { CLOUD_NAME, useAccounts, type ShellAccount } from "../lib/accounts";
-import { allowedShells, endFileAgent, fileAgents, isUnread, myHandle, myStorage, removeShell, setMyHandle, signOut, type AllowedShell, type FileAgent } from "../lib/cloud";
+import { allowedShells, endFileAgent, fileAgents, isUnread, myHandle, myStorage, removeShell, setMyHandle, signOut, useAccount, type AllowedShell, type FileAgent } from "../lib/cloud";
 import { signIn } from "../lib/sign-in";
 import { CLOUD } from "../lib/live-workers/model";
 import { amount } from "../../../cloud/person-storage";
@@ -154,8 +155,49 @@ function AccountRow({ account: a, isDefault }: { account: ShellAccount; isDefaul
       )}
       {a.host === CLOUD && a.id && <CloudAgents />}
       {a.host === CLOUD && a.id && <AllowedShells />}
+      {a.host === CLOUD && a.id && <CloseAccount />}
       {a.host !== CLOUD && <AgentSignIns host={a.host} />}
     </li>
+  );
+}
+
+const CLOSE_AT = "privacy@assistant-ui.com";
+
+/**
+ * How closing the account goes, as the terms and the privacy policy say: people do it, on an email
+ * (workers/cloud/DELETING-ACCOUNTS.md). Nothing here deletes anything.
+ */
+function CloseAccount() {
+  const [open, setOpen] = useState(false);
+  const account = useAccount();
+  const email = account.status === "signed-in" ? account.user.email : null;
+  const id = useId();
+  const body = `Please close my Alto account${email ? ` (${email})` : ""} and delete my files.\n\nMy assistant-ui sign-in (delete it too, or keep it): `;
+  return (
+    <div className="mt-3.5">
+      <button type="button" className={`${ghostButton} -ml-2.5`} aria-expanded={open} aria-controls={id} onClick={() => setOpen(!open)}>
+        Close account
+      </button>
+      <Fold id={id} open={open}>
+        <div className="text-ui text-muted-foreground max-w-[64ch] [&_p]:mt-2 [&_p]:mb-0 [&_ul]:mt-2 [&_ul]:mb-0 [&_ul]:pl-4.5 [&_li+li]:mt-1 [&_a]:text-foreground">
+          <p>Signing out keeps your files and everything else in your account. Closing the account deletes your files, chats and connections 30 days after you ask. Until then you can change your mind.</p>
+          <ul>
+            <li>
+              First save what you want to keep: in Library, open a file's menu and choose Export data (.zip). Some apps' files can't be exported.{" "}
+              <a href="/docs/copies-and-trash" target="_blank" rel="noopener">How to export</a>
+            </li>
+            <li>Files you shared go for everyone on them. Copies others made stay, and so does what you wrote in their files.</li>
+            <li>Apps you published can leave the store, but aren't deleted: other people's files run on them.</li>
+          </ul>
+          <p>
+            We do it by hand, so send an email{email && <> from {email}</>}. Your sign-in also opens assistant-ui's other products: say whether to keep it.
+          </p>
+          <p>
+            <a href={`mailto:${CLOSE_AT}?subject=${encodeURIComponent("Close my Alto account")}&body=${encodeURIComponent(body)}`}>Write to {CLOSE_AT}</a>
+          </p>
+        </div>
+      </Fold>
+    </div>
   );
 }
 

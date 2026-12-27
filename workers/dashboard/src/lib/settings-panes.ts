@@ -21,9 +21,9 @@ const HAS: Record<SettingsPane, string[]> = {
   ai: ["Anthropic API key", "Transcription", "ElevenLabs API key"],
   roles: Object.values(ROLES).map((r) => r.title),
   connections: ["GitHub", "Atmosphere", "Servers"],
-  notifications: ["This device", "Your devices"],
+  notifications: ["This device", "Your devices", "Lost a device?"],
   permissions: [],
-  accounts: ["Manage accounts", "Add account", "Storage", "Privacy policy", "Terms"],
+  accounts: ["Manage accounts", "Add account", "Storage", "Close account", "Privacy policy", "Terms"],
 };
 
 /** A pane, or something in one (`within`, the pane's name). */

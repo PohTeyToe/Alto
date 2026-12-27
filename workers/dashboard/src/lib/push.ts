@@ -8,7 +8,7 @@
 //   account's too); signing out ends it; and at start, one this device holds for anyone but who is signed in here
 //   ends. So a push never shows where its person isn't signed in.
 // - Settings lists the account's devices (by an id, with when each was turned on and what it is, never an endpoint)
-//   and removes any of them, a lost or stolen one too: it gets no more pushes.
+//   and stops any of them, a lost or stolen one too: it gets no more pushes, and stays signed in.
 // - Taking a notice out of the Inbox (its key, Inbox remove) is never a push, since Safari ends a subscription whose
 //   pushes show nothing. The shell closes the notifications whose notice is gone as it opens or comes back into view.
 import { useEffect, useState } from "react";

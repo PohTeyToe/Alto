@@ -26,4 +26,4 @@ Choose **Sign in**. Your browser opens and brings you back to the app. Check the
 2. Next to **This device**, choose **Turn on**. Allow notifications in the browser or device prompt too.
 3. Check **Settings → App permissions** for the individual app. Recent notices also appear in the account menu.
 
-Notifications may show on the lock screen. Choose **Turn off** to stop them here. If you lose a device, use **Remove** under **Your devices** to stop its notifications. [Remove any access to agents](../03-ai-and-agents/05-agents.md#start-from-a-phone-or-browser) separately.
+Notifications may show on the lock screen. Choose **Turn off** to stop them here. If you lose a device, choose **Stop notifications** beside it under **Your devices**. That doesn’t sign it out. Follow the link under **Lost a device?** to sign it out in your assistant-ui account. Alto there can go on for about an hour, and what it already keeps stays on it. [Remove any access to agents](../03-ai-and-agents/05-agents.md#start-from-a-phone-or-browser) separately.

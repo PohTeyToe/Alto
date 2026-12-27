@@ -48,7 +48,7 @@ import { DEVICE_PUSH_TEXT, PUSH_READY, loadCloudPush, loadPushDevices, removePus
 import type { PushDeviceSummary } from "../../../cloud/push";
 import { ghostButton } from "./Button";
 import { SignInAgain } from "./SignInAgain";
-import { SESSION_APP } from "../lib/agent-sessions";
+import { SESSION_APP, listHosts, whereToRemove } from "../lib/agent-sessions";
 import { ConfirmDialog } from "./HomeSheets";
 import { panelHandle, settingsDialog, settingsHead, settingsHint, settingsLead, settingsSaved } from "./looks";
 
@@ -275,9 +275,9 @@ function Choice<T extends string>({ label, value, choices, disabled, onPick }: {
 }
 
 /**
- * Notifications (src/lib/push.ts): this device's part, turned on here, and every device it's on for, any of which
- * (a lost or stolen one) is removed here. Which apps may send them is each app's grant, under App permissions; the
- * account holds both.
+ * Notifications (src/lib/push.ts): this device's part, turned on here, and every device it's on for, each stopped here.
+ * That signs none out, so for a lost one it says where that is done (LostDevice). Which apps may send them is each app's
+ * grant, under App permissions; the account holds both.
  */
 function NotificationsSection() {
   const account = useAccount();
@@ -328,7 +328,7 @@ function NotificationsSection() {
           {devices && devices.list.length > 0 && (
             <>
               <h3 id="push-devices">Your devices</h3>
-              <p className={settingsHint}>Notifications are on for these. Remove one you lost or no longer use, and it gets no more.</p>
+              <p className={settingsHint}>Notifications are on for these. Stopping them doesn't sign the device out.</p>
               {devices.list.map((d) => {
                 const name = d.label ?? "Unknown device";
                 const added = `${d.id === devices.here ? "This device, added" : "Added"} ${day(d.at)}`;
@@ -337,14 +337,15 @@ function NotificationsSection() {
                     <span>
                       {name} <span className={settingsRowHint}>{added}</span>
                     </span>
-                    <button type="button" className={ghostButton} disabled={busy} aria-label={`Remove ${name} (${added})`} onClick={() => act(() => removePushDevice(d.id))}>
-                      Remove
+                    <button type="button" className={ghostButton} disabled={busy} aria-label={`Stop notifications on ${name} (${added})`} onClick={() => act(() => removePushDevice(d.id))}>
+                      Stop notifications
                     </button>
                   </div>
                 );
               })}
             </>
           )}
+          <LostDevice />
         </>
       )}
       {error && (
@@ -353,6 +354,45 @@ function NotificationsSection() {
         </p>
       )}
     </section>
+  );
+}
+
+/** Where a sign-in ends: the person's assistant-ui account, at the list of what is signed in. */
+const SIGNED_IN_NOW = "https://accounts.assistant-ui.com/account#sessions";
+
+/**
+ * What to do about a lost device. Its sign-in ends at accounts: from then on it can't renew its access (ten minutes at
+ * most), and an app's token it still holds lasts an hour. A computer it was added to, to start agents, keeps it on its
+ * own list: that part shows only for someone who has such a computer.
+ */
+function LostDevice() {
+  const [adding, setAdding] = useState<Map<string, string[]>>();
+  useEffect(() => {
+    void listHosts().then(
+      (hosts) => {
+        const by = new Map<string, string[]>();
+        for (const h of hosts) {
+          if (!h.hello?.devices?.length) continue;
+          const where = whereToRemove(h.hello);
+          by.set(where, [...(by.get(where) ?? []), h.name]);
+        }
+        setAdding(by);
+      },
+      () => {},
+    );
+  }, []);
+  return (
+    <>
+      <h3>Lost a device?</h3>
+      <p className={settingsHint}>
+        <a className="text-inherit" href={SIGNED_IN_NOW} target="_blank" rel="noopener">Sign it out in your assistant-ui account</a>. Alto there can go on for about an hour. What it already keeps stays on it.
+      </p>
+      {[...(adding ?? [])].map(([where, names]) => (
+        <p key={where} className={settingsHint}>
+          If you set it up to start agents on {names.join(" or ")}, remove it there too. {where}
+        </p>
+      ))}
+    </>
   );
 }
 
