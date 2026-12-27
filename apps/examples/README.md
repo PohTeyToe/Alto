@@ -16,6 +16,17 @@ Before updating the downloads, check that the release appears in `npm view @alto
 Unzip a project from `workers/dashboard/dist/explore/docs/projects/` outside the workspace and follow its
 README to test the install and build before landing the change.
 
+## Edit the docs
+
+Run `pnpm dev` at the repository root and open [localhost:10031/docs](http://localhost:10031/docs). Keep the page you’re writing open as you edit.
+
+- The website and Examples app share Markdown in [`gallery/docs`](gallery/docs) and [`gallery/api`](gallery/api). Name an article `NN-slug.md` and start with one `# Title`. A slug is the public URL. Keep existing slugs and linked headings stable.
+- For a guide, put its slug in the reading order in [`gallery/doc-pages.ts`](gallery/doc-pages.ts). API pages use folder order. Link to an article in the same tree with its relative Markdown path. Across trees, use a route like `#/app-sdk` or `#/app-sdk/startup-and-version`. The site generates links for HTML and downloadable Markdown.
+- If you change a code block with a filename, check [the starter projects](../../workers/dashboard/explore/starters.ts). The ZIP uses that code verbatim. Keep working examples complete and check them outside the workspace against the packages on npm.
+- Run `pnpm explore:build`, `pnpm -C apps/examples build` and `pnpm -C apps/examples api-coverage` at the root. Check the article in the browser, including narrow screens, and its Markdown at `/explore/docs/slug.md`. The generated files are in `workers/dashboard/dist/explore/`.
+
+The [public docs](https://alto-os.com/docs) ship with the dashboard. [Publishing the separate gallery app](#deploy) is a different release.
+
 ## Why
 
 The examples drive Alto's API design. Each one is written the way we'd want people to write Alto apps. Reading
@@ -111,13 +122,10 @@ bases/               the apps an example's agent starts from: react-vite/ (React
                      --frozen-lockfile"] }: from its committed pnpm-lock.yaml, its package.json naming pnpm); static/
                      has none, as it has nothing to install
 gallery/             the gallery site (Vite + React), its dev server routes and its Worker
-  docs/              the Concepts pages (selected from the documentation type dropdown): <nn>-<slug>.md each, then
-                     File format, then each <nn>-<folder>/ as a folder of its own (02-essays/)
-  api/               the API Reference pages (selected from the documentation type dropdown): <nn>-<slug>.md and
-                     <nn>-<folder>/ (01-frame-protocol/, verified against code by `pnpm api-coverage`)
+  docs/              guides and tutorials, with screenshots in screens/ and gallery-only notes in 02-essays/
+  api/               package, CLI and platform reference, checked by pnpm api-coverage
   icons/apps/        the app icons a Docs page's ```dock block shows, named for the app (vs-code.png)
 scripts/             build-apps, coverage, api-coverage, shots, trajectory, base
-tests/               every example in a real embed (Playwright)
 ```
 
 Why folders rather than a field: the folders are the codebases, so what an example holds is what it is, and there is
@@ -199,10 +207,9 @@ An app alone: `pnpm build` in `app/` writes its bundle, `dist/app.wbn`, for any 
 
 ## Deploy
 
-The gallery ships as an Alto app: "Alto examples" in the App Store (Mint store `assistant-ui`, app `examples`), at
-https://appos.assistant-ui.workers.dev/a/did:web:appos.assistant-ui.workers.dev:mint:assistant-ui:examples (a page at
-`#/<slug>`, such as `#/what-is-alto`). Deploy it by hand whenever what the page runs changes, such as
-`@alto-os/host`. From the repo's root:
+[Alto examples](https://alto-os.com/a/did:web:appos.assistant-ui.workers.dev:mint:assistant-ui:examples) is also a standalone app (Mint store `assistant-ui`, app `examples`). Its ID still uses the original publisher domain. Add `#/<slug>` to open an article such as `#/what-is-alto`.
+
+A change to a dependency such as `@alto-os/host` needs a new release of the app. To publish, run these commands from the repository root.
 
 ```sh
 pnpm --dir apps/examples build:app
