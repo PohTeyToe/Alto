@@ -176,9 +176,9 @@ export function walIndex(path: string) {
   };
 }
 
-function pageSizeOf(path: string): number | undefined {
+function pageSizeOf(header: Buffer | undefined): number | undefined {
   // SQLite stores 65536 as 1 in the two bytes at offset 16.
-  const stored = headerOf(path)?.readUInt16BE(16);
+  const stored = header?.readUInt16BE(16);
   return stored === 1 ? 65536 : stored;
 }
 
@@ -189,7 +189,7 @@ function pageSizeOf(path: string): number | undefined {
  * lost pages with zeroes up to a whole one, and nothing would tell the damage any more. Only for altod's own databases:
  * it reads the -wal whole, at once. A box's app writes its own: boxEndsShort.
  */
-function endsShort(path: string, pageSize = pageSizeOf(path)): boolean {
+function endsShort(path: string, pageSize = pageSizeOf(headerOf(path))): boolean {
   const first = pageSize && shortPage(path, pageSize);
   if (!first) return false;
   const wal = existsSync(`${path}-wal`) ? readFileSync(`${path}-wal`) : Buffer.alloc(0);
@@ -198,27 +198,61 @@ function endsShort(path: string, pageSize = pageSizeOf(path)): boolean {
   return !pages?.holdFrom(first);
 }
 
-/**
- * endsShort for a box's database. Its app can write anything there, so altod reads the -wal in pieces, lets its other
- * work go on between them, and throws WalTooBig past `most` bytes. Its size alone says little: SQLite writes a -wal over
- * from its start and leaves the rest.
- */
+/** endsShort for a box's database. A whole last page needs no look at the log on an ordinary start. */
 export async function boxEndsShort(path: string, most: number): Promise<boolean> {
-  const pageSize = pageSizeOf(path);
+  return !(await boxPages(path, most, false));
+}
+
+/** The committed size for an update, including pages that SQLite hasn't checkpointed yet. */
+export async function boxDatabaseBytes(path: string, most: number): Promise<number | undefined> {
+  const db = await boxPages(path, most, true);
+  if (!db || db.header.toString("latin1", 0, 16) !== "SQLite format 3\0") return;
+  if (db.walPages) return db.walPages * db.pageSize;
+  // SQLite's in-header page count is current only when the change counter and version-valid-for agree.
+  if (db.header.readUInt32BE(24) !== db.header.readUInt32BE(92)) return;
+  const pages = db.header.readUInt32BE(28);
+  if (!pages || pages > db.whole) return;
+  return pages * db.pageSize;
+}
+
+async function boxPages(path: string, most: number, measure: boolean) {
+  const file = lstatSync(path);
+  if (!file.isFile() || file.nlink !== 1) return;
+  const header = readHeader(path, measure ? 96 : 28, fsConstants.O_NOFOLLOW);
+  const pageSize = pageSizeOf(header);
   // 512 to 65536, a power of two; anything else is no database.
-  if (!pageSize || pageSize < MIN_PAGE_BYTES || pageSize & (pageSize - 1)) return true;
-  const first = shortPage(path, pageSize);
-  if (!first) return false;
+  if (!header || !pageSize || pageSize < MIN_PAGE_BYTES || pageSize & (pageSize - 1)) return;
+  const whole = Math.floor(file.size / pageSize);
+  const short = file.size % pageSize !== 0;
+  let wal;
+  if (short || (measure && header[18] === 2)) {
+    try {
+      wal = await boxWal(path, pageSize, most);
+    } catch (e) {
+      // A whole database can still use its checkpointed size. A short page needs proof the log can repair it.
+      if (short || !(e instanceof WalTooBig)) throw e;
+    }
+  }
+  // A commit may shrink the database. If it grew, the log must actually hold the pages beyond the main file.
+  if ((short || wal?.pageCount) && !wal?.holdFrom(whole + 1)) return;
+  return { header, pageSize, whole, walPages: wal?.pageCount };
+}
+
+/**
+ * The app can write anything here, so altod reads the -wal in pieces, lets its other work go on between them, and
+ * throws WalTooBig past `most` bytes. SQLite writes a -wal over from its start and leaves the rest.
+ */
+async function boxWal(path: string, pageSize: number, most: number) {
   // Neither a link out of the box's folder nor a pipe that never answers.
   const wal = await open(`${path}-wal`, fsConstants.O_RDONLY | fsConstants.O_NOFOLLOW | fsConstants.O_NONBLOCK).catch((e: NodeJS.ErrnoException) => {
     // None, a link, a socket. Any other error says nothing about the database.
     if (["ENOENT", "ELOOP", "ENXIO"].includes(e.code ?? "")) return undefined;
     throw e;
   });
-  if (!wal) return true;
+  if (!wal) return;
   try {
     const stat = await wal.stat();
-    if (!stat.isFile() || stat.size < WAL_HEADER) return true;
+    if (!stat.isFile() || stat.nlink !== 1 || stat.size < WAL_HEADER) return;
     const limit = Math.min(stat.size, most);
     if (limit < WAL_HEADER) throw new WalTooBig();
     const read = async (buffer: Buffer, at: number) => {
@@ -231,7 +265,7 @@ export async function boxEndsShort(path: string, most: number): Promise<boolean>
       return buffer;
     };
     const pages = walPages(pageSize, await read(Buffer.alloc(WAL_HEADER), 0));
-    if (!pages) return true;
+    if (!pages) return;
     const frameSize = WAL_FRAME + pageSize;
     const perPiece = Math.ceil(WAL_PIECE / frameSize);
     const piece = Buffer.alloc(perPiece * frameSize);
@@ -245,7 +279,7 @@ export async function boxEndsShort(path: string, most: number): Promise<boolean>
       if (!pages.add(batch) || batch.length < length) break;
       at += batch.length;
     }
-    return !pages.holdFrom(first);
+    return pages;
   } finally {
     await wal.close();
   }
@@ -272,6 +306,7 @@ const WAL_PIECE = 1024 * 1024;
  */
 function walPages(pageSize: number, header: Buffer) {
   if (header.length < WAL_HEADER || header.readUInt32BE(8) !== pageSize) return;
+  if ((header.readUInt32BE(0) & ~1) !== 0x377f0682 || header.readUInt32BE(4) !== 3_007_000) return;
   // The last bit of its first number says how the numbers its checksums add up are stored.
   const bigEndian = header.readUInt32BE(0) & 1;
   let [a, b] = [0, 0];
@@ -291,6 +326,9 @@ function walPages(pageSize: number, header: Buffer) {
   let committed = 0;
   let last = 0;
   return {
+    get pageCount() {
+      return last;
+    },
     /** Takes the next frames; false once one isn't whole, as nothing after it counts. */
     add(piece: Buffer): boolean {
       const size = WAL_FRAME + pageSize;
@@ -298,11 +336,12 @@ function walPages(pageSize: number, header: Buffer) {
         const frame = piece.subarray(at, at + size);
         // The -wal is written over from its start: a frame with other salts is from before.
         if (frame.length < size || !frame.subarray(8, 16).equals(salts)) return false;
+        const page = frame.readUInt32BE(0);
+        if (!page) return false;
         sum(frame.subarray(0, 8));
         sum(frame.subarray(WAL_FRAME));
         if (!holds(frame, 16)) return false;
         frames += 1;
-        const page = frame.readUInt32BE(0);
         if (!pages.has(page)) pages.set(page, frames);
         // A commit's last frame says how many pages the database has with it.
         const total = frame.readUInt32BE(4);

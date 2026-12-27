@@ -274,7 +274,9 @@ that rollback nothing is changed on disk. A short page in `liveworker.sqlite` gi
 file the same size or bring back data a previous restore lost.
 
 The app itself writes the `-wal` of `liveworker.sqlite`, so altod reads at most a tenth more of it than `--storage-mb`,
-or than three times that during an update. If that doesn't settle it, the file stays closed and the error says so.
+or than three times that during an update. If that doesn't settle whether a short page can be recovered, the file
+stays closed. If the main file ends on a whole page and the log exceeds that read limit, altod uses the size
+recorded at the last checkpoint for the update.
 
 **Stop altod before you restore any of this**, also for a file it doesn't open. Then replace the file's whole folders,
 `boxes/<id>/` and `host/<id>/`, not single files in them: SQLite keeps an unfinished write beside a database, in
@@ -613,8 +615,9 @@ Known limits:
 - A single SQL statement is checked after it runs, so until it's undone it can take more disk than the limit: 3 GB in
   one test, before `--call-ms` stopped it. After such a stop, the space is freed at the file's next call.
 - While an app's update runs (the new build's constructor and `onUpgrade`), the limit is `--storage-mb` more than
-  twice the file's size. So an update that copies a large table isn't cut off, and a file already over the limit can
-  still be updated, opened and cleaned up.
+  twice the database's committed size at the first try for that build. Pages still in the `-wal` count once, even
+  if the app rewrote them many times. Retries use the same size even if a failed attempt wrote more. An update
+  can copy a large table, and a file already over the limit can still be updated, opened and cleaned up.
 - A new device can read a kept bundle without signing in at `/apps/<hash>.wbn`. GET serves
   the whole bundle or a single byte range. HEAD gives the full size. Someone who knows a public app's hash can tell
   whether this host keeps it.

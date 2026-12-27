@@ -22,6 +22,7 @@ import { BOX_PLATFORM, Blobs, FILE_STORAGE_BYTES, NoMethodError, Schedules, boxM
 import {
   MIN_PAGE_BYTES,
   WalTooBig,
+  boxDatabaseBytes,
   boxEndsShort,
   checkPages,
   headerOf,
@@ -107,13 +108,28 @@ export const DEFAULT_STORAGE_MB = FILE_STORAGE_BYTES / 1024 / 1024;
  * is comes from the owner's limit alone, never from the file, whose length the app sets. An update may write twice the
  * file and the limit (updateRoom), and a file within its limit makes that three times the limit.
  */
-async function checkBoxPages(path: string, storageBytes: number, updating: boolean) {
-  const refused = (why: string) => new FileError("box-start-failed", `${BOX_DATABASE} ends partway through a page${why}`, 503);
-  const short = await boxEndsShort(path, storageBytes * (updating ? 3 : 1) * 1.1).catch((e: unknown) => {
+async function checkBoxPages(
+  path: string,
+  storageBytes: number,
+  mode: "start" | "update" | "retry",
+) {
+  const most = storageBytes * (mode === "start" ? 1 : 3) * 1.1;
+  const refused = (why: string) => new FileError("box-start-failed", `${BOX_DATABASE} ${why}`, 503);
+  const restore = "Stop altod and restore the file's folders from a backup.";
+  try {
+    if (mode === "update") {
+      const size = await boxDatabaseBytes(path, most);
+      if (size === undefined) throw refused(`has no verifiable committed size. ${restore}`);
+      return size;
+    }
+    if (await boxEndsShort(path, most)) throw refused(`ends partway through a page. ${restore}`);
+    return 0;
+  } catch (e) {
     if (!(e instanceof WalTooBig)) throw e;
-    throw refused(`, and its -wal is too big to check for the rest. Start altod with a higher --storage-mb, or stop it and restore the file's folders from a backup.`);
-  });
-  if (short) throw refused(". Stop altod and restore the file's folders from a backup.");
+    throw refused(
+      "ends partway through a page, and its -wal is too big to check for the rest. Start altod with a higher --storage-mb, or stop it and restore the file's folders from a backup.",
+    );
+  }
 }
 
 /**
@@ -555,14 +571,23 @@ function openFile(o: FilesOptions) {
 
     const finishUpgrade = (row: FileRow) => settleBuild(db, o.store, row);
 
-    /**
-     * How big an update to `build` may make the file: the limit and twice the file's size at the first try, so one that
-     * fails and is tried again gets no more, unless the owner raised the limit.
-     */
-    const updateRoom = (build: string) => {
-      const size = statSync(boxDb, { throwIfNoEntry: false })?.size ?? 0;
-      db.prepare("INSERT INTO update_room (id, build, bytes) VALUES (1, ?, ?) ON CONFLICT (id) DO UPDATE SET build = excluded.build, bytes = excluded.bytes WHERE build <> excluded.build").run(build, 2 * size);
-      return (db.prepare("SELECT bytes FROM update_room").get()!.bytes as number) + o.storageBytes;
+    /** Save twice the committed size on the first try. Retries add it to the owner's current limit. */
+    const updateRoom = async (build: string, recovering: boolean) => {
+      // Let SQLite roll back inside the box before measuring, without loading the app twice.
+      if (recovering) {
+        const recovery = await createSandbox({
+          ...boxModules("export class Recovery {}", "Recovery"),
+          files: boxDir(o.dataDir, id),
+          limits: o.limits,
+        });
+        await recovery.stop();
+      }
+      const extra = 2 * (await checkBoxPages(boxDb, o.storageBytes, "update"));
+      db.prepare("INSERT OR REPLACE INTO update_room (id, build, bytes) VALUES (1, ?, ?)").run(
+        build,
+        extra,
+      );
+      return extra;
     };
 
     const logEnd = (e: SandboxError) => o.onAppLog?.(id, `its box ended: ${boxLog(e)}`);
@@ -582,12 +607,23 @@ function openFile(o: FilesOptions) {
       }
       const code = await readFile(codePath(o.dataDir, row.build), "utf8");
       // A rollback journal can repair a short last page. The box opens SQLite before it accepts its first call.
-      const recovering = row.ran && rollsBack(boxDb);
+      const recovering = !!row.ran && rollsBack(boxDb);
       // An update may copy the whole file and more: refused, it would end half done and keep every call out, deletes included.
       const updating = !!row.ran && row.ran !== row.build;
-      if (row.ran && !recovering) await checkBoxPages(boxDb, o.storageBytes, updating);
+      const saved = updating
+        ? db.prepare("SELECT bytes FROM update_room WHERE build = ?").get(row.build)
+        : undefined;
+      const firstTry = updating && !saved;
+      const check = () => checkBoxPages(boxDb, o.storageBytes, updating ? "retry" : "start");
+      if (row.ran && !recovering && !firstTry) await check();
+      const extra = firstTry
+        ? await updateRoom(row.build, recovering)
+        : ((saved?.bytes as number | undefined) ?? 0);
       const box = await createSandbox({
-        ...boxModules(code, row.className, { dropsKeys: true, storageBytes: updating ? updateRoom(row.build) : o.storageBytes }),
+        ...boxModules(code, row.className, {
+          dropsKeys: true,
+          storageBytes: o.storageBytes + extra,
+        }),
         files: boxDir(o.dataDir, id),
         bindings: { [BOX_PLATFORM]: platform },
         outbound: boxOutbound(record.network, o.lookup),
@@ -595,7 +631,7 @@ function openFile(o: FilesOptions) {
         onLog: (line) => o.onAppLog?.(id, line),
       });
       try {
-        if (recovering) await checkBoxPages(boxDb, o.storageBytes, updating);
+        if (recovering && !firstTry) await check();
         // A first open can rebuild a missing or stale index. Take that as the starting point before the app runs.
         if (seenCommits.log) {
           const { log, index } = commitsOf(boxDb);
