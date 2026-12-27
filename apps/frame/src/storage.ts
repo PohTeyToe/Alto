@@ -71,8 +71,19 @@ export function fileStorage(id: string): Storage {
   };
 }
 
-/** Deletes the document this device kept for file `id` (it moved into the file's LiveWorker). */
-export const forgetDesign = (id: string) => tx("readwrite", (s) => s.delete(id));
+/** Deletes the document this device kept for file `id` (it moved into the file's LiveWorker), if it is still `json`; whether it was. */
+export async function forgetDesign(id: string, json: string): Promise<boolean> {
+  let same = true;
+  await tx<void>("readwrite", (s) => {
+    const r = s.get(id);
+    r.onsuccess = () => {
+      const rec = r.result as DocRecord | undefined;
+      same = !rec || rec.json === json;
+      if (same) s.delete(id);
+    };
+  });
+  return same;
+}
 
 /** Keeps a copy of a document the page couldn't read, beside the file's own record, so starting fresh loses nothing. */
 export const keepUnreadable = (id: string, json: string) => fileStorage(`${id}:unreadable:${Date.now()}`).save(json);

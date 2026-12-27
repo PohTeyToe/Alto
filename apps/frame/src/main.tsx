@@ -36,7 +36,7 @@ async function page(): Promise<ReactNode> {
     // A design this device kept for the file goes into it (move.ts), then leaves here: only into the person's own.
     const kept = !worker.roles.includes("owner") || launched ? undefined : await fileStorage(id).load().catch(() => undefined);
     // The viewport is this device's, kept beside the file's id so it goes when the file does.
-    return <SharedFile worker={worker} viewport={fileStorage(`${id}:viewport`)} {...(kept !== undefined && { kept: { id, json: kept, done: () => forgetDesign(id) } })} />;
+    return <SharedFile worker={worker} viewport={fileStorage(`${id}:viewport`)} {...(kept !== undefined && { kept: { id, load: fileStorage(id).load, forget: (json) => forgetDesign(id, json) } })} />;
   } catch (error) {
     console.error("[frame] couldn't open the shared file:", error);
     return <Problem title="This design can't be opened" text={error instanceof CloudError || error instanceof Error ? error.message : String(error)} />;

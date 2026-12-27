@@ -51,7 +51,10 @@ export interface MoveIn {
   copy?(part: Part, id: string, copied: (id: string) => string | undefined, all: Part[]): { of: string; part: Part }[];
   /** Sends what is the whole's own. */
   addOwn?(own: unknown): Promise<unknown>;
-  /** Takes it all out of this browser. */
+  /**
+   * Takes it all out of this browser. Where another tab may have written since `read` answered (its answer takes time),
+   * only what that answered goes: false when there is something else now, which is read and moved in turn.
+   */
   drop(): unknown;
 }
 
@@ -207,7 +210,7 @@ export function moveIn(m: MoveIn, left: (n: number) => void = () => {}, yes?: Au
       const own = now?.own === undefined ? undefined : markOf(now.own);
       const owes = own !== record.own && !!m.addOwn;
       if (!now || (!parts.length && !owes)) {
-        if (now) await m.drop();
+        if (now && (await m.drop()) === false) continue;
         const asked = remembered<Audience>(askedKey(m.key));
         for (const name of [recordKey(m.key), hushKey(m.key), askedKey(m.key)]) localStorage.removeItem(name);
         return now && went && !asked ? { went, into: who } : undefined;
