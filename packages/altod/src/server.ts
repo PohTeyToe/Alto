@@ -574,11 +574,12 @@ async function startAltod(options: AltodOptions, startup: AsyncDisposableStack) 
     const head = segments[0];
     if (head === "token" && segments.length === 1 && method === "DELETE") return signIn.revoke(auth);
     if (head === "files" && segments.length === 1 && method === "GET") {
+      const rows = store.files();
       // Once per build and one at a time, as a name's first read takes its whole bundle.
       const names = new Map<string, string | undefined>();
-      for (const hash of new Set(store.files().map((f) => f.build))) names.set(hash, await buildName({ store, dataDir }, hash));
+      for (const hash of new Set(rows.map((f) => f.build))) names.set(hash, await buildName({ store, dataDir }, hash));
       return json({
-        files: store.files().map((f) => {
+        files: rows.map((f) => {
           const build = store.build(f.build);
           return { ...entry(f), app: { did: f.did, name: names.get(f.build), src: build?.record.update ?? bundleUrl(f.build), bundle: bundleUrl(f.build) } };
         }),
