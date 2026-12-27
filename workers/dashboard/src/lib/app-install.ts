@@ -111,7 +111,7 @@ export async function addByDid(asker: InstalledApp, did: unknown, pressed: boole
   const found: Found = { did: read.did, name: read.name ?? "An app", icon: read.icon, manifest: read.manifest };
   const declined = () => new CloudError("declined", `${found.name} wasn't added.`);
   await offered(found.did).catch((e: unknown) => {
-    say(e instanceof Error ? e.message : String(e), true);
+    failed(e);
     throw declined();
   });
   const { here, have } = await haveOf(found);

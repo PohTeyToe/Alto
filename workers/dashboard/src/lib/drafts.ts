@@ -11,7 +11,7 @@ import { classMovedTo } from "./files";
 import { getLiveFile, liveFilesOf, onLiveFilesChanged, takeSpare, updateLiveFile } from "./live-files";
 import { CLOUD, parseLiveWorkerId } from "./live-workers/model";
 import { classesOf, currentPick, saveFile } from "./picker";
-import { say } from "./say";
+import { failed, say } from "./say";
 import { onTabsClosed, openAnywhere } from "./tabs";
 
 /**
@@ -136,6 +136,6 @@ export async function saveTab(id: string): Promise<void> {
   try {
     if (await saveFile(app, file.actor, { name: file.title && file.title !== "Untitled" ? file.title : app.name })) say("Saved");
   } catch (e) {
-    say(e instanceof Error ? e.message : String(e), true);
+    failed(e);
   }
 }

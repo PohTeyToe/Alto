@@ -6,7 +6,7 @@ import { openApp } from "../lib/files";
 import { tabAt } from "../lib/file-addresses";
 import { openAt, useShowing } from "../lib/opening";
 import { consumeLaunchQueue } from "../lib/pwa";
-import { say } from "../lib/say";
+import { failed, say } from "../lib/say";
 
 const INSTALL_FILES = "alto:install-files";
 
@@ -88,7 +88,6 @@ export function DropToInstall() {
   here.current = key;
 
   useEffect(() => {
-    const failed = (error: unknown) => say(error instanceof Error ? error.message : String(error), true);
     // dragstart fires only for a drag from this page; dragend, wherever it was dropped or if it was cancelled.
     let inside = false;
     const clear = () => {
