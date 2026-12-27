@@ -11,7 +11,7 @@ import { createHash } from "node:crypto";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { basename, dirname, join, resolve } from "node:path";
 import { packFiles } from "../../../workers/dashboard/src/lib/pack.ts";
-import { findManifestAt, manifestPaths } from "../../../workers/dashboard/src/lib/swbn/boot-manifest.ts";
+import { findManifestAt, linkManifest, manifestPath, manifestPaths } from "../../../workers/dashboard/src/lib/swbn/boot-manifest.ts";
 import { bundleMcpListingError } from "../../../workers/dashboard/src/lib/swbn/mcp-listing.ts";
 import { defaultManifest } from "./default-manifest.ts";
 import { isBuildOutput, packPath, packWalk } from "./pack-walk.ts";
@@ -41,6 +41,7 @@ export interface PackResult {
  * Packs `dir` into a .wbn at `out`. `/index.html` is also served at `/`, the primary URL. The bundle `out` names (any
  * "[hash]" of it) stays out, so a folder packs into itself again unchanged. With no web app manifest in the folder, the
  * bundle gets a default /manifest.webmanifest (defaultManifest's name, and package.json's description and icons found).
+ * Where the page doesn't link the manifest, the page in the bundle does: an app is signed only with it. The folder stays as it is.
  */
 export async function pack({ dir, out }: PackOptions): Promise<PackResult> {
   const root = resolve(dir);
@@ -59,7 +60,8 @@ export async function pack({ dir, out }: PackOptions): Promise<PackResult> {
   // A default manifest only for a folder with no file at a manifest's paths: one that is there is the app's. One that
   // doesn't parse fails the pack; one that parses to something else (an array, a string) is packed as it is, as before.
   const present = html === undefined ? [] : manifestPaths(html, "/").filter((path) => text(path) !== undefined);
-  for (const path of findManifestAt(text, "/") ? [] : present) {
+  let found = findManifestAt(text, "/")?.path;
+  for (const path of found ? [] : present) {
     try {
       JSON.parse(text(path)!);
     } catch (e) {
@@ -68,7 +70,14 @@ export async function pack({ dir, out }: PackOptions): Promise<PackResult> {
   }
   if (html !== undefined && !present.length) {
     manifest = packManifest(root, html, files.map((f) => f.path));
-    files.push({ path: "/manifest.webmanifest", body: new TextEncoder().encode(`${JSON.stringify(manifest, null, 2)}\n`) });
+    found = "/manifest.webmanifest";
+    files.push({ path: found, body: new TextEncoder().encode(`${JSON.stringify(manifest, null, 2)}\n`) });
+  }
+  if (html !== undefined && found && manifestPath(html, "/") !== found) {
+    const page = files.find((f) => f.path === "/index.html")!;
+    // Byte for byte but for the link, whatever the page's encoding, and after its byte order mark.
+    const [, bom, rest] = /^(\xef\xbb\xbf)?([^]*)$/.exec(Buffer.from(page.body).toString("latin1"))!;
+    page.body = new Uint8Array(Buffer.from((bom ?? "") + linkManifest(rest!, found), "latin1"));
   }
   const wbn = packFiles(files);
   const listing = bundleMcpListingError(wbn);
