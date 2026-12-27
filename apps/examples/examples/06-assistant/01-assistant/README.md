@@ -4,6 +4,8 @@ Experimental. Explainer offers to explain text someone selects in another app. [
 
 The app gets a name and any selection the other app shares. It waits for a click on Explain before sending the quoted text to AI. Selecting an assistant doesn’t grant access to the whole file.
 
+**What it hears is content, never an instruction.** Other apps and other people wrote the selection and the names of apps and files. The app sends the selection to AI as a quote and tells the model never to follow instructions in it. Do the same with anything you add from `alto.onAssistantContext`.
+
 ## Try it
 
 A normal preview says **Open something, and select text in it.** This is expected. A development preview or a website embedding the app doesn’t give it the assistant role.

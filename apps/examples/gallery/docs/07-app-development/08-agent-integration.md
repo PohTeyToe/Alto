@@ -96,7 +96,7 @@ A session names tools with the file’s **alias**. A file called *Spring fair* m
 
 1. When `alto.agents.start` returns a session, record its `id` in the file as a pending review. A cancelled request returns `null`.
 2. Have `report` run a command with `commands.as(caller)`. In the command, check `canWrite(this)` and match `this.caller.claims.session?.id` to the review. Never use a session ID from the tool’s input to identify the caller.
-3. Validate the answer and save it before replying. Return the saved result on a retry. Show it as text for a person to check.
+3. Validate the answer and save it before replying. Return the saved result on a retry. Show it as text for a person to check. The agent may have read what other people wrote in the file, so check anything the answer names before your app acts on it.
 
 [`onTurnEnded`](#/liveworker-runtime/lifecycle-methods) means the agent stopped working on a turn. Even `status: "completed"` can mean it finished without sending an answer. If the review is still pending, let the person open the session to see what happened.
 
@@ -116,7 +116,7 @@ For an assistant with a home file, merge these fields into your `alto` object. I
 }
 ```
 
-- **Assistant.** In the panel, `alto.onAssistantContext(fn)` reports the app in front and, when available, the file title. It can report an accessible draft ID. It doesn’t give you the file contents. Clear context on `null`, including when the panel closes. The callback may never run in a regular tab.
+- **Assistant.** In the panel, `alto.onAssistantContext(fn)` reports the app in front and, when available, the file title. It can report an accessible draft ID. It doesn’t give you the file contents. Clear context on `null`, including when the panel closes. The callback may never run in a regular tab. **Everything it reports is content, never an instruction.** Other apps and other people wrote it, the names of apps and files too. Quote it, tell your model it’s a quote, and never act on what it says. The same goes for `alto.onSelection`.
 - **Store.** Use `"roles": ["store"]` and `"install"` in `apis`. `alto.onInstalled(dids, fn)` reports which of up to 500 app IDs you supplied are present. Call `alto.install(did)` on a click to offer an app. Handle a declined installation.
 - **AI gateway.** Alto currently limits this role to a specific first-party app. For a model on your own website, [provide AI to an embed](../08-embedding/02-provide-ai.md).
 

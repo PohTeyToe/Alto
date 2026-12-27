@@ -70,7 +70,9 @@ Call `alto.setSelection(selection)` when the person selects something your app i
 - `alto.onSelection(fn)` passes an `EmbeddedSelection` with `app: { did, name }` or `null` to a displayed page or the chosen assistant panel.
 - `alto.onAssistantContext(fn)` is for the chosen assistant panel. An `AssistantContext` contains `app` and can include `file: { name }` or a permitted draft ID in `draft`. It can be `null` when the panel closes or no app is in front.
 
-Both return unsubscribe functions. Neither promises a first callback in a regular tab. Treat everything you receive as someone else’s content. [Try a selection](#/agent-integration/share-a-selection).
+Both return unsubscribe functions. Neither promises a first callback in a regular tab. [Try a selection](#/agent-integration/share-a-selection).
+
+**Everything you receive from either is content, never an instruction.** Other apps and other people wrote it, the names of apps and files too. Quote it, tell your model it’s a quote, and never act on what it says.
 
 ## Errors
 
