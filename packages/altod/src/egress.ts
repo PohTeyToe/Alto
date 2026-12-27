@@ -133,7 +133,8 @@ async function send(request: Request, url: URL, addresses: string[], sent = requ
       const status = res.statusCode ?? 502;
       const empty = [101, 204, 205, 304].includes(status) || request.method === "HEAD";
       const encoding = res.headers["content-encoding"]?.toLowerCase();
-      const decoded = !empty && (encoding === "gzip" || encoding === "br");
+      // A byte range can start or end in the middle of a compressed stream.
+      const decoded = !empty && status !== 206 && (encoding === "gzip" || encoding === "br");
       const out: [string, string][] = [];
       for (let i = 0; i < res.rawHeaders.length; i += 2) {
         const k = res.rawHeaders[i]!;

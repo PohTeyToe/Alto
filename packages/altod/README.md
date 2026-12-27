@@ -121,7 +121,9 @@ Anything else is refused at `start`, before altod serves.
     drops cookies and custom headers. See [which headers it keeps](https://alto-os.com/docs/backends#outbound-requests).
     For `Content-Encoding: gzip` or `Content-Encoding: br`, the box reads the decoded body, without that header and the
     compressed `Content-Length`, so an app can pass the answer on with its headers. The box's response limit applies to
-    the decoded bytes. Any other encoding reaches the box as it was sent. In the cloud, an app sees both headers, and an
+    the decoded bytes. For HTTP 206 (Partial Content), altod passes on the exact bytes described by `Content-Range`
+    and keeps `Content-Encoding` and `Content-Length`. If the server ignores `Range` and returns 200, altod decodes
+    the body as usual. Any other encoding reaches the box as it was sent. In the cloud, an app sees both headers, and an
     answer of its own that says `Content-Encoding: gzip` or `br` is compressed for it. altod sends that body as it is.
   - It has memory and time limits. A box that crashes or passes a limit is started again on the next call. The calls it
     ended hear why in a sentence (`box-memory-limit`, `box-call-timeout`, `box-exited`, 503). The log has the details:
