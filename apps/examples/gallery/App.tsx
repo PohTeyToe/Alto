@@ -20,7 +20,13 @@ function useRoute(): { slug: string; file?: string } {
     },
     () => location.hash,
   );
-  const [slug = "", ...file] = decodeURIComponent(hash.replace(/^#\/?/, "")).split("/");
+  let path = hash.replace(/^#\/?/, "");
+  try {
+    path = decodeURIComponent(path);
+  } catch {
+    // A pasted link can end halfway through an escape. Keep the page even if the heading doesn't match.
+  }
+  const [slug = "", ...file] = path.split("/");
   return { slug, file: file.length ? file.join("/") : undefined };
 }
 
@@ -67,7 +73,7 @@ function docOptions(pages: readonly DocPage[], label: string) {
 
 export function App() {
   const route = useRoute();
-  const legacyRefSection = route.slug in REFERENCE_LEGACY_SLUGS ? REFERENCE_LEGACY_SLUGS[route.slug] : undefined;
+  const legacyRefSection = Object.hasOwn(REFERENCE_LEGACY_SLUGS, route.slug) ? REFERENCE_LEGACY_SLUGS[route.slug] : undefined;
   const doc = legacyRefSection !== undefined ? REFERENCE_DOC : DOCS.find((d) => d.slug === route.slug);
   const docSection = legacyRefSection !== undefined ? (route.file || legacyRefSection || undefined) : route.file;
   const example = examples.find((e) => e.slug === route.slug) ?? examples[0];
