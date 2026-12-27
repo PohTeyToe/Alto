@@ -19,7 +19,7 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react
 import { createRoot } from "react-dom/client";
 import { useStatewire, type StatewireClient } from "statewire";
 import type { Commands, Kind, Output, State, Wrote } from "../backend/src/host";
-import { below, lay } from "../backend/src/lay";
+import { below, has, lay } from "../backend/src/lay";
 import { format } from "./format";
 import { evaluationOf, type NoteType, optionParts, untagged } from "./prompt";
 
@@ -439,13 +439,18 @@ function Dump({ state, commands, outbox, canEdit = true }: Source & { canEdit?: 
     // One from before the last save's answer.
     if (rev !== undefined && base.current.rev !== undefined && rev < base.current.rev) return;
     // The save without an answer went in after all.
-    const from = unsure.current !== undefined && theirs.includes(unsure.current) ? unsure.current : base.current.text;
+    const from = unsure.current !== undefined && has(theirs, unsure.current) ? unsure.current : base.current.text;
     unsure.current = undefined;
     const both = lay(from, latest.current, theirs);
     base.current = { text: theirs, rev };
     if (both.text !== latest.current) {
       const el = box.current;
-      if (el && document.activeElement === el) caret.current = [both.move(el.selectionStart), both.move(el.selectionEnd)];
+      if (el && document.activeElement === el) {
+        const { selectionStart: start, selectionEnd: end } = el;
+        const [from, to] = [both.move(start), both.move(end)];
+        // Words picked that somebody changed are picked no more: typing would take out what isn't seen yet.
+        caret.current = both.text.slice(from, to) === latest.current.slice(start, end) ? [from, to] : [to, to];
+      }
       latest.current = both.text;
       setText(both.text);
     }
@@ -496,6 +501,13 @@ function Dump({ state, commands, outbox, canEdit = true }: Source & { canEdit?: 
   }, [commands, hear, hearNewest]);
   const saveNow = useRef(save);
   saveNow.current = save;
+
+  // What was typed in the last moment goes with the page.
+  useEffect(() => {
+    const leave = () => void saveNow.current();
+    addEventListener("pagehide", leave);
+    return () => removeEventListener("pagehide", leave);
+  }, []);
 
   const change = useCallback((next: string) => {
     latest.current = next;
@@ -634,15 +646,14 @@ function Dump({ state, commands, outbox, canEdit = true }: Source & { canEdit?: 
             readOnly={!canEdit}
             onChange={(e) => change(e.target.value)}
             onCompositionStart={() => (composing.current = true)}
-            onCompositionEnd={() => {
-              // After the change it ends with.
-              setTimeout(() => {
-                composing.current = false;
-                const now = held.current;
-                held.current = undefined;
-                if (now && !saving.current) hear(now.text, now.rev);
-                hearNewest();
-              });
+            onCompositionEnd={(e) => {
+              // At once, not in a timer: the next word may begin with the same key. The box has the finished word already.
+              composing.current = false;
+              if (e.currentTarget.value !== latest.current) change(e.currentTarget.value);
+              const now = held.current;
+              held.current = undefined;
+              if (now && !saving.current) hear(now.text, now.rev);
+              hearNewest();
             }}
           />
           {partial && (

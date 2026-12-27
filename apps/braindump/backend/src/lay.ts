@@ -19,5 +19,11 @@ export function lay(base: string, mine: string, theirs: string): { text: string;
   return { text, move: (i) => (text === theirs ? Math.min(i, text.length) : text.length - Math.min(end - start, Math.max(0, end - i))) };
 }
 
+/** Its lines, without the spaces that end them and the blank ones around it. */
+const linesOf = (text: string) => `\n${text.split("\n").map((line) => line.trimEnd()).join("\n").replace(/^\n+|\n+$/g, "")}\n`;
+
+/** Whether `own` has `text` already, as lines of its own: "no" isn't in "I know". */
+export const has = (own: string, text: string) => linesOf(own).includes(linesOf(text));
+
 /** `text` below `own`, or in its place when that is blank; `own` as it is when it has it already. */
-export const below = (own: string, text: string) => (!text.trim() || own.includes(text) ? own : own.trim() ? `${own.trimEnd()}\n\n${text}` : text);
+export const below = (own: string, text: string) => (!text.trim() || has(own, text) ? own : own.trim() ? `${own.trimEnd()}\n\n${text}` : text);
