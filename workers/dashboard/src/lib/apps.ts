@@ -12,6 +12,8 @@ import { bundleHash, verifyBundle, type VerifiedBundle } from "./swbn/verify";
 import type { UpdateEntry, UpdateMode } from "./swbn/updates";
 import { createLiveFile, liveFilesOf, type LiveFile } from "./live-files";
 import { tabMemo } from "./tab-memo";
+import { limited } from "./answer-limit";
+import { hostSilent } from "./read-hosted";
 import { appBytes, appManifest, installFrom } from "./hosted";
 import { asDidSource, didSource, keepPin, pinnableKey, pinnedSource, pinOf, pinRefuses } from "./app-source";
 import type { RoleName } from "./roles";
@@ -1280,7 +1282,12 @@ export async function removeApp(id: string, asked: Pick<InstalledApp, "install">
 }
 
 export async function fetchBundle(url: string): Promise<ArrayBuffer> {
-  const res = await fetch(url);
-  if (!res.ok) throw new Error(`Fetch failed: ${res.status} ${res.statusText}`);
-  return res.arrayBuffer();
+  // As long as it comes: a large one takes its time on a slow line, a host that says nothing doesn't get it.
+  return limited("log", hostSilent, async (signal, heard) => {
+    const res = await fetch(url, { signal });
+    if (!res.ok) throw new Error(`Fetch failed: ${res.status} ${res.statusText}`);
+    heard();
+    const counted = res.body?.pipeThrough(new TransformStream<Uint8Array, Uint8Array>({ transform: (part, to) => (heard(), to.enqueue(part)) }));
+    return new Response(counted).arrayBuffer();
+  });
 }

@@ -34,6 +34,11 @@ type ReadOptions = {
   onHead?: (head: RangeHead) => void;
 };
 
+/** How long an app that isn't here yet has to come, from the press to its host's answer. */
+export const OPENING_MS = 30_000;
+/** What is said when it didn't: an outage, as one that can't be reached is. */
+export const hostSilent = (cause?: unknown) => new BundleRangeError("The app's host isn't answering. Try again in a moment.", "fetch", { cause });
+
 /**
  * Reads the head, manifest, name, and icon of the signed bundle at `url` via HTTP Range requests. Throws a
  * BundleRangeError with code "unsigned" for a bundle that isn't signed (it doesn't install), and an `outage` for a host

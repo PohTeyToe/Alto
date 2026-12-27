@@ -24,11 +24,12 @@ import { alreadyOffered, offered } from "./offered";
 import { getSalt } from "./origins";
 import { personHere } from "./person-here";
 import { prioritizeApp } from "./pwa";
+import { OPENING_MS, hostSilent } from "./read-hosted";
 import { DEV_ORIGINS } from "./remote-apps";
 import { untilRemoved } from "./remove-app";
 import { parseDid } from "./swbn/identity";
 import type { McpTool } from "./swbn/mcp-listing";
-import { bundleUrl } from "./bundle-url";
+import { BUNDLES_ORIGIN, bundleUrl } from "./bundle-url";
 import { parseUpdateManifest, pickUpdate, type UpdateEntry } from "./swbn/updates";
 import { STORE_NAME } from "../name";
 import { startStoreBoot } from "./store-boot";
@@ -144,6 +145,19 @@ export async function loadCatalog(path = CATALOG_URL): Promise<CatalogApp[]> {
 
 /** How long a feed is waited for. Without one the app comes from the address the catalog has for it (storeApp). */
 const FEED_MS = 8_000;
+/**
+ * The build the app's address has now, where it stays for good: the store sends its apps' addresses on to the build's
+ * own (bundle-url.ts). Undefined for an address that is the build itself. Throws when the store doesn't answer.
+ */
+async function buildAt(address: string, until: AbortSignal): Promise<{ src: string; hash: string } | undefined> {
+  const res = await fetch(address, { method: "HEAD", cache: "no-store", signal: until }).catch((e: unknown) => {
+    throw until.aborted ? hostSilent(e) : e;
+  });
+  if (!res.ok) throw new Error(`Couldn't load the app (${res.status}).`);
+  const hash = res.url.split("/").at(-1)!;
+  return res.url.startsWith(`${BUNDLES_ORIGIN}/`) ? { src: res.url, hash } : undefined;
+}
+
 /** The newest build the app's feed lists: a file that never changes (a build's own .wbn, or the cloud's by hash). None when it doesn't answer. */
 export async function newestBuild(c: CatalogApp): Promise<StoreCheck | undefined> {
   if (!c.feed) return undefined;
@@ -207,19 +221,26 @@ export async function storeApp(c: CatalogApp, opened?: Opened): Promise<AppSumma
   await untilRemoved(c.id);
   const here = copyOf(await listApps(), c.id);
   if (here && here.bundleId !== c.id) return here;
+  // One end for all of it, however many of its steps are silent.
+  const until = AbortSignal.timeout(OPENING_MS);
   const hint = c.latest;
   if (hint && Date.now() >= hint.checked && Date.now() - hint.checked < 60_000) {
     const { src, hash } = hint.entry;
     // A pruned or stale hint falls back to the feed. No record is written before checking the expected hash.
-    const hosted = await installHosted(src, { kind: "url", value: src }, c.id, { expectedHash: hash, allowed, opened }).catch(() => null);
+    const hosted = await installHosted(src, { kind: "url", value: src }, c.id, { expectedHash: hash, allowed, opened, until }).catch((e: unknown) => {
+      if (until.aborted) throw e;
+      return null;
+    });
     if (hosted) {
       await storeChecked(hosted.id, hint.entry, hint.checked);
       return hosted;
     }
   }
   const build = await newestBuild(c);
-  const src = build?.entry.src ?? c.bundle;
-  const app = await installBuild(build?.entry ?? { src }, { did: c.id, followsUrl: !build, allowed, opened });
+  // A feed that doesn't answer now is still the app's: it follows its address only where it has none.
+  const entry = build?.entry ?? (c.feed && servedFrom(c.bundle) ? await buildAt(c.bundle, until) : undefined);
+  const src = entry?.src ?? c.bundle;
+  const app = await installBuild(entry ?? { src }, { did: c.id, followsUrl: !entry, allowed, opened, until });
   if (build && servedFrom(src)) await storeChecked(app.id, build.entry, build.checked);
   return app;
 }

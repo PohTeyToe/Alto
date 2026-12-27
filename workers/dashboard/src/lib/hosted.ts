@@ -19,11 +19,11 @@ import { innerBundle, isSigned, parseSignedBundle, verifySignatures } from "./sw
 import { manifestInfo, readManifest, type ManifestInfo } from "./swbn/manifest";
 import { parseMcpListing, type McpListing } from "./swbn/mcp-listing";
 import { compareReleases, releaseLabel } from "./swbn/release";
-import { BundleRangeError, HttpRangeSource, KeptSource, RangeBundle, rangeHash, rangeManifest, readHead, verifyHead } from "./swbn/range";
+import { HttpRangeSource, KeptSource, RangeBundle, rangeHash, rangeManifest, readHead, verifyHead } from "./swbn/range";
 import { readWbn } from "./swbn/wbn";
 import { hex } from "./swbn/digest";
 import { packedFiles } from "./pack";
-import { readBundleAt, type BundleAt } from "./read-hosted";
+import { OPENING_MS, hostSilent, readBundleAt, type BundleAt } from "./read-hosted";
 import { didSource, hostedOverPin, keepPin } from "./app-source";
 
 /**
@@ -169,17 +169,18 @@ export async function hostedListing(app: Parameters<typeof appFileText>[0]): Pro
 /**
  * Reads the head, manifest, name, and icon of the signed bundle at `url` (readBundleAt), then checks the head as its
  * sandbox checks it (verifyRangeHead): every signature, alto.did, and a signer among the keys its DID lists. The
- * sandbox checks it all again (the DID's keys, rollback) before anything runs.
+ * sandbox checks it all again (the DID's keys, rollback) before anything runs. `until`: the end of the opening it is
+ * part of, which its own wait doesn't outlast.
  */
-export async function readHosted(url: string, didHint?: string, { trust }: { trust?: Trust } = {}): Promise<BundleAt> {
+export async function readHosted(url: string, didHint?: string, { trust, until }: { trust?: Trust; until?: AbortSignal } = {}): Promise<BundleAt> {
   const fetcher = prefetchDid(didHint);
   // An update host may be unreachable even when the device appears online. Keep the current version usable.
   // A first one is waited for longer: there is nothing to open without it.
-  const signal = AbortSignal.timeout(trust ? 15_000 : 30_000);
+  const signal = until ?? AbortSignal.timeout(trust ? 15_000 : OPENING_MS);
   const read = await readBundleAt(url, {
     fetcher: (input, init) => fetch(input, { ...init, signal }),
   }).catch((error: unknown) => {
-    throw signal.aborted && !trust ? new BundleRangeError("The app's host isn't answering. Try again in a moment.", "fetch", { cause: error }) : error;
+    throw signal.aborted && !trust ? hostSilent(error) : error;
   });
   if (!parseDid(read.did)) throw new Error(`"${read.did}" is not a supported DID (did:key, did:web or did:plc).`);
   await verifyRangeHead(read.head, read.manifest, { fetcher });
@@ -287,9 +288,9 @@ export async function installHosted(
   url: string,
   source: AppSource,
   did: string | undefined,
-  { followsUrl = false, expectedHash, allowed, opened }: { followsUrl?: boolean; expectedHash?: string; allowed: (did: string) => Promise<void>; opened?: Opened },
+  { followsUrl = false, expectedHash, allowed, opened, until }: { followsUrl?: boolean; expectedHash?: string; allowed: (did: string) => Promise<void>; opened?: Opened; until?: AbortSignal },
 ): Promise<AppSummary> {
-  const read = await readHosted(url, did);
+  const read = await readHosted(url, did, { until });
   mustBe(url, { did, hash: expectedHash }, read);
   await allowed(read.did);
   const { bundle: _, ...summary } = await saveHosted(read, source, { followsUrl, installing: true, opened });
@@ -303,13 +304,13 @@ export async function installHosted(
  * read that fails is downloaded whole instead (else its error is the answer). `allowed`
  * throws for an app this person may not add, before anything is read where `did` says which it is, else before anything
  * is kept (offered.ts).
- * `opened`: why it comes here without the person adding it.
+ * `opened`: why it comes here without the person adding it. `until`: as readHosted's.
  */
 export async function installFrom(
   url: string,
-  options: { allowed: (did: string) => Promise<void>; did?: string; hash?: string; source?: AppSource; followsUrl?: boolean; fallBack?: boolean; download?: () => Promise<ArrayBuffer>; opened?: Opened },
+  options: { allowed: (did: string) => Promise<void>; did?: string; hash?: string; source?: AppSource; followsUrl?: boolean; fallBack?: boolean; download?: () => Promise<ArrayBuffer>; opened?: Opened; until?: AbortSignal },
 ): Promise<AppSummary> {
-  const { did, hash, source = { kind: "url", value: url }, followsUrl, fallBack = false, download = () => fetchBundle(url), allowed, opened } = options;
+  const { did, hash, source = { kind: "url", value: url }, followsUrl, fallBack = false, download = () => fetchBundle(url), allowed, opened, until } = options;
   // The DID an app here moved from: that app, as it moved (did-moves.ts), not a second copy on the old DID.
   const moved = did ? (await (await import("./did-moves")).movedApp(did)).app : undefined;
   if (moved && moved.bundleId !== did) return moved;
@@ -317,7 +318,7 @@ export async function installFrom(
   if (did) await allowed(did);
   const known = did ? async () => {} : allowed;
   if (servedFrom(url)) {
-    const hosted = installHosted(url, source, did, { followsUrl, expectedHash: hash, allowed: known, opened });
+    const hosted = installHosted(url, source, did, { followsUrl, expectedHash: hash, allowed: known, opened, until });
     const got = await (fallBack ? hosted.catch(() => null) : hosted);
     if (got) return got;
   }
