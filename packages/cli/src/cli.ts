@@ -1,4 +1,4 @@
-// A copy of assistant-ui/board packages/cli/src/cli.ts at a44a5784aeb59ea3235c4e77f98ecff1d3d58def: change it there, then pnpm -C packages/cli sync:board.
+// A copy of assistant-ui/board packages/cli/src/cli.ts at d13e44a402a54501c1de7f5d76a566daf54e3271: change it there, then pnpm -C packages/cli sync:board.
 import { spawn } from "node:child_process";
 import { readFileSync, statSync, writeFileSync, writeSync } from "node:fs";
 import { basename, join, resolve } from "node:path";

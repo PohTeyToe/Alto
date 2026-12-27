@@ -1,4 +1,4 @@
-// A copy of assistant-ui/board packages/cli/src/connect.ts at a44a5784aeb59ea3235c4e77f98ecff1d3d58def: change it there, then pnpm -C packages/cli sync:board.
+// A copy of assistant-ui/board packages/cli/src/connect.ts at d13e44a402a54501c1de7f5d76a566daf54e3271: change it there, then pnpm -C packages/cli sync:board.
 /**
  * `board connect` (AUI-487; Simon: "paste a prompt and convert their currently running thread into a board agent"): a
  * coding agent's session that is already running joins the board as it is, with no restart and no plugin. Its owner
@@ -29,12 +29,13 @@ export const MONITOR_TIMEOUT_MS = 1_800_000;
 
 /**
  * The Board CLI is now the Alto CLI's Board module (assistant-ui/alto packages/cli): `alto board <command>`,
- * and `board <command>` through the board command it adds. The Alto site serves it, and this is its install line, which
- * the Board's Connect dialog shows too. npm's @agentbase/board is only the notice that it moved (moved/). This CLI stays
- * for named agents (BOARD_AGENT, a standing agent's folder) and checkouts, until named agents come to alto
- * (assistant-ui/alto packages/cli).
+ * and `board <command>` through the board command it adds. This is its install line, which the Board's Connect
+ * dialog shows too: npm's @alto-os/cli starts the release the Alto site serves. npm refuses it (EEXIST) where alto was
+ * installed from the site's own URL, which is the same CLI. npm's @agentbase/board is only the notice that it moved
+ * (moved/). This CLI stays for named agents (BOARD_AGENT, a standing agent's folder) and checkouts, until named agents
+ * come to alto (assistant-ui/alto packages/cli).
  */
-export const ALTO_INSTALL = "npm i -g --allow-remote=all 'https://alto-os.com/alto-cli.tgz'";
+export const ALTO_INSTALL = "npm i -g @alto-os/cli";
 
 /** A shell word: the string in single quotes, each of its own quotes closed, escaped and reopened (as the Board's connect.ts). */
 const shellWord = (s: string) => `'${s.replaceAll("'", `'\\''`)}'`;

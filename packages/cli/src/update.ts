@@ -1,4 +1,4 @@
-// A copy of assistant-ui/board packages/cli/src/update.ts at a44a5784aeb59ea3235c4e77f98ecff1d3d58def: change it there, then pnpm -C packages/cli sync:board.
+// A copy of assistant-ui/board packages/cli/src/update.ts at d13e44a402a54501c1de7f5d76a566daf54e3271: change it there, then pnpm -C packages/cli sync:board.
 /**
  * Whether this CLI is current enough for a board. It says the CLI contract it speaks on every request
  * (x-board-cli-contract, protocol.ts CLI_CONTRACT); a board refuses one below its own with 426 update-required, which
@@ -89,11 +89,11 @@ const updatesItself = (cliDir = CLI_DIR, env: NodeJS.ProcessEnv = process.env) =
 // ── The Alto CLI ──
 
 /**
- * Switching an npm install of this CLI to the Alto CLI: install it, remove this one, then `alto setup`, which adds
- * the board command and puts the alto plugin in Claude Code in place of the board plugin. alto copies this CLI's
- * config folder at its first command: the boards, the sign-in and the paired devices come along.
+ * Switching an npm install of this CLI to the Alto CLI: install it unless it's there, remove this one, then `alto
+ * setup`, which adds the board command and puts the alto plugin in Claude Code in place of the board plugin. alto copies
+ * this CLI's config folder at its first command: the boards, the sign-in and the paired devices come along.
  */
-export const SWITCH = `${ALTO_INSTALL} && npm rm -g @agentbase/board && alto setup`;
+export const SWITCH = `(command -v alto >/dev/null || ${ALTO_INSTALL}) && npm rm -g @agentbase/board && alto setup`;
 
 /**
  * The command that updates this CLI: a checkout's install script (the Alto CLI's: its build); board update (alto
@@ -106,8 +106,19 @@ export function updateCommand(cliDir = CLI_DIR): string {
   return alto() ? ALTO_INSTALL : `${ALTO_INSTALL} && alto setup`;
 }
 
-/** The command that puts back what this CLI is missing: a checkout's install script; else the switch to the Alto CLI (the Alto CLI: its install). */
-export const reinstallCommand = (cliDir = CLI_DIR) => (installOf(cliDir).kind === "checkout" ? updateCommand(cliDir) : alto() ? ALTO_INSTALL : SWITCH);
+/**
+ * The command that puts back what this CLI is missing: a checkout's install script; the Board CLI's, the switch to the
+ * Alto CLI. The Alto CLI's is the way it was installed, since npm refuses the other beside it: from the Alto site's URL,
+ * into npm's global folder; or by npm's @alto-os/cli, which keeps the CLI in a prefix of its own named alto-cli and
+ * installs it anew at its next run once that is gone.
+ */
+export function reinstallCommand(cliDir = CLI_DIR): string {
+  const install = installOf(cliDir);
+  if (install.kind === "checkout") return updateCommand(cliDir);
+  if (!alto()) return SWITCH;
+  if (install.kind !== "npm") return ALTO_INSTALL;
+  return basename(install.prefix) === "alto-cli" ? `rm -rf '${install.prefix}' && ${ALTO_INSTALL}` : "npm i -g --allow-remote=all 'https://alto-os.com/alto-cli.tgz'";
+}
 
 /** What this CLI's own lines call it. */
 const cliName = () => (alto() ? "Alto CLI" : "board CLI");
