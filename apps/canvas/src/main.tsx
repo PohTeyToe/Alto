@@ -15,15 +15,16 @@ import { errorText } from "alto-ui/error-text";
 import { Icon, Skeleton, SkeletonReveal, Waiting, type Connection } from "alto-ui/kit";
 import { sameItems, useKept } from "alto-ui/shared-kept";
 import { useCanWrite } from "alto-ui/live";
-import { useMoveIn, type MoveIn, type MoveWords } from "alto-ui/move-in";
+import { markOf, useMoveIn, type MoveIn, type MoveWords } from "alto-ui/move-in";
 import { MoveQuestion } from "alto-ui/move-question";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { useStatewire, type Statewire } from "statewire";
-import { addItems, changeItems, DEFAULTS, itemOf, removeItems, settingsOf, type AgentNames, type Item, type Presence, type Settings, type State } from "../backend/src/board";
+import { addItems, changeItems, DEFAULTS, itemOf, removeItems, settingsOf, type AgentNames, type Item, type LineItem, type Presence, type Settings, type State } from "../backend/src/board";
 import type { Commands } from "../backend/src/host";
 import { Board, type Send } from "./board";
 import { EMPTY, LINK_CHARS, LINK_IMAGE_CHARS, merge, parse, stampNow, textOf, type Linked } from "./link";
+import { endsOf } from "./geometry";
 import { batches, newId } from "./ops";
 import { ShareByLink } from "./share";
 import { welcome, WELCOME_FILE } from "./welcome";
@@ -271,9 +272,21 @@ function moveOf(key: string, to: string, board: () => State, send: Send): MoveIn
       if (whole.length) await send.add(whole);
     },
     whole: true,
-    copy: ({ what }, id) => {
-      const item = what as Item;
-      return { id, what: { ...item, id, x: item.x + 24, y: item.y + 24 } };
+    copy: ({ id: of, what }, id, copied, all) => {
+      const item = { ...(what as Item), id };
+      // In a group of its own, with what else of it is copied.
+      if (item.group) item.group = markOf(["group", item.group]);
+      if (item.kind === "line") {
+        // Joined to the copies of what it was joined to; to anything else it lets go, where it was.
+        const { a, b } = endsOf(what as LineItem, new Map(items(all).map((i) => [i.id, i])));
+        Object.assign(item, { x: a.x, y: a.y, w: b.x - a.x, h: b.y - a.y });
+        for (const end of ["from", "to"] as const) {
+          const to = item[end] && copied(item[end]);
+          if (to) item[end] = to;
+          else delete item[end];
+        }
+      }
+      return [{ of, part: { id, what: { ...item, x: item.x + 24, y: item.y + 24 } } }];
     },
     async addOwn(settings) {
       const patch = unset(settings as Settings, board().settings);

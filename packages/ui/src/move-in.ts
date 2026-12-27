@@ -41,8 +41,13 @@ export interface MoveIn {
   whole?: true;
   /** Adds parts, none of which the file has. `got`: said of each, where they go one by one. */
   add(parts: Part[], got: (id: string) => void): Promise<unknown>;
-  /** A part as a new one, under `id` or one made of it. The file's stays as it is there, and one that may have been changed here goes beside it. */
-  copy?(part: Part, id: string): Part;
+  /**
+   * A part as a new one, with everything inside it, each with the id of the part it is a copy of (`of`). The file's stays
+   * as it is there, and one that may have been changed here goes beside it, so nothing in it points at the file's own.
+   * Its new ids are made of what they stand for (markOf), so the same version makes the same copy: a move cut short
+   * again makes no second one. `copied`: the new id of another part that is copied too. `all`: every part here.
+   */
+  copy?(part: Part, id: string, copied: (id: string) => string | undefined, all: Part[]): { of: string; part: Part }[];
   /** Sends what is the whole's own. */
   addOwn?(own: unknown): Promise<unknown>;
   /** Takes it all out of this browser. */
@@ -84,7 +89,7 @@ function keep(name: string, it: Move | Audience) {
 }
 
 /** A short mark of a value: 53 bits, enough to tell one text from its next version (cyrb53). */
-function markOf(what: unknown): string {
+export function markOf(what: unknown): string {
   const text = JSON.stringify(what) ?? "";
   let a = 0xdeadbeef;
   let b = 0x41c6ce57;
@@ -204,16 +209,29 @@ export function moveIn(m: MoveIn, left: (n: number) => void = () => {}, yes?: Au
       }
       const unanswered = parts.filter((p) => record.asked?.includes(p.id));
       const step = unanswered.length ? unanswered : m.next(parts);
-      // Nothing is written over what the file has: only what it lacks goes in.
-      const missing = step.filter((p) => m.there(p.id) === undefined);
-      // The same version makes the same copy, so a move cut short again makes no second one.
-      const copies = step.flatMap((p) => {
+      const byId = new Map(now.parts.map((p) => [p.id, p]));
+      // As it went, or as it is there: nothing was changed here. With no word of how it went, it may have been.
+      const changed = (p: Part) => {
         const there = m.there(p.id);
-        // As it went, or as it is there: nothing was changed here. With no word of how it went, it may have been.
-        if (!m.copy || there === undefined || record.sent[p.id] === markOf(p.what) || same(there, p.what)) return [];
-        const copy = m.copy(p, markOf([p.id, p.what]));
-        return m.there(copy.id) === undefined ? [copy] : [];
-      });
+        return there !== undefined && record.sent[p.id] !== markOf(p.what) && !same(there, p.what);
+      };
+      const copyId = (p: Part) => markOf([p.id, p.what]);
+      const copied = (id: string) => {
+        const p = byId.get(id);
+        return p && (changed(p) || m.there(copyId(p)) !== undefined) ? copyId(p) : undefined;
+      };
+      const copies: Part[] = [];
+      /** What went as part of a copy: it goes no second time by itself. */
+      const inCopy = new Set<string>();
+      for (const p of m.copy ? step : []) {
+        if (inCopy.has(p.id) || !changed(p)) continue;
+        for (const { of, part } of m.copy!(p, copyId(p), copied, now.parts)) {
+          inCopy.add(of);
+          if (m.there(part.id) === undefined) copies.push(part);
+        }
+      }
+      // Nothing is written over what the file has: only what it lacks goes in.
+      const missing = step.filter((p) => m.there(p.id) === undefined && !inCopy.has(p.id));
       const added = [...missing, ...copies];
       // Remembered before they go: should the answer never come, they are asked for again, and add nothing if they are there.
       record.asked = missing.map((p) => p.id);
@@ -228,7 +246,7 @@ export function moveIn(m: MoveIn, left: (n: number) => void = () => {}, yes?: Au
         left(--more);
       };
       if (added.length) await m.add(added, got);
-      for (const p of step) record.sent[p.id] = markOf(p.what);
+      for (const p of [...step, ...[...inCopy].map((id) => byId.get(id)!)]) record.sent[p.id] = markOf(p.what);
       delete record.asked;
       delete record.step;
       keep(recordKey(m.key), record);

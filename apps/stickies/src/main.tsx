@@ -112,9 +112,9 @@ function movesOf(keys: string[], to: string, board: () => State, send: Send): Mo
         got(id);
       }
     },
-    copy: ({ what }, id) => {
+    copy: ({ id: of, what }, id) => {
       const note = what as Note;
-      return { id, what: { ...note, ...place(note.x + 16, note.y + 16) } };
+      return [{ of, part: { id, what: { ...note, ...place(note.x + 16, note.y + 16) } } }];
     },
     drop: () => localStorage.removeItem(key),
   }));
