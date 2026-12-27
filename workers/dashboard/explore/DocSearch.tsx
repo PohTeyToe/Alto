@@ -22,6 +22,7 @@ export function DocSearch({ go }: { go: (path: string) => void }) {
   function show() {
     setQuery("");
     setSelected(undefined);
+    if (index?.partial) setIndex(undefined);
     void openSearch().then(setIndex);
     dialog.current?.showModal();
     dialog.current?.querySelector("input")?.focus();
@@ -84,7 +85,7 @@ export function DocSearch({ go }: { go: (path: string) => void }) {
             <IconButton icon="cancel-01" label="Close search" onClick={() => dialog.current?.close()} />
           </div>
           <div className="ex-search-hint" role="status">
-            {!query.trim() ? "Quick links" : !index ? "Searching article text…" : index.partial ? "Some articles didn’t load. Reload for full search." :
+            {!query.trim() ? "Quick links" : !index ? "Searching article text…" : index.partial ? "Some articles didn’t load. Open search again to retry." :
               items.length ? "Search results" : "No results. Try a shorter search or a different word."}
           </div>
           <div role="listbox" aria-label="Search results" id={list} key={query}>

@@ -1,5 +1,5 @@
 // Guides and examples in the standalone site and the Alto shell. Only this reader loads the articles.
-import { use, useEffect, useId, useLayoutEffect, useRef, useState, type MouseEvent } from "react";
+import { Suspense, use, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type MouseEvent } from "react";
 import { escapes } from "alto-ui/keys";
 import { ArticleBody } from "../../../apps/examples/gallery/Article.tsx";
 import docs from "virtual:docs";
@@ -9,6 +9,7 @@ import { DocStarts } from "./DocStarts";
 import { DocSearch } from "./DocSearch";
 import { chapterOf, docPath, markdownPath, plainPress, SECTIONS, toHeading, type Category, type Doc } from "./doc-list";
 import { Button, CodeBlock, Icon } from "./ds";
+import { ErrorBoundary } from "../src/components/ErrorBoundary";
 import type { Strings } from "./strings";
 
 type Go = (path: string) => void;
@@ -103,7 +104,8 @@ function Sidebar({ doc, go }: { doc: Doc; go: Go }) {
   );
 }
 
-function Outline({ doc }: { doc: Doc }) {
+/** `drawn`: the article is there, so its headings can be found. */
+function Outline({ doc, drawn }: { doc: Doc; drawn: boolean }) {
   const [current, setCurrent] = useState("");
   useEffect(() => {
     const headings = [...doc.headings].reverse().map(({ id }) => document.getElementById(id)).filter((el): el is HTMLElement => !!el);
@@ -116,7 +118,7 @@ function Outline({ doc }: { doc: Doc }) {
     scroller.addEventListener("scroll", update, { passive: true });
     update();
     return () => scroller.removeEventListener("scroll", update);
-  }, [doc]);
+  }, [doc, drawn]);
   if (!doc.headings.length) return null;
   return (
     <nav className="ex-outline" aria-label="On this page">
@@ -188,8 +190,32 @@ function decorateBlock(el: Element, i: number) {
   }
 }
 
+/** The article's text, once its chapter is here. */
+function Body({ doc, chapter, onDrawn }: { doc: Doc; chapter: ReturnType<typeof readChapter>; onDrawn: (doc: Doc) => void }) {
+  const html = use(chapter)[doc.slug];
+  useLayoutEffect(() => {
+    toHeading(location.hash);
+    onDrawn(doc);
+  }, [doc, onDrawn]);
+  return <ArticleBody html={html} enhance={decorateBlock} />;
+}
+
+/** In the article's place while its chapter loads. It only speaks up when that takes long. */
+function Waiting() {
+  const [long, setLong] = useState(false);
+  useEffect(() => {
+    const timer = setTimeout(() => setLong(true), 1500);
+    return () => clearTimeout(timer);
+  }, []);
+  return <div className="ex-doc-wait" role="status">{long && "Still loading this article…"}</div>;
+}
+
 function Article({ doc, go }: { doc: Doc; go: Go }) {
-  const articles = use(readChapter(chapterOf(doc)));
+  const [tries, setTries] = useState(0);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  const chapter = useMemo(() => readChapter(chapterOf(doc)), [doc, tries]);
+  const [drawnDoc, setDrawn] = useState<Doc>();
+  const drawn = drawnDoc === doc;
   const group = docs.filter((p) => p.category === doc.category);
   const i = group.indexOf(doc);
   const before = group[i - 1], after = group[i + 1];
@@ -204,11 +230,22 @@ function Article({ doc, go }: { doc: Doc; go: Go }) {
           {doc.headings.length > 0 && (
             <details className="ex-outline-small">
               <summary>On this page<Icon name="arrow-down-01" size={14} /></summary>
-              <Outline doc={doc} />
+              <Outline doc={doc} drawn={drawn} />
             </details>
           )}
         </header>
-        <ArticleBody html={articles[doc.slug]} enhance={decorateBlock} />
+        <ErrorBoundary
+          fallback={(_, reset) => (
+            <div className="ex-doc-wait" role="alert">
+              <p>This article didn’t load.</p>
+              <Button variant="outline" onClick={() => { setTries(tries + 1); reset(); }}>Try again</Button>
+            </div>
+          )}
+        >
+          <Suspense fallback={<Waiting />}>
+            <Body doc={doc} chapter={chapter} onDrawn={setDrawn} />
+          </Suspense>
+        </ErrorBoundary>
         <div className="ex-tools-small"><Markdown doc={doc} /></div>
         <nav className="ex-next" aria-label="Adjacent guides">
           {before && <a href={docPath(before)} data-doc rel="prev"><small><Icon name="arrow-left-02" size={15} />Previous</small>{before.title}</a>}
@@ -216,7 +253,7 @@ function Article({ doc, go }: { doc: Doc; go: Go }) {
         </nav>
       </article>
       <aside className="ex-guide-side" key={`aside-${doc.slug}`}>
-        <Outline doc={doc} />
+        <Outline doc={doc} drawn={drawn} />
         <Markdown doc={doc} />
       </aside>
     </div>
@@ -224,7 +261,10 @@ function Article({ doc, go }: { doc: Doc; go: Go }) {
 }
 
 export default function Docs({ doc, t, go, missing }: { doc?: Doc; t: Strings; go: Go; missing: boolean }) {
-  useLayoutEffect(() => toHeading(location.hash), [doc]);
+  // An article does this itself once it is drawn (Body).
+  useLayoutEffect(() => {
+    if (!doc) toHeading(location.hash);
+  }, [doc]);
   function follow(e: MouseEvent) {
     const href = plainPress(e) && (e.target as Element).closest("a[data-doc]")?.getAttribute("href");
     if (!href) return;

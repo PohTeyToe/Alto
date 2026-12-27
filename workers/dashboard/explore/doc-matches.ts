@@ -66,8 +66,8 @@ function makeIndex(articles: Record<string, string>) {
   return { passages, vocabulary, articlesPerWord };
 }
 
-// Opening search requests the rest of the manual once. When a chapter can't load, its titles
-// and headings are still in the navigation index. The reader's own error boundary handles the link.
+// Opening search requests the rest of the manual once, and again the next time if some of it didn't load. Until then a
+// missing chapter's titles and headings are still in the navigation index. The reader's own error boundary handles the link.
 async function loadIndex() {
   const chapters = await readChapters();
   const articles = {};
@@ -78,7 +78,11 @@ async function loadIndex() {
 type Index = Awaited<ReturnType<typeof loadIndex>>;
 let pending: Promise<Index> | undefined;
 let headings: ReturnType<typeof makeIndex> | undefined;
-export const openSearch = () => pending ??= loadIndex();
+export const openSearch = () =>
+  (pending ??= loadIndex().then((index) => {
+    if (index.partial) pending = undefined;
+    return index;
+  }));
 
 // A missing or extra letter, a substitution, or two letters typed in the wrong order.
 function oneEdit(a: string, b: string) {
