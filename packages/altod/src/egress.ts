@@ -65,10 +65,17 @@ export const HOP = new Set([
   "host",
 ]);
 /**
- * What describes a compressed body, left out once altod has decoded it: an app may pass the answer on with its headers.
- * Workerd keeps them, as it encodes the body again when the app answers with them, and altod doesn't.
+ * An app may pass the decoded body on with its headers. Unlike workerd, altod won't encode it again, so the
+ * encoding, length and checksums of the compressed bytes no longer apply.
  */
-const ENCODED = new Set(["content-encoding", "content-length"]);
+const ENCODED = new Set([
+  "content-encoding",
+  "content-length",
+  "content-digest",
+  "repr-digest",
+  "digest",
+  "content-md5",
+]);
 
 /**
  * A box's `outbound`: the request, if `network` allows it, sent to a checked address; else the refusal the cloud
