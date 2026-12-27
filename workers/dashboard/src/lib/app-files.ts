@@ -146,7 +146,7 @@ function appHomeFiles(
   hidden: ReadonlySet<string>,
   named: ReadonlyMap<string, HostName>,
 ): HomeFile[] {
-  return homeFiles([app], liveFiles.filter((g) => g.app === app.id && !g.actors), new Map([[app.id, liveWorkers]]), hidden, [], named);
+  return homeFiles([app], liveFiles.filter((g) => g.app === app.id && !g.actors), new Map([[app.id, liveWorkers]]), { hidden }, [], named);
 }
 
 /**

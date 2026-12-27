@@ -115,7 +115,7 @@ export function homeFiles(
   apps: AppSummary[],
   liveFiles: LiveFile[],
   liveWorkers: Map<string, LiveWorkerEntry[]>,
-  hidden: ReadonlySet<string> = new Set(),
+  { hidden, trashed }: { hidden?: ReadonlySet<string>; trashed?: ReadonlySet<string> } = {},
   others: HostFile[] = [],
   named: ReadonlyMap<string, HostName> = new Map(),
 ): HomeFile[] {
@@ -164,8 +164,8 @@ export function homeFiles(
   }
   // A workspace's LiveWorkers show as the workspace.
   const inWorkspace = new Set(liveFiles.filter((g) => g.actors && byId.has(g.app)).flatMap((g) => g.actors!));
-  // Removed from Files here, or in the cloud's Trash.
-  return [...out.values()].filter((f) => !f.liveWorker || (!inWorkspace.has(f.liveWorker) && !hidden.has(f.liveWorker))).sort(lastOpenedFirst);
+  // In the cloud's Trash, or someone else's removed from Files here. A device may have a mark of the person's own from before: it counts no more.
+  return [...out.values()].filter((f) => !f.liveWorker || (!inWorkspace.has(f.liveWorker) && !trashed?.has(f.liveWorker) && (f.role === "owner" || !hidden?.has(f.liveWorker)))).sort(lastOpenedFirst);
 }
 /** A file's name, as it shows and as it is. */
 const titled = (saved: string | undefined, app: Pick<AppSummary, "name">, none = app.name): Pick<HomeFile, "title" | "saved"> => ({ title: fileName(saved) ?? none, ...(saved ? { saved } : {}) });
@@ -902,7 +902,7 @@ async function whereAppOpens(appId: string, make: boolean): Promise<string | und
   if (app.extension) return fileAppTab(app.id, (await liveFilesOf(app.id)).filter((g) => !g.actor || !inTrash.has(g.actor)), getTabs());
   if (!app.home) {
     const [localFiles, hidden] = await Promise.all([liveFilesOf(app.id), hiddenLiveWorkers()]);
-    const local = homeFiles([app], localFiles, new Map(), new Set([...hidden, ...inTrash]));
+    const local = homeFiles([app], localFiles, new Map(), { hidden, trashed: inTrash });
     // Every local live file has `at > 0` and sorts ahead of remote-only entries (`at` undefined), so it wins without a network read.
     if (local.length) return make ? openHomeFile(local[0]) : local[0].liveFile?.id;
     if (!make) return undefined;
@@ -917,7 +917,7 @@ async function whereAppOpens(appId: string, make: boolean): Promise<string | und
   const list = async () => {
     const all = await Promise.all(hosts.lists().map(async (l) => ({ host: l.host, entries: await l.entries })));
     const entries = all.flatMap((l) => l.entries ?? []);
-    return { missing: all.filter((l) => !l.entries).map((l) => l.host), own: homeFiles([app], await liveFilesOf(app.id), new Map([[app.id, entries]]), new Set([...(await hiddenLiveWorkers()), ...inTrash])) };
+    return { missing: all.filter((l) => !l.entries).map((l) => l.host), own: homeFiles([app], await liveFilesOf(app.id), new Map([[app.id, entries]]), { hidden: await hiddenLiveWorkers(), trashed: inTrash }) };
   };
   for (;;) {
     const { own } = await list();
@@ -962,7 +962,7 @@ async function homeOf(app: InstalledApp): Promise<string | undefined> {
         // device, the one it has or a new one, as New does (newFile), and works there or says why it can't.
         if (!(e instanceof CloudError) || (e.code !== "signed-out" && e.code !== "no-cloud")) throw e;
         if (e.code === "signed-out" && keepsFilesOnHosts(app)) return startId(app.id);
-        const [local] = homeFiles([app], await liveFilesOf(app.id), new Map(), new Set([...(await hiddenLiveWorkers()), ...inTrash]));
+        const [local] = homeFiles([app], await liveFilesOf(app.id), new Map(), { hidden: await hiddenLiveWorkers(), trashed: inTrash });
         const id = local ? await openHomeFile(local) : (await newLiveFile(app)).id;
         await wentWithout(id, without);
         return id;
@@ -1185,7 +1185,7 @@ function missingOf(apps: AppSummary[], parts: { host: FileHost; value?: Listed; 
 async function treeOf(all: ReturnType<typeof together>, missing: Missing): Promise<FileTree> {
   const [apps, liveFiles, hidden] = await Promise.all([listApps(), listLiveFiles(), hiddenLiveWorkers()]);
   const trash = trashFiles(apps, all.trash, all.trashElsewhere, all.sessions ?? []);
-  return { ...missing, files: homeFiles(apps, liveFiles, all.actors, new Set([...hidden, ...trash.map((t) => t.key)]), all.others, all.named), folders: all.folders, trash, ...(all.sessions ? {} : { sessionsUnread: true as const }) };
+  return { ...missing, files: homeFiles(apps, liveFiles, all.actors, { hidden, trashed: new Set(trash.map((t) => t.key)) }, all.others, all.named), folders: all.folders, trash, ...(all.sessions ? {} : { sessionsUnread: true as const }) };
 }
 
 /**

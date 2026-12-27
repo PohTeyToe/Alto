@@ -317,7 +317,7 @@ export function Dashboard() {
 
   const trashed = useMemo(() => trashFiles([...(apps?.values() ?? [])], trash, trashElsewhere), [apps, trash, trashElsewhere]);
   const files = useMemo(
-    () => homeFiles([...(apps?.values() ?? [])], liveFiles, liveWorkers, new Set([...hidden, ...trashed.map((t) => t.key)]), others, named),
+    () => homeFiles([...(apps?.values() ?? [])], liveFiles, liveWorkers, { hidden, trashed: new Set(trashed.map((t) => t.key)) }, others, named),
     [apps, liveFiles, liveWorkers, hidden, trashed, others, named],
   );
 
