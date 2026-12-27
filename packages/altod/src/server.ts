@@ -78,6 +78,8 @@ const REPORTS_BYTES = 256 * 1024;
 const LOG_BYTES = 256 * 1024;
 /** The most of one such line, in characters: what Pinboard's sandbox cuts a printed line to. */
 const LOG_LINE = 16_384;
+/** The most errors to print in one cause chain, including the original. */
+const LOG_ERRORS = 32;
 const LOG_MS = 5 * 60_000;
 /** The most files woken at once for their schedules. One box slot is left to people's calls. */
 const WAKES_AT_ONCE = 4;
@@ -770,10 +772,22 @@ function createAppLog(log: (line: string) => void) {
 
 /** An error, safe to print: its message, which an app may have written, on one line, and its stack's own lines as they are. */
 function printableError(e: unknown): string {
-  if (!(e instanceof Error)) return printable(String(e));
-  const { message, stack = "", cause } = e;
-  const text = stack.includes(message) ? stack.replace(message, () => printable(message)) : printable(`${String(e)} ${stack}`);
-  return text.split("\n").map(printable).join("\n") + (cause === undefined ? "" : `\ncaused by ${printableError(cause)}`);
+  const seen = new Set<Error>();
+  let result = "";
+  while (e instanceof Error) {
+    if (seen.has(e)) return result + "[circular cause]";
+    if (seen.size >= LOG_ERRORS) return result + "[further causes omitted]";
+    seen.add(e);
+    const { message, stack = "", cause } = e;
+    const text = stack.includes(message)
+      ? stack.replace(message, () => printable(message))
+      : printable(`${String(e)} ${stack}`);
+    result += text.split("\n").map(printable).join("\n");
+    if (cause === undefined) return result;
+    result += "\ncaused by ";
+    e = cause;
+  }
+  return result + printable(String(e));
 }
 
 /**
