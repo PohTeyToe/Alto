@@ -14,6 +14,7 @@
     "alto": "./dist/alto.js"
   },
   "files": ["dist"],
+  "os": ["darwin", "linux"],
   "engines": {
     "node": ">=22.18"
   }

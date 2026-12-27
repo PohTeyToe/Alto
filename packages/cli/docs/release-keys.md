@@ -32,9 +32,8 @@ your own account. Use a vault that no service account and no agent can read.
    ```
 
    It must end with `src/release.ts pins this key.`
-4. Land that change, with the next version of `@alto-os/cli` in `packages/cli-npm/package.json`: npm's package has the
-   same keys in it, and checks the first install with them. The deploy signs the release with the first key as always, and
-   each install that updates to it trusts both keys from then on.
+4. Land that change. The deploy signs the release with the first key as always, and each install that updates to it trusts
+   both keys from then on.
 5. Keep a second copy away from 1Password (a USB stick in a safe, say), in case the account is lost.
 
 ## When the first key is lost or leaked
@@ -51,9 +50,8 @@ on every release must be signed with a key old installs trust: the old backup.
    first key goes. Fix the comments. Don't land it yet.
 4. Give the deploy runner the old backup's private half as `ALTO_CLI_RELEASE_KEY` (`infra/deploy-runner/README.md`,
    Secrets), and restart it with `install.sh`.
-5. Land the commit, with the next version of `@alto-os/cli` in `packages/cli-npm/package.json`: the one on npm refuses
-   the new key's releases on a first install until then. The deploy must say `Signed … with the release key` and the old
-   backup's fingerprint, and no warning that the key isn't pinned.
+5. Land the commit. Its deploy must say `Signed … with the release key` and the old backup's fingerprint, and no warning
+   that the key isn't pinned.
 
 What installs do then:
 
