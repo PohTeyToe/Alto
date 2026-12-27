@@ -280,12 +280,6 @@ code {
   color: var(--muted);
   font-weight: 600;
 }
-.ref-doc .doc-table td:first-child {
-  padding-left: 0;
-}
-.ref-doc .doc-table th:first-child {
-  padding-left: 0;
-}
 
 .content {
   padding: 20px 24px 32px;
@@ -321,6 +315,7 @@ code {
 /* A Docs page: prose in a readable column, code blocks, a diagram, and the bundle explorer. */
 .doc {
   max-width: 760px;
+  overflow-wrap: anywhere;
 }
 .doc-screen {
   display: block;
@@ -385,8 +380,11 @@ code {
 .doc-table th {
   font-weight: 600;
 }
-.doc-table td:first-child {
-  white-space: nowrap;
+.doc-table :is(th, td):first-child {
+  padding-left: 0;
+}
+.doc-table :is(th, td):last-child {
+  padding-right: 0;
 }
 .doc li {
   margin-bottom: 4px;
@@ -1076,8 +1074,15 @@ code {
     background: var(--bg);
     color: inherit;
   }
-  .content {
+  .content,
+  .content:has(.ref-doc) {
     padding: 16px 16px 24px;
+  }
+  .ref-doc .doc-table :is(th, td) {
+    padding: 8px 6px;
+  }
+  .ref-doc .doc-table th {
+    min-width: 76px;
   }
   .example-content {
     display: block;

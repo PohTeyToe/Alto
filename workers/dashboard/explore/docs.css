@@ -443,7 +443,7 @@
   margin: 0;
   background: transparent;
   padding: 8px 16px 16px;
-  max-height: min(60vh, 520px);
+  max-height: none;
 }
 .ex-doc .hs-codeblock {
   margin: 16px 0 22px;

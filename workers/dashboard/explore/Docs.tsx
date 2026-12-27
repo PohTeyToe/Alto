@@ -277,7 +277,15 @@ function decorateBlock(el: Element, i: number): ReactNode {
   }
   if (el.matches("pre.doc-code")) {
     const [lang, file] = (el.getAttribute("data-language") || "").split(/\s+/, 2);
-    return <CodeBlock key={i} title={file ?? LANGUAGES[lang] ?? lang} code={el.textContent} plain={lang === "text"} />;
+    return (
+      <CodeBlock
+        key={i}
+        className={lang === "sh" ? "doc-terminal" : undefined}
+        title={file ?? LANGUAGES[lang] ?? lang}
+        code={el.textContent}
+        plain={lang === "text"}
+      />
+    );
   }
   if (el.matches("h2, h3")) {
     const Heading = el.tagName === "H2" ? "h2" : "h3";

@@ -17,6 +17,18 @@
   display: contents;
 }
 
+/* Keep long lines readable in both readers. Indent only the visual continuations,
+   so a single command still starts at the left edge after each real newline. */
+pre.doc-code, .ex-doc pre.hs-codeblock-pre {
+  white-space: pre-wrap;
+  overflow-wrap: break-word;
+  text-indent: 2ch hanging each-line;
+}
+pre.doc-code[data-language="sh"], .doc-terminal pre.hs-codeblock-pre {
+  word-break: keep-all;
+  text-wrap-style: balance;
+}
+
 /* The file format page. The bar uses the actual byte offset and size of each region. */
 .wbn-pending,
 .wbn-sample {
