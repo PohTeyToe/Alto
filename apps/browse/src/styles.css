@@ -587,9 +587,13 @@ wbr {
   line-height: 16px;
   text-wrap: pretty;
 }
-.rows .row:has(.row-again) {
+/* A row grows for that, and for all of where a found namesake is. */
+.rows .row:is(:has(.row-again), [data-namesake]) {
   height: auto;
   min-height: 32px;
+}
+/* The room is in what grows it, so the row's ends stay as tall as it, over the columns under them. */
+.rows .row:is(:has(.row-again), [data-namesake]) > :not(.row-end) {
   padding-block: 6px;
 }
 .rows[data-line] .row-meta {
