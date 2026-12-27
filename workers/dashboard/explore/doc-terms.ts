@@ -1,5 +1,6 @@
 // Alternative names people use for a page or a task. Explore can use these without loading the articles.
 // A #heading points the docs search to the step that answers the question.
+// A term of one word matches longer queries with that word too: "tokens" would take "oauth tokens" along.
 // Another spelling of a word ("e-mail") goes in doc-matches.ts normalize().
 export const docTerms: Record<string, string[]> = {
   "what-is-alto": ["alto", "overview"],
@@ -52,7 +53,7 @@ export const docTerms: Record<string, string[]> = {
   "app-permissions#change-your-answer": ["deny", "denied permission", "undo permission", "ask again", "disable ai", "turn off ai", "allow chat"],
   "ai-and-voice#dictate-a-message": ["talk", "typing", "speech to text", "voice input", "elevenlabs"],
   "ai-and-voice": ["api key", "api keys", "apikey", "voice", "dictation", "voice to text", "microphone", "claude", "anthropic key", "anthropic billing"],
-  "ai-and-voice#control-spending": ["spending limit", "budget", "ai costs", "ai bill", "limit ai spending", "tokens", "token usage", "token limit", "limit tokens", "usage limits"],
+  "ai-and-voice#control-spending": ["spending limit", "budget", "ai costs", "ai bill", "limit ai spending", "token usage", "token limit", "limit tokens", "usage limits"],
   "ai-and-voice#remove-a-key": ["remove api key", "change api key", "revoke key", "device key"],
   "ai-and-voice#use-another-provider": ["ai gateway", "change provider", "openai", "gpt", "gemini", "google ai", "model provider"],
   "agents": ["codex", "claude code", "pair a phone", "pairing", "connect computer"],

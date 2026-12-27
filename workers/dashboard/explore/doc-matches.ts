@@ -189,7 +189,8 @@ function rank(p: Passage, { phrase, typed, punctuated, signature, words, require
 
 /** The best passage of each page, by rank(). */
 export function results(query: string, index?: Index): Match[] {
-  const raw = query.trim().slice(0, 240).toLowerCase();
+  // A call's arguments are the reader's own: share(address) is looked up as share().
+  const raw = query.trim().slice(0, 240).toLowerCase().replace(/^([a-z][\w.]*\().*/, "$1");
   const phrase = phraseFor(raw);
   if (!phrase) return frequent.flatMap((slug) => docs.filter((p) => p.slug === slug).map((doc) => ({ doc })));
   // Titles, headings and synonyms are searchable while full text is still on the way.
