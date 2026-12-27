@@ -26,7 +26,7 @@ import { listDevApps, moveReleaseKey } from "./dev-store";
 import { appsElsewhere, carryOver, finish, moveLock } from "./did-moves";
 import { fileShellCount, fileShellError } from "./error-filing";
 import { freeEverywhere } from "./let-go";
-import { liveFilesOf } from "./live-files";
+import { allLiveFiles } from "./live-files";
 import { bootTarget, newPlacement, onLegacyLabel } from "./origins";
 import { removalOf } from "./remove-app";
 import { hiddenBootFrame } from "./sandbox-frame";
@@ -86,7 +86,7 @@ async function keptElsewhere(app: Pick<InstalledApp, "id" | "bundleId">): Promis
 }
 
 /** Whether a file of the app here is on a host, names ones there, or is shared by link. */
-const filesElsewhere = async (id: string): Promise<boolean> => (await liveFilesOf(id)).some((f) => f.kind === "cloud" || !!f.actor || !!f.actors || !!f.live);
+const filesElsewhere = async (id: string): Promise<boolean> => (await allLiveFiles()).some((f) => f.app === id && (f.kind === "cloud" || !!f.actor || !!f.actors || !!f.live));
 
 async function askElsewhere(app: Pick<InstalledApp, "id" | "bundleId">): Promise<Elsewhere | undefined> {
   const did = app.bundleId;

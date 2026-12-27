@@ -26,7 +26,7 @@ import { forgetKeys } from "./kept";
 import { useSyncExternalStore } from "react";
 import { SESSION_ANSWER_MS } from "../../startup";
 import { fileName } from "./shown-name";
-import { RETURN_ELSEWHERE, RETURN_HASH } from "./sign-in";
+import { RETURN_ELSEWHERE, RETURN_HASH, forgetPerson } from "./sign-in";
 
 /** How long a signed-in request waits for its answer to start before it is sent again. */
 const SIGNED_IN_ANSWER_MS = 10_000;
@@ -248,6 +248,7 @@ export function signOut() {
   // The apps' device keys go with the sign-in (kept.ts): one small IndexedDB clear, in long before the logout's answer
   // replaces this page. Each is kept by person besides, so a key never reaches someone else's sign-in either way.
   void forgetKeys();
+  forgetPerson();
   try {
     sessionStorage.removeItem(RETURN_HASH);
     localStorage.removeItem(RETURN_ELSEWHERE);

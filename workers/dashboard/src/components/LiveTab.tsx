@@ -6,6 +6,7 @@ import { Suspense, lazy, useEffect, useLayoutEffect, useRef, useState, type Reac
 import { Route, Routes } from "react-router";
 import { altoDesktop } from "../lib/alto-desktop";
 import { HOME_TAB_ID, pageTabAt } from "../lib/tab-ids";
+import { onPersonHere } from "../lib/person-here";
 import { getTabs } from "../lib/tabs";
 import { ErrorBoundary } from "./ErrorBoundary";
 import { PageSkeleton, SkeletonReveal } from "./SkeletonReveal";
@@ -17,6 +18,8 @@ const Explore = lazy(() => import("../pages/Explore").then((m) => ({ default: m.
 
 /** The shell's pages as they were when the person last left each, by its tab: the page's own elements, which React has let go of. */
 const left = new Map<string, HTMLElement>();
+// They show what was theirs who was signed in then.
+onPersonHere(() => left.clear());
 
 /** Keeps Home, and each page that opens as a tab, as it goes from `main`, for its picture. */
 export function useLeftPages(main: RefObject<HTMLElement | null>) {

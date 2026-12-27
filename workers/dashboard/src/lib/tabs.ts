@@ -1,6 +1,7 @@
 import type { DevApp } from "./dev-store";
 import type { EmbeddedSelection } from "./embeds";
 import { useSyncExternalStore } from "react";
+import { deviceStore } from "./device-store";
 import { LIBRARY_ID, STORE_ID, isBuiltinId } from "./tab-ids";
 import { noteActivity, startWork } from "./work";
 
@@ -78,7 +79,7 @@ export async function openAnywhere(id: string): Promise<boolean> {
   return navigator.locks.request(lockOf(id), { ifAvailable: true }, (free) => !free);
 }
 
-function save(next: TabsState, notifyTabs = true) {
+function save(next: TabsState, notifyTabs = true, closes = true) {
   const prev = state;
   state = next;
   try {
@@ -88,7 +89,7 @@ function save(next: TabsState, notifyTabs = true) {
   }
   hold();
   const closed = prev.ids.filter((id) => !next.ids.includes(id));
-  if (closed.length) for (const l of closeListeners) l(closed);
+  if (closes && closed.length) for (const l of closeListeners) l(closed);
   if (notifyTabs) for (const l of listeners) l();
 }
 
@@ -405,6 +406,42 @@ export function closeTab(id: string) {
   forgetTabRuntime(id);
   save({ ids: state.ids.filter((t) => t !== id), used, paths });
   trimAwake();
+}
+
+/** Tabs of files that aren't for who is here to see (live-files.ts theirs), kept until they are again. */
+interface Away {
+  id: string;
+  used?: number;
+  path?: string;
+}
+const away = deviceStore<readonly Away[]>("alto:tabs-away", (kept) => (Array.isArray(kept) ? kept.filter((t): t is Away => typeof t?.id === "string") : []));
+
+/** Puts a tab away: gone from the strip, but not closed. */
+export function putTabAway(id: string) {
+  if (!state.ids.includes(id)) return;
+  away.change((was) => {
+    // Put away before, and only its address opened since: it is on the page it was on.
+    const had = was.find((t) => t.id === id);
+    return [...was.filter((t) => t.id !== id), { id, used: had?.used ?? state.used[id], path: state.paths[id] ?? had?.path }].slice(-3 * MAX_TABS);
+  });
+  const { [id]: _used, ...used } = state.used;
+  const { [id]: _path, ...paths } = state.paths;
+  forgetTabRuntime(id);
+  infos.delete(id);
+  save({ ids: state.ids.filter((t) => t !== id), used, paths }, true, false);
+  trimAwake();
+}
+
+/** Brings back the tabs put away that are for who is here (`mine`), and forgets those of files that are gone (`gone`). */
+export function bringTabsBack(mine: (id: string) => boolean, gone: (id: string) => boolean) {
+  const back = away.read().filter((t) => mine(t.id) && !state.ids.includes(t.id)).slice(0, Math.max(0, MAX_TABS - state.ids.length));
+  if (away.read().some((t) => mine(t.id) || gone(t.id))) away.change((was) => was.filter((t) => !mine(t.id) && !gone(t.id)));
+  if (!back.length) return;
+  save({
+    ids: [...state.ids, ...back.map((t) => t.id)],
+    used: { ...state.used, ...Object.fromEntries(back.map((t) => [t.id, t.used ?? 0])) },
+    paths: { ...state.paths, ...Object.fromEntries(back.flatMap((t) => (t.path ? [[t.id, t.path]] : []))) },
+  });
 }
 
 /** The most recently used open tab other than `except`. */

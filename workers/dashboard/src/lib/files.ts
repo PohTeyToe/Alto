@@ -20,7 +20,7 @@ import { liveWorkerCall, backendApp, listLiveWorkers, listTrash, liveWorkersByHo
 import type { EndedWhy } from "../../../cloud/agent-sessions";
 import { purgeSession, restoreSession, SESSION_APP, SessionError } from "./agent-sessions";
 import { appIn, cloudTreeDrops, cloudTreeSoFar, CloudError, filesUnread, dropCloudTreeCache, loadAccount, type CloudFolder, type CloudTrashed, type CloudTreeSoFar, type FilePeople, type TrashedSession } from "./cloud";
-import { createLiveFile, deleteLiveWorkerLiveFiles, deleteLiveFile, findLiveWorkerLiveFile, getLiveFile, liveFilesOf, hiddenLiveWorkers, hideLiveWorker, listLiveFiles, moveLiveFileTo, newLiveFile, appsOnHosts, noteHostApps, rememberHome, updateLiveFile, wentFromHere, type Eraser, type LiveFile } from "./live-files";
+import { claimFiles, createLiveFile, deleteLiveWorkerLiveFiles, deleteLiveFile, findLiveWorkerLiveFile, getLiveFile, liveFilesOf, hiddenLiveWorkers, hideLiveWorker, listLiveFiles, moveLiveFileTo, newLiveFile, appsOnHosts, noteHostApps, rememberHome, updateLiveFile, wentFromHere, type Eraser, type LiveFile } from "./live-files";
 import { appManifest, installBuild, installFrom, servedFrom } from "./hosted";
 import { alreadyOffered } from "./offered";
 import { askWithout, tellOther, type WithoutQuestion } from "./home-question";
@@ -247,6 +247,8 @@ function askCloud(apps: AppSummary[], got?: () => void): { now(): CloudListed | 
   /** The sign-in couldn't be read. */
   let unknown = false;
   let over = false;
+  /** Who it lists them to. */
+  let listedTo: string | undefined;
   const now = (): CloudListed | undefined => {
     const said = tree() ?? (over ? NO_TREE : undefined);
     if (!said) return undefined;
@@ -301,6 +303,7 @@ function askCloud(apps: AppSummary[], got?: () => void): { now(): CloudListed | 
           tree = () => NO_TREE;
           return;
         }
+        listedTo = account.user.id;
         const read = cloudTreeSoFar(account.user.id, got);
         tree = read.now;
         await read.whole.catch(() => {});
@@ -313,6 +316,7 @@ function askCloud(apps: AppSummary[], got?: () => void): { now(): CloudListed | 
   ]).then(() => {
     over = true;
     const all = now()!;
+    if (listedTo) void claimFiles(listedTo, new Set([...all.files.map((f) => f.id), ...all.actors.flatMap(([, list]) => list.map((e) => e.id))])).catch(() => {});
     // What was in Trash stays known while part of it can't be read.
     inTrash = new Set([...(all.unread ? inTrash : []), ...all.trash.flatMap(([, t]) => t.map((e) => e.id)), ...all.trashElsewhere.map((t) => t.id)]);
     return all;

@@ -11,7 +11,8 @@ import { keysOf, listApps, removeApp, replaced, sameInstall, type AppSummary, ty
 import { ROLE_WORD, assistantNow } from "./assistant";
 import { accountNow, publishing } from "./cloud";
 import { LIVE_FILES, META, REMOVED_PREFIX, committed, done, req, store } from "./db";
-import { parseLiveWorkerId } from "./live-workers/model";
+import { CLOUD, parseLiveWorkerId } from "./live-workers/model";
+import { onPersonHere, onlyPersonHere, personHere } from "./person-here";
 import { movePin, setPinned } from "./pinned";
 import { CHAT_ENTRY, mayListFiles } from "./public-apps";
 import { canPublish } from "./publisher";
@@ -35,6 +36,11 @@ export interface LiveFile {
    * syncs with everyone who has the link. No owner; the key is the capability.
    */
   live?: { id: string; key: string };
+  /**
+   * A file of the Alto cloud: the account it is here from, "" when it was opened with nobody signed in. Only while they
+   * are signed in is it shown (theirs). None: kept from before Dec 27, 2026, so it isn't known yet (claimFiles).
+   */
+  of?: string;
   /** Shown in Files and in the tab; the app's name when missing. */
   title?: string;
   /** Its title is its owner's name for it, someone else's: only the cloud's listing changes it (pages/AppView.tsx). */
@@ -67,8 +73,40 @@ export const notifyLiveFilesChanged = liveFilesMemo.notify;
 /** Calls `fn` whenever live files or Home change, in any shell tab. */
 export const onLiveFilesChanged = liveFilesMemo.onChange;
 
-/** All live files on this device, memoized in memory until a live-file record changes in any tab. */
-export const listLiveFiles = liveFilesMemo.get;
+/** Every live file on this device, whoever's: for what is done to the device. What is shown is listLiveFiles. */
+export const allLiveFiles = liveFilesMemo.get;
+
+const inCloud = (g: Pick<LiveFile, "actor" | "actors">) => [g.actor, ...(g.actors ?? [])].some((id) => id && parseLiveWorkerId(id)?.host === CLOUD);
+/** `fn`, asked once. */
+const once = (fn: (user: string) => Promise<boolean>) => {
+  let answer: Promise<boolean> | undefined;
+  return (user: string) => (answer ??= fn(user));
+};
+/** Whether `g` is for who is here to see: a file of this device or of another host is anyone's, one of the cloud its account's. */
+async function theirs(g: LiveFile, only = once(onlyPersonHere)): Promise<boolean> {
+  const user = personHere();
+  if (!inCloud(g) || g.of === "") return true;
+  return g.of === undefined ? !!user && only(user) : g.of === user;
+}
+
+/** The live files here for who is signed in (theirs), from memory until a record or the person changes. */
+export async function listLiveFiles(): Promise<LiveFile[]> {
+  const all = await allLiveFiles();
+  const only = once(onlyPersonHere);
+  const show = await Promise.all(all.map((g) => theirs(g, only)));
+  return all.filter((_, i) => show[i]);
+}
+onPersonHere(liveFilesMemo.tell);
+
+/** The cloud lists these LiveWorkers to `user`: the ones here that nobody had are theirs. */
+export async function claimFiles(user: string, listed: ReadonlySet<string>): Promise<void> {
+  const free = (g: LiveFile) => !g.of && inCloud(g) && [g.actor, ...(g.actors ?? [])].every((id) => !id || listed.has(id) || parseLiveWorkerId(id)?.host !== CLOUD);
+  if (!(await allLiveFiles()).some(free)) return;
+  const files = await store("readwrite", LIVE_FILES);
+  for (const g of ((await req(files.getAll())) as LiveFile[]).filter(free)) files.put({ ...g, of: user });
+  await done(files.transaction);
+  notifyLiveFilesChanged();
+}
 
 async function putLiveFile(g: LiveFile) {
   await committed((await store("readwrite", LIVE_FILES)).put(g));
@@ -76,8 +114,10 @@ async function putLiveFile(g: LiveFile) {
 }
 
 export async function getLiveFile(id: string): Promise<LiveFile | undefined> {
-  return req((await store("readonly", LIVE_FILES)).get(id));
+  return shownHere((await req((await store("readonly", LIVE_FILES)).get(id))) as LiveFile | undefined);
 }
+/** `g`, if it is for who is here to see (theirs). */
+export const shownHere = async (g: LiveFile | undefined): Promise<LiveFile | undefined> => (g && (await theirs(g)) ? g : undefined);
 
 /** An app moved to another DID (src/lib/did-moves.ts): its live files name the new one. */
 export async function moveLiveFiles(appId: string, did: string): Promise<void> {
@@ -138,12 +178,15 @@ export async function findOrCreateLiveFile(
   pick: (files: LiveFile[]) => LiveFile | undefined,
   opts: NewLiveFile,
 ): Promise<LiveFile> {
+  // Another account's file of the same LiveWorker is theirs: this one's is a record of its own.
+  const others = new Set((await allLiveFiles()).map((g) => g.id));
+  for (const g of await listLiveFiles()) others.delete(g.id);
   const files = await store("readwrite", LIVE_FILES);
   const all = (await req(files.getAll())) as LiveFile[];
-  const existing = sortRecent(all.filter((g) => g.app === app.id));
+  const existing = sortRecent(all.filter((g) => g.app === app.id && !others.has(g.id)));
   const found = pick(existing);
   if (found) return found;
-  const first = !opts.id && existing.length === 0 && !all.some((g) => g.id === app.id);
+  const first = !opts.id && !all.some((g) => g.app === app.id || g.id === app.id);
   const kind = opts.kind ?? "local";
   const liveFile: LiveFile = {
     id: opts.id ?? (first ? app.id : crypto.randomUUID()),
@@ -153,6 +196,7 @@ export async function findOrCreateLiveFile(
     ...(kind === "cloud" ? (opts.actors ? { actors: [...opts.actors] } : { actor: opts.actor }) : {}),
     ...(kind === "local" && opts.live ? { live: { id: opts.live.id, key: opts.live.key } } : {}),
     ...(opts.title ? { title: opts.title } : !first && opts.from === "new" ? { title: nextName(app.name, existing) } : {}),
+    ...(inCloud(opts) ? { of: personHere() ?? "" } : {}),
     from: opts.from,
     ...(first ? { primary: true } : {}),
     createdAt: Date.now(),
@@ -235,7 +279,7 @@ export async function noteHostApps(host: string, listed: Iterable<string> | { di
 export async function moveLiveFileTo(id: string, actor: string): Promise<LiveFile | undefined> {
   const g = await getLiveFile(id);
   if (!g || g.kind !== "local" || g.live || g.actors) return g;
-  const moved: LiveFile = { ...g, kind: "cloud", actor };
+  const moved: LiveFile = { ...g, kind: "cloud", actor, ...(inCloud({ actor }) ? { of: personHere() ?? "" } : {}) };
   await putLiveFile(moved);
   // Home finds it by its id here too (files-app.ts); Pinned by its key alone.
   movePin(id, actor);
@@ -266,7 +310,7 @@ export async function deleteLiveFile(id: string, erase: Eraser, created?: number
   const g = await getLiveFile(id);
   if (!g) return;
   if (created !== undefined && g.createdAt !== created) throw new Error("That file is gone, and a new one has its place. Nothing was deleted.");
-  const rest = (await listLiveFiles()).filter((o) => o.app === g.app && o.id !== g.id);
+  const rest = (await allLiveFiles()).filter((o) => o.app === g.app && o.id !== g.id);
   const app = (await listApps()).find((a) => a.id === g.app);
   const last = g.kind === "local" && app && !rest.some((o) => o.kind === "local");
   if (last) await erase(app).catch((e: unknown) => {

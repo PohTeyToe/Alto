@@ -32,7 +32,7 @@ import { canPublish } from "../lib/publisher";
 import { awayEntry, catalogEntry, loadCatalog, openStoreApp, storeApp, useStoreAccess, type CatalogApp } from "../lib/catalog";
 import { BROWSE_ENTRY, CANVAS_ENTRY, CHAT_ENTRY, SLOTS, STARTERS, TUCKED, isExploreApp, mayListFiles, slotKeys, standInKeys, starterKey } from "../lib/public-apps";
 import { mine } from "../lib/brought";
-import { earlierHome, tellFull, toldEarlier } from "../lib/home-sync";
+import { earlierHome, shownPins, tellFull, toldEarlier } from "../lib/home-sync";
 import { browseAt, openBrowse } from "../lib/open-browse";
 import { pressedInAlto } from "../lib/first-open";
 import { alreadyOffered } from "../lib/offered";
@@ -227,7 +227,7 @@ export function Dashboard() {
   useEffect(() => {
     let stale = false;
     const refresh = () =>
-      Promise.all([listApps(), listLiveFiles(), hiddenLiveWorkers(), getHomeLayout(), getHomePins()]).then(
+      Promise.all([listApps(), listLiveFiles(), hiddenLiveWorkers(), getHomeLayout(), getHomePins().then(shownPins)]).then(
         ([list, all, hide, home, pinned]) => {
           if (stale) return;
           setSaved(home);

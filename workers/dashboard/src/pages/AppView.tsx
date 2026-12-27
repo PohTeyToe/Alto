@@ -28,7 +28,9 @@ import { signIn } from "../lib/sign-in";
 import { CLOUD, parseLiveWorkerId } from "../lib/live-workers/model";
 import {
   clearTabBadges,
+  bringTabsBack,
   closeTab,
+  putTabAway,
   getTabInfo,
   getTabPath,
   frameGone,
@@ -50,7 +52,7 @@ import {
   useTabs,
   type TabInfo,
 } from "../lib/tabs";
-import { closeSide, sideBack, sideForward, useWindows } from "../lib/windows";
+import { closeSide, sideBack, sideForward, sideNow, useWindows } from "../lib/windows";
 import { can } from "../lib/wm";
 import { isUnsaved, lastWord, whenQuiet, whileUnsaved, type Unsaved, type Waits } from "../lib/build-moves";
 import { holds } from "../lib/let-go";
@@ -63,7 +65,7 @@ import { STORE_PATH } from "../lib/tab-ids";
 import { opened, openingPath, ready, useOpenings } from "../lib/opening";
 import { going, refused, shown as tellShown } from "../lib/timing-watch";
 import { PageSkeleton } from "../components/SkeletonReveal";
-import { getLiveFile, isAppItself, liveFileTitle, listLiveFiles, onLiveFilesChanged, removeAppConfirm, updateLiveFile, type LiveFile } from "../lib/live-files";
+import { allLiveFiles, getLiveFile, isAppItself, liveFileTitle, listLiveFiles, onLiveFilesChanged, removeAppConfirm, shownHere, updateLiveFile, type LiveFile } from "../lib/live-files";
 import { NEW_TAB_ID, isBuiltinId, isPageTabId, isStartId, startId } from "../lib/tab-ids";
 import { forgetAiNotNow, frameAllowFor, grantsOf, onPermissionsChanged, requestPermission, withFileNetwork, type Grants } from "../lib/permissions";
 import { fileOnLocalNetwork } from "../lib/live-workers/saved-hosts";
@@ -101,7 +103,7 @@ async function readPaneRecord(id: string): Promise<{
     tx.oncomplete = () => {
       primeSalt(storedSalt, saltKept);
       const grants = (installed?.bundleId ? allPerms?.[installed.bundleId] : undefined) ?? {};
-      resolve({ liveFile, installed, grants });
+      void shownHere(liveFile).then((file) => resolve({ liveFile: file, installed, grants }), reject);
     };
     const meta = tx.objectStore(META);
     const permsReq = meta.get("permissions");
@@ -252,17 +254,21 @@ export function AppHost({ side, children }: { side?: string; /** Drawn over the 
     lastUser.current = user;
   }, [user]);
 
-  // Tabs of deleted live files close; sleeping tabs keep their header name, icon and tooltip fresh from IndexedDB.
+  // Tabs of deleted live files close, and those of another account's files are put away until it is signed in again; sleeping tabs keep their header name, icon and tooltip fresh from IndexedDB.
   useEffect(() => {
     const sync = () =>
-      void Promise.all([listLiveFiles(), listApps()]).then(([liveFiles, apps]) => {
+      void Promise.all([listLiveFiles(), listApps(), allLiveFiles()]).then(([liveFiles, apps, all]) => {
         const byFile = new Map(liveFiles.map((g) => [g.id, g]));
+        const here = new Set(all.map((g) => g.id));
+        const side = sideNow();
+        if (side && here.has(side) && !byFile.has(side)) closeSide();
         const byApp = new Map(apps.map((a) => [a.id, a]));
         for (const t of tabs) {
           if (isBuiltinId(t)) continue;
           const g = byFile.get(t);
           if (!g) {
-            closeTab(t);
+            if (here.has(t)) putTabAway(t);
+            else closeTab(t);
             // The route's own tab: its pane goes with it, so Home (an /apps/ link from another device, Back onto a
             // deleted file).
             if (activeAppId(window.location.pathname) === t) navigate("/", { replace: true });
@@ -275,6 +281,7 @@ export function AppHost({ side, children }: { side?: string; /** Drawn over the 
             }
           }
         }
+        bringTabsBack((id) => byFile.has(id), (id) => !here.has(id));
       });
     sync();
     const offApps = onAppsChanged(sync);

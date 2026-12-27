@@ -39,6 +39,8 @@ export function tabMemo<T>(name: string, read: () => Promise<T[]>) {
       channel?.postMessage({ notify: true });
       fire();
     },
+    /** Who may see what of it changed, in this tab alone: its listeners run. */
+    tell: fire,
     onChange(fn: () => void): () => void {
       window.addEventListener(event, fn);
       return () => window.removeEventListener(event, fn);

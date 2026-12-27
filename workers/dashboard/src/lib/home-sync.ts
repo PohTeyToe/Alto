@@ -17,7 +17,8 @@ import { setHomeView, viewNow, onHomeViewPicked, type HomeView } from "./home-vi
 import { appIcon, changes, isHere, iconOf, join, keepHere, project, removedSince, sameHome, twins, unmarked, type LocalHome, type Records, type Shown } from "./home-records";
 import { unpressed } from "./first-open";
 import { say } from "./say";
-import { parseLiveWorkerId } from "./live-workers/model";
+import { CLOUD, parseLiveWorkerId } from "./live-workers/model";
+import { HOME_OF, personHere } from "./person-here";
 import type { LiveFile } from "./live-files";
 
 /** What this browser keeps of an account's Home. */
@@ -49,7 +50,7 @@ interface Kept {
   /** The apps another account's person added here meanwhile. */
   foreign: string[];
 }
-const keptKey = (user: string) => `home-sync:${user}`;
+const keptKey = (user: string) => HOME_OF + user;
 /** Whose Home the copy is, and whether they signed out since. */
 const ACTIVE = "home-sync-active";
 interface Active {
@@ -189,16 +190,30 @@ async function enter(user: string): Promise<void> {
   });
 }
 
-/** Signed out: what came from the account and isn't on this device leaves Home, and what the person changed is kept for when they are back. */
+/** A file or a folder of the Alto cloud on Home: the account's whose Home it is. `here`: the files on this device, by id. */
+const ofCloud = (p: HomePin, here: ReadonlyMap<string, LiveFile>) => p.host === CLOUD || [p.id, here.get(p.id)?.actor, ...(here.get(p.id)?.actors ?? [])].some((id) => id && parseLiveWorkerId(id)?.host === CLOUD);
+const filesHere = async (tx: IDBTransaction) => new Map(((await req(tx.objectStore(LIVE_FILES).getAll())) as LiveFile[]).map((f) => [f.id, f]));
+
+/** What is pinned on Home, for who is here to see: the cloud's only while Home is theirs (a sign-in that ran out leaves it as it was). */
+export async function shownPins(pins: HomePin[]): Promise<HomePin[]> {
+  const tx = await transaction([META, LIVE_FILES], "readonly");
+  const [active, here] = await Promise.all([get<Active>(tx, ACTIVE), filesHere(tx)]);
+  // No Home of an account's here yet: what is on it is this device's, or a first sync's to take in.
+  if (!active || (!active.left && active.user === personHere())) return pins;
+  return pins.filter((p) => !ofCloud(p, here));
+}
+
+/** Signed out: what came from the account and isn't on this device leaves Home, and every file and folder of the cloud, and what the person changed is kept for when they are back. */
 export async function leaveHome(): Promise<void> {
   await onHome(async (tx) => {
     const active = await get<Active>(tx, ACTIVE);
     if (!active || active.left) return { answer: undefined };
     const kept = (await keptOf(tx, active.user)) ?? fresh();
     if (kept.rev !== undefined) await note(tx, kept);
-    const here = new Set(((await req(tx.objectStore(LIVE_FILES).getAll())) as LiveFile[]).flatMap((f) => [f.id, ...(f.actor ? [f.actor] : [])]));
+    const all = await filesHere(tx);
+    const here = new Set([...all.values()].flatMap((f) => [f.id, ...(f.actor ? [f.actor] : [])]));
     const home = await readHome(tx);
-    const gone = (p: HomePin) => kept.received.includes(p.key) && !here.has(p.id);
+    const gone = (p: HomePin) => (kept.received.includes(p.key) && !here.has(p.id)) || ofCloud(p, all);
     kept.left = home.pins.filter(gone);
     const { away: _, ...rest } = home;
     writeHome(tx, { ...rest, pins: home.pins.filter((p) => !gone(p)) });

@@ -23,7 +23,7 @@ An app can learn your name, picture and handle when you add it or interact with 
 
 **Before you start, use a separate browser profile.** Anyone using the same profile can see local work. In [Stickies](../02-projects/00-stickies.md), **Keep them here** leaves notes in that profile, even after sign-out. They can still move into the next person’s empty private board without a prompt.
 
-A private cloud file still needs your account to open it. Its name can remain visible in tabs and Recents on this computer.
+A private cloud file still needs your account to open it. When you sign out, its name leaves the tabs, Recents, search and Home. This browser keeps it for when you sign in again.
 
 1. [Move your boards](../01-start-here/02-sign-in.md#bring-a-board-with-you) and check your latest changes in **Library → Alto cloud** or on another device. Take [copies of your local files](../02-apps-and-files/04-copies-and-trash.md) with you.
 2. If you made an app, open it in **Library → App drafts**. Choose **Show code → Download zip**. [Try the ZIP on your own computer](../02-apps-and-files/06-send-an-app.md#move-an-editable-draft). It gives you the code for a new app. Only the original draft can update the app you already published.
