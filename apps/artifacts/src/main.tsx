@@ -749,10 +749,10 @@ type At = { worker?: LiveWorker; problem?: string };
 async function find(): Promise<At> {
   try {
     const file = await alto.liveFile();
-    // No file is the start page. A file on this device has no host to keep an artifact yet.
+    // No file is the start page. A file on this device has no host to keep an artifact: Alto asks for one, or says over the page to sign in.
     if (!file) return {};
-    if (!file.actor) return { problem: "This artifact is on this device only. Sign in to Alto to make it." };
-    return { worker: await alto.liveWorkers.open(file.actor) };
+    const id = file.actor ?? (await alto.files.open({ kind: "Artifacts" }))?.ids[0];
+    return id ? { worker: await alto.liveWorkers.open(id) } : { problem: "Open an artifact from Artifacts' own page." };
   } catch (e) {
     return { problem: e instanceof CloudError && e.code === "no-shell" ? "Open Artifacts from Alto." : errorText(e) };
   }

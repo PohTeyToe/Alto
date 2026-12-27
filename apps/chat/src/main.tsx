@@ -1350,8 +1350,9 @@ function Composer({ chat, empty, running, waiting, model, gateway, onModel, mode
 /** The person's conversations, their home file; signed out there is none. */
 async function start(): Promise<{ worker?: LiveWorker; first?: First; problem?: string }> {
   try {
-    const id = (await alto.liveFile())?.actor;
-    if (!id) return { problem: "Sign in to chat: your conversations are kept in your account." };
+    // Without a file, signed out say, Alto says over the page what it takes, with Sign in.
+    const id = (await alto.liveFile())?.actor ?? (await alto.files.open({ kind: "Chat" }))?.ids[0];
+    if (!id) return { problem: "Open Chat from Alto's Home." };
     const opens = alto.liveWorkers.open(id);
     const chat = named() ?? justMade();
     const first = chat ? { chat, got: readChat(new LiveWorker(id), chat) } : undefined;
