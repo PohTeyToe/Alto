@@ -17,6 +17,7 @@ import { bundleUrl } from "./bundle-url";
 import { noAnswer, readRefusal } from "./cloud-refusal";
 import type { AppRef, HostFile } from "./live-workers/hosts";
 import type { Publishing } from "../../../cloud/mint";
+import type { StorageUse } from "../../../cloud/person-storage";
 import { CLOUD, type Role } from "./live-workers/model";
 import { dpopProof, dpopThumbprint, newDpopKey } from "./live-workers/host-client";
 import { signedOutOf } from "./live-workers/saved-hosts";
@@ -805,8 +806,8 @@ export async function setMyHandle(handle: string): Promise<string> {
   return next;
 }
 
-/** What the person's files take in the Alto cloud, in bytes, and the most they may (null: no limit; workers/cloud/person-storage.ts). */
-export const myStorage = (): Promise<{ used: number; limit: number | null }> => cloudJson("/storage");
+/** What the person's files take in the Alto cloud, in bytes, and the most they may (null: no limit), and the same of the builds they uploaded (none from a cloud a version behind). */
+export const myStorage = (): Promise<StorageUse & { builds?: StorageUse }> => cloudJson("/storage");
 
 /** What the person published on alto.town, and under which name (workers/cloud/mint.ts). */
 export const publishing = (): Promise<Publishing> => cloudJson("/publish");

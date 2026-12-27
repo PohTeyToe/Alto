@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, useState, type FormEvent } from "react";
+import { useEffect, useId, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { useNavigate } from "react-router";
 import { Fold } from "alto-ui/kit/fold";
 import { Avatar } from "./Avatar";
@@ -6,7 +6,7 @@ import { CLOUD_NAME, useAccounts, type ShellAccount } from "../lib/accounts";
 import { allowedShells, endFileAgent, fileAgents, isUnread, myHandle, myStorage, removeShell, setMyHandle, signOut, useAccount, type AllowedShell, type FileAgent } from "../lib/cloud";
 import { signIn } from "../lib/sign-in";
 import { CLOUD } from "../lib/live-workers/model";
-import { amount } from "../../../cloud/person-storage";
+import { amount, type StorageUse } from "../../../cloud/person-storage";
 import { addHost, endHostLogin, finishAddHost, hostLogins, removeHost, setDefaultHost, signInAgain } from "../lib/live-workers/saved-hosts";
 import { refusedSignIn, type HostLogin } from "../lib/live-workers/host-client";
 import { AGENT_SCOPES, AGENT_VIA } from "../lib/agent-scopes";
@@ -141,7 +141,7 @@ function AccountRow({ account: a, isDefault }: { account: ShellAccount; isDefaul
         // right.
         <dl className="account-details mt-3.5 mx-0 mb-0">
           {a.host === CLOUD && <HandleRow />}
-          {a.host === CLOUD && <StorageRow />}
+          {a.host === CLOUD && <StorageRows />}
           <div className={accountDetail}>
             <dt>Alto ID</dt>
             <dd>
@@ -327,22 +327,41 @@ function AllowedShells() {
   );
 }
 
-/** How much of their storage in the Alto cloud the person's files take, and what counts. */
-function StorageRow() {
-  const [use, setUse] = useState<{ used: number; limit: number | null }>();
+/** How much of their storage in the Alto cloud the person's files take, and what counts. Under it the same of their app builds, once they uploaded one. */
+function StorageRows() {
+  const [use, setUse] = useState<Awaited<ReturnType<typeof myStorage>>>();
   useEffect(() => {
     myStorage().then(setUse, () => {});
   }, []);
   if (!use) return null;
   return (
+    <>
+      <StorageRow label="Storage" use={use}>
+        Your files with their attachments, those in Trash too. Files others share with you don't count.
+      </StorageRow>
+      {!!use.builds?.used && (
+        <StorageRow label="App builds" use={use.builds}>
+          {use.builds.limit !== null && (
+            <>
+              You can't delete single builds, so when this gets full, write to <a className="text-inherit" href="mailto:contact@assistant-ui.com">contact@assistant-ui.com</a> for more room.
+            </>
+          )}
+        </StorageRow>
+      )}
+    </>
+  );
+}
+
+function StorageRow({ label, use, children }: { label: string; use: StorageUse; children: ReactNode }) {
+  return (
     <div className={accountDetail}>
-      <dt>Storage</dt>
+      <dt>{label}</dt>
       <dd className="flex-wrap text-right">
         <span className={use.limit !== null && use.used >= use.limit ? "text-danger" : undefined}>
           {amount(use.used)}
           {use.limit !== null && ` of ${amount(use.limit)}`} used
         </span>
-        <span className={`${settingsHint} basis-full`}>Your files with their attachments, those in Trash too. Files others share with you don't count.</span>
+        {children && <span className={`${settingsHint} basis-full`}>{children}</span>}
       </dd>
     </div>
   );

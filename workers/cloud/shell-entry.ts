@@ -1284,8 +1284,12 @@ export class ShellEntry extends WorkerEntrypoint<Env> {
       if (!parseDid(app)) return fail("bad-did", "Name the app by its DID.", 400);
       return (await isOffered(this.ctx.exports, user, app)) ? json({ offered: true }) : fail("not-offered", NOT_OFFERED, 403);
     }
-    // What they keep here, and the most they may (person-storage.ts).
-    if (path === "/storage" && request.method === "GET") return json(await this.ctx.exports.Workspace.getByName(user).storage(user, "files"));
+    // What they keep here, and the most they may (person-storage.ts): their files, and apart, the builds they uploaded.
+    if (path === "/storage" && request.method === "GET") {
+      const theirs = this.ctx.exports.Workspace.getByName(user);
+      const [files, builds] = await Promise.all([theirs.storage(user, "files"), theirs.storage(user, "builds").catch(() => undefined)]);
+      return json({ ...files, builds });
+    }
     if (path === "/me/handle" && request.method === "PUT") {
       const body = (await jsonBody(request)) as { handle?: unknown } | null;
       const r: { handle?: string; error?: { code: string; message: string; status: number } } = await this.ctx.exports.Directory.getByName("all").set(user, body?.handle);
