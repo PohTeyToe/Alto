@@ -94,12 +94,15 @@ document.addEventListener("keydown", (e: KeyboardEvent) => {
 const role = new URLSearchParams(location.search).get("role");
 const shared = role === "editor" || role === "viewer" ? role : undefined;
 const sharedWith = new URLSearchParams(location.search).get("user") || "guest";
+// ?info=fail: worker.info() fails, as with a cloud that doesn't answer, for what a page then says or asks.
+const infoFails = new URLSearchParams(location.search).get("info") === "fail";
 
 // Every call goes to the stub, with no broker to ask for a token; `via` says which way it would go under Alto.
 backend.fetch = async (path: string | Request, init: RequestInit = {}) => {
   if (typeof path !== "string") throw new TypeError("The stub's backend.fetch takes a backend path.");
   const method = (init.method ?? "GET").toUpperCase();
   stub.calls.push({ via: controlCall(path, method) ? "shell" : "direct", method, path, ...(typeof init.body === "string" ? { body: init.body } : {}) });
+  if (infoFails && /^\/actor\/[^/?]+\/_info(\?|$)/.test(path)) return Response.json({ error: "unavailable", message: "The stub was asked to fail this (?info=fail)." }, { status: 503 });
   const headers = new Headers(init.headers);
   if (shared) {
     headers.set("x-alto-user", sharedWith);

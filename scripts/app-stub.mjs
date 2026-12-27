@@ -12,9 +12,12 @@
 //     x-alto-* headers of its own (an agent through its host: x-alto-user simon, x-alto-roles owner,host). Answers
 //     stream, so Statewire's /sw/stream works. <url>/__alto/h is its webhook URL (env.alto.webhookUrl()).
 //   - Its blobs (env.alto.blobs) are workers/cloud/blobs.ts's rules over memory, with the cloud's limits, and fail as the
-//     cloud's do ("<code>: <message>"); they are gone when the stub stops.
+//     cloud's do ("<code>: <message>"); each file has its own, and they are gone when the stub stops.
 //   - <url>/__alto/actor/stub/_rpc takes the page's liveWorker.call(method, …args), as the runner does: the class's
 //     method, with the same caller.
+//   - <url>/__alto/actor/stub/_info answers worker.info() (scripts/app-stub-info.ts): the caller's role, and for the owner
+//     who else is on the file, which is nobody unless startStub's `platform` gives a `members` or `profiles` that says so.
+//     ?info=fail in the page's address has it fail there instead, as a cloud that doesn't answer.
 //   - <url>/__alto/actor/stub/_oauth and <url>/dbcr/<DID>/start and /callback are host-owned sign-in
 //     (workers/cloud/oauth-signin.ts), with this stub as the host and the owner always the one signed in: the clients the
 //     page gives and the flows are kept in memory, and the way back from the callback is the page itself.
@@ -88,13 +91,15 @@ export async function startStub(app, { env = {}, platform: more = {}, files = {}
   };
 
   let worker;
-  // The app's other files, by id, each a LiveWorker with storage of its own: { storage, worker, title }.
+  let stubFile;
+  // The app's other files, by id, each a LiveWorker with storage and blobs of its own (makeFile), and its title.
   const others = new Map();
   let makeOther;
   const kept = () => others.get("kept") ?? makeOther("kept");
-  const fileAt = (id) => (id === "stub" ? worker : id === "kept" ? kept().worker : others.get(id)?.worker);
+  const fileAt = (id) => (id === "stub" ? stubFile : id === "kept" ? kept() : others.get(id));
   let url;
-  async function door(req, res, webhook, to = worker) {
+  async function door(req, res, webhook, file = stubFile) {
+    const to = file.worker;
     const headers = new Headers();
     for (const [k, v] of Object.entries(req.headers)) if (typeof v === "string") headers.set(k, v);
     if (webhook) {
@@ -107,10 +112,11 @@ export async function startStub(app, { env = {}, platform: more = {}, files = {}
     const body = req.method === "GET" || req.method === "HEAD" ? undefined : Buffer.concat(await Array.fromAsync(req));
     if (!webhook && /^\/_oauth(\?|$)/.test(req.url)) return oauthCall(req, res, body);
     if (!webhook && req.url === "/_profiles" && req.method === "GET") return sendJson(res, 200, { profiles: [] });
+    const caller = { user: headers.get("x-alto-user"), roles: (headers.get("x-alto-roles") ?? "").split(",").filter(Boolean) };
+    if (!webhook && /^\/_info(\?|$)/.test(req.url)) return sendJson(res, 200, await file.info(caller));
     // A LiveWorker's call (liveWorker.call), as the runner makes it: the class's method, with the caller, for { result }.
     if (!webhook && req.url === "/_rpc" && req.method === "POST") {
       const { method, args } = JSON.parse(body.toString("utf8") || "{}");
-      const caller = { user: headers.get("x-alto-user"), roles: (headers.get("x-alto-roles") ?? "").split(",").filter(Boolean) };
       try {
         const result = await to.__altoRpc(method, Array.isArray(args) ? args : [], caller);
         const refused = noMethod(result);
@@ -327,18 +333,12 @@ function ask<T>(type: string, data: Record<string, unknown> = {}, timeoutMs?: nu
   oauth = await server.ssrLoadModule(join(repo, "workers/cloud/oauth-signin.ts"));
   ({ cookieOf } = await server.ssrLoadModule(join(repo, "workers/cloud/cookies.ts")));
   modules = backendModules(`export * from ${JSON.stringify(entry)};`, [className]);
+  const { stubInfo } = await server.ssrLoadModule(join(repo, "scripts/app-stub-info.ts"));
   const LiveWorker = (await server.ssrLoadModule("virtual:app-stub"))[className];
-  const storage = durableStorage(new DatabaseSync(":memory:"));
-  worker = new LiveWorker({ storage }, { ...env });
 
   await server.listen();
   url = `http://127.0.0.1:${server.httpServer.address().port}`;
   let schedules = 0;
-  const blobDb = new DatabaseSync(":memory:");
-  const blobs = new Blobs({
-    exec: (sql, ...params) => (/^\s*SELECT/i.test(sql) ? blobDb.prepare(sql).all(...params) : (blobDb.prepare(sql).run(...params), [])),
-    objects: memoryBlobObjects(),
-  });
   const asCloud = (f) => async (...args) => {
     try {
       return await f(...args);
@@ -353,20 +353,36 @@ function ask<T>(type: string, data: Record<string, unknown> = {}, timeoutMs?: nu
     oauthClient: async (name) => oauthClients.get(name),
     sealKey: async () => STUB_SEAL_KEY,
     schedule: async () => `stub-${++schedules}`,
+    ...more,
+    connections,
+  };
+  /** One file's blobs, in tables and objects of its own as in the cloud. */
+  const blobsOf = (blobs) => ({
     blobPut: asCloud((key, bytes, options) => blobs.put(key, new Uint8Array(bytes), options)),
     blobHead: async (key) => blobs.head(key),
     blobPart: async (key, n) => (await blobs.part(key, n))?.slice().buffer ?? null,
     blobDelete: asCloud((key) => blobs.delete(key)),
     blobList: async (options) => blobs.list(options ?? {}),
-    ...more,
-    connections,
-  };
-  const attach = (w, name) => w.__altoAttach(platform, { app: manifest.alto.did, owner: OWNER, version: "0", instance: { className, name, owner: OWNER }, origins: [url] });
-  attach(worker, "stub");
-  makeOther = (id) => {
+  });
+  const makeFile = (id) => {
     const storage = durableStorage(new DatabaseSync(":memory:"));
-    const other = { storage, worker: new LiveWorker({ storage }, { ...env }), title: manifest.short_name ?? manifest.name };
-    attach(other.worker, id);
+    const worker = new LiveWorker({ storage }, { ...env });
+    const blobDb = new DatabaseSync(":memory:");
+    const blobs = new Blobs({
+      exec: (sql, ...params) => (/^\s*SELECT/i.test(sql) ? blobDb.prepare(sql).all(...params) : (blobDb.prepare(sql).run(...params), [])),
+      objects: memoryBlobObjects(),
+    });
+    // What startStub was given (`more`) goes over the stub's own.
+    const its = { ...blobsOf(blobs), ...platform };
+    worker.__altoAttach(its, { app: manifest.alto.did, owner: OWNER, version: "0", instance: { className, name: id, owner: OWNER }, origins: [url] });
+    const info = async (caller) => stubInfo({ id, className, owner: OWNER, storage: blobs.room() }, caller, await its.profiles(), await its.members());
+    return { storage, worker, info };
+  };
+  stubFile = makeFile("stub");
+  const { storage } = stubFile;
+  worker = stubFile.worker;
+  makeOther = (id) => {
+    const other = { ...makeFile(id), title: manifest.short_name ?? manifest.name };
     others.set(id, other);
     return other;
   };
@@ -376,7 +392,7 @@ function ask<T>(type: string, data: Record<string, unknown> = {}, timeoutMs?: nu
     if (request.headers.get("upgrade")?.toLowerCase() !== "websocket") return unclaimedResponse();
     const u = new URL(request.url);
     const [, id, subPath = "/"] = /^\/__alto\/actor\/([^/]+)(\/.*)?$/.exec(u.pathname) ?? [];
-    const target = id && fileAt(id);
+    const target = id && fileAt(id)?.worker;
     if (!target) return unclaimedResponse();
     const headers = new Headers(request.headers);
     for (const k of [...headers.keys()]) if (isPlatformHeader(k)) headers.delete(k);

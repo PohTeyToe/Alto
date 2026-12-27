@@ -158,12 +158,12 @@ Types alone prove nothing about a screen. Run `node node_modules/typescript/bin/
 touch isn't yours: say so and go on), then open the stub and look
 at real pictures of it. A check script can import `startStub` from `scripts/app-stub.mjs` and drive the page with the
 repo's Playwright (`channel: "chrome"`). The top of that file says how to call the app's tools as an agent, and its `platform`
-option adds more people. The stub has no `_info`, so a page that asks for the file's name logs one 404 there.
+option adds more people, whom the owner's `worker.info()` then lists in `grants`. `?info=fail` in the page's address has `worker.info()` fail.
 
 - [ ] 1280 and 375 wide, light and dark, each with a menu, a panel and a dialog open
 - [ ] Empty, and with much more in it than usual, long words included
 - [ ] Hover and keyboard focus on every control, and every icon button's tooltip
-- [ ] `?role=viewer`
+- [ ] `?role=viewer`, and `?info=fail` if the page calls `worker.info()`
 - [ ] An agent's change through MCP shows on the open page at once
 - [ ] The checklist at the end of design.md
 - [ ] No errors in the console
