@@ -219,7 +219,9 @@ async function restoreFiles(dataDir: string, { hash, record, did }: BuildRow): P
     const write = async (): Promise<Recovery> => {
       const result = await restoreModule(bytes);
       if (!result) return false;
-      const published = current || (await publishBundle(bundle, bytes, record, unusable));
+      // A verified .swbn can repair the module even when a folder blocks the download.
+      const published =
+        current || (!isFolder(bundle) && (await publishBundle(bundle, bytes, record, unusable)));
       return { bundle: published, module: result };
     };
     const ended = write();
@@ -232,15 +234,27 @@ async function restoreFiles(dataDir: string, { hash, record, did }: BuildRow): P
   return false;
 }
 
+// Share only publication, after each upload verifies. Two writers could otherwise both see the
+// same damaged file before either rename finishes, interrupting openAsBlob on the first good copy.
+const publications = new Map<string, Promise<boolean>>();
+
+function publishBundle(...args: Parameters<typeof writeBundle>) {
+  const [bundle] = args;
+  let publishing = publications.get(bundle);
+  if (!publishing) {
+    publishing = writeBundle(...args).finally(() => publications.delete(bundle));
+    publications.set(bundle, publishing);
+  }
+  return publishing;
+}
+
 /** Publish exactly the bytes checked, without replacing a concurrent recovery or upload. */
-async function publishBundle(
+async function writeBundle(
   bundle: string,
   bytes: Uint8Array,
   record: BuildRow["record"],
   unusable: string | undefined,
 ): Promise<boolean> {
-  // A verified .swbn can repair the module even when a folder blocks the download.
-  if (isFolder(bundle)) return false;
   const tmp = `${bundle}.${randomBytes(8).toString("hex")}.tmp`;
   try {
     await writeFile(tmp, bytes, { mode: 0o600 });
@@ -302,25 +316,36 @@ export async function keepBundle(
   if (record.did !== did) throw new DeployError(`That bundle is ${record.did}, not ${did}, the app this request is for.`, "wrong-app", 422);
   if (!record.backend) throw new DeployError("That app has no LiveWorkers (alto.actors), so it has nothing to run here.", "no-backend", 422);
 
-  // Another request may have repaired the .wbn during verification. Replacing it would interrupt openAsBlob.
-  const bundle = bundlePath(o.dataDir, hash);
-  if (kept && onDisk(bundle) && (await recoverBundle(o.dataDir, kept))) return kept;
-  const code = moduleOf(signed, kept?.record ?? record);
+  const current = kept ?? o.store.build(hash);
+  const row = current ?? { hash, did, record, kept: o.now };
+  await keepFiles(o.dataDir, row, signed);
+  if (!current) o.store.keepBuild(row);
+  return row;
+}
+
+async function keepFiles(dataDir: string, row: BuildRow, signed: Uint8Array) {
+  // The first writer may have finished during verification, or published the .wbn before its module failed.
+  const { hash, record } = row;
+  const bundle = bundlePath(dataDir, hash);
+  const file = lstatSync(bundle, { throwIfNoEntry: false });
+  if (file?.isFile()) {
+    // An earlier recovery may still be reading the file this one replaced.
+    await recoveries.get(bundle);
+    if (await recoverBundle(dataDir, row)) return;
+  }
+  const code = moduleOf(signed, record);
   if (!code)
     throw new DeployError(
       "The LiveWorker module doesn't match this build's recorded hash.",
       "hash-mismatch",
       422,
     );
-  await mkdir(join(o.dataDir, "builds"), { recursive: true });
+  await mkdir(join(dataDir, "builds"), { recursive: true });
   // A partial restore can leave a damaged .wbn. Replace it before the module makes the build runnable.
-  await writeAtomic(bundle, signed);
-  const module = codePath(o.dataDir, hash);
-  if (!kept || !(await moduleMatches(module, kept.record))) await writeAtomic(module, code);
-  if (kept) return kept;
-  const row = { hash, did, record, kept: o.now };
-  o.store.keepBuild(row);
-  return row;
+  if (!(await publishBundle(bundle, signed, record, file && stampOf(bundle, file))))
+    throw new Error(`The file at builds/${hash}.wbn changed during upload. Send the bundle again.`);
+  const module = codePath(dataDir, hash);
+  if (!(await moduleMatches(module, record))) await writeAtomic(module, code);
 }
 
 async function writeAtomic(path: string, data: Uint8Array) {
