@@ -1,6 +1,6 @@
 {
   "name": "@alto-os/cli",
-  "version": "0.0.0",
+  "version": "0.0.1",
   "description": "The Alto CLI: the alto command. Installs the current signed release from alto-os.com, which keeps itself up to date.",
   "license": "MIT",
   "repository": {

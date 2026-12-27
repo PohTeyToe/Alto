@@ -2,8 +2,9 @@
 /**
  * @alto-os/cli: the `alto` command from npm. It only leads to the Alto CLI (packages/cli): the first run installs the
  * release alto-os.com serves, once its signature verifies, and every run starts that one, which updates itself from then
- * on (packages/cli/src/self-update.ts). So this package needs a new version only when this file or the release keys change.
- * It isn't on npm yet.
+ * on (packages/cli/src/self-update.ts). So this package needs a new version only when this file, the install steps
+ * (install.ts) or the release keys change.
+ * npm Publish puts it on npm when its version changes.
  *
  * A CLI trusts the keys it was built with, so one that never got a release with new keys can't get past the old ones. This
  * package brings them: when it was built after the installed release and pins other keys, it installs the release anew.

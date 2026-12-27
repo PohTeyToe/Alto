@@ -32,7 +32,8 @@ your own account. Use a vault that no service account and no agent can read.
    ```
 
    It must end with `src/release.ts pins this key.`
-4. Land that change. The deploy signs the release with the first key as always, and each install that updates to it trusts
+4. Land that change, with the next 0.0.x version of `@alto-os/cli` in `packages/cli-npm/package.json`: npm's package pins
+   the same keys. The deploy signs the release with the first key as always, and each install that updates to it trusts
    both keys from then on.
 5. Keep a second copy away from 1Password (a USB stick in a safe, say), in case the account is lost.
 
@@ -50,14 +51,18 @@ on every release must be signed with a key old installs trust: the old backup.
    first key goes. Fix the comments. Don't land it yet.
 4. Give the deploy runner the old backup's private half as `ALTO_CLI_RELEASE_KEY` (`infra/deploy-runner/README.md`,
    Secrets), and restart it with `install.sh`.
-5. Land the commit. Its deploy must say `Signed … with the release key` and the old backup's fingerprint, and no warning
-   that the key isn't pinned.
+5. Land the commit, with the next 0.0.x version of `@alto-os/cli` in `packages/cli-npm/package.json`: until npm has it,
+   a first install from npm refuses the new releases. The deploy must say `Signed … with the release key` and the old
+   backup's fingerprint, and no warning that the key isn't pinned.
 
 What installs do then:
 
 - **With both keys:** they take that release on their next check (hourly, when the CLI is used). After it they no longer
   trust the old first key. Until it, they still do.
 - **From before the backup was pinned:** they trust only the old first key, so they refuse it and stay as they are. If the
-  key was only lost, that is harmless; if it leaked, they keep trusting it. They are installed again with the install line
-  in the [README](../README.md).
+  key was only lost, that is harmless; if it leaked, they keep trusting it. They are installed again, the way they were
+  installed (npm refuses the other way beside it, `EEXIST`):
+  - from npm: `npm i -g @alto-os/cli`. The next `alto` command sees that the package brings other keys and installs the
+    release anew (`packages/cli-npm/src/alto.ts`).
+  - from the site's URL: `npm i -g --allow-remote=all 'https://alto-os.com/alto-cli.tgz'`.
 - **With `ALTO_AUTO_UPDATE=0`:** the same as the above, once somebody runs `alto update`.
