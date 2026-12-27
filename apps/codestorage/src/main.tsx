@@ -2265,7 +2265,7 @@ function CommitBar({ items }: { items: { path: string; status: Status }[] }) {
           </ul>
           {more > 0 && <p className={NOTE}>{`and ${more} more`}</p>}
         </details>
-        <div className="flex flex-wrap items-center gap-2">
+        <div className={cn("flex flex-wrap gap-2", asking ? "items-start" : "items-center")}>
           <Input
             data-commit-message
             defaultValue={message}
@@ -2279,10 +2279,15 @@ function CommitBar({ items }: { items: { path: string; status: Status }[] }) {
             onKeyDown={enter}
           />
           {asking ? (
-            <span className="flex flex-wrap gap-2">
-              <Input ref={name} placeholder="Your name" aria-label="Author name" defaultValue={author?.name ?? ""} autoComplete="name" className="h-control-lg w-40" onKeyDown={enter} />
-              <Input ref={email} type="email" placeholder="Email" aria-label="Author email" defaultValue={author?.email ?? ""} autoComplete="email" className="h-control-lg w-48" onKeyDown={enter} />
-            </span>
+            <div className="grid gap-1">
+              <span className="flex flex-wrap gap-2">
+                <Input ref={name} placeholder="Your name" aria-label="Author name" defaultValue={author?.name ?? ""} autoComplete="name" className="h-control-lg w-40" onKeyDown={enter} />
+                <Input ref={email} type="email" placeholder="Email" aria-label="Author email" defaultValue={author?.email ?? ""} autoComplete="email" aria-describedby="email-seen" className="h-control-lg w-48" onKeyDown={enter} />
+              </span>
+              <span id="email-seen" className={NOTE}>
+                {openWeb ? "This repository is open to the web, so anyone can see it." : "Everyone who can open this repository sees it."}
+              </span>
+            </div>
           ) : (
             <span className={META}>
               <Avatar name={author.name} email={author.email} />
