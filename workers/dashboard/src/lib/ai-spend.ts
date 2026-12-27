@@ -597,10 +597,22 @@ export function formatLimit(limit: SpendLimit): string {
 /** Limits are per UTC day, on every path. */
 export const utcDay = () => new Date().toISOString().slice(0, 10);
 
-/** What an app sees when it is over its limit. */
-export function overLimitMessage(limit: SpendLimit): string {
-  return `This app reached its AI spend limit for today (${formatLimit(limit)}). The user can raise it in Alto.`;
+/** Whether what an app spent today (micro-dollars) used up its limit. */
+export const limitUsedUp = (limit: SpendLimit, spent: number) => spent >= limitMicros(limit);
+
+/**
+ * Why a call was refused under a limit, as the app sees it, in Alto and on a site: the limit is used up, or this call,
+ * by what it may cost beside the app's running ones, could go over it. `spent`: micro-dollars today; undefined when
+ * the account didn't say (a cloud from before it did). `where`: " on this site", for a site's own limit.
+ */
+export function overLimitReason(limit: SpendLimit, spent: number | undefined, where = ""): string {
+  return spent !== undefined && limitUsedUp(limit, spent)
+    ? `This app reached its AI spend limit for today${where} (${formatLimit(limit)}).`
+    : `This request could take this app over its AI spend limit${where} (${formatLimit(limit)}).`;
 }
+
+/** The same, in Alto. */
+export const overLimitMessage = (limit: SpendLimit, spent: number | undefined) => `${overLimitReason(limit, spent)} The user can raise it in Alto.`;
 
 /** What an app sees when the user has no AI key. */
 export const NO_KEY_MESSAGE = "Add your AI key in Alto Settings.";

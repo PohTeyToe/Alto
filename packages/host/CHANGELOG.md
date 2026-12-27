@@ -11,6 +11,8 @@ for the same things. 0.0.1 still had `<AppOSApp>` (`AppOSAppProps`) and the `app
   an update is applied. It always gave "0", which is now only for an app that names no version. An app that ran under
   0.0.7 or older hears of an upgrade from "0" once. `EmbeddedApp` has the same as `release`, for a page that answers
   `alto:hello` itself (`loadApp`).
+- `over-limit` says which it is: the app used its `spendLimit` up, or this request could take it over. Both said that
+  the limit was reached, also on a first request. The code and the check are the same.
 
 ## 0.0.7
 

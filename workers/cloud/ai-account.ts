@@ -234,18 +234,19 @@ export class AiAccount extends DurableObject<AiKeyEnv> {
    * and none passes the limit; end() releases the hold. A refusal is remembered, so the request that caused it can tell the
    * shell.
    */
-  async begin(did: string, cost: CallCost): Promise<{ apiKey: string; maxOutputTokens: number; held: number } | { refused: AiRefusal; limit?: SpendLimit }> {
-    const refuse = (refused: AiRefusal, limit?: SpendLimit) => {
+  async begin(did: string, cost: CallCost): Promise<{ apiKey: string; maxOutputTokens: number; held: number } | { refused: AiRefusal; limit?: SpendLimit; spent?: number }> {
+    const refuse = (refused: AiRefusal, over?: { limit: SpendLimit; spent: number }) => {
       this.#refused(did, refused);
-      return { refused, ...(limit !== undefined ? { limit } : {}) };
+      return { refused, ...over };
     };
     const policy = this.#policies()[did];
     if (!policy) return refuse("ask");
     if (!policy.allowed) return refuse("denied");
     const stored = this.ctx.storage.kv.get<StoredKey>("key");
     if (!stored) return refuse("no-key");
-    const fit = fitCall(cost, limitMicros(policy.limit) - (this.#spend()[did] ?? 0) - this.#held(did));
-    if (!fit) return refuse("over-limit", policy.limit);
+    const spent = this.#spend()[did] ?? 0;
+    const fit = fitCall(cost, limitMicros(policy.limit) - spent - this.#held(did));
+    if (!fit) return refuse("over-limit", { limit: policy.limit, spent });
     const { held, maxOutputTokens } = fit;
     // Held before anything awaits, so a call let in next counts it.
     this.#setHolds(did, [...this.#holds(did), { held, until: Date.now() + HOLD_MS }]);

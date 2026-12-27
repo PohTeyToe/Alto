@@ -5,7 +5,7 @@ import { shownName } from "../lib/shown-name";
 import { Dialog, dialogActions } from "./Dialog";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { AppIcon } from "./AppIcon";
-import { LIMIT_PRESETS, MAX_LIMIT, formatLimit, formatMicros, parseLimit, type SpendLimit } from "../lib/ai-spend";
+import { LIMIT_PRESETS, MAX_LIMIT, formatLimit, formatMicros, limitUsedUp, parseLimit, type SpendLimit } from "../lib/ai-spend";
 import { limitOf, localSpent, onBudgetChanged, setLimit } from "../lib/ai-budget";
 import { loadCloudAi, onCloudAiChanged } from "../lib/ai-account";
 import type { Unread } from "../lib/grant-outbox";
@@ -212,22 +212,40 @@ function LimitEditor({ did, value, label, onDone }: { did: string; value: SpendL
   );
 }
 
-/** "Draw reached its AI spend limit for today", bottom of the screen, with "Raise limit". */
+/**
+ * Whether the app used its limit up, as the account or this device has it now; else its last call was refused because it
+ * could go over. Undefined while that is read.
+ */
+function useUsedUp(did: string): boolean | undefined {
+  const limit = useLimit(did);
+  const spent = useSpent(did);
+  if (limit === undefined || spent === undefined) return undefined;
+  return limit !== "unread" && spent !== "unread" && limitUsedUp(limit, spent);
+}
+
+/** "Draw reached its AI spend limit for today", or that a request of its could go over it, bottom of the screen, with "Raise limit". */
 export function LimitNoticeBar() {
   const [notice, setNotice] = useState<LimitNotice | undefined>(currentLimitNotice);
   const [raising, setRaising] = useState(false);
   useEffect(() => onPrompts(() => setNotice(currentLimitNotice())), []);
   useEffect(() => setRaising(false), [notice?.did]);
-  if (!notice) return null;
-  return raising ? (
+  return notice && (raising ? (
     <RaiseDialog notice={notice} onClose={() => (setRaising(false), dismissLimitNotice())} />
   ) : (
+    <LimitBar notice={notice} onRaise={() => setRaising(true)} />
+  ));
+}
+
+function LimitBar({ notice, onRaise }: { notice: LimitNotice; onRaise: () => void }) {
+  const usedUp = useUsedUp(notice.did);
+  if (usedUp === undefined) return null;
+  return (
     <div className="ai-limit-notice fixed left-1/2 [transform:translateX(-50%)] z-50 flex items-center gap-2 w-max max-w-[calc(100vw_-_32px)] py-2 pr-2 pl-3.5 border border-border rounded-md bg-background text-foreground text-ui [box-shadow:0_4px_16px_rgb(0_0_0_/_0.12)] bottom-[calc(16px_+_var(--safe-bottom))] [&_span]:flex-1 [&_span]:min-w-0" role="status">
-      <span>{notice.appName} reached its AI spend limit for today.</span>
+      <span>{usedUp ? `${notice.appName} reached its AI spend limit for today.` : `A request could take ${notice.appName} over its AI spend limit.`}</span>
       <button type="button" className={ghostButton} onClick={dismissLimitNotice}>
         Dismiss
       </button>
-      <button type="button" onClick={() => setRaising(true)}>
+      <button type="button" onClick={onRaise}>
         Raise limit
       </button>
     </div>
@@ -237,7 +255,8 @@ export function LimitNoticeBar() {
 function RaiseDialog({ notice, onClose }: { notice: LimitNotice; onClose: () => void }) {
   const ref = useRef<HTMLDialogElement>(null);
   const value = useLimit(notice.did);
-  if (value === undefined) return null;
+  const usedUp = useUsedUp(notice.did);
+  if (value === undefined || usedUp === undefined) return null;
   return (
     <Dialog
       ref={ref}
@@ -256,7 +275,7 @@ function RaiseDialog({ notice, onClose }: { notice: LimitNotice; onClose: () => 
         </>
       ) : (
         <>
-          <p className={noticeLine}>It reached {formatLimit(value)} today. A higher limit lets it keep going; limits reset at midnight UTC.</p>
+          <p className={noticeLine}>{usedUp ? `It reached ${formatLimit(value)} today. A higher limit lets it keep going; limits reset at midnight UTC.` : `Its last request could go over ${formatLimit(value)}. A higher limit can make room for it.`}</p>
           <LimitEditor did={notice.did} value={value === null ? null : nextUp(value)} label="New limit" onDone={() => ref.current?.close()} />
         </>
       )}

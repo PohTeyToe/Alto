@@ -80,7 +80,7 @@ async function modelFor(
   // From the read to the hold, nothing awaits: two calls can't both pass on the same total. The hold is what the call
   // may cost at the model the shell calls (id), whatever the app hinted, its output cut to what the limit has left.
   const held = holdSpend(did, spent, limitMicros(limit), meter.costOf(id));
-  if (!held) throw new CapabilityError("over-limit", overLimitMessage(limit));
+  if (!held) throw new CapabilityError("over-limit", overLimitMessage(limit, spent));
   const { release } = held;
   fitOutput(options, id, held.maxOutputTokens);
   withRefusalFallback(options, id);

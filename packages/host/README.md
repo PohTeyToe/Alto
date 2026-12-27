@@ -311,8 +311,10 @@ falls back to `5`.
   `spendStore` (`{ get(), set(value) }`, set once) keeps it elsewhere.
 - **A call starts only while the app is under its limit**, counting what
   the calls still running may cost (their prompt and output limit, at the
-  dearest price), so the last one can go over by what one call costs. Over it, the app gets `over-limit`:
-  "This app reached its AI spend limit for today on this site ($5/day)."
+  dearest price), so the last one can go over by what one call costs. Else the app gets `over-limit`:
+  "This app reached its AI spend limit for today on this site ($5/day)." when it is used up, and
+  "This request could take this app over its AI spend limit on this site ($5/day)." when what is left, or
+  even the whole limit, is less than the call may cost.
 - **Your service is sent that output limit** as `maxOutputTokens` (and any
   thinking budget the app names): the app's own, else 4,096 tokens as in
   Alto, cut to what the limit has left. A service that raises it writes

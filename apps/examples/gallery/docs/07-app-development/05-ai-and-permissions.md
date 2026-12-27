@@ -55,7 +55,7 @@ suggest.onclick = async () => {
     const reasons = {
       denied: "AI access is off for this app.",
       "not-configured": "Set up an AI provider first.",
-      "over-limit": "The app has reached its AI spending limit.",
+      "over-limit": "The app’s AI spending limit has no room for this request.",
       "rate-limited": "Too many requests. Try again later.",
     };
     answer.textContent = error.name === "AbortError"

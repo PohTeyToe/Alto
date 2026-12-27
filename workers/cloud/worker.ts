@@ -1268,11 +1268,11 @@ export interface Profile {
 
 // --- AI: each user's own key and per-app spend limits (ai-account.ts)
 
-const REFUSALS: Record<string, (limit?: number | null) => Refusal> = {
+const REFUSALS: Record<string, (limit?: number | null, spent?: number) => Refusal> = {
   ask: () => ({ status: 403, type: "invalid_request_error", code: "ask", message: "The user hasn't allowed AI for this app yet. Alto is asking them." }),
   denied: () => ({ status: 403, type: "invalid_request_error", code: "denied", message: "AI is turned off for this app. The user can turn it on in Alto Settings." }),
   "no-key": () => ({ status: 403, type: "invalid_request_error", code: "no-key", message: NO_KEY_MESSAGE }),
-  "over-limit": (limit) => ({ status: 429, type: "rate_limit_exceeded", code: "over-limit", message: overLimitMessage(limit ?? null) }),
+  "over-limit": (limit, spent) => ({ status: 429, type: "rate_limit_exceeded", code: "over-limit", message: overLimitMessage(limit ?? null, spent) }),
 };
 
 /**
@@ -1295,8 +1295,8 @@ export function aiBudget(exports: any, user: string, app: string, waitUntil: (p:
   let hold = 0;
   return {
     async authorize(cost) {
-      const r: { apiKey: string; maxOutputTokens: number; held: number } | { refused: string; limit?: number | null } = await account.begin(await storageDid(exports, app), cost);
-      if (!("apiKey" in r)) return REFUSALS[r.refused](r.limit);
+      const r: { apiKey: string; maxOutputTokens: number; held: number } | { refused: string; limit?: number | null; spent?: number } = await account.begin(await storageDid(exports, app), cost);
+      if (!("apiKey" in r)) return REFUSALS[r.refused](r.limit, r.spent);
       hold = r.held;
       return { apiKey: r.apiKey, maxOutputTokens: r.maxOutputTokens, held: r.held };
     },

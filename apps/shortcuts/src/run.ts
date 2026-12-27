@@ -150,7 +150,7 @@ const problems: Record<string, [string, boolean?]> = {
   "no-shell": ["Ask AI runs inside Alto. Open Shortcuts from Home to use it."],
   "not-configured": ["AI isn’t set up yet. Set it up in Alto Settings, then run again.", true],
   denied: ["Shortcuts isn’t allowed to use AI. Allow it in Alto Settings, then run again.", true],
-  "over-limit": ["Shortcuts reached its AI spend limit. Raise the limit in Alto Settings, or try again later.", true],
+  "over-limit": ["Shortcuts’ AI spend limit has no room for this. Raise the limit in Alto Settings, then run again.", true],
   refused: ["The AI declined this instruction. Change it, then run again."],
   interrupted: ["The connection dropped before the AI finished. Run again."],
 };

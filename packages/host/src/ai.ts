@@ -1,7 +1,7 @@
 // The "ai" service a host gives an embedded app. The app calls alto.LanguageModel exactly as inside Alto; each call
 // reaches the host as one AiService invocation.
 import { AiError, plainAiError, plainPart, portSender, sanitizeAiOptions, type AiErrorData, type AiStreamPart } from "../../../workers/dashboard/src/lib/ai-call.ts";
-import { callMeter, DEFAULT_LIMIT, fitOutput, formatLimit, holdSpend, limitMicros, MAX_LIMIT, parseLimit, utcDay, withCost, type CallCost, type SpendLimit } from "../../../workers/dashboard/src/lib/ai-spend.ts";
+import { callMeter, DEFAULT_LIMIT, fitOutput, holdSpend, limitMicros, MAX_LIMIT, overLimitReason, parseLimit, utcDay, withCost, type CallCost, type SpendLimit } from "../../../workers/dashboard/src/lib/ai-spend.ts";
 
 export type { AiStreamPart };
 
@@ -166,9 +166,9 @@ export function pageSpendLimit(v: unknown): SpendLimit {
   return l;
 }
 
-/** What an embedded app sees over its limit. */
-const embedOverLimitMessage = (limit: SpendLimit) =>
-  limit === 0 ? "This site doesn't let this app spend on AI." : `This app reached its AI spend limit for today on this site (${formatLimit(limit)}).`;
+/** What an embedded app sees when its limit refuses a call. */
+const embedOverLimitMessage = (limit: SpendLimit, spent: number) =>
+  limit === 0 ? "This site doesn't let this app spend on AI." : overLimitReason(limit, spent, " on this site");
 
 export function aiBudget(app: string, limit: () => SpendLimit, store: SpendStore): AiBudget {
   const read = (): { day: string; apps: Record<string, number> } => {
@@ -183,8 +183,9 @@ export function aiBudget(app: string, limit: () => SpendLimit, store: SpendStore
   return {
     start(cost, fit) {
       const l = limit();
-      const held = holdSpend(app, read().apps[app] ?? 0, limitMicros(l), cost);
-      if (!held) throw new AiError("over-limit", embedOverLimitMessage(l));
+      const spent = read().apps[app] ?? 0;
+      const held = holdSpend(app, spent, limitMicros(l), cost);
+      if (!held) throw new AiError("over-limit", embedOverLimitMessage(l, spent));
       const { release } = held;
       fit(held.maxOutputTokens);
       let ended = false;
