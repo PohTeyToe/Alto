@@ -32,7 +32,7 @@ Suppose you published a scorekeeper and now want to add an **Undo** button. The 
 | 2. Update Home | Has Undo | Has Undo | Original |
 | 3. Publish | Has Undo | Has Undo | Has Undo |
 
-1. On the computer where you made the app, open the original in **Library → App drafts**. Make the change and test it.
+1. On the computer where you made the app, open the original in **Library → App drafts**. Make the change and test it. If someone sent you code, copy their edits into the original files under **Show code**. Opening a ZIP creates a separate draft.
 2. Choose **More → Update home screen app**. Open the app from Home and check the new button works.
 3. On Home, open **Publish…** on that same app and choose **Publish update**. Check its page.
 

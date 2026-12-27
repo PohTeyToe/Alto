@@ -3,7 +3,7 @@ import { useEffect, useId, useImperativeHandle, useMemo, useRef, useState, type 
 import { commitFirst, composing, escapes } from "alto-ui/keys";
 import { destination, openSearch, results } from "./doc-matches";
 import { docIcon, plainPress } from "./doc-list";
-import { Icon, IconButton, Kbd, SearchField } from "./ds";
+import { Button, Icon, IconButton, Kbd, SearchField } from "./ds";
 
 type Match = ReturnType<typeof results>[number];
 
@@ -20,13 +20,16 @@ export function DocSearch({ go, open }: { go: (path: string) => void; open?: Ref
   const items = useMemo(() => results(query, index), [query, index]);
   // The full text can change the order after someone has already used the arrow keys.
   const active = Math.max(0, items.findIndex((item) => item.doc === selected?.doc));
-  function show() {
+  function clearQuery() {
     setQuery("");
     setSelected(undefined);
+    dialog.current?.querySelector("input")?.focus();
+  }
+  function show() {
     setIndex((current) => current?.partial ? undefined : current);
     void openSearch().then(setIndex);
     dialog.current?.showModal();
-    dialog.current?.querySelector("input")?.focus();
+    clearQuery();
   }
   useImperativeHandle(open, () => show);
   function choose(item: Match) {
@@ -84,7 +87,8 @@ export function DocSearch({ go, open }: { go: (path: string) => void; open?: Ref
             <SearchField size="lg" placeholder="Search docs" type="text" maxLength={160} aria-label="Search docs" role="combobox" autoComplete="off" autoCapitalize="none"
               aria-controls={list} aria-expanded aria-autocomplete="list" aria-activedescendant={items.length ? list + active : undefined}
               value={query} onChange={(e) => { setQuery(e.target.value); setSelected(undefined); }} onKeyDown={key} />
-            <IconButton icon="cancel-01" label="Close search" onClick={() => dialog.current?.close()} />
+            {query && <IconButton icon="cancel-01" label="Clear search" onClick={clearQuery} />}
+            <Button variant="ghost" aria-label="Close search" onClick={() => dialog.current?.close()}>Close</Button>
           </div>
           <div className="ex-search-hint" role="status">
             {!query.trim() ? "Quick links" : !index ? "Searching article text…" : index.partial ? "Some articles didn’t load. Open search again to retry." :

@@ -32,13 +32,17 @@ Use a client component. Changes to `src`, `did`, `salt` or `sandbox` start a new
 
 ## embedApp
 
-`embedApp(iframe, options)` takes a mounted iframe and `EmbedOptions`. It returns an `Embed` immediately. Use the callbacks to follow the load. Put an accessible title on the iframe yourself.
+`embedApp(iframe, options)` takes a mounted iframe and `EmbedOptions`. It returns an `Embed` immediately. Pass a [titled iframe on your page](#/embed-an-app/without-react). Look for the build in `onVerified` and wait for `onLoad` to show the frame.
 
 ```js
 import { embedApp } from "@alto-os/host";
 
 export function mountCounter(iframe, status) {
   const live = {
+    onVerified(app) {
+      const build = app.release?.build;
+      status.textContent = build == null ? "Loading…" : "Loading build " + build + "…";
+    },
     onLoad: app => { status.textContent = app.name + " is ready."; },
     onError: error => { status.textContent = "Could not load. " + error.code; },
   };
@@ -51,6 +55,7 @@ export function mountCounter(iframe, status) {
 }
 ```
 
+- With no `onPermissionRequest` callback, `embedApp` denies [permission requests](#/host-options/handle-permissions) set to `"prompt"`.
 - `update(options)` **replaces** the current `LiveOptions`. Pass every live setting you still need. Omitted properties return to their defaults.
 - `await erase()` unloads the frame and asks the sandbox to clear this copy’s local data. Confirm with the person first. It can fail with `not-ready` before the app has been identified. It leaves hosted files and your site’s own stores alone.
 - `destroy()` releases listeners and pending work, flushes queued reports and blanks the iframe. Call it on unmount, including after an erase. It leaves the iframe element in the page.
