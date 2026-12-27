@@ -4,9 +4,10 @@
 // is also tried again by itself while something listens, which hears when it works.
 //
 // The answer kept is one person's. As another signs in (or out) here, it goes, and whoever listens hears so and asks
-// again; an answer still on its way for the person before is dropped as it comes.
+// again; an answer still on its way for the person before is dropped as it comes. They hear so too once a sign-in that
+// couldn't be read is. So a reader only loads and listens, and checks nobody itself.
 import { DOUBT_MS } from "../../../cloud/decided";
-import { loadAccount, onAccountChanged, personChanges, personNow } from "./cloud";
+import { accountNow, isUnread, loadAccount, onAccountChanged, personChanges, personNow } from "./cloud";
 import { limited } from "./answer-limit";
 import { RefusalError, answered, answeredJson, noAnswer, type Again } from "./cloud-refusal";
 
@@ -66,6 +67,8 @@ export function accountResource<T>(prefix: string) {
   let failedAt = 0;
   /** The last read got no answer, so another may: a refusal stands. */
   let missed = false;
+  /** Somebody asked while the sign-in itself couldn't be read. */
+  let unasked = false;
   let wait = AGAIN_MS;
   let again: ReturnType<typeof setTimeout> | undefined;
   const listeners = new Set<() => void>();
@@ -85,11 +88,17 @@ export function accountResource<T>(prefix: string) {
     cached = undefined;
     failedAt = 0;
     missed = false;
+    unasked = false;
     wait = AGAIN_MS;
     clearTimeout(again);
     listeners.forEach((fn) => fn());
   };
-  onAccountChanged(look);
+  onAccountChanged(() => {
+    look();
+    if (!unasked || isUnread(accountNow())) return;
+    unasked = false;
+    listeners.forEach((fn) => fn());
+  });
   const read = async (force: boolean): Promise<T | null> => {
     const asked = turn;
     const body = await resource.call<T>("repeatable", "").catch((e: unknown) => {
@@ -140,7 +149,10 @@ export function accountResource<T>(prefix: string) {
       if (cached !== undefined && !force) return cached;
       const account = await loadAccount();
       // The sign-in itself out of reach: nobody's answer, so nothing kept.
-      if (account.status === "unavailable" && account.unreachable) return null;
+      if (isUnread(account)) {
+        unasked = true;
+        return null;
+      }
       look();
       if (account.status !== "signed-in") return (cached = null);
       if (!force && Date.now() - failedAt < RETRY_MS) return null;

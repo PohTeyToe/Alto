@@ -5,7 +5,7 @@ import { useSyncExternalStore } from "react";
 import { copyOf } from "../../app-moves";
 import { getApp, listApps, onAppsChanged, type AppSummary, type InstalledApp } from "./apps";
 import { catalogEntry, storeApp } from "./catalog";
-import { loadAccount, onAccount } from "./cloud";
+import { isUnread, loadAccount } from "./cloud";
 import { appNamed, committedMoves } from "./did-moves";
 import type { BROWSE_ENTRY } from "./public-apps";
 import { canHoldRole, type RoleName } from "./roles";
@@ -70,7 +70,7 @@ export function roleHolder(role: RoleName, entry: () => typeof BROWSE_ENTRY | un
   /** Reads the holder; `again` from the account, not as this page read it before. A read that fails keeps what was read, or is none. */
   async function readHolder(again = false): Promise<void> {
     const account = await loadAccount();
-    if (!(account.status === "unavailable" && account.unreachable)) {
+    if (!isUnread(account)) {
       const now = account.status === "signed-in" ? account.user.id : null;
       if (now !== user) {
         user = now;
@@ -101,11 +101,6 @@ export function roleHolder(role: RoleName, entry: () => typeof BROWSE_ENTRY | un
     void readHolder();
     onAppsChanged(readApps);
     onRolesChanged(() => void readHolder());
-    onAccount(() => void readHolder());
-    // Another device may have picked another since.
-    document.addEventListener("visibilitychange", () => {
-      if (current && document.visibilityState === "visible") void readHolder(true);
-    });
   }
 
   function subscribe(fn: () => void) {

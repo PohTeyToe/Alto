@@ -1,13 +1,22 @@
 // The person's OS roles in their Alto account (workers/cloud/roles.ts), for Settings' Roles section: which app holds
 // each one. Only Settings changes them; no app can.
 import { accountResource } from "./account-resource";
-import { loadAccount, onAccount } from "./cloud";
+import { personNow } from "./cloud";
 import type { RoleName, RolesState } from "./roles";
 
 const roles = accountResource<RolesState>("roles");
 
 export const loadRoles = roles.load;
-export const onRolesChanged = roles.onChanged;
+
+let rereads = false;
+/** Calls `fn` as the roles may have changed, on another device too: they are read again, once for everyone, as this tab is shown. */
+export function onRolesChanged(fn: () => void): () => void {
+  if (!rereads) {
+    rereads = true;
+    document.addEventListener("visibilitychange", () => document.visibilityState === "visible" && void roles.load(true));
+  }
+  return roles.onChanged(fn);
+}
 
 async function put(path: string, body: unknown): Promise<void> {
   await roles.call("repeatable", path, { method: "PUT", body: JSON.stringify(body) }).finally(() => roles.load(true));
@@ -22,23 +31,14 @@ export const setRoleHolder = (role: RoleName, did: string | null) => put("", { r
  */
 export function watchAiGateway(tell: (held: boolean) => void): () => void {
   let over = false;
-  let user: string | null | undefined;
-  const look = async (again = false) => {
-    const account = await loadAccount();
-    if (over || (account.status === "unavailable" && account.unreachable)) return;
-    const now = account.status === "signed-in" ? account.user.id : null;
-    user = now;
-    const state = now ? await loadRoles(again) : null;
-    if (!over && user === now && (state || !now)) tell(!!state?.holders["ai-gateway"]);
+  const look = async () => {
+    const state = await loadRoles();
+    if (!over && (state || personNow() === null)) tell(!!state?.holders["ai-gateway"]);
   };
-  // Another device may have changed it since.
-  const back = () => document.visibilityState === "visible" && void look(true);
-  const off = [onRolesChanged(() => void look()), onAccount(() => void look())];
-  document.addEventListener("visibilitychange", back);
+  const off = onRolesChanged(() => void look());
   void look();
   return () => {
     over = true;
-    for (const stop of off) stop();
-    document.removeEventListener("visibilitychange", back);
+    off();
   };
 }
