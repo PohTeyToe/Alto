@@ -17,7 +17,8 @@
 //   Inbox           one per user: notifications apps sent them, the apps they have files of, their profile
 //   Drive           one per user: their folders, and the name and folder of each file they own (drive.ts)
 //   Directory       one: handles, each person's unique name here, and their latest sign-in's membership, email
-//                   included, for members-only checks (handles.ts); the Discord gate's links (discord.ts)
+//                   included, for members-only checks (handles.ts); the Discord gate's links (discord.ts); what admins
+//                   changed for others (admin-changes.ts)
 //   Workspace       one per user: their webhook relays' count, which files they let an agent into, their agent
 //                   sessions and Agentbase hosts, and which app holds each of their OS roles (roles.ts)
 //   AiAccount       one per user: their AI key (encrypted) and each app's spend limit (ai-account.ts)
@@ -68,6 +69,7 @@ import { HomeRecords, type HomeAnswer, type HomeWrite } from "./home-layout";
 import { Directory as HandleDirectory, type About, type Holder, type Standing } from "./handles";
 import { DiscordLinks } from "./discord";
 import { Closings, type Closing } from "./closing";
+import { AdminChanges, settleAdminChanges, type AdminChange } from "./admin-changes";
 import { HandleError } from "../dashboard/src/lib/handles";
 import { importUrlKey } from "./signed-url";
 import { cleanImage, generatePlatformKey, importSigningKey, importVerifyingKey, type SigningKey, type VerifyingKey } from "./token";
@@ -134,6 +136,8 @@ export interface Env {
    */
   ALTO_VAPID_KEY?: string;
   APPOS_VAPID_KEY?: string;
+  /** Alto's admins and their passkeys (admin-changes.ts adminPasskeys). */
+  ALTO_ADMINS?: string;
   /** Who may connect a computer (agentbase.ts mayAddHost). */
   ALTO_HOST_OWNERS?: string;
   /**
@@ -488,9 +492,13 @@ export interface Notice {
    * as /a/<app>/<id> for an app's notify(), Home (/) for an invite, which waits there.
    */
   path?: string;
+  /** What somebody typed (a file's name, an admin's reason), which the shell sets apart from Alto's words. An admin's change alone has it. */
+  said?: { label: string; text: string }[];
+  /** An admin's change (admin-changes.ts) the person hasn't said they saw: it stands first. As list() says, never kept. */
+  unseen?: true;
   /** Alto's line in place of what the app sent, till the person allows it notifications (Inbox list). */
   held?: true;
-  /** Alto's own words (a file filling up, an invite), not the app's: as list() says, never kept. */
+  /** Alto's own words (a file filling up, an invite, an admin's change), not the app's: as list() says, never kept. */
   own?: true;
 }
 
@@ -498,7 +506,7 @@ export interface Notice {
 export const inviteNoticeKey = (app: string, id: string) => `invite ${app} ${id}`;
 
 /** Whether a notice is Alto's own, not an app's words. An app's key starts otherwise (push.ts appNoticeKey). */
-const ownNotice = (n: Notice) => /^(?:storage|invite) /.test(n.key ?? "");
+const ownNotice = (n: Notice) => /^(?:storage|invite|admin) /.test(n.key ?? "");
 
 /**
  * A share waiting on its person (#membersCall): the file, who shared it, as what, and until when. It gives no access
@@ -602,6 +610,23 @@ export class Inbox extends DurableObject<Env> {
     if (policy?.allowed && policy.name) this.ctx.waitUntil(this.#push(n, policy.name));
     return true;
   }
+  /**
+   * What an admin of Alto changed for this person: kept apart, under no limit and before every other notice, until they
+   * say they saw it (seenAdminNotice), so that no number of invites and apps' notices hides it. The same one again changes nothing.
+   */
+  addAdminNotice(n: Notice): void {
+    const kv = this.ctx.storage.kv;
+    const unseen = kv.get<Notice[]>("admin-notices") ?? [];
+    if (![...unseen, ...(kv.get<Notice[]>("list") ?? [])].some((x) => x.key === n.key)) kv.put("admin-notices", [n, ...unseen]);
+  }
+  /** They saw it: it is a notice like the others from now on. */
+  seenAdminNotice(key: string): void {
+    const unseen = this.ctx.storage.kv.get<Notice[]>("admin-notices") ?? [];
+    const n = unseen.find((x) => x.key === key);
+    if (!n) return;
+    this.ctx.storage.kv.put("admin-notices", unseen.filter((x) => x !== n));
+    this.add(n);
+  }
   /** Takes out the notice with this key, once what it told of is over. */
   remove(key: string) {
     const all = this.ctx.storage.kv.get<Notice[]>("list") ?? [];
@@ -609,7 +634,7 @@ export class Inbox extends DurableObject<Env> {
     if (rest.length !== all.length) this.ctx.storage.kv.put("list", rest);
   }
   /**
-   * The notices as the person sees them, newest first. An app's words show only once they allowed it notifications: one
+   * The notices as the person sees them, newest first, after what an admin changed and they haven't seen. An app's words show only once they allowed it notifications: one
    * they never answered has one line, in Alto's words, from its newest notice (`held`); one they refused has none.
    * Alto's own always show (`own`), an invite's while the invite is open.
    */
@@ -617,7 +642,7 @@ export class Inbox extends DurableObject<Env> {
     const apps = this.pushApps();
     const held = new Set<string>();
     const invited = new Set(this.invites().map((i) => inviteNoticeKey(i.app, i.id)));
-    const out: Notice[] = [];
+    const out: Notice[] = (this.ctx.storage.kv.get<Notice[]>("admin-notices") ?? []).map((n) => ({ ...n, own: true, unseen: true }));
     for (const n of this.ctx.storage.kv.get<Notice[]>("list") ?? []) {
       const policy = apps[n.app];
       if (ownNotice(n)) {
@@ -869,6 +894,30 @@ export class Directory extends DurableObject<Env> {
   }
   lockedOut(): string[] {
     return this.#closings.locked();
+  }
+  // What Alto's admins change for someone else: the links to confirm, and the log (admin-changes.ts).
+  #admin = new AdminChanges(this.ctx.storage.sql);
+  adminAsk(by: string, asked: Record<string, unknown>) {
+    return this.#admin.ask(by, asked, Date.now());
+  }
+  adminPrepare(id: string, change: AdminChange) {
+    return this.#admin.prepare(id, change, Date.now());
+  }
+  adminLink(id: string, by: string) {
+    return this.#admin.of(id, by, Date.now());
+  }
+  adminTake(id: string, by: string) {
+    return this.#admin.take(id, by, Date.now(), (handle) => this.#dir.userOf(handle));
+  }
+  adminNote(id: string, event: Parameters<AdminChanges["note"]>[1], detail?: Record<string, unknown>): void {
+    this.#admin.note(id, event, Date.now(), detail);
+  }
+  adminUnsettled() {
+    // An owner whose account is being deleted gets nothing written in it any more.
+    return this.#admin.unsettled(Date.now()).filter((u) => !this.#closings.shut(u.change.owner));
+  }
+  adminLog(before?: number) {
+    return this.#admin.log(before);
   }
   /** What is kept of who someone is, for an operator to tell them from another (operator.ts). */
   about(user: string, apps: string[]): About {
@@ -1662,7 +1711,8 @@ export default {
   },
   /**
    * The cloud's cleanup (wrangler.jsonc triggers): OAuth client registrations no consent page has used for 90 days
-   * go, what the Discord gate no longer needs, and the records of accounts deleted 6 months ago.
+   * go, what the Discord gate no longer needs, and the records of accounts deleted 6 months ago. And what an admin's change
+   * still needs, when it was cut off.
    */
   async scheduled(_event: unknown, _env: Env, ctx: { exports: any }): Promise<void> {
     const r = await ctx.exports.OAuthClients.getByName("dcr").sweep();
@@ -1670,7 +1720,8 @@ export default {
     await ctx.exports.Directory.getByName("all").discordSweep();
     await sweepSessions(ctx.exports);
     await storageHour(ctx.exports);
-    // Last: a Directory from before it, for minutes after a deploy, throws, and the rest is done by then.
     log("retention", { what: "closings", ...(await ctx.exports.Directory.getByName("all").closingsForget()) });
+    // Last: a Directory from before it, for minutes after a deploy, throws, and the rest is done by then.
+    await settleAdminChanges(ctx.exports);
   },
 };

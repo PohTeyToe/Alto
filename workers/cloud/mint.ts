@@ -67,6 +67,7 @@ import { compressP384, formatKey, fromBase64, parseJwk, toBase64Url, toMultikey,
 import { allowedKeys, movedFromDidDocument, moveStatement, parseDid, readDidDocument, signMoveOp, type MoveOp } from "../dashboard/src/lib/swbn/identity";
 import { cleanHandle, HandleError } from "../dashboard/src/lib/handles";
 import { readPayload, SecretsError } from "./secrets";
+import { CHANGED_SINCE, withMade, type AdminLook, type AdminMade, type AdminRefusal, type AdminSet } from "./admin-changes";
 
 interface MintEnv {
   /** Alto's shell origins (worker.ts Env): the first is where Mint's public files live, the host its DIDs name, and the page its links open. */
@@ -377,7 +378,7 @@ interface Held extends HeldKey {
   did: string;
   /** Empty once its owner's account was deleted and they passed it to nobody (heldLeave). */
   owner: string;
-  /** Accounts the owner shared it with: they sign, they don't manage. */
+  /** Accounts the owner, or an admin of Alto (admin-changes.ts), shared it with: they sign, they don't manage. */
   members: string[];
   /** The key that takes over (key-rotate), from when the DID document lists it. */
   next?: HeldKey;
@@ -1106,12 +1107,40 @@ export class MintStore extends DurableObject<MintEnv> {
 
   heldShare(user: string, did: string, member: string, add: boolean): Promise<Answer<unknown>> {
     return answer(() => {
-      const h = this.#owned(user, did);
-      const members = add ? [...new Set([...h.members, member])].filter((m) => m !== h.owner) : h.members.filter((m) => m !== member);
-      if (members.length > 50) throw new MintError("too-many", "A key is shared with at most 50 accounts.", 409);
-      this.ctx.storage.kv.put("held", { ...h, members } satisfies Held);
-      return { did, members: members.length };
+      const r = this.#shareHeld(this.#owned(user, did), member, add);
+      if ("refused" in r) throw new MintError(r.refused.code, r.refused.message, r.refused.status);
+      return { did, members: r.members };
     });
+  }
+
+  /** Whose key this is and whether `person` signs with it, for an admin of Alto (admin-changes.ts). */
+  heldAdminLook(person: string): AdminLook {
+    const h = this.ctx.storage.kv.get<Held>("held");
+    // One without an owner (heldLeave) is nobody's to share: there is nobody to tell.
+    if (!h?.owner) return { refused: { code: "not-held", message: h ? "That app's key has no owner any more, so it can't be shared." : "Mint holds no key for that app.", status: 404 } };
+    return { ok: { owner: h.owner, role: h.members.includes(person) ? "signer" : null } };
+  }
+
+  /** Shares it with `person`, or takes them off, as an admin confirmed it, and keeps the change's id in the same write. */
+  heldAdminSet({ id, person, role, owner, was, until }: AdminSet): { ok: true } | { refused: AdminRefusal } {
+    const now = this.heldAdminLook(person);
+    if ("refused" in now) return now;
+    if (Date.now() > until || now.ok.owner !== owner || now.ok.role !== was || person === owner) return { refused: CHANGED_SINCE };
+    const r = this.#shareHeld(this.ctx.storage.kv.get<Held>("held")!, person, role !== null);
+    if ("refused" in r) return r;
+    this.ctx.storage.kv.put("admin-made", withMade(this.ctx.storage.kv.get<AdminMade>("admin-made"), id, Date.now()));
+    return { ok: true };
+  }
+  /** Whether an admin's change was made here (admin-changes.ts), also when the key is gone since. */
+  heldAdminMade(id: string): boolean {
+    return id in (this.ctx.storage.kv.get<AdminMade>("admin-made") ?? {});
+  }
+
+  #shareHeld(h: Held, member: string, add: boolean): { ok: true; members: number } | { refused: AdminRefusal } {
+    const members = add ? [...new Set([...h.members, member])].filter((m) => m !== h.owner) : h.members.filter((m) => m !== member);
+    if (members.length > 50) return { refused: { code: "too-many", message: "A key is shared with at most 50 accounts.", status: 409 } };
+    this.ctx.storage.kv.put("held", { ...h, members } satisfies Held);
+    return { ok: true, members: members.length };
   }
 
   heldSign(user: string, did: string, wbn: Uint8Array): Promise<Answer<Signed>> {

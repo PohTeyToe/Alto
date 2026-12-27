@@ -62,6 +62,10 @@
     "MINT_APP": "did:web:appos.assistant-ui.workers.dev:apps:mint",
     // Alto's Discord application (discord.ts), which nothing else uses.
     "ALTO_DISCORD_CLIENT_ID": "1585694217852952608",
+    // Alto's admins (admin-changes.ts), who may change who a file or a key Mint holds is shared with, each time with their
+    // own passkey: accounts' ids with spaces between, each as <id>=<passkey>, once more for each further passkey.
+    // alto-os.com/admin/passkey makes it and shows the entry. Empty: nobody is one.
+    "ALTO_ADMINS": "",
     // Who may connect a computer (agentbase.ts mayAddHost): accounts' ids with spaces between, "*" for everyone. Simon alone
     // until messages to running agents are signed (AUI-1156).
     "ALTO_HOST_OWNERS": "user_31w07xSNqIuxsgMVHRXsWLrb87m"

@@ -64,6 +64,8 @@ export function devBackend(): Plugin {
           AUI_AUDIENCE: ORIGIN,
           ALTO_SHELL_ORIGINS: ORIGIN,
           ALTO_HOST_OWNERS: "*",
+          // Alto's admins are production's accounts: name your own here to try what they do (admin-changes.ts).
+          ALTO_ADMINS: process.env.ALTO_ADMINS ?? "",
         }),
         wrangler("workers/dashboard/wrangler.jsonc", DASHBOARD_PORT, {
           AUI_ENV: "dev",

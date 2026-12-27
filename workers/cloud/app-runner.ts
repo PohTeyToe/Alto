@@ -25,6 +25,7 @@ import { CLOUD_BACKEND, COMPATIBILITY_DATE, COMPATIBILITY_FLAGS, FACET_ATTACHER,
 import { Schedules } from "./schedules";
 import { refusedNotice, refusedNoticeKey, storageNotice, storageNoticeKey, storageWarning, type RefusedKind } from "./storage-warning";
 import { appNoticeKey, noticeRecipient, noticeText } from "./push";
+import { CHANGED_SINCE, withMade, type AdminLook, type AdminMade, type AdminRefusal, type AdminRole, type AdminSet } from "./admin-changes";
 import { FACET_BUDGET, FacetBudget } from "./facet-budget";
 import { CallUnrun, FACET_RESTARTED, FACET_UPGRADED, RUNNER_RESET, isOldObject, isRestart, resetAnswer, toRunner } from "./runner-reset";
 import { cappedStream, leaving, readRequestCapped, readTextStart } from "./bodies";
@@ -186,8 +187,11 @@ class FileGone extends Error {
   }
 }
 
-/** The supervisor's rows a restore keeps as they are (platformRewind): whose the file is, who may open it and how, and what agent sessions told it that waits. */
-const KEPT_ROWS = ["meta", "grants", "grant-via", "join-cap", "ever", "unindexed", "link-secret", "links", "invites", "open-web", "hook", "connections", "agreed", "old-people", "profiles", "acl-rev", "ids", "session-events", "turn-ended-queue", "session-ended-queue"];
+/** The supervisor's rows a restore keeps as they are (platformRewind): whose the file is, who may open it and how, which of an admin's changes were made to that, and what agent sessions told it that waits. */
+const KEPT_ROWS = ["meta", "grants", "grant-via", "join-cap", "ever", "unindexed", "link-secret", "links", "invites", "open-web", "hook", "connections", "agreed", "old-people", "profiles", "acl-rev", "ids", "session-events", "turn-ended-queue", "session-ended-queue", "admin-made"];
+
+/** What an admin of Alto asks a file (platformAdminLook). */
+type AdminAsks = { app: string; className: string; person: string; role: AdminRole | null };
 
 /** How long a file waits, as it starts, to hear whether it is being restored (#shut). */
 const SHUT_READ_MS = 1_000;
@@ -2808,18 +2812,6 @@ export class AppRunner extends DurableObject<Env> {
     return linkKey(this.#linkSecret(), l.id);
   }
 
-  /** Revokes a link; when it was still live and `remake`, a new one with its role and lifetime takes its place. */
-  async #revokeLink(links: Record<string, Link>, id: string, remake: boolean, by: string): Promise<{ id: string; key: string; role: GrantRole } | undefined> {
-    const old = links[id];
-    if (!old || old.revokedAt !== undefined) return undefined;
-    const wasLive = linkState(old, Date.now()) === "live";
-    links[id] = { ...old, revokedAt: Date.now() };
-    if (!remake || !wasLive) return undefined;
-    const made = await makeLink(this.#linkSecret(), old.role, by, Date.now(), old);
-    links[made.link.id] = made.link;
-    return { id: made.link.id, key: made.key, role: old.role };
-  }
-
   #bump() {
     const rev = this.#rev() + 1;
     this.#kv.put("acl-rev", rev);
@@ -3155,27 +3147,102 @@ export class AppRunner extends DurableObject<Env> {
       await this.#index(meta, { user: who });
       return json(await view());
     }
-    let rotated: { id: string; key: string; role: GrantRole } | undefined;
-    const lowered = role === "viewer" && g.grants[who] === "editor";
-    if (role === null || lowered) {
-      // The links that gave them what they lose go with it: the one they came by, and the standing ones every member of
-      // their role reads (#invite); lowered, only the editor links, since a link raises whoever opens it (#join). A live
-      // one is replaced, so there is still a link of that role to hand out (the old URL stops working for everyone).
-      const links = await this.#links();
-      const via = this.#vias()[who]?.via;
-      const known = new Set<string>();
-      if (via && via !== "direct" && (!lowered || links[via]?.role === "editor")) known.add(via);
-      for (const id of known) rotated = (await this.#revokeLink(links, id, true, user)) ?? rotated;
-      if (known.size) await this.#keepLinks(meta, links);
+    const done = await this.#setMember(meta, who, role);
+    const rotated = "rotated" in done ? done.rotated : undefined;
+    // The link made in place of one this removal ended, with its key: the Share sheet's to show, never an app's.
+    return json({ ...(await view()), ...(rotated && call.shell ? { rotated } : {}) });
+  }
+
+  /** The share link that goes with what `who` loses as they become `role`: the one they came by, unless they keep what it gives. A link raises whoever opens it (#join), so an editor's can't stay with someone lowered. */
+  #linkLost(who: string, role: GrantRole | null): Link | undefined {
+    const was = this.#grants().grants[who];
+    if (role !== null && !(role === "viewer" && was === "editor")) return undefined;
+    const link = this.#kv.get<Record<string, Link>>("links")?.[this.#vias()[who]?.via ?? ""];
+    return link && link.revokedAt === undefined && (role === null || link.role === "editor") ? link : undefined;
+  }
+
+  /**
+   * Makes `who` a `role` of the file (null: off it), as its owner says or an admin of Alto (platformAdminSet), and ends
+   * the share link that goes with what they lose (#linkLost): a live one is replaced, so there is still one of that role to
+   * hand out. Only the new link's key is waited for. Then everything is one write, with nothing awaited from `before` on,
+   * which sees the file as it is written to: it may refuse, or write along. Answers the link that took the old one's place.
+   */
+  async #setMember(meta: Meta, who: string, role: GrantRole | null, before?: () => AdminRefusal | undefined): Promise<{ refused: AdminRefusal } | { rotated?: { id: string; key: string; role: GrantRole } }> {
+    let lost: Link | undefined;
+    let made: { link: Link; key: string } | undefined;
+    do {
+      lost = this.#linkLost(who, role);
+      made = lost && linkState(lost, Date.now()) === "live" ? await makeLink(this.#linkSecret(), lost.role, meta.owner, Date.now(), lost) : undefined;
+      // Another change came in while the key was made: from the start.
+    } while (this.#linkLost(who, role)?.id !== lost?.id);
+    const refused = before?.();
+    if (refused) return { refused };
+    const was = this.#grants().grants[who];
+    if (lost) {
+      this.#kv.put("links", { ...this.#kv.get<Record<string, Link>>("links"), [lost.id]: { ...lost, revokedAt: Date.now() }, ...(made ? { [made.link.id]: made.link } : {}) });
+      this.#unindexed("links");
     }
     // What the owner takes away stays away (#joinCaps). Leaving on one's own changes nothing here.
     const caps = this.#joinCaps();
     if (role === "editor") delete caps[who];
-    else if (role === null || g.grants[who] === "editor" || who in caps) caps[who] = role;
+    else if (role === null || was === "editor" || who in caps) caps[who] = role;
     this.#kv.put("join-cap", caps);
+    // It writes the role before it waits for anything.
     await this.#setRole(meta, who, role);
-    // The link made in place of one this removal ended, with its key: the Share sheet's to show, never an app's.
-    return json({ ...(await view()), ...(rotated && call.shell ? { rotated } : {}) });
+    if (lost) await this.#index(meta, "links");
+    return made ? { rotated: { id: made.link.id, key: made.key, role: made.link.role } } : {};
+  }
+
+  /** What this file is now to an admin of Alto who would make `person` a `role` of it (admin-changes.ts). Not in Trash, and not a draft: its owner can't share it then either. */
+  async platformAdminLook(input: AdminAsks): Promise<AdminLook> {
+    if (await this.#shut()) return { refused: { code: "restoring", message: new FileRestoring().message, status: 503 } };
+    const first = this.#adminLook(input);
+    if ("refused" in first) return first;
+    const meta = this.#meta()!;
+    const [draft, address] = await Promise.all([this.#refuseDraft(meta, "sharing it"), this.#addressPath(meta)]);
+    if (draft?.status === 409) return { refused: { code: "draft", message: "Its owner hasn't saved this file yet, so it can't be shared.", status: 409 } };
+    // An admin never confirms a file they can't tell from another.
+    if (draft || !address) return { refused: { code: "no-address", message: "Alto can't read this file's address right now, so nothing was changed. Try again in a few minutes.", status: 503 } };
+    const now = this.#adminLook(input);
+    return "refused" in now ? now : { ok: { ...now.ok, address } };
+  }
+  #adminLook({ app, className, person, role }: AdminAsks): AdminLook {
+    const meta = this.#meta();
+    if (!meta || !this.#isHere() || meta.app !== app || meta.className !== className) return { refused: { code: "no-file", message: "That file isn't there, or is in Trash, so nothing was changed.", status: 404 } };
+    const lost = role === "signer" ? undefined : this.#linkLost(person, role);
+    return { ok: { owner: meta.owner, role: this.#grants().grants[person] ?? null, ...(lost && linkState(lost, Date.now()) === "live" ? { link: true as const } : {}) } };
+  }
+
+  /**
+   * Gives `person` a role, or takes them off, as an admin confirmed it. At once, with no invite: the admin answers for it.
+   * It is no yes of the owner's or the person's to the app knowing who they are (#agree). The change's id is in the same
+   * write as the role: whoever asks later (platformAdminMade) knows that it was made, whatever came after.
+   */
+  async platformAdminSet(input: { app: string; className: string } & AdminSet): Promise<{ ok: true } | { refused: AdminRefusal }> {
+    const first = await this.platformAdminLook(input);
+    if ("refused" in first) return first;
+    const { id, person, role, owner, was, link, until } = input;
+    if (role === "signer") return { refused: CHANGED_SINCE };
+    const r = await this.#setMember(this.#meta()!, person, role, () => {
+      const now = this.#adminLook(input);
+      if ("refused" in now) return now.refused;
+      if (Date.now() > until || now.ok.owner !== owner || now.ok.role !== was || now.ok.link !== link) return CHANGED_SINCE;
+      try {
+        applyGrant(this.#grants(), owner, person, role, LIMITS.membersPerLiveWorker);
+      } catch (e) {
+        if (e instanceof GrantError) return { code: e.code, message: e.message, status: e.status };
+        throw e;
+      }
+      this.#kv.put("admin-made", withMade(this.#kv.get<AdminMade>("admin-made"), id, Date.now()));
+      return undefined;
+    });
+    return "refused" in r ? r : { ok: true };
+  }
+
+  /** Whether an admin's change was made here (admin-changes.ts); null for a file deleted for good, which took that with it. */
+  async platformAdminMade(id: string): Promise<boolean | null> {
+    await this.#notRestoring();
+    return this.#meta() ? id in (this.#kv.get<AdminMade>("admin-made") ?? {}) : null;
   }
 
   /**
@@ -3213,7 +3280,7 @@ export class AppRunner extends DurableObject<Env> {
     if (request.method === "DELETE") {
       const id = typeof body?.id === "string" ? body.id : "";
       if (!links[id]) return fail("no-link", "No such link.", 404);
-      await this.#revokeLink(links, id, false, user);
+      links[id] = { ...links[id], revokedAt: links[id].revokedAt ?? Date.now() };
       await this.#keepLinks(meta, links);
       return json({ revoked: id });
     }
@@ -3226,8 +3293,8 @@ export class AppRunner extends DurableObject<Env> {
     // expiresIn (ms, up to a year): a shorter or longer life than the 7 days.
     const ttl = typeof body?.expiresIn === "number" && body.expiresIn >= 1000 && body.expiresIn <= 365 * 86400_000 ? body.expiresIn : undefined;
     const made = await makeLink(this.#linkSecret(), role, user, now, undefined, ttl);
-    links[made.link.id] = made.link;
-    await this.#keepLinks(meta, links);
+    // As they are now: one may have ended while the key was made.
+    await this.#keepLinks(meta, { ...(await this.#links()), [made.link.id]: made.link });
     await this.#agree(user);
     return json({ id: made.link.id, key: made.key, role, expiresAt: made.link.expiresAt }, 201);
   }

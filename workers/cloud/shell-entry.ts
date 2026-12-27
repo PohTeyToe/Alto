@@ -23,6 +23,7 @@ import { modelCall } from "./ai";
 import { MAX_AI_REQUEST } from "../dashboard/src/lib/ai-call";
 import { parseLimitAlone, parsePolicy } from "./ai-account";
 import { aiByRole, pickHolder } from "./roles";
+import { adminRoute } from "./admin-changes";
 import { mintCall, mintDeploy, mintPublic, mintSign, mintSignParts, mintSignSecrets, publishApp, publishing, unpublishApp } from "./mint";
 import { MAX_DEPLOY_BYTES, MintError, parseMintPath } from "./mint-core";
 import { aiKeysSecret, isAiKey } from "./ai-keys";
@@ -1391,11 +1392,20 @@ export class ShellEntry extends WorkerEntrypoint<Env> {
       await this.#dbatStore(user).unapprove(origin);
       return json({ removed: origin });
     }
+    // An admin of Alto's changes for someone else (admin-changes.ts).
+    if (/^(\/cli)?\/admin\//.test(path)) return adminRoute(request, path, user, this.env, this.ctx.exports);
     if (path === "/roles") return rolesRoute(request, user, this.ctx.exports);
     if (path === "/connections" || path.startsWith("/connections/")) return connectionsRoute(request, path, user, this.env, this.ctx.exports);
     if (path === "/push" || path.startsWith("/push/")) return pushRoute(request, path, user, this.env, this.ctx.exports);
     if (path === "/notifications" && request.method === "GET") {
       return json({ notifications: await this.#newest((await this.ctx.exports.Inbox.getByName(user).list()) as { app: string; path?: string }[]) });
+    }
+    // They saw what an admin of Alto changed (Inbox addAdminNotice).
+    if (path === "/notifications/seen" && request.method === "POST") {
+      const key = ((await jsonBody(request)) as { key?: unknown } | null)?.key;
+      if (typeof key !== "string") return fail("bad-request", "Send { key }.", 400);
+      await this.ctx.exports.Inbox.getByName(user).seenAdminNotice(key);
+      return json({ ok: true });
     }
     // Shares waiting on this person (AppRunner #sendInvite): GET lists them, POST { app, id, accept } answers one.
     if (path === "/invites" && request.method === "GET") {
