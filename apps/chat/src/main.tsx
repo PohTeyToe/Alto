@@ -23,7 +23,8 @@ import { createRoot } from "react-dom/client";
 import type { ThreadMessage } from "@assistant-ui/react";
 import { useStatewire, type StatewireClient } from "statewire";
 import { someIdeas } from "./ideas";
-import { chatModel, CLAUDE_MODELS, DEFAULT_CHAT_MODEL, GPT_MODELS } from "./models";
+import { useGateway } from "./gateway";
+import { askable, chatModel, CLAUDE_MODELS, DEFAULT_CHAT_MODEL, GPT_MODELS } from "./models";
 import type { Attached, Head, Linked, Made, Message, Part, State, Stop } from "../backend/src/chat";
 import type { Commands } from "../backend/src/host";
 import { answer, isCut, type Progress } from "./assistant";
@@ -146,7 +147,10 @@ function Chats({ state, loading, commands, outbox, connection, canEdit, worker, 
   }, [toasts]);
   const [mode, setMode] = useState<Mode>(() => modeOf(kept<string>("mode")).id);
   const pickMode = (id: Mode) => (keep("mode", id), setMode(id));
-  const [model, setModel] = useState(() => chatModel(kept<string>("model") ?? DEFAULT_CHAT_MODEL).id);
+  // The pick stays kept while no app can answer it: it counts again once one holds the role.
+  const [picked, setPicked] = useState(() => kept<string>("model") ?? DEFAULT_CHAT_MODEL);
+  const gateway = useGateway();
+  const model = askable(picked, gateway);
   const problem = (e: unknown) => setToasts([{ id: Date.now(), text: errorText(e), problem: true }]);
   /** The same for what an answer still saves: that its conversation was deleted meanwhile is nothing to say. */
   const unlessDeleted = (e: unknown) => refusedAs(e) !== "gone" && problem(e);
@@ -578,7 +582,7 @@ function Chats({ state, loading, commands, outbox, connection, canEdit, worker, 
 
   const pick = (id: string) => {
     keep("model", id);
-    setModel(id);
+    setPicked(id);
   };
   return (
     <>
@@ -645,7 +649,7 @@ function Chats({ state, loading, commands, outbox, connection, canEdit, worker, 
             />
           )}
           {cant && <Waiting connection={connection} worker={worker} what="chat" />}
-          {canEdit && !reading && <Composer key={`${boxes} ${fresh ? "to-new" : `to-${open}`}`} chat={fresh ? "new" : open!} empty={fresh} running={running} waiting={!fresh && (!shown || (!head && shown.rev === 0))} model={model} onModel={pick} mode={mode} onMode={pickMode} onSend={ask} onStop={() => running?.stop()} chats={state.chats} read={(chat) => readAll(worker, chat)} quote={selection !== left ? selection : null} onQuoted={(gone) => setLeft(gone ? selection : null)} about={fresh && front?.draft ? front.app.name : undefined} onProblem={problem} mayRestart={() => !Object.keys(now.current.runs).length} />}
+          {canEdit && !reading && <Composer key={`${boxes} ${fresh ? "to-new" : `to-${open}`}`} chat={fresh ? "new" : open!} empty={fresh} running={running} waiting={!fresh && (!shown || (!head && shown.rev === 0))} model={model} gateway={gateway} onModel={pick} mode={mode} onMode={pickMode} onSend={ask} onStop={() => running?.stop()} chats={state.chats} read={(chat) => readAll(worker, chat)} quote={selection !== left ? selection : null} onQuoted={(gone) => setLeft(gone ? selection : null)} about={fresh && front?.draft ? front.app.name : undefined} onProblem={problem} mayRestart={() => !Object.keys(now.current.runs).length} />}
         </section>
       </Panels>
       <Confirm open={!!deleting} onOpenChange={(on) => !on && setDeleting(undefined)} title="Delete this conversation?" action="Delete" onAction={() => remove(deleting!)}>
@@ -1167,13 +1171,15 @@ function takeOut(chat: string, { text, files }: Extract<Message, { from: "person
   return true;
 }
 
-function Composer({ chat, empty, running, waiting, model, onModel, mode, onMode, onSend, onStop, onProblem, mayRestart, quote, onQuoted, about, chats, read }: {
+function Composer({ chat, empty, running, waiting, model, gateway, onModel, mode, onMode, onSend, onStop, onProblem, mayRestart, quote, onQuoted, about, chats, read }: {
   chat: string;
   empty: boolean;
   running?: Run;
   /** The conversation isn't read yet, or its first message isn't kept yet: if that comes back to the box, nothing was sent after it. */
   waiting: boolean;
   model: string;
+  /** Whether an app holds the AI gateway role. */
+  gateway?: boolean;
   onModel: (id: string) => void;
   mode: Mode;
   onMode: (mode: Mode) => void;
@@ -1331,8 +1337,8 @@ function Composer({ chat, empty, running, waiting, model, onModel, mode, onMode,
         {mode !== "build" && <ComposerTools tools={[modeOf(mode)]} onRemove={() => onMode("build")} />}
         <Menu label="Model" side="top" align="end" width={280} trigger={<button type="button" className="tb chat-model">{chatModel(model).name}<Icon name={ArrowDown01Icon} size={14} /></button>}>
           {CLAUDE_MODELS.map((m) => <Item key={m.id} checked={m.id === model} end={m.description} onSelect={() => onModel(m.id)}>{m.name}</Item>)}
-          <Line />
-          {GPT_MODELS.map((m) => <Item key={m.id} checked={m.id === model} end="With AI Gateway" onSelect={() => onModel(m.id)}>{m.name}</Item>)}
+          {gateway && <Line />}
+          {gateway && GPT_MODELS.map((m) => <Item key={m.id} checked={m.id === model} end="With AI Gateway" onSelect={() => onModel(m.id)}>{m.name}</Item>)}
         </Menu>
         {canDictate && (listening ? <IconButton icon={StopIcon} label="Stop dictating" className="send is-stop" onClick={() => listening.stop()} /> : <IconButton icon={AudioWave01Icon} label="Dictate" onClick={speak} />)}
         {running ? <IconButton icon={StopIcon} label="Stop" className="send is-stop" onClick={onStop} /> : <IconButton type="submit" icon={ArrowUp02Icon} label="Send" className="send" disabled={!ready} />}

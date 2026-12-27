@@ -29,7 +29,8 @@ import { saveTab } from "./drafts";
 import { accountNeeded, createFile, isCloudDraft, pickFiles, saveFile, sandboxed, sandboxFile } from "./picker";
 import { addLocation, allFiles, APP_OFF_HOME, APP_ON_HOME, appOnHome, BROWSE_ASKS_AGAIN, BROWSE_PARTS, closeOpenWebOf, DOWNLOAD, downloadListed, DRAFT, DROP, dropListed, filesChange, FORK, forkListed, IN_TRASH, LEAVE, leave, liveFileToOpen, NEW_APP, NEW_LOCATION, OFF_HOME, offHome, REMOVE, removeListed, UNPIN_IT, PIN_IT, pinListed, listedApp, appSays, PERMISSIONS } from "./files-app";
 import { ADD, addOthers, openedOther, openOther, OTHER } from "./other-apps";
-import { isBrowseApp, isExploreApp, mayListFiles } from "./public-apps";
+import { CHAT_ENTRY, isBrowseApp, isExploreApp, mayListFiles } from "./public-apps";
+import { watchAiGateway } from "./roles-account";
 import { onStoreShown, showFor, toldTo } from "./store-shown";
 import { askOwner } from "./owner-prompts";
 import { askGone } from "./delete-question";
@@ -1484,6 +1485,8 @@ export function launch(
   // The assistant's page asked for what is in front (alto.onAssistantContext, alto.onSelection): it hears each change of
   // either from then on.
   let offFront: (() => void) | undefined;
+  /** Chat asked whether an app holds the AI gateway role. */
+  let offGateway: (() => void) | undefined;
   /** alto.onInstalled's listeners in this frame, by the ids the page gave them. */
   const watches = new Map<string, () => void>();
   let sent: string[] = [];
@@ -1834,6 +1837,12 @@ export function launch(
         offFront ??= front.subscribe(tellFront);
         sent = [];
         tellFront();
+        break;
+      case "alto:ai-gateway":
+        // Chat's alone (apps/chat/src/gateway.ts): which models it can offer. Not whose app it is.
+        if (embed || app.bundleId !== CHAT_ENTRY.id) break;
+        offGateway?.();
+        offGateway = watchAiGateway((held) => !disposed && frame.post({ type: "alto:ai-gateway", held }));
         break;
       case "alto:installed":
         // alto.onInstalled: only the person's store is told anything (app-install.ts). `dids` missing: it stops listening.
@@ -2446,6 +2455,7 @@ export function launch(
     agentsWatch.unwatch();
     offSelection?.();
     offFront?.();
+    offGateway?.();
     for (const off of watches.values()) off();
     embeds?.dispose();
     clearInterval(tapWatch);
