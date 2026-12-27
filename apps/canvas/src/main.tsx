@@ -13,7 +13,7 @@ import { cloudTransport } from "@alto-os/sdk/statewire";
 import { useAppName } from "alto-ui/app-name";
 import { errorText } from "alto-ui/error-text";
 import { Icon, Skeleton, SkeletonReveal, Waiting, type Connection, type Toast } from "alto-ui/kit";
-import { sameItems, useKept } from "alto-ui/shared-kept";
+import { goneNote, sameItems, useKept } from "alto-ui/shared-kept";
 import { useCanWrite } from "alto-ui/live";
 import { markOf, MOVING, movingOut, useMoveIn, type MoveIn, type MoveWords } from "alto-ui/move-in";
 import { MoveQuestion } from "alto-ui/move-question";
@@ -342,6 +342,9 @@ const FULL: Toast = {
   detail: "Delete a picture or something else to make room. Once this message is gone, you can sign in to keep the board in your account.",
 };
 
+/** The board is gone from this browser, and was changed here since. */
+const GONE: Toast = { id: 2, problem: true, ...goneNote("board") };
+
 /** Too much for a link: what it holds, and the two ways on. */
 const TOO_BIG = "A board shared by a link holds about 500 KB. Take some pictures or drawing off it, or sign in to share it from your account.";
 
@@ -353,7 +356,7 @@ const TOO_BIG = "A board shared by a link holds about 500 KB. Take some pictures
  */
 function LocalBoard({ storage, first, onLinked }: { storage: string; first?: () => State; onLinked: (live: LiveText) => void }) {
   // Where this browser's storage is full, the board goes on in this page, which says so (FULL).
-  const [state, change, isKept] = useKept<State>(storage, boardIn, () => {
+  const [state, change, unkept] = useKept<State>(storage, boardIn, () => {
     if (!first) return { items: [], settings: DEFAULTS };
     // Nothing kept for it yet, and it starts as something (Welcome): kept at once, so it moves into the person's file
     // as it is when they sign in, though they never touched it.
@@ -389,14 +392,17 @@ function LocalBoard({ storage, first, onLinked }: { storage: string; first?: () 
     };
     const run = (command: Statewire.Command<Commands>) => {
       let made = latest.current;
-      const done = change((s) => {
+      let why = change((s) => {
         // A change is made in copies of the items it names, so the rest are the same ones and aren't drawn again.
         const named = new Set(command.method === "change" ? command.params[0].map((p) => p.id) : []);
         const next = { items: s.items.map((item) => (named.has(item.id) ? { ...item } : item)), settings: { ...s.settings } };
         fold(next, command);
         return (made = next);
       });
-      if (!done && !(sweep(made.items) && change((s) => s))) setClosed(false);
+      // Gone: what was just put here for a picture goes too, back into this page.
+      if (why === "gone") sweep(kept(storage)?.items ?? []);
+      else if (why && sweep(made.items)) why = change((s) => s);
+      if (why) setClosed(false);
     };
     const command = (method: string, ...params: unknown[]) => run({ method, params } as unknown as Statewire.Command<Commands>);
     return {
@@ -429,7 +435,7 @@ function LocalBoard({ storage, first, onLinked }: { storage: string; first?: () 
   return (
     <>
       {/* Its pictures are kept as small as a link's, so the board can become one. */}
-      <Board state={state} send={send} canEdit connection={HERE} pictures={pictures} keepPicture={send.image} pictureMax={LINK_IMAGE_CHARS} movingOut={() => movingOut(storage)} onShare={async () => setSharing(true)} note={isKept || closed ? undefined : FULL} onCloseNote={(id) => id === FULL.id && setClosed(true)} />
+      <Board state={state} send={send} canEdit connection={HERE} pictures={pictures} keepPicture={send.image} pictureMax={LINK_IMAGE_CHARS} movingOut={() => movingOut(storage)} onShare={async () => setSharing(true)} note={!unkept || closed ? undefined : unkept === "gone" ? GONE : FULL} onCloseNote={(id) => (id === FULL.id || id === GONE.id) && setClosed(true)} />
       <ShareByLink open={sharing} onOpenChange={setSharing} onCreate={link} onPeople={() => (setSharing(false), void alto.share().catch(() => {}))} />
     </>
   );

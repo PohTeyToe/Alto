@@ -13,7 +13,7 @@ import { Offline, useCanWrite, Waiting } from "alto-ui/live";
 import { useMoveIn, type MoveIn, type MoveWords } from "alto-ui/move-in";
 import { MoveNotes } from "alto-ui/move-notes";
 import { useOnce } from "alto-ui/once";
-import { sameItems, useKept } from "alto-ui/shared-kept";
+import { goneNote, sameItems, useKept } from "alto-ui/shared-kept";
 import { Copy, Mic, Square, X } from "lucide-react";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
@@ -369,7 +369,9 @@ function LocalDump({ storage }: { storage: string }) {
   const [state, put] = useKept<State>(storage, dumpIn, () => ({ text: "", rev: 0, outputs: [] }));
   const [commands] = useState<Source["commands"]>(() => {
     const change = (next: (s: State) => State) => {
-      if (!put(next)) throw new Error("This browser has no room left for it: it stays only while this page is open. Sign in to keep it.");
+      const why = put(next);
+      if (why === "gone") throw new Error(`${goneNote("dump").text}. ${goneNote("dump").detail}`);
+      if (why) throw new Error("This browser has no room left for it: it stays only while this page is open. Sign in to keep it.");
     };
     return {
       // As the file does (Commands.write): over another window's newer text it isn't saved, and that is answered.

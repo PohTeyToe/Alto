@@ -1,20 +1,27 @@
 import { useEffect, useRef, useState } from "react";
 
+/**
+ * Why this browser didn't keep a change: it has no room, or the document isn't kept here any more (it moved into an account
+ * or a link, or was deleted). One that is gone stays gone: put back, it would be offered to the account again, with what was
+ * deleted there. The change is in this page alone then, which says so (goneNote).
+ */
+export type Unkept = "full" | "gone";
+
 /** A document kept in this browser under one localStorage key, as every window that has it open shares it. */
 export interface Kept<S> {
   state(): S;
   /** Takes what other windows wrote since; whether anything changed. */
   sync(): boolean;
-  /** Changes it: `make` is laid over what is kept now, never over what this window last saw. Whether the browser kept it. */
-  change(make: (state: S) => S): boolean;
+  /** Changes it: `make` is laid over what is kept now, never over what this window last saw. Why the browser didn't keep it, if so. */
+  change(make: (state: S) => S): Unkept | undefined;
   /**
    * Lays this window's changes again over what is kept, which another window may have written without them. One still
    * there `older` ms after it was written last is kept for sure: every other window has it by then, and writes over it
    * no more. Whether any is left, to settle later.
    */
   settle(older?: number): boolean;
-  /** Whether this browser kept this window's last change. Not while there is no room for it, nor once the document was taken elsewhere without it. */
-  kept(): boolean;
+  /** Why this browser hasn't kept this window's last change; undefined when it has. */
+  unkept(): Unkept | undefined;
 }
 
 /** How long a change is written again when other windows' writes take it out. Past that, two windows set the same thing. */
@@ -57,7 +64,8 @@ export function keptDocument<S>(key: string, read: (text: string, was: S | undef
   const lacking = () => text !== JSON.stringify(state);
   /** Another window's text took out something of this one's, which hasn't been written again since. */
   let taken = false;
-  let kept = true;
+  /** Once "gone", for good: another document kept under its name later is neither shown over what is here nor written over. */
+  let unkept: Unkept | undefined;
   /** Reads what is kept, with this window's changes over it; undefined for none, or a text that isn't one. */
   const look = (): string | undefined => {
     text = get();
@@ -71,13 +79,17 @@ export function keptDocument<S>(key: string, read: (text: string, was: S | undef
     if (lacking()) taken = true;
     return text!;
   };
-  const write = (): boolean => {
+  const write = (): Unkept | undefined => {
+    if (seen && get() === null) {
+      mine = [];
+      return (unkept = "gone");
+    }
     const made = JSON.stringify(state);
     try {
       storage.setItem(key, made);
     } catch {
       for (const change of mine) change.first = undefined;
-      return (kept = false);
+      return (unkept = "full");
     }
     text = made;
     seen = true;
@@ -91,14 +103,18 @@ export function keptDocument<S>(key: string, read: (text: string, was: S | undef
       change.first ??= now;
     }
     taken = false;
-    return (kept = true);
+    return (unkept = undefined);
   };
   return {
-    kept: () => kept,
+    unkept: () => unkept,
     state: () => state,
     // Gone (moved into a file, say): what is here stays.
-    sync: () => get() !== text && look() !== undefined,
+    sync: () => unkept !== "gone" && get() !== text && look() !== undefined,
     change(make) {
+      if (unkept === "gone") {
+        state = make(state);
+        return unkept;
+      }
       if (get() !== text) look();
       state = make(state);
       mine.push({ make, at: performance.now() });
@@ -110,12 +126,13 @@ export function keptDocument<S>(key: string, read: (text: string, was: S | undef
       if (look() === undefined && seen) {
         // Gone since: moved elsewhere with what it held, so it isn't put back.
         mine = [];
+        if (unkept) unkept = "gone";
         return false;
       }
       // Another window kept the same meanwhile: nothing of this one's is missing.
-      if (!lacking()) kept = true;
+      if (!lacking()) unkept = undefined;
       // No room: they stay here till the next change.
-      else if (!write()) return false;
+      else if (write()) return false;
       mine = mine.filter(({ at }) => at > settled);
       return mine.length > 0;
     },
@@ -135,14 +152,14 @@ export function sameItems<T extends { id: string | number }>(next: T[], was: rea
 const SETTLE_MS = 80;
 
 /**
- * keptDocument in a page: what another window writes shows here as it is written. Third, whether this browser kept the last
- * change made here: one it had no room for is tried again as soon as another window writes or removes anything.
+ * keptDocument in a page: what another window writes shows here as it is written. Third, why this browser didn't keep the
+ * last change made here, if so: one it had no room for is tried again as soon as another window writes or removes anything.
  */
-export function useKept<S>(key: string, read: (text: string, was: S | undefined) => S | undefined, first: () => S): [S, (make: (state: S) => S) => boolean, boolean] {
+export function useKept<S>(key: string, read: (text: string, was: S | undefined) => S | undefined, first: () => S): [S, (make: (state: S) => S) => Unkept | undefined, Unkept | undefined] {
   const doc = useRef<Kept<S>>(undefined);
   doc.current ??= keptDocument(key, read, first);
   const [state, setState] = useState(doc.current.state);
-  const [kept, setKept] = useState(true);
+  const [unkept, setUnkept] = useState<Unkept>();
   const [{ change, soon }] = useState(() => {
     let waiting = false;
     const settle = async () => {
@@ -150,7 +167,7 @@ export function useKept<S>(key: string, read: (text: string, was: S | undefined)
       waiting = false;
       const left = doc.current!.settle(SETTLE_MS);
       setState(() => doc.current!.state());
-      setKept(doc.current!.kept());
+      setUnkept(doc.current!.unkept());
       if (left) soon();
     };
     // One window at a time, where the browser has locks.
@@ -160,11 +177,11 @@ export function useKept<S>(key: string, read: (text: string, was: S | undefined)
       void (navigator.locks ? navigator.locks.request(`kept:${key}`, settle).catch(settle) : settle());
     };
     const change = (make: (state: S) => S) => {
-      const kept = doc.current!.change(make);
+      const why = doc.current!.change(make);
       setState(() => doc.current!.state());
-      setKept(kept);
+      setUnkept(why);
       soon();
-      return kept;
+      return why;
     };
     return { change, soon };
   });
@@ -173,7 +190,7 @@ export function useKept<S>(key: string, read: (text: string, was: S | undefined)
     const heard = (e: StorageEvent) => {
       if (e.key === key || e.key === null) look();
       // There may be room now. Settled, not changed again: a document that is gone isn't put back.
-      if (!doc.current!.kept()) soon();
+      if (doc.current!.unkept()) soon();
     };
     const leave = () => void doc.current!.settle();
     addEventListener("storage", heard);
@@ -187,5 +204,15 @@ export function useKept<S>(key: string, read: (text: string, was: S | undefined)
       document.removeEventListener("visibilitychange", look);
     };
   }, [key]);
-  return [state, change, kept];
+  return [state, change, unkept];
 }
+
+/**
+ * What a page says once a change was made to a document that is gone from this browser (Unkept). Loaded again, the page is
+ * where the document is now: Alto and the app look for it anew. `what`: "board".
+ */
+export const goneNote = (what: string) => ({
+  text: `This ${what} isn't in this browser any more: your last changes stay only while this page is open`,
+  detail: `It has moved, most likely into your account. Copy what you changed, then reload to open the ${what} where it is now.`,
+  action: { label: "Reload", run: () => location.reload() },
+});
