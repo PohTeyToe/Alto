@@ -71,7 +71,7 @@ import { createContext, Fragment, useContext, useEffect, useLayoutEffect, useRef
 import { createPortal, flushSync } from "react-dom";
 import { nameParts, shownExtension } from "alto-ui/file-kinds";
 import { canMove, canShare, daysLeft, fileKind, formatSize, isDraft, ownsFile, pathTo } from "alto-ui/files";
-import { appAwaited, appFiles, appsOf, appUnlisted, authorOf, awaited, backTo, changedAt, fromOf, countIn, countOf, downloadsFiles, exportable, dropsNot, dropWord, dropWordOf, entryOf, pinsIn, filesOf, filters, folderId, folderInOrder, groupsOf, hasLink, hostLabel, isCounted, items, keepsLooks, seenAt, makesApps, homeable, movesAppsHome, saysFrom, othersComing, movesNot, moveTargets, onHome, takesOffHome, NO_FILTER, opensInTrash, peopleIn, placeName, holderOf, placeOf, roleOf, ROLES, samePlace, sharedTargets, sharingOf, sharingUnknown, type sortsOf, whereIs, accountOn, saysTools, trashUnread, unlisted, says, authorIn, updateWord, type Choices, type Entry, type FileEntry, type Filter, type FilterBy, type Order, type Place, type SortBy, listsApps } from "./files";
+import { appAwaited, appFiles, appsOf, appUnlisted, authorOf, awaited, backTo, changedAt, fromOf, countIn, countOf, downloadsFiles, exportable, dropsNot, dropWord, dropWordOf, entryOf, pinsIn, filesOf, filters, folderId, folderInOrder, groupsOf, hasLink, hostLabel, hostOf, isCounted, items, keepsLooks, seenAt, makesApps, homeable, movesAppsHome, saysFrom, othersComing, movesNot, moveTargets, onHome, takesOffHome, NO_FILTER, opensInTrash, peopleIn, placeName, holderOf, placeOf, roleOf, ROLES, samePlace, sharedTargets, sharingOf, sharingUnknown, type sortsOf, whereIs, accountOn, saysTools, trashUnread, unlisted, says, authorIn, updateWord, type Choices, type Entry, type FileEntry, type Filter, type FilterBy, type Order, type Place, type SortBy, listsApps } from "./files";
 import { FilePreview } from "./file-preview";
 import { STORE_NAME } from "../../../workers/dashboard/src/name";
 import { fileIcon } from "alto-ui/file-icon";
@@ -1650,6 +1650,7 @@ function InfoOf() {
   // With nothing picked it is about the place: a folder looks as it does in its own.
   const shown = entry ?? (b.index && !b.query && b.place.at === "folder" ? entryOf(b.index, folderId(b.place.host, b.place.folder)) : undefined);
   const by = index && shown && authorOf(index, shown);
+  const on = index && shown && hostOf(index, shown);
   if (b.several.length) return <SeveralInfo entries={b.several} />;
   if (entry?.kind === "app") return <InfoOfApp entry={entry} />;
   const drop = entry && dropWord(entry);
@@ -1660,7 +1661,7 @@ function InfoOf() {
           {shown ? <Glyph entry={shown} size={56} /> : <Plate size={56} icon={b.query ? Search01Icon : placeIcon(b.place)} />}
           <div>
             <h3>{entry ? <Name entry={entry} /> : b.query ? "Search" : placeName(index, b.place)}</h3>
-            <p>{by ? sentence(by) : shown ? (shown.kind === "location" ? sizeOf(index, shown) : typeOf(shown)) : b.short === "waiting" ? <Skeleton width={44} /> : b.short ? "Not all listed" : b.query ? `${b.total} found` : items(b.total)}</p>
+            <p className={cx(on && "info-on")}>{by ? sentence(by) : shown ? (shown.kind === "location" ? sizeOf(index, shown) : typeOf(shown)) : b.short === "waiting" ? <Skeleton width={44} /> : b.short ? "Not all listed" : b.query ? `${b.total} found` : items(b.total)}{on && <> · <span>{on}</span></>}</p>
           </div>
           {shown && canPin(index, shown) && <PinToggle key={shown.id} entry={shown} />}
         </header>
@@ -1838,16 +1839,6 @@ function Details({ entry, picked }: { entry: NotApp | undefined; picked: boolean
         {takesOffHome(index) ? <Switch label="On Home" on={onHome(thing)} onChange={(on) => (on ? b.addToHome(entry) : b.offHome(entry))} /> : onHome(thing) ? "Yes" : "No"}
       </Fact>
     );
-  const location = (host: string) => {
-    const top: Place = { at: "folder", host, folder: "" };
-    return (
-      <Fact name="Location">
-        <Goes icon={<Icon name={placeIcon(top)} size={16} />} onClick={() => b.go(top)}>
-          {hostLabel(index, host)}
-        </Goes>
-      </Fact>
-    );
-  };
   /** What its double press does. With nothing picked it is the place that is open already. */
   const main = picked && (
     <Fact name={entry.kind === "trashed" ? "Take out of Trash" : entry.kind === "file" ? `Open in ${entry.file.app.name}` : `Open ${entry.kind}`} note={backTo([entry])}>
@@ -1884,7 +1875,6 @@ function Details({ entry, picked }: { entry: NotApp | undefined; picked: boolean
         <Facts label="Details">
           {type}
           {!opensInTrash(entry) && app(f.app)}
-          {location(f.host)}
           <When name="Deleted" at={f.deleted} />
           <Fact name="Gone for good">In {leftOf(f)}</Fact>
         </Facts>
@@ -1926,7 +1916,6 @@ function Details({ entry, picked }: { entry: NotApp | undefined; picked: boolean
         <Facts label="Details">
           {type}
           <Fact name="Items"><Count host={d.host} n={countIn(index, d)} /></Fact>
-          {location(d.host)}
           <Fact name="Folder">
             <FolderPick entry={entry} host={d.host} folder={d.parent} />
           </Fact>
@@ -1963,7 +1952,6 @@ function Details({ entry, picked }: { entry: NotApp | undefined; picked: boolean
       <Facts label="Details">
         {type}
         {app(f.app, f.install && "Not on this device yet. Opening the file gets it.")}
-        {location(f.host)}
         {canMove(index, f) ? (
           <Fact name="Folder" note={isDraft(f) && "A draft. Choosing one saves it."}>
             <FolderPick entry={entry} host={f.host} folder={at.folder} unsaved={isDraft(f)} />

@@ -245,6 +245,17 @@ wbr {
   display: inline;
 }
 
+/* Who a thing is by and where it is: both are said in full, the place on a line of its own where they don't fit one. */
+.info-head > div > p.info-on {
+  overflow: visible;
+  overflow-wrap: anywhere;
+  white-space: normal;
+}
+.info-on > span {
+  display: inline-block;
+  max-width: 100%;
+}
+
 /* A list: a thing's picture, its name over a line about it, and its menu, two beside each other where there is room. */
 .list {
   display: grid;

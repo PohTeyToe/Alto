@@ -666,6 +666,10 @@ export function authorOf(index: FileIndex, entry: Entry): string | undefined {
   return `by ${accountOn(index, host === "device" ? "cloud" : host)?.name ?? "you"}`;
 }
 
+/** The name of the host a file, a folder or what is in Trash is on. Undefined for what is on none, and for a host itself. */
+export const hostOf = (index: FileIndex, entry: Entry): string | undefined =>
+  entry.kind === "folder" ? hostLabel(index, entry.folder.host) : entry.kind === "file" || entry.kind === "trashed" ? hostLabel(index, entry.file.host) : undefined;
+
 /** How many things a folder holds. */
 export function countIn(index: FileIndex, d: IndexedFolder): number {
   return folderEntries(index, d.host, d.id).length;
