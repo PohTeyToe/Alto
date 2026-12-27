@@ -9,7 +9,7 @@ import { FileGlyph } from "../components/Glyph";
 import { ConfirmDialog } from "../components/HomeSheets";
 import { Menu, MenuItem } from "../components/Menu";
 import { Skeleton, SkeletonReveal } from "../components/SkeletonReveal";
-import { alone, errorLine } from "../components/looks";
+import { alone, errorLine, pageGrows } from "../components/looks";
 import { dropCloudTreeCache } from "../lib/cloud";
 import { loadTrash, SESSIONS_UNREAD, onTrashChanged, purgeFiles, restoreFile, type TrashFile } from "../lib/files";
 import { TRASH_DAYS, purgeAt } from "../lib/live-workers/model";
@@ -67,7 +67,7 @@ export function Trash() {
   const now = Date.now();
   return (
     // A column down the middle, as Explore's is.
-    <div className="trash @container flex-1 min-w-0 box-border w-full max-w-252 mx-auto pt-12 px-6 pb-24 text-body leading-body max-desk:pt-6 max-[360px]:px-4">
+    <div className={`trash ${pageGrows} @container flex-1 min-w-0 box-border w-full max-w-252 mx-auto pt-12 px-6 pb-[var(--corner-room)] text-body leading-body max-desk:pt-6 max-[360px]:px-4`}>
       <div className="flex items-start justify-between gap-4">
         <div className="min-w-0">
           <h1 className="m-0 text-title-lg leading-8 font-medium tracking-[-0.01em]">Trash</h1>

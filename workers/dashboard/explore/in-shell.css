@@ -29,7 +29,13 @@
    so its last lines and its footer stay usable at every scroll position. */
 @media (max-width: 900px) {
   .shell .main:has(> .explore-page) {
-    margin-bottom: calc(66px + var(--safe-bottom));
+    margin-bottom: calc(var(--corner-room) + var(--safe-bottom));
     border-bottom: 1px solid var(--border);
+  }
+}
+/* Wider, only the page's end leaves them room. */
+@media (width > 900px) {
+  .explore-page .hs-footer {
+    margin-bottom: var(--corner-room);
   }
 }

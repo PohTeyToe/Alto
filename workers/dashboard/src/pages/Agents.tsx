@@ -78,7 +78,7 @@ import { forgetKept, useKept } from "../lib/use-kept";
 import { maySetUp } from "../lib/passkey";
 import { deviceCode, makePasskey, NotConfirmed, tellHosts, thisDevice, type ThisDevice } from "../lib/device-key";
 import { pin } from "../lib/file-agents";
-import { iconTile, monogramTile, switchToggle, agentsError, agentsEmpty, homeLook, agentsHint } from "../components/looks";
+import { iconTile, monogramTile, switchToggle, agentsError, agentsEmpty, homeLook, agentsHint, pageGrows } from "../components/looks";
 
 const agentsOpenLook = "agents-open flex flex-wrap gap-2 items-center mt-3 [&_:is(input,_select)]:min-w-0 [&_:is(input,_select)]:[flex:1_1_160px] [&_:is(input,_select)]:py-1.5 [&_:is(input,_select)]:px-2.5 [&_:is(input,_select)]:border [&_:is(input,_select)]:border-input-line [&_:is(input,_select)]:rounded-sm [&_:is(input,_select)]:bg-transparent [&_:is(input,_select)]:text-inherit [&_:is(input,_select)]:[font-family:inherit] [&_:is(input,_select)]:text-[length:inherit] [&_:is(input,_select)]:[font-weight:inherit] [&_:is(input,_select)]:[font-style:inherit] [&_:is(input,_select)]:leading-[inherit]";
 
@@ -210,10 +210,10 @@ export function Agents() {
   const { id, host } = useParams();
   const [query] = useSearchParams();
   const account = useAccount();
-  if (account.status === "loading") return <div className={`${homeLook} agents`} />;
+  if (account.status === "loading") return <div className={`${homeLook} ${pageGrows} agents`} />;
   if (account.status !== "signed-in") {
     return (
-      <div className={`${homeLook} agents`}>
+      <div className={`${homeLook} ${pageGrows} agents`}>
         <AgentsHead>
           <h1>Agents</h1>
           <p className={agentsHint}>
@@ -226,7 +226,7 @@ export function Agents() {
     );
   }
   if (!id && altoDesktop()?.placeThisMac) return <DesktopAgents host={host} />;
-  return <div className={`${homeLook} agents`}>{host ? <HostPage key={host} id={host} /> : id ? <SessionPage key={`${query.get("on") ?? ""} ${id}`} id={id} where={query.get("on") ?? undefined} /> : <HostList />}</div>;
+  return <div className={`${homeLook} ${pageGrows} agents`}>{host ? <HostPage key={host} id={host} /> : id ? <SessionPage key={`${query.get("on") ?? ""} ${id}`} id={id} where={query.get("on") ?? undefined} /> : <HostList />}</div>;
 }
 
 function AgentsHead({ children }: { children?: ReactNode }) {
