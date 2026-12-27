@@ -4,7 +4,7 @@ import articles from "virtual:doc-articles";
 import docs from "virtual:docs";
 import { docPath, type Doc } from "./doc-list";
 
-type Match = { doc: Doc; heading?: Doc["headings"][number]; excerpt?: string };
+type Match = { doc: Doc; heading?: Doc["headings"][number]; excerpt?: string; /** What was found, to mark where it is shown. */ mark?: RegExp };
 type Passage = Match & { title: string; label: string; text: string; body: string };
 const frequent = ["first-board", "sign-in", "sharing", "troubleshooting", "build-an-app", "local-development", "embed-an-app"];
 
@@ -106,14 +106,18 @@ function passages() {
 
 let index: Passage[] | undefined;
 
-function excerpt(text: string, query: string) {
-  if (query.length < 3) return;
-  const line = text.split("\n").find((l) => l.toLowerCase().includes(query))?.trim();
-  if (!line) return;
-  const pos = line.toLowerCase().indexOf(query);
-  const start = pos > 36 ? line.indexOf(" ", pos - 35) + 1 : 0;
-  const end = line.indexOf(" ", pos + query.length + 52);
-  return (start > 0 && start < pos ? "…" : "") + line.slice(start < pos ? start : 0, end < 0 ? undefined : end).trim() + (end < 0 ? "" : "…");
+/** The passage's line with the most of what was found, around the first of it. */
+function excerpt(text: string, mark: RegExp) {
+  let best = "", most = 0;
+  for (const line of text.split("\n")) {
+    const found = new Set(line.toLowerCase().match(mark)).size;
+    if (found > most) [best, most] = [line.trim(), found];
+  }
+  if (!most) return;
+  const pos = best.search(mark);
+  const start = pos > 36 ? best.indexOf(" ", pos - 35) + 1 : 0;
+  const end = best.indexOf(" ", pos + 80);
+  return (start > 0 && start < pos ? "…" : "") + best.slice(start < pos ? start : 0, end < 0 ? undefined : end).trim() + (end < 0 ? "" : "…");
 }
 
 function phraseFor(raw: string) {
@@ -124,47 +128,35 @@ function phraseFor(raw: string) {
     .trim();
 }
 
-/** A query as it is looked up: no () after a name nor sentence marks after a word, and "iphone/ipad" is two words. */
-const cleaned = (query: string) =>
-  query.trim().toLowerCase().split(/\s+/).map((word) => word.replace(/(?:\(\)|[?!,.;:])+$/, "").replace(/^\p{L}+(?:\/\p{L}+)+$/u, (both) => both.replaceAll("/", " "))).join(" ").trim();
-
-/** Words whose punctuation is part of a name: "alto.files" must not match "files in Alto". */
-const isSymbol = (word: string) => /^(?:@|--|_|\/)\w|\w[.:/]\w/.test(word);
-
+/** The words are searched, whatever stands between them. A page with a punctuated query as it was typed comes first. */
 export function results(query: string): Match[] {
-  const raw = cleaned(query);
-  const symbols = raw.split(" ").filter(isSymbol);
-  const exact = matches(raw, symbols);
-  // No page has the name letter for letter: its words may still lead somewhere.
-  return exact.length || !symbols.length ? exact : matches(raw, []);
-}
-
-/** `symbols`: the query's words that count only letter for letter. Its other words match as words. */
-function matches(raw: string, symbols: string[]): Match[] {
+  const raw = query.trim().toLowerCase();
   const phrase = phraseFor(raw);
   if (!phrase) return frequent.flatMap((slug) => docs.filter((p) => p.slug === slug).map((doc) => ({ doc })));
   const words = [...new Set(phrase.split(" "))];
-  const parts = new Set(symbols.flatMap((s) => normalize(s).split(" ")));
-  /** The name is all that was asked for: its reference comes first. With more words, the guides about them do. */
-  const named = symbols.length === 1 && normalize(symbols[0]) === phrase;
+  // As typed, but for what ends it: "alto.ready()" is in the text as alto.ready(options?) too.
+  const typed = raw.replace(/[^\p{L}\p{N}]+$/u, "");
+  const punctuated = typed !== normalize(typed);
+  const typedMark = typed.length > 1 ? new RegExp(typed.replace(/[\\^$.*+?()[\]{}|/]/g, "\\$&"), "giu") : undefined;
+  // Not a word of one letter, which is everywhere. normalize() drops apostrophes: "cant" is can’t in the text.
+  const long = words.filter((w) => w.length > 1).sort((a, b) => b.length - a.length).map((w) => [...w].join("[’']?"));
+  const wordMark = long.length ? new RegExp(`\\b(?:${long.join("|")})`, "giu") : undefined;
   const best = new Map<string, Match & { score: number }>();
   for (const p of index ??= passages()) {
     const key = p.doc.slug + (p.heading ? "#" + p.heading.id : "");
     const alias = names[key]?.some((name) => normalize(name) === phrase);
-    let score = alias ? 88 : 0;
+    const text = p.text.toLowerCase();
+    const exact = text.includes(typed) || (p.heading?.title ?? p.doc.title).toLowerCase().includes(typed);
+    let score = alias ? (punctuated ? 188 : 88) : 0;
     if (!alias) {
-      const text = p.text.toLowerCase();
-      const name = (p.heading?.title ?? p.doc.title).toLowerCase();
-      if (!symbols.every((s) => text.includes(s) || name.includes(s))) continue;
-      let found = true;
       for (const word of words) {
         if (contains(p.label, word)) score += 8;
         else if (contains(p.title, word)) score += 7;
         else if (startsWord(p.label, word) || startsWord(p.title, word)) score += 5;
         else if (startsWord(p.body, word)) score += 2;
-        else if (!parts.has(word)) { found = false; break; }
+        else { score = 0; break; }
       }
-      if (!found) continue;
+      if (!score && !(exact && punctuated)) continue;
       if (!p.heading) {
         if (p.title === phrase) score += 90;
         else if (p.title.startsWith(phrase + " ")) score += 52;
@@ -174,17 +166,18 @@ function matches(raw: string, symbols: string[]): Match[] {
       } else if (p.label === phrase) score += 45;
       else if (contains(p.label, phrase)) score += 20;
       if (contains(p.body, phrase)) score += 7;
-      if (named && p.doc.category === "api") {
-        score += 22;
-        // Prefer the method's own row to a passing mention in a summary or example.
-        if (text.includes("\n" + symbols[0]) || text.includes("\nawait " + symbols[0])) score += 12;
+      if (exact && punctuated) {
+        score += 100;
+        // Prefer the method's own row in the reference to a passing mention in a summary or example.
+        if (p.doc.category === "api") score += text.includes("\n" + typed) || text.includes("\nawait " + typed) ? 34 : 22;
       }
       if (/^alto /.test(raw) && text.includes(raw)) score += 20;
       if (p.doc.category === "use") score += 3;
     }
     if (score > (best.get(p.doc.slug)?.score ?? 0)) {
-      const show = !alias && !contains(p.title, phrase) && !contains(p.label, phrase);
-      best.set(p.doc.slug, { doc: p.doc, heading: p.heading, score, excerpt: show ? excerpt(p.text, raw) ?? (symbols[0] && excerpt(p.text, symbols[0])) : undefined });
+      const show = !contains(p.title, phrase) && !contains(p.label, phrase);
+      const mark = exact ? typedMark : wordMark;
+      best.set(p.doc.slug, { doc: p.doc, heading: p.heading, score, mark, excerpt: show && mark ? excerpt(p.text, mark) : undefined });
     }
   }
   return [...best.values()].sort((a, b) => b.score - a.score).slice(0, 12);

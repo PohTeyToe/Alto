@@ -7,13 +7,8 @@ import { Icon, IconButton, Kbd, SearchField } from "./ds";
 
 type Match = ReturnType<typeof results>[number];
 
-function highlight(text: string, query: string) {
-  const term = query.trim().toLowerCase();
-  if (term.length < 2) return text;
-  const at = text.toLowerCase().indexOf(term);
-  if (at < 0) return text;
-  return <>{text.slice(0, at)}<mark>{text.slice(at, at + term.length)}</mark>{text.slice(at + term.length)}</>;
-}
+/** Split by a pattern in one group, every second piece is a match. */
+const highlight = (text: string, mark?: RegExp) => (mark ? text.split(new RegExp(`(${mark.source})`, mark.flags)).map((piece, i) => (i % 2 ? <mark key={i}>{piece}</mark> : piece)) : text);
 
 export function DocSearch({ go }: { go: (path: string) => void }) {
   const dialog = useRef<HTMLDialogElement>(null);
@@ -91,9 +86,9 @@ export function DocSearch({ go }: { go: (path: string) => void }) {
                 onMouseMove={() => setActive(i)} onClick={(e) => { if (plainPress(e)) { e.preventDefault(); choose(item); } }}>
                 <Icon name={docIcon(item.doc)} size={19} />
                 <span>
-                  {highlight(item.heading?.title ?? item.doc.title, query)}
-                  <small>{highlight(item.heading ? item.doc.title : item.doc.group, query)}</small>
-                  {item.excerpt && <span className="ex-excerpt">{highlight(item.excerpt, query)}</span>}
+                  {highlight(item.heading?.title ?? item.doc.title, item.mark)}
+                  <small>{highlight(item.heading ? item.doc.title : item.doc.group, item.mark)}</small>
+                  {item.excerpt && <span className="ex-excerpt">{highlight(item.excerpt, item.mark)}</span>}
                 </span>
                 <Icon name="arrow-right-02" size={16} />
               </a>
