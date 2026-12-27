@@ -4,7 +4,7 @@ A friend can send you the **app** they made or invite you into a **file** they�
 
 ## Open in Alto
 
-On an `alto.town` page, check the app’s name and publisher. Choose **Open in Alto** to try it and **Add** to keep it on Home. The publisher can [update the app](01-apps.md#check-an-update) later.
+On an `alto.town` page, check the app’s name and publisher. Choose **Open in Alto** to try it. Once it opens, choose **Add** to keep it on Home. The publisher can [update the app](01-apps.md#check-an-update) later.
 
 Suppose it’s a scorekeeper. Opening the app doesn’t give your friend access to your game. But they wrote the code, and it could send scores to a service they run. Only enter information you [trust the app with](../04-help/02-your-data.md#who-can-read-a-file).
 
@@ -14,7 +14,7 @@ You’ll be working on the same file, such as `Packing list.pages`. Other people
 
 - **Invite link** — Choose **Join** and [sign in](../01-start-here/02-sign-in.md) if asked. If you don’t recognize the invitation, choose **Not now**.
 - **Invitation to your @handle** — [Sign in and check Home](03-sharing.md#open-an-invitation). Check the person and your role, then choose **Accept** or **Decline**.
-- **File address** — It opens a file you already have access to. You may see folder names in the address, but you can’t browse the folder.
+- **File address** — It only works if you already have access. Otherwise, ask the owner for an invitation. You may see folder names in the address, but you can’t browse the folder.
 
 To find the file again, open **Library → Shared**.
 
@@ -24,6 +24,6 @@ To find the file again, open **Library → Shared**.
 
 | What you received | What to do |
 | --- | --- |
-| An app (`.wbn`) | Choose **+** in the top bar or **New** in the sidebar, then **App file → Choose a file**. A copy [sent straight from a draft](06-send-an-app.md#send-a-later-change) won’t update automatically. Ask for the new file. |
+| An app (`.wbn`) | Choose **+** in the top bar (or **New** in the sidebar on a computer), then **App file → Choose a file**. A copy [sent straight from a draft](06-send-an-app.md#send-a-later-change) won’t update automatically. Ask for the new file. |
 | A ZIP from **Export data** | Open `README.txt` inside. It’s an [archive](04-copies-and-trash.md#export-data-zip). You can’t import it as an editable board. Ask the owner to [invite you to edit](03-sharing.md#invite-someone). |
 | A ZIP of app code, usually with `index.html` | [Open the ZIP in the editor](../05-building-apps/03-fork-an-app.md#start-with-a-zip) to make your own app. The sender’s copy stays as it was. |

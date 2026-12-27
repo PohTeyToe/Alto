@@ -31,7 +31,7 @@ If you expect to [lose your connection](../01-start-here/04-devices.md#if-you-go
 
 Use a link only if everyone it gets forwarded to may join. In **Share**, find **Link access**. Choose **Anyone with the link can view** or **Anyone with the link can edit**, then **Copy invite link** there. Check the expiry date if one is shown. Send the whole link, including everything after `#`.
 
-If someone sends you a link, [sign in](../01-start-here/02-sign-in.md) if asked. When Alto asks **Join this shared file?**, check the app and make sure you trust the person who sent the link. Choose **Join** to share your [name, handle and picture](08-open-a-link.md#join-this-shared-file) with the people on the file, or **Not now** to decline.
+When Alto asks **Join this shared file?**, check the app and make sure you trust whoever sent the link. Other people on the file will see your [name, handle and picture](08-open-a-link.md#join-this-shared-file). Choose **Join** and [sign in](../01-start-here/02-sign-in.md) if asked, or **Not now** to decline.
 
 ## Stop sharing
 
