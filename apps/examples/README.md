@@ -7,8 +7,14 @@ The examples use two packages. An app imports [`@alto-os/sdk`](https://www.npmjs
 its SDK and the build tools (`alto()` for Vite, the Next.js adapter, `pack()`). A site that embeds apps imports
 [`@alto-os/host`](https://www.npmjs.com/package/@alto-os/host): `<AltoApp>`, `embedApp` and
 `./server`.
-The gallery lives in Alto's repo (`apps/examples`), and every example, the gallery and its tests take both packages
-from the workspace (`"workspace:*"`), so they always run main's, and go live with it.
+Inside this repository, the examples and gallery use both packages from the workspace. The gallery’s Code tab
+and the ZIPs in [Alto docs](https://alto-os.com/docs) use the npm versions listed in
+[`gallery/published.ts`](gallery/published.ts). A new version can land on main before npm makes it available.
+
+Before updating the downloads, check that the release appears in `npm view @alto-os/host versions` or
+`npm view @alto-os/sdk versions`. Update `gallery/published.ts` and run `pnpm explore:build` at the repository root.
+Unzip a project from `workers/dashboard/dist/explore/docs/projects/` outside the workspace and follow its
+README to test the install and build before landing the change.
 
 ## Why
 
@@ -73,7 +79,7 @@ examples/
                        highlights exactly what the agent changed
       app/             the Alto app, a package of its own
         package.json   its dependencies (Alto's packages from the workspace, "workspace:*"; its Code tab
-                       shows them at main's published versions), and its scripts: dev, build, typecheck
+                       shows the tested npm versions), and its scripts: dev, build, typecheck
                        (Without a bundler has only build)
         vite.config.ts alto() packs what vite build writes into dist/app.wbn, so dist/ holds the bundle
                        alone, and gives the page a manifest named for its <title> (a Next.js app instead

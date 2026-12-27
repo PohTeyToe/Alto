@@ -1,6 +1,6 @@
-// The gallery's Code tab and the source ZIPs show the same dependencies a reader installs outside this workspace.
-import sdk from "../../../packages/sdk/package.json" with { type: "json" };
-import host from "../../../packages/host/package.json" with { type: "json" };
+// The Code tab and ZIPs use versions installed and built from npm. A workspace bump
+// can reach the website before npm finishes publishing that version.
+export const versions = { sdk: "0.0.9", host: "0.0.7" } as const;
 
 /** Tutorials with downloadable starter files. The website checks this list when it builds the projects. */
 export const starters = [
@@ -9,8 +9,6 @@ export const starters = [
 export type Starter = (typeof starters)[number];
 export const projectUrl = (slug: string) => `/explore/docs/projects/alto-${slug}.zip`;
 
-export const versions = { sdk: sdk.version, host: host.version };
-
 export function published(text: string) {
-  return text.replace(/"(@alto-os\/(sdk|host))":\s*"workspace:\*"/g, (_, name: string, which: keyof typeof versions) => `"${name}": "^${versions[which]}"`);
+  return text.replace(/"(@alto-os\/(sdk|host))":\s*"workspace:\*"/g, (_, name: string, which: keyof typeof versions) => `"${name}": "${versions[which]}"`);
 }
