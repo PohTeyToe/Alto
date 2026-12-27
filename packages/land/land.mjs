@@ -85,10 +85,11 @@ export async function landingFiles(main, head, cwd) {
  *   back   path → the commits undone there, newest first, for each file whose new content is one main had before them
  *   whole  the commits it takes back whole, newest first, each with its `files`: every file the commit changed is as it
  *          was before it. An old tree committed over a newer main does that; ordinary work that puts one file back (6% of
- *          landings do) leaves the rest of the commit standing. A file the commit added may stay (`git checkout <old
- *          commit> -- .` leaves it), and one the landing deletes counts for the commit that added it, not for each that
- *          edited it since. Left out: a commit of the landing's own run, and one the landing says it reverts, by its hash
- *          ("This reverts commit <sha>") or its subject ("Revert "<subject>""), as git revert writes them.
+ *          landings do) leaves the rest of the commit standing. A file the commit added may stay where the commit edited
+ *          others too (`git checkout <old commit> -- .` leaves it); one that only added files goes whole only with all of
+ *          them. A file the landing deletes counts for the commit that added it, not for each that edited it since. Left
+ *          out: a commit of the landing's own run, and one the landing says it reverts, by its hash ("This reverts commit
+ *          <sha>") or its subject ("Revert "<subject>""), as git revert writes them.
  */
 export async function undoneBy(main, head, files, cwd, now = Date.now()) {
   const git = async (args) => {
@@ -132,10 +133,12 @@ export async function undoneBy(main, head, files, cwd, now = Date.now()) {
     for (const { commit, replaced } of undone) if (!none(blob) || none(replaced)) commit.files.push(path);
   }
   const landed = new Set(files.map((f) => f.path));
+  /** Whether the commit did more than add files. */
+  const edited = (c) => c.changed.some((f) => !none(f.replaced));
   const whole = commits.filter(
     (c) =>
       c.files.length &&
-      c.changed.every((f) => c.files.includes(f.path) || (none(f.replaced) && !landed.has(f.path))) &&
+      c.changed.every((f) => c.files.includes(f.path) || (none(f.replaced) && !landed.has(f.path) && edited(c))) &&
       !runs.has(c.run) &&
       !hashes.some((h) => c.sha.startsWith(h)) &&
       !said.includes(`Revert "${c.subject}"`),
