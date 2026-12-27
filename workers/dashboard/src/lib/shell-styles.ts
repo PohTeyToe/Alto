@@ -3,8 +3,8 @@
 // a sign-in renewing as the page loads can leave one request without it). The page asks for it again by itself
 // (entry-retry.ts). As the shell starts it checks that its sheet applied (tailwind.css sets --alto-shell-css); when it
 // still hasn't after those tries, a notice offers a reload, which an installed app on iOS has no button for. Either way
-// it files that it happened. Safari also runs the shell while the sheet is still on its way, and draws nothing until it is
-// there: a sheet that is only late files nothing. What runs after this check can't rely on the stylesheet: the notice styles itself.
+// it files that the sheet failed. Safari also runs the shell while the sheet is still on its way, and draws nothing until it is
+// there: a sheet that is only late files nothing, however late. What runs after this check can't rely on the stylesheet: the notice styles itself.
 import { notice } from "./stale-chunks";
 
 /** A little more than entry-retry.ts's tries take. */
@@ -15,15 +15,17 @@ export function ensureShellStyles(fileError: (code: "shell-css", message: string
   // In dev, Vite puts the styles in with the script that imports them.
   if (!import.meta.env.PROD || applied()) return;
   const started = Date.now();
+  const file = (what: string) => {
+    if (window.altoSheetFailed) fileError("shell-css", `The shell's stylesheet didn't ${what}`);
+  };
   const timer = setInterval(() => {
     if (applied()) {
       clearInterval(timer);
-      if (window.altoSheetFailed) fileError("shell-css", "The shell's stylesheet didn't apply as the page loaded; it did when asked again");
-      return;
+      return file("apply as the page loaded; it did when asked again");
     }
     if (Date.now() - started < TRIES_MS) return;
     clearInterval(timer);
     notice();
-    fileError("shell-css", "The shell's stylesheet didn't load, nor when asked again: offered a reload");
+    file("load, nor when asked again: offered a reload");
   }, 500);
 }
