@@ -100,7 +100,7 @@ If your page sends a Content-Security-Policy, let it show the sandbox’s frames
 frame-src https://*.apps.auiusercontent.com
 ```
 
-A policy that also limits `connect-src` or `default-src` has to allow the address the bundle comes from, and any it redirects to. For a bundle on your own site that is `'self'`. A `did:web` app also needs its publisher’s domain, and a `did:plc` app `https://plc.directory`. Without it the app still opens, but your page can’t check the publisher’s keys and reports no error.
+A policy that also limits `connect-src` or `default-src` has to allow the address the bundle comes from, and any it redirects to. For a bundle on your own site that is `'self'`. A `did:web` app also needs its publisher’s domain, and a `did:plc` app `https://plc.directory`. Without it the app still opens while online, but not offline, and your page can’t check the publisher’s keys. Nothing reports this while the app opens.
 
 If you add your own messages, check both the sending frame and its [expected origin](#/host-loader/copyorigin).
 
