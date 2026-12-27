@@ -4,9 +4,12 @@
 //
 //   The host's calls (POST /alto/ai-gateway/v1/language-model, the AI SDK gateway's wire protocol, as Alto's own
 //   gateway answers it: workers/cloud/ai.ts): only with env.alto.caller().serving, which the host sets on its own call
-//   for the role and no client can, naming the app that called. Served by the provider the model names, or the first
-//   provider with a key. A provider may hold several keys (./keys.ts): calls stay on one until it is refused or rate
-//   limited; then it rests, and the call goes on to the next before any of its answer is sent.
+//   for the role and no client can, naming the app that called. Served by the provider the model names; a call that names
+//   none, by the first provider with a key. When the one it names has no key, that first one takes over only where the
+//   person said so for this app (ALLOWED), else the call is refused ("other-provider") and Alto asks them
+//   (POST /alto/ai-gateway/v1/instead: what it asks).
+//   A provider may hold several keys (./keys.ts): calls stay on one until it is refused or rate limited; then it rests,
+//   and the call goes on to the next before any of its answer is sent.
 //   The page's calls (RPC, the owner's only): keys() (each key's hint, never a key), setKey (adds one), removeKey(id),
 //   usage().
 //   Agents (MCP, the file's address + /mcp; manifest alto.mcp): usage {}, the owner's only, as the page's usage().
@@ -19,7 +22,7 @@ import { createGoogleGenerativeAI } from "@ai-sdk/google";
 import { createOpenAI } from "@ai-sdk/openai";
 // The same option rules as Alto's own gateway (no imports there; it bundles as is).
 import { MAX_AI_REQUEST, sanitizeAiOptions, withRefusalFallback } from "../../../../workers/dashboard/src/lib/ai-call";
-import { callMeter } from "../../../../workers/dashboard/src/lib/ai-spend";
+import { callMeter, type OtherProvider } from "../../../../workers/dashboard/src/lib/ai-spend";
 import { StatewireReject } from "statewire/host";
 import { tool } from "statewire/mcp";
 import { mcpTools, rolesOf } from "../../../shared/mcp.ts";
@@ -28,6 +31,11 @@ import { PROVIDERS, standIn, type Provider } from "./providers";
 
 /** The paths the host sends the role's calls to (workers/dashboard/src/lib/roles.ts AI_GATEWAY_PATH), and the one before the Alto rename. */
 const ROLE_PATHS = new Set(["/alto/ai-gateway/v1/language-model", "/appos/ai-gateway/v1/language-model"]);
+
+/** Which question the person is to be asked about the calling app, if any (workers/dashboard/src/lib/roles.ts AI_INSTEAD_PATH). */
+const INSTEAD_PATH = "/alto/ai-gateway/v1/instead";
+/** The person's answers for the calling app, on each of its calls: "google,!openai" (roles.ts AI_INSTEAD_HEADER). None from a cloud older than the question. */
+const ALLOWED = "ai-gateway-instead";
 
 const ORDER = Object.keys(PROVIDERS) as Provider[];
 const isProvider = (v: unknown): v is Provider => typeof v === "string" && Object.hasOwn(PROVIDERS, v);
@@ -102,6 +110,14 @@ export class Gateway extends DurableObject {
         sql.exec(`DROP TABLE keys`);
       }
       sql.exec(`CREATE TABLE IF NOT EXISTS usage (day TEXT NOT NULL, app TEXT NOT NULL, calls INTEGER NOT NULL, input INTEGER NOT NULL, output INTEGER NOT NULL, PRIMARY KEY (day, app))`);
+      // The apps that called before Alto asked about another provider: until the person answers for one, `used` goes on
+      // taking its calls for `asked` ("": any provider AI Gateway doesn't know), as it did. Written once, as it was then.
+      if (!sql.exec(`SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'before_asking'`).toArray().length) {
+        sql.exec(`CREATE TABLE before_asking (app TEXT NOT NULL, asked TEXT NOT NULL, used TEXT NOT NULL, PRIMARY KEY (app, asked))`);
+        const saved = new Set(sql.exec(`SELECT DISTINCT provider FROM provider_keys`).toArray().map((r) => r.provider as Provider));
+        const used = standIn(saved);
+        if (used) for (const asked of [...ORDER.filter((p) => !saved.has(p)), ""]) sql.exec(`INSERT INTO before_asking (app, asked, used) SELECT DISTINCT app, ?, ? FROM usage`, asked, used);
+      }
     });
     return sql;
   })();
@@ -204,22 +220,62 @@ export class Gateway extends DurableObject {
   // --- The host's calls for the role
 
   async fetch(request: Request): Promise<Response> {
-    if (!ROLE_PATHS.has(new URL(request.url).pathname)) return new Response("Not found", { status: 404 });
+    const { pathname } = new URL(request.url);
+    if (!ROLE_PATHS.has(pathname) && pathname !== INSTEAD_PATH) return new Response("Not found", { status: 404 });
     const caller = this.#caller();
     // Only the host's own call for the role carries serving, and only to its owner's home file.
     if (caller?.serving?.role !== "ai-gateway" || caller.role !== "owner") return gatewayError(403, "invalid_request_error", "Only Alto sends AI calls here.");
     if (request.method !== "POST") return gatewayError(404, "not_found", "POST a language model call.");
+    if (pathname === INSTEAD_PATH) {
+      const { asked } = (await request.json()) as { asked?: string };
+      return Response.json(this.#question(caller.serving.app, asked) ?? null, { headers: { "cache-control": "no-store" } });
+    }
     return this.#call(request, caller.serving.app);
   }
 
-  /** The provider and model for a call that asked for `id` ("openai/gpt-5"): that provider, if it has a key, else the first one that has. */
-  #pick(id: string | null): { provider: Provider; model: string } | undefined {
-    const saved = new Set(this.#sql.exec(`SELECT DISTINCT provider FROM provider_keys`).toArray().map((r) => r.provider as Provider));
-    const m = /^([a-z]+)\/(.{1,100})$/.exec(id ?? "");
-    const asked = m && isProvider(m[1]) ? m[1] : undefined;
-    if (asked && saved.has(asked)) return { provider: asked, model: asked === "anthropic" ? m![2]!.replace(/\./g, "-") : m![2]! };
+  #saved(): Set<Provider> {
+    return new Set(this.#sql.exec(`SELECT DISTINCT provider FROM provider_keys`).toArray().map((r) => r.provider as Provider));
+  }
+
+  /**
+   * The provider and model for a call that asked for `id` ("openai/gpt-5"): that provider, if it has a key, else the
+   * first one that has. `asked`: the provider it named, when another takes over.
+   */
+  #pick(id: string | null): { provider: Provider; model: string; asked?: string } | undefined {
+    const saved = this.#saved();
+    const m = /^([\w.-]{1,40})\/(.{1,100})$/.exec(id ?? "");
+    const named = m?.[1]!.toLowerCase();
+    if (m && isProvider(named) && saved.has(named)) return { provider: named, model: named === "anthropic" ? m[2]!.replace(/\./g, "-") : m[2]! };
     const first = standIn(saved);
-    return first && { provider: first, model: PROVIDERS[first].model };
+    return first && { provider: first, model: PROVIDERS[first].model, ...(named ? { asked: named } : {}) };
+  }
+
+  /** Whether `use` may take a call of `app`'s for `asked`: as the person answered (`answers`, ALLOWED), else as before Alto asked. */
+  #mayUse(app: string, asked: string, use: Provider, answers: string | null): boolean {
+    if (answers === null) return true;
+    const said = answers.split(",");
+    const yes = said.includes(use);
+    if (yes || said.includes(`!${use}`)) {
+      // From an answer on the answers count alone: one taken back ("Ask again") is asked for, not served as before.
+      this.#sql.exec(`DELETE FROM before_asking WHERE app = ? AND used = ?`, app, use);
+      return yes;
+    }
+    return this.#sql.exec(`SELECT 1 FROM before_asking WHERE app = ? AND asked = ? AND used = ?`, app, isProvider(asked) ? asked : "", use).toArray().length > 0;
+  }
+
+  /**
+   * What to ask the person about `app`: whether the provider that takes over may, for a call it made for `asked`, or,
+   * with none refused, for an app that called before Alto asked. Nothing while no other provider takes over.
+   */
+  #question(app: string, asked: string | undefined): OtherProvider | undefined {
+    const saved = this.#saved();
+    const use = standIn(saved);
+    if (!use) return undefined;
+    const by = { use, name: PROVIDERS[use].name };
+    if (asked && !(isProvider(asked) && saved.has(asked))) return isProvider(asked) ? { ...by, asked: [PROVIDERS[asked].name] } : { ...by, asked: [asked], unknown: true };
+    const before = this.#sql.exec(`SELECT asked FROM before_asking WHERE app = ? AND used = ?`, app, use).toArray().map((r) => r.asked);
+    const lacking = ORDER.filter((p) => before.includes(p) && !saved.has(p)).map((p) => PROVIDERS[p].name);
+    return lacking.length ? { ...by, asked: lacking, before: true } : undefined;
   }
 
   /** The provider's keys, the current one (./keys.ts byUse) first. */
@@ -304,6 +360,14 @@ export class Gateway extends DurableObject {
     }
     const picked = this.#pick(request.headers.get("ai-language-model-id"));
     if (!picked) return gatewayError(403, "invalid_request_error", "Add a provider key in AI Gateway first.", "no-key");
+    const { asked: other } = picked;
+    if (other && !this.#mayUse(app, other, picked.provider, request.headers.get(ALLOWED))) {
+      const { name } = PROVIDERS[picked.provider];
+      const message = isProvider(other)
+        ? `AI Gateway has no ${PROVIDERS[other].name} key. The user can add one there, or let this app use ${name} instead in Alto.`
+        : `AI Gateway doesn't work with ${other}. The user can let this app use ${name} instead in Alto.`;
+      return Response.json({ error: { message, type: "invalid_request_error", code: "other-provider", asked: other } }, { status: 403, headers: { "cache-control": "no-store" } });
+    }
     const asked = Number(options.maxOutputTokens);
     options.maxOutputTokens = Number.isFinite(asked) && asked > 0 ? Math.min(Math.floor(asked), MAX_OUTPUT_TOKENS) : DEFAULT_OUTPUT_TOKENS;
     if (picked.provider === "anthropic") withRefusalFallback(options, picked.model);

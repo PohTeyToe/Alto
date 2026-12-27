@@ -39,7 +39,8 @@ Check your provider’s usage page and the limits it offers. AI Gateway, an [ext
 **AI Gateway changes where every app’s AI requests go while you’re signed in.** Review the trade-offs before switching.
 
 - The gateway counts calls and tokens. **Alto’s daily spending limits don’t apply.** You can still turn off AI access for individual apps.
-- If an app requests a provider for which you have no key, the gateway can send the prompt to the first provider in its list with a key. Before removing a key, check the confirmation for the provider and model that will take over.
+- If an app asks for a provider you have no key for, Alto asks before another one answers instead. That provider gets what the app sends and charges you for it. Alto remembers your answer for each app. Change it in **Settings → App permissions**. An app that used the gateway before Alto asked keeps working as it did until you answer.
+- An app that names no provider uses the first one in the gateway’s list with a key.
 - Keys saved in AI Gateway don’t yet have the [extra encryption used for the key in Settings](https://alto-os.com/privacy).
 
 1. Open **Settings → Roles → AI gateway**. Choose **Get AI Gateway** if offered, or add **AI Gateway** from [Explore](https://alto-os.com/explore).
