@@ -64,6 +64,11 @@ export const HOP = new Set([
   "upgrade",
   "host",
 ]);
+/**
+ * What describes a compressed body, left out once altod has decoded it: an app may pass the answer on with its headers.
+ * Workerd keeps them, as it encodes the body again when the app answers with them, and altod doesn't.
+ */
+const ENCODED = new Set(["content-encoding", "content-length"]);
 
 /**
  * A box's `outbound`: the request, if `network` allows it, sent to a checked address; else the refusal the cloud
@@ -125,17 +130,19 @@ async function send(request: Request, url: URL, addresses: string[], sent = requ
       autoSelectFamilyAttemptTimeout: CONNECT_MS,
     } satisfies RequestOptions & Pick<TcpSocketConnectOpts, "autoSelectFamilyAttemptTimeout">;
     const req = httpsRequest(url, options, (res) => {
-      const out: [string, string][] = [];
-      for (let i = 0; i < res.rawHeaders.length; i += 2) {
-        const k = res.rawHeaders[i]!;
-        if (!HOP.has(k.toLowerCase())) out.push([k, res.rawHeaders[i + 1]!]);
-      }
       const status = res.statusCode ?? 502;
       const empty = [101, 204, 205, 304].includes(status) || request.method === "HEAD";
       const encoding = res.headers["content-encoding"]?.toLowerCase();
+      const decoded = !empty && (encoding === "gzip" || encoding === "br");
+      const out: [string, string][] = [];
+      for (let i = 0; i < res.rawHeaders.length; i += 2) {
+        const k = res.rawHeaders[i]!;
+        const name = k.toLowerCase();
+        if (!HOP.has(name) && !(decoded && ENCODED.has(name))) out.push([k, res.rawHeaders[i + 1]!]);
+      }
       let stream: ReadableStream<Uint8Array> | null = null;
       if (empty) res.resume();
-      else if (encoding === "gzip" || encoding === "br") stream = decodedBody(res, encoding, signal);
+      else if (decoded) stream = decodedBody(res, encoding, signal);
       else stream = Readable.toWeb(res) as ReadableStream<Uint8Array>;
       // A throw in this callback would end altod, and Response takes neither every status nor every reason phrase.
       try {
@@ -159,8 +166,8 @@ async function send(request: Request, url: URL, addresses: string[], sent = requ
   }).finally(() => clearTimeout(timer));
 }
 
-// Workerd keeps the headers and delivers decoded bytes. Read the decoder directly so the box gets its final
-// error even on a truncated body, and let the sandbox count decoded bytes against its response limit.
+// The decoded bytes, as workerd delivers them. Read the decoder directly so the box gets its final error even on a
+// truncated body, and let the sandbox count decoded bytes against its response limit.
 function decodedBody(res: IncomingMessage, encoding: "gzip" | "br", signal: AbortSignal): ReadableStream<Uint8Array> {
   const decoder = encoding === "gzip" ? createGunzip() : createBrotliDecompress({ rejectGarbageAfterEnd: true });
   const chunks = decoder.iterator();
