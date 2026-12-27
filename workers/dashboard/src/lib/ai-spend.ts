@@ -14,7 +14,8 @@ export type AiDecision = Omit<AppPolicy, "limit"> & { limit?: SpendLimit };
 
 /** The account's AI as it answers the shell. */
 export interface AiSummary {
-  key: { saved: boolean; hint?: string };
+  /** `is`: which key it is (keyId), so a device knows its own copy of it. */
+  key: { saved: boolean; hint?: string; is?: string };
   /** Per app DID: the policy (null: never asked) and today's spend in micro-dollars. */
   apps: Record<string, { policy: AppPolicy | null; spent: number }>;
 }

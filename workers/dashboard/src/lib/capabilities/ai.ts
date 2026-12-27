@@ -11,7 +11,7 @@
 // (src/lib/ai-budget.ts), against the same limits and prices.
 import { CapabilityError } from "./errors";
 import { loadAiSettings } from "./settings";
-import { loadAccount } from "../cloud";
+import { isUnread, loadAccount } from "../cloud";
 import { cloudModel } from "../ai-account";
 import { addLocalSpend, UNREACHABLE, limitOf, localSpent } from "../ai-budget";
 import { callMeter, claudeModel, DEFAULT_MODEL, fitOutput, holdSpend, limitMicros, overLimitMessage, withCost } from "../ai-spend";
@@ -71,7 +71,10 @@ async function modelFor(
   meter: ReturnType<typeof callMeter>,
   options: Record<string, unknown>,
 ): Promise<{ model: ShellModel; end?: (answered: boolean) => void }> {
-  if ((await loadAccount()).status === "signed-in") return { model: cloudModel(did, hint) };
+  const account = await loadAccount();
+  if (account.status === "signed-in") return { model: cloudModel(did, hint) };
+  // The key may well be the account's, which can't be read just now: no reason to ask for one.
+  if (isUnread(account) && !(await loadAiSettings()).anthropicKey) throw new CapabilityError("unavailable", UNREACHABLE);
   const limit = await limitOf(did);
   if (limit === "unread") throw new CapabilityError("unavailable", UNREACHABLE);
   const model = await keyModel(hint);

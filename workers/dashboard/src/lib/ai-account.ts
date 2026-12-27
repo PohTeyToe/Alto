@@ -10,6 +10,8 @@ import { accountResource, decisionPut, type Clicked } from "./account-resource";
 import { moveSignedOutGrants } from "./permissions";
 import { flush } from "./grant-outbox";
 import { CapabilityError } from "./capabilities/errors";
+import { forgetAnthropicKey, loadAiSettings } from "./capabilities/settings";
+import { keyId } from "./key-id";
 import type { ShellModel } from "./capabilities/ai";
 
 export type { AppPolicy as CloudPolicy, AiSummary as CloudAi } from "./ai-spend";
@@ -21,9 +23,23 @@ export const onCloudAiChanged = ai.onChanged;
 /** The account's AI: key saved?, policies and spend today. Null signed out. */
 export const loadCloudAi = ai.load;
 
-/** Saves the key in the account (encrypted there). Throws the cloud's refusal. */
+/**
+ * Takes this device's copy of the account's key away: until Dec 27, 2026, a key saved signed in was written here too, as
+ * it was typed, and whoever had the device could go on using it signed out. Only that very key (keyId): another one was
+ * saved signed out and is nowhere else.
+ */
+export async function dropKeyCopy(): Promise<void> {
+  const { anthropicKey } = await loadAiSettings();
+  if (!anthropicKey) return;
+  const [account, cloud] = await Promise.all([loadAccount(), loadCloudAi()]);
+  if (account.status !== "signed-in" || !cloud?.key.is) return;
+  if ((await keyId(account.user.id, anthropicKey)) === cloud.key.is) await forgetAnthropicKey(anthropicKey);
+}
+
+/** Saves the key in the account (encrypted there), and nowhere on this device. Throws the cloud's refusal. */
 export async function saveCloudKey(key: string): Promise<void> {
   await ai.call("repeatable", "/key", { method: "PUT", body: JSON.stringify({ key }) }).finally(() => loadCloudAi(true));
+  await dropKeyCopy().catch(() => {});
 }
 
 /** Takes the key out of the account. Throws the cloud's refusal. */
@@ -61,7 +77,7 @@ export function takeAiPolicy(did: string, policy: CloudPolicy | null): void {
 }
 
 /**
- * Signed in, once per page: this device's signed-out grants move into the outbox (src/lib/permissions.ts
+ * Signed in, once per page: a copy of the account's key goes from this device (dropKeyCopy), this device's signed-out grants move into the outbox (src/lib/permissions.ts
  * moveSignedOutGrants), and the outbox sends what waits (src/lib/grant-outbox.ts). The key on this device never goes
  * to the account unasked: only Settings saves it.
  */
@@ -70,6 +86,7 @@ export function syncAi(): Promise<void> {
   synced ??= (async () => {
     const account = await loadAccount();
     if (account.status !== "signed-in") return;
+    void dropKeyCopy().catch(() => {});
     await moveSignedOutGrants(account.user.id);
     await flush();
   })().catch(() => {});

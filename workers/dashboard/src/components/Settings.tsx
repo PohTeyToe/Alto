@@ -10,7 +10,7 @@ import { useIsMobile } from "./Panels";
 import { GrantList, useGrants } from "./GrantList";
 import { useAiGateway } from "./useAiGateway";
 import { useArmed } from "./useArmed";
-import { loadCloudAi, onCloudAiChanged, removeCloudKey, saveCloudKey, type CloudAi } from "../lib/ai-account";
+import { dropKeyCopy, loadCloudAi, onCloudAiChanged, removeCloudKey, saveCloudKey, type CloudAi } from "../lib/ai-account";
 import { useAccounts } from "../lib/accounts";
 import { isUnread, UNREAD_WORDS, useAccount } from "../lib/cloud";
 import { CLOUD } from "../lib/live-workers/model";
@@ -435,7 +435,7 @@ function AiSection() {
             placeholder="Optional"
             value={ai.elevenlabsKey}
             onSave={(v) => saveAiSettings({ elevenlabsKey: v })}
-            help="Only needed for ElevenLabs transcription."
+            help="Only needed for ElevenLabs transcription. Kept on this device, also when you sign out."
           />
         </>
       )}
@@ -766,34 +766,41 @@ function AiKeyField({ local }: { local: string | undefined }) {
   const signedIn = account.status === "signed-in";
   useEffect(() => {
     if (!signedIn) return setCloud(null);
-    const load = () => void loadCloudAi().then(setCloud);
+    // A copy of the account's key goes from this device first, so what is still here is another one.
+    const load = () => void loadCloudAi().then(async (c) => (await dropKeyCopy().catch(() => {}), setCloud(c)));
     load();
     return onCloudAiChanged(load);
   }, [signedIn]);
   const saved = signedIn && cloud?.key.saved;
   // Signed in, the account has no key, and this device has one: it isn't used until it is saved to the account.
   const deviceOnly = signedIn && cloud !== null && !cloud.key.saved && !!local;
+  // Both: this device's is another key, saved here signed out.
+  const another = saved && !!cloud.key.is && !!local;
   return (
-    <KeyField
-      label="Anthropic API key"
-      placeholder="sk-ant-…"
-      value={saved ? undefined : local}
-      display={saved ? `sk-ant-${cloud!.key.hint}` : undefined}
-      onSave={async (v) => {
-        if (signedIn) await (v ? saveCloudKey(v) : removeCloudKey());
-        await saveAiSettings({ anthropicKey: v });
-      }}
-      action={deviceOnly ? { label: "Save to account", run: () => saveCloudKey(local!) } : undefined}
-      help={
-        !signedIn
-          ? "On this device. Used while you're signed out."
-          : saved
-            ? "Encrypted in your Alto account. Used on every device and in the cloud."
-            : deviceOnly
-              ? "Only on this device, and not in use while you're signed in. Save it to your account to use it."
-              : "Saved encrypted to your Alto account, for every device and the cloud."
-      }
-    />
+    <>
+      <KeyField
+        label="Anthropic API key"
+        placeholder="sk-ant-…"
+        value={saved || (signedIn && !cloud) ? undefined : local}
+        display={saved ? `sk-ant-${cloud!.key.hint}` : undefined}
+        onSave={async (v) => {
+          if (signedIn && v) await saveCloudKey(v);
+          else if (saved) await removeCloudKey();
+          else await saveAiSettings({ anthropicKey: v });
+        }}
+        action={deviceOnly ? { label: "Save to account", run: () => saveCloudKey(local!) } : undefined}
+        help={
+          !signedIn
+            ? "On this device. Used while you're signed out."
+            : saved
+              ? "Encrypted in your Alto account. Used on every device and in the cloud."
+              : deviceOnly
+                ? "Only on this device, and not in use while you're signed in. Save it to your account to use it."
+                : "Saved encrypted to your Alto account, for every device and the cloud."
+        }
+      />
+      {another && <KeyField label="Another key on this device" placeholder="" value={local} onSave={() => saveAiSettings({ anthropicKey: undefined })} help="Only here, and used while you're signed out." />}
+    </>
   );
 }
 

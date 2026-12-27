@@ -5,11 +5,13 @@
 //
 // The key is AES-GCM encrypted with ALTO_AI_KEYS_SECRET (a cloud secret,
 // never stored), bound to the user's id. It leaves this object only as the
-// apiKey of a model call; no route returns it and nothing logs it.
+// apiKey of a model call; no route returns it and nothing logs it. Which key it is (keyId, a hash) the person's own page
+// hears, to drop a copy of it on their device (workers/dashboard/src/lib/ai-account.ts dropKeyCopy).
 import { DurableObject } from "cloudflare:workers";
 import { loggedAlarm } from "./alarm-error";
 import { aiKeysSecret, keyHint, keysKey, openKey, sealKey } from "./ai-keys";
 import { decide, forget, stricterGrant, wakeBy, type By, type Ledger } from "./decided";
+import { keyId } from "../dashboard/src/lib/key-id";
 import { DEFAULT_LIMIT, fitCall, limitMicros, parseLimit, utcDay, type AiDecision, type AiSummary, type AppPolicy, type CallCost, type SpendLimit } from "../dashboard/src/lib/ai-spend";
 
 interface AiKeyEnv {
@@ -282,7 +284,7 @@ export class AiAccount extends DurableObject<AiKeyEnv> {
     return r && r.at >= since ? r.refused : null;
   }
 
-  summary(): AiSummary {
+  async summary(): Promise<AiSummary> {
     const stored = this.ctx.storage.kv.get<StoredKey>("key");
     const policies = this.#policies();
     const spend = this.#spend();
@@ -290,7 +292,14 @@ export class AiAccount extends DurableObject<AiKeyEnv> {
     for (const did of new Set([...Object.keys(policies), ...Object.keys(spend)])) {
       apps[did] = { policy: policies[did] ?? null, spent: spend[did] ?? 0 };
     }
-    return { key: stored ? { saved: true, hint: stored.hint } : { saved: false }, apps };
+    if (!stored) return { key: { saved: false }, apps };
+    let is: string | undefined;
+    try {
+      is = await keyId(this.#user(), await openKey(await keysKey(aiKeysSecret(this.env)), this.#user(), stored));
+    } catch {
+      // It can't be opened: still the saved one, which begin() says more of.
+    }
+    return { key: { saved: true, hint: stored.hint, ...(is ? { is } : {}) }, apps };
   }
 }
 

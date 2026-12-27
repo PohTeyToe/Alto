@@ -182,7 +182,7 @@ function start() {
     finishSignOut();
     // What somebody before them wrote to agents here goes, however their sign-in ended.
     onPerson((user) => void import("./lib/agent-commands").then((m) => m.forgetWords(user)).catch(() => {}));
-    // Signed in: this device's AI key and each app's AI grant and limit reach the account.
+    // Signed in: each app's AI grant and limit made here reach the account, and a copy of its AI key goes from this device.
     void loadAccount().then((a) => {
       if (a.status === "signed-in") void syncAi();
     });
