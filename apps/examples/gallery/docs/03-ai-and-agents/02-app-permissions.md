@@ -32,6 +32,10 @@ Under **Settings → Connections**, choose the service and **Connect**. Complete
 
 - For **GitHub**, check whether the app asks to read or also change repositories, issues and pull requests. For a private repository, its owner may need to install Alto’s GitHub App and include that repository.
 - An **Atmosphere** grant lets the app publish the record types it names, including changes and deletions. Other people can see the published records.
-- For a **server** requested by an app, check the exact host before you supply a key or sign in. Use the Alto connection dialog.
+- For a **server** requested by an app, check the address and look for a file name in the prompt. If it names a file, **its owner and editors can use your connection through the app**. They can ask the app to act on that server without seeing your key. Only connect an account you intend to use that way.
 
-Choose **Disconnect** or **Remove** in Connections to stop using a service through Alto. To block just one app, use **App permissions** instead.
+To block one app’s access to GitHub or Atmosphere, use **App permissions**. To disconnect the service from Alto, go to **Settings → Connections → Disconnect**.
+
+For a custom server, look under **Servers** in **Connections**. If you added it, you can see how often people used it through the file. You or the file owner can choose **Remove**. The file also loses the connection if you leave or can no longer edit it.
+
+Some apps also let you **sign a file in** to an outside service. That account can keep working for the file when you close the app. As the owner, check what the app will bring into the file and who you’ve [shared it with](../02-apps-and-files/03-sharing.md). To end that file’s sign-in, sign out inside the app. **Settings → Connections** manages your other connections.

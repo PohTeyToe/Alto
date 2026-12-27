@@ -83,6 +83,8 @@ alto secrets . --key "$HOME/.alto-keys/reader.key" --env ../reader.env --cloud h
 
 **Each upload replaces the complete set.** Check every name before running it. Omitting a value removes it. The CLI stops if there’s nothing to send. Use `--clear` in place of `--env` to remove the complete set. Use uppercase names and keep `NEXT_PUBLIC_*` out of the file. The cloud accepts up to 64 values, each up to 8 KiB, with a combined serialized limit of 128 KiB. Use the confirmation’s names and revision to verify the change. It lists what was removed too. Never print the values in a diagnostic route.
 
+On Alto Cloud, a setting named `READER_KEY` is available as `this.env.READER_KEY` inside a LiveWorker and `env.READER_KEY` in a server module’s `fetch(request, env)`. Handle a missing value. Don’t send it to the page, put it in a URL or log it. If the service needs the file owner to sign in, use [file OAuth](#/sdk-integrations/oauth-for-one-file).
+
 ## Public requests
 
 To work with other people, use [Share](../02-apps-and-files/03-sharing.md). Alto checks membership and your worker checks what each member can do.

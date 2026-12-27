@@ -69,7 +69,7 @@ These calls run in your page. For the class on the file’s host, see the [LiveW
 - `await worker.call(method, ...args)` invokes a [public method](07-liveworker-runtime.md#who-can-call-a-method). Check the caller inside the worker even if the page hides controls for viewers.
 - `await worker.info()` refreshes `roles` and returns `LiveWorkerInfo` with the class, owner, access and optional running build, pending update, storage, address and host features.
 - `await worker.profiles()` lists members. Each `LiveWorkerProfile` has a user ID, role and optional name and image.
-- `await worker.oauth(client)` reads the state of a provider connection. See [OAuth for one file](04-sdk-integrations.md#oauth-for-one-file).
+- `await worker.oauth(client)` reads the file’s own sign-in state with a service. See [OAuth for one file](04-sdk-integrations.md#oauth-for-one-file).
 
 ### Sharing and access
 

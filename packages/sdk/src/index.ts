@@ -1899,7 +1899,8 @@ export interface Connection {
 
 /**
  * One request through a connection, to a full https URL on its own server: connections.fetch("github",
- * "https://api.github.com/user") answers a Response. Bodies are text, up to 8 MB; redirects come back as they are.
+ * "https://api.github.com/user") answers a Response. Send up to 1 MiB of text or JSON. The text
+ * response can be up to 8 MiB. Redirects come back as they are.
  * Throws a CloudError when Alto won't make the call: "not-found" (no such connection for this app: never added, or
  * the person removed it), "host" (a URL that isn't the connection's server), "not-declared", "not-connected",
  * "reconnect", "bad-request", and for GitHub and atproto "denied" and "scope".

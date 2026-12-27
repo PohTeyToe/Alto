@@ -1,6 +1,15 @@
 # Connect an outside service
 
-Use a connection when an app should act as the person using it. Alto holds the sign-in or key. Your app sends a request and receives the response, which may contain private information. For a key you pay for and manage as the publisher, see [backend secrets](06-backends.md).
+A shared project tracker might show each person their own issues, read a team server and sync a report overnight. **Choose whose account will make each request.**
+
+| Task | Whose account | Works in a scheduled job? |
+| --- | --- | --- |
+| Show my GitHub issues | [Provider connection](#read-a-github-login) for the current member | No |
+| Read a team server from this file | [Custom connection](#connect-a-team-server) from the person who added it, available through the worker to the owner and editors | No |
+| Sync a report overnight | [File sign-in](#work-with-the-page-closed) managed by the owner | Yes, while signed in (experimental) |
+| Call a service you pay for | [Publisher key](06-backends.md#configure-server-secrets) shared across the app’s files on that cloud | Yes |
+
+With a provider or custom connection, Alto keeps the credential. Your app receives the response, which may contain private information.
 
 ## Read a GitHub login
 
@@ -78,13 +87,52 @@ A provider connection and the app’s grant are separate. Increasing scopes can 
 
 - The body can be text or an object to encode as JSON. Set the content type your API expects. Leave out credentials. Use this for text responses. Check `response.ok` and handle redirects yourself.
 - For Atmosphere, use the server from the connection’s `url`. Use POST to `/xrpc/com.atproto.repo.createRecord`, `putRecord` or `deleteRecord` under the same prefix. Specify the allowed `collection` and leave out `repo`. Show what will be published and to which account before sending.
-- For a custom server, call `await alto.connections.add({ url, label })` from a deliberate action. Explain the service and display its address. The person signs in or supplies a key in Alto’s dialog. Use the returned `id` for requests. To remove it, ask first, then call `await alto.connections.remove(id)`.
+- For a custom server, stay under the folder of the connected URL. A connection to `https://api.example.com/team/mcp` can also reach `https://api.example.com/team/issues`, for example.
+
+Keep the request body within **1 MiB** after encoding. The response can contain up to **8 MiB** of text.
 
 ## From a LiveWorker
 
-On a supporting host, `this.env.alto.connections` provides `list()` and `fetch()`. For a provider, the request runs as the current caller. A schedule or webhook has no signed-in caller. A backend can’t put a permission prompt on screen.
+On a supporting host, `this.env.alto.connections` provides `list()` and `fetch()`. A provider request uses the current caller’s account. Make the first call on the page so Alto can ask for access. The worker can’t display a permission prompt.
 
-**Custom connections can be shared through a file.** By default, adding one while running a hosted file can let that file’s worker use it for the owner and editors. Explain this before connecting. Restrict server operations to what those people should be able to do. Keep private responses out of shared state.
+For example, after the GitHub check above, this [LiveWorker method](#/liveworker-runtime/who-can-call-a-method) reads the login again from the backend. Call `await worker.call("myLogin")` on the page. Two people in the same file can get different answers.
+
+```js
+async myLogin() {
+  if (!this.env.alto.caller()?.role) throw new Error("Members only");
+  const response = await this.env.alto.github.fetch("/user");
+  if (!response.ok) throw new Error("Couldn’t read your GitHub account");
+  const { login } = await response.json();
+  return login;
+}
+```
+
+Return personal results directly to the caller. Writing the response to a shared list would show one person’s private issues to other members.
+
+## Connect a team server
+
+Declare `"custom": true` in `alto.connections`. Before offering **Connect**, show the address and explain who can use the connection. In a hosted file, the owner or an editor can connect a server for that file. Other editors can then use it through the worker.
+
+```js
+const { id } = await alto.connections.add({
+  url: "https://api.example.com/team/mcp",
+  label: "Team tracker",
+});
+```
+
+Use your own server’s URL. Run this on the page when the person presses **Connect**. They sign in or supply a key in Alto’s dialog. The file defaults to the one open in the frame. You can specify its LiveWorker ID in `liveWorker`.
+
+The worker can find the connection by ID in `await this.env.alto.connections.list()` and call `await this.env.alto.connections.fetch(id, url)`. A viewer can’t use the file’s connection. To reserve an operation for the owner, check the caller’s role **in the worker** before making a request to a fixed endpoint.
+
+**If the person who added the connection leaves or loses edit access, the file loses that connection.** The file owner or the person who added it can also [remove it in Settings](../03-ai-and-agents/02-app-permissions.md#connect-an-outside-service). From the app, ask first, then use `await alto.connections.remove(id)` for a connection the current person added.
+
+## Work with the page closed
+
+[Scheduled work](#/liveworker-runtime/scheduled-work) has no live member request. Calling `this.env.alto.connections` in a schedule or webhook fails with `no-caller`, even when the scheduler reports the owner’s role.
+
+For an overnight sync, use [OAuth for one file](#/sdk-integrations/oauth-for-one-file) on a supporting host. The owner signs the file in once from the page. Then `await this.env.alto.oauth(client).token()` can get an access token in `onSchedule` while the page is closed. Keep tokens in the backend.
+
+If the service can’t renew access, keep the last successful report and its date. Pause the sync and ask the owner to sign in again next time they open the file. For a temporary service outage, use the [scheduler’s retries](#/liveworker-runtime/scheduled-work).
 
 ## When a request fails
 
@@ -96,4 +144,5 @@ On a supporting host, `this.env.alto.connections` provides `list()` and `fetch()
 | `denied` | Keep the rest of the app available. Don’t ask in a loop. |
 | `host` or `not-found` | Check the exact server and refresh the list of connections. The person may have removed one. |
 | `no-caller` | Run the action in the signed-in person’s request. |
+| `too-large` | Request fewer results per page or fewer fields. |
 | `unavailable` | If the request could change something, check what happened before retrying. |

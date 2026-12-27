@@ -11,11 +11,11 @@ Declare providers and scopes in `alto.connections` in the manifest. [Connect to 
 | `await alto.connections.list()` | One `Connection` per available account or service, with `id`, `provider`, `label`, `scopes` and sometimes `url`. |
 | `await alto.connections.add({ url, label?, liveWorker? })` | Ask the person to connect a custom server. Returns `{ id }` or rejects, for example with `denied`. |
 | `await alto.connections.fetch(id, url, init?)` | A `Response` from an HTTPS URL on that connection’s server. Check the status even when the promise resolves. |
-| `await alto.connections.remove(id)` | Forget a custom connection. Returns `false` if it was absent. |
+| `await alto.connections.remove(id)` | Remove a custom connection the caller added for this app. Returns `false` if it was absent. |
 
-A `ConnectionInit` can supply `method`, `headers` and `body`. Use a string for text or an object for JSON. Bodies are limited to 8 MB. Handle redirects yourself. Keep credentials out of the request. For Atmosphere use the server in the connection’s `url`.
+A `ConnectionInit` can supply `method`, `headers` and `body`. Use a string for text or an object for JSON. Alto Cloud accepts up to 1 MiB per request body after encoding (`bad-request` above that) and 8 MiB per response (`too-large`). Handle redirects yourself. Keep credentials out of the request. For Atmosphere use the server in the connection’s `url`.
 
-**Check who will use a custom connection.** The `liveWorker` option can give a particular file’s backend access for its owner and editors. By default it uses the file open in this frame. Explain that before a person connects a server.
+**Check who will use a custom connection.** The `liveWorker` option can give a particular file’s backend access for its owner and editors. By default it uses the file open in this frame. Explain that before a person connects a server. See [Connect a team server](#/connections/connect-a-team-server) for address limits and access.
 
 ### GitHub
 
@@ -25,11 +25,43 @@ A `ConnectionInit` can supply `method`, `headers` and `body`. Use a string for t
 
 ## OAuth for one file
 
-**Experimental.** Use `await worker.oauth(client)` for an account that a hosted file needs on its backend. The file owner manages the sign-in. Check for `unsupported` on hosts without this feature. Enable `"sign-in"` in `alto.apis` and allow the necessary provider hosts in `alto.network`.
+**Experimental.** Use `await worker.oauth(client)` for an account that a hosted file needs on its backend. Members can read the status. Only the owner in the app can set up a client, sign in or sign out. Check for `unsupported` on hosts without this feature. Enable `"sign-in"` in `alto.apis` and allow the necessary provider hosts in `alto.network`.
 
-An `OAuthClient` supplies HTTPS `authorize`, `token` and optional `revoke` URLs, a `scopes` array and optional `params`. The fields `clientId` and `clientSecret` name [server configuration values](#/backends/configure-server-secrets). Use names ending in `_CLIENT_ID` and `_CLIENT_SECRET`. Leave out `clientSecret` for a PKCE-only client. **Never put a secret value in the bundle.**
+An `OAuthClient` supplies HTTPS `authorize`, `token` and optional `revoke` URLs, a `scopes` array and optional `params`. The fields `clientId` and `clientSecret` name [server configuration values](#/backends/configure-server-secrets). Use names ending in `_CLIENT_ID` and `_CLIENT_SECRET`. The host uses the publisher’s configuration if it’s present. Otherwise it looks for a client this owner set up for the app on this host. Leave out `clientSecret` for a PKCE-only client. **Never put a secret value in the bundle.**
 
-The returned `OAuthState` describes the next action. Read it again after a redirect.
+Share the same client definition between the page and worker. Here’s the shape for a service that supports PKCE. Use that provider’s actual endpoints and scopes.
+
+```js
+export const client = {
+  authorize: "https://login.example.com/authorize",
+  token: "https://login.example.com/token",
+  revoke: "https://login.example.com/revoke",
+  scopes: ["items.read"],
+  clientId: "TRACKER_CLIENT_ID",
+};
+```
+
+This example needs `login.example.com` in `alto.network`. Include the API hostname too if it’s different. For the redirect URL use the host’s address followed by `/dbcr/<app DID>/callback`. The host can also provide the exact address at setup.
+
+### Sign in on the page
+
+Read `OAuthState` when the file opens and again after a redirect. Show actions only to the owner. In an owner’s view, put a hidden `<button id="sign-in" hidden>Sign in</button>` and a `<p id="message" role="status"></p>` on the page. Wire up the button for the signed-out state.
+
+```js
+const button = document.querySelector("#sign-in");
+const message = document.querySelector("#message");
+const auth = await worker.oauth(client);
+button.hidden = auth.status !== "signed-out";
+if (auth.status === "signed-out") {
+  button.onclick = async () => {
+    try {
+      await auth.signIn();
+    } catch (error) {
+      if (error.code !== "declined") message.textContent = "Couldn’t start sign-in.";
+    }
+  };
+}
+```
 
 | `status` | Next step |
 | --- | --- |
@@ -37,7 +69,13 @@ The returned `OAuthState` describes the next action. Read it again after a redir
 | `signed-out` | Offer `signIn()` from a press. On return, check `error` for `denied`, `scope` or `failed`. Owner-provided clients may support `forgetClient()`. |
 | `signed-in` | The backend can obtain the token through `env.alto.oauth(client).token()`. Offer `signOut()`. |
 
-Check the caller and operation in the backend. For example, decide explicitly whether an editor can take an action through the owner’s provider account.
+`setClient()`, `signOut()` and `forgetClient()` return the next state. Offer `signIn()` directly from the owner’s button. If they decline, it can reject with `declined`.
+
+### Use the file’s account
+
+In the LiveWorker, `await this.env.alto.oauth(client).token()` returns an access token or `undefined` when the file needs to sign in. The runtime refreshes it when possible. A temporary provider failure can throw. Never return the token to the page.
+
+The account belongs to the file. A [scheduled job](07-liveworker-runtime.md#scheduled-work) can use it without a member present. For interactive calls, decide explicitly which operations other members may perform through this account. Check the caller and operation before using it. To act as each member instead, use a [provider connection](#/connections/from-a-liveworker).
 
 ## Agent sessions
 
