@@ -45,9 +45,9 @@ Choose a path outside the app and outside version control. Without a path the CL
 
 The output includes the public `did:key` and a sample domain document. `--did` changes the domain example. It doesn’t publish it. [Set up a domain identity](#/distribute/use-a-domain) before distributing a domain-signed app.
 
-`alto sign <dir-or-bundle> --key <keyfile> [--did <did>] [--out <file.wbn>] [--build <n>] [--no-build]`
+`alto sign <dir-or-bundle> --key <keyfile> [--did <did>] [--out <file.wbn> | --in-place] [--build <n>] [--no-build]`
 
-Signs a directory or an **unsigned** bundle. Use a new `--out` path. With an input file the default output can replace that file. Keep its parent directory available.
+Signs a directory or an **unsigned** bundle. The CLI prints the file it writes. For a directory the default is a sibling file named after it. For `app.wbn` it’s `app.signed.wbn` beside the input, which stays as it is. Use `--out` for another path or `--in-place` to replace the input file.
 
 - If the manifest sets `alto.build`, the CLI uses it. A conflicting `--build` is an error.
 - Otherwise pass `--build` or supply an update feed the CLI can read. For a first standalone build, start at `1`. The maximum is `2147483647`.

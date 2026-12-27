@@ -74,7 +74,11 @@ const USAGE =
   "             A manifest's did:web or did:plc runs as the dev key's did:key. --url: the Alto the link names\n" +
   "             ($ALTO_URL, default https://alto-os.com). --port: another port than the folder's own.\n" +
   "             --json: one JSON line per event ({\"link\"}, {\"build\"}, {\"error\"})\n" +
-  "  alto sign <dir|file.wbn> --key <keyfile> [--did <did>] [--out <file.wbn>] [--build <n>] [--no-build]\n" +
+  "  alto sign <dir|file.wbn> --key <keyfile> [--did <did>] [--out <file.wbn> | --in-place]\n" +
+  "             [--build <n>] [--no-build]\n" +
+  "             prints the file it wrote: <dir>.wbn for a folder; for app.wbn a second file beside it, app.signed.wbn,\n" +
+  "             app.wbn staying as it is (before Dec 27, 2026 it was overwritten). --in-place: overwrite it. --out:\n" +
+  "             the file to write\n" +
   "             --build: the build, for a manifest with no alto.build and no update feed\n" +
   "  alto pack <dir> [--out <file.wbn>] [--no-build]\n" +
   "             an unsigned .wbn, for a site that embeds it (@alto-os/sdk)\n" +
@@ -154,6 +158,7 @@ function parseArgs(argv, cmd) {
     } else if (a.startsWith("--build=")) out.buildNumber = a.slice("--build=".length);
     else if (a === "--no-open") out.open = false;
     else if (a === "--json") out.json = true;
+    else if (a === "--in-place" && cmd === "sign") out.inPlace = true;
     else if (a === "--clear" && cmd === "secrets") out.clear = true;
     else if (a === "-h" || a === "--help") usage(0);
     else if (a.startsWith("--")) {
@@ -544,9 +549,16 @@ async function load(target, opts) {
   return { path, bytes, slot: slotFor(path, manifest), declared: declaredDid(manifest), manifest };
 }
 
+/**
+ * Signs a folder as `<folder>.wbn`, or an unsigned app.wbn as app.signed.wbn beside it: the input is often the only
+ * copy, so only --in-place writes over it. --out names another file.
+ */
 async function sign(target, opts) {
+  if (opts.inPlace && opts.out) misuse("--in-place writes over the .wbn it signs, so it takes no --out.", "sign");
   if (!opts.key) die("alto sign needs --key <keyfile> (make one with alto keygen).");
   let { path, bytes, declared, manifest } = await load(target, opts);
+  const file = statSync(path).isFile();
+  if (opts.inPlace && !file) misuse(`--in-place is for a .wbn file, and ${target} is a folder: it is signed as ${basename(path)}.wbn.`, "sign");
   if (isSigned(bytes)) die(`${target} is already signed.`);
   const key = readKey(pathArg(opts.key));
   const did = resolveDid(opts.did, key, declared);
@@ -563,7 +575,7 @@ async function sign(target, opts) {
     console.error(`Build ${build}`);
   }
   const signed = await signBundle(bytes, key, did);
-  const out = opts.out ? pathArg(opts.out) : `${path.replace(/\.wbn$/i, "").replace(/\/+$/, "")}.wbn`;
+  const out = opts.out ? pathArg(opts.out) : opts.inPlace ? path : file ? path.replace(/\.wbn$/i, ".signed.wbn") : `${path.replace(/\/+$/, "")}.wbn`;
   writeFileSync(out, signed);
   console.log(`Signed as ${did} → ${relative(typedIn, out) || out}`);
   const pub = publicKeyOf(key);
