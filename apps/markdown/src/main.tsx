@@ -392,6 +392,8 @@ async function refresh() {
  * (alto-ui/move-in): as its text while it has none, else below it.
  */
 const moveOf = (to: LiveWorker): MoveIn => {
+  /** What is here, as it was read last: another tab may still write. */
+  let here = "";
   const add = async ([part]: Part[]) => {
     const kept = part!.what as string;
     // Written over the text it was read with: someone else's save in between is read, and the kept text goes below it.
@@ -416,13 +418,14 @@ const moveOf = (to: LiveWorker): MoveIn => {
     to: to.id,
     async read() {
       const rec = await loadDoc(id);
+      here = rec?.text ?? "";
       return rec && { parts: rec.text.trim() ? [{ id: "text", what: rec.text }] : [] };
     },
     empty: () => !text.trim(),
     there: () => undefined,
     next: (left) => left,
     add,
-    drop: () => deleteDoc(id),
+    drop: () => deleteDoc(id, here),
   };
 };
 

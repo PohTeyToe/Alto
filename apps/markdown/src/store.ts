@@ -43,8 +43,23 @@ function tx<T>(mode: IDBTransactionMode, fn: (s: IDBObjectStore) => IDBRequest<T
 
 export const loadDoc = (id: string) => tx<DocRecord | undefined>("readonly", (s) => s.get(id));
 
-/** Deletes the record this device kept for file `id` (it moved into the file's LiveWorker). */
-export const deleteDoc = (id: string) => tx("readwrite", (s) => s.delete(id));
+/** Deletes the record this device kept for file `id` (it moved into the file's LiveWorker), if it still says `text`; whether it did. */
+export async function deleteDoc(id: string, text: string): Promise<boolean> {
+  const d = await db();
+  return new Promise((resolve, reject) => {
+    const t = d.transaction(STORE, "readwrite");
+    const s = t.objectStore(STORE);
+    let same = true;
+    const now = s.get(id);
+    now.onsuccess = () => {
+      const rec = now.result as DocRecord | undefined;
+      same = !rec || rec.text === text;
+      if (same) s.delete(id);
+    };
+    t.oncomplete = () => resolve(same);
+    t.onabort = () => reject(t.error ?? new DOMException("The delete was aborted.", "AbortError"));
+  });
+}
 
 export async function saveDoc(id: string, text: string) {
   await tx("readwrite", (s) => s.put({ id, text } satisfies DocRecord));
