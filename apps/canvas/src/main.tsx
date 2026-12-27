@@ -353,7 +353,7 @@ const TOO_BIG = "A board shared by a link holds about 500 KB. Take some pictures
  */
 function LocalBoard({ storage, first, onLinked }: { storage: string; first?: () => State; onLinked: (live: LiveText) => void }) {
   // Where this browser's storage is full, the board goes on in this page, which says so (FULL).
-  const [state, change] = useKept<State>(storage, boardIn, () => {
+  const [state, change, isKept] = useKept<State>(storage, boardIn, () => {
     if (!first) return { items: [], settings: DEFAULTS };
     // Nothing kept for it yet, and it starts as something (Welcome): kept at once, so it moves into the person's file
     // as it is when they sign in, though they never touched it.
@@ -368,8 +368,8 @@ function LocalBoard({ storage, first, onLinked }: { storage: string; first?: () 
   /** The data of pictures taken out of this browser to make room (sweep), for an undo. */
   const memory = useRef(new Map<string, string>());
   const [sharing, setSharing] = useState(false);
-  /** Set while this browser hasn't kept the last change: whether the note says so, or was closed, till the next that isn't kept. */
-  const [full, setFull] = useState<"said" | "closed">();
+  /** The person closed the note that the last change isn't kept: it is back with the next that isn't. */
+  const [closed, setClosed] = useState(false);
   const latest = useRef(state);
   latest.current = state;
   /** Takes the pictures no item shows out of this browser, but for `but`: those of what was deleted stay until their room is needed. Whether there were any. */
@@ -382,13 +382,6 @@ function LocalBoard({ storage, first, onLinked }: { storage: string; first?: () 
     }
     return unused.length > 0;
   };
-  useEffect(() => {
-    if (!full) return;
-    // Another window made room, on this board or another one.
-    const again = () => change((s) => s) && setFull(undefined);
-    addEventListener("storage", again);
-    return () => removeEventListener("storage", again);
-  }, [full]);
   const [send] = useState<Send>(() => {
     const put = (id: string, data: string, but: string[]) => {
       const key = pictureKey(storage, id);
@@ -403,7 +396,7 @@ function LocalBoard({ storage, first, onLinked }: { storage: string; first?: () 
         fold(next, command);
         return (made = next);
       });
-      setFull(done || (sweep(made.items) && change((s) => s)) ? undefined : "said");
+      if (!done && !(sweep(made.items) && change((s) => s))) setClosed(false);
     };
     const command = (method: string, ...params: unknown[]) => run({ method, params } as unknown as Statewire.Command<Commands>);
     return {
@@ -436,7 +429,7 @@ function LocalBoard({ storage, first, onLinked }: { storage: string; first?: () 
   return (
     <>
       {/* Its pictures are kept as small as a link's, so the board can become one. */}
-      <Board state={state} send={send} canEdit connection={HERE} pictures={pictures} keepPicture={send.image} pictureMax={LINK_IMAGE_CHARS} movingOut={() => movingOut(storage)} onShare={async () => setSharing(true)} note={full === "said" ? FULL : undefined} onCloseNote={(id) => id === FULL.id && setFull("closed")} />
+      <Board state={state} send={send} canEdit connection={HERE} pictures={pictures} keepPicture={send.image} pictureMax={LINK_IMAGE_CHARS} movingOut={() => movingOut(storage)} onShare={async () => setSharing(true)} note={isKept || closed ? undefined : FULL} onCloseNote={(id) => id === FULL.id && setClosed(true)} />
       <ShareByLink open={sharing} onOpenChange={setSharing} onCreate={link} onPeople={() => (setSharing(false), void alto.share().catch(() => {}))} />
     </>
   );

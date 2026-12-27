@@ -13,6 +13,8 @@ export interface Kept<S> {
    * no more. Whether any is left, to settle later.
    */
   settle(older?: number): boolean;
+  /** Whether this browser kept this window's last change. Not while there is no room for it, nor once the document was taken elsewhere without it. */
+  kept(): boolean;
 }
 
 /** How long a change is written again when other windows' writes take it out. Past that, two windows set the same thing. */
@@ -55,6 +57,7 @@ export function keptDocument<S>(key: string, read: (text: string, was: S | undef
   const lacking = () => text !== JSON.stringify(state);
   /** Another window's text took out something of this one's, which hasn't been written again since. */
   let taken = false;
+  let kept = true;
   /** Reads what is kept, with this window's changes over it; undefined for none, or a text that isn't one. */
   const look = (): string | undefined => {
     text = get();
@@ -74,7 +77,7 @@ export function keptDocument<S>(key: string, read: (text: string, was: S | undef
       storage.setItem(key, made);
     } catch {
       for (const change of mine) change.first = undefined;
-      return false;
+      return (kept = false);
     }
     text = made;
     seen = true;
@@ -88,9 +91,10 @@ export function keptDocument<S>(key: string, read: (text: string, was: S | undef
       change.first ??= now;
     }
     taken = false;
-    return true;
+    return (kept = true);
   };
   return {
+    kept: () => kept,
     state: () => state,
     // Gone (moved into a file, say): what is here stays.
     sync: () => get() !== text && look() !== undefined,
@@ -128,18 +132,23 @@ export function sameItems<T extends { id: string | number }>(next: T[], was: rea
 /** How long a browser may take to tell a window what another wrote. */
 const SETTLE_MS = 80;
 
-/** keptDocument in a page: what another window writes shows here as it is written. */
-export function useKept<S>(key: string, read: (text: string, was: S | undefined) => S | undefined, first: () => S): [S, (make: (state: S) => S) => boolean] {
+/**
+ * keptDocument in a page: what another window writes shows here as it is written. Third, whether this browser kept the last
+ * change made here: one it had no room for is tried again as soon as another window writes or removes anything.
+ */
+export function useKept<S>(key: string, read: (text: string, was: S | undefined) => S | undefined, first: () => S): [S, (make: (state: S) => S) => boolean, boolean] {
   const doc = useRef<Kept<S>>(undefined);
   doc.current ??= keptDocument(key, read, first);
   const [state, setState] = useState(doc.current.state);
-  const [change] = useState(() => {
+  const [kept, setKept] = useState(true);
+  const [{ change, soon }] = useState(() => {
     let waiting = false;
     const settle = async () => {
       await new Promise((resolve) => setTimeout(resolve, SETTLE_MS));
       waiting = false;
       const left = doc.current!.settle(SETTLE_MS);
       setState(() => doc.current!.state());
+      setKept(doc.current!.kept());
       if (left) soon();
     };
     // One window at a time, where the browser has locks.
@@ -148,16 +157,22 @@ export function useKept<S>(key: string, read: (text: string, was: S | undefined)
       waiting = true;
       void (navigator.locks ? navigator.locks.request(`kept:${key}`, settle).catch(settle) : settle());
     };
-    return (make: (state: S) => S) => {
+    const change = (make: (state: S) => S) => {
       const kept = doc.current!.change(make);
       setState(() => doc.current!.state());
+      setKept(kept);
       soon();
       return kept;
     };
+    return { change, soon };
   });
   useEffect(() => {
     const look = () => doc.current!.sync() && setState(() => doc.current!.state());
-    const heard = (e: StorageEvent) => (e.key === key || e.key === null) && look();
+    const heard = (e: StorageEvent) => {
+      if (e.key === key || e.key === null) look();
+      // There may be room now. Settled, not changed again: a document that is gone isn't put back.
+      if (!doc.current!.kept()) soon();
+    };
     const leave = () => void doc.current!.settle();
     addEventListener("storage", heard);
     addEventListener("pagehide", leave);
@@ -170,5 +185,5 @@ export function useKept<S>(key: string, read: (text: string, was: S | undefined)
       document.removeEventListener("visibilitychange", look);
     };
   }, [key]);
-  return [state, change];
+  return [state, change, kept];
 }
