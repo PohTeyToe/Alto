@@ -40,8 +40,8 @@ export class Store {
     sql(`CREATE TABLE IF NOT EXISTS messages (n INTEGER PRIMARY KEY AUTOINCREMENT, chat TEXT NOT NULL, id TEXT NOT NULL, body TEXT NOT NULL, UNIQUE (chat, id))`);
   }
 
-  heads(): Head[] {
-    return this.#sql(`SELECT id, title, at, rev, made, original FROM chats ORDER BY at DESC`).map((r) => ({
+  heads(only?: string): Head[] {
+    return this.#sql(`SELECT id, title, at, rev, made, original FROM chats WHERE id = coalesce(?, id) ORDER BY at DESC`, only ?? null).map((r) => ({
       id: String(r.id),
       title: String(r.title),
       at: Number(r.at),

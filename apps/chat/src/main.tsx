@@ -7,7 +7,7 @@
 // (alto-ui/kit, .claude/skills/alto-app/design.md).
 import "./styles.css";
 import { Add01Icon, AiMagicIcon, AtIcon, ArrowDown01Icon, ArrowExpand01Icon, ArrowUp02Icon, Attachment01Icon, AudioWave01Icon, BookOpen01Icon, Cancel01Icon, Clock01Icon, CloudUploadIcon, Copy01Icon, Delete02Icon, Download01Icon, File01Icon, Folder01Icon, LeftToRightListBulletIcon, PackageIcon, PaintBrush01Icon, PencilEdit02Icon, RefreshIcon, Settings01Icon, SourceCodeIcon, StopIcon, Tick02Icon } from "@hugeicons/core-free-icons";
-import { alto, CloudError, type AssistantContext, type EmbeddedSelection, type LiveWorker } from "@alto-os/sdk";
+import { alto, CloudError, LiveWorker, type AssistantContext, type EmbeddedSelection } from "@alto-os/sdk";
 import { cloudTransport } from "@alto-os/sdk/statewire";
 import { AppName } from "alto-ui/app-name";
 import { commitFirst, composing } from "alto-ui/keys";
@@ -67,13 +67,13 @@ const justMade = () => {
 
 const NONE: State = { chats: [] };
 
-function Live({ worker }: { worker: LiveWorker }) {
+function Live({ worker, first }: { worker: LiveWorker; first?: First }) {
   const [transport] = useState(() => cloudTransport<State, Commands>(worker));
   const { state, commands, connection, outbox } = useStatewire<State | undefined, Commands>({ transport });
   const canEdit = useCanWrite(worker);
   // Until the list comes, the page is there with skeletons for what it doesn't know. It stays where the list can't come:
   // what the person wrote or sent meanwhile is only in it.
-  return <Chats state={state ?? NONE} loading={!state} commands={commands} outbox={outbox} connection={connection} canEdit={canEdit} worker={worker} />;
+  return <Chats state={state ?? NONE} loading={!state} commands={commands} outbox={outbox} connection={connection} canEdit={canEdit} worker={worker} first={first} />;
 }
 
 type Send = { [K in keyof Commands]: (...args: Parameters<Commands[K]>) => Promise<Awaited<ReturnType<Commands[K]>>> };
@@ -102,17 +102,23 @@ type Told = { chat: string; now: Progress | null } | { stop: string } | { look: 
 const pages = new BroadcastChannel("chat-pages");
 const tellPages = (what: Told) => pages.postMessage(what);
 
-async function readAll(worker: LiveWorker, chat: string): Promise<Message[]> {
-  const all: Message[] = [];
+/** Everything said in `chat`, and the conversation as the list had it before that was read: none where the list doesn't have it, or the file runs a build from before it said so. */
+async function readChat(worker: LiveWorker, chat: string): Promise<{ messages: Message[]; head?: Head }> {
+  const messages: Message[] = [];
+  let head: Head | undefined;
   for (let after: number | undefined = 0; after !== undefined; ) {
-    const got: { messages: Message[]; next?: number } = await worker.call("messages", chat, after);
-    all.push(...got.messages);
+    const got: { messages: Message[]; next?: number; head?: Head } = await worker.call("messages", chat, after);
+    if (!after) head = got.head;
+    messages.push(...got.messages);
     after = got.next;
   }
-  return all;
+  return { messages, head };
 }
+const readAll = async (worker: LiveWorker, chat: string) => (await readChat(worker, chat)).messages;
+/** The conversation the page starts on, asked for before the list is here (start). */
+type First = { chat: string; got: ReturnType<typeof readChat> };
 
-function Chats({ state, loading, commands, outbox, connection, canEdit, worker }: { state: State; /** The list isn't here yet, so nothing is known to be missing from it. */ loading: boolean; commands: Send; outbox: StatewireClient.Outbox; connection: Parameters<typeof Waiting>[0]["connection"]; canEdit: boolean; worker: LiveWorker }) {
+function Chats({ state, loading, commands, outbox, connection, canEdit, worker, first }: { state: State; /** The list isn't here yet, so nothing is known to be missing from it. */ loading: boolean; commands: Send; outbox: StatewireClient.Outbox; connection: Parameters<typeof Waiting>[0]["connection"]; canEdit: boolean; worker: LiveWorker; first?: First }) {
   const [open, setOpen] = useState(() => named() ?? justMade());
   const [held, setHeld] = useState<Record<string, Held>>({});
   const [runs, setRuns] = useState<Record<string, Run>>({});
@@ -142,10 +148,22 @@ function Chats({ state, loading, commands, outbox, connection, canEdit, worker }
   /** The same for what an answer still saves: that its conversation was deleted meanwhile is nothing to say. */
   const unlessDeleted = (e: unknown) => refusedAs(e) !== "gone" && problem(e);
   // As they are now, for what goes on after a render.
-  const now = useRef({ state, runs, held, front, outbox });
-  now.current = { state, runs, held, front, outbox };
+  const now = useRef({ state, loading, runs, held, front, outbox });
+  now.current = { state, loading, runs, held, front, outbox };
 
-  const head = state.chats.find((c) => c.id === open);
+  // The conversation the page starts on may be here before the list, which has the word on it once it comes.
+  const [ahead, setAhead] = useState<Head>();
+  const early = useRef(first);
+  useEffect(() => {
+    let current = true;
+    first?.got.then(({ messages, head }) => {
+      if (!current || !head || !now.current.loading) return;
+      setAhead(head);
+      setHeld((all) => (all[head.id] ? all : { ...all, [head.id]: { messages, rev: head.rev } }));
+    }, () => {});
+    return () => void (current = false);
+  }, [first]);
+  const head = state.chats.find((c) => c.id === open) ?? (loading && ahead?.id === open ? ahead : undefined);
   const shown = open ? held[open] : undefined;
   // One deleted elsewhere, or an address of none, is a new conversation.
   const fresh = !head && !shown && !(loading && open);
@@ -184,7 +202,13 @@ function Chats({ state, loading, commands, outbox, connection, canEdit, worker }
     if (!stale || !open || !head) return;
     let current = true;
     const rev = head.rev;
-    readAll(worker, open).then(
+    // What was asked for ahead of the list may still be on its way, and is as good if nothing changed since.
+    const asked = early.current?.chat === open ? early.current.got.catch(() => undefined) : undefined;
+    early.current = undefined;
+    (async () => {
+      const got = await asked;
+      return got?.head?.rev === rev ? got.messages : readAll(worker, open);
+    })().then(
       (messages) => current && !now.current.runs[open] && setHeld((all) => ({ ...all, [open]: { messages, rev } })),
       (e: unknown) => current && setHeld((all) => ({ ...all, [open]: { messages: all[open]?.messages ?? [], rev, failed: errorText(e) } })),
     );
@@ -334,8 +358,8 @@ function Chats({ state, loading, commands, outbox, connection, canEdit, worker }
     if (!all || !last || JSON.stringify(last) !== was) return;
     const before = last.from === "assistant" ? all.slice(0, -1) : all;
     if (last.from === "assistant") setHeld((h) => ({ ...h, [open!]: { ...h[open!]!, messages: before } }));
-    if (last.from === "assistant") void run(open!, before, last.id, undefined, true);
-    else void run(open!, before, newId());
+    if (last.from === "assistant") void run(open!, before, last.id, head?.made, true);
+    else void run(open!, before, newId(), head?.made);
   };
 
   async function remove(chat: Head) {
@@ -550,7 +574,7 @@ function Chats({ state, loading, commands, outbox, connection, canEdit, worker }
     <>
       <Panels
         glassHeader
-        headers={{ left: <span className="chat-name"><AppName /></span>, main: <Bar head={head} waiting={loading && !!open} canEdit={canEdit} onSave={(h) => void originalFile(worker, h.id).then((file) => { const url = URL.createObjectURL(file); saveFile(url, `${h.title.replace(/[^\p{L}\p{N} ]+/gu, " ").trim().slice(0, 60) || "Conversation"}.jsonl`); setTimeout(() => URL.revokeObjectURL(url), 60_000); }).catch(problem)} onDelete={setDeleting} /> }}
+        headers={{ left: <span className="chat-name"><AppName /></span>, main: <Bar head={head} waiting={loading && !!open && !head} canEdit={canEdit} onSave={(h) => void originalFile(worker, h.id).then((file) => { const url = URL.createObjectURL(file); saveFile(url, `${h.title.replace(/[^\p{L}\p{N} ]+/gu, " ").trim().slice(0, 60) || "Conversation"}.jsonl`); setTimeout(() => URL.revokeObjectURL(url), 60_000); }).catch(problem)} onDelete={setDeleting} /> }}
         left={<List old={old && (old.asked || !onlyHere.length) ? { ...old, toMove: toMove.length, rest: toMove.every((c) => kind(c) !== "here"), kind, reading: reading?.chat.id, onShow: () => void oldAgain(true).catch(problem), onRead: readOne, onMove: () => void move(toMove), toDrop, onDrop: () => void drop(toDrop) } : undefined} chats={state.chats} loading={loading} open={open} running={{ ...others, ...runs }} onOpen={(id) => (setReading(undefined), go(id))} onNew={canEdit ? () => (setReading(undefined), go(undefined)) : undefined} fresh={fresh && !reading} foot={worker.roles.includes("owner") && <You worker={worker} />} />}
       >
         <section className="chat" aria-label={reading?.chat.title ?? head?.title ?? (fresh ? "New conversation" : "Conversation")}>
@@ -603,7 +627,7 @@ function Chats({ state, loading, commands, outbox, connection, canEdit, worker }
               running={running}
               made={head?.made}
               onProblem={problem}
-              onLink={(link) => (link.kind !== "chat" ? void alto.openExternal(link.to).catch(problem) : state.chats.some((c) => c.id === link.to) ? go(link.to) : setToasts([{ id: Date.now(), text: "That conversation was deleted." }]))}
+              onLink={(link) => (link.kind !== "chat" ? void alto.openExternal(link.to).catch(problem) : loading || state.chats.some((c) => c.id === link.to) ? go(link.to) : setToasts([{ id: Date.now(), text: "That conversation was deleted." }]))}
               at={head?.at ?? Date.now()}
               canEdit={canEdit}
               onRetry={() => void retry()}
@@ -887,8 +911,8 @@ function Thread({ chat, held, original, running, made, onProblem, onLink, at, pa
           {running && <Answered parts={running.now.parts} doing={running.now.doing} live />}
           {going && !quiet && <li><ShimmerText>{going === DEVICE ? "Answering in another window" : "Answering on another device"}</ShimmerText></li>}
           {!running && last?.from === "assistant" && last.stop && <li><Why stop={last.stop} onRetry={canEdit ? onRetry : undefined} /></li>}
-          {/* A first message still on its way to the file has no answer to miss. */}
-          {!running && !past && held.rev !== 0 && (going ? quiet : last?.from === "person") && <li><Why stop={{ code: "closed", message: "Chat closed before this was answered." }} onRetry={canEdit ? onRetry : undefined} /></li>}
+          {/* A message still on its way to the file has no answer to miss. */}
+          {!running && !past && held.rev !== 0 && (going ? quiet : last?.from === "person" && !unsent().some((m) => m.id === last.id && m.text !== undefined)) && <li><Why stop={{ code: "closed", message: "Chat closed before this was answered." }} onRetry={canEdit ? onRetry : undefined} /></li>}
         </ol>}
       </SkeletonReveal>
     </div>
@@ -1305,14 +1329,19 @@ function Composer({ chat, empty, running, waiting, model, onModel, mode, onMode,
 }
 
 /** The person's conversations, their home file; signed out there is none. */
-async function start(): Promise<{ worker?: LiveWorker; problem?: string }> {
+async function start(): Promise<{ worker?: LiveWorker; first?: First; problem?: string }> {
   try {
     const id = (await alto.liveFile())?.actor;
     if (!id) return { problem: "Sign in to chat: your conversations are kept in your account." };
-    return { worker: await alto.liveWorkers.open(id) };
+    const opens = alto.liveWorkers.open(id);
+    const chat = named() ?? justMade();
+    const first = chat ? { chat, got: readChat(new LiveWorker(id), chat) } : undefined;
+    // One that fails is read again once the list is here, which says why.
+    first?.got.catch(() => {});
+    return { worker: await opens, first };
   } catch (e) {
     return { problem: e instanceof CloudError && e.code === "signed-out" ? "Sign in to chat: your conversations are kept in your account." : errorText(e) };
   }
 }
 
-void start().then(({ worker, problem }) => createRoot(document.getElementById("root")!).render(worker ? <Live worker={worker} /> : <div className="alone" role="alert"><p>{problem}</p></div>));
+void start().then(({ worker, first, problem }) => createRoot(document.getElementById("root")!).render(worker ? <Live worker={worker} first={first} /> : <div className="alone" role="alert"><p>{problem}</p></div>));
