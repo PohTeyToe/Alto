@@ -11,6 +11,7 @@
 // to press, and what to do first, which signed out is Sign in.
 import { Fragment, useCallback, useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { Skeleton, SkeletonWait } from "./SkeletonReveal";
+import { typedSegments } from "../lib/address";
 import { getApp } from "../lib/apps";
 import { backendApp, shareCall, type BackendApp } from "../lib/backend";
 import { CloudError, personByHandle, shareLink, useAccount } from "../lib/cloud";
@@ -76,6 +77,8 @@ interface State {
   invited: Record<string, { role: GrantRole; expiresAt: number; handle?: string; name?: string }>;
   people: Person[];
   links: ShareLinkRow[];
+  /** The names of the folders it lies in, from the top: whoever has a role here reads them in its address. Empty at the top. */
+  folders: string[];
   url: (key: string) => string;
 }
 
@@ -105,7 +108,7 @@ function accessHint(access: LinkAccess, link: ShareLinkRow | undefined): string 
 }
 
 /** A file still on this device, as the sheet shows it: the person, alone, its owner. */
-const HERE_ONLY: State = { isOwner: true, me: "", agents: [], owner: "you", roles: {}, invited: {}, people: [{ id: "you", role: "owner", name: "You" }], links: [], url: () => "" };
+const HERE_ONLY: State = { isOwner: true, me: "", agents: [], owner: "you", roles: {}, invited: {}, people: [{ id: "you", role: "owner", name: "You" }], links: [], folders: [], url: () => "" };
 
 /** `liveWorker` empty: the file is still on this device, and the sheet says what sharing it takes. */
 export function ShareSheet({ appId, liveWorker, title: given, onClose }: { appId: string; liveWorker: string; title?: string; onClose: () => void }) {
@@ -137,7 +140,7 @@ export function ShareSheet({ appId, liveWorker, title: given, onClose }: { appId
     const cloud = parseLiveWorkerId(liveWorker)?.host === "cloud";
     const [hash, info, members, people, agents] = await Promise.all([
       appHash(app),
-      shareCall<{ isOwner: boolean; me?: string; roles: string[] }>(b, liveWorker, "_info"),
+      shareCall<{ isOwner: boolean; me?: string; roles: string[]; address?: string }>(b, liveWorker, "_info"),
       shareCall<{ owner: string; roles: Record<string, GrantRole>; invited?: State["invited"] }>(b, liveWorker, "_members"),
       shareCall<{ people: Person[] }>(b, liveWorker, "_people"),
       cloud ? shareCall<{ agents: Agent[] }>(b, liveWorker, "_agents").then((r) => r.agents, () => undefined) : Promise.resolve([]),
@@ -154,6 +157,8 @@ export function ShareSheet({ appId, liveWorker, title: given, onClose }: { appId
       invited: members.invited ?? {},
       people: people.people,
       links,
+      // /<owner's handle>/<folders>/<name>
+      folders: cloud ? (typedSegments(info.address ?? "") ?? []).slice(1, -1).map((name) => fileName(name) ?? "Untitled") : [],
       url: (key) => shareLink(app.bundleId, liveWorker, hash, key),
     };
   }, [appId, liveWorker, given]);
@@ -431,6 +436,7 @@ export function ShareSheet({ appId, liveWorker, title: given, onClose }: { appId
               {inviteError}
             </p>
           )}
+          {state.folders.length > 0 && <p className={`${sharingQuiet} wrap-anywhere`}>People you share with can see the names of its folders: {state.folders.join(" / ")}.</p>}
         </div>
       )}
       {state && (
