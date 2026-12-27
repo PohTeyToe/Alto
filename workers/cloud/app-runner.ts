@@ -3279,9 +3279,10 @@ export class AppRunner extends DurableObject<Env> {
     const body = (await jsonBody(request)) as { role?: unknown; rotate?: unknown; id?: unknown; expiresIn?: unknown} | null;
     if (request.method === "DELETE") {
       const id = typeof body?.id === "string" ? body.id : "";
-      if (!links[id]) return fail("no-link", "No such link.", 404);
-      links[id] = { ...links[id], revokedAt: links[id].revokedAt ?? Date.now() };
-      await this.#keepLinks(meta, links);
+      // As they are now: one may have ended, or been made, while the body was on its way.
+      const now = await this.#links();
+      if (!now[id]) return fail("no-link", "No such link.", 404);
+      await this.#keepLinks(meta, { ...now, [id]: { ...now[id], revokedAt: now[id].revokedAt ?? Date.now() } });
       return json({ revoked: id });
     }
     if (request.method !== "POST") return fail("method", "GET, POST or DELETE.", 405);
