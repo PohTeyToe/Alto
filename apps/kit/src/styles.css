@@ -111,6 +111,11 @@ code {
 .cell.is-wide {
   flex-basis: 100%;
 }
+/* About a hundred pieces, all live: one out of sight isn't laid out or drawn until it comes near. */
+.is-pieces > .cell {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 380px;
+}
 .cell-head,
 .cell > :is(h2, h3) {
   display: flex;

@@ -2,11 +2,6 @@
    the rest the kit's (alto-ui/kit.css). */
 @import "../../kit/src/styles.css";
 
-/* More than a hundred pieces, all live: one out of sight isn't laid out or drawn until it comes near. */
-.is-kit .cell {
-  content-visibility: auto;
-  contain-intrinsic-size: auto 380px;
-}
 .lead > code {
   padding: 1px 4px;
   border-radius: 4px;

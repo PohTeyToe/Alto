@@ -79,7 +79,7 @@ function Cell({ piece: [file, name, about, stage], open, foot, behind }: { piece
  * row, as code does, which is wide. `foot`: what goes under a piece (Registry's command to install it). `behind`: what stands behind each.
  */
 export const Grid = ({ pieces, open, foot, behind }: { pieces: Pieces; open?: Open; foot?: (piece: string) => ReactNode; behind?: ReactNode }) => (
-  <div className="grid">
+  <div className="grid is-pieces">
     {pieces.map((piece) => (
       <Cell key={piece[0]} piece={piece} open={open} foot={foot?.(piece[0])} behind={behind} />
     ))}
