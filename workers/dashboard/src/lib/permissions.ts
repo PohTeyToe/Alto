@@ -555,7 +555,7 @@ export const answerPrompt = prompts.answer;
  */
 const aiNotNow = new Map<string, string>();
 
-/** The question about another AI provider (ai-instead.ts), closed or answered no: quiet as those notices are. */
+/** The question about another AI provider (ai-instead.ts), closed without an answer: quiet as those notices are. */
 export const insteadNotNow = {
   has: (did: string) => aiNotNow.has(`${did} instead`),
   add: (did: string) => void aiNotNow.set(`${did} instead`, ""),

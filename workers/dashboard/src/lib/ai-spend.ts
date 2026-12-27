@@ -28,12 +28,10 @@ export interface OtherProvider {
   /** The provider that would answer: its id, and its name. */
   use: string;
   name: string;
-  /** The names of those without a key: the one the app asked for, or with `before` each it may ask for. */
-  asked: string[];
+  /** The name of the one the app asked for, which has no key. */
+  asked: string;
   /** The one it asked for is none the gateway app has a place for a key of. */
   unknown?: true;
-  /** The app called before Alto asked, so `use` answers it until the person says otherwise. */
-  before?: true;
 }
 
 /** What the person said for one app, by the id of the provider that takes over. */

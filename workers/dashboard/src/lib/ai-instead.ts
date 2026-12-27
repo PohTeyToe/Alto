@@ -1,7 +1,7 @@
 // "Use Google for Canvas?": the person's AI gateway app (roles.ts) has no key for the provider an app asks for, and another
 // would answer. Alto asks once per app and provider that takes over, and the account keeps the answer
-// (workers/cloud/ai-account.ts instead). It asks as a call of the app's is refused for it, and as the app comes into view:
-// for a call refused with nobody there, and for an app that called before Alto asked.
+// (workers/cloud/ai-account.ts instead). It asks as a call of the app's is refused for it, or, for one refused with nobody
+// there, as the app next comes into view.
 import { loadInstead, putInstead } from "./ai-account";
 import type { OtherProvider } from "./ai-spend";
 import { listApps, type InstalledApp } from "./apps";
@@ -47,7 +47,7 @@ export async function aiGatewayName(): Promise<string | null | undefined> {
 
 const pending = new Map<string, Promise<boolean>>();
 
-/** A call of the app's was refused for want of the provider's key: asks, and answers whether to send it again. After a Not now it is quiet until the person opens the app again. */
+/** A call of the app's was refused for want of the provider's key: asks, and answers whether to send it again. A no holds as a yes does, until Settings changes it; closed without an answer, it is quiet until the person opens the app again. */
 export function askInstead(app: InstalledApp): Promise<boolean> {
   const did = app.bundleId;
   const asking = pending.get(did);
@@ -56,13 +56,16 @@ export function askInstead(app: InstalledApp): Promise<boolean> {
     if (insteadNotNow.has(did)) return false;
     const [kept, gateway] = await Promise.all([loadInstead(did), aiGatewayName()]);
     // Nothing to ask any more: a key was added, or another tab answered.
-    if (!kept || !gateway || kept.answer) return true;
+    if (!kept || !gateway) return true;
+    if (kept.answer !== undefined) return kept.answer;
     const { question } = kept;
     // Never over an answer the app is still writing.
     await answersEnd(did);
     const [ok] = await prompts.ask({ appName: shownName(app.name, did), icon: app.icon, appKey: app.key, publisher: authorLine(app), gateway: gateway === UNNAMED ? "your AI gateway app" : gateway, question });
-    if (!ok) insteadNotNow.add(did);
-    if (ok === undefined) return false;
+    if (ok === undefined) {
+      insteadNotNow.add(did);
+      return false;
+    }
     try {
       await putInstead(did, question, ok);
     } catch (e) {

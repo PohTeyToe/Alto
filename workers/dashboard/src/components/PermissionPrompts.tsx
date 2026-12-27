@@ -261,27 +261,23 @@ function InsteadDialog({ prompt }: { prompt: InsteadPrompt }) {
   const answered = useRef(false);
   const armed = useArmed();
   const { appName, gateway, question } = prompt;
-  const { name, asked, unknown, before } = question;
+  const { name, asked, unknown } = question;
   const answer = (ok: boolean | undefined) => {
     if (answered.current) return;
     answered.current = true;
     answerInsteadPrompt(prompt.id, ok);
   };
-  const missing = asked.join(" or ");
   return (
     <Dialog
       onClose={() => answer(undefined)}
-      heading={before ? `Keep using ${name} for ${appName}?` : `Use ${name} for ${appName}?`}
+      heading={`Use ${name} for ${appName}?`}
       icon={<AppIcon name={appName} icon={prompt.icon} appKey={prompt.appKey} />}
       description={<p>{prompt.publisher}</p>}
     >
       <p className={noticeLine}>
-        {before
-          ? `When ${appName} asks for ${missing}, ${name} answers instead, because ${gateway} has no key for ${asked.length > 1 ? "them" : "it"}. ${name} gets what ${appName} sends, and charges you for it.`
-          : `${appName} asked for ${missing}, but ${gateway} ${unknown ? "doesn't work with it" : `has no ${missing} key`}. Use ${name} instead? ${name} gets what ${appName} sends, and charges you for it.`}
+        {appName} asked for {asked}, but {gateway} {unknown ? "doesn't work with it" : `has no ${asked} key`}. Use {name} instead? {name} gets what {appName} sends, and charges you for it.
       </p>
       <p className={noticeLine}>
-        {before && `If you choose Not now, those requests fail until you add a key. `}
         Your answer holds for every provider {gateway} has no key for. You can change it in Settings, under App permissions.
       </p>
       <div className={dialogActions}>
@@ -289,7 +285,7 @@ function InsteadDialog({ prompt }: { prompt: InsteadPrompt }) {
           Not now
         </button>
         <button type="button" disabled={!armed} onClick={() => answer(true)}>
-          {before ? "Keep using" : "Use"} {name}
+          Use {name}
         </button>
       </div>
     </Dialog>
