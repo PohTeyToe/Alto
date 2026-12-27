@@ -35,6 +35,13 @@ const plain = (app: { ext?: string }, name: string | undefined): string => (app.
 export const plainKind = (app: { ext?: string }, name: string | undefined): Kind | undefined => (plain(app, name) ? kindOf(name!, "") : undefined);
 /** What is shown after a file's name: its app's extension, or nothing for a plain file, whose name ends in its own. */
 export const shownExtension = (app: { ext?: string }, name: string | undefined): string | undefined => (plain(app, name) ? undefined : app.ext);
+/** A file's name in two, for a <wbr> between them, so where it wraps the ending stays whole: a plain file's own, which `name` ends in, or its app's, for show (`ext`). */
+export function nameParts(app: { ext?: string }, name: string): { stem: string; ending: string; ext?: true } {
+  const own = plain(app, name);
+  if (/^[a-z0-9]{1,16}$/.test(own)) return { stem: name.slice(0, -own.length - 1), ending: name.slice(-own.length - 1) };
+  const ext = shownExtension(app, name);
+  return ext ? { stem: name, ending: `.${ext}`, ext: true } : { stem: name, ending: "" };
+}
 
 const WORDS: Record<Exclude<Kind, "other">, string> = { pdf: "PDF", video: "Video", audio: "Audio", image: "Image", table: "Table", text: "Text" };
 /** What a plain file is, in a word: "Image", or for one with no viewer "ZIP file". */

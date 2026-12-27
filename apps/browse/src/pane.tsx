@@ -69,7 +69,7 @@ import { chooses, useMarquee } from "alto-ui/marquee";
 import { usePanels } from "alto-ui/kit/panels";
 import { createContext, Fragment, useContext, useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type DragEvent, type HTMLAttributes, type KeyboardEvent, type MouseEvent, type PointerEvent, type ReactNode, type RefObject } from "react";
 import { createPortal, flushSync } from "react-dom";
-import { shownExtension } from "alto-ui/file-kinds";
+import { nameParts, shownExtension } from "alto-ui/file-kinds";
 import { canMove, canShare, daysLeft, fileKind, formatSize, isDraft, ownsFile, pathTo } from "alto-ui/files";
 import { appAwaited, appFiles, appsOf, appUnlisted, authorOf, awaited, backTo, changedAt, fromOf, countIn, countOf, downloadsFiles, exportable, dropsNot, dropWord, dropWordOf, entryOf, pinsIn, filesOf, filters, folderId, folderInOrder, groupsOf, hasLink, hostLabel, isCounted, items, keepsLooks, seenAt, makesApps, homeable, movesAppsHome, saysFrom, othersComing, movesNot, moveTargets, onHome, takesOffHome, NO_FILTER, opensInTrash, peopleIn, placeName, holderOf, placeOf, roleOf, ROLES, samePlace, sharedTargets, sharingOf, sharingUnknown, type sortsOf, whereIs, accountOn, saysTools, trashUnread, unlisted, says, authorIn, updateWord, type Choices, type Entry, type FileEntry, type Filter, type FilterBy, type Order, type Place, type SortBy, listsApps } from "./files";
 import { FilePreview } from "./file-preview";
@@ -256,11 +256,13 @@ export function Glyph({ entry, size }: { entry: Entry; size: number }) {
 const extensionOf = (entry: Entry) => (entry.kind === "file" ? shownExtension(entry.file.app, entry.name) : undefined);
 /** A file's name, with its app's extension after it: for show, never part of the name. */
 function Name({ entry }: { entry: Entry }) {
-  const ext = extensionOf(entry);
+  if (entry.kind !== "file") return entry.name;
+  const { stem, ending, ext } = nameParts(entry.file.app, entry.name);
   return (
     <>
-      {entry.name}
-      {ext && <span className="ext">.{ext}</span>}
+      {stem}
+      <wbr />
+      {ext ? <span className="ext">{ending}</span> : ending}
     </>
   );
 }

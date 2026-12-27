@@ -33,7 +33,7 @@ import { ArrowUpDown, Cloud, Ellipsis, FilePlus, Folder, FolderPlus, LayoutGrid,
 import { useSyncExternalStore, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { createRoot } from "react-dom/client";
-import { shownExtension } from "alto-ui/file-kinds";
+import { nameParts } from "alto-ui/file-kinds";
 import { canMove, canShare, daysLeft, dropMoves, fileKind, formatSize, isDraft, ownsFile, pathTo, sharesAgain, type BackTo } from "alto-ui/files";
 import { fileMeta, findFiles, hostMeta, hostTiles, itemsIn, moveTargets, where, type SortBy } from "./group";
 import { ago } from "alto-ui/ago";
@@ -389,8 +389,9 @@ function optionFrom(from: HTMLElement, key: string): HTMLElement | undefined {
  * One thing in the pane: selects on click or focus, opens on double-click (a tap on touch), menu on right-click or "…".
  * Arrows, Home and End move through the pane; only the one that's `tabbable` is in the tab order.
  */
-function Entry(p: { id: string; optionId?: string; label: string; icon: ReactNode; meta: string; cols: string[]; open: () => void; items: () => Item[]; extra?: ReactNode; ext?: string; selected: boolean; tabbable: boolean; className?: string } & React.HTMLAttributes<HTMLDivElement>) {
-  const { id, optionId, label, icon, meta, cols, open, items, extra, ext, selected: on, tabbable, className, ...rest } = p;
+function Entry(p: { id: string; optionId?: string; label: string; icon: ReactNode; meta: string; cols: string[]; open: () => void; items: () => Item[]; extra?: ReactNode; app?: IndexedFile["app"]; selected: boolean; tabbable: boolean; className?: string } & React.HTMLAttributes<HTMLDivElement>) {
+  const { id, optionId, label, icon, meta, cols, open, items, extra, app, selected: on, tabbable, className, ...rest } = p;
+  const { stem, ending, ext } = nameParts(app ?? {}, label);
   const menuAt = (x: number, y: number, back: HTMLElement) => openMenu(x, y, items(), back);
   return (
     <div
@@ -446,8 +447,10 @@ function Entry(p: { id: string; optionId?: string; label: string; icon: ReactNod
         <span className="flex max-w-full min-w-0 items-center gap-1 group-data-[layout=grid]/pane:justify-center">
           {/* The extension is the app's, for show: dimmed, never part of the name. */}
           <span className="truncate text-13 font-medium group-data-[layout=grid]/pane:line-clamp-2 group-data-[layout=grid]/pane:whitespace-normal group-data-[layout=grid]/pane:break-words">
-            {label}
-            {ext && <span className="font-normal text-muted-foreground">.{ext}</span>}
+            {stem}
+            {/* A list's row is one line, and a browser would break there all the same. */}
+            <wbr className="group-data-[layout=list]/pane:hidden" />
+            {ext ? <span className="font-normal text-muted-foreground">{ending}</span> : ending}
           </span>
           {extra}
         </span>
@@ -652,7 +655,7 @@ function Results({ v, found }: { v: typeof shown; found: Found }) {
       id={f.key}
       optionId={`found-${i}`}
       label={f.title}
-      ext={shownExtension(f.app, f.title)}
+      app={f.app}
       icon={<AppIcon name={f.app.name} icon={f.app.icon} />}
       meta={place}
       cols={[place, fileKind(f), f.at !== undefined ? ago(f.at) : ""]}
@@ -725,7 +728,7 @@ function Host({ v, view }: { v: typeof shown; view: Extract<View, { level: "host
           key={f.key}
           id={f.key}
           label={f.title}
-          ext={shownExtension(f.app, f.title)}
+          app={f.app}
           icon={<AppIcon name={f.app.name} icon={f.app.icon} />}
           meta={fileMeta(f)}
           cols={[fileKind(f), f.size !== undefined ? formatSize(f.size) : "", f.at !== undefined ? ago(f.at) : ""]}

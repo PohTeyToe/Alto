@@ -237,6 +237,14 @@ button.app-name {
   -webkit-line-clamp: 2;
 }
 
+/* The break before a name's ending is for where names wrap: on one line, a browser would take it all the same. */
+wbr {
+  display: none;
+}
+:is(.tile-name, .gallery-stage > h3, .info-head h3) > wbr {
+  display: inline;
+}
+
 /* A list: a thing's picture, its name over a line about it, and its menu, two beside each other where there is room. */
 .list {
   display: grid;
