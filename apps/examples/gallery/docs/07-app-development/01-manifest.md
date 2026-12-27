@@ -80,7 +80,7 @@ Here’s the `alto` object for a shared file app. It needs an actual module expo
 | `server` | A request handler shared across the app. For example, `{ "main": "_alto/server.js", "routes": ["/api/temperature"] }`. [Next.js](../06-developer-tools/04-nextjs-app.md) can generate it. |
 | `network` | The backend must fetch over HTTPS. List up to 32 lowercase hostnames, for example `["api.example.com"]`. Omit for no outbound hosts. `"public"` is broad. |
 | `storage: true` | A LiveWorker needs blob storage and the app may ask for more room for that file. |
-| `openWeb: true` | The app can ask the owner to open a file to the web. Required on Alto Cloud for webhooks and signed download links too. [Plan for anonymous requests](06-backends.md#public-requests) first. |
+| `openWeb: true` | The app can ask the owner to open a file to the web. On Alto Cloud this admits Git, webhooks and signed URLs, not ordinary web requests. [Plan for anonymous requests](06-backends.md#public-requests) first. |
 | `mcp: true` | Each file serves tools for agents through `onMcp(request)`. |
 | `mcpListing` | Path to the bundled tool and event listing, for example `"mcp.json"`, alongside `mcp: true`. [Tools and events](07-mcp.md). |
 

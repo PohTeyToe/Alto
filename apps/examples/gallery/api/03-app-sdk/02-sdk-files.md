@@ -83,7 +83,7 @@ Use `await alto.share()` for the open worker, or `await alto.share(worker.id)` f
 
 `await alto.requestStorage(bytes)` asks for the **total** space a file needs. Declare `alto.storage`. Check `{ allowed, bytes }` for the outcome and actual room. A host can reject with `host-limit`.
 
-`await alto.requestOpenWeb()` asks the owner whether to open an eligible file to public requests. Declare `alto.openWeb`. The result is `{ open, url? }`. Review the [public handler](#/backends/public-requests) before offering this. The file can then receive anonymous requests. Closing it to the web also invalidates [webhook and signed download URLs](07-liveworker-runtime.md#webhooks-and-signed-downloads).
+`await alto.requestOpenWeb()` asks the owner whether to open an eligible file to Git, webhooks and signed URLs. Declare `alto.openWeb`. The result is `{ open, url? }`, where `url` is the file’s Git address. Review the [public handler](#/backends/public-requests) before offering this. On Alto Cloud, no other anonymous request reaches your worker. Closing it to the web also invalidates [webhook and signed download URLs](07-liveworker-runtime.md#webhooks-and-signed-downloads).
 
 ## Live text links
 

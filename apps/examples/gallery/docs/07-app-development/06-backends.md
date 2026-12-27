@@ -87,7 +87,7 @@ alto secrets . --key "$HOME/.alto-keys/reader.key" --env ../reader.env --cloud h
 
 To work with other people, use [Share](../02-apps-and-files/03-sharing.md). Alto checks membership and your worker checks what each member can do.
 
-**On Alto Cloud, webhooks and signed downloads both require Open to web.** This also lets anyone on the internet send ordinary requests to the file. Before asking, decide which routes and methods should accept anonymous requests. Deny the rest.
+**On Alto Cloud, webhooks and signed URLs both require Open to web.** This also lets Git reach the file without an Alto sign-in. It doesn’t publish your pages or API: no other request without an Alto sign-in reaches your worker.
 
 1. Declare `"openWeb": true` inside `alto` in the manifest.
 2. In the page, explain what will be public. On the owner’s action, call `const { open } = await alto.requestOpenWeb()`. Stop if it returns `false`.
@@ -95,8 +95,10 @@ To work with other people, use [Share](../02-apps-and-files/03-sharing.md). Alto
 
 | Request | How it reaches your worker |
 | --- | --- |
-| Ordinary web request | `fetch(request)` gets `caller().web` with no member role. |
+| Git | `requestOpenWeb()` also returns `url`, the file’s Git address. Only `<url>/info/refs`, `<url>/git-upload-pack` and `<url>/git-receive-pack` reach `fetch(request)`, with `caller().web` and no member role. Check the `Authorization` header yourself. Deny these routes if your app doesn’t serve Git. |
 | Webhook from another service | `await this.env.alto.webhookUrl()` gives a URL for server-to-server POSTs to `onWebhook(request)`. Verify the sender’s signature before acting. |
-| Temporary download | [Sign a path](#/liveworker-runtime/webhooks-and-signed-downloads) for GET or HEAD. Anyone with the URL can read it. Check `caller().signed` in `fetch` before serving that resource. |
+| Download by a program | [Sign a path](#/liveworker-runtime/webhooks-and-signed-downloads) for GET or HEAD with curl, a package manager or another server. Any program with the URL can read it. It doesn’t work in a browser. Check `caller().signed` in `fetch` before serving that resource. |
 
-The owner can [close the file to the web](../02-apps-and-files/03-sharing.md#if-a-file-is-open-to-the-web). Closing it or moving it to Trash invalidates the webhook URL and every signed link. If the owner opens it to the web again, issue new URLs and update any services using them.
+To let a person download something, [save it from your app’s page](#/liveworker-runtime/webhooks-and-signed-downloads). To let someone without access see a file, [share it](../02-apps-and-files/03-sharing.md).
+
+The owner can [close the file to the web](../02-apps-and-files/03-sharing.md#if-a-file-is-open-to-the-web). Closing it or moving it to Trash invalidates the webhook URL and every signed URL. If the owner opens it to the web again, issue new URLs and update any services using them.

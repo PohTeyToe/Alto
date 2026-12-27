@@ -49,7 +49,7 @@ On Alto Cloud a method that throws can send its error message to the page as `40
 | A CLI or agent | Check the member role as usual. You may see `via: "cli"` or `via: "mcp"`. A relayed agent session can have `session.id`. A client’s own display name proves nothing about the person. |
 | A WebSocket message | The role of the person who opened it. Accept the socket in `fetch`. The host closes affected sockets with code `4403` on a role change or loss of access. |
 | Another file | `via: "file"` and `from.file` identify the calling file. Check the role in the destination. |
-| A signed download or an open web request | `signed: true` or `web: true` with empty `roles`. No member identity. Restrict the routes you serve. |
+| A signed URL or an anonymous Git request | `signed: true` or `web: true` with empty `roles`. No member identity. Restrict the routes you serve. |
 | A scheduled job | The file owner’s role and `scheduled` with the job ID. No interactive request. |
 | A webhook, access change or session callback | No member role. Check the sender of a webhook separately. |
 
@@ -218,7 +218,18 @@ Alto Cloud allows 64 calls per request, six at once. Extra calls wait for a slot
 **Both require the owner to [open the file to the web](#/backends/public-requests) on Alto Cloud.** Without approval, asking for a URL can throw `not-allowed`. Closing access or moving the file to Trash invalidates both kinds of URL for good.
 
 - `await this.env.alto.webhookUrl()` returns a URL for server-to-server POSTs. Verify the provider’s signature in `onWebhook(request)` before acting. The cloud limits the body to 1 MiB. Return a `Response`. The sender gets the status, content type and first 2,000 characters of text. Custom reply headers don’t pass through.
-- `await this.env.alto.signUrl("/album.pdf", { ttlSeconds: 300 })` makes a GET or HEAD link to that path. Use a path without a query or fragment. The lifetime is 1–3,600 seconds, 900 by default. A file without an address or a host without support can return `undefined`.
+- `await this.env.alto.signUrl("/album.pdf", { ttlSeconds: 300 })` returns a URL for a program, such as curl, a package manager or another server, to GET or HEAD that path. **On Alto Cloud it doesn’t work in a browser.** Opening it shows Alto’s own page, and a page’s `fetch` is refused. Use a path without a query or fragment. The lifetime is 1–3,600 seconds, 900 by default. A file without an address or a host without support can return `undefined`.
+
+**For a person’s download,** get the file with `worker.fetch` on your app’s page and save it there. This needs no Open to web:
+
+```ts
+const response = await worker.fetch("/album.pdf");
+if (!response.ok) throw new Error("The download failed.");
+const link = document.createElement("a");
+link.href = URL.createObjectURL(await response.blob());
+link.download = "album.pdf";
+link.click();
+```
 
 ## Other host services
 
