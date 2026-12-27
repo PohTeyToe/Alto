@@ -30,7 +30,7 @@ export interface DevApp {
   letIn?: string[];
   /** The installed app this dev app was last promoted to. */
   promotedAppId?: string;
-  /** What the app signed with its release key was published as, noted as that app was removed (keepPublished): added again, it is the same app. */
+  /** Never written now: for some hours of Dec 27, 2026 an app's removal noted here what it was published as (db.ts PUBLISHED_PREFIX). Read as its app is added again (apps.ts installBundle). */
   published?: Pick<InstalledApp, "publishedAs" | "publishing">;
 }
 
@@ -125,14 +125,6 @@ function summarize({ files, assets: _, ...rest }: DevApp): DevAppSummary {
 export async function listDevApps(): Promise<DevAppSummary[]> {
   const all = (await req((await store("readonly")).getAll())) as DevApp[];
   return all.map(summarize).sort((a, b) => a.createdAt - b.createdAt);
-}
-
-/** Notes, as `app` is removed, what it is published as on the dev app that holds its key, if one does. */
-export async function keepPublished({ bundleId, publishedAs, publishing }: Pick<InstalledApp, "bundleId" | "publishedAs" | "publishing">): Promise<void> {
-  if (!publishedAs && !publishing) return;
-  const s = await store("readwrite");
-  for (const app of (await req(s.getAll())) as DevApp[]) if (app.releaseKey === bundleId) s.put({ ...app, published: { publishedAs, publishing } });
-  await done(s.transaction);
 }
 
 /** The app a dev app was promoted to moved to its new key `to` (device-moves.ts): the next promotion signs with that. */

@@ -1,7 +1,7 @@
 import { copyOf } from "../../app-moves";
 import { equal, sha256Hex } from "./swbn/digest";
 import { readBundleMeta } from "./bundle-meta";
-import { APPS, committed, done, KEYS, LIVE_FILES, META, REMOVED_PREFIX, req, store, transaction } from "./db";
+import { APPS, committed, done, KEYS, LIVE_FILES, META, PUBLISHED_PREFIX, REMOVED_PREFIX, req, store, transaction } from "./db";
 import { listDevApps } from "./dev-store";
 import { createSigningKey, hasKey, signBuild } from "./signing";
 import { labelForId, parseDid, type MoveOp, type Trust } from "./swbn/identity";
@@ -44,7 +44,7 @@ export interface InstalledApp {
   provenance?: Provenance;
   /**
    * The DIDs of the apps on alto.town it is published as (components/PublishDialog.tsx), one for each account that published
-   * it from here: a DID is one person's. Only this device knows, and its dev app keeps them while it isn't installed (DevApp.published). One DID alone from before Dec 25, 2026.
+   * it from here: a DID is one person's. Only this device knows, and keeps them while the app isn't installed (db.ts PUBLISHED_PREFIX). One DID alone from before Dec 25, 2026.
    */
   publishedAs?: string[] | string;
   /** The random number of its first publish, the same whenever it is sent again and in every account's store. */
@@ -491,6 +491,7 @@ export async function installBundle(bytes: ArrayBuffer, source: AppSource, { ope
     bundle: ready.bundle,
     hash: await sha256Hex(ready.bundle),
     ...manifestFields(ready.manifest),
+    // Its removal noted it there for some hours of Dec 27, 2026; since then addApp has it.
     ...(ready.signedHere && (await listDevApps()).find((d) => d.releaseKey === ready.bundleId)?.published),
   };
   Object.assign(app, await (await import("./origins")).newPlacement(app));
@@ -510,13 +511,17 @@ async function movedFrom(did: string): Promise<AppSummary | undefined> {
  * Adds a new app's record, unless one with its DID got here since the caller looked (another tab, a second open of
  * the same app): checked and written in one transaction, so a DID is one app here. Returns that app, else undefined.
  * Every install of an app that isn't here comes through it, so here the app is back on Home if removing it (removeApp)
- * took its icon off: one a link brought (first-open.ts) only once the person adds it.
+ * took its icon off: one a link brought (first-open.ts) only once the person adds it. What it was published as before a
+ * removal is on `app` again too.
  */
 export async function addApp(app: InstalledApp): Promise<InstalledApp | undefined> {
   const tx = await transaction([APPS, META], "readwrite");
   const written = done(tx);
   const same = (await readApps(tx.objectStore(APPS))).find((a) => a.bundleId === app.bundleId);
   if (!same) {
+    const published = PUBLISHED_PREFIX + app.bundleId;
+    Object.assign(app, await req(tx.objectStore(META).get(published)));
+    tx.objectStore(META).delete(published);
     tx.objectStore(APPS).put(app);
     if (!app.fromLink) await putHidden(tx.objectStore(META), standInsOf(app), "shown");
   }
@@ -1230,7 +1235,7 @@ export async function keysOf(app: Pick<InstalledApp, "signedHere" | "moving" | "
 
 /**
  * Deletes what this device's database holds of the app, once its data is erased: its files' rows, the note of removed
- * files that only the app would have read, its record, and last its `keys` (keysOf, read before the erase). The icons
+ * files that only the app would have read, its record, and last its `keys` (keysOf, read before the erase); what it is published as stays, by its DID. The icons
  * that would stand for it on Home now that it isn't here (standInKeys) go too, so it stays removed. A lost key
  * can't be made again, so it is all one transaction, which first reads that the record is still the install `asked`
  * names: another there by now stays whole (replaced), and a write that fails leaves everything, to remove again.
@@ -1244,6 +1249,11 @@ export async function removeApp(id: string, asked: Pick<InstalledApp, "install">
   if (!other) {
     for (const f of files) if (f.app === id) tx.objectStore(LIVE_FILES).delete(f.id);
     tx.objectStore(META).delete(REMOVED_PREFIX + id);
+    if (app?.publishedAs || app?.publishing) {
+      const { publishedAs, publishing, bundleId, moving } = app;
+      // A move to a new key cut short (device-moves.ts settle): its dev app may sign with the old one still.
+      for (const did of new Set([bundleId, moving?.from ?? bundleId])) tx.objectStore(META).put({ publishedAs, publishing }, PUBLISHED_PREFIX + did);
+    }
     // Another copy of it here, under its other DID, goes on being it.
     const twin = app && (await readApps(tx.objectStore(APPS))).some((a) => a.id !== id && standInsOf(a).at(-1) === standInsOf(app).at(-1));
     const off = asked.swept ? ((await homeIn(tx.objectStore(META))).hidden?.includes(id) ? "hidden" : undefined) : "removed";

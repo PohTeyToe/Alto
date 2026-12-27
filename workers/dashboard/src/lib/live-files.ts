@@ -11,10 +11,10 @@ import { keysOf, listApps, removeApp, replaced, sameInstall, type AppSummary, ty
 import { ROLE_WORD, assistantNow } from "./assistant";
 import { accountNow, publishing } from "./cloud";
 import { LIVE_FILES, META, REMOVED_PREFIX, committed, done, req, store } from "./db";
-import { keepPublished } from "./dev-store";
 import { parseLiveWorkerId } from "./live-workers/model";
 import { movePin, setPinned } from "./pinned";
 import { CHAT_ENTRY, mayListFiles } from "./public-apps";
+import { canPublish } from "./publisher";
 import { fileName } from "./shown-name";
 import { tabMemo } from "./tab-memo";
 
@@ -283,7 +283,7 @@ export async function deleteLiveFile(id: string, erase: Eraser, created?: number
  * The one confirm before removeAppWithFiles: its data on this device always goes, with any files here; files on hosts
  * stay, and so does the cloud copy of a file shared by link.
  */
-export async function removeAppConfirm(app: Parameters<typeof removeAppsConfirm>[0][number]): Promise<{ title: string; text: string; action: string; local: string[] }> {
+export async function removeAppConfirm(app: AppSummary): Promise<{ title: string; text: string; action: string; local: string[] }> {
   const { local, ...ask } = await removeAppsConfirm([app]);
   return { ...ask, local: local[0]! };
 }
@@ -292,7 +292,7 @@ export async function removeAppConfirm(app: Parameters<typeof removeAppsConfirm>
  * Remove's question for one app or several (Home's picked apps), in the same words: what goes on this device, counted
  * now, and `local`, each app's files there, which the removal checks against (removeAppWithFiles).
  */
-export async function removeAppsConfirm(apps: (Pick<AppSummary, "id" | "name" | "publishedAs"> & { bundleId?: string })[]): Promise<{ title: string; text: string; action: string; local: string[][] }> {
+export async function removeAppsConfirm(apps: AppSummary[]): Promise<{ title: string; text: string; action: string; local: string[][] }> {
   const each = await Promise.all(apps.map((a) => liveFilesOf(a.id)));
   const local = each.map(localIds);
   const here = local.reduce((n, l) => n + l.length, 0);
@@ -317,14 +317,15 @@ export async function removeAppsConfirm(apps: (Pick<AppSummary, "id" | "name" | 
 }
 
 /** Which of `apps` keep a public page of this person's (components/PublishDialog.tsx), and how to take it down first. Nothing where the cloud doesn't say soon. */
-async function publicPages(apps: Pick<AppSummary, "name" | "publishedAs">[]): Promise<string> {
+async function publicPages(apps: AppSummary[]): Promise<string> {
   const published = apps.filter((a) => a.publishedAs?.length);
   if (!published.length || accountNow().status !== "signed-in") return "";
   const now = await Promise.race([publishing().catch(() => undefined), new Promise<undefined>((done) => setTimeout(done, 3_000))]);
-  const up = published.filter((a) => now?.apps.some((p) => p.page && [a.publishedAs].flat().includes(p.did))).map((a) => a.name);
+  const up = published.filter((a) => now?.apps.some((p) => p.page && [a.publishedAs].flat().includes(p.did)));
   if (!up.length) return "";
-  const stays = up.length > 1 ? `The public pages of ${new Intl.ListFormat("en").format(up)} stay up. To take one down` : `${apps.length > 1 ? `${up[0]}'s` : "Its"} public page stays up. To take it down`;
-  return ` ${stays}, choose Publish… in its menu on Home before you remove it.`;
+  const stays = up.length > 1 ? `The public pages of ${new Intl.ListFormat("en").format(up.map((a) => a.name))} stay up.` : `${apps.length > 1 ? `${up[0]!.name}'s` : "Its"} public page stays up.`;
+  // One whose file was opened again since is published still, but has no Publish….
+  return ` ${stays}${up.every(canPublish) ? ` To take ${up.length > 1 ? "one" : "it"} down, choose Publish… in its menu on Home before you remove it.` : ""}`;
 }
 
 const localIds = (files: LiveFile[]) => files.filter((f) => f.kind === "local").map((f) => f.id).sort();
@@ -347,7 +348,6 @@ export async function removeAppWithFiles(appId: string, erase: Eraser, asked: { 
   let begun = begunBefore;
   try {
     const keys = app ? await keysOf(app) : [];
-    if (app) await keepPublished(app);
     // Its data, where its frames ran. Then its files' rows, its record and its keys, together.
     if (app) await erase(app);
     begun = true;

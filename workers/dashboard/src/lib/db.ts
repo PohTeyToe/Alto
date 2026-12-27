@@ -12,6 +12,8 @@ export const KEYS = "keys";
 export const LIVE_FILES = "liveFiles";
 /** The meta key prefix for an app's deleted live files not yet reported to it (live-files.ts). */
 export const REMOVED_PREFIX = "live-files-removed:";
+/** The meta key prefix for what an app that was removed is published as, by its DID (apps.ts removeApp): it goes back on the app's record as it is added again. */
+export const PUBLISHED_PREFIX = "published:";
 /** The meta key of the hosts this shell is signed in to (live-workers/saved-hosts.ts). */
 export const SAVED_HOSTS = "hosts";
 
