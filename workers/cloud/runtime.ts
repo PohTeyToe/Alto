@@ -173,12 +173,16 @@ function makeOAuth(state, later) {
     if (mine.token !== def.token || mine.authorize !== new URL(def.authorize).origin) return undefined;
     return { id: mine.id, ...(def.clientSecret ? { secret: mine.secret } : {}), own: true };
   };
-  // The sign-in, when it is this client's, at this token URL, with every scope def asks for.
+  // Over a minute is left of its access token, or the provider named no end.
+  const fresh = (t) => typeof t.expires !== "number" || t.expires - 60000 > Date.now();
+  // The sign-in, when it is this client's, at this token URL, with every scope def asks for, and still good for a token:
+  // one that ran out with nothing to renew it is none, for token() and status() alike. One that can be renewed stays,
+  // whatever its provider answers but invalid_grant.
   const tokensOf = async (def, client) => {
     const t = await get("tokens:" + keyOf(def));
     if (!t || !client || t.client !== client.id || t.token !== def.token) return undefined;
     for (let i = 0; i < def.scopes.length; i++) if (!IS_ARRAY(t.scopes) || t.scopes.indexOf(def.scopes[i]) < 0) return undefined;
-    return t;
+    return fresh(t) || t.refresh ? t : undefined;
   };
   const exchange = async (def, client, params) => {
     const body = new URLSearchParams(params);
@@ -283,13 +287,12 @@ function makeOAuth(state, later) {
       return { ok: true };
     },
   };
-  /** A fresh access token for def, refreshed when under a minute is left (one refresh at a time); undefined: not signed in. */
+  /** A fresh access token for def, refreshed when under a minute is left (one refresh at a time); undefined: not signed in, or it ran out and can't be renewed. */
   const token = async (def) => {
     const client = await clientOf(def);
     const t = await tokensOf(def, client);
     if (!t) return undefined;
-    if (typeof t.expires !== "number" || t.expires - 60000 > Date.now()) return t.access;
-    if (!t.refresh) return undefined;
+    if (!t.refresh || fresh(t)) return t.access;
     const k = keyOf(def);
     if (!refreshing.has(k)) {
       const p = (async () => {
@@ -297,8 +300,7 @@ function makeOAuth(state, later) {
         // refresh token that one rotated away (invalid_grant, which signs the file out).
         const now = await tokensOf(def, client);
         if (!now) return undefined;
-        if (typeof now.expires !== "number" || now.expires - 60000 > Date.now()) return now.access;
-        if (!now.refresh) return undefined;
+        if (!now.refresh || fresh(now)) return now.access;
         const t = now;
         const { ok, answer } = await exchange(def, client, { grant_type: "refresh_token", refresh_token: t.refresh });
         if (!ok) {
