@@ -35,7 +35,7 @@ import { readRequestCapped } from "./bodies";
 import { fromBase64 } from "../dashboard/src/lib/swbn/keys";
 import { fail, json } from "./answers";
 import { mintBundlesInUse } from "./mint";
-import { SecretsError, asksNames, verifyAsk, verifySecrets } from "./secrets";
+import { SecretsError, verifySecrets } from "./secrets";
 import { STORE_CATALOG } from "./names";
 import { BUNDLE_HTTP, type Env, LIMITS, bundleKey, didFetcher, feedFailure, jsonBody, listedKey, log, logFeedFailure, readFeeds } from "./worker";
 
@@ -716,31 +716,30 @@ export class AppStore extends DurableObject<Env> {
    * Verified here, as an upload or a removal is: the cloud's stateless entrypoint can't read a DID document on
    * appos.assistant-ui.workers.dev (a Worker can't fetch a workers.dev Worker of its own account, error 1042), so
    * every first-party app's upload was refused there as not signed by a key its DID lists.
-   * One without values (asksNames) changes nothing: it answers the names there now.
+   * `removed`: the names it had that the upload doesn't set, for `alto secrets` to say; none when they can't be opened.
    */
-  async setSecrets(body: unknown, did: string): Promise<{ rev: number; names: string[]; asked?: true } | { error: string; message: string; status: number }> {
+  async setSecrets(body: unknown, did: string): Promise<{ rev: number; names: string[]; removed?: string[] } | { error: string; message: string; status: number }> {
     let values: Record<string, string>, iat: number;
     try {
-      if (asksNames(body)) {
-        const { iat } = await verifyAsk(body, did, { fetcher: didFetcher(this.env, this.ctx.exports) });
-        const now = await this.secrets();
-        // As an upload: a payload used already, or older than the last one, proves nothing now.
-        if (iat <= (this.ctx.storage.kv.get<StoredSecrets>("secrets")?.iat ?? 0)) return { error: "bad-secrets", message: "A newer upload of these secrets exists.", status: 409 };
-        return { rev: now.rev, names: Object.keys(now.values), asked: true };
-      }
       ({ secrets: values, iat } = await verifySecrets(body, did, { fetcher: didFetcher(this.env, this.ctx.exports) }));
     } catch (e) {
       if (!(e instanceof SecretsError)) throw e;
       return { error: "bad-secrets", message: e.message, status: e.status };
     }
-    // Sealed before the read below, so nothing comes between the check of iat and the write.
+    // Sealed, and the names it had read, before the read below: nothing comes between the check of iat and the write.
     const sealed = await sealKey(await keysKey(aiKeysSecret(this.env)), this.#secretsBound(), JSON.stringify(values));
+    let removed: string[] | undefined;
+    for (let rev = -1; rev !== this.secretsRev(); ) {
+      rev = this.secretsRev();
+      // Ones that no longer open (another sealing key) are replaced all the same.
+      removed = await this.secrets().then((had) => Object.keys(had.values).filter((name) => !Object.hasOwn(values, name)), () => undefined);
+    }
     const kv = this.ctx.storage.kv;
     const prev = kv.get<StoredSecrets>("secrets");
     if (prev && iat <= prev.iat) return { error: "bad-secrets", message: "A newer upload of these secrets exists.", status: 409 };
     const rev = (prev?.rev ?? 0) + 1;
     kv.put("secrets", { rev, iat, sealed } satisfies StoredSecrets);
-    return { rev, names: Object.keys(values) };
+    return { rev, names: Object.keys(values), ...(removed && { removed }) };
   }
 
   /**

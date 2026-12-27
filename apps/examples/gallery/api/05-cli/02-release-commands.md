@@ -99,7 +99,7 @@ Prints the app origin for an embed without a salt. Use the parent site’s origi
 
 `alto secrets <dir> [--key <keyfile>] [--did <did>] [--env <file> | --clear] [--cloud <origin>]`
 
-**Experimental.** Uploads server settings for the app identity. A successful upload replaces the entire set, including for other files that use that app. The CLI prints the target cloud, the identity and the names it adds, replaces and removes, then uploads without asking. If the host can’t list its current names, the CLI says so. With nothing to send, the command stops and changes nothing. Use `--clear` to remove the entire set. Prefer an explicit `--env` file relative to the app directory. Otherwise the CLI reads `.env` or, for Next.js, the project’s environment files. It excludes `NEXT_PUBLIC_*`.
+**Experimental.** Uploads server settings for the app identity. A successful upload replaces the entire set, including for other files that use that app. Check the target cloud, identity and names in the file first. The CLI uploads without asking, then prints the names it set and removed. With nothing to send, it stops and changes nothing. Use `--clear` to remove the entire set. Prefer an explicit `--env` file relative to the app directory. Otherwise the CLI reads `.env` or, for Next.js, the project’s environment files. It excludes `NEXT_PUBLIC_*`.
 
 Without `--key` this requires a compatible Mint that holds the app key. Use `--mint <origin>` to name it and sign in there. Check the [limits and deployment example](#/backends/configure-server-secrets).
 

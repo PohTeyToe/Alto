@@ -93,9 +93,9 @@ const USAGE =
   "             the app's server env (not NEXT_PUBLIC_*), for its server Worker and LiveWorkers in the Alto\n" +
   "             cloud: a Next app's .env files, else <dir>/.env; --env <file> (relative to <dir>) reads only that file; without --key, Mint signs their digest\n" +
   "             with the key it holds for the app (alto login): the Alto cloud's, or --mint's for another host.\n" +
-  "             Each upload replaces the app's whole set: a secret it doesn't name is removed. It first says which\n" +
-  "             names are new, replaced and removed, never a value. With no secret to send it stops, and changes\n" +
-  "             nothing; --clear removes them all, reading no .env\n" +
+  "             Each upload replaces the app's whole set: a secret it doesn't name is removed. It says which\n" +
+  "             names it set and removed, never a value. With no secret to send it stops, and changes nothing;\n" +
+  "             --clear removes them all, reading no .env\n" +
   "  alto git-setup [<Alto origin>]\n" +
   "             git signs in to Alto's files (git clone <Alto>/<handle>/<name>.git) through alto git-credential:\n" +
   "             sets credential.<Alto origin>.helper and .useHttpPath in your global Git config, nothing else\n" +
@@ -1321,8 +1321,8 @@ function dotenv(file) {
  * Uploads the app server's env (workers/cloud/secrets.ts): their JSON, and a payload naming its SHA-256 signed with the
  * app's key: --key's, else the one Mint holds for the app (it sees the digest, never a value), signed in as for `pnpm app
  * publish` (alto login, or MINT_TOKEN). That Mint is --mint's, else the cloud's own when they go to the Alto cloud;
- * for any other host (a personal one) name it. The cloud replaces what it had, so the names that go and come are said
- * first, and an env with no secret in it (a wrong file, only NEXT_PUBLIC_* names) is refused: --clear empties the set.
+ * for any other host (a personal one) name it. The cloud replaces what it had and answers which names that removed.
+ * An env with no secret in it (a wrong file, only NEXT_PUBLIC_* names) is refused: --clear empties the set.
  */
 async function secrets(target, opts) {
   const dir = pathArg(target);
@@ -1349,36 +1349,16 @@ async function secrets(target, opts) {
   const sig = key
     ? b64(key.asymmetricKeyType === "ec" ? crypto.sign("sha384", payload, { key, dsaEncoding: "ieee-p1363" }) : crypto.sign(null, payload, key))
     : await mintSecretsSig(payload, mint);
-  const send = async (body) => {
-    const res = await fetch(`${cloud}/api/cloud/secrets/${encodeURIComponent(did)}`, {
-      method: "POST",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify(body),
-    }).catch((e) => die(`Could not reach ${cloud}: ${e.cause?.message ?? e.message}`));
-    return { res, answer: (await res.json().catch(() => null)) ?? {} };
-  };
-  // The upload without its values changes nothing: the cloud answers the names it has. A host from before that refuses it.
-  const signed = { payload: b64(payload), sig };
-  const had = await send(signed);
-  sayReplacement(did, cloud, names, had.res.ok && Array.isArray(had.answer.names) ? had.answer.names.map(String) : undefined);
-  const { res, answer } = await send({ ...signed, values: b64(text) });
+  const res = await fetch(`${cloud}/api/cloud/secrets/${encodeURIComponent(did)}`, {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ payload: b64(payload), sig, values: b64(text) }),
+  }).catch((e) => die(`Could not reach ${cloud}: ${e.cause?.message ?? e.message}`));
+  const answer = (await res.json().catch(() => null)) ?? {};
   if (!res.ok) die(`The cloud refused the secrets: ${res.status} ${answer.message ?? answer.error ?? ""}`);
   console.log(`${did}: ${names.length ? names.join(", ") : "no secrets"} set (revision ${answer.rev}).`);
-}
-
-/** Says, before an upload, what it does to the app's secrets: names only. `had`: the names there now, when the host says. */
-function sayReplacement(did, cloud, names, had) {
-  console.error(`Replacing all secrets of ${did} at ${cloud}:`);
-  const line = (what, list) => list.length && console.error(`  ${what}: ${list.join(", ")}`);
-  if (!had) {
-    line("sent", names);
-    console.error(`  ${cloud} can't list the secrets there now: ${names.length ? "any not named here is" : "all are"} removed.`);
-    return;
-  }
-  line("new", names.filter((n) => !had.includes(n)));
-  line("replaced", names.filter((n) => had.includes(n)));
-  line("removed", had.filter((n) => !names.includes(n)));
-  if (!names.length && !had.length) console.error("  none there now");
+  if (!Array.isArray(answer.removed)) console.log(`${cloud} doesn't say which secrets this removed: any it had that isn't set above is gone.`);
+  else if (answer.removed.length) console.log(`Removed: ${answer.removed.join(", ")}.`);
 }
 
 /** The Alto cloud's two addresses. */

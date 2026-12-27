@@ -1188,9 +1188,8 @@ export class ShellEntry extends WorkerEntrypoint<Env> {
       // Verified in the app's store, where its DID document can be read (AppStore.setSecrets).
       const r = await (await this.#storeOf(did)).setSecrets(body, did);
       if ("error" in r) return fail(r.error, r.message, r.status);
-      const { asked, ...answer } = r;
-      if (!asked) log("secrets-set", { app: did, rev: r.rev, count: r.names.length });
-      return json(answer);
+      log("secrets-set", { app: did, rev: r.rev, count: r.names.length });
+      return json(r);
     }
     // The webhook relay for hosts only their owner reaches (workers/cloud/relay.ts): a sender's delivery needs no
     // sign-in (the URL's key); the host's own calls carry its owner's accounts token, like a CLI's.
