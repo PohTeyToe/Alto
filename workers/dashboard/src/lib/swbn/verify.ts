@@ -31,10 +31,7 @@ import {
 } from "./release.ts";
 
 const hashes = new WeakMap<ArrayBuffer, Promise<string>>();
-/**
- * A bundle's hash, hex: what the cloud and share links call it. A signed bundle's build hash (sections.ts), and any
- * other bundle's SHA-512. Kept per buffer.
- */
+/** A bundle's hash (integrity.ts bytesHash), kept per buffer. */
 export function bundleHash(bytes: ArrayBuffer): Promise<string> {
   let h = hashes.get(bytes);
   if (!h) {

@@ -101,7 +101,11 @@ export function parseSignedBundle(bytes: Uint8Array): SignedBundle {
 /** A signed bundle's hash as bytesHash writes it: its build hash, 64 hex digits. */
 export const BUNDLE_HASH = /^[0-9a-f]{64}$/;
 
-/** A bundle's hash, hex (verify.ts bundleHash): a signed bundle's build hash, and any other bundle's SHA-512. */
+/**
+ * A bundle's hash, hex: what feeds, the cloud, hosts and share links call a build. Its one definition; everything else
+ * names it. A signed bundle's is its build hash, the SHA-256 of its integrity section (sections.ts), so signing it again
+ * keeps it. Any other bundle's is the SHA-512 of the whole file.
+ */
 export async function bytesHash(bytes: Uint8Array): Promise<string> {
   if (isSigned(bytes)) return hex(parseAppBundle(bytes)!.buildHash);
   return hex(await sha512(bytes));

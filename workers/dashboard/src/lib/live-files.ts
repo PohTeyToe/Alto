@@ -50,7 +50,7 @@ export interface LiveFile {
   openedAt?: number;
   /** A draft whose tab was closed here then (ms), which New may hand out again once (drafts.ts takeBlank). */
   spare?: number;
-  /** SHA-512 of the build it last ran (the inner .wbn, like share links). */
+  /** The hash of the build it last ran (swbn/integrity.ts bytesHash), as share links name it. */
   hash?: string;
 }
 

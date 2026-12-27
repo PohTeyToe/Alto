@@ -189,7 +189,7 @@ export interface Deployment {
   app: string;
   build: number;
   version: string;
-  /** SHA-512 of the signed bundle's contents, hex: the cloud's id for it. */
+  /** The signed bundle's hash (verify.ts bundleHash): the cloud's id for it. */
   hash: string;
   created: number;
   /** The accounts user who deployed (or promoted, for a rollback). */

@@ -51,7 +51,7 @@ export function appManifest(app: Pick<InstalledApp, "manifest" | "bundle"> & Par
 /** Whether the app's build declares alto.mcp: each of its files serves agents tools and events at /mcp. */
 export const servesMcp = (app: InstalledApp): boolean => appManifest(app).mcp === true;
 
-/** SHA-512 of the app's inner .wbn: what the cloud, hosts and share links call a build. */
+/** The hash of the app's bundle (swbn/integrity.ts bytesHash): what the cloud, hosts and share links call a build. */
 export function appHash(app: Pick<InstalledApp, "bundleHash" | "bundle">): Promise<string> {
   return app.bundleHash ? Promise.resolve(app.bundleHash) : bundleHash(app.bundle);
 }

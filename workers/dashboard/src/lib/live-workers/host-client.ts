@@ -104,7 +104,7 @@
 //   *    /actor/<id>/<rest>       one LiveWorker: _rpc, _info, or its fetch handler
 //
 // Requests for an app's LiveWorker code send x-alto-client-hash (the bundle's
-// SHA-512). The host answers 409 bundle-unknown once per new build; this
+// hash, ../swbn/integrity.ts bytesHash). The host answers 409 bundle-unknown once per new build; this
 // sends the bundle and asks again. The host runs only code the bundle's own
 // signature vouches for, under the DID the shell names, and keeps each app's
 // LiveWorkers apart. Who the user is, is the host's own business: no Alto

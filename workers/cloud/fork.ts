@@ -18,7 +18,7 @@ import type { Deployed } from "./deploy";
 export interface ForkAsk {
   /** The app the copy belongs to; absent, the file's own (a duplicate). */
   app?: string;
-  /** For another app: the build of it the copy starts on (SHA-512 of its .wbn, hex), already on this host. */
+  /** For another app: the build of it the copy starts on (its bundle's hash, verify.ts bundleHash), already on this host. */
   hash?: string;
   /** A copy under way, as the call that started it answered: this call goes on with it. */
   fork?: string;

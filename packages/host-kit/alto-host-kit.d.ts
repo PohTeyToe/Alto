@@ -26,7 +26,7 @@ export interface OpenWebInfo {
 export interface Deployed {
   did: string;
   label: string;
-  /** SHA-512 of the inner .wbn, hex. */
+  /** The bundle's hash, hex, as bytesHash gives it. */
   bundleHash: string;
   version: string;
   build?: number;

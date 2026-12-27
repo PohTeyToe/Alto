@@ -11,7 +11,7 @@ export interface LoadedClaim {
 /** The head the shell read at the app's URL, as far as this check needs it (hosted.ts HostedRead). */
 export interface ReadHead {
   did: string;
-  /** SHA-512 of its .wbn. */
+  /** Its build hash (swbn/integrity.ts bytesHash). */
   hash: string;
   /** "range:" and the SHA-256 of its signed head. */
   rangeHash: string;
@@ -26,7 +26,7 @@ export type LoadedCheck<R> =
   | { status: "unconfirmed"; error: unknown };
 
 /**
- * Checks a boot page's claim. `held`: the build the shell asked for (its hash and SHA-512). `follows`: the app follows
+ * Checks a boot page's claim. `held`: the build the shell asked for (what the sandbox keeps it under, and its bundle's hash). `follows`: the app follows
  * its URL, so a moved build is read there (`read`, which checks the head as an install does: its signatures and a
  * signer among the keys its DID lists now, so the publisher's new key passes). A read that fails, or takes over `timeoutMs`, is tried once more after
  * `retryMs`.
