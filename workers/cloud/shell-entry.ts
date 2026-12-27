@@ -123,6 +123,8 @@ class AccountClosing extends Error {}
 
 /** The Discord gate is on and this person isn't in Alto's Discord (discord.ts): a 403. */
 class NotInDiscord extends Error {}
+/** A change of somebody else's than who is signed in (PERSON_HEADER). */
+class OtherPerson extends Error {}
 
 /** The few ops on a person's Drive, from a page's or a CLI's JSON; undefined for anything else. */
 function driveOp(body: Record<string, unknown> | null): DriveOp | undefined {
@@ -735,6 +737,9 @@ export class ShellEntry extends WorkerEntrypoint<Env> {
     // Shared between requests, safely (workers/cloud/auth.ts, sharedVerify): this request is kept alive until its verify is done.
     verifyShared ??= sharedVerify(() => accountsAuth({ issuer: this.env.AUI_ISSUER, audience: this.env.AUI_AUDIENCE.split(/\s+/).filter(Boolean) }), (error) => log("verify-retry", { error }));
     const p = await verifyShared(request, (promise) => this.ctx.waitUntil(promise));
+    // Made by a page of somebody signed in here before: another person's account never takes it.
+    const by = request.headers.get(PERSON_HEADER);
+    if (p && by !== null && by !== p.id) throw new OtherPerson();
     // Before anything of theirs is written.
     if (p && (await this.#closing(p.id))) throw new AccountClosing();
     // Kept for agents' refreshes (oauth-routes.ts memberNow), from every verified sign-in, a refused one too (first, so
@@ -976,6 +981,10 @@ export class ShellEntry extends WorkerEntrypoint<Env> {
       if (e instanceof NotAMember) return fail("not-a-member", "Alto is private for now, and this account has no access.", 403);
       if (e instanceof Unconfirmed) return fail("unconfirmed", UNCONFIRMED, 403);
       if (e instanceof AccountClosing) return fail("account-closing", "This account is being deleted, or was. Write to privacy@assistant-ui.com if you didn't ask for that.", 403);
+      if (e instanceof OtherPerson) {
+        log("other-person-refused", {});
+        return fail("other-user", "Someone else is signed in now.", 409);
+      }
       if (e instanceof NotInDiscord) return fail("discord-required", DISCORD_REQUIRED, 403);
       if (e instanceof SignInUnavailable) {
         log("sign-in-unavailable", { error: e.message.slice(0, 200) });
@@ -1266,9 +1275,6 @@ export class ShellEntry extends WorkerEntrypoint<Env> {
       return json({ user: user ?? null, ...(user ? { handle: await this.ctx.exports.Directory.getByName("all").claim(user, person!.handle) } : {}) });
     }
     if (!user) return fail("signed-out", "Sign in with assistant-ui.", 401);
-    // Made by a page of somebody signed in here before: another person's account never takes it.
-    const by = request.headers.get(PERSON_HEADER);
-    if (by !== null && by !== user) return fail("other-user", "Someone else is signed in now.", 409);
     // The host a sign-in an app asks for goes to (?app=<DID>&flow=…, its /dbcr start's): the shell's question names it.
     if (path === "/sign-in-page" && request.method === "GET") {
       const q = new URL(request.url).searchParams;
