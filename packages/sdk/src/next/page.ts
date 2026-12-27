@@ -4,8 +4,8 @@
 // - The sandbox's service worker hands this page every request to a route
 //   handler (the manifest's alto.server.routes). Inside Alto they go to the
 //   app's server Worker in the Alto cloud through the backend handle, and
-//   only there: signed out they answer 401 sign-in-required (the shell shows
-//   "Sign in to use this app"), and with the cloud down or absent 503
+//   only there: signed out they answer 401 sign-in-required (the client shows
+//   "Sign in to continue"), and with the cloud down or absent 503
 //   cloud-unavailable. Only with no Alto shell (a tab of its own, or a
 //   site's embed through @alto-os/host) does the page run the same module itself
 //   (/_alto/server.js, `export default { fetch }`).
@@ -29,7 +29,7 @@ interface Relayed {
 }
 
 /** Platform answers that mean the cloud can't serve this app now, or here at all. */
-const CLOUD_DOWN = new Set(["unavailable", "unreachable", "timeout", "cloud-unavailable", "no-cloud", "sign-in-not-configured"]);
+const CLOUD_DOWN = new Set(["no-broker", "temporarily_unavailable", "unavailable", "unreachable", "timeout", "cloud-unavailable", "no-cloud", "sign-in-not-configured"]);
 const cloudUnavailable = () =>
   Response.json({ error: "cloud-unavailable", message: "The Alto cloud can't run this app's server right now." }, { status: 503 });
 const signInRequired = () => Response.json({ error: "sign-in-required", message: "Sign in to Alto to use this app." }, { status: 401 });
@@ -63,7 +63,9 @@ async function serverFetch(request: Request, signal: AbortSignal): Promise<Respo
     return res;
   } catch (e) {
     if (signal.aborted || !(e instanceof CloudError)) throw e;
-    if (e.code === "signed-out") return signInRequired();
+    // The shell's host gave no token because nobody is signed in: no broker, with the shell's word on why (401), or the
+    // broker's own word.
+    if (e.code === "signed-out" || e.code === "login_required" || (e.code === "no-broker" && e.status === 401)) return signInRequired();
     if (CLOUD_DOWN.has(e.code)) return cloudUnavailable();
     // Any other failure (a body too big) is this request's error.
     throw e;

@@ -11,6 +11,9 @@ Versions below 0.0.1 (0.0.50 and down) were published as `@assistant-ui/appos`, 
 - `alto.files.links()` lists what the person can go to outside the app, to link to: other apps' files, their apps and
   their conversations in Chat, each with its `kind`, `name`, `app` and a `url` that opens it, never what is in it. Alto asks the person once per app, and a no rejects with CloudError `"denied"`.
   With `{ ask: false }` it rejects with `"not-asked"` rather than ask them now.
+- `withAlto` and `alto({ server })`: signed out of Alto, a request to a route answers 401 `sign-in-required`, as the
+  README says; it was a plain-text 502. While Alto can't reach the account it answers 503 `cloud-unavailable`, and the
+  "Sign in to continue" sheet stays away. A `"no-broker"` CloudError has `status` 401 when nobody is signed in.
 
 ## 0.0.9
 

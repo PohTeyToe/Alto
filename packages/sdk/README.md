@@ -148,7 +148,7 @@ An app with a server names it, as `withAlto` finds a Next app's route handlers:
 `_alto/server.js`, declares it as the manifest's `alto.server`, and puts a
 small script first in the page. In Alto the app's requests to those paths
 go to its server in the Alto cloud, and only there: signed out they answer
-401 `{ "error": "sign-in-required" }` (Alto shows "Sign in to use this app"),
+401 `{ "error": "sign-in-required" }` (Alto shows "Sign in to continue"),
 and with the cloud unreachable 503 `{ "error": "cloud-unavailable" }`. Only
 with no Alto shell (the page in a tab of its own, or embedded in a site with
 @alto-os/host) does the same module run in the app's page. Like every

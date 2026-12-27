@@ -640,8 +640,11 @@ async function cloudRequest(
     }
     case "alto:dbat-broker": {
       // An app's own call to a file on another host, or to its server: that host's broker, framed here the first time.
-      const dbat = await brokerHelloFor(await callActor(msg.to, liveFile?.actor));
-      return dbat ? { dbat } : {};
+      const actor = await callActor(msg.to, liveFile?.actor);
+      const dbat = await brokerHelloFor(actor);
+      if (dbat) return { dbat };
+      // None on this host: whether that is because nobody is signed in, or something else (the account can't be read).
+      return onShellHost(actor) ? { signedOut: (await loadAccount()).status === "signed-out" } : {};
     }
     case "alto:dbat-connect":
       // An app whose target's host refused its token (login_required, consent_required): "Connect <host>", then its

@@ -368,6 +368,8 @@ let hello: Promise<Hello> | undefined;
  */
 interface TargetState {
   broker?: Promise<BrokerInfo | undefined>;
+  /** The shell's word with no broker on its own host: nobody is signed in (true), or it is something else. A shell from before that word says nothing. */
+  signedOut?: boolean;
   kept?: { token: string; until: number };
   /** A token asked for ahead of the first call that needs one (tokenAhead). */
   ahead?: Promise<void>;
@@ -405,9 +407,12 @@ async function directBackend(h: Hello, path: string): Promise<DirectBackend> {
   }
   const to = directHost(target, broker);
   if (!to) {
-    // The shell's own host names no broker while nobody is signed in: the same sheet as the shell's.
-    if (target.host === hostOrigin(parentOrigin()) && !h.site) explain(new CloudError("signed-out", "Sign in to Alto first.", 401), liveWorkerPathOf(path));
-    throw new CloudError("no-broker", "Alto can't reach this app's data. Sign in and try again.");
+    // The shell's own host names no broker while nobody is signed in: the same sheet as the shell's. Not when it says
+    // that isn't why.
+    const { signedOut } = stateOf(target);
+    if (signedOut !== false && target.host === hostOrigin(parentOrigin()) && !h.site) explain(new CloudError("signed-out", "Sign in to Alto first.", 401), liveWorkerPathOf(path));
+    if (signedOut === false) throw new CloudError("no-broker", "Alto can't reach this app's data right now. Try again.");
+    throw new CloudError("no-broker", "Alto can't reach this app's data. Sign in and try again.", signedOut ? 401 : 0);
   }
   if ("refused" in to) {
     alto.reportError("dbat-wrong-host");
@@ -440,9 +445,9 @@ async function brokerOf(h: Hello, target: CallTarget): Promise<BrokerInfo | unde
   if (h.site) return h.dbat;
   if (target.host === hostOrigin(parentOrigin()) && h.dbat) return h.dbat;
   const st = stateOf(target);
-  const asked = (st.broker ??= ask<{ dbat?: BrokerInfo }>("alto:dbat-broker", targetAsk(target), 15_000).then(
-    (r) => r.dbat,
-    () => undefined,
+  const asked = (st.broker ??= ask<{ dbat?: BrokerInfo; signedOut?: boolean }>("alto:dbat-broker", targetAsk(target), 15_000).then(
+    (r) => ((st.signedOut = r.signedOut), r.dbat),
+    () => ((st.signedOut = undefined), undefined),
   ));
   const info = await asked;
   // None this time: the next call asks again (the shell remembers a host that has none).
