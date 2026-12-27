@@ -41,6 +41,13 @@ function altoAgent(parent: string | null, cleanPath: typeof appPath, tokenKey: s
   } catch {
     // Another origin's frame: the checks below.
   }
+  // Null already, as a page of another origin is above. But WebKit logs an error at each read, and a library in many
+  // apps (@ui-sdk/core) reads it for every style it adds: said once here, nobody asks the browser.
+  try {
+    Object.defineProperty(window, "frameElement", { value: null, configurable: true });
+  } catch {
+    // It stays the browser's.
+  }
   let target: string | undefined;
   try {
     const token = sessionStorage.getItem(tokenKey);
