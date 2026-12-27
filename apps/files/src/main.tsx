@@ -145,8 +145,15 @@ async function run(fn: () => Promise<unknown>, failing: string) {
   await load();
 }
 
+/** The files on their way open: another tap on one meanwhile is the same one's. */
+const opening = new Set<string>();
 function openFile(f: IndexedFile) {
-  alto.files.openInApp(f.key).catch((e: Error) => say(`Couldn't open ${f.title}: ${e.message}`));
+  if (opening.has(f.key)) return;
+  opening.add(f.key);
+  alto.files
+    .openInApp(f.key)
+    .catch((e: Error) => say(`Couldn't open ${f.title}: ${e.message}`))
+    .finally(() => opening.delete(f.key));
 }
 
 async function renameFile(f: IndexedFile) {
@@ -420,7 +427,8 @@ function Entry(p: { id: string; optionId?: string; label: string; icon: ReactNod
         selected = id;
         redraw();
       }}
-      onDoubleClick={open}
+      // On a touch screen its two taps did already.
+      onDoubleClick={touch ? undefined : open}
       onKeyDown={(e) => {
         if (e.target !== e.currentTarget) return;
         const to = e.metaKey || e.ctrlKey || e.altKey ? undefined : optionFrom(e.currentTarget, e.key);

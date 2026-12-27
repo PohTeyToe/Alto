@@ -1152,7 +1152,7 @@ function App() {
     open(entry) {
       if (entry.kind === "app" && entry.app.soon) say(`${entry.name} has no build to open yet.`, true);
       else if ("folder" in entry) go({ at: "folder", host: entry.folder.host, folder: entry.folder.id });
-      else if (entry.kind !== "trashed" || opensInTrash(entry)) alto.files.openInApp(entry.kind === "app" ? entry.app.key : entry.kind === "draft" ? entry.draft.key : entry.kind === "trashed" ? `trashed:${entry.file.key}` : entry.file.key).catch((e: unknown) => cancelled(e) || say(`Couldn't open ${entry.name}. ${why(e)}`, true));
+      else if (entry.kind !== "trashed" || opensInTrash(entry)) return alto.files.openInApp(entry.kind === "app" ? entry.app.key : entry.kind === "draft" ? entry.draft.key : entry.kind === "trashed" ? `trashed:${entry.file.key}` : entry.file.key).catch((e: unknown) => cancelled(e) || say(`Couldn't open ${entry.name}. ${why(e)}`, true));
     },
     canRename,
     rename(entry) {

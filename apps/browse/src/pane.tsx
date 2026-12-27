@@ -164,7 +164,8 @@ export interface Browse {
   select: (id: string) => void;
   /** The keyboard's focus goes to what is selected once the page has drawn, or to the first thing. */
   focusSoon: () => void;
-  open: (entry: Entry) => void;
+  /** Done once what isn't opened here (a file, an app) is open, or has said why not. */
+  open: (entry: Entry) => unknown;
   canRename: (entry: Entry) => boolean;
   rename: (entry: Entry) => void;
   move: (entry: Entry) => void;
@@ -960,6 +961,9 @@ function MenuItems() {
 
 // --- One thing in a view
 
+/** The things a tap is opening: another tap on one meanwhile is the same one's. */
+const opening = new Set<string>();
+
 /**
  * What makes an element one of the pane's things. `column`: in the columns, the folder its column lists: a press on a
  * row of another column goes to that column's folder, with the row selected. `tapPicks`: a tap selects on a touch screen
@@ -970,6 +974,8 @@ function useOption(entry: Entry, lead: boolean, { column, tapPicks }: { column?:
   const panels = usePanels();
   const narrow = useNarrow();
   const on = b.marked.includes(entry.id);
+  /** Whether a press opens it at once: a tap, on a touch screen. */
+  const taps = touch && !tapPicks && entry.kind !== "trashed";
   /** Whether a press takes it in among the selected, or lets it go: with Shift or ⌘, and not in the gallery, which shows one. */
   const turns = (e: MouseEvent) => chooses(e) && b.view !== "gallery" && b.entries.includes(entry);
   const pick = () => {
@@ -980,6 +986,7 @@ function useOption(entry: Entry, lead: boolean, { column, tapPicks }: { column?:
   return {
     role: "option",
     "data-id": entry.id,
+    "data-taps": taps || undefined,
     tabIndex: lead ? 0 : -1,
     "aria-selected": on,
     "data-over": b.over === entry.id || undefined,
@@ -987,7 +994,11 @@ function useOption(entry: Entry, lead: boolean, { column, tapPicks }: { column?:
     onMouseDown: (e: MouseEvent) => void (turns(e) && e.preventDefault()),
     onClick: (e: MouseEvent<HTMLElement>) => {
       if (turns(e)) return b.mark(on ? b.marked.filter((id) => id !== entry.id) : [...b.marked, entry.id]);
-      if (touch && !tapPicks && entry.kind !== "trashed") return b.open(entry);
+      if (taps) {
+        if (opening.has(entry.id)) return;
+        opening.add(entry.id);
+        return void Promise.resolve(b.open(entry)).finally(() => opening.delete(entry.id));
+      }
       pick();
       e.currentTarget.focus({ preventScroll: true });
       // On a narrow page the panel is a sheet, over the gallery's own large one.
@@ -1001,23 +1012,32 @@ function useOption(entry: Entry, lead: boolean, { column, tapPicks }: { column?:
 
 /**
  * A double press opens the thing its first press was on. The first one opens the Info panel, which can move something
- * else, or a sheet, under the second.
+ * else, or a sheet, under the second. A finger's or a pen's second press is one only on the same thing: where the first
+ * brought up something else, it is a press on that. It opens nothing a tap opened already (`data-taps`).
  */
 function useDoublePress() {
   const b = useBrowse();
   const now = useRef(b);
   now.current = b;
   useEffect(() => {
-    let first: { entry: Entry; x: number; y: number; at: number } | undefined;
+    let first: { entry: Entry; open?: boolean; x: number; y: number; at: number } | undefined;
     let opened = false;
+    /** Whether the thing is still where the press is, a sheet over it or not. */
+    const there = (e: globalThis.PointerEvent, id: string) =>
+      [...document.querySelectorAll(`.pane [data-id="${CSS.escape(id)}"]`)].some((node) => {
+        const r = node.getBoundingClientRect();
+        return e.clientX >= r.left && e.clientX <= r.right && e.clientY >= r.top && e.clientY <= r.bottom;
+      });
     // As it goes down, before a sheet's backdrop takes it: there it is never a click, or a second one.
     const down = (e: globalThis.PointerEvent) => {
-      opened = !!first && e.button === 0 && e.timeStamp - first.at < 500 && Math.hypot(e.clientX - first.x, e.clientY - first.y) < 6;
+      const mouse = e.pointerType === "mouse";
+      opened = !!first && e.button === 0 && e.timeStamp - first.at < 500 && Math.hypot(e.clientX - first.x, e.clientY - first.y) < 6 && (mouse || there(e, first.entry.id));
       if (!opened) return;
       e.preventDefault();
       e.stopPropagation();
-      now.current.open(first!.entry);
-      first = undefined;
+      if (!first!.open) now.current.open(first!.entry);
+      // Another tap on it is still the same one's.
+      first = mouse ? undefined : { ...first!, open: true, at: e.timeStamp };
     };
     const press = (e: globalThis.MouseEvent) => {
       // Its second press's own click, which the keyboard's never is (`detail` 0): that one goes through, whatever came before.
@@ -1025,10 +1045,11 @@ function useDoublePress() {
       opened = false;
       if (second) return e.preventDefault(), e.stopPropagation();
       const at = e.target as Element;
-      const id = !chooses(e) && !at.closest("button, a") && at.closest<HTMLElement>(".pane [data-id]")?.dataset.id;
+      const node = !chooses(e) && !at.closest("button, a") && at.closest<HTMLElement>(".pane [data-id]");
+      const id = node && node.dataset.id;
       const { entries, index } = now.current;
       const entry = id ? (entries.find((one) => one.id === id) ?? (index && entryOf(index, id))) : undefined;
-      first = entry && { entry, x: e.clientX, y: e.clientY, at: e.timeStamp };
+      first = entry && { entry, open: !!node && !!node.dataset.taps, x: e.clientX, y: e.clientY, at: e.timeStamp };
     };
     addEventListener("pointerdown", down, true);
     addEventListener("click", press, true);
