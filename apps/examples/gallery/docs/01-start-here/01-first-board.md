@@ -32,8 +32,10 @@ The tab may say **Canvas 2**. If you see **Welcome**, you’ve opened the sample
 
 [Sign in here](02-sign-in.md#bring-a-board-with-you) and reopen the board while online. If asked to move your work, check who can see the board first. Once **Library → Alto cloud** has your board with both stops, you can [open it on another device](04-devices.md).
 
-Ask a friend with an Alto account to add the picnic spot. Choose **Share**. If Canvas offers **Add people**, choose that. **Create link** gives everyone with the link edit access you can’t turn off.
+To invite just one friend, use an Alto account for each of you.
 
-Enter your friend’s **@handle** or **Alto ID**, choose **Editor** and select **Invite**. Ask them to choose **Accept** on Home and add a third stop. You should both see it on this board. [Manage access](../02-apps-and-files/03-sharing.md).
+1. Choose **Share**, then **Add people** if offered. If you’re signed out, **Create link** gives anyone with the link edit access you can’t turn off.
+2. Enter your friend’s **@handle** or **Alto ID**, choose **Editor** and select **Invite**. Ask them to choose **Accept** on Home and add a picnic spot. You should both see it.
+3. Reopen **Share**. Check **People** for just you and your friend. **Link access** should say **Only people added**. [Change who has access](../02-apps-and-files/03-sharing.md#stop-sharing).
 
 Next, [add a map to the route](../02-projects/01-canvas-board.md) or [make a packing list in Stickies](../02-projects/00-stickies.md).
