@@ -2,7 +2,7 @@
 // tools, which the app says for each message (job()). What is said with it is kept here, in this browser for each file
 // (alto-ui/kept), so a reload brings it back. A message goes to the model with what was said before it and what it is
 // about as that is then, so one that fails or is stopped leaves nothing but what it changed, and can be sent again.
-import { alto, CloudError, type LanguageModelCallUsage, type LanguageModelMessage, type LanguageModelTool, type Linkable } from "@alto-os/sdk";
+import { alto, CloudError, type LanguageModelMessage, type LanguageModelTool, type Linkable } from "@alto-os/sdk";
 import { useRef, useSyncExternalStore } from "react";
 import type { Attached } from "./attach";
 import { keep, kept } from "./kept";
@@ -214,7 +214,7 @@ async function say({ system, said, input, signal, tools, onText }: Saying): Prom
     signal,
   });
   session.addEventListener("usage", (e) => {
-    cut = (e as Event & { usage: LanguageModelCallUsage }).usage.finishReason === "length";
+    cut = e.usage.finishReason === "length";
     paused = true;
   });
   try {

@@ -257,7 +257,7 @@ export async function generateBoard(prompt: string, { at, idOf, z, signal, onAre
     signal,
   });
   let cut = false;
-  session.addEventListener("usage", (e) => (cut = (e as Event & { usage: { finishReason: string } }).usage.finishReason !== "stop"));
+  session.addEventListener("usage", (e) => (cut = e.usage.finishReason !== "stop"));
   try {
     const reader = session.promptStreaming(prompt, { signal }).getReader();
     let rest = "";

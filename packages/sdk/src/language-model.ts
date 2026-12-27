@@ -267,6 +267,21 @@ interface SessionState {
   usage: Usage;
 }
 
+/** The events a session dispatches of its own. */
+interface SessionEvents {
+  usage: Event & { readonly usage: CallUsage };
+  reasoning: Event & { readonly delta: string };
+}
+type SessionListener<E extends Event> = ((this: LanguageModel, event: E) => void) | { handleEvent(event: E): void } | null;
+
+// EventTarget's own two, which the class inherits as they are, knowing these events: only types.
+export interface LanguageModel {
+  addEventListener<K extends keyof SessionEvents>(type: K, listener: SessionListener<SessionEvents[K]>, options?: AddEventListenerOptions | boolean): void;
+  addEventListener(type: string, listener: EventListenerOrEventListenerObject | null, options?: AddEventListenerOptions | boolean): void;
+  removeEventListener<K extends keyof SessionEvents>(type: K, listener: SessionListener<SessionEvents[K]>, options?: EventListenerOptions | boolean): void;
+  removeEventListener(type: string, listener: EventListenerOrEventListenerObject | null, options?: EventListenerOptions | boolean): void;
+}
+
 export class LanguageModel extends EventTarget {
   /** "available" inside a shell that hasn't turned AI off for this app; else "unavailable". */
   static async availability(options: Pick<CreateOptions, "expectedInputs" | "expectedOutputs"> = {}): Promise<Availability> {

@@ -92,12 +92,11 @@ function follow(session: Session, runId: string, model: LanguageModel, asked: st
   let thought = false;
   let lastInput = 0;
   let lastFinish: LanguageModelCallUsage["finishReason"] | null = null;
-  const onReasoning = (e: Event) => {
+  const onReasoning = (e: Event & { delta: string }) => {
     thought = true;
-    session.appendReasoning(runId, (e as Event & { delta: string }).delta);
+    session.appendReasoning(runId, e.delta);
   };
-  const onUsage = (e: Event) => {
-    const usage = (e as Event & { usage: LanguageModelCallUsage }).usage;
+  const onUsage = ({ usage }: Event & { usage: LanguageModelCallUsage }) => {
     if (thought) session.appendReasoning(runId, "\n\n");
     thought = false;
     lastInput = usage.inputTokens;
