@@ -26,6 +26,11 @@ Alto itself changed too, for every app, whatever version it is built with:
   first. Safari and Firefox don't say where a press was, so it asks more often there. `openExternal` resolves whatever
   they say, and `install(bundle)` rejects with `"declined"` on a no. While Alto asks about a link, and for a minute after
   two noes in a row, another link it would have to ask about rejects with `"rate-limited"`: don't open that page yourself.
+- A plain link (`<a href>`) to another site opens in a new tab, by the rules of `alto.openExternal`, and your app stays
+  where it is. Before, it left the app's frame empty. A `mailto:` or `tel:` link goes to the person's own program. A click
+  your app prevents stays its own.
+- A link with a name or password in front of its host (`https://alto-os.com@example.com`) opens nowhere: `openExternal`
+  rejects with `"bad-request"`, and a plain one is a warning in the app's log.
 - `alto.onAssistantContext` names Home, a new tab, Explore and Agents too, never what is on them: `app` is then Alto
   (`did:web:alto-os.com`) and the page's name. It was `null`.
 - A draft that runs starts again once the app that writes it is done, not at each `alto.drafts.write`: when it asks for the
