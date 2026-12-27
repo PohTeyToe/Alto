@@ -48,6 +48,8 @@ export const ADD = "add:";
 
 /** How long a listing waits for the lists, how long the next ones are told they are still coming, and how old they get. */
 const WAIT_MS = 400;
+/** And at least, where it has something to show without them: they are asked about again at once while they come. */
+const LEAST_MS = 100;
 const COMING_MS = 8000;
 const FRESH_MS = 10 * 60_000;
 /** How long lists that couldn't be read, or that the person may not read, aren't asked for again. */
@@ -73,8 +75,8 @@ async function readLists(): Promise<Listed[] | undefined> {
   return Promise.all(all.map(async (one) => ({ ...one, icon: await iconOf(one.app.icon) })));
 }
 
-/** Both lists, for who is signed in now. `coming`: they are still being read. Neither for a person who may not read the store's. */
-export async function otherLists(): Promise<{ read?: Listed[]; coming?: true }> {
+/** Both lists, for who is signed in now. `coming`: they are still being read. Neither for a person who may not read the store's. `rest`: what else the listing waits for, which then doesn't wait for them. */
+export async function otherLists(rest?: Promise<unknown>): Promise<{ read?: Listed[]; coming?: true }> {
   const account = accountNow();
   if (account.status === "loading") return { coming: true };
   const who = account.status === "signed-in" ? account.user.id : undefined;
@@ -86,7 +88,8 @@ export async function otherLists(): Promise<{ read?: Listed[]; coming?: true }> 
     lists = now;
   }
   const now = lists;
-  if (!now.read && !now.failed) await Promise.race([now.reading, new Promise((done) => setTimeout(done, WAIT_MS))]);
+  const wait = (ms: number) => new Promise((done) => setTimeout(done, ms));
+  if (!now.read && !now.failed) await Promise.race([now.reading, wait(WAIT_MS), ...(rest ? [Promise.allSettled([rest, wait(LEAST_MS)])] : [])]);
   return now.read ? { read: now.read } : !now.failed && Date.now() - now.asked < COMING_MS ? { coming: true } : {};
 }
 

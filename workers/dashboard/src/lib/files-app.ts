@@ -211,7 +211,8 @@ export async function allFiles(self: string, soFar = false, parts = false): Prom
   };
   // Asked for beside the listing, and read once that is here.
   people();
-  const [t, apps, home, pins, saved, , drafts, others] = await Promise.all([soFar ? filesSoFar(parts, isBrowseApp(self) ? BROWSE_WAIT_MS : undefined) : loadFileTree(), listApps(), getHomeLayout(), getHomePins(), loadHosts(), keepFavorites(), isBrowseApp(self) ? listDevApps() : undefined, isBrowseApp(self) ? otherLists() : undefined]);
+  const files = soFar ? filesSoFar(parts, isBrowseApp(self) ? BROWSE_WAIT_MS : undefined) : loadFileTree();
+  const [t, apps, home, pins, saved, , drafts, others] = await Promise.all([files, listApps(), getHomeLayout(), getHomePins(), loadHosts(), keepFavorites(), isBrowseApp(self) ? listDevApps() : undefined, isBrowseApp(self) ? otherLists(files) : undefined]);
   const account = accountNow();
   // Not another host's while the cloud's sign-in is unread.
   const first = account.status === "loading" ? undefined : accountsOf(account, saved)[0];
