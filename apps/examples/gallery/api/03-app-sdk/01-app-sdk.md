@@ -45,7 +45,11 @@ The `default` export is the same `alto` object. Run page code in a browser. For 
 | `await alto.openSettings()` | Open Alto settings from a press, for example after a missing-provider error. |
 | `await alto.cliLine(command, args)` | A command line for this app’s own CLI, if published alongside its `did:web` identity. The name starts with a lowercase letter and uses up to 32 lowercase letters, digits and hyphens. Returns `undefined` for an unsupported name or DID. |
 
-For commands that need a press, do the work to prepare the button before showing it. A long wait after a click can cause `needs-user-gesture`.
+For commands that need a press, prepare the button before showing it. A long wait after a click can cause `needs-user-gesture`.
+
+[`openExternal`](#/sdk/open-a-link) takes an absolute HTTPS URL. HTTP works on loopback addresses for development. URLs containing a username or password are rejected with `bad-request`. A normal click on an external HTTPS link follows the same opening rules unless the app prevents the click.
+
+If Alto asks the person first, the promise can resolve even when they decline. A second link that needs confirmation can fail with `rate-limited` while a prompt is open or for one minute after two consecutive refusals.
 
 ## Embed a page or file
 

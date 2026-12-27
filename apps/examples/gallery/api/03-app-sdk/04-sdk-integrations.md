@@ -70,6 +70,6 @@ A deleted draft, one in another browser and one the assistant can’t access can
 
 ## Installation and the store role
 
-Declare `"install"` in `alto.apis`. `await alto.install(bundle)` hands a signed `ArrayBuffer` to Alto. A person can open the app and choose whether to add it. A successful reply gives `{ name, did }`. Don’t use it to infer whether they already had the app.
+Declare `"install"` in `alto.apis`. `await alto.install(bundle)` hands a signed `ArrayBuffer` to Alto. Call directly from a press. Alto may ask for confirmation first. Handle `declined` if the person says no. A successful reply gives `{ name, did }`. Don’t use it to infer whether they already had the app.
 
 Two more operations are for the chosen store. `await alto.install(did)` offers a published app from a press. Handle `declined` and `no-build`. `alto.onInstalled(dids, fn)` watches a list of up to 500 DIDs and returns an unsubscribe function. Outside that role you may get no callback.

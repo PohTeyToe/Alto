@@ -117,8 +117,32 @@ Save while the person works. Don’t wait for a close event. Frame storage such 
 | --- | --- |
 | `alto.setTitle("Field notes")` | Suggest a file name. A name chosen by the person takes priority. |
 | `alto.setBadge(3)` | Set a count for the open tab. Pass 0 to clear. |
-| `alto.openExternal(url)` | Ask the shell to open a link outside the app. |
+| `alto.openExternal(url)` | [Open an external page](#open-a-link) from a press. |
 | `alto.setSelection(selection)` | Offer [current context](08-agent-integration.md#share-a-selection) to the assistant and embedded pages. Pass `null` to clear. |
 | `alto.reportError("notes-load-failed")` | Report a caught failure using a stable code. Keep user text, addresses and keys out of the code and message. |
 
-For permission-aware examples, see [AI and voice](05-ai-and-permissions.md) and [connected services](09-connections.md). For the exact types in your installed version, follow the exports in your editor.
+For permission-aware examples, see [AI and voice](05-ai-and-permissions.md) and [connected services](09-connections.md).
+
+## Open a link
+
+Use an ordinary [link](#/app-sdk/window-and-navigation) for a fixed address. In Alto, a click on `<a href="https://example.org/tickets">Tickets</a>` opens the site in a new tab. The app stays where it was. A `mailto:` or `tel:` link uses the person’s mail or phone app if available.
+
+For an address you compute, prepare it before the click. Given a button with `id="tickets"` and an empty `<p role="status"></p>`, try this.
+
+```js
+import { alto } from "@alto-os/sdk";
+
+const message = document.querySelector('[role="status"]');
+document.querySelector("#tickets").onclick = async () => {
+  message.textContent = "";
+  try {
+    await alto.openExternal("https://example.org/tickets");
+  } catch (error) {
+    message.textContent = error.code === "rate-limited"
+      ? "Please wait before opening another link."
+      : "Couldn’t open the ticket page.";
+  }
+};
+```
+
+Alto may ask **Open this link?** The call can resolve even when the person chooses **Not now**. Wait for the person to try again. Don’t retry automatically or open a second tab yourself.
