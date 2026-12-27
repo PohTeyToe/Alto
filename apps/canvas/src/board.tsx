@@ -13,9 +13,9 @@ import { MAX_ITEMS, MAX_POINTS, MAX_PRESENT, type Item, type Kind, type LineItem
 import type { Commands } from "../backend/src/host";
 import { drawn, Drawer, madeIds, NOTHING, still, type Drawing } from "./draw";
 import { Broken, generateBoard } from "./generate";
-import { align, around, boundsOf, distribute, endsOf, middle, snap, touches, turn, union, type Box, type Edge, type Guide, type Pt } from "./geometry";
+import { align, around, boundsOf, distribute, endsOf, middle, snap, touches, turn, union, type Box, type ById, type Edge, type Guide, type Pt } from "./geometry";
 import { sendEvery } from "./glide";
-import type { Pictures } from "./items";
+import type { OnText, Pictures, Wordy } from "./items";
 import { batches, copies, inverse, newId, restack, settle, type Op } from "./ops";
 import type { Other } from "./overlay";
 import { held, Stage } from "./stage";
@@ -56,6 +56,9 @@ const hasWords = (item: Item) => item.kind === "shape" || item.kind === "note" |
 /** Whether a mouse's wheel zooms, on this device: a view setting, so this browser's storage is enough for it. */
 const WHEEL = "canvas:wheel-zooms";
 
+/** One step of undo: what was done, and what takes it back. */
+type Step = { undo: Op; redo: Op };
+
 type Gesture =
   | { kind: "pan"; from: Pt; view: View }
   | { kind: "pinch"; dist: number; mid: Pt; view: View }
@@ -85,7 +88,7 @@ const DEMO_PROMPTS = [
 
 const NOBODY: readonly Other[] = [];
 
-export function Board({ state, send, canEdit, connection, pictures, keepPicture, pictureMax, here, peers = NOBODY, onPresence, onShare, note, onCloseNote }: {
+export function Board({ state, send, canEdit, connection, pictures, keepPicture, pictureMax, movingOut, here, peers = NOBODY, onPresence, onShare, note, onCloseNote }: {
   state: State;
   send: Send;
   canEdit: boolean;
@@ -95,6 +98,8 @@ export function Board({ state, send, canEdit, connection, pictures, keepPicture,
   keepPicture: (id: string, data: string) => Promise<unknown>;
   /** The most characters a picture's data may be, where the board takes less than a file's does (link.ts). */
   pictureMax?: number;
+  /** Whether the board is on its way out of this browser (alto-ui/move-in): words still being typed then wait until they are done. */
+  movingOut?: () => boolean;
   /** How many have the board open by its link, this page among them: said in the bar once there are others. */
   here?: number;
   /** The others on the board now, the agents at work on it among them. */
@@ -232,8 +237,8 @@ export function Board({ state, send, canEdit, connection, pictures, keepPicture,
   }, [items]);
 
   // Undo and redo: each step is what was done and what takes it back, as commands.
-  const steps = useRef<{ undo: Op; redo: Op }[]>([]);
-  const undone = useRef<{ undo: Op; redo: Op }[]>([]);
+  const steps = useRef<Step[]>([]);
+  const undone = useRef<Step[]>([]);
   const [, setTick] = useState(0);
   /** The items this page changed last: their words are fitted here (fit). */
   const touched = useRef(new Set<string>());
@@ -249,11 +254,11 @@ export function Board({ state, send, canEdit, connection, pictures, keepPicture,
     if (op.change?.length) await send.change(op.change);
     if (op.remove?.length) await send.remove(op.remove);
   };
-  /** Does `op`, as one step of undo unless `record` is off. */
-  function run(op: Op, record = true) {
-    if (!op.add?.length && !op.change?.length && !op.remove?.length) return;
+  /** Does `op`, as one step of undo unless `record` is off, back to the items as they are in `before`. Answers whether the board took it. */
+  async function run(op: Op, record = true, before: ById = real): Promise<boolean> {
+    if (!op.add?.length && !op.change?.length && !op.remove?.length) return true;
     if (record) {
-      steps.current.push({ undo: inverse(op, real), redo: op });
+      steps.current.push({ undo: inverse(op, before), redo: op });
       if (steps.current.length > 200) steps.current.shift();
       undone.current = [];
       setTick((n) => n + 1);
@@ -262,12 +267,16 @@ export function Board({ state, send, canEdit, connection, pictures, keepPicture,
       touched.current.add(id);
       moved.current.set(id, performance.now());
     }
-    sendOp(op).catch((e: unknown) => {
+    try {
+      await sendOp(op);
+      return true;
+    } catch (e) {
       // Refused: what the gesture left over the board goes, so nothing that isn't on it stays drawn.
       setDraft(undefined);
       setPreview(undefined);
       flash(errorText(e));
-    });
+      return false;
+    }
   }
   function undo(back: boolean) {
     const step = (back ? steps : undone).current.pop();
@@ -731,15 +740,42 @@ export function Board({ state, send, canEdit, connection, pictures, keepPicture,
     setSel([item.id]);
     setEditing(item.id);
   }
-  /** What was written in an item, as the caret leaves it: text left with no words goes. */
-  const onText = useEvent((id: string, text: string, need: number) => {
-    setEditing(undefined);
-    root.current?.focus({ preventScroll: true });
-    const item = real.get(id);
-    if (!item || !hasWords(item)) return;
-    if (item.kind === "text" && !text.trim()) return run({ remove: [id] }, !!item.text);
-    const h = item.kind === "text" ? need : item.kind === "note" ? Math.max(item.h, need) : item.h;
-    if (text !== (item as { text: string }).text || h !== item.h) run({ change: [{ id, ...(text !== (item as { text: string }).text ? { text } : {}), ...(h !== item.h ? { h } : {}) }] });
+  /**
+   * The words being written, from when they were first given to the board until the caret leaves them. `text`, `h`: what the
+   * item had before them, or what someone else gave it since; `set`: what this page gave it last; `step`: the one step of
+   * undo for all of it.
+   */
+  const typing = useRef<{ id: string; text: string; h: number; set?: { text: string; h: number }; step?: Step }>(undefined);
+  /** What was written in an item (items.tsx Given): text the caret left with no words goes. */
+  const onText = useEvent<Parameters<OnText>, ReturnType<OnText>>(async (id, typed, need, how) => {
+    if (how === "left") {
+      setEditing(undefined);
+      root.current?.focus({ preventScroll: true });
+    }
+    if (how === "pause" && movingOut?.()) return false;
+    const item = real.get(id) as Wordy | undefined;
+    const now = typing.current?.id === id ? typing.current : { id, text: "", h: 0 };
+    typing.current = how === "left" ? undefined : now;
+    if (!item || !hasWords(item)) return true;
+    if (item.text !== now.set?.text) now.text = item.text;
+    if (item.h !== now.set?.h) now.h = item.h;
+    const text = typed ?? item.text;
+    if (item.kind === "text" && !text.trim()) {
+      if (now.step) steps.current = steps.current.filter((step) => step !== now.step);
+      return run({ remove: [id] }, !!now.text, new Map(real).set(id, { ...item, text: now.text, h: now.h }));
+    }
+    const h = item.kind === "shape" ? item.h : Math.max(now.h, need);
+    if (text === item.text && h === item.h) return true;
+    const op = { change: [{ id, ...(text !== item.text ? { text } : {}), ...(h !== item.h ? { h } : {}) }] };
+    now.set = { text, h };
+    if (now.step && steps.current.includes(now.step)) {
+      now.step.undo = { change: [{ id, text: now.text, h: now.h }] };
+      now.step.redo = { change: [{ id, text, h }] };
+      return run(op, false);
+    }
+    const took = run(op);
+    now.step = steps.current.at(-1);
+    return took;
   });
   /**
    * An item's words came to another height than it has: a text is as tall as its words, a note at least. It grows on
@@ -838,7 +874,7 @@ export function Board({ state, send, canEdit, connection, pictures, keepPicture,
   // The AI's board: written by the model (generate.ts), put on the board an item at a time as the agent's cursor gets
   // to it (draw.ts), all one step of undo.
 
-  type Making = { abort: AbortController; written: Item[]; step?: { undo: Op; redo: Op }; drained?: () => void };
+  type Making = { abort: AbortController; written: Item[]; step?: Step; drained?: () => void };
   const making = useRef<Making>(undefined);
   const [isMaking, setIsMaking] = useState(false);
   const frame = useRef(0);

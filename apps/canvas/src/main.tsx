@@ -15,7 +15,7 @@ import { errorText } from "alto-ui/error-text";
 import { Icon, Skeleton, SkeletonReveal, Waiting, type Connection } from "alto-ui/kit";
 import { sameItems, useKept } from "alto-ui/shared-kept";
 import { useCanWrite } from "alto-ui/live";
-import { markOf, MOVING, useMoveIn, type MoveIn, type MoveWords } from "alto-ui/move-in";
+import { markOf, MOVING, movingOut, useMoveIn, type MoveIn, type MoveWords } from "alto-ui/move-in";
 import { MoveQuestion } from "alto-ui/move-question";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
@@ -380,7 +380,7 @@ function LocalBoard({ storage, first, onLinked }: { storage: string; first?: () 
   return (
     <>
       {/* Its pictures are kept as small as a link's, so the board can become one. */}
-      <Board state={state} send={send} canEdit connection={HERE} pictures={pictures} keepPicture={send.image} pictureMax={LINK_IMAGE_CHARS} onShare={async () => setSharing(true)} />
+      <Board state={state} send={send} canEdit connection={HERE} pictures={pictures} keepPicture={send.image} pictureMax={LINK_IMAGE_CHARS} movingOut={() => movingOut(storage)} onShare={async () => setSharing(true)} />
       <ShareByLink open={sharing} onOpenChange={setSharing} onCreate={link} onPeople={() => (setSharing(false), void alto.share().catch(() => {}))} />
     </>
   );
@@ -440,18 +440,22 @@ function LinkBoard({ live, sharing: made = false }: { live: LiveText; sharing?: 
       if (s.state === "live") setHere(s.peers);
       setConnection(s.state === "offline" || s.state === "error" ? { reconnect: () => {}, degraded: true, status: "retrying", message: s.message } : HERE);
     });
-    // A page that is going writes what it has at once.
+    // A page that is going, or going out of sight, writes what it has at once.
     const leave = () => {
       if (!writing.current) return;
       clearTimeout(writing.current);
+      writing.current = undefined;
       live.save(textOf(now.current));
     };
+    const hidden = () => document.visibilityState === "hidden" && leave();
     addEventListener("pagehide", leave);
+    document.addEventListener("visibilitychange", hidden);
     return () => {
       dead = true;
       offChange();
       offStatus();
       removeEventListener("pagehide", leave);
+      document.removeEventListener("visibilitychange", hidden);
     };
   }, [live]);
   const [send] = useState<Send>(() => {

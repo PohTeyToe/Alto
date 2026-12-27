@@ -72,6 +72,11 @@ type Move = {
   yes?: Audience;
 };
 const recordKey = (key: string) => `moving:${key}`;
+/**
+ * Whether what this browser kept under `key` is on its way into a file, or gone there. For a page that still has it open:
+ * each version of a part it writes after that part went becomes a copy beside it, so it writes only what is finished.
+ */
+export const movingOut = (key: string) => localStorage.getItem(key) === null || localStorage.getItem(recordKey(key)) !== null;
 /** A mark of what was kept when the person closed the note that it stays here: they aren't told again of the same. */
 const hushKey = (key: string) => `moving:${key}:told`;
 /**

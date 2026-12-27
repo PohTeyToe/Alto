@@ -17,13 +17,24 @@ export const dashOf = (dash: Dash, sw: number) => (dash === "dash" ? `${sw * 3} 
 /** A picture's data by its name: from the board's file, once. null: it isn't there. */
 export type Pictures = (id: string) => Promise<string | null>;
 
-type Wordy = ShapeItem | NoteItem | TextItem;
+export type Wordy = ShapeItem | NoteItem | TextItem;
+
+/**
+ * Why words are given to the board: their person paused (PAUSE_MS), the page goes out of sight or away, or the caret left
+ * them. `text` is undefined when nothing was typed since they were last given: the board's own may be someone else's by
+ * then. Answers whether the board took them; words it didn't are given again.
+ */
+export type Given = "pause" | "hidden" | "left";
+export type OnText = (id: string, text: string | undefined, need: number, how: Given) => Promise<boolean>;
+/** How long a pause in typing is, before what was typed is given to the board. */
+const PAUSE_MS = 600;
 
 /**
  * An item's words, written where they are. While `editing` they are the person's: the board's copy isn't put over what
- * is being typed, and what was typed is given to `onText` as the caret leaves, with the height the words need.
+ * is being typed, and what was typed is given to `onText`, with the height the words need: at each pause, as the page goes,
+ * and as the caret leaves. Giving them changes nothing in the words' own element, so the caret and a word being composed stay.
  */
-function Words({ item, editing, ready, onText, onFit }: { item: Wordy; editing: boolean; ready: boolean; onText: (text: string, need: number) => void; onFit: (item: Item, need: number) => void }) {
+function Words({ item, editing, ready, onText, onFit }: { item: Wordy; editing: boolean; ready: boolean; onText: (text: string | undefined, need: number, how: Given) => Promise<boolean>; onFit: (item: Item, need: number) => void }) {
   const node = useRef<HTMLDivElement>(null);
   /** The height the item needs to hold its words: a text is as tall as they are, a note has its margins around them. */
   const need = () => (item.kind === "text" ? node.current!.parentElement!.offsetHeight : node.current!.offsetHeight + 32);
@@ -33,6 +44,36 @@ function Words({ item, editing, ready, onText, onFit }: { item: Wordy; editing: 
     // Measured once the fonts are here: words in a font still on its way come to another height.
     if (!editing && ready && item.kind !== "shape") onFit(item, need());
   }, [item, editing, ready]);
+  /** The words as the board last got them from here, or had them when the caret came; undefined when it didn't take them. */
+  const given = useRef<string>(undefined);
+  const pause = useRef<ReturnType<typeof setTimeout>>(undefined);
+  const written = () => node.current!.innerText.replace(/\n$/, "");
+  const give = (how: Given) => {
+    clearTimeout(pause.current);
+    const text = written();
+    const typed = text !== given.current;
+    // Text with no words goes as the caret leaves it, not before.
+    if (how !== "left" && (!typed || (item.kind === "text" && !text.trim()))) return;
+    given.current = text;
+    // Without the least height the item keeps meanwhile: the words' own, and the margins around them (styles.css).
+    void onText(typed ? text : undefined, node.current!.offsetHeight + (item.kind === "text" ? 8 : 32), how).then((took) => {
+      if (!took && given.current === text) given.current = undefined;
+    });
+  };
+  useEffect(() => {
+    if (!editing) return;
+    given.current = written();
+    const hidden = () => document.visibilityState === "hidden" && give("hidden");
+    const leave = () => give("hidden");
+    // Before what else hears the page go (capture), which sends or keeps what the board has by then.
+    document.addEventListener("visibilitychange", hidden, true);
+    addEventListener("pagehide", leave, true);
+    return () => {
+      clearTimeout(pause.current);
+      document.removeEventListener("visibilitychange", hidden, true);
+      removeEventListener("pagehide", leave, true);
+    };
+  }, [editing]);
   useEffect(() => {
     if (!editing) return;
     const el = node.current!;
@@ -51,7 +92,15 @@ function Words({ item, editing, ready, onText, onFit }: { item: Wordy; editing: 
       contentEditable={editing ? "plaintext-only" : undefined}
       suppressContentEditableWarning
       spellCheck={false}
-      onBlur={editing ? (e) => onText(e.currentTarget.innerText.replace(/\n$/, ""), need()) : undefined}
+      onInput={
+        editing
+          ? () => {
+              clearTimeout(pause.current);
+              pause.current = setTimeout(give, PAUSE_MS, "pause");
+            }
+          : undefined
+      }
+      onBlur={editing ? () => give("left") : undefined}
       onKeyDown={
         editing
           ? (e) => {
@@ -127,11 +176,11 @@ export const ItemView = memo(function ItemView({ item, ax = 0, ay = 0, bx = 0, b
   /** The page's fonts are loaded. */
   ready: boolean;
   pictures: Pictures;
-  onText: (id: string, text: string, need: number) => void;
+  onText: OnText;
   onFit: (item: Item, need: number) => void;
 }) {
   const box: CSSProperties = item.kind === "line" ? { left: 0, top: 0 } : { left: item.x, top: item.y, width: item.w, height: item.kind === "text" ? undefined : item.h, minHeight: item.kind === "text" ? item.h : undefined, rotate: item.rot ? `${item.rot}deg` : undefined };
-  const words = item.kind === "shape" || item.kind === "note" || item.kind === "text" ? <Words item={item} editing={editing} ready={ready} onText={(text, need) => onText(item.id, text, need)} onFit={onFit} /> : null;
+  const words = item.kind === "shape" || item.kind === "note" || item.kind === "text" ? <Words item={item} editing={editing} ready={ready} onText={(text, need, how) => onText(item.id, text, need, how)} onFit={onFit} /> : null;
   return (
     <div className="cv-item" data-id={item.id} data-kind={item.kind} data-faint={faint || undefined} data-editing={editing || undefined} style={{ ...box, background: item.kind === "note" ? fillOf(item.fill) : undefined }}>
       {item.kind === "shape" && (

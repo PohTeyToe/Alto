@@ -3,7 +3,7 @@ import { memo } from "react";
 import type { Item } from "../backend/src/board";
 import type { Drawing } from "./draw";
 import { endsOf, type ById } from "./geometry";
-import { ItemView, type Pictures } from "./items";
+import { ItemView, type OnText, type Pictures } from "./items";
 
 export type WorldProps = {
   items: readonly Item[];
@@ -14,7 +14,7 @@ export type WorldProps = {
   faint?: ReadonlySet<string>;
   ready: boolean;
   pictures: Pictures;
-  onText: (id: string, text: string, need: number) => void;
+  onText: OnText;
   onFit: (item: Item, need: number) => void;
 };
 
