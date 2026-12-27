@@ -26,6 +26,7 @@ import { openApp } from "../lib/files";
 import { StorageBlocked } from "../lib/db";
 import { getTabInfo, openTab, relaunchTab, useTabInfoVersion, useTabs } from "../lib/tabs";
 import { PIN, WELCOME_FILE, addHomePin, downloadApp, getApp, getHomeLayout, getHomePins, hideFromHome, iconNames, listApps, onAppsChanged, placed, removeFromHome, removeHomePins, renamed, setHomeLayout, setHomePinView, showOnHome, welcomeHome, type AppSummary, type HomePin, type SavedHome } from "../lib/apps";
+import { prioritizeApp } from "../lib/pwa";
 import { forkRefusal } from "../lib/fork";
 import { canPublish } from "../lib/publisher";
 import { awayEntry, catalogEntry, loadCatalog, openStoreApp, storeApp, useStoreAccess, type CatalogApp } from "../lib/catalog";
@@ -531,6 +532,8 @@ export function Dashboard() {
   /** Welcome's file, made when it isn't yet: only Welcome is on Home before its file is. Any other pin whose file is gone says so. */
   async function welcomeFile(pin: HomePin): Promise<LiveFile> {
     if (pin.id !== WELCOME_FILE) throw new Error(`${pinName(pin)} is gone. Its menu takes it off Home.`);
+    // What a visitor waits for: Alto's own offline downloads begin once it shows (sandbox.ts reveal).
+    prioritizeApp(CANVAS_ENTRY.id);
     return findOrCreateLiveFile(await appFor(CANVAS_ENTRY), (all) => all.find((g) => g.id === WELCOME_FILE), { id: WELCOME_FILE, from: "new", title: pin.name });
   }
   /**
