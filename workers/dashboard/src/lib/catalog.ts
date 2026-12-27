@@ -14,13 +14,15 @@
 import { useEffect, useState } from "react";
 import { copyOf } from "../../app-moves";
 import { getApp, listApps, type AppSummary, type Opened } from "./apps";
-import { accountNow, useAccount } from "./cloud";
+import { accountNow, loadAccount, useAccount } from "./cloud";
+import { deviceStore } from "./device-store";
 import { openApp } from "./files";
 import { addedByPerson } from "./first-open";
 import { appBytes, hostedListing, installBuild, installHosted, servedFrom } from "./hosted";
 import { appIcon, type HomeApp } from "./home-records";
 import { alreadyOffered, offered } from "./offered";
 import { getSalt } from "./origins";
+import { personHere } from "./person-here";
 import { prioritizeApp } from "./pwa";
 import { DEV_ORIGINS } from "./remote-apps";
 import { untilRemoved } from "./remove-app";
@@ -259,6 +261,8 @@ export async function openStoreApp(c: CatalogApp): Promise<string | undefined> {
 }
 
 let access: { key: string; open: Promise<boolean> } | undefined;
+/** Who the store was open for when last asked: until it is asked again it counts as open for them, so its icon is on Home from the start. */
+const openFor = deviceStore<string | undefined>("alto:store-open", (kept) => (typeof kept === "string" ? kept : undefined));
 
 /** Whether this person may see the App Store: the catalog loads. Checked once per sign-in state. */
 function storeAccess(key: string): Promise<boolean> {
@@ -267,6 +271,7 @@ function storeAccess(key: string): Promise<boolean> {
     const initial = window.altoHome?.store;
     delete window.altoHome;
     access = { key, open: initial ?? answers(CATALOG_URL) };
+    void access.open.then((open) => openFor.change(() => (open ? key : undefined)));
   }
   return access.open;
 }
@@ -294,12 +299,23 @@ export async function storeOpen(): Promise<boolean> {
  * hidden. Signed out it isn't asked for: the hosted worker refuses it then, and pnpm dev, which serves the catalog to
  * anyone as a file, is the same as it.
  */
-export const useStoreAccess = (): boolean => useAccess(storeAccess);
+export function useStoreAccess(): boolean {
+  const asked = useAccess(storeAccess);
+  const person = personHere();
+  const was = openFor.use();
+  return asked ?? (!!person && navigator.onLine && was === `in:${person}`);
+}
+/** The same, once it is known. */
+export async function storeAsked(): Promise<boolean> {
+  const account = await loadAccount();
+  return account.status === "signed-in" && storeAccess(`in:${account.user.id}`);
+}
 
 /** Whether this person may see the apps the store doesn't list yet (loadUnpublished), asked as useStoreAccess asks. */
-export const useUnpublishedAccess = (): boolean => useAccess(unpublishedAccess);
+export const useUnpublishedAccess = (): boolean => useAccess(unpublishedAccess) ?? false;
 
-function useAccess(ask: (key: string) => Promise<boolean>): boolean {
+/** Undefined until it is known, false signed out. */
+function useAccess(ask: (key: string) => Promise<boolean>): boolean | undefined {
   const account = useAccount();
   const key = account.status === "signed-in" ? `in:${account.user.id}` : undefined;
   const [open, setOpen] = useState<{ key: string; open: boolean } | null>(null);
@@ -311,5 +327,6 @@ function useAccess(ask: (key: string) => Promise<boolean>): boolean {
       stale = true;
     };
   }, [key, ask]);
-  return key !== undefined && open?.key === key && open.open;
+  if (!key) return account.status === "signed-out" ? false : undefined;
+  return open?.key === key ? open.open : undefined;
 }

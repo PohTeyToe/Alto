@@ -56,7 +56,7 @@ export const BROWSE_ENTRY = {
  * What a signed-out Home starts with on its desktop, in this order (pages/Dashboard.tsx). Both work with no account,
  * on a board kept on this device. Draw was the second until Canvas took its place: it is still in the App Store.
  */
-export const STARTERS = [STICKIES_ENTRY, CANVAS_ENTRY];
+export const STARTERS = [CANVAS_ENTRY, STICKIES_ENTRY];
 /**
  * Chat, the app that is everyone's assistant until they pick another (assistant.ts): added by its first open, as Browse is.
  */

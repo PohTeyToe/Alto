@@ -16,6 +16,7 @@ import { APPS, LIVE_FILES, META, done, req, transaction } from "./db";
 import { setHomeView, viewNow, onHomeViewPicked, type HomeView } from "./home-view";
 import { appIcon, changes, isHere, iconOf, join, keepHere, project, removedSince, sameHome, twins, unmarked, type LocalHome, type Records, type Shown } from "./home-records";
 import { unpressed } from "./first-open";
+import { STARTER } from "./public-apps";
 import { say } from "./say";
 import { CLOUD, parseLiveWorkerId } from "./live-workers/model";
 import { HOME_OF, personHere } from "./person-here";
@@ -255,9 +256,11 @@ interface Arranged {
   synced?: true;
 }
 const WELCOME = pinKey({ kind: "file", id: WELCOME_FILE });
+/** What a signed-out Home places by itself (apps.ts welcomeHome): nobody arranged it. */
+const placedAtFirst = (key: string) => key === WELCOME || key.startsWith(STARTER);
 /** When this browser's Home was last arranged, as far as it shows: 0 for one nobody arranged. Nothing kept the time before the first sync. */
 function arrangedAt(home: LocalHome): number {
-  if (!home.dock && !home.hidden?.length && ![...home.order, ...home.pins.map((p) => p.key)].some((key) => key !== WELCOME)) return 0;
+  if (!home.dock && !home.hidden?.length && [...home.order, ...home.pins.map((p) => p.key)].every(placedAtFirst)) return 0;
   return Math.max(1, home.hidden?.length ? REMOVABLE_AT : 0, ...home.apps.map((a) => (a.foreign ? 0 : a.addedAt || 0)));
 }
 
@@ -456,6 +459,16 @@ export const restoreEarlier = (): Promise<void> =>
 
 // --- When it syncs
 
+const waiting = new Set<() => void>();
+/** Whether Home here was `user`'s already. If not, it answers once their first sync ended, however it did. */
+export async function homeHere(user: string): Promise<boolean> {
+  const tx = await transaction(META, "readonly");
+  const [active, kept] = await Promise.all([get<Active>(tx, ACTIVE), get<Kept>(tx, keptKey(user))]);
+  if (active?.user === user && !active.left && kept?.rev !== undefined) return true;
+  await new Promise<void>((go) => waiting.add(go));
+  return false;
+}
+
 const RETRY_MS = [2_000, 10_000, 30_000, 120_000];
 /** How long after a change it is sent: a drag, or several removed, is one request. */
 const SETTLE_MS = 250;
@@ -506,6 +519,10 @@ export function startHomeSync(): void {
       failed = true;
     }
     running = false;
+    if (accountNow().status === "signed-in") {
+      for (const go of waiting) go();
+      waiting.clear();
+    }
     if (failed) soon(Infinity, RETRY_MS[Math.min(tries++, RETRY_MS.length - 1)]);
     else if (again) soon(0);
   };

@@ -28,18 +28,19 @@ import { getTabInfo, openTab, relaunchTab, useTabInfoVersion, useTabs } from "..
 import { PIN, WELCOME_FILE, addHomePin, downloadApp, getApp, getHomeLayout, getHomePins, hideFromHome, iconNames, listApps, onAppsChanged, placed, removeFromHome, removeHomePins, renamed, setHomeLayout, setHomePinView, showOnHome, welcomeHome, type AppSummary, type HomePin, type SavedHome } from "../lib/apps";
 import { prioritizeApp } from "../lib/pwa";
 import { forkRefusal } from "../lib/fork";
+import { personHere } from "../lib/person-here";
 import { canPublish } from "../lib/publisher";
-import { awayEntry, catalogEntry, loadCatalog, openStoreApp, storeApp, useStoreAccess, type CatalogApp } from "../lib/catalog";
+import { awayEntry, catalogEntry, loadCatalog, openStoreApp, storeApp, storeAsked, useStoreAccess, type CatalogApp } from "../lib/catalog";
 import { BROWSE_ENTRY, CANVAS_ENTRY, CHAT_ENTRY, SLOTS, STARTERS, TUCKED, isExploreApp, mayListFiles, slotKeys, standInKeys, starterKey } from "../lib/public-apps";
 import { mine } from "../lib/brought";
-import { earlierHome, shownPins, tellFull, toldEarlier } from "../lib/home-sync";
+import { earlierHome, homeHere, shownPins, tellFull, toldEarlier } from "../lib/home-sync";
 import { browseAt, openBrowse } from "../lib/open-browse";
 import { pressedInAlto } from "../lib/first-open";
 import { alreadyOffered } from "../lib/offered";
 import { useFiles } from "../lib/use-files";
 import { useOpenApp } from "../lib/use-open-app";
 import { copyOf, firstPartyDids } from "../../app-moves";
-import { CloudError, useAccount, type CloudTrashed, type Invite } from "../lib/cloud";
+import { CloudError, accountNow, useAccount, type CloudTrashed, type Invite } from "../lib/cloud";
 import { signIn } from "../lib/sign-in";
 import { Toasts, type Toast } from "alto-ui/kit/toasts";
 import { onHostsChanged } from "../lib/live-workers/saved-hosts";
@@ -103,11 +104,14 @@ const AppInfo = lazy(() => import("../components/AppInfo").then((m) => ({ defaul
  */
 const SHELL_KEYS = new Set([STORE_ID, ...Object.keys(SLOTS)]);
 /**
- * What a signed-out Home starts with, on the desktop (lib/public-apps.ts STARTERS: Stickies and Canvas): their folders
+ * What a signed-out Home starts with, on the desktop (lib/public-apps.ts STARTERS: Canvas and Stickies): their folders
  * here are public, so they are for everyone, not only for who has the store, and each entry is the catalog's. One is
  * there until the person has the app, which the first click adds. Removed, it stays off Home, and the store puts it back.
  */
 const starters = () => STARTERS.flatMap((raw) => catalogEntry(raw) ?? []);
+
+/** How long Home waits for the account's, the first time someone is signed in here. */
+const FIRST_HOME_MS = 3_000;
 
 /** Whether the person is on touch now (lib/input-mode.ts): which gesture a toast names. */
 const touched = () => document.documentElement.dataset.input === "touch";
@@ -213,10 +217,28 @@ export function Dashboard() {
     if (wantsStore) navigate(STORE_PATH, { replace: true });
   }, [wantsStore]);
   const account = useAccount().status;
+  // Whose Home it is, known before the sign-in is read where this browser knew it last (lib/person-here.ts).
+  const person = account === "signed-in" ? undefined : personHere();
+  const unknown = account === "loading" && person === undefined;
+  const guest = account !== "signed-in" && !unknown && !person;
+  /** What Home starts with is there: no icon shows before, so that none moves when it comes. */
+  const [begun, setBegun] = useState(false);
   // A signed-out Home starts with Welcome, a Canvas board that says what Alto is: once (lib/apps.ts welcomeHome).
   useEffect(() => {
-    if (account === "signed-out" || account === "unavailable") void welcomeHome(CANVAS_ENTRY.id).catch(() => {});
-  }, [account]);
+    if (unknown) return;
+    void (async () => {
+      const now = accountNow();
+      if (guest) {
+        if (await welcomeHome(CANVAS_ENTRY.id)) await readHome.current();
+      } else if (now.status === "signed-in") {
+        // Their first time in this browser: their Home and the store come from the account, unless that takes long.
+        const joined = homeHere(now.user.id).then(async (had) => had || (await storeAsked(), await readHome.current()));
+        await Promise.race([joined, new Promise((r) => setTimeout(r, FIRST_HOME_MS))]);
+      }
+    })()
+      .catch(() => {})
+      .then(() => setBegun(true));
+  }, [unknown, guest]);
   const homeRef = useRef<HTMLDivElement>(null);
   // The apps with a tab open, by their keys: a screen reader hears that they are open.
   const tabs = useTabs();
@@ -502,7 +524,7 @@ export function Dashboard() {
   };
   // Signed out (or where there is no sign-in), Home starts with the apps everyone gets: each until the person has it.
   // One they removed is off Home (`off`, below).
-  const first = apps && (account === "signed-out" || account === "unavailable") ? starters().filter((e) => !copyOf(homeApps, e.id) && !leaving(e.id)) : [];
+  const first = apps && guest ? starters().filter((e) => !copyOf(homeApps, e.id) && !leaving(e.id)) : [];
   for (const e of first) {
     const key = starterKey(e.id);
     notHere.set(key, e);
@@ -639,6 +661,12 @@ export function Dashboard() {
     setSaved((was) => ({ ...was, ...home }));
     void setHomeLayout(home).catch(fail);
   };
+  // A file or a folder put on a guest's Home has its place from when it shows: an app that comes later goes after it.
+  // Signed in, home-sync.ts gives it one.
+  const unplaced = guest && begun && !dragged ? own.find((k) => pinOf(k) && !saved.order.includes(k)) : undefined;
+  useEffect(() => {
+    if (unplaced) saveLayout(own.filter((k) => !SHELL_KEYS.has(k) || saved.order.includes(k)));
+  }, [unplaced]);
   /**
    * Takes icons (the picked ones, or one's menu's) off Home, as aiellie.apps' Apps does (apps/apps/src/chosen.tsx
    * every.hide): Browse has them and puts them back, and so does the toast.
@@ -666,7 +694,7 @@ export function Dashboard() {
   /** What the tips' top tip has Home put up (components/Tips.tsx `shows`): its drop prompt, for Drop an app file. */
   const [tipShows, setTipShows] = useState<TipShows>();
   /** The apps here are still being read. The page's skeleton stands for it (SkeletonReveal), and nothing says the page is empty meanwhile. */
-  const waiting = (!apps || reloading) && !error;
+  const waiting = (!apps || !begun || reloading) && !error;
   // A pull from Home's top loads it again in place, the whole of it: its apps and files, every host's, and with them
   // its widgets, which go while it waits. The skeleton stays long enough to be seen (SkeletonReveal shows it after
   // 300 ms), so the pull always says it did something.
@@ -794,7 +822,7 @@ export function Dashboard() {
       {/* Home's own shape once it is known, loading again (a pull): its icons and widgets where they are; until then, any. */}
       <SkeletonReveal
         loading={waiting}
-        skeleton={apps && view.show === "grid" ? <AppGrid items={iconsAt(layout)} className={homeGrid} skeleton /> : <AppsSkeleton view={view.show} />}
+        skeleton={apps && begun && view.show === "grid" ? <AppGrid items={iconsAt(layout)} className={homeGrid} skeleton /> : <AppsSkeleton view={view.show} />}
       >
         {!apps || waiting ? null : view.show === "list" ? (
           // The same apps as rows in a card, each with what it does.
