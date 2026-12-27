@@ -67,13 +67,13 @@ These six settings belong to one embed. To change them, destroy it and create an
 | Option | Value |
 | --- | --- |
 | `src` (required) | A bundle URL as a string or `URL`, signed bytes as `ArrayBuffer` or `Uint8Array`, or a `RemoteSrc`. An unsigned bundle needs a URL on the host page’s origin. |
-| `did` | Expected identity of a signed bundle. A different signing identity fails with `wrong-app`. Omit `did` for a remote website. |
+| `did` | The full ID from your [signed release](#/distribute), such as `did:web:example.com:apps:reader`. A different signing identity fails with `wrong-app`. Omit `did` for a remote website. |
 | `sandbox` | Sandbox origin template containing `{key}`. Most sites can omit it. |
 | `salt` | A stable private value for a signed copy. See [copy origins](02-host-loader.md#copyorigin). |
 | `trustStore` | Where the site remembers app identity and update history. See [trust](02-host-loader.md#trust). |
 | `spendStore` | Where the page keeps AI usage estimates. See [spending](03-host-services.md#spending). |
 
-`RemoteSrc` is `{ remote, start? }`. Give `remote` the app’s web URL as a string or `URL` and `start` a path starting with `/`. The site must link a web app manifest and allow the sandbox to fetch its assets without cookies. [Compare sources](#/host-options/pick-a-source).
+`RemoteSrc` is `{ remote, start? }`. Give `remote` the app’s web URL as a string or `URL` and `start` a path starting with `/`. Use public HTTPS on port 443. The site must link a web app manifest and serve the page, manifest, icons and assets with `Access-Control-Allow-Origin: *`. The sandbox fetches them without cookies. [Compare sources](#/host-options/pick-a-source).
 
 ## Live options
 
