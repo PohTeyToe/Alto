@@ -15,7 +15,7 @@ const library: Place[] = [
   { label: "The app", description: "Canvas is the tool. Use the same app to open Saturday route or Welcome.", desktop: [635, 150, 125, 113], phone: [135, 149, 120, 113] },
   { label: "This device", description: "Look inside for Saturday route. Files here stay in this browser, even after you sign out.", desktop: [893, 150, 125, 95], phone: [10, 265, 121, 96] },
   { label: "Alto cloud", description: "Open this location after signing in. Check for your board inside it before switching devices.", desktop: [506, 150, 125, 95], phone: [10, 149, 121, 96] },
-  { label: "Check a file", picture: "location", description: "Right-click a file or touch and hold it. Choose Get info and scroll to Details. The Location row says “This device.” You can only open this board in the original browser.", desktop: [719, 300, 298, 44], phone: [80, 307, 299, 45] },
+  { label: "Check a file", picture: "location", description: "Right-click a file or touch and hold it. Choose Get info. The line under the name ends in “This device.” You can only open this board in the original browser.", desktop: [787, 120, 129, 22], phone: [149, 120, 129, 22] },
 ];
 
 const route: Place[] = [
