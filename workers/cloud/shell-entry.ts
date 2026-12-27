@@ -22,7 +22,7 @@ import { leaving, readJson, readRequestCapped } from "./bodies";
 import { modelCall } from "./ai";
 import { MAX_AI_REQUEST } from "../dashboard/src/lib/ai-call";
 import { parseLimitAlone, parsePolicy } from "./ai-account";
-import { aiByRole, pickHolder } from "./roles";
+import { aiByRole, insteadOf, pickHolder } from "./roles";
 import { adminRoute } from "./admin-changes";
 import { mintCall, mintDeploy, mintPublic, mintSign, mintSignParts, mintSignSecrets, publishApp, publishing, unpublishApp } from "./mint";
 import { MAX_DEPLOY_BYTES, MintError, parseMintPath } from "./mint-core";
@@ -150,7 +150,8 @@ function driveOp(body: Record<string, unknown> | null): DriveOp | undefined {
 /**
  * Settings' AI (the user's own): GET /ai (key saved?, each app's policy and
  * spend today), PUT|DELETE /ai/key, PUT /ai/apps (policies by app), GET
- * /ai/refused (an app server's call refused since a time), and POST
+ * /ai/refused (an app server's call refused since a time), GET|PUT /ai/instead (whether another provider may answer
+ * an app whose own the AI gateway app has no key for), and POST
  * /ai/call, the shell's own model calls for an app.
  */
 /**
@@ -238,6 +239,13 @@ export async function pushRoute(request: Request, path: string, user: string, en
   return fail("not-found", "Not found", 404);
 }
 
+/** A page's model hint as the gateway protocol names a model: a bare id by the provider whose names start so, and one of nobody's names none. */
+function withProvider(model: string): string | null {
+  if (model.includes("/")) return model;
+  const by = model.startsWith("claude-") ? "anthropic" : model.startsWith("gpt-") ? "openai" : model.startsWith("gemini-") ? "google" : undefined;
+  return by ? `${by}/${model}` : null;
+}
+
 async function aiRoute(request: Request, path: string, user: string, env: Env, exports: any, waitUntil: (p: Promise<unknown>) => void): Promise<Response> {
   const account = exports.AiAccount.getByName(user);
   const body = () => objectBody(request, MAX_AI_REQUEST);
@@ -287,6 +295,19 @@ async function aiRoute(request: Request, path: string, user: string, env: Env, e
       };
       return json({ ok: true, decided: answer(decided) });
     }
+    // Whether another provider may answer an app whose own the AI gateway app has no key for (roles.ts insteadOf).
+    if (path === "/ai/instead" && request.method === "GET") {
+      const app = new URL(request.url).searchParams.get("app") ?? "";
+      if (!aiApp(app)) return fail("bad-did", "Name the app by its DID, or its URL for an app from a URL.", 400);
+      return json(await insteadOf(exports, user, app));
+    }
+    if (path === "/ai/instead" && request.method === "PUT") {
+      const { app, use, name, ok } = await body();
+      if (typeof app !== "string" || !aiApp(app)) return fail("bad-did", "Name the app by its DID, or its URL for an app from a URL.", 400);
+      if (typeof use !== "string" || !/^[a-z]{1,20}$/.test(use) || typeof name !== "string" || name.length > 40 || typeof ok !== "boolean") return fail("bad-request", "Send { app, use, name, ok }.", 400);
+      await account.setInstead(user, await storageDid(exports, app), use, { ok, name });
+      return json({ ok: true });
+    }
     if (path === "/ai/call" && request.method === "POST") {
       const { app, model, options } = await body();
       if (typeof app !== "string" || !aiApp(app)) return fail("bad-did", "Name the app by its DID, or its URL for an app from a URL.", 400);
@@ -296,7 +317,7 @@ async function aiRoute(request: Request, path: string, user: string, env: Env, e
         user,
         app,
         {
-          modelId: typeof model === "string" ? (model.includes("/") ? model : `anthropic/${model}`) : null,
+          modelId: typeof model === "string" ? withProvider(model) : null,
           streaming: true,
           body: new TextEncoder().encode(JSON.stringify(options ?? {})),
           signal: request.signal,

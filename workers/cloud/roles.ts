@@ -11,13 +11,18 @@
 // AiAccount, as before). With one, the host still asks AiAccount whether the person allowed the calling app AI at all
 // (the same grant and prompt), then sends the call to the holder in the gateway's wire protocol, which keeps its own
 // keys and spend.
+//
+// Where the holder has no key for the provider the app asked for, another of its providers may answer only as the person
+// said for this app (AiAccount instead): each call carries that (AI_INSTEAD_HEADER). One the holder refuses for it
+// ("other-provider") is noted, for the shell to ask as the call fails, or once the app is next opened (insteadOf).
 import { appRunner, appStore, storageDid } from "./did-alias";
 import { fail } from "./answers";
 import { readRequestCapped } from "./bodies";
 import { isPlatformHeader } from "../dashboard/src/lib/cloud-headers";
 import { type Call, log } from "./worker";
-import { AI_GATEWAY_PATH, OLD_AI_GATEWAY_PATH, ROLES, isRole, lacksHome, mayHoldRole, type RoleName, type RolesState } from "../dashboard/src/lib/roles";
+import { AI_GATEWAY_PATH, AI_INSTEAD_HEADER, AI_INSTEAD_PATH, OLD_AI_GATEWAY_PATH, ROLES, isRole, lacksHome, mayHoldRole, type RoleName, type RolesState } from "../dashboard/src/lib/roles";
 import { MAX_AI_REQUEST } from "../dashboard/src/lib/ai-call";
+import type { InsteadAnswers, OtherProvider } from "../dashboard/src/lib/ai-spend";
 import { parseDid } from "../dashboard/src/lib/swbn/identity";
 import type { Deployed } from "./deploy";
 
@@ -110,22 +115,51 @@ export async function aiByRole(
   user: string,
   caller: string,
   call: { modelId: string | null; streaming: boolean; body: Uint8Array<ArrayBuffer> | Request; signal?: AbortSignal },
-  grant: () => Promise<GatewayRefusal | undefined>,
+  grant: AiGrant,
 ): Promise<Response | undefined> {
   const holder = (await rolesOf(exports, user)).holders["ai-gateway"];
   if (!holder) return undefined;
-  const refused = await grant();
-  if (refused) return refusal(refused);
+  const granted = await grant.ask();
+  if ("code" in granted) return refusal(granted);
   const body = call.body instanceof Request ? await readRequestCapped(call.body, MAX_AI_REQUEST) : call.body;
   if (!body) return refusal({ status: 413, type: "invalid_request_error", code: "too-large", message: "The AI request is over 4 MB." });
   const headers = new Headers({ "content-type": "application/json", "ai-language-model-streaming": String(call.streaming) });
   if (call.modelId) headers.set("ai-language-model-id", call.modelId);
+  // None from an AiAccount still on the version before: the holder does as it did then.
+  if (granted.instead) headers.set(AI_INSTEAD_HEADER, Object.entries(granted.instead).map(([use, { ok }]) => (ok ? use : `!${use}`)).join(",") || "none");
   let res = await toHolder(exports, { user, role: "ai-gateway", holder, caller, path: AI_GATEWAY_PATH, headers, body, signal: call.signal });
   // A holder on a build from before the Alto rename serves only the old path, and answers 404 at the new one.
   if (res.status === 404) {
     await res.body?.cancel().catch(() => {});
     res = await toHolder(exports, { user, role: "ai-gateway", holder, caller, path: OLD_AI_GATEWAY_PATH, headers, body, signal: call.signal });
   }
+  if (res.status === 403) {
+    const said = (await res.clone().json().catch(() => null)) as { error?: { code?: string; asked?: string } } | null;
+    if (said?.error?.code === "other-provider" && said.error.asked) await grant.refusedProvider(said.error.asked);
+  }
   log("ai", { app: parseDid(caller) ? caller : "url-app", status: res.status, model: call.modelId, via: "role", holder });
   return res;
+}
+
+/** The person's AI grant for one app (AiAccount): asked for before a call, and told of a provider its holder has no key for. */
+export interface AiGrant {
+  ask(): Promise<GatewayRefusal | { instead?: InsteadAnswers }>;
+  refusedProvider(asked: string): Promise<void>;
+}
+
+/**
+ * The question the shell is to ask before another provider answers `caller` (ai-spend.ts OtherProvider), as the holder has
+ * it now: a key added since leaves none. `answer`: what the person said to it before.
+ */
+export async function insteadOf(exports: any, user: string, caller: string): Promise<{ question: OtherProvider; answer?: boolean } | null> {
+  const holder = (await rolesOf(exports, user)).holders["ai-gateway"];
+  if (!holder) return null;
+  const kept: { answers: InsteadAnswers; asked?: string } = await exports.AiAccount.getByName(user).instead(await storageDid(exports, caller));
+  const body = new TextEncoder().encode(JSON.stringify({ asked: kept.asked }));
+  const headers = new Headers({ "content-type": "application/json" });
+  const res = await toHolder(exports, { user, role: "ai-gateway", holder, caller, path: AI_INSTEAD_PATH, headers, body });
+  // A holder on a build from before the question has none.
+  const question = res.ok ? ((await res.json()) as OtherProvider | null) : null;
+  if (!question) return null;
+  return { question, answer: kept.answers[question.use]?.ok };
 }

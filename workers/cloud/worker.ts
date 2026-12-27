@@ -57,13 +57,13 @@ import { declares, notDeclared, type Api } from "../dashboard/src/lib/swbn/manif
 import { AiAccount } from "./ai-account";
 import { appRunner, appStore, storageDid, type StorageDid } from "./did-alias";
 import type { StoreAbout } from "./app-store";
-import { aiByRole } from "./roles";
+import { type AiGrant, aiByRole } from "./roles";
 import { listedHolders, type RoleName, type RolesState } from "../dashboard/src/lib/roles";
 import { MintStore, mintOrigin, mintPublic } from "./mint";
 import { parseMintPath } from "./mint-core";
 import { ownTownFile } from "./town";
 import { ConnectionsAccount } from "./connections-account";
-import { NO_KEY_MESSAGE, overLimitMessage } from "../dashboard/src/lib/ai-spend";
+import { NO_KEY_MESSAGE, overLimitMessage, type InsteadAnswers } from "../dashboard/src/lib/ai-spend";
 import { DriveError, ROOT, Tree, type DriveFile, type Folder } from "./drive";
 import { HomeRecords, type HomeAnswer, type HomeWrite } from "./home-layout";
 import { Directory as HandleDirectory, type About, type Holder, type Standing } from "./handles";
@@ -1341,13 +1341,20 @@ const REFUSALS: Record<string, (limit?: number | null, spent?: number) => Refusa
 };
 
 /**
- * The person's AI grant for `app` alone, for a call their AI gateway app serves (roles.ts aiByRole): its refusal, if any.
+ * The person's AI grant for `app` alone, for a call their AI gateway app serves (roles.ts aiByRole): its refusal, or what
+ * they said to another provider answering it.
  * The grant, like the limit and the spend below, is the app's under the DID its data is kept by (did-alias.ts).
  */
-export function aiGrant(exports: any, user: string, app: string): () => Promise<Refusal | undefined> {
-  return async () => {
-    const r: { refused: string } | { ok: true } = await exports.AiAccount.getByName(user).grant(await storageDid(exports, app));
-    return "refused" in r ? REFUSALS[r.refused]!() : undefined;
+export function aiGrant(exports: any, user: string, app: string): AiGrant {
+  const account = exports.AiAccount.getByName(user);
+  return {
+    async ask() {
+      const r: { refused: string } | { ok: true; instead?: InsteadAnswers } = await account.grant(await storageDid(exports, app));
+      return "refused" in r ? REFUSALS[r.refused]!() : { instead: r.instead };
+    },
+    async refusedProvider(asked) {
+      await account.refusedProvider(await storageDid(exports, app), asked);
+    },
   };
 }
 

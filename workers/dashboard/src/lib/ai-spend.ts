@@ -17,8 +17,27 @@ export interface AiSummary {
   /** `is`: which key it is (keyId), so a device knows its own copy of it. */
   key: { saved: boolean; hint?: string; is?: string };
   /** Per app DID: the policy (null: never asked) and today's spend in micro-dollars. */
-  apps: Record<string, { policy: AppPolicy | null; spent: number }>;
+  apps: Record<string, { policy: AppPolicy | null; spent: number; instead?: InsteadAnswers }>;
 }
+
+/**
+ * The person's AI gateway app has no key for the provider an app asks for, and another would answer: what Alto asks them
+ * (ai-instead.ts), as the gateway app says it.
+ */
+export interface OtherProvider {
+  /** The provider that would answer: its id, and its name. */
+  use: string;
+  name: string;
+  /** The names of those without a key: the one the app asked for, or with `before` each it may ask for. */
+  asked: string[];
+  /** The one it asked for is none the gateway app has a place for a key of. */
+  unknown?: true;
+  /** The app called before Alto asked, so `use` answers it until the person says otherwise. */
+  before?: true;
+}
+
+/** What the person said for one app, by the id of the provider that takes over. */
+export type InsteadAnswers = Record<string, { ok: boolean; name: string }>;
 
 /** The model a call gets when the app names none, or one that isn't a Claude model id. */
 export const DEFAULT_MODEL = "claude-haiku-5-5";

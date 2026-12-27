@@ -12,7 +12,7 @@ import { loggedAlarm } from "./alarm-error";
 import { aiKeysSecret, keyHint, keysKey, openKey, sealKey } from "./ai-keys";
 import { decide, forget, stricterGrant, wakeBy, type By, type Ledger } from "./decided";
 import { keyId } from "../dashboard/src/lib/key-id";
-import { DEFAULT_LIMIT, fitCall, limitMicros, parseLimit, utcDay, type AiDecision, type AiSummary, type AppPolicy, type CallCost, type SpendLimit } from "../dashboard/src/lib/ai-spend";
+import { DEFAULT_LIMIT, fitCall, limitMicros, parseLimit, utcDay, type AiDecision, type AiSummary, type AppPolicy, type CallCost, type InsteadAnswers, type SpendLimit } from "../dashboard/src/lib/ai-spend";
 
 interface AiKeyEnv {
   /** Secret: 32 random bytes, base64. Without it no key can be saved or used. */
@@ -27,7 +27,13 @@ const HOLD_MS = 30 * 60_000;
 /** How long a refusal is remembered: past the request that caused it, which asks for it (refusedSince). */
 const REFUSAL_MS = 24 * 3600_000;
 
-type AiRefusal = "ask" | "denied" | "no-key" | "over-limit";
+type AiRefusal = "ask" | "denied" | "no-key" | "over-limit" | "other-provider";
+
+/** Whether another provider may answer an app whose own the AI gateway app has no key for: the person's answers, and the one a refused call asked for. */
+interface Instead {
+  answers: InsteadAnswers;
+  asked?: string;
+}
 
 interface StoredKey {
   iv: string;
@@ -263,14 +269,30 @@ export class AiAccount extends DurableObject<AiKeyEnv> {
   /**
    * For a call the person's AI gateway app serves (workers/cloud/roles.ts): only whether they allowed `did` AI, as
    * begin() decides it before the key; the key, the limit and the spend are the gateway app's. A refusal is remembered
-   * as begin()'s is, so the shell asks.
+   * as begin()'s is, so the shell asks. `instead`: what they said to another provider answering it.
    */
-  grant(did: string): { ok: true } | { refused: "ask" | "denied" } {
+  grant(did: string): { ok: true; instead: InsteadAnswers } | { refused: "ask" | "denied" } {
     const policy = this.#policies()[did];
     const refused = !policy ? "ask" : !policy.allowed ? "denied" : undefined;
-    if (!refused) return { ok: true };
+    if (!refused) return { ok: true, instead: this.instead(did).answers };
     this.#refused(did, refused);
     return { refused };
+  }
+
+  instead(did: string): Instead {
+    return this.ctx.storage.kv.get<Instead>(`instead:${did}`) ?? { answers: {} };
+  }
+
+  /** The gateway app refused `did`'s call for the provider `asked`: kept until the person answers, however long that is. */
+  refusedProvider(did: string, asked: string) {
+    this.ctx.storage.kv.put(`instead:${did}`, { ...this.instead(did), asked });
+    this.#refused(did, "other-provider");
+  }
+
+  /** The person's answer to `use` taking `did`'s calls. */
+  setInstead(user: string, did: string, use: string, answer: { ok: boolean; name: string }) {
+    this.#bind(user);
+    this.ctx.storage.kv.put(`instead:${did}`, { answers: { ...this.instead(did).answers, [use]: answer } } satisfies Instead);
   }
 
   #refused(did: string, refused: AiRefusal) {
@@ -290,7 +312,8 @@ export class AiAccount extends DurableObject<AiKeyEnv> {
     const spend = this.#spend();
     const apps: AiSummary["apps"] = {};
     for (const did of new Set([...Object.keys(policies), ...Object.keys(spend)])) {
-      apps[did] = { policy: policies[did] ?? null, spent: spend[did] ?? 0 };
+      const { answers } = this.instead(did);
+      apps[did] = { policy: policies[did] ?? null, spent: spend[did] ?? 0, ...(Object.keys(answers).length ? { instead: answers } : {}) };
     }
     if (!stored) return { key: { saved: false }, apps };
     let is: string | undefined;
