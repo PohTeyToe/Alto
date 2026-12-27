@@ -626,6 +626,7 @@ export async function replaceBundle(
       ...base.updates,
       ...followChannel(base, ready.manifest),
       available: undefined,
+      newest: undefined,
       pending: undefined,
     },
     pendingBundle: undefined,

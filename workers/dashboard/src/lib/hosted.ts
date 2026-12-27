@@ -235,6 +235,7 @@ export async function saveHosted(
         ...prev?.updates,
         pending: undefined,
         available: undefined,
+        newest: undefined,
         ...(updating && { updated: { from: updating.version, fromBuild: updating.build, ...got, at: Date.now() }, lastError: undefined }),
       } : undefined,
       key,
