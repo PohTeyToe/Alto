@@ -21,11 +21,6 @@ import { readRequestCapped } from "./bodies";
 
 export { ALTO_GATEWAY_KEY };
 
-/** "anthropic/claude-…" picks that Claude model (claudeModel); any other id is a hint for the default. */
-function modelFor(id: string | null): string {
-  return claudeModel(/^anthropic\/(.*)$/.exec(id ?? "")?.[1]);
-}
-
 /** A request for Alto's gateway: the Vercel gateway host with Alto's key. */
 export function isAltoGatewayCall(request: Request): boolean {
   const url = new URL(request.url);
@@ -107,7 +102,7 @@ export async function modelCall(
   } catch (e) {
     return gatewayError(400, "invalid_request_error", plain(e).message);
   }
-  const modelId = modelFor(call.modelId);
+  const modelId = claudeModel(call.modelId);
   const asked = Number(options.maxOutputTokens);
   // As asked, up to the most any model writes (the provider lowers it to this model's most); unset, the default.
   options.maxOutputTokens = Number.isFinite(asked) && asked > 0 ? Math.min(Math.floor(asked), MAX_OUTPUT_TOKENS) : DEFAULT_OUTPUT_TOKENS;

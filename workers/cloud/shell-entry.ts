@@ -319,7 +319,7 @@ async function aiRoute(request: Request, path: string, user: string, env: Env, e
       );
       if (byRole) return byRole;
       const res = await modelCall(
-        { modelId: typeof model === "string" ? `anthropic/${model}` : null, streaming: true, options, signal: request.signal },
+        { modelId: typeof model === "string" ? model : null, streaming: true, options, signal: request.signal },
         aiBudget(exports, user, app, waitUntil),
       );
       // An app from a URL by its origin and label, as error reports name it: never the URL's path.

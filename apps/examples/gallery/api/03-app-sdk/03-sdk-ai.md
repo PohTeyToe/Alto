@@ -50,7 +50,7 @@ export async function title(text, signal) {
 | `initialPrompts` | An array of `LanguageModelMessage` objects. Put any system message first here. |
 | `expectedInputs`, `expectedOutputs` | Arrays of objects with `type`. Input accepts `text` and `image`. Output supports `text`. Use voice transcription for audio. |
 | `tools` | An array of `LanguageModelTool` objects. See [tool calls](#tool-calls). |
-| `model` | A hint. The host selects the model. Give a Claude model by its own name, such as `claude-sonnet-5-6`, and any other as `provider/model`, such as `openai/o3`. [AI Gateway](#/ai-and-voice/use-another-provider) can route a call to a different provider with the user’s permission. |
+| `model` | A hint. The host selects the model. Name a Claude model with or without its provider, `claude-sonnet-5-6` or `anthropic/claude-sonnet-5-6`, and any other as `provider/model`, such as `openai/o3`. If you name none, Alto’s built-in AI uses Claude Haiku 5.5. [AI Gateway](#/ai-and-voice/use-another-provider) can route a call to a different provider with the user’s permission. |
 | `temperature`, `topK`, `thinkingEffort` | Sampling and reasoning hints. Effort can be `none`, `low`, `medium` or `high`. Support varies. |
 | `maxOutputTokens` | A positive integer per call, including reasoning. The default is 4,096. The host may reduce it. |
 | `signal`, `monitor` | Cancel setup with an AbortSignal. A monitor can listen for `downloadprogress`. The current hosted model needs no local download. |
