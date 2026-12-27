@@ -8,22 +8,24 @@
  * A CLI trusts the keys it was built with, so one that never got a release with new keys can't get past the old ones. This
  * package brings them: when it was built after the installed release and pins other keys, it installs the release anew.
  *
- * The release goes in a folder of this account's own, laid out as an npm global prefix, which is what the CLI updates.
+ * The release goes in a folder of this account's own, laid out as the CLI's updater leaves an npm global prefix: each
+ * release in a folder of its own, a link to the current one. A command still running from an older release keeps it, and
+ * the updater removes that folder by its own rule (self-update.ts sweep), never this file.
  * npm's own global folder stays npm's: installing, updating or removing this package never meets a file the CLI wrote.
  */
 import { execFile } from "node:child_process";
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, renameSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, renameSync, rmSync, symlinkSync, utimesSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
-import { dirname, join } from "node:path";
+import { dirname, join, relative } from "node:path";
 import { pathToFileURL } from "node:url";
 import { promisify } from "node:util";
+import { RELEASES } from "../../cli/src/edition.ts";
 import { RELEASE_KEYS, verifyRelease } from "../../cli/src/release.ts";
 
 const SITE = "https://alto-os.com";
 /** When the code this package was built from was committed, as a release's dist/stamp.json says it, in seconds (vite.config.ts). */
 declare const __STAMP__: number;
-const data = process.env.XDG_DATA_HOME || join(homedir(), ".local/share");
-const home = join(data, "alto-cli");
+const home = join(process.env.XDG_DATA_HOME || join(homedir(), ".local/share"), "alto-cli");
 /** The CLI's command in `home`, which an update never leaves missing (self-update.ts pointAt). */
 const command = join(home, "bin/alto");
 
@@ -53,15 +55,25 @@ function npm(args: string[]) {
   return promisify(execFile)(existsSync(beside) ? beside : "npm", args);
 }
 
-/** Installs the release the site serves into `home`: made beside it, then renamed, so several runs at once each find a whole one. */
+/** Puts a link at `path` by a rename, so whoever opens it finds the old one or the new one. */
+function relink(path: string, target: string): void {
+  mkdirSync(dirname(path), { recursive: true });
+  const next = `${path}.${process.pid}`;
+  rmSync(next, { force: true });
+  symlinkSync(relative(dirname(path), target), next);
+  renameSync(next, path);
+}
+
+/** Installs the release the site serves beside those in `home`, then links to it. */
 async function install(): Promise<void> {
   const { version, stamp, build, signature } = await (await get("/alto-cli.json?names=alto-cli")).json();
   const tgz = new Uint8Array(await (await get("/alto-cli.tgz")).arrayBuffer());
   if (!verifyRelease(tgz, { name: "alto-cli", version, stamp, build }, signature)) throw new Error(`the signature of the release ${SITE} serves doesn't verify`);
-  mkdirSync(data, { recursive: true });
-  const made = mkdtempSync(`${home}-`);
-  const replaced = `${made}-replaced`;
-  const clean = () => [made, replaced].forEach((dir) => rmSync(dir, { recursive: true, force: true }));
+  const releases = join(home, "lib", RELEASES);
+  mkdirSync(releases, { recursive: true });
+  const made = mkdtempSync(join(releases, `${build}-`));
+  let linked = false;
+  const clean = () => linked || rmSync(made, { recursive: true, force: true });
   const stop = () => process.exit(130);
   process.on("exit", clean).on("SIGINT", stop).on("SIGTERM", stop);
   try {
@@ -70,15 +82,14 @@ async function install(): Promise<void> {
     // As self-update.ts installs a release.
     await npm(["install", "--global", "--prefix", made, "--allow-file=all", "--ignore-scripts", "--no-audit", "--no-fund", "--loglevel=error", file]);
     rmSync(file);
-    try {
-      renameSync(made, home);
-    } catch (error) {
-      // Another run was faster, or what's there has other keys or isn't a whole CLI.
-      if (current()) return;
-      if (!existsSync(home)) throw error;
-      renameSync(home, replaced);
-      renameSync(made, home);
-    }
+    // Another run was faster.
+    if (current()) return;
+    // The updater counts from when a release was replaced.
+    if (existsSync(command)) utimesSync(join(dirname(realpathSync(command)), "../../../.."), new Date(), new Date());
+    const cli = join(home, "lib/node_modules/alto-cli");
+    relink(cli, join(made, "lib/node_modules/alto-cli"));
+    linked = true;
+    relink(command, join(cli, "bin/alto.js"));
   } finally {
     clean();
     process.off("exit", clean).off("SIGINT", stop).off("SIGTERM", stop);
