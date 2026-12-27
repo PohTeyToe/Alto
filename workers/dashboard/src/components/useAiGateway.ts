@@ -6,6 +6,9 @@ import { useAccount } from "../lib/cloud";
 import { appNamed, committedMoves } from "../lib/did-moves";
 import { loadRoles, onRolesChanged } from "../lib/roles-account";
 
+/** How often roles that couldn't be read are asked for again. */
+const UNREAD_AGAIN_MS = 5_000;
+
 /** Its name; null when Alto serves the calls itself (signed out always); undefined while that isn't known. */
 export function useAiGateway(): string | null | undefined {
   const { status } = useAccount();
@@ -13,9 +16,12 @@ export function useAiGateway(): string | null | undefined {
   useEffect(() => {
     if (status !== "signed-in") return setName(status === "loading" ? undefined : null);
     let live = true;
+    let again: ReturnType<typeof setTimeout> | undefined;
     const load = async () => {
       const roles = await loadRoles();
-      if (!roles) return;
+      if (!live) return;
+      clearTimeout(again);
+      if (!roles) return void (again = setTimeout(() => void load(), UNREAD_AGAIN_MS));
       const holder = roles.holders["ai-gateway"];
       const apps = holder ? await listApps() : [];
       const app = holder && (appNamed(apps, holder) ?? appNamed(apps, holder, await committedMoves().catch(() => undefined)));
@@ -25,6 +31,7 @@ export function useAiGateway(): string | null | undefined {
     const off = [onRolesChanged(() => void load()), onAppsChanged(() => void load())];
     return () => {
       live = false;
+      clearTimeout(again);
       for (const stop of off) stop();
     };
   }, [status]);

@@ -66,7 +66,7 @@ export function GrantList({ did, appName, grants, away = false }: { did: string;
             </p>
           </li>
         )}
-        {cap === "ai" && grants.ai === "granted" && gateway === null && <AiSpendRow did={did} appName={appName} />}
+        {cap === "ai" && grants.ai === "granted" && !gateway && <AiSpendRow did={did} appName={appName} />}
         {cap === "ai" && grants.ai === "granted" && gateway && (
           <li>
             <p className={settingsHint}>{gateway} counts its AI use. Alto's daily limit doesn't apply.</p>
