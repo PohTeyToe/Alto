@@ -1,6 +1,7 @@
 // An app as the search dialog's second side shows it (SearchPreview.tsx, and the Explore app's own search, apps/explore): its
 // picture, icon, name and what it is for.
-import { picture, type App } from "./AppDetails";
+import type { App } from "./AppDetails";
+import { picture } from "./picture";
 import { AppIcon } from "./AppIcon";
 import type { Strings } from "./strings";
 

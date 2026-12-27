@@ -7,7 +7,7 @@ import { Accounts } from "./Accounts";
 import { Dialog } from "./Dialog";
 import { Menu, MenuItem } from "./Menu";
 import { useIsMobile } from "./Panels";
-import { AiSpendRow } from "./SpendLimit";
+import { GrantList, useGrants } from "./GrantList";
 import { useArmed } from "./useArmed";
 import { loadCloudAi, onCloudAiChanged, removeCloudKey, saveCloudKey, type CloudAi } from "../lib/ai-account";
 import { isUnread, UNREAD_WORDS, useAccount } from "../lib/cloud";
@@ -22,8 +22,7 @@ import {
   type VoiceChoice,
 } from "../lib/capabilities/settings";
 import { VOICE_PROVIDERS } from "../lib/capabilities/voice";
-import { onOutboxChanged, pendingOf, type AccountCap } from "../lib/grant-outbox";
-import { CAPABILITIES, PROVIDERS, allGrants, isProvider, onPermissionsChanged, setGrant, type Capability, type Kept, type ProviderCapability } from "../lib/permissions";
+import { CAPABILITIES, PROVIDERS, type ProviderCapability } from "../lib/permissions";
 import {
   disconnect,
   finishConnect,
@@ -36,7 +35,6 @@ import {
   type CustomConnection,
   type SharedConnection,
 } from "../lib/connections-account";
-import { stopVoice } from "../lib/capabilities/voice";
 import { appNamed, committedMoves } from "../lib/did-moves";
 import { CHAT_ENTRY, EXPLORE_ENTRY } from "../lib/public-apps";
 import { ROLES, canHoldRole, type RoleName, type RolesState } from "../lib/roles";
@@ -51,7 +49,7 @@ import { ghostButton } from "./Button";
 import { SignInAgain } from "./SignInAgain";
 import { SESSION_APP } from "../lib/agent-sessions";
 import { ConfirmDialog } from "./HomeSheets";
-import { panelHandle, settingsAside, settingsDialog, settingsHead, settingsHint, settingsLead, settingsSaved } from "./looks";
+import { panelHandle, settingsDialog, settingsHead, settingsHint, settingsLead, settingsSaved } from "./looks";
 
 
 const settingsRow = "settings-row [.settings-pane_&]:min-h-12 [.settings-pane_&]:m-0 [.settings-pane_&]:py-3 [.settings-pane_&]:px-0 [.settings-pane_&]:border-t [.settings-pane_&]:border-t-(color:--dialog-line) flex items-center justify-between gap-3 text-body mt-3";
@@ -816,87 +814,6 @@ function KeyField({
       )}
     </form>
   );
-}
-
-const GRANT_LABEL = { granted: "Allowed", denied: "Not allowed" } as const;
-
-/** Every app's grants, revocable. Shared with App info. `away`: the app isn't on this device, so there's no Allow. */
-export function GrantList({ did, appName, grants, away = false }: { did: string; appName: string; grants: Kept; away?: boolean }) {
-  // Allow waits as a prompt's yes does: an app can open Settings, and a click meant for the app must not land on it.
-  const armed = useArmed();
-  // Signed in, a change holds at once and waits in the outbox until the account takes it: shown per grant, with why
-  // while the account refuses it (grant-outbox.ts tries again).
-  const [pending, setPending] = useState<Awaited<ReturnType<typeof pendingOf>>>({});
-  useEffect(() => {
-    const load = () => void pendingOf(did).then(setPending);
-    load();
-    return onOutboxChanged((d) => d === did && load());
-  }, [did]);
-  const [error, setError] = useState<string>();
-  const change = (cap: Capability, grant: "granted" | "denied" | undefined) => {
-    setError(undefined);
-    setGrant(did, cap, grant).catch((e: unknown) => setError(`Not saved: ${e instanceof Error ? e.message : String(e)}`));
-  };
-  const caps = Object.keys(grants) as Capability[];
-  if (caps.length === 0) return <p className={settingsHint}>Nothing asked for yet.</p>;
-  return (
-    <ul className="grant-list [.settings-pane_&_li]:min-h-12 [.settings-pane_&_li]:m-0 [.settings-pane_&_li]:py-3 [.settings-pane_&_li]:px-0 [.settings-pane_&_li]:border-t [.settings-pane_&_li]:border-t-(color:--dialog-line) [.settings-pane_&_li+li]:mt-0 [&_li]:flex [&_li]:items-center [&_li]:justify-between [&_li]:gap-3 [&_li]:text-body m-0 p-0 list-none [&_li+li]:mt-1.5 [.about_&>li]:py-2.5 [.about_&>li]:px-0 [.about_&>li]:text-[length:inherit] [.about_&>li+li]:m-0 [.about_&>li+li]:[box-shadow:inset_0_1px_var(--start-tile)] [.about_&+.about-list>li:first-child]:[box-shadow:inset_0_1px_var(--start-tile)] [.about_&>li]:flex [.about_&>li]:flex-wrap [.about_&>li]:items-center [.about_&>li]:justify-between [.about_&>li]:gap-[8px_12px]">
-      {caps.map((cap) => (
-        <Fragment key={cap}>
-        <li>
-          <span>{CAPABILITIES[cap].label}</span>
-          <span className={settingsSaved}>
-            <span className={settingsAside}>{GRANT_LABEL[grants[cap]!]}</span>
-            {/* A yes whose prompt has a choice (a provider's scopes, AI's daily limit) only that prompt gives, and an app not on this device has no prompt here: Turn off and Ask again, then the app asks. */}
-            {!((away || isProvider(cap) || cap === "ai") && grants[cap] !== "granted") && (
-              <button
-                type="button"
-                className={ghostButton}
-                disabled={grants[cap] !== "granted" && !armed}
-                onClick={() => {
-                  if (cap === "microphone") stopVoice(did);
-                  change(cap, grants[cap] === "granted" ? "denied" : "granted");
-                }}
-              >
-                {grants[cap] === "granted" ? "Turn off" : "Allow"}
-              </button>
-            )}
-            <button type="button" className={ghostButton} onClick={() => change(cap, undefined)}>
-              Ask again
-            </button>
-          </span>
-        </li>
-        {pending[cap as AccountCap] && (
-          <li>
-            <p className={settingsHint} role={pending[cap as AccountCap]!.error ? "alert" : "status"}>
-              {pending[cap as AccountCap]!.error
-                ? `Not saved to your account yet: ${pending[cap as AccountCap]!.error} Trying again.`
-                : "Saving to your account…"}
-            </p>
-          </li>
-        )}
-        {cap === "ai" && grants.ai === "granted" && <AiSpendRow did={did} appName={appName} />}
-        </Fragment>
-      ))}
-      {error && (
-        <li>
-          <p className={settingsHint} role="alert">
-            {error}
-          </p>
-        </li>
-      )}
-    </ul>
-  );
-}
-
-export function useGrants(): Awaited<ReturnType<typeof allGrants>> {
-  const [all, setAll] = useState<Awaited<ReturnType<typeof allGrants>>>({ known: {}, unread: [] });
-  useEffect(() => {
-    const load = () => void allGrants().then(setAll);
-    load();
-    return onPermissionsChanged(load);
-  }, []);
-  return all;
 }
 
 /** Alto's earlier chat asked for AI as an app does, under this DID: what the person answered then is still kept, and taken back here. */

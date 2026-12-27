@@ -33,7 +33,7 @@ import { runsOn } from "../lib/origins";
 import { holdsBack as deviceHold, onOldKey, type Hold } from "../lib/device-moves";
 import { appsElsewhere, holdsBack, moveStatus, type DidMove } from "../lib/did-moves";
 import { releaseLabel } from "../lib/swbn/release";
-import { GrantList, useGrants } from "./Settings";
+import { GrantList, useGrants } from "./GrantList";
 import { backendApp, mcpListing } from "../lib/backend";
 import type { McpListing } from "../lib/swbn/mcp-listing";
 import type { UpdateMode } from "../lib/swbn/updates";

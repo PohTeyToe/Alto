@@ -5,19 +5,13 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import apps from "virtual:store-apps";
 import { AppIcon } from "./AppIcon";
 import { Button, IconButton } from "./ds";
+import { picture } from "./picture";
 import type { Strings } from "./strings";
 import { besideDialog } from "../src/lib/beside-dialog";
 
 export type App = (typeof apps)[number];
 /** A tool an app's files serve agents. */
 export type Tool = { name: string; description?: string };
-
-/**
- * A picture of the app's own page (pnpm app:stub <app>, 800 by 500 at twice the size), by its name in the catalog in
- * lower case with dashes: "PR Summaries" is previews/pr-summaries.jpg. An app with no picture shows none.
- */
-const PREVIEWS = import.meta.glob<string>("./previews/*.jpg", { eager: true, import: "default" });
-export const picture = (name: string) => PREVIEWS[`./previews/${name.toLowerCase().replace(/[^a-z0-9]+/g, "-")}.jpg`];
 
 /** Where a did:web DID's document is (as src/lib/swbn/identity.ts reads it). A did:key is its own key, with no document. */
 function didDocument(did: string): string | undefined {

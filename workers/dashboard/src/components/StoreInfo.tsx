@@ -4,7 +4,7 @@
 import { Suspense, useState, useSyncExternalStore } from "react";
 import apps from "virtual:store-apps";
 import { onStoreShown, showInStore, storeShown } from "../lib/store-shown";
-import { useStore } from "../pages/Explore";
+import { useStore } from "../lib/use-store";
 import { ErrorBoundary } from "./ErrorBoundary";
 import { ExploreInfo } from "./ExploreInfo";
 import { BesidePage } from "./PagePanels";
