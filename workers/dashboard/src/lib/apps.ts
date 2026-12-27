@@ -42,7 +42,7 @@ export interface InstalledApp {
   provenance?: Provenance;
   /**
    * The DIDs of the apps on alto.town it is published as (components/PublishDialog.tsx), one for each account that published
-   * it from here: a DID is one person's. Only this device knows. One DID alone from before Dec 25, 2026.
+   * it from here: a DID is one person's. Only this device knows, and its dev app keeps them while it isn't installed (DevApp.published). One DID alone from before Dec 25, 2026.
    */
   publishedAs?: string[] | string;
   /** The random number of its first publish, the same whenever it is sent again and in every account's store. */
@@ -487,6 +487,7 @@ export async function installBundle(bytes: ArrayBuffer, source: AppSource, { ope
     bundle: ready.bundle,
     hash: await sha256Hex(ready.bundle),
     ...manifestFields(ready.manifest),
+    ...(ready.signedHere && (await listDevApps()).find((d) => d.releaseKey === ready.bundleId)?.published),
   };
   Object.assign(app, await (await import("./origins")).newPlacement(app));
   // Another install of this DID got here first (a second open, another tab): this build updates that app instead.
