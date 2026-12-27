@@ -91,19 +91,22 @@ export async function ownedFiles(app: InstalledApp): Promise<OwnedFile[]> {
 export async function forkFile(from: Pick<AppSummary, "id" | "bundleId">, liveWorker: string, intoId?: string): Promise<{ id: string; title: string }> {
   const [app, into] = await Promise.all([fileApp(from), intoId ? getApp(intoId) : undefined]);
   if (intoId && !into) throw new Error("The app is no longer installed.");
-  // The host runs a fork's copy on the fork's build, so it holds that build first.
-  const start = async (again: boolean) => forkStep(app, liveWorker, into ? { app: into.bundleId, hash: await uploadedBuild(backendApp(into), again) } : {});
-  let step = await start(false).catch((e: unknown) => {
-    // It lost the fork's build since: once more, with that sent again.
+  const copy = async (again: boolean) => {
+    // The host runs a fork's copy on the fork's build, so it holds that build first.
+    let step = await forkStep(app, liveWorker, into ? { app: into.bundleId, hash: await uploadedBuild(backendApp(into), again) } : {});
+    // A big file is copied over several calls; each goes on where the last stopped.
+    for (let n = 0; "more" in step; n++) {
+      if (n > 10_000) throw new Error("The copy didn't finish. Try again.");
+      step = await forkStep(app, liveWorker, { ...(into ? { app: into.bundleId } : {}), fork: step.more });
+    }
+    return step;
+  };
+  return copy(false).catch((e: unknown) => {
+    // It lost the fork's build since, at the last call too, and keeps nothing of the copy then: once more from the start,
+    // with that build sent again. One its publisher took out says so there.
     if (!into || !(e instanceof CloudError && e.code === "bundle-unknown")) throw e;
-    return start(true);
+    return copy(true);
   });
-  // A big file is copied over several calls; each goes on where the last stopped.
-  for (let n = 0; "more" in step; n++) {
-    if (n > 10_000) throw new Error("The copy didn't finish. Try again.");
-    step = await forkStep(app, liveWorker, { ...(into ? { app: into.bundleId } : {}), fork: step.more });
-  }
-  return step;
 }
 
 /** Forks each of `files` into the fork `intoId`, one after another. Throws once all were tried, naming how many failed. */

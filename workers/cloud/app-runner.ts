@@ -314,8 +314,10 @@ const BLANK_KNOWN_MS = 7 * 86400_000;
 const full = () => `You have ${LIMITS.liveWorkersPerUser} files of this app, the most you can own. Blank drafts count too. Move some to Trash, then try again.`;
 
 /** Why a store didn't take a file that runs the build `hash` (AppStore.claimLiveWorker): the build was taken out, or its owner has all they may. */
-const unclaimed = async (store: any, hash: string) =>
-  (await store.get(hash)) ? { error: "quota", message: full(), status: 507 } : { error: "bundle-unknown", message: "Upload this bundle to the cloud first.", status: 409 };
+const unclaimed = async (store: any, hash: string) => ({
+  ...((await store.get(hash)) ? { error: "quota", message: full(), status: 507 } : { error: "bundle-unknown", message: "Upload this bundle to the cloud first.", status: 409 }),
+  hash,
+});
 
 /** How deleting a file went: how many sign-ins in it no provider said it ended, and why the file is still here, if it is. */
 export interface Purged {
@@ -662,7 +664,7 @@ export class AppRunner extends DurableObject<Env> {
       if (over) return over;
       if (!(await store.claimLiveWorker(target.className, target.name, user, record.bundleHash))) {
         const no = await unclaimed(store, record.bundleHash);
-        return fail(no.error, no.message, no.status, { hash: record.bundleHash });
+        return fail(no.error, no.message, no.status, { hash: no.hash });
       }
       meta = { app: call.app, className: target.className, name: target.name, owner: user };
       this.#kv.put("old-people", []);
@@ -1906,9 +1908,9 @@ export class AppRunner extends DurableObject<Env> {
     const named = await this.#named(meta);
     // A fork of the app takes over where the person was: their home file's copy is the fork's home file.
     const home = app !== meta.app && (await this.#store(meta.app).homeOf(meta.owner).catch(() => null))?.name === meta.name;
-    const made: { title: string } | { error: string; message: string; status: number } | null = await target.platformForkFinish(from, named?.name ?? meta.className, named?.folder, home);
+    const made: { title: string } | { error: string; message: string; status: number; hash?: string } | null = await target.platformForkFinish(from, named?.name ?? meta.className, named?.folder, home);
     if (!made) return fail("no-fork", "No such fork is under way.", 404);
-    if ("error" in made) return fail(made.error, made.message, made.status);
+    if ("error" in made) return fail(made.error, made.message, made.status, { hash: made.hash });
     log("forked", { app: meta.app, to: app, class: meta.className });
     return json({ id, name: to.className, app, role: "owner", title: made.title }, 201);
   }
@@ -2011,7 +2013,7 @@ export class AppRunner extends DurableObject<Env> {
    * The fork is whole: it becomes its owner's file, named after the one it is a copy of ("Plan (2)"), with one member.
    * Over the owner's quota of files, nothing of it stays.
    */
-  async platformForkFinish(from: FileName, title: string, folder: string | undefined, home: boolean): Promise<{ title: string } | { error: string; message: string; status: number } | null> {
+  async platformForkFinish(from: FileName, title: string, folder: string | undefined, home: boolean): Promise<{ title: string } | { error: string; message: string; status: number; hash?: string } | null> {
     const meta = this.#forking(from);
     if (!meta) return null;
     this.#stopCopier();
