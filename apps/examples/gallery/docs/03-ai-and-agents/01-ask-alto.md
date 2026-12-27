@@ -11,7 +11,7 @@ Choose the face in the corner to open an assistant beside your work. The default
 
 ![Chat’s plus menu with Ask checked, and the mode, Ask, beside the plus. Build, Edit and Plan are above Ask. Attach files and Link a file, app or chat are below it.](../screens/chat.png)
 
-The model name beside **Send** opens a list of choices. Prices vary by model. Choosing a suggested question or project sends a request right away.
+The model name beside **Send** opens a list of choices. Prices vary by model. Choosing a suggested question or project puts the full request in the message box. Read or change it, then choose **Send**.
 
 ## Give it the right context
 

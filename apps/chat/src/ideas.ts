@@ -1,6 +1,6 @@
 // What a new conversation offers a few of, by its mode (modes.ts). The apps are each
-// small enough to write in one answer, with no server, and useful once it runs. `label` is the pill; `ask` is what is
-// sent, with enough said that the first version is the app and not a sketch of it.
+// small enough to write in one answer, with no server, and useful once it runs. `label` is the pill; `ask` is what it
+// puts in the box, to read and change before it is sent, with enough said that the first version is the app and not a sketch of it.
 
 import type { Mode } from "./modes";
 
@@ -67,6 +67,9 @@ const ASK: Idea[] = [
   { label: "Can an app work with no network?", ask: "Can the apps you make work with no network, and what stops working?" },
 ];
 const IDEAS: Record<Mode, Idea[]> = { build: BUILD, edit: EDIT, plan: PLAN, ask: ASK };
+
+/** Whether `text` is an idea as it came, with nothing of the person's own in it. */
+export const isIdea = (text: string) => Object.values(IDEAS).some((all) => all.some((idea) => idea.ask === text));
 
 /** `count` of the ideas for a mode, a different few each time. */
 export function someIdeas(mode: Mode, count: number): Idea[] {

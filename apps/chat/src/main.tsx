@@ -22,7 +22,7 @@ import { Fragment, useCallback, useEffect, useLayoutEffect, useMemo, useRef, use
 import { createRoot } from "react-dom/client";
 import type { ThreadMessage } from "@assistant-ui/react";
 import { useStatewire, type StatewireClient } from "statewire";
-import { someIdeas } from "./ideas";
+import { isIdea, someIdeas, type Idea } from "./ideas";
 import { useGateway } from "./gateway";
 import { askable, chatModel, CLAUDE_MODELS, DEFAULT_CHAT_MODEL, GPT_MODELS } from "./models";
 import type { Attached, Head, Linked, Made, Message, Part, State, Stop } from "../backend/src/chat";
@@ -290,8 +290,12 @@ function Chats({ state, loading, commands, outbox, connection, canEdit, worker, 
     setRuns(({ [chat]: _, ...rest }) => rest);
   }
 
-  /** Counts the times a message went back to its box, or out of it: the box starts again with what is in it. */
+  /** Counts the times a message went back to its box, or out of it, or an idea was put there: the box starts again with what is in it. */
   const [boxes, setBoxes] = useState(0);
+  /** Puts an idea in the box of a new conversation, to read and send. What is attached there stays. */
+  const fill = (idea: Idea) => (keep("text:new", idea.ask), setBoxes((n) => n + 1));
+  /** The idea to take the place of what the person typed, once they say so. */
+  const [replacing, setReplacing] = useState<Idea>();
   /** Sends a message, with what is `quoted` in it. One that can't be sent is back in its box, but for the quote, and this says false. */
   async function ask(text: string, own: Attached[] = [], quoted: Attached[] = []): Promise<boolean> {
     const box = fresh ? "new" : open!;
@@ -613,7 +617,7 @@ function Chats({ state, loading, commands, outbox, connection, canEdit, worker, 
               />
             </>
           ) : fresh ? (
-            <Hello canEdit={canEdit} mode={mode} onMode={pickMode} draft={!!front?.draft} made={state.chats} onOpen={go} onPick={(text) => void ask(text)}>
+            <Hello canEdit={canEdit} mode={mode} onMode={pickMode} draft={!!front?.draft} made={state.chats} onOpen={go} onPick={(idea) => (isIdea(kept<string>("text:new")?.trim() || idea.ask) ? fill(idea) : setReplacing(idea))}>
               {linked && !old?.moving ? (
                 <Notice icon={Clock01Icon} title="This link is for a conversation from Alto's earlier chat">
                   <p>It is only in this browser. You can read it here, and move it to your account.</p>
@@ -654,6 +658,9 @@ function Chats({ state, loading, commands, outbox, connection, canEdit, worker, 
       </Panels>
       <Confirm open={!!deleting} onOpenChange={(on) => !on && setDeleting(undefined)} title="Delete this conversation?" action="Delete" onAction={() => remove(deleting!)}>
         It is gone on all your devices{deleting?.original !== undefined ? ", its original too" : ""}.{deleting?.made ? ` The draft of ${deleting.made.name} stays in Library.` : ""}{old?.here.some(({ id }) => idOf(id) === deleting?.id) ? " This browser keeps its copy from Alto's earlier chat, in the list." : ""}
+      </Confirm>
+      <Confirm open={!!replacing} onOpenChange={(on) => !on && setReplacing(undefined)} title="Replace what you typed?" action="Replace" refocus={() => atEnd(document.querySelector<TagBox>(".chat-composer > .tag-field")!)} onAction={() => fill(replacing!)}>
+        The suggestion takes its place in the box. Nothing is sent yet.
       </Confirm>
       <Toasts connection={connection} canEdit={canEdit} toasts={toasts} onClose={(id) => setToasts((all) => all.filter((t) => t.id !== id))} />
     </>
@@ -844,10 +851,10 @@ function Bar({ head, waiting, canEdit, onSave, onDelete }: { head?: Head; /** Th
 }
 
 /** A new conversation: the assistant's face, and a few things to ask for, by the mode, or what it asks first (`children`). An app is changed in the conversation it was made in, so Edit offers those, unless this one is about the `draft` in front. */
-function Hello({ canEdit, mode, onMode, draft, made, onOpen, onPick, children }: { canEdit: boolean; mode: Mode; onMode: (mode: Mode) => void; draft: boolean; made: Head[]; onOpen: (chat: string) => void; onPick: (text: string) => void; children?: ReactNode }) {
+function Hello({ canEdit, mode, onMode, draft, made, onOpen, onPick, children }: { canEdit: boolean; mode: Mode; onMode: (mode: Mode) => void; draft: boolean; made: Head[]; onOpen: (chat: string) => void; onPick: (idea: Idea) => void; children?: ReactNode }) {
   const ideas = useMemo(() => someIdeas(mode, 4), [mode]);
   const apps = mode === "edit" && !draft ? [...new Map(made.filter((c) => c.made).map((c) => [c.made!.id, { label: c.made!.name, go: () => onOpen(c.id) }])).values()].slice(0, 4) : undefined;
-  const offers = apps?.length ? apps : apps ? [{ label: "Build an app first", go: () => onMode("build") }] : ideas.map((idea) => ({ label: idea.label, go: () => onPick(idea.ask) }));
+  const offers = apps?.length ? apps : apps ? [{ label: "Build an app first", go: () => onMode("build") }] : ideas.map((idea) => ({ label: idea.label, go: () => onPick(idea) }));
   return (
     <div className="chat-hello">
       <img src="/icon.svg" alt="" width={56} height={56} />
@@ -1171,6 +1178,13 @@ function takeOut(chat: string, { text, files }: Extract<Message, { from: "person
   return true;
 }
 
+/** Focuses the box, with the caret after its words. */
+function atEnd(box: TagBox) {
+  box.focus();
+  box.setSelectionRange(box.value.length, box.value.length);
+  return box;
+}
+
 function Composer({ chat, empty, running, waiting, model, gateway, onModel, mode, onMode, onSend, onStop, onProblem, mayRestart, quote, onQuoted, about, chats, read }: {
   chat: string;
   empty: boolean;
@@ -1216,7 +1230,7 @@ function Composer({ chat, empty, running, waiting, model, gateway, onModel, mode
 
   // Ready to type, where the page has the focus already: a frame may not take it.
   useEffect(() => {
-    if (document.hasFocus()) box.current!.focus();
+    if (document.hasFocus()) atEnd(box.current!);
   }, []);
 
   const add = async (list: Iterable<File>) => {
@@ -1271,8 +1285,7 @@ function Composer({ chat, empty, running, waiting, model, gateway, onModel, mode
   useLayoutEffect(() => {
     if (reading || !refocus.current) return;
     refocus.current = false;
-    box.current!.focus();
-    box.current!.setSelectionRange(text.length, text.length);
+    atEnd(box.current!);
   }, [reading]);
   const ready = !!(text.trim() || files.length) && !sending && !waiting && !running;
   async function submit(e?: FormEvent) {
