@@ -1,6 +1,7 @@
 // A design made on this device, moved into its file's LiveWorker once Alto moved the file to the person's host
 // (main.tsx). This origin's IndexedDB is only a cache (Safari wipes it at every quit), so the
 // design goes to the file and then leaves here.
+import type { MoveIn, MoveWords, Part } from "alto-ui/move-in";
 import { parseDoc } from "./model";
 import type { Op, SceneNode, Viewport } from "./model/types";
 
@@ -42,18 +43,40 @@ export function createBatches(nodes: readonly SceneNode[]): Op[][] {
   return batches;
 }
 
+/** A design this device kept for the file before it moved to a host, and how to delete it here once moved. */
+export type Kept = { id: string; json: string; done: () => Promise<unknown> };
+
 /**
- * Moves this device's design into the file: the nodes the file doesn't have yet, a batch at a time, through the file's
- * own `apply`. A move cut short (the page closed between batches) finishes on the next open: the file then holds only
- * nodes of this design, and the rest go in. A file with anything else in it (worked on since, elsewhere) is left as it
- * is, and so is the copy here. Answers the viewport to keep once the file holds every node of the design, so the copy
- * here can go; undefined when it stays (the file has other work, or the copy here can't be read).
+ * How it moves into the file `to` (alto-ui/move-in): the nodes the file doesn't have yet, a batch at a time, through the
+ * file's own `apply`, and first the viewport, which this device keeps (`look`).
  */
-export async function moveDesign(json: string, fileNodes: Readonly<Record<string, SceneNode>>, apply: (ops: Op[]) => Promise<unknown>): Promise<Viewport | undefined> {
+export function moveOf({ id, json, done }: Kept, to: string, file: () => Readonly<Record<string, SceneNode>>, apply: (ops: Op[]) => Promise<unknown>, look: (viewport: Viewport) => Promise<unknown>): MoveIn {
   const design = designToMove(json);
-  if (!design) return undefined;
-  const ids = new Set(design.nodes.map((n) => n.id));
-  if (Object.keys(fileNodes).some((id) => !ids.has(id))) return undefined;
-  for (const batch of createBatches(design.nodes.filter((n) => !(n.id in fileNodes)))) await apply(batch);
-  return design.viewport;
+  const nodes = (parts: Part[]) => parts.map((p) => p.what as SceneNode);
+  // One inside a frame somebody deleted there meanwhile stands on its own, or the file would refuse it.
+  const add = (parts: Part[]) => {
+    const here = new Set(parts.map((p) => p.id));
+    return apply(nodes(parts).map((node) => ({ type: "create", node: node.parentId !== null && !here.has(node.parentId) && !(node.parentId in file()) ? { ...node, parentId: null } : node })));
+  };
+  return {
+    key: `frame:${id}`,
+    to,
+    read: () => (design ? { parts: design.nodes.map((node) => ({ id: node.id, what: node })), own: design.viewport } : { parts: [{ id: "design", what: json }] }),
+    cant: () => (design ? undefined : { text: "A design you made signed out is only on this device", detail: "It can't be read, so it can't go into this file." }),
+    empty: () => !Object.keys(file()).length,
+    has: (node) => node in file(),
+    next: (left) => left.slice(0, createBatches(nodes(left))[0]!.length),
+    add,
+    change: add,
+    addOwn: (viewport) => look(viewport as Viewport),
+    drop: done,
+  };
 }
+
+export const MOVE_WORDS: MoveWords = {
+  moving: "Moving your design from this device…",
+  parts: (n) => `${n} ${n === 1 ? "layer" : "layers"}`,
+  own: "A design you made signed out",
+  file: "this design",
+  elsewhere: { text: "Part of a design you made signed out may still be only on this device", detail: "To finish, open the design it was moving into in this browser." },
+};

@@ -33,10 +33,10 @@ async function page(): Promise<ReactNode> {
     // is only a cache. Signed out, it stays here.
     const worker = launched ?? (actor ? await alto.liveWorkers.open(actor) : undefined);
     if (!worker) return <App storage={fileStorage(id)} backup={(json) => keepUnreadable(id, json)} />;
-    // A design this device kept for the file goes into it (move.ts), then leaves here.
-    const kept = launched ? undefined : await fileStorage(id).load().catch(() => undefined);
+    // A design this device kept for the file goes into it (move.ts), then leaves here: only into the person's own.
+    const kept = !worker.roles.includes("owner") || launched ? undefined : await fileStorage(id).load().catch(() => undefined);
     // The viewport is this device's, kept beside the file's id so it goes when the file does.
-    return <SharedFile worker={worker} viewport={fileStorage(`${id}:viewport`)} {...(kept !== undefined && { moveIn: { json: kept, done: () => forgetDesign(id) } })} />;
+    return <SharedFile worker={worker} viewport={fileStorage(`${id}:viewport`)} {...(kept !== undefined && { kept: { id, json: kept, done: () => forgetDesign(id) } })} />;
   } catch (error) {
     console.error("[frame] couldn't open the shared file:", error);
     return <Problem title="This design can't be opened" text={error instanceof CloudError || error instanceof Error ? error.message : String(error)} />;

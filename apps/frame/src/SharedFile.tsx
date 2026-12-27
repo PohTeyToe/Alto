@@ -6,6 +6,8 @@ import { alto, type LiveWorker } from "@alto-os/sdk";
 import { errorText } from "alto-ui/error-text";
 import { cloudTransport } from "@alto-os/sdk/statewire";
 import { Offline, Waiting } from "alto-ui/live";
+import { useMoveIn } from "alto-ui/move-in";
+import { MoveNotes } from "alto-ui/move-notes";
 import { createContext, useContext, useEffect, useMemo, useRef, useState } from "react";
 import { useStatewire } from "statewire";
 import type { Commands, Presence, State } from "../backend/src/host";
@@ -14,7 +16,7 @@ import { Peers } from "./canvas/Peers";
 import { emptyDoc, parseViewport, type Op, type Vec, type Viewport } from "./model";
 import { Editor, useEditor, useEditorState, VIEW_ONLY } from "./state/editor";
 import type { Storage } from "./storage";
-import { moveDesign } from "./move";
+import { MOVE_WORDS, moveOf, type Kept as KeptDesign } from "./move";
 import { HEARTBEAT_MS, newest, optimistic, peers, PRESENCE_MS, STALE_MS, track, type Seen } from "./sync";
 
 /** A cloud file keeps only its viewport on this device: its nodes are the LiveWorker's. */
@@ -104,32 +106,17 @@ function Notice() {
   );
 }
 
-/** A design this device kept for the file before it moved to a host (move.ts), and how to delete it here once moved. */
-export type MoveIn = { json: string; done: () => Promise<unknown> };
-
-export function SharedFile({ worker, viewport, moveIn }: { worker: LiveWorker; viewport: Storage; moveIn?: MoveIn }) {
+export function SharedFile({ worker, viewport, kept }: { worker: LiveWorker; viewport: Storage; kept?: KeptDesign }) {
   const [transport] = useState(() => cloudTransport<State, Commands>(worker));
-  const { state, commands, connection } = useStatewire<State | undefined, Commands>({ transport, optimistic });
+  const { state, getState, commands, connection } = useStatewire<State | undefined, Commands>({ transport, optimistic });
   const saved = useSavedViewport(viewport);
 
-  // This device's design goes into the file (what of it the file lacks, after a move cut short); the copy here goes
-  // once all of it is in.
-  const moving = useRef(false);
-  const loaded = state !== undefined;
-  useEffect(() => {
-    if (!moveIn || !loaded || moving.current) return;
-    moving.current = true;
-    void moveDesign(moveIn.json, state.nodes, (ops) => commands.apply(ops)).then(
-      async (view) => {
-        if (!view) return;
-        await viewport.save(JSON.stringify({ x: view.x, y: view.y, zoom: view.zoom }));
-        await moveIn.done();
-      },
-      (error: unknown) => console.error("[frame] couldn't move this device's design into the file; it stays here:", error),
-    );
-    // Once, with the state as it first came.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [moveIn, loaded]);
+  // This device's design goes into the file (move.ts); the copy here goes once all of it is in.
+  const moved = useMoveIn(
+    state !== undefined && !!kept,
+    () => [moveOf(kept!, worker.id, () => getState()!.nodes, (ops) => commands.apply(ops), ({ x, y, zoom }) => viewport.save(JSON.stringify({ x, y, zoom })))],
+    MOVE_WORDS,
+  );
   const [editor, setEditor] = useState<Editor>();
   const [me, setMe] = useState<string>();
   const [writer, setWriter] = useState<boolean>();
@@ -230,6 +217,7 @@ export function SharedFile({ worker, viewport, moveIn }: { worker: LiveWorker; v
   return (
     <ConnectionContext.Provider value={connection}>
       <PresenceContext.Provider value={presence}>{workspace}</PresenceContext.Provider>
+      <MoveNotes moved={moved} />
     </ConnectionContext.Provider>
   );
 }
