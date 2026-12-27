@@ -3,7 +3,7 @@
 // altod runs only code a kept build carries.
 import { createHash, randomBytes } from "node:crypto";
 import { constants, lstatSync, openAsBlob, statSync, type Stats } from "node:fs";
-import { access, link, mkdir, readFile, rename, rm, writeFile } from "node:fs/promises";
+import { access, mkdir, readFile, rename, rm, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { checkedGet, systemLookup, type Lookup } from "./egress.ts";
 import {
@@ -258,14 +258,13 @@ async function writeBundle(
   const tmp = `${bundle}.${randomBytes(8).toString("hex")}.tmp`;
   try {
     await writeFile(tmp, bytes, { mode: 0o600 });
-    await link(tmp, bundle);
-  } catch (e) {
-    if ((e as NodeJS.ErrnoException).code !== "EEXIST") throw e;
-    // Replace only the unusable one we saw, whatever it is. If another request won the race, check its file instead.
+    // Only this host holds the folder, and publications serializes writes to this path.
     const file = lstatSync(bundle, { throwIfNoEntry: false });
-    if (file && stampOf(bundle, file) === unusable) await rename(tmp, bundle);
-    else if (!file?.isFile() || file.size > MAX_BUNDLE_BYTES) return false;
-    else return verifies(await readFile(bundle), record.bundleHash, record);
+    if (file && stampOf(bundle, file) !== unusable) {
+      if (!file.isFile() || file.size > MAX_BUNDLE_BYTES) return false;
+      return verifies(await readFile(bundle), record.bundleHash, record);
+    }
+    await rename(tmp, bundle);
   } finally {
     await rm(tmp, { force: true });
   }
