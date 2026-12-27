@@ -1,4 +1,4 @@
-import { Fragment, useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
+import { Fragment, useEffect, useId, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { useLocation, useNavigate } from "react-router";
 import { Group, Panel, Separator } from "react-resizable-panels";
 import { findByName } from "alto-ui/find";
@@ -815,6 +815,8 @@ function KeyField({
 }) {
   const [draft, setDraft] = useState("");
   const [error, setError] = useState<string>();
+  const id = useId();
+  const field = `${id}-field`;
   const done = (p: Promise<void>) =>
     p.then(
       () => setError(undefined),
@@ -829,8 +831,9 @@ function KeyField({
   };
   return (
     <form className="settings-key" onSubmit={submit}>
-      <label className={settingsRow}>
-        <span>{label}</span>
+      {/* Never one label around the row: a click on a saved key's text would press its first button. */}
+      <div className={settingsRow} role="group" aria-labelledby={id}>
+        <span id={id}>{value || display ? label : <label htmlFor={field}>{label}</label>}</span>
         {value || display ? (
           <span className={`${settingsSaved} flex-wrap justify-end`}>
             <code>{display ?? maskKey(value)}</code>
@@ -846,6 +849,7 @@ function KeyField({
         ) : (
           <span className={settingsSaved}>
             <input
+              id={field}
               type="password"
               autoComplete="off"
               spellCheck={false}
@@ -857,7 +861,7 @@ function KeyField({
             <button disabled={!draft.trim()}>Save</button>
           </span>
         )}
-      </label>
+      </div>
       <p className={settingsFieldHint}>{help}</p>
       {error && (
         <p className={settingsFieldHint} role="alert">
