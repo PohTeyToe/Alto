@@ -12,10 +12,14 @@
 //      that TraceHub has a trace of gets that trace's trailer (carryTraces).
 //   2. install when the lockfile moved, and check what the branch's commits can break (the repo's `checks`, when it
 //      has any: Alto has none, its build errors are caught when the release builds)
-//   3. push what it rebased to main (HEAD moved meanwhile, by a branch switch or a commit, stops it). Main having moved
-//      meanwhile: fetch, rebase and push again, up to 5 times, checking again only what came in touches, and whatever
-//      wasn't checked before
-//   4. say which landed files .github/CODEOWNERS gives to someone else, and to whom (noteOwners); it stops nothing
+//   3. name the files about to go out, those that go back to an earlier version first, and stop when they take a commit of
+//      another run's back whole (undoneBy): an old tree committed over a newer main (read-tree, reset or checkout of an
+//      old commit) is an ordinary edit to git, and rebases without a conflict. A git revert goes through by itself;
+//      anything else meant that way with pnpm land --undo "<why>", which each landed commit keeps as an `Undo:` trailer.
+//   4. push what it rebased to main (HEAD moved meanwhile, by a branch switch or a commit, stops it). Main having moved
+//      meanwhile: fetch, rebase, look at the files and push again, up to 5 times, checking again only what came in
+//      touches, and whatever wasn't checked before
+//   5. say which landed files .github/CODEOWNERS gives to someone else, and to whom (noteOwners); it stops nothing
 // A land that fails at a step (fetch, rebase, install, the check, push) leaves a line in the machine's failure log,
 // ~/.local/state/alto/land-failures.log (nomOS Server reads it as error cases): the repo, the step and the error's
 // first line. It never stashes, force-pushes or skips the pre-push hook.
@@ -39,6 +43,10 @@ const TRACEHUB_WEB = "https://tracehub.aui.dev";
 const ASSISTED_BY = /^[ \t]*Assisted-by:[ \t]*(?:\S*\/)?[0-9a-f]{16}[ \t]*$/m;
 /** The longest commit subject land takes, in characters (Simon, Dec 12: "your PR commit names have gotten out of hand"). */
 const SUBJECT_MAX = 72;
+/** How far back land looks for work on main that a landing would undo. */
+const UNDO_DAYS = 14;
+/** How many of the files going out land names. */
+const FILES_SHOWN = 30;
 
 /** A command's exit code and output, from `cwd`; never throws. */
 export function exec(cmd, args, { cwd, env } = {}) {
@@ -55,6 +63,84 @@ export async function changedFiles(from, to, cwd) {
   const r = await exec("git", ["diff", "--name-only", "-z", "--no-renames", from, ...(to ? [to] : [])], { cwd });
   if (r.code !== 0) throw new Error(`git diff failed:\n${r.out.trim()}`);
   return r.stdout.split("\0").filter(Boolean);
+}
+
+/** What a landing changes on main, file by file: { status: "A" | "M" | "D" | …, path, blob } (blob: its new content's id; zeros when it goes). */
+export async function landingFiles(main, head, cwd) {
+  // -M: a file that moved is its new path's, not a deleted one.
+  const r = await exec("git", ["diff", "--raw", "-z", "--no-abbrev", "-M", main, head], { cwd });
+  if (r.code !== 0) throw new Error(`git diff failed:\n${r.out.trim()}`);
+  const files = [];
+  const parts = r.stdout.split("\0");
+  for (let i = 0; i + 1 < parts.length; ) {
+    const [, , , blob, status] = parts[i++].split(" ");
+    if (/^[RC]/.test(status)) i++; // the path it came from
+    files.push({ status: status[0], path: parts[i++], blob });
+  }
+  return files;
+}
+
+/**
+ * What a landing takes back of main's last UNDO_DAYS:
+ *   back   path → the commits undone there, newest first, for each file whose new content is one main had before them
+ *   whole  the commits it takes back whole, newest first, each with its `files`: every file the commit changed is as it
+ *          was before it. An old tree committed over a newer main does that; ordinary work that puts one file back (6% of
+ *          landings do) leaves the rest of the commit standing. A file the commit added may stay (`git checkout <old
+ *          commit> -- .` leaves it), and one the landing deletes counts for the commit that added it, not for each that
+ *          edited it since. Left out: a commit of the landing's own run, and one the landing says it reverts, by its hash
+ *          ("This reverts commit <sha>") or its subject ("Revert "<subject>""), as git revert writes them.
+ */
+export async function undoneBy(main, head, files, cwd, now = Date.now()) {
+  const git = async (args) => {
+    const r = await exec("git", args, { cwd });
+    if (r.code !== 0) throw new Error(`git ${args[0]} failed:\n${r.out.trim()}`);
+    return r.stdout;
+  };
+  const RUN = "%(trailers:key=Run,valueonly,separator=%x20)";
+  const [log, landing] = await Promise.all([
+    // Main's own steps (a merge is one, against its first parent), with every file: a commit's others say whether it goes whole.
+    git(["log", "--first-parent", "--diff-merges=first-parent", `--since=${Math.floor(now / 1000) - UNDO_DAYS * 86400}`, "--raw", "-z", "--no-abbrev", "--no-renames", `--format=%x01%H%x02%an%x02%ct%x02${RUN}%x02%s`, main]),
+    git(["log", `--format=%x01${RUN}%x02%B`, `${main}..${head}`]),
+  ]);
+  const messages = landing.split("\x01").slice(1).map((m) => m.split("\x02"));
+  const runs = new Set(messages.map(([run]) => run).filter(Boolean));
+  const said = messages.map(([, message]) => message).join("\n");
+  const hashes = [...said.matchAll(/\bThis reverts commit ([0-9a-f]{7,40})\b/g)].map((m) => m[1]);
+
+  const none = (blob) => /^0+$/.test(blob);
+  const commits = [];
+  /** Per path of the landing, main's commits to it, newest first, with the content each replaced. */
+  const past = new Map(files.map((f) => [f.path, []]));
+  for (const entry of log.split("\x01").slice(1)) {
+    const [header, ...parts] = entry.split("\0");
+    const [sha, author, at, run, subject] = header.split("\x02");
+    const raw = parts.filter(Boolean);
+    const commit = { sha, subject, author, run, at: new Date(Number(at) * 1000), changed: [], files: [] };
+    commits.push(commit);
+    for (let i = 0; i + 1 < raw.length; i += 2) {
+      const change = { path: raw[i + 1], replaced: raw[i].trim().split(" ")[2] };
+      commit.changed.push(change);
+      past.get(change.path)?.push({ commit, replaced: change.replaced });
+    }
+  }
+  const back = new Map();
+  for (const { path, blob } of files) {
+    const at = past.get(path).findIndex((c) => c.replaced === blob);
+    if (at < 0) continue;
+    const undone = past.get(path).slice(0, at + 1);
+    back.set(path, undone.map((c) => c.commit));
+    for (const { commit, replaced } of undone) if (!none(blob) || none(replaced)) commit.files.push(path);
+  }
+  const landed = new Set(files.map((f) => f.path));
+  const whole = commits.filter(
+    (c) =>
+      c.files.length &&
+      c.changed.every((f) => c.files.includes(f.path) || (none(f.replaced) && !landed.has(f.path))) &&
+      !runs.has(c.run) &&
+      !hashes.some((h) => c.sha.startsWith(h)) &&
+      !said.includes(`Revert "${c.subject}"`),
+  );
+  return { back, whole };
 }
 
 /** Whether a CODEOWNERS pattern covers a file (as .gitignore's: a slash before its end ties it to the root; a folder covers all in it). */
@@ -90,12 +176,19 @@ function appendFailure(line) {
 
 export async function land({ name, checks, argv = process.argv.slice(2) }) {
   argv = argv.filter((a) => a !== "--");
-  if (argv.length && (argv.length !== 2 || argv[0] !== "--run" || !/^[\w.-]{1,100}$/.test(argv[1]))) {
-    console.error("usage: pnpm land [--run <agent id>]   (the id: letters, digits, ., _ and -)");
-    process.exit(1);
+  const takes = { "--run": /^[\w.-]{1,100}$/, "--undo": /^[^\n]{1,300}$/ };
+  const flags = {};
+  for (let i = 0; i < argv.length; i += 2) {
+    const value = argv[i + 1]?.trim() ?? "";
+    if (argv[i] in flags || !takes[argv[i]]?.test(value)) {
+      console.error('usage: pnpm land [--run <agent id>] [--undo "<why>"]   (the id: letters, digits, ., _ and -; why this landing takes back work on main: one line)');
+      process.exit(1);
+    }
+    flags[argv[i]] = value;
   }
-  /** The trailer each landed commit gets, when a run is named. */
-  const TRAILER = argv.length ? ["--trailer", `Run: ${argv[1]}`] : [];
+  const { "--run": runId, "--undo": undo } = flags;
+  /** The trailers each landed commit gets: the run, when one is named, and why it takes back work on main. */
+  const TRAILER = [...(runId ? ["--trailer", `Run: ${runId}`] : []), ...(undo ? ["--trailer", `Undo: ${undo}`] : [])];
   // The on-disk spelling, not one reached through ~/Code on a case-insensitive disk.
   const ROOT = realpathSync.native(execFileSync("git", ["rev-parse", "--show-toplevel"], { encoding: "utf8" }).trim());
   process.chdir(ROOT);
@@ -107,7 +200,7 @@ export async function land({ name, checks, argv = process.argv.slice(2) }) {
   /** A failed land, one line: the repository and the step are the case; the first error line and the run, its sample's. */
   function logFailure(message) {
     const first = (message.split("\n").find((l) => /\berror\b/i.test(l)) ?? message.split("\n", 1)[0]).trim().replace(/[()]/g, "").slice(0, 300);
-    appendFailure(`${name} ${step} failed (${first}${TRAILER.length ? `; run ${argv[1]}` : ""})`);
+    appendFailure(`${name} ${step} failed (${first}${runId ? `; run ${runId}` : ""})`);
   }
 
   async function git(args, env) {
@@ -172,7 +265,7 @@ export async function land({ name, checks, argv = process.argv.slice(2) }) {
     step = "rebase";
     // --reapply-cherry-picks: a commit whose change main once had too is applied, not skipped (main may have reverted
     // it since); one that main still has comes out empty, and is dropped.
-    const r = await run("git", ["-c", "trailer.Run.ifExists=replace", "rebase", "-q", "--reapply-cherry-picks", ...TRAILER, onto]);
+    const r = await run("git", ["-c", "trailer.Run.ifExists=replace", "-c", "trailer.Undo.ifExists=replace", "rebase", "-q", "--reapply-cherry-picks", ...TRAILER, onto]);
     if (r.code === 0) return;
     const conflicted = (await run("git", ["diff", "--name-only", "--diff-filter=U"])).stdout.split("\n").filter(Boolean);
     if (!conflicted.length) throw new Error(`git rebase failed:\n${r.out.trim()}`);
@@ -251,6 +344,34 @@ export async function land({ name, checks, argv = process.argv.slice(2) }) {
     } catch {}
   }
 
+  /** Names the files main..head changes, and stops a landing that takes a commit back whole without --undo. */
+  async function lookOver(main, head) {
+    step = "undo check";
+    const files = await landingFiles(main, head, ROOT);
+    const { back, whole } = await undoneBy(main, head, files, ROOT);
+    phase("files", `${files.length} going out`);
+    const sorted = [...files].sort((a, b) => back.has(b.path) - back.has(a.path));
+    for (const { status, path } of sorted.slice(0, FILES_SHOWN)) {
+      console.log(`  ${status} ${path}${back.has(path) ? ` (as it was before ${back.get(path).at(-1).sha.slice(0, 9)})` : ""}`);
+    }
+    if (files.length > FILES_SHOWN) console.log(`  and ${files.length - FILES_SHOWN} more`);
+    if (!whole.length) return;
+    const when = (at) => at.toLocaleString("en-US", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit", timeZoneName: "short" });
+    const list = whole.map((c) => `  ${c.sha.slice(0, 9)} ${c.subject} (${c.author}${c.run ? `, run ${c.run}` : ""}, ${when(c.at)})\n${c.files.map((f) => `    ${f}`).join("\n")}`).join("\n");
+    if (undo) {
+      console.log(`land: takes back, as --undo says (${undo}):\n${list}`);
+      return;
+    }
+    // The builder's to fix, not a failed land.
+    step = "";
+    throw new Error(
+      `land: stopped, nothing was pushed: this landing takes back work that is on main. These files would be as they were before:\n${list}\n` +
+        "This happens when an old tree is committed over a newer main (git read-tree, reset or checkout of an old commit).\n" +
+        "Not meant: take main's version of each file (git checkout origin/main -- <file>; git rm one that main no longer has), make your own change to it again, commit, and pnpm land again.\n" +
+        'Meant: pnpm land again with --undo "<why>"; the reason goes into your commits. (A git revert needs no flag: its message names the commit.)',
+    );
+  }
+
   /** Pushes commit `sha` to main: "landed", "moved" (main moved first: try again), or throws. */
   async function push(sha) {
     step = "push";
@@ -303,6 +424,7 @@ export async function land({ name, checks, argv = process.argv.slice(2) }) {
         step = "";
         throw new Error(`land: HEAD moved from ${prepared.slice(0, 8)} to ${head.slice(0, 8)} while land ran (a branch switch or a commit); nothing was pushed. Run pnpm land again.`);
       }
+      await lookOver(main, head);
       const result = await push(head);
       if (result === "landed") {
         phase("push", attempt > 1 ? `try ${attempt}` : "");
