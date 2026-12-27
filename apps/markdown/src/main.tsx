@@ -13,6 +13,8 @@ import { isRetryable } from "alto-ui/retry";
 import { copyText, Button } from "alto-ui";
 import { beginAt, findAgain } from "alto-ui/find-again";
 import { useCanWrite } from "alto-ui/live";
+import { useMoveIn, type MoveIn, type MoveWords, type Part } from "alto-ui/move-in";
+import { MoveNotes } from "alto-ui/move-notes";
 import { rebase } from "alto-ui/rebase";
 import { useEffect, useSyncExternalStore } from "react";
 import { createRoot } from "react-dom/client";
@@ -47,6 +49,8 @@ let rev = 0;
 let saved = "";
 /** Someone else changed the lines the typing here changed too: nothing saves over theirs until Save (⌘S). */
 let held = false;
+/** Looks again for what this device keeps for the file (Markdown). */
+let moveAgain: (() => void) | undefined;
 /** The text box, while editing. */
 let editor: HTMLTextAreaElement | null = null;
 let picker: HTMLInputElement | null = null;
@@ -277,7 +281,7 @@ async function place(incoming: string) {
   }
   try {
     const made = await alto.newLiveFile();
-    // The new file takes it from here: on a host, it moves into the file (moveIn).
+    // The new file takes it from here: on a host, it moves into the file (moveOf).
     if (made) await saveDoc(made.id, incoming);
   } catch {
     say("Open Markdown from Alto to make new documents.");
@@ -362,7 +366,7 @@ channel.addEventListener("message", (e: MessageEvent<{ type: string; id: string 
   // A live file hears changes from the cloud instead.
   if (live) return;
   // A file on a host: its text there (another window saved it), or this device's record for it (Import made it).
-  if (worker) return void refresh().then(moveIn);
+  if (worker) return void refresh().then(() => moveAgain?.());
   const before = text;
   void loadDoc(id).then((rec) => {
     // Typing while it was read is newer than what it read.
@@ -393,24 +397,52 @@ async function refresh() {
 }
 
 /**
- * What this device kept for the file (made before it moved to a host, or by Import in another window) goes into it while
- * the file is still empty, then leaves here. A file that has text of its own keeps it, and this device's copy stays.
+ * How what this device kept for the file (made before it moved to a host, or by Import in another window) goes into it
+ * (alto-ui/move-in): as its text while it has none, else below it.
  */
-async function moveIn() {
-  if (!worker) return;
-  const rec = await loadDoc(id).catch(() => undefined);
-  if (!rec) return;
-  if (rev === 0 && !text && rec.text) {
-    const r = await worker.call<{ rev: number; text?: string }>("write", rec.text, rev);
-    // Someone else wrote it first: the file keeps theirs, and this device its copy.
-    if (r.text !== undefined) return hear({ text: r.text, rev: r.rev });
-    rev = r.rev;
-    saved = rec.text;
-    applyRemote(rec.text);
-    setEditing(false);
-  }
-  if (rec.text === text) await deleteDoc(id);
-}
+const moveOf = (to: LiveWorker): MoveIn => {
+  const add = async ([part]: Part[]) => {
+    const kept = part!.what as string;
+    // Written over the text it was read with: someone else's save in between is read, and the kept text goes below it.
+    for (let tries = 0; tries < 5; tries++) {
+      if (!(await flush())) throw new Error("This document isn't saved yet.");
+      if (saved.includes(kept)) return;
+      const next = saved.trim() ? `${saved.trimEnd()}\n\n${kept}` : kept;
+      const was = saved;
+      const r = await to.call<{ rev: number; text?: string }>("write", next, rev);
+      if (r.text !== undefined) {
+        await hear({ text: r.text, rev: r.rev });
+        continue;
+      }
+      await hear({ text: next, rev: r.rev });
+      if (!was.trim()) setEditing(false);
+      return;
+    }
+    throw new Error("This document kept changing.");
+  };
+  return {
+    key: `markdown:${id}`,
+    to: to.id,
+    async read() {
+      const rec = await loadDoc(id);
+      return rec && { parts: rec.text.trim() ? [{ id: "text", what: rec.text }] : [] };
+    },
+    empty: () => !text.trim(),
+    has: () => false,
+    next: (left) => left,
+    add,
+    change: add,
+    drop: () => deleteDoc(id),
+  };
+};
+
+const MOVE_WORDS: MoveWords = {
+  moving: "Moving your document from this device…",
+  parts: "A document",
+  where: "It goes below the text that is there.",
+  file: "this document",
+  elsewhere: { text: "A document you made signed out may still be only on this device", detail: "To finish, open the file it was moving into in this browser." },
+};
 
 /** A file on a host: its text is the LiveWorker's. */
 async function startOnHost(actor: string) {
@@ -418,7 +450,6 @@ async function startOnHost(actor: string) {
   const doc = await worker.call<{ text: string; rev: number }>("read");
   rev = doc.rev;
   text = saved = doc.text;
-  await moveIn().catch((e: unknown) => console.error("[markdown] couldn't move this device's copy into the file; it stays here:", e));
   // Changed on another device while this one looked away.
   addEventListener("focus", () => void refresh());
   document.addEventListener("visibilitychange", () => document.visibilityState === "visible" && void refresh());
@@ -479,6 +510,10 @@ function Markdown() {
   const v = useSyncExternalStore(subscribe, () => view);
   // A file on this device or shared by link has no roles: anyone who has it edits it.
   const canEdit = useCanWrite(v.worker);
+  // Only into the person's own file.
+  const mine = v.started && !!v.worker?.roles.includes("owner");
+  const moved = useMoveIn(mine, () => [moveOf(v.worker!)], MOVE_WORDS);
+  moveAgain = mine ? moved.again : undefined;
   useEffect(() => {
     writable = canEdit;
     if (!canEdit) setEditing(false);
@@ -487,6 +522,7 @@ function Markdown() {
   const editing = canEdit && v.editing;
   return (
     <div className="flex h-dvh flex-col">
+      <MoveNotes moved={moved} />
       <header className="flex min-h-bar shrink-0 items-center gap-1 border-b bg-background px-2 pt-[env(safe-area-inset-top)]">
         <Button variant="ghost" size="sm" title="New document" onClick={() => void newDocument()}>
           New

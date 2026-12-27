@@ -1,7 +1,7 @@
 // One document = one Alto live file. A file on a host keeps its Markdown in its LiveWorker (backend/index.ts); a file on
 // this device (signed out) keeps it as one record in this origin's IndexedDB, keyed by the live file's id, since every
 // file of the app shares the origin. That storage is only a cache (Safari wipes it at every quit): a file here moves to
-// the person's host as soon as one takes it, and its record moves into the file (main.tsx moveIn).
+// the person's host as soon as one takes it, and its record moves into the file (main.tsx moveOf).
 import { alto, CloudError, type LiveFile } from "@alto-os/sdk";
 
 const DB = "markdown";
