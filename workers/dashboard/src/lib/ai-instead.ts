@@ -1,11 +1,12 @@
 // "Use Google for Canvas?": the person's AI gateway app (roles.ts) has no key for the provider an app asks for, and another
-// would answer. Alto asks once per app and provider that takes over, and the account keeps the answer
+// would answer; or, with no such app, Alto's built-in AI would, which only has Claude. Alto asks once per app and provider that takes over, and the account keeps the answer
 // (workers/cloud/ai-account.ts instead). It asks as a call of the app's is refused for it, or, for one refused with nobody
 // there, as the app next comes into view.
 import { loadInstead, putInstead } from "./ai-account";
 import type { OtherProvider } from "./ai-spend";
 import { listApps, type InstalledApp } from "./apps";
 import { answersEnd } from "./capabilities/ai";
+import { loadAccount } from "./cloud";
 import { appNamed, committedMoves } from "./did-moves";
 import { grantsOf, insteadNotNow } from "./permissions";
 import { promptQueue } from "./prompt-queue";
@@ -20,8 +21,8 @@ export interface InsteadPrompt {
   icon?: string;
   appKey: string;
   publisher: string;
-  /** The AI gateway app, as inside a sentence. */
-  gateway: string;
+  /** The AI gateway app, as inside a sentence; null for Alto's built-in AI. */
+  gateway: string | null;
   question: OtherProvider;
   /** Undefined: closed without an answer. */
   answer: (ok: boolean | undefined) => void;
@@ -56,7 +57,8 @@ export function askInstead(app: InstalledApp): Promise<boolean> {
     if (insteadNotNow.has(did)) return false;
     const [kept, gateway] = await Promise.all([loadInstead(did), aiGatewayName()]);
     // Nothing to ask any more: a key was added, or another tab answered.
-    if (!kept || !gateway) return true;
+    if (!kept) return true;
+    if (gateway === undefined) return false;
     if (kept.answer !== undefined) return kept.answer;
     const { question } = kept;
     // Never over an answer the app is still writing.
@@ -84,7 +86,7 @@ export function askInstead(app: InstalledApp): Promise<boolean> {
 /** The app came into view: asks what waits for the person's first answer. */
 export async function askInsteadOnOpen(app: InstalledApp): Promise<void> {
   const did = app.bundleId;
-  if ((await grantsOf(did)).ai !== "granted" || !(await loadRoles())?.holders["ai-gateway"]) return;
+  if ((await grantsOf(did)).ai !== "granted" || (await loadAccount()).status !== "signed-in") return;
   const kept = await loadInstead(did).catch(() => null);
   if (kept && kept.answer === undefined) await askInstead(app);
 }

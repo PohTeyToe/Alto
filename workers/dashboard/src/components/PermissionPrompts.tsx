@@ -258,7 +258,7 @@ function SetupDialog({ notice }: { notice: SetupNotice }) {
   );
 }
 
-/** "Use Google instead?": the person's AI gateway app has no key for the provider an app asks for, and another would answer. Escape: no answer. */
+/** "Use Google instead?": the person's AI gateway app has no key for the provider an app asks for, and another would answer, or Alto's built-in Claude. Escape: no answer. */
 function InsteadDialog({ prompt }: { prompt: InsteadPrompt }) {
   const answered = useRef(false);
   const armed = useArmed();
@@ -277,10 +277,11 @@ function InsteadDialog({ prompt }: { prompt: InsteadPrompt }) {
       description={<p>{prompt.publisher}</p>}
     >
       <p className={noticeLine}>
-        {appName} asked for {asked}, but {gateway} {unknown ? "doesn't work with it" : `has no ${asked} key`}. Use {name} instead? {name} gets what {appName} sends, and charges you for it.
+        {appName} asked for {asked}, but {gateway === null ? "Alto's built-in AI only has Claude" : `${gateway} ${unknown ? "doesn't work with it" : `has no ${asked} key`}`}. Use {name} instead?{" "}
+        {gateway === null ? "Anthropic" : name} gets what {appName} sends, and charges you for it.
       </p>
       <p className={noticeLine}>
-        Your answer holds for every provider {gateway} has no key for. You can change it in Settings, under App permissions.
+        {gateway === null ? `Claude Haiku 5.5 answers then. Your answer holds for every model that isn't Claude.` : `Your answer holds for every provider ${gateway} has no key for.`} You can change it in Settings, under App permissions.
       </p>
       <div className={dialogActions}>
         <button type="button" className="ghost" autoFocus onClick={() => answer(false)}>

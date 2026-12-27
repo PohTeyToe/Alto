@@ -6,7 +6,7 @@ import { ghostButton } from "./Button";
 import { settingsAside, settingsHint, settingsSaved } from "./looks";
 import { stopVoice } from "../lib/capabilities/voice";
 import { loadCloudAi, onCloudAiChanged, putInstead } from "../lib/ai-account";
-import type { InsteadAnswers } from "../lib/ai-spend";
+import { BUILT_IN, type InsteadAnswers } from "../lib/ai-spend";
 import { onAccount } from "../lib/cloud";
 import { onOutboxChanged, pendingOf, type AccountCap } from "../lib/grant-outbox";
 import { CAPABILITIES, allGrants, isProvider, onPermissionsChanged, setGrant, type Capability, type Kept } from "../lib/permissions";
@@ -75,7 +75,7 @@ export function GrantList({ did, appName, grants, away = false }: { did: string;
             <p className={settingsHint}>{gateway} counts its AI use. Alto's daily limit doesn't apply.</p>
           </li>
         )}
-        {cap === "ai" && grants.ai === "granted" && gateway && <InsteadRows did={did} armed={armed} />}
+        {cap === "ai" && grants.ai === "granted" && gateway !== undefined && <InsteadRows did={did} armed={armed} builtIn={gateway === null} />}
         </Fragment>
       ))}
       {error && (
@@ -89,8 +89,8 @@ export function GrantList({ did, appName, grants, away = false }: { did: string;
   );
 }
 
-/** Whether each provider asked about (ai-instead.ts) may answer the app where the one it asks for has no key. */
-function InsteadRows({ did, armed }: { did: string; armed: boolean }) {
+/** Whether each provider asked about (ai-instead.ts) may answer the app where the one it asks for has no key; `builtIn`: whether Alto's own Claude may, instead of those. */
+function InsteadRows({ did, armed, builtIn }: { did: string; armed: boolean; builtIn: boolean }) {
   const [answers, setAnswers] = useState<InsteadAnswers>({});
   const [error, setError] = useState<string>();
   useEffect(() => {
@@ -105,9 +105,9 @@ function InsteadRows({ did, armed }: { did: string; armed: boolean }) {
   }, [did]);
   return (
     <>
-      {Object.entries(answers).map(([use, { ok, name }]) => (
+      {Object.entries(answers).filter(([use]) => (use === BUILT_IN) === builtIn).map(([use, { ok, name }]) => (
         <li key={use}>
-          <span>{name} for providers without a key</span>
+          <span>{builtIn ? "Claude Haiku 5.5 for other models" : `${name} for providers without a key`}</span>
           <span className={settingsSaved}>
             <span className={settingsAside}>{ok ? GRANT_LABEL.granted : GRANT_LABEL.denied}</span>
             <button

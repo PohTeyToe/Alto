@@ -14,7 +14,7 @@ import { loadAiSettings } from "./settings";
 import { isUnread, loadAccount } from "../cloud";
 import { cloudModel } from "../ai-account";
 import { addLocalSpend, UNREACHABLE, limitOf, localSpent } from "../ai-budget";
-import { callMeter, claudeModel, DEFAULT_MODEL, fitOutput, holdSpend, limitMicros, overLimitMessage, withCost } from "../ai-spend";
+import { callMeter, claudeModel, DEFAULT_MODEL, fitOutput, holdSpend, limitMicros, onlyClaude, otherThanClaude, overLimitMessage, withCost } from "../ai-spend";
 // The same option rules as every @alto-os/host shell.
 import { plainAiError, plainPart, portSender, sanitizeAiOptions, withRefusalFallback } from "../ai-call";
 
@@ -27,6 +27,9 @@ export interface ShellModel {
 
 /** The model for a call signed out: Anthropic's, with the key on this device. */
 async function keyModel(hint: string | undefined): Promise<ShellModel> {
+  // Only the account keeps who else may answer an app: signed out, none may.
+  const other = otherThanClaude(hint);
+  if (other) throw new OtherProviderError(onlyClaude(other).message);
   const key = (await loadAiSettings()).anthropicKey;
   if (!key) throw new CapabilityError("not-configured", "Set up AI in Alto Settings.");
   const { createAnthropic } = await import("@ai-sdk/anthropic");
