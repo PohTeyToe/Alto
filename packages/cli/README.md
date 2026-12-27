@@ -40,7 +40,7 @@ Switching from the Board CLI installed with npm is one line, which the Board CLI
 `@agentbase/board` offers to run (there with the release's URL in place of npm's package):
 
 ```sh
-(command -v alto >/dev/null || npm i -g @alto-os/cli) && npm rm -g @agentbase/board && alto setup
+command -v alto >/dev/null || npm i -g @alto-os/cli && npm rm -g @agentbase/board && alto setup
 ```
 
 The first alto command on a machine that ran the Board CLI copies `~/.config/board` to `~/.config/alto` (the boards
