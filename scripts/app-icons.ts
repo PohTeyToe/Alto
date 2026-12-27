@@ -10,6 +10,7 @@ import { CATEGORIES, UNPUBLISHED_CATEGORIES } from "../workers/dashboard/explore
 import { STORE_ONLY_DIRS } from "../workers/dashboard/store.ts";
 import { UNLISTED } from "../workers/dashboard/unlisted-apps.ts";
 import { FOR_EVERYONE } from "../workers/dashboard/src/lib/public-apps.ts";
+import OWN_APPS from "../workers/dashboard/own-apps.json" with { type: "json" };
 import { NEW_HOST, newApp, newDid, newFeedPath, oldDid } from "../workers/dashboard/app-moves.ts";
 
 const APPS = join(import.meta.dirname, "../apps");
@@ -21,6 +22,7 @@ const PUBLIC_LISTED = new Set(["draw"]);
 /**
  * Throws when public/apps/catalog.json disagrees with what it lists: an app in apps/ under another DID or feed than its
  * manifest's, an app this dashboard is the DID host of (on either host) without its DID document beside the catalog or at another feed,
+ * an app of ours missing from own-apps.json (or one there that is gone),
  * an app under a category Explore doesn't have, a listed app hosted elsewhere that isn't store-only (workers/dashboard/store.ts STORE_ONLY_DIRS), or a store-only folder the catalog doesn't list.
  */
 export function checkCatalog(publicDir: string) {
@@ -65,6 +67,10 @@ export function checkCatalog(publicDir: string) {
     const same = listed && Object.keys(listed).length === Object.keys(own).length && Object.entries(own).every(([k, v]) => listed[k] === v);
     if (!same) wrong.push(`${own.name}'s entry in workers/dashboard/src/lib/public-apps.ts isn't the catalog's: copy it from catalog.json.`);
   }
+  // Every app of ours, by its folder: what the cloud may log of where a time was taken (workers/dashboard/src/lib/timings.ts).
+  const folders = readdirSync(join(publicDir, "apps")).filter((name) => existsSync(join(publicDir, "apps", name, "did.json")));
+  for (const name of folders) if (!OWN_APPS.includes(name)) wrong.push(`${name} isn't in workers/dashboard/own-apps.json: add it.`);
+  for (const name of OWN_APPS) if (!folders.includes(name)) wrong.push(`workers/dashboard/own-apps.json names ${name}, which has no public/apps/${name}/did.json.`);
   if (wrong.length) throw new Error(`The App Store catalog (${join(publicDir, "apps/catalog.json")}) disagrees with the apps:\n  ${wrong.join("\n  ")}`);
 }
 

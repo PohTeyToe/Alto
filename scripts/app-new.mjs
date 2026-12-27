@@ -9,7 +9,8 @@
 //     baseline, and the App Store shows it.
 //   - Has Mint make its signing key and hold it (mint key create, signed in with mint login): no key file is made
 //     anywhere. Its identity, workers/dashboard/public/apps/<name>/did.json, is did:web:alto-os.com:apps:<name>,
-//     which lists that key and its feed (alto-os.com/apps/<name>/feed.json). Mint signs its builds once that lands.
+//     which lists that key and its feed (alto-os.com/apps/<name>/feed.json). Mint signs its builds once that lands. Its name goes into
+//     workers/dashboard/own-apps.json, the list of our own apps.
 //   - `--single`: an app that isn't about files (Mint): each person has its one home file, and opening the app goes
 //     straight there. The copy has alto.home instead of the baseline's alto.extension, which makes an app file-based:
 //     it opens on a start page, and New opens a blank draft at once.
@@ -119,6 +120,8 @@ function newApp({ repo, name, title, single = false, description = "" }) {
     service: [{ id: `${did}#updates`, type: "AltoUpdates", serviceEndpoint: `https://${NEW_HOST}${newFeedPath(name)}` }],
   };
   writeFileSync(join(feed, "did.json"), `${JSON.stringify(document, null, 2)}\n`);
+  const own = join(repo, "workers/dashboard/own-apps.json");
+  writeFileSync(own, `${JSON.stringify([...JSON.parse(readFileSync(own, "utf8")), name].sort(), null, 2)}\n`);
   return { app, did, multikey };
 }
 

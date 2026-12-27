@@ -10,8 +10,8 @@ import { CLOUD, parseLiveWorkerId } from "./live-workers/model";
 import { liveWorkerHosts } from "./live-workers/hosts";
 import { GUEST_REPORTS, SHELL_APP, errorFiler, guestReport, urlAppReportId, type ErrorDest, type CountCode, type ErrorReport, type ShellCode } from "./error-reports";
 import { perfFiler, type PerfDest, type PerfReport } from "./perf-reports";
-import { GUEST_TIMINGS, type Timing } from "./timings";
-import { deviceNow, watchTimings } from "./timing-watch";
+import { GUEST_TIMINGS, type Timing, type Timings } from "./timings";
+import { netNow, watchTimings } from "./timing-watch";
 import { watchSlowSpots } from "../../../sandbox/src/slow-spots";
 import { watchPageReports } from "../../../sandbox/src/page-reports";
 import { watchCommits } from "./react-commits";
@@ -66,12 +66,12 @@ async function sendPerf(dest: PerfDest, reports: PerfReport[]): Promise<void> {
 const perf = perfFiler(sendPerf);
 
 /** How long the shell took (timings.ts): to the cloud's log, or signed out to this site's. */
-async function sendTimings(requests: Timing[][]): Promise<void> {
+async function sendTimings(device: Timings["device"], requests: Timing[][]): Promise<void> {
   const known = accountNow();
   const status = known.status === "signed-in" || known.status === "signed-out" ? known.status : (await loadAccount()).status;
   if (status !== "signed-in" && status !== "signed-out") return;
   for (const rows of requests) {
-    const body = JSON.stringify({ version: shellBuild().slice(0, 12), ...deviceNow(), rows });
+    const body = JSON.stringify({ version: shellBuild().slice(0, 12), device, net: netNow(), rows });
     // Once, answered or not (signedInFetch asks again): one sent twice counts twice.
     void withKeepalive(body, (keepalive) =>
       fetch(status === "signed-in" ? "/api/cloud/shell-timings" : GUEST_TIMINGS, { method: "POST", headers: { "content-type": "application/json" }, body, cache: "no-store", credentials: status === "signed-in" ? "same-origin" : "omit", keepalive }),
@@ -217,7 +217,7 @@ export function watchShellErrors(): void {
   });
   // How long everything took, fast or slow (timing-watch.ts). This runs before the page draws: a browser without a part of it goes uncounted.
   try {
-    watchTimings(spots, (requests) => void sendTimings(requests).catch(() => {}));
+    watchTimings(spots, (requests) => void sendTimings(spots.device, requests).catch(() => {}));
   } catch {
     // Nothing is counted.
   }

@@ -11,7 +11,7 @@ import { OPEN_LIVE_FILE } from "./sandbox";
 import { OPEN_DRAFT } from "./shell-actions";
 import { NEW_TAB_ID, isStartId } from "./tab-ids";
 import { getTabInfo } from "./tabs";
-import { appPlace, timingRows, type NETS, type DEVICES, type Part, type Timing } from "./timings";
+import { appPlace, timingRows, type NETS, type Part, type Timing } from "./timings";
 
 const PAGE: Readonly<Record<string, string>> = { "": "home", agents: "agents", library: "library", trash: "trash", explore: "explore", docs: "docs", mac: "docs", privacy: "docs", terms: "docs", chat: "chat", dev: "dev", settings: "settings", accounts: "settings", oauth: "consent", dbcr: "consent" };
 
@@ -310,13 +310,8 @@ export function watchTimings(spots: { wasAway: typeof away; largestPaint: () => 
   document.addEventListener("visibilitychange", (e) => document.visibilityState === "hidden" && hide(e));
 }
 
-/** The device and its connection, in timings.ts's words. */
-export function deviceNow(): { device: (typeof DEVICES)[number]; net: (typeof NETS)[number] } {
-  const nav = navigator as Navigator & { userAgentData?: { mobile?: boolean; brands?: { brand: string }[] }; connection?: { rtt?: number } };
-  const ua = nav.userAgent;
-  const ios = /\b(iPhone|iPad|iPod)\b/.test(ua);
-  const engine = ios ? "webkit" : nav.userAgentData?.brands?.some((b) => b.brand === "Chromium") || /Chrome\//.test(ua) ? "chromium" : /Firefox\//.test(ua) ? "gecko" : /AppleWebKit\//.test(ua) ? "webkit" : "other";
-  const phone = nav.userAgentData?.mobile ?? /Mobi|iPhone|iPad|Android/.test(ua);
-  const rtt = nav.connection?.rtt;
-  return { device: `${phone ? "phone" : "desktop"} ${engine}`, net: rtt === undefined ? "unknown" : rtt < 75 ? "near" : rtt < 200 ? "mid" : "far" };
+/** The connection, in timings.ts's words. */
+export function netNow(): (typeof NETS)[number] {
+  const rtt = (navigator as Navigator & { connection?: { rtt?: number } }).connection?.rtt;
+  return rtt === undefined ? "unknown" : rtt < 75 ? "near" : rtt < 200 ? "mid" : "far";
 }

@@ -11,7 +11,8 @@
 // up by day and build (`nomos perf shell`).
 //
 // Pure: the page's side is timing-watch.ts, its sending error-filing.ts.
-import { MOVED_FIRST, NEW_KEYS, newApp, oldApp } from "../../app-moves.ts";
+import { firstPartyDids, newApp } from "../../app-moves.ts";
+import own from "../../own-apps.json" with { type: "json" };
 
 /**
  * What is timed. A load, from its navigation: `first-byte`, `first-paint` and `largest-paint` (the web vitals' rules).
@@ -30,13 +31,17 @@ export const PAGES = ["home", "new-tab", "start-page", "agents", "library", "tra
 export const PARTS = ["header", "menu", "dialog", "assistant", "sidebar", "page"] as const;
 export type Part = (typeof PARTS)[number];
 
-const APPS: ReadonlySet<string> = new Set([...MOVED_FIRST, ...Object.keys(NEW_KEYS)]);
-/** One of PAGES, or `app:<folder>` for a first-party app. */
+/** One of PAGES, or `app:<folder>` for an app of ours, by the DID only we can give one. */
 export const appPlace = (did: string | undefined): string => {
-  const dir = did && (newApp(did) ?? oldApp(did));
-  return dir && APPS.has(dir) ? `app:${dir}` : "app";
+  const dir = did && newApp(firstPartyDids(did)[0]!);
+  return dir ? `app:${dir}` : "app";
 };
-const isPlace = (v: unknown): v is string => typeof v === "string" && (v.startsWith("app:") ? APPS.has(v.slice(4)) : (PAGES as readonly string[]).includes(v));
+/** A place as it may be logged: one of our own apps (own-apps.json, which the build checks) by its folder, any other as `app`. */
+const readPlace = (v: unknown): string | undefined => {
+  if (typeof v !== "string") return undefined;
+  if (v.startsWith("app:")) return own.includes(v.slice(4)) ? v : "app";
+  return (PAGES as readonly string[]).includes(v) ? v : undefined;
+};
 
 export const DEVICES = ["desktop chromium", "desktop webkit", "desktop gecko", "desktop other", "phone chromium", "phone webkit", "phone gecko", "phone other"] as const;
 /** The browser's own guess of its connection's round trip: under 75 ms, under 200, or more. */
@@ -80,7 +85,8 @@ const among = <T extends string>(list: readonly T[], v: unknown): v is T => (lis
 
 function readRow(raw: unknown): Timing | undefined {
   const r = (raw ?? {}) as Record<string, unknown>;
-  if (!among(WHATS, r.what) || !isPlace(r.place) || !whole(r.max, 3_600_000) || !r.steps || typeof r.steps !== "object") return undefined;
+  const place = readPlace(r.place);
+  if (!among(WHATS, r.what) || !place || !whole(r.max, 3_600_000) || !r.steps || typeof r.steps !== "object") return undefined;
   const steps: Record<string, number> = {};
   let n = 0;
   let ms = 0;
@@ -90,7 +96,7 @@ function readRow(raw: unknown): Timing | undefined {
     n += count;
     ms += count * fromMs(Number(step));
   }
-  return n && n <= MOST[r.what] && ms <= MOST_MS ? { what: r.what, place: r.place, ...(among(PARTS, r.part) && { part: r.part }), n, max: r.max, steps } : undefined;
+  return n && n <= MOST[r.what] && ms <= MOST_MS ? { what: r.what, place, ...(among(PARTS, r.part) && { part: r.part }), n, max: r.max, steps } : undefined;
 }
 
 /** A request's body as it may be logged, only of the words above and no more than a page can have; undefined when it isn't one. */
