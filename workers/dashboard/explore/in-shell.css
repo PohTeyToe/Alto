@@ -33,6 +33,10 @@
     border-bottom: 1px solid var(--border);
   }
 }
+/* The docs' lists beside an article end above them too. They hold under .main's own room for the header, so that counts again. */
+.explore-page {
+  --reader-end: calc(var(--header-h) + var(--corner-room) + var(--safe-bottom));
+}
 /* Wider, only the page's end leaves them room. */
 @media (width > 900px) {
   .explore-page .hs-footer {

@@ -193,7 +193,7 @@
 .ex-chapters, .ex-guide-side {
   position: sticky;
   top: var(--reader-top);
-  max-height: calc(100dvh - var(--reader-top) - 24px);
+  max-height: calc(100dvh - var(--reader-top) - var(--reader-end, 24px));
   display: flex;
   flex-direction: column;
   gap: 16px;

@@ -170,7 +170,7 @@ export function NewTabPane({ active, side }: { active: boolean; side?: boolean }
         className="absolute inset-0 overflow-y-auto [overscroll-behavior:contain] pt-[var(--header-h)] motion-safe:[transition:right_300ms_var(--kit-ease)] [.shell:has(.panel-edge[data-sizing=drag])_&]:[transition:none]"
         style={{ right: panels.taken }}
       >
-      <div className="w-full max-w-160 my-0 mx-auto pt-[min(14vh,120px)] px-4 pb-[calc(72px_+_var(--safe-bottom))] flex flex-col gap-8" role="region" aria-label="New tab">
+      <div className="w-full max-w-160 my-0 mx-auto pt-[min(14vh,120px)] px-4 pb-[calc(var(--corner-room)_+_var(--safe-bottom))] flex flex-col gap-8" role="region" aria-label="New tab">
         <div className="flex flex-col items-center gap-6">
           {shows.face && <AltoFace size={48} />}
           <label className="flex items-center gap-2.5 w-full max-w-120 h-11 py-0 px-4 rounded-full bg-kit-surface text-(color:--kit-ink-3) shadow-kit-pill cursor-text [&>svg]:flex-none">

@@ -635,7 +635,7 @@ export function StartPane({ id, active, side, onPick }: { id: string; active: bo
               marquee.onPointerDown(e);
             }}
             className="absolute inset-0 overflow-y-auto [overscroll-behavior:contain] pt-[var(--header-h)] motion-safe:[transition:right_300ms_var(--kit-ease)] [.shell:has(.panel-edge[data-sizing=drag])_&]:[transition:none]" style={{ right: panels.taken }}>
-          <div className="start @container relative w-full max-w-220 my-0 mx-auto pt-14 px-4 pb-[calc(72px_+_var(--safe-bottom))]" aria-label={app.name} role="region">
+          <div className="start @container relative w-full max-w-220 my-0 mx-auto pt-14 px-4 pb-[calc(var(--corner-room)_+_var(--safe-bottom))]" aria-label={app.name} role="region">
             {failed && (
               <p className={`${errorLine} start-error text-ui [&_p]:my-2 [&_p]:mx-0`} role="alert">
                 {failed}
