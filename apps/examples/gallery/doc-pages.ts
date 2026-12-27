@@ -92,6 +92,7 @@ export function render(source: string, slugs: ReadonlyMap<string, string>, file:
           // Resolve at build time. The same pictures have different URLs in the bundled gallery.
           const extra: Record<string, string[]> = {
             route: ["new-file", "rename", "library"],
+            library: ["location"],
             walk: ["walk-folder", "walk-files", "walk-invite"],
           };
           const views = [tour, ...(extra[tour] ?? [])];

@@ -8,7 +8,7 @@ Home holds your shortcuts. Tabs hold what’s open. Library lets you find a file
 - **All tabs** shows what’s still open. Closing an Alto tab leaves the file in place. If an app says it’s saving or offline, keep its tab open until it catches up.
 - **Recents** in the sidebar takes you straight to things you’ve opened here. For an older file, open **Library** from Home.
 
-Choose **New** or the **+** in the top bar and type part of a name to find an app, file or setting. On Home you can also press **⌘K** on Mac or **Ctrl+K** on other computers.
+Choose **New** or the **+** in the top bar and type part of a name to find an app, file or setting. Type `help` to open these guides. On Home you can also press **⌘K** on Mac or **Ctrl+K** on other computers.
 
 ## Make a file easy to reach
 

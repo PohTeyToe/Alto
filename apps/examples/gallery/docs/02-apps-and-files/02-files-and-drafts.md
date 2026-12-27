@@ -7,7 +7,7 @@ A file is one thing you can open again, such as a Canvas board or a Pages docume
 1. On Home, open the menu for an app such as **Canvas** with a right-click or a long press. Choose **New file**.
 2. Make a change. For a draft, choose **Save** on its tab or beside its name on a phone. You can also press **⌘S** or **Ctrl+S**. Enter *Saturday route*, choose a folder and save.
 3. If the file already has a name and there’s no **Save** button, find it in **Recents**, choose **… → Rename** and call it *Saturday route*.
-4. Open **Library**, choose **Search** and type *Saturday route*. Open the result to check your work.
+4. Open **Library**, choose **Search** and type *Saturday route*. Double-click the result or tap it on a phone. If it opens beside Library, choose **Open here** for the full window.
 
 ![In Library, Canvas is an app. Saturday route.canvas and Welcome.canvas are two boards. This device and Alto cloud are separate locations.](../screens/library.png)
 
@@ -21,7 +21,9 @@ The **App drafts** section in Library is for **apps you’re building**. Your do
 
 ## Check the location
 
-In Library, open the item’s menu and choose **Get info**. You can also browse by location.
+**Will the board be on my other device?** The first screen in Library mixes files from several places. Open **Alto cloud** and look for the board inside. Open **This device** to see local files.
+
+For one file, right-click it or touch and hold, then choose **Get info**. Scroll past the preview to **Details → Location**.
 
 | Location | What to expect |
 | --- | --- |

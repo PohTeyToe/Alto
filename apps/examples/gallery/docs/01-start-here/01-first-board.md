@@ -22,13 +22,13 @@ The tab may say **Canvas 2**. If you see **Welcome**, you’ve opened the sample
 1. Open **Recents** in the sidebar. On a phone, open the top-left menu and expand **Recents**.
 2. Look for **…** beside your board. On a computer, point at the board’s name to see it. Choose **… → Rename**. Enter *Saturday route* and confirm. If your tab has a **Save** button, use that to name the board instead.
 3. Close the board’s tab in Alto. Open **Library** on Home and find **Saturday route.canvas**.
-4. Double-click it on a computer or tap it on a phone. Check for both notes and the arrow.
+4. Double-click it on a computer or tap it on a phone. If the board opens beside Library, choose **Open here** to give it the full window. Check for both notes and the arrow.
 
 **Canvas** is the app. **Saturday route** is your file. To work on the route again, [open the file](../02-apps-and-files/02-files-and-drafts.md).
 
 ## Keep it and invite a friend
 
-**A signed-out board lives only in this browser.** It normally survives closing a regular browser tab. Clearing site data, leaving a private window or quitting Safari can erase it.
+**Your guest board starts only in this browser.** Copying the address from your browser won’t share it. Closing a regular tab usually keeps the board. Clearing site data, leaving a private window or quitting Safari can erase it.
 
 [Sign in here](02-sign-in.md#bring-a-board-with-you) and reopen the board while online. If asked to move your work, check who can see the board first. Once **Library → Alto cloud** has your board with both stops, you can [open it on another device](04-devices.md).
 

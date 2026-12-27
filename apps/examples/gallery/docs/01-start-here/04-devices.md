@@ -4,7 +4,7 @@ Open [alto-os.com](https://alto-os.com/) in a browser on your phone or computer.
 
 ## Pick up where you left off
 
-1. On the first device, open **Library** and check the file’s [location](../02-apps-and-files/02-files-and-drafts.md#check-the-location). If it says **This device**, [bring your board into your account](02-sign-in.md#bring-a-board-with-you) while you still have that browser open.
+1. On the first device, open **Library → Alto cloud**. Look for your file there. If it’s under [**This device**](../02-apps-and-files/02-files-and-drafts.md#check-the-location), [move the board into your account](02-sign-in.md#bring-a-board-with-you) in that browser first.
 2. [Sign in](02-sign-in.md) on the second device with the same account. Open **Library** and look under the same account or host.
 3. Open the file and check your last change before you put away the first device.
 
@@ -15,6 +15,12 @@ Open [alto-os.com](https://alto-os.com/) in a browser on your phone or computer.
 | The built-in AI key you saved to your account | A key you only saved on that device |
 
 Seeing an icon on Home doesn’t tell you where the file is. If you no longer have the first device, check **Library → Alto cloud** and **Shared**. Alto can’t recover a file that only existed on the old device.
+
+## Before you lend someone your phone
+
+Anyone using the same browser can open files under **This device**, even after you sign out. For a private guest board, [move it to your account](02-sign-in.md#bring-a-board-with-you) first. Check that you can open it in **Alto cloud** and that it’s gone from **This device**. Then sign out.
+
+If private work still lives in that browser, give your friend a separate profile or keep the phone with you. [Check local copies, app drafts and AI keys](../04-help/02-your-data.md#leave-a-shared-computer).
 
 ## Add Alto to an iPhone or iPad
 

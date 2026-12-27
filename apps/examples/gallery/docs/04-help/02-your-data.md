@@ -31,7 +31,7 @@ A private cloud file still needs your account to open it. When you sign out, its
 4. In the account menu, choose **Sign out**. This ends your Alto and assistant-ui session in this browser. Your other devices stay signed in. If you added other hosts, sign out of them in **Manage accounts** too.
 5. Close your windows and remove private downloads. Local files, app drafts and settings can remain in that browser. If you used a separate browser profile just for yourself, remove it once you have your copies.
 
-**Clearing site data in a shared profile can erase other people’s local work too.**
+**You don’t need to clear site data to sign out.** Doing so in a shared profile can erase other people’s local work too. [Lending someone your phone?](../01-start-here/04-devices.md#before-you-lend-someone-your-phone) Check what’s still on it first.
 
 On a computer you no longer have, [check access from another device](../01-start-here/04-devices.md#if-you-lose-a-device).
 

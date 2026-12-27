@@ -11,10 +11,11 @@ const home: Place[] = [
   { label: "Ask Alto", description: "Open the assistant beside your work. The default Chat app needs an AI provider key.", desktop: [994, 498, 52, 52], phone: [328, 508, 52, 52] },
 ];
 const library: Place[] = [
-  { label: "Your board", description: "Saturday route.canvas opens your two stops. The ending tells you Canvas opens this file.", desktop: [764, 150, 125, 113], phone: [259, 149, 122, 113] },
+  { label: "Your board", description: "The .canvas ending tells you which app opens Saturday route. To see where it’s saved, check its location.", desktop: [764, 150, 125, 113], phone: [259, 149, 122, 113] },
   { label: "The app", description: "Canvas is the tool. Use the same app to open Saturday route or Welcome.", desktop: [635, 150, 125, 113], phone: [135, 149, 120, 113] },
-  { label: "This device", description: "Open this location to see files kept in this browser. The guest board starts here.", desktop: [893, 150, 125, 95], phone: [10, 265, 121, 96] },
+  { label: "This device", description: "Look inside for Saturday route. Files here stay in this browser, even after you sign out.", desktop: [893, 150, 125, 95], phone: [10, 265, 121, 96] },
   { label: "Alto cloud", description: "Open this location after signing in. Check for your board inside it before switching devices.", desktop: [506, 150, 125, 95], phone: [10, 149, 121, 96] },
+  { label: "Check a file", picture: "location", description: "Right-click a file or touch and hold it. Choose Get info and scroll to Details. The Location row says “This device.” You can only open this board in the original browser.", desktop: [719, 300, 298, 44], phone: [80, 307, 299, 45] },
 ];
 
 const route: Place[] = [
@@ -77,10 +78,11 @@ function Highlight({ size, places, index, select, mobile }: {
 }
 
 // [width, height, phone height]. All phone captures are 390 pixels wide.
+const librarySize = [1028, 554, 568] as const;
 const walkSize = [800, 486, 534] as const;
 const sizes = {
   walk: walkSize, "walk-folder": walkSize, "walk-files": walkSize, "walk-invite": walkSize,
-  desk: [624, 324, 324], chat: [540, 273, 273], library: [1028, 554, 568],
+  desk: [624, 324, 324], chat: [540, 273, 273], library: librarySize, location: librarySize,
   home: [1056, 558, 568], route: [1056, 558, 568], "new-file": [1056, 558, 568], rename: [1056, 558, 568],
 } as const;
 
