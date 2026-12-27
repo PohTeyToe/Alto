@@ -2,7 +2,7 @@
 // agent runs) is kept in the file's LiveWorker on the person's host (backend/index.ts), or, for a file on this device
 // (signed out), as one record in this origin's IndexedDB, keyed by the live file's id. That storage is only a cache
 // (Safari wipes it at every quit): a file on this
-// device moves to the person's host as soon as one takes it, and its record moves into the file (openFile). The Session
+// device moves to the person's host as soon as one takes it, and its record moves into the file (moveOf). The Session
 // (session.ts) runs here in the page: it mutates the state in place, so the state sits behind a proxy that marks it
 // dirty; the page re-renders from snapshots, and the record is saved a moment after each change.
 //
@@ -13,6 +13,8 @@
 // this page heard since added on top (useRecording). A save that fails otherwise shows, and is tried again while it may
 // still go through.
 import { useEffect, useState, useSyncExternalStore } from "react";
+import { copyText } from "alto-ui/clipboard";
+import type { MoveIn, MoveWords } from "alto-ui/move-in";
 import { isRetryable } from "alto-ui/retry";
 import { alto, CloudError, type LiveFile, type LiveWorker } from "@alto-os/sdk";
 import { assemble, batches, diff, fromItems, type Items, toItems } from "./file-state";
@@ -148,30 +150,70 @@ function fileKept(id: string, worker: LiveWorker): Kept {
 
 /**
  * This frame's file: its live file id, and where its recording is kept. Alto moves a file on this device to the
- * person's host as soon as one takes it (signed in), and the record this origin kept for it goes into the file, then
- * leaves here; a file that has a recording already keeps its own, and the record here stays. Signed out, it stays here.
+ * person's host as soon as one takes it (signed in); `here` is what this device kept for it until then, in the person's
+ * own file, which goes into it before the recording opens (moveOf). Signed out, it stays here.
  */
-let opening: Promise<{ id: string; kept: Kept; worker?: LiveWorker }> | undefined;
+let opening: Promise<{ id: string; kept: Kept; worker?: LiveWorker; here?: RecordingRecord }> | undefined;
 export const openFile = () =>
   (opening ??= (async () => {
     const file = await currentFile();
     const { actor } = file;
     if (!actor) return { id: file.id, kept: deviceKept(file.id) };
     const worker = await alto.liveWorkers.open(actor);
-    const kept = fileKept(file.id, worker);
-    const here = await deviceKept(file.id).load().catch(() => undefined);
-    if (here) {
-      try {
-        if (!(await kept.load())) await kept.save(here);
-        // In the file now (or the file has its own): this device's copy goes only once it's in.
-        const there = await kept.load();
-        if (there && !diff(toItems(there.state), toItems(here.state)).length) await tx("readwrite", (s) => s.delete(file.id));
-      } catch (e) {
-        console.error("[riff] couldn't move this device's recording into the file; it stays here:", e);
-      }
-    }
-    return { id: file.id, kept, worker };
+    const here = worker.roles.includes("owner") ? await deviceKept(file.id).load().catch(() => undefined) : undefined;
+    return { id: file.id, kept: fileKept(file.id, worker), worker, ...(here && { here }) };
   })());
+
+/** Nothing was recorded in it. */
+const blank = (rec?: RecordingRecord) => !rec?.state.transcript.length && !rec?.state.runs.length;
+
+/**
+ * How the recording this device kept goes into its file (alto-ui/move-in): whole, into one with nothing recorded in it.
+ * Two recordings can't be one, so a file with one of its own keeps that, and the one here stays, to copy.
+ */
+export function moveOf({ id, kept, worker, here }: { id: string; kept: Kept; worker: LiveWorker; here: RecordingRecord }): MoveIn {
+  let there: RecordingRecord | undefined;
+  /** The file has every line of it: it went in before, and may have gone on since. */
+  const inFile = () => {
+    const lines = new Set(there?.state.transcript.map((line) => line.id));
+    return !blank(there) && here.state.transcript.every((line) => lines.has(line.id));
+  };
+  const add = async () => {
+    if (inFile()) return;
+    await kept.save(here);
+    there = await kept.load();
+    if (!there || diff(toItems(there.state), toItems(here.state)).length) throw new Error("The recording didn't all arrive.");
+  };
+  return {
+    key: `riff:${id}`,
+    to: worker.id,
+    async read() {
+      there = await kept.load();
+      return { parts: blank(here) ? [] : [{ id: "recording", what: here.state }] };
+    },
+    cant: () =>
+      blank(there) || inFile()
+        ? undefined
+        : {
+            text: "A recording you made signed out is only on this device",
+            detail: "This file has a recording of its own, so it can't go in.",
+            action: { label: "Copy its text", run: () => void copyText(here.state.transcript.map((line) => line.text).join("\n")) },
+          },
+    empty: () => blank(there),
+    has: () => false,
+    next: (left) => left,
+    add,
+    change: add,
+    drop: () => tx("readwrite", (s) => s.delete(id)),
+  };
+}
+
+export const MOVE_WORDS: MoveWords = {
+  moving: "Moving your recording from this device…",
+  parts: "A recording",
+  file: "this file",
+  elsewhere: { text: "A recording you made signed out may still be only on this device", detail: "To finish, open the file it was moving into in this browser." },
+};
 
 /** Deletes the data of recordings the user deleted in Alto (they share this origin). */
 alto.onLiveFileRemoved(async (ids) => {

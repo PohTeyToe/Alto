@@ -21,7 +21,9 @@ import { useTranscription } from "@/hooks/use-transcription";
 import { useVocabulary } from "@/hooks/use-vocabulary";
 import { buildTimeline } from "@/lib/timeline";
 import { parse } from "@/engine/subjects-file";
-import { openFile, type Recording, useRecording, useRecordingState } from "@/engine/store";
+import { MOVE_WORDS, moveOf, openFile, type Recording, useRecording, useRecordingState } from "@/engine/store";
+import { useMoveIn } from "alto-ui/move-in";
+import { MoveNotes } from "alto-ui/move-notes";
 
 /** The subject with the most talk time names the recording. */
 function mainSubjectTitle(subjects: readonly { title: string; spans: { start: number; end: number }[] }[]) {
@@ -46,7 +48,7 @@ function CantOpen() {
 
 /** One frame is one recording: the Alto file it was opened as. */
 export default function App() {
-  const [file, setFile] = useState<{ worker?: LiveWorker } | "failed">();
+  const [file, setFile] = useState<Awaited<ReturnType<typeof openFile>> | "failed">();
   useEffect(() => {
     openFile().then(setFile, (e: unknown) => {
       // Not knowing which file this is (or unable to read it), the page opens none, and writes none, until it asks again.
@@ -56,7 +58,19 @@ export default function App() {
   }, []);
   if (!file) return null;
   if (file === "failed") return <CantOpen />;
-  return <Opened worker={file.worker} />;
+  const { worker, here } = file;
+  return worker && here ? <MovedIn file={{ ...file, worker, here }} /> : <Opened worker={worker} />;
+}
+
+/** A file this device kept a recording for: it goes in first, and then the file's recording opens. */
+function MovedIn({ file }: { file: Parameters<typeof moveOf>[0] }) {
+  const moved = useMoveIn(true, () => [moveOf(file)], MOVE_WORDS);
+  return (
+    <>
+      <MoveNotes moved={moved} />
+      {!moved.moving && <Opened worker={file.worker} />}
+    </>
+  );
 }
 
 /** Mounted once the file is known, so the person's role is known before the recording opens, and followed while it's open. */
