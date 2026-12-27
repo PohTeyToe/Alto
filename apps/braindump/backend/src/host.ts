@@ -21,7 +21,7 @@
 import { resource } from "@assistant-ui/tap";
 import { canWrite, statewireFile, type FileEvents, type Sql as FileSql } from "@alto-os/sdk/statewire";
 import { StatewireReject, useStatewireCommands, useStatewireState } from "statewire/host";
-import type { Once } from "alto-ui/once-host";
+import { ONCE_MS, type Once } from "alto-ui/once-host";
 import { useEffect } from "react";
 import { tool, useMcpEvent, useMcpServer } from "statewire/mcp";
 
@@ -38,9 +38,10 @@ export type Commands = {
   /**
    * Replaces the text. `base`: the revision it was written over (State.rev). When the text changed since, nothing is
    * saved, and the page lays what it has over the answer and saves that (lay.ts). Without one (a page from
-   * before revisions, still open) it wins, as it did then.
+   * before revisions, still open) it wins, as it did then. `page` and `n`: the page's id, and which of its saves this is.
+   * It sends one at a time, and one whose answer never came again as it was: one that went in is answered as it was then.
    */
-  write(text: string, base?: number): Wrote;
+  write(text: string, base?: number, page?: string, n?: number): Wrote;
   /** What a browser kept of a dump made signed out: its text below the file's, its versions (oldest first) below the file's too. All of it, or none; what the file has already isn't added again. */
   takeIn(text: string, outputs: Pick<Output, "kind" | "title" | "items">[]): { rev: number };
   /**
@@ -74,6 +75,8 @@ export class Store {
       sql(`INSERT INTO revision (id, rev) SELECT 1, COALESCE(MAX(rev), 0) FROM texts WHERE true ON CONFLICT (id) DO NOTHING`);
       sql(`DROP TABLE texts`);
     }
+    // Each page's last save that went in: its number, and the revision it made.
+    sql(`CREATE TABLE IF NOT EXISTS saves (page TEXT PRIMARY KEY, n INTEGER NOT NULL, rev INTEGER NOT NULL, at INTEGER NOT NULL)`);
     sql(`CREATE TABLE IF NOT EXISTS outputs (id INTEGER PRIMARY KEY AUTOINCREMENT, kind TEXT NOT NULL, title TEXT NOT NULL, items TEXT NOT NULL, at INTEGER NOT NULL)`);
   }
 
@@ -93,6 +96,18 @@ export class Store {
   write(text: string, rev: number) {
     this.#sql(`INSERT INTO dump (id, text) VALUES (1, ?) ON CONFLICT (id) DO UPDATE SET text = excluded.text`, text);
     this.#sql(`INSERT INTO revision (id, rev) VALUES (1, ?) ON CONFLICT (id) DO UPDATE SET rev = excluded.rev`, rev);
+  }
+
+  /** The revision that save `n` of `page` made; undefined when it didn't go in. */
+  saved(page: string, n: number): number | undefined {
+    const [row] = this.#sql(`SELECT rev FROM saves WHERE page = ? AND n = ?`, page, n);
+    return row && Number(row.rev);
+  }
+
+  /** Remembers that it went in, for as long as a page may ask (ONCE_MS). */
+  keepSaved(page: string, n: number, rev: number, now = Date.now()) {
+    this.#sql(`DELETE FROM saves WHERE at < ?`, now - ONCE_MS);
+    this.#sql(`INSERT INTO saves (page, n, rev, at) VALUES (?, ?, ?, ?) ON CONFLICT (page) DO UPDATE SET n = excluded.n, rev = excluded.rev, at = excluded.at`, page, n, rev, now);
   }
 
   /** `id`: its place among them, the highest first; the newest unless given. */
@@ -147,16 +162,20 @@ const BrainDumpHost = resource((file: BrainDumpFile) => {
   };
 
   const commands = useStatewireCommands({
-    write(text: string, base?: number) {
+    write(text: string, base?: number, page?: string, n?: number) {
       if (!canWrite(this)) throw new StatewireReject("Only the file's owner and editors change the dump.", { code: "forbidden" });
       if (typeof text !== "string") throw new StatewireReject("Send the dump's text.", { code: "empty" });
       fits(text);
+      const asked = typeof page === "string" && page.length <= 64 && Number.isSafeInteger(n) ? { page, n: n! } : undefined;
+      const did = asked && file.store.saved(asked.page, asked.n);
+      if (did !== undefined) return { rev: did };
       const rev = state.rev ?? 0;
       if (typeof base === "number" && base !== rev) return { rev, text: state.text };
       if (text !== state.text) {
         save(text);
         file.events.emit("changed", { what: "text" }, this.caller);
       }
+      if (asked) file.store.keepSaved(asked.page, asked.n, state.rev ?? 0);
       return { rev: state.rev ?? 0 };
     },
     takeIn(text: string, outputs: Pick<Output, "kind" | "title" | "items">[]) {

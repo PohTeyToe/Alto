@@ -7,7 +7,7 @@ import { alto, CloudError, type LiveFile, type LiveWorker } from "@alto-os/sdk";
 import { cloudTransport } from "@alto-os/sdk/statewire";
 import { AppName } from "alto-ui/app-name";
 import { Button, cn, confirm } from "alto-ui";
-import { errorText } from "alto-ui/error-text";
+import { carriedOut, errorText } from "alto-ui/error-text";
 import { radioKeys } from "alto-ui/keys";
 import { Offline, useCanWrite, Waiting } from "alto-ui/live";
 import { useMoveIn, type MoveIn, type MoveWords } from "alto-ui/move-in";
@@ -19,7 +19,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { useStatewire, type StatewireClient } from "statewire";
 import type { Commands, Kind, Output, State, Wrote } from "../backend/src/host";
-import { below, has, lay } from "../backend/src/lay";
+import { below, lay } from "../backend/src/lay";
 import { format } from "./format";
 import { evaluationOf, type NoteType, optionParts, untagged } from "./prompt";
 
@@ -406,8 +406,11 @@ function Dump({ state, commands, outbox, canEdit = true, unkept: stays }: Source
   const base = useRef<{ text: string; rev?: number }>({ text: "" });
   /** The save on its way. One at a time: until it is answered, whose text the file has can't be told. */
   const saving = useRef<Promise<void>>(undefined);
-  /** What a save sent whose answer never came. */
-  const unsure = useRef<string>(undefined);
+  /** This page's id for the file, and how many saves it has sent: a save sent again goes in once (Commands.write). */
+  const [page] = useState(() => crypto.randomUUID());
+  const count = useRef(0);
+  /** A save whose answer never came: sent again as it was before anything else, so it is known whether the file has it. */
+  const unsure = useRef<{ sent: string; over: { text: string; rev?: number }; n: number }>(undefined);
   const newest = useRef(state);
   newest.current = state;
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
@@ -452,10 +455,7 @@ function Dump({ state, commands, outbox, canEdit = true, unkept: stays }: Source
     if (theirs === base.current.text && rev === base.current.rev) return;
     // One from before the last save's answer.
     if (rev !== undefined && base.current.rev !== undefined && rev < base.current.rev) return;
-    // The save without an answer went in after all.
-    const from = unsure.current !== undefined && has(theirs, unsure.current) ? unsure.current : base.current.text;
-    unsure.current = undefined;
-    const both = lay(from, latest.current, theirs);
+    const both = lay(base.current.text, latest.current, theirs);
     base.current = { text: theirs, rev };
     if (both.text !== latest.current) {
       fill(both.text, both.move);
@@ -464,7 +464,9 @@ function Dump({ state, commands, outbox, canEdit = true, unkept: stays }: Source
   }, [fill]);
   const hearNewest = useCallback(() => {
     const now = newest.current;
-    if (now && !saving.current) hear(now.text, now.rev);
+    if (!now || saving.current) return;
+    if (unsure.current) return soon.current();
+    hear(now.text, now.rev);
   }, [hear]);
   useEffect(hearNewest, [state, hearNewest]);
 
@@ -477,13 +479,14 @@ function Dump({ state, commands, outbox, canEdit = true, unkept: stays }: Source
     clearTimeout(timer.current);
     timer.current = undefined;
     if (saving.current) return saving.current.then(() => saveNow.current());
-    const sent = latest.current;
-    const over = base.current;
-    if (sent === over.text) return;
+    if (!unsure.current && latest.current === base.current.text) return;
+    const { sent, over, n } = unsure.current ?? { sent: latest.current, over: base.current, n: ++count.current };
+    const had = newest.current?.rev;
     let again = false;
-    saving.current = commands.write(sent, over.rev).then(
+    saving.current = commands.write(sent, over.rev, page, n).then(
       (answer) => {
         const { rev, text: theirs } = answer as Partial<Wrote>;
+        unsure.current = undefined;
         setProblem(undefined);
         if (theirs !== undefined) return hear(theirs, rev);
         base.current = { text: sent, rev };
@@ -491,25 +494,28 @@ function Dump({ state, commands, outbox, canEdit = true, unkept: stays }: Source
       },
       (e: unknown) => {
         // Not in the file for sure: the box keeps it, and the next change, or the file's next text, saves it again.
-        unsure.current = sent;
+        unsure.current = carriedOut(e) ? { sent, over, n } : undefined;
         setProblem(errorText(e));
       },
     );
     await saving.current;
     saving.current = undefined;
+    // Asked again with the next change, or now when something came from the file meanwhile.
+    if (unsure.current) return newest.current?.rev === had ? undefined : soon.current();
     if (again) soon.current();
     // What came while it was on its way; a file from before revisions is heard with its next change.
     if (newest.current?.rev !== undefined) hearNewest();
-  }, [commands, hear, hearNewest]);
+  }, [commands, page, hear, hearNewest]);
   const saveNow = useRef(save);
   saveNow.current = save;
 
   // What was typed in the last moment goes with the page.
   useEffect(() => {
-    const leave = () => void saveNow.current();
+    // No time to ask about one without an answer first: over the text it was written on, as it is.
+    const leave = () => void (unsure.current && !saving.current ? commands.write(latest.current, base.current.rev, page, ++count.current).catch(() => {}) : saveNow.current());
     addEventListener("pagehide", leave);
     return () => removeEventListener("pagehide", leave);
-  }, []);
+  }, [commands, page]);
 
   /** The box was changed here: saved a moment after the last change. */
   const changed = useCallback(() => {
@@ -661,7 +667,7 @@ function Dump({ state, commands, outbox, canEdit = true, unkept: stays }: Source
               if (e.currentTarget.value !== latest.current) change(e.currentTarget.value);
               const now = held.current;
               held.current = undefined;
-              if (now && !saving.current) hear(now.text, now.rev);
+              if (now && !saving.current && !unsure.current) hear(now.text, now.rev);
               hearNewest();
             }}
           />
