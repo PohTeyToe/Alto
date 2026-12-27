@@ -1,7 +1,7 @@
 // Draw's page: a whiteboard that fills the window, live for everyone on the board. Drawn with the kit (alto-ui/kit,
 // .claude/skills/alto-app/design.md): the board is the ground, and the pen, Undo, Clear and Share float over it.
 import { Delete02Icon, PencilEdit02Icon, Share08Icon, Undo02Icon } from "@hugeicons/core-free-icons";
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useStatewire } from "statewire";
 import { alto, CloudError, type LiveWorker } from "@alto-os/sdk";
 import { cloudTransport } from "@alto-os/sdk/statewire";
@@ -10,8 +10,10 @@ import { errorText } from "alto-ui/error-text";
 import { Confirm, Icon, IconButton, Pop, Tip, Toasts, Waiting, useNarrow, type Toast } from "alto-ui/kit";
 import { radioKeys } from "alto-ui/keys";
 import { useCanWrite } from "alto-ui/live";
+import { useMoveIn } from "alto-ui/move-in";
+import { MoveQuestion } from "alto-ui/move-question";
 import { COLOR_NAMES, COLORS, EDGE, MAX_POINTS, SIZE_NAMES, SIZES, type BoardCommands, type BoardState, type Stroke } from "./board";
-import { moveBoard } from "./move";
+import { MOVE_WORDS, moveOf, type OldBoard } from "./move";
 
 const BOARD_KEY = "draw:board";
 
@@ -22,7 +24,7 @@ type Phase =
   | ({ kind: "ready" } & Picked);
 
 /** The board to show, and `kept`: the board Draw made for this file while it was on this device, by its localStorage key. */
-type Picked = { board: LiveWorker; kept?: { key: string; id: string } };
+type Picked = { board: LiveWorker; kept?: OldBoard };
 
 /** The board to show: a share link's, this file's, the last one, or a new one. */
 async function pickBoard(): Promise<Picked> {
@@ -153,25 +155,13 @@ function Pen({ color, size, onColor, onSize }: { color: string; size: number; on
 
 function Board({ board, kept }: { board: LiveWorker; kept?: Picked["kept"] }) {
   const [transport] = useState(() => cloudTransport<BoardState, BoardCommands>(board));
-  const { state, commands, connection } = useStatewire<BoardState | undefined, BoardCommands>({ transport });
-  // The board kept for this file moves into it once, into the person's own file only; its id leaves this device when
-  // the file has every stroke, or when the kept board is gone. Anything else leaves both as they are, for the next open.
-  const loaded = !!state;
-  const moving = useRef(false);
-  useEffect(() => {
-    if (!kept || !loaded || moving.current || !board.roles.includes("owner")) return;
-    moving.current = true;
-    void (async () => {
-      const old = await alto.liveWorkers.open(kept.id);
-      if (await moveBoard((from) => old.call("strokes", from), state!.strokes, (strokes) => commands.takeIn(strokes))) localStorage.removeItem(kept.key);
-    })().catch((e: unknown) => {
-      if (e instanceof CloudError && ["no-actor", "not-member"].includes(e.code)) localStorage.removeItem(kept.key);
-      else console.error("[draw] couldn't move the board kept on this device into the file; it stays:", e);
-    });
-  }, [kept, loaded]);
+  const { state, getState, commands, connection } = useStatewire<BoardState | undefined, BoardCommands>({ transport });
+  // The board kept for this file moves into it, into the person's own file only (move.ts).
+  const moved = useMoveIn(!!state && !!kept && board.roles.includes("owner"), () => [moveOf(kept!, board.id, () => getState()!.strokes, (strokes) => commands.takeIn(strokes))], MOVE_WORDS);
   const [color, setColor] = useState(COLORS[0]);
   const [size, setSize] = useState(SIZES[1]);
   const [toasts, setToasts] = useState<Toast[]>([]);
+  const shownToasts = useMemo(() => (moved.toast ? [moved.toast, ...toasts] : toasts), [moved.toast, toasts]);
   const narrow = useNarrow();
   // A viewer watches: only the owner and editors draw (the backend refuses the rest).
   const writer = useCanWrite(board);
@@ -327,7 +317,8 @@ function Board({ board, kept }: { board: LiveWorker; kept?: Picked["kept"] }) {
       <Confirm open={clearing} onOpenChange={setClearing} title="Clear the board?" action="Clear" onAction={() => void commands.clear().catch((e: unknown) => flash(errorText(e)))}>
         Every stroke is gone for everyone on it, and Undo can't bring them back.
       </Confirm>
-      <Toasts connection={connection} canEdit={writer} toasts={toasts} onClose={(id) => setToasts((all) => all.filter((t) => t.id !== id))} />
+      <Toasts connection={connection} canEdit={writer} toasts={shownToasts} onClose={(id) => (moved.close(id), setToasts((all) => all.filter((t) => t.id !== id)))} />
+      <MoveQuestion question={moved.question} />
     </>
   );
 }
