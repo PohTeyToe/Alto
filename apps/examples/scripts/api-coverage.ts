@@ -38,8 +38,9 @@ const PROTOCOL_FILES = [
   "workers/dashboard/src/lib/store-boot.ts",
 ];
 
-// Internal non-wire strings in the files above (dashboard-only CustomEvents, Web Locks prefix, SDK localStorage key).
+// Internal strings used only for database names, dashboard events, Web Locks and localStorage keys.
 const NON_WIRE_STRINGS = new Set([
+  "alto:asked",
   "alto:open-live-file",
   "alto:open-share",
   "alto:open-start",
