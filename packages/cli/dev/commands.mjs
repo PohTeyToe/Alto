@@ -611,6 +611,21 @@ function feedsIn(dir) {
 }
 
 /**
+ * What publish says when the built manifest has no version: the file to put it in. A manifest the source lacks is the
+ * build's own (packages/sdk/src/default-manifest.ts: the alto() Vite plugin's or withAlto's), which the next build writes
+ * again, so there the app gets one to edit: public/manifest.webmanifest, which both take instead.
+ */
+function noVersion(dir, { path, json }) {
+  const need = `The app's web app manifest has no "version", the release's name people see (1 to 64 characters; package.json's isn't read).`;
+  const source = [`public${path}`, path.slice(1)].find((f) => existsSync(join(dir, f)));
+  if (source) return `${need} Add a top-level "version" to ${relative(typedIn, join(dir, source))}.`;
+  const generated = path === "/manifest.webmanifest" && existsSync(join(dir, "package.json")) && Object.keys(json).every((k) => ["name", "start_url", "alto"].includes(k));
+  if (!generated) return `${need} The build has it at ${path}: add a top-level "version" where the app's source makes that file.`;
+  const { alto, ...own } = json;
+  return `${need} The build made this manifest, because the app has none of its own. Create ${relative(typedIn, join(dir, "public/manifest.webmanifest"))} with ${JSON.stringify(own)} and a "version" of your choice, then publish again.`;
+}
+
+/**
  * Signs a folder as `<name>-<version>-<build>.wbn` in --out and adds it to
  * the channel's feed there (made if missing): updates.json for stable (the
  * manifest's alto.update), updates-<channel>.json for --channel <name>
@@ -630,6 +645,7 @@ async function publish(target, opts) {
   const version = manifest.json.version;
   checkBuilds(manifest.json, manifest.path);
   let build = platformFields(manifest.json)?.build;
+  if (version === undefined) die(noVersion(pathArg(target), manifest));
   if (!isDisplayVersion(version)) {
     die(`${manifest.path}: "version" must be 1 to 64 characters, got ${JSON.stringify(version)}.`);
   }
