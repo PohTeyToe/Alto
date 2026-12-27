@@ -1,6 +1,6 @@
 # CLI reference
 
-The `alto` command runs on your computer. Check the installed version and use `--help` to see which options it supports. See [Install the CLI](#/cli/install) for Node.js requirements and the download URL.
+The `alto` command runs on your computer. Check the installed version and use `--help` to see which options it supports. See [Install the CLI](#/cli/install) for Node.js requirements and the install command.
 
 ```sh
 alto --version

@@ -15,12 +15,16 @@ the Board is the one app with events and hooks here (`src/edition.ts` says which
 Needs Node 22.18 or later.
 
 ```sh
-npm i -g --allow-remote=all 'https://alto-os.com/alto-cli.tgz'
+npm i -g @alto-os/cli
 alto attach '<board URL or address>'
 ```
 
-The Alto site serves the package (`/alto-cli.tgz`) and which release it is (`/alto-cli.json`); there is no npm
-package. Before 0.1.5 the package was `appos-cli`, and those CLIs take only a package of that name, so the site serves
+npm's `@alto-os/cli` (`packages/cli-npm`) is only a starter: its first run puts the release the Alto site serves in
+`~/.local/share/alto-cli`, once its signature verifies, and there this CLI updates itself. The other way is the release
+itself, `npm i -g --allow-remote=all 'https://alto-os.com/alto-cli.tgz'`: the same CLI, in npm's global folder. A
+computer needs one of them: npm refuses the second (`EEXIST`, both have the `alto` command) and leaves the first as it is.
+
+The Alto site serves the package (`/alto-cli.tgz`) and which release it is (`/alto-cli.json`). Before 0.1.5 the package was `appos-cli`, and those CLIs take only a package of that name, so the site serves
 the same CLI under it too (`/appos-cli.*`, and `/alto-cli.json` answers them 404 so they ask there): one update brings
 such a CLI to the current one, and the next moves it to `alto-cli`, installed beside it, with the `alto` command and the
 Claude Code plugin moved over and the old folder removed. Nothing to do by hand. The first `alto attach` in a terminal asks once whether to
@@ -33,10 +37,10 @@ moves it so), and a `board` command beside
 time. A computer that has the plugin is asked nothing.
 
 Switching from the Board CLI installed with npm is one line, which the Board CLI says once a day and npm's last
-`@agentbase/board` offers to run:
+`@agentbase/board` offers to run (there with the release's URL in place of npm's package):
 
 ```sh
-npm i -g --allow-remote=all 'https://alto-os.com/alto-cli.tgz' && npm rm -g @agentbase/board && alto setup
+(command -v alto >/dev/null || npm i -g @alto-os/cli) && npm rm -g @agentbase/board && alto setup
 ```
 
 The first alto command on a machine that ran the Board CLI copies `~/.config/board` to `~/.config/alto` (the boards
@@ -128,7 +132,7 @@ into the built site. The CLI installs only a release one of the public keys
 pinned in `src/release.ts` signed, over the package's exact bytes, its name, version, stamp and release build (its
 commit's time), never an older one. One key is pinned so far, the one that signs every release; a backup can be added
 (`docs/release-keys.md`: how, and what to do when the first is lost or leaked). A CLI from before the key was pinned there doesn't update itself: install
-again with the line above.
+again from the site's URL (above, Install).
 
 ## The Board module
 
