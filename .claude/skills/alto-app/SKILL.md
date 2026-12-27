@@ -57,6 +57,9 @@ Put it under the category Explore lists it in for the team, by what it is for: `
   setting at most. Every browser tab shares `localStorage`; `sessionStorage` is one browser tab's, shared by every file of the app open in Alto there, so what is true of one file has the file's id in its key.
 - `alto.liveFile()` with no `actor` is a file on this device that no host has taken yet. That happens signed in too
   (the host can't be reached), so it is no proof that nobody is signed in: only a `signed-out` CloudError is.
+- An app that keeps such a file's work in the frame (`"alto": { "movesIn": true }`) moves it into the file's backend one
+  way: `useMoveIn` (`alto-ui/move-in`), which asks before work joins a file in use or one others can open, goes on after a
+  move was cut short, and says what stays on the device. It is drawn by `MoveQuestion` with the kit, by `MoveNotes` with `alto-ui`.
 - Data merged by whose write is newest (a live text two pages write, as Canvas's link board): stamp a change
   max(now, the newest stamp seen + 1), never the bare clock, which is behind on some page.
   Two pages can stamp alike, so such a merge needs a tie-break every page agrees on (Canvas compares the versions'

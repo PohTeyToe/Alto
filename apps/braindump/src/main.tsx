@@ -3,13 +3,15 @@
 // everyone on the file. Speech comes as text from Alto (alto.voice), and the formatting from Alto's AI (format.ts).
 // Drawn with alto-ui, as the other apps are. A prototype.
 import "./styles.css";
-import { alto, CloudError, type LiveWorker } from "@alto-os/sdk";
+import { alto, CloudError, type LiveFile, type LiveWorker } from "@alto-os/sdk";
 import { cloudTransport } from "@alto-os/sdk/statewire";
 import { AppName } from "alto-ui/app-name";
 import { Button, cn, confirm } from "alto-ui";
 import { errorText } from "alto-ui/error-text";
 import { radioKeys } from "alto-ui/keys";
 import { Offline, useCanWrite, Waiting } from "alto-ui/live";
+import { useMoveIn, type MoveIn, type MoveWords } from "alto-ui/move-in";
+import { MoveNotes } from "alto-ui/move-notes";
 import { useOnce } from "alto-ui/once";
 import { sameItems, useKept } from "alto-ui/shared-kept";
 import { Copy, Mic, Square, X } from "lucide-react";
@@ -283,93 +285,77 @@ type Source = {
   outbox: Pick<StatewireClient.Outbox, "entries" | "remove">;
 };
 
-/** The file's own dump, live for everyone on it. `moveIn`: dumps this browser kept (moveKept), to move into it. */
+/** The file's own dump, live for everyone on it. `moveIn`: where this browser kept dumps, to move into it (moveOf). */
 function LiveDump({ worker, moveIn = [] }: { worker: LiveWorker; moveIn?: string[] }) {
   const [transport] = useState(() => cloudTransport<State, Commands>(worker));
-  const { state, commands, connection, outbox } = useStatewire<State | undefined, Commands>({ transport });
+  const { state, getState, commands, connection, outbox } = useStatewire<State | undefined, Commands>({ transport });
   const canEdit = useCanWrite(worker);
-  const moving = useRef(false);
-  // Dumps that didn't fit in the file: they stay in this browser, and the person can copy them out.
-  const [left, setLeft] = useState<string[]>([]);
-  useEffect(() => {
-    if (!state || moving.current || !moveIn.length) return;
-    moving.current = true;
-    void moveKept(moveIn, state, commands).then(setLeft, (e: unknown) =>
-      console.error("[braindump] couldn't move this browser's dump into the file; it stays here, and moves on the next open:", e),
-    );
-  }, [state, commands, moveIn]);
+  const moved = useMoveIn(!!state, () => moveIn.map((key) => moveOf(key, worker.id, () => getState()!, commands)), MOVE_WORDS);
   if (!state) return <Waiting connection={connection} worker={worker} loading="Loading the dump…" failed="The dump didn't load." />;
   return (
     <>
       <Offline connection={connection} unsaved={canEdit} className="mx-auto mt-3 max-w-2xl px-gutter" />
-      {left.map((text, i) => (
-        <LeftOver key={i} text={text} />
-      ))}
-      <Dump state={state} commands={commands} outbox={outbox} canEdit={canEdit} />
+      <MoveNotes moved={moved} />
+      {/* A dump is saved whole: one typed while another moves in would be saved over it. */}
+      <Dump state={state} commands={commands} outbox={outbox} canEdit={canEdit && !(moveIn.length && moved.moving)} />
     </>
-  );
-}
-
-/** A dump this browser kept that is too long to go into the file: it stays here, and Copy takes it out. */
-function LeftOver({ text }: { text: string }) {
-  const [copied, setCopied] = useState(false);
-  return (
-    <div role="status" className="mx-auto mt-3 flex max-w-2xl items-center gap-3 rounded-md border px-3 py-2 text-meta">
-      <span className="min-w-0 flex-1">
-        A dump saved in this browser is too long to add to this file. Copy it now: the browser may clear it.
-      </span>
-      <Button
-        variant="outline"
-        size="sm"
-        onClick={() =>
-          void navigator.clipboard.writeText(text).then(() => {
-            setCopied(true);
-            setTimeout(() => setCopied(false), 1500);
-          })
-        }
-      >
-        <Copy />
-        {copied ? "Copied" : "Copy"}
-      </Button>
-    </div>
   );
 }
 
 /** The longest dump a file takes (the host's MAX_CHARS). */
 const MAX_CHARS = 100_000;
 
+/** `text` after the file's own, or in its place when it has none; the file's as it is when it has it already. */
+const joined = (own: string, text: string) => (own.includes(text) ? own : own.trim() ? `${own.trimEnd()}\n\n${text}` : text);
+/** An output as the file keeps it, its words trimmed. */
+const outputKey = (o: Pick<Output, "kind" | "title" | "items">) => JSON.stringify([o.kind, o.title.trim(), o.items.map((i) => i.trim())]);
+
 /**
- * Moves the dumps this browser kept (a file on this device before it moved to the person's host, or the dump made
- * signed out with no file) into the file: its text after the file's own (or as it, when the file has none), and its
- * outputs. Each leaves this browser once it is in the file; one that won't fit stays. Run again after a move cut
- * short, it adds only what the file lacks.
+ * How the dump this browser kept under `key` (a file on this device before it moved to the person's host, or one made
+ * signed out with no file) moves into the file `to` (alto-ui/move-in): its text after the file's own, then its formatted
+ * versions, oldest first, so the newest ends up on top as it was. One the file has already isn't added twice.
  */
-async function moveKept(keys: string[], state: State, commands: Source["commands"]): Promise<string[]> {
-  const left: string[] = [];
-  let text = state.text;
-  const has = new Set(state.outputs.map((o) => JSON.stringify([o.kind, o.title, o.items])));
-  for (const key of keys) {
-    const dump = kept(key);
-    if (!dump) continue;
-    const joined = !dump.text.trim() || text.includes(dump.text) ? text : text.trim() ? `${text.trimEnd()}\n\n${dump.text}` : dump.text;
-    if (joined.length > MAX_CHARS) {
-      left.push(dump.text);
-      continue;
-    }
-    if (joined !== text) await commands.write(joined);
-    text = joined;
-    // Oldest first, so the newest ends up on top as it was. One the file has already (a move cut short, run again)
-    // isn't added twice.
-    for (const o of [...dump.outputs].reverse()) {
-      const same = JSON.stringify([o.kind, o.title, o.items]);
-      if (has.has(same)) continue;
-      await commands.add(o.kind, o.title, o.items);
-      has.add(same);
-    }
-    localStorage.removeItem(key);
-  }
-  return left;
+function moveOf(key: string, to: string, file: () => State, commands: Source["commands"]): MoveIn {
+  return {
+    key,
+    to,
+    read() {
+      const dump = kept(key);
+      return dump && { parts: [...(dump.text.trim() ? [{ id: "text", what: dump.text }] : []), ...[...dump.outputs].reverse().map((o) => ({ id: `output:${o.id}`, what: { kind: o.kind, title: o.title, items: o.items } }))] };
+    },
+    cant() {
+      const text = kept(key)?.text ?? "";
+      if (!text.trim() || joined(file().text, text).length <= MAX_CHARS) return undefined;
+      return { text: "A dump you made signed out is only on this device", detail: "It is too long to add to this file.", action: { label: "Copy it", run: () => void navigator.clipboard.writeText(text) } };
+    },
+    empty: () => !file().text.trim() && !file().outputs.length,
+    // An output gets another id there, so what was changed here since is added again.
+    has: () => false,
+    next: (left) => left,
+    async add(parts, got) {
+      for (const { id, what } of parts) {
+        if (typeof what === "string") {
+          const next = joined(file().text, what);
+          if (next !== file().text) await commands.write(next);
+        } else {
+          const o = what as Output;
+          if (!file().outputs.some((there) => outputKey(there) === outputKey(o))) await commands.add(o.kind, o.title, o.items);
+        }
+        got(id);
+      }
+    },
+    change: async () => {},
+    drop: () => localStorage.removeItem(key),
+  };
 }
+
+const MOVE_WORDS: MoveWords = {
+  moving: "Moving your dump from this device…",
+  parts: "A dump",
+  where: "Its text goes below the text that is there.",
+  file: "this file",
+  elsewhere: { text: "Part of a dump you made signed out may still be only on this device", detail: "To finish, open the file it was moving into in this browser." },
+};
 
 /** Where a file on this device keeps its dump: all of the app's files share this browser's storage, so each has its own key. */
 const LOCAL_KEY = "braindump";
@@ -778,16 +764,13 @@ async function start(): Promise<{
   const signedOut = (e: unknown) =>
     e instanceof CloudError && e.code === "signed-out";
   let id: string | undefined;
-  const moveIn: string[] = [];
+  let file: LiveFile | undefined;
   try {
-    const file = await alto.liveFile();
+    file = await alto.liveFile();
     // A file kept on this device (signed out of the cloud) has no LiveWorker behind it: Alto moves it to the person's
     // host when one takes it, and its dump goes with it (below). Until then its dump stays in this browser.
     if (file && !file.actor) return { local: localKey(file.id) };
     id = file?.actor ?? (await alto.files.open({ kind: "BrainDump" }))?.ids[0];
-    // What this browser kept for the file while it was on this device: moved in now, or on a later open when a move
-    // failed or was cut short. It stays here until it is in the file.
-    if (file) moveIn.push(localKey(file.id));
   } catch (e) {
     if (signedOut(e)) return { local: localKey() };
     return { problem: `Open Brain Dump from Alto. (${errorText(e)})` };
@@ -795,9 +778,10 @@ async function start(): Promise<{
   if (!id) return { problem: "Open a Brain Dump file from Alto's Home." };
   try {
     const worker = await alto.liveWorkers.open(id);
-    // The dump made signed out with no file goes into the person's own file, never one shared with them.
-    if (worker.roles.includes("owner")) moveIn.push(localKey());
-    return { worker, moveIn };
+    // Only into the person's own file, never one shared with them: what the file kept here while it was on this device,
+    // then the dump made signed out with no file.
+    const keys = worker.roles.includes("owner") ? [...(file ? [localKey(file.id)] : []), localKey()] : [];
+    return { worker, moveIn: keys.filter((key) => localStorage.getItem(key)) };
   } catch (e) {
     // Signed out too: a dump kept here in its place would pass for the file. In a tab Alto says so over the page, with
     // Sign in.

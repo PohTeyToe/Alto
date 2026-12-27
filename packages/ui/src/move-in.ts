@@ -17,13 +17,20 @@ import type { Toast } from "./kit/toasts";
 /** One thing that moves: its id, the same in the file, and what is compared to tell that it was changed here since it went. */
 export type Part = { id: string; what: unknown };
 
-/** What this browser keeps under one localStorage key, and how it gets into the file `to`. */
+/** What a note says: that something stays here. */
+type Stays = Pick<Toast, "text" | "detail" | "action">;
+type Kept = { parts: Part[]; own?: unknown };
+
+/** One thing this browser keeps, and how it gets into the file `to`. */
 export interface MoveIn {
+  /** Its localStorage key, or a name of its own where it is kept elsewhere: what is remembered of the move goes by it. */
   key: string;
   /** The file's LiveWorker. */
   to: string;
   /** What is kept now: its parts, and what is the whole's own (a board's settings). Undefined when nothing is. */
-  read(): { parts: Part[]; own?: unknown } | undefined;
+  read(): Kept | Promise<Kept | undefined> | undefined;
+  /** Why it can't go into this file at all, with what the person can do: said instead of a question. */
+  cant?(): Stays | undefined | Promise<Stays | undefined>;
   /** Whether nothing anyone made is in the file, but for what this page moved in. */
   empty(): boolean;
   /** Whether the file has this part now. */
@@ -37,7 +44,7 @@ export interface MoveIn {
   /** Sends what is the whole's own. */
   addOwn?(own: unknown): Promise<unknown>;
   /** Takes it all out of this browser. */
-  drop(): void;
+  drop(): unknown;
 }
 
 /** A move under way: where to, a mark of each part as it went, those the file hasn't said yes to, a mark of the whole's own, and who could open the file when it was let go in. */
@@ -48,7 +55,7 @@ const hushKey = (key: string) => `moving:${key}:told`;
 /** Who could open the file when the person was asked about it: they are asked once, and again only when more can. */
 const askedKey = (key: string) => `moving:${key}:asked`;
 
-function kept<T extends { to: string }>(name: string): T | undefined {
+function remembered<T extends { to: string }>(name: string): T | undefined {
   try {
     const it = JSON.parse(localStorage.getItem(name) ?? "") as T;
     if (typeof it.to === "string") return it;
@@ -119,20 +126,20 @@ const alone = (a: Audience) => !a.people.length && a.link === "no" && !a.web && 
 const covers = (was: Audience | undefined, now: Audience) =>
   !!was && was.to === now.to && now.people.every((p) => was.people.includes(p)) && (now.link === "no" || now.link === was.link) && (was.web || !now.web) && (was.unsure || !now.unsure);
 
-/** The person is asked first: `left` parts are here, and `who` can open the file. */
-type Asks = { left: number; who: Audience };
+/** The person is asked first: `left` parts are here, `who` can open the file, and whether it has something already. */
+type Asks = { left: number; who: Audience; used: boolean };
 
 /**
  * Moves what is kept into its file, and out of this browser once the file has it all. Answers why it stays here, when it
- * does: "elsewhere", as part of it went into another file of the person's, where the rest goes, or that the person is
- * asked first (Asks). `yes`: they were, and said yes to who could open it then. That is looked at before each step, as it
+ * does: "elsewhere", as part of it went into another file of the person's, where the rest goes; what it can't go in for
+ * (MoveIn.cant); or that the person is asked first (Asks). `yes`: they were, and said yes to who could open it then. That is looked at before each step, as it
  * may change meanwhile. (Nothing for one that began into another account's file: it waits for that account.) `left` hears
  * how many parts the file hasn't said yes to. One window at a time: a second finds what the first left.
  */
-export function moveIn(m: MoveIn, left: (n: number) => void = () => {}, yes?: Audience): Promise<"elsewhere" | Asks | undefined> {
+export function moveIn(m: MoveIn, left: (n: number) => void = () => {}, yes?: Audience): Promise<"elsewhere" | Stays | Asks | undefined> {
   const move = async () => {
-    let record = kept<Move>(recordKey(m.key));
-    const began = m.read();
+    let record = remembered<Move>(recordKey(m.key));
+    const began = await m.read();
     // One of something else that was kept here before says nothing of this.
     if (record && !began?.parts.some((p) => Object.hasOwn(record!.sent, p.id))) record = undefined;
     if (record && record.to !== m.to) {
@@ -146,23 +153,25 @@ export function moveIn(m: MoveIn, left: (n: number) => void = () => {}, yes?: Au
     for (;;) {
       const who = await audienceOf(m.to);
       // Read again at each step: a page that still has it open may have changed it.
-      const now = m.read();
+      const now = await m.read();
       const parts = now?.parts.filter((p) => record.asked?.includes(p.id) || record.sent[p.id] !== markOf(p.what)) ?? [];
       const own = now?.own === undefined ? undefined : markOf(now.own);
       const owes = own !== record.own && !!m.addOwn;
       if (!now || (!parts.length && !owes)) {
-        if (now) m.drop();
+        if (now) await m.drop();
         for (const name of [recordKey(m.key), hushKey(m.key), askedKey(m.key)]) localStorage.removeItem(name);
         return undefined;
       }
+      const cant = parts.length ? await m.cant?.() : undefined;
+      if (cant) return cant;
       // Once the person was asked about this file, only their yes lets it in, also when nobody else can open it any more.
-      if (!record.yes && alone(who) && m.empty() && kept<Audience>(askedKey(m.key))?.to !== m.to) record.yes = who;
+      if (!record.yes && alone(who) && m.empty() && remembered<Audience>(askedKey(m.key))?.to !== m.to) record.yes = who;
       if (!covers(record.yes, who)) {
         if (record.yes) {
           delete record.yes;
           keep(recordKey(m.key), record);
         }
-        return parts.length ? { left: parts.length, who } : undefined;
+        return parts.length ? { left: parts.length, who, used: !m.empty() } : undefined;
       }
       left(parts.length);
       if (owes) {
@@ -200,14 +209,18 @@ export function moveIn(m: MoveIn, left: (n: number) => void = () => {}, yes?: Au
 export interface MoveWords {
   /** While it goes on. */
   moving: string;
-  /** Its parts, counted: "3 stickies". */
-  parts: (n: number) => string;
+  /** Its parts, counted: "3 stickies"; or what they are as one thing: "A document". */
+  parts: string | ((n: number) => string);
+  /** Where it goes in a file that has something already, when that isn't plain: "It goes below the text that is there." */
+  where?: string;
+  /** For what isn't on this device but in an older file: what is said of `n` parts that stay, or that may not all have gone, and where they are safe. */
+  older?: { stay: (n: number) => string; may: (n: number) => string; safe: string };
   /** What is the whole's own: "The board's settings". */
   own?: string;
   /** The file, where Alto doesn't say its name: "this board". */
   file: string;
   /** Part of it went into another file, with what to do about it. */
-  elsewhere: Pick<Toast, "text" | "detail">;
+  elsewhere: Stays;
 }
 
 /** The question before what is here goes into a file that is in use, or that others can open, for the page's own dialog. Closed without an answer is `keep`. */
@@ -226,6 +239,17 @@ function readers({ name, people, link, web, unsure }: Audience, file: string): s
   return unsure ? "Who else can open it couldn't be checked." : undefined;
 }
 
+/** What a page shows of its moves (useMoveIn). */
+export interface Moved {
+  toast?: Toast;
+  close: (id: number) => void;
+  question?: MoveQuestion;
+  /** From the start until they are done or stay: what is typed meanwhile could be written over them. */
+  moving: boolean;
+  /** Looks again for something to move. */
+  again: () => void;
+}
+
 /** Below every id an app gives a toast of its own. */
 let ids = -1;
 
@@ -234,20 +258,25 @@ let ids = -1;
  * page's Toasts, with what closes it, and the question to ask, if there is one. While it goes on the toast says so, and
  * when something stays here, why, with the way on. When all went, nothing.
  */
-export function useMoveIn(ready: boolean, moves: () => MoveIn[], words: MoveWords): { toast?: Toast; close: (id: number) => void; question?: MoveQuestion } {
+export function useMoveIn(ready: boolean, moves: () => MoveIn[], words: MoveWords): Moved {
   const [toast, setToast] = useState<Toast>();
   const [question, setQuestion] = useState<MoveQuestion>();
+  const [moving, setMoving] = useState(true);
   /** What closing the note that something stays here remembers. */
   const hush = useRef<() => void>(undefined);
+  const latest = useRef(moves);
+  latest.current = moves;
   /** `yes`: the person's, to who can open the file. `again`: they came back to the question. */
   const run = async ({ yes, again }: { yes?: Audience; again?: boolean } = {}) => {
+    setMoving(true);
     const busy = ids--;
     let said = false;
     let after: Toast | undefined;
     let left = 0;
-    const asks: { key: string; left: number; who: Audience }[] = [];
+    const asks: (Asks & { key: string })[] = [];
     hush.current = undefined;
-    for (const m of moves()) {
+    const count = (n: number) => (typeof words.parts === "string" ? words.parts : words.parts(n));
+    for (const m of latest.current()) {
       let mine = 0;
       try {
         const how = await moveIn(
@@ -259,12 +288,12 @@ export function useMoveIn(ready: boolean, moves: () => MoveIn[], words: MoveWord
           },
           yes,
         );
-        if (typeof how === "object") {
+        if (typeof how === "object" && "who" in how) {
           asks.push({ key: m.key, ...how });
           continue;
         }
-        const why = how && words[how];
-        const mark = why && markOf(m.read());
+        const why = how === "elsewhere" ? words.elsewhere : how;
+        const mark = why && markOf(await m.read());
         if (!why || localStorage.getItem(hushKey(m.key)) === mark || after) continue;
         after = { id: ids--, ...why };
         hush.current = () => localStorage.setItem(hushKey(m.key), mark!);
@@ -272,32 +301,35 @@ export function useMoveIn(ready: boolean, moves: () => MoveIn[], words: MoveWord
         left += mine;
         hush.current = undefined;
         alto.reportError("move-in-stopped", refusedAs(e) ?? carriedOut(e));
-        const stay = "Keep this browser's data until everything has moved.";
-        after = { id: ids--, problem: true, text: `${left || !words.own ? words.parts(left) : words.own} may still be only on this device`, detail: carriedOut(e) ? stay : `${errorText(e)} ${stay}`, action: { label: "Try again", run: () => void run({ yes }) } };
+        const stay = words.older?.safe ?? "Keep this browser's data until everything has moved.";
+        after = { id: ids--, problem: true, text: words.older?.may(left) ?? `${left || !words.own ? count(left) : words.own} may still be only on this device`, detail: carriedOut(e) ? stay : `${errorText(e)} ${stay}`, action: { label: "Try again", run: () => void run({ yes }) } };
       }
     }
     if (asks.length) {
       const n = asks.reduce((all, a) => all + a.left, 0);
       const { who } = asks.at(-1)!;
-      const [are, them] = n === 1 ? ["is", "it"] : ["are", "them"];
+      const [are, them] = n === 1 || typeof words.parts === "string" ? ["is", "it"] : ["are", "them"];
       const known = readers(who, words.file);
       const move = `Move ${them} in`;
+      const stay = words.older?.stay(n) ?? `${count(n)} you made signed out ${are} only on this device`;
       // The way back to the question, for as long as they stay.
-      const note = (): Toast => ({ id: ids--, text: `${words.parts(n)} you made signed out ${are} only on this device`, detail: known, action: { label: move, run: () => void run({ again: true }) } });
-      if (again || asks.some((a) => !covers(kept<Audience>(askedKey(a.key)), who))) {
+      const note = (): Toast => ({ id: ids--, text: stay, detail: known, action: { label: move, run: () => void run({ again: true }) } });
+      if (again || asks.some((a) => !covers(remembered<Audience>(askedKey(a.key)), who))) {
         for (const a of asks) keep(askedKey(a.key), who);
         const stays = after;
         setQuestion({
           title: `Move ${them} into ${who.name ? `“${who.name}”` : words.file}?`,
-          text: `${words.parts(n)} you made signed out ${are} only on this device.${known ? ` ${known}` : ""}`,
+          text: [`${stay}.`, known, asks.some((a) => a.used) && words.where].filter(Boolean).join(" "),
           keep: { label: `Keep ${them} here`, run: () => (setQuestion(undefined), setToast(stays ?? note())) },
           move: { label: move, run: () => (setQuestion(undefined), void run({ yes: who })) },
         });
+        setMoving(false);
         return setToast(undefined);
       }
       after ??= note();
     }
     setToast(after);
+    setMoving(false);
   };
   const begun = useRef(false);
   useEffect(() => {
@@ -309,5 +341,5 @@ export function useMoveIn(ready: boolean, moves: () => MoveIn[], words: MoveWord
     if (toast?.id === id && !toast.busy) hush.current?.();
     setToast((t) => (t?.id === id ? undefined : t));
   };
-  return { toast, close, question };
+  return { toast, close, question, moving, again: () => void run() };
 }
