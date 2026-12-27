@@ -48,4 +48,6 @@ These work when Alto has focus. An app can handle its own keys. If a shortcut do
 
 ## Settings and help
 
-Open the account menu at the bottom of the sidebar. It shows your name or **Sign in**. Choose **Settings** to manage Alto, or switch between **Light**, **Dark** and **System** in the menu itself. From Home, **Help** offers tips, a video and these docs. [Set up your other devices and notifications](04-devices.md).
+Choose **Help & docs** in the sidebar or the top-left menu on a phone. You can also open **New** and type *help* or *troubleshooting*. Both work signed out.
+
+For **Settings**, open the account menu at the bottom left. It shows your name or **Sign in**. Switch between **Light**, **Dark** and **System** there. On Home, **Help** in that menu also offers tips and a video. [Set up your other devices and notifications](04-devices.md).

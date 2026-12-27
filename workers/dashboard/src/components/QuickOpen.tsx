@@ -25,7 +25,7 @@ import { searchName } from "../../former-names";
 import { openSettings, type SettingsPane } from "../lib/sandbox";
 import { SETTINGS_FINDS } from "../lib/settings-panes";
 import { STORE, STORE_PATH } from "../lib/tab-ids";
-import { PRODUCT_NAME } from "../name";
+import { DOCS, DOCS_NAME, PRODUCT_NAME } from "../name";
 
 const findNote = "find-note m-0 p-2.5 text-(color:--find-ink-2) [&.error]:text-danger";
 
@@ -126,6 +126,10 @@ export function useFound(query: string) {
     // A dev app put on the home screen is that app there (an App hit), not a draft, as Home and Developer count it.
     drafts.filter((d) => !promotedApp(d, installed)).map((d) => ({ key: `draft:${d.id}`, group: "App drafts", name: d.name, meta: "A draft in Dev.", does: "Open in Dev", icon: { name: d.name, icon: d.icon, appKey: d.id }, open: async () => ({ path: `/dev/${d.id}` }) })),
     PLACES.filter((p) => (typed || !p.within) && !(phone && p.name === SIDEBAR)).map(({ key, name, within, meta, glyph, ...to }) => ({ key: `place:${key}`, group: "Settings", name, within, meta, does: "Open", icon: glyph, open: async () => to })),
+    typed ? [
+      { key: "place:docs", group: "Help", name: DOCS_NAME, finds: `${DOCS_NAME} Alto docs documentation guides`, meta: "Guides for using Alto and building apps.", does: "Open", icon: "book-open-01", open: async () => ({ path: DOCS }) },
+      { key: "place:troubleshooting", group: "Help", name: "Troubleshooting", finds: "Troubleshooting fix a problem", meta: "Find a missing file, check a save or get back into Alto.", does: "Open", icon: "help-circle", open: async () => ({ path: `${DOCS}/troubleshooting` }) },
+    ] : [],
     // Trash is the Alto cloud's: its page (pages/Trash.tsx).
     signedIn ? [{ key: "place:trash", group: "Files", name: "Trash", meta: "What you deleted, kept 30 days.", does: "Open", icon: "delete-02", open: async () => ({ path: "/trash" }) }] : [],
     files,

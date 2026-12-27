@@ -9,6 +9,7 @@ export const STORE_NAME = "Explore";
 export const EXAMPLES_APP = "/a/did:web:appos.assistant-ui.workers.dev:mint:assistant-ui:examples";
 /** Alto's docs, readable signed out (explore/Docs.tsx); agents read them from /llms.txt. */
 export const DOCS = "/docs";
+export const DOCS_NAME = "Help & docs";
 /** Whether Alto's repository is open: on, the links to SOURCE show (Help, and the foot of Explore). Turn it on with the repository. */
 export const SOURCE_OPEN: boolean = false;
 export const SOURCE = "https://github.com/assistant-ui/alto";

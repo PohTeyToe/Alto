@@ -29,7 +29,7 @@ import { browseAt, openBrowse } from "../lib/open-browse";
 import { useKept } from "../lib/use-kept";
 import { useOpenApp } from "../lib/use-open-app";
 import { useStorePlace } from "../lib/store-role";
-import { PRODUCT_NAME } from "../name";
+import { DOCS, DOCS_NAME, PRODUCT_NAME } from "../name";
 import { activeAppId } from "../pages/AppView";
 import { AppIcon } from "./AppIcon";
 import { Avatar } from "./Avatar";
@@ -150,6 +150,8 @@ export function NavPanel({ nav, onHome, onNew, onPage }: { nav: ReturnType<typeo
   );
 }
 
+const inDocs = (path: string) => path === DOCS || path.startsWith(`${DOCS}/`);
+
 // A row of the menu, as Base's NavBar has one in its sheet (.os-navbar-sheetlink): 56px over a hairline, 18px words, quiet until it is where the person is or the pointer is on it.
 const menuLink =
   "flex items-center justify-between gap-2 w-full min-h-14 py-0 px-1 border-0 border-b border-b-border rounded-none bg-transparent text-ink-secondary text-[length:18px] leading-6 [font-family:inherit] font-normal text-start no-underline outline-none [transition:color_150ms_ease-out] [&:is(:hover,:focus-visible,[aria-current=page],[aria-expanded=true])]:text-ink";
@@ -157,7 +159,7 @@ const menuLink =
 /**
  * A phone's menu, which the header's first button opens: Base's NavBar as it is while collapsed (base-omega-six.vercel.app/NavBar,
  * .os-navbar-sheet). It fills the window under the header, coming in from 6px over its place: the shell's
- * pages, each a row over a hairline; Pinned and Recents, each a row that folds its own open under it (MenuFold); Trash;
+ * pages, each a row over a hairline; Pinned and Recents, each a row that folds its own open under it (MenuFold); Help & docs and Trash;
  * and at its foot New, a new tab, and signed out Sign in under it, each as wide as the window. A pick puts it away, and so does Escape.
  */
 function NavMenu({ onClose, onHome, onNew, onPage }: { onClose: () => void; onHome: boolean; onNew: () => void; onPage: (href: string) => void }) {
@@ -207,6 +209,9 @@ function NavMenu({ onClose, onHome, onNew, onPage }: { onClose: () => void; onHo
         >
           <Recents Section={MenuFold} />
         </div>
+        <a className={menuLink} aria-current={inDocs(pathname) ? "page" : undefined} {...to(DOCS)}>
+          {DOCS_NAME}
+        </a>
         <a className={menuLink} aria-current={pathname === "/trash" ? "page" : undefined} {...to("/trash")}>
           Trash
         </a>
@@ -247,7 +252,7 @@ function MenuFold({ label, end, children }: { label: string; end?: ReactNode; ch
 /**
  * What is in the panel, laid out as Agentbase's: New, a new tab, and under it Home and the shell's other pages
  * (HeaderNav.tsx), each lit while that is where the person is; then Recents, the files the person had open last, the
- * newest first; then Trash; and at its foot the person, over Alto's menu.
+ * newest first; then Help & docs and Trash; and at its foot the person, over Alto's menu.
  */
 function Places({ onHome, onNew, onPage }: { onHome: boolean; onNew: () => void; onPage: (href: string) => void }) {
   const navigate = useNavigate();
@@ -282,9 +287,14 @@ function Places({ onHome, onNew, onPage }: { onHome: boolean; onNew: () => void;
         </>
       }
       last={
-        <SidebarItem media={<Icon name="delete-02" />} selected={pathname === "/trash"} {...to("/trash")}>
-          Trash
-        </SidebarItem>
+        <>
+          <SidebarItem media={<Icon name="book-open-01" />} selected={inDocs(pathname)} {...to(DOCS)}>
+            {DOCS_NAME}
+          </SidebarItem>
+          <SidebarItem media={<Icon name="delete-02" />} selected={pathname === "/trash"} {...to("/trash")}>
+            Trash
+          </SidebarItem>
+        </>
       }
       foot={
         // The person (a guest's Sign in without the arrows a name has, as the page's corner has it), and beside them Update, while a new version waits, and on a Mac Alto for Mac, except in it.
