@@ -181,7 +181,9 @@ function ConnectionDialog({ prompt }: { prompt: ConnectionPrompt }) {
       </p>
       {prompt.fileName && (
         <p className={noticeLine}>
-          It is for {prompt.fileName}: its owner and editors use this connection through {prompt.appName}.
+          It is for {prompt.fileName}: its owner and editors use this connection through {prompt.appName}.{" "}
+          {/* A server without a sign-in may need no key either. */}
+          {prompt.oauth ? "They use your key or sign-in, so any cost goes to your account." : "If you add a key, they use it, so any cost goes to your account."}
         </p>
       )}
       {/* Add connection (ConnectionDialog): the key's field, as wide as the dialog; its actions, wrapping on a phone. */}
