@@ -493,8 +493,6 @@ export async function installBundle(bytes: ArrayBuffer, source: AppSource, { ope
     bundle: ready.bundle,
     hash: await sha256Hex(ready.bundle),
     ...manifestFields(ready.manifest),
-    // Its removal noted it there for some hours of Dec 27, 2026; since then addApp has it.
-    ...(ready.signedHere && (await listDevApps()).find((d) => d.releaseKey === ready.bundleId)?.published),
   };
   Object.assign(app, await (await import("./origins")).newPlacement(app));
   // Another install of this DID got here first (a second open, another tab): this build updates that app instead.

@@ -1,7 +1,6 @@
 // Home lists drafts without loading the bundle packer or the Developer workspace.
 import { connection, done, req } from "./db.ts";
 import { nameFor } from "./storage-move";
-import type { InstalledApp } from "./apps";
 
 /**
  * A dev app: source files kept in the dashboard's IndexedDB, bundled fresh
@@ -30,8 +29,6 @@ export interface DevApp {
   letIn?: string[];
   /** The installed app this dev app was last promoted to. */
   promotedAppId?: string;
-  /** Never written now: for some hours of Dec 27, 2026 an app's removal noted here what it was published as (db.ts PUBLISHED_PREFIX). Read as its app is added again (apps.ts installBundle). */
-  published?: Pick<InstalledApp, "publishedAs" | "publishing">;
 }
 
 export type DevAppSummary = Omit<DevApp, "files" | "assets"> & { fileCount: number; icon?: string };
