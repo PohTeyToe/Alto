@@ -236,8 +236,10 @@ permission back: the frame keeps what it loaded with until it loads again.
 Also exported:
 
 - `stageApp(src, { sandbox?, salt?, apply?, trustStore? })`: checks an update for this page's copy while the app runs, as Alto
-  does: every install check, and a higher build than the copy holds. With `apply`, the copy stores it and the app runs
-  it from its next open. A page with its own `trustStore` passes it here too. Resolves `{ version, build?, applied }`, or rejects with the sandbox's reason.
+  does, including the check for a higher build. With `apply: true` the copy stores the update. The running frame stays
+  on its original build. On the next online open the embed reads `src` again. Point it at the new release or a later
+  one. An older build can fail with `rollback`. Pass the same sandbox, salt and trust store as the embed. Resolves
+  `{ version, build?, applied }` or rejects with the sandbox's reason. [Example](https://alto-os.com/docs/host-options#update-a-signed-app).
 - `keepSalt(fresh?, { sandbox? })`: the salt the sandbox keeps for this page's origin, or `fresh` (else a new one), kept
   now. Keep your own copy too; call this when you have none, and a visitor who cleared your site's storage but not the
   sandbox's gets their apps back.

@@ -17,38 +17,21 @@ Use HTTPS for the outer page. In development, `http://localhost` and `http://127
 
 ## See what loaded
 
-Replace `main.jsx` in the [guest counter site](../03-embed-an-app.md#4-show-it). This component lets you switch themes while preserving the number in the app.
+In the [front desk example](../03-embed-an-app.md#4-show-it), put a status line outside the frame. In `Desk`, add a second state variable after `useState(false)`.
 
-```jsx main.jsx
-import { useState } from "react";
-import { createRoot } from "react-dom/client";
-import { AltoApp } from "@alto-os/host/react";
-
-function Desk() {
-  const [dark, setDark] = useState(false);
-  const [status, setStatus] = useState("Checking the app…");
-
-  return (
-    <main>
-      <button aria-pressed={dark} onClick={() => setDark(!dark)}>
-        Dark mode
-      </button>
-      <p role="status">{status}</p>
-      <AltoApp
-        title="Guest counter"
-        src="/hello.wbn"
-        colorScheme={dark ? "dark" : "light"}
-        style={{ width: "100%", height: 210, border: 0 }}
-        onVerified={app => setStatus("Starting " + app.name + "…")}
-        onLoad={app => setStatus(app.name + " is ready.")}
-        onError={error => setStatus("Could not open the counter. " + error.code)}
-      />
-    </main>
-  );
-}
-
-createRoot(document.getElementById("root")).render(<Desk />);
+```jsx
+const [status, setStatus] = useState("Checking the app…");
 ```
+
+Add `<p role="status">{status}</p>` above `<AltoApp>`. Give `<AltoApp>` these props, replacing the old `onError`.
+
+```jsx
+onVerified={app => setStatus("Starting " + app.name + "…")}
+onLoad={app => setStatus(app.name + " is ready.")}
+onError={error => setStatus("Could not open the counter. " + error.code)}
+```
+
+Refresh. You should see **Guest counter is ready.** Change `src` to a missing file and the status should show an error even though the frame is blank.
 
 - `onVerified` means the host has checked the bundle. The sandbox still has to open it. `app.signed` distinguishes signed and unsigned sources.
 - `onLoad` means the frame is ready to show. Any data the app needs can still be loading.
@@ -59,7 +42,7 @@ createRoot(document.getElementById("root")).render(<Desk />);
 
 ## Handle permissions
 
-For a normal website, the supported capabilities are `ai` and `clipboard`. Don’t assume a visitor can open Alto files, use LiveWorkers, share a link, dictate audio or get cloud updates from a website embed. Offer an alternative or tell them how to open the app in Alto.
+A website can grant `ai` and `clipboard`. The default embed has no Alto file, LiveWorker or voice service. Inside your app, use `await alto.onSite()` to recognize a website embed. For features such as dictation, show your own controls on the website or offer a way to open the app in Alto.
 
 | Setting | What happens |
 | --- | --- |
@@ -82,13 +65,36 @@ With `embedApp(iframe, options)`, keep the returned handle.
 - `handle.destroy()` stops pending calls, removes listeners and blanks the frame. Use it on unmount.
 - `await handle.erase()` clears this site’s local copy and its stored data. Ask for confirmation first. It doesn’t remove a hosted file.
 
-For signed updates, `stageApp(src)` checks a candidate build. `stageApp(src, { apply: true })` stores an accepted higher build for the next open. Use the same sandbox, salt and trust store as the embed. A failed check should leave you serving the last usable build.
+## Update a signed app
+
+If you manage the website, publish the new bundle at a new URL. On the next visit, pass that URL as `src` and keep the same expected `did`. Leave the site origin, sandbox and salt unchanged so you open the same copy. Use a higher build number. Visitors don’t need an Alto update feed.
+
+**Want to check an update while someone is using the app?** Use [`stageApp`](#/host-loader/stageapp). For example, this function checks an update for a signed counter using the default sandbox and trust store. Pass the same `did` and optional `salt` as the embed. Get the expected ID from your release records.
+
+```js
+import { loadBundle, stageApp } from "@alto-os/host";
+
+async function prepareUpdate(url, did, salt) {
+  const next = await loadBundle(url);
+  if (!next.signed || next.id !== did) throw new Error("Wrong app");
+  const checked = await stageApp(next.bytes, { salt });
+  return {
+    version: checked.version,
+    build: checked.build,
+    apply: () => stageApp(next.bytes, { salt, apply: true }),
+  };
+}
+```
+
+1. Call `const update = await prepareUpdate(url, did, salt)`. Show `update.version` and `update.build`. If the check fails, leave the current app running.
+2. When ready, call `await update.apply()`. Check for `applied: true`. This stores the checked bytes. The running frame stays on its original version.
+3. **For the next open, use the new URL.** An online embed still reads `src`. If it serves build 1 after you applied build 3, the loader can report `rollback`. In `onLoad`, check [`app.release?.build`](#/host-api) to confirm the build that opened.
 
 ## Keep copies separate
 
 The sandbox gives each app a separate origin for the surrounding site. For a signed app, `await keepSalt()` from `@alto-os/host` can give the page a stable private value for `salt`. Changing it starts a fresh copy. Don’t create a new salt on every render.
 
-For a page with a restrictive frame policy, allow the sandbox origins you use. The default template is `https://{key}.apps.auiusercontent.com`. Use `copyOrigin` from the host package to get the origin for your app and page. If you add your own messages, check the sending frame and origin before acting on them.
+Allow the sandbox in your page’s frame policy. The default is `https://{key}.apps.auiusercontent.com`. If you add your own messages, check both the sending frame and its [expected origin](#/host-loader/copyorigin).
 
 ## Collect errors deliberately
 

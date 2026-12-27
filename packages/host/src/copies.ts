@@ -229,7 +229,7 @@ export interface StageOptions {
   salt?: string;
   /** Where this page keeps its copies' records (EmbedOptions.trustStore): the same one its embeds use. */
   trustStore?: TrustStore;
-  /** Store it as the copy's app (it runs from the next open); without, only check it. */
+  /** Store the update for this copy. Omit to check only. The next online open still reads the embed's src. */
   apply?: boolean;
 }
 

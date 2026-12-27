@@ -35,7 +35,13 @@ const chat: Place[] = [
   { label: "Dictate", description: "Use the microphone to fill the message box. Review the words before choosing Send.", desktop: [460, 225, 32, 32], phone: [310, 225, 32, 32] },
 ];
 
+const desk: Place[] = [
+  { label: "Your site", description: "The page in main.jsx sets the counter’s theme. The site chooses which app to load and which services it can use.", desktop: [18, 11, 138, 80], phone: [9, 11, 138, 80] },
+  { label: "Embedded app", description: "The button and number live inside hello.wbn. The site can change the theme without restarting the app or reading the count.", desktop: [23, 102, 578, 202], phone: [15, 102, 360, 202] },
+];
+
 const tours = {
+  desk: { places: desk, label: "Explore the counter screenshot", start: 0 },
   chat: { places: chat, label: "Find in Chat", start: 1 },
   home: { places: home, label: "Find on Home", start: 1 },
   library: { places: library, label: "Find in Library", start: 0 },
@@ -61,14 +67,19 @@ function Highlight({ size, places, index, select, mobile }: {
   );
 }
 
+// [width, height, phone height]. All phone captures are 390 pixels wide.
+const sizes = {
+  desk: [624, 324, 324], chat: [540, 273, 273], library: [1028, 554, 568],
+  home: [1056, 558, 568], route: [1056, 558, 568], "new-file": [1056, 558, 568], rename: [1056, 558, 568],
+} as const;
+
 export function Tour({ screen }: { screen: HTMLImageElement }) {
   const tour = screen.dataset.tour as keyof typeof tours;
   const { places, label, start } = tours[tour];
   const [index, setIndex] = useState(start);
   const current = places[index];
   const view = current.picture ?? tour;
-  const [width, height] = view === "library" ? [1028, 554] : view === "chat" ? [540, 273] : [1056, 558];
-  const mobileHeight = view === "chat" ? 273 : 568;
+  const [width, height, mobileHeight] = sizes[view];
   return (
     <figure className="doc-tour" data-guide={tour}>
       <div className="tour-view">

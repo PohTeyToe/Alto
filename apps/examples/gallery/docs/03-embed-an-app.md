@@ -1,10 +1,12 @@
 # Embed an app in your website
 
-Put a working app on a page without giving it access to the rest of your site. You’ll make a small counter, turn it into one file and display it inside a React page. You can also [use a plain iframe](#without-react).
+Run a tool someone else built without giving it direct access to your page or browser storage. Here you’ll put a guest counter on a front desk website. The counter runs in a sandbox from a single `.wbn` file. Visitors don’t need an Alto account.
 
-There are two projects here. **The app** goes in `hello/`. **Your site** surrounds it and decides which services to offer. Only the site needs `@alto-os/host`. You don’t need an Alto account.
+**Try it first.** Choose **Download project**, unzip it and run `npm install` and `npm run dev` with Node.js 22.18 or later. Open the local URL, press **Add guest** twice and switch on **Dark counter**. The frame changes color and the count stays at **2**. [See what the page controls](#what-happened).
 
-If you downloaded this project, run `npm install` and `npm run dev` in the unzipped folder. Open the local URL and press **Add guest**. The script packs the app before starting Vite. The steps below show how to do it by hand.
+![The Front desk page has a Dark counter checkbox. Inside the dark frame, the counter shows two guests and an Add guest button.](screens/desk.png)
+
+Use `@alto-os/host` on the outer page. The example uses React. You can also [use a plain iframe](#without-react). To build it by hand, start here.
 
 ## 1. Make a site
 
@@ -31,12 +33,18 @@ Save this as `hello/index.html`. This app has no framework, external assets or s
   <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <meta name="color-scheme" content="light dark">
     <title>Guest counter</title>
     <style>
-      body { font: 1rem system-ui; margin: 1rem; }
-      output { display: block; font-size: 2rem; margin-bottom: .5rem; }
-      button { font: inherit; padding: .5rem 1rem; min-height: 44px; }
+      :root { background: #f2f5fa; color: #17233c; }
+      @media (prefers-color-scheme: dark) {
+        :root { background: #17233c; color: white; }
+      }
+      body { font: 1rem system-ui; margin: 1.25rem; }
+      output { display: block; font: 600 2.75rem system-ui; margin-bottom: .75rem; }
+      button {
+        font: inherit; padding: .5rem 1rem; min-height: 44px;
+        color: white; background: #2857c7; border: 0; border-radius: .6rem;
+      }
     </style>
   </head>
   <body>
@@ -77,8 +85,9 @@ Create `index.html` in `my-site`, beside the `hello` directory. This is the oute
     <title>Front desk</title>
     <style>
       body { font: 1rem/1.45 system-ui; max-width: 36rem; margin: auto; padding: 1rem; }
-      h1 { font-size: 1.5rem; margin: 0 0 1rem; }
-      iframe { border-radius: .8rem; outline: 1px solid GrayText; }
+      h1 { font-size: 1.5rem; margin: 0; }
+      label { display: flex; align-items: center; gap: .4rem; min-height: 44px; }
+      iframe { margin-top: .5rem; border-radius: .8rem; }
     </style>
   </head>
   <body>
@@ -92,17 +101,31 @@ Create `index.html` in `my-site`, beside the `hello` directory. This is the oute
 Save this as `main.jsx` beside it.
 
 ```jsx main.jsx
+import { useState } from "react";
 import { createRoot } from "react-dom/client";
 import { AltoApp } from "@alto-os/host/react";
 
-createRoot(document.getElementById("root")).render(
-  <AltoApp
-    src="/hello.wbn"
-    title="Guest counter"
-    style={{ width: "100%", height: 200, border: 0 }}
-    onError={(error) => console.error(error.code, error.message)}
-  />
-);
+function Desk() {
+  const [dark, setDark] = useState(false);
+  return (
+    <>
+      <label>
+        <input type="checkbox" checked={dark}
+          onChange={event => setDark(event.target.checked)} />
+        Dark counter
+      </label>
+      <AltoApp
+        src="/hello.wbn"
+        title="Guest counter"
+        colorScheme={dark ? "dark" : "light"}
+        style={{ width: "100%", height: 200, border: 0 }}
+        onError={error => console.error(error.code, error.message)}
+      />
+    </>
+  );
+}
+
+createRoot(document.getElementById("root")).render(<Desk />);
 ```
 
 Start the site.
@@ -111,13 +134,15 @@ Start the site.
 npx vite
 ```
 
-Open the local address Vite prints. Look for **Front desk** and press **Add guest** twice. The count should be **2**. Refresh to start again at zero. When you’re done, stop Vite with Ctrl+C.
+Open the local address Vite prints. Under **Front desk**, press **Add guest** twice. Switch **Dark counter** on and off. Then refresh the page. Stop Vite with Ctrl+C when you’re done.
 
 ## What happened
 
-Your page ran `<AltoApp>`. It opened the counter in a sandboxed frame on its own origin. The heading belongs to your page. The number and button belong to the app. The two can exchange messages, but neither can read the other’s DOM or browser storage directly.
+Your site sends a theme through `<AltoApp>`. Inside the frame, `hello/index.html` responds to `prefers-color-scheme`. In browsers that pass on the preference, the counter changes color without restarting. The app holds the number in memory, so a refresh resets it to zero.
 
-For this **unsigned** bundle, the site must serve the file from its own origin, including the port. Whoever controls the URL controls the app. The URL without its query and fragment identifies it. Moving it to another path or embedding it from another site gives it separate storage. Treat frame storage as a cache. [Use a file](07-app-development/03-live-files.md) for data you need to keep.
+**Need a lasting count?** Have the app save entries to your backend. A website embed has no Alto file, LiveWorker, Share menu or Alto voice service. Put voice controls on your site if you need them. A site can [offer AI and clipboard access](08-embedding/01-host-options.md#handle-permissions).
+
+This bundle is **unsigned**. Serve it from the page’s own origin, including the port. Its URL without the query and fragment identifies the app. Moving it to another path or switching from unsigned to signed starts a separate copy. Local data won’t follow. [Sign before launch](#serve-a-signed-bundle) if you need to move the URL. Either way, browser storage is a cache.
 
 ## Without React
 
@@ -137,11 +162,13 @@ const counter = embedApp(frame, {
 
 ## Serve a signed bundle
 
-[Sign the app](06-developer-tools/03-distribute.md) when other sites should embed it or when you need the same app identity across URL changes. Point `src` at the signed file. Set `did` to the expected signer’s ID to reject a different app at that address. A signed bundle can also be passed as bytes.
+[Sign the app](06-developer-tools/03-distribute.md) to use its signing identity across URLs or embed it on other sites. Each site still has its own copy. Point `src` at the signed file. Set `did` to the expected signer’s ID to reject a different app at that address. A signed bundle can also be passed as bytes.
 
-- Serve the bundle over HTTPS from a public host on port 443. Set `Access-Control-Allow-Origin: *` so the page and the sandbox can both read it.
+- Serve the bundle as `application/webbundle` over HTTPS from a public host on port 443. Set `Access-Control-Allow-Origin: *` so the page and the sandbox can both read it.
 - Support byte ranges. A request for `Range: bytes=0-65535` should return `206 Partial Content` and the original bytes up to that limit. Otherwise the browser may have to download the whole file.
 - Keep each release at a stable URL. The sandbox may read a file later, when someone first opens a particular screen. A cached start doesn’t mean every screen works offline.
+
+**Your site chooses the next release.** An embed doesn’t follow Alto’s update feed. [Point the next open at the new build](08-embedding/01-host-options.md#update-a-signed-app), even if you staged it in advance.
 
 ## If the frame stays blank
 

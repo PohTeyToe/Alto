@@ -159,8 +159,8 @@ export interface Embed {
 /**
  * Checks an update for this page's copy of the app at `src` (a signed .wbn, its URL or bytes) while the app runs, as
  * Alto checks its updates: every install check (signatures, the DID's keys now, the origin), and a higher build than
- * the copy holds. With `apply`, the copy stores it, and the app runs it from its next open. Rejects with the
- * sandbox's reason otherwise.
+ * the copy holds. With `apply`, the copy stores it. The running frame stays on its original build. The next
+ * online open still reads `src`, so point it at the new release or a later one. Rejects with the sandbox's reason.
  */
 export async function stageApp(src: string | URL | ArrayBuffer | Uint8Array, options: StageOptions = {}): Promise<{ version: string; build?: number; applied: boolean }> {
   const bundle = await loadBundle(src);

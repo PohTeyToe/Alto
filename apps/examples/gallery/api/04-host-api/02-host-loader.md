@@ -53,11 +53,11 @@ For a signed URL, use `bundle.build` as `BundleUrl.hash`. The loader’s `bundle
 
 Use `await stageApp(src, options?)` from `@alto-os/host` for a [signed update](#/distribute). It accepts the same sources as `loadBundle`. `StageOptions` has `sandbox`, `salt`, `trustStore` and `apply`. Match the running embed’s settings.
 
-1. Call with `apply` omitted to check a candidate. Check its identity against the expected app if you obtained it dynamically.
+1. Check `bundle.signed` and `bundle.id` from [`loadBundle`](#loadbundle) against the app you expect. `stageApp` takes its identity from the candidate and has no `did` option. Call with `apply` omitted to check the candidate.
 2. When ready, pass `apply: true` to store the accepted update for the next open. Use the same bytes for both calls if the URL can change.
 3. Read `{ version, build?, applied }`. The version is the release label, and `build` here is the optional release number. Expect `applied: false` for a check alone.
 
-The update must pass install checks and have a higher build than the one the copy ran. A rejection leaves the app running. Staging doesn’t change what the URL serves. Make sure the next online open can still retrieve the correct release.
+The update must pass install checks and have a higher build than the one the copy holds. A rejection leaves the app running. Expect `not-newer` if the candidate repeats an installed build. Applying an update stores it for this copy. The next online open still reads `src`. Point it at the new release or a later one to avoid a `rollback` error. [Example with a signed app](#/host-options/update-a-signed-app).
 
 ## Trust
 
