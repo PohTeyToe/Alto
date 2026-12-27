@@ -407,7 +407,10 @@ export function Layout() {
         {/* The header is the window's top, from edge to edge, and under it are the page and the panels that open beside it, as an app's are under its bar (apps/pages): at the start the sidebar that goes places (NavSidebar.tsx), at the end the assistant (Sidebar.tsx). */}
         {/* Behind Home, a new tab's page and an app's start page, the whole window: the panels beside the page are over it too. */}
         {(onHome || (active && isPagePane(active) && !panePanels.frame)) && <Wallpaper />}
-        {allTabs && <AllTabs ref={zoom} tabs={allOpen} front={active ?? pageTab ?? (onHome ? HOME_TAB_ID : undefined)} beside={beside} onStay={() => (staying.current = true)} onNew={newTab} onClose={() => setAllTabs(false)} />}
+        {/* What a phone's open menu covers (`nav.sheet`) is inert, all of it: these tabs, the page and its panels, the chat and its face. The header isn't: its button closes the menu. */}
+        <div className="contents" inert={nav.sheet}>
+          {allTabs && <AllTabs ref={zoom} tabs={allOpen} front={active ?? pageTab ?? (onHome ? HOME_TAB_ID : undefined)} beside={beside} onStay={() => (staying.current = true)} onNew={newTab} onClose={() => setAllTabs(false)} />}
+        </div>
         {/* The header, as a site's: a pane of glass over a line, solid if Customize says so, so the page that scrolls
            under it (and Home's wallpaper) shows through, blurred, with no bars of its own for what is in it
            (--bar-surface, --bar-shadow). --header-h is its height, with the status bar's inset: the page, an app's pane
@@ -458,7 +461,7 @@ export function Layout() {
            there is its own. */}
         {/* Beside an open panel it keeps to the room that is left (`beside`), so the card covers none of it: it gives way as the card comes in, and keeps up with a drag of the card's edge with no easing between. */}
         {/* Under all tabs it is inert, and lets the cards behind it be pressed: what is open lies over them (AllTabs.tsx). */}
-        <main ref={main} style={{ ...beside, marginRight: beside.marginRight + pageBeside.taken }} inert={allTabs} data-all-tabs={allTabs || undefined} className={`main group/main data-all-tabs:overflow-hidden motion-safe:[transition:margin_300ms_var(--kit-ease)] [.shell:has(.panel-edge[data-sizing=drag])_&]:[transition:none] [&:has(.home-dashboard)]:[overscroll-behavior-y:none] relative flex-1 min-h-0 flex overflow-x-hidden overflow-y-auto [scrollbar-gutter:stable] [overscroll-behavior:contain] [-webkit-overflow-scrolling:touch] pt-[var(--header-h)] pr-[var(--safe-right)] pb-[var(--safe-bottom)] pl-[var(--safe-left)] [&:has(>_:is(.fills,.app-host.active))]:overflow-hidden [&:has(>_:is(.fills,.app-host.active))]:[scrollbar-gutter:auto]`}>
+        <main ref={main} style={{ ...beside, marginRight: beside.marginRight + pageBeside.taken }} inert={allTabs || nav.sheet} data-all-tabs={allTabs || undefined} className={`main group/main data-all-tabs:overflow-hidden motion-safe:[transition:margin_300ms_var(--kit-ease)] [.shell:has(.panel-edge[data-sizing=drag])_&]:[transition:none] [&:has(.home-dashboard)]:[overscroll-behavior-y:none] relative flex-1 min-h-0 flex overflow-x-hidden overflow-y-auto [scrollbar-gutter:stable] [overscroll-behavior:contain] [-webkit-overflow-scrolling:touch] pt-[var(--header-h)] pr-[var(--safe-right)] pb-[var(--safe-bottom)] pl-[var(--safe-left)] [&:has(>_:is(.fills,.app-host.active))]:overflow-hidden [&:has(>_:is(.fills,.app-host.active))]:[scrollbar-gutter:auto]`}>
           {/* A page that fails (a lazy page whose download failed) stops alone: the open apps beside it stay. Going elsewhere clears it. */}
           <ErrorBoundary
             resetOn={location.pathname}
@@ -492,6 +495,7 @@ export function Layout() {
         {/* A page's bar and panels, Home's or Explore's (BesidePage): over the page, not in it, where it would scroll, and between the sidebar and the docked chat. */}
         <div
           ref={setPlace}
+          inert={nav.sheet}
           className="absolute inset-y-0 overflow-hidden pointer-events-none [&>:not([inert],.pointer-events-none)]:pointer-events-auto motion-safe:[transition:left_300ms_var(--kit-ease),right_300ms_var(--kit-ease)] [.shell:has(.panel-edge[data-sizing=drag])_&]:[transition:none]"
           style={{ left: beside.marginLeft, right: beside.marginRight }}
         >
@@ -506,11 +510,14 @@ export function Layout() {
           </BesidePageContext>
         )}
         <NavPanel nav={nav} onHome={onHome} onNew={newTab} onPage={goPage} />
-        <ChatPanel sidebar={sidebar} appUnder={appUnder} tab={active ?? draftAt(location.pathname) ?? pageTab ?? (onHome ? HOME_TAB_ID : undefined)} />
+        <div className="contents" inert={nav.sheet}>
+          <ChatPanel sidebar={sidebar} appUnder={appUnder} tab={active ?? draftAt(location.pathname) ?? pageTab ?? (onHome ? HOME_TAB_ID : undefined)} />
+        </div>
       {/* The assistant in the bottom right corner of the shell's own pages, a new tab's and a start page among them, Alto's face or the app's icon, which opens the app in its small panel over it (Sidebar.tsx). Not over an open app, nor while the panel is docked. */}
       {(!inApp || onPane) && !thisMac && !sidebar.panel && !allTabs && !homeSheet && !pageBeside.sheet && !(onPane && panePanels.sheet) && (
         <button
           type="button"
+          inert={nav.sheet}
           className="chat-face fixed right-[calc(16px_+_var(--beside))] motion-safe:[transition:right_300ms_var(--kit-ease)] [.shell:has(.panel-edge[data-sizing=drag])_&]:[transition:none] bottom-[calc(14px_+_var(--safe-bottom))] z-30 size-10 [--icon:40px] [&_.icon-tile]:rounded-full p-0 border-0 rounded-full bg-transparent [box-shadow:var(--kit-shadow-pill)] outline-none"
           aria-label={askName(assistant)}
           aria-expanded={sidebar.popup}

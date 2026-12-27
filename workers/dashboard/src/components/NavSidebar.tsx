@@ -1,4 +1,4 @@
-import { createContext, lazy, useEffect, useMemo, useRef, useState, useSyncExternalStore, type MouseEvent, type ReactNode } from "react";
+import { createContext, lazy, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type MouseEvent, type ReactNode } from "react";
 import { canRename, changeFile } from "../lib/change-file";
 import { deleteAsk, deleteGuards } from "../lib/delete-question";
 import { LazyPart } from "./ErrorBoundary";
@@ -161,12 +161,20 @@ const menuLink =
  * .os-navbar-sheet). It fills the window under the header, coming in from 6px over its place: the shell's
  * pages, each a row over a hairline; Pinned and Recents, each a row that folds its own open under it (MenuFold); Help & docs and Trash;
  * and at its foot New, a new tab, and signed out Sign in under it, each as wide as the window. A pick puts it away, and so does Escape.
+ * It has the focus as it opens, what it covers is inert (Layout.tsx), and the button has the focus again as it closes.
  */
 function NavMenu({ onClose, onHome, onNew, onPage }: { onClose: () => void; onHome: boolean; onNew: () => void; onPage: (href: string) => void }) {
   const navigate = useNavigate();
   const { pathname } = useLocation();
   const signedOut = useAccounts().cloud.status === "signed-out";
   const pages = usePages();
+  const menu = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    const it = menu.current!;
+    it.focus({ preventScroll: true });
+    // Not from another button of the header, which stays in reach. In Safari a press of a button leaves the focus nowhere (the body).
+    return () => void ((it.contains(document.activeElement) || document.activeElement === document.body) && document.querySelector<HTMLElement>(".header .nav-toggle")?.focus());
+  }, []);
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.key !== "Escape" || e.defaultPrevented || document.querySelector("dialog:modal, [role=menu]")) return;
@@ -189,7 +197,7 @@ function NavMenu({ onClose, onHome, onNew, onPage }: { onClose: () => void; onHo
   });
   return (
     // A dialog, as what is drawn over the page is known by that (pages/Agents.tsx OVER).
-    <div id="nav-menu" role="dialog" aria-label="Menu" className="nav-menu absolute inset-x-0 top-[var(--header-h)] bottom-0 z-40 flex flex-col bg-background motion-safe:[animation:nav-menu-in_250ms_var(--kit-ease)_both]">
+    <div ref={menu} id="nav-menu" role="dialog" aria-label="Menu" tabIndex={-1} className="nav-menu outline-none absolute inset-x-0 top-[var(--header-h)] bottom-0 z-40 flex flex-col bg-background motion-safe:[animation:nav-menu-in_250ms_var(--kit-ease)_both]">
       <nav className="flex-1 min-h-0 overflow-auto pt-2 pr-[max(16px,var(--safe-right))] pb-4 pl-[max(16px,var(--safe-left))]" aria-label="Main menu">
         <a className={menuLink} aria-current={onHome ? "page" : undefined} {...to("/", () => onPage("/"))}>
           Home
