@@ -79,6 +79,10 @@ const flag = (flagName) => {
 // (AUI-1063, scripts/app-moves.mjs).
 const asDid = flag("--did");
 const did = asDid ?? manifest.alto?.did;
+if (!did) {
+  console.error(`app publish ${name}: apps/${name}/manifest.json names no DID (alto.did), so nothing was released. Name the one to release it as: --did <did>.`);
+  process.exit(1);
+}
 if (args.includes("--local-key") || args.includes("--key")) {
   console.error(`app publish ${name}: only Mint signs first-party apps now; a key file isn't used. Give Mint the app's key (node apps/mint/cli/mint.ts key add ${did} --key <file.pem>) and publish without it.`);
   process.exit(1);
