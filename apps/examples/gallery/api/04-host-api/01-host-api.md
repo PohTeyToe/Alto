@@ -113,6 +113,6 @@ For a bundle, `app.release?.version` is a string (`"0"` when omitted). Compare b
 | `unsigned` | Does this source require a signed bundle? Is the unsigned URL on this page’s origin? |
 | `wrong-app`, `wrong-build` | Compare the deployment with the expected identity and build. Keep the check in place. |
 | `bad-signature`, `bad-identity` | Use a known good release and inspect the publisher’s packaging step. |
-| `no-sandbox` | Check connectivity and whether your page’s frame policy permits the sandbox. |
+| `no-sandbox` | Check your page’s own address first. It has to be on HTTPS, or on `http://localhost` or `http://127.0.0.1`. Then check connectivity and whether your page’s frame policy permits the sandbox. |
 
 See [Configure an embedded app](#/host-options) for a working status display and [debugging](#/debug-an-app) for app errors.

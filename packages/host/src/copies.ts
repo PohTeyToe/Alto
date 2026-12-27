@@ -11,7 +11,7 @@ import { sha256Hex } from "../../../workers/dashboard/src/lib/swbn/digest.ts";
 import { readManifest, type ManifestInfo } from "../../../workers/dashboard/src/lib/swbn/manifest.ts";
 import { embedRecordKeys, manifestKept, readEmbedCache, writeEmbedRecord } from "./embed-cache.ts";
 import type { Release } from "../../../workers/dashboard/src/lib/swbn/release.ts";
-import { BOOT_PATH, KEEP_LABEL } from "../../../workers/sandbox/src/config.ts";
+import { BOOT_PATH, KEEP_LABEL, LOCAL_HTTP_HOSTS } from "../../../workers/sandbox/src/config.ts";
 
 /** The hosted sandbox: one origin per app and page. */
 export const DEFAULT_SANDBOX = "https://{key}.apps.auiusercontent.com";
@@ -42,6 +42,19 @@ export function sandboxOrigin(template: string, key: string): string {
 
 /** The template this page uses: `sandbox`, else the one an app's own page runs in, else the hosted one. */
 const templateOf = (sandbox?: string) => sandbox ?? ownSandbox() ?? DEFAULT_SANDBOX;
+
+/**
+ * Throws in a page the hosted sandbox lets frame nothing (its frame-ancestors, sandbox/src/config.ts EMBEDDER_SOURCES):
+ * all the page would see is a frame that never answers. Any other sandbox has rules of its own.
+ */
+export function checkPage(sandbox?: string) {
+  if (templateOf(sandbox) !== DEFAULT_SANDBOX) return;
+  // The page's origin as the browser gives it to the sandbox: "null" for a file or a sandboxed frame.
+  const at = window.origin === "null" ? undefined : new URL(window.origin);
+  if (at?.protocol === "https:" || (at?.protocol === "http:" && LOCAL_HTTP_HOSTS.includes(at.hostname))) return;
+  const page = at ? `a page at ${window.origin}` : "a page with no origin (a file, or a sandboxed frame)";
+  throw new EmbedError("no-sandbox", `Alto apps can't run in ${page}. Serve the page over https, or for development at http://localhost or http://127.0.0.1.`);
+}
 
 /**
  * Warms a shared TLS/H2 connection to the sandbox's wildcard domain in the subframe socket partition using the non-app
@@ -105,6 +118,7 @@ export async function copyOrigin(app: string | URL | { remote: string | URL }, o
  * in boot/erase postMessage commands. A salted origin is one the app can prove is its own (labelInChain).
  */
 export async function copyOf(id: string, sandbox: string | undefined, salt: string | undefined): Promise<{ origin: string; boot: string; key?: string }> {
+  checkPage(sandbox);
   const { origin, key } = await originOf(id, location.origin, sandbox, salt);
   return { origin, boot: `${origin}${BOOT_PATH}`, ...(key ? { key } : {}) };
 }
@@ -200,6 +214,7 @@ export interface KeepSaltOptions {
  */
 export async function keepSalt(fresh?: string, options: KeepSaltOptions = {}): Promise<string> {
   const salt = checkSalt(fresh) ?? toBase64Url(crypto.getRandomValues(new Uint8Array(32)));
+  checkPage(options.sandbox);
   const origin = sandboxOrigin(templateOf(options.sandbox), KEEP_LABEL);
   const answer = await hiddenBoot(`${origin}${BOOT_PATH}`, (post) => post({ type: "alto:keep-salt", salt }), ["alto:salt"]);
   const kept = answer.salt;
