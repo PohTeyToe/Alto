@@ -212,7 +212,7 @@ const app = loadApp(iframe, {
   bundle: { url: "https://example.com/bundles/board.wbn", did: "did:web:example.com:apps:board" },
   path: "/board",
   onMessage(type, data, event, post) {
-    if (type === "alto:hello") post({ type: "alto:hello:reply", id: data.id, did: app.app?.id, version: "0" });
+    if (type === "alto:hello") post({ type: "alto:hello:reply", id: data.id, did: app.app?.id, ...(app.app?.release ?? { version: "0" }) });
   },
   onPainted: () => (iframe.hidden = false),
   onError: (e) => console.error(e.code, e.message),

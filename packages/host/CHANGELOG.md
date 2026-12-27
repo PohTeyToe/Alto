@@ -5,6 +5,13 @@ time: `<AppOSApp>`, `appos:` messages, `x-appos-*` headers and `/__appos/` paths
 for the same things. 0.0.1 still had `<AppOSApp>` (`AppOSAppProps`) and the `appos:` messages, `x-appos-*` headers and
 `/__appos/` paths; 0.0.2 renamed them.
 
+## Unreleased
+
+- `alto.ready()` in an embedded app gives the bundle's own `version` and `build`, on a first open, a cached one and after
+  an update is applied. It always gave "0", which is now only for an app that names no version. An app that ran under
+  0.0.7 or older hears of an upgrade from "0" once. `EmbeddedApp` has the same as `release`, for a page that answers
+  `alto:hello` itself (`loadApp`).
+
 ## 0.0.7
 
 - An app whose download fails while the sandbox no longer holds its copy is read from its URL once more, and runs when

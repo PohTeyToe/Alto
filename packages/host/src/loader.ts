@@ -57,6 +57,8 @@ export interface EmbeddedApp {
   name: string;
   /** data: URL, if the bundle has an icon. */
   icon?: string;
+  /** The release that runs, as its manifest names it (alto.version, alto.build): what alto:hello answers with. None for an app from a URL. */
+  release?: Release;
   /** The sandbox origin it runs on: this page's copy of the app. */
   origin: string;
 }
@@ -822,7 +824,8 @@ export function loadApp(iframe: HTMLIFrameElement, options: LoadOptions): Loaded
       bootKey = key;
       copy = { id: bundle.id, salt };
       frame.setOrigin(origin);
-      setApp({ id: bundle.id, signed: bundle.signed, name: bundle.name, icon: bundle.icon, origin }, bundle.permissions);
+      const release = "release" in bundle ? bundle.release : undefined;
+      setApp({ id: bundle.id, signed: bundle.signed, name: bundle.name, icon: bundle.icon, ...(release && { release }), origin }, bundle.permissions);
       armSilent(origin);
       const early = earlyState as EarlyBootState | undefined;
       const reusedEarly =
@@ -876,7 +879,7 @@ export function loadApp(iframe: HTMLIFrameElement, options: LoadOptions): Loaded
       directTarget = { bundleHash: cached.hash, primaryPath: cached.primaryPath };
       copy = { id: cached.did, salt: checkedSalt };
       frame.setOrigin(origin);
-      setApp({ id: cached.did, signed: true, name: cached.name ?? "This app", icon: cached.icon, origin }, cached.manifest.permissions);
+      setApp({ id: cached.did, signed: true, name: cached.name ?? "This app", icon: cached.icon, release: releaseOf(cached.manifest), origin }, cached.manifest.permissions);
       armSilent(origin);
       const to = typeof landAt === "string" && landAt.startsWith("/") ? landAt : cached.primaryPath;
       openDirect(directOpenUrl(origin, cached.hash, to, trust.identity?.keys), cached.manifest.permissions);
