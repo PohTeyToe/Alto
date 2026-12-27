@@ -86,7 +86,7 @@ const tell = (did: string, cap: AccountCap) => listeners.forEach((fn) => fn(did,
 const channel = typeof BroadcastChannel !== "undefined" ? new BroadcastChannel("alto-grant-outbox") : undefined;
 /** Here and in every other tab: the list changed, read it again. */
 /** What the account took for an op, if it wrote anything: every tab's kept answer takes it before the op goes. */
-type Taken = { policy: Policy | null } | undefined;
+type Taken = { policy: Policy | null; /** The account that took it. */ as: string } | undefined;
 const changed = (did: string, cap: AccountCap, added = false, taken?: Taken) => {
   tell(did, cap);
   channel?.postMessage({ did, cap, added, taken });
@@ -103,14 +103,14 @@ const reached = <T>(answer: T | null | undefined): T => {
  * file is missing for a moment never holds up another.
  */
 async function accountPart(cap: AccountCap): Promise<{
-  take(did: string, policy: Policy | null): void;
+  take(did: string, policy: Policy | null, as: string): void;
   put(did: string, policy: Policy | { limit: SpendLimit } | null, as: string, clicked: Clicked): Promise<Policy | null>;
   held(did: string): Promise<Policy | null | undefined>;
 }> {
   if (cap === "ai") {
     const m = await import("./ai-account");
     return {
-      take: (did, policy) => m.takeAiPolicy(did, policy as AppPolicy | null),
+      take: (did, policy, as) => m.takeAiPolicy(as, did, policy as AppPolicy | null),
       put: (did, policy, as, clicked) => m.putAiPolicy(did, policy as AiDecision | { limit: SpendLimit } | null, as, clicked),
       held: async (did) => reached(await m.loadCloudAi(true)).apps[did]?.policy,
     };
@@ -118,20 +118,20 @@ async function accountPart(cap: AccountCap): Promise<{
   if (cap === "notifications") {
     const m = await import("./push");
     return {
-      take: (did, policy) => m.takePushPolicy(did, policy as PushPolicy | null),
+      take: (did, policy, as) => m.takePushPolicy(as, did, policy as PushPolicy | null),
       put: (did, policy, as, clicked) => m.putPushPolicy(did, policy as PushPolicy | null, as, clicked),
       held: async (did) => reached(await m.loadCloudPush(true)).apps[did],
     };
   }
   const m = await import("./connections-account");
   return {
-    take: (did, policy) => m.takePolicy(cap, did, policy as ConnectionPolicy | null),
+    take: (did, policy, as) => m.takePolicy(as, cap, did, policy as ConnectionPolicy | null),
     put: (did, policy, as, clicked) => m.pushPolicy(cap, did, policy as ConnectionPolicy | null, as, clicked),
     held: async (did) => reached(await m.loadCloudConnections(true)).providers[cap]?.apps[did],
   };
 }
 const take = async (did: string, cap: AccountCap, taken: Taken) => {
-  if (taken) (await accountPart(cap)).take(did, taken.policy);
+  if (taken) (await accountPart(cap)).take(did, taken.policy, taken.as);
 };
 channel?.addEventListener("message", async (e: MessageEvent<{ did: string; cap: AccountCap; added: boolean; taken?: Taken }>) => {
   await background(take(e.data.did, e.data.cap, e.data.taken));
@@ -243,7 +243,7 @@ async function send(op: Op): Promise<Taken> {
   // others take in its place.
   // Its time is the click's for good, whatever happened since: a failure or a retry never makes it newer than another
   // device's answer. One device's clicks are told apart by their order (workers/cloud/decided.ts).
-  const put = async (policy: Policy | { limit: SpendLimit } | null): Promise<Taken> => ({ policy: await part.put(op.did, policy, op.account, { at: op.at ?? 1, seq: op.seq ?? op.at ?? 1 }) });
+  const put = async (policy: Policy | { limit: SpendLimit } | null): Promise<Taken> => ({ policy: await part.put(op.did, policy, op.account, { at: op.at ?? 1, seq: op.seq ?? op.at ?? 1 }), as: op.account });
   const held = () => part.held(op.did);
   if (op.kind === "set") return put(op.policy);
   if (op.kind === "reset") return put(null);

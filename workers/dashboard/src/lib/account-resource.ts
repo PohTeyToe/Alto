@@ -2,8 +2,11 @@
 // summary, read once per page and again when asked, with listeners for each new read. Null signed out, or when the
 // read failed: a failed read isn't kept, so the next ask (after RETRY_MS, so a burst of asks is one read) tries again. It
 // is also tried again by itself while something listens, which hears when it works.
+//
+// The answer kept is one person's. As another signs in (or out) here, it goes, and whoever listens hears so and asks
+// again; an answer still on its way for the person before is dropped as it comes.
 import { DOUBT_MS } from "../../../cloud/decided";
-import { loadAccount } from "./cloud";
+import { loadAccount, onAccountChanged, personNow } from "./cloud";
 import { limited } from "./answer-limit";
 import { RefusalError, answered, answeredJson, noAnswer, type Again } from "./cloud-refusal";
 
@@ -56,6 +59,11 @@ export function accountResource<T>(prefix: string) {
       headers: init.body ? { "content-type": "application/json" } : undefined,
     });
   let cached: T | null | undefined;
+  /** Whose `cached` is, and how often that was somebody else: an answer asked for before the last change is not kept. */
+  let person = personNow();
+  let turn = 0;
+  /** The read under way, which another that isn't forced waits for too. */
+  let reading: { turn: number; answer: Promise<T | null> } | undefined;
   let failedAt = 0;
   /** The last read got no answer, so another may: a refusal stands. */
   let missed = false;
@@ -69,6 +77,46 @@ export function accountResource<T>(prefix: string) {
       wait = Math.min(wait * 2, AGAIN_MAX_MS);
       void resource.load();
     }, wait);
+  };
+  /** Drops what was kept for somebody else, and has listeners ask again. */
+  const look = () => {
+    const now = personNow();
+    if (now === person) return;
+    const first = person === undefined;
+    person = now;
+    if (first) return;
+    turn++;
+    cached = undefined;
+    failedAt = 0;
+    missed = false;
+    wait = AGAIN_MS;
+    clearTimeout(again);
+    listeners.forEach((fn) => fn());
+  };
+  onAccountChanged(look);
+  const read = async (force: boolean): Promise<T | null> => {
+    const asked = turn;
+    const body = await resource.call<T>("repeatable", "").catch((e: unknown) => {
+      if (asked === turn) missed = !(e instanceof RefusalError && e.answered);
+      return undefined;
+    });
+    look();
+    // Somebody else's by now: the answer is the one for who is here.
+    if (asked !== turn) return resource.load();
+    // Failed: not kept, and no listener told (each would read again, and again). A forced read's old answer is
+    // dropped too: it was forced because it may be stale.
+    if (body === undefined) {
+      failedAt = Date.now();
+      if (force) cached = undefined;
+      planAgain();
+      return null;
+    }
+    missed = false;
+    wait = AGAIN_MS;
+    planAgain();
+    cached = body;
+    listeners.forEach((fn) => fn());
+    return cached;
   };
   const resource = {
     /** A call there, limited (answer-limit.ts) unless it brings its own signal: its JSON, or a RefusalError in Alto's words (cloud-refusal.ts). Nothing here hands out a bare fetch. */
@@ -84,37 +132,26 @@ export function accountResource<T>(prefix: string) {
         planAgain();
       };
     },
-    /** Changes the kept answer to match a write the account took, so it shows before (or without) the next read. */
-    patch(fn: (t: T) => void): void {
-      if (!cached) return;
+    /** Changes the kept answer to match a write the account of `as` took, so it shows before (or without) the next read. */
+    patch(as: string, fn: (t: T) => void): void {
+      look();
+      if (!cached || as !== person) return;
       fn(cached);
       listeners.forEach((f) => f());
     },
     async load(force = false): Promise<T | null> {
+      look();
       if (cached !== undefined && !force) return cached;
       const account = await loadAccount();
       // The sign-in itself out of reach: nobody's answer, so nothing kept.
       if (account.status === "unavailable" && account.unreachable) return null;
+      look();
       if (account.status !== "signed-in") return (cached = null);
       if (!force && Date.now() - failedAt < RETRY_MS) return null;
-      const body = await resource.call<T>("repeatable", "").catch((e: unknown) => {
-        missed = !(e instanceof RefusalError && e.answered);
-        return undefined;
-      });
-      // Failed: not kept, and no listener told (each would read again, and again). A forced read's old answer is
-      // dropped too: it was forced because it may be stale.
-      if (body === undefined) {
-        failedAt = Date.now();
-        if (force) cached = undefined;
-        planAgain();
-        return null;
-      }
-      missed = false;
-      wait = AGAIN_MS;
-      planAgain();
-      cached = body;
-      listeners.forEach((fn) => fn());
-      return cached;
+      if (!force && reading?.turn === turn) return reading.answer;
+      const mine = { turn, answer: read(force) };
+      reading = mine;
+      return mine.answer.finally(() => reading === mine && (reading = undefined));
     },
   };
   return resource;

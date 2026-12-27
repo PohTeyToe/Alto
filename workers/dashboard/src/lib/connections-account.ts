@@ -102,14 +102,14 @@ export async function disconnect(provider: ProviderCapability): Promise<boolean>
 export async function pushPolicy(provider: ProviderCapability, did: string, policy: ConnectionPolicy | null, as: string, clicked: Clicked): Promise<ConnectionPolicy | null> {
   const stands = standing<ConnectionPolicy>(await connections.call("repeatable", ...decisionPut(`/${provider}/apps`, { [did]: policy }, as, clicked)), did, policy);
   // The kept answer takes the decision that stands first: a failed read after it must not show it undone.
-  takePolicy(provider, did, stands);
+  takePolicy(as, provider, did, stands);
   void loadCloudConnections(true);
   return stands;
 }
 
 /** The kept answer takes a policy the account took (here, or in another tab: grant-outbox.ts). */
-export function takePolicy(provider: ProviderCapability, did: string, policy: ConnectionPolicy | null): void {
-  connections.patch((s) => {
+export function takePolicy(as: string, provider: ProviderCapability, did: string, policy: ConnectionPolicy | null): void {
+  connections.patch(as, (s) => {
     const apps = s.providers[provider]?.apps;
     if (!apps) return;
     if (policy) apps[did] = policy;

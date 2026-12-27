@@ -36,14 +36,14 @@ export const loadCloudPush = push.load;
  */
 export async function putPushPolicy(did: string, policy: PushPolicy | null, as: string, clicked: Clicked): Promise<PushPolicy | null> {
   const stands = standing<PushPolicy>(await push.call("repeatable", ...decisionPut("/apps", { [did]: policy }, as, clicked)), did, policy);
-  takePushPolicy(did, stands);
+  takePushPolicy(as, did, stands);
   void loadCloudPush(true);
   return stands;
 }
 
 /** The kept answer takes a policy the account took (here, or in another tab: grant-outbox.ts). */
-export function takePushPolicy(did: string, policy: PushPolicy | null): void {
-  push.patch((s) => {
+export function takePushPolicy(as: string, did: string, policy: PushPolicy | null): void {
+  push.patch(as, (s) => {
     if (policy) s.apps[did] = policy;
     else delete s.apps[did];
   });

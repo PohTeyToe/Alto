@@ -208,6 +208,19 @@ export const onAccount = (fn: () => void) => {
  */
 export const accountNow = () => account;
 
+let lastPerson: string | null | undefined;
+/**
+ * Whoever is signed in, null for nobody. While the sign-in can't be read, whoever it was last: a moment out of reach is
+ * no change of person. Undefined before the first read.
+ */
+export function personNow(): string | null | undefined {
+  const now = account.status === "unavailable" && !account.unreachable ? null : userOf(account);
+  if (now !== undefined) lastPerson = now;
+  return lastPerson;
+}
+/** personNow(), for what shows a person's own: as its key, all of it starts again for the next one. */
+export const usePerson = (): string | null | undefined => useSyncExternalStore(onAccount, personNow);
+
 /** The sign-in state, read once; a read that ends before the component subscribes is seen too. */
 export function useAccount(): Account {
   return useSyncExternalStore(onAccount, accountNow);

@@ -55,7 +55,7 @@ export async function removeCloudKey(): Promise<void> {
  */
 export async function putAiPolicy(did: string, policy: AiDecision | { limit: SpendLimit } | null, as: string, clicked: Clicked): Promise<CloudPolicy | null> {
   const stands = standing<CloudPolicy>(await ai.call("repeatable", ...decisionPut("/apps", { [did]: policy }, as, clicked)), did, policy && "allowed" in policy ? { limit: DEFAULT_LIMIT, ...policy } : null);
-  takeAiPolicy(did, stands);
+  takeAiPolicy(as, did, stands);
   void loadCloudAi(true);
   return stands;
 }
@@ -70,8 +70,8 @@ export function standing<P>(body: unknown, did: string, sent: P | null): P | nul
 }
 
 /** The kept answer takes a policy the account took (here, or in another tab: grant-outbox.ts). */
-export function takeAiPolicy(did: string, policy: CloudPolicy | null): void {
-  ai.patch((s) => {
+export function takeAiPolicy(as: string, did: string, policy: CloudPolicy | null): void {
+  ai.patch(as, (s) => {
     s.apps[did] = { spent: s.apps[did]?.spent ?? 0, policy };
   });
 }
