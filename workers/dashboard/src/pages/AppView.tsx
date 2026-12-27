@@ -298,14 +298,21 @@ export function AppHost({ side, children }: { side?: string; /** Drawn over the 
   // (Markdown's, Frame's, half a second after the last edit) runs and commits while its frame is alive. Some browsers
   // (WebKit) drop a write the page starts as its frame is removed.
   const lingering = useRef(new Map<string, number>());
+  /** How often each pane was opened again while it lingered. */
+  const reopens = useRef(new Map<string, number>());
   const [, wake] = useState(0);
   const now = Date.now();
   for (const id of orderRef.current) if (!wanted.has(id) && !lingering.current.has(id)) lingering.current.set(id, now + LINGER_MS);
   for (const [id, until] of lingering.current) {
-    // Wanted again in time (its tab reopened): the same frame, so what it still has in flight holds it again.
-    if (wanted.has(id)) frameKept(id);
-    else if (until <= now) frameGone(id);
-    else continue;
+    // Wanted again in time (its tab reopened): the same frame, so what it still has in flight holds it again. It is an
+    // open all the same, which takes an update that is ready (AppPane's `reopens`).
+    if (wanted.has(id)) {
+      frameKept(id);
+      reopens.current.set(id, (reopens.current.get(id) ?? 0) + 1);
+    } else if (until <= now) {
+      frameGone(id);
+      reopens.current.delete(id);
+    } else continue;
     lingering.current.delete(id);
   }
   const mounted = orderRef.current.filter((id) => wanted.has(id) || lingering.current.has(id));
@@ -327,7 +334,7 @@ export function AppHost({ side, children }: { side?: string; /** Drawn over the 
       {/* Clear of the sides already, so what is in it counts them as nothing. */}
       <div className="app-host-inner [--safe-left:0px] [--safe-right:0px] absolute inset-0 overflow-hidden bg-background [&:has(.page-pane.active:not(.side))]:bg-transparent group-data-all-tabs/main:bg-transparent">
         {mounted.map((id) => (
-          <TabPane key={id} id={id} active={id === active || id === side} side={id === side} behind={openingSet.has(id)} />
+          <TabPane key={id} id={id} active={id === active || id === side} side={id === side} behind={openingSet.has(id)} reopens={reopens.current.get(id)} />
         ))}
         {openings.length > 0 && <div className="app-cover absolute inset-0 -z-1 visible bg-background pointer-events-none" />}
         {side && <SideWindow id={side} />}
@@ -373,8 +380,8 @@ function SideWindow({ id }: { id: string }) {
 
 /** One open tab's content: an app's frame, or an app's start page.
  * `active`: shown. `side`: shown in the side window (src/lib/windows.ts), beside the active tab. `behind`: a file opening (src/lib/opening.ts), its
- * pane laid out and painting under what shows. */
-type PaneProps = { id: string; active: boolean; side?: boolean; behind?: boolean };
+ * pane laid out and painting under what shows. `reopens`: how often it was opened again before its frame went (AppHost). */
+type PaneProps = { id: string; active: boolean; side?: boolean; behind?: boolean; reopens?: number };
 
 /** One tab's pane; one that fails to render says so in its place, and the rest of the shell runs on. */
 export function TabPane(props: PaneProps) {
@@ -399,7 +406,7 @@ export function TabPane(props: PaneProps) {
   );
 }
 
-function Pane({ id, active, side, behind }: PaneProps) {
+function Pane({ id, active, side, behind, reopens }: PaneProps) {
   // A page of the shell that is open as a tab has no pane: the page is its route's (Layout.tsx).
   if (isPageTabId(id)) return null;
   return id === NEW_TAB_ID ? (
@@ -407,11 +414,11 @@ function Pane({ id, active, side, behind }: PaneProps) {
   ) : isStartId(id) ? (
     <StartPane id={id} active={active} side={side} />
   ) : (
-    <AppPane id={id} active={active} side={side} behind={behind} />
+    <AppPane id={id} active={active} side={side} behind={behind} reopens={reopens} />
   );
 }
 
-function AppPane({ id, active, side, behind }: PaneProps) {
+function AppPane({ id, active, side, behind, reopens }: PaneProps) {
   const [app, setApp] = useState<InstalledApp | null | undefined>(undefined);
   /** The app's newer build, applied by this tab or another while this frame runs `app`: the frame moves to it at a quiet moment (build-moves.ts). */
   const [next, setNext] = useState<InstalledApp>();
@@ -621,6 +628,16 @@ function AppPane({ id, active, side, behind }: PaneProps) {
     closedAt.current = Date.now();
     setWaits("closed");
   };
+  // Opened again on the frame it had: the launch check of any open, which applies an update that is ready. The frame
+  // moves to it as to any newer build, once nothing in it waits. A check that fails is App info's to say.
+  const reopenedAt = useRef<number>(undefined);
+  useEffect(() => {
+    if (!reopens || !app) return;
+    reopenedAt.current = Date.now();
+    void appForOpen(app.id).catch(() => {});
+    // Once per reopen.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [reopens]);
   // The newer build: at once in a frame that shows nothing yet (or an error), else once nothing in it waits.
   useEffect(() => {
     setWaits(undefined);
@@ -630,6 +647,7 @@ function AppPane({ id, active, side, behind }: PaneProps) {
       frames,
       working: () => isHeld(id),
       looked: () => isShowing.current && document.visibilityState === "visible",
+      reopened: () => reopenedAt.current,
       move: () => moveTo(next),
       // Closed, the notice is back a day later: an app may say "not now" for as long as it likes.
       waits: (why) => setWaits((was) => (was === "closed" && Date.now() - closedAt.current < NOTICE_AGAIN_MS ? was : why)),
