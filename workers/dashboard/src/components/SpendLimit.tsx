@@ -89,28 +89,20 @@ export function LimitPicker({ value, onChange, label = "Spend limit" }: { value:
   );
 }
 
-/** How often a limit that couldn't be read is asked for again. */
-const UNREAD_AGAIN_MS = 5_000;
-
-/** The app's limit, read again as it changes and, while "unread", until it reads; undefined while it is first read. */
+/** The app's limit, read again as it changes and once an "unread" one reads; undefined while it is first read. */
 function useLimit(did: string): SpendLimit | Unread | undefined {
   const [limit, setLimit] = useState<{ did: string; limit: SpendLimit | Unread }>();
   useEffect(() => {
     let live = true;
-    let again: ReturnType<typeof setTimeout> | undefined;
     const load = async () => {
       const limit = await limitOf(did);
-      if (!live) return;
-      setLimit({ did, limit });
-      clearTimeout(again);
-      if (limit === "unread") again = setTimeout(() => void load(), UNREAD_AGAIN_MS);
+      if (live) setLimit({ did, limit });
     };
     void load();
     const offBudget = onBudgetChanged((d, what) => d === did && what === "limit" && void load());
     const offCloud = onCloudAiChanged(() => void load());
     return () => {
       live = false;
-      clearTimeout(again);
       offBudget();
       offCloud();
     };

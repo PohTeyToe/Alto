@@ -1,6 +1,7 @@
 // One resource of the person's Alto account at /api/cloud/<prefix> (their AI, their connections): its calls, and its
 // summary, read once per page and again when asked, with listeners for each new read. Null signed out, or when the
-// read failed: a failed read isn't kept, so the next ask (after RETRY_MS, so a burst of asks is one read) tries again.
+// read failed: a failed read isn't kept, so the next ask (after RETRY_MS, so a burst of asks is one read) tries again. It
+// is also tried again by itself while something listens, which hears when it works.
 import { DOUBT_MS } from "../../../cloud/decided";
 import { loadAccount } from "./cloud";
 import { limited } from "./answer-limit";
@@ -9,6 +10,9 @@ import { RefusalError, answered, answeredJson, noAnswer, type Again } from "./cl
 export const signedIn = async (): Promise<boolean> => (await loadAccount()).status === "signed-in";
 
 const RETRY_MS = 3_000;
+/** The first wait before a failed read is tried again by itself, twice as long each time it fails, up to the second. */
+const AGAIN_MS = 5_000;
+const AGAIN_MAX_MS = 60_000;
 
 const made = new Set<string>();
 /** Whether the code of the resource at `prefix` has loaded in this page, whoever asked for it. */
@@ -53,8 +57,20 @@ export function accountResource<T>(prefix: string) {
     });
   let cached: T | null | undefined;
   let failedAt = 0;
+  /** The last read got no answer, so another may: a refusal stands. */
+  let missed = false;
+  let wait = AGAIN_MS;
+  let again: ReturnType<typeof setTimeout> | undefined;
   const listeners = new Set<() => void>();
-  return {
+  const planAgain = () => {
+    clearTimeout(again);
+    if (!missed || !listeners.size) return;
+    again = setTimeout(() => {
+      wait = Math.min(wait * 2, AGAIN_MAX_MS);
+      void resource.load();
+    }, wait);
+  };
+  const resource = {
     /** A call there, limited (answer-limit.ts) unless it brings its own signal: its JSON, or a RefusalError in Alto's words (cloud-refusal.ts). Nothing here hands out a bare fetch. */
     call: <A = unknown>(again: Again, path: string, init?: RequestInit): Promise<A> =>
       init?.signal ? answeredJson<A>(again, send(path, init)) : limited(init?.method ? "change" : "read", () => new RefusalError("unavailable", noAnswer(again)), (signal, heard) => answeredJson<A>(again, send(path, { ...init, signal }).then((res) => (heard(), res)))),
@@ -62,7 +78,11 @@ export function accountResource<T>(prefix: string) {
     open: (again: Again, path: string, init?: RequestInit): Promise<Response> => answered(again, send(path, init)),
     onChanged(fn: () => void): () => void {
       listeners.add(fn);
-      return () => listeners.delete(fn);
+      planAgain();
+      return () => {
+        listeners.delete(fn);
+        planAgain();
+      };
     },
     /** Changes the kept answer to match a write the account took, so it shows before (or without) the next read. */
     patch(fn: (t: T) => void): void {
@@ -77,21 +97,25 @@ export function accountResource<T>(prefix: string) {
       if (account.status === "unavailable" && account.unreachable) return null;
       if (account.status !== "signed-in") return (cached = null);
       if (!force && Date.now() - failedAt < RETRY_MS) return null;
-      const body = await limited("read", () => new Error("No answer."), async (signal, heard) => {
-        const res = await send("", { signal });
-        heard();
-        return res.ok ? ((await res.json()) as T) : undefined;
-      }).catch(() => undefined);
+      const body = await resource.call<T>("repeatable", "").catch((e: unknown) => {
+        missed = !(e instanceof RefusalError && e.answered);
+        return undefined;
+      });
       // Failed: not kept, and no listener told (each would read again, and again). A forced read's old answer is
       // dropped too: it was forced because it may be stale.
       if (body === undefined) {
         failedAt = Date.now();
         if (force) cached = undefined;
+        planAgain();
         return null;
       }
+      missed = false;
+      wait = AGAIN_MS;
+      planAgain();
       cached = body;
       listeners.forEach((fn) => fn());
       return cached;
     },
   };
+  return resource;
 }
