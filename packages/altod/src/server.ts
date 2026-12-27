@@ -165,6 +165,7 @@ async function startAltod(options: AltodOptions, startup: AsyncDisposableStack) 
   startup.defer(() => store.close());
   if (!store.owner()) throw noOwner;
   const activeFiles = new Map<string, ActiveFile>();
+  const deletions = new Map<string, Promise<void>>();
   const unarmed = new Set<string>();
   const wakes = createWakes({
     now,
@@ -341,8 +342,14 @@ async function startAltod(options: AltodOptions, startup: AsyncDisposableStack) 
     if (segments.length === 2 && segments[1] === "_delete" && request.method === "POST") {
       if (cap) return fail(403, "read-only", "This file is shown inside another app, read-only.");
       if (!parseHostLiveWorkerId(id) || !store.beginFileDeletion(id, app)) return fail(404, "no-actor", "There's no such live file here.");
-      await finishDeletion(id);
-      log(`deleted ${id} (${app})`);
+      let deletion = deletions.get(id);
+      if (!deletion) {
+        deletion = finishDeletion(id)
+          .then(() => log(`deleted ${id} (${app})`))
+          .finally(() => deletions.delete(id));
+        deletions.set(id, deletion);
+      }
+      await deletion;
       return json({ deleted: true });
     }
     const file = parseHostLiveWorkerId(id) ? store.file(id) : undefined;
