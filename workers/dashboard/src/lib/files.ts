@@ -371,6 +371,7 @@ function together(apps: AppSummary[], cloud: CloudListed | undefined, hosts: Lis
   const actors = new Map<string, LiveWorkerEntry[]>();
   for (const [id, entries] of all.flatMap((x) => x.actors)) actors.set(id, [...(actors.get(id) ?? []), ...entries]);
   return {
+    apps,
     actors,
     trash: new Map(cloud?.trash),
     trashElsewhere: cloud?.trashElsewhere ?? [],
@@ -1180,7 +1181,9 @@ function missingOf(apps: AppSummary[], parts: { host: FileHost; value?: Listed; 
 }
 
 async function treeOf(all: ReturnType<typeof together>, missing: Missing): Promise<FileTree> {
-  const [apps, liveFiles, hidden] = await Promise.all([listApps(), listLiveFiles(), hiddenLiveWorkers()]);
+  // The apps as they were asked for: a file of one added since is among `others`, and with that app here it would be nowhere.
+  const { apps } = all;
+  const [liveFiles, hidden] = await Promise.all([listLiveFiles(), hiddenLiveWorkers()]);
   const trash = trashFiles(apps, all.trash, all.trashElsewhere, all.sessions ?? []);
   return { ...missing, files: homeFiles(apps, liveFiles, all.actors, { hidden, trashed: new Set(trash.map((t) => t.key)) }, all.others, all.named), folders: all.folders, trash, ...(all.sessions ? {} : { sessionsUnread: true as const }) };
 }
