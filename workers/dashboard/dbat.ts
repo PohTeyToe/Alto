@@ -4,11 +4,12 @@
 //   GET  /.well-known/openid-configuration   issuer, jwks_uri, dbat_frame_endpoint, dbat_signin_endpoint
 //   GET  /.well-known/jwks.json              the key DBAT tokens are signed with
 //   GET  /dbat/frame                         the broker: the one frame of this host a shell embeds (name "dbat"). It
-//                                            sends dbat:ready to its parent; a requester sends { type: "dbat:token",
-//                                            did, chain } (an app) or { type: "dbat:token", client_id } (the shell, its
+//                                            sends dbat:ready to its parent and the frames beside it; a requester
+//                                            sends { type: "dbat:token", did, chain } (an app) or { type: "dbat:token", client_id } (the shell, its
 //                                            parent, first) to this origin exactly, and the broker answers that window
 //                                            only, on the origin the browser named: { type: "dbat:token", token,
 //                                            expires_in } or { type: "dbat:error", error }
+//                                            Its own host's shell only names itself, and hears nothing back
 //   POST /dbat/token                         the broker's own request: a token from the refresh cookie, which it replaces
 //   POST /dbat/refresh                       the same from the broker cookie, which needs storage access: starts a
 //                                            refresh cookie
@@ -321,6 +322,8 @@ addEventListener("message", async (e) => {
   // The browser names the sender's origin: that, never words in the message, is whom the answer goes to.
   const origin = e.origin;
   if (e.source === parent && typeof d.client_id === "string") {
+    // This host's own shell needs no yes, and each app's token checks the sign-in itself: no request of its own.
+    if (origin === location.origin) return (shell = origin), shellWaiters.splice(0).forEach((f) => f(shell));
     shellAsk = { client_id: d.client_id, origin };
     const r = await askForShell();
     shellWaiters.splice(0).forEach((f) => f(shell));
@@ -354,7 +357,8 @@ button.addEventListener("click", async (e) => {
   for (const [w, o] of pending) post(w, { type: "dbat:ready" }, o);
   pending.clear();
 });
-if (parent !== window) parent.postMessage({ type: "dbat:ready" }, "*");
+// The shell names itself now, and an app that asked before this page listened asks again.
+if (parent !== window) for (const w of [parent, ...Array.from({ length: parent.length }, (_, i) => parent[i])]) if (w !== window) w.postMessage({ type: "dbat:ready" }, "*");
 `;
 
 /** The name a host's pages show: its own (DbatDeps.hostName), cut to a line, or "Alto". */
