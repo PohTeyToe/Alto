@@ -6,7 +6,7 @@
 // The answer kept is one person's. As another signs in (or out) here, it goes, and whoever listens hears so and asks
 // again; an answer still on its way for the person before is dropped as it comes.
 import { DOUBT_MS } from "../../../cloud/decided";
-import { loadAccount, onAccountChanged, personNow } from "./cloud";
+import { loadAccount, onAccountChanged, personChanges, personNow } from "./cloud";
 import { limited } from "./answer-limit";
 import { RefusalError, answered, answeredJson, noAnswer, type Again } from "./cloud-refusal";
 
@@ -59,9 +59,8 @@ export function accountResource<T>(prefix: string) {
       headers: init.body ? { "content-type": "application/json" } : undefined,
     });
   let cached: T | null | undefined;
-  /** Whose `cached` is, and how often that was somebody else: an answer asked for before the last change is not kept. */
-  let person = personNow();
-  let turn = 0;
+  /** The person `cached` is of, as a count of changes: an answer asked for before the last one is not kept. */
+  let turn = personChanges();
   /** The read under way, which another that isn't forced waits for too. */
   let reading: { turn: number; answer: Promise<T | null> } | undefined;
   let failedAt = 0;
@@ -80,12 +79,9 @@ export function accountResource<T>(prefix: string) {
   };
   /** Drops what was kept for somebody else, and has listeners ask again. */
   const look = () => {
-    const now = personNow();
-    if (now === person) return;
-    const first = person === undefined;
-    person = now;
-    if (first) return;
-    turn++;
+    const now = personChanges();
+    if (now === turn) return;
+    turn = now;
     cached = undefined;
     failedAt = 0;
     missed = false;
@@ -135,7 +131,7 @@ export function accountResource<T>(prefix: string) {
     /** Changes the kept answer to match a write the account of `as` took, so it shows before (or without) the next read. */
     patch(as: string, fn: (t: T) => void): void {
       look();
-      if (!cached || as !== person) return;
+      if (!cached || as !== personNow()) return;
       fn(cached);
       listeners.forEach((f) => f());
     },
