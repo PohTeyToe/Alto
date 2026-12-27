@@ -136,9 +136,15 @@ function wordsIn(phrase: string, { vocabulary, articlesPerWord }: ReturnType<typ
   }));
 }
 
-type Query = { phrase: string; typed: string; punctuated: boolean; words: ReturnType<typeof wordsIn>; requireAll: boolean };
+type Query = { phrase: string; typed: string; punctuated: boolean; signature: RegExp | undefined; words: ReturnType<typeof wordsIn>; requireAll: boolean };
 /** What puts a page first, from the top. `asTyped`: it has the query, or each flag and path in it, as typed. */
-function rank(p: Passage, { phrase, typed, punctuated, words, requireAll }: Query, asTyped: boolean) {
+function rank(p: Passage, { phrase, typed, punctuated, signature, words, requireAll }: Query, asTyped: boolean) {
+  // A bare call like share() should lead to the API row, then to examples that call it.
+  if (signature && asTyped) {
+    if (p.doc.category !== "api") return 140;
+    if (signature.test(p.text)) return 180;
+    return p.heading ? 170 : 160;
+  }
   const title = p.heading ? "" : p.title;
   let base = 0;
   // 1. A word with punctuation inside ("sign-in"): the page named so. "--host", "/api" and "_app" are no words.
@@ -191,16 +197,19 @@ export function results(query: string, index?: Index): Match[] {
   const words = wordsIn(phrase, available);
   // As typed, but for what ends it: "alto.ready()" is in the text as alto.ready(options?) too.
   const typed = raw.replace(/[^\p{L}\p{N}]+$/u, "");
-  const asked = { phrase, typed, punctuated: typed !== normalize(typed), words, requireAll: /[a-z0-9][.:/_][a-z0-9]/i.test(raw) };
+  // Match share() and share(file), without treating the word “share” as a call.
+  const method = /^[a-z]\w*\(\)?$/.test(raw) ? new RegExp(`\\b${typed}(?=\\()`) : undefined;
+  const signature = method && new RegExp(`\\n(?:await )?(?:\\w+\\.)*${typed}\\(`, "i");
+  const asked = { phrase, typed, signature, punctuated: typed !== normalize(typed), words, requireAll: /[a-z0-9][.:/_][a-z0-9]/i.test(raw) };
   const names = typed.split(/\s+/).filter((word) => /^(?:--|_|\/)\w/.test(word));
-  const typedMark = typed.length > 1 ? new RegExp(typed.replace(/[\\^$.*+?()[\]{}|/]/g, "\\$&"), "giu") : undefined;
+  const typedMark = method ? new RegExp(method, "giu") : typed.length > 1 ? new RegExp(typed.replace(/[\\^$.*+?()[\]{}|/]/g, "\\$&"), "giu") : undefined;
   // Not a word of one letter, which is everywhere. normalize() drops apostrophes: "cant" is can’t in the text.
   const long = words.map(({ word }) => word).filter((w) => w.length > 1).sort((a, b) => b.length - a.length).map((w) => [...w].join("[’']?"));
   const wordMark = long.length ? new RegExp(`\\b(?:${long.join("|")})`, "giu") : undefined;
   const best = new Map<string, Match & { score: number }>();
   for (const p of available.passages) {
     const text = ((p.heading?.title ?? p.doc.title) + "\n" + p.text).toLowerCase();
-    const exact = text.includes(typed);
+    const exact = method ? method.test(text) : text.includes(typed);
     const score = rank(p, asked, exact || (names.length > 0 && names.every((name) => text.includes(name))));
     if (score > (best.get(p.doc.slug)?.score ?? 0)) {
       const show = !contains(p.title, phrase) && !contains(p.label, phrase);
