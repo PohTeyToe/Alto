@@ -16,7 +16,7 @@ import { useEffect, useState, useSyncExternalStore } from "react";
 import { isRetryable } from "alto-ui/retry";
 import { alto, CloudError, type LiveFile, type LiveWorker } from "@alto-os/sdk";
 import { assemble, batches, diff, fromItems, type Items, toItems } from "./file-state";
-import type { SessionState } from "@shared/protocol";
+import type { Segment, SessionState, Utterance } from "@shared/protocol";
 import { restoreSessionState, Session } from "./session.ts";
 
 const DB = "riff";
@@ -25,6 +25,8 @@ const SAVE_MS = 500;
 /** A file on a host is saved less often: each save goes over the network. */
 const HOST_SAVE_MS = 2000;
 const RENDER_MS = 50;
+/** What is said is kept on this device this soon (Heard). */
+const HEARD_MS = 200;
 /** A save that failed but may go through later (the host or network is down) is tried again after this, doubling, */
 const RETRY_MS = 2000;
 /** up to this; it never gives up while the page is open. */
@@ -78,6 +80,15 @@ function deviceKept(id: string): Kept {
     save: async (rec) => void (await tx("readwrite", (s) => s.put(rec))),
   };
 }
+
+/**
+ * What this page heard that its file may not have yet, the words still being spoken too: on this device from the moment
+ * it is said, until a save has them. A tab that closed, a crash or a lost connection then loses the last moment at most:
+ * the next page that runs the recording here adds it (Recording.recover).
+ */
+type Heard = { id: string; lines: Segment[]; partial: Utterance | null };
+const heardId = (id: string) => `heard:${id}`;
+const loadHeard = (id: string) => tx("readonly", (s) => s.get(heardId(id))).catch(() => undefined) as Promise<Heard | undefined>;
 
 /** A save the file refused, or that failed, while the file has a newer copy than the one the save was made from. */
 class NewerCopy extends Error {
@@ -175,7 +186,7 @@ export const openFile = () =>
 
 /** Deletes the data of recordings the user deleted in Alto (they share this origin). */
 alto.onLiveFileRemoved(async (ids) => {
-  for (const id of ids) await tx("readwrite", (s) => s.delete(id)).catch(() => {});
+  for (const id of ids) for (const key of [id, heardId(id)]) await tx("readwrite", (s) => s.delete(key)).catch(() => {});
 });
 
 /** Wraps `target` so every write anywhere inside it calls `onWrite`. */
@@ -224,7 +235,14 @@ export class Recording {
   replacedOlder = false;
   /** The last save failed, and no save has gone through since: the page says so. */
   saveError: SaveError | null = null;
-  private retryTimer: ReturnType<typeof setTimeout> | undefined;
+  /** A save is on its way; `again`: what changed since goes with the next. */
+  private saving = false;
+  private again = false;
+  /** How many of the lines the last save had. */
+  private savedLines: number;
+  private heardTimer: ReturnType<typeof setTimeout> | undefined;
+  /** What of it is on this device now (Heard), as JSON. */
+  private heard = "";
   /** Saves that failed in a row, for the wait before the next try. */
   private failures = 0;
 
@@ -242,6 +260,7 @@ export class Recording {
   ) {
     const raw = restoreSessionState(restored, readOnly);
     this.snapshot = plain(raw);
+    this.savedLines = raw.transcript.length;
     this.state = watch(raw, () => this.changed());
     this.session = new Session(this.state, {
       setAlarm: (at) => {
@@ -265,6 +284,19 @@ export class Recording {
     return this;
   }
 
+  /** Adds what a page before this one heard and didn't save. Words that were still being spoken become a line. */
+  recover(heard: Heard | undefined) {
+    if (!heard) return this;
+    const had = this.state.transcript;
+    const ids = new Set(had.map((line) => line.id));
+    const lines: Utterance[] = heard.lines.filter((line) => !ids.has(line.id));
+    const { partial } = heard;
+    if (partial && ![...had, ...heard.lines].some((line) => line.end > partial.start)) lines.push(partial);
+    this.session.addLines(lines);
+    this.keepHeard();
+    return this;
+  }
+
   /** A read-only tab: shows the state the running tab saved. */
   follow(state: SessionState) {
     this.snapshot = restoreSessionState(state, true);
@@ -277,17 +309,44 @@ export class Recording {
       this.snapshot = plain(this.state);
       this.listeners.forEach((fn) => fn());
     }, RENDER_MS);
-    clearTimeout(this.saveTimer);
-    this.saveTimer = setTimeout(() => void this.save(), this.saveMs);
+    this.heardTimer ??= setTimeout(() => this.keepHeard(), HEARD_MS);
+    // From the first change, not the last: while somebody talks, there is no last.
+    this.saveSoon();
+  }
+
+  /** After a failure, longer each time. */
+  private saveSoon() {
+    this.saveTimer ??= setTimeout(() => void this.save(), this.failures ? Math.min(MAX_RETRY_MS, RETRY_MS * 2 ** (this.failures - 1)) : this.saveMs);
+  }
+
+  private keepHeard() {
+    clearTimeout(this.heardTimer);
+    this.heardTimer = undefined;
+    if (this.readOnly) return;
+    const lines = plain(this.state.transcript.slice(this.savedLines));
+    const partial = plain(this.state.partial);
+    const heard: Heard | undefined = lines.length || partial ? { id: heardId(this.id), lines, partial } : undefined;
+    const now = heard ? JSON.stringify(heard) : "";
+    if (now === this.heard) return;
+    this.heard = now;
+    // Where it can't be kept, the save alone counts, as its failure does.
+    const kept = heard ? tx("readwrite", (s) => s.put(heard)) : tx("readwrite", (s) => s.delete(heardId(this.id)));
+    void kept.catch(() => (this.heard = "?"));
   }
 
   /** Never rejects: a failed save shows as `saveError`, and one that may go through later is tried again. */
   async save() {
     clearTimeout(this.saveTimer);
-    clearTimeout(this.retryTimer);
+    this.saveTimer = undefined;
+    this.keepHeard();
     if (this.readOnly || this.stale) return;
+    if (this.saving) return void (this.again = true);
+    this.saving = true;
+    this.again = false;
+    // Words still being spoken are only on this device: nobody reads them from the file.
+    const state = { ...plain(this.state), partial: null };
     try {
-      await this.kept.save({ id: this.id, createdAt: this.createdAt, state: plain(this.state) });
+      await this.kept.save({ id: this.id, createdAt: this.createdAt, state });
     } catch (e) {
       if (e instanceof NewerCopy) {
         if (!this.stale) {
@@ -299,11 +358,17 @@ export class Recording {
       console.error("[riff] couldn't save the recording:", e);
       // A refusal comes back the same every time: it waits for the next change instead.
       const retrying = isRetryable(e);
-      if (retrying) this.retryTimer = setTimeout(() => void this.save(), Math.min(MAX_RETRY_MS, RETRY_MS * 2 ** this.failures++));
+      this.failures++;
+      if (retrying || this.again) this.saveSoon();
       this.setSaveError({ message: e instanceof Error ? e.message : String(e), retrying });
       return;
+    } finally {
+      this.saving = false;
     }
     this.failures = 0;
+    this.savedLines = state.transcript.length;
+    this.keepHeard();
+    if (this.again) this.saveSoon();
     this.setSaveError(null);
     saves.postMessage(this.id);
   }
@@ -379,7 +444,9 @@ export function useRecording(writer: boolean): Recording | "failed" | undefined 
     const run = async () => {
       const held = new Promise<void>((resolve) => (release = resolve));
       if (!live) return;
-      show(await openRecording(false));
+      const { id } = await openFile();
+      const [mine, heard] = await Promise.all([openRecording(false), loadHeard(id)]);
+      show(mine.recover(heard));
       return held;
     };
     void openFile().then(async ({ id }) => {
