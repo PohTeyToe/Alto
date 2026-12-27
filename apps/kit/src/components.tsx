@@ -2,7 +2,7 @@
 import { ArrowUpRight01Icon, Note01Icon } from "@hugeicons/core-free-icons";
 import { cx, IconButton, Pop, Segments } from "alto-ui/kit";
 import { Code, CopyButton } from "alto-ui/kit/code";
-import { useState, type ComponentType, type ReactNode } from "react";
+import { memo, startTransition, useEffect, useState, type ComponentType, type ReactNode } from "react";
 import type { Pieces, Stage } from "./pieces";
 
 const RUN = import.meta.glob<ComponentType>("./examples/*.tsx", { eager: true, import: "default" });
@@ -54,7 +54,8 @@ export function Shown({ file, name, stage }: { file: string; name: string; stage
   );
 }
 
-function Cell({ piece: [file, name, about, stage], open, foot, behind }: { piece: Pieces[number]; open: Open; foot?: ReactNode; behind?: ReactNode }) {
+/** Drawn again only when what it is given changes, not as more come after it. */
+const Cell = memo(function Cell({ piece: [file, name, about, stage], open, foot, behind }: { piece: Pieces[number]; open: Open; foot?: (piece: string) => ReactNode; behind?: ReactNode }) {
   const [view, setView] = useState<View>("preview");
   return (
     <section id={file} className={cx("cell", (stage || file === "code") && "is-wide", view === "code" && "is-code")} aria-labelledby={`${file}-name`}>
@@ -69,19 +70,31 @@ function Cell({ piece: [file, name, about, stage], open, foot, behind }: { piece
         </div>
       </div>
       <Body file={file} stage={stage} view={view} behind={behind} />
-      {foot}
+      {foot?.(file)}
     </section>
   );
-}
+});
+
+/** As many as fill a large screen, and how many come at a time after them. */
+const FIRST = 24;
+const STEP = 12;
 
 /**
  * A page's pieces as a grid, each in a cell under its name and its tabs. One with a stage of its own size takes a whole
  * row, as code does, which is wide. `foot`: what goes under a piece (Registry's command to install it). `behind`: what stands behind each.
+ * The first ones show at once and the rest follow a few at a time, so the page answers while they come.
  */
-export const Grid = ({ pieces, open, foot, behind }: { pieces: Pieces; open?: Open; foot?: (piece: string) => ReactNode; behind?: ReactNode }) => (
-  <div className="grid is-pieces">
-    {pieces.map((piece) => (
-      <Cell key={piece[0]} piece={piece} open={open} foot={foot?.(piece[0])} behind={behind} />
-    ))}
-  </div>
-);
+export function Grid({ pieces, open, foot, behind }: { pieces: Pieces; open?: Open; foot?: (piece: string) => ReactNode; behind?: ReactNode }) {
+  const [count, setCount] = useState(FIRST);
+  const more = count < pieces.length;
+  useEffect(() => {
+    if (more) startTransition(() => setCount(count + STEP));
+  }, [more, count]);
+  return (
+    <div className="grid is-pieces">
+      {pieces.slice(0, count).map((piece) => (
+        <Cell key={piece[0]} piece={piece} open={open} foot={foot} behind={behind} />
+      ))}
+    </div>
+  );
+}

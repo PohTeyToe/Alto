@@ -84,7 +84,7 @@ function Kit({ onOpen, only }: { onOpen?: (piece: string) => Promise<void>; only
       <main ref={top} className={cx("page is-kit", only && "is-only")}>
         <h1 className="sr-only">{PAGES[page]}</h1>
         {!only && <p className="about lead">{ABOUT[page]}</p>}
-        {GRIDS[page] && <Grid pieces={GRIDS[page]} open={open} />}
+        {GRIDS[page] && <Grid key={page} pieces={GRIDS[page]} open={open} />}
         {page === "foundations" && <Foundations />}
         {page === "rules" && <Rules />}
         {page === "icons" && <Icons say={say} />}
