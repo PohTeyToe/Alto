@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, useSyncExternalStore, type ComponentProps } from "react";
 import { useNavigate } from "react-router";
-import { isUnread, notifications, signOut, type CloudNotice } from "../lib/cloud";
+import { isUnread, notifications, sawNotice, signOut, type CloudNotice } from "../lib/cloud";
 import { signIn } from "../lib/sign-in";
 import { useAccounts } from "../lib/accounts";
 import { appWithBundleId, type InstalledApp } from "../lib/apps";
@@ -152,7 +152,8 @@ export function AltoMenu({ anchor, side, sideOffset, align = "end", onClose, hel
  * of the app it is from ("From Tasks": the words are the app's). An app never allowed notifications has one line, Alto's
  * (`held`), with the question; one Alto can't ask about here has none. One with a path (a file filling up, an app's notice, an invite: Home, where it waits) opens it when tapped. An app that lists
  * "notifications" in alto.apis and was never asked is asked from its newest notice here (src/lib/push.ts). None (or
- * still loading): no section at all.
+ * still loading): no section at all. What an admin of Alto changed for them stands first, however many others there are,
+ * until they press Got it or open its file.
  */
 function Notifications({ open }: { open: (path: string) => void }) {
   const [notes, setNotes] = useState<(CloudNotice & { appName?: string; ask?: InstalledApp })[] | null>(null);
@@ -161,7 +162,7 @@ function Notifications({ open }: { open: (path: string) => void }) {
       .then(async (list) => {
         const asked = new Set<string>();
         const out = [];
-        for (const n of list.slice(0, 8)) {
+        for (const n of [...list.filter((n) => n.unseen), ...list.filter((n) => !n.unseen).slice(0, 8)]) {
           const app = await appWithBundleId(n.app).catch(() => undefined);
           const ask = app?.apis?.includes("notifications") && !asked.has(n.app) && (await grantsOf(n.app).catch(() => ({ notifications: "unread" }) as const)).notifications === undefined ? app : undefined;
           asked.add(n.app);
@@ -173,6 +174,8 @@ function Notifications({ open }: { open: (path: string) => void }) {
       .then(setNotes, () => setNotes([]));
   }, []);
   if (!notes?.length) return null;
+  // One that fails is first again next time.
+  const saw = (n: CloudNotice) => void (n.unseen && n.key && sawNotice(n.key).catch(() => {}));
   return (
     <>
       <MenuLabel>Notifications</MenuLabel>
@@ -189,17 +192,29 @@ function Notifications({ open }: { open: (path: string) => void }) {
                 )}
                 <strong>{n.title}</strong>
                 {n.body && <span>{n.body}</span>}
+                {n.said?.map(({ label, text }) => (
+                  // Somebody's own words, in a box: none of them can pass for Alto's.
+                  <span key={label} className="mt-1 grid grid-cols-[4rem_1fr] gap-2 items-baseline">
+                    <span>{label}</span>
+                    <span className="py-0.5 px-2 border border-border rounded-sm bg-subtle wrap-anywhere">{text}</span>
+                  </span>
+                ))}
               </>
             );
             return (
               <li key={`${n.at}-${n.title}`}>
                 {n.path ? (
                   // A notice that opens its file: the whole notice is the button.
-                  <MenuWords className="account-note-open grid gap-0 focus:no-underline focus:[&_strong]:underline" onClick={() => open(n.path!)}>
+                  <MenuWords className="account-note-open grid gap-0 focus:no-underline focus:[&_strong]:underline" onClick={() => (saw(n), open(n.path!))}>
                     {text}
                   </MenuWords>
                 ) : (
                   text
+                )}
+                {n.unseen && (
+                  <MenuWords className="account-note-saw block justify-self-start mt-0.5 text-[color:var(--accent,inherit)] text-[length:var(--text-caption)] underline" onClick={() => saw(n)}>
+                    Got it
+                  </MenuWords>
                 )}
                 {n.ask && (
                   // An app's ask to push its notices, under its newest notice.

@@ -884,11 +884,17 @@ export interface CloudNotice {
   held?: true;
   /** Alto's own words, not the app's. */
   own?: true;
+  /** What somebody typed, which stands apart from Alto's words. */
+  said?: { label: string; text: string }[];
+  /** What an admin of Alto changed, first until the person says they saw it (sawNotice). */
+  unseen?: true;
 }
 
 export async function notifications(): Promise<CloudNotice[]> {
   return (await cloudJson<{ notifications: CloudNotice[] }>("/notifications")).notifications;
 }
+/** The person saw what an admin changed: its notice is one like the others from now on. */
+export const sawNotice = (key: string): Promise<unknown> => cloudJson("/notifications/seen", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ key }) });
 
 /** A file someone shared with this person that waits on their answer (workers/cloud/worker.ts Invite). */
 export interface Invite {

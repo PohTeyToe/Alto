@@ -49,6 +49,8 @@ const ChatOpen = lazy(() => import("./pages/ChatOpen").then((m) => ({ default: m
 const DevRun = lazy(() => import("./pages/DevRun").then((m) => ({ default: m.DevRun })));
 const ConnectionSignIn = lazy(() => import("./pages/ConnectionSignIn").then((m) => ({ default: m.ConnectionSignIn })));
 const ShareOpen = lazy(() => import("./pages/ShareOpen").then((m) => ({ default: m.ShareOpen })));
+const AdminShare = lazy(() => import("./pages/AdminShare").then((m) => ({ default: m.AdminShare })));
+const AdminPasskey = lazy(() => import("./pages/AdminShare").then((m) => ({ default: m.AdminPasskey })));
 const Authorize = lazy(() => import("./pages/Authorize").then((m) => ({ default: m.Authorize })));
 /** /dev/chat/<thread>, at the address it has now. */
 function ChatMoved() {
@@ -111,6 +113,9 @@ function start() {
               {/* Alto's consent page for agents: no shell around it either. */}
               <Route path="oauth/authorize" element={<Authorize />} />
               <Route path="oauth/device" element={<Authorize device />} />
+              {/* An Alto admin confirms a change of who somebody's file or key is shared with, and makes the passkey they do it with. "admin" is a reserved handle. */}
+              <Route path="admin/share/:id" element={<AdminShare />} />
+              <Route path="admin/passkey" element={<AdminPasskey />} />
               {/* Where a custom connection's server sends its sign-in window back (src/lib/connections-account.ts): no shell around it. */}
               <Route path="settings/connections" element={<ConnectionSignIn />} />
               {/* Where a host's DBCR sends the tab back after an app's sign-in (src/lib/dbcr.ts). */}
