@@ -5,6 +5,14 @@ time: `<AppOSApp>`, `appos:` messages, `x-appos-*` headers and `/__appos/` paths
 for the same things. 0.0.1 still had `<AppOSApp>` (`AppOSAppProps`) and the `appos:` messages, `x-appos-*` headers and
 `/__appos/` paths; 0.0.2 renamed them.
 
+## 0.0.9
+
+- An embed in a page Alto's sandbox can't run in says so at once: `onError` gets `"no-sandbox"`, naming the page's address
+  and the ones that work (https, or `http://localhost` and `http://127.0.0.1` for development). It stayed blank for 15
+  seconds or more, then asked you to check the sandbox. `keepSalt()` and `stageApp()` reject the same way. With a
+  `sandbox` of your own nothing changes.
+- The README starts with an embed you can run.
+
 ## 0.0.8
 
 - `alto.ready()` in an embedded app gives the bundle's own `version` and `build`, on a first open, a cached one and after
