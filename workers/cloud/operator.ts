@@ -493,7 +493,7 @@ export class Operator extends WorkerEntrypoint<Env> {
       const old = await ask("HookRelay", (o) => o.forgetOwner(user));
       if (old) did.push(`their id in ${old} webhook relays that ran out`);
       const asked = await ask("Inbox", (o) => o.forgetSender(user));
-      if (asked) did.push(`invites they sent to ${asked} people`);
+      if (asked) did.push(`invites they sent, and their handle in notices, in ${asked} people's Inboxes`);
       return to(next);
     }
 

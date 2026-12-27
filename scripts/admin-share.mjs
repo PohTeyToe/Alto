@@ -8,7 +8,8 @@
 //   node scripts/admin-share.mjs remove <app DID | file's address> @handle --reason "…"
 //   node scripts/admin-share.mjs log [--before <n>]                                          what admins changed, newest first
 //
-// One file or app, and one person, a link. The owner reads the reason. Every ask is in the log, at most 30 an hour.
+// One file or app, and one person, a link. The owner reads the reason, and the log keeps it for good:
+// name nobody in it. Every ask is in the log, at most 30 an hour.
 // The sign-in is the CLIs' (node apps/mint/cli/mint.ts login); MINT_HOST points it at another Alto, a dev server's.
 import { parseArgs } from "node:util";
 import { mintHeaders, MINT_HOST } from "../apps/mint/cli/sign-client.ts";

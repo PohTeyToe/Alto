@@ -494,6 +494,8 @@ export interface Notice {
   path?: string;
   /** What somebody typed (a file's name, an admin's reason), which the shell sets apart from Alto's words. An admin's change alone has it. */
   said?: { label: string; text: string }[];
+  /** Whom an admin's change is about, and how it reads once that account is deleted (Inbox forgetSender). Never sent to the shell. */
+  person?: { id: string; gone: Pick<Notice, "title" | "body" | "said"> };
   /** An admin's change (admin-changes.ts) the person hasn't said they saw: it stands first. As list() says, never kept. */
   unseen?: true;
   /** Alto's line in place of what the app sent, till the person allows it notifications (Inbox list). */
@@ -552,12 +554,22 @@ export class Inbox extends DurableObject<Env> {
     const rest = all.filter((n) => !(ownNotice(n) && n.key!.startsWith("invite ") && !open.has(n.key!)));
     if (rest.length !== all.length) this.ctx.storage.kv.put("list", rest);
   }
-  /** Someone's account is deleted: the invites they sent here go, open or run out, and what said so with their name. */
+  /**
+   * Someone's account is deleted: the invites they sent here go, open or run out, and what said so with their name. An
+   * admin's change about them stays, and names them no more.
+   */
   forgetSender(user: string): boolean {
     this.#dropOldInvites();
     const theirs = (this.ctx.storage.kv.get<Invite[]>("invites") ?? []).filter((x) => x.by === user);
     for (const i of theirs) this.removeInvite(i.app, i.id);
-    return theirs.length > 0;
+    let named = false;
+    for (const key of ["admin-notices", "list"]) {
+      const all = this.ctx.storage.kv.get<Notice[]>(key) ?? [];
+      if (!all.some((n) => n.person?.id === user)) continue;
+      named = true;
+      this.ctx.storage.kv.put(key, all.map(({ person, ...n }) => (person?.id === user ? { ...n, ...person.gone } : { ...n, ...(person ? { person } : {}) })));
+    }
+    return theirs.length > 0 || named;
   }
   removeInvite(app: string, id: string) {
     const all = this.ctx.storage.kv.get<Invite[]>("invites") ?? [];
@@ -642,8 +654,8 @@ export class Inbox extends DurableObject<Env> {
     const apps = this.pushApps();
     const held = new Set<string>();
     const invited = new Set(this.invites().map((i) => inviteNoticeKey(i.app, i.id)));
-    const out: Notice[] = (this.ctx.storage.kv.get<Notice[]>("admin-notices") ?? []).map((n) => ({ ...n, own: true, unseen: true }));
-    for (const n of this.ctx.storage.kv.get<Notice[]>("list") ?? []) {
+    const out: Notice[] = (this.ctx.storage.kv.get<Notice[]>("admin-notices") ?? []).map(({ person: _, ...n }) => ({ ...n, own: true, unseen: true }));
+    for (const { person: _, ...n } of this.ctx.storage.kv.get<Notice[]>("list") ?? []) {
       const policy = apps[n.app];
       if (ownNotice(n)) {
         if (!n.key!.startsWith("invite ") || invited.has(n.key!)) out.push({ ...n, own: true });
@@ -912,6 +924,9 @@ export class Directory extends DurableObject<Env> {
   adminNote(id: string, event: Parameters<AdminChanges["note"]>[1], detail?: Record<string, unknown>): void {
     this.#admin.note(id, event, Date.now(), detail);
   }
+  adminSweep(): void {
+    this.#admin.sweep(Date.now());
+  }
   adminUnsettled() {
     // An owner whose account is being deleted gets nothing written in it any more.
     return this.#admin.unsettled(Date.now()).filter((u) => !this.#closings.shut(u.change.owner));
@@ -926,6 +941,7 @@ export class Directory extends DurableObject<Env> {
   /** Forgets an account being deleted: its handles (handles.ts forget), email, orgs and Discord link. */
   forgetPerson(user: string, apps: string[]): void {
     this.#dir.forget(user, apps);
+    this.#admin.sweep(Date.now(), user);
     this.#discord.forget(user);
     this.#stored.forget(user);
   }

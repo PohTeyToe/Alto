@@ -53,7 +53,7 @@ If they kept the sign-in account and want to use Alto again later: `node scripts
 
 Their files, in Trash or not, with attachments, invites, connections and the Google sign-ins in them (ended at Google when
 it answers); their GitHub, Atmosphere and server connections (the same); AI key and spending; agent sessions, in Trash too,
-their logs, and agent hosts; webhook relays; notices, invites and push devices; the file tree, Home, email, name, picture
+their logs, and agent hosts; webhook relays; notices, invites and push devices; their handle in other people's notices of an admin's change; the file tree, Home, email, name, picture
 and Discord link; in each app, which id it knew them by and the hosts they allowed. They leave other people's files, which
 forget their name and picture. A key Mint holds for an app of theirs is deleted when nobody else signs with it; else it
 passes to the one they named, or stays with those it is shared with, and has no owner.
@@ -63,6 +63,7 @@ passes to the one they named, or stays with those it is shared with, and has no 
 Each of these must be in the privacy policy too (workers/dashboard/explore/legal/privacy.md): in "How long we keep it", with its
 reason in "Why we use it", and in "Who else gets it" when someone else is told of it. So must an entry's exceptions.
 Whoever adds a kind of data searches the policy for "error reports" and decides at each hit whether it belongs there too.
+And whoever writes a person's handle or name into somebody else's Inbox takes it out again in `forgetSender` (worker.ts Inbox).
 
 - What they wrote in other people's files. It is the files' owners'. The plan counts these files.
 - What an app sent elsewhere, and copies others made of their files.
@@ -81,7 +82,8 @@ Whoever adds a kind of data searches the policy for "error reports" and decides 
 - An agent session beyond their newest 100, if it was made before Dec 22, 2026: the account kept no list of those.
 - Which Alto accounts their Discord account let in, for 30 days after it last did (discord.ts ACCOUNTS, sweep).
 - What Alto's admins changed about who a file or an app's key is shared with (admin-changes.ts): the Alto IDs of its owner,
-  the person and the admin, when, and the reason, for good. No handle, and no file's name.
+  the person and the admin, when, and the reason the admin typed, without the handles in it, for good. No file's name. The owner's
+  notice of it stays too, and says "someone" in place of their handle.
 - The account's id with the dates and who ran this, so a restored object can be found and deleted again: 6 months from when
   it was deleted, then the hourly cleanup removes it (closing.ts KEEP_MS). One that still names something stays until that
   is done: sign-ins that weren't ended (`told <id>`), or what was left out with `--skip` (`told <id> --gone`, once that is

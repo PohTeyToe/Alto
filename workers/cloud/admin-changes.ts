@@ -104,7 +104,7 @@ export class AdminChanges {
 
   prepare(id: string, change: AdminChange, now: number): number {
     const expires = now + LINK_MS;
-    this.sql.exec(`DELETE FROM admin_links WHERE expires <= ?`, now);
+    this.sweep(now);
     this.sql.exec(`INSERT INTO admin_links (id, by, expires, change) VALUES (?, ?, ?, ?)`, id, change.by, expires, JSON.stringify(change));
     this.#write(id, "prepared", now, kept(change));
     return expires;
@@ -133,6 +133,11 @@ export class AdminChanges {
     this.sql.exec(`INSERT OR IGNORE INTO admin_log (at, id, event, detail) VALUES (?, ?, ?, ?)`, now, id, event, detail ? JSON.stringify(detail) : null);
   }
 
+  /** Forgets the links that ran out, which hold a handle and a file's address, and with `user`, a deleted account's too. */
+  sweep(now: number, user?: string): void {
+    this.sql.exec(`DELETE FROM admin_links WHERE expires <= ?1 OR ?2 IN (by, json_extract(change, '$.owner'), json_extract(change, '$.person'))`, now, user ?? null);
+  }
+
   /** Changes something is still to be done for: how they ended (no `outcome`), or telling the owner. */
   unsettled(now: number): { id: string; at: number; change: LoggedChange; outcome?: Outcome }[] {
     return this.sql
@@ -155,7 +160,9 @@ export class AdminChanges {
 }
 /** A change as the log keeps it. */
 export type LoggedChange = Omit<AdminChange, "handle" | "address">;
-const kept = ({ address: _, handle: __, ...change }: AdminChange): LoggedChange => change;
+const kept = ({ address: _, handle: __, ...change }: AdminChange): LoggedChange => ({ ...change, reason: withoutHandles(change.reason) });
+/** A reason for the log, which outlives accounts: whom it names stands beside it by id. */
+const withoutHandles = (reason: string) => reason.replace(/@[a-z0-9-]+/gi, "@…");
 
 // --- Who is an admin, and their passkey
 
@@ -302,7 +309,7 @@ async function prepare(request: Request, by: string, origins: string[], exports:
     return fail("no-person", "Name the person by their handle (@name).", 400);
   }
   const dir = directory(exports);
-  const id: string | null = await dir.adminAsk(by, { role, reason });
+  const id: string | null = await dir.adminAsk(by, { role, reason: withoutHandles(reason) });
   if (!id) return fail("too-many", `An admin asks for at most ${MAX_ASKS_AN_HOUR} changes an hour. Try again later.`, 429);
   const refused = async (r: AdminRefusal, at: Partial<AdminChange> = {}) => {
     await dir.adminNote(id, "refused", { code: r.code, ...at });
@@ -358,9 +365,16 @@ async function view(exports: any, id: string, { change: c, expires }: AdminLink,
 
 /**
  * The owner's notice, in Alto's own words. What somebody typed, the file's name and the reason, stands apart from them
- * (Notice `said`), so that it can't pass for them. `unknown`: whether the change was made.
+ * (Notice `said`), so that it can't pass for them. `unknown`: whether the change was made. With it goes how it reads once
+ * the person's account is deleted (`person`), when nobody's Inbox may name them any more.
  */
 export function ownerNotice(id: string, c: LoggedChange & Partial<AdminChange>, unknown: boolean, at: number): Notice {
+  const { handle, ...unnamed } = c;
+  if (!handle) return noticeOf(id, unnamed, unknown, at);
+  const { title, body, said } = noticeOf(id, { ...unnamed, reason: c.reason.replaceAll(`@${handle}`, "someone") }, unknown, at);
+  return { ...noticeOf(id, c, unknown, at), person: { id: c.person, gone: { title, body, said } } };
+}
+function noticeOf(id: string, c: LoggedChange & Partial<AdminChange>, unknown: boolean, at: number): Notice {
   const who = c.handle ? `@${c.handle}` : "someone";
   const said = [...(c.address ? [{ label: "File", text: c.address }] : []), ...(c.file ? [] : [{ label: "App key", text: c.app }]), { label: "Reason", text: c.reason }];
   const n = { app: c.app, key: `admin ${id}`, at, said };
@@ -431,9 +445,10 @@ async function confirm(request: Request, id: string, by: string, passkeys: Admin
   return refused ? refuse(refused) : json({ done: true });
 }
 
-/** The hourly cleanup's: how a change that was cut off ended, by its id in the file or key, and its owner's notice, when that failed. It changes no sharing. */
+/** The hourly cleanup's: links that ran out go. And how a change that was cut off ended, by its id in the file or key, and its owner's notice, when that failed. It changes no sharing. */
 export async function settleAdminChanges(exports: any): Promise<void> {
   const dir = directory(exports);
+  await dir.adminSweep();
   for (const { id, at, change, ...known } of (await dir.adminUnsettled()) as ReturnType<AdminChanges["unsettled"]>) {
     try {
       let { outcome } = known;
@@ -450,7 +465,7 @@ export async function settleAdminChanges(exports: any): Promise<void> {
         await dir.adminNote(id, outcome);
       }
       if (outcome === "not-done") continue;
-      const [address, handle]: [string | undefined, string | null] = await Promise.all([addressNow(exports, change), dir.handleOf(change.person)]);
+      const [address, handle]: [string | undefined, string | null] = await Promise.all([addressNow(exports, change), dir.standing(change.person, null).then((s: string) => (s === "closed" ? null : dir.handleOf(change.person)))]);
       await tellOwner(exports, id, { ...change, ...(address ? { address } : {}), ...(handle ? { handle } : {}) }, outcome === "unknown");
     } catch (e) {
       log("admin-settle-error", { id, message: said(e) });
