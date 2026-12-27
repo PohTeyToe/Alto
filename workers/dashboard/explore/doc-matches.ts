@@ -124,13 +124,11 @@ function wordsIn(phrase: string, { vocabulary, articlesPerWord }: ReturnType<typ
   return (telling.length ? telling : all).map((word) => {
     // A word of the docs, or the beginning of one, stays as typed. So does one with several possible spellings.
     if (word.length < 5 || [...vocabulary, ...articlesPerWord.keys()].some((known) => known.startsWith(word))) return word;
-    let correction: string | undefined;
-    for (const candidate of vocabulary) {
-      if (!oneEdit(word, candidate)) continue;
-      if (correction) return word;
-      correction = candidate;
-    }
-    return correction ?? word;
+    // The first letter is seldom the wrong one: "acount" is "account" before "count".
+    const near = [...vocabulary].filter((candidate) => oneEdit(word, candidate));
+    const alike = near.filter((candidate) => candidate[0] === word[0]);
+    const [correction, another] = alike.length ? alike : near;
+    return correction && !another ? correction : word;
   }).map((word) => ({
     word,
     // A word that identifies a handful of articles is worth more than one on every page.
