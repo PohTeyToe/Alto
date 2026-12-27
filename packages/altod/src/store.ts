@@ -215,9 +215,20 @@ export async function boxDatabaseBytes(path: string, most: number): Promise<numb
   return pages * db.pageSize;
 }
 
-async function boxPages(path: string, most: number, measure: boolean) {
+export class LinkedBoxDatabase extends Error {}
+
+/** Refuse links before reading pages or letting SQLite roll back a journal. */
+export function boxDatabaseFile(path: string) {
   const file = lstatSync(path);
-  if (!file.isFile() || file.nlink !== 1) return;
+  if (file.isSymbolicLink()) throw new LinkedBoxDatabase("is a symbolic link.");
+  if (!file.isFile()) return;
+  if (file.nlink !== 1) throw new LinkedBoxDatabase("has more than one hard link.");
+  return file;
+}
+
+async function boxPages(path: string, most: number, measure: boolean) {
+  const file = boxDatabaseFile(path);
+  if (!file) return;
   const header = readHeader(path, measure ? 96 : 28, fsConstants.O_NOFOLLOW);
   const pageSize = pageSizeOf(header);
   // 512 to 65536, a power of two; anything else is no database.

@@ -267,6 +267,12 @@ altod leaves the files in place.
 A file that has never run gets its `seal-key` at its first start. If the key is missing or incomplete while anything else
 is already kept for the file, altod refuses it in the same way: what is there may need the key it had.
 
+If `boxes/<id>/liveworker.sqlite` is a symbolic link or has more than one hard link, altod refuses to start or update
+the file (`box-start-failed`, 503). A link alone doesn't mean the data is damaged. Stop altod and use `ls -l` on the
+file to check the link target or the link count just after the permissions. Keep the current database and any
+`-journal`, `-wal` and `-shm` files together. `liveworker.sqlite` must be a regular file in the box's folder with a
+link count of one.
+
 When opening either database, altod lets SQLite roll an interrupted write back first. It accepts a short last page only
 if the `-wal` beside the database holds what is missing. Otherwise the file stays closed, its schedules wait, and beyond
 that rollback nothing is changed on disk. A short page in `liveworker.sqlite` gives `box-start-failed` (503), and one in

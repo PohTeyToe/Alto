@@ -20,9 +20,11 @@ import { altodCommand } from "./commands.ts";
 import { HOP, boxOutbound, type Lookup } from "./egress.ts";
 import { BOX_PLATFORM, Blobs, FILE_STORAGE_BYTES, NoMethodError, Schedules, boxModules, boxPlatform, boxedLiveWorker, fileBlobObjects, releaseLess, releaseOf, type BoxPlatform, type BoxedLiveWorker, type Deployed, type ScheduleRuntime } from "./kit.ts";
 import {
+  LinkedBoxDatabase,
   MIN_PAGE_BYTES,
   WalTooBig,
   boxDatabaseBytes,
+  boxDatabaseFile,
   boxEndsShort,
   checkPages,
   headerOf,
@@ -102,6 +104,9 @@ const BOX_DATABASE = "liveworker.sqlite";
 /** The most a file's own SQLite may hold, in MB, unless the owner says otherwise (--storage-mb): the cloud's. */
 export const DEFAULT_STORAGE_MB = FILE_STORAGE_BYTES / 1024 / 1024;
 
+const boxRefused = (why: string) =>
+  new FileError("box-start-failed", `${BOX_DATABASE} ${why}`, 503);
+
 /**
  * Only the box opens the app's database with SQLite. The host reads its bytes, and of what the app may have put beside
  * it no more than one commit that rewrites the whole database needs: its pages, and a few bytes for each. How much that
@@ -114,19 +119,18 @@ async function checkBoxPages(
   mode: "start" | "update" | "retry",
 ) {
   const most = storageBytes * (mode === "start" ? 1 : 3) * 1.1;
-  const refused = (why: string) => new FileError("box-start-failed", `${BOX_DATABASE} ${why}`, 503);
   const restore = "Stop altod and restore the file's folders from a backup.";
   try {
     if (mode === "update") {
       const size = await boxDatabaseBytes(path, most);
-      if (size === undefined) throw refused(`has no verifiable committed size. ${restore}`);
+      if (size === undefined) throw boxRefused(`has no verifiable committed size. ${restore}`);
       return size;
     }
-    if (await boxEndsShort(path, most)) throw refused(`ends partway through a page. ${restore}`);
+    if (await boxEndsShort(path, most)) throw boxRefused(`ends partway through a page. ${restore}`);
     return 0;
   } catch (e) {
     if (!(e instanceof WalTooBig)) throw e;
-    throw refused(
+    throw boxRefused(
       "ends partway through a page, and its -wal is too big to check for the rest. Start altod with a higher --storage-mb, or stop it and restore the file's folders from a backup.",
     );
   }
@@ -608,6 +612,7 @@ function openFile(o: FilesOptions) {
       const code = await readFile(codePath(o.dataDir, row.build), "utf8");
       // A rollback journal can repair a short last page. The box opens SQLite before it accepts its first call.
       const recovering = !!row.ran && rollsBack(boxDb);
+      if (recovering) boxDatabaseFile(boxDb);
       // An update may copy the whole file and more: refused, it would end half done and keep every call out, deletes included.
       const updating = !!row.ran && row.ran !== row.build;
       const saved = updating
@@ -748,6 +753,11 @@ function openFile(o: FilesOptions) {
         return current.worker;
       }).catch((e: unknown) => {
         if (e instanceof FileError) throw e;
+        if (e instanceof LinkedBoxDatabase) {
+          throw boxRefused(
+            `${e.message} Stop altod and keep the current database in the box's folder as a regular file with a link count of one.`,
+          );
+        }
         // A filesystem error can come from any step before the box runs.
         const error =
           e instanceof SandboxError
