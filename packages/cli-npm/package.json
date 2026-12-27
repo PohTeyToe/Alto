@@ -1,0 +1,20 @@
+{
+  "name": "@alto-os/cli",
+  "version": "0.0.0",
+  "description": "The Alto CLI: the alto command. Installs the current signed release from alto-os.com, which keeps itself up to date.",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/assistant-ui/alto.git",
+    "directory": "packages/cli-npm"
+  },
+  "homepage": "https://alto-os.com/docs/cli",
+  "type": "module",
+  "bin": {
+    "alto": "./dist/alto.js"
+  },
+  "files": ["dist"],
+  "engines": {
+    "node": ">=22.18"
+  }
+}
