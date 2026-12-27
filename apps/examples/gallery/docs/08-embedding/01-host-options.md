@@ -94,7 +94,15 @@ async function prepareUpdate(url, did, salt) {
 
 The sandbox gives each app a separate origin for the surrounding site. For a signed app, `await keepSalt()` from `@alto-os/host` can give the page a stable private value for `salt`. Changing it starts a fresh copy. Don’t create a new salt on every render.
 
-Allow the sandbox in your page’s frame policy. The default is `https://{key}.apps.auiusercontent.com`. If you add your own messages, check both the sending frame and its [expected origin](#/host-loader/copyorigin).
+If your page sends a Content-Security-Policy, let it show the sandbox’s frames.
+
+```text
+frame-src https://*.apps.auiusercontent.com
+```
+
+A policy that also limits `connect-src` or `default-src` has to allow the address the bundle comes from, and any it redirects to. For a bundle on your own site that is `'self'`.
+
+If you add your own messages, check both the sending frame and its [expected origin](#/host-loader/copyorigin).
 
 ## Collect errors deliberately
 
