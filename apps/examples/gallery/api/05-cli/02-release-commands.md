@@ -57,7 +57,7 @@ Signs a directory or an **unsigned** bundle. The CLI prints the file it writes. 
 
 `alto publish <dir> --key <keyfile> --out <dir> [--did <did>] [--channel <name>] [--feed <file>] [--keep <n>] [--no-build]`
 
-This writes a signed bundle and a JSON feed **on this machine**. Use a separate release folder for each app identity. The app needs a manifest with a display `version`. Without `alto.build` the CLI considers local and configured feed entries and assigns the next build. Keep the release folder between runs.
+This writes a signed bundle and a JSON feed **on this machine**. Use a separate release folder for each app identity. The app needs a manifest with a display `version`. Without `alto.build`, the CLI chooses one above the highest build in `--out` and the feeds named by `alto.update` and `alto.channels`. The live URLs must return feed JSON or a 404. The CLI uses those URLs for numbering. It adds entries to the **local** feed, so keep your release folder between runs.
 
 | Flag | Effect |
 | --- | --- |
@@ -75,7 +75,7 @@ To make the release available, upload the new bundle first and the feed last. Th
 alto promote ../reader-releases --from beta --to stable
 ```
 
-Adds the tested entry to the destination feed without rebuilding the app. Choose a specific source build with `--build`. Otherwise the newest one is used. For custom feed names, pass actual `.json` paths relative to your working directory. Channel names use the release directory. Upload the updated feed when ready.
+Adds the tested entry to the destination feed without rebuilding the app. Choose a specific source build with `--build`. Otherwise the newest one is used. For custom feed names, pass actual `.json` paths relative to your working directory. Channel names use the release directory. Upload the updated feed when ready. See [Test a beta](#/release-channels) for a full example.
 
 ## prune
 

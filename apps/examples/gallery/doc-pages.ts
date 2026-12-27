@@ -171,7 +171,7 @@ const SECTIONS = [
   ["build", "App development", "manifest", "sdk", "nextjs-app", "fork-an-app"],
   ["build", "Files and collaboration", "backends", "live-files", "statewire", "mcp"],
   ["build", "AI and integrations", "ai-and-permissions", "agent-integration", "connections"],
-  ["build", "Tools and releases", "cli", "debug-an-app", "publish-an-app", "distribute"],
+  ["build", "Tools and releases", "cli", "debug-an-app", "publish-an-app", "distribute", "release-channels"],
   ["build", "Embed in a website", "embed-an-app", "host-options", "provide-ai"],
 ] as const;
 

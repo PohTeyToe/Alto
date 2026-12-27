@@ -129,6 +129,8 @@ function rank(p: Passage, { phrase, typed, punctuated, words, requireAll }: Quer
   else if (punctuated && asTyped) base = p.doc.category !== "api" ? 100 : p.text.toLowerCase().includes("\n" + typed) || p.text.toLowerCase().includes("\nawait " + typed) ? 134 : 122;
   // 3. The query is the page's title, or another name for it.
   if (title === phrase) return base + 100;
+  // A bare CLI invocation belongs with its flags, even when several tutorials run the same command.
+  if (p.doc.slug === "release-commands" && p.label && phrase === "alto " + p.label) return base + 90;
   if (p.terms.includes(phrase)) return base + 95;
   if (p.terms.includes(words.map(({ word }) => word).join(" "))) return base + 80;
   // 4. The query's words, in a heading before a title before the text, and more for those that stand together.
