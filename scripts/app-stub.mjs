@@ -68,20 +68,6 @@ import { isPlatformHeader } from "../workers/dashboard/src/lib/cloud-headers.ts"
 const repo = resolve(import.meta.dirname, "..");
 const OWNER = "simon";
 
-/** Methods of a Durable Object that the stub hasn't, each throwing an error that says so. */
-const onlyCloud = (of, names) =>
-  Object.fromEntries(
-    names.map((name) => [
-      name,
-      () => {
-        throw new Error(`${of}.${name}(): app:stub doesn't have this; the cloud does.`);
-      },
-    ]),
-  );
-const CLOUD_CTX = onlyCloud("ctx", ["waitUntil", "blockConcurrencyWhile", "abort", "acceptWebSocket", "getWebSockets", "getTags", "setWebSocketAutoResponse", "getWebSocketAutoResponse", "getWebSocketAutoResponseTimestamp", "setHibernatableWebSocketEventTimeout", "getHibernatableWebSocketEventTimeout"]);
-// setAlarm is refused in the cloud too: runtime.ts puts its own refusal over this one.
-const CLOUD_STORAGE = onlyCloud("ctx.storage", ["get", "put", "delete", "list", "deleteAll", "transaction", "sync", "setAlarm", "getAlarm", "deleteAlarm", "getCurrentBookmark", "getBookmarkForTime"]);
-
 export async function startStub(app, { env = {}, platform: more = {}, files = {} } = {}) {
   const root = join(repo, "apps", app);
   const manifest = JSON.parse(readFileSync(join(root, "manifest.json"), "utf8"));
@@ -343,7 +329,7 @@ function ask<T>(type: string, data: Record<string, unknown> = {}, timeoutMs?: nu
   const runtime = await server.ssrLoadModule(join(repo, "workers/cloud/runtime.ts"));
   const { backendModules } = runtime;
   noMethod = runtime.noMethod;
-  const { durableStorage } = await server.ssrLoadModule(join(repo, "packages/host-kit/durable-sql.ts"));
+  const { durableCtx, durableStorage } = await server.ssrLoadModule(join(repo, "packages/host-kit/durable-sql.ts"));
   const { Blobs, BlobError, memoryBlobObjects } = await server.ssrLoadModule(join(repo, "workers/cloud/blobs.ts"));
   const { Schedules } = await server.ssrLoadModule(join(repo, "workers/cloud/schedules.ts"));
   oauth = await server.ssrLoadModule(join(repo, "workers/cloud/oauth-signin.ts"));
@@ -385,7 +371,7 @@ function ask<T>(type: string, data: Record<string, unknown> = {}, timeoutMs?: nu
   });
   const makeFile = (id) => {
     const storage = durableStorage(new DatabaseSync(":memory:"));
-    const worker = new LiveWorker({ ...CLOUD_CTX, storage: { ...CLOUD_STORAGE, ...storage } }, { ...env });
+    const worker = new LiveWorker(durableCtx(storage), { ...env });
     // What the cloud's runner keeps of a file in its own database, apart from the app's.
     const db = new DatabaseSync(":memory:");
     const exec = (sql, ...params) => db.prepare(sql).all(...params);

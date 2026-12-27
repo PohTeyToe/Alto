@@ -138,6 +138,8 @@ Anything else is refused at `start`, before altod serves.
   - Its SQLite holds at most 256 MB, as in the cloud, or what `--storage-mb` says. A write that would grow it past
     that is undone and fails with `storage-full` (507). Reads, deletes and writes that don't grow it still work, so a
     full file can be cleaned up. Blobs don't count towards it; they have a limit of their own (1 GB).
+  - Of `ctx`, a LiveWorker here has `storage`, with its `sql`, `kv` and `transactionSync()`. The cloud's other methods,
+    such as `ctx.waitUntil()` and `ctx.storage.get()`, fail with an error that says only the cloud has them.
   - Group writes with `ctx.storage.transactionSync()`. A raw `BEGIN` fails, and a raw `SAVEPOINT` ends with its
     `exec()` call. The cloud refuses both.
 - **Streams answers.** A body reaches the caller as the app writes it, so Statewire's HTTP transport stays live

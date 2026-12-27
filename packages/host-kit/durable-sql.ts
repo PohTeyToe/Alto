@@ -5,8 +5,8 @@
 // 100 bound parameters ("too many SQL variables"; a query of 200 passed on plain node:sqlite and was a 500 on clone in
 // workerd, AUI-449), it runs every statement in a query where node:sqlite runs the first alone, it hands back BLOBs as
 // ArrayBuffer where node:sqlite hands back Uint8Array, its errors name SQLite's code in their message, and its cursor is
-// read once, by next(), iteration, raw(), toArray() or one(). durableStorage is a whole ctx.storage: that sql, a kv and
-// transactionSync.
+// read once, by next(), iteration, raw(), toArray() or one(). durableStorage is a ctx.storage: that sql, a kv and
+// transactionSync. durableCtx is the ctx around it.
 import type { DatabaseSync, SQLInputValue, StatementSync } from "node:sqlite";
 import { isAnyArrayBuffer } from "node:util/types";
 import { Deserializer, Serializer } from "node:v8";
@@ -400,3 +400,20 @@ export function durableStorage(db: DatabaseSync) {
     },
   };
 }
+
+/** Methods only a Durable Object in the cloud has, each throwing an error that says so. */
+const onlyCloud = (of: string, names: string[]) =>
+  Object.fromEntries(
+    names.map((name) => [
+      name,
+      () => {
+        throw new Error(`${of}.${name}(): this host doesn't have this; the cloud does.`);
+      },
+    ]),
+  );
+const CLOUD_CTX = onlyCloud("ctx", ["waitUntil", "blockConcurrencyWhile", "abort", "acceptWebSocket", "getWebSockets", "getTags", "setWebSocketAutoResponse", "getWebSocketAutoResponse", "getWebSocketAutoResponseTimestamp", "setHibernatableWebSocketEventTimeout", "getHibernatableWebSocketEventTimeout"]);
+// setAlarm is refused in the cloud too: runtime.ts puts its own refusal over this one.
+const CLOUD_STORAGE = onlyCloud("ctx.storage", ["get", "put", "delete", "list", "deleteAll", "transaction", "sync", "setAlarm", "getAlarm", "deleteAlarm", "getCurrentBookmark", "getBookmarkForTime"]);
+
+/** A LiveWorker's ctx over `storage` (durableStorage): what else of a Durable Object's ctx it calls says that only the cloud has it. */
+export const durableCtx = (storage: ReturnType<typeof durableStorage>) => ({ ...CLOUD_CTX, storage: { ...CLOUD_STORAGE, ...storage } });

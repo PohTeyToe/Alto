@@ -8,7 +8,7 @@ import { registerHooks } from "node:module";
 import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { PLATFORM_CALLS, ask, type Binding } from "./box-wire.ts";
-import { durableStorage } from "./durable-sql.ts";
+import { durableCtx, durableStorage } from "./durable-sql.ts";
 import "./cloud-request.ts";
 
 /** The header on the host's own calls (box.ts's CALL_HEADER), which a client's request never keeps. */
@@ -82,7 +82,7 @@ export default {
     if (!worker) {
       const { [PLATFORM_BINDING]: binding, ...secrets } = env;
       host = binding as Binding | undefined;
-      worker = new LiveWorker({ storage }, secrets as Record<string, string>);
+      worker = new LiveWorker(durableCtx(storage), secrets as Record<string, string>);
     }
     const op = request.headers.get(CALL_HEADER);
     if (op === null) return worker.fetch(request);
