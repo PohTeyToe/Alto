@@ -132,7 +132,7 @@ export const runs = (dir: string, version: string, started?: (child: ChildProces
 
 /**
  * Installs a verified release under `prefix` in a folder of its own, with no install scripts, and runs it once: that
- * folder, which nothing leads to yet. One that fails or is interrupted (Ctrl-C, SIGTERM) leaves no folder.
+ * folder, which nothing leads to yet. One that fails or is interrupted (Ctrl-C, SIGTERM, its terminal closed) leaves no folder.
  */
 export async function unpackRelease({ bytes, to, build }: { bytes: Uint8Array; to: Built; build: number }, prefix: string, name: string): Promise<string> {
   const release = newFolder(prefix, String(build));
@@ -148,7 +148,7 @@ export async function unpackRelease({ bytes, to, build }: { bytes: Uint8Array; t
     stopped = 128 + signal;
     child?.kill("SIGKILL");
   };
-  process.on("exit", remove).on("SIGINT", stop).on("SIGTERM", stop);
+  process.on("exit", remove).on("SIGINT", stop).on("SIGTERM", stop).on("SIGHUP", stop);
   try {
     const file = join(release, "alto-cli.tgz");
     writeFileSync(file, bytes);
@@ -166,7 +166,7 @@ export async function unpackRelease({ bytes, to, build }: { bytes: Uint8Array; t
     if (stopped !== undefined) process.exit(stopped);
     throw error;
   } finally {
-    process.off("exit", remove).off("SIGINT", stop).off("SIGTERM", stop);
+    process.off("exit", remove).off("SIGINT", stop).off("SIGTERM", stop).off("SIGHUP", stop);
   }
 }
 
