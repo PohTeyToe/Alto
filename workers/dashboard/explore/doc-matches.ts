@@ -173,7 +173,9 @@ export function results(query: string): Match[] {
     const text = p.text.toLowerCase();
     const exact = text.includes(typed) || (p.heading?.title ?? p.doc.title).toLowerCase().includes(typed);
     let score = rank(p, phrase, words, short, requireAll);
-    if (punctuated && exact) {
+    // "sign-in" is first the guide named so, then the pages with the text as typed.
+    if (punctuated && (p.terms.includes(phrase) || (!p.heading && contains(p.title, phrase)))) score += 140;
+    else if (punctuated && exact) {
       score += 100;
       // Prefer the method’s own row in the reference over a passing mention.
       if (p.doc.category === "api") score += text.includes("\n" + typed) || text.includes("\nawait " + typed) ? 34 : 22;
