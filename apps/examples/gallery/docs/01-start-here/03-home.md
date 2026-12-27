@@ -20,9 +20,19 @@ Choose **New** or the **+** in the top bar and type part of a name to find an ap
 
 ## Change the way Home looks
 
-Choose **Customize** on Home to change its appearance. You can drag icons to rearrange them. On a computer, Shift-click several or drag over a group to select them together.
+Open **Customize** on Home.
 
-When you’re signed in, your Home layout can follow you across devices. An icon appearing on another computer doesn’t mean a file stored only in this browser has moved with it. [Check where a file lives](../02-apps-and-files/02-files-and-drafts.md#check-the-location).
+- Under **Background**, choose a wallpaper for Home and new tabs, or **None** for a plain background. Turn off **Motion** to keep it still.
+- Under **Show apps as**, switch between **Icons** and **List**. **Icon size** is available on a computer and in list view on a phone.
+- Under **Sort by**, choose **Name** for alphabetical order or **Your order** to drag icons into place. On a computer, Shift-click several icons or drag around a group to move them together.
+
+## If Home changes after sign-in
+
+Alto brings your Home layout to the devices where you sign in. A shortcut can appear on your phone while the file itself is still on your computer. [Check where the file lives](../02-apps-and-files/02-files-and-drafts.md#check-the-location).
+
+If another layout replaced yours, look in **Customize** for **Use this device’s earlier Home**. Alto keeps the earlier layout in this browser for up to 30 days. Choosing it changes Home **on all your synced devices**. Apps you added since then go at the end. It won’t bring back deleted files.
+
+**Home is full** means the last shortcut you added may only appear on this device. Take a shortcut off Home to make room. [File storage](05-accounts.md#see-what-takes-up-space) is separate.
 
 ## Keyboard shortcuts
 

@@ -7,6 +7,7 @@ import { docPath, markdownPath, SECTIONS, type Doc, type Category } from "./doc-
 import { portableMarkdown } from "../../../apps/examples/gallery/portable.ts";
 import { archive, exampleProject, type Project } from "./projects.ts";
 import { projectUrl } from "../../../apps/examples/gallery/published.ts";
+import { docTerms } from "./doc-terms.ts";
 import { escape, writeWords } from "./words.ts";
 import { makeAppKit } from "../../../scripts/app-kit.ts";
 import { starterProjects } from "./starters.ts";
@@ -133,6 +134,11 @@ async function pages(watch: (path: string) => void): Promise<Content> {
     }
     return { slug, category, group, title, summary, headings, download, minutes: Math.max(1, Math.round(plain(html).split(/\s+/).length / 220)) };
   });
+  for (const key of Object.keys(docTerms)) {
+    const [slug, id] = key.split("#");
+    const doc = index.find((page) => page.slug === slug);
+    if (!doc || (id && !doc.headings.some((h) => h.id === id))) throw new Error(`docs: search destination ${key} is missing`);
+  }
   files.set("/explore/llms.txt", llms(index));
   files.set("/explore/docs/board-contract.md", read(CONTRACT).replace(/^<!--[\s\S]*?-->\n/, ""));
   return { index, articles, assets: files };

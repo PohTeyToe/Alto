@@ -3,68 +3,13 @@
 import articles from "virtual:doc-articles";
 import docs from "virtual:docs";
 import { docPath, type Doc } from "./doc-list";
+import { docTerms } from "./doc-terms";
 
-type Match = { doc: Doc; heading?: Doc["headings"][number]; excerpt?: string; /** What was found, to mark where it is shown. */ mark?: RegExp };
-type Passage = Match & { title: string; label: string; text: string; body: string };
+type Match = { doc: Doc; heading?: Doc["headings"][number]; excerpt?: string; mark?: RegExp };
+type Passage = Match & { title: string; label: string; terms: string[]; text: string; body: string };
 const frequent = ["first-board", "sign-in", "sharing", "troubleshooting", "build-an-app", "local-development", "embed-an-app"];
 
 export const destination = ({ doc, heading }: Match) => docPath(doc) + (heading ? "#" + heading.id : "");
-
-// Vocabulary people use before they know what Alto calls a feature.
-const names: Record<string, string[]> = {
-  "what-is-alto": ["alto", "overview"],
-  "first-board": ["get started", "first time", "quick start", "canvas", "whiteboard", "draw an arrow"],
-  "apps": ["app store", "install an app", "explore", "download apps"],
-  "apps#hide-or-remove-an-app": ["uninstall", "uninstall app"],
-  "pages-comments": ["pages", "add a comment", "comments", "checklist"],
-  "slides-deck": ["slides", "slide show", "presentation", "make a presentation"],
-  "frame-export": ["frame", "export a picture"],
-  "sharing": ["sharing", "join a file", "share a link"],
-  "sharing#open-an-invitation": ["accept invite", "join a friend", "invitation", "switch account", "file address"],
-  "sharing#invite-someone": ["invite a friend", "add people", "invite only"],
-  "sharing#stop-sharing": ["revoke link", "remove someone", "remove access"],
-  "stickies": ["sticky notes", "stickies", "post it"],
-  "sign-in": ["log in", "login", "sign up", "signup", "register", "create account", "discord", "join discord", "switch accounts"],
-  "sign-in#when-sign-in-stops": ["login failed", "cant sign in", "cant log in", "sign in problem"],
-  "sign-in#reset-a-forgotten-password": ["reset password", "forgot password"],
-  "devices": ["mobile", "phone", "tablet", "install alto", "sync", "sync files", "new phone", "new computer", "new laptop", "sync devices", "change devices"],
-  "devices#add-alto-to-an-iphone-or-ipad": ["iphone", "ipad", "ios"],
-  "devices#add-alto-to-android": ["android", "install android"],
-  "devices#if-you-lose-a-device": ["lost device", "lost phone", "lost laptop", "stolen phone", "remote sign out"],
-  "devices#choose-where-notifications-appear": ["notifications", "push notifications", "stop notifications"],
-  "devices#get-the-mac-app": ["mac", "macos", "desktop app", "download alto", "install mac app"],
-  "accounts#see-what-takes-up-space": ["storage", "storage full", "out of space", "not enough space", "disk space", "quota", "limit reached"],
-  "accounts#free-up-file-storage": ["free up space", "free space", "clear storage"],
-  "accounts#add-a-different-host": ["custom host", "bring your own host", "self hosting"],
-  "files-and-drafts": ["files", "file", "save", "library", "drafts", "unnamed files"],
-  "files-and-drafts#find-an-unnamed-draft": ["app drafts", "draft files", "untitled"],
-  "copies-and-trash#export-data-zip": ["backup", "back up", "download a copy", "export data"],
-  "troubleshooting#my-file-is-missing": ["missing file", "lost file", "lost work", "lost changes", "board disappeared", "changes disappeared", "file disappeared", "file is gone"],
-  "troubleshooting#an-app-disappeared-from-home": ["missing app", "hidden app", "app disappeared", "restore app"],
-  "troubleshooting#someone-can-t-see-my-edits": ["missing changes", "not syncing", "file not syncing", "cant see changes", "not updating"],
-  "troubleshooting#i-can-t-save": ["cant save", "wont save", "not saving", "save failed"],
-  "your-data#leave-a-shared-computer": ["sign out", "log out", "logout", "shared computer"],
-  "copies-and-trash#restore-from-trash": ["undelete", "recover deleted file"],
-  "your-data#close-your-account": ["delete account", "account deletion"],
-  "troubleshooting#one-app-won-t-start": ["app not loading", "app won’t open"],
-  "troubleshooting#report-a-problem": ["support", "contact", "bug report", "feedback"],
-  "alpha#costs-and-limits": ["free", "pricing", "cost", "price", "billing"],
-  "alpha#where-to-take-extra-care": ["offline", "no internet", "experimental", "unstable"],
-  "app-permissions": ["permissions", "reset permissions", "access settings"],
-  "ai-and-voice": ["api key", "api keys", "apikey", "voice", "dictation", "microphone"],
-  "ai-and-voice#control-spending": ["spending limit", "budget", "ai costs"],
-  "ai-and-voice#use-another-provider": ["ai gateway", "change provider"],
-  "agents": ["codex", "claude code", "pair a phone", "phone pairing", "connect computer"],
-  "agents#stop-work": ["stop agent", "cancel agent", "end session"],
-  "connect-an-agent": ["connect chatgpt", "remote mcp", "add mcp server"],
-  "build-an-app": ["create an app", "develop an app", "make own app"],
-  "make-an-app": ["make an app with ai", "generate app", "build with ai"],
-  "embed-an-app": ["embed on website", "host an app"],
-  "fork-an-app": ["fork", "remix"],
-  "local-development": ["local dev", "alto dev"],
-  "distribute": ["release", "sign an app", "signing key", "app key", "update feed"],
-  "file-format": ["web bundle", "wbn", "app.wbn", "sha256"],
-};
 
 const normalize = (s: string) => s.toLowerCase().replace(/[’']/g, "").replace(/[^\p{L}\p{N}]+/gu, " ").trim();
 const startsWord = (text: string, query: string) => (" " + text).includes(" " + query);
@@ -82,18 +27,30 @@ function textOf(node: Element) {
 }
 
 /** Reading from a template keeps screenshots and other resources inert. */
-function passages() {
+function makeIndex() {
   const template = document.createElement("template");
-  const result: Passage[] = [];
+  const passages: Passage[] = [];
+  const vocabulary = new Set<string>();
+  const articlesPerWord = new Map<string, number>();
   for (const doc of docs) {
     const title = normalize(doc.title);
-    let part: Passage = { doc, title, label: "", text: "", body: normalize(doc.group + " " + doc.slug) };
-    result.push(part);
+    function section(id?: string) {
+      const heading = doc.headings.find((h) => h.id === id);
+      const terms = (docTerms[doc.slug + (id ? "#" + id : "")] ?? []).map(normalize);
+      const label = heading ? normalize(heading.title) : "";
+      const body = heading ? "" : normalize(doc.group + " " + doc.slug);
+      for (const text of [title, label, ...terms]) for (const word of text.split(" ")) vocabulary.add(word);
+      const p = { doc, heading, title, label, terms, body, text: "" };
+      passages.push(p);
+      return p;
+    }
+    let part = section();
     template.innerHTML = articles[doc.slug];
+    const words = new Set(normalize(template.content.textContent).split(" "));
+    for (const word of words) articlesPerWord.set(word, (articlesPerWord.get(word) ?? 0) + 1);
     for (const node of template.content.children) {
       if (node.matches("h2, h3")) {
-        part = { doc, title, heading: doc.headings.find((h) => h.id === node.id), label: normalize(node.textContent), text: "", body: "" };
-        result.push(part);
+        part = section(node.id);
       } else {
         const text = textOf(node);
         part.text += "\n" + text;
@@ -101,10 +58,20 @@ function passages() {
       }
     }
   }
-  return result;
+  return { passages, vocabulary, articlesPerWord };
 }
 
-let index: Passage[] | undefined;
+let index: ReturnType<typeof makeIndex> | undefined;
+
+// A missing or extra letter, a substitution, or two letters typed in the wrong order.
+function oneEdit(a: string, b: string) {
+  if (Math.abs(a.length - b.length) > 1) return false;
+  let i = 0;
+  while (i < a.length && a[i] === b[i]) ++i;
+  if (a.length !== b.length) return a.slice(i + Number(a.length > b.length)) === b.slice(i + Number(b.length > a.length));
+  return a.slice(i + 1) === b.slice(i + 1)
+    || (a[i] === b[i + 1] && a[i + 1] === b[i] && a.slice(i + 2) === b.slice(i + 2));
+}
 
 /** The passage's line with the most of what was found, around the first of it. */
 function excerpt(text: string, mark: RegExp) {
@@ -128,51 +95,85 @@ function phraseFor(raw: string) {
     .trim();
 }
 
+const filler = new Set("a an the is it this that was how do does did can could i me my you your what where when to for on of in from with at".split(" "));
+function wordsIn(phrase: string, { vocabulary, articlesPerWord }: ReturnType<typeof makeIndex>) {
+  const words = [...new Set(phrase.split(" ").filter((word) => !filler.has(word)))];
+  return words.map((word) => {
+    if (word.length < 5 || vocabulary.has(word) || articlesPerWord.has(word)) return word;
+    // Prefer a typed prefix to a correction. Keep the original if there are several possible spellings.
+    let correction: string | undefined;
+    for (const candidate of vocabulary) {
+      if (candidate.startsWith(word)) return word;
+      if (!oneEdit(word, candidate)) continue;
+      if (correction) return word;
+      correction = candidate;
+    }
+    return correction ?? word;
+  }).map((word) => ({
+    word,
+    // "MCP tools" should count more than "register" in "register MCP tools".
+    weight: 1 + Math.log2((docs.length + 1) / ((articlesPerWord.get(word) ?? docs.length) + 1)) / 4,
+  }));
+}
+
+function rank(p: Passage, phrase: string, words: ReturnType<typeof wordsIn>, short: string, requireAll: boolean) {
+  if (p.terms.includes(phrase)) return 95;
+  if (p.terms.includes(short)) return 80;
+  if (p.title === phrase && !p.heading) return 100;
+
+  let score = 0, hits = 0;
+  for (const { word, weight } of words) {
+    if (contains(p.label, word)) score += 9 * weight;
+    else if (contains(p.title, word)) score += 7 * weight;
+    else if (p.terms.some((term) => contains(term, word))) score += 6 * weight;
+    else if (startsWord(p.label, word) || startsWord(p.title, word) || p.terms.some((term) => startsWord(term, word))) score += 5 * weight;
+    else if (startsWord(p.body, word)) score += 2 * weight;
+    else continue;
+    hits++;
+  }
+  // Keep a distinctive subject in view even when the reader uses a different verb.
+  const topic = p.terms.some((term) => term.length >= 5 && contains(phrase, term));
+  if (!hits || (requireAll ? hits < words.length : !topic && hits < 0.6 * words.length)) return 0;
+  if (topic) score += 12 * hits / words.length;
+  if (hits === words.length) score += 10;
+  if (!p.heading) {
+    if (p.title.startsWith(phrase + " ")) score += 48;
+    else if (contains(p.title, phrase)) score += 28;
+    else if (normalize(p.doc.slug) === phrase) score += 17;
+    score++;
+  } else if (p.label === phrase) score += 40;
+  else if (contains(p.label, phrase)) score += 20;
+  if (contains(p.body, phrase)) score += 7;
+  if (phrase.startsWith("alto ") && contains(p.body, phrase)) score += 20;
+  if (p.doc.category === "use") score += 3;
+  return score;
+}
+
 /** The words are searched, whatever stands between them. A page with a punctuated query as it was typed comes first. */
 export function results(query: string): Match[] {
-  const raw = query.trim().toLowerCase();
+  const raw = query.trim().slice(0, 240).toLowerCase();
   const phrase = phraseFor(raw);
   if (!phrase) return frequent.flatMap((slug) => docs.filter((p) => p.slug === slug).map((doc) => ({ doc })));
-  const words = [...new Set(phrase.split(" "))];
+  const data = index ??= makeIndex();
+  const words = wordsIn(phrase, data);
+  const short = words.map(({ word }) => word).join(" ");
+  const requireAll = /[a-z0-9][.:/_][a-z0-9]/i.test(raw);
   // As typed, but for what ends it: "alto.ready()" is in the text as alto.ready(options?) too.
   const typed = raw.replace(/[^\p{L}\p{N}]+$/u, "");
   const punctuated = typed !== normalize(typed);
   const typedMark = typed.length > 1 ? new RegExp(typed.replace(/[\\^$.*+?()[\]{}|/]/g, "\\$&"), "giu") : undefined;
   // Not a word of one letter, which is everywhere. normalize() drops apostrophes: "cant" is can’t in the text.
-  const long = words.filter((w) => w.length > 1).sort((a, b) => b.length - a.length).map((w) => [...w].join("[’']?"));
+  const long = words.map(({ word }) => word).filter((w) => w.length > 1).sort((a, b) => b.length - a.length).map((w) => [...w].join("[’']?"));
   const wordMark = long.length ? new RegExp(`\\b(?:${long.join("|")})`, "giu") : undefined;
   const best = new Map<string, Match & { score: number }>();
-  for (const p of index ??= passages()) {
-    const key = p.doc.slug + (p.heading ? "#" + p.heading.id : "");
-    const alias = names[key]?.some((name) => normalize(name) === phrase);
+  for (const p of data.passages) {
     const text = p.text.toLowerCase();
     const exact = text.includes(typed) || (p.heading?.title ?? p.doc.title).toLowerCase().includes(typed);
-    let score = alias ? (punctuated ? 188 : 88) : 0;
-    if (!alias) {
-      for (const word of words) {
-        if (contains(p.label, word)) score += 8;
-        else if (contains(p.title, word)) score += 7;
-        else if (startsWord(p.label, word) || startsWord(p.title, word)) score += 5;
-        else if (startsWord(p.body, word)) score += 2;
-        else { score = 0; break; }
-      }
-      if (!score && !(exact && punctuated)) continue;
-      if (!p.heading) {
-        if (p.title === phrase) score += 90;
-        else if (p.title.startsWith(phrase + " ")) score += 52;
-        else if (contains(p.title, phrase)) score += 26;
-        else if (normalize(p.doc.slug) === phrase) score += 17;
-        score++;
-      } else if (p.label === phrase) score += 45;
-      else if (contains(p.label, phrase)) score += 20;
-      if (contains(p.body, phrase)) score += 7;
-      if (exact && punctuated) {
-        score += 100;
-        // Prefer the method's own row in the reference to a passing mention in a summary or example.
-        if (p.doc.category === "api") score += text.includes("\n" + typed) || text.includes("\nawait " + typed) ? 34 : 22;
-      }
-      if (/^alto /.test(raw) && text.includes(raw)) score += 20;
-      if (p.doc.category === "use") score += 3;
+    let score = rank(p, phrase, words, short, requireAll);
+    if (punctuated && exact) {
+      score += 100;
+      // Prefer the method’s own row in the reference over a passing mention.
+      if (p.doc.category === "api") score += text.includes("\n" + typed) || text.includes("\nawait " + typed) ? 34 : 22;
     }
     if (score > (best.get(p.doc.slug)?.score ?? 0)) {
       const show = !contains(p.title, phrase) && !contains(p.label, phrase);
