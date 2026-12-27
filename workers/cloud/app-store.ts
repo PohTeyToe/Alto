@@ -248,10 +248,10 @@ export class AppStore extends DurableObject<Env> {
     forgetNetwork(this.ctx.storage.kv, user);
   }
 
-  /** An owner's Trash, newest first. */
-  trashOf(owner: string): { id: string; name: string; role: Role; title?: string; deleted: number }[] {
+  /** An owner's Trash, newest first, each with who a restore lets back in: how many `people` besides them, and whether a share link still works (`link`). */
+  trashOf(owner: string): { id: string; name: string; role: Role; title?: string; deleted: number; people?: number; link?: true }[] {
     return this.ctx.storage.sql
-      .exec(`SELECT class, name, title, deleted FROM rooms WHERE owner = ? AND deleted IS NOT NULL ORDER BY deleted DESC`, owner)
+      .exec(`SELECT class, name, title, deleted, link_until, (SELECT count(*) FROM grants g WHERE g.class = rooms.class AND g.name = rooms.name) AS people FROM rooms WHERE owner = ? AND deleted IS NOT NULL ORDER BY deleted DESC`, owner)
       .toArray()
       .map((r) => ({
         id: liveWorkerId({ host: "cloud", name: r.class as string, key: r.name as string }),
@@ -259,6 +259,8 @@ export class AppStore extends DurableObject<Env> {
         role: "owner" as const,
         ...(r.title ? { title: r.title as string } : {}),
         deleted: r.deleted as number,
+        ...(r.people ? { people: r.people as number } : {}),
+        ...(typeof r.link_until === "number" && r.link_until > Date.now() ? { link: true as const } : {}),
       }));
   }
 

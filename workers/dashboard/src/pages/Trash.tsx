@@ -15,6 +15,12 @@ import { TRASH_DAYS, purgeAt } from "../lib/live-workers/model";
 import { failed } from "../lib/say";
 import { endedWhy } from "../lib/agent-sessions";
 
+/** Who Put back lets into a file again; undefined for nobody. */
+const sharedAgain = ({ people, link }: TrashFile): string | undefined => {
+  const who = [people && `${people} ${people === 1 ? "person" : "people"}`, link && "anyone with the link"].filter(Boolean).join(" and ");
+  return who ? `Put back also shares it again with ${who}` : undefined;
+};
+
 const DAY = 24 * 60 * 60 * 1000;
 /** How often a Trash that shows is read again: a file may be put back on another device. */
 const READ_MS = 30_000;
@@ -101,14 +107,16 @@ export function Trash() {
               <ul className="grid grid-cols-2 gap-x-8 gap-y-1 @max-[640px]:grid-cols-1 m-0 p-0 list-none [&>li]:min-w-0" aria-label="In Trash">
                 {list.map((t) => {
                   const left = Math.max(1, Math.ceil((purgeAt(t.deleted) - now) / DAY));
+                  const again = sharedAgain(t);
                   return (
-                    <li key={t.key} className="flex items-center gap-3 py-1.5 [--icon:40px]">
+                    <li key={t.key} className="flex flex-wrap content-start items-center gap-x-3 py-1.5 [--icon:40px]">
                       <FileGlyph app={t.app} name={t.title} size={40} />
                       <span className="flex-1 min-w-0 flex flex-col [&>span]:truncate">
                         <span className="text-body leading-body font-medium">{t.session ? <Link className="text-inherit no-underline hover:underline" to={`/agents/${t.key}`}>{t.title}</Link> : t.title}</span>
                         <span className="text-ui leading-ui text-muted-foreground">{`${t.app.name}${t.why ? ` · Ended: ${endedWhy(t.why)}` : ""} · ${left === 1 ? "1 day left" : `${left} days left`}`}</span>
                       </span>
                       <More file={t} onRestore={() => void restoreFile(t).then(changed, failed)} onPurge={() => setAsking({ files: [t], all: false })} />
+                      {again && <p className="m-0 basis-full pl-13 text-ui leading-ui text-muted-foreground text-pretty">{again}</p>}
                     </li>
                   );
                 })}

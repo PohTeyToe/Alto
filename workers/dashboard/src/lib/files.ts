@@ -531,6 +531,9 @@ export interface TrashFile {
   title: string;
   saved?: string;
   deleted: number;
+  /** Who can open it again once it is put back (TrashEntry). */
+  people?: number;
+  link?: true;
   /** Its app isn't on this device: `app` is a stand-in, and Restore installs it from here first (Delete now needs no app). */
   install?: AppRef;
   /** An agent session, by its id: `app` is a stand-in, and its page in Agents shows it. `why`: it ended, though nobody ended it. */
@@ -546,11 +549,11 @@ export function trashFiles(apps: AppSummary[], trash: Map<string, TrashEntry[]>,
   const out: TrashFile[] = [];
   for (const [appId, entries] of trash) {
     const app = byId.get(appId);
-    if (app) for (const e of entries) out.push({ key: e.id, app, ...titled(e.title, app), deleted: e.deleted });
+    if (app) for (const e of entries) out.push({ key: e.id, app, ...titled(e.title, app), deleted: e.deleted, people: e.people, link: e.link });
   }
   for (const e of elsewhere) {
     const app = { id: "", key: e.app.did, bundleId: e.app.did, name: NOT_HERE, size: 0, addedAt: 0 } as AppSummary;
-    out.push({ key: e.id, app, ...titled(e.title, app, "Untitled"), deleted: e.deleted, install: e.app });
+    out.push({ key: e.id, app, ...titled(e.title, app, "Untitled"), deleted: e.deleted, people: e.people, link: e.link, install: e.app });
   }
   for (const s of sessions) {
     const app = { id: "", key: SESSION_APP, bundleId: SESSION_APP, name: "Agent session", icon: "/icons/agents.svg", size: 0, addedAt: 0 } as AppSummary;

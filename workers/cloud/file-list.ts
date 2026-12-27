@@ -93,7 +93,7 @@ export async function listFiles(exports: any, user: string, accountHandle: strin
       // Who is in the shared ones is /actors/people.
       files: liveWorkers.map(({ owner, people: _p, peopleCount: _n, ...f }) => ({ ...f, app, ...(owner && owner !== user ? theirs.get(f.id) : named.get(`${kept} ${f.id}`)) })),
       // In every app, so a device without an app still lists (and restores) its deleted files.
-      trash: trashed.map((t) => ({ id: t.id, ...(t.title ? { title: t.title } : {}), deleted: t.deleted, app })),
+      trash: trashed.map(({ name: _n, role: _r, ...t }) => ({ ...t, app })),
     };
   };
 
