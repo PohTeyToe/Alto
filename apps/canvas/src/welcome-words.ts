@@ -1,0 +1,15 @@
+// What the Welcome board says, and where on it (welcome.ts). Alone here because Alto's Home draws the same board from it
+// until this app does (workers/dashboard/src/components/WelcomeCard.tsx): nothing else of the app comes with it.
+
+export const TITLE = "Welcome to Alto";
+export const ABOUT = "Apps here are simple screens over files you own. This board is one of those files: move things around, draw on it, or clear it and start your own.";
+/** The notes, left to right: what each is about, then what to know. An arrow joins each to the next. */
+export const NOTES = [
+  { fill: "yellow-soft", text: "Apps\n\nHome holds your apps. Click one to open it. Right-click one, or the ground between them, for more." },
+  { fill: "blue-soft", text: "Files\n\nWhat you make in an app is a file, like this board. Library, on Home, lists them all." },
+  { fill: "green-soft", text: "On Home\n\nIn Library, right-click a file or a folder and choose Add to Home. On Home, its menu shows it as a widget." },
+  { fill: "pink-soft", text: "Yours to keep\n\nSigned out, a board stays in this browser, which may clear it. Sign in and it moves to your account, to keep and to share." },
+] as const;
+export const SIDE = 220;
+export const STEP = SIDE + 60;
+export const ROW = 190;

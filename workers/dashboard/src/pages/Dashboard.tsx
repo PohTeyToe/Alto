@@ -14,7 +14,8 @@ import {
 import { useHomePanels } from "../components/PagePanels";
 import { AppFileItems } from "../components/AppFileItems";
 import { Menu, MenuChoices, MenuItem, MenuLabel, MenuSeparator } from "../components/Menu";
-import { FileWidgets, WIDGET_SIZES, type FileWidget, type WidgetState } from "../components/FileWidgets";
+import { WelcomeCard } from "../components/WelcomeCard";
+import { FileWidgets, WIDGET_SCALE, WIDGET_SIZES, type FileWidget, type WidgetState } from "../components/FileWidgets";
 import { SkeletonReveal } from "../components/SkeletonReveal";
 import { useHomeDrag } from "../components/useHomeDrag";
 import { usePullToRefresh } from "../components/usePullToRefresh";
@@ -161,6 +162,15 @@ export function Dashboard() {
   /** What each file shown as a widget has to say under its frame (components/FileWidgets.tsx): shown, or can't be. */
   const [widgetStates, setWidgetStates] = useState<Record<string, WidgetState | undefined>>({});
   const onWidgetState = useCallback((key: string, state: WidgetState | undefined) => setWidgetStates((was) => (was[key] === state ? was : { ...was, [key]: state })), []);
+  /** Welcome has no file yet, as Home was first read: its card has the board's picture (components/WelcomeCard.tsx) until the frame is over it. */
+  const [pictured, setPictured] = useState<boolean>();
+  const welcomeShown = widgetStates[FIRST_HOME.pin.key] === "shown";
+  useEffect(() => {
+    if (!welcomeShown) return;
+    // The frame comes in over 400 ms (FileWidgets.tsx).
+    const t = setTimeout(() => setPictured(false), 500);
+    return () => clearTimeout(t);
+  }, [welcomeShown]);
   const [hidden, setHidden] = useState<Set<string>>(new Set());
   /** Apps being removed (lib/remove-app.ts): gone from Home at the tap, back with the error if their removal fails. */
   const { removing, failure: removeFailure } = useRemovals();
@@ -273,6 +283,7 @@ export function Dashboard() {
           setPins(pinned);
           setApps(new Map(list.map((a) => [a.id, a])));
           setLiveFiles(all);
+          setPictured((was) => was ?? !all.some((f) => f.id === WELCOME_FILE));
           setHidden(hide);
         },
         (e: Error) => {
@@ -629,7 +640,7 @@ export function Dashboard() {
       running: !!f?.liveFile && tabs.includes(f.liveFile.id),
       description: f ? `${what} · ${fileLocation(f)}` : what,
       open: () => openPin(pin),
-      ...(pin.view && { widget: { size: pin.view, state: widgetStates[pin.key] } }),
+      ...(pin.view && { widget: { size: pin.view, state: widgetStates[pin.key], ...(pictured && pin.id === WELCOME_FILE && { picture: <WelcomeCard scale={WIDGET_SCALE[pin.view]} /> }) } }),
     });
   }
   // One of SLOTS that isn't here is the store's, for its members, until the first click adds it. Browse's entry is

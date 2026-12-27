@@ -25,6 +25,8 @@ export interface FileWidget {
   show: () => Promise<{ appId: string; liveFile: LiveFile }>;
 }
 
+/** How much smaller than a page each size's frame is drawn: --k of .widget-frame below. */
+export const WIDGET_SCALE = { small: 0.34, medium: 0.42, large: 0.5 };
 /** A widget's sizes, as its menu has them (MenuParts.tsx MenuChoices). */
 export const WIDGET_SIZES = [
   { value: "small", label: "Small widget", icon: "square" },

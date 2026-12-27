@@ -3,25 +3,15 @@
 // kept for it, this is the board. It says what Alto is to someone who has just arrived, in the board's own items, so
 // every part of it can be moved, changed or removed: after that it is the person's board as any other.
 import { addItems, DEFAULTS, itemOf, type State } from "../backend/src/board";
+import { ABOUT, NOTES, ROW, SIDE, STEP, TITLE } from "./welcome-words";
 
 /** The Welcome file's id, as Alto's Home names it. */
 export const WELCOME_FILE = "welcome";
 
-/** The notes, left to right: what each is about, then what to know. An arrow joins each to the next. */
-const NOTES = [
-  { fill: "yellow-soft", text: "Apps\n\nHome holds your apps. Click one to open it. Right-click one, or the ground between them, for more." },
-  { fill: "blue-soft", text: "Files\n\nWhat you make in an app is a file, like this board. Library, on Home, lists them all." },
-  { fill: "green-soft", text: "On Home\n\nIn Library, right-click a file or a folder and choose Add to Home. On Home, its menu shows it as a widget." },
-  { fill: "pink-soft", text: "Yours to keep\n\nSigned out, a board stays in this browser, which may clear it. Sign in and it moves to your account, to keep and to share." },
-];
-const SIDE = 220;
-const STEP = SIDE + 60;
-const ROW = 190;
-
 /** The Welcome board, as a new one: its words over a row of notes. */
 export function welcome(): State {
   const raw: unknown[] = [
-    { id: "welcome-title", kind: "text", x: 0, y: 0, w: STEP * NOTES.length - 60, h: 64, text: "Welcome to Alto", size: 48, bold: true },
+    { id: "welcome-title", kind: "text", x: 0, y: 0, w: STEP * NOTES.length - 60, h: 64, text: TITLE, size: 48, bold: true },
     {
       id: "welcome-about",
       kind: "text",
@@ -29,7 +19,7 @@ export function welcome(): State {
       y: 84,
       w: STEP * NOTES.length - 60,
       h: 56,
-      text: "Apps here are simple screens over files you own. This board is one of those files: move things around, draw on it, or clear it and start your own.",
+      text: ABOUT,
       size: 20,
       color: "gray",
     },
