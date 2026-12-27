@@ -36,7 +36,7 @@ export const newFeedPath = (app: string) => `/apps/${app}/feed.json`;
  * (workers/cloud/mint.ts), with AltoMovedTo once `proof` is here (the old key's: mint key sign-move). Landing the proof
  * starts the move, as one in app-moves.json does; taking it out within 72 hours cancels it.
  */
-export const FROM_MINT: { app: string; did: string; proof?: string } = { app: "examples", did: "did:web:appos.assistant-ui.workers.dev:mint:assistant-ui:examples" };
+export const FROM_MINT: { app: string; did: string; proof?: string } = { app: "examples", did: "did:web:appos.assistant-ui.workers.dev:mint:assistant-ui:examples", proof: "lmMCbEXNtovRzS12t0LEaLDgztHUEbV8R2poMvrVLRZylxJtSfAzxzBrCf-aYF5lsaBa1k4w8w6Q3wmzmWcBnMmXUn_sfz2liXbhDivHqXPHZfIywF1t5Mo2mfQQPmlw" };
 
 /** The ops the did:keys of Riff, Indexical and PR Summaries signed for their move here (Dec 24, 2026), by app folder. */
 export const KEYED: Readonly<Record<string, { did: string }>> = { ...keyed, [FROM_MINT.app]: FROM_MINT };
