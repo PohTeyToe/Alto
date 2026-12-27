@@ -1,6 +1,6 @@
 // Local search, one destination per article. Prefer the main guide to a matching subheading
 // elsewhere. Keep app names, CLI flags, SDK calls and error messages searchable in the body too.
-import articles from "virtual:doc-articles";
+import { readChapters } from "./doc-content";
 import docs from "virtual:docs";
 import { docPath, type Doc } from "./doc-list";
 import { docTerms } from "./doc-terms";
@@ -27,7 +27,7 @@ function textOf(node: Element) {
 }
 
 /** Reading from a template keeps screenshots and other resources inert. */
-function makeIndex() {
+function makeIndex(articles: Record<string, string>) {
   const template = document.createElement("template");
   const passages: Passage[] = [];
   const vocabulary = new Set<string>();
@@ -45,6 +45,10 @@ function makeIndex() {
       return p;
     }
     let part = section();
+    if (articles[doc.slug] === undefined) {
+      for (const heading of doc.headings) section(heading.id);
+      continue;
+    }
     template.innerHTML = articles[doc.slug];
     const words = new Set<string>();
     for (const node of template.content.children) {
@@ -62,7 +66,19 @@ function makeIndex() {
   return { passages, vocabulary, articlesPerWord };
 }
 
-let index: ReturnType<typeof makeIndex> | undefined;
+// Opening search requests the rest of the manual once. When a chapter can't load, its titles
+// and headings are still in the navigation index. The reader's own error boundary handles the link.
+async function loadIndex() {
+  const chapters = await readChapters();
+  const articles = {};
+  for (const chapter of chapters) if (chapter.status === "fulfilled") Object.assign(articles, chapter.value);
+  return { ...makeIndex(articles), partial: chapters.some((chapter) => chapter.status === "rejected") };
+}
+
+type Index = Awaited<ReturnType<typeof loadIndex>>;
+let pending: Promise<Index> | undefined;
+let headings: ReturnType<typeof makeIndex> | undefined;
+export const openSearch = () => pending ??= loadIndex();
 
 // A missing or extra letter, a substitution, or two letters typed in the wrong order.
 function oneEdit(a: string, b: string) {
@@ -164,11 +180,13 @@ function rank(p: Passage, { phrase, typed, punctuated, words, requireAll }: Quer
 }
 
 /** The best passage of each page, by rank(). */
-export function results(query: string): Match[] {
+export function results(query: string, index?: Index): Match[] {
   const raw = query.trim().slice(0, 240).toLowerCase();
   const phrase = phraseFor(raw);
   if (!phrase) return frequent.flatMap((slug) => docs.filter((p) => p.slug === slug).map((doc) => ({ doc })));
-  const words = wordsIn(phrase, index ??= makeIndex());
+  // Titles, headings and synonyms are searchable while full text is still on the way.
+  const available = index ?? (headings ??= makeIndex({}));
+  const words = wordsIn(phrase, available);
   // As typed, but for what ends it: "alto.ready()" is in the text as alto.ready(options?) too.
   const typed = raw.replace(/[^\p{L}\p{N}]+$/u, "");
   const asked = { phrase, typed, punctuated: typed !== normalize(typed), words, requireAll: /[a-z0-9][.:/_][a-z0-9]/i.test(raw) };
@@ -178,7 +196,7 @@ export function results(query: string): Match[] {
   const long = words.map(({ word }) => word).filter((w) => w.length > 1).sort((a, b) => b.length - a.length).map((w) => [...w].join("[’']?"));
   const wordMark = long.length ? new RegExp(`\\b(?:${long.join("|")})`, "giu") : undefined;
   const best = new Map<string, Match & { score: number }>();
-  for (const p of index.passages) {
+  for (const p of available.passages) {
     const text = ((p.heading?.title ?? p.doc.title) + "\n" + p.text).toLowerCase();
     const exact = text.includes(typed);
     const score = rank(p, asked, exact || (names.length > 0 && names.every((name) => text.includes(name))));

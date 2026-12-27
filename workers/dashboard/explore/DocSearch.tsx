@@ -1,7 +1,7 @@
 // Local search across titles, headings and the text under each heading. Keep the best passage per page.
 import { useEffect, useId, useMemo, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from "react";
 import { commitFirst, composing, escapes } from "alto-ui/keys";
-import { destination, results } from "./doc-matches";
+import { destination, openSearch, results } from "./doc-matches";
 import { docIcon, plainPress } from "./doc-list";
 import { Icon, IconButton, Kbd, SearchField } from "./ds";
 
@@ -14,11 +14,15 @@ export function DocSearch({ go }: { go: (path: string) => void }) {
   const dialog = useRef<HTMLDialogElement>(null);
   const list = useId();
   const [query, setQuery] = useState("");
-  const [active, setActive] = useState(0);
-  const items = useMemo(() => results(query), [query]);
+  const [selected, setSelected] = useState<Match>();
+  const [index, setIndex] = useState<Awaited<ReturnType<typeof openSearch>>>();
+  const items = useMemo(() => results(query, index), [query, index]);
+  // The full text can change the order after someone has already used the arrow keys.
+  const active = Math.max(0, items.findIndex((item) => item.doc === selected?.doc));
   function show() {
     setQuery("");
-    setActive(0);
+    setSelected(undefined);
+    void openSearch().then(setIndex);
     dialog.current?.showModal();
     dialog.current?.querySelector("input")?.focus();
   }
@@ -42,7 +46,7 @@ export function DocSearch({ go }: { go: (path: string) => void }) {
     } else if (e.key === "ArrowDown" || e.key === "ArrowUp") {
       e.preventDefault();
       const next = (active + (e.key === "ArrowDown" ? 1 : -1) + items.length) % items.length;
-      setActive(next);
+      setSelected(items[next]);
       document.getElementById(list + next)?.scrollIntoView({ block: "nearest" });
     }
   }
@@ -76,14 +80,17 @@ export function DocSearch({ go }: { go: (path: string) => void }) {
           <div className="ex-search-head">
             <SearchField size="lg" placeholder="Search docs" type="text" maxLength={160} aria-label="Search docs" role="combobox" autoComplete="off" autoCapitalize="none"
               aria-controls={list} aria-expanded aria-autocomplete="list" aria-activedescendant={items.length ? list + active : undefined}
-              value={query} onChange={(e) => { setQuery(e.target.value); setActive(0); }} onKeyDown={key} />
+              value={query} onChange={(e) => { setQuery(e.target.value); setSelected(undefined); }} onKeyDown={key} />
             <IconButton icon="cancel-01" label="Close search" onClick={() => dialog.current?.close()} />
           </div>
-          <div className="ex-search-hint" role="status">{query.trim() ? items.length ? "Search results" : "No results. Try a shorter search or a different word." : "Quick links"}</div>
+          <div className="ex-search-hint" role="status">
+            {!query.trim() ? "Quick links" : !index ? "Searching article text…" : index.partial ? "Some articles didn’t load. Reload for full search." :
+              items.length ? "Search results" : "No results. Try a shorter search or a different word."}
+          </div>
           <div role="listbox" aria-label="Search results" id={list} key={query}>
             {items.map((item, i) => (
               <a key={item.doc.slug} id={list + i} role="option" href={destination(item)} tabIndex={-1} aria-selected={active === i}
-                onMouseMove={() => setActive(i)} onClick={(e) => { if (plainPress(e)) { e.preventDefault(); choose(item); } }}>
+                onMouseMove={() => setSelected(item)} onClick={(e) => { if (plainPress(e)) { e.preventDefault(); choose(item); } }}>
                 <Icon name={docIcon(item.doc)} size={19} />
                 <span>
                   {highlight(item.heading?.title ?? item.doc.title, item.mark)}

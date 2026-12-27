@@ -1,4 +1,4 @@
-// Only the index travels with Explore. Article bodies load with the docs reader.
+// Only the index travels with Explore. The reader loads the chapter containing the requested article.
 import type { MouseEvent } from "react";
 
 export const SECTIONS = {
@@ -19,6 +19,9 @@ export interface Doc {
   headings: { id: string; title: string; level: number }[];
   download?: string;
 }
+
+// Use the same groups as the sidebar. All the short example pages fit in one chapter.
+export const chapterOf = (doc: Doc) => doc.category === "examples" ? "examples" : `${doc.category}-${doc.group.toLowerCase().replace(/[^a-z0-9]+/g, "-")}`;
 
 export const docIcon = (doc: Doc) => SECTIONS[doc.category].icon;
 export const docName = (doc: Doc) => `${doc.group} · ${doc.title}`;

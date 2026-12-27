@@ -1,13 +1,13 @@
 // Guides and examples in the standalone site and the Alto shell. Only this reader loads the articles.
-import { useEffect, useId, useLayoutEffect, useRef, useState, type MouseEvent } from "react";
+import { use, useEffect, useId, useLayoutEffect, useRef, useState, type MouseEvent } from "react";
 import { escapes } from "alto-ui/keys";
 import { ArticleBody } from "../../../apps/examples/gallery/Article.tsx";
 import docs from "virtual:docs";
-import articles from "virtual:doc-articles";
+import { readChapter } from "./doc-content";
 import { Demos } from "./Demos";
 import { DocStarts } from "./DocStarts";
 import { DocSearch } from "./DocSearch";
-import { docPath, markdownPath, plainPress, SECTIONS, toHeading, type Category, type Doc } from "./doc-list";
+import { chapterOf, docPath, markdownPath, plainPress, SECTIONS, toHeading, type Category, type Doc } from "./doc-list";
 import { Button, CodeBlock, Icon } from "./ds";
 import type { Strings } from "./strings";
 
@@ -189,6 +189,7 @@ function decorateBlock(el: Element, i: number) {
 }
 
 function Article({ doc, go }: { doc: Doc; go: Go }) {
+  const articles = use(readChapter(chapterOf(doc)));
   const group = docs.filter((p) => p.category === doc.category);
   const i = group.indexOf(doc);
   const before = group[i - 1], after = group[i + 1];

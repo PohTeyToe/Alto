@@ -3,7 +3,7 @@ import { existsSync, readFileSync, readdirSync } from "node:fs";
 import { join, resolve } from "node:path";
 import type { Plugin } from "vite";
 import { apiPagePath, docPages, guides, iconName, readme, render, type DocAssets } from "../../../apps/examples/gallery/doc-pages.ts";
-import { docPath, markdownPath, SECTIONS, type Doc, type Category } from "./doc-list.ts";
+import { chapterOf, docPath, markdownPath, SECTIONS, type Doc, type Category } from "./doc-list.ts";
 import { portableMarkdown } from "../../../apps/examples/gallery/portable.ts";
 import { archive, exampleProject, type Project } from "./projects.ts";
 import { projectUrl } from "../../../apps/examples/gallery/published.ts";
@@ -18,6 +18,7 @@ const CONTRACT = join(import.meta.dirname, "../../../packages/cli/docs/contract.
 const SITE = "https://alto-os.com";
 const INDEX = "virtual:docs";
 const ARTICLES = "virtual:doc-articles";
+const CHAPTER = ARTICLES + "/";
 const NUMBERED = /^\d+-([\w-]+)$/;
 const ROUTE = /^#\/([\w-]+)(?:\/([\w-]+))?$/;
 
@@ -200,15 +201,23 @@ export function docs(files = true): Plugin {
         res.end(data);
       });
     },
-    resolveId: (id) => (id === INDEX || id === ARTICLES ? "\0" + id : undefined),
+    resolveId: (id) => (id === INDEX || id === ARTICLES || id.startsWith(CHAPTER) ? "\0" + id : undefined),
     watchChange(id) {
       if (watched.has(id)) pending = undefined;
     },
     async load(id) {
-      if (id !== "\0" + INDEX && id !== "\0" + ARTICLES) return;
-      const library = await read();
+      if (id !== "\0" + INDEX && id !== "\0" + ARTICLES && !id.startsWith("\0" + CHAPTER)) return;
+      const { index, articles } = await read();
       for (const file of watched) this.addWatchFile(file);
-      return `export default ${JSON.stringify(id === "\0" + INDEX ? library.index : library.articles)};\n`;
+      if (id === "\0" + INDEX) return `export default ${JSON.stringify(index)};`;
+      if (id === "\0" + ARTICLES) {
+        // Literal imports let Vite version and retry each chapter like any other lazy module.
+        const chapters = [...new Set(index.map(chapterOf))];
+        return `export default {${chapters.map((name) => `"${name}": () => import("${CHAPTER}${name}")`).join(",")}};`;
+      }
+      const name = id.slice(1 + CHAPTER.length);
+      const pages = index.filter((d) => chapterOf(d) === name).map(({ slug }) => [slug, articles[slug]]);
+      return `export default ${JSON.stringify(Object.fromEntries(pages))};`;
     },
     async generateBundle() {
       if (!files || !pending) return;
@@ -218,10 +227,19 @@ export function docs(files = true): Plugin {
     async writeBundle(_, bundle) {
       if (!files || !pending || !bundle["explore/index.html"]) return;
       const { index, articles } = await pending;
-      writeWords(out, "docs", { title: "Docs", description: "Get started with Alto, share a file or build an app.", article: listed(index) });
+      // Request the reader and this chapter alongside the entry script on a direct visit.
+      const chunks = new Map<string, string>();
+      for (const file of Object.values(bundle)) {
+        if (file.type === "chunk" && file.facadeModuleId) chunks.set(file.facadeModuleId, file.fileName);
+      }
+      const modules = (doc?: Doc) => [
+        chunks.get(join(import.meta.dirname, "Docs.tsx")),
+        doc && chunks.get("\0" + CHAPTER + chapterOf(doc)),
+      ].filter((file) => file !== undefined);
+      writeWords(out, "docs", { title: "Docs", description: "Get started with Alto, share a file or build an app.", article: listed(index), modules: modules() });
       for (const doc of index) {
         const article = `<article class="ex-prose ex-static"><a href="/docs">Alto docs</a><h1>${escape(doc.title)}</h1>${doc.download ? `<a href="${doc.download}" download>Download project</a>` : ""}${articles[doc.slug]}<a href="${markdownPath(doc)}">View Markdown</a></article>`;
-        writeWords(out, `docs/${doc.slug}`, { title: doc.title, description: doc.summary, article });
+        writeWords(out, `docs/${doc.slug}`, { title: doc.title, description: doc.summary, article, modules: modules(doc) });
       }
     },
   };

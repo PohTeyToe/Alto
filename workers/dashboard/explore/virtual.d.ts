@@ -15,9 +15,9 @@ declare module "virtual:docs" {
   export default docs;
 }
 declare module "virtual:doc-articles" {
-  /** The HTML built from the repository's Markdown, keyed by page slug. */
-  const articles: Record<string, string>;
-  export default articles;
+  /** Each chapter contains the HTML for its articles, keyed by slug. */
+  const chapters: Record<string, () => Promise<{ default: Record<string, string> }>>;
+  export default chapters;
 }
 /** A stylesheet kept to Explore's page in the shell (./scoped-css.ts). */
 declare module "*.css?scoped";
