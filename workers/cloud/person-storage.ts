@@ -2,7 +2,8 @@
 //
 // What counts: every file they own, in Trash too, with its attachments, whoever wrote them (a guest or an agent in it
 // too). A file others share with them counts for its owner alone. The builds they upload count apart (`builds`), with a
-// limit of the same size: a person can't delete those one by one.
+// limit of the same size: a person can't delete those one by one. Those are the versions they publish, and builds of apps
+// with a backend, which the shell uploads when they run one the cloud lacks (workers/dashboard/src/lib/cloud.ts ensureUploaded).
 //
 // Each file is the truth of its own size (its attachments' totals, blobs.ts, and its database as last measured) and
 // tells it whole, never as a change, so nothing adds up wrong: a word that was lost is made good by the next one. The

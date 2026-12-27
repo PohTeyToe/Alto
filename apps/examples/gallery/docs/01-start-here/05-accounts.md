@@ -17,7 +17,7 @@ You can change it once every 30 days. Your previous handle stays yours. Old file
 Check **Storage** under Alto cloud. During the alpha, the [file allowance](https://alto-os.com/terms) is **2 GB**. It includes files you own, attachments and **Trash**. Files others share with you don’t count.
 
 - **One file is full.** If you have account space left, the app may offer to give this file more room.
-- **App builds are full.** Published apps have a separate **2 GB** allowance. Email [contact@assistant-ui.com](mailto:contact@assistant-ui.com) for more room. Deleting documents won’t help.
+- **App builds are full.** Published apps, and apps with a backend that Alto uploads when you run them, have a separate **2 GB** allowance. Email [contact@assistant-ui.com](mailto:contact@assistant-ui.com) for more room. Deleting documents won’t help.
 
 ## Free up file storage
 

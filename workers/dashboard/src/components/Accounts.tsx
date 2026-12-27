@@ -341,8 +341,10 @@ function StorageRows() {
       </StorageRow>
       {!!use.builds?.used && (
         <StorageRow label="App builds" use={use.builds}>
+          Versions you publish, and apps with a backend that Alto uploads when you run them.
           {use.builds.limit !== null && (
             <>
+              {" "}
               You can't delete single builds, so when this gets full, write to <a className="text-inherit" href="mailto:contact@assistant-ui.com">contact@assistant-ui.com</a> for more room.
             </>
           )}
