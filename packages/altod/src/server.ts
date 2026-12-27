@@ -756,7 +756,7 @@ function createAppLog(log: (line: string) => void) {
     line(from: string, line: string) {
       let r = recent.get(from);
       if (!r) recent.set(from, (r = { left: LOG_BYTES, dropped: 0, timer: setTimeout(end, LOG_MS, from).unref() }));
-      const text = `${from}: ${line.length > LOG_LINE ? `${line.slice(0, LOG_LINE)} [cut at ${LOG_LINE} characters]` : line}`;
+      const text = `${from}: ${line.length > LOG_LINE ? `${line.slice(0, LOG_LINE).replace(/[\ud800-\udbff]$/, "")} [cut at ${LOG_LINE} characters]` : line}`;
       if (r.dropped === 0) r.left -= Buffer.byteLength(`[altod] ${printable(text)}\n`);
       if (r.left < 0) r.dropped++;
       else log(text);
