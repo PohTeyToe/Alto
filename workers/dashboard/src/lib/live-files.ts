@@ -17,6 +17,7 @@ import { movePin, setPinned } from "./pinned";
 import { CHAT_ENTRY, mayListFiles } from "./public-apps";
 import { canPublish } from "./publisher";
 import { fileName } from "./shown-name";
+import { signingIn } from "./sign-in";
 import { tabMemo } from "./tab-memo";
 
 export interface LiveFile {
@@ -41,6 +42,8 @@ export interface LiveFile {
    * are signed in is it shown (whose). None: kept from before Dec 27, 2026; every one written since has it (owned).
    */
   of?: string;
+  /** With `of` "": written before it was known who is signed in, so it isn't known whose it is either, until one who was here alone or the cloud's list says so. */
+  unread?: true;
   /** Shown in Files and in the tab; the app's name when missing. */
   title?: string;
   /** Its title is its owner's name for it, someone else's: only the cloud's listing changes it (pages/AppView.tsx). */
@@ -77,8 +80,10 @@ export const onLiveFilesChanged = liveFilesMemo.onChange;
 export const allLiveFiles = liveFilesMemo.get;
 
 const inCloud = (g: Pick<LiveFile, "actor" | "actors">) => [g.actor, ...(g.actors ?? [])].some((id) => id && parseLiveWorkerId(id)?.host === CLOUD);
-/** Files made here while it wasn't known who is signed in, by id: whoever opened them sees them, and they get their owner once it is (ownEarly). */
+/** Those this page wrote so (`unread`), by id: who opened them sees them, and they are theirs once it is known who that is (ownEarly). */
 const early = new Set<string>();
+/** It isn't known whose it is. */
+const unowned = (g: LiveFile) => g.of === undefined || !!g.unread;
 /** The people whose every file the cloud has listed since the page loaded: what it didn't list to them, and had no owner, isn't theirs. */
 const listed = new Set<string>();
 
@@ -88,33 +93,37 @@ const listed = new Set<string>();
  *                      its account   another account   nobody              not known yet
  *   an account         ours          others            others              as whoever was here last; none: ours
  *   "", no account's   ours          ours              ours                ours
- *   none, from before  ours when no other account was ever here, else:
- *                      unsure until the cloud has listed all of theirs, then ours or others
- *                                                      others              ours or unsure
+ *   not known: none    ours when no other account was ever here, else:
+ *   (from before) or   unsure until the cloud has listed all of theirs, then ours or others
+ *   `unread`                                           others              ours or unsure
  *
+ * As it is known now: read the files after it, never before, or one the list has just given its owner is taken for another's.
  * Only "ours" is listed. Only "others", once it is known who is signed in, is put away or refused (shownHere, AppHost).
  */
 async function whose(): Promise<(g: LiveFile) => "ours" | "others" | "unsure"> {
   const user = personHere();
+  const all = personKnown() && (user === null || (!!user && listed.has(user)));
   const only = user === undefined || (await onlyPersonHere(user));
   return (g) => {
-    if (user === undefined || !inCloud(g) || g.of === "" || early.has(g.id)) return "ours";
-    if (g.of !== undefined) return g.of === user ? "ours" : "others";
+    if (user === undefined || !inCloud(g) || early.has(g.id)) return "ours";
+    if (!unowned(g)) return g.of === "" || g.of === user ? "ours" : "others";
     if (only) return "ours";
-    return personKnown() && (user === null || listed.has(user)) ? "others" : "unsure";
+    return all ? "others" : "unsure";
   };
 }
 
 /** The live files here for who is signed in, from memory until a record or the person changes. */
 export async function listLiveFiles(): Promise<LiveFile[]> {
-  const [all, is] = await Promise.all([allLiveFiles(), whose()]);
+  const is = await whose();
+  const all = await allLiveFiles();
   return all.filter((g) => is(g) === "ours");
 }
 
 /** The ids of the files here that are another account's, now that it is known who is signed in. Of one with no owner the cloud is asked. */
 export async function filesOfOthers(): Promise<Set<string>> {
   if (!personKnown()) return new Set();
-  const [all, is] = await Promise.all([allLiveFiles(), whose()]);
+  const is = await whose();
+  const all = await allLiveFiles();
   if (all.some((g) => is(g) === "unsure")) void askWhose().catch(() => {});
   return new Set(all.flatMap((g) => (is(g) === "others" ? [g.id] : [])));
 }
@@ -129,24 +138,27 @@ async function askWhose(): Promise<void> {
   liveFilesMemo.tell();
 }
 
+/** It is known who is signed in: what this page wrote before is theirs, and what an earlier one did, where nobody else was ever here. */
 async function ownEarly(): Promise<void> {
-  if (!early.size) return;
+  const alone = (await allLiveFiles()).some((g) => g.unread) && (await onlyPersonHere(personHere() ?? null));
+  if (!early.size && !alone) return;
   const files = await store("readwrite", LIVE_FILES);
-  for (const id of early) {
-    const g = (await req(files.get(id))) as LiveFile | undefined;
-    if (g) files.put(owned(g));
-  }
+  for (const g of (await req(files.getAll())) as LiveFile[]) if (early.has(g.id) || (alone && g.unread)) files.put(owned(g));
   await done(files.transaction);
   early.clear();
   invalidateLiveFilesCache();
 }
 onPersonHere(() => void ownEarly().catch(() => {}).then(liveFilesMemo.tell));
 
-/** `g` as it is written: a file of the cloud says whose it is, always. No account's while it isn't known who is signed in, until it is (early). */
-function owned(g: LiveFile): LiveFile {
+/**
+ * `g` as it is written: a file of the cloud says whose it is, always, or that it isn't known (`unread`). Where nobody was
+ * signed in last and no sign-in is on its way, it is known to be nobody's.
+ */
+function owned({ unread: _, ...g }: LiveFile): LiveFile {
   if (!inCloud(g)) return g;
-  if (!personKnown()) early.add(g.id);
-  return { ...g, of: (personKnown() && personHere()) || "" } satisfies LiveFile & { of: string };
+  if (personKnown()) return { ...g, of: personHere() ?? "" } satisfies LiveFile & { of: string };
+  early.add(g.id);
+  return { ...g, of: "", ...(personHere() === null && !signingIn() ? {} : { unread: true as const }) } satisfies LiveFile & { of: string };
 }
 
 /** The cloud lists these LiveWorkers to `user`: the ones here that nobody had are theirs. */
@@ -154,7 +166,7 @@ export async function claimFiles(user: string, listed: ReadonlySet<string>): Pro
   const free = (g: LiveFile) => !g.of && inCloud(g) && [g.actor, ...(g.actors ?? [])].every((id) => !id || listed.has(id) || parseLiveWorkerId(id)?.host !== CLOUD);
   if (!(await allLiveFiles()).some(free)) return;
   const files = await store("readwrite", LIVE_FILES);
-  for (const g of ((await req(files.getAll())) as LiveFile[]).filter(free)) files.put({ ...g, of: user });
+  for (const g of ((await req(files.getAll())) as LiveFile[]).filter(free)) files.put({ ...g, of: user, unread: undefined });
   await done(files.transaction);
   notifyLiveFilesChanged();
 }
@@ -171,11 +183,13 @@ export async function getLiveFile(id: string): Promise<LiveFile | undefined> {
 export async function shownHere(g: LiveFile | undefined): Promise<LiveFile | undefined> {
   if (!g || (await whose())(g) === "ours") return g;
   if (!personKnown()) await loadAccount();
-  if ((await whose())(g) === "unsure") {
+  let is = await whose();
+  if (is(g) === "unsure") {
     await askWhose().catch(() => {});
-    g = ((await req((await store("readonly", LIVE_FILES)).get(g.id))) as LiveFile | undefined) ?? g;
+    is = await whose();
   }
-  return personKnown() && (await whose())(g) === "others" ? undefined : g;
+  g = ((await req((await store("readonly", LIVE_FILES)).get(g.id))) as LiveFile | undefined) ?? g;
+  return personKnown() && is(g) === "others" ? undefined : g;
 }
 
 /** An app moved to another DID (src/lib/did-moves.ts): its live files name the new one. */
@@ -243,10 +257,10 @@ export async function findOrCreateLiveFile(
   const is = await whose();
   const files = await store("readwrite", LIVE_FILES);
   const all = (await req(files.getAll())) as LiveFile[];
-  const existing = sortRecent(all.filter((g) => g.app === app.id && (is(g) === "ours" || (inCloud(opts) && g.of === undefined))));
+  const existing = sortRecent(all.filter((g) => g.app === app.id && (is(g) === "ours" || (inCloud(opts) && unowned(g)))));
   const found = pick(existing);
   if (found) {
-    if (found.of !== undefined || !inCloud(found)) return found;
+    if (!unowned(found) || !inCloud(found)) return found;
     const own = owned(found);
     await committed(files.put(own));
     notifyLiveFilesChanged();
