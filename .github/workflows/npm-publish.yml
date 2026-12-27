@@ -4,6 +4,9 @@
 # manual run is a dry run unless dry_run is unticked.
 # The publish job holds the npm identity (trusted publishing over OIDC, from the environment npm-publish, main only) and
 # runs no package code: it publishes only a tarball that says the name and version the check job read from the commit.
+# A new package first needs its name on npm (a 0.0.0 placeholder) and a trusted publisher: this file, the environment
+# npm-publish, and the repository exactly as GitHub writes it, assistant-ui/Alto. With a small a npm finds no match, and the
+# publish fails with "OIDC token exchange error - package not found".
 name: npm Publish
 
 on:
