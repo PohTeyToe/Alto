@@ -219,6 +219,8 @@ export interface UpdateState {
   customFeed?: string;
   /** An offered build. */
   available?: UpdateEntry;
+  /** The highest build `feed` listed when it was last read (updates.ts aheadOfFeed). */
+  newest?: { feed: string; build?: number };
   /**
    * A verified update queued for the next launch. Hosted builds keep their URL (`src`). `name` and `icon` are the
    * build's own (asQueued); no name on one queued before Dec 23, 2026.

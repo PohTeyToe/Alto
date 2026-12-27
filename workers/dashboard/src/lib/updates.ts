@@ -129,6 +129,12 @@ export function feedUrl(app: FeedFields): string | undefined {
   return channelFeed(withStable(app), currentChannel(app));
 }
 
+/** Whether the build here is above every one its feed lists, as last read: after a switch from beta to stable, say. It stays until the feed has a newer one. */
+export function aheadOfFeed(app: FeedFields & Pick<AppSummary, "build">): boolean {
+  const newest = app.updates?.newest;
+  return !!newest && newest.feed === feedUrl(app) && compareReleases(app, newest) > 0;
+}
+
 /**
  * The channels App info offers: "stable" (withStable: the DID's feed, else alto.update) if the app has one,
  * then the manifest's channels this dashboard may fetch.
@@ -505,7 +511,8 @@ export function checkForUpdate(id: string, { manual = false, install = false } =
       const entries = await feedEntries(url.href);
       const fresh = await getApp(id);
       if (!fresh || !current(fresh)) return { status: "skipped" };
-      await updateApp(id, { updates: { lastCheck: started, lastError: undefined } }, { when: current });
+      const top = pickUpdate(entries, undefined);
+      await updateApp(id, { updates: { lastCheck: started, lastError: undefined, newest: top && { feed, build: top.build } } }, { when: current });
       const best = pickUpdate(entries, releaseOf(app));
       if (!best) {
         await updateApp(id, { updates: { available: undefined } }, { notify: true, when: current });

@@ -39,6 +39,7 @@ import type { McpListing } from "../lib/swbn/mcp-listing";
 import type { UpdateMode } from "../lib/swbn/updates";
 import { heritageLine, type FramePermission } from "../lib/swbn/manifest";
 import {
+  aheadOfFeed,
   channelOptions,
   checkForUpdate,
   currentChannel,
@@ -799,6 +800,7 @@ function ChannelPicker({ app, run, busy }: { app: AppSummary; run: (fn: () => Pr
   const [editing, setEditing] = useState(false);
   const [url, setUrl] = useState(app.updates?.customFeed ?? "");
   const showUrl = editing || selected === CUSTOM;
+  const named = selected === CUSTOM ? "this feed" : selected[0].toUpperCase() + selected.slice(1);
   const choices = [...channelOptions(app).map((o) => ({ value: o.name, label: o.name[0].toUpperCase() + o.name.slice(1) })), { value: CUSTOM, label: "Custom feed URL" }];
   return (
     <>
@@ -814,6 +816,11 @@ function ChannelPicker({ app, run, busy }: { app: AppSummary; run: (fn: () => Pr
           }}
         />
       </Fact>
+      {!editing && aheadOfFeed(app) && (
+        <dd className="col-start-2 @max-[560px]:col-start-1 text-muted-foreground" role="status">
+          You'll stay on {releaseLabel(app)} until {named} has a newer build.
+        </dd>
+      )}
       {showUrl && (
         <Fact label="Feed URL">
           {/* Another feed's address, and what takes it. */}
