@@ -9,7 +9,7 @@ import { open } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { committedApps } from "./committed-apps.mjs";
-import { newDid, oldDid } from "../workers/dashboard/app-moves.ts";
+import { keyedDid, newDid, oldDid } from "../workers/dashboard/app-moves.ts";
 import { uploadParts } from "../workers/dashboard/src/lib/swbn/parts.ts";
 import { hex } from "../workers/dashboard/src/lib/swbn/digest.ts";
 import { parseAppBundle } from "../workers/dashboard/src/lib/swbn/sections.ts";
@@ -32,7 +32,7 @@ export async function newestBuild(did) {
 
 /**
  * The apps in `repo` whose manifest names their new DID while the host hasn't committed their move there: an app whose
- * DID document here is still its old DID's (workers/dashboard/app-moves.ts). A build of the new DID made before the commit
+ * DID document here is still its old DID's, or whose old DID wasn't one of ours (workers/dashboard/app-moves.ts keyedDid). A build of the new DID made before the commit
  * keeps its data apart from the app's for good, so none is released and no such manifest is pushed until then
  * (committed-apps.mjs; throws when the host can't say). `apps`: the folders to look at; the host is asked only when one
  * of them has a new DID to be sure of.
@@ -42,7 +42,7 @@ export async function namedTooEarly(repo, apps) {
   const early = apps.filter(
     (app) =>
       read(join(repo, "apps", app, "manifest.json"))?.alto?.did === newDid(app) &&
-      read(join(repo, "workers/dashboard/public/apps", app, "did.json"))?.id === oldDid(app),
+      (keyedDid(app) || read(join(repo, "workers/dashboard/public/apps", app, "did.json"))?.id === oldDid(app)),
   );
   if (!early.length) return [];
   const committed = await committedApps();

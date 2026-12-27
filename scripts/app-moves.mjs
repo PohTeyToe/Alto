@@ -23,7 +23,7 @@
 import { execFileSync } from "node:child_process";
 import { existsSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
-import { movedToEntry, newDid, newDocument, newFeedPath, NEW_HOST, NEW_KEYS, MOVED_FIRST, oldApp, oldDid, oldDocument, OLD_HOST, servedOnNew } from "../workers/dashboard/app-moves.ts";
+import { FROM_MINT, keyedDid, movedToEntry, newDid, newDocument, newFeedPath, NEW_HOST, NEW_KEYS, MOVED_FIRST, oldApp, oldDid, oldDocument, OLD_HOST, servedOnNew } from "../workers/dashboard/app-moves.ts";
 import { checkMove, keysFromDidDocument, movedFromDidDocument, movedToFromDidDocument, parseDid, readDidDocument, verifyMoveProof } from "../workers/dashboard/src/lib/swbn/identity.ts";
 import { fetchDidDocument } from "../workers/dashboard/src/lib/swbn/did-fetch.ts";
 import { verifyBundle } from "../workers/dashboard/src/lib/swbn/verify.ts";
@@ -96,7 +96,8 @@ if (command === "keys") {
   const atOnce = (app) => !known.has(app) && Object.hasOwn(SET_TIMES, app) && Date.now() >= Date.parse(SET_TIMES[app]) + MOVE_HOLD_MS;
   const when = (app) =>
     committed.has(app) ? "committed already: it moved for good" : !movedToEntry(app) ? undefined : atOnce(app) ? "commits AT ONCE, for good, at the host's first check: taking the proof out cancels nothing" : `commits after ${MOVE_HOLD_HOURS} hours: taking the proof out before then cancels it`;
-  const lost = [...committed].filter((app) => !movedToEntry(app));
+  // A did:key's move needs no proof here; Alto examples' is in app-moves.ts.
+  const lost = [...committed].filter((app) => !movedToEntry(app) && (app === FROM_MINT.app ? !FROM_MINT.proof : !keyedDid(app)));
   const gone = await documentsLost(committed);
   const notReady = [];
   const broken = [];

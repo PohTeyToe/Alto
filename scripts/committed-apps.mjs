@@ -1,6 +1,6 @@
 // Which first-party apps moved to alto-os.com for good, as the host says now. The one answer for everything that must
 // only touch, or must never break, a committed move (scripts/app-moves.mjs).
-import { newDid, NEW_HOST, oldApp } from "../workers/dashboard/app-moves.ts";
+import { firstPartyDids, NEW_HOST, newApp } from "../workers/dashboard/app-moves.ts";
 
 async function read(path) {
   const res = await fetch(`https://${NEW_HOST}/api/cloud/${path}`, { cache: "no-store" });
@@ -18,6 +18,6 @@ export const logEntries = async () => (await read("recovery-log/entries")).entri
  */
 export async function committedApps(entries) {
   const [{ moves }, logged] = await Promise.all([read("did-moves"), entries ?? logEntries()]);
-  const app = ({ from, to }) => (oldApp(from) && to === newDid(oldApp(from)) ? [oldApp(from)] : []);
+  const app = ({ from, to }) => (newApp(to) && from !== to && firstPartyDids(to).includes(from) ? [newApp(to)] : []);
   return new Set([...moves, ...logged.filter((e) => e.state === "committed")].flatMap(app));
 }
