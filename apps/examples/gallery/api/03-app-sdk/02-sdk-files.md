@@ -47,7 +47,7 @@ Use an address from the latest list. To avoid acting on a stale name, pass `{ fr
 
 ### Links to other apps
 
-**Unreleased in 0.0.9.** `alto.files.links()` in newer source asks to list files, apps and conversations outside your app. Each `Linkable` has a `name`, `url`, `kind` (`file`, `app` or `chat`) and an `app` with its ID and name. The list omits the contents. Use `{ ask: false }` to check for access without prompting. Handle `not-asked` and `denied` separately.
+`alto.files.links()` asks to list files, apps and conversations outside your app. It needs SDK 0.0.10 or later. Each `Linkable` has a `name`, `url`, `kind` (`file`, `app` or `chat`) and an `app` with its ID and name. The list omits the contents. Use `{ ask: false }` to check for access without prompting. Handle `not-asked` and `denied` separately.
 
 ## Hosted files
 
