@@ -664,8 +664,9 @@ export function Dashboard() {
   const byName = (keys: string[]) => [...keys].sort((a, b) => icons.get(a)!.name.localeCompare(icons.get(b)!.name));
   const layout = dragged ?? (view.sort === "name" ? byName(own) : own);
   // The icons that are picked (useMarquee), in the order they stand in, which the bar beside them acts on (SelectBar)
-  // and a drag on one of them moves. Every icon Home shows can be, from when it shows, as aiellie.apps' Apps has it
-  // (apps/apps/src/select.ts everyApp): an app, one that isn't here until its first open, one of the shell's own.
+  // and a drag on one of them moves. Every icon Home shows can be, as aiellie.apps' Apps has it
+  // (apps/apps/src/select.ts everyApp): an app, one that isn't here until its first open, one of the shell's own. None
+  // can before it is known whose Home it is (asGuest).
   pickable.current = asGuest ? [] : layout.filter((id) => icons.has(id));
   const selected = pickable.current.filter((id) => picked.includes(id));
   /** Whether Remove is for all the picked ones: any app, here or not. A file or a folder (HomePin) has its own. */
