@@ -7,13 +7,13 @@ Use apps you trust with the files you open in them. A file in your account can b
 - **The app.** It gets the contents of files you use with it and your role. It can send data to other services. Open **App info** to check its publisher and the websites its backend may contact. Alto doesn’t review every app.
 - **The host.** Alto cloud files aren’t end-to-end encrypted. Under the [privacy policy](https://alto-os.com/privacy), Alto staff may look at content only if you ask, if they need to fix or protect Alto, or if the law requires it. If an administrator changes who has access, Alto records the change and notifies the owner. Other hosts have their own policies.
 - **People you share with.** They can see what’s in the file and your name, handle and picture. They can keep copies. Check **Share → People** and **Link access** separately. [Stop sharing a file](../02-apps-and-files/03-sharing.md#stop-sharing).
-- **Agents you connect.** Check **Connected agents** in Share and the files open in your sessions. Agent logs may contain prompts, tool output and file contents. The file owner can see which agents you connected.
+- **Agents you connect.** The file owner can see the agents you connected. Logs can contain prompts, tool output and file contents. To stop an outside assistant, open **Share → Connected agents** and [revoke access](../03-ai-and-agents/06-connect-an-agent.md#revoke-access). Check any [coding sessions](../03-ai-and-agents/05-agents.md#stop-work) separately.
 
 An app can learn your name, picture and handle when you add it or interact with a file. Alto doesn’t hand your account email or provider keys to an app just because you open it. Information you type into the app goes to that app.
 
 ## Check what leaves Alto
 
-**Chat** keeps conversations and attachments in your account. AI requests go to the provider you use. Voice input can send audio to your browser’s speech service or to ElevenLabs. [Check the AI provider and voice settings](../03-ai-and-agents/03-ai-and-voice.md).
+**Chat** keeps conversations and attachments in your account. AI requests go to the provider you use. Voice input can send audio to your browser’s speech service or to ElevenLabs. [Check who bills you](../03-ai-and-agents/01-ask-alto.md#which-assistant-am-i-using) and [where you saved your key](../03-ai-and-agents/03-ai-and-voice.md#remove-a-key).
 
 **Connections** let apps use services such as GitHub with your permission. To cut off access, [review app permissions and connections](../03-ai-and-agents/02-app-permissions.md). If you pasted a private key into a chat, app or public build, revoke the key with its provider.
 
@@ -23,10 +23,13 @@ An app can learn your name, picture and handle when you add it or interact with 
 
 On a shared computer, use a separate browser profile from the start. If people use the same profile, the next person to sign in and open an app could pick up work left on **This device**.
 
-1. Check your latest changes from another device or in **Library → Alto cloud**. Take [copies of your files](../02-apps-and-files/04-copies-and-trash.md) with you. For an app you made, [download the editable draft](../02-apps-and-files/06-send-an-app.md#move-an-editable-draft) too. App drafts stay in this browser, even if Chat follows you. Remove private downloads from the shared computer.
-2. In **Settings → AI & voice**, remove your ElevenLabs key and any Anthropic key you saved **only on this device**. Both can remain after sign-out. Leave other people’s keys alone. [Check the labels](../03-ai-and-agents/03-ai-and-voice.md#remove-a-key) before removing anything. Removing an account key affects your other devices too.
-3. In the account menu, choose **Sign out**. If you added other hosts, sign out of them in **Manage accounts** too. Close your windows.
-4. Local files, app drafts and settings can remain in that browser. If you used a separate browser profile just for yourself, remove it when you have your copies. **Clearing site data in a shared profile can erase other people’s local work too.**
+1. Check your latest changes in **Library → Alto cloud** or on another device. Take [copies of your local files](../02-apps-and-files/04-copies-and-trash.md) with you.
+2. If you made an app, open it in **Library → App drafts**. Choose **Show code → Download zip**. [Try the ZIP on your own computer](../02-apps-and-files/06-send-an-app.md#move-an-editable-draft). It gives you the code for a new app. Only the original draft can update the app you already published.
+3. In **Settings → AI & voice**, choose **Remove from this device** beside your ElevenLabs key or your local Anthropic key. Both can remain after sign-out. Leave other people’s keys alone. **Keep your account key** if you use it on your own devices. [Check the labels](../03-ai-and-agents/03-ai-and-voice.md#remove-a-key).
+4. In the account menu, choose **Sign out**. This ends your Alto and assistant-ui session in this browser. Your other devices stay signed in. If you added other hosts, sign out of them in **Manage accounts** too.
+5. Close your windows and remove private downloads. Local files, app drafts and settings can remain in that browser. If you used a separate browser profile just for yourself, remove it once you have your copies.
+
+**Clearing site data in a shared profile can erase other people’s local work too.**
 
 On a computer you no longer have, [check access from another device](../01-start-here/04-devices.md#if-you-lose-a-device).
 

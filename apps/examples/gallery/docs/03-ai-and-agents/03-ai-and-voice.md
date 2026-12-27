@@ -11,15 +11,15 @@ You can use Alto without AI. To ask [Chat](01-ask-alto.md) a question or have it
 If you use Claude, [API billing is separate from your subscription](https://support.claude.com/en/articles/9876003-why-is-claude-api-usage-billed-separately-from-my-paid-claude-plan). [Create a Developer API key](https://platform.claude.com/docs/en/get-api-key) for one workspace. Paste it in Settings, never in a message.
 
 1. Sign in to Alto. Open the account menu and choose **Settings → AI & voice**.
-2. Under **Anthropic API key**, enter your key and choose **Save**. If your key is already under **Key on this device**, check the last characters before choosing **Save to account**. Only save a key that belongs to you. You can enter your own above it instead.
+2. Under **Anthropic API key**, enter your key and choose **Save**. If **Key on this device** shows your key, check the last characters and account email. **Save to account** moves that key into your account. If it belongs to someone else, leave it alone and enter yours in the field above.
 3. Open [Ask Alto](01-ask-alto.md#start-a-conversation), choose **+ → Ask** and send a short question. When Chat asks to use AI, check any daily limit before you choose **Allow**.
 
 ## Remove a key
 
-In **Settings → AI & voice**, read the label before choosing **Remove**.
+In **Settings → AI & voice**, check where the key is saved.
 
 - **Encrypted in your Alto account** means the key works wherever you sign in. Sign out to stop using it on this computer. **Remove** affects all your devices.
-- A key under **Key on this device** works while you’re signed out. On a borrowed computer, remove only the device keys you added and [sign out](../04-help/02-your-data.md#leave-a-shared-computer).
+- **Key on this device** works while you’re signed out. On a borrowed computer, use **Remove from this device** only for a key you added. Then [sign out](../04-help/02-your-data.md#leave-a-shared-computer).
 
 If someone else could have seen your key, revoke it with the provider too.
 
@@ -53,6 +53,6 @@ To switch back, select **Alto (built in)** under **AI gateway**. That changes th
 
 In **Settings → AI & voice → Transcription**, start with **This browser**. Availability depends on your browser and language. In Chat, choose **Dictate** beside the message box. Allow the microphone when asked, choose **Stop dictating** when done and check the words before sending.
 
-With **ElevenLabs**, audio goes to ElevenLabs using the separate key you enter here. That key stays on the device even when you sign out. On a shared device, choose **Remove** beside it before leaving.
+With **ElevenLabs**, audio goes to ElevenLabs using the separate key you enter here. Anyone using Alto on that device can keep using the key after you sign out. On a shared device, choose **Remove from this device** beside your key before leaving.
 
 If dictation won’t start, check [the app’s microphone permission](02-app-permissions.md#change-your-answer), the browser’s site permissions and the device’s microphone settings.

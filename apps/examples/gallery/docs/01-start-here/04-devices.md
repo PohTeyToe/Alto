@@ -11,7 +11,7 @@ Open [alto-os.com](https://alto-os.com/) in a browser on your phone or computer.
 | Comes with your Alto account | Stays in the original browser |
 | --- | --- |
 | Files in **Alto cloud** and files shared with you there | Files under **This device** |
-| Your Home layout | Editable apps in **Library → App drafts** |
+| Your Home layout | [Editable apps](../02-apps-and-files/06-send-an-app.md#move-an-editable-draft) in **Library → App drafts** |
 | The built-in AI key you saved to your account | A key you only saved on that device |
 
 Seeing an icon on Home doesn’t tell you where the file is. If you no longer have the first device, check **Library → Alto cloud** and **Shared**. Alto can’t recover a file that only existed on the old device.
@@ -41,6 +41,8 @@ Choose **Sign in**. Your browser opens and brings you back to the app. Check the
 Notifications may show on the lock screen. Choose **Turn off** to stop them here.
 
 ## If you lose a device
+
+If you still have the computer and just want to sign out, [leave a shared computer](../04-help/02-your-data.md#leave-a-shared-computer) instead.
 
 1. Use your device’s lost mode or remote lock if available. See the steps for [iPhone and iPad](https://support.apple.com/en-us/101593) or [Android](https://support.google.com/accounts/answer/6160491?hl=en). If someone else could use your Alto account, [contact us privately](mailto:contact@assistant-ui.com).
 2. On another device, open **Settings → Notifications → Lost a device?**. Follow the link to [your assistant-ui account](https://accounts.assistant-ui.com/account#sessions), sign out the missing device and remove a passkey that only it has. **Alto cloud can keep working there for about an hour.** Data already on the device stays there.
