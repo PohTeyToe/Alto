@@ -23,14 +23,6 @@ const Docs = lazy(() => import("./Docs"));
 /** The docs were Explore's until Dec 2026, at #docs and #docs/<slug>: links to them go on to their own pages. */
 export const docsLink = () => /^#docs(?:\/[\w-]+)?$/.exec(location.hash)?.[0].replace("#", "/");
 
-// The counter demos once lived below the index. Their steps are now part of the working embed project.
-const demoLinks: Record<string, string> = {
-  "#ex-demos": "/docs#examples",
-  "#ex-demo-write": "/docs/embed-an-app#2-write-the-app",
-  "#ex-demo-pack": "/docs/embed-an-app#3-pack-it",
-  "#ex-demo-embed": "/docs/embed-an-app#4-show-it",
-};
-
 const guideRow = (d: Doc) => ({
   id: `doc-${d.slug}`,
   label: docName(d),
@@ -122,17 +114,10 @@ export function Explore({ shell }: { shell?: InShell }) {
     if (!location.hash) scrollTo({ top: 0, behavior: "instant" });
   };
   useEffect(() => {
-    if (page !== "explore" && (page !== "docs" || docAt(path))) return;
-    const follow = () => {
-      if (location.pathname !== path) return;
-      const linked = page === "explore" ? docsLink() : demoLinks[location.hash];
-      if (linked) turnTo(linked, true);
-    };
-    follow();
-    addEventListener("hashchange", follow);
-    return () => removeEventListener("hashchange", follow);
+    const linked = page === "explore" && docsLink();
+    if (linked) turnTo(linked, true);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [page, path]);
+  }, [page]);
   useEffect(() => {
     const back = () => setPath(location.pathname);
     addEventListener("popstate", back);
