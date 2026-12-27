@@ -26,7 +26,8 @@
 //   - An app that draws its own start page (the manifest's alto.startPage: Kit) opens on it, with no file. The files it
 //     makes there are LiveWorkers of their own (<url>/__alto/actor/file-<n>), gone when the stub stops. ?file=<id> opens one,
 //     in this tab where Alto gives it its own, and ?file=stub the stub's own, a new file.
-//   - Its schedules never come due, and signUrl() has no address to sign at.
+//   - Its schedules (workers/cloud/schedules.ts) are kept, replaced and cancelled as in the cloud, but never come due.
+//     signUrl() has no address to sign at, and notify() and what else of ctx only the cloud has throw an error that says so.
 //   - Alto's connections are one stand-in for the page (alto.connections, alto.github: the client's alto:connections
 //     asks go to <url>/__alto/connections) and the LiveWorker (env.alto.connections, env.alto.github) alike:
 //     startStub's `platform.connections`, else none connected: an empty list, and GitHub or atproto "not-connected".
@@ -66,6 +67,20 @@ import { isPlatformHeader } from "../workers/dashboard/src/lib/cloud-headers.ts"
 
 const repo = resolve(import.meta.dirname, "..");
 const OWNER = "simon";
+
+/** Methods of a Durable Object that the stub hasn't, each throwing an error that says so. */
+const onlyCloud = (of, names) =>
+  Object.fromEntries(
+    names.map((name) => [
+      name,
+      () => {
+        throw new Error(`${of}.${name}(): app:stub doesn't have this; the cloud does.`);
+      },
+    ]),
+  );
+const CLOUD_CTX = onlyCloud("ctx", ["waitUntil", "blockConcurrencyWhile", "abort", "acceptWebSocket", "getWebSockets", "getTags", "setWebSocketAutoResponse", "getWebSocketAutoResponse", "getWebSocketAutoResponseTimestamp", "setHibernatableWebSocketEventTimeout", "getHibernatableWebSocketEventTimeout"]);
+// setAlarm is refused in the cloud too: runtime.ts puts its own refusal over this one.
+const CLOUD_STORAGE = onlyCloud("ctx.storage", ["get", "put", "delete", "list", "deleteAll", "transaction", "sync", "setAlarm", "getAlarm", "deleteAlarm", "getCurrentBookmark", "getBookmarkForTime"]);
 
 export async function startStub(app, { env = {}, platform: more = {}, files = {} } = {}) {
   const root = join(repo, "apps", app);
@@ -330,6 +345,7 @@ function ask<T>(type: string, data: Record<string, unknown> = {}, timeoutMs?: nu
   noMethod = runtime.noMethod;
   const { durableStorage } = await server.ssrLoadModule(join(repo, "packages/host-kit/durable-sql.ts"));
   const { Blobs, BlobError, memoryBlobObjects } = await server.ssrLoadModule(join(repo, "workers/cloud/blobs.ts"));
+  const { Schedules } = await server.ssrLoadModule(join(repo, "workers/cloud/schedules.ts"));
   oauth = await server.ssrLoadModule(join(repo, "workers/cloud/oauth-signin.ts"));
   ({ cookieOf } = await server.ssrLoadModule(join(repo, "workers/cloud/cookies.ts")));
   modules = backendModules(`export * from ${JSON.stringify(entry)};`, [className]);
@@ -338,7 +354,6 @@ function ask<T>(type: string, data: Record<string, unknown> = {}, timeoutMs?: nu
 
   await server.listen();
   url = `http://127.0.0.1:${server.httpServer.address().port}`;
-  let schedules = 0;
   const asCloud = (f) => async (...args) => {
     try {
       return await f(...args);
@@ -352,12 +367,16 @@ function ask<T>(type: string, data: Record<string, unknown> = {}, timeoutMs?: nu
     webhookUrl: async () => `${url}/__alto/h`,
     oauthClient: async (name) => oauthClients.get(name),
     sealKey: async () => STUB_SEAL_KEY,
-    schedule: async () => `stub-${++schedules}`,
+    notify: async () => {
+      throw new Error("notify(): this host keeps no notifications.");
+    },
     ...more,
     connections,
   };
-  /** One file's blobs, in tables and objects of its own as in the cloud. */
-  const blobsOf = (blobs) => ({
+  /** One file's blobs and schedules, each file's its own as in the cloud. */
+  const hostOf = (blobs, schedules) => ({
+    schedule: (at, data, options) => schedules.schedule(at, data, options),
+    cancelSchedule: (id) => schedules.cancel(id),
     blobPut: asCloud((key, bytes, options) => blobs.put(key, new Uint8Array(bytes), options)),
     blobHead: async (key) => blobs.head(key),
     blobPart: async (key, n) => (await blobs.part(key, n))?.slice().buffer ?? null,
@@ -366,14 +385,14 @@ function ask<T>(type: string, data: Record<string, unknown> = {}, timeoutMs?: nu
   });
   const makeFile = (id) => {
     const storage = durableStorage(new DatabaseSync(":memory:"));
-    const worker = new LiveWorker({ storage }, { ...env });
-    const blobDb = new DatabaseSync(":memory:");
-    const blobs = new Blobs({
-      exec: (sql, ...params) => (/^\s*SELECT/i.test(sql) ? blobDb.prepare(sql).all(...params) : (blobDb.prepare(sql).run(...params), [])),
-      objects: memoryBlobObjects(),
-    });
+    const worker = new LiveWorker({ ...CLOUD_CTX, storage: { ...CLOUD_STORAGE, ...storage } }, { ...env });
+    // What the cloud's runner keeps of a file in its own database, apart from the app's.
+    const db = new DatabaseSync(":memory:");
+    const exec = (sql, ...params) => db.prepare(sql).all(...params);
+    const blobs = new Blobs({ exec, objects: memoryBlobObjects() });
+    const schedules = new Schedules({ exec, setAlarm: () => {} });
     // What startStub was given (`more`) goes over the stub's own.
-    const its = { ...blobsOf(blobs), ...platform };
+    const its = { ...hostOf(blobs, schedules), ...platform };
     worker.__altoAttach(its, { app: manifest.alto.did, owner: OWNER, version: "0", instance: { className, name: id, owner: OWNER }, origins: [url] });
     const info = async (caller) => stubInfo({ id, className, owner: OWNER, storage: blobs.room() }, caller, await its.profiles(), await its.members());
     return { storage, worker, info };
