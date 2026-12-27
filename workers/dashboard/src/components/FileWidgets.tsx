@@ -5,7 +5,7 @@
 // and are not in the cards: a drag reorders Home's icons, and a frame moved in the document starts over. Nothing in
 // one takes a press: the widget under it opens the file, and a drag moves it. While icons are in hand the frames are
 // out of the way, and each is back over its card once they have settled.
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from "react";
 import { accountNow, onAccount } from "../lib/cloud";
 import type { LiveFile } from "../lib/live-files";
 import { showFileIn } from "../lib/sandbox";
@@ -25,7 +25,7 @@ export interface FileWidget {
   show: () => Promise<{ appId: string; liveFile: LiveFile }>;
 }
 
-/** How much smaller than a page each size's frame is drawn: --k of .widget-frame below. */
+/** How much smaller than a page each size's frame is drawn (.widget-frame's --k). */
 export const WIDGET_SCALE = { small: 0.34, medium: 0.42, large: 0.5 };
 /** A widget's sizes, as its menu has them (MenuParts.tsx MenuChoices). */
 export const WIDGET_SIZES = [
@@ -102,7 +102,7 @@ function Frame({ widget, paused, onState }: { widget: FileWidget; paused: boolea
     return () => sizes.disconnect();
   });
 
-  return /* The card: a file's is the file itself, whose frame is laid over it (.widget-frame); a folder's lists what it holds. */ <div ref={box} className="widget-frame overflow-hidden rounded-widget bg-popover [--k:0.34] absolute opacity-0 [transition:opacity_400ms_ease] data-[size=medium]:[--k:0.42] [&.widget-frame]:data-[size=large]:[--k:0.5] data-shown:opacity-100 [&_iframe]:block [&_iframe]:w-[calc(100%_/_var(--k))] [&_iframe]:h-[calc(100%_/_var(--k))] [&_iframe]:border-0 [&_iframe]:[transform:scale(var(--k))] [&_iframe]:[transform-origin:0_0] [&_iframe]:pointer-events-none" data-size={widget.size} data-shown={shown || undefined} />;
+  return /* The card: a file's is the file itself, whose frame is laid over it (.widget-frame); a folder's lists what it holds. */ <div ref={box} className="widget-frame overflow-hidden rounded-widget bg-popover absolute opacity-0 [transition:opacity_400ms_ease] data-shown:opacity-100 [&_iframe]:block [&_iframe]:w-[calc(100%_/_var(--k))] [&_iframe]:h-[calc(100%_/_var(--k))] [&_iframe]:border-0 [&_iframe]:[transform:scale(var(--k))] [&_iframe]:[transform-origin:0_0] [&_iframe]:pointer-events-none" style={{ "--k": WIDGET_SCALE[widget.size] } as CSSProperties} data-shown={shown || undefined} />;
 }
 
 /** `paused`: icons are in hand, so no frame shows till they settle. `onState`: what each widget's card should say under its frame. */

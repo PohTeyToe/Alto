@@ -3,7 +3,7 @@
 // Canvas's font, sizes and colors (its items.tsx and styles.css), so that nothing moves as its frame comes over this.
 import { useLayoutEffect, useRef, useState } from "react";
 import geist from "../../../../packages/ui/fonts/geist-latin-wght-normal.woff2?url";
-import { ABOUT, NOTES, ROW, SIDE, STEP, TITLE } from "../../../../apps/canvas/src/welcome-words";
+import { ABOUT, NOTES, ROW, SIDE, STEP, TITLE, WIDE } from "../../../../apps/canvas/src/welcome-words";
 
 const FONT = "Alto Welcome";
 let font: Promise<unknown> | undefined;
@@ -14,7 +14,6 @@ const loadFont = () =>
     () => {},
   ));
 
-const WIDE = STEP * NOTES.length - 60;
 /** The board's room beside, over and under what is on it (Canvas's board.tsx viewOf), and the grid its dots are on. */
 const [ACROSS, OVER, GRID] = [64, 76, 24];
 const PAPER = {
@@ -26,7 +25,7 @@ const PAPER = {
 const words = "absolute whitespace-pre-wrap leading-[1.4]";
 const gray = "[--gray:light-dark(#8d8d8d,#9a9a9a)]";
 
-/** `scale`: how much smaller than a page the widget's frame is drawn (FileWidgets.tsx --k). */
+/** `scale`: how much smaller than a page the widget's frame is drawn (FileWidgets.tsx WIDGET_SCALE). */
 export function WelcomeCard({ scale }: { scale: number }) {
   const box = useRef<HTMLSpanElement>(null);
   const [view, setView] = useState<{ x: number; y: number; k: number }>();
@@ -72,11 +71,11 @@ export function WelcomeCard({ scale }: { scale: number }) {
             </svg>
             {ready && (
               <>
-                <span className={`${words} py-1 px-1.5 text-[length:48px] font-medium`} style={{ left: 0, top: 0, width: WIDE }}>
-                  {TITLE}
+                <span className={`${words} py-1 px-1.5 font-medium`} style={{ left: 0, top: TITLE.y, width: WIDE, fontSize: TITLE.size }}>
+                  {TITLE.text}
                 </span>
-                <span className={`${words} py-1 px-1.5 text-[length:20px] text-(--gray)`} style={{ left: 0, top: 84, width: WIDE }}>
-                  {ABOUT}
+                <span className={`${words} py-1 px-1.5 text-(--gray)`} style={{ left: 0, top: ABOUT.y, width: WIDE, fontSize: ABOUT.size }}>
+                  {ABOUT.text}
                 </span>
               </>
             )}
