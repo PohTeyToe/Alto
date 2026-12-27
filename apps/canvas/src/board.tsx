@@ -85,7 +85,7 @@ const DEMO_PROMPTS = [
 
 const NOBODY: readonly Other[] = [];
 
-export function Board({ state, send, canEdit, connection, pictures, keepPicture, pictureMax, here, peers = NOBODY, onPresence, onShare }: {
+export function Board({ state, send, canEdit, connection, pictures, keepPicture, pictureMax, here, peers = NOBODY, onPresence, onShare, note, onCloseNote }: {
   state: State;
   send: Send;
   canEdit: boolean;
@@ -103,6 +103,9 @@ export function Board({ state, send, canEdit, connection, pictures, keepPicture,
   onPresence?: (now: Omit<Presence, "tab">) => void;
   /** Opens Alto's Share sheet for the board. */
   onShare: () => Promise<unknown>;
+  /** What the page itself has to say, with the board's own messages, and what closing one does (its id). */
+  note?: Toast;
+  onCloseNote?: (id: number) => void;
 }) {
   const { items, settings } = state;
   const narrow = useNarrow();
@@ -893,7 +896,10 @@ export function Board({ state, send, canEdit, connection, pictures, keepPicture,
     setIsMaking(false);
   }
   // While it goes on a toast says so, with Stop, and no other message takes its place. Undoing the board stops it too (undo).
-  const shownToasts = useMemo<Toast[]>(() => (isMaking ? [{ id: 0, text: "Drawing your board…", busy: true, action: { label: "Stop", run: () => stopMaking() } }, ...toasts] : toasts), [isMaking, toasts]);
+  const shownToasts = useMemo<Toast[]>(
+    () => [...(isMaking ? [{ id: 0, text: "Drawing your board…", busy: true, action: { label: "Stop", run: () => stopMaking() } }] : []), ...(note ? [note] : []), ...toasts],
+    [isMaking, note, toasts],
+  );
   /** Where a new board of a size goes: the middle of what the person sees, or beside everything when something is there. */
   const roomFor = useEvent((size: { w: number; h: number }): Pt => {
     const r = rect();
@@ -1240,7 +1246,7 @@ export function Board({ state, send, canEdit, connection, pictures, keepPicture,
       >
         Everything on it goes, for everyone on the board. Undo brings it back while this page stays open.
       </Confirm>
-      <Toasts connection={connection} canEdit={canEdit} toasts={shownToasts} onClose={(id) => setToasts((all) => all.filter((t) => t.id !== id))} />
+      <Toasts connection={connection} canEdit={canEdit} toasts={shownToasts} onClose={(id) => (onCloseNote?.(id), setToasts((all) => all.filter((t) => t.id !== id)))} />
     </>
   );
 }

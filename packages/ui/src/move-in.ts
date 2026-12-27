@@ -1,4 +1,7 @@
-import { CloudError, LiveWorker } from "@alto-os/sdk";
+import { alto, CloudError, LiveWorker } from "@alto-os/sdk";
+import { useEffect, useRef, useState } from "react";
+import { carriedOut, errorText, refusedAs } from "./error-text";
+import type { Toast } from "./kit/toasts";
 
 // What a person made in this browser (signed out, or on a file still on this device), on its way into a file of theirs.
 // It leaves this browser once the file has said yes to all of it. A move cut short goes on the next time the same file
@@ -33,6 +36,8 @@ export interface MoveIn {
 /** A move under way: where to, a mark of each part as it went, those the file hasn't said yes to, and a mark of the whole's own. */
 type Move = { to: string; sent: Record<string, string>; asked?: string[]; own?: string };
 const recordKey = (key: string) => `moving:${key}`;
+/** A mark of what was kept when the person closed the note that it stays here: they aren't told again of the same. */
+const hushKey = (key: string) => `moving:${key}:told`;
 
 function recordOf(key: string): Move | undefined {
   try {
@@ -77,9 +82,10 @@ const whereIs = (id: string): Promise<"gone" | "theirs" | "there"> =>
 /**
  * Moves what is kept into its file, and out of this browser once the file has it all. Answers why it stays here, when it
  * does: "waits", as it isn't for this file, or "elsewhere", as part of it went into another file of the person's, where
- * the rest goes. (Nothing for one that began into another account's file: it waits for that account.) One window at a time: a second finds what the first left.
+ * the rest goes. (Nothing for one that began into another account's file: it waits for that account.) `left` hears how
+ * many parts the file hasn't said yes to. One window at a time: a second finds what the first left.
  */
-export function moveIn(m: MoveIn): Promise<"waits" | "elsewhere" | undefined> {
+export function moveIn(m: MoveIn, left: (n: number) => void = () => {}): Promise<"waits" | "elsewhere" | undefined> {
   const move = async () => {
     let record = recordOf(m.key);
     const began = m.read();
@@ -101,9 +107,10 @@ export function moveIn(m: MoveIn): Promise<"waits" | "elsewhere" | undefined> {
       const owes = own !== record.own && !!m.addOwn;
       if (!now || (!parts.length && !owes)) {
         if (now) m.drop();
-        localStorage.removeItem(recordKey(m.key));
+        for (const name of [recordKey(m.key), hushKey(m.key)]) localStorage.removeItem(name);
         return undefined;
       }
+      left(parts.length);
       if (owes) {
         await m.addOwn!(now.own);
         record.own = own;
@@ -127,4 +134,69 @@ export function moveIn(m: MoveIn): Promise<"waits" | "elsewhere" | undefined> {
     }
   };
   return navigator.locks ? navigator.locks.request(recordKey(m.key), move) : move();
+}
+
+/** What the page says of a move, in the app's words. */
+export interface MoveWords {
+  /** While it goes on. */
+  moving: string;
+  /** What may not be in the file: `n` parts, or with none what is the whole's own. */
+  left: (n: number) => string;
+  /** Part of it went into another file, with what to do about it. */
+  elsewhere: Pick<Toast, "text" | "detail">;
+  /** It isn't for this file, with what to do about it. */
+  waits?: Pick<Toast, "text" | "detail">;
+}
+
+/** Below every id an app gives a toast of its own. */
+let ids = -1;
+
+/**
+ * Moves what this browser kept into the file once `ready` (its state is here), and answers the one toast about it, for
+ * the page's Toasts, with what closes it: while it goes on, and when something stays here. When all went, nothing.
+ */
+export function useMoveIn(ready: boolean, moves: () => MoveIn[], words: MoveWords): [Toast | undefined, (id: number) => void] {
+  const [toast, setToast] = useState<Toast>();
+  /** What closing the note that something stays here remembers. */
+  const hush = useRef<() => void>(undefined);
+  const run = async () => {
+    const busy = ids--;
+    let said = false;
+    let after: Toast | undefined;
+    let left = 0;
+    hush.current = undefined;
+    for (const m of moves()) {
+      let mine = 0;
+      try {
+        const how = await moveIn(m, (n) => {
+          mine = n;
+          if (!said) setToast({ id: busy, text: words.moving, busy: true });
+          said = true;
+        });
+        const why = how && words[how];
+        const mark = why && markOf(m.read());
+        if (!why || localStorage.getItem(hushKey(m.key)) === mark || after) continue;
+        after = { id: ids--, ...why };
+        hush.current = () => localStorage.setItem(hushKey(m.key), mark!);
+      } catch (e) {
+        left += mine;
+        hush.current = undefined;
+        alto.reportError("move-in-stopped", refusedAs(e) ?? carriedOut(e));
+        const stay = "Keep this browser's data until everything has moved.";
+        after = { id: ids--, problem: true, text: words.left(left), detail: carriedOut(e) ? stay : `${errorText(e)} ${stay}`, action: { label: "Try again", run: () => void run() } };
+      }
+    }
+    setToast(after);
+  };
+  const begun = useRef(false);
+  useEffect(() => {
+    if (!ready || begun.current) return;
+    begun.current = true;
+    void run();
+  }, [ready]);
+  const close = (id: number) => {
+    if (toast?.id === id && !toast.busy) hush.current?.();
+    setToast((t) => (t?.id === id ? undefined : t));
+  };
+  return [toast, close];
 }

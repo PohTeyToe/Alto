@@ -14,7 +14,7 @@ import { errorText } from "alto-ui/error-text";
 import { Icon, Skeleton, SkeletonReveal, Waiting, type Connection } from "alto-ui/kit";
 import { sameItems, useKept } from "alto-ui/shared-kept";
 import { useCanWrite } from "alto-ui/live";
-import { moveIn as move, type MoveIn } from "alto-ui/move-in";
+import { useMoveIn, type MoveIn, type MoveWords } from "alto-ui/move-in";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { useStatewire, type Statewire } from "statewire";
@@ -193,14 +193,7 @@ function LiveBoard({ worker, moveIn }: { worker: LiveWorker; moveIn: string[] })
     const timer = setTimeout(() => alto.reportError("presence-unseen"), 10_000);
     return () => clearTimeout(timer);
   }, [unseen]);
-  const moving = useRef(false);
-  useEffect(() => {
-    if (!state || moving.current || !moveIn.length) return;
-    moving.current = true;
-    void (async () => {
-      for (const key of moveIn) await move(moveOf(key, worker.id, getState as () => State, commands));
-    })().catch((e: unknown) => console.error("[canvas] this browser's board didn't all move into the file; it stays here, and moves on the next open:", e));
-  }, [state, commands, moveIn]);
+  const [note, closeNote] = useMoveIn(!!state, () => moveIn.map((key) => moveOf(key, worker.id, getState as () => State, commands)), MOVE_WORDS);
   // The others, by the names their accounts have; one whose account shows none is a guest. An agent, by its own.
   const others = useMemo(
     () => (state?.peers ?? []).filter((p) => p.tab !== tab).map((p) => (p.agent ? { ...p, name: agentNames[p.id]?.name ?? p.name, unverified: agentNames[p.id]?.unverified } : { ...p, name: profileNames[p.user] || p.name })),
@@ -218,6 +211,8 @@ function LiveBoard({ worker, moveIn }: { worker: LiveWorker; moveIn: string[] })
       peers={others}
       onPresence={here ? onPresence : undefined}
       onShare={() => alto.share(worker.id)}
+      note={shownInside ? undefined : note}
+      onCloseNote={closeNote}
     />
   );
 }
@@ -285,6 +280,13 @@ function moveOf(key: string, to: string, board: () => State, send: Send): MoveIn
 function dropKept(key: string) {
   for (const name of Object.keys(localStorage)) if (name === key || name.startsWith(`${key}/image/`)) localStorage.removeItem(name);
 }
+
+const MOVE_WORDS: MoveWords = {
+  moving: "Moving your board from this device…",
+  left: (n) => (n ? `${n} ${n === 1 ? "item" : "items"} may still be only on this device` : "The board's settings may still be only on this device"),
+  elsewhere: { text: "Part of a board you made signed out may still be only on this device", detail: "To finish, open the board it was moving into in this browser." },
+  waits: { text: "A board you made signed out is still only on this device", detail: "Make a new board in this browser, and it moves in." },
+};
 
 /** Too much for a link: what it holds, and the two ways on. */
 const TOO_BIG = "A board shared by a link holds about 500 KB. Take some pictures or drawing off it, or sign in to share it from your account.";

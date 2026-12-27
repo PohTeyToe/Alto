@@ -13,7 +13,8 @@ import { errorText } from "alto-ui/error-text";
 import { Confirm, Icon, IconButton, Item, Menu, Toasts, Waiting, useDraft, useNarrow, type Toast } from "alto-ui/kit";
 import { sameItems, useKept } from "alto-ui/shared-kept";
 import { useCanWrite } from "alto-ui/live";
-import { useEffect, useRef, useState, type KeyboardEvent, type MouseEvent, type PointerEvent } from "react";
+import { useMoveIn, type MoveIn, type MoveWords } from "alto-ui/move-in";
+import { useEffect, useMemo, useRef, useState, type KeyboardEvent, type MouseEvent, type PointerEvent } from "react";
 import { createRoot } from "react-dom/client";
 import { useStatewire, type Statewire } from "statewire";
 import { COLORS, MAX_CHARS, MAX_NOTES, SIZE, freeSpot, place, type Color, type Note, type State } from "../backend/src/board";
@@ -44,17 +45,12 @@ function optimistic(draft: State, command: Statewire.Command<Commands>) {
   if (command.method === "move") Object.assign(note, place(command.params[1], command.params[2]));
 }
 
-/** The person's own board, live for everyone on it. `moveIn`: where this browser kept stickies (kept), to move into it. */
+/** The person's own board, live for everyone on it. `moveIn`: where this browser kept stickies (kept), to move into it (moveOf). */
 function LiveBoard({ worker, moveIn }: { worker: LiveWorker; moveIn: string[] }) {
   const [transport] = useState(() => cloudTransport<State, Commands>(worker));
-  const { state, commands, connection } = useStatewire<State | undefined, Commands>({ transport, optimistic });
+  const { state, getState, commands, connection } = useStatewire<State | undefined, Commands>({ transport, optimistic });
   const canEdit = useCanWrite(worker);
-  const moving = useRef(false);
-  useEffect(() => {
-    if (!state || moving.current || !moveIn.length) return;
-    moving.current = true;
-    void moveKept(moveIn, commands).catch((e: unknown) => console.error("[stickies] this browser's stickies didn't all move into the board; they stay here, and move on the next open:", e));
-  }, [state, commands, moveIn]);
+  const [note, closeNote] = useMoveIn(!!state, () => moveIn.map((key) => moveOf(key, worker.id, getState as () => State, commands)), MOVE_WORDS);
   if (!state)
     return (
       <>
@@ -62,7 +58,7 @@ function LiveBoard({ worker, moveIn }: { worker: LiveWorker; moveIn: string[] })
         <Bar />
       </>
     );
-  return <Board state={state} send={commands} canEdit={canEdit} connection={connection} />;
+  return <Board state={state} send={commands} canEdit={canEdit} connection={connection} note={note} onCloseNote={closeNote} />;
 }
 
 /** Where this browser keeps a board: the one made signed out, or a file's while it is on this device. */
@@ -81,16 +77,41 @@ function boardIn(text: string, was?: State): State | undefined {
 }
 const kept = (key: string) => boardIn(localStorage.getItem(key) ?? "");
 
-/**
- * Moves the stickies this browser kept into the file, oldest first, each under its own id and where it was: one the
- * file has already (a move cut short, run again) adds nothing. A board leaves this browser once all of it is in the file.
- */
-async function moveKept(keys: string[], send: Send) {
-  for (const key of keys) {
-    for (const note of kept(key)?.notes ?? []) await send.add(note.id, note.color, note.x, note.y, note.text);
-    localStorage.removeItem(key);
-  }
+/** How the stickies this browser kept under `key` move into the file `to` (alto-ui/move-in): one by one, oldest first, each under its own id and where it was. */
+function moveOf(key: string, to: string, board: () => State, send: Send): MoveIn {
+  return {
+    key,
+    to,
+    read: () => {
+      const state = kept(key);
+      return state && { parts: state.notes.map(({ id, color, x, y, text }) => ({ id, what: { color, x, y, text } })) };
+    },
+    takes: () => true,
+    has: (id) => board().notes.some((n) => n.id === id),
+    next: ([first]) => [first!],
+    add: async (parts) => {
+      for (const { id, what } of parts) {
+        const { color, x, y, text } = what as Note;
+        await send.add(id, color, x, y, text);
+      }
+    },
+    change: async (parts) => {
+      for (const { id, what } of parts) {
+        const { color, x, y, text } = what as Note;
+        await send.write(id, text);
+        await send.paint(id, color);
+        await send.move(id, x, y);
+      }
+    },
+    drop: () => localStorage.removeItem(key),
+  };
 }
+
+const MOVE_WORDS: MoveWords = {
+  moving: "Moving your stickies from this device…",
+  left: (n) => `${n} ${n === 1 ? "sticky" : "stickies"} may still be only on this device`,
+  elsewhere: { text: "Some stickies you made signed out may still be only on this device", detail: "To finish, open the board they were moving into in this browser." },
+};
 
 /** A board kept in this browser only, under `storage`: nobody else is on it and agents can't reach it. Every window that has it open shares it (alto-ui/shared-kept). */
 function LocalBoard({ storage }: { storage: string }) {
@@ -114,10 +135,12 @@ function LocalBoard({ storage }: { storage: string }) {
 /**
  * The board: its stickies, each where it was put, and the ways to put one up: New, or a double click on the ground,
  * which puts it there. On a phone they are a list, newest first: there is no room to place them. `connection`: the
- * file's, for one that is live.
+ * file's, for one that is live. `note`: what the page itself has to say, with the board's own messages, and what closing
+ * one does (its id).
  */
-function Board({ state, send, canEdit, connection = HERE }: { state: State; send: Send; canEdit: boolean; connection?: Connection }) {
+function Board({ state, send, canEdit, connection = HERE, note, onCloseNote }: { state: State; send: Send; canEdit: boolean; connection?: Connection; note?: Toast; onCloseNote?: (id: number) => void }) {
   const [toasts, setToasts] = useState<Toast[]>([]);
+  const shown = useMemo(() => (note ? [note, ...toasts] : toasts), [note, toasts]);
   const [removing, setRemoving] = useState<Note>();
   /** The sticky just put up here, which takes the caret; and the color the next one has, the last one picked. */
   const [fresh, setFresh] = useState<string>();
@@ -190,7 +213,7 @@ function Board({ state, send, canEdit, connection = HERE }: { state: State; send
       <Confirm open={!!removing} onOpenChange={(open) => !open && setRemoving(undefined)} title="Remove this sticky?" action="Remove" onAction={() => remove(removing!)}>
         It's gone for everyone on the board.
       </Confirm>
-      <Toasts connection={connection} canEdit={canEdit} toasts={toasts} onClose={(id) => setToasts((all) => all.filter((t) => t.id !== id))} />
+      <Toasts connection={connection} canEdit={canEdit} toasts={shown} onClose={(id) => (onCloseNote?.(id), setToasts((all) => all.filter((t) => t.id !== id)))} />
     </>
   );
 }
@@ -330,13 +353,11 @@ function Page({ worker, local, problem, moveIn = [] }: Shown) {
 async function start(): Promise<Shown> {
   const signedOut = (e: unknown) => e instanceof CloudError && e.code === "signed-out";
   let id: string | undefined;
-  const moveIn: string[] = [];
   try {
     const file = await alto.liveFile();
     // A file on this device has no LiveWorker behind it yet: its board stays in this browser until it does.
     if (file && !file.actor) return { local: localKey(file.id) };
     id = file?.actor ?? (await alto.files.open({ kind: "Stickies" }))?.ids[0];
-    if (file) moveIn.push(localKey(file.id));
   } catch (e) {
     if (signedOut(e)) return { local: localKey() };
     return { problem: `Open Stickies from Alto. (${errorText(e)})` };
@@ -346,8 +367,7 @@ async function start(): Promise<Shown> {
     const worker = await alto.liveWorkers.open(id);
     // Every board this browser kept (made signed out, with no file or on a file on this device) goes into the
     // person's own board, never one shared with them: a person has one board.
-    if (worker.roles.includes("owner")) moveIn.push(...Object.keys(localStorage).filter((key) => key === LOCAL_KEY || key.startsWith(`${LOCAL_KEY}:`)));
-    return { worker, moveIn: [...new Set(moveIn)] };
+    return { worker, moveIn: worker.roles.includes("owner") ? Object.keys(localStorage).filter((key) => key === LOCAL_KEY || key.startsWith(`${LOCAL_KEY}:`)) : [] };
   } catch (e) {
     // Signed out too: a board kept here in its place would pass for the file. In a tab Alto says so over the page, with
     // Sign in.
