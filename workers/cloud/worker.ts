@@ -1349,7 +1349,7 @@ export function aiGrant(exports: any, user: string, app: string): AiGrant {
   const account = exports.AiAccount.getByName(user);
   return {
     async ask() {
-      const r: { refused: string } | { ok: true; instead?: InsteadAnswers } = await account.grant(await storageDid(exports, app));
+      const r: { refused: string } | { ok: true; instead: InsteadAnswers } = await account.grant(await storageDid(exports, app));
       return "refused" in r ? REFUSALS[r.refused]!() : { instead: r.instead };
     },
     async refusedProvider(asked) {

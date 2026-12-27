@@ -125,8 +125,7 @@ export async function aiByRole(
   if (!body) return refusal({ status: 413, type: "invalid_request_error", code: "too-large", message: "The AI request is over 4 MB." });
   const headers = new Headers({ "content-type": "application/json", "ai-language-model-streaming": String(call.streaming) });
   if (call.modelId) headers.set("ai-language-model-id", call.modelId);
-  // None from an AiAccount still on the version before: the holder does as it did then.
-  if (granted.instead) headers.set(AI_INSTEAD_HEADER, Object.entries(granted.instead).map(([use, { ok }]) => (ok ? use : `!${use}`)).join(",") || "none");
+  headers.set(AI_INSTEAD_HEADER, Object.entries(granted.instead).map(([use, { ok }]) => (ok ? use : `!${use}`)).join(",") || "none");
   let res = await toHolder(exports, { user, role: "ai-gateway", holder, caller, path: AI_GATEWAY_PATH, headers, body, signal: call.signal });
   // A holder on a build from before the Alto rename serves only the old path, and answers 404 at the new one.
   if (res.status === 404) {
@@ -143,7 +142,7 @@ export async function aiByRole(
 
 /** The person's AI grant for one app (AiAccount): asked for before a call, and told of a provider its holder has no key for. */
 export interface AiGrant {
-  ask(): Promise<GatewayRefusal | { instead?: InsteadAnswers }>;
+  ask(): Promise<GatewayRefusal | { instead: InsteadAnswers }>;
   refusedProvider(asked: string): Promise<void>;
 }
 
