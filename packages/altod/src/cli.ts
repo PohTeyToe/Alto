@@ -23,9 +23,9 @@ const MAX_STORAGE_MB = Math.floor(Number.MAX_SAFE_INTEGER / BYTES_PER_MB);
 const USAGE = `altod: an Alto host on this machine; each live file runs walled off in a box of its own.
 Run it as: ${ALTOD} <command>
 
-  init [--name <your name>] [--data <dir>]
+  init [--name <your name>] [--password-stdin] [--data <dir>]
       Makes this host's owner, and asks for the password that approves Alto on it.
-      For scripts, pass --name and read the password from stdin with --password-stdin.
+      With --password-stdin, also pass --name.
   start [--port 8787] [--listen 127.0.0.1] [--origin <url>] [--data <dir>]
         [--always-on] [--local-network] [--box-memory-mb ${DEFAULT_LIMITS.memoryMb}] [--call-ms ${DEFAULT_LIMITS.callMs}] [--max-boxes 32]
         [--storage-mb ${DEFAULT_STORAGE_MB}]
@@ -37,13 +37,15 @@ Run it as: ${ALTOD} <command>
       --origin is the address Alto reaches it at, https on port 443 with no port in it
       (https://home-server.example.ts.net). The default is http://localhost:<port>, or http://localhost
       on port 80, which Alto on this machine can use.
-  passwd [--data <dir>]
+  passwd [--password-stdin] [--data <dir>]
       Changes the password, and signs every Alto shell and every agent out of this host.
   devices [--data <dir>]
       Lists the Alto shells and the agents signed in to this host.
   revoke <device> [--data <dir>]
       Signs one of them out: <device> is its id from the devices command.
 
+  --password-stdin reads a single line for init or passwd. It keeps spaces and removes
+  one optional final LF or CRLF.
   --data defaults to ~/Library/Application Support/altod on macOS, and $XDG_DATA_HOME/altod
   (~/.local/share/altod) on Linux. When both altod and apposd folders exist, a database
   in altod takes precedence. If only apposd has one, altod uses it in place.
@@ -295,6 +297,8 @@ async function readPassword(fromStdin: boolean): Promise<string> {
     const password = Buffer.concat(chunks)
       .toString("utf8")
       .replace(/\r?\n$/, "");
+    if (/[\r\n]/.test(password))
+      throw new Usage("Pass a single line to --password-stdin, optionally ending in LF or CRLF.");
     if (password.length < MIN_PASSWORD) throw new Usage(`A password is at least ${MIN_PASSWORD} characters.`);
     return password;
   }

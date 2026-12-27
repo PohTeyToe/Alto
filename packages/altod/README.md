@@ -493,6 +493,9 @@ Run `node packages/altod/src/cli.ts help` (or `--help`, `-h`) to list the comman
   code `2` and leaves the owner and password unchanged.
 - For scripted setup, pipe the password into `node packages/altod/src/cli.ts init --name "Your Name" --password-stdin`.
   If `--name` is missing or has no visible characters, `init` exits with code `2` before writing any files.
+  To change the password, pipe the new one into `altod passwd --password-stdin`. Both commands read a single line
+  with an optional final LF or CRLF. They keep leading and trailing spaces. Any other CR or LF makes the command
+  exit with code `2` before creating an owner or changing the password.
 - `--origin`: the address shells reach this host at. It defaults to `http://localhost:<port>`, or `http://localhost`
   on port 80. Every sign-in and proof is checked against it.
 - `--always-on`: tells Alto this is a server that stays up.
