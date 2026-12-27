@@ -245,7 +245,15 @@ export function moveIn(m: MoveIn, left: (n: number) => void = () => {}, yes?: Au
         keep(recordKey(m.key), record);
         left(--more);
       };
-      if (added.length) await m.add(added, got);
+      if (added.length)
+        await m.add(added, got).catch((e: unknown) => {
+          // Refused: some of it may be in, and the rest isn't deleted there but was never taken.
+          if (!carriedOut(e)) {
+            delete record.step;
+            keep(recordKey(m.key), record);
+          }
+          throw e;
+        });
       for (const p of [...step, ...[...inCopy].map((id) => byId.get(id)!)]) record.sent[p.id] = markOf(p.what);
       delete record.asked;
       delete record.step;

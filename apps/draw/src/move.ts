@@ -61,6 +61,7 @@ export function moveOf({ key, id }: OldBoard, to: string, board: () => readonly 
     },
     empty: () => !board().length,
     there: (stroke) => board().find((s) => s.id === stroke),
+    whole: true,
     next: (left) => left.slice(0, batches(left.map((p) => p.what as Stroke))[0]!.length),
     add: (parts) => takeIn(parts.map((p) => p.what as Stroke)),
     drop: () => localStorage.removeItem(key),
