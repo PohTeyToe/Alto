@@ -27,7 +27,7 @@ import { Usage, flag, has, parseArgs } from "./args.ts";
 import { callersMistake } from "./exit.ts";
 import { SignedOut, discoverIssuer, hostIssuer, isLoopback, signInFetch } from "./auth.ts";
 import { configDir, readJson } from "./config.ts";
-import { siteOf } from "./self-update.ts";
+import { signedInSite } from "./site.ts";
 
 /** The actions a host sign-in asks for: what `alto host` does, and nothing else. */
 const HOST_SCOPES = ["apps:list", "files:create"] as const;
@@ -164,7 +164,7 @@ async function newFile(host: string, app: string, options: { className?: string 
     if (error instanceof Refused && error.code === "bundle-unknown") throw new Usage(`${host} has no build of ${did}. Give its bundle instead (a .wbn URL, an install link or a file).`);
     throw error;
   }
-  return { ...made, link: `${siteOf().replace(/\/+$/, "")}/apps/${made.id}` };
+  return { ...made, link: `${signedInSite()}/apps/${made.id}` };
 }
 
 export const HOST_HELP = `  alto host login <host>         Sign this machine's agent in to a personal host so it can list apps, make files and

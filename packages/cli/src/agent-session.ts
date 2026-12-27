@@ -35,7 +35,7 @@ import { SignedOut, deviceHeaders } from "./auth.ts";
 import { configDir, readJson, writeJson } from "./config.ts";
 import { defaultCredentialsFile } from "aui-auth/cli";
 import { Refused, hostOrigin, personalSignIn, type Out } from "./host.ts";
-import { siteOf } from "./self-update.ts";
+import { signedInSite } from "./site.ts";
 
 const ROUTE = "/api/cloud/cli/agents";
 /** On a personal host that runs agent sessions. */
@@ -210,7 +210,7 @@ async function refresh(key: string, id: string): Promise<string> {
 export async function sessionCommand(argv: string[], io: Out): Promise<number> {
   const [sub = "ls", ...rest] = argv;
   const args = parseArgs(rest, ["json", "view"]);
-  const host = hostOrigin(flag(args, "host") ?? siteOf());
+  const host = hostOrigin(flag(args, "host") ?? signedInSite());
   const json = has(args, "json");
   const pos = args._;
   // `headers` reads the grant kept here: no lookup, so harness-launcher's headersCommand stays quick.

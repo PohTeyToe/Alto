@@ -36,11 +36,12 @@ import { bytesHash, isSigned, isWebBundle, signBundle as signApp } from "../../.
 import { compressP384, toMultikey } from "../../../workers/dashboard/src/lib/swbn/keys.ts";
 import { CHANNEL_NAME } from "../../../workers/dashboard/src/lib/swbn/manifest.ts";
 import { platformFields, withPlatformFields } from "../../../workers/dashboard/src/lib/swbn/platform-key.ts";
-import { MintRefused, signSecretsWithMint } from "../../../apps/mint/cli/sign-client.ts";
+import { MINT_HOST, MintRefused, signSecretsWithMint } from "../../../apps/mint/cli/sign-client.ts";
 import { SAFARI_BRIDGE_PATH, serveSafariBridge } from "./safari-bridge.mjs";
 import { SignedOut } from "../src/auth.ts";
 import { configDir } from "../src/config.ts";
 import { installedDir } from "../src/edition.ts";
+import { DEFAULT_SITE, OLD_SITE, signedInSite, siteOf } from "../src/site.ts";
 import { asRelease, compareReleases, isDisplayVersion, MAX_BUILD, minimumBuildError, parseBuild, releaseLabel, sameRelease } from "../../../workers/dashboard/src/lib/swbn/release.ts";
 
 /**
@@ -100,7 +101,8 @@ const USAGE =
   "  alto --version\n" +
   "  token: push's --token, $ALTO_TOKEN, or a .alto-token file in the Alto repo or this folder\n" +
   "  url:   push's --url, $ALTO_URL, default http://localhost:10031 (Alto's dev server)\n" +
-  "  cloud: secrets' --cloud or git-setup's origin, else $ALTO_SITE, else https://appos.assistant-ui.workers.dev\n" +
+  "  cloud: secrets' --cloud or git-setup's origin, else $ALTO_SITE, else https://alto-os.com (secrets: its older\n" +
+  "         address, https://appos.assistant-ui.workers.dev, while you are signed in only there)\n" +
   "  ALTO_NO_BROWSER=1: git's sign-in (git-credential) asks you to paste the page it lands on, opening no browser\n" +
   "  did:   the key's did:key by default; did:web:… or did:plc:… for published apps\n" +
   "  build: alto.build in the manifest, one number per bundle. alto.minimumBuild (1 up to the build) is the\n" +
@@ -1060,9 +1062,6 @@ function openInBrowser(link) {
   } catch {}
 }
 
-/** The shell `alto dev`'s link names: --url, else $ALTO_URL, else alto-os.com. */
-const DEV_SHELL = "https://alto-os.com";
-
 /**
  * The port and key of a folder's dev link, kept beside its dev key (0600): the same folder gets the same link every
  * run, so a dev page left open picks up again when alto dev runs again. A new folder gets a free port and 32 random
@@ -1173,9 +1172,9 @@ function devServer(port, key, origins) {
 async function dev(target, opts) {
   const dir = pathArg(target);
   if (!existsSync(dir) || !statSync(dir).isDirectory()) die("alto dev takes an app folder.");
-  const shell = (opts.url ?? process.env.ALTO_URL ?? DEV_SHELL).replace(/\/+$/, "");
+  const shell = (opts.url ?? process.env.ALTO_URL ?? DEFAULT_SITE).replace(/\/+$/, "");
   const shellOrigin = URL.parse(shell)?.origin;
-  if (!shellOrigin || shellOrigin === "null") die(`--url must be Alto's address, like ${DEV_SHELL}.`);
+  if (!shellOrigin || shellOrigin === "null") die(`--url must be Alto's address, like ${DEFAULT_SITE}.`);
   const json = !!opts.json;
   /** One line for people, or with --json one JSON line, for the dev server's relay and agents. */
   const tell = (data, text) => (json ? console.log(JSON.stringify(data)) : console.log(text));
@@ -1186,7 +1185,7 @@ async function dev(target, opts) {
     if (!Number.isInteger(port) || port < 1024 || port > 65535) die(`--port must be a port from 1024 to 65535, got ${opts.port}.`);
   }
   // The shells whose dev page may take the builds: the one the link names, alto-os.com and the Alto cloud's.
-  const server = devServer(port, kept.key, [...new Set([shellOrigin, DEV_SHELL, new URL(DEFAULT_CLOUD).origin])]);
+  const server = devServer(port, kept.key, [...new Set([shellOrigin, DEFAULT_SITE, OLD_SITE])]);
   await server.listen().catch((e) =>
     die(e.code === "EADDRINUSE" ? `Port ${port} is in use: is alto dev already running for this folder? Stop it, or pass --port <port>.` : `Couldn't serve on 127.0.0.1:${port}: ${e.message}`),
   );
@@ -1332,7 +1331,7 @@ async function secrets(target, opts) {
   if (!key && opts.did && declared && opts.did !== declared) die(`The manifest's alto.did is ${declared} but --did is ${opts.did}.`);
   const did = key ? resolveDid(opts.did, key, declared) : (opts.did ?? declared);
   if (!key && !parseDid(did)) die(`"${did}" is not a supported DID.`);
-  const cloud = (opts.cloud ?? siteOf()).replace(/\/+$/, "");
+  const cloud = (opts.cloud ?? signedInSite()).replace(/\/+$/, "");
   const mint = key ? undefined : mintFor(opts.mint, cloud);
   const b64 = (b) => Buffer.from(b).toString("base64url");
   const text = Buffer.from(JSON.stringify(values));
@@ -1351,6 +1350,9 @@ async function secrets(target, opts) {
   console.log(`${did}: ${names.length ? names.join(", ") : "no secrets"} set (revision ${answer.rev}).`);
 }
 
+/** The Alto cloud's two addresses. */
+const ALTO_CLOUD = [DEFAULT_SITE, OLD_SITE];
+
 /**
  * The Mint that signs: --mint (https, or http on this machine), else the Alto cloud's own when the secrets go there.
  * Never one inferred from another host: the sign-in goes to it.
@@ -1361,8 +1363,13 @@ function mintFor(flag, cloud) {
     if (!u || !(u.protocol === "https:" || (u.protocol === "http:" && ["localhost", "127.0.0.1", "[::1]"].includes(u.hostname)))) die(`--mint is an https origin, not ${flag}.`);
     return u.origin;
   }
-  if (URL.parse(cloud)?.origin === new URL(DEFAULT_CLOUD).origin) return new URL(DEFAULT_CLOUD).origin;
-  die(`alto secrets without --key: name the Mint that holds the app's key with --mint <origin> (the Alto cloud's is ${DEFAULT_CLOUD}).`);
+  const origin = URL.parse(cloud)?.origin;
+  if (ALTO_CLOUD.includes(origin)) {
+    // MINT_TOKEN goes to MINT_HOST alone (sign-client.ts), the same Mint at either address.
+    const token = process.env.MINT_TOKEN && URL.parse(MINT_HOST)?.origin;
+    return ALTO_CLOUD.includes(token) ? token : origin;
+  }
+  die(`alto secrets without --key: name the Mint that holds the app's key with --mint <origin> (the Alto cloud's is ${DEFAULT_SITE}).`);
 }
 
 /** The secrets' signature from the Mint at `mint`, with the key it holds for the app (apps/mint/cli/sign-client.ts). */
@@ -1370,7 +1377,7 @@ async function mintSecretsSig(payload, mint) {
   try {
     return await signSecretsWithMint(payload, mint);
   } catch (e) {
-    if (e instanceof SignedOut) die(`alto secrets without --key signs through Mint at ${mint}: sign in there first (alto login), or pass --key.`);
+    if (e instanceof SignedOut) die(`alto secrets without --key signs through Mint at ${mint}: sign in there first (alto login ${mint}), or pass --key.`);
     if (e instanceof MintRefused && e.code === "not-held") die(`${e.message} Pass --key <keyfile> to sign with your own.`);
     die(`Mint at ${mint} didn't sign the secrets: ${e.message}`);
   }
@@ -1386,9 +1393,6 @@ async function mintSecretsSig(payload, mint) {
 // one Alto (--origin) and answers git about nothing else, so a helper entry that git runs for other hosts can't make
 // it sign in or ask for consent anywhere else. `alto git-setup` points git at it for that origin.
 
-const DEFAULT_CLOUD = "https://appos.assistant-ui.workers.dev";
-/** Alto's site: ALTO_SITE when set and not empty, as the CLI reads it (packages/cli/src/self-update.ts siteOf). */
-const siteOf = () => process.env.ALTO_SITE || DEFAULT_CLOUD;
 /** The user name git sends with the token; Alto reads only the password. */
 const GIT_USERNAME = "alto";
 /** A token with less than this left is refreshed first, so a clone or push that starts on it finishes on it. */
@@ -1472,6 +1476,8 @@ function gitTarget(cred, pinned) {
   if (!path) throw new GitError(`git didn't say which repository on ${host} it wants. Run alto git-setup ${origin}, which sets credential.useHttpPath.`);
   const segments = path.split("/").filter(Boolean);
   if (segments.length < 2 || segments.some((s) => s === "." || s === "..")) return undefined;
+  // alto-os.com's repositories are the same ones, and its OAuth names each by the older address: one sign-in for both.
+  if (origin === DEFAULT_SITE) origin = OLD_SITE;
   const resource = `${origin}/${segments.map(encodeURIComponent).join("/")}`;
   return { origin, resource, file: join(gitDir(), `${sha256Hex(resource).slice(0, 40)}.json`) };
 }
@@ -1952,15 +1958,14 @@ const GIT_HELPER = " git-credential --origin ";
  * the empty entry after it keeps git from running it. A helper git runs after it (one set later in the global
  * config, or in a repository's) still gets git's `store`, with the token: it says which.
  */
-function gitSetup(target) {
-  const raw = (target ?? siteOf()).replace(/\/+$/, "");
+function gitSetupFor(raw) {
   let u;
   try {
     u = new URL(raw);
   } catch {
-    die(`${raw} is not a URL. Give Alto's origin, like ${DEFAULT_CLOUD}.`);
+    die(`${raw} is not a URL. Give Alto's origin, like ${DEFAULT_SITE}.`);
   }
-  if (u.origin !== raw) die(`Give Alto's origin only, like ${DEFAULT_CLOUD}.`);
+  if (u.origin !== raw) die(`Give Alto's origin only, like ${DEFAULT_SITE}.`);
   if (u.protocol !== "https:" && !(u.protocol === "http:" && LOOPBACK_HOSTS.has(u.hostname))) die("git signs in to Alto over https (or http to this machine).");
   // The CLI that runs now, as git will run it: the script node started (this file is a module of it), by the install's
   // own path, which every update keeps, not the folder of the release it is now (edition.ts), which a later one deletes.
@@ -2011,8 +2016,17 @@ function gitSetup(target) {
   for (const h of after) {
     console.error(`\nWarning: git also runs the credential helper "${h.value}" (${h.scope} config) for ${u.origin}, after Alto's.`);
     console.error("It gets git's store, with Alto's token, and may keep it. Set it for the hosts it's for (credential.<url>.helper),");
-    console.error(`or remove it there; for the global config, running alto git-setup again puts Alto's section last.`);
+    console.error(`or remove it there; for the global config, running alto git-setup ${u.origin} again puts Alto's section last.`);
   }
+}
+
+/**
+ * `alto git-setup [<origin>]`: git's sign-in for that Alto, else for the Alto site. A machine set up for the site's
+ * older address (the default until 0.1.6) has clones from there, so that one is brought up to date along with it.
+ */
+function gitSetup(target) {
+  const old = target === undefined && !process.env.ALTO_SITE && helpersFor(OLD_SITE).some((h) => h.scope === "global" && h.value.includes(`${GIT_HELPER}'${OLD_SITE}'`));
+  for (const origin of old ? [OLD_SITE, DEFAULT_SITE] : [target ?? siteOf()]) gitSetupFor(origin.replace(/\/+$/, ""));
 }
 
 /**

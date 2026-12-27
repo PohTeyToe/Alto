@@ -48,6 +48,7 @@ import { RELEASES } from "./edition.ts";
 import { alive as isAlive } from "./proc.ts";
 import { RELEASE_KEYS, sha256Of, verifyRelease } from "./release.ts";
 import { refreshPlugin, refreshShim, retireOldPackage } from "./setup.ts";
+import { siteOf } from "./site.ts";
 import { CLI_DIR, RUNNING_DIR, autoUpdateOff, contractOnDisk, installOf, newerVersion, stampOnDisk, updateCommand } from "./update.ts";
 
 /** An Alto CLI: its version (package.json), build stamp (dist/stamp.json) and the Board CLI contract it speaks. */
@@ -62,9 +63,6 @@ const OLD_PACKAGE = "appos-cli";
 const isPackage = (name: unknown): name is string => name === PACKAGE || name === OLD_PACKAGE;
 /** The package a CLI folder holds: npm names the folder after it. */
 const packageIn = (cliDir: string) => (basename(cliDir) === OLD_PACKAGE ? OLD_PACKAGE : PACKAGE);
-/** The Alto site this CLI updates from (ALTO_SITE: another, such as a site on this machine). */
-export const DEFAULT_SITE = "https://appos.assistant-ui.workers.dev";
-export const siteOf = () => (process.env.ALTO_SITE || DEFAULT_SITE).replace(/\/+$/, "");
 /** How often a command starts a check at most; one that `alto agent` or a refusal forces, at most once a minute. */
 const CHECK_EVERY_MS = 3600_000;
 const FORCED_EVERY_MS = 60_000;

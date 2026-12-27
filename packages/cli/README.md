@@ -15,7 +15,7 @@ the Board is the one app with events and hooks here (`src/edition.ts` says which
 Needs Node 22.18 or later.
 
 ```sh
-npm i -g --allow-remote=all 'https://appos.assistant-ui.workers.dev/alto-cli.tgz'
+npm i -g --allow-remote=all 'https://alto-os.com/alto-cli.tgz'
 alto attach '<board URL or address>'
 ```
 
@@ -34,7 +34,7 @@ Switching from the Board CLI installed with npm is one line, which the Board CLI
 `@agentbase/board` offers to run:
 
 ```sh
-npm i -g --allow-remote=all 'https://appos.assistant-ui.workers.dev/alto-cli.tgz' && npm rm -g @agentbase/board && alto setup
+npm i -g --allow-remote=all 'https://alto-os.com/alto-cli.tgz' && npm rm -g @agentbase/board && alto setup
 ```
 
 The first alto command on a machine that ran the Board CLI copies `~/.config/board` to `~/.config/alto` (the boards
@@ -81,8 +81,8 @@ in Trash too; `--json`). `alto drive rename <file> <new name>` renames one, name
 plan`) or its name; a name taken in its folder is refused, as in Alto. `alto drive rm <file>` moves one to Trash,
 where it is deleted for good after 30 days, and `alto drive restore <file>` takes it back (`alto drive ls --all`
 lists Trash); only Alto itself deletes a file at once. All use your sign-in with the cloud (`alto
-login <host>`), at `https://appos.assistant-ui.workers.dev` unless `--host` or `ALTO_SITE` names another
-(`src/drive.ts`).
+login <host>`), at `https://alto-os.com` unless `--host` or `ALTO_SITE` names another (`src/drive.ts`). A machine signed
+in only at the site's older address, `https://appos.assistant-ui.workers.dev`, goes on with that sign-in (`src/site.ts`).
 
 ## What waits, and when it is handled
 

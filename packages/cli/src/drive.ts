@@ -12,13 +12,13 @@
  * ones Alto's Files app makes, so only the file's owner may. Deleting for good (`_purge`) stays a person's act in
  * Alto: the cloud refuses it from a CLI.
  *
- * All take `--host <host>`: the Alto site this CLI updates from by default (self-update.ts siteOf, ALTO_SITE: another).
+ * All take `--host <host>`: the Alto site by default (site.ts signedInSite, ALTO_SITE: another).
  * Renaming onto a name taken in the file's folder is refused (`name-taken`), as in Alto; the file's address changes.
  */
 import { Usage, flag, has, parseArgs } from "./args.ts";
 import { SignedOut, bearer, deviceHeaders, forgetToken } from "./auth.ts";
 import { Refused, hostOrigin, type Out } from "./host.ts";
-import { DEFAULT_SITE, siteOf } from "./self-update.ts";
+import { DEFAULT_SITE, OLD_SITE, signedInSite } from "./site.ts";
 
 const ROUTE = "/api/cloud/cli/drive";
 
@@ -38,8 +38,8 @@ async function answerOf(host: string, res: Response): Promise<unknown> {
   return answer;
 }
 
-/** The cloud host: --host, else the Alto site (ALTO_SITE, else Alto's own). */
-const cloudHost = (given: string | undefined) => hostOrigin(given ?? siteOf());
+/** The cloud host: --host, else the Alto site (site.ts). */
+const cloudHost = (given: string | undefined) => hostOrigin(given ?? signedInSite());
 
 async function call(host: string, init: RequestInit): Promise<unknown> {
   const to = `${host}${ROUTE}`;
@@ -152,7 +152,7 @@ export const DRIVE_HELP = `  alto drive [ls] [--all] [--json]
                                   now, use Delete forever in Library's Trash.
   alto drive restore <file>       Take one of your files back out of Trash (alto drive ls --all lists them).
   Every drive command takes --host <host> (default: ALTO_SITE, else ${DEFAULT_SITE}) and uses your
-  sign-in there (alto login <host>).`;
+  sign-in there (alto login <host>). Signed in only at its older address, ${OLD_SITE}, it uses that.`;
 
 /** `alto drive …`. */
 export async function driveCommand(given: string[], io: Out): Promise<number> {
