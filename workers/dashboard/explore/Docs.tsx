@@ -107,7 +107,7 @@ function Sidebar({ doc, go, search }: { doc: Doc; go: Go; search: Ref<() => void
 }
 
 /** `drawn`: the article is there, so its headings can be found. */
-function Outline({ doc, drawn }: { doc: Doc; drawn: boolean }) {
+function Outline({ doc, drawn, children }: { doc: Doc; drawn: boolean; children?: ReactNode }) {
   const [current, setCurrent] = useState("");
   useEffect(() => {
     const headings = [...doc.headings].reverse().map(({ id }) => document.getElementById(id)).filter((el): el is HTMLElement => !!el);
@@ -121,13 +121,15 @@ function Outline({ doc, drawn }: { doc: Doc; drawn: boolean }) {
     update();
     return () => scroller.removeEventListener("scroll", update);
   }, [doc, drawn]);
-  if (!doc.headings.length) return null;
+  if (!doc.headings.length && !children) return null;
   return (
-    <nav className="ex-outline" aria-label="On this page">
+    <nav className="ex-outline" aria-label="On this page" onClick={(e) => {
+      if (plainPress(e) && (e.target as Element).closest("a")) e.currentTarget.closest("details")?.removeAttribute("open");
+    }}>
+      {children}
       <span>On this page</span>
       {doc.headings.map(({ id, title, level }) => (
-        <a key={id} href={`#${id}`} aria-current={current === id ? "location" : undefined} data-level={level}
-          onClick={(e) => { if (plainPress(e)) e.currentTarget.closest("details")?.removeAttribute("open"); }}>{title}</a>
+        <a key={id} href={`#${id}`} aria-current={current === id ? "location" : undefined} data-level={level}>{title}</a>
       ))}
     </nav>
   );
@@ -147,14 +149,17 @@ function ReadingRow({ doc, drawn, onSearch }: { doc: Doc; drawn: boolean; onSear
     const title = el.parentElement!.querySelector(".ex-doc h1")!;
     const main = el.closest(".main");
     const low = matchMedia("(max-height: 500px)");
-    let last = 0;
+    let last = 0, anchor = "";
     const update = () => {
       const at = main ? main.scrollTop : scrollY;
       const past = title.getBoundingClientRect().bottom < el.getBoundingClientRect().top;
       const inUse = !!el.querySelector("[open], :focus-visible");
       const up = at < last, still = at === last;
+      // A jump to a heading still needs the title, even in landscape.
+      const jumped = !!location.hash && location.hash !== anchor;
+      anchor = past ? location.hash : "";
       last = at;
-      setShown((was) => inUse || (past && (!low.matches || up || (still && was))));
+      setShown((was) => inUse || (past && (!low.matches || jumped || up || (still && was))));
     };
     const scroller = main ?? window;
     scroller.addEventListener("scroll", update, { passive: true });
@@ -176,16 +181,23 @@ function ReadingRow({ doc, drawn, onSearch }: { doc: Doc; drawn: boolean; onSear
   return (
     <div className="ex-reading" ref={row} data-shown={shown}>
       <div>
-        {doc.headings.length > 0 ? (
-          <details ref={headings} onToggle={(e) => setOpen(e.currentTarget.open)} onKeyDown={(e) => {
-            if (!open || !escapes(e)) return;
-            e.currentTarget.removeAttribute("open");
-            e.currentTarget.querySelector("summary")!.focus();
-          }}>
-            <summary aria-label={`${doc.title}: on this page`}><span>{doc.title}</span><Icon name="arrow-down-01" size={14} /></summary>
-            {open && <Outline doc={doc} drawn={drawn} />}
-          </details>
-        ) : <span>{doc.title}</span>}
+        <details ref={headings} onToggle={(e) => setOpen(e.currentTarget.open)} onKeyDown={(e) => {
+          if (!open || !escapes(e)) return;
+          e.stopPropagation();
+          e.currentTarget.removeAttribute("open");
+          e.currentTarget.querySelector("summary")!.focus();
+        }}>
+          <summary aria-label={`${doc.title}: on this page`}><span>{doc.title}</span><Icon name="arrow-down-01" size={14} /></summary>
+          {open && (
+            <Outline doc={doc} drawn={drawn}>
+              <div className="ex-reading-links">
+                <a href="#guide-top"><Icon name="arrow-up-02" size={16} />Back to top</a>
+                <a href="/docs" data-doc><Icon name="book-open-01" size={16} />All docs</a>
+                {doc.download && <a href={doc.download} download><Icon name="file-zip" size={16} />Download project</a>}
+              </div>
+            </Outline>
+          )}
+        </details>
         <IconButton icon="search-01" label="Search docs" size="lg" aria-haspopup="dialog" onClick={onSearch} />
       </div>
     </div>
@@ -294,7 +306,7 @@ function Article({ doc, go }: { doc: Doc; go: Go }) {
   return (
     <>
     <ReadingRow key={`row-${doc.slug}`} doc={doc} drawn={drawn} onSearch={() => search.current?.()} />
-    <div className="ex-reader">
+    <div className="ex-reader" id="guide-top">
       <Sidebar doc={doc} go={go} search={search} />
       <article className="ex-doc ex-prose" key={doc.slug}>
         <header>

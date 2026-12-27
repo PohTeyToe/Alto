@@ -38,6 +38,14 @@
   --reading-top: 0px;
   --reader-end: calc(var(--header-h) + var(--corner-room) + var(--safe-bottom));
 }
+/* Keep text scrolled past the reading row out from behind the translucent shell controls. */
+.explore-page .ex-reading::before {
+  content: "";
+  position: absolute;
+  inset: calc(-1 * var(--header-h)) 0 0;
+  background: var(--ground);
+  pointer-events: none;
+}
 /* Wider, only the page's end leaves them room. */
 @media (width > 900px) {
   .explore-page .hs-footer {

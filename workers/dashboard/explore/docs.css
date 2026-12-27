@@ -202,6 +202,7 @@
   margin: 0 auto;
 }
 .ex-reader {
+  scroll-margin-top: var(--header-h, 60px);
   display: grid;
   grid-template-columns: 228px minmax(0, 680px) 184px;
   align-items: start;
@@ -684,7 +685,7 @@
     visibility: hidden;
     opacity: 0;
   }
-  .ex-reading :is(details, div > span) {
+  .ex-reading details {
     flex: 1;
     min-width: 0;
   }
@@ -714,18 +715,35 @@
     overscroll-behavior: contain;
     box-sizing: border-box;
     padding: 4px 22px 12px;
+    scroll-padding-block: 20px;
     background: var(--ground);
     border-bottom: 1px solid var(--line-strong);
   }
   .ex-reading .ex-outline > span {
     display: none;
   }
+  .ex-reading-links {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0 22px;
+    border-bottom: 1px solid var(--line);
+    margin-bottom: 4px;
+    padding-bottom: 4px;
+  }
+  .ex-reading .ex-reading-links a {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    color: var(--ink);
+    font: var(--text-ui-strong);
+    min-height: 24px;
+  }
   .ex-reading .ex-outline a {
     font: var(--text-body);
     padding-block: 8px;
   }
   /* What a link, a search result or the keyboard goes to stands under the row. */
-  .ex-docs .ex-doc :is(h2, h3, a, button, summary) {
+  .ex-docs .ex-doc :is(h2, h3, a, button, summary, [tabindex]) {
     scroll-margin-top: calc(var(--header-h, 60px) + 44px + var(--space-12));
   }
   .ex-browse {
