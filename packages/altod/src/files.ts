@@ -115,21 +115,23 @@ async function checkBoxPages(path: string, storageBytes: number, updating: boole
 }
 
 /**
- * Where a box's SQLite is in its commits: its header's change counter, which SQLite bumps on each commit and never on a
- * read or a rollback, and its -wal's size and time, should the app have turned WAL on. Read without a lock, so the box's
- * writes never wait on it.
+ * Observe commits without locking the box's database. In WAL mode (header byte 18 is 2), the change counter can stay
+ * the same. A checkpoint can empty the log between calls, leaving the main file's modification time as the only sign
+ * of a write.
  */
 function commitsOf(path: string): string {
-  // None yet counts as the first commit: the table the box makes for its kv when it first starts isn't a change.
-  let counter = 1;
+  let header: Buffer | undefined;
   try {
-    counter = headerOf(path)?.readUInt32BE(24) ?? 1;
+    header = headerOf(path);
   } catch {
     // None yet: the box hasn't started.
   }
+  // The table the box makes for its kv on the first commit isn't a change.
+  const counter = header?.readUInt32BE(24) ?? 1;
+  const main = header?.[18] === 2 ? statSync(path, { throwIfNoEntry: false }) : undefined;
   // SQLite can create an empty WAL on a read.
   const wal = statSync(`${path}-wal`, { throwIfNoEntry: false });
-  return `${counter} ${wal?.size ? `${wal.size} ${wal.mtimeMs}` : ""}`;
+  return `${counter} ${main?.mtimeMs ?? ""} ${wal?.size ? `${wal.size} ${wal.mtimeMs}` : ""}`;
 }
 
 /** Identifies a file's database or sealing key so we can tell when it's been replaced. */

@@ -545,9 +545,13 @@ responses up to `--call-ms`, at most 5 seconds, to finish. It then disconnects a
 every box and keeps every file. A stop takes at most 8 seconds: what still runs then, such as a long `onUpgrade`, is cut
 off as in a crash.
 
-The shell lists file changes to the minute. The host owns each box's folder and may read it: when a box call ends,
-altod reads the change counter in the header of the box's SQLite (`boxes/<id>/liveworker.sqlite`), which SQLite
-bumps on each commit, and it records blob-index changes on puts and deletes. A read-only call or a rolled-back
+The shell lists file changes to the minute. When a box call ends, altod reads the SQLite change counter in the header
+of `boxes/<id>/liveworker.sqlite` without locking the database. In write-ahead logging (WAL) mode, a commit can leave
+the counter unchanged. altod tracks the size and modification time of the `-wal` file if it contains data.
+It ignores an empty log because a read can create one. A `TRUNCATE` checkpoint can copy changes to the main file
+and empty the log between calls, so in WAL mode altod also checks the main file's modification time.
+
+altod also records blob-index changes on puts and deletes. A read-only call or a rolled-back
 `storage.transactionSync` leaves the time alone, and so does moving to a newer build whose `onUpgrade` writes
 nothing. A commit counts even when the final contents are unchanged, for example a raw SQL savepoint rolled back and
 then released. Writes made after a response has started streaming are seen when another box call ends, or when the
