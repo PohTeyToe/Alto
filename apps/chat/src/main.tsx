@@ -293,7 +293,7 @@ function Chats({ state, loading, commands, outbox, connection, canEdit, worker, 
   /** Counts the times a message went back to its box, or out of it, or an idea was put there: the box starts again with what is in it. */
   const [boxes, setBoxes] = useState(0);
   /** Puts an idea in the box of a new conversation, to read and send. What is attached there stays. */
-  const fill = (idea: Idea) => (keep("text:new", idea.ask), setBoxes((n) => n + 1));
+  const fill = (idea: Idea) => (putIn("new", idea.ask, []), setBoxes((n) => n + 1));
   /** The idea to take the place of what the person typed, once they say so. */
   const [replacing, setReplacing] = useState<Idea>();
   /** Sends a message, with what is `quoted` in it. One that can't be sent is back in its box, but for the quote, and this says false. */
@@ -1157,11 +1157,15 @@ function inFront(front: AssistantContext | null): string | undefined {
 
 /** What is attached in each box of this page and not sent yet, by its conversation, as its words are kept. */
 const attached = new Map<string, Attached[]>();
+/** The words of a box, and what is linked in them, in place of those it had. The box shows them once it starts again. */
+function putIn(chat: string, text: string, links: Named[]) {
+  keep(`text:${chat}`, text || undefined);
+  keep(`links:${chat}`, links.length ? links : undefined);
+}
 /** Puts words and files back in a box, before what is in it by now. The box shows them once it starts again. */
 function putBack(chat: string, text: string, files: Attached[], links = files.flatMap(({ name, link }): Named[] => (link ? [{ name, link }] : []))) {
   const all = joined({ text, links }, { text: kept<string>(`text:${chat}`) ?? "", links: kept<Named[]>(`links:${chat}`) ?? [] });
-  keep(`text:${chat}`, all.text || undefined);
-  keep(`links:${chat}`, all.links.length ? all.links : undefined);
+  putIn(chat, all.text, all.links);
   const own = files.filter((f) => !f.link);
   if (own.length) attached.set(chat, [...own, ...(attached.get(chat) ?? [])]);
 }
