@@ -18,6 +18,7 @@ import { changerNames, makerName } from "../lib/draft-changers";
 import { newPlacement } from "../lib/origins";
 import { frameAllowFor, grantsOf } from "../lib/permissions";
 import { launch } from "../lib/sandbox";
+import { say } from "../lib/say";
 import { getLiveFile, type LiveFile } from "../lib/live-files";
 import { startId } from "../lib/tab-ids";
 import { StartPane } from "../start/StartPane";
@@ -438,6 +439,8 @@ export function DevCode({ app, flush, onApp, readOnly = false }: {
     document.body.append(a);
     a.click();
     a.remove();
+    // The app a draft becomes is signed with its key, which stays here (dev-apps.ts releaseKey).
+    if (!readOnly) say("This saves the source. The app you share from this browser can only be updated here.");
     setTimeout(() => URL.revokeObjectURL(url), 60_000);
   };
 

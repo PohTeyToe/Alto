@@ -19,7 +19,9 @@ import type { FolderLook } from "alto-ui/folder";
 import { offered } from "./offered";
 import { CHAT_ENTRY, DRAW_ENTRY, SLOTS, STARTER, STARTERS, TUCKED, slotKeys, standInKeys, starterKey } from "./public-apps";
 import { appIcon, type HomeApp } from "./home-records";
+import { canPublish } from "./publisher";
 import { removalLock, removalOf } from "./remove-app";
+import { say } from "./say";
 import { STORE_ID } from "./tab-ids";
 
 /** An installed app, kept in the dashboard's IndexedDB. */
@@ -325,7 +327,8 @@ export function appFileName(app: Pick<AppSummary, "name" | "version" | "build">)
 
 /**
  * Saves the app's stored bundle, unchanged: the bundle its origin verified.
- * A did:key app keeps its DID and origin wherever it is installed next.
+ * A did:key app keeps its DID and origin wherever it is installed next. Its author, about to hand it out, hears that only
+ * the key here can sign an update of it.
  */
 export async function downloadApp(id: string): Promise<void> {
   const app = await getApp(id);
@@ -339,6 +342,7 @@ export async function downloadApp(id: string): Promise<void> {
   document.body.append(a);
   a.click();
   a.remove();
+  if (app.signedHere && canPublish(app)) say("Updates for this app can only come from this browser.");
   setTimeout(() => URL.revokeObjectURL(url), 60_000);
 }
 

@@ -183,7 +183,7 @@ export default function PublishDialog({ app, onClose }: { app: Pick<AppSummary, 
         <ul className={points}>
           <li>Anyone can see it, get it and read its code, until you take it down.</li>
           <li>It starts empty: none of your files go with it.</li>
-          <li>Later changes go out only when you publish again.</li>
+          <li>Later changes go out only when you publish again, from this browser.</li>
         </ul>
         {asksName ? (
           <div className="mt-5">

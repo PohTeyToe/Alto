@@ -24,7 +24,7 @@ export function Said() {
   }, []);
   useEffect(() => {
     if (!message) return;
-    const t = setTimeout(() => setMessage(null), message.problem ? 6000 : 2500);
+    const t = setTimeout(() => setMessage(null), message.problem || message.text.length > 50 ? 6000 : 2500);
     return () => clearTimeout(t);
   }, [message]);
   // One list for the same messages: Toasts takes a new list as a change.
