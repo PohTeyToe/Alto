@@ -122,6 +122,8 @@ const OLD_DB = "apposd.sqlite";
 
 /** The smallest SQLite page. On Unix, SQLite treats even a one-byte file as a new database. */
 export const MIN_PAGE_BYTES = 512;
+/** The most a new database has before its first write: on exFAT, macOS's SQLite puts one byte in the file as it makes it. */
+const NEW_DB_BYTES = 1;
 
 /**
  * The start of a database's header, read without SQLite; undefined for a file too short to have one. Never of one this
@@ -302,6 +304,7 @@ export class WalTooBig extends Error {}
 /** The page a database ends partway through, counted from 1; undefined when it ends with a whole one. */
 function shortPage(path: string, pageSize: number): number | undefined {
   const { size } = statSync(path);
+  if (size <= NEW_DB_BYTES) return;
   return size % pageSize ? Math.floor(size / pageSize) + 1 : undefined;
 }
 
@@ -464,10 +467,10 @@ export function openStore(path: string, ifMissing?: Error, serving = false) {
       `${JSON.stringify(dir)} holds both apposd.sqlite and altod.sqlite, so altod can't tell which is this host. Stop all hosts and back up the folder, keeping both files. Then, in a copy of the whole folder, move out the database you don't want with its -wal, -shm and -journal files. For a new host, pass --data with an empty folder. To check the copy: ${altodCommand("devices", "<copy>")}`,
     );
   }
-  // Two init commands can both start with no database. One can see the other's first, empty file.
+  // Two init commands can both start with no database. One can see the other's file before its first write.
   const creating = !ifMissing && basename(path) !== OLD_DB;
   const existing = old ?? current;
-  if (existing && existing.size < MIN_PAGE_BYTES && !(creating && existing.size === 0))
+  if (existing && existing.size < MIN_PAGE_BYTES && !(creating && existing.size <= NEW_DB_BYTES))
     throw new Error(
       `${JSON.stringify(path)} is too short to be a database. Stop altod and restore the whole data folder from a backup. For a new host, pass --data with an empty folder.`,
     );
