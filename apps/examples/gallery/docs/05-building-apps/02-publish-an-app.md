@@ -45,6 +45,6 @@ If **Publish…** is missing, check that this is the installed app made or forke
 
 Open **Publish… → Take down…** and read the confirmation. **Take down** removes the page and stops new downloads from it. People who already have the app keep their copies. You can publish again later.
 
-If you no longer have the browser or draft you published from, email [contact@assistant-ui.com](mailto:contact@assistant-ui.com) with the page’s address, from your account’s email.
+If you no longer have the browser or draft you published from, sign in to the account you published with and add **Mint** from [Explore](https://alto-os.com/explore). Open Mint, choose the app and then **Unlist**. It does the same as **Take down**. If you can’t sign in to that account any more, email [contact@assistant-ui.com](mailto:contact@assistant-ui.com) with the page’s address, from the account’s email.
 
 If a published build included a private key, revoke it with the provider immediately. Taking down the page or publishing a fixed build can’t recall the old one.
