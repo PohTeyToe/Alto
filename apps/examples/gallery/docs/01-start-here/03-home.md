@@ -8,13 +8,20 @@ Home holds your shortcuts. Tabs hold what’s open. Library lets you find a file
 - **All tabs** shows what’s still open. Closing an Alto tab leaves the file in place. If an app says it’s saving or offline, keep its tab open until it catches up.
 - **Recents** in the sidebar takes you straight to things you’ve opened here. For an older file, open **Library** from Home.
 
-Choose **New** or the **+** in the top bar and type part of a name to find an app, file or setting. Type `help` to open these guides. On Home you can also press **⌘K** on Mac or **Ctrl+K** on other computers.
+## Which plus button?
+
+![Two plus buttons on a phone. Alto’s is next to All tabs. Library’s is next to the grid, with its menu open.](../screens/upload.png)
+
+- The **+** in the **top bar** opens a new Alto tab. Type part of a name to find an app, file or setting, or choose **App file** to [open a `.wbn`](../02-apps-and-files/01-apps.md#open-an-app-from-somewhere-else). On a computer, **New** in the sidebar opens the same tab.
+- **Inside Library**, use the lower **+** to make a folder or [upload a photo or PDF](../02-apps-and-files/05-upload.md). Check the folder name at the bottom left before you upload.
 
 ## Make a file easy to reach
 
 1. In **Library**, find a file or folder you use often. Right-click it, or touch and hold on a phone.
 2. Choose **Add to Home**. Go back to Home and drag the new icon where you want it.
 3. Open the icon’s menu. If you see widget sizes, choose one to see a preview on Home. Choose **Icon** to make it small again.
+
+A shortcut is for you. To [share a file](../02-apps-and-files/03-sharing.md#invite-someone), choose **Share…** in its Library menu. If several files are selected, choose **Deselect** first, then reopen the file’s menu.
 
 **Remove widget** takes the shortcut off Home. The original is still in Library. For an app, use **Hide from Home** to keep its data. [Removing an app](../02-apps-and-files/01-apps.md#hide-or-remove-an-app) can erase files on this device.
 

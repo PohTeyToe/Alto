@@ -12,9 +12,9 @@ Open [Explore](https://alto-os.com/explore) from the sidebar. Select an app to s
 | Sketch an idea together or draw connections | [Canvas](../02-projects/01-canvas-board.md) |
 | Write with headings, comments and checklists | [Pages](../02-projects/02-pages-comments.md) |
 | Keep a board, a PDF and a checklist together | [Make a project folder](07-project-folder.md) in **Library** |
-| Work with a plain Markdown document | **Markdown** |
+| Edit a Markdown document | [Upload a note](05-upload.md) to open it in **Markdown** |
 | Make a design or a deck | [Frame](../02-projects/03-frame-export.md) for layouts, [Slides](../02-projects/04-slides-deck.md) for a Markdown presentation |
-| Share a PDF, picture or video | **Library** to upload it, **Preview** to open it |
+| Share a PDF, picture or video | [Upload it in Library](05-upload.md), then open it in **Preview** |
 | Keep a team conversation together | [Community](../02-projects/05-community.md) for channels in a shared file |
 | Make a tool of my own | **Chat** with an AI key, or [build an app](../05-building-apps/01-build-in-alto.md) yourself |
 
@@ -22,7 +22,7 @@ An app can read what you give it and may send data to other services. Check **Ap
 
 ## Open an app from somewhere else
 
-For an Alto app file (`.wbn`), choose **New** in the sidebar, then **App file**. On a computer you can also drop the file onto Home. If the publisher gives you an app’s web address, use **Open by URL**. This follows what the publisher serves there. Some websites don’t support being opened this way. For a shared document, open the [file link](03-sharing.md) itself.
+For an Alto app file (`.wbn`), choose **New** in the sidebar or **+** in the top bar, then **App file**. On a computer you can also drop the file onto Home. If the publisher gives you an app’s web address, use **Open by URL**. This follows what the publisher serves there. Some websites don’t support being opened this way. For a shared document, open the [file link](03-sharing.md) itself.
 
 If Alto says **It came from a link**, check the app’s name. Choose **Open** to pick a file or make one. Some apps ask you to **Sign in** first.
 

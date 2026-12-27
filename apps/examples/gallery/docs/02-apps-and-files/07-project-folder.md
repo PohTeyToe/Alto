@@ -6,7 +6,7 @@ Keep a route, a timetable and a packing list under one icon on Home. A friend ca
 
 You and your friend each need an [Alto account](../01-start-here/02-sign-in.md). If you drew [Saturday route](../01-start-here/01-first-board.md) signed out, sign in on that device and reopen the board online. [Bring the board with you](../01-start-here/02-sign-in.md#bring-a-board-with-you) and check both stops in **Alto cloud**.
 
-1. In **Library → Alto cloud**, choose **New** (the **+**) → **Folder**. Name it *Saturday walk*, pick the **Travel** icon and choose **Create**. The folder name can appear in a shared file’s address.
+1. Open **Library → Alto cloud**. In Library’s toolbar, choose **New → Folder**. On a phone, use the lower **+**. Name it *Saturday walk*, pick the **Travel** icon and choose **Create**. The folder name can appear in a shared file’s address.
 2. Right-click the folder, or touch and hold it on a phone. Choose **Add to Home**. **Pin** adds it to the sidebar.
 3. Open the menu for *Saturday route.canvas*. Choose **Move to…**, open the **Alto cloud** menu, pick *Saturday walk* and choose **Move**. Library takes you into the folder.
 

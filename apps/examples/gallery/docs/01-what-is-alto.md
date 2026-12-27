@@ -10,7 +10,7 @@ Alto is a desktop in your browser. Open an app to make something, then choose wh
 
 ![Alto Home. The wide Welcome tile opens a board. Canvas, Stickies and Library have smaller icons. Explore is in the sidebar or the phone menu.](screens/home.png)
 
-Keep favorites on [Home](01-start-here/03-home.md), look up a file in [Library](02-apps-and-files/02-files-and-drafts.md) or find more apps in [Explore](02-apps-and-files/01-apps.md).
+Keep favorites on [Home](01-start-here/03-home.md) and find more apps in [Explore](02-apps-and-files/01-apps.md). In [Library](02-apps-and-files/02-files-and-drafts.md), open a file you’ve saved or [bring in a PDF, photo or note](02-apps-and-files/05-upload.md).
 
 ## Keep your work
 
