@@ -112,8 +112,10 @@ export function keptDocument<S>(key: string, read: (text: string, was: S | undef
         mine = [];
         return false;
       }
+      // Another window kept the same meanwhile: nothing of this one's is missing.
+      if (!lacking()) kept = true;
       // No room: they stay here till the next change.
-      if (lacking() && !write()) return false;
+      else if (!write()) return false;
       mine = mine.filter(({ at }) => at > settled);
       return mine.length > 0;
     },
