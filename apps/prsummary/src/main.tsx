@@ -7,11 +7,13 @@ import { alto } from "@alto-os/sdk";
 import { isRetryable } from "alto-ui/retry";
 import { confirm } from "alto-ui";
 import { useCanWrite } from "alto-ui/live";
+import { useMoveIn } from "alto-ui/move-in";
+import { MoveNotes } from "alto-ui/move-notes";
 import { ArrowUpRight, GitPullRequest, KeyRound, Trash2 } from "lucide-react";
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { createRoot } from "react-dom/client";
 import { ALTO_TOKEN, isUnavailable, routeGithubThroughAlto } from "./github";
-import { openStore, sameRef, type Saved, type Store } from "./store";
+import { MOVE_WORDS, moveOf, openStore, sameRef, type Saved, type Store } from "./store";
 import { fetchPr, parsePrRef, type PrRef } from "../vendor/src/github";
 import { Markdown } from "../vendor/web/src/markdown";
 
@@ -143,6 +145,10 @@ function App({ store }: { store: Store }) {
   const [needToken, setNeedToken] = useState<string>();
   const [editingToken, setEditingToken] = useState(false);
   const [saved, setSaved] = useState<Saved[]>([]);
+  const [read, setRead] = useState(false);
+  // What this browser kept from before the file moved to a host goes into it, into the person's own file only.
+  const { worker } = store;
+  const moved = useMoveIn(read && !!worker?.roles.includes("owner"), () => [moveOf(store, worker!, saved, setSaved)], MOVE_WORDS);
   const [input, setInput] = useState("");
   const [shown, setShown] = useState<string>();
   const [log, setLog] = useState<string[]>([]);
@@ -152,7 +158,7 @@ function App({ store }: { store: Store }) {
   const abort = useRef<AbortController>(undefined);
 
   useEffect(() => {
-    void store.summaries().then(setSaved, (e: unknown) => setProblem(`Couldn't read your summaries: ${message(e)}`));
+    void store.summaries().then((list) => (setSaved(list), setRead(true)), (e: unknown) => setProblem(`Couldn't read your summaries: ${message(e)}`));
     void store.token().then(setToken, () => {});
     return store.watch(setSaved);
   }, [store]);
@@ -339,6 +345,7 @@ function App({ store }: { store: Store }) {
 
   return (
     <div className="min-h-dvh">
+      <MoveNotes moved={moved} />
       <header className="sticky top-0 z-10 border-b border-border bg-background/80 backdrop-blur">
         <div className="mx-auto flex h-12 max-w-3xl items-center gap-3 px-4">
           <button type="button" onClick={() => setShown(undefined)} className="flex items-center gap-2 text-[14px] font-semibold tracking-tight">

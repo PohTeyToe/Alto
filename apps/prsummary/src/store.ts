@@ -5,12 +5,14 @@
 // summaries stay in this browser's localStorage, and a token pasted then is kept in memory only: a secret is never
 // kept in plain storage.
 import { alto, CloudError, type LiveWorker } from "@alto-os/sdk";
+import type { MoveIn, MoveWords, Part } from "alto-ui/move-in";
 import { sameRef, type Saved } from "./saved";
 
 export { sameRef, type Saved };
 
 const TOKEN = "prsummary:github-token";
 const SUMMARIES = "prsummary:summaries";
+/** The most a file keeps (backend/index.ts): one more pushes its oldest out. */
 const MAX = 100;
 
 export interface Store {
@@ -88,21 +90,51 @@ function fileStore(worker: LiveWorker): Store {
   };
 }
 
+/** When a summary read its PR. */
+const newest = (s: Saved) => s.read ?? s.at;
+
 /**
- * What this browser kept from before the file moved to a host goes into it (oldest first), then leaves here, once the
- * file lists every one (or a newer summary of its PR). A put is the same however often it runs.
+ * How the summaries this browser kept from before the file moved to a host go into it (alto-ui/move-in), oldest first.
+ * A newer one of the same PR there stands for the one here. `heard`: the file's list, after each.
  */
-async function moveIn(store: Store) {
-  const list = kept();
-  let inFile: Saved[] = [];
-  for (const s of [...list].reverse()) inFile = await store.put(s);
-  if (list.length && list.every((s) => inFile.some((f) => f.key === s.key || (sameRef(f.ref, s.ref) && (f.read ?? f.at) >= (s.read ?? s.at)))))
-    localStorage.removeItem(SUMMARIES);
+export function moveOf(store: Store, worker: LiveWorker, list: Saved[], heard: (list: Saved[]) => void): MoveIn {
+  let there = list;
+  const add = async (parts: Part[], got?: (id: string) => void) => {
+    for (const { id, what } of parts) {
+      const s = what as Saved;
+      if (!there.some((f) => f.key === s.key || (sameRef(f.ref, s.ref) && newest(f) >= newest(s)))) {
+        if (there.length >= MAX && !there.some((f) => sameRef(f.ref, s.ref))) throw new Error(`A file keeps at most ${MAX} summaries. Remove some first.`);
+        heard((there = await store.put(s)));
+      }
+      got?.(id);
+    }
+  };
+  return {
+    key: SUMMARIES,
+    to: worker.id,
+    read: () => (localStorage.getItem(SUMMARIES) === null ? undefined : { parts: kept().reverse().map((s) => ({ id: s.key, what: s })) }),
+    empty: () => !there.length,
+    has: (key) => there.some((f) => f.key === key),
+    next: (left) => left.slice(0, 10),
+    add,
+    change: (parts) => add(parts),
+    drop: () => localStorage.removeItem(SUMMARIES),
+  };
+}
+
+export const MOVE_WORDS: MoveWords = {
+  moving: "Moving your summaries from this device…",
+  parts: (n) => `${n} ${n === 1 ? "summary" : "summaries"}`,
+  file: "this file",
+  elsewhere: { text: "Some summaries you made signed out may still be only on this device", detail: "To finish, open the file they were moving into in this browser." },
+};
+
+/** A token kept here goes into the file, sealed, which only its owner reads; then it leaves here. */
+async function moveToken(store: Store) {
   const token = localStorage.getItem(TOKEN);
-  if (token) {
-    if (!(await store.token())) await store.setToken(token);
-    localStorage.removeItem(TOKEN);
-  }
+  if (!token) return;
+  if (!(await store.token())) await store.setToken(token);
+  localStorage.removeItem(TOKEN);
 }
 
 /** The store of the file this frame runs: its LiveWorker once it's on a host, else this browser. */
@@ -119,9 +151,7 @@ export async function openStore(): Promise<Store> {
   if (!actor) return browserStore();
   const worker = await alto.liveWorkers.open(actor);
   const store = fileStore(worker);
-  // Only into the person's own file, never one shared with them. Each summary stays here until the file has it, so a
-  // move cut short finishes on the next open; one done leaves nothing here to move again.
-  if (worker.roles.includes("owner"))
-    await moveIn(store).catch((e: unknown) => console.error("[prsummary] couldn't move this browser's summaries into the file; they stay here:", e));
+  // Only the owner has the file's token. The summaries move once the page shows (main.tsx).
+  if (worker.roles.includes("owner")) await moveToken(store).catch((e: unknown) => console.error("[prsummary] couldn't move this browser's GitHub token into the file; it stays here:", e));
   return store;
 }
