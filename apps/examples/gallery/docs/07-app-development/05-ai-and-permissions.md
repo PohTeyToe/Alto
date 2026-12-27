@@ -69,7 +69,7 @@ suggest.onclick = async () => {
   } catch (error) {
     const reasons = {
       denied: "AI access is off for this app.",
-      "not-configured": "Set up an AI provider first.",
+      "not-configured": "Check your AI provider and app permissions.",
       "over-limit": "This suggestion would exceed the app’s AI limit.",
       interrupted: "The answer was cut short. Try again.",
       refused: "The model declined to suggest a title.",
@@ -94,10 +94,10 @@ Rebuild. Try the button with an empty draft, then with *Pack the blue mug for th
 - `await alto.LanguageModel.availability()` checks whether a session could be available. It doesn’t verify a working key, available funds or a successful request.
 - `session.prompt(text)` returns a full string. `session.promptStreaming(text)` gives you a stream of text pieces. Append each to a text node. Treat output as untrusted input, especially if you render Markdown.
 - A session keeps the conversation. Reuse one only for related turns. Use `session.clone()` to branch or `session.destroy()` to stop outstanding work and finish the session.
-- `session.usage` reports tokens and estimated `costUsd`. A model name is a hint to the configured provider. Display the limits and errors you actually get.
+- `session.usage` reports tokens and estimated `costUsd`. A model name is a hint to the host. With [AI Gateway](../03-ai-and-agents/03-ai-and-voice.md#use-another-provider), the user may let another provider answer. Don’t promise where an attachment goes based on the model you requested.
 - For tools, validate arguments in the code that executes each action. Ask for confirmation before sending, deleting or spending on someone’s behalf. A model requesting an action doesn’t establish consent.
 
-Catch `CloudError` from `@alto-os/sdk` for service errors. A cancelled call can instead throw an `AbortError`. For `too-large`, send a shorter selection. For `provider` or `unavailable`, preserve the input and let the person retry. Never silently switch providers after someone declines.
+Catch `CloudError` from `@alto-os/sdk` for service errors. A cancelled call can instead throw an `AbortError`. A user who declines a different provider can get `not-configured` even with AI permission. For `too-large`, send a shorter selection. For `provider` or `unavailable`, preserve the input and let the person retry. Never silently switch providers after someone declines.
 
 ## Dictate a line
 

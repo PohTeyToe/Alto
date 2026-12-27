@@ -3,7 +3,7 @@
 You can use Alto without AI. To ask [Chat](01-ask-alto.md) a question or have it make an app, you need a key from an AI provider. **Your provider bills you for API calls.**
 
 - **Anthropic** works with the service built into Alto. Start below.
-- For **OpenAI, Google** or several keys, first check [what changes with AI Gateway](#use-another-provider).
+- For **OpenAI, Google** or several keys, check [where requests go](#use-another-provider), then [switch to AI Gateway](#switch-to-ai-gateway).
 - To [dictate a message](#dictate-a-message), you can try your browser’s speech service without adding a key.
 
 ## Add your first key
@@ -36,12 +36,28 @@ Check your provider’s usage page and the limits it offers. AI Gateway, an [ext
 
 ## Use another provider
 
-**AI Gateway changes where every app’s AI requests go while you’re signed in.** Review the trade-offs before switching.
+AI Gateway handles AI calls from every app you’ve allowed on your account. Sharing a file doesn’t give someone else your keys or permissions.
 
-- The gateway counts calls and tokens. **Alto’s daily spending limits don’t apply.** You can still turn off AI access for individual apps.
-- If an app asks for a provider you have no key for, Alto asks before another one answers instead. That provider gets what the app sends and charges you for it. Alto remembers your answer for each app. Change it in **Settings → App permissions**.
-- An app that names no provider uses the first one in the gateway’s list with a key.
-- Keys saved in AI Gateway don’t yet have the [extra encryption used for the key in Settings](https://alto-os.com/privacy).
+The provider that answers gets what the app sends, including any attachments, and bills you. **Alto’s daily limits don’t apply.** Gateway keys don’t yet have the [extra encryption used for the key in Settings](https://alto-os.com/privacy).
+
+The gateway checks Anthropic first, then OpenAI, then Google. The first one with a key is the **default**. Without any keys, calls stop.
+
+| The app asks for | Who gets the request |
+| --- | --- |
+| A provider with a key | That provider. |
+| A provider without a key | The default provider, only if you’ve allowed it to answer instead for this app. |
+| No particular provider | The default provider, without another question. Adding or removing a key can change this immediately. |
+
+### Can Google answer instead?
+
+If Alto asks **Use Google for Canvas?**, your choice covers **every provider without a key** for Canvas. Say you have only a Google key. If you choose **Use Google** when Canvas asks for Anthropic, Google can answer for OpenAI too, without asking again. **Not now** blocks both substitutions until you change it. A different replacement provider needs its own permission.
+
+Open **Settings → App permissions** and find Canvas.
+
+- Beside **Google for providers without a key**, choose **Turn off** or **Allow**. This controls whether Google can fill in when it’s the default. Even with this off, Google can answer requests for Google and, as the default, ones that name no provider.
+- To stop all AI calls from Canvas, choose **Turn off** beside **AI**.
+
+### Switch to AI Gateway
 
 1. Open **Settings → Roles → AI gateway**. Choose **Get AI Gateway** if offered, or add **AI Gateway** from [Explore](https://alto-os.com/explore).
 2. Open the app. Save a key under the provider’s name.

@@ -1,6 +1,6 @@
 # Review app permissions
 
-Check the app name, publisher and action on the prompt. Give the app the access it needs for the task you’re doing. If a request surprises you, choose **Don’t allow**.
+Check the app name, publisher and action on the prompt. Give the app the access it needs for the task you’re doing. If a request surprises you, decline it.
 
 ## Change your answer
 
@@ -8,7 +8,7 @@ Open the account menu and choose **Settings → App permissions**. Find the app 
 
 - **Turn off** stops future use of that permission.
 - **Ask again** clears your decision. Go back to the app and repeat the action to see the question again.
-- **Allow**, where shown, gives access directly. For AI or a connection with choices, use **Ask again** so you can review them.
+- **Allow**, where shown, gives access directly. Use **Ask again** to review a daily limit or choose what to share through a connection.
 
 You can also open **App info** from the app’s menu on Home. If Alto says a choice is waiting to save, check your connection and confirm the change in Settings before relying on it on another device.
 
@@ -16,7 +16,8 @@ You can also open **App info** from the app’s menu on Home. If Alto says a cho
 
 | Request | What the app can do if you allow it |
 | --- | --- |
-| AI | Send text and files to your configured AI service. [Check where requests go and what you pay](03-ai-and-voice.md#control-spending). |
+| AI | Send text and files to your configured AI service. [Check what you pay](03-ai-and-voice.md#control-spending). |
+| Google for providers without a key | Let Google answer instead when the app asks for a provider without a key. Use **Allow** or **Turn off** on this row. Check [which provider can fill in](03-ai-and-voice.md#use-another-provider). |
 | Microphone | Use your microphone while open. Your browser may also ask for permission. |
 | Names of files, apps and chats | List names, including items shared with you, and link to them. Reading contents requires separate access. |
 | Clipboard | Read what you’ve copied while using the app, starting the next time it opens. |
