@@ -129,10 +129,14 @@ export const MIN_PAGE_BYTES = 512;
  * something else in its database's place; opening a pipe would wait for ever.
  */
 export function headerOf(path: string): Buffer | undefined {
-  const fd = openSync(path, fsConstants.O_RDONLY | fsConstants.O_NONBLOCK);
+  return readHeader(path, 28);
+}
+
+function readHeader(path: string, length: number, flags = 0): Buffer | undefined {
+  const fd = openSync(path, fsConstants.O_RDONLY | fsConstants.O_NONBLOCK | flags);
   try {
     if (!fstatSync(fd).isFile()) return;
-    const header = Buffer.alloc(28);
+    const header = Buffer.alloc(length);
     let at = 0;
     while (at < header.length) {
       const bytesRead = readSync(fd, header, at, header.length - at, at);
@@ -143,6 +147,33 @@ export function headerOf(path: string): Buffer | undefined {
   } finally {
     closeSync(fd);
   }
+}
+
+/** The box's last committed WAL frame, from both copies of the index header (https://sqlite.org/walformat.html). */
+export function walIndex(path: string) {
+  let header;
+  try {
+    header = readHeader(`${path}-shm`, 96, fsConstants.O_NOFOLLOW);
+  } catch {
+    // The index can be absent or unreadable. The file-time check still has the log's size and time.
+    return;
+  }
+  if (header?.[12] !== 1 || !header.subarray(0, 48).equals(header.subarray(48))) return;
+  // The index uses the checksum in walPages, but both the words and their sums are in native byte order.
+  const words = new Uint32Array(header.buffer, header.byteOffset, 12);
+  if (words[0] !== 3_007_000) return;
+  let [a, b] = [0, 0];
+  for (let i = 0; i < 10; i += 2) {
+    a = (a + words[i]! + b) >>> 0;
+    b = (b + words[i + 1]! + a) >>> 0;
+  }
+  if (words[10] !== a || words[11] !== b) return;
+  // mxFrame, database size, frame checksum and salts identify a commit even when SQLite reuses the log.
+  // iChange starts over when SQLite rebuilds the index on open.
+  return {
+    frame: words[4] ? header.toString("hex", 16, 40) : "",
+    changedSinceRebuild: words[2] !== 0,
+  };
 }
 
 function pageSizeOf(path: string): number | undefined {

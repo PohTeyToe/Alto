@@ -28,6 +28,7 @@ import {
   noRoomToOpen,
   rollsBack,
   transaction,
+  walIndex,
   type FileRow,
   type Store,
 } from "./store.ts";
@@ -120,7 +121,7 @@ async function checkBoxPages(path: string, storageBytes: number, updating: boole
  * the same. A checkpoint can empty the log between calls, leaving the main file's modification time as the only sign
  * of a write.
  */
-function commitsOf(path: string): string {
+function commitsOf(path: string) {
   let header: Buffer | undefined;
   try {
     header = headerOf(path);
@@ -131,8 +132,23 @@ function commitsOf(path: string): string {
   const counter = header?.readUInt32BE(24) ?? 1;
   const main = header?.[18] === 2 ? statSync(path, { throwIfNoEntry: false }) : undefined;
   // SQLite can create an empty WAL on a read.
-  const wal = statSync(`${path}-wal`, { throwIfNoEntry: false });
-  return `${counter} ${main?.mtimeMs ?? ""} ${wal?.size ? `${wal.size} ${wal.mtimeMs}` : ""}`;
+  const wal = main && lstatSync(`${path}-wal`, { throwIfNoEntry: false });
+  const log = wal?.isFile() && wal.size ? `${wal.size} ${wal.mtimeMs}` : "";
+  return {
+    main: `${counter} ${main?.mtimeMs ?? ""}`,
+    log,
+    index: log ? walIndex(path) : undefined,
+  };
+}
+
+type Commits = ReturnType<typeof commitsOf>;
+
+function hasNewCommit(before: Commits, after: Commits) {
+  if (before.main !== after.main) return true;
+  // SQLite can spill pages, even restarting a checkpointed log, before a transaction rolls back.
+  if (!after.log || after.index?.frame === "") return false;
+  if (before.index && after.index) return before.index.frame !== after.index.frame;
+  return before.log !== after.log;
 }
 
 /** Identifies a file's database or sealing key so we can tell when it's been replaced. */
@@ -478,9 +494,9 @@ function openFile(o: FilesOptions) {
     const sawCommits = () => {
       const commits = commitsOf(boxDb);
       // Its loss isn't a change, nor another in its place (checkData).
-      if (commits !== seenCommits && dataAt(boxDb) === inUse.box) {
+      if (dataAt(boxDb) === inUse.box) {
+        if (hasNewCommit(seenCommits, commits)) pendingAt = o.now();
         seenCommits = commits;
-        pendingAt = o.now();
       }
       tryPersistChange();
     };
@@ -580,6 +596,13 @@ function openFile(o: FilesOptions) {
       });
       try {
         if (recovering) await checkBoxPages(boxDb, o.storageBytes, updating);
+        // A first open can rebuild a missing or stale index. Take that as the starting point before the app runs.
+        if (seenCommits.log) {
+          const { log, index } = commitsOf(boxDb);
+          if (log === seenCommits.log && index && !index.changedSinceRebuild) {
+            seenCommits.index = index;
+          }
+        }
         const origins = [...originsOf(row.did)];
         // A box that ended on its own (a crash, a limit) says so with a SandboxError other than its handler's.
         const send = (r: Request) =>
