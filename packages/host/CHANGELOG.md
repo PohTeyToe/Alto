@@ -18,6 +18,9 @@ for the same things. 0.0.1 still had `<AppOSApp>` (`AppOSAppProps`) and the `app
 - Claude Opus 5.6 and Sonnet 5.6 have their own prices in the spend limit; they were counted at those of Opus 5 and
   Sonnet 5.
 - A link with a name or password in front of its host doesn't open.
+- Error reports (`forwardErrors`, `readErrorReports`) keep less of an address in a message: its host and a build file's
+  path, but no other path, no name or password, and nothing from a query or fragment on, the words after it included.
+  Logs grouped by message change.
 
 ## 0.0.7
 

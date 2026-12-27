@@ -1,6 +1,6 @@
 # Host API
 
-Use `@alto-os/host` on a website that runs an Alto app. This reference describes 0.0.7. For a complete project, [embed a counter](#/embed-an-app). For code inside the counter, see the [App SDK](../03-app-sdk/01-app-sdk.md).
+Use `@alto-os/host` on a website that runs an Alto app. This reference describes 0.0.8. For a complete project, [embed a counter](#/embed-an-app). For code inside the counter, see the [App SDK](../03-app-sdk/01-app-sdk.md).
 
 | Entry point | Use it for |
 | --- | --- |
@@ -95,7 +95,7 @@ AI needs `services.ai` as well as permission. Clipboard reads need `clipboard-re
 
 ## Load and error callbacks
 
-Both `onVerified(app)` and `onLoad(app)` receive an `EmbeddedApp` with `id`, `signed`, `name`, optional `icon` and sandbox `origin`. The first runs when the host has identified the app. The second runs when it’s ready to show. The app may still be fetching data.
+Both `onVerified(app)` and `onLoad(app)` receive an `EmbeddedApp` with `id`, `signed`, `name`, optional `icon`, optional `release` (`version` and, if the app has one, `build`) and sandbox `origin`. The first runs when the host has identified the app. The second runs when it’s ready to show. The app may still be fetching data.
 
 `onLog({ level, text, time })` receives app log messages. Treat the text as private, untrusted input. `onError(error)` receives an `EmbedError` with a string `code` and a `message`. Always include a fallback for other codes.
 
