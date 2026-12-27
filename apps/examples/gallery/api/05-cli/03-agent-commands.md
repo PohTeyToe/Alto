@@ -14,7 +14,7 @@ The CLI can start an installed coding agent or configure an integration for futu
 | `alto setup` | Install the Claude Code plugin for your user and add the `board` shortcut if the command name is free |
 | `alto setup --codex [--codex-home <dir>]` | Install and enable the Codex plugin and trust its hooks |
 | `alto setup --antigravity` | Install and enable the Antigravity integration |
-| `alto setup --no-plugin --no-shim` | Skip the Claude Code plugin and `board` shortcut. Use **before** first attach for a CLI-only setup. |
+| `alto setup --no-plugin --no-shim` | Skip the Claude Code plugin and `board` shortcut. Use before the first attach if you don’t want it to ask. |
 
 `alto agent` in a terminal can ask which agent to start. Additional arguments go to the selected agent. `--channels` for Claude Code is experimental. It can require confirmation. Skipping installation doesn’t uninstall an existing plugin.
 
@@ -39,7 +39,7 @@ A personal host can support sessions. Use `alto session login --host <host>` and
 ## Attach a Board
 
 1. Open the Board file you want to work with. Choose **Connect an agent** if available or use the file’s address. Check the host and account.
-2. Use `alto attach '<board-url>'`. The CLI can ask you to sign in. On a new board, follow the prompts to choose a name and a short prefix. Read [setup](#choose-an-agent) first if you want to control plugin installation.
+2. Use `alto attach '<board-url>'`. The CLI can ask you to sign in. On a new board, follow the prompts to choose a name and a short prefix. The first attach in a terminal also asks whether to install the Claude Code plugin and the `board` shortcut. See [setup](#choose-an-agent).
 3. Run `alto board boards` to see the attached boards. A key like `TRIP-1` names task 1 on the board with prefix `TRIP`. Use the actual prefix and task numbers in your terminal.
 
 ```sh

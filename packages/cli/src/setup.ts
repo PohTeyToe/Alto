@@ -1,5 +1,5 @@
 /**
- * `alto setup`, which `alto attach` runs the first time: the Alto plugin in
+ * `alto setup`, which the first `alto attach` in a terminal offers (offerSetup): the Alto plugin in
  * Claude Code for every session, and the `board` shim.
  *   - The plugin: this package is its own marketplace (`.claude-plugin/marketplace.json`, the plugin in `plugin/`), so
  *     `claude plugin marketplace add <this package>` then `claude plugin install alto@alto --scope user` (its ids before
@@ -14,7 +14,7 @@
  *     While the Board CLI is the `board` on the PATH (a named agent's, a checkout's) the plugin is that CLI's and stays:
  *     it is dormant in a session that hasn't joined it, and a session it runs is one alto leaves alone (join.ts
  *     boardCliSession), so no session runs two streams.
- * `setup.json` in the config folder says it ran, so attach runs it once.
+ * `setup.json` in the config folder says it ran, or was declined ({ declined: true }), so attach asks once.
  *
  * `alto setup --codex [--codex-home <dir>]` and `alto setup --antigravity` put the same plugin in those harnesses
  * (setupHarness): this package is Codex's marketplace too (`.agents/plugins/marketplace.json`, alto@alto from `plugin/`,
@@ -166,7 +166,7 @@ const OLD_MARKETPLACE = "appos";
 const OLD_PLUGIN_ID = "appos@appos";
 
 const setupFile = () => join(configDir(), "setup.json");
-/** Whether setup ran here (setup.json: a marker). */
+/** Whether setup ran here, or the person said no to it (setup.json). */
 export const setupDone = (): boolean => readJson<object | undefined>(setupFile(), undefined) !== undefined;
 
 /** The plugin version this package ships (plugin/.claude-plugin/plugin.json). */
@@ -402,6 +402,38 @@ export async function setup(options: { plugin?: boolean; shim?: boolean } = {}):
   if (removed) notes.push(removed);
   writeJson(setupFile(), {});
   return { notes };
+}
+
+/** What a first attach says where nobody can be asked, and after a no: the one line that installs both. */
+const SETUP_LATER = "To install the Alto plugin in Claude Code and the board command: alto setup";
+
+/**
+ * After the first `alto attach` here: asks once, in a terminal, whether to run setup, and keeps the answer. Nothing is
+ * installed, or taken out of Claude Code, without that yes; `alto setup` is one too, at any time. With no terminal, or
+ * when the question is broken off, it only says how to install them, and a later attach asks. Whoever has the plugin
+ * already isn't asked: it stays, and is kept up to date (refreshPlugin).
+ */
+export async function offerSetup(say: (line: string) => void, tty = Boolean(process.stdin.isTTY && process.stdout.isTTY)): Promise<void> {
+  if (setupDone()) return;
+  if (installedPlugin() !== undefined || installedPlugin(OLD_PLUGIN_ID) !== undefined) return writeJson(setupFile(), {});
+  if (!tty) return say(SETUP_LATER);
+  const p = await import("@clack/prompts");
+  // Only what setup would do here: a board command of another CLI's keeps its name, and then its plugin stays too.
+  const free = boardIsAlto();
+  const replaces = free && installedPlugin(BOARD_PLUGIN_ID) !== undefined ? " It replaces the board plugin you have." : "";
+  const yes = await p.confirm({
+    message: [
+      free ? "Install these on this computer too?" : "Install this on this computer too?",
+      `Alto plugin for Claude Code: every session follows the boards you attach.${replaces}`,
+      ...(free ? ["board command: board <command> is short for alto board <command>."] : []),
+    ].join("\n"),
+  });
+  if (p.isCancel(yes)) return say(SETUP_LATER);
+  if (!yes) {
+    writeJson(setupFile(), { declined: true });
+    return say(`Nothing installed, and alto won't ask again. ${SETUP_LATER}`);
+  }
+  for (const note of (await setup()).notes) say(note);
 }
 
 /**

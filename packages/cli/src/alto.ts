@@ -18,7 +18,7 @@ import { runMcp } from "./mcp-app.ts";
 import { ITEM_ID, dismiss, inboxOf, inboxText } from "./agent-inbox.ts";
 import { attached } from "./boards.ts";
 import { commandOf, files, isBoard, lookupFile, saveFiles, surfaceOf, type FileEntry } from "./surface.ts";
-import { AntigravityError, CodexError, migrateConfig, setup, setupDone, setupHarness } from "./setup.ts";
+import { AntigravityError, CodexError, migrateConfig, offerSetup, setup, setupHarness } from "./setup.ts";
 import { CLI_VERSION } from "./update.ts";
 import { HOST_HELP, Refused, hostCommand, refusedByCaller, type Out } from "./host.ts";
 import { DRIVE_HELP, driveCommand } from "./drive.ts";
@@ -52,8 +52,9 @@ Every command:
                                   Attach a file (its URL or its address in Alto) here, signing you in when needed.
                                   A board goes to the Board's commands; a file of an app with an MCP server runs as
                                   its app's name (--as: another), its tools as alto <name> <tool> --<arg> <value>.
-                                  The first time, it installs the Alto plugin in Claude Code for every session, and
-                                  a board command (when the name is free).
+                                  The first time in a terminal, it asks whether to install the Alto plugin in Claude
+                                  Code and a board command too (alto setup installs them at any time). Elsewhere it
+                                  only attaches.
   alto files [--json]             The files attached here that aren't boards (alto board boards lists those).
   alto headers <name> [--board <PREFIX>]
                                   The headers that sign a program on this machine in to that file's MCP server, as
@@ -68,7 +69,8 @@ Every command:
                                   Call one (step.done is alto <name> step done): positionals and flags from its
                                   schema, --<arg>-file <path|-> for any text. <tool> --help describes one.
   alto setup [--no-plugin] [--no-shim]
-                                  Install the Alto plugin in Claude Code and the board command again.
+                                  Install the Alto plugin in Claude Code for every session, in place of the Board
+                                  CLI's plugin, and a board command (when the name is free).
   alto setup --codex [--codex-home <dir>] | --antigravity
                                   Put the Alto plugin in Codex (on, its hooks trusted, as Codex's /hooks would) or
                                   in Antigravity (on), so their sessions follow your boards too.
@@ -269,12 +271,9 @@ export async function alto(given: string[], io: Out = std): Promise<number> {
   return afterAttach(await board(argv, io), io, command);
 }
 
-/** After an attach that worked, the first one here sets up Claude Code and the board command. */
+/** After an attach that worked, the first one here offers the Claude Code plugin and the board command. */
 async function afterAttach(code: number, io: Out, command = "attach"): Promise<number> {
-  if (command === "attach" && code === 0 && !setupDone()) {
-    const { notes } = await setup();
-    for (const note of notes) io.out(note);
-  }
+  if (command === "attach" && code === 0) await offerSetup(io.out);
   return code;
 }
 

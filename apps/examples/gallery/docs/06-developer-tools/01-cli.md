@@ -21,11 +21,7 @@ For app development, go straight to [Run your app locally](02-local-development.
 
 Use a sample Markdown document in your account. In **Library**, choose **Copy link** from its menu. Use that file address in the command below, without `/mcp` or a sharing key.
 
-The first successful attach normally sets up Alto’s Claude Code plugin and a `board` command on your machine. **For CLI use alone**, run this before attaching to skip both.
-
-```sh
-alto setup --no-plugin --no-shim
-```
+The first successful attach asks whether to install Alto’s Claude Code plugin and a `board` command on your machine. **For CLI use alone**, choose **No**. You can install both later with `alto setup`.
 
 Replace the example address with your own.
 
