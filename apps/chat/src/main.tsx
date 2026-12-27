@@ -1177,7 +1177,13 @@ function takeOut(chat: string, { text, files }: Extract<Message, { from: "person
   const left = has?.filter((h) => !files?.some((f) => f.name === h.name && f.data === h.data));
   const parts = `\n\n${kept<string>(`text:${chat}`) ?? ""}\n\n`.split(`\n\n${text}\n\n`);
   if (text ? parts.length < 2 : has && left?.length === has.length) return false;
-  if (text) keep(`text:${chat}`, parts.join("\n\n").trim() || undefined);
+  if (text) {
+    // What only its own words linked goes with them.
+    const rest = parts.join("\n\n").trim();
+    const links = kept<Named[]>(`links:${chat}`) ?? [];
+    const named = byTags(rest, links);
+    putIn(chat, rest, links.filter((n) => named.includes(n)));
+  }
   if (left) attached.set(chat, left);
   return true;
 }
