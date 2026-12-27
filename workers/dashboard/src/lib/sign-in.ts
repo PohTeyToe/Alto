@@ -1,4 +1,5 @@
-// Starting the Alto Cloud sign-in, shared by the shell and the landing page (explore/), so it imports nothing.
+// Starting the Alto Cloud sign-in, shared by the shell and the landing page (explore/), so it imports nothing but a name.
+import { SIGNED_IN_COOKIE } from "./cloud-headers";
 
 /** In this tab: the way back, a link's key with it (keepReturn). */
 export const RETURN_HASH = "alto:return-hash";
@@ -82,9 +83,10 @@ export function forgetPerson(signingIn = false) {
   }
 }
 
-/** Whether a sign-in began and nobody has read yet how it ended: somebody may be here. */
+/** Whether a sign-in began, or ended without this page's doing, and nobody has read yet who it was: somebody may be here. */
 export function signingIn(): boolean {
   try {
+    if (document.cookie.split("; ").some((c) => c.startsWith(`${SIGNED_IN_COOKIE}=`))) return true;
     return localStorage.getItem(SIGNING_IN) !== null;
   } catch {
     return false;
@@ -93,6 +95,7 @@ export function signingIn(): boolean {
 /** It was read (person-here.ts). */
 export function signInEnded() {
   try {
+    document.cookie = `${SIGNED_IN_COOKIE}=; Path=/; Max-Age=0`;
     localStorage.removeItem(SIGNING_IN);
   } catch {
     /* storage blocked */

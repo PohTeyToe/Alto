@@ -14,6 +14,11 @@ export const AI_SINCE_HEADER = "x-alto-ai-since";
  */
 export const SHELL_CALL_HEADER = "x-alto-shell";
 /**
+ * A cookie the page reads: somebody signed in here, by whichever way (the page's own, or one a server began), and no page
+ * has read yet who (src/lib/sign-in.ts signingIn). It says nothing of them, and goes once one has.
+ */
+export const SIGNED_IN_COOKIE = "alto.signed-in";
+/**
  * On each change the shell's page makes to the account (src/lib/next-person.ts): the user id it is made for. The cloud
  * refuses it, "other-user", when someone else is signed in by then. Absent: a page from before this, or a CLI.
  */

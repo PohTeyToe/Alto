@@ -32,7 +32,7 @@ import { parseMintPath } from "../cloud/mint-core";
 import { NEW_HOST, newDid, OLD_HOST, oldDocument, servedOnNew } from "./app-moves";
 import { appFileAt, catalogFor, feedPath, mayListNone, storeCatalog, uploadsFeed, type Upload } from "./store-uploads";
 import { BUNDLE_BY_HASH, BUNDLE_FILES, bundleUrl } from "./src/lib/bundle-url";
-import { DESKTOP_APP, PERSON_HEADER, CLIENT_IP_HEADER, isPlatformHeader, isProxyHeader } from "./src/lib/cloud-headers";
+import { DESKTOP_APP, PERSON_HEADER, SIGNED_IN_COOKIE, CLIENT_IP_HEADER, isPlatformHeader, isProxyHeader } from "./src/lib/cloud-headers";
 import { FILE_KEY_HEADER } from "./src/livefile/protocol";
 import { cachedResponse, type CachedAsset } from "./src/lib/cached-asset";
 import { leaving, readRequestCapped } from "../cloud/bodies";
@@ -294,6 +294,11 @@ async function authRoute(request: Request, env: Env, ctx: Ctx): Promise<Response
   // Signed out (aui-auth answered its redirect): the broker cookie's sign-in ends too, its refresh cookies with it.
   if (env.CLOUD && request.method === "POST" && new URL(request.url).pathname === "/api/auth/logout" && res.status === 303) {
     setCookies.push(...(await endBrokerCookie(request, env.CLOUD)));
+  }
+  // Signed in, whoever sent them here: the next page knows that somebody is, before it can read who.
+  const token = `${names(request, env).accessToken}=`;
+  if (new URL(request.url).pathname === "/api/auth/callback" && setCookies.some((c) => c.startsWith(token) && !c.startsWith(`${token};`))) {
+    setCookies.push(`${SIGNED_IN_COOKIE}=1; Path=/; SameSite=Lax; Max-Age=${30 * 24 * 3600}`);
   }
   const set = res.headers.getSetCookie();
   if (setCookies.length === set.length && setCookies.every((c, i) => c === set[i])) return res;
