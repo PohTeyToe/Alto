@@ -123,7 +123,10 @@ Anything else is refused at `start`, before altod serves.
     the compressed bytes (`Content-Digest`, `Repr-Digest`, `Digest` and `Content-MD5`). An app can then pass the body on
     with its headers. The box's response limit applies to the decoded bytes. altod keeps these headers on `HEAD` and
     304 responses. For HTTP 206 (Partial Content), it keeps them and passes on the exact bytes described by
-    `Content-Range`. If the server ignores `Range` and returns 200, altod decodes the body as usual. Any other encoding
+    `Content-Range`. In local tests, workerd (Alto's cloud runtime) tried to decode 206 responses compressed with
+    gzip or Brotli (`br`). Reading the body can fail if the range starts in the middle of the compressed stream.
+    To get the same bytes on both hosts, use an endpoint that serves ranges uncompressed.
+    If the server ignores `Range` and returns 200, altod decodes the body as usual. Any other encoding
     reaches the box as it was sent. In the cloud, an app sees `Content-Encoding` and `Content-Length`, and an
     answer of its own that says `Content-Encoding: gzip` or `br` is compressed for it. altod sends that body as it is.
   - It has memory and time limits. A box that crashes or passes a limit is started again on the next call. The calls it
