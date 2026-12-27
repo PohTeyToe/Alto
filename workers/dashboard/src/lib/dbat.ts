@@ -34,7 +34,7 @@ export function brokerHello(): { frame: string; host: string } | undefined {
  * brokerHello for an app that asks, once it is known who is signed in and their broker is framed. With none, whether that is
  * because nobody is signed in, or something else (the account can't be read).
  */
-export async function shellBroker(): Promise<{ dbat: { frame: string; host: string } } | { signedOut: boolean }> {
+async function shellBroker(): Promise<{ dbat: { frame: string; host: string } } | { signedOut: boolean }> {
   const { status } = await loadAccount();
   if (status === "signed-in" && !mounted)
     await new Promise<void>((resolve) => {
@@ -51,15 +51,15 @@ const remote = new Map<string, HostBroker>();
 
 /**
  * Where an app finds the broker of the host its file is on (`actor`, the LiveWorker it opened): this host's for a
- * cloud file, one on this device or none; else the file's own host's, framed here the first time and waited on for
- * at most a few seconds. Undefined when that host has none.
+ * cloud file, one on this device or none (shellBroker); else the file's own host's, framed here the first time and
+ * waited on for at most a few seconds. No `dbat` when that host has none.
  */
-export async function brokerHelloFor(actor: string | undefined): Promise<{ frame: string; host: string } | undefined> {
-  if (onShellHost(actor)) return brokerHello();
+export async function brokerHelloFor(actor: string | undefined): Promise<{ dbat?: { frame: string; host: string }; signedOut?: boolean }> {
+  if (onShellHost(actor)) return shellBroker();
   const host = fileHost(actor, location.origin);
-  if (!host || missedLately(host) || (retryAfter.get(host) ?? 0) > Date.now()) return undefined;
+  if (!host || missedLately(host) || (retryAfter.get(host) ?? 0) > Date.now()) return {};
   const broker = remote.get(host) ?? frameRemote(host);
-  if (!broker) return undefined;
+  if (!broker) return {};
   const hello = await hostBrokerHello(broker);
   if (!hello) {
     // Still loading (its metadata or its page): kept, so a late load serves the next ask. A host that said it has no
@@ -75,7 +75,7 @@ export async function brokerHelloFor(actor: string | undefined): Promise<{ frame
       else retryAfter.set(host, Date.now() + RETRY_MS);
     }
   }
-  return hello;
+  return hello ? { dbat: hello } : {};
 }
 
 /** What each remote broker last said: ready, or that the person must sign in there or let this shell in first. */

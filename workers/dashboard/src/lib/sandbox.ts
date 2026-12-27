@@ -82,7 +82,7 @@ import { Signs, signWords } from "./sign-words";
 import { serveEmbeds, type EmbeddedSelection, type EmbedOf, type EmbedShell } from "./embeds";
 import { fileToEmbed } from "./embed-file";
 import { addShellPart, askToLeave } from "./dbcr";
-import { brokerHello, brokerHelloFor, connectHost, hostOffline, shellBroker } from "./dbat";
+import { brokerHello, brokerHelloFor, connectHost, hostOffline } from "./dbat";
 import { loadHosts } from "./live-workers/saved-hosts";
 import { onShellHost } from "../../../../packages/sdk/src/dbat";
 import { hostSignIn } from "./sign-in-start";
@@ -638,13 +638,9 @@ async function cloudRequest(
       const result = await updateNow(app.id);
       return { ...result };
     }
-    case "alto:dbat-broker": {
+    case "alto:dbat-broker":
       // An app's own call to a file on another host, or to its server: that host's broker, framed here the first time.
-      const actor = await callActor(msg.to, liveFile?.actor);
-      if (onShellHost(actor)) return shellBroker();
-      const dbat = await brokerHelloFor(actor);
-      return dbat ? { dbat } : {};
-    }
+      return brokerHelloFor(await callActor(msg.to, liveFile?.actor));
     case "alto:dbat-connect":
       // An app whose target's host refused its token (login_required, consent_required): "Connect <host>", then its
       // broker again. Only the shell's question and the host's own page: the app learns only whether to ask again.
