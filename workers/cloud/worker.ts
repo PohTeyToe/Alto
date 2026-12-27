@@ -57,7 +57,7 @@ import { declares, notDeclared, type Api } from "../dashboard/src/lib/swbn/manif
 import { AiAccount } from "./ai-account";
 import { appRunner, appStore, storageDid, type StorageDid } from "./did-alias";
 import type { StoreAbout } from "./app-store";
-import { type AiGrant, aiByRole } from "./roles";
+import { type AiGrant, aiByRole, builtInRefuses } from "./roles";
 import { listedHolders, type RoleName, type RolesState } from "../dashboard/src/lib/roles";
 import { MintStore, mintOrigin, mintPublic } from "./mint";
 import { parseMintPath } from "./mint-core";
@@ -1398,7 +1398,8 @@ export class Gateway extends WorkerEntrypoint<Env> {
         return refusalResponse({ status: 403, type: "invalid_request_error", code: "not-declared", message: notDeclared("ai") });
       }
       // The person's AI gateway app, when one holds the role, with this server's app as the caller.
-      const byRole = /^\/v\d+\/ai\/language-model$/.test(url.pathname) && request.method === "POST"
+      const isCall = /^\/v\d+\/ai\/language-model$/.test(url.pathname) && request.method === "POST";
+      const byRole = isCall
         ? await aiByRole(
             this.ctx.exports,
             user,
@@ -1408,7 +1409,9 @@ export class Gateway extends WorkerEntrypoint<Env> {
           )
         : undefined;
       if (byRole) return byRole;
-      const res = await gatewayResponse(request, aiBudget(this.ctx.exports, user, app, (p) => this.ctx.waitUntil(p)));
+      const res =
+        (isCall ? await builtInRefuses(request.headers.get("ai-language-model-id"), aiGrant(this.ctx.exports, user, app)) : undefined) ??
+        (await gatewayResponse(request, aiBudget(this.ctx.exports, user, app, (p) => this.ctx.waitUntil(p))));
       log("ai", { app, status: res.status, model: request.headers.get("ai-language-model-id") });
       return res;
     }

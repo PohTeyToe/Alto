@@ -15,6 +15,7 @@
 // Where the holder has no key for the provider the app asked for, another of its providers may answer only as the person
 // said for this app (AiAccount instead): each call carries that (AI_INSTEAD_HEADER). One the holder refuses for it
 // ("other-provider") is noted, for the shell to ask as the call fails, or once the app is next opened (insteadOf).
+// Alto's built-in AI, which only has Claude, asks the same way before it answers for another provider (builtInRefuses).
 import { appRunner, appStore, storageDid } from "./did-alias";
 import { fail } from "./answers";
 import { readRequestCapped } from "./bodies";
@@ -22,7 +23,7 @@ import { isPlatformHeader } from "../dashboard/src/lib/cloud-headers";
 import { type Call, log } from "./worker";
 import { AI_GATEWAY_PATH, AI_INSTEAD_HEADER, AI_INSTEAD_PATH, OLD_AI_GATEWAY_PATH, ROLES, isRole, lacksHome, mayHoldRole, type RoleName, type RolesState } from "../dashboard/src/lib/roles";
 import { MAX_AI_REQUEST } from "../dashboard/src/lib/ai-call";
-import type { InsteadAnswers, OtherProvider } from "../dashboard/src/lib/ai-spend";
+import { BUILT_IN, onlyClaude, otherThanClaude, withProvider, type InsteadAnswers, type OtherProvider } from "../dashboard/src/lib/ai-spend";
 import { parseDid } from "../dashboard/src/lib/swbn/identity";
 import type { Deployed } from "./deploy";
 
@@ -104,13 +105,6 @@ type GatewayRefusal = { status: number; type: string; code: string; message: str
 const refusal = (r: GatewayRefusal) =>
   Response.json({ error: { message: r.message, type: r.type, code: r.code } }, { status: r.status, headers: { "cache-control": "no-store" } });
 
-/** A model as the gateway protocol names one, "openai/gpt-5": a bare name by the provider whose names start so. One of nobody's stays bare, and the holder asks for it as for a provider without a key. The SDK reference says which (gallery/api/03-app-sdk/03-sdk-ai.md, `model`). */
-function withProvider(model: string): string {
-  if (model.includes("/")) return model;
-  const by = /^claude-/.test(model) ? "anthropic" : /^(gpt-|o\d)/.test(model) ? "openai" : /^gemini-/.test(model) ? "google" : undefined;
-  return by ? `${by}/${model}` : model;
-}
-
 /**
  * One AI call of `caller`'s for `user`, served by their AI gateway app when one holds the role; undefined when none
  * does, and Alto's built-in gateway serves it. `request`: the call in the gateway's wire protocol (its model and
@@ -147,6 +141,19 @@ export async function aiByRole(
   return res;
 }
 
+/**
+ * The refusal of a call to Alto's built-in AI for a model that isn't Claude's, unless the person let Claude answer the app
+ * instead. A call the grant refuses anyway is left to it (the budget's authorize).
+ */
+export async function builtInRefuses(model: string | null, grant: AiGrant): Promise<Response | undefined> {
+  const asked = otherThanClaude(model);
+  if (!asked) return undefined;
+  const granted = await grant.ask();
+  if ("code" in granted || granted.instead[BUILT_IN]?.ok) return undefined;
+  await grant.refusedProvider(asked);
+  return refusal({ status: 403, type: "invalid_request_error", code: "other-provider", message: onlyClaude(asked).message });
+}
+
 /** The person's AI grant for one app (AiAccount): asked for before a call, and told of a provider its holder has no key for. */
 export interface AiGrant {
   ask(): Promise<GatewayRefusal | { instead: InsteadAnswers }>;
@@ -155,12 +162,15 @@ export interface AiGrant {
 
 /**
  * The question the shell is to ask before another provider answers `caller` (ai-spend.ts OtherProvider), as the holder has
- * it now: a key added since leaves none. `answer`: what the person said to it before.
+ * it now: a key added since leaves none. With no holder, Alto's built-in AI's. `answer`: what the person said to it before.
  */
 export async function insteadOf(exports: any, user: string, caller: string): Promise<{ question: OtherProvider; answer?: boolean } | null> {
   const holder = (await rolesOf(exports, user)).holders["ai-gateway"];
-  if (!holder) return null;
   const kept: { answers: InsteadAnswers; asked?: string } = await exports.AiAccount.getByName(user).instead(await storageDid(exports, caller));
+  if (!holder) {
+    const asked = otherThanClaude(kept.asked);
+    return asked ? { question: onlyClaude(asked).question, answer: kept.answers[BUILT_IN]?.ok } : null;
+  }
   const body = new TextEncoder().encode(JSON.stringify({ asked: kept.asked }));
   const headers = new Headers({ "content-type": "application/json" });
   const res = await toHolder(exports, { user, role: "ai-gateway", holder, caller, path: AI_INSTEAD_PATH, headers, body });

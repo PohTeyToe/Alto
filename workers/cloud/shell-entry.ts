@@ -22,7 +22,7 @@ import { leaving, readJson, readRequestCapped } from "./bodies";
 import { modelCall } from "./ai";
 import { MAX_AI_REQUEST } from "../dashboard/src/lib/ai-call";
 import { parseLimitAlone, parsePolicy } from "./ai-account";
-import { aiByRole, insteadOf, pickHolder } from "./roles";
+import { aiByRole, builtInRefuses, insteadOf, pickHolder } from "./roles";
 import { adminRoute } from "./admin-changes";
 import { mintCall, mintDeploy, mintPublic, mintSign, mintSignParts, mintSignSecrets, publishApp, publishing, unpublishApp } from "./mint";
 import { MAX_DEPLOY_BYTES, MintError, parseMintPath } from "./mint-core";
@@ -318,10 +318,10 @@ async function aiRoute(request: Request, path: string, user: string, env: Env, e
         aiGrant(exports, user, app),
       );
       if (byRole) return byRole;
-      const res = await modelCall(
-        { modelId: typeof model === "string" ? model : null, streaming: true, options, signal: request.signal },
-        aiBudget(exports, user, app, waitUntil),
-      );
+      const modelId = typeof model === "string" ? model : null;
+      const res =
+        (await builtInRefuses(modelId, aiGrant(exports, user, app))) ??
+        (await modelCall({ modelId, streaming: true, options, signal: request.signal }, aiBudget(exports, user, app, waitUntil)));
       // An app from a URL by its origin and label, as error reports name it: never the URL's path.
       log("ai", { app: parseDid(app) ? app : urlAppReportId(app, await labelForUrl(app)), status: res.status, model, via: "shell" });
       return res;
