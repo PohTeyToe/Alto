@@ -52,7 +52,6 @@ import {
   useTabs,
   type TabInfo,
 } from "../lib/tabs";
-import { personKnown } from "../lib/person-here";
 import { closeSide, sideBack, sideForward, sideNow, useWindows } from "../lib/windows";
 import { can } from "../lib/wm";
 import { isUnsaved, lastWord, whenQuiet, whileUnsaved, type Unsaved, type Waits } from "../lib/build-moves";
@@ -66,7 +65,7 @@ import { STORE_PATH } from "../lib/tab-ids";
 import { opened, openingPath, ready, useOpenings } from "../lib/opening";
 import { going, refused, shown as tellShown } from "../lib/timing-watch";
 import { PageSkeleton } from "../components/SkeletonReveal";
-import { allLiveFiles, getLiveFile, isAppItself, liveFileTitle, listLiveFiles, onLiveFilesChanged, removeAppConfirm, shownHere, updateLiveFile, type LiveFile } from "../lib/live-files";
+import { allLiveFiles, filesOfOthers, getLiveFile, isAppItself, liveFileTitle, listLiveFiles, onLiveFilesChanged, removeAppConfirm, shownHere, updateLiveFile, type LiveFile } from "../lib/live-files";
 import { NEW_TAB_ID, isBuiltinId, isPageTabId, isStartId, startId } from "../lib/tab-ids";
 import { forgetAiNotNow, frameAllowFor, grantsOf, onPermissionsChanged, requestPermission, withFileNetwork, type Grants } from "../lib/permissions";
 import { fileOnLocalNetwork } from "../lib/live-workers/saved-hosts";
@@ -258,20 +257,18 @@ export function AppHost({ side, children }: { side?: string; /** Drawn over the 
   // Tabs of deleted live files close, and those of another account's files are put away until it is signed in again; sleeping tabs keep their header name, icon and tooltip fresh from IndexedDB.
   useEffect(() => {
     const sync = () =>
-      void Promise.all([listLiveFiles(), listApps(), allLiveFiles()]).then(([liveFiles, apps, all]) => {
+      void Promise.all([listLiveFiles(), listApps(), allLiveFiles(), filesOfOthers()]).then(([liveFiles, apps, all, others]) => {
         const byFile = new Map(liveFiles.map((g) => [g.id, g]));
         const here = new Set(all.map((g) => g.id));
         const side = sideNow();
-        // While it isn't known who is signed in, nothing is put away.
-        const known = personKnown();
-        if (known && side && here.has(side) && !byFile.has(side)) closeSide();
+        if (side && others.has(side)) closeSide();
         const byApp = new Map(apps.map((a) => [a.id, a]));
         for (const t of tabs) {
           if (isBuiltinId(t)) continue;
           const g = byFile.get(t);
           if (!g) {
             if (!here.has(t)) closeTab(t);
-            else if (known) putTabAway(t);
+            else if (others.has(t)) putTabAway(t);
             else continue;
             // The route's own tab: its pane goes with it, so Home (an /apps/ link from another device, Back onto a
             // deleted file).

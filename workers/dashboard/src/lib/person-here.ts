@@ -33,8 +33,8 @@ onAccountChanged(() => {
 
 /** What begins the key of each account that had its Home here (home-sync.ts). */
 export const HOME_OF = "home-sync:";
-/** Whether `user` is the only account this device ever had: what it kept before it wrote down whose, is theirs. */
-export async function onlyPersonHere(user: string): Promise<boolean> {
+/** Whether no other account than `user` (null: none at all) was ever on this device: what it kept before it wrote down whose, is theirs. */
+export async function onlyPersonHere(user: string | null): Promise<boolean> {
   const keys = (await req((await store("readonly", META)).getAllKeys(IDBKeyRange.bound(HOME_OF, `${HOME_OF}\uffff`)))) as string[];
-  return keys.every((key) => key === HOME_OF + user);
+  return keys.every((key) => user !== null && key === HOME_OF + user);
 }
