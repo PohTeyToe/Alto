@@ -54,7 +54,8 @@ function hold(chat: string) {
   return done;
 }
 
-const isHeld = async (chat: string) => !!(await navigator.locks.query()).held?.some((l) => l.name === lockOf(chat));
+/** Whether a page here is at the conversation's last message: it sends it, or answers in `chat`. */
+const isBusy = async (chat: string, message: string) => !!(await navigator.locks.query()).held?.some((l) => l.name === lockOf(chat) || l.name === lockOf(message));
 
 /** An answer written on another device is taken for stopped once nothing came of it for this long. */
 const QUIET_MS = 4 * 60_000;
@@ -285,8 +286,6 @@ function Chats({ state, loading, commands, outbox, connection, canEdit, worker, 
     setRuns(({ [chat]: _, ...rest }) => rest);
   }
 
-  /** The messages being sent here, by their conversation: until the answer to one began, or it can't be sent or answered. */
-  const [sending, setSending] = useState<Record<string, string>>({});
   /** Counts the times a message went back to its box, or out of it: the box starts again with what is in it. */
   const [boxes, setBoxes] = useState(0);
   /** Sends a message, with what is `quoted` in it. One that can't be sent is back in its box, but for the quote, and this says false. */
@@ -295,14 +294,12 @@ function Chats({ state, loading, commands, outbox, connection, canEdit, worker, 
     // Sent before from this box, and the account may have it: whatever is in the box now takes its place, so it is there once.
     const again = unsent().find((m) => m.box === box && m.text === undefined);
     const { id, chat } = again ?? { id: newId(), chat: fresh ? newId() : open! };
-    setSending((all) => ({ ...all, [chat]: id }));
-    // So another page here knows that this one sends it.
+    // Until its answer began, or it can't be sent or answered: no page here says meanwhile that it wasn't, or answers it too.
     const sent = hold(id);
     try {
       return await send(id, chat, box, !!again, text, own, quoted);
     } finally {
       sent();
-      setSending((all) => (all[chat] === id ? Object.fromEntries(Object.entries(all).filter(([c]) => c !== chat)) : all));
     }
   }
   /** The message `id` to `chat`; `again`: the account may have it. */
@@ -365,8 +362,8 @@ function Chats({ state, loading, commands, outbox, connection, canEdit, worker, 
     const was = JSON.stringify(shown!.messages.at(-1));
     const all = (await read(open!, head?.rev ?? 0).catch(problem))?.messages;
     const last = all?.at(-1);
-    // The page that sends it answers it.
-    if (last && (await isHeld(last.id))) return;
+    // The page that sends it answers it, or does already.
+    if (last && (await isBusy(open!, last.id))) return;
     // Another device went on with it meanwhile, or finished that answer: now it shows, and nothing is written over it.
     if (!all || !last || JSON.stringify(last) !== was) return;
     const before = last.from === "assistant" ? all.slice(0, -1) : all;
@@ -638,7 +635,6 @@ function Chats({ state, loading, commands, outbox, connection, canEdit, worker, 
               held={shown}
               original={head?.original !== undefined && covers?.of === `${head.id} ${head.original}` ? { has: covers.messages, of: (id) => originalOf(worker, open!, id), onProblem: problem } : undefined}
               running={running}
-              sending={sending[open!]}
               made={head?.made}
               onProblem={problem}
               onLink={(link) => (link.kind !== "chat" ? void alto.openExternal(link.to).catch(problem) : loading || state.chats.some((c) => c.id === link.to) ? go(link.to) : setToasts([{ id: Date.now(), text: "That conversation was deleted." }]))}
@@ -878,7 +874,7 @@ const ThreadWait = () => (
   </div>
 );
 
-function Thread({ chat, held, original, running, sending, made, onProblem, onLink, at, past, canEdit, onRetry, onReload }: { /** It moved here, and what was cut can be had whole. */ original?: Original; /** It is only read: nothing is being answered in it. */ past?: boolean; chat: string; held?: Held; running?: Run; /** The message being sent in it. */ sending?: string; /** The app it is about. */ made?: Made; onProblem?: (e: unknown) => void; onLink?: (link: Linked) => void; at: number; canEdit: boolean; onRetry: () => void; onReload: () => void }) {
+function Thread({ chat, held, original, running, made, onProblem, onLink, at, past, canEdit, onRetry, onReload }: { /** It moved here, and what was cut can be had whole. */ original?: Original; /** It is only read: nothing is being answered in it. */ past?: boolean; chat: string; held?: Held; running?: Run; /** The app it is about. */ made?: Made; onProblem?: (e: unknown) => void; onLink?: (link: Linked) => void; at: number; canEdit: boolean; onRetry: () => void; onReload: () => void }) {
   const box = useRef<HTMLDivElement>(null);
   // The newest words stay in view until the person scrolls away from them.
   const follow = useRef(true);
@@ -894,18 +890,22 @@ function Thread({ chat, held, original, running, sending, made, onProblem, onLin
   const last = messages[messages.length - 1];
   // Being written by another page: one here holds its lock, and one on another device goes on writing.
   const going = !running && last?.from === "assistant" ? last.going : undefined;
-  const [quiet, setQuiet] = useState(false);
+  /** The last message, while it has no whole answer: a page here may be sending it still. */
+  const open = !running && !past && (going || last?.from === "person") ? last!.id : undefined;
+  /** The one nobody is at any more. */
+  const [quietAt, setQuietAt] = useState<string>();
+  const quiet = !!open && quietAt === open;
   useEffect(() => {
-    if (!going) return;
+    if (!open) return;
     let gone = false;
     const look = async () => {
-      const over = going === DEVICE ? !(await isHeld(chat)) : Date.now() - at > QUIET_MS;
-      if (!gone) setQuiet(over);
+      const over = going && going !== DEVICE ? Date.now() - at > QUIET_MS : !(await isBusy(chat, open));
+      if (!gone) setQuietAt(over ? open : undefined);
     };
     void look();
     const timer = setInterval(() => void look(), 3000);
     return () => ((gone = true), clearInterval(timer));
-  }, [going, chat, at]);
+  }, [open, going, chat, at]);
   // The app is under the newest answer that changed it, once that is done.
   const changed = made && messages.filter((m) => m.from === "assistant" && (!m.going || quiet) && m.parts.some((p) => p.type === "step" && p.error === undefined && CHANGES.has(p.name))).at(-1)?.id;
   return (
@@ -925,8 +925,7 @@ function Thread({ chat, held, original, running, sending, made, onProblem, onLin
           {running && <Answered parts={running.now.parts} doing={running.now.doing} live />}
           {going && !quiet && <li><ShimmerText>{going === DEVICE ? "Answering in another window" : "Answering on another device"}</ShimmerText></li>}
           {!running && last?.from === "assistant" && last.stop && <li><Why stop={last.stop} onRetry={canEdit ? onRetry : undefined} /></li>}
-          {/* A message being sent has no answer to miss. */}
-          {!running && !past && (going ? quiet : last?.from === "person" && last.id !== sending) && <li><Why stop={{ code: "closed", message: "Chat closed before this was answered." }} onRetry={canEdit ? onRetry : undefined} /></li>}
+          {quiet && <li><Why stop={{ code: "closed", message: "Chat closed before this was answered." }} onRetry={canEdit ? onRetry : undefined} /></li>}
         </ol>}
       </SkeletonReveal>
     </div>
