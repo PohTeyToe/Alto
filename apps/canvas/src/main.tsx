@@ -15,6 +15,7 @@ import { Icon, Skeleton, SkeletonReveal, Waiting, type Connection } from "alto-u
 import { sameItems, useKept } from "alto-ui/shared-kept";
 import { useCanWrite } from "alto-ui/live";
 import { useMoveIn, type MoveIn, type MoveWords } from "alto-ui/move-in";
+import { MoveQuestion } from "alto-ui/move-question";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { useStatewire, type Statewire } from "statewire";
@@ -193,7 +194,8 @@ function LiveBoard({ worker, moveIn }: { worker: LiveWorker; moveIn: string[] })
     const timer = setTimeout(() => alto.reportError("presence-unseen"), 10_000);
     return () => clearTimeout(timer);
   }, [unseen]);
-  const [note, closeNote] = useMoveIn(!!state, () => moveIn.map((key) => moveOf(key, worker.id, getState as () => State, commands)), MOVE_WORDS);
+  // Not in a board that is only shown: a question or a note has no place there.
+  const moved = useMoveIn(!!state && !shownInside, () => moveIn.map((key) => moveOf(key, worker.id, getState as () => State, commands)), MOVE_WORDS);
   // The others, by the names their accounts have; one whose account shows none is a guest. An agent, by its own.
   const others = useMemo(
     () => (state?.peers ?? []).filter((p) => p.tab !== tab).map((p) => (p.agent ? { ...p, name: agentNames[p.id]?.name ?? p.name, unverified: agentNames[p.id]?.unverified } : { ...p, name: profileNames[p.user] || p.name })),
@@ -201,19 +203,22 @@ function LiveBoard({ worker, moveIn }: { worker: LiveWorker; moveIn: string[] })
   );
   if (!state) return connection.degraded ? <><Waiting connection={connection} worker={worker} what="board" /><Name /></> : <Opening />;
   return (
-    <Board
-      state={state}
-      send={commands}
-      canEdit={canEdit}
-      connection={connection}
-      pictures={pictures}
-      keepPicture={keepPicture}
-      peers={others}
-      onPresence={here ? onPresence : undefined}
-      onShare={() => alto.share(worker.id)}
-      note={shownInside ? undefined : note}
-      onCloseNote={closeNote}
-    />
+    <>
+      <Board
+        state={state}
+        send={commands}
+        canEdit={canEdit}
+        connection={connection}
+        pictures={pictures}
+        keepPicture={keepPicture}
+        peers={others}
+        onPresence={here ? onPresence : undefined}
+        onShare={() => alto.share(worker.id)}
+        note={moved.toast}
+        onCloseNote={moved.close}
+      />
+      <MoveQuestion question={moved.question} />
+    </>
   );
 }
 
@@ -240,8 +245,7 @@ const unset = (mine: Settings, there: Settings) =>
 
 /**
  * How the board this browser kept under `key` moves into the file `to` (alto-ui/move-in): each item under its own id and
- * where it was, its picture before it, and the settings the file has none of its own for. The board made signed out, with
- * no file, goes only into one with nothing on it, or one that has some of it: a move cut short before moves were remembered.
+ * where it was, its picture before it, and the settings the file has none of its own for.
  */
 function moveOf(key: string, to: string, board: () => State, send: Send): MoveIn {
   const items = (parts: { what: unknown }[]) => parts.map((p) => p.what as Item);
@@ -253,7 +257,7 @@ function moveOf(key: string, to: string, board: () => State, send: Send): MoveIn
       const state = kept(key);
       return state && { parts: state.items.map((item) => ({ id: item.id, what: item })), own: state.settings };
     },
-    takes: (parts) => key !== LOCAL_KEY || !board().items.length || parts.some((p) => has(p.id)),
+    empty: () => !board().items.length,
     has,
     next: (left) => left.slice(0, batches(items(left))[0]!.length),
     async add(parts) {
@@ -283,9 +287,10 @@ function dropKept(key: string) {
 
 const MOVE_WORDS: MoveWords = {
   moving: "Moving your board from this device…",
-  left: (n) => (n ? `${n} ${n === 1 ? "item" : "items"} may still be only on this device` : "The board's settings may still be only on this device"),
+  parts: (n) => `${n} ${n === 1 ? "item" : "items"}`,
+  own: "The board's settings",
+  file: "this board",
   elsewhere: { text: "Part of a board you made signed out may still be only on this device", detail: "To finish, open the board it was moving into in this browser." },
-  waits: { text: "A board you made signed out is still only on this device", detail: "Make a new board in this browser, and it moves in." },
 };
 
 /** Too much for a link: what it holds, and the two ways on. */

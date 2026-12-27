@@ -14,6 +14,7 @@ import { Confirm, Icon, IconButton, Item, Menu, Toasts, Waiting, useDraft, useNa
 import { sameItems, useKept } from "alto-ui/shared-kept";
 import { useCanWrite } from "alto-ui/live";
 import { useMoveIn, type MoveIn, type MoveWords } from "alto-ui/move-in";
+import { MoveQuestion } from "alto-ui/move-question";
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent, type MouseEvent, type PointerEvent } from "react";
 import { createRoot } from "react-dom/client";
 import { useStatewire, type Statewire } from "statewire";
@@ -45,12 +46,12 @@ function optimistic(draft: State, command: Statewire.Command<Commands>) {
   if (command.method === "move") Object.assign(note, place(command.params[1], command.params[2]));
 }
 
-/** The person's own board, live for everyone on it. `moveIn`: where this browser kept stickies (kept), to move into it (moveOf). */
+/** The person's own board, live for everyone on it. `moveIn`: where this browser kept stickies (kept), to move into it (movesOf). */
 function LiveBoard({ worker, moveIn }: { worker: LiveWorker; moveIn: string[] }) {
   const [transport] = useState(() => cloudTransport<State, Commands>(worker));
   const { state, getState, commands, connection } = useStatewire<State | undefined, Commands>({ transport, optimistic });
   const canEdit = useCanWrite(worker);
-  const [note, closeNote] = useMoveIn(!!state, () => moveIn.map((key) => moveOf(key, worker.id, getState as () => State, commands)), MOVE_WORDS);
+  const moved = useMoveIn(!!state, () => movesOf(moveIn, worker.id, getState as () => State, commands), MOVE_WORDS);
   if (!state)
     return (
       <>
@@ -58,7 +59,12 @@ function LiveBoard({ worker, moveIn }: { worker: LiveWorker; moveIn: string[] })
         <Bar />
       </>
     );
-  return <Board state={state} send={commands} canEdit={canEdit} connection={connection} note={note} onCloseNote={closeNote} />;
+  return (
+    <>
+      <Board state={state} send={commands} canEdit={canEdit} connection={connection} note={moved.toast} onCloseNote={moved.close} />
+      <MoveQuestion question={moved.question} />
+    </>
+  );
 }
 
 /** Where this browser keeps a board: the one made signed out, or a file's while it is on this device. */
@@ -77,22 +83,29 @@ function boardIn(text: string, was?: State): State | undefined {
 }
 const kept = (key: string) => boardIn(localStorage.getItem(key) ?? "");
 
-/** How the stickies this browser kept under `key` move into the file `to` (alto-ui/move-in): one by one, oldest first, each under its own id and where it was. */
-function moveOf(key: string, to: string, board: () => State, send: Send): MoveIn {
-  return {
+/** How many stickies go before it is looked at again who can open the board. */
+const STEP = 20;
+
+/** How the stickies this browser kept under `keys` move into the file `to` (alto-ui/move-in): oldest first, each under its own id and where it was. */
+function movesOf(keys: string[], to: string, board: () => State, send: Send): MoveIn[] {
+  // They are one person's, so those of one key don't make the board one in use for the next.
+  const ours = new Set(keys.flatMap((key) => kept(key)?.notes.map((n) => n.id) ?? []));
+  const began = !board().notes.length;
+  return keys.map((key) => ({
     key,
     to,
     read: () => {
       const state = kept(key);
       return state && { parts: state.notes.map(({ id, color, x, y, text }) => ({ id, what: { color, x, y, text } })) };
     },
-    takes: () => true,
+    empty: () => began && board().notes.every((n) => ours.has(n.id)),
     has: (id) => board().notes.some((n) => n.id === id),
-    next: ([first]) => [first!],
-    add: async (parts) => {
+    next: (left) => left.slice(0, STEP),
+    add: async (parts, got) => {
       for (const { id, what } of parts) {
         const { color, x, y, text } = what as Note;
         await send.add(id, color, x, y, text);
+        got(id);
       }
     },
     change: async (parts) => {
@@ -104,12 +117,13 @@ function moveOf(key: string, to: string, board: () => State, send: Send): MoveIn
       }
     },
     drop: () => localStorage.removeItem(key),
-  };
+  }));
 }
 
 const MOVE_WORDS: MoveWords = {
   moving: "Moving your stickies from this device…",
-  left: (n) => `${n} ${n === 1 ? "sticky" : "stickies"} may still be only on this device`,
+  parts: (n) => `${n} ${n === 1 ? "sticky" : "stickies"}`,
+  file: "this board",
   elsewhere: { text: "Some stickies you made signed out may still be only on this device", detail: "To finish, open the board they were moving into in this browser." },
 };
 

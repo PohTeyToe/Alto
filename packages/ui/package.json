@@ -81,6 +81,7 @@
     "./marquee": "./src/marquee.ts",
     "./merge-lines": "./src/merge-lines.ts",
     "./move-in": "./src/move-in.ts",
+    "./move-question": "./src/move-question.tsx",
     "./once": "./src/once.ts",
     "./once-host": "./src/once-host.ts",
     "./rebase": "./src/rebase.ts",
