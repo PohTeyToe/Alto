@@ -1,5 +1,5 @@
 import { Mic, Sparkles } from "lucide-react";
-import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
+import { useCallback, useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import { alto, type LiveWorker } from "@alto-os/sdk";
 import { useCanWrite } from "alto-ui/live";
 import { DEFAULT_SPEAKER_NAME, type Utterance } from "@shared/protocol";
@@ -21,9 +21,7 @@ import { useTranscription } from "@/hooks/use-transcription";
 import { useVocabulary } from "@/hooks/use-vocabulary";
 import { buildTimeline } from "@/lib/timeline";
 import { parse } from "@/engine/subjects-file";
-import { MOVE_WORDS, moveOf, openFile, setRecording, type Recording, useRecording, useRecordingState } from "@/engine/store";
-import { useMoveIn } from "alto-ui/move-in";
-import { MoveNotes } from "alto-ui/move-notes";
+import { openFile, type Recording, useRecording, useRecordingState } from "@/engine/store";
 
 /** The subject with the most talk time names the recording. */
 function mainSubjectTitle(subjects: readonly { title: string; spans: { start: number; end: number }[] }[]) {
@@ -48,7 +46,7 @@ function CantOpen() {
 
 /** One frame is one recording: the Alto file it was opened as. */
 export default function App() {
-  const [file, setFile] = useState<Awaited<ReturnType<typeof openFile>> | "failed">();
+  const [file, setFile] = useState<{ worker?: LiveWorker } | "failed">();
   useEffect(() => {
     openFile().then(setFile, (e: unknown) => {
       // Not knowing which file this is (or unable to read it), the page opens none, and writes none, until it asks again.
@@ -58,37 +56,7 @@ export default function App() {
   }, []);
   if (!file) return null;
   if (file === "failed") return <CantOpen />;
-  const { worker, here } = file;
-  return worker && here ? <MovedIn file={{ ...file, worker, here }} /> : <Opened worker={worker} />;
-}
-
-/**
- * A file this device kept a recording for: it goes in first, and then the file's recording opens. When it goes in later,
- * the open one stays until that writes, so what is running in it is never cut off.
- */
-function MovedIn({ file }: { file: Parameters<typeof moveOf>[0] }) {
-  const [closed, setClosed] = useState(true);
-  const gone = useRef<() => void>(undefined);
-  const open = useRef(false);
-  const close = async () => {
-    if (!open.current) return;
-    await new Promise<void>((done) => ((gone.current = done), setClosed(true)));
-  };
-  const moved = useMoveIn(true, () => [moveOf(file, close)], MOVE_WORDS);
-  // After the recording let go of the file (its own effects run first).
-  useEffect(() => {
-    open.current = !closed;
-    if (closed) gone.current?.();
-  }, [closed]);
-  useEffect(() => {
-    if (!moved.moving) setClosed(false);
-  }, [moved.moving]);
-  return (
-    <>
-      <MoveNotes moved={moved} />
-      {!closed && <Opened worker={file.worker} />}
-    </>
-  );
+  return <Opened worker={file.worker} />;
 }
 
 /** Mounted once the file is known, so the person's role is known before the recording opens, and followed while it's open. */
@@ -162,10 +130,6 @@ function SessionView({ recording, writer }: { recording: Recording; writer: bool
   const updating = runs.some((run) => run.status === "running");
   const undoable = !readOnly && runs.some((run) => run.after === subjectsText);
   const active = status === "listening" || status === "connecting";
-  useEffect(() => {
-    setRecording(active);
-    return () => setRecording(false);
-  }, [active]);
   // One page is one session: stopping pauses the clock, and starting again continues after the last thing heard.
   const recorded = Math.max(elapsed, transcript.at(-1)?.end ?? 0);
   const clock = startedAt && active ? (now - startedAt) / 1000 : recorded;
