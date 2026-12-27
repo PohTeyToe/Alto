@@ -153,8 +153,9 @@ function fileKept(id: string, worker: LiveWorker): Kept {
  * person's host as soon as one takes it (signed in); `here` is what this device kept for it until then, in the person's
  * own file, which goes into it before the recording opens (moveOf). Signed out, it stays here.
  */
-let opening: Promise<{ id: string; kept: Kept; worker?: LiveWorker; here?: RecordingRecord }> | undefined;
-export const openFile = () =>
+type Opened = { id: string; kept: Kept; worker?: LiveWorker; here?: RecordingRecord };
+let opening: Promise<Opened> | undefined;
+export const openFile = (): Promise<Opened> =>
   (opening ??= (async () => {
     const file = await currentFile();
     const { actor } = file;
