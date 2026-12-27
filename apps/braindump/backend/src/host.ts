@@ -1,10 +1,10 @@
 // Brain Dump's Statewire host: the file's state for the page, its commands, and its MCP server for agents, all one
 // instance, served by @alto-os/sdk/statewire's statewireFile (brainDumpHost). The data lives in the file's SQLite (Store).
 //
-//   State   { text, outputs: [{ id, kind, title, items, at }] }   the dump as typed or spoken, and what was made of
-//                                                                 it, newest first
+//   State   { text, rev, outputs: [{ id, kind, title, items, at }] }   the dump as typed or spoken, the revision of its
+//                                                                      text, and what was made of it, newest first
 //   Tools   read {}                              anyone on the file: the dump and its outputs
-//           write { text }                       owner, editor: replaces the dump
+//           write { text, rev }                  owner, editor: replaces the dump, over the revision read answered
 //           add { kind, title?, items }          owner, editor: keeps a formatted version; answers its id. The
 //                                                page's Format removes every version but the one it makes
 //           remove { id }                        owner, editor; one already gone answers as removed
@@ -15,22 +15,35 @@
 // `bullets` (items are bullets), `writeup` (a title, and items are its paragraphs) or `evaluate` (a title, and items
 // are its parts in order, each with what it is in front: "[summary] …", "[thought] …" then its "[take] …",
 // "[option] …", "[question] …" then its "[guess] …"). The page makes them with Alto's AI; the host only keeps them.
-// The dump is saved whole and the last save wins. Hooks come from "react", which this package's build
+// The dump is saved whole, over a revision (Commands.write), so nobody's save takes out what another wrote. Hooks come from "react", which this package's build
 // (apps/static-app.vite.ts) and scripts/app-stub.mjs read as tap's react-shim, so a hook inside the resource below
 // runs as tap's.
 import { resource } from "@assistant-ui/tap";
 import { canWrite, statewireFile, type FileEvents, type Sql as FileSql } from "@alto-os/sdk/statewire";
-import { StatewireReject, useStatewireCommands, useStatewireState } from "statewire/host";
+import { StatewireReject, useOnConnect, useStatewireCommands, useStatewireState } from "statewire/host";
 import type { Once } from "alto-ui/once-host";
-import { useEffect } from "react";
+import { stretch } from "alto-ui/rebase";
+import { useEffect, useState } from "react";
 import { tool, useMcpEvent, useMcpServer } from "statewire/mcp";
+
+import { below, lay } from "./lay";
 
 export const KINDS = ["stickies", "bullets", "writeup", "evaluate"] as const;
 export type Kind = (typeof KINDS)[number];
 export type Output = { id: number; kind: Kind; title: string; items: string[]; at: number };
-export type State = { text: string; outputs: Output[] };
+/** `rev`: the text's revision, one more with each change; none in a dump kept in a browser before it had one. */
+export type State = { text: string; rev?: number; outputs: Output[] };
+/** A save's answer: the revision now, and with it the text when this save didn't go in, as somebody else's came first. */
+export type Wrote = { rev: number; text?: string };
 export type Commands = {
-  write(text: string): { saved: true };
+  /**
+   * Replaces the text. `base`: the revision it was written over (State.rev). When the text changed since, nothing is
+   * saved, and the page lays what it has over the answer and saves that (lay.ts). Without one (a page from
+   * before revisions, still open), the host does that itself, over the text it was most likely changed from.
+   */
+  write(text: string, base?: number): Wrote;
+  /** What a browser kept of a dump made signed out: its text below the file's, its versions (oldest first) below the file's too. All of it, or none; what the file has already isn't added again. */
+  takeIn(text: string, outputs: Pick<Output, "kind" | "title" | "items">[]): { rev: number };
   /**
    * `alone`: in place of every version there is, as the page's Format adds its own. `once` and `n`, here and in clear:
    * the page's id for its Formats and Clears, and which of them this is (alto-ui/once). The last one pressed wins.
@@ -49,6 +62,9 @@ export const MAX_ITEM_CHARS = 4000;
 
 type Sql = (query: string, ...bindings: unknown[]) => Record<string, unknown>[];
 
+/** How much of its earlier texts a file keeps, in characters: many minutes of typing in all but the longest dumps. */
+const TEXTS_KEPT = 4_000_000;
+
 /** The file's dump and outputs, in its SQLite. */
 export class Store {
   readonly #sql: Sql;
@@ -56,6 +72,8 @@ export class Store {
   constructor(sql: Sql) {
     this.#sql = sql;
     sql(`CREATE TABLE IF NOT EXISTS dump (id INTEGER PRIMARY KEY CHECK (id = 1), text TEXT NOT NULL)`);
+    // The texts it had, by revision, the newest TEXTS_KEPT characters of them: what a save without a revision was over.
+    sql(`CREATE TABLE IF NOT EXISTS texts (n INTEGER PRIMARY KEY AUTOINCREMENT, rev INTEGER NOT NULL, text TEXT NOT NULL)`);
     sql(`CREATE TABLE IF NOT EXISTS outputs (id INTEGER PRIMARY KEY AUTOINCREMENT, kind TEXT NOT NULL, title TEXT NOT NULL, items TEXT NOT NULL, at INTEGER NOT NULL)`);
   }
 
@@ -68,15 +86,42 @@ export class Store {
       items: JSON.parse(String(r.items)) as string[],
       at: Number(r.at),
     }));
-    return { text: row ? String(row.text) : "", outputs };
+    // From before revisions: what it has is its first.
+    if (row && !this.texts().length) this.had(String(row.text), 0);
+    const [last] = this.#sql(`SELECT MAX(rev) AS rev FROM texts`);
+    return { text: row ? String(row.text) : "", rev: Number(last?.rev ?? 0), outputs };
   }
 
-  write(text: string) {
+  write(text: string, rev: number) {
     this.#sql(`INSERT INTO dump (id, text) VALUES (1, ?) ON CONFLICT (id) DO UPDATE SET text = excluded.text`, text);
+    this.had(text, rev);
   }
 
-  add(kind: Kind, title: string, items: string[], now = Date.now()): Output {
-    const [row] = this.#sql(`INSERT INTO outputs (kind, title, items, at) VALUES (?, ?, ?, ?) RETURNING id`, kind, title, JSON.stringify(items), now);
+  /** Remembers a text some page has: the file's at `rev`, or one a page without revisions sent. */
+  had(text: string, rev: number) {
+    this.#sql(`INSERT INTO texts (rev, text) VALUES (?, ?)`, rev, text);
+    this.#sql(`DELETE FROM texts WHERE n < (SELECT n FROM (SELECT n, SUM(LENGTH(text) + 100) OVER (ORDER BY n DESC) AS total FROM texts) WHERE total <= ? OR n = (SELECT MAX(n) FROM texts) ORDER BY n LIMIT 1)`, TEXTS_KEPT);
+  }
+
+  /** The texts remembered from the one numbered `since` on, newest first. */
+  texts(since = 0): string[] {
+    return this.#sql(`SELECT text FROM texts WHERE n >= ? ORDER BY n DESC`, since).map((r) => String(r.text));
+  }
+
+  /** The number of the newest. */
+  newest(): number {
+    return Number(this.#sql(`SELECT MAX(n) AS n FROM texts`)[0]?.n ?? 0);
+  }
+
+  /** The oldest text remembered, when some since `since` are forgotten. */
+  forgotBefore(since: number): string | undefined {
+    const [first] = this.#sql(`SELECT n, text FROM texts ORDER BY n LIMIT 1`);
+    return first && Number(first.n) > Math.max(1, since) ? String(first.text) : undefined;
+  }
+
+  /** `id`: its place among them, the highest first; the newest unless given. */
+  add(kind: Kind, title: string, items: string[], id?: number, now = Date.now()): Output {
+    const [row] = this.#sql(`INSERT INTO outputs (id, kind, title, items, at) VALUES (?, ?, ?, ?, ?) RETURNING id`, id ?? null, kind, title, JSON.stringify(items), now);
     return { id: Number(row!.id), kind, title, items, at: now };
   }
 
@@ -101,8 +146,30 @@ const BrainDumpHost = resource((file: BrainDumpFile) => {
   const { emit } = changed;
   useEffect(() => file.events.attach({ changed: emit }), [file, emit]);
 
+  // For pages from before revisions: the number of the last text each saved, or found as it came (Store.texts).
+  const [knew] = useState(() => new Map<string, number>());
+  useOnConnect(({ caller, endpoint }) => {
+    if (endpoint === "statewire" && !knew.has(caller.clientId)) knew.set(caller.clientId, file.store.newest());
+  });
+
   const inOrder = (once?: string, n?: number) => {
     if (!file.once.newest(once, n)) throw new StatewireReject("What was pressed later came first.", { code: "overtaken" });
+  };
+  const save = (text: string) => {
+    state.rev = (state.rev ?? 0) + 1;
+    file.store.write(text, state.rev);
+    state.text = text;
+  };
+  const fits = (text: string) => {
+    if (text.length > MAX_CHARS) throw new StatewireReject(`A dump can hold up to ${MAX_CHARS.toLocaleString("en-US")} characters. Shorten it to save.`, { code: "too-long" });
+  };
+  const output = (kind: Kind, title: string, items: string[]) => {
+    if (!KINDS.includes(kind)) throw new StatewireReject(`A kind is one of ${KINDS.join(", ")}.`, { code: "bad-kind" });
+    if (typeof title !== "string" || title.length > 200) throw new StatewireReject("A title is up to 200 characters.", { code: "bad-title" });
+    if (!Array.isArray(items) || !items.length || items.length > MAX_ITEMS || items.some((i) => typeof i !== "string" || !i.trim() || i.length > MAX_ITEM_CHARS)) {
+      throw new StatewireReject(`Send 1 to ${MAX_ITEMS} items of text, each up to ${MAX_ITEM_CHARS} characters.`, { code: "bad-items" });
+    }
+    return { kind, title: title.trim(), items: items.map((i) => i.trim()) };
   };
   const removeAll = () => {
     for (const { id } of state.outputs) file.store.remove(id);
@@ -110,29 +177,76 @@ const BrainDumpHost = resource((file: BrainDumpFile) => {
   };
 
   const commands = useStatewireCommands({
-    write(text: string) {
+    write(text: string, base?: number) {
       if (!canWrite(this)) throw new StatewireReject("Only the file's owner and editors change the dump.", { code: "forbidden" });
       if (typeof text !== "string") throw new StatewireReject("Send the dump's text.", { code: "empty" });
-      if (text.length > MAX_CHARS) throw new StatewireReject(`A dump can hold up to ${MAX_CHARS.toLocaleString("en-US")} characters. Shorten it to save.`, { code: "too-long" });
-      file.store.write(text);
-      state.text = text;
-      file.events.emit("changed", { what: "text" }, this.caller);
-      return { saved: true as const };
+      fits(text);
+      const rev = state.rev ?? 0;
+      if (typeof base === "number") {
+        if (base !== rev) return { rev, text: state.text };
+      } else {
+        // Changed from one of the texts it has had since its last save: from the one that explains it with the least taken out.
+        const client = this.caller.clientId;
+        const since = knew.get(client) ?? 0;
+        const change = (from: string) => {
+          const d = stretch(from, text);
+          return { out: d.to - d.from, put: d.toB - d.from };
+        };
+        const less = (a: string, b: string) => {
+          const [x, y] = [change(a), change(b)];
+          return x.out - y.out || x.put - y.put;
+        };
+        const from = file.store.texts(since).reduce((best, had) => (less(had, best) < 0 ? had : best), state.text);
+        // The oldest remembered, of older ones forgotten: what was changed can't be told, so it goes below, whole.
+        const both = from !== text && from === file.store.forgotBefore(since) ? below(state.text, text) : lay(from, text, state.text).text;
+        fits(both);
+        const changed = both !== state.text;
+        // Its page goes on from what it sent, until it takes the file's text.
+        if (both !== text) file.store.had(text, rev);
+        else if (changed) save(both);
+        knew.set(client, file.store.newest());
+        if (both !== text && changed) save(both);
+        if (!changed) return { rev };
+        file.events.emit("changed", { what: "text" }, this.caller);
+        return { rev: state.rev ?? 0 };
+      }
+      if (text !== state.text) {
+        save(text);
+        file.events.emit("changed", { what: "text" }, this.caller);
+      }
+      return { rev: state.rev ?? 0 };
+    },
+    takeIn(text: string, outputs: Pick<Output, "kind" | "title" | "items">[]) {
+      if (!canWrite(this)) throw new StatewireReject("Only the file's owner and editors add to it.", { code: "forbidden" });
+      if (typeof text !== "string" || !Array.isArray(outputs)) throw new StatewireReject("Send the dump's text and its versions.", { code: "empty" });
+      const joined = below(state.text, text);
+      fits(joined);
+      const same = (o: Pick<Output, "kind" | "title" | "items">) => JSON.stringify([o.kind, o.title, o.items]);
+      const has = new Set(state.outputs.map(same));
+      const fresh = outputs.map((o) => output(o?.kind, o?.title, o?.items)).filter((o) => !has.has(same(o)) && has.add(same(o)));
+      if (state.outputs.length + fresh.length > MAX_OUTPUTS) throw new StatewireReject(`A file keeps at most ${MAX_OUTPUTS} formatted versions. Remove some first.`, { code: "full" });
+      if (joined !== state.text) {
+        save(joined);
+        file.events.emit("changed", { what: "text" }, this.caller);
+      }
+      // Below the file's own, the newest of them first.
+      for (const o of fresh.reverse()) {
+        const last = state.outputs.at(-1)?.id;
+        state.outputs.push(file.store.add(o.kind, o.title, o.items, last === undefined ? undefined : last - 1));
+      }
+      if (fresh.length) file.events.emit("changed", { what: "outputs" }, this.caller);
+      return { rev: state.rev ?? 0 };
     },
     add(kind: Kind, title: string, items: string[], alone = false, once?: string, n?: number) {
       if (!canWrite(this)) throw new StatewireReject("Only the file's owner and editors add to it.", { code: "forbidden" });
-      if (!KINDS.includes(kind)) throw new StatewireReject(`A kind is one of ${KINDS.join(", ")}.`, { code: "bad-kind" });
-      if (typeof title !== "string" || title.length > 200) throw new StatewireReject("A title is up to 200 characters.", { code: "bad-title" });
-      if (!Array.isArray(items) || !items.length || items.length > MAX_ITEMS || items.some((i) => typeof i !== "string" || !i.trim() || i.length > MAX_ITEM_CHARS)) {
-        throw new StatewireReject(`Send 1 to ${MAX_ITEMS} items of text, each up to ${MAX_ITEM_CHARS} characters.`, { code: "bad-items" });
-      }
+      const made = output(kind, title, items);
       inOrder(once, n);
       if (alone === true) removeAll();
       if (state.outputs.length >= MAX_OUTPUTS) throw new StatewireReject(`A file keeps at most ${MAX_OUTPUTS} formatted versions. Remove some first.`, { code: "full" });
-      const output = file.store.add(kind, title.trim(), items.map((i) => i.trim()));
-      state.outputs.unshift(output);
+      const added = file.store.add(made.kind, made.title, made.items);
+      state.outputs.unshift(added);
       file.events.emit("changed", { what: "outputs" }, this.caller);
-      return { id: output.id };
+      return { id: added.id };
     },
     remove(id: number) {
       if (!canWrite(this)) throw new StatewireReject("Only the file's owner and editors remove from it.", { code: "forbidden" });
@@ -156,19 +270,24 @@ const BrainDumpHost = resource((file: BrainDumpFile) => {
   const mcp = useMcpServer({
     name: "braindump",
     instructions:
-      "A brain dump: raw text someone said or typed, and formatted versions made of it (stickies, bullets, a write-up or an evaluation). read reads both, write replaces the dump's text, add keeps a formatted version, remove removes one by its id. The page shows the newest version, and its next Format replaces every version, yours too. wait_for_events waits for changed.",
+      "A brain dump: raw text someone said or typed, and formatted versions made of it (stickies, bullets, a write-up or an evaluation). read reads both, write replaces the dump's text over the revision you read, add keeps a formatted version, remove removes one by its id. The page shows the newest version, and its next Format replaces every version, yours too. wait_for_events waits for changed.",
     tools: {
       read: tool({
-        description: "The dump's text and its formatted versions, newest first.",
+        description: "The dump's text, its revision (rev), and its formatted versions, newest first.",
         parameters: { type: "object", properties: {} },
         annotations: { readOnlyHint: true },
-        execute: () => ({ text: state.text, outputs: state.outputs }),
+        execute: () => ({ text: state.text, rev: state.rev ?? 0, outputs: state.outputs }),
       }),
       write: tool({
-        description: `Replaces the dump's text, up to ${MAX_CHARS} characters.`,
-        parameters: { type: "object", properties: { text: { type: "string" } }, required: ["text"] },
+        description: `Replaces the dump's text, up to ${MAX_CHARS} characters. rev is the revision read answered: once somebody changed the text since, the write is refused (conflict), so read again. Answers the new revision.`,
+        parameters: { type: "object", properties: { text: { type: "string" }, rev: { type: "integer" } }, required: ["text", "rev"] },
         annotations: { destructiveHint: true },
-        execute: ({ text }, { caller }) => commands.as(caller).write(text),
+        execute: async ({ text, rev }, { caller }) => {
+          if (typeof rev !== "number") throw new StatewireReject("Read the dump first, then write with the rev it answers: somebody may have changed it.", { code: "conflict" });
+          const wrote = await commands.as(caller).write(text, rev);
+          if (wrote.text !== undefined) throw new StatewireReject(`The dump is at revision ${wrote.rev} now, not ${rev}: read it again, then write with the rev it answers.`, { code: "conflict" });
+          return wrote;
+        },
       }),
       add: tool({
         description:

@@ -15,10 +15,11 @@ import { MoveNotes } from "alto-ui/move-notes";
 import { useOnce } from "alto-ui/once";
 import { sameItems, useKept } from "alto-ui/shared-kept";
 import { Copy, Mic, Square, X } from "lucide-react";
-import { useCallback, useEffect, useRef, useState, type RefObject } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { useStatewire, type StatewireClient } from "statewire";
-import type { Commands, Kind, Output, State } from "../backend/src/host";
+import type { Commands, Kind, Output, State, Wrote } from "../backend/src/host";
+import { below, lay } from "../backend/src/lay";
 import { format } from "./format";
 import { evaluationOf, type NoteType, optionParts, untagged } from "./prompt";
 
@@ -278,7 +279,7 @@ function Result({ output }: { output: Output }) {
 type Source = {
   state: State | undefined;
   commands: {
-    [K in keyof Commands]: (
+    [K in "write" | "add" | "remove" | "clear"]: (
       ...args: Parameters<Commands[K]>
     ) => Promise<unknown>;
   };
@@ -290,15 +291,13 @@ function LiveDump({ worker, moveIn = [] }: { worker: LiveWorker; moveIn?: string
   const [transport] = useState(() => cloudTransport<State, Commands>(worker));
   const { state, getState, commands, connection, outbox } = useStatewire<State | undefined, Commands>({ transport });
   const canEdit = useCanWrite(worker);
-  const settle = useRef<() => Promise<void>>(async () => {});
-  const moved = useMoveIn(!!state, () => moveIn.map((key) => moveOf(key, worker.id, () => getState()!, commands, () => settle.current())), MOVE_WORDS);
-  const moving = moveIn.length > 0 && moved.moving;
+  const moved = useMoveIn(!!state, () => moveIn.map((key) => moveOf(key, worker.id, () => getState()!, commands.takeIn)), MOVE_WORDS);
   if (!state) return <Waiting connection={connection} worker={worker} loading="Loading the dump…" failed="The dump didn't load." />;
   return (
     <>
       <Offline connection={connection} unsaved={canEdit} className="mx-auto mt-3 max-w-2xl px-gutter" />
       <MoveNotes moved={moved} />
-      <Dump state={state} commands={commands} outbox={outbox} canEdit={canEdit && !moving} held={moving} settle={settle} />
+      <Dump state={state} commands={commands} outbox={outbox} canEdit={canEdit} />
     </>
   );
 }
@@ -306,18 +305,12 @@ function LiveDump({ worker, moveIn = [] }: { worker: LiveWorker; moveIn?: string
 /** The longest dump a file takes (the host's MAX_CHARS). */
 const MAX_CHARS = 100_000;
 
-/** `text` after the file's own, or in its place when it has none; the file's as it is when it has it already. */
-const joined = (own: string, text: string) => (own.includes(text) ? own : own.trim() ? `${own.trimEnd()}\n\n${text}` : text);
-/** An output as the file keeps it, its words trimmed. */
-const outputKey = (o: Pick<Output, "kind" | "title" | "items">) => JSON.stringify([o.kind, o.title.trim(), o.items.map((i) => i.trim())]);
-
 /**
  * How the dump this browser kept under `key` (a file on this device before it moved to the person's host, or one made
- * signed out with no file) moves into the file `to` (alto-ui/move-in): its text after the file's own, then its formatted
- * versions, oldest first, so the newest ends up on top as it was. One the file has already isn't added twice. `settle`:
- * saves what is in the box first.
+ * signed out with no file) moves into the file `to` (alto-ui/move-in): all of it in one command, which puts its text
+ * and its formatted versions below the file's own (Commands.takeIn). What the file has already isn't added twice.
  */
-function moveOf(key: string, to: string, file: () => State, commands: Source["commands"], settle: () => Promise<void>): MoveIn {
+function moveOf(key: string, to: string, file: () => State, takeIn: (...args: Parameters<Commands["takeIn"]>) => Promise<unknown>): MoveIn {
   return {
     key,
     to,
@@ -327,26 +320,14 @@ function moveOf(key: string, to: string, file: () => State, commands: Source["co
     },
     cant() {
       const text = kept(key)?.text ?? "";
-      if (!text.trim() || joined(file().text, text).length <= MAX_CHARS) return undefined;
+      if (below(file().text, text).length <= MAX_CHARS) return undefined;
       return { text: "A dump you made signed out is only on this device", detail: "It is too long to add to this file.", action: { label: "Copy it", run: () => void navigator.clipboard.writeText(text) } };
     },
     empty: () => !file().text.trim() && !file().outputs.length,
     // An output gets another id there, so what was changed here since is added again.
     there: () => undefined,
     next: (left) => left,
-    async add(parts, got) {
-      await settle();
-      for (const { id, what } of parts) {
-        if (typeof what === "string") {
-          const next = joined(file().text, what);
-          if (next !== file().text) await commands.write(next);
-        } else {
-          const o = what as Output;
-          if (!file().outputs.some((there) => outputKey(there) === outputKey(o))) await commands.add(o.kind, o.title, o.items);
-        }
-        got(id);
-      }
-    },
+    add: (parts) => takeIn(parts.flatMap((p) => (typeof p.what === "string" ? [p.what] : []))[0] ?? "", parts.flatMap((p) => (typeof p.what === "string" ? [] : [p.what as Output]))),
     drop: () => localStorage.removeItem(key),
   };
 }
@@ -385,13 +366,22 @@ const NO_OUTBOX: Source["outbox"] = { entries: [], remove: () => {} };
  * that has it open shares it (alto-ui/shared-kept).
  */
 function LocalDump({ storage }: { storage: string }) {
-  const [state, put] = useKept<State>(storage, dumpIn, () => ({ text: "", outputs: [] }));
+  const [state, put] = useKept<State>(storage, dumpIn, () => ({ text: "", rev: 0, outputs: [] }));
   const [commands] = useState<Source["commands"]>(() => {
     const change = (next: (s: State) => State) => {
       if (!put(next)) throw new Error("This browser has no room left for it: it stays only while this page is open. Sign in to keep it.");
     };
     return {
-      write: async (text) => change((s) => ({ ...s, text })),
+      // As the file does (Commands.write): over another window's newer text it isn't saved, and that is answered.
+      write: async (text, base) => {
+        let wrote: Wrote = { rev: 0 };
+        change((s) => {
+          const rev = s.rev ?? 0;
+          wrote = rev === base ? { rev: rev + 1 } : { rev, ...(s.text !== text && { text: s.text }) };
+          return rev === base ? { ...s, text, rev: rev + 1 } : s;
+        });
+        return wrote;
+      },
       add: async (kind, title, items, alone) => {
         // Made once: a change may be laid again over what another window wrote. Two windows can make one in the same
         // millisecond.
@@ -409,22 +399,25 @@ function LocalDump({ storage }: { storage: string }) {
   return <Dump state={state} commands={commands} outbox={NO_OUTBOX} />;
 }
 
-/**
- * `canEdit`: false for a viewer, who reads the dump and its result and changes nothing. `held`: another dump moves into
- * the file. This one is saved whole, so its box says nothing until that is done: `settle` stops the microphone and saves
- * what is here before the move writes, and a phrase heard after that is added to the file's text once it is.
- */
-function Dump({ state, commands, outbox, canEdit = true, held = false, settle }: Source & { canEdit?: boolean; held?: boolean; settle?: RefObject<() => Promise<void>> }) {
+/** `canEdit`: false for a viewer, who reads the dump and its result and changes nothing. */
+function Dump({ state, commands, outbox, canEdit = true }: Source & { canEdit?: boolean }) {
   const [text, setText] = useState("");
-  /** The text last loaded or saved: a state that equals it is our own echo. */
-  const shown = useRef<string | null>(null);
-  const dirty = useRef(false);
+  /** What is in the box. */
   const latest = useRef("");
-  const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
-  const stopVoice = useRef<(() => void) | null>(null);
-  /** The save on its way, and once the box says nothing (settle) what was heard since. */
+  /** The file's text this page last took or saved, which the box is changed from, and its revision. */
+  const base = useRef<{ text: string; rev?: number }>({ text: "" });
+  /** The save on its way. One at a time: until it is answered, whose text the file has can't be told. */
   const saving = useRef<Promise<void>>(undefined);
-  const waiting = useRef<string[]>(undefined);
+  /** What a save sent whose answer never came. */
+  const unsure = useRef<string>(undefined);
+  const newest = useRef(state);
+  newest.current = state;
+  const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
+  const box = useRef<HTMLTextAreaElement>(null);
+  /** The box's selection, to put back once it has the new text; and whether its words are being composed. */
+  const caret = useRef<[number, number]>(undefined);
+  const composing = useRef(false);
+  const stopVoice = useRef<(() => void) | null>(null);
   const [kind, setKind] = useState<Kind>("stickies");
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<string>();
@@ -437,62 +430,83 @@ function Dump({ state, commands, outbox, canEdit = true, held = false, settle }:
   /** The last result Format made and couldn't keep: Format again with the same text and shape keeps it, no new AI call. */
   const unkept = useRef<{ kind: Kind; text: string; made: Awaited<ReturnType<typeof format>> }>(undefined);
 
-  // The file's dump, when it isn't what the box has: first load, or a save from someone else.
-  useEffect(() => {
-    if (!state || dirty.current || state.text === shown.current) return;
-    shown.current = state.text;
-    latest.current = state.text;
-    setText(state.text);
-  }, [state]);
+  /** The file's text, first or as somebody else changed it: what was changed here and isn't saved is laid over it (lay). */
+  const hear = useCallback((theirs: string, rev: number | undefined) => {
+    if (theirs === base.current.text && rev === base.current.rev) return;
+    // One from before the last save's answer.
+    if (rev !== undefined && base.current.rev !== undefined && rev < base.current.rev) return;
+    // The save without an answer went in after all.
+    const from = unsure.current !== undefined && theirs.includes(unsure.current) ? unsure.current : base.current.text;
+    unsure.current = undefined;
+    const both = lay(from, latest.current, theirs);
+    base.current = { text: theirs, rev };
+    if (both.text !== latest.current) {
+      const el = box.current;
+      if (el && document.activeElement === el) caret.current = [both.move(el.selectionStart), both.move(el.selectionEnd)];
+      latest.current = both.text;
+      setText(both.text);
+    }
+    if (both.text !== theirs) soon.current();
+  }, []);
+  const hearNewest = useCallback(() => {
+    const now = newest.current;
+    if (now && !saving.current && !composing.current) hear(now.text, now.rev);
+  }, [hear]);
+  useEffect(hearNewest, [state, hearNewest]);
+  useLayoutEffect(() => {
+    if (caret.current) box.current?.setSelectionRange(...caret.current);
+    caret.current = undefined;
+  }, [text]);
 
-  const save = useCallback(() => {
-    const text = latest.current;
-    dirty.current = false;
-    shown.current = text;
-    return (saving.current = commands.write(text).then(
-      () => setProblem(undefined),
+  /** Saves a moment from now; one that waits already isn't put off by what others write, only by more typing (change). */
+  const soon = useRef(() => {});
+  soon.current = () => {
+    timer.current ??= setTimeout(() => void saveNow.current(), SAVE_AFTER_MS);
+  };
+  const save = useCallback(async (): Promise<void> => {
+    clearTimeout(timer.current);
+    timer.current = undefined;
+    if (saving.current) return saving.current.then(() => saveNow.current());
+    const sent = latest.current;
+    const over = base.current;
+    if (sent === over.text) return;
+    let again = false;
+    saving.current = commands.write(sent, over.rev).then(
+      (answer) => {
+        const { rev, text: theirs } = answer as Partial<Wrote>;
+        setProblem(undefined);
+        if (theirs !== undefined) return hear(theirs, rev);
+        base.current = { text: sent, rev };
+        again = latest.current !== sent;
+      },
       (e: unknown) => {
-        // Not in the file: the box keeps it, and the next change saves it again.
-        dirty.current = true;
+        // Not in the file for sure: the box keeps it, and the next change, or the file's next text, saves it again.
+        unsure.current = sent;
         setProblem(errorText(e));
       },
-    ));
-  }, [commands]);
+    );
+    await saving.current;
+    saving.current = undefined;
+    if (again) soon.current();
+    // What came while it was on its way; a file from before revisions is heard with its next change.
+    if (newest.current?.rev !== undefined) hearNewest();
+  }, [commands, hear, hearNewest]);
+  const saveNow = useRef(save);
+  saveNow.current = save;
 
-  const change = useCallback(
-    (next: string) => {
-      latest.current = next;
-      setText(next);
-      dirty.current = true;
-      clearTimeout(timer.current);
-      timer.current = setTimeout(() => void save(), SAVE_AFTER_MS);
-    },
-    [save],
-  );
-
-  if (settle)
-    settle.current = async () => {
-      waiting.current ??= [];
-      stopVoice.current?.();
-      clearTimeout(timer.current);
-      await saving.current;
-      if (dirty.current) await save();
-      if (dirty.current) throw new Error("What is in the box isn't saved yet.");
-    };
-  // After the file's text came into the box, above.
-  useEffect(() => {
-    const phrases = waiting.current;
-    if (held || !phrases) return;
-    waiting.current = undefined;
-    for (const phrase of phrases) heard(phrase);
-  });
+  const change = useCallback((next: string) => {
+    latest.current = next;
+    setText(next);
+    clearTimeout(timer.current);
+    timer.current = undefined;
+    soon.current();
+  }, []);
 
   /** A finished phrase from the microphone, added to the end of the dump. */
   const heard = useCallback(
     (phrase: string) => {
       const said = phrase.trim();
       if (!said) return;
-      if (waiting.current) return void waiting.current.push(said);
       const before = latest.current;
       change(
         before && !/\s$/.test(before) ? `${before} ${said}` : before + said,
@@ -589,7 +603,6 @@ function Dump({ state, commands, outbox, canEdit = true, held = false, settle }:
   /** Start over: an empty box and no result. */
   async function clear() {
     stopVoice.current?.();
-    clearTimeout(timer.current);
     latest.current = "";
     setText("");
     setPartial("");
@@ -609,6 +622,7 @@ function Dump({ state, commands, outbox, canEdit = true, held = false, settle }:
           className={cn("dump-box", listening && "dump-box-live")}
         >
           <textarea
+            ref={box}
             aria-label="Dump"
             placeholder={canEdit ? "What's on your mind?" : undefined}
             value={text}
@@ -616,6 +630,12 @@ function Dump({ state, commands, outbox, canEdit = true, held = false, settle }:
             disabled={!state}
             readOnly={!canEdit}
             onChange={(e) => change(e.target.value)}
+            onCompositionStart={() => (composing.current = true)}
+            onCompositionEnd={() => {
+              composing.current = false;
+              // After the change it ends with.
+              setTimeout(hearNewest);
+            }}
           />
           {partial && (
             <p className="px-5 pb-2 text-[17px] leading-7 text-muted-foreground">
