@@ -7,7 +7,7 @@
 // made once the person says yes to "Also fork your N files?", or from the Files app (alto.files.fork, files-app.ts). The vault is never copied, nor who the file is shared with.
 import { appWithBundleId, getApp, installBundle, listApps, type AppSummary, type InstalledApp } from "./apps";
 import { backendApp, forkStep, listLiveWorkers, uploadedBuild } from "./backend";
-import { driveChange, filesUnread } from "./cloud";
+import { CloudError, driveChange, filesUnread } from "./cloud";
 import { appBytes } from "./hosted";
 import { notifyLiveFilesChanged } from "./live-files";
 import { CLOUD, parseLiveWorkerId } from "./live-workers/model";
@@ -92,8 +92,12 @@ export async function forkFile(fromId: string, liveWorker: string, intoId?: stri
   if (!from || (intoId && !into)) throw new Error("The app is no longer installed.");
   const app = backendApp(from);
   // The host runs a fork's copy on the fork's build, so it holds that build first.
-  const target = into ? { app: into.bundleId, hash: await uploadedBuild(backendApp(into)) } : {};
-  let step = await forkStep(app, liveWorker, target);
+  const start = async (again: boolean) => forkStep(app, liveWorker, into ? { app: into.bundleId, hash: await uploadedBuild(backendApp(into), again) } : {});
+  let step = await start(false).catch((e: unknown) => {
+    // It lost the fork's build since: once more, with that sent again.
+    if (!into || !(e instanceof CloudError && e.code === "bundle-unknown")) throw e;
+    return start(true);
+  });
   // A big file is copied over several calls; each goes on where the last stopped.
   for (let n = 0; "more" in step; n++) {
     if (n > 10_000) throw new Error("The copy didn't finish. Try again.");

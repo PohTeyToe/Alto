@@ -139,24 +139,24 @@ async function sendToCloud(app: BackendApp, url: URL, method: string, headers: H
     // Nor does the shell's own look at who is on a file need the build (callByDid): it doesn't wait for one going up.
     const aboutFile = headers.has(SHELL_CALL_HEADER) && /^\/actor\/[^/]+\/_(?:info|members)$/.test(path);
     const needsUpload = !(method === "GET" && /^\/(actors|trash)$/.test(path)) && !shellOnlyCall(path, method) && !aboutFile;
-    const [, hash] = await Promise.all([
-      token(app.did, false),
-      needsUpload ? ensureUploaded(app.did, uploadOf(app)) : Promise.resolve(""),
-      app.added && tellAgreed(app),
-    ]);
+    await Promise.all([token(app.did, false), needsUpload && ensureUploaded(app.did, uploadOf(app)), app.added && tellAgreed(app)]);
     let res = await go();
-    // The cloud lost the bundle since it was checked (the memo in ensureUploaded): send it again, once.
-    if (res.status === 409 && hash && (await res.clone().json().catch(() => null))?.error === "bundle-unknown") {
-      forgetUploaded(app.did, hash);
-      await ensureUploaded(app.did, uploadOf(app));
-      res = await go();
+    // The cloud lost this build since it was last seen there (ensureUploaded): whatever the call, it goes up again, once.
+    if (res.status === 409) {
+      const said = (await res.clone().json().catch(() => null)) as { error?: string; hash?: string } | null;
+      const hash = await hashOf(app);
+      if (said?.error === "bundle-unknown" && (said.hash || hash) === hash) {
+        forgetUploaded(app.did, hash);
+        await ensureUploaded(app.did, uploadOf(app));
+        res = await go();
+      }
     }
     // An expired or rotated token: once more with a new one.
     return res.status === 401 ? await go(true) : res;
   } catch (e) {
     if (signal.aborted) throw e;
     // `unsent`: said before the call went out (who is signed in, the app's token, its build), so nothing was done.
-    if (e instanceof CloudError) return Response.json({ error: e.code, message: e.message, unsent: true }, { status: e.code === "signed-out" ? 401 : 503 });
+    if (e instanceof CloudError) return Response.json({ error: e.code, message: e.message, unsent: true }, { status: e.code === "signed-out" ? 401 : e.code === "removed" ? 410 : 503 });
     return jsonError(503, "cloud-unavailable", e instanceof TypeError ? noAnswer() : String(e));
   }
 }
@@ -198,7 +198,8 @@ function cloudSide(app: BackendApp): CloudSide {
 export async function uploadedBuild(app: BackendApp, again = false): Promise<string> {
   await checkSignedIn();
   if (again) forgetUploaded(app.did, await hashOf(app));
-  const [hash] = await Promise.all([ensureUploaded(app.did, uploadOf(app)), app.added && tellAgreed(app)]);
+  // The first call that names it finds out whether the cloud still has it (allowBuildNetwork), but for one not pressed yet.
+  const [hash] = await Promise.all([ensureUploaded(app.did, uploadOf(app), app.unpressed), app.added && tellAgreed(app)]);
   await allowBuildNetwork(app, hash);
   return hash;
 }
@@ -999,7 +1000,7 @@ export function serveBackend(
       const [, hash] = await Promise.all([
         token(app.did),
         hashOf(app),
-        ensureUploaded(app.did, uploadOf(app)),
+        ensureUploaded(app.did, uploadOf(app), true),
       ]);
       // The proof names the dial as an https request (its htu), so it is signed for the URL as it is here.
       const dialed = new URL(url);

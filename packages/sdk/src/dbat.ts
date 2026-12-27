@@ -265,7 +265,7 @@ export async function directFetch(b: DirectBackend, path: string, init: { method
   const url = backendUrlAt(b.host, path);
   if (!url) throw new TypeError(`backend.fetch takes a path like "/actor/<id>/x", not ${JSON.stringify(path)}.`);
   const go = async (fresh: boolean, again: boolean) => {
-    const [token, hash] = await Promise.all([b.token(fresh), b.build(again).catch(() => undefined)]);
+    const [token, hash] = await Promise.all([b.token(fresh), b.build(again).catch((e: unknown) => (again ? Promise.reject(e) : undefined))]);
     const h = new Headers(init.headers);
     h.set("authorization", `Bearer ${token}`);
     h.set("x-alto-client-version", encodeURIComponent(b.version));

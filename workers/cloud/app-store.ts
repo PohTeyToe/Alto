@@ -786,6 +786,7 @@ export class AppStore extends DurableObject<Env> {
     if (list) this.#listable({ build: result.record.build, hash: result.record.bundleHash });
     const existing = this.get(result.record.bundleHash);
     if (existing) return existing;
+    this.#notRemoved(result.record.bundleHash);
     if (this.#full()) await this.#makeRoom(did);
     // Another put of the same build may write it too: either copy is this build, signed for this DID.
     if (!this.get(result.record.bundleHash) && !this.#full()) await this.#publish(did, result.record.bundleHash, bundle);
@@ -811,6 +812,11 @@ export class AppStore extends DurableObject<Env> {
     this.#raiseServerFloor(record);
     log("bundle-stored", { app: did, hash: record.bundleHash.slice(0, 16), version: record.version });
     return record;
+  }
+
+  /** Throws for a build its publisher took out of the App Store (remove): a copy somebody still has doesn't bring it back. */
+  #notRemoved(hash: string): void {
+    if (this.ctx.storage.kv.get<string[]>("store-removed")?.includes(hash)) throw new DeployError("The app's publisher took this version out of Alto. Update the app to go on.", "removed", 410);
   }
 
   /** Tells each uploader's Workspace what their builds here take now (person-storage.ts), best effort: the next one says it anew. */
@@ -865,6 +871,7 @@ export class AppStore extends DurableObject<Env> {
     );
     if (checked.did !== did) throw new DeployError(`This bundle is ${checked.did}, not ${did}.`, "wrong-app");
     if (this.get(checked.hash)) return { hash: checked.hash, partBytes: BUNDLE_PART_BYTES };
+    this.#notRemoved(checked.hash);
     if (!by) this.#listable(checked);
     const mine = (u: OpenUpload) => u.by === by;
     await this.#endUploads((u) => (mine(u) && u.hash === checked.hash) || uploadEnds(u) <= now);
@@ -1129,6 +1136,7 @@ export class AppStore extends DurableObject<Env> {
       unreachable += files;
     }
     this.ctx.storage.kv.put("store-removed-at", at);
+    this.ctx.storage.kv.put("store-removed", [...new Set([...(this.ctx.storage.kv.get<string[]>("store-removed") ?? []), ...removed])]);
     log("store-removed", { app: did, n: removed.size, ...(unreachable ? { unreachable } : {}) });
     return { removed: removed.size };
   }
