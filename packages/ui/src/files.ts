@@ -90,3 +90,17 @@ export const fileKind = (f: IndexedFile): string => {
 
 /** Days until a file in Trash goes for good, at least 0. */
 export const daysLeft = (purgeAt: number) => Math.max(0, Math.ceil((purgeAt - Date.now()) / 86400_000));
+
+/** Who can open a file in Trash again once it is put back, as Alto lists it: how many people besides its owner, and anyone with a link that still works. */
+export interface BackTo {
+  people?: number;
+  link?: true;
+}
+/** What Put back does besides, said before the press: who it lets into this file again, or how many of these it shares again. Undefined where nobody else gets in, and for a list from an older Alto, which doesn't say. */
+export function sharesAgain(files: readonly BackTo[]): string | undefined {
+  const shared = files.filter((f) => f.people || f.link);
+  if (!shared.length) return undefined;
+  if (files.length > 1) return `Put back also shares ${shared.length === files.length ? "them all" : `${shared.length} of them`} again`;
+  const { people, link } = shared[0]!;
+  return `Put back also shares it again with ${[people && `${people} ${people === 1 ? "person" : "people"}`, link && "anyone with the link"].filter(Boolean).join(" and ")}`;
+}

@@ -534,6 +534,18 @@ button.app-name {
 .rows[data-line] .row {
   height: 48px;
 }
+/* In Trash: who gets in again with Put back, whole, on lines of its own. */
+.row-again {
+  color: var(--ink-2);
+  font-size: 12px;
+  line-height: 16px;
+  text-wrap: pretty;
+}
+.rows .row:has(.row-again) {
+  height: auto;
+  min-height: 32px;
+  padding-block: 6px;
+}
 .rows[data-line] .row-meta {
   display: block;
 }

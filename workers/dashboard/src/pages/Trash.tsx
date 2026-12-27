@@ -1,6 +1,7 @@
 // Trash (/trash): the files the person deleted, and their agent sessions that ended, each with its days left, a page of the shell's own as well
 // as a place in Browse. A row has Put back and Delete now; Empty Trash deletes them all. Only the Alto cloud keeps a
 // Trash, for 30 days (lib/live-workers/model.ts). "trash" is a reserved handle.
+import { sharesAgain } from "alto-ui/files";
 import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router";
 import { Button, IconButton, ghostButton } from "../components/Button";
@@ -14,12 +15,6 @@ import { loadTrash, SESSIONS_UNREAD, onTrashChanged, purgeFiles, restoreFile, ty
 import { TRASH_DAYS, purgeAt } from "../lib/live-workers/model";
 import { failed } from "../lib/say";
 import { endedWhy } from "../lib/agent-sessions";
-
-/** Who Put back lets into a file again; undefined for nobody. */
-const sharedAgain = ({ people, link }: TrashFile): string | undefined => {
-  const who = [people && `${people} ${people === 1 ? "person" : "people"}`, link && "anyone with the link"].filter(Boolean).join(" and ");
-  return who ? `Put back also shares it again with ${who}` : undefined;
-};
 
 const DAY = 24 * 60 * 60 * 1000;
 /** How often a Trash that shows is read again: a file may be put back on another device. */
@@ -107,7 +102,7 @@ export function Trash() {
               <ul className="grid grid-cols-2 gap-x-8 gap-y-1 @max-[640px]:grid-cols-1 m-0 p-0 list-none [&>li]:min-w-0" aria-label="In Trash">
                 {list.map((t) => {
                   const left = Math.max(1, Math.ceil((purgeAt(t.deleted) - now) / DAY));
-                  const again = sharedAgain(t);
+                  const again = sharesAgain([t]);
                   return (
                     <li key={t.key} className="flex flex-wrap content-start items-center gap-x-3 py-1.5 [--icon:40px]">
                       <FileGlyph app={t.app} name={t.title} size={40} />

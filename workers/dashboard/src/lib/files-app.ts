@@ -23,7 +23,7 @@ import { CLOUD, purgeAt } from "./live-workers/model";
 import { addHost, loadHosts } from "./live-workers/saved-hosts";
 import { listDevApps, promotedApp } from "./dev-store";
 import { deleteAsk, leaveAsk, type DeletePrompt } from "./delete-question";
-import { canLeave, DEVICE, deleteFile, deleteKind, fileIndex, filesSoFar, findFile, hostsOf, leaveFile, liveFileForLiveWorker, loadFileTree, loadTrash, SESSIONS_UNREAD, mustAnswer, openApp, openHomeFile, purgeFiles, restoreFile, savedName, type HomeFile } from "./files";
+import { canLeave, DEVICE, deleteFile, deleteKind, fileIndex, filesSoFar, findFile, hostsOf, leaveFile, liveFileForLiveWorker, loadFileTree, loadTrash, SESSIONS_UNREAD, mustAnswer, openApp, openHomeFile, purgeFiles, restoreFile, savedName, type HomeFile, type TrashFile } from "./files";
 import type { FileIndex, TrashedFile } from "../../../../packages/sdk/src/index.ts";
 import { createAnyFile, isCloudDraft, sandboxed, type Tried } from "./picker";
 import { pinBefore, pinnedId, pinOf, readPinned, setPinned } from "./pinned";
@@ -787,7 +787,8 @@ export async function filesChange(self: string, msg: Record<string, unknown>, op
     if (op === "trash") {
       const agents = trash.some((t) => t.session) ? await sessionIcon() : undefined;
       // `opens`: an agent session is read in Trash too, on its page in Agents. Read by Browse alone, in no SDK type yet.
-      const list: (TrashedFile & { opens?: true })[] = trash
+      // So are `people` and `link` (TrashFile), which Browse and Files say by Put back.
+      const list: (TrashedFile & Pick<TrashFile, "people" | "link"> & { opens?: true })[] = trash
         .filter((t) => t.app.bundleId !== self)
         .map((t) => ({
           key: t.key,
@@ -797,6 +798,8 @@ export async function filesChange(self: string, msg: Record<string, unknown>, op
           host: CLOUD,
           deleted: t.deleted,
           purgeAt: purgeAt(t.deleted),
+          people: t.people,
+          link: t.link,
         }));
       // Said with the list (alto.files.trash() gives the app this very array), in no SDK type yet: Browse and Files read it.
       return { files: sessionsUnread ? Object.assign(list, { sessionsUnread: SESSIONS_UNREAD }) : list };

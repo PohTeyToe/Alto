@@ -531,9 +531,9 @@ export interface TrashFile {
   title: string;
   saved?: string;
   deleted: number;
-  /** Who can open it again once it is put back (TrashEntry). */
-  people?: number;
-  link?: true;
+  /** Who can open it again once it is put back (TrashEntry): every list of these says so (alto-ui/files sharesAgain). */
+  people: number | undefined;
+  link: true | undefined;
   /** Its app isn't on this device: `app` is a stand-in, and Restore installs it from here first (Delete now needs no app). */
   install?: AppRef;
   /** An agent session, by its id: `app` is a stand-in, and its page in Agents shows it. `why`: it ended, though nobody ended it. */
@@ -557,7 +557,7 @@ export function trashFiles(apps: AppSummary[], trash: Map<string, TrashEntry[]>,
   }
   for (const s of sessions) {
     const app = { id: "", key: SESSION_APP, bundleId: SESSION_APP, name: "Agent session", icon: "/icons/agents.svg", size: 0, addedAt: 0 } as AppSummary;
-    out.push({ key: s.id, app, title: s.name, deleted: s.deleted, session: true, ...(s.why ? { why: s.why } : {}) });
+    out.push({ key: s.id, app, title: s.name, deleted: s.deleted, people: undefined, link: undefined, session: true, ...(s.why ? { why: s.why } : {}) });
   }
   return out.sort((a, b) => b.deleted - a.deleted);
 }

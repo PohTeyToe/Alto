@@ -34,7 +34,7 @@ import { useSyncExternalStore, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { createRoot } from "react-dom/client";
 import { shownExtension } from "alto-ui/file-kinds";
-import { canMove, daysLeft, dropMoves, fileKind, formatSize, isDraft, ownsFile, pathTo } from "alto-ui/files";
+import { canMove, daysLeft, dropMoves, fileKind, formatSize, isDraft, ownsFile, pathTo, sharesAgain, type BackTo } from "alto-ui/files";
 import { fileMeta, findFiles, hostMeta, hostTiles, itemsIn, moveTargets, where, type SortBy } from "./group";
 import { ago } from "alto-ui/ago";
 
@@ -745,16 +745,19 @@ function Trash({ v }: { v: typeof shown }) {
   if (!v.trash.length) return trashStatus ? null : <Empty>Trash is empty.</Empty>;
   return v.trash.map((t) => {
     const left = daysLeft(t.purgeAt);
+    // The shell says who gets in again, in no SDK type.
+    const again = sharesAgain([t as BackTo]);
     return (
       <div key={t.key} className="grid min-h-row grid-cols-[1.5rem_minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1.5 rounded-control px-2 py-1.5 max-sm:grid-cols-[1.5rem_minmax(0,1fr)]">
         <AppIcon name={t.app.name} icon={t.app.icon} />
         <span className="grid min-w-0">
           <span className="truncate text-13 font-medium">{t.title}</span>
           <span className="truncate text-meta text-muted-foreground">{`${t.app.name} · deleted ${ago(t.deleted)} · gone for good in ${left} ${left === 1 ? "day" : "days"}`}</span>
+          {again && <span className="text-meta text-pretty text-muted-foreground">{again}</span>}
         </span>
         <span className="flex gap-1.5 max-sm:col-start-2">
-          <Button variant="outline" size="sm" onClick={() => void run(() => alto.files.restore(t.key), `Couldn't restore ${t.title}`).then(loadTrash)}>
-            Restore
+          <Button variant="outline" size="sm" onClick={() => void run(() => alto.files.restore(t.key), `Couldn't put ${t.title} back`).then(loadTrash)}>
+            Put back
           </Button>
           <Button
             variant="destructive"

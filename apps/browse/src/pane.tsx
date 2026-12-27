@@ -71,7 +71,7 @@ import { createContext, Fragment, useContext, useEffect, useLayoutEffect, useRef
 import { createPortal, flushSync } from "react-dom";
 import { shownExtension } from "alto-ui/file-kinds";
 import { canMove, daysLeft, fileKind, formatSize, isDraft, ownsFile, pathTo } from "alto-ui/files";
-import { appAwaited, appFiles, appsOf, appUnlisted, authorOf, awaited, changedAt, fromOf, countIn, countOf, downloadsFiles, exportable, dropsNot, dropWord, dropWordOf, entryOf, pinsIn, filesOf, filters, folderId, folderInOrder, groupsOf, hasLink, hostLabel, isCounted, items, keepsLooks, seenAt, makesApps, homeable, movesAppsHome, saysFrom, othersComing, movesNot, moveTargets, onHome, takesOffHome, NO_FILTER, opensInTrash, peopleIn, placeName, holderOf, placeOf, roleOf, ROLES, samePlace, sharedTargets, sharingOf, sharingUnknown, type sortsOf, whereIs, accountOn, saysTools, trashUnread, unlisted, says, authorIn, updateWord, type Choices, type Entry, type FileEntry, type Filter, type FilterBy, type Order, type Place, type SortBy, listsApps } from "./files";
+import { appAwaited, appFiles, appsOf, appUnlisted, authorOf, awaited, backTo, changedAt, fromOf, countIn, countOf, downloadsFiles, exportable, dropsNot, dropWord, dropWordOf, entryOf, pinsIn, filesOf, filters, folderId, folderInOrder, groupsOf, hasLink, hostLabel, isCounted, items, keepsLooks, seenAt, makesApps, homeable, movesAppsHome, saysFrom, othersComing, movesNot, moveTargets, onHome, takesOffHome, NO_FILTER, opensInTrash, peopleIn, placeName, holderOf, placeOf, roleOf, ROLES, samePlace, sharedTargets, sharingOf, sharingUnknown, type sortsOf, whereIs, accountOn, saysTools, trashUnread, unlisted, says, authorIn, updateWord, type Choices, type Entry, type FileEntry, type Filter, type FilterBy, type Order, type Place, type SortBy, listsApps } from "./files";
 import { FilePreview } from "./file-preview";
 import { STORE_NAME } from "../../../workers/dashboard/src/name";
 import { fileIcon } from "alto-ui/file-icon";
@@ -740,6 +740,12 @@ function DropItem({ entry }: { entry: Entry }) {
 }
 const dropIcon = (word: string) => (word === "Leave" ? Logout03Icon : Delete02Icon);
 
+/** Under Put back in a menu: who it lets in again. */
+function Back({ entries }: { entries: Entry[] }) {
+  const again = backTo(entries);
+  return again ? <p className="menu-label">{again}</p> : null;
+}
+
 function EntryItems({ entry }: { entry: Entry }) {
   const b = useBrowse();
   const index = b.index!;
@@ -748,6 +754,7 @@ function EntryItems({ entry }: { entry: Entry }) {
       <>
         {opensInTrash(entry) && <Item icon={ArrowUpRight01Icon} shortcut="enter" onSelect={() => b.open(entry)}>Open</Item>}
         <Item icon={Undo02Icon} onSelect={() => b.putBack(entry.file)}>Put back</Item>
+        <Back entries={[entry]} />
         <InfoItem select={entry.id} />
         <DropItem entry={entry} />
       </>
@@ -925,6 +932,7 @@ function SeveralItems({ entries }: { entries: Entry[] }) {
       {!panels.isOpen("right") && <Item icon={InformationCircleIcon} onSelect={() => (b.showTab(""), panels.toggle("right"))}>Get info</Item>}
       {homes.length > 0 && <Item icon={Home01Icon} end={part(homes)} onSelect={() => b.homeAll(homes, !off)}>{off ? "Remove from Home" : "Add to Home"}</Item>}
       {doings.map((d) => !d.danger && !d.not && <Item key={d.label} icon={d.icon} end={d.icon === PinIcon ? part(entries.filter((e) => canPin(index, e))) : undefined} onSelect={d.run}>{d.label}</Item>)}
+      <Back entries={entries} />
       {mine.length > 0 && <Item icon={Copy01Icon} end={part(mine)} onSelect={() => b.forkAll(mine)}>Duplicate</Item>}
       {mine.length > 0 && downloadsFiles(index) && <Item icon={Download01Icon} disabled={!exported.length} end={exported.length ? part(exported) : NO_EXPORT} onSelect={() => b.downloadAll(exported)}>Export data (.zip)</Item>}
       {linked.length > 0 && <Item icon={Link01Icon} end={part(linked)} onSelect={() => b.copyLinks(linked)}>{linked.length > 1 ? "Copy file addresses" : "Copy file address"}</Item>}
@@ -1100,6 +1108,7 @@ function MoreButton({ entry, lead, option }: { entry: Entry; lead: boolean; opti
 function ListItem({ entry, lead }: { entry: Entry; lead: boolean }) {
   const b = useBrowse();
   const option = useRef<HTMLDivElement>(null);
+  const again = backTo([entry]);
   return (
     <div className="item" ref={option} {...useOption(entry, lead)}>
       <Glyph entry={entry} size={36} />
@@ -1111,6 +1120,7 @@ function ListItem({ entry, lead }: { entry: Entry; lead: boolean }) {
           <SharedMark entry={entry} lead={lead} />
         </span>
         <span className="item-line">{(!inApps(b) && entry.kind === "app" && entry.app.description) || lineOf(b, entry)}</span>
+        {again && <span className="row-again">{again}</span>}
       </span>
       <MoreButton entry={entry} lead={lead} option={option} />
     </div>
@@ -1137,6 +1147,7 @@ function Row({ entry, lead, columns, line }: { entry: Entry; lead: boolean; colu
   const b = useBrowse();
   const option = useRef<HTMLDivElement>(null);
   const on = b.marked.includes(entry.id);
+  const again = backTo([entry]);
   return (
     <div className="row" ref={option} {...useOption(entry, lead)}>
       <span className="row-start">
@@ -1155,6 +1166,7 @@ function Row({ entry, lead, columns, line }: { entry: Entry; lead: boolean; colu
             {line && <SharedMark entry={entry} lead={lead} />}
           </span>
           <span className="row-meta">{lineOf(b, entry)}</span>
+          {again && <span className="row-again">{again}</span>}
         </span>
       </span>
       </span>
@@ -1507,6 +1519,7 @@ function Gallery() {
           <SharedMark entry={shown} lead />
         </span>
         <MainButton entry={shown} className="outline-btn" />
+        {backTo([shown]) && <p>{backTo([shown])}</p>}
       </div>
       <div className="gallery-strip" ref={strip}>
         <ScrollFade x>
@@ -1783,6 +1796,7 @@ function SeveralInfo({ entries }: { entries: Entry[] }) {
         <div>
           <h3>{items(entries.length)} selected</h3>
           <p>{countOf(entries)}</p>
+          {backTo(entries) && <p>{backTo(entries)}</p>}
         </div>
       </header>
       <ScrollFade className="info-about">
@@ -1834,7 +1848,7 @@ function Details({ entry, picked }: { entry: NotApp | undefined; picked: boolean
   };
   /** What its double press does. With nothing picked it is the place that is open already. */
   const main = picked && (
-    <Fact name={entry.kind === "trashed" ? "Take out of Trash" : entry.kind === "file" ? `Open in ${entry.file.app.name}` : `Open ${entry.kind}`}>
+    <Fact name={entry.kind === "trashed" ? "Take out of Trash" : entry.kind === "file" ? `Open in ${entry.file.app.name}` : `Open ${entry.kind}`} note={backTo([entry])}>
       <MainButton entry={entry} className="outline-btn" />
     </Fact>
   );

@@ -2,7 +2,7 @@
 // Files, Shared, Trash, and each host), and what is in one of them. The files are their hosts': a name and a folder are what the host keeps. Never a file's data.
 import { alto, type FileIndex, type IndexedFile, type IndexedFolder, type TrashedFile } from "@alto-os/sdk";
 import { findByName } from "alto-ui/find";
-import { byName, canMove, folderOf, moveTargets as targetsOn, pathTo, sharedHow } from "alto-ui/files";
+import { byName, canMove, folderOf, moveTargets as targetsOn, pathTo, sharedHow, sharesAgain, type BackTo } from "alto-ui/files";
 import { answerWith, FROMS, saidOf, startsOn, toolCount, type AppUpdates, type From, type ListedApp, type Said, type Told } from "alto-ui/app-info/says";
 
 answerWith((key) => alto.files.openInApp(key));
@@ -526,6 +526,8 @@ export function placeName(index: FileIndex | undefined, place: Place): string {
 export const wayTo = (index: FileIndex, entry: Entry): [Place, string?] =>
   "folder" in entry ? [{ at: "folder", host: entry.folder.host, folder: entry.folder.id }] : [entry.kind === "file" ? placeOf(index, entry.file) : { at: entry.kind === "app" ? "apps" : entry.kind === "draft" ? "drafts" : "trash" }, entry.id];
 
+/** What Put back does besides, for these things in Trash (sharesAgain): the shell says who each lets in, in no SDK type. */
+export const backTo = (entries: Entry[]): string | undefined => sharesAgain(entries.flatMap((e) => (e.kind === "trashed" ? [e.file as BackTo] : [])));
 /** Whether a thing in Trash can be opened there, to read (the shell's `opens`, in no SDK type yet): an agent session. No file can. */
 export const opensInTrash = (entry: Entry): boolean => entry.kind === "trashed" && (entry.file as { opens?: true }).opens === true;
 
