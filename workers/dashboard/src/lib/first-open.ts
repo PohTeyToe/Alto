@@ -3,7 +3,8 @@
 //
 // An app whose record a link made (InstalledApp.fromLink "new") runs and shows, on this device, but whatever makes a
 // file, runs its server with its network, puts a question to the person or shows another app inside it waits, silently,
-// for their first press in its frame (sandbox.ts launch, backend.ts serveBackend). The press is kept on the record
+// for their first press in its frame (sandbox.ts launch, backend.ts serveBackend). Only for a file does Alto say so over
+// the page, with a button, as most pages are blank until they have one. The press is kept on the record
 // ("pressed"), so it is asked of nobody again. An app the person added themselves (the App Store, an install question,
 // their own files, a build made here) has no mark, and waits for nothing. One a link or another app brought is only opened
 // until they add it (brought.ts).
@@ -13,6 +14,7 @@
 // (backend.ts tellAgreed).
 import { getApp, onAppsChanged, showOnHome, updateApp, type InstalledApp } from "./apps";
 import { CLOUD, parseLiveWorkerId } from "./live-workers/model";
+import { mayListFiles } from "./public-apps";
 
 export const unpressed = (app: Pick<InstalledApp, "fromLink"> | undefined): boolean => app?.fromLink === "new";
 
@@ -275,11 +277,13 @@ const PASSIVE = new Set([
 /**
  * Whether a page's request waits for the first press. Its build is told at once, but for its server's calls when it
  * lists hosts; where its token comes from too, but for another host than this Alto's, whose token names the person as
- * that host knows them. `file`: the frame's own, which a request that names none means.
+ * that host knows them. The list of every file only Alto's own file managers get, and they show nothing without it.
+ * `file`: the frame's own, which a request that names none means.
  */
-export function waitsForPress(app: Pick<InstalledApp, "network">, msg: { type: string; to?: unknown }, file: string | undefined): boolean {
+export function waitsForPress(app: Pick<InstalledApp, "network" | "bundleId">, msg: { type: string; to?: unknown }, file: string | undefined): boolean {
   const to = msg.to === undefined ? file : msg.to;
   if (msg.type === "alto:dbat-broker" && (parseLiveWorkerId(to)?.host ?? CLOUD) !== CLOUD) return true;
   if (msg.type === "alto:dbat-build") return msg.to === "server" && !!app.network?.length;
+  if (msg.type === "alto:files-all") return !mayListFiles(app.bundleId);
   return !PASSIVE.has(msg.type);
 }

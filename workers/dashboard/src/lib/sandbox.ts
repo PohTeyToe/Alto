@@ -26,7 +26,7 @@ import { ackRemoved, findLiveWorkerLiveFile, getLiveFile, liveFilesOf, liveFileT
 import { DEVICE, fileShown, findFile, hostLabel, keepsFilesOnHosts, loadTrash, moveToHost, newOf, openHomeFile } from "./files";
 import { findOwnFile, linksFor, listOwn, loadOwnFiles, ownFolderId, recentOwn } from "./app-files";
 import { saveTab } from "./drafts";
-import { accountNeeded, createFile, isCloudDraft, pickFiles, saveFile, sandboxed, sandboxFile } from "./picker";
+import { accountNeeded, noHosts, createFile, isCloudDraft, pickFiles, saveFile, sandboxed, sandboxFile } from "./picker";
 import { addLocation, allFiles, APP_OFF_HOME, APP_ON_HOME, appOnHome, BROWSE_ASKS_AGAIN, BROWSE_PARTS, closeOpenWebOf, DOWNLOAD, downloadListed, DRAFT, DROP, dropListed, filesChange, FORK, forkListed, IN_TRASH, LEAVE, leave, liveFileToOpen, NEW_APP, NEW_LOCATION, OFF_HOME, offHome, REMOVE, removeListed, UNPIN_IT, PIN_IT, pinListed, listedApp, appSays, PERMISSIONS } from "./files-app";
 import { ADD, addOthers, openedOther, openOther, OTHER } from "./other-apps";
 import { CHAT_ENTRY, isBrowseApp, isExploreApp, mayListFiles } from "./public-apps";
@@ -852,9 +852,10 @@ interface LaunchHandlers {
 /**
  * sign-in-required: signed out, and the app's server (its route handlers) answered so: it runs only signed in.
  * needs-account: signed out, and the app asked for a file, which it keeps in accounts alone (files.ts keepsFilesOnHosts).
+ * needs-start: a link brought the app, and it asked for a file before the person's first press (first-open.ts).
  * missing: the file was deleted or never was there; no-answer: its host didn't answer. Both only of a file not read yet.
  */
-export type AccessProblem = "signed-out" | "sign-in-required" | "unreachable" | "no-answer" | "not-member" | "missing" | "needs-account";
+export type AccessProblem = "signed-out" | "sign-in-required" | "unreachable" | "no-answer" | "not-member" | "missing" | "needs-account" | "needs-start";
 /** What keeps a file not read yet from opening until something changes; the rest passes, and an app may show what it kept of the file meanwhile. */
 const SHUT = new Set<AccessProblem | null>(["signed-out", "not-member", "missing"]);
 /** What an app asks for a file with: alto.files.open() and create(), and alto.newLiveFile(). */
@@ -1347,6 +1348,14 @@ export function launch(
     problem = next;
     onAccess?.(next, unread());
   };
+  // Until its first press an app a link brought gets no file, and most draw nothing before they have one: a blank page gives
+  // the person nothing to press, so Alto says over it what it waits for. `making`: it makes the file itself, with no dialog.
+  const wantsFile = async (making = false) => {
+    if (!waiting || settled || embed || liveFile?.actor || liveFile?.actors || liveFile?.live) return;
+    const none = await noHosts();
+    if (!settled && !disposed) found(none && (making || keepsFilesOnHosts(app)) ? "needs-account" : "needs-start");
+  };
+  void pressed.then(() => problem === "needs-start" && found(null), () => {});
   // Signed in since, from another tab: signed out is over, though the app may make no call whose answer says so.
   let signedIn = accountNow().status === "signed-in";
   const offAccount = onAccount(() => {
@@ -1775,6 +1784,7 @@ export function launch(
         (msg as { pressed?: boolean }).pressed = !!presses.now() || likely;
       }
       if (waitsForPress(app, msg, liveFile?.actor)) {
+        if (WANTS_FILE.has(String(msg.type))) void wantsFile();
         try {
           await started();
         } catch {
@@ -1958,7 +1968,7 @@ export function launch(
                 // Once it is read, its app has its own words for a lost connection and a file deleted meanwhile.
                 if (read && (access.state === "missing" || access.state === "no-answer")) return;
                 if (own || (access.making && access.state === "signed-out")) found(access.state);
-              } else if (own || (!unread() && problem !== "not-member" && problem !== "missing")) found(null);
+              } else if (own || (!unread() && !["not-member", "missing", "needs-account", "needs-start"].includes(problem ?? ""))) found(null);
             },
             // The app asked to change who a file is shared with: the Share sheet opens for the person instead, through
             // alto.share()'s own gate (the person's click in this frame, one of this app's files), never around it.
@@ -1972,7 +1982,10 @@ export function launch(
               );
             },
             embed?.role,
-            started,
+            (making) => {
+              if (making) void wantsFile(true);
+              return started();
+            },
           ),
         );
         post({ type: "alto:backend:reply", id: typeof id === "string" ? id : "" });

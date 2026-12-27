@@ -3,6 +3,7 @@ import { setFileAddress, tabAt } from "../lib/file-addresses";
 import { fileAppErrorReport, fileShellError, noLongerOpens, reportOpenRefusal } from "../lib/error-filing";
 import { removeApps } from "../lib/remove-app";
 import { errorMessage } from "../lib/error-reports";
+import { pressedInAlto } from "../lib/first-open";
 import { publisherLabel } from "../lib/publisher";
 import { lazy, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { Link, useLocation, useNavigate, useParams } from "react-router";
@@ -866,7 +867,7 @@ function AppPane({ id, active, side, behind, reopens }: PaneProps) {
   };
 
   // Under a message the frame takes no key or focus.
-  const covered = unread || access === "needs-account";
+  const covered = unread || access === "needs-account" || access === "needs-start";
   useEffect(() => {
     if (frame.current) frame.current.inert = covered;
   }, [covered, generation, loaded]);
@@ -1006,6 +1007,12 @@ function AppPane({ id, active, side, behind, reopens }: PaneProps) {
           <p>{accountNeeded(app)}</p>
           <Button onClick={() => signIn(`/apps/${startId(app.id)}`)}>Sign in</Button>
         </div>
+      ) : access === "needs-start" && app ? (
+        <div className={appMessage} role="status">
+          <h2>{app.name}</h2>
+          <p>It came from a link. Open it to pick its file or make one.</p>
+          <Button onClick={() => void pressedInAlto(app.id, true)}>Open</Button>
+        </div>
       ) : access && unread && app ? (
         <FileShut problem={access} app={app.name} account={account} onSignIn={() => signIn(launchLinks.get(id) ?? `/apps/${id}`)} onSwitch={() => openSettings("accounts")} />
       ) : (
@@ -1017,7 +1024,7 @@ function AppPane({ id, active, side, behind, reopens }: PaneProps) {
           </div>
         )
       )}
-      {app && access && access !== "needs-account" && access !== "missing" && !unread && (
+      {app && access && access !== "needs-account" && access !== "needs-start" && access !== "missing" && !unread && (
         <AccessBar
           problem={access}
           account={account}
@@ -1308,7 +1315,7 @@ function AccessBar({
   onSwitch,
   onRetry,
 }: {
-  problem: Exclude<AccessProblem, "needs-account" | "missing">;
+  problem: Exclude<AccessProblem, "needs-account" | "needs-start" | "missing">;
   account: Account;
   file: string;
   onSignIn: () => void;

@@ -282,9 +282,12 @@ const titled = (app: Pick<InstalledApp, "name">, name?: string): { title?: strin
 /** What an app that keeps its files on hosts alone (files.ts keepsFilesOnHosts) says to someone signed out, beside Sign in. */
 export const accountNeeded = (app: Pick<InstalledApp, "name">) => `${app.name} keeps its files in your account. Sign in or create one.`;
 
-/** The dialogs are of hosts' files alone: with no account and no host there is nothing in them, and the app hears why (sandbox.ts tells the person). */
+/** Whether the person has nowhere to have a file but this device: no account and no host. */
+export const noHosts = async (): Promise<boolean> => !liveWorkerHosts().length && (await loadAccount()).status === "signed-out";
+
+/** The dialogs are of hosts' files alone: with none there is nothing in them, and the app hears why (sandbox.ts tells the person). */
 async function mustHaveHosts(app: InstalledApp) {
-  if (!liveWorkerHosts().length && (await loadAccount()).status === "signed-out") throw new CloudError("signed-out", accountNeeded(app));
+  if (await noHosts()) throw new CloudError("signed-out", accountNeeded(app));
 }
 
 /**
