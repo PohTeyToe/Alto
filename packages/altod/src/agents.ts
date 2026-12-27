@@ -261,7 +261,10 @@ export async function createAgents(o: { store: Store; dataDir: string; origin: s
   async function approve(request: Request): Promise<Response> {
     // Only this host's own page posts here: a form on another site can't approve anything.
     if (request.headers.get("origin") !== origin) return page(403, errorPage("This answer didn't come from this host's own page."));
-    const form = new URLSearchParams(await readCapped(request, MAX_BODY));
+    const body = await readCapped(request, MAX_BODY);
+    if (body === undefined)
+      return page(413, errorPage("This form is too large. Ask your agent for a new link."));
+    const form = new URLSearchParams(body);
     const out = await signedOut(request, form.get("request"));
     if (out) return out;
     // Before the password is checked: should it change meanwhile, this one can approve nothing.

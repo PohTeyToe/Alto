@@ -241,7 +241,10 @@ export function createSignIn(options: SignInOptions) {
     prune();
     // Only this host's own page posts here: a form on another site can't approve anything.
     if (request.headers.get("origin") !== origin) return page(403, errorPage("This answer didn't come from this host's own sign-in page."));
-    const form = new URLSearchParams(await readCapped(request, 16 * 1024));
+    const body = await readCapped(request, 16 * 1024);
+    if (body === undefined)
+      return page(413, errorPage("This form is too large. Start again from Alto."));
+    const form = new URLSearchParams(body);
     const id = form.get("request") ?? "";
     const p = unseal(id);
     if (!p) return page(400, errorPage("This sign-in expired. Start again from Alto."));
@@ -286,7 +289,10 @@ export function createSignIn(options: SignInOptions) {
   /** POST /login. */
   async function loginAnswer(request: Request): Promise<Response> {
     if (request.headers.get("origin") !== origin) return page(403, errorPage("This answer didn't come from this host's own sign-in page."));
-    const form = new URLSearchParams(await readCapped(request, 8 * 1024));
+    const body = await readCapped(request, 8 * 1024);
+    if (body === undefined)
+      return page(413, errorPage("This form is too large. Sign in at /login, then try again."));
+    const form = new URLSearchParams(body);
     const to = returnPath(form.get("return"));
     const owner = store.owner();
     if (!owner) return page(503, errorPage("This host has no owner yet. README.md says how to set it up."));
