@@ -239,13 +239,6 @@ export async function pushRoute(request: Request, path: string, user: string, en
   return fail("not-found", "Not found", 404);
 }
 
-/** A page's model hint as the gateway protocol names a model: a bare id by the provider whose names start so, and one of nobody's names none. */
-function withProvider(model: string): string | null {
-  if (model.includes("/")) return model;
-  const by = model.startsWith("claude-") ? "anthropic" : model.startsWith("gpt-") ? "openai" : model.startsWith("gemini-") ? "google" : undefined;
-  return by ? `${by}/${model}` : null;
-}
-
 async function aiRoute(request: Request, path: string, user: string, env: Env, exports: any, waitUntil: (p: Promise<unknown>) => void): Promise<Response> {
   const account = exports.AiAccount.getByName(user);
   const body = () => objectBody(request, MAX_AI_REQUEST);
@@ -317,7 +310,7 @@ async function aiRoute(request: Request, path: string, user: string, env: Env, e
         user,
         app,
         {
-          modelId: typeof model === "string" ? withProvider(model) : null,
+          modelId: typeof model === "string" ? model : null,
           streaming: true,
           body: new TextEncoder().encode(JSON.stringify(options ?? {})),
           signal: request.signal,

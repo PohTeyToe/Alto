@@ -28,9 +28,9 @@ export interface OtherProvider {
   /** The provider that would answer: its id, and its name. */
   use: string;
   name: string;
-  /** The name of the one the app asked for, which has no key. */
+  /** The name of the one the app asked for, which has no key; or of the model, when that is no known provider's. */
   asked: string;
-  /** The one it asked for is none the gateway app has a place for a key of. */
+  /** What it asked for is none the gateway app has a place for a key of. */
   unknown?: true;
 }
 

@@ -104,6 +104,13 @@ type GatewayRefusal = { status: number; type: string; code: string; message: str
 const refusal = (r: GatewayRefusal) =>
   Response.json({ error: { message: r.message, type: r.type, code: r.code } }, { status: r.status, headers: { "cache-control": "no-store" } });
 
+/** A model as the gateway protocol names one, "openai/gpt-5": a bare name by the provider whose names start so. One of nobody's stays bare, and the holder asks for it as for a provider without a key. The SDK reference says which (gallery/api/03-app-sdk/03-sdk-ai.md, `model`). */
+function withProvider(model: string): string {
+  if (model.includes("/")) return model;
+  const by = /^claude-/.test(model) ? "anthropic" : /^(gpt-|o\d)/.test(model) ? "openai" : /^gemini-/.test(model) ? "google" : undefined;
+  return by ? `${by}/${model}` : model;
+}
+
 /**
  * One AI call of `caller`'s for `user`, served by their AI gateway app when one holds the role; undefined when none
  * does, and Alto's built-in gateway serves it. `request`: the call in the gateway's wire protocol (its model and
@@ -124,7 +131,7 @@ export async function aiByRole(
   const body = call.body instanceof Request ? await readRequestCapped(call.body, MAX_AI_REQUEST) : call.body;
   if (!body) return refusal({ status: 413, type: "invalid_request_error", code: "too-large", message: "The AI request is over 4 MB." });
   const headers = new Headers({ "content-type": "application/json", "ai-language-model-streaming": String(call.streaming) });
-  if (call.modelId) headers.set("ai-language-model-id", call.modelId);
+  if (call.modelId) headers.set("ai-language-model-id", withProvider(call.modelId.replace(/[^\x20-\x7e]/g, "?")));
   headers.set(AI_INSTEAD_HEADER, Object.entries(granted.instead).map(([use, { ok }]) => (ok ? use : `!${use}`)).join(",") || "none");
   let res = await toHolder(exports, { user, role: "ai-gateway", holder, caller, path: AI_GATEWAY_PATH, headers, body, signal: call.signal });
   // A holder on a build from before the Alto rename serves only the old path, and answers 404 at the new one.
