@@ -35,7 +35,7 @@ import { readRequestCapped } from "./bodies";
 import { fromBase64 } from "../dashboard/src/lib/swbn/keys";
 import { fail, json } from "./answers";
 import { mintBundlesInUse } from "./mint";
-import { SecretsError, verifySecrets } from "./secrets";
+import { SecretsError, asksNames, verifyAsk, verifySecrets } from "./secrets";
 import { STORE_CATALOG } from "./names";
 import { BUNDLE_HTTP, type Env, LIMITS, bundleKey, didFetcher, feedFailure, jsonBody, listedKey, log, logFeedFailure, readFeeds } from "./worker";
 
@@ -716,10 +716,18 @@ export class AppStore extends DurableObject<Env> {
    * Verified here, as an upload or a removal is: the cloud's stateless entrypoint can't read a DID document on
    * appos.assistant-ui.workers.dev (a Worker can't fetch a workers.dev Worker of its own account, error 1042), so
    * every first-party app's upload was refused there as not signed by a key its DID lists.
+   * One without values (asksNames) changes nothing: it answers the names there now.
    */
-  async setSecrets(body: unknown, did: string): Promise<{ rev: number; names: string[] } | { error: string; message: string; status: number }> {
+  async setSecrets(body: unknown, did: string): Promise<{ rev: number; names: string[]; asked?: true } | { error: string; message: string; status: number }> {
     let values: Record<string, string>, iat: number;
     try {
+      if (asksNames(body)) {
+        const { iat } = await verifyAsk(body, did, { fetcher: didFetcher(this.env, this.ctx.exports) });
+        const now = await this.secrets();
+        // As an upload: a payload used already, or older than the last one, proves nothing now.
+        if (iat <= (this.ctx.storage.kv.get<StoredSecrets>("secrets")?.iat ?? 0)) return { error: "bad-secrets", message: "A newer upload of these secrets exists.", status: 409 };
+        return { rev: now.rev, names: Object.keys(now.values), asked: true };
+      }
       ({ secrets: values, iat } = await verifySecrets(body, did, { fetcher: didFetcher(this.env, this.ctx.exports) }));
     } catch (e) {
       if (!(e instanceof SecretsError)) throw e;

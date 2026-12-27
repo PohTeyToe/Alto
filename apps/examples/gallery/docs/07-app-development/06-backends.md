@@ -95,7 +95,7 @@ If you manage the signing key, build the app, verify the target identity and pre
 alto secrets . --key "$HOME/.alto-keys/reader.key" --env ../reader.env --cloud https://alto-os.com
 ```
 
-**Each upload replaces the complete set.** Check every name before running it. Omitting a value can remove it. Use uppercase names and keep `NEXT_PUBLIC_*` out of the file. The cloud accepts up to 64 values, each up to 8 KiB, with a combined serialized limit of 128 KiB. Use the confirmation’s names and revision to verify the change. Never print the values in a diagnostic route.
+**Each upload replaces the complete set.** Check every name before running it. Omitting a value removes it. The CLI prints the names it adds, replaces and removes before it uploads, and stops if there’s nothing to send. Use `--clear` in place of `--env` to remove the complete set. Use uppercase names and keep `NEXT_PUBLIC_*` out of the file. The cloud accepts up to 64 values, each up to 8 KiB, with a combined serialized limit of 128 KiB. Use the confirmation’s names and revision to verify the change. Never print the values in a diagnostic route.
 
 ## Public requests
 

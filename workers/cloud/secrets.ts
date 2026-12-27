@@ -9,6 +9,9 @@
 //   sig:     over the payload bytes, by a key the DID's document lists now (signedByDid, as for an upload). Mint signs
 //            the payload alone, so it sees the digest, never a value.
 //
+// Sent without values, a signed payload changes nothing and answers the names there now ({ rev, names }), never a value:
+// what `alto secrets` says it replaces, before it does (AppStore.setSecrets).
+//
 // A `key` beside them (CLIs before Dec 13 send their public key) is not needed and not read.
 // They come with no sign-in, so a network sends 30 an hour and 200 a day at most (livefile.ts FileQuota).
 // Each upload replaces every secret, and its iat must be newer than the last. The cloud keeps them sealed (AppStore.secrets).
@@ -34,6 +37,26 @@ export class SecretsError extends Error {
   ) {
     super(message);
   }
+}
+
+/** Whether an upload is signed but has no values: it asks which names are there. */
+export const asksNames = (body: unknown): boolean => {
+  const b = body as { payload?: unknown; sig?: unknown; values?: unknown } | null;
+  return typeof b?.payload === "string" && typeof b.sig === "string" && b.values === undefined;
+};
+
+/** Verifies a signed payload sent without values (asksNames): throws unless a key `did` lists now signed it; its iat. */
+export async function verifyAsk(body: unknown, did: string, { fetcher }: { fetcher?: (url: string) => Promise<Response> } = {}): Promise<{ iat: number }> {
+  const b = body as { payload: string; sig: string };
+  let payload: Uint8Array, sig: Uint8Array;
+  try {
+    [payload, sig] = [fromBase64(b.payload), fromBase64(b.sig)];
+  } catch {
+    throw new SecretsError("payload and sig are base64url.");
+  }
+  const { text, iat } = readPayload(payload, did);
+  if (!(await signedByDid(did, text, sig, fetcher))) throw new SecretsError(`Sign the secrets with a key ${did} lists now.`, 403);
+  return { iat };
 }
 
 /** Verifies a signed upload for `did`; returns its secrets and iat. */
