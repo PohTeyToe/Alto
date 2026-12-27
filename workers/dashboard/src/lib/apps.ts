@@ -317,10 +317,10 @@ function provenanceFor(source: AppSource | undefined): Provenance {
   return madeHere(source) ? "created" : "imported";
 }
 
-/** A file name for an app's bundle: "<name>-<version>.wbn". */
-export function appFileName(app: Pick<AppSummary, "name" | "version">): string {
+/** A file name for an app's bundle: "<name>-<version>-build-<build>.wbn", without what it doesn't have. */
+export function appFileName(app: Pick<AppSummary, "name" | "version" | "build">): string {
   const slug = app.name.trim().replace(/[^\p{L}\p{N}._-]+/gu, "-").replace(/^-+|-+$/g, "") || "app";
-  return `${slug}-${app.version ?? "0"}.wbn`;
+  return `${[slug, app.version, app.build && `build-${app.build}`].filter(Boolean).join("-")}.wbn`;
 }
 
 /**
