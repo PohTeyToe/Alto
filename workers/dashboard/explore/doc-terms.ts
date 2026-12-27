@@ -7,6 +7,7 @@ export const docTerms: Record<string, string[]> = {
   "home#if-home-changes-after-sign-in": ["restore home", "earlier home", "old layout"],
   "home#keyboard-shortcuts": ["hotkeys", "key commands"],
   "sign-in": ["log in", "login", "sign up", "signup", "register", "create account", "discord", "switch accounts"],
+  "sign-in#join-alto": ["e-mail"],
   "sign-in#when-sign-in-stops": ["login failed", "sign in problem", "cant sign in", "cant log in", "locked out"],
   "sign-in#reset-a-forgotten-password": ["reset password", "forgot password"],
   "devices": ["mobile", "phone", "tablet", "install alto", "sync", "sync files", "new phone", "new laptop", "new computer", "sync devices"],
