@@ -118,8 +118,8 @@ one transaction; `src/terminal-fs.ts` has the rest):
 
 | Who does what | What the file holds |
 | --- | --- |
-| A program appends, the editor saves within a second | Both, the append at the end (a disk would keep the save alone) |
-| A program appends, the editor saves after that | The editor's save, as on a disk: with the append if the editor had loaded it |
+| A program appends, the editor saves before the append is in the store | Both, the append at the end (a disk would keep the save alone) |
+| A program appends, the editor saves once it is in the store | Both if the editor had loaded the append, as it does while nothing in it is unsaved. Else the save is refused ("The content of the file is newer") until the person presses Overwrite, which keeps the save alone |
 | The editor saves, a program appends later | Both, the append at the file's real end |
 | A program writes in the middle, the editor saves later | The editor's save |
 | The editor saves, a program writes in the middle later | That write, made to the saved text |
@@ -130,8 +130,8 @@ one transaction; `src/terminal-fs.ts` has the rest):
 | Renamed in the editor, or in another window | The program goes on in the renamed file |
 | Made longer in the editor | Linux reads all of it, git's mapped reads included |
 
-What a program writes is in the store within a second, or once it syncs or
-closes the file.
+What a program writes is in the store within a second, or at once when it syncs
+or closes the file, as `echo x >> file` does.
 
 The distro image is `linux/code.erofs` in the bundle: Alpine 3.24 aarch64
 with git, Node.js and npm, built by `node apps/code/linux/image.ts apps/code/linux.json`
