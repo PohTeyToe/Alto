@@ -31,7 +31,7 @@ import { canPublish } from "../lib/publisher";
 import { awayEntry, catalogEntry, loadCatalog, openStoreApp, storeApp, useStoreAccess, type CatalogApp } from "../lib/catalog";
 import { BROWSE_ENTRY, CANVAS_ENTRY, CHAT_ENTRY, SLOTS, STARTERS, TUCKED, isExploreApp, mayListFiles, slotKeys, standInKeys, starterKey } from "../lib/public-apps";
 import { mine } from "../lib/brought";
-import { earlierHome, tellFull, toldEarlier, restoreEarlier } from "../lib/home-sync";
+import { earlierHome, tellFull, toldEarlier } from "../lib/home-sync";
 import { browseAt, openBrowse } from "../lib/open-browse";
 import { pressedInAlto } from "../lib/first-open";
 import { alreadyOffered } from "../lib/offered";
@@ -334,12 +334,12 @@ export function Dashboard() {
     takeRemoveFailure();
   }, [removeFailure]);
   const { go, goFromHere, launch, openFromStore } = useOpenApp(fail);
-  // Home became the person's from their other devices (lib/home-sync.ts): said once, with the way back.
+  // Home became the person's from their other devices (lib/home-sync.ts): said once, with the way to the earlier one, in Customize.
   useEffect(() => {
     void earlierHome().then((e) => {
       if (!e?.untold) return;
       void toldEarlier();
-      setAlert({ id: Date.now(), text: "Home is now the same on all your devices", detail: `${touched() ? "Touch and hold" : "Right-click"} Home for this device's earlier one`, action: { label: "Use earlier", run: () => void restoreEarlier().catch(fail) } });
+      setAlert({ id: Date.now(), text: "Home is now the same on all your devices", detail: "This device's earlier Home is in Customize for 30 days", action: { label: "Customize", run: () => panels?.show("customize", true) } });
     }, () => {});
     void tellFull().then((full) => full && setAlert({ id: Date.now(), text: "Home is full", detail: "What you added last is on this device alone. Take something off Home to make room" }), () => {});
   }, [kept]);

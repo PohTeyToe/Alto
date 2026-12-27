@@ -107,7 +107,7 @@ export function usePagePanels(page: "home" | "new-tab" | "start" | "preview", pa
   const phone = mobile || room < PANEL_LIMITS[0];
   const [stays, setStays] = useKept(`alto:${page}-apps`, false);
   /** The tabs, and the one in front. A closed card keeps them: it shows them on its way out, and a drag can open it again. */
-  const [{ tabs, front }, setTabs] = useState<{ tabs: PanelId[]; front: PanelId }>({ tabs: ["apps"], front: "apps" });
+  const [{ tabs, front, earlier }, setTabs] = useState<{ tabs: PanelId[]; front: PanelId; earlier?: boolean }>({ tabs: ["apps"], front: "apps" });
   const [beside, setBeside] = useState(stays);
   const [sheet, setSheet] = useState(false);
   const [kept, setWidth] = useKept(`alto:${page}-apps-width`, PANEL_WIDTH);
@@ -116,14 +116,14 @@ export function usePagePanels(page: "home" | "new-tab" | "start" | "preview", pa
   const open = up ? front : undefined;
   const buttons = useRef<Partial<Record<PanelId, HTMLButtonElement | null>>>({});
   const body = useRef<HTMLDivElement>(null);
-  const put = (up: boolean, to = { tabs, front }) => {
+  const put = (up: boolean, to: { tabs: PanelId[]; front: PanelId; earlier?: boolean } = { tabs, front }) => {
     setTabs(to);
     if (phone) return setSheet(up);
     setBeside(up);
     setStays(up && to.tabs.includes("apps"));
   };
-  /** Opens one: its tab, where it has one. Else it takes the place of a panel that is alone, and is one more beside several. */
-  const show = (id: PanelId) => put(true, { tabs: !up ? [id] : tabs.includes(id) ? tabs : tabs.length === 1 ? [id] : [...tabs, id], front: id });
+  /** Opens one: its tab, where it has one. Else it takes the place of a panel that is alone, and is one more beside several. `earlier`: at the way back to the earlier Home (HomeChoices). */
+  const show = (id: PanelId, earlier?: boolean) => put(true, { tabs: !up ? [id] : tabs.includes(id) ? tabs : tabs.length === 1 ? [id] : [...tabs, id], front: id, earlier });
   const close = () => {
     put(false);
     buttons.current[front]?.focus({ preventScroll: true });
@@ -140,6 +140,7 @@ export function usePagePanels(page: "home" | "new-tab" | "start" | "preview", pa
     open,
     tabs,
     front,
+    earlier,
     /** Whether it is open, in front or not. */
     has: (id: PanelId) => up && tabs.includes(id),
     show,
@@ -235,7 +236,7 @@ export function PanelCard({ panels, items }: { panels: OfPage; items: PanelItem[
         }}
       >
         <header className="flex-none h-11 flex items-center gap-1 px-2">
-          <PanelTabs tabs={tabs} value={panels.front} more={items.filter((i) => !panels.tabs.includes(i.id))} onChange={panels.show} onAdd={panels.add} onClose={panels.drop} />
+          <PanelTabs tabs={tabs} value={panels.front} more={items.filter((i) => !panels.tabs.includes(i.id))} onChange={(id) => panels.show(id)} onAdd={panels.add} onClose={panels.drop} />
           <div className={flatBar}>
             <IconButton icon="cancel-01" label="Close" tip="Close" className={barFocus} onClick={panels.close} />
           </div>
@@ -562,12 +563,20 @@ export function BesidePage({ name, title, label, open, onClose, onOpen, children
 }
 
 /** How Home shows its apps (lib/home-view.ts), in its Customize: as icons or a list, their order, and their size, which a phone's icons don't have. */
-function HomeChoices() {
+function HomeChoices({ panels }: { panels: OfPage }) {
   const phone = useIsMobile();
   const view = useHomeView();
   // This device's Home from before it was joined with the person's others, for a while (lib/home-sync.ts).
   const [earlier, setEarlier] = useState(false);
-  useEffect(() => void earlierHome().then((e) => setEarlier(!!e), () => {}), []);
+  useEffect(() => {
+    const read = () => void earlierHome().then((e) => setEarlier(!!e), () => {});
+    read();
+    return onAppsChanged(read);
+  }, []);
+  const back = useRef<HTMLButtonElement>(null);
+  useEffect(() => {
+    if (panels.earlier) back.current?.focus();
+  }, [panels.earlier, earlier]);
   return (
     <>
       <Choice
@@ -601,8 +610,8 @@ function HomeChoices() {
         />
       )}
       {earlier && (
-        <Button outlined onClick={() => void restoreEarlier()}>
-          Use this device&apos;s earlier Home
+        <Button ref={back} outlined onClick={() => void restoreEarlier().catch(failed)}>
+          Use earlier Home on all devices
         </Button>
       )}
     </>
@@ -616,7 +625,7 @@ export function HomeBar({ panels, bar }: { panels: OfPage; /** Not in all tabs, 
     <>
       {bar && <PageBar panels={panels} />}
       <PagePanels panels={panels} open={(what) => void what().then(goFromHere(), failed)}>
-        <HomeChoices />
+        <HomeChoices panels={panels} />
       </PagePanels>
     </>
   );
