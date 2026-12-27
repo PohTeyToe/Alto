@@ -38,6 +38,18 @@ Open **Settings → App permissions** and find the app.
 
 Check your provider’s usage page and the limits it offers. AI Gateway, an [external assistant](06-connect-an-agent.md) and a [coding agent](05-agents.md) can all incur costs outside Alto’s built-in limit.
 
+## See which model answers
+
+**Alto (built in)** only has Claude.
+
+| The app asks for | What happens |
+| --- | --- |
+| A Claude model | That model answers. |
+| No model | Claude Haiku 5.5 answers. |
+| Another provider’s model, or one Alto doesn’t recognize | Alto asks whether Claude Haiku 5.5 may answer instead. If you’re signed out, the app gets an error. |
+
+If you choose **Use Claude**, Anthropic gets what the app sends and bills you. The app’s daily limit still applies. Alto remembers your answer for that app, **Not now** too. To change it, open **Settings → App permissions** and find **Claude Haiku 5.5 for other models**. It doesn’t carry over to AI Gateway.
+
 ## Use another provider
 
 AI Gateway handles AI calls from every app you’ve allowed on your account. Sharing a file doesn’t give someone else your keys or permissions.
