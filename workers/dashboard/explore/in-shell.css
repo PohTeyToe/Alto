@@ -25,10 +25,10 @@
   --page-ground: #111111;
 }
 
-/* On a phone the account and assistant occupy the bottom corners. End the reader above them,
-   so the last visible lines and links stay usable at every scroll position. */
+/* On a phone the account and assistant occupy the bottom corners. Every page here ends above them,
+   so its last lines and its footer stay usable at every scroll position. */
 @media (max-width: 900px) {
-  .shell .main:has(> .explore-page .ex-docs) {
+  .shell .main:has(> .explore-page) {
     margin-bottom: calc(66px + var(--safe-bottom));
     border-bottom: 1px solid var(--border);
   }
