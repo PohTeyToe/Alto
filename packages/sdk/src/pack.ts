@@ -51,6 +51,10 @@ export async function pack({ dir, out }: PackOptions): Promise<PackResult> {
   const files = packWalk(root, isBuildOutput(root))
     .filter((f) => !own(f))
     .map((f) => ({ path: packPath(root, f), body: new Uint8Array(readFileSync(f)) }));
+  const page = files.find((f) => f.path === "/index.html");
+  // Alto reads a page as UTF-8 (its title, its links), so one saved as UTF-16 goes in as that, its byte order mark too.
+  const utf16 = page && (page.body[0] === 0xff && page.body[1] === 0xfe ? "utf-16le" : page.body[0] === 0xfe && page.body[1] === 0xff ? "utf-16be" : undefined);
+  if (utf16) page.body = new TextEncoder().encode(`\ufeff${new TextDecoder(utf16).decode(page.body)}`);
   const text = (path: string) => {
     const f = files.find((f) => f.path === path);
     return f && new TextDecoder().decode(f.body);
@@ -73,8 +77,7 @@ export async function pack({ dir, out }: PackOptions): Promise<PackResult> {
     found = "/manifest.webmanifest";
     files.push({ path: found, body: new TextEncoder().encode(`${JSON.stringify(manifest, null, 2)}\n`) });
   }
-  if (html !== undefined && found && manifestPath(html, "/") !== found) {
-    const page = files.find((f) => f.path === "/index.html")!;
+  if (page && html !== undefined && found && manifestPath(html, "/") !== found) {
     // Byte for byte but for the link, whatever the page's encoding, and after its byte order mark.
     const [, bom, rest] = /^(\xef\xbb\xbf)?([^]*)$/.exec(Buffer.from(page.body).toString("latin1"))!;
     page.body = new Uint8Array(Buffer.from((bom ?? "") + linkManifest(rest!, found), "latin1"));
