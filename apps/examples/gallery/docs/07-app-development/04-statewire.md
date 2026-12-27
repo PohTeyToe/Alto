@@ -36,7 +36,10 @@ Remove the old `main.js` and `public/counter.js` from your copy. The new worker 
 
 ## Keep the total in the worker
 
-Save `counter-worker.js` at the project root beside `vite.config.mjs`.
+Save `counter-worker.js` beside `vite.config.mjs`. The `add` command takes one arrival ID. If two requests carry the same ID, SQLite’s `INSERT OR IGNORE` counts that guest once.
+
+<details class="doc-source">
+<summary>Count each guest once · counter-worker.js</summary>
 
 ```js counter-worker.js
 import { DurableObject } from "cloudflare:workers";
@@ -81,6 +84,8 @@ export class Counter extends DurableObject {
 }
 ```
 
+</details>
+
 - Build the handler once per LiveWorker instance. After a restart, the first request rebuilds the state from SQLite.
 - Use method syntax for `add`. The authenticated caller is available as `this.caller`. An arrow function would lose that context. `canWrite(this)` checks for owner or editor.
 - Write the database before changing the shared state. Statewire sends the new total to connected pages. Only put fields in the state that every connected reader may see.
@@ -105,7 +110,12 @@ Replace `index.html`. Vite handles `.jsx` here without an extra plugin.
 </html>
 ```
 
-Save `main.jsx`. The transport belongs to the worker you opened. Create it once and remount the counter if you change files.
+Save `main.jsx`. Create the transport once for the open file. Use the file ID as the React `key` so switching files gives the counter a fresh connection.
+
+The page disables **Add guest** while it waits. It keeps the arrival ID in `sessionStorage` under a key that includes `worker.id`. If the command fails, **Retry last guest** uses the same ID.
+
+<details class="doc-source">
+<summary>Counter and retry button · main.jsx</summary>
 
 ```jsx main.jsx
 import { useState } from "react";
@@ -174,6 +184,8 @@ async function start() {
 start().catch(() => root.render(<p>Could not open this file. Check access.</p>));
 ```
 
+</details>
+
 ## Test two screens
 
 Run `npm run build`. The bundle at `dist/app.wbn` should contain `backend/Counter.js`. To try it by yourself, use [`alto dev .`](03-live-files.md#build-and-try-it) and open the same test file in two browser windows. For a full sharing test, [sign and install](03-live-files.md#try-two-roles) this copy with a fresh key such as `arrivals-sync.key` and invite a viewer on another account.
@@ -186,12 +198,12 @@ Run `npm run build`. The bundle at `dist/app.wbn` should contain `backend/Counte
 
 ## Test a lost reply
 
-A reload starts a new page. [Keep the ID of an unconfirmed guest](03-live-files.md#when-a-reply-goes-missing) so even a new command can finish the same arrival.
+Simulate a successful write whose reply never reaches the page.
 
-1. In `add()`, temporarily put `throw new Error("Lost reply");` immediately **after** `await commands.add(id);`. Save. Open a fresh test event.
+1. Open [`main.jsx`](#subscribe-from-react). In `add()`, temporarily add `throw new Error("Lost reply");` immediately **after** `await commands.add(id);`. Save. Open a fresh test event.
 2. Add a guest. The worker records **1**, but the page can’t confirm it. Reload the same browser tab and open the same file. Expect **Retry last guest**.
 3. Remove the temporary line and save. Reopen the file in that tab. Choose **Retry last guest**. Expect **1**. Choose **Add guest** for the next person. Expect **2**.
 
-This simulates a lost reply after the write. The retry ID lasts only while the browser keeps this tab’s session storage. The worker keeps the count even when that ID is gone.
+The [retry ID](03-live-files.md#when-a-reply-goes-missing) lasts only while the browser keeps this tab’s session storage. The worker keeps the count even when that ID is gone.
 
 Next, [give an agent a tool to read this same total](07-mcp.md).

@@ -26,7 +26,12 @@ Add this inside `<main>` in the calculator’s `index.html`.
 <p id="answer" role="status"></p>
 ```
 
-Append this to the calculator’s `main.js`, which already imports `alto` and defines `field`. Put the instruction in a system message and send the draft as the user message. Read one piece of the title at a time. Keep the draft intact even if the person stops the answer halfway through.
+Append the example to the calculator’s `main.js`, which already imports `alto` and defines `field`. Put the instruction in a system message and send the draft as the user message.
+
+Give each click its own `AbortController`. Pass `stop.signal` to both `LanguageModel.create` and `session.promptStreaming` so **Stop** works while connecting and while the title streams. Only write to the answer area. The person can keep editing the draft.
+
+<details class="doc-source">
+<summary>Stream a title and handle Stop · main.js</summary>
 
 ```js main.js
 const suggest = document.querySelector("#suggest");
@@ -87,6 +92,8 @@ suggest.onclick = async () => {
 };
 ```
 
+</details>
+
 Rebuild. Try the button with an empty draft, then with *Pack the blue mug for the cabin*. Refuse access once. You should still be able to calculate reading time and edit the draft. To see the same app stream a title and stop halfway through, [try it with a local service](../08-embedding/02-provide-ai.md#test-the-prompt).
 
 ## Choose how to use a model
@@ -94,7 +101,7 @@ Rebuild. Try the button with an empty draft, then with *Pack the blue mug for th
 - `await alto.LanguageModel.availability()` checks whether a session could be available. It doesn’t verify a working key, available funds or a successful request.
 - `session.prompt(text)` returns a full string. `session.promptStreaming(text)` gives you a stream of text pieces. Append each to a text node. Treat output as untrusted input, especially if you render Markdown.
 - A session keeps the conversation. Reuse one only for related turns. Use `session.clone()` to branch or `session.destroy()` to stop outstanding work and finish the session.
-- `session.usage` reports tokens and estimated `costUsd`. A model name is a hint to the host. With [AI Gateway](../03-ai-and-agents/03-ai-and-voice.md#use-another-provider), the user may let another provider answer. Don’t promise where an attachment goes based on the model you requested.
+- `session.usage` reports tokens and estimated `costUsd`. To see each model call, [listen for `usage`](#/sdk-ai/usage-and-errors). A model name is a hint to the host. With [AI Gateway](../03-ai-and-agents/03-ai-and-voice.md#use-another-provider), the user may let another provider answer. Don’t promise where an attachment goes based on the model you requested.
 - For tools, validate arguments in the code that executes each action. Ask for confirmation before sending, deleting or spending on someone’s behalf. A model requesting an action doesn’t establish consent.
 
 Catch `CloudError` from `@alto-os/sdk` for service errors. A cancelled call can instead throw an `AbortError`. A user who declines a different provider can get `not-configured` even with AI permission. For `too-large`, send a shorter selection. For `provider` or `unavailable`, preserve the input and let the person retry. Never silently switch providers after someone declines.

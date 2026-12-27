@@ -118,6 +118,9 @@ Save `index.html` in the project root.
 
 Save `main.js` beside it. Use the current file if the shell gave you one. When there’s no file, ask the person to open or make one. A device-only file has no worker yet. Don’t silently create a second file in its place.
 
+<details class="doc-source">
+<summary>Open a file and count guests · main.js</summary>
+
 ```js main.js
 import { alto } from "@alto-os/sdk";
 
@@ -178,6 +181,8 @@ start().catch(error => {
   note.textContent = "Could not open the file. " + error.message;
 });
 ```
+
+</details>
 
 ## Build and try it
 

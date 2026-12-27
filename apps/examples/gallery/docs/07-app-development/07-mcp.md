@@ -24,6 +24,11 @@ If you downloaded the complete project, run `npm install` in the unzipped folder
 
 Save `tools.js` beside `counter-worker.js`. If your agent only needs to answer questions, leave out `add_guest`.
 
+The read tool returns `state.total`. The write tool receives `id` from the agent and `caller` from the server. It runs `commands.as(caller).add(id)` so the page and the agent use the same command with their own access.
+
+<details class="doc-source">
+<summary>Define the two tools · tools.js</summary>
+
 ```js tools.js
 import { useEffect } from "@assistant-ui/tap/react-shim";
 import { tool, useMcpEvent, useMcpServer } from "statewire/mcp";
@@ -67,11 +72,28 @@ export function useArrivalTools(state, commands, events) {
 }
 ```
 
-`commands.as(caller)` runs `add` with the agent’s access. The same role check, input validation and duplicate handling apply to a click and a tool call. A hint such as `readOnlyHint` helps a client describe a tool. The backend enforces the rules.
+</details>
+
+A hint such as `readOnlyHint` helps a client describe a tool. The backend checks the caller’s role and validates the input for both the button and the tool.
 
 ## Connect the tools to the file
 
-Replace `counter-worker.js`. The worker exposes `onMcp` and `fetch` through one handler. Both reach the same database and shared state.
+Replace `counter-worker.js`. The worker routes `onMcp` and `fetch` through one handler. Both reach the same database and shared state.
+
+If the agent misses a reply, it can retry with the same ID. SQLite returns a row only for a new guest. Use that row to decide whether to notify other sessions.
+
+```js
+const inserted = sql.exec(
+  "INSERT OR IGNORE INTO arrivals (id) VALUES (?) RETURNING id", id
+).toArray();
+state.total = count();
+if (inserted.length) {
+  events.emit("guest_added", { total: state.total }, this.caller);
+}
+```
+
+<details class="doc-source">
+<summary>Serve MCP and Statewire · counter-worker.js</summary>
 
 ```js counter-worker.js
 import { DurableObject } from "cloudflare:workers";
@@ -130,7 +152,9 @@ export class Counter extends DurableObject {
 }
 ```
 
-Notice `RETURNING id`. If an agent retries a write after losing the response, SQLite skips the duplicate. Only a new row changes the count and emits an event.
+</details>
+
+Use method syntax for `add(id)` so you can pass `this.caller`. With an MCP session ID, the caller can skip its own notification. Another session for the same person still gets the event.
 
 ## Check the result
 
@@ -154,7 +178,9 @@ alto door get_count --json
 
 In a client, call `wait_for_events` with `{"names":["guest_added"]}`. While it waits, use **Add guest** from another session. Look for a `guest_added` event with the new total and a cursor. This tells the agent the count changed without exposing anyone’s name.
 
-Pass the cursor on the next call, including when the last call returned an empty list. The event store keeps recent events in this file’s database. If a cursor falls outside the retained history, read the current state again. Passing the caller when emitting lets a session skip its own changes. Disconnect the client when you’re done.
+The first call waits for new changes. On the next call, pass the returned `cursor`, even if `events` was empty. If you get `truncated: true`, read `get_count` again to catch up. Disconnect the client when you’re done.
+
+**Adding another event?** Use the same name in `events.emit`, `events.attach` and the `events` map in `useMcpServer`. Attach all the emitters together. Keep `eventStore: events.store` so [the file remembers recent events](#/statewire-api/fileevents) across restarts.
 
 ## Show tools before a file exists
 

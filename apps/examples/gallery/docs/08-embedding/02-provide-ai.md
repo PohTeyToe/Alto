@@ -14,6 +14,11 @@ If you’re building by hand, start with [Run your app locally](../06-developer-
 
 `permissions` controls whether the service runs. After approval, `sampleTitle` reads the latest user message and yields one word at a time. The short delay gives you time to press **Stop**.
 
+Each `text-delta` adds to the title. On success, send both `text-end` to close the text and `finish` to complete the call. Without `finish` the app reports an interrupted response, even if all four words arrived.
+
+<details class="doc-source">
+<summary>Stream the first four words · main.jsx</summary>
+
 ```jsx main.jsx
 import { createRoot } from "react-dom/client";
 import { AiError } from "@alto-os/host";
@@ -72,6 +77,8 @@ createRoot(document.getElementById("root")).render(
   </main>
 );
 ```
+
+</details>
 
 ## Test the prompt
 
