@@ -1,50 +1,43 @@
 # Web apps as files
 
-Imagine two friends running a festival. They each open a counter app at a different door. What makes them count the same guests?
+You built a guest counter for a festival. You open it at the north door and send Jo the app for the south door. You’ve counted twelve guests. Jo’s screen says zero.
 
-They have **two copies of the app** and **one shared file**. The app contains the buttons and the code for recording an arrival. The file holds the arrivals for this festival and decides who can record them.
+You each have **the app**. To count together, [invite Jo to **the file**](02-apps-and-files/03-sharing.md) for this festival.
 
-## How web apps became services
+## Two doors, one file
 
-In many web apps, the same company writes the software, runs the server and stores everyone’s data. Closing that service can make it hard to open your work again.
+You open *Festival*. Jo starts a *Practice* file. Add a guest at each door, then see what changes when Jo opens *Festival* instead.
 
-Alto separates those jobs. A developer can send you an app as a file. You can run it in Alto, and when it needs somewhere to keep shared data, use a file host such as Alto cloud. The author doesn’t need to operate a festival service.
+<!-- arrivals-example -->
+
+| What Jo gets | Jo opens | If Jo adds a guest |
+| --- | --- | --- |
+| App only | Practice | Only the practice count changes. |
+| Editor access | Festival | Both doors see the new total. |
+| Viewer access | Festival | The counter refuses the change. |
+
+Jo still owns *Practice*. Jo can edit one festival and only read another. Open a different file in [Library](02-apps-and-files/02-files-and-drafts.md) to switch.
+
+## Where the count lives
+
+A **host** such as Alto cloud runs the counter’s backend, a **LiveWorker**, for each file. Each event has its own SQLite database and members. You can run the same code at a hundred festivals without setting up a login service or separating events in a shared table.
+
+The host identifies each person and supplies their role in the open file. **Your worker checks that role before writing.** Hiding the button for viewers helps, but an old tab or a connected agent can still send a request.
+
+The [basic counter](07-app-development/03-live-files.md) reads the latest total on refresh. [Statewire](07-app-development/04-statewire.md) pushes changes to both screens as they happen, like the example above.
 
 ## An app is a file
 
-A [web bundle](#/file-format) (`.wbn`) holds pages and assets. It can also hold backend code. Its [manifest](07-app-development/01-manifest.md) describes how to start the app, the APIs it uses and what kinds of files it can open.
+A [web bundle](#/file-format) (`.wbn`) holds pages, assets and any worker code. The [manifest](07-app-development/01-manifest.md) describes how to start the app and what it can open.
 
-Alto checks a signed bundle against its app identity, called a **DID**. That identity is how Alto recognizes an [update](06-developer-tools/03-distribute.md), even if you downloaded the new bundle somewhere else. Two apps called *Counter* can have different identities.
+Alto checks a signed bundle against its app identity, called a **DID**. That’s how it recognizes an [update](06-developer-tools/03-distribute.md). Two apps called *Counter* can have different identities.
 
-You can also open a development build or [embed an unsigned app on your own site](03-embed-an-app.md). Those copies have different rules for identity and updates.
+- To give Jo a new **Undo** button, [send the updated app](02-apps-and-files/06-send-an-app.md).
+- To let Jo count guests, give Jo **Editor** access to *Festival*.
+- To keep a record of tonight’s count, [export a snapshot](02-apps-and-files/04-copies-and-trash.md). Later arrivals won’t appear there.
 
-## Your data is files too
+## Who do you rely on?
 
-When you make an event, the host creates a **LiveWorker** for that file. It runs code from the app and has its own database. In the festival example, a tap on **Add guest** sends one request to the file.
+The app author can distribute a counter without running a festival service. You still depend on the file’s host and any outside services the app uses.
 
-1. The host identifies the caller and their access to the file.
-2. The app’s backend checks that they can edit and records the arrival.
-3. Both doors can read the new total. With [live sync](07-app-development/04-statewire.md), the other screen updates as well.
-
-A second event gets a separate file with its own guest count. You can share the first one with a friend and keep the second one private.
-
-## As safe as opening a website?
-
-An app runs in a browser sandbox on its own origin. The shell, the part of Alto around the app, mediates requests such as using AI or the microphone. The host runs the backend separately.
-
-A signature identifies a release. It can’t tell you whether the author is trustworthy. An app can read what you give it and can send data elsewhere. Review the publisher and [app permissions](03-ai-and-agents/02-app-permissions.md) before using it with private information.
-
-## What changes
-
-| You send someone | They get |
-| --- | --- |
-| The signed counter app | A copy of the software. They can start their own event. |
-| A link to the festival file with view access | The running total for your event. |
-| Edit access to that file | A way to count guests with you. |
-| A download of the attendance list | A snapshot they can keep. Later arrivals won’t appear there. |
-
-## What it isn’t
-
-A hosted file lives on one host. You still depend on that host and on any outside services the app needs. Offline behavior varies. A device-only draft can disappear when the browser clears storage. Keep separate [copies of important work](02-apps-and-files/04-copies-and-trash.md).
-
-To see the pieces together, [build the shared counter](07-app-development/03-live-files.md). For something smaller, [make a tally in the browser](05-building-apps/01-build-in-alto.md).
+Each app runs on its own origin in a browser sandbox. The **shell**, the Alto interface around the app, handles requests such as access to the microphone. A signature identifies a release. An app can still read what you give it and send data elsewhere. Review the publisher and [app permissions](03-ai-and-agents/02-app-permissions.md).

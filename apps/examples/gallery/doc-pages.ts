@@ -115,8 +115,8 @@ export function render(source: string, slugs: ReadonlyMap<string, string>, file:
   return (md.parse(source) as string)
     .replace(/<!-- bundle -->/g, '<div data-bundle-example><p>With JavaScript on, you can inspect the counter’s files and byte ranges here. You can also <a href="#/pack">pack the example yourself</a>.</p></div>')
     // Keep the example as an ordinary table in the static page and the Markdown download.
-    .replace(/(<!-- update-example -->\s*)?<table>/g, (_, example) =>
-      example ? '<div class="doc-table" data-update-example><table>' : '<div class="doc-table"><table>',
+    .replace(/(?:<!-- (update|arrivals)-example -->\s*)?<table>/g, (_, example) =>
+      example ? `<div class="doc-table" data-example="${example}"><table>` : '<div class="doc-table"><table>',
     )
     .replace(/<\/table>/g, "</table></div>")
     .replace(/<!-- diagram:([\w-]+) -->/g, (_, name: string) => {

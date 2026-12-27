@@ -8,7 +8,7 @@ You can give a friend your scorekeeper without publishing it. Choose what they�
 | Code they can change | [A ZIP of your draft](#move-an-editable-draft) |
 | The same board or document as you | [An invitation to that file](03-sharing.md), if the app saves shared files |
 
-Neither download includes your game in progress. To keep score together, look for the game in **Library → Alto cloud** and share that file. If the app only keeps score on this device, sending the app gives your friend a fresh game.
+Neither download includes your game in progress. The [scorekeeper you made with Chat](../03-ai-and-agents/04-make-an-app.md) starts a new game on each screen. An app that saves games as shared files can do more. Find the game in **Library → Alto cloud** and invite your friend to edit it.
 
 Both downloads contain code your friend can read and pass on. Check for private details and keys first.
 

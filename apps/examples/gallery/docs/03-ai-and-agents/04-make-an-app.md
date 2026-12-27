@@ -31,3 +31,5 @@ Open the draft’s **More** menu and choose **Add to home screen**. Later, choos
 - **To keep editing elsewhere**, open the original draft, choose **Show code → Download zip** and [import it on the other computer](../02-apps-and-files/06-send-an-app.md#move-an-editable-draft). That makes a separate draft. Keep the original to update its Home copy.
 - **To let a friend play**, choose **Download** on the Home app’s menu. [Send the app file directly](../02-apps-and-files/06-send-an-app.md#send-a-working-copy). They get their own scorekeeper. Your next edit stays with you.
 - **To give anyone a copy and future updates**, [publish the Home app](../05-building-apps/02-publish-an-app.md). Check for private information in the code and assets first.
+
+This scorekeeper keeps the score for one game on one screen. Signing in or sending the app won’t make two screens count together. For that you need an app with [a shared file](../02-web-apps-as-files.md).

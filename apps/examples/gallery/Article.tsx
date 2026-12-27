@@ -3,6 +3,7 @@
 import { lazy, Suspense, useMemo, type ReactNode } from "react";
 import { ErrorBoundary } from "../../../workers/dashboard/src/components/ErrorBoundary.tsx";
 
+import { ArrivalsExample } from "./ArrivalsExample";
 import { Tour } from "./Tour";
 import { UpdateExample } from "./UpdateExample";
 
@@ -15,7 +16,8 @@ export function ArticleBody({ html, enhance }: { html: string; enhance?: (elemen
     return Array.from(template.content.children, (el, i) => {
       const screen = el.querySelector<HTMLImageElement>(":scope > img[data-tour]:only-child");
       if (screen) return <Tour key={screen.dataset.tour + ":" + i} screen={screen} />;
-      if (el.hasAttribute("data-update-example")) return <UpdateExample key={i} example={el} />;
+      if (el.getAttribute("data-example") === "arrivals") return <ArrivalsExample key={i} />;
+      if (el.getAttribute("data-example") === "update") return <UpdateExample key={i} example={el} />;
       if (el.hasAttribute("data-bundle-example")) {
         return (
           <ErrorBoundary

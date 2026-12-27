@@ -22,7 +22,7 @@ Use ordinary HTML, CSS and JavaScript for the page. The [manifest](../07-app-dev
 
 ## When someone needs to save
 
-Decide what **one file** represents. In a guest counter, it could be one event. Two people at the same event should count together. Two different events should start with independent totals.
+Decide what **one file** represents. In a guest counter, it could be one event. Two people at the same event should count together. [Try two doors at one event](../02-web-apps-as-files.md#two-doors-one-file) to see what changes when you share a file.
 
 1. [Save a shared counter](../07-app-development/03-live-files.md) with a database for each event. Give a viewer access and check that only editors can change the count.
 2. [Sync both screens](../07-app-development/04-statewire.md) when someone arrives.
@@ -32,7 +32,7 @@ A page’s local storage is a cache. It can disappear. Use [a file backend](../0
 
 ## Get it to someone else
 
-- **I built in Alto.** [Publish a page](02-publish-an-app.md) for the Home copy.
+- **I built in Alto.** [Send a copy directly](../02-apps-and-files/06-send-an-app.md) or [publish a page](02-publish-an-app.md) for everyone.
 - **I built in a project folder.** [Sign the app](../06-developer-tools/03-distribute.md) and send the bundle or host an update feed.
 - **I want to work on the same event.** [Share the file](../02-apps-and-files/03-sharing.md). Sending the app alone gives the other person an empty counter.
 

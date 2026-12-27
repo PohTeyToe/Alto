@@ -4,7 +4,7 @@ const SITE = "https://alto-os.com";
 
 export function portableMarkdown(text: string, link: (slug: string) => string): string {
   return text.replace(
-    /^```[^\n]*\n[\s\S]*?^```[ \t]*$|^<!-- (bundle|diagram:[\w-]+|update-example) -->$|(!?)\[([^\]]*)\]\(([^)\s]+)\)/gm,
+    /^```[^\n]*\n[\s\S]*?^```[ \t]*$|^<!-- (bundle|diagram:[\w-]+|(?:update|arrivals)-example) -->$|(!?)\[([^\]]*)\]\(([^)\s]+)\)/gm,
     (whole, feature?: string, image?: string, label?: string, href?: string) => {
       if (feature === "bundle") return `[Inspect the example bundle in your browser](${SITE}/docs/file-format#trace-a-request)`;
       if (feature) return "";

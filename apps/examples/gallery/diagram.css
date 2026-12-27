@@ -333,3 +333,156 @@
   width: min(83%, 104px);
   height: auto;
 }
+
+/* Each door opens one file. The two lines meet only when both doors open Festival. */
+.arrivals-demo {
+  container-type: inline-size;
+}
+.arrivals-demo figcaption {
+  border: 0;
+  padding: 18px 12px 12px;
+  font-size: 16px;
+  text-align: center;
+  font-weight: 500;
+}
+.arrivals-choices {
+  padding: 0 12px 18px;
+  justify-content: center;
+}
+.arrivals-map {
+  background: color-mix(in srgb, var(--fg) 3%, var(--bg));
+  padding: 20px 12px;
+  border-block: 1px solid var(--border);
+}
+.arrivals-doors,
+.arrivals-files {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  max-width: 420px;
+  gap: 12px;
+  text-align: center;
+  margin-inline: auto;
+}
+.arrivals-doors > div {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 14px 6px;
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: 14px;
+}
+.arrivals-doors span {
+  margin: 10px 0 14px;
+  font: inherit;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+  font-size: 38px;
+  line-height: 1.1;
+}
+.arrivals-doors button {
+  background: var(--fg);
+  color: var(--bg);
+  padding: 8px 14px;
+}
+.arrivals-doors button:hover {
+  opacity: 0.8;
+}
+.arrivals-files {
+  margin-top: 36px;
+  position: relative;
+}
+.arrivals-files > div {
+  position: relative;
+  padding: 8px;
+  border-radius: 8px;
+  font-weight: 550;
+  background: #cde7ff;
+  color: #173454;
+}
+.arrivals-files > div + div {
+  background: #ffe894;
+  color: #38280d;
+}
+.arrivals-files span {
+  display: block;
+  font-size: 13px;
+  font-weight: 400;
+}
+.arrivals-files[data-shared] > div {
+  grid-column: span 2;
+  justify-self: center;
+  width: calc(50% - 6px);
+}
+.arrivals-files > div::before {
+  content: "";
+  position: absolute;
+  bottom: 100%;
+  left: 50%;
+  height: 36px;
+  border-left: 1.5px solid var(--muted);
+}
+.arrivals-files[data-shared] > div::before {
+  height: 18px;
+}
+.arrivals-files[data-shared]::before {
+  content: "";
+  position: absolute;
+  top: -36px;
+  inset-inline: calc(25% - 3px);
+  height: 18px;
+  border: 1.5px solid var(--muted);
+  border-top: none;
+  border-radius: 0 0 8px 8px;
+}
+.arrivals-detail {
+  padding: 16px 20px 12px;
+}
+.arrivals-detail [role=status] {
+  min-height: 3em;
+}
+.arrivals-note {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px;
+  margin-top: 4px;
+  font-size: 13px;
+}
+.arrivals-note button {
+  border: 0;
+  padding: 6px;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+@container (max-width: 370px) {
+  .arrivals-demo figcaption {
+    padding-block: 12px 8px;
+  }
+  .arrivals-choices {
+    padding: 0 8px 12px;
+  }
+  .arrivals-map {
+    padding: 12px 8px;
+  }
+  .arrivals-doors > div {
+    padding-block: 8px;
+  }
+  .arrivals-doors span {
+    margin: 6px 0 10px;
+    font-size: 34px;
+  }
+  .arrivals-choices button {
+    flex: 1 1 0;
+    padding-inline: 4px;
+    line-height: 1.25;
+    border-radius: 12px;
+  }
+  .arrivals-detail {
+    padding: 10px 12px 8px;
+  }
+  .arrivals-detail [role=status] {
+    min-height: 4.5em;
+  }
+}
