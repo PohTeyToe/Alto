@@ -140,7 +140,7 @@ function LocalBoard({ storage }: { storage: string }) {
     const change = (next: (notes: Note[]) => Note[]) => {
       const why = put((s) => ({ notes: next(s.notes) }));
       if (why === "gone") setClosed(false);
-      if (why === "full") throw new Error("This browser has no room left for it: it stays only while this page is open. Sign in to keep it.");
+      if (why === "full") throw new Error("This browser has no room left: your last changes stay only while this page is open. Delete something to make room, then sign in to keep the board in your account.");
     };
     const edit = (id: string, to: Partial<Note>) => change((notes) => notes.map((n) => (n.id === id ? { ...n, ...to } : n)));
     return {

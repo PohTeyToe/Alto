@@ -371,7 +371,7 @@ function LocalDump({ storage }: { storage: string }) {
     const change = (next: (s: State) => State) => {
       const why = put(next);
       if (why === "gone") throw new Error(`${goneNote("dump").text}. ${goneNote("dump").detail}`);
-      if (why) throw new Error("This browser has no room left for it: it stays only while this page is open. Sign in to keep it.");
+      if (why) throw new Error("This browser has no room left: your last changes stay only while this page is open. Delete something to make room, then sign in to keep the dump in your account.");
     };
     return {
       // As the file does (Commands.write): over another window's newer text it isn't saved, and that is answered.
