@@ -11,7 +11,7 @@ const frequent = ["first-board", "sign-in", "sharing", "troubleshooting", "build
 
 export const destination = ({ doc, heading }: Match) => docPath(doc) + (heading ? "#" + heading.id : "");
 
-const normalize = (s: string) => s.toLowerCase().replace(/[’']/g, "").replace(/[^\p{L}\p{N}]+/gu, " ").trim();
+const normalize = (s: string) => s.toLowerCase().replace(/\be-?mails?\b/g, "email").replace(/[’']/g, "").replace(/[^\p{L}\p{N}]+/gu, " ").trim();
 const startsWord = (text: string, query: string) => (" " + text).includes(" " + query);
 const contains = (text: string, phrase: string) => startsWord(text + " ", phrase + " ");
 
@@ -99,13 +99,13 @@ function phraseFor(raw: string) {
 
 const filler = new Set("a an the is it this that was by how do does did can could i me my you your what where when to for on of in from with at".split(" "));
 function wordsIn(phrase: string, { vocabulary, articlesPerWord }: ReturnType<typeof makeIndex>) {
-  const words = [...new Set(phrase.split(" ").filter((word) => !filler.has(word)))];
-  return words.map((word) => {
-    if (word.length < 5 || vocabulary.has(word) || articlesPerWord.has(word)) return word;
-    // Prefer a typed prefix to a correction. Keep the original if there are several possible spellings.
+  const all = [...new Set(phrase.split(" "))];
+  const telling = all.filter((word) => !filler.has(word));
+  return (telling.length ? telling : all).map((word) => {
+    // A word of the docs, or the beginning of one, stays as typed. So does one with several possible spellings.
+    if (word.length < 5 || [...vocabulary, ...articlesPerWord.keys()].some((known) => known.startsWith(word))) return word;
     let correction: string | undefined;
     for (const candidate of vocabulary) {
-      if (candidate.startsWith(word)) return word;
       if (!oneEdit(word, candidate)) continue;
       if (correction) return word;
       correction = candidate;
@@ -118,11 +118,20 @@ function wordsIn(phrase: string, { vocabulary, articlesPerWord }: ReturnType<typ
   }));
 }
 
-function rank(p: Passage, phrase: string, words: ReturnType<typeof wordsIn>, short: string, requireAll: boolean) {
-  if (p.terms.includes(phrase)) return 95;
-  if (p.terms.includes(short)) return 80;
-  if (p.title === phrase && !p.heading) return 100;
-
+type Query = { phrase: string; typed: string; punctuated: boolean; words: ReturnType<typeof wordsIn>; requireAll: boolean };
+/** What puts a page first, from the top. `asTyped`: it has the query, or each flag and path in it, as typed. */
+function rank(p: Passage, { phrase, typed, punctuated, words, requireAll }: Query, asTyped: boolean) {
+  const title = p.heading ? "" : p.title;
+  let base = 0;
+  // 1. A word with punctuation inside ("sign-in"): the page named so. "--host", "/api" and "_app" are no words.
+  if (punctuated && /^[\p{L}\p{N}]/u.test(typed) && (p.terms.includes(phrase) || contains(title, phrase))) base = 140;
+  // 2. Other punctuation: the pages with it as typed, in the reference the method's own row before a mention.
+  else if (punctuated && asTyped) base = p.doc.category !== "api" ? 100 : p.text.toLowerCase().includes("\n" + typed) || p.text.toLowerCase().includes("\nawait " + typed) ? 134 : 122;
+  // 3. The query is the page's title, or another name for it.
+  if (title === phrase) return base + 100;
+  if (p.terms.includes(phrase)) return base + 95;
+  if (p.terms.includes(words.map(({ word }) => word).join(" "))) return base + 80;
+  // 4. The query's words, in a heading before a title before the text, and more for those that stand together.
   let score = 0, hits = 0;
   for (const { word, weight } of words) {
     if (contains(p.label, word)) score += 9 * weight;
@@ -135,13 +144,13 @@ function rank(p: Passage, phrase: string, words: ReturnType<typeof wordsIn>, sho
   }
   // Keep a distinctive subject in view even when the reader uses a different verb.
   const topic = p.terms.some((term) => term.length >= 4 && contains(phrase, term));
-  if (!hits || (requireAll ? hits < words.length : !topic && hits < 0.6 * words.length)) return 0;
+  if (!hits || (requireAll ? hits < words.length : !topic && hits < 0.6 * words.length)) return base;
   if (topic) score += 12 * hits / words.length;
   if (hits === words.length) score += 10;
   if (p.terms.some((term) => term.includes(" ") && contains(phrase, term))) score += 12;
-  if (!p.heading) {
-    if (p.title.startsWith(phrase + " ")) score += 48;
-    else if (contains(p.title, phrase)) score += 28;
+  if (title) {
+    if (title.startsWith(phrase + " ")) score += 48;
+    else if (contains(title, phrase)) score += 28;
     else if (normalize(p.doc.slug) === phrase) score += 17;
     score++;
   } else if (p.label === phrase) score += 40;
@@ -149,37 +158,28 @@ function rank(p: Passage, phrase: string, words: ReturnType<typeof wordsIn>, sho
   if (contains(p.body, phrase)) score += 7;
   if (phrase.startsWith("alto ") && contains(p.body, phrase)) score += 20;
   if (p.doc.category === "use") score += 3;
-  return score;
+  return base + score;
 }
 
-/** The words are searched, whatever stands between them. A page with a punctuated query as it was typed comes first. */
+/** The best passage of each page, by rank(). */
 export function results(query: string): Match[] {
   const raw = query.trim().slice(0, 240).toLowerCase();
   const phrase = phraseFor(raw);
   if (!phrase) return frequent.flatMap((slug) => docs.filter((p) => p.slug === slug).map((doc) => ({ doc })));
-  const data = index ??= makeIndex();
-  const words = wordsIn(phrase, data);
-  const short = words.map(({ word }) => word).join(" ");
-  const requireAll = /[a-z0-9][.:/_][a-z0-9]/i.test(raw);
+  const words = wordsIn(phrase, index ??= makeIndex());
   // As typed, but for what ends it: "alto.ready()" is in the text as alto.ready(options?) too.
   const typed = raw.replace(/[^\p{L}\p{N}]+$/u, "");
-  const punctuated = typed !== normalize(typed);
+  const asked = { phrase, typed, punctuated: typed !== normalize(typed), words, requireAll: /[a-z0-9][.:/_][a-z0-9]/i.test(raw) };
+  const names = typed.split(/\s+/).filter((word) => /^(?:--|_|\/)\w/.test(word));
   const typedMark = typed.length > 1 ? new RegExp(typed.replace(/[\\^$.*+?()[\]{}|/]/g, "\\$&"), "giu") : undefined;
   // Not a word of one letter, which is everywhere. normalize() drops apostrophes: "cant" is can’t in the text.
   const long = words.map(({ word }) => word).filter((w) => w.length > 1).sort((a, b) => b.length - a.length).map((w) => [...w].join("[’']?"));
   const wordMark = long.length ? new RegExp(`\\b(?:${long.join("|")})`, "giu") : undefined;
   const best = new Map<string, Match & { score: number }>();
-  for (const p of data.passages) {
-    const text = p.text.toLowerCase();
-    const exact = text.includes(typed) || (p.heading?.title ?? p.doc.title).toLowerCase().includes(typed);
-    let score = rank(p, phrase, words, short, requireAll);
-    // "sign-in" is first the guide named so, then the pages with the text as typed.
-    if (punctuated && (p.terms.includes(phrase) || (!p.heading && contains(p.title, phrase)))) score += 140;
-    else if (punctuated && exact) {
-      score += 100;
-      // Prefer the method’s own row in the reference over a passing mention.
-      if (p.doc.category === "api") score += text.includes("\n" + typed) || text.includes("\nawait " + typed) ? 34 : 22;
-    }
+  for (const p of index.passages) {
+    const text = ((p.heading?.title ?? p.doc.title) + "\n" + p.text).toLowerCase();
+    const exact = text.includes(typed);
+    const score = rank(p, asked, exact || (names.length > 0 && names.every((name) => text.includes(name))));
     if (score > (best.get(p.doc.slug)?.score ?? 0)) {
       const show = !contains(p.title, phrase) && !contains(p.label, phrase);
       const mark = exact ? typedMark : wordMark;

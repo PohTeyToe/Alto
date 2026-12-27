@@ -1,5 +1,6 @@
 // Alternative names people use for a page or a task. Explore can use these without loading the articles.
 // A #heading points the docs search to the step that answers the question.
+// Another spelling of a word ("e-mail") goes in doc-matches.ts normalize().
 export const docTerms: Record<string, string[]> = {
   "what-is-alto": ["alto", "overview"],
   "first-board": ["get started", "first time", "quick start", "canvas", "whiteboard", "draw", "arrow"],
@@ -7,7 +8,6 @@ export const docTerms: Record<string, string[]> = {
   "home#if-home-changes-after-sign-in": ["restore home", "earlier home", "old layout"],
   "home#keyboard-shortcuts": ["hotkeys", "key commands"],
   "sign-in": ["log in", "login", "sign up", "signup", "register", "create account", "discord", "switch accounts"],
-  "sign-in#join-alto": ["e-mail"],
   "sign-in#when-sign-in-stops": ["login failed", "sign in problem", "cant sign in", "cant log in", "locked out"],
   "sign-in#reset-a-forgotten-password": ["reset password", "forgot password"],
   "devices": ["mobile", "phone", "tablet", "install alto", "sync", "sync files", "new phone", "new laptop", "new computer", "sync devices"],
