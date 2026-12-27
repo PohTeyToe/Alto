@@ -1,7 +1,7 @@
-import { createContext, useEffect, useMemo, useRef, useState, useSyncExternalStore, type MouseEvent, type ReactNode } from "react";
+import { createContext, lazy, useEffect, useMemo, useRef, useState, useSyncExternalStore, type MouseEvent, type ReactNode } from "react";
 import { canRename, changeFile } from "../lib/change-file";
 import { deleteAsk, deleteGuards } from "../lib/delete-question";
-import { RenameDialog } from "./RenameDialog";
+import { LazyPart } from "./ErrorBoundary";
 import { folderPicture } from "alto-ui/folder";
 import { appPin, folderPin, pinnedThings, setPinned, usePinned } from "../lib/pinned";
 import { useLocation, useNavigate } from "react-router";
@@ -45,6 +45,8 @@ import { FileGlyph } from "./Glyph";
 import { UnderPanel } from "./Panels";
 import { Tooltip } from "./Tooltip";
 import { flatBar } from "./looks";
+
+const RenameDialog = lazy(() => import("./RenameDialog").then((m) => ({ default: m.RenameDialog })));
 
 /** Its width at first, and the least and the most a drag of its edge makes it: Agentbase's, in px, as the shell's rem is 14. */
 const WIDTH = 288;
@@ -625,7 +627,11 @@ function Recents({ Section = SidebarSection }: { Section?: (props: { label: stri
     ));
   return (
     <>
-      {renaming && <RenameDialog name={renaming.title} onClose={() => setRenaming(undefined)} onRename={(name) => void changeFile(renaming, "rename", { name }).catch(failed)} />}
+      {renaming && (
+        <LazyPart onFail={() => setRenaming(undefined)}>
+          <RenameDialog name={renaming.title} onClose={() => setRenaming(undefined)} onRename={(name) => void changeFile(renaming, "rename", { name }).catch(failed)} />
+        </LazyPart>
+      )}
       {trashing && (
         <ConfirmDialog
           {...deleteAsk([trashing])}

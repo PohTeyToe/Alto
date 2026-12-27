@@ -23,7 +23,6 @@ import { appOnHome, isOnHome, removeListed } from "../lib/files-app";
 import { tabAt } from "../lib/file-addresses";
 import { deleteAsk, deleteGuards } from "../lib/delete-question";
 import { ConfirmDialog } from "../components/HomeSheets";
-import { RenameDialog } from "../components/RenameDialog";
 import { SelectBar, selectAct, selectCount, selectLine } from "../components/SelectBar";
 import { PinButton } from "../components/PinButton";
 import { appPin, setPinned, usePinned } from "../lib/pinned";
@@ -50,6 +49,7 @@ import { become, pickedHere } from "./become";
 import type { LiveFile } from "../lib/live-files";
 import { alone, errorLine, floatBar, appMessage, appPane, appLoading, appStage, appFrame, barFocus, marqueeBand } from "../components/looks";
 
+const RenameDialog = lazy(() => import("../components/RenameDialog").then((m) => ({ default: m.RenameDialog })));
 const AppInfoPanel = lazy(() => import("../components/AppInfo").then((m) => ({ default: m.AppInfoPanel })));
 const AppUpdatesPanel = lazy(() => import("../components/AppInfo").then((m) => ({ default: m.AppUpdatesPanel })));
 const AppToolsPanel = lazy(() => import("../components/AppInfo").then((m) => ({ default: m.AppToolsPanel })));
@@ -701,7 +701,11 @@ export function StartPane({ id, active, side, onPick }: { id: string; active: bo
                     <IconButton label="Deselect" tip="Deselect" icon="cancel-01" onClick={() => setPicked(new Set())} />
                   </SelectBar>
                 )}
-                {renaming && <RenameDialog name={renaming.entry.name} onClose={() => setRenaming(null)} onRename={(name) => act(change(renaming, "rename", { name }))} />}
+                {renaming && (
+                  <LazyPart onFail={() => setRenaming(null)}>
+                    <RenameDialog name={renaming.entry.name} onClose={() => setRenaming(null)} onRename={(name) => act(change(renaming, "rename", { name }))} />
+                  </LazyPart>
+                )}
                 {menu?.file && (
                   <Menu label={menu.file.entry.name} anchor={menu.anchor} align="end" onClose={() => setMenu(null)}>
                     {menu.file.file.draft && menu.file.file.liveWorker && (
