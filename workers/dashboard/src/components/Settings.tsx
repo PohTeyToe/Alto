@@ -11,7 +11,7 @@ import { GrantList, useGrants } from "./GrantList";
 import { useAiGateway } from "./useAiGateway";
 import { useArmed } from "./useArmed";
 import { dropKeyCopy, loadCloudAi, onCloudAiChanged, removeCloudKey, saveCloudKey, type CloudAi } from "../lib/ai-account";
-import { isUnread, UNREAD_WORDS, useAccount, usePersonChanges } from "../lib/cloud";
+import { isUnread, UNREAD_WORDS, useAccount } from "../lib/cloud";
 import { signIn } from "../lib/sign-in";
 import { listApps, movedFromOf, onAppsChanged, type AppSummary } from "../lib/apps";
 import {
@@ -82,7 +82,6 @@ export function SettingsDialog({ pane, setting, onPane, onClose }: { pane: Setti
   const dialog = useRef<HTMLDialogElement>(null);
   const close = () => dialog.current?.close();
   const narrow = useIsMobile();
-  const person = usePersonChanges();
   const [query, setQuery] = useState("");
   const [picked, setPicked] = useState<string>();
   // The setting to bring into view in the pane: one found here or by Search.
@@ -133,8 +132,7 @@ export function SettingsDialog({ pane, setting, onPane, onClose }: { pane: Setti
     </nav>
   );
   const shown = (
-    // Somebody else signed in from another tab: nothing of the person before them stays.
-    <Fragment key={`${pane} ${person}`}>
+    <Fragment key={pane}>
       {pane === "ai" && <AiSection />}
       {pane === "roles" && <RolesSection />}
       {pane === "connections" && <ConnectionsPane />}

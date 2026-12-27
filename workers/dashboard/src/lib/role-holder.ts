@@ -73,8 +73,6 @@ export function roleHolder(role: RoleName, entry: () => typeof BROWSE_ENTRY | un
     if (!(account.status === "unavailable" && account.unreachable)) {
       const now = account.status === "signed-in" ? account.user.id : null;
       if (now !== user) {
-        // Someone else's roles were read before.
-        again ||= user !== undefined;
         user = now;
         holder = now ? undefined : null;
         settle();

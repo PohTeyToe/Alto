@@ -13,7 +13,7 @@
 //   pushes show nothing. The shell closes the notifications whose notice is gone as it opens or comes back into view.
 import { useEffect, useState } from "react";
 import { accountResource, decisionPut, type Clicked } from "./account-resource";
-import { loadAccount, notifications } from "./cloud";
+import { loadAccount, notifications, onAccount } from "./cloud";
 import { META, committed, req, store } from "./db";
 import { isIos, isStandalone } from "./pwa";
 import { fromBase64 } from "./swbn/keys";
@@ -173,15 +173,15 @@ export async function removePushDevice(id: string): Promise<void> {
   await push.open("repeatable", `/devices/${encodeURIComponent(id)}`, { method: "DELETE" });
 }
 
-/** Tells `fn` this device's state, now and each time it changes, until the function it returns is called. */
+/** Tells `fn` this device's state, now and each time it or who is signed in changes, until the function it returns is called. */
 export function watchDevicePush(fn: (state: DevicePush) => void): () => void {
   let live = true;
   const read = () => void devicePush().then((s) => live && fn(s));
   read();
-  const off = onDevicePushChanged(read);
+  const off = [onDevicePushChanged(read), onAccount(read)];
   return () => {
     live = false;
-    off();
+    for (const stop of off) stop();
   };
 }
 

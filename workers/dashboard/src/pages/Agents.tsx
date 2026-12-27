@@ -872,9 +872,7 @@ function SessionPage({ id, where }: { id: string; where: Where }) {
     load();
     const t = setInterval(load, 60_000);
     return () => ((dead = true), clearInterval(t));
-  }, [connects, where, connsRead, user]);
-  // They are one person's: none for the next one, until theirs are read.
-  useEffect(() => setConns(undefined), [user]);
+  }, [connects, where, connsRead]);
   const act = async (f: () => Promise<AgentSessionView | void>) => {
     setError(undefined);
     try {
@@ -950,7 +948,7 @@ function SessionPage({ id, where }: { id: string; where: Where }) {
           )}
         </div>
         {!ended && opensFiles && opening === "file" && <OpenFile where={where} logins={s.logins} onCancel={() => setOpening(false)} onOpen={(file, beside, offered, joins) => openWith(() => openInSession(where, id, file).then((v) => openTicked(v, file.lw, beside, offered, joins)), { [file.lw]: file.name, ...namesOf(beside) })} session={s} other={other} shut={otherError?.code === OTHER_ACCOUNT ? s.pair?.host : undefined} />}
-        {!ended && opening === "connection" && <OpenConnection key={user} where={where} onCancel={() => setOpening(false)} onOpen={(connection, alias, name) => openWith(() => openConnection(where, id, connection, alias), { [connection]: name })} />}
+        {!ended && opening === "connection" && <OpenConnection where={where} onCancel={() => setOpening(false)} onOpen={(connection, alias, name) => openWith(() => openConnection(where, id, connection, alias), { [connection]: name })} />}
         {s.files.length === 0 && !other?.session.files.length ? (
           <p className={agentsEmpty}>
             {ended

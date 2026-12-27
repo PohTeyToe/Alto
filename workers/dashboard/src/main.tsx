@@ -5,6 +5,7 @@ import { Layout } from "./Layout";
 import { AppRoute } from "./pages/AppView";
 import { Dashboard } from "./pages/Dashboard";
 import { startUpdateChecks } from "./lib/updates";
+import { startOverForNextPerson } from "./lib/next-person";
 import { startPwa } from "./lib/pwa";
 import { pinViewport } from "./lib/viewport";
 import { watchInputMode } from "./lib/input-mode";
@@ -182,6 +183,7 @@ function start() {
 
   requestAnimationFrame(() => {
     startUpdateChecks();
+    startOverForNextPerson();
     void startHosts();
     startHomeSync();
     finishSignOut();

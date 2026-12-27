@@ -27,8 +27,6 @@ export function watchAiGateway(tell: (held: boolean) => void): () => void {
     const account = await loadAccount();
     if (over || (account.status === "unavailable" && account.unreachable)) return;
     const now = account.status === "signed-in" ? account.user.id : null;
-    // Someone else's roles were read before.
-    again ||= user !== undefined && now !== user;
     user = now;
     const state = now ? await loadRoles(again) : null;
     if (!over && user === now && (state || !now)) tell(!!state?.holders["ai-gateway"]);

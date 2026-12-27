@@ -224,8 +224,6 @@ export function personNow(): string | null | undefined {
 }
 /** How often another person (or nobody) took the place of the one before in this page. The first read of who is signed in is no change. */
 export const personChanges = (): number => (personNow(), changes);
-/** personChanges(), for what shows a person's own: as its key, all of it starts again for the next one. */
-export const usePersonChanges = (): number => useSyncExternalStore(onAccount, personChanges);
 
 /** The sign-in state, read once; a read that ends before the component subscribes is seen too. */
 export function useAccount(): Account {
