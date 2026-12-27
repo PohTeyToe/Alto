@@ -80,6 +80,8 @@ Whoever adds a kind of data searches the policy for "error reports" and decides 
 - Files on a host of their own.
 - An agent session beyond their newest 100, if it was made before Dec 22, 2026: the account kept no list of those.
 - Which Alto accounts their Discord account let in, for 30 days after it last did (discord.ts ACCOUNTS, sweep).
+- What Alto's admins changed about who a file or an app's key is shared with (admin-changes.ts): the Alto IDs of its owner,
+  the person and the admin, when, and the reason, for good. No handle, and no file's name.
 - The account's id with the dates and who ran this, so a restored object can be found and deleted again: 6 months from when
   it was deleted, then the hourly cleanup removes it (closing.ts KEEP_MS). One that still names something stays until that
   is done: sign-ins that weren't ended (`told <id>`), or what was left out with `--skip` (`told <id> --gone`, once that is

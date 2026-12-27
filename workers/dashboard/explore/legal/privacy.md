@@ -1,6 +1,6 @@
 # Privacy policy
 
-Last updated December 26, 2026
+Last updated December 27, 2026
 
 Alto is made by AgentbaseAI Inc., a Delaware company in San Francisco. This page says what Alto keeps about you, who else gets it, and what you can do about it. It covers alto-os.com, Alto for Mac, the Alto cloud and Alto's command line tools. Questions: [privacy@assistant-ui.com](mailto:privacy@assistant-ui.com).
 
@@ -16,7 +16,7 @@ Alto is made by AgentbaseAI Inc., a Delaware company in San Francisco. This page
 
 **Your account.** You sign in with an assistant-ui account. It holds your name, email address, picture, and how you sign in (password as a hash, passkey, Google or Apple). It also records each sign-in and security change: time, IP address, browser, city and country. Alto keeps your email, name, picture, handle and the organizations you belong to. Your handle starts as the part of your email before the @, and you can change it.
 
-**Your files.** What you and your apps put in files, their names and folders, attachments, and who you share them with. Also who was on a file before, when it was made and last changed, and who last had it open and when. We also keep count of how much you store.
+**Your files.** What you and your apps put in files, their names and folders, attachments, and who you share them with. Also who was on a file before, when it was made and last changed, and who last had it open and when. We also keep count of how much you store. If someone who runs Alto changes, or prepares to change, who a file or an app's key is shared with, we keep who did it, when, for whom and why, and tell the owner if it changed.
 
 **Your conversations with Chat.** Chat is Alto's assistant. In your account we keep what you write to it and what it answers, the pictures and text files you attach, and the steps it took to make an app, with parts of that app's code. You can delete a conversation in Chat.
 
@@ -38,7 +38,7 @@ Alto is made by AgentbaseAI Inc., a Delaware company in San Francisco. This page
 
 ## What stays with you
 
-- Drafts of apps you build, some settings, and an ElevenLabs key are stored in your browser. So are your conversations in Alto's earlier chat: they go to your account only if you say yes to moving them.
+- Drafts of apps you build, some settings, and an ElevenLabs key are stored in your browser. So is an Anthropic key you save while signed out. So are your conversations in Alto's earlier chat: they go to your account only if you say yes to moving them.
 - Files on a host you run yourself are stored there, not with us. Only webhooks sent through our relay wait on our servers, for up to three days.
 
 ## Why we use it
@@ -71,7 +71,7 @@ We don't make automated decisions about you that have legal or similarly serious
 
 **Discord, during the beta.** It learns that you connected your Discord account to Alto. While you use Alto signed in, we ask it from time to time whether that account is still in our server. We don't give it your Alto name or email.
 
-**People you share with.** They see the file, and your name, picture and handle. The file's owner sees which agents you let into it. Whoever added a server to it sees how often you used it, and when last. Anyone signed in to Alto who knows your handle can see your name and picture. A file you open to the web can be read by anyone. Some files have no owner: anyone with the link can read and change them.
+**People you share with.** They see the file, and your name, picture and handle. Someone who runs Alto can add a person too, under the rule in “Security, and who can read your files”. You get a notice and can remove them. The file's owner sees which agents you let into it. Whoever added a server to it sees how often you used it, and when last. Anyone signed in to Alto who knows your handle can see your name and picture. A file you open to the web can be read by anyone. Some files have no owner: anyone with the link can read and change them.
 
 **The law, or a new owner.** We hand over information when the law requires it, or to protect people or our rights. If Alto is sold or merged, your information may go with it, under this policy. For Google data, we would ask you first.
 
@@ -121,7 +121,7 @@ We are in the United States, and so is our sign-in database. Files in Alto's clo
 - **Timings:** up to 90 days, and longer in our backups.
 - **Emails you send us:** as long as we need them. There is no fixed date.
 - **Your account and sign-in records:** as long as you have the account.
-- **After your account is deleted:** for 6 months its Alto ID, when it was deleted and what couldn't be, so that we can delete old data that comes back. If we couldn't delete something or end a connection, we keep all this past the 6 months, until that is settled. For good, a code made from your handle, so that nobody else can take it. If your sign-in account is deleted too, our log keeps its ID and the date for good.
+- **After your account is deleted:** for 6 months its Alto ID, when it was deleted and what couldn't be, so that we can delete old data that comes back. If we couldn't delete something or end a connection, we keep all this past the 6 months, until that is settled. For good, a code made from your handle, so that nobody else can take it. For good, our record of sharing changes made by the people who run Alto, with the Alto IDs in it. If your sign-in account is deleted too, our log keeps its ID and the date for good.
 
 Deleted data can stay in Cloudflare's and Neon's recovery history for up to 30 days, and error reports, timings and emails in our backups for more than a year. Copies others made of a file you shared are theirs.
 
