@@ -765,14 +765,19 @@ export function Board({ state, send, canEdit, connection, pictures, keepPicture,
       return run({ remove: [id] }, !!now.text, new Map(real).set(id, { ...item, text: now.text, h: now.h }));
     }
     const h = item.kind === "shape" ? item.h : Math.max(now.h, need);
+    const recorded = !!now.step && steps.current.includes(now.step);
+    if (recorded) {
+      // Only what the typing changed: a size or words someone else gave it since stay, undone or done again.
+      const put = (to: { text: string; h: number }) => ({ change: [{ id, ...(text !== now.text ? { text: to.text } : {}), ...(h !== now.h ? { h: to.h } : {}) }] });
+      now.step!.undo = put(now);
+      now.step!.redo = put({ text, h });
+      // All of it is someone else's by now: nothing to undo.
+      if (text === now.text && h === now.h) steps.current = steps.current.filter((step) => step !== now.step);
+    }
     if (text === item.text && h === item.h) return true;
     const op = { change: [{ id, ...(text !== item.text ? { text } : {}), ...(h !== item.h ? { h } : {}) }] };
     now.set = { text, h };
-    if (now.step && steps.current.includes(now.step)) {
-      now.step.undo = { change: [{ id, text: now.text, h: now.h }] };
-      now.step.redo = { change: [{ id, text, h }] };
-      return run(op, false);
-    }
+    if (recorded) return run(op, false);
     const took = run(op);
     now.step = steps.current.at(-1);
     return took;
