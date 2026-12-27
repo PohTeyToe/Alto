@@ -8,6 +8,7 @@ Start with what the person wants to do. These features can be used independently
 | Show the assistant which paragraph I mean | [Share a selection](#share-a-selection) |
 | Let an agent read or change a file | [Tools for one file](07-mcp.md) |
 | Run a task on a connected computer | [Request a session](#request-a-session) |
+| Get a result back into the app | [Receive an answer](#receive-an-answer) |
 | Offer a different assistant for Alto | [System roles](#system-roles) |
 
 ## Share a selection
@@ -84,6 +85,20 @@ Alto asks about the app’s permission and lets the person review the start, inc
 | `show(id)` | Open the session in Alto. Call from a button. |
 | `detach(id)` | Close the file and files opened with it in that session. The agent keeps running. |
 | `end(id)` | Stop a session this app started from this file. Confirm before doing this. |
+
+## Receive an answer
+
+Starting a session gives the page a session ID. If the app needs an answer it can display, such as the verdict of a review, give the file a [tool](07-mcp.md) named `report`. Its input schema describes the result you need. Tell the agent what to report and where.
+
+> Find the review file open in this session. Read the instructions in this folder’s README. Use that file’s report tool to return a verdict and a short explanation. If you can’t tell which file to use, stop and ask.
+
+A session names tools with the file’s **alias**. A file called *Spring fair* might appear as `spring-fair.report`, even if the LiveWorker class is `Reviews`. A second file can have a suffix like `-2`. Use the session’s list of files and tools to identify the right one. The class name and MCP server name can both differ.
+
+1. When `alto.agents.start` returns a session, record its `id` in the file as a pending review. A cancelled request returns `null`.
+2. Have `report` run a command with `commands.as(caller)`. In the command, check `canWrite(this)` and match `this.caller.claims.session?.id` to the review. Never use a session ID from the tool’s input to identify the caller.
+3. Validate the answer and save it before replying. Return the saved result on a retry. Show it as text for a person to check.
+
+[`onTurnEnded`](#/liveworker-runtime/lifecycle-methods) means the agent stopped working on a turn. Even `status: "completed"` can mean it finished without sending an answer. If the review is still pending, let the person open the session to see what happened.
 
 ## System roles
 

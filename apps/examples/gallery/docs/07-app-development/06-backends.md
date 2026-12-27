@@ -63,11 +63,19 @@ export default {
 
 In the app, call `fetch("/api/status")`. Check `response.ok` before reading the JSON. Run `vite build` through the project’s build script, then [embed the bundle](../03-embed-an-app.md). You should receive `{ "ready": true }`. A plain Vite development server doesn’t run the bundled handler.
 
-**Check where it runs.** Inside Alto, the route can depend on the cloud and sign-in. On a website using `@alto-os/host` the browser can run the same module in the page. Keep privileged operations and private values on a trusted server. Don’t use a successful local response as proof of identity.
+**Check where it runs.** In Alto, this route runs in the cloud. Someone who is signed out can get `401 sign-in-required`. If the cloud is unreachable, expect `503 cloud-unavailable`. Leave the person’s input in place while they sign in or retry.
+
+Outside Alto, including on a website using `@alto-os/host`, the browser can run the same module on the page. Keep privileged operations and private values on a trusted server. A successful local response doesn’t prove identity.
 
 ## Outbound requests
 
-Declare backend destinations in `alto.network`. For example, `["api.example.com"]` allows requests to that hostname over HTTPS. Use lowercase hostnames without paths, schemes or ports. Use the final service address. Credentials and custom headers can be dropped across redirects.
+Declare backend destinations in `alto.network`. For example, `["api.example.com"]` allows requests to that hostname over HTTPS. Use lowercase hostnames without paths, schemes or ports. Use the final service address.
+
+When a backend’s `fetch` follows a redirect to another origin, even from `example.com` to `www.example.com`, Alto drops cookies, `Authorization` and custom headers. It keeps the following standard headers.
+
+- **Content.** `content-type`, `content-length`, `content-encoding`, `content-language`, `content-disposition`, `content-md5`, `content-range`, `digest` and `content-digest`.
+- **Request preferences.** `accept`, `accept-encoding`, `accept-language`, `cache-control`, `pragma` and `user-agent`.
+- **Ranges and conditions.** `range`, `if-match`, `if-none-match`, `if-modified-since`, `if-unmodified-since` and `if-range`.
 
 Omit `network` when your backend needs no outbound access. `"public"` allows a much broader set of public destinations. A new build that expands access can require the file owner’s approval. Browser requests follow the page’s own origin and CORS rules.
 

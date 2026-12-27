@@ -191,9 +191,27 @@ Declare `"file-fetch"` in `alto.apis`. Check for `this.env.alto.files` and call 
 
 The person needs access to both files. The destination gets at most the sending role. Call while answering their request. Later WebSocket messages, webhooks and scheduled jobs lack a live request, even when `caller()` shows a role. Both file calls and service connections can throw `no-caller` in that case.
 
-Check `response.ok`. Look for `403 not-member`, `409 file-loop` or `409 file-depth` if the call fails. Keep chains within three calls. Only `fetch` is available across files. A call can’t open a socket, use MCP or call a platform method. An agent’s grant to one file doesn’t extend to others (`agent-grant`).
+The destination sees `via: "file"` and `from.file` with the sender’s ID. The method, headers and body go in `init` as for `fetch`. Alto strips cookies and platform headers. The response body streams.
 
-Alto Cloud allows 64 calls per request, six at once. Extra calls wait for a slot. Once sent, a call can time out after 30 seconds. A timeout can follow a successful write. Send a unique operation ID and have the destination remember it. Each file has its own transaction.
+**If you got a Response**, check `response.ok`. The destination can return an application error. Alto can also return JSON with `error` and `message`.
+
+| Status and code | What to check |
+| --- | --- |
+| `403 not-member` or `404 no-actor` | Does the person have access? Is this the right file in this app? |
+| `403 file-fetch-only` | Only the destination’s `fetch` is available. You can’t call MCP or a platform method. |
+| `409 not-started` | Open the destination in Alto first. |
+| `409 file-loop` or `409 file-depth` | Keep the chain within three calls and don’t return to a file already in it. |
+
+**If the call throws**, check the error’s `code`.
+
+| Code | Meaning |
+| --- | --- |
+| `not-declared`, `no-caller`, `agent-grant` | The API is missing from the manifest, there’s no active member request, or the request is from an agent. Its grant covers one file. |
+| `bad-request`, `too-big` | Check the cloud file ID, path starting with `/` and request options. Limit the body to 1 MiB. |
+| `too-many` | Alto Cloud allows 64 calls per request. Six run at once. Extra calls wait for a slot. |
+| `timeout`, `unserved` | No response within 30 seconds of sending, or the destination host doesn’t support the call yet. |
+
+A timeout can follow a successful write. Send a unique operation ID and have the destination remember it. Each file has its own transaction.
 
 ## Lifecycle methods
 

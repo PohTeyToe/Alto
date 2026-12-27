@@ -95,7 +95,7 @@ All start options are optional. Keep `name` within 80 characters and `brief` wit
 
 An `AgentSession` has `id`, `name`, `host`, `provider`, `startedHere` and `state`. Handle `starting`, `working`, `idle`, `offline`, `ended` and `error`. An offline computer can still be working. Check again before starting a replacement.
 
-Use [LiveWorker lifecycle methods](07-liveworker-runtime.md#lifecycle-methods) to hear when a turn or session ends. Results sent through a tool are separate from these events.
+Use [LiveWorker lifecycle methods](07-liveworker-runtime.md#lifecycle-methods) to hear when a turn or session ends. [Receive a result through a tool](#/agent-integration/receive-an-answer) and check which session sent it.
 
 ## Assistant drafts
 

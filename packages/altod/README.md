@@ -117,8 +117,8 @@ Anything else is refused at `start`, before altod serves.
     that resets itself by dropping every table in `sqlite_master` must skip names that start with `_cf_`.
   - It has no sockets, and its `fetch()` goes through altod, which sends only https to hosts the app's
     `alto.network` lists. Every address must be public, and altod connects only to
-    addresses it checked. It asks the machine's DNS servers for them and doesn't read `/etc/hosts`. A redirect to
-    another origin keeps only harmless headers, no cookies or keys, as in the cloud (`packages/sdk/README.md` lists them).
+    addresses it checked. It asks the machine's DNS servers for them and doesn't read `/etc/hosts`. When a redirect crosses origins, altod
+    drops cookies and custom headers. See [which headers it keeps](https://alto-os.com/docs/backends#outbound-requests).
     For `Content-Encoding: gzip` or `Content-Encoding: br`, the box reads the decoded body, without that header and the
     compressed `Content-Length`, so an app can pass the answer on with its headers. The box's response limit applies to
     the decoded bytes. Any other encoding reaches the box as it was sent. In the cloud, an app sees both headers, and an
