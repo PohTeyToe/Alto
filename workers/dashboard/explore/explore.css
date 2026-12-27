@@ -159,6 +159,14 @@ main {
   padding: var(--space-48) var(--space-24) 96px;
   color: var(--ink);
 }
+/* The docs, when their code didn't load. */
+.ex-failed {
+  align-items: start;
+  gap: var(--space-16);
+}
+.ex-failed p {
+  margin: 0;
+}
 /* The title and what it is, and at the row's end the shell's search. */
 .ex-explore-head {
   display: flex;

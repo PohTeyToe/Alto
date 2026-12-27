@@ -15,6 +15,7 @@ import { docAt, isLegal, pageAt, type PAGES } from "./pages";
 import { LANGUAGES, choose, chosen, detected, setTheme, theme } from "./strings";
 import { leave, signIn } from "../src/lib/sign-in";
 import { FOR_GUESTS } from "../src/lib/public-apps";
+import { ErrorBoundary } from "../src/components/ErrorBoundary";
 import { SOURCE, SOURCE_OPEN, STORE_NAME } from "../src/name";
 
 const Docs = lazy(() => import("./Docs"));
@@ -203,9 +204,21 @@ export function Explore({ shell }: { shell?: InShell }) {
         {page === "explore" ? (
           <Apps apps={apps} t={t} open={open} onDetails={showDetails} beside={shell && { open: shell.detailed }} added={added} adding={adding} end={shell && <IconButton icon="search-01" label={t.searchAlto} onClick={() => setFinding(true)} />} catalog={shell?.store?.catalog} docs={{ href: "/docs", onClick: link("/docs", t.docs).onClick }} />
         ) : page === "docs" ? (
-          <Suspense fallback={<div className="ex-explore" role="status">{doc?.title ?? t.docs}</div>}>
-            <Docs doc={doc} missing={!doc && !!docAt(path)} t={t} go={turnTo} />
-          </Suspense>
+          <ErrorBoundary
+            resetOn={path}
+            fallback={() => (
+              <div className="ex-explore ex-failed" role="alert">
+                <p>{t.docsFailed}</p>
+                <Button variant="outline" size="lg" onClick={() => location.reload()}>
+                  {t.reload}
+                </Button>
+              </div>
+            )}
+          >
+            <Suspense fallback={<div className="ex-explore" role="status">{doc?.title ?? t.docs}</div>}>
+              <Docs doc={doc} missing={!doc && !!docAt(path)} t={t} go={turnTo} />
+            </Suspense>
+          </ErrorBoundary>
         ) : isLegal(page) ? (
           // In English in every language: the one text there is.
           <article data-deploy-check="legal" className="ex-prose ex-legal" lang="en" dangerouslySetInnerHTML={{ __html: legal[page].html }} />

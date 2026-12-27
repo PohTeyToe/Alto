@@ -1,6 +1,7 @@
 // Markdown is rendered at build time from files in this repo. The two readers share this
 // interactive example. Explore also decorates code blocks and headings with its controls.
 import { lazy, Suspense, useMemo, type ReactNode } from "react";
+import { ErrorBoundary } from "../../../workers/dashboard/src/components/ErrorBoundary.tsx";
 
 const FileFormat = lazy(() => import("./FileFormat"));
 
@@ -11,9 +12,18 @@ export function ArticleBody({ html, enhance }: { html: string; enhance?: (elemen
     return Array.from(template.content.children, (el, i) => {
       if (el.hasAttribute("data-bundle-example")) {
         return (
-          <Suspense key={i} fallback={<div className="wbn-pending">Reading hello.wbn…</div>}>
-            <FileFormat />
-          </Suspense>
+          <ErrorBoundary
+            key={i}
+            fallback={() => (
+              <div className="wbn-pending" role="alert">
+                This example didn’t open. <button onClick={() => location.reload()}>Reload</button>
+              </div>
+            )}
+          >
+            <Suspense fallback={<div className="wbn-pending">Reading hello.wbn…</div>}>
+              <FileFormat />
+            </Suspense>
+          </ErrorBoundary>
         );
       }
       return enhance?.(el, i) ?? <div className="doc-block" key={i} dangerouslySetInnerHTML={{ __html: el.outerHTML }} />;

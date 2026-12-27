@@ -33,6 +33,10 @@
   min-height: 292px;
   color: var(--muted);
 }
+.wbn-pending button {
+  padding: 0;
+  text-decoration: underline;
+}
 .wbn-title,
 .wbn-labels {
   display: flex;
@@ -47,12 +51,14 @@
   color: var(--fg);
   font-weight: 550;
 }
+.wbn-pending button,
 .wbn-sample button,
 .wbn-sample summary {
   font: inherit;
   color: var(--fg);
   cursor: pointer;
 }
+.wbn-pending button,
 .wbn-sample button {
   appearance: none;
   border: 0;
