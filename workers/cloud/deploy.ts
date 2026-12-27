@@ -95,14 +95,9 @@ export class DeployError extends Error {
   }
 }
 
-
-/** What a source of a bundle's bytes said itself (DeployError), whatever its reader made of it: no check said no then. */
-const unread = (e: unknown): DeployError | undefined => (e instanceof DeployError ? e : e instanceof Error && e.cause !== undefined ? unread(e.cause) : undefined);
-
-/** A check's refusal. Whoever publishes the app out of reach, or the bundle's bytes, is none: the check wasn't made. */
-function unchecked(e: unknown): DeployError {
-  const said = unread(e);
-  if (said) return said;
+/** A check's refusal. Whoever publishes the app out of reach, or the bundle's bytes, is none (503): the check wasn't made. */
+export function unchecked(e: unknown): DeployError {
+  if (e instanceof DeployError) return e;
   const code = (e as { code?: string }).code ?? "verify";
   return new DeployError(e instanceof Error ? e.message : String(e), code, code === "publisher-unavailable" ? 503 : code === "rollback" ? 409 : 400);
 }
@@ -168,13 +163,20 @@ export async function verifyDeploy(
 /**
  * verifyDeploy for a bundle a store holds but never reads whole (one sent in parts): the same checks, by ranges. Its
  * files are each read and checked against its head's hashes (checkAllFiles), so what is stored is byte for byte what
- * was signed. The manifest and the backend's modules are then read by range, each checked against the head.
+ * was signed. The manifest and the backend's modules are then read by range, each checked against the head. A read of
+ * `stored` that fails is no refusal: "unread", 503.
  */
 export async function verifyDeployRange(
-  source: RangeSource,
+  stored: RangeSource,
   { fetcher, frontendOnly = false }: { fetcher?: (url: string) => Promise<Response>; frontendOnly?: boolean } = {},
 ): Promise<Omit<DeployResult, "bundle">> {
   const now = Date.now();
+  const source: RangeSource = {
+    read: (start, end) =>
+      stored.read(start, end).catch(() => {
+        throw new DeployError("Alto couldn't read this bundle back to check it. Try again.", "unread", 503);
+      }),
+  };
   const { head, did, label } = await deployHead(source);
   const bundle = new RangeBundle(source, head);
   let verified;
@@ -185,7 +187,7 @@ export async function verifyDeployRange(
   }
   // What is stored must be byte for byte what was signed: each file hashes to the hash its head lists.
   await checkAllFiles(source, head).catch((e) => {
-    throw unread(e) ?? new DeployError(e instanceof Error ? e.message : String(e), "verify");
+    throw e instanceof DeployError ? e : new DeployError(e instanceof Error ? e.message : String(e), "verify");
   });
   const entry = (main: string) => {
     const e = head.list.files.get(`/${main}`);
@@ -202,7 +204,7 @@ async function deployHead(source: RangeSource): Promise<{ head: RangeHead; did: 
   } catch (e) {
     // "short-head": the bytes end inside the head (a sender of first bytes sends more).
     const code = truncated(e) ? "short-head" : "unsigned";
-    throw unread(e) ?? new DeployError(e instanceof Error ? e.message : String(e), code);
+    throw e instanceof DeployError ? e : new DeployError(e instanceof Error ? e.message : String(e), code);
   }
   const did = head.signed.did;
   try {

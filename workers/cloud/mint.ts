@@ -55,7 +55,7 @@ import { readTownDid, TOWN, townDid, townFeed, townPage } from "./town-did";
 import { personStore } from "./town";
 import { FROM_MINT, newDid } from "../dashboard/app-moves";
 import { aiKeysSecret, keysKey, openKey, sealKey } from "./ai-keys";
-import { BUNDLE_PART_BYTES, MAX_PARTS_BUNDLE_BYTES, signedByDid, verifyDeployRange } from "./deploy";
+import { BUNDLE_PART_BYTES, MAX_PARTS_BUNDLE_BYTES, signedByDid, unchecked, verifyDeployRange } from "./deploy";
 import { hex } from "../dashboard/src/lib/swbn/digest";
 import { didFetcher, type R2BucketLike } from "./worker";
 import { verifyBundle } from "../dashboard/src/lib/swbn/verify";
@@ -152,6 +152,12 @@ async function unwrap<T>(a: Promise<Answer<T>>): Promise<T> {
   const r = await a;
   if ("refused" in r) throw new MintError(r.refused.code, r.refused.message, r.refused.status);
   return r.ok;
+}
+
+/** Why a build Mint signed doesn't go back: its check said no, or couldn't be made now (503), which refuses nothing. */
+function keptBack(e: unknown): MintError {
+  const { code, message, status } = unchecked(e);
+  return status === 503 ? new MintError(code, message, status) : new MintError("refused", `Mint signed it, but it wouldn't run: ${message}`, 400);
 }
 
 /** Mint's origin: its public files, its DIDs' host and the page its links open. */
@@ -1184,7 +1190,7 @@ export class MintStore extends DurableObject<MintEnv> {
       hash = (await verifyBundle(bundle, { fetcher: this.#didFetcher() })).bundleHash;
     } catch (e) {
       // Its checks throw VerifyError, and the DID's own (identity.ts) a plain Error: either way, nothing goes back.
-      throw new MintError("refused", `Mint signed it, but it wouldn't run: ${e instanceof Error ? e.message : String(e)}`, 400);
+      throw keptBack(e);
     }
     const at = Date.now();
     const sig = await signWithMintKey(key, new TextEncoder().encode(partsProof(did, bundle.length, hash, at)));
@@ -1297,7 +1303,7 @@ export class MintStore extends DurableObject<MintEnv> {
       try {
         await verifyDeployRange({ read }, { fetcher: this.#didFetcher(), frontendOnly: true });
       } catch (e) {
-        throw new MintError("refused", `Mint signed it, but it wouldn't run: ${e instanceof Error ? e.message : String(e)}`, 400);
+        throw keptBack(e);
       }
       const hash = hex(app.buildHash);
       const at = Date.now();

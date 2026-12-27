@@ -988,12 +988,8 @@ export class AppStore extends DurableObject<Env> {
         if (size > MAX_PARTS_BUNDLE_BYTES) throw new DeployError(`The bundle is over ${MAX_PARTS_BUNDLE_BYTES >> 30} GB.`, "too-big", 413);
         const read = async (start: number, end: number) => {
           if (start >= size) return new Uint8Array(0);
-          try {
-            const o = await bucket.get(key, { range: { offset: start, length: Math.min(end, size) - start } });
-            return new Uint8Array(await o!.arrayBuffer());
-          } catch {
-            throw new DeployError("Alto couldn't read this bundle back to check it. Try again.", "unread", 503);
-          }
+          const o = await bucket.get(key, { range: { offset: start, length: Math.min(end, size) - start } });
+          return new Uint8Array(await o!.arrayBuffer());
         };
         const result = await verifyDeployRange({ read }, { fetcher: didFetcher(this.env, this.ctx.exports), frontendOnly });
         if (result.record.bundleHash !== hash) throw new DeployError("This is not the bundle the upload was started for.", "verify");

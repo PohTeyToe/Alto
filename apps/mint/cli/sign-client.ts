@@ -18,7 +18,7 @@ const WHOLE_MAX = 30 * 1024 * 1024;
 /** Parts sent at once. */
 const AT_ONCE = 4;
 
-/** Mint couldn't be asked: the network, or a 5xx. */
+/** Mint couldn't be asked, or couldn't say: the network, or a 5xx. */
 export class MintUnreachable extends Error {}
 /** Mint answered no: not signed in, no key for the app, a build that wouldn't run. */
 export class MintRefused extends Error {
@@ -60,9 +60,9 @@ async function send(host: string, path: string, init: RequestInit): Promise<Resp
   } catch (e) {
     throw new MintUnreachable(`Mint can't be reached (${e instanceof Error ? e.message : String(e)}).`);
   }
-  if (res.status >= 500) throw new MintUnreachable(`Mint answered ${res.status}.`);
   if (!res.ok) {
     const body = (await res.json().catch(() => null)) as { error?: string; message?: string } | null;
+    if (res.status >= 500) throw new MintUnreachable(body?.message ?? `Mint answered ${res.status}.`);
     throw new MintRefused(body?.message ?? `Mint answered ${res.status}.`, res.status, body?.error);
   }
   return res;
