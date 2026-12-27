@@ -961,7 +961,7 @@ function MenuItems() {
 
 // --- One thing in a view
 
-/** The things a tap is opening: another tap on one meanwhile is the same one's. */
+/** The things a tap is opening: another tap on one meanwhile is the same one's. While Alto is still getting a file's app, it could be told that the file is gone. */
 const opening = new Set<string>();
 
 /**

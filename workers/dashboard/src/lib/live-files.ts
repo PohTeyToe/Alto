@@ -222,7 +222,7 @@ type NewLiveFile = {
   id?: string;
 };
 
-/** Makes a live file of `app`. The first live file of an app takes the app's id. */
+/** Makes a live file of `app`, a new one each time: for one there may be already, findOrCreateLiveFile. The first live file of an app takes the app's id. */
 export function createLiveFile(app: Pick<InstalledApp, "id" | "bundleId" | "name">, opts: NewLiveFile): Promise<LiveFile> {
   return findOrCreateLiveFile(app, () => undefined, opts);
 }

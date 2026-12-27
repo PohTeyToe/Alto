@@ -145,7 +145,7 @@ async function run(fn: () => Promise<unknown>, failing: string) {
   await load();
 }
 
-/** The files on their way open: another tap on one meanwhile is the same one's. */
+/** The files on their way open: another tap on one meanwhile is the same one's. While Alto is still getting its app, it could be told that the file is gone. */
 const opening = new Set<string>();
 function openFile(f: IndexedFile) {
   if (opening.has(f.key)) return;
