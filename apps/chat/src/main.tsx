@@ -55,11 +55,13 @@ function hold(chat: string) {
   return done;
 }
 
-/** Whether a page here is at the conversation's last message: it sends it, or answers in `chat`. */
+/** Whether a page here is at the conversation's last message: it sends it, or answers in `chat`. Of another device it knows nothing. */
 const isBusy = async (chat: string, message: string) => !!(await navigator.locks.query()).held?.some((l) => l.name === lockOf(chat) || l.name === lockOf(message));
 
 /** An answer written on another device is taken for stopped once nothing came of it for this long. */
 const QUIET_MS = 4 * 60_000;
+/** A message is taken for left without an answer once this page has seen it for this long: another device may be about to start one. */
+const START_MS = 10_000;
 
 /** The conversation the address names (/c/<id>), so a link to one opens it. */
 const named = () => /^\/c\/([A-Za-z0-9_-]+)$/.exec(location.pathname)?.[1];
@@ -909,8 +911,10 @@ function Thread({ chat, held, original, running, made, onProblem, onLink, at, pa
   useEffect(() => {
     if (!open) return;
     let gone = false;
+    const since = performance.now();
     const look = async () => {
-      const over = going && going !== DEVICE ? Date.now() - at > QUIET_MS : !(await isBusy(chat, open));
+      const old = Date.now() - at > QUIET_MS;
+      const over = going && going !== DEVICE ? old : !(await isBusy(chat, open)) && (!!going || old || performance.now() - since > START_MS);
       if (!gone) setQuietAt(over ? open : undefined);
     };
     void look();
