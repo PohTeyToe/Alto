@@ -11,6 +11,7 @@ import { mkdtemp, readFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { basename, join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
+import { pathToFileURL } from "node:url";
 import { pinned, type Pinboard } from "@assistant-ui/pinboard";
 import { SandboxError, createSandbox, type Sandbox } from "@assistant-ui/pinboard/sandbox";
 import { Hono } from "hono";
@@ -179,7 +180,7 @@ const schedulesIn = (
 /** A file's host SQLite. In its journal mode a commit can be undone by a power cut unless the folder is synced too (EXTRA). */
 function openHostDb(path: string): DatabaseSync {
   if (existsSync(path) && !rollsBack(path)) checkPages(path);
-  const db = new DatabaseSync(path, { timeout: LOCK_MS });
+  const db = new DatabaseSync(pathToFileURL(path), { timeout: LOCK_MS });
   try {
     db.exec("PRAGMA synchronous = EXTRA");
     checkPages(path, db);
