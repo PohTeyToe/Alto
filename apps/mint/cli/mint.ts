@@ -60,7 +60,7 @@ import { MintRefused, MintUnreachable, mintHeaders, signWithMint, type MintSigne
 import { packFiles } from "../../../workers/dashboard/src/lib/pack.ts";
 import { innerBundle } from "../../../workers/dashboard/src/lib/swbn/integrity.ts";
 import { bundleMcpListingError } from "../../../workers/dashboard/src/lib/swbn/mcp-listing.ts";
-import { isBuildOutput, packPath, packWalk } from "../../../packages/sdk/src/pack-walk.ts";
+import { isBuildOutput, packedFolder } from "../../../packages/sdk/src/pack-walk.ts";
 // @ts-expect-error: plain JS, no types
 import { crashText, logFailure } from "../../../packages/cli/bin/failure-log.js";
 
@@ -160,11 +160,6 @@ async function cloud(path: string, init: RequestInit): Promise<any> {
 const call = (op: string, input: Record<string, unknown> = {}) =>
   cloud("call", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ op, input }) });
 
-/** The files under `dir` a pack takes, as packFiles takes them: packWalk's, so .env and other dot files stay out, as with alto pack. */
-function filesIn(dir: string, built: boolean) {
-  return packWalk(dir, built).map((p) => ({ path: packPath(dir, p), body: readFileSync(p) }));
-}
-
 /** The build to deploy, and the name it suggests for the app. Dies for one whose alto.mcpListing won't do. */
 function buildAt(target: string): { bytes: Uint8Array; from: string; folder: string } {
   const build = findBuild(target);
@@ -186,7 +181,7 @@ function findBuild(target: string): { bytes: Uint8Array; from: string; folder: s
     if (existsSync(join(path, packed))) return { bytes: readFileSync(join(path, packed)), from: join(path, packed), folder: path };
   }
   for (const dir of [join(path, "dist"), path]) {
-    if (existsSync(join(dir, "index.html"))) return { bytes: packFiles(filesIn(dir, isBuildOutput(dir, path))), from: `${dir} (packed here)`, folder: path };
+    if (existsSync(join(dir, "index.html"))) return { bytes: packFiles(packedFolder(dir, isBuildOutput(dir, path))), from: `${dir} (packed here)`, folder: path };
   }
   return die(`${target} has no build: no .wbn, no dist/app.wbn, and no index.html in it or its dist/. Build your app first.`);
 }

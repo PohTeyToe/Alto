@@ -1,5 +1,6 @@
-// The files of a folder that a pack takes: `alto pack` (packages/cli/dev/commands.mjs) and @alto-os/sdk's pack() and
-// `alto-sdk pack` (pack.ts) all walk with this, so one folder packs into one bundle whichever command packed it.
+// The files of a folder that a pack takes: `alto pack` (packages/cli/dev/commands.mjs), @alto-os/sdk's pack() and
+// `alto-sdk pack` (pack.ts), and `mint deploy` (apps/mint/cli/mint.ts) all read it with this (packedFolder), so one
+// folder packs into one bundle whichever command packed it.
 // Node only. Imports carry .ts so Node can run this file with type stripping.
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join, relative, sep } from "node:path";
@@ -8,7 +9,7 @@ import { join, relative, sep } from "node:path";
  * The bundle path of `file` under `root`, as packFiles takes it: a URL path, so a literal "%", "?" or "#" in a name is
  * escaped here (packFiles encodes the rest, such as a space, once). "a%20b.jpg" and "a b.jpg" stay two files.
  */
-export function packPath(root: string, file: string): string {
+function packPath(root: string, file: string): string {
   return "/" + relative(root, file).split(sep).map((s) => s.replace(/[%?#]/g, encodeURIComponent)).join("/");
 }
 
@@ -98,7 +99,7 @@ function ignored(rules: IgnoreRule[], path: string, isDir: boolean): boolean {
   return out;
 }
 
-export function packWalk(dir: string, built: boolean, top = true, rules: IgnoreRule[] = []): string[] {
+function packWalk(dir: string, built: boolean, top = true, rules: IgnoreRule[] = []): string[] {
   if (!built) rules = [...rules, ...ignoreRules(dir)];
   return readdirSync(dir, { withFileTypes: true }).flatMap((e) => {
     if (top && e.name === ".vite" && e.isDirectory()) {
@@ -111,4 +112,19 @@ export function packWalk(dir: string, built: boolean, top = true, rules: IgnoreR
     if (!built && ((e.isFile() && PROJECT_FILE.test(e.name)) || ignored(rules, path, e.isDirectory()))) return [];
     return e.isDirectory() ? packWalk(path, built, false, rules) : e.isFile() ? [path] : [];
   });
+}
+
+/**
+ * The files a pack of `root` takes, read, each at its path in the bundle; `keep` leaves some out. Alto reads a page as
+ * UTF-8 (its title, its links), so an index.html saved as UTF-16 comes as that, its byte order mark too.
+ */
+export function packedFolder(root: string, built: boolean, keep: (file: string) => boolean = () => true): { path: string; body: Uint8Array }[] {
+  return packWalk(root, built)
+    .filter(keep)
+    .map((file) => {
+      const path = packPath(root, file);
+      const body = new Uint8Array(readFileSync(file));
+      const utf16 = path !== "/index.html" ? undefined : body[0] === 0xff && body[1] === 0xfe ? "utf-16le" : body[0] === 0xfe && body[1] === 0xff ? "utf-16be" : undefined;
+      return { path, body: utf16 ? new TextEncoder().encode(`\ufeff${new TextDecoder(utf16).decode(body)}`) : body };
+    });
 }

@@ -14,7 +14,7 @@ import { packFiles } from "../../../workers/dashboard/src/lib/pack.ts";
 import { findManifestAt, linkManifest, manifestPath, manifestPaths } from "../../../workers/dashboard/src/lib/swbn/boot-manifest.ts";
 import { bundleMcpListingError } from "../../../workers/dashboard/src/lib/swbn/mcp-listing.ts";
 import { defaultManifest } from "./default-manifest.ts";
-import { isBuildOutput, packPath, packWalk } from "./pack-walk.ts";
+import { isBuildOutput, packedFolder } from "./pack-walk.ts";
 
 export interface PackOptions {
   /**
@@ -48,13 +48,8 @@ export async function pack({ dir, out }: PackOptions): Promise<PackResult> {
   const target = resolve(out);
   const [before, after] = target.split("[hash]");
   const own = (f: string) => (after === undefined ? f === target : f.length === target.length + 6 && f.startsWith(before) && f.endsWith(after) && /^[0-9a-f]{12}$/.test(f.slice(before.length, -after.length || undefined)));
-  const files = packWalk(root, isBuildOutput(root))
-    .filter((f) => !own(f))
-    .map((f) => ({ path: packPath(root, f), body: new Uint8Array(readFileSync(f)) }));
+  const files = packedFolder(root, isBuildOutput(root), (f) => !own(f));
   const page = files.find((f) => f.path === "/index.html");
-  // Alto reads a page as UTF-8 (its title, its links), so one saved as UTF-16 goes in as that, its byte order mark too.
-  const utf16 = page && (page.body[0] === 0xff && page.body[1] === 0xfe ? "utf-16le" : page.body[0] === 0xfe && page.body[1] === 0xff ? "utf-16be" : undefined);
-  if (utf16) page.body = new TextEncoder().encode(`\ufeff${new TextDecoder(utf16).decode(page.body)}`);
   const text = (path: string) => {
     const f = files.find((f) => f.path === path);
     return f && new TextDecoder().decode(f.body);

@@ -28,7 +28,7 @@ import { createRequire } from "node:module";
 import { fileURLToPath } from "node:url";
 import { manifestRewriter, packFiles, withBuild } from "../../../workers/dashboard/src/lib/pack.ts";
 import { bundleMcpListingError } from "../../../workers/dashboard/src/lib/swbn/mcp-listing.ts";
-import { isBuildOutput, packPath, packWalk } from "../../sdk/src/pack-walk.ts";
+import { isBuildOutput, packedFolder } from "../../sdk/src/pack-walk.ts";
 import { manifestPath } from "../../../workers/dashboard/src/lib/swbn/boot-manifest.ts";
 import { readWbn, wbnText } from "../../../workers/dashboard/src/lib/swbn/wbn.ts";
 import { buildFloorFromDidDocument, didKeyFor, labelIn, parseDid, updateFeedsFromDidDocument } from "../../../workers/dashboard/src/lib/swbn/identity.ts";
@@ -410,23 +410,33 @@ function devKey(path, variant) {
 // --- Builds: every bundle signed here has one (alto.build)
 
 /**
- * The manifest of a .wbn, as { path, json }, or undefined: the file its primary page links (boot-manifest.ts
- * manifestPath), the only place Alto reads a new build's manifest from.
+ * The manifest of a .wbn, as { path, json }: the file its primary page links (boot-manifest.ts manifestPath), the only
+ * place Alto reads a new build's manifest from. Without one Alto can read, { why }: what a command that needs it says.
  */
-function wbnManifest(wbn) {
+function readManifest(wbn) {
   const wbnRead = readWbn(wbn);
   const { primary } = wbnRead;
   const read = wbnText(wbnRead);
   const html = read(primary ?? "/") ?? read("/index.html");
-  const path = html === undefined ? undefined : manifestPath(html, primary ?? "/");
-  const text = path && read(path);
-  if (text === undefined) return undefined;
+  if (html === undefined) return { why: "The app has no index.html, whose link names its web app manifest." };
+  const path = manifestPath(html, primary ?? "/");
+  if (!path) {
+    return { why: 'The app\'s index.html links no web app manifest. Put <link rel="manifest" href="/manifest.webmanifest"> in its <head> and that file beside it, then build or pack the app again. (alto-sdk pack adds the link since @alto-os/sdk 0.0.11.)' };
+  }
+  const text = read(path);
+  if (text === undefined) return { why: `The app's index.html links the web app manifest ${path}, but that file isn't in the app. Add it, or link the one the app has.` };
   try {
     const json = JSON.parse(text);
-    return json && typeof json === "object" && !Array.isArray(json) ? { path, json } : undefined;
-  } catch {
-    return undefined;
+    return json && typeof json === "object" && !Array.isArray(json) ? { path, json } : { why: `The app's web app manifest ${path} isn't a JSON object ({ "name": … }).` };
+  } catch (e) {
+    return { why: `The app's web app manifest ${path} isn't valid JSON: ${e.message}` };
   }
+}
+
+/** readManifest's { path, json }, or undefined. */
+function wbnManifest(wbn) {
+  const found = readManifest(wbn);
+  return found.why === undefined ? found : undefined;
 }
 
 /**
@@ -440,9 +450,8 @@ function checkBuilds(json, where) {
   if (problem) die(`${where}: ${problem}`);
 }
 
-/** The .wbn `wbn` with its manifest's alto.build set to `build` (pack.ts withBuild); dies for one alto didn't pack. */
+/** The .wbn `wbn`, which has a manifest, with its alto.build set to `build` (pack.ts withBuild); dies for one alto didn't pack. */
 function stamped(wbn, build) {
-  if (!wbnManifest(wbn)) die('This app can\'t take a build: its index.html links no web app manifest that Alto can read. Put <link rel="manifest" href="/manifest.webmanifest"> in the page\'s <head> and that file beside the page, then build or pack it again. For a folder packed with alto-sdk pack, @alto-os/sdk 0.0.11 or later adds the link.');
   const out = withBuild(wbn, build);
   if (!out) die("This .wbn wasn't packed by alto, so its manifest can't be given a build here. Put alto.build in its manifest, or sign its folder.");
   const found = wbnManifest(out);
@@ -517,10 +526,7 @@ function counterBuild(did, own) {
 
 /** Packs a folder into a .wbn with the app's own packer (workers/dashboard/src/lib/pack.ts). `built`: `root` is a build's output (appRoot). */
 function pack(root, built) {
-  const files = packWalk(root, built).map((f) => ({
-    path: packPath(root, f),
-    body: readFileSync(f),
-  }));
+  const files = packedFolder(root, built);
   console.error(`Packing ${files.length} files from ${relative(typedIn, root) || "."}`);
   const wbn = packFiles(files);
   const listing = bundleMcpListingError(wbn);
@@ -562,14 +568,15 @@ async function sign(target, opts) {
   if (isSigned(bytes)) die(`${target} is already signed.`);
   const key = readKey(pathArg(opts.key));
   const did = resolveDid(opts.did, key, declared);
-  checkBuilds(manifest?.json, manifest?.path ?? target);
-  const own = platformFields(manifest?.json)?.build;
+  if (!manifest) die(readManifest(bytes).why);
+  checkBuilds(manifest.json, manifest.path);
+  const own = platformFields(manifest.json)?.build;
   const given = opts.buildNumber === undefined ? undefined : Number(opts.buildNumber);
   if (given !== undefined && !isBuild(given)) die(`--build must be a whole number from 1 to ${MAX_BUILD}, got ${opts.buildNumber}.`);
   if (given !== undefined && own !== undefined && given !== own) die(`The manifest's alto.build is ${own}; --build ${given} differs.`);
   if (own === undefined) {
     // The manifest's own build stays; one without takes --build, else 1 + what its feeds list.
-    const build = given ?? (await nextFromFeeds(manifest?.json));
+    const build = given ?? (await nextFromFeeds(manifest.json));
     if (build === undefined) die(`${target} has no alto.build and names no update feed: pass --build <n>, a whole number above every build of it before.`);
     bytes = stamped(bytes, build);
     console.error(`Build ${build}`);
@@ -659,7 +666,7 @@ async function publish(target, opts) {
     die("alto publish takes an app folder.");
   }
   let { bytes, declared, manifest, slot } = await load(target, opts);
-  if (!manifest) die("The app has no web app manifest; publish needs its \"version\".");
+  if (!manifest) die(readManifest(bytes).why);
   const version = manifest.json.version;
   checkBuilds(manifest.json, manifest.path);
   let build = platformFields(manifest.json)?.build;

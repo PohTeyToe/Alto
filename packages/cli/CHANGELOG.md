@@ -13,5 +13,7 @@ The Alto site serves the newest build, and an installed CLI updates itself to it
 - `alto drive`, `alto session`, `alto secrets`, `alto git-setup` and updates use https://alto-os.com, as everything else
   did. A computer signed in only at https://appos.assistant-ui.workers.dev goes on with that sign-in.
 - `alto git-setup` changes only its own Git settings for the address and prints them; git signs in at alto-os.com too.
-- `alto sign` says how to add the manifest link an app is missing.
+- `alto sign` and `alto publish` say what is wrong with an app's web app manifest: no link to it in `index.html`, no such
+  file, or not JSON. They asked for `--build` or a `version` instead.
+- `alto sign`, `pack`, `push` and `publish` take an `index.html` saved as UTF-16.
 - `alto publish` says where to add a missing `version`, also when Vite or Next.js wrote the manifest.
