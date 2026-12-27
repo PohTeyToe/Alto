@@ -1,3 +1,5 @@
+import { FOR_GUESTS } from "./src/lib/public-apps.ts";
+
 declare global {
   interface Window {
     altoHome?: { session: Promise<Response>; store?: Promise<boolean>; changes?: BroadcastChannel };
@@ -28,6 +30,7 @@ export const BACKGROUND_KEY = "alto:background";
 // permits its exact hash.
 // Start the session, which every page of the shell asks for, then on Home the Store access check once its cookies are renewed. Until cloud.ts takes
 // the account channel, a change of sign-in in another tab discards both answers.
+// On a first visit to Home, its icons too: they are its largest paint, and the page names them only once its scripts have run.
 // Check React only on reload or if the entry never ran. This also reaches installations still controlled by an
 // older service worker. The browser can also reload from memory without asking the worker for React.
 // Evict only damaged copies. The worker caches the integrity-checked replacement, even from the HTTP cache offline.
@@ -90,6 +93,9 @@ try {
     fetch("/apps/catalog.json", { method: "HEAD", cache: "no-cache" }).then(r => r.ok)
   ).catch(() => false) : undefined;
   window.altoHome = { session, store, changes };
+}
+if (location.pathname === "/" && !navigator.serviceWorker?.controller) {
+  for (const href of ${JSON.stringify(FOR_GUESTS.map((e) => `/apps/${e.icon}`))}) document.head.append(Object.assign(document.createElement("link"), { rel: "preload", as: "image", fetchPriority: "high", href }));
 }
 if (navigator.serviceWorker?.controller) addEventListener("load", async () => {
   if (window.altoStarted && performance.getEntriesByType("navigation")[0]?.type !== "reload") return;
