@@ -233,12 +233,7 @@ export interface StageOptions {
   apply?: boolean;
 }
 
-/**
- * Checks an update for this page's copy of an app while it runs, as Alto checks its updates: `bundle`, a signed .wbn,
- * must pass every install check (signatures, the DID's keys now, the origin) and be a higher build than the one the
- * copy holds. With `apply`, the copy stores it, and the app runs it from its next open. Rejects with the sandbox's
- * reason otherwise.
- */
+/** stageApp (embed.ts) for a bundle already read: `bundle`, a signed .wbn of the app `id`. What it checks and what `apply` does is said there. */
 export async function stageBundle(id: string, bundle: ArrayBuffer, options: StageOptions = {}): Promise<{ version: string; build?: number; applied: boolean }> {
   const { origin, boot, key } = await copyOf(id, options.sandbox, checkSalt(options.salt));
   const store = options.trustStore ?? browserTrustStore();
