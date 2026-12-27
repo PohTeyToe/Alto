@@ -127,13 +127,15 @@ The `listening` event includes `provider` and `onDevice`. Use these if you tell 
 
 `await alto.permissions.query("ai")` can return `"prompt"`, `"granted"` or `"denied"`. `request` asks for a decision if needed. For AI, the first prompt can trigger the request itself. Avoid asking for every permission when the app starts.
 
-| Feature | Manifest | SDK permission |
-| --- | --- | --- |
-| Model call | `apis: ["ai"]` | `ai` |
-| Transcription | `apis: ["microphone"]` | `microphone` |
-| Read clipboard | `permissions: ["clipboard-read"]` | `clipboard` |
-| Contact local devices | `permissions: ["local-network"]` | `local-network` |
-| GitHub or Atmosphere | `connections` with the scopes you need | `github` or `atproto` |
+Use the SDK name in `query` or `request`. For example, the manifest calls clipboard access `clipboard-read`, but the SDK call is `alto.permissions.request("clipboard")`.
+
+| Declare in the manifest’s `alto` object | SDK name and use |
+| --- | --- |
+| `apis: ["ai"]` | `ai` for model calls |
+| `apis: ["microphone"]` | `microphone` for transcription |
+| `permissions: ["clipboard-read"]` | `clipboard` to read the clipboard |
+| `permissions: ["local-network"]` | `local-network` to reach local devices |
+| `connections` with the [scopes you need](09-connections.md) | `github` for GitHub or `atproto` for Atmosphere |
 
 A browser permission can still be needed after Alto grants access. A new clipboard grant takes effect in a fresh frame. Save changes before `alto.restart()`, then let the person press Paste again. For editable fields, ordinary keyboard and system Paste often suffice.
 

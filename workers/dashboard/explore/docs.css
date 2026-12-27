@@ -200,6 +200,7 @@
   overflow-wrap: anywhere;
   max-width: 744px;
   margin: 0 auto;
+  container: docs / inline-size;
 }
 .ex-reader {
   scroll-margin-top: var(--header-h, 60px);
@@ -486,7 +487,7 @@
 :is(.ex-doc, .ex-static) :is(th, td):last-child {
   padding-right: 0;
 }
-.ex-doc td code {
+:is(.ex-doc, .ex-static) td code {
   font-size: 12.5px;
 }
 
@@ -845,12 +846,9 @@
     padding-block: 7px;
     font-size: 15px;
   }
-  .ex-doc :is(th, td) {
+  :is(.ex-doc, .ex-static) .doc-table :is(th, td) {
     padding-right: 10px;
-    min-width: 76px;
-  }
-  .ex-doc td:first-child {
-    min-width: 80px;
+    min-width: min(76px, 18cqw);
   }
   .ex-doc-search {
     margin-top: 8px;
