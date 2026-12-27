@@ -27,11 +27,29 @@ export function keepHash(path: string) {
   }
 }
 
+/** Where the last sign-in started here goes back to, for one that fails on its way (sign-in-problem.ts): it may come back in another tab. No #fragment, which can be a link's key. */
+const RETURN_TO = "alto:sign-in-return";
+const RETURN_MS = 60 * 60_000;
+export function takeReturn(): string | undefined {
+  try {
+    const saved = JSON.parse(localStorage.getItem(RETURN_TO) ?? "null") as { path: string; at: number } | null;
+    localStorage.removeItem(RETURN_TO);
+    if (saved && Math.abs(Date.now() - saved.at) < RETURN_MS) return saved.path;
+  } catch {
+    /* nothing saved */
+  }
+}
+
 /** Starts the Alto Cloud sign-in (assistant-ui accounts); comes back to `path` (the #fragment survives in sessionStorage). */
 export function signIn(path = location.pathname + location.search + location.hash) {
   keepHash(path);
   const url = new URL(path, location.origin);
   const back = url.pathname + url.search;
+  try {
+    localStorage.setItem(RETURN_TO, JSON.stringify({ path: back, at: Date.now() }));
+  } catch {
+    /* storage blocked: a sign-in that fails goes on from Home */
+  }
   if (ownJar()) handOff(back);
   else leave(`/api/auth/login?return=${encodeURIComponent(back)}`);
 }
