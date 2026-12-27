@@ -12,7 +12,7 @@ import { alto, CloudError, type LiveFile, type LiveText, type LiveWorker } from 
 import { cloudTransport } from "@alto-os/sdk/statewire";
 import { useAppName } from "alto-ui/app-name";
 import { errorText } from "alto-ui/error-text";
-import { Icon, Skeleton, SkeletonReveal, Waiting, type Connection } from "alto-ui/kit";
+import { Icon, Skeleton, SkeletonReveal, Waiting, type Connection, type Toast } from "alto-ui/kit";
 import { sameItems, useKept } from "alto-ui/shared-kept";
 import { useCanWrite } from "alto-ui/live";
 import { markOf, MOVING, movingOut, useMoveIn, type MoveIn, type MoveWords } from "alto-ui/move-in";
@@ -314,6 +314,34 @@ const MOVE_WORDS: MoveWords = {
   elsewhere: { text: "Part of a board you made signed out may still be only on this device", detail: "To finish, open the board it was moving into in this browser." },
 };
 
+/** Characters of this browser's storage that pictures leave free, for the board's own text: a note or a stroke still fits when no picture does. */
+const TEXT_ROOM = 200_000;
+/** Keeps a picture's data in this browser under `key`, unless that leaves less than TEXT_ROOM. Whether it did. */
+function putPicture(key: string, data: string): boolean {
+  const room = `${key}/room`;
+  try {
+    localStorage.setItem(key, data);
+    localStorage.setItem(room, " ".repeat(TEXT_ROOM));
+    return true;
+  } catch {
+    localStorage.removeItem(key);
+    return false;
+  } finally {
+    localStorage.removeItem(room);
+  }
+}
+const NO_PICTURE = "This browser has no room left for that picture, so it isn't on the board. Delete something to make room, or sign in to keep your board in your account.";
+/**
+ * This browser didn't keep the last changes. Signing in leaves the page, and only what is kept moves into the account: so
+ * room comes first.
+ */
+const FULL: Toast = {
+  id: 1,
+  problem: true,
+  text: "This browser has no room left: your last changes stay only while this page is open",
+  detail: "Delete a picture or something else to make room. Once this message is gone, you can sign in to keep the board in your account.",
+};
+
 /** Too much for a link: what it holds, and the two ways on. */
 const TOO_BIG = "A board shared by a link holds about 500 KB. Take some pictures or drawing off it, or sign in to share it from your account.";
 
@@ -324,7 +352,7 @@ const TOO_BIG = "A board shared by a link holds about 500 KB. Take some pictures
  * goes on as one of the link's (`onLinked`, LinkBoard), and what this browser kept of it goes, since the link has it.
  */
 function LocalBoard({ storage, first, onLinked }: { storage: string; first?: () => State; onLinked: (live: LiveText) => void }) {
-  // Where this browser's storage is full, the board goes on in this page.
+  // Where this browser's storage is full, the board goes on in this page, which says so (FULL).
   const [state, change] = useKept<State>(storage, boardIn, () => {
     if (!first) return { items: [], settings: DEFAULTS };
     // Nothing kept for it yet, and it starts as something (Welcome): kept at once, so it moves into the person's file
@@ -337,31 +365,59 @@ function LocalBoard({ storage, first, onLinked }: { storage: string; first?: () 
     }
     return drawn;
   });
+  /** The data of pictures taken out of this browser to make room (sweep), for an undo. */
   const memory = useRef(new Map<string, string>());
   const [sharing, setSharing] = useState(false);
+  /** Set while this browser hasn't kept the last change: whether the note says so, or was closed, till the next that isn't kept. */
+  const [full, setFull] = useState<"said" | "closed">();
+  const latest = useRef(state);
+  latest.current = state;
+  /** Takes the pictures no item shows out of this browser, but for `but`: those of what was deleted stay until their room is needed. Whether there were any. */
+  const sweep = (items: readonly Item[], but: readonly string[] = []) => {
+    const shown = new Set([...but, ...items.flatMap((item) => (item.kind === "image" ? [item.image] : []))]);
+    const unused = Object.keys(localStorage).filter((name) => name.startsWith(pictureKey(storage, "")) && !shown.has(name.slice(pictureKey(storage, "").length)));
+    for (const name of unused) {
+      memory.current.set(name.slice(pictureKey(storage, "").length), localStorage.getItem(name)!);
+      localStorage.removeItem(name);
+    }
+    return unused.length > 0;
+  };
+  useEffect(() => {
+    if (!full) return;
+    // Another window made room, on this board or another one.
+    const again = () => change((s) => s) && setFull(undefined);
+    addEventListener("storage", again);
+    return () => removeEventListener("storage", again);
+  }, [full]);
   const [send] = useState<Send>(() => {
-    const run = (command: Statewire.Command<Commands>) =>
-      change((s) => {
+    const put = (id: string, data: string, but: string[]) => {
+      const key = pictureKey(storage, id);
+      if (!putPicture(key, data) && !(sweep([...latest.current.items, ...(kept(storage)?.items ?? [])], but) && putPicture(key, data))) throw new Error(NO_PICTURE);
+    };
+    const run = (command: Statewire.Command<Commands>) => {
+      let made = latest.current;
+      const done = change((s) => {
         // A change is made in copies of the items it names, so the rest are the same ones and aren't drawn again.
         const named = new Set(command.method === "change" ? command.params[0].map((p) => p.id) : []);
         const next = { items: s.items.map((item) => (named.has(item.id) ? { ...item } : item)), settings: { ...s.settings } };
         fold(next, command);
-        return next;
+        return (made = next);
       });
+      setFull(done || (sweep(made.items) && change((s) => s)) ? undefined : "said");
+    };
     const command = (method: string, ...params: unknown[]) => run({ method, params } as unknown as Statewire.Command<Commands>);
     return {
-      add: async (items) => command("add", items),
+      add: async (items) => {
+        // One an undo brings back, whose data was swept: kept again before its item is.
+        const shown = items.flatMap((item) => (item.kind === "image" ? [item.image] : []));
+        for (const id of shown) if (localStorage.getItem(pictureKey(storage, id)) === null && memory.current.has(id)) put(id, memory.current.get(id)!, shown);
+        command("add", items);
+      },
       change: async (changes) => command("change", changes),
       remove: async (ids) => command("remove", ids),
       settings: async (patch) => command("settings", patch),
-      image: async (id, data) => {
-        memory.current.set(id, data);
-        try {
-          localStorage.setItem(pictureKey(storage, id), data);
-        } catch {
-          // Too large for this browser's storage: the picture stays while this page does.
-        }
-      },
+      // One this browser has no room for isn't put on the board (board.tsx addPictures).
+      image: async (id, data) => put(id, data, []),
     };
   });
   const picture = (id: string) => memory.current.get(id) ?? localStorage.getItem(pictureKey(storage, id));
@@ -380,7 +436,7 @@ function LocalBoard({ storage, first, onLinked }: { storage: string; first?: () 
   return (
     <>
       {/* Its pictures are kept as small as a link's, so the board can become one. */}
-      <Board state={state} send={send} canEdit connection={HERE} pictures={pictures} keepPicture={send.image} pictureMax={LINK_IMAGE_CHARS} movingOut={() => movingOut(storage)} onShare={async () => setSharing(true)} />
+      <Board state={state} send={send} canEdit connection={HERE} pictures={pictures} keepPicture={send.image} pictureMax={LINK_IMAGE_CHARS} movingOut={() => movingOut(storage)} onShare={async () => setSharing(true)} note={full === "said" ? FULL : undefined} onCloseNote={(id) => id === FULL.id && setFull("closed")} />
       <ShareByLink open={sharing} onOpenChange={setSharing} onCreate={link} onPeople={() => (setSharing(false), void alto.share().catch(() => {}))} />
     </>
   );
