@@ -264,8 +264,23 @@
   align-items: center;
   gap: 4px;
   padding: 4px 6px 6px;
+  /* Not the field's larger words on a phone, which are for what is typed. */
+  font-size: 13px;
 }
+.chat-mode {
+  background: var(--hover);
+}
+.chat-mode:is(:hover, :focus-visible, [data-open]) {
+  background: var(--press);
+}
+/* Where there is no room for all of them, the model's name is what gives way. */
 .chat-model {
+  flex-shrink: 1;
+  min-width: 0;
   margin-left: auto;
   color: var(--ink-2);
+}
+.chat-model > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
 }

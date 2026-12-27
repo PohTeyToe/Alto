@@ -1,4 +1,4 @@
-// What the person asks for, picked behind the composer's plus: it sets what the assistant may do (assistant.ts), what a new
+// What the person asks for, picked in the composer, by the mode's own name or behind the plus: it sets what the assistant may do (assistant.ts), what a new
 // conversation offers (ideas.ts) and what the page says.
 import { BubbleChatQuestionIcon, LeftToRightListBulletIcon, PencilEdit02Icon, Wrench01Icon } from "@hugeicons/core-free-icons";
 

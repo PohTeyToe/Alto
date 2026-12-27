@@ -6,10 +6,10 @@ Choose the face in the corner to open an assistant beside your work. The default
 
 1. [Sign in](../01-start-here/02-sign-in.md) and [set up an AI provider](03-ai-and-voice.md). Your provider bills you for calls. Chat saves conversations and attachments in your Alto account.
 2. Choose **Ask Alto** or press **⌘.** on Mac or **Ctrl+.** elsewhere. The same shortcut closes the panel.
-3. Open **+** beside the message box and choose **Ask**. Check for **Ask** beside the plus. A new Chat can start in Build.
+3. Press the mode beside **+**, **Build** at first, and choose **Ask**. It always shows what your next message will use. Chat remembers your choice.
 4. Type *What should I pack for a two-day train trip with a toddler?* Choose **Send** or press **Enter**. **Shift+Enter** adds a line. If Chat asks to use AI, check any daily limit before choosing **Allow**.
 
-![Chat’s plus menu with Ask checked. Build, Edit and Plan are above Ask. Attach files and Link a file, app or chat are below it.](../screens/chat.png)
+![Chat’s plus menu with Ask checked, and the mode, Ask, beside the plus. Build, Edit and Plan are above Ask. Attach files and Link a file, app or chat are below it.](../screens/chat.png)
 
 The model name beside **Send** opens a list of choices. Prices vary by model. Choosing a suggested question or project sends a request right away.
 

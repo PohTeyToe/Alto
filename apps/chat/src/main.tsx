@@ -14,7 +14,7 @@ import { commitFirst, composing } from "alto-ui/keys";
 import { copyText } from "alto-ui/clipboard";
 import { carriedOut, errorText, refusedAs } from "alto-ui/error-text";
 import { keep, kept } from "alto-ui/kept";
-import { AppName as TagName, type AnyIcon, byTags, ComposerTools, Confirm, Icon, IconButton, Item, Line, ListRow, Menu, MenuWho, Notice, ShimmerText, Sidebar, SidebarAccount, SidebarGroup, SidebarItem, Skeleton, SkeletonReveal, TagField, type TagBox, Toasts, Trace, TraceStep, Waiting, type Toast } from "alto-ui/kit";
+import { AppName as TagName, type AnyIcon, byTags, Confirm, Icon, IconButton, Item, Line, ListRow, Menu, MenuWho, Notice, ShimmerText, Sidebar, SidebarAccount, SidebarGroup, SidebarItem, Skeleton, SkeletonReveal, TagField, type TagBox, Toasts, Trace, TraceStep, Waiting, type Toast } from "alto-ui/kit";
 import { Panels, usePanels } from "alto-ui/kit/panels";
 import { Float, menuKey, useAt } from "alto-ui/kit/sign-menu";
 import { useCanWrite } from "alto-ui/live";
@@ -1315,6 +1315,7 @@ function Composer({ chat, empty, running, waiting, model, gateway, onModel, mode
     e.preventDefault();
     void add(e.clipboardData.files);
   };
+  const modes = MODES.map((m) => <Item key={m.id} icon={m.icon} checked={m.id === mode} end={m.about} onSelect={() => onMode(m.id)}>{m.label}</Item>);
   return (
     <form ref={form} inert={reading} className="field chat-composer" aria-label="Write" onSubmit={submit} onDragOver={(e) => e.preventDefault()} onDrop={(e) => (e.preventDefault(), void add(e.dataTransfer.files))}>
       <Float show={query !== undefined && links.any}>
@@ -1329,13 +1330,15 @@ function Composer({ chat, empty, running, waiting, model, gateway, onModel, mode
       <div className="chat-tools">
         <input ref={picker} type="file" hidden multiple accept={ACCEPT} onChange={(e) => (void add([...e.target.files!]), (e.target.value = ""))} />
         <Menu label="Add" side="top" width={260} trigger={<IconButton icon={Add01Icon} label="Modes, files and links" data-plus />}>
-          {MODES.map((m) => <Item key={m.id} icon={m.icon} checked={m.id === mode} end={m.about} onSelect={() => onMode(m.id)}>{m.label}</Item>)}
+          {modes}
           <Line />
           <Item icon={Attachment01Icon} onSelect={() => picker.current!.click()}>Attach files</Item>
           <Item icon={AtIcon} shortcut="@" onSelect={sign.toggle}>Link a file, app or chat</Item>
         </Menu>
-        {mode !== "build" && <ComposerTools tools={[modeOf(mode)]} onRemove={() => onMode("build")} />}
-        <Menu label="Model" side="top" align="end" width={280} trigger={<button type="button" className="tb chat-model">{chatModel(model).name}<Icon name={ArrowDown01Icon} size={14} /></button>}>
+        <Menu label="Mode" side="top" width={260} trigger={<button type="button" className="tb chat-mode" aria-label={`Mode: ${modeOf(mode).label}`}>{modeOf(mode).label}<Icon name={ArrowDown01Icon} size={14} /></button>}>
+          {modes}
+        </Menu>
+        <Menu label="Model" side="top" align="end" width={280} trigger={<button type="button" className="tb chat-model"><span>{chatModel(model).name}</span><Icon name={ArrowDown01Icon} size={14} /></button>}>
           {CLAUDE_MODELS.map((m) => <Item key={m.id} checked={m.id === model} end={m.description} onSelect={() => onModel(m.id)}>{m.name}</Item>)}
           {gateway && <Line />}
           {gateway && GPT_MODELS.map((m) => <Item key={m.id} checked={m.id === model} end="With AI Gateway" onSelect={() => onModel(m.id)}>{m.name}</Item>)}

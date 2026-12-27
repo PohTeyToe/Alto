@@ -28,10 +28,10 @@ const route: Place[] = [
 ];
 
 const chat: Place[] = [
-  { label: "Modes", description: "Open + to pick a mode. Ask and Plan leave the draft alone. Build and Edit can change it.", desktop: [25, 34, 248, 115], phone: [25, 34, 248, 115] },
-  { label: "Ask", description: "Check the label beside + before sending. With Ask selected you can talk through a question without changing an app.", desktop: [49, 225, 82, 32], phone: [49, 225, 82, 32] },
+  { label: "Modes", description: "Open + or press the mode beside it to pick another. Ask and Plan leave the draft alone. Build and Edit can change it.", desktop: [25, 34, 248, 115], phone: [25, 34, 248, 115] },
+  { label: "Ask", description: "The mode beside + is what your next message uses. Check it before sending. With Ask selected you can talk through a question without changing an app.", desktop: [49, 225, 67, 32], phone: [49, 225, 67, 32] },
   { label: "Files", description: "Attach sends the file’s contents. Linking a file sends its name and address. Linking a chat can include its messages.", desktop: [25, 157, 248, 58], phone: [25, 157, 248, 58] },
-  { label: "Model", description: "Choose a model before you send. For a short question, look for one that costs less.", desktop: [353, 225, 101, 32], phone: [203, 225, 101, 32] },
+  { label: "Model", description: "Choose a model before you send. For a short question, look for one that costs less.", desktop: [363, 225, 97, 32], phone: [213, 225, 97, 32] },
   { label: "Dictate", description: "Use the microphone to fill the message box. Review the words before choosing Send.", desktop: [460, 225, 32, 32], phone: [310, 225, 32, 32] },
 ];
 
