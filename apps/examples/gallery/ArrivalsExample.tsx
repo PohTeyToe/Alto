@@ -17,7 +17,7 @@ export function ArrivalsExample() {
   const separate = access === "own";
   function add(jo: boolean) {
     if (jo && access === "viewer") {
-      setMessage(`Jo is a viewer. The worker refused the change (403). Festival still has ${festival} guests.`);
+      setMessage(`Jo is a viewer. The worker refused the change. Festival still has ${festival} guests.`);
     } else if (jo && separate) {
       setPractice(practice + 1);
       setMessage(`Jo added one arrival to Practice. Festival still has ${festival} guests.`);
