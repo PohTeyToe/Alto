@@ -6,6 +6,21 @@ Versions below 0.0.1 (0.0.50 and down) were published as `@assistant-ui/appos`, 
 0.0.1 still had `appos()`, `withAppOS` (with `AppOSPluginOptions` and `AppOSNextOptions`) and the `appos:` messages,
 `x-appos-*` headers and `/__appos/` paths; 0.0.2 renamed them.
 
+## 0.0.11
+
+- `alto-sdk pack` and `pack()` link the web app manifest in the bundle's `index.html` when the page doesn't: the default
+  one, or your folder's own `manifest.webmanifest` or `manifest.json`. `alto sign` refused a bundle without that link.
+  Your files stay as they are; the hash of such a bundle changes. A page saved as UTF-16 goes in as UTF-8.
+- TypeScript knows a `LanguageModel`'s own events, in `addEventListener` and `removeEventListener`: `event.usage` of
+  `"usage"` is a `LanguageModelCallUsage`, and `event.delta` of `"reasoning"` is a string. Any other event is a plain
+  `Event`, as before.
+- The README starts with an app you can run.
+
+Alto itself changed too, for every app, whatever version it is built with:
+
+- `alto.shareFile(data)` takes a sign-in to make a new link: signed out, it rejects with `"signed-out"`. Opening and
+  editing by a link takes none, as before.
+
 ## 0.0.10
 
 - `alto.files.links()` lists what the person can go to outside the app, to link to: other apps' files, their apps and
