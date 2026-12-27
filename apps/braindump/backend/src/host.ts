@@ -20,13 +20,12 @@
 // runs as tap's.
 import { resource } from "@assistant-ui/tap";
 import { canWrite, statewireFile, type FileEvents, type Sql as FileSql } from "@alto-os/sdk/statewire";
-import { StatewireReject, useOnConnect, useStatewireCommands, useStatewireState } from "statewire/host";
+import { StatewireReject, useStatewireCommands, useStatewireState } from "statewire/host";
 import type { Once } from "alto-ui/once-host";
-import { stretch } from "alto-ui/rebase";
-import { useEffect, useState } from "react";
+import { useEffect } from "react";
 import { tool, useMcpEvent, useMcpServer } from "statewire/mcp";
 
-import { below, lay } from "./lay";
+import { below } from "./lay";
 
 export const KINDS = ["stickies", "bullets", "writeup", "evaluate"] as const;
 export type Kind = (typeof KINDS)[number];
@@ -39,7 +38,7 @@ export type Commands = {
   /**
    * Replaces the text. `base`: the revision it was written over (State.rev). When the text changed since, nothing is
    * saved, and the page lays what it has over the answer and saves that (lay.ts). Without one (a page from
-   * before revisions, still open), the host does that itself, over the text it was most likely changed from.
+   * before revisions, still open) it wins, as it did then.
    */
   write(text: string, base?: number): Wrote;
   /** What a browser kept of a dump made signed out: its text below the file's, its versions (oldest first) below the file's too. All of it, or none; what the file has already isn't added again. */
@@ -62,9 +61,6 @@ export const MAX_ITEM_CHARS = 4000;
 
 type Sql = (query: string, ...bindings: unknown[]) => Record<string, unknown>[];
 
-/** How much of its earlier texts a file keeps, in characters: many minutes of typing in all but the longest dumps. */
-const TEXTS_KEPT = 4_000_000;
-
 /** The file's dump and outputs, in its SQLite. */
 export class Store {
   readonly #sql: Sql;
@@ -72,8 +68,12 @@ export class Store {
   constructor(sql: Sql) {
     this.#sql = sql;
     sql(`CREATE TABLE IF NOT EXISTS dump (id INTEGER PRIMARY KEY CHECK (id = 1), text TEXT NOT NULL)`);
-    // The texts it had, by revision, the newest TEXTS_KEPT characters of them: what a save without a revision was over.
-    sql(`CREATE TABLE IF NOT EXISTS texts (n INTEGER PRIMARY KEY AUTOINCREMENT, rev INTEGER NOT NULL, text TEXT NOT NULL)`);
+    sql(`CREATE TABLE IF NOT EXISTS revision (id INTEGER PRIMARY KEY CHECK (id = 1), rev INTEGER NOT NULL)`);
+    // For some hours on December 27, 2026 it kept its earlier texts too, by revision: the number goes on, the texts go.
+    if (sql(`SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'texts'`).length) {
+      sql(`INSERT INTO revision (id, rev) SELECT 1, COALESCE(MAX(rev), 0) FROM texts WHERE true ON CONFLICT (id) DO NOTHING`);
+      sql(`DROP TABLE texts`);
+    }
     sql(`CREATE TABLE IF NOT EXISTS outputs (id INTEGER PRIMARY KEY AUTOINCREMENT, kind TEXT NOT NULL, title TEXT NOT NULL, items TEXT NOT NULL, at INTEGER NOT NULL)`);
   }
 
@@ -86,37 +86,13 @@ export class Store {
       items: JSON.parse(String(r.items)) as string[],
       at: Number(r.at),
     }));
-    // From before revisions: what it has is its first.
-    if (row && !this.texts().length) this.had(String(row.text), 0);
-    const [last] = this.#sql(`SELECT MAX(rev) AS rev FROM texts`);
-    return { text: row ? String(row.text) : "", rev: Number(last?.rev ?? 0), outputs };
+    const [now] = this.#sql(`SELECT rev FROM revision WHERE id = 1`);
+    return { text: row ? String(row.text) : "", rev: Number(now?.rev ?? 0), outputs };
   }
 
   write(text: string, rev: number) {
     this.#sql(`INSERT INTO dump (id, text) VALUES (1, ?) ON CONFLICT (id) DO UPDATE SET text = excluded.text`, text);
-    this.had(text, rev);
-  }
-
-  /** Remembers a text some page has: the file's at `rev`, or one a page without revisions sent. */
-  had(text: string, rev: number) {
-    this.#sql(`INSERT INTO texts (rev, text) VALUES (?, ?)`, rev, text);
-    this.#sql(`DELETE FROM texts WHERE n < (SELECT n FROM (SELECT n, SUM(LENGTH(text) + 100) OVER (ORDER BY n DESC) AS total FROM texts) WHERE total <= ? OR n = (SELECT MAX(n) FROM texts) ORDER BY n LIMIT 1)`, TEXTS_KEPT);
-  }
-
-  /** The texts remembered from the one numbered `since` on, newest first. */
-  texts(since = 0): string[] {
-    return this.#sql(`SELECT text FROM texts WHERE n >= ? ORDER BY n DESC`, since).map((r) => String(r.text));
-  }
-
-  /** The number of the newest. */
-  newest(): number {
-    return Number(this.#sql(`SELECT MAX(n) AS n FROM texts`)[0]?.n ?? 0);
-  }
-
-  /** The oldest text remembered, when some since `since` are forgotten. */
-  forgotBefore(since: number): string | undefined {
-    const [first] = this.#sql(`SELECT n, text FROM texts ORDER BY n LIMIT 1`);
-    return first && Number(first.n) > Math.max(1, since) ? String(first.text) : undefined;
+    this.#sql(`INSERT INTO revision (id, rev) VALUES (1, ?) ON CONFLICT (id) DO UPDATE SET rev = excluded.rev`, rev);
   }
 
   /** `id`: its place among them, the highest first; the newest unless given. */
@@ -145,12 +121,6 @@ const BrainDumpHost = resource((file: BrainDumpFile) => {
   const changed = useMcpEvent({ description: "The dump or its outputs changed, on the page or by an agent.", payload: CHANGED });
   const { emit } = changed;
   useEffect(() => file.events.attach({ changed: emit }), [file, emit]);
-
-  // For pages from before revisions: the number of the last text each saved, or found as it came (Store.texts).
-  const [knew] = useState(() => new Map<string, number>());
-  useOnConnect(({ caller, endpoint }) => {
-    if (endpoint === "statewire" && !knew.has(caller.clientId)) knew.set(caller.clientId, file.store.newest());
-  });
 
   const inOrder = (once?: string, n?: number) => {
     if (!file.once.newest(once, n)) throw new StatewireReject("What was pressed later came first.", { code: "overtaken" });
@@ -182,34 +152,7 @@ const BrainDumpHost = resource((file: BrainDumpFile) => {
       if (typeof text !== "string") throw new StatewireReject("Send the dump's text.", { code: "empty" });
       fits(text);
       const rev = state.rev ?? 0;
-      if (typeof base === "number") {
-        if (base !== rev) return { rev, text: state.text };
-      } else {
-        // Changed from one of the texts it has had since its last save: from the one that explains it with the least taken out.
-        const client = this.caller.clientId;
-        const since = knew.get(client) ?? 0;
-        const change = (from: string) => {
-          const d = stretch(from, text);
-          return { out: d.to - d.from, put: d.toB - d.from };
-        };
-        const less = (a: string, b: string) => {
-          const [x, y] = [change(a), change(b)];
-          return x.out - y.out || x.put - y.put;
-        };
-        const from = file.store.texts(since).reduce((best, had) => (less(had, best) < 0 ? had : best), state.text);
-        // The oldest remembered, of older ones forgotten: what was changed can't be told, so it goes below, whole.
-        const both = from !== text && from === file.store.forgotBefore(since) ? below(state.text, text) : lay(from, text, state.text).text;
-        fits(both);
-        const changed = both !== state.text;
-        // Its page goes on from what it sent, until it takes the file's text.
-        if (both !== text) file.store.had(text, rev);
-        else if (changed) save(both);
-        knew.set(client, file.store.newest());
-        if (both !== text && changed) save(both);
-        if (!changed) return { rev };
-        file.events.emit("changed", { what: "text" }, this.caller);
-        return { rev: state.rev ?? 0 };
-      }
+      if (typeof base === "number" && base !== rev) return { rev, text: state.text };
       if (text !== state.text) {
         save(text);
         file.events.emit("changed", { what: "text" }, this.caller);

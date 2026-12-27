@@ -414,9 +414,11 @@ function Dump({ state, commands, outbox, canEdit = true }: Source & { canEdit?: 
   newest.current = state;
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
   const box = useRef<HTMLTextAreaElement>(null);
-  /** The box's selection, to put back once it has the new text; and whether its words are being composed. */
+  /** The box's selection, to put back once it has the new text. */
   const caret = useRef<[number, number]>(undefined);
+  /** Whether words are being composed in the box (Japanese, Chinese, an accent), and the file's text that came meanwhile: the box isn't touched until they are. */
   const composing = useRef(false);
+  const held = useRef<{ text: string; rev?: number }>(undefined);
   const stopVoice = useRef<(() => void) | null>(null);
   const [kind, setKind] = useState<Kind>("stickies");
   const [busy, setBusy] = useState(false);
@@ -432,6 +434,7 @@ function Dump({ state, commands, outbox, canEdit = true }: Source & { canEdit?: 
 
   /** The file's text, first or as somebody else changed it: what was changed here and isn't saved is laid over it (lay). */
   const hear = useCallback((theirs: string, rev: number | undefined) => {
+    if (composing.current) return void (held.current = { text: theirs, rev });
     if (theirs === base.current.text && rev === base.current.rev) return;
     // One from before the last save's answer.
     if (rev !== undefined && base.current.rev !== undefined && rev < base.current.rev) return;
@@ -450,7 +453,7 @@ function Dump({ state, commands, outbox, canEdit = true }: Source & { canEdit?: 
   }, []);
   const hearNewest = useCallback(() => {
     const now = newest.current;
-    if (now && !saving.current && !composing.current) hear(now.text, now.rev);
+    if (now && !saving.current) hear(now.text, now.rev);
   }, [hear]);
   useEffect(hearNewest, [state, hearNewest]);
   useLayoutEffect(() => {
@@ -632,9 +635,14 @@ function Dump({ state, commands, outbox, canEdit = true }: Source & { canEdit?: 
             onChange={(e) => change(e.target.value)}
             onCompositionStart={() => (composing.current = true)}
             onCompositionEnd={() => {
-              composing.current = false;
               // After the change it ends with.
-              setTimeout(hearNewest);
+              setTimeout(() => {
+                composing.current = false;
+                const now = held.current;
+                held.current = undefined;
+                if (now && !saving.current) hear(now.text, now.rev);
+                hearNewest();
+              });
             }}
           />
           {partial && (

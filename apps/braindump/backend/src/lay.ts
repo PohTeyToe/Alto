@@ -1,5 +1,5 @@
-// Two people's changes to one dump, in one text: the page lays what is in its box over the file's newer text with this,
-// and the host a save that doesn't say what it was over.
+// Two people's changes to one dump, in one text: how the page lays what is in its box over the file's newer text, and
+// how the host puts a dump from a device below the file's.
 import { rebase, stretch } from "alto-ui/rebase";
 
 /**
