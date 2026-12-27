@@ -88,3 +88,13 @@ For a bundle, supply a signed `.wbn` file, a bundle URL or an install link. Conf
 Keep your config folder private. On first use, an existing AppOS or Board CLI configuration can carry over. Selecting a different config directory doesn’t isolate changes to Git or agent settings.
 
 `alto update` explicitly checks the selected site and installs a newer signed CLI when available. From inside an Alto source checkout the development commands can run the checkout’s own code. Check the help from your app directory if it differs.
+
+### Remove the command
+
+For `npm install -g @alto-os/cli`, run `npm rm -g @alto-os/cli` to remove the global launcher. For `npx @alto-os/cli` alone, there’s no global launcher to remove.
+
+Both commands download the CLI on first use, even with `--help` or `ALTO_AUTO_UPDATE=0`. They share one copy in `~/.local/share/alto-cli`, or `$XDG_DATA_HOME/alto-cli` if you set that variable. Once you’ve finished using it, you can delete that folder to remove the downloaded releases.
+
+A direct installation of `https://alto-os.com/alto-cli.tgz` uses a different package name. If you installed that URL with npm, remove it with `npm rm -g alto-cli`.
+
+Removing the command leaves your configuration, sign-ins and any tools you added to your editor or agent in place. To [sign out](#sign-in), do that before uninstalling.

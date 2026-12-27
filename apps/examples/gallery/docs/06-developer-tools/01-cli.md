@@ -4,7 +4,7 @@ The `alto` command runs apps in development, signs releases and connects a termi
 
 ## Install
 
-Use Node.js 22.18 or newer and npm. These examples use a macOS or Linux shell.
+Use Node.js 22.18 or newer and npm on macOS or Linux. The npm package adds the `alto` command. The first time you run it, it downloads and verifies the CLI from alto-os.com.
 
 ```sh
 node --version
@@ -15,9 +15,11 @@ alto --help
 
 Use the full name, `@alto-os/cli`. The package named `alto-cli` on the npm registry is unrelated. If the shell can’t find `alto`, check that your Node installation’s global bin directory is on `PATH`.
 
-If npm says `EEXIST`, you have an `alto` command already. Run `alto help`. If it starts with “alto: the Alto CLI”, keep it: it’s the same CLI and updates itself. If it doesn’t and you installed the unrelated `alto-cli`, run `npm rm -g alto-cli`, then install again.
+To see the help without adding a global command, use `npx @alto-os/cli --help`. Both methods keep the downloaded release in `~/.local/share/alto-cli` or `$XDG_DATA_HOME/alto-cli`. [Remove the CLI](#/cli-reference/remove-the-command).
 
-You can also install straight from Alto’s release URL instead:
+If npm says `EEXIST`, you already have an `alto` command. Run `alto help`. If it starts with “alto: the Alto CLI”, you have Alto’s CLI. If you installed the unrelated `alto-cli` from the npm registry and no longer need it, run `npm rm -g alto-cli` before installing Alto.
+
+You can also install the CLI directly from Alto’s release URL into npm’s global folder.
 
 ```sh
 npm install -g --allow-remote=all 'https://alto-os.com/alto-cli.tgz'
