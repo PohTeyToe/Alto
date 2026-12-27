@@ -6,7 +6,7 @@ Open the account menu, then **Manage accounts**. Each account belongs to a host,
 
 Look for **Handle** under **Alto Cloud**. Give a friend your `@handle` so they can [invite you to a file](../02-apps-and-files/03-sharing.md). You can also choose **Copy** next to your **Alto ID**. You never need to send a sign-in code.
 
-**What can someone see?** A signed-in person who looks up your handle can see your display name and picture from your assistant-ui account. Changing your handle leaves both in place.
+**What can someone see?** A signed-in person who looks up your handle can see your display name and picture from your assistant-ui account, not your email. **Others see** in **Manage accounts** shows both, with a link to change them. Changing your handle leaves both in place.
 
 Your first handle is based on your email address. To pick one you’re happy to share, choose **Change** beside **Handle**, enter a new handle and choose **Save**. Use 2–32 letters from a to z, numbers or single dashes. Start and end with a letter or number. Some names are reserved.
 

@@ -3,7 +3,7 @@ import { useNavigate } from "react-router";
 import { Fold } from "alto-ui/kit/fold";
 import { Avatar } from "./Avatar";
 import { CLOUD_NAME, useAccounts, type ShellAccount } from "../lib/accounts";
-import { allowedShells, endFileAgent, fileAgents, isUnread, myHandle, myStorage, removeShell, setMyHandle, signOut, useAccount, type AllowedShell, type FileAgent } from "../lib/cloud";
+import { allowedShells, endFileAgent, fileAgents, isUnread, myHandle, myStorage, personByHandle, removeShell, setMyHandle, signOut, useAccount, type AllowedShell, type FileAgent } from "../lib/cloud";
 import { signIn } from "../lib/sign-in";
 import { CLOUD } from "../lib/live-workers/model";
 import { amount, type StorageUse } from "../../../cloud/person-storage";
@@ -140,7 +140,7 @@ function AccountRow({ account: a, isDefault }: { account: ShellAccount; isDefaul
         // The account's details, as a ledger under it: its name for each on the left, the value and its action on the
         // right.
         <dl className="account-details mt-3.5 mx-0 mb-0">
-          {a.host === CLOUD && <HandleRow />}
+          {a.host === CLOUD && <HandleRow email={a.email ?? a.label} />}
           {a.host === CLOUD && <StorageRows />}
           <div className={accountDetail}>
             <dt>Alto ID</dt>
@@ -369,8 +369,38 @@ function StorageRow({ label, use, children }: { label: string; use: StorageUse; 
   );
 }
 
-/** The person's handle in the Alto cloud: what others invite them by. Change it here. */
-function HandleRow() {
+/** Where the person's name and photo are changed: their sign-in account. */
+const PROFILE_AT = "https://accounts.assistant-ui.com/account";
+
+/** What somebody who enters the person's handle to invite them gets, asked for as they ask (ShareSheet.tsx). None while it can't be read. */
+function SeenByRow({ handle, email }: { handle: string; email: string }) {
+  const [seen, setSeen] = useState<Awaited<ReturnType<typeof personByHandle>>>();
+  useEffect(() => {
+    let stale = false;
+    personByHandle(handle).then((p) => !stale && setSeen(p), () => {});
+    return () => void (stale = true);
+  }, [handle]);
+  if (seen?.handle !== handle) return null;
+  // A name can be the email itself.
+  const told = `${seen.name ?? ""} ${handle}`.toLowerCase().includes(email.toLowerCase());
+  return (
+    <div className={accountDetail}>
+      <dt>Others see</dt>
+      <dd className="flex-wrap text-right">
+        <Avatar label={seen.name ?? handle} image={seen.image} small />
+        {seen.name && <span className="min-w-0 wrap-anywhere">{seen.name}</span>}
+        <code>@{handle}</code>
+        <span className={`${settingsHint} basis-full`}>
+          What people see when they enter your handle.{!told && " Your email isn't shown to them."}{" "}
+          <a className="text-inherit" href={PROFILE_AT} target="_blank" rel="noopener">Change name or photo</a>
+        </span>
+      </dd>
+    </div>
+  );
+}
+
+/** The person's handle in the Alto cloud: what others invite them by. Change it here. Under it, what it shows them. */
+function HandleRow({ email }: { email: string }) {
   const [handle, setHandle] = useState<string | null>(null);
   const [editing, setEditing] = useState(false);
   const [error, setError] = useState("");
@@ -390,6 +420,7 @@ function HandleRow() {
     }
   };
   return (
+    <>
     <div className={`${accountDetail} account-handle`}>
       <dt>Handle</dt>
       <dd>
@@ -419,6 +450,8 @@ function HandleRow() {
         )}
       </dd>
     </div>
+    <SeenByRow handle={handle} email={email} />
+    </>
   );
 }
 
