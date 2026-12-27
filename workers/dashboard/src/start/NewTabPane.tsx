@@ -29,7 +29,7 @@ import { forkRefusal } from "../lib/fork";
 import { useOpenedApps } from "../lib/opened-apps";
 import { browseAt, openBrowse } from "../lib/open-browse";
 import { appPin, folderPin, pinnedThings, usePinned } from "../lib/pinned";
-import { say } from "../lib/say";
+import { failed } from "../lib/say";
 import { useStorePlace } from "../lib/store-role";
 import { NEW_TAB_ID, STORE_PATH, pageTabAt } from "../lib/tab-ids";
 import { closeTab, replaceTab, setTabInfo } from "../lib/tabs";
@@ -41,7 +41,6 @@ import { become } from "./become";
 const SUGGESTED = 12;
 /** The most a name typed lists: more of the name finds the rest. */
 const FOUND = 12;
-const failed = (e: unknown) => say(e instanceof Error ? e.message : String(e), true);
 
 // A tile's picture for what has an icon and no picture of its own (a page of the shell): the icon on a tile, as a file's is (components/Glyph.tsx).
 const iconTile = "flex-none grid place-items-center size-14 rounded-[22%] bg-popover text-ink-secondary [box-shadow:inset_0_0_0_1px_var(--tile-edge)] [--icon:28px] [&>svg]:size-7 [&>.agent-dots]:scale-150";

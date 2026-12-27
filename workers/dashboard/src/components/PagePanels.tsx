@@ -18,7 +18,7 @@ import { addOthers, openOther, otherLists, othersOf } from "../lib/other-apps";
 import { appPin } from "../lib/pinned";
 import { STARTERS, isExploreApp } from "../lib/public-apps";
 import { removeSaid, useRemovals } from "../lib/remove-app";
-import { say } from "../lib/say";
+import { failed, say } from "../lib/say";
 import { useStorePlace } from "../lib/store-role";
 import { BACKGROUNDS, GLASS, THEMES, backgroundMotion, glassParts, onThemeChanged, setBackgroundMotion, setGlass, setSidebarFloats, setTheme, sidebarFloats, theme } from "../lib/theme";
 import { useKept } from "../lib/use-kept";
@@ -249,8 +249,6 @@ export function PanelCard({ panels, items }: { panels: OfPage; items: PanelItem[
     </UnderPanel>
   );
 }
-
-const failed = (e: unknown) => say(e instanceof Error ? e.message : String(e), true);
 
 /** An app that isn't the person's yet: the first open adds it, as Home's and Library's do. */
 interface Other {

@@ -12,13 +12,12 @@ import { alone, errorLine } from "../components/looks";
 import { dropCloudTreeCache } from "../lib/cloud";
 import { loadTrash, SESSIONS_UNREAD, onTrashChanged, purgeFiles, restoreFile, type TrashFile } from "../lib/files";
 import { TRASH_DAYS, purgeAt } from "../lib/live-workers/model";
-import { say } from "../lib/say";
+import { failed, say } from "../lib/say";
 import { endedWhy } from "../lib/agent-sessions";
 
 const DAY = 24 * 60 * 60 * 1000;
 /** How often a Trash that shows is read again: a file may be put back on another device. */
 const READ_MS = 30_000;
-const failed = (e: unknown) => say(e instanceof Error ? e.message : String(e), true);
 const message = (e: unknown) => (e instanceof Error ? e.message : String(e));
 
 export function Trash() {

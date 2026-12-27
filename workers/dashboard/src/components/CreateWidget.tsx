@@ -4,7 +4,7 @@
 // (a right-click, or a touch held on it) are those of Home's widgets (HomeSheets.tsx, pages/Dashboard.tsx).
 import { useState } from "react";
 import type { AppSummary } from "../lib/apps";
-import { say } from "../lib/say";
+import { failed } from "../lib/say";
 import { AppIcon } from "./AppIcon";
 import { WIDGET_SIZES, type FileWidget } from "./FileWidgets";
 import { useLongPress } from "./HomeSheets";
@@ -37,7 +37,7 @@ export function CreateWidget({ size, copies, onSize, onRemove }: { size: WidgetS
     setCopying(app.id);
     add
       .fork(app)
-      .catch((e: unknown) => say(e instanceof Error ? e.message : String(e), true))
+      .catch(failed)
       .finally(() => setCopying(undefined));
   };
   return (

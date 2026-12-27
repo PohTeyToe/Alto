@@ -2,10 +2,8 @@
 // Add. Closed, it stays closed for that app, and its tab's menu still has Add.
 import { addBrought, broughtFrom, broughtName, quietBrought } from "../lib/brought";
 import type { AppSummary } from "../lib/apps";
-import { say } from "../lib/say";
+import { failed } from "../lib/say";
 import { Button, IconButton } from "./Button";
-
-const failed = (e: unknown) => say(e instanceof Error ? e.message : String(e), true);
 
 export function OpenedBar({ app, verifiedId }: { app: AppSummary; verifiedId?: string }) {
   const from = broughtFrom(app, verifiedId);

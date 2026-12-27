@@ -5,6 +5,9 @@ export function say(text: string, problem = false): void {
   window.dispatchEvent(new CustomEvent(SAY, { detail: { text, problem } }));
 }
 
+/** Says what went wrong. */
+export const failed = (e: unknown): void => say(e instanceof Error ? e.message : String(e), true);
+
 /** Says what is going on until the returned function is called, with a Cancel. */
 export const SAY_WHILE = "alto:say-while";
 export interface Going {

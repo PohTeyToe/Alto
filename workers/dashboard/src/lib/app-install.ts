@@ -24,7 +24,7 @@ import { addedByPerson, type Press } from "./first-open";
 import { installBuild, readBuild } from "./hosted";
 import { offered } from "./offered";
 import { findOrCreateLiveFile } from "./live-files";
-import { say } from "./say";
+import { failed, say } from "./say";
 import { CloudError } from "./cloud";
 import { shownName } from "./shown-name";
 import { storeRole } from "./store-role";
@@ -60,7 +60,7 @@ export async function takeBundle(asker: InstalledApp, bytes: unknown, pressed: b
   // Read and checked whole before the apps here are: work done only for one that is here would tell the asking app.
   const what = await handed(bytes);
   const source: AppSource = { kind: "file", value: `${what.name}.wbn` };
-  const show = (app: AppSummary) => openApp(app.id).then((id) => id && open(id), (e: unknown) => say(e instanceof Error ? e.message : String(e), true));
+  const show = (app: AppSummary) => openApp(app.id).then((id) => id && open(id), failed);
   // As every other way an app is got: one offered to the team alone comes to nobody else.
   const mayHave = () => offered(what.did);
   if (pressed) {
@@ -74,7 +74,7 @@ export async function takeBundle(asker: InstalledApp, bytes: unknown, pressed: b
       if (app === here) await openedHere(app.id, opened);
       // Its file as a link's is (ShareOpen.tsx): the press was in the app that asked, so it waits for one of its own.
       open((await findOrCreateLiveFile(app, (files) => files[0], { from: "link" })).id);
-    })().catch((e: unknown) => say(e instanceof Error ? e.message : String(e), true));
+    })().catch(failed);
   } else {
     await mayHave();
     if (!(await askToAdd(what, (await haveOf(what)).have, asker))) throw new CloudError("declined", `${what.name} wasn't installed.`);

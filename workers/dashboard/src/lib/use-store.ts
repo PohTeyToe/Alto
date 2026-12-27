@@ -7,11 +7,9 @@ import { mine as added } from "./brought";
 import { loadCatalog, loadUnpublished, storeApp, type CatalogApp } from "./catalog";
 import { useAccount } from "./cloud";
 import { addedByPerson } from "./first-open";
-import { say } from "./say";
+import { failed, say } from "./say";
 import { rowsBeside } from "./store-lists";
 import { useOpenApp } from "./use-open-app";
-
-const failed = (e: unknown) => say(e instanceof Error ? e.message : String(e), true);
 
 /**
  * The store behind the page's list, signed in: an app's + adds it to the person's apps, right there, and says so; one that

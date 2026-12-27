@@ -22,7 +22,7 @@ import { MAC_PAGE, onMac, useMacApp } from "../lib/mac-app";
 import { altoDesktop } from "../lib/alto-desktop";
 import { applyUpdate, usePwa } from "../lib/pwa";
 import { useHomeView } from "../lib/home-view";
-import { say } from "../lib/say";
+import { failed } from "../lib/say";
 import { signIn } from "../lib/sign-in";
 import { useFiles } from "../lib/use-files";
 import { browseAt, openBrowse } from "../lib/open-browse";
@@ -302,8 +302,6 @@ function Places({ onHome, onNew, onPage }: { onHome: boolean; onNew: () => void;
 
 /** A button as wide as the menu and 44px high: its foot's New and Sign in. */
 const wide = "w-full h-11! text-body! font-medium!";
-
-const failed = (e: unknown) => say(e instanceof Error ? e.message : String(e), true);
 
 /** The person: the first signed-in account's face and name, or for a guest Sign in, as the page's corner has it while the sidebar is away (HeaderMenus.tsx AccountButton). A press opens Alto's menu over it, as wide as it, with Help as rows beside it. */
 function Person({ onHome }: { onHome: boolean }) {

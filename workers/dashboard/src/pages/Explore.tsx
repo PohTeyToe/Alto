@@ -17,7 +17,7 @@ import type { App } from "../../explore/AppDetails";
 import { listApps, showOnHome } from "../lib/apps";
 import { useAccount } from "../lib/cloud";
 import { standInKeys } from "../lib/public-apps";
-import { say } from "../lib/say";
+import { failed } from "../lib/say";
 import { signIn } from "../lib/sign-in";
 import { useStore } from "../lib/use-store";
 import type { Shown } from "../components/ExploreInfo";
@@ -31,9 +31,6 @@ import { onThemeChanged, setTheme, shellScheme } from "../lib/theme";
 
 const loadInfo = () => import("../components/ExploreInfo");
 const ExploreInfo = lazy(() => loadInfo().then((m) => ({ default: m.ExploreInfo })));
-
-const failed = (e: unknown) => say(e instanceof Error ? e.message : String(e), true);
-
 
 export function Explore() {
   const { pathname: path } = useLocation();

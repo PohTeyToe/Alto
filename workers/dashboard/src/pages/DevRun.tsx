@@ -6,7 +6,7 @@ import { connect, devRunState, onDevRun, openLink, parseDevLink, type DevRunStat
 import { frameAllowFor, grantsOf } from "../lib/permissions";
 import { listRepoApps, runRepoApp, type RepoApp } from "../lib/repo-apps";
 import { launch } from "../lib/sandbox";
-import { say } from "../lib/say";
+import { failed, say } from "../lib/say";
 import { ghostButton } from "../components/Button";
 import { appMessage, appStage, appFrame } from "../components/looks";
 
@@ -42,8 +42,6 @@ export function DevRun() {
     </div>
   );
 }
-
-const failed = (e: unknown) => say(e instanceof Error ? e.message : String(e), true);
 
 /** On the dev server, the repository's apps (lib/repo-apps.ts): a press runs one from its source with `alto dev`, built again on every change to its folder, and opens its link here. */
 function Repository() {
