@@ -104,13 +104,8 @@ const RETRY_WRITE_MS = 10_000;
 /** What decides whether a build's files can be restored, as it is now. */
 function stateOf(dataDir: string, hash: string): string | undefined {
   const builds = join(dataDir, "builds");
-  let dir: Stats;
-  try {
-    dir = statSync(builds);
-  } catch (e) {
-    if ((e as NodeJS.ErrnoException).code === "ENOENT") return;
-    throw e;
-  }
+  const dir = statSync(builds, { throwIfNoEntry: false });
+  if (!dir) return;
   const files = ["js", "wbn", "swbn"].map((ext) => {
     const path = join(builds, `${hash}.${ext}`);
     const file = lstatSync(path, { throwIfNoEntry: false });
