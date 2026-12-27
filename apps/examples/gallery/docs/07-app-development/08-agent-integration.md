@@ -90,7 +90,7 @@ Alto asks about the app’s permission and lets the person review the start, inc
 
 Starting a session gives the page a session ID. If the app needs an answer it can display, such as the verdict of a review, give the file a [tool](07-mcp.md) named `report`. Its input schema describes the result you need. Tell the agent what to report and where.
 
-> Find the review file open in this session. Read the instructions in this folder’s README. Use that file’s report tool to return a verdict and a short explanation. If you can’t tell which file to use, stop and ask.
+> Find the review file open in this session. Check whether this folder’s README names a startup command. Leave files unchanged and don’t run any commands from it. Use that file’s report tool to return a verdict and a short explanation. If you can’t tell which file to use, stop and ask.
 
 A session names tools with the file’s **alias**. A file called *Spring fair* might appear as `spring-fair.report`, even if the LiveWorker class is `Reviews`. A second file can have a suffix like `-2`. Use the session’s list of files and tools to identify the right one. The class name and MCP server name can both differ.
 
@@ -99,6 +99,8 @@ A session names tools with the file’s **alias**. A file called *Spring fair* m
 3. Validate the answer and save it before replying. Return the saved result on a retry. Show it as text for a person to check.
 
 [`onTurnEnded`](#/liveworker-runtime/lifecycle-methods) means the agent stopped working on a turn. Even `status: "completed"` can mean it finished without sending an answer. If the review is still pending, let the person open the session to see what happened.
+
+[Try the complete README review project](10-agent-results.md). It shows how to accept one answer, recover when the tab closes during a start and handle a report that arrives too soon.
 
 ## System roles
 

@@ -894,7 +894,7 @@ body {
   font-weight: 500;
 }
 /* A guide's diagram: the gallery's (apps/examples/gallery/diagram.css), drawn in this page's colours. */
-.ex-prose :is(.diagram, .wbn-sample, .wbn-pending, .doc-tour) {
+.ex-prose :is(.diagram, .wbn-sample, .wbn-pending, .doc-tour, .doc-source) {
   --fg: var(--ink);
   --muted: var(--ink-muted);
   --bg: var(--surface);

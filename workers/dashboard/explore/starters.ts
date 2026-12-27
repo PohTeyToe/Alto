@@ -83,6 +83,11 @@ export function starterProjects(pages: Map<string, { text: string }>, kit: Files
       "public/manifest.webmanifest": json(manifest),
       ...files("mcp", "counter-worker.js", "tools.js"),
     },
+    "agent-results": {
+      ...pkg("readme-review", { ...sync, "@modelcontextprotocol/server": "2.6.0" }),
+      ...arrivalConfig,
+      ...files("agent-results", "public/manifest.webmanifest", "index.html", "main.jsx", "review.js"),
+    },
     "embed-an-app": { ...site("front-desk", "alto-sdk pack hello --out public/hello.wbn"), ...frontDesk },
     "provide-ai": {
       ...site("title-demo", "vite build app && node copy.mjs"),

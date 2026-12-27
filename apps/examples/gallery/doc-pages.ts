@@ -119,7 +119,7 @@ export function render(source: string, slugs: ReadonlyMap<string, string>, file:
   return (md.parse(source) as string)
     .replace(/<!-- bundle -->/g, '<div data-bundle-example><p>With JavaScript on, you can inspect the counter’s files and byte ranges here. You can also <a href="#/pack">pack the example yourself</a>.</p></div>')
     // Keep the example as an ordinary table in the static page and the Markdown download.
-    .replace(/(?:<!-- (update|arrivals)-example -->\s*)?<table>/g, (_, example) =>
+    .replace(/(?:<!-- (update|arrivals|report)-example -->\s*)?<table>/g, (_, example) =>
       example ? `<div class="doc-table" data-example="${example}"><table>` : '<div class="doc-table"><table>',
     )
     .replace(/<\/table>/g, "</table></div>")
@@ -174,7 +174,7 @@ const SECTIONS = [
   ["build", "Start building", "build-an-app", "web-apps-as-files", "build-in-alto", "local-development", "build-with-agents"],
   ["build", "App development", "manifest", "sdk", "nextjs-app", "fork-an-app"],
   ["build", "Files and collaboration", "backends", "live-files", "statewire", "mcp"],
-  ["build", "AI and integrations", "ai-and-permissions", "agent-integration", "connections"],
+  ["build", "AI and integrations", "ai-and-permissions", "agent-integration", "agent-results", "connections"],
   ["build", "Tools and releases", "cli", "debug-an-app", "publish-an-app", "distribute", "release-channels"],
   ["build", "Embed in a website", "embed-an-app", "host-options", "provide-ai"],
 ] as const;

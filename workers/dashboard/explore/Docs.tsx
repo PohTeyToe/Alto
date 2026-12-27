@@ -1,5 +1,5 @@
 // Guides and examples in the standalone site and the Alto shell. Only this reader loads the articles.
-import { Suspense, use, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type MouseEvent } from "react";
+import { Suspense, use, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type MouseEvent, type ReactNode } from "react";
 import { escapes } from "alto-ui/keys";
 import { ArticleBody } from "../../../apps/examples/gallery/Article.tsx";
 import docs from "virtual:docs";
@@ -174,7 +174,17 @@ function Markdown({ doc }: { doc: Doc }) {
 
 const LANGUAGES: Record<string, string> = { sh: "Terminal", js: "JavaScript", jsx: "JSX", ts: "TypeScript", tsx: "TSX", json: "JSON", html: "HTML", css: "CSS", text: "Text" };
 
-function decorateBlock(el: Element, i: number) {
+function decorateBlock(el: Element, i: number): ReactNode {
+  if (el.matches("details.doc-source")) {
+    const code = el.querySelector(":scope > pre.doc-code");
+    const label = el.querySelector(":scope > summary")?.textContent;
+    if (label && code) return (
+      <details className="doc-source" key={i}>
+        <summary>{label}<Icon name="arrow-down-01" size={15} /></summary>
+        {decorateBlock(code, 0)}
+      </details>
+    );
+  }
   if (el.matches("pre.doc-code")) {
     const [lang, file] = (el.getAttribute("data-language") || "").split(/\s+/, 2);
     return <CodeBlock key={i} title={file ?? LANGUAGES[lang] ?? lang} code={el.textContent} plain={lang === "text"} />;

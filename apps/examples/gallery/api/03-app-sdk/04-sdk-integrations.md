@@ -93,9 +93,11 @@ The account belongs to the file. A [scheduled job](07-liveworker-runtime.md#sche
 
 All start options are optional. Keep `name` within 80 characters and `brief` within 4,000. Use `provider: "claude"` or `"codex"` where supported. `"antigravity"` appears in the type but currently returns `unsupported`. The person can change or clear a suggested `model` or `effort`. Access through the session is at most editor.
 
+`start` has no idempotency key. If the reply goes missing, call `list()` and check `startedHere` before offering another start. A second request can put a second agent to work.
+
 An `AgentSession` has `id`, `name`, `host`, `provider`, `startedHere` and `state`. Handle `starting`, `working`, `idle`, `offline`, `ended` and `error`. An offline computer can still be working. Check again before starting a replacement.
 
-Use [LiveWorker lifecycle methods](07-liveworker-runtime.md#lifecycle-methods) to hear when a turn or session ends. [Receive a result through a tool](#/agent-integration/receive-an-answer) and check which session sent it.
+Use [LiveWorker lifecycle methods](07-liveworker-runtime.md#lifecycle-methods) to hear when a turn or session ends. [Receive a result through a tool](#/agent-results) and check which session sent it.
 
 ## Assistant drafts
 

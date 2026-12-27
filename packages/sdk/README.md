@@ -86,7 +86,7 @@ The app and all its bundled code are readable by anyone with the bundle. Keep se
 ## Add a feature
 
 - [Ask a model to suggest a title](https://alto-os.com/docs/ai-and-permissions). Declare `"ai"` in `alto.apis`. Let the person start the request and handle a refusal.
-- [Give a file tools for agents](https://alto-os.com/docs/mcp) and [get an answer from a session](https://alto-os.com/docs/agent-integration#receive-an-answer).
+- [Give a file tools for agents](https://alto-os.com/docs/mcp) and [get an answer from a session](https://alto-os.com/docs/agent-results).
 - [Call another file](https://alto-os.com/docs/liveworker-runtime#call-another-file) or [connect to another service](https://alto-os.com/docs/connections).
 - [Debug a failing app](https://alto-os.com/docs/debug-an-app) or [ship an update](https://alto-os.com/docs/release-channels).
 

@@ -108,6 +108,7 @@ export const docTerms: Record<string, string[]> = {
   "spend-limit": ["model budget"],
   "cli#use-several-files-with-an-agent": ["multiple files", "agent files"],
   "mcp": ["mcp tools", "register tools"],
+  "agent-results": ["agent result", "agent response", "session id", "agent report", "agent callback"],
   "without-react": ["vanilla js", "plain javascript"],
   "manifest#a-minimal-manifest": ["app icon", "app name", "app description"],
   "build-tools#pack-a-folder": ["bundle html", "pack folder"],

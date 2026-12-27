@@ -289,6 +289,9 @@
 }
 
 /* The table in the Markdown becomes an example the reader can step through. */
+.doc-compare {
+  container-type: inline-size;
+}
 .doc-compare figcaption {
   padding: 18px 16px 12px;
   border: 0;
@@ -345,6 +348,51 @@
 .compare-app {
   width: min(83%, 104px);
   height: auto;
+}
+
+.doc-source {
+  margin: 12px 0;
+  padding: 0 14px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+}
+.doc-source > summary {
+  cursor: pointer;
+  padding: 12px 0;
+  font-size: 14px;
+  font-weight: 500;
+}
+.doc-compare[data-report] .compare-app {
+  width: 68px;
+}
+.doc-compare[data-report] .compare-results > div + div::before {
+  top: 22px;
+}
+@container (max-width: 510px) {
+  .doc-compare[data-report] .compare-results {
+    flex-direction: column;
+    text-align: left;
+    gap: 18px;
+    padding-block: 16px;
+  }
+  .doc-compare[data-report] .compare-results > div {
+    padding-inline-start: 58px;
+  }
+  .doc-compare[data-report] .compare-results dt {
+    align-items: start;
+  }
+  .doc-compare[data-report] .compare-app {
+    position: absolute;
+    width: 48px;
+    left: 0;
+    top: 50%;
+    transform: translateY(-50%);
+  }
+  .doc-compare[data-report] .compare-results > div + div::before {
+    top: -15px;
+    left: 20px;
+    transform: rotate(135deg);
+  }
 }
 
 /* Each door opens one file. The two lines meet only when both doors open Festival. */
