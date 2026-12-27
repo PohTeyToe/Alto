@@ -85,6 +85,8 @@ By default the page stores usage in localStorage with an in-memory fallback. A c
 
 Set `forwardErrors` to a URL to receive JSON batches of `{ app, reports }`. This is separate from a load failure in `onError` or an entry in `onLog`. Limit request sizes and rates before reading a body. The sender targets at most 32 KiB per batch.
 
+Expect the first batch after about five seconds. The embed groups repeats by code and message and sends their counts at most once a minute. It tracks up to 500 distinct reports. Hiding the page or destroying the embed sends pending reports early. A browser can still drop them as it closes.
+
 ```js
 import { readErrorReports } from "@alto-os/host/server";
 

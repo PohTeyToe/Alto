@@ -65,8 +65,9 @@ export interface PermissionRequest {
 
 export interface EmbedOptions {
   /**
-   * The bundle: a signed .wbn (a URL or its bytes), or an unsigned .wbn at
-   * a URL on this page's own origin, https or http on localhost, *.localhost or 127.0.0.1.
+   * A signed .wbn (URL or bytes), an unsigned .wbn on the embedding page's own origin, or a remote app.
+   * Serve the surrounding site over HTTPS, or HTTP on localhost or 127.0.0.1 during development.
+   * A sandboxed app can itself embed another app from its own origin, including in the local sandbox.
    */
   src: string | URL | ArrayBuffer | Uint8Array | RemoteSrc;
   /**

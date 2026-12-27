@@ -89,7 +89,9 @@ These six settings belong to one embed. To change them, destroy it and create an
 
 `onPermissionRequest(request)` gets a `PermissionRequest` with `{ capability, app }`. Return `true` to allow or `false` to deny, directly or through a promise. A thrown error or rejected promise denies the request. Without this callback, React shows its own dialog and plain JavaScript denies the request.
 
-The host remembers each answer for this embed. An explicit grant or denial takes precedence. Switching back to `"prompt"` can reuse an earlier answer. Requests for the same capability share an open prompt.
+The host remembers the answer for the lifetime of this embed. Reloading the site or creating a new embed resets it. An explicit grant or denial takes precedence. Switching back to `"prompt"` can reuse an earlier answer.
+
+Requests for the same capability share an open prompt. Requests for different capabilities can overlap. The built-in dialog shows the latest one and denies the previous request. A custom handler should be prepared to answer both.
 
 AI needs `services.ai` as well as permission. Clipboard reads need `clipboard-read` in the app manifest and browser support. A new grant can require a restart. Removing one can reload the frame. When embedded inside another Alto app, AI requests go up to the outer host. [Try a permission prompt](#/permissions).
 

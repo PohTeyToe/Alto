@@ -11,9 +11,11 @@ For an option by name, see the [Host API](#/host-api), [loader](#/host-loader) a
 | `"/apps/hello.wbn"`, unsigned | The URL on your site, without query or fragment. Serve it from the same origin as the surrounding page. |
 | URL of a signed `.wbn` | The signing identity. Use `did` to require the app you expect. [Serve a signed bundle](../03-embed-an-app.md#serve-a-signed-bundle). |
 | `ArrayBuffer` or `Uint8Array` | A signed bundle in memory. An unsigned bundle needs a URL. |
-| `{ remote: "https://example.com/app/" }` | The app served by that site. It must link a web app manifest and allow cross-origin reads of every asset. The sandbox fetches without site cookies. |
+| `{ remote: "https://example.com/app/" }` | The app served by that site. It must link a web app manifest. The sandbox fetches without site cookies. See the server settings below. |
 
 Use HTTPS for the outer page. In development, `http://localhost` and `http://127.0.0.1` work. Even a port change gives the site a different origin and a different copy of the app.
+
+**For a remote app**, point `remote` at a public HTTPS address on port 443. Serve the page, manifest, icons and assets with `Access-Control-Allow-Origin: *`. The page and sandbox both read these files. Redirects must stay on the same origin.
 
 ## See what loaded
 
@@ -103,6 +105,12 @@ frame-src https://*.apps.auiusercontent.com
 A policy that also limits `connect-src` or `default-src` has to allow the address the bundle comes from, and any it redirects to. For a bundle on your own site that is `'self'`. A `did:web` app also needs its publisher’s domain, and a `did:plc` app `https://plc.directory`. Without it the app still opens while online, but not offline, and your page can’t check the publisher’s keys. `onError` isn’t called for this while the app opens. The browser’s console shows the blocked request.
 
 If you add your own messages, check both the sending frame and its [expected origin](#/host-loader/copyorigin).
+
+### What the site and app can see
+
+Your page can read the bundle, the app’s requests to your services and its console messages. If it provides AI, it can read the prompt and tools and choose the response. Tell visitors which service receives their words. Keep provider credentials on the server.
+
+The app can read its own data and the responses you send. It can’t read your page’s DOM, cookies or browser storage directly. Your page can’t read the app’s own storage directly either. The app can still open links and offer downloads. [How sandbox origins work](#/spec/origins).
 
 ## Collect errors deliberately
 

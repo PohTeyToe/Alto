@@ -1,513 +1,114 @@
 # @alto-os/host
 
-Embed an Alto app in your website. Your page becomes the app's shell: it
-loads the app's bundle, runs it in Alto's sandbox on an origin made for your page,
-answers the app's capability calls with services you provide, and sets the
-default permissions. The app needs no changes. It calls `alto.LanguageModel` exactly as it does
-inside Alto.
+Run an Alto app inside a website. Your site picks a bundle, shows it in a sandboxed frame and decides which services to offer. Visitors can use a calculator, counter or other self-contained tool without an Alto account.
 
-```tsx
-import { aiGateway } from "@alto-os/host";
+[Download a working project](https://alto-os.com/docs/embed-an-app) · [Host API](https://alto-os.com/docs/host-api) · [Build the app itself](https://alto-os.com/docs/local-development)
+
+## I already have an app
+
+In a React 19 site, run `npm install @alto-os/host` and put your bundle at `/hello.wbn`. Render this component on the client.
+
+```jsx
 import { AltoApp } from "@alto-os/host/react";
 
-<AltoApp
-  src="/apps/article-assistant.wbn"
-  services={{ ai: aiGateway({ url: "/api/ai" }) }}
-  permissions={{ ai: "granted" }}
-  spendLimit={5}
-  style={{ height: 600 }}
-/>;
-```
-
-Your backend's end of `aiGateway` (any runtime with `Request`/`Response`):
-
-```ts
-import { aiResponse, aiErrorResponse } from "@alto-os/host/server";
-import { createAnthropic } from "@ai-sdk/anthropic";
-
-const anthropic = createAnthropic({ apiKey: process.env.ANTHROPIC_API_KEY });
-
-export async function POST(request: Request) {
-  if (overLimit(request)) return aiErrorResponse(429, "rate-limited", "Too many requests. Try again in 20 s.");
-  return aiResponse(await request.json(), { model: () => anthropic("claude-haiku-5-5"), signal: request.signal });
+export function GuestCounter() {
+  return (
+    <AltoApp
+      src="/hello.wbn"
+      title="Guest counter"
+      style={{ width: "100%", height: 200, border: 0 }}
+      onError={error => console.error(error.code, error.message)}
+    />
+  );
 }
 ```
 
+If the bundle is signed, set [`did`](https://alto-os.com/docs/host-api#fixed-options) to the publisher identity you expect. For an unsigned bundle, use a URL on your page’s own origin, including the port.
 
-## Host tokens (experimental)
+## Try it from scratch
 
-An app can get a token of its own from the visitor's Alto host, for its own backend: `backend.token()` (DBAT,
-DID-bound app tokens). The host hands it to the app through one frame of the host's on your page, the broker, so your
-page never holds it. Give your page the broker and each embed its place:
-
-```ts
-import { embedApp, unstable_dbatBroker } from "@alto-os/host";
-
-const broker = unstable_dbatBroker({
-  host: "https://appos.assistant-ui.workers.dev",
-  clientId: "https://example.com/oauth-client.json", // your client metadata, on your origin
-  redirectUri: "https://example.com/apps", // listed in its redirect_uris
-  onSignInRequired: () => showButton(() => broker.signIn()),
-});
-embedApp(iframe, { src, unstable_dbat: broker });
-```
-
-The client metadata document is JSON at `clientId`: `{ "client_id": <that URL>, "client_name": "Example",
-"redirect_uris": [<redirectUri>] }`. The host fetches it to know your site, and asks the visitor, on its own page, whether
-your site may open their apps. The broker stays hidden until it needs a tap (Safari, or a first visit with third-party
-cookies off): then it shows as a bar at the foot of the page, and the tap lands on its own button.
-
-`host` is yours to name here only because your page opens no file: the app's own calls (`backend.fetch()`) go to
-it, from your page's own copy of the app. In Alto an app takes its host from the file it runs, whose address names
-it, never from the page, and refuses a page whose broker is elsewhere.
-
-## Signed or unsigned
-
-`src` takes either:
-
-- **A signed bundle** (`alto sign`: a `.wbn` signed in its own sections), from
-  any URL or as bytes. A file of any size is hashed whole and read whole. The
-  app's identity is its DID; its keys decide what runs on its origin, wherever
-  the bundle is served from.
-- **An unsigned `.wbn`** (`alto pack`, or `pack()` below) at a URL on your
-  own site, https (or http on localhost, *.localhost or 127.0.0.1). Its identity is that URL (without
-  query or fragment): the origin is `{hash of the URL}.apps.auiusercontent.com`,
-  as Alto does for apps opened from a URL. Trust is your HTTPS: **whoever
-  controls that URL controls the app**, and the sandbox only accepts the
-  bundle from a page on the same origin. Moving the file to a new URL makes
-  it a new app, with new, empty storage. Use this for a site's own examples;
-  sign apps that others embed or that keep user data across moves.
-
-### Serving a signed bundle: Range and CORS
-
-A cold open starts one ordinary GET of the signed bundle at its HTTPS URL.
-Your page reads the signatures and the signed hash of each file as the bytes arrive,
-then continues on the same stream for the files that follow. Small apps
-usually fit in that response. For a gap, the reader stops the stream and
-uses HTTP Range to skip ahead. The sandbox checks the bytes against the
-signed head and reads any missing files from the same URL as needed.
-
-The sandbox caches verified files on the app's origin. A version check
-usually reads just the first 64 KiB by Range. New bundles can mark the end
-of their startup files. A lazy file needs a connection the first time the
-app requests it.
-
-A cached `did:web` or `did:plc` build can open offline for seven days
-from the last successful publisher check. Both your page and the sandbox
-keep that deadline. After it expires, reconnect to open the app. Each new
-build needs a live publisher check. The page checks again in the background
-when the record is ten minutes old and on reconnect. A confirmed key removal
-stops the app and keeps its data. A `did:key` has no remote key list or expiry.
-
-- **HTTP.** A full GET may use ordinary HTTP compression, including
-  Brotli. Serve `Range: bytes=start-end` with `206 Partial Content` and
-  the requested bytes of the original bundle. If your host returns the
-  whole file instead, each reader may have to download the whole bundle.
-- **CORS.** Allow both origins to read the file with
-  `Access-Control-Allow-Origin: *`. The readers are
-  your page and the app's sandbox origin
-  (`{key}.apps.auiusercontent.com`), so allowing only your own site isn't
-  enough. A single `Range` header with a start offset is CORS-safelisted.
-  No custom headers or preflight are needed.
-- **HTTPS.** The sandbox reads only from public hosts on port 443.
-
-Four cases download the whole bundle instead: a bundle given as bytes, an
-unsigned `.wbn`, a URL on `localhost` or another non-public host, and a
-host whose CORS lets only your page read it. Your page downloads it and the
-sandbox stores it. That is fine for small apps; browsers may refuse to
-store a very big one.
-
-### Serving an app from a URL: CORS
-
-`src: { remote: url }` (and Alto's Open by URL) runs whatever a server serves now, with a Web App Manifest linked
-from its page. Nothing of Alto's fetches it for you: the app's sandbox origin reads each file straight from your
-server in the browser, without cookies, and Alto reads its page, manifest and icon the same way. So your server must
-send **`Access-Control-Allow-Origin: *`** on every file (the readers are the app's sandbox origin and the page that
-opens it). Redirects must stay on your server. Without the header the app doesn't load.
-
-Make the bundle with the app side's build tools, `@alto-os/sdk`:
-`alto()` for Vite, its Next.js adapter, or `pack()` ([its README](https://www.npmjs.com/package/@alto-os/sdk)).
-
-## Install
-
-The host side of Alto, `@alto-os/host` (formerly `@assistant-ui/appos-host`; until
-0.0.5 of that, part of `@assistant-ui/appos`, now `@alto-os/sdk`, the app side), on npm:
+Make a page with a guest counter using plain JavaScript. You’ll need Node.js 22.18 or newer, npm and an internet connection for Alto’s sandbox. In a macOS or Linux shell, run the following.
 
 ```sh
-pnpm add @alto-os/host
+mkdir counter-site
+cd counter-site
+npm init -y
+npm install @alto-os/host
+npm install -D @alto-os/sdk vite@8
+mkdir counter
 ```
 
-It ships built: the bundle verification code it shares with Alto is bundled
-into `dist/`.
+Save the **app** as `counter/index.html`.
 
-## Why this name and shape
+```html
+<!doctype html>
+<html lang="en">
+  <meta charset="utf-8">
+  <meta name="color-scheme" content="light dark">
+  <title>Guest counter</title>
+  <p>Guests: <output>0</output></p>
+  <button>Add guest</button>
+  <script>
+    const guests = document.querySelector("output");
+    document.querySelector("button").onclick = () => {
+      guests.value = String(Number(guests.value) + 1);
+    };
+  </script>
+</html>
+```
 
-- `@alto-os/host` sits next to `@alto-os/sdk`: that one is
-  what an app imports (its SDK and build tools), this one is what a website
-  that runs apps imports.
-- `<AltoApp src>` reads like `<iframe src>` or `<video src>`: one element,
-  one URL. Everything else is optional.
-- `services` is keyed by capability (`ai`), the same names apps ask for
-  and Alto grants. `ai` with no service is unavailable to the app.
-- `permissions` takes Alto's three states. `"granted"` and `"denied"`
-  answer without asking; `"prompt"` (the default) asks the visitor once per
-  page load, with a small built-in dialog over the frame, or your own
-  `onPermissionRequest`. `clipboard` is reading the clipboard, for an app
-  that declares `clipboard-read` (`alto.permissions`): it is asked when the
-  app asks for it (`alto.permissions.request("clipboard")`), never before
-  it loads. The frame's `allow` is set as it loads, so the app then restarts
-  (`alto.restart()`) and the frame loads again; the browser asks the
-  visitor too.
-- Your `permissions` win over the visitor's answers. Change one to
-  `"granted"` or `"denied"` (a sign-out, a plan change) and the app's next
-  ask and next call get it, whatever the visitor answered; their answer
-  counts again if you go back to `"prompt"`. A call already running
-  finishes, as in Alto when someone turns AI off. A frame that may read the
-  clipboard loads again without it, where it was, once `clipboard` stops
-  being granted.
-- Asks are per capability and can overlap: an app may ask for `clipboard`
-  while its `ai` question still shows. The built-in dialog shows one question
-  at a time. A newer one replaces it, the replaced question is answered no,
-  and Allow works after 600 ms. Your `onPermissionRequest` may be called again
-  before an earlier call settles, once per capability.
-- A service is a function from one call to a stream of parts, so it can be
-  your backend (`aiGateway`), a model in the page, or a fake in tests.
-  `aiGateway` streams NDJSON over `fetch`, because that is what every
-  backend can serve.
+Save the **outer page** as `index.html` in `counter-site`, beside the `counter` folder.
 
-## API
+```html
+<!doctype html>
+<html lang="en">
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <title>Front desk</title>
+  <h1>Front desk</h1>
+  <iframe title="Guest counter"></iframe>
+  <p role="status">Opening…</p>
+  <script type="module">
+    import { embedApp } from "@alto-os/host";
 
-`<AltoApp>` props (all of `EmbedOptions` except `src`, `did`, `sandbox` and
-`salt` change live; those reload the app; `trustStore` and `spendStore` are read once, at the first render):
+    const status = document.querySelector("[role=status]");
+    const counter = embedApp(document.querySelector("iframe"), {
+      src: "/hello.wbn",
+      onLoad: app => { status.textContent = app.name + " is ready."; },
+      onError: error => { status.textContent = "Could not open: " + error.code; },
+    });
+    // In a single-page app, call counter.destroy() when removing the frame.
+  </script>
+</html>
+```
 
-| prop | |
+Pack the app with the SDK. Start the site from `counter-site`.
+
+```sh
+npx alto-sdk pack counter --out public/hello.wbn
+npx vite
+```
+
+Open the local URL Vite prints. Look for **Guest counter is ready.** Press **Add guest** twice. You should see **Guests: 2**. Reload the page to reset the count. Repack the app after changing `counter/index.html`.
+
+## Before sharing the page
+
+- **Use HTTPS.** For local development, serve the surrounding site over HTTP on `localhost` or `127.0.0.1`. An ordinary HTTP site at `team.localhost` can’t frame the app. [If the frame stays blank](https://alto-os.com/docs/embed-an-app#if-the-frame-stays-blank).
+- **Keep a stable identity.** An unsigned app takes its identity from the bundle URL without the query or fragment. A signed app keeps its identity across URLs. Each surrounding site still gets a separate copy. [Sign and serve a bundle](https://alto-os.com/docs/embed-an-app#serve-a-signed-bundle).
+- **Check what the app needs.** An ordinary website embed has no Alto files, LiveWorkers, sharing or voice service. Save important work to your own backend. Browser storage can disappear.
+- **Choose permissions.** A site can offer AI and clipboard access. React can ask visitors. With `embedApp`, provide [`onPermissionRequest`](https://alto-os.com/docs/host-api#permission-prompts). Reloading the page clears the visitor’s answers.
+- **AI needs a service.** Keep provider keys and spending controls on your server. [Try a simulated response](https://alto-os.com/docs/provide-ai#try-a-local-response).
+
+## Reference
+
+| Import | Use it for |
 | --- | --- |
-| `src` | a signed bundle (URL or bytes), a `.wbn` URL on this site, or `{ remote: url, start? }`: an app served from a URL |
-| `did` | the signed bundle's DID, if you know it. Only a bundle signed as that DID runs (any other fails with `wrong-app`), and a cold embed starts the app's boot page while the bundle loads. |
-| `salt` | a secret of this page (`keepSalt()` makes one): the app's origin then names neither the app nor this page; see [Who may embed](#who-may-embed) |
-| `services` | `{ ai?: AiService }` |
-| `permissions` | `{ ai?, clipboard?: "granted" \| "denied" \| "prompt" }` |
-| `spendLimit` | the app's AI spend limit, US dollars per UTC day; default `5`, `null` for none, `0` for no AI spend; see [Spend limit](#spend-limit) |
-| `colorScheme` | `"light" \| "dark" \| "system"` (default); see [Light and dark](#light-and-dark) |
-| `trustStore` | where your page keeps what the sandbox checks its copy of a signed app against (`{ get(copy), set(copy, record) }`, may be async); default `localStorage`; see [Security model](#security-model) |
-| `sandbox` | origin template with `{key}`; default `https://{key}.apps.auiusercontent.com`, or in an Alto app's own page the sandbox it runs in |
-| `onPermissionRequest` | `({ capability, app }) => boolean \| Promise<boolean>`; replaces the built-in dialog |
-| `onVerified`, `onLoad`, `onError`, `onLog` | progress, the app's console |
-| `forwardErrors` | a URL the app's error reports go to; see [Error reports](#error-reports) |
-| `className`, `style`, `title` | the wrapper and the frame |
+| [`@alto-os/host`](https://alto-os.com/docs/host-api#embedapp) | Mount an iframe, change the theme and handle errors. |
+| [`@alto-os/host/react`](https://alto-os.com/docs/host-api#altoapp) | Render `<AltoApp>` in React 19. |
+| [`@alto-os/host/loader`](https://alto-os.com/docs/host-loader) | Inspect a bundle or build a custom shell. |
+| [`@alto-os/host/server`](https://alto-os.com/docs/host-services) | Respond to AI requests or collect error reports. |
 
-Without React: `embedApp(iframe, options)` returns `{ update(options), destroy(), erase() }`. `erase()` erases this
-page's copy of the app (its data and the sandbox's copy of its bundle); the frame goes blank, and embedding it again
-starts fresh. It has no built-in dialog: pass `onPermissionRequest`, or a `"prompt"` is a no.
+See [copies and updates](https://alto-os.com/docs/host-options), [sandbox origins](https://alto-os.com/docs/spec#origins) and [the frame protocol](https://alto-os.com/docs/frame-protocol) for how the two pages work together.
 
-### Your own shell: `loadApp`
-
-A page that answers an app's requests itself (a shell of its own, not an embed's services and permissions) imports
-the loader alone, `@alto-os/host/loader`. `embedApp` is `loadApp` plus its answers.
-
-```ts
-import { loadApp } from "@alto-os/host/loader";
-
-const app = loadApp(iframe, {
-  bundle: { url: "https://example.com/bundles/board.wbn", did: "did:web:example.com:apps:board" },
-  path: "/board",
-  onMessage(type, data, event, post) {
-    if (type === "alto:hello") post({ type: "alto:hello:reply", id: data.id, did: app.app?.id, ...(app.app?.release ?? { version: "0" }) });
-  },
-  onPainted: () => (iframe.hidden = false),
-  onError: (e) => console.error(e.code, e.message),
-});
-```
-
-It does what Alto's shell does to open an app: the bundle read (by range from its URL, else whole), a direct open of
-the app's page when this page saw its sandbox store that build, the boot page started beside the read when `did` is
-known, the build pin, the trust record (`trustStore`, kept from an answer only as this page's own read of the DID
-confirms it, and the DID read again while the app runs), and the frame shown at the page's first paint. `bundle` is
-`{ url, did?, hash? }`, `{ bytes, did? }` or `{ remote, start? }`. For a signed URL that serves just one build,
-pin it with `hash`. Use the feed entry’s `hash` or `LoadedBundle.build` (SHA-256 of the integrity section). A host the sandbox couldn't read (Chrome keeps a public
-site's frames, the sandbox's among them, from hosts on a private address) is read whole by this page for the next week. Everything
-the loader doesn't take itself (the boot, `alto:painted`, `alto:hold`, `alto:release`, `alto:location`,
-`alto:restart`) goes to `onMessage`; answer what waits on an answer. Also: `onReady(app)` once the bundle checks out,
-`onLocation(path)`, `onUnload()` when the frame is pointed elsewhere (end what you held for the page),
-`openExternal(url)`, `allow`, `bootTimeoutMs` and `bootTries`. It returns `{ origin, app, post, navigate(path),
-reboot(path?), recheckAllow(), setColorScheme, erase(), destroy() }`. Call `recheckAllow()` when `allow` takes a
-permission back: the frame keeps what it loaded with until it loads again.
-
-Also exported:
-
-- `stageApp(src, { sandbox?, salt?, apply?, trustStore? })`: checks an update for this page's copy while the app runs, as Alto
-  does, including the check for a higher build. With `apply: true` the copy stores the update. The running frame stays
-  on its original build. On the next online open the embed reads `src` again. Point it at the new release or a later
-  one. An older build can fail with `rollback`. Pass the same sandbox, salt and trust store as the embed. Resolves
-  `{ version, build?, applied }` or rejects with the sandbox's reason. [Example](https://alto-os.com/docs/host-options#update-a-signed-app).
-- `keepSalt(fresh?, { sandbox? })`: the salt the sandbox keeps for this page's origin, or `fresh` (else a new one), kept
-  now. Keep your own copy too; call this when you have none, and a visitor who cleared your site's storage but not the
-  sandbox's gets their apps back.
-
-`<AltoApp>` is its own entry, `@alto-os/host/react`, so nothing a site
-imports from `@alto-os/host` loads React: a site without it installs
-none.
-
-`AiService = ({ options, model, signal }) => AsyncIterable<part> | ReadableStream<part>`.
-`options` are AI SDK `LanguageModelV4` call options, already filtered;
-`model` is the app's hint. Throw `new AiError(code, message)` to fail a call
-with a code the app sees (`rate-limited`, `denied`, `unavailable`, …).
-
-### Light and dark
-
-Pass your site's theme, and the app follows it, live:
-
-```tsx
-const { resolvedTheme } = useTheme(); // next-themes, or your own toggle
-<AltoApp src="/app.wbn" colorScheme={resolvedTheme === "dark" ? "dark" : "light"} />;
-```
-
-`"system"` (the default) follows your page's own `prefers-color-scheme`.
-Only light or dark crosses over: no colors or fonts. One channel carries
-it: **CSS `color-scheme` on the iframe**, which @alto-os/host sets to `light`
-or `dark`. The browser makes it the app's own `prefers-color-scheme`
-(WebKit, and Chrome from 159), from the app's first paint and live as you
-change it, with no reload. An inherited `color-scheme` (from your `<html>`)
-or `light dark` doesn't count; it has to be `light` or `dark` on the
-element, which @alto-os/host sets.
-
-So an app styles with plain `@media (prefers-color-scheme: dark)` (Tailwind's
-default `dark:` variant, or `@custom-variant dark (@media
-(prefers-color-scheme: dark))`), `light-dark()` under `color-scheme: light
-dark`, or system colors (`Canvas`, `CanvasText`), and reads it with
-`matchMedia("(prefers-color-scheme: dark)")` and its `change` event. There's
-no Alto API for it and nothing on `<html>`: outside a shell the same CSS
-follows the system. Chromium before 159 doesn't map the iframe's
-`color-scheme`, so there the app follows the system.
-
-The Alto dashboard does the same for the apps it opens, with its own theme
-(the system's).
-
-### "Set up AI" is the host's job
-
-Inside Alto, a call with no provider fails with `not-configured` and the
-shell offers Settings. An embed has no settings: the host decides which
-model serves its apps, so the service is either there or not. A host with no
-AI leaves out `services.ai` (the app sees `unavailable`). `aiGateway` and
-`aiResponse` never answer `not-configured`; a gateway without a key should
-fail at startup, or answer `unavailable`.
-
-### Spend limit
-
-An embedded app gets the same daily AI spend limit as in Alto, and your
-page sets it: `spendLimit` (dollars per UTC day, `5` when you leave it out,
-`null` for none, `0` for no AI spend at all, whole cents up to `10000`). It
-can change live. Any other value (negative, `NaN`, over `10000`) throws a
-`RangeError` from `embedApp` and `update`, and so from `<AltoApp>`; it never
-falls back to `5`.
-
-- **Metered in the page, per visitor.** Each call's token usage times the
-  model's list price (Alto's price table), priced by the model your
-  service's stream names in `response-metadata` (`modelId`; `aiGateway`
-  passes on the AI SDK's). A stream that names none, or a model the table
-  doesn't know, costs as much as the dearest one: the app's hint never
-  prices a call. A call that stops before its finish part is charged for its
-  prompt and what it streamed.
-- **Kept in `localStorage`** on your site, per app id, so it holds across
-  reloads in that browser. Where storage is blocked it lasts the page load.
-  `spendStore` (`{ get(), set(value) }`, set once) keeps it elsewhere.
-- **A call starts only while the app is under its limit**, counting what
-  the calls still running may cost (their prompt and output limit, at the
-  dearest price), so the last one can go over by what one call costs. Else the app gets `over-limit`:
-  "This app reached its AI spend limit for today on this site ($5/day)." when it is used up, and
-  "This request could take this app over its AI spend limit on this site ($5/day)." when what is left, or
-  even the whole limit, is less than the call may cost.
-- **Your service is sent that output limit** as `maxOutputTokens` (and any
-  thinking budget the app names): the app's own, else 4,096 tokens as in
-  Alto, cut to what the limit has left. A service that raises it writes
-  past what the limit counted.
-- **Why the host's limit, not the visitor's Alto account:** an embed has
-  no Alto sign-in, and your backend pays for the calls, so the limit is
-  yours to set.
-- **It stops a runaway app, not an attacker.** Anyone can call your
-  gateway without the page; rate-limit and budget it on the server too.
-
-### Error reports
-
-Inside Alto, the shell sends an app's errors to the host of the file it has open, or to the Alto cloud's log.
-Embedded, they go to your site when you say where:
-
-```tsx
-<AltoApp src="/app.wbn" forwardErrors="/api/app-errors" />;
-```
-
-The app sends a report for each uncaught error, rejection and resource that
-failed to load (Alto's sandbox does it for every app), and for each error
-it caught and showed (`alto.reportError(code, error)`). Your page sends
-them on as Alto's shell does:
-
-- **The wire:** `POST <forwardErrors>`, `content-type: application/json`,
-  `{ app, reports: [{ code, message, route?, count }] }`. `app` is the app's
-  id (its DID, or an unsigned bundle's URL), `message` the error's first
-  line (300 characters at most), `route` the app page's path, with no query.
-  An address in a message keeps its host and a build file's path, but no
-  other path, no name or password, and nothing from a query or fragment on,
-  the words after it included.
-- **Batched:** a new report waits 5 s for others, then they go together.
-  A code and message is reported once; its repeats go as a `count`, at
-  most once a minute. A batch can reach your server twice: when it got the
-  request but its answer was lost (a dropped connection, a response CORS
-  blocked), the batch goes again. At most 20 reports and 32 KB a request: a
-  bigger batch goes as several. An embed keeps 500 distinct reports at most.
-- **On close:** what's still waiting goes when the page hides or closes,
-  or the app is removed (`destroy()`, or `<AltoApp>` unmounting), as
-  keepalive requests, which outlive the page. The browser gives a page
-  64 KiB of keepalive requests in flight, shared with your page's own
-  `sendBeacon` and keepalive fetches: whichever goes first can leave the
-  other none. A batch that doesn't fit, or whose keepalive request fails,
-  goes as a plain request, which an open page sends and a closing page may
-  lose.
-- **Your end** checks the body with `readErrorReports` and logs it.
-  Anyone can call the URL, so treat it as untrusted:
-
-```ts
-import { readErrorReports } from "@alto-os/host/server";
-
-export async function POST(request: Request) {
-  const body = await request.json().catch(() => null);
-  const reports = readErrorReports(body);
-  if (!reports) return new Response(null, { status: 400 });
-  for (const r of reports) console.error(`app error ${body.app} ${r.code} x${r.count} ${r.route ?? ""}: ${r.message}`);
-  return new Response(null, { status: 202 });
-}
-```
-
-A report carries what failed, never what people wrote. Without
-`forwardErrors`, nothing is sent; `onLog` still has the app's console.
-
-## Security model
-
-- **Origin isolation.** The app runs on an origin of its own for your page,
-  `{key}.apps.auiusercontent.com`, where `key` is the hash of the app's DID and your page's origin (and your salt),
-  in an iframe with `allow-scripts allow-same-origin allow-forms
-  allow-popups allow-popups-to-escape-sandbox allow-downloads allow-storage-access-by-user-activation`
-  (popups the app opens aren't sandboxed). The host's page and the app can't read each other's DOM,
-  storage or cookies. They talk only through `postMessage`, checked by
-  origin and source on both sides.
-- **Signatures.** For a signed bundle, the host checks every signature before
-  it boots anything, for early errors.
-  The check that matters runs in the sandbox: the boot page verifies the
-  signatures, that the DID's current keys signed it, that the DID hashes to
-  the origin's label, and that the copy may run that build. The service worker checks again before serving a byte. A
-  host can only run what the app's key or publisher signed, on that app's origin.
-- **The copy keeps its builds.** Each copy's origin keeps a floor that only goes up: the highest `alto.minimumBuild`
-  of the builds stored there, or their own build when they declare none, and the `minimumBuild` on the `AltoUpdates`
-  entry of the app's DID document, read from its publisher (a copy already running below it stops, and `embedApp`
-  fails with code `below-floor`, until it gets a newer build). It runs no build below it, and no other
-  bundle under a build number that already ran there. Your page can't move it, with or without its records. Erasing the
-  copy resets it, with the copy's data.
-- **Your page keeps the identity.** What the boot page checks your copy's keys against (the app's keys as its DID
-  listed them, and when it last read the DID) is kept by your page, in `localStorage` or your `trustStore`, keyed by the
-  copy's origin, and sent with every open and update: the app's own origin can't hold them, since the app could put off
-  the next read of its DID there. No key is pinned: a key the DID lists now signs for the app, so a publisher's new key
-  is accepted, with the copy's data kept. Lose them and the next open checks the app's keys as on a first install.
-- **Unsigned bundles.** The sandbox takes a `.wbn` only with a URL on the
-  sending page's own origin (https, or http on localhost or 127.0.0.1) and
-  only on the
-  origin whose label is that URL's hash. So a site can fill only the origins
-  of its own URLs, never another site's or a signed app's.
-- **What the host sees.** The bundle (it is public), every capability call
-  the app makes (the prompt, tools, options) and the app's console output.
-  It answers those calls, so it can answer anything: the app trusts its
-  host's services the way it trusts Alto's. The host never sees the app's
-  storage.
-- **What the app sees.** Only the services the host gives it, the answers to
-  its calls and `granted`/`denied`. Never a key: the host's backend holds
-  it. Call options are filtered by the same rules as Alto's own shell
-  (`sanitizeAiOptions`): no headers, no signals, no Anthropic `container` or
-  `mcpServers`.
-- **Storage.** Browsers partition a framed origin's storage by the top-level
-  site, so an app embedded on your site has its own data, separate from the
-  same app in Alto or on another site.
-- **Your gateway is public.** Anyone can call `/api/ai`, not just the app.
-  Rate-limit it, cap `maxOutputTokens` if you need to, and pick the model on
-  the server.
-
-## Who may embed
-
-Any https page, or http on `localhost` or `127.0.0.1` (not `*.localhost`) while you build, in any browser, and any Alto app's page. There
-is no list to join, and no page is trusted more than another, Alto included (the sandbox's frame policy): every page
-may open, load, update (`stageApp`) and erase an app, and run one from a URL, for its own
-copy only.
-
-**Its own copy.** An app runs on an origin made for the page right around its frame:
-`labelIn(id, the page's origin)`, 52 base32 characters, all of SHA-256 of `[id, origin]`. The sandbox checks it against the
-origin the browser names for the page's messages (`event.origin`), never against anything the page says. So two pages
-never share a copy, same-site ones included (two `localhost` ports, `a.example.com` and `b.example.com`), and a page
-can't open or erase another's.
-
-**With a salt.** `salt` (a secret of your page: 32 random bytes, `keepSalt()`) runs the app on
-`labelInSalted(id, your origin, salt)` instead: still your page's alone, since the origin is checked too, but the label
-no longer names the app or your page to anyone without the salt, the app included. Alto runs every app this way. Off
-by default. The salt never reaches the app's origin: the boot page's messages (`key`) carry the app's key from it (HMAC-SHA-256 of
-the app's id, keyed by the salt), which the app can read. The key tells the app only how to compute its own label; it
-can't get the salt back, or another app's key. The label is two hashes, `chain = SHA-256(["apps:chain", your origin,
-key])` and the label from `["apps:chained", chain, id]`, so the app can show `{ did, chain }` (the sandbox answers
-`/__alto/proof` with them) and anyone can check it against the app's origin without learning your page: how an app
-proves which app it is when it signs in to its developer's service. What still tells an
-app who frames it:
-
-- `location.ancestorOrigins`: Chromium and WebKit list every ancestor's origin, whatever the referrer policy (checked
-  in Chromium 156 and WebKit 26 with a salt and `referrerpolicy="no-referrer"`, which @alto-os/host sets on every frame).
-  Firefox has no `ancestorOrigins`. Nothing a page sets hides it.
-- `document.referrer` is the app's own boot page, never yours.
-- Its own origin's label, without the salt, names nothing.
-
-What Alto's sandbox server sees: the label, in the host name of every request for the sandbox's own files. The boot
-page reads DID documents straight from the publisher, in the browser (so a did:web host must send
-`Access-Control-Allow-Origin: *`), a bundle at a URL is read from its own host, and `stageApp` takes the bundle from
-your page. With a salt, the label names neither the app nor your page; without one, anyone who knows the app and your
-origin can compute it. An app from a URL takes no salt; its files are read from its server in the browser, never
-through Alto (below).
-
-**Where the boot page learns its parent.** From the parent's first message (`event.origin`) and whether it is the top
-page; never from `document.referrer` or `location.ancestorOrigins`. An app's page then runs only in the frame its boot
-page named with a token, or one the page its copy was opened for framed directly (a quick open; the sandbox reads
-`ancestorOrigins` for that, so in Firefox it boots the long way instead). Anywhere else it stops before the app's
-scripts run.
-
-**Apps hosting apps.** An Alto app may use `<AltoApp>` in its own page, at any depth. Nothing about it is special:
-the app runs on `labelIn(id, the hosting app's origin)`, with its own storage. The page's `permissions`, `services` and
-`onPermissionRequest` answer none of its asks then: its AI calls and permission asks go up as the host page's own, to
-Alto (or the site on top), which asks the person and counts the spend. An app that sets its own
-Content-Security-Policy must allow the sandbox origins in `frame-src`.
-
-Why the page's identity doesn't need a list:
-
-- **The page can't choose the code.** It only delivers bytes. The sandbox runs a signed bundle only if the DID's keys
-  signed it, and an unsigned one only from a URL on the page's own origin.
-- **The page reaches only its own copy.** The origin is bound to it, and browsers also partition a framed origin's
-  storage by the top-level site.
-- **What the page does see** is its own copy: the app's capability calls (prompts included), its console output, and
-  what it renders. That is the shell's role.
-- **What the app can do to its page**: post messages, which @alto-os/host checks by origin and source and answers only for
-  the services the page gave it. The frame has no `allow-top-navigation`, so it can't navigate the page. It can open
-  popups (`allow-popups`), which run unsandboxed (`allow-popups-to-escape-sandbox`), and hand the person a file
-  (`allow-downloads`), as in Alto.
-
-Limits:
-
-- Cookies an app sets with `SameSite=None` are not partitioned in Chrome while third-party cookies are on, so pages
-  that share a copy share them: only pages with the same origin and salt. Apps should keep their data in storage, not
-  cookies.
-- Apps embedded before 0.0.14 ran on the app's own origin (`labelForId`). They start fresh on their new origin: nothing
-  moves.
-
-For Alto contributors, your own sandbox: deploy Alto's `workers/sandbox/` on a wildcard domain you control, add
-it to `APP_HOST_SUFFIXES`, and pass `sandbox="https://{key}.apps.example.com"`.
-`alto origin <did> --parent <your origin>` prints an app's origin for your page.
-Locally, `pnpm sandbox` in a clone of Alto serves `http://{key}.localhost:10032`.
-
-## Not supported yet
-
-- Capabilities other than `ai` and `clipboard`: voice and the microphone, files,
-  LiveWorkers, share links, cloud updates. Their calls get `unavailable` at once.
-  The backend handle (`backend.fetch()`, `backend.token()`) works only with a
-  broker ([Host tokens](#host-tokens-experimental)).
-- Persisted permission answers: a "prompt" answer lasts for the page load.
-- Unsigned bundles from another origin (sign them).
+This package was formerly `@assistant-ui/appos-host`.

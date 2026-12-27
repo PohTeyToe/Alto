@@ -11,6 +11,8 @@ The same signed app on two websites gets two local copies. A website can inspect
 | Build a custom shell | [`loadApp`](#loadapp) |
 | Sign in through a compatible file host | [`unstable_dbatBroker`](#experimental-sign-in) (experimental) |
 
+If your site sets a Content Security Policy, [allow the frame and bundle hosts](#/host-options/keep-copies-separate). For `did:web` or `did:plc`, include the publisher’s key directory in the page’s connection policy. An app that opens online can still fail the next time you open it offline.
+
 ## loadBundle
 
 `await loadBundle(src, signal?, fetcher?)` from `@alto-os/host` or `@alto-os/host/loader` reads a bundle without running its code. Supply a URL, string, `ArrayBuffer` or `Uint8Array`, an optional abort signal and a fetch implementation. A remote web app isn’t a bundle. An unsigned bundle requires a URL on this page’s origin.
@@ -118,6 +120,18 @@ Read `frame.origin` (initially empty) and `frame.app` (initially undefined). Use
 
 `DbatBrokerOptions` requires the `host` origin, a `clientId` URL on your site serving client metadata and an exact registered `redirectUri`. `framePath` optionally restricts the broker path. Pass the returned `DbatBroker` as `unstable_dbat` to the embed.
 
+For example, a site at `https://desk.example` could serve this public JSON document at `/oauth-client.json`. Substitute your site’s actual origin in both URLs. The host reads this document and shows the name when it asks for consent.
+
+```json
+{
+  "client_id": "https://desk.example/oauth-client.json",
+  "client_name": "Front desk",
+  "redirect_uris": ["https://desk.example/apps"]
+}
+```
+
+Set `clientId` to the full `client_id` URL, `redirectUri` to one of the listed URLs and `host` to the origin of the person’s Alto host. The app requests its own token from the host’s frame. Your page doesn’t need to hold it.
+
 - On `onSignInRequired` (`login_required` or `consent_required`), offer a button. Calling `signIn()` from a click navigates the whole tab. Save work first and mount the broker again on return.
-- `onReady` signals that the host can serve requests. If you supply `onAllowNeeded`, show the broker’s `frame` with its own Allow button fully visible while needed. Otherwise it can show a bar itself.
+- `onReady` signals that the host can serve requests. Some browsers, including Safari, can require a tap for storage access. The broker can display its own bar at the bottom of the page. If you supply `onAllowNeeded`, show its `frame` with its own Allow button fully visible while needed.
 - Call `destroy()` when the site is done with the broker. Don’t rely on a particular host supporting this flow.
