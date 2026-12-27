@@ -11,7 +11,9 @@ import { GrantList, useGrants } from "./GrantList";
 import { useAiGateway } from "./useAiGateway";
 import { useArmed } from "./useArmed";
 import { loadCloudAi, onCloudAiChanged, removeCloudKey, saveCloudKey, type CloudAi } from "../lib/ai-account";
+import { useAccounts } from "../lib/accounts";
 import { isUnread, UNREAD_WORDS, useAccount } from "../lib/cloud";
+import { CLOUD } from "../lib/live-workers/model";
 import { signIn } from "../lib/sign-in";
 import { listApps, movedFromOf, onAppsChanged, type AppSummary } from "../lib/apps";
 import {
@@ -361,11 +363,17 @@ function NotificationsSection() {
 const SIGNED_IN_NOW = "https://accounts.assistant-ui.com/account#sessions";
 
 /**
- * What to do about a lost device. Its sign-in ends at accounts: from then on it can't renew its access (ten minutes at
- * most), and an app's token it still holds lasts an hour. A computer it was added to, to start agents, keeps it on its
- * own list: that part shows only for someone who has such a computer.
+ * What to do about a lost device: every sign-in a browser holds, and where each ends. Whoever adds a kind adds it here
+ * and in the devices guide (apps/examples/gallery/docs/01-start-here/04-devices.md).
+ *   - Alto Cloud: at accounts. From then on it can't renew its access (ten minutes at most), and an app's token it still
+ *     holds lasts an hour. A passkey of the account's on it could sign in anew.
+ *   - The person's own hosts (saved-hosts.ts): each keeps its token until that host ends it.
+ *   - The key it starts agents with (device-key.ts): on each computer's own list. Alto carries a start only for someone
+ *     signed in, but the list is what stands once somebody signs in there again.
+ *   - Notifications: the list above.
  */
 function LostDevice() {
+  const own = useAccounts().accounts.filter((a) => a.host !== CLOUD);
   const [adding, setAdding] = useState<Map<string, string[]>>();
   useEffect(() => {
     void listHosts().then(
@@ -385,8 +393,13 @@ function LostDevice() {
     <>
       <h3>Lost a device?</h3>
       <p className={settingsHint}>
-        <a className="text-inherit" href={SIGNED_IN_NOW} target="_blank" rel="noopener">Sign it out in your assistant-ui account</a>. Alto there can go on for about an hour. What it already keeps stays on it.
+        <a className="text-inherit" href={SIGNED_IN_NOW} target="_blank" rel="noopener">Sign it out in your assistant-ui account</a>, and remove a passkey that only it has. Alto Cloud there can go on for about an hour. What it already keeps stays on it.
       </p>
+      {own.length > 0 && (
+        <p className={settingsHint}>
+          If it was signed in to {own.map((a) => a.hostLabel).join(" or ")}, it stays so until you end that on the host itself. With altod: altod devices lists the sign-ins with their dates, and altod revoke {"<device>"} ends one.
+        </p>
+      )}
       {[...(adding ?? [])].map(([where, names]) => (
         <p key={where} className={settingsHint}>
           If you set it up to start agents on {names.join(" or ")}, remove it there too. {where}
