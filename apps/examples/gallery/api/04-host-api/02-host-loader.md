@@ -1,0 +1,123 @@
+# Copies, updates and the loader
+
+The same signed app on two websites gets two local copies. A website can inspect the bundle, find the copy’s origin and check an update without replacing a running frame. Most integrations only need [`AltoApp` or `embedApp`](01-host-api.md).
+
+| Task | Function |
+| --- | --- |
+| Inspect a file without opening it | [`loadBundle`](#loadbundle) |
+| Find the frame’s origin | [`copyOrigin`](#copyorigin) and [`keepSalt`](#copyorigin) |
+| Check or apply a signed update | [`stageApp`](#stageapp) |
+| Refresh the publisher record | [`checkKeys`](#trust) |
+| Build a custom shell | [`loadApp`](#loadapp) |
+| Sign in through a compatible file host | [`unstable_dbatBroker`](#experimental-sign-in) (experimental) |
+
+## loadBundle
+
+`await loadBundle(src, signal?, fetcher?)` from `@alto-os/host` or `@alto-os/host/loader` reads a bundle without running its code. Supply a URL, string, `ArrayBuffer` or `Uint8Array`, an optional abort signal and a fetch implementation. A remote web app isn’t a bundle. An unsigned bundle requires a URL on this page’s origin.
+
+```js
+import { copyOrigin, loadBundle } from "@alto-os/host";
+
+const bundle = await loadBundle("/hello.wbn");
+const origin = await copyOrigin(bundle.id);
+console.log(bundle.name, bundle.signed, origin);
+```
+
+The result is a `LoadedBundle`. Import the type from `@alto-os/host/loader`.
+
+| Field | Meaning |
+| --- | --- |
+| `bytes` | The whole file as an `ArrayBuffer` |
+| `id`, `signed` | A signed app’s DID or an unsigned app’s URL, and whether the bundle was signed |
+| `name`, `icon?` | Display name and optional icon data URL |
+| `permissions?`, `release?` | Declared frame permissions and release metadata, when available |
+| `hash` | SHA-256 of the whole file, in hex. Used for storage. |
+| `build` | For a signed bundle, the build hash from the release feed (SHA-256 of the integrity section). For an unsigned bundle, SHA-512 of the file. Both are hex. |
+
+For a signed URL, use `bundle.build` as `BundleUrl.hash`. The loader’s `bundle.hash` identifies the whole file, and `bundle.release?.build` is the integer release number from the manifest. The page checks a signed bundle’s signatures and supported identity format. The sandbox still has to accept the app before it runs, including checking publisher keys where necessary.
+
+## copyOrigin
+
+`await copyOrigin(app, { parent, sandbox, salt })` returns the origin string to expect for this copy. All options are optional.
+
+- Pass the **DID** for a signed bundle, the **bundle URL** for an unsigned one, or `{ remote: url }` for a web app. An unsigned URL’s query and fragment don’t distinguish copies.
+- `parent` defaults to the current page’s origin. Scheme, host and port matter.
+- `sandbox` is an origin template. `DEFAULT_SANDBOX` is `https://{key}.apps.auiusercontent.com`. A page already running in an Alto sandbox uses its own sandbox service by default.
+- A signed copy can also use `salt`. Pass the same value when embedding, staging and calculating origins. Other apps ignore it.
+
+`await keepSalt(fresh?, options?)` retrieves the value kept by the sandbox for this page’s origin or creates one. Usually call it with no arguments. Keep the result on your site and call it again if that value goes missing. A browser can also clear the sandbox’s storage.
+
+`KeepSaltOptions` accepts `sandbox`. If you supply `fresh`, use 32 random bytes encoded as 43 base64url characters. An existing value at the sandbox takes precedence. Changing the salt can leave earlier local data in another copy.
+
+## stageApp
+
+Use `await stageApp(src, options?)` from `@alto-os/host` for a [signed update](#/distribute). It accepts the same sources as `loadBundle`. `StageOptions` has `sandbox`, `salt`, `trustStore` and `apply`. Match the running embed’s settings.
+
+1. Call with `apply` omitted to check a candidate. Check its identity against the expected app if you obtained it dynamically.
+2. When ready, pass `apply: true` to store the accepted update for the next open. Use the same bytes for both calls if the URL can change.
+3. Read `{ version, build?, applied }`. The version is the release label, and `build` here is the optional release number. Expect `applied: false` for a check alone.
+
+The update must pass install checks and have a higher build than the one the copy ran. A rejection leaves the app running. Staging doesn’t change what the URL serves. Make sure the next online open can still retrieve the correct release.
+
+## Trust
+
+By default the site stores its records in localStorage, with an in-memory fallback. To supply a `TrustStore`, implement `get(copy)` and `set(copy, record)`. Both may be asynchronous. `copy` is the copy’s origin. Return the string unchanged, or `null` or `undefined` when missing. Keep these records on the host side. Losing one makes the next open check the identity again.
+
+A `Trust` record can include `identity` and `highest`, the release used for update checks. `VerifiedIdentity` identifies the app, its method, the signers, permitted keys and verification time. Let the host library handle records for normal embeds.
+
+A custom shell can call `await checkKeys(trust)`. The `KeysCheck` result is one of the following.
+
+- `{ revoked: true, message }` means the publisher check rejected the existing identity. Stop using the affected copy.
+- `{ revoked: false, identity }` contains a refreshed record.
+- `{ revoked: false }` gives no new evidence. This includes a recent check, an offline page and an unreachable publisher. Keep the original verification time.
+
+## loadApp
+
+Use `loadApp(iframe, options)` from `@alto-os/host/loader` when building a shell. It returns a `LoadedApp` immediately. The loader manages boot and navigation. Your code is responsible for prompts, services, loading and error UI.
+
+```js
+import { loadApp } from "@alto-os/host/loader";
+
+export function show(iframe, status) {
+  const frame = loadApp(iframe, {
+    bundle: { url: "/hello.wbn" },
+    onPainted(app) { status.textContent = app.name; },
+    onError(error) { status.textContent = "Could not start. " + error.code; },
+  });
+  return () => frame.destroy();
+}
+```
+
+`LoadOptions.bundle` is an `AppSource`. Pick one form.
+
+| Form | Purpose |
+| --- | --- |
+| `{ url, did?, hash? }` | A `BundleUrl`. For a signed release, pin the DID. Use `hash` for a URL serving a single build. |
+| `{ bytes, did? }` | A signed bundle as `Uint8Array` or `ArrayBuffer` |
+| `{ remote, start? }` | A web app with an HTTPS base URL without a query. The optional start path begins with `/`. |
+
+Other `LoadOptions` are optional.
+
+| Option | Meaning |
+| --- | --- |
+| `path` | Initial route, by default the app’s start page |
+| `trustStore`, `sandbox`, `salt`, `colorScheme` | Same as [embed options](01-host-api.md#fixed-options) |
+| `fetcher` | A replacement for `fetch`. The bundle URL should work without cookies. |
+| `allow` | The iframe policy as a string or a function of the declared frame permissions. Leave the default unless you manage browser features. |
+| `bootTimeoutMs`, `bootTries` | Time waiting for a response while visible (default 15,000 ms) and attempts (default 1) |
+| `onReady(app)`, `onPainted(app)` | App identified, then ready to show |
+| `onError(error)`, `onLocation(path)`, `onUnload()` | Load error, route change and a chance to close resources for the previous page |
+| `onMessage(type, data, event, post)` | App requests the loader doesn’t handle. Validate each request before acting. Use `post` for a reply. |
+| `openExternal(url)` | Return whether the link opened. By default the loader allows external HTTPS links without embedded credentials. |
+
+Read `frame.origin` (initially empty) and `frame.app` (initially undefined). Use `navigate(path)` for app navigation, `reboot(path?)` for a reload, `setColorScheme(next)` to update the theme and `post(message, transfer?)` for app messages. Call `recheckAllow()` after withdrawing a feature. The frame can reload. Use `erase()` and `destroy()` as for [`embedApp`](01-host-api.md#embedapp).
+
+## Experimental sign-in
+
+`unstable_dbatBroker(options)` connects a site to a compatible Alto file host’s sign-in service. This interface can change. A basic embed, including a local counter or your own AI service, doesn’t require it.
+
+`DbatBrokerOptions` requires the `host` origin, a `clientId` URL on your site serving client metadata and an exact registered `redirectUri`. `framePath` optionally restricts the broker path. Pass the returned `DbatBroker` as `unstable_dbat` to the embed.
+
+- On `onSignInRequired` (`login_required` or `consent_required`), offer a button. Calling `signIn()` from a click navigates the whole tab. Save work first and mount the broker again on return.
+- `onReady` signals that the host can serve requests. If you supply `onAllowNeeded`, show the broker’s `frame` with its own Allow button fully visible while needed. Otherwise it can show a bar itself.
+- Call `destroy()` when the site is done with the broker. Don’t rely on a particular host supporting this flow.

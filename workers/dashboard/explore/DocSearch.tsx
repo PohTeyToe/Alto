@@ -1,0 +1,94 @@
+// Local search across titles, headings and the text under each heading. Keep the best passage per page.
+import { useEffect, useId, useMemo, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from "react";
+import { commitFirst, composing, escapes } from "alto-ui/keys";
+import { destination, results } from "./doc-matches";
+import { docIcon, plainPress } from "./doc-list";
+import { Icon, IconButton, Kbd, SearchField } from "./ds";
+
+type Match = ReturnType<typeof results>[number];
+
+export function DocSearch({ go }: { go: (path: string) => void }) {
+  const dialog = useRef<HTMLDialogElement>(null);
+  const list = useId();
+  const [query, setQuery] = useState("");
+  const [active, setActive] = useState(0);
+  const items = useMemo(() => results(query), [query]);
+  function show() {
+    setQuery("");
+    setActive(0);
+    dialog.current?.showModal();
+    dialog.current?.querySelector("input")?.focus();
+  }
+  function choose(item: Match) {
+    dialog.current?.close();
+    go(destination(item));
+  }
+  function key(e: ReactKeyboardEvent<HTMLInputElement>) {
+    if (e.key === "Escape" && !escapes(e)) e.preventDefault();
+    if (composing(e) || (e.key === "Enter" && commitFirst(e))) return;
+    if (escapes(e)) {
+      e.preventDefault();
+      e.stopPropagation();
+      dialog.current?.close();
+      return;
+    }
+    if (!items.length) return;
+    if (e.key === "Enter") {
+      e.preventDefault();
+      choose(items[active]);
+    } else if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+      e.preventDefault();
+      const next = (active + (e.key === "ArrowDown" ? 1 : -1) + items.length) % items.length;
+      setActive(next);
+      document.getElementById(list + next)?.scrollIntoView({ block: "nearest" });
+    }
+  }
+  useEffect(() => {
+    const shortcut = (event: KeyboardEvent) => {
+      if (event.key !== "/" || event.defaultPrevented || event.altKey || event.metaKey || event.ctrlKey || composing(event)) return;
+      if ((event.target as Element)?.closest?.("input, textarea, select, [contenteditable], [role=dialog], dialog")) return;
+      if (!dialog.current?.parentElement?.getClientRects().length || document.querySelector("dialog[open], [aria-modal=true]")) return;
+      event.preventDefault();
+      show();
+    };
+    document.addEventListener("keydown", shortcut);
+    return () => document.removeEventListener("keydown", shortcut);
+  }, []);
+
+  return (
+    <>
+      <button className="ex-find-docs" type="button" onClick={show} aria-haspopup="dialog" aria-keyshortcuts="/">
+        <Icon name="search-01" size={17} />
+        <span>Search docs</span>
+        <Kbd>/</Kbd>
+      </button>
+      <dialog className="ex-doc-search" ref={dialog} aria-label="Search Alto docs" onClick={(e) => {
+        if (e.target === e.currentTarget) e.currentTarget.close();
+      }}>
+        <div>
+          <div className="ex-search-head">
+            <SearchField size="lg" placeholder="Search docs" type="text" maxLength={160} aria-label="Search docs" role="combobox" autoComplete="off" autoCapitalize="none"
+              aria-controls={list} aria-expanded aria-autocomplete="list" aria-activedescendant={items.length ? list + active : undefined}
+              value={query} onChange={(e) => { setQuery(e.target.value); setActive(0); }} onKeyDown={key} />
+            <IconButton icon="cancel-01" label="Close search" onClick={() => dialog.current?.close()} />
+          </div>
+          <div className="ex-search-hint" role="status">{query.trim() ? items.length ? "Search results" : "No results. Try a shorter search or a different word." : "Quick links"}</div>
+          <div role="listbox" aria-label="Search results" id={list} key={query}>
+            {items.map((item, i) => (
+              <a key={item.doc.slug} id={list + i} role="option" href={destination(item)} tabIndex={-1} aria-selected={active === i}
+                onMouseMove={() => setActive(i)} onClick={(e) => { if (plainPress(e)) { e.preventDefault(); choose(item); } }}>
+                <Icon name={docIcon(item.doc)} size={19} />
+                <span>
+                  {item.heading?.title ?? item.doc.title}
+                  <small>{item.heading ? item.doc.title : item.doc.group}</small>
+                  {item.excerpt && <span className="ex-excerpt">{item.excerpt}</span>}
+                </span>
+                <Icon name="arrow-right-02" size={16} />
+              </a>
+            ))}
+          </div>
+        </div>
+      </dialog>
+    </>
+  );
+}

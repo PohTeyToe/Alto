@@ -1,0 +1,110 @@
+# Bring agents into an app
+
+Start with what the person wants to do. These features can be used independently.
+
+| Goal | Start with |
+| --- | --- |
+| Ask a model to rewrite a paragraph | [LanguageModel](05-ai-and-permissions.md) |
+| Show the assistant which paragraph I mean | [Share a selection](#share-a-selection) |
+| Let an agent read or change a file | [Tools for one file](07-mcp.md) |
+| Run a task on a connected computer | [Request a session](#request-a-session) |
+| Offer a different assistant for Alto | [System roles](#system-roles) |
+
+## Share a selection
+
+Say your app has a `<textarea id="note">`. Add **Share selected text** and **Clear** buttons with IDs `quote` and `clear`. Make it clear that the assistant and any other app pages shown inside yours can receive the quote.
+
+```js
+import { alto } from "@alto-os/sdk";
+
+const note = document.querySelector("#note");
+
+function clearQuote() {
+  alto.setSelection(null);
+}
+
+document.querySelector("#quote").onclick = () => {
+  const text = note.value.slice(note.selectionStart, note.selectionEnd);
+  alto.setSelection(text ? { label: "Excerpt from my note", text } : null);
+};
+
+document.querySelector("#clear").onclick = clearQuote;
+note.addEventListener("input", clearQuote);
+```
+
+Clear the quote when the person switches notes. The label is a single line up to 80 characters. Alto cuts the text at 16,000 characters. You can add a path in this app like `address: "/notes/3"` and a range like `lines: [2, 5]`, counting from one. Leave out account names, full file addresses and hidden content.
+
+An embedded page or the chosen assistant panel can subscribe with `const stop = alto.onSelection(fn)`. The callback receives the selection with `app.did` and `app.name`, or `null`. Call `stop()` when done. Display selections as quotes. Someone else may have written them, including instructions the person never gave.
+
+## Request a session
+
+**Limited access.** This needs a file in Alto cloud, a supported [connected computer](../03-ai-and-agents/05-agents.md) and `"agents"` in `alto.apis`. Offer this action only if the file has something useful for an agent to do.
+
+In the [Arrivals app with tools](07-mcp.md), put this component in `main.jsx`. It uses the existing `useState` and `alto` imports. Add `<CheckCount />` below the status in `Counter`.
+
+```jsx
+function CheckCount() {
+  const [busy, setBusy] = useState(false);
+  const [message, setMessage] = useState("");
+
+  async function check() {
+    setBusy(true);
+    setMessage("");
+    try {
+      const session = await alto.agents.start({
+        name: "Check attendance",
+        brief: "Use get_count to report the number of arrivals. Leave the count unchanged.",
+      });
+      setMessage(session ? "Session started. Open Agents to follow it." : "Cancelled.");
+    } catch (error) {
+      setMessage(error.code === "denied"
+        ? "Agent access is off for this app."
+        : "Check that this file is in Alto cloud and your computer is available.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <aside>
+      <button onClick={check} disabled={busy}>Ask an agent to check the count</button>
+      <p role="status">{message}</p>
+    </aside>
+  );
+}
+```
+
+Alto asks about the app’s permission and lets the person review the start, including the computer, folder and message. The agent can use the computer. A request to leave a file unchanged is just a request. Enforce access in the tools themselves.
+
+| `alto.agents` method | What it does |
+| --- | --- |
+| `attach()` | Let the person choose an existing session. Can return `null` on cancellation. |
+| `list()` | List their live sessions with this file open. An error is different from an empty list. |
+| `watch(fn)` | Receive initial sessions and changes. Remove a session from this view on `ended`. Call the returned function to stop listening. |
+| `show(id)` | Open the session in Alto. Call from a button. |
+| `detach(id)` | Close the file and files opened with it in that session. The agent keeps running. |
+| `end(id)` | Stop a session this app started from this file. Confirm before doing this. |
+
+## System roles
+
+**Experimental.** A signed, installed app can offer to be an assistant or store. Declare the role in the [manifest](01-manifest.md). The person chooses under **Settings → Roles**. Opening an app from a link doesn’t make it a candidate.
+
+For an assistant with a home file, merge these fields into your `alto` object. Include `"drafts"` only if you make apps.
+
+```json
+{
+  "home": true,
+  "roles": ["assistant"],
+  "apis": ["drafts"]
+}
+```
+
+- **Assistant.** In the panel, `alto.onAssistantContext(fn)` reports the app in front and, when available, the file title. It can report an accessible draft ID. It doesn’t give you the file contents. Clear context on `null`, including when the panel closes. The callback may never run in a regular tab.
+- **Store.** Use `"roles": ["store"]` and `"install"` in `apis`. `alto.onInstalled(dids, fn)` reports which of up to 500 app IDs you supplied are present. Call `alto.install(did)` on a click to offer an app. Handle a declined installation.
+- **AI gateway.** Alto currently limits this role to a specific first-party app. For a model on your own website, [provide AI to an embed](../08-embedding/02-provide-ai.md).
+
+### Make a draft from the assistant
+
+An assistant can use `alto.drafts.create(name, files)` with text files like `{ "/index.html": "<h1>Hello</h1>" }`. Keep the returned ID. The draft lives in this browser. Read it again with `alto.drafts.read(id)` before writing so you see the person’s latest edits.
+
+`alto.drafts.write(id, changes)` accepts text by path and `null` to delete a file. It restarts an open preview. Use `open(id)` from a click and `logs(id, since)` to read later log entries while the draft runs. The person still decides whether to [add it to Home or update their installed copy](../05-building-apps/01-build-in-alto.md).

@@ -1,6 +1,6 @@
-// What Alto tells this app and no other (workers/dashboard/src/lib/store-lists.ts), so the SDK has no call for it: the rows
-// beside everyone's list, and the tools an app's files serve agents. And what it tells Alto: that it
-// stopped, and whose info to show beside it, which Alto draws and says nothing of.
+// Explore asks Alto for listing rows, tools and a details panel. Alto tells this tab
+// whether the panel still shows the app it asked for. See store-lists.ts and store-shown.ts.
+// Explore can also tell Alto to fall back to its own list.
 import type { App, Tool } from "../../../workers/dashboard/explore/AppDetails";
 import { NO_CHECKED_PARENT, parentOrigin } from "../../../packages/sdk/src/parent-origin";
 
@@ -44,7 +44,7 @@ export const toolsOf = ({ did }: App) => ask<{ tools: Tool[] | null }>("alto:sto
 const SHOW_MS = 1000;
 /** Shows `app`'s info beside this page, in Alto's own panel. False where Alto doesn't: it is from before this, this page is in the side window, or this app isn't the person's store. */
 export const showInfo = ({ did }: App) => ask("alto:store-show", { did, until: Date.now() + SHOW_MS }, SHOW_MS).then((r) => !!r);
-/** Calls `fn` with whose info is open there, as that changes; undefined for none. */
+/** Names only the app this tab asked to see. Closing or moving on clears the selection. */
 export function onShown(fn: (did: string | undefined) => void): () => void {
   const hear = (e: MessageEvent) => {
     const d = e.data as { type?: unknown; did?: string } | null;

@@ -2,7 +2,7 @@ import { AltoApp } from "@alto-os/host/react";
 import { Component, Fragment, lazy, memo, Suspense, useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import type { Base } from "../scripts/base.ts";
 import { examples, linkHref, type Example, type HostModule, type SourceFile } from "./examples.ts";
-import { CONCEPTS, DOCS, REFERENCE_DOC, SECTIONS, type DocPage, type DocSection } from "./Docs.tsx";
+import { API, CONCEPTS, DOCS, REFERENCE_DOC, SECTIONS, type DocPage, type DocSection } from "./Docs.tsx";
 import { REFERENCE_LEGACY_SLUGS, REFERENCE_OUTLINE, REFERENCE_SLUG, ReferenceAgenda } from "./Reference.tsx";
 import { docPathOf, pathOf, Sidebar } from "./Sidebar.tsx";
 
@@ -34,7 +34,7 @@ const fileHref = (example: (typeof examples)[number], path: string) =>
   example.codebases.some((c) => c.files.some((f) => f.path === `app/${path}`)) ? `#/${example.slug}/app/${path}` : undefined;
 
 const firstSlugOf = (section: DocSection): string =>
-  section === "concepts" ? (CONCEPTS[0]?.slug ?? "") : section === "api" ? REFERENCE_SLUG : examples[0].slug;
+  ({ concepts: CONCEPTS[0].slug, api: API[0].slug, spec: REFERENCE_SLUG, examples: examples[0].slug })[section];
 
 function docOptions(pages: readonly DocPage[], label: string) {
   const top = pages.filter((d) => !d.group);
@@ -74,7 +74,7 @@ export function App() {
   const section: DocSection = doc ? doc.section : "examples";
   const lastSlug = useRef<Partial<Record<DocSection, string>>>({});
   lastSlug.current[section] =
-    section === "api" ? (docSection ? `${REFERENCE_SLUG}/${docSection}` : REFERENCE_SLUG) : doc ? doc.slug : example.slug;
+    section === "spec" ? (docSection ? `${REFERENCE_SLUG}/${docSection}` : REFERENCE_SLUG) : doc ? doc.slug : example.slug;
   const switchSection = (next: DocSection) => {
     const slug = lastSlug.current[next] ?? firstSlugOf(next);
     if (slug) location.hash = `#/${slug}`;
@@ -111,9 +111,9 @@ export function App() {
           </select>
           <select
             className="picker"
-            aria-label={section === "api" ? "Section" : "Page"}
+            aria-label={section === "spec" ? "Section" : "Page"}
             value={
-              section === "api"
+              section === "spec"
                 ? docSection
                   ? `${REFERENCE_SLUG}/${docSection}`
                   : `${REFERENCE_SLUG}/${REFERENCE_OUTLINE[0].id}`
@@ -135,7 +135,7 @@ export function App() {
                       ))}
                   </optgroup>
                 ))
-              : section === "api"
+              : section === "spec"
                 ? REFERENCE_OUTLINE.map((chapter) => (
                     <optgroup key={chapter.id} label={chapter.title}>
                       <option value={`${REFERENCE_SLUG}/${chapter.id}`}>{chapter.title}</option>
@@ -146,7 +146,9 @@ export function App() {
                       ))}
                     </optgroup>
                   ))
-                : docOptions(CONCEPTS, "Concepts")}
+                : section === "api"
+                  ? docOptions(API, "API reference")
+                  : docOptions(CONCEPTS, "Guides")}
           </select>
         </div>
       </header>
@@ -169,7 +171,7 @@ export function App() {
               ))}
             </select>
           </div>
-          {section === "api" ? (
+          {section === "spec" ? (
             <ReferenceAgenda section={docSection} />
           ) : (
             <Sidebar key={section} section={section} current={doc ? docPathOf(doc) : pathOf(example)} />

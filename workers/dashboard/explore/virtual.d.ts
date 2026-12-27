@@ -10,9 +10,14 @@ declare module "virtual:legal" {
   export default legal;
 }
 declare module "virtual:docs" {
-  /** A page of the docs (./guides.ts). `html` is made from this repository's own Markdown when the page is built. */
-  const docs: { slug: string; /** Its section in ./Docs.tsx. */ category: "concepts" | "api" | "examples"; /** An api page's folder or an example's area, as a title. */ group?: string; title: string; summary: string; minutes: number; html: string }[];
+  /** Search and navigation metadata for the guides and examples (./guides.ts). */
+  const docs: import("./doc-list").Doc[];
   export default docs;
+}
+declare module "virtual:doc-articles" {
+  /** The HTML built from the repository's Markdown, keyed by page slug. */
+  const articles: Record<string, string>;
+  export default articles;
 }
 /** A stylesheet kept to Explore's page in the shell (./scoped-css.ts). */
 declare module "*.css?scoped";

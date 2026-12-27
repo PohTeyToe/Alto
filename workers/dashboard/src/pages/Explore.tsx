@@ -7,6 +7,7 @@ import "../../explore/in-shell.css";
 import "../../explore/ds/tokens.css?scoped";
 import "../../explore/ds/bundle.css?scoped";
 import "../../explore/explore.css?scoped";
+import "../../explore/docs.css?scoped";
 import "../../../../apps/examples/gallery/diagram.css?scoped";
 import "../../explore/dark.css?scoped";
 import { lazy, Suspense, useEffect, useRef, useState, useSyncExternalStore } from "react";

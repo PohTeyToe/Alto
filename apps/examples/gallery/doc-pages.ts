@@ -10,10 +10,11 @@
 import { Marked } from "marked";
 import { PAGE_FILE, headingId } from "./doc-names.ts";
 
-/** What a page shows besides its text: a diagram's SVG, by its name, and an app icon's URL, by the app's name. */
+/** Assets come from the build that displays the page, either the gallery or the website. */
 export interface DocAssets {
   diagram: (name: string) => string | undefined;
   icon: (name: string) => string | undefined;
+  screen: (name: string) => { src: string; width?: number; height?: number } | undefined;
 }
 
 /** A page of one section, as HTML: `file` is its path under the section's folder. */
@@ -26,7 +27,7 @@ export interface DocHtml {
 }
 
 const LINK = /^((?:\.\.\/)?(?:[\w-]+\/)?\d+-[\w-]+\.md)(?:#([\w-]+))?$/;
-const ACRONYMS: Record<string, string> = { api: "API", sdk: "SDK", cli: "CLI" };
+const ACRONYMS: Record<string, string> = { ai: "AI", api: "API", sdk: "SDK", cli: "CLI" };
 
 const escape = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 
@@ -59,28 +60,38 @@ function resolvePath(file: string, href: string): string {
   return out.join("/");
 }
 
-/** One Markdown page's HTML. `slugs`: each page's path to its slug. Code blocks are plain, but for ```dock. */
+/** Resolve the same links for the gallery, the website and its Markdown downloads. */
+export function docLink(href: string, slugs: ReadonlyMap<string, string>, file: string): string {
+  if (/^[a-z]+:/.test(href) || href.startsWith("#/")) return href;
+  if (href.startsWith("#")) return `#/${slugs.get(file)}/${href.slice(1)}`;
+  if (!href.includes(".md")) return href;
+  const m = LINK.exec(href);
+  const slug = m && slugs.get(resolvePath(file, m[1]));
+  if (!slug) throw new Error(`docs: ${file} links to ${href}, which is no page`);
+  return `#/${slug}${m[2] ? `/${m[2]}` : ""}`;
+}
+
+/** One Markdown page's HTML. `slugs`: each page's path to its slug. */
 export function render(source: string, slugs: ReadonlyMap<string, string>, file: string, assets: DocAssets): string {
-  const self = slugs.get(file)!;
   const md = new Marked({
     gfm: true,
     walkTokens(token) {
-      if (token.type !== "link" || /^[a-z]+:/.test(token.href)) return;
-      if (token.href.startsWith("#") && !token.href.startsWith("#/")) {
-        token.href = `#/${self}/${token.href.slice(1)}`;
-        return;
-      }
-      if (!token.href.includes(".md")) return;
-      const m = LINK.exec(token.href);
-      const slug = m && slugs.get(resolvePath(file, m[1]));
-      if (!slug) throw new Error(`docs: ${file} links to ${token.href}, which is no page`);
-      token.href = `#/${slug}${m[2] ? `/${m[2]}` : ""}`;
+      if (token.type === "link") token.href = docLink(token.href, slugs, file);
     },
     renderer: {
+      image({ href, text }) {
+        const path = resolvePath(file, href);
+        const name = /^screens\/([\w-]+\.png)$/.exec(path)?.[1];
+        if (!name) return false;
+        const screen = assets.screen(name);
+        if (!screen) throw new Error(`docs: ${file} has no screenshot ${name}`);
+        const size = screen.width && screen.height ? ` width="${screen.width}" height="${screen.height}"` : "";
+        return `<img class="doc-screen" src="${escape(screen.src)}" alt="${escape(text)}"${size} loading="lazy" decoding="async">`;
+      },
       code({ text, lang }) {
         const m = /^dock(?:\s+(.*))?$/.exec(lang?.trim() ?? "");
         if (m) return dock(m[1]?.trim() ?? "", text, assets);
-        return `<pre class="doc-code"><code>${escape(text)}</code></pre>\n`;
+        return `<pre class="doc-code" data-language="${escape(lang ?? "")}"><code>${escape(text)}</code></pre>\n`;
       },
       heading({ tokens, depth }) {
         const inner = this.parser.parseInline(tokens);
@@ -89,6 +100,7 @@ export function render(source: string, slugs: ReadonlyMap<string, string>, file:
     },
   });
   return (md.parse(source) as string)
+    .replace(/<!-- bundle -->/g, '<div data-bundle-example><p>With JavaScript on, you can inspect the counter’s files and byte ranges here. You can also <a href="#/pack">pack the example yourself</a>.</p></div>')
     .replace(/<table>/g, '<div class="doc-table"><table>')
     .replace(/<\/table>/g, "</table></div>")
     .replace(/<!-- diagram:([\w-]+) -->/g, (_, name: string) => {
@@ -97,6 +109,8 @@ export function render(source: string, slugs: ReadonlyMap<string, string>, file:
       return `<figure class="diagram">${svg}</figure>`;
     });
 }
+
+export { apiPagePath } from "./doc-names.ts";
 
 /** A folder's title: "02-essays" → "Essays", "01-frame-protocol" → "Frame Protocol". */
 export const groupTitle = (folder: string) =>
@@ -127,6 +141,31 @@ export function docPages(sources: Record<string, string>, assets: DocAssets): { 
     return { slug: slugs.get(f)!, title, ...(folder && { group: groupTitle(folder) }), file: f, html: render(source, slugs, f, assets) };
   });
   return { top: pages.filter((p) => !p.group), grouped: pages.filter((p) => p.group) };
+}
+
+/** Display order and names shared by both readers. The folder names and historic top-level paths are stable.
+ * Essays are working notes in the gallery, separate from the published guides. */
+const SECTIONS = [
+  ["use", "Start here", "01-what-is-alto.md", "01-start-here"],
+  ["use", "Apps and files", "02-apps-and-files"],
+  ["use", "Projects", "02-projects"],
+  ["use", "AI and agents", "03-ai-and-agents"],
+  ["use", "Help and privacy", "04-help"],
+  ["build", "Get started", "05-building-apps"],
+  ["build", "Developer tools", "06-developer-tools"],
+  ["build", "How apps work", "02-web-apps-as-files.md", "07-app-development"],
+  ["build", "Embedding", "03-embed-an-app.md", "08-embedding"],
+] as const;
+
+export function guides(pages: ReturnType<typeof docPages>) {
+  const all = [...pages.top, ...pages.grouped];
+  const sections = SECTIONS.flatMap(([category, group, ...paths]) =>
+    paths.flatMap((path) => all.filter((p) => p.file.split("/")[0] === path).map((p) => ({ ...p, group, category }))),
+  );
+  for (const page of all) {
+    if (!page.file.startsWith("02-essays/") && !sections.some((p) => p.file === page.file)) throw new Error(`docs: add ${page.file} to a section`);
+  }
+  return sections;
 }
 
 /** An example's README: its title (its first line, a "# " heading) and the rest up to its first "## " section (Notes, for its readers). */

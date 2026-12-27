@@ -633,59 +633,6 @@ body {
   scroll-margin-top: calc(var(--header-h, 60px) + var(--space-12));
 }
 
-/* A page of the docs (Docs.tsx DocPage), and the way back over it. */
-.ex-doc {
-  max-width: 720px;
-  margin: 0 auto;
-  padding: var(--space-48) var(--space-24) 96px;
-}
-.ex-doc .ex-doc-back {
-  display: inline-block;
-  margin-bottom: var(--space-16);
-  color: var(--ink-muted);
-  text-decoration: none;
-}
-.ex-doc .ex-doc-back:is(:hover, :focus-visible) {
-  color: var(--ink);
-  text-decoration: underline;
-}
-
-/* The docs' list (Docs.tsx): a carousel a category, three cards a view (two, then one, as the page narrows). A card: its category's icon, its title, how it opens, and at its foot where it belongs and
-   how long it takes. */
-.ex-doc-cards {
-  --per: 3;
-  grid-auto-columns: calc((100% - (var(--per) - 1) * var(--space-16)) / var(--per));
-  gap: var(--space-16);
-}
-.ex-doc-cards > li {
-  min-width: 0;
-  scroll-snap-align: start;
-}
-.ex-doc-card {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: var(--space-4);
-  box-sizing: border-box;
-  width: 100%;
-  height: 100%;
-  min-height: 184px;
-  padding: var(--space-16);
-  border: 0;
-  border-radius: var(--radius-lg);
-  background: var(--fill);
-  color: inherit;
-  font: inherit;
-  text-align: start;
-  text-decoration: none;
-}
-.ex-doc-card:hover {
-  box-shadow: inset 0 0 0 100vmax var(--hover);
-}
-.ex-doc-card:focus-visible {
-  outline: 2px solid var(--ink);
-  outline-offset: -2px;
-}
 .ex-doc-icon {
   display: inline-flex;
   align-items: center;
@@ -697,48 +644,7 @@ body {
   background: var(--surface);
   color: var(--ink-secondary);
 }
-.ex-doc-card-title {
-  margin-top: var(--space-12);
-  font-size: 15px;
-  line-height: 22px;
-  font-weight: 500;
-}
-.ex-doc-card-text {
-  display: -webkit-box;
-  overflow: hidden;
-  color: var(--ink-muted);
-  font-size: 13px;
-  line-height: 18px;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 3;
-}
-.ex-doc-card-foot {
-  display: flex;
-  justify-content: space-between;
-  gap: var(--space-12);
-  width: 100%;
-  margin-top: auto;
-  padding-top: var(--space-12);
-  color: var(--ink-subtle);
-  font-size: 12px;
-  line-height: 16px;
-  font-variant-numeric: tabular-nums;
-  white-space: nowrap;
-}
-.ex-doc-card-foot > :first-child {
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-@container (max-width: 860px) {
-  .ex-doc-cards {
-    --per: 2;
-  }
-}
-@container (max-width: 560px) {
-  .ex-doc-cards {
-    --per: 1;
-  }
-}
+
 /* Demos (Demos.tsx): a carousel, a card a view. A card: what the step is and its three views' switch, then a window
    that shows the one picked. The window is the design system's AppExample without its own bar and edge. */
 .ex-demo-cards {
@@ -980,7 +886,7 @@ body {
   font-weight: 500;
 }
 /* A guide's diagram: the gallery's (apps/examples/gallery/diagram.css), drawn in this page's colours. */
-.ex-prose .diagram {
+.ex-prose :is(.diagram, .wbn-sample, .wbn-pending) {
   --fg: var(--ink);
   --muted: var(--ink-muted);
   --bg: var(--surface);

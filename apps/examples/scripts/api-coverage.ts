@@ -1,7 +1,7 @@
 // Verifies Alto's Reference (gallery/api/) against the codebase and reports coverage across Alto's public
 // boundaries: Frame Protocol, Web Sandbox, App SDK (@alto-os/sdk), Host API (@alto-os/host), and CLI (alto).
 //
-// Parses the live implementation files with Vite's AST parser to extract every `alto:*` wire message and `/__alto/*`
+// Parses the live implementation files with Vite's AST parser to extract `alto:*` protocol identifiers and `/__alto/*`
 // reserved sandbox endpoint, checks coverage across gallery/api/frame-protocol.md and gallery/api/web-sandbox.md,
 // and flags undocumented or stale entries. Alto's code outside the examples app links only to its pages and files
 // that are there (checkGalleryLinks).
@@ -13,7 +13,7 @@ import { existsSync, readFileSync, readdirSync, statSync } from "node:fs";
 import { join, relative, resolve } from "node:path";
 import { packageExports, parse, walk, type Node } from "./coverage.ts";
 import { NUMBERED } from "./examples.ts";
-import { PAGE_FILE, headingId } from "../gallery/doc-names.ts";
+import { apiPagePath, headingId, PAGE_FILE, REFERENCE_LEGACY_SLUGS, REFERENCE_SLUG } from "../gallery/doc-names.ts";
 import { Marked } from "marked";
 
 const APP_ROOT = resolve(import.meta.dirname, "..");
@@ -69,7 +69,7 @@ function parseFile(file: string): Node[] {
   return parse(relative(REPO_ROOT, file), readFileSync(file, "utf8"));
 }
 
-/** Extracts every wire `alto:*` string literal and the repo-relative source files that reference it. */
+/** Extracts the protocol’s `alto:*` string literals and the repo-relative source files that reference it. */
 function extractWireMessages(): Map<string, string[]> {
   const map = new Map<string, Set<string>>();
   for (const target of PROTOCOL_FILES) {
@@ -152,24 +152,17 @@ function extractBackticked(docs: { text: string }[], re: RegExp): Set<string> {
 function galleryRoutes(): Map<string, Set<string> | undefined> {
   const inline = new Marked();
   const routes = new Map<string, Set<string> | undefined>();
-  const docsRoot = join(APP_ROOT, "gallery/docs");
-  for (const file of walkFiles(docsRoot, /\.md$/)) {
-    const m = PAGE_FILE.exec(relative(docsRoot, file));
-    if (!m) continue;
-    // Each heading as the page renders it (gallery/Docs.tsx: its inline Markdown through marked), then its id.
-    const ids = new Set([...readFileSync(file, "utf8").matchAll(/^#{2,6} (.+)$/gm)].map((h) => headingId(inline.parseInline(h[1]) as string)));
-    routes.set(m[2], ids);
+  for (const root of [join(APP_ROOT, "gallery/docs"), API_DIR]) {
+    for (const file of walkFiles(root, /\.md$/)) {
+      const path = relative(root, file);
+      const slug = path === "web-sandbox.md" ? REFERENCE_SLUG : PAGE_FILE.exec(apiPagePath(path))?.[2];
+      if (!slug) continue;
+      // Use the same rendered heading IDs as the gallery. A heading on another page isn't a match.
+      const ids = new Set([...readFileSync(file, "utf8").matchAll(/^#{2,6} (.+)$/gm)].map((h) => headingId(inline.parseInline(h[1]) as string)));
+      routes.set(slug, ids);
+    }
   }
-  const refIds = new Set<string>(["file-format", "planned-surfaces"]);
-  const ff = readFileSync(join(APP_ROOT, "gallery/FileFormat.tsx"), "utf8");
-  for (const m of ff.matchAll(/<h[23]\s+id="([a-z0-9-]+)"/g)) refIds.add(m[1]);
-  for (const file of walkFiles(API_DIR, /\.md$/)) {
-    for (const h of readFileSync(file, "utf8").matchAll(/^#{2,6} (.+)$/gm)) refIds.add(headingId(inline.parseInline(h[1]) as string));
-  }
-  routes.set("reference", refIds);
-  for (const legacy of ["api-reference", "file-format", "frame-protocol-runtime", "frame-protocol-requests", "web-shim-origins", "web-shim-boot", "web-shim-maintenance"]) {
-    routes.set(legacy, refIds);
-  }
+  for (const legacy of Object.keys(REFERENCE_LEGACY_SLUGS)) routes.set(legacy, routes.get(REFERENCE_SLUG));
   const examples = join(APP_ROOT, "examples");
   for (const area of readdirSync(examples).filter((a) => NUMBERED.test(a)))
     for (const ex of readdirSync(join(examples, area)).filter((e) => NUMBERED.test(e))) routes.set(ex.replace(NUMBERED, "$2"), undefined);
@@ -293,22 +286,22 @@ function main() {
 
   const pct = (c: number, t: number) => (t ? `${Math.round((100 * c) / t)}%` : "100%");
   console.log(`Frame Protocol + Web Sandbox:`);
-  console.log(`  wire messages:   ${messages.covered.length}/${messages.total} (${pct(messages.covered.length, messages.total)})`);
-  console.log(`    Frame Protocol: ${report.surfaces.frameProtocol.messages} messages`);
-  console.log(`    Web Sandbox:    ${report.surfaces.webSandboxShim.messages} messages`);
+  console.log(`  identifiers:     ${messages.covered.length}/${messages.total} (${pct(messages.covered.length, messages.total)})`);
+  console.log(`    Frame Protocol: ${report.surfaces.frameProtocol.messages} identifiers`);
+  console.log(`    Web Sandbox:    ${report.surfaces.webSandboxShim.messages} identifiers`);
   console.log(`  sandbox paths:   ${endpoints.covered.length}/${endpoints.total} (${pct(endpoints.covered.length, endpoints.total)})`);
   if (messages.undocumented.length) {
-    console.error(`  undocumented messages:`);
+    console.error(`  undocumented identifiers:`);
     for (const m of messages.undocumented) console.error(`    - ${m} (${(codeMessages.get(m) ?? []).join(", ")})`);
   }
-  if (messages.stale.length) console.error(`  stale messages in docs: ${messages.stale.join(", ")}`);
+  if (messages.stale.length) console.error(`  stale identifiers in docs: ${messages.stale.join(", ")}`);
   if (endpoints.undocumented.length) console.error(`  undocumented endpoints: ${endpoints.undocumented.join(", ")}`);
   if (endpoints.stale.length) console.error(`  stale endpoints in docs: ${endpoints.stale.join(", ")}`);
   if (brokenLinks.length) {
     console.error(`Broken links into the examples app:`);
     for (const b of brokenLinks) console.error(`  - ${b}`);
   }
-  console.log(`\nOther planned API Reference surfaces:`);
+  console.log(`\nDeveloper reference:`);
   console.log(`  App SDK (@alto-os/sdk):   ${appSdk.covered}/${appSdk.total} exports (${appSdk.status})`);
   console.log(`  Host API (@alto-os/host): ${hostApi.covered}/${hostApi.total} exports (${hostApi.status})`);
   console.log(`  CLI (alto):               ${cliDocs.length ? "documented" : "planned"}`);

@@ -1,105 +1,150 @@
 # Embed an app in your website
 
-Any https website can run an Alto app, and so can a page on `localhost` while you build. There is no list to join. Your page becomes the app's shell: the app runs in Alto's sandbox, on an origin of its own, and your page decides what it may use.
+Put a working app on a page without giving it access to the rest of your site. You’ll make a small counter, turn it into one file and display it inside a React page. You can also [use a plain iframe](#without-react).
 
-This guide makes a small app, packs it into one file, and shows it on a page. You need Node.js 22.12 or later.
+There are two projects here. **The app** goes in `hello/`. **Your site** surrounds it and decides which services to offer. Only the site needs `@alto-os/host`. You don’t need an Alto account.
+
+If you downloaded this project, run `npm install` and `npm run dev` in the unzipped folder. Open the local URL and press **Add guest**. The script packs the app before starting Vite. The steps below show how to do it by hand.
 
 ## 1. Make a site
 
+Use Node.js 22.18 or later and npm. Run these in a macOS or Linux shell.
+
 ```sh
-mkdir my-site && cd my-site
+mkdir my-site
+cd my-site
 npm init -y
 npm install @alto-os/host react react-dom
-npm install -D @alto-os/sdk vite @vitejs/plugin-react
+npm install -D @alto-os/sdk vite@8
+mkdir hello
 ```
+
+If you already have a compatible site and a signed bundle, install `@alto-os/host` and skip to [showing the app](#4-show-it).
 
 ## 2. Write the app
 
-An app is a folder with an `index.html`. This one counts clicks and keeps the count in its own storage. Save it as `hello/index.html`:
+Save this as `hello/index.html`. This app has no framework, external assets or stored data.
 
-```html
+```html hello/index.html
 <!doctype html>
-<html>
+<html lang="en">
   <head>
-    <meta charset="utf-8" />
-    <title>Counter</title>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="color-scheme" content="light dark">
+    <title>Guest counter</title>
+    <style>
+      body { font: 1rem system-ui; margin: 1rem; }
+      output { display: block; font-size: 2rem; margin-bottom: .5rem; }
+      button { font: inherit; padding: .5rem 1rem; }
+    </style>
   </head>
   <body>
-    <p>Clicked <span id="n">0</span> times.</p>
-    <button id="b">Click</button>
+    Guests
+    <output aria-label="Guests">0</output>
+    <button>Add guest</button>
     <script>
-      let n = Number(localStorage.getItem("n") ?? 0);
-      const show = () => (document.getElementById("n").textContent = n);
-      document.getElementById("b").onclick = () => {
-        localStorage.setItem("n", ++n);
-        show();
+      const count = document.querySelector("output");
+      document.querySelector("button").onclick = () => {
+        count.value = String(Number(count.value) + 1);
       };
-      show();
     </script>
   </body>
 </html>
 ```
 
-Any built web app works the same way: point the next step at its build folder.
-
 ## 3. Pack it
 
-`alto-sdk pack`, from the `alto-sdk` command `@alto-os/sdk` brings, turns the folder into one web bundle (`.wbn`):
+From `my-site`, run the command that comes with `@alto-os/sdk`.
 
 ```sh
 npx alto-sdk pack hello --out public/hello.wbn
 ```
 
+Check for `public/hello.wbn`. Vite serves this at `/hello.wbn`. Pack again when you edit the app. To pack an existing website, replace `hello` with its **built** folder containing `index.html`. Everything you include can be read by a visitor. Keep private configuration and keys outside it.
+
 ## 4. Show it
 
-`<AltoApp>` works like `<iframe src>`: give it the bundle's URL. Save this as `main.jsx`:
+Create `index.html` in `my-site`, beside the `hello` directory. This is the outer page.
 
-```jsx
-import { createRoot } from "react-dom/client";
-import { AltoApp } from "@alto-os/host/react";
-
-createRoot(document.getElementById("root")).render(
-  <AltoApp src="/hello.wbn" style={{ width: 400, height: 200 }} />,
-);
-```
-
-The page, `index.html`:
-
-```html
+```html index.html
 <!doctype html>
-<html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Front desk</title>
+  </head>
   <body>
+    <h1>Front desk</h1>
     <div id="root"></div>
     <script type="module" src="/main.jsx"></script>
   </body>
 </html>
 ```
 
-And `vite.config.mjs`:
+Save this as `main.jsx` beside it.
 
-```js
-import { defineConfig } from "vite";
-import react from "@vitejs/plugin-react";
+```jsx main.jsx
+import { createRoot } from "react-dom/client";
+import { AltoApp } from "@alto-os/host/react";
 
-export default defineConfig({ plugins: [react()] });
+createRoot(document.getElementById("root")).render(
+  <AltoApp
+    src="/hello.wbn"
+    title="Guest counter"
+    style={{ width: "100%", height: 200, border: 0 }}
+    onError={(error) => console.error(error.code, error.message)}
+  />
+);
 ```
 
-Start it:
+Start the site.
 
 ```sh
 npx vite
 ```
 
-Open the address Vite prints. Click the button a few times, then reload the page: the count is still there.
+Open the local address Vite prints. Look for **Front desk** and press **Add guest** twice. The count should be **2**. Refresh to start again at zero. When you’re done, stop Vite with Ctrl+C.
 
 ## What happened
 
-- `<AltoApp>` added a frame on `https://<hash of the bundle's URL and your page's origin>.apps.auiusercontent.com`. Each app gets an origin of its own for your page, so your page and the app can't read each other's DOM, storage or cookies. They talk only through messages.
-- The sandbox ran the bundle only after checking that its URL is on your page's own origin. Another site can't run its code as your app.
-- The count lives in the app's storage on that origin. The browser keeps it separate for each site that embeds the app, and it is only a cache: Safari clears an embedded app's localStorage and IndexedDB every time it quits. Keep what must last in Alto files (LiveWorkers).
+Your page ran `<AltoApp>`. It opened the counter in a sandboxed frame on its own origin. The heading belongs to your page. The number and button belong to the app. The two can exchange messages, but neither can read the other’s DOM or browser storage directly.
 
-An unsigned bundle's identity is its URL. Move or rename the file and it becomes a new app, with empty storage. For an app that other sites embed, or one whose data should survive a move, sign it with your own key (`alto sign`). A signed app's identity is its DID, and it runs from any URL.
+For this **unsigned** bundle, the site must serve the file from its own origin, including the port. Whoever controls the URL controls the app. The URL without its query and fragment identifies it. Moving it to another path or embedding it from another site gives it separate storage. Treat frame storage as a cache. [Use a file](07-app-development/03-live-files.md) for data you need to keep.
+
+## Without React
+
+In a page with `<iframe title="Guest counter"></iframe>`, use `embedApp` from a JavaScript module built by your site.
+
+```js
+import { embedApp } from "@alto-os/host";
+
+const frame = document.querySelector("iframe");
+const counter = embedApp(frame, {
+  src: "/hello.wbn",
+  onError: (error) => console.error(error.code, error.message),
+});
+
+// Call counter.destroy() when the page removes the frame.
+```
+
+## Serve a signed bundle
+
+[Sign the app](06-developer-tools/03-distribute.md) when other sites should embed it or when you need the same app identity across URL changes. Point `src` at the signed file. Set `did` to the expected signer’s ID to reject a different app at that address. A signed bundle can also be passed as bytes.
+
+- Serve the bundle over HTTPS from a public host on port 443. Set `Access-Control-Allow-Origin: *` so the page and the sandbox can both read it.
+- Support byte ranges. A request for `Range: bytes=0-65535` should return `206 Partial Content` and the original bytes up to that limit. Otherwise the browser may have to download the whole file.
+- Keep each release at a stable URL. The sandbox may read a file later, when someone first opens a particular screen. A cached start doesn’t mean every screen works offline.
+
+## If the frame stays blank
+
+1. Confirm the bundle request returns a file. Some servers return the site’s HTML for a missing `.wbn`. Check your production base path too.
+2. Check the browser console for `onError` and frame or connection policy errors. Use HTTPS or a local development address such as `http://localhost:5173`. The default sandbox uses subdomains of `apps.auiusercontent.com`.
+3. Give the frame a visible height and check whether a browser setting or extension blocks the frame or its service worker.
 
 ## Next
 
-`<AltoApp>` also takes `services`, `permissions`, `spendLimit` and `colorScheme`: what the app may use, and how it looks next to your page. The examples here show each one running beside its source: [AI in an app](#/ai), [Asking for permission](#/permissions), [Spend limit](#/spend-limit) and [Light and dark](#/color-scheme). [The package's README](https://www.npmjs.com/package/@alto-os/host) has every option.
+Follow the [host guide](08-embedding/01-host-options.md) to set the theme, handle permissions and show errors. For an AI app, [connect a service](08-embedding/02-provide-ai.md) and enforce usage limits on your server.
+
+See the [plain JavaScript example](#/without-react), [light and dark modes](#/color-scheme), [permission prompts](#/permissions) and [a spend limit](#/spend-limit).

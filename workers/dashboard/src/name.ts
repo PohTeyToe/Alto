@@ -12,5 +12,5 @@ export const DOCS = "/docs";
 /** Whether Alto's repository is open: on, the links to SOURCE show (Help, and the foot of Explore). Turn it on with the repository. */
 export const SOURCE_OPEN: boolean = false;
 export const SOURCE = "https://github.com/assistant-ui/alto";
-/** What Alto offers agents, in the docs: What is Alto. */
-export const AGENTS_DOCS = `${DOCS}/what-is-alto`;
+/** The guide opened from Build with agents in a new tab and in Developer. */
+export const AGENTS_DOCS = `${DOCS}/build-with-agents`;

@@ -1,6 +1,16 @@
 # React and Vite
 
-`vite build` packs this app into `dist/app.wbn`. A coding agent added `alto()` to [vite.config.ts](app/vite.config.ts). This page embeds the bundle with `<AltoApp src="/apps/hello.wbn" />`.
+Add one plugin to a Vite app to share it as a single file. The app is a React counter. Click twice to check that the button works inside Alto.
+
+The [Vite config](app/vite.config.ts) keeps `react()` and adds `alto()` from `@alto-os/sdk/vite`. Each production build writes `dist/app.wbn`. You can send someone the bundle without sending them your project or asking them to run a server.
+
+## Try it
+
+1. Open the counter and click **Clicked 0 times** twice. Look for **Clicked 2 times**.
+2. In `app/src/main.tsx`, change `Hello` to `Welcome`.
+3. Run `npm run build` again from `app/`. Reopen the new build. Check for **Welcome** and a count of zero.
+
+The count lives in React state. To keep it across visits or share it between people, [give the app a file](#/live-files).
 
 ## Notes
 

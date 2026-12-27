@@ -208,7 +208,7 @@ export async function keepSalt(fresh?: string, options: KeepSaltOptions = {}): P
 
 /**
  * An applied update is the copy the sandbox holds now, whole (stored under `hash`, the SHA-256 of its bytes; `build`,
- * the SHA-512 of its .wbn): this page's records of the app say so, so an open without the network asks for that build
+ * the SHA-256 of its integrity section): this page's records of the app say so, so an open without the network asks for that build
  * by it, not the one it replaced. The next open with the network reads the URL as usual (no direct open).
  */
 function noteApplied(did: string, hash: string, build: string, manifest: ManifestInfo, release: Release) {

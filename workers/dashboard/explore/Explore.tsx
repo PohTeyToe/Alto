@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, type MouseEvent } from "react";
+import { lazy, Suspense, useEffect, useMemo, useState, type MouseEvent } from "react";
 import docs from "virtual:docs";
 import legal from "virtual:legal";
 import storeApps from "virtual:store-apps";
@@ -7,7 +7,7 @@ import { AppDetails, AppSheet, type App } from "./AppDetails";
 import { AppIcon } from "./AppIcon";
 import { Apps } from "./Apps";
 import { demoPath, demos } from "./Demos";
-import { DocPage, Docs, docIcon, docName, docPath, plainPress, toHeading } from "./Docs";
+import { docIcon, docName, docPath, plainPress, toHeading } from "./doc-list";
 import { AltoForMac } from "./AltoForMac";
 import { MAC_TITLE } from "./mac-words";
 import { SearchPreview, type Found } from "./SearchPreview";
@@ -16,6 +16,8 @@ import { LANGUAGES, choose, chosen, detected, setTheme, theme } from "./strings"
 import { leave, signIn } from "../src/lib/sign-in";
 import { FOR_GUESTS } from "../src/lib/public-apps";
 import { SOURCE, SOURCE_OPEN, STORE_NAME } from "../src/name";
+
+const Docs = lazy(() => import("./Docs"));
 
 /** The docs were Explore's until Dec 2026, at #docs and #docs/<slug>: links to them go on to their own pages. */
 export const docsLink = () => /^#docs(?:\/[\w-]+)?$/.exec(location.hash)?.[0].replace("#", "/");
@@ -94,12 +96,12 @@ export function Explore({ shell }: { shell?: InShell }) {
   const doc = docs.find((d) => d.slug === docAt(path));
   /** To another of them, without a page load. */
   const turnTo = (to: string, replace = false) => {
-    // Already on that page, it is drawn; else the page goes there once it is.
-    if (to.includes("#")) toHeading(to.slice(to.indexOf("#")));
+    // When only the anchor changes the reader stays mounted. Other anchors are handled by the new page.
+    if (to.includes("#") && to.split("#")[0] === path) toHeading(to.slice(to.indexOf("#")));
     if (shell) return shell.go(to, replace);
     history[replace ? "replaceState" : "pushState"](null, "", to);
     setPath(location.pathname);
-    if (!location.hash) scrollTo(0, 0);
+    if (!location.hash) scrollTo({ top: 0, behavior: "instant" });
   };
   useEffect(() => {
     const linked = page === "explore" && docsLink();
@@ -149,7 +151,7 @@ export function Explore({ shell }: { shell?: InShell }) {
     emptyLabel: t.noMatch,
     groups: [
       { label: t.apps, items: apps.map((app, i) => ({ id: `app-${i}`, label: app.name, keywords: [app.description, app.finds ?? ""], media: <AppIcon name={app.name} {...(app.icon && { icon: app.icon })} size={20} /> })) },
-      { label: t.docs, items: docs.map((d) => ({ id: `doc-${d.slug}`, label: docName(d), keywords: [d.summary], media: <Icon name={docIcon(d)} size={20} /> })) },
+      { label: t.docs, items: docs.map((d) => ({ id: `doc-${d.slug}`, label: docName(d), keywords: [d.summary, ...d.headings.map((h) => h.title)], media: <Icon name={docIcon(d)} size={20} /> })) },
       { label: t.demos, items: demos.map((d) => ({ id: `demo-${d.slug}`, label: d.title, keywords: [d.summary], media: <Icon name={d.icon} size={20} /> })) },
     ],
     // Beside the list: the result the pointer or the arrow keys are on.
@@ -201,8 +203,9 @@ export function Explore({ shell }: { shell?: InShell }) {
         {page === "explore" ? (
           <Apps apps={apps} t={t} open={open} onDetails={showDetails} beside={shell && { open: shell.detailed }} added={added} adding={adding} end={shell && <IconButton icon="search-01" label={t.searchAlto} onClick={() => setFinding(true)} />} catalog={shell?.store?.catalog} docs={{ href: "/docs", onClick: link("/docs", t.docs).onClick }} />
         ) : page === "docs" ? (
-          // One that isn't there is the list, as the worker's 404 for it says.
-          doc ? <DocPage doc={doc} t={t} go={turnTo} /> : <Docs t={t} go={turnTo} />
+          <Suspense fallback={<div className="ex-explore" role="status">{doc?.title ?? t.docs}</div>}>
+            <Docs doc={doc} missing={!doc && !!docAt(path)} t={t} go={turnTo} />
+          </Suspense>
         ) : isLegal(page) ? (
           // In English in every language: the one text there is.
           <article data-deploy-check="legal" className="ex-prose ex-legal" lang="en" dangerouslySetInnerHTML={{ __html: legal[page].html }} />

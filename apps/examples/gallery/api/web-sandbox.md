@@ -1,122 +1,151 @@
-## App Identity
+## App identity
 
-Every signed Alto app is identified by a **Decentralized Identifier (DID)** declared in its manifest (`alto.did`). The DID—not the URL where a `.wbn` file happens to be hosted—defines who the app is, which keys are allowed to sign updates for it, and which isolated browser origin holds its data.
+The sandbox runs each app in an iframe. It checks which app is opening, which page is showing it and which local copy belongs to that pair. A service worker serves the app’s files from that copy. For a working example start with [Embed an app](#/embed-an-app).
+
+A signed bundle carries a **decentralized identifier** (DID). A publisher can specify the identity in the [manifest](#/manifest) or when signing. Moving the same signed app to another download URL can keep its identity. Signing as a different DID normally creates a different app.
 
 ### Supported DID methods
 
-Alto accepts canonical DIDs across three methods. Anything outside these canonical forms is rejected before verification or origin hashing.
+| Method | Where Alto checks the key | What to plan for |
+| --- | --- | --- |
+| `did:key` | The public key is part of the identifier. | Simple release with no identity server. Replacing the key changes the DID. |
+| `did:web` | `https://<host>/.well-known/did.json`, or `https://<host>/<path>/did.json` for a path such as `did:web:example.com:apps:reader`. | A public domain and continued hosting of the document. |
+| `did:plc` | `https://plc.directory/<did>`. Alto accepts a 24-character lowercase base32 identifier after the prefix. | Control of the PLC identity and its signing entry. |
 
-| Method | Format | Key source | Typical use |
-|---|---|---|---|
-| **`did:key`** | `did:key:z82L…` | The DID itself (**ECDSA P-384**, multicodec `0x1201`, compressed 49-byte point, base58btc). Needs no network. Ed25519 `did:key`s (`z6Mk…`, multicodec `0xed01`) made before the switch still open; P-256 `did:key`s are rejected. | Local apps, dev builds, and anonymous or key-pinned apps. |
-| **`did:web`** | `did:web:<host>[:<path>…]` | `https://<host>/.well-known/did.json` (or `/<path>/did.json`). Public hostnames only; no ports or private/local hosts. | Published apps anchored to a domain name. |
-| **`did:plc`** | `did:plc:<24 base32 chars>` | `https://plc.directory/<did>` | Domain-independent apps with cryptographic key rotation via PLC. |
+For web and PLC identities, the browser requests the document directly without credentials or redirects. Allow cross-origin reads with `Access-Control-Allow-Origin: *`, keep it within 64 KiB and serve it promptly. A first open needs the publisher to be reachable. The cloud also checks identities for builds it deploys.
 
 ### Signing keys & rotation
 
-Alto signs new bundles with **ECDSA P-384 (`ES384`, SHA-384)**. Other 256-bit NIST curves (such as P-256) and secp256k1 are rejected:
+Use [`alto keygen`](#/release-commands/keygen-and-sign) to generate a key and see a sample domain document. New CLI keys use P-384. Alto still accepts older Ed25519 keys. A valid signature establishes who can update the app. It doesn’t tell you what the app will do with access you grant.
 
-- For **`did:key`**, new keys are **P-384** (`z82L…`). Ed25519 `did:key`s (`z6Mk…`) are still accepted and verified: a `did:key` can never rotate its key, so refusing them would strand the apps already made with one and their data.
-- For **`did:web`**, valid signing keys are P-384 (or legacy Ed25519) keys listed in the document's `assertionMethod` (embedded or referenced via `<did>#fragment` in the same document's `verificationMethod`), with `controller === did`.
-- For **`did:plc`**, valid signing keys are the P-384 (or legacy Ed25519) `verificationMethod` entry `<did>#alto` (or legacy `<did>#appos`) with `controller === did`.
+For `did:web` the document ID must match. Its `assertionMethod` can include signing methods directly or reference entries in `verificationMethod` by their full IDs. The method’s controller must be that DID. For `did:plc` the signing method is named `<did>#alto`. Older documents can use `#appos`.
 
-A bundle must be signed by a key the DID currently lists. When a publisher rotates keys in their `did:web` document or PLC log, subsequent builds signed by the new key update seamlessly in place while keeping the app's existing origin and storage.
+To rotate a domain key, publish the new verification method before distributing builds that depend on it. Check an installed copy and a fresh install. A copy whose signer is no longer authorized can stop opening. Keep a working update path available.
 
-Browsers fetch `did:web` and `did:plc` documents directly from the publisher (with CORS), never through an Alto proxy, so no central server sees which apps a user opens.
+The current runtime can recheck keys after ten minutes. An already verified web or PLC copy can use a cached identity for **less than seven days** since its last successful check if the publisher can’t be reached. This doesn’t promise that the entire app or a hosted file works offline. If you see a publisher error, reconnect and retry before clearing storage.
 
 ### Update feeds & build floor
 
-A `did:web` or `did:plc` document can also publish a service entry with `"type": "AltoUpdates"`:
+A web or PLC document can include a service like the following in its `service` array. Only raise the minimum when a working build is available to everyone who needs it.
 
 ```json
 {
   "type": "AltoUpdates",
-  "serviceEndpoint": "https://example.com/updates.json",
+  "serviceEndpoint": "https://example.com/releases/updates.json",
   "minimumBuild": 50
 }
 ```
 
-- **`serviceEndpoint`:** Overrides the bundle's `alto.update` URL as the app's stable update feed.
-- **`minimumBuild`:** Sets a global build floor across every device. Any copy below that build refuses to run until updated, giving publishers a way to stop a broken or compromised release.
+The first supported HTTPS feed from the matching document takes precedence over `alto.update` for stable updates. Keep the addresses consistent. The highest valid `minimumBuild` in those service entries is the publisher’s floor. A check that learns this floor can refuse an older app. Offline devices may learn about it later.
+
+The manifest’s `alto.minimumBuild` applies as a copy runs that release. Use increasing integer builds across all channels. [Publish a feed and test an update](#/distribute).
 
 ### Unsigned & URL apps
 
-Two non-DID app kinds are identified by their normalized URL (origin + path, no query or fragment) instead of a DID:
+| Source | What identifies the copy | How changes arrive |
+| --- | --- | --- |
+| Unsigned `.wbn` embedded on a site | The bundle URL on the parent’s origin, without query or fragment | The site serves different bytes at that URL |
+| A remote web app | The normalized base URL on a public HTTPS site | The remote site serves its own paths |
 
-- **Unsigned `.wbn` embeds:** Allowed only via `@alto-os/host` when served from the embedding site's own origin (`https:`, or local `http:` on `localhost` / `127.0.0.1`).
-- **URL-served (`remote`) apps:** Live web servers opened directly by URL rather than from a `.wbn` bundle.
+A remote base ends in `/`. A last segment containing a dot is treated as a filename. For example, `https://example.com/pad/index.html` identifies `https://example.com/pad/`. Don’t rely on query strings to separate installations. Plan for cross-origin fetches without the visitor’s site cookies.
 
-Neither kind has a publisher signature, update feed, or salted origin.
+Neither source has a publisher signature. Use a different path for a different unsigned app. [Choose the right embed source](#/host-options/pick-a-source).
 
 ## Origins
 
-Alto's security model assumes every app runs under its own isolated origin derived from its DID (and the host embedding it). On the web, the sandbox maps each app onto a dedicated subdomain under a wildcard host:
+A site at `https://news.example.com` and a site at `https://tools.example.com` get separate local copies even if both embed the very same bundle. Changing the port on localhost also changes the copy. This is often why an app that saved something yesterday looks empty in a different test environment.
 
-```text
-https://<label>.<suffix>
-```
-
-Allowed suffixes (`APP_HOST_SUFFIXES`) are `apps.auiusercontent.com` in production and `localhost` for local development. There are no trusted shells: Alto's own dashboard, any `https://` website embedding an app through `@alto-os/host`, local dev servers, and nested Alto apps all follow the exact same origin rules.
+A local copy can still connect to the same **hosted file** if the host and permissions allow it. The browser origin describes local storage. The file’s host and membership determine access to that file.
 
 ### Hostname structure
 
-The sandbox uses three kinds of subdomains. App labels are always **52 lowercase base32 characters** (the full 256 bits of a SHA-256 digest, with no hyphens), so reserved names containing a hyphen can never collide with an app.
+In production an app usually runs at `https://<label>.apps.auiusercontent.com`. The local sandbox uses `localhost`. App labels are 52 lowercase base32 characters. Reserved services have distinct names.
 
-| Kind | Hostname | Purpose |
-|---|---|---|
-| **App origin** | `<52 base32 chars>.<suffix>` | One parent's isolated copy of one app. Holds the app's Service Worker, cached bundle files, and private browser storage. |
-| **Keep origin** | `appos-keep.<suffix>` | Stores a backup of each parent's secret salt (`alto:keep-salt` / `alto:salt`) and serves `/__alto/warm`. Never runs apps. |
-| **Companion origin** | `<52 base32 chars>-companion.<suffix>` | Untrusted extension host beside an app (such as VS Code extensions). Separate storage, read-only verified bundle, no shell access. |
+| Name before the suffix | What runs there |
+| --- | --- |
+| `<label>` | The app’s service worker, bundle and browser storage for one copy |
+| `appos-keep` | A separate store for a site’s salt |
+| `<label>-companion` | An optional separate origin for code such as editor extensions |
 
 ### Unsalted origins
 
-When a parent does not supply a salt—or for unsigned bundles and URL-served (`remote`) apps—the app's origin label is derived deterministically from the app's identifier (`id`, either a DID or normalized URL) and the direct parent's origin:
+An embed with no salt derives its label from the app ID and the **immediate** parent origin. That includes the port. If an Alto app embeds another, the outer app is the inner app’s parent. Unsigned and remote sources use this form.
 
-```text
-label = base32(SHA-256(JSON.stringify([id, parentOrigin]))).slice(0, 52)
-```
-
-Because `parentOrigin` is hashed in, two different sites embedding the same app get completely separate browser storage and cookies. If an app embeds another app, the outer app's own `<label>.<suffix>` is the `parentOrigin`, so nesting folds into a fixed 52-character label at any depth.
+Use [`copyOrigin`](#/host-loader/copyorigin) to compute the expected origin. Pass a signed app’s DID, an unsigned bundle URL or a remote source. For a signed app on a website without a salt, [`alto origin`](#/release-commands/origin) can also print it.
 
 ### Salted origins
 
-With an unsalted origin, anyone who sees the subdomain (for example, in DNS logs or browser history) can hash `[did, parentOrigin]` and tell which app is running. Alto's shell—and any `@alto-os/host` embedder that passes a `salt`—uses a **salted origin** for signed (`did:`) apps instead.
+Alto’s shell uses a salt for signed apps. Sites can opt in by passing `salt` to the [host API](#/host-api). Keep the same value between visits. A different salt can mean a different local copy even with the same app and parent.
 
-Each install generates a random 32-byte secret `salt` (43 base64url characters). To avoid ever sending that master `salt` into an app's origin, the label is computed in three steps:
-
-```text
-copyKey = base64url(HMAC-SHA-256(salt, "apps:copy-key\n" + did))
-chain   = base64url(SHA-256(JSON.stringify(["apps:chain", parentOrigin, copyKey])))
-label   = base32(SHA-256(JSON.stringify(["apps:chained", chain, did]))).slice(0, 52)
-```
-
-1. **Per-app `copyKey`:** The parent sends only `copyKey` (via `postMessage` on boot and erase), never the raw `salt`. Even if a compromised app reads its `copyKey`, it cannot derive the salt or any other app's origin.
-2. **Two-step `chain` → `label`:** Splitting the hash lets an app prove its identity to an outside service without revealing the parent origin or the salt. The Service Worker exposes `{ did, chain }` at `/__alto/proof`; any verifier can recompute `labelInChain(did, chain)` and confirm it matches the browser's `event.origin`.
-3. **Privacy, not isolation:** Salt secrecy only hides which app is on which subdomain. Actual data isolation still comes from the boot page verifying the browser-reported `event.origin` of `window.parent`.
+The parent derives a value for that app and sends it to the sandbox during boot. It keeps the site’s salt to itself. An origin proof at `/__alto/proof` can identify a signed app on a salted copy. Other copies can return 404. A proof doesn’t establish a person’s membership in a hosted file.
 
 ### Backup salt origin (`appos-keep`)
 
-Alto keeps its 32-byte salt in the dashboard's own IndexedDB, and backs up a copy on the dedicated `appos-keep.<suffix>` origin via a hidden boot iframe (`alto:keep-salt` / `alto:salt`).
-
-If the dashboard's own storage is cleared while app origins survive, Alto recovers the same salt from `appos-keep` so existing apps reopen on the same origins with their data intact. The first salt stored for a given `parentOrigin` sticks.
-
-The same `appos-keep` origin also serves `GET /__alto/warm` (`204 No Content`), which the shell loads ahead of time to warm the browser's cross-site subframe HTTP/2 connection pool without leaking any app's subdomain to DNS.
+Alto saves a salt locally and asks the separate keep origin to remember it. `alto:keep-salt` and `alto:salt` are the request and answer. A site can use [`keepSalt`](#/host-loader/copyorigin) to recover an existing value if the browser retained it. It can’t recover deleted files or browser data.
 
 ### Companion origins
 
-An app that hosts untrusted third-party code (such as editor extensions) can open pages on its companion origin:
-
-```text
-https://<app-label>-companion.<suffix>
-```
-
-Because it is a different origin from `<app-label>.<suffix>`, the companion gets its own isolated browser storage and cannot touch the app's IndexedDB, cookies, or shell `postMessage` bridge. Its Service Worker serves the app's verified bundle read-only (obtained from the app via `/__alto/companion`), and pages only load when framed by the owning app with a single-use `?alto-companion=<nonce>` token.
+A companion has its own origin and storage. The owning page can give it read-only access to the verified app bundle. It doesn’t inherit the app’s bridge to the shell. This is a specialized runtime feature. Use [normal embedding](#/host-api) to show another Alto app.
 
 ### Parent frame policy
 
-On boot and erase, the sandbox locks onto the browser-populated `event.origin` of the first `postMessage` from `window.parent` and checks whether that parent is allowed to frame apps:
+The sandbox checks the browser-reported parent origin and the app’s label for that parent. Use HTTPS. For local development the parent can use HTTP on `localhost` or `127.0.0.1`. A nested app can frame an app of its own. An app origin opened as a top-level page can’t do this.
 
-- **Allowed:** Any `https:` origin, `http://localhost:*`, `http://127.0.0.1:*`, or another Alto app origin (`<52 base32 chars>.<suffix>`) when itself running inside a parent frame.
-- **Refused:** Opaque origins (`"null"`, `file:`, `data:`, sandboxed iframes without `allow-same-origin`), non-local `http:` origins, and an Alto app origin opened top-level (`window.parent === window.top`).
+Opaque origins, including a local `file:` page, can fail with `refused-parent`. Serve the parent through a local development server and let the host library create or manage the application frame.
 
-Refused parents receive `alto:error` with `code: "refused-parent"` and nothing boots.
+## Boot and storage
+
+These are diagnostic details for shell authors. The identifiers below can change during the alpha. Use [the loader](#/host-loader/loadapp) to manage them. [Frame messages](#/frame-protocol) cover the application after launch.
+
+### Opening a copy
+
+1. A stored copy can open directly. If it can’t, `alto:empty` tells the parent to take the normal boot path.
+2. The boot page announces `alto:ready` and its boot version. The parent can send `alto:prepare` to start preliminary work while a download runs.
+3. The parent chooses a source. The sandbox checks it and replies `alto:loaded`. The parent can acknowledge with `alto:loaded:reply` before navigation. A refusal returns `alto:error` with a code and message.
+4. The app document takes over. Its first paint and the availability of its data are separate events.
+
+| Parent request | What the boot page opens |
+| --- | --- |
+| `alto:open` | A specific stored bundle. `alto:need-bundle` asks for bytes if the stored copy can’t satisfy the request. |
+| `alto:load` | The supplied signed bundle |
+| `alto:load-range` | A signed bundle at a URL. The host can read its header and manifest while the rest arrives. |
+| `alto:load-url` | An unsigned bundle supplied with its same-origin URL |
+| `alto:remote` | An app served by a web origin |
+
+For a streamed open, the boot page can send `alto:stream-range` to its service worker. `alto:stream-ended` and `alto:stream-report` let the app page collect the result. `alto:gone` can trigger an update check if the server no longer has the requested build.
+
+### Updates and removal
+
+`alto:stage` asks the sandbox to check an update and optionally store it. `alto:staged` reports the version, build when available and whether it was applied. It doesn’t replace the current document. [Stage an update](#/host-loader/stageapp).
+
+`alto:erase` removes the parent’s local copy. A dedicated removal page can report `alto:erase-step` progress. `alto:erased` confirms completion. Deleting local app data is separate from [moving a file to Trash](#/copies-and-trash).
+
+### Moving local data
+
+A change in app identity normally starts a new copy. For a verified identity move or a change in how the runtime names origins, the shell can coordinate a transfer. This is an internal migration, unavailable to ordinary app code.
+
+- `alto:carry` starts the transfer. The old page sends `alto:carry-ready`. The two copies use `alto:carry-out` to request and return data. The service worker can count other open pages with `alto:open-pages`.
+- After checking the imported data, the destination sends `alto:carry-done`. The old page confirms with `alto:carry-noted`. The shell receives `alto:carried` with counts.
+- `alto:carry-busy` means another page may still be using the copy. Close other tabs with that app and retry. `alto:carry-refused` and `alto:carry-failed` signal refusal or failure. Keep existing data until you’ve checked the destination.
+
+### Companion lifecycle
+
+`alto:companion-hello` and `alto:companion-bundle` coordinate the app and companion. `alto:companion-allow` and `alto:companion-pin` tie a companion page to the selected build. `alto:companion-erase` and `alto:companion-erased` coordinate removal.
+
+## Reserved paths
+
+Keep these paths out of app routes. The sandbox handles the entire `/__alto/` prefix. A network trace can show the following requests during opening, updates and removal.
+
+| Path | Purpose |
+| --- | --- |
+| `/__alto/boot.html` | Start or check a copy |
+| `/__alto/boot-hash.txt` | Identify the boot script for the sandbox’s content security policy |
+| `/__alto/sw.js` | Register the service worker |
+| `/__appos/sw.js` | Retire a worker registered under the earlier name |
+| `/__alto/open` | Open a stored app directly |
+| `/__alto/proof` | Read an origin proof when available |
+| `/__alto/warm` | Warm a connection. A 204 response is expected. |
+| `/__alto/assets/` and `/__alto/fonts/` | Sandbox scripts and fonts |
+| `/__alto/companion` and `/__alto/companion-relay.js` | Start a companion and forward its bundle |
+| `/__alto/carry.html` | Transfer a copy’s data during a move |
+| `/__alto/erase.html` and `/__alto/clear` | Remove a copy and clear site data |

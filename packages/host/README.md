@@ -223,8 +223,8 @@ It does what Alto's shell does to open an app: the bundle read (by range from it
 the app's page when this page saw its sandbox store that build, the boot page started beside the read when `did` is
 known, the build pin, the trust record (`trustStore`, kept from an answer only as this page's own read of the DID
 confirms it, and the DID read again while the app runs), and the frame shown at the page's first paint. `bundle` is
-`{ url, did?, hash? }`, `{ bytes, did? }` or `{ remote, start? }`. `hash` (the build, SHA-512 of the inner
-`.wbn`) is for a URL that serves one build: only it runs. A host the sandbox couldn't read (Chrome keeps a public
+`{ url, did?, hash? }`, `{ bytes, did? }` or `{ remote, start? }`. For a signed URL that serves just one build,
+pin it with `hash`. Use the feed entry’s `hash` or `LoadedBundle.build` (SHA-256 of the integrity section). A host the sandbox couldn't read (Chrome keeps a public
 site's frames, the sandbox's among them, from hosts on a private address) is read whole by this page for the next week. Everything
 the loader doesn't take itself (the boot, `alto:painted`, `alto:hold`, `alto:release`, `alto:location`,
 `alto:restart`) goes to `onMessage`; answer what waits on an answer. Also: `onReady(app)` once the bundle checks out,

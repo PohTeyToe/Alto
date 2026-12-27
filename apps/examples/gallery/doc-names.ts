@@ -4,6 +4,20 @@
 /** A page's file, relative to gallery/docs or gallery/api: [<nn>-<folder>/]<nn>-<slug>.md, its slug its route (#/<slug>). */
 export const PAGE_FILE = /^(?:([\w-]+)\/)?\d+-([\w-]+)\.md$/;
 
+/** The SDK and shell source link to frame-protocol.md by its original path. Order it with the platform pages. */
+export function apiPagePath(file: string) {
+  return file === "frame-protocol.md" ? "06-platform/02-frame-protocol.md" : file;
+}
+
+export const REFERENCE_SLUG = "spec";
+
+/** Legacy slugs mapped to heading IDs on #/spec. */
+export const REFERENCE_LEGACY_SLUGS: Readonly<Record<string, string>> = {
+  reference: "",
+  "api-reference": "",
+  "web-shim-origins": "origins",
+};
+
 /** A heading's id, from its rendered HTML: its text, lowercased, with runs of anything else as one hyphen. */
 export const headingId = (html: string) =>
   html

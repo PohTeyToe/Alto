@@ -1,17 +1,10 @@
-// The single-page Alto Reference specification (#/reference) and its sticky left-hand agenda.
+// The single-page Alto Reference specification (#/spec) and its sticky left-hand agenda.
 import { Marked } from "marked";
 import { useEffect, useState } from "react";
-import { headingId } from "./doc-names.ts";
+import { headingId, REFERENCE_SLUG } from "./doc-names.ts";
 import webSandboxMd from "./api/web-sandbox.md?raw";
 
-export const REFERENCE_SLUG = "spec";
-
-/** Legacy slugs mapped to heading IDs on #/spec. */
-export const REFERENCE_LEGACY_SLUGS: Readonly<Record<string, string>> = {
-  reference: "",
-  "api-reference": "",
-  "web-shim-origins": "origins",
-};
+export { REFERENCE_SLUG, REFERENCE_LEGACY_SLUGS } from "./doc-names.ts";
 
 export interface AgendaItem {
   id: string;
@@ -162,17 +155,7 @@ export function ReferencePage({ section }: { section?: string }) {
 
   return (
     <article className="doc ref-doc">
-      <h1>Web Sandbox</h1>
-      <p>
-        Web Sandbox is the layer that enables Alto apps to run inside standard web browsers like Chrome, Safari, and
-        Firefox. Web compatibility is central to Alto's mission: anyone should be able to open an app, follow a shared
-        link, or embed an app on any website without installing a custom browser or native runtime.
-      </p>
-      <p>
-        Because browsers do not natively execute signed <code>.wbn</code> bundles or isolate apps per embedding site,
-        the Web Sandbox builds that model out of existing web primitives—wildcard subdomains, Service Workers, CSP, and{" "}
-        <code>postMessage</code>.
-      </p>
+      <h1>Web sandbox</h1>
       {webSandbox.chapters.map((c) => (
         <section key={c.chapter.id} className="ref-chapter" dangerouslySetInnerHTML={{ __html: c.html }} />
       ))}

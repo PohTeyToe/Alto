@@ -11,8 +11,7 @@
 // An example with host/ is a host and an app; without it, an app alone, which the gallery embeds with <AltoApp src>.
 import type { TrajectoryDocument } from "@assistant-ui/trajectory";
 import type { ComponentType } from "react";
-import { version as appVersion } from "../../../packages/sdk/package.json";
-import { version as hostVersion } from "../../../packages/host/package.json";
+import { published } from "./published.ts";
 import type { Base } from "../scripts/base.ts";
 import { exampleFolders } from "../scripts/examples.ts";
 import { readme } from "./doc-pages.ts";
@@ -113,13 +112,6 @@ const trajectories = import.meta.glob<TrajectoryDocument>("../examples/*/*/traje
 const bases = import.meta.glob<Base>("../examples/*/*/base.json", { import: "default", eager: true });
 
 const PREFIX = "../examples/";
-
-/**
- * A package.json as a copy of the example has it: in this repo it takes Alto's packages from the workspace
- * ("workspace:*"), so the gallery runs main's; a copy takes them from npm, at main's versions.
- */
-const published = (text: string) =>
-  text.replace(/"(@alto-os\/(sdk|host))": "workspace:\*"/g, (_, name: string, which: string) => `"${name}": "^${which === "host" ? hostVersion : appVersion}"`);
 
 /** The order of the phone's file picker: the code that embeds or is the app first, then the rest. */
 function rank(path: string): number {

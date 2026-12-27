@@ -4,6 +4,7 @@ import "./ds/tokens.css";
 import "./ds/bundle.css";
 import { Explore } from "./Explore";
 import "./explore.css";
+import "./docs.css";
 import "../../../apps/examples/gallery/diagram.css";
 import "./dark.css";
 import { setTheme, theme } from "./strings";

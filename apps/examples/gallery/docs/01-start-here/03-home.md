@@ -1,0 +1,41 @@
+# Get around Alto
+
+Home holds your shortcuts. Tabs hold what’s open. Library lets you find a file even after you’ve closed it or taken it off Home.
+
+## Get back to something
+
+- **Home** brings back your desktop. The Alto logo at the top does the same thing. On a phone, the menu at the top left has **Home**, **Explore**, **Recents** and **Trash**.
+- **All tabs** shows what’s still open. Closing an Alto tab leaves the file in place. If an app says it’s saving or offline, keep its tab open until it catches up.
+- **Recents** in the sidebar takes you straight to things you’ve opened here. For an older file, open **Library** from Home.
+
+Choose **New** or the **+** in the top bar and type part of a name to find an app, file or setting. On Home you can also press **⌘K** on Mac or **Ctrl+K** on other computers.
+
+## Make a file easy to reach
+
+1. In **Library**, find a file or folder you use often. Right-click it, or touch and hold on a phone.
+2. Choose **Add to Home**. Go back to Home and drag the new icon where you want it.
+3. Open the icon’s menu. If you see widget sizes, choose one to see a preview on Home. Choose **Icon** to make it small again.
+
+**Remove widget** takes the shortcut off Home. The original is still in Library. For an app, use **Hide from Home** to keep its data. [Removing an app](../02-apps-and-files/01-apps.md#hide-or-remove-an-app) can erase files on this device.
+
+## Change the way Home looks
+
+Choose **Customize** on Home to change its appearance. You can drag icons to rearrange them. On a computer, Shift-click several or drag over a group to select them together.
+
+When you’re signed in, your Home layout can follow you across devices. An icon appearing on another computer doesn’t mean a file stored only in this browser has moved with it. [Check where a file lives](../02-apps-and-files/02-files-and-drafts.md#check-the-location).
+
+## Keyboard shortcuts
+
+These work when Alto has focus. An app can handle its own keys. If a shortcut doesn’t respond inside an app, click the Alto toolbar first.
+
+| Action | Mac | Other computers |
+| --- | --- | --- |
+| Search Alto | ⌘K | Ctrl+K |
+| Show or hide the sidebar | ⌘B | Ctrl+B |
+| Open or close the assistant | ⌘. | Ctrl+. |
+| Save a file draft | ⌘S | Ctrl+S |
+| Switch between light and dark while on Home | D | D |
+
+## Settings and help
+
+Open the account menu at the bottom of the sidebar. It shows your name or **Sign in**. Choose **Settings** to manage Alto, or switch between **Light**, **Dark** and **System** in the menu itself. From Home, **Help** offers tips, a video and these docs. [Set up your other devices and notifications](04-devices.md).

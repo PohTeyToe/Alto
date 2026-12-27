@@ -1,6 +1,15 @@
 # A Next.js app
 
-`next build` also packs this app into `dist/app.wbn`. A coding agent wrapped [next.config.ts](app/next.config.ts) in `withAlto` from `@alto-os/sdk/next`. This page embeds the bundle with `<AltoApp src="/apps/nextjs.wbn" />`.
+Open a Next.js counter inside Alto. The page uses a client component, so the button still works after the initial page loads.
+
+[The Next config](app/next.config.ts) wraps the app’s existing config with `withAlto` from `@alto-os/sdk/next`. Run `next build` through the package script to produce `dist/app.wbn`.
+
+## Try it
+
+1. Click the counter twice. Confirm that it says **Clicked 2 times**.
+2. Change the heading in `app/src/app/page.tsx`, rebuild and reopen it. If you still see **Hello**, check the timestamp on `dist/app.wbn` and the project you opened in your terminal.
+
+[Build a Next.js app](#/nextjs-app) adds a server route and explains which parts of Next.js to check before you port a larger project.
 
 ## Notes
 

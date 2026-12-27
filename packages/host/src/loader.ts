@@ -71,7 +71,7 @@ export interface RemoteSrc {
 
 /**
  * A signed bundle at a URL. `did`: only a bundle signed as this DID runs (else "wrong-app"), and a cold open starts the
- * sandbox's boot page at once, beside the bundle read. `hash`: the build (SHA-512 of its .wbn, hex), for a URL that
+ * sandbox's boot page at once, beside the bundle read. `hash`: the build hash (the feed’s `hash` or `LoadedBundle.build`), for a URL that
  * serves one build only (by hash): only that build runs (else "wrong-build"), and a later open of the same DID at another
  * build's URL never opens this one.
  */
@@ -163,7 +163,7 @@ export interface LoadedBundle {
   bytes: ArrayBuffer;
   /** SHA-256 of the bytes, hex: what the sandbox stores it under. */
   hash: string;
-  /** SHA-512, hex, of its .wbn (a signed bundle's inner one): the build the sandbox's stored copy must be to open. */
+  /** Build hash in hex. Signed bundles use SHA-256 of the integrity section, as in the feed. Unsigned bundles use SHA-512 of the whole file. */
   build: string;
   /** The DID (signed) or the URL (unsigned). */
   id: string;

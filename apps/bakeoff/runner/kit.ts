@@ -5,7 +5,8 @@ import kitCliFiles from "virtual:bakeoff-kit-cli";
 import { createHash } from "node:crypto";
 import { existsSync, mkdirSync, readdirSync, renameSync, rmSync, statSync, symlinkSync, utimesSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
-import { dirname, join, resolve, sep } from "node:path";
+import { dirname, join, posix, resolve, sep } from "node:path";
+import { portableMarkdown } from "../../examples/gallery/portable.ts";
 
 /**
  * The runner's folder on this machine: kits, runs/ and secrets/ (runner.ts). Alto Cloud's image sets BAKEOFF_HOME to
@@ -32,8 +33,10 @@ const KIT_FILES = import.meta.glob(
     "!./apps/**/dist/**",
     "./apps/static-app.vite.ts",
     "./apps/bakeoff/runner/kit/README.md",
-    // Alto's docs for app authors (the examples gallery's Docs): the spec, the essays and the guides, under docs/.
-    "./apps/examples/gallery/docs/**/*.{md,svg}",
+    // App authors get the developer guides and reference. Keep the user manual and screenshots out of this CLI.
+    "./apps/examples/gallery/docs/*.md",
+    "./apps/examples/gallery/docs/{05-building-apps,06-developer-tools,07-app-development,08-embedding}/*.md",
+    "./apps/examples/gallery/api/**/*.md",
   ],
   { base: "../../../", query: "?raw", import: "default", eager: true },
 ) as Record<string, string>;
@@ -58,6 +61,7 @@ function kitFiles(): Record<string, string> {
     [/^\.\/apps\/baseline\//, "examples/baseline/"],
     [/^\.\/apps\/draw\//, "examples/draw/"],
     [/^\.\/apps\/examples\/gallery\/docs\//, "docs/"],
+    [/^\.\/apps\/examples\/gallery\/api\//, "docs/api/"],
     [/^\.\//, ""],
   ];
   const rewrites: Record<string, (text: string) => string> = {
@@ -76,6 +80,18 @@ function kitFiles(): Record<string, string> {
       return [at, rewrites[at]?.(text) ?? text];
     }),
   );
+  const pages = new Map<string, string>();
+  for (const path of Object.keys(files)) {
+    if (!path.startsWith("docs/")) continue;
+    const slug = posix.basename(path, ".md").replace(/^\d+-/, "");
+    pages.set(slug === "web-sandbox" ? "spec" : slug, path);
+  }
+  for (const path of pages.values()) {
+    files[path] = portableMarkdown(files[path]!, (slug) => {
+      const target = pages.get(slug);
+      return target ? posix.relative(posix.dirname(path), target) : `https://alto-os.com/docs/${slug}`;
+    });
+  }
   return { ...files, "scripts/alto.mjs": KIT_CLI };
 }
 /**

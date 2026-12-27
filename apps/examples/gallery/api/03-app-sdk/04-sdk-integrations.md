@@ -1,0 +1,75 @@
+# Connections, agents and roles
+
+Choose the smallest integration that does the job. To read a GitHub profile, use a connection. To let an agent read a count from a file, [give that file a tool](#/mcp). Starting a separate session on someone’s computer requires more setup and approval.
+
+## Connections
+
+Declare providers and scopes in `alto.connections` in the manifest. [Connect to a service](#/connections) has a GitHub example and the available scopes.
+
+| Method on `alto.connections` | Return value |
+| --- | --- |
+| `await list()` | One `Connection` per available account or service, with `id`, `provider`, `label`, `scopes` and sometimes `url`. |
+| `await add({ url, label?, liveWorker? })` | Ask the person to connect a custom server. Returns `{ id }` or rejects, for example with `denied`. |
+| `await fetch(id, url, init?)` | A `Response` from an HTTPS URL on that connection’s server. Check the status even when the promise resolves. |
+| `await remove(id)` | Forget a custom connection. Returns `false` if it was absent. |
+
+A `ConnectionInit` can supply `method`, `headers` and `body`. Use a string for text or an object for JSON. Bodies are limited to 8 MB. Handle redirects yourself. Keep credentials out of the request. For Atmosphere use the server in the connection’s `url`.
+
+**Check who will use a custom connection.** The `liveWorker` option can give a particular file’s backend access for its owner and editors. By default it uses the file open in this frame. Explain that before a person connects a server.
+
+### GitHub
+
+`await alto.github.fetch("/user")` uses GitHub’s API through the person’s connection. It takes the same optional `ConnectionInit`. On the first call Alto can offer sign-in and ask for access.
+
+`await alto.github.permission(owner, repo)` returns a `GithubPermission` (`admin`, `maintain`, `write`, `triage` or `read`) or `null`. A repository that moved or isn’t visible to the caller can also return `null`. Check the app’s requested scopes separately.
+
+## OAuth for one file
+
+**Experimental.** Use `await worker.oauth(client)` for an account that a hosted file needs on its backend. The file owner manages the sign-in. Check for `unsupported` on hosts without this feature. Enable `"sign-in"` in `alto.apis` and allow the necessary provider hosts in `alto.network`.
+
+An `OAuthClient` supplies HTTPS `authorize`, `token` and optional `revoke` URLs, a `scopes` array and optional `params`. The fields `clientId` and `clientSecret` name [server configuration values](#/backends/configure-server-secrets). Use names ending in `_CLIENT_ID` and `_CLIENT_SECRET`. Leave out `clientSecret` for a PKCE-only client. **Never put a secret value in the bundle.**
+
+The returned `OAuthState` describes the next action. Read it again after a redirect.
+
+| `status` | Next step |
+| --- | --- |
+| `needs-client` | If the owner is providing their own client, show `redirectUri` for registration. Call `setClient({ id })`, adding `secret` for a confidential client. |
+| `signed-out` | Offer `signIn()` from a press. On return, check `error` for `denied`, `scope` or `failed`. Owner-provided clients may support `forgetClient()`. |
+| `signed-in` | The backend can obtain the token through `env.alto.oauth(client).token()`. Offer `signOut()`. |
+
+Check the caller and operation in the backend. For example, decide explicitly whether an editor can take an action through the owner’s provider account.
+
+## Agent sessions
+
+**Limited access.** Use `alto.agents` from a file in Alto cloud, with `"agents"` in `alto.apis`. A session also needs a compatible computer. [Try requesting a session](#/agent-integration/request-a-session).
+
+| Method | Behavior |
+| --- | --- |
+| `await start(options?)` | Request a session. Alto presents the choices to the person. Returns an `AgentSession` or `null` on cancellation. |
+| `await attach(id?)` | Offer to open this file in an existing session. Can also return `null`. |
+| `await list()` | Live sessions with this file open, newest first. `try-again` means Alto can’t tell right now. |
+| `watch(fn)` | Receive each session, then changes. An `ended` event can mean the file was detached. Returns an unsubscribe function. |
+| `await show(id)` | Show the session to the person. Call from a press. |
+| `await detach(id)` | Close this file and files opened with it there. The agent continues running. |
+| `await end(id)` | End a session this app started from this file. Check `startedHere` and ask the person before ending work. |
+
+All start options are optional. Keep `name` within 80 characters and `brief` within 4,000. Use `provider: "claude"` or `"codex"` where supported. `"antigravity"` appears in the type but currently returns `unsupported`. The person can change or clear a suggested `model` or `effort`. Access through the session is at most editor.
+
+An `AgentSession` has `id`, `name`, `host`, `provider`, `startedHere` and `state`. Handle `starting`, `working`, `idle`, `offline`, `ended` and `error`. An offline computer can still be working. Check again before starting a replacement.
+
+## Assistant drafts
+
+The chosen assistant can make apps through `alto.drafts` when it declares `"drafts"`. These drafts stay in the current browser. [How the assistant role works](#/agent-integration/system-roles).
+
+- `await create(name, files)` takes text by path, including `"/index.html"`. Keep the returned draft ID. There is no list call. The limits are 50 drafts per creating app here, 5 MB per file and 32 MB total per draft.
+- `await read(id)` returns the latest files. Read before editing so you see the person’s changes.
+- `await write(id, changes)` replaces the named files. A `null` value deletes that file. Changes affect the preview. The person updates their Home copy separately.
+- `await open(id)` opens a draft from a press. `await logs(id, since?)` returns later log entries in sequence order with `seq`, `level` and `text`. Handle `not-running` when the preview is closed.
+
+A deleted draft, one in another browser and one the assistant can’t access can all return `no-draft`.
+
+## Installation and the store role
+
+Declare `"install"` in `alto.apis`. `await alto.install(bundle)` hands a signed `ArrayBuffer` to Alto. A person can open the app and choose whether to add it. A successful reply gives `{ name, did }`. Don’t use it to infer whether they already had the app.
+
+Two more operations are for the chosen store. `await alto.install(did)` offers a published app from a press. Handle `declined` and `no-build`. `alto.onInstalled(dids, fn)` watches a list of up to 500 DIDs and returns an unsubscribe function. Outside that role you may get no callback.

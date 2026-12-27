@@ -1,7 +1,13 @@
-# Your own assistant
+# Make an assistant
 
-Any app can be a person's assistant. It says so in [its manifest](app/public/manifest.webmanifest) with `"roles": ["assistant"]`, and has a home file (`"home": true`), which Alto opens in the panel beside whatever the person has open. The person picks it in Alto's Settings, under Roles; no app can ask to be picked.
+Experimental. Explainer offers to explain text someone selects in another app. [Its manifest](app/public/manifest.webmanifest) declares the assistant role and a home file. [The app](app/main.tsx) subscribes to `alto.onAssistantContext` and `alto.onSelection`.
 
-While the panel is open, `alto.onAssistantContext` says what is in front, the app and its file's name, and `alto.onSelection` what is selected there, where that app shares it. Alto says the same in a line above the page. This one quotes the selected text and explains it with the AI every app has.
+The app gets a name and any selection the other app shares. It waits for a click on Explain before sending the quoted text to AI. Selecting an assistant doesn’t grant access to the whole file.
 
-The role also lets an app make apps for the person (`alto.drafts`), which this one doesn't. It gives nothing else: no file's content, and AI is asked for like any app's. Here in the gallery it hears nothing: only Alto has the role.
+## Try it
+
+A normal preview says **Open something, and select text in it.** This is expected. A development preview or a website embedding the app doesn’t give it the assistant role.
+
+To test the panel, [sign and install](#/distribute) a copy you control. In Alto, choose **Settings → Roles → Assistant → Explainer**. Open the assistant beside an app that [shares selected text](#/agent-integration/share-a-selection). Select a few harmless words. Check that the quote appears. If you choose **Explain**, you’ll need AI access and the call may cost money.
+
+Restore your usual assistant under **Roles** when you finish.

@@ -1,191 +1,222 @@
-// The docs for the explore page, as the module "virtual:docs": the examples gallery's own three sections (apps/examples,
-// gallery/Docs.tsx), made into HTML when the page is built.
-//   concepts  the Markdown pages directly in gallery/docs (<nn>-<slug>.md, not its essays)
-//   api       gallery/api: its pages and its folders' pages ([<nn>-<folder>/]<nn>-<slug>.md), without the Sources line
-//             each opens with (the repository's files, for whoever checks the page against them)
-//   examples  each example's README.md (examples/<nn>-<area>/<nn>-<slug>/), up to its Notes (how the example was made)
-// Each is { slug, category, group (an api page's folder or an example's area, as a title), title, summary (its first
-// paragraph), minutes (to read, at 220 words a minute), html (without its title) }. The gallery keeps slugs apart.
-// How the gallery's pages are found and made into HTML is the gallery's (gallery/doc-pages.ts): this calls it with the
-// files, and changes only the links this site follows (pages() below). Don't rebuild any of it here.
-import { existsSync, readFileSync, readdirSync, statSync } from "node:fs";
-import { join, relative, resolve } from "node:path";
+// One set of pages for the reader, the static HTML (including when JavaScript is off) and the Markdown in /llms.txt.
+import { existsSync, readFileSync, readdirSync } from "node:fs";
+import { join, resolve } from "node:path";
 import type { Plugin } from "vite";
-import { writeWords } from "./words.ts";
-import { docPages, iconName, readme, render, type DocAssets, type DocHtml } from "../../../apps/examples/gallery/doc-pages.ts";
+import { apiPagePath, docPages, guides, iconName, readme, render, type DocAssets } from "../../../apps/examples/gallery/doc-pages.ts";
+import { docPath, markdownPath, SECTIONS, type Doc, type Category } from "./doc-list.ts";
+import { portableMarkdown } from "../../../apps/examples/gallery/portable.ts";
+import { archive, exampleProject, type Project } from "./projects.ts";
+import { projectUrl } from "../../../apps/examples/gallery/published.ts";
+import { escape, writeWords } from "./words.ts";
+import { makeAppKit } from "../../../scripts/app-kit.ts";
+import { starterProjects } from "./starters.ts";
 
 const gallery = join(import.meta.dirname, "../../../apps/examples/gallery");
 const examples = join(gallery, "../examples");
-const ID = "virtual:docs";
-const NUMBERED = /^\d+-([\w-]+)$/;
 const CONTRACT = join(import.meta.dirname, "../../../packages/cli/docs/contract.md");
-
-const escape = (s: string) => s.replace(/[&<>]/g, (c) => `&#${c.charCodeAt(0)};`);
-const plain = (html: string) => html.replace(/<[^>]+>/g, "").replace(/&amp;/g, "&").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&quot;/g, '"').replace(/&#39;/g, "'");
-/** The numbered names in a folder, in order. */
-const numbered = (folder: string, name: RegExp) => readdirSync(folder).filter((f) => name.test(f)).sort();
-
-/** Every Markdown file under `root`, by its path there, with its text. */
-function markdownIn(root: string, read: (file: string) => string): Record<string, string> {
-  const out: Record<string, string> = {};
-  const walk = (dir: string) => {
-    for (const name of readdirSync(dir).sort()) {
-      const path = join(dir, name);
-      if (statSync(path).isDirectory()) walk(path);
-      else if (name.endsWith(".md")) out[relative(root, path)] = read(path);
-    }
-  };
-  walk(root);
-  return out;
-}
-
-/** The gallery's diagrams, and its app icons as data: URLs (this site doesn't serve the gallery's files). */
-const assets: DocAssets = {
-  diagram: (name) => {
-    const file = join(gallery, "docs", `${name}.svg`);
-    return existsSync(file) ? readFileSync(file, "utf8") : undefined;
-  },
-  icon: (name) => {
-    const type = { svg: "image/svg+xml", png: "image/png", webp: "image/webp" } as const;
-    for (const ext of ["svg", "png", "webp"] as const) {
-      const file = join(gallery, "icons/apps", `${iconName(name)}.${ext}`);
-      if (existsSync(file)) return `data:${type[ext]};base64,${readFileSync(file).toString("base64")}`;
-    }
-    return undefined;
-  },
-};
-
-type Page = { slug: string; category: "concepts" | "api" | "examples"; group?: string; title: string; html: string; /** Its Markdown, for agents (llms.txt). */ text: string };
-
-/**
- * The pages, as the gallery makes them (doc-pages.ts), and only the links this site follows changed: one to another of
- * these pages (the gallery's #/<slug>) opens it here (data-doc), one to a heading of the same page goes to it, one to
- * the web opens a new tab, and one to anything else (a file of an example's code) is left as its words.
- */
-function pages(read: (file: string) => string): Page[] {
-  const concepts = markdownIn(join(gallery, "docs"), read);
-  const page = (category: Page["category"]) => (p: DocHtml): Page => ({ slug: p.slug, category, ...(p.group && { group: p.group }), title: p.title, html: p.html, text: concepts[p.file]! });
-  const specSource = `# Web Sandbox\n\n${read(join(gallery, "api", "web-sandbox.md"))}`;
-  const specPage: Page = {
-    slug: "spec",
-    category: "api",
-    title: "Web Sandbox",
-    html: render(specSource, new Map([["web-sandbox.md", "spec"]]), "web-sandbox.md", assets),
-    text: specSource,
-  };
-  const all: Page[] = [
-    ...docPages(concepts, assets).top.map(page("concepts")),
-    specPage,
-    ...numbered(examples, NUMBERED).flatMap((area) => {
-      const group = readme(read(join(examples, area, "README.md"))).title;
-      return numbered(join(examples, area), NUMBERED)
-        .filter((example) => existsSync(join(examples, area, example, "README.md")))
-        .map((example): Page => {
-          const slug = NUMBERED.exec(example)![1]!;
-          const { title, body } = readme(read(join(examples, area, example, "README.md")));
-          return { slug, category: "examples", group, title, html: render(body, new Map([["README.md", slug]]), "README.md", assets), text: `# ${title}\n\n${body}\n` };
-        });
-    }),
-  ];
-  const here = new Set(all.map((p) => p.slug));
-  return all.map((p) => ({
-    ...p,
-    html: p.html.replace(/^<h1>[\s\S]*?<\/h1>\n?/, "").replace(/<a href="([^"]*)"([^>]*)>([\s\S]*?)<\/a>/g, (whole, href: string, rest: string, text: string) => {
-      const route = /^#\/([\w-]+)(?:\/([\w-]+))?$/.exec(href);
-      if (route) {
-        if (route[1] === p.slug) return route[2] ? `<a href="#${route[2]}"${rest}>${text}</a>` : text;
-        return here.has(route[1]) ? `<a href="/docs/${route[1]}${route[2] ? `#${route[2]}` : ""}" data-doc${rest}>${text}</a>` : text;
-      }
-      return /^https:\/\//.test(href) ? `<a href="${href}"${rest} target="_blank" rel="noopener">${text}</a>` : text;
-    }),
-  }));
-}
-
-/** Where the docs are for people and agents: the site's own address, as llms.txt names it. */
 const SITE = "https://alto-os.com";
+const INDEX = "virtual:docs";
+const ARTICLES = "virtual:doc-articles";
+const NUMBERED = /^\d+-([\w-]+)$/;
+const ROUTE = /^#\/([\w-]+)(?:\/([\w-]+))?$/;
 
-/**
- * A page's Markdown with the links pages() keeps for its HTML: one to another of these pages is the address of that
- * page's Markdown, one to a heading or the web stays, and any other (a file of an example's code) is left as its words.
- */
-function markdown(p: Page, here: Set<string>): string {
-  return p.text.replace(/(!?)\[([^\]]*)\]\(([^)\s]+)\)/g, (whole, image: string, text: string, href: string) => {
-    if (image || /^(?:https:\/\/|#)/.test(href)) return whole;
-    const page = /^(?:\.\.\/)?(?:[\w-]+\/)?\d+-([\w-]+)\.md(#[\w-]+)?$/.exec(href);
-    return page && here.has(page[1]!) ? `[${text}](${SITE}/explore/docs/${page[1]}.md${page[2] ?? ""})` : text;
+type Source = { slug: string; category: Category; group: string; title: string; html: string; file: string; text: string; project?: Project };
+type Content = { index: Doc[]; articles: Record<string, string>; assets: Map<string, string | Uint8Array> };
+
+const plain = (html: string) => html.replace(/<[^>]+>/g, "").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&amp;/g, "&");
+const numbered = (folder: string) => readdirSync(folder).filter((name) => NUMBERED.test(name)).sort();
+
+/** The gallery routes to another page with #/slug/heading. On the site we use normal links, including without JS. */
+function onSite(source: Source, pages: Map<string, Source>) {
+  return source.html.replace(/^<h1>[\s\S]*?<\/h1>\n?/, "").replace(/<a href="([^"]*)"([^>]*)>([\s\S]*?)<\/a>/g, (_, href: string, rest: string, text: string) => {
+    const route = ROUTE.exec(href);
+    if (route) {
+      const [, slug, heading] = route;
+      const target = pages.get(slug);
+      if (!target || (heading && !target.html.includes(` id="${heading}"`))) throw new Error(`docs: ${source.file} links to missing ${href}`);
+      return `<a href="/docs/${slug}${heading ? `#${heading}` : ""}" data-doc${rest}>${text}</a>`;
+    }
+    if (href.startsWith("mailto:")) return `<a href="${href}"${rest}>${text}</a>`;
+    if (href.startsWith("https://")) return `<a href="${href}"${rest} target="_blank" rel="noopener noreferrer">${text}</a>`;
+    // Paths into the example's source tree only open inside the gallery.
+    return text;
   });
 }
 
-/**
- * /llms.txt (served at the root by worker.ts): what Alto is, how an agent gets to a person's files, and every page of the
- * docs as Markdown at /explore/docs/<slug>.md. People read the same pages at /docs/<slug>.
- */
-function llms(all: Page[]): string {
-  const line = (p: Page) => `- [${p.group ? `${p.group}: ${p.title}` : p.title}](${SITE}/explore/docs/${p.slug}.md)`;
-  const section = (name: string, category: Page["category"]) => [`## ${name}`, "", ...all.filter((p) => p.category === category).map(line), ""];
+async function pages(watch: (path: string) => void): Promise<Content> {
+  const files = new Map<string, string | Uint8Array>();
+  const read = (path: string) => {
+    watch(path);
+    return readFileSync(path, "utf8");
+  };
+  const assets: DocAssets = {
+    screen(name) {
+      const path = join(gallery, "docs/screens", name);
+      watch(path);
+      const bytes = readFileSync(path);
+      const src = `/explore/docs/screens/${name}`;
+      files.set(src, bytes);
+      // The intrinsic dimensions in the PNG header reserve space before the image loads, also for deep links.
+      return { src, width: bytes.readUInt32BE(16), height: bytes.readUInt32BE(20) };
+    },
+    diagram(name) {
+      return read(join(gallery, "docs", `${name}.svg`));
+    },
+    icon(name) {
+      for (const ext of ["svg", "png", "webp"] as const) {
+        const path = join(gallery, "icons/apps", `${iconName(name)}.${ext}`);
+        if (existsSync(path)) {
+          watch(path);
+          return `data:image/${ext === "svg" ? "svg+xml" : ext};base64,${readFileSync(path).toString("base64")}`;
+        }
+      }
+    },
+  };
+
+  const root = join(gallery, "docs");
+  const sources = Object.fromEntries(readdirSync(root, { recursive: true, encoding: "utf8" })
+    .filter((file) => file.endsWith(".md") && !file.startsWith("02-essays/"))
+    .map((file) => [file, read(join(root, file))]));
+  const all: Source[] = guides(docPages(sources, assets)).map((p) => ({ ...p, text: sources[p.file] }));
+  for (const area of numbered(examples)) {
+    const group = readme(read(join(examples, area, "README.md"))).title;
+    const path = join(examples, area);
+    for (const name of numbered(path)) {
+      if (!existsSync(join(path, name, "README.md"))) continue;
+      const source = read(join(path, name, "README.md"));
+      const { title, body } = readme(source);
+      const slug = NUMBERED.exec(name)![1];
+      const file = `${area}/${name}/README.md`;
+      const project = exampleProject(slug, join(path, name), read, source);
+      const text = `# ${title}\n\n${body}\n\n${project.body}\n`;
+      all.push({ slug, category: "examples", group, title, file, html: render(text, new Map([[file, slug]]), file, assets), text, project: project.files });
+    }
+  }
+
+  const api = join(gallery, "api");
+  const reference = Object.fromEntries(readdirSync(api, { recursive: true, encoding: "utf8" })
+    .filter((file) => file.endsWith(".md") && file !== "web-sandbox.md")
+    .map((file) => [apiPagePath(file), read(join(api, file))]));
+  for (const page of docPages(reference, assets).grouped) {
+    all.push({ ...page, category: "api", group: page.group!, text: reference[page.file] });
+  }
+
+  const file = "web-sandbox.md";
+  const text = `# Web sandbox\n\n${read(join(gallery, "api", file))}`;
+  all.push({ slug: "spec", category: "api", group: "Platform", title: "Web sandbox", file, text, html: render(text, new Map([[file, "spec"]]), file, assets) });
+
+  const bySlug = new Map(all.map((p) => [p.slug, p]));
+  const { kit, from } = await makeAppKit();
+  for (const path of from) watch(path);
+  for (const [slug, project] of Object.entries(starterProjects(bySlug, kit))) {
+    const page = bySlug.get(slug);
+    if (!page || page.project) throw new Error(`docs: no matching tutorial for ${slug}`);
+    page.project = project;
+  }
+  const articles: Record<string, string> = {};
+  const index = all.map((p): Doc => {
+    const { slug, category, group, title } = p;
+    if (bySlug.get(slug) !== p) throw new Error(`docs: duplicate page ${slug}`);
+    const html = onSite(p, bySlug);
+    const headings = Array.from(html.matchAll(/<h([23]) id="([^"]+)">(.+?)<\/h[23]>/g), ([, depth, id, text]) => ({ id, level: Number(depth), title: plain(text) }));
+    if (new Set(headings.map((h) => h.id)).size !== headings.length) throw new Error(`docs: duplicate heading on ${slug}`);
+    const summary = plain(/<p>([\s\S]*?)<\/p>/.exec(html)?.[1] ?? "").replace(/\s+/g, " ");
+    articles[slug] = html;
+    const download = p.project ? projectUrl(slug) : undefined;
+    const body = portableMarkdown(p.text, (slug) => SITE + markdownPath({ slug }));
+    if (p.project && download) {
+      const readme = portableMarkdown(p.text, (slug) => SITE + "/docs/" + slug);
+      files.set(download, archive(slug, slug === "build-in-alto" ? p.project : { ...p.project, "README.md": readme }));
+      files.set(markdownPath(p), body.replace(/^# .+\n/, (heading) => `${heading}\n[Download project](${SITE}${download})\n`));
+    } else {
+      files.set(markdownPath(p), body);
+    }
+    return { slug, category, group, title, summary, headings, download, minutes: Math.max(1, Math.round(plain(html).split(/\s+/).length / 220)) };
+  });
+  files.set("/explore/llms.txt", llms(index));
+  files.set("/explore/docs/board-contract.md", read(CONTRACT).replace(/^<!--[\s\S]*?-->\n/, ""));
+  return { index, articles, assets: files };
+}
+
+/** The index follows the same reading order in all three formats. */
+function sections(pages: Doc[]) {
+  return (Object.keys(SECTIONS) as Category[]).map((key) => ({ title: SECTIONS[key].title, items: pages.filter((p) => p.category === key) }));
+}
+
+function llms(pages: Doc[]) {
   return [
     "# Alto",
     "",
-    "> Alto is an operating system on top of web app bundles: an app is a signed file, not a server, and people's data lives in files on hosts they choose. It runs at https://alto-os.com.",
+    "> Alto is a desktop in the browser. Apps are web bundles. A hosted file can run its own backend and offer tools to agents.",
+    "",
+    "Open https://alto-os.com/ or read the guides at https://alto-os.com/docs. Alto is in alpha. Some features require an account and access to a connected computer is limited.",
     "",
     "## Start here",
     "",
-    `An agent can use a file whose app serves MCP: connect an MCP client to the file's address plus \`/mcp\` and sign in with OAuth ([What is Alto](${SITE}/explore/docs/what-is-alto.md) says more).`,
+    "- [Build an app](https://alto-os.com/explore/docs/build-an-app.md)",
+    "- [Use a coding agent](https://alto-os.com/explore/docs/build-with-agents.md)",
+    "- [Connect to a file](https://alto-os.com/explore/docs/connect-an-agent.md). For a file with MCP tools, append /mcp to the file address and sign in with OAuth.",
+    "- [Open or update a file](https://alto-os.com/explore/docs/sdk-files.md)",
+    "- [App SDK](https://alto-os.com/explore/docs/app-sdk.md)",
+    "- [Statewire](https://alto-os.com/explore/docs/statewire-api.md)",
+    "- [Embed an app](https://alto-os.com/explore/docs/host-api.md)",
+    "- [Use the CLI](https://alto-os.com/explore/docs/cli.md)",
+    "- [Board HTTP routes](https://alto-os.com/explore/docs/board-contract.md)",
     "",
-    // True before it is out and after: the page offers it from then on by itself (src/lib/mac-app.ts).
-    `Alto for Mac runs coding agents (Claude Code or Codex) on a person's Mac, with the Alto files they add as its tools. Once it is out, its page, ${SITE}/mac, has it and the steps (the download alone: ${SITE}/desktop/Alto-mac.zip, 404 until then).`,
-    "",
-    ...section("Docs", "concepts"),
-    ...section("Reference", "api"),
-    ...section("Examples", "examples"),
-    "## Boards",
-    "",
-    `- [A board's HTTP routes](${SITE}/explore/docs/board-contract.md): for an agent without a shell`,
-    "",
+    ...sections(pages).flatMap(({ title, items }) => [`## ${title}`, "", ...items.map((p) => `- [${p.title}](${SITE}${markdownPath(p)}) ${p.summary}`), ""]),
   ].join("\n");
 }
 
-/** A page as the module gives it: without its Markdown, and with its first paragraph and how long it takes. */
-type Listed = Omit<Page, "text"> & { summary: string; minutes: number };
+const listed = (index: Doc[]) =>
+  `<article class="ex-prose ex-static"><h1>Alto docs</h1>${sections(index).map(({ title, items }) => `<h2>${title}</h2><ul>${items.map((p) => `<li><a href="${docPath(p)}">${escape(p.title)}</a></li>`).join("")}</ul>`).join("")}</article>`;
 
-/** The docs' list, as words (words.ts): each section's pages, as links. */
-const listed = (all: Listed[]) =>
-  `<article class="ex-prose"><h1>Docs</h1>${[["Concepts", "concepts"], ["API reference", "api"], ["Examples", "examples"]].map(([name, category]) => `<h2>${name}</h2><ul>${all.filter((p) => p.category === category).map((p) => `<li><a href="/docs/${p.slug}">${p.group ? `${p.group}: ` : ""}${p.title}</a>${p.summary ? `: ${escape(p.summary)}` : ""}</li>`).join("")}</ul>`).join("")}</article>`;
-
-/** `files`: also each page with its words in it (words.ts) and as Markdown, llms.txt and the Board's contract, beside the landing page (its own build; the shell's has the module alone). */
+/** The reader is built twice. The standalone site also writes the static files the worker serves to both. */
 export function docs(files = true): Plugin {
-  let built: Page[] = [];
-  let shown: Listed[] = [];
+  const watched = new Set<string>();
+  let pending: Promise<Content> | undefined;
+  const read = () => pending ??= pages((file) => watched.add(file));
   let out = "";
   return {
     name: "alto-explore-docs",
     configResolved(config) {
       out = resolve(config.root, config.build.outDir);
     },
-    writeBundle(_, bundle) {
-      if (!files || !bundle["explore/index.html"]) return;
-      writeWords(out, "docs", { title: "Docs", description: "How Alto works, and how to make apps for it.", article: listed(shown) });
-      for (const p of shown) writeWords(out, `docs/${p.slug}`, { title: p.title, description: p.summary, article: `<article class="ex-prose"><h1>${p.title}</h1>${p.html}</article>` });
+    configureServer(server) {
+      server.middlewares.use(async (req, res, next) => {
+        const path = req.url?.split("?")[0];
+        if (!path || (path !== "/llms.txt" && !path.startsWith("/explore/docs/"))) return next();
+        const library = await read().catch((error) => { next(error); });
+        if (!library) return;
+        server.watcher.add([...watched]);
+        const data = library.assets.get(path === "/llms.txt" ? "/explore/llms.txt" : path);
+        if (!data) return next();
+        res.setHeader("Content-Type", path.endsWith(".png") ? "image/png" : path.endsWith(".zip") ? "application/zip" : path.endsWith(".md") ? "text/markdown; charset=utf-8" : "text/plain; charset=utf-8");
+        res.end(data);
+      });
     },
-    generateBundle() {
-      if (!files) return;
-      const here = new Set(built.map((p) => p.slug));
-      for (const p of built) this.emitFile({ type: "asset", fileName: `explore/docs/${p.slug}.md`, source: markdown(p, here) });
-      this.emitFile({ type: "asset", fileName: "explore/llms.txt", source: llms(built) });
-      // The Board's CLI contract (the Board's Connect an agent links it), from the CLI's copy, without its copy note.
-      this.emitFile({ type: "asset", fileName: "explore/docs/board-contract.md", source: readFileSync(CONTRACT, "utf8").replace(/^<!--[\s\S]*?-->\n/, "") });
+    resolveId: (id) => (id === INDEX || id === ARTICLES ? "\0" + id : undefined),
+    watchChange(id) {
+      if (watched.has(id)) pending = undefined;
     },
-    resolveId: (id) => (id === ID ? "\0" + ID : undefined),
-    load(id) {
-      if (id !== "\0" + ID) return;
-      // Each page's file, not its folder: Vite takes a watched path for an import of the module.
-      const read = (file: string) => {
-        this.addWatchFile(file);
-        return readFileSync(file, "utf8");
-      };
-      built = pages(read);
-      shown = built.map(({ text: _, ...p }) => ({ ...p, summary: plain(/<p>([\s\S]*?)<\/p>/.exec(p.html)?.[1] ?? ""), minutes: Math.max(1, Math.round(plain(p.html).split(/\s+/).length / 220)) }));
-      return `export default ${JSON.stringify(shown)};\n`;
+    async load(id) {
+      if (id !== "\0" + INDEX && id !== "\0" + ARTICLES) return;
+      const library = await read();
+      for (const file of watched) this.addWatchFile(file);
+      return `export default ${JSON.stringify(id === "\0" + INDEX ? library.index : library.articles)};\n`;
+    },
+    async generateBundle() {
+      if (!files || !pending) return;
+      const library = await pending;
+      for (const [path, source] of library.assets) this.emitFile({ type: "asset", fileName: path.slice(1), source });
+    },
+    async writeBundle(_, bundle) {
+      if (!files || !pending || !bundle["explore/index.html"]) return;
+      const { index, articles } = await pending;
+      writeWords(out, "docs", { title: "Docs", description: "Get started with Alto, share a file or build an app.", article: listed(index) });
+      for (const doc of index) {
+        const article = `<article class="ex-prose ex-static"><a href="/docs">Alto docs</a><h1>${escape(doc.title)}</h1>${doc.download ? `<a href="${doc.download}" download>Download project</a>` : ""}${articles[doc.slug]}<a href="${markdownPath(doc)}">View Markdown</a></article>`;
+        writeWords(out, `docs/${doc.slug}`, { title: doc.title, description: doc.summary, article });
+      }
     },
   };
 }

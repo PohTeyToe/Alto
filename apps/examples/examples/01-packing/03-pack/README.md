@@ -1,6 +1,14 @@
 # Without a bundler
 
-Just HTML, a script, and a stylesheet, packed into `dist/app.wbn` as they are. The build in [package.json](app/package.json) is `alto-sdk pack .` from `@alto-os/sdk`: it packs the package's own folder, leaving out package.json, the lockfile and what .gitignore ignores, and gives the bundle a manifest named for the page's `<title>`. This page embeds the bundle with `<AltoApp src="/apps/pack.wbn" />`.
+For a small page you can package HTML, CSS and JavaScript as they are. There’s no framework to learn. This counter uses the browser’s built-in click handler.
+
+The [build script](app/package.json) runs `alto-sdk pack . --out dist/app.wbn`. The SDK takes the app’s name from the page title when you don’t supply a manifest. Only put files you mean to share in the folder you pack.
+
+## Try it
+
+Click the counter twice. Edit `app/style.css`, rebuild and reopen the app. The look should change and the count should start over. The page doesn’t save your count.
+
+The dot in `pack .` means “this folder.” Check `.gitignore` and [inspect the bundle](#/debug-an-app) before distributing it. A small dedicated folder also makes it easier to spot stray files.
 
 ## Notes
 

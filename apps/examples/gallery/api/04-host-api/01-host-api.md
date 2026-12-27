@@ -1,0 +1,111 @@
+# Host API
+
+Use `@alto-os/host` on a website that runs an Alto app. This reference describes 0.0.7. For a complete project, [embed a counter](#/embed-an-app). For code inside the counter, see the [App SDK](../03-app-sdk/01-app-sdk.md).
+
+| Entry point | Use it for |
+| --- | --- |
+| `@alto-os/host/react` | A frame with a loading state, an error state and permission prompts in React 19 |
+| `@alto-os/host` | A frame you manage, [copies and updates](02-host-loader.md) and [AI services](03-host-services.md) |
+| `@alto-os/host/loader` | [A custom shell](02-host-loader.md#loadapp) that handles app requests itself |
+| `@alto-os/host/server` | [AI responses and error reports](03-host-services.md#airesponse) on your server |
+
+## AltoApp
+
+`AltoApp` takes `AltoAppProps`. Pass the options below, plus an optional `className` and `style` for the wrapper and `title` for the iframe. Give the wrapper a height. The title defaults to the app name once known.
+
+```jsx
+import { AltoApp } from "@alto-os/host/react";
+
+export function Counter() {
+  return (
+    <AltoApp
+      src="/hello.wbn"
+      title="Guest counter"
+      style={{ height: 240 }}
+      permissions={{ ai: "denied", clipboard: "denied" }}
+    />
+  );
+}
+```
+
+Use a client component. Changes to `src`, `did`, `salt` or `sandbox` start a new embed. The component compares a URL by its text, a remote by its URL and start path, and bytes by object identity. Keep byte arrays stable across renders. To change either store, remount the component with a different React `key`.
+
+## embedApp
+
+`embedApp(iframe, options)` takes a mounted iframe and `EmbedOptions`. It returns an `Embed` immediately. Use the callbacks to follow the load. Put an accessible title on the iframe yourself.
+
+```js
+import { embedApp } from "@alto-os/host";
+
+export function mountCounter(iframe, status) {
+  const live = {
+    onLoad: app => { status.textContent = app.name + " is ready."; },
+    onError: error => { status.textContent = "Could not load. " + error.code; },
+  };
+  const handle = embedApp(iframe, { src: "/hello.wbn", ...live });
+
+  return {
+    theme: colorScheme => handle.update({ ...live, colorScheme }),
+    dispose: () => handle.destroy(),
+  };
+}
+```
+
+- `update(options)` **replaces** the current `LiveOptions`. Pass every live setting you still need. Omitted properties return to their defaults.
+- `await erase()` unloads the frame and asks the sandbox to clear this copy’s local data. Confirm with the person first. It can fail with `not-ready` before the app has been identified. It leaves hosted files and your site’s own stores alone.
+- `destroy()` releases listeners and pending work, flushes queued reports and blanks the iframe. Call it on unmount, including after an erase. It leaves the iframe element in the page.
+
+## Fixed options
+
+These six settings belong to one embed. To change them, destroy it and create another.
+
+| Option | Value |
+| --- | --- |
+| `src` (required) | A bundle URL as a string or `URL`, signed bytes as `ArrayBuffer` or `Uint8Array`, or a `RemoteSrc`. An unsigned bundle needs a URL on the host page’s origin. |
+| `did` | Expected app identity for a signed bundle. Check against an identity you know before serving an update. |
+| `sandbox` | Sandbox origin template containing `{key}`. Most sites can omit it. |
+| `salt` | A stable private value for a signed copy. See [copy origins](02-host-loader.md#copyorigin). |
+| `trustStore` | Where the site remembers app identity and update history. See [trust](02-host-loader.md#trust). |
+| `spendStore` | Where the page keeps AI usage estimates. See [spending](03-host-services.md#spending). |
+
+`RemoteSrc` is `{ remote, start? }`. Give `remote` the app’s web URL as a string or `URL` and `start` a path starting with `/`. The site must link a web app manifest and allow the sandbox to fetch its assets without cookies. [Compare sources](#/host-options/pick-a-source).
+
+## Live options
+
+| Option | What it controls |
+| --- | --- |
+| `colorScheme` | `ColorSchemePreference`, either `"system"` (default) or a `ColorScheme` of `"light"` or `"dark"` |
+| `services` | `Services`, currently an optional `ai` function. A website supplies its own service. |
+| `permissions` | How the page answers capability requests |
+| `spendLimit` | Estimated US dollars per app per UTC day. Defaults to $5. |
+| `onPermissionRequest` | A custom prompt. See below. |
+| `onVerified`, `onLoad`, `onError`, `onLog` | Load and diagnostic callbacks |
+| `forwardErrors` | A string or `URL` for batched [error reports](03-host-services.md#error-reports). Off by default. |
+| `unstable_dbat` | Experimental [sign-in broker](02-host-loader.md#experimental-sign-in). Omit for ordinary embeds. |
+
+## Permission prompts
+
+`Permissions` maps a `Capability` (`ai` or `clipboard`) to a `PermissionState` (`"prompt"`, `"granted"` or `"denied"`). Missing entries use `"prompt"`.
+
+`onPermissionRequest(request)` gets a `PermissionRequest` with `{ capability, app }`. Return `true` to allow or `false` to deny, directly or through a promise. A thrown error or rejected promise denies the request. Without this callback, React shows its own dialog and plain JavaScript denies the request.
+
+The host remembers each answer for this embed. An explicit grant or denial takes precedence. Switching back to `"prompt"` can reuse an earlier answer. Requests for the same capability share an open prompt.
+
+AI needs `services.ai` as well as permission. Clipboard reads need `clipboard-read` in the app manifest and browser support. A new grant can require a restart. Removing one can reload the frame. When embedded inside another Alto app, AI requests go up to the outer host. [Try a permission prompt](#/permissions).
+
+## Load and error callbacks
+
+Both `onVerified(app)` and `onLoad(app)` receive an `EmbeddedApp` with `id`, `signed`, `name`, optional `icon` and sandbox `origin`. The first runs when the host has identified the app. The second runs when it’s ready to show. The app may still be fetching data.
+
+`onLog({ level, text, time })` receives app log messages. Treat the text as private, untrusted input. `onError(error)` receives an `EmbedError` with a string `code` and a `message`. Always include a fallback for other codes.
+
+| Code | First check |
+| --- | --- |
+| `fetch-failed` | Was the bundle URL reachable from this page? Did a cross-origin response allow the read? |
+| `not-a-bundle` | Did a redirect or rewrite return HTML? |
+| `unsigned` | Does this source require a signed bundle? Is the unsigned URL on this page’s origin? |
+| `wrong-app`, `wrong-build` | Compare the deployment with the expected identity and build. Keep the check in place. |
+| `bad-signature`, `bad-identity` | Use a known good release and inspect the publisher’s packaging step. |
+| `no-sandbox` | Check connectivity and whether your page’s frame policy permits the sandbox. |
+
+See [Configure an embedded app](#/host-options) for a working status display and [debugging](#/debug-an-app) for app errors.

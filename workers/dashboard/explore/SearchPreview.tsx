@@ -4,7 +4,7 @@
 import type { App } from "./AppDetails";
 import { AppPreview } from "./AppPreview";
 import type { Demo } from "./Demos";
-import { docIcon, type Doc } from "./Docs";
+import { docIcon, type Doc } from "./doc-list";
 import { CodeBlock, Icon } from "./ds";
 import type { Strings } from "./strings";
 
@@ -25,7 +25,10 @@ export function SearchPreview({ found, t }: { found: Found; t: Strings }) {
         </div>
       </div>
       {"doc" in found ? (
-        <div className="ex-found-body ex-prose" dangerouslySetInnerHTML={{ __html: found.doc.html }} />
+        <div className="ex-found-body ex-prose" lang="en">
+          <p>{found.doc.summary}</p>
+          <ul>{found.doc.headings.filter((h) => h.level === 2).map((h) => <li key={h.id}>{h.title}</li>)}</ul>
+        </div>
       ) : (
         <>
           <p>{found.demo.summary}</p>

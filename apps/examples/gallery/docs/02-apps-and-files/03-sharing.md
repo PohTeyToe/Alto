@@ -1,0 +1,44 @@
+# Share a file
+
+Invite one person by name when you know who should have access. Use a link when everyone it gets forwarded to may join. Start with **Viewer** if they only need to read.
+
+## Invite someone
+
+1. In **Library**, open the menu of a file you own in **Alto cloud** and choose **Share…**. In apps with a **Share** button, you can start there too. Save the draft first if asked.
+2. Enter their **@handle or Alto ID**. They can find their ID in **Manage accounts**.
+3. Check the role before choosing **Invite**. **Editor** can make changes. **Viewer** can read. Only the owner manages access.
+4. Check **People**. If the invitation is pending, they get access when they choose **Accept** on Home. You can **Withdraw** it before then.
+
+To send someone who already has access straight to the file, choose **Copy link** in Library’s file menu. That shortcut doesn’t grant a new person access.
+
+## Let people join with a link
+
+In **Share**, find **Link access**. Choose **Anyone with the link can view** or **Anyone with the link can edit**, then **Copy link** there. Check the expiry date if one is shown. Send the whole link, including everything after `#`.
+
+If someone sends you a link, [sign in](../01-start-here/02-sign-in.md) if asked. When Alto asks **Join this shared file?**, check the app and sender. Joining lets the people on the file see your name, handle and picture. Choose **Join** to continue or **Not now** to decline.
+
+## Stop sharing
+
+**Turning off a link stops new people joining through it. People who already joined keep their roles.**
+
+1. Under **Link access**, choose **Only people added**.
+2. Under **People**, open the role beside each person who should lose access. Choose **Remove**, or change **Editor** to **Viewer** to keep read access. Withdraw any outstanding invitations you no longer want.
+3. Reopen **Share** to check the result. If Alto says an old link stopped working for everyone, copy a new one only if you still want link access.
+
+On a file someone else owns, choose **Leave** to give up your access. To come back, you’ll need access again from the owner or a working link.
+
+## If a file is open to the web
+
+Some apps can ask you to allow connections from the open web. Anyone on the internet can then send requests to that file. The app decides how to handle them. Only allow this when you trust the app and intend to make the file reachable that way.
+
+To stop these requests, open the file’s menu in **Library** and choose **Close to the web**. Check **Share** separately for people, links and [connected agents](../03-ai-and-agents/06-connect-an-agent.md#revoke-access).
+
+## Canvas boards shared without an account
+
+If Canvas offers **Create link** and **Add people**, those choices work differently.
+
+**Create link** turns the board into a live board anyone with the link can edit. There’s no owner who can remove a person or turn off that link. Removing the board from your device leaves the shared board available. Alto deletes it after 90 days without anyone opening it.
+
+A link board holds about 500 KB. A large picture can fill it. For more room, save the board in your account before sharing.
+
+For a private board or read-only access, choose **Add people** and sign in before making a link. Use the account sharing controls above.

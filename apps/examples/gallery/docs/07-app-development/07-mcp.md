@@ -1,0 +1,162 @@
+# Give a file tools for agents
+
+An agent should be able to answer “How many guests are here?” without reading the screen. Add two tools to the [live Arrivals counter](04-statewire.md) with the Model Context Protocol (MCP). An agent can then check the count or record a guest. It can also wait for the next arrival.
+
+Alto exposes the tools of **each file** at its address plus `/mcp`. An agent connected to one event gets that event’s total. The person who connects it chooses which account to use.
+
+## Turn on MCP
+
+Start from a test copy of the Statewire project. The page stays the same. In `public/manifest.webmanifest`, merge this property into the existing `alto` object. Keep `actors` and the other fields.
+
+```json
+{ "mcp": true }
+```
+
+Install the server dependency.
+
+```sh
+npm install @modelcontextprotocol/server@2.6.0
+```
+
+If you downloaded the complete project, run `npm install` in the unzipped folder and [check the result](#check-the-result). It includes both files below.
+
+## Add a read and a write
+
+Save `tools.js` beside `counter-worker.js`. If your agent only needs to answer questions, leave out `add_guest`.
+
+```js tools.js
+import { useEffect } from "@assistant-ui/tap/react-shim";
+import { tool, useMcpEvent, useMcpServer } from "statewire/mcp";
+
+export function useArrivalTools(state, commands, events) {
+  const added = useMcpEvent({
+    description: "A guest was counted. Includes the new total.",
+    payload: {
+      type: "object",
+      properties: { total: { type: "integer" } },
+      required: ["total"],
+    },
+  });
+  const { emit } = added;
+  useEffect(() => events.attach({ guest_added: emit }), [events, emit]);
+
+  return useMcpServer({
+    name: "arrivals",
+    instructions: "One event. Read the count before recording an arrival.",
+    events: { guest_added: added },
+    eventStore: events.store,
+    tools: {
+      get_count: tool({
+        description: "Read the number of guests recorded for this event.",
+        parameters: { type: "object", properties: {} },
+        annotations: { readOnlyHint: true },
+        execute: () => ({ total: state.total }),
+      }),
+      add_guest: tool({
+        description: "Record one guest. Use a fresh UUID for each arrival. Reuse it on retry.",
+        parameters: {
+          type: "object",
+          properties: { id: { type: "string" } },
+          required: ["id"],
+        },
+        annotations: { idempotentHint: true },
+        execute: ({ id }, { caller }) => commands.as(caller).add(id),
+      }),
+    },
+  });
+}
+```
+
+`commands.as(caller)` runs `add` with the agent’s access. The same role check, input validation and duplicate handling apply to a click and a tool call. A hint such as `readOnlyHint` helps a client describe a tool. The backend enforces the rules.
+
+## Connect the tools to the file
+
+Replace `counter-worker.js`. The worker exposes `onMcp` and `fetch` through one handler. Both reach the same database and shared state.
+
+```js counter-worker.js
+import { DurableObject } from "cloudflare:workers";
+import { resource } from "@assistant-ui/tap";
+import { canWrite, fileEvents, statewireFile } from "@alto-os/sdk/statewire";
+import {
+  StatewireReject, useStatewireCommands, useStatewireState,
+} from "statewire/host";
+import { useArrivalTools } from "./tools.js";
+
+const Arrivals = resource(({ sql, events }) => {
+  const count = () => sql.exec("SELECT COUNT(*) AS total FROM arrivals").one().total;
+  const [state] = useStatewireState(() => ({ total: count() }));
+
+  const commands = useStatewireCommands({
+    add(id) {
+      if (!canWrite(this)) {
+        throw new StatewireReject("View only", { code: "forbidden" });
+      }
+      if (typeof id !== "string" || !/^[a-f0-9-]{36}$/.test(id)) {
+        throw new StatewireReject("Invalid arrival ID", { code: "invalid-id" });
+      }
+      const inserted = sql.exec(
+        "INSERT OR IGNORE INTO arrivals (id) VALUES (?) RETURNING id", id
+      ).toArray();
+      state.total = count();
+      if (inserted.length) {
+        events.emit("guest_added", { total: state.total }, this.caller);
+      }
+      return { total: state.total };
+    },
+  });
+
+  const mcp = useArrivalTools(state, commands, events);
+  return { state, commands, mcp };
+});
+
+export class Counter extends DurableObject {
+  #handle;
+  #events = fileEvents(this.ctx.storage.sql);
+
+  onMcp(request) {
+    return this.fetch(request);
+  }
+
+  fetch(request) {
+    if (!this.#handle) {
+      const sql = this.ctx.storage.sql;
+      sql.exec("CREATE TABLE IF NOT EXISTS arrivals (id TEXT PRIMARY KEY)");
+      this.#handle = statewireFile(
+        () => Arrivals({ sql, events: this.#events }), this.env, sql
+      );
+    }
+    return this.#handle(request);
+  }
+}
+```
+
+Notice `RETURNING id`. If an agent retries a write after losing the response, SQLite skips the duplicate. Only a new row changes the count and emits an event.
+
+## Check the result
+
+Run `npm run build`. [Sign and install](../06-developer-tools/03-distribute.md#one-file-to-pass-around) the test app. If you’re updating a previous test build, use the same key and a higher build number. Open or create a hosted test file and [connect an MCP client](../03-ai-and-agents/06-connect-an-agent.md) or [attach the CLI](../06-developer-tools/01-cli.md#read-a-file-from-the-terminal) to the **file**.
+
+For the CLI, use `--as door` when attaching. With a test file and an editor’s account, try the following.
+
+```sh
+alto door --help
+alto door get_count --json
+alto door add_guest --id '630420b5-4d74-4cfb-b405-93a211ab8ad8' --json
+alto door get_count --json
+```
+
+- The page and the last tool result should agree. The first call with that ID adds one guest. Repeating the identical call keeps the total the same.
+- Try `get_count` from a viewer’s account. Check that `add_guest` fails for a **new** ID and the page stays unchanged.
+- Connect to a different file. Check that it has its own total.
+
+## Let an agent wait for a change
+
+In a client, call `wait_for_events` with `{"names":["guest_added"]}`. While it waits, use **Add guest** from another session. Look for a `guest_added` event with the new total and a cursor. This tells the agent the count changed without exposing anyone’s name.
+
+Pass the cursor on the next call, including when the last call returned an empty list. The event store keeps recent events in this file’s database. If a cursor falls outside the retained history, read the current state again. Passing the caller when emitting lets a session skip its own changes. Disconnect the client when you’re done.
+
+## Show tools before a file exists
+
+With a file open, Alto can ask its server what it offers. To show tools in **App info** before then, include a JSON file with `tools` and `events` arrays and set `alto.mcpListing` to its bundle path, such as `"mcp.json"`.
+
+Generate the arrays from the server’s `tools/list` and `events/list` results. The packer checks the shape and presence of a declared listing. It can’t tell whether the server still offers those tools.
