@@ -3,6 +3,7 @@ import type { CSSProperties, ReactNode } from "react";
 import { Avatar } from "./avatar";
 import { bgColors, bgGradient } from "./bg-colors";
 import { Icon, type AnyIcon } from "./icons";
+import "./picture-card.css";
 
 /** `bg`: the wallpaper its picture is on, one of `BACKGROUNDS` or any name. `picture`: what is on it, a `PictureTiles`, `PictureRows` or `PictureStack`, or something else. With `href` it is a link, with `onClick` a button. */
 export function PictureCard({ title, about, bg, picture, href, onClick }: { title: string; about?: ReactNode; bg: string; picture?: ReactNode; href?: string; onClick?: () => void }) {

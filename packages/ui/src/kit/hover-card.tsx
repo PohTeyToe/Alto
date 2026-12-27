@@ -1,6 +1,7 @@
 import { HoverCard as Root, HoverCardContent, HoverCardTrigger } from "@ui-sdk/react/hover-card";
 import { useState, type ReactElement, type ReactNode } from "react";
 import { MODAL } from "./index";
+import "./hover-card.css";
 
 /** What a link goes to, shown to somebody who rests on it. The link still works, and since a finger never rests on one, all that is in the card is on the page it goes to too. */
 export function HoverCard({ trigger, width = 256, side = "bottom", align = "center", children }: { trigger: ReactElement<{ children?: ReactNode }>; width?: number; side?: "top" | "right" | "bottom" | "left"; align?: "start" | "center" | "end"; children: ReactNode }) {

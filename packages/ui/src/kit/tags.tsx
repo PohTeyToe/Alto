@@ -3,6 +3,7 @@ import { Add01Icon, Cancel01Icon } from "@hugeicons/core-free-icons";
 import { useState, type CSSProperties } from "react";
 import { commitFirst, composing } from "../keys";
 import { Icon } from "./icons";
+import "./tags.css";
 
 /** A tag keeps its color wherever it is: it comes from its name. */
 const COLORS = ["#e5484d", "#f76b15", "#e2a336", "#30a46c", "#12a594", "#3e8ef7", "#8e4ec6", "#d6409f"];

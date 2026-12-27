@@ -2,6 +2,7 @@
 import { File01Icon } from "@hugeicons/core-free-icons";
 import type { ReactNode } from "react";
 import { Icon, type AnyIcon } from "./icons";
+import "./file-card.css";
 
 /** `icon`: what kind of file it is; `alto-ui/file-icon` knows it by the name. `picture`: what is in it, an `img` or a small drawing, in place of the icon. */
 export function FileCard({ name, icon = File01Icon, picture, href, onClick }: { name: string; icon?: AnyIcon; picture?: ReactNode; href?: string; onClick?: () => void }) {

@@ -1,6 +1,7 @@
 import { Slider, SliderControl, SliderIndicator, SliderThumb, SliderTrack } from "@ui-sdk/react/slider";
 import { useLayoutEffect, useRef, type ReactNode } from "react";
 import { cx } from "./cx";
+import "./scrubber.css";
 
 type Value = number | [number, number];
 

@@ -3,6 +3,7 @@ import { Add01Icon, ArrowDown02Icon, ArrowLeft02Icon, ArrowRight02Icon, ArrowUp0
 import { useLayoutEffect, useRef, useState, type KeyboardEvent } from "react";
 import { commitFirst, composing } from "../keys";
 import { cx, Icon, Item, Line, Menu, Tip } from "./index";
+import "./edit-table.css";
 
 type At = { r: number; c: number };
 const MOST = { rows: 200, columns: 20 };

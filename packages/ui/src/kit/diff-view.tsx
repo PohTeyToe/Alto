@@ -1,3 +1,5 @@
+import "./diff-view.css";
+
 /** What changed in a file: what went on red, what came on green, and up to three lines around it. `from`: the number of the first line of both. `branch` and `project`: where it is. */
 export function DiffView({ file, before, after, from = 1, branch, project }: { file: string; before: string; after: string; from?: number; branch?: string; project?: string }) {
   const [was, now] = [before.split("\n"), after.split("\n")];

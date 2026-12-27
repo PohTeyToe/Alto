@@ -2,6 +2,7 @@ import { ArrowDown02Icon, ArrowUp02Icon } from "@hugeicons/core-free-icons";
 import { useState, type ReactNode } from "react";
 import { cx } from "./cx";
 import { Icon, type AnyIcon } from "./icons";
+import "./data-table.css";
 
 /** `cell`: what a row has there, a dash without it. `by`: what the column sorts by. `quiet`: in gray. `faded`: a row whose cell no longer counts. */
 export type TableColumn<Row> = { name: string; cell: (row: Row) => ReactNode; by?: (row: Row) => string | number; quiet?: boolean; faded?: (row: Row) => boolean };

@@ -1,0 +1,60 @@
+/* An assistant's eyes. */
+.agent-dots {
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  width: var(--size);
+  height: var(--size);
+  border-radius: 999px;
+  background: var(--press);
+  color: var(--ink);
+}
+button.agent-dots:is(:hover, :focus-visible) {
+  background: color-mix(in srgb, var(--press), var(--ink) 7%);
+}
+.agent-dots > span {
+  display: flex;
+  gap: calc(var(--size) * 0.11);
+  transition: translate 120ms ease-out;
+}
+.agent-dots.is-looking > span {
+  transition: translate 300ms var(--ease);
+}
+.agent-dots i {
+  width: calc(var(--size) * 0.17);
+  height: calc(var(--size) * 0.17);
+  border-radius: 999px;
+  background: currentColor;
+}
+.agent-dots:is(:hover, :focus-visible) i,
+.agent-dots i[data-blink] {
+  animation: agent-blink 360ms ease-in-out;
+}
+@keyframes agent-blink {
+  45% {
+    scale: 1 0.15;
+  }
+}
+.agent-dots.is-speaking i {
+  animation: agent-speak 900ms ease-in-out infinite;
+}
+.agent-dots.is-speaking i + i {
+  animation-delay: 220ms;
+}
+@keyframes agent-speak {
+  0%,
+  100% {
+    opacity: 0.35;
+  }
+  40% {
+    opacity: 1;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .agent-dots i {
+    animation: none !important;
+  }
+  .agent-dots > span {
+    transition: none;
+  }
+}

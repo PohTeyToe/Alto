@@ -2,6 +2,7 @@ import { Drawer as Root, DrawerBackdrop, DrawerContent, DrawerDescription, Drawe
 import type { CSSProperties, ReactNode } from "react";
 import { IconButton, useNarrow } from "./index";
 import { ScrollFade } from "./scroll-fade";
+import "./drawer.css";
 
 /**
  * More than a dialog holds, over the page from its side, or `from` its foot, as it always is on a phone. A drag back to where it

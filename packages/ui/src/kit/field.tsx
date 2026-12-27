@@ -2,6 +2,7 @@ import { Field as Root, FieldDescription, FieldError, FieldGroup, FieldLabel, Fi
 import { Label as LabelRoot } from "@ui-sdk/react/label";
 import { createContext, useContext, type ReactNode } from "react";
 import { ErrorShake } from "./motion";
+import "./field.css";
 
 export const Named = createContext("");
 

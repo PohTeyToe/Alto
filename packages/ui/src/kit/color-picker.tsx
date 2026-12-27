@@ -4,6 +4,7 @@ import { ColorPicker as Root, ColorPickerArea, ColorPickerAreaThumb, ColorPicker
 import { useState } from "react";
 import { Icon } from "./icons";
 import { ChoiceField, NumberField, Pop, Tip } from "./index";
+import "./color-picker.css";
 
 /** The ways to write a color in numbers: each channel's name, its most, and how many of the color's own units one of them is. */
 const WAYS = {

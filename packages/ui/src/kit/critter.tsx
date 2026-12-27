@@ -1,5 +1,6 @@
 import { useRef } from "react";
 import { usePointer } from "./pointer";
+import "./critter.css";
 
 // Each on a grid of 96: its own color, what it is made of, the white of its eye and its pupil.
 const CRITTERS = {

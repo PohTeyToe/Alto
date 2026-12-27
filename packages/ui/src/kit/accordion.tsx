@@ -1,6 +1,7 @@
 import { Accordion as Root, AccordionHeader, AccordionItem, AccordionPanel, AccordionTrigger } from "@ui-sdk/react/accordion";
 import type { ReactNode } from "react";
 import { Icon } from "./icons";
+import "./accordion.css";
 
 /** Names in a list, each opening what is under it. One is open at a time, or any with `multiple`. `open`: which are at first. */
 export function Accordion({ items, open, multiple }: { items: { value: string; label: string; content: ReactNode; disabled?: boolean }[]; open?: string[]; multiple?: boolean }) {

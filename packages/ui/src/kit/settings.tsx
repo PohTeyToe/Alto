@@ -1,6 +1,7 @@
 import { Field as Root, FieldDescription, FieldLabel } from "@ui-sdk/react/field";
 import type { ReactNode } from "react";
 import { Named } from "./field";
+import "./settings.css";
 
 /** A page of settings: its name, a line on what they are for, and `SettingsSection`s. In a `Panel` the sections go without it. */
 export const Settings = ({ name, about, children }: { name: string; about?: string; children: ReactNode }) => (

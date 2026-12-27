@@ -6,6 +6,7 @@ import { useName } from "./field";
 import { Icon } from "./icons";
 import { Tip } from "./index";
 import { ErrorShake } from "./motion";
+import "./date-picker.css";
 
 /** A day in a field, typed in any usual way ("Oct 16" too) or picked from a month its button opens, or with `range` the first and last of several. Days are written "2026-10-16". `min` and `max`: the first and last that can be picked. */
 export function DatePicker({ label, min, max, disabled, readOnly, ...picks }: { label?: string; min?: string; max?: string; disabled?: boolean; readOnly?: boolean } & (

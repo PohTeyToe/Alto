@@ -2,6 +2,7 @@ import { useRef, useState, type CSSProperties, type PointerEvent, type ReactNode
 import { cx } from "./cx";
 import { Glass } from "./glass";
 import { ScrollFade } from "./scroll-fade";
+import "./glass-sheet.css";
 
 /** How far its grip is dragged before it goes to its other height. */
 const FAR = 48;

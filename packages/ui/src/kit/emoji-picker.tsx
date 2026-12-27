@@ -1,6 +1,7 @@
 // An emoji for a page, a list or a folder. From Pages.
 import { Delete02Icon } from "@hugeicons/core-free-icons";
 import { Icon } from "./icons";
+import "./emoji-picker.css";
 
 /** Faces, marks, work, places, nature, food, play and animals. */
 const EMOJI = "😀 😊 😎 🥳 🤔 👋 🤝 🙌 ❤️ 🔥 ⭐ ✨ 🎉 💡 📌 🎯 📝 📚 📖 📅 ✅ 📈 💼 💰 💻 🛠️ 🔬 🧪 🔒 🔑 💬 📣 🚀 🧭 🗺️ ✈️ 🏠 🏝️ ⛰️ 🌍 🌱 🌸 🌳 🌈 ☀️ 🌙 ❄️ 🌊 ☕ 🍕 🍎 🥑 🍰 🍷 🎵 🎨 🎬 📷 🎮 ⚽ 🏃 🧘 🐶 🐱 🦊 🐻 🐝 🦋 🐢 🐳 🦉 🌵".split(" ");

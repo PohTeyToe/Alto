@@ -1,5 +1,6 @@
 import { Icon, type AnyIcon } from "./icons";
 import type { CSSProperties } from "react";
+import "./stripe-meter.css";
 
 /** How much of something, in stripes: `value` of `max`, a stripe each, in its brand's `color` or in ink. */
 export const StripeMeter = ({ label, value, max = 10, color }: { label: string; value: number; max?: number; color?: string }) => (

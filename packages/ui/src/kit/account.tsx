@@ -3,6 +3,7 @@ import { Children, Fragment, type ReactNode } from "react";
 import { Avatar } from "./avatar";
 import { Item, Line, Pop } from "./index";
 import { UsageMeter } from "./usage-meter";
+import "./account.css";
 
 /** Who a menu is about, as its first thing. A `Line` goes under it. */
 export const MenuWho = ({ name, detail, image }: { name: string; detail?: string; image?: string }) => (

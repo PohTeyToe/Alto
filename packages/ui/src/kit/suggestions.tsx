@@ -3,6 +3,7 @@ import { useEffect, useRef, useState, type CSSProperties, type PointerEvent } fr
 import { cx } from "./cx";
 import { Icon, type AnyIcon } from "./icons";
 import { IconButton } from "./index";
+import "./suggestions.css";
 
 export type Suggestion = { id: string; icon: AnyIcon; title: string; about: string };
 

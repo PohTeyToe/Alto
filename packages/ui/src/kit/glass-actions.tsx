@@ -3,6 +3,7 @@ import { useRef, useState, type CSSProperties } from "react";
 import { cx } from "./cx";
 import { GlassButton } from "./glass-bar";
 import type { AnyIcon } from "./icons";
+import "./glass-actions.css";
 
 /** One button on glass that two to four more come out of, for making something new over a picture or a canvas. More than that is a `GlassMenu`. */
 export function GlassActions({ label, icon = Add01Icon, actions }: { label: string; icon?: AnyIcon; actions: { icon: AnyIcon; label: string; onClick: () => void }[] }) {

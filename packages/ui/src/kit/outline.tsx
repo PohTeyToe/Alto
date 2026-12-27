@@ -1,5 +1,6 @@
 // A long page's headings at its edge. From Pages.
 import { useState, type CSSProperties } from "react";
+import "./outline.css";
 
 export interface Heading {
   id: string;

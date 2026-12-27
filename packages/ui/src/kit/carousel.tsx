@@ -3,6 +3,7 @@ import { Carousel as Root, CarouselContent, CarouselItem, CarouselNext, Carousel
 import { Children, type CSSProperties, type ReactNode } from "react";
 import { Icon } from "./icons";
 import { Tip } from "./index";
+import "./carousel.css";
 
 /** Its children side by side, `show` of them at a time, with a button at each side for the rest. A swipe and the arrow keys move it too. */
 export function Carousel({ label, show = 1, children }: { label: string; show?: number; children: ReactNode }) {

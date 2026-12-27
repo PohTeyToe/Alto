@@ -1,6 +1,7 @@
 // A place on a map, by how good people say it is.
 import { StarIcon } from "@hugeicons/core-free-icons";
 import { Icon } from "./icons";
+import "./rating-pin.css";
 
 /** `name`: the place, said to who can't see the map. With `onClick` it is a button, and `on` is the one that is open. */
 export function RatingPin({ name, value, on, onClick }: { name: string; value: number; on?: boolean; onClick?: () => void }) {

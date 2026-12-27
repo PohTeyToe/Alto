@@ -4,6 +4,11 @@
   "version": "0.0.1",
   "description": "Alto's look for apps: nomOS's and the Board's tokens (light and dark), Geist, and their components, on React, Radix and Tailwind v4",
   "type": "module",
+  "sideEffects": [
+    "**/*.css",
+    "./src/kept.ts",
+    "./src/kit/theme.tsx"
+  ],
   "exports": {
     ".": "./src/index.ts",
     "./ago": "./src/ago.ts",
@@ -62,6 +67,7 @@
     "./kit/sign-menu": "./src/kit/sign-menu.tsx",
     "./kit/theme": "./src/kit/theme.tsx",
     "./kit.css": "./src/kit/kit.css",
+    "./kit/all.css": "./src/kit/all.css",
     "./kit/shared.css": "./src/kit/shared.css",
     "./kit/toasts": "./src/kit/toasts.tsx",
     "./kit/motion.css": "./src/kit/motion.css",

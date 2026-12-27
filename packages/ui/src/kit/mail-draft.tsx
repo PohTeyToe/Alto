@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import "./mail-draft.css";
 
 /** An email that is ready to go, to read before it does. `children`: its words, a `p` for each paragraph. */
 export const MailDraft = ({ to, subject, onSend, children }: { to: string; subject: string; onSend: () => void; children: ReactNode }) => (

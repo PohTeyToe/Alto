@@ -1,4 +1,5 @@
 import { NumberPop } from "./number-pop";
+import "./stat.css";
 
 /** One figure that matters, under its name. `change`: how much it moved, "18%"; `up`: which way, and `good`: whether that is what was wanted. */
 export const Stat = ({ label, value, change, up = true, good = up }: { label: string; value: string; change?: string; up?: boolean; good?: boolean }) => (

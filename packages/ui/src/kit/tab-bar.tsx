@@ -4,6 +4,7 @@ import { cx } from "./cx";
 import { Glass } from "./glass";
 import { Icon, type AnyIcon } from "./icons";
 import { Tip } from "./index";
+import "./tab-bar.css";
 
 /**
  * An app's three to five places, on glass that floats over the foot of a phone. Beside a page, use a `Sidebar`. `onSearch`: search

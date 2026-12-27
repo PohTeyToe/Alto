@@ -1,6 +1,7 @@
 import { useRef, useState, type CSSProperties } from "react";
 import { cx } from "./cx";
 import { usePointer } from "./pointer";
+import "./agent-dots.css";
 
 /** An assistant as two eyes, which follow the pointer and blink under it and when pressed. `looking`: down, at what it writes under them. `speaking`: they shimmer. With no `onClick` it is a picture. */
 export function AgentDots({ label = "Assistant", looking, speaking, size = 36, onClick }: { label?: string; looking?: boolean; speaking?: boolean; size?: number; onClick?: () => void }) {

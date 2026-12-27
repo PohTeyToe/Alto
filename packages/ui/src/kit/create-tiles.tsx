@@ -1,5 +1,6 @@
 import { useId } from "react";
 import { Icon, type AnyIcon } from "./icons";
+import "./create-tiles.css";
 
 /** What is drawn in chalk behind a tile's icon, on a picture of 120 by 84. */
 const SKETCHES = {

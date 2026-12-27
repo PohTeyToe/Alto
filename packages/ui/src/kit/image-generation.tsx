@@ -3,6 +3,7 @@ import { Progress, ProgressIndicator, ProgressTrack } from "@ui-sdk/react/progre
 import { IconButton } from "./index";
 import { NumberPop } from "./number-pop";
 import { ShimmerText } from "./shimmer-text";
+import "./image-generation.css";
 
 /** A picture an assistant makes. Until its `src` is there a light runs over its place, with `progress` from 0 to 1 where that is known, and then it comes into focus over the words that asked for it. `size`: how large it is, "1024 × 1024". */
 export function ImageGeneration({ prompt, src, progress, size, ratio = "1 / 1", status = "Making the picture", onAgain }: { prompt: string; src?: string; progress?: number; size?: string; ratio?: string; status?: string; onAgain?: () => void }) {

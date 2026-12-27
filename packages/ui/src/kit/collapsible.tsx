@@ -1,6 +1,7 @@
 import { Collapsible as Root, CollapsiblePanel, CollapsibleTrigger } from "@ui-sdk/react/collapsible";
 import type { ReactNode } from "react";
 import { Icon, type AnyIcon } from "./icons";
+import "./collapsible.css";
 
 /** One section that opens under its name. `end`: a word after the name, such as how many are in it. `open`: it is at first. */
 export function Collapsible({ label, icon, end, open, children }: { label: string; icon?: AnyIcon; end?: ReactNode; open?: boolean; children: ReactNode }) {

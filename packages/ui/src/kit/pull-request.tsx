@@ -1,5 +1,6 @@
 import { AlertCircleIcon, ArrowUpRight01Icon, Loading03Icon, Tick02Icon } from "@hugeicons/core-free-icons";
 import { Icon } from "./icons";
+import "./pull-request.css";
 
 const CHECKS = { passed: Tick02Icon, failed: AlertCircleIcon, running: Loading03Icon };
 

@@ -2,6 +2,7 @@ import { DateInput as Root } from "@ui-sdk/react/date-input";
 import { useState } from "react";
 import { useName } from "./field";
 import { ErrorShake } from "./motion";
+import "./date-input.css";
 
 /** A day written "2026-10-16", as a person here writes it. */
 const written = (day: string) => new Date(`${day.slice(0, 10)}T00:00`).toLocaleDateString(undefined, { day: "numeric", month: "long", year: "numeric" });

@@ -3,6 +3,7 @@
 import { useLayoutEffect, useRef, useState, type CSSProperties, type HTMLAttributes, type ReactNode } from "react";
 import { Avatar } from "./avatar";
 import { cx } from "./cx";
+import "./people.css";
 
 export type PersonThere = { name: string; image?: string; color: string };
 /** A color for each person in a file, in the order they came. */

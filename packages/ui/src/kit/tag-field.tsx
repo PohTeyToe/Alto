@@ -3,6 +3,7 @@
 import { useImperativeHandle, useLayoutEffect, useRef, type HTMLAttributes, type ReactNode, type Ref } from "react";
 import { cx } from "./cx";
 import { AppName } from "./prompt-box";
+import "./tag-field.css";
 
 /** `icon`: a drawing of it, or its own picture in an `img`. `color`: its own, where it has one. */
 export type Tag = { name: string; icon: ReactNode; color?: string };

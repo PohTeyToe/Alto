@@ -2,6 +2,7 @@ import { useId, useState } from "react";
 import { cx } from "./index";
 import { Icon } from "./icons";
 import { Fold } from "./fold";
+import "./waterfall.css";
 
 export interface WaterfallSpan {
   id: string;

@@ -1,6 +1,7 @@
 import { Mic01Icon, MicOff01Icon, VolumeHighIcon, VolumeOffIcon } from "@hugeicons/core-free-icons";
 import type { CSSProperties, ReactNode } from "react";
 import { IconButton } from "./index";
+import "./voice-bar.css";
 
 /**
  * A spoken conversation that goes on while the page is used, floating over it: the microphone, who is speaking and the sound.

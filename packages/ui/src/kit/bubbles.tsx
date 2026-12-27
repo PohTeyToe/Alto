@@ -1,5 +1,6 @@
 import type { CSSProperties, ReactNode } from "react";
 import { cx } from "./cx";
+import "./bubbles.css";
 
 /** A short talk, in bubbles: theirs gray, yours in the `color` of who you talk to, or blue. White has to be readable on it. What one person says in a row stays together, and its last bubble points at them. `typing`: they are writing. `seen`: a word under your last one, such as "Seen". */
 export const Bubbles = ({ label, color, messages, typing, seen }: { label: string; color?: string; messages: { id: string; mine?: boolean; text: ReactNode }[]; typing?: boolean; seen?: string }) => (

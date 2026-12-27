@@ -7,6 +7,7 @@ import { cx } from "./cx";
 import { Icon, type AnyIcon } from "./icons";
 import { IconButton } from "./index";
 import { keep } from "./keep";
+import "./composer.css";
 
 /** `image`: the address of a picture, to show it small. `waiting`: it is on its way, and nothing is sent until it is there. `problem`: why it couldn't be added. */
 export type ComposerFile = { id: string; name: string; icon?: AnyIcon; image?: string; waiting?: boolean; problem?: string };

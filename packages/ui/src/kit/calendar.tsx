@@ -4,6 +4,7 @@ import { Popover, PopoverContent } from "@ui-sdk/react/popover";
 import { useRef } from "react";
 import { Icon } from "./icons";
 import { Tip } from "./index";
+import "./calendar.css";
 
 /** How every month here is laid out. */
 export const MONTH = { showOutsideDays: true, fixedWeeks: true, weekdayFormat: "two-letter" } as const;

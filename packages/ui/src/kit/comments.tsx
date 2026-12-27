@@ -5,6 +5,7 @@ import { ago } from "../ago";
 import { commitFirst, composing, escapes } from "../keys";
 import { Avatar } from "./avatar";
 import { Confirm, IconButton, Item, Menu, Pop } from "./index";
+import "./comments.css";
 
 const REACTIONS = ["👍", "❤️", "😄", "🎉", "👀", "🙏", "🔥", "✅"];
 const WHEN = new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "short" });

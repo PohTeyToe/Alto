@@ -3,6 +3,7 @@ import type { CSSProperties } from "react";
 import { composing, escapes } from "../keys";
 import { Icon } from "./icons";
 import { IconButton } from "./index";
+import "./conversation-search.css";
 
 /** One place the words are: what is before and after them, and how far down the conversation it is, from 0 to 1. */
 export type SearchHit = { id: string; before: string; match: string; after: string; at: number };

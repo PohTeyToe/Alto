@@ -1,6 +1,7 @@
 import type { CSSProperties } from "react";
 import { Avatar } from "./avatar";
 import { Badge } from "./badge";
+import "./schedule.css";
 
 export type ScheduleItem = { at: number; span?: number; title: string; about?: string; state?: string; color?: string };
 

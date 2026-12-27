@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 import { cx } from "./cx";
+import "./layers.css";
 
 /** What was made, with what was asked for on top of it at its corner. `side`: which one. On a phone the one is under the other. */
 export const Layers = ({ side = "right", front, children }: { side?: "left" | "right"; front: ReactNode; children: ReactNode }) => (

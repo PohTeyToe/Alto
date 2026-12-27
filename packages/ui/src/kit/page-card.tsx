@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 import { Icon, type AnyIcon } from "./icons";
+import "./page-card.css";
 
 /** Something that was made, by its first page looking out of a tile: `icon` for its kind, `about` it, and lines for the rest. `when`: how long ago it was changed. `picture`: the page itself, in place of those. */
 export const PageCard = ({ name, when, icon, about, picture, onClick }: { name: string; when: string; icon: AnyIcon; about: string; picture?: ReactNode; onClick: () => void }) => (

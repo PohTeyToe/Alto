@@ -1,4 +1,5 @@
 import { useState, type CSSProperties } from "react";
+import "./preview-list.css";
 
 export type PreviewItem<T extends string> = { value: T; label: string; image: string; isNew?: boolean };
 

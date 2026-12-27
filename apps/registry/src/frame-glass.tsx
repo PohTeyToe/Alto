@@ -3,7 +3,7 @@
 // Then each surface that looks like the kit's is made as clear as the kit's, with the kit's orb behind its corner.
 import { useEffect, useState } from "react";
 import { createRoot } from "react-dom/client";
-import { glassFilter } from "../../../packages/ui/src/kit/glass";
+import { glassFilter } from "../../../packages/ui/src/kit/glass-filter";
 import { Orb } from "../../../packages/ui/src/kit/orb";
 
 /** What the page says: `surface` and `shadow` are the kit's as they are now, light or dark, and `bends` whether this browser bends. */

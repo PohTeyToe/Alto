@@ -3,6 +3,7 @@ import { memo, useRef, useState, type CSSProperties, type ReactNode } from "reac
 import { composing } from "../keys";
 import { IconButton } from "./index";
 import { Icon, type AnyIcon } from "./icons";
+import "./prompt-box.css";
 
 /** An app, or a thing in one, named in a sentence, with its logo before it, in its own `color` where that can be read. `media`: its own picture, or a drawing of it, in place of `icon`. */
 export const AppName = ({ icon, media, color, children }: { color?: string; children: string } & ({ icon: AnyIcon; media?: undefined } | { icon?: undefined; media: ReactNode })) => (

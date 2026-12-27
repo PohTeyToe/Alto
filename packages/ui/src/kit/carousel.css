@@ -1,0 +1,31 @@
+/* A carousel: as many at a time as `--show`, 8px apart, between its two buttons. */
+.carousel {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  width: 100%;
+  min-width: 0;
+}
+.carousel > .ib[data-disabled]:not(:focus-visible) {
+  background: none;
+}
+.carousel > .ib[data-disabled] {
+  color: var(--ink-4);
+}
+.carousel-view {
+  flex: 1;
+  min-width: 0;
+  border-radius: 16px;
+  scrollbar-width: none;
+}
+.carousel-view::-webkit-scrollbar {
+  display: none;
+}
+.carousel-row {
+  display: flex;
+  gap: 8px;
+}
+.carousel-item {
+  flex: 0 0 calc((100% - 8px * (var(--show) - 1)) / var(--show));
+  min-width: 0;
+}

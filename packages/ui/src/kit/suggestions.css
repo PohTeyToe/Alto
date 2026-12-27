@@ -1,0 +1,116 @@
+/* What an assistant offers, in a pile: each under the first is 8px lower and a little narrower, with nothing on it yet. */
+.suggests {
+  display: grid;
+  width: 100%;
+  min-width: 0;
+  padding-bottom: calc(var(--under) * 8px);
+}
+.suggest {
+  position: relative;
+  z-index: calc(3 - var(--i));
+  grid-area: 1 / 1;
+  min-width: 0;
+  border-radius: 20px;
+  background: var(--surface);
+  box-shadow: var(--shadow-card);
+  touch-action: pan-y;
+  transform: translate(var(--x), calc(var(--i) * 8px)) scaleX(calc(1 - var(--i) * 0.05));
+  transition: transform 250ms var(--ease), opacity 200ms ease-out;
+}
+.suggest.is-held {
+  transition: none;
+}
+.suggest.is-gone {
+  opacity: 0;
+}
+.suggest-open {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  padding: 12px 52px 12px 14px;
+  border-radius: inherit;
+  text-align: start;
+  transition: opacity 200ms ease-out, background-color 80ms ease-out;
+}
+.suggest:not([data-first]) > * {
+  opacity: 0;
+}
+.suggest-open:is(:hover, :focus-visible) {
+  background: var(--hover);
+}
+.suggest-open > span > * {
+  display: block;
+  overflow: hidden;
+  white-space: nowrap;
+  mask-image: linear-gradient(to left, transparent, #000 32px);
+}
+.suggest-open strong {
+  font-weight: 500;
+}
+.suggest-open strong + span {
+  color: var(--ink-2);
+}
+.suggest-close {
+  position: absolute;
+  top: -5px;
+  right: -5px;
+  display: grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  border-radius: 999px;
+  background: var(--surface);
+  box-shadow: var(--shadow-pill);
+  color: var(--ink-2);
+  opacity: 0;
+  scale: 0.8;
+  transition: opacity 120ms ease-out, scale 150ms var(--ease);
+}
+.suggest-go {
+  position: absolute;
+  top: calc(50% - 16px);
+  right: 10px;
+}
+/* Which one it is. */
+.suggest-dots {
+  display: flex;
+  justify-content: center;
+  gap: 5px;
+  padding-top: 14px;
+}
+.suggest-dots > i {
+  width: 5px;
+  height: 5px;
+  border-radius: 999px;
+  background: var(--ink-4);
+  transition: width 250ms var(--ease), background-color 250ms ease-out;
+}
+.suggest-dots > .is-on {
+  width: 14px;
+  background: var(--ink);
+}
+.suggest-close:is(:hover, :focus-visible) {
+  background: color-mix(in srgb, var(--surface), var(--ink) 6%);
+}
+.suggest[data-first] > .suggest-close:focus-visible {
+  opacity: 1;
+  scale: 1;
+}
+@media (hover: hover) {
+  .suggest[data-first]:hover > .suggest-close {
+    opacity: 1;
+    scale: 1;
+  }
+}
+@media (hover: none) {
+  .suggest-close:not(:focus-visible) {
+    pointer-events: none;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .suggest {
+    transition: none;
+  }
+}

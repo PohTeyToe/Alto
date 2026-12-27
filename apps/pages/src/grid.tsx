@@ -3,7 +3,7 @@
 // change. A cell is drawn as a sandbox's page is (sandbox.tsx's Frame), with the kit's styles in it.
 import { Add01Icon, ArrowAllDirectionIcon, ArrowDown02Icon, ArrowLeft02Icon, ArrowRight02Icon, ArrowUp02Icon, Copy01Icon, Delete02Icon, InsertColumnLeftIcon, InsertColumnRightIcon, InsertRowDownIcon, InsertRowUpIcon, MoreHorizontalIcon, PlayIcon, StopIcon } from "@hugeicons/core-free-icons";
 import { Icon, IconButton, Item, Line, Menu, Sub } from "alto-ui/kit";
-import kit from "alto-ui/kit.css?inline";
+import kit from "alto-ui/kit/all.css?inline";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { GRID, gridText, MAX, type Cell } from "../backend/src/doc";
 import { gridIn } from "./clip";

@@ -2,6 +2,7 @@
 import { useId, type ReactNode } from "react";
 import { cx } from "./index";
 import { Icon, type AnyIcon } from "./icons";
+import "./thread-summary.css";
 
 /** `media`: its own picture, in place of an icon. `end`: what kind it is, where it is from or how it went, in a word. With neither `href` nor `onSelect` it is only read. */
 export interface SummaryItem {

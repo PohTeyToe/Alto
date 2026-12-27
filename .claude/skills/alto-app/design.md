@@ -6,7 +6,7 @@ pills and panels on a near-white ground, in black ink, with navy for what is sel
 shouts, and nothing on screen is there without a job.
 
 ```tsx
-import "alto-ui/kit.css";                                      // once, or @import it at the top of the app's styles.css
+import "alto-ui/kit.css";                                      // once, first, or @import it at the top of the app's styles.css
 import { Confirm, Icon, IconButton, Item, Menu } from "alto-ui/kit";
 ```
 
@@ -154,7 +154,8 @@ Every icon button has a `label`, which is its tooltip. Give it its `shortcut` to
 `title` attribute. Something that isn't built yet is left out; only if it was asked for by name is it an `Item` with `soon`.
 
 If a piece is missing, build it in the app from the tokens. Once a second app needs it, move it to
-the kit, with an example in `apps/kit`.
+the kit, with an example in `apps/kit`. Its CSS is a file beside it that it imports after its other imports, so only apps
+that use it load it, and `all.css` lists it. Without its component a piece's classes have no look.
 
 ## Tokens
 

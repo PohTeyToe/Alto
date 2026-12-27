@@ -1,6 +1,7 @@
 // A place, with a picture of it, how good it is and whether it is open.
 import { Location01Icon, StarIcon } from "@hugeicons/core-free-icons";
 import { Icon } from "./icons";
+import "./place-card.css";
 
 /** `image`: a photo of the place itself; without one it has a pin. `status`: its hours in words, "Closed" or "Open until 10", and `open` whether that is open now. With `onClick` it is a button. */
 export function PlaceCard({ title, image, rating, kind, price, status, open, onClick }: { title: string; image?: string; rating?: number; kind?: string; price?: string; status?: string; open?: boolean; onClick?: () => void }) {

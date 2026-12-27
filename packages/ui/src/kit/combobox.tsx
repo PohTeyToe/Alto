@@ -3,6 +3,7 @@ import { useState } from "react";
 import { useName } from "./field";
 import { Icon } from "./icons";
 import { keep } from "./keep";
+import "./combobox.css";
 
 type Option = { value: string; label: string; disabled?: boolean };
 

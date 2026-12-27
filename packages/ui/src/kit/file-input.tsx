@@ -7,6 +7,7 @@ import { useName } from "./field";
 import { Icon } from "./icons";
 import { IconButton } from "./index";
 import { ErrorShake, NumberPop } from "./motion";
+import "./file-input.css";
 
 function Thumb({ file }: { file: File }) {
   const [url, setUrl] = useState<string>();

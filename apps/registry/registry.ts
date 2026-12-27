@@ -86,6 +86,9 @@ const PICTURE = /^import (\w+) from "(\.[^"]+\.(?:jpg|svg))";\n/gm;
 const RAW = /^import (\w+) from "(\.[^"]+)\?raw";\n/gm;
 const pictureName = (file: string) => relative(EXAMPLES, file).replaceAll("/", "-");
 
+/** The pieces with CSS of their own, which their components import in the repo. Here it all lands in one pieces.css. */
+const PIECES = [...readFileSync(join(KIT, "all.css"), "utf8").matchAll(/@import "\.\/([\w-]+\.css)";/g)].map((m) => m[1]!).filter((name) => name !== "kit.css");
+
 /** A file's name in components/alto, an example's own in its examples folder. */
 const landed = (file: string) => (file === INDEX ? "core.tsx" : isOwn(file) ? (file.startsWith(EXAMPLES) ? relative(EXAMPLES, file) : basename(file)) : basename(file));
 const at = (file: string, from: "kit" | "examples") => `${from === "kit" ? "./" : "../"}${landed(file).replace(/\.tsx?$/, "")}`;
@@ -106,6 +109,11 @@ function moved(file: string, from: "kit" | "examples") {
   /** What was an import and is a value here. */
   const consts: string[] = [];
   const code = (file === INDEX ? core : readFileSync(file, "utf8"))
+    .replace(/^import "\.\/([\w-]+\.css)";\n/gm, (whole, name: string) => {
+      if (dirname(file) !== KIT) return whole;
+      if (!PIECES.includes(name)) throw new Error(`registry: ${relative(REPO, file)} imports ${name}, which packages/ui/src/kit/all.css doesn't.`);
+      return "";
+    })
     .replace(PICTURE, (_, name: string, spec: string) => {
       const picture = fileOf(file, spec)!;
       pictures.add(picture);
@@ -172,7 +180,9 @@ async function styles(): Promise<Item> {
     const name = basename(file);
     if (seen.has(name)) return;
     seen.set(name, "");
-    const css = readFileSync(file, "utf8")
+    const css = [file, ...(name === "pieces.css" ? PIECES.map((piece) => join(KIT, piece)) : [])]
+      .map((f) => readFileSync(f, "utf8"))
+      .join("\n")
       .replace(/@font-face \{[\s\S]*?\n\}\n/g, "")
       .replace(/"Geist Mono"/g, '"Geist Mono Variable"')
       .replace(/"Geist"/g, '"Geist Variable"')
