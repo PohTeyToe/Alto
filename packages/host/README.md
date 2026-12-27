@@ -343,6 +343,9 @@ them on as Alto's shell does:
   `{ app, reports: [{ code, message, route?, count }] }`. `app` is the app's
   id (its DID, or an unsigned bundle's URL), `message` the error's first
   line (300 characters at most), `route` the app page's path, with no query.
+  An address in a message keeps its host and a build file's path, but no
+  other path, no name or password, and nothing from a query or fragment on,
+  the words after it included.
 - **Batched:** a new report waits 5 s for others, then they go together.
   A code and message is reported once; its repeats go as a `count`, at
   most once a minute. A batch can reach your server twice: when it got the

@@ -80,7 +80,7 @@ export function countReports(body) {
 | Field | Accepted value |
 | --- | --- |
 | `code` | 1 to 60 lowercase ASCII letters, digits, slashes, underscores or hyphens |
-| `message` | Up to 300 characters |
+| `message` | Up to 300 characters. An address in it keeps its host and a build file’s path, but no other path, no name or password, and nothing from a query or fragment on, the words after it included |
 | `route?` | A path starting with `/`, up to 200 characters, without query or fragment |
 | `count` | A positive safe integer |
 
