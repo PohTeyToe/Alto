@@ -41,4 +41,6 @@ On a computer you no longer have, [check access from another device](../01-start
 2. Open **Manage accounts → Close account**. Read the details and choose **Write to privacy@assistant-ui.com**.
 3. Send the request from your account email to [privacy@assistant-ui.com](mailto:privacy@assistant-ui.com). Say whether you’d like to keep the assistant-ui sign-in you use for other products. The team processes the request by hand.
 
+**Can’t sign in?** You can email the same address directly to request a copy of your information or close the account.
+
 Closing the account can’t recall other people’s copies. Alto keeps published builds so other people’s files can still run. The [privacy policy](https://alto-os.com/privacy) explains what Alto keeps, for how long and how to make a data request.

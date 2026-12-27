@@ -71,8 +71,8 @@ Check **Share** separately for people, links and [connected agents](../03-ai-and
 
 ## Older links made without an account
 
-Until December 27, 2026, a Canvas board or a Markdown document could be shared by a link with no account. No new ones are made. Links from before still work: anyone with the link can open the board and edit it, and **Share** on it copies the link again.
+Older versions of Canvas and Markdown let you share a file without an account. **Anyone with one of those links can still open and edit the file.** Choose **Share** in it to copy the link again.
 
-No one owns such a board. Signing in doesn’t make you its owner, and no one can remove a person or turn off the link. Removing the board from your device leaves the shared board available. Alto deletes it after 90 days without anyone opening it. It holds about 500 KB, so a large picture can fill it.
+No one owns the file. Signing in won’t make you its owner. No one can remove a person or turn off the link. Removing the file from your device leaves the shared copy available. Alto deletes it after 90 days without anyone opening it. It holds about 500 KB, so a large picture can fill it.
 
-To go on in private, start a [new Canvas file](../01-start-here/01-first-board.md#start-a-blank-board) in your account. Copy over the text you want to keep and add the pictures you need. [Invite people by name](#invite-someone) there. The original link still opens the first board.
+To continue in private, start a [new board](../01-start-here/01-first-board.md#start-a-blank-board) or Markdown document in your account. Copy the text and pictures you need and [invite people by name](#invite-someone) there. The original link still opens the first file.

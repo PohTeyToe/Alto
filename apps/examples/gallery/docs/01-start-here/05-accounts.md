@@ -27,12 +27,14 @@ Check **Storage** under **Alto Cloud**. During the alpha, the [file allowance](h
 
 ## Add a different host
 
-**Experimental.** Use this if you have an account on another Alto host, such as a server you run. You’ll be trusting that host with the files you put there.
+**Experimental.** If you run an Alto host or have an account on one, you can keep files there. Use a host you trust with their contents. Ask its operator about backups, deletion and sharing. For example, `altod` is a single-person host. You can’t invite someone to edit a file there.
 
-1. Choose **Add account → Custom…**. Enter the host address or your account there, such as `you@home.example.com`.
+1. In **Manage accounts**, choose **Add account → Custom…**. Enter the address the host gave you, such as `home.example.com` or `you@home.example.com`.
 2. Choose **Continue**. Check the site, sign in there and approve Alto.
-3. Back in **Manage accounts**, choose **Make default** if you want new files to go there. Check **Library** for the new location.
+3. Back in **Manage accounts**, choose **Make default** to put new files there. Existing files stay where they are. You can change the default back at any time.
+4. Open **Canvas** and choose **New**. Check the host beside **Kept on** before choosing **Create**. Add a note and close the tab.
+5. In **Library**, select the host under **Locations**. Reopen the board and look for your note. If it opens beside Library, choose **Open here** for the full window.
 
-Existing files stay where they are. You can change the default back at any time. **Sign out** beside that account disconnects this device from the host. Check the host’s own rules for backups, deletion and sharing.
+**Sign out** beside an account disconnects this device from that host. Signing out of Alto Cloud leaves other hosts connected. If you [lose a device](04-devices.md#if-you-lose-a-device), end its sign-in on each host.
 
 [See what Alto keeps and how to close your account](../04-help/02-your-data.md).
