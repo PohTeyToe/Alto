@@ -782,7 +782,7 @@ async function eraseAll(given: Parameters<typeof eraseAppData>[0], mark?: (step:
   const former = await formerOriginsOf(app);
   await eraseOrigin(app, mark);
   try {
-    await Promise.all(former.map((o) => eraseAt(`${sandboxOrigin(o.runsOn)}${ERASE_PATH}`, o.bundleId, o.key).catch(() => {})));
+    await Promise.all(former.map((o) => eraseAt(`${sandboxOrigin(o.runsOn)}${ERASE_PATH}`, o.bundleId, o.key)));
     mark?.("kept");
     await forgetKept(app.id);
     await updateApp(app.id, { sandbox: undefined });
