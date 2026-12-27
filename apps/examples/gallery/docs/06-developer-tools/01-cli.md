@@ -71,7 +71,7 @@ Browse the [CLI reference](#/cli-reference), [build and release flags](#/release
 
 - `alto drive ls` lists your cloud files. `alto drive ls --all` also shows Trash.
 - `alto board help` covers the Board app’s separate commands. `alto board boards` lists attached boards.
-- `alto push --help` lists build and release commands. [Signing and updates](03-distribute.md) explains when you need a key.
+- `alto sign` makes a signed bundle. `alto publish` also writes an update feed. [Choose an identity](03-distribute.md#choose-an-identity) before distributing the first copy.
 - `alto update` checks for a newer CLI. Set `ALTO_AUTO_UPDATE=0` to disable automatic checks.
 
 Keep the CLI’s configuration, keys and login files private. Commands such as `alto headers` print credentials for another program. Never paste that output in a support request or agent conversation.

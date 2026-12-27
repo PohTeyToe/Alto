@@ -10,7 +10,7 @@ Create the transport once per open file. When switching files, remount the compo
 
 - The transport tries a WebSocket where supported. It can use an HTTP stream and send frames by HTTP instead.
 - The default `refusalGraceMs` is 15,000. A brief `403` or `410` during a reconnect can clear. For a persistent refusal the connection can stop. If Alto reports that access was revoked, stop displaying the data immediately.
-- Keep controls disabled until state is available and the connection is ready. Don’t promise offline persistence. Closing a page can lose a command that didn’t reach the host.
+- Keep controls disabled until state is available and the connection is ready. A pending command can wait for a reconnect and be resent. Closing the page can lose a change that didn’t reach the host. [Test a lost reply](#/statewire/test-a-lost-reply) before relying on retries.
 
 ## `statewireFile`
 

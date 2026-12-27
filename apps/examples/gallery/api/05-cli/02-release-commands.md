@@ -17,7 +17,7 @@ Open the entire printed link on the same computer. The CLI serves the build on l
 - `--no-open` prints the link without opening a tab. `--json` emits one line per event with `link`, `build` or `error`.
 - The watcher skips dotfiles, dependency and output folders and bundles. Restart it after changing an ignored input.
 
-A development build can use a different identity and local storage from the published app. Use test data. See [Try it in Alto](#/local-development/try-it-in-alto) for browser permissions and troubleshooting.
+The preview uses a development key tied to this folder. Moving the project can change its identity. Even if your manifest names a domain, the preview uses its own `did:key` and ignores the release feed. Keep [test files](#/live-files/build-and-try-it) separate from real data. See [Try it in Alto](#/local-development/try-it-in-alto) for browser permissions and troubleshooting.
 
 ## How folders build
 

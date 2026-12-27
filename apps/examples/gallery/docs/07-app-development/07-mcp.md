@@ -136,9 +136,10 @@ Notice `RETURNING id`. If an agent retries a write after losing the response, SQ
 
 Run `npm run build`. [Sign and install](../06-developer-tools/03-distribute.md#one-file-to-pass-around) the test app. If you’re updating a previous test build, use the same key and a higher build number. Open or create a hosted test file and [connect an MCP client](../03-ai-and-agents/06-connect-an-agent.md) or [attach the CLI](../06-developer-tools/01-cli.md#read-a-file-from-the-terminal) to the **file**.
 
-For the CLI, use `--as door` when attaching. With a test file and an editor’s account, try the following.
+For the CLI, open the file’s menu in **Library** and choose **Copy file address**. Replace the example URL below. The CLI connects to the hosted file. The link printed by `alto dev` opens a preview on your computer and can’t be used as a file address. Run this with a test file you can edit.
 
 ```sh
+alto attach 'https://alto-os.com/sam/Festival.arrivals' --as door
 alto door --help
 alto door get_count --json
 alto door add_guest --id '630420b5-4d74-4cfb-b405-93a211ab8ad8' --json
@@ -159,4 +160,18 @@ Pass the cursor on the next call, including when the last call returned an empty
 
 With a file open, Alto can ask its server what it offers. To show tools in **App info** before then, include a JSON file with `tools` and `events` arrays and set `alto.mcpListing` to its bundle path, such as `"mcp.json"`.
 
-Generate the arrays from the server’s `tools/list` and `events/list` results. The packer checks the shape and presence of a declared listing. It can’t tell whether the server still offers those tools.
+For example, a read-only version with just one tool and no events could ship this `public/mcp.json`.
+
+```json
+{
+  "tools": [{
+    "name": "get_count",
+    "description": "Read the number of guests recorded for this event.",
+    "inputSchema": { "type": "object", "properties": {} },
+    "annotations": { "readOnlyHint": true }
+  }],
+  "events": []
+}
+```
+
+For the full counter, generate the arrays from the server’s `tools/list` and `events/list` results so they also include the write and the event. The packer checks the shape and presence of a declared listing. It can’t tell whether the server still offers those tools.

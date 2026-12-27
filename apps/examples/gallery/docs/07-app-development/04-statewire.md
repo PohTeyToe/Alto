@@ -8,9 +8,11 @@ If you downloaded this project, run `npm install` in the unzipped folder and [te
 
 ## Start a separate copy
 
-Use a copy of the Arrivals project with its Vite configuration. This version replaces the `/count` endpoint with Statewire. **Use a new app identity and a test file** so you won’t break old clients.
+Use a copy of the [Arrivals project](03-live-files.md#create-the-project) with its Vite configuration. This version replaces the `/count` endpoint with Statewire. **Use a new app identity and a test file** so you won’t break old clients.
 
-In this project folder, install the dependencies. Use Statewire 0.38 with this version of the Alto SDK.
+Already shipped the first version? Keep its app identity and `Counter` class. Add to the existing database schema and support requests from older pages while they’re still open. For example, handle `/count` before sending other requests to Statewire. Make sure both paths update the same live total.
+
+In the new project folder, install the dependencies. Use Statewire 0.38 with this version of the Alto SDK.
 
 ```sh
 npm install react@19 react-dom@19 statewire@0.38.1 @assistant-ui/tap@0.9.29
@@ -85,7 +87,7 @@ export class Counter extends DurableObject {
 
 ## Subscribe from React
 
-Replace `index.html`. The only thing React needs to start is a place to mount.
+Replace `index.html`. Vite handles `.jsx` here without an extra plugin.
 
 ```html index.html
 <!doctype html>
@@ -112,10 +114,11 @@ import { alto } from "@alto-os/sdk";
 import { cloudTransport } from "@alto-os/sdk/statewire";
 import { useStatewire } from "statewire";
 
-function Counter({ worker }) {
+function Counter({ worker, storageKey, lastGuest }) {
   const [transport] = useState(() => cloudTransport(worker));
   const { state, commands, connection } = useStatewire({ transport });
   const [sending, setSending] = useState(false);
+  const [pending, setPending] = useState(lastGuest);
   const [error, setError] = useState("");
   const canAdd = worker.roles.some(role => role === "owner" || role === "editor");
 
@@ -123,9 +126,14 @@ function Counter({ worker }) {
     setSending(true);
     setError("");
     try {
-      await commands.add(crypto.randomUUID());
-    } catch {
-      setError("Could not confirm this guest. Check the total before retrying.");
+      const id = pending ?? crypto.randomUUID();
+      sessionStorage.setItem(storageKey, id);
+      setPending(id);
+      await commands.add(id);
+      sessionStorage.removeItem(storageKey);
+      setPending(null);
+    } catch (error) {
+      setError("Could not confirm this guest. " + error.message);
     } finally {
       setSending(false);
     }
@@ -140,10 +148,12 @@ function Counter({ worker }) {
       <h1>Guests <output>{state?.total ?? "…"}</output></h1>
       {canAdd && (
         <button onClick={add} disabled={!state || sending || connection.status !== "connected"}>
-          Add guest
+          {sending ? "Adding…" : pending ? "Retry last guest" : "Add guest"}
         </button>
       )}
-      <p role="status">{error || connection.status}</p>
+      <p role="status">
+        {connection.status} {error || (canAdd && pending && !sending && "An arrival is unconfirmed.")}
+      </p>
     </main>
   );
 }
@@ -154,7 +164,11 @@ async function start() {
   const id = file ? file.actor : (await alto.files.open({ kind: "Counter" }))?.ids[0];
   if (!id) return root.render(<p>Open a hosted Arrivals file.</p>);
   const worker = await alto.liveWorkers.open(id);
-  root.render(<Counter key={id} worker={worker} />);
+  const storageKey = "arrivals:pending:" + worker.id;
+  const lastGuest = sessionStorage.getItem(storageKey);
+  root.render(
+    <Counter key={id} worker={worker} storageKey={storageKey} lastGuest={lastGuest} />
+  );
 }
 
 start().catch(() => root.render(<p>Could not open this file. Check access.</p>));
@@ -162,12 +176,22 @@ start().catch(() => root.render(<p>Could not open this file. Check access.</p>))
 
 ## Test two screens
 
-Run `npm run build`. The bundle at `dist/app.wbn` should contain `backend/Counter.js`. [Sign and install](../06-developer-tools/03-distribute.md#one-file-to-pass-around) this copy. Create a hosted file, then open that same file as a viewer on a second screen.
+Run `npm run build`. The bundle at `dist/app.wbn` should contain `backend/Counter.js`. To try it by yourself, use [`alto dev .`](03-live-files.md#build-and-try-it) and open the same test file in two browser windows. For a full sharing test, [sign and install](03-live-files.md#try-two-roles) this copy with a fresh key such as `arrivals-sync.key` and invite a viewer on another account.
 
-1. Wait for **connected** on both screens. Press **Add guest** on the first. Both screens should show **1**. Only the first should have the button.
-2. Close the viewer, press **Add guest** again, then reopen the viewer. The total should be **2**.
+1. Wait for **connected** on both screens. Press **Add guest** on the first. Both screens should show **1** without refreshing. A viewer shouldn’t have the button.
+2. Close the second window, press **Add guest** again, then reopen the same file. The total should be **2**.
 3. Try a second file. Confirm that adding to it leaves the first total untouched.
 
-`cloudTransport` uses a WebSocket when supported and can use HTTP streams on a host without sockets. A screen can show an older value during a reconnect. Show the connection state, and distinguish a pending command from a confirmed change. Closing a tab can lose unsent work.
+`cloudTransport` uses a WebSocket when supported and can use HTTP streams on a host without sockets. During a reconnect the total may be stale. A command can stay pending while Statewire reconnects and resends it. Don’t count a timeout as a rejection or issue the same change with a new ID. If someone’s access changes, [listen for the new role](#/sdk-files/sharing-and-access) and update the page.
+
+## Test a lost reply
+
+A reload starts a new page. [Keep the ID of an unconfirmed guest](03-live-files.md#when-a-reply-goes-missing) so even a new command can finish the same arrival.
+
+1. In `add()`, temporarily put `throw new Error("Lost reply");` immediately **after** `await commands.add(id);`. Save. Open a fresh test event.
+2. Add a guest. The worker records **1**, but the page can’t confirm it. Reload the same browser tab and open the same file. Expect **Retry last guest**.
+3. Remove the temporary line and save. Reopen the file in that tab. Choose **Retry last guest**. Expect **1**. Choose **Add guest** for the next person. Expect **2**.
+
+This simulates a lost reply after the write. The retry ID lasts only while the browser keeps this tab’s session storage. The worker keeps the count even when that ID is gone.
 
 Next, [give an agent a tool to read this same total](07-mcp.md).

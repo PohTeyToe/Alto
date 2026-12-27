@@ -71,7 +71,9 @@ A `LiveWorker` represents one backend instance. The data belongs to that instanc
 
 ### Sharing and access
 
-`LiveWorkerRole` is `"owner"`, `"editor"` or `"viewer"`. Treat the page’s roles as a snapshot. `alto.onAccess(fn)` reports an `AccessChange` with `{ actor, role }`. A `null` role means access was lost. Stop showing cached private data. Call the returned function to unsubscribe.
+`LiveWorkerRole` is `"owner"`, `"editor"` or `"viewer"`. Treat `worker.roles` as a snapshot. Call `await worker.info()` to refresh it. `alto.onAccess(fn)` reports an `AccessChange` with `{ actor, role }`. Match `actor` to `worker.id` if the page has several files open. A `null` role means access was lost. Stop showing cached private data and stop retrying. Call the returned function to unsubscribe.
+
+Alto learns about role changes from responses to the page’s requests. A stream can reveal a change when it reconnects. With only a WebSocket, the page may have to make another fetch or RPC call first. Check permissions in the worker on every write.
 
 Use `await alto.share()` for the open worker, or `await alto.share(worker.id)` for a specific one. Call from a user action. The promise means the sheet opened. It doesn’t tell you who was invited.
 

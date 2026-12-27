@@ -2,7 +2,7 @@
 
 Make a counter for a small event. Two people can count arrivals at different doors. A third person can check the total without changing it.
 
-Each event is a **file**. Each hosted file runs a **LiveWorker**, a small backend with its own SQLite database. This example reads the latest count when you open the file, add a guest or press **Refresh**. To update every screen immediately, see [Sync with Statewire](04-statewire.md).
+Each event is a **file**. Each hosted file runs a **LiveWorker**, a small backend with its own SQLite database. This version reads the latest count when you open the file, add a guest or press **Refresh**. For [two doors that update together](../02-web-apps-as-files.md#two-doors-one-file), add [Statewire](04-statewire.md) next.
 
 You can build the bundle without an account. To keep and share an actual counter, you’ll need [a signed-in Alto account](../01-start-here/02-sign-in.md) with a host that runs LiveWorkers. Start with test data.
 
@@ -137,19 +137,26 @@ async function start() {
 
   const worker = await alto.liveWorkers.open(id);
   const canAdd = worker.roles.some(r => r === "owner" || r === "editor");
+  const key = "arrivals:pending:" + worker.id;
+  let pending = canAdd ? sessionStorage.getItem(key) : null;
   add.hidden = !canAdd;
-  let pending;
 
   async function sync(increment) {
     add.disabled = refresh.disabled = true;
     note.textContent = "Checking…";
     try {
-      if (increment) pending ??= crypto.randomUUID();
+      if (increment) {
+        pending ??= crypto.randomUUID();
+        sessionStorage.setItem(key, pending);
+      }
       const options = increment ? { method: "POST", body: pending } : {};
       const response = await worker.fetch("/count", options);
       if (!response.ok) throw new Error("HTTP " + response.status);
       total.value = String((await response.json()).total);
-      if (increment) pending = undefined;
+      if (increment) {
+        sessionStorage.removeItem(key);
+        pending = null;
+      }
       note.textContent = pending ? "An arrival is unconfirmed." :
         canAdd ? "Up to date as of this check." : "View only.";
     } catch (error) {
@@ -177,11 +184,33 @@ npm run build
 alto dev .
 ```
 
-Check for `dist/app.wbn`. A development link opens a preview without an existing file. The file picker and backend depend on the host. To test as an installed app, stop the preview, [sign a bundle](../06-developer-tools/03-distribute.md#one-file-to-pass-around) with a dedicated key for **Arrivals**, then install it through **New → App file**.
+Check for `dist/app.wbn`. Open the development link on this computer. **The CLI rebuilds the app. Your file host runs the worker.** You can check the build without signing in. To use Alto cloud, sign in to Alto and return to the development link.
 
-1. Signed in, create a new file on a host in Arrivals. Add two guests. Close and reopen that file. The total should still be **2**.
-2. Make a second file. It should start at **0**. Go back to the first one.
-3. [Share the first file](../02-apps-and-files/03-sharing.md) with a viewer. They should see **2** and **Refresh**, with no **Add guest** button. After you add one, they can refresh to see **3**.
-4. Give them editor access, reopen the file and test additions from both screens. Refresh both. The totals should match.
+1. In **Open in Arrivals**, choose **New…**. Name the file *Festival* and choose **Create**. Add two guests.
+2. Reload the preview and open *Festival* again. Expect **2**. Make a second file, *Practice*. Expect **0**.
+3. In `public/counter.js`, change `COUNT(*) AS total` to `COUNT(*) || ' guests' AS total` and save. The CLI signs each new build with the folder’s development key and reloads the preview. Choose *Festival* again. Look for **2 guests**. Undo the change when you’re done.
 
-If you lose the connection after a click, choose **Retry last guest** in the same tab. The pending ID only lives in this page. After a reload, check the count before entering the arrival again. This example keeps every ID for the life of the event. Plan how much history you need before using it at scale.
+Use test files. A build with a backend can be [uploaded to your host](../01-start-here/05-accounts.md#see-what-takes-up-space). You don’t need to sign and install every edit yourself.
+
+## Try two roles
+
+For a test from Home, stop the preview with Ctrl+C. Sign the bundle with a [new key](../06-developer-tools/03-distribute.md#choose-an-identity). Run these commands in the project folder. If you’re testing the Statewire version, use `arrivals-sync` instead of `arrivals-test` throughout.
+
+```sh
+mkdir -p "$HOME/.alto-keys"
+alto keygen "$HOME/.alto-keys/arrivals-test.key"
+alto sign . --key "$HOME/.alto-keys/arrivals-test.key" --build 1 --out ../arrivals-test.wbn
+```
+
+In Alto, choose **New → App file** and select `arrivals-test.wbn`. This is a separate app from the development preview. Make a fresh event and add two guests. To update this test app later, keep the key, skip `keygen` and [sign a higher build](../06-developer-tools/03-distribute.md#one-file-to-pass-around).
+
+- **On your own**, open the same event in a second browser signed in to the same account. Add a guest in one, then choose **Refresh** in the other. Expect **3**. Both screens have your role.
+- **With a second account**, [share the event](../02-apps-and-files/03-sharing.md) with a viewer. They should see the total and **Refresh**, with no **Add guest** button. Give them editor access, reopen the file and try one addition at each door. Refresh both screens and check that the total rose by two.
+
+## When a reply goes missing
+
+The worker can record a guest just before your connection drops. Looking at the total won’t tell you whose arrival it counted. Another door might have added someone too.
+
+**Retry last guest** resends the same ID. The page keeps one unconfirmed ID per file in `sessionStorage` until the worker answers. A refresh of the count leaves it there. Even after a reload in the same browser tab, the retry can finish the write without counting it twice.
+
+The database keeps the arrivals. The tab only keeps a retry ID. If you close the tab or clear its storage, you can lose that ID. For a real event, consider how long to retain IDs and how people can check individual entries.
