@@ -19,7 +19,8 @@ node packages/altod/src/cli.ts start                    # http://localhost:8787
 
 Then in Alto: **Manage accounts → Add account → Custom**, type `http://localhost:8787`, and approve it on the page
 that opens. `start` prints the exact address to type. To use it from your other devices, put HTTPS in front of it:
-[on Linux](#run-it-on-linux-a-vm-a-server-or-a-machine-at-home), [on a Mac](#run-it-on-a-mac).
+[on Linux](#run-it-on-linux-a-vm-a-server-or-a-machine-at-home), [on a Mac](#run-it-on-a-mac). Safari needs that on
+this computer too when Alto is at `https://alto-os.com`: it lets no https page reach `http://localhost`.
 
 Nothing installs an `altod` command: `altod <command>` here is short for `node packages/altod/src/cli.ts <command>`,
 run in the checkout.
@@ -637,6 +638,9 @@ Known limits:
   that port's client document (a GET). That's Alto's dashboard in development; an `https` origin turns it off.
   Apps on Alto's development sandbox (`*.localhost:10032`) get app tokens then too, so whatever listens on that port
   can ask for any app's.
+- On `http://localhost`, altod sets each of its cookies twice: as `__Host-…`, and under a plain name with its port
+  (`altod_session_8787`), as Safari keeps no `__Host-` cookie from an http address. An https host sets only the first.
+  Where a browser keeps neither, the password page says so.
 - Cookies don't keep ports apart. altod and Alto's dashboard both on `localhost` set the same app token cookies, so
   using cloud apps and altod's apps side by side in development may sign one of them out.
 - An app token already handed out keeps working until it expires (10 minutes) after its device is signed out.

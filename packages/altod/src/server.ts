@@ -9,6 +9,7 @@ import { Hono } from "hono";
 import { createAgents, signInEnded, type AgentCaller } from "./agents.ts";
 import { buildName, bundleForDownload, keepBundle, keptBuild, runnableBuild } from "./bundles.ts";
 import { altodCommand } from "./commands.ts";
+import { withPlainCookies } from "./cookies.ts";
 import { createAppTokens } from "./dbat.ts";
 import { b64url, replayStore } from "./dpop.ts";
 import { systemLookup, type Lookup } from "./egress.ts";
@@ -712,7 +713,7 @@ async function startAltod(options: AltodOptions, startup: AsyncDisposableStack) 
     origin,
     store,
     worker,
-    fetch: (request: Request) => http.fetch(atOrigin(request, origin)),
+    fetch: withPlainCookies(origin, (request) => http.fetch(atOrigin(request, origin))),
     /** Wakes files for their schedules from now on: call it once the host is serving. */
     start: () => wakes.start(),
     /** For the server in front: an answer that failed, unless its sign-in ended or its box did (callFile logs that). */

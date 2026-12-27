@@ -14,6 +14,8 @@ import { cleanText } from "../../../workers/dashboard/src/lib/shown-name.ts";
 const AUTHORIZE_PATH = "/authorize";
 /** Marks a browser the owner signed in on before: its wrong passwords are counted apart from everyone else's. */
 const KNOWN_COOKIE = "__Host-altod_known";
+/** Set by each page that asks for the password, and gone at its answer where the browser keeps no cookie: a sign-in wouldn't last. */
+const CHECK_COOKIE = "__Host-altod_check";
 const KNOWN_S = 365 * 24 * 60 * 60;
 
 const CODE_MS = 60_000;
@@ -193,6 +195,18 @@ export function createSignIn(options: SignInOptions) {
     return client;
   }
 
+  /** A page that asks for the password. */
+  const asking = (status: number, body: string, formTarget?: string) => {
+    const res = page(status, body, formTarget);
+    res.headers.append("set-cookie", `${CHECK_COOKIE}=1; Path=/; Secure; HttpOnly; SameSite=Lax; Max-Age=${KNOWN_S}`);
+    return res;
+  };
+  /** Refuses an answer from a browser that didn't keep that page's cookie: it would be asked for the password again and again. */
+  const notKept = (request: Request) =>
+    cookieOf(request.headers.get("cookie"), CHECK_COOKIE) === undefined
+      ? page(400, errorPage(`This browser didn't keep the cookie from ${origin}, so it can't stay signed in there. Allow cookies for that address, or use another browser. Then start again from Alto.`))
+      : undefined;
+
   const discovery = () =>
     Response.json(
       {
@@ -233,7 +247,7 @@ export function createSignIn(options: SignInOptions) {
       return back(redirectUri, { error: "invalid_request", error_description: "PKCE S256 is required.", state });
     if (!state || state.length > 512) return back(redirectUri, { error: "invalid_request", error_description: "state is required.", state });
     const sealed = seal({ client: { id: client.id, name: client.name, origin: client.origin }, redirectUri, challenge, state, expires: now() + PENDING_MS });
-    return page(200, approvePage(sealed, client, store.owner()?.name ?? "the owner"), new URL(redirectUri).origin);
+    return asking(200, approvePage(sealed, client, store.owner()?.name ?? "the owner"), new URL(redirectUri).origin);
   }
 
   /** POST /authorize: the owner's answer. */
@@ -249,13 +263,15 @@ export function createSignIn(options: SignInOptions) {
     const p = unseal(id);
     if (!p) return page(400, errorPage("This sign-in expired. Start again from Alto."));
     if (form.get("decision") === "deny") return back(p.redirectUri, { error: "access_denied", state: p.state });
+    const refused = notKept(request);
+    if (refused) return refused;
     const owner = store.owner();
     if (!owner) return page(503, errorPage("This host has no owner yet. README.md says how to set it up."));
     const wrong = await wrongPassword(request, form.get("password"), owner.password);
-    if (wrong) return page(wrong.status, approvePage(id, p.client, owner.name, wrong.error), new URL(p.redirectUri).origin);
+    if (wrong) return asking(wrong.status, approvePage(id, p.client, owner.name, wrong.error), new URL(p.redirectUri).origin);
     // The owner typed the password on this host's own page: signed in here too, so the shell's apps get their tokens.
     const cookies = await signInHere(request, owner.password);
-    if (!cookies) return page(401, approvePage(id, p.client, owner.name, PASSWORD_CHANGED), new URL(p.redirectUri).origin);
+    if (!cookies) return asking(401, approvePage(id, p.client, owner.name, PASSWORD_CHANGED), new URL(p.redirectUri).origin);
     const code = b64url(randomBytes(32));
     codes.set(code, { clientId: p.client.id, redirectUri: p.redirectUri, challenge: p.challenge, expires: now() + CODE_MS, password: owner.password });
     return back(p.redirectUri, { code, state: p.state }, cookies);
@@ -283,7 +299,7 @@ export function createSignIn(options: SignInOptions) {
 
   /** GET /login: the owner signs in on the host's own pages (where dbat_signin_endpoint sends someone who isn't). */
   function login(request: Request): Response {
-    return page(200, loginPage(returnPath(new URL(request.url).searchParams.get("return")), store.owner()?.name ?? "the owner"));
+    return asking(200, loginPage(returnPath(new URL(request.url).searchParams.get("return")), store.owner()?.name ?? "the owner"));
   }
 
   /** POST /login. */
@@ -292,14 +308,16 @@ export function createSignIn(options: SignInOptions) {
     const body = await readCapped(request, 8 * 1024);
     if (body === undefined)
       return page(413, errorPage("This form is too large. Sign in at /login, then try again."));
+    const refused = notKept(request);
+    if (refused) return refused;
     const form = new URLSearchParams(body);
     const to = returnPath(form.get("return"));
     const owner = store.owner();
     if (!owner) return page(503, errorPage("This host has no owner yet. README.md says how to set it up."));
     const wrong = await wrongPassword(request, form.get("password"), owner.password);
-    if (wrong) return page(wrong.status, loginPage(to, owner.name, wrong.error));
+    if (wrong) return asking(wrong.status, loginPage(to, owner.name, wrong.error));
     const cookies = await signInHere(request, owner.password);
-    if (!cookies) return page(401, loginPage(to, owner.name, PASSWORD_CHANGED));
+    if (!cookies) return asking(401, loginPage(to, owner.name, PASSWORD_CHANGED));
     return seeOther(`${origin}${to}`, cookies);
   }
 
