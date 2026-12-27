@@ -25,7 +25,7 @@ import { Icon } from "../components/Icon";
 import { openApp } from "../lib/files";
 import { StorageBlocked } from "../lib/db";
 import { getTabInfo, openTab, relaunchTab, useTabInfoVersion, useTabs } from "../lib/tabs";
-import { PIN, WELCOME_FILE, addHomePin, downloadApp, getApp, getHomeLayout, getHomePins, hideFromHome, iconNames, listApps, onAppsChanged, placed, removeFromHome, removeHomePins, renamed, setHomeLayout, setHomePinView, showOnHome, welcomeHome, type AppSummary, type HomePin, type SavedHome } from "../lib/apps";
+import { PIN, WELCOME_FILE, addHomePin, downloadApp, firstHome, getApp, getHomeLayout, getHomePins, hideFromHome, iconNames, listApps, onAppsChanged, placed, removeFromHome, removeHomePins, renamed, setHomeLayout, setHomePinView, showOnHome, welcomeHome, type AppSummary, type HomePin, type SavedHome } from "../lib/apps";
 import { prioritizeApp } from "../lib/pwa";
 import { forkRefusal } from "../lib/fork";
 import { personHere } from "../lib/person-here";
@@ -40,8 +40,8 @@ import { alreadyOffered } from "../lib/offered";
 import { useFiles } from "../lib/use-files";
 import { useOpenApp } from "../lib/use-open-app";
 import { copyOf, firstPartyDids } from "../../app-moves";
-import { CloudError, accountNow, useAccount, type CloudTrashed, type Invite } from "../lib/cloud";
-import { signIn } from "../lib/sign-in";
+import { CloudError, accountNow, isUnread, useAccount, type CloudTrashed, type Invite } from "../lib/cloud";
+import { signIn, signingIn } from "../lib/sign-in";
 import { Toasts, type Toast } from "alto-ui/kit/toasts";
 import { onHostsChanged } from "../lib/live-workers/saved-hosts";
 import type { LiveWorkerEntry, HostFile } from "../lib/live-workers/hosts";
@@ -110,8 +110,9 @@ const SHELL_KEYS = new Set([STORE_ID, ...Object.keys(SLOTS)]);
  */
 const starters = () => STARTERS.flatMap((raw) => catalogEntry(raw) ?? []);
 
-/** How long Home waits for the account's, the first time someone is signed in here. */
-const FIRST_HOME_MS = 3_000;
+/** How long Home waits, the first time in a browser, to know whose it is, and for someone who signs in, what they have on it. Its icons show then all the same. */
+const [WHOSE_MS, THEIRS_MS] = [1_500, 3_000];
+const FIRST_HOME = firstHome(CANVAS_ENTRY.id);
 
 /** Whether the person is on touch now (lib/input-mode.ts): which gesture a toast names. */
 const touched = () => document.documentElement.dataset.input === "touch";
@@ -142,7 +143,7 @@ function withHidden(next: string[], saved: SavedHome, keep: (key: string) => boo
 export function Dashboard() {
   const [apps, setApps] = useState<Map<string, AppSummary> | null>(null);
   /** Home's layout as last saved (`saved`, below, names its icons as they are now), and, while an icon is dragged, as the drag has it. */
-  const [kept, setSaved] = useState<SavedHome>({ order: [] });
+  const [keptHere, setSaved] = useState<SavedHome>({ order: [] });
   const view = useHomeView();
   const panels = useHomePanels();
   const [dragged, setDragged] = useState<string[] | null>(null);
@@ -155,7 +156,7 @@ export function Dashboard() {
   const [others, setOthers] = useState<HostFile[]>([]);
   const [named, setNamed] = useState<Map<string, HostName>>(new Map());
   /** The files and folders on Home (lib/apps.ts HomePin), and the hosts' folders, for a folder's name and what it holds. */
-  const [pins, setPins] = useState<HomePin[]>([]);
+  const [pinsHere, setPins] = useState<HomePin[]>([]);
   const [folders, setFolders] = useState<HostFolder[]>([]);
   /** What each file shown as a widget has to say under its frame (components/FileWidgets.tsx): shown, or can't be. */
   const [widgetStates, setWidgetStates] = useState<Record<string, WidgetState | undefined>>({});
@@ -216,13 +217,27 @@ export function Dashboard() {
   useEffect(() => {
     if (wantsStore) navigate(STORE_PATH, { replace: true });
   }, [wantsStore]);
-  const account = useAccount().status;
+  const read = useAccount();
+  const account = read.status;
   // Whose Home it is, known before the sign-in is read where this browser knew it last (lib/person-here.ts).
   const person = account === "signed-in" ? undefined : personHere();
-  const unknown = account === "loading" && person === undefined;
+  /** Back from a sign-in, and not read yet whose. */
+  const signing = !person && (account === "loading" || isUnread(read)) && signingIn();
+  const unknown = signing || (account === "loading" && person === undefined);
   const guest = account !== "signed-in" && !unknown && !person;
   /** What Home starts with is there: no icon shows before, so that none moves when it comes. */
-  const [begun, setBegun] = useState(false);
+  const [settled, setSettled] = useState(false);
+  const [waited, setWaited] = useState(0);
+  useEffect(() => {
+    const timers = [WHOSE_MS, THEIRS_MS].map((ms) => setTimeout(() => setWaited(ms), ms));
+    return () => timers.forEach(clearTimeout);
+  }, []);
+  const late = waited >= (signing || account === "signed-in" ? THEIRS_MS : WHOSE_MS);
+  const begun = settled || late;
+  // Still not known whose: it looks as a guest's will, so nothing moves for one. None of it is kept, and Welcome doesn't start, until it is.
+  const asGuest = late && !settled && !signing && account !== "signed-in" && !keptHere.order.length && !pinsHere.length;
+  const kept = asGuest ? FIRST_HOME : keptHere;
+  const pins = asGuest ? [FIRST_HOME.pin] : pinsHere;
   // A signed-out Home starts with Welcome, a Canvas board that says what Alto is: once (lib/apps.ts welcomeHome).
   useEffect(() => {
     if (unknown) return;
@@ -231,13 +246,15 @@ export function Dashboard() {
       if (guest) {
         if (await welcomeHome(CANVAS_ENTRY.id)) await readHome.current();
       } else if (now.status === "signed-in") {
-        // Their first time in this browser: their Home and the store come from the account, unless that takes long.
-        const joined = homeHere(now.user.id).then(async (had) => had || (await storeAsked(), await readHome.current()));
-        await Promise.race([joined, new Promise((r) => setTimeout(r, FIRST_HOME_MS))]);
+        // Their first time in this browser: their Home and the store come from the account.
+        if (!(await homeHere(now.user.id))) {
+          await storeAsked();
+          await readHome.current();
+        }
       }
     })()
       .catch(() => {})
-      .then(() => setBegun(true));
+      .then(() => setSettled(true));
   }, [unknown, guest]);
   const homeRef = useRef<HTMLDivElement>(null);
   // The apps with a tab open, by their keys: a screen reader hears that they are open.
@@ -524,7 +541,7 @@ export function Dashboard() {
   };
   // Signed out (or where there is no sign-in), Home starts with the apps everyone gets: each until the person has it.
   // One they removed is off Home (`off`, below).
-  const first = apps && guest ? starters().filter((e) => !copyOf(homeApps, e.id) && !leaving(e.id)) : [];
+  const first = apps && (guest || asGuest) ? starters().filter((e) => !copyOf(homeApps, e.id) && !leaving(e.id)) : [];
   for (const e of first) {
     const key = starterKey(e.id);
     notHere.set(key, e);
@@ -709,7 +726,7 @@ export function Dashboard() {
 
   // The files shown as widgets where Home's grid has them now: not in the list, which shows icons.
   const fileWidgets: FileWidget[] =
-    apps && !waiting && view.show === "grid"
+    apps && !waiting && !asGuest && view.show === "grid"
       ? pins.flatMap((pin) => (pin.kind === "file" && pin.view && layout.includes(pin.key) ? [{ key: pin.key, size: pin.view, show: () => pinShown(pin) }] : []))
       : [];
   // A drag moves an icon, or all the picked ones when it is one of them; a touch held still on an app opens its menu.

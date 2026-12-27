@@ -3,7 +3,7 @@
 import { onAccountChanged, personNow } from "./cloud";
 import { META, req, store } from "./db";
 import { deviceStore } from "./device-store";
-import { PERSON_KEY } from "./sign-in";
+import { PERSON_KEY, signInEnded } from "./sign-in";
 
 /** Their id; "" for nobody; undefined where this browser never knew. */
 const last = deviceStore<string | undefined>(PERSON_KEY, (kept) => (typeof kept === "string" ? kept : undefined));
@@ -27,6 +27,7 @@ onAccountChanged(() => {
   const now = personNow();
   if (now === undefined || now === was) return;
   was = now;
+  signInEnded();
   last.change(() => now ?? "");
   for (const fn of listeners) fn();
 });
