@@ -80,7 +80,8 @@ The default loop stops after 32 steps if the model keeps calling tools. Supplyin
 
 - `session.usage` returns a `LanguageModelUsage` snapshot. It includes input, output, cache read, cache write and reasoning tokens, plus estimated `costUsd`. Check actual costs with the provider.
 - A `usage` event carries `LanguageModelCallUsage` in `event.usage`, including the finish reason and the model when known. `contextUsage` and `contextWindow` describe context in tokens. Treat these as estimates. Older names include `inputUsage`, `inputQuota` and `measureInputUsage`.
-- Handle `AbortError` when a person presses Stop. For a `CloudError`, handle `denied`, `not-configured`, `over-limit`, `rate-limited` and a fallback. [See a complete error handler](#/ai-and-permissions/suggest-a-title).
+- Stopping a prompt with an `AbortController` causes `AbortError`. If a [host service](../04-host-api/03-host-services.md#stream-an-answer) ends the stream without a finish part, the SDK raises `CloudError` with code `interrupted`. The page may have shown partial text. Neither turn joins the session’s history. A tool that already ran can have side effects.
+- A model refusal can raise `refused`. Also handle `denied`, `not-configured`, `over-limit`, `rate-limited` and unfamiliar codes. [See the error handler in the title app](#/ai-and-permissions/suggest-a-title).
 - For a custom stream consumer, import `aiCall` from the SDK. `aiCall(options, model?, signal?)` returns a `ReadableStream` of `StreamPart` objects. These are lower-level AI SDK parts, including non-text events. Most apps can use `promptStreaming`.
 
 ## Voice transcription

@@ -27,14 +27,23 @@ Save this as `index.html`.
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="color-scheme" content="light dark">
     <title>Reading time</title>
+    <style>
+      body { font: 1rem/1.45 system-ui; margin: auto; max-width: 32rem; padding: 1rem; }
+      header { display: flex; align-items: baseline; justify-content: space-between; }
+      h1 { font-size: 1.2rem; margin: 0 0 1rem; }
+      textarea, button { font: inherit; padding: .5rem .75rem; border-radius: .5rem; }
+      textarea { box-sizing: border-box; width: 100%; margin: .4rem 0; }
+      button { color: Canvas; background: CanvasText; border: 0; min-height: 44px; }
+      button:disabled { opacity: .5; }
+      output { display: block; font-weight: 600; }
+    </style>
   </head>
   <body>
     <main>
-      <h1>Reading time</h1>
+      <header><h1>Reading time</h1><small id="version"></small></header>
       <label for="copy">Paste a draft</label>
-      <p><textarea id="copy" rows="7" cols="30"></textarea></p>
+      <textarea id="copy" rows="4"></textarea>
       <output for="copy">0 words · 0 min</output>
-      <p id="version"></p>
     </main>
     <script type="module" src="/main.js"></script>
   </body>

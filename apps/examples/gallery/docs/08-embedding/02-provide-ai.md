@@ -1,51 +1,86 @@
 # Provide AI to an embedded app
 
-The app calls `alto.LanguageModel`. Your site decides whether it can make a call and which model answers. Test the whole interface with a fixed response before connecting a paid provider.
+The [reading-time app](../07-app-development/05-ai-and-permissions.md#suggest-a-title) asks for a title. Your site decides whether to allow the request and how to answer it. Start with a local service that streams the first four words of the draft. You can test consent, cancellation and spending limits without a model or a key.
 
-**Download project** includes a working app and site. With Node.js 22.18 or later and npm, run `npm install` and `npm run dev` in the unzipped folder. [Check the prompt](#test-the-prompt) in your browser. The steps below explain what’s in the project.
+Choose **Download project** to get the app and the site together. With Node.js 22.18 or later and npm, run `npm install` and `npm run dev` in the unzipped folder, then [test the prompt](#test-the-prompt). The app code is in `app/` and the host page is at the top level.
 
 ## Try a local response
 
-Use the two projects from [Run your app locally](../06-developer-tools/02-local-development.md) and [Embed an app](../03-embed-an-app.md).
+If you’re building by hand, start with [Run your app locally](../06-developer-tools/02-local-development.md) and [Embed an app](../03-embed-an-app.md).
 
-1. Add [Suggest a title](../07-app-development/05-ai-and-permissions.md#suggest-a-title) to the reading-time app. Run `npm run build` in that project.
-2. Copy its `dist/app.wbn` to `my-site/public/reader.wbn`. Leave `hello.wbn` alone so the unsigned apps keep separate identities.
-3. Replace the **site’s** `main.jsx` with the code below. The app’s source stays the same.
+1. Add [Suggest a title](../07-app-development/05-ai-and-permissions.md#suggest-a-title) to the calculator. Run `npm run build` in that project.
+2. Copy `dist/app.wbn` to `my-site/public/reader.wbn`. Leave `hello.wbn` alone so the unsigned apps keep separate identities.
+3. Replace the **site’s** `main.jsx` with the code below. Run `npx vite` in `my-site`.
+
+`permissions` controls whether the service runs. After approval, `sampleTitle` reads the latest user message and yields one word at a time. The short delay gives you time to press **Stop**.
 
 ```jsx main.jsx
 import { createRoot } from "react-dom/client";
+import { AiError } from "@alto-os/host";
 import { AltoApp } from "@alto-os/host/react";
 
-async function* sampleTitle({ signal }) {
+function pause(signal) {
+  return new Promise(resolve => {
+    const timer = setTimeout(done, 400);
+    function done() {
+      clearTimeout(timer);
+      signal.removeEventListener("abort", done);
+      resolve();
+    }
+    signal.addEventListener("abort", done);
+    if (signal.aborted) done();
+  });
+}
+
+async function* sampleTitle({ options, signal }) {
   if (signal.aborted) return;
+  const user = options.prompt.findLast(message => message.role === "user");
+  const parts = Array.isArray(user?.content) ? user.content : [];
+  const text = parts
+    .filter(part => part.type === "text")
+    .map(part => part.text)
+    .join(" ");
+  if (!text.trim()) throw new AiError("bad-request", "Expected a draft.");
+  const words = text.trim().split(/\s+/).slice(0, 4);
+
   yield { type: "stream-start", warnings: [] };
   yield { type: "response-metadata", modelId: "sample" };
   yield { type: "text-start", id: "title" };
-  yield { type: "text-delta", id: "title", delta: "A weekend at the cabin" };
+  for (const [i, word] of words.entries()) {
+    if (i) await pause(signal);
+    if (signal.aborted) return;
+    yield { type: "text-delta", id: "title", delta: i ? " " + word : word };
+  }
   yield { type: "text-end", id: "title" };
   yield {
     type: "finish",
     finishReason: { unified: "stop" },
-    usage: { inputTokens: { total: 12 }, outputTokens: { total: 5 } },
+    usage: { inputTokens: { total: 0 }, outputTokens: { total: 0 } },
   };
 }
 
 createRoot(document.getElementById("root")).render(
-  <AltoApp
-    title="Reading time"
-    src="/reader.wbn"
-    style={{ width: "100%", height: 480, border: 0 }}
-    services={{ ai: sampleTitle }}
-    permissions={{ ai: "prompt" }}
-  />
+  <main>
+    <p>Local demo. The first four words of your draft become the title.</p>
+    <AltoApp
+      title="Reading time"
+      src="/reader.wbn"
+      style={{ width: "100%", height: 480, border: 0 }}
+      services={{ ai: sampleTitle }}
+      permissions={{ ai: "prompt" }}
+    />
+  </main>
 );
 ```
 
 ## Test the prompt
 
-If you set up the site by hand, run `npx vite` in `my-site`. Open the local URL. Paste a few words and choose **Suggest a title**. Decline the request. The calculator should still work. Refresh, try again and allow it. You should get **A weekend at the cabin** regardless of the input. No model was contacted. The usage numbers are test data.
+1. Open the local URL. Paste *Pack the blue mug for the cabin*. Choose **Suggest a title**, then decline. You can still edit the draft and count words.
+2. Reload the page, paste the same draft and allow the request. Watch the title grow to **Pack the blue mug**. Try a different opening sentence.
+3. Ask again and press **Stop** after the first word. Expect **Stopped.** The draft stays intact. The app cancels the call and the service’s `signal` ends the wait.
+4. Add `spendLimit={0}` to `<AltoApp>`. Save, reload and allow a request. The app should explain the limit before the service returns a word. Remove this setting when you’re done.
 
-This service returns an async iterable of stream parts. A service can also return a `ReadableStream`. The request carries `options`, an optional model hint and an abort `signal`.
+This service only handles the calculator’s text requests and reports zero token usage. For the [request and stream formats](#/host-services/aiservice), see the host reference.
 
 ## Send calls through your server
 
@@ -85,19 +120,9 @@ Return that response directly so the browser can read the stream. The server cho
 
 ## Test your limits
 
-The host package meters estimated US dollars per app and UTC day for this visitor on this site. By default it stores the estimate in the page’s localStorage, falling back to memory if unavailable.
+The page’s [spending limit](#/host-services/spending) defaults to **$5 per app per UTC day** for this visitor on this site. It reserves an estimate before starting. A small budget can block even the first call. The provider’s bill can differ. Requests can also reach your endpoint directly.
 
-| `spendLimit` | Behavior |
-| --- | --- |
-| Omitted | $5 per day |
-| `0` | No AI spending |
-| `0.01` to `10000` | The daily amount in US dollars, rounded to cents |
-| `null` | No client-side limit |
+- Before using a paid model, return `aiErrorResponse(429, "rate-limited", "Try again later.")` from your server. The app should report the problem and keep the draft.
+- With a small server-side budget, try one short call. Press **Stop** during a second call and check the provider’s usage report. Cancellation can still cost money.
 
-The host estimates the input and reserves room for an answer before a call starts. With a small budget you can see `over-limit` even on the first call. The estimate can differ from the bill. Requests can arrive at your endpoint directly. **Enforce a budget on the server** even when the browser has a limit.
-
-1. With the sample service, set `spendLimit={0}`. Try an allowed call and check that the app explains the limit.
-2. With your server connected, test refusal before using a paid model. For example, return `aiErrorResponse(429, "rate-limited", "Try again later.")` and check that the draft stays intact.
-3. With a small test budget, try one short call. Test cancellation and check your provider’s usage report.
-
-See [AI errors](#/ai-errors), [permission prompts](#/permissions) and [spend limits](#/spend-limit) for examples.
+See [AI errors](#/ai-errors), [permission prompts](#/permissions) and [spend limits](#/spend-limit) for runnable examples.

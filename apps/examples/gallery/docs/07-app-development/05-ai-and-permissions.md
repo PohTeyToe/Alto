@@ -11,6 +11,7 @@ Declare `"ai"` in [`alto.apis`](01-manifest.md#declare-apis). For the reading-ti
 ```json public/manifest.webmanifest
 {
   "name": "Reading time",
+  "version": "1.0.0",
   "start_url": "/",
   "alto": { "apis": ["ai"] }
 }
@@ -19,13 +20,13 @@ Declare `"ai"` in [`alto.apis`](01-manifest.md#declare-apis). For the reading-ti
 Add this inside `<main>` in the calculator’s `index.html`.
 
 ```html index.html
-<p>Suggesting a title sends this text to your AI provider.</p>
+<p>Requesting a title shares your draft with the AI service.</p>
 <button id="suggest">Suggest a title</button>
 <button id="cancel" hidden>Stop</button>
 <p id="answer" role="status"></p>
 ```
 
-Append this to the calculator’s `main.js`, which already imports `alto` and defines `field`. The session lasts for one suggestion. The person’s original text stays as they wrote it.
+Append this to the calculator’s `main.js`, which already imports `alto` and defines `field`. Put the instruction in a system message and send the draft as the user message. Read one piece of the title at a time. Keep the draft intact even if the person stops the answer halfway through.
 
 ```js main.js
 const suggest = document.querySelector("#suggest");
@@ -43,25 +44,42 @@ suggest.onclick = async () => {
   cancel.onclick = () => stop.abort();
   suggest.disabled = true;
   cancel.hidden = false;
+  answer.setAttribute("aria-busy", "true");
   answer.textContent = "Thinking…";
   let session;
   try {
-    session = await alto.LanguageModel.create({ maxOutputTokens: 100 });
-    answer.textContent = await session.prompt(
-      "Suggest a short title for this draft. Answer with just the title.\n\n" + text,
-      { signal: stop.signal }
-    );
+    session = await alto.LanguageModel.create({
+      initialPrompts: [{
+        role: "system",
+        content: "Suggest a short title for the draft. Answer with just the title."
+      }],
+      maxOutputTokens: 100,
+      signal: stop.signal,
+    });
+    const stream = session.promptStreaming(text, { signal: stop.signal });
+    const reader = stream.getReader();
+    let title = "";
+    for (;;) {
+      const { value, done } = await reader.read();
+      if (done) break;
+      title += value;
+      answer.textContent = title;
+    }
+    if (!title) answer.textContent = "No title returned.";
   } catch (error) {
     const reasons = {
       denied: "AI access is off for this app.",
       "not-configured": "Set up an AI provider first.",
-      "over-limit": "The app’s AI spending limit has no room for this request.",
+      "over-limit": "This suggestion would exceed the app’s AI limit.",
+      interrupted: "The answer was cut short. Try again.",
+      refused: "The model declined to suggest a title.",
       "rate-limited": "Too many requests. Try again later.",
     };
     answer.textContent = error.name === "AbortError"
       ? "Stopped."
       : reasons[error.code] ?? "No suggestion available. You can keep editing.";
   } finally {
+    answer.removeAttribute("aria-busy");
     session?.destroy();
     suggest.disabled = false;
     cancel.hidden = true;
@@ -69,7 +87,7 @@ suggest.onclick = async () => {
 };
 ```
 
-Rebuild. Try the button with an empty draft, then with *Pack the blue mug for the cabin*. Refuse access once. You should still be able to calculate reading time and edit the draft.
+Rebuild. Try the button with an empty draft, then with *Pack the blue mug for the cabin*. Refuse access once. You should still be able to calculate reading time and edit the draft. To see the same app stream a title and stop halfway through, [try it with a local service](../08-embedding/02-provide-ai.md#test-the-prompt).
 
 ## Choose how to use a model
 

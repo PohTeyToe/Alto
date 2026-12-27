@@ -14,7 +14,28 @@ Use [`aiGateway`](#aigateway) in the page and [`aiResponse`](#airesponse) on the
 | `model?` | A model hint from the app. The host selects the actual model. |
 | `signal` | Watch this `AbortSignal` and pass it to any downstream request. |
 
-A stream can include metadata, text parts, tool calls and a finish part. Include the actual model ID and token usage for estimates. [See the fixed response](#/provide-ai/try-a-local-response) for the sequence. The browser can stop reading before the last part.
+### Read the prompt
+
+`options` is a `Record<string, unknown>` with filtered AI SDK `LanguageModelV4` options. Here’s the `prompt` array for a system instruction and one user message.
+
+```json
+[
+  { "role": "system", "content": "Suggest a short title." },
+  { "role": "user", "content": [{ "type": "text", "text": "Pack the blue mug" }] }
+]
+```
+
+- The [app](../03-app-sdk/03-sdk-ai.md#prompt-and-stream) supplies a string or text parts with `value`. In the service, user text parts have `text`. A message can have more than one part.
+- A second turn can include earlier user and assistant messages. A tool result can also follow the user’s last message. Handle the full history if you support conversations or tools.
+- Check what your service supports. Honor `maxOutputTokens`, which the site may lower. For a text-only service, reject unsupported inputs such as tool requests or images with `new AiError("bad-request", "Text only.")`. Never let a model hint choose an arbitrary server address.
+
+### Stream an answer
+
+For a typical text answer, yield `stream-start`, `response-metadata` with the actual `modelId`, then `text-start`, one or more `text-delta` parts and `text-end`. Use the same text `id` throughout. Each `delta` adds text, including any spaces. End with `finish`, a finish reason and usage. [See the complete stream](#/provide-ai/try-a-local-response).
+
+- **The person presses Stop.** End the producer when `signal` aborts. Pass it to your service’s fetches and clear pending timers. The app sees `AbortError`. Work already done can still cost money.
+- **Generation fails.** Throw an `AiError` with a code and a message safe to show the app. An error part can also carry the failure. Raw parts are dropped.
+- **The service ends without a finish part.** The app’s `LanguageModel` reports `interrupted` even if it has shown some words already. Don’t treat the partial answer as complete.
 
 ## aiGateway
 

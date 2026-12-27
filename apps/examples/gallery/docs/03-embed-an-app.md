@@ -36,7 +36,7 @@ Save this as `hello/index.html`. This app has no framework, external assets or s
     <style>
       body { font: 1rem system-ui; margin: 1rem; }
       output { display: block; font-size: 2rem; margin-bottom: .5rem; }
-      button { font: inherit; padding: .5rem 1rem; }
+      button { font: inherit; padding: .5rem 1rem; min-height: 44px; }
     </style>
   </head>
   <body>
@@ -73,7 +73,13 @@ Create `index.html` in `my-site`, beside the `hello` directory. This is the oute
   <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="color-scheme" content="light dark">
     <title>Front desk</title>
+    <style>
+      body { font: 1rem/1.45 system-ui; max-width: 36rem; margin: auto; padding: 1rem; }
+      h1 { font-size: 1.5rem; margin: 0 0 1rem; }
+      iframe { border-radius: .8rem; outline: 1px solid GrayText; }
+    </style>
   </head>
   <body>
     <h1>Front desk</h1>
