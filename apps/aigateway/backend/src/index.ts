@@ -339,9 +339,7 @@ export class Gateway extends DurableObject {
     const picked = this.#pick(request.headers.get("ai-language-model-id"));
     if (!picked) return gatewayError(403, "invalid_request_error", "Add a provider key in AI Gateway first.", "no-key");
     const { asked: other } = picked;
-    const allowed = request.headers.get(ALLOWED)?.split(",");
-    // None from a cloud that can't ask: another provider takes over then.
-    if (other && allowed && !allowed.includes(picked.provider)) {
+    if (other && !request.headers.get(ALLOWED)?.split(",").includes(picked.provider)) {
       const { name } = PROVIDERS[picked.provider];
       const message = isProvider(other)
         ? `AI Gateway has no ${PROVIDERS[other].name} key. The user can add one there, or let this app use ${name} instead in Alto.`
