@@ -29,7 +29,7 @@ You’ll see a blank board with tools along the bottom. The tab may say **Canvas
 
 **A signed-out board lives only in this browser.** It normally survives closing a regular browser tab. Clearing site data, leaving a private window or quitting Safari can erase it.
 
-[Sign in here](02-sign-in.md#bring-a-board-with-you) and reopen the board in this browser while online. Check that it’s in **Library → Alto cloud** and still has both stops. You can now [open it on another device](04-devices.md).
+[Sign in here](02-sign-in.md#bring-a-board-with-you) and reopen the board in this browser while online. If asked, check who has access before moving your work into that board. Check that it’s in **Library → Alto cloud** and still has both stops. You can now [open it on another device](04-devices.md).
 
 Ask a friend with an Alto account to add the picnic spot. Choose **Share**. If Canvas offers **Add people**, choose that. **Create link** gives everyone with the link edit access you can’t turn off.
 

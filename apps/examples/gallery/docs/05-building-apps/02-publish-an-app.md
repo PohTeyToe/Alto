@@ -22,7 +22,7 @@ The page is under your name on `alto.town`. Share the link Alto gives you. Publi
 
 Edit the original draft, test it and update the Home copy. On Home, open **Publish…** on that same app and choose **Publish update**. Existing users get the update when Alto checks for it. They may still have files made by an earlier version, so test those too.
 
-Each version you publish takes some of the room Alto keeps for your app builds, and so do apps with a backend that Alto uploads when you run them: **Manage accounts** shows what’s used under **App builds**, and how to ask for more.
+Each published version counts toward your [app storage](../01-start-here/05-accounts.md#see-what-takes-up-space). So do apps with a backend that Alto uploads when you run them. Check **Manage accounts → App builds** to see how much you’ve used or request more space.
 
 If **Publish…** is missing, check that this is the installed app made or forked on this device. Simply adding someone else’s app or importing a bundle doesn’t make you its publisher.
 

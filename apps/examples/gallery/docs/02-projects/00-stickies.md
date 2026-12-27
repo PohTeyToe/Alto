@@ -24,4 +24,4 @@ Stickies keeps changes as you type. Close the Alto tab, then open **Stickies** o
 
 A signed-out list normally survives closing a regular browser tab. Clearing site data, leaving a private window or quitting Safari can erase it.
 
-To take the list to another device, [sign in and reopen Stickies here](../01-start-here/02-sign-in.md#bring-a-board-with-you). Notes saved in this browser join the board you own, even if you’ve shared that board with others.
+To take the list to another device, [sign in and reopen Stickies here](../01-start-here/02-sign-in.md#bring-a-board-with-you). If asked, check the board before choosing **Move them in**. Everyone on that board can read the notes you move. Choose **Keep them here** to leave the notes on this device.

@@ -46,9 +46,9 @@ function makeIndex() {
     }
     let part = section();
     template.innerHTML = articles[doc.slug];
-    const words = new Set(normalize(template.content.textContent).split(" "));
-    for (const word of words) articlesPerWord.set(word, (articlesPerWord.get(word) ?? 0) + 1);
+    const words = new Set<string>();
     for (const node of template.content.children) {
+      for (const word of normalize(node.textContent).split(" ")) words.add(word);
       if (node.matches("h2, h3")) {
         part = section(node.id);
       } else {
@@ -57,6 +57,7 @@ function makeIndex() {
         part.body += " " + normalize(text);
       }
     }
+    for (const word of words) articlesPerWord.set(word, (articlesPerWord.get(word) ?? 0) + 1);
   }
   return { passages, vocabulary, articlesPerWord };
 }
@@ -89,13 +90,14 @@ function excerpt(text: string, mark: RegExp) {
 
 function phraseFor(raw: string) {
   return normalize(raw)
-    .replace(/^(?:how (?:do i|can i|to|much does alto)|where (?:is|are|can i find)|what (?:is|happens if i)|can i) /, "")
+    .replace(/^(?:how (?:do i|can i|to|much does alto)|where (?:is|are|can i find|to)|what (?:is|happens if i)|can i) /, "")
+    .replace(/^where did (?:my )?(.+) go$/, "$1")
     .replace(/\bmy /g, "")
     .replace(/\bon (android|iphone|ipad|mac)$/, "$1")
     .trim();
 }
 
-const filler = new Set("a an the is it this that was how do does did can could i me my you your what where when to for on of in from with at".split(" "));
+const filler = new Set("a an the is it this that was by how do does did can could i me my you your what where when to for on of in from with at".split(" "));
 function wordsIn(phrase: string, { vocabulary, articlesPerWord }: ReturnType<typeof makeIndex>) {
   const words = [...new Set(phrase.split(" ").filter((word) => !filler.has(word)))];
   return words.map((word) => {
@@ -111,7 +113,7 @@ function wordsIn(phrase: string, { vocabulary, articlesPerWord }: ReturnType<typ
     return correction ?? word;
   }).map((word) => ({
     word,
-    // "MCP tools" should count more than "register" in "register MCP tools".
+    // A word that identifies a handful of articles is worth more than one on every page.
     weight: 1 + Math.log2((docs.length + 1) / ((articlesPerWord.get(word) ?? docs.length) + 1)) / 4,
   }));
 }
@@ -132,10 +134,11 @@ function rank(p: Passage, phrase: string, words: ReturnType<typeof wordsIn>, sho
     hits++;
   }
   // Keep a distinctive subject in view even when the reader uses a different verb.
-  const topic = p.terms.some((term) => term.length >= 5 && contains(phrase, term));
+  const topic = p.terms.some((term) => term.length >= 4 && contains(phrase, term));
   if (!hits || (requireAll ? hits < words.length : !topic && hits < 0.6 * words.length)) return 0;
   if (topic) score += 12 * hits / words.length;
   if (hits === words.length) score += 10;
+  if (p.terms.some((term) => term.includes(" ") && contains(phrase, term))) score += 12;
   if (!p.heading) {
     if (p.title.startsWith(phrase + " ")) score += 48;
     else if (contains(p.title, phrase)) score += 28;

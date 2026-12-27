@@ -15,14 +15,15 @@ Sign in to use more apps, keep files in your account and invite people. During t
 
 ## Bring a board with you
 
-Use the browser profile where you made the board. Signing in on another device can’t fetch work stored only here.
+Sign in where you made the board. Use the same browser and profile. Signing in on another device can’t fetch work stored only here.
 
-- **Canvas.** Open the original board while online. This moves a local board into your account. A [guest board shared by link](../02-apps-and-files/03-sharing.md#canvas-boards-shared-without-an-account) stays on that link.
-- **Stickies.** Your local notes join the board you own when you open it. If you’ve already shared that board, other people on it can read those notes too.
+1. While online, reopen the original **Canvas** board or open **Stickies**. Work can move straight into an empty private board you own. A [Canvas board shared by guest link](../02-apps-and-files/03-sharing.md#canvas-boards-shared-without-an-account) stays on that link.
+2. If the app asks to move items, check the board name and who can see it. Choose **Move them in** to add them to that board, or **Keep them here** to leave them on this device. You can choose **Move them in** later from the reminder. For one item, the buttons say **Move it in** and **Keep it here**.
+3. Wait for **Moving** to clear. In **Library**, look under **Alto cloud** or the account you chose for new files. Reopen the file and check your latest change. **This device** means it’s still local.
 
-Wait for the **Moving** message to clear. If the app says some items may still be on this device, keep this browser’s data, check your connection and choose **Try again**.
+**Everyone on a shared Stickies board can read the notes you move into it.** For a private list, keep the notes here and [check who has access](../02-apps-and-files/03-sharing.md#stop-sharing) before moving them.
 
-Check **Library** for the file under **Alto cloud**, or the account you chose for new files. Reopen it and check your latest change. A file under **This device** is still local. Some apps keep data there by design.
+If the app says some items may still be on this device, keep this browser’s data, check your connection and choose **Try again**.
 
 Once you’ve checked the board, [open it on a phone or another computer](04-devices.md).
 
