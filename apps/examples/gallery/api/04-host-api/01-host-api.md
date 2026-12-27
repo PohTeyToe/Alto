@@ -97,7 +97,7 @@ AI needs `services.ai` as well as permission. Clipboard reads need `clipboard-re
 
 `onVerified(app)` runs when the host has identified the app. `onLoad(app)` runs when it’s ready to show, even if the app is still fetching data. Both receive an `EmbeddedApp` with `id`, `signed`, `name` and sandbox `origin`. The `icon` and `release` fields are optional.
 
-Use `app.release?.version` to show the label of the bundle that actually opened. If you need to compare releases, read `app.release?.build` instead. A bundle can omit either field. A remote website has no `release`. Inside the app, [`alto.ready()`](../03-app-sdk/01-app-sdk.md#startup-and-version) returns the same version and build, with `"0"` for a missing version.
+Use `app.release?.version` to show the label of the bundle that actually opened. If you need to compare releases, read `app.release?.build` instead. Only `build` can be missing: a bundle that names no version has `"0"`. A remote website has no `release`. Inside the app, [`alto.ready()`](../03-app-sdk/01-app-sdk.md#startup-and-version) returns the same version and build, with `"0"` for a missing version.
 
 `onLog({ level, text, time })` receives app log messages. Treat the text as private, untrusted input. `onError(error)` receives an `EmbedError` with a string `code` and a `message`. Always include a fallback for other codes.
 
