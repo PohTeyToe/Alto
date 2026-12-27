@@ -3,7 +3,6 @@ import { setFileAddress, tabAt } from "../lib/file-addresses";
 import { fileAppErrorReport, fileShellError, noLongerOpens, reportOpenRefusal } from "../lib/error-filing";
 import { removeApps } from "../lib/remove-app";
 import { errorMessage } from "../lib/error-reports";
-import { pressedInAlto } from "../lib/first-open";
 import { publisherLabel } from "../lib/publisher";
 import { lazy, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { Link, useLocation, useNavigate, useParams } from "react-router";
@@ -444,6 +443,8 @@ function AppPane({ id, active, side, behind, reopens }: PaneProps) {
   const [timing, setTiming] = useState<OpenTiming | null>(null);
   const [identity, setIdentity] = useState<VerifiedSummary | null>(null);
   const [access, setAccess] = useState<AccessProblem | null>(null);
+  /** Starts an app a link brought, for a press in Alto (launch). */
+  const startApp = useRef<() => Promise<void>>(undefined);
   /** The file never opened here, for `access`: FileShut stands over whatever its app draws instead. */
   const [unread, setUnread] = useState(false);
   /** Whether it shows anything (LaunchHandlers onDrawn). */
@@ -774,7 +775,8 @@ function AppPane({ id, active, side, behind, reopens }: PaneProps) {
         },
         onHide: () => setLoaded(false),
         onIdentity: setIdentity,
-        onAccess: (problem, unread) => {
+        onAccess: (problem, unread, start) => {
+          startApp.current = start;
           setAccess(problem);
           setUnread(unread);
         },
@@ -1011,7 +1013,7 @@ function AppPane({ id, active, side, behind, reopens }: PaneProps) {
         <div className={appMessage} role="status">
           <h2>{app.name}</h2>
           <p>It came from a link. Open it to pick its file or make one.</p>
-          <Button onClick={() => void pressedInAlto(app.id, true)}>Open</Button>
+          <Button onClick={() => void startApp.current?.()}>Open</Button>
         </div>
       ) : access && unread && app ? (
         <FileShut problem={access} app={app.name} account={account} onSignIn={() => signIn(launchLinks.get(id) ?? `/apps/${id}`)} onSwitch={() => openSettings("accounts")} />

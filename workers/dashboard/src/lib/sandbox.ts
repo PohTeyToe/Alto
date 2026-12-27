@@ -830,9 +830,9 @@ interface LaunchHandlers {
    * What the app's backend calls found about the person's access to the file this frame runs: signed out, the
    * sign-in not readable just now, not a member of its LiveWorker, or (null) an answer that clears what the last one
    * found. A refusal from another LiveWorker than the file's says nothing about the file. `unread`: the file never
-   * opened here, and won't as things are, so whatever the app draws isn't it.
+   * opened here, and won't as things are, so whatever the app draws isn't it. `start`: starts an app a link brought, for the person's press in Alto (needs-start).
    */
-  onAccess?: (problem: AccessProblem | null, unread: boolean) => void;
+  onAccess?: (problem: AccessProblem | null, unread: boolean, start: () => Promise<void>) => void;
   /**
    * The frame is shown outside a tab (Developer's preview): a file of its own the app opens or makes
    * (alto.files.open(address), newLiveFile(), openLiveFile()) comes here, by its live file's id, not to a tab.
@@ -1221,7 +1221,14 @@ export function launch(
   /** When the frame's page last told of a press (alto:pressed). It may make that up, so it leads to a question at most. */
   let toldAt = -Infinity;
   void pressed.then(() => ((settled = true), clearInterval(unsure)), () => {});
+  /** The person said in Alto that the app may start: over its page (AppView) or to Alto's question. It starts also where that can't be kept. */
+  const startNow = async () => {
+    await pressedInAlto(app.id, true).catch(() => say(`${app.name} started, but Alto couldn't keep that on this device. It asks again the next time you open it.`, true));
+    saidYes();
+  };
   const askStarted = () => {
+    // Alto says so over the page already, and no press reaches it there.
+    if (problem === "needs-start" || problem === "needs-account") return;
     if (performance.now() < quietUntil || !(pressedIn(iframe) || mayBePressed(toldAt))) return;
     quietUntil = Infinity;
     void presses.settled()
@@ -1229,8 +1236,7 @@ export function launch(
         // Pressed here for sure, started elsewhere or closed meanwhile.
         const now = await getApp(app.id);
         if (disposed || settled || presses.latest() || !unpressed(now) || !(await askStart(app.id))) return;
-        await pressedInAlto(app.id, true).catch(() => say(`${app.name} started, but Alto couldn't keep that on this device. It asks again the next time you open it.`, true));
-        saidYes();
+        await startNow();
       }))
       .catch(() => {})
       .finally(() => (quietUntil = performance.now() + 60_000));
@@ -1346,7 +1352,7 @@ export function launch(
   const found = (next: AccessProblem | null) => {
     if (next === problem) return;
     problem = next;
-    onAccess?.(next, unread());
+    onAccess?.(next, unread(), startNow);
   };
   // Until its first press an app a link brought gets no file, and most draw nothing before they have one: a blank page gives
   // the person nothing to press, so Alto says over it what it waits for. `making`: it makes the file itself, with no dialog.
