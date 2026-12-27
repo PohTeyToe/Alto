@@ -702,8 +702,12 @@ export class AppStore extends DurableObject<Env> {
    */
   async secrets(): Promise<{ rev: number; values: Record<string, string> }> {
     const s = this.ctx.storage.kv.get<StoredSecrets>("secrets");
-    if (!s) return { rev: 0, values: {} };
-    return { rev: s.rev, values: JSON.parse(await openKey(await keysKey(aiKeysSecret(this.env)), this.#secretsBound(), s.sealed)) };
+    return { rev: s?.rev ?? 0, values: await this.#openSecrets(s) };
+  }
+
+  /** A stored set's values; none stored: none. Throws when they can't be opened. */
+  async #openSecrets(s: StoredSecrets | undefined): Promise<Record<string, string>> {
+    return s ? JSON.parse(await openKey(await keysKey(aiKeysSecret(this.env)), this.#secretsBound(), s.sealed)) : {};
   }
 
   /** The secrets' revision alone (0: none), for a running LiveWorker to see they changed (AppRunner #facet). */
@@ -726,20 +730,16 @@ export class AppStore extends DurableObject<Env> {
       if (!(e instanceof SecretsError)) throw e;
       return { error: "bad-secrets", message: e.message, status: e.status };
     }
-    // Sealed, and the names it had read, before the read below: nothing comes between the check of iat and the write.
+    // Sealed before the read below, so nothing comes between the check of iat and the write.
     const sealed = await sealKey(await keysKey(aiKeysSecret(this.env)), this.#secretsBound(), JSON.stringify(values));
-    let removed: string[] | undefined;
-    for (let rev = -1; rev !== this.secretsRev(); ) {
-      rev = this.secretsRev();
-      // Ones that no longer open (another sealing key) are replaced all the same.
-      removed = await this.secrets().then((had) => Object.keys(had.values).filter((name) => !Object.hasOwn(values, name)), () => undefined);
-    }
     const kv = this.ctx.storage.kv;
     const prev = kv.get<StoredSecrets>("secrets");
     if (prev && iat <= prev.iat) return { error: "bad-secrets", message: "A newer upload of these secrets exists.", status: 409 };
     const rev = (prev?.rev ?? 0) + 1;
     kv.put("secrets", { rev, iat, sealed } satisfies StoredSecrets);
-    return { rev, names: Object.keys(values), ...(removed && { removed }) };
+    // Ones that no longer open (another sealing key) are replaced all the same.
+    const had = await this.#openSecrets(prev).catch(() => undefined);
+    return { rev, names: Object.keys(values), ...(had && { removed: Object.keys(had).filter((name) => !Object.hasOwn(values, name)) }) };
   }
 
   /**
