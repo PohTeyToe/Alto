@@ -94,7 +94,8 @@ interface Audience {
   /** What the file is called, when Alto says. */
   name?: string;
   people: string[];
-  link: boolean;
+  /** "unknown" with people on it: Alto then says only that it is shared, not how. */
+  link: "yes" | "no" | "unknown";
   web: boolean;
   /** Something of it couldn't be read. */
   unsure: boolean;
@@ -102,7 +103,7 @@ interface Audience {
 
 /**
  * Asked anew each time. Its people and the web are the file's own word. A link is the shell's, from a list it keeps for
- * a few seconds, which says people or a link: with people there, a link isn't told apart.
+ * a few seconds, which says people or a link: with people there, a link may be too, and the question says so.
  */
 async function audienceOf(to: string): Promise<Audience> {
   const [info, file] = await Promise.all([
@@ -110,13 +111,13 @@ async function audienceOf(to: string): Promise<Audience> {
     alto.files.list().then((files) => files.find((f) => f.actor === to), () => undefined),
   ]);
   const people = Object.keys(info?.grants ?? {});
-  return { to, ...(file && { name: file.name }), people, link: !!file?.shared && !people.length, web: !!info?.openWeb, unsure: !info?.grants || !file };
+  return { to, ...(file && { name: file.name }), people, link: people.length ? "unknown" : file?.shared ? "yes" : "no", web: !!info?.openWeb, unsure: !info?.grants || !file };
 }
 
-const alone = (a: Audience) => !a.people.length && !a.link && !a.web && !a.unsure;
+const alone = (a: Audience) => !a.people.length && a.link === "no" && !a.web && !a.unsure;
 /** Whether nobody more can open the file `now` than when it was let go in. */
 const covers = (was: Audience | undefined, now: Audience) =>
-  !!was && was.to === now.to && now.people.every((p) => was.people.includes(p)) && (was.link || !now.link) && (was.web || !now.web) && (was.unsure || !now.unsure);
+  !!was && was.to === now.to && now.people.every((p) => was.people.includes(p)) && (now.link === "no" || now.link === was.link) && (was.web || !now.web) && (was.unsure || !now.unsure);
 
 /** The person is asked first: `left` parts are here, and `who` can open the file. */
 type Asks = { left: number; who: Audience };
@@ -220,8 +221,8 @@ export interface MoveQuestion {
 /** Who can open the file, in a sentence; undefined when nobody else is seen: its content is why the person is asked. */
 function readers({ name, people, link, web, unsure }: Audience, file: string): string | undefined {
   const it = name ? `“${name}”` : file[0]!.toUpperCase() + file.slice(1);
-  const how = [...(people.length ? [`is shared with ${people.length === 1 ? "1 person" : `${people.length} people`}`] : []), ...(link ? ["can be opened by link"] : []), ...(web ? ["is open to the web"] : [])];
-  if (how.length) return `${it} ${how.join(" and ")}.`;
+  const how = [...(people.length ? [`is shared with ${people.length === 1 ? "1 person" : `${people.length} people`}`] : []), ...(link === "yes" ? ["can be opened by link"] : []), ...(web ? ["is open to the web"] : [])];
+  if (how.length) return `${it} ${how.join(" and ")}.${link === "unknown" ? " A share link may open it too." : ""}`;
   return unsure ? "Who else can open it couldn't be checked." : undefined;
 }
 
