@@ -466,6 +466,8 @@
 :is(.ex-doc, .ex-static) .doc-table {
   margin: 16px 0 24px;
   overflow-x: auto;
+  /* Not anywhere, which makes a column as narrow as a letter. */
+  overflow-wrap: break-word;
 }
 :is(.ex-doc, .ex-static) table {
   display: table;

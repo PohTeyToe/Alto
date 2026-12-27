@@ -364,6 +364,8 @@ code {
 .doc-table {
   margin: 0 0 12px;
   overflow-x: auto;
+  /* Not anywhere, which makes a column as narrow as a letter. */
+  overflow-wrap: break-word;
 }
 .doc-table table {
   width: 100%;

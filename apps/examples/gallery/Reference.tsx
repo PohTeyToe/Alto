@@ -1,7 +1,7 @@
 // The single-page Alto Reference specification (#/spec) and its sticky left-hand agenda.
 import { Marked } from "marked";
 import { useEffect, useState } from "react";
-import { headingId, REFERENCE_SLUG } from "./doc-names.ts";
+import { breakableCode, headingId, REFERENCE_SLUG } from "./doc-names.ts";
 import webSandboxMd from "./api/web-sandbox.md?raw";
 
 export { REFERENCE_SLUG, REFERENCE_LEGACY_SLUGS } from "./doc-names.ts";
@@ -46,7 +46,7 @@ function parseChapters(markdown: string): { chapters: { html: string; chapter: A
         },
       },
     });
-    const html = (md.parse(section) as string)
+    const html = breakableCode(md.parse(section) as string)
       .replace(/<table>/g, '<div class="doc-table"><table>')
       .replace(/<\/table>/g, "</table></div>");
     return { html, chapter: { id: chapterId, title: chapterTitle, items } };

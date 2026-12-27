@@ -26,3 +26,7 @@ export const headingId = (html: string) =>
     .replace(/&[a-z#0-9]+;/g, "")
     .replace(/[^a-z0-9]+/g, "-")
     .replace(/^-+|-+$/g, "");
+
+/** Lets code in a table go on to the next line after a dot, a colon, a slash, a comma or an opening bracket, so a phone's narrow column keeps its words whole. */
+export const breakableCode = (html: string) =>
+  html.replace(/<table>.*?<\/table>/gs, (table) => table.replace(/<code>.*?<\/code>/gs, (code) => code.slice(0, 6) + code.slice(6, -7).replace(/[.:/,(]+(?=\w)/g, "$&<wbr>") + code.slice(-7)));

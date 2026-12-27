@@ -8,7 +8,7 @@
 // The gallery owns this: its page (Docs.tsx) and Explore's docs (workers/dashboard/explore/guides.ts) both call it,
 // with the files' text and their diagrams and icons. Plain: no import.meta.glob, so Node runs it too.
 import { Marked } from "marked";
-import { PAGE_FILE, headingId } from "./doc-names.ts";
+import { PAGE_FILE, breakableCode, headingId } from "./doc-names.ts";
 
 /** Assets come from the build that displays the page, either the gallery or the website. */
 export interface DocAssets {
@@ -117,7 +117,7 @@ export function render(source: string, slugs: ReadonlyMap<string, string>, file:
       },
     },
   });
-  return (md.parse(source) as string)
+  return breakableCode(md.parse(source) as string)
     .replace(/<!-- bundle -->/g, '<div data-bundle-example><p>With JavaScript on, you can inspect the counter’s files and byte ranges here. You can also <a href="#/pack">pack the example yourself</a>.</p></div>')
     // Keep the example as an ordinary table in the static page and the Markdown download.
     .replace(/(?:<!-- (update|arrivals|report)-example -->\s*)?<table>/g, (_, example) =>
