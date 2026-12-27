@@ -1,37 +1,58 @@
 # Set up AI and voice
 
-Alto’s built-in AI uses an Anthropic API key you supply. Your provider bills you for API calls. You can use Alto without setting up AI.
+You can use Alto without AI. To ask [Chat](01-ask-alto.md) a question or have it make an app, you need a key from an AI provider. **Your provider bills you for API calls.**
+
+- **Anthropic** works with the service built into Alto. Start below.
+- For **OpenAI, Google** or several keys, first check [what changes with AI Gateway](#use-another-provider).
+- To [dictate a message](#dictate-a-message), you can try your browser’s speech service without adding a key.
 
 ## Add your first key
 
-1. Sign in to Alto and open your account menu. Choose **Settings → AI & voice**.
-2. Under **Anthropic API key**, enter a key from your Anthropic account and choose **Save**. If the key is already on this device and you see **Save to account**, choose it to use the key while signed in.
-3. Return to **Chat** and send a short question. When it asks to use AI, choose a spending limit for Chat and **Allow**.
+If you use Claude, [API billing is separate from your subscription](https://support.claude.com/en/articles/9876003-why-is-claude-api-usage-billed-separately-from-my-paid-claude-plan). [Create a Developer API key](https://platform.claude.com/docs/en/get-api-key) for one workspace. Paste it in Settings, never in a message.
 
-The built-in service uses the key in your account across devices. A key entered while signed out is local to that device. You can remove a saved key in **AI & voice**. If a key was exposed, revoke it with its provider too.
+1. Sign in to Alto. Open the account menu and choose **Settings → AI & voice**.
+2. Under **Anthropic API key**, enter your key and choose **Save**. If your key is already on this device, check the last characters before choosing **Save to account**. Only save a key that belongs to you.
+3. Open [Ask Alto](01-ask-alto.md#start-a-conversation), choose **+ → Ask** and send a short question. When Chat asks to use AI, check any daily limit before you choose **Allow**.
+
+## Remove a key
+
+In **Settings → AI & voice**, read the label before choosing **Remove**.
+
+- **Encrypted in your Alto account** means the key works wherever you sign in. Sign out to stop using it on this computer. **Remove** affects all your devices.
+- A key marked **Only on this device** or **Another key on this device** works while you’re signed out. On a borrowed computer, remove only the device keys you added and [sign out](../04-help/02-your-data.md#leave-a-shared-computer).
+
+If someone else could have seen your key, revoke it with the provider too.
 
 ## Control spending
 
-The built-in limit is **per app, per UTC day**. Two apps with a $1 daily limit can each use $1. Calls already running can reserve part of what’s left.
+**A $1 limit in Alto can’t guarantee a $1 daily bill.** With **Alto (built in)**, the amount is an [estimate](https://alto-os.com/terms) **per app, per UTC day**. Chat and a second app with a $1 limit each can use $2 between them. A request can reserve some of the remaining amount before it starts.
 
-Open **Settings → App permissions**, find the app, then check **Today** and **Change limit**. If the app reaches its limit, wait until midnight UTC or change the limit deliberately. If you want to stop calls, choose **Turn off** for AI.
+Open **Settings → App permissions** and find the app.
 
-Alto estimates costs. The provider’s bill can differ. Set a budget or limit with your provider as well and check its usage page. [How AI use is billed](https://alto-os.com/terms).
+- Check **Today** and use **Change limit** to edit the amount. The day starts at midnight UTC.
+- To block future calls from this app, choose **Turn off** beside AI. Use **Ask again** if you want to review the next request.
+
+Check your provider’s usage page and the limits it offers. AI Gateway, an [external assistant](06-connect-an-agent.md) and a [coding agent](05-agents.md) can all incur costs outside Alto’s built-in limit.
 
 ## Use another provider
 
-**AI Gateway** is an optional app for Anthropic, OpenAI and Google keys.
+**AI Gateway changes where every app’s AI requests go while you’re signed in.** Review the trade-offs before switching.
 
-1. Add **AI Gateway** from [Explore](https://alto-os.com/explore). Open it and save a key under the provider’s name.
-2. Choose **Settings → Roles → AI gateway** and select **AI Gateway**.
-3. Try a short call and check **Calls, last 30 days** in the gateway.
+- The gateway counts calls and tokens. **Alto’s daily spending limits don’t apply.** You can still turn off AI access for individual apps.
+- If an app requests a provider for which you have no key, the gateway can send the prompt to the first provider in its list with a key. Before removing a key, check the confirmation for the provider and model that will take over.
+- Keys saved in AI Gateway don’t yet have the [extra encryption used for the key in Settings](https://alto-os.com/privacy).
 
-**This changes AI for all your apps.** The gateway receives those requests. Its keys and controls apply in place of Alto’s built-in spending limits while signed in. If a provider has no key, the gateway can send the request to another configured provider. Keys in AI Gateway don’t yet get the [extra encryption used for the key in Settings](https://alto-os.com/privacy).
+1. Open **Settings → Roles → AI gateway**. Choose **Get AI Gateway** if offered, or add **AI Gateway** from [Explore](https://alto-os.com/explore).
+2. Open the app. Save a key under the provider’s name.
+3. Return to **Settings → Roles → AI gateway** and select **AI Gateway**.
+4. In Chat, choose the model name beside **Send**. GPT choices need a gateway and an OpenAI key to reach OpenAI. Try a short request with sample text. In AI Gateway check **Calls, last 30 days**. Check the provider’s own usage page for charges.
 
-To switch back, choose the built-in Alto option under **Roles**. Remove unused keys in the app that holds them.
+To switch back, select **Alto (built in)** under **AI gateway**. That changes the service. To remove a saved gateway key, open AI Gateway and choose **Remove** beside it.
 
 ## Dictate a message
 
-In **Settings → AI & voice → Transcription**, start with **This browser**. Availability depends on your browser and language. **ElevenLabs** sends audio for transcription using the separate ElevenLabs key you enter here.
+In **Settings → AI & voice → Transcription**, start with **This browser**. Availability depends on your browser and language. In Chat, choose **Dictate** beside the message box. Allow the microphone when asked, choose **Stop dictating** when done and check the words before sending.
 
-Start dictation in an app that supports it. You may need to allow the microphone in Alto, in the browser and in your device settings. If it doesn’t start, check all three or type the message instead.
+With **ElevenLabs**, audio goes to ElevenLabs using the separate key you enter here. That key stays on the device even when you sign out. On a shared device, choose **Remove** beside it before leaving.
+
+If dictation won’t start, check [the app’s microphone permission](02-app-permissions.md#change-your-answer), the browser’s site permissions and the device’s microphone settings.

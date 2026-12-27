@@ -27,7 +27,16 @@ const route: Place[] = [
   { label: "Share", description: "To invite one person, sign in and choose Add people. A guest link lets anyone with it edit.", desktop: [960, 47, 91, 38], phone: [348, 48, 36, 36] },
 ];
 
+const chat: Place[] = [
+  { label: "Modes", description: "Open + to pick a mode. Ask and Plan leave the draft alone. Build and Edit can change it.", desktop: [25, 34, 248, 115], phone: [25, 34, 248, 115] },
+  { label: "Ask", description: "Check the label beside + before sending. With Ask selected you can talk through a question without changing an app.", desktop: [49, 225, 82, 32], phone: [49, 225, 82, 32] },
+  { label: "Files", description: "Attach sends the file’s contents. Linking a file sends its name and address. Linking a chat can include its messages.", desktop: [25, 157, 248, 58], phone: [25, 157, 248, 58] },
+  { label: "Model", description: "Choose a model before you send. For a short question, look for one that costs less.", desktop: [353, 225, 101, 32], phone: [203, 225, 101, 32] },
+  { label: "Dictate", description: "Use the microphone to fill the message box. Review the words before choosing Send.", desktop: [460, 225, 32, 32], phone: [310, 225, 32, 32] },
+];
+
 const tours = {
+  chat: { places: chat, label: "Find in Chat", start: 1 },
   home: { places: home, label: "Find on Home", start: 1 },
   library: { places: library, label: "Find in Library", start: 0 },
   route: { places: route, label: "Find a step", start: 1 },
@@ -58,16 +67,17 @@ export function Tour({ screen }: { screen: HTMLImageElement }) {
   const [index, setIndex] = useState(start);
   const current = places[index];
   const view = current.picture ?? tour;
-  const [width, height] = view === "library" ? [1028, 554] : [1056, 558];
+  const [width, height] = view === "library" ? [1028, 554] : view === "chat" ? [540, 273] : [1056, 558];
+  const mobileHeight = view === "chat" ? 273 : 568;
   return (
-    <figure className="doc-tour">
+    <figure className="doc-tour" data-guide={tour}>
       <div className="tour-view">
         <picture>
-          <source media="(max-width: 600px)" srcSet={screen.getAttribute(`data-${view}-phone`)!} width={390} height={568} />
+          <source media="(max-width: 600px)" srcSet={screen.getAttribute(`data-${view}-phone`)!} width={390} height={mobileHeight} />
           <img src={screen.getAttribute(`data-${view}`)!} width={width} height={height} alt={current.picture ? current.label + " in Alto" : screen.alt} loading="lazy" />
         </picture>
         <Highlight size={`${width} ${height}`} places={places} index={index} select={setIndex} />
-        <Highlight size="390 568" places={places} index={index} select={setIndex} mobile />
+        <Highlight size={`390 ${mobileHeight}`} places={places} index={index} select={setIndex} mobile />
       </div>
       <figcaption>
         <div role="group" aria-label={label}>

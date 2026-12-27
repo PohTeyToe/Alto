@@ -1,6 +1,10 @@
 # Connect an agent to one file
 
-If you already use an assistant that supports remote **MCP** servers and OAuth, you can give it tools for a single Alto cloud file. MCP is the Model Context Protocol, a way for an assistant to discover and call tools. Your assistant can run elsewhere. You don’t need to connect your Mac to Alto.
+Use an assistant you already have to read a note or change a board in Alto. Give it access to one Alto cloud file. Your assistant needs to support remote **MCP** servers and OAuth. MCP is the Model Context Protocol, a way to discover and call an app’s tools.
+
+**The assistant acts as you in that file.** If you can edit, it may have tools to write or delete information. Asking it to read only still leaves those tools available. Start with a copy and sample data.
+
+Your assistant can run elsewhere. Its own plan and usage charges apply. [Alto’s AI settings and limits](03-ai-and-voice.md#control-spending) can’t cap that bill. You don’t need to connect a Mac to Alto.
 
 ## Try it with a note
 
@@ -9,8 +13,6 @@ If you already use an assistant that supports remote **MCP** servers and OAuth, 
 3. In the assistant’s settings, add a remote HTTP MCP server. Paste the file address and append `/mcp`. For example, if the address ends in `/sam/trip.md`, the server address ends in `/sam/trip.md/mcp`.
 4. Follow the sign-in prompt. Check your account, the file, the agent and where Alto will send you back. Choose **Allow** only for a request you started.
 5. Ask *Use the Markdown read tool and tell me how many lines are in this note. Leave the note unchanged.* Compare its answer with your file.
-
-**The agent acts as you in this file.** If you can edit, it may have tools to write or delete information. Asking it to read only still leaves those tools available. Use a copy with sample data for experiments.
 
 ## Find the available tools
 
@@ -22,6 +24,6 @@ If the client can’t connect, check the file in your browser, copy its current 
 
 In Alto, open the file’s **Share** sheet. Under **Connected agents**, find the agent and choose **Revoke**. You can also open **Manage accounts → Agents in your files** to review connections across files.
 
-Disconnect the server in the client as well. Revoking prevents new access through that grant. It can’t erase data already copied or reverse earlier edits.
+Disconnect the server in the client as well. Reopen **Share** to check the connection is gone. Revoking blocks new access through that grant and leaves the file in place. It can’t erase data already copied or reverse earlier edits. If [someone joined the file](../02-apps-and-files/03-sharing.md#stop-sharing), check **People** and **Link access** separately.
 
-A [coding session](05-agents.md#let-it-use-an-alto-file) can have several files and connections. If you connected via a session’s **MCP URL**, open that session in **Agents** to disconnect the client or end the session.
+A [coding session](05-agents.md#let-it-use-an-alto-file) can have several files and connections. If you connected via a session’s **MCP URL**, open that session in **Agents**. Choose **Disconnect** beside the client or [end the session](05-agents.md#stop-work).

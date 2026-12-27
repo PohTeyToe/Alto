@@ -16,7 +16,7 @@ You can also open **App info** from the app’s menu on Home. If Alto says a cho
 
 | Request | What the app can do if you allow it |
 | --- | --- |
-| AI | Send text and files to your configured AI service. Usage can cost money. |
+| AI | Send text and files to your configured AI service. [Check where requests go and what you pay](03-ai-and-voice.md#control-spending). |
 | Microphone | Use your microphone while open. Your browser may also ask for permission. |
 | Names of files, apps and chats | List names, including items shared with you, and link to them. Reading contents requires separate access. |
 | Clipboard | Read what you’ve copied while using the app, starting the next time it opens. |
@@ -24,7 +24,7 @@ You can also open **App info** from the app’s menu on Home. If Alto says a cho
 | Notifications | Send alerts to devices where you’ve enabled notifications. These may appear on a lock screen. |
 | Agent sessions | Ask to start a coding agent with the file open, see your sessions on that file and end ones the app started. |
 
-**Sharing a file with a person** and **giving an app permission** are separate decisions. Removing a person from a file doesn’t change the app’s permissions. Turning off a permission can’t recall information already sent. [What apps can see](../04-help/02-your-data.md).
+**Sharing a file with a person** and **giving an app permission** are separate decisions. Removing a person from a file doesn’t change the app’s permissions. If you connected an [external assistant to a file](06-connect-an-agent.md#revoke-access), revoke it in **Share**. Turning off a permission can’t recall information already sent. [What apps can see](../04-help/02-your-data.md).
 
 ## Connect an outside service
 

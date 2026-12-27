@@ -86,7 +86,7 @@ export function render(source: string, slugs: ReadonlyMap<string, string>, file:
         const screen = assets.screen(name);
         if (!screen) throw new Error(`docs: ${file} has no screenshot ${name}`);
         const size = screen.width && screen.height ? ` width="${screen.width}" height="${screen.height}"` : "";
-        const tour = /^(home|library|route)\.png$/.exec(name)?.[1];
+        const tour = /^(home|library|route|chat)\.png$/.exec(name)?.[1];
         let guide = "";
         if (tour) {
           // Resolve at build time. The same pictures have different URLs in the bundled gallery.

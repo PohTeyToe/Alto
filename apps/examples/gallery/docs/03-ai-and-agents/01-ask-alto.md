@@ -1,33 +1,49 @@
 # Ask Alto
 
-Choose the face in the corner of Alto to open the assistant beside your work. With the default Chat app, you can ask a question, plan a change or make an app you can actually run.
+Choose the face in the corner to open an assistant beside your work. The default assistant is **Chat**. Use **Ask** for a question or **Build** to make an app. You can use Alto without either.
 
 ## Start a conversation
 
-1. [Sign in](../01-start-here/02-sign-in.md). Chat uses your own AI provider. [Set up a key and a spending limit](03-ai-and-voice.md) before sending your first request.
+1. [Sign in](../01-start-here/02-sign-in.md) and [set up an AI provider](03-ai-and-voice.md). Your provider bills you for calls. Chat saves conversations and attachments in your Alto account.
 2. Choose **Ask Alto** or press **⌘.** on Mac or **Ctrl+.** elsewhere. The same shortcut closes the panel.
-3. Choose **+** beside the message box and select **Ask**. Try *What would you put on a packing list for a two-day train trip with a toddler?*
-4. Read the permission request. If you agree, set a daily limit when offered and choose **Allow**. Check the answer before using it.
+3. Open **+** beside the message box and choose **Ask**. Check for **Ask** beside the plus. A new Chat can start in Build.
+4. Type *What should I pack for a two-day train trip with a toddler?* Choose **Send** or press **Enter**. **Shift+Enter** adds a line. If Chat asks to use AI, check any daily limit before choosing **Allow**.
+
+![Chat’s plus menu with Ask checked. Build, Edit and Plan are above Ask. Attach files and Link a file, app or chat are below it.](../screens/chat.png)
+
+The model name beside **Send** opens a list of choices. Prices vary by model. Choosing a suggested question or project sends a request right away.
 
 ## Give it the right context
 
-While the panel is open, the assistant can see the name of the app and file in front of you. An app can also send a selection. If Chat can’t see a passage, select it and check what appears beside your message, or paste the relevant part.
+While the panel is open, the assistant can see the name of the app and file in front of you. An app can also send a selection. Check what’s beside the message before you send it.
 
-- **Attach files** sends the material you pick with your message.
-- **Link a file, app or chat** or **@** lets you refer to something by name. A file or app link gives Chat its name and address. To discuss the contents, include the relevant excerpt.
-- Linking another **chat** can include what was said in it. Review the conversation before including it.
+| If you want Chat to… | Choose |
+| --- | --- |
+| Read the packing list in a document | **+ → Attach files**, or paste just the relevant lines |
+| Mention a file or app by name | **+ → Link a file, app or chat** or type **@**. Chat gets the name and address. |
+| Continue from another conversation | Link the chat. This can include what was said in it. |
 
-You can remove an unwanted selection or attachment before sending. Keep keys, private links and other people’s secrets out of messages.
+Remove unwanted selections or attachments first. Keep keys, private links and other people’s secrets out of messages. [What happens to your data](../04-help/02-your-data.md).
 
 ## Choose what Chat may do
 
-| Mode | Use it for |
-| --- | --- |
-| **Ask** | Get an answer without changing a draft. |
-| **Plan** | Work through how an app should behave before building it. |
-| **Build** | [Make an app](04-make-an-app.md) and see it run beside the conversation. |
-| **Edit** | Change an app from an earlier conversation. Pick the app if prompted. |
+- **Ask** answers a question. **Plan** works through how an app should behave. Neither mode changes your draft.
+- **Build** can [make an app](04-make-an-app.md). Use **Edit** to change one you already made. Pick the app when prompted.
 
-An app can also have its own assistant with tools for that app. A command there might change the open file. A [coding agent](05-agents.md) is a separate session that can run commands on a connected computer. You don’t need one to use Chat.
+An app can also have its own assistant with tools that change the open file.
 
-To choose a different assistant, open **Settings → Roles → Assistant**. Read what the app will see before switching. These modes describe Chat.
+## Stop a reply or delete a conversation
+
+Choose **Stop** to interrupt the current response. Closing the panel hides Chat. To prevent future AI calls from Chat, [turn off its AI permission](02-app-permissions.md#change-your-answer). You keep your conversations and app drafts.
+
+To delete a conversation, open it, select its title, choose **Delete conversation** and read the confirmation. The conversation goes away across devices. A draft you made in it stays in **Library → App drafts**.
+
+To change which app opens with the face button, use **Settings → Roles → Assistant**. Check what the new assistant can see before switching.
+
+## Which assistant am I using?
+
+| Where you started | Who bills you | How to stop it |
+| --- | --- | --- |
+| Chat in Alto | Your API provider. [Alto’s limits](03-ai-and-voice.md#control-spending) apply only with the built-in service. | In [App permissions](02-app-permissions.md#change-your-answer), turn off AI for Chat. |
+| [Your own assistant on one file](06-connect-an-agent.md) | Your assistant’s plan, outside Alto’s limits | In **Share → Connected agents**, [revoke access](06-connect-an-agent.md#revoke-access). |
+| [A coding agent on your Mac](05-agents.md) | Your coding agent’s plan, outside Alto’s limits | In the session, use [More → End session…](05-agents.md#stop-work). |

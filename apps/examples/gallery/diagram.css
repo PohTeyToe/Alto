@@ -195,6 +195,15 @@
   position: relative;
   margin-inline: auto;
 }
+.doc-tour[data-guide=chat] .tour-view {
+  max-width: 540px;
+}
+.doc-tour[data-guide=chat] {
+  background: #fafafa;
+}
+.doc-tour[data-guide=chat] figcaption {
+  background: var(--bg);
+}
 .tour-view img {
   display: block;
   width: 100%;
@@ -269,6 +278,9 @@
   .doc-tour button {
     flex: 1 0 auto;
     padding: 8px;
+  }
+  .doc-tour[data-guide=chat] button {
+    flex-basis: 26%;
   }
   .doc-tour .tour-tip {
     min-height: 4.5em;

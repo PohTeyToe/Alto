@@ -23,9 +23,10 @@ An app can learn your name, picture and handle when you add it or interact with 
 
 On a shared computer, use a separate browser profile from the start. If people use the same profile, the next person to sign in and open an app could pick up work left on **This device**.
 
-1. Check your latest changes from another device or in **Library → Alto cloud**. Take any [copies](../02-apps-and-files/04-copies-and-trash.md) you need with you. Remove private downloads from the shared computer.
-2. In the account menu, choose **Sign out**. If you added other hosts, sign out of them in **Manage accounts** too. Close your windows.
-3. Local files, app drafts and settings can remain in that browser. If you used a separate browser profile just for yourself, remove it when you have your copies. **Clearing site data in a shared profile can erase other people’s local work too.**
+1. Check your latest changes from another device or in **Library → Alto cloud**. Take [copies of your files](../02-apps-and-files/04-copies-and-trash.md) with you. For an app you made, [download the editable draft](../02-apps-and-files/06-send-an-app.md#move-an-editable-draft) too. App drafts stay in this browser, even if Chat follows you. Remove private downloads from the shared computer.
+2. In **Settings → AI & voice**, remove your ElevenLabs key and any Anthropic key you saved **only on this device**. Both can remain after sign-out. Leave other people’s keys alone. [Check the labels](../03-ai-and-agents/03-ai-and-voice.md#remove-a-key) before removing anything. Removing an account key affects your other devices too.
+3. In the account menu, choose **Sign out**. If you added other hosts, sign out of them in **Manage accounts** too. Close your windows.
+4. Local files, app drafts and settings can remain in that browser. If you used a separate browser profile just for yourself, remove it when you have your copies. **Clearing site data in a shared profile can erase other people’s local work too.**
 
 On a computer you no longer have, [check access from another device](../01-start-here/04-devices.md#if-you-lose-a-device).
 

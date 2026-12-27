@@ -2,12 +2,12 @@
 
 **Limited access.** Open [Agents](https://alto-os.com/agents) to see whether you can connect a computer. If Alto says connecting isn’t open yet, you can still [make an app with Chat](04-make-an-app.md) or [build it yourself](../05-building-apps/01-build-in-alto.md).
 
-A coding agent can run commands, edit a project and work with Alto files you open for it. **It runs as you on your Mac.** The folder you choose is where it starts. It can reach other files and use programs available to your Mac account.
+A coding agent can run commands, edit a project and work with Alto files you open for it. **It runs as you on your Mac.** The folder you choose is where it starts. It can reach other files and use programs available to your Mac account. Your agent provider’s plan and usage charges apply. Alto’s daily AI limits don’t cover this work.
 
 ## Start a small task
 
 1. Open [Alto for Mac](../01-start-here/04-devices.md#get-the-mac-app), sign in, then open **Agents → This Mac**. Choose **Use this Mac**. Check the account email before you agree.
-2. Follow the setup steps for an agent such as Claude Code. You may need to install it and sign in separately, even if you already use it in Terminal. Your agent provider’s plan and usage charges apply.
+2. Follow the setup steps for an agent such as Claude Code. You may need to install it and sign in separately, even if you already use it in Terminal.
 3. Choose a **new folder** for your first task. Only add project folders you trust under **Folders**. Projects can contain instructions and scripts that run automatically.
 4. In **What should the agent do?**, try *Create a single index.html with a packing list and three checkboxes. Use only HTML. Tell me how to open it.* Check the folder, agent and message, then choose **Start**.
 
