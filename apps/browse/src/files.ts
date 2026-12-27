@@ -500,9 +500,19 @@ export function groupsOf(index: FileIndex, entries: Entry[], by: SortBy): { labe
   return [...groups].map(([label, entries]) => ({ label, entries }));
 }
 
-/** Search: the apps and drafts here and the files on every host whose name has `query` in it, best match first. Names only, a file's with its ending or without. From Applications it finds every app there is. */
-export const findEntries = (index: FileIndex, query: string, place: Place): Entry[] => findByName([...(place.at === "apps" ? everyApp(index) : [...appEntries(index), ...draftEntries(index)]), ...index.files.map(fileEntry)].sort((a, b) => byName(a.name, b.name)), query, (e) => e.name, (e) => (e.kind === "file" ? shownEnding(e.file.app, e.name) : undefined));
+/** Search: the apps and drafts here, and the person's own folders and the files on every host, whose name has `query` in it, best match first. Names only, a file's with its ending or without. From Applications it finds every app there is. */
+export const findEntries = (index: FileIndex, query: string, place: Place): Entry[] => findByName([...(place.at === "apps" ? everyApp(index) : [...appEntries(index), ...draftEntries(index)]), ...index.folders.map(folderEntry), ...index.files.map(fileEntry)].sort((a, b) => byName(a.name, b.name)), query, (e) => e.name, (e) => (e.kind === "file" ? shownEnding(e.file.app, e.name) : undefined));
 
+/** Where each of these is, for the folders and files that go by one name among them, by id: where only names are shown, that tells them apart. */
+export function namesakes(index: FileIndex, entries: Entry[]): ReadonlyMap<string, string> {
+  const shown = (e: Entry) => (e.kind === "folder" ? `${e.name}/` : e.kind === "file" ? e.name + (shownEnding(e.file.app, e.name) ?? "") : undefined);
+  const all = new Map<string, Entry[]>();
+  for (const e of entries) {
+    const name = shown(e);
+    if (name !== undefined) all.set(name, [...(all.get(name) ?? []), e]);
+  }
+  return new Map([...all.values()].filter((same) => same.length > 1).flatMap((same) => same.map((e) => [e.id, whereIs(index, holderOf(index, e)!)] as const)));
+}
 
 export const hostLabel = (index: FileIndex, host: string) => index.hosts.find((h) => h.id === host)?.label ?? host;
 

@@ -237,6 +237,33 @@ button.app-name {
   -webkit-line-clamp: 2;
 }
 
+/* Where a found thing is, under a name another one has too: all of it, as its end is what differs. */
+.tile-where {
+  max-width: 100%;
+  margin-top: -4px;
+  color: var(--ink-2);
+  font-size: 12px;
+  line-height: 16px;
+  overflow-wrap: anywhere;
+}
+:is(.item, .row)[data-namesake] :is(.item-line, .row-meta, .row-cell[data-column="what"]) {
+  overflow: visible;
+  overflow-wrap: anywhere;
+  white-space: normal;
+}
+.column-row:has(small) {
+  height: auto;
+  padding-block: 6px;
+}
+.column-row small {
+  display: block;
+  color: var(--ink-2);
+  font-size: 12px;
+  line-height: 16px;
+  overflow-wrap: anywhere;
+  white-space: normal;
+}
+
 /* The break before a name's ending is for where names wrap: on one line, a browser would take it all the same. */
 wbr {
   display: none;

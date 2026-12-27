@@ -112,10 +112,12 @@ export interface Browse {
   /** Why the files couldn't be listed. */
   failed: string | undefined;
   place: Place;
-  /** What is typed in Search. While there is any, `entries` are the apps and files it finds, on every host. */
+  /** What is typed in Search. While there is any, `entries` are the apps, folders and files it finds, on every host. */
   query: string;
   /** What is shown: what the filter lets through, in order. */
   entries: Entry[];
+  /** Where the found ones are that share a name with another, by id (files.ts namesakes). */
+  namesakes: ReadonlyMap<string, string> | undefined;
   /** How many there are without the filter. */
   total: number;
   /** Why `total` isn't all there is: some of it is still on its way, or couldn't be read. */
@@ -1054,12 +1056,14 @@ function Grouped({ entries, children }: { entries: Entry[]; children: (entry: En
 }
 
 function Tile({ entry, lead }: { entry: Entry; lead: boolean }) {
+  const where = useBrowse().namesakes?.get(entry.id);
   return (
     <div className="tile" {...useOption(entry, lead)}>
       <Glyph entry={entry} size={48} />
       <span className="tile-name">
         <Name entry={entry} />
       </span>
+      {where && <span className="tile-where">{where}</span>}
       <SharedMark entry={entry} brief />
     </div>
   );
@@ -1112,7 +1116,7 @@ function ListItem({ entry, lead }: { entry: Entry; lead: boolean }) {
   const option = useRef<HTMLDivElement>(null);
   const again = backTo([entry]);
   return (
-    <div className="item" ref={option} {...useOption(entry, lead)}>
+    <div className="item" data-namesake={b.namesakes?.has(entry.id) || undefined} ref={option} {...useOption(entry, lead)}>
       <Glyph entry={entry} size={36} />
       <span className="row-words">
         <span className="row-title">
@@ -1151,7 +1155,7 @@ function Row({ entry, lead, columns, line }: { entry: Entry; lead: boolean; colu
   const on = b.marked.includes(entry.id);
   const again = backTo([entry]);
   return (
-    <div className="row" ref={option} {...useOption(entry, lead)}>
+    <div className="row" data-namesake={b.namesakes?.has(entry.id) || undefined} ref={option} {...useOption(entry, lead)}>
       <span className="row-start">
         <span {...APART}>
         {/* The row says itself whether it is selected, and is the tab stop. */}
@@ -1402,11 +1406,13 @@ export function TableFoot() {
 }
 
 function ColumnRow({ entry, lead, column, open }: { entry: Entry; lead: boolean; column?: string; open?: boolean }) {
+  const where = useBrowse().namesakes?.get(entry.id);
   return (
     <div className="column-row" data-open={open || undefined} {...useOption(entry, lead, { column })}>
       <Glyph entry={entry} size={20} />
       <span>
         <Name entry={entry} />
+        {where && <small>{where}</small>}
       </span>
       <SharedMark entry={entry} brief />
       {"folder" in entry && <Icon name="chevron-right" size={14} />}

@@ -21,7 +21,7 @@ import { keep, kept } from "alto-ui/kept";
 import { choosesAll } from "alto-ui/marquee";
 import { folderPicture, type FolderLook } from "alto-ui/folder";
 import { readTools, canSay, askFor, onSaid, saidOf, toolCount, type Told } from "alto-ui/app-info/says";
-import { accountIn, addsLocations, allAnswered, appEntries, appsOf, awaited, choicesIn, countOf, draftsOf, dropWord, dropWordOf, entriesIn, entryOf, facetsOf, going, holderOf, isAway, othersComing, pinsIn, filters, findEntries, folderId, gathers, hasStore, hostLabel, inOrder, isTimed, items, isComing, joining, keepingWhile, keepsLooks, seenAt, moveTargets, nearest, NO_FILTER, opensInTrash, opensPages, passes, peopleComing, placeName, samePlace, saysTools, settled, sharedTargets, says, silentApps, sortsOf, trashUnread, unlisted, unlistedOf, withPin, wayTo, type Entry, type FileEntry, type Filter, type Made, type Order, type Place, type SortBy, stopUpload, listsApps, takesUploads, upload as uploadTo, uploadShare, whereIs } from "./files";
+import { accountIn, addsLocations, allAnswered, appEntries, appsOf, awaited, choicesIn, countOf, draftsOf, dropWord, dropWordOf, entriesIn, entryOf, facetsOf, going, holderOf, isAway, namesakes, othersComing, pinsIn, filters, findEntries, folderId, gathers, hasStore, hostLabel, inOrder, isTimed, items, isComing, joining, keepingWhile, keepsLooks, seenAt, moveTargets, nearest, NO_FILTER, opensInTrash, opensPages, passes, peopleComing, placeName, samePlace, saysTools, settled, sharedTargets, says, silentApps, sortsOf, trashUnread, unlisted, unlistedOf, withPin, wayTo, type Entry, type FileEntry, type Filter, type Made, type Order, type Place, type SortBy, stopUpload, listsApps, takesUploads, upload as uploadTo, uploadShare, whereIs } from "./files";
 import altoMark from "../../../workers/dashboard/public/icons/icon.svg";
 import { PRODUCT_NAME, STORE_NAME } from "../../../workers/dashboard/src/name";
 import { LookFields, LookPicture } from "./look";
@@ -299,7 +299,7 @@ function Search({ box, open, whole, setOpen }: { box: RefObject<HTMLInputElement
           <input
             ref={box}
             role="searchbox"
-            aria-label="Search files and apps by name"
+            aria-label="Search files, folders and apps by name"
             placeholder="Search"
             autoComplete="off"
             spellCheck={false}
@@ -1116,6 +1116,7 @@ function App() {
     place,
     query: query.trim(),
     entries,
+    namesakes: index && query.trim() ? namesakes(index, entries) : undefined,
     total: all.length,
     short,
     selected,
