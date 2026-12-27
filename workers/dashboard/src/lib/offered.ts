@@ -15,7 +15,7 @@ export async function offered(did: string): Promise<void> {
     await askOffered(did);
   } catch (e) {
     // The cloud's own refusal says why; signed out, it can't tell who asks.
-    if (e instanceof CloudError && (e.code === "signed-out" || e.code === "sign-in-required")) throw new Error("Sign in to Alto to add this app.");
+    if (e instanceof CloudError && (e.code === "signed-out" || e.code === "sign-in-required")) throw new CloudError("signed-out", "Sign in to Alto to add this app.");
     throw e;
   }
 }

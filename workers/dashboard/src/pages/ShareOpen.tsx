@@ -155,7 +155,7 @@ export function ShareOpen() {
   const { did = "", id = "" } = useParams();
   const location = useLocation();
   const navigate = useNavigate();
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<{ text: string; signedOut: boolean } | null>(null);
   // A share link's question: join the file, as the app it opens in. `answer` says yes or no.
   const [asking, setAsking] = useState<{ app: string; answer: (yes: boolean) => void } | null>(null);
   const [signedOut, setSignedOut] = useState(false);
@@ -232,7 +232,7 @@ export function ShareOpen() {
       }
       relaunchTab(liveFile.id, key && id ? liveWorkerStartPath(id, key) : undefined);
       navigate(`/apps/${liveFile.id}`, { replace: true });
-    })().catch((e: unknown) => !dead && setError(e instanceof Error ? e.message : String(e)));
+    })().catch((e: unknown) => !dead && setError({ text: e instanceof Error ? e.message : String(e), signedOut: e instanceof CloudError && e.code === "signed-out" }));
     return () => {
       dead = true;
     };
@@ -270,8 +270,9 @@ export function ShareOpen() {
   if (error) {
     return (
       <div className={shareOpen} role="alert">
-        <h2>Can't open this link</h2>
-        <p>{error}</p>
+        <h2>{error.signedOut ? "Sign in to open this link" : "Can't open this link"}</h2>
+        <p>{error.text}</p>
+        {error.signedOut && <Button onClick={() => signIn()}>Sign in</Button>}
       </div>
     );
   }
