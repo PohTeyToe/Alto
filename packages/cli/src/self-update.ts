@@ -36,20 +36,22 @@
  *   - One update at a time for an install, whatever config folders its commands use: a lock beside the releases, the
  *     operating system's, so it ends with the process that holds it (takeLock).
  */
-import { execFile, spawn } from "node:child_process";
-import { accessSync, chmodSync, constants, existsSync, lstatSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, readlinkSync, renameSync, rmSync, statSync, symlinkSync, truncateSync, utimesSync, writeFileSync } from "node:fs";
-import { basename, dirname, join, relative, resolve } from "node:path";
+import { spawn } from "node:child_process";
+import { accessSync, chmodSync, constants, existsSync, lstatSync, mkdirSync, readFileSync, readdirSync, renameSync, rmSync, statSync, truncateSync, writeFileSync } from "node:fs";
+import { basename, dirname, join } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
 import type { DatabaseSync } from "node:sqlite";
 import { gunzipSync } from "node:zlib";
 import { isLoopback } from "./auth.ts";
 import { configDir, readJson, writeJson } from "./config.ts";
-import { RELEASES } from "./edition.ts";
+import { LOADED_MS, builtIn, cliIn, cliName, linkRelease, pointAt, releasesDir, runs, unpackRelease } from "./install.ts";
 import { alive as isAlive } from "./proc.ts";
 import { RELEASE_KEYS, sha256Of, verifyRelease } from "./release.ts";
 import { refreshPlugin, refreshShim, retireOldPackage } from "./setup.ts";
 import { siteOf } from "./site.ts";
-import { CLI_DIR, RUNNING_DIR, autoUpdateOff, contractOnDisk, installOf, newerVersion, stampOnDisk, updateCommand } from "./update.ts";
+import { CLI_DIR, RUNNING_DIR, autoUpdateOff, contractOnDisk, installOf, newerVersion, updateCommand } from "./update.ts";
+
+export { cliName };
 
 /** An Alto CLI: its version (package.json), build stamp (dist/stamp.json) and the Board CLI contract it speaks. */
 type Cli = { version: string; stamp?: number; contract?: number };
@@ -74,16 +76,10 @@ const KEPT_RELEASES = 3;
 const KEPT_MS = 2 * 24 * 3600_000;
 /** But no more than this many (24 MB each), however many came in that time. */
 const MOST_RELEASES = 10;
-/** By when a command that has started has loaded its code. */
-const LOADED_MS = 5_000;
 const MAX_PACKAGE_BYTES = 50 * 1024 * 1024;
 
 const checkFile = () => join(configDir(), "update-check.json");
 const newsFile = () => join(configDir(), "update-news.json");
-/** Where an install under `prefix` keeps its releases, a folder each, and its update lock. */
-const releasesDir = (prefix: string) => join(prefix, "lib", RELEASES);
-/** The CLI's folder in a release's: where npm puts it, bin/alto.js looks for it and installedDir (edition.ts) reads it from. */
-const cliIn = (release: string, name: string) => join(release, "lib/node_modules", name);
 
 /** a is newer than b: by version, then by stamp (an unstamped b is older than a stamped a); never of an older contract. */
 export function newer(a: Cli, b: Cli): boolean {
@@ -93,21 +89,12 @@ export function newer(a: Cli, b: Cli): boolean {
   return a.stamp !== undefined && (b.stamp === undefined || a.stamp > b.stamp);
 }
 
-/** A CLI as a line says it: `0.1.1 (built Nov 27, 2:05 PM)`, the time its code last changed, in this machine's time zone. */
-export const cliName = (cli: Cli) =>
-  cli.stamp === undefined ? cli.version : `${cli.version} (built ${new Date(cli.stamp * 1000).toLocaleString("en-US", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })})`;
-
 /** The CLI in `cliDir` now (another process may have updated it since this one started); undefined mid-install. */
 function onDisk(cliDir = CLI_DIR): Cli | undefined {
-  try {
-    const version = (JSON.parse(readFileSync(join(cliDir, "package.json"), "utf8")) as { version?: unknown }).version;
-    if (typeof version !== "string") return undefined;
-    const stamp = stampOnDisk(join(cliDir, "dist/stamp.json"));
-    const contract = contractOnDisk(join(cliDir, "dist/protocol.js"));
-    return { version, ...(stamp !== undefined && { stamp }), ...(contract !== undefined && { contract }) };
-  } catch {
-    return undefined;
-  }
+  const built = builtIn(cliDir);
+  if (!built) return undefined;
+  const contract = contractOnDisk(join(cliDir, "dist/protocol.js"));
+  return { ...built, ...(contract !== undefined && { contract }) };
 }
 
 // ── The package ──
@@ -311,21 +298,6 @@ export const newsLine = (): string | undefined => undefined;
 
 // ── The update ──
 
-/**
- * npm beside the Node running this (the one that installed it, usually), else the PATH's; its first error line on
- * failure. POSIX only, as the CLI is: its plugin hooks, monitor and board shim are sh.
- */
-const runNpm = (args: string[]): Promise<void> =>
-  new Promise((resolve, reject) => {
-    const beside = join(dirname(process.execPath), "npm");
-    const npm = existsSync(beside) ? beside : "npm";
-    execFile(npm, args, { timeout: 5 * 60_000, maxBuffer: 4 * 1024 * 1024 }, (error, _stdout, stderr) => {
-      if (!error) return resolve();
-      const line = String(stderr).split("\n").map((l) => l.replace(/^npm (ERR!|error)\s*/, "").trim()).find((l) => l && !/^(code|errno|syscall)\b/.test(l));
-      reject(new Error((error as NodeJS.ErrnoException).code === "ENOENT" ? "npm isn't on the PATH" : `npm: ${(line ?? error.message).slice(0, 200)}`));
-    });
-  });
-
 type UpdateResult =
   | { done: "updated"; from: Cli; to: Cli; source: string; release: { build: number; sha256: string }; notes: string[] }
   | { done: "current"; cli: Cli; notes: string[] }
@@ -475,62 +447,6 @@ async function forEveryone(work: () => Promise<void>): Promise<void> {
   }
 }
 
-/** Puts a link at `path` by a rename: whoever opens the path finds the old one or the new one, never nothing. */
-function relink(path: string, target: string): void {
-  const next = `${path}.${process.pid}`;
-  rmSync(next, { force: true });
-  symlinkSync(relative(dirname(path), target), next);
-  renameSync(next, path);
-}
-
-/** A new folder among the releases, which every account can read: they share the install (mkdtemp's is this one's alone). */
-function newFolder(prefix: string, name: string): string {
-  const dir = mkdtempSync(join(releasesDir(prefix), `${name}-`));
-  chmodSync(dir, 0o755);
-  return dir;
-}
-
-const isLink = (path: string) => lstatSync(path, { throwIfNoEntry: false })?.isSymbolicLink() === true;
-
-/**
- * Makes the release in `dir` the install's CLI: `cliDir` links to it. A folder npm made there can't be replaced by a
- * rename, so the first time it is set aside among the releases, the `alto` command running the new release already, and
- * the commands that started before that given LOADED_MS to load. When that fails, all is put back as it was.
- */
-async function pointAt(prefix: string, cliDir: string, dir: string): Promise<void> {
-  const command = join(prefix, "bin/alto");
-  mkdirSync(dirname(command), { recursive: true });
-  if (isLink(cliDir)) {
-    // In use until now: commands may still be loading from it, so sweep takes it last.
-    const [replaced] = relative(releasesDir(prefix), resolve(dirname(cliDir), readlinkSync(cliDir))).split("/");
-    if (replaced && existsSync(join(releasesDir(prefix), replaced))) utimesSync(join(releasesDir(prefix), replaced), new Date(), new Date());
-    relink(cliDir, dir);
-  } else {
-    const before = isLink(command) ? resolve(dirname(command), readlinkSync(command)) : undefined;
-    let aside: string | undefined;
-    relink(command, join(dir, "bin/alto.js"));
-    try {
-      if (existsSync(cliDir)) {
-        await sleep(LOADED_MS);
-        const to = cliIn(newFolder(prefix, "npm"), basename(cliDir));
-        mkdirSync(dirname(to), { recursive: true });
-        renameSync(cliDir, to);
-        aside = to;
-      }
-      relink(cliDir, dir);
-    } catch (error) {
-      if (aside) renameSync(aside, cliDir);
-      if (before && existsSync(before)) relink(command, before);
-      throw error;
-    }
-  }
-  relink(command, join(cliDir, "bin/alto.js"));
-}
-
-/** Whether the install under `prefix` runs from `release`, a folder of releasesDir: its link or its command leads there. */
-const leadsTo = (prefix: string, cliDir: string, release: string): boolean =>
-  [cliDir, join(prefix, "bin/alto")].some((path) => isLink(path) && resolve(dirname(path), readlinkSync(path)).startsWith(`${release}/`));
-
 /** In a release's folder: a file for each command running from it, named by its process. */
 const IN_USE = "in-use";
 
@@ -585,35 +501,10 @@ const starts = async (dir: string): Promise<boolean> => {
   return !!cli && runs(dir, cli.version).then(() => true, () => false);
 };
 
-/** Runs the `alto` command of the CLI in `dir` itself (ALTO_FALLBACK: no older one in its place), for its version; throws when it doesn't say it. */
-const runs = (dir: string, version: string): Promise<void> =>
-  new Promise((resolve, reject) => {
-    execFile(process.execPath, [join(dir, "bin/alto.js"), "--version"], { timeout: 60_000, env: { ...process.env, ALTO_AUTO_UPDATE: "0", ALTO_FALLBACK: "0" } }, (error, stdout, stderr) => {
-      if (!error && stdout.trim() === version) return resolve();
-      const said = String(stderr).split("\n").find((l) => /Error/.test(l)) ?? (error ? error.message : `it says it is ${JSON.stringify(stdout.trim().slice(0, 40))}`);
-      reject(new Error(`the new CLI doesn't run: ${said.slice(0, 200)}`));
-    });
-  });
-
-/** Installs a verified release (download's) as `cliDir`, with no install scripts: in a folder of its own, checked, then linked. */
-async function install_({ bytes, to, build }: Verified, prefix: string, cliDir: string): Promise<void> {
-  const release = newFolder(prefix, String(build));
-  try {
-    const file = join(release, "alto-cli.tgz");
-    writeFileSync(file, bytes);
-    // A local file, never the URL (npm 11 refuses a URL unless --allow-remote): --allow-file in case its default goes the same way.
-    await runNpm(["install", "--global", "--prefix", release, "--allow-file=all", "--ignore-scripts", "--no-audit", "--no-fund", "--loglevel=error", file]);
-    rmSync(file);
-    const dir = cliIn(release, basename(cliDir));
-    const got = onDisk(dir);
-    if (!got || got.version !== to.version || got.stamp !== to.stamp) throw new Error(`npm finished, but the CLI it installed is ${got ? cliName(got) : "unreadable"}`);
-    await runs(dir, to.version);
-    await pointAt(prefix, cliDir, dir);
-  } catch (error) {
-    // Kept once anything leads to it: the command may run from it.
-    if (!leadsTo(prefix, cliDir, release)) rmSync(release, { recursive: true, force: true });
-    throw error;
-  }
+/** Installs a verified release (download's) as `cliDir`: in a folder of its own, checked, then linked (install.ts). */
+async function install_(verified: Verified, prefix: string, cliDir: string): Promise<void> {
+  const release = await unpackRelease(verified, prefix, basename(cliDir));
+  await linkRelease(prefix, cliDir, release);
   try {
     sweep(prefix, basename(release));
   } catch {
