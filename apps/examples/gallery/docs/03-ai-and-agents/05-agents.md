@@ -23,13 +23,16 @@ Choose **Remove agent** in the file tab’s menu to close that file for the sess
 
 ## Start from a phone or browser
 
-A request from another device can ask you to approve it on the Mac. Read the whole first message and folder there. If you see a code, check it against **Agents** on the device you’re using.
+To reach your Mac while you’re away, leave Alto open and keep the Mac awake and connected. Before you go, open **Agents** on your phone and check that the Mac says **Online**.
+
+The Mac may ask you to approve a new session. Check the whole first message and the folder there. If you see a code, check it against **Agents** on the device you’re using.
 
 To approve starts on your own phone or browser instead, open the computer under **Agents** there. Choose **Set up this browser** if offered. On your Mac, go to **Agents → This Mac → Devices**, enter the code shown on the other device’s **Agents** page, name the device and choose **Add**.
 
 - Only use a code you got there yourself. Never add a code sent in a message or shown by another app.
-- Keep **Confirm each start** on. Use Face ID, Touch ID or your device password when prompted. On devices without that option, choose **Writing Only** to keep approving starts on the Mac.
-- A paired device can write to running agents without another confirmation. If you lose it, **Remove** it under **Devices** and check the running sessions.
+- Keep **Confirm each start** on. Use Face ID, Touch ID or your device password when prompted.
+- If your device can’t confirm starts, choose **Writing Only**. You can message a running agent from that device, but a new start from it needs approval on the Mac. With **Starts Too**, anyone using that device could start an agent without confirming.
+- A paired device can write to running agents without another confirmation. If you [lose it](../01-start-here/04-devices.md#if-you-lose-a-device), choose **Remove** under **Devices** on the Mac and check the running sessions.
 
 ## Stop work
 

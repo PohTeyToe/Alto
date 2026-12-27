@@ -22,7 +22,9 @@ If the client can’t connect, check the file in your browser, copy its current 
 
 ## Revoke access
 
-In Alto, open the file’s **Share** sheet. Under **Connected agents**, find the agent and choose **Revoke**. You can also open **Manage accounts → Agents in your files** to review connections across files.
+In Alto, open the file’s **Share** sheet. Under **Connected agents**, find the agent and choose **Revoke**. As the file owner you can revoke anyone’s agent while keeping that person on the file. Other members see only their own agents here.
+
+To review your connections across files, open **Manage accounts → Agents in your files**.
 
 Disconnect the server in the client as well. Reopen **Share** to check the connection is gone. Revoking blocks new access through that grant and leaves the file in place. It can’t erase data already copied or reverse earlier edits. If [someone joined the file](../02-apps-and-files/03-sharing.md#stop-sharing), check **People** and **Link access** separately.
 

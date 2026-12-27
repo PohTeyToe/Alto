@@ -33,13 +33,15 @@ If someone sends you a link, [sign in](../01-start-here/02-sign-in.md) if asked.
 
 ## Stop sharing
 
-**Turning off a link stops new people joining through it. People who already joined keep their roles.**
+**Can someone still edit after you turned off a link?** Anyone who already joined keeps their role. Turn off the link and check **People** on the original file.
+
+If you made a [Canvas link without an account](#canvas-boards-shared-without-an-account), no one can turn it off. For a file you own in Alto cloud, open **Share**.
 
 1. Under **Link access**, choose **Only people added**.
 2. Under **People**, open the role beside each person who should lose access. Choose **Remove**, or change **Editor** to **Viewer** to keep read access. Withdraw any outstanding invitations you no longer want.
 3. Reopen **Share** to check the result. If Alto says an old link stopped working for everyone, copy a new one only if you still want link access.
 
-Removing someone stops future access. It won’t undo their edits or take back copies they’ve kept.
+When you remove someone, their agents also lose access to this file. Their edits stay and they keep any copies they made.
 
 Suppose you sent an edit link to Jo and Sam. Jo joined. Sam hasn’t opened it yet.
 
@@ -51,7 +53,7 @@ Suppose you sent an edit link to Jo and Sam. Jo joined. Sam hasn’t opened it y
 
 If Alto notifies you that an administrator changed someone’s access, check **People**. As the owner, you can change the role or remove them. [See who can read your files](../04-help/02-your-data.md#who-can-read-a-file).
 
-If you also [connected an agent](../03-ai-and-agents/06-connect-an-agent.md#revoke-access) or [opened the file to the web](#if-a-file-is-open-to-the-web), check those separately.
+Review any remaining [**Connected agents**](../03-ai-and-agents/06-connect-an-agent.md#revoke-access). If you [opened the file to the web](#if-a-file-is-open-to-the-web), close that access separately.
 
 On a file someone else owns, choose **Leave** to give up your access. Your saved edits stay in the file. To come back, you’ll need access again from the owner or a working link.
 

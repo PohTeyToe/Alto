@@ -1,20 +1,20 @@
 # Manage your account and storage
 
-Open the account menu, then **Manage accounts**. Each account belongs to a host, the service that keeps your files. Most people only need **Alto cloud**.
+Open the account menu, then **Manage accounts**. Each account belongs to a host, the service that keeps your files. Most people only need **Alto Cloud**.
 
 ## Give someone your handle
 
-Look for **Handle** under Alto cloud. Give a friend your `@handle` so they can [invite you to a file](../02-apps-and-files/03-sharing.md). You can also choose **Copy** next to your **Alto ID**. You never need to send a sign-in code.
+Look for **Handle** under **Alto Cloud**. Give a friend your `@handle` so they can [invite you to a file](../02-apps-and-files/03-sharing.md). You can also choose **Copy** next to your **Alto ID**. You never need to send a sign-in code.
 
-Your first handle is based on your email address. Pick one you’re happy to share. Someone signed in who knows your handle can see your name and picture.
+**What can someone see?** A signed-in person who looks up your handle can see your display name and picture from your assistant-ui account. Changing your handle leaves both in place.
 
-Choose **Change**, enter a name and choose **Save**. Use 2–32 letters from a to z, numbers or single dashes. Start and end with a letter or number. Some names are reserved.
+Your first handle is based on your email address. To pick one you’re happy to share, choose **Change** beside **Handle**, enter a new handle and choose **Save**. Use 2–32 letters from a to z, numbers or single dashes. Start and end with a letter or number. Some names are reserved.
 
 You can change it once every 30 days. Your previous handle stays yours. Old file addresses still work, and an old public address on alto.town can lead people to your new handle.
 
 ## See what takes up space
 
-Check **Storage** under Alto cloud. During the alpha, the [file allowance](https://alto-os.com/terms) is **2 GB**. It includes files you own, attachments and **Trash**. Files others share with you don’t count.
+Check **Storage** under **Alto Cloud**. During the alpha, the [file allowance](https://alto-os.com/terms) is **2 GB**. It includes files you own, attachments and **Trash**. Files others share with you don’t count.
 
 - **One file is full.** If you have account space left, the app may offer to give this file more room.
 - **App builds are full.** Once you’ve uploaded a build, **App builds** shows a separate **2 GB** allowance. It covers versions you publish and apps with a backend that Alto uploads when you run them. You can’t delete individual builds to free up space. Email [contact@assistant-ui.com](mailto:contact@assistant-ui.com) for more room.

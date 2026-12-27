@@ -6,7 +6,7 @@ Open [alto-os.com](https://alto-os.com/) in a browser on your phone or computer.
 
 1. On the first device, open **Library → Alto cloud**. Look for your file there. If it’s under [**This device**](../02-apps-and-files/02-files-and-drafts.md#check-the-location), [move the board into your account](02-sign-in.md#bring-a-board-with-you) in that browser first.
 2. [Sign in](02-sign-in.md) on the second device with the same account. Open **Library** and look under the same account or host.
-3. Open the file and check your last change before you put away the first device.
+3. Open the file and check your last change.
 
 | Comes with your Alto account | Stays in the original browser |
 | --- | --- |
@@ -15,6 +15,8 @@ Open [alto-os.com](https://alto-os.com/) in a browser on your phone or computer.
 | The built-in AI key you saved to your account | A key you only saved on that device |
 
 Seeing an icon on Home doesn’t tell you where the file is. If you no longer have the first device, check **Library → Alto cloud** and **Shared**. Alto can’t recover a file that only existed on the old device.
+
+Once you’ve checked the change, you can put the first device away. A [coding agent running on your Mac](../03-ai-and-agents/05-agents.md#start-from-a-phone-or-browser) needs the Mac online if you want to reach it from your phone.
 
 ## If you go offline
 

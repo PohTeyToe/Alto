@@ -25,6 +25,8 @@ If someone else could have seen your key, revoke it with the provider too.
 
 ## Control spending
 
+**Can a friend spend my money by using a shared file?** When they use Alto’s AI from their own account, their requests use their own key. Sharing doesn’t pass along yours. On a shared computer, someone could still use a [key saved on the device](#remove-a-key).
+
 **A $1 limit in Alto can’t guarantee a $1 daily bill.** With **Alto (built in)**, the amount is an [estimate](https://alto-os.com/terms) **per app, per UTC day**. Chat and a second app with a $1 limit each can use $2 between them. A request can reserve some of the remaining amount before it starts.
 
 Open **Settings → App permissions** and find the app.
@@ -50,11 +52,11 @@ The gateway checks Anthropic first, then OpenAI, then Google. The first one with
 
 ### Can Google answer instead?
 
-If Alto asks **Use Google for Canvas?**, your choice covers **every provider without a key** for Canvas. Say you have only a Google key. If you choose **Use Google** when Canvas asks for Anthropic, Google can answer for OpenAI too, without asking again. **Not now** blocks both substitutions until you change it. A different replacement provider needs its own permission.
+If Alto asks **Use Google for Canvas?**, your choice covers **every provider without a key** for Canvas. Say you have only a Google key. If you choose **Use Google** when Canvas asks for Anthropic, Google can answer for OpenAI too, without asking again. **Not now** blocks both substitutions until you change it. If the default changes to a provider you haven’t approved or declined, Alto asks about that provider before it can fill in.
 
 Open **Settings → App permissions** and find Canvas.
 
-- Beside **Google for providers without a key**, choose **Turn off** or **Allow**. This controls whether Google can fill in when it’s the default. Even with this off, Google can answer requests for Google and, as the default, ones that name no provider.
+- Beside **Google for providers without a key**, choose **Turn off** or **Allow**. The row names the provider Alto asked about. Even with this off, Google can answer requests for Google and, as the default, ones that name no provider.
 - To stop all AI calls from Canvas, choose **Turn off** beside **AI**.
 
 ### Switch to AI Gateway
