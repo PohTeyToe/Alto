@@ -1,4 +1,4 @@
-// A copy of assistant-ui/board packages/cli/src/stream.ts at 46e5a595c0d3a053e316c5e72028081c5f8698a0: change it there, then pnpm -C packages/cli sync:board.
+// A copy of assistant-ui/board packages/cli/src/stream.ts at a44a5784aeb59ea3235c4e77f98ecff1d3d58def: change it there, then pnpm -C packages/cli sync:board.
 /**
  * `board stream`: the events lane of every attached board as lines an agent follows. The board plugin's monitor runs it
  * for the whole of a Claude Code session (`board codex` for a Codex one); an agent starts one itself only as `board connect` says (its Monitor on `board stream --for 29m`, connect.ts).
@@ -437,7 +437,7 @@ export async function stream(
           if (catchUp && typeof from === "number") {
             catchUp = false;
             const got = await board.client.events(from, 0, attempt.signal);
-            const rows = got.events.filter((e) => e.type !== PING);
+            const rows = (got.events as BoardEvent[]).filter((e) => e.type !== PING);
             for (const row of rows) {
               replies.seen(row);
               const id = rowId(row);
@@ -705,14 +705,13 @@ export async function newEvents(boards: Attached[], options: { since?: number; w
         const got = await board.client.events(from, options.waitMs, found?.signal);
         // Never started, and not because another lane's news ended the wait: the board didn't answer in time.
         if (!got.started && !found?.signal.aborted) return fail(board.prefix, new Error("no answer"));
-        const shown = got.events.filter((e) => e.type !== PING);
+        const shown = (got.events as BoardEvent[]).filter((e) => e.type !== PING);
         if (shown.length) found?.abort();
         move(board, got, from);
-        got.events = shown;
-        const names = got.events.some((e) => e.type === "message") ? await peopleOf(board) : undefined;
+        const names = shown.some((e) => e.type === "message") ? await peopleOf(board) : undefined;
         const replies = repliesOf(board, readsOf(board.client, true));
-        for (const event of got.events) replies.seen(event);
-        return Promise.all(got.events.map(async (event) => brief(event, board.prefix, names, await replies.context(event))));
+        for (const event of shown) replies.seen(event);
+        return Promise.all(shown.map(async (event) => brief(event, board.prefix, names, await replies.context(event))));
       } catch (error) {
         return fail(board.prefix, error);
       }
@@ -741,8 +740,7 @@ async function inboxNews(
   move(lane, got, from);
   const placements = inboxPlacements();
   const out: Brief[] = [];
-  for (const raw of got.events) {
-    const event = raw as unknown as InboxLaneEvent;
+  for (const event of got.events as InboxLaneEvent[]) {
     placements.saw(event);
     const said = await placements.briefOf(event, inbox);
     if (said) out.push(said as Brief);

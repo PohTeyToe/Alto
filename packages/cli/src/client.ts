@@ -1,4 +1,4 @@
-// A copy of assistant-ui/board packages/cli/src/client.ts at 46e5a595c0d3a053e316c5e72028081c5f8698a0: change it there, then pnpm -C packages/cli sync:board.
+// A copy of assistant-ui/board packages/cli/src/client.ts at a44a5784aeb59ea3235c4e77f98ecff1d3d58def: change it there, then pnpm -C packages/cli sync:board.
 /**
  * The board over HTTP: every call is one request to the actor's `/api/board/…` (docs/contract.md).
  * `x-board-agent` and `x-board-session` name the agent; the member is the sign-in's.
@@ -172,7 +172,7 @@ export type ToolCaller = {
    * One read of the lane from a position with nothing to wait for (`events(from, 0)`: what a restarted stream missed,
    * where a first registration starts): as GET events' start and rows would give it, or "unserved".
    */
-  read?: (client: BoardClient, from: number | "now", signal?: AbortSignal) => Promise<{ events: BoardEvent[]; seq: number; head: number } | "unserved">;
+  read?: (client: BoardClient, from: number | "now", signal?: AbortSignal) => Promise<{ events: LaneRow[]; seq: number; head: number } | "unserved">;
 };
 let toolCaller: ToolCaller | undefined;
 export const callToolsWith = (caller: ToolCaller | undefined): void => {
@@ -735,7 +735,7 @@ export class BoardClient {
    * The events after `from`, waiting up to `waitMs` for the first one. `seq` is where to read from next.
    * One connection to the lane, closed once something came (after a short settle) or the wait ran out.
    */
-  async events(from: number | "now", waitMs: number, stop?: AbortSignal): Promise<{ events: BoardEvent[]; seq: number; head: number; started: boolean }> {
+  async events(from: number | "now", waitMs: number, stop?: AbortSignal): Promise<{ events: LaneRow[]; seq: number; head: number; started: boolean }> {
     // Nothing to wait for: one read, over the lane's `events` tool where the Alto CLI reads it so (callToolsWith `read`).
     if (waitMs <= 0 && !stop?.aborted && toolCaller?.read) {
       const read = await toolCaller.read(this, from, stop);
@@ -744,7 +744,7 @@ export class BoardClient {
     const controller = new AbortController();
     if (stop?.aborted) waitMs = 0;
     stop?.addEventListener("abort", () => controller.abort(), { once: true });
-    const events: BoardEvent[] = [];
+    const events: LaneRow[] = [];
     let seq = typeof from === "number" ? from : 0;
     let head = seq;
     let started = false;
@@ -766,7 +766,7 @@ export class BoardClient {
             if (waitMs <= 0 && start.head <= start.seq) controller.abort();
           },
           onEvent: (event) => {
-            events.push(event as BoardEvent);
+            events.push(event);
             seq = Math.max(seq, event.seq);
             head = Math.max(head, event.seq);
             clearTimeout(settle);

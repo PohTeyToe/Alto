@@ -1,4 +1,4 @@
-// A copy of assistant-ui/board packages/cli/src/cli.ts at 46e5a595c0d3a053e316c5e72028081c5f8698a0: change it there, then pnpm -C packages/cli sync:board.
+// A copy of assistant-ui/board packages/cli/src/cli.ts at a44a5784aeb59ea3235c4e77f98ecff1d3d58def: change it there, then pnpm -C packages/cli sync:board.
 import { spawn } from "node:child_process";
 import { readFileSync, statSync, writeFileSync, writeSync } from "node:fs";
 import { basename, join, resolve } from "node:path";
@@ -597,9 +597,8 @@ function hostsFor(args: Args): string[] {
 }
 
 const AFTER_ATTACH = alto()
-  ? `Next: start Claude Code. With the alto plugin (alto setup puts it in Claude Code; the first attach here
-does that), every session follows this board from its start. Any other agent: tell it to run "alto skill" and follow
-what it prints.`
+  ? `Next: start Claude Code. With the alto plugin (alto setup puts it in Claude Code), every session
+follows this board from its start. Any other agent: tell it to run "alto skill" and follow what it prints.`
   : `Next:
   In Claude Code:  claude plugin marketplace add assistant-ui/board && claude plugin install board@agentbase
                    (from a checkout: claude plugin marketplace add <checkout> && claude plugin install board@agentbase)
