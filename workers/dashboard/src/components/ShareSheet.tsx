@@ -12,10 +12,11 @@
 import { Fragment, useCallback, useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { Skeleton, SkeletonWait } from "./SkeletonReveal";
 import { typedSegments } from "../lib/address";
-import { getApp } from "../lib/apps";
-import { backendApp, shareCall, type BackendApp } from "../lib/backend";
+import { getApp, type AppSummary } from "../lib/apps";
+import { shareCall, type FileApp } from "../lib/backend";
 import { CloudError, personByHandle, shareLink, useAccount } from "../lib/cloud";
 import { leaveAsk } from "../lib/delete-question";
+import { fileApp } from "../lib/files";
 import { appHash } from "../lib/hosted";
 import { deleteLiveWorkerLiveFiles, liveFilesOf, liveFileTitle } from "../lib/live-files";
 import { fileName } from "../lib/shown-name";
@@ -84,7 +85,7 @@ interface State {
 
 /** One change to a file: `make` asks for it, `done` says whether the file as it is `now` has it, and `said` what it did. */
 interface Change {
-  make: (b: BackendApp) => Promise<unknown>;
+  make: (b: FileApp) => Promise<unknown>;
   done: (now: State) => boolean;
   said: (now?: State) => string;
 }
@@ -110,8 +111,8 @@ function accessHint(access: LinkAccess, link: ShareLinkRow | undefined): string 
 /** A file still on this device, as the sheet shows it: the person, alone, its owner. */
 const HERE_ONLY: State = { isOwner: true, me: "", agents: [], owner: "you", roles: {}, invited: {}, people: [{ id: "you", role: "owner", name: "You" }], links: [], folders: [], url: () => "" };
 
-/** `liveWorker` empty: the file is still on this device, and the sheet says what sharing it takes. */
-export function ShareSheet({ appId, liveWorker, title: given, onClose }: { appId: string; liveWorker: string; title?: string; onClose: () => void }) {
+/** `liveWorker` empty: the file is still on this device, and the sheet says what sharing it takes. `app` needn't be on this device: the host answers all of it by its DID. */
+export function ShareSheet({ app, liveWorker, title: given, onClose }: { app: AppSummary; liveWorker: string; title?: string; onClose: () => void }) {
   const here = !liveWorker;
   const signedOut = useAccount().status === "signed-out";
   const [state, setState] = useState<State | null>(null);
@@ -133,21 +134,19 @@ export function ShareSheet({ appId, liveWorker, title: given, onClose }: { appId
 
   const read = useCallback(async (): Promise<State> => {
     if (!liveWorker) return HERE_ONLY;
-    const app = await getApp(appId);
-    if (!app) throw new Error("That app is gone.");
-    const b = backendApp(app);
+    const [installed, b] = await Promise.all([app.id ? getApp(app.id) : undefined, fileApp(app)]);
     // Agents sign in to files in the cloud; other hosts have none to list yet.
     const cloud = parseLiveWorkerId(liveWorker)?.host === "cloud";
     const [hash, info, members, people, agents] = await Promise.all([
-      appHash(app),
-      shareCall<{ isOwner: boolean; me?: string; roles: string[]; address?: string }>(b, liveWorker, "_info"),
+      installed && appHash(installed),
+      shareCall<{ isOwner: boolean; me?: string; roles: string[]; address?: string; running?: { hash: string } }>(b, liveWorker, "_info"),
       shareCall<{ owner: string; roles: Record<string, GrantRole>; invited?: State["invited"] }>(b, liveWorker, "_members"),
       shareCall<{ people: Person[] }>(b, liveWorker, "_people"),
       cloud ? shareCall<{ agents: Agent[] }>(b, liveWorker, "_agents").then((r) => r.agents, () => undefined) : Promise.resolve([]),
     ]);
     const links = info.isOwner ? (await shareCall<{ links: ShareLinkRow[] }>(b, liveWorker, "_links")).links : [];
     // Opened by an app (alto.share): the file's name as this device knows it.
-    if (!given) setTitle(liveFileTitle((await liveFilesOf(appId)).find((g) => g.actor === liveWorker) ?? {}, app));
+    if (!given) setTitle(liveFileTitle((await liveFilesOf(app.id)).find((g) => g.actor === liveWorker) ?? {}, app));
     return {
       isOwner: info.isOwner,
       me: info.me ?? "",
@@ -159,16 +158,16 @@ export function ShareSheet({ appId, liveWorker, title: given, onClose }: { appId
       links,
       // /<owner's handle>/<folders>/<name>
       folders: cloud ? (typedSegments(info.address ?? "") ?? []).slice(1, -1).map((name) => fileName(name) ?? "Untitled") : [],
-      url: (key) => shareLink(app.bundleId, liveWorker, hash, key),
+      url: (key) => shareLink(app.bundleId, liveWorker, hash ?? info.running?.hash, key),
     };
-  }, [appId, liveWorker, given]);
+  }, [app, liveWorker, given]);
 
   useEffect(() => {
     read().then(setState, (e: Error) => setError(e.message));
   }, [read]);
 
   /** Takes something away in this file. No answer: what may `still` be so is said. Gone already, as after one that got none, is done. */
-  const takeAway = <T,>(b: BackendApp, call: "_members" | "_links" | "_agents", body: unknown, still: string) =>
+  const takeAway = <T,>(b: FileApp, call: "_members" | "_links" | "_agents", body: unknown, still: string) =>
     shareCall<T>(b, liveWorker, call, "DELETE", body, still).catch((e: unknown) => {
       if (e instanceof CloudError && (e.code === "no-agent" || e.code === "no-link")) return undefined;
       throw e;
@@ -188,9 +187,7 @@ export function ShareSheet({ appId, liveWorker, title: given, onClose }: { appId
     setNote("");
     let failed = false;
     try {
-      const app = await getApp(appId);
-      if (!app) throw new Error("That app is gone.");
-      await make(backendApp(app));
+      await make(await fileApp(app));
     } catch (e) {
       failed = true;
       fail(() => (e as Error).message);
@@ -312,9 +309,7 @@ export function ShareSheet({ appId, liveWorker, title: given, onClose }: { appId
     setError("");
     setNote("");
     try {
-      const app = await getApp(appId);
-      if (!app) throw new Error("That app is gone.");
-      await takeAway(backendApp(app), "_members", { user: state.me }, "you may still be on this file");
+      await takeAway(await fileApp(app), "_members", { user: state.me }, "you may still be on this file");
       await deleteLiveWorkerLiveFiles(liveWorker, eraseAppData);
       onClose();
     } catch (e) {

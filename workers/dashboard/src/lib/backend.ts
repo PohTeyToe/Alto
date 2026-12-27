@@ -20,7 +20,7 @@ import { unpressed } from "./first-open";
 import { bundleHash } from "./swbn/verify";
 import { appBytes, isHosted } from "./hosted";
 import { CLOUD, isRole, parseLiveWorkerId, type Role } from "./live-workers/model";
-import { createLiveWorker, listOnHosts, liveWorkerHosts, routeLiveWorker, type LiveWorkerEntry, type LiveWorkerList, type CloudSide } from "./live-workers/hosts";
+import { createLiveWorker, listOnHosts, liveWorkerHost, liveWorkerHosts, routeLiveWorker, type LiveWorkerEntry, type LiveWorkerList, type CloudSide } from "./live-workers/hosts";
 import { deviceId } from "./account-resource";
 import { limited, maybeStill } from "./answer-limit";
 import { AI_REFUSED_HEADER, AI_SINCE_HEADER, DEVICE_HEADER, ROLE_CAP_HEADER, ROLE_CAP_PARAM, ROLE_HEADER, SHELL_CALL_HEADER, isPlatformHeader } from "./cloud-headers";
@@ -50,6 +50,9 @@ export interface BackendApp {
   /** An app its host serves (src/lib/hosted.ts): its build's hash, and its bytes only when a host must be sent them. */
   hosted?: LazyBundle & { declares: boolean };
 }
+
+/** The app whose file a host is asked about: as it is here, or its DID alone where it isn't on this device (callByDid). */
+export type FileApp = BackendApp | { did: string; bundle?: undefined };
 
 /** The app's build as hosts name it. */
 const hashOf = (app: BackendApp) => (app.hosted ? Promise.resolve(app.hosted.hash) : bundleHash(app.bundle));
@@ -519,7 +522,7 @@ async function joinedByShell(app: BackendApp, path: string, method: string, body
  * A JSON call the shell makes to one LiveWorker (`/actor/<id>/<call>`), on the host its id names. `accept`: what the
  * answer may be, for a call whose answer isn't plain JSON (a file's MCP server's).
  */
-async function actorCall(app: BackendApp, id: string, call: string, method: string, body?: unknown, signal?: AbortSignal, accept?: string, more?: Record<string, string>): Promise<Response> {
+async function actorCall(app: FileApp, id: string, call: string, method: string, body?: unknown, signal?: AbortSignal, accept?: string, more?: Record<string, string>): Promise<Response> {
   const path = `/actor/${id}/${call}`;
   const req = {
     method,
@@ -528,6 +531,11 @@ async function actorCall(app: BackendApp, id: string, call: string, method: stri
     ...(body === undefined ? {} : { body: body instanceof ArrayBuffer ? body : (new TextEncoder().encode(JSON.stringify(body)).buffer as ArrayBuffer) }),
     ...(signal && { signal }),
   };
+  if (!app.bundle) {
+    const ref = parseLiveWorkerId(id);
+    const other = ref && liveWorkerHost(ref.host);
+    return other ? other.fetch(app, ref, { ...req, path: `/${call}` }) : sendByDid(app.did, id, call, method, body, signal);
+  }
   const side = cloudSide(app);
   return (await routeLiveWorker(app, req, side)) ?? (await side.fetch(path, req));
 }
@@ -630,7 +638,7 @@ function refusal(res: Response, out: { error?: string; message?: string } | null
 }
 
 /** A shell call on one LiveWorker, on the host its id names. Throws the host's refusal, as a CloudError. */
-export async function liveWorkerCall(app: BackendApp, id: string, call: ShellCall, body?: unknown): Promise<void> {
+export async function liveWorkerCall(app: FileApp, id: string, call: ShellCall, body?: unknown): Promise<void> {
   dropWarmedInfo(id);
   const res = await actorCall(app, id, call, "POST", body ?? {});
   if (!res.ok) throw refusal(res, await res.json().catch(() => null));
@@ -650,8 +658,8 @@ export async function liveWorkerRequest(app: BackendApp, id: string, path: strin
  * the web (_openweb { open: false }), leaving someone else's (DELETE _members { user: the person }), joining one by a
  * link's key before its app is here (_join { key }, pages/ShareOpen.tsx), or a copy to download (fileCopy). None runs app
  * code (the cloud's runner answers them before it picks a build, workers/cloud/app-runner.ts), so they need no build, no
- * bundle and no app on this device: a file whose app isn't here can still be deleted, closed, left or downloaded. Limited,
- * and throws, as shareCall does; the download alone has no limit.
+ * bundle and no app on this device. Nor do sharing a file, copying it, and moving it to Trash and back, which take the
+ * app as it is here, or its DID (FileApp). Limited, and throws, as shareCall does; the download alone has no limit.
  */
 export async function callByDid(did: string, id: string, call: "_purge", body: { deleted: number }): Promise<void>;
 export async function callByDid(did: string, id: string, call: "_openweb" | "_members" | "_join", body: unknown, method?: "POST" | "DELETE", still?: string): Promise<void>;
@@ -696,7 +704,7 @@ export async function fileCopy(did: string, id: string, signal?: AbortSignal): P
 }
 
 /** The shell's Share sheet: a file's people, links and info, as its host answers them (limitedCall). */
-export async function shareCall<T>(app: BackendApp, id: string, call: "_info" | "_members" | "_links" | "_people" | "_openweb" | "_agents" | "_storage" | "_join", method = "GET", body?: unknown, still?: string): Promise<T> {
+export async function shareCall<T>(app: FileApp, id: string, call: "_info" | "_members" | "_links" | "_people" | "_openweb" | "_agents" | "_storage" | "_join", method = "GET", body?: unknown, still?: string): Promise<T> {
   return limitedCall<T>(app.did, id, method, still, (signal) => actorCall(app, id, call, method, body, signal));
 }
 
@@ -732,7 +740,7 @@ async function limitedCall<T>(did: string, id: string, method: string, still: st
  * One step of forking a file (POST /actor/<id>/_fork, workers/cloud/fork.ts): the shell's own call, made once the
  * file's owner said yes. `more`: the copy isn't whole yet, and the next step goes on with it.
  */
-export async function forkStep(app: BackendApp, id: string, body: { app?: string; hash?: string; fork?: string }): Promise<{ more: string } | { id: string; title: string }> {
+export async function forkStep(app: FileApp, id: string, body: { app?: string; hash?: string; fork?: string }): Promise<{ more: string } | { id: string; title: string }> {
   const res = await actorCall(app, id, "_fork", "POST", body);
   const out = (await res.json().catch(() => null)) as { fork?: string; id?: string; title?: string; error?: string; message?: string } | null;
   if (!res.ok || !out) throw refusal(res, out);

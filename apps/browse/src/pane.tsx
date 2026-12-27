@@ -70,7 +70,7 @@ import { usePanels } from "alto-ui/kit/panels";
 import { createContext, Fragment, useContext, useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type DragEvent, type HTMLAttributes, type KeyboardEvent, type MouseEvent, type PointerEvent, type ReactNode, type RefObject } from "react";
 import { createPortal, flushSync } from "react-dom";
 import { shownExtension } from "alto-ui/file-kinds";
-import { canMove, daysLeft, fileKind, formatSize, isDraft, ownsFile, pathTo } from "alto-ui/files";
+import { canMove, canShare, daysLeft, fileKind, formatSize, isDraft, ownsFile, pathTo } from "alto-ui/files";
 import { appAwaited, appFiles, appsOf, appUnlisted, authorOf, awaited, backTo, changedAt, fromOf, countIn, countOf, downloadsFiles, exportable, dropsNot, dropWord, dropWordOf, entryOf, pinsIn, filesOf, filters, folderId, folderInOrder, groupsOf, hasLink, hostLabel, isCounted, items, keepsLooks, seenAt, makesApps, homeable, movesAppsHome, saysFrom, othersComing, movesNot, moveTargets, onHome, takesOffHome, NO_FILTER, opensInTrash, peopleIn, placeName, holderOf, placeOf, roleOf, ROLES, samePlace, sharedTargets, sharingOf, sharingUnknown, type sortsOf, whereIs, accountOn, saysTools, trashUnread, unlisted, says, authorIn, updateWord, type Choices, type Entry, type FileEntry, type Filter, type FilterBy, type Order, type Place, type SortBy, listsApps } from "./files";
 import { FilePreview } from "./file-preview";
 import { STORE_NAME } from "../../../workers/dashboard/src/name";
@@ -802,7 +802,7 @@ function EntryItems({ entry }: { entry: Entry }) {
     );
   const f = entry.file;
   const owner = ownsFile(index, f);
-  const inCloud = f.host === "cloud" && !f.install && !f.workspace;
+  const shares = canShare(index, f);
   const at = placeOf(index, f);
   const elsewhere = !samePlace(b.place, at) || !!b.query;
   return (
@@ -816,13 +816,13 @@ function EntryItems({ entry }: { entry: Entry }) {
       {b.canRename(entry) && <Item icon={Edit02Icon} shortcut="f2" onSelect={() => b.rename(entry)}>Rename…</Item>}
       {canMove(index, f) && <Item icon={FolderExportIcon} onSelect={() => b.move(entry)}>Move to…</Item>}
       {/* A copy on its host: a duplicate, or into a fork of its app on this device (Alto asks before that one). */}
-      {owner && inCloud && <Item icon={Copy01Icon} onSelect={() => b.fork(f)}>Duplicate</Item>}
-      {owner && inCloud && downloadsFiles(index) && <Item icon={Download01Icon} disabled={!exportable(index, f)} end={!exportable(index, f) && NO_EXPORT} onSelect={() => b.download(f)}>Export data (.zip)</Item>}
+      {owner && shares && <Item icon={Copy01Icon} onSelect={() => b.fork(f)}>Duplicate</Item>}
+      {owner && shares && downloadsFiles(index) && <Item icon={Download01Icon} disabled={!exportable(index, f)} end={!exportable(index, f) && NO_EXPORT} onSelect={() => b.download(f)}>Export data (.zip)</Item>}
       {f.forks?.map((fork) => (
         <Item key={fork.did} icon={GitForkIcon} onSelect={() => b.fork(f, fork.did)}>Fork into {fork.name}…</Item>
       ))}
-      {(inCloud || f.url || f.openWeb) && <Line />}
-      {inCloud && <Item icon={UserAdd01Icon} onSelect={() => b.share(f)}>Share…</Item>}
+      {(shares || f.url || f.openWeb) && <Line />}
+      {shares && <Item icon={UserAdd01Icon} onSelect={() => b.share(f)}>Share…</Item>}
       {f.url && <Item icon={Link01Icon} onSelect={() => b.copyLink(f)}>Copy file address</Item>}
       {f.openWeb && <Item icon={SquareLock02Icon} onSelect={() => b.closeWeb(f)}>Close to the web</Item>}
       <DropItem entry={entry} />
@@ -924,7 +924,7 @@ function SeveralItems({ entries }: { entries: Entry[] }) {
   const homes = entries.filter((e) => e.kind === "file" || e.kind === "folder" || (e.kind === "app" && homeable(index, e.app)));
   const off = takesOffHome(index) && homes.every((e) => onHome(e.kind === "folder" ? e.folder : e.kind === "app" ? e.app : (e as FileEntry).file));
   const files = entries.flatMap((e) => (e.kind === "file" ? [e.file] : []));
-  const mine = files.filter((f) => ownsFile(index, f) && f.host === "cloud" && !f.install && !f.workspace);
+  const mine = files.filter((f) => ownsFile(index, f) && canShare(index, f));
   const exported = mine.filter((f) => exportable(index, f));
   const linked = files.filter((f) => f.url);
   return (
@@ -1983,7 +1983,7 @@ function Details({ entry, picked }: { entry: NotApp | undefined; picked: boolean
       <Facts label="Access">
         {role && <Fact name="Role">{ROLES[role]}</Fact>}
         <Fact name="Sharing" note={shared.join(", ") || (f.openWeb ? "Not shared with people or by link" : sharingUnknown(index, f))}>
-          {f.host === "cloud" && !f.install && !f.workspace && (
+          {canShare(index, f) && (
             <button type="button" className="outline-btn" onClick={() => b.share(f)}>
               Share
             </button>

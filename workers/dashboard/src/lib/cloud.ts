@@ -945,8 +945,8 @@ export async function answerInvite(i: Pick<Invite, "app" | "id">, accept: boolea
 
 // --- Share links: /a/<app DID>/<LiveWorker id>?h=<bundle hash>#k=<invite key>
 
-export function shareLink(did: string, liveWorker: string, hash: string, key: string): string {
-  return `${location.origin}/a/${encodeURIComponent(did)}/${encodeURIComponent(liveWorker)}?h=${hash}#k=${key}`;
+export function shareLink(did: string, liveWorker: string, hash: string | undefined, key: string): string {
+  return `${liveWorkerLink(did, liveWorker, hash)}#k=${key}`;
 }
 
 /** A link that opens the app on a LiveWorker, for people who already hold a role in it: a share link without a key. */

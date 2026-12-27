@@ -16,11 +16,11 @@ import { signedOutOf } from "./live-workers/saved-hosts";
 import { askHostsAgain, liveWorkerHosts, defaultLiveWorkerHost, type LiveWorkerEntry, type LiveWorkerHost, type AppRef, type HostFile } from "./live-workers/hosts";
 import { getApp, listApps, type AppSummary, type InstalledApp, openedHere, type Opened } from "./apps";
 import { pressedInAlto } from "./first-open";
-import { liveWorkerCall, backendApp, listLiveWorkers, listTrash, liveWorkersByHost, newLiveWorker, callByDid, type HostList, type TrashEntry } from "./backend";
+import { liveWorkerCall, backendApp, listLiveWorkers, listTrash, liveWorkersByHost, newLiveWorker, callByDid, type FileApp, type HostList, type TrashEntry } from "./backend";
 import type { EndedWhy } from "../../../cloud/agent-sessions";
 import { purgeSession, restoreSession, SESSION_APP, SessionError } from "./agent-sessions";
 import { appIn, cloudTreeDrops, cloudTreeSoFar, CloudError, filesUnread, dropCloudTreeCache, loadAccount, type CloudFolder, type CloudTrashed, type CloudTreeSoFar, type FilePeople, type TrashedSession } from "./cloud";
-import { claimFiles, createLiveFile, deleteLiveWorkerLiveFiles, deleteLiveFile, findLiveWorkerLiveFile, getLiveFile, liveFilesOf, hiddenLiveWorkers, hideLiveWorker, listLiveFiles, moveLiveFileTo, newLiveFile, appsOnHosts, noteHostApps, rememberHome, updateLiveFile, wentFromHere, type Eraser, type LiveFile } from "./live-files";
+import { claimFiles, createLiveFile, deleteLiveWorkerLiveFiles, deleteLiveFile, findLiveWorkerLiveFile, getLiveFile, liveFilesOf, hiddenLiveWorkers, hideLiveWorker, listLiveFiles, moveLiveFileTo, newLiveFile, notifyLiveFilesChanged, appsOnHosts, noteHostApps, rememberHome, updateLiveFile, wentFromHere, type Eraser, type LiveFile } from "./live-files";
 import { appManifest, installBuild, installFrom, servedFrom } from "./hosted";
 import { alreadyOffered } from "./offered";
 import { askWithout, tellOther, type WithoutQuestion } from "./home-question";
@@ -463,9 +463,14 @@ export async function installRef(ref: AppRef, opened: Opened | undefined): Promi
 /** What Delete does to a file: "trash" (the cloud), "delete" (for good: another host, this device), or "remove" (only from Files here). */
 export function deleteKind(f: HomeFile): "trash" | "delete" | "remove" {
   if (!f.liveWorker || f.workspace) return "delete";
-  // Its app isn't here to delete it with.
-  if (f.install || (f.role && f.role !== "owner")) return "remove";
+  if (f.role && f.role !== "owner") return "remove";
   return f.host === CLOUD ? "trash" : "delete";
+}
+
+/** A file's app as its host is asked: as it is here, else by its DID. */
+export async function fileApp(app: Pick<AppSummary, "id" | "bundleId">): Promise<FileApp> {
+  const here = app.id ? await getApp(app.id) : undefined;
+  return here ? backendApp(here) : { did: app.bundleId };
 }
 
 /** Whether the shell is signed in to a file's host. */
@@ -487,10 +492,8 @@ export async function deleteFile(f: HomeFile, erase: Eraser): Promise<void> {
   if (!f.liveWorker || f.workspace) return f.liveFile ? deleteLiveFile(f.liveFile.id, erase, f.liveFile.createdAt) : undefined;
   if (kind === "remove") return hideLiveWorker(f.liveWorker, erase);
   if (!(await signedInTo(f.host))) throw new Error(`Sign in to ${hostLabel(f.host)} to delete.`);
-  const app = await getApp(f.app.id);
-  if (!app) throw new Error("That app is gone.");
   try {
-    await liveWorkerCall(backendApp(app), f.liveWorker, "_delete", { title: savedName(f) });
+    await liveWorkerCall(await fileApp(f.app), f.liveWorker, "_delete", { title: savedName(f) });
   } catch (e) {
     // Gone from its host already: only this device remembered it.
     if (!(e instanceof CloudError && e.code === "no-actor")) throw e;
@@ -538,7 +541,7 @@ export interface TrashFile {
   /** Who can open it again once it is put back (TrashEntry): every list of these says so (alto-ui/files sharesAgain). */
   people: number | undefined;
   link: true | undefined;
-  /** Its app isn't on this device: `app` is a stand-in, and Restore installs it from here first (Delete now needs no app). */
+  /** Its app isn't on this device: `app` is a stand-in. Restore and Delete now need no app. */
   install?: AppRef;
   /** An agent session, by its id: `app` is a stand-in, and its page in Agents shows it. `why`: it ended, though nobody ended it. */
   session?: true;
@@ -566,15 +569,6 @@ export function trashFiles(apps: AppSummary[], trash: Map<string, TrashEntry[]>,
   return out.sort((a, b) => b.deleted - a.deleted);
 }
 
-/** The installed app of a file Restore brings back: installed now when it isn't on this device (as opening one of its files does). */
-async function trashApp(t: TrashFile): Promise<InstalledApp> {
-  const id = t.install ? (await installRef(t.install, undefined)).id : t.app.id;
-  if (t.install) dropCloudTreeCache();
-  const app = await getApp(id);
-  if (!app) throw new Error("That app is gone.");
-  return app;
-}
-
 /** Restore: back in Files, with its title. */
 export async function restoreFile(t: TrashFile): Promise<void> {
   if (t.session) {
@@ -583,10 +577,12 @@ export async function restoreFile(t: TrashFile): Promise<void> {
     trashWords?.postMessage(null);
     return;
   }
-  const app = await trashApp(t);
-  await liveWorkerCall(backendApp(app), t.key, "_restore");
+  const app = t.install ? undefined : await getApp(t.app.id);
+  await liveWorkerCall(app ? backendApp(app) : { did: t.app.bundleId }, t.key, "_restore");
+  dropCloudTreeCache();
   inTrash.delete(t.key);
   trashWords?.postMessage(null);
+  if (!app) return notifyLiveFilesChanged();
   await createLiveFile(app, { kind: "cloud", actor: t.key, from: "home", ...(t.saved !== undefined && t.saved !== app.name ? { title: t.saved } : {}) });
 }
 

@@ -207,7 +207,7 @@ export async function appSays(key: string, pressed: boolean): Promise<object | u
  * once some of its apps' files are in: `filesComing` has the apps, by DID, whose store is still being asked, and
  * `silentDids` the ones whose store didn't answer.
  */
-export async function allFiles(self: string, soFar = false, parts = false): Promise<FileIndex & { apps: ListedApp[]; newApp: true; newLocation: true; pages: true; offHome: true; downloads: true; tools: true; updates: true; permissions: true; connections: true; dependencies: true; publisher: true; uploads: true; opensHere: true; previews: true; several: true; favorites: string[]; peopleComing?: true; filesComing?: string[]; silentDids?: string[]; store?: true; appsHome: true; drafts?: ListedDraft[]; otherApps?: OtherApp[]; otherAppsComing?: true; account?: { name: string; image?: string; host: string } | null }> {
+export async function allFiles(self: string, soFar = false, parts = false): Promise<FileIndex & { apps: ListedApp[]; newApp: true; newLocation: true; pages: true; offHome: true; downloads: true; tools: true; updates: true; permissions: true; connections: true; dependencies: true; publisher: true; uploads: true; opensHere: true; previews: true; several: true; appless: true; favorites: string[]; peopleComing?: true; filesComing?: string[]; silentDids?: string[]; store?: true; appsHome: true; drafts?: ListedDraft[]; otherApps?: OtherApp[]; otherAppsComing?: true; account?: { name: string; image?: string; host: string } | null }> {
   // Who is signed in isn't waited for: until that is read the cloud is still being asked too.
   const people = () => {
     const account = accountNow();
@@ -253,6 +253,8 @@ export async function allFiles(self: string, soFar = false, parts = false): Prom
     opensHere: true,
     previews: true,
     several: true,
+    // The person's own files whose app isn't here can be renamed, moved, shared, copied and deleted (alto-ui/files ownsFile).
+    appless: true,
     appsHome: true,
     ...(drafts
       ? {
@@ -752,8 +754,8 @@ const gone = () => new CloudError("no-file", "That file is gone.");
 /** What the Files app may do to the files it lists (alto.files.*), given the shell's eraser and Share sheet. */
 interface FilesOps {
   erase: Eraser;
-  /** Opens the shell's Share sheet on a cloud file of an app on this device, a draft once it is saved. */
-  share(appId: string, liveWorker: string, title: string): Promise<void>;
+  /** Opens the shell's Share sheet on a cloud file, a draft once it is saved. */
+  share(app: AppSummary, liveWorker: string, title: string): Promise<void>;
   /** Opens a live file in its app's tab. */
   open(liveFile: string): void;
   /** Alto's own question to the file's owner before a copy of it goes into `fork`, a fork of its app. */
@@ -765,7 +767,7 @@ interface FilesOps {
 /** A cloud file the user owns, which their Drive names and places; or the reason it isn't. */
 function owned(f: HomeFile, what: string): string {
   if (f.host !== CLOUD || !f.liveWorker || f.workspace) throw new CloudError("unsupported", `Files on ${f.host === DEVICE ? "this device" : f.host} can't be ${what} yet.`);
-  if (f.role !== "owner" || f.install) throw new CloudError("forbidden", `Only its owner can ${what === "moved" ? "move" : "rename"} ${f.title}.`);
+  if (f.role !== "owner") throw new CloudError("forbidden", `Only its owner can ${what === "moved" ? "move" : "rename"} ${f.title}.`);
   return f.liveWorker;
 }
 
@@ -905,10 +907,10 @@ export async function filesChange(self: string, msg: Record<string, unknown>, op
       return { kind };
     }
     case "share": {
-      if (f.host !== CLOUD || !f.liveWorker || f.workspace || f.install) throw new CloudError("unsupported", "Only files in the Alto cloud are shared with people yet.");
+      if (f.host !== CLOUD || !f.liveWorker || f.workspace || (f.install && f.role !== "owner")) throw new CloudError("unsupported", "Only files in the Alto cloud are shared with people yet.");
       // Throws while the cloud can't say whether it is a draft. What then opens isn't waited for: the person takes their time.
       await isCloudDraft(f.liveWorker);
-      void ops.share(f.app.id, f.liveWorker, savedName(f));
+      void ops.share(f.app, f.liveWorker, savedName(f));
       return {};
     }
     case "fork": {
@@ -916,7 +918,7 @@ export async function filesChange(self: string, msg: Record<string, unknown>, op
       const plan = forkPlan(f, await listApps(), msg.into);
       if ("error" in plan) throw new CloudError(plan.error, plan.message);
       if (plan.into && !(await ops.askFork(plan.into, f.title))) throw new CloudError("cancelled", "Nothing was copied.");
-      const copy = await forkFile(f.app.id, plan.liveWorker, plan.into?.id);
+      const copy = await forkFile(f.app, plan.liveWorker, plan.into?.id);
       dropCloudTreeCache();
       return { title: copy.title };
     }

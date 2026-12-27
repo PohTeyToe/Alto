@@ -123,21 +123,25 @@ export interface ForkAsk {
   /** How it went: the flow's own answer, false when the person said no. */
   answer: (forked: Promise<boolean>) => void;
 }
-/** Asks the shell to show a file's Share sheet: detail { appId, LiveWorker } (Layout listens). */
+/** Asks the shell to show a file's Share sheet: detail ShareAsk (Layout listens). */
 export const OPEN_SHARE = "alto:open-share";
+/** `liveWorker`: "" for a file still on this device. */
+export interface ShareAsk {
+  app: AppSummary;
+  liveWorker: string;
+  title?: string;
+}
 /**
- * Opens the Share sheet on a cloud file. A draft is saved first, in the Save dialog; nothing more opens when the person
+ * Opens the Share sheet on a cloud file, whose app needn't be on this device. A draft is saved first, in the Save dialog; nothing more opens when the person
  * cancels that. Throws while the cloud can't say whether it is one.
  */
-export async function openShare(appId: string, liveWorker: string, title?: string): Promise<void> {
+export async function openShare(app: AppSummary, liveWorker: string, title?: string): Promise<void> {
   if (await isCloudDraft(liveWorker)) {
-    const app = await getApp(appId);
-    if (!app) return;
-    const saved = await saveFile(app, liveWorker, { name: title && title !== "Untitled" ? title : app.name, heading: "Save before sharing" });
+    const saved = await saveFile((app.id && (await getApp(app.id))) || { ...app, bundle: new ArrayBuffer(0) }, liveWorker, { name: title && title !== "Untitled" ? title : app.name, heading: "Save before sharing" });
     if (!saved) return;
     title = saved.name;
   }
-  window.dispatchEvent(new CustomEvent(OPEN_SHARE, { detail: { appId, liveWorker, ...(title ? { title } : {}) } }));
+  window.dispatchEvent(new CustomEvent<ShareAsk>(OPEN_SHARE, { detail: { app, liveWorker, ...(title ? { title } : {}) } }));
 }
 
 const NEEDS_GESTURE = "Settings opens only from the person's click or key press in the app, within a few seconds of it.";
@@ -598,12 +602,12 @@ async function cloudRequest(
       // sheet opens all the same, says so, and offers to sign in (components/ShareSheet.tsx).
       const liveWorker = named || (liveFile?.actor ?? "");
       if (!liveWorker) {
-        window.dispatchEvent(new CustomEvent(OPEN_SHARE, { detail: { appId: app.id, liveWorker: "", title: liveFile ? liveFileTitle(liveFile, app) : app.name } }));
+        window.dispatchEvent(new CustomEvent<ShareAsk>(OPEN_SHARE, { detail: { app, liveWorker: "", title: liveFile ? liveFileTitle(liveFile, app) : app.name } }));
         return {};
       }
       if (parseLiveWorkerId(liveWorker)?.host !== "cloud") throw new CloudError("bad-request", "Only files in the Alto cloud are shared here.");
       if (!(await ownFile(app.id, liveFile, liveWorker))) throw new CloudError("no-file", "That isn't one of this app's files.");
-      await openShare(app.id, liveWorker, (await findLiveWorkerLiveFile(app.id, liveWorker))?.title);
+      await openShare(app, liveWorker, (await findLiveWorkerLiveFile(app.id, liveWorker))?.title);
       return {};
     }
     case "alto:share-file": {
@@ -1806,7 +1810,7 @@ export function launch(
         const shares = (msg.type === "alto:share-sheet" && !msg.actor) || msg.type === "alto:share-file";
         const actor = shares ? await moveIn() : undefined;
         if (!actor) return cloudRequest(app, liveFile, msg, embed, currentApp, onOpenFile, agentsWatch, looked, press);
-        await openShare(app.id, actor, liveFile && (liveFile.title || app.name));
+        await openShare(app, actor, liveFile && (liveFile.title || app.name));
         if (msg.type === "alto:share-file") throw new CloudError("moved", "This file is in your files now: share it in Alto's Share sheet.");
         return {};
       };

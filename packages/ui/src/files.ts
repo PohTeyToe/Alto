@@ -48,11 +48,16 @@ export function moveTargets(index: FileIndex, host: string, except?: string): { 
   return out.sort((a, b) => byPath(a.path, b.path));
 }
 
+/** Whether the shell does these to a file whose app isn't on this device too (its `appless`, in no SDK type yet): an older one refuses them. */
+const appless = (index: FileIndex) => (index as { appless?: true }).appless === true;
 /**
- * Whether the person may rename, move and share a file here: its owner, on a host that keeps names, and not a file of
- * an app missing from this device. The shell holds the same rule (it refuses the rest); the menus follow it here.
+ * Whether the person may rename, move, share and copy a file here: its owner, on a host that keeps names. Its app
+ * needn't be on this device. The shell holds the same rule (it refuses the rest); the menus follow it here.
  */
-export const ownsFile = (index: FileIndex, f: IndexedFile) => f.role === "owner" && !f.install && !!index.hosts.find((h) => h.id === f.host)?.folders;
+export const ownsFile = (index: FileIndex, f: IndexedFile) => f.role === "owner" && (!f.install || appless(index)) && !!index.hosts.find((h) => h.id === f.host)?.folders;
+
+/** Whether a file has a Share sheet to open: one in the Alto cloud, someone else's once its app is here. */
+export const canShare = (index: FileIndex, f: IndexedFile) => f.host === "cloud" && !f.workspace && (!f.install || ownsFile(index, f));
 
 /** A size in bytes, as people read it: "512 B", "3.4 KB", "1.2 MB". */
 export function formatSize(bytes: number): string {

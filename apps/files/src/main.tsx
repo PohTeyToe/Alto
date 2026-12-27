@@ -34,7 +34,7 @@ import { useSyncExternalStore, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { createRoot } from "react-dom/client";
 import { shownExtension } from "alto-ui/file-kinds";
-import { canMove, daysLeft, dropMoves, fileKind, formatSize, isDraft, ownsFile, pathTo, sharesAgain, type BackTo } from "alto-ui/files";
+import { canMove, canShare, daysLeft, dropMoves, fileKind, formatSize, isDraft, ownsFile, pathTo, sharesAgain, type BackTo } from "alto-ui/files";
 import { fileMeta, findFiles, hostMeta, hostTiles, itemsIn, moveTargets, where, type SortBy } from "./group";
 import { ago } from "alto-ui/ago";
 
@@ -203,10 +203,10 @@ function fileItems(f: IndexedFile): Item[] {
     { label: `Open in ${f.app.name}`, run: () => openFile(f) },
     ...(owner || (f.host === "device" && !f.workspace) ? [{ label: "Rename…", run: () => void renameFile(f) }] : []),
     ...(canMove(index, f) ? [{ label: "Move to…", run: () => void moveFile(f) }] : []),
-    ...(f.host === "cloud" && !f.install && !f.workspace ? [{ label: "Share…", run: () => void alto.files.share(f.key).catch((e: Error) => say(e.message)) }] : []),
+    ...(canShare(index, f) ? [{ label: "Share…", run: () => void alto.files.share(f.key).catch((e: Error) => say(e.message)) }] : []),
     ...(f.url ? [{ label: "Copy file address", run: () => void copyLink(f) }] : []),
     // A copy on its host: a duplicate, or into a fork of its app on this device (Alto asks before that one).
-    ...(owner && f.host === "cloud" && !f.install && !f.workspace ? [{ label: "Duplicate", run: () => void forkFile(f) }] : []),
+    ...(owner && canShare(index, f) ? [{ label: "Duplicate", run: () => void forkFile(f) }] : []),
     ...(f.forks ?? []).map((fork) => ({ label: `Fork into ${fork.name}…`, run: () => void forkFile(f, fork.did) })),
     ...(f.openWeb ? [{ label: "Close to the web", run: () => void run(() => alto.files.closeOpenWeb(f.key), `Couldn't close ${f.title}`) }] : []),
     {

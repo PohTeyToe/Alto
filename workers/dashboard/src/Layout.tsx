@@ -34,7 +34,7 @@ import { AccountButton } from "./components/HeaderMenus";
 import { TipsBar } from "./components/Help";
 import { SkeletonWait } from "./components/SkeletonReveal";
 import { AddMenu, useNewApp } from "./components/NewApp";
-import { OPEN_FORK, OPEN_LIVE_FILE, OPEN_NEW_APP, OPEN_QUICK, OPEN_SETTINGS, OPEN_SHARE, type ForkAsk, type SettingsPane } from "./lib/sandbox";
+import { OPEN_FORK, OPEN_LIVE_FILE, OPEN_NEW_APP, OPEN_QUICK, OPEN_SETTINGS, OPEN_SHARE, type ForkAsk, type SettingsPane, type ShareAsk } from "./lib/sandbox";
 import { OPEN_AGENT_SESSION } from "./lib/agent-start";
 import { OPEN_DRAFT, type DraftShown } from "./lib/shell-actions";
 import { anyPrompt, onAnyPrompt } from "./lib/prompt-kinds";
@@ -204,7 +204,7 @@ export function Layout() {
     };
     window.addEventListener(OPEN_SETTINGS, settings);
     // Home's or the Files app's "Share…" (with the file's title), or an app's alto.share(id); with no liveWorker, a file still on this device.
-    const share = (e: Event) => setShare((e as CustomEvent<{ appId: string; liveWorker: string; title?: string }>).detail);
+    const share = (e: Event) => setShare((e as CustomEvent<ShareAsk>).detail);
     window.addEventListener(OPEN_SHARE, share);
     // An app's alto.agents.show: that session's page in Agents.
     const agent = (e: Event) => navigate(`/agents/${encodeURIComponent((e as CustomEvent<string>).detail)}`);
@@ -256,7 +256,7 @@ export function Layout() {
     window.addEventListener(OPEN_FORK, fork);
     return () => window.removeEventListener(OPEN_FORK, fork);
   }, [add.fork]);
-  const [share, setShare] = useState<{ appId: string; liveWorker: string; title?: string } | null>(null);
+  const [share, setShare] = useState<ShareAsk | null>(null);
   // ⌘K or Ctrl+K: Search's dialog, and again to close it; not over another sheet. Only keys the shell's own page gets: one
   // pressed in an app's frame is the app's, and never reaches here.
   const [finding, setFinding] = useState(false);
@@ -562,7 +562,7 @@ export function Layout() {
       )}
       {share && (
         <LazyPart>
-          <ShareSheet key={share.liveWorker} appId={share.appId} liveWorker={share.liveWorker} title={share.title} onClose={() => setShare(null)} />
+          <ShareSheet key={share.liveWorker} app={share.app} liveWorker={share.liveWorker} title={share.title} onClose={() => setShare(null)} />
         </LazyPart>
       )}
       {finding && (

@@ -9,6 +9,7 @@ import { appWithBundleId, getApp, installBundle, listApps, type AppSummary, type
 import { backendApp, forkStep, listLiveWorkers, uploadedBuild } from "./backend";
 import { CloudError, driveChange, filesUnread } from "./cloud";
 import { appBytes } from "./hosted";
+import { fileApp } from "./files";
 import { notifyLiveFilesChanged } from "./live-files";
 import { CLOUD, parseLiveWorkerId } from "./live-workers/model";
 import { shownName } from "./shown-name";
@@ -84,13 +85,12 @@ export async function ownedFiles(app: InstalledApp): Promise<OwnedFile[]> {
 }
 
 /**
- * Forks one file of the app `fromId`: a duplicate, or with `intoId` a copy that belongs to that app, a fork of it. The
+ * Forks one file of the app `from`, which needn't be on this device: a duplicate, or with `intoId` a copy that belongs to that app, a fork of it. The
  * caller asked the file's owner first when it names another app. The copy's id on its host and its name there.
  */
-export async function forkFile(fromId: string, liveWorker: string, intoId?: string): Promise<{ id: string; title: string }> {
-  const [from, into] = await Promise.all([getApp(fromId), intoId ? getApp(intoId) : undefined]);
-  if (!from || (intoId && !into)) throw new Error("The app is no longer installed.");
-  const app = backendApp(from);
+export async function forkFile(from: Pick<AppSummary, "id" | "bundleId">, liveWorker: string, intoId?: string): Promise<{ id: string; title: string }> {
+  const [app, into] = await Promise.all([fileApp(from), intoId ? getApp(intoId) : undefined]);
+  if (intoId && !into) throw new Error("The app is no longer installed.");
   // The host runs a fork's copy on the fork's build, so it holds that build first.
   const start = async (again: boolean) => forkStep(app, liveWorker, into ? { app: into.bundleId, hash: await uploadedBuild(backendApp(into), again) } : {});
   let step = await start(false).catch((e: unknown) => {
@@ -109,13 +109,14 @@ export async function forkFile(fromId: string, liveWorker: string, intoId?: stri
 /** Forks each of `files` into the fork `intoId`, one after another. Throws once all were tried, naming how many failed. */
 export async function forkFiles(fromId: string, files: OwnedFile[], intoId: string): Promise<void> {
   const [from, into] = await Promise.all([getApp(fromId), getApp(intoId)]);
+  if (!from) throw new Error("The app is no longer installed.");
   let failed = 0;
   let last: unknown;
   for (const f of files) {
     try {
-      const copy = await forkFile(fromId, f.id, intoId);
+      const copy = await forkFile(from, f.id, intoId);
       // A home file still called what its app is: the fork's is called what the fork is. The name alone, so a no is fine.
-      if (f.home && into && f.title === from?.name) await driveChange({ op: "rename", auto: true, app: into.bundleId, id: copy.id, name: into.name }).catch(() => {});
+      if (f.home && into && f.title === from.name) await driveChange({ op: "rename", auto: true, app: into.bundleId, id: copy.id, name: into.name }).catch(() => {});
     } catch (e) {
       failed++;
       last = e;

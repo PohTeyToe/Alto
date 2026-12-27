@@ -536,7 +536,7 @@ export function dropWord(entry: Entry): "Delete" | "Delete forever" | "Leave" | 
   if (entry.kind === "trashed") return "Delete forever";
   if (entry.kind === "folder") return "Delete";
   if (entry.kind === "location" || entry.kind === "draft") return undefined;
-  // Someone else's file is left. One whose app isn't here goes from this device's lists alone (the shell's `drop`, in no SDK type yet).
+  // Someone else's file is left, or goes from this device's lists alone (the shell's `drop`, in no SDK type yet).
   const drop = (entry.kind === "app" ? entry.app : (entry.file as { drop?: "leave" | "remove" })).drop;
   return drop === "leave" ? "Leave" : drop === "remove" ? "Remove" : entry.kind === "file" ? "Delete" : undefined;
 }
