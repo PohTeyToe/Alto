@@ -961,14 +961,13 @@ export function liveWorkerStartPath(liveWorker: string, key: string): string {
 
 // --- Live files: /f/<id>#k=<key> (src/livefile/protocol.ts)
 //
-// No sign-in: the link is the capability. The key stays on this device and
+// Opening one takes no sign-in: the link is the capability. Making one does. The key stays on this device and
 // in the link's #fragment; requests carry it in a header, never in a URL.
 
 /** Makes an ownerless live file of app `did` holding `data`. */
 export async function createLiveText(did: string, data: string, hash?: string): Promise<{ id: string; key: string }> {
   return cloudJson<{ id: string; key: string }>("/files", {
     method: "POST",
-    credentials: "omit",
     headers: { "content-type": "application/json" },
     body: JSON.stringify({ app: did, data, ...(hash ? { hash } : {}) }),
   });

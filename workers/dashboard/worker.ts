@@ -114,7 +114,8 @@ interface Env {
   };
 }
 
-const isFilesPath = (p: string) => p === "/api/cloud/files" || p.startsWith("/api/cloud/files/");
+/** A live file, by its link. Making one (/api/cloud/files itself) takes a sign-in, as the rest of the cloud does. */
+const isFilesPath = (p: string) => p.startsWith("/api/cloud/files/");
 /** An app server's secrets (workers/cloud/secrets.ts): the publisher's signature is the credential, from the CLI. */
 const isSecretsPath = (p: string) => p.startsWith("/api/cloud/secrets/");
 /** A webhook delivery to a LiveWorker: the path's key is the credential, from the sending service. */
@@ -1088,8 +1089,7 @@ async function sessionMcp(request: Request, env: Env): Promise<Response> {
  * /api/cloud/files/* (live files, workers/cloud/livefile.ts): no sign-in and no
  * cookies. The link's key is the credential, so the person's session never
  * goes along. Only this origin's page may write or connect (another site
- * can't use the cloud as its storage); the client IP goes along for the
- * creation limits.
+ * can't use the cloud as its storage).
  */
 async function files(request: Request, env: Env): Promise<Response> {
   if (!env.CLOUD) return Response.json({ error: "no-cloud" }, { status: 404 });
@@ -1102,7 +1102,6 @@ async function files(request: Request, env: Env): Promise<Response> {
     return Response.json({ error: "cross-origin" }, { status: 403, headers: { "Cache-Control": "no-store" } });
   }
   const headers = pickHeaders(request, ["content-type", "content-length", FILE_KEY_HEADER, ...SOCKET_HEADERS]);
-  headers.set(CLIENT_IP_HEADER, request.headers.get("cf-connecting-ip") ?? "unknown");
   return env.CLOUD.fetch(new Request(url, { method: request.method, headers, body: write ? request.body : undefined }));
 }
 
@@ -1401,7 +1400,8 @@ async function answer(request: Request, env: Env, ctx: Ctx): Promise<Response> {
     if (res.status === 101) return res;
     addressed = true;
   } else if (pathname.startsWith("/api/cloud/")) {
-    res = await cloud(request, env, ctx);
+    // A new live file is counted per network as well (workers/cloud/livefile.ts).
+    res = await cloud(request, env, ctx, pathname === "/api/cloud/files" ? { [CLIENT_IP_HEADER]: request.headers.get("cf-connecting-ip") ?? "unknown" } : {});
   } else if (pathname.startsWith("/api/")) {
     res = new Response("Not found\n", { status: 404 });
   } else if (Object.hasOwn(OAUTH_PUBLIC, pathname) || (pathname.startsWith(RESOURCE_METADATA) && pathname.length > RESOURCE_METADATA.length)) {

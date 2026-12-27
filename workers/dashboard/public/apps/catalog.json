@@ -36,7 +36,7 @@
       "id": "did:web:alto-os.com:apps:markdown",
       "name": "Markdown",
       "category": "write",
-      "description": "Markdown documents, one per file. Edit, import, share by link.",
+      "description": "Markdown documents, one per file. Edit, import, share.",
       "icon": "markdown/icon.svg",
       "publisher": "alto-os.com",
       "feed": "markdown/feed.json",

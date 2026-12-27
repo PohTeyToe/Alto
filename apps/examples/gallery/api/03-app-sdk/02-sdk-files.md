@@ -104,7 +104,7 @@ Use `await alto.share()` for the open worker, or `await alto.share(worker.id)` f
 
 ## Live text links
 
-`await alto.shareFile(text)` shares the current file as a single text value of up to 512 KiB. The result has `url` and `created`. An already shared file returns its existing link. **Anyone with that link can edit without signing in.**
+`await alto.shareFile(text)` shares the current file as a single text value of up to 512 KiB. The result has `url` and `created`. An already shared file returns its existing link. Making a new one takes a signed-in person, else it rejects with code `signed-out`. **Anyone with that link can edit without signing in.**
 
 `await alto.liveText()` returns a `LiveText` connection or `undefined`. Call `await loaded()` for the initial string. `data` holds the last value and `at` the last known host timestamp in milliseconds. `save(text)` replaces the whole value. `saving` stays true during an unconfirmed write. The latest write wins.
 

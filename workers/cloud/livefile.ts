@@ -6,8 +6,9 @@
 // WebSockets.
 //
 // ShellEntry (worker.ts) reaches it, through the dashboard worker:
-//   POST /api/cloud/files               create { app, data, hash? } → { id, key }; no sign-in,
-//                                       rate-limited per client IP (FileQuota)
+//   POST /api/cloud/files               create { app, data, hash? } → { id, key }; signed in only, and rate-limited
+//                                       per client IP (FileQuota). Links from before December 27, 2026 were made
+//                                       by anyone, and work as they did
 //   GET  /api/cloud/files/<id>          { app, hash, rev, data }; the key in x-alto-file-key
 //   GET  /api/cloud/files/<id>/connect  WebSocket; the key in the subprotocol alto.file-key.<key>.
 //                                       ?watch only hears the file, and doesn't count as having it open
@@ -274,31 +275,35 @@ export class FileQuota extends DurableObject {
 /** How far back allowCreate counts. */
 const QUOTA_MS = 24 * 3600_000;
 
-/** ShellEntry's live file routes. */
-export async function liveFileRoute(request: Request, path: string, exports: any): Promise<Response | undefined> {
-  if (path === "/files") {
-    if (request.method !== "POST") return fail("method", "Not allowed.", 405);
-    const body = (await readJson(request, MAX_REQUEST_BYTES)) as { app?: unknown; data?: unknown; hash?: unknown } | null | undefined;
-    if (body === undefined) return tooBig();
-    const app = typeof body?.app === "string" ? body.app : "";
-    const data = typeof body?.data === "string" ? body.data : undefined;
-    const hash = typeof body?.hash === "string" && BUNDLE_HASH.test(body.hash) ? body.hash : undefined;
-    if (!parseDid(app)) return fail("bad-did", "Name the file's app by its DID.", 400);
-    if (data === undefined) return fail("bad-request", "A file needs data (text).", 400);
-    if (byteLength(data) > MAX_FILE_BYTES) return tooBig();
-    const ip = request.headers.get(CLIENT_IP_HEADER) ?? "unknown";
-    const quota = await exports.FileQuota.getByName(ipBucket(ip)).take();
-    if (!quota.ok) {
-      return json({ error: "rate-limited", message: "Too many new files from this network. Try again later." }, 429, { "Retry-After": String(quota.retryAfter ?? 3600) });
-    }
-    const key = randomToken(FILE_KEY_BYTES);
-    const keyHash = await hashKey(key);
-    for (let i = 0; i < 4; i++) {
-      const id = randomToken(FILE_ID_BYTES);
-      if (await exports.LiveFile.getByName(id).create({ app, hash, keyHash, data })) return json({ id, key }, 201);
-    }
-    return fail("error", "Could not name the file. Try again.", 500);
+/** Every page that still asks with no sign-in hears this: old tabs, and apps from before. A signed-in one whose tab is old asks without it too. */
+export const SHARE_SIGNED_IN = "Sharing takes an Alto account now. Sign in to share this. If you are signed in, reload Alto and try again.";
+
+/** POST /files, for someone signed in: a new live file. */
+export async function createLiveFile(request: Request, exports: any): Promise<Response> {
+  const body = (await readJson(request, MAX_REQUEST_BYTES)) as { app?: unknown; data?: unknown; hash?: unknown } | null | undefined;
+  if (body === undefined) return tooBig();
+  const app = typeof body?.app === "string" ? body.app : "";
+  const data = typeof body?.data === "string" ? body.data : undefined;
+  const hash = typeof body?.hash === "string" && BUNDLE_HASH.test(body.hash) ? body.hash : undefined;
+  if (!parseDid(app)) return fail("bad-did", "Name the file's app by its DID.", 400);
+  if (data === undefined) return fail("bad-request", "A file needs data (text).", 400);
+  if (byteLength(data) > MAX_FILE_BYTES) return tooBig();
+  const ip = request.headers.get(CLIENT_IP_HEADER) ?? "unknown";
+  const quota = await exports.FileQuota.getByName(ipBucket(ip)).take();
+  if (!quota.ok) {
+    return json({ error: "rate-limited", message: "Too many new files from this network. Try again later." }, 429, { "Retry-After": String(quota.retryAfter ?? 3600) });
   }
+  const key = randomToken(FILE_KEY_BYTES);
+  const keyHash = await hashKey(key);
+  for (let i = 0; i < 4; i++) {
+    const id = randomToken(FILE_ID_BYTES);
+    if (await exports.LiveFile.getByName(id).create({ app, hash, keyHash, data })) return json({ id, key }, 201);
+  }
+  return fail("error", "Could not name the file. Try again.", 500);
+}
+
+/** ShellEntry's routes of a live file that is there: its link is the credential, with no sign-in. */
+export async function liveFileRoute(request: Request, path: string, exports: any): Promise<Response | undefined> {
   const m = FILE_ROUTE.exec(path);
   if (!m) return undefined;
   if (request.method !== "GET" && !(request.method === "PUT" && !m[2])) return fail("method", "Not allowed.", 405);

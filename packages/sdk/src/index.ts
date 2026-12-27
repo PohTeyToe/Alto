@@ -1713,7 +1713,8 @@ async function liveText(): Promise<LiveText | undefined> {
 /**
  * Moves the file this frame runs to the Alto cloud as a live file holding
  * `data` (text, at most 512 KB), and returns its link. Anyone with the link
- * opens the file and edits it live; no sign-in. Already live: its link.
+ * opens the file and edits it live, with no sign-in. Making it takes one: signed
+ * out, it rejects with code "signed-out". Already live: its link.
  * Afterwards alto.liveText() connects to it.
  */
 async function shareFile(data: string): Promise<{ url: string; created: boolean }> {

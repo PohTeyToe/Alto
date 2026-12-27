@@ -907,6 +907,7 @@ export async function filesChange(self: string, msg: Record<string, unknown>, op
       return { kind };
     }
     case "share": {
+      if (f.liveFile?.live) throw new CloudError("unsupported", "This file is shared by its own link. Open it to copy the link.");
       if (f.host !== CLOUD || !f.liveWorker || f.workspace || (f.install && f.role !== "owner")) throw new CloudError("unsupported", "Only files in the Alto cloud are shared with people yet.");
       // Throws while the cloud can't say whether it is a draft. What then opens isn't waited for: the person takes their time.
       await isCloudDraft(f.liveWorker);

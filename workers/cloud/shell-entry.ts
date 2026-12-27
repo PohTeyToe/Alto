@@ -14,7 +14,7 @@ import { parseLiveWorkerId, type Role } from "../dashboard/src/lib/live-workers/
 import { membershipNow, oauthRoute } from "./oauth-routes";
 import { accountsMembership } from "./accounts-membership";
 import { DISCORD_GATE, discordAccess, discordBegin, discordFinish, DISCORD_REQUIRED, type DiscordAccess, type DiscordFinish, type DiscordStore } from "./discord";
-import { liveFileRoute } from "./livefile";
+import { createLiveFile, liveFileRoute, SHARE_SIGNED_IN } from "./livefile";
 import { relayRoute } from "./relay";
 import { RESTORING } from "./restore";
 import { cutAnswer, isRestart, toRunner } from "./runner-reset";
@@ -1273,7 +1273,7 @@ export class ShellEntry extends WorkerEntrypoint<Env> {
       log,
     });
     if (oauth) return oauth;
-    // Live files have no owner: the link's key is the credential, so no sign-in.
+    // A live file has no owner: the link's key is the credential, so opening one takes no sign-in. Making one does (below).
     const file = await liveFileRoute(request, path, this.ctx.exports);
     if (file) return file;
     // Host-owned sign-in (oauth-signin.ts): the provider sends the person's browser back here with the code for an app's
@@ -1289,6 +1289,7 @@ export class ShellEntry extends WorkerEntrypoint<Env> {
       // Their handle (workers/cloud/handles.ts), claimed from their email's local part the first time.
       return json({ user: user ?? null, ...(user ? { handle: await this.ctx.exports.Directory.getByName("all").claim(user, person!.handle) } : {}) });
     }
+    if (path === "/files" && request.method === "POST") return user ? createLiveFile(request, this.ctx.exports) : fail("signed-out", SHARE_SIGNED_IN, 401);
     if (!user) return fail("signed-out", "Sign in with assistant-ui.", 401);
     // The host a sign-in an app asks for goes to (?app=<DID>&flow=…, its /dbcr start's): the shell's question names it.
     if (path === "/sign-in-page" && request.method === "GET") {
