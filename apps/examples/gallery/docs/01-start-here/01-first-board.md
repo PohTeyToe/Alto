@@ -4,32 +4,33 @@ Sketch a Saturday walk in Canvas. You can try it signed out in this browser. For
 
 ## Start a blank board
 
-[Open Alto](https://alto-os.com/). On Home, right-click the blue and green **Canvas** icon and choose **New file**. On a phone, touch and hold the icon, then tap **New file**.
+[Open Alto](https://alto-os.com/). On Home, right-click **Canvas** and choose **New file**. On a phone, touch and hold the Canvas icon, then tap **New file**.
 
-You’ll see a blank board with tools along the bottom. The tab may say **Canvas 2**. **Welcome** is a separate sample board.
+The tab may say **Canvas 2**. If you see **Welcome**, you’ve opened the sample board. Go back to Home and use **New file** on Canvas.
 
 ## Add two stops
 
-1. Choose **Sticky note** beside the picture icon, or press **N**. Click or tap near the top left of the board and type *Station, 10:00*. Tap an empty spot or press Escape to finish.
-2. Choose **Sticky note** again. Add *Lake, 11:00* to the right, or below the station on a phone.
-3. Choose **Arrow** or press **A**. Drag from inside the station note to the lake note. Choose **Select** and drag the lake a little. The arrow should follow it.
+![The finished board. An arrow connects yellow notes for Station at 10:00 and Lake at 11:00. The tools are along the bottom.](../screens/route.png)
 
-![A Canvas board with two yellow notes. An arrow connects Station at 10:00 to Lake at 11:00.](../screens/route.png)
+1. Choose **Sticky note** beside the picture icon. Click or tap near the top left and type *Station, 10:00*. Tap an empty spot or press Escape to finish.
+2. Add another note for *Lake, 11:00* to the right, or below the station on a phone. Pinch to zoom out if you need room.
+3. Choose **Arrow**. Drag from inside the station note to the lake note.
+4. Choose **Select**. Drag the lake a little. The arrow should follow it.
 
 ## Name it and find it again
 
 1. Open **Recents** in the sidebar. On a phone, open the top-left menu and expand **Recents**.
-2. Choose **…** beside the new board, then **Rename**. Enter *Saturday route* and confirm. If your tab has a **Save** button, use that to name the board instead.
-3. Close the board’s tab in Alto. Go to **Home → Library**.
-4. Look for **Saturday route.canvas**. Double-click it on a computer or tap it on a phone. Check for both notes and the arrow.
+2. Look for **…** beside your board. On a computer, point at the board’s name to see it. Choose **… → Rename**. Enter *Saturday route* and confirm. If your tab has a **Save** button, use that to name the board instead.
+3. Close the board’s tab in Alto. Open **Library** on Home and find **Saturday route.canvas**.
+4. Double-click it on a computer or tap it on a phone. Check for both notes and the arrow.
 
-**Canvas** is the app. **Saturday route** is your file. When you come back to work on the route, open the file.
+**Canvas** is the app. **Saturday route** is your file. To work on the route again, [open the file](../02-apps-and-files/02-files-and-drafts.md).
 
 ## Keep it and invite a friend
 
 **A signed-out board lives only in this browser.** It normally survives closing a regular browser tab. Clearing site data, leaving a private window or quitting Safari can erase it.
 
-[Sign in here](02-sign-in.md#bring-a-board-with-you) and reopen the board in this browser while online. If asked, check who has access before moving your work into that board. Check that it’s in **Library → Alto cloud** and still has both stops. You can now [open it on another device](04-devices.md).
+[Sign in here](02-sign-in.md#bring-a-board-with-you) and reopen the board while online. If asked to move your work, check who can see the board first. Once **Library → Alto cloud** has your board with both stops, you can [open it on another device](04-devices.md).
 
 Ask a friend with an Alto account to add the picnic spot. Choose **Share**. If Canvas offers **Add people**, choose that. **Create link** gives everyone with the link edit access you can’t turn off.
 

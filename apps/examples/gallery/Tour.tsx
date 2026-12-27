@@ -2,7 +2,7 @@
 import { useState } from "react";
 
 type Box = [x: number, y: number, width: number, height: number];
-type Place = { label: string; description: string; desktop: Box; phone: Box };
+type Place = { picture?: "new-file" | "rename" | "library"; label: string; description: string; desktop: Box; phone: Box };
 const home: Place[] = [
   { label: "Welcome", description: "Open this sample board to see what you can make in Canvas.", desktop: [314, 101, 475, 249], phone: [18, 101, 354, 242] },
   { label: "Canvas", description: "Start a blank board here. Right-click or touch and hold, then choose New file.", desktop: [799, 106, 108, 111], phone: [17, 357, 84, 107] },
@@ -14,36 +14,63 @@ const library: Place[] = [
   { label: "Your board", description: "Saturday route.canvas opens your two stops. The ending tells you Canvas opens this file.", desktop: [764, 150, 125, 113], phone: [259, 149, 122, 113] },
   { label: "The app", description: "Canvas is the tool. Use the same app to open Saturday route or Welcome.", desktop: [635, 150, 125, 113], phone: [135, 149, 120, 113] },
   { label: "This device", description: "Open this location to see files kept in this browser. The guest board starts here.", desktop: [893, 150, 125, 95], phone: [10, 265, 121, 96] },
-  { label: "Alto cloud", description: "After you sign in and reopen your board here, check this location before switching devices.", desktop: [506, 150, 125, 95], phone: [10, 149, 121, 96] },
+  { label: "Alto cloud", description: "Open this location after signing in. Check for your board inside it before switching devices.", desktop: [506, 150, 125, 95], phone: [10, 149, 121, 96] },
 ];
 
-function Highlight({ size, box, mobile }: { size: string; box: Box; mobile?: boolean }) {
-  const [x, y, width, height] = box;
+const route: Place[] = [
+  { label: "New file", picture: "new-file", description: "Right-click Canvas on Home or touch and hold on a phone. Choose New file for a blank board.", desktop: [856, 195, 172, 32], phone: [23, 119, 172, 32] },
+  { label: "Sticky note", description: "Choose Sticky note or press N, then tap the board where you want a note.", desktop: [747, 512, 36, 36], phone: [255, 522, 36, 36] },
+  { label: "Arrow", description: "Choose Arrow or press A, then drag from inside Station to inside Lake.", desktop: [687, 512, 36, 36], phone: [195, 522, 36, 36] },
+  { label: "Select", description: "Choose Select or press V, then drag Lake. Look for the arrow to move with it.", desktop: [497, 512, 36, 36], phone: [35, 522, 36, 36] },
+  { label: "Rename", picture: "rename", description: "In Recents, open … beside the board. Choose Rename and enter Saturday route.", desktop: [258, 356, 172, 32], phone: [206, 416, 172, 32] },
+  { ...library[0], label: "Reopen", picture: "library", description: "In Library, double-click Saturday route.canvas or tap it on a phone. Check for both stops." },
+  { label: "Share", description: "To invite one person, sign in and choose Add people. A guest link lets anyone with it edit.", desktop: [960, 47, 91, 38], phone: [348, 48, 36, 36] },
+];
+
+const tours = {
+  home: { places: home, label: "Find on Home", start: 1 },
+  library: { places: library, label: "Find in Library", start: 0 },
+  route: { places: route, label: "Find a step", start: 1 },
+};
+
+// The picture is a second way to select the same places as the labeled buttons below it.
+function Highlight({ size, places, index, select, mobile }: {
+  size: string; places: Place[]; index: number; select: (i: number) => void; mobile?: boolean;
+}) {
+  const view = mobile ? "phone" : "desktop";
+  const [x, y, width, height] = places[index][view];
   return (
     <svg aria-hidden className={mobile ? "tour-mobile" : "tour-desktop"} viewBox={`0 0 ${size}`} fill="none">
-      <rect x={x} y={y} width={width} height={height} rx="12" stroke="white" strokeWidth="5" vectorEffect="non-scaling-stroke" />
-      <rect x={x} y={y} width={width} height={height} rx="12" stroke="#155cdb" strokeWidth="2.5" vectorEffect="non-scaling-stroke" />
+      {places.map(({ picture, label, [view]: [left, top, w, h] }, i) => picture === places[index].picture && (
+        <rect key={label} className="tour-target" x={left} y={top} width={w} height={h} rx="10" onClick={() => select(i)}>
+          <title>{label}</title>
+        </rect>
+      ))}
+      <rect x={x} y={y} width={width} height={height} rx="10" stroke="white" strokeWidth="5" vectorEffect="non-scaling-stroke" />
+      <rect x={x} y={y} width={width} height={height} rx="10" stroke="#155cdb" strokeWidth="2.5" vectorEffect="non-scaling-stroke" />
     </svg>
   );
 }
 
 export function Tour({ screen }: { screen: HTMLImageElement }) {
-  const [index, setIndex] = useState(0);
-  const onHome = screen.dataset.tour === "home";
-  const places = onHome ? home : library;
+  const tour = screen.dataset.tour as keyof typeof tours;
+  const { places, label, start } = tours[tour];
+  const [index, setIndex] = useState(start);
   const current = places[index];
+  const view = current.picture ?? tour;
+  const [width, height] = view === "library" ? [1028, 554] : [1056, 558];
   return (
     <figure className="doc-tour">
       <div className="tour-view">
         <picture>
-          <source media="(max-width: 600px)" srcSet={screen.dataset.phone} width={390} height={568} />
-          <img src={screen.getAttribute("src")!} width={onHome ? 1056 : 1028} height={onHome ? 558 : 554} alt={screen.alt} />
+          <source media="(max-width: 600px)" srcSet={screen.getAttribute(`data-${view}-phone`)!} width={390} height={568} />
+          <img src={screen.getAttribute(`data-${view}`)!} width={width} height={height} alt={current.picture ? current.label + " in Alto" : screen.alt} loading="lazy" />
         </picture>
-        <Highlight box={current.desktop} size={onHome ? "1056 558" : "1028 554"} />
-        <Highlight box={current.phone} size="390 568" mobile />
+        <Highlight size={`${width} ${height}`} places={places} index={index} select={setIndex} />
+        <Highlight size="390 568" places={places} index={index} select={setIndex} mobile />
       </div>
       <figcaption>
-        <div role="group" aria-label={onHome ? "Find on Home" : "Find in Library"}>
+        <div role="group" aria-label={label}>
           {places.map(({ label }, i) => (
             <button key={label} type="button" aria-pressed={index === i} onClick={() => setIndex(i)}>{label}</button>
           ))}

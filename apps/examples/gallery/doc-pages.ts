@@ -86,10 +86,19 @@ export function render(source: string, slugs: ReadonlyMap<string, string>, file:
         const screen = assets.screen(name);
         if (!screen) throw new Error(`docs: ${file} has no screenshot ${name}`);
         const size = screen.width && screen.height ? ` width="${screen.width}" height="${screen.height}"` : "";
-        const tour = /^(home|library)\.png$/.exec(name)?.[1];
-        const phone = tour && assets.screen(`${tour}-phone.png`);
-        if (tour && !phone) throw new Error(`docs: missing phone screenshot for ${tour}`);
-        const guide = phone ? ` data-tour="${tour}" data-phone="${escape(phone.src)}"` : "";
+        const tour = /^(home|library|route)\.png$/.exec(name)?.[1];
+        let guide = "";
+        if (tour) {
+          // Resolve at build time. The same pictures have different URLs in the bundled gallery.
+          const views = tour === "route" ? [tour, "new-file", "rename", "library"] : [tour];
+          guide = ` data-tour="${tour}"`;
+          for (const view of views) {
+            const desktop = view === tour ? screen : assets.screen(`${view}.png`);
+            const phone = assets.screen(`${view}-phone.png`);
+            if (!desktop || !phone) throw new Error(`docs: missing screenshot for ${view}`);
+            guide += ` data-${view}="${escape(desktop.src)}" data-${view}-phone="${escape(phone.src)}"`;
+          }
+        }
         return `<img class="doc-screen" src="${escape(screen.src)}" alt="${escape(text)}"${size}${guide} loading="lazy" decoding="async">`;
       },
       code({ text, lang }) {

@@ -17,13 +17,13 @@ You can change it once every 30 days. Your previous handle stays yours. Old file
 Check **Storage** under Alto cloud. During the alpha, the [file allowance](https://alto-os.com/terms) is **2 GB**. It includes files you own, attachments and **Trash**. Files others share with you don’t count.
 
 - **One file is full.** If you have account space left, the app may offer to give this file more room.
-- **App builds are full.** Published apps, and apps with a backend that Alto uploads when you run them, have a separate **2 GB** allowance. Email [contact@assistant-ui.com](mailto:contact@assistant-ui.com) for more room. Deleting documents won’t help.
+- **App builds are full.** Once you’ve uploaded a build, **App builds** shows a separate **2 GB** allowance. It covers versions you publish and apps with a backend that Alto uploads when you run them. You can’t delete individual builds to free up space. Email [contact@assistant-ui.com](mailto:contact@assistant-ui.com) for more room.
 
 ## Free up file storage
 
 1. In **Library**, [export the data](../02-apps-and-files/04-copies-and-trash.md#export-data-zip) of anything you want to keep. Check the download. The ZIP won’t reopen as the original Alto file.
 2. Choose **Delete…** on files you own and no longer need. Confirm the move to Trash. Removing a Home icon won’t free space.
-3. **Trash still counts** for up to 30 days. To free space now, open **Trash** in the sidebar and choose **Delete now** on just the files you checked. This permanently deletes them for everyone. Check **Storage** again.
+3. **Trash still counts** for up to 30 days. To free space now, open **Trash** in the sidebar and choose **… → Delete now** on just the files you checked. This permanently deletes them for everyone. Check **Storage** again.
 
 ## Add a different host
 

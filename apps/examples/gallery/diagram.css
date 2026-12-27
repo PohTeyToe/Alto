@@ -207,6 +207,17 @@
   inset: 0;
   pointer-events: none;
 }
+.tour-target {
+  pointer-events: all;
+  cursor: pointer;
+}
+@media (hover: hover) {
+  .tour-target:hover {
+    fill: rgb(21 92 219 / 10%);
+    stroke: #155cdb;
+    vector-effect: non-scaling-stroke;
+  }
+}
 .tour-view .tour-mobile {
   display: none;
 }
@@ -244,7 +255,7 @@
 }
 @media (max-width: 600px) {
   .tour-view {
-    max-width: 300px;
+    max-width: min(390px, max(266px, 44svh));
   }
   .tour-view .tour-desktop {
     display: none;
@@ -256,7 +267,8 @@
     padding-inline: 12px;
   }
   .doc-tour button {
-    padding-block: 8px;
+    flex: 1 0 auto;
+    padding: 8px;
   }
   .doc-tour .tour-tip {
     min-height: 4.5em;

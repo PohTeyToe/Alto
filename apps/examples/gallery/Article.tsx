@@ -13,7 +13,7 @@ export function ArticleBody({ html, enhance }: { html: string; enhance?: (elemen
     template.innerHTML = html;
     return Array.from(template.content.children, (el, i) => {
       const screen = el.querySelector<HTMLImageElement>(":scope > img[data-tour]:only-child");
-      if (screen) return <Tour key={i} screen={screen} />;
+      if (screen) return <Tour key={screen.dataset.tour + ":" + i} screen={screen} />;
       if (el.hasAttribute("data-bundle-example")) {
         return (
           <ErrorBoundary
