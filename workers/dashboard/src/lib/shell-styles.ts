@@ -3,7 +3,8 @@
 // a sign-in renewing as the page loads can leave one request without it). The page asks for it again by itself
 // (entry-retry.ts). As the shell starts it checks that its sheet applied (tailwind.css sets --alto-shell-css); when it
 // still hasn't after those tries, a notice offers a reload, which an installed app on iOS has no button for. Either way
-// it files that it happened. What runs after this check can't rely on the stylesheet: the notice styles itself.
+// it files that it happened. Safari also runs the shell while the sheet is still on its way, and draws nothing until it is
+// there: a sheet that is only late files nothing. What runs after this check can't rely on the stylesheet: the notice styles itself.
 import { notice } from "./stale-chunks";
 
 /** A little more than entry-retry.ts's tries take. */
@@ -17,7 +18,8 @@ export function ensureShellStyles(fileError: (code: "shell-css", message: string
   const timer = setInterval(() => {
     if (applied()) {
       clearInterval(timer);
-      return fileError("shell-css", "The shell's stylesheet didn't apply as the page loaded; it did when asked again");
+      if (window.altoSheetFailed) fileError("shell-css", "The shell's stylesheet didn't apply as the page loaded; it did when asked again");
+      return;
     }
     if (Date.now() - started < TRIES_MS) return;
     clearInterval(timer);

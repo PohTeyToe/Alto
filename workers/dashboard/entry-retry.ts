@@ -1,5 +1,7 @@
 declare global {
   interface Window {
+    /** Set once a stylesheet of the page's failed and was asked for again (ENTRY_RETRY). */
+    altoSheetFailed?: true;
     /** Set while the page is about to load itself again because one of its files wasn't there (ENTRY_RETRY). */
     altoRetrying?: boolean;
     /** Says `text` with Reload in a page that drew nothing (ENTRY_RETRY). */
@@ -15,6 +17,8 @@ declare global {
 export const ENTRY_TRIES = "alto:entry-retry";
 /** The tries' pauses, in ms: 15.5 s in all. */
 const PAUSES = [500, 1000, 2000, 4000, 8000];
+/** How long a page whose stylesheet failed shows nothing, in ms: long enough for the first try. */
+const HOLD_MS = 1_500;
 /** How long the page may stay blank before it says so. */
 const SLOW_MS = 8_000;
 
@@ -24,7 +28,9 @@ const SLOW_MS = 8_000;
 // - Its script: the page would stay blank, so it loads itself again after a pause: from either version, a page whose
 //   files are there. Never once something is drawn. Tries over a minute old don't count; without sessionStorage (or with
 //   startup.ts's stand-in, which a reload empties) nothing counts them, so there are none.
-// - Its stylesheet: the page draws without it, so the sheet alone is asked for again, never the page.
+// - Its stylesheet: the scripts run without it, so the sheet alone is asked for again, never the page. Drawn
+//   without its styles the page is a heap of links, so an animation hides it for HOLD_MS: it ends by itself, whatever
+//   becomes of the scripts.
 // - Its script takes long, or ran and drew nothing: after some seconds the page says so, with Reload, unless it says something
 //   already. It stays until the page draws.
 // Only what the page's HTML names, until the page has loaded: a lazy chunk is asked for again on its own
@@ -53,20 +59,26 @@ export const ENTRY_RETRY = `{
     else show();
   };
   const drawn = () => !!document.querySelector("#root > *");
-  const sheet = (link, tries) => {
+  const sheet = (link, tries, hold) => {
     if (tries >= PAUSES.length) return;
     setTimeout(() => {
       const again = link.cloneNode(), url = new URL(link.href);
       url.searchParams.set("again", tries + 1);
       again.href = url.href;
-      again.onload = () => link.remove();
-      again.onerror = () => { again.remove(); sheet(link, tries + 1); };
+      again.onload = () => { link.remove(); hold.remove(); };
+      again.onerror = () => { again.remove(); sheet(link, tries + 1, hold); };
       link.after(again);
     }, PAUSES[tries]);
   };
   const failed = ({ target: t }) => {
     if (!new URL(t.src || t.href || "/", location.href).pathname.includes("/assets/")) return;
-    if (t instanceof HTMLLinkElement && t.rel === "stylesheet" && !t.onerror) return sheet(t, 0);
+    if (t instanceof HTMLLinkElement && t.rel === "stylesheet" && !t.onerror) {
+      window.altoSheetFailed = true;
+      const hold = document.createElement("style");
+      hold.textContent = "@keyframes alto-hold{from,to{visibility:hidden}}body{animation:alto-hold ${HOLD_MS}ms}";
+      document.head.append(hold);
+      return sheet(t, 0, hold);
+    }
     if (window.altoRetrying || !(t instanceof HTMLScriptElement && t.type === "module")) return;
     let tries = PAUSES.length;
     try {
