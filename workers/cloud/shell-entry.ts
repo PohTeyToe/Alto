@@ -24,7 +24,7 @@ import { MAX_AI_REQUEST } from "../dashboard/src/lib/ai-call";
 import { parseLimitAlone, parsePolicy } from "./ai-account";
 import { aiByRole, builtInRefuses, insteadOf, pickHolder } from "./roles";
 import { adminRoute } from "./admin-changes";
-import { mintCall, mintDeploy, mintPublic, mintSign, mintSignParts, mintSignSecrets, publishApp, publishing, unpublishApp } from "./mint";
+import { mintCall, mintDeploy, mintOrigin, mintPublic, mintSign, mintSignParts, mintSignSecrets, publishApp, publishing, unpublishApp } from "./mint";
 import { MAX_DEPLOY_BYTES, MintError, parseMintPath } from "./mint-core";
 import { aiKeysSecret, isAiKey } from "./ai-keys";
 import { membersOnly, parseConnectionPolicy, type CustomInput } from "./connections-account";
@@ -1073,7 +1073,8 @@ export class ShellEntry extends WorkerEntrypoint<Env> {
     // Mint's public files (workers/cloud/mint.ts): its apps' DID documents and feeds, and each store's catalog. Public like
     // bundles by hash: the sandbox resolves the DIDs, Alto reads the feeds; a store's catalog is
     // there for whoever is given its link (Mint's page and CLI print it), and nothing in Alto reads it.
-    const mintFile = request.method === "GET" || request.method === "HEAD" ? parseMintPath(path) : undefined;
+    // On the host their DIDs name alone, never alto-os.com.
+    const mintFile = (request.method === "GET" || request.method === "HEAD") && url.origin === mintOrigin(this.env) ? parseMintPath(path) : undefined;
     if (mintFile) {
       const doc = await mintPublic(this.ctx.exports, mintFile.store, mintFile.app, mintFile.file);
       if (!doc) return fail("not-found", "Mint has nothing here.", 404);

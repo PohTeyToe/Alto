@@ -64,7 +64,7 @@ import { platformFields } from "../dashboard/src/lib/swbn/platform-key";
 import { bundleMcpListingError } from "../dashboard/src/lib/swbn/mcp-listing";
 import { partsProof } from "../dashboard/src/lib/swbn/parts";
 import { compressP384, formatKey, fromBase64, parseJwk, toBase64Url, toMultikey, type PublicKey } from "../dashboard/src/lib/swbn/keys";
-import { allowedKeys, movedFromDidDocument, moveStatement, parseDid, readDidDocument, signMoveOp, type MoveOp } from "../dashboard/src/lib/swbn/identity";
+import { allowedKeys, isPlatformHost, movedFromDidDocument, moveStatement, parseDid, readDidDocument, signMoveOp, type MoveOp } from "../dashboard/src/lib/swbn/identity";
 import { cleanHandle, HandleError } from "../dashboard/src/lib/handles";
 import { readPayload, SecretsError } from "./secrets";
 import { CHANGED_SINCE, withMade, type AdminLook, type AdminMade, type AdminRefusal, type AdminSet } from "./admin-changes";
@@ -444,8 +444,14 @@ async function heldCall(exports: any, user: string, op: string, i: Record<string
       } catch {
         sig = new Uint8Array();
       }
-      // No proof: only for a DID with no document yet (a new app, pnpm app:new), which heldCreate checks.
-      return unwrap(typeof i.challenge === "string" && sig.length ? held.heldCreate(user, did, i.challenge, sig) : held.heldCreate(user, did));
+      // No proof: only for a DID with no document yet (a new app, pnpm app:new), which heldCreate checks. On a host of
+      // Alto's that would keep the name from its own apps (alto-os.com/apps/<name>), so it is the team's to ask.
+      if (typeof i.challenge === "string" && sig.length) return unwrap(held.heldCreate(user, did, i.challenge, sig));
+      const at = parseDid(did);
+      if (at?.method === "web" && isPlatformHost(at.host) && (await exports.Directory.getByName("all").memberNow(user, "")) !== true) {
+        throw new MintError("forbidden", `${at.host} is Alto's: only its team makes apps there. Yours are published at your ${TOWN} name: mint deploy.`, 403);
+      }
+      return unwrap(held.heldCreate(user, did));
     }
     case "key-carry": {
       // The key Mint holds for the app's old DID, held for its new one too (AUI-1063): its owner asks, and the new
@@ -610,7 +616,17 @@ export class MintStore extends DurableObject<MintEnv> {
     return row ? (row.slug as string) : null;
   }
 
+  /** Every store from before alto.town, and whose it is. */
+  oldStores(): { slug: string; owner: string }[] {
+    return this.ctx.storage.sql.exec(`SELECT slug, owner FROM stores ORDER BY slug`).toArray() as never;
+  }
+
   // --- a store
+
+  /** Its apps for an operator (operator.ts): what is offered, and what Alto took down. */
+  oldApps(): { slug: string; did: string; offered: boolean; unlisted: boolean; down: boolean; builds: number }[] {
+    return this.#apps().map((a) => ({ slug: a.slug, did: a.did, offered: !!a.production, unlisted: !!a.unlisted, down: this.#isDown(this.#app(a.slug)), builds: a.deployments }));
+  }
 
   /** Makes this object `owner`'s store, once. */
   init(owner: string): void {
@@ -1075,6 +1091,12 @@ export class MintStore extends DurableObject<MintEnv> {
       console.log(JSON.stringify({ src: "alto-cloud", event: "mint-key-removed", did }));
       return { did, removed: true };
     });
+  }
+
+  /** Whose key is held here, for an operator (operator.ts). */
+  heldBy(): { did: string; owner: string } | null {
+    const h = this.ctx.storage.kv.get<Held>("held");
+    return h ? { did: h.did, owner: h.owner } : null;
   }
 
   /** The key held here, if `user` owns it or signs with it, and who else signs with it. */

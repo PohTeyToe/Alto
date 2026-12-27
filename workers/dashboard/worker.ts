@@ -29,7 +29,7 @@ import { EXPLORE, isLandingFile, isLandingPage, isProgramFile, membersOnly, refu
 import { pageAt, wordsAt } from "./explore/pages";
 import { SHELL_PAGES, isGuestPage, isNowhere } from "./src/lib/shell-paths";
 import { parseMintPath } from "../cloud/mint-core";
-import { NEW_HOST, newDid, oldDocument, servedOnNew } from "./app-moves";
+import { NEW_HOST, newDid, OLD_HOST, oldDocument, servedOnNew } from "./app-moves";
 import { appFileAt, catalogFor, feedPath, mayListNone, storeCatalog, uploadsFeed, type Upload } from "./store-uploads";
 import { BUNDLE_BY_HASH, BUNDLE_FILES, bundleUrl } from "./src/lib/bundle-url";
 import { DESKTOP_APP, PERSON_HEADER, CLIENT_IP_HEADER, isPlatformHeader, isProxyHeader } from "./src/lib/cloud-headers";
@@ -937,11 +937,13 @@ const gateHeaders = (env: Env): Record<string, string> => ({
 /**
  * Mint's public files (workers/cloud/mint.ts): its apps' DID documents and feeds, and its stores' catalogs, at
  * /mint/<store>[/<app>]/<file>. What programs fetch (the sandbox resolves the DIDs), so no sign-in and no members-only.
+ * Only on the host their DIDs name: nothing of a person's is served under alto-os.com, which leads there.
  */
 async function mintFile(request: Request, env: Env): Promise<Response> {
   if (request.method !== "GET" && request.method !== "HEAD") return new Response("Not found\n", { status: 404 });
   if (!env.CLOUD) return Response.json({ error: "no-cloud" }, { status: 404 });
   const url = new URL(request.url);
+  if (url.hostname === NEW_HOST) return new Response(null, { status: 301, headers: { Location: `https://${OLD_HOST}${url.pathname}`, "Access-Control-Allow-Origin": "*" } });
   return env.CLOUD.fetch(new Request(new URL(`/api/cloud${url.pathname}`, url), { method: request.method }));
 }
 

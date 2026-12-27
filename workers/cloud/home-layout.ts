@@ -64,6 +64,10 @@ export class HomeRecords {
   rev(): number {
     return Number(this.sql.exec(`SELECT max(rev) AS rev FROM home`).toArray()[0]?.rev ?? 0);
   }
+  /** Whether the app `did` has an icon here (home-records.ts appIcon). */
+  has(did: string): boolean {
+    return !!this.#row(`a|app:${did}`);
+  }
   #setRev(rev: number) {
     this.sql.exec(`INSERT OR REPLACE INTO home (k, v, at, device, clock, rev) VALUES (?, '0', 0, '', 0, ?)`, REV, rev);
   }
