@@ -2,7 +2,6 @@
 // alto.network lists, every address public. altod then connects to an address the check answered, so a name that
 // changes its answer between the check and the connection (DNS rebinding) can't reach another one.
 import { Resolver } from "node:dns/promises";
-import { addAbortListener } from "node:events";
 import type { IncomingMessage } from "node:http";
 import type { LookupFunction, TcpSocketConnectOpts } from "node:net";
 import { request as httpsRequest, type RequestOptions } from "node:https";
@@ -32,17 +31,6 @@ export const systemLookup: Lookup = async (host) => {
     clearTimeout(timer);
   }
 };
-
-// Wait outside checkEgress so it doesn't turn cancellation into a 502.
-function waitForLookup<T>(signal: AbortSignal | null | undefined, start: () => Promise<T>) {
-  if (!signal) return start();
-  signal.throwIfAborted();
-  let listener: Disposable;
-  return new Promise<T>((resolve, reject) => {
-    listener = addAbortListener(signal, () => reject(signal.reason));
-    start().then(resolve, reject);
-  }).finally(() => listener[Symbol.dispose]());
-}
 
 /** Each request takes at most this long to answer its headers. */
 const ANSWER_MS = 30_000;
@@ -85,7 +73,7 @@ const ENCODED = new Set([
 export function boxOutbound(network: Network, lookup: Lookup = systemLookup) {
   return async (request: Request): Promise<Response> => {
     const url = new URL(request.url);
-    const verdict = await waitForLookup(request.signal, () => checkEgress(url, network, lookup));
+    const verdict = await checkEgress(url, network, lookup);
     if (!verdict.ok) return new Response(verdict.message, { status: verdict.status, headers: { "content-type": "text/plain; charset=utf-8" } });
     return send(request, url, verdict.addresses, withoutKeys(request.headers, url));
   };
@@ -104,7 +92,7 @@ export async function checkedGet(
   if (url.protocol !== "https:" || url.port !== "") throw new Error(`altod fetches https on port 443 only, not ${url.protocol}//${url.host}.`);
   const name = url.hostname.replace(/^\[|\]$/g, "");
   if (isIP(name)) throw new Error(`altod fetches names, not addresses like ${url.hostname}.`);
-  const addresses = await waitForLookup(init.signal, () => lookup(name).catch(() => []));
+  const addresses = await lookup(name).catch(() => [] as string[]);
   if (addresses.length === 0) throw new Error(`couldn't look up ${name}.`);
   if (addresses.some(isPrivateAddress)) throw new Error(`${name} resolves to a private address.`);
   const request = new Request(url, { ...(init.signal ? { signal: init.signal } : {}), ...(init.headers ? { headers: init.headers } : {}) });
