@@ -57,17 +57,20 @@ Anything else is refused at `start`, before altod serves.
   altod checks the 64-digit build hash, signatures and file contents offline using the saved build and keys.
   It restores `<hash>.wbn` from a verified `<hash>.swbn` and leaves the older copy in place. If neither copy passes,
   the download returns 404. altod removes neither copy: a `<hash>.wbn` it can't use stays until a verified one
-  replaces it. A folder of that name stays until you move it aside.
+  replaces it.
   Any other read error fails the request and leaves the file alone.
   For an app without an update feed, `GET /files` lists the bundle URL as the app's `src`.
   A run uses the LiveWorker module (`<hash>.js`) directly when its hash matches the one saved at deploy.
   Otherwise, it tries the same recovery as a download. When a shell that runs the same build makes the call, altod also
-  checks that a download would find the bundle. If not, the call returns `bundle-unknown` (409), the shell sends the build
-  again, and altod replaces the file. When `builds/` isn't writable, or a read fails in a way that can pass, a good
-  module keeps running instead.
+  checks that the bundle is available for download. If it's missing and a resend could restore it, the call
+  returns `bundle-unknown` (409) and the shell sends the build again. When `builds/` isn't writable, or a read
+  fails in a way that can pass, a good module keeps running instead.
   With write access to `builds/`, altod restores a missing, damaged or unreadable module from the verified
   bundle on the next run, download or resend. If neither signed copy passes, the run returns `bundle-unknown`
   (409) and the shell sends the build again.
+  Even if a folder named `<hash>.wbn` blocks the download, altod can still repair `<hash>.js` from a verified
+  `<hash>.swbn` on the first run. altod leaves the folder and its contents alone. Downloads return 404 and
+  resends fail until you move the folder aside.
   If altod can verify `<hash>.wbn` but can't write `<hash>.js`, GET (including a byte range) and HEAD still
   work. altod prints the filesystem error code. Runs and resends fail with that error.
   Restore access to `builds/` or move a directory named `<hash>.js` aside. altod leaves that directory alone

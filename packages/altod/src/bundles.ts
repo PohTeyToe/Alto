@@ -23,6 +23,7 @@ export const bundlePath = (dataDir: string, hash: string) => join(dataDir, "buil
 export const codePath = (dataDir: string, hash: string) => join(dataDir, "builds", `${hash}.js`);
 
 const onDisk = (path: string) => statSync(path, { throwIfNoEntry: false })?.isFile() ?? false;
+const isFolder = (path: string) => lstatSync(path, { throwIfNoEntry: false })?.isDirectory();
 
 type BundleStore = { store: Store; dataDir: string };
 
@@ -35,7 +36,7 @@ export async function runnableBuild(o: BundleStore, hash: string): Promise<Build
   const build = storedBuild(o.store, hash);
   if (!build) return;
   if (await moduleMatches(codePath(o.dataDir, hash), build.record)) return build;
-  if (await recoverBundle(o.dataDir, build)) return build;
+  if (await recoverBundle(o.dataDir, build, "module")) return build;
 }
 
 /**
@@ -49,7 +50,7 @@ export async function keptBuild(o: BundleStore, hash: string): Promise<BuildRow 
     if (await recoverBundle(o.dataDir, build, "bundle")) return build;
     await access(join(o.dataDir, "builds"), constants.W_OK | constants.X_OK);
     // A folder there: a resend can't take its place.
-    if (lstatSync(bundlePath(o.dataDir, hash), { throwIfNoEntry: false })?.isDirectory()) return build;
+    if (isFolder(bundlePath(o.dataDir, hash))) return build;
   } catch {
     // It can't be written now, or a read failed in a way that can pass: neither keeps a good module from running.
     return build;
@@ -89,7 +90,7 @@ export async function buildName(o: BundleStore, hash: string): Promise<string | 
 // bundle's path. A .wbn that passed isn't read again unless it changes or the module needs repair. A copy that
 // failed isn't read again until it changes or RETRY_FAILED_MS passes. No copy is ever removed, only replaced by one that
 // passed.
-type Recovery = boolean | { moduleError: NodeJS.ErrnoException };
+type Recovery = false | { bundle: boolean; module: true | NodeJS.ErrnoException };
 const recoveries = new Map<string, Promise<Recovery>>();
 const verified = new Map<string, string>();
 const failures = new Map<string, { stamp: string; until: number }>();
@@ -121,7 +122,7 @@ function stateOf(dataDir: string, hash: string): string | undefined {
 async function recoverBundle(
   dataDir: string,
   build: BuildRow,
-  need: "bundle" | "module" = "module",
+  need: "bundle" | "module" | "both" = "both",
 ): Promise<boolean> {
   const key = bundlePath(dataDir, build.hash);
   let recovery = recoveries.get(key);
@@ -131,11 +132,12 @@ async function recoverBundle(
     recovery = restoreFiles(dataDir, build).finally(() => recoveries.delete(key));
     recoveries.set(key, recovery);
   }
-  // A download can share a repair with a run or resend. Only the download can use the bundle alone.
+  // Runs and downloads can each use one repaired file. A resend needs both.
   const result = await recovery;
-  if (typeof result === "boolean") return result;
-  if (need === "bundle") return true;
-  throw result.moduleError;
+  if (!result) return false;
+  if (need === "bundle") return result.bundle;
+  if (result.module !== true) throw result.module;
+  return need === "module" || result.bundle;
 }
 
 const stampOf = (path: string, file: Stats) =>
@@ -178,7 +180,7 @@ async function restoreFiles(dataDir: string, { hash, record, did }: BuildRow): P
 
   const bundle = bundlePath(dataDir, hash);
   const module = codePath(dataDir, hash);
-  async function restoreModule(bytes?: Uint8Array): Promise<Recovery> {
+  async function restoreModule(bytes?: Uint8Array): Promise<boolean | NodeJS.ErrnoException> {
     try {
       if (await moduleMatches(module, record)) return true;
       const code = bytes && moduleOf(bytes, record);
@@ -189,23 +191,23 @@ async function restoreFiles(dataDir: string, { hash, record, did }: BuildRow): P
       const moduleError = e as NodeJS.ErrnoException;
       if (!moduleError.syscall) throw e;
       console.warn(`[altod] Could not restore builds/${hash}.js (${moduleError.code}).`);
-      return { moduleError };
+      return moduleError;
     }
   }
 
-  /** The .wbn that can't be handed out: damaged, too large, a link or folder, or altod may not read it. */
+  /** The .wbn that can't be handed out: damaged, too large, a link, or altod may not read it. */
   let unusable: string | undefined;
   for (const source of [bundle, join(dataDir, "builds", `${hash}.swbn`)]) {
     const file = lstatSync(source, { throwIfNoEntry: false });
     if (!file) continue;
     const current = source === bundle;
     const stamp = stampOf(source, file);
-    if (current && verified.get(bundle) === stamp) {
+    const folder = file.isDirectory();
+    if (current && (folder || verified.get(bundle) === stamp)) {
       const result = await restoreModule();
-      if (result) return result;
+      if (result) return { bundle: !folder, module: result };
+      if (folder) continue;
     }
-    // A copy can't take a folder's place.
-    if (current && file.isDirectory()) return false;
     if (current) unusable = stamp;
     if (!file.isFile() || file.size > MAX_BUNDLE_BYTES) continue;
     const failed = failures.get(source);
@@ -219,12 +221,15 @@ async function restoreFiles(dataDir: string, { hash, record, did }: BuildRow): P
     }
     failures.delete(source);
     if (current) verified.set(bundle, stamp);
-    const write = async () => {
+    const write = async (): Promise<Recovery> => {
       const result = await restoreModule(bytes);
-      return result && (current || (await publishBundle(bundle, bytes, record, unusable))) ? result : false;
+      if (!result) return false;
+      const published = current || (await publishBundle(bundle, bytes, record, unusable));
+      return { bundle: published, module: result };
     };
     const ended = write();
-    const state = (await ended.catch(() => false)) === true ? undefined : stateOf(dataDir, hash);
+    const done = await ended.catch(() => undefined);
+    const state = done && done.bundle && done.module === true ? undefined : stateOf(dataDir, hash);
     if (state) blocked.set(bundle, { state, until: Date.now() + RETRY_WRITE_MS, ended });
     else blocked.delete(bundle);
     return ended;
@@ -239,6 +244,8 @@ async function publishBundle(
   record: BuildRow["record"],
   unusable: string | undefined,
 ): Promise<boolean> {
+  // A verified .swbn can repair the module even when a folder blocks the download.
+  if (isFolder(bundle)) return false;
   const tmp = `${bundle}.${randomBytes(8).toString("hex")}.tmp`;
   try {
     await writeFile(tmp, bytes, { mode: 0o600 });
