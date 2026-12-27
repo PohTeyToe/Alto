@@ -239,7 +239,7 @@ export function AdminPasskey() {
       <h1>{state.entry ? "Your admin passkey is made" : "Make your admin passkey"}</h1>
       {state.entry ? (
         <>
-          <p className={consentNote}>It works once this line is in ALTO_ADMINS, in the cloud's config, in place of your account's id alone. Nothing in it is secret.</p>
+          <p className={consentNote}>It works once this line is in ALTO_ADMINS, in the cloud's config. Nothing in it is secret.</p>
           <p className={`${consentPath} m-0 wrap-anywhere select-all`}>{state.entry}</p>
         </>
       ) : (

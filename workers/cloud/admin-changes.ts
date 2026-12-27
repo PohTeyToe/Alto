@@ -161,7 +161,7 @@ export class AdminChanges {
 /** A change as the log keeps it. */
 export type LoggedChange = Omit<AdminChange, "handle" | "address">;
 const kept = ({ address: _, handle: __, ...change }: AdminChange): LoggedChange => ({ ...change, reason: withoutHandles(change.reason) });
-/** A reason for the log, which outlives accounts: whom it names stands beside it by id. */
+/** A reason without the handles typed in it, however they are written: for the log, which outlives accounts, and for a notice about a deleted one. */
 const withoutHandles = (reason: string) => reason.replace(/@[a-z0-9-]+/gi, "@…");
 
 // --- Who is an admin, and their passkey
@@ -371,7 +371,7 @@ async function view(exports: any, id: string, { change: c, expires }: AdminLink,
 export function ownerNotice(id: string, c: LoggedChange & Partial<AdminChange>, unknown: boolean, at: number): Notice {
   const { handle, ...unnamed } = c;
   if (!handle) return noticeOf(id, unnamed, unknown, at);
-  const { title, body, said } = noticeOf(id, { ...unnamed, reason: c.reason.replaceAll(`@${handle}`, "someone") }, unknown, at);
+  const { title, body, said } = noticeOf(id, { ...unnamed, reason: withoutHandles(c.reason) }, unknown, at);
   return { ...noticeOf(id, c, unknown, at), person: { id: c.person, gone: { title, body, said } } };
 }
 function noticeOf(id: string, c: LoggedChange & Partial<AdminChange>, unknown: boolean, at: number): Notice {
