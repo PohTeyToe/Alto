@@ -121,7 +121,13 @@ export function headerOf(path: string): Buffer | undefined {
   try {
     if (!fstatSync(fd).isFile()) return;
     const header = Buffer.alloc(28);
-    if (readSync(fd, header, 0, header.length, 0) === header.length) return header;
+    let at = 0;
+    while (at < header.length) {
+      const bytesRead = readSync(fd, header, at, header.length - at, at);
+      if (!bytesRead) return;
+      at += bytesRead;
+    }
+    return header;
   } finally {
     closeSync(fd);
   }
@@ -172,9 +178,16 @@ export async function boxEndsShort(path: string, most: number): Promise<boolean>
     if (!stat.isFile() || stat.size < WAL_HEADER) return true;
     const limit = Math.min(stat.size, most);
     if (limit < WAL_HEADER) throw new WalTooBig();
-    const header = Buffer.alloc(WAL_HEADER);
-    if ((await wal.read(header, 0, WAL_HEADER, 0)).bytesRead !== WAL_HEADER) return true;
-    const pages = walPages(pageSize, header);
+    const read = async (buffer: Buffer, at: number) => {
+      let offset = 0;
+      while (offset < buffer.length) {
+        const { bytesRead } = await wal.read(buffer, offset, buffer.length - offset, at + offset);
+        if (!bytesRead) return buffer.subarray(0, offset);
+        offset += bytesRead;
+      }
+      return buffer;
+    };
+    const pages = walPages(pageSize, await read(Buffer.alloc(WAL_HEADER), 0));
     if (!pages) return true;
     const frameSize = WAL_FRAME + pageSize;
     const perPiece = Math.ceil(WAL_PIECE / frameSize);
@@ -183,9 +196,11 @@ export async function boxEndsShort(path: string, most: number): Promise<boolean>
       // Cutting a frame at the limit would make a valid commit look incomplete.
       const frames = Math.min(perPiece, Math.floor((limit - at) / frameSize));
       if (!frames) throw new WalTooBig();
-      const { bytesRead } = await wal.read(piece, 0, frames * frameSize, at);
-      if (!bytesRead || !pages.add(piece.subarray(0, bytesRead))) break;
-      at += bytesRead;
+      const length = frames * frameSize;
+      const batch = await read(piece.subarray(0, length), at);
+      // A short batch at EOF can still hold a complete commit.
+      if (!pages.add(batch) || batch.length < length) break;
+      at += batch.length;
     }
     return !pages.holdFrom(first);
   } finally {
