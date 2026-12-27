@@ -5,7 +5,7 @@ time: `<AppOSApp>`, `appos:` messages, `x-appos-*` headers and `/__appos/` paths
 for the same things. 0.0.1 still had `<AppOSApp>` (`AppOSAppProps`) and the `appos:` messages, `x-appos-*` headers and
 `/__appos/` paths; 0.0.2 renamed them.
 
-## Unreleased
+## 0.0.8
 
 - `alto.ready()` in an embedded app gives the bundle's own `version` and `build`, on a first open, a cached one and after
   an update is applied. It always gave "0", which is now only for an app that names no version. An app that ran under
@@ -13,6 +13,11 @@ for the same things. 0.0.1 still had `<AppOSApp>` (`AppOSAppProps`) and the `app
   `alto:hello` itself (`loadApp`).
 - `over-limit` says which it is: the app used its `spendLimit` up, or this request could take it over. Both said that
   the limit was reached, also on a first request. The code and the check are the same.
+- A host that answers no bundle, or half of one, counts as out of reach: the app opens the copy the sandbox kept.
+- A picture sent as plain base64 is taken again.
+- Claude Opus 5.6 and Sonnet 5.6 have their own prices in the spend limit; they were counted at those of Opus 5 and
+  Sonnet 5.
+- A link with a name or password in front of its host doesn't open.
 
 ## 0.0.7
 
