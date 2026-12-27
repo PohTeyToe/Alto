@@ -21,9 +21,11 @@ An app can learn your name, picture and handle when you add it or interact with 
 
 ## Leave a shared computer
 
-On a shared computer, use a separate browser profile from the start. If people use the same profile, the next person to sign in and open an app could pick up work left on **This device**.
+**Before you start, use a separate browser profile.** Anyone using the same profile can see local work. In [Stickies](../02-projects/00-stickies.md), **Keep them here** leaves notes in that profile, even after sign-out. They can still move into the next person’s empty private board without a prompt.
 
-1. Check your latest changes in **Library → Alto cloud** or on another device. Take [copies of your local files](../02-apps-and-files/04-copies-and-trash.md) with you.
+A private cloud file still needs your account to open it. Its name can remain visible in tabs and Recents on this computer.
+
+1. [Move your boards](../01-start-here/02-sign-in.md#bring-a-board-with-you) and check your latest changes in **Library → Alto cloud** or on another device. Take [copies of your local files](../02-apps-and-files/04-copies-and-trash.md) with you.
 2. If you made an app, open it in **Library → App drafts**. Choose **Show code → Download zip**. [Try the ZIP on your own computer](../02-apps-and-files/06-send-an-app.md#move-an-editable-draft). It gives you the code for a new app. Only the original draft can update the app you already published.
 3. In **Settings → AI & voice**, choose **Remove from this device** beside your ElevenLabs key or your local Anthropic key. Both can remain after sign-out. Leave other people’s keys alone. **Keep your account key** if you use it on your own devices. [Check the labels](../03-ai-and-agents/03-ai-and-voice.md#remove-a-key).
 4. In the account menu, choose **Sign out**. This ends your Alto and assistant-ui session in this browser. Your other devices stay signed in. If you added other hosts, sign out of them in **Manage accounts** too.

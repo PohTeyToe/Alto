@@ -24,6 +24,8 @@ An app can read what you give it and may send data to other services. Check **Ap
 
 For an Alto app file (`.wbn`), choose **New** in the sidebar, then **App file**. On a computer you can also drop the file onto Home. If the publisher gives you an app’s web address, use **Open by URL**. This follows what the publisher serves there. Some websites don’t support being opened this way. For a shared document, open the [file link](03-sharing.md) itself.
 
+If Alto says **It came from a link**, check the app’s name. Choose **Open** to pick a file or make one. Some apps ask you to **Sign in** first.
+
 If a bar says the app **isn’t on your Home**, you can use it here. Choose **Add** to keep it, or close the bar and use **Add to Home** in the tab’s menu later. Don’t rely on Recents to keep an app you only tried.
 
 ## Check an update

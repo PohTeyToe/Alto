@@ -2,6 +2,8 @@
 
 Sign in to use more apps, keep files in your account and invite people. During the [alpha](../04-help/01-alpha.md#costs-and-limits), an Alto account is free and requires joining Alto’s Discord.
 
+**Borrowing a computer?** Use your own [browser profile](../04-help/02-your-data.md#leave-a-shared-computer) from the start. Work left in a shared profile can move into the next person’s account.
+
 ## Join Alto
 
 1. In the browser where you started, open [Home](https://alto-os.com/). Choose **Sign in** at the bottom of the sidebar, then **Sign in** in the menu. On a phone, open the top-left menu and tap **Sign in**.
@@ -15,13 +17,15 @@ Sign in to use more apps, keep files in your account and invite people. During t
 
 ## Bring a board with you
 
-Sign in where you made the board. Use the same browser and profile. Signing in on another device can’t fetch work stored only here.
+Sign in to your own account **in the browser and profile where you started**. Another device can’t fetch work saved only here.
 
-1. While online, reopen the original **Canvas** board or open **Stickies**. Work can move straight into an empty private board you own. A [Canvas board shared by guest link](../02-apps-and-files/03-sharing.md#canvas-boards-shared-without-an-account) stays on that link.
+1. While online, reopen the original **Canvas** board or open **Stickies**. Canvas moves one board at a time. Stickies collects the notes from this profile into your one board. An empty board you own can take the items without asking if the app sees no other readers.
 2. If the app asks to move items, check the board name and who can see it. Choose **Move them in** to add them to that board, or **Keep them here** to leave them on this device. You can choose **Move them in** later from the reminder. For one item, the buttons say **Move it in** and **Keep it here**.
-3. Wait for **Moving** to clear. In **Library**, look under **Alto cloud** or the account you chose for new files. Reopen the file and check your latest change. **This device** means it’s still local.
+3. Wait for **Moving** to clear. In **Library → Alto cloud** (or your chosen host), reopen the file and check your latest change. Once the move finishes, the app removes the local copy. **This device** means the file is still local.
 
-**Everyone on a shared Stickies board can read the notes you move into it.** For a private list, keep the notes here and [check who has access](../02-apps-and-files/03-sharing.md#stop-sharing) before moving them.
+**Everyone on a shared Stickies board can read the notes you move into it.** For private notes, [check who has access](../02-apps-and-files/03-sharing.md#stop-sharing) first, including pending invitations and connected agents. The move prompt can’t show those.
+
+A [Canvas board shared without an account](../02-apps-and-files/03-sharing.md#canvas-boards-shared-without-an-account) stays on its guest link. Signing in can’t give you ownership.
 
 If the app says some items may still be on this device, keep this browser’s data, check your connection and choose **Try again**.
 
@@ -31,14 +35,13 @@ Once you’ve checked the board, [open it on a phone or another computer](04-dev
 
 Open your account menu and choose **Manage accounts**. If you use more than one host, the checkmark in the account menu shows where new files go. Changing the default leaves existing files in place. [Manage your handle, storage and hosts](05-accounts.md).
 
-Using someone else’s computer? [Check your work and sign out before you leave](../04-help/02-your-data.md#leave-a-shared-computer).
-
 ## Reset a forgotten password
 
 On the **Sign in to Alto** form, choose **Forgot password?**, enter your account email and choose **Send reset link**. Open the email and follow the link. If you usually sign in through Google or Apple, use that provider’s button instead.
 
 ## When sign-in stops
 
+- **You aren’t signed in.** If the sign-in started in another browser or more than ten minutes ago, choose **Sign in** again in the browser you want to use. Finish there.
 - **My account looks empty.** Check the email and handle in **Manage accounts**. If you used Google or Apple before, choose that button and check which account it offers. Changing Discord accounts won’t move your Alto files. [Look for a missing file](../04-help/03-troubleshooting.md#my-file-is-missing).
 - **Unconfirmed email.** Check the address you used. If Alto says it’s still unconfirmed, sign out and back in and open the new confirmation email.
 - **Two different accounts** in the Mac app and browser means the browser finished a step for a different Alto account. Sign out of that account in the browser, start again from the app, and use the app’s account.

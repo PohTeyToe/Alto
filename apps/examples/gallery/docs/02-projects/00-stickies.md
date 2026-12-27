@@ -4,6 +4,8 @@ Stickies gives you **one board** for quick notes. Use it to remember what to bri
 
 Anyone you [share the board with](../02-apps-and-files/03-sharing.md) can read every note, including ones you add later. For separate private and shared lists, [make a Canvas file for each](../01-start-here/01-first-board.md).
 
+**On a shared computer**, start in [your own browser profile](../04-help/02-your-data.md#leave-a-shared-computer). Stickies can move local notes into the next person’s empty private board without asking.
+
 ## Put up a note
 
 1. Open [Home](https://alto-os.com/) and choose **Stickies**. If there are already notes here, you’ll be adding to the same board.
@@ -24,4 +26,4 @@ Stickies keeps changes as you type. Close the Alto tab, then open **Stickies** o
 
 A signed-out list normally survives closing a regular browser tab. Clearing site data, leaving a private window or quitting Safari can erase it.
 
-To take the list to another device, [sign in and reopen Stickies here](../01-start-here/02-sign-in.md#bring-a-board-with-you). If asked, check the board before choosing **Move them in**. Everyone on that board can read the notes you move. Choose **Keep them here** to leave the notes on this device.
+To take the list to another device, [sign in and reopen Stickies here](../01-start-here/02-sign-in.md#bring-a-board-with-you). If asked, check the board before choosing **Move them in**. Once the move finishes, Stickies removes the local copy. **Keep them here** leaves the notes in this browser profile where others using it can read them.
