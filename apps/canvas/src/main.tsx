@@ -15,7 +15,7 @@ import { errorText } from "alto-ui/error-text";
 import { Icon, Skeleton, SkeletonReveal, Waiting, type Connection } from "alto-ui/kit";
 import { sameItems, useKept } from "alto-ui/shared-kept";
 import { useCanWrite } from "alto-ui/live";
-import { markOf, useMoveIn, type MoveIn, type MoveWords } from "alto-ui/move-in";
+import { markOf, MOVING, useMoveIn, type MoveIn, type MoveWords } from "alto-ui/move-in";
 import { MoveQuestion } from "alto-ui/move-question";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
@@ -44,8 +44,10 @@ const HERE: Connection = { reconnect: () => {}, degraded: false };
 /**
  * What a command makes of a board, as its host would (board.ts): this page's changes the file hasn't answered yet, laid
  * over the board as the file has it, so nothing done here waits; and every change to a board kept in this browser.
+ * Not what a move sends (`sent`, alto-ui/move-in MOVING): that is on the board once the file says so.
  */
-function fold(draft: State, command: Statewire.Command<Commands>) {
+function fold(draft: State, command: Statewire.Command<Commands>, sent?: { localMeta: unknown }) {
+  if (sent?.localMeta === MOVING) return;
   if (command.method === "add") addItems(draft, command.params[0].flatMap((raw) => (typeof itemOf(raw) === "string" ? [] : [itemOf(raw) as Item])));
   else if (command.method === "change") changeItems(draft, command.params[0]);
   else if (command.method === "remove") removeItems(draft, command.params[0]);
@@ -126,7 +128,7 @@ function useHere(): boolean {
 /** The file's board, live for everyone on it. `moveIn`: where this browser kept boards (kept), to move into it (moveOf). */
 function LiveBoard({ worker, moveIn }: { worker: LiveWorker; moveIn: string[] }) {
   const [transport] = useState(() => cloudTransport<State, Commands>(worker));
-  const { state, getState, commands, connection, setContext } = useStatewire<State | undefined, Commands>({ transport, optimistic: fold });
+  const { state, getState, commands, invoke, connection, setContext } = useStatewire<State | undefined, Commands>({ transport, optimistic: fold });
   const canEdit = useCanWrite(worker);
   const [tab] = useState(() => newId());
   const [profileNames, setProfileNames] = useState<Record<string, string>>({});
@@ -197,7 +199,7 @@ function LiveBoard({ worker, moveIn }: { worker: LiveWorker; moveIn: string[] })
     return () => clearTimeout(timer);
   }, [unseen]);
   // Not in a board that is only shown: a question or a note has no place there.
-  const moved = useMoveIn(!!state && !shownInside, () => moveIn.map((key) => moveOf(key, worker.id, getState as () => State, commands)), MOVE_WORDS);
+  const moved = useMoveIn(!!state && !shownInside, () => moveIn.map((key) => moveOf(key, worker.id, getState as () => State, (method, ...params) => invoke("default", method, params, { localMeta: MOVING }))), MOVE_WORDS);
   // The others, by the names their accounts have; one whose account shows none is a guest. An agent, by its own.
   const others = useMemo(
     () => (state?.peers ?? []).filter((p) => p.tab !== tab).map((p) => (p.agent ? { ...p, name: agentNames[p.id]?.name ?? p.name, unverified: agentNames[p.id]?.unverified } : { ...p, name: profileNames[p.user] || p.name })),
@@ -245,11 +247,14 @@ const kept = (key: string) => boardIn(localStorage.getItem(key) ?? "");
 const unset = (mine: Settings, there: Settings) =>
   Object.fromEntries(Object.entries(mine).filter(([name, value]) => value !== there[name as keyof Settings] && there[name as keyof Settings] === DEFAULTS[name as keyof Settings])) as Partial<Settings>;
 
+/** Sends one of a move's commands (MOVING). */
+type MoveSend = <K extends keyof Commands>(method: K, ...params: Parameters<Commands[K]>) => Promise<unknown>;
+
 /**
  * How the board this browser kept under `key` moves into the file `to` (alto-ui/move-in): each item under its own id and
  * where it was, its picture before it, and the settings the file has none of its own for.
  */
-function moveOf(key: string, to: string, board: () => State, send: Send): MoveIn {
+function moveOf(key: string, to: string, board: () => State, send: MoveSend): MoveIn {
   const items = (parts: { what: unknown }[]) => parts.map((p) => p.what as Item);
   return {
     key,
@@ -265,11 +270,11 @@ function moveOf(key: string, to: string, board: () => State, send: Send): MoveIn
       const whole: Item[] = [];
       for (const item of items(parts)) {
         const data = item.kind === "image" ? localStorage.getItem(pictureKey(key, item.image)) : null;
-        if (item.kind === "image" && data) await send.image(item.image, data);
+        if (item.kind === "image" && data) await send("image", item.image, data);
         // One whose picture this browser lost would be refused, and the rest with it.
         if (item.kind !== "image" || data) whole.push(item);
       }
-      if (whole.length) await send.add(whole);
+      if (whole.length) await send("add", whole);
     },
     whole: true,
     copy: ({ id: of, what }, id, copied, all) => {
@@ -290,7 +295,7 @@ function moveOf(key: string, to: string, board: () => State, send: Send): MoveIn
     },
     async addOwn(settings) {
       const patch = unset(settings as Settings, board().settings);
-      if (Object.keys(patch).length) await send.settings(patch);
+      if (Object.keys(patch).length) await send("settings", patch);
     },
     drop: () => dropKept(key),
   };

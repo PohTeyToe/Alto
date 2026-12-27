@@ -14,7 +14,7 @@ import { errorText } from "alto-ui/error-text";
 import { Confirm, Icon, IconButton, Item, Menu, Toasts, Waiting, useDraft, useNarrow, type Toast } from "alto-ui/kit";
 import { sameItems, useKept } from "alto-ui/shared-kept";
 import { useCanWrite } from "alto-ui/live";
-import { useMoveIn, type MoveIn, type MoveWords } from "alto-ui/move-in";
+import { MOVING, useMoveIn, type MoveIn, type MoveWords } from "alto-ui/move-in";
 import { MoveQuestion } from "alto-ui/move-question";
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent, type MouseEvent, type PointerEvent } from "react";
 import { createRoot } from "react-dom/client";
@@ -32,7 +32,8 @@ type Connection = Parameters<typeof Toasts>[0]["connection"];
 const HERE: Connection = { reconnect: () => {}, degraded: false };
 
 /** This page's changes the file hasn't answered yet, made in the board as the file has it: a sticky shows as it is put up, and stays where it is let go. */
-function optimistic(draft: State, command: Statewire.Command<Commands>) {
+function optimistic(draft: State, command: Statewire.Command<Commands>, sent: { localMeta: unknown }) {
+  if (sent.localMeta === MOVING) return;
   const [id] = command.params;
   if (command.method === "add") {
     const [, color, x, y, text = ""] = command.params;
@@ -50,9 +51,9 @@ function optimistic(draft: State, command: Statewire.Command<Commands>) {
 /** The person's own board, live for everyone on it. `moveIn`: where this browser kept stickies (kept), to move into it (movesOf). */
 function LiveBoard({ worker, moveIn }: { worker: LiveWorker; moveIn: string[] }) {
   const [transport] = useState(() => cloudTransport<State, Commands>(worker));
-  const { state, getState, commands, connection } = useStatewire<State | undefined, Commands>({ transport, optimistic });
+  const { state, getState, commands, invoke, connection } = useStatewire<State | undefined, Commands>({ transport, optimistic });
   const canEdit = useCanWrite(worker);
-  const moved = useMoveIn(!!state, () => movesOf(moveIn, worker.id, getState as () => State, commands), MOVE_WORDS);
+  const moved = useMoveIn(!!state, () => movesOf(moveIn, worker.id, getState as () => State, (...note) => invoke("default", "add", note, { localMeta: MOVING })), MOVE_WORDS);
   if (!state)
     return (
       <>
@@ -88,7 +89,7 @@ const kept = (key: string) => boardIn(localStorage.getItem(key) ?? "");
 const STEP = 20;
 
 /** How the stickies this browser kept under `keys` move into the file `to` (alto-ui/move-in): oldest first, each under its own id and where it was. */
-function movesOf(keys: string[], to: string, board: () => State, send: Send): MoveIn[] {
+function movesOf(keys: string[], to: string, board: () => State, add: (...note: Parameters<Commands["add"]>) => Promise<unknown>): MoveIn[] {
   // They are one person's, so those of one key don't make the board one in use for the next.
   const ours = new Set(keys.flatMap((key) => kept(key)?.notes.map((n) => n.id) ?? []));
   const began = !board().notes.length;
@@ -108,7 +109,7 @@ function movesOf(keys: string[], to: string, board: () => State, send: Send): Mo
     add: async (parts, got) => {
       for (const { id, what } of parts) {
         const { color, x, y, text } = what as Note;
-        await send.add(id, color, x, y, text);
+        await add(id, color, x, y, text);
         got(id);
       }
     },

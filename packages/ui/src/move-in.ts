@@ -33,7 +33,7 @@ export interface MoveIn {
   cant?(): Stays | undefined | Promise<Stays | undefined>;
   /** Whether nothing anyone made is in the file, but for what this page moved in. */
   empty(): boolean;
-  /** What the file has now under a part's id, to compare with the part's own; undefined when it has none. */
+  /** What the file has now under a part's id, to compare with the part's own; undefined when it has none. The file's word, never this page's guess (MOVING). */
   there(id: string): unknown;
   /** The parts that go in one step, of those left. Never none. */
   next(left: Part[]): Part[];
@@ -53,6 +53,12 @@ export interface MoveIn {
   /** Takes it all out of this browser. */
   drop(): unknown;
 }
+
+/**
+ * Marks a move's commands (Statewire's localMeta). A page draws its own commands ahead of the file's answer; never these,
+ * so what a page's state has of a move is what the file has said yes to (MoveIn.there).
+ */
+export const MOVING = "move-in";
 
 /** A move under way: where to, a mark of each part as it went, those the file hasn't said yes to, a mark of the whole's own, and who could open the file when it was let go in. */
 type Move = {
