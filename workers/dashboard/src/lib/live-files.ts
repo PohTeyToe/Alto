@@ -9,10 +9,10 @@
 // app's first live file (`primary`) owns what the origin held before live files.
 import { keysOf, listApps, removeApp, replaced, sameInstall, type AppSummary, type InstalledApp } from "./apps";
 import { ROLE_WORD, assistantNow } from "./assistant";
-import { accountNow, publishing } from "./cloud";
+import { accountNow, loadAccount, publishing } from "./cloud";
 import { LIVE_FILES, META, REMOVED_PREFIX, committed, done, req, store } from "./db";
 import { CLOUD, parseLiveWorkerId } from "./live-workers/model";
-import { onPersonHere, onlyPersonHere, personHere } from "./person-here";
+import { onPersonHere, onlyPersonHere, personHere, personKnown } from "./person-here";
 import { movePin, setPinned } from "./pinned";
 import { CHAT_ENTRY, mayListFiles } from "./public-apps";
 import { canPublish } from "./publisher";
@@ -82,10 +82,10 @@ const once = (fn: (user: string) => Promise<boolean>) => {
   let answer: Promise<boolean> | undefined;
   return (user: string) => (answer ??= fn(user));
 };
-/** Whether `g` is for who is here to see: a file of this device or of another host is anyone's, one of the cloud its account's. */
+/** Whether `g` is for who is here to see: a file of this device or of another host is anyone's, one of the cloud its account's. While it isn't known who that is, everything is. */
 async function theirs(g: LiveFile, only = once(onlyPersonHere)): Promise<boolean> {
   const user = personHere();
-  if (!inCloud(g) || g.of === "") return true;
+  if (user === undefined || !inCloud(g) || g.of === "") return true;
   return g.of === undefined ? !!user && only(user) : g.of === user;
 }
 
@@ -116,8 +116,14 @@ async function putLiveFile(g: LiveFile) {
 export async function getLiveFile(id: string): Promise<LiveFile | undefined> {
   return shownHere((await req((await store("readonly", LIVE_FILES)).get(id))) as LiveFile | undefined);
 }
-/** `g`, if it is for who is here to see (theirs). */
-export const shownHere = async (g: LiveFile | undefined): Promise<LiveFile | undefined> => (g && (await theirs(g)) ? g : undefined);
+/** `g`, asked for by its id, if it is for who is here to see (theirs). It is refused only once that is known: a sign-in that can't be read refuses nobody. */
+export async function shownHere(g: LiveFile | undefined): Promise<LiveFile | undefined> {
+  if (!g || (await theirs(g))) return g;
+  await loadAccount();
+  return !personKnown() || (await theirs(g)) ? g : undefined;
+}
+/** Whose a file of the cloud is that comes here now: not said while it isn't known. */
+const ofNow = (): Pick<LiveFile, "of"> => (personKnown() ? { of: personHere() ?? "" } : {});
 
 /** An app moved to another DID (src/lib/did-moves.ts): its live files name the new one. */
 export async function moveLiveFiles(appId: string, did: string): Promise<void> {
@@ -179,8 +185,9 @@ export async function findOrCreateLiveFile(
   opts: NewLiveFile,
 ): Promise<LiveFile> {
   // Another account's file of the same LiveWorker is theirs: this one's is a record of its own.
+  if (inCloud(opts)) await loadAccount();
   const others = new Set((await allLiveFiles()).map((g) => g.id));
-  for (const g of await listLiveFiles()) others.delete(g.id);
+  for (const g of personKnown() || !inCloud(opts) ? await listLiveFiles() : await allLiveFiles()) others.delete(g.id);
   const files = await store("readwrite", LIVE_FILES);
   const all = (await req(files.getAll())) as LiveFile[];
   const existing = sortRecent(all.filter((g) => g.app === app.id && !others.has(g.id)));
@@ -196,7 +203,7 @@ export async function findOrCreateLiveFile(
     ...(kind === "cloud" ? (opts.actors ? { actors: [...opts.actors] } : { actor: opts.actor }) : {}),
     ...(kind === "local" && opts.live ? { live: { id: opts.live.id, key: opts.live.key } } : {}),
     ...(opts.title ? { title: opts.title } : !first && opts.from === "new" ? { title: nextName(app.name, existing) } : {}),
-    ...(inCloud(opts) ? { of: personHere() ?? "" } : {}),
+    ...(inCloud(opts) ? ofNow() : {}),
     from: opts.from,
     ...(first ? { primary: true } : {}),
     createdAt: Date.now(),
@@ -279,7 +286,7 @@ export async function noteHostApps(host: string, listed: Iterable<string> | { di
 export async function moveLiveFileTo(id: string, actor: string): Promise<LiveFile | undefined> {
   const g = await getLiveFile(id);
   if (!g || g.kind !== "local" || g.live || g.actors) return g;
-  const moved: LiveFile = { ...g, kind: "cloud", actor, ...(inCloud({ actor }) ? { of: personHere() ?? "" } : {}) };
+  const moved: LiveFile = { ...g, kind: "cloud", actor, ...(inCloud({ actor }) ? ofNow() : {}) };
   await putLiveFile(moved);
   // Home finds it by its id here too (files-app.ts); Pinned by its key alone.
   movePin(id, actor);

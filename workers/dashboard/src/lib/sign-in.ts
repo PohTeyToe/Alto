@@ -73,7 +73,7 @@ export const PERSON_KEY = "alto:person";
 /** The page leaves for a sign-in or a sign-out: nobody's, until the next page knows whose. */
 export function forgetPerson() {
   try {
-    localStorage.removeItem(PERSON_KEY);
+    localStorage.setItem(PERSON_KEY, JSON.stringify(""));
   } catch {
     /* storage blocked: nothing is kept */
   }

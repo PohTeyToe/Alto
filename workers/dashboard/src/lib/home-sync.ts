@@ -199,7 +199,8 @@ export async function shownPins(pins: HomePin[]): Promise<HomePin[]> {
   const tx = await transaction([META, LIVE_FILES], "readonly");
   const [active, here] = await Promise.all([get<Active>(tx, ACTIVE), filesHere(tx)]);
   // No Home of an account's here yet: what is on it is this device's, or a first sync's to take in.
-  if (!active || (!active.left && active.user === personHere())) return pins;
+  const user = personHere();
+  if (!active || user === undefined || (!active.left && active.user === user)) return pins;
   return pins.filter((p) => !ofCloud(p, here));
 }
 

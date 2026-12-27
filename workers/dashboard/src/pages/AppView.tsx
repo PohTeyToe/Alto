@@ -52,6 +52,7 @@ import {
   useTabs,
   type TabInfo,
 } from "../lib/tabs";
+import { personKnown } from "../lib/person-here";
 import { closeSide, sideBack, sideForward, sideNow, useWindows } from "../lib/windows";
 import { can } from "../lib/wm";
 import { isUnsaved, lastWord, whenQuiet, whileUnsaved, type Unsaved, type Waits } from "../lib/build-moves";
@@ -261,14 +262,17 @@ export function AppHost({ side, children }: { side?: string; /** Drawn over the 
         const byFile = new Map(liveFiles.map((g) => [g.id, g]));
         const here = new Set(all.map((g) => g.id));
         const side = sideNow();
-        if (side && here.has(side) && !byFile.has(side)) closeSide();
+        // While it isn't known who is signed in, nothing is put away.
+        const known = personKnown();
+        if (known && side && here.has(side) && !byFile.has(side)) closeSide();
         const byApp = new Map(apps.map((a) => [a.id, a]));
         for (const t of tabs) {
           if (isBuiltinId(t)) continue;
           const g = byFile.get(t);
           if (!g) {
-            if (here.has(t)) putTabAway(t);
-            else closeTab(t);
+            if (!here.has(t)) closeTab(t);
+            else if (known) putTabAway(t);
+            else continue;
             // The route's own tab: its pane goes with it, so Home (an /apps/ link from another device, Back onto a
             // deleted file).
             if (activeAppId(window.location.pathname) === t) navigate("/", { replace: true });

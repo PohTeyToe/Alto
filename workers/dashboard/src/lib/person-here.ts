@@ -5,24 +5,29 @@ import { META, req, store } from "./db";
 import { deviceStore } from "./device-store";
 import { PERSON_KEY } from "./sign-in";
 
-const last = deviceStore<string | null>(PERSON_KEY, (kept) => (typeof kept === "string" ? kept : null));
+/** Their id; "" for nobody; undefined where this browser never knew. */
+const last = deviceStore<string | undefined>(PERSON_KEY, (kept) => (typeof kept === "string" ? kept : undefined));
 
-/** Their user id; null for nobody. */
-export const personHere = (): string | null => {
+/** Whether it is known who is signed in, or that nobody is. Until it is, nothing is taken away from anybody. */
+export const personKnown = (): boolean => personNow() !== undefined;
+/** Their user id; null for nobody; undefined while it isn't known, and wasn't here before. */
+export const personHere = (): string | null | undefined => {
   const now = personNow();
-  return now === undefined ? last.read() : now;
+  if (now !== undefined) return now;
+  const was = last.read();
+  return was === undefined ? undefined : was || null;
 };
 
 const listeners = new Set<() => void>();
-/** Calls `fn` when it is somebody else, or nobody any more. */
+/** Calls `fn` once it is known, and when it is somebody else, or nobody any more. */
 export const onPersonHere = (fn: () => void): void => void listeners.add(fn);
 
-let was = personHere();
+let was = personNow();
 onAccountChanged(() => {
-  const now = personHere();
-  last.change(() => now);
-  if (now === was) return;
+  const now = personNow();
+  if (now === undefined || now === was) return;
   was = now;
+  last.change(() => now ?? "");
   for (const fn of listeners) fn();
 });
 
