@@ -1,6 +1,8 @@
 # Share a file
 
-Invite one person by name when you know who should have access. Use a link when everyone it gets forwarded to may join. Start with **Viewer** if they only need to read.
+For a private invitation, share a file from **Alto cloud** with someone by name. You’ll each need an [Alto account](../01-start-here/02-sign-in.md), which includes joining Alto’s Discord during the alpha. Choose **Viewer** if they only need to read.
+
+**Using Canvas without an account?** Its [**Create link** option](#canvas-boards-shared-without-an-account) lets anyone with the link edit, and you can’t turn it off. For a private invitation, choose **Add people** and sign in before you make a link.
 
 ## Invite someone
 
@@ -13,7 +15,7 @@ To send someone who already has access straight to the file, choose **Copy link*
 
 ## Let people join with a link
 
-In **Share**, find **Link access**. Choose **Anyone with the link can view** or **Anyone with the link can edit**, then **Copy link** there. Check the expiry date if one is shown. Send the whole link, including everything after `#`.
+Use a link only if everyone it gets forwarded to may join. In **Share**, find **Link access**. Choose **Anyone with the link can view** or **Anyone with the link can edit**, then **Copy link** there. Check the expiry date if one is shown. Send the whole link, including everything after `#`.
 
 If someone sends you a link, [sign in](../01-start-here/02-sign-in.md) if asked. When Alto asks **Join this shared file?**, check the app and sender. Joining lets the people on the file see your name, handle and picture. Choose **Join** to continue or **Not now** to decline.
 
@@ -37,8 +39,8 @@ To stop these requests, open the file’s menu in **Library** and choose **Close
 
 If Canvas offers **Create link** and **Add people**, those choices work differently.
 
-**Create link** turns the board into a live board anyone with the link can edit. There’s no owner who can remove a person or turn off that link. Removing the board from your device leaves the shared board available. Alto deletes it after 90 days without anyone opening it.
+**Create link** turns the board into a live board anyone with the link can edit. No one owns the board. Signing in later doesn’t make you its owner. No one can remove a person or turn off that link. Removing the board from your device leaves the shared board available. Alto deletes it after 90 days without anyone opening it.
 
 A link board holds about 500 KB. A large picture can fill it. For more room, save the board in your account before sharing.
 
-For a private board or read-only access, choose **Add people** and sign in before making a link. Use the account sharing controls above.
+To limit future work to specific people, start a separate board in your account. You can [invite them by name](#invite-someone) there. The original link still opens the first board.

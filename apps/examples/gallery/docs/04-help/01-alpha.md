@@ -6,7 +6,7 @@ Start with a small project. Keep an independent copy of anything you can’t rep
 
 | You have | Start with |
 | --- | --- |
-| Just a browser | [Put a note on a board](../01-start-here/01-first-board.md), draw in Canvas or [build a small app](../05-building-apps/01-build-in-alto.md). |
+| Just a browser | [Sketch a route in Canvas](../01-start-here/01-first-board.md), [make a list in Stickies](../02-projects/00-stickies.md) or [build a small app](../05-building-apps/01-build-in-alto.md). |
 | An Alto account | [Save a file](../02-apps-and-files/02-files-and-drafts.md), [invite someone](../02-apps-and-files/03-sharing.md) or open it on [another device](../01-start-here/04-devices.md). Signing in currently requires joining Alto’s Discord. |
 | An account and an AI provider key | [Ask Alto](../03-ai-and-agents/01-ask-alto.md) or [make an app with Chat](../03-ai-and-agents/04-make-an-app.md). The provider charges for usage. |
 | An assistant that supports MCP | [Connect it to one cloud file](../03-ai-and-agents/06-connect-an-agent.md) if the app has tools. |

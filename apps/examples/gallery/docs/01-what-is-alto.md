@@ -1,31 +1,33 @@
 # What is Alto?
 
-Alto is a desktop in your browser. You can sketch on a board, write with someone else, or make a small app for a job you do often.
+Alto is a desktop in your browser. Open an app to make something, then choose who can work on it with you. For example, you and a friend can each open Canvas, draw on the same map and keep your other boards private.
 
-[Open Alto](https://alto-os.com/) and try **Stickies** or **Canvas**. Both work without an account. [Make your first board](01-start-here/01-first-board.md) takes you through it.
+[Make your first board](01-start-here/01-first-board.md) with no account. You can also [make an app of your own](05-building-apps/00-build-an-app.md).
 
-![Alto Home with a Welcome board, Canvas, Stickies and Library. Explore and Recents are in the sidebar.](screens/home.png)
+## Find your way around
 
-## Apps and files
+[Open Alto](https://alto-os.com/). On a fresh Home, **Canvas** is an app. **Welcome** is a file someone made with it. Open Welcome to try drawing, or right-click Canvas and choose **New file** for a blank board. On a phone, touch and hold the icon.
 
-An **app** is the tool. A **file** is what you make with it. On a fresh Home, **Canvas** is the app and **Welcome** is a board you can open in it. You can change that board or start another one.
+![Alto Home. The wide Welcome tile opens a board. Canvas, Stickies and Library have smaller icons. Explore is in the sidebar or the phone menu.](screens/home.png)
 
-- **Home** holds the apps and files you want close at hand.
-- **Library** shows where your files live, including ones you took off Home.
-- **Explore** helps you find more apps. Try **Pages** for a document or **Frame** for a design.
+- **Home** holds shortcuts to apps and files. [Arrange Home](01-start-here/03-home.md) to keep favorites close.
+- **Library** is where you [find your files](02-apps-and-files/02-files-and-drafts.md), including ones you took off Home.
+- **Explore** helps you [find more apps](02-apps-and-files/01-apps.md). Try **Pages** for a document or **Frame** for a design.
 
-## Where your work goes
+## Keep your work
 
-Signed out, you’re working in this browser. It can clear its storage. [Sign in](01-start-here/02-sign-in.md) before relying on a board, then open it again here and check that it reached your account.
+A signed-out board lives in this browser. Clearing site data or quitting Safari can erase it. To use it on your phone and computer, [sign in](01-start-here/02-sign-in.md) in the browser where you started, reopen the board and check it in **Library → Alto cloud**. Then sign in on your [other device](01-start-here/04-devices.md).
 
-With an account, you can keep files in **Alto cloud** and [share one file](02-apps-and-files/03-sharing.md) with another person. You both work on the same board. Sharing it leaves your other boards private.
+During the [alpha](04-help/01-alpha.md), an Alto account requires joining Alto’s Discord. Keep a separate copy of anything you can’t replace.
+
+## Work together
+
+To plan a walk with a friend, [invite them to the board](02-apps-and-files/03-sharing.md). You both need accounts for a private invitation. A **Viewer** can read the map. An **Editor** can add the picnic spot. You can change their role or remove them later.
 
 ## Built for people and their agents
 
-You can ask the assistant for help in apps that support it, or connect an agent to a file that offers tools. Both are optional. [See what each can do](03-ai-and-agents/01-ask-alto.md).
-
-Alto is in **alpha**. Keep a separate copy of work you can’t replace. Some features, including running agents on a connected computer, have limited access. [Check what to expect](04-help/01-alpha.md).
+[Ask Alto](03-ai-and-agents/01-ask-alto.md) for help, [make an app with Chat](03-ai-and-agents/04-make-an-app.md) or [connect an agent to one file](03-ai-and-agents/06-connect-an-agent.md) that offers tools. These are optional. Chat needs a provider key and can cost money.
 
 ## For developers
 
-[Build your first app](05-building-apps/00-build-an-app.md) in the browser or from a local project. You can also [embed an app in your website](03-embed-an-app.md) without an Alto account. [Web apps as files](02-web-apps-as-files.md) explains how the code, the file and its host fit together.
+An Alto app is a web app you can distribute as one file. [See how apps and data fit together](02-web-apps-as-files.md), [build a tally in the browser](05-building-apps/01-build-in-alto.md) or [embed an app in a website](03-embed-an-app.md).

@@ -12,7 +12,9 @@ export const destination = ({ doc, heading }: Match) => docPath(doc) + (heading 
 
 // Vocabulary people use before they know what Alto calls a feature.
 const names: Record<string, string[]> = {
-  "first-board": ["get started", "first time", "stickies", "sticky notes", "quick start"],
+  "what-is-alto": ["alto", "overview"],
+  "first-board": ["get started", "first time", "quick start", "canvas", "whiteboard"],
+  "stickies": ["sticky notes", "stickies", "post it"],
   "sign-in": ["log in", "login", "sign up", "signup", "register", "create account", "discord"],
   "sign-in#reset-a-forgotten-password": ["reset password", "forgot password"],
   "devices": ["mobile", "phone", "tablet", "android", "install alto", "sync", "sync files"],

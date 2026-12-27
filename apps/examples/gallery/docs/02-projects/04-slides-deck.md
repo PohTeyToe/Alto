@@ -22,9 +22,11 @@ Station to lake
 - Raincoat
 ```
 
-The preview follows the cursor. Choose **Done**. You should see two thumbnails.
+The preview follows the cursor. Put the cursor in the packing list to preview the second slide.
 
 ![The Slides editor shows the Markdown for both slides and previews the packing list.](../screens/slides.png)
+
+Choose **Done**. You should see two thumbnails.
 
 - **Only one slide?** Leave a blank line before `---`. Directly under a line of text, those dashes can turn it into a heading.
 - **Too long?** Split a long list between slides. Check the thumbnails again before presenting.

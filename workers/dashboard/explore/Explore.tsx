@@ -195,7 +195,7 @@ export function Explore({ shell }: { shell?: InShell }) {
         brandHref="/explore"
         links={[link("/explore", STORE_NAME), link("/docs", t.docs)]}
         sticky
-        search={search}
+        search={page === "docs" ? undefined : search}
         actions={[logIn, create]}
         sheetActions={[create, logIn]}
       />

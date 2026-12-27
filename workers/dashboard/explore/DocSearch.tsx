@@ -45,7 +45,11 @@ export function DocSearch({ go }: { go: (path: string) => void }) {
   }
   useEffect(() => {
     const shortcut = (event: KeyboardEvent) => {
-      if (event.key !== "/" || event.defaultPrevented || event.altKey || event.metaKey || event.ctrlKey || composing(event)) return;
+      if (event.defaultPrevented || event.altKey || composing(event)) return;
+      // In the shell, Cmd/Ctrl+K belongs to Alto. The standalone docs use it for their own search.
+      const inShell = dialog.current?.closest(".explore-page");
+      const modified = event.metaKey || event.ctrlKey;
+      if (modified ? inShell || event.key.toLowerCase() !== "k" : event.key !== "/") return;
       if ((event.target as Element)?.closest?.("input, textarea, select, [contenteditable], [role=dialog], dialog")) return;
       if (!dialog.current?.parentElement?.getClientRects().length || document.querySelector("dialog[open], [aria-modal=true]")) return;
       event.preventDefault();

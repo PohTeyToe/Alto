@@ -8,7 +8,7 @@ Open [Explore](https://alto-os.com/explore) from the sidebar. Select an app to s
 
 | I want to… | Try |
 | --- | --- |
-| Jot down a list, one note at a time | **Stickies** |
+| Jot down a list, one note at a time | [Stickies](../02-projects/00-stickies.md) |
 | Sketch an idea together or draw connections | [Canvas](../02-projects/01-canvas-board.md) |
 | Write with headings, comments and checklists | [Pages](../02-projects/02-pages-comments.md) |
 | Work with a plain Markdown document | **Markdown** |

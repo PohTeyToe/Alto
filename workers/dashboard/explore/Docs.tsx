@@ -1,9 +1,11 @@
 // Guides and examples in the standalone site and the Alto shell. Only this reader loads the articles.
-import { useEffect, useLayoutEffect, useRef, useState, type MouseEvent } from "react";
+import { useEffect, useId, useLayoutEffect, useRef, useState, type MouseEvent } from "react";
+import { escapes } from "alto-ui/keys";
 import { ArticleBody } from "../../../apps/examples/gallery/Article.tsx";
 import docs from "virtual:docs";
 import articles from "virtual:doc-articles";
 import { Demos } from "./Demos";
+import { DocStarts } from "./DocStarts";
 import { DocSearch } from "./DocSearch";
 import { docPath, markdownPath, plainPress, SECTIONS, toHeading, type Category, type Doc } from "./doc-list";
 import { Button, CodeBlock, Icon } from "./ds";
@@ -21,12 +23,6 @@ const sections = (Object.keys(SECTIONS) as Category[]).map((key) => {
   return { key, ...SECTIONS[key], groups: [...groups] };
 });
 
-const starts = [
-  { slug: "first-board", title: "Try Alto", text: "Make a board and find it again. No account needed.", icon: "sticky-note-01" },
-  { slug: "build-an-app", title: "Build an app", text: "Start in the browser or use your own editor.", icon: "computer-terminal-01" },
-  { slug: "troubleshooting", title: "Get help", text: "Find a missing file or get back to work if a save fails.", icon: "customer-support" },
-];
-
 function Group({ name, items, current }: { name: string; items: Doc[]; current?: Doc }) {
   return (
     <div className="ex-guide-group">
@@ -43,23 +39,17 @@ function Index({ t, go, missing }: { t: Strings; go: Go; missing: boolean }) {
     <div className="ex-explore ex-library">
       <header className="ex-library-head">
         <div>
-          <h1>Alto docs</h1>
-          <p>{missing ? "We couldn’t find that page. Search the docs or choose a guide below." : "Learn your way around Alto and make apps of your own."}</p>
+          <div className="ex-library-title"><h1>Alto docs</h1><a href="/docs/alpha" data-doc>Alpha</a></div>
+          {missing
+            ? <p role="status">We couldn’t find that page. Search the docs or choose a guide below.</p>
+            : <p>New to Alto? <a href="/docs/what-is-alto" data-doc>Take a tour</a> or <a href="/docs/troubleshooting" data-doc>get help</a>.</p>}
         </div>
         <DocSearch go={go} />
       </header>
-      <div className="ex-starts">
-        {starts.map(({ slug, title, text, icon }) => (
-          <a key={slug} href={`/docs/${slug}`} data-doc>
-            <span className="ex-doc-icon"><Icon name={icon} size={21} /></span>
-            <span>{title}<small>{text}</small></span>
-            <Icon name="arrow-right-02" size={17} />
-          </a>
-        ))}
-      </div>
+      <DocStarts />
       <nav className="ex-jumps" aria-label="Guide sections">
         {sections.map(({ key, title }) => <a key={key} href={`#${key}`}>{title}</a>)}
-        <a href="#ex-demos">{t.demos}</a>
+        <a href="#ex-demos">Developer demos</a>
       </nav>
       {sections.map(({ key, title, groups }) => (
         <section className="ex-library-section" key={key} aria-labelledby={key}>
@@ -74,6 +64,10 @@ function Index({ t, go, missing }: { t: Strings; go: Go; missing: boolean }) {
 
 function Sidebar({ doc, go }: { doc: Doc; go: Go }) {
   const nav = useRef<HTMLElement>(null);
+  const toggle = useRef<HTMLButtonElement>(null);
+  const chapters = useId();
+  const [expanded, setExpanded] = useState(false);
+  useLayoutEffect(() => setExpanded(false), [doc]);
   useLayoutEffect(() => {
     const box = nav.current;
     const item = box?.querySelector<HTMLElement>('[aria-current="page"]');
@@ -81,12 +75,23 @@ function Sidebar({ doc, go }: { doc: Doc; go: Go }) {
       const offset = item.getBoundingClientRect().top - box.getBoundingClientRect().top;
       if (offset < 0 || offset + item.offsetHeight > box.clientHeight) box.scrollTop += offset - box.clientHeight / 3;
     }
-  }, [doc]);
+  }, [doc, expanded]);
   return (
-    <div className="ex-chapters">
+    <div className="ex-chapters" onKeyDown={(e) => {
+      if (expanded && escapes(e)) {
+        setExpanded(false);
+        toggle.current?.focus();
+      }
+    }}>
       <a className="ex-docs-back" href="/docs" data-doc><Icon name="arrow-left-02" size={16} /> All docs</a>
+      <button type="button" className="ex-browse" ref={toggle} aria-expanded={expanded} aria-controls={chapters} onClick={(e) => {
+        e.currentTarget.focus({ preventScroll: true });
+        setExpanded(!expanded);
+      }}>
+        Browse <Icon name="arrow-down-01" size={14} />
+      </button>
       <DocSearch go={go} />
-      <nav ref={nav} aria-label="Alto guides">
+      <nav id={chapters} ref={nav} aria-label="Alto guides" data-open={expanded}>
         {sections.map(({ key, title, groups, icon }) => (
           <details key={key} open={doc.category === key}>
             <summary><Icon name={icon} size={17} />{title}<Icon name="arrow-down-01" size={14} /></summary>
@@ -193,14 +198,14 @@ function Article({ doc, go }: { doc: Doc; go: Go }) {
       <article className="ex-doc ex-prose" key={doc.slug}>
         <header>
           <div className="ex-doc-meta">{doc.group} <span>·</span> {doc.minutes} min read</div>
-          <h1>{doc.title}</h1>
+          <h1 tabIndex={-1}>{doc.title}</h1>
+          {doc.download && <a className="ex-download" href={doc.download} download><Icon name="file-zip" size={17} />Download project</a>}
           {doc.headings.length > 0 && (
             <details className="ex-outline-small">
               <summary>On this page<Icon name="arrow-down-01" size={14} /></summary>
               <Outline doc={doc} />
             </details>
           )}
-          {doc.download && <a className="ex-download" href={doc.download} download><Icon name="file-zip" size={17} />Download project</a>}
         </header>
         <ArticleBody html={articles[doc.slug]} enhance={decorateBlock} />
         <div className="ex-tools-small"><Markdown doc={doc} /></div>

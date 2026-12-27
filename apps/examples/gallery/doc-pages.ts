@@ -86,7 +86,11 @@ export function render(source: string, slugs: ReadonlyMap<string, string>, file:
         const screen = assets.screen(name);
         if (!screen) throw new Error(`docs: ${file} has no screenshot ${name}`);
         const size = screen.width && screen.height ? ` width="${screen.width}" height="${screen.height}"` : "";
-        return `<img class="doc-screen" src="${escape(screen.src)}" alt="${escape(text)}"${size} loading="lazy" decoding="async">`;
+        const tour = /^(home|library)\.png$/.exec(name)?.[1];
+        const phone = tour && assets.screen(`${tour}-phone.png`);
+        if (tour && !phone) throw new Error(`docs: missing phone screenshot for ${tour}`);
+        const guide = phone ? ` data-tour="${tour}" data-phone="${escape(phone.src)}"` : "";
+        return `<img class="doc-screen" src="${escape(screen.src)}" alt="${escape(text)}"${size}${guide} loading="lazy" decoding="async">`;
       },
       code({ text, lang }) {
         const m = /^dock(?:\s+(.*))?$/.exec(lang?.trim() ?? "");
@@ -143,28 +147,38 @@ export function docPages(sources: Record<string, string>, assets: DocAssets): { 
   return { top: pages.filter((p) => !p.group), grouped: pages.filter((p) => p.group) };
 }
 
-/** Display order and names shared by both readers. The folder names and historic top-level paths are stable.
- * Essays are working notes in the gallery, separate from the published guides. */
+/** The reading order is independent of file paths so a page can move without breaking inbound links. */
 const SECTIONS = [
-  ["use", "Start here", "01-what-is-alto.md", "01-start-here"],
-  ["use", "Apps and files", "02-apps-and-files"],
-  ["use", "Projects", "02-projects"],
-  ["use", "AI and agents", "03-ai-and-agents"],
-  ["use", "Help and privacy", "04-help"],
-  ["build", "Get started", "05-building-apps"],
-  ["build", "Developer tools", "06-developer-tools"],
-  ["build", "How apps work", "02-web-apps-as-files.md", "07-app-development"],
-  ["build", "Embedding", "03-embed-an-app.md", "08-embedding"],
+  ["use", "Start here", "what-is-alto", "first-board", "sign-in", "home"],
+  ["use", "Files and sharing", "files-and-drafts", "sharing", "upload", "copies-and-trash"],
+  ["use", "App guides", "apps", "stickies", "canvas-board", "pages-comments", "frame-export", "slides-deck", "community"],
+  ["use", "AI and agents", "ask-alto", "make-an-app", "ai-and-voice", "connect-an-agent", "agents"],
+  ["use", "Accounts and devices", "accounts", "devices", "app-permissions"],
+  ["use", "Help and privacy", "alpha", "troubleshooting", "your-data"],
+  ["build", "Start building", "build-an-app", "web-apps-as-files", "build-in-alto", "local-development", "build-with-agents"],
+  ["build", "App development", "manifest", "sdk", "nextjs-app", "fork-an-app"],
+  ["build", "Files and collaboration", "backends", "live-files", "statewire", "mcp"],
+  ["build", "AI and integrations", "ai-and-permissions", "agent-integration", "connections"],
+  ["build", "Tools and releases", "cli", "debug-an-app", "publish-an-app", "distribute"],
+  ["build", "Embed in a website", "embed-an-app", "host-options", "provide-ai"],
 ] as const;
 
 export function guides(pages: ReturnType<typeof docPages>) {
-  const all = [...pages.top, ...pages.grouped];
-  const sections = SECTIONS.flatMap(([category, group, ...paths]) =>
-    paths.flatMap((path) => all.filter((p) => p.file.split("/")[0] === path).map((p) => ({ ...p, group, category }))),
-  );
-  for (const page of all) {
-    if (!page.file.startsWith("02-essays/") && !sections.some((p) => p.file === page.file)) throw new Error(`docs: add ${page.file} to a section`);
+  const remaining = new Map<string, DocHtml>();
+  for (const page of [...pages.top, ...pages.grouped]) {
+    if (page.file.startsWith("02-essays/")) continue; // Gallery-only working notes
+    if (remaining.has(page.slug)) throw new Error(`docs: duplicate guide ${page.slug}`);
+    remaining.set(page.slug, page);
   }
+  const sections = SECTIONS.flatMap(([category, group, ...slugs]) =>
+    slugs.map((slug) => {
+      const page = remaining.get(slug);
+      if (!page) throw new Error(`docs: missing or repeated guide ${slug} in ${group}`);
+      remaining.delete(slug);
+      return { ...page, group, category };
+    }),
+  );
+  if (remaining.size) throw new Error(`docs: add ${[...remaining.keys()].join(", ")} to a section`);
   return sections;
 }
 

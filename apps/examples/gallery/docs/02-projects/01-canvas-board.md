@@ -1,26 +1,28 @@
-# Sketch a route in Canvas
+# Draw together in Canvas
 
-Put two stops on a board and connect them. You can do this on your own without an account. If you want to keep the route or invite a particular person, [sign in](../01-start-here/02-sign-in.md) first.
+Add a map to [your first board](../01-start-here/01-first-board.md) and mark the meeting point. Invite a friend to draw the rest of the route.
 
-## Draw the first two stops
+## Add a map
 
-1. From Home, right-click **Canvas** or touch and hold it. Choose **New file**. Give it a name such as *Saturday route* when you save.
-2. Choose **Sticky note** in the bottom toolbar. Click or tap the board and type *Station, 10:00*. Tap away or press Escape.
-3. Choose **Sticky note** again. Put *Lake, 11:00* to the right.
-4. Choose **Arrow**. Drag from the first note to the second. Choose **Select** and move the second note. The arrow should follow it.
+1. Open **Saturday route** from **Recents** or **Library**. Leave room beside the two stops. On a computer, choose **Move the board** or hold Space and drag. On a phone, drag a blank part of the board.
+2. Choose **Picture** in the bottom toolbar and pick an image. On a computer you can also drop a picture onto the board.
+3. Choose **Select**, then drag a corner to resize the image. If it covers your stops, choose **Arrange → Send to back**.
+4. Keep the map in place with **Arrange → Lock**. To move it again, select it and choose **Unlock**.
 
-![Two notes on a Canvas board with an arrow from Station to Lake. The drawing tools are along the bottom.](../screens/route.png)
+On a computer, choose the zoom percentage at the top, then **Zoom to fit** to see everything. **Shift+1** does the same. Use **Shift+2** to zoom in on a selection.
 
-## Make space
+## Mark a meeting point
 
-Drag the board with **Move the board** on a computer. On a phone, move across an empty part of the board with a finger. Zoom out for the whole route, then back in for details.
+Choose **Shapes** and draw a circle around the station. Use **Text** for a label, **Pen** to trace the walk and **Highlighter** to mark the last part. **Undo** in the top bar takes back your last change.
 
-Try **Shapes** for a landmark or **Picture** to add a photo. To line things up, choose **Settings → Snap to the grid**. If a change goes wrong, use **Undo** in the top bar.
+- To change how the next stroke looks, choose a tool and open the color dot at the end of the toolbar.
+- To change something you’ve drawn, choose **Select** and click or tap it. **Duplicate** makes a second copy. With a note selected, press Enter to edit its text.
+- For straight rows of notes, open **Settings** and turn on **Snap to the grid**. Change **Grid** for larger or smaller steps.
 
 ## Draw together
 
-Choose **Share**. For control over who can edit, use **Add people** if offered, then [invite a friend as Editor](../02-apps-and-files/03-sharing.md#invite-someone). Ask them to add a third stop while you watch the board.
+To choose exactly who can edit, [save the board in your account](../01-start-here/02-sign-in.md#bring-a-board-with-you) and [invite a friend as Editor](../02-apps-and-files/03-sharing.md#invite-someone). Ask them to add a third stop. You should see it appear on your board.
 
-**Create link** on a device-only board makes a board anyone with that link can edit. [Read about link boards](../02-apps-and-files/03-sharing.md#canvas-boards-shared-without-an-account) before using it.
+If Canvas offers **Create link**, anyone who gets that link can edit the board and you can’t revoke it. [How guest links work](../02-apps-and-files/03-sharing.md#canvas-boards-shared-without-an-account).
 
-For a written plan and comments alongside it, [start a page](02-pages-comments.md).
+For a written plan with comments, [start a page](02-pages-comments.md).

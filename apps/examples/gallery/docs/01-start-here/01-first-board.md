@@ -1,29 +1,38 @@
 # Make your first board
 
-Try a packing list in Stickies. You’ll add a note, close the tab and find the same board again. You can do this without signing in.
+Sketch a Saturday walk in Canvas. You can try it signed out in this browser. For a private invitation or a second device, [sign in](02-sign-in.md) with an Alto account. That includes joining Alto’s Discord during the alpha.
 
-## Put up a note
+## Start a blank board
 
-1. Open [Alto](https://alto-os.com/) and choose **Stickies** on Home. If you see an existing board, anything you add will go on it.
-2. Choose **New sticky**. The **+** beside Stickies does the same thing. Type *Pack the blue mug*.
-3. Add a second note for *Train tickets*. Select the second note, choose **Color** and pick **Blue**. On a wide screen, drag the handle at the top of the note to move it. On a phone, the notes line up in a list.
+[Open Alto](https://alto-os.com/). On Home, right-click the blue and green **Canvas** icon and choose **New file**. On a phone, touch and hold the icon, then tap **New file**.
 
-![Two notes in Stickies. The blue Train tickets note is selected. Color and Remove are in its lower-right corner.](../screens/notes.png)
+You’ll see a blank board with tools along the bottom. The tab may say **Canvas 2**. **Welcome** is a separate sample board.
 
-Stickies keeps changes as you type. There’s no separate Save step for this board.
+## Add two stops
 
-## Find it again
+1. Choose **Sticky note** beside the picture icon, or press **N**. Click or tap near the top left of the board and type *Station, 10:00*. Tap an empty spot or press Escape to finish.
+2. Choose **Sticky note** again. Add *Lake, 11:00* to the right, or below the station on a phone.
+3. Choose **Arrow** or press **A**. Drag from inside the station note to the lake note. Choose **Select** and drag the lake a little. The arrow should follow it.
 
-Close the **Stickies** tab in Alto. Choose **Home**, then **Stickies**. Both notes should be there. You can also open the board from **Recents** in the sidebar. On a phone, open the menu at the top left.
+![A Canvas board with two yellow notes. An arrow connects Station at 10:00 to Lake at 11:00.](../screens/route.png)
 
-Open **Library** from Home. You may see two items called Stickies, the app and its board. Open **This device** to see the files kept here.
+## Name it and find it again
 
-## Keep the board
+1. Open **Recents** in the sidebar. On a phone, open the top-left menu and expand **Recents**.
+2. Choose **…** beside the new board, then **Rename**. Enter *Saturday route* and confirm. If your tab has a **Save** button, use that to name the board instead.
+3. Close the board’s tab in Alto. Go to **Home → Library**.
+4. Look for **Saturday route.canvas**. Double-click it on a computer or tap it on a phone. Check for both notes and the arrow.
 
-**A signed-out board lives in this browser.** Clearing site data, leaving a private window or quitting Safari can lose your notes. Copy anything important somewhere else before you leave.
+**Canvas** is the app. **Saturday route** is your file. When you come back to work on the route, open the file.
 
-To keep working on another device, [sign in](02-sign-in.md) here. Reopen your Stickies board in the same browser while online. Open **Library** and check the board’s location and contents before closing this browser.
+## Keep it and invite a friend
 
-## Try a second app
+**A signed-out board lives only in this browser.** Clearing site data, leaving a private window or quitting Safari can erase it.
 
-Choose **Welcome** on Home to draw on a sample Canvas board. To start with a blank board, right-click **Canvas** on Home, or touch and hold it, and choose **New file**. [Sketch a route with two stops](../02-projects/01-canvas-board.md), then [save the file](../02-apps-and-files/02-files-and-drafts.md).
+[Sign in here](02-sign-in.md#bring-a-board-with-you) and reopen the board in this browser while online. Check that it’s in **Library → Alto cloud** and still has both stops. You can now [open it on another device](04-devices.md).
+
+Ask a friend with an Alto account to add the picnic spot. Choose **Share**. If Canvas offers **Add people**, choose that. **Create link** gives everyone with the link edit access you can’t turn off.
+
+Enter your friend’s **@handle** or **Alto ID**, choose **Editor** and select **Invite**. Ask them to choose **Accept** on Home and add a third stop. You should both see it on this board. [Manage access](../02-apps-and-files/03-sharing.md).
+
+Next, [add a map to the route](../02-projects/01-canvas-board.md) or [make a packing list in Stickies](../02-projects/00-stickies.md).
