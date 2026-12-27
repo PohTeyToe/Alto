@@ -1,10 +1,16 @@
 // The bar: the app, a field to find a component, what the page adds at its end, and for a file Share.
-import { Search01Icon } from "@hugeicons/core-free-icons";
+import { DropletIcon, Search01Icon } from "@hugeicons/core-free-icons";
 import { AppName } from "alto-ui/app-name";
-import { SharePill, TextField } from "alto-ui/kit";
+import { IconButton, SharePill, TextField } from "alto-ui/kit";
 import { ThemeToggle } from "alto-ui/kit/theme";
 import type { ReactNode } from "react";
 import { Mark } from "../../kit/src/mark";
+import { setGlass, useGlass } from "./glass";
+
+function GlassToggle() {
+  const on = useGlass();
+  return <IconButton icon={DropletIcon} label="Liquid glass" on={on} onClick={() => setGlass(!on)} />;
+}
 
 export const Bar = ({ query, onQuery, viewOnly, onShare, children }: { query?: string; onQuery?: (query: string) => void; viewOnly?: boolean; onShare?: () => void; children?: ReactNode }) => (
   <header className="bar">
@@ -27,6 +33,7 @@ export const Bar = ({ query, onQuery, viewOnly, onShare, children }: { query?: s
       )}
       {children}
       <div className="pill">
+        <GlassToggle />
         <ThemeToggle />
       </div>
       {onShare && <SharePill people={[]} onPeople={() => {}} onShare={onShare} />}

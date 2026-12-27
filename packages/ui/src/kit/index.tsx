@@ -97,6 +97,7 @@ export * from "./glass";
 export * from "./glass-actions";
 export * from "./glass-bar";
 export * from "./glass-sheet";
+export * from "./quote-card";
 export * from "./composer";
 export * from "./people";
 export * from "./preview-list";

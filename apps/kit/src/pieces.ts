@@ -45,6 +45,7 @@ export const COMPONENTS: Pieces = [
   ["glass-button", "Glass buttons", "For controls over a picture, a map or what scrolls. One is tinted, for the main thing. Light follows the pointer.", "page"],
   ["glass-actions", "Glass actions", "One button that a few more come out of, for making something new.", "page"],
   ["glass-sheet", "Glass sheet", "More about what is behind it. Drag its grip, or press it: half open it is glass, and at full height it is solid.", "page"],
+  ["quote-card", "Quote card", "A few words on liquid glass, with a small orb behind it that barely turns. In Chrome the glass bends the orb at its edge. Add who said it only where that matters.", "page"],
   ["preview-list", "Preview list", "Names that are easier to pick by how they look. Point at one for its picture, and the pictures roll as you move. The blue dot is on what is new.", "page"],
   ["page-card", "Page cards", "What people made, by its first page looking out of a tile. It comes up a little under the pointer.", "page"],
   ["prompt-box", "Prompt box", "Where a person writes what they want done. Apps are named with their logos. Enter sends, and Shift Enter starts a line."],

@@ -119,7 +119,8 @@ written under it.
 | change what is selected | `Panel` with a picture of it as its `cover`, `about` it, and the one thing to do in its `foot`; in it `SettingsSection`s with a `SettingsRow` for each thing, four or five at most |
 | let people change settings | `Settings` with `SettingsSection`s of `SettingsRow`s: lines between them, never a ground behind them |
 | go between an app's few places on a phone | `TabBar`, on glass at the foot; `plain` where nothing scrolls under it |
-| put controls over a picture, a map or what scrolls | glass: `GlassBar` at the top, `GlassGroup` for buttons of one kind, `GlassButton`, `GlassMenu`, `GlassActions`, and `GlassSheet` for more about it. Only what floats over content is glass, never the content and never glass on glass; one tinted button at most. On a plain page use the usual ones |
+| put controls over a picture, a map or what scrolls | glass: `GlassBar` at the top, `GlassGroup` for buttons of one kind, `GlassButton`, `GlassMenu`, `GlassActions`, and `GlassSheet` for more about it. Only what floats over content is glass, never the content (but for a `QuoteCard`) and never glass on glass; one tinted button at most. On a plain page use the usual ones |
+| show a quote | `QuoteCard`, a few words, with an `Orb` behind its glass that barely turns |
 | write to an assistant, with files, tools or a choice of model | `Composer`, with `TrayButton`s in its `tray`; `AskBar` where there is only the question |
 | ask an assistant | `AskBar`, at the foot of the page |
 | offer what an assistant could do next | `Suggestions` |

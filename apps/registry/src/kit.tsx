@@ -4,19 +4,23 @@ import { copyText } from "alto-ui/clipboard";
 import { findByName } from "alto-ui/find";
 import { Grid } from "../../kit/src/components";
 import { COMPONENTS, DATA, MOTION } from "../../kit/src/pieces";
+import { Behind, OrbCopy } from "./behind";
 import { ADD, Command } from "./command";
+import { useGlass } from "./glass";
 import { HOME } from "./home";
 
 export const ALL = [...COMPONENTS, ...MOTION, ...DATA];
 
 /** Those the words typed find, or all. `quiet`: says nothing where it finds none, as something else was found. */
 export function Kit({ query, title, quiet }: { query: string; title?: string; quiet?: boolean }) {
+  const glass = useGlass();
   const found = query.trim() ? findByName(ALL, query, ([, name]) => name) : ALL;
   if (!found.length) return quiet ? null : <p className="registry-none">Nothing is called “{query.trim()}”.</p>;
   return (
     <>
       {title && <h2 className="about lead">{title}</h2>}
-      <Grid pieces={found} foot={(piece) => <Command start={ADD + HOME} end={`/${piece}.json`} onCopy={() => copyText(`${ADD}${HOME}/${piece}.json`).then(() => true, () => false)} />} />
+      {glass && <Behind />}
+      <Grid pieces={found} behind={glass && <OrbCopy />} foot={(piece) => <Command start={ADD + HOME} end={`/${piece}.json`} onCopy={() => copyText(`${ADD}${HOME}/${piece}.json`).then(() => true, () => false)} />} />
     </>
   );
 }

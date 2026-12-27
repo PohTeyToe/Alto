@@ -19,12 +19,13 @@ type View = (typeof VIEWS)[number]["value"];
 const codeOf = (file: string) => CODE[`./examples/${file}.tsx`]!.trimEnd();
 
 /** What the open tab shows. The piece stays under its code, out of reach, so it is as it was left. */
-function Body({ file, stage, view }: { file: string; stage?: Stage; view: View }) {
+function Body({ file, stage, view, behind }: { file: string; stage?: Stage; view: View; behind?: ReactNode }) {
   const Example = RUN[`./examples/${file}.tsx`]!;
   return (
     <div className="views">
       <div className={cx("stage", stage && `is-${stage}`)} inert={view === "code"}>
         <Example />
+        {behind}
       </div>
       {view === "code" && (
         <>
@@ -53,7 +54,7 @@ export function Shown({ file, name, stage }: { file: string; name: string; stage
   );
 }
 
-function Cell({ piece: [file, name, about, stage], open, foot }: { piece: Pieces[number]; open: Open; foot?: ReactNode }) {
+function Cell({ piece: [file, name, about, stage], open, foot, behind }: { piece: Pieces[number]; open: Open; foot?: ReactNode; behind?: ReactNode }) {
   const [view, setView] = useState<View>("preview");
   return (
     <section id={file} className={cx("cell", (stage || file === "code") && "is-wide", view === "code" && "is-code")} aria-labelledby={`${file}-name`}>
@@ -67,7 +68,7 @@ function Cell({ piece: [file, name, about, stage], open, foot }: { piece: Pieces
           <Segments label={name} value={view} options={VIEWS} onChange={setView} />
         </div>
       </div>
-      <Body file={file} stage={stage} view={view} />
+      <Body file={file} stage={stage} view={view} behind={behind} />
       {foot}
     </section>
   );
@@ -75,12 +76,12 @@ function Cell({ piece: [file, name, about, stage], open, foot }: { piece: Pieces
 
 /**
  * A page's pieces as a grid, each in a cell under its name and its tabs. One with a stage of its own size takes a whole
- * row, as code does, which is wide. `foot`: what goes under a piece (Registry's command to install it).
+ * row, as code does, which is wide. `foot`: what goes under a piece (Registry's command to install it). `behind`: what stands behind each.
  */
-export const Grid = ({ pieces, open, foot }: { pieces: Pieces; open?: Open; foot?: (piece: string) => ReactNode }) => (
+export const Grid = ({ pieces, open, foot, behind }: { pieces: Pieces; open?: Open; foot?: (piece: string) => ReactNode; behind?: ReactNode }) => (
   <div className="grid">
     {pieces.map((piece) => (
-      <Cell key={piece[0]} piece={piece} open={open} foot={foot?.(piece[0])} />
+      <Cell key={piece[0]} piece={piece} open={open} foot={foot?.(piece[0])} behind={behind} />
     ))}
   </div>
 );

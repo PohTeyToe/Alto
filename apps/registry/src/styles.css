@@ -19,6 +19,80 @@
   color: var(--ink-2);
   text-align: center;
 }
+/* Liquid glass (glass.ts): every background is clear, and each surface is a lens over what is behind it. Glass of the
+   kit's own is clear by itself. */
+@media not (prefers-reduced-transparency: reduce) {
+  :root[data-glass] {
+    --surface: color-mix(in srgb, var(--kit-surface) 52%, transparent);
+    --glass: var(--surface);
+  }
+  :root[data-glass] :is(.glass-pane, .glass-menu) {
+    --surface: var(--kit-surface);
+  }
+  /* The bar's pills take the shell's token. No heavier than their own rule, so one under the pointer still shows it. */
+  :where(:root[data-glass]) .pill {
+    background: var(--surface);
+  }
+  :root[data-glass] [data-lens] {
+    box-shadow: var(--shadow-glass);
+    -webkit-backdrop-filter: blur(12px) saturate(1.8);
+    backdrop-filter: blur(2px) var(--lens, blur(12px)) blur(1px) saturate(1.6);
+  }
+  :root[data-glass] [data-lens="frosted"] {
+    --surface: color-mix(in srgb, var(--kit-surface) 76%, transparent);
+    background: var(--surface);
+    -webkit-backdrop-filter: blur(24px) saturate(1.8);
+    backdrop-filter: blur(24px) saturate(1.8);
+  }
+  /* A dialog stands on frosted glass the page is seen through, and is nearly solid itself: its words come first. */
+  :root[data-glass] :is(.confirm-scrim, .drawer-scrim) {
+    background: color-mix(in srgb, var(--kit-ground) 55%, transparent);
+    -webkit-backdrop-filter: blur(14px) saturate(1.6);
+    backdrop-filter: blur(14px) saturate(1.6);
+  }
+  :root[data-glass] [data-lens="modal"] {
+    --surface: color-mix(in srgb, var(--kit-surface) 90%, transparent);
+    box-shadow: var(--shadow-float);
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+}
+/* What there is to see through it: a small orb that looks out at the corner of a piece's surface, the last where it has
+   several, as a QuoteCard's does. None where the piece has no surface, or a picture of its own under the kit's glass. */
+.registry-orb-drawn {
+  position: fixed;
+  top: 0;
+  left: 0;
+  z-index: -1;
+  opacity: 0;
+  pointer-events: none;
+}
+.registry-orb {
+  display: none;
+  position: absolute;
+  z-index: -1;
+  width: 64px;
+  height: 64px;
+  border-radius: 999px;
+  animation: quote-turn 90s linear infinite;
+}
+@media (prefers-reduced-motion: reduce) {
+  .registry-orb {
+    animation: none;
+  }
+}
+.stage:has([data-lens]:not([data-lens="modal"])):not(:has(.glass)) {
+  isolation: isolate;
+  anchor-scope: --lens;
+}
+.stage [data-lens]:not([data-lens="modal"]) {
+  anchor-name: --lens;
+}
+.stage:has([data-lens]:not([data-lens="modal"])):not(:has(.glass)) > .registry-orb {
+  display: block;
+  top: calc(anchor(--lens top, 50%) - 22px);
+  right: calc(anchor(--lens right, 50%) - 18px);
+}
 /* Room at the end for Ask Alto, which stands over the last row's buttons otherwise. */
 .page.is-kit {
   padding-bottom: 68px;
@@ -55,10 +129,8 @@
 .view-frame {
   height: 100%;
 }
-/* On the ground its frame has. */
 .cell .stage:has(> .view) {
   padding: 0;
-  background: var(--surface);
 }
 .view-problem {
   max-width: 320px;

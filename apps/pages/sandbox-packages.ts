@@ -21,10 +21,13 @@ const uiSdk = () =>
     .filter((path) => path !== "." && !path.endsWith(".json"))
     .map((path) => `@ui-sdk/react${path.slice(1)}`);
 
-async function packages(): Promise<string> {
-  const ids = ["react", "react-dom", "react-dom/client", "react/jsx-runtime", "@hugeicons/react", ...uiSdk()];
-  const contents = `import { start } from "./src/react-frame";\n${ids.map((id, i) => `import * as m${i} from "${id}";`).join("\n")}\nstart({ ${ids.map((id, i) => `"${id}": m${i}`).join(", ")} });`;
-  const made = await build({ stdin: { contents, resolveDir: import.meta.dirname, loader: "ts" }, bundle: true, write: false, format: "iife", target: "es2022", minify: true, legalComments: "none", define: { "process.env.NODE_ENV": '"production"' } });
+/** What one app's sandboxes have beside the rest: `packages` the kit has, and `with`, a file of the app's own that runs in each frame. */
+export type More = { packages?: string[]; with?: string };
+
+async function packages(more: More): Promise<string> {
+  const ids = ["react", "react-dom", "react-dom/client", "react/jsx-runtime", "@hugeicons/react", ...uiSdk(), ...(more.packages ?? [])];
+  const contents = `import { start } from "./src/react-frame";\n${more.with ? `import ${JSON.stringify(more.with)};\n` : ""}${ids.map((id, i) => `import * as m${i} from "${id}";`).join("\n")}\nstart({ ${ids.map((id, i) => `"${id}": m${i}`).join(", ")} });`;
+  const made = await build({ stdin: { contents, resolveDir: import.meta.dirname, loader: "ts" }, jsx: "automatic", nodePaths: [resolve(import.meta.dirname, "../../packages/ui/node_modules")], bundle: true, write: false, format: "iife", target: "es2022", minify: true, legalComments: "none", define: { "process.env.NODE_ENV": '"production"' } });
   return made.outputFiles[0]!.text;
 }
 
@@ -37,15 +40,14 @@ async function icons(): Promise<string> {
 
 const frame = () => readFile(resolve(import.meta.dirname, "frame.html"), "utf8");
 
-const FILES = { "frame.html": { type: "text/html", make: frame }, "sandbox-packages.js": { type: "text/javascript", make: packages }, "sandbox-icons.json": { type: "application/json", make: icons } };
-
-export function sandboxPackages(): Plugin {
+export function sandboxPackages(more: More = {}): Plugin {
+  const FILES = { "frame.html": { type: "text/html", make: frame }, "sandbox-packages.js": { type: "text/javascript", make: () => packages(more) }, "sandbox-icons.json": { type: "application/json", make: icons } };
   return {
     name: "pages-sandbox-packages",
     configureServer(server) {
       for (const [name, { type, make }] of Object.entries(FILES)) {
         let made: Promise<string> | undefined;
-        if (name.endsWith(".js")) server.watcher.on("change", (path) => path === resolve(import.meta.dirname, "src/react-frame.ts") && (made = undefined));
+        if (name.endsWith(".js")) server.watcher.on("change", (path) => [resolve(import.meta.dirname, "src/react-frame.ts"), more.with].includes(path) && (made = undefined));
         server.middlewares.use(`/${name}`, (_req, res, next) => {
           (made ??= make()).then((text) => (res.setHeader("content-type", type), res.end(text)), next);
         });

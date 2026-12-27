@@ -1,7 +1,7 @@
 // A moving orb of color, its own for every seed: an assistant's face, or somebody's without a picture. An entry of its own,
 // as it brings Paper's shaders. It rests while it is off the page, and stays still for who asked for less motion.
 import { Warp } from "@paper-design/shaders-react";
-import { useMemo, type CSSProperties } from "react";
+import { useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import { useCalm, useWebGL } from "./shader";
 
 type Shape = "checks" | "stripes" | "edge";
@@ -149,6 +149,8 @@ function decodeSeed(seed: string) {
   }
 }
 
+const KEEPS = { preserveDrawingBuffer: true };
+
 export type OrbProps = {
   /** A name, an id, or what the orb's editor wrote. The same one is the same orb everywhere. */
   seed: string;
@@ -161,15 +163,28 @@ export type OrbProps = {
   radius?: number;
   /** Only its colors, at rest: for one among many, as a browser draws only a few moving ones. */
   still?: boolean;
+  /** How fast it moves, beside its own speed: 0.1 is barely. */
+  speed?: number;
+  /** Its canvas is copied from (drawImage), so it keeps what it drew. */
+  copied?: boolean;
   className?: string;
   style?: CSSProperties;
 };
 
-export function Orb({ seed, size = 280, width: widthProp, height: heightProp, radius: radiusProp, still, className, style }: OrbProps) {
+export function Orb({ seed, size = 280, width: widthProp, height: heightProp, radius: radiusProp, still, speed = 1, copied, className, style }: OrbProps) {
   const decoded = useMemo(() => decodeSeed(seed), [seed]);
   const config = useMemo(() => decoded?.config ?? generatedConfig(seed), [decoded, seed]);
   const calm = useCalm();
   const draws = useWebGL(!still);
+  // A page with too many shaders has its oldest taken away: the colors under this one take over, not a blank.
+  const [lost, setLost] = useState(false);
+  const node = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const orb = node.current!;
+    const lose = () => setLost(true);
+    orb.addEventListener("webglcontextlost", lose, true);
+    return () => orb.removeEventListener("webglcontextlost", lose, true);
+  }, []);
   const [aspectWidth, aspectHeight] = (decoded?.aspect ?? "1:1").split(":").map(Number) as [number, number];
   const ratio = aspectWidth / aspectHeight;
   const width = widthProp ?? (ratio >= 1 ? Math.round(size * ratio) : size);
@@ -178,8 +193,8 @@ export function Orb({ seed, size = 280, width: widthProp, height: heightProp, ra
   const { color1, color2, color3 } = config.colors;
   return (
     // Its colors are under it too, for a browser without WebGL.
-    <div className={className} aria-hidden style={{ position: "relative", flex: "none", width, height, overflow: "hidden", borderRadius: radius, background: `linear-gradient(135deg, ${color1}, ${color2}, ${color3})`, ...style }}>
-      {draws && <Warp width={width} height={height} frame={decoded?.image ? decoded.time * 1000 : undefined} colors={[color1, color2, color3]} shape={config.shape} {...config.values} speed={calm ? 0 : config.values.speed} />}
+    <div ref={node} className={className} aria-hidden style={{ position: "relative", flex: "none", width, height, overflow: "hidden", borderRadius: radius, background: `linear-gradient(135deg, ${color1}, ${color2}, ${color3})`, ...style }}>
+      {draws && !lost && <Warp width={width} height={height} frame={decoded?.image ? decoded.time * 1000 : undefined} colors={[color1, color2, color3]} shape={config.shape} {...config.values} speed={calm ? 0 : config.values.speed * speed} webGlContextAttributes={copied ? KEEPS : undefined} />}
       {config.grain > 0 && <div style={{ position: "absolute", inset: 0, pointerEvents: "none", backgroundImage: `url("${GRAIN_TEXTURE}")`, backgroundSize: "140px 140px", mixBlendMode: "overlay", opacity: config.grain }} />}
     </div>
   );

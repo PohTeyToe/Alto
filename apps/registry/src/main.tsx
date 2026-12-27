@@ -55,7 +55,7 @@ function Start() {
             align="end"
             onOpenChange={(open) => open && void list()}
             trigger={
-              <button type="button" className="pill is-words">
+              <button type="button" className="pill is-words is-add">
                 <Icon name={PackageIcon} />
                 <span>Team registries</span>
               </button>
@@ -72,7 +72,7 @@ function Start() {
             </Item>
           </Menu>
         ) : (
-          <button type="button" className="pill is-words" onClick={() => run(make)}>
+          <button type="button" className="pill is-words is-add" onClick={() => run(make)}>
             <Icon name={Add01Icon} />
             <span>New team registry</span>
           </button>

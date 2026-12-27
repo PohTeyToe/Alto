@@ -28,7 +28,7 @@ export async function readKit(name: string) {
 }
 
 /** Every rule of the page's styles, with the media query it is in. */
-function rules(): { rule: CSSStyleRule | CSSKeyframesRule; media: string }[] {
+export function rules(): { rule: CSSStyleRule | CSSKeyframesRule; media: string }[] {
   const found: { rule: CSSStyleRule | CSSKeyframesRule; media: string }[] = [];
   const walk = (list: CSSRuleList, media: string) => {
     for (const rule of list) {

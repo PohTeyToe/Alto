@@ -72,7 +72,7 @@ const LOOK = ["--ground", "--surface", "--ink", "--ink-2", "--ink-3", "--line", 
 const codeGuide = () => `
 How to write a component:
 - TypeScript, in a .tsx file called what the component is, which exports it by name, with props that have sensible defaults. The file starts with "use client"; so that a Next.js page can import it. Its styles go in a .css file beside it, which it imports. Split it further only where that helps.
-- It can import react, react-dom, @ui-sdk/react/<part> (menus, dialogs, tabs and the like), @hugeicons/react (HugeiconsIcon, whose icon prop takes an icon) and @hugeicons/core-free-icons. Another package installs, but then it can't be shown here. No Tailwind.
+- It can import react, react-dom, @ui-sdk/react/<part> (menus, dialogs, tabs and the like), @hugeicons/react (HugeiconsIcon, whose icon prop takes an icon), @hugeicons/core-free-icons, @paper-design/shaders-react (the moving color of Alto's Orb), and diagrammatic with diagrammatic/interactive (Alto's charts). Another package installs, but then it can't be shown here. No Tailwind.
 - It stands by itself: it can't import Alto's components or another of the team's. To make one like them, or with one of them in it, read that one first and write what is needed of it, code and CSS, into the new files.
 - Start every class with the component's name, as other CSS is on the page too. Style nothing outside it.
 - ${EXAMPLE} shows it and isn't installed: only JSX, with no imports, that uses what the files export, such as <PriceCard plan="Pro" />. Add one where the component needs props or children to look like something, with believable content.
@@ -137,7 +137,7 @@ async function changed(was: Draft, { title = was.title, about = was.about, files
 }
 /** What the preview can't load, so the model can say so. */
 const missing = (draft: Draft) => {
-  const packages = packagesOf(draft.files).filter((name) => !name.startsWith("@hugeicons/") && name !== "@ui-sdk/react");
+  const packages = packagesOf(draft.files).filter((name) => !name.startsWith("@hugeicons/") && !["@ui-sdk/react", "@paper-design/shaders-react", "diagrammatic"].includes(name));
   return packages.length ? { note: `Run can't show it: ${packages.join(", ")} isn't here. It installs with its packages all the same.` } : {};
 };
 

@@ -2851,24 +2851,9 @@ button.voice-orb:is(:hover, :focus-visible) {
   z-index: -1;
   border-radius: inherit;
   background: color-mix(in srgb, var(--surface) 58%, transparent);
-  box-shadow:
-    inset 1px 1px 1px -0.5px #ffffffe6,
-    inset -1px -1px 1px -0.5px #ffffffb3,
-    inset 0 0 8px #ffffff59,
-    0 0 0 0.5px #0000001a,
-    0 8px 24px #0000001f;
+  box-shadow: var(--shadow-glass);
   -webkit-backdrop-filter: blur(12px) saturate(1.8);
   backdrop-filter: blur(12px) saturate(1.8);
-}
-@media (prefers-color-scheme: dark) {
-  .glass-pane {
-    box-shadow:
-      inset 1px 1px 1px -0.5px #ffffff73,
-      inset -1px -1px 1px -0.5px #ffffff40,
-      inset 0 0 8px #ffffff14,
-      0 0 0 0.5px #00000066,
-      0 8px 24px #00000066;
-  }
 }
 @media (prefers-reduced-transparency: reduce) {
   .glass-pane {
@@ -5003,6 +4988,58 @@ button.agent-dots:is(:hover, :focus-visible) {
 .glass-sheet-body {
   flex: 1;
   padding: 0 20px 16px;
+}
+/* A few words on glass. What is behind it looks out at the top right corner, and takes a minute and a half to go around. */
+.quote-card {
+  position: relative;
+  width: 280px;
+  max-width: 100%;
+  margin: 0;
+}
+.quote-behind {
+  position: absolute;
+  top: -22px;
+  right: -18px;
+  animation: quote-turn 90s linear infinite;
+}
+.quote-card > .glass {
+  display: grid;
+  place-content: center;
+  gap: 4px;
+  min-height: 160px;
+  padding: 24px;
+  border-radius: 28px;
+  color: var(--ink);
+  text-align: center;
+}
+.quote-card blockquote {
+  margin: 0;
+  font-size: 20px;
+  font-weight: 500;
+  line-height: 28px;
+  text-wrap: balance;
+  user-select: text;
+  -webkit-user-select: text;
+}
+.quote-card blockquote::before {
+  content: "\201c";
+}
+.quote-card blockquote::after {
+  content: "\201d";
+}
+.quote-card figcaption {
+  font-size: 13px;
+  line-height: 18px;
+}
+@keyframes quote-turn {
+  to {
+    rotate: 360deg;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .quote-behind {
+    animation: none;
+  }
 }
 @media (prefers-reduced-transparency: reduce) {
   .glass.is-frosted > .glass-pane,
