@@ -127,7 +127,7 @@ export const GITHUB_WRITE_DETAIL =
   "Alto makes GitHub calls for it as you: it can read and change the repositories, pull requests and issues your GitHub account can, as far as Alto's GitHub App allows. It never sees your GitHub sign-in.";
 
 /** The AI prompt's words while an AI gateway app holds the role (Settings, Roles): its keys and limits apply, not Alto's. */
-export const AI_GATEWAY_DETAIL = "It can send text and files to your AI gateway app, which uses its own keys and limits.";
+export const AI_GATEWAY_DETAIL = "It can send text and files to your AI gateway app, which uses its own keys and counts its use. Alto's daily limit doesn't apply.";
 
 // Own keys only: `in` is also true for what every object inherits ("toString", "constructor").
 export const isCapability = (v: unknown): v is Capability => typeof v === "string" && Object.hasOwn(CAPABILITIES, v);

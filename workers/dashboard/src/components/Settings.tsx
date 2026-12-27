@@ -8,6 +8,7 @@ import { Dialog } from "./Dialog";
 import { Menu, MenuItem } from "./Menu";
 import { useIsMobile } from "./Panels";
 import { GrantList, useGrants } from "./GrantList";
+import { useAiGateway } from "./useAiGateway";
 import { useArmed } from "./useArmed";
 import { loadCloudAi, onCloudAiChanged, removeCloudKey, saveCloudKey, type CloudAi } from "../lib/ai-account";
 import { isUnread, UNREAD_WORDS, useAccount } from "../lib/cloud";
@@ -356,6 +357,7 @@ function NotificationsSection() {
 }
 
 function AiSection() {
+  const gateway = useAiGateway();
   const [ai, setAi] = useState<AiSettings | null>(null);
   useEffect(() => {
     const load = () => void loadAiSettings().then(setAi);
@@ -366,7 +368,7 @@ function AiSection() {
     <section aria-labelledby="ai-voice">
       <header className={settingsHead}>
         <h2 id="ai-voice">AI &amp; voice</h2>
-        <p className={settingsLead}>Apps call AI and transcription through Alto and never see your keys. Each app spends up to the daily limit you set.</p>
+        <p className={settingsLead}>Apps call AI and transcription through Alto and never see your keys. {gateway ? `${gateway} counts their AI use. Alto's daily limits don't apply.` : gateway === null && "Each app spends up to the daily limit you set."}</p>
       </header>
       {ai && (
         <>

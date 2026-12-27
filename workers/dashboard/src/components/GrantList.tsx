@@ -1,5 +1,6 @@
 import { Fragment, useEffect, useState } from "react";
 import { AiSpendRow } from "./SpendLimit";
+import { useAiGateway } from "./useAiGateway";
 import { useArmed } from "./useArmed";
 import { ghostButton } from "./Button";
 import { settingsAside, settingsHint, settingsSaved } from "./looks";
@@ -13,6 +14,7 @@ const GRANT_LABEL = { granted: "Allowed", denied: "Not allowed" } as const;
 export function GrantList({ did, appName, grants, away = false }: { did: string; appName: string; grants: Kept; away?: boolean }) {
   // Allow waits as a prompt's yes does: an app can open Settings, and a click meant for the app must not land on it.
   const armed = useArmed();
+  const gateway = useAiGateway();
   // Signed in, a change holds at once and waits in the outbox until the account takes it: shown per grant, with why
   // while the account refuses it (grant-outbox.ts tries again).
   const [pending, setPending] = useState<Awaited<ReturnType<typeof pendingOf>>>({});
@@ -64,7 +66,12 @@ export function GrantList({ did, appName, grants, away = false }: { did: string;
             </p>
           </li>
         )}
-        {cap === "ai" && grants.ai === "granted" && <AiSpendRow did={did} appName={appName} />}
+        {cap === "ai" && grants.ai === "granted" && gateway === null && <AiSpendRow did={did} appName={appName} />}
+        {cap === "ai" && grants.ai === "granted" && gateway && (
+          <li>
+            <p className={settingsHint}>{gateway} counts its AI use. Alto's daily limit doesn't apply.</p>
+          </li>
+        )}
         </Fragment>
       ))}
       {error && (
