@@ -27,6 +27,12 @@ export const headingId = (html: string) =>
     .replace(/[^a-z0-9]+/g, "-")
     .replace(/^-+|-+$/g, "");
 
-/** Lets code in a table go on to the next line after a dot, a colon, a slash, a comma or an opening bracket, so a phone's narrow column keeps its words whole. */
+/** In narrow tables, wrap at punctuation and between the words of names like
+ * measureContextUsage. The break points add no characters to copies or search. */
 export const breakableCode = (html: string) =>
-  html.replace(/<table>.*?<\/table>/gs, (table) => table.replace(/<code>.*?<\/code>/gs, (code) => code.slice(0, 6) + code.slice(6, -7).replace(/[.:/,(]+(?=\w)/g, "$&<wbr>") + code.slice(-7)));
+  html.replace(/<table>.*?<\/table>/gs, (table) =>
+    table.replace(/<code>([^<]*)<\/code>/g, (_, code: string) => {
+      const parts = code.replace(/[.:/,(]+(?=[\w{&])/g, "$&<wbr>");
+      return `<code>${code.length < 12 ? parts : parts.replace(/([a-z\d])(?=[A-Z])/g, "$1<wbr>")}</code>`;
+    }),
+  );
