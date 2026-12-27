@@ -442,7 +442,7 @@ function checkBuilds(json, where) {
 
 /** The .wbn `wbn` with its manifest's alto.build set to `build` (pack.ts withBuild); dies for one alto didn't pack. */
 function stamped(wbn, build) {
-  if (!wbnManifest(wbn)) die("The app has no web app manifest (the file its index.html links), so it can't take a build.");
+  if (!wbnManifest(wbn)) die('This app can\'t take a build: its index.html links no web app manifest that Alto can read. Put <link rel="manifest" href="/manifest.webmanifest"> in the page\'s <head> and that file beside the page, then build or pack it again. For a folder packed with alto-sdk pack, @alto-os/sdk 0.0.11 or later adds the link.');
   const out = withBuild(wbn, build);
   if (!out) die("This .wbn wasn't packed by alto, so its manifest can't be given a build here. Put alto.build in its manifest, or sign its folder.");
   const found = wbnManifest(out);
