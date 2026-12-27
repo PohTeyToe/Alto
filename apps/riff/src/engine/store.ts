@@ -165,14 +165,20 @@ export const openFile = (): Promise<Opened> =>
     return { id: file.id, kept: fileKept(file.id, worker), worker, ...(here && { here }) };
   })());
 
+/** Whether this page records into the file now (SessionView says). */
+let recording = false;
+export const setRecording = (on: boolean) => void (recording = on);
+const RUNNING = "A recording is running in this file, so it can't go in.";
+
 /** Nothing was recorded in it. */
 const blank = (rec?: RecordingRecord) => !rec?.state.transcript.length && !rec?.state.runs.length;
 
 /**
  * How the recording this device kept goes into its file (alto-ui/move-in): whole, into one with nothing recorded in it.
- * Two recordings can't be one, so a file with one of its own keeps that, and the one here stays, to copy.
+ * Two recordings can't be one, so a file with one of its own keeps that, and the one here stays, to copy. `close`: lets
+ * the page's own recording go, saved, before this one is written; one that is running is never closed.
  */
-export function moveOf({ id, kept, worker, here }: { id: string; kept: Kept; worker: LiveWorker; here: RecordingRecord }): MoveIn {
+export function moveOf({ id, kept, worker, here }: { id: string; kept: Kept; worker: LiveWorker; here: RecordingRecord }, close: () => Promise<void>): MoveIn {
   let there: RecordingRecord | undefined;
   /** The file has every line of it: it went in before, and may have gone on since. */
   const inFile = () => {
@@ -181,6 +187,10 @@ export function moveOf({ id, kept, worker, here }: { id: string; kept: Kept; wor
   };
   const add = async () => {
     if (inFile()) return;
+    if (recording) throw new Error(RUNNING);
+    await close();
+    there = await kept.load();
+    if (!blank(there)) throw new Error("This file has a recording of its own.");
     await kept.save(here);
     there = await kept.load();
     if (!there || diff(toItems(there.state), toItems(here.state)).length) throw new Error("The recording didn't all arrive.");
@@ -193,11 +203,11 @@ export function moveOf({ id, kept, worker, here }: { id: string; kept: Kept; wor
       return { parts: blank(here) ? [] : [{ id: "recording", what: here.state }] };
     },
     cant: () =>
-      blank(there) || inFile()
+      !recording && (blank(there) || inFile())
         ? undefined
         : {
             text: "A recording you made signed out is only on this device",
-            detail: "This file has a recording of its own, so it can't go in.",
+            detail: recording ? RUNNING : "This file has a recording of its own, so it can't go in.",
             action: { label: "Copy its text", run: () => void copyText(here.state.transcript.map((line) => line.text).join("\n")) },
           },
     empty: () => blank(there),
