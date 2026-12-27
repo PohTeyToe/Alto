@@ -121,9 +121,9 @@ const filler = new Set("a an the is it this that was by how do does did can coul
 // In a short query, words such as "after" and "get" may be part of an exact name.
 const questionWords = new Set("am im are were we us our they their theirs he she him her its why while there after before if will would should then now have had has got get want need just something and or but through whether much about into later wants nothing around stuff".split(" "));
 
-// Match "turning" and "turned" to "turn". Short queries and code names keep their spelling.
+// Match "turning" and "turned" to "turn", "copies" to "copy" and "searches" to "search". Short queries and code names keep their spelling.
 function rootOf(word: string) {
-  const root = word.replace(/ies$/, "y").replace(/(?:ing|ed|s)$/, "");
+  const root = word.replace(/ies$/, "y").replace(/(ss|x|ch|sh)es$|(?:ing|ed|s)$/, "$1");
   return root.length >= 4 ? root : word;
 }
 
@@ -225,9 +225,11 @@ export function results(query: string, index?: Index): Match[] {
   const names = typed.split(/\s+/).filter((word) => /^(?:--|_|\/)\w/.test(word));
   const typedMark = method ? new RegExp(method, "giu") : typed.length > 1 ? new RegExp(typed.replace(/[\\^$.*+?()[\]{}|/]/g, "\\$&"), "giu") : undefined;
   // Not a word of one letter, which is everywhere. normalize() drops apostrophes: "cant" is can’t in the text.
-  const long = words.filter(({ root }) => root.length > 1)
-    .sort((a, b) => b.root.length - a.root.length)
-    .map(({ word, root }) => [...root].join("[’']?") + (root === word ? "" : "\\p{L}*"));
+  // "copies" and "series" don't start with their root, so the word is looked for as well.
+  const long = words.flatMap(({ word, root }) => (word.startsWith(root) ? [{ text: root, more: root !== word }] : [{ text: word, more: false }, { text: root, more: true }]))
+    .filter(({ text }) => text.length > 1)
+    .sort((a, b) => b.text.length - a.text.length)
+    .map(({ text, more }) => [...text].join("[’']?") + (more ? "\\p{L}*" : ""));
   const wordMark = long.length ? new RegExp(`\\b(?:${long.join("|")})`, "giu") : undefined;
   const best = new Map<string, Match & { score: number; text: string }>();
   // Keep track of the words each article covers, even across separate headings.
