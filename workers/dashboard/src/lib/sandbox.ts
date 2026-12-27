@@ -873,7 +873,7 @@ interface LaunchOptions {
   startPath?: string;
   /** Remember what the sandbox holds (installed apps only). Default true. */
   persist?: boolean;
-  /** Whoever opens it draws what needs-account and needs-start say over the frame, with their button. Without it neither is found, and a browser that isn't sure of a press keeps asking (askStarted). */
+  /** Whoever opens it draws what needs-account and needs-start say over the frame, with their button. Without it neither is found while the app waits for its first press, and a browser that isn't sure of one keeps asking (askStarted). A file request refused as signed out finds needs-account either way. */
   covers?: boolean;
   /** The live file (file) this frame runs; the SDK reads it (alto.liveFile()). */
   liveFile?: LiveFile;
