@@ -873,6 +873,8 @@ interface LaunchOptions {
   startPath?: string;
   /** Remember what the sandbox holds (installed apps only). Default true. */
   persist?: boolean;
+  /** Whoever opens it draws what needs-account and needs-start say over the frame, with their button. Without it neither is found, and a browser that isn't sure of a press keeps asking (askStarted). */
+  covers?: boolean;
   /** The live file (file) this frame runs; the SDK reads it (alto.liveFile()). */
   liveFile?: LiveFile;
   /** The frame is a page another app shows (src/lib/embeds.ts): who, the selection there, and where its height goes. */
@@ -1188,7 +1190,7 @@ export function launch(
   iframe: HTMLIFrameElement,
   app: InstalledApp,
   { onError: shown, onAppLoaded, onHide, onLocation, onBadge, onRestart, onIdentity, onAccess, onOpenFile, onSelection, onDrawn, onAssistantKey }: LaunchHandlers,
-  { startPath, persist = true, liveFile, embed, front, early, paints = false, hold, looked = () => document.visibilityState === "visible", seen: shows = Promise.resolve() }: LaunchOptions = {},
+  { startPath, persist = true, covers = false, liveFile, embed, front, early, paints = false, hold, looked = () => document.visibilityState === "visible", seen: shows = Promise.resolve() }: LaunchOptions = {},
 ): () => void {
   // Settles once the person sees the frame (LaunchOptions.seen); stopped unseen, it is refused, ending every wait on it.
   let unseen = (_: Error) => {};
@@ -1227,7 +1229,7 @@ export function launch(
     saidYes();
   };
   const askStarted = () => {
-    // Alto says so over the page already, and no press reaches it there.
+    // It is said over the page already (covers), and no press reaches it there.
     if (problem === "needs-start" || problem === "needs-account") return;
     if (performance.now() < quietUntil || !(pressedIn(iframe) || mayBePressed(toldAt))) return;
     quietUntil = Infinity;
@@ -1357,7 +1359,7 @@ export function launch(
   // Until its first press an app a link brought gets no file, and most draw nothing before they have one: a blank page gives
   // the person nothing to press, so Alto says over it what it waits for. `making`: it makes the file itself, with no dialog.
   const wantsFile = async (making = false) => {
-    if (!waiting || settled || embed || liveFile?.actor || liveFile?.actors || liveFile?.live) return;
+    if (!covers || !waiting || settled || liveFile?.actor || liveFile?.actors || liveFile?.live) return;
     const none = await noHosts();
     if (!settled && !disposed) found(none && (making || keepsFilesOnHosts(app)) ? "needs-account" : "needs-start");
   };
