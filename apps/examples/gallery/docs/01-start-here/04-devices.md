@@ -20,7 +20,7 @@ Once you’ve checked the change, you can put the first device away. A [coding a
 
 ## If you go offline
 
-Before you lose signal, sign in, [accept any invitation](../02-apps-and-files/03-sharing.md#open-an-invitation) and open the file. A cloud file may need a connection just to open.
+Before you lose Wi-Fi or mobile service, sign in, [accept any invitation](../02-apps-and-files/03-sharing.md#open-an-invitation) and open the file. A cloud file may need a connection just to open.
 
 Some apps let you keep editing while disconnected. **Keep the tab open.** Closing or reloading it can lose changes that haven’t reached the file.
 

@@ -11,8 +11,8 @@ const frequent = ["first-board", "sign-in", "sharing", "troubleshooting", "build
 
 export const destination = ({ doc, heading }: Match) => docPath(doc) + (heading ? "#" + heading.id : "");
 
-const normalize = (s: string) => s.toLowerCase().replace(/\be-?mails?\b/g, "email").replace(/[’']/g, "").replace(/[^\p{L}\p{N}]+/gu, " ").trim();
-const startsWord = (text: string, query: string) => (" " + text).includes(" " + query);
+const normalize = (s: string) => s.toLowerCase().replace(/\bwi-fi\b/g, "wifi").replace(/\be-?mails?\b/g, "email").replace(/[’']/g, "").replace(/[^\p{L}\p{N}]+/gu, " ").trim();
+const startsWord = (text: string, query: string) => text.startsWith(query) || text.includes(" " + query);
 const contains = (text: string, phrase: string) => startsWord(text + " ", phrase + " ");
 
 // A table row is more useful than a slice spanning the tail and head of two unrelated methods.
@@ -118,12 +118,24 @@ function phraseFor(raw: string) {
 }
 
 const filler = new Set("a an the is it this that was by how do does did can could i me my you your what where when to for on of in from with at".split(" "));
-function wordsIn(phrase: string, { vocabulary, articlesPerWord }: ReturnType<typeof makeIndex>) {
+// In a short query, words such as "after" and "get" may be part of an exact name.
+const questionWords = new Set("am im are were we us our they their theirs he she him her its why while there after before if will would should then now have had has got get want need just something and or but through whether much about into later wants nothing around stuff".split(" "));
+
+// Match "turning" and "turned" to "turn". Short queries and code names keep their spelling.
+function rootOf(word: string) {
+  const root = word.replace(/ies$/, "y").replace(/(?:ing|ed|s)$/, "");
+  return root.length >= 4 ? root : word;
+}
+
+function wordsIn(phrase: string, { vocabulary, articlesPerWord }: ReturnType<typeof makeIndex>, strict: boolean) {
   const all = [...new Set(phrase.split(" "))];
-  const telling = all.filter((word) => !filler.has(word));
-  return (telling.length ? telling : all).map((word) => {
+  const asking = !strict && all.length >= 5;
+  const telling = all.filter((word) => !filler.has(word) && (!asking || !questionWords.has(word)));
+  const words = (telling.length ? telling : all).map((word) => {
     // A word of the docs, or the beginning of one, stays as typed. So does one with several possible spellings.
-    if (word.length < 5 || [...vocabulary, ...articlesPerWord.keys()].some((known) => known.startsWith(word))) return word;
+    if (word.length < 5 || vocabulary.has(word) || articlesPerWord.has(word)) return word;
+    for (const known of vocabulary) if (known.startsWith(word)) return word;
+    for (const known of articlesPerWord.keys()) if (known.startsWith(word)) return word;
     // The first letter is seldom the wrong one: "acount" is "account" before "count".
     const near = [...vocabulary].filter((candidate) => oneEdit(word, candidate));
     const alike = near.filter((candidate) => candidate[0] === word[0]);
@@ -131,14 +143,16 @@ function wordsIn(phrase: string, { vocabulary, articlesPerWord }: ReturnType<typ
     return correction && !another ? correction : word;
   }).map((word) => ({
     word,
+    root: asking ? rootOf(word) : word,
     // A word that identifies a handful of articles is worth more than one on every page.
     weight: 1 + Math.log2((docs.length + 1) / ((articlesPerWord.get(word) ?? docs.length) + 1)) / 4,
   }));
+  return { words, asking, keywords: words.map(({ word }) => word).join(" ") };
 }
 
-type Query = { phrase: string; typed: string; punctuated: boolean; signature: RegExp | undefined; words: ReturnType<typeof wordsIn>; requireAll: boolean };
+type Query = { phrase: string; typed: string; punctuated: boolean; signature: RegExp | undefined; requireAll: boolean } & ReturnType<typeof wordsIn>;
 /** What puts a page first, from the top. `asTyped`: it has the query, or each flag and path in it, as typed. */
-function rank(p: Passage, { phrase, typed, punctuated, signature, words, requireAll }: Query, asTyped: boolean) {
+function rank(p: Passage, { phrase, typed, punctuated, signature, words, keywords, requireAll, asking }: Query, asTyped: boolean, seen?: Set<string>) {
   // A bare call like share() should lead to the API row, then to examples that call it.
   if (signature && asTyped) {
     if (p.doc.category !== "api") return 140;
@@ -156,21 +170,26 @@ function rank(p: Passage, { phrase, typed, punctuated, signature, words, require
   // A bare CLI invocation belongs with its flags, even when several tutorials run the same command.
   if (p.doc.slug === "release-commands" && p.label && phrase === "alto " + p.label) return base + 90;
   if (p.terms.includes(phrase)) return base + 95;
-  if (p.terms.includes(words.map(({ word }) => word).join(" "))) return base + 80;
+  if (p.terms.includes(keywords)) return base + 80;
   // 4. The query's words, in a heading before a title before the text, and more for those that stand together.
   let score = 0, hits = 0;
-  for (const { word, weight } of words) {
+  for (const { word, weight, root } of words) {
     if (contains(p.label, word)) score += 9 * weight;
     else if (contains(p.title, word)) score += 7 * weight;
     else if (p.terms.some((term) => contains(term, word))) score += 6 * weight;
     else if (startsWord(p.label, word) || startsWord(p.title, word) || p.terms.some((term) => startsWord(term, word))) score += 5 * weight;
+    else if (root !== word && (startsWord(p.label, root) || startsWord(p.title, root) || p.terms.some((term) => startsWord(term, root)))) score += 4 * weight;
     else if (startsWord(p.body, word)) score += 2 * weight;
+    else if (root !== word && startsWord(p.body, root)) score += 1.5 * weight;
     else continue;
+    seen?.add(word);
     hits++;
   }
   // Keep a distinctive subject in view even when the reader uses a different verb.
   const topic = p.terms.some((term) => term.length >= 4 && contains(phrase, term));
-  if (!hits || (requireAll ? hits < words.length : !topic && hits < 0.6 * words.length)) return base;
+  // A question can use several words the article never does. Code paths still need every part.
+  const minimum = asking ? Math.min(words.length, 2) : 0.6 * words.length;
+  if (!hits || (requireAll ? hits < words.length : !topic && hits < minimum)) return base;
   if (topic) score += 12 * hits / words.length;
   if (hits === words.length) score += 10;
   if (p.terms.some((term) => term.includes(" ") && contains(phrase, term))) score += 12;
@@ -195,28 +214,45 @@ export function results(query: string, index?: Index): Match[] {
   if (!phrase) return frequent.flatMap((slug) => docs.filter((p) => p.slug === slug).map((doc) => ({ doc })));
   // Titles, headings and synonyms are searchable while full text is still on the way.
   const available = index ?? (headings ??= makeIndex({}));
-  const words = wordsIn(phrase, available);
+  const requireAll = /[a-z0-9][.:/_][a-z0-9]/i.test(raw);
+  const { words, asking, keywords } = wordsIn(phrase, available, requireAll);
   // As typed, but for what ends it: "alto.ready()" is in the text as alto.ready(options?) too.
   const typed = raw.replace(/[^\p{L}\p{N}]+$/u, "");
   // Match share() and share(file), without treating the word “share” as a call.
   const method = /^[a-z]\w*\(\)?$/.test(raw) ? new RegExp(`\\b${typed}(?=\\()`) : undefined;
   const signature = method && new RegExp(`\\n(?:await )?(?:\\w+\\.)*${typed}\\(`, "i");
-  const asked = { phrase, typed, signature, punctuated: typed !== normalize(typed), words, requireAll: /[a-z0-9][.:/_][a-z0-9]/i.test(raw) };
+  const asked = { phrase, typed, signature, punctuated: typed !== normalize(typed), words, keywords, requireAll, asking };
   const names = typed.split(/\s+/).filter((word) => /^(?:--|_|\/)\w/.test(word));
   const typedMark = method ? new RegExp(method, "giu") : typed.length > 1 ? new RegExp(typed.replace(/[\\^$.*+?()[\]{}|/]/g, "\\$&"), "giu") : undefined;
   // Not a word of one letter, which is everywhere. normalize() drops apostrophes: "cant" is can’t in the text.
-  const long = words.map(({ word }) => word).filter((w) => w.length > 1).sort((a, b) => b.length - a.length).map((w) => [...w].join("[’']?"));
+  const long = words.filter(({ root }) => root.length > 1)
+    .sort((a, b) => b.root.length - a.root.length)
+    .map(({ word, root }) => [...root].join("[’']?") + (root === word ? "" : "\\p{L}*"));
   const wordMark = long.length ? new RegExp(`\\b(?:${long.join("|")})`, "giu") : undefined;
-  const best = new Map<string, Match & { score: number }>();
+  const best = new Map<string, Match & { score: number; text: string }>();
+  // Keep track of the words each article covers, even across separate headings.
+  const coverage = new Map<string, Set<string>>();
   for (const p of available.passages) {
+    if (asking && !p.heading) coverage.set(p.doc.slug, new Set());
     const text = ((p.heading?.title ?? p.doc.title) + "\n" + p.text).toLowerCase();
     const exact = method ? method.test(text) : text.includes(typed);
-    const score = rank(p, asked, exact || (names.length > 0 && names.every((name) => text.includes(name))));
+    const asTyped = exact || (names.length > 0 && names.every((name) => text.includes(name)));
+    const score = rank(p, asked, asTyped, coverage.get(p.doc.slug));
     if (score > (best.get(p.doc.slug)?.score ?? 0)) {
       const show = !contains(p.title, phrase) && !contains(p.label, phrase);
       const mark = exact ? typedMark : wordMark;
-      best.set(p.doc.slug, { doc: p.doc, heading: p.heading, score, mark, excerpt: show && mark ? excerpt(p.text, mark) : undefined });
+      best.set(p.doc.slug, { doc: p.doc, heading: p.heading, score, mark, text: show ? p.text : "" });
     }
   }
-  return [...best.values()].sort((a, b) => b.score - a.score).slice(0, 12);
+  // For longer questions, prefer a guide that also covers the rest of the question.
+  for (const [slug, seen] of coverage) {
+    const match = best.get(slug);
+    if (!match) continue;
+    for (const { word, weight } of words) if (seen.has(word)) match.score += 2 * weight;
+    if (match.doc.category === "use") match.score += 4;
+  }
+  // Only scan the winning sections for excerpts.
+  return [...best.values()].sort((a, b) => b.score - a.score).slice(0, 12).map(({ text, ...match }) => ({
+    ...match, excerpt: text && match.mark ? excerpt(text, match.mark) : undefined,
+  }));
 }

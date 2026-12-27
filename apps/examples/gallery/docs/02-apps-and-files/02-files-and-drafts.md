@@ -27,7 +27,7 @@ To check one file, right-click it or touch and hold, then choose **Get info**. L
 
 | Location | What to expect |
 | --- | --- |
-| **This device** | The file is local to this browser or app. People using [the same browser profile](../04-help/02-your-data.md#leave-a-shared-computer) can see it. Another device can’t. |
+| **This device** | The file is stored on this computer or phone, in this browser or app. People using [the same browser profile](../04-help/02-your-data.md#leave-a-shared-computer) can see it. Another device can’t. |
 | **Alto cloud** | Your account holds the file. Sign in to the same account to open it elsewhere. |
 | Another host’s name | That host runs the file. You need access to it and a connection to reach it. |
 

@@ -25,7 +25,7 @@ If someone else could have seen your key, revoke it with the provider too.
 
 ## Control spending
 
-**Can a friend spend my money by using a shared file?** When they use Alto’s AI from their own account, their requests use their own key. Sharing doesn’t pass along yours. On a shared computer, someone could still use a [key saved on the device](#remove-a-key).
+**Will I be charged for a friend’s AI messages?** When a friend uses Alto’s AI from their own account, the provider bills their key. Sharing a file doesn’t pass along yours. On a shared computer, someone could still use a [key saved on the device](#remove-a-key).
 
 **A server connection added for a file is different.** The file’s owner and editors use it through the app with the key or sign-in of whoever added it, so any cost goes to that account. People who can only view the file can’t use it. [Check what you connect](02-app-permissions.md#connect-an-outside-service).
 

@@ -15,7 +15,7 @@ If the latest version of your work is still on screen, **copy it somewhere else 
 
 Closing a tab doesn’t delete a saved file. To find yesterday’s work, start on the device you used then.
 
-1. Check **Recents**. In **Library**, choose **Search** and enter part of the title, or of the name of the folder it’s in. For an unnamed file, look for *Untitled* or [a draft](../02-apps-and-files/02-files-and-drafts.md#find-an-unnamed-draft). If all you remember is drawing a board, open **Canvas** and check its **Files**.
+1. Check **Recents**. In **Library**, choose **Search** and enter part of the file or folder name. Open a matching folder to see the files inside. For an unnamed file, look for *Untitled* or [a draft](../02-apps-and-files/02-files-and-drafts.md#find-an-unnamed-draft). If all you remember is drawing a board, open **Canvas** and check its **Files**.
 2. In **Manage accounts**, check the account and host. If you made the file signed out, try the original device, browser and profile.
 3. Check **Library → Shared** for someone else’s file. If it’s gone, ask the owner whether you still have access.
 4. For a file you own, look in **Trash** and choose [**Put back**](../02-apps-and-files/04-copies-and-trash.md#restore-from-trash). Alto cloud keeps deleted files for 30 days.
