@@ -16,6 +16,14 @@ Open [alto-os.com](https://alto-os.com/) in a browser on your phone or computer.
 
 Seeing an icon on Home doesn’t tell you where the file is. If you no longer have the first device, check **Library → Alto cloud** and **Shared**. Alto can’t recover a file that only existed on the old device.
 
+## If you go offline
+
+Before you lose signal, sign in, [accept any invitation](../02-apps-and-files/03-sharing.md#open-an-invitation) and open the file. A cloud file may need a connection just to open.
+
+Some apps let you keep editing while disconnected. **Keep the tab open.** Closing or reloading it can lose changes that haven’t reached the file.
+
+In Pages, **Offline** means the app is trying to reconnect. If you see **Disconnected**, choose **Try again** once you’re online. Wait for the message to clear, then check your last change on a second device or ask a coauthor to check it. [Changes to the same paragraph can replace each other](../02-projects/02-pages-comments.md#work-at-the-same-time).
+
 ## Before you lend someone your phone
 
 Anyone using the same browser can open files under **This device**, even after you sign out. For a private guest board, [move it to your account](02-sign-in.md#bring-a-board-with-you) first. Check that you can open it in **Alto cloud** and that it’s gone from **This device**. Then sign out.

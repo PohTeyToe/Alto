@@ -23,6 +23,8 @@ You share [individual files](07-project-folder.md#share-just-the-list). People c
 
 If you already have access, look in **Library → Shared**. If a file **isn’t shared with you**, check the account on screen. Choose **Switch account** if needed, or give the owner your [handle](../01-start-here/05-accounts.md#give-someone-your-handle) and ask for an invitation.
 
+If you expect to [lose your connection](../01-start-here/04-devices.md#if-you-go-offline), accept the invitation and open the file while you’re online.
+
 ## Let people join with a link
 
 Use a link only if everyone it gets forwarded to may join. In **Share**, find **Link access**. Choose **Anyone with the link can view** or **Anyone with the link can edit**, then **Copy invite link** there. Check the expiry date if one is shown. Send the whole link, including everything after `#`.
@@ -51,7 +53,7 @@ If Alto notifies you that an administrator changed someone’s access, check **P
 
 If you also [connected an agent](../03-ai-and-agents/06-connect-an-agent.md#revoke-access) or [opened the file to the web](#if-a-file-is-open-to-the-web), check those separately.
 
-On a file someone else owns, choose **Leave** to give up your access. To come back, you’ll need access again from the owner or a working link.
+On a file someone else owns, choose **Leave** to give up your access. Your saved edits stay in the file. To come back, you’ll need access again from the owner or a working link.
 
 ## If a file is open to the web
 

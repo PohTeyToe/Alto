@@ -39,7 +39,7 @@ Check the saved version before closing your original tab. If two versions differ
 
 1. Open **Share → People** on the original file. Check that the other person has joined. A mention in Pages won’t invite them.
 2. In **Library**, choose **Copy file address** on that file. Ask them to open that address. Two files with the same name can be separate copies. A download or a file under **This device** won’t show live changes.
-3. Check for a **Save** button, an offline message or an error on either screen. Reconnect and check the saved file before closing either tab.
+3. Check for a **Save** button, an offline message or an error on either screen. [Reconnect and check the saved file](../01-start-here/04-devices.md#if-you-go-offline) before closing either tab.
 
 If two people edited the same paragraph in [Pages](../02-projects/02-pages-comments.md#work-at-the-same-time), one change can replace the other. If you can still see both versions, save the text from each before combining them.
 

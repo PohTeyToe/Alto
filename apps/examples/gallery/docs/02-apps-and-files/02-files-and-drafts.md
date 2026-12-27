@@ -23,7 +23,7 @@ The **App drafts** section in Library is for **apps you’re building**. Your do
 
 **Will the board be on my other device?** The first screen in Library mixes files from several places. Open **Alto cloud** and look for the board inside. Open **This device** to see local files.
 
-For one file, right-click it or touch and hold, then choose **Get info**. The location is at the top, after who the file is by: **By you · This device**.
+To check one file, right-click it or touch and hold, then choose **Get info**. Look under the filename for the author and location, such as **By you · This device**.
 
 | Location | What to expect |
 | --- | --- |

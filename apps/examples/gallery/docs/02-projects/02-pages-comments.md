@@ -22,6 +22,8 @@ Once you’ve agreed on an entrance, update the sentence. Choose **Resolve** in 
 
 ## Work at the same time
 
-Take different paragraphs or checklist items. When two people change the same block at once, the later change can replace the earlier one.
+Take different paragraphs or checklist items. If two people edit the same paragraph, the **last change to reach the file** can replace the other one.
+
+Suppose you add *Platform 2* to the meeting time while your train is offline. A friend adds *Look for the blue bag* to that paragraph a minute later. When you [reconnect](../01-start-here/04-devices.md#if-you-go-offline), your version can replace your friend’s, even though you typed first. Put the meeting time and what to look for on separate lines with **Enter**.
 
 Type `@` to refer to a person, page or date. A mention by itself won’t notify someone or give them access. [Send an invitation](../02-apps-and-files/03-sharing.md) first. For an ongoing discussion, [make a space in Community](05-community.md).
