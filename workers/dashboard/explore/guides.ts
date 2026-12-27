@@ -1,7 +1,7 @@
 // One set of pages for the reader, the static HTML (including when JavaScript is off) and the Markdown in /llms.txt.
 import { existsSync, readFileSync, readdirSync } from "node:fs";
 import { join, resolve } from "node:path";
-import type { Plugin } from "vite";
+import type { Plugin, ViteDevServer } from "vite";
 import { apiPagePath, docPages, guides, iconName, readme, render, type DocAssets } from "../../../apps/examples/gallery/doc-pages.ts";
 import { chapterOf, docPath, markdownPath, SECTIONS, type Doc, type Category } from "./doc-list.ts";
 import { portableMarkdown } from "../../../apps/examples/gallery/portable.ts";
@@ -20,6 +20,7 @@ const TIMETABLE = "/explore/docs/Timetable.pdf";
 const INDEX = "virtual:docs";
 const ARTICLES = "virtual:doc-articles";
 const CHAPTER = ARTICLES + "/";
+const isDocs = (id: string) => id === "\0" + INDEX || id === "\0" + ARTICLES || id.startsWith("\0" + CHAPTER);
 const NUMBERED = /^\d+-([\w-]+)$/;
 const ROUTE = /^#\/([\w-]+)(?:\/([\w-]+))?$/;
 
@@ -187,8 +188,14 @@ const listed = (index: Doc[]) =>
 /** The reader is built twice. The standalone site also writes the static files the worker serves to both. */
 export function docs(files = true): Plugin {
   const watched = new Set<string>();
+  let watcher: ViteDevServer["watcher"] | undefined;
   let pending: Promise<Content> | undefined;
-  const read = () => pending ??= pages((file) => watched.add(file));
+  // Each file once: on macOS Vite's watcher keeps another listener each time it is given a file it already watches.
+  const read = () => pending ??= pages((file) => {
+    if (watched.has(file)) return;
+    watched.add(file);
+    watcher?.add(file);
+  });
   let out = "";
   return {
     name: "alto-explore-docs",
@@ -196,12 +203,12 @@ export function docs(files = true): Plugin {
       out = resolve(config.root, config.build.outDir);
     },
     configureServer(server) {
+      watcher = server.watcher;
       server.middlewares.use(async (req, res, next) => {
         const path = req.url?.split("?")[0];
         if (!path || (path !== "/llms.txt" && !path.startsWith("/explore/docs/"))) return next();
         const library = await read().catch((error) => { next(error); });
         if (!library) return;
-        server.watcher.add([...watched]);
         const data = library.assets.get(path === "/llms.txt" ? "/explore/llms.txt" : path);
         if (!data) return next();
         res.setHeader("Content-Type", path.endsWith(".pdf") ? "application/pdf" : path.endsWith(".png") ? "image/png" : path.endsWith(".zip") ? "application/zip" : path.endsWith(".md") ? "text/markdown; charset=utf-8" : "text/plain; charset=utf-8");
@@ -212,10 +219,13 @@ export function docs(files = true): Plugin {
     watchChange(id) {
       if (watched.has(id)) pending = undefined;
     },
+    // Any of the files may change any of the modules. Not addWatchFile in load, which gives the watcher every file again.
+    hotUpdate({ file, modules }) {
+      if (watched.has(file)) return [...modules, ...[...this.environment.moduleGraph.idToModuleMap].filter(([id]) => isDocs(id)).map(([, module]) => module)];
+    },
     async load(id) {
-      if (id !== "\0" + INDEX && id !== "\0" + ARTICLES && !id.startsWith("\0" + CHAPTER)) return;
+      if (!isDocs(id)) return;
       const { index, articles } = await read();
-      for (const file of watched) this.addWatchFile(file);
       if (id === "\0" + INDEX) return `export default ${JSON.stringify(index)};`;
       if (id === "\0" + ARTICLES) {
         // Literal imports let Vite version and retry each chapter like any other lazy module.
