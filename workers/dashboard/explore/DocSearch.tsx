@@ -22,7 +22,7 @@ export function DocSearch({ go }: { go: (path: string) => void }) {
   function show() {
     setQuery("");
     setSelected(undefined);
-    if (index?.partial) setIndex(undefined);
+    setIndex((current) => current?.partial ? undefined : current);
     void openSearch().then(setIndex);
     dialog.current?.showModal();
     dialog.current?.querySelector("input")?.focus();
