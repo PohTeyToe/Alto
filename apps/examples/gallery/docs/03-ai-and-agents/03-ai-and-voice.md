@@ -11,7 +11,7 @@ You can use Alto without AI. To ask [Chat](01-ask-alto.md) a question or have it
 If you use Claude, [API billing is separate from your subscription](https://support.claude.com/en/articles/9876003-why-is-claude-api-usage-billed-separately-from-my-paid-claude-plan). [Create a Developer API key](https://platform.claude.com/docs/en/get-api-key) for one workspace. Paste it in Settings, never in a message.
 
 1. Sign in to Alto. Open the account menu and choose **Settings → AI & voice**.
-2. Under **Anthropic API key**, enter your key and choose **Save**. If your key is already on this device, check the last characters before choosing **Save to account**. Only save a key that belongs to you.
+2. Under **Anthropic API key**, enter your key and choose **Save**. If your key is already under **Key on this device**, check the last characters before choosing **Save to account**. Only save a key that belongs to you. You can enter your own above it instead.
 3. Open [Ask Alto](01-ask-alto.md#start-a-conversation), choose **+ → Ask** and send a short question. When Chat asks to use AI, check any daily limit before you choose **Allow**.
 
 ## Remove a key
@@ -19,7 +19,7 @@ If you use Claude, [API billing is separate from your subscription](https://supp
 In **Settings → AI & voice**, read the label before choosing **Remove**.
 
 - **Encrypted in your Alto account** means the key works wherever you sign in. Sign out to stop using it on this computer. **Remove** affects all your devices.
-- A key marked **Only on this device** or **Another key on this device** works while you’re signed out. On a borrowed computer, remove only the device keys you added and [sign out](../04-help/02-your-data.md#leave-a-shared-computer).
+- A key under **Key on this device** works while you’re signed out. On a borrowed computer, remove only the device keys you added and [sign out](../04-help/02-your-data.md#leave-a-shared-computer).
 
 If someone else could have seen your key, revoke it with the provider too.
 

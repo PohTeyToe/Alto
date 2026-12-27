@@ -408,7 +408,8 @@ function AiSection() {
             placeholder="Optional"
             value={ai.elevenlabsKey}
             onSave={(v) => saveAiSettings({ elevenlabsKey: v })}
-            help="Only needed for ElevenLabs transcription. Kept on this device, also when you sign out."
+            remove={FROM_DEVICE}
+            help="Only needed for ElevenLabs transcription. Kept on this device and used by whoever uses Alto here, signed in or not."
           />
         </>
       )}
@@ -729,9 +730,13 @@ function usesLine(c: CustomConnection, me: string): string {
   ].join(" · ");
 }
 
+/** A device's key goes from the device alone. */
+const FROM_DEVICE = "Remove from this device";
+
 /**
- * The one AI key. Signed in, AI calls use the account's key (shown only as its last four); a key only on this device
- * serves nothing then, so it says so and offers to save it to the account. Signed out, the device's key serves.
+ * The one AI key. Signed in, AI calls use the account's key (shown only as its last four). A key on this device serves
+ * nothing then and may be somebody else's: it has a row of its own, which offers to save it to the account by its email
+ * while that has none, and the person can enter their own above it all the same. Signed out, the device's key serves.
  */
 function AiKeyField({ local }: { local: string | undefined }) {
   const account = useAccount();
@@ -744,35 +749,42 @@ function AiKeyField({ local }: { local: string | undefined }) {
     load();
     return onCloudAiChanged(load);
   }, [signedIn]);
+  const email = account.status === "signed-in" ? account.user.email : null;
   const saved = signedIn && cloud?.key.saved;
-  // Signed in, the account has no key, and this device has one: it isn't used until it is saved to the account.
-  const deviceOnly = signedIn && cloud !== null && !cloud.key.saved && !!local;
-  // Both: this device's is another key, saved here signed out.
-  const another = saved && !!cloud.key.is && !!local;
+  // Not when the account's can't be told from this one (no `is`): it may be its copy.
+  const onDevice = signedIn && cloud && (!saved || cloud.key.is) ? local : undefined;
   return (
     <>
       <KeyField
         label="Anthropic API key"
         placeholder="sk-ant-…"
-        value={saved || (signedIn && !cloud) ? undefined : local}
+        value={signedIn ? undefined : local}
         display={saved ? `sk-ant-${cloud!.key.hint}` : undefined}
+        remove={signedIn ? undefined : FROM_DEVICE}
         onSave={async (v) => {
-          if (signedIn && v) await saveCloudKey(v);
-          else if (saved) await removeCloudKey();
-          else await saveAiSettings({ anthropicKey: v });
+          if (!signedIn) await saveAiSettings({ anthropicKey: v });
+          else if (v) await saveCloudKey(v);
+          else await removeCloudKey();
         }}
-        action={deviceOnly ? { label: "Save to account", run: () => saveCloudKey(local!) } : undefined}
         help={
           !signedIn
             ? "On this device. Used while you're signed out."
             : saved
               ? "Encrypted in your Alto account. Used on every device and in the cloud."
-              : deviceOnly
-                ? "Only on this device, and not in use while you're signed in. Save it to your account to use it."
-                : "Saved encrypted to your Alto account, for every device and the cloud."
+              : "Saved encrypted to your Alto account, for every device and the cloud."
         }
       />
-      {another && <KeyField label="Another key on this device" placeholder="" value={local} onSave={() => saveAiSettings({ anthropicKey: undefined })} help="Only here, and used while you're signed out." />}
+      {onDevice && (
+        <KeyField
+          label="Key on this device"
+          placeholder=""
+          value={onDevice}
+          remove={FROM_DEVICE}
+          onSave={() => saveAiSettings({ anthropicKey: undefined })}
+          action={saved ? undefined : { label: "Save to account", run: () => saveCloudKey(onDevice) }}
+          help={`Saved on this device and not in use while you're signed in.${saved ? "" : ` If it's yours, save it to ${email ?? "your account"}. It then goes from this device.`}`}
+        />
+      )}
     </>
   );
 }
@@ -784,6 +796,7 @@ function KeyField({
   display,
   onSave,
   action,
+  remove = "Remove",
   help,
 }: {
   label: string;
@@ -794,6 +807,8 @@ function KeyField({
   onSave: (v: string | undefined) => Promise<void>;
   /** One more step for a saved value, beside Remove (an AI key only on this device: Save to account). */
   action?: { label: string; run: () => Promise<void> };
+  /** What Remove is called. */
+  remove?: string;
   help: string;
 }) {
   const [draft, setDraft] = useState("");
@@ -815,7 +830,7 @@ function KeyField({
       <label className={settingsRow}>
         <span>{label}</span>
         {value || display ? (
-          <span className={settingsSaved}>
+          <span className={`${settingsSaved} flex-wrap justify-end`}>
             <code>{display ?? maskKey(value)}</code>
             {action && (
               <button type="button" onClick={() => void done(action.run())}>
@@ -823,7 +838,7 @@ function KeyField({
               </button>
             )}
             <button type="button" className={ghostButton} onClick={() => void save(undefined)}>
-              Remove
+              {remove}
             </button>
           </span>
         ) : (
