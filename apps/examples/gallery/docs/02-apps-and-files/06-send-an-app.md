@@ -1,6 +1,6 @@
 # Move or send an app
 
-You can give a friend your scorekeeper without publishing it. Choose what they’ll get.
+You can give a friend your scorekeeper without publishing it. Choose what they’ll get, then send them [instructions for opening it](08-open-a-link.md).
 
 | What they need | What to send |
 | --- | --- |

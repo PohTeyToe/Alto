@@ -12,7 +12,7 @@ Home holds your shortcuts. Tabs hold what’s open. Library lets you find a file
 
 ![Two plus buttons on a phone. Alto’s is next to All tabs. Library’s is next to the grid, with its menu open.](../screens/upload.png)
 
-- The **+** in the **top bar** opens a new Alto tab. Type part of a name to find an app, file or setting, or choose **App file** to [open a `.wbn`](../02-apps-and-files/01-apps.md#open-an-app-from-somewhere-else). On a computer, **New** in the sidebar opens the same tab.
+- The **+** in the **top bar** opens a new Alto tab. Type part of a name to find an app, file or setting, or choose **App file** to [open a `.wbn`](../02-apps-and-files/08-open-a-link.md#i-got-a-download). On a computer, **New** in the sidebar opens the same tab.
 - **Inside Library**, use the lower **+** to make a folder or [upload a photo or PDF](../02-apps-and-files/05-upload.md). Check the folder name at the bottom left before you upload.
 
 ## Make a file easy to reach

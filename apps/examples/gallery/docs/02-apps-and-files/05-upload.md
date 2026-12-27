@@ -31,4 +31,4 @@ They can [accept on Home](03-sharing.md#open-an-invitation) with their Alto acco
 - The limit is **500 MB per file**. A Markdown document above **900 KiB** opens in Preview.
 - If you lose the connection, check the destination for files that finished before trying the rest again.
 
-An Alto app bundle (`.wbn`) has its own [Open an app](01-apps.md#open-an-app-from-somewhere-else) flow.
+If someone sent you a `.wbn` or a ZIP, [check what’s inside first](08-open-a-link.md#i-got-a-download).

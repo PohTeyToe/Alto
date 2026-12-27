@@ -167,7 +167,7 @@ export function docPages(sources: Record<string, string>, assets: DocAssets): { 
 /** The reading order is independent of file paths so a page can move without breaking inbound links. */
 const SECTIONS = [
   ["use", "Start here", "what-is-alto", "first-board", "sign-in", "home"],
-  ["use", "Files and sharing", "files-and-drafts", "project-folder", "sharing", "upload", "copies-and-trash"],
+  ["use", "Files and sharing", "files-and-drafts", "project-folder", "sharing", "open-a-link", "upload", "copies-and-trash"],
   ["use", "App guides", "apps", "send-an-app", "stickies", "canvas-board", "pages-comments", "frame-export", "slides-deck", "community"],
   ["use", "AI and agents", "ask-alto", "make-an-app", "ai-and-voice", "connect-an-agent", "agents"],
   ["use", "Accounts and devices", "accounts", "devices", "app-permissions"],

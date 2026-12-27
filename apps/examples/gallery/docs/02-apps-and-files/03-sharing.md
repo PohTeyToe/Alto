@@ -1,6 +1,8 @@
 # Share a file
 
-For a private invitation, share a file from **Alto cloud** with someone by name. You’ll each need an [Alto account](../01-start-here/02-sign-in.md), which includes joining Alto’s Discord during the alpha. Choose **Viewer** if they only need to read.
+To share a file privately, invite someone by name from **Alto cloud**. Choose **Viewer** if they only need to read. You’ll each need an [Alto account](../01-start-here/02-sign-in.md), which includes joining Alto’s Discord during the alpha.
+
+If someone sent **you** a file, [open their link or download](08-open-a-link.md).
 
 **Not signed in?** Sharing takes an account. Choose **Share** and then **Sign in**. A board or document you started on this device moves into your account when you open it again. Then choose **Share** once more.
 
@@ -29,7 +31,7 @@ If you expect to [lose your connection](../01-start-here/04-devices.md#if-you-go
 
 Use a link only if everyone it gets forwarded to may join. In **Share**, find **Link access**. Choose **Anyone with the link can view** or **Anyone with the link can edit**, then **Copy invite link** there. Check the expiry date if one is shown. Send the whole link, including everything after `#`.
 
-If someone sends you a link, [sign in](../01-start-here/02-sign-in.md) if asked. When Alto asks **Join this shared file?**, check the app and sender. Joining lets the people on the file see your name, handle and picture. Choose **Join** to continue or **Not now** to decline.
+If someone sends you a link, [sign in](../01-start-here/02-sign-in.md) if asked. When Alto asks **Join this shared file?**, check the app and make sure you trust the person who sent the link. Choose **Join** to share your [name, handle and picture](08-open-a-link.md#join-this-shared-file) with the people on the file, or **Not now** to decline.
 
 ## Stop sharing
 

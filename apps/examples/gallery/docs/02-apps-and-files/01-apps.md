@@ -1,6 +1,6 @@
 # Find and manage apps
 
-Use Explore to find a tool for the job. You can also open a file someone sends you, try the app that comes with it and decide later whether to keep the app on Home.
+Use Explore to find a tool for the job. You can also [open a link or file someone sent](08-open-a-link.md), try the app and decide later whether to keep it on Home.
 
 ## Pick an app
 
@@ -22,7 +22,9 @@ An app can read what you give it and may send data to other services. Check **Ap
 
 ## Open an app from somewhere else
 
-For an Alto app file (`.wbn`), choose **New** in the sidebar or **+** in the top bar, then **App file**. On a computer you can also drop the file onto Home. If the publisher gives you an app’s web address, use **Open by URL**. This follows what the publisher serves there. Some websites don’t support being opened this way. For a shared document, open the [file link](03-sharing.md) itself.
+For an [app page or `.wbn` download](08-open-a-link.md), use **Open in Alto** on the page or **App file** in a new tab. On a computer you can also drop a `.wbn` onto Home.
+
+For a web app you visit at its own address, choose **Open by URL** in a new tab. This follows what the publisher serves there. Some websites don’t support it.
 
 If Alto says **It came from a link**, check the app’s name. Choose **Open** to pick a file or make one. Some apps ask you to **Sign in** first.
 

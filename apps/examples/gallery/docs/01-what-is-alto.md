@@ -2,7 +2,7 @@
 
 Alto is a desktop in your browser. Open an app to make something, then choose who can work on it with you. For example, you and a friend can each open Canvas, draw on the same map and keep your other boards private.
 
-[Make your first board](01-start-here/01-first-board.md) with no account. You can also [make an app of your own](05-building-apps/00-build-an-app.md).
+[Make your first board](01-start-here/01-first-board.md) with no account, or [open a link or file someone sent](02-apps-and-files/08-open-a-link.md).
 
 ## Find your way around
 
