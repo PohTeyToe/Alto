@@ -71,7 +71,7 @@ import { createContext, Fragment, useContext, useEffect, useLayoutEffect, useRef
 import { createPortal, flushSync } from "react-dom";
 import { shownExtension } from "alto-ui/file-kinds";
 import { canMove, daysLeft, fileKind, formatSize, isDraft, ownsFile, pathTo } from "alto-ui/files";
-import { appAwaited, appFiles, appsOf, appUnlisted, authorOf, awaited, changedAt, fromOf, countIn, countOf, downloadsFiles, dropsNot, dropWord, dropWordOf, entryOf, pinsIn, filesOf, filters, folderId, folderInOrder, groupsOf, hasLink, hostLabel, isCounted, items, keepsLooks, seenAt, makesApps, homeable, movesAppsHome, saysFrom, othersComing, movesNot, moveTargets, onHome, takesOffHome, NO_FILTER, opensInTrash, peopleIn, placeName, holderOf, placeOf, roleOf, ROLES, samePlace, sharedTargets, sharingOf, sharingUnknown, type sortsOf, whereIs, accountOn, saysTools, trashUnread, unlisted, says, authorIn, updateWord, type Choices, type Entry, type FileEntry, type Filter, type FilterBy, type Order, type Place, type SortBy, listsApps } from "./files";
+import { appAwaited, appFiles, appsOf, appUnlisted, authorOf, awaited, changedAt, fromOf, countIn, countOf, downloadsFiles, exportable, dropsNot, dropWord, dropWordOf, entryOf, pinsIn, filesOf, filters, folderId, folderInOrder, groupsOf, hasLink, hostLabel, isCounted, items, keepsLooks, seenAt, makesApps, homeable, movesAppsHome, saysFrom, othersComing, movesNot, moveTargets, onHome, takesOffHome, NO_FILTER, opensInTrash, peopleIn, placeName, holderOf, placeOf, roleOf, ROLES, samePlace, sharedTargets, sharingOf, sharingUnknown, type sortsOf, whereIs, accountOn, saysTools, trashUnread, unlisted, says, authorIn, updateWord, type Choices, type Entry, type FileEntry, type Filter, type FilterBy, type Order, type Place, type SortBy, listsApps } from "./files";
 import { FilePreview } from "./file-preview";
 import { STORE_NAME } from "../../../workers/dashboard/src/name";
 import { fileIcon } from "alto-ui/file-icon";
@@ -776,7 +776,7 @@ function EntryItems({ entry }: { entry: Entry }) {
     return (
       <>
         <Item icon={ArrowUpRight01Icon} shortcut="enter" onSelect={() => b.open(entry)}>Open</Item>
-        {!inDrafts(b) && <Item icon={placeIcon({ at: "drafts" })} onSelect={() => b.go({ at: "drafts" }, entry.id)}>Show in Drafts</Item>}
+        {!inDrafts(b) && <Item icon={placeIcon({ at: "drafts" })} onSelect={() => b.go({ at: "drafts" }, entry.id)}>Show in App drafts</Item>}
         <InfoItem select={entry.id} />
       </>
     );
@@ -810,13 +810,13 @@ function EntryItems({ entry }: { entry: Entry }) {
       {canMove(index, f) && <Item icon={FolderExportIcon} onSelect={() => b.move(entry)}>Move to…</Item>}
       {/* A copy on its host: a duplicate, or into a fork of its app on this device (Alto asks before that one). */}
       {owner && inCloud && <Item icon={Copy01Icon} onSelect={() => b.fork(f)}>Duplicate</Item>}
-      {owner && inCloud && downloadsFiles(index) && <Item icon={Download01Icon} onSelect={() => b.download(f)}>Download a copy</Item>}
+      {owner && inCloud && downloadsFiles(index) && <Item icon={Download01Icon} disabled={!exportable(index, f)} end={!exportable(index, f) && NO_EXPORT} onSelect={() => b.download(f)}>Export data (.zip)</Item>}
       {f.forks?.map((fork) => (
         <Item key={fork.did} icon={GitForkIcon} onSelect={() => b.fork(f, fork.did)}>Fork into {fork.name}…</Item>
       ))}
       {(inCloud || f.url || f.openWeb) && <Line />}
       {inCloud && <Item icon={UserAdd01Icon} onSelect={() => b.share(f)}>Share…</Item>}
-      {f.url && <Item icon={Link01Icon} onSelect={() => b.copyLink(f)}>Copy link</Item>}
+      {f.url && <Item icon={Link01Icon} onSelect={() => b.copyLink(f)}>Copy file address</Item>}
       {f.openWeb && <Item icon={SquareLock02Icon} onSelect={() => b.closeWeb(f)}>Close to the web</Item>}
       <DropItem entry={entry} />
     </>
@@ -904,6 +904,9 @@ function useDoings(entries: Entry[]): Doing[] {
   ];
 }
 
+/** Beside Export data, for an app that works with an outside service. */
+const NO_EXPORT = "Not for this app yet";
+
 /** What can be done with several things at once. What only some of them can have done says how many it is for. */
 function SeveralItems({ entries }: { entries: Entry[] }) {
   const b = useBrowse();
@@ -915,6 +918,7 @@ function SeveralItems({ entries }: { entries: Entry[] }) {
   const off = takesOffHome(index) && homes.every((e) => onHome(e.kind === "folder" ? e.folder : e.kind === "app" ? e.app : (e as FileEntry).file));
   const files = entries.flatMap((e) => (e.kind === "file" ? [e.file] : []));
   const mine = files.filter((f) => ownsFile(index, f) && f.host === "cloud" && !f.install && !f.workspace);
+  const exported = mine.filter((f) => exportable(index, f));
   const linked = files.filter((f) => f.url);
   return (
     <>
@@ -922,8 +926,8 @@ function SeveralItems({ entries }: { entries: Entry[] }) {
       {homes.length > 0 && <Item icon={Home01Icon} end={part(homes)} onSelect={() => b.homeAll(homes, !off)}>{off ? "Remove from Home" : "Add to Home"}</Item>}
       {doings.map((d) => !d.danger && !d.not && <Item key={d.label} icon={d.icon} end={d.icon === PinIcon ? part(entries.filter((e) => canPin(index, e))) : undefined} onSelect={d.run}>{d.label}</Item>)}
       {mine.length > 0 && <Item icon={Copy01Icon} end={part(mine)} onSelect={() => b.forkAll(mine)}>Duplicate</Item>}
-      {mine.length > 0 && downloadsFiles(index) && <Item icon={Download01Icon} end={part(mine)} onSelect={() => b.downloadAll(mine)}>Download copies</Item>}
-      {linked.length > 0 && <Item icon={Link01Icon} end={part(linked)} onSelect={() => b.copyLinks(linked)}>{linked.length > 1 ? "Copy links" : "Copy link"}</Item>}
+      {mine.length > 0 && downloadsFiles(index) && <Item icon={Download01Icon} disabled={!exported.length} end={exported.length ? part(exported) : NO_EXPORT} onSelect={() => b.downloadAll(exported)}>Export data (.zip)</Item>}
+      {linked.length > 0 && <Item icon={Link01Icon} end={part(linked)} onSelect={() => b.copyLinks(linked)}>{linked.length > 1 ? "Copy file addresses" : "Copy file address"}</Item>}
       <Item icon={Cancel01Icon} shortcut="esc" onSelect={() => b.mark([])}>Deselect</Item>
       {doings.map((d) => d.danger && !d.not && (
         <Fragment key={d.label}>
@@ -1981,7 +1985,7 @@ function Details({ entry, picked }: { entry: NotApp | undefined; picked: boolean
           </Fact>
         )}
         {f.url && (
-          <Fact name="Link" note={f.url}>
+          <Fact name="File address" note={f.url}>
             <button type="button" className="outline-btn" onClick={() => b.copyLink(f)}>
               Copy
             </button>

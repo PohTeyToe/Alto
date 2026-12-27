@@ -17,7 +17,7 @@ Some apps ask for a name up front. Others, like Stickies, take you back to one b
 
 In Alto cloud, a new document can already be keeping changes before you choose a name and folder. Look in **Recents** or **Library → Files** for the app’s name or *Untitled*. A draft is marked **Draft**. Open it and use **Save**, or choose **Move to…** in its menu and pick a folder. Sharing a draft also asks you to save it.
 
-The **Drafts** section in Library is for **apps you’re building**. Your document drafts are among your files.
+The **App drafts** section in Library is for **apps you’re building**. Your document drafts are among your files.
 
 ## Check the location
 

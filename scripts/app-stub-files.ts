@@ -27,12 +27,12 @@ const onHome = { onHome: true };
 const leave = { drop: "leave" };
 const remove = { drop: "remove" };
 /** The apps here, all but Slides on Home (in no SDK type yet). */
-const listed = (name: string, description: string, days: number, version: string) => ({ key: `app:${name.toLowerCase()}`, ...app(name), by: name === "Board" ? "by example.com" : name === "Notes" ? "Made on this device" : "by alto-os.com ✓", ...(name === "Board" || name === "Notes" ? {} : { verified: true as const }), description, version, ...(name === "Notes" ? {} : { servedBy: "bundles.cdn.auiusercontent.com" }), category: name === "Notes" ? null : name === "Board" ? "Planning" : "Write", from: name === "Notes" ? "file" : name === "Slides" ? "draft" : "catalog", source: name === "Notes" ? "Uploaded file" : `did:web:alto-os.com:apps:${name.toLowerCase()}`, added: now - days * DAY, startPage: name !== "Notes", ...remove, forkable: true as const, sandbox: true as const, ...(name === "Slides" ? {} : onHome) });
+const listed = (name: string, description: string, days: number, version: string) => ({ key: `app:${name.toLowerCase()}`, ...app(name), by: name === "Board" ? "by example.com" : name === "Notes" ? "Made on this device" : "by alto-os.com ✓", ...(name === "Board" || name === "Notes" ? {} : { verified: true as const }), description, version, ...(name === "Notes" ? {} : { servedBy: "bundles.cdn.auiusercontent.com" }), category: name === "Notes" ? null : name === "Board" ? "Planning" : "Write", from: name === "Notes" ? "file" : name === "Slides" ? "draft" : "catalog", source: name === "Notes" ? "Uploaded file" : `did:web:alto-os.com:apps:${name.toLowerCase()}`, added: now - days * DAY, startPage: name !== "Notes", ...remove, forkable: true as const, ...(name === "Board" ? { noExport: true as const } : {}), sandbox: true as const, ...(name === "Slides" ? {} : onHome) });
 
 /** The store's and the repository's apps that aren't here (in no SDK type yet): Preview has no build, and Stickies is on Home from another device. */
 const other = (name: string, description: string, from: "catalog" | "repo", version?: string, more?: { otherDevice: true; onHome?: true }) => ({ ...more, key: `other:${app(name).did}`, ...app(name), by: "by alto-os.com", description, version, ...(version ? { sandbox: true as const } : { soon: true as const }), category: from === "catalog" ? "Notes" : null, from });
 
-const index: FileIndex & { otherApps: ReturnType<typeof other>[]; apps: ReturnType<typeof listed>[]; store: true; newApp: true; newLocation: true; pages: true; offHome: true; tools: true; updates: true; permissions: true; connections: true; dependencies: true; publisher: true; uploads: true; opensHere: true; previews: true; several: true; appsHome: true; drafts: { key: string; name: string; edited: number; added?: true }[]; favorites: string[]; account: { name: string; host: string } | null } = {
+const index: FileIndex & { otherApps: ReturnType<typeof other>[]; apps: ReturnType<typeof listed>[]; store: true; newApp: true; newLocation: true; pages: true; offHome: true; tools: true; updates: true; permissions: true; connections: true; dependencies: true; publisher: true; uploads: true; downloads: true; opensHere: true; previews: true; several: true; appsHome: true; drafts: { key: string; name: string; edited: number; added?: true }[]; favorites: string[]; account: { name: string; host: string } | null } = {
   store: true,
   pages: true,
   newApp: true,
@@ -45,6 +45,7 @@ const index: FileIndex & { otherApps: ReturnType<typeof other>[]; apps: ReturnTy
   dependencies: true,
   publisher: true,
   uploads: true,
+  downloads: true,
   opensHere: true,
   previews: true,
   several: true,
@@ -256,6 +257,8 @@ alto.files.openInApp = async (key) => {
     index.apps = index.apps.filter((a) => a.key !== key.slice("remove:".length));
     return;
   }
+  // Alto saves it and says so; here nothing is saved.
+  if (key.startsWith("download:")) return;
   if (key.startsWith("drop:")) {
     const keys = JSON.parse(key.slice("drop:".length)) as string[];
     index.apps = index.apps.filter((a) => !keys.includes(a.key));

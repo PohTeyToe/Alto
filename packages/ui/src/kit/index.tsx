@@ -671,8 +671,8 @@ export function Dialog({ open, onOpenChange, title, about, foot, width = 400, re
   );
 }
 
-/** The question before something is gone. `action` names what is done, as its button says it; it closes once that is. */
-export function Confirm({ open, onOpenChange, title, action, refocus, onAction, children }: { open: boolean; onOpenChange: (open: boolean) => void; title: string; action: string; refocus?: () => HTMLElement | null; onAction: () => unknown; children: ReactNode }) {
+/** The question before something is gone, or, `harmless`, before something else worth a word. `action` names what is done, as its button says it; it closes once that is. */
+export function Confirm({ open, onOpenChange, title, action, harmless, refocus, onAction, children }: { open: boolean; onOpenChange: (open: boolean) => void; title: string; action: string; harmless?: boolean; refocus?: () => HTMLElement | null; onAction: () => unknown; children: ReactNode }) {
   return (
     <AlertDialog open={open} onOpenChange={(next) => onOpenChange(next)}>
       <AlertDialogBackdrop className="confirm-scrim" />
@@ -681,7 +681,7 @@ export function Confirm({ open, onOpenChange, title, action, refocus, onAction, 
         <AlertDialogDescription>{children}</AlertDialogDescription>
         <div>
           <AlertDialogClose className="outline-btn">Cancel</AlertDialogClose>
-          <AlertDialogClose className="solid-btn is-danger" action={async () => void (await onAction())}>
+          <AlertDialogClose className={harmless ? "solid-btn" : "solid-btn is-danger"} action={async () => void (await onAction())}>
             {action}
           </AlertDialogClose>
         </div>

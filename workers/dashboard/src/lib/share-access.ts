@@ -24,7 +24,7 @@ export function linkAccess(links: ShareLinkRow[]): LinkAccess {
   return roles.has("editor") ? "editor" : roles.has("viewer") ? "viewer" : "none";
 }
 
-/** The link "Copy link" copies for an access: the newest live one of its role that has a key to copy. */
+/** The link "Copy invite link" copies for an access: the newest live one of its role that has a key to copy. */
 export function linkToCopy(links: ShareLinkRow[], access: LinkAccess): ShareLinkRow | undefined {
   if (access === "none") return undefined;
   return live(links)

@@ -22,7 +22,7 @@ const names: Record<string, string[]> = {
   "devices#get-the-mac-app": ["mac", "macos", "desktop app", "download alto"],
   "accounts#add-a-different-host": ["custom host", "bring your own host", "self hosting"],
   "files-and-drafts": ["files", "my files", "save", "library"],
-  "copies-and-trash#download-a-copy": ["backup", "back up", "export data"],
+  "copies-and-trash#export-data-zip": ["backup", "back up", "download a copy"],
   "copies-and-trash#find-a-missing-file": ["missing file", "lost file", "lost work", "changes disappeared"],
   "copies-and-trash#restore-from-trash": ["undelete", "recover deleted file"],
   "your-data#close-your-account": ["delete account", "account deletion"],

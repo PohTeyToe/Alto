@@ -20,6 +20,7 @@
 // out, and one replaced half way ends the download with an error.
 import type { Deployed } from "./deploy";
 import { SKIPPED } from "./fork-copy";
+import { worksOutside } from "../dashboard/src/lib/works-outside";
 
 export const EXPORT_LIMITS = {
   /** Attachments in one download, in bytes: the room every file has. */
@@ -28,14 +29,11 @@ export const EXPORT_LIMITS = {
   blobParts: 8000,
 } as const;
 
-/** Whether the build works with a service outside Alto: it lists hosts, or uses connections. */
-export const worksOutside = (build: Pick<Deployed, "network" | "connections">): boolean => build.network === "public" || build.network.length > 0 || !!build.connections;
-
 /** Why a call may not download the file, if it may not. */
 export function exportRefusal(method: string, isOwner: boolean, running?: Pick<Deployed, "network" | "connections">): { code: string; message: string; status: number } | undefined {
   if (method !== "GET") return { code: "method", message: "GET.", status: 405 };
-  if (!isOwner) return { code: "forbidden", message: "Only the file's owner can download it.", status: 403 };
-  if (!running || worksOutside(running)) return { code: "no-export", message: "This file's app works with an outside service, so its files can't be downloaded yet.", status: 409 };
+  if (!isOwner) return { code: "forbidden", message: "Only the file's owner can export its data.", status: 403 };
+  if (!running || worksOutside(running)) return { code: "no-export", message: "This file's app works with an outside service, so its files' data can't be exported yet.", status: 409 };
   return undefined;
 }
 
@@ -194,8 +192,8 @@ export class Spool extends DurableObject {
 /** The copy's own words on what is in it. */
 export const readme = (title: string, app: string, made: string) => `${title}
 
-This is a copy of one file from Alto, made ${made} with the app ${app}.
-You don't need Alto to read it.
+This is the data of one file from Alto, exported ${made} from the app ${app}.
+You don't need Alto to read it, and Alto can't open it as a file again.
 
 database.sql  The file's data, as SQL. It is plain text. To open it as a SQLite database:
               sqlite3 -safe file.db < database.sql

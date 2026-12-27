@@ -11,11 +11,11 @@ For a private invitation, share a file from **Alto cloud** with someone by name.
 3. Check the role before choosing **Invite**. **Editor** can make changes. **Viewer** can read. Only the owner manages access.
 4. Check **People**. If the invitation is pending, they get access when they choose **Accept** on Home. You can **Withdraw** it before then.
 
-To send someone who already has access straight to the file, choose **Copy link** in Library’s file menu. That shortcut doesn’t grant a new person access.
+To send someone who already has access straight to the file, choose **Copy file address** in Library’s file menu. That address doesn’t grant a new person access.
 
 ## Let people join with a link
 
-Use a link only if everyone it gets forwarded to may join. In **Share**, find **Link access**. Choose **Anyone with the link can view** or **Anyone with the link can edit**, then **Copy link** there. Check the expiry date if one is shown. Send the whole link, including everything after `#`.
+Use a link only if everyone it gets forwarded to may join. In **Share**, find **Link access**. Choose **Anyone with the link can view** or **Anyone with the link can edit**, then **Copy invite link** there. Check the expiry date if one is shown. Send the whole link, including everything after `#`.
 
 If someone sends you a link, [sign in](../01-start-here/02-sign-in.md) if asked. When Alto asks **Join this shared file?**, check the app and sender. Joining lets the people on the file see your name, handle and picture. Choose **Join** to continue or **Not now** to decline.
 

@@ -5,7 +5,7 @@ If you already use an assistant that supports remote **MCP** servers and OAuth, 
 ## Try it with a note
 
 1. [Upload a small Markdown file](../02-apps-and-files/05-upload.md) with a few lines of sample text. Use something you’re happy to send to your AI provider.
-2. In **Library**, open the file’s menu and choose **Copy link**. Use this address, without a sharing key. A link for joining a file or a tab address starting with `/apps/` won’t work here.
+2. In **Library**, open the file’s menu and choose **Copy file address**. Use this address, without a sharing key. A link for joining a file or a tab address starting with `/apps/` won’t work here.
 3. In the assistant’s settings, add a remote HTTP MCP server. Paste the file address and append `/mcp`. For example, if the address ends in `/sam/trip.md`, the server address ends in `/sam/trip.md/mcp`.
 4. Follow the sign-in prompt. Check your account, the file, the agent and where Alto will send you back. Choose **Allow** only for a request you started.
 5. Ask *Use the Markdown read tool and tell me how many lines are in this note. Leave the note unchanged.* Compare its answer with your file.

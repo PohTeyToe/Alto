@@ -221,7 +221,7 @@ export async function storeApp(c: CatalogApp, opened?: Opened): Promise<AppSumma
 }
 
 /**
- * A store app's newest build, whole, for a copy of it (Developer's fork into Drafts, dev-apps.ts forkToDraft): the
+ * A store app's newest build, whole, for a copy of it (Developer's fork into App drafts, dev-apps.ts forkToDraft): the
  * build its feed lists, checked as appBytes checks one (signed as this app, and the build the feed names), with the
  * release it is. Nothing is added to the person's apps.
  */

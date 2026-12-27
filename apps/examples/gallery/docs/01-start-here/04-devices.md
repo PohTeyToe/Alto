@@ -6,7 +6,7 @@ Open [alto-os.com](https://alto-os.com/) in a browser on a phone or computer. Yo
 
 1. On the first device, open **Library** and check the file’s [location](../02-apps-and-files/02-files-and-drafts.md#check-the-location). If it says **This device**, the other device won’t have it. [Bring a board into your account](02-sign-in.md#bring-a-board-with-you) first.
 2. [Sign in](02-sign-in.md) on the second device with the same account. Open **Library** and look under the same account or host.
-3. Open the file and check your last change before you put away the first device. An app draft in **Library → Drafts** stays in the browser where you made it.
+3. Open the file and check your last change before you put away the first device. An app draft in **Library → App drafts** stays in the browser where you made it.
 
 ## Add Alto to an iPhone or iPad
 

@@ -175,10 +175,10 @@ async function deleteFile(f: IndexedFile) {
 async function copyLink(listed: IndexedFile) {
   // Its address now: the list may have changed under an open menu (a folder renamed).
   const f = index?.files.find((x) => x.key === listed.key);
-  if (!f?.url) return say(`${listed.title} has no link now.`);
+  if (!f?.url) return say(`${listed.title} has no address now.`);
   try {
     await copyText(f.url);
-    say(`Link to ${f.title} copied. It opens for people the file is shared with.`);
+    say(`File address of ${f.title} copied. It opens for people the file is shared with.`);
   } catch {
     say(f.url);
   }
@@ -204,7 +204,7 @@ function fileItems(f: IndexedFile): Item[] {
     ...(owner || (f.host === "device" && !f.workspace) ? [{ label: "Rename…", run: () => void renameFile(f) }] : []),
     ...(canMove(index, f) ? [{ label: "Move to…", run: () => void moveFile(f) }] : []),
     ...(f.host === "cloud" && !f.install && !f.workspace ? [{ label: "Share…", run: () => void alto.files.share(f.key).catch((e: Error) => say(e.message)) }] : []),
-    ...(f.url ? [{ label: "Copy link", run: () => void copyLink(f) }] : []),
+    ...(f.url ? [{ label: "Copy file address", run: () => void copyLink(f) }] : []),
     // A copy on its host: a duplicate, or into a fork of its app on this device (Alto asks before that one).
     ...(owner && f.host === "cloud" && !f.install && !f.workspace ? [{ label: "Duplicate", run: () => void forkFile(f) }] : []),
     ...(f.forks ?? []).map((fork) => ({ label: `Fork into ${fork.name}…`, run: () => void forkFile(f, fork.did) })),

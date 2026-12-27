@@ -1,4 +1,4 @@
-// What Browse shows, from alto.files.all(): the places in its sidebar (Library, Recents, Applications, Drafts, Home,
+// What Browse shows, from alto.files.all(): the places in its sidebar (Library, Recents, Applications, App drafts, Home,
 // Files, Shared, Trash, and each host), and what is in one of them. The files are their hosts': a name and a folder are what the host keeps. Never a file's data.
 import { alto, type FileIndex, type IndexedFile, type IndexedFolder, type TrashedFile } from "@alto-os/sdk";
 import { findByName } from "alto-ui/find";
@@ -66,8 +66,10 @@ export const accountOn = (index: FileIndex, host: string) => {
 };
 /** Whether the shell takes a file or a folder off Home for Browse (its `offHome`, in no SDK type yet). */
 export const takesOffHome = (index: FileIndex) => (index as { offHome?: true }).offHome === true;
-/** Whether the shell saves a copy of a file to this device (its `downloads`, in no SDK type yet). */
+/** Whether the shell exports a file's data to this device (its `downloads`, in no SDK type yet). */
 export const downloadsFiles = (index: FileIndex) => (index as { downloads?: true }).downloads === true;
+/** Whether it does for this one: not for an app that works with an outside service (its row's `noExport`). An older shell says so only once asked. */
+export const exportable = (index: FileIndex, file: IndexedFile) => !appsOf(index)?.find((a) => a.did === file.app.did)?.noExport;
 /** The same for an app (its `appsHome`, in no SDK type yet), which it puts back there too. */
 export const movesAppsHome = (index: FileIndex) => (index as { appsHome?: true }).appsHome === true;
 /** What the person pinned, by the ids of entries, the oldest first (the shell's `favorites`, in no SDK type yet). Undefined from an older shell, which keeps none. */
@@ -296,7 +298,7 @@ export function sortsOf(index: FileIndex | undefined, place: Place, query: strin
   // What only an app has: anything else comes after them.
   const ofApps = listsApps(place, query)
     ? [
-        ...(!index || saysFrom(index, entries) ? [{ value: "from" as const, label: "Source", ways: ["Drafts first", "Drafts last"] as [string, string] }] : []),
+        ...(!index || saysFrom(index, entries) ? [{ value: "from" as const, label: "Source", ways: ["App drafts first", "App drafts last"] as [string, string] }] : []),
         { value: "author" as const, label: "Author", ways: AZ },
         { value: "category" as const, label: "Category", ways: AZ },
       ]
@@ -373,7 +375,7 @@ export interface Facet {
 }
 const say = (...labels: (string | false | undefined)[]): Choice[] => labels.flatMap((label) => (label ? [{ value: label, label }] : []));
 
-const KINDS = { location: "Locations", folder: "Folders", app: "Applications", draft: "Drafts", file: "Files", trashed: "Files" };
+const KINDS = { location: "Locations", folder: "Folders", app: "Applications", draft: "App drafts", file: "Files", trashed: "Files" };
 export const ROLES = { owner: "Owner", editor: "Can edit", viewer: "Can view" };
 const SHARING = { none: "Only you", people: "Shared with people", link: "Shared by link", web: "Open to the web" };
 const SIZES = ["Under 10 KB", "10 to 100 KB", "100 KB to 1 MB", "Over 1 MB"];
@@ -512,7 +514,7 @@ export const entryOf = (index: FileIndex, id: string): Entry | undefined => {
   return folder ? folderEntry(folder) : file ? fileEntry(file) : [...locationEntries(index), ...appEntries(index), ...draftEntries(index), ...otherEntries(index)].find((e) => e.id === id);
 };
 
-const NAMES = { library: "Library", recents: "Recents", apps: "Applications", drafts: "Drafts", home: "Home", files: "Files", shared: "Shared", trash: "Trash" };
+const NAMES = { library: "Library", recents: "Recents", apps: "Applications", drafts: "App drafts", home: "Home", files: "Files", shared: "Shared", trash: "Trash" };
 /** A place's name: the folder's, or its host's at the top. */
 export function placeName(index: FileIndex | undefined, place: Place): string {
   if (place.at !== "folder") return NAMES[place.at];

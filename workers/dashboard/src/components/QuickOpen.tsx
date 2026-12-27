@@ -124,7 +124,7 @@ export function useFound(query: string) {
       { ...app, key: "app:store", name: storePlace.name, finds: `${storePlace.name} ${STORE.name} App Store`, meta: "Apps to add to Alto.", icon: storePlace, open: async () => ({ path: STORE_PATH }) },
     ],
     // A dev app put on the home screen is that app there (an App hit), not a draft, as Home and Developer count it.
-    drafts.filter((d) => !promotedApp(d, installed)).map((d) => ({ key: `draft:${d.id}`, group: "Drafts", name: d.name, meta: "A draft in Dev.", does: "Open in Dev", icon: { name: d.name, icon: d.icon, appKey: d.id }, open: async () => ({ path: `/dev/${d.id}` }) })),
+    drafts.filter((d) => !promotedApp(d, installed)).map((d) => ({ key: `draft:${d.id}`, group: "App drafts", name: d.name, meta: "A draft in Dev.", does: "Open in Dev", icon: { name: d.name, icon: d.icon, appKey: d.id }, open: async () => ({ path: `/dev/${d.id}` }) })),
     PLACES.filter((p) => (typed || !p.within) && !(phone && p.name === SIDEBAR)).map(({ key, name, within, meta, glyph, ...to }) => ({ key: `place:${key}`, group: "Settings", name, within, meta, does: "Open", icon: glyph, open: async () => to })),
     // Trash is the Alto cloud's: its page (pages/Trash.tsx).
     signedIn ? [{ key: "place:trash", group: "Files", name: "Trash", meta: "What you deleted, kept 30 days.", does: "Open", icon: "delete-02", open: async () => ({ path: "/trash" }) }] : [],

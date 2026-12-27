@@ -162,7 +162,7 @@ export async function zipToDraft(file: File): Promise<DevApp> {
     const manifest = JSON.parse(made.files[at] ?? "null") as { name?: unknown; short_name?: unknown; version?: unknown; alto?: unknown; appos?: unknown } | null;
     name = [manifest?.name, manifest?.short_name].find((n): n is string => typeof n === "string" && !!n.trim());
     // A published app's files (an installed app's Download zip) name its DID, which a draft's key can't sign as: the
-    // draft is a fork of it, as Fork to Drafts makes one.
+    // draft is a fork of it, as Fork to App drafts makes one.
     const alto = platformFields(manifest);
     const did = alto?.did;
     if (manifest && typeof did === "string") {

@@ -392,7 +392,7 @@ type RecentsView = { kinds: Recent["kind"][]; since: "any" | "day" | "week" | "m
 const KINDS: { value: Recent["kind"]; label: string }[] = [
   { value: "file", label: "Files" },
   { value: "app", label: "Apps" },
-  { value: "draft", label: "Drafts" },
+  { value: "draft", label: "App drafts" },
 ];
 const DAY = 24 * 60 * 60 * 1000;
 const SINCE: { value: RecentsView["since"]; label: string; days: number }[] = [

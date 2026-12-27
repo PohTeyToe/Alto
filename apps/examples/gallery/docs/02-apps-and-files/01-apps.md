@@ -31,7 +31,7 @@ On Home, right-click the app or touch and hold it. Choose **App info**. Apps wit
 
 When you see **Update ready**, save your work, close the app’s tab and open it again from Home. Check the version in **App info**.
 
-**Download** on the app’s menu saves the app bundle. To keep a copy of a document, [download the file from Library](04-copies-and-trash.md#download-a-copy).
+**Download** on the app’s menu saves the app bundle. To keep a copy of a document, [duplicate it or export its data from Library](04-copies-and-trash.md).
 
 ## Hide or remove an app
 

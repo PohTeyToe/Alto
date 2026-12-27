@@ -2038,7 +2038,7 @@ export class AppRunner extends DurableObject<Env> {
     return { title: named.name };
   }
 
-  // --- Download: a copy of this file as a .zip (export.ts, zip.ts)
+  // --- Export data: this file as a .zip (export.ts, zip.ts)
 
   /** One of the exporter's classes over the facet `name`: the platform's own code, with no network. */
   #exporter(name: string, cls: "Reader" | "Spool"): unknown {
@@ -2078,7 +2078,7 @@ export class AppRunner extends DurableObject<Env> {
       for (let page = blobs.list(); page.length; page = blobs.list({ after: page.at(-1) })) held.push(...page);
       if (held.reduce((n, b) => n + b.size, 0) > EXPORT_LIMITS.blobBytes || held.reduce((n, b) => n + b.parts, 0) > EXPORT_LIMITS.blobParts) {
         this.#dropSpool(id);
-        return fail("too-big", "This file has more than 1 GB of attachments, or too many of them, to download in one piece yet.", 413);
+        return fail("too-big", "This file has more than 1 GB of attachments, or too many of them, to export in one piece yet.", 413);
       }
       const title = (await this.#named(meta))?.name ?? meta.className;
       const spool = this.#exporter(`export:${id}`, "Spool") as SpoolStub;

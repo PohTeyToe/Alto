@@ -129,7 +129,7 @@ export function altoAppIcons(): Plugin {
           return res.end(JSON.stringify({ apps: unpublished(publicDir).map(({ dir: _, ...a }) => a) }));
         }
         // A store app's builds are uploaded to production alone, so its feed is relayed from there: the store's apps
-        // open here, and fork into Drafts, from the builds production lists. An app made on alto-os.com: its feed.json there.
+        // open here, and fork into App drafts, from the builds production lists. An app made on alto-os.com: its feed.json there.
         const feed = /^\/apps\/([a-z0-9-]+\/(?:updates|feed)\.json)$/.exec(path)?.[1];
         if (feed && !existsSync(join(publicDir, "apps", feed))) {
           return void fetch(feed.endsWith("/feed.json") ? `https://${NEW_HOST}/apps/${feed}` : FEEDS + feed).then(

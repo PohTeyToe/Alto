@@ -43,6 +43,8 @@ export interface ListedApp {
   drop?: "remove";
   /** It can be forked from here. Not from an older shell. */
   forkable?: true;
+  /** Its files' data can't be exported. Not from an older shell. */
+  noExport?: true;
   /** Whether it opens on a start page, where a file is picked or made. Not from an older shell. */
   startPage?: boolean;
   /** It has a sandbox: a copy to try, and its code. Not from an older shell. */

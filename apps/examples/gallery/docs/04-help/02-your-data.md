@@ -25,6 +25,6 @@ Save your work, sign out and close your windows. A browser can still hold local 
 
 ## Close your account
 
-First [download your files](../02-apps-and-files/04-copies-and-trash.md), save any local drafts you need and check what you’ve shared or published. Email [privacy@assistant-ui.com](mailto:privacy@assistant-ui.com) to request account deletion. There’s no in-app button yet.
+First [export your files’ data](../02-apps-and-files/04-copies-and-trash.md), save any local drafts you need and check what you’ve shared or published. Email [privacy@assistant-ui.com](mailto:privacy@assistant-ui.com) to request account deletion. There’s no in-app button yet.
 
 Closing the account can’t recall other people’s copies. Published builds may remain available to run existing files. The [privacy policy](https://alto-os.com/privacy) explains what Alto keeps, for how long and how to make a data request.

@@ -4,7 +4,7 @@ If the latest version of your work is still on screen, **copy it somewhere else 
 
 ## My file is missing
 
-1. Check **Recents**, then search **Library → Files** by name or app. An unnamed document can still be a draft. **Library → Drafts** holds the apps you’re building.
+1. Check **Recents**, then search **Library → Files** by name or app. An unnamed document can still be a draft. **Library → App drafts** holds the apps you’re building.
 2. In **Manage accounts**, check the account and host. If you made it signed out, try the original device, browser and profile.
 3. Check **Library → Shared** or ask the owner whether you still have access. For one you own, check **Trash**. [Recover a file](../02-apps-and-files/04-copies-and-trash.md#restore-from-trash).
 

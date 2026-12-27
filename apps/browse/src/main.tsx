@@ -1,5 +1,5 @@
 // Browse, which people know as Library: the person's files on every host, as a file manager shows them. Places in a sidebar (Library, Recents, Home,
-// Files, Drafts, Shared, each host, Applications and Trash), the place's folders and files as icons, a list, a table, columns or a gallery, in groups of days or kinds when in that
+// Files, App drafts, Shared, each host, Applications and Trash), the place's folders and files as icons, a list, a table, columns or a gallery, in groups of days or kinds when in that
 // order, what there is to say about the selected one beside them, with files open there to use, and the path to it under
 // them. A double press opens a file in its own app. Its owner renames, moves, shares and deletes it; Delete goes to its
 // host's Trash where it has one. Anyone else leaves it.
@@ -9,7 +9,7 @@
 // .claude/skills/alto-app/design.md).
 import "./styles.css";
 import { Add01Icon, ArrowLeft02Icon, ArrowRight02Icon, Delete02Icon, DiscoverCircleIcon, FilterIcon, Home01Icon, Robot01Icon, Search01Icon, Settings01Icon, SortByDown02Icon } from "@hugeicons/core-free-icons";
-import { alto, CloudError, type FileIndex, type TrashedFile } from "@alto-os/sdk";
+import { alto, CloudError, type FileIndex, type IndexedFile, type TrashedFile } from "@alto-os/sdk";
 import { copyText } from "alto-ui/clipboard";
 import { composing, escapes } from "alto-ui/keys";
 import { ChoiceField, Confirm, cx, Dialog, ErrorShake, Icon, type AnyIcon, IconButton, Item, Line, Menu, ScrollFade, Sidebar, SidebarAccount, SidebarItem, SidebarSection, Skeleton, SkeletonReveal, Toasts, useNarrow, type Toast } from "alto-ui/kit";
@@ -72,7 +72,7 @@ function useKept<T extends string>(key: string, all: readonly T[], first: T) {
 }
 
 /**
- * The place Browse's address names: Library, Recents (/?recents), Applications (/?apps), Drafts (/?drafts), Home (/?home), Files (/?files), Shared (/?shared), Trash (/?trash), or a folder (/?host=<host>&folder=<id>). It starts there,
+ * The place Browse's address names: Library, Recents (/?recents), Applications (/?apps), App drafts (/?drafts), Home (/?home), Files (/?files), Shared (/?shared), Trash (/?trash), or a folder (/?host=<host>&folder=<id>). It starts there,
  * and Alto takes a running one there, as it opens Trash or a folder on Home. The address follows the person, so a reload
  * is where they were. A folder that is gone by then is its host's top, or Library (files.ts nearest).
  */
@@ -138,7 +138,7 @@ type Ask = { n: number } & (
   /** `look`: it is a folder's, whose color and icon are asked for too. `address`: it is a server's or a page's, with what to say of it, and `like`, one as an example. `dollars`: it is an amount, said the same way. */
   | { kind: "name"; title: string; value: string; address?: string; like?: string; dollars?: true; look?: FolderLook; action: string; done: (name: string, look?: FolderLook) => Promise<string | undefined> }
   | { kind: "move"; title: string; value: string; draft?: boolean; targets: { value: string; label: string; media: ReactNode }[]; done: (folder: string) => void }
-  | { kind: "confirm"; title: string; text: string; action: string; done: () => unknown }
+  | { kind: "confirm"; title: string; text: string; action: string; harmless?: true; done: () => unknown }
 );
 type AskOf<K extends Ask["kind"]> = Extract<Ask, { kind: K }>;
 
@@ -671,7 +671,7 @@ function Asking({ ask, onClose }: { ask: Ask | undefined; onClose: () => void })
       {name && <NameDialog key={name.n} ask={name} open={ask === name} onClose={onClose} />}
       {move && <MoveDialog key={move.n} ask={move} open={ask === move} onClose={onClose} />}
       {confirm && (
-        <Confirm key={confirm.n} open={ask === confirm} onOpenChange={(next) => next || onClose()} title={confirm.title} action={confirm.action} onAction={confirm.done}>
+        <Confirm key={confirm.n} open={ask === confirm} onOpenChange={(next) => next || onClose()} title={confirm.title} action={confirm.action} harmless={confirm.harmless} onAction={confirm.done}>
           {confirm.text}
         </Confirm>
       )}
@@ -1037,6 +1037,17 @@ function App() {
   const canRename = (entry: Entry) => !!index && (entry.kind === "folder" || (entry.kind === "file" && (ownsFile(index, entry.file) || (entry.file.host === "device" && !entry.file.workspace))));
   const asks = (a: Ask extends infer A ? (A extends Ask ? Omit<A, "n"> : never) : never) => setAsk({ ...a, n: ++asked } as Ask);
 
+  /** Before an export: what is in it, and that it isn't a copy of the file. */
+  const askExport = (files: IndexedFile[], done: () => void) =>
+    asks({
+      kind: "confirm",
+      title: files.length > 1 ? `Export the data of ${items(files.length)}?` : `Export the data of ${files[0]!.title}?`,
+      text: `${files.length > 1 ? "A .zip of each, with" : "A .zip with"} what the app stored and its attachments. It can't be opened as a file again; Duplicate makes a copy that can.`,
+      action: "Export",
+      harmless: true,
+      done,
+    });
+
   /** Each with its picture, for the question that moves something. */
   const targetsWith = (host: string, targets: ReturnType<typeof moveTargets>) =>
     targets.map(({ folder, ...t }) => ({
@@ -1286,12 +1297,12 @@ function App() {
         say(`Duplicated ${items(files.length)}.`);
       }, "Couldn't duplicate them all."),
     // Alto says that each is under way, and how it ended.
-    downloadAll: (files) => void run(() => each(files, (f) => alto.files.openInApp(`download:${f.key}`)), "Couldn't download them all."),
+    downloadAll: (files) => askExport(files, () => run(() => each(files, (f) => alto.files.openInApp(`download:${f.key}`)), "Couldn't export them all.")),
     copyLinks(files) {
       // Their addresses now, as for one (copyLink).
       const urls = files.flatMap(({ key }) => index?.files.find((f) => f.key === key)?.url ?? []);
-      if (!urls.length) return say("They have no links now.", true);
-      copyText(urls.join("\n")).then(() => say(urls.length > 1 ? `${urls.length} links copied. They open for people the files are shared with.` : "Link copied. It opens for people the file is shared with."), () => say(urls.join(" ")));
+      if (!urls.length) return say("They have no addresses now.", true);
+      copyText(urls.join("\n")).then(() => say(urls.length > 1 ? `${urls.length} file addresses copied. They open for people the files are shared with.` : "File address copied. It opens for people the file is shared with."), () => say(urls.join(" ")));
     },
     addApps: (apps) =>
       void run(async () => {
@@ -1299,17 +1310,15 @@ function App() {
         say(apps.length > 1 ? `${apps.length} apps added.` : `${apps[0]!.name} is in your apps.`);
       }, `Couldn't add ${apps.length > 1 ? "them all" : apps[0]!.name}.`),
     forkApp: ({ key, name }) => void run(() => alto.files.openInApp(`fork:${key}`), `Couldn't fork ${name}.`),
-    download(f) {
-      // Alto says that it is under way, and how it ended.
-      alto.files.openInApp(`download:${f.key}`).catch((e: unknown) => say(`Couldn't download ${f.title}. ${why(e)}`, true));
-    },
+    // Alto says that it is under way, and how it ended.
+    download: (f) => askExport([f], () => void alto.files.openInApp(`download:${f.key}`).catch((e: unknown) => say(`Couldn't export ${f.title}. ${why(e)}`, true))),
     share: (f) => void alto.files.share(f.key).catch((e: unknown) => say(`Couldn't share ${f.title}. ${why(e)}`, true)),
     copyLink(listed) {
       // Its address now: the list may have changed under an open menu (a folder renamed).
       const f = index?.files.find((x) => x.key === listed.key);
-      if (!f?.url) return say(`${listed.title} has no link now.`, true);
+      if (!f?.url) return say(`${listed.title} has no address now.`, true);
       // Where the clipboard is refused, the link is shown to copy by hand.
-      copyText(f.url).then(() => say("Link copied. It opens for people the file is shared with."), () => say(f.url!));
+      copyText(f.url).then(() => say("File address copied. It opens for people the file is shared with."), () => say(f.url!));
     },
     async fork(f, into) {
       try {

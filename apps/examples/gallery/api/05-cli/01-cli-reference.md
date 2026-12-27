@@ -22,7 +22,7 @@ Check the host, account and requested access before approving. A CLI sign-in can
 
 ## Attach a file
 
-`alto attach <url> [--as <name>]` reads the app’s available tools and gives that file a local command. Use **Copy link** on a file in Library. A Board file has [its own commands](03-agent-commands.md#attach-a-board).
+`alto attach <url> [--as <name>]` reads the app’s available tools and gives that file a local command. Use **Copy file address** on a file in Library. A Board file has [its own commands](03-agent-commands.md#attach-a-board).
 
 **The first attach in a terminal asks about agent setup.** Choose whether to install the Claude Code plugin and a `board` command. The CLI remembers your answer. In a script it only attaches the file. Run `alto setup` to install them later. See [agent setup](03-agent-commands.md#choose-an-agent).
 

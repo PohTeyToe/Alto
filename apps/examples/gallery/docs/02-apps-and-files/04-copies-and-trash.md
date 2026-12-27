@@ -1,16 +1,16 @@
 # Keep a copy or recover a file
 
-Use **Duplicate** to try a change on a second file in Alto. Use **Download a copy** to keep data outside Alto. If a file disappeared, check its location before creating a replacement.
+Use **Duplicate** to try a change on a second file in Alto. Use **Export data (.zip)** to keep its data outside Alto. If a file disappeared, check its location before creating a replacement.
 
-## Download a copy
+## Export data (.zip)
 
-1. In **Library**, right-click a file you own in **Alto cloud**, or touch and hold it. Choose **Download a copy**.
+1. In **Library**, right-click a file you own in **Alto cloud**, or touch and hold it. Choose **Export data (.zip)**, then **Export**.
 2. Wait for the ZIP file to finish downloading. Open it and read `README.txt`. Check for any attachments you expected before deleting the original.
 3. Store the ZIP somewhere private. It can include data the app doesn’t normally display, including contributions from other people.
 
 The archive holds the app’s stored data for that file, which can include a database, key-value data and attachments. It leaves out sign-ins, sharing settings, links and agent connections. It’s a data export. Uploading the ZIP to Library won’t recreate the original file.
 
-Some apps that connect to outside services can’t export their data this way. If you want a format you can edit elsewhere, check the app’s own export options, or copy the content you need.
+Some apps that connect to outside services can’t export their data this way. For those the menu says **Not for this app yet**. If you want a format you can edit elsewhere, check the app’s own export options, or copy the content you need.
 
 ## Make a working copy
 

@@ -24,6 +24,6 @@ Choose **Plan** to think through the next change first. Use **Edit** to apply it
 
 Open the draft’s **More** menu and choose **Add to home screen**. Later, choose **Update home screen app** to replace that copy with the edited version. Go to **Home** and open the app there to compare it with the draft.
 
-The editable draft lives in this browser. Return to it through **Library → Drafts** on the same device. A conversation can be in your account even when the draft it refers to is only here.
+The editable draft lives in this browser. Return to it through **Library → App drafts** on the same device. A conversation can be in your account even when the draft it refers to is only here.
 
 For a copy of the source, open the draft’s code panel and choose **Download zip** above the file list. For a version others can use, [publish the app](../05-building-apps/02-publish-an-app.md). Check the source for private information first.

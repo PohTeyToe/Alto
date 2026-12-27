@@ -340,7 +340,7 @@ export function ShareSheet({ appId, liveWorker, title: given, onClose }: { appId
     try {
       await navigator.clipboard.writeText(url);
       setManual("");
-      setNote("Link copied.");
+      setNote("Invite link copied.");
     } catch {
       setManual(url);
       setNote("Copy the link from the box.");
@@ -381,7 +381,7 @@ export function ShareSheet({ appId, liveWorker, title: given, onClose }: { appId
         <div className={sharingLeave}>
           <p className={sharingQuiet}>{signedOut ? "Sign in to share it. A shared file is kept in your account, so the people you add can open it." : "This file is on this device for now. It can be shared once it is in your account."}</p>
           {signedOut && (
-            // Invite and Copy link: plain, so Done stays the one primary action.
+            // Invite and Copy invite link: plain, so Done stays the one primary action.
             <button type="button" className={sharingSecondary} onClick={() => signIn()}>
               Sign in
             </button>
@@ -561,7 +561,7 @@ export function ShareSheet({ appId, liveWorker, title: given, onClose }: { appId
             </span>
             {link?.key && (
               <button type="button" className="sharing-secondary flex-none border border-border rounded-sm bg-background [&.sharing-secondary]:[button&]:text-foreground [&:hover:not(:disabled)]:bg-subtle [.sharing-agents_&]:h-7.5 [.sharing-agents_&]:py-0 [.sharing-agents_&]:px-3 sharing-copy h-7.5 py-0 px-3 [&.sharing-copy]:[button&]:text-ui [&.sharing-copy]:max-xs:[button&]:ml-11" onClick={() => void copy()}>
-                Copy link
+                Copy invite link
               </button>
             )}
           </div>

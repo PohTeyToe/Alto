@@ -14,13 +14,13 @@ You can choose a single eligible file later. Open its menu in **Library** and lo
 
 ## Get the code
 
-Open **App info** on Home and find **Sandbox → Code**. Choose a file to read it, or **Download zip** above the file list to keep a copy. In the developer view of an installed app, **More → Fork to Drafts** creates an editable draft directly when available.
+Open **App info** on Home and find **Sandbox → Code**. Choose a file to read it, or **Download zip** above the file list to keep a copy. In the developer view of an installed app, **More → Fork to App drafts** creates an editable draft directly when available.
 
 These are the files that run. A React or TypeScript project may have been compiled to one long JavaScript file. Ask the author for the source project if you plan to make substantial changes.
 
 ## Start with a ZIP
 
-1. Open an app draft in **Library → Drafts**. If you don’t have a draft yet, [start one](01-build-in-alto.md#start-from-scratch).
+1. Open an app draft in **Library → App drafts**. If you don’t have a draft yet, [start one](01-build-in-alto.md#start-from-scratch).
 2. Open **Developer menu**, the **+** by the assistant. Choose **Add → Zip file… → Choose a file**.
 3. Pick the ZIP of your app’s files. Alto opens a new draft. Check **Show code** for `index.html` and the scripts it loads.
 4. Change something you can see, wait for the preview to reload and test the result.
