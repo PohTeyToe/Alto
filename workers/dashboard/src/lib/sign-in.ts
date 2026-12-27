@@ -71,23 +71,19 @@ export function backTo(failed: boolean): string | undefined {
 
 /** Whose this device's memory of the cloud was last (person-here.ts). */
 export const PERSON_KEY = "alto:person";
-const SIGNING_IN = "alto:signing-in";
 /** The page leaves for a sign-in or a sign-out: nobody's, until the next page knows whose. */
-export function forgetPerson(signingIn = false) {
+export function forgetPerson() {
   try {
     localStorage.setItem(PERSON_KEY, JSON.stringify(""));
-    if (signingIn) localStorage.setItem(SIGNING_IN, "1");
-    else localStorage.removeItem(SIGNING_IN);
   } catch {
     /* storage blocked: nothing is kept */
   }
 }
 
-/** Whether a sign-in began, or ended without this page's doing, and nobody has read yet who it was: somebody may be here. */
+/** Whether a sign-in succeeded and nobody has read yet who it was: somebody is here. */
 export function signingIn(): boolean {
   try {
-    if (document.cookie.split("; ").some((c) => c.startsWith(`${SIGNED_IN_COOKIE}=`))) return true;
-    return localStorage.getItem(SIGNING_IN) !== null;
+    return document.cookie.split("; ").some((c) => c.startsWith(`${SIGNED_IN_COOKIE}=`));
   } catch {
     return false;
   }
@@ -96,7 +92,6 @@ export function signingIn(): boolean {
 export function signInEnded() {
   try {
     document.cookie = `${SIGNED_IN_COOKIE}=; Path=/; Max-Age=0`;
-    localStorage.removeItem(SIGNING_IN);
   } catch {
     /* storage blocked */
   }
@@ -104,7 +99,7 @@ export function signInEnded() {
 
 /** Starts the Alto Cloud sign-in (assistant-ui accounts); comes back to `path` (its #fragment, which the address of the sign-in never has, by keepReturn). */
 export function signIn(path = location.pathname + location.search + location.hash) {
-  forgetPerson(true);
+  forgetPerson();
   const url = new URL(path, location.origin);
   // A step on the way (Discord's start) isn't where the person was going: the page that sends them there has kept that.
   if (!url.pathname.startsWith("/api/auth/")) keepReturn(path);
