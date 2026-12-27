@@ -326,21 +326,14 @@ function ask(question: string, hidden = false): Promise<string> {
   });
 }
 
-main(process.argv.slice(2)).then(
-  (code) => process.exit(code),
-  (e: unknown) => {
-    if (e instanceof Stopped) {
-      console.error("\naltod: stopped, nothing changed.");
-      process.exit(130);
-    }
-    if (
-      e instanceof Usage ||
-      (e instanceof TypeError && "code" in e && String(e.code).startsWith("ERR_PARSE_ARGS"))
-    ) {
-      console.error(`altod: ${e.message}`);
-      process.exit(2);
-    }
-    console.error(`altod: ${e instanceof Error ? e.message : String(e)}`);
-    process.exit(1);
-  },
-);
+process.exitCode = await main(process.argv.slice(2)).catch((e: unknown) => {
+  if (e instanceof Stopped) {
+    console.error("\naltod: stopped, nothing changed.");
+    return 130;
+  }
+  console.error(`altod: ${e instanceof Error ? e.message : String(e)}`);
+  const usage =
+    e instanceof Usage ||
+    (e instanceof TypeError && "code" in e && String(e.code).startsWith("ERR_PARSE_ARGS"));
+  return usage ? 2 : 1;
+});
