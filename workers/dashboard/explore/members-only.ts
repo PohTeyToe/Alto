@@ -3,7 +3,7 @@
 // the same way on its way to Discord, and looks again when someone comes back from the invite or from another window.
 // Built with the landing page, whose files are for everyone.
 import { altoDesktop } from "../src/lib/alto-desktop";
-import { keepHash, leave, resumeHandoff, signIn } from "../src/lib/sign-in";
+import { keepReturn, leave, resumeHandoff, signIn } from "../src/lib/sign-in";
 
 resumeHandoff();
 
@@ -29,7 +29,7 @@ join?.addEventListener("click", (e) => {
   // not leave(): this page stays, and a second press opens the browser again
   if (altoDesktop() && to.pathname !== "/api/auth/login") return location.assign(inBrowser(to));
   // The link's key is for the file's page, which Discord comes back to, not for the pages on the way.
-  keepHash(join.dataset.back! + location.hash);
+  keepReturn(join.dataset.back! + location.hash);
   // Signed out, the way starts at sign-in, which an installed app does through Safari. Alto for Mac comes back here from it,
   // to this page's signed-in button: its window can't go on to Discord.
   if (to.pathname === "/api/auth/login") signIn(altoDesktop() ? join.dataset.back! + location.hash : to.searchParams.get("return")!);

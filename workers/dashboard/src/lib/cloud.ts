@@ -26,7 +26,7 @@ import { forgetKeys } from "./kept";
 import { useSyncExternalStore } from "react";
 import { SESSION_ANSWER_MS } from "../../startup";
 import { fileName } from "./shown-name";
-import { RETURN_HASH } from "./sign-in";
+import { RETURN_ELSEWHERE, RETURN_HASH } from "./sign-in";
 
 /** How long a signed-in request waits for its answer to start before it is sent again. */
 const SIGNED_IN_ANSWER_MS = 10_000;
@@ -250,6 +250,7 @@ export function signOut() {
   void forgetKeys();
   try {
     sessionStorage.removeItem(RETURN_HASH);
+    localStorage.removeItem(RETURN_ELSEWHERE);
   } catch {
     /* storage blocked */
   }

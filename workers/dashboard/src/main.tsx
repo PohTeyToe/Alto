@@ -22,8 +22,8 @@ import { tellUnsaved } from "./lib/unsaved";
 import { listLiveFiles } from "./lib/live-files";
 import { startHomeSync } from "./lib/home-sync";
 import { finishSignOut, loadAccount, onPerson } from "./lib/cloud";
-import { restoreReturnHash, resumeHandoff } from "./lib/sign-in";
-import { readSignInProblem } from "./lib/sign-in-problem";
+import { resumeHandoff } from "./lib/sign-in";
+import { backFromSignIn } from "./lib/sign-in-problem";
 import { syncAi } from "./lib/ai-account";
 import { fileShellError, tellEntryTries, watchShellErrors } from "./lib/error-filing";
 import { ensureShellStyles } from "./lib/shell-styles";
@@ -69,8 +69,8 @@ start();
 
 function start() {
   // Back from a sign-in, the #fragment the redirect dropped (a link's key, #k=…) comes back before any page reads it.
-  restoreReturnHash();
-  readSignInProblem();
+  // One that failed is said, with Sign in.
+  backFromSignIn();
   // An installed app back from signing in through Safari, which iOS started over here, goes back to paste its code (handoff.ts).
   resumeHandoff();
   watchBrought();

@@ -1,5 +1,6 @@
 // Starting the Alto Cloud sign-in, shared by the shell and the landing page (explore/), so it imports nothing.
 
+/** In this tab: the way back, a link's key with it (keepReturn). */
 export const RETURN_HASH = "alto:return-hash";
 
 /**
@@ -17,39 +18,62 @@ export function leave(url: string) {
   location.assign(url);
 }
 
-/** Keeps `path`'s #fragment, which a redirect drops, for when this tab comes back to `path` (restoreReturnHash). */
-export function keepHash(path: string) {
-  const url = new URL(path, location.origin);
-  try {
-    if (url.hash) sessionStorage.setItem(RETURN_HASH, JSON.stringify({ path: url.pathname + url.search, hash: url.hash }));
-  } catch {
-    /* storage blocked: the fragment is lost */
-  }
-}
-
-/** Where the last sign-in started here goes back to, for one that fails on its way (sign-in-problem.ts): it may come back in another tab. No #fragment, which can be a link's key. */
-const RETURN_TO = "alto:sign-in-return";
+/** For a way back in another tab than the sign-in began in, one from a mail, say. For good a path alone: its #fragment can be a link's key, which stays in the tab. */
+export const RETURN_ELSEWHERE = "alto:sign-in-return";
 const RETURN_MS = 60 * 60_000;
-export function takeReturn(): string | undefined {
+type Kept = { path: string; hash?: string; at: number };
+
+/** Keeps the way back to `path` from a sign-in, its #fragment with it, which no redirect carries: for this tab (backTo), and for another without the fragment. */
+export function keepReturn(path: string) {
+  const url = new URL(path, location.origin);
+  const kept: Kept = { path: url.pathname + url.search, at: Date.now() };
+  // Asked on the way there (the Discord page, explore/members-only.ts), the path has no fragment any more.
+  const before = read(sessionStorageOf, RETURN_HASH);
+  const hash = url.hash || (before?.path === kept.path ? before.hash : undefined);
+  write(sessionStorageOf, RETURN_HASH, { ...kept, hash });
+  write(localStorageOf, RETURN_ELSEWHERE, kept);
+}
+
+// Reading either throws where storage is blocked: the way back is then what the redirect says.
+const sessionStorageOf = () => sessionStorage;
+const localStorageOf = () => localStorage;
+function read(storage: () => Storage, key: string): Kept | undefined {
   try {
-    const saved = JSON.parse(localStorage.getItem(RETURN_TO) ?? "null") as { path: string; at: number } | null;
-    localStorage.removeItem(RETURN_TO);
-    if (saved && Math.abs(Date.now() - saved.at) < RETURN_MS) return saved.path;
+    const kept = JSON.parse(storage().getItem(key) ?? "null") as Kept | null;
+    return kept && typeof kept.path === "string" ? kept : undefined;
   } catch {
-    /* nothing saved */
+    return undefined;
+  }
+}
+function write(storage: () => Storage, key: string, kept: Kept | undefined) {
+  try {
+    if (kept) storage().setItem(key, JSON.stringify(kept));
+    else storage().removeItem(key);
+  } catch {
+    /* blocked */
   }
 }
 
-/** Starts the Alto Cloud sign-in (assistant-ui accounts); comes back to `path` (the #fragment survives in sessionStorage). */
+/**
+ * The whole way back a sign-in began with, path and #fragment, as a page starts: once, whether the sign-in finished
+ * (then this is that path, less its fragment) or `failed` (sign-in-problem.ts). This tab's own first: another may have begun one since.
+ */
+export function backTo(failed: boolean): string | undefined {
+  const here = read(sessionStorageOf, RETURN_HASH);
+  write(sessionStorageOf, RETURN_HASH, undefined);
+  if (!failed) return here && here.path === location.pathname + location.search ? here.path + (here.hash ?? "") : undefined;
+  const elsewhere = read(localStorageOf, RETURN_ELSEWHERE);
+  write(localStorageOf, RETURN_ELSEWHERE, undefined);
+  const kept = here ?? (elsewhere && Math.abs(Date.now() - elsewhere.at) < RETURN_MS ? elsewhere : undefined);
+  return kept && kept.path + (kept.hash ?? "");
+}
+
+/** Starts the Alto Cloud sign-in (assistant-ui accounts); comes back to `path` (its #fragment, which the address of the sign-in never has, by keepReturn). */
 export function signIn(path = location.pathname + location.search + location.hash) {
-  keepHash(path);
   const url = new URL(path, location.origin);
+  // A step on the way (Discord's start) isn't where the person was going: the page that sends them there has kept that.
+  if (!url.pathname.startsWith("/api/auth/")) keepReturn(path);
   const back = url.pathname + url.search;
-  try {
-    localStorage.setItem(RETURN_TO, JSON.stringify({ path: back, at: Date.now() }));
-  } catch {
-    /* storage blocked: a sign-in that fails goes on from Home */
-  }
   if (ownJar()) handOff(back);
   else leave(`/api/auth/login?return=${encodeURIComponent(back)}`);
 }
@@ -107,17 +131,4 @@ export function resumeHandoff() {
   };
   resume();
   addEventListener("pageshow", resume);
-}
-
-/** After sign-in: puts back the #fragment the redirect dropped (a share link's key). */
-export function restoreReturnHash() {
-  try {
-    const saved = JSON.parse(sessionStorage.getItem(RETURN_HASH) ?? "null") as { path: string; hash: string } | null;
-    sessionStorage.removeItem(RETURN_HASH);
-    if (saved && saved.path === location.pathname + location.search && !location.hash) {
-      history.replaceState(history.state, "", saved.path + saved.hash);
-    }
-  } catch {
-    /* nothing saved */
-  }
 }
