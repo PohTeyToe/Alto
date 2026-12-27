@@ -3,7 +3,7 @@
 // Then each surface that looks like the kit's is made as clear as the kit's, with the kit's orb behind its corner.
 import { useEffect, useState } from "react";
 import { createRoot } from "react-dom/client";
-import { glassMap } from "../../../packages/ui/src/kit/glass";
+import { glassFilter } from "../../../packages/ui/src/kit/glass";
 import { Orb } from "../../../packages/ui/src/kit/orb";
 
 /** What the page says: `surface` and `shadow` are the kit's as they are now, light or dark, and `bends` whether this browser bends. */
@@ -50,15 +50,13 @@ function start({ bends, surface, shadow }: GlassNote): () => void {
   svg.setAttribute("style", "position:absolute;width:0;height:0");
   const place = document.body.appendChild(document.createElement("div"));
   const behind = createRoot(place);
-  const lenses = new Map<HTMLElement, SVGFilterElement | undefined>();
+  const lenses = new Map<HTMLElement, SVGGElement | undefined>();
   let made = 0;
 
   const draw = () => {
-    for (const [self, filter] of lenses) {
-      const [width, height] = [self.offsetWidth, self.offsetHeight];
-      if (!filter || !width || !height) continue;
-      const radius = Math.min(parseFloat(getComputedStyle(self).borderTopLeftRadius) || 0, height / 2);
-      filter.innerHTML = `<feImage href="${glassMap(width, height, radius)}" width="${width}" height="${height}" preserveAspectRatio="none" result="map"/><feDisplacementMap in="SourceGraphic" in2="map" scale="-64" xChannelSelector="R" yChannelSelector="B"/>`;
+    for (const [self, place] of lenses) {
+      const filter = place && glassFilter(`${place.id}-bend`, self);
+      if (filter) place.innerHTML = filter;
     }
     const first = [...lenses.keys()].find((self) => !self.dataset.lens);
     if (!first) return behind.render(null);
@@ -83,13 +81,12 @@ function start({ bends, surface, shadow }: GlassNote): () => void {
       const inside = self.parentElement?.closest("[data-lens]");
       if (inside && !/absolute|fixed/.test(position)) continue;
       self.dataset.lens = inside ? "frosted" : "";
-      const filter = !inside && bends ? svg.appendChild(document.createElementNS(SVG, "filter")) : undefined;
-      if (filter) {
-        filter.id = `lens${made++}`;
-        for (const [name, value] of Object.entries({ x: "0", y: "0", width: "1", height: "1", "color-interpolation-filters": "sRGB" })) filter.setAttribute(name, value);
-        self.style.setProperty("--lens", `url(#${filter.id})`);
+      const its = !inside && bends ? svg.appendChild(document.createElementNS(SVG, "g")) : undefined;
+      if (its) {
+        its.id = `lens${made++}`;
+        self.style.setProperty("--lens", `url(#${its.id}-bend)`);
       }
-      lenses.set(self, filter);
+      lenses.set(self, its);
       sizes.observe(self);
     }
     draw();

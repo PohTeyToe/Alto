@@ -1,7 +1,7 @@
 // Liquid glass, a setting in the bar: every component's background lets through what is behind it, and bends it at its
 // edge where the kit's own glass does (alto-ui/kit's Glass). The styles make the backgrounds clear (styles.css, under
 // data-glass). This finds what has one, in the kit's own CSS, so a new piece needs nothing for it.
-import { BENDS, glassMap } from "alto-ui/kit";
+import { BENDS, glassFilter } from "alto-ui/kit";
 import { keep, kept } from "alto-ui/kept";
 import { useSyncExternalStore } from "react";
 import { rules } from "./kit-code";
@@ -31,20 +31,14 @@ function start(): () => void {
   const svg = document.body.appendChild(document.createElementNS(SVG, "svg"));
   svg.setAttribute("class", "glass-map");
   svg.setAttribute("aria-hidden", "true");
-  const lenses = new Map<HTMLElement, SVGFilterElement | undefined>();
+  const lenses = new Map<HTMLElement, SVGGElement | undefined>();
   let made = 0;
 
-  const bend = (self: HTMLElement, filter: SVGFilterElement) => {
-    const [width, height] = [self.offsetWidth, self.offsetHeight];
-    if (!width || !height) return;
-    const radius = Math.min(parseFloat(getComputedStyle(self).borderTopLeftRadius) || 0, height / 2);
-    // The same filter as Glass draws.
-    filter.innerHTML = `<feImage href="${glassMap(width, height, radius)}" width="${width}" height="${height}" preserveAspectRatio="none" result="map"/><feDisplacementMap in="SourceGraphic" in2="map" scale="-64" xChannelSelector="R" yChannelSelector="B"/>`;
-  };
   const sizes = new ResizeObserver((entries) => {
     for (const { target } of entries) {
-      const filter = lenses.get(target as HTMLElement);
-      if (filter) bend(target as HTMLElement, filter);
+      const place = lenses.get(target as HTMLElement);
+      const filter = place && glassFilter(`${place.id}-bend`, target as HTMLElement);
+      if (filter) place.innerHTML = filter;
     }
   });
   const add = (self: HTMLElement) => {
@@ -69,11 +63,10 @@ function start(): () => void {
     const frosted = !!inside || !place || over();
     self.dataset.lens = frosted ? "frosted" : "";
     if (frosted || !BENDS) return void lenses.set(self, undefined);
-    const filter = svg.appendChild(document.createElementNS(SVG, "filter"));
-    filter.id = `lens${made++}`;
-    for (const [name, value] of Object.entries({ x: "0", y: "0", width: "1", height: "1", "color-interpolation-filters": "sRGB" })) filter.setAttribute(name, value);
-    lenses.set(self, filter);
-    self.style.setProperty("--lens", `url(#${filter.id})`);
+    const its = svg.appendChild(document.createElementNS(SVG, "g"));
+    its.id = `lens${made++}`;
+    lenses.set(self, its);
+    self.style.setProperty("--lens", `url(#${its.id}-bend)`);
     sizes.observe(self);
   };
   const drop = (self: HTMLElement) => {
