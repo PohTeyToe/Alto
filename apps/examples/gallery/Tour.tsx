@@ -2,7 +2,7 @@
 import { useState } from "react";
 
 type Box = [x: number, y: number, width: number, height: number];
-type Place = { picture?: "new-file" | "rename" | "library"; label: string; description: string; desktop: Box; phone: Box };
+type Place = { picture?: keyof typeof sizes; label: string; description: string; desktop: Box; phone: Box };
 const home: Place[] = [
   { label: "Welcome", description: "Open this sample board to see what you can make in Canvas.", desktop: [314, 101, 475, 249], phone: [18, 101, 354, 242] },
   { label: "Canvas", description: "Start a blank board here. Right-click or touch and hold, then choose New file.", desktop: [799, 106, 108, 111], phone: [17, 357, 84, 107] },
@@ -40,7 +40,16 @@ const desk: Place[] = [
   { label: "Embedded app", description: "The button and number live inside hello.wbn. The site can change the theme without restarting the app or reading the count.", desktop: [23, 102, 578, 202], phone: [15, 102, 360, 202] },
 ];
 
+const walk: Place[] = [
+  { label: "On Home", description: "Open Saturday walk here to go straight to your three files in Library.", desktop: [406, 103, 110, 113], phone: [285, 104, 92, 111] },
+  { label: "Folder", picture: "walk-folder", description: "Right-click the folder or touch and hold it. Add to Home puts it on your desktop. Pin puts it in the sidebar.", desktop: [279, 265, 208, 29], phone: [76, 265, 208, 29] },
+  { label: "Files", picture: "walk-files", description: "Open the menu of Packing list.pages to share just that file. The route and timetable keep their own sharing settings.", desktop: [219, 151, 110, 112], phone: [9, 151, 123, 112] },
+  { label: "Editor", picture: "walk-invite", description: "Give your friend Editor access if they’ll tick things off. Choose Viewer if they only need to read.", desktop: [476, 130, 78, 35], phone: [208, 153, 78, 37] },
+  { label: "Link access", picture: "walk-invite", description: "Only people added keeps others from joining through a link. Check People to see who’s already on the list.", desktop: [210, 299, 165, 34], phone: [70, 323, 163, 34] },
+];
+
 const tours = {
+  walk: { places: walk, label: "Find the folder and share a file", start: 0 },
   desk: { places: desk, label: "Explore the counter screenshot", start: 0 },
   chat: { places: chat, label: "Find in Chat", start: 1 },
   home: { places: home, label: "Find on Home", start: 1 },
@@ -68,7 +77,9 @@ function Highlight({ size, places, index, select, mobile }: {
 }
 
 // [width, height, phone height]. All phone captures are 390 pixels wide.
+const walkSize = [800, 486, 534] as const;
 const sizes = {
+  walk: walkSize, "walk-folder": walkSize, "walk-files": walkSize, "walk-invite": walkSize,
   desk: [624, 324, 324], chat: [540, 273, 273], library: [1028, 554, 568],
   home: [1056, 558, 568], route: [1056, 558, 568], "new-file": [1056, 558, 568], rename: [1056, 558, 568],
 } as const;

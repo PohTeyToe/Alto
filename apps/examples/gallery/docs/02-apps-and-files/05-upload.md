@@ -2,6 +2,8 @@
 
 Upload a document, photo or PDF to Library to open it in Alto or send someone a link to it. The original on your computer stays where it is.
 
+To practice, [download a sample timetable (PDF)](https://alto-os.com/explore/docs/Timetable.pdf). You can [use it in a project folder](07-project-folder.md).
+
 ## Upload from your device
 
 1. [Sign in](../01-start-here/02-sign-in.md) and open **Library**. Open **Alto cloud** and the folder where you want the file.

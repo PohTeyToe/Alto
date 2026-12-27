@@ -35,6 +35,8 @@ If a location is offline or hasn’t responded, its files may be missing from th
 
 ## Organize the files you own
 
-In Library, open a location. Choose **New → Folder** to make a folder. Open a file’s menu to **Rename…** or **Move to…** another folder on that host. Moving a file between folders keeps it on the same host.
+In **Library → Alto cloud**, choose **New → Folder**. Use a file’s menu to **Rename…** or **Move to…** another folder. For a board on **This device**, [bring it into your account](../01-start-here/02-sign-in.md#bring-a-board-with-you) first.
 
-**Shared** lists files you share and ones shared with you. To make a file easy to find without moving it, choose **Add to Home**. [Upload a file](05-upload.md), [learn about sharing](03-sharing.md) or [keep a separate copy](04-copies-and-trash.md).
+Choose **Add to Home** on a file or folder for a shortcut. [Keep a board, PDF and checklist in one folder](07-project-folder.md) and share just the list.
+
+**Shared** lists files you share and ones shared with you. [Upload a file](05-upload.md), [choose who can edit](03-sharing.md) or [keep a separate copy](04-copies-and-trash.md).

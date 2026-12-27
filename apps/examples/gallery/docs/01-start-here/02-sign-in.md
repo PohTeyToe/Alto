@@ -25,7 +25,7 @@ Sign in where you made the board. Use the same browser and profile. Signing in o
 
 If the app says some items may still be on this device, keep this browser’s data, check your connection and choose **Try again**.
 
-Once you’ve checked the board, [open it on a phone or another computer](04-devices.md).
+Once you’ve checked the board, [open it on a phone or another computer](04-devices.md) or [put the route, a timetable and a packing list in one folder](../02-apps-and-files/07-project-folder.md).
 
 ## Check which account you’re using
 

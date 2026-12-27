@@ -86,11 +86,15 @@ export function render(source: string, slugs: ReadonlyMap<string, string>, file:
         const screen = assets.screen(name);
         if (!screen) throw new Error(`docs: ${file} has no screenshot ${name}`);
         const size = screen.width && screen.height ? ` width="${screen.width}" height="${screen.height}"` : "";
-        const tour = /^(home|library|route|chat|desk)\.png$/.exec(name)?.[1];
+        const tour = /^(home|library|route|chat|desk|walk)\.png$/.exec(name)?.[1];
         let guide = "";
         if (tour) {
           // Resolve at build time. The same pictures have different URLs in the bundled gallery.
-          const views = tour === "route" ? [tour, "new-file", "rename", "library"] : [tour];
+          const extra: Record<string, string[]> = {
+            route: ["new-file", "rename", "library"],
+            walk: ["walk-folder", "walk-files", "walk-invite"],
+          };
+          const views = [tour, ...(extra[tour] ?? [])];
           guide = ` data-tour="${tour}"`;
           for (const view of views) {
             const desktop = view === tour ? screen : assets.screen(`${view}.png`);
@@ -162,7 +166,7 @@ export function docPages(sources: Record<string, string>, assets: DocAssets): { 
 /** The reading order is independent of file paths so a page can move without breaking inbound links. */
 const SECTIONS = [
   ["use", "Start here", "what-is-alto", "first-board", "sign-in", "home"],
-  ["use", "Files and sharing", "files-and-drafts", "sharing", "upload", "copies-and-trash"],
+  ["use", "Files and sharing", "files-and-drafts", "project-folder", "sharing", "upload", "copies-and-trash"],
   ["use", "App guides", "apps", "send-an-app", "stickies", "canvas-board", "pages-comments", "frame-export", "slides-deck", "community"],
   ["use", "AI and agents", "ask-alto", "make-an-app", "ai-and-voice", "connect-an-agent", "agents"],
   ["use", "Accounts and devices", "accounts", "devices", "app-permissions"],

@@ -279,7 +279,8 @@
     flex: 1 0 auto;
     padding: 8px;
   }
-  .doc-tour[data-guide=chat] button {
+  .doc-tour[data-guide=chat] button,
+  .doc-tour[data-guide=walk] button {
     flex-basis: 26%;
   }
   .doc-tour .tour-tip {

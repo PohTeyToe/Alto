@@ -16,6 +16,7 @@ const gallery = join(import.meta.dirname, "../../../apps/examples/gallery");
 const examples = join(gallery, "../examples");
 const CONTRACT = join(import.meta.dirname, "../../../packages/cli/docs/contract.md");
 const SITE = "https://alto-os.com";
+const TIMETABLE = "/explore/docs/Timetable.pdf";
 const INDEX = "virtual:docs";
 const ARTICLES = "virtual:doc-articles";
 const CHAPTER = ARTICLES + "/";
@@ -38,6 +39,7 @@ function onSite(source: Source, pages: Map<string, Source>) {
       if (!target || (heading && !target.html.includes(` id="${heading}"`))) throw new Error(`docs: ${source.file} links to missing ${href}`);
       return `<a href="/docs/${slug}${heading ? `#${heading}` : ""}" data-doc${rest}>${text}</a>`;
     }
+    if (href === SITE + TIMETABLE) return `<a href="${TIMETABLE}" download>${text}</a>`;
     if (href.startsWith("mailto:")) return `<a href="${href}"${rest}>${text}</a>`;
     if (href.startsWith("https://")) return `<a href="${href}"${rest} target="_blank" rel="noopener noreferrer">${text}</a>`;
     // Paths into the example's source tree only open inside the gallery.
@@ -140,6 +142,10 @@ async function pages(watch: (path: string) => void): Promise<Content> {
     const doc = index.find((page) => page.slug === slug);
     if (!doc || (id && !doc.headings.some((h) => h.id === id))) throw new Error(`docs: search destination ${key} is missing`);
   }
+  // The file readers use for the Library walkthrough. Keep it downloadable without an account.
+  const sample = join(gallery, "docs/Timetable.pdf");
+  watch(sample);
+  files.set(TIMETABLE, readFileSync(sample));
   files.set("/explore/llms.txt", llms(index));
   files.set("/explore/docs/board-contract.md", read(CONTRACT).replace(/^<!--[\s\S]*?-->\n/, ""));
   return { index, articles, assets: files };
@@ -197,7 +203,7 @@ export function docs(files = true): Plugin {
         server.watcher.add([...watched]);
         const data = library.assets.get(path === "/llms.txt" ? "/explore/llms.txt" : path);
         if (!data) return next();
-        res.setHeader("Content-Type", path.endsWith(".png") ? "image/png" : path.endsWith(".zip") ? "application/zip" : path.endsWith(".md") ? "text/markdown; charset=utf-8" : "text/plain; charset=utf-8");
+        res.setHeader("Content-Type", path.endsWith(".pdf") ? "application/pdf" : path.endsWith(".png") ? "image/png" : path.endsWith(".zip") ? "application/zip" : path.endsWith(".md") ? "text/markdown; charset=utf-8" : "text/plain; charset=utf-8");
         res.end(data);
       });
     },

@@ -11,6 +11,7 @@ Open [Explore](https://alto-os.com/explore) from the sidebar. Select an app to s
 | Jot down a list, one note at a time | [Stickies](../02-projects/00-stickies.md) |
 | Sketch an idea together or draw connections | [Canvas](../02-projects/01-canvas-board.md) |
 | Write with headings, comments and checklists | [Pages](../02-projects/02-pages-comments.md) |
+| Keep a board, a PDF and a checklist together | [Make a project folder](07-project-folder.md) in **Library** |
 | Work with a plain Markdown document | **Markdown** |
 | Make a design or a deck | [Frame](../02-projects/03-frame-export.md) for layouts, [Slides](../02-projects/04-slides-deck.md) for a Markdown presentation |
 | Share a PDF, picture or video | **Library** to upload it, **Preview** to open it |

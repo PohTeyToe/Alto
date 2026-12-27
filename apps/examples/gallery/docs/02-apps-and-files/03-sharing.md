@@ -11,7 +11,11 @@ For a private invitation, share a file from **Alto cloud** with someone by name.
 3. Check the role before choosing **Invite**. **Editor** can make changes. **Viewer** can read. Neither role can invite others by name or change people’s roles.
 4. Check **People**. If the invitation is pending, they get access when they choose **Accept** on Home. You can **Withdraw** it before then.
 
-To send someone who already has access straight to the file, choose **Copy file address** in Library’s file menu. That address doesn’t grant a new person access.
+To send someone who already has access straight to the file, choose **Copy file address** in Library’s file menu. That address doesn’t grant a new person access. If you move or rename the file, copy its new address.
+
+## Who can see the folder?
+
+You share [individual files](07-project-folder.md#share-just-the-list). People can see folder names in a file’s address. They can’t browse the folder or open other files through that invitation.
 
 ## Open an invitation
 
