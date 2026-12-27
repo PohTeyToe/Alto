@@ -43,9 +43,10 @@ Notifications may show on the lock screen. Choose **Turn off** to stop them here
 ## If you lose a device
 
 1. Use your device’s lost mode or remote lock if available. See the steps for [iPhone and iPad](https://support.apple.com/en-us/101593) or [Android](https://support.google.com/accounts/answer/6160491?hl=en). If someone else could use your Alto account, [contact us privately](mailto:contact@assistant-ui.com).
-2. On another device, open **Settings → Notifications → Lost a device?**. Follow the link to [your assistant-ui account](https://accounts.assistant-ui.com/account#sessions), sign out the missing device and remove a passkey that only it has. **Alto cloud can keep working there for about an hour.** Data already on the device stays there. If you saved an ElevenLabs key in Alto on it, delete that key at ElevenLabs.
-3. If you paired it with a Mac for coding agents, on that Mac open **Agents → This Mac → Devices**. **Remove** the lost device and [check running sessions](../03-ai-and-agents/05-agents.md#stop-work).
+2. On another device, open **Settings → Notifications → Lost a device?**. Follow the link to [your assistant-ui account](https://accounts.assistant-ui.com/account#sessions), sign out the missing device and remove a passkey that only it has. **Alto cloud can keep working there for about an hour.** Data already on the device stays there.
+3. If you paired it with a Mac for coding agents, on that Mac open **Agents → This Mac → Devices**. **Remove** the lost device and [check running sessions](../03-ai-and-agents/05-agents.md#stop-work). On a server, `alto-launcher devices` lists it and `alto-launcher devices remove <code>` takes it off.
 4. If it was signed in to [a host of your own](05-accounts.md#add-a-different-host), it stays signed in until you end that on the host itself. With altod, `altod devices` lists the sign-ins with their dates and `altod revoke <device>` ends one.
-5. Under **Settings → Notifications → Your devices**, choose **Stop notifications** next to the lost device. This step only stops alerts.
+5. If you ever typed an Anthropic or ElevenLabs key into Alto on it, delete that key at Anthropic or ElevenLabs. It could still be on the device.
+6. Under **Settings → Notifications → Your devices**, choose **Stop notifications** next to the lost device. This step only stops alerts.
 
 If you still have the computer but someone else will use it, [sign out and check what stays behind](../04-help/02-your-data.md#leave-a-shared-computer).
