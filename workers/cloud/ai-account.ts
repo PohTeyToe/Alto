@@ -121,11 +121,8 @@ export class AiAccount extends DurableObject<AiKeyEnv> {
     const out: Record<string, AppPolicy | null> = {};
     for (const [did, p] of Object.entries(patch)) {
       if (decide(decided, did, { at, by }, stricterGrant(p, all[did]))) {
-        if (!p) {
-          delete all[did];
-          delete limits.at[did];
-          delete limits.by[did];
-        } else {
+        if (!p) this.#forgetApp(did, all, limits);
+        else {
           const had = all[did];
           all[did] = { allowed: p.allowed, limit: had ? had.limit : DEFAULT_LIMIT };
         }
@@ -138,6 +135,14 @@ export class AiAccount extends DurableObject<AiKeyEnv> {
     this.#setLedger("limit-decided", limits);
     this.ctx.waitUntil(this.tidy());
     return out;
+  }
+
+  /** Everything decided for the app's AI goes, so all of it is asked again: its grant, its limit, and who else may answer it. */
+  #forgetApp(did: string, all: Record<string, AppPolicy>, limits: Ledger) {
+    delete all[did];
+    delete limits.at[did];
+    delete limits.by[did];
+    this.ctx.storage.kv.delete(`instead:${did}`);
   }
 
   /** Drops what is past its use: when and where decisions were made (decided.ts forget), refusals, and another day's spend. */
@@ -289,9 +294,10 @@ export class AiAccount extends DurableObject<AiKeyEnv> {
     this.#refused(did, "other-provider");
   }
 
-  /** The person's answer to `use` taking `did`'s calls. */
+  /** The person's answer to `use` taking `did`'s calls; an app without AI has none to set, as with a limit. */
   setInstead(user: string, did: string, use: string, answer: { ok: boolean; name: string }) {
     this.#bind(user);
+    if (!this.#policies()[did]) return;
     this.ctx.storage.kv.put(`instead:${did}`, { answers: { ...this.instead(did).answers, [use]: answer } } satisfies Instead);
   }
 
