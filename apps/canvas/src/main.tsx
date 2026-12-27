@@ -250,7 +250,6 @@ const unset = (mine: Settings, there: Settings) =>
  */
 function moveOf(key: string, to: string, board: () => State, send: Send): MoveIn {
   const items = (parts: { what: unknown }[]) => parts.map((p) => p.what as Item);
-  const has = (id: string) => board().items.some((item) => item.id === id);
   return {
     key,
     to,
@@ -259,7 +258,7 @@ function moveOf(key: string, to: string, board: () => State, send: Send): MoveIn
       return state && { parts: state.items.map((item) => ({ id: item.id, what: item })), own: state.settings };
     },
     empty: () => !board().items.length,
-    has,
+    there: (id) => board().items.find((item) => item.id === id),
     next: (left) => left.slice(0, batches(items(left))[0]!.length),
     async add(parts) {
       const whole: Item[] = [];
@@ -271,8 +270,11 @@ function moveOf(key: string, to: string, board: () => State, send: Send): MoveIn
       }
       if (whole.length) await send.add(whole);
     },
-    // Whole, so what one no longer has is taken away.
-    change: (parts) => send.change(items(parts).map((item) => ({ group: null, lock: null, from: null, to: null, ...item }))),
+    whole: true,
+    copy: ({ what }, id) => {
+      const item = what as Item;
+      return { id, what: { ...item, id, x: item.x + 24, y: item.y + 24 } };
+    },
     async addOwn(settings) {
       const patch = unset(settings as Settings, board().settings);
       if (Object.keys(patch).length) await send.settings(patch);

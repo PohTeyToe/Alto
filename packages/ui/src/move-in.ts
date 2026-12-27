@@ -33,14 +33,16 @@ export interface MoveIn {
   cant?(): Stays | undefined | Promise<Stays | undefined>;
   /** Whether nothing anyone made is in the file, but for what this page moved in. */
   empty(): boolean;
-  /** Whether the file has this part now. */
-  has(id: string): boolean;
+  /** What the file has now under a part's id, to compare with the part's own; undefined when it has none. */
+  there(id: string): unknown;
   /** The parts that go in one step, of those left. Never none. */
   next(left: Part[]): Part[];
-  /** Adds parts; one the file has already stays as it is there. `got`: said of each, where they go one by one. */
+  /** Whether a step goes in as one, all of it or none; else its parts go one by one, in order. */
+  whole?: true;
+  /** Adds parts, none of which the file has. `got`: said of each, where they go one by one. */
   add(parts: Part[], got: (id: string) => void): Promise<unknown>;
-  /** Makes parts the file has as they are here: they were changed here after they went. */
-  change(parts: Part[]): Promise<unknown>;
+  /** A part as a new one, under `id` or one made of it. The file's stays as it is there, and one that may have been changed here goes beside it. */
+  copy?(part: Part, id: string): Part;
   /** Sends what is the whole's own. */
   addOwn?(own: unknown): Promise<unknown>;
   /** Takes it all out of this browser. */
@@ -48,7 +50,15 @@ export interface MoveIn {
 }
 
 /** A move under way: where to, a mark of each part as it went, those the file hasn't said yes to, a mark of the whole's own, and who could open the file when it was let go in. */
-type Move = { to: string; sent: Record<string, string>; asked?: string[]; own?: string; yes?: Audience };
+type Move = {
+  to: string;
+  sent: Record<string, string>;
+  asked?: string[];
+  /** A mark of `asked` when it is one step. Without it, it may be of several, as builds before December 27, 2026 kept it. */
+  step?: string;
+  own?: string;
+  yes?: Audience;
+};
 const recordKey = (key: string) => `moving:${key}`;
 /** A mark of what was kept when the person closed the note that it stays here: they aren't told again of the same. */
 const hushKey = (key: string) => `moving:${key}:told`;
@@ -87,6 +97,14 @@ function markOf(what: unknown): string {
   b = Math.imul(b ^ (b >>> 16), 2246822507) ^ Math.imul(a ^ (a >>> 13), 3266489909);
   return (4294967296 * (2097151 & b) + (a >>> 0)).toString(36);
 }
+
+/** Whether two values are the same, whatever the order of their fields. */
+const same = (a: unknown, b: unknown): boolean => {
+  if (a === b) return true;
+  if (typeof a !== "object" || typeof b !== "object" || !a || !b || Array.isArray(a) !== Array.isArray(b)) return false;
+  const [x, y] = [a, b] as Record<string, unknown>[];
+  return [...new Set([...Object.keys(x!), ...Object.keys(y!)])].every((key) => same(x![key], y![key]));
+};
 
 /** The file a move began into: deleted, another account's, or there, as one that doesn't answer counts too. */
 const whereIs = (id: string): Promise<"gone" | "theirs" | "there"> =>
@@ -150,6 +168,10 @@ export function moveIn(m: MoveIn, left: (n: number) => void = () => {}, yes?: Au
     if (!began) return localStorage.removeItem(recordKey(m.key)) as undefined;
     record ??= { to: m.to, sent: {} };
     if (yes) record.yes = yes;
+    // A step whose answer never came: what the file has of it says how far it got, and what is missing before that was
+    // deleted there since.
+    const last = record.asked && record.step === markOf(record.asked) ? record.asked.map((id) => m.there(id) !== undefined).lastIndexOf(true) : -1;
+    if (last >= 0) record.asked = m.whole ? [] : record.asked!.slice(last + 1);
     for (;;) {
       const who = await audienceOf(m.to);
       // Read again at each step: a page that still has it open may have changed it.
@@ -180,25 +202,35 @@ export function moveIn(m: MoveIn, left: (n: number) => void = () => {}, yes?: Au
         keep(recordKey(m.key), record);
         continue;
       }
-      const step = m.next(parts);
-      const changed = step.filter((p) => record.sent[p.id] !== undefined && record.sent[p.id] !== markOf(p.what) && m.has(p.id));
-      const added = step.filter((p) => !changed.includes(p));
+      const unanswered = parts.filter((p) => record.asked?.includes(p.id));
+      const step = unanswered.length ? unanswered : m.next(parts);
+      // Nothing is written over what the file has: only what it lacks goes in.
+      const missing = step.filter((p) => m.there(p.id) === undefined);
+      // The same version makes the same copy, so a move cut short again makes no second one.
+      const copies = step.flatMap((p) => {
+        const there = m.there(p.id);
+        // As it went, or as it is there: nothing was changed here. With no word of how it went, it may have been.
+        if (!m.copy || there === undefined || record.sent[p.id] === markOf(p.what) || same(there, p.what)) return [];
+        const copy = m.copy(p, markOf([p.id, p.what]));
+        return m.there(copy.id) === undefined ? [copy] : [];
+      });
+      const added = [...missing, ...copies];
       // Remembered before they go: should the answer never come, they are asked for again, and add nothing if they are there.
-      const ids = new Set(step.map((p) => p.id));
-      const others = (record.asked ?? []).filter((id) => !ids.has(id));
-      record.asked = [...others, ...added.map((p) => p.id)];
-      for (const p of added) record.sent[p.id] = markOf(p.what);
+      record.asked = missing.map((p) => p.id);
+      record.step = markOf(record.asked);
+      for (const p of missing) record.sent[p.id] = markOf(p.what);
       keep(recordKey(m.key), record);
       let more = parts.length;
       const got = (id: string) => {
         record.asked = record.asked!.filter((asked) => asked !== id);
+        record.step = markOf(record.asked);
         keep(recordKey(m.key), record);
         left(--more);
       };
       if (added.length) await m.add(added, got);
-      if (changed.length) await m.change(changed);
-      for (const p of changed) record.sent[p.id] = markOf(p.what);
-      record.asked = others;
+      for (const p of step) record.sent[p.id] = markOf(p.what);
+      delete record.asked;
+      delete record.step;
       keep(recordKey(m.key), record);
     }
   };
@@ -244,7 +276,7 @@ export interface Moved {
   toast?: Toast;
   close: (id: number) => void;
   question?: MoveQuestion;
-  /** From the start until they are done or stay: what is typed meanwhile could be written over them. */
+  /** From the start until they are done or stay, also while it is only looked at whether they may go. */
   moving: boolean;
   /** Looks again for something to move. */
   again: () => void;
@@ -293,7 +325,7 @@ export function useMoveIn(ready: boolean, moves: () => MoveIn[], words: MoveWord
           continue;
         }
         const why = how === "elsewhere" ? words.elsewhere : how;
-        const mark = why && markOf(await m.read());
+        const mark = why && markOf([await m.read(), why.detail]);
         if (!why || localStorage.getItem(hushKey(m.key)) === mark || after) continue;
         after = { id: ids--, ...why };
         hush.current = () => localStorage.setItem(hushKey(m.key), mark!);

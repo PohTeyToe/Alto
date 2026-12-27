@@ -114,10 +114,9 @@ export function moveOf(store: Store, worker: LiveWorker, list: Saved[], heard: (
     to: worker.id,
     read: () => (localStorage.getItem(SUMMARIES) === null ? undefined : { parts: kept().reverse().map((s) => ({ id: s.key, what: s })) }),
     empty: () => !there.length,
-    has: (key) => there.some((f) => f.key === key),
+    there: (key) => there.find((f) => f.key === key),
     next: (left) => left.slice(0, 10),
     add,
-    change: (parts) => add(parts),
     drop: () => localStorage.removeItem(SUMMARIES),
   };
 }

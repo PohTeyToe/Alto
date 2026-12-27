@@ -64,10 +64,15 @@ export function moveOf({ id, json, done }: Kept, to: string, file: () => Readonl
     read: () => (design ? { parts: design.nodes.map((node) => ({ id: node.id, what: node })), own: design.viewport } : { parts: [{ id: "design", what: json }] }),
     cant: () => (design ? undefined : { text: "A design you made signed out is only on this device", detail: "It can't be read, so it can't go into this file." }),
     empty: () => !Object.keys(file()).length,
-    has: (node) => node in file(),
+    there: (node) => file()[node],
+    whole: true,
     next: (left) => left.slice(0, createBatches(nodes(left))[0]!.length),
     add,
-    change: add,
+    copy: ({ what }, id) => {
+      const node = what as SceneNode;
+      const copy = { ...node, id: id.padStart(16, "0"), x: node.x + 16, y: node.y + 16 };
+      return { id: copy.id, what: copy };
+    },
     addOwn: (viewport) => look(viewport as Viewport),
     drop: done,
   };

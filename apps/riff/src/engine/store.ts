@@ -201,10 +201,9 @@ export function moveOf({ id, kept, worker, here }: { id: string; kept: Kept; wor
             action: { label: "Copy its text", run: () => void copyText(here.state.transcript.map((line) => line.text).join("\n")) },
           },
     empty: () => blank(there),
-    has: () => false,
+    there: () => undefined,
     next: (left) => left,
     add,
-    change: add,
     drop: () => tx("readwrite", (s) => s.delete(id)),
   };
 }

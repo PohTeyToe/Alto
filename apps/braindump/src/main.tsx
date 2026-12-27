@@ -330,7 +330,7 @@ function moveOf(key: string, to: string, file: () => State, commands: Source["co
     },
     empty: () => !file().text.trim() && !file().outputs.length,
     // An output gets another id there, so what was changed here since is added again.
-    has: () => false,
+    there: () => undefined,
     next: (left) => left,
     async add(parts, got) {
       for (const { id, what } of parts) {
@@ -344,7 +344,6 @@ function moveOf(key: string, to: string, file: () => State, commands: Source["co
         got(id);
       }
     },
-    change: async () => {},
     drop: () => localStorage.removeItem(key),
   };
 }

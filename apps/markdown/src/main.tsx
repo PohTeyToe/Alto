@@ -428,10 +428,9 @@ const moveOf = (to: LiveWorker): MoveIn => {
       return rec && { parts: rec.text.trim() ? [{ id: "text", what: rec.text }] : [] };
     },
     empty: () => !text.trim(),
-    has: () => false,
+    there: () => undefined,
     next: (left) => left,
     add,
-    change: add,
     drop: () => deleteDoc(id),
   };
 };

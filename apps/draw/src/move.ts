@@ -3,7 +3,7 @@
 // board kept here go into the file's, then the id leaves here. localStorage is only a cache (Safari wipes it at every
 // quit): once it is gone, the old board is still among the person's files.
 import { alto, CloudError } from "@alto-os/sdk";
-import type { MoveIn, MoveWords, Part } from "alto-ui/move-in";
+import type { MoveIn, MoveWords } from "alto-ui/move-in";
 import type { Stroke } from "./board";
 
 /** About the most bytes one request carries: a file takes at most 1 MB in one. */
@@ -52,7 +52,6 @@ export function moveOf({ key, id }: OldBoard, to: string, board: () => readonly 
       localStorage.removeItem(key);
     }
   };
-  const add = (parts: Part[]) => takeIn(parts.map((p) => p.what as Stroke));
   return {
     key,
     to,
@@ -61,10 +60,9 @@ export function moveOf({ key, id }: OldBoard, to: string, board: () => readonly 
       return found && { parts: found.map((s) => ({ id: s.id, what: s })) };
     },
     empty: () => !board().length,
-    has: (stroke) => board().some((s) => s.id === stroke),
+    there: (stroke) => board().find((s) => s.id === stroke),
     next: (left) => left.slice(0, batches(left.map((p) => p.what as Stroke))[0]!.length),
-    add,
-    change: add,
+    add: (parts) => takeIn(parts.map((p) => p.what as Stroke)),
     drop: () => localStorage.removeItem(key),
   };
 }

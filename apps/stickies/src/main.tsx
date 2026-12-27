@@ -100,7 +100,10 @@ function movesOf(keys: string[], to: string, board: () => State, send: Send): Mo
       return state && { parts: state.notes.map(({ id, color, x, y, text }) => ({ id, what: { color, x, y, text } })) };
     },
     empty: () => began && board().notes.every((n) => ours.has(n.id)),
-    has: (id) => board().notes.some((n) => n.id === id),
+    there: (id) => {
+      const note = board().notes.find((n) => n.id === id);
+      return note && { color: note.color, x: note.x, y: note.y, text: note.text };
+    },
     next: (left) => left.slice(0, STEP),
     add: async (parts, got) => {
       for (const { id, what } of parts) {
@@ -109,13 +112,9 @@ function movesOf(keys: string[], to: string, board: () => State, send: Send): Mo
         got(id);
       }
     },
-    change: async (parts) => {
-      for (const { id, what } of parts) {
-        const { color, x, y, text } = what as Note;
-        await send.write(id, text);
-        await send.paint(id, color);
-        await send.move(id, x, y);
-      }
+    copy: ({ what }, id) => {
+      const note = what as Note;
+      return { id, what: { ...note, ...place(note.x + 16, note.y + 16) } };
     },
     drop: () => localStorage.removeItem(key),
   }));
