@@ -17,10 +17,10 @@ import { limited } from "./answer-limit";
 import { formatCode, pairingCode, sign, signedBytes } from "@statewire/signature";
 import type { HostStart } from "../../../cloud/agent-sessions";
 import { randomId } from "../../../cloud/b64";
-import { altoDesktop } from "./alto-desktop";
 import { loadAccount } from "./cloud";
 import { keepShellPasskey, shellKey, shellPasskey, type ShellPasskey } from "./kept";
-import { fromBase64, toBase64Url } from "./swbn/keys";
+import { newPasskey, passkeySign } from "./passkey";
+import { toBase64Url } from "./swbn/keys";
 
 const personNow = async (): Promise<string> => {
   const account = await loadAccount();
@@ -85,38 +85,11 @@ export async function tellHosts(): Promise<void> {
   if (!res?.ok) throw new Error("Alto couldn't tell your computer of this browser. Try again.");
 }
 
-const bytesOf = (text: string) => new Uint8Array(fromBase64(text));
-/**
- * Whether to offer the set-up here. Not in Alto's own window on a Mac: Electron has no Touch ID there without rights the
- * app doesn't have. Everywhere else it is tried: a browser that says it has none of its own may still have a phone or a
- * password manager to do it, and an iPhone was seen to say so with Face ID on.
- */
-export const maySetUp = async (): Promise<boolean> =>
-  typeof PublicKeyCredential === "function" && (!altoDesktop() || (await PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable().catch(() => false)));
-const RAW_P256 = 65;
-const CONFIRM_MS = 2 * 60_000;
-
 /** Makes the passkey this browser confirms starts with, right at a press. Rejects when the device can't, or the person doesn't. */
 export async function makePasskey(): Promise<ThisDevice> {
   const user = await personNow();
-  const made = (await navigator.credentials
-    .create({
-      publicKey: {
-        challenge: crypto.getRandomValues(new Uint8Array(32)),
-        rp: { name: "Alto", id: location.hostname },
-        // a new one each time: one of the same person's would take the place of the one another device of theirs uses
-        user: { id: crypto.getRandomValues(new Uint8Array(32)), name: "Starting agents", displayName: "Starting agents" },
-        pubKeyCredParams: [{ type: "public-key", alg: -7 }],
-        authenticatorSelection: { userVerification: "required", residentKey: "preferred" },
-        attestation: "none",
-        timeout: CONFIRM_MS,
-      },
-    })
-    .catch(() => null)) as PublicKeyCredential | null;
-  // P-256 alone was asked for: its key ends in the raw point
-  const spki = made && (made.response as AuthenticatorAttestationResponse).getPublicKey();
-  if (!spki || spki.byteLength <= RAW_P256) throw new Error("Nothing was set up. This device needs Face ID, Touch ID or a password of its own, and Safari needs iCloud Keychain. Try again, or go on without.");
-  const passkey = { id: toBase64Url(new Uint8Array(made.rawId)), key: toBase64Url(new Uint8Array(spki.slice(-RAW_P256))) };
+  const passkey = await newPasskey("Starting agents");
+  if (!passkey) throw new Error("Nothing was set up. This device needs Face ID, Touch ID or a password of its own, and Safari needs iCloud Keychain. Try again, or go on without.");
   await keepShellPasskey(user, passkey);
   return deviceWith(await publicKeyOf(await deviceKey()), passkey);
 }
@@ -127,15 +100,9 @@ export class NotConfirmed extends Error {}
 async function confirmStart(browserKey: string, signed: Uint8Array<ArrayBuffer>): Promise<unknown> {
   const passkey = await shellPasskey(await personNow());
   const challenge = await hashOf(["alto start 1", browserKey, toBase64Url(await sha256(signed))]);
-  const got =
-    passkey &&
-    ((await navigator.credentials
-      .get({ publicKey: { challenge, rpId: location.hostname, allowCredentials: [{ type: "public-key", id: bytesOf(passkey.id) }], userVerification: "required", timeout: CONFIRM_MS } })
-      .catch(() => null)) as PublicKeyCredential | null);
+  const got = passkey && (await passkeySign([passkey.id], challenge));
   if (!got) throw new NotConfirmed("This start wasn't confirmed, so nothing was sent.");
-  const { authenticatorData, clientDataJSON, signature } = got.response as AuthenticatorAssertionResponse;
-  const text = (part: ArrayBuffer) => toBase64Url(new Uint8Array(part));
-  return { kind: "passkey", authenticatorData: text(authenticatorData), clientDataJSON: text(clientDataJSON), sig: text(signature) };
+  return { kind: "passkey", authenticatorData: got.authenticatorData, clientDataJSON: got.clientDataJSON, sig: got.signature };
 }
 
 /** A start for `host`, signed, and `confirmed` by the person on this device: the new session's id, and what POST /agents takes with it. */

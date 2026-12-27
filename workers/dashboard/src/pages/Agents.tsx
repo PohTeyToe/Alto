@@ -75,7 +75,8 @@ import {
 import { beginAgain, draftKey, dropCommand, nameRefused, refusalOf, refusedOpens, sayHello, isOver, lookAtCommands, sendCommand, type Sent } from "../lib/agent-commands";
 import { sawOf } from "../lib/agent-said";
 import { forgetKept, useKept } from "../lib/use-kept";
-import { deviceCode, makePasskey, maySetUp, NotConfirmed, tellHosts, thisDevice, type ThisDevice } from "../lib/device-key";
+import { maySetUp } from "../lib/passkey";
+import { deviceCode, makePasskey, NotConfirmed, tellHosts, thisDevice, type ThisDevice } from "../lib/device-key";
 import { pin } from "../lib/file-agents";
 import { iconTile, monogramTile, switchToggle, agentsError, agentsEmpty, homeLook, agentsHint } from "../components/looks";
 
