@@ -5,7 +5,7 @@ Use apps you trust with the files you open in them. A file in your account can b
 ## Who can read a file?
 
 - **The app.** It gets the contents of files you use with it and your role. It can send data to other services. Open **App info** to check its publisher and the websites its backend may contact. Alto doesn’t review every app.
-- **The host.** Alto cloud stores account files on its servers. Alto isn’t end-to-end encrypted. If you use another host, check how that host handles your data.
+- **The host.** Alto cloud files aren’t end-to-end encrypted. Under the [privacy policy](https://alto-os.com/privacy), Alto staff may look at content only if you ask, if they need to fix or protect Alto, or if the law requires it. If an administrator changes who has access, Alto records the change and notifies the owner. Other hosts have their own policies.
 - **People you share with.** They can see what’s in the file and your name, handle and picture. They can keep copies. Check **Share → People** and **Link access** separately. [Stop sharing a file](../02-apps-and-files/03-sharing.md#stop-sharing).
 - **Agents you connect.** Check **Connected agents** in Share and the files open in your sessions. Agent logs may contain prompts, tool output and file contents. The file owner can see which agents you connected.
 

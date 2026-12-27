@@ -8,7 +8,7 @@ For a private invitation, share a file from **Alto cloud** with someone by name.
 
 1. In **Library**, open the menu of a file you own in **Alto cloud** and choose **Share…**. In apps with a **Share** button, you can start there too. Save the draft first if asked.
 2. Enter their **@handle or Alto ID**. They can find their ID in **Manage accounts**.
-3. Check the role before choosing **Invite**. **Editor** can make changes. **Viewer** can read. Only the owner manages access.
+3. Check the role before choosing **Invite**. **Editor** can make changes. **Viewer** can read. Neither role can invite others by name or change people’s roles.
 4. Check **People**. If the invitation is pending, they get access when they choose **Accept** on Home. You can **Withdraw** it before then.
 
 To send someone who already has access straight to the file, choose **Copy file address** in Library’s file menu. That address doesn’t grant a new person access.
@@ -42,6 +42,8 @@ Suppose you sent an edit link to Jo and Sam. Jo joined. Sam hasn’t opened it y
 | Leave the link on | Can edit | Can join and edit |
 | Turn the link off | **Can still edit** | Can’t join |
 | Then remove Jo | No access | Can’t join |
+
+If Alto notifies you that an administrator changed someone’s access, check **People**. As the owner, you can change the role or remove them. [See who can read your files](../04-help/02-your-data.md#who-can-read-a-file).
 
 If you also [connected an agent](../03-ai-and-agents/06-connect-an-agent.md#revoke-access) or [opened the file to the web](#if-a-file-is-open-to-the-web), check those separately.
 
