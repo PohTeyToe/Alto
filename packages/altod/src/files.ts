@@ -127,8 +127,9 @@ function commitsOf(path: string): string {
   } catch {
     // None yet: the box hasn't started.
   }
+  // SQLite can create an empty WAL on a read.
   const wal = statSync(`${path}-wal`, { throwIfNoEntry: false });
-  return `${counter} ${wal ? `${wal.size} ${wal.mtimeMs}` : ""}`;
+  return `${counter} ${wal?.size ? `${wal.size} ${wal.mtimeMs}` : ""}`;
 }
 
 /** Identifies a file's database or sealing key so we can tell when it's been replaced. */
