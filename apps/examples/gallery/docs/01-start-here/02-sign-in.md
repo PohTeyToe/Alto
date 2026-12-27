@@ -1,6 +1,6 @@
 # Sign in and keep your work
 
-Sign in to use more apps, keep files in your account and invite people. During the alpha, using an Alto account also requires joining Alto’s Discord.
+Sign in to use more apps, keep files in your account and invite people. During the [alpha](../04-help/01-alpha.md#costs-and-limits), an Alto account is free and requires joining Alto’s Discord.
 
 ## Join Alto
 
@@ -15,9 +15,14 @@ Sign in to use more apps, keep files in your account and invite people. During t
 
 ## Bring a board with you
 
-Open the original **Canvas** or **Stickies** board again while online, in the same browser profile where you made it. This lets the app move the board from this device to your account.
+Use the browser profile where you made the board. Signing in on another device can’t fetch work stored only here.
 
-Check **Library** for the file under **Alto cloud**, or the account you chose for new files. Open it and check your latest change. If it still says **This device**, keep the original browser open, check your connection and try opening the board again. Other apps may keep their data on the device by design.
+- **Canvas.** Open the original board while online. This moves a local board into your account. A [guest board shared by link](../02-apps-and-files/03-sharing.md#canvas-boards-shared-without-an-account) stays on that link.
+- **Stickies.** Your local notes join the board you own when you open it. If you’ve already shared that board, other people on it can read those notes too.
+
+Wait for the **Moving** message to clear. If the app says some items may still be on this device, keep this browser’s data, check your connection and choose **Try again**.
+
+Check **Library** for the file under **Alto cloud**, or the account you chose for new files. Reopen it and check your latest change. A file under **This device** is still local. Some apps keep data there by design.
 
 Once you’ve checked the board, [open it on a phone or another computer](04-devices.md).
 
@@ -25,7 +30,7 @@ Once you’ve checked the board, [open it on a phone or another computer](04-dev
 
 Open your account menu and choose **Manage accounts**. If you use more than one host, the checkmark in the account menu shows where new files go. Changing the default leaves existing files in place. [Manage your handle, storage and hosts](05-accounts.md).
 
-On a shared computer, wait for changes to save, then open your account menu and choose **Sign out**. Files and settings kept only in this browser can remain here. [See what stays on a device](../04-help/02-your-data.md).
+Using someone else’s computer? [Check your work and sign out before you leave](../04-help/02-your-data.md#leave-a-shared-computer).
 
 ## Reset a forgotten password
 
@@ -33,6 +38,7 @@ On the **Sign in to Alto** form, choose **Forgot password?**, enter your account
 
 ## When sign-in stops
 
+- **My account looks empty.** Check the email and handle in **Manage accounts**. If you used Google or Apple before, choose that button and check which account it offers. Changing Discord accounts won’t move your Alto files. [Look for a missing file](../04-help/03-troubleshooting.md#my-file-is-missing).
 - **Unconfirmed email.** Check the address you used. If Alto says it’s still unconfirmed, sign out and back in and open the new confirmation email.
 - **Two different accounts** in the Mac app and browser means the browser finished a step for a different Alto account. Sign out of that account in the browser, start again from the app, and use the app’s account.
 - **Choose a Discord account** lets you try another one. If you already joined, return to the original tab so Alto can check again.

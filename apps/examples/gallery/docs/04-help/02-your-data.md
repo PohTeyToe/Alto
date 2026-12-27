@@ -21,10 +21,18 @@ An app can learn your name, picture and handle when you add it or interact with 
 
 ## Leave a shared computer
 
-Save your work, sign out and close your windows. A browser can still hold local files, app drafts and settings. Use separate browser profiles on a shared computer. Copy out anything important before removing a profile or clearing site data.
+On a shared computer, use a separate browser profile from the start. If people use the same profile, the next person to sign in and open an app could pick up work left on **This device**.
+
+1. Check your latest changes from another device or in **Library → Alto cloud**. Take any [copies](../02-apps-and-files/04-copies-and-trash.md) you need with you. Remove private downloads from the shared computer.
+2. In the account menu, choose **Sign out**. If you added other hosts, sign out of them in **Manage accounts** too. Close your windows.
+3. Local files, app drafts and settings can remain in that browser. If you used a separate browser profile just for yourself, remove it when you have your copies. **Clearing site data in a shared profile can erase other people’s local work too.**
+
+On a computer you no longer have, [check access from another device](../01-start-here/04-devices.md#if-you-lose-a-device).
 
 ## Close your account
 
-First [export your files’ data](../02-apps-and-files/04-copies-and-trash.md), save any local drafts you need and check what you’ve shared or published. Then open **Manage accounts → Close account**, which explains what happens and prepares the email to [privacy@assistant-ui.com](mailto:privacy@assistant-ui.com). No button deletes the account at once.
+1. [Export the data you need](../02-apps-and-files/04-copies-and-trash.md), save your local app drafts and check what you’ve shared. Closing your account removes your files for everyone who uses them.
+2. Open **Manage accounts → Close account**. Read the details and choose **Write to privacy@assistant-ui.com**.
+3. Send the request from your account email to [privacy@assistant-ui.com](mailto:privacy@assistant-ui.com). Say whether you’d like to keep the assistant-ui sign-in you use for other products. The team processes the request by hand.
 
-Closing the account can’t recall other people’s copies. Published builds may remain available to run existing files. The [privacy policy](https://alto-os.com/privacy) explains what Alto keeps, for how long and how to make a data request.
+Closing the account can’t recall other people’s copies. Alto keeps published builds so other people’s files can still run. The [privacy policy](https://alto-os.com/privacy) explains what Alto keeps, for how long and how to make a data request.

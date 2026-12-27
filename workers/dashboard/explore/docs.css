@@ -545,6 +545,11 @@
   min-width: 0;
   overflow-wrap: anywhere;
 }
+.ex-doc-search mark {
+  color: var(--accent-ink);
+  background: var(--accent-soft);
+  border-radius: 2px;
+}
 .ex-doc-search .ex-excerpt {
   display: -webkit-box;
   -webkit-box-orient: vertical;

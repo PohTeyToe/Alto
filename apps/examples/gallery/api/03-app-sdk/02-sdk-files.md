@@ -24,11 +24,11 @@ Declare `"files"` in [`alto.apis`](#/manifest/declare-apis). These calls on `alt
 
 | Method | Result |
 | --- | --- |
-| `open({ kind, multiple })` | The person chooses or makes a file. Returns `{ ids, workspace? }`. Both options are optional. Use a declared worker class as `kind`. Multiple selection needs `alto.multiple`. |
-| `open(address)` | Opens a file of your app in another tab. Handle `no-file` or `unreachable` by offering to refresh the list. |
-| `create({ kind })` | Shows **New**. Returns `{ id }` with the chosen file’s worker ID. Omit the argument to let the shell decide the class. |
-| `list({ folder })` | `AppFile[]` sorted by name. Use a path like `"Work/Plans"` or `""` for the top. Omit the argument for all folders. |
-| `recent({ limit })` | `AppFile[]` opened on this device, newest first. Default 10, maximum 50. |
+| `alto.files.open({ kind, multiple })` | The person chooses or makes a file. Returns `{ ids, workspace? }`. Both options are optional. Use a declared worker class as `kind`. Multiple selection needs `alto.multiple`. |
+| `alto.files.open(address)` | Opens a file of your app in another tab. Handle `no-file` or `unreachable` by offering to refresh the list. |
+| `alto.files.create({ kind })` | Shows **New**. Returns `{ id }` with the chosen file’s worker ID. Omit the argument to let the shell decide the class. |
+| `alto.files.list({ folder })` | `AppFile[]` sorted by name. Use a path like `"Work/Plans"` or `""` for the top. Omit the argument for all folders. |
+| `alto.files.recent({ limit })` | `AppFile[]` opened on this device, newest first. Default 10, maximum 50. |
 
 An `AppFile` gives you `name`, `folder`, `host`, `shared`, `address` and optional `actor`, `updatedAt` and `openedAt`. Times are in milliseconds. An address can change when the file moves. Some addresses only work in the picker. Refresh after a rename or move. If Alto can’t reach its cloud, listing may fail with `unreachable`. A disconnected third-party host can be missing from the result.
 
@@ -36,30 +36,30 @@ An `AppFile` gives you `name`, `folder`, `host`, `shared`, `address` and optiona
 
 Use an address from the latest list. To avoid acting on a stale name, pass `{ from: file.name }` as the last argument to rename, move or delete. On `changed`, fetch the list again and let the person review it.
 
-| Method on `alto.files` | Behavior |
+| Method | Behavior |
 | --- | --- |
-| `rename(address, name, options?)` | Returns the resulting name. `name-taken` means a file already has it in that folder. |
-| `move(address, folder, options?)` | Moves within the same host. Use `""` for the top. |
-| `delete(address, options?)` | Alto asks first. Resolves to `"trash"`, `"delete"` (permanent) or `"remove"` (hide someone else’s file here). A refusal rejects with `cancelled`. |
-| `share(address)` | Shows the Share sheet for that file. |
+| `alto.files.rename(address, name, options?)` | Returns the resulting name. `name-taken` means a file already has it in that folder. |
+| `alto.files.move(address, folder, options?)` | Moves within the same host. Use `""` for the top. |
+| `alto.files.delete(address, options?)` | Alto asks first. Resolves to `"trash"`, `"delete"` (permanent) or `"remove"` (hide someone else’s file here). A refusal rejects with `cancelled`. |
+| `alto.files.share(address)` | Shows the Share sheet for that file. |
 
 **Reserved for Library.** `all()` returns a system-wide `FileIndex` with `IndexedFile` and `IndexedFolder` entries. `openInApp`, `closeOpenWeb`, `newFile`, `fork`, `trash` (each `TrashedFile` includes the deletion and purge times), `restore`, `emptyTrash`, `addToHome` and the `folders` methods are system operations. Declaring `"files"` in another app doesn’t enable them.
 
 ### Links to other apps
 
-**Unreleased in 0.0.9.** `alto.files.links()` in newer source asks to list files, apps and conversations outside your app. It returns `Linkable[]` with a name, kind, app and URL. It doesn’t return their contents. Use `{ ask: false }` to check for access without prompting. Handle `not-asked` and `denied` separately.
+**Unreleased in 0.0.9.** `alto.files.links()` in newer source asks to list files, apps and conversations outside your app. Each `Linkable` has a `name`, `url`, `kind` (`file`, `app` or `chat`) and an `app` with its ID and name. The list omits the contents. Use `{ ask: false }` to check for access without prompting. Handle `not-asked` and `denied` separately.
 
 ## Hosted files
 
 A `LiveWorker` represents one backend instance. The data belongs to that instance. Your app can have many files of the same class. [Build a shared counter](#/live-files).
 
-| Call on `alto.liveWorkers` | Result |
+| Call | Result |
 | --- | --- |
-| `open(id)` | A connected `LiveWorker` with `id`, `path` and `roles`. Can reject with `not-member`. |
-| `create(className)` | A new worker on the person’s default host. Returns a `LiveWorkerEntry` plus `url` and `host`. |
-| `list()` | `LiveWorkerEntry[]` across hosts. Each has `id`, `name`, `role` and sometimes `url`. |
-| `launched()` | The worker a share link opened, or `undefined`. |
-| `revoke(id, user)` | Owner only. Removes that user’s role or pending invite. Use the Share sheet to add someone. |
+| `alto.liveWorkers.open(id)` | A connected `LiveWorker` with `id`, `path` and `roles`. Can reject with `not-member`. |
+| `alto.liveWorkers.create(className)` | A new worker on the person’s default host. Returns a `LiveWorkerEntry` plus `url` and `host`. |
+| `alto.liveWorkers.list()` | `LiveWorkerEntry[]` across hosts. Each has `id`, `name`, `role` and sometimes `url`. |
+| `alto.liveWorkers.launched()` | The worker a share link opened, or `undefined`. |
+| `alto.liveWorkers.revoke(id, user)` | Owner only. Removes that user’s role or pending invite. Use the Share sheet to add someone. |
 
 ### Worker methods
 

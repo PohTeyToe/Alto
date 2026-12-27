@@ -15,6 +15,8 @@ alto --help
 
 Use the full URL. The package named `alto-cli` on the npm registry is unrelated. If the shell can’t find `alto`, check that your Node installation’s global bin directory is on `PATH`.
 
+The CLI can get a new build under the same version number. Run `alto update` to check your build and install a newer release. [How updates work](#/cli-reference/configuration-and-updates).
+
 For app development, go straight to [Run your app locally](02-local-development.md). The rest of this page is for working with files you keep in Alto.
 
 ## Read a file from the terminal

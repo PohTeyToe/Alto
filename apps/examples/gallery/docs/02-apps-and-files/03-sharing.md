@@ -13,6 +13,12 @@ For a private invitation, share a file from **Alto cloud** with someone by name.
 
 To send someone who already has access straight to the file, choose **Copy file address** in Library’s file menu. That address doesn’t grant a new person access.
 
+## Open an invitation
+
+[Sign in](../01-start-here/02-sign-in.md) with the account the owner invited. On **Home**, check who invited you and whether you can view or edit. Choose **Accept** to open the file or **Decline** to dismiss the invitation.
+
+If you already have access, look in **Library → Shared**. If a file **isn’t shared with you**, check the account on screen. Choose **Switch account** if needed, or give the owner your [handle](../01-start-here/05-accounts.md#give-someone-your-handle) and ask for an invitation.
+
 ## Let people join with a link
 
 Use a link only if everyone it gets forwarded to may join. In **Share**, find **Link access**. Choose **Anyone with the link can view** or **Anyone with the link can edit**, then **Copy invite link** there. Check the expiry date if one is shown. Send the whole link, including everything after `#`.
@@ -26,6 +32,8 @@ If someone sends you a link, [sign in](../01-start-here/02-sign-in.md) if asked.
 1. Under **Link access**, choose **Only people added**.
 2. Under **People**, open the role beside each person who should lose access. Choose **Remove**, or change **Editor** to **Viewer** to keep read access. Withdraw any outstanding invitations you no longer want.
 3. Reopen **Share** to check the result. If Alto says an old link stopped working for everyone, copy a new one only if you still want link access.
+
+Removing someone stops future access. It won’t undo their edits or take back copies they’ve kept.
 
 On a file someone else owns, choose **Leave** to give up your access. To come back, you’ll need access again from the owner or a working link.
 
@@ -43,4 +51,4 @@ If Canvas offers **Create link** and **Add people**, those choices work differen
 
 A link board holds about 500 KB. A large picture can fill it. For more room, save the board in your account before sharing.
 
-To limit future work to specific people, start a separate board in your account. You can [invite them by name](#invite-someone) there. The original link still opens the first board.
+For a private follow-up, start a [new Canvas file](../01-start-here/01-first-board.md#start-a-blank-board) in your account. Copy over the text you want to keep and add the pictures you need. [Invite people by name](#invite-someone) there. The original link still opens the first board.

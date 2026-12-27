@@ -1,6 +1,8 @@
 # Make a list in Stickies
 
-Stickies gives you one place for quick notes. Use it to remember what to bring on Saturday’s walk. You can start without an account.
+Stickies gives you **one board** for quick notes. Use it to remember what to bring on Saturday’s walk. You can start without an account.
+
+Anyone you [share the board with](../02-apps-and-files/03-sharing.md) can read every note, including ones you add later. For separate private and shared lists, [make a Canvas file for each](../01-start-here/01-first-board.md).
 
 ## Put up a note
 
@@ -20,6 +22,6 @@ To clear a finished task, select its note and choose **Remove**. Confirm when as
 
 Stickies keeps changes as you type. Close the Alto tab, then open **Stickies** on Home. Both the app and its board can appear as *Stickies* in Library.
 
-A signed-out list is kept only in this browser. Clearing site data, leaving a private window or quitting Safari can erase it. To keep it across devices, [sign in and reopen the board here](../01-start-here/02-sign-in.md#bring-a-board-with-you).
+A signed-out list normally survives closing a regular browser tab. Clearing site data, leaving a private window or quitting Safari can erase it.
 
-Need separate boards for different trips? [Make a Canvas file for each](../01-start-here/01-first-board.md).
+To take the list to another device, [sign in and reopen Stickies here](../01-start-here/02-sign-in.md#bring-a-board-with-you). Notes saved in this browser join the board you own, even if you’ve shared that board with others.

@@ -6,12 +6,12 @@ Choose the smallest integration that does the job. To read a GitHub profile, use
 
 Declare providers and scopes in `alto.connections` in the manifest. [Connect to a service](#/connections) has a GitHub example and the available scopes.
 
-| Method on `alto.connections` | Return value |
+| Method | Return value |
 | --- | --- |
-| `await list()` | One `Connection` per available account or service, with `id`, `provider`, `label`, `scopes` and sometimes `url`. |
-| `await add({ url, label?, liveWorker? })` | Ask the person to connect a custom server. Returns `{ id }` or rejects, for example with `denied`. |
-| `await fetch(id, url, init?)` | A `Response` from an HTTPS URL on that connection’s server. Check the status even when the promise resolves. |
-| `await remove(id)` | Forget a custom connection. Returns `false` if it was absent. |
+| `await alto.connections.list()` | One `Connection` per available account or service, with `id`, `provider`, `label`, `scopes` and sometimes `url`. |
+| `await alto.connections.add({ url, label?, liveWorker? })` | Ask the person to connect a custom server. Returns `{ id }` or rejects, for example with `denied`. |
+| `await alto.connections.fetch(id, url, init?)` | A `Response` from an HTTPS URL on that connection’s server. Check the status even when the promise resolves. |
+| `await alto.connections.remove(id)` | Forget a custom connection. Returns `false` if it was absent. |
 
 A `ConnectionInit` can supply `method`, `headers` and `body`. Use a string for text or an object for JSON. Bodies are limited to 8 MB. Handle redirects yourself. Keep credentials out of the request. For Atmosphere use the server in the connection’s `url`.
 
@@ -45,13 +45,13 @@ Check the caller and operation in the backend. For example, decide explicitly wh
 
 | Method | Behavior |
 | --- | --- |
-| `await start(options?)` | Request a session. Alto presents the choices to the person. Returns an `AgentSession` or `null` on cancellation. |
-| `await attach(id?)` | Offer to open this file in an existing session. Can also return `null`. |
-| `await list()` | Live sessions with this file open, newest first. `try-again` means Alto can’t tell right now. |
-| `watch(fn)` | Receive each session, then changes. An `ended` event can mean the file was detached. Returns an unsubscribe function. |
-| `await show(id)` | Show the session to the person. Call from a press. |
-| `await detach(id)` | Close this file and files opened with it there. The agent continues running. |
-| `await end(id)` | End a session this app started from this file. Check `startedHere` and ask the person before ending work. |
+| `await alto.agents.start(options?)` | Request a session. Alto presents the choices to the person. Returns an `AgentSession` or `null` on cancellation. |
+| `await alto.agents.attach(id?)` | Offer to open this file in an existing session. Can also return `null`. |
+| `await alto.agents.list()` | Live sessions with this file open, newest first. `try-again` means Alto can’t tell right now. |
+| `alto.agents.watch(fn)` | Receive each session, then changes. An `ended` event can mean the file was detached. Returns an unsubscribe function. |
+| `await alto.agents.show(id)` | Show the session to the person. Call from a press. |
+| `await alto.agents.detach(id)` | Close this file and files opened with it there. The agent continues running. |
+| `await alto.agents.end(id)` | End a session this app started from this file. Check `startedHere` and ask the person before ending work. |
 
 All start options are optional. Keep `name` within 80 characters and `brief` within 4,000. Use `provider: "claude"` or `"codex"` where supported. `"antigravity"` appears in the type but currently returns `unsupported`. The person can change or clear a suggested `model` or `effort`. Access through the session is at most editor.
 

@@ -1,18 +1,30 @@
 # Use Alto on another device
 
-Open [alto-os.com](https://alto-os.com/) in a browser on a phone or computer. You can also put Alto on your iPhone or iPad Home Screen or download the Mac app.
+Open [alto-os.com](https://alto-os.com/) in a browser on your phone or computer. To pick up a file you started elsewhere, first check where you saved it.
 
 ## Pick up where you left off
 
-1. On the first device, open **Library** and check the file’s [location](../02-apps-and-files/02-files-and-drafts.md#check-the-location). If it says **This device**, the other device won’t have it. [Bring a board into your account](02-sign-in.md#bring-a-board-with-you) first.
+1. On the first device, open **Library** and check the file’s [location](../02-apps-and-files/02-files-and-drafts.md#check-the-location). If it says **This device**, [bring your board into your account](02-sign-in.md#bring-a-board-with-you) while you still have that browser open.
 2. [Sign in](02-sign-in.md) on the second device with the same account. Open **Library** and look under the same account or host.
-3. Open the file and check your last change before you put away the first device. An app draft in **Library → App drafts** stays in the browser where you made it.
+3. Open the file and check your last change before you put away the first device.
+
+| Comes with your Alto account | Stays in the original browser |
+| --- | --- |
+| Files in **Alto cloud** and files shared with you there | Files under **This device** |
+| Your Home layout | Editable apps in **Library → App drafts** |
+| The built-in AI key you saved to your account | A key you only saved on that device |
+
+Seeing an icon on Home doesn’t tell you where the file is. If you no longer have the first device, check **Library → Alto cloud** and **Shared**. Alto can’t recover a file that only existed on the old device.
 
 ## Add Alto to an iPhone or iPad
 
-In Safari, go to [Alto](https://alto-os.com/), tap **Share**, then **Add to Home Screen**. Open the new icon. You may need to sign in again.
+In Safari, open [Alto](https://alto-os.com/). Tap **Share** in the toolbar or page menu, then **Add to Home Screen**. Leave **Open as Web App** on if shown and tap **Add**. [Apple’s illustrated steps](https://support.apple.com/guide/iphone/iphea86e5236/ios) show where to look.
 
-If signing in opens Safari, check that you started the request, then tap **Continue**. If Safari shows a code, copy it, switch back to the Alto icon, paste the code and tap **Sign in**. Only paste it into the sign-in screen you just opened. Never send it to anyone.
+Open the new icon and sign in. If Safari opens, check that you started the request, then tap **Continue**. If Safari shows a code, copy it, switch back to the Alto icon, paste the code and tap **Sign in**. Only paste it into the sign-in screen you just opened. Never send it to anyone.
+
+## Add Alto to Android
+
+Open [Alto](https://alto-os.com/) in Chrome. In the three-dot menu, look for **Install and create shortcut**, then choose **Install**. Follow [Chrome’s installation steps](https://support.google.com/chrome/answer/9658361?co=GENIE.Platform%3DAndroid&hl=en) if the options look different. Open Alto from its new icon and check your account.
 
 ## Get the Mac app
 
@@ -22,8 +34,17 @@ Choose **Sign in**. Your browser opens and brings you back to the app. Check the
 
 ## Choose where notifications appear
 
-1. On the device you want to hear from, open **Settings → Notifications**. On iPhone and iPad, use the Home Screen icon.
+1. Sign in on the device where you want alerts. Open **Settings → Notifications**. On iPhone and iPad, use the Home Screen icon.
 2. Next to **This device**, choose **Turn on**. Allow notifications in the browser or device prompt too.
 3. Check **Settings → App permissions** for the individual app. Recent notices also appear in the account menu.
 
-Notifications may show on the lock screen. Choose **Turn off** to stop them here. If you lose a device, choose **Stop notifications** beside it under **Your devices**. That doesn’t sign it out. Follow the link under **Lost a device?** to sign it out in your assistant-ui account. Alto there can go on for about an hour, and what it already keeps stays on it. [Remove any access to agents](../03-ai-and-agents/05-agents.md#start-from-a-phone-or-browser) separately.
+Notifications may show on the lock screen. Choose **Turn off** to stop them here.
+
+## If you lose a device
+
+1. Use your device’s lost mode or remote lock if available. See the steps for [iPhone and iPad](https://support.apple.com/en-us/101593) or [Android](https://support.google.com/accounts/answer/6160491?hl=en). If someone else could use your Alto account, [contact us privately](mailto:contact@assistant-ui.com).
+2. On another device, open **Settings → Notifications → Lost a device?**. Follow the link to [your assistant-ui account](https://accounts.assistant-ui.com/account#sessions) and sign out the missing device. **Alto can keep working there for about an hour.** Data already on the device stays there.
+3. If you paired it with a Mac for coding agents, on that Mac open **Agents → This Mac → Devices**. **Remove** the lost device and [check running sessions](../03-ai-and-agents/05-agents.md#stop-work).
+4. Under **Settings → Notifications → Your devices**, choose **Stop notifications** next to the lost device. This step only stops alerts.
+
+If you still have the computer but someone else will use it, [sign out and check what stays behind](../04-help/02-your-data.md#leave-a-shared-computer).

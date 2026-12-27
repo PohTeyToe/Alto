@@ -2,11 +2,29 @@
 
 If the latest version of your work is still on screen, **copy it somewhere else before reloading**. Keep the original tab open. Clearing site data or removing an app can erase the only copy.
 
+| What happened? | Start here |
+| --- | --- |
+| A file or app vanished | [Find a file](#my-file-is-missing) or [bring back an app](#an-app-disappeared-from-home) |
+| Edits aren’t showing up | [Check the save](#i-can-t-save) or [compare files](#someone-can-t-see-my-edits) |
+| Storage is full | [Check which limit you reached](../01-start-here/05-accounts.md#see-what-takes-up-space) |
+| I can’t get in | [Sign-in help](../01-start-here/02-sign-in.md#when-sign-in-stops) or [check an invitation](#a-link-won-t-open) |
+| I shared too much | [Stop sharing](../02-apps-and-files/03-sharing.md#stop-sharing) or [remove an agent](../03-ai-and-agents/06-connect-an-agent.md#revoke-access) |
+| I lost a phone or laptop | [Check device access](../01-start-here/04-devices.md#if-you-lose-a-device) |
+
 ## My file is missing
 
-1. Check **Recents**, then search **Library → Files** by name or app. An unnamed document can still be a draft. **Library → App drafts** holds the apps you’re building.
-2. In **Manage accounts**, check the account and host. If you made it signed out, try the original device, browser and profile.
-3. Check **Library → Shared** or ask the owner whether you still have access. For one you own, check **Trash**. [Recover a file](../02-apps-and-files/04-copies-and-trash.md#restore-from-trash).
+1. Check **Recents**, then search **Library → Files** by name or app. Look for *Untitled* or [a draft](../02-apps-and-files/02-files-and-drafts.md#find-an-unnamed-draft). **Library → App drafts** holds apps you’re building.
+2. In **Manage accounts**, check the account and host. If you made the file signed out, try the original device, browser and profile.
+3. Check **Library → Shared** for someone else’s file. If it’s gone, ask the owner whether you still have access.
+4. For a file you own, look in **Trash** and choose [**Put back**](../02-apps-and-files/04-copies-and-trash.md#restore-from-trash). Alto cloud keeps deleted files for 30 days.
+
+If only the Home icon is missing, open the file’s menu in Library and choose **Add to Home**.
+
+## An app disappeared from Home
+
+Look in **Library → Applications**. Open the app’s menu and choose **Add to Home**. If you only tried the app, find it in **Explore** and choose **Add**.
+
+If you chose **Remove**, adding the app again won’t bring back device-only files it deleted. Check **Library → Alto cloud** for files in your account. [What hiding and removing do](../02-apps-and-files/01-apps.md#hide-or-remove-an-app).
 
 ## I can’t save
 
@@ -16,6 +34,14 @@ If the latest version of your work is still on screen, **copy it somewhere else 
 - If storage is full, check whether the message names a particular file or the whole account. [Check storage](../01-start-here/05-accounts.md#see-what-takes-up-space).
 
 Check the saved version before closing your original tab. If two versions differ, keep a separate copy of both until you’ve combined your changes.
+
+## Someone can’t see my edits
+
+1. Open **Share → People** on the original file. Check that the other person has joined. A mention in Pages won’t invite them.
+2. In **Library**, choose **Copy file address** on that file. Ask them to open that address. Two files with the same name can be separate copies. A download or a file under **This device** won’t show live changes.
+3. Check for a **Save** button, an offline message or an error on either screen. Reconnect and check the saved file before closing either tab.
+
+If two people edited the same paragraph in [Pages](../02-projects/02-pages-comments.md#work-at-the-same-time), one change can replace the other. If you can still see both versions, save the text from each before combining them.
 
 ## A link won’t open
 

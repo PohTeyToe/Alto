@@ -18,10 +18,7 @@ Choose **Duplicate** in the file’s Library menu when it’s available. Give th
 
 ## Find a missing file
 
-- **Just closed a tab?** Check **Recents** and **Library → Files**. Search for the file’s name or the app you used. [Unnamed drafts](02-files-and-drafts.md#find-an-unnamed-draft) can look like *Untitled*.
-- **Switched devices?** Check that you’re in the right account and its host is reachable. A file under **This device** stays in the original browser.
-- **Someone shared it?** Check **Library → Shared**. If you left or lost access, ask the owner to invite you again.
-- **Removed a shortcut?** Look in Library. Choose **Add to Home** to put it back.
+If you took a shortcut off Home, the file can still be in **Library**. [Check the original account, browser and shared files](../04-help/03-troubleshooting.md#my-file-is-missing) before making a new copy.
 
 ## Restore from Trash
 

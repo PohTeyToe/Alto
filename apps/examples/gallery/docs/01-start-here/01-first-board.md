@@ -1,6 +1,6 @@
 # Make your first board
 
-Sketch a Saturday walk in Canvas. You can try it signed out in this browser. For a private invitation or a second device, [sign in](02-sign-in.md) with an Alto account. That includes joining Alto’s Discord during the alpha.
+Sketch a Saturday walk in Canvas. You can try it signed out in this browser. For a private invitation or a second device, [sign in](02-sign-in.md). Accounts are free during the alpha and require joining Alto’s Discord.
 
 ## Start a blank board
 
@@ -27,7 +27,7 @@ You’ll see a blank board with tools along the bottom. The tab may say **Canvas
 
 ## Keep it and invite a friend
 
-**A signed-out board lives only in this browser.** Clearing site data, leaving a private window or quitting Safari can erase it.
+**A signed-out board lives only in this browser.** It normally survives closing a regular browser tab. Clearing site data, leaving a private window or quitting Safari can erase it.
 
 [Sign in here](02-sign-in.md#bring-a-board-with-you) and reopen the board in this browser while online. Check that it’s in **Library → Alto cloud** and still has both stops. You can now [open it on another device](04-devices.md).
 

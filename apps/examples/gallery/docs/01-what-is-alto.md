@@ -18,7 +18,7 @@ Alto is a desktop in your browser. Open an app to make something, then choose wh
 
 A signed-out board lives in this browser. Clearing site data or quitting Safari can erase it. To use it on your phone and computer, [sign in](01-start-here/02-sign-in.md) in the browser where you started, reopen the board and check it in **Library → Alto cloud**. Then sign in on your [other device](01-start-here/04-devices.md).
 
-During the [alpha](04-help/01-alpha.md), an Alto account requires joining Alto’s Discord. Keep a separate copy of anything you can’t replace.
+During the [alpha](04-help/01-alpha.md), an Alto account is free and requires joining Alto’s Discord. Keep a separate copy of anything you can’t replace.
 
 ## Work together
 

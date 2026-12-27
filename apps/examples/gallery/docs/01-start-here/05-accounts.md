@@ -14,13 +14,16 @@ You can change it once every 30 days. Your previous handle stays yours. Old file
 
 ## See what takes up space
 
-Under **Storage**, check the amount used and your limit. Files you own, attachments and items in **Trash** count. Files that others share with you don’t.
+Check **Storage** under Alto cloud. During the alpha, the [file allowance](https://alto-os.com/terms) is **2 GB**. It includes files you own, attachments and **Trash**. Files others share with you don’t count.
 
-If your account is full, first [download anything you want to keep](../02-apps-and-files/04-copies-and-trash.md). Move unneeded files to Trash. To reclaim space immediately, permanently delete only the items you’ve checked there. Removing an icon from Home won’t free this storage.
+- **One file is full.** If you have account space left, the app may offer to give this file more room.
+- **App builds are full.** Published apps have a separate **2 GB** allowance. Email [contact@assistant-ui.com](mailto:contact@assistant-ui.com) for more room. Deleting documents won’t help.
 
-A single file can also reach its own limit. An app may ask you to give that file more room. This still uses your account’s storage.
+## Free up file storage
 
-Published app builds have a [separate allowance](../04-help/01-alpha.md#costs-and-limits). If you reach it, deleting documents won’t help. Contact [contact@assistant-ui.com](mailto:contact@assistant-ui.com) about space for builds.
+1. In **Library**, [export the data](../02-apps-and-files/04-copies-and-trash.md#export-data-zip) of anything you want to keep. Check the download. The ZIP won’t reopen as the original Alto file.
+2. Choose **Delete…** on files you own and no longer need. Confirm the move to Trash. Removing a Home icon won’t free space.
+3. **Trash still counts** for up to 30 days. To free space now, open **Trash** in the sidebar and choose **Delete now** on just the files you checked. This permanently deletes them for everyone. Check **Storage** again.
 
 ## Add a different host
 

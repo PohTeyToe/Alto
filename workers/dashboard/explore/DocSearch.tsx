@@ -7,6 +7,14 @@ import { Icon, IconButton, Kbd, SearchField } from "./ds";
 
 type Match = ReturnType<typeof results>[number];
 
+function highlight(text: string, query: string) {
+  const term = query.trim().toLowerCase();
+  if (term.length < 2) return text;
+  const at = text.toLowerCase().indexOf(term);
+  if (at < 0) return text;
+  return <>{text.slice(0, at)}<mark>{text.slice(at, at + term.length)}</mark>{text.slice(at + term.length)}</>;
+}
+
 export function DocSearch({ go }: { go: (path: string) => void }) {
   const dialog = useRef<HTMLDialogElement>(null);
   const list = useId();
@@ -83,9 +91,9 @@ export function DocSearch({ go }: { go: (path: string) => void }) {
                 onMouseMove={() => setActive(i)} onClick={(e) => { if (plainPress(e)) { e.preventDefault(); choose(item); } }}>
                 <Icon name={docIcon(item.doc)} size={19} />
                 <span>
-                  {item.heading?.title ?? item.doc.title}
-                  <small>{item.heading ? item.doc.title : item.doc.group}</small>
-                  {item.excerpt && <span className="ex-excerpt">{item.excerpt}</span>}
+                  {highlight(item.heading?.title ?? item.doc.title, query)}
+                  <small>{highlight(item.heading ? item.doc.title : item.doc.group, query)}</small>
+                  {item.excerpt && <span className="ex-excerpt">{highlight(item.excerpt, query)}</span>}
                 </span>
                 <Icon name="arrow-right-02" size={16} />
               </a>
