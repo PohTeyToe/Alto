@@ -234,7 +234,7 @@ export function Dashboard() {
   }, []);
   const late = waited >= (signing || account === "signed-in" ? THEIRS_MS : WHOSE_MS);
   const begun = settled || late;
-  // Still not known whose: it looks as a guest's will, so nothing moves for one. None of it is kept, and Welcome doesn't start, until it is.
+  // Still not known whose: it looks as a guest's will, so nothing moves for one. None of it is kept, so nothing on it can be moved or taken off, and Welcome doesn't start, until it is.
   const asGuest = late && !settled && !signing && account !== "signed-in" && !keptHere.order.length && !pinsHere.length;
   const kept = asGuest ? FIRST_HOME : keptHere;
   const pins = asGuest ? [FIRST_HOME.pin] : pinsHere;
@@ -666,7 +666,7 @@ export function Dashboard() {
   // The icons that are picked (useMarquee), in the order they stand in, which the bar beside them acts on (SelectBar)
   // and a drag on one of them moves. Every icon Home shows can be, from when it shows, as aiellie.apps' Apps has it
   // (apps/apps/src/select.ts everyApp): an app, one that isn't here until its first open, one of the shell's own.
-  pickable.current = layout.filter((id) => icons.has(id));
+  pickable.current = asGuest ? [] : layout.filter((id) => icons.has(id));
   const selected = pickable.current.filter((id) => picked.includes(id));
   /** Whether Remove is for all the picked ones: any app, here or not. A file or a folder (HomePin) has its own. */
   const removable = selected.every((id) => appOf(id) || standsIn(id));
@@ -852,7 +852,7 @@ export function Dashboard() {
           </div>
         ) : (
           // Home's icons, which come up into place as the list gives way to them.
-          <AppGrid items={iconsAt(layout)} className={`${homeGrid} ${homeSwap}`} drag={drag} listRef={drag.grid} />
+          <AppGrid items={iconsAt(layout)} className={`${homeGrid} ${homeSwap}`} drag={asGuest ? undefined : drag} listRef={drag.grid} />
         )}
       </SkeletonReveal>
       {/* The files shown as widgets, themselves: each frame over its widget's card (components/FileWidgets.tsx). */}
@@ -944,7 +944,7 @@ export function Dashboard() {
         <Menu label={menuIcon.name} x={menu!.x} y={menu!.y} onClose={closeMenu}>
           {/* A file or a folder on Home: how it shows among the icons, as a phone's home screen has a widget's sizes
               across its menu's top. */}
-          {menuPin && (
+          {menuPin && !asGuest && (
             <>
               <MenuChoices
                 label="Show as"
@@ -963,7 +963,7 @@ export function Dashboard() {
           <MenuSeparator />
           {menuIsApp && <MenuItem icon="information-circle" onClick={() => void appHere(menuKey).then((a) => setSheet({ kind: "info", appId: a.id }), fail)}>App info</MenuItem>}
           {/* Also for an app that only another device has. One no device has keeps nothing: off Home it is removed, which is its Remove below. */}
-          {(!standsIn(menuKey) || away.has(menuKey)) && !menuPin && (
+          {!asGuest && (!standsIn(menuKey) || away.has(menuKey)) && !menuPin && (
             <MenuItem icon="view-off" onClick={() => hideIcons([menuKey])}>Hide from Home</MenuItem>
           )}
           {pickable.current.includes(menuKey) && (
@@ -984,7 +984,7 @@ export function Dashboard() {
             </MenuItem>
           )}
           {/* A file or a folder keeps nothing here: off Home it is where it was, and Browse puts it back. */}
-          {menuPin && (
+          {menuPin && !asGuest && (
             <>
               <MenuSeparator />
               <MenuItem icon="remove-circle" danger onClick={() => unpin(menuPin)}>
@@ -993,7 +993,7 @@ export function Dashboard() {
             </>
           )}
           {/* Every app has it, whoever made it. The store isn't an app that is uninstalled: only its icon goes. */}
-          {(menuApp || standsIn(menuKey)) && (
+          {!asGuest && (menuApp || standsIn(menuKey)) && (
             <>
               <MenuSeparator />
               <MenuItem icon={menuKey === STORE_ID ? "remove-circle" : "delete-02"} danger onClick={() => void removeIcons([menuKey]).catch(fail)}>
