@@ -61,4 +61,13 @@ Run the two builds in order with the same key and release folder. Check both new
 
 If build 4 breaks Export, you can restore build 3’s code and release it as **build 5**. First check that it can still read data written by build 4. Pointing the feed back at build 3 won’t move people who installed 4.
 
+After the promotion **Beta has build 4 too**, and each copy checks only its own channel. Publish build 5 to stable, then add it to the beta feed.
+
+```sh
+alto publish . --key "$HOME/.alto-keys/reading-time.key" --out ../reader-releases
+alto promote ../reader-releases --from stable --to beta
+```
+
+Upload the new bundle first, then both feeds.
+
 See [publish, promote and prune](#/release-commands/publish) for custom feed names, choosing a specific build and keeping older releases.

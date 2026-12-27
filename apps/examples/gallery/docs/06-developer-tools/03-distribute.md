@@ -28,7 +28,7 @@ For the domain option, follow [Use a domain](#use-a-domain) first. The key from 
 
 ### A file that checks for updates
 
-Pick a permanent HTTPS address for the feed. Use a host that returns **404** for the missing file until you upload it. Replace the example address in `public/manifest.webmanifest` before running the command.
+Pick a permanent HTTPS address for the feed. Use a host that returns **404** for the missing file until you upload it. Create `public/manifest.webmanifest` in the project folder with the content below, or add `version` and `alto.update` to the one you have. Replace the example address with yours.
 
 ```json
 {
