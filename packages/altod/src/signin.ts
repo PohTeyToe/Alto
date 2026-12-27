@@ -425,16 +425,27 @@ export async function readCapped(source: Request | Response, max: number): Promi
 export async function readBytes(source: Request | Response, max: number): Promise<Uint8Array<ArrayBuffer> | undefined> {
   const declared = Number(source.headers.get("content-length") ?? "0");
   if (declared > max) {
-    await source.body?.cancel();
+    void source.body?.cancel().catch(() => {});
     return undefined;
   }
   if (!source.body) return new Uint8Array();
   const chunks: Uint8Array[] = [];
   let n = 0;
-  for await (const chunk of source.body as unknown as AsyncIterable<Uint8Array>) {
-    n += chunk.byteLength;
-    if (n > max) return undefined;
-    chunks.push(chunk);
+  // Returning from a for-await loop would let a failed cancellation override the size refusal.
+  const reader = source.body.getReader();
+  try {
+    for (;;) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      n += value.byteLength;
+      if (n > max) {
+        void reader.cancel().catch(() => {});
+        return undefined;
+      }
+      chunks.push(value);
+    }
+  } finally {
+    reader.releaseLock();
   }
   const out = new Uint8Array(n);
   let at = 0;
