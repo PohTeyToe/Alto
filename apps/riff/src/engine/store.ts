@@ -88,16 +88,22 @@ class NewerCopy extends Error {
   }
 }
 
-/** The file's LiveWorker: each save sends only the items that changed since the last (file-state.ts). One at a time. */
-function fileKept(id: string, worker: LiveWorker): Kept {
+/** A page's saves on their way to its file: one at a time, whoever of it saves. */
+type Queue = { last: Promise<void> };
+
+/**
+ * The file's LiveWorker, for one holder of the recording: each save sends only the items that changed since the last
+ * (file-state.ts), over the revision this holder read. Never shared: what one reads would make another's older copy pass
+ * for the newest, and its next save would take out what others saved meanwhile.
+ */
+function fileKept(id: string, worker: LiveWorker, queue: Queue): Kept {
   let last: Items | undefined;
   /** The file's revision `last` is: each save is made from it. */
   let rev = 0;
-  let saving = Promise.resolve();
   return {
     async load() {
       // A save already on its way was made from the copy before this one, so it goes (or is refused) first.
-      await saving.catch(() => {});
+      await queue.last.catch(() => {});
       // A save that lands while the parts are read answers null: read again.
       for (let tries = 0; tries < 5; tries++) {
         const head = await worker.call<{ rev: number; lines: number; runs: string[]; createdAt?: number }>("read");
@@ -142,8 +148,7 @@ function fileKept(id: string, worker: LiveWorker): Kept {
         last = next;
         rev = saved!.rev;
       };
-      saving = saving.then(run, run);
-      return saving;
+      return (queue.last = queue.last.then(run, run));
     },
   };
 }
@@ -153,16 +158,18 @@ function fileKept(id: string, worker: LiveWorker): Kept {
  * person's host as soon as one takes it (signed in); `here` is what this device kept for it until then, in the person's
  * own file, which goes into it before the recording opens (moveOf). Signed out, it stays here.
  */
-type Opened = { id: string; kept: Kept; worker?: LiveWorker; here?: RecordingRecord };
+/** `kept`: a way in of its own for each who reads or saves the recording. */
+type Opened = { id: string; kept: () => Kept; worker?: LiveWorker; here?: RecordingRecord };
 let opening: Promise<Opened> | undefined;
 export const openFile = (): Promise<Opened> =>
   (opening ??= (async () => {
     const file = await currentFile();
     const { actor } = file;
-    if (!actor) return { id: file.id, kept: deviceKept(file.id) };
+    if (!actor) return { id: file.id, kept: () => deviceKept(file.id) };
     const worker = await alto.liveWorkers.open(actor);
     const here = worker.roles.includes("owner") ? await deviceKept(file.id).load().catch(() => undefined) : undefined;
-    return { id: file.id, kept: fileKept(file.id, worker), worker, ...(here && { here }) };
+    const queue: Queue = { last: Promise.resolve() };
+    return { id: file.id, kept: () => fileKept(file.id, worker, queue), worker, ...(here && { here }) };
   })());
 
 /** Whether this page records into the file now (SessionView says). */
@@ -178,7 +185,8 @@ const blank = (rec?: RecordingRecord) => !rec?.state.transcript.length && !rec?.
  * Two recordings can't be one, so a file with one of its own keeps that, and the one here stays, to copy. `close`: lets
  * the page's own recording go, saved, before this one is written; one that is running is never closed.
  */
-export function moveOf({ id, kept, worker, here }: { id: string; kept: Kept; worker: LiveWorker; here: RecordingRecord }, close: () => Promise<void>): MoveIn {
+export function moveOf({ id, kept: open, worker, here }: { id: string; kept: () => Kept; worker: LiveWorker; here: RecordingRecord }, close: () => Promise<void>): MoveIn {
+  const kept = open();
   let there: RecordingRecord | undefined;
   /** The file has every line of it: it went in before, and may have gone on since. */
   const inFile = () => {
@@ -380,7 +388,8 @@ export class Recording {
 }
 
 async function openRecording(readOnly: boolean): Promise<Recording> {
-  const { id, kept, worker } = await openFile();
+  const { id, kept: open, worker } = await openFile();
+  const kept = open();
   const rec = await kept.load();
   return new Recording(id, rec?.createdAt ?? Date.now(), rec?.state, readOnly, kept, worker ? HOST_SAVE_MS : SAVE_MS);
 }
@@ -423,7 +432,7 @@ export function useRecording(writer: boolean): Recording | "failed" | undefined 
     };
     const follow = async ({ data }: MessageEvent) => {
       if (!opened?.readOnly || data !== opened.id) return;
-      const saved = await (await openFile()).kept.load();
+      const saved = await (await openFile()).kept().load();
       if (saved && opened.readOnly) opened.follow(saved.state);
     };
     saves.addEventListener("message", follow);
