@@ -171,6 +171,7 @@ function llms(pages: Doc[]) {
     "- [Connect to a file](https://alto-os.com/explore/docs/connect-an-agent.md). For a file with MCP tools, append /mcp to the file address and sign in with OAuth.",
     "- [Open or update a file](https://alto-os.com/explore/docs/sdk-files.md)",
     "- [App SDK](https://alto-os.com/explore/docs/app-sdk.md)",
+    "- [LiveWorker runtime](https://alto-os.com/explore/docs/liveworker-runtime.md)",
     "- [Statewire](https://alto-os.com/explore/docs/statewire-api.md)",
     "- [Embed an app](https://alto-os.com/explore/docs/host-api.md)",
     "- [Use the CLI](https://alto-os.com/explore/docs/cli.md)",

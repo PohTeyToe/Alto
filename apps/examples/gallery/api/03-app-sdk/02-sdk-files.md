@@ -63,8 +63,10 @@ A `LiveWorker` represents one backend instance. The data belongs to that instanc
 
 ### Worker methods
 
+These calls run in your page. For the class on the file’s host, see the [LiveWorker runtime](07-liveworker-runtime.md).
+
 - `await worker.fetch(path, init?)` returns a `Response`. Check `ok` and handle an error body. A failed network request may have reached the server.
-- `await worker.call(method, ...args)` invokes a public method. Check the caller inside the worker even if the page hides controls for viewers.
+- `await worker.call(method, ...args)` invokes a [public method](07-liveworker-runtime.md#who-can-call-a-method). Check the caller inside the worker even if the page hides controls for viewers.
 - `await worker.info()` refreshes `roles` and returns `LiveWorkerInfo` with the class, owner, access and optional running build, pending update, storage, address and host features.
 - `await worker.profiles()` lists members. Each `LiveWorkerProfile` has a user ID, role and optional name and image.
 - `await worker.oauth(client)` reads the state of a provider connection. See [OAuth for one file](04-sdk-integrations.md#oauth-for-one-file).
@@ -81,7 +83,7 @@ Use `await alto.share()` for the open worker, or `await alto.share(worker.id)` f
 
 `await alto.requestStorage(bytes)` asks for the **total** space a file needs. Declare `alto.storage`. Check `{ allowed, bytes }` for the outcome and actual room. A host can reject with `host-limit`.
 
-`await alto.requestOpenWeb()` asks the owner whether to open an eligible file to public requests. Declare `alto.openWeb`. The result is `{ open, url? }`. Review the [public handler](#/backends/public-requests) before offering this. It can receive anonymous requests.
+`await alto.requestOpenWeb()` asks the owner whether to open an eligible file to public requests. Declare `alto.openWeb`. The result is `{ open, url? }`. Review the [public handler](#/backends/public-requests) before offering this. The file can then receive anonymous requests. Closing it to the web also invalidates [webhook and signed download URLs](07-liveworker-runtime.md#webhooks-and-signed-downloads).
 
 ## Live text links
 

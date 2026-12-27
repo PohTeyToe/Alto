@@ -15,37 +15,23 @@ All code in the bundle is readable by anyone who gets it, including the code tha
 
 A hosted file gets its own instance of a class exported by your backend module. The module runs in a Workers environment. Use `this.ctx.storage.sql` for persistent records. The JavaScript object can be recreated between requests.
 
-[Build a LiveWorker from scratch](03-live-files.md) or [connect it to Statewire](04-statewire.md). Both examples check the caller on the backend.
+[Build a LiveWorker from scratch](03-live-files.md) or [connect it to Statewire](04-statewire.md). For the class methods and services available inside the file, see the [LiveWorker runtime](#/liveworker-runtime).
 
 - In a request or method, `this.env.alto.caller()` describes the caller the host verified. Check their role before reading or writing, and handle missing or revoked access. A schedule, webhook or public request may have no signed-in user.
-- `worker.fetch("/items", options)` on the page calls the worker’s `fetch(request)`. `worker.call("rename", name)` calls an exposed method. Validate arguments, enforce the role and keep internal helper methods private.
+- `worker.fetch("/items", options)` on the page calls the worker’s `fetch(request)`. `worker.call("rename", name)` calls an exposed method. Validate arguments, enforce the role and use [`#private` helpers](#/liveworker-runtime/who-can-call-a-method) for internal work.
 - A file’s host may run a newer build than the page. Keep old fields readable and make migrations safe to run twice. A retry can follow a successful write whose response was lost.
 
 ### Keep attachments
 
-Use SQLite for metadata. For larger objects, declare `"storage": true` inside `alto` and check that `this.env.alto.blobs` is available. A file can run out of space even when the host supports blobs.
-
-| Worker call | Behavior |
-| --- | --- |
-| `await blobs.put(key, bytes, { type })` | Write an ArrayBuffer or Uint8Array. Replaces an existing object with the same key. |
-| `await blobs.put(key, bytes, { append: true })` | Append the next part to the same key. Each part is at most 1 MiB. |
-| `await blobs.get(key)` | Return metadata and a readable `body` stream, or `null`. Handle stream failures too. |
-| `await blobs.head(key)` | Read metadata without the body. |
-| `await blobs.delete(key)` | Remove that object. |
-
-For a multi-part upload, choose a fresh key. Only point the document at it after the final part succeeds. Keep the old attachment until then, and clean up abandoned uploads. From the page, `await alto.requestStorage(bytes)` can ask the file’s owner for space. Check the result’s `allowed` and `bytes` before continuing.
+An album can put captions and image keys in SQLite and keep the images in [blob storage](#/liveworker-runtime/attachments). To replace a picture, finish uploading the new one before changing the record. An interrupted upload then leaves the original picture in place.
 
 ### Call another file
 
-On a host that provides `this.env.alto.files`, declare `"file-fetch"` in `alto.apis` and use `await this.env.alto.files.fetch(otherId, "/summary")`. The ID must identify another file of **the same app**. The caller needs access there too. A call made with view access cannot gain edit access by passing through a second file.
-
-The target receives a normal `fetch` request. It can inspect `caller().via` and `caller().from.file`. This path can’t call an MCP endpoint or open a socket. Avoid loops and long chains. Cross-file work isn’t a single database transaction.
+A calendar file could read dates from a project file in the same app. Use [`this.env.alto.files.fetch`](#/liveworker-runtime/call-another-file) from a member’s request. They need access to both files. A viewer can’t gain edit access by sending the request through a second file.
 
 ### Run later or notify someone
 
-On supported hosts, `this.env.alto.schedule(when, data, { key })` arranges an `onSchedule(data)` call. Use a Date or a delay in milliseconds. Reusing the key replaces a pending schedule for this file. Check that the work still makes sense when it runs.
-
-To send a notice, list `"notifications"` in `alto.apis`. Use `await this.env.alto.notify({ title: "Review ready", key: "review" })`. By default it goes to the owner. Reusing a key replaces the previous notice. The person controls device notifications. Keep sensitive details out of the title and body.
+A file can [schedule a job](#/liveworker-runtime/scheduled-work) for midnight even if nobody has the page open. Save the ID to cancel it later. To tell the owner when a report is ready, [send a notification](#/liveworker-runtime/notifications). The person decides which devices receive it.
 
 ## A server module answers routes
 
@@ -99,11 +85,18 @@ alto secrets . --key "$HOME/.alto-keys/reader.key" --env ../reader.env --cloud h
 
 ## Public requests
 
-A shared file, a webhook, a signed download and **Open to web** give access in different ways.
+To work with other people, use [Share](../02-apps-and-files/03-sharing.md). Alto checks membership and your worker checks what each member can do.
 
-- **File members.** Prefer [Share](../02-apps-and-files/03-sharing.md) for collaboration. The file’s host checks membership. The worker checks the operation.
-- **Webhook.** `await this.env.alto.webhookUrl()` gives a public address for POSTs to `onWebhook(request)`. Verify the sending provider’s signature before acting. A caller knowing the URL isn’t proof.
-- **Signed download.** On a supporting host, `this.env.alto.signUrl` can issue a temporary URL for a path. The holder can read it without a user account. Check for the signed request and restrict it to that resource.
-- **Open to web.** This is a specialized feature used for Git access. Declare `alto.openWeb` and let the owner decide through `alto.requestOpenWeb()`. An open request can arrive with `caller().web` and no verified member role. Accept only the routes and methods you designed for that access. The owner can close it again in Library.
+**On Alto Cloud, webhooks and signed downloads both require Open to web.** This also lets anyone on the internet send ordinary requests to the file. Before asking, decide which routes and methods should accept anonymous requests. Deny the rest.
 
-Do not depend on public requests, scheduled work or external services for the only copy of a person’s data. Offer a way to export it.
+1. Declare `"openWeb": true` inside `alto` in the manifest.
+2. In the page, explain what will be public. On the owner’s action, call `const { open } = await alto.requestOpenWeb()`. Stop if it returns `false`.
+3. In the worker, handle only the requests you intended to allow.
+
+| Request | How it reaches your worker |
+| --- | --- |
+| Ordinary web request | `fetch(request)` gets `caller().web` with no member role. |
+| Webhook from another service | `await this.env.alto.webhookUrl()` gives a URL for server-to-server POSTs to `onWebhook(request)`. Verify the sender’s signature before acting. |
+| Temporary download | [Sign a path](#/liveworker-runtime/webhooks-and-signed-downloads) for GET or HEAD. Anyone with the URL can read it. Check `caller().signed` in `fetch` before serving that resource. |
+
+The owner can [close the file to the web](../02-apps-and-files/03-sharing.md#if-a-file-is-open-to-the-web). Closing it or moving it to Trash invalidates the webhook URL and every signed link. If the owner opens it to the web again, issue new URLs and update any services using them.

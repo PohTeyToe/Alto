@@ -57,7 +57,9 @@ On a file someone else owns, choose **Leave** to give up your access. To come ba
 
 Some apps can ask you to allow connections from the open web. Anyone on the internet can then send requests to that file. The app decides how to handle them. Only allow this when you trust the app and intend to make the file reachable that way.
 
-To stop these requests, open the file’s menu in **Library** and choose **Close to the web**. Check **Share** separately for people, links and [connected agents](../03-ai-and-agents/06-connect-an-agent.md#revoke-access).
+To stop these requests, open the file’s menu in **Library** and choose **Close to the web**. This also stops services that send updates to the file and invalidates temporary download links the app made for it. Moving the file to Trash does the same. Opening it to the web again won’t bring the old links back.
+
+Check **Share** separately for people, links and [connected agents](../03-ai-and-agents/06-connect-an-agent.md#revoke-access).
 
 ## Canvas boards shared without an account
 

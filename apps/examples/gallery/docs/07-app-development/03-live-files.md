@@ -89,6 +89,8 @@ Two things matter here.
 - **The host identifies the caller.** The button can be hidden for viewers. The worker must still check each write because roles can change and other clients can call it.
 - **Each click gets an ID.** If a response is lost, sending the same ID again leaves the total unchanged. Two doors can add different arrivals at the same time. Neither overwrites the other’s count.
 
+For [calling methods, storing attachments or scheduling work](#/liveworker-runtime), see the LiveWorker runtime.
+
 ## Open the right file
 
 Save `index.html` in the project root.

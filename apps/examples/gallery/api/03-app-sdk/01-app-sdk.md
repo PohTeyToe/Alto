@@ -11,6 +11,7 @@ The `default` export is the same `alto` object. Run page code in a browser. For 
 | You want to… | API |
 | --- | --- |
 | Read, create, share or react to changes in a file | [`alto.files`, `LiveFile` and `LiveWorker`](02-sdk-files.md) |
+| Store attachments, check a caller or run scheduled work | [LiveWorker runtime](07-liveworker-runtime.md) on the file’s host |
 | Sync the same file across devices | [`@alto-os/sdk/statewire`](06-statewire-api.md) |
 | Ask for permission, transcribe audio or use a model | [`alto.permissions`, `LanguageModel` and `alto.voice`](03-sdk-ai.md) |
 | Connect a service, start an agent or make a draft | [`alto.connections`, `alto.github`, `alto.agents` and `alto.drafts`](04-sdk-integrations.md) |
