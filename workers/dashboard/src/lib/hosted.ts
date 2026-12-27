@@ -19,7 +19,7 @@ import { innerBundle, isSigned, parseSignedBundle, verifySignatures } from "./sw
 import { manifestInfo, readManifest, type ManifestInfo } from "./swbn/manifest";
 import { parseMcpListing, type McpListing } from "./swbn/mcp-listing";
 import { compareReleases, releaseLabel } from "./swbn/release";
-import { HttpRangeSource, KeptSource, RangeBundle, rangeHash, rangeManifest, readHead, verifyHead } from "./swbn/range";
+import { BundleRangeError, HttpRangeSource, KeptSource, RangeBundle, rangeHash, rangeManifest, readHead, verifyHead } from "./swbn/range";
 import { readWbn } from "./swbn/wbn";
 import { hex } from "./swbn/digest";
 import { packedFiles } from "./pack";
@@ -174,9 +174,12 @@ export async function hostedListing(app: Parameters<typeof appFileText>[0]): Pro
 export async function readHosted(url: string, didHint?: string, { trust }: { trust?: Trust } = {}): Promise<BundleAt> {
   const fetcher = prefetchDid(didHint);
   // An update host may be unreachable even when the device appears online. Keep the current version usable.
-  const signal = trust ? AbortSignal.timeout(15_000) : undefined;
+  // A first one is waited for longer: there is nothing to open without it.
+  const signal = AbortSignal.timeout(trust ? 15_000 : 30_000);
   const read = await readBundleAt(url, {
-    fetcher: signal ? (input, init) => fetch(input, { ...init, signal }) : undefined,
+    fetcher: (input, init) => fetch(input, { ...init, signal }),
+  }).catch((error: unknown) => {
+    throw signal.aborted && !trust ? new BundleRangeError("The app's host isn't answering. Try again in a moment.", "fetch", { cause: error }) : error;
   });
   if (!parseDid(read.did)) throw new Error(`"${read.did}" is not a supported DID (did:key, did:web or did:plc).`);
   await verifyRangeHead(read.head, read.manifest, { fetcher });

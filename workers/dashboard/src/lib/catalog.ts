@@ -142,11 +142,13 @@ export async function loadCatalog(path = CATALOG_URL): Promise<CatalogApp[]> {
   return parseCatalog(await res.json(), abs);
 }
 
-/** The newest build the app's feed lists: a file that never changes (a build's own .wbn, or the cloud's by hash). */
+/** How long a feed is waited for. Without one the app comes from the address the catalog has for it (storeApp). */
+const FEED_MS = 8_000;
+/** The newest build the app's feed lists: a file that never changes (a build's own .wbn, or the cloud's by hash). None when it doesn't answer. */
 export async function newestBuild(c: CatalogApp): Promise<StoreCheck | undefined> {
   if (!c.feed) return undefined;
   try {
-    const res = await fetch(c.feed, { cache: "no-cache", credentials: "same-origin" });
+    const res = await fetch(c.feed, { cache: "no-cache", credentials: "same-origin", signal: AbortSignal.timeout(FEED_MS) });
     if (!res.ok) return undefined;
     const entry = pickUpdate(parseUpdateManifest(await res.json(), c.feed, DEV_ORIGINS), undefined);
     if (entry) return { entry, checked: res.redirected ? 0 : Date.now() };
