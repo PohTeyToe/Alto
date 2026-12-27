@@ -19,8 +19,8 @@ Sign in to use more apps, keep files in your account and invite people. During t
 
 Sign in to your own account **in the browser and profile where you started**. Another device can’t fetch work saved only here.
 
-1. While online, reopen the original **Canvas** board or open **Stickies**. Canvas moves one board at a time. Stickies collects the notes from this profile into your one board. An empty board you own can take the items without asking if the app sees no other readers.
-2. If the app asks to move items, check the board name and who can see it. Choose **Move them in** to add them to that board, or **Keep them here** to leave them on this device. You can choose **Move them in** later from the reminder. For one item, the buttons say **Move it in** and **Keep it here**.
+1. While online, reopen the original **Canvas** board or open **Stickies**. Canvas moves one board at a time. Stickies collects the notes from this profile into your one board. On the first move, an empty board you own can take the items without asking if the app sees no other readers.
+2. If the app asks to move items, check the account, the board name and who can see it. Choose **Move them in** to add them to that board, or **Keep them here** to leave them on this device. If you keep them here, the app will ask again before moving them, even if someone else signs in. To move them later, choose **Move them in** on the reminder. For one item, the buttons say **Move it in** and **Keep it here**.
 3. Wait for **Moving** to clear. In **Library → Alto cloud** (or your chosen host), reopen the file and check your latest change. Once the move finishes, the app removes the local copy. **This device** means the file is still local.
 
 **Everyone on a shared Stickies board can read the notes you move into it.** For private notes, [check who has access](../02-apps-and-files/03-sharing.md#stop-sharing) first, including pending invitations and connected agents. The move prompt can’t show those.

@@ -21,7 +21,7 @@ An app can learn your name, picture and handle when you add it or interact with 
 
 ## Leave a shared computer
 
-**Before you start, use a separate browser profile.** Anyone using the same profile can see local work. In [Stickies](../02-projects/00-stickies.md), **Keep them here** leaves notes in that profile, even after sign-out. They can still move into the next person’s empty private board without a prompt.
+**Before you start, use a separate browser profile.** Anyone using the same profile can see local work. In [Stickies](../02-projects/00-stickies.md), new guest notes can move into the next person’s empty private board. If you chose **Keep them here**, the notes stay in this browser until someone agrees to move them. Anyone using the same profile can make that choice.
 
 A private cloud file still needs your account to open it. When you sign out, its name leaves the tabs, Recents, search and Home. This browser keeps it for when you sign in again.
 
