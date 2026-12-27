@@ -5,9 +5,9 @@
 //   The host's calls (POST /alto/ai-gateway/v1/language-model, the AI SDK gateway's wire protocol, as Alto's own
 //   gateway answers it: workers/cloud/ai.ts): only with env.alto.caller().serving, which the host sets on its own call
 //   for the role and no client can, naming the app that called. Served by the provider the model names; a call that names
-//   none, by the first provider with a key. When the one it names has no key, that first one takes over only where the
-//   person said so for this app (ALLOWED), else the call is refused ("other-provider") and Alto asks them
-//   (POST /alto/ai-gateway/v1/instead: what it asks).
+//   no provider or model, by the first provider with a key. When the one it names has no key, or its model is no known
+//   provider's, that first one takes over only where the person said so for this app (ALLOWED), else the call is
+//   refused ("other-provider") and Alto asks them (POST /alto/ai-gateway/v1/instead: what it asks).
 //   A provider may hold several keys (./keys.ts): calls stay on one until it is refused or rate limited; then it rests,
 //   and the call goes on to the next before any of its answer is sent.
 //   The page's calls (RPC, the owner's only): keys() (each key's hint, never a key), setKey (adds one), removeKey(id),
@@ -234,6 +234,7 @@ export class Gateway extends DurableObject {
   /**
    * The provider and model for a call that asked for `id` ("openai/gpt-5"): that provider, if it has a key, else the
    * first one that has. `asked`: the provider it named, or a model of none ("grok-4"), when another takes over.
+   * The page (../../src/main.tsx) and the guide (AI and voice, "Use another provider") say this too.
    */
   #pick(id: string | null): { provider: Provider; model: string; asked?: string } | undefined {
     const saved = this.#saved();

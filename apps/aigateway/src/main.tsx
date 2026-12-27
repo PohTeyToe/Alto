@@ -30,9 +30,9 @@ function afterRemoval(provider: Provider, keys: SavedKey[]): string {
   const next = standIn(others);
   if (!next) return "It's your only key. AI calls through AI Gateway stop working until you add one.";
   const to = PROVIDERS[next];
-  // Until now it was also the first with a key, which takes the calls that name no provider.
+  // Until now it was also the first with a key, which takes the calls that name no provider or model.
   const first = standIn(new Set([...others, provider])) === provider;
-  return `It's your only ${name} key. For apps that ask for ${name}, Alto asks you before ${to.name} answers instead, unless you allowed that app before.${first ? ` Calls that name no provider go to ${to.name} at once.` : ""} ${to.name} gets what those apps send, on ${to.model}, and charges you for it.`;
+  return `It's your only ${name} key. For apps that ask for ${name}, Alto asks you before ${to.name} answers instead, unless you allowed that app before.${first ? ` Calls that name no provider or model go to ${to.name} at once.` : ""} ${to.name} gets what those apps send, on ${to.model}, and charges you for it.`;
 }
 
 /** A provider's keys, each by its last four, and a field to add one. Calls stay on one until it rests. */
@@ -127,8 +127,8 @@ function Gateway() {
     <>
       <p className="py-3 text-muted-foreground">
         Your keys stay in this app. To have it serve your apps' AI calls, open Alto Settings and pick AI Gateway under Roles. Apps never see a key. A call
-        that names no provider goes to the first one below that has a key, on its default model. When an app asks for a provider you have no key for, Alto
-        asks you before that first one answers instead. Change your answer in Alto Settings, under App permissions. With several keys for a provider, calls
+        that names no provider or model goes to the first one below that has a key, on its default model. When an app asks for a provider you have no key
+        for, or for a model AI Gateway can't match to a provider, Alto asks you before that first one answers instead. Change your answer in Alto Settings, under App permissions. With several keys for a provider, calls
         stay on one, and move to the next when it is refused or rate limited.
       </p>
       {(Object.keys(PROVIDERS) as Provider[]).map((p) => (
