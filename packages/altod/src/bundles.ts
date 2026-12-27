@@ -101,15 +101,21 @@ const blocked = new Map<string, { state: string; until: number; ended: Promise<R
 const RETRY_WRITE_MS = 10_000;
 
 /** What decides whether a build's files can be restored, as it is now. */
-function stateOf(dataDir: string, hash: string): string {
+function stateOf(dataDir: string, hash: string): string | undefined {
   const builds = join(dataDir, "builds");
-  const { ino, mode, uid } = statSync(builds);
+  let dir: Stats;
+  try {
+    dir = statSync(builds);
+  } catch (e) {
+    if ((e as NodeJS.ErrnoException).code === "ENOENT") return;
+    throw e;
+  }
   const files = ["js", "wbn", "swbn"].map((ext) => {
     const path = join(builds, `${hash}.${ext}`);
     const file = lstatSync(path, { throwIfNoEntry: false });
     return file ? stampOf(path, file) : "";
   });
-  return [ino, mode, uid, ...files].join(" ");
+  return [dir.ino, dir.mode, dir.uid, ...files].join(" ");
 }
 
 async function recoverBundle(
@@ -218,8 +224,9 @@ async function restoreFiles(dataDir: string, { hash, record, did }: BuildRow): P
       return result && (current || (await publishBundle(bundle, bytes, record, unusable))) ? result : false;
     };
     const ended = write();
-    if ((await ended.catch(() => false)) === true) blocked.delete(bundle);
-    else blocked.set(bundle, { state: stateOf(dataDir, hash), until: Date.now() + RETRY_WRITE_MS, ended });
+    const state = (await ended.catch(() => false)) === true ? undefined : stateOf(dataDir, hash);
+    if (state) blocked.set(bundle, { state, until: Date.now() + RETRY_WRITE_MS, ended });
+    else blocked.delete(bundle);
     return ended;
   }
   return false;
