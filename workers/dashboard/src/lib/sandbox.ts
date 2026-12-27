@@ -1807,7 +1807,8 @@ export function launch(
       const releaseHold = msg.type === "alto:hello" && msg.preflight === true ? undefined : hold?.();
       const answer = async (): Promise<Record<string, unknown>> => {
         // Sharing a file still on this device moves it first, for a person who has a host for it: Alto's sheet shares it
-        // from there, over its page starting again. Without one, its link alone shares it (alto:share-file).
+        // from there, over its page starting again. Without one, the sheet says
+        // what sharing takes, and a link of its own (alto:share-file) is made only for someone signed in.
         const shares = (msg.type === "alto:share-sheet" && !msg.actor) || msg.type === "alto:share-file";
         const actor = shares ? await moveIn() : undefined;
         if (!actor) return cloudRequest(app, liveFile, msg, embed, currentApp, onOpenFile, agentsWatch, looked, press);

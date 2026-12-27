@@ -28,6 +28,6 @@ export const offeredWith = (file: string) => async (did: string): Promise<void> 
 /**
  * No question to ask: `by` is why the app is this person's to add. The App Store listed it for them; or a host answered
  * them with a file that runs on it, theirs or shared with them: in a listing (its AppRef), an invite, or at an address.
- * A link's own word is none of these, nor a file's anyone can make without signing in (/f/).
+ * A link's own word is none of these, nor that of a file whose link alone opens it (/f/): anyone signed in can make one, for any app.
  */
 export const alreadyOffered = (_by: CatalogApp | AppRef | Invite | FileAt) => async (): Promise<void> => {};
