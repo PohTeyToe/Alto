@@ -13,6 +13,11 @@ export const AI_SINCE_HEADER = "x-alto-ai-since";
  * headers the shell drops: the cloud changes who a file is shared with, or joins a link, only on these (Call.shell).
  */
 export const SHELL_CALL_HEADER = "x-alto-shell";
+/**
+ * On each change the shell's page makes to the account (src/lib/next-person.ts): the user id it is made for. The cloud
+ * refuses it, "other-user", when someone else is signed in by then. Absent: a page from before this, or a CLI.
+ */
+export const PERSON_HEADER = "x-alto-person";
 /** On every call the shell makes to a LiveWorker in the cloud: which browser it is (src/lib/account-resource.ts deviceId). */
 export const DEVICE_HEADER = "x-alto-device";
 

@@ -56,7 +56,7 @@ import { STORE_CATALOG } from "./names";
 import { NOT_OFFERED, isOffered } from "./offers";
 import { Drive, type DriveOp, type Env, LIMITS, type Profile, aiBudget, aiGrant, bundleKey, getPublicWith, jsonBody, log, overBuilds, platformKeys, safeDecode, shellOrigins } from "./worker";
 import { BUNDLE_MAX_BYTES } from "../dashboard/src/lib/swbn/updates";
-import { CLIENT_IP_HEADER } from "../dashboard/src/lib/cloud-headers";
+import { CLIENT_IP_HEADER, PERSON_HEADER } from "../dashboard/src/lib/cloud-headers";
 import { ipBucket } from "../dashboard/src/livefile/protocol";
 
 class BodyTooBig extends Error {}
@@ -1266,6 +1266,9 @@ export class ShellEntry extends WorkerEntrypoint<Env> {
       return json({ user: user ?? null, ...(user ? { handle: await this.ctx.exports.Directory.getByName("all").claim(user, person!.handle) } : {}) });
     }
     if (!user) return fail("signed-out", "Sign in with assistant-ui.", 401);
+    // Made by a page of somebody signed in here before: another person's account never takes it.
+    const by = request.headers.get(PERSON_HEADER);
+    if (by !== null && by !== user) return fail("other-user", "Someone else is signed in now.", 409);
     // The host a sign-in an app asks for goes to (?app=<DID>&flow=…, its /dbcr start's): the shell's question names it.
     if (path === "/sign-in-page" && request.method === "GET") {
       const q = new URL(request.url).searchParams;
