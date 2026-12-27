@@ -6,3 +6,5 @@ export const PROVIDERS = {
   google: { name: "Google", placeholder: "AIza…", shape: /^AIza[A-Za-z0-9_-]{20,200}$/, model: "gemini-3.5-flash-lite" },
 } as const;
 export type Provider = keyof typeof PROVIDERS;
+/** The provider that takes a call whose own has no key: the first above that has one. */
+export const standIn = (saved: ReadonlySet<Provider>) => (Object.keys(PROVIDERS) as Provider[]).find((p) => saved.has(p));

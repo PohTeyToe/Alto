@@ -9,7 +9,7 @@ import { Button, confirm, Input } from "alto-ui";
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { createRoot } from "react-dom/client";
 import type { SavedKey, Usage } from "../backend/src/index";
-import { PROVIDERS, type Provider } from "../backend/src/providers";
+import { PROVIDERS, standIn, type Provider } from "../backend/src/providers";
 
 const errorText = (e: unknown) => (e instanceof CloudError || e instanceof Error ? e.message : String(e));
 
@@ -21,10 +21,22 @@ function appLabel(app: string): string {
 
 const clock = (t: number) => new Date(t).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
 
+/** What becomes of AI calls once one of `provider`'s keys is gone, as the backend's #pick has it. */
+function afterRemoval(provider: Provider, keys: SavedKey[]): string {
+  const { name } = PROVIDERS[provider];
+  const left = keys.filter((k) => k.provider === provider).length - 1;
+  if (left) return `AI calls go to your other ${name} ${left === 1 ? "key" : "keys"}.`;
+  const next = standIn(new Set(keys.map((k) => k.provider).filter((p) => p !== provider)));
+  if (!next) return "It's your only key. AI calls through AI Gateway stop working until you add one.";
+  const to = PROVIDERS[next];
+  return `It's your only ${name} key. AI calls that used it go to ${to.name} from then on, on ${to.model}. ${to.name} gets what your apps send, and charges you for it.`;
+}
+
 /** A provider's keys, each by its last four, and a field to add one. Calls stay on one until it rests. */
-function ProviderKeys({ provider, saved, onChange }: { provider: Provider; saved: SavedKey[]; onChange: (work: () => Promise<SavedKey[]>) => Promise<boolean> }) {
+function ProviderKeys({ provider, keys, onChange }: { provider: Provider; /** Every provider's. */ keys: SavedKey[]; onChange: (work: () => Promise<SavedKey[]>) => Promise<boolean> }) {
   const [draft, setDraft] = useState("");
   const { name, placeholder } = PROVIDERS[provider];
+  const saved = keys.filter((k) => k.provider === provider);
   const save = (e: FormEvent) => {
     e.preventDefault();
     const key = draft.trim();
@@ -46,7 +58,7 @@ function ProviderKeys({ provider, saved, onChange }: { provider: Provider; saved
             onClick={async () =>
               (await confirm({
                 title: `Remove the ${name} key ${k.hint}?`,
-                text: saved.length > 1 ? `Calls go to your other ${name} keys.` : "Apps using it stop working until you add one.",
+                text: afterRemoval(provider, keys),
                 action: "Remove",
               })) && void onChange(() => worker!.call<SavedKey[]>("removeKey", k.id))
             }
@@ -116,7 +128,7 @@ function Gateway() {
         stay on one, and move to the next when it is refused or rate limited.
       </p>
       {(Object.keys(PROVIDERS) as Provider[]).map((p) => (
-        <ProviderKeys key={p} provider={p} saved={keys?.filter((k) => k.provider === p) ?? []} onChange={change} />
+        <ProviderKeys key={p} provider={p} keys={keys ?? []} onChange={change} />
       ))}
       {problem && <p className="py-2 text-meta text-destructive">{problem}</p>}
       <h2 className="pt-6 pb-2 text-title">Calls, last 30 days</h2>

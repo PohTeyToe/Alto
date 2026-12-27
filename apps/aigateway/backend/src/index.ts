@@ -24,7 +24,7 @@ import { StatewireReject } from "statewire/host";
 import { tool } from "statewire/mcp";
 import { mcpTools, rolesOf } from "../../../shared/mcp.ts";
 import { byUse, keyFault, MAX_KEYS, modelFault, nextKey, restUntil, untilAnswer, withKeys, type Rest } from "./keys";
-import { PROVIDERS, type Provider } from "./providers";
+import { PROVIDERS, standIn, type Provider } from "./providers";
 
 /** The paths the host sends the role's calls to (workers/dashboard/src/lib/roles.ts AI_GATEWAY_PATH), and the one before the Alto rename. */
 const ROLE_PATHS = new Set(["/alto/ai-gateway/v1/language-model", "/appos/ai-gateway/v1/language-model"]);
@@ -218,7 +218,7 @@ export class Gateway extends DurableObject {
     const m = /^([a-z]+)\/(.{1,100})$/.exec(id ?? "");
     const asked = m && isProvider(m[1]) ? m[1] : undefined;
     if (asked && saved.has(asked)) return { provider: asked, model: asked === "anthropic" ? m![2]!.replace(/\./g, "-") : m![2]! };
-    const first = ORDER.find((p) => saved.has(p));
+    const first = standIn(saved);
     return first && { provider: first, model: PROVIDERS[first].model };
   }
 
