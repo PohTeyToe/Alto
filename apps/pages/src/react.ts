@@ -57,7 +57,7 @@ const EXAMPLE = "This example.tsx";
  * An example of a sandbox page (example.tsx) as a page that runs: JSX that uses what the files export, by name, or a
  * whole module with a default export of its own.
  */
-export function examplePage(files: SandboxFile[], text: string): Promise<string> {
+export function examplePage(files: SandboxFile[], text: string, look = ""): Promise<string> {
   let code = text;
   if (!/^\s*export\s+default\b/m.test(text)) {
     const all = new Map(files.filter((f) => isCode(f.path)).flatMap((f) => [...exportsOf(f)]));
@@ -68,13 +68,13 @@ export function examplePage(files: SandboxFile[], text: string): Promise<string>
     code = `${[...words].map((word) => all.get(word) ?? "").join("")}${icons.length ? `import { ${icons.join(", ")} } from "@hugeicons/core-free-icons";` : ""}export default () => <>${text.trimEnd().replace(/;$/, "")}</>;`;
   }
   const example = { path: EXAMPLE, text: code };
-  return reactPage([...files, example], example, MIDDLE);
+  return reactPage([...files, example], example, MIDDLE + look, look);
 }
 /** An example stands in the middle of its card, on the card's own ground (kit.css's --surface), which is as high as it is. */
 const MIDDLE = `<style>html { background: light-dark(#ffffff, #262626); } body { min-height: 0; } #root { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 12px; } #root > * { max-width: 100%; }</style>`;
 
-/** The files as a page that runs, or one that says which file couldn't be read, and where. */
-export async function reactPage(files: SandboxFile[], app: SandboxFile, look = ""): Promise<string> {
+/** The files as a page that runs, or one that says which file couldn't be read, and where. `look`: styles before the files' own; `wrong`: those of a page that only says so. */
+export async function reactPage(files: SandboxFile[], app: SandboxFile, look = "", wrong = ""): Promise<string> {
   const [{ transform }, runs] = await Promise.all([sucrase(), packages()]);
   const scripts: string[] = [];
   for (const { path, text } of files) {
@@ -87,7 +87,7 @@ export async function reactPage(files: SandboxFile[], app: SandboxFile, look = "
       scripts.push(inline(`sandbox.files[${JSON.stringify(path)}] = function (require, module, exports) {${code}\n};`));
     } catch (e) {
       const said = e instanceof Error ? e.message : String(e);
-      return `${BASE}<pre class="sandbox-error">${safe(said.includes(path) ? said : `${path}: ${said}`)}</pre>`;
+      return `${BASE}${wrong}<pre class="sandbox-error">${safe(said.includes(path) ? said : `${path}: ${said}`)}</pre>`;
     }
   }
   const named: Record<string, unknown> = {};

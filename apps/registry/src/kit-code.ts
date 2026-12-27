@@ -27,6 +27,9 @@ export async function readKit(name: string) {
   return { name, files, css, tokens: tokensOf([...css.matchAll(/var\((--[\w-]+)/g)].map(([, token]) => token!)), ...(parts.length && { parts }) };
 }
 
+/** Whose rules are the kit's tokens: the page's root as it is, in light or dark, never while a setting such as glass is on. */
+const ROOT = /^:root(:not\(\[data-theme="light"\]\)|\[data-theme="dark"\])?$/;
+
 /** Every rule of the page's styles, with the media query it is in. */
 export function rules(): { rule: CSSStyleRule | CSSKeyframesRule; media: string }[] {
   const found: { rule: CSSStyleRule | CSSKeyframesRule; media: string }[] = [];
@@ -46,7 +49,8 @@ function cssOf(code: string): string {
   const named = new Set([...code.matchAll(/["'`]([^"'`\n]*)["'`]/g)].flatMap(([, text]) => text!.split(/[\s${}]+/)));
   const every = rules();
   const css = every.flatMap(({ rule, media }) => {
-    if (rule instanceof CSSKeyframesRule) return [];
+    // Registry's own glass (styles.css) is no part of a piece.
+    if (rule instanceof CSSKeyframesRule || rule.selectorText.includes("[data-glass]")) return [];
     // What stands in brackets, as in :is(.a, .b), is a choice, or a no: it counts only where there is nothing else.
     let outside = rule.selectorText;
     while (/\([^()]*\)/.test(outside)) outside = outside.replace(/\([^()]*\)/g, "");
@@ -66,7 +70,7 @@ export function tokensOf(names: readonly string[]): Record<string, string | { li
   const light = new Map<string, string>();
   const dark = new Map<string, string>();
   for (const { rule, media } of rules()) {
-    if (!(rule instanceof CSSStyleRule) || !/^:root\b/.test(rule.selectorText)) continue;
+    if (!(rule instanceof CSSStyleRule) || !ROOT.test(rule.selectorText)) continue;
     const inDark = media.includes("dark") || rule.selectorText.startsWith(":root[data-theme=\"dark\"]");
     for (const token of rule.style) if (token.startsWith("--")) (inDark ? dark : light).set(token, rule.style.getPropertyValue(token).trim());
   }

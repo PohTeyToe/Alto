@@ -24,7 +24,7 @@ export async function pageOf(files: SandboxFile[]): Promise<string> {
   const example = files.find((f) => f.path === EXAMPLE)?.text.trim();
   const first = componentsOf(own)[0]?.name;
   if (!example && !first) throw new Error("Export a component from a .tsx file to see it here.");
-  return (await examplePage(own, example || `<${first} />`)) + LOOK;
+  return examplePage(own, example || `<${first} />`, LOOK);
 }
 
 export function View({ files, dark, title, runs }: { files: SandboxFile[]; dark: boolean; title: string; runs?: number }) {

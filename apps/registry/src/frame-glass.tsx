@@ -15,8 +15,10 @@ const SVG = "http://www.w3.org/2000/svg";
 /** The kit's --surface as a computed color, light and dark. */
 const SURFACES = ["rgb(255, 255, 255)", "rgb(38, 38, 38)"];
 const LOOK = `
+@media not (prefers-reduced-transparency: reduce) {
 [data-lens] { background: color-mix(in srgb, var(--lens-surface) 52%, transparent) !important; box-shadow: var(--lens-shadow) !important; -webkit-backdrop-filter: blur(12px) saturate(1.8); backdrop-filter: blur(2px) var(--lens, blur(12px)) blur(1px) saturate(1.6); }
 [data-lens="frosted"] { background: color-mix(in srgb, var(--lens-surface) 76%, transparent) !important; -webkit-backdrop-filter: blur(24px) saturate(1.8); backdrop-filter: blur(24px) saturate(1.8); }
+}
 .lens-orb { position: absolute; z-index: -1; animation: lens-turn 90s linear infinite; }
 @keyframes lens-turn { to { rotate: 1turn; } }
 @media (prefers-reduced-motion: reduce) { .lens-orb { animation: none; } }`;
