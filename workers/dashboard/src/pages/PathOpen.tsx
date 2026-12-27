@@ -1,8 +1,9 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { SkeletonWait } from "../components/SkeletonReveal";
 import { useLocation, useNavigate } from "react-router";
 import { appToken, CloudError, resolvePath, useAccount } from "../lib/cloud";
 import { committedMoves } from "../lib/did-moves";
+import { noteOpened, startAsLast } from "../lib/last-opened";
 import { signIn } from "../lib/sign-in";
 import { isAddress } from "../lib/shell-paths";
 import { splitAddress, tabAt } from "../lib/file-addresses";
@@ -38,13 +39,20 @@ export function PathOpen() {
   useEffect(() => {
     if (address) void committedMoves().catch(() => {});
   }, [address]);
+  const { address: at, page } = splitAddress(pathname);
+  // The app's page, its query (but the shell's side) and hash: the file opens on it (ShareOpen).
+  const rest = withParam(search, "side", undefined);
+  const startPage = page || rest || hash ? cleanAppPath(`${page ?? "/"}${rest}${hash}`) : undefined;
+  // The file it was the last time starts meanwhile.
+  const again = useRef<ReturnType<typeof startAsLast>>(undefined);
+  useEffect(() => {
+    if (!address) return;
+    const start = (again.current = startAsLast(at, startPage));
+    return () => start.stop();
+  }, [address, at, startPage]);
   useEffect(() => {
     if (!address || account.status !== "signed-in") return;
     let dead = false;
-    const { address: at, page } = splitAddress(pathname);
-    // The app's page, its query (but the shell's side) and hash: the file opens on it (ShareOpen).
-    const rest = withParam(search, "side", undefined);
-    const startPage = page || rest || hash ? cleanAppPath(`${page ?? "/"}${rest}${hash}`) : undefined;
     // An address encoded twice (the shell's own URLs were, for a while): the address it was meant to be.
     const once = /%25[0-9a-f]{2}/i.test(at) ? decodedOnce(at) : undefined;
     resolvePath(at)
@@ -52,19 +60,23 @@ export function PathOpen() {
       .then(
         (f) => {
           if (dead) return;
+          noteOpened(at, { did: f.app, actor: f.id });
+          again.current?.opens(f.id);
           // The file is theirs to open, and every call to it goes with the app's token: asked for while the app is got.
           void appToken(f.app).catch(() => {});
           navigate(`/a/${encodeURIComponent(f.app)}/${encodeURIComponent(f.id)}${f.hash ? `?h=${f.hash}` : ""}`, { replace: true, state: { address: true, page: startPage, asked: { app: f.app, id: f.id, at: Date.now() } } });
         },
         (e: unknown) => {
           if (dead) return;
+          again.current?.stop();
+          if (e instanceof CloudError && e.code === "not-found") noteOpened(at, undefined);
           setError(e instanceof CloudError && e.code === "not-found" ? "Nothing is at this address, or it isn't shared with you." : e instanceof Error ? e.message : String(e));
         },
       );
     return () => {
       dead = true;
     };
-  }, [address, account.status, pathname, search, hash, navigate]);
+  }, [address, account.status, at, startPage, navigate]);
 
   if (tab) return <AppRoute tab={tab} />;
   // A wrong address: a page Alto doesn't have, or a handle alone.

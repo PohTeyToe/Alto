@@ -1,6 +1,6 @@
 declare global {
   interface Window {
-    altoHome?: { session: Promise<Response>; store: Promise<boolean>; changes?: BroadcastChannel };
+    altoHome?: { session: Promise<Response>; store?: Promise<boolean>; changes?: BroadcastChannel };
     altoStarted?: boolean;
     /** Set where the browser blocks localStorage or sessionStorage: a stand-in, gone with the page, is in its place. */
     altoNoStorage?: true;
@@ -26,7 +26,7 @@ export const BACKGROUND_KEY = "alto:background";
 // Mar 15, 2027.
 // First the theme, so the first paint has it: <html data-theme> is the kept choice, else the system's. csp.ts
 // permits its exact hash.
-// On Home start the session, then the Store access check once its cookies are renewed. Until cloud.ts takes
+// Start the session, which every page of the shell asks for, then on Home the Store access check once its cookies are renewed. Until cloud.ts takes
 // the account channel, a change of sign-in in another tab discards both answers.
 // Check React only on reload or if the entry never ran. This also reaches installations still controlled by an
 // older service worker. The browser can also reload from memory without asking the worker for React.
@@ -68,7 +68,7 @@ try {
   } catch {}
   document.documentElement.dataset.theme = theme === "light" || theme === "dark" ? theme : matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
 }
-if (location.pathname === "/") {
+{
   const changes = typeof BroadcastChannel === "function" ? new BroadcastChannel("alto-account") : undefined;
   if (changes) changes.onmessage = () => {
     changes.close();
@@ -84,10 +84,11 @@ if (location.pathname === "/") {
     }
   };
   const session = once().catch(once);
+  session.catch(() => {});
   // The store is asked of someone signed in only: signed out, the catalog is a 401 that ends up in the console.
-  const store = session.then(async (r) => window.altoHome?.session === session && (await r.clone().json()).user != null &&
+  const store = location.pathname === "/" ? session.then(async (r) => window.altoHome?.session === session && (await r.clone().json()).user != null &&
     fetch("/apps/catalog.json", { method: "HEAD", cache: "no-cache" }).then(r => r.ok)
-  ).catch(() => false);
+  ).catch(() => false) : undefined;
   window.altoHome = { session, store, changes };
 }
 if (navigator.serviceWorker?.controller) addEventListener("load", async () => {

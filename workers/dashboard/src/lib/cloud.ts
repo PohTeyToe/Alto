@@ -21,6 +21,7 @@ import { CLOUD, type Role } from "./live-workers/model";
 import { dpopProof, dpopThumbprint, newDpopKey } from "./live-workers/host-client";
 import { signedOutOf } from "./live-workers/saved-hosts";
 import { FILE_KEY_HEADER } from "../livefile/protocol";
+import { deviceStore } from "./device-store";
 import { forgetKeys } from "./kept";
 import { useSyncExternalStore } from "react";
 import { SESSION_ANSWER_MS } from "../../startup";
@@ -246,6 +247,7 @@ export function signOut() {
   const pushEnded = import("./push").then((m) => m.endPushForSignOut()).catch(() => {});
   // What the account alone has on Home goes with it (home-sync.ts).
   const left = import("./home-sync").then((m) => m.leaveHome()).catch(() => {});
+  const opened = import("./last-opened").then((m) => m.forgetOpened()).catch(() => {});
   // And what was written to agents.
   try {
     localStorage.setItem(LEFT, "1");
@@ -253,7 +255,7 @@ export function signOut() {
     // Storage off: then there are no drafts either.
   }
   const words = forgetLeft().catch(() => {});
-  void Promise.race([Promise.all([pushEnded, left, words]), new Promise((r) => setTimeout(r, SIGN_OUT_PUSH_MS))]).then(() => form.submit());
+  void Promise.race([Promise.all([pushEnded, left, opened, words]), new Promise((r) => setTimeout(r, SIGN_OUT_PUSH_MS))]).then(() => form.submit());
 }
 const SIGN_OUT_PUSH_MS = 1_500;
 /** A sign-out that hasn't forgotten yet what the person left here: it may be cut off, by a request that holds a lock (agent-commands.ts). */
@@ -314,6 +316,8 @@ export const askOffered = (did: string): Promise<unknown> => cloudJson(`/offers?
 
 // Keyed by app and hash, as the cloud keeps bundles: two apps can share one hash.
 const uploaded = new Set<string>();
+/** The build of each app the cloud held when it last ran here, kept on this device: asked about no more, as the cloud says when it lost one (forgetUploaded). */
+const held = deviceStore<Readonly<Record<string, string>>>("alto:cloud-builds", (kept) => (kept && typeof kept === "object" ? (kept as Record<string, string>) : {}));
 // A redial while the bundle is still going up waits on that upload instead of sending it again.
 const uploading = new Map<string, Promise<void>>();
 
@@ -349,13 +353,16 @@ async function uploadBig(base: string, url: string, hash: string): Promise<boole
 /** Forgets that the cloud holds this bundle: it answered bundle-unknown, so the next ensureUploaded asks it again. */
 export function forgetUploaded(did: string, hash: string): void {
   uploaded.delete(`${did} ${hash}`);
+  held.change((was) => (was[did] === hash ? Object.fromEntries(Object.entries(was).filter(([app]) => app !== did)) : was));
 }
 
 /** Makes sure the cloud holds this bundle (it verifies it); uploads only if unknown. A lazy bundle is fetched only then. */
 export async function ensureUploaded(did: string, bundle: ArrayBuffer | LazyBundle): Promise<string> {
   const hash = bundle instanceof ArrayBuffer ? await bundleHash(bundle) : bundle.hash;
   const key = `${did} ${hash}`;
-  if (uploaded.has(key)) return hash;
+  if (held.read()[did] === hash) return hash;
+  const holds = () => (held.change((was) => ({ ...was, [did]: hash })), hash);
+  if (uploaded.has(key)) return holds();
   let pending = uploading.get(key);
   if (!pending) {
     const base = `/bundles/${encodeURIComponent(did)}`;
@@ -379,7 +386,7 @@ export async function ensureUploaded(did: string, bundle: ArrayBuffer | LazyBund
     uploading.set(key, pending);
   }
   await pending;
-  return hash;
+  return holds();
 }
 
 /** A bundle the cloud stores, by hash; checked against the hash before it is used. */

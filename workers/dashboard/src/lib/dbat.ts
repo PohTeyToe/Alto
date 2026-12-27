@@ -14,6 +14,7 @@ import { clientMetadata } from "../../client-metadata";
 import { REMOTE_BROKER_PATH } from "./broker-path";
 import { promptQueue } from "./prompt-queue";
 import { dbatSignInUrl, hostFrom, returnFrom, returnNote, stillHere, wordAfterSignIn } from "./connect-wait";
+import { wasSignedIn } from "./last-opened";
 
 /** The broker's frame name (dbat.ts BROKER_NAME). */
 export const BROKER_NAME = "dbat";
@@ -278,9 +279,14 @@ export function DbatBroker() {
   const ref = useRef<HTMLIFrameElement>(null);
   const [shown, setShown] = useState(false);
   const signedIn = account.status === "signed-in";
+  // It is there by the time who is signed in is known, for somebody who was here: it gives no token before an app asks.
+  const framed = signedIn || (account.status === "loading" && wasSignedIn());
   useEffect(() => {
-    if (!signedIn) return;
-    mounted = true;
+    mounted = signedIn;
+    return () => void (mounted = false);
+  }, [signedIn]);
+  useEffect(() => {
+    if (!framed) return;
     const onMessage = (e: MessageEvent) => {
       const frame = ref.current?.contentWindow;
       if (!frame || e.source !== frame || e.origin !== location.origin) return;
@@ -292,12 +298,9 @@ export function DbatBroker() {
       else if (d?.type === "dbat:token") setShown(false);
     };
     window.addEventListener("message", onMessage);
-    return () => {
-      mounted = false;
-      window.removeEventListener("message", onMessage);
-    };
-  }, [signedIn]);
-  if (!signedIn) return null;
+    return () => window.removeEventListener("message", onMessage);
+  }, [framed]);
+  if (!framed) return null;
   return createElement("iframe", {
     ref,
     name: BROKER_NAME,

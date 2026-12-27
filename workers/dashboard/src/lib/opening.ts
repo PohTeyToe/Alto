@@ -61,11 +61,11 @@ function drop(id: string) {
   changed();
 }
 
-/** A press (pointerdown) on what opens file `id`: its frame starts loading, out of sight. */
-export function preload(id: string) {
+/** A press (pointerdown) on what opens file `id`: its frame starts loading, out of sight, at `path` of its app. */
+export function preload(id: string, path?: string) {
   if (!waits(id) || openings.has(id)) return;
   markOpenStart();
-  openings.set(id, { timer: setTimeout(() => drop(id), DROP_MS) });
+  openings.set(id, { path, timer: setTimeout(() => drop(id), DROP_MS) });
   changed();
 }
 
