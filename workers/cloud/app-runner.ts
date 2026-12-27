@@ -309,6 +309,10 @@ const BLANK_KNOWN_MS = 7 * 86400_000;
 /** The person has every file of the app they may own (AppStore.claimLiveWorker); those in Trash don't count. */
 const full = () => `You have ${LIMITS.liveWorkersPerUser} files of this app, the most you can own. Blank drafts count too. Move some to Trash, then try again.`;
 
+/** Why a store didn't take a file that runs the build `hash` (AppStore.claimLiveWorker): the build was taken out, or its owner has all they may. */
+const unclaimed = async (store: any, hash: string) =>
+  (await store.get(hash)) ? { error: "quota", message: full(), status: 507 } : { error: "bundle-unknown", message: "Upload this bundle to the cloud first.", status: 409 };
+
 /** How deleting a file went: how many sign-ins in it no provider said it ended, and why the file is still here, if it is. */
 export interface Purged {
   notEnded: number;
@@ -652,9 +656,10 @@ export class AppRunner extends DurableObject<Env> {
       if (!record) return fail("bundle-unknown", "Upload this bundle to the cloud first.", 409, { hash: call.client.hash ?? "" });
       const over = await overFiles(this.ctx.exports, user);
       if (over) return over;
-      const ok = await store.claimLiveWorker(target.className, target.name, user, record.bundleHash);
-      if (!ok && !(await store.get(record.bundleHash))) return fail("bundle-unknown", "Upload this bundle to the cloud first.", 409, { hash: record.bundleHash });
-      if (!ok) return fail("quota", full(), 507);
+      if (!(await store.claimLiveWorker(target.className, target.name, user, record.bundleHash))) {
+        const no = await unclaimed(store, record.bundleHash);
+        return fail(no.error, no.message, no.status, { hash: record.bundleHash });
+      }
       meta = { app: call.app, className: target.className, name: target.name, owner: user };
       this.#kv.put("old-people", []);
       this.#kv.put("meta", meta);
@@ -2007,9 +2012,11 @@ export class AppRunner extends DurableObject<Env> {
     if (!meta) return null;
     this.#stopCopier();
     const store = this.#store(meta.app);
-    if (!(await store.claimLiveWorker(meta.className, meta.name, meta.owner))) {
+    const { bundleHash } = this.#running()!;
+    if (!(await store.claimLiveWorker(meta.className, meta.name, meta.owner, bundleHash))) {
+      const no = await unclaimed(store, bundleHash);
       await this.#purge(meta);
-      return { error: "quota", message: full(), status: 507 };
+      return no;
     }
     const id = this.#id(meta);
     let named: DriveFile;

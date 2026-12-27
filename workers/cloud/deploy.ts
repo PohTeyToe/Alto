@@ -8,7 +8,7 @@ import { parseSignedBundle, verifyOne } from "../dashboard/src/lib/swbn/integrit
 import { parseKey } from "../dashboard/src/lib/swbn/keys";
 import { manifestInfo, type Api, type BackendInfo, type Heritage, type ConnectionsInfo, type OpenWebInfo, type ServerInfo } from "../dashboard/src/lib/swbn/manifest";
 import type { RoleName } from "../dashboard/src/lib/roles";
-import { BundleRangeError, checkAllFiles, outage, RangeBundle, rangeManifest, readHead, truncated, verifyHead, type RangeHead, type RangeSource } from "../dashboard/src/lib/swbn/range";
+import { checkAllFiles, RangeBundle, rangeManifest, readHead, truncated, verifyHead, type RangeHead, type RangeSource } from "../dashboard/src/lib/swbn/range";
 import { hex } from "../dashboard/src/lib/swbn/digest";
 import { asRelease, compareReleases, type Release } from "../dashboard/src/lib/swbn/release";
 import { verifyBundle, verifyRangeHead, type VerifiedBundle } from "../dashboard/src/lib/swbn/verify";
@@ -96,10 +96,15 @@ export class DeployError extends Error {
 }
 
 
+/** What a source of a bundle's bytes said itself (DeployError), whatever its reader made of it: no check said no then. */
+const unread = (e: unknown): DeployError | undefined => (e instanceof DeployError ? e : e instanceof Error && e.cause !== undefined ? unread(e.cause) : undefined);
+
 /** A check's refusal. Whoever publishes the app out of reach, or the bundle's bytes, is none: the check wasn't made. */
 function unchecked(e: unknown): DeployError {
+  const said = unread(e);
+  if (said) return said;
   const code = (e as { code?: string }).code ?? "verify";
-  return new DeployError(e instanceof Error ? e.message : String(e), code, code === "publisher-unavailable" || outage(e) ? 503 : code === "rollback" ? 409 : 400);
+  return new DeployError(e instanceof Error ? e.message : String(e), code, code === "publisher-unavailable" ? 503 : code === "rollback" ? 409 : 400);
 }
 
 /**
@@ -180,9 +185,7 @@ export async function verifyDeployRange(
   }
   // What is stored must be byte for byte what was signed: each file hashes to the hash its head lists.
   await checkAllFiles(source, head).catch((e) => {
-    // The bytes couldn't be read: no check said no.
-    if (!(e instanceof BundleRangeError)) throw e;
-    throw new DeployError(e instanceof Error ? e.message : String(e), "verify");
+    throw unread(e) ?? new DeployError(e instanceof Error ? e.message : String(e), "verify");
   });
   const entry = (main: string) => {
     const e = head.list.files.get(`/${main}`);
@@ -199,7 +202,7 @@ async function deployHead(source: RangeSource): Promise<{ head: RangeHead; did: 
   } catch (e) {
     // "short-head": the bytes end inside the head (a sender of first bytes sends more).
     const code = truncated(e) ? "short-head" : "unsigned";
-    throw new DeployError(e instanceof Error ? e.message : String(e), code);
+    throw unread(e) ?? new DeployError(e instanceof Error ? e.message : String(e), code);
   }
   const did = head.signed.did;
   try {
