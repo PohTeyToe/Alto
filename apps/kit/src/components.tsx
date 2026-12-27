@@ -82,10 +82,13 @@ const STEP = 12;
 /**
  * A page's pieces as a grid, each in a cell under its name and its tabs. One with a stage of its own size takes a whole
  * row, as code does, which is wide. `foot`: what goes under a piece (Registry's command to install it). `behind`: what stands behind each.
- * The first ones show at once and the rest follow a few at a time, so the page answers while they come.
+ * The first ones show at once and the rest follow a few at a time, so the page answers while they come: as it opens,
+ * and when there are more again after a search.
  */
 export function Grid({ pieces, open, foot, behind }: { pieces: Pieces; open?: Open; foot?: (piece: string) => ReactNode; behind?: ReactNode }) {
   const [count, setCount] = useState(FIRST);
+  const most = Math.max(FIRST, pieces.length);
+  if (count > most) setCount(most);
   const more = count < pieces.length;
   useEffect(() => {
     if (more) startTransition(() => setCount(count + STEP));

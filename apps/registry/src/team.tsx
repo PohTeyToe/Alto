@@ -116,10 +116,11 @@ export function Team({ worker }: { worker: LiveWorker }) {
   const here = !editing && !!added && !!state?.components.some((c) => c.id === added);
   useEffect(() => {
     if (!here) return;
-    setQuery("");
+    // Clearing a search scrolls to the top (kit.tsx), so that comes first.
+    if (query) return setQuery("");
     setAdded(undefined);
     requestAnimationFrame(() => document.getElementById(added)?.scrollIntoView({ block: "center", behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" }));
-  }, [here]);
+  }, [here, query]);
   const share = () => void alto.share().catch((e: unknown) => say({ text: errorText(e), problem: true }));
 
   if (editing && state)

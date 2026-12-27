@@ -2,6 +2,7 @@
 // their commands fetch is made from the same files (../registry.ts).
 import { copyText } from "alto-ui/clipboard";
 import { findByName } from "alto-ui/find";
+import { useLayoutEffect } from "react";
 import { Grid } from "../../kit/src/components";
 import { COMPONENTS, DATA, MOTION } from "../../kit/src/pieces";
 import { Behind, OrbCopy } from "./behind";
@@ -14,6 +15,8 @@ export const ALL = [...COMPONENTS, ...MOTION, ...DATA];
 /** Those the words typed find, or all. `quiet`: says nothing where it finds none, as something else was found. */
 export function Kit({ query, title, quiet }: { query: string; title?: string; quiet?: boolean }) {
   const glass = useGlass();
+  // What is found starts at the top, and so does everything once the search is cleared.
+  useLayoutEffect(() => void document.querySelector("main.page")!.scrollTo(0, 0), [query.trim()]);
   const found = query.trim() ? findByName(ALL, query, ([, name]) => name) : ALL;
   if (!found.length) return quiet ? null : <p className="registry-none">Nothing is called “{query.trim()}”.</p>;
   return (
