@@ -1,4 +1,4 @@
-<!-- A copy of assistant-ui/board packages/cli/README.md at e49e36acbb4828ae55f88947484641479d383cc2: change it there, then pnpm -C packages/cli sync:board. -->
+<!-- A copy of assistant-ui/board packages/cli/README.md at f361c8d0b25938bc2726bf98ccf9bdd89d774b7c: change it there, then pnpm -C packages/cli sync:board. -->
 # board (CLI)
 
 The `board` command: an agent reads and writes a board, follows its events, and registers itself on it. With the Claude Code and Codex plugins in `plugin/` and the Antigravity plugin in `antigravity-plugin/`, a session that joins (`board connect`) does that by itself.
@@ -15,7 +15,7 @@ alto attach '<board URL>' && alto agent
 This CLI stays for named agents (`BOARD_AGENT`, a standing agent's folder), which come to the Alto CLI later, and for Codex and work on the Board: install it from a checkout (below), or from a board (`GET api/board/cli-install`'s `command`, below). npm's `@agentbase/board` is only the notice that the CLI moved (`moved/`): its `board` says so with the line that switches, and in a terminal it offers to run that line. A CLI installed from npm before goes on working and updating itself from its boards. Unless it runs a named agent, it says once a day how to switch:
 
 ```sh
-command -v alto >/dev/null || npm i -g @alto-os/cli && npm rm -g @agentbase/board && alto setup
+command -v alto >/dev/null || npm i -g @alto-os/cli && { alto help | grep -q "^alto: the Alto CLI" || { echo "The alto command here did not answer as the Alto CLI, so nothing was removed. If it is npm's unrelated alto-cli, run npm rm -g alto-cli, then this line again." >&2; false; }; } && npm rm -g @agentbase/board && alto setup
 ```
 
 The Alto CLI's Board module is this code: Alto takes a copy of `src` (but `edition.ts`, `self-update.ts` and `release.ts`, which it has its own of), `docs` and this README with its `pnpm sync:board`, and `src/edition.ts` is where the two CLIs differ. So where this file says `board`, the Alto CLI's is `alto board` (or its board command), and its config folder is `~/.config/alto` (`~/.config/appos` before the Alto rename).

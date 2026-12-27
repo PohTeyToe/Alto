@@ -15,7 +15,9 @@ alto --help
 
 Use the full name, `@alto-os/cli`. The package named `alto-cli` on the npm registry is unrelated. If the shell can’t find `alto`, check that your Node installation’s global bin directory is on `PATH`.
 
-If npm says `EEXIST`, you have the `alto` command already. Keep it: it’s the same CLI and updates itself. You can also install straight from Alto’s release URL instead:
+If npm says `EEXIST`, you have an `alto` command already. Run `alto help`. If it starts with “alto: the Alto CLI”, keep it: it’s the same CLI and updates itself. If it doesn’t and you installed the unrelated `alto-cli`, run `npm rm -g alto-cli`, then install again.
+
+You can also install straight from Alto’s release URL instead:
 
 ```sh
 npm install -g --allow-remote=all 'https://alto-os.com/alto-cli.tgz'

@@ -1,4 +1,4 @@
-// A copy of assistant-ui/board packages/cli/src/update.ts at e49e36acbb4828ae55f88947484641479d383cc2: change it there, then pnpm -C packages/cli sync:board.
+// A copy of assistant-ui/board packages/cli/src/update.ts at f361c8d0b25938bc2726bf98ccf9bdd89d774b7c: change it there, then pnpm -C packages/cli sync:board.
 /**
  * Whether this CLI is current enough for a board. It says the CLI contract it speaks on every request
  * (x-board-cli-contract, protocol.ts CLI_CONTRACT); a board refuses one below its own with 426 update-required, which
@@ -91,19 +91,20 @@ const updatesItself = (cliDir = CLI_DIR, env: NodeJS.ProcessEnv = process.env) =
 /**
  * Switching an npm install of this CLI to the Alto CLI: install it unless it's there, remove this one, then `alto
  * setup`, which adds the board command and puts the alto plugin in Claude Code in place of the board plugin. alto copies
- * this CLI's config folder at its first command: the boards, the sign-in and the paired devices come along.
+ * this CLI's config folder at its first command: the boards, the sign-in and the paired devices come along. Before it
+ * removes anything it checks that alto is ours, by its help's first words: npm's unrelated alto-cli has an alto too.
  */
-export const SWITCH = `${ALTO_INSTALL_ONCE} && npm rm -g @agentbase/board && alto setup`;
+export const SWITCH = `${ALTO_INSTALL_ONCE} && { alto help | grep -q "^alto: the Alto CLI" || { echo "The alto command here did not answer as the Alto CLI, so nothing was removed. If it is npm's unrelated alto-cli, run npm rm -g alto-cli, then this line again." >&2; false; }; } && npm rm -g @agentbase/board && alto setup`;
 
 /**
  * The command that updates this CLI: a checkout's install script (the Alto CLI's: its build); board update (alto
- * update) for npm's global install; else the Alto CLI's global install, brought up to date.
+ * update) for npm's global install; else the Alto CLI.
  */
 export function updateCommand(cliDir = CLI_DIR): string {
   const install = installOf(cliDir);
   if (install.kind === "checkout") return `git -C ${install.root} pull && ${alto() ? `pnpm -C ${cliDir} build` : join(cliDir, "scripts/install.sh")}`;
   if (install.kind === "npm") return `${edition.cli} update`;
-  return `${ALTO_INSTALL_ONCE} && alto ${alto() ? "update" : "setup"}`;
+  return alto() ? ALTO_INSTALL : `${ALTO_INSTALL_ONCE} && alto setup`;
 }
 
 /**
@@ -116,7 +117,7 @@ export function reinstallCommand(cliDir = CLI_DIR): string {
   const install = installOf(cliDir);
   if (install.kind === "checkout") return updateCommand(cliDir);
   if (!alto()) return SWITCH;
-  if (install.kind !== "npm") return ALTO_INSTALL_ONCE;
+  if (install.kind !== "npm") return ALTO_INSTALL;
   return basename(install.prefix) === "alto-cli" ? `rm -rf '${install.prefix}' && ${ALTO_INSTALL}` : "npm i -g --allow-remote=all 'https://alto-os.com/alto-cli.tgz'";
 }
 
