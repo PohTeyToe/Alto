@@ -124,29 +124,47 @@ function phraseFor(raw: string) {
     .trim();
 }
 
+/** A query as it is looked up: no () after a name nor sentence marks after a word, and "iphone/ipad" is two words. */
+const cleaned = (query: string) =>
+  query.trim().toLowerCase().split(/\s+/).map((word) => word.replace(/(?:\(\)|[?!,.;:])+$/, "").replace(/^\p{L}+(?:\/\p{L}+)+$/u, (both) => both.replaceAll("/", " "))).join(" ").trim();
+
+/** Words whose punctuation is part of a name: "alto.files" must not match "files in Alto". */
+const isSymbol = (word: string) => /^(?:@|--|_|\/)\w|\w[.:/]\w/.test(word);
+
 export function results(query: string): Match[] {
-  const raw = query.trim().toLowerCase();
+  const raw = cleaned(query);
+  const symbols = raw.split(" ").filter(isSymbol);
+  const exact = matches(raw, symbols);
+  // No page has the name letter for letter: its words may still lead somewhere.
+  return exact.length || !symbols.length ? exact : matches(raw, []);
+}
+
+/** `symbols`: the query's words that count only letter for letter. Its other words match as words. */
+function matches(raw: string, symbols: string[]): Match[] {
   const phrase = phraseFor(raw);
   if (!phrase) return frequent.flatMap((slug) => docs.filter((p) => p.slug === slug).map((doc) => ({ doc })));
   const words = [...new Set(phrase.split(" "))];
-  const symbol = /^(?:@|--|_|\/)|[\w][.:/]\w/.test(raw);
+  const parts = new Set(symbols.flatMap((s) => normalize(s).split(" ")));
+  /** The name is all that was asked for: its reference comes first. With more words, the guides about them do. */
+  const named = symbols.length === 1 && normalize(symbols[0]) === phrase;
   const best = new Map<string, Match & { score: number }>();
   for (const p of index ??= passages()) {
     const key = p.doc.slug + (p.heading ? "#" + p.heading.id : "");
     const alias = names[key]?.some((name) => normalize(name) === phrase);
     let score = alias ? 88 : 0;
     if (!alias) {
-      // Preserve punctuation in identifiers. "alto.files" must not match "files in Alto".
-      const literal = symbol && (p.text.toLowerCase().includes(raw) || (p.heading?.title ?? p.doc.title).toLowerCase().includes(raw));
-      if (symbol && !literal) continue;
+      const text = p.text.toLowerCase();
+      const name = (p.heading?.title ?? p.doc.title).toLowerCase();
+      if (!symbols.every((s) => text.includes(s) || name.includes(s))) continue;
+      let found = true;
       for (const word of words) {
         if (contains(p.label, word)) score += 8;
         else if (contains(p.title, word)) score += 7;
         else if (startsWord(p.label, word) || startsWord(p.title, word)) score += 5;
         else if (startsWord(p.body, word)) score += 2;
-        else { score = 0; break; }
+        else if (!parts.has(word)) { found = false; break; }
       }
-      if (!score && !literal) continue;
+      if (!found) continue;
       if (!p.heading) {
         if (p.title === phrase) score += 90;
         else if (p.title.startsWith(phrase + " ")) score += 52;
@@ -156,17 +174,17 @@ export function results(query: string): Match[] {
       } else if (p.label === phrase) score += 45;
       else if (contains(p.label, phrase)) score += 20;
       if (contains(p.body, phrase)) score += 7;
-      if (literal && p.doc.category === "api") {
+      if (named && p.doc.category === "api") {
         score += 22;
         // Prefer the method's own row to a passing mention in a summary or example.
-        if (p.text.toLowerCase().includes("\n" + raw) || p.text.toLowerCase().includes("\nawait " + raw)) score += 12;
+        if (text.includes("\n" + symbols[0]) || text.includes("\nawait " + symbols[0])) score += 12;
       }
-      if (/^alto /.test(raw) && p.text.toLowerCase().includes(raw)) score += 20;
+      if (/^alto /.test(raw) && text.includes(raw)) score += 20;
       if (p.doc.category === "use") score += 3;
     }
     if (score > (best.get(p.doc.slug)?.score ?? 0)) {
       const show = !alias && !contains(p.title, phrase) && !contains(p.label, phrase);
-      best.set(p.doc.slug, { doc: p.doc, heading: p.heading, score, excerpt: show ? excerpt(p.text, raw) : undefined });
+      best.set(p.doc.slug, { doc: p.doc, heading: p.heading, score, excerpt: show ? excerpt(p.text, raw) ?? (symbols[0] && excerpt(p.text, symbols[0])) : undefined });
     }
   }
   return [...best.values()].sort((a, b) => b.score - a.score).slice(0, 12);
