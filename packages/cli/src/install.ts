@@ -4,7 +4,7 @@
  * prefix's releases, it is run once, and only then do the install's link and its `alto` command lead to it.
  * What it is given is verified already. It imports only edition.ts, since packages/cli-npm bundles it.
  */
-import { execFile } from "node:child_process";
+import { execFile, type ChildProcess } from "node:child_process";
 import { chmodSync, existsSync, lstatSync, mkdirSync, mkdtempSync, readFileSync, readlinkSync, renameSync, rmSync, symlinkSync, utimesSync, writeFileSync } from "node:fs";
 import { basename, dirname, join, relative, resolve } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
@@ -51,15 +51,16 @@ function stampIn(dir: string): number | undefined {
  * npm beside the Node running this (the one that installed it, usually), else the PATH's; its first error line on
  * failure. POSIX only, as the CLI is: its plugin hooks, monitor and board shim are sh.
  */
-const runNpm = (args: string[]): Promise<void> =>
+const runNpm = (args: string[], started: (child: ChildProcess) => void): Promise<void> =>
   new Promise((resolve, reject) => {
     const beside = join(dirname(process.execPath), "npm");
     const npm = existsSync(beside) ? beside : "npm";
-    execFile(npm, args, { timeout: 5 * 60_000, maxBuffer: 4 * 1024 * 1024 }, (error, _stdout, stderr) => {
+    const child = execFile(npm, args, { timeout: 5 * 60_000, maxBuffer: 4 * 1024 * 1024 }, (error, _stdout, stderr) => {
       if (!error) return resolve();
       const line = String(stderr).split("\n").map((l) => l.replace(/^npm (ERR!|error)\s*/, "").trim()).find((l) => l && !/^(code|errno|syscall)\b/.test(l));
       reject(new Error((error as NodeJS.ErrnoException).code === "ENOENT" ? "npm isn't on the PATH" : `npm: ${(line ?? error.message).slice(0, 200)}`));
     });
+    started(child);
   });
 
 /** Puts a link at `path` by a rename: whoever opens the path finds the old one or the new one, never nothing. */
@@ -119,32 +120,53 @@ const leadsTo = (prefix: string, cliDir: string, release: string): boolean =>
   [cliDir, join(prefix, "bin/alto")].some((path) => isLink(path) && resolve(dirname(path), readlinkSync(path)).startsWith(`${release}/`));
 
 /** Runs the `alto` command of the CLI in `dir` itself (ALTO_FALLBACK: no older one in its place), for its version; throws when it doesn't say it. */
-export const runs = (dir: string, version: string): Promise<void> =>
+export const runs = (dir: string, version: string, started?: (child: ChildProcess) => void): Promise<void> =>
   new Promise((resolve, reject) => {
-    execFile(process.execPath, [join(dir, "bin/alto.js"), "--version"], { timeout: 60_000, env: { ...process.env, ALTO_AUTO_UPDATE: "0", ALTO_FALLBACK: "0" } }, (error, stdout, stderr) => {
+    const child = execFile(process.execPath, [join(dir, "bin/alto.js"), "--version"], { timeout: 60_000, env: { ...process.env, ALTO_AUTO_UPDATE: "0", ALTO_FALLBACK: "0" } }, (error, stdout, stderr) => {
       if (!error && stdout.trim() === version) return resolve();
       const said = String(stderr).split("\n").find((l) => /Error/.test(l)) ?? (error ? error.message : `it says it is ${JSON.stringify(stdout.trim().slice(0, 40))}`);
       reject(new Error(`the new CLI doesn't run: ${said.slice(0, 200)}`));
     });
+    started?.(child);
   });
 
-/** Installs a verified release under `prefix` in a folder of its own, with no install scripts, and runs it once: that folder, which nothing leads to yet. */
+/**
+ * Installs a verified release under `prefix` in a folder of its own, with no install scripts, and runs it once: that
+ * folder, which nothing leads to yet. One that fails or is interrupted (Ctrl-C, SIGTERM) leaves no folder.
+ */
 export async function unpackRelease({ bytes, to, build }: { bytes: Uint8Array; to: Built; build: number }, prefix: string, name: string): Promise<string> {
   const release = newFolder(prefix, String(build));
+  let child: ChildProcess | undefined;
+  let stopped: number | undefined;
+  const started = (c: ChildProcess) => void (child = c);
+  const remove = () => {
+    child?.kill("SIGKILL");
+    rmSync(release, { recursive: true, force: true });
+  };
+  // The child, which writes there, ends first; the folder goes once it has (below), or it would make files there again.
+  const stop = (_: NodeJS.Signals, signal: number) => {
+    stopped = 128 + signal;
+    child?.kill("SIGKILL");
+  };
+  process.on("exit", remove).on("SIGINT", stop).on("SIGTERM", stop);
   try {
     const file = join(release, "alto-cli.tgz");
     writeFileSync(file, bytes);
     // A local file, never the URL (npm 11 refuses a URL unless --allow-remote): --allow-file in case its default goes the same way.
-    await runNpm(["install", "--global", "--prefix", release, "--allow-file=all", "--ignore-scripts", "--no-audit", "--no-fund", "--loglevel=error", file]);
+    await runNpm(["install", "--global", "--prefix", release, "--allow-file=all", "--ignore-scripts", "--no-audit", "--no-fund", "--loglevel=error", file], started);
     rmSync(file);
     const dir = cliIn(release, name);
     const got = builtIn(dir);
     if (!got || got.version !== to.version || got.stamp !== to.stamp) throw new Error(`npm finished, but the CLI it installed is ${got ? cliName(got) : "unreadable"}`);
-    await runs(dir, to.version);
+    await runs(dir, to.version, started);
+    if (stopped !== undefined) throw new Error("stopped");
     return release;
   } catch (error) {
-    rmSync(release, { recursive: true, force: true });
+    remove();
+    if (stopped !== undefined) process.exit(stopped);
     throw error;
+  } finally {
+    process.off("exit", remove).off("SIGINT", stop).off("SIGTERM", stop);
   }
 }
 
