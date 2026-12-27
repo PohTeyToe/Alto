@@ -35,6 +35,12 @@ const plain = (app: { ext?: string }, name: string | undefined): string => (app.
 export const plainKind = (app: { ext?: string }, name: string | undefined): Kind | undefined => (plain(app, name) ? kindOf(name!, "") : undefined);
 /** What is shown after a file's name: its app's extension, or nothing for a plain file, whose name ends in its own. */
 export const shownExtension = (app: { ext?: string }, name: string | undefined): string | undefined => (plain(app, name) ? undefined : app.ext);
+/** The same with its dot, for a search that finds a file by its name as it shows (find.ts). */
+export const shownEnding = (app: { ext?: string }, name: string): string | undefined => {
+  const ext = shownExtension(app, name);
+  return ext && `.${ext}`;
+};
+
 /** A file's name in two, for a <wbr> between them, so where it wraps the ending stays whole: a plain file's own, which `name` ends in, or its app's, for show (`ext`). */
 export function nameParts(app: { ext?: string }, name: string): { stem: string; ending: string; ext?: true } {
   const own = plain(app, name);

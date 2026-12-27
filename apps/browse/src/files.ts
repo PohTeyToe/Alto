@@ -1,6 +1,7 @@
 // What Browse shows, from alto.files.all(): the places in its sidebar (Library, Recents, Applications, App drafts, Home,
 // Files, Shared, Trash, and each host), and what is in one of them. The files are their hosts': a name and a folder are what the host keeps. Never a file's data.
 import { alto, type FileIndex, type IndexedFile, type IndexedFolder, type TrashedFile } from "@alto-os/sdk";
+import { shownEnding } from "alto-ui/file-kinds";
 import { findByName } from "alto-ui/find";
 import { byName, canMove, folderOf, moveTargets as targetsOn, pathTo, sharedHow, sharesAgain, type BackTo } from "alto-ui/files";
 import { answerWith, FROMS, saidOf, startsOn, toolCount, type AppUpdates, type From, type ListedApp, type Said, type Told } from "alto-ui/app-info/says";
@@ -499,8 +500,8 @@ export function groupsOf(index: FileIndex, entries: Entry[], by: SortBy): { labe
   return [...groups].map(([label, entries]) => ({ label, entries }));
 }
 
-/** Search: the apps and drafts here and the files on every host whose name has `query` in it, best match first. Names only. From Applications it finds every app there is. */
-export const findEntries = (index: FileIndex, query: string, place: Place): Entry[] => findByName([...(place.at === "apps" ? everyApp(index) : [...appEntries(index), ...draftEntries(index)]), ...index.files.map(fileEntry)].sort((a, b) => byName(a.name, b.name)), query, (e) => e.name);
+/** Search: the apps and drafts here and the files on every host whose name has `query` in it, best match first. Names only, a file's with its ending or without. From Applications it finds every app there is. */
+export const findEntries = (index: FileIndex, query: string, place: Place): Entry[] => findByName([...(place.at === "apps" ? everyApp(index) : [...appEntries(index), ...draftEntries(index)]), ...index.files.map(fileEntry)].sort((a, b) => byName(a.name, b.name)), query, (e) => e.name, (e) => (e.kind === "file" ? shownEnding(e.file.app, e.name) : undefined));
 
 
 export const hostLabel = (index: FileIndex, host: string) => index.hosts.find((h) => h.id === host)?.label ?? host;

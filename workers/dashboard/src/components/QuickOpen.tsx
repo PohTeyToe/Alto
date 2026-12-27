@@ -136,7 +136,7 @@ export function useFound(query: string) {
   ];
   // Each kind keeps its own order (Home's for files: the last opened first) until a name is typed, then its best match
   // is first.
-  const found = kinds.flatMap((kind) => (typed ? findByName<Hit>(kind, typed, (h) => h.finds ?? h.name) : kind));
+  const found = kinds.flatMap((kind) => (typed ? findByName<Hit>(kind, typed, (h) => h.finds ?? h.name, (h) => h.ext && `.${h.ext}`) : kind));
   const missing = [
     apps instanceof Error && `Couldn't list your apps: ${apps.message}`,
     tree instanceof Error ? `Couldn't list your files: ${tree.message}` : unlisted(loaded) && `Some files aren't here: ${unlisted(loaded)}`,

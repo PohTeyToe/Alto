@@ -3,6 +3,7 @@
 // host, one folder's folders and files. The files are the host's: their names and folders are what the host keeps.
 import type { FileIndex, IndexedFile, IndexedFolder } from "@alto-os/sdk";
 import { ago } from "alto-ui/ago";
+import { shownEnding } from "alto-ui/file-kinds";
 import { findByName } from "alto-ui/find";
 import { byName, fileOrder, folderOf, formatSize, moveTargets as targetsOn, pathTo, sharedHow } from "alto-ui/files";
 
@@ -41,12 +42,12 @@ export function itemsIn(index: FileIndex, host: string, folder: string, sort: So
 }
 
 /**
- * Search: the files on every host whose name has `query` in it (alto-ui/find; the extension is for show, not the
- * name), best match first, then in the user's order; each with where it is, its host and folders
+ * Search: the files on every host whose name has `query` in it (alto-ui/find; its name as it
+ * shows, with its app's extension, counts too), best match first, then in the user's order; each with where it is, its host and folders
  * ("Alto cloud › Work › Plans"), so two of one name are told apart.
  */
 export function findFiles(index: FileIndex, query: string, sort: SortBy = "name"): { file: IndexedFile; place: string }[] {
-  return findByName([...index.files].sort(fileOrder(sort)), query, (f) => f.title).map((file) => ({
+  return findByName([...index.files].sort(fileOrder(sort)), query, (f) => f.title, (f) => shownEnding(f.app, f.title)).map((file) => ({
     file,
     // A folder the host doesn't list (someone else's file, shared with the user) is the top, as itemsIn has it.
     place: [file.hostLabel, ...pathTo(index, file.host, file.folder ?? "").map((p) => p.name)].join(" › "),
