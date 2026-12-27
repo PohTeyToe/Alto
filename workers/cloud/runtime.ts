@@ -1061,8 +1061,10 @@ function makeAlto(state) {
       return later(async (p) => (typeof p.sealKey === "function" ? (await p.sealKey()) ?? undefined : undefined));
     },
     /**
-     * A URL of path under this file's address ("/pkg.tgz") that GET and HEAD reach with no sign-in until it expires:
-     * { ttlSeconds } from 1 to 3600, 900 by default. The request arrives as nobody:
+     * A URL of path under this file's address ("/pkg.tgz") that a program (curl, npm, another server) can GET and HEAD with
+     * no sign-in until it expires: { ttlSeconds } from 1 to 3600, 900 by default. Not for a browser: in the cloud, opening it
+     * shows Alto's own page and a page's fetch is refused (403 "browser"). For a person's download the app's page
+     * fetches the file (liveWorker.fetch) and saves it. The request arrives as nobody:
      * caller() { roles: [], signed: true }. Undefined while the file has no address, and on a host without addresses.
      */
     signUrl(path, options) {
