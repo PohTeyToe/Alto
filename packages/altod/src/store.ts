@@ -169,17 +169,25 @@ export async function boxEndsShort(path: string, most: number): Promise<boolean>
   if (!wal) return true;
   try {
     const stat = await wal.stat();
-    if (!stat.isFile()) return true;
+    if (!stat.isFile() || stat.size < WAL_HEADER) return true;
+    const limit = Math.min(stat.size, most);
+    if (limit < WAL_HEADER) throw new WalTooBig();
     const header = Buffer.alloc(WAL_HEADER);
-    await wal.read(header, 0, WAL_HEADER, 0);
+    if ((await wal.read(header, 0, WAL_HEADER, 0)).bytesRead !== WAL_HEADER) return true;
     const pages = walPages(pageSize, header);
-    const piece = Buffer.alloc(Math.ceil(WAL_PIECE / (WAL_FRAME + pageSize)) * (WAL_FRAME + pageSize));
-    for (let at = WAL_HEADER; pages && at < stat.size; at += piece.length) {
-      if (at > most) throw new WalTooBig();
-      const { bytesRead } = await wal.read(piece, 0, piece.length, at);
-      if (!pages.add(piece.subarray(0, bytesRead))) break;
+    if (!pages) return true;
+    const frameSize = WAL_FRAME + pageSize;
+    const perPiece = Math.ceil(WAL_PIECE / frameSize);
+    const piece = Buffer.alloc(perPiece * frameSize);
+    for (let at = WAL_HEADER; at + frameSize <= stat.size;) {
+      // Cutting a frame at the limit would make a valid commit look incomplete.
+      const frames = Math.min(perPiece, Math.floor((limit - at) / frameSize));
+      if (!frames) throw new WalTooBig();
+      const { bytesRead } = await wal.read(piece, 0, frames * frameSize, at);
+      if (!bytesRead || !pages.add(piece.subarray(0, bytesRead))) break;
+      at += bytesRead;
     }
-    return !pages?.holdFrom(first);
+    return !pages.holdFrom(first);
   } finally {
     await wal.close();
   }
