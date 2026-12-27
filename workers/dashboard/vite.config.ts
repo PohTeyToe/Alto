@@ -39,7 +39,10 @@ const keepComponentNames: Plugin = {
   },
 };
 
-export default defineConfig({
+// A function, so each start of the server makes its own plugins. Vite restarts it when a file this config imports changes
+// (explore/guides.ts, say), and Node keeps every version of the config it has loaded: plugins in it would keep the old
+// server and all its modules with them.
+export default defineConfig(() => ({
   // index.html, public/ and dist/ are this folder's; run from the repo root (pnpm dev, pnpm dashboard:build).
   root: import.meta.dirname,
   define: {
@@ -139,4 +142,4 @@ export default defineConfig({
       deny: [".env", ".env.*", "*.{crt,pem}", "**/.git/**", ".alto-token", "**/.alto-token", ".appos-token", "**/.appos-token"],
     },
   },
-});
+}));
