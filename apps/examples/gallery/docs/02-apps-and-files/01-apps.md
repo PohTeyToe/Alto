@@ -39,6 +39,6 @@ When you see **Update ready**, save your work, close the app’s tab and open it
 ## Hide or remove an app
 
 - **Hide from Home** clears the icon. To bring it back, open **Library → Applications**, open the app’s menu and choose **Add to Home**.
-- **Remove** deletes the app and its data on this device, including device-only files. Read the confirmation for the files involved. Signed in, the app also leaves Home on your other devices. Files on hosts stay there. If you made or forked the app here and no draft of it is left in this browser, you can’t update it any more for anyone you gave it to.
+- **Remove** deletes the app and its data on this device, including device-only files. Read the confirmation for the files involved. Signed in, the app also leaves Home on your other devices. Files on hosts stay there.
 
 Removing an app doesn’t stop other people opening a file you shared. [Change access in Share](03-sharing.md#stop-sharing) first if that’s your goal.

@@ -422,15 +422,7 @@ export async function removeAppsConfirm(apps: AppSummary[]): Promise<{ title: st
   const everywhere = accountNow().status === "signed-in" ? ` ${apps.length === 1 ? "It leaves" : "They leave"} Home on all your devices.` : "";
   // Alone, one has nothing here but its view of them.
   const lister = apps.length === 1 && mayListFiles(apps[0]!.bundleId);
-  return { title, text: (lister ? "Its settings on this device are deleted. Your files stay where they are." : text.filter(Boolean).join(" ")) + everywhere + (await lastUpdates(apps)) + (await publicPages(apps)) + role, action: "Remove", local };
-}
-
-/** Which of `apps`, made or forked here, lose the key that signs their updates (apps.ts keysOf). Alto can't know who has a copy, so it is said of each. */
-async function lastUpdates(apps: AppSummary[]): Promise<string> {
-  const lose = await Promise.all(apps.map(async (a) => canPublish(a) && !!a.signedHere && (await keysOf(a)).includes(a.signedHere)));
-  const names = apps.filter((_, i) => lose[i]).map((a) => a.name);
-  if (!names.length) return "";
-  return ` After this, you can't update ${apps.length === 1 ? "it" : new Intl.ListFormat("en", { type: "disjunction" }).format(names)} any more for anyone you gave it to.`;
+  return { title, text: (lister ? "Its settings on this device are deleted. Your files stay where they are." : text.filter(Boolean).join(" ")) + everywhere + (await publicPages(apps)) + role, action: "Remove", local };
 }
 
 /** Which of `apps` keep a public page of this person's (components/PublishDialog.tsx), and how to take it down first. Nothing where the cloud doesn't say soon. */

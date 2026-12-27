@@ -16,7 +16,7 @@ import { useRemovals } from "../lib/remove-app";
 import { isAppItself } from "../lib/live-files";
 import { NEW_TAB_ID, startId } from "../lib/tab-ids";
 import { isUnread } from "../lib/cloud";
-import { listDevApps, onDevAppsChanged, promotedApp, type DevAppSummary } from "../lib/dev-store";
+import { deleteDraftText, listDevApps, onDevAppsChanged, promotedApp, type DevAppSummary } from "../lib/dev-store";
 import { openHomeFile, type HomeFile } from "../lib/files";
 import { MAC_PAGE, onMac, useMacApp } from "../lib/mac-app";
 import { altoDesktop } from "../lib/alto-desktop";
@@ -756,7 +756,7 @@ function Recents({ Section = SidebarSection }: { Section?: (props: { label: stri
         <ConfirmDialog
           key={deleting.id}
           title={`Delete ${deleting.name}?`}
-          text="This permanently deletes the draft and all its files."
+          text={deleteDraftText(deleting)}
           action="Delete"
           onClose={() => setDeleting(undefined)}
           onConfirm={() => {

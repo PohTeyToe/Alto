@@ -33,6 +33,13 @@ export interface DevApp {
 
 export type DevAppSummary = Omit<DevApp, "files" | "assets"> & { fileCount: number; icon?: string };
 
+/**
+ * What Delete asks of a draft. Only its draft gives an app a new build, with its release key, and Alto can't know who has
+ * a copy of the app: so it is said of every draft that was ever on Home.
+ */
+export const deleteDraftText = ({ releaseKey }: Pick<DevApp, "releaseKey">): string =>
+  `This permanently deletes the draft and all its files.${releaseKey ? " After this, you can't update the app any more for anyone who has it." : ""}`;
+
 /** Where an app's code panel is kept as it was left (useKept's key; DevWorkspace.tsx DevCode): forgotten with a dev app. */
 export const codeKey = (id: string) => `alto:dev-code:${id}`;
 
