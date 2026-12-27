@@ -24,11 +24,6 @@ export function startWork(): () => void {
 
 export const workInFlight = (): boolean => count > 0;
 
-/** What ends a recording as its app's own Stop does (capabilities/voice.ts, once its code is here): whether there was one. */
-let finishRecording = () => false;
-export const setFinishRecording = (fn: () => boolean) => void (finishRecording = fn);
-export const finishRecordings = (): boolean => finishRecording();
-
 /** Calls `fn` on each activity (noteActivity). */
 export function onActivity(fn: () => void): void {
   listeners.add(fn);

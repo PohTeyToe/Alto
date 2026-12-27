@@ -16,7 +16,6 @@
 // far still arrive as finals before "end".
 import { CapabilityError } from "./errors";
 import { loadAiSettings, type VoiceChoice } from "./settings";
-import { setFinishRecording } from "../work";
 
 type VoiceEvent =
   | { event: "listening"; provider: string; onDevice: boolean; downloading?: boolean }
@@ -420,18 +419,11 @@ function readOptions(o: unknown): VoiceOptions {
 }
 
 /** Sessions listening now, per app DID, so revoking the mic stops them. */
-const live = new Map<string, Set<{ stop: () => void; finish: () => Promise<void> }>>();
+const live = new Map<string, Set<() => void>>();
 
 export function stopVoice(did: string) {
-  for (const { stop } of live.get(did) ?? []) stop();
+  for (const stop of live.get(did) ?? []) stop();
 }
-
-// Ends every session as its app's own stop does: the words heard so far still arrive.
-setFinishRecording(() => {
-  const all = [...live.values()].flatMap((s) => [...s]);
-  for (const { finish } of all) void finish();
-  return all.length > 0;
-});
 
 // --- The shell's notice: "ElevenLabs refused the key … Dictating with this browser for now." with Open Settings.
 // One at a time; the newest replaces it. One the user dismissed stays away until the page reloads.
@@ -549,21 +541,18 @@ export function serveVoice(port: MessagePort, did: string, allowed: () => Promis
     cleanup?.();
     cleanup = undefined;
     port.close();
-    live.get(did)?.delete(session);
+    live.get(did)?.delete(stop);
     ended?.();
   };
-  let finishing: Promise<void> | undefined;
-  const session = {
-    stop: () => end(),
-    // Asked twice, it still waits for the last words.
-    finish: () => (finishing ??= (async () => {
-      if (finish && !over) await finish().catch(() => {});
-      end();
-    })()),
-  };
+  const stop = () => end();
   port.onmessage = async (e: MessageEvent) => {
     const msg = e.data as { op?: string; options?: unknown };
-    if (msg?.op === "stop") return session.finish();
+    if (msg?.op === "stop") {
+      const f = finish;
+      finish = undefined;
+      if (f && !over) await f().catch(() => {});
+      return end();
+    }
     if (msg?.op !== "start" || cleanup) return;
     const disposers: (() => void)[] = hold ? [hold()] : [];
     cleanup = () => disposers.splice(0).reverse().forEach((d) => d());
@@ -604,7 +593,7 @@ export function serveVoice(port: MessagePort, did: string, allowed: () => Promis
       disposers.push(() => void stopProvider());
       finish = stopProvider;
       if (!live.has(did)) live.set(did, new Set());
-      live.get(did)!.add(session);
+      live.get(did)!.add(stop);
     } catch (err) {
       end(
         err instanceof CapabilityError
@@ -614,5 +603,5 @@ export function serveVoice(port: MessagePort, did: string, allowed: () => Promis
     }
   };
   port.start();
-  return session.stop;
+  return stop;
 }
