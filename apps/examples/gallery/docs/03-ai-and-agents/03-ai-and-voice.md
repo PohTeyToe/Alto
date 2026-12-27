@@ -47,8 +47,8 @@ The gateway checks Anthropic first, then OpenAI, then Google. The first one with
 | The app asks for | Who gets the request |
 | --- | --- |
 | A provider with a key | That provider. |
-| A provider without a key | The default provider, only if you’ve allowed it to answer instead for this app. |
-| No particular provider | The default provider, without another question. Adding or removing a key can change this immediately. |
+| A provider without a key, or a model the gateway can’t match to a provider | The default provider, only if you’ve allowed it to answer instead for this app. |
+| No provider or model | The default provider, without another question. Adding or removing a key can change this immediately. |
 
 ### Can Google answer instead?
 
@@ -56,7 +56,7 @@ If Alto asks **Use Google for Canvas?**, your choice covers **every provider wit
 
 Open **Settings → App permissions** and find Canvas.
 
-- Beside **Google for providers without a key**, choose **Turn off** or **Allow**. The row names the provider Alto asked about. Even with this off, Google can answer requests for Google and, as the default, ones that name no provider.
+- Beside **Google for providers without a key**, choose **Turn off** or **Allow**. The row names the provider Alto asked about. Even with this off, Google can answer requests for Google and, as the default, ones that name no provider or model.
 - To stop all AI calls from Canvas, choose **Turn off** beside **AI**.
 
 ### Switch to AI Gateway

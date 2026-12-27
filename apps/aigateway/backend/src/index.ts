@@ -233,13 +233,17 @@ export class Gateway extends DurableObject {
 
   /**
    * The provider and model for a call that asked for `id` ("openai/gpt-5"): that provider, if it has a key, else the
-   * first one that has. `asked`: the provider it named, when another takes over.
+   * first one that has. `asked`: the provider it named, or a model of none ("grok-4"), when another takes over.
    */
   #pick(id: string | null): { provider: Provider; model: string; asked?: string } | undefined {
     const saved = this.#saved();
     const m = /^([\w.-]{1,40})\/(.{1,100})$/.exec(id ?? "");
-    const named = m?.[1]!.toLowerCase();
-    if (m && isProvider(named) && saved.has(named)) return { provider: named, model: named === "anthropic" ? m[2]!.replace(/\./g, "-") : m[2]! };
+    // Shown in the question and the refusal: plain characters only.
+    const named = m?.[1]!.toLowerCase() ?? (id ? id.replace(/[^\w.:/-]/g, "").slice(0, 60) || "an unknown model" : undefined);
+    if (isProvider(named) && saved.has(named)) {
+      const model = m?.[2] ?? PROVIDERS[named].model;
+      return { provider: named, model: named === "anthropic" ? model.replace(/\./g, "-") : model };
+    }
     const first = standIn(saved);
     return first && { provider: first, model: PROVIDERS[first].model, ...(named ? { asked: named } : {}) };
   }
