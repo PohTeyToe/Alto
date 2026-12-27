@@ -21,6 +21,8 @@ export const docTerms: Record<string, string[]> = {
   "accounts#add-a-different-host": ["custom host", "bring your own host", "self hosting"],
   "apps": ["app store", "install app", "explore", "download apps"],
   "apps#hide-or-remove-an-app": ["uninstall", "uninstall app"],
+  "send-an-app": ["send app", "share an app", "transfer app", "app file"],
+  "send-an-app#move-an-editable-draft": ["move draft", "export app", "edit on another computer"],
   "files-and-drafts": ["files", "file", "save", "library"],
   "files-and-drafts#find-an-unnamed-draft": ["draft", "drafts", "app drafts", "unnamed files", "untitled"],
   "copies-and-trash#export-data-zip": ["backup", "back up", "download a copy", "export data"],

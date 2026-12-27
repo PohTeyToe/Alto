@@ -24,6 +24,10 @@ Choose **Plan** to think through the next change first. Use **Edit** to apply it
 
 Open the draft’s **More** menu and choose **Add to home screen**. Later, choose **Update home screen app** to replace that copy with the edited version. Go to **Home** and open the app there to compare it with the draft.
 
-The editable draft lives in this browser. Return to it through **Library → App drafts** on the same device. A conversation can be in your account even when the draft it refers to is only here.
+**The conversation can follow you to another device. The editable draft stays in this browser.** If the app card says **Deleted, or made in another browser**, look in **Library → App drafts** where you made it.
 
-For a copy of the source, open the draft’s code panel and choose **Download zip** above the file list. For a version others can use, [publish the app](../05-building-apps/02-publish-an-app.md). Check the source for private information first.
+## Take the scorekeeper with you
+
+- **To keep editing elsewhere**, open the original draft, choose **Show code → Download zip** and [import it on the other computer](../02-apps-and-files/06-send-an-app.md#move-an-editable-draft). That makes a separate draft. Keep the original to update its Home copy.
+- **To let a friend play**, choose **Download** on the Home app’s menu. [Send the app file directly](../02-apps-and-files/06-send-an-app.md#send-a-working-copy). They get their own scorekeeper. Your next edit stays with you.
+- **To give anyone a copy and future updates**, [publish the Home app](../05-building-apps/02-publish-an-app.md). Check for private information in the code and assets first.

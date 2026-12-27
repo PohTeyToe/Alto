@@ -114,7 +114,10 @@ export function render(source: string, slugs: ReadonlyMap<string, string>, file:
   });
   return (md.parse(source) as string)
     .replace(/<!-- bundle -->/g, '<div data-bundle-example><p>With JavaScript on, you can inspect the counter’s files and byte ranges here. You can also <a href="#/pack">pack the example yourself</a>.</p></div>')
-    .replace(/<table>/g, '<div class="doc-table"><table>')
+    // Keep the example as an ordinary table in the static page and the Markdown download.
+    .replace(/(<!-- update-example -->\s*)?<table>/g, (_, example) =>
+      example ? '<div class="doc-table" data-update-example><table>' : '<div class="doc-table"><table>',
+    )
     .replace(/<\/table>/g, "</table></div>")
     .replace(/<!-- diagram:([\w-]+) -->/g, (_, name: string) => {
       const svg = assets.diagram(name);
@@ -160,7 +163,7 @@ export function docPages(sources: Record<string, string>, assets: DocAssets): { 
 const SECTIONS = [
   ["use", "Start here", "what-is-alto", "first-board", "sign-in", "home"],
   ["use", "Files and sharing", "files-and-drafts", "sharing", "upload", "copies-and-trash"],
-  ["use", "App guides", "apps", "stickies", "canvas-board", "pages-comments", "frame-export", "slides-deck", "community"],
+  ["use", "App guides", "apps", "send-an-app", "stickies", "canvas-board", "pages-comments", "frame-export", "slides-deck", "community"],
   ["use", "AI and agents", "ask-alto", "make-an-app", "ai-and-voice", "connect-an-agent", "agents"],
   ["use", "Accounts and devices", "accounts", "devices", "app-permissions"],
   ["use", "Help and privacy", "alpha", "troubleshooting", "your-data"],

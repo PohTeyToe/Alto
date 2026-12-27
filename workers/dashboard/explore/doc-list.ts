@@ -36,5 +36,5 @@ export function toHeading(hash: string) {
   } catch {
     return;
   }
-  document.getElementById(id)?.scrollIntoView({ inline: "start", behavior: "instant" });
+  document.getElementById(id)?.scrollIntoView({ block: "start", inline: "nearest", behavior: "instant" });
 }

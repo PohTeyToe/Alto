@@ -35,6 +35,16 @@ If someone sends you a link, [sign in](../01-start-here/02-sign-in.md) if asked.
 
 Removing someone stops future access. It won’t undo their edits or take back copies they’ve kept.
 
+Suppose you sent an edit link to Jo and Sam. Jo joined. Sam hasn’t opened it yet.
+
+| What you do | Jo | Sam |
+| --- | --- | --- |
+| Leave the link on | Can edit | Can join and edit |
+| Turn the link off | **Can still edit** | Can’t join |
+| Then remove Jo | No access | Can’t join |
+
+If you also [connected an agent](../03-ai-and-agents/06-connect-an-agent.md#revoke-access) or [opened the file to the web](#if-a-file-is-open-to-the-web), check those separately.
+
 On a file someone else owns, choose **Leave** to give up your access. To come back, you’ll need access again from the owner or a working link.
 
 ## If a file is open to the web

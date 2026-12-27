@@ -1,9 +1,10 @@
 // Markdown is rendered at build time from files in this repo. The two readers share this
-// interactive example. Explore also decorates code blocks and headings with its controls.
+// interactive examples. Explore also decorates code blocks and headings with its controls.
 import { lazy, Suspense, useMemo, type ReactNode } from "react";
 import { ErrorBoundary } from "../../../workers/dashboard/src/components/ErrorBoundary.tsx";
 
 import { Tour } from "./Tour";
+import { UpdateExample } from "./UpdateExample";
 
 const FileFormat = lazy(() => import("./FileFormat"));
 
@@ -14,6 +15,7 @@ export function ArticleBody({ html, enhance }: { html: string; enhance?: (elemen
     return Array.from(template.content.children, (el, i) => {
       const screen = el.querySelector<HTMLImageElement>(":scope > img[data-tour]:only-child");
       if (screen) return <Tour key={screen.dataset.tour + ":" + i} screen={screen} />;
+      if (el.hasAttribute("data-update-example")) return <UpdateExample key={i} example={el} />;
       if (el.hasAttribute("data-bundle-example")) {
         return (
           <ErrorBoundary

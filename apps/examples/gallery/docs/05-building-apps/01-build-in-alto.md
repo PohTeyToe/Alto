@@ -75,4 +75,4 @@ In the code panel, open **Show files** if needed, then choose **Download zip** a
 
 The score lives in memory and starts over on reload. Use browser storage only for a cache you can rebuild. For a shared score that lasts, [give the app a file and a backend](../07-app-development/03-live-files.md).
 
-You can also [publish a copy](02-publish-an-app.md) for others or [develop in a local folder](../06-developer-tools/02-local-development.md).
+Ready to share? [Send the tally directly](../02-apps-and-files/06-send-an-app.md) or [publish a page](02-publish-an-app.md). For a larger project, [develop in a local folder](../06-developer-tools/02-local-development.md).

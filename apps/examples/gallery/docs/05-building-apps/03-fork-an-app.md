@@ -25,6 +25,8 @@ These are the files that run. A React or TypeScript project may have been compil
 3. Pick the ZIP of your app’s files. Alto opens a new draft. Check **Show code** for `index.html` and the scripts it loads.
 4. Change something you can see, wait for the preview to reload and test the result.
 
+The ZIP creates a separate app. Keep the [original draft](../02-apps-and-files/06-send-an-app.md#move-an-editable-draft) for updates to a copy already on Home.
+
 Use a ZIP of ready-to-run files, up to 32 MB unpacked. A single enclosing folder is fine. If the project needs `npm install` or a build step, [work in a local folder](../06-developer-tools/02-local-development.md) instead.
 
 ## When a copy won’t work

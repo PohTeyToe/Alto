@@ -1,9 +1,10 @@
 # Publish an app
 
-Publishing lets anyone get their own copy of an app you made. If you want someone to work with you on the same document or board, [share that file](../02-apps-and-files/03-sharing.md) instead.
+Publishing gives **anyone** a way to get your app and future updates. To give it to one person, [send a working copy or an editable draft](../02-apps-and-files/06-send-an-app.md). To work together on the same document or board, [share that file](../02-apps-and-files/03-sharing.md).
 
 ## Check the version you’re sending
 
+- Keep the original draft and Home copy in this browser. [Saving the code as a ZIP](../02-apps-and-files/06-send-an-app.md#move-an-editable-draft) gives you a way to start over, but importing it makes a separate app. It can’t publish updates to this page.
 - Open the draft’s **More** menu. Choose **Add to home screen** the first time, or **Update home screen app** after changes. Open the app from **Home** to test the version that will go out.
 - Test it with an empty state. Your own files and settings stay behind. Data you wrote into the code or bundled as assets goes with it.
 - Assume anyone can read every file in the bundle. Remove keys, private links, personal test data and material you can’t distribute. Review generated code and dependencies too.
@@ -20,7 +21,21 @@ The page is under your name on `alto.town`. Share the link Alto gives you. Publi
 
 ## Send an update
 
-Edit the original draft, test it and update the Home copy. On Home, open **Publish…** on that same app and choose **Publish update**. Existing users get the update when Alto checks for it. They may still have files made by an earlier version, so test those too.
+Suppose you published a scorekeeper and now want to add an **Undo** button. The draft, the copy on Home and the version people can download change at different times.
+
+<!-- update-example -->
+
+| Where does Undo appear? | Draft | Home | Public page |
+| --- | --- | --- | --- |
+| 1. Edit | Has Undo | Original | Original |
+| 2. Update Home | Has Undo | Has Undo | Original |
+| 3. Publish | Has Undo | Has Undo | Has Undo |
+
+1. On the computer where you made the app, open the original in **Library → App drafts**. Make the change and test it.
+2. Choose **More → Update home screen app**. Open the app from Home and check the new button works.
+3. On Home, open **Publish…** on that same app and choose **Publish update**. Check its page.
+
+Existing users get the update when Alto checks for it. Test with files made by the earlier version too.
 
 Each published version counts toward your [app storage](../01-start-here/05-accounts.md#see-what-takes-up-space). So do apps with a backend that Alto uploads when you run them. Check **Manage accounts → App builds** to see how much you’ve used or request more space.
 
