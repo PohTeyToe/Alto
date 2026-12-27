@@ -1,9 +1,10 @@
 // Canvas's page: a board without edges (board.tsx), live for everyone on its file. With a host (signed in) the board
 // is the file's: its state and commands are the file's Statewire host's (backend/src/host.ts), over cloudTransport,
 // and an agent's item shows the moment it is added. Signed out, or on a file still on this device, it is a board in
-// this browser, which is only a cache (Safari wipes it at every quit): it moves into the file the first time the
-// person's own opens here. Shared from there, it is a link's board (link.ts): in the cloud with no owner, live for
-// everyone who has the link, with no account. Drawn with the kit (alto-ui/kit, .claude/skills/alto-app/design.md): the board is the
+// this browser, which is only a cache (Safari wipes it at every quit). Signed in, it moves into the person's own file:
+// by itself while that is empty and nobody else is seen to have it, else once they say yes (alto-ui/move-in).
+// Shared from this browser, it is a link's board (link.ts): in the cloud with no owner, live for everyone who has the
+// link, with no account. Drawn with the kit (alto-ui/kit, .claude/skills/alto-app/design.md): the board is the
 // ground, and the bar, the tools and the settings float over it.
 import "./styles.css";
 import { CanvasIcon } from "@hugeicons/core-free-icons";

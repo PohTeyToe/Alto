@@ -1,9 +1,10 @@
 // Stickies' page: a board of sticky notes, each typed into where it is and put where the person wants it. With a host
 // (signed in) the board is the person's home file, live for everyone on it: its state and commands are the file's
 // Statewire host's (backend/src/host.ts), over cloudTransport, and an agent's sticky shows the moment it is put up.
-// Signed out it is a board in this browser, which is only a cache (Safari wipes it at every quit): its stickies move
-// into the file the first time the person's own opens here. Drawn with the kit (alto-ui/kit,
-// .claude/skills/alto-app/design.md): the stickies on the ground, the controls floating over them.
+// Signed out it is a board in this browser, which is only a cache (Safari wipes it at every quit). Signed in, its
+// stickies move into the person's own file: by themselves while that is empty and nobody else is seen to have it, else
+// once they say yes (alto-ui/move-in). Drawn with the kit (alto-ui/kit, .claude/skills/alto-app/design.md): the stickies
+// on the ground, the controls floating over them.
 import "./styles.css";
 import { Add01Icon, ColorsIcon, Delete02Icon, DragDropHorizontalIcon, StickyNote02Icon } from "@hugeicons/core-free-icons";
 import { alto, CloudError, type LiveWorker } from "@alto-os/sdk";
