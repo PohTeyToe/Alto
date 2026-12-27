@@ -13,6 +13,7 @@ import {
   type SetupNotice,
 } from "../lib/permissions";
 import { openSettings } from "../lib/sandbox";
+import { answerInsteadPrompt, type InsteadPrompt } from "../lib/ai-instead";
 import { answerOwnerPrompt, type OwnerPrompt } from "../lib/owner-prompts";
 import { answerDeletePrompt, type DeletePrompt } from "../lib/delete-question";
 import { hostInSentence } from "../lib/files";
@@ -46,7 +47,7 @@ const promptNote = "notice text-muted-foreground m-0";
 
 /**
  * Alto's own questions, one at a time, in src/lib/prompt-kinds.ts's order: "Riff wants to use your microphone",
- * "Set up AI", a file owner's questions, an app's delete of a file, an app whose file may be on a host out of reach, an app to install, a connection, a sign-in that leaves the tab, an update
+ * "Set up AI", another AI provider than the app asked for, a file owner's questions, an app's delete of a file, an app whose file may be on a host out of reach, an app to install, a connection, a sign-in that leaves the tab, an update
  * that wants to reach new hosts, an agent session an app starts or joins. Then the AI spend limit's notice bar. Each question for an app says under its name who
  * the app is by, as Alto checked it (src/lib/publisher.ts authorLine), never what the app says of itself.
  */
@@ -73,6 +74,10 @@ function ShownDialog({ kind, value }: { kind: PromptKind; value: object }) {
     }
     case "setup":
       return <SetupDialog notice={value as SetupNotice} />;
+    case "instead": {
+      const p = value as InsteadPrompt;
+      return <InsteadDialog key={p.id} prompt={p} />;
+    }
     case "owner": {
       const p = value as OwnerPrompt;
       return <OwnerDialog key={p.id} prompt={p} />;
@@ -245,6 +250,46 @@ function SetupDialog({ notice }: { notice: SetupNotice }) {
         </button>
         <button type="button" autoFocus onClick={open}>
           {provider ? provider.connect : "Set up AI"}
+        </button>
+      </div>
+    </Dialog>
+  );
+}
+
+/** "Use Google instead?": the person's AI gateway app has no key for the provider an app asks for, and another would answer. Escape: no answer. */
+function InsteadDialog({ prompt }: { prompt: InsteadPrompt }) {
+  const answered = useRef(false);
+  const armed = useArmed();
+  const { appName, gateway, question } = prompt;
+  const { name, asked, unknown, before } = question;
+  const answer = (ok: boolean | undefined) => {
+    if (answered.current) return;
+    answered.current = true;
+    answerInsteadPrompt(prompt.id, ok);
+  };
+  const missing = asked.join(" or ");
+  return (
+    <Dialog
+      onClose={() => answer(undefined)}
+      heading={before ? `Keep using ${name} for ${appName}?` : `Use ${name} for ${appName}?`}
+      icon={<AppIcon name={appName} icon={prompt.icon} appKey={prompt.appKey} />}
+      description={<p>{prompt.publisher}</p>}
+    >
+      <p className={noticeLine}>
+        {before
+          ? `When ${appName} asks for ${missing}, ${name} answers instead, because ${gateway} has no key for ${asked.length > 1 ? "them" : "it"}. ${name} gets what ${appName} sends, and charges you for it.`
+          : `${appName} asked for ${missing}, but ${gateway} ${unknown ? "doesn't work with it" : `has no ${missing} key`}. Use ${name} instead? ${name} gets what ${appName} sends, and charges you for it.`}
+      </p>
+      <p className={noticeLine}>
+        {before && `If you choose Not now, those requests fail until you add a key. `}
+        Your answer holds for every provider {gateway} has no key for. You can change it in Settings, under App permissions.
+      </p>
+      <div className={dialogActions}>
+        <button type="button" className="ghost" autoFocus onClick={() => answer(false)}>
+          Not now
+        </button>
+        <button type="button" disabled={!armed} onClick={() => answer(true)}>
+          {before ? "Keep using" : "Use"} {name}
         </button>
       </div>
     </Dialog>

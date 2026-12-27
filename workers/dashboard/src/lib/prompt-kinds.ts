@@ -2,6 +2,7 @@
 // waiting, and PermissionPrompts shows one dialog at a time, the first kind here with a question. A new kind is added
 // here only (each keeps its queue in its own module: prompt-queue.ts).
 import { currentLimitNotice, currentPrompt, currentSetupNotice, onPrompts } from "./permissions";
+import { currentInsteadPrompt, onInsteadPrompts } from "./ai-instead";
 import { currentOwnerPrompt, onOwnerPrompts } from "./owner-prompts";
 import { currentDeletePrompt, onDeletePrompts } from "./delete-question";
 import { currentHomePrompt, onHomePrompts } from "./home-question";
@@ -18,6 +19,7 @@ import { currentAgentAttachPrompt, currentAgentStartPrompt, onAgentAttachPrompts
 export const PROMPT_KINDS = [
   { kind: "permission", current: currentPrompt, on: onPrompts },
   { kind: "setup", current: currentSetupNotice, on: onPrompts },
+  { kind: "instead", current: currentInsteadPrompt, on: onInsteadPrompts },
   { kind: "owner", current: currentOwnerPrompt, on: onOwnerPrompts },
   { kind: "delete", current: currentDeletePrompt, on: onDeletePrompts },
   { kind: "home", current: currentHomePrompt, on: onHomePrompts },

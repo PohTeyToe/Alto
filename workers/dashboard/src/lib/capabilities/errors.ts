@@ -8,3 +8,10 @@ export class CapabilityError extends Error {
     this.name = "CapabilityError";
   }
 }
+
+/** The person's AI gateway app has no key for the provider the app asked for, and they haven't let another answer it: the shell asks (ai-instead.ts). */
+export class OtherProviderError extends CapabilityError {
+  constructor(message: string) {
+    super("not-configured", message);
+  }
+}

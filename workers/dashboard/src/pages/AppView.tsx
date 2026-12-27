@@ -67,6 +67,7 @@ import { going, refused, shown as tellShown } from "../lib/timing-watch";
 import { PageSkeleton } from "../components/SkeletonReveal";
 import { allLiveFiles, filesOfOthers, getLiveFile, isAppItself, liveFileTitle, listLiveFiles, onLiveFilesChanged, removeAppConfirm, shownHere, updateLiveFile, type LiveFile } from "../lib/live-files";
 import { NEW_TAB_ID, isBuiltinId, isPageTabId, isStartId, startId } from "../lib/tab-ids";
+import { askInsteadOnOpen } from "../lib/ai-instead";
 import { forgetAiNotNow, frameAllowFor, grantsOf, onPermissionsChanged, requestPermission, withFileNetwork, type Grants } from "../lib/permissions";
 import { fileOnLocalNetwork } from "../lib/live-workers/saved-hosts";
 import { appUrl, cleanAppPath, moveFor, pageAt, pageStep } from "../lib/app-url";
@@ -507,7 +508,11 @@ function AppPane({ id, active, side, behind, reopens }: PaneProps) {
   // Connect notice they closed may show again. An app's own restart keeps this pane, and its visibility.
   const inSight = active;
   useEffect(() => {
-    if (inSight && bundleDid) forgetAiNotNow(bundleDid);
+    if (!inSight || !bundleDid || !app) return;
+    forgetAiNotNow(bundleDid);
+    void background(askInsteadOnOpen(app));
+    // Per signer and each time it comes into view.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [inSight, bundleDid]);
   // An app that lists "notifications" in alto.apis is asked, as it comes into view, whether its notices may reach the
   // person's devices (src/lib/push.ts): signed in only, and only while there's no answer (requestPermission). It runs

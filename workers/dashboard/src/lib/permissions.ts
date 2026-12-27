@@ -555,10 +555,17 @@ export const answerPrompt = prompts.answer;
  */
 const aiNotNow = new Map<string, string>();
 
+/** The question about another AI provider (ai-instead.ts), closed or answered no: quiet as those notices are. */
+export const insteadNotNow = {
+  has: (did: string) => aiNotNow.has(`${did} instead`),
+  add: (did: string) => void aiNotNow.set(`${did} instead`, ""),
+};
+
 /** The person opened the app, or changed its AI: its AI and Connect notices may show again. */
 export function forgetAiNotNow(did: string) {
   aiNotNow.delete(`${did} setup`);
   aiNotNow.delete(`${did} limit`);
+  aiNotNow.delete(`${did} instead`);
   for (const kind of Object.keys(PROVIDERS)) aiNotNow.delete(`${did} ${kind}`);
 }
 

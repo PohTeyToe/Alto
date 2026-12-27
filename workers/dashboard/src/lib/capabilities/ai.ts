@@ -9,7 +9,7 @@
 // cloud holds the key, enforces each app's daily spend limit and meters it.
 // Signed out, the shell calls with the key on this device and meters here
 // (src/lib/ai-budget.ts), against the same limits and prices.
-import { CapabilityError } from "./errors";
+import { CapabilityError, OtherProviderError } from "./errors";
 import { loadAiSettings } from "./settings";
 import { isUnread, loadAccount } from "../cloud";
 import { cloudModel } from "../ai-account";
@@ -51,6 +51,8 @@ export interface AiHooks {
   allowed: () => Promise<boolean>;
   /** No key: the shell offers Settings. */
   onNotConfigured?: () => void;
+  /** Only another provider can answer: the shell asks. Whether to send the call again. */
+  onOtherProvider?: () => Promise<boolean>;
   /** Over the app's limit: the shell offers to raise it. */
   onOverLimit?: () => void;
   /** Keeps the calling tab awake while a stream is running. */
@@ -102,12 +104,26 @@ async function modelFor(
   };
 }
 
+/** How many answers stream to each app's page now, and who waits for one to end. */
+const answering = new Map<string, number>();
+const waiting = new Set<() => void>();
+const count = (did: string, by: 1 | -1) => {
+  answering.set(did, (answering.get(did) ?? 0) + by);
+  if (by > 0) return;
+  waiting.forEach((end) => end());
+  waiting.clear();
+};
+/** Resolves once no answer streams to the app's page: a question about its AI waits for that (ai-instead.ts). */
+export async function answersEnd(did: string): Promise<void> {
+  while (answering.get(did)) await new Promise<void>((end) => waiting.add(end));
+}
+
 /**
  * Serves one call on `port`: { options, model? } in; { part } messages, then
  * { done } or { error }, out. { abort } from the app stops it. `allowed`
  * runs the permission check (and prompt) first.
  */
-export function serveAi(port: MessagePort, did: string, { allowed, onNotConfigured, onOverLimit, hold, ended }: AiHooks): () => void {
+export function serveAi(port: MessagePort, did: string, { allowed, onNotConfigured, onOtherProvider, onOverLimit, hold, ended }: AiHooks): () => void {
   const abort = new AbortController();
   let releaseHold: (() => void) | undefined;
   const send = portSender(port);
@@ -127,15 +143,24 @@ export function serveAi(port: MessagePort, did: string, { allowed, onNotConfigur
       // answered (callMeter).
       const called = model.modelId ?? (typeof msg.model === "string" ? msg.model : undefined);
       try {
-        const { stream } = await model.doStream({ ...options, abortSignal: abort.signal });
+        const call = () => model.doStream({ ...options, abortSignal: abort.signal });
+        const { stream } = await Promise.resolve(call()).catch(async (e: unknown) => {
+          if (!(e instanceof OtherProviderError) || !(await onOtherProvider?.())) throw e;
+          return call();
+        });
         answered = true;
-        const reader = stream.getReader();
-        for (;;) {
-          const { done, value } = await reader.read();
-          if (done) break;
-          meter.part(value as { type: string });
-          const p = plainPart(withCost(value as { type: string }, meter, called), plainError);
-          if (p) send({ part: p });
+        count(did, 1);
+        try {
+          const reader = stream.getReader();
+          for (;;) {
+            const { done, value } = await reader.read();
+            if (done) break;
+            meter.part(value as { type: string });
+            const p = plainPart(withCost(value as { type: string }, meter, called), plainError);
+            if (p) send({ part: p });
+          }
+        } finally {
+          count(did, -1);
         }
       } finally {
         end?.(answered || abort.signal.aborted);
@@ -144,7 +169,7 @@ export function serveAi(port: MessagePort, did: string, { allowed, onNotConfigur
     } catch (err) {
       const error = plainError(err);
       // The shell offers Settings itself; the app only sees the code.
-      if (error.code === "not-configured") onNotConfigured?.();
+      if (error.code === "not-configured" && !(err instanceof OtherProviderError)) onNotConfigured?.();
       if (error.code === "over-limit") onOverLimit?.();
       send({ error });
     } finally {

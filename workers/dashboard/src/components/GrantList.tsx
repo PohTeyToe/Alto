@@ -5,6 +5,8 @@ import { useArmed } from "./useArmed";
 import { ghostButton } from "./Button";
 import { settingsAside, settingsHint, settingsSaved } from "./looks";
 import { stopVoice } from "../lib/capabilities/voice";
+import { loadCloudAi, onCloudAiChanged, putInstead } from "../lib/ai-account";
+import type { InsteadAnswers } from "../lib/ai-spend";
 import { onAccount } from "../lib/cloud";
 import { onOutboxChanged, pendingOf, type AccountCap } from "../lib/grant-outbox";
 import { CAPABILITIES, allGrants, isProvider, onPermissionsChanged, setGrant, type Capability, type Kept } from "../lib/permissions";
@@ -73,6 +75,7 @@ export function GrantList({ did, appName, grants, away = false }: { did: string;
             <p className={settingsHint}>{gateway} counts its AI use. Alto's daily limit doesn't apply.</p>
           </li>
         )}
+        {cap === "ai" && grants.ai === "granted" && gateway && <InsteadRows did={did} armed={armed} />}
         </Fragment>
       ))}
       {error && (
@@ -83,6 +86,52 @@ export function GrantList({ did, appName, grants, away = false }: { did: string;
         </li>
       )}
     </ul>
+  );
+}
+
+/** Whether each provider asked about (ai-instead.ts) may answer the app where the one it asks for has no key. */
+function InsteadRows({ did, armed }: { did: string; armed: boolean }) {
+  const [answers, setAnswers] = useState<InsteadAnswers>({});
+  const [error, setError] = useState<string>();
+  useEffect(() => {
+    let live = true;
+    const load = () => void loadCloudAi().then((ai) => live && setAnswers(ai?.apps[did]?.instead ?? {}));
+    load();
+    const off = onCloudAiChanged(load);
+    return () => {
+      live = false;
+      off();
+    };
+  }, [did]);
+  return (
+    <>
+      {Object.entries(answers).map(([use, { ok, name }]) => (
+        <li key={use}>
+          <span>{name} for providers without a key</span>
+          <span className={settingsSaved}>
+            <span className={settingsAside}>{ok ? GRANT_LABEL.granted : GRANT_LABEL.denied}</span>
+            <button
+              type="button"
+              className={ghostButton}
+              disabled={!ok && !armed}
+              onClick={() => {
+                setError(undefined);
+                putInstead(did, { use, name }, !ok).catch((e: unknown) => setError(`Not saved: ${e instanceof Error ? e.message : String(e)}`));
+              }}
+            >
+              {ok ? "Turn off" : "Allow"}
+            </button>
+          </span>
+        </li>
+      ))}
+      {error && (
+        <li>
+          <p className={settingsHint} role="alert">
+            {error}
+          </p>
+        </li>
+      )}
+    </>
   );
 }
 

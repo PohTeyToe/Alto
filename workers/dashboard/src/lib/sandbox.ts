@@ -69,6 +69,7 @@ import { declares, notDeclared, type Api } from "./swbn/manifest";
 import { CapabilityError } from "./capabilities/errors";
 import { ADD_PAUSED, addCancelled, mayAct, mayAdd, RATE_LIMITED, isShellAction } from "./shell-actions";
 import { ConnectionError, connectionCall, connectionList, loadCloudProvider, removeConnection, requestConnection } from "./connections-account";
+import { askInstead } from "./ai-instead";
 import { serveAi } from "./capabilities/ai";
 import { outage } from "./swbn/range";
 import { identitySummary } from "./swbn/verify";
@@ -1958,6 +1959,7 @@ export function launch(
               if (refused === "ask") void refreshAccountGrants().then(() => requestPermission(a, "ai"));
               if (refused === "no-key") askToSetUpAi(a);
               if (refused === "over-limit") askToRaiseLimit(a);
+              if (refused === "other-provider") void askInstead(a);
             },
             (access) => {
               // The person's role in a LiveWorker, as each answer from it says, or none once one finds them not on
@@ -2041,6 +2043,7 @@ export function launch(
               return ask(a, "ai");
             },
             onNotConfigured: () => askToSetUpAi(a),
+            onOtherProvider: async () => (await seen.then(() => true, () => false)) && askInstead(a),
             onOverLimit: () => askToRaiseLimit(a),
             hold,
             ended: () => {

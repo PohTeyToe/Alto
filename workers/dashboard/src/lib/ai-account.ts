@@ -9,13 +9,13 @@ import { RefusalError, answeredBody } from "./cloud-refusal";
 import { accountResource, decisionPut, type Clicked } from "./account-resource";
 import { moveSignedOutGrants } from "./permissions";
 import { flush } from "./grant-outbox";
-import { CapabilityError } from "./capabilities/errors";
+import { CapabilityError, OtherProviderError } from "./capabilities/errors";
 import { forgetAnthropicKey, loadAiSettings } from "./capabilities/settings";
 import { keyId } from "./key-id";
 import type { ShellModel } from "./capabilities/ai";
 
 export type { AppPolicy as CloudPolicy, AiSummary as CloudAi } from "./ai-spend";
-import { DEFAULT_LIMIT, type AiDecision, type AppPolicy as CloudPolicy, type AiSummary as CloudAi, type SpendLimit } from "./ai-spend";
+import { DEFAULT_LIMIT, type AiDecision, type AppPolicy as CloudPolicy, type AiSummary as CloudAi, type OtherProvider, type SpendLimit } from "./ai-spend";
 
 const ai = accountResource<CloudAi>("ai");
 
@@ -93,6 +93,14 @@ export function syncAi(): Promise<void> {
   return synced;
 }
 
+/** What to ask before another provider answers the app, and what the person said to it before; null: nothing to ask. */
+export const loadInstead = (did: string): Promise<{ question: OtherProvider; answer?: boolean } | null> => ai.call("repeatable", `/instead?app=${encodeURIComponent(did)}`);
+
+/** Lets the provider `use` answer the app where its own has no key, or not. Throws the cloud's refusal. */
+export async function putInstead(did: string, { use, name }: Pick<OtherProvider, "use" | "name">, ok: boolean): Promise<void> {
+  await ai.call("repeatable", "/instead", { method: "PUT", body: JSON.stringify({ app: did, use, name, ok }) }).finally(() => loadCloudAi(true));
+}
+
 const CODES: Record<string, CapabilityError["code"]> = {
   "no-key": "not-configured",
   // The person's AI gateway app has no file for them yet (workers/cloud/roles.ts): Settings says which.
@@ -139,6 +147,7 @@ export function cloudModel(did: string, hint: string | undefined): ShellModel {
     async doStream(options) {
       const { abortSignal, ...rest } = options as { abortSignal?: AbortSignal };
       const res = await ai.open("repeatable", "/call", { method: "POST", body: JSON.stringify({ app: did, model: hint, options: rest }), signal: abortSignal }).catch((e: unknown) => {
+        if (e instanceof RefusalError && e.code === "other-provider") throw new OtherProviderError(e.message);
         throw e instanceof RefusalError ? new CapabilityError(CODES[e.code] ?? "provider", e.message) : e;
       });
       return { stream: parseSse(answeredBody("repeatable", res)) };
