@@ -808,7 +808,15 @@ function appAnswer(res: Response, method: string): Response {
       changed = true;
     }
   }
-  return changed ? new Response(res.body, { status: res.status, statusText: res.statusText, headers }) : res;
+  let body = res.body;
+  if (method === "HEAD" && body) {
+    // Hono drops the body without cancelling it, leaving the app's stream open in the box.
+    void body.cancel().catch(() => {});
+    body = null;
+    changed = true;
+  }
+  if (!changed) return res;
+  return new Response(body, { status: res.status, statusText: res.statusText, headers });
 }
 
 const messageOf = (e: unknown) => (e instanceof Error ? e.message : String(e));
