@@ -88,7 +88,7 @@ function useAutosave(editor: Editor, storage: Storage, kept: Kept) {
       const json = JSON.stringify(now);
       // Only the viewport moved: the document saved there (maybe another tab's, newer than this one) stays.
       const patch = !!storage.patch && changed.length === 1 && changed[0] === "viewport";
-      const write = patch ? storage.patch!({ viewport: now.viewport }, json) : storage.save(json);
+      const write = patch ? storage.patch!({ viewport: now.viewport }) : storage.save(json);
       await write.then(
         () => {
           // Writes settle in the order they started; a patch confirms only the viewport.

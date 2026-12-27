@@ -64,6 +64,44 @@ export interface MoveIn {
  */
 export const MOVING = "move-in";
 
+/** useStatewire's `invoke` and `outbox`, the part used here: this package has no Statewire of its own. */
+interface Wire {
+  invoke(protocol: string, method: string, params: readonly unknown[], options: { localMeta: unknown }): Promise<unknown>;
+  outbox: { entries: readonly { id: string; localMeta: unknown }[]; remove(id: string): void };
+}
+
+/**
+ * Sends a move's commands, marked (MOVING). One that never left waits in Statewire's outbox and would go once connected
+ * again, when another tab may have done the move and somebody changed or deleted what it brings: it is taken back, and
+ * the move is what tries again.
+ */
+export function useMoveSend({ invoke, outbox }: Wire): (method: string, ...params: unknown[]) => Promise<unknown> {
+  const failed = useRef(false);
+  // As soon as the outbox lists it.
+  useEffect(() => {
+    if (!failed.current) return;
+    for (const entry of outbox.entries) {
+      if (entry.localMeta !== MOVING) continue;
+      try {
+        outbox.remove(entry.id);
+      } catch {
+        // On its way after all.
+      }
+    }
+  });
+  const [, again] = useState(0);
+  return (method, ...params) => {
+    failed.current = false;
+    return invoke("default", method, params, { localMeta: MOVING }).catch((e: unknown) => {
+      if (carriedOut(e) === "no") {
+        failed.current = true;
+        again((n) => n + 1);
+      }
+      throw e;
+    });
+  };
+}
+
 /** A move under way: where to, a mark of each part as it went, those the file hasn't said yes to, a mark of the whole's own, and who could open the file when it was let go in. */
 type Move = {
   to: string;

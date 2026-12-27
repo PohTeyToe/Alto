@@ -6,7 +6,7 @@ import { alto, type LiveWorker } from "@alto-os/sdk";
 import { errorText } from "alto-ui/error-text";
 import { cloudTransport } from "@alto-os/sdk/statewire";
 import { Offline, Waiting } from "alto-ui/live";
-import { MOVING, useMoveIn } from "alto-ui/move-in";
+import { useMoveIn, useMoveSend } from "alto-ui/move-in";
 import { MoveNotes } from "alto-ui/move-notes";
 import { createContext, useContext, useEffect, useMemo, useRef, useState } from "react";
 import { useStatewire } from "statewire";
@@ -108,13 +108,14 @@ function Notice() {
 
 export function SharedFile({ worker, viewport, kept }: { worker: LiveWorker; viewport: Storage; kept?: KeptDesign }) {
   const [transport] = useState(() => cloudTransport<State, Commands>(worker));
-  const { state, getState, commands, invoke, connection } = useStatewire<State | undefined, Commands>({ transport, optimistic });
+  const { state, getState, commands, invoke, outbox, connection } = useStatewire<State | undefined, Commands>({ transport, optimistic });
   const saved = useSavedViewport(viewport);
 
+  const sendMove = useMoveSend({ invoke, outbox });
   // This device's design goes into the file (move.ts); the copy here goes once all of it is in.
   const moved = useMoveIn(
     state !== undefined && !!kept,
-    () => [moveOf(kept!, worker.id, () => getState()!.nodes, (ops) => invoke("default", "apply", [ops], { localMeta: MOVING }), ({ x, y, zoom }) => viewport.save(JSON.stringify({ x, y, zoom })))],
+    () => [moveOf(kept!, worker.id, () => getState()!.nodes, (ops) => sendMove("apply", ops), ({ x, y, zoom }) => viewport.save(JSON.stringify({ x, y, zoom })))],
     MOVE_WORDS,
   );
   const [editor, setEditor] = useState<Editor>();

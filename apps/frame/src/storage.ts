@@ -15,8 +15,8 @@ interface DocRecord {
 export interface Storage {
   load(): Promise<string | undefined>;
   save(json: string): Promise<void>;
-  /** Sets only these fields of the saved JSON, leaving the rest as it is there (another tab's edits); `json` when there is none. */
-  patch?(fields: Record<string, unknown>, json: string): Promise<void>;
+  /** Sets only these fields of the saved JSON, leaving the rest as it is there (another tab's edits). Nothing when there is none: it moved into its file, or was deleted. */
+  patch?(fields: Record<string, unknown>): Promise<void>;
 }
 
 let dbPromise: Promise<IDBDatabase> | undefined;
@@ -53,19 +53,20 @@ export function fileStorage(id: string): Storage {
   return {
     load: async () => (await tx<DocRecord | undefined>("readonly", (s) => s.get(id)))?.json,
     save: async (json) => void (await tx("readwrite", (s) => s.put({ id, json } satisfies DocRecord))),
-    patch: (fields, json) =>
+    patch: (fields) =>
       tx<void>("readwrite", (s) => {
         const r = s.get(id);
         r.onsuccess = () => {
           const rec = r.result as DocRecord | undefined;
-          let doc: Record<string, unknown> | undefined;
+          let doc: Record<string, unknown>;
           try {
-            doc = rec && (JSON.parse(rec.json) as Record<string, unknown>);
+            if (!rec) return;
+            doc = JSON.parse(rec.json) as Record<string, unknown>;
           } catch {
             /* unreadable: left as it is */
             return;
           }
-          s.put({ id, json: doc ? JSON.stringify({ ...doc, ...fields }) : json } satisfies DocRecord);
+          s.put({ id, json: JSON.stringify({ ...doc, ...fields }) } satisfies DocRecord);
         };
       }),
   };
