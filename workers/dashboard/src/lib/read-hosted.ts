@@ -5,7 +5,7 @@
 import { bundleMeta, iconDataUrl } from "./bundle-meta";
 import { isSigned } from "./swbn/integrity";
 import { manifestInfo, manifestPaths, type ManifestInfo } from "./swbn/manifest";
-import { BundleRangeError, HttpRangeSource, KeptSource, outage, RangeBundle, readHead, type RangeHead } from "./swbn/range";
+import { BundleRangeError, HttpRangeSource, KeptSource, outage, RangeBundle, readHead, type KeptPart, type RangeHead } from "./swbn/range";
 import { hex } from "./swbn/digest";
 
 export interface BundleAt {
@@ -18,6 +18,8 @@ export interface BundleAt {
   manifest: ManifestInfo;
   name?: string;
   icon?: string;
+  /** The bytes read for all this: its sandbox needs the same ones. */
+  parts: KeptPart[];
 }
 
 export interface CachedBundleMeta {
@@ -34,6 +36,8 @@ type ReadOptions = {
   onHead?: (head: RangeHead) => void;
 };
 
+/** The first read: most apps' head, page, manifest and icon, which are packed first (pack.ts). A range comes uncompressed, so no more than that. */
+const FIRST_READ = 24 * 1024;
 /** How long an app that isn't here yet has to come, from the press to its host's answer. */
 export const OPENING_MS = 30_000;
 /** What is said when it didn't: an outage, as one that can't be reached is. */
@@ -53,7 +57,7 @@ export async function readBundleAt(url: string, options: ReadOptions = {}): Prom
 async function readFrom(url: string, http: HttpRangeSource, options: ReadOptions): Promise<BundleAt> {
   const { cached, onHead } = options;
   const source = new KeptSource(http);
-  const head = await readHead(source).catch(async (e: unknown) => {
+  const head = await readHead(source, FIRST_READ).catch(async (e: unknown) => {
     if (outage(e)) throw e;
     // The first read is kept, so this costs nothing.
     const first = await source.read(0, 4096).catch(() => undefined);
@@ -63,7 +67,7 @@ async function readFrom(url: string, http: HttpRangeSource, options: ReadOptions
   const did = head.signed.did;
   const hash = hex(head.list.hash);
   if (cached && cached.did === did && cached.hash === hash) {
-    return { url, head, did, hash, manifest: cached.manifest, name: cached.name, icon: cached.icon };
+    return { url, head, did, hash, manifest: cached.manifest, name: cached.name, icon: cached.icon, parts: source.parts };
   }
   onHead?.(head);
   const bundle = new RangeBundle(source, head);
@@ -80,5 +84,5 @@ async function readFrom(url: string, http: HttpRangeSource, options: ReadOptions
   await Promise.all([...new Set(manifestPaths(html, primary))].map(readText));
   const meta = bundleMeta((path) => texts.get(path), files, primary);
   const icon = meta.icon && iconDataUrl(meta.icon.type, await bundle.file(meta.icon.file));
-  return { url, head, did, hash, manifest: manifestInfo(meta.manifest), name: meta.name, icon };
+  return { url, head, did, hash, manifest: manifestInfo(meta.manifest), name: meta.name, icon, parts: source.parts };
 }

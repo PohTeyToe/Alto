@@ -84,13 +84,14 @@ function startupOrder(index: PackFile, hint?: PackFile) {
   const html = textOf(index);
   for (const path of manifestPaths(html, "/")) order.set(path, 1);
   for (const { text: tag } of openingTags(html, "script", "link")) {
+    const icon = /^<link/i.test(tag) && /\brel\s*=\s*["']?icon\b/i.test(tag);
     if (/^<link/i.test(tag) && !/\brel\s*=\s*["']?(?:stylesheet|icon|modulepreload|preload)\b/i.test(tag)) continue;
     const url = /\b(?:src|href)\s*=\s*["']?([^"'\s>]+)/i.exec(tag)?.[1];
     if (!url) continue;
     try {
       const resolved = new URL(url, "https://bundle.invalid/");
       if (resolved.origin !== "https://bundle.invalid") continue;
-      order.set(resolved.pathname, 2);
+      order.set(resolved.pathname, icon ? 1 : 2);
     } catch { /* An invalid URL has no effect on packing. */ }
   }
   if (hint) {
@@ -104,8 +105,9 @@ function startupOrder(index: PackFile, hint?: PackFile) {
 /**
  * Builds an Alto bundle (swbn/sections.ts): a .wbn whose integrity section hashes each file, unsigned. `/index.html`
  * is also served at `/`, the primary URL, and `/a/index.html` at `/a`. Declaration files (.d.ts, .d.ts.map) stay out,
- * but for TypeScript's standard library. The entry page, manifest, and startup chunks are placed first so a streaming
- * reader gets first-paint files at the start of the bundle.
+ * but for TypeScript's standard library. The entry page, manifest and icon are placed first, which a shell
+ * reads to add the app (read-hosted.ts), then the startup chunks, so a streaming reader gets first-paint files at the
+ * start of the bundle.
  */
 export function packFiles(files: PackFile[]): Uint8Array {
   const exchanges: Exchange[] = [];

@@ -19,12 +19,13 @@ import { innerBundle, isSigned, parseSignedBundle, verifySignatures } from "./sw
 import { manifestInfo, readManifest, type ManifestInfo } from "./swbn/manifest";
 import { parseMcpListing, type McpListing } from "./swbn/mcp-listing";
 import { compareReleases, releaseLabel } from "./swbn/release";
-import { HttpRangeSource, KeptSource, RangeBundle, rangeHash, rangeManifest, readHead, verifyHead } from "./swbn/range";
+import { HttpRangeSource, KeptSource, RangeBundle, rangeHash, rangeManifest, readHead, verifyHead, type KeptPart } from "./swbn/range";
 import { readWbn } from "./swbn/wbn";
 import { hex } from "./swbn/digest";
 import { packedFiles } from "./pack";
 import { OPENING_MS, hostSilent, readBundleAt, type BundleAt } from "./read-hosted";
 import { didSource, hostedOverPin, keepPin } from "./app-source";
+import type { movedApp } from "./did-moves";
 
 /**
  * Whether an app's sandbox can read a bundle at `url` itself: https on a public host (or a dev server's), and not in
@@ -294,6 +295,7 @@ export async function installHosted(
   mustBe(url, { did, hash: expectedHash }, read);
   await allowed(read.did);
   const { bundle: _, ...summary } = await saveHosted(read, source, { followsUrl, installing: true, opened });
+  if (!followsUrl) keepRead(read);
   return summary;
 }
 
@@ -305,14 +307,15 @@ export async function installHosted(
  * throws for an app this person may not add, before anything is read where `did` says which it is, else before anything
  * is kept (offered.ts).
  * `opened`: why it comes here without the person adding it. `until`: as readHosted's.
+ * `moved`: what movedApp says of `did`, where it was asked already.
  */
 export async function installFrom(
   url: string,
-  options: { allowed: (did: string) => Promise<void>; did?: string; hash?: string; source?: AppSource; followsUrl?: boolean; fallBack?: boolean; download?: () => Promise<ArrayBuffer>; opened?: Opened; until?: AbortSignal },
+  options: { allowed: (did: string) => Promise<void>; did?: string; hash?: string; source?: AppSource; followsUrl?: boolean; fallBack?: boolean; download?: () => Promise<ArrayBuffer>; opened?: Opened; until?: AbortSignal; moved?: ReturnType<typeof movedApp> },
 ): Promise<AppSummary> {
   const { did, hash, source = { kind: "url", value: url }, followsUrl, fallBack = false, download = () => fetchBundle(url), allowed, opened, until } = options;
   // The DID an app here moved from: that app, as it moved (did-moves.ts), not a second copy on the old DID.
-  const moved = did ? (await (await import("./did-moves")).movedApp(did)).app : undefined;
+  const moved = did ? (await (options.moved ?? (await import("./did-moves")).movedApp(did))).app : undefined;
   if (moved && moved.bundleId !== did) return moved;
   // Asked before anything is read: a no is the answer, not a reason to download it whole.
   if (did) await allowed(did);
@@ -343,6 +346,19 @@ export async function readBuild(build: Named, did: string): Promise<BundleAt | u
   const read = await readHosted(build.src, did);
   mustBe(build.src, { did, hash: build.hash }, read);
   return read;
+}
+
+/** What was read of a build as it was added, by its hash, for its first launch soon after (takeRead). */
+const lately = new Map<string, KeptPart[]>();
+function keepRead({ hash, parts }: BundleAt) {
+  lately.set(hash, parts);
+  setTimeout(() => lately.get(hash) === parts && lately.delete(hash), 60_000);
+}
+/** Hands a build's read bytes over once: its sandbox checks them as it would its own read of them (boot.ts loadRange). */
+export function takeRead(hash: string | undefined): KeptPart[] | undefined {
+  const parts = hash === undefined ? undefined : lately.get(hash);
+  if (hash !== undefined) lately.delete(hash);
+  return parts;
 }
 
 /** Adds the build a feed names (installFrom). Every feed's goes through here: its hash comes along, so none can leave it out. */

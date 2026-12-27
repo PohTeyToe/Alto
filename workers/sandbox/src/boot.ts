@@ -28,7 +28,7 @@ import { asRelease, ranAfter, ranRefuses, withFloor, type RanBuilds, type Releas
 import { keepFloor } from "./floor";
 import { identitySummary, verifyRangeHead, verifyStoredHead } from "../../dashboard/src/lib/swbn/verify";
 import { VerifyError } from "../../dashboard/src/lib/swbn/verify-error";
-import { HEAD_READ, HttpRangeSource, KeptSource, parseHead, RangeBundle, rangeHash, rangeManifest, readHead, BundleRangeError, outage, type KeptPart, type RangeHead } from "../../dashboard/src/lib/swbn/range";
+import { HEAD_READ, HttpRangeSource, keptParts, KeptSource, parseHead, RangeBundle, rangeHash, rangeManifest, readHead, BundleRangeError, outage, type KeptPart, type RangeHead } from "../../dashboard/src/lib/swbn/range";
 import { hex, sha256Hex, sha512Hex } from "../../dashboard/src/lib/swbn/digest";
 import { bootManifestInfo } from "../../dashboard/src/lib/swbn/boot-manifest";
 import { bundleBatch, cacheStorageBytes, checkedBundleUrl, DEV_ORIGINS, primeScripts } from "./range";
@@ -68,7 +68,7 @@ import { bundleBatch, cacheStorageBytes, checkedBundleUrl, DEV_ORIGINS, primeScr
 //                     own origin, https (or http on localhost or 127.0.0.1), and this
 //                     origin's label labelIn(url, parent). Whoever controls that
 //                     URL controls the app. alto:open finds it again by hash.
-//   parent -> boot    alto:load-range { url, did?, hash?, key?, trust?, recheck?, path? }
+//   parent -> boot    alto:load-range { url, did?, hash?, key?, trust?, recheck?, path?, parts? }
 //                     a signed bundle at `url`, on any host that answers GET / Range
 //                     requests (workers/dashboard/src/lib/swbn/range.ts): its head and manifest are read
 //                     and checked like alto:load (signatures over its build hash,
@@ -77,7 +77,9 @@ import { bundleBatch, cacheStorageBytes, checkedBundleUrl, DEV_ORIGINS, primeScr
 //                     (alto:stream-range) which streams every file to EOF into Cache Storage while
 //                     answering requests as bytes arrive. An unchanged head, or a host that can't be
 //                     reached, opens the stored copy. `hash` pins the build (its build hash): another
-//                     is refused, and the one stored from the same URL opens with no read at all.
+//                     is refused, and the one stored from the same URL opens with no read at all. `parts`: bytes of
+//                     the bundle the parent read already ({ start, bytes }), checked as if read from `url`,
+//                     so that this page needn't
 //   parent -> boot    alto:erase { id }          erases the parent's copy of `id` (its DID, or URL): the origin,
 //                     whole (erase.ts), what the sandbox kept there too
 //   boot   -> parent  alto:erased
@@ -459,6 +461,7 @@ async function loadRange(
   trust: Trust | undefined,
   forceRecheck: boolean,
   origin: string,
+  given: KeptPart[],
 ): Promise<{ loaded: Loaded; known: OriginBinding; handoff?: StreamHandoff; head?: RangeHead }> {
   const url = checkedBundleUrl(raw);
   // `pinned`: the build the shell's record names (a host's bundle by hash, a feed's build). Another is refused.
@@ -467,7 +470,7 @@ async function loadRange(
   // navigate() awaits workerReady() before navigating to the app.
   workerReady().catch(() => {});
   const http = new HttpRangeSource(url);
-  const source = new KeptSource(http);
+  const source = new KeptSource(http, given);
   const previous = trust?.identity;
   // First-ever open on this origin (no parent trust): start the bundle stream and publisher DID lookup immediately so
   // they overlap with creating/opening IndexedDB below.
@@ -476,8 +479,10 @@ async function loadRange(
   if (!previous) {
     earlyHinted = preparedFor(didHint) ?? prefetchDid(didHint);
     prepared = undefined;
-    earlyStart = http.start();
-    earlyStart.catch(() => {});
+    if (!given.length) {
+      earlyStart = http.start();
+      earlyStart.catch(() => {});
+    }
   }
   const db = await openStore().catch((error) => {
     http.stop();
@@ -525,7 +530,7 @@ async function loadRange(
     let head;
     try {
       if (earlyStart) await earlyStart;
-      else if (cold && !batch) await http.start();
+      else if (cold && !batch && !given.length) await http.start();
       head = await readHead(source, batch && stored ? Math.min(HEAD_READ, stored.block.length * 2) : HEAD_READ);
     } catch (error) {
       // Offline, or the host is down: the copy this origin checked last still opens. A bad bundle doesn't.
@@ -550,8 +555,8 @@ async function loadRange(
     ran = withFloor(ran, verified.identity.floor);
     checkRan(ran, release, verified.bundleHash);
     await storeVerified(db, ran, verified, hash, url, bindingDelta(origin, known));
-    // A GET was open (a cold open): the service worker streams the whole bundle with one of its own.
-    const fetch = http.streaming;
+    // A cold open: the service worker streams the whole bundle with a GET of its own.
+    const fetch = http.streaming || (cold && !batch && given.length > 0);
     const loaded = { hash, primaryPath: head.list.primary, identity: identitySummary(verified.identity), ...release, bundleHash: verified.bundleHash };
     return {
       loaded: { ...loaded, ...(trust ? { trust: nextTrust(verified.identity, release) } : {}) },
@@ -713,6 +718,7 @@ async function handle(origin: string, message: unknown) {
         trust,
         forceRecheck,
         origin,
+        keptParts((data as { parts?: unknown }).parts),
       );
       await navigate(origin, loaded, path, known, handoff, head);
     } catch (error) {

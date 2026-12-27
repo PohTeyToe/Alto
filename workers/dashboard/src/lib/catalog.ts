@@ -236,11 +236,14 @@ export async function storeApp(c: CatalogApp, opened?: Opened): Promise<AppSumma
       return hosted;
     }
   }
+  // Asked beside the feed, for the install that follows (hosted.ts installFrom).
+  const moved = import("./did-moves").then((m) => m.movedApp(c.id));
+  moved.catch(() => {});
   const build = await newestBuild(c);
   // A feed that doesn't answer now is still the app's: it follows its address only where it has none.
   const entry = build?.entry ?? (c.feed && servedFrom(c.bundle) ? await buildAt(c.bundle, until) : undefined);
   const src = entry?.src ?? c.bundle;
-  const app = await installBuild(entry ?? { src }, { did: c.id, followsUrl: !entry, allowed, opened, until });
+  const app = await installBuild(entry ?? { src }, { did: c.id, followsUrl: !entry, allowed, opened, until, moved });
   if (build && servedFrom(src)) await storeChecked(app.id, build.entry, build.checked);
   return app;
 }

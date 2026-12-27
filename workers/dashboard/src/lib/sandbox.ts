@@ -2,7 +2,7 @@ import { getApp, noteShown, onAppsChanged, replaced, sameInstall, sandboxTrust, 
 import { authorLine } from "./publisher";
 import { asTrust, canOpenCached, PUBLISHER_REQUIRED, type Trust } from "./swbn/identity";
 import { backendApp, serveBackend, tellAgreed, uploadedBuild, warmBackend } from "./backend";
-import { appHash, isHosted, readHosted, saveHosted } from "./hosted";
+import { appHash, isHosted, readHosted, saveHosted, takeRead } from "./hosted";
 import { checkLoadedBuild } from "./loaded-build";
 import { hex, sha256, sha256Hex } from "./swbn/digest";
 import {
@@ -75,7 +75,7 @@ import { outage } from "./swbn/range";
 import { identitySummary } from "./swbn/verify";
 import { onThemeChanged, theme } from "./theme";
 import { checkHostedHead, watchKeys, createSandboxFrame, confirmTrust, directOpenUrl, hiddenBootFrame, warmSandboxOrigin, type BootErrorData, type BootLoadedData, type SandboxFrameOptions } from "./sandbox-frame";
-import type { StoreBoot } from "./store-boot";
+import { takeStoreBoot, type StoreBoot } from "./store-boot";
 import { ask as askKept, askKey, forgetKept, keep, keepKey } from "./kept";
 import { bootTarget, eraseTarget, formerOriginsOf, runsOn } from "./origins";
 import { ERASE_PATH, KEEP_LABEL } from "../../../sandbox/src/config";
@@ -1159,17 +1159,19 @@ export async function showFileIn(box: HTMLElement, appId: string, liveFile: Live
     app,
     async (target) => {
       const grants = await grantsOf(target.bundleId);
-      const frame = document.createElement("iframe");
+      const allow = frameAllowFor(target.permissions, { ...grants, clipboard: undefined }, target.apis);
+      const early = takeStoreBoot(box, target, allow);
+      const frame = early?.iframe ?? document.createElement("iframe");
       frame.referrerPolicy = "no-referrer";
       frame.title = liveFileTitle(liveFile, target);
       // Nothing in it takes focus, nor a press on Home: its own widget under it opens the file.
       frame.tabIndex = -1;
-      frame.allow = frameAllowFor(target.permissions, { ...grants, clipboard: undefined }, target.apis);
-      box.append(frame);
+      frame.allow = allow;
+      if (!early) box.append(frame);
       // The app may have moved to another DID while the frame was away: its file is that DID's now.
       // A file that can't be read here (signed out, say): Home's card says so, not what its app draws without it.
       const onAccess = (_: AccessProblem | null, unread: boolean) => unread && on.fail("Alto can't open this file here.");
-      return { frame, stop: launch(frame, target, { onError: on.fail, onAppLoaded: () => on.loaded(true), onHide: () => on.loaded(false), onAccess }, { liveFile: { ...liveFile, did: target.bundleId }, embed, persist: false }) };
+      return { frame, stop: launch(frame, target, { onError: on.fail, onAppLoaded: () => on.loaded(true), onHide: () => on.loaded(false), onAccess }, { liveFile: { ...liveFile, did: target.bundleId }, embed, persist: false, early }) };
     },
     { shows: true, onPause: () => on.loaded(false) },
   );
@@ -1538,6 +1540,7 @@ export function launch(
         url: app.bundleUrl,
         did: app.bundleId,
         ...pin,
+        ...(pin.hash && { parts: takeRead(pin.hash) }),
         ...keyed(),
         path: startPath,
         ...(verifyKeys ? { recheck: true } : {}),

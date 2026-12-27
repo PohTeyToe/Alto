@@ -17,9 +17,12 @@ export interface StoreBoot {
 
 const waiting = new Map<string, { cancel(): void; boot?: StoreBoot }>();
 
-/** Only on Open. A failed install, a second click or a file picker left open must not leave hidden frames. */
-export function startStoreBoot(did: string): () => void {
-  if (typeof document.body.moveBefore !== "function") return () => {};
+/**
+ * Only on Open, or for a file Home shows itself (`slot`: where its frame will be, so it needs no move, which not every
+ * browser can). A failed install, a second click or a file picker left open must not leave hidden frames.
+ */
+export function startStoreBoot(did: string, slot?: HTMLElement): () => void {
+  if (!slot && typeof document.body.moveBefore !== "function") return () => {};
   waiting.get(did)?.cancel();
   const item: { cancel(): void; boot?: StoreBoot } = { cancel };
   waiting.set(did, item);
@@ -63,7 +66,7 @@ export function startStoreBoot(did: string): () => void {
     };
     frame.setOrigin(origin);
     frame.openBoot(`${origin}${BOOT_PATH}`, { allow: frameAllowFor(undefined, {}) });
-    document.body.append(iframe);
+    (slot ?? document.body).append(iframe);
   })().catch(cancel);
   return cancel;
 }
@@ -75,7 +78,7 @@ export function takeStoreBoot(slot: HTMLElement, app: InstalledApp, allow: strin
   const boot = item.boot;
   if (boot && !app.sandbox && boot.frame.origin === sandboxOrigin(runsOn(app)) && boot.iframe.allow === allow) {
     try {
-      slot.moveBefore(boot.iframe, null);
+      if (boot.iframe.parentNode !== slot) slot.moveBefore(boot.iframe, null);
       waiting.delete(app.bundleId);
       boot.iframe.hidden = false;
       return boot;

@@ -28,6 +28,7 @@ import { StorageBlocked } from "../lib/db";
 import { getTabInfo, openTab, relaunchTab, useTabInfoVersion, useTabs } from "../lib/tabs";
 import { PIN, WELCOME_FILE, addHomePin, downloadApp, firstHome, getApp, getHomeLayout, getHomePins, hideFromHome, iconNames, listApps, onAppsChanged, placed, removeFromHome, removeHomePins, renamed, setHomeLayout, setHomePinView, showOnHome, welcomeHome, type AppSummary, type HomePin, type SavedHome } from "../lib/apps";
 import { prioritizeApp } from "../lib/pwa";
+import { startStoreBoot } from "../lib/store-boot";
 import { forkRefusal } from "../lib/fork";
 import { personHere } from "../lib/person-here";
 import { canPublish } from "../lib/publisher";
@@ -590,11 +591,16 @@ export function Dashboard() {
    * What a file runs as when Home shows it itself, as a widget (components/FileWidgets.tsx; lib/files.ts fileShown).
    * Only Welcome, on a Home that starts with it, brings its app, Canvas, and not once the person has removed that.
    */
-  async function pinShown(pin: HomePin): Promise<{ appId: string; liveFile: LiveFile }> {
+  async function pinShown(pin: HomePin, box: HTMLElement): Promise<{ appId: string; liveFile: LiveFile }> {
     const f = await pinnedFile(pin);
     if (!f) {
       if (!copyOf(homeApps, CANVAS_ENTRY.id) && (leaving(CANVAS_ENTRY.id) || saved.hidden?.includes(starterKey(CANVAS_ENTRY.id)))) throw new Error("Canvas was removed.");
-      const liveFile = await welcomeFile(pin);
+      // Its sandbox starts beside the download, as at a press on Open (lib/catalog.ts openStoreApp).
+      const cancel = copyOf(homeApps, CANVAS_ENTRY.id) ? () => {} : startStoreBoot(CANVAS_ENTRY.id, box);
+      const liveFile = await welcomeFile(pin).catch((e: unknown) => {
+        cancel();
+        throw e;
+      });
       return { appId: liveFile.app, liveFile };
     }
     if (f.install) throw new Error(`${pinName(pin)}'s app isn't here.`);
@@ -739,7 +745,7 @@ export function Dashboard() {
   // The files shown as widgets where Home's grid has them now: not in the list, which shows icons.
   const fileWidgets: FileWidget[] =
     apps && !waiting && !asGuest && view.show === "grid"
-      ? pins.flatMap((pin) => (pin.kind === "file" && pin.view && layout.includes(pin.key) ? [{ key: pin.key, size: pin.view, show: () => pinShown(pin) }] : []))
+      ? pins.flatMap((pin) => (pin.kind === "file" && pin.view && layout.includes(pin.key) ? [{ key: pin.key, size: pin.view, show: (box: HTMLElement) => pinShown(pin, box) }] : []))
       : [];
   // A drag moves an icon, or all the picked ones when it is one of them; a touch held still on an app opens its menu.
   const drag = useHomeDrag({

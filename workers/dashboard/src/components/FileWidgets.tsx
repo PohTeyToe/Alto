@@ -21,8 +21,8 @@ export interface FileWidget {
   key: string;
   /** Its size (lib/apps.ts HomePin): a larger one shows the file larger. */
   size: "small" | "medium" | "large";
-  /** What the frame runs: the file's app here, and the live file it runs as. Rejects when the file can't be shown. */
-  show: () => Promise<{ appId: string; liveFile: LiveFile }>;
+  /** What the frame runs: the file's app here, and the live file it runs as. `box`: where it will be. Rejects when the file can't be shown. */
+  show: (box: HTMLElement) => Promise<{ appId: string; liveFile: LiveFile }>;
 }
 
 /** How much smaller than a page each size's frame is drawn (.widget-frame's --k). */
@@ -67,7 +67,7 @@ function Frame({ widget, paused, onState }: { widget: FileWidget; paused: boolea
       retry();
     };
     void latest.current.widget
-      .show()
+      .show(box.current!)
       .then(({ appId, liveFile }) => showFileIn(box.current!, appId, liveFile, { loaded: (on) => say(on ? "shown" : undefined), fail: () => say("failed") }))
       .then(
         (off) => (gone ? off() : (stop = off)),
