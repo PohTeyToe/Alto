@@ -48,6 +48,6 @@ export function IconButton({ label, size = "lg", icon, tip, shortcut, className 
       {children ?? (icon && <Icon name={icon} size={size === "sm" ? 14 : 18} />)}
     </button>
   );
-  // Under it, as the design system's own toolbars have theirs.
-  return tip == null ? button : <Tooltip trigger={button} shortcut={shortcut} side="bottom">{tip}</Tooltip>;
+  // Under it, as the design system's own toolbars have theirs. None while it is disabled: the pointer goes through it, and the keyboard past it.
+  return tip == null || props.disabled ? button : <Tooltip trigger={button} shortcut={shortcut} side="bottom">{tip}</Tooltip>;
 }
