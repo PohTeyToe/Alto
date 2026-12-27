@@ -512,7 +512,7 @@ interface SheetCopy {
 
 const OPEN_BY_URL: SheetCopy = {
   heading: "Open by URL",
-  description: "A web app hosted on its own server, with a web app manifest. It runs in its own sandbox, like any app.",
+  description: "A web app hosted on its own server, with a web app manifest, or a signed bundle (.wbn). It runs in its own sandbox, like any app.",
   label: "App URL",
   placeholder: "https://example.com/app/",
 };

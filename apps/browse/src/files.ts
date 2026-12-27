@@ -316,7 +316,7 @@ export const isTimed = (place: Place) => place.at === "recents" || place.at === 
 export const authorIn = (entry: Entry) => (entry.kind === "app" ? entry.app.by?.replace(/^by /, "").replace(/ ✓$/, "") : entry.kind === "draft" ? "You" : undefined);
 export const categoryOf = (entry: Entry) => (entry.kind === "app" ? (entry.app.category ?? undefined) : undefined);
 /** How an app stands with its updates, in a word or two. */
-export const updateWord = (u: AppUpdates) => (!u.mode ? "None" : u.available ? "Update ready" : u.error ? "Check failed" : u.status || u.lastCheck ? "Up to date" : "Not checked yet");
+export const updateWord = (u: AppUpdates) => (u.address ? "Follows its address" : !u.mode ? "None" : u.available ? "Update ready" : u.error ? "Check failed" : u.status || u.lastCheck ? "Up to date" : "Not checked yet");
 
 const RANK = { location: 0, folder: 1, app: 2, draft: 3, file: 4, trashed: 4 };
 /** What a thing's order goes by, where that is a number: its size, how much it holds, or when. Undefined when nothing says. */

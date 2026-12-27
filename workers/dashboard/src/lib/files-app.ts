@@ -45,7 +45,7 @@ import { say, sayWhile } from "./say";
 import { fileName } from "./shown-name";
 import { HOME_TAB_ID, NEW_TAB_ID, STORE_ID } from "./tab-ids";
 import { mine } from "./brought";
-import { channelOptions, checkForUpdate, currentChannel, feedUrl, installUpdate, setChannel, setUpdateMode, takesUpdates, updateMode, updateStatus } from "./updates";
+import { channelOptions, checkForUpdate, currentChannel, feedUrl, followedAddress, installUpdate, setChannel, setUpdateMode, takesUpdates, updateMode, updateStatus } from "./updates";
 import { releaseLabel } from "./swbn/release";
 import type { UpdateMode } from "./swbn/updates";
 
@@ -491,8 +491,10 @@ export async function toolsOf(key: string): Promise<{ tools: ListedTool[]; event
 export const UPDATES = "updates:";
 /** How an app gets its updates, as App info shows it. */
 interface ListedUpdates {
-  /** Undefined for an app that follows no feed: nothing else is said of it. */
+  /** Undefined for an app that follows no feed: nothing else is said of it but `address`. */
   mode?: UpdateMode;
+  /** The address it follows instead, for an app opened by URL: it is the build served there. */
+  address?: string;
   /** What needs the person's attention, in Alto's words. */
   status?: string;
   /** Why the last check or install failed. With nothing else to say, it is the `status` too. */
@@ -522,7 +524,10 @@ export async function updatesOf(asked: string): Promise<{ updates: ListedUpdates
     if (followed.status === "failed" && (await getApp(id))?.updates?.customFeed !== URL.parse(url.trim())?.href) throw new CloudError("bad-request", followed.error);
   } else if (op !== "read") await setUpdateMode(id, op as UpdateMode);
   const app = await getApp(id);
-  if (!app || !takesUpdates(app)) return { updates: {} };
+  if (!app || !takesUpdates(app)) {
+    const address = app && followedAddress(app);
+    return { updates: address ? { address } : {} };
+  }
   const u = app.updates;
   const status = updateStatus(app);
   const feed = feedUrl(app);

@@ -142,9 +142,11 @@ export function askFor(what: Told, app: ListedApp): Promise<unknown> {
   return asking;
 }
 
-/** How an app gets its updates, as the shell answers it, in no SDK type yet. With no `mode` it gets none. */
+/** How an app gets its updates, as the shell answers it, in no SDK type yet. With no `mode` it follows no feed. */
 export interface AppUpdates {
   mode?: "auto" | "ask" | "off";
+  /** The address it follows instead, for an app opened by URL: it is the build served there. */
+  address?: string;
   /** What needs the person's attention, in Alto's words. */
   status?: string;
   /** Why the last check or install failed: the `status` too, where there is nothing else to say. */

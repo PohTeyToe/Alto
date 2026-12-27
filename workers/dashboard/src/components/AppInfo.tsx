@@ -46,6 +46,7 @@ import {
   installUpdate,
   setChannel,
   setUpdateMode,
+  followedAddress,
   takesUpdates,
   updateMode,
   updateStatus,
@@ -498,6 +499,7 @@ const when = (at: number) => new Date(at).toLocaleString(undefined, { dateStyle:
 function About({ app }: { app: AppSummary }) {
   const origin = sandboxOrigin(runsOn(app));
   const source = sourceLabel(app);
+  const address = followedAddress(app);
   const identity = app.remote ? "URL" : "DID";
   return (
     <section>
@@ -509,6 +511,11 @@ function About({ app }: { app: AppSummary }) {
           <time dateTime={new Date(app.addedAt).toISOString()}>{when(app.addedAt)}</time>
         </Fact>
         {app.bundleUrl && <Fact label="Served by">{new URL(app.bundleUrl).host}, loaded as needed and kept for offline use</Fact>}
+        {address && (
+          <Fact label="Updates">
+            Follows its address, and is the build served there: <code>{address}</code>
+          </Fact>
+        )}
         {source !== app.bundleId && <Fact label="Source">{source}</Fact>}
         <Fact label={source === app.bundleId ? `Source ${identity}` : identity}>
           <code data-origin={origin}>{app.bundleId}</code>

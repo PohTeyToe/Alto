@@ -511,8 +511,14 @@ function Updates({ app, askFeed, onInstalled }: { app: ListedApp; askFeed: AppIn
   return (
     <Part label="Updates">
       <SkeletonReveal loading={!read} skeleton={<FactsSkeleton n={3} noted />}>
-        {/* One made here, or opened from its own address, follows no feed. */}
-        {!read?.mode ? (
+        {/* One made here follows no feed, and one opened by URL its address. */}
+        {read?.address ? (
+          <dl>
+            <Fact name="Follows its address" note="It is the build served there">
+              <Long href={read.address}>{read.address}</Long>
+            </Fact>
+          </dl>
+        ) : !read?.mode ? (
           <p>No updates</p>
         ) : (
           <dl>

@@ -148,6 +148,12 @@ export function takesUpdates(app: FeedFields): boolean {
   return typeof feedUrl(app) === "string" || channelOptions(app).length > 0;
 }
 
+/**
+ * The address an app opened by URL (Open by URL, a .wbn) follows instead of a feed: it is the build that is there.
+ * Undefined for any other app, a pinned one too (app-source.ts hostedOverPin).
+ */
+export const followedAddress = (app: FeedFields & Pick<AppSummary, "bundleUrl">): string | undefined => (app.followsUrl && !takesUpdates(app) ? app.bundleUrl : undefined);
+
 const releaseOf = (x: { version?: string; build?: number }) => ({ version: x.version ?? "0", build: x.build });
 
 /**
