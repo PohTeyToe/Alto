@@ -19,6 +19,8 @@ const MARKDOWN = { did: "did:web:alto-os.com:apps:markdown", name: "Markdown" };
 const PREVIEW = { did: "did:web:alto-os.com:apps:preview", name: "Preview" };
 /** The most Markdown's document holds (apps/markdown/backend): a longer one is kept as it is, in Preview. */
 const MARKDOWN_BYTES = 900 * 1024;
+/** The most a call's JSON takes: a request is at most 1 MB, and a little of it is the call's own. */
+const JSON_BYTES = 1024 * 1024 - 1024;
 /** Preview's parts and the most it holds (apps/preview/backend/src/store.ts). */
 const PART = 1024 * 1024;
 const PREVIEW_BYTES = 500 * PART;
@@ -37,7 +39,7 @@ export async function filling(file: File): Promise<{ app: { did: string; name: s
   const name = file.name.replace(/[/\\\p{Cc}]/gu, "-").trim().slice(-MAX_NAME) || "Untitled";
   if (/.\.(md|markdown)$/i.test(name) && file.size <= MARKDOWN_BYTES) {
     const text = await textOf(file);
-    if (text !== undefined) return { app: MARKDOWN, name: name.replace(/\.[^.]+$/, ""), fill: async (to) => void (await to.call("write", text, 0)) };
+    if (text !== undefined) return { app: MARKDOWN, name: name.replace(/\.[^.]+$/, ""), fill: (to) => write(to, text) };
   }
   if (!file.size) throw new CloudError("empty", `${name} is empty.`);
   if (file.size > PREVIEW_BYTES) throw new CloudError("too-big", `${name} is too large. A file is at most ${PREVIEW_BYTES / PART} MB.`);
@@ -57,6 +59,14 @@ const textOf = async (file: File): Promise<string | undefined> => {
     return undefined;
   }
 };
+
+/** The text of a new document. One whose JSON is over what a request takes goes as a body of its own, which a Markdown from before Dec 28, 2026 doesn't know. */
+async function write(to: Filling, text: string): Promise<void> {
+  if (new TextEncoder().encode(JSON.stringify(text)).length < JSON_BYTES) return void (await to.call("write", text, 0));
+  await to.put("/text?rev=0", new TextEncoder().encode(text).buffer as ArrayBuffer).catch((e: unknown) => {
+    throw e instanceof CloudError && e.details.status === 501 ? new CloudError("old-app", "This file is too big for the Markdown on this device. Update Markdown, then upload it again.") : e;
+  });
+}
 
 async function sendParts(to: Filling, name: string, file: File, onShare: (share: number) => void, signal: AbortSignal): Promise<void> {
   const id = crypto.randomUUID();

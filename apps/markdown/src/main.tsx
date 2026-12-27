@@ -173,6 +173,14 @@ async function flush(now = false): Promise<boolean> {
   }
 }
 
+/** Writes `sent` into the file over revision `over`: its bytes as the body, so what a document may hold always fits the request. */
+async function put(to: LiveWorker, sent: string, over: number): Promise<{ rev: number; text?: string }> {
+  const res = await to.fetch(`/text?rev=${over}`, { method: "PUT", headers: { "content-type": "text/plain; charset=utf-8" }, body: sent });
+  if (res.ok) return res.json();
+  const said = (await res.json().catch(() => ({}))) as { error?: string; message?: string };
+  throw new CloudError(said.error ?? "error", said.message ?? `The file answered ${res.status}.`, res.status);
+}
+
 /** One save of the text as it is now (flush). */
 async function write(): Promise<boolean> {
   let stored = true;
@@ -180,10 +188,10 @@ async function write(): Promise<boolean> {
   let refused: string | undefined;
   if (worker) {
     const sent = text;
-    const r = await worker.call<{ rev: number; text?: string }>("write", sent, rev).catch((e: unknown) => {
+    const r = await put(worker, sent, rev).catch((e: unknown) => {
       stored = false;
       if (isRetryable(e)) return;
-      refused = e instanceof CloudError && e.status === 413 ? "This document is too long." : e instanceof Error ? e.message : String(e);
+      refused = e instanceof CloudError && e.status === 413 ? "It is over 900 KB, the most a document holds." : e instanceof Error ? e.message : String(e);
     });
     // Someone else saved since this page read the text: the typing goes over theirs, and saves again.
     if (r?.text !== undefined) return hear({ text: r.text, rev: r.rev });
@@ -389,7 +397,7 @@ const moveOf = (to: LiveWorker): MoveIn => {
       if (saved.includes(kept)) return;
       const next = saved.trim() ? `${saved.trimEnd()}\n\n${kept}` : kept;
       const was = saved;
-      const r = await to.call<{ rev: number; text?: string }>("write", next, rev);
+      const r = await put(to, next, rev);
       if (r.text !== undefined) {
         await hear({ text: r.text, rev: r.rev });
         continue;

@@ -1,9 +1,10 @@
 // Markdown's LiveWorker (alto.actors.Doc): one document, its text in the file's own storage, with a revision that goes
 // up on every write. Its title is the first H1, as the page names the file.
 //
-//   The page (main.tsx): read() and write(text, rev) through liveWorker.call; it reads the text whole and writes it
-//     whole, over the revision it read: a write over an older one isn't kept, and gets the text there is now, for the
-//     page to lay its typing over.
+//   The page (main.tsx): read() through liveWorker.call, and PUT /text?rev=<revision> with the text as the body; it
+//     reads the text whole and writes it whole, over the revision it read: a write over an older one isn't kept, and
+//     gets the text there is now, for the page to lay its typing over. A page from before that, and Library's upload,
+//     write through liveWorker.call's write(text, rev), where the text's JSON has to fit the request too.
 //   Agents: the file's address + /mcp, which the manifest declares (alto.mcp) and the platform hands to onMcp()
 //     (apps/shared/mcp.ts). `alto attach <link>`, then `alto markdown <tool>`.
 //
@@ -16,8 +17,10 @@ import { StatewireReject } from "statewire/host";
 import { tool } from "statewire/mcp";
 import { mcpTools, rolesOf } from "../../shared/mcp.ts";
 
-/** The most a document holds: a request to the file is at most 1 MB, its JSON included. */
+/** The most a document holds, in UTF-8. As a body of its own (PUT /text) it always fits a request to the file, which is at most 1 MB; in JSON, quotes and line breaks take twice the room. */
 const MAX_BYTES = 900 * 1024;
+
+const refuse = (status: number, error: string, message: string) => Response.json({ error, message }, { status });
 
 type Env = { alto: { identity: { roles: readonly string[] } } };
 
@@ -47,6 +50,25 @@ export class Doc extends DurableObject<Env> {
     return { rev };
   }
 
+  /** PUT /text?rev=<revision>: write() with the text as the body, its bytes as they are kept. */
+  async fetch(request: Request): Promise<Response> {
+    const url = new URL(request.url);
+    if (url.pathname !== "/text") return refuse(404, "not-found", "A document has nothing there.");
+    if (request.method !== "PUT") return refuse(405, "bad-method", "A document's text is sent with PUT.");
+    if (!canWrite(this.env.alto.identity.roles)) return refuse(403, "forbidden", "You can view this document but not edit it.");
+    const rev = Number(url.searchParams.get("rev") ?? NaN);
+    if (!Number.isInteger(rev)) return refuse(400, "no-revision", "Send the revision the text was written over.");
+    const bytes = await request.arrayBuffer();
+    if (bytes.byteLength > MAX_BYTES) return refuse(413, "too-big", `A document holds at most ${MAX_BYTES / 1024} KB.`);
+    let text: string;
+    try {
+      text = new TextDecoder("utf-8", { fatal: true, ignoreBOM: true }).decode(bytes);
+    } catch {
+      return refuse(400, "not-text", "A document is text.");
+    }
+    return Response.json(this.write(text, rev));
+  }
+
   /** The file's name: its first H1, as the page names it. */
   title(): string | undefined {
     // A line's first 500 characters only: the pattern backtracks quadratically on a long run of spaces.
@@ -72,7 +94,7 @@ export class Doc extends DurableObject<Env> {
             execute: () => this.read(),
           }),
           write: tool({
-            description: `Replaces the whole text, up to ${MAX_BYTES / 1024} KB. rev is the revision read answered: once the document has moved past it, the write is refused (conflict), so read again. Answers the new revision.`,
+            description: `Replaces the whole text, up to ${MAX_BYTES / 1024} KB. The call itself is at most 1 MB, and quotes and line breaks take twice the room in it. rev is the revision read answered: once the document has moved past it, the write is refused (conflict), so read again. Answers the new revision.`,
             parameters: { type: "object", properties: { text: { type: "string" }, rev: { type: "integer" } }, required: ["text", "rev"] },
             annotations: { destructiveHint: true },
             execute: ({ text, rev }, { caller }) => {
