@@ -6,7 +6,7 @@ Versions below 0.0.1 (0.0.50 and down) were published as `@assistant-ui/appos`, 
 0.0.1 still had `appos()`, `withAppOS` (with `AppOSPluginOptions` and `AppOSNextOptions`) and the `appos:` messages,
 `x-appos-*` headers and `/__appos/` paths; 0.0.2 renamed them.
 
-## Unreleased
+## 0.0.10
 
 - `alto.files.links()` lists what the person can go to outside the app, to link to: other apps' files, their apps and
   their conversations in Chat, each with its `kind`, `name`, `app` and a `url` that opens it, never what is in it. Alto asks the person once per app, and a no rejects with CloudError `"denied"`.
@@ -14,6 +14,24 @@ Versions below 0.0.1 (0.0.50 and down) were published as `@assistant-ui/appos`, 
 - `withAlto` and `alto({ server })`: signed out of Alto, a request to a route answers 401 `sign-in-required`, as the
   README says; it was a plain-text 502. While Alto can't reach the account it answers 503 `cloud-unavailable`, and the
   "Sign in to continue" sheet stays away. A `"no-broker"` CloudError has `status` 401 when nobody is signed in.
+- A file's first call is about one round trip sooner: its token is asked for beside its info.
+- A call whose build the cloud lost, and couldn't be sent again, rejects with the reason.
+- A file deleted while it is open is no longer reported as an error.
+- `alto.embed` and `alto.embedFile` tell Alto which part of the slot shows, where what it scrolls in cuts it off.
+- A backend's bundle is minified whole, about a fifth smaller.
+
+Alto itself changed too, for every app, whatever version it is built with:
+
+- `alto.openExternal(url)` and `alto.install`: where Alto can't be sure that the press was in your app, it asks the person
+  first. Safari and Firefox don't say where a press was, so it asks more often there. `openExternal` resolves whatever
+  they say, and `install(bundle)` rejects with `"declined"` on a no. While Alto asks about a link, and for a minute after
+  two noes in a row, another link it would have to ask about rejects with `"rate-limited"`: don't open that page yourself.
+- `alto.onAssistantContext` names Home, a new tab, Explore and Agents too, never what is on them: `app` is then Alto
+  (`did:web:alto-os.com`) and the page's name. It was `null`.
+- A draft that runs starts again once the app that writes it is done, not at each `alto.drafts.write`: when it asks for the
+  draft's `logs`, or has no answer of the model under way and wrote nothing for a second.
+- `alto.agents.detach(id)` also closes the files the person opened in that session with this one.
+- `alto.liveText()`'s `url` has no key in a page that is only shown (Home's widgets), so it opens nothing there.
 
 ## 0.0.9
 
