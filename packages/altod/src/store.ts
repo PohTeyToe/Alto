@@ -98,13 +98,25 @@ export type Store = ReturnType<typeof openStore>;
 
 export const fileMinute = (at: number) => Math.floor(at / 60_000) * 60_000;
 
+/** Count even a dangling link so checkPlace can refuse it by name. */
+export function databaseExists(db: string) {
+  try {
+    return lstatSync(db, { throwIfNoEntry: false }) !== undefined;
+  } catch (e) {
+    throw new Error(
+      `Cannot check ${JSON.stringify(db)}. Use a private --data folder you own (mode 0700).`,
+      { cause: e },
+    );
+  }
+}
+
 /**
  * The host's database in its data folder. One database file per host: altod opens apposd.sqlite in place if it exists
  * (a folder made before the rename, Dec 2026), else altod.sqlite; it never renames.
  */
 export function storePath(dataDir: string): string {
   const old = join(dataDir, OLD_DB);
-  return existsSync(old) ? old : join(dataDir, "altod.sqlite");
+  return databaseExists(old) ? old : join(dataDir, "altod.sqlite");
 }
 const OLD_DB = "apposd.sqlite";
 

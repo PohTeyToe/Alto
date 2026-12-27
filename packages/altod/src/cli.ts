@@ -12,7 +12,7 @@ import { ALTOD, altodCommand } from "./commands.ts";
 import { MIN_PASSWORD, hashPassword } from "./password.ts";
 import { DEFAULT_STORAGE_MB, checkBoxes } from "./files.ts";
 import { closeAfterFailure, createAltod, DEFAULT_LIMITS, printable } from "./server.ts";
-import { checkPlace, openStore, storePath } from "./store.ts";
+import { checkPlace, databaseExists, openStore, storePath } from "./store.ts";
 import { cleanText } from "../../../workers/dashboard/src/lib/shown-name.ts";
 
 const PORT_USAGE = "--port must be an integer from 1 to 65535. Use decimal digits only.";
@@ -67,17 +67,6 @@ function alreadyOwned(name: string, data: string | undefined) {
 
 /** How much of a sign-in's hash names it in altod devices: enough to tell any two apart. */
 const DEVICE_ID = 12;
-
-function databaseExists(db: string) {
-  try {
-    return lstatSync(db, { throwIfNoEntry: false }) !== undefined;
-  } catch (e) {
-    throw new Error(
-      `Cannot check ${JSON.stringify(db)}. Use a private --data folder you own (mode 0700).`,
-      { cause: e },
-    );
-  }
-}
 
 /**
  * XDG ignores a relative XDG_DATA_HOME on Linux. One data folder per host, used in place and never renamed: altod's,
