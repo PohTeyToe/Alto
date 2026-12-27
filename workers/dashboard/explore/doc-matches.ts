@@ -206,10 +206,20 @@ function rank(p: Passage, { phrase, typed, punctuated, signature, words, keyword
   return base + score;
 }
 
+/** A call without its arguments, which are the reader's own: share(address) is looked up as share(). Words after it count. */
+function withoutArguments(query: string) {
+  const call = /^[a-z][\w.]*\(/.exec(query)?.[0];
+  if (!call) return query;
+  // To its own bracket: an argument can be a call or a function.
+  let end = call.length;
+  for (let open = 1; open && end < query.length; end++) open += query[end] === "(" ? 1 : query[end] === ")" ? -1 : 0;
+  const after = query.slice(end);
+  return /[\p{L}\p{N}]/u.test(after) ? call + ")" + after : call;
+}
+
 /** The best passage of each page, by rank(). */
 export function results(query: string, index?: Index): Match[] {
-  // A call's arguments are the reader's own: share(address) is looked up as share(). Words after it count.
-  const raw = query.trim().slice(0, 240).toLowerCase().replace(/^([a-z][\w.]*\()[^)]*[^\p{L}\p{N}]*$/u, "$1");
+  const raw = withoutArguments(query.trim().slice(0, 240).toLowerCase());
   const phrase = phraseFor(raw);
   if (!phrase) return frequent.flatMap((slug) => docs.filter((p) => p.slug === slug).map((doc) => ({ doc })));
   // Titles, headings and synonyms are searchable while full text is still on the way.
