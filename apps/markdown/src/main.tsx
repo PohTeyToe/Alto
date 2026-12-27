@@ -196,7 +196,8 @@ async function write(): Promise<boolean> {
   live?.save(text);
   nameFile();
   unstored = !stored;
-  refusal = refused ?? "";
+  // A try that fails for a while (offline, say) stores nothing either: what the file refused still stands.
+  refusal = stored ? "" : (refused ?? refusal);
   if (stored) return say("Saved"), true;
   // Not tried again: the next edit tries once more, and someone else's text goes under it meanwhile (hear).
   if (refused) return say("Not saved", 0), false;
@@ -539,7 +540,7 @@ function Markdown() {
         <div role="alert" className="flex shrink-0 flex-wrap items-center gap-x-4 gap-y-2 border-b bg-destructive/10 px-4 py-3">
           <div className="min-w-0 flex-1 basis-64">
             <p className="font-medium">Your last changes aren't saved</p>
-            <p className="text-meta text-muted-foreground">{v.refusal} Keep a copy before you close this: they are only on this page. Alto tries again after your next change.</p>
+            <p className="text-meta text-muted-foreground">{v.refusal} Keep a copy before you close this: they are only on this page.{canEdit && " Alto tries again after your next change."}</p>
           </div>
           <div className="flex gap-2">
             <Button variant="outline" size="sm" onClick={() => void copyText(text).then(() => say("Text copied. Not saved here yet", 0), () => say("The browser blocked copying the text.", 0))}>
