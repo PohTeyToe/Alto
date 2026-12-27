@@ -36,4 +36,6 @@ A page’s local storage is a cache. It can disappear. Use [a file backend](../0
 - **I built in a project folder.** [Sign the app](../06-developer-tools/03-distribute.md) and send the bundle or host an update feed.
 - **I want to work on the same event.** [Share the file](../02-apps-and-files/03-sharing.md). Sending the app alone gives the other person an empty counter.
 
+If you’ll start in Alto and release with the CLI, [move the draft before sending anyone a copy](../06-developer-tools/02-local-development.md#start-from-an-alto-draft). The browser and CLI versions install as separate apps.
+
 Before sharing a build, [test a fresh copy](../06-developer-tools/05-debug-an-app.md). Test the first open, a declined permission and reopening a file after an update.

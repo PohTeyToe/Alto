@@ -2,7 +2,7 @@
 
 Give people a signed `.wbn` to install. To send updates, put each new bundle and a small JSON file called a *feed* on a static website. Alto checks the feed for a newer build of the same app.
 
-This guide uses [Reading time](02-local-development.md) and the [Alto CLI](01-cli.md). If you made an app in Alto, you can [publish it from the editor](../05-building-apps/02-publish-an-app.md) instead.
+This guide uses [Reading time](02-local-development.md) and the [Alto CLI](01-cli.md). For an Alto draft, [release separately with the CLI](02-local-development.md#start-from-an-alto-draft) or [publish from Home](../05-building-apps/02-publish-an-app.md). Only the original draft can update the Home version.
 
 ## Choose an identity
 
@@ -28,7 +28,9 @@ For the domain option, follow [Use a domain](#use-a-domain) first. The key from 
 
 ### A file that checks for updates
 
-Pick a permanent HTTPS address for the feed. Use a host that returns **404** for the missing file until you upload it. Create `public/manifest.webmanifest` in the project folder with the content below, or add `version` and `alto.update` to the one you have. Replace the example address with yours.
+Pick a permanent HTTPS address for the feed. Use a host that returns **404** for the missing file until you upload it. Replace the example address below with yours.
+
+For Vite, create `public/manifest.webmanifest`. For plain HTML, [link the manifest](../07-app-development/01-manifest.md#a-minimal-manifest) beside `index.html`. If you have one already, add `version` and `alto.update` to it.
 
 ```json
 {
@@ -99,7 +101,7 @@ For `did:web:example.com:apps:reader`, substitute your own domain and path.
 
 If the domain document names a stable feed, it takes precedence over `alto.update`. Use the same address in both.
 
-For a planned key change, list both keys under `assertionMethod` with distinct IDs. Release the next build with the new key. Wait until people have updated before removing the old one. Copies signed only by a key the domain no longer lists can stop opening.
+If a teammate will take over, they’ll need access to publish the feed and the bundles too. For a planned key change, list both keys under `assertionMethod` with distinct IDs. Release the next build with the new key. Wait until people have updated before removing the old one. Copies signed only by a key the domain no longer lists can stop opening.
 
 ## If you already shipped
 

@@ -4,6 +4,8 @@ Build a small web app with Vite, then open it in Alto with live rebuilds. You’
 
 For a head start, choose **Download project**, unzip it and run `npm install` in the folder with `package.json`. Then [try it in Alto](#try-it-in-alto). To make the project yourself, start below.
 
+Already built something in the browser? [Start from an Alto draft](#start-from-an-alto-draft).
+
 ## Create a project
 
 In an empty working directory, run these commands in a macOS or Linux shell.
@@ -109,6 +111,18 @@ Open the link the CLI prints on the same computer. If your browser asks whether 
 Type *Pack the blue mug*. Expect **4 words · 1 min** and a version line. Change `220` to `2` in `main.js`, save, wait for the new build and type the same words again. You should see **4 words · 2 min**. Restore `220` when you’re done.
 
 Stop the development server with Ctrl+C. This preview doesn’t install an app on Home. Your source files stay in the project folder.
+
+## Start from an Alto draft
+
+For a plain HTML app like [Pocket tally](../05-building-apps/01-build-in-alto.md), you only need the [CLI](01-cli.md#install) and your editor. Skip the Vite setup.
+
+1. In the draft, choose **Show code → Download zip**. Unzip it and open the folder containing `index.html` in your editor.
+2. Put `manifest.webmanifest` beside `index.html` and link it in `<head>`. Use the [minimal manifest and link](../07-app-development/01-manifest.md#a-minimal-manifest) with your own app’s name. If you already have a manifest, keep its settings.
+3. Run `alto dev .` in that folder and [open the preview](#try-it-in-alto). Test a change. For the tally, change the button to *Add two* and `points + 1` to `points + 2`.
+
+**You can export the code, but you can’t export the browser’s signing key.** [Choose a release identity](03-distribute.md#choose-an-identity) and use it for every version you send. If someone else will sign future versions, a domain lets you change keys.
+
+Already sent the browser version? Keep updating it from the [original draft](../02-apps-and-files/06-send-an-app.md#send-a-later-change) in that browser. A CLI release installs separately. [Plan how to move people’s data](03-distribute.md#if-you-already-shipped).
 
 ## Use an existing project
 

@@ -1,19 +1,25 @@
 # Sign in and keep your work
 
-Sign in to use more apps, keep files in your account and invite people. During the [alpha](../04-help/01-alpha.md#costs-and-limits), an Alto account is free and requires joining Alto’s Discord.
+Sign in to use more apps, keep files in your account and invite people. Your **assistant-ui account** is your sign-in. During the [alpha](../04-help/01-alpha.md#costs-and-limits), access is free and requires membership in Alto’s Discord.
 
 **Borrowing a computer?** Use your own [browser profile](../04-help/02-your-data.md#leave-a-shared-computer) from the start. Work left in a shared profile can move into the next person’s account.
 
 ## Join Alto
 
 1. In the browser where you started, open [Home](https://alto-os.com/). Choose **Sign in** at the bottom of the sidebar, then **Sign in** in the menu. On a phone, open the top-left menu and tap **Sign in**.
-2. Choose **Continue**. Alto uses an **assistant-ui account**.
+2. Choose **Continue**.
    - **New account.** Choose **Create an account**. Use Google, Apple or your name, email and a password. Open the confirmation email if asked.
    - **Existing account.** Choose the same sign-in method as before. You can also use a passkey you’ve set up or choose **Email me a link instead**.
 3. Choose **Join with Discord**. Check which Discord account is shown and follow the prompt. If you see **Open the invite**, join the server there, then come back and choose **I’ve joined**.
 4. Return to Alto. Your name or picture takes the place of **Sign in**. If you started from a shared file, Alto takes you back to it.
 
-**Not now** returns you to signed-out use. If you leave the Discord server, Alto can ask you to join again.
+**Not now** returns you to signed-out use.
+
+### What if I leave Discord?
+
+Alto checks that you’re still a member. If you leave the server, you’ll need to rejoin to use Alto signed in. **Your account and files stay in place.** Other members can see you in the server. Joining gives them no access to your private boards.
+
+[See who can read a file](../04-help/02-your-data.md#who-can-read-a-file) or [what happens if you close your account](../04-help/02-your-data.md#close-your-account).
 
 ## Bring a board with you
 

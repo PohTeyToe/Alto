@@ -75,4 +75,9 @@ In the code panel, open **Show files** if needed, then choose **Download zip** a
 
 The score lives in memory and starts over on reload. Use browser storage only for a cache you can rebuild. For a shared score that lasts, [give the app a file and a backend](../07-app-development/03-live-files.md).
 
-Ready to share? [Send the tally directly](../02-apps-and-files/06-send-an-app.md) or [publish a page](02-publish-an-app.md). For a larger project, [develop in a local folder](../06-developer-tools/02-local-development.md).
+## Who will ship updates?
+
+**Decide before you send the first copy.** The ZIP saves your code. You can’t export the signing key that lets this browser update the app.
+
+- **I’ll keep using this browser.** Keep the original draft. [Send the tally directly](../02-apps-and-files/06-send-an-app.md) or [publish a page](02-publish-an-app.md).
+- **We’ll release from a project folder.** [Move the code to your editor](../06-developer-tools/02-local-development.md#start-from-an-alto-draft) and [choose a signing key or domain](../06-developer-tools/03-distribute.md#choose-an-identity) for the first release. People who already installed the browser version would need to install a separate app.

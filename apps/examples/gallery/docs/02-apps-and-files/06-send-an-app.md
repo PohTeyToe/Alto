@@ -28,7 +28,7 @@ For automatic updates, you can give people a [public app page](../05-building-ap
 
 ## Move an editable draft
 
-Use this to continue on another computer or give someone their own starting point.
+Use this to continue on another computer or give someone their own starting point. If a developer will ship the app from their own editor, [move the code before the first release](../06-developer-tools/02-local-development.md#start-from-an-alto-draft).
 
 1. In the original browser, choose **Library → App drafts** and open the app. In the editor, choose **Show code**, then **Download zip** above the file list.
 2. Transfer the ZIP. Keep the original draft if you plan to update the app you already gave people.
