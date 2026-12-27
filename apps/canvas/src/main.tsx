@@ -18,7 +18,7 @@ import { moveIn as move, type MoveIn } from "alto-ui/move-in";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { useStatewire, type Statewire } from "statewire";
-import { addItems, changeItems, DEFAULTS, itemOf, removeItems, settingsOf, type AgentNames, type Item, type Presence, type State } from "../backend/src/board";
+import { addItems, changeItems, DEFAULTS, itemOf, removeItems, settingsOf, type AgentNames, type Item, type Presence, type Settings, type State } from "../backend/src/board";
 import type { Commands } from "../backend/src/host";
 import { Board, type Send } from "./board";
 import { EMPTY, LINK_CHARS, LINK_IMAGE_CHARS, merge, parse, stampNow, textOf, type Linked } from "./link";
@@ -239,9 +239,13 @@ function boardIn(text: string, was?: State): State | undefined {
 }
 const kept = (key: string) => boardIn(localStorage.getItem(key) ?? "");
 
+/** What is `mine` of the settings where the board still has a new one's: what someone chose there stays. */
+const unset = (mine: Settings, there: Settings) =>
+  Object.fromEntries(Object.entries(mine).filter(([name, value]) => value !== there[name as keyof Settings] && there[name as keyof Settings] === DEFAULTS[name as keyof Settings])) as Partial<Settings>;
+
 /**
  * How the board this browser kept under `key` moves into the file `to` (alto-ui/move-in): each item under its own id and
- * where it was, its picture before it. The board made signed out, with
+ * where it was, its picture before it, and the settings the file has none of its own for. The board made signed out, with
  * no file, goes only into one with nothing on it, or one that has some of it: a move cut short before moves were remembered.
  */
 function moveOf(key: string, to: string, board: () => State, send: Send): MoveIn {
@@ -252,7 +256,7 @@ function moveOf(key: string, to: string, board: () => State, send: Send): MoveIn
     to,
     read() {
       const state = kept(key);
-      return state && { parts: state.items.map((item) => ({ id: item.id, what: item })) };
+      return state && { parts: state.items.map((item) => ({ id: item.id, what: item })), own: state.settings };
     },
     takes: (parts) => key !== LOCAL_KEY || !board().items.length || parts.some((p) => has(p.id)),
     has,
@@ -269,6 +273,10 @@ function moveOf(key: string, to: string, board: () => State, send: Send): MoveIn
     },
     // Whole, so what one no longer has is taken away.
     change: (parts) => send.change(items(parts).map((item) => ({ group: null, lock: null, from: null, to: null, ...item }))),
+    async addOwn(settings) {
+      const patch = unset(settings as Settings, board().settings);
+      if (Object.keys(patch).length) await send.settings(patch);
+    },
     drop: () => dropKept(key),
   };
 }

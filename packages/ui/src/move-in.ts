@@ -12,8 +12,8 @@ export interface MoveIn {
   key: string;
   /** The file's LiveWorker. */
   to: string;
-  /** What is kept now. Undefined when nothing is. */
-  read(): { parts: Part[] } | undefined;
+  /** What is kept now: its parts, and what is the whole's own (a board's settings). Undefined when nothing is. */
+  read(): { parts: Part[]; own?: unknown } | undefined;
   /** Whether these may go into this file, asked while no move of them has begun. */
   takes(parts: Part[]): boolean;
   /** Whether the file has this part now. */
@@ -24,12 +24,14 @@ export interface MoveIn {
   add(parts: Part[]): Promise<unknown>;
   /** Makes parts the file has as they are here: they were changed here after they went. */
   change(parts: Part[]): Promise<unknown>;
+  /** Sends what is the whole's own. */
+  addOwn?(own: unknown): Promise<unknown>;
   /** Takes it all out of this browser. */
   drop(): void;
 }
 
-/** A move under way: where to, a mark of each part as it went, and those the file hasn't said yes to. */
-type Move = { to: string; sent: Record<string, string>; asked?: string[] };
+/** A move under way: where to, a mark of each part as it went, those the file hasn't said yes to, and a mark of the whole's own. */
+type Move = { to: string; sent: Record<string, string>; asked?: string[]; own?: string };
 const recordKey = (key: string) => `moving:${key}`;
 
 function recordOf(key: string): Move | undefined {
@@ -95,10 +97,18 @@ export function moveIn(m: MoveIn): Promise<"waits" | "elsewhere" | undefined> {
       // Read again at each step: a page that still has it open may have changed it.
       const now = m.read();
       const parts = now?.parts.filter((p) => record.asked?.includes(p.id) || record.sent[p.id] !== markOf(p.what)) ?? [];
-      if (!now || !parts.length) {
+      const own = now?.own === undefined ? undefined : markOf(now.own);
+      const owes = own !== record.own && !!m.addOwn;
+      if (!now || (!parts.length && !owes)) {
         if (now) m.drop();
         localStorage.removeItem(recordKey(m.key));
         return undefined;
+      }
+      if (owes) {
+        await m.addOwn!(now.own);
+        record.own = own;
+        keep(m.key, record);
+        continue;
       }
       const step = m.next(parts);
       const changed = step.filter((p) => record.sent[p.id] !== undefined && record.sent[p.id] !== markOf(p.what) && m.has(p.id));
