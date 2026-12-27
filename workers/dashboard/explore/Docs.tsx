@@ -4,13 +4,11 @@ import { escapes } from "alto-ui/keys";
 import { ArticleBody } from "../../../apps/examples/gallery/Article.tsx";
 import docs from "virtual:docs";
 import { readChapter } from "./doc-content";
-import { Demos } from "./Demos";
 import { DocStarts } from "./DocStarts";
 import { DocSearch } from "./DocSearch";
 import { chapterOf, docPath, markdownPath, plainPress, SECTIONS, toHeading, type Category, type Doc } from "./doc-list";
 import { Button, CodeBlock, Icon } from "./ds";
 import { ErrorBoundary } from "../src/components/ErrorBoundary";
-import type { Strings } from "./strings";
 
 type Go = (path: string) => void;
 
@@ -35,7 +33,7 @@ function Group({ name, items, current }: { name: string; items: Doc[]; current?:
   );
 }
 
-function Index({ t, go, missing }: { t: Strings; go: Go; missing: boolean }) {
+function Index({ go, missing }: { go: Go; missing: boolean }) {
   return (
     <div className="ex-explore ex-library">
       <header className="ex-library-head">
@@ -47,10 +45,15 @@ function Index({ t, go, missing }: { t: Strings; go: Go; missing: boolean }) {
         </div>
         <DocSearch go={go} />
       </header>
+      <nav className="ex-doc-tasks" aria-label="Common questions">
+        <a href="/docs/troubleshooting#my-file-is-missing" data-doc><Icon name="folder-open" size={17} />Find a lost file</a>
+        <a href="/docs/devices" data-doc><Icon name="smart-phone-01" size={17} />Switch devices</a>
+        <a href="/docs/sharing#stop-sharing" data-doc><Icon name="link-01" size={17} />Stop sharing</a>
+        <a href="/docs/ai-and-voice#control-spending" data-doc><Icon name="sliders-horizontal" size={17} />Limit AI costs</a>
+      </nav>
       <DocStarts />
       <nav className="ex-jumps" aria-label="Guide sections">
         {sections.map(({ key, title }) => <a key={key} href={`#${key}`}>{title}</a>)}
-        <a href="#ex-demos">Developer demos</a>
       </nav>
       {sections.map(({ key, title, groups }) => (
         <section className="ex-library-section" key={key} aria-labelledby={key}>
@@ -58,7 +61,6 @@ function Index({ t, go, missing }: { t: Strings; go: Go; missing: boolean }) {
           <div>{groups.map(([name, items]) => <Group key={name} name={name} items={items} />)}</div>
         </section>
       ))}
-      <Demos t={t} />
     </div>
   );
 }
@@ -270,7 +272,7 @@ function Article({ doc, go }: { doc: Doc; go: Go }) {
   );
 }
 
-export default function Docs({ doc, t, go, missing }: { doc?: Doc; t: Strings; go: Go; missing: boolean }) {
+export default function Docs({ doc, go, missing }: { doc?: Doc; go: Go; missing: boolean }) {
   // An article does this itself once it is drawn (Body).
   useLayoutEffect(() => {
     if (!doc) toHeading(location.hash);
@@ -283,7 +285,7 @@ export default function Docs({ doc, t, go, missing }: { doc?: Doc; t: Strings; g
   }
   return (
     <div className="ex-docs" lang="en" data-deploy-check="docs" onClick={follow}>
-      {doc ? <Article doc={doc} go={go} /> : <Index t={t} go={go} missing={missing} />}
+      {doc ? <Article doc={doc} go={go} /> : <Index go={go} missing={missing} />}
     </div>
   );
 }

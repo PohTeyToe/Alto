@@ -6,8 +6,7 @@ import { Button, Footer, Icon, IconButton, IconSwap, NavBar, SearchDialog } from
 import { AppDetails, AppSheet, type App } from "./AppDetails";
 import { AppIcon } from "./AppIcon";
 import { Apps } from "./Apps";
-import { demoPath, demos } from "./Demos";
-import { docIcon, docName, docPath, plainPress, toHeading } from "./doc-list";
+import { docIcon, docName, docPath, plainPress, toHeading, type Doc } from "./doc-list";
 import { AltoForMac } from "./AltoForMac";
 import { MAC_TITLE } from "./mac-words";
 import { keywordsFor } from "./doc-terms";
@@ -23,6 +22,23 @@ const Docs = lazy(() => import("./Docs"));
 
 /** The docs were Explore's until Dec 2026, at #docs and #docs/<slug>: links to them go on to their own pages. */
 export const docsLink = () => /^#docs(?:\/[\w-]+)?$/.exec(location.hash)?.[0].replace("#", "/");
+
+// The counter demos once lived below the index. Their steps are now part of the working embed project.
+const demoLinks: Record<string, string> = {
+  "#ex-demos": "/docs#examples",
+  "#ex-demo-write": "/docs/embed-an-app#2-write-the-app",
+  "#ex-demo-pack": "/docs/embed-an-app#3-pack-it",
+  "#ex-demo-embed": "/docs/embed-an-app#4-show-it",
+};
+
+const guideRow = (d: Doc) => ({
+  id: `doc-${d.slug}`,
+  label: docName(d),
+  keywords: [d.summary, ...d.headings.map((h) => h.title), ...keywordsFor(d.slug)],
+  media: <Icon name={docIcon(d)} size={20} />,
+});
+const guides = docs.filter((d) => d.category !== "examples").map(guideRow);
+const examples = docs.filter((d) => d.category === "examples").map(guideRow);
 
 /** Home. */
 const HOME = "/";
@@ -63,7 +79,7 @@ export function Explore({ shell }: { shell?: InShell }) {
   /** Every app listed here. */
   const apps = useMemo(() => [...storeApps, ...(more ?? [])], [more]);
   /** What search finds, by the id of its row in the dialog. */
-  const found = useMemo(() => new Map<string, Found>([...apps.map((app, i) => [`app-${i}`, { app }] as const), ...docs.map((doc) => [`doc-${doc.slug}`, { doc }] as const), ...demos.map((demo) => [`demo-${demo.slug}`, { demo }] as const)]), [apps]);
+  const found = useMemo(() => new Map<string, Found>([...apps.map((app, i) => [`app-${i}`, { app }] as const), ...docs.map((doc) => [`doc-${doc.slug}`, { doc }] as const)]), [apps]);
   const go = (path: string) => (shell ? shell.go(path) : leave(path));
   /**
    * Home for a member (the shell's page alone has one), else sign-in, which comes back to Home. The sign-in drops a
@@ -106,10 +122,17 @@ export function Explore({ shell }: { shell?: InShell }) {
     if (!location.hash) scrollTo({ top: 0, behavior: "instant" });
   };
   useEffect(() => {
-    const linked = page === "explore" && docsLink();
-    if (linked) turnTo(linked, true);
+    if (page !== "explore" && (page !== "docs" || docAt(path))) return;
+    const follow = () => {
+      if (location.pathname !== path) return;
+      const linked = page === "explore" ? docsLink() : demoLinks[location.hash];
+      if (linked) turnTo(linked, true);
+    };
+    follow();
+    addEventListener("hashchange", follow);
+    return () => removeEventListener("hashchange", follow);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [page]);
+  }, [page, path]);
   useEffect(() => {
     const back = () => setPath(location.pathname);
     addEventListener("popstate", back);
@@ -153,8 +176,8 @@ export function Explore({ shell }: { shell?: InShell }) {
     emptyLabel: t.noMatch,
     groups: [
       { label: t.apps, items: apps.map((app, i) => ({ id: `app-${i}`, label: app.name, keywords: [app.description, app.finds ?? ""], media: <AppIcon name={app.name} {...(app.icon && { icon: app.icon })} size={20} /> })) },
-      { label: t.docs, items: docs.map((d) => ({ id: `doc-${d.slug}`, label: docName(d), keywords: [d.summary, ...d.headings.map((h) => h.title), ...keywordsFor(d.slug)], media: <Icon name={docIcon(d)} size={20} /> })) },
-      { label: t.demos, items: demos.map((d) => ({ id: `demo-${d.slug}`, label: d.title, keywords: [d.summary], media: <Icon name={d.icon} size={20} /> })) },
+      { label: t.docs, items: guides },
+      { label: t.docExamples, items: examples },
     ],
     // Beside the list: the result the pointer or the arrow keys are on.
     preview: (item: { id?: string }) => {
@@ -165,11 +188,7 @@ export function Explore({ shell }: { shell?: InShell }) {
       const at = found.get(item.id!);
       if (!at) return;
       if ("doc" in at) turnTo(docPath(at.doc));
-      else if ("app" in at) showDetails(at.app);
-      else {
-        // A demo is a card under the docs: there, from whichever page this is.
-        turnTo(demoPath(at.demo));
-      }
+      else showDetails(at.app);
     },
   };
   // The page's own element in the shell, where <main> is the shell's.
@@ -217,7 +236,7 @@ export function Explore({ shell }: { shell?: InShell }) {
             )}
           >
             <Suspense fallback={<div className="ex-explore" role="status">{doc?.title ?? t.docs}</div>}>
-              <Docs doc={doc} missing={!doc && !!docAt(path)} t={t} go={turnTo} />
+              <Docs doc={doc} missing={!doc && !!docAt(path)} go={turnTo} />
             </Suspense>
           </ErrorBoundary>
         ) : isLegal(page) ? (

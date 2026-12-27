@@ -226,43 +226,6 @@ main {
   line-height: 20px;
   font-weight: 500;
 }
-.ex-explore-sechead {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--space-16);
-  min-height: 28px;
-}
-.ex-explore-arrows {
-  display: flex;
-  gap: var(--space-4);
-}
-.ex-explore-arrows .hs-iconbtn:disabled {
-  background: none;
-  color: var(--ink-disabled);
-  cursor: default;
-}
-/* A carousel (Carousel.tsx): a track of columns that are whole parts of its width, a view a swipe. */
-.ex-carousel {
-  display: grid;
-  grid-auto-flow: column;
-  margin: 0;
-  padding: 0;
-  overflow-x: auto;
-  overscroll-behavior-x: contain;
-  scroll-snap-type: x mandatory;
-  scrollbar-width: none;
-  list-style: none;
-}
-.ex-carousel::-webkit-scrollbar {
-  display: none;
-}
-/* While a mouse drags it, it follows the pointer: no snap, and no text selection. */
-.ex-carousel[data-dragging] {
-  scroll-snap-type: none;
-  cursor: grabbing;
-  user-select: none;
-}
 /* Apps under a heading (Apps.tsx), in the design system's rows (.hs-row), two across where there is room. */
 .ex-rows {
   display: grid;
@@ -409,12 +372,6 @@ main {
   font-size: 13px;
   line-height: 18px;
 }
-.ex-found > p {
-  margin: 0;
-  color: var(--ink-secondary);
-  font-size: 14px;
-  line-height: 20px;
-}
 .ex-found-body {
   flex: 1;
   min-height: 0;
@@ -427,10 +384,6 @@ main {
   color: var(--ink-secondary);
   font-size: 14px;
   line-height: 22px;
-}
-.ex-found-body .hs-codeblock-pre {
-  max-height: none;
-  overflow: hidden;
 }
 /* The face and the name in the bar, the name at the page's heaviest weight (500). */
 .hs-navbar-brand {
@@ -653,153 +606,6 @@ body {
   color: var(--ink-secondary);
 }
 
-/* Demos (Demos.tsx): a carousel, a card a view. A card: what the step is and its three views' switch, then a window
-   that shows the one picked. The window is the design system's AppExample without its own bar and edge. */
-.ex-demo-cards {
-  grid-auto-columns: 100%;
-  gap: var(--space-32);
-}
-.ex-demo-card {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-16);
-  min-width: 0;
-  scroll-snap-align: start;
-}
-.ex-demo-card > header {
-  display: flex;
-  align-items: center;
-  gap: var(--space-12);
-}
-.ex-demo-card-id {
-  flex: 1;
-  min-width: 0;
-}
-.ex-demo-card h3 {
-  margin: 0;
-  font-size: 15px;
-  line-height: 22px;
-  font-weight: 500;
-}
-.ex-demo-card-id p {
-  margin: 0;
-  color: var(--ink-muted);
-  font-size: 13px;
-  line-height: 18px;
-}
-.ex-demo-card .hs-seg {
-  flex: none;
-}
-.ex-demo-card .hs-seg-item {
-  min-width: 80px;
-}
-.ex-demo-card .hs-seg-item[aria-selected="true"] {
-  min-width: 88px;
-}
-.ex-demo-window {
-  height: 360px;
-  overflow: hidden;
-  border: 1px solid var(--line-strong);
-  border-radius: var(--radius-lg);
-  background: var(--surface);
-}
-.ex-demo-window .hs-example {
-  border: 0;
-  border-radius: 0;
-}
-.ex-demo-window .hs-example-bar {
-  display: none;
-}
-.ex-demo-window .hs-appex-app {
-  display: flex;
-}
-.ex-demo-window .hs-appex-app[hidden] {
-  display: none;
-}
-/* What to ask a coding agent for the step, as the person's message. */
-.ex-demo-source {
-  display: flex;
-  flex-direction: column;
-  justify-content: center;
-  gap: var(--space-12);
-  box-sizing: border-box;
-  height: 100%;
-  padding: var(--space-24);
-  animation: hs-panel-in var(--duration-fast, 250ms) var(--ease-in-out, ease-in-out) both;
-}
-.ex-demo-source .ex-demo-note {
-  text-align: end;
-}
-.ex-demo-source .hs-msg {
-  margin: 0;
-}
-@container (max-width: 640px) {
-  .ex-demo-card > header {
-    flex-wrap: wrap;
-  }
-  .ex-demo-card .hs-seg {
-    width: 100%;
-  }
-  .ex-demo-card .hs-seg-item {
-    flex: 1;
-    min-width: 0;
-  }
-  /* The files over the open file, not beside it. */
-  .ex-demo-window .hs-appex-source {
-    grid-template-columns: minmax(0, 1fr);
-    grid-template-rows: auto minmax(0, 1fr);
-  }
-  .ex-demo-window .hs-appex-tree {
-    max-height: 104px;
-    border-right: 0;
-    border-bottom: 1px solid var(--line);
-  }
-}
-/* How a file runs: the counter in the middle of the window, on its own or in the frame a page embeds it in. */
-.ex-demo-stage {
-  display: flex;
-  flex: 1;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: var(--space-16);
-}
-.ex-demo-frame {
-  width: 400px;
-  max-width: 100%;
-  overflow: hidden;
-  border: 1px solid var(--line);
-  border-radius: var(--radius-lg);
-  background: var(--ground);
-}
-.ex-demo-origin {
-  padding: var(--space-6) var(--space-12);
-  overflow: hidden;
-  border-bottom: 1px solid var(--line);
-  color: var(--ink-muted);
-  font: 400 12px/16px var(--font-mono);
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.ex-demo-note {
-  color: var(--ink-muted);
-  font: 400 12px/16px var(--font-mono);
-  text-align: center;
-}
-.ex-counter {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: var(--space-12);
-  padding: var(--space-24);
-}
-.ex-counter p {
-  margin: 0;
-  color: var(--ink);
-}
-.ex-counter span {
-  font-variant-numeric: tabular-nums;
-}
 /* A guide's words: a readable column, code in blocks that scroll sideways, and its diagram in the page's colours. */
 .ex-prose {
   padding: var(--space-32) var(--space-32) var(--space-48);

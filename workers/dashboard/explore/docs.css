@@ -76,6 +76,28 @@
   line-height: 22px;
   color: var(--ink-muted);
 }
+.ex-doc-tasks {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 28px;
+  margin-block: -12px;
+}
+.ex-doc-tasks a {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 40px;
+  font: var(--text-body);
+  text-decoration: none;
+}
+.ex-doc-tasks .hs-icon {
+  color: var(--ink-muted);
+  flex: none;
+}
+.ex-doc-tasks a:hover {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
 .ex-starts, .ex-library-section > div {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -682,6 +704,11 @@
   .ex-library {
     padding: 24px 20px 104px;
     gap: 24px;
+  }
+  .ex-doc-tasks {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    column-gap: 12px;
   }
   .ex-starts {
     grid-template-columns: 1fr;
