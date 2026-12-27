@@ -103,7 +103,23 @@ export default defineConfig({
   ],
   // Zod probes for eval (`Function("")`) when a z.object() is made, and the page's CSP (csp.ts) blocks and reports it:
   // every chunk turns the probe off before any of its code runs, as an app's does (apps/static-app.vite.ts).
-  build: { rolldownOptions: { output: { intro: "(globalThis.__zod_globalConfig ??= {}).jitless = true;" } } },
+  // The libraries the shell starts with are files of their own, named by their contents, so a new version of the shell
+  // loads without them again: they change when we update one, or start with more of one, not with each change of the shell.
+  // The icons apart, as one is added more often. What only a lazy import uses stays in its own chunk ($initial).
+  build: {
+    rolldownOptions: {
+      output: {
+        intro: "(globalThis.__zod_globalConfig ??= {}).jitless = true;",
+        codeSplitting: {
+          groups: [
+            { name: "libs", test: /node_modules[\\/](?!.*@hugeicons[\\/]core)/, tags: ["$initial"], priority: 2 },
+            { name: "icons", test: /@hugeicons[\\/]core|dashboard[\\/]src[\\/]components[\\/]Icon\.tsx$|ui[\\/]src[\\/]kit[\\/]icons\.tsx$/, tags: ["$initial"], priority: 1 },
+            { name: "shell", tags: ["$initial"] },
+          ],
+        },
+      },
+    },
+  },
   server: {
     // This machine only. ALTO_DEV_HOST=0.0.0.0 opens it to the network it is on.
     host: process.env.ALTO_DEV_HOST ?? "127.0.0.1",
