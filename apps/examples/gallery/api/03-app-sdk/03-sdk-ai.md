@@ -78,8 +78,21 @@ The default loop stops after 32 steps if the model keeps calling tools. Supplyin
 
 ### Usage and errors
 
-- `session.usage` returns a `LanguageModelUsage` snapshot. It includes input, output, cache read, cache write and reasoning tokens, plus estimated `costUsd`. Check actual costs with the provider.
-- A `usage` event carries `LanguageModelCallUsage` in `event.usage`, including the finish reason and the model when known. `contextUsage` and `contextWindow` describe context in tokens. Treat these as estimates. Older names include `inputUsage`, `inputQuota` and `measureInputUsage`.
+One prompt can make several model calls when it uses tools. For the **whole conversation**, read `session.usage`. To measure **each call**, attach a listener before you start the prompt. The session sends a `usage` event at the end of each model call.
+
+```js
+function watchUsage(session, show) {
+  const onUsage = event => show(event.usage);
+  session.addEventListener("usage", onUsage);
+  return () => session.removeEventListener("usage", onUsage);
+}
+```
+
+For example, `const stop = watchUsage(session, console.log)` prints one record per call. Call `stop()` to remove just this listener. `session.destroy()` ends the session.
+
+- `session.usage` is a `LanguageModelUsage` snapshot. `inputTokens` includes cached input. The other counts are `outputTokens`, `cacheReadTokens`, `cacheWriteTokens` and `reasoningTokens`. `costUsd` is an estimate. Check actual costs with the provider.
+- `event.usage` is a `LanguageModelCallUsage` with the same fields for that call, plus `finishReason` and, when known, `model`.
+- `contextUsage` and `contextWindow` describe context in tokens. Treat these as estimates. Older names include `inputUsage`, `inputQuota` and `measureInputUsage`.
 - Stopping a prompt with an `AbortController` causes `AbortError`. If a [host service](../04-host-api/03-host-services.md#stream-an-answer) ends the stream without a finish part, the SDK raises `CloudError` with code `interrupted`. The page may have shown partial text. Neither turn joins the session’s history. A tool that already ran can have side effects.
 - A model refusal can raise `refused`. Also handle `denied`, `not-configured`, `over-limit`, `rate-limited` and unfamiliar codes. [See the error handler in the title app](#/ai-and-permissions/suggest-a-title).
 - For a custom stream consumer, import `aiCall` from the SDK. `aiCall(options, model?, signal?)` returns a `ReadableStream` of `StreamPart` objects. These are lower-level AI SDK parts, including non-text events. Most apps can use `promptStreaming`.

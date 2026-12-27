@@ -62,7 +62,7 @@ These six settings belong to one embed. To change them, destroy it and create an
 | Option | Value |
 | --- | --- |
 | `src` (required) | A bundle URL as a string or `URL`, signed bytes as `ArrayBuffer` or `Uint8Array`, or a `RemoteSrc`. An unsigned bundle needs a URL on the host page’s origin. |
-| `did` | Expected app identity for a signed bundle. Check against an identity you know before serving an update. |
+| `did` | Expected identity of a signed bundle. A different signing identity fails with `wrong-app`. Omit `did` for a remote website. |
 | `sandbox` | Sandbox origin template containing `{key}`. Most sites can omit it. |
 | `salt` | A stable private value for a signed copy. See [copy origins](02-host-loader.md#copyorigin). |
 | `trustStore` | Where the site remembers app identity and update history. See [trust](02-host-loader.md#trust). |
@@ -97,11 +97,14 @@ AI needs `services.ai` as well as permission. Clipboard reads need `clipboard-re
 
 ## Load and error callbacks
 
-`onVerified(app)` runs when the host has identified the app. `onLoad(app)` runs when it’s ready to show, even if the app is still fetching data. Both receive an `EmbeddedApp` with `id`, `signed`, `name` and sandbox `origin`. The `icon` and `release` fields are optional.
+- `onVerified(app)` runs once the host has identified the app. You can display its name and build while the frame loads.
+- `onLoad(app)` means the frame is ready to show. The app may still be fetching data.
+- `onLog({ level, text, time })` receives app logs. The level and text are strings. The time is a number in milliseconds. Treat the text as private, untrusted input.
+- `onError(error)` receives an `EmbedError` with a string `code` and a `message`. Include a fallback for other codes.
 
-Use `app.release?.version` to show the label of the bundle that actually opened. If you need to compare releases, read `app.release?.build` instead. Only `build` can be missing: a bundle that names no version has `"0"`. A remote website has no `release`. Inside the app, [`alto.ready()`](../03-app-sdk/01-app-sdk.md#startup-and-version) returns the same version and build, with `"0"` for a missing version.
+Both load callbacks receive an `EmbeddedApp` with `id`, `signed`, `name` and sandbox `origin`. The `icon` and `release` fields are optional.
 
-`onLog({ level, text, time })` receives app log messages. Treat the text as private, untrusted input. `onError(error)` receives an `EmbedError` with a string `code` and a `message`. Always include a fallback for other codes.
+For a bundle, `app.release?.version` is a string (`"0"` when omitted). Compare builds using `app.release?.build`, a **number** when supplied. A remote website has no `release`. Inside the app, [`alto.ready()`](../03-app-sdk/01-app-sdk.md#startup-and-version) reports the bundle’s version and build.
 
 | Code | First check |
 | --- | --- |

@@ -92,7 +92,7 @@ An app can ask the person for permission to list [links to other apps, files and
 [Build a shared counter](03-live-files.md) for a complete example. Once you have a `worker` from `alto.liveWorkers.open(id)`, use `worker.fetch(path, options)` for requests to its `fetch` handler. Check `response.ok`. You can also call a method with `worker.call("methodName", ...args)`. Keep internal helpers private and validate the caller and arguments in each operation.
 
 - `worker.roles` is the person’s access when you opened the worker. `await worker.info()` refreshes it. Enforce access in the backend on every call.
-- `alto.onAccess(({ actor, role }) => …)` listens for changes detected by Alto. A `null` role means access was lost. Stop displaying private data and stop retries. Call the returned unsubscribe function when you leave the screen.
+- [`alto.onAccess`](#/sdk-files/sharing-and-access) reports changes to a hosted file. If `role` becomes `null`, stop showing that file and clear its cached data. Match `actor` to `worker.id` if several files are open.
 - From a click or key press, `await alto.share()` opens the current file’s **Share** sheet. Use `alto.share(worker.id)` for another of your app’s files. The promise resolves when the sheet opens. It tells you nothing about whom the person invited.
 
 ## Guest links
@@ -108,7 +108,7 @@ Save while the person works. Don’t wait for a close event. Frame storage such 
 - `alto.onRestart(fn)` lets you finish saving before an automatic restart. Return `true` only if everything is saved, including open dialogs. Return `false` to ask Alto to try again. A manual update can still go ahead.
 - `alto.restart()` starts a new frame. Save **before** calling it. It skips the listener and doesn’t resolve on success.
 - `alto.onUpgrade(fn)` reports a change from the previous local version label. Cache loss can look like a first visit. `alto.checkForUpdate()` asks Alto to check the feed.
-- If you keep a cache per local file, register `alto.onLiveFileRemoved(fn)` before your first Alto call. Delete the entries for the IDs it supplies. Cleanup can run more than once.
+- For deleted **local files**, register [`alto.onLiveFileRemoved(fn)`](#/sdk-files/current-file) before your first Alto call. Delete the entries for the IDs it supplies. Cleanup can run more than once. For lost access to a hosted file, use [`alto.onAccess`](#/sdk-files/sharing-and-access).
 - Declare `movesIn` only if your app can safely transfer existing device data to the correct hosted file and confirm it arrived before removing the local copy.
 
 ## Fit into the shell

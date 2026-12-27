@@ -1,6 +1,6 @@
 # Files and LiveWorkers
 
-Start with `await alto.liveFile()`. A file open in the shell, a listing in a picker and the backend that stores the data use different IDs. Mixing them up can open the wrong copy.
+Import `{ alto }` from `@alto-os/sdk` and start with `await alto.liveFile()`. A file open in the shell, a listing in a picker and the backend that stores the data use different IDs. Mixing them up can open the wrong copy.
 
 | You have | Pass it to |
 | --- | --- |
@@ -16,7 +16,10 @@ Start with `await alto.liveFile()`. A file open in the shell, a listing in a pic
 - With `actor`, open that LiveWorker. With `actors`, open the workers in the workspace separately. They can be on different hosts.
 - With neither, check for a [guest text file](#live-text-links) or local data. Avoid creating a replacement record just because a host is down.
 - `await alto.newLiveFile()` makes a file in its own tab. It returns `{ id, kind }` or `null`. Use `alto.files.create()` to get the new worker ID in your existing page instead.
-- `alto.onLiveFileRemoved(fn)` reports an array of removed IDs. Register before your first SDK call. Resolve after cleaning up the corresponding cache. Alto can deliver the IDs again until you finish.
+
+**Which file needs cleanup?** If someone loses access to a **hosted file**, [listen for `alto.onAccess`](#sharing-and-access). The owner may still have the file.
+
+For **local files** deleted since the app last ran, register `alto.onLiveFileRemoved(fn)` once, before your first SDK call. The callback receives an array of local file IDs at launch. Resolve after deleting their cached data. If cleanup fails or the page closes early, Alto can deliver the same IDs again.
 
 ## Picker and lists
 
@@ -73,7 +76,21 @@ These calls run in your page. For the class on the file’s host, see the [LiveW
 
 ### Sharing and access
 
-`LiveWorkerRole` is `"owner"`, `"editor"` or `"viewer"`. Treat `worker.roles` as a snapshot. Call `await worker.info()` to refresh it. `alto.onAccess(fn)` reports an `AccessChange` with `{ actor, role }`. Match `actor` to `worker.id` if the page has several files open. A `null` role means access was lost. Stop showing cached private data and stop retrying. Call the returned function to unsubscribe.
+`alto.onAccess(fn)` reports a change in access to a hosted file. If two files are open, match `actor` to `worker.id` so losing access to one leaves the other alone.
+
+```js
+function watchAccess(worker, forget) {
+  return alto.onAccess(({ actor, role }) => {
+    if (actor === worker.id && role === null) {
+      forget(actor);
+    }
+  });
+}
+```
+
+Run `const stop = watchAccess(worker, forget)` for each open worker. Your `forget` function should hide that file, clear its cache and stop retries. Call `stop()` when you leave.
+
+Each `AccessChange` carries a `LiveWorkerRole` (`"owner"`, `"editor"` or `"viewer"`) or `null` if you lost access. If an editor becomes a viewer, keep the file visible and disable editing. Treat `worker.roles` as a snapshot. Call `await worker.info()` to refresh it.
 
 Alto learns about role changes from responses to the page’s requests. A stream can reveal a change when it reconnects. With only a WebSocket, the page may have to make another fetch or RPC call first. Check permissions in the worker on every write.
 
