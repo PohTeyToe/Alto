@@ -652,7 +652,8 @@ export class AppRunner extends DurableObject<Env> {
       if (!record) return fail("bundle-unknown", "Upload this bundle to the cloud first.", 409, { hash: call.client.hash ?? "" });
       const over = await overFiles(this.ctx.exports, user);
       if (over) return over;
-      const ok = await store.claimLiveWorker(target.className, target.name, user);
+      const ok = await store.claimLiveWorker(target.className, target.name, user, record.bundleHash);
+      if (!ok && !(await store.get(record.bundleHash))) return fail("bundle-unknown", "Upload this bundle to the cloud first.", 409, { hash: record.bundleHash });
       if (!ok) return fail("quota", full(), 507);
       meta = { app: call.app, className: target.className, name: target.name, owner: user };
       this.#kv.put("old-people", []);

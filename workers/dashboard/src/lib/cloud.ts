@@ -21,7 +21,6 @@ import { CLOUD, type Role } from "./live-workers/model";
 import { dpopProof, dpopThumbprint, newDpopKey } from "./live-workers/host-client";
 import { signedOutOf } from "./live-workers/saved-hosts";
 import { FILE_KEY_HEADER } from "../livefile/protocol";
-import { deviceStore } from "./device-store";
 import { forgetKeys } from "./kept";
 import { useSyncExternalStore } from "react";
 import { SESSION_ANSWER_MS } from "../../startup";
@@ -282,6 +281,8 @@ export class CloudError extends Error {
     message: string,
     /** Sent to the app's frame next to the code (version, build, hash). */
     readonly details: Record<string, unknown> = {},
+    /** The cloud decided it, and not for who asks (the sign-in, their storage): it says the same however soon it is asked again. */
+    readonly final = false,
   ) {
     super(message);
   }
@@ -305,8 +306,8 @@ async function cloudAnswer<T>(res: Response): Promise<T> {
   if (!type.includes("json")) throw new CloudError(res.status >= 500 ? "unreachable" : "unavailable", `The Alto cloud didn't answer as expected (${res.status}). Try again.`);
   const body = (await res.json()) as T;
   if (!res.ok) {
-    const { code, message } = readRefusal(res.status, body, "unreachable");
-    throw new CloudError(code, message);
+    const { code, message, answered } = readRefusal(res.status, body, "unreachable");
+    throw new CloudError(code, message, {}, answered && ![401, 403, 507].includes(res.status));
   }
   return body;
 }
@@ -316,16 +317,9 @@ export const askOffered = (did: string): Promise<unknown> => cloudJson(`/offers?
 
 // Keyed by app and hash, as the cloud keeps bundles: two apps can share one hash.
 const uploaded = new Set<string>();
-/**
- * The build of each app the cloud held when it last ran here, kept on this device and believed, not asked about: a call
- * that names one the cloud lost since is refused, and brings it back (backend.ts sendToCloud).
- */
-const held = deviceStore<Readonly<Record<string, string>>>("alto:cloud-builds", (kept) => (kept && typeof kept === "object" ? (kept as Record<string, string>) : {}));
-/** What the cloud said to an upload it refused, by app and hash, and when: this page doesn't send it again for REFUSED_MS. */
+/** What the cloud said to an upload of a build it won't take, by app and hash, and when: this page doesn't send it again for REFUSED_MS. */
 const refusedUploads = new Map<string, { said: CloudError; at: number }>();
 const REFUSED_MS = 5 * 60_000;
-/** Refusals of an upload that say nothing of the build: the cloud or the sign-in away, or another upload of it going on. */
-const MOMENTARY = new Set(["unreachable", "unavailable", "signed-out", "busy", "no-upload", "bad-parts"]);
 // A redial while the bundle is still going up waits on that upload instead of sending it again.
 const uploading = new Map<string, Promise<void>>();
 
@@ -361,19 +355,32 @@ async function uploadBig(base: string, url: string, hash: string): Promise<boole
 /** Forgets that the cloud holds this bundle: it answered bundle-unknown, so the next ensureUploaded asks it again. */
 export function forgetUploaded(did: string, hash: string): void {
   uploaded.delete(`${did} ${hash}`);
-  held.change((was) => (was[did] === hash ? Object.fromEntries(Object.entries(was).filter(([app]) => app !== did)) : was));
 }
 
-/**
- * Makes sure the cloud holds this bundle (it verifies it); uploads only if unknown. A lazy bundle is fetched only then.
- * `ask`: what this device kept of it isn't believed.
- */
-export async function ensureUploaded(did: string, bundle: ArrayBuffer | LazyBundle, ask = false): Promise<string> {
+/** Builds being asked about, by app and hash. */
+const asking = new Map<string, Promise<boolean>>();
+/** Whether the cloud holds this build. It says so to anyone, so it can be asked before who is signed in is known. */
+export function cloudHolds(did: string, hash: string): Promise<boolean> {
+  const key = `${did} ${hash}`;
+  if (uploaded.has(key)) return Promise.resolve(true);
+  let asked = asking.get(key);
+  if (!asked) {
+    asked = cloudJson(`/bundles/${encodeURIComponent(did)}/${hash}/info`)
+      .then(
+        () => (uploaded.add(key), true),
+        (e: unknown) => (e instanceof CloudError && e.code === "not-found" ? false : Promise.reject(e)),
+      )
+      .finally(() => asking.delete(key));
+    asking.set(key, asked);
+  }
+  return asked;
+}
+
+/** Makes sure the cloud holds this bundle (it verifies it); uploads only if unknown. A lazy bundle is fetched only then. */
+export async function ensureUploaded(did: string, bundle: ArrayBuffer | LazyBundle): Promise<string> {
   const hash = bundle instanceof ArrayBuffer ? await bundleHash(bundle) : bundle.hash;
   const key = `${did} ${hash}`;
-  if (!ask && held.read()[did] === hash) return hash;
-  const holds = () => (held.change((was) => (was[did] === hash ? was : { ...was, [did]: hash })), hash);
-  if (uploaded.has(key)) return holds();
+  if (uploaded.has(key)) return hash;
   const refused = refusedUploads.get(key);
   if (refused && Date.now() - refused.at < REFUSED_MS) throw refused.said;
   let pending = uploading.get(key);
@@ -382,19 +389,15 @@ export async function ensureUploaded(did: string, bundle: ArrayBuffer | LazyBund
     // A page reload would cut it off (work.ts).
     const endWork = startWork();
     pending = (async () => {
+      if (await cloudHolds(did, hash)) return;
       try {
-        await cloudJson(`${base}/${hash}/info`);
-      } catch (e) {
-        if (!(e instanceof CloudError) || e.code !== "not-found") throw e;
-        try {
-          if (bundle instanceof ArrayBuffer || !bundle.url || !(await uploadBig(base, bundle.url, hash))) {
-            const body = bundle instanceof ArrayBuffer ? bundle : await bundle.load();
-            await cloudJson(base, { method: "POST", body, headers: { "content-type": "application/octet-stream" } });
-          }
-        } catch (no) {
-          if (no instanceof CloudError && !MOMENTARY.has(no.code)) refusedUploads.set(key, { said: no, at: Date.now() });
-          throw no;
+        if (bundle instanceof ArrayBuffer || !bundle.url || !(await uploadBig(base, bundle.url, hash))) {
+          const body = bundle instanceof ArrayBuffer ? bundle : await bundle.load();
+          await cloudJson(base, { method: "POST", body, headers: { "content-type": "application/octet-stream" } });
         }
+      } catch (e) {
+        if (e instanceof CloudError && e.final) refusedUploads.set(key, { said: e, at: Date.now() });
+        throw e;
       }
       uploaded.add(key);
     })().finally(() => {
@@ -404,7 +407,7 @@ export async function ensureUploaded(did: string, bundle: ArrayBuffer | LazyBund
     uploading.set(key, pending);
   }
   await pending;
-  return holds();
+  return hash;
 }
 
 /** A bundle the cloud stores, by hash; checked against the hash before it is used. */

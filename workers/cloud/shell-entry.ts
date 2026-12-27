@@ -1073,14 +1073,14 @@ export class ShellEntry extends WorkerEntrypoint<Env> {
         if (!BUNDLE_HASH.test(hash) || !upload || !Number.isInteger(n) || n < 1 || n > MAX_PARTS_BUNDLE_BYTES / BUNDLE_PART_BYTES) {
           return fail("bad-request", "Name the upload and the part: ?hash=&upload=&part=.", 400);
         }
-        if (!(await (await this.#storeOf(did)).partOpen(hash, upload, n))) return fail("no-upload", "That upload isn't open: start it again.", 404);
+        if (!(await (await this.#storeOf(did)).partOpen(hash, upload, n))) return fail("no-upload", "That upload isn't open: start it again.", 503);
         const bytes = await readRequestCapped(request, BUNDLE_PART_BYTES);
         if (!bytes) return fail("too-big", `A part is at most ${BUNDLE_PART_BYTES >> 20} MB.`, 413);
         try {
           const { etag } = await this.env.BLOBS.resumeMultipartUpload(bundleKey(did, hash), upload).uploadPart(n, bytes);
           return json({ etag });
         } catch (e) {
-          return fail("no-upload", `That upload isn't open: ${e instanceof Error ? e.message : String(e)}`, 404);
+          return fail("no-upload", `That upload isn't open: ${e instanceof Error ? e.message : String(e)}`, 503);
         }
       }
       // A start says its whole size (beginParts holds it to that); its end only names the parts.

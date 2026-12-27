@@ -141,7 +141,7 @@ async function sendToCloud(app: BackendApp, url: URL, method: string, headers: H
     const needsUpload = !(method === "GET" && /^\/(actors|trash)$/.test(path)) && !shellOnlyCall(path, method) && !aboutFile;
     await Promise.all([token(app.did, false), needsUpload && ensureUploaded(app.did, uploadOf(app)), app.added && tellAgreed(app)]);
     let res = await go();
-    // The cloud lost this build since it was last seen there (ensureUploaded): whatever the call, it goes up again, once.
+    // The cloud lost this build since this page saw it there (ensureUploaded): whatever the call, it goes up again, once.
     if (res.status === 409) {
       const said = (await res.clone().json().catch(() => null)) as { error?: string; hash?: string } | null;
       const hash = await hashOf(app);
@@ -198,8 +198,7 @@ function cloudSide(app: BackendApp): CloudSide {
 export async function uploadedBuild(app: BackendApp, again = false): Promise<string> {
   await checkSignedIn();
   if (again) forgetUploaded(app.did, await hashOf(app));
-  // The first call that names it finds out whether the cloud still has it (allowBuildNetwork), but for one not pressed yet.
-  const [hash] = await Promise.all([ensureUploaded(app.did, uploadOf(app), app.unpressed), app.added && tellAgreed(app)]);
+  const [hash] = await Promise.all([ensureUploaded(app.did, uploadOf(app)), app.added && tellAgreed(app)]);
   await allowBuildNetwork(app, hash);
   return hash;
 }
@@ -1000,7 +999,7 @@ export function serveBackend(
       const [, hash] = await Promise.all([
         token(app.did),
         hashOf(app),
-        ensureUploaded(app.did, uploadOf(app), true),
+        ensureUploaded(app.did, uploadOf(app)),
       ]);
       // The proof names the dial as an https request (its htu), so it is signed for the URL as it is here.
       const dialed = new URL(url);

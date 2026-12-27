@@ -4,8 +4,10 @@
 // it goes. An app removed here, or a file this device no longer has, starts nothing.
 //
 // Kept on this device, one person's at a time, until they sign out (cloud.ts signOut).
-import { accountNow, appToken, loadAccount } from "./cloud";
+import { appWithBundleId } from "./apps";
+import { accountNow, appToken, cloudHolds, loadAccount } from "./cloud";
 import { deviceStore } from "./device-store";
+import { appHash } from "./hosted";
 import { listLiveFiles, type LiveFile } from "./live-files";
 import { cancelPreload, keepOpening, preload } from "./opening";
 
@@ -60,8 +62,12 @@ export function startAsLast(key: string, path?: string): { opens(actor: string |
   let started: { file: LiveFile; release: () => void } | undefined;
   void (async () => {
     // Every call to the file goes with its app's token, which the cloud gives to whoever is signed in: asked for beside that.
-    const { at } = last.read();
-    if (at[key]) void appToken(at[key].did).catch(() => {});
+    const at = last.read().at[key];
+    if (at) {
+      void appToken(at.did).catch(() => {});
+      // And names its build, which the cloud must hold.
+      void appWithBundleId(at.did).then(async (app) => app && cloudHolds(at.did, await appHash(app))).catch(() => {});
+    }
     await loadAccount();
     const file = await lastOpened(key);
     if (over || !file) return;

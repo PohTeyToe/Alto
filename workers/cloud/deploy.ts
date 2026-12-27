@@ -8,11 +8,10 @@ import { parseSignedBundle, verifyOne } from "../dashboard/src/lib/swbn/integrit
 import { parseKey } from "../dashboard/src/lib/swbn/keys";
 import { manifestInfo, type Api, type BackendInfo, type Heritage, type ConnectionsInfo, type OpenWebInfo, type ServerInfo } from "../dashboard/src/lib/swbn/manifest";
 import type { RoleName } from "../dashboard/src/lib/roles";
-import { BundleRangeError, checkAllFiles, RangeBundle, rangeManifest, readHead, truncated, verifyHead, type RangeHead, type RangeSource } from "../dashboard/src/lib/swbn/range";
+import { BundleRangeError, checkAllFiles, outage, RangeBundle, rangeManifest, readHead, truncated, verifyHead, type RangeHead, type RangeSource } from "../dashboard/src/lib/swbn/range";
 import { hex } from "../dashboard/src/lib/swbn/digest";
 import { asRelease, compareReleases, type Release } from "../dashboard/src/lib/swbn/release";
 import { verifyBundle, verifyRangeHead, type VerifiedBundle } from "../dashboard/src/lib/swbn/verify";
-import { VerifyError } from "../dashboard/src/lib/swbn/verify-error";
 import { pathOfUrl, readWbn } from "../dashboard/src/lib/swbn/wbn";
 import { BUNDLE_MAX_BYTES } from "../dashboard/src/lib/swbn/updates";
 
@@ -97,6 +96,12 @@ export class DeployError extends Error {
 }
 
 
+/** A check's refusal. Whoever publishes the app out of reach, or the bundle's bytes, is none: the check wasn't made. */
+function unchecked(e: unknown): DeployError {
+  const code = (e as { code?: string }).code ?? "verify";
+  return new DeployError(e instanceof Error ? e.message : String(e), code, code === "publisher-unavailable" || outage(e) ? 503 : code === "rollback" ? 409 : 400);
+}
+
 /**
  * Verifies a signed bundle for deployment: its head, every file and
  * signature, alto.did, label(DID) and the DID's current
@@ -144,8 +149,7 @@ export async function verifyDeploy(
       fetcher,
     });
   } catch (e) {
-    const code = e instanceof VerifyError ? e.code : ((e as { code?: string }).code ?? "verify");
-    throw new DeployError(e instanceof Error ? e.message : String(e), code, code === "rollback" ? 409 : 400);
+    throw unchecked(e);
   }
   // One read of the .wbn for every file the record needs.
   const { byPath } = readWbn(verified.inner);
@@ -172,11 +176,12 @@ export async function verifyDeployRange(
   try {
     verified = await verifyRangeHead(head, manifestInfo(await rangeManifest(bundle)), { fetcher });
   } catch (e) {
-    const code = e instanceof VerifyError || e instanceof BundleRangeError ? e.code : ((e as { code?: string }).code ?? "verify");
-    throw new DeployError(e instanceof Error ? e.message : String(e), code);
+    throw unchecked(e);
   }
   // What is stored must be byte for byte what was signed: each file hashes to the hash its head lists.
   await checkAllFiles(source, head).catch((e) => {
+    // The bytes couldn't be read: no check said no.
+    if (!(e instanceof BundleRangeError)) throw e;
     throw new DeployError(e instanceof Error ? e.message : String(e), "verify");
   });
   const entry = (main: string) => {
@@ -223,7 +228,7 @@ export async function verifyPartsHead(
   try {
     ({ keys } = await checkIdentity(did, await verifyHead(head), { fetcher }));
   } catch (e) {
-    throw new DeployError(e instanceof Error ? e.message : String(e), (e as { code?: string }).code ?? "verify");
+    throw unchecked(e);
   }
   if (proof) {
     let held = false;
