@@ -7,7 +7,7 @@
 // first time an app on such a file asks for a token (brokerHelloFor), found as a site finds it (@alto-os/host's unstable_dbatBroker:
 // the host's /.well-known/openid-configuration), so the app's calls go to that host with a token of its own too.
 import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, createElement } from "react";
-import { useAccount } from "./cloud";
+import { loadAccount, useAccount } from "./cloud";
 import { brokerHello as hostBrokerHello, brokerNamed, unstable_dbatBroker, type DbatBroker as HostBroker } from "../../../../packages/host/src/dbat";
 import { fileHost, onShellHost } from "../../../../packages/sdk/src/dbat";
 import { clientMetadata } from "../../client-metadata";
@@ -20,10 +20,30 @@ import { wasSignedIn } from "./last-opened";
 export const BROKER_NAME = "dbat";
 
 let mounted = false;
+/** Asks that wait for the broker of somebody signed in (shellBroker). */
+const mountWaiters = new Set<() => void>();
+/** The longest that takes: the page draws it as soon as it knows who is signed in. */
+const MOUNT_MS = 5_000;
 
 /** Where an app finds the broker, while it's framed here; undefined otherwise (an app then has no host tokens). */
 export function brokerHello(): { frame: string; host: string } | undefined {
   return mounted ? { frame: BROKER_NAME, host: location.origin } : undefined;
+}
+
+/**
+ * brokerHello for an app that asks, once it is known who is signed in and their broker is framed. With none, whether that is
+ * because nobody is signed in, or something else (the account can't be read).
+ */
+export async function shellBroker(): Promise<{ dbat: { frame: string; host: string } } | { signedOut: boolean }> {
+  const { status } = await loadAccount();
+  if (status === "signed-in" && !mounted)
+    await new Promise<void>((resolve) => {
+      const done = () => (clearTimeout(late), mountWaiters.delete(done), resolve());
+      const late = setTimeout(done, MOUNT_MS);
+      mountWaiters.add(done);
+    });
+  const dbat = brokerHello();
+  return dbat ? { dbat } : { signedOut: status === "signed-out" };
 }
 
 /** The brokers of other hosts framed here, by the host's origin. */
@@ -283,6 +303,7 @@ export function DbatBroker() {
   const framed = signedIn || (account.status === "loading" && wasSignedIn());
   useEffect(() => {
     mounted = signedIn;
+    if (mounted) for (const done of [...mountWaiters]) done();
     return () => void (mounted = false);
   }, [signedIn]);
   useEffect(() => {
