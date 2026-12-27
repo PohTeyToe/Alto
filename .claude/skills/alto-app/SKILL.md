@@ -132,7 +132,7 @@ most 1 MB sends each in one request, with no parts. A model call is `alto.Langua
 (`apps/code/src/language-model.ts`). A plain link to another site opens in a new tab by itself, as
 `alto.openExternal` does, and a mail or phone link in the person's own program, so an app
 needs no link handler of its own; one it does need leaves those alone. `alto.openExternal` opens `https` links only; when
-it refuses, never open the page another way: the person may just have said no. The SDK is `packages/sdk/README.md`.
+it refuses, never open the page another way: the person may just have said no. The SDK's reference is `apps/examples/gallery/api/03-app-sdk/`, from `01-app-sdk.md` on.
 
 **Code.** Less is more correct: no option nobody asked for, no dependency the repo doesn't have. Match the comments in
 `apps/baseline`. No tests in the repo: write checks in a temporary folder. A helper a second app needs goes in

@@ -254,4 +254,4 @@ setTimeout(() => URL.revokeObjectURL(url), 60_000);
 ## Other host services
 
 - [Service connections](#/connections/from-a-liveworker) give the file `this.env.alto.connections` and a GitHub helper on supporting hosts. A file can also use [host-managed OAuth](04-sdk-integrations.md#oauth-for-one-file) (experimental).
-- `await this.env.alto.sealKey()` (experimental) returns a host-provided key for backend use or `undefined`. Keep it on the backend. Never send it to a page or include it in a bundle.
+- `await this.env.alto.sealKey()` (experimental) returns a host-provided key for backend use or `undefined`. Keep it on the backend. Never send it to a page or include it in a bundle. If a person gives your app a secret, such as their own API key, keep it in the backend sealed with this key, never in browser storage.

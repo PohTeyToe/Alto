@@ -24,6 +24,8 @@ const result = await pack({
 console.log(result.out, result.files, result.size);
 ```
 
+**With `[hash]`, an unsigned app starts with empty storage after every change.** Its identity is its URL, so each new name is a new app. Use a stable name like `dist/app.wbn` if the app keeps data. A signed app keeps its identity under any name.
+
 `pack` takes `PackOptions` with required `dir` and `out` strings. `PackResult` contains the absolute output path `out`, full hex `hash`, `size` in bytes, file count `files` and `manifest` when the packer generated one.
 
 ### What goes in

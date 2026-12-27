@@ -47,7 +47,7 @@ manifest, and packs it all into `dist/app.wbn`. `"mcp": true` makes each file an
 - With Statewire: the LiveWorker serves a Statewire host with `statewireFile` from `@alto-os/sdk/statewire`, and
   the page connects with `useStatewire` from `statewire` over `cloudTransport` from `@alto-os/sdk/statewire`.
   `examples/baseline/` is a whole app this way: `backend/src/index.ts` and `host.ts`, and `src/main.tsx`.
-- The page talks to Alto with `alto` from `@alto-os/sdk`; `packages/sdk/README.md` is its guide.
+- The page talks to Alto with `alto` from `@alto-os/sdk`; [App SDK](docs/api/03-app-sdk/01-app-sdk.md) is its guide.
 
 ## What else is here
 
@@ -56,4 +56,4 @@ manifest, and packs it all into `dist/app.wbn`. `"mcp": true` makes each file an
 | `docs/` | Start with [web apps as files](docs/02-web-apps-as-files.md). For a backend, see [live files](docs/07-app-development/03-live-files.md), [Statewire](docs/07-app-development/04-statewire.md) and [tools](docs/07-app-development/07-mcp.md). |
 | `docs/api/` | [App SDK](docs/api/03-app-sdk/01-app-sdk.md), file operations, build tools and platform reference. This kit includes the CLI’s developer commands only. |
 | `examples/baseline/`, `examples/draw/` | two Alto apps from Alto's own repository (their builds and `workspace:` dependencies are that repository's: read them, don't copy them) |
-| `packages/sdk/` | the SDK's guide and types, for reading: install `@alto-os/sdk` from npm |
+| `packages/sdk/` | the SDK as npm has it, with its types, for reading: install `@alto-os/sdk` from npm |

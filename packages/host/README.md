@@ -95,7 +95,7 @@ Open the local URL Vite prints. Look for **Guest counter is ready.** Press **Add
 ## Before sharing the page
 
 - **Use HTTPS.** For local development, serve the surrounding site over HTTP on `localhost` or `127.0.0.1`. An ordinary HTTP site at `team.localhost` can’t frame the app. [If the frame stays blank](https://alto-os.com/docs/embed-an-app#if-the-frame-stays-blank).
-- **Keep a stable identity.** An unsigned app takes its identity from the bundle URL without the query or fragment. A signed app keeps its identity across URLs. Each surrounding site still gets a separate copy. [Sign and serve a bundle](https://alto-os.com/docs/embed-an-app#serve-a-signed-bundle).
+- **Keep a stable identity.** An unsigned app takes its identity from the bundle URL without the query or fragment, so a file name with a content hash starts it with empty storage at every release. A signed app keeps its identity across URLs. Each surrounding site still gets a separate copy. [Sign and serve a bundle](https://alto-os.com/docs/embed-an-app#serve-a-signed-bundle).
 - **Check what the app needs.** An ordinary website embed has no Alto files, LiveWorkers, sharing or voice service. Save important work to your own backend. Browser storage can disappear.
 - **Choose permissions.** A site can offer AI and clipboard access. React can ask visitors. With `embedApp`, provide [`onPermissionRequest`](https://alto-os.com/docs/host-api#permission-prompts). Reloading the page clears the visitor’s answers.
 - **AI needs a service.** Keep provider keys and spending controls on your server. [Try a simulated response](https://alto-os.com/docs/provide-ai#try-a-local-response).
