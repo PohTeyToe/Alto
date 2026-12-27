@@ -53,15 +53,19 @@ Suppose you sent an edit link to Jo and Sam. Jo joined. Sam hasn’t opened it y
 
 If Alto notifies you that an administrator changed someone’s access, check **People**. As the owner, you can change the role or remove them. [See who can read your files](../04-help/02-your-data.md#who-can-read-a-file).
 
-Review any remaining [**Connected agents**](../03-ai-and-agents/06-connect-an-agent.md#revoke-access). If you [opened the file to the web](#if-a-file-is-open-to-the-web), close that access separately.
+To stop an agent and keep Jo on the file, choose **Revoke** beside the agent under [**Connected agents**](../03-ai-and-agents/06-connect-an-agent.md#revoke-access). Jo can reconnect an agent while they have access. If you change Jo to **Viewer**, their agents can have at most **Viewer** access too.
+
+If you [opened the file to the web](#if-a-file-is-open-to-the-web), close that access separately.
 
 On a file someone else owns, choose **Leave** to give up your access. Your saved edits stay in the file. To come back, you’ll need access again from the owner or a working link.
 
 ## If a file is open to the web
 
-Some apps can ask you to allow connections from the open web. Git, other services and programs can then reach that file without signing in to Alto. The app decides how to handle them. People can’t open the file in a browser this way. To show it to someone, share it. Only allow this when you trust the app and intend to make the file reachable that way.
+Some apps ask to let other services reach a file without signing in to Alto. A service might send updates through a **webhook** or use Git to read the file. Only allow this for an app you trust. To let someone open the file in their browser, [invite them](#invite-someone).
 
-To stop these requests, open the file’s menu in **Library** and choose **Close to the web**. This also stops services that send updates to the file and invalidates temporary download addresses the app made for programs. Moving the file to Trash does the same. Opening it to the web again won’t bring the old addresses back.
+To stop incoming requests, open the file’s menu in **Library** and choose **Close to the web**. Check **Get info → Access** on the same file. The **Open to the web** row should be gone.
+
+Closing access or moving the file to Trash also invalidates temporary download addresses the app made for programs. Opening it to the web again won’t bring the old addresses back.
 
 Check **Share** separately for people, links and [connected agents](../03-ai-and-agents/06-connect-an-agent.md#revoke-access).
 
