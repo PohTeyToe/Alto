@@ -6,6 +6,14 @@ Versions below 0.0.1 (0.0.50 and down) were published as `@assistant-ui/appos`, 
 0.0.1 still had `appos()`, `withAppOS` (with `AppOSPluginOptions` and `AppOSNextOptions`) and the `appos:` messages,
 `x-appos-*` headers and `/__appos/` paths; 0.0.2 renamed them.
 
+## Unreleased
+
+Alto itself changed, for every app, whatever version it is built with:
+
+- In the Alto cloud a WebSocket to your backend ends with the token it was opened with, with close code `4401`: about
+  every 10 minutes for a page, every hour for a command line or an agent. Connect again when a socket closes.
+  `cloudTransport` does so by itself. An event stream of your own isn't ended.
+
 ## 0.0.11
 
 - `alto-sdk pack` and `pack()` link the web app manifest in the bundle's `index.html` when the page doesn't: the default

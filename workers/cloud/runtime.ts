@@ -72,7 +72,7 @@ export const noMethod = (answer: unknown): string | undefined => {
 const RUNTIME = String.raw`
 import { AsyncLocalStorage } from "node:async_hooks";
 import { DurableObject } from "cloudflare:workers";
-import { OBJECT_PROTO, ITERATOR_PROTO, ITERATOR_TO_ARRAY, SYMBOL_ITERATOR, SYMBOL_DISPOSE, PROMISE, REJECT, ERROR, ALS_GET, ALS_RUN, IS_ARRAY, JSON_PARSE, JSON_STRINGIFY, DATE_NOW, SLICE, STARTS_WITH, WS_CLOSE, WS_LISTEN, WS_STATE, HEADERS_GET, REQUEST_HEADERS, STRING_SPLIT, REGEXP_EXEC, acceptedSockets, apply, construct, create, defineProperty, freeze, getOwnPropertyDescriptor, getPrototypeOf, hasOwn, ownKeys, setPrototypeOf } from "./alto-prims.js";
+import { OBJECT_PROTO, ITERATOR_PROTO, ITERATOR_TO_ARRAY, SYMBOL_ITERATOR, SYMBOL_DISPOSE, PROMISE, REJECT, ERROR, ALS_GET, ALS_RUN, IS_ARRAY, JSON_PARSE, JSON_STRINGIFY, DATE_NOW, SLICE, STARTS_WITH, WS_CLOSE, WS_LISTEN, WS_STATE, HEADERS_GET, REQUEST_HEADERS, STRING_SPLIT, REGEXP_EXEC, SET_TIMEOUT, CLEAR_TIMEOUT, acceptedSockets, onAccepted, apply, construct, create, defineProperty, freeze, getOwnPropertyDescriptor, getPrototypeOf, hasOwn, ownKeys, setPrototypeOf } from "./alto-prims.js";
 import * as app from "./app.js";
 
 const RESERVED = new Set(__RESERVED__);
@@ -588,6 +588,9 @@ const SESSION_RE = /^as_[A-Za-z0-9_-]{22}$/;
 const sessionOf = (via, id) => (via === "mcp" && matches(SESSION_RE, id) ? { session: freeze({ id }) } : {});
 // An agent's grant on this file (x-alto-grant): its WebSockets carry it, so revoking it closes them.
 const GRANT_RE = /^[A-Za-z0-9_-]{16}$/;
+// How long past its end (x-alto-expires) a token is still taken (token.ts SKEW_S), and so a WebSocket opened with it stays
+// open: Statewire ends its own at the token's end, with a word to its page.
+const SKEW_MS = 60_000;
 // The agent a host's login names (x-alto-agent): the caller is that agent of the user's.
 const AGENT_RE = __AGENT_NAME__;
 const agentOf = (agent) => (typeof agent === "string" && AGENT_RE.test(agent) ? { agent } : {});
@@ -629,6 +632,7 @@ function stampOf(headers) {
   const via = get("x-alto-via");
   const grant = get("x-alto-grant");
   const ticket = get("x-alto-ticket");
+  const until = +(get("x-alto-expires") ?? 0);
   // The app's own page, on its direct call: the origin the platform checked against the app's token (env.alto.origins).
   const origin = get("x-alto-origin");
   return {
@@ -643,6 +647,7 @@ function stampOf(headers) {
     ...(grant && matches(GRANT_RE, grant) ? { grant } : {}),
     ...(ticket && matches(TICKET_RE, ticket) ? { ticket } : {}),
     ...(typeof origin === "string" && origin ? { origin } : {}),
+    ...(until > 0 ? { until: until + SKEW_MS } : {}),
   };
 }
 /** Whether re (no g or y flag) matches s, with RegExp's exec as it was before app code ran. */
@@ -1170,7 +1175,24 @@ function realOf(ctx) {
   return REAL;
 }
 
-// A socket's person, as the platform tagged it at accept: who opened it, their roles, how (via) and which agent.
+/** Closes ws, whose token has run out: its page or program connects again with a new one, which only a sign-in that still stands gets. */
+function expire(ws) {
+  try {
+    apply(WS_CLOSE, ws, [4401, "token expired"]);
+  } catch {}
+}
+// A socket the app accepts itself ends with the token it was opened with, whenever it is accepted. It keeps the file in
+// memory while it is open, so a timer costs nothing until then, and goes once it has closed (as its own state says: the app
+// can dispatch a close event itself).
+onAccepted((ws, inAccept) => {
+  const until = own(inAccept(current), "until");
+  if (!until) return;
+  const timer = apply(SET_TIMEOUT, globalThis, [() => expire(ws), until - DATE_NOW()]);
+  apply(WS_LISTEN, ws, ["close", () => apply(WS_STATE, ws, []) !== 1 && apply(CLEAR_TIMEOUT, globalThis, [timer])]);
+});
+
+// A socket's person, as the platform tagged it at accept: who opened it, their roles, how (via), which agent, and until
+// when the token they opened it with is taken (epoch ms).
 // The platform's tags keep "appos." from before the Alto rename: hibernated sockets hold them.
 const CALLER_TAG = "appos.caller:";
 /** How often the supervisor hears that WebSocket messages keep changing the file (#wrote). */
@@ -1222,6 +1244,8 @@ function wrap(Base, name) {
           const who = { __proto__: null, user, roles: copy(roles) };
           if (via) who.via = via;
           if (agent) who.agent = agent;
+          const until = own(store, "until");
+          if (until) who.until = until;
           push(all, CALLER_TAG + JSON_STRINGIFY(who));
         }
         if (typeof grant === "string" && grant) push(all, "appos.grant:" + grant);
@@ -1366,6 +1390,24 @@ function wrap(Base, name) {
       return typeof grant === "string" && matches(GRANT_RE, grant) ? this.#close("grant", grant, "access revoked") : 0;
     }
     /**
+     * Closes (4401) each hibernatable WebSocket whose token has run out. Answers when the next one's does, for the
+     * supervisor to call again then (a timer here would keep the file from hibernating), or null. Those the app accepted
+     * itself have a timer each (onAccepted).
+     */
+    __altoCloseExpired() {
+      if (this.#unattached()) return UNATTACHED_ANSWER;
+      const now = DATE_NOW();
+      let next = null;
+      const sockets = call("getWebSockets", this.#ctx, "getWebSockets", []);
+      for (let i = 0; i < sockets.length; i++) {
+        const until = own(this.#who(sockets[i]).who, "until");
+        if (typeof until !== "number" || apply(WS_STATE, sockets[i], []) !== 1) continue;
+        if (until <= now) expire(sockets[i]);
+        else if (next === null || until < next) next = until;
+      }
+      return next;
+    }
+    /**
      * After a WebSocket's message: rows written since the last look are a change to the file, which no request tells the
      * supervisor of. It hears so (platform.changed) at once, then at most every TELL_CHANGED_MS while they go on.
      */
@@ -1410,12 +1452,8 @@ function wrap(Base, name) {
     webSocketError(ws, error) {
       return this.#socket("webSocketError", ws, [ws, error]);
     }
-    #socket(name, ws, args) {
-      // Closed here already (#close): what its other side still sends isn't heard (as inContext in alto-prims.js).
-      if (name === "webSocketMessage" && apply(WS_STATE, ws, []) !== 1) return undefined;
-      const app = this.#app;
-      const fn = app[name];
-      if (typeof fn !== "function") return undefined;
+    /** What the platform tagged a hibernatable WebSocket with at accept: its person (CALLER_TAG) and their agent's grant. */
+    #who(ws) {
       let tags = [];
       try {
         tags = call("getTags", this.#ctx, "getTags", [ws]) ?? [];
@@ -1429,6 +1467,15 @@ function wrap(Base, name) {
           } catch {}
         } else if (starts(tags[i], "appos.grant:")) grant = after(tags[i], "appos.grant:");
       }
+      return { who, grant };
+    }
+    #socket(name, ws, args) {
+      // Closed here already (#close): what its other side still sends isn't heard (as inContext in alto-prims.js).
+      if (name === "webSocketMessage" && apply(WS_STATE, ws, []) !== 1) return undefined;
+      const app = this.#app;
+      const fn = app[name];
+      if (typeof fn !== "function") return undefined;
+      const { who, grant } = this.#who(ws);
       const store =
         who && typeof who.user === "string" && who.user
           ? {
@@ -1626,6 +1673,8 @@ export const ERROR = Error;
 export const IS_ARRAY = Array.isArray;
 export const JSON_PARSE = JSON.parse;
 export const DATE_NOW = Date.now;
+export const SET_TIMEOUT = setTimeout;
+export const CLEAR_TIMEOUT = clearTimeout;
 export const JSON_STRINGIFY = JSON.stringify;
 export const STARTS_WITH = String.prototype.startsWith;
 export const SLICE = String.prototype.slice;
@@ -1701,8 +1750,32 @@ method("accept", function accept(...args) {
   const id = "s" + opened++;
   // The platform's own record, never handed out: acceptedSockets gives the app a frozen copy of it.
   open[id] = { __proto__: null, ws: this, run };
+  if (APPLY(SET_HAS, paired, [this])) told?.(this, run);
   return out;
 });
+// The sockets made here for whoever connects to the file: not one to another server, which the app accepts as well
+// (fetch's response.webSocket) and which is its own, whoever's request opened it.
+const paired = new WeakSet();
+const SET_HAS = WeakSet.prototype.has;
+const SET_ADD = WeakSet.prototype.add;
+if (globalThis.WebSocketPair)
+  globalThis.WebSocketPair = new Proxy(globalThis.WebSocketPair, {
+    construct(Pair, args) {
+      const pair = construct(Pair, args);
+      APPLY(SET_ADD, paired, [pair[0]]);
+      APPLY(SET_ADD, paired, [pair[1]]);
+      return pair;
+    },
+  });
+let told;
+/** Calls fn with each socket of a WebSocketPair the app accepts from now on and the run of its accept's context, before any fn given earlier. */
+export function onAccepted(fn) {
+  const before = told;
+  told = (ws, run) => {
+    fn(ws, run);
+    before?.(ws, run);
+  };
+}
 /** A listener that runs in its socket's accept context, once accepted: one per socket and listener, so a remove finds it. */
 function inContext(ws, listener) {
   if (typeof listener !== "function" && (listener === null || typeof listener !== "object")) return listener;

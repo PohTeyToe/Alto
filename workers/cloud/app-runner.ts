@@ -543,7 +543,7 @@ export class AppRunner extends DurableObject<Env> {
       exec: (query, ...params) => storage.sql.exec(query, ...params).toArray() as Record<string, unknown>[],
       setAlarm: (at) => {
         const maker = this.#kv.get<Maker>("maker");
-        const next = Math.min(at ?? Infinity, maker ? maker.at + BLANK_KNOWN_MS : Infinity, this.#kv.get<Unindexed>("unindexed")?.at ?? Infinity);
+        const next = Math.min(at ?? Infinity, maker ? maker.at + BLANK_KNOWN_MS : Infinity, this.#kv.get<Unindexed>("unindexed")?.at ?? Infinity, this.#kv.get<number>("sockets-until") ?? Infinity);
         return next === Infinity ? storage.deleteAlarm() : storage.setAlarm(next);
       },
       log: (event, fields) => log(event, { app: this.#meta()?.app, ...fields }),
@@ -895,10 +895,11 @@ export class AppRunner extends DurableObject<Env> {
     const page = call.direct ? request.headers.get("origin") : null;
     if (page) headers.set("x-alto-origin", page);
     else headers.delete("x-alto-origin");
-    // A socket lives past the token it was opened with, which a request's call never does: when that runs out, for
-    // Statewire's attach to end then and the page to come back with a new one (@alto-os/sdk/statewire).
-    const upgrade = headers.get("upgrade")?.toLowerCase() === "websocket";
-    if (upgrade && call.direct?.exp) headers.set("x-alto-expires", String(call.direct.exp * 1000));
+    // When the token this came with runs out. Statewire's attach and any WebSocket stay open past the request and end then,
+    // and their page or program comes back with a new token: Statewire's by itself (@alto-os/sdk/statewire), a WebSocket by
+    // the runtime. An app's other event streams (an answer being written) go on until the app ends them.
+    const { exp } = call.direct ?? call.agent ?? call;
+    if (exp) headers.set("x-alto-expires", String(exp * 1000));
     else headers.delete("x-alto-expires");
     // The file whose call this is (Call.from): env.alto.caller().from.
     if (call.from) headers.set("x-alto-from", call.from.file);
@@ -948,8 +949,10 @@ export class AppRunner extends DurableObject<Env> {
     }
     if (res === "over") return tooBig(pushLimit!);
     if (write) this.#noteChange();
-    // An agent's event stream ends when its token does. Its WebSockets stay open past the token, and close when the
-    // grant is revoked (#agentGone) or the person's access changes (#closeConnections).
+    // Hibernatable WebSockets it opened end with its token by a wake (#closeExpired).
+    if (res.status === 101 && exp) await this.#closeExpired();
+    // An agent's event stream ends when its token does. All it has open ends when the grant is revoked (#agentGone) or
+    // the person's access changes (#closeConnections).
     const access = {
       holds: () => this.#roleNow(user) === (roleThen ?? null) && (!agent || this.#agents().get(agent.id) !== undefined),
       refused: () => (agent ? agentRefused() : fail("access-changed", "Your access to this file changed while it answered. Try again.", 403)),
@@ -3448,6 +3451,34 @@ export class AppRunner extends DurableObject<Env> {
     await this.#withFacet(fn).catch((e) => log("socket-close-error", { app: meta.app, message: e instanceof Error ? e.message : String(e) }));
   }
 
+  /**
+   * Closes the hibernatable WebSockets whose token has run out, and wakes the file when the next one's does ("sockets-until").
+   * Statewire's aren't hibernatable, so a file that has only those is never woken for this.
+   */
+  async #closeExpired() {
+    const meta = this.#deliverable();
+    let next: unknown = null;
+    try {
+      if (meta) next = await this.#withFacet((facet) => facet.__altoCloseExpired());
+    } catch (e) {
+      // Not told which have run out: all of them close, with the facet, and dial again.
+      log("socket-close-error", { app: meta!.app, message: e instanceof Error ? e.message : String(e) });
+      this.#endFacet(FACET_RESTARTED);
+    }
+    if (typeof next !== "number") return void this.#kv.delete("sockets-until");
+    this.#kv.put("sockets-until", next);
+    await this.#wakeForSockets();
+  }
+
+  /** Wakes the file by "sockets-until" (alarm). Without one it does nothing. */
+  async #wakeForSockets(): Promise<void> {
+    const set = this.#kv.get("sockets-until") === undefined ? null : await this.ctx.storage.getAlarm();
+    const next = this.#kv.get<number>("sockets-until");
+    if (next === undefined || (set !== null && set <= next)) return;
+    this.#schedulesOnce?.forget();
+    await this.ctx.storage.setAlarm(next);
+  }
+
   /** Counts one more under `key` in this window of `ms` (a minute, an hour): true once past `limit`. */
   #over(key: string, ms: number, limit: number): boolean {
     const at = Math.floor(Date.now() / ms);
@@ -4687,9 +4718,11 @@ export class AppRunner extends DurableObject<Env> {
       const left = this.#meta() && this.#kv.get<Unindexed>("unindexed");
       if (left) this.#kv.put("unindexed", { ...left, tries: left.tries + 1, at: Date.now() + Math.min(INDEX_WAIT_MS * 4 ** (left.tries + 1), INDEX_WAIT_MAX_MS) } satisfies Unindexed);
     }
+    if (Date.now() >= (this.#kv.get<number>("sockets-until") ?? Infinity)) await this.#closeExpired();
     await this.#woken();
     // Whatever wake that left, or none.
     await this.#wakeForIndex();
+    await this.#wakeForSockets();
   }
 
   /** What else the file woke for. */

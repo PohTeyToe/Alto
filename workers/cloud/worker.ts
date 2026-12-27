@@ -1562,6 +1562,8 @@ export interface Call {
    * which the shell strips of x-alto-* headers: only these change who a file is shared with or join a link.
    */
   shell?: true;
+  /** When the token of a call through the shell, or a CLI's, runs out (epoch seconds); an app's own is `direct`'s, an agent's `agent`'s. */
+  exp?: number;
   /** The app's own call from its origin, with its DBAT token (AppEntry): it never passed through a shell. `exp`: when that token runs out (epoch seconds). */
   direct?: { exp: number };
   /** The browser whose shell made or carried the call (DEVICE_HEADER). */

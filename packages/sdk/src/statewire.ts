@@ -99,8 +99,8 @@ const refused = () => new Response(null, { status: 403 });
  *     open web) is refused with 403. Identity is read from httpHeaders only (statewire 0.28.3 split them: those are
  *     the request's own, what the supervisor set; clientHeaders are the client's first frame), so a client can never
  *     name a user.
- *     A socket's attach lasts as long as the app's token it was opened with (x-alto-expires, the supervisor's): the page
- *     then attaches again with a new one, as each request over HTTP carries its own.
+ *     An attach lasts as long as the token it was opened with (x-alto-expires, the supervisor's): the page then attaches
+ *     again with a new one.
  *   - allowedOrigins: an attach that carries an Origin must come from one of env.alto.origins; with no
  *     list, none is let in (a CLI or an agent sends no Origin, so it isn't asked).
  */
