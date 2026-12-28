@@ -1529,11 +1529,18 @@ function Sheet({ file, state, canEdit, people, members, onMembers, cursors, onWh
   /** Its files as they run since Run was pressed: no example runs before. */
   const [ran, setRan] = useState<Ran>();
   const edited = useMemo(() => !!ran && ran.files !== files && JSON.stringify(ran.files) !== JSON.stringify(files), [ran, files]);
+  /** The files with what was typed last in them, which may still be on its way. Read before the Code tab goes, and its fields with it. */
+  const asTyped = () => (unsaved.size ? files.map((f) => ({ ...f, text: unsaved.get(f.path) ?? f.text })) : files);
   const run = () => {
-    // With what was typed last, which may still be on its way.
-    const now = unsaved.size ? files.map((f) => ({ ...f, text: unsaved.get(f.path) ?? f.text })) : files;
+    const now = asTyped();
     turn(false);
     setRan({ files: now });
+  };
+  /** Back on Preview, a page that runs goes on with what was changed. */
+  const onCode = (code: boolean) => {
+    const now = asTyped();
+    turn(code);
+    if (!code && ran && JSON.stringify(ran.files) !== JSON.stringify(now)) setRan({ files: now });
   };
   /** The files this person took away here, or renamed: what was last typed in one doesn't bring it back. */
   const [taken] = useState(() => new Set<string>());
@@ -1900,7 +1907,7 @@ function Sheet({ file, state, canEdit, people, members, onMembers, cursors, onWh
               edited={edited}
               running={!!ran}
               scripted
-              onCode={(code) => (turn(code), !code && edited && setRan({ files }))}
+              onCode={onCode}
               onRun={run}
               onStop={() => setRan(undefined)}
             />
