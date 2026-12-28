@@ -356,7 +356,7 @@ export function watchUse(painted: () => boolean): () => { idle: number; waiting?
 
   // Calls. The answers themselves are untouched, but for Statewire's stream (readAnswers): the browser's own record of a
   // load says when a streamed one ended.
-  type Load = { url: string; at: number; signal?: AbortSignal | null; aborted?: () => void };
+  type Load = { url: string; at: number; over?: true; signal?: AbortSignal | null; aborted?: () => void };
   const calls = new Set<Load>();
   /**
    * What the page waits for, of every kind that can bring it something (`loading`):
@@ -367,31 +367,53 @@ export function watchUse(painted: () => boolean): () => { idle: number; waiting?
    * Only until the page has painted: nobody asks after that, and a page that runs for hours keeps nothing here.
    */
   const awaited = new Set<object>();
-  const bodies = new Set<Load>();
+  /**
+   * Every fetch of the last CALL_MAX_MS whose record hasn't come, oldest first, over or not: a record comes after an abort
+   * too (not in WebKit), and after a short answer. Without its own load here, it would end another one to the same URL.
+   */
+  const unrecorded = new Set<Load>();
+  /** The record of a load that was aborted or failed comes at once, or never (WebKit). */
+  const STOPPED_RECORD_MS = 2000;
+  /** Loads that started this close together can't be told apart by a record's start. */
+  const SAME_MS = 2;
   let recorded = false;
-  /** Nothing more is waited for from it (`loading`); a call may still run. */
-  const came = (load: Load) => {
-    awaited.delete(load);
-    bodies.delete(load);
+  /** Whose record it is: the load that started last before it, by the browser's clock of whole milliseconds. */
+  const loadOf = (entry: PerformanceEntry): Load | undefined => {
+    const fit = [...unrecorded].filter((l) => l.url === entry.name && l.at <= entry.startTime + 1);
+    const last = fit.at(-1);
+    return last && (fit.find((l) => l.over && last.at - l.at < SAME_MS) ?? last);
   };
   /** A load is over, wherever it is kept: its record came, it failed, or the page aborted it. */
   const ended = (load: Load) => {
-    came(load);
+    load.over = true;
+    awaited.delete(load);
     calls.delete(load);
     if (load.aborted) load.signal?.removeEventListener("abort", load.aborted);
+  };
+  /** Aborted or failed: its record still finds it for a moment. */
+  const stopped = (load: Load) => {
+    ended(load);
+    setTimeout(() => unrecorded.delete(load), STOPPED_RECORD_MS);
   };
   const waitFor = (what: object) => {
     if (!painted()) return void awaited.add(what);
     awaited.clear();
-    bodies.clear();
   };
   /** When the file's host was first out of reach, until an answer or a socket from it. */
   let lost: number | undefined;
   try {
     new PerformanceObserver((list) => {
       for (const entry of list.getEntries()) {
-        const load = [...calls, ...bodies].find((l) => l.url === entry.name && entry.startTime + 1 >= l.at);
-        if (load) ended(load);
+        const load = loadOf(entry);
+        if (!load) continue;
+        // WebKit makes one request of an XMLHttpRequest and a fetch to the same URL, and records it as the first's: what
+        // the fetch waited for may be here. A record of another kind says nothing more, and never ends a call.
+        if ((entry as PerformanceResourceTiming).initiatorType !== "fetch") {
+          awaited.delete(load);
+          continue;
+        }
+        unrecorded.delete(load);
+        ended(load);
       }
     }).observe({ type: "resource" });
     recorded = true;
@@ -400,25 +422,24 @@ export function watchUse(painted: () => boolean): () => { idle: number; waiting?
   }
   window.fetch = new Proxy(window.fetch, {
     apply(target, self, args: Parameters<typeof fetch>) {
-      const answer = Reflect.apply(target, self, args) as Promise<Response>;
       const load: Load = { url: "", at: performance.now() };
+      const answer = Reflect.apply(target, self, args) as Promise<Response>;
       waitFor(load);
       answer.then(
         (res) => {
           const type = res.headers.get("content-type") ?? "";
           if (awaited.has(load) && recorded && /^https?:/.test(load.url) && res.body && !/event-stream|ndjson/i.test(type)) {
-            bodies.add(load);
-            setTimeout(() => (calls.has(load) ? came(load) : ended(load)), RECORD_MAX_MS);
-          } else came(load);
+            setTimeout(() => awaited.delete(load), RECORD_MAX_MS);
+          } else awaited.delete(load);
           if (!res.body || !/event-stream|ndjson|text\/plain|octet-stream/i.test(type)) calls.delete(load);
           // WebKit keeps no record of an aborted load. The page gets nothing more of it, and can't send it again: what it
           // carried is saved or not as its answer said (carries), and moving the page changes nothing at its host.
-          if (load.signal?.aborted) return ended(load);
-          if (!bodies.has(load) && !calls.has(load)) return;
-          load.aborted = () => ended(load);
+          if (load.signal?.aborted) return stopped(load);
+          if (!awaited.has(load) && !calls.has(load)) return ended(load);
+          load.aborted = () => stopped(load);
           load.signal?.addEventListener("abort", load.aborted);
         },
-        () => ended(load),
+        () => stopped(load),
       );
       try {
         const [input, init] = args;
@@ -427,6 +448,11 @@ export function watchUse(painted: () => boolean): () => { idle: number; waiting?
         const url = new URL(req ? req.url : String(input), document.baseURI);
         url.hash = "";
         load.url = url.href;
+        for (const old of unrecorded) {
+          if (load.at - old.at < CALL_MAX_MS) break;
+          unrecorded.delete(old);
+        }
+        if (recorded && /^https?:/.test(load.url)) unrecorded.add(load);
         load.signal = init?.signal === undefined ? req?.signal : init.signal;
         // A call to a file's host has the app's token (@alto-os/sdk's directFetch).
         const headers = new Headers(init?.headers ?? req?.headers);
