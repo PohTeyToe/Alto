@@ -1,6 +1,7 @@
 // One person's typing laid over someone else's change to the same text (Slides' deck, a Markdown document): where
-// each changed it (stretch), and both changes in one text where they touch different parts (rebase).
-import { findAgain } from "./find-again";
+// each changed it (stretch), where the caret or a selection is after it (kept), and both changes in one text where they
+// touch different parts (rebase).
+import { beginAt, findAgain } from "./find-again";
 import { hunksOf } from "./line-hunks";
 
 /** Where `b` differs from `a`, two texts or two lists, as one stretch: from `from` in both, to `to` in `a` and `toB` in `b`. */
@@ -11,6 +12,28 @@ export function stretch(a: ArrayLike<string>, b: ArrayLike<string>) {
   let end = 0;
   while (end < n - from && a[a.length - 1 - end] === b[b.length - 1 - end]) end++;
   return { from, to: a.length - end, toB: b.length - end };
+}
+
+/**
+ * Where a selection in `was` is in `now`, which someone else changed: outside what changed, with the text around it;
+ * inside, found again by the text it had and around it (findAgain). Not found once, a caret closes up where the change
+ * ends, and a selection is undefined: put anywhere, typing over it would replace the wrong text or none.
+ */
+export function kept(was: string, now: string, start: number, end: number): [number, number] | undefined {
+  const changed = stretch(was, now);
+  // Text put in right at a selection's start (or after a start it shares: "- Limes" before a selected "- Beans") goes
+  // before it, not into it; a caret stays before such text.
+  const d = start < end && start < changed.from ? beginAt(was, now, changed, start) : changed;
+  if (end <= d.from) return [start, end];
+  if (start >= d.to) {
+    const shift = d.toB - d.to;
+    return [start + shift, end + shift];
+  }
+  // Both endpoints can survive even when someone replaced every word between them.
+  const found = findAgain(was, now, start, end);
+  if (found !== undefined) return [found, found + end - start];
+  if (start < end) return undefined;
+  return [d.toB, d.toB];
 }
 
 type Rebased = { lost?: undefined; text: string; move: (offset: number) => number } | { lost: true };

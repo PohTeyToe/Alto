@@ -9,12 +9,11 @@ import "./styles.css";
 import { alto, CloudError, type LiveText, type LiveWorker } from "@alto-os/sdk";
 import { isRetryable } from "alto-ui/retry";
 import { copyText, Button } from "alto-ui";
-import { beginAt, findAgain } from "alto-ui/find-again";
 import { useCanWrite } from "alto-ui/live";
 import { lay } from "alto-ui/lay";
 import { useMoveIn, type MoveIn, type MoveWords, type Part } from "alto-ui/move-in";
 import { MoveNotes } from "alto-ui/move-notes";
-import { holds, rebase } from "alto-ui/rebase";
+import { holds, kept, rebase } from "alto-ui/rebase";
 import { Unsaved } from "alto-ui/unsaved";
 import { useEffect, useMemo, useSyncExternalStore } from "react";
 import { createRoot } from "react-dom/client";
@@ -112,37 +111,6 @@ function nameFile() {
 }
 
 /**
- * Where the selection `start`–`end` in `was` is in `now`. Outside the stretch that changed, it moves with the text
- * around it; text put in right at its start goes before it, not into it (a caret stays before such text). Inside the
- * stretch (one save can change lines on both sides of it), it is found again by its text and the text around it, once
- * in both; else a caret closes up at the end of the new text there, and a selection is undefined: put anywhere, typing
- * over it would replace the wrong text or none.
- */
-function moved(was: string, now: string, start: number, end: number): [number, number] | undefined {
-  const n = Math.min(was.length, now.length);
-  let from = 0;
-  while (from < n && was[from] === now[from]) from++;
-  let same = 0;
-  while (same < n - from && was[was.length - 1 - same] === now[now.length - 1 - same]) same++;
-  let to = was.length - same;
-  // Text put in after a start it shares with the selection ("- Limes" before a selected "- Beans") begins at the
-  // selection, so it goes before it.
-  if (start < end && start < from) ({ from, to } = beginAt(was, now, { from, to, toB: now.length - same }, start));
-  same = was.length - to;
-  const at = (offset: number, isStart: boolean) =>
-    offset < from || (offset === from && !(isStart && start < end && to === from)) ? offset : offset >= to ? offset + now.length - was.length : undefined;
-  const [a, b] = [at(start, true), at(end, false)];
-  // A change within the selection (one save putting lines on both sides of it) would stretch it over that change:
-  // the selected text found again, untouched, is where it went.
-  const found = a === undefined || b === undefined || (from < end && to > start) ? findAgain(was, now, start, end) : undefined;
-  if (found !== undefined) return [found, found + end - start];
-  if (a !== undefined && b !== undefined) return [a, b];
-  if (start < end) return undefined;
-  const close = (offset: number | undefined) => offset ?? now.length - same;
-  return [close(a), close(b)];
-}
-
-/**
  * Puts the document's text in the text box, the selection kept on the text it was on. `fresh`: in a new text box (the
  * next redraw makes it), without the old one's undo steps.
  */
@@ -150,7 +118,7 @@ function showInEditor(el: HTMLTextAreaElement, fresh = false) {
   const was = el.value;
   if (was === text) return;
   const { selectionStart, selectionEnd } = el;
-  const range = moved(was, text, selectionStart, selectionEnd);
+  const range = kept(was, text, selectionStart, selectionEnd);
   const focused = document.activeElement === el;
   if (fresh && !composing) {
     box++;

@@ -1,10 +1,9 @@
-// How the page lays one person's typing and others' changes together (main.tsx): the caret and selection through someone
-// else's change (kept), typing over a deck that moved (rebase, holds), and, where the typing won over someone's lines,
-// just those lines (lineRanges, conflicts) and putting them back (restore).
-import { beginAt, findAgain } from "alto-ui/find-again";
+// How the page lays one person's typing and others' changes together (main.tsx): typing over a deck that moved (rebase,
+// holds), and, where the typing won over someone's lines, just those lines (lineRanges, conflicts) and putting them back
+// (restore).
 import { lineHunks } from "alto-ui/line-hunks";
 import { mergeLines } from "alto-ui/merge-lines";
-import { holds as holdsText, rebase as rebaseText, stretch } from "alto-ui/rebase";
+import { holds as holdsText, rebase as rebaseText } from "alto-ui/rebase";
 
 /**
  * Merge separate runs of lines so a change between two edits stays and a shared change goes in once. On the same
@@ -16,31 +15,8 @@ export function rebase(was: string, mine: string, now: string) {
     const typed = rebaseText(was, mine, now);
     if (!typed.lost) return typed;
   }
-  // The selection through a change of whole lines goes by `kept`.
+  // The selection through a change of whole lines goes by `kept` (alto-ui/rebase).
   return { text, lost: clash, move: undefined };
-}
-
-/**
- * Where a selection in `was` is in `now`, which someone else changed: outside what changed, with the text around it;
- * inside, found again by the text it had and around it (findAgain). Not found once, a caret closes up where the change
- * ends, and a selection is undefined: put anywhere, typing over it would replace the wrong text or none.
- */
-export function kept(was: string, now: string, start: number, end: number): [number, number] | undefined {
-  const changed = stretch(was, now);
-  // Text put in right at a selection's start (or after a start it shares: "- Limes" before a selected "- Beans") goes
-  // before it, not into it; a caret stays before such text.
-  const d = start < end && start < changed.from ? beginAt(was, now, changed, start) : changed;
-  if (end <= d.from) return [start, end];
-  if (start >= d.to) {
-    const shift = d.toB - d.to;
-    return [start + shift, end + shift];
-  }
-  // Both endpoints can survive even when someone replaced every word between them.
-  const found = findAgain(was, now, start, end);
-  if (found !== undefined) return [found, found + end - start];
-  if (start < end) return undefined;
-  const at = Math.min(start, d.toB);
-  return [at, at];
 }
 
 /** A stretch of the deck the page's base has (start to end), kept up to date as the base moves (shiftRanges). */

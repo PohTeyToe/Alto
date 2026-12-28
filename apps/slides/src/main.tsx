@@ -9,6 +9,7 @@ import { AppName } from "alto-ui/app-name";
 import { Button, cn } from "alto-ui";
 import { errorText } from "alto-ui/error-text";
 import { lay } from "alto-ui/lay";
+import { kept } from "alto-ui/rebase";
 import { Offline, useCanWrite, Waiting } from "alto-ui/live";
 import { Markdown } from "alto-ui/markdown";
 import { Unsaved } from "alto-ui/unsaved";
@@ -17,7 +18,7 @@ import { createRoot } from "react-dom/client";
 import { StatewireSendError, useStatewire } from "statewire";
 import { isTitle, slideAt, split, titleOf } from "../backend/src/deck";
 import type { Commands, State } from "../backend/src/host";
-import { conflicts, holds, kept, lineRanges, rebase, restore, shiftRanges, type Range } from "./merge";
+import { conflicts, holds, lineRanges, rebase, restore, shiftRanges, type Range } from "./merge";
 
 const SAVE_MS = 400;
 

@@ -1,5 +1,5 @@
-// A stretch of a text found again in the text as someone else changed it (Markdown's selection, Slides' typing and
-// selection): by its own words and the unchanged text around it.
+// A stretch of a text found again in the text as someone else changed it (what a person types or has selected: alto-ui/rebase),
+// by its own words and the unchanged text around it.
 
 /**
  * How much unchanged text on each side of a stretch finds it again: the most that is still there. Down to one character
