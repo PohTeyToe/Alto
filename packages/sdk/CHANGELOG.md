@@ -12,7 +12,8 @@ Alto itself changed, for every app, whatever version it is built with:
 
 - In the Alto cloud a WebSocket to your backend ends with the token it was opened with, with close code `4401`: about
   every 10 minutes for a page, every hour for a command line or an agent. Connect again when a socket closes.
-  `cloudTransport` does so by itself. An event stream of your own isn't ended.
+  `cloudTransport` does so by itself. An event stream of your own isn't ended for a page or a command line; an agent's
+  ends with its token, as before.
 
 ## 0.0.11
 
