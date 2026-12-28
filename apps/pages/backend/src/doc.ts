@@ -521,7 +521,8 @@ function bothFiles(from: string, mine: string, now: string): string | undefined 
 /** `mine` and `now`, each changed from `from`, as one block's words with both changes. Undefined where both changed the same ones. */
 function both(kind: Kind, from: string, mine: string, now: string): string | undefined {
   if (mine === from) return now;
-  if (now === from || now === mine) return mine;
+  // Two tables alike may each have one person's first letter in the same cell (bothCells).
+  if (now === from || (now === mine && kind !== "table")) return mine;
   // Every kind by its name: one whose text is JSON is never laid together as if it were words.
   switch (kind) {
     case "table": {

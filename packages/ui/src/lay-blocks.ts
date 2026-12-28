@@ -74,6 +74,17 @@ export function movedCell(was: string[][], now: string[][], { r, c }: { r: numbe
   return to.r < 0 || to.c < 0 ? undefined : to;
 }
 
+/**
+ * Where all of `was` stands in `now` still, as words of its own ("A" in "Al A", not in "Al"); -1 where it doesn't. The last
+ * place, as what comes later goes before what is there (bothCells).
+ */
+function standsAt(was: string, now: string): number {
+  if (!was.trim()) return -1;
+  for (let i = now.lastIndexOf(was); i >= 0; i = i ? now.lastIndexOf(was, i - 1) : -1) if (!/\S/.test(now[i - 1] ?? "") && !/\S/.test(now[i + was.length] ?? "")) return i;
+  return -1;
+}
+/** Whether two who had nothing there both wrote something: two texts, not one. The same one letter is two people's first key ("10" and "15"); more than that alike is one text. */
+const beganTwice = (was: string, mine: string, there: string) => !was.trim() && !!mine.trim() && !!there.trim() && (mine !== there || mine.trim().length === 1);
 /** A table's cells, changed twice from `was`: cell by cell, also where one of the two put in, took out or moved rows or columns. Undefined where both changed the same words, or both its shape. */
 export function bothCells(was: string[][], a: string[][], b: string[][]): string[][] | undefined {
   const wide = (rows: string[][]) => rows[0]?.length ?? 0;
@@ -95,11 +106,21 @@ export function bothCells(was: string[][], a: string[][], b: string[][]): string
       const line = out[row(r)];
       const there = line?.[column(c)];
       if (there === undefined) return undefined;
-      // Two who began in one empty cell wrote two things: a space keeps them apart.
-      const begun = !cell.trim() && !!mine.trim() && !!there.trim() && mine !== there;
+      // Two who began in one empty cell wrote two things: a space keeps them apart, the one who writes now first, so the caret stays with its words.
+      const begun = beganTwice(cell, mine, there);
+      if (begun) {
+        line![column(c)] = `${mine.trimEnd()} ${there.trimStart()}`;
+        continue;
+      }
+      // Its words stand there whole, beside another's: which of two alike they are ("A A") makes no difference.
+      const at = mine === there ? -1 : standsAt(cell, there);
+      if (at >= 0) {
+        line![column(c)] = there.slice(0, at) + mine + there.slice(at + cell.length);
+        continue;
+      }
       const laid = rebase(cell, mine, there);
-      if (laid.lost && !begun) return undefined;
-      line![column(c)] = begun || laid.lost ? `${there.trimEnd()} ${mine.trimStart()}` : laid.text;
+      if (laid.lost) return undefined;
+      line![column(c)] = laid.text;
     }
   return out;
 }
@@ -309,8 +330,10 @@ export function layBlocks<B extends { id: string }>(doc: { blocks: Record<string
   for (const b of puts.values()) {
     const [now, then] = [doc.blocks[b.id], from.get(b.id)];
     // Two who began in one empty line wrote two texts, not one: each has a block of its own, as where both changed the same words.
-    const begun = !!now && !!then && !of.says(then).trim() && !!of.words(b)?.trim() && !!of.words(now)?.trim();
-    const both = !now || !then || of.same(now, then) || of.same(now, b) ? b : begun ? undefined : of.both(then, b, now);
+    const begun = !!now && !!then && beganTwice(of.says(then), of.words(b) ?? "", of.words(now) ?? "");
+    // A table that is `b` already may have a letter in one of its cells that is two people's.
+    const alike = !!now && of.same(now, b);
+    const both = !now || !then || of.same(now, then) || (alike && of.words(b) !== undefined && !begun) ? b : begun ? undefined : (of.both(then, b, now) ?? (alike ? b : undefined));
     // Copied before `b` takes its place, a table's rows too: in a file's state `now` and all in it is that place, whatever it holds.
     const beside = now && (JSON.parse(JSON.stringify(now)) as B);
     set(both ?? b);
