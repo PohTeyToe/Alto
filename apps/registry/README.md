@@ -7,8 +7,9 @@ command that copies it into a React project.
 npx shadcn@latest add https://alto-os.com/r/accordion.json
 ```
 
-It keeps no copy of anything. The pieces, their notes and how they are shown are Kit's (`apps/kit`). `registry.ts` makes
-the items from the kit's source (`packages/ui/src/kit`), and `serve.ts` writes them to `/r` as the dashboard is built. A
+It keeps no copy of anything. The pieces, their notes and how they are shown are Kit's (`apps/kit`). After them come the
+widgets, Registry's own, made of the kit's pieces (`src/widgets`, listed in its `list.ts`). `registry.ts` makes the items
+from the source of both (`packages/ui/src/kit` for the kit's), and `serve.ts` writes them to `/r` as the dashboard is built. A
 piece brings only the modules it needs, whatever the kit's index has, and its styles need no Tailwind.
 
 A file is a team's registry: the components its people added, over the kit's. `backend/` keeps them and gives agents the

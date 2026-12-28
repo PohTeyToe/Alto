@@ -6,6 +6,9 @@ import { CopyButton } from "alto-ui/kit/copy-button";
 import { memo, startTransition, useEffect, useState, type ComponentType, type ReactNode } from "react";
 import type { Pieces, Stage } from "./pieces";
 
+/** What draws a piece, and its code, by its file's name: the kit's own, or an app's (Registry's widgets). */
+export type Drawn = Record<string, { Example: ComponentType; code: string }>;
+
 const RUN = import.meta.glob<ComponentType>("./examples/*.tsx", { eager: true, import: "default" });
 const CODE = import.meta.glob<string>("./examples/*.tsx", { eager: true, import: "default", query: "?raw" });
 
@@ -17,11 +20,11 @@ const VIEWS: { value: "preview" | "code"; label: string }[] = [
   { value: "code", label: "Code" },
 ];
 type View = (typeof VIEWS)[number]["value"];
-const codeOf = (file: string) => CODE[`./examples/${file}.tsx`]!.trimEnd();
+const drawn = (file: string, own?: Drawn) => own?.[file] ?? { Example: RUN[`./examples/${file}.tsx`]!, code: CODE[`./examples/${file}.tsx`]!.trimEnd() };
 
 /** What the open tab shows. The piece stays under its code, out of reach, so it is as it was left. */
-function Body({ file, stage, view, behind }: { file: string; stage?: Stage; view: View; behind?: ReactNode }) {
-  const Example = RUN[`./examples/${file}.tsx`]!;
+function Body({ file, stage, view, behind, own }: { file: string; stage?: Stage; view: View; behind?: ReactNode; own?: Drawn }) {
+  const { Example, code } = drawn(file, own);
   return (
     <div className="views">
       <div className={cx("stage", stage && `is-${stage}`)} inert={view === "code"}>
@@ -31,10 +34,10 @@ function Body({ file, stage, view, behind }: { file: string; stage?: Stage; view
       {view === "code" && (
         <>
           <div className="source">
-            <Code bare code={codeOf(file)} language="tsx" />
+            <Code bare code={code} language="tsx" />
           </div>
           <div className="pill source-copy">
-            <CopyButton text={codeOf(file)} label="Copy code" />
+            <CopyButton text={code} label="Copy code" />
           </div>
         </>
       )}
@@ -56,7 +59,7 @@ export function Shown({ file, name, stage }: { file: string; name: string; stage
 }
 
 /** Drawn again only when what it is given changes, not as more come after it. */
-const Cell = memo(function Cell({ piece: [file, name, about, stage], open, foot, behind }: { piece: Pieces[number]; open: Open; foot?: (piece: string) => ReactNode; behind?: ReactNode }) {
+const Cell = memo(function Cell({ piece: [file, name, about, stage], open, foot, behind, own }: { piece: Pieces[number]; open: Open; foot?: (piece: string) => ReactNode; behind?: ReactNode; own?: Drawn }) {
   const [view, setView] = useState<View>("preview");
   return (
     <section id={file} className={cx("cell", (stage || file === "code") && "is-wide", view === "code" && "is-code")} aria-labelledby={`${file}-name`}>
@@ -70,7 +73,7 @@ const Cell = memo(function Cell({ piece: [file, name, about, stage], open, foot,
           <Segments label={name} value={view} options={VIEWS} onChange={setView} />
         </div>
       </div>
-      <Body file={file} stage={stage} view={view} behind={behind} />
+      <Body file={file} stage={stage} view={view} behind={behind} own={own} />
       {foot?.(file)}
     </section>
   );
@@ -82,11 +85,11 @@ const STEP = 12;
 
 /**
  * A page's pieces as a grid, each in a cell under its name and its tabs. One with a stage of its own size takes a whole
- * row, as code does, which is wide. `foot`: what goes under a piece (Registry's command to install it). `behind`: what stands behind each.
+ * row, as code does, which is wide. `foot`: what goes under a piece (Registry's command to install it). `behind`: what stands behind each. `own`: pieces that aren't the kit's.
  * The first ones show at once and the rest follow a few at a time, so the page answers while they come: as it opens,
  * and when there are more again after a search.
  */
-export function Grid({ pieces, open, foot, behind }: { pieces: Pieces; open?: Open; foot?: (piece: string) => ReactNode; behind?: ReactNode }) {
+export function Grid({ pieces, open, foot, behind, own }: { pieces: Pieces; open?: Open; foot?: (piece: string) => ReactNode; behind?: ReactNode; own?: Drawn }) {
   const [count, setCount] = useState(FIRST);
   const most = Math.max(FIRST, pieces.length);
   if (count > most) setCount(most);
@@ -97,7 +100,7 @@ export function Grid({ pieces, open, foot, behind }: { pieces: Pieces; open?: Op
   return (
     <div className="grid is-pieces">
       {pieces.slice(0, count).map((piece) => (
-        <Cell key={piece[0]} piece={piece} open={open} foot={foot} behind={behind} />
+        <Cell key={piece[0]} piece={piece} open={open} foot={foot} behind={behind} own={own} />
       ))}
     </div>
   );

@@ -1,5 +1,6 @@
-// The kit as a shadcn registry: an item for each of its pieces (apps/kit/src/pieces.ts), which `npx shadcn add <url>`
-// copies into a project. Made from the kit's own source at each build, so it is never behind it.
+// The kit as a shadcn registry: an item for each of its pieces (apps/kit/src/pieces.ts) and of the widgets made of them
+// (src/widgets), which `npx shadcn add <url>` copies into a project. Made from their own source at each build, so it is
+// never behind it.
 //
 // A piece's item has the example the page shows and needs the kit's modules it is made of, each an item of its own
 // (`kit-<module>`). In the repo most modules import from the kit's index, which has all of them; here each import goes to
@@ -10,11 +11,13 @@ import { basename, dirname, join, relative, resolve } from "node:path";
 import { compile } from "tailwindcss";
 import { COMPONENTS, DATA, MOTION } from "../kit/src/pieces.ts";
 import { HOME } from "./src/home.ts";
+import { WIDGETS } from "./src/widgets/list.ts";
 
 const REPO = resolve(import.meta.dirname, "../..");
 const UI = join(REPO, "packages/ui");
 const KIT = join(UI, "src/kit");
 const EXAMPLES = join(REPO, "apps/kit/src/examples");
+const OURS = join(import.meta.dirname, "src/widgets");
 const INDEX = join(KIT, "index.tsx");
 const FOLDER = "@components/alto";
 
@@ -80,16 +83,18 @@ for (const [, list, spec] of index.matchAll(REEXPORT)) {
 for (const [, , list, spec] of index.matchAll(IMPORT)) if (spec!.startsWith(".")) for (const n of names(list!).map(exported)) if (!HAS.has(n)) HAS.set(n, fileOf(INDEX, spec!)!);
 
 /** What an example brings of its own: a helper, a small game. Pictures aren't text, so they stay where the items are served. */
-const isOwn = (file: string) => file.startsWith(join(REPO, "apps/kit/src/"));
+const isWidget = (file: string) => file.startsWith(OURS);
+const isOwn = (file: string) => isWidget(file) || file.startsWith(join(REPO, "apps/kit/src/"));
 const PICTURE = /^import (\w+) from "(\.[^"]+\.(?:jpg|svg))";\n/gm;
 /** A file an example takes as text. Only Vite knows `?raw`, so the text itself lands in its place. */
 const RAW = /^import (\w+) from "(\.[^"]+)\?raw";\n/gm;
-const pictureName = (file: string) => relative(EXAMPLES, file).replaceAll("/", "-");
+/** An app's icon goes by its app. */
+const pictureName = (file: string) => (file.endsWith("/public/icon.svg") ? `${basename(resolve(file, "../.."))}.svg` : relative(EXAMPLES, file).replaceAll("/", "-"));
 
 /** The pieces with CSS of their own, which their components import in the repo. Here it all lands in one pieces.css. */
 const PIECES = [...readFileSync(join(KIT, "all.css"), "utf8").matchAll(/@import "\.\/([\w-]+\.css)";/g)].map((m) => m[1]!).filter((name) => name !== "kit.css");
 
-/** A file's name in components/alto, an example's own in its examples folder. */
+/** A file's name in components/alto, an example's own in its examples folder, a widget's in its widgets folder. */
 const landed = (file: string) => (file === INDEX ? "core.tsx" : isOwn(file) ? (file.startsWith(EXAMPLES) ? relative(EXAMPLES, file) : basename(file)) : basename(file));
 const at = (file: string, from: "kit" | "examples") => `${from === "kit" ? "./" : "../"}${landed(file).replace(/\.tsx?$/, "")}`;
 
@@ -215,18 +220,24 @@ export async function registry(): Promise<{ left: string[]; items: Item[]; pictu
       const f = next.pop()!;
       if (all.has(f)) continue;
       all.add(f);
-      if (/\.tsx?$/.test(f)) next.push(...moved(f, "examples").own);
+      if (!/\.tsx?$/.test(f)) continue;
+      const its = moved(f, "examples");
+      next.push(...its.own);
+      // A widget's parts are made of the kit too.
+      if (isWidget(f)) for (const what of ["uses", "packages", "pictures"] as const) its[what].forEach((one) => e[what].add(one));
     }
     return [...all].sort();
   };
+  const ownSource = (f: string) => (!/\.tsx?$/.test(f) ? readFileSync(f, "utf8") : isWidget(f) ? moved(f, "examples").source : script(readFileSync(f, "utf8")));
   const examples = new Map<string, ReturnType<typeof moved>>();
   const left: string[] = [];
-  const list = [...COMPONENTS, ...MOTION, ...DATA].map(([name, title, description]) => ({ name, title, description })).filter(({ name }) => {
+  const widgets = new Set(WIDGETS.map(([name]) => name));
+  const list = [...COMPONENTS, ...MOTION, ...DATA, ...WIDGETS].map(([name, title, description]) => ({ name, title, description })).filter(({ name }) => {
     const had = [...modules];
     try {
-      const e = moved(join(EXAMPLES, `${name}.tsx`), "examples");
-      e.uses.forEach(add);
+      const e = moved(join(widgets.has(name) ? OURS : EXAMPLES, `${name}.tsx`), "examples");
       withOwn(e);
+      e.uses.forEach(add);
       examples.set(name, e);
       return true;
     } catch (e) {
@@ -271,12 +282,13 @@ export async function registry(): Promise<{ left: string[]; items: Item[]; pictu
   }
   for (const p of list) {
     const e = examples.get(p.name)!;
+    const folder = `${FOLDER}/${widgets.has(p.name) ? "widgets" : "examples"}`;
     items.push({
       $schema: schema, name: p.name, type: "registry:block", title: p.title, description: p.description,
       dependencies: pinned(e.packages), registryDependencies: [url("kit-styles"), ...needs(e.uses)],
       files: [
-        { path: `${p.name}.tsx`, type: "registry:file", target: `${FOLDER}/examples/${p.name}.tsx`, content: e.source },
-        ...withOwn(e).map((f) => ({ path: landed(f), type: "registry:file" as const, target: `${FOLDER}/examples/${landed(f)}`, content: /\.tsx?$/.test(f) ? script(readFileSync(f, "utf8")) : readFileSync(f, "utf8") })),
+        { path: `${p.name}.tsx`, type: "registry:file", target: `${folder}/${p.name}.tsx`, content: e.source },
+        ...withOwn(e).map((f) => ({ path: landed(f), type: "registry:file" as const, target: `${folder}/${landed(f)}`, content: ownSource(f) })),
       ],
     });
   }

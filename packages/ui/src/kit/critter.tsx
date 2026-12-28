@@ -12,8 +12,8 @@ const CRITTERS = {
 } as const;
 export type CritterName = keyof typeof CRITTERS;
 
-/** One of five small creatures, for an empty place or somebody without a picture. Its eye follows the pointer. `label`: who it is, where the words beside it don't say. */
-export function Critter({ name, size = 96, color, label }: { name: CritterName; size?: number; color?: string; label?: string }) {
+/** One of five small creatures, for an empty place or somebody without a picture. Its eye follows the pointer. `asleep`: it is shut. `label`: who it is, where the words beside it don't say. */
+export function Critter({ name, size = 96, color, label, asleep }: { name: CritterName; size?: number; color?: string; label?: string; asleep?: boolean }) {
   const node = useRef<SVGSVGElement>(null);
   const pupil = useRef<SVGCircleElement>(null);
   const one = CRITTERS[name];
@@ -25,7 +25,7 @@ export function Critter({ name, size = 96, color, label }: { name: CritterName; 
     const [dx, dy] = [(toX - box.left) * k - eyeX, (toY - box.top) * k - eyeY];
     const far = Math.hypot(dx, dy) || 1;
     const reach = Math.min(eye - r - 1.5, far * 0.12) / far;
-    pupil.current!.style.translate = `${eyeX + dx * reach - x}px ${eyeY + dy * reach - y}px`;
+    if (pupil.current) pupil.current.style.translate = `${eyeX + dx * reach - x}px ${eyeY + dy * reach - y}px`;
   });
   return (
     <svg ref={node} className="critter" viewBox="0 0 96 96" width={size} height={size} role={label ? "img" : undefined} aria-label={label} aria-hidden={!label || undefined}>
@@ -38,8 +38,14 @@ export function Critter({ name, size = 96, color, label }: { name: CritterName; 
         {name === "duo" && <path d="M16 62h64" strokeWidth={8} />}
         {one.body}
       </g>
-      <circle cx={eyeX} cy={eyeY} r={eye} fill="#fff" />
-      <circle ref={pupil} cx={x} cy={y} r={r} fill="#171717" />
+      {asleep ? (
+        <path d={`M${eyeX - 8} ${eyeY}q8 7 16 0`} fill="none" stroke="#171717" strokeWidth={3} strokeLinecap="round" />
+      ) : (
+        <>
+          <circle cx={eyeX} cy={eyeY} r={eye} fill="#fff" />
+          <circle ref={pupil} cx={x} cy={y} r={r} fill="#171717" />
+        </>
+      )}
     </svg>
   );
 }
