@@ -14,6 +14,8 @@ block's words are inline Markdown (`backend/src/doc.ts` says how).
 - **Markdown tables.** When you import or paste plain text, Pages stops before
   changing the page if a table exceeds 200 rows (including the header) or 20
   columns. The alert gives the table's starting line so you can split it and try again.
+  The same goes for any block over 20,000 characters, as the page's file counts
+  them: a table with the quotes around its cells, a sandbox with all its files.
 - **Subpages and links.** A page can be inside another (its `parent`), and a
   link can go to another of the person's pages (`page:<file id>`). Markdown
   links can have balanced parentheses in the address, as in
@@ -36,9 +38,8 @@ block's words are inline Markdown (`backend/src/doc.ts` says how).
   When you import Markdown or paste plain text, adjacent code fences labeled
   with paths like `js sandbox src/main.js` form one sandbox. If a path is invalid
   or repeated, or the group has more than 24 files, Pages shows the line number
-  and leaves the page unchanged. Markdown exports name a lone `index.html` if its
-  text starts with `[` after any whitespace. That keeps the text intact even if
-  it looks like an older sandbox's list of `[path, text]` pairs.
+  and leaves the page unchanged. A fence with no path is one `index.html`. A
+  fence whose title says more than a language, `sandbox` and a path is plain code.
 - **Sandbox pages.** A page with files of its own (`Page.files`) is a sandbox
   page: its Code tab shows them, and each example block (`src/example.tsx`) is
   one of their components, live. A design system written as a document.

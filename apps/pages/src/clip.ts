@@ -6,7 +6,7 @@ import {
   SANDBOX as SANDBOX_LIMITS,
   type SandboxFile,
 } from "../../shared/sandbox/files";
-import { appPage, CODES, GRID, gridRows, gridText, LISTS, MAX, sandboxFiles, sandboxText, SOLIDS, tableRows, tableText, type Block, type Cell, type Kind } from "../backend/src/doc";
+import { appPage, block, CODES, GRID, gridRows, gridText, LISTS, MAX, sandboxFiles, sandboxText, SOLIDS, tableRows, tableText, type Block, type Cell, type Kind } from "../backend/src/doc";
 import { BIT, fromMarkdown, isTag, plain, toMarkdown, type Color, type Run } from "./inline";
 
 /** A block with no id yet. */
@@ -20,8 +20,8 @@ const loose = (kind: Kind, runs: Run[], more: { checked?: boolean; indent?: numb
 });
 
 const FENCE = /^\s*(`{3,})/;
-/** A sandbox fence can name a language before the word sandbox and a file path after it. */
-const SANDBOX = /^\s*```.*\bsandbox(?:\s+(\S+))?\s*$/;
+/** A sandbox fence can name a language, one word, before the word sandbox and a file path after it. Any other title is plain code's. */
+const SANDBOX = /^\s*`{3,}\s*(?:[\w+#.-]+\s+)?sandbox(?:\s+(\S+))?\s*$/;
 /** Whether a fence is a sandbox's, another app's page, an example or plain code. */
 export const fenceKind = (line: string): Kind => (SANDBOX.test(line) ? "sandbox" : /^\s*```+\s*app\s*$/.test(line) ? "app" : /^\s*```+\s*[jt]sx\s+example\s*$/.test(line) ? "example" : "code");
 /** The language a fence says for a sandbox's file, by how its path ends. */
@@ -50,7 +50,7 @@ export function filesOf(text: string): SandboxFile[] {
 /**
  * The fence that starts at line `i` as a block, and the line it closes on: plain code, or a sandbox. A sandbox of
  * several files is a fence a file, one right after another, each naming its file's path after the word sandbox; one
- * with no path is a page or an older file list. Undefined where the fence never closes. Throws if the named files can't
+ * with no path is a page. Undefined where the fence never closes. Throws if the named files can't
  * all be kept in one sandbox.
  */
 export function fenceAt(lines: string[], i: number): { block: Loose; end: number } | undefined {
@@ -88,10 +88,7 @@ export function fenceAt(lines: string[], i: number): { block: Loose; end: number
   if (!path) {
     const kind = fenceKind(lines[i]!);
     const text = held(i, close);
-    if (kind !== "sandbox") return { block: { kind, text }, end: close };
-    // Older fences can hold a list of [path, text] pairs. An empty or flat array is page text.
-    const files = /^\s*\[\s*\[/.test(text) ? sandboxFiles(text) : [{ path: "index.html", text }];
-    return { block: { kind, text: sandboxText(files) }, end: close };
+    return { block: { kind, text: kind === "sandbox" ? sandboxText([{ path: "index.html", text }]) : text }, end: close };
   }
   const files: SandboxFile[] = [];
   for (let at = i, next: string | undefined = path; next; ) {
@@ -126,12 +123,10 @@ function fenced(text: string, info = ""): string {
   return `${ticks}${info}\n${text}\n${ticks}`;
 }
 
-/** Name even a lone index.html when its text could be read back as a list of files. */
 const sandboxFences = (files: SandboxFile[]) =>
   files
     .map(({ path, text }) => {
-      const page = files.length === 1 && path === "index.html";
-      const name = page && !text.trimStart().startsWith("[") ? "" : path;
+      const name = files.length === 1 && path === "index.html" ? "" : path;
       return fenced(text, [fenceWord(path), "sandbox", name].filter(Boolean).join(" "));
     })
     .join("\n");
@@ -172,16 +167,24 @@ function cellsOf(line: string): string[] {
 /** Whether a line is the one under a Markdown table's headings: |---|:--:|. */
 const ruled = (line: string) => /^\s*\|?\s*:?-{1,}:?\s*(\|\s*:?-{1,}:?\s*)*\|?\s*$/.test(line) && line.includes("-") && line.includes("|");
 
-/** Copied text as blocks, a line each, read as Markdown: "# ", "- ", "1. ", "- [ ] ", "> ", a fence of at least three backticks, "---", and a table's lines of cells between bars. */
+/** Copied text as blocks, a line each, read as Markdown: "# ", "- ", "1. ", "- [ ] ", "> ", a fence of at least three backticks, "---", and a table's lines of cells between bars. Throws, with the line, at a block the file wouldn't keep. */
 export function fromText(text: string): Loose[] {
   const out: Loose[] = [];
+  const add = (made: Loose, line: number) => {
+    try {
+      block({ id: "new", ...made });
+    } catch (e) {
+      throw new Error(`Pages can't keep the block starting on line ${line + 1}. ${(e as Error).message}`);
+    }
+    out.push(made);
+  };
   const lines = text.replace(/\r\n?/g, "\n").split("\n");
   for (let i = 0; i < lines.length; i++) {
     const line = lines[i]!;
     if (FENCE.test(line)) {
       const fence = fenceAt(lines, i);
       if (fence) {
-        out.push(fence.block);
+        add(fence.block, i);
         i = fence.end;
         continue;
       }
@@ -189,13 +192,13 @@ export function fromText(text: string): Loose[] {
     // Math: the lines between two lines of two dollar signs, or one line between them.
     const equation = /^\s*\$\$(.+)\$\$\s*$/.exec(line);
     if (equation) {
-      out.push({ kind: "math", text: equation[1]!.trim() });
+      add({ kind: "math", text: equation[1]!.trim() }, i);
       continue;
     }
     if (/^\s*\$\$\s*$/.test(line)) {
       const close = lines.findIndex((l, j) => j > i && /^\s*\$\$\s*$/.test(l));
       if (close > 0) {
-        out.push({ kind: "math", text: lines.slice(i + 1, close).join("\n") });
+        add({ kind: "math", text: lines.slice(i + 1, close).join("\n") }, i);
         i = close;
         continue;
       }
@@ -208,7 +211,7 @@ export function fromText(text: string): Loose[] {
       let j = i + 1;
       for (; j < lines.length && /^>/.test(lines[j]!); j++) said.push(lines[j]!.replace(/^>\s?/, ""));
       const color = NOTES.find(([kind]) => kind === note[1]!.toUpperCase())?.[1];
-      out.push({ ...loose("callout", fromMarkdown(said.join("\n"))), ...(color && { color }) });
+      add({ ...loose("callout", fromMarkdown(said.join("\n"))), ...(color && { color }) }, i);
       i = j - 1;
       continue;
     }
@@ -222,18 +225,18 @@ export function fromText(text: string): Loose[] {
           `Split the table starting on line ${i + 1}. Each table can have up to ${TABLE.rows} rows and ${TABLE.columns} columns.`,
         );
       }
-      out.push({ kind: "table", text: tableText(rows) });
+      add({ kind: "table", text: tableText(rows) }, i);
       i = j - 1;
       continue;
     }
     const row = /^(\s*)(?:([-*+])|(\d+)[.)])\s+(?:\[([ xX])\]\s+)?(.*)$/.exec(line);
     const head = /^(#{1,6})\s+(.*)$/.exec(line);
     const quote = /^>\s?(.*)$/.exec(line);
-    if (/^\s*(-{3,}|\*{3,}|_{3,})\s*$/.test(line)) out.push({ kind: "divider", text: "" });
-    else if (head) out.push(loose((["h1", "h2", "h3"] as const)[Math.min(head[1]!.length, 3) - 1]!, fromMarkdown(head[2]!)));
-    else if (row) out.push(loose(row[4] ? "todo" : row[3] ? "number" : "bullet", fromMarkdown(row[5]!), { checked: row[4]?.toLowerCase() === "x", indent: Math.floor(row[1]!.replace(/\t/g, "  ").length / 2) }));
-    else if (quote) out.push(loose("quote", fromMarkdown(quote[1]!)));
-    else out.push(loose("text", fromMarkdown(line.trim())));
+    if (/^\s*(-{3,}|\*{3,}|_{3,})\s*$/.test(line)) add({ kind: "divider", text: "" }, i);
+    else if (head) add(loose((["h1", "h2", "h3"] as const)[Math.min(head[1]!.length, 3) - 1]!, fromMarkdown(head[2]!)), i);
+    else if (row) add(loose(row[4] ? "todo" : row[3] ? "number" : "bullet", fromMarkdown(row[5]!), { checked: row[4]?.toLowerCase() === "x", indent: Math.floor(row[1]!.replace(/\t/g, "  ").length / 2) }), i);
+    else if (quote) add(loose("quote", fromMarkdown(quote[1]!)), i);
+    else add(loose("text", fromMarkdown(line.trim())), i);
   }
   return out;
 }

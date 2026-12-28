@@ -91,7 +91,7 @@ import { Fragment, lazy, Suspense, useCallback, useEffect, useId, useLayoutEffec
 import { createRoot } from "react-dom/client";
 import { useStatewire, type Statewire } from "statewire";
 import type { SandboxFile } from "../../shared/sandbox/files";
-import { addComment, apply, CODES, COMMENTS, diff, editComment, filesFrom, gridText, MAX, skillName, reactComment, readComment, readEdit, removeComment, resolveComment, sandboxText, PROJECT, SOLIDS, tableText, type Block, type CommentInput, type Edit, type Kind, type Where } from "../backend/src/doc";
+import { addComment, apply, CODES, COMMENTS, diff, editComment, emptyPage, filesFrom, gridText, MAX, skillName, reactComment, readComment, readEdit, removeComment, resolveComment, sandboxText, PROJECT, SOLIDS, tableText, type Block, type CommentInput, type Edit, type Kind, type Where } from "../backend/src/doc";
 import type { About, Commands, State } from "../backend/src/host";
 import { GLYPHS } from "../backend/src/glyphs";
 import { assistantOf } from "./assistant";
@@ -2719,9 +2719,10 @@ function Page({ worker, onSettled }: { worker: LiveWorker; onSettled: () => void
     if (actor === worker.id) return commands.edit(edit);
     return reach(actor, (_, theirs) => theirs.edit(edit));
   };
-  /** Another file of the person's that starts as `edit`, opened in its own tab. */
+  /** Another file of the person's that starts as `edit`, opened in its own tab. None is made for an edit it would refuse. */
   const make = (edit: Edit) =>
     once(async () => {
+      readEdit(edit, emptyPage());
       const { id } = await alto.liveWorkers.create("Pages");
       await change(id, edit);
       const made = (await alto.files.list()).find((f) => f.actor === id);

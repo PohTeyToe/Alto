@@ -59,7 +59,7 @@ import {
   type SerializedLexicalNode,
   type TextFormatType,
 } from "lexical";
-import { apply, BLOCKS, CODES, diff, filesFrom, LISTS, lookOf, MAX, same, sameLook, SOLIDS, type Block, type Edit, type Kind, type Look, type Page } from "../backend/src/doc";
+import { apply, BLOCKS, CODES, diff, emptyPage, filesFrom, LISTS, lookOf, MAX, same, sameLook, SOLIDS, type Block, type Edit, type Kind, type Look, type Page } from "../backend/src/doc";
 import { fromText, toHtml, toText, type Loose } from "./clip";
 import { BIT, colorOf, dateOf, fromMarkdown, inAlto, isTag, length, linkAt, linkOf, pageOf, plain, slice, tidy, toMarkdown, type Color, type Mark, type Run } from "./inline";
 
@@ -238,7 +238,7 @@ const samePos = (a: Pos, b: Pos) => a.id === b.id && a.at === b.at;
 
 /** The blocks with an edit made in them. */
 function edited(blocks: Block[], edit: Edit): Block[] {
-  const page = { title: "", icon: "", cover: "", coverMotion: false, pinned: false, parent: "", details: false, tags: [], skill: null, created: 0, author: "", blocks: Object.fromEntries(blocks.map((b) => [b.id, b])), order: blocks.map((b) => b.id), files: {} };
+  const page = { ...emptyPage(), blocks: Object.fromEntries(blocks.map((b) => [b.id, b])), order: blocks.map((b) => b.id) };
   apply(page, edit);
   return page.order.map((id) => page.blocks[id]!);
 }
