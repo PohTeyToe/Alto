@@ -6,15 +6,19 @@ Versions below 0.0.1 (0.0.50 and down) were published as `@assistant-ui/appos`, 
 0.0.1 still had `appos()`, `withAppOS` (with `AppOSPluginOptions` and `AppOSNextOptions`) and the `appos:` messages,
 `x-appos-*` headers and `/__appos/` paths; 0.0.2 renamed them.
 
-## Unreleased
+## 0.0.12
 
 - `withAlto` and `alto({ server })`: inside Alto, a route that answers a redirect works, for the page's `fetch` and for a
   link with `download`. The page's request got a 502. An address on the route's own origin leads to the app's page origin.
   The page can read the address it ends at (`response.url`), as it already could in a site's embed: don't redirect to an
   address with a secret the page mustn't have, such as a one-time token.
 
-Alto itself changed, for every app, whatever version it is built with:
+Alto itself changed too, for every app, whatever version it is built with:
 
+- A link with `download` to a file in your bundle saves that file in every browser. In Chrome and Safari it saved a page
+  of Alto's under the file's name. A file that isn't there fails, and your app's log names its path.
+- Safari and Firefox save the files your app makes itself, from `blob:` and `data:` links with `download`. Inside Alto
+  they refused them. The browser's own "Save link as…" still can't save a file of your bundle in Chrome and Safari.
 - In the Alto cloud a WebSocket to your backend ends with the token it was opened with, with close code `4401`: about
   every 10 minutes for a page, every hour for a command line or an agent. Connect again when a socket closes.
   `cloudTransport` does so by itself. An event stream of your own isn't ended for a page or a command line; an agent's
