@@ -2,7 +2,7 @@
 import { ArrowTurnBackwardIcon, LeftToRightListBulletIcon, StickyNote01Icon, TextAlignLeftIcon } from "@hugeicons/core-free-icons";
 import { HugeiconsIcon, type IconSvgElement } from "@hugeicons/react";
 import { useEffect, useState, type CSSProperties } from "react";
-import { useGiven, Words } from "./given";
+import { useGiven } from "./given";
 import "./widget.css";
 import "./brain-dump-widget.css";
 
@@ -86,7 +86,7 @@ export default function BrainDumpWidget({ text: given, onChange, onFormat }: { t
         </div>
       ) : (
         <>
-          <Words aria-label="Everything on your mind" placeholder="What's on your mind?" value={text} onWrite={write} />
+          <textarea aria-label="Everything on your mind" placeholder="What's on your mind?" value={text} onChange={(e) => write(e.target.value)} />
           {!text && <Comes onPick={(one) => write(`${one}. `)} />}
         </>
       )}

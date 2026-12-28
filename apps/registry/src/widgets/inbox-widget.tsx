@@ -1,23 +1,22 @@
-// For the Inbox app (apps/inbox). `waiting` pairs its Thread with the agent's last Message in it.
+// For the Inbox app (apps/inbox). `waiting` pairs its Thread with the agent's last Message in it: `id` is the message's.
 import { useState } from "react";
 import { Critter, type CritterName } from "alto-ui/kit";
 import { Field } from "./field";
 import "./widget.css";
 import "./inbox-widget.css";
 
-export type Waiting = { thread: string; title: string; by: string; text: string };
+export type Waiting = { id: string; thread: string; title: string; by: string; text: string };
 const SAMPLE: Waiting[] = [
-  { thread: "1", title: "Speed up the build", by: "Claude Code", text: "It's down to 40 seconds! Should I turn on the shared cache too?" },
-  { thread: "2", title: "The new calendar", by: "Codex", text: "Two old events have no time zone. Is Lisbon time fine?" },
-  { thread: "3", title: "Sunday's photos", by: "Claude Code", text: "I found 14 that are nearly the same. Keep the sharpest one?" },
+  { id: "1", thread: "1", title: "Speed up the build", by: "Claude Code", text: "It's down to 40 seconds! Should I turn on the shared cache too?" },
+  { id: "2", thread: "2", title: "The new calendar", by: "Codex", text: "Two old events have no time zone. Is Lisbon time fine?" },
+  { id: "3", thread: "3", title: "Sunday's photos", by: "Claude Code", text: "I found 14 that are nearly the same. Keep the sharpest one?" },
 ];
 const FACES: CritterName[] = ["duo", "dash", "orb", "arch", "pip"];
 
 /** `onReply`: the thread, and what was written to it. */
 export default function InboxWidget({ waiting = SAMPLE, onReply }: { waiting?: Waiting[]; onReply?: (thread: string, text: string) => void }) {
   const [answered, setAnswered] = useState<string[]>([]);
-  const asks = ({ thread, text }: Waiting) => `${thread} ${text}`;
-  const open = waiting.filter((one) => !answered.includes(asks(one)));
+  const open = waiting.filter((one) => !answered.includes(one.id));
   // The one being answered stays, whoever else comes or goes meanwhile.
   const [on, setOn] = useState<string>();
   const one = open.find((one) => one.thread === on) ?? open[0];
@@ -38,7 +37,7 @@ export default function InboxWidget({ waiting = SAMPLE, onReply }: { waiting?: W
             label="Reply"
             onSend={(text) => {
               onReply?.(one.thread, text);
-              setAnswered([...answered, asks(one)]);
+              setAnswered([...answered, one.id]);
             }}
           />
         </div>

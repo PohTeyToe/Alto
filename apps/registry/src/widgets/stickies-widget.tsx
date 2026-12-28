@@ -2,7 +2,7 @@
 import { Add01Icon, ArrowTurnBackwardIcon } from "@hugeicons/core-free-icons";
 import { HugeiconsIcon } from "@hugeicons/react";
 import { useMemo, useState, type CSSProperties } from "react";
-import { useGiven, Words } from "./given";
+import { useGiven } from "./given";
 import "./widget.css";
 import "./stickies-widget.css";
 
@@ -43,13 +43,13 @@ export default function StickiesWidget({ notes: given, onChange }: { notes?: Not
         const under = (i - top + notes.length) % notes.length;
         return (
           <div key={note.id} data-color={note.color} inert={under > 0} style={{ "--under": under, "--lean": `${LEANS[under % LEANS.length]}deg`, visibility: under > 3 ? "hidden" : undefined } as CSSProperties}>
-            <Words
+            <textarea
               aria-label="Sticky"
               placeholder="Write something"
               spellCheck={false}
               value={note.text}
-              onWrite={(text) => {
-                const changed = { ...note, text };
+              onChange={(e) => {
+                const changed = { ...note, text: e.target.value };
                 save(notes.map((one) => (one === note ? changed : one)), changed);
               }}
             />

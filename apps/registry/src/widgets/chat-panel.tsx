@@ -1,7 +1,7 @@
 // For the Chat app (apps/chat), or any app with an assistant.
 import { Call02Icon, CallEnd01Icon, PencilEdit02Icon } from "@hugeicons/core-free-icons";
 import { HugeiconsIcon } from "@hugeicons/react";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Bubbles, Critter, type CritterName } from "alto-ui/kit";
 import { Field } from "./field";
 import { useGiven } from "./given";
@@ -22,7 +22,7 @@ export type ChatPanelProps = {
   critter?: CritterName;
   /** The critter's color, its own without one. */
   color?: string;
-  /** What was said so far. When the app gives another talk, that one is shown. */
+  /** What was said so far. Another one is a new talk: an answer on its way to the one before is not added to it, so an app that keeps the talk adds it itself. */
   start?: Said[];
   /** Takes what was asked and all that was said before, and gives back the answer. */
   onSend?: (text: string, before: Said[]) => Promise<string>;
@@ -37,6 +37,10 @@ export default function ChatPanel({ name = "Iggy", critter = "orb", color, start
   const log = useRef<HTMLDivElement>(null);
   /** Which talk this is: an answer to one that was cleared is dropped. */
   const talk = useRef(0);
+  useLayoutEffect(() => {
+    talk.current++;
+    setWriting(false);
+  }, [JSON.stringify(start)]);
   useEffect(() => {
     log.current?.scrollTo({ top: log.current.scrollHeight, behavior: "smooth" });
   }, [said, writing]);

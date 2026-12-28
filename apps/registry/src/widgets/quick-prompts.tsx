@@ -22,8 +22,9 @@ const ROWS = 3;
 /** `onPrompt`: takes the prompt, for a chat of your own. Without it, it is copied. */
 export default function QuickPrompts({ title = "Start with a prompt", prompts = PROMPTS, onPrompt }: { title?: string; prompts?: Prompt[]; onPrompt?: (prompt: string) => void }) {
   const [open, setOpen] = useState<Prompt>();
-  const [done, setDone] = useState(false);
-  const show = (one?: Prompt) => (setOpen(one), setDone(false));
+  const [last, setDone] = useState<Prompt>();
+  const done = !!open && last === open;
+  const show = (one?: Prompt) => (setOpen(one), setDone(undefined));
   const rows = Array.from({ length: ROWS }, (_, row) => prompts.filter((_, i) => i % ROWS === row));
   return (
     <div className="widget is-card quick-prompts" data-open={!!open || undefined}>
@@ -52,7 +53,7 @@ export default function QuickPrompts({ title = "Start with a prompt", prompts = 
             {open.title}
           </button>
           <p>{open.prompt}</p>
-          <button type="button" data-main onClick={async () => (onPrompt ? (onPrompt(open.prompt), setDone(true)) : setDone(await copy(open.prompt)))}>
+          <button type="button" data-main onClick={async () => (onPrompt ? (onPrompt(open.prompt), setDone(open)) : (await copy(open.prompt)) && setDone(open))}>
             {onPrompt ? (done ? "Sent" : "Use") : done ? "Copied" : "Copy"}
           </button>
         </div>
