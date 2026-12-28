@@ -92,6 +92,7 @@ const HOST_DATABASE = "host.sqlite";
 /** How long a write there waits while something else, such as a backup tool, reads it. */
 const LOCK_MS = 1_000;
 const SQLITE_BUSY = 5;
+const SQLITE_LOCKED = 6;
 /** The key env.alto.sealKey() answers, beside it: what the app sealed can be read with no other. */
 const SEAL_KEY = "seal-key";
 /** Its 32 bytes in base64url. */
@@ -300,8 +301,8 @@ function settleBuild(db: DatabaseSync, store: Store, row: FileRow): DataNote | u
 }
 
 /**
- * The host's start, for each file: sets the wake for the next schedule it has kept, before anything runs it, and throws why
- * it can't. Then settles which build its data is from, so that a file nobody opens has its note too.
+ * At startup, settle the build before arming the next wake. Setting a wake cancels the read retry,
+ * and a stale build can fail the class check before the wake opens the file.
  */
 export async function armSchedules(
   o: Pick<FilesOptions, "store" | "dataDir" | "now" | "setWake" | "unarmed" | "onLog">,
@@ -322,13 +323,15 @@ export async function armSchedules(
   }
   const db = openHostDb(path, timeoutMs);
   try {
-    await schedulesIn(db, id, o).arm();
-    o.unarmed.delete(id);
     try {
       settleBuild(db, o.store, file);
     } catch (e) {
+      const code = ((e as { errcode?: number })?.errcode ?? 0) & 0xff;
+      if (code === SQLITE_BUSY || code === SQLITE_LOCKED) throw e;
       o.onLog?.(id, `Could not note which build its data is from; its next call tries again: ${messageOf(e)}`);
     }
+    await schedulesIn(db, id, o).arm();
+    o.unarmed.delete(id);
   } finally {
     db.close();
   }
