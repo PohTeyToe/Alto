@@ -259,7 +259,7 @@ async function follow(id: string, { from, to, proof, op }: Pick<DidMove, "from" 
     if (!doc.reached) throw new Error(`Couldn't read ${to}'s document.`);
     const feed = updateFeedsFromDidDocument(doc.doc, to)[0];
     if (!feed) throw new Error(`${to}'s document names no update feed.`);
-    const { publishedFetch } = await import("./updates");
+    const { publishedFetch } = await import("../updates/updates");
     const listed = parseUpdateManifest(JSON.parse(new TextDecoder().decode(await publishedFetch("manifest", feed))), feed, DEV_ORIGINS);
     const entry = pickUpdate(listed, undefined);
     if (!entry) throw new Error(`${to}'s feed lists no build.`);

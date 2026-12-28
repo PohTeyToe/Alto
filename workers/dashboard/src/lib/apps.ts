@@ -121,7 +121,7 @@ export interface InstalledApp {
   channels?: Record<string, string>;
   /** The signed manifest's alto.heritage: the apps it was forked from, oldest first. Shown as credit, nothing more. */
   heritage?: Heritage[];
-  /** OS updates for this app (src/lib/updates.ts). */
+  /** OS updates for this app (src/updates/updates.ts). */
   updates?: UpdateState;
   /** A whole update queued for the next launch. Hosted updates store only `updates.pending` metadata. */
   pendingBundle?: ArrayBuffer;
@@ -592,7 +592,7 @@ export async function replaceBundle(
     // number that ran there), which the copy says; the Dev page's promotions, each a new build, and a feed update the
     // copy staged go in without asking again. One installed before builds (build 0) takes any build.
     if (existing.build !== undefined && source?.kind !== "dev" && !staged) {
-      await (await import("./updates")).copyTakes(existing, ready.bundle).catch((error: unknown) => {
+      await (await import("../updates/updates")).copyTakes(existing, ready.bundle).catch((error: unknown) => {
         throw new Error(`${existing.name} ${releaseLabel(ready.manifest)} can't replace ${releaseLabel(existing)}: ${error instanceof Error ? error.message : String(error)}`);
       });
     }

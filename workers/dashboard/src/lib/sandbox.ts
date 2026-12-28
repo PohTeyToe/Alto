@@ -51,7 +51,7 @@ import { OPEN_DRAFT, type DraftShown } from "./shell-actions";
 import { MAX_FILE_BYTES, byteLength, liveFileUrl } from "../livefile/protocol";
 import { serveLiveFile } from "../livefile/serve";
 import { logFromMessage, markRunning, pushLog } from "./logs";
-import { appForLaunch, noteOpen, updateNow } from "./updates";
+import { appForLaunch, noteOpen, updateNow } from "../updates/updates";
 import { isUpload, STOP_UPLOAD, stopUpload, uploadFile, UPLOADING, uploadShare } from "../sandbox/upload-files";
 import { whenQuiet } from "./build-moves";
 import { externalUrl, openPage } from "./external-link";

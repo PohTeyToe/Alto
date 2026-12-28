@@ -39,7 +39,7 @@ import { ready } from "../lib/opening";
 import { useOpenApp } from "../lib/use-open-app";
 import { NewFilePanel } from "./NewFilePanel";
 import { servesMcp } from "../lib/hosted";
-import { takesUpdates } from "../lib/updates";
+import { takesUpdates } from "../updates/updates";
 import { useFiles } from "../lib/use-files";
 import { LazyPart } from "../components/ErrorBoundary";
 import { useAddMenu } from "../components/NewApp";

@@ -21,7 +21,7 @@ import { movedApp } from "../lib/did-moves";
 import { compareReleases } from "../lib/swbn/release";
 import { checkUpdateUrl, fetchPublished } from "../lib/swbn/updates";
 import { relaunchTab } from "../lib/tabs";
-import { installCloudBuild } from "../lib/updates";
+import { installCloudBuild } from "../updates/updates";
 import { appHash, installBuild } from "../lib/hosted";
 import { offered, offeredWith } from "../lib/offered";
 import { bundleUrl } from "../lib/bundle-url";

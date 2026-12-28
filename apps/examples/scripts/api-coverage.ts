@@ -40,7 +40,7 @@ const PROTOCOL_FILES = [
   "workers/dashboard/src/sandbox/frame-pinch.ts",
   "workers/dashboard/src/lib/embeds.ts",
   "workers/dashboard/src/lib/did-moves.ts",
-  "workers/dashboard/src/lib/updates.ts",
+  "workers/dashboard/src/updates/updates.ts",
   "workers/dashboard/src/lib/origins.ts",
   "workers/dashboard/src/lib/store-boot.ts",
 ];
