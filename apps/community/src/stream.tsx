@@ -293,7 +293,7 @@ export function StreamView({ place, start, documents, send, touched, read, me, m
     if (!el) return;
     // The connection may have broken again while it was read.
     search.current.over = true;
-    el.scrollIntoView({ block: "center", behavior: "smooth" });
+    foot.show(el);
     setFlash(id);
     setTimeout(() => setFlash((f) => (f === id ? undefined : f)), 1600);
   }

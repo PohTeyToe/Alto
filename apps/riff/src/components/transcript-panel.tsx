@@ -88,8 +88,8 @@ export function TranscriptPanel({
     onJumped();
     const index = lineFor(transcript, jump);
     if (index === -1) return;
-    foot.along = false;
-    ref.current?.querySelector(`[data-line="${index}"]`)?.scrollIntoView({ block: "center", behavior: "smooth" });
+    const line = ref.current?.querySelector(`[data-line="${index}"]`);
+    if (line) foot.show(line);
     setFlashed({ index, n: jump.n });
     // Only a new pick scrolls; the transcript growing afterwards must not pull the view back.
   }, [jump?.n]);

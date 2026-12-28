@@ -3,6 +3,7 @@ import { Call02Icon, CallEnd01Icon, PencilEdit02Icon } from "@hugeicons/core-fre
 import { HugeiconsIcon } from "@hugeicons/react";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Bubbles, Critter, type CritterName } from "alto-ui/kit";
+import { useFoot } from "alto-ui/use-foot";
 import { Field } from "./field";
 import { useGiven } from "./given";
 import "./widget.css";
@@ -39,18 +40,17 @@ export default function ChatPanel({ name = "Iggy", critter = "orb", color, talk:
   const [seconds, setSeconds] = useState<number>();
   const calling = seconds !== undefined;
   const log = useRef<HTMLDivElement>(null);
+  const foot = useFoot(log, 24);
   /** Which talk this is: an answer to one that was cleared is dropped. */
   const talk = useRef(0);
   useLayoutEffect(() => {
     talk.current++;
     setWriting(false);
     setSaid(() => start ?? START);
+    foot.along = true;
   }, [id]);
   const given = useRef("");
   given.current = JSON.stringify(start);
-  useEffect(() => {
-    log.current?.scrollTo({ top: log.current.scrollHeight, behavior: "smooth" });
-  }, [said, writing]);
   useEffect(() => {
     if (!calling) return;
     const timer = setInterval(() => setSeconds((was) => (was ?? 0) + 1), 1000);
@@ -62,6 +62,7 @@ export default function ChatPanel({ name = "Iggy", critter = "orb", color, talk:
     const count = said.filter((one) => one.mine).length;
     setSaid(() => [...said, { id: `you ${said.length}`, mine: true, text }]);
     setWriting(true);
+    foot.along = true;
     let answer: string;
     let failed = false;
     try {
@@ -90,7 +91,7 @@ export default function ChatPanel({ name = "Iggy", critter = "orb", color, talk:
           <HugeiconsIcon icon={calling ? CallEnd01Icon : Call02Icon} size={18} />
         </button>
       </header>
-      <div ref={log} className="chat-panel-log">
+      <div ref={log} {...foot.handlers} className="chat-panel-log">
         <Bubbles label={name} messages={said} typing={writing} />
       </div>
       <Field label={`Message ${name}`} busy={writing} onSend={send} />

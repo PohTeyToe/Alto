@@ -1,6 +1,7 @@
 import { waited } from "../lib/stale-chunks";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ComponentProps, type ReactNode } from "react";
 import { commitFirst, composing, escapes } from "alto-ui/keys";
+import { useFoot } from "alto-ui/use-foot";
 import { AppIcon } from "../components/AppIcon";
 import { Button, IconButton } from "../components/Button";
 import { errorText } from "../components/ErrorBoundary";
@@ -1091,10 +1092,10 @@ export function DevLogsPanel({ logs }: { logs: LogEntry[] }) {
 /** What the app has written to its console, oldest first. It follows the newest line while it's scrolled to the foot. */
 export function DevLogs({ logs }: { logs: LogEntry[] }) {
   const list = useRef<HTMLDivElement>(null);
-  const following = useRef(true);
+  const foot = useFoot(list, 24);
+  // Cleared: from there it goes along again.
   useEffect(() => {
-    const el = list.current;
-    if (el && (following.current || logs.length === 0)) el.scrollTop = el.scrollHeight;
+    if (!logs.length) foot.along = true;
   }, [logs]);
 
   return (
@@ -1103,10 +1104,7 @@ export function DevLogs({ logs }: { logs: LogEntry[] }) {
       className="dev-logs flex-1 min-h-0 overflow-y-auto [&_ol]:m-0 [&_ol]:pt-0 [&_ol]:px-0 [&_ol]:pb-1.5 [&_ol]:list-none [&_ol]:not-italic [&_ol]:font-normal [&_ol]:text-caption [&_ol]:leading-[18px] [&_ol]:font-mono [&_li]:flex [&_li]:gap-3 [&_li]:py-px [&_li]:px-3 [&_time]:flex-none [&_time]:text-muted-foreground [&_time]:tabular-nums [&_time]:select-none [&_li_span]:min-w-0 [&_li_span]:whitespace-pre-wrap [&_li_span]:wrap-anywhere [&_p]:m-0 [&_p]:py-0.5 [&_p]:px-3 [&_p]:text-muted-foreground [&_:is(.log-debug,_.log-system)]:text-muted-foreground"
       role="log"
       aria-live="off"
-      onScroll={(e) => {
-        const el = e.currentTarget;
-        following.current = el.scrollHeight - el.scrollTop - el.clientHeight <= 2;
-      }}
+      {...foot.handlers}
     >
       {logs.length > 0 ? (
         <ol>

@@ -103,8 +103,8 @@ function follow(edge: number) {
 /**
  * Keeps the list `box` scrolls at its foot as what is in it grows (words that come, a picture that loads late) or its room
  * shrinks (a phone's keyboard), for as long as the person is there. `keep` does it at once, for an effect as something is
- * added. The handlers go on the element that scrolls. Where the page scrolls it itself, `moved` says so; to go up from the
- * foot it sets `along` to false first, and to true to go back. `onKept`: it was put at its foot.
+ * added. The handlers go on the element that scrolls. Where the page scrolls it itself, `moved` says so, and `show` goes
+ * to a row; `along` set to true goes back to the foot with the next. `onKept`: it was put at its foot.
  */
 export function useFoot(box: RefObject<HTMLElement | null>, edge: number, { onKept }: { onKept?: () => void } = {}) {
   const [foot] = useState(() => follow(edge));
@@ -145,6 +145,15 @@ export function useFoot(box: RefObject<HTMLElement | null>, edge: number, { onKe
       foot.along = is;
     },
     keep,
+    /** Brings `row` to the middle. It goes along from there only where that is the foot. */
+    show(row: Element): void {
+      const node = box.current;
+      if (!node) return;
+      const [at, room] = [row.getBoundingClientRect(), node.getBoundingClientRect()];
+      const to = node.scrollTop + (at.top + at.bottom - room.top - room.bottom) / 2;
+      foot.along = footOf(node) - to <= edge;
+      row.scrollIntoView({ block: "center", behavior: "smooth" });
+    },
     moved: () => box.current && foot.moved(box.current),
     handlers: { onScroll: () => box.current && foot.onScroll(box.current), onWheel, onTouchStart, onTouchMove, onKeyDown },
   };
