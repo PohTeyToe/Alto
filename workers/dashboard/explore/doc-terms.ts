@@ -185,4 +185,4 @@ export const removals: Record<string, string> = {
 };
 
 /** People the guides call "someone": those of their examples, and these. A word the guides don't have at all can be one too (doc-matches.ts withSomeone). */
-export const people = "jo sam ada boss manager colleague coworker teammate client student".split(" ");
+export const people = "jo sam ada boss manager colleague coworker teammate student".split(" ");
