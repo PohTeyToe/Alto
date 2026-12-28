@@ -876,9 +876,22 @@ function openFile(o: FilesOptions) {
       try {
         // A box that can't start is the host's trouble, not a try of the app's: its schedules wait as they are.
         await withWorker(async () => {});
-        const end = await schedules.run((...due) => withWorker((worker) => worker.scheduled(...due)), () => !stopped);
-        // This instance ended under a handler, and altod may go on without it: a wake that failed is tried again (wakes.ts).
-        if (end === "waiting") throw boxStopped();
+        // A build switch between deliveries can fail before the next handler is called.
+        let startError: unknown;
+        const end = await schedules.run(
+          (...due) => {
+            let called = false;
+            return withWorker((worker) => {
+              called = true;
+              return worker.scheduled(...due);
+            }).catch((e: unknown) => {
+              if (!called) startError = e;
+              throw e;
+            });
+          },
+          () => !stopped && startError === undefined,
+        );
+        if (end === "waiting") throw stopped ? boxStopped() : startError;
         return new Response(null, { status: 204 });
       } catch (e) {
         return answer(e, "wake-failed", 500);
