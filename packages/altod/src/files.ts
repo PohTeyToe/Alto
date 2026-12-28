@@ -330,8 +330,9 @@ function settleBuild(
  * and a stale build can fail the class check before the wake opens the file.
  */
 export async function armSchedules(
-  o: Pick<FilesOptions, "store" | "dataDir" | "now" | "setWake" | "unarmed" | "restores" | "onLog">,
+  o: Pick<FilesOptions, "store" | "dataDir" | "now" | "setWake" | "unarmed" | "restores">,
   file: FileRow,
+  onNoteError: (why: string) => void,
   timeoutMs?: number,
 ): Promise<void> {
   const { id, ran } = file;
@@ -351,11 +352,10 @@ export async function armSchedules(
     } catch (e) {
       if (isRetryableScheduleReadError(e)) throw e;
       if (e instanceof FileError) {
-        o.onLog?.(id, e.message);
+        onNoteError(e.message);
       } else {
         o.restores.set(id, "unread");
-        o.onLog?.(
-          id,
+        onNoteError(
           `Could not note which build its data is from; its next call tries again: ${messageOf(e)}`,
         );
       }

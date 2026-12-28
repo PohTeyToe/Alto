@@ -179,7 +179,9 @@ async function startAltod(options: AltodOptions, startup: AsyncDisposableStack) 
   const deletions = new Map<string, Promise<void>>();
   const unarmed = new Set<string>();
   // Listings retry these reads on every request. Timed retries log their own reasons in wakes.ts.
-  const loggedReadErrors = new Map<string, string>();
+  // The build note and the next wake can both fail on the same read.
+  type ReadErrors = { note?: string; schedules?: string };
+  const loggedReadErrors = new Map<string, ReadErrors>();
   const restores: FilesOptions["restores"] = new Map();
   const needsRead = (id: string) => unarmed.has(id) || restores.get(id) === "unread";
   const wakes = createWakes({
@@ -274,7 +276,7 @@ async function startAltod(options: AltodOptions, startup: AsyncDisposableStack) 
   });
   startup.defer(() => worker.close());
   worker.start();
-  const scheduleOptions = { store, dataDir, now, setWake: wakes.set, unarmed, restores, onLog };
+  const scheduleOptions = { store, dataDir, now, setWake: wakes.set, unarmed, restores };
   for (const file of store.files()) {
     unarmed.add(file.id);
     const failed = await readSchedules(file);
@@ -282,19 +284,27 @@ async function startAltod(options: AltodOptions, startup: AsyncDisposableStack) 
   }
 
   async function readSchedules(file: FileRow, timeoutMs?: number): Promise<NotWoken | undefined> {
+    const { id } = file;
+    const errors: ReadErrors = {};
+    const onNoteError = (why: string) => {
+      errors.note = why;
+    };
+    let retry: NotWoken | undefined;
     try {
-      await armSchedules(scheduleOptions, file, timeoutMs);
-      loggedReadErrors.delete(file.id);
+      await armSchedules(scheduleOptions, file, onNoteError, timeoutMs);
     } catch (e) {
       const why = `could not read its schedules: ${e instanceof Error ? e.message : String(e)}`;
-      if (isRetryableScheduleReadError(e)) {
-        loggedReadErrors.delete(file.id);
-        return { why, busy: false };
-      }
-      if (deletions.has(file.id) || loggedReadErrors.get(file.id) === why) return;
-      loggedReadErrors.set(file.id, why);
-      log(`${file.id}: ${why}`);
+      if (isRetryableScheduleReadError(e)) retry = { why, busy: false };
+      else errors.schedules = why;
     }
+    if (deletions.has(id)) return;
+    const previous = loggedReadErrors.get(id);
+    if (needsRead(id) && (errors.note || errors.schedules)) loggedReadErrors.set(id, errors);
+    else loggedReadErrors.delete(id);
+    if (errors.note && errors.note !== previous?.note) onLog(id, errors.note);
+    if (errors.schedules && errors.schedules !== previous?.schedules)
+      log(`${id}: ${errors.schedules}`);
+    return retry;
   }
 
   /** Every call to a file. One whose answer breaks off midway says so in the file's log. */
