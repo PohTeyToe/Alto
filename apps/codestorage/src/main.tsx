@@ -213,7 +213,10 @@ function committed(dir: string): Promise<Map<string, Entry>> {
   let got = folders.get(dir);
   if (!got) {
     got = treeAt(head, dir);
+    const mine = got;
     folders.set(dir, got);
+    // One that couldn't be read is asked for again the next time.
+    got.catch(() => folders.get(dir) === mine && folders.delete(dir));
   }
   return got;
 }
@@ -487,7 +490,7 @@ async function undo(p: string) {
   if (path === p) {
     editing = false;
     // An added file is gone with its change: show its folder.
-    if (isFile && !(await isCommitted(p))) return openPath(parentDir(p), false);
+    if (isFile && !(await isCommitted(p).catch(() => false))) return openPath(parentDir(p), false);
   }
   await render();
 }
@@ -644,7 +647,9 @@ async function stageFiles(files: Map<string, Uint8Array>, into: string, label: s
         at.set(await copyPath(p, at), data);
       }
   }
-  for (const [p, data] of at) put(p, data, await oidAt(p));
+  // All of them or none: a folder that can't be read throws before the first is staged.
+  const was = new Map(await Promise.all([...at.keys()].map(async (p) => [p, await oidAt(p)] as const)));
+  for (const [p, data] of at) put(p, data, was.get(p) ?? null);
   if (!message) message = label;
   draftSoon();
   say(`${files.size} ${files.size === 1 ? "file" : "files"} ready to commit.`);
@@ -1740,7 +1745,7 @@ async function fileBox(p: string, data: Uint8Array | null, st: Status | undefine
             <Button variant="ghost" size="sm" onClick={() => (edits++, keepEdit(on, p), (editing = false), void render())}>
               Cancel
             </Button>
-            <Button size="sm" title="Keep this edit with your changes (Ctrl/Cmd+S)" onClick={() => void done(area?.value ?? text)}>
+            <Button size="sm" title="Keep this edit with your changes (Ctrl/Cmd+S)" onClick={() => void done(area?.value ?? text).catch(fail)}>
               Done
             </Button>
           </>
@@ -1754,7 +1759,7 @@ async function fileBox(p: string, data: Uint8Array | null, st: Status | undefine
           }}
           text={left?.text ?? text}
           label={showMarks(`Edit ${p}`)}
-          onDone={done}
+          onDone={(value) => done(value).catch(fail)}
           onInput={(value) => keepEdit(on, p, { was: from(), text: value })}
         />
       </Box>
@@ -1823,7 +1828,7 @@ async function fileBox(p: string, data: Uint8Array | null, st: Status | undefine
             {show && <IconButton icon={Copy} label="Copy the file" onClick={() => void copy(text!, "file")} />}
             <IconButton icon={Download} label="Download" onClick={() => download(baseName(p), data)} />
             {canWrite && show && <IconButton icon={Pencil} label="Edit this file" onClick={() => ((editing = true), void render())} />}
-            {canWrite && <IconButton icon={Trash2} label="Delete this file" className="hover:text-destructive" onClick={() => void remove()} />}
+            {canWrite && <IconButton icon={Trash2} label="Delete this file" className="hover:text-destructive" onClick={() => void remove().catch(fail)} />}
           </span>
         </>
       }
@@ -1889,13 +1894,13 @@ function NewFile({ dir }: { dir: string }) {
             <Button variant="ghost" size="sm" onClick={() => void go(() => (creating = undefined))}>
               Cancel
             </Button>
-            <Button size="sm" title="Keep it with your changes (Ctrl/Cmd+S)" onClick={() => void create(area.current?.value ?? "")}>
+            <Button size="sm" title="Keep it with your changes (Ctrl/Cmd+S)" onClick={() => void create(area.current?.value ?? "").catch(fail)}>
               Done
             </Button>
           </>
         }
       >
-        <Editor ref={area} autoFocus={false} text="" label="New file contents" placeholder="What goes in it" onDone={create} />
+        <Editor ref={area} autoFocus={false} text="" label="New file contents" placeholder="What goes in it" onDone={(text) => create(text).catch(fail)} />
       </Box>
     </div>
   );
@@ -2513,7 +2518,9 @@ async function reposView(): Promise<ReactNode> {
 async function readBar() {
   if (!changes.size) return void (bar = undefined);
   const paths = [...changes.keys()].sort().slice(0, 50);
-  bar = { n: (bar?.n ?? 0) + 1, items: await Promise.all(paths.map(async (p) => ({ path: p, status: (await statusOf(p))! }))) };
+  // Whatever can't be read, the bar is there: to commit them, or to drop them.
+  const items = await Promise.all(paths.map(async (p) => ({ path: p, status: (await statusOf(p).catch(() => "modified" as const))! })));
+  bar = { n: (bar?.n ?? 0) + 1, items };
 }
 
 function CommitBar({ items }: { items: { path: string; status: Status }[] }) {

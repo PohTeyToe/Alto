@@ -45,6 +45,7 @@ function cellsIn(source: string): number {
 /**
  * A tag that styles words, written as HTML and never closed, begins again in every block after it, once for each of its
  * kind with other attributes: 22 KB made a million elements. Without attributes a browser keeps three of a kind.
+ * It cuts at the first `>`, one inside a value too, so a value can become HTML here: sanitize() has to come after it.
  */
 const STYLED = /<(b|big|code|em|font|i|nobr|s|small|strike|strong|tt|u)\b[^>]*(?:>|$)/gi;
 
