@@ -1,45 +1,69 @@
-// The sidebar: the active documentation section (Guides, API reference or Examples) as a file tree (@pierre/trees).
-// Folders collapse; the open page is selected, and picking one opens it in the URL.
-import { FileTree, useFileTree } from "@pierre/trees/react";
-import { useEffect, useState } from "react";
-import { API, CONCEPTS, type DocPage } from "./Docs.tsx";
-import { examples, type Example } from "./examples.ts";
+// Use the same groups and reading order for the sidebar links and the phone picker.
+// Only the Code tab needs to load a file tree.
+import { useLayoutEffect, useRef } from "react";
+import { API, CONCEPTS, type DocSection } from "./Docs.tsx";
+import { examples } from "./examples.ts";
 
-/** An example's row in the Examples tree. */
-export const pathOf = (e: Example) => `${e.area}/${e.title}`;
-/** A doc page's row in the Concepts tree. */
-export const docPathOf = (d: DocPage) => `${d.group ? `${d.group}/` : ""}${d.title}`;
+type Section = Exclude<DocSection, "spec">;
+type Item = { slug: string; title: string; group?: string };
 
-const sectionRows: Record<"concepts" | "api" | "examples", { path: string; slug: string }[]> = {
-  concepts: CONCEPTS.map((d) => ({ path: docPathOf(d), slug: d.slug })),
-  api: API.map((d) => ({ path: docPathOf(d), slug: d.slug })),
-  examples: examples.map((e) => ({ path: pathOf(e), slug: e.slug })),
-};
-
-/** A row's place in its section: a folder by its first page, a page by itself. */
-function order(rows: readonly { path: string }[], row: string): number {
-  const path = row.replace(/\/$/, "");
-  return rows.findIndex((r) => r.path === path || r.path.startsWith(`${path}/`));
+function groups(pages: readonly Item[]) {
+  const rows = new Map<string, Item[]>();
+  for (const page of pages) {
+    const group = page.group ?? "Guides";
+    if (!rows.has(group)) rows.set(group, []);
+    rows.get(group)!.push(page);
+  }
+  return [...rows];
 }
 
-/** `section`: the selected doc type; `current`: the open page's row within that section. */
-export function Sidebar({ section, current }: { section: "concepts" | "api" | "examples"; current: string }) {
-  const rows = sectionRows[section];
-  const [bySlug] = useState(() => new Map(rows.map((r) => [r.path, r.slug] as const)));
-  const { model } = useFileTree({
-    paths: rows.map((r) => r.path),
-    sort: (a, b) => order(rows, a.path) - order(rows, b.path),
-    initialExpansion: "open",
-    initialSelectedPaths: [current],
-    onSelectionChange: (selected) => {
-      const slug = selected.map((p) => bySlug.get(p)).find(Boolean);
-      if (slug && location.hash.split("/")[1] !== slug) location.hash = `#/${slug}`;
-    },
-  });
-  // A page opened by the URL (the phone's picker, a link, Back) is the one selected.
-  useEffect(() => {
-    for (const p of model.getSelectedPaths()) if (p !== current) model.getItem(p)?.deselect();
-    if (!model.getSelectedPaths().includes(current)) model.getItem(current)?.select();
-  }, [model, current]);
-  return <FileTree model={model} className="tree" aria-label="Navigation" />;
+const sections = {
+  concepts: groups(CONCEPTS),
+  api: groups(API),
+  examples: groups(examples.map(({ area, title, slug }) => ({ group: area, title, slug }))),
+};
+
+export function PageOptions({ section }: { section: Section }) {
+  return sections[section].map(([name, pages]) => (
+    <optgroup key={name} label={name}>
+      {pages.map(({ slug, title }) => (
+        <option key={slug} value={slug}>{title}</option>
+      ))}
+    </optgroup>
+  ));
+}
+
+export function Sidebar({ section, current }: { section: Section; current: string }) {
+  const active = useRef<HTMLAnchorElement>(null);
+  useLayoutEffect(() => {
+    // A link in an article or Back can lead into a group the reader collapsed.
+    const item = active.current;
+    if (!item) return;
+    const group = item.closest("details");
+    if (group) group.open = true;
+    item.scrollIntoView({ block: "nearest" });
+  }, [current]);
+  return (
+    <div className="agenda">
+      {sections[section].map(([name, pages]) => (
+        <details key={name} open>
+          <summary className="agenda-chapter">{name}</summary>
+          <ul className="agenda-list">
+            {pages.map(({ slug, title }) => (
+              <li key={slug}>
+                <a
+                  className="agenda-item"
+                  href={`#/${slug}`}
+                  ref={slug === current ? active : undefined}
+                  aria-current={slug === current ? "page" : undefined}
+                >
+                  {title}
+                </a>
+              </li>
+            ))}
+          </ul>
+        </details>
+      ))}
+    </div>
+  );
 }

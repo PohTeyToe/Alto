@@ -86,7 +86,10 @@ code {
 }
 .section-picker {
   width: 100%;
-  font: 500 13px/1.35 inherit;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 1.35;
   padding: 6px 10px;
   border: 1px solid var(--border);
   border-radius: 7px;
@@ -127,13 +130,15 @@ code {
   padding: 14px 16px;
   border-bottom: 1px solid var(--border);
 }
-.side .tree {
-  flex: 1;
-  min-height: 0;
-  height: auto;
+.agenda summary.agenda-chapter {
+  display: list-item;
+  cursor: pointer;
+}
+.agenda summary::marker {
+  color: var(--muted);
 }
 
-/* Single-page Reference agenda in the sticky left sidebar */
+/* Grouped pages, or the chapter list for the specification. */
 .agenda {
   flex: 1;
   min-height: 0;
@@ -187,7 +192,8 @@ code {
   color: var(--fg);
   background: var(--hover);
 }
-.agenda-item[data-active] {
+.agenda-item[data-active],
+.agenda-item[aria-current="page"] {
   color: var(--accent);
   font-weight: 500;
   background: color-mix(in srgb, var(--accent) 10%, transparent);
@@ -1059,6 +1065,10 @@ code {
   }
   .side {
     display: none;
+  }
+  .top select,
+  .file-picker {
+    height: 40px;
   }
   .top .section-picker {
     width: auto;

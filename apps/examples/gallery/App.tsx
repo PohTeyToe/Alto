@@ -1,10 +1,10 @@
 import { AltoApp } from "@alto-os/host/react";
-import { Component, Fragment, lazy, memo, Suspense, useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
+import { Component, Fragment, lazy, memo, Suspense, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import type { Base } from "../scripts/base.ts";
 import { examples, linkHref, type Example, type HostModule, type SourceFile } from "./examples.ts";
-import { API, CONCEPTS, DOCS, REFERENCE_DOC, SECTIONS, type DocPage, type DocSection } from "./Docs.tsx";
+import { API, CONCEPTS, DOCS, REFERENCE_DOC, SECTIONS, type DocSection } from "./Docs.tsx";
 import { REFERENCE_LEGACY_SLUGS, REFERENCE_OUTLINE, REFERENCE_SLUG, ReferenceAgenda } from "./Reference.tsx";
-import { docPathOf, pathOf, Sidebar } from "./Sidebar.tsx";
+import { PageOptions, Sidebar } from "./Sidebar.tsx";
 
 // Memoized: switching tabs re-renders the page, and a hidden tab's content must not draw again for it.
 const Source = memo(lazy(() => import("./Source.tsx")));
@@ -42,35 +42,6 @@ const fileHref = (example: (typeof examples)[number], path: string) =>
 const firstSlugOf = (section: DocSection): string =>
   ({ concepts: CONCEPTS[0].slug, api: API[0].slug, spec: REFERENCE_SLUG, examples: examples[0].slug })[section];
 
-function docOptions(pages: readonly DocPage[], label: string) {
-  const top = pages.filter((d) => !d.group);
-  const groups = [...new Set(pages.map((d) => d.group).filter((g): g is string => Boolean(g)))];
-  return (
-    <>
-      {top.length > 0 && (
-        <optgroup label={label}>
-          {top.map((d) => (
-            <option key={d.slug} value={d.slug}>
-              {d.title}
-            </option>
-          ))}
-        </optgroup>
-      )}
-      {groups.map((group) => (
-        <optgroup key={group} label={group}>
-          {pages
-            .filter((d) => d.group === group)
-            .map((d) => (
-              <option key={d.slug} value={d.slug}>
-                {d.title}
-              </option>
-            ))}
-        </optgroup>
-      ))}
-    </>
-  );
-}
-
 export function App() {
   const route = useRoute();
   const legacyRefSection = Object.hasOwn(REFERENCE_LEGACY_SLUGS, route.slug) ? REFERENCE_LEGACY_SLUGS[route.slug] : undefined;
@@ -93,6 +64,10 @@ export function App() {
   const opened = useMounted(`${example.slug}:${tab === "code" ? `code:${open.dir}` : tab}`, example);
   const lastFile = useRef(new Map<string, SourceFile>());
   if (tab === "code") lastFile.current.set(`${example.slug}:${open.dir}`, current);
+  useLayoutEffect(() => {
+    // A new article starts at the top. An explicit heading scrolls into view once the article is drawn.
+    window.scrollTo(0, 0);
+  }, [doc, example]);
   useEffect(() => {
     document.title = `${doc ? doc.title : example.title} · Alto examples`;
   }, [doc, example]);
@@ -129,32 +104,18 @@ export function App() {
             }
             onChange={(e) => (location.hash = `#/${e.target.value}`)}
           >
-            {section === "examples"
-              ? [...new Set(examples.map((e) => e.area))].map((area) => (
-                  <optgroup key={area} label={area}>
-                    {examples
-                      .filter((e) => e.area === area)
-                      .map((e) => (
-                        <option key={e.slug} value={e.slug}>
-                          {e.title}
-                        </option>
-                      ))}
+            {section === "spec"
+              ? REFERENCE_OUTLINE.map((chapter) => (
+                  <optgroup key={chapter.id} label={chapter.title}>
+                    <option value={`${REFERENCE_SLUG}/${chapter.id}`}>{chapter.title}</option>
+                    {chapter.items.map((item) => (
+                      <option key={item.id} value={`${REFERENCE_SLUG}/${item.id}`}>
+                        {item.title}
+                      </option>
+                    ))}
                   </optgroup>
                 ))
-              : section === "spec"
-                ? REFERENCE_OUTLINE.map((chapter) => (
-                    <optgroup key={chapter.id} label={chapter.title}>
-                      <option value={`${REFERENCE_SLUG}/${chapter.id}`}>{chapter.title}</option>
-                      {chapter.items.map((item) => (
-                        <option key={item.id} value={`${REFERENCE_SLUG}/${item.id}`}>
-                          {item.title}
-                        </option>
-                      ))}
-                    </optgroup>
-                  ))
-                : section === "api"
-                  ? docOptions(API, "API reference")
-                  : docOptions(CONCEPTS, "Guides")}
+              : <PageOptions section={section} />}
           </select>
         </div>
       </header>
@@ -180,7 +141,7 @@ export function App() {
           {section === "spec" ? (
             <ReferenceAgenda section={docSection} />
           ) : (
-            <Sidebar key={section} section={section} current={doc ? docPathOf(doc) : pathOf(example)} />
+            <Sidebar key={section} section={section} current={doc?.slug ?? example.slug} />
           )}
         </div>
       </nav>
