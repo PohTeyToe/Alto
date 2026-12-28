@@ -29,6 +29,7 @@ import { followEntry } from "../lib/drive-entry";
 import { signIn } from "../lib/sign-in";
 import { isIos } from "../lib/pwa";
 import { linkedPage } from "../lib/shell-paths";
+import { liveFileUrl } from "../livefile/protocol";
 import { CLOUD, CLOUD_NAME, parseLiveWorkerId } from "../lib/live-workers/model";
 import {
   clearTabBadges,
@@ -1001,7 +1002,7 @@ function AppPane({ id, active, side, behind, reopens }: PaneProps) {
       ) : error ? (
         <div className={appMessage} role="alert">
           <h2>{app?.name ?? "This app"} can't open</h2>
-          {errorCode === "service-worker-unavailable" && isIos() && window.location.protocol === "https:" ? <OpenInSafari id={id} /> : <p>{error}</p>}
+          {errorCode === "service-worker-unavailable" && isIos() && window.location.protocol === "https:" ? <OpenInSafari id={id} live={liveFile?.live} /> : <p>{error}</p>}
           {/* Its publisher can't be reached to check it: the person may make the build that is here their own. */}
           {errorCode === "publisher-unavailable" && app && <ForkButton app={app} />}
           {isStore && <StoreInstead onPress={instead} />}
@@ -1067,14 +1068,19 @@ function AppPane({ id, active, side, behind, reopens }: PaneProps) {
   );
 }
 
-/** Safari has its own storage. A local /apps/<id> only works in the window that made the file. */
-function OpenInSafari({ id }: { id: string }) {
-  const link = linkedPage(launchLinks.get(id)) ?? location.origin + (fileAddress(id) ?? "/");
-  const detail = id === WELCOME_FILE ? "In Safari, choose Continue as guest, then tap Welcome on Home." : "Files saved only in this window stay here.";
+/**
+ * Safari has its own storage. A local /apps/<id> only works in the window that made the file, so a file opens there by
+ * its link or its address, else Safari opens Home. A live file's link has its key after the #, as the link this window
+ * opened did: no request or referrer carries it.
+ */
+function OpenInSafari({ id, live }: { id: string; live?: LiveFile["live"] }) {
+  const address = fileAddress(id);
+  const link = linkedPage(launchLinks.get(id)) ?? (live ? liveFileUrl(location.origin, live.id, live.key) : address && location.origin + address);
+  const detail = link ? "" : id === WELCOME_FILE ? "In Safari, choose Continue as guest, then tap Welcome on Home." : "Files saved only in this window stay here.";
   return (
     <>
       <p>This window can't run Alto apps. {detail}</p>
-      <a className={`${pillButton} no-underline [&.button]:min-h-11`} href={`x-safari-${link}`}>
+      <a className={`${pillButton} no-underline [&.button]:min-h-11`} href={`x-safari-${link ?? `${location.origin}/`}`}>
         Open in Safari
       </a>
     </>
