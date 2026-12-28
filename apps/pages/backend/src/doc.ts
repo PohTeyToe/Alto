@@ -454,7 +454,9 @@ export function readEdit(input: unknown, page: Page): Edit {
   });
   const remove = list(e.remove, "remove").map(id);
   const made = new Set(put.filter((b) => !page.blocks[b.id]).map((b) => b.id));
-  if (page.order.length + made.size - new Set(remove.filter((r) => page.blocks[r])).size > MAX.blocks) throw new Error(`A page holds at most ${MAX.blocks.toLocaleString("en-US")} blocks.`);
+  // One that adds none is let through, as below for the characters: two versions kept can bring a page past MAX.blocks.
+  const more = made.size - new Set(remove.filter((r) => page.blocks[r])).size;
+  if (more > 0 && page.order.length + more > MAX.blocks) throw new Error(`A page holds at most ${MAX.blocks.toLocaleString("en-US")} blocks.`);
   // What the blocks it names hold after it, less what they held. One that doesn't grow the page is let through, so a
   // page already past MAX.chars can be trimmed.
   const sizes = new Map(put.map((b) => [b.id, b.text.length]));
@@ -494,22 +496,60 @@ function remarked(marked: string, words: string): string | undefined {
   return out + words.slice(written);
 }
 
+/** A sandbox's files, changed twice from `from`: file by file. Undefined where both changed the same words of one, or one changed a file the other took away. */
+function bothFiles(from: string, mine: string, now: string): string | undefined {
+  const [was, my, their] = [from, mine, now].map((text) => new Map(sandboxFiles(text).map((f) => [f.path, f.text]))) as [Map<string, string>, Map<string, string>, Map<string, string>];
+  const files: SandboxFile[] = [];
+  for (const path of new Set([...my.keys(), ...their.keys()])) {
+    const [before, a, b] = [was.get(path), my.get(path), their.get(path)];
+    const laid = before === undefined || a === undefined || b === undefined || a === b ? undefined : rebase(before, a, b);
+    const text = a === before ? b : b === before || a === b ? a : laid && !laid.lost ? laid.text : null;
+    if (text === null) return undefined;
+    if (text !== undefined) files.push({ path, text });
+  }
+  return sandboxText(files);
+}
+
 /** `mine` and `now`, each changed from `from`, as one block's words with both changes. Undefined where both changed the same ones. */
 function both(kind: Kind, from: string, mine: string, now: string): string | undefined {
   if (mine === from) return now;
   if (now === from || now === mine) return mine;
-  // An app's page is an address: half of each is none.
-  if (kind === "app") return undefined;
-  if (kind === "table") {
-    const cells = bothCells(tableRows(from), tableRows(mine), tableRows(now));
-    return cells && tableText(cells);
+  // Every kind by its name: one whose text is JSON is never laid together as if it were words.
+  switch (kind) {
+    case "table": {
+      const cells = bothCells(tableRows(from), tableRows(mine), tableRows(now));
+      return cells && tableText(cells);
+    }
+    case "sandbox":
+      return bothFiles(from, mine, now);
+    case "grid":
+    case "app":
+    case "divider":
+      return undefined;
+    case "code":
+    case "math":
+    case "example": {
+      const laid = rebase(from, mine, now);
+      return laid.lost ? undefined : laid.text;
+    }
+    case "text":
+    case "h1":
+    case "h2":
+    case "h3":
+    case "bullet":
+    case "number":
+    case "todo":
+    case "quote":
+    case "callout": {
+      const laid = rebase(from, mine, now);
+      if (!laid.lost) return laid.text;
+      // One of them only marked the words the other wrote in (bold, a link).
+      const [was, my, their] = [from, mine, now].map(unmarked) as [string, string, string];
+      return my === their ? mine : my === was ? remarked(mine, their) : their === was ? remarked(now, my) : undefined;
+    }
+    default:
+      return kind satisfies never;
   }
-  const laid = rebase(from, mine, now);
-  if (!laid.lost) return laid.text;
-  if (CODES.includes(kind) || SOLIDS.includes(kind)) return undefined;
-  // One of them only marked the words the other wrote in (bold, a link).
-  const [was, my, their] = [from, mine, now].map(unmarked) as [string, string, string];
-  return my === their ? mine : my === was ? remarked(mine, their) : their === was ? remarked(now, my) : undefined;
 }
 
 /** How two people's changes to one block are laid together (alto-ui/lay-blocks). */
@@ -519,6 +559,7 @@ export const BLOCKS: Blocks<Block> = {
   says: (b) => b.text,
   same,
   max: MAX.text,
+  most: MAX.blocks,
   both(from, mine, now) {
     // Words and a table (or a rule) are not laid together.
     if (mine.kind !== now.kind && (SOLIDS.includes(mine.kind) || SOLIDS.includes(now.kind))) return undefined;

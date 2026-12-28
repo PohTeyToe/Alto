@@ -19,6 +19,8 @@ export interface Blocks<B extends { id: string }> {
   same(a: B, b: B): boolean;
   /** The most characters a block's words come to. */
   max: number;
+  /** The most blocks a document holds. */
+  most: number;
 }
 export type BlocksEdit<B> = { put?: B[]; place?: { id: string; after: string | null }[]; remove?: string[]; from?: B[] };
 
@@ -261,6 +263,12 @@ export function layBlocks<B extends { id: string }>(doc: { blocks: Record<string
     if (both || !beside || !of.says(beside).trim()) continue;
     // Both changed the same words. `b` stands, as whoever writes it is in it, and the block as it was goes right below,
     // under the same id on the page and in its file, so the page shows it before the file answers.
+    // A full document has no room for it: it goes below in the same block then.
+    const [mine, theirs] = [of.words(b), of.words(beside)];
+    if (order.length >= of.most && mine !== undefined && theirs !== undefined && mine.length + theirs.length < of.max) {
+      set(of.reworded(b, `${mine}\n${theirs}`));
+      continue;
+    }
     let id = besideOf(b.id) + hash(of.says(beside));
     while (doc.blocks[id] && of.says(doc.blocks[id]!) !== of.says(beside) && id.length < 64) id += "x";
     if (doc.blocks[id]) continue;
