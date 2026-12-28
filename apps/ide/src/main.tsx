@@ -69,6 +69,8 @@ interface Writes {
   late: (yes: boolean) => void;
   /** Someone else removed a file with text typed in it that the project never had. */
   removed: (path: string, text: string) => void;
+  /** A new file is gone that the project never made, whatever became of it, and it had text: this is all there is of it. */
+  unmade: (id: string, path: string, text: string) => void;
 }
 
 /** What a notice says beside why a new file wasn't made. */
@@ -100,10 +102,8 @@ function useEdits(project: Writes) {
     /** The files whose writes went unanswered more than once in a row. */
     const late = new Set<string>();
     const paths = new Map<string, string>();
-    /** The files the project has had. Another is only on the page yet (optimistic), with no version. */
-    const made = new Set<string>();
-    /** What was typed in a new file that the project refused, until whoever made it takes it (unmade). */
-    const kept = new Map<string, string>();
+    /** The new files the project hasn't made yet (optimistic, with no version), and what is in each. */
+    const coming = new Map<string, { path: string; text: string }>();
     /** The files this person removes, whose typing goes with them. */
     const removing = new Set<string>();
     const set = (next: Record<string, Edit>) => {
@@ -200,11 +200,11 @@ function useEdits(project: Writes) {
       },
       /** Ends a clash with the file as the project has it. */
       takeTheirs: (file: File) => drop(file.id),
-      /** What was typed in the new file `id`, which the project refused: it goes into the next try. */
-      unmade(id: string): string | undefined {
-        const text = typed[id]?.text ?? kept.get(id);
+      /** What is in the new file `id`, which wasn't made: whoever takes it here has it from now on, and `unmade` isn't told. */
+      take(id: string): string | undefined {
+        const text = typed[id]?.text ?? coming.get(id)?.text;
         drop(id);
-        kept.delete(id);
+        coming.delete(id);
         return text;
       },
       /** Removes a file by `remove`, and what is typed in it. `text`: what the project has; with a write of this page's on its way, it will have that. */
@@ -219,12 +219,18 @@ function useEdits(project: Writes) {
       /**
        * When the project turns out to have a write whose answer was lost, the typing is over that text now. That a file
        * reads like the typing says nothing else: an undo does too, while the write before it is on its way. What is
-       * typed in a file that is gone goes with it, but is handed over first when someone else removed it, and waits for `unmade` when it was never made.
+       * typed in a file that is gone goes with it, but is handed over first when someone else removed it.
        */
       keep(files: File[]) {
         for (const file of files) {
           paths.set(file.id, file.path);
-          if (file.version) made.add(file.id);
+          if (file.version) coming.delete(file.id);
+          else coming.set(file.id, { path: file.path, text: file.text });
+        }
+        for (const [id, { path }] of [...coming]) {
+          if (files.some((f) => f.id === id)) continue;
+          const text = this.take(id);
+          if (text?.trim()) latest.current.unmade(id, path, text);
         }
         for (const [id, edit] of Object.entries(typed)) {
           const file = files.find((f) => f.id === id);
@@ -235,8 +241,7 @@ function useEdits(project: Writes) {
           }
           if (file) continue;
           drop(id);
-          if (!made.has(id)) kept.set(id, edit.text);
-          else if (!removing.has(id)) latest.current.removed(paths.get(id)!, edit.text);
+          if (!removing.has(id)) latest.current.removed(paths.get(id)!, edit.text);
         }
       },
     };
@@ -257,13 +262,25 @@ function Project({ worker }: { worker: LiveWorker }) {
   const tell = (text: string, more?: Partial<Toast>) => {
     const toast: Toast = { id: ++toastId.current, text, problem: true, ...more };
     setToasts((all) => [...all.filter((t) => t.action || t.text !== text), toast]);
+    return toast.id;
   };
-  const say = (e: unknown) => tell(errorText(e));
+  const say = (e: unknown) => void tell(errorText(e));
   const untell = (id: number) => setToasts((all) => all.filter((t) => t.id !== id));
   const files = state?.files;
+  /** What was in the new files that weren't made, each with the notice that offers it. */
+  const [offered] = useState(() => new Map<string, { text: string; toast: number }>());
+  /** The text of the new file `id`, for a notice that says more, or the next try: the first notice goes. */
+  function takeBack(id: string): string | undefined {
+    const had = offered.get(id);
+    if (!had) return edits.take(id);
+    offered.delete(id);
+    untell(had.toast);
+    return had.text;
+  }
   const { edits, typed } = useEdits({
     write: (id, text, version) => commands.write(id, text, version),
     late: (yes) => (yes ? tell("It isn't clear yet whether your last changes are saved. Still trying.", { id: LATE }) : untell(LATE)),
+    unmade: (id, path, text) => offered.set(id, { text, toast: tell(`The new ${nameOf(path)} isn't in the project.`, { ...HERE, action: { label: "Name it", run: () => setNaming({ open: true, path, text }) } }) }),
     removed: (path, text) => tell(`${nameOf(path)} was removed while you typed in it.`, { action: { label: "Bring back", run: () => void bringBack(path, text) } }),
   });
   useEffect(() => {
@@ -356,8 +373,9 @@ function Project({ worker }: { worker: LiveWorker }) {
       await (file ? commands.rename(id, path, file.path) : commands.create(id, path, naming.text));
     } catch (e) {
       const code = refusedAs(e);
+      // Nobody refused it: it may be there, or still go. If it isn't, `unmade` offers what was in it.
       if (code === undefined) return say(e);
-      const text = file ? undefined : (edits.unmade(id) ?? naming.text);
+      const text = file ? undefined : takeBack(id);
       if (!file) {
         setTabs((now) => now?.filter((other) => other !== id));
         setFront((now) => (now === id ? current?.id : now));
@@ -387,7 +405,7 @@ function Project({ worker }: { worker: LiveWorker }) {
           break;
         } catch (e) {
           // What was typed in it since goes along.
-          text = edits.unmade(id) ?? text;
+          text = takeBack(id) ?? text;
           if (refusal(e).code !== "taken") throw e;
         }
       }
