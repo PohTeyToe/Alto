@@ -80,7 +80,7 @@ export const iconTile = "icon-tile w-[var(--icon,72px)] h-[var(--icon,72px)] shr
 export const iconLift = [
   "motion-safe:[:is(&>:first-child,&.app-widget_.icon-tile)]:[transition:transform_160ms_var(--kit-ease),filter_120ms_var(--kit-ease),box-shadow_120ms_var(--kit-ease)]",
   "hover:[:is(&>:first-child,&.app-widget_.icon-tile)]:[filter:brightness(1.04)] focus-visible:[:is(&>:first-child,&.app-widget_.icon-tile)]:[box-shadow:0_0_0_2px_var(--bg),0_0_0_4px_var(--muted)]",
-  "motion-safe:can-hover:[ul:not(.reordering)>li:not(.is-lifted,.is-dragging)>&:hover:not(:active,.app-widget)>:first-child]:[transform:translateY(-2px)_scale(1.045)]",
+  "motion-safe:can-hover:[ul:not(.reordering)>li:not(.is-lifted,.is-dragging)>&:hover:not(:active,.app-widget)>:first-child]:[transform:translateY(-2px)]",
   "motion-safe:[ul:not(.reordering)>li:not(.is-lifted,.is-dragging)>&:active]:[:is(&>:first-child,&.app-widget_.icon-tile)]:[transform:scale(0.96)]",
   "motion-safe:[transition:background-color_140ms_var(--kit-ease),box-shadow_140ms_var(--kit-ease)] focus-visible:bg-kit-hover",
   "can-hover:[ul:not(.reordering)>li:not(.is-selected,.is-lifted,.is-dragging)>&:hover:not(:active)]:bg-(color:--kit-glass) can-hover:[ul:not(.reordering)>li:not(.is-selected,.is-lifted,.is-dragging)>&:hover:not(:active)]:[box-shadow:inset_0_1px_light-dark(#fff,#ffffff26),inset_0_0_0_1px_var(--tile-edge)]",
