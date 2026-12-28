@@ -4,7 +4,7 @@ import { Fold } from "alto-ui/kit/fold";
 import { useCopy } from "alto-ui/use-copy";
 import { Avatar } from "./Avatar";
 import { useAccounts, type ShellAccount } from "../lib/accounts";
-import { allowedShells, endFileAgent, fileAgents, isUnread, myHandle, myStorage, personByHandle, removeShell, setMyHandle, signOut, useAccount, type AllowedShell, type FileAgent } from "../lib/cloud";
+import { allowedShells, endFileAgent, fileAgents, isUnread, myHandle, myStorage, personByHandle, removeShell, setMyHandle, signOutPressed, useAccount, type AllowedShell, type FileAgent } from "../lib/cloud";
 import { signIn } from "../lib/sign-in";
 import { CLOUD, CLOUD_NAME } from "../lib/live-workers/model";
 import { amount, type StorageUse } from "../../../cloud/person-storage";
@@ -132,7 +132,7 @@ function AccountRow({ account: a, isDefault }: { account: ShellAccount; isDefaul
               Make default
             </button>
           )}
-          <button type="button" className={ghostButton} onClick={() => (a.host === CLOUD ? signOut() : void removeHost(a.host))}>
+          <button type="button" className={ghostButton} onClick={() => (a.host === CLOUD ? signOutPressed() : void removeHost(a.host))}>
             Sign out
           </button>
         </span>

@@ -7,6 +7,8 @@
 //   parent -> page    alto:erase-unsent { id, key?, file } only what pages of live file `file` keep that its file doesn't have
 //                      (packages/ui/src/begun.ts), here and in the pages open on it. A type of its own: a page from before
 //                      it leaves it unanswered, where it would take a narrower alto:erase for a whole one
+//   parent -> page    alto:erase-own { id, key?, before } only what the app's pages keep here for a person alone
+//                      (packages/ui/src/own-kept.ts), up to `before` (ms), when they signed out: whoever signs in since keeps theirs
 //   page   -> parent  alto:erase-step { step } as it goes (erase-copy.ts EraseStep), the one the parent names if it
 //                      gives up waiting
 //   page   -> parent  alto:erased, or alto:error { message, code }
@@ -15,12 +17,14 @@ import { originLabel } from "./config";
 import { copyOf, eraseCopy } from "./erase-copy";
 import { frameParent } from "./frame-policy";
 
+/** What this page takes. */
+const ASKED = ["alto:erase", "alto:erase-unsent", "alto:erase-own"];
 const label = originLabel(location.hostname);
 let busy = false;
 
 addEventListener("message", (event) => {
   const type = (event.data as { type?: unknown } | null)?.type;
-  if (event.source !== window.parent || busy || (type !== "alto:erase" && type !== "alto:erase-unsent")) return;
+  if (event.source !== window.parent || busy || typeof type !== "string" || !ASKED.includes(type)) return;
   const origin = event.origin;
   const reply = (data: unknown) => window.parent.postMessage(data, origin);
   const parent = frameParent(origin, window.parent === window.top);
@@ -34,6 +38,7 @@ addEventListener("message", (event) => {
       throw Object.assign(new Error(`This origin isn't ${origin}'s copy of that app.`), { code: "not-yours" });
     }
     if (type === "alto:erase-unsent") return eraseUnsent((event.data as { file?: unknown }).file);
+    if (type === "alto:erase-own") return eraseOwn((event.data as { before?: unknown }).before);
     await eraseCopy((step) => reply({ type: "alto:erase-step", step }));
   })().then(
     () => reply({ type: "alto:erased" }),
@@ -51,6 +56,22 @@ function eraseUnsent(file: unknown) {
   pages.postMessage({ file, over: true });
   pages.close();
   for (const key of Object.keys(localStorage)) if (key.startsWith(`unsent:${file}:`)) localStorage.removeItem(key);
+}
+
+/** Under what each person's is kept, and nobody's, which stays (packages/ui/src/kept.ts, own-kept.ts). */
+const OWN = "appos-kept:own ";
+function eraseOwn(before: unknown) {
+  if (typeof before !== "number") throw new Error("Until when?");
+  for (const key of Object.keys(localStorage)) {
+    if (!key.startsWith(OWN) || key.startsWith(`${OWN}nobody `)) continue;
+    let at: unknown;
+    try {
+      at = (JSON.parse(localStorage.getItem(key)!) as { at?: unknown }).at;
+    } catch {
+      // Not written whole: nobody can read it either.
+    }
+    if (!(typeof at === "number" && at > before)) localStorage.removeItem(key);
+  }
 }
 
 if (window.parent !== window && label) window.parent.postMessage({ type: "alto:ready" }, "*");

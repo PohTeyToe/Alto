@@ -772,13 +772,19 @@ async function eraseAt(url: string, id: string, key: string | undefined, mark?: 
 }
 
 /** Has the erase page of `app` remove some of what its origin keeps, as `what` says, and nothing else (workers/sandbox/src/erase-page.ts). */
-async function eraseSome(app: Parameters<typeof eraseTarget>[0], what: { type: `alto:erase-${string}`; [key: string]: string }): Promise<void> {
+async function eraseSome(app: Parameters<typeof eraseTarget>[0], what: { type: `alto:erase-${string}`; [key: string]: string | number }): Promise<void> {
   const { url, key } = await eraseTarget(app, ERASE_PATH);
   await hiddenBootFrame(url, (post) => post({ ...what, id: app.bundleId, ...(key ? { key } : {}) }), ["alto:erased"], { timeoutMs: 5_000 }).done;
 }
 
 /** Erases what pages of the live file `file` of `app` keep on this device that its file doesn't have (alto-ui's begun.ts). */
 export const eraseUnsent = (app: Parameters<typeof eraseTarget>[0], file: string): Promise<void> => eraseSome(app, { type: "alto:erase-unsent", file });
+
+/** Erases what pages of `app` kept on this device for a person alone (alto-ui's own-kept.ts), up to `before`, when they signed out. */
+export const eraseOwn = (app: Parameters<typeof eraseTarget>[0], before: number): Promise<void> => eraseSome(app, { type: "alto:erase-own", before });
+
+/** The apps with a page open in this window, by id. */
+export const openFrames = (): ReadonlyMap<string, ReadonlySet<HTMLIFrameElement>> => appFrames;
 
 /**
  * Where an erase is, for its timing (remove-app.ts): stopping the app's frames and finding its origin, the erase page

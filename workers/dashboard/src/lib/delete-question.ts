@@ -61,8 +61,8 @@ export interface Asker {
   publisher: string;
 }
 
-/** The question on screen for an app's delete, or for Browse's Leave and Remove app (PermissionPrompts shows it). */
-export interface DeletePrompt extends Asker {
+/** The question on screen for an app's delete, or for Browse's Leave and Remove app (PermissionPrompts shows it). With nobody who asks, it is Alto's own (askSure). */
+export interface DeletePrompt extends Partial<Asker> {
   id: number;
   title: string;
   text: string;
@@ -75,6 +75,9 @@ export const currentDeletePrompt = prompts.current;
 export const onDeletePrompts = prompts.on;
 /** The dialog's answer; dismissed is a no. */
 export const answerDeletePrompt = prompts.answer;
+
+/** Asks the person before Alto itself does something they would lose by. */
+export const askSure = async (question: Pick<DeletePrompt, "title" | "text" | "action">): Promise<boolean> => (await prompts.ask(question))[0];
 
 /** Asks the person `question` for the app `by`, and waits for their answer. */
 export async function askGone({ title, text, action }: Pick<DeletePrompt, "title" | "text" | "action">, { did, ...by }: Asker & { did: string }): Promise<boolean> {

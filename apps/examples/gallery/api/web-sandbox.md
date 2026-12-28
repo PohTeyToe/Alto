@@ -135,7 +135,7 @@ If you’re tracing a download, the sandbox handles these messages for you.
 
 `alto:stage` asks the sandbox to check an update and optionally store it. `alto:staged` reports the version, build when available and whether it was applied. It doesn’t replace the current document. [Stage an update](#/host-loader/stageapp).
 
-`alto:erase` removes the parent’s local copy. A dedicated removal page can report `alto:erase-step` progress. `alto:erased` confirms completion. Deleting local app data is separate from [moving a file to Trash](#/copies-and-trash).
+`alto:erase` removes the parent’s local copy. A dedicated removal page can report `alto:erase-step` progress. `alto:erased` confirms completion. When someone signs out of Alto, `alto:erase-own` asks that page to clear what the app keeps on the device for a person alone, up to the time in `before`. The app doesn’t open for it. Deleting local app data is separate from [moving a file to Trash](#/copies-and-trash).
 
 ### Moving local data
 

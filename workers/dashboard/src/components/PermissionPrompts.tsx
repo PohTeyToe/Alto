@@ -396,12 +396,15 @@ function DeleteDialog({ prompt }: { prompt: DeletePrompt }) {
       role="alertdialog"
       onClose={() => answerDeletePrompt(prompt.id, false)}
       heading={prompt.title}
-      icon={<AppIcon name={prompt.appName} icon={prompt.icon} appKey={prompt.appKey} />}
-      description={
-        <p>
-          {prompt.appName} asks. {prompt.publisher}
-        </p>
-      }
+      {...(prompt.appName !== undefined &&
+        prompt.appKey !== undefined && {
+          icon: <AppIcon name={prompt.appName} icon={prompt.icon} appKey={prompt.appKey} />,
+          description: (
+            <p>
+              {prompt.appName} asks. {prompt.publisher}
+            </p>
+          ),
+        })}
     >
       <p className={noticeLine}>{prompt.text}</p>
       <div className={dialogActions}>

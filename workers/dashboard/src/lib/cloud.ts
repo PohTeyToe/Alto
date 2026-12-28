@@ -359,21 +359,28 @@ export function signOut() {
   const opened = import("./last-opened").then((m) => m.forgetOpened()).catch(() => {});
   // And what was written to agents.
   try {
-    localStorage.setItem(LEFT, "1");
+    localStorage.setItem(LEFT, String(Date.now()));
   } catch {
     // Storage off: then there are no drafts either.
   }
-  const words = forgetLeft().catch(() => {});
+  const written = forgetWritten();
+  // The next page goes on with what this one has no time for.
+  void forgetLeft(written).catch(() => {});
+  const words = written.catch(() => {});
   void Promise.race([Promise.all([pushEnded, left, opened, words]), new Promise((r) => setTimeout(r, SIGN_OUT_PUSH_MS))]).then(() => form.submit());
 }
 const SIGN_OUT_PUSH_MS = 1_500;
-/** A sign-out that hasn't forgotten yet what the person left here: it may be cut off, by a request that holds a lock (agent-commands.ts). */
+/** When somebody signed out, until what they left here is forgotten: that takes longer than their page has (agent-commands.ts, a request that holds a lock; left-in-apps.ts, a page for each app). */
 const LEFT = "alto-signed-out";
-const forgetLeft = async () => {
-  await (await import("./agent-commands")).forgetWords();
-  localStorage.removeItem(LEFT);
+const forgetWritten = () => import("./agent-commands").then((m) => m.forgetWords());
+const forgetLeft = async (written = forgetWritten()) => {
+  const at = localStorage.getItem(LEFT);
+  await Promise.all([written, import("./left-in-apps").then((m) => m.forgetInApps(Number(at)))]);
+  if (localStorage.getItem(LEFT) === at) localStorage.removeItem(LEFT);
 };
-/** As a page starts: does the rest of a sign-out that was cut off. A sign-in that only ended leaves no mark. */
+/** Signs out, as the person pressed: what open apps still save goes first (left-in-apps.ts). */
+export const signOutPressed = (): void => void import("./left-in-apps").then((m) => m.signOutOnceSaved()).catch(signOut);
+/** As a page starts: does the rest of a sign-out. A sign-in that only ended leaves no mark. */
 export const finishSignOut = (): void => {
   try {
     if (localStorage.getItem(LEFT)) void forgetLeft().catch(() => {});

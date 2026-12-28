@@ -8,9 +8,9 @@
 //   alto:signed-in    somebody is there: they are asked for again, and get what the page has. Also after a sign-out that led
 //                     nowhere. For another person than before, Alto starts the page again.
 //   alto:signed-out   it is nobody's from now on. Where nobody signed out, and only the sign-in ended, it stays theirs.
-// As the app opens, what is here of anybody else of that host goes, and nobody's once somebody is there. An app that isn't
-// open as they sign out doesn't hear of it: what it has stays on the device, where no page shows it to anybody else, until
-// it opens for the next person.
+// An app that isn't open as they sign out has Alto erase it, by the names below (workers/sandbox/src/erase-page.ts eraseOwn).
+// Where that didn't reach it, and where a sign-in only ended, it stays on the device, where no page shows it to anybody
+// else: as the app opens, what is here of anybody else of that host goes, and nobody's once somebody is there.
 //
 // Nothing waits for it: an app draws with what `kept` answers, and hears once it is known who it is (Follow). Until then what
 // it keeps is only in the page, for as long as that is there. And nothing is written over that the page hasn't seen: what

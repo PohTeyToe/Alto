@@ -71,6 +71,9 @@ export async function lastWord(frames: HTMLIFrameElement[]): Promise<void> {
   await Promise.all(frames.map(async (f) => (await askUse(f))?.asks && askApp(f, LAST_WORD_MS)));
 }
 
+/** Whether a page in `frames` sent something of theirs that no host has taken yet. One that doesn't say has nothing to wait for. */
+export const unsentIn = async (frames: HTMLIFrameElement[]): Promise<boolean> => (await Promise.all(frames.map(askUse))).some((use) => use?.owes === "unsent" || use?.waiting === "unsent");
+
 /** What holds a page whatever its app says, and though it owes text besides: a drag, a call, a recording. */
 const busy = ({ waiting }: Use): Waits | undefined => (waiting === "text" || waiting === "unsent" ? undefined : waiting);
 /** What Alto takes for unsaved, which an app that says "all is saved" knows better. */

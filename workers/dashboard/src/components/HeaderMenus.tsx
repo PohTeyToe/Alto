@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, useSyncExternalStore, type ComponentProps } from "react";
 import { useNavigate } from "react-router";
-import { isUnread, notifications, sawNotice, signOut, type CloudNotice } from "../lib/cloud";
+import { isUnread, notifications, sawNotice, signOutPressed, type CloudNotice } from "../lib/cloud";
 import { signIn } from "../lib/sign-in";
 import { useAccounts, useCloudSignIn } from "../lib/accounts";
 import { appWithBundleId, type InstalledApp } from "../lib/apps";
@@ -99,7 +99,7 @@ export function AltoMenu({ anchor, side, sideOffset, align = "end", onClose, hel
         Manage accounts
       </MenuItem>
       {cloud.status === "signed-in" && (
-        <MenuItem icon="logout-01" onClick={() => void signOut()}>
+        <MenuItem icon="logout-01" onClick={signOutPressed}>
           {/* Of several, it signs out of the Alto Cloud's alone. */}
           {accounts.length > 1 ? `Sign out of ${accounts.find((a) => a.host === CLOUD)?.label}` : "Sign out"}
         </MenuItem>
