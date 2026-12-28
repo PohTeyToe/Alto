@@ -8,6 +8,7 @@ import { AGENT_NAME } from "./auth";
 import { BLOB_LIMITS } from "./blobs";
 import { FIRST_ORIGIN, KEPT_HEADERS } from "./egress";
 import { CLIENT_ID_NAME, CLIENT_SECRET_NAME } from "./oauth-signin";
+import { FACET_RESTARTED } from "./runner-reset";
 
 export const COMPATIBILITY_DATE = "2026-12-01";
 /** The compatibility flags an app backend runs with: alto.js imports node:async_hooks (AsyncLocalStorage). */
@@ -338,7 +339,8 @@ const STORAGE_BYTES = __STORAGE_BYTES__;
 const STORAGE_FULL = "storage-full: This live file is over its " + ((STORAGE_BYTES / 1048576) | 0) + " MB storage quota. Remove something from it first.";
 // What a guest's draft says in place of that: it has a limit of its own (__altoMost).
 const GUEST_FULL = "storage-full: " + __GUEST_FULL__;
-const GUEST_FAST = "storage-full: This draft changes too fast. Wait a moment, or sign in.";
+const GUEST_FAST = "guest-fast: This draft changes too fast. Try again in a moment.";
+const COMMAND_ROW = /^\s*INSERT\s+INTO\s+statewire_clients\b/i;
 // How big the file may grow while its owner's storage is full (person-storage.ts): small ones still can.
 const SMALL_BYTES = 1048576;
 
@@ -456,11 +458,11 @@ function sayFull(state, what, attachment = false, store = current(), size) {
 /**
  * The ctx the app's class gets: ctx with storage as a sealed, capped stand-in (seal), so the app never holds the real
  * storage, and so can't write around the quota (quota(): its bytes now; full(): why it may not grow at all past SMALL_BYTES, if so;
- * most(): a guest's draft's own limit, if it is one; pace() throws when it writes too fast;
+ * most(): a guest's draft's own limit, if it is one; given: what a guest's draft may write;
  * refused(what) hears which limit a write hit, and answers what to call with the file's size once that is settled). ctx.facets is left out: a facet's own facets
  * would be storage of their own, outside it.
  */
-function sealCtx(ctx, acceptWebSocket, quota, full, refused, most, pace) {
+function sealCtx(ctx, acceptWebSocket, quota, full, refused, most, given) {
   const storage = ctx.storage;
   const sql = storage.sql;
   const size = sizeReader(sql);
@@ -502,12 +504,14 @@ function sealCtx(ctx, acceptWebSocket, quota, full, refused, most, pace) {
     if (READS[name] === true || (fn === exec && oneSelect(args[0]))) return apply(fn, real, args);
     depth++;
     try {
-      pace();
+      given.before(fn === exec ? args[0] : undefined);
       return apply(transactionSync, storage, [
         () => {
           const before = size();
           let out = apply(fn, real, args);
           if (fn === exec) out = readCursor(out);
+          // A KV write is a row and its index.
+          given.after(fn === exec ? out.rowsWritten : 2);
           check(before);
           return out;
         },
@@ -1181,6 +1185,7 @@ function realOf(ctx) {
     getWebSockets: method(ctx, "getWebSockets"),
     getTags: method(ctx, "getTags"),
     accept: method(ctx, "acceptWebSocket"),
+    abort: method(ctx, "abort"),
   };
   return REAL;
 }
@@ -1205,15 +1210,15 @@ onAccepted((ws, inAccept) => {
 // when the token they opened it with is taken (epoch ms).
 // The platform's tags keep "appos." from before the Alto rename: hibernated sockets hold them.
 const CALLER_TAG = "appos.caller:";
+/** Why a facet ends itself: its calls are answered as cut off, and made again (runner-reset.ts FACET_RESTARTED). */
+const FACET_AGAIN = __FACET_AGAIN__;
 /** How often the supervisor hears that WebSocket messages keep changing the file (#wrote). */
 const TELL_CHANGED_MS = 30_000;
 /** The same in a guest's draft, whose limit depends on what their others hold. */
 const TELL_GUEST_MS = 5_000;
 const GUEST_BURST_ROWS = 250;
 const GUEST_BURST_MESSAGES = 2_000;
-/** The writes a guest's draft may do at once, and how many more each second. */
-const GUEST_AT_ONCE = 1_000;
-const GUEST_A_SECOND = 50;
+const GUEST_SPARE_ROWS = __GUEST_SPARE_ROWS__;
 /** How long an attached facet runs its WebSockets' events before it asks its supervisor again whether it may (#whenAttached). */
 const ASK_MS = 60_000;
 /** How long a facet's prop room is good for once its host gave it: less than the 10 s a facet is idle before it hibernates. */
@@ -1240,6 +1245,16 @@ function wrap(Base, name) {
       realOf(ctx);
       const state = this.#state;
       state.env = env;
+      // What it was given is used up: its supervisor hears it at once.
+      state.short = () => {
+        const p = state.platform;
+        const now = DATE_NOW();
+        if (!p || typeof p.short !== "function" || now - (state.shortAt ?? 0) < 100) return;
+        state.shortAt = now;
+        p.short(state.billed ?? 0).catch(() => {});
+      };
+      // In the middle of a command: all of it goes, and this facet with it. Its supervisor finds it gone.
+      state.undo = () => call("abort", ctx, "abort", [new ERROR(FACET_AGAIN)]);
       state.sql = () => this.#sql();
       // Hibernatable WebSockets carry their person, in tags only the platform writes (an app's own appos.* tags are
       // dropped), so __altoCloseUser and __altoCloseGrant find them and their events run as that person (#socket).
@@ -1293,16 +1308,26 @@ function wrap(Base, name) {
         sealed = sealCtx(ctx, accept, () => state.room || STORAGE_BYTES, () => (state.room ? undefined : state.full), (what) => {
           const store = current();
           return (bytes) => sayFull(state, what, false, store, bytes);
-        }, () => (state.room ? undefined : state.most), () => {
-          // One message can carry any number of a guest's commands, and nobody stops it half way: what it may write at once is
-          // no more than its draft may still cost once it is told to stop (workers/cloud/guest-id.ts GUEST_COST read).
-          if (state.room || state.most === undefined) return;
-          const now = DATE_NOW();
-          const left = (state.pace ?? GUEST_AT_ONCE) + (now - (state.paced ?? now)) * (GUEST_A_SECOND / 1000);
-          state.pace = left > GUEST_AT_ONCE ? GUEST_AT_ONCE : left;
-          state.paced = now;
-          if (state.pace < 1) throw new ERROR(GUEST_FAST);
-          state.pace--;
+        }, () => (state.room ? undefined : state.most), {
+          // A guest's draft writes only what it was given (workers/cloud/guest-id.ts GUEST_COST): may, the rows Cloudflare
+          // bills since this facet started. A page's command begins by writing down its number (@alto-os/sdk's
+          // statewire-serve.ts): there it is let in, if what the largest command on this board writes is left, or refused
+          // whole. One that needs more than that all the same ends the facet with nothing of it kept: what a turn wrote is
+          // stored as it ends. Its page comes back and sends it again, and by then more is given.
+          before: (query) => {
+            if (state.may === undefined || state.room) return;
+            if (typeof query === "string" && matches(COMMAND_ROW, query)) {
+              if ((state.billed ?? 0) + state.need > state.may) {
+                state.short();
+                throw new ERROR(GUEST_FAST);
+              }
+            // A page that comes to read writes a few rows too, before any command.
+            } else if ((state.billed ?? 0) >= state.may + GUEST_SPARE_ROWS) {
+              state.undo();
+              throw new ERROR(GUEST_FAST);
+            }
+          },
+          after: (rows) => (state.billed = (state.billed ?? 0) + rows),
         });
       } else {
         // A host without a quota (app-stub, a host-kit host that sets none) still seals storage, for its rewind alone.
@@ -1444,17 +1469,17 @@ function wrap(Base, name) {
       const guest = state.most !== undefined;
       // A guest's messages cost their draft too (workers/cloud/guest-id.ts GUEST_COST), and many rows at once are told at once.
       state.heard = (state.heard ?? 0) + 1;
-      const burst = guest && (n - (state.toldWrites ?? 0) >= GUEST_BURST_ROWS || state.heard - (state.toldHeard ?? 0) >= GUEST_BURST_MESSAGES);
+      const burst = guest && ((state.billed ?? 0) - (state.toldBilled ?? 0) >= GUEST_BURST_ROWS || state.heard - (state.toldHeard ?? 0) >= GUEST_BURST_MESSAGES);
       if (n === state.writes && !burst) return;
       state.writes = n;
       if (state.telling && !burst) return;
       const tell = () => {
         state.telling = false;
         state.told = Date.now();
-        state.toldWrites = state.writes;
         state.toldHeard = state.heard;
+        state.toldBilled = state.billed;
         const p = state.platform;
-        if (p && typeof p.changed === "function") p.changed(state.writes, state.heard).catch(() => {});
+        if (p && typeof p.changed === "function") p.changed(state.writes, state.heard, state.billed).catch(() => {});
       };
       const wait = (state.told ?? 0) + (guest ? TELL_GUEST_MS : TELL_CHANGED_MS) - Date.now();
       if (wait <= 0 || burst) return tell();
@@ -1528,6 +1553,8 @@ function wrap(Base, name) {
       this.#state.info = info;
       this.#state.full = own(info, "full");
       this.#state.most = own(info, "most");
+      this.#state.may = own(info, "may");
+      this.#state.need = own(info, "need");
       this.#state.asked = DATE_NOW();
       this.#state.attached?.();
       return true;
@@ -1539,6 +1566,11 @@ function wrap(Base, name) {
     // How big a guest's draft may be now, with what their others hold.
     __altoMost(bytes) {
       this.#state.most = bytes;
+    }
+    // The rows a guest's draft may write in all since this facet started, and what has to be left for a command to begin.
+    __altoMay(may, need) {
+      this.#state.may = may;
+      this.#state.need = need;
     }
     // Whether a WebSocket is open here.
     __altoOpen() {
@@ -1923,6 +1955,8 @@ export function configVersion(config: Record<string, unknown>): string {
   return a.toString(16).padStart(8, "0") + b.toString(16).padStart(8, "0");
 }
 
+/** The rows a guest's draft may write past what it was told, for what isn't a command: held back from that. */
+export const GUEST_SPARE_ROWS = 200;
 /** What a guest's draft at its limit refuses a write with (guest.ts). */
 export const GUEST_FULL = "This draft is full. Sign in for more room.";
 
@@ -1954,6 +1988,8 @@ export function backendModules(code: string, classes: string[], options: { attac
         .replace("__NO_METHOD__", JSON.stringify(FACET_NO_METHOD))
         .replace("__STORAGE_BYTES__", JSON.stringify(options.storageBytes ?? null))
         .replace("__GUEST_FULL__", JSON.stringify(GUEST_FULL))
+        .replace("__GUEST_SPARE_ROWS__", String(GUEST_SPARE_ROWS))
+        .replace("__FACET_AGAIN__", JSON.stringify(FACET_RESTARTED))
         .replace("__CLIENT_ID_NAME__", () => String(CLIENT_ID_NAME))
         .replace("__CLIENT_SECRET_NAME__", () => String(CLIENT_SECRET_NAME))
         // A function, so a `$` in a class name is the name's own, not a replacement pattern.

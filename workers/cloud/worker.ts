@@ -143,6 +143,8 @@ export interface Env {
   /** Calls of one guest a minute, before any object: at their drafts, and for their list, tokens and drafts (guest.ts). */
   GUEST_LIMIT?: { limit(options: { key: string }): Promise<{ success: boolean }> };
   GUEST_SHELL_LIMIT?: { limit(options: { key: string }): Promise<{ success: boolean }> };
+  /** New guests' drafts an address asks for a minute, before any object (guest.ts). */
+  GUEST_NEW_LIMIT?: { limit(options: { key: string }): Promise<{ success: boolean }> };
   /** "1": people without an account may make drafts (guest.ts). Anything else: no new ones, and those there are go on. */
   ALTO_GUEST_DRAFTS?: string;
   /** Alto's admins and their passkeys (admin-changes.ts adminPasskeys). */
@@ -1486,8 +1488,11 @@ export class InstanceApi extends WorkerEntrypoint<Env> {
   removeNotification(message: unknown) {
     return this.#runner().platformRemoveNotification(message);
   }
-  changed(writes: number, heard?: number) {
-    return this.#runner().platformChanged(writes, heard);
+  changed(writes: number, heard?: number, billed?: number) {
+    return this.#runner().platformChanged(writes, heard, billed);
+  }
+  short(billed: number) {
+    return this.#runner().platformGuestShort(billed);
   }
   refused(what: unknown, caller: unknown, scheduled?: unknown, attachment?: unknown, before?: unknown) {
     return this.#runner().platformRefused(what, caller, scheduled === true, attachment === true, before);

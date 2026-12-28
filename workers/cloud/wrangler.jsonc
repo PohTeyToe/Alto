@@ -89,7 +89,9 @@
     { "name": "LINKS_LIMIT", "namespace_id": "4170206", "simple": { "limit": 120, "period": 60 } },
     // One guest's calls (guest.ts): at their drafts (a page without sockets sends its cursor as requests), and to the shell's routes.
     { "name": "GUEST_LIMIT", "namespace_id": "4170207", "simple": { "limit": 3000, "period": 60 } },
-    { "name": "GUEST_SHELL_LIMIT", "namespace_id": "4170208", "simple": { "limit": 120, "period": 60 } }
+    { "name": "GUEST_SHELL_LIMIT", "namespace_id": "4170208", "simple": { "limit": 120, "period": 60 } },
+    // New drafts asked for from one address: a class of 100 may all begin in one minute.
+    { "name": "GUEST_NEW_LIMIT", "namespace_id": "4170209", "simple": { "limit": 150, "period": 60 } }
   ],
   "observability": { "enabled": true, "head_sampling_rate": 1 }
 }

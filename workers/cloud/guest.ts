@@ -12,6 +12,7 @@ import { DAY_OVER, GUEST, GUEST_APPS, GUEST_COST, guestCookie, guestOf, isGuest,
 import { appRunner, appStore, keptDid, publicDid, storageDid, type StorageDid } from "./did-alias";
 import { ipBucket } from "../dashboard/src/livefile/protocol";
 import { CLIENT_IP_HEADER, GUEST_HEADER, GUEST_SET_HEADER } from "../dashboard/src/lib/cloud-headers";
+import type { GuestClaim, GuestClaimed, GuestDelete, GuestDeleted, GuestDrafts, GuestMade, GuestMake } from "../dashboard/src/lib/guest-calls";
 import { BUNDLE_HASH } from "../dashboard/src/lib/swbn/integrity";
 import { liveWorkerId } from "../dashboard/src/lib/live-workers/model";
 import { labelForId } from "../dashboard/src/lib/swbn/identity";
@@ -79,9 +80,9 @@ async function within<T>(run: Promise<T>, ms = ANSWER_MS): Promise<T> {
 }
 const said = (e: unknown) => (e instanceof Error ? e.message.slice(0, 200) : String(e));
 const SIGN_IN_FOR_ONE = "Sign in to make a board.";
-const off = (): Refused => ({ error: "guest-off", message: SIGN_IN_FOR_ONE, status: 503 });
+const off = (): Refused => ({ error: "guest-off", message: SIGN_IN_FOR_ONE, status: 429 });
 
-const noRoom = (why: "full" | "day"): Refused => (why === "full" ? off() : { error: "guest-day", message: DAY_OVER, status: 503 });
+const noRoom = (why: "full" | "day"): Refused => (why === "full" ? off() : { error: "guest-day", message: DAY_OVER, status: 429 });
 
 /** Whose share of the day a draft's cost is (GUEST_COST.share): an IPv4 address's, or an IPv6 /48's. */
 const networkOf = (ip: string): string => {
@@ -177,11 +178,12 @@ export class Guest extends DurableObject<Env> {
       draft = { id: liveWorkerId({ host: "cloud", name: className, key: name }), app, className, name, once, made: now, opened: now, bytes: 0, state: "making" };
       this.ctx.storage.kv.put("state", { ...s, guest, drafts: [...drafts, draft] } satisfies State);
       await this.#arm();
-      const may: "ok" | "full" | "day" = await this.#count().take(draft.id, networkOf(ip));
-      if (may !== "ok") {
-        await this.#leave(draft);
-        return noRoom(may);
-      }
+    }
+    // Every time: a create cut off here comes again, and a draft the count doesn't know could never be written to.
+    const may: "ok" | "full" | "day" = await this.#count().take(draft.id, networkOf(ip));
+    if (may !== "ok") {
+      await this.#leave(draft);
+      return noRoom(may);
     }
     const call = { app, user: guest, target: { kind: "actor", className, name: draft.name, call: "_create", path: "/" }, client: { hash } };
     let res: Response;
@@ -274,7 +276,7 @@ export class Guest extends DurableObject<Env> {
    * again, it finishes what was cut off, as the alarm does. `moved`: those of `ids` that are theirs; `left`: how many aren't
    * yet. "taken": one is another account's already, and nothing was done.
    */
-  async claim(person: string, ids: string[], tz?: string): Promise<{ moved: string[]; left: number } | "taken"> {
+  async claim(person: string, ids: string[], tz?: string): Promise<GuestClaimed | "taken"> {
     if (isGuest(person)) throw new Error("A guest claims nothing.");
     return this.#one(async () => {
       const s = this.#state();
@@ -394,6 +396,11 @@ export class Guest extends DurableObject<Env> {
   }
 }
 
+/** How far two machines' clocks may be apart. */
+const CLOCKS_MS = 60_000;
+/** What there has to be for a new draft: its making, its first start and what it then holds, or it would be read-only as it is made. */
+const FIRST_USE = GUEST_COST.make + GUEST_COST.start + GUEST_COST.hold + GUEST_COST.command + 2 * GUEST_COST.batch;
+
 /** What the day (UTC) cost so far, as GUEST_COST counts. `closed`: it is spent. */
 interface Day {
   day: number;
@@ -410,17 +417,26 @@ export class GuestCount extends DurableObject<Env> {
   #live?: Map<string, string>;
   #nets = new Map<string, number>();
   #day?: Day;
+  /** How many live drafts each network has. */
+  #places = new Map<string, number>();
   #all(): Map<string, string> {
-    return (this.#live ??= new Map([...this.ctx.storage.kv.list<string>({ prefix: "live:" })].map(([k, net]) => [k.slice("live:".length), net])));
+    if (!this.#live) {
+      this.#live = new Map([...this.ctx.storage.kv.list<string>({ prefix: "live:" })].map(([k, net]) => [k.slice("live:".length), net]));
+      for (const net of this.#live.values()) this.#places.set(net, (this.#places.get(net) ?? 0) + 1);
+    }
+    return this.#live;
   }
-  #today(): Day {
+  /** `asked`: the day a draft asks for. Its clock may be a moment ahead at midnight. */
+  #today(asked = 0): Day {
     const { kv } = this.ctx.storage;
-    const day = Math.floor(Date.now() / 86_400_000);
+    const now = Date.now();
+    const day = Math.floor((asked > Math.floor(now / 86_400_000) ? now + CLOCKS_MS : now) / 86_400_000);
     if (!this.#day) {
       this.#day = kv.get<Day>("day");
       this.#nets = new Map([...kv.list<number>({ prefix: "net:" })].map(([k, n]) => [k.slice("net:".length), n]));
     }
-    if (this.#day?.day === day) return this.#day;
+    // Nor back again, for one whose clock is behind.
+    if (this.#day && this.#day.day >= day) return this.#day;
     if (this.#day) log("guest-day", { dollars: this.#day.all / 1e6, addresses: this.#nets.size, drafts: this.#all().size });
     for (const net of this.#nets.keys()) kv.delete(`net:${net}`);
     this.#nets = new Map();
@@ -434,15 +450,17 @@ export class GuestCount extends DurableObject<Env> {
     const n = (this.#nets.get(net) ?? 0) + cost;
     this.#nets.set(net, n);
     kv.put(`net:${net}`, n);
-    if (!d.closed && d.all + GUEST_COST.batch > GUEST_COST.day) d.closed = true;
+    if (!d.closed && d.all + FIRST_USE > GUEST_COST.day) d.closed = true;
     kv.put("day", d);
     const dollars = `$${(d.all / 1e6).toFixed(2)} of $${GUEST_COST.day / 1e6}`;
     if (d.closed) this.#say("spent", `Drafts of people without an account cost all they may today (${dollars}): until midnight UTC they are read-only, and new visitors are asked to sign in`);
     else if (d.all >= GUEST_COST.day * GUEST_COST.alarmAt) this.#say("dear", `Drafts of people without an account cost ${dollars} so far today. At all of it they are read-only until midnight UTC`);
   }
-  /** Whether `cost` more may be spent on an address's drafts. */
-  #fits(d: Day, net: string, cost: number): boolean {
-    return !d.closed && d.all + cost <= GUEST_COST.day && (this.#nets.get(net) ?? 0) + cost <= GUEST_COST.share;
+  /** How much more may be spent on a network's drafts today. */
+  #left(d: Day, net: string): number {
+    if (d.closed) return 0;
+    const share = d.all < GUEST_COST.day * GUEST_COST.tight ? GUEST_COST.share : GUEST_COST.shareTight;
+    return Math.max(0, Math.min(GUEST_COST.day - d.all, share - (this.#nets.get(net) ?? 0)));
   }
   /** An address as it is kept here: nobody reads it back from this. */
   async #key(address: string): Promise<string> {
@@ -451,16 +469,18 @@ export class GuestCount extends DurableObject<Env> {
     return (await sha256B64(`${salt}\n${address}`)).slice(0, 16);
   }
 
-  #isFull(): boolean {
+  /** Whether there is no place for one more of `net`'s: none at all, or, once places run short, it has its part. */
+  #isFull(net: string): boolean {
     const n = this.#all().size;
+    if (n >= GUEST.alarmAt && (this.#places.get(net) ?? 0) >= GUEST.perNetworkTight) return true;
     if (n >= GUEST.live) this.#say("full", `Alto has all the drafts of people without an account it takes (${n}): new visitors are asked to sign in`);
     return n >= GUEST.live;
   }
   /** Whether one more draft may be made from `address` now, or why not. */
   async room(address: string): Promise<"ok" | "full" | "day"> {
     const net = await this.#key(address);
-    if (this.#isFull()) return "full";
-    return this.#fits(this.#today(), net, GUEST_COST.make + GUEST_COST.start + GUEST_COST.batch) ? "ok" : "day";
+    if (this.#isFull(net)) return "full";
+    return this.#left(this.#today(), net) >= FIRST_USE ? "ok" : "day";
   }
   /** A new draft from `address`: whether it may be, or why not. */
   async take(id: string, address: string): Promise<"ok" | "full" | "day"> {
@@ -468,29 +488,65 @@ export class GuestCount extends DurableObject<Env> {
     const net = await this.#key(address);
     const live = this.#all();
     const d = this.#today();
-    if (this.#isFull()) return "full";
+    if (this.#isFull(net)) return "full";
     // Room for its first use too, or it would be read-only as it is made.
-    if (!this.#fits(d, net, GUEST_COST.make + GUEST_COST.start + GUEST_COST.batch)) return "day";
+    if (this.#left(d, net) < FIRST_USE) return "day";
     live.set(id, net);
+    this.#places.set(net, (this.#places.get(net) ?? 0) + 1);
+    this.#pace();
     this.ctx.storage.kv.put(`live:${id}`, net);
     this.#add(d, net, GUEST_COST.make);
     if (live.size >= GUEST.alarmAt) this.#say("many", `There are ${live.size} drafts of people without an account, of ${GUEST.live} at most. ALTO_GUEST_DRAFTS "0" stops new ones`);
     return "ok";
   }
   give(id: string): void {
-    if (this.#all().delete(id)) this.ctx.storage.kv.delete(`live:${id}`);
-  }
-  /** Draft `id` is about to cost `cost` more. False: it is only read from now on, today (what that may cost is counted here at once). */
-  spend(id: string, cost: number): boolean {
     const net = this.#all().get(id);
-    if (net === undefined) return false;
+    if (net === undefined) return;
+    this.#all().delete(id);
+    const left = (this.#places.get(net) ?? 1) - 1;
+    if (left > 0) this.#places.set(net, left);
+    else this.#places.delete(net);
+    this.ctx.storage.kv.delete(`live:${id}`);
+  }
+  /**
+   * Draft `id` wants `cost` more on `day`, and no less than `least`: how much it was `given`, which is counted from now on.
+   * None: it is only read from here on, today, and what that may cost is counted at once. `day`: the one it is by the clock
+   * here; another than asked, and nothing was done.
+   */
+  spend(id: string, cost: number, least: number, day: number): { day: number; given: number } {
+    const net = this.#all().get(id);
+    const d = this.#today(day);
+    if (d.day !== day || net === undefined) return { day: d.day, given: 0 };
+    const left = this.#left(d, net);
+    const given = least <= left ? Math.min(cost, left) : 0;
+    this.#add(d, net, given || GUEST_COST.read + (least >= GUEST_COST.start ? GUEST_COST.start : 0));
+    return { day, given };
+  }
+  /** Draft `id` didn't need `cost` of what it was given on `day`. */
+  back(id: string, cost: number, day: number): void {
+    const net = this.#all().get(id);
     const d = this.#today();
-    const fits = this.#fits(d, net, cost);
-    this.#add(d, net, fits ? cost : GUEST_COST.read + Math.min(cost, GUEST_COST.start));
-    return fits;
+    if (net === undefined || d.day !== day || !(cost > 0)) return;
+    d.all = Math.max(0, d.all - cost);
+    const n = Math.max(0, (this.#nets.get(net) ?? 0) - cost);
+    this.#nets.set(net, n);
+    this.ctx.storage.kv.put(`net:${net}`, n);
+    this.ctx.storage.kv.put("day", d);
+  }
+  /** New drafts in the last hour, in parts of ten minutes. */
+  #pace() {
+    const { kv } = this.ctx.storage;
+    const part = Math.floor(Date.now() / 600_000);
+    const parts = (kv.get<{ part: number; n: number }[]>("made") ?? []).filter((p) => p.part > part - 6);
+    const now = parts.find((p) => p.part === part);
+    if (now) now.n++;
+    else parts.push({ part, n: 1 });
+    kv.put("made", parts);
+    const n = parts.reduce((n, p) => n + p.n, 0);
+    if (n >= GUEST.hourAlarm) this.#say("pace", `${n} new drafts of people without an account within an hour: a launch, or somebody taking the places. ALTO_GUEST_DRAFTS "0" stops new ones`);
   }
   /** An error line, which nomOS makes a case of: each once a day. */
-  #say(what: "many" | "full" | "dear" | "spent", message: string) {
+  #say(what: "many" | "full" | "dear" | "spent" | "pace", message: string) {
     const day = Math.floor(Date.now() / 86_400_000);
     if (this.ctx.storage.kv.get(`said:${what}`) === day) return;
     this.ctx.storage.kv.put(`said:${what}`, day);
@@ -537,12 +593,12 @@ export async function guestRoute(request: Request, path: string, person: string 
   if (path === "/guest" && request.method === "GET") {
     if (!known) return json(null);
     const drafts: ReturnType<Guest["list"]> = await exports.Guest.getByName(known.guest).list();
-    return json({ guest: known.guest, drafts: await Promise.all(drafts.map(async (d) => ({ ...d, app: await publicDid(exports, d.app) }))) });
+    return json({ guest: known.guest, drafts: await Promise.all(drafts.map(async (d) => ({ ...d, app: await publicDid(exports, d.app) }))) } satisfies GuestDrafts);
   }
   if ((path === "/guest/claim" || path === "/guest/delete") && request.method === "POST") {
     const claim = path === "/guest/claim";
     if (claim && !person) return fail("signed-out", "Sign in with assistant-ui.", 401);
-    const b = (await jsonBody(request)) as { ids?: unknown; tz?: unknown } | null | undefined;
+    const b = (await jsonBody(request)) as Partial<Record<keyof (GuestClaim & GuestDelete), unknown>> | null | undefined;
     const ids = b?.ids;
     if (!Array.isArray(ids) || ids.length > 20 || !ids.every((id): id is string => typeof id === "string" && id.length <= 200)) return fail("bad-request", "Send { ids }: the drafts.", 400);
     // The cookie goes once nothing is left that it opens.
@@ -553,25 +609,27 @@ export async function guestRoute(request: Request, path: string, person: string 
     if (!claim) {
       const deleted: string[] = [];
       if (known) for (const id of new Set(ids)) if (await exports.Guest.getByName(known.guest).delete(id)) deleted.push(id);
-      return answer({ deleted });
+      return answer({ deleted } satisfies GuestDeleted);
     }
-    if (!known) return answer({ moved: [], left: 0 });
-    const r: { moved: string[]; left: number } | "taken" = await exports.Guest.getByName(known.guest).claim(person!, ids, zone(b!.tz));
+    if (!known) return answer({ moved: [], left: 0 } satisfies GuestClaimed);
+    const r: GuestClaimed | "taken" = await exports.Guest.getByName(known.guest).claim(person!, ids, zone(b!.tz));
     return r === "taken" ? answer({ error: "guest-claimed", message: "Another account has these drafts." }, 409) : answer(r);
   }
   if (path !== "/guest/drafts" || request.method !== "POST") return fail("not-found", "Not found", 404);
   if (person) return fail("signed-in", "Somebody is signed in: make the file as theirs.", 409);
-  const b = (await jsonBody(request)) as { app?: unknown; class?: unknown; hash?: unknown; jkt?: unknown; once?: unknown } | null | undefined;
+  const b = (await jsonBody(request)) as Partial<Record<keyof GuestMake, unknown>> | null | undefined;
   const { app: did, hash, jkt, once } = b ?? {};
   if (typeof did !== "string" || typeof hash !== "string" || !BUNDLE_HASH.test(hash) || !isJkt(jkt) || typeof once !== "string" || !ONCE.test(once)) return fail("bad-request", "Send { app, class, hash, jkt, once }.", 400);
   const about = await guestApp(exports, did);
   if (!about || about.className !== b!.class) return fail("guest", "Sign in to use this app.", 403);
   if (env.ALTO_GUEST_DRAFTS !== "1") return refusal(off());
+  const address = request.headers.get(CLIENT_IP_HEADER) ?? "unknown";
+  if (env.GUEST_NEW_LIMIT && !(await env.GUEST_NEW_LIMIT.limit({ key: networkOf(address) })).success) return refusal({ error: "guest-limit", message: SIGN_IN_FOR_ONE, status: 429, retryAfter: 60 });
   const app = await storageDid(exports, did);
   const record: Deployed | null = await appStore(exports, app).get(hash);
   if (!record?.backend?.classes.includes(about.className)) return refusal({ error: "bundle-unknown", message: "The cloud lacks this build.", status: 409, hash });
-  const ask = { app, className: about.className, hash, once, ip: request.headers.get(CLIENT_IP_HEADER) ?? "unknown" };
-  // Refused before anything reaches an object made for it.
+  const ask = { app, className: about.className, hash, once, ip: address };
+  // Refused before anything reaches an object, and then before one made for it.
   const over = known ? undefined : await overNow(exports, ask.ip);
   if (over) return refusal(over);
   const make = async (guest: string): Promise<{ id: string } | Refused> => exports.Guest.getByName(guest).make({ guest, ...ask });
@@ -579,7 +637,7 @@ export async function guestRoute(request: Request, path: string, person: string 
   const made = await make(guest);
   if ("error" in made) return refusal(made);
   log("guest-draft-made", { app });
-  return json({ id: made.id, guest, ...(await guestToken(signing, guest, did, jkt)) }, 201, { [GUEST_SET_HEADER]: await guestCookie(signing, guest) });
+  return json({ id: made.id, guest, ...(await guestToken(signing, guest, did, jkt)) } satisfies GuestMade, 201, { [GUEST_SET_HEADER]: await guestCookie(signing, guest) });
 }
 
 /** An IANA time zone, or undefined. */

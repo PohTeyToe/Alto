@@ -28,6 +28,10 @@ export const GUEST = {
   /** Guests' drafts there may be in all, and from how many on we hear of it. */
   live: 5000,
   alarmAt: 3000,
+  /** From then on one network has this many at most: whoever means to take every place needs hundreds. */
+  perNetworkTight: 10,
+  /** So many new ones within an hour, and we hear of it. */
+  hourAlarm: 1000,
 } as const;
 
 /**
@@ -38,30 +42,43 @@ export const GUEST = {
  *     $0.20 a GB-month
  *   developers.cloudflare.com/workers/platform/pricing           requests $0.30 a million, CPU $0.02 a million ms
  *   developers.cloudflare.com/dynamic-workers/pricing            $0.002 for each started in a day
- * Not in it, as next to nothing: rows read, and what drafts keep (25 GB at most: $0.17 a day). A draft keeps its own account (app-runner.ts
- * #guestSpend) and asks GuestCount for `batch` more each time it has used that up, so what is counted is spent later.
+ * Not in it, as next to nothing: rows read, and what drafts keep (25 GB at most: $0.17 a day).
  *
- * At `day` no draft is made and none is written to until the next day; a draft of an address that had `share` of it, or
- * that had `draft` itself, stops the same way, alone. It can then still be read for `read` more, and claimed always. So at
- * worst a day costs `day`, and for each of GUEST.live drafts $0.004 more: one that wasn't opened yet a `start` and a `read`,
- * one that was writing what it may write at once (runtime.ts GUEST_AT_ONCE x `row`). 29 + 5,000 x 0.004 = $49.
+ * A draft spends only what it was given: GuestCount gives, and counts it at once; a draft (app-runner.ts #guestSpend) holds
+ * enough for the largest command on its board and asks for more in time; what it still has as it goes to rest it gives back.
+ * At `day` nothing more is given: no draft is made, and one that has used up what it holds is only read until the next day,
+ * for `read` more, and can be claimed always. A draft that had `draft` itself, or whose network had its share, stops the same
+ * way, alone. So a day costs at worst `day`, and for each of GUEST.live drafts a `start` and a `read`: 29 + 5,000 x 0.004 = $49.
  */
 export const GUEST_COST = {
   day: 29_000_000,
   alarmAt: 0.6,
-  /** Of one address (an IPv6 /48): 5 %. Ten busy minutes are some 7,600: 190 people can draw that long. */
+  /** Of one network (an IPv4 address, or an IPv6 /48): 5 %. Ten busy minutes are some 6,000: 200 people can draw that long. */
   share: 1_450_000,
+  /** The same once `tight` of the day is spent, 1 %: whoever means to spend it all needs many networks. */
+  tight: 0.5,
+  shareTight: 290_000,
   draft: 100_000,
   read: 2_000,
+  /** Given at a time, over what a draft has to hold. */
   batch: 1_000,
+  /** What a draft holds: this, and `perItem` for each thing on its board (a change of one is four rows and the page's own). */
+  hold: 1_000,
+  perItem: 4,
+  /** What is left for a command on any board: a page puts 100 things on it at a time at most, some ten rows each. */
+  command: 1_200,
+  items: 3_000,
+  /** What it holds once a command needed more all the same (things pasted on a board that had few), and then once more. */
+  holdMore: 30_000,
+  holdMost: 60_000,
   /** Making one, and deleting it: some 50 rows. */
   make: 100,
   /** The first use of a draft on a day starts its Dynamic Worker. */
   start: 2_000,
   /** A second awake: 128 MB at $12.50 per million GB-s. */
   second: 1.6,
-  /** A row the app changed: Cloudflare counts up to three for it, its indexes among them. */
-  row: 4,
+  /** A row written, as Cloudflare counts them (its cursor says so), and its part of the platform's own. */
+  row: 1.1,
   /** A request: two Workers' and up to four objects' ($1.20 a million), and 90 ms of CPU. */
   request: 3,
   /** A WebSocket message: a twentieth of an object's request, and half a ms of CPU. */
