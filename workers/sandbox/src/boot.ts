@@ -28,7 +28,7 @@ import { asRelease, ranAfter, ranRefuses, withFloor, type RanBuilds, type Releas
 import { keepFloor } from "./floor";
 import { identitySummary, verifyRangeHead, verifyStoredHead } from "../../dashboard/src/lib/swbn/verify";
 import { VerifyError } from "../../../packages/app-bundle/src/swbn/verify-error";
-import { HEAD_READ, HttpRangeSource, keptParts, KeptSource, parseHead, RangeBundle, rangeHash, rangeManifest, readHead, BundleRangeError, outage, type KeptPart, type RangeHead } from "../../dashboard/src/lib/swbn/range";
+import { HEAD_READ, HttpRangeSource, keptParts, KeptSource, parseHead, RangeBundle, rangeHash, rangeManifest, readHead, BundleRangeError, outage, type KeptPart, type RangeHead } from "../../../packages/app-bundle/src/swbn/range";
 import { hex, sha256Hex, sha512Hex } from "../../../packages/app-bundle/src/swbn/digest";
 import { bootManifestInfo } from "../../../packages/app-bundle/src/swbn/boot-manifest";
 import { bundleBatch, cacheStorageBytes, checkedBundleUrl, DEV_ORIGINS, primeScripts } from "./range";
@@ -70,7 +70,7 @@ import { bundleBatch, cacheStorageBytes, checkedBundleUrl, DEV_ORIGINS, primeScr
 //                     URL controls the app. alto:open finds it again by hash.
 //   parent -> boot    alto:load-range { url, did?, hash?, key?, trust?, recheck?, path?, parts? }
 //                     a signed bundle at `url`, on any host that answers GET / Range
-//                     requests (workers/dashboard/src/lib/swbn/range.ts): its head and manifest are read
+//                     requests (packages/app-bundle/src/swbn/range.ts): its head and manifest are read
 //                     and checked like alto:load (signatures over its build hash,
 //                     alto.did, label, no older release than ran here,
 //                     the DID's keys), then the open GET stream is handed off to the service worker

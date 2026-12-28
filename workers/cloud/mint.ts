@@ -29,7 +29,7 @@ import { DurableObject, type DurableObjectState } from "cloudflare:workers";
 import { FormatError, parseAppHead, signatures, signBundle, webCryptoSigner, innerBundle } from "../../packages/app-bundle/src/swbn/integrity";
 import { resignedLayout } from "../../packages/app-bundle/src/swbn/sections";
 import { bootManifestInfo } from "../../packages/app-bundle/src/swbn/boot-manifest";
-import { HEAD_READ, MAX_HEAD } from "../dashboard/src/lib/swbn/range";
+import { HEAD_READ, MAX_HEAD } from "../../packages/app-bundle/src/swbn/range";
 import { bundleObject, bundleUrl } from "../dashboard/src/lib/bundle-url";
 import {
   catalogUrl,
@@ -63,7 +63,7 @@ import { readManifest } from "../../packages/app-bundle/src/swbn/manifest";
 import { findWbnManifest } from "../../packages/app-bundle/src/swbn/boot-manifest";
 import { platformFields } from "../../packages/app-bundle/src/swbn/platform-key";
 import { bundleMcpListingError } from "../../packages/app-bundle/src/swbn/mcp-listing";
-import { partsProof } from "../dashboard/src/lib/swbn/parts";
+import { partsProof } from "../../packages/app-bundle/src/swbn/parts";
 import { compressP384, formatKey, fromBase64, parseJwk, toBase64Url, toMultikey, type PublicKey } from "../../packages/app-bundle/src/swbn/keys";
 import { allowedKeys, isPlatformHost, movedFromDidDocument, moveStatement, parseDid, readDidDocument, signMoveOp, type MoveOp } from "../dashboard/src/lib/swbn/identity";
 import { cleanHandle, HandleError } from "../dashboard/src/lib/handles";

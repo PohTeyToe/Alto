@@ -38,7 +38,7 @@ import { cachedResponse, type CachedAsset } from "./src/lib/cached-asset";
 import { leaving, readRequestCapped } from "../cloud/bodies";
 import { withoutCookies } from "../cloud/cookies";
 import { cutAnswer, isRestart } from "../cloud/runner-reset";
-import { batchFiles, HttpRangeSource, RangeBundle, readHead } from "./src/lib/swbn/range";
+import { batchFiles, HttpRangeSource, RangeBundle, readHead } from "../../packages/app-bundle/src/swbn/range";
 import { hex } from "../../packages/app-bundle/src/swbn/digest";
 import { emailVerifiedIn, dropsToken, renewOnce, withoutBody, type RenewalStore, type TokenNames } from "./renewal";
 import { signInUnread, signInUnsure } from "./sign-in-state";

@@ -156,7 +156,7 @@ says so in its terminal.
 In the App Store, as "Code". Release: `pnpm app publish code`, signed by
 the key Mint holds for it.
 At 111 MiB the app goes to the App Store in parts (`pnpm app publish code`,
-`workers/dashboard/src/lib/swbn/parts.ts`) and opens read by Range: the image is
+`packages/app-bundle/src/swbn/parts.ts`) and opens read by Range: the image is
 downloaded whole the first time the guest reads it, then kept on the device. Build the
 workbench (`node apps/code/workbench/build.ts`) and the image (`node apps/code/linux/image.ts apps/code/linux.json`)
 first; both are gitignored, and the publish packs what is there. Alto's release job on the Mac mini builds

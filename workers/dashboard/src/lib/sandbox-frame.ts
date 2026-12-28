@@ -8,7 +8,7 @@ import { openExternal } from "./external-link.ts";
 import { BOOT_PATH, BOOT_VERSION, OPEN_PATH, WARM_PATH } from "../../../sandbox/src/config.ts";
 import { forwardFramePinch } from "../sandbox/frame-pinch.ts";
 import { emptyReason, type EmptyReason } from "./empty-reason.ts";
-import { HttpRangeSource, KeptSource, rangeHash as rangeHashOf, readHead, verifyHead } from "./swbn/range.ts";
+import { HttpRangeSource, KeptSource, rangeHash as rangeHashOf, readHead, verifyHead } from "../../../../packages/app-bundle/src/swbn/range.ts";
 import { hex } from "../../../../packages/app-bundle/src/swbn/digest.ts";
 import { checkIdentity, IdentityError, KEYS_RECHECK_MS, type Trust, type VerifiedIdentity } from "./swbn/identity.ts";
 

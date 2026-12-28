@@ -1,7 +1,7 @@
 // Apps their host serves (AUI-745): the App Store, the Alto cloud and personal hosts keep signed bundles and answer
 // GET and Range for them, so the shell opens an app there without keeping it whole. Its record keeps the bundle's URL,
 // hash and signed manifest. The sandbox streams the bundle on cold open, checks each file against the signed head
-// (src/lib/swbn/range.ts), and caches every verified file so the app opens offline once it has run.
+// (packages/app-bundle/src/swbn/range.ts), and caches every verified file so the app opens offline once it has run.
 //
 // What needs the whole bundle (a host that runs the app's LiveWorkers and lacks this build) gets it once, fetched from
 // the same URL and checked like an install (appBytes).
@@ -19,7 +19,7 @@ import { innerBundle, isSigned, parseSignedBundle, verifySignatures } from "../.
 import { manifestInfo, readManifest, type ManifestInfo } from "../../../../packages/app-bundle/src/swbn/manifest";
 import { parseMcpListing, type McpListing } from "../../../../packages/app-bundle/src/swbn/mcp-listing";
 import { compareReleases, releaseLabel } from "../../../../packages/app-bundle/src/swbn/release";
-import { HttpRangeSource, KeptSource, RangeBundle, rangeHash, rangeManifest, readHead, verifyHead, type KeptPart } from "./swbn/range";
+import { HttpRangeSource, KeptSource, RangeBundle, rangeHash, rangeManifest, readHead, verifyHead, type KeptPart } from "../../../../packages/app-bundle/src/swbn/range";
 import { readWbn } from "../../../../packages/app-bundle/src/swbn/wbn";
 import { hex } from "../../../../packages/app-bundle/src/swbn/digest";
 import { packedFiles } from "../../../../packages/app-bundle/src/pack";

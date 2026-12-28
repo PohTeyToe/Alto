@@ -75,7 +75,7 @@ import { ADD_PAUSED, addCancelled, mayAct, mayAdd, RATE_LIMITED, isShellAction }
 import { ConnectionError, connectionCall, connectionList, loadCloudProvider, removeConnection, requestConnection } from "./connections-account";
 import { askInstead } from "./ai-instead";
 import { serveAi } from "./capabilities/ai";
-import { outage } from "./swbn/range";
+import { outage } from "../../../../packages/app-bundle/src/swbn/range";
 import { identitySummary } from "./swbn/verify";
 import { onThemeChanged, theme } from "./theme";
 import { checkHostedHead, watchKeys, createSandboxFrame, confirmTrust, directOpenUrl, hiddenBootFrame, warmSandboxOrigin, type BootErrorData, type BootLoadedData, type SandboxFrameOptions } from "./sandbox-frame";

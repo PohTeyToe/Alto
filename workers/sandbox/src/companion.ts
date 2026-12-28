@@ -5,7 +5,7 @@
 // salted or made for a parent, is what ties it to the app: only this origin's app can answer), lets the service worker serve this one navigation
 // with the bundle hash the app sent, and goes back to the URL it was opened with. When the app's boot page erases the
 // app (boot.ts), it answers with alto:companion-erase instead, and this origin's storage goes too.
-import { rangeHash } from "../../dashboard/src/lib/swbn/range";
+import { rangeHash } from "../../../packages/app-bundle/src/swbn/range";
 import { sha512Hex } from "../../../packages/app-bundle/src/swbn/digest";
 import { verifyStoredHead } from "../../dashboard/src/lib/swbn/verify";
 import { COMPANION_PARAM, SW_PATH, companionOrigin } from "./config";

@@ -10,7 +10,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { committedApps } from "./committed-apps.mjs";
 import { keyedDid, newDid, oldDid } from "../workers/dashboard/app-moves.ts";
-import { uploadParts } from "../workers/dashboard/src/lib/swbn/parts.ts";
+import { uploadParts } from "../packages/app-bundle/src/swbn/parts.ts";
 import { hex } from "../packages/app-bundle/src/swbn/digest.ts";
 import { parseAppBundle } from "../packages/app-bundle/src/swbn/sections.ts";
 import { BUNDLE_MAX_BYTES } from "../workers/dashboard/src/lib/swbn/updates.ts";
@@ -136,7 +136,7 @@ const packedHash = (app) => hex(parseAppBundle(pack(app, "ignore")).buildHash);
 
 /**
  * Uploads a signed build (.wbn): live once it answers. Uploading the same file again answers the same. One over
- * 32 MB goes up in parts, read from the file a part at a time (workers/dashboard/src/lib/swbn/parts.ts). `proof` is the
+ * 32 MB goes up in parts, read from the file a part at a time (packages/app-bundle/src/swbn/parts.ts). `proof` is the
  * proof Mint made with the key it holds when it signed the build (apps/mint/cli/sign-client.ts), good for 5 minutes:
  * the store takes an upload only from a holder of the app's key.
  */

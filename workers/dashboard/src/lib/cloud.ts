@@ -9,9 +9,9 @@
 import type { EndedWhy } from "../../../cloud/agent-sessions";
 import { limited, takenBack } from "./answer-limit";
 import { bundleHash } from "./swbn/verify";
-import { uploadParts } from "./swbn/parts";
+import { uploadParts } from "../../../../packages/app-bundle/src/swbn/parts";
 import { startWork } from "./work";
-import { HttpRangeSource } from "./swbn/range";
+import { HttpRangeSource } from "../../../../packages/app-bundle/src/swbn/range";
 import { BUNDLE_MAX_BYTES } from "./swbn/updates";
 import { bundleUrl } from "./bundle-url";
 import { noAnswer, readRefusal } from "./cloud-refusal";
@@ -521,7 +521,7 @@ export interface LazyBundle {
 }
 
 /**
- * Sends the bundle at `url` to the cloud in parts if it is over 32 MB (src/lib/swbn/parts.ts), read by range a part
+ * Sends the bundle at `url` to the cloud in parts if it is over 32 MB (packages/app-bundle/src/swbn/parts.ts), read by range a part
  * at a time; the cloud checks it whole against its signature. False for a smaller one, or a host that doesn't say the
  * size by range: that one goes whole.
  */

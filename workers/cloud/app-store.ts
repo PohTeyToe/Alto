@@ -19,8 +19,8 @@ import {
   type DeployResult,
 } from "./deploy";
 import { bundleObject } from "../dashboard/src/lib/bundle-url";
-import { partsProofs, PROOF_MS, removalProof } from "../dashboard/src/lib/swbn/parts";
-import { MAX_HEAD, parseHead } from "../dashboard/src/lib/swbn/range";
+import { partsProofs, PROOF_MS, removalProof } from "../../packages/app-bundle/src/swbn/parts";
+import { MAX_HEAD, parseHead } from "../../packages/app-bundle/src/swbn/range";
 import { BUNDLE_HASH } from "../../packages/app-bundle/src/swbn/integrity";
 import { hex } from "../../packages/app-bundle/src/swbn/digest";
 import { compareReleases, releaseLabel } from "../../packages/app-bundle/src/swbn/release";

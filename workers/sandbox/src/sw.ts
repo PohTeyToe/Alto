@@ -25,7 +25,7 @@ import {
 } from "./store";
 import { verifyStoredHead } from "../../dashboard/src/lib/swbn/verify";
 import { formatKey } from "../../../packages/app-bundle/src/swbn/keys";
-import { BundleRangeError, HttpRangeSource, keptParts, NULL_BODY, outage, parseHead, RangeBundle, rangeHash, rangeManifest, type FileEntry, type RangeSource, type WaitUntil } from "../../dashboard/src/lib/swbn/range";
+import { BundleRangeError, HttpRangeSource, keptParts, NULL_BODY, outage, parseHead, RangeBundle, rangeHash, rangeManifest, type FileEntry, type RangeSource, type WaitUntil } from "../../../packages/app-bundle/src/swbn/range";
 import { hex, sha256Hex, sha512Hex } from "../../../packages/app-bundle/src/swbn/digest";
 import { platformFields } from "../../../packages/app-bundle/src/swbn/platform-key.ts";
 import { bundleBatch, cachedScript, cacheStorageBytes, checkedBundleUrl, isScript, keepOnly, migrateRangeCache } from "./range";
@@ -288,7 +288,7 @@ async function remoteApp(meta: OriginMeta): Promise<RemoteMeta | undefined> {
   return remote.app;
 }
 
-// --- Range-loaded bundles (workers/dashboard/src/lib/swbn/range.ts): a signed bundle at a URL,
+// --- Range-loaded bundles (packages/app-bundle/src/swbn/range.ts): a signed bundle at a URL,
 // read a file at a time. The host is never trusted: the head was verified
 // like an install (boot.ts), its signatures are checked again here, and every
 // byte is checked against the signed head before the page gets it.

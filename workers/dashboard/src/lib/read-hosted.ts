@@ -5,7 +5,7 @@
 import { bundleMeta, iconDataUrl } from "./bundle-meta";
 import { isSigned } from "../../../../packages/app-bundle/src/swbn/integrity";
 import { manifestInfo, manifestPaths, type ManifestInfo } from "../../../../packages/app-bundle/src/swbn/manifest";
-import { BundleRangeError, HttpRangeSource, KeptSource, outage, RangeBundle, readHead, type KeptPart, type RangeHead } from "./swbn/range";
+import { BundleRangeError, HttpRangeSource, KeptSource, outage, RangeBundle, readHead, type KeptPart, type RangeHead } from "../../../../packages/app-bundle/src/swbn/range";
 import { hex } from "../../../../packages/app-bundle/src/swbn/digest";
 
 export interface BundleAt {

@@ -9,7 +9,7 @@ import { addedByPerson } from "./first-open";
 import { hostedListing, readBuild } from "./hosted";
 import { publisherLabel } from "./publisher";
 import { parseDid, PublisherUnavailableError } from "./swbn/identity";
-import { BundleRangeError, outage } from "./swbn/range";
+import { BundleRangeError, outage } from "../../../../packages/app-bundle/src/swbn/range";
 
 /** The store's category for it, in Explore's words: null for one not published yet that has none. */
 const categoryOf = ({ category }: CatalogApp, from: From) => (category && Object.hasOwn(CATEGORIES, category) ? CATEGORIES[category as keyof typeof CATEGORIES] : from === "catalog" ? OTHER_CATEGORY : null);

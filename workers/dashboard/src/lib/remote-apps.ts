@@ -4,7 +4,7 @@
 // its sandbox origin's service worker serves the URL's server.
 //
 // A URL that ends in .wbn is a signed bundle on a static host instead
-// (src/lib/swbn/range.ts): streamed by one GET when cold, then read by
+// (packages/app-bundle/src/swbn/range.ts): streamed by one GET when cold, then read by
 // range for the gaps, never kept whole, and trusted for its signature, not
 // its host.
 import { addApp, appToInstallOver, getApp, notifyAppsChanged, type InstalledApp } from "./apps";

@@ -8,7 +8,7 @@ import { parseSignedBundle, verifyOne } from "../../packages/app-bundle/src/swbn
 import { parseKey } from "../../packages/app-bundle/src/swbn/keys";
 import { manifestInfo, type Api, type BackendInfo, type Heritage, type ConnectionsInfo, type OpenWebInfo, type ServerInfo } from "../../packages/app-bundle/src/swbn/manifest";
 import type { RoleName } from "../../packages/app-bundle/src/app-roles";
-import { checkAllFiles, RangeBundle, rangeManifest, readHead, truncated, verifyHead, type RangeHead, type RangeSource } from "../dashboard/src/lib/swbn/range";
+import { checkAllFiles, RangeBundle, rangeManifest, readHead, truncated, verifyHead, type RangeHead, type RangeSource } from "../../packages/app-bundle/src/swbn/range";
 import { hex } from "../../packages/app-bundle/src/swbn/digest";
 import { asRelease, compareReleases, type Release } from "../../packages/app-bundle/src/swbn/release";
 import { verifyBundle, verifyRangeHead, type VerifiedBundle } from "../dashboard/src/lib/swbn/verify";

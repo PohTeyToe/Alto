@@ -1,7 +1,7 @@
-// The sandbox's side of range-loaded bundles (workers/dashboard/src/lib/swbn/range.ts): where
+// The sandbox's side of range-loaded bundles (packages/app-bundle/src/swbn/range.ts): where
 // checked bytes are kept, and which bundle URLs the sandbox may read.
 import { checkUpdateUrl, devUpdateOrigins } from "../../dashboard/src/lib/swbn/updates";
-import { batchRead, cacheKeys, fileKey, type BatchRead, type ByteCache, type FileEntry, type RangeHead } from "../../dashboard/src/lib/swbn/range";
+import { batchRead, cacheKeys, fileKey, type BatchRead, type ByteCache, type FileEntry, type RangeHead } from "../../../packages/app-bundle/src/swbn/range";
 import { equal, hex } from "../../../packages/app-bundle/src/swbn/digest";
 import { bundleFilesUrl } from "../../dashboard/src/lib/bundle-url";
 
