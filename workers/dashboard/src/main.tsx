@@ -21,9 +21,10 @@ import { keepDecisions } from "./lib/decisions";
 import { tellUnsaved } from "./lib/unsaved";
 import { listLiveFiles } from "./lib/live-files";
 import { startHomeSync } from "./lib/home-sync";
-import { finishSignOut, loadAccount, onPerson } from "./lib/cloud";
+import { accountNow, finishSignOut, loadAccount, onPerson, watchSignOut } from "./lib/cloud";
 import { readGuestDrafts } from "./lib/files";
 import { resumeHandoff } from "./lib/sign-in";
+import { signOutNoted } from "./lib/signing-out";
 import { tellArrived } from "./lib/arrived";
 import { showHome } from "./lib/first-picture";
 import { backFromSignIn } from "./lib/sign-in-problem";
@@ -100,6 +101,12 @@ function start() {
     void listLiveFiles().catch(() => {});
   }
 
+  // Somebody signed out, and it isn't known yet that they are: nothing of theirs shows to whoever opened this, until it is.
+  if ((signOutNoted()?.by ?? Infinity) <= Date.now()) {
+    const root = document.documentElement;
+    root.style.visibility = "hidden";
+    void Promise.race([loadAccount(), new Promise((r) => setTimeout(r, 5_000))]).then(() => setTimeout(() => (root.style.visibility = ""), signOutNoted() && accountNow().status === "signed-in" ? 5_000 : 0));
+  }
   createRoot(document.getElementById("root")!).render(
     <StrictMode>
       <ErrorBoundary
@@ -193,6 +200,7 @@ function start() {
     startOverForNextPerson();
     void startHosts();
     startHomeSync();
+    watchSignOut();
     finishSignOut();
     // What somebody before them wrote to agents here goes, however their sign-in ended.
     onPerson((user) => void import("./lib/agent-commands").then((m) => m.forgetWords(user)).catch(() => {}));

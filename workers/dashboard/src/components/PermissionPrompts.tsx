@@ -407,6 +407,7 @@ function DeleteDialog({ prompt }: { prompt: DeletePrompt }) {
         })}
     >
       <p className={noticeLine}>{prompt.text}</p>
+      {prompt.by !== undefined && <SignedOutIn by={prompt.by} />}
       <div className={dialogActions}>
         <button type="button" className="ghost" autoFocus onClick={() => answerDeletePrompt(prompt.id, false)}>
           Cancel
@@ -417,6 +418,17 @@ function DeleteDialog({ prompt }: { prompt: DeletePrompt }) {
       </div>
     </Dialog>
   );
+}
+
+/** Counts down to `by`, to see; a screen reader hears it once, with the question. */
+function SignedOutIn({ by }: { by: number }) {
+  const left = () => Math.max(0, Math.ceil((by - Date.now()) / 1000));
+  const [seconds, setSeconds] = useState(left);
+  useEffect(() => {
+    const timer = setInterval(() => setSeconds(left()), 250);
+    return () => clearInterval(timer);
+  }, [by]);
+  return <p className={noticeLine}>You'll be signed out in {seconds} {seconds === 1 ? "second" : "seconds"}.</p>;
 }
 
 const hostList = (hosts: string[], type: "conjunction" | "disjunction") => new Intl.ListFormat("en", { type }).format(hosts);

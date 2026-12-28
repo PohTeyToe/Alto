@@ -25,7 +25,7 @@ An app can learn your name, picture and handle when you add it or interact with 
 
 **Before you start, use a separate browser profile.** Other people who use the same profile can see work you keep on this device.
 
-**New chat** in [Pages](../02-projects/02-pages-comments.md#ask-alto-to-edit-the-page) clears past messages and keeps your unsent draft. Signing out clears both, even if you closed Pages earlier. Leave Alto open for a moment after you sign out so it can finish. If you close it right away, the rest is cleared the next time Alto opens in this browser. Someone who signs in with a different account won’t see your conversation in Pages.
+**New chat** in [Pages](../02-projects/02-pages-comments.md#ask-alto-to-edit-the-page) clears past messages and keeps your unsent draft. Signing out clears both, even if you closed Pages earlier, and also what Pages kept here under another host’s sign-in. Leave Alto open for a moment after you sign out so it can finish. If you close it right away, or an app can’t be reached, Alto clears the rest the next time it opens in this browser. Someone who signs in with a different account won’t see your conversation in Pages.
 
 In [Stickies](../02-projects/00-stickies.md), new guest notes can move into the next person’s empty private board. If you chose **Keep them here**, the notes stay in this browser until someone agrees to move them. Anyone using the same profile can make that choice.
 

@@ -1,5 +1,6 @@
-// Starting the Alto Cloud sign-in, shared by the shell and the landing page (explore/), so it imports nothing but a name.
+// Starting the Alto Cloud sign-in, shared by the shell and the landing page (explore/), so it imports next to nothing.
 import { SIGNED_IN_COOKIE } from "./cloud-headers";
+import { noteSigningOut } from "./signing-out";
 
 /** In this tab: the way back, a link's key with it (keepReturn). */
 export const RETURN_HASH = "alto:return-hash";
@@ -125,6 +126,8 @@ export function signInEnded() {
  */
 export function signIn(path = location.pathname + location.search + location.hash, pressed = true) {
   forgetPerson();
+  // Whoever signed out before is, or signs in again now.
+  noteSigningOut(undefined);
   const url = new URL(path, location.origin);
   // A step on the way (Discord's start) isn't where the person was going: the page that sends them there has kept that.
   if (!url.pathname.startsWith("/api/auth/")) {

@@ -29,6 +29,7 @@ import { GUEST_ID_HEADER } from "./cloud-headers";
 import type { GuestClaim, GuestClaimed, GuestDelete, GuestDrafts, GuestMade, GuestMake } from "./guest-calls";
 import { fileName } from "./shown-name";
 import { RETURN_ELSEWHERE, RETURN_HASH, forgetPerson, pressedHere } from "./sign-in";
+import { noteSigningOut, notedHere, onSigningOut, signOutNoted } from "./signing-out";
 
 /** How long a signed-in request waits for its answer to start before it is sent again. */
 const SIGNED_IN_ANSWER_MS = 10_000;
@@ -335,6 +336,10 @@ export function signOut() {
   // The others hold their minting till this tab's next page reads the sign-in (signed out) and says so.
   holdForSignOut();
   accountChannel?.postMessage({ signingOut: true });
+  // Until a page has read that they are (watchSignOut): this may find no network.
+  const user = personNow();
+  leaves = true;
+  if (user) noteSigningOut({ user, by: Date.now() });
   // The apps' device keys go with the sign-in (kept.ts): one small IndexedDB clear, in long before the logout's answer
   // replaces this page. Each is kept by person besides, so a key never reaches someone else's sign-in either way.
   void forgetKeys();
@@ -359,7 +364,7 @@ export function signOut() {
   const opened = import("./last-opened").then((m) => m.forgetOpened()).catch(() => {});
   // And what was written to agents.
   try {
-    localStorage.setItem(LEFT, String(Date.now()));
+    localStorage.setItem(LEFT, JSON.stringify({ at: Date.now(), tries: 0 } satisfies Left));
   } catch {
     // Storage off: then there are no drafts either.
   }
@@ -370,16 +375,67 @@ export function signOut() {
   void Promise.race([Promise.all([pushEnded, left, opened, words]), new Promise((r) => setTimeout(r, SIGN_OUT_PUSH_MS))]).then(() => form.submit());
 }
 const SIGN_OUT_PUSH_MS = 1_500;
-/** When somebody signed out, until what they left here is forgotten: that takes longer than their page has (agent-commands.ts, a request that holds a lock; left-in-apps.ts, a page for each app). */
+/**
+ * When somebody signed out, until what they left here is forgotten: that takes longer than their page has (agent-commands.ts,
+ * a request that holds a lock; left-in-apps.ts, a page for each app). `apps`: those that didn't answer yet, after `tries`.
+ */
 const LEFT = "alto-signed-out";
+interface Left {
+  at: number;
+  tries: number;
+  apps?: string[];
+}
+/** An app that never answers (gone, or its sandbox from before it could) is asked this often, and this long. Its own next page clears it still. */
+const LEFT_TRIES = 10;
+const LEFT_MS = 30 * 24 * 3600_000;
+const readLeft = (): Left | undefined => {
+  const it = JSON.parse(localStorage.getItem(LEFT) ?? "null") as Left | number | null;
+  return typeof it === "number" ? { at: it, tries: 0 } : (it ?? undefined);
+};
 const forgetWritten = () => import("./agent-commands").then((m) => m.forgetWords());
-const forgetLeft = async (written = forgetWritten()) => {
-  const at = localStorage.getItem(LEFT);
-  await Promise.all([written, import("./left-in-apps").then((m) => m.forgetInApps(Number(at)))]);
-  if (localStorage.getItem(LEFT) === at) localStorage.removeItem(LEFT);
+const forgetLeft = async (written?: Promise<void>) => {
+  const left = readLeft();
+  if (!left) return;
+  // What was written to agents, once: whoever is here later writes there too.
+  const words = written ?? (left.tries ? undefined : forgetWritten());
+  const [, apps] = await Promise.all([words, import("./left-in-apps").then((m) => m.forgetInApps(left.at, left.apps))]);
+  // Another sign-out since has a note of its own.
+  if (readLeft()?.at !== left.at) return;
+  const tries = left.tries + 1;
+  if (apps.length && tries < LEFT_TRIES && Date.now() - left.at < LEFT_MS) localStorage.setItem(LEFT, JSON.stringify({ at: left.at, tries, apps } satisfies Left));
+  else localStorage.removeItem(LEFT);
 };
 /** Signs out, as the person pressed: what open apps still save goes first (left-in-apps.ts). */
 export const signOutPressed = (): void => void import("./left-in-apps").then((m) => m.signOutOnceSaved()).catch(signOut);
+/** This page is on its way out of a sign-in. */
+let leaves = false;
+/** How long the tab where it was pressed has before the others do it: they stay as they are, for the same person to come back to, where it does. */
+const OTHERS_MS = 5_000;
+/** As a page starts, and as long as it is open: signs out whoever pressed Sign out, in any tab, once it is time (signing-out.ts). */
+export function watchSignOut(): void {
+  const began = Date.now();
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const look = () => {
+    clearTimeout(timer);
+    const now = personNow();
+    const it = signOutNoted();
+    if (!it || now === undefined) return;
+    // They are signed out, or somebody else is here.
+    if (it.user !== now) return void (account.status !== "unavailable" && noteSigningOut(undefined));
+    const left = it.by + (notedHere() || it.by <= began ? 0 : OTHERS_MS) - Date.now();
+    if (left > 0) return void (timer = setTimeout(look, left));
+    if (account.status === "signed-in" && !leaves) signOut();
+  };
+  look();
+  onSigningOut(look);
+  onAccountChanged(look);
+  // A page set aside had no timer.
+  document.addEventListener("visibilitychange", look);
+  window.addEventListener("pageshow", (e) => {
+    if (e.persisted) leaves = false;
+    look();
+  });
+}
 /** As a page starts: does the rest of a sign-out. A sign-in that only ended leaves no mark. */
 export const finishSignOut = (): void => {
   try {
