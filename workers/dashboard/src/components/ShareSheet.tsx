@@ -2,7 +2,7 @@
 // app's Share, or the app's alto.share(id)). Everyone on the file sees who
 // is on it; its owner also invites people by handle or Alto ID, changes their
 // role or removes them, and picks who the file's link lets in; anyone else can
-// leave it. Sharing is per file: there are no shared folders. It also lists the agents (MCP clients,
+// leave it, and the owner hands it over to somebody on it (HandOver.tsx). Sharing is per file: there are no shared folders. It also lists the agents (MCP clients,
 // CLIs, git) people let act as them in this file, each with Revoke:
 // the owner sees and revokes all of them, anyone else their own. The cloud
 // enforces all of it (workers/cloud/acl.ts, workers/cloud/agents.ts); this only shows it. Menus are the sheet's own, inside the
@@ -17,6 +17,7 @@ import { shareCall, type FileApp } from "../lib/backend";
 import { CloudError, personByHandle, shareLink, useAccount } from "../lib/cloud";
 import { leaveAsk } from "../lib/delete-question";
 import { fileApp } from "../lib/files";
+import { handOvers, lookHandOver, takeBackHandOver, type HandOverLook } from "../lib/hand-over";
 import { appHash } from "../lib/hosted";
 import { deleteLiveWorkerLiveFiles, liveFilesOf, liveFileTitle } from "../lib/live-files";
 import { fileName } from "../lib/shown-name";
@@ -27,6 +28,7 @@ import { accessChange, initials, linkAccess, linkToCopy, type LinkAccess, type S
 import { AGENT_VIA, type AgentVia } from "../lib/agent-scopes";
 import { Avatar } from "./Avatar";
 import { Dialog, dialogActions } from "./Dialog";
+import { HandOverDialog } from "./HandOver";
 import { ConfirmDialog } from "./HomeSheets";
 import { Icon } from "./Icon";
 import { Menu, MenuItem, MenuSeparator } from "./Menu";
@@ -79,6 +81,8 @@ interface State {
   invited: Record<string, { role: GrantRole; expiresAt: number; handle?: string; name?: string }>;
   people: Person[];
   links: ShareLinkRow[];
+  /** Its owner can hand it over here, and may have asked somebody. Undefined: not here, not theirs, or it couldn't be read. */
+  handOver?: HandOverLook;
   /** The names of the folders it lies in, from the top: whoever has a role here reads them in its address. Empty at the top. */
   folders: string[];
   url: (key: string) => string;
@@ -129,6 +133,8 @@ export function ShareSheet({ app, liveWorker, title: given, onClose }: { app: Ap
   // The one open menu, by its id: Escape closes it, not the sheet.
   const [menu, setMenu] = useState<string | null>(null);
   const [leaving, setLeaving] = useState(false);
+  /** The person the owner is about to hand it over to. */
+  const [handing, setHanding] = useState<string>();
   const whoField = useRef<HTMLInputElement>(null);
 
   // The change made last: what an earlier one reads afterwards shows no more.
@@ -146,7 +152,13 @@ export function ShareSheet({ app, liveWorker, title: given, onClose }: { app: Ap
       shareCall<{ people: Person[] }>(b, liveWorker, "_people"),
       cloud ? shareCall<{ agents: Agent[] }>(b, liveWorker, "_agents").then((r) => r.agents, () => undefined) : Promise.resolve([]),
     ]);
-    const links = info.isOwner ? (await shareCall<{ links: ShareLinkRow[] }>(b, liveWorker, "_links")).links : [];
+    const [links, handOver] = info.isOwner
+      ? await Promise.all([
+          shareCall<{ links: ShareLinkRow[] }>(b, liveWorker, "_links").then((r) => r.links),
+          // The sheet is the same without it.
+          cloud ? handOvers().then((r) => (r.on ? lookHandOver({ app: app.bundleId, file: liveWorker }) : undefined)).catch(() => undefined) : undefined,
+        ])
+      : [[], undefined];
     // Opened by an app (alto.share): the file's name as this device knows it.
     if (!given) setTitle(liveFileTitle((await liveFilesOf(app.id)).find((g) => g.actor === liveWorker) ?? {}, app));
     return {
@@ -158,6 +170,7 @@ export function ShareSheet({ app, liveWorker, title: given, onClose }: { app: Ap
       invited: members.invited ?? {},
       people: people.people,
       links,
+      handOver,
       // /<owner's handle>/<folders>/<name>
       folders: cloud ? (typedSegments(info.address ?? "") ?? []).slice(1, -1).map((name) => fileName(name) ?? "Untitled") : [],
       url: (key) => shareLink(app.bundleId, liveWorker, hash ?? info.running?.hash, key),
@@ -335,6 +348,14 @@ export function ShareSheet({ app, liveWorker, title: given, onClose }: { app: Ap
     }
   }
 
+  /** Takes back the ask to take the file over. */
+  const takeBack = (id: string, name: string) =>
+    void run({
+      make: () => takeBackHandOver({ app: app.bundleId, file: liveWorker, title }, id),
+      done: (now) => now.isOwner && !!now.handOver && now.handOver.ask?.id !== id,
+      said: () => `Taken back. ${name} isn't asked any more.`,
+    });
+
   const setAccess = (next: LinkAccess) =>
     void run({
       make: async (b) => {
@@ -460,13 +481,20 @@ export function ShareSheet({ app, liveWorker, title: given, onClose }: { app: Ap
               const p = person(id);
               const role: Role = id === state.owner ? "owner" : state.roles[id];
               const name = nameOf(id);
+              const asked = state.handOver?.ask?.to === id ? state.handOver.ask : undefined;
               return (
                 <li key={id} data-user={id}>
                   <Avatar label={name} image={p?.image} text={initials(p?.name ?? p?.handle ?? id)} />
                   <span className={sharingWho}>
                     <span className={sharingName}>{name}</span>
                     {p?.name && p.handle && p.name !== p.handle && <small>@{p.handle}</small>}
+                    {asked && <small>Asked to take the file over, until {day(asked.expiresAt)}</small>}
                   </span>
+                  {asked && (
+                    <button type="button" className={sharingSecondary} disabled={busy} onClick={() => takeBack(asked.id, name)}>
+                      Take back
+                    </button>
+                  )}
                   {state.isOwner && role !== "owner" ? (
                     <MenuButton
                       id={`role:${id}`}
@@ -478,9 +506,10 @@ export function ShareSheet({ app, liveWorker, title: given, onClose }: { app: Ap
                       choices={[
                         { value: "editor", label: "Editor", check: true },
                         { value: "viewer", label: "Viewer", check: true },
+                        ...(state.handOver && !state.handOver.ask ? [{ value: "hand-over" as const, label: "Hand over file…", separator: true }] : []),
                         { value: "remove", label: "Remove", danger: true, separator: true },
                       ]}
-                      onPick={(v) => (v === "remove" ? remove(id) : setRole(id, v))}
+                      onPick={(v) => (v === "remove" ? remove(id) : v === "hand-over" ? setHanding(id) : setRole(id, v))}
                     >
                       {ROLE[role]}
                     </MenuButton>
@@ -611,6 +640,17 @@ export function ShareSheet({ app, liveWorker, title: given, onClose }: { app: Ap
   return (
     <>
       {sheet}
+      {handing && (
+        <HandOverDialog
+          file={{ app: app.bundleId, file: liveWorker, title: title || "this file" }}
+          to={handing}
+          onClose={() => setHanding(undefined)}
+          onAsked={() => {
+            setNote(`Asked ${nameOf(handing)}. The file stays yours until they accept.`);
+            void read().then(setState, () => {});
+          }}
+        />
+      )}
       {leaving && (
         <ConfirmDialog
           {...leaveAsk(title)}

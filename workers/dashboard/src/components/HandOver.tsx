@@ -172,7 +172,7 @@ export function SharedFilesOwned() {
   return (
     <section className="mt-4 text-foreground" aria-labelledby="shared-files-owned">
       <h3 id="shared-files-owned" className="m-0 text-ui font-book">Shared files you own</h3>
-      <p>These go for everyone when your account closes. Hand over the ones others still need.</p>
+      <p className="text-muted-foreground">These go for everyone when your account closes. Hand over the ones others still need.</p>
       <ul className="list-none! pl-0! mt-1 max-h-[40dvh] overflow-y-auto" aria-label="Shared files you own">
         {files.map((f) => {
           const r = rows[f.file];
