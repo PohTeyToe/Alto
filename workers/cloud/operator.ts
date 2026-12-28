@@ -34,6 +34,7 @@ import { SESSION_APP } from "./agent-sessions";
 import { personStore } from "./town";
 import type { ConnectionsSummary } from "./connections";
 import type { Purged } from "./app-runner";
+import type { HandOverLook, No } from "./hand-over";
 import type { StoreAbout } from "./app-store";
 import type { About } from "./handles";
 import { readShut } from "./restore";
@@ -44,8 +45,8 @@ type All = Record<(typeof ALL)[number], string[]>;
 
 interface AppPlan {
   app: string;
-  /** Theirs, in Trash too: deleted. */
-  files: (StoreAbout["owned"][number] & { called?: string })[];
+  /** Theirs, in Trash too: deleted. `handOver`: somebody is asked to take it over and hasn't answered (hand-over.ts). */
+  files: (StoreAbout["owned"][number] & { called?: string; handOver?: true })[];
   /** Other people's they are on: they leave them. */
   shared: number;
 }
@@ -289,7 +290,11 @@ export class Operator extends WorkerEntrypoint<Env> {
       // What a file an operator left out has goes with it: its row, and that the app knows them.
       if (!owned.length && !shared.length && (!about.known || about.owned.length + about.shared.length > 0)) return [];
       const called = (r: { className: string; name: string }) => drive?.files.find((f) => f.app === did && f.id === `cloud-${r.className}-${r.name}`)?.name;
-      return [{ app: did ?? about.dids[0] ?? "an app with no build", files: owned.map((r) => ({ ...r, ...(called(r) ? { called: called(r)! } : {}) })), shared: shared.length }];
+      return [{ app: did ?? about.dids[0] ?? "an app with no build", files: owned.map((r): AppPlan["files"][number] => ({ ...r, ...(called(r) ? { called: called(r)! } : {}) })), shared: shared.length }];
+    });
+    await each(apps.flatMap((a) => a.files.filter((f) => f.people > 0 && f.deleted === undefined).map((f) => ({ app: a.app, f }))), async ({ app, f }) => {
+      const look: HandOverLook | No = await within(async () => (await appRunner(x, await storageDid(x, app), f).platformHandOverLook(user)) as HandOverLook | No).catch((): No => ({ error: "silent", message: "", status: 503 }));
+      if ("ask" in look && look.ask) f.handOver = true;
     });
     const published: Plan["published"] = [];
     for (const [store, at] of this.#stores(user, slug)) {
