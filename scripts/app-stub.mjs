@@ -376,7 +376,7 @@ function ask<T>(type: string, data: Record<string, unknown> = {}, timeoutMs?: nu
     const db = new DatabaseSync(":memory:");
     const hostStorage = durableStorage(db);
     const exec = (sql, ...params) => db.prepare(sql).all(...params);
-    const blobs = new Blobs({ exec, objects: memoryBlobObjects() });
+    const blobs = new Blobs({ exec, objects: memoryBlobObjects(), atomic: hostStorage.transactionSync });
     const schedules = new Schedules({ exec, atomic: hostStorage.transactionSync, setAlarm: () => {} });
     // What startStub was given (`more`) goes over the stub's own.
     const its = { ...hostOf(blobs, schedules), ...platform };

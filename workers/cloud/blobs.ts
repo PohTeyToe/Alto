@@ -120,18 +120,18 @@ export class Blobs {
   /**
    * `most`: the most room, in bytes, this host gives one LiveWorker when its owner allows it (the cloud: 20 GB; a host
    * that keeps files on its own disk: what its disk allows). Absent, the host gives none past the 1 GB every
-   * LiveWorker has. `atomic`: runs its statements as one transaction (Durable Objects: transactionSync); without it,
-   * they run one by one. `log`: where Blobs reports trash it couldn't delete (the host's own log, once per sweep).
+   * LiveWorker has. `atomic`: runs `fn`'s statements as one transaction, all or nothing (Durable Objects:
+   * transactionSync). `log`: where Blobs reports trash it couldn't delete (the host's own log, once per sweep).
    * `admit`: asked before a put that adds `bytes` writes them: why they may not be added (the cloud: its owner's storage
    * is full), which the put fails `full` with; undefined when they may, and then it called `admitted`, from which on
    * counted() has them.
    */
-  constructor(runtime: { exec: BlobExec; objects: BlobObjects; now?: () => number; most?: number; atomic?: (fn: () => void) => void; log?: BlobLog; admit?: (bytes: number, admitted: () => void) => Promise<string | undefined> }) {
+  constructor(runtime: { exec: BlobExec; objects: BlobObjects; now?: () => number; most?: number; atomic: (fn: () => void) => void; log?: BlobLog; admit?: (bytes: number, admitted: () => void) => Promise<string | undefined> }) {
     this.#exec = runtime.exec;
     this.#objects = runtime.objects;
     this.#now = runtime.now ?? Date.now;
     this.#most = Math.max(BLOB_LIMITS.totalBytes, runtime.most ?? 0);
-    this.#atomic = runtime.atomic ?? ((fn) => fn());
+    this.#atomic = runtime.atomic;
     this.#log = runtime.log ?? (() => {});
     this.#admit = runtime.admit;
     runtime.exec(`CREATE TABLE IF NOT EXISTS blobs (key TEXT PRIMARY KEY, size INTEGER NOT NULL, type TEXT NOT NULL, parts INTEGER NOT NULL, at INTEGER NOT NULL)`);

@@ -700,10 +700,10 @@ export declare class Blobs {
   /**
    * `exec`: the host's own SQLite for the actor (its index and its room); `objects`: where the bytes go; `most`: the
    * most room in bytes this host gives one actor when its owner allows it (absent: none past the 1 GB each has);
-   * `atomic`: runs its statements as one transaction (a SQLite BEGIN/COMMIT, a Durable Object's transactionSync);
+   * `atomic`: runs its statements as one transaction (a SQLite BEGIN/COMMIT, a Durable Object's transactionSync). Kit 64: the host passes it;
    * `log`: where it reports trash it couldn't delete.
    */
-  constructor(runtime: { exec: BlobExec; objects: BlobObjects; now?: () => number; most?: number; atomic?: (fn: () => void) => void; log?: BlobLog });
+  constructor(runtime: { exec: BlobExec; objects: BlobObjects; now?: () => number; most?: number; atomic: (fn: () => void) => void; log?: BlobLog });
   /** The room the actor has now: its owner's grant within `most`, or 1 GB. `_info` answers it as `storage`. */
   room(): BlobRoom;
   /** The owner's answer, from the host's `_storage` route: throws BlobError "host-limit" past `most`; nothing is deleted. */
