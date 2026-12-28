@@ -92,17 +92,8 @@ const has = (own: string, text: string) => linesOf(own).includes(linesOf(text));
 export type Kept = boolean | "below";
 /** A save on its way: the words sent, and the file's they were changed from. */
 export type Save = { from: string; text: string; n: number; before: Save[] };
-/**
- * Whether `file` has what was typed in a save nobody answered, so it isn't laid in twice: it stands there once more than
- * before. A letter or two do that by chance, so for those what changed around them has to say so too (alto-ui/rebase's holds).
- */
-const reached = ({ from, text }: Pick<Save, "from" | "text">, file: string) => {
-  const { from: at, toB } = stretch(from, text);
-  const typed = text.slice(at, toB).trim();
-  return typed ? file.split(typed).length > from.split(typed).length && (typed.length > 3 || holds(from, text, file)) : holds(from, text, file);
-};
-/** The last of `saves` that `file` has. */
-const lastIn = (saves: readonly Save[], file: string) => saves.filter((save) => reached(save, file)).at(-1);
+/** The last of `saves`, which nobody answered, that `file` has (alto-ui/rebase's holds), so it isn't laid in twice. */
+const lastIn = (saves: readonly Save[], file: string) => saves.filter((save) => holds(save.from, save.text, file)).at(-1);
 
 /**
  * What the words in a field were changed from, while its saves go out and are answered, fail, or are never answered: a

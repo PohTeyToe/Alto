@@ -3,8 +3,9 @@
 // slides split by `---` (deck.ts); the state is what the page shows, read from there when the host is built and kept in
 // step by each command.
 //
-//   State   { text, rev, at, replaced?, beforeAgents? }   the deck's Markdown, its revision (1 up per change), when
-//                                              it changed, the last version a page's typing replaced, and the deck from
+//   State   { text, rev, at, saves?, replaced?, beforeAgents? }   the deck's Markdown, its revision (1 up per change), when
+//                                              it changed, the last save it took of each page, the last
+//                                              version a page's typing replaced, and the deck from
 //                                              before agents' latest run of changes (below)
 //   Tools   below: each says itself what it does and takes
 //   Events  changed   the deck changed, on the page or by an agent
@@ -25,8 +26,8 @@
 // Hooks come from "react", which this package's build
 // (apps/static-app.vite.ts) and scripts/app-stub.mjs read as tap's react-shim, so a hook inside the resource below runs as tap's.
 import { resource } from "@assistant-ui/tap";
-import { canWrite, statewireFile, type FileEvents, type Sql as FileSql } from "@alto-os/sdk/statewire";
-import { StatewireReject, useStatewireCommands, useStatewireState, type StatewireHost } from "statewire/host";
+import { canWrite, statewireFile, type AltoClaims, type FileEvents, type Sql as FileSql } from "@alto-os/sdk/statewire";
+import { readFilter, StatewireReject, useStatewireCommands, useStatewireState, type StatewireHost } from "statewire/host";
 import { useEffect } from "react";
 import { tool, useMcpEvent, useMcpServer } from "statewire/mcp";
 import { mayGo, notDone } from "alto-ui/as-seen";
@@ -46,13 +47,18 @@ export type Replaced = { rev: number; over: number; from: number; revs?: number[
 export type Replacing = { revs: number[]; hunks: { from: number; to: number; text: string }[] };
 /** The deck from before agents' latest run of changes (the tools'): its revision, and the last revision of the run. */
 export type BeforeAgents = { rev: number; over: number; at: number };
-export type State = { text: string; rev: number; at: number; replaced?: Replaced; beforeAgents?: BeforeAgents };
+/**
+ * `saves`: of each page that saved lately, by the name it gave itself (random, one per opening), the number of its last save
+ * the deck took: a page whose save was never answered finds out here whether it arrived. Only for who may write (filterOf).
+ */
+export type State = { text: string; rev: number; at: number; saves?: Record<string, number>; replaced?: Replaced; beforeAgents?: BeforeAgents };
 export type Commands = {
   /**
    * `replacing`: the page's typing overrode others' lines (main.tsx, rebase), so the deck's version is kept (Replacing).
    * From pages before that: a number, changes made since that revision; `true`, the last revision's change only.
+   * `page` and `n`: the page's name and the number of this save (State's `saves`).
    */
-  write(text: string, rev?: number, replacing?: Replacing | number | boolean): { rev: number };
+  write(text: string, rev?: number, replacing?: Replacing | number | boolean, page?: string, n?: number): { rev: number };
   /**
    * The version the last replacing save replaced, whole, and that version with the replacing save's text on just the
    * lines it replaced (`won`; on one kept before, the whole deck that save wrote, or none).
@@ -67,6 +73,10 @@ export type Commands = {
 
 /** The longest deck, in characters: the page holds it all, and sends it all on each save. */
 const MAX_CHARS = 200_000;
+
+/** Of how many pages the last save is known, and for how long: as long as Statewire remembers a page (CLIENT_IDLE_MS). */
+const PAGES = 100;
+const PAGES_MS = 7 * 86_400_000;
 
 type Sql = (query: string, ...bindings: unknown[]) => Record<string, unknown>[];
 
@@ -90,12 +100,14 @@ export class Store {
     } catch {
       sql(`ALTER TABLE replaced ADD COLUMN revs TEXT`);
     }
+    sql(`CREATE TABLE IF NOT EXISTS saves (page TEXT PRIMARY KEY, n INTEGER NOT NULL, at INTEGER NOT NULL)`);
     sql(`CREATE TABLE IF NOT EXISTS before_agents (id INTEGER PRIMARY KEY CHECK (id = 1), text TEXT NOT NULL, rev INTEGER NOT NULL, over INTEGER NOT NULL, at INTEGER NOT NULL)`);
   }
 
   get(): State {
     const [row] = this.#sql(`SELECT text, rev, at FROM deck WHERE id = 1`);
     const state: State = row ? { text: String(row.text), rev: Number(row.rev), at: Number(row.at) } : { text: "", rev: 0, at: 0 };
+    state.saves = this.saves();
     const [r] = this.#sql(`SELECT rev, over, from_rev, revs, at FROM replaced WHERE id = 1`);
     if (r) {
       state.replaced = { rev: Number(r.rev), over: Number(r.over), from: r.from_rev == null ? Number(r.rev) - 1 : Number(r.from_rev), at: Number(r.at) };
@@ -104,6 +116,18 @@ export class Store {
     const [g] = this.#sql(`SELECT rev, over, at FROM before_agents WHERE id = 1`);
     if (g) state.beforeAgents = { rev: Number(g.rev), over: Number(g.over), at: Number(g.at) };
     return state;
+  }
+
+  /** State's `saves`. */
+  saves(): Record<string, number> {
+    return Object.fromEntries(this.#sql(`SELECT page, n FROM saves`).map((s) => [String(s.page), Number(s.n)]));
+  }
+
+  /** Notes that the deck took save `n` of `page`, or had its text already. */
+  took(page: string, n: number, now = Date.now()): Record<string, number> {
+    this.#sql(`INSERT INTO saves (page, n, at) VALUES (?, ?, ?) ON CONFLICT (page) DO UPDATE SET n = MAX(n, excluded.n), at = excluded.at`, page, n, now);
+    this.#sql(`DELETE FROM saves WHERE at < ? OR page NOT IN (SELECT page FROM saves ORDER BY at DESC, page = ? DESC LIMIT ?)`, now - PAGES_MS, page, PAGES);
+    return this.saves();
   }
 
   /** The deck from before agents' latest run of changes, whole. */
@@ -235,6 +259,10 @@ function counted(next: string, count: number): string {
 const agents = new WeakSet<StatewireHost.Caller>();
 const asAgent = (caller: StatewireHost.Caller) => (agents.add(caller), caller);
 
+/** What of the state goes to somebody who may only read: all but which page saved when. */
+const READS = readFilter([{ path: ["saves"], rule: () => null }]);
+const filterOf: StatewireHost.FilterDecider = (_protocol, _key, attach) => (canWrite((attach.caller.claims as AltoClaims).roles) ? null : READS);
+
 const SlidesHost = resource((file: SlidesFile) => {
   const [state] = useStatewireState<State>(() => file.deck.get());
   const changed = useMcpEvent({
@@ -280,8 +308,14 @@ const SlidesHost = resource((file: SlidesFile) => {
   }
 
   const commands = useStatewireCommands({
-    write(text: string, rev?: number, replacing?: Replacing | number | boolean) {
-      return save(this, text, rev, typeof replacing === "number" || replacing === true || (typeof replacing === "object" && replacing) ? replacing : undefined);
+    write(text: string, rev?: number, replacing?: Replacing | number | boolean, page?: string, n?: number) {
+      const saved = save(this, text, rev, typeof replacing === "number" || replacing === true || (typeof replacing === "object" && replacing) ? replacing : undefined);
+      if (typeof page === "string" && page.length <= 36 && Number.isSafeInteger(n)) {
+        const saves = file.deck.took(page, n!);
+        for (const gone of Object.keys(state.saves!)) if (!(gone in saves)) delete state.saves![gone];
+        state.saves![page] = saves[page]!;
+      }
+      return saved;
     },
     replaced() {
       const r = file.deck.replaced();
@@ -421,7 +455,7 @@ const SlidesHost = resource((file: SlidesFile) => {
     events: { changed },
     eventStore: file.events.store,
   });
-  return { state, commands, mcp };
+  return { state, commands, mcp, filter: filterOf };
 });
 
 /**

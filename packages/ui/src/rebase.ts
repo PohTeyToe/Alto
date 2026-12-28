@@ -1,8 +1,9 @@
 // One person's typing laid over someone else's change to the same text (Slides' deck, a Markdown document): where
 // each changed it (stretch), where the caret or a selection is after it (kept), and both changes in one text where they
 // touch different parts (rebase).
+import { diffArrays } from "diff";
 import { beginAt, findAgain } from "./find-again";
-import { hunksOf } from "./line-hunks";
+import { hunksOf, lineHunks } from "./line-hunks";
 
 /** Where `b` differs from `a`, two texts or two lists, as one stretch: from `from` in both, to `to` in `a` and `toB` in `b`. */
 export function stretch(a: ArrayLike<string>, b: ArrayLike<string>) {
@@ -75,13 +76,59 @@ export function rebase(base: string, mine: string, theirs: string): Rebased {
   return between(false) ?? { lost: true };
 }
 
+/** A letter of a language written without spaces: a word of its own, or a whole sentence would count as one. */
+const ALONE = "\\p{Script=Han}\\p{Script=Hiragana}\\p{Script=Katakana}\\p{Script=Thai}";
+const WORD = new RegExp(`(?:(?![${ALONE}])[\\p{L}\\p{M}\\p{N}_])+|[^]`, "gu");
+/** `text`'s words, and each sign and space between them. */
+const wordsOf = (text: string) => text.match(WORD) ?? [];
+/** The most words taken out and put in that a hunk is looked at for: past it, all of it is changed. */
+const MAX_WORDS = 1000;
 /**
- * Whether `now`, a newer text, holds a save of `sent` (typed over `was`) whose answer never came (lost with a restart):
- * it does when what changed from `sent` to `now` keeps clear of the typing, and it doesn't when what changed from `was`
- * does. When neither tells, it does: typing kept once is safer than typing laid in twice.
+ * How many letters were taken out and put in from `a` to `b`: of the words that changed whole, and of these only what
+ * changed in them ("plan" to "plans": 9, and 1).
+ */
+function apart(a: string, b: string): [whole: number, within: number] {
+  let [whole, within] = [0, 0];
+  for (const h of lineHunks(a, b)) {
+    const [out, put] = [a.slice(h.from, h.to), b.slice(h.fromB, h.toB)];
+    let [was, now] = ["", ""];
+    const add = () => {
+      const { from, to, toB } = stretch(was, now);
+      whole += was.length + now.length;
+      within += to - from + toB - from;
+      was = now = "";
+    };
+    for (const part of diffArrays(wordsOf(out), wordsOf(put), { maxEditLength: MAX_WORDS }) ?? [{ removed: true, value: [out] }, { added: true, value: [put] }]) {
+      if (part.removed) was += part.value.join("");
+      else if (part.added) now += part.value.join("");
+      else add();
+    }
+    add();
+  }
+  return [whole, within];
+}
+
+/**
+ * Whether `now`, a newer text, holds a save of `sent` (changed from `was`) whose answer never came. It does when everything
+ * since keeps clear of the words it put in, or when most of the change, what it put in as well as what it took out, shows in
+ * `now`, so that `now` is that much nearer to `sent` than to `was`. By whole words, as two words share letters by chance,
+ * and by what changed within them, as somebody else may have written in the same word. A text alone can't always tell:
+ * somebody may have made the same change, or taken this one back since. In doubt it doesn't, and the change is laid in
+ * again: words that stand there twice can be seen and taken out, words that are gone can't. A file that can say which saves
+ * it took is asked instead (Slides' `saves`).
  */
 export function holds(was: string, sent: string, now: string): boolean {
-  const m = stretch(was, sent);
-  const apart = (d: { from: number; to: number }, from: number, to: number) => d.to <= from || d.from >= to;
-  return apart(stretch(sent, now), m.from, m.toB) || !apart(stretch(was, now), m.from, m.to);
+  if (sent === now) return true;
+  const mine = stretch(was, sent);
+  const put = !!sent.slice(mine.from, mine.toB).trim();
+  // Emptied by somebody, with or without it: its words aren't there.
+  if (put && !now.trim()) return false;
+  // What was put in may as well begin earlier, where the letters are the same: a fourth "-" is any of the four.
+  let { from } = mine;
+  if (mine.to === from) while (from && sent[from - 1] === sent[from - 1 + mine.toB - mine.from]) from--;
+  const since = stretch(sent, now);
+  // Not from an empty text: there two may have begun alike.
+  if (put && was.trim() && (since.to <= from || since.from >= mine.toB)) return true;
+  const [change, before, after] = [apart(was, sent), apart(was, now), apart(sent, now)];
+  return change.every((all, i) => (before[i]! - after[i]!) * 2 > all);
 }

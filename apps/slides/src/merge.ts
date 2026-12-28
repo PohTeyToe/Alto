@@ -1,9 +1,8 @@
-// How the page lays one person's typing and others' changes together (main.tsx): typing over a deck that moved (rebase,
-// holds), and, where the typing won over someone's lines, just those lines (lineRanges, conflicts) and putting them back
-// (restore).
+// How the page lays one person's typing and others' changes together (main.tsx): typing over a deck that moved (rebase),
+// and, where the typing won over someone's lines, just those lines (lineRanges, conflicts) and putting them back (restore).
 import { lineHunks } from "alto-ui/line-hunks";
 import { mergeLines } from "alto-ui/merge-lines";
-import { holds as holdsText, rebase as rebaseText } from "alto-ui/rebase";
+import { rebase as rebaseText } from "alto-ui/rebase";
 
 /**
  * Merge separate runs of lines so a change between two edits stays and a shared change goes in once. On the same
@@ -23,14 +22,6 @@ export function rebase(was: string, mine: string, now: string) {
 export type Range = { from: number; to: number };
 /** Whether a hunk's stretch from `from` to `to` meets a range: overlaps it, or, either empty, touches it. */
 const meets = (from: number, to: number, r: Range) => (from < r.to && r.from < to) || ((from === to || r.from === r.to) && from <= r.to && r.from <= to);
-
-/** If the file changed only outside the lines of an unanswered save, its edits still need to go in. */
-export function holds(was: string, sent: string, now: string): boolean {
-  if (sent === now) return true;
-  if (!holdsText(was, sent, now)) return false;
-  const typing = lineHunks(was, sent);
-  return lineHunks(was, now).some((h) => typing.some((t) => meets(h.from, h.to, t)));
-}
 
 /** Just the lines that changed from `was` to `now` and the merge replaced, before the person types any more. */
 export function lineRanges(was: string, now: string, merged: string): Range[] {

@@ -9,7 +9,7 @@ import { AppName } from "alto-ui/app-name";
 import { Button, cn } from "alto-ui";
 import { errorText } from "alto-ui/error-text";
 import { lay } from "alto-ui/lay";
-import { kept } from "alto-ui/rebase";
+import { holds, kept } from "alto-ui/rebase";
 import { Offline, useCanWrite, Waiting } from "alto-ui/live";
 import { Markdown } from "alto-ui/markdown";
 import { Unsaved } from "alto-ui/unsaved";
@@ -18,9 +18,11 @@ import { createRoot } from "react-dom/client";
 import { StatewireSendError, useStatewire } from "statewire";
 import { isTitle, slideAt, split, titleOf } from "../backend/src/deck";
 import type { Commands, State } from "../backend/src/host";
-import { conflicts, holds, lineRanges, rebase, restore, shiftRanges, type Range } from "./merge";
+import { conflicts, lineRanges, rebase, restore, shiftRanges, type Range } from "./merge";
 
 const SAVE_MS = 400;
+/** This page's name with its saves, which the file tells it by. */
+const PAGE = crypto.randomUUID();
 
 /** The deck as the text box has it: a textarea reads every line break as \n, so its offsets count them so. */
 const lf = (text: string) => text.replace(/\r\n?/g, "\n");
@@ -200,8 +202,10 @@ function Deck({ worker }: { worker: LiveWorker }) {
   const moveCaret = useRef<(offset: number) => number>(undefined);
   /** The newest deck the page heard, for a save that lands to merge it in. */
   const latest = useRef(state);
-  /** A save whose answer never came: the file may hold it, which the next deck heard tells (holds). */
-  const unsure = useRef<string>(undefined);
+  /** How many saves this page has sent: each has its number. */
+  const sends = useRef(0);
+  /** The saves over the base whose answer never came: whether the file took one, the next deck heard says (State's `saves`). */
+  const unsure = useRef<{ text: string; n: number }[]>([]);
   /**
    * Others' lines the draft overrode (rebase's `lost`), or that Put yours back puts back over: the revisions that wrote
    * them, and where those lines are in the base. Its next save names just the lines it replaced there (conflicts), and
@@ -243,9 +247,10 @@ function Deck({ worker }: { worker: LiveWorker }) {
     const s = latest.current;
     if (!s || s.rev <= base.current.rev) return;
     const now = lf(s.text);
-    const sent = unsure.current;
-    unsure.current = undefined;
-    const was = sent !== undefined && holds(base.current.text, sent, now) ? sent : base.current.text;
+    // A backend from before it counted saves (a page just updated, or after a rollback) says nothing of them: then the text has to tell.
+    const took = unsure.current.findLast((sent) => (s.saves ? sent.n === s.saves[PAGE] : holds(base.current.text, sent.text, now)));
+    const was = took?.text ?? base.current.text;
+    unsure.current = [];
     const over = base.current.rev;
     shiftRanges(replacing.current?.ranges ?? [], base.current.text, now);
     base.current = { text: now, rev: s.rev };
@@ -291,8 +296,9 @@ function Deck({ worker }: { worker: LiveWorker }) {
     const pending = replacing.current && { revs: [...replacing.current.revs], ranges: [...replacing.current.ranges] };
     const hunks = pending ? conflicts(over, value, pending.ranges) : [];
     let landed = false;
+    const n = ++sends.current;
     commands
-      .write(value, rev, hunks.length ? { revs: pending!.revs, hunks } : undefined)
+      .write(value, rev, hunks.length ? { revs: pending!.revs, hunks } : undefined, PAGE, n)
       .then(
         (saved) => {
           landed = true;
@@ -304,6 +310,7 @@ function Deck({ worker }: { worker: LiveWorker }) {
           }
           wrote.current.add(saved.rev);
           if (saved.rev > base.current.rev) {
+            unsure.current = [];
             shiftRanges(replacing.current?.ranges ?? [], base.current.text, value);
             base.current = { text: value, rev: saved.rev };
           }
@@ -316,7 +323,7 @@ function Deck({ worker }: { worker: LiveWorker }) {
           // Refused, it never landed; any other end (its answer lost, or expired after a restart) may have.
           else if (e instanceof StatewireSendError && e.failure.fate === "rejected") setRefusal(errorText(e));
           else setProblem(errorText(e));
-          if (!(e instanceof StatewireSendError && e.failure.fate === "rejected")) unsure.current = value;
+          if (!(e instanceof StatewireSendError && e.failure.fate === "rejected")) unsure.current.push({ text: value, n });
         },
       )
       .finally(() => {
