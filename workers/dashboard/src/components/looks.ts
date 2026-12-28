@@ -47,6 +47,8 @@ const bar = "float-bar flex-none h-8 flex items-center rounded-full bg-(color:--
  * control takes the kit's hover ground, and its press ground when pressed.
  */
 export const floatBar = `${bar} gap-0.5 py-0 px-0.5`;
+/** On a bar, or around it, in an open panel: no surface or edge of its own, as in the header. */
+export const barInPanel = "[--bar-surface:transparent] [--bar-shadow:none]";
 
 /** One of the header's (.header): what it holds fills it, so under the pointer the bar itself lights up, and never a pill in it. 32px; on a phone 36, for a finger. */
 export const headerBar = `${bar} [&&>:is(button,a)]:h-8 [&&>:is(button,a):first-of-type]:rounded-l-full [&&>:is(button,a):not(:first-of-type)]:rounded-l-none [&&>:is(button,a):last-of-type]:rounded-r-full [&&>:is(button,a):not(:last-of-type)]:rounded-r-none [&&>:is(.icon-button,.header-avatar)]:w-8 max-desk:h-9 max-desk:[&&>:is(button,a)]:h-9 max-desk:[&&>:is(.icon-button,.header-avatar)]:w-9 max-desk:[&&>.bar-button]:w-9 desk:[&&>.bar-button]:pl-2.5 desk:[&&>.bar-button]:pr-3.5 desk:[&&>.home-tab]:pl-1.5 desk:[&&>.home-tab]:pr-3`;

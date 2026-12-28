@@ -114,8 +114,8 @@ export function NewTabPane({ active, side }: { active: boolean; side?: boolean }
   const tell = useContext(TellPanePanels);
   const sheet = panels.phone && !!panels.open;
   useLayoutEffect(() => {
-    if (active && !side) tell({ taken: panels.taken, sheet });
-  }, [tell, active, side, panels.taken, sheet]);
+    if (active && !side) tell({ taken: panels.covers, sheet });
+  }, [tell, active, side, panels.covers, sheet]);
 
   // Create's widget: its size, kept on this device, or "off" once the person took it off the page.
   const [create, setCreate] = useKept<WidgetSize | "off">("alto:new-tab-create", "medium");

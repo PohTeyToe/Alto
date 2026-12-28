@@ -56,6 +56,8 @@ export type GlassPart = (typeof GLASS)[number]["value"];
 const glassKey = (part: GlassPart) => `alto:${part}-glass`;
 /** Where it keeps that the open sidebar floats; none is that it is flat. */
 const FLOATS_KEY = "alto:sidebar-floats";
+/** Where it keeps that the panels beside a page are flat; none is that they float. */
+const PANELS_KEY = "alto:panels-flat";
 /** Where it keeps that the top bar hides; none is that it is always there. */
 const BAR_KEY = "alto:top-bar-hides";
 
@@ -64,12 +66,13 @@ const glassAtFirst = () => Object.fromEntries(GLASS.map((g) => [g.value, g.glass
 const DARK = "(prefers-color-scheme: dark)";
 const listeners = new Set<() => void>();
 
-function kept(): { theme: Theme; background: Background; motion: boolean; glass: Record<GlassPart, boolean>; floats: boolean; barHides: boolean } {
+function kept(): { theme: Theme; background: Background; motion: boolean; glass: Record<GlassPart, boolean>; floats: boolean; panelsFloat: boolean; barHides: boolean } {
   let theme: Theme = "system";
   let background: Background = DEFAULT_BACKGROUND;
   let motion = true;
   const glass = glassAtFirst();
   let floats = false;
+  let panelsFloat = true;
   let barHides = false;
   try {
     motion = localStorage.getItem(MOTION_KEY) !== "off";
@@ -78,6 +81,7 @@ function kept(): { theme: Theme; background: Background; motion: boolean; glass:
       if (choice) glass[value] = choice === "on";
     }
     floats = localStorage.getItem(FLOATS_KEY) === "on";
+    panelsFloat = localStorage.getItem(PANELS_KEY) !== "on";
     barHides = localStorage.getItem(BAR_KEY) === "on";
     const value = localStorage.getItem(THEME_KEY);
     if (value === "light" || value === "dark") theme = value;
@@ -86,10 +90,10 @@ function kept(): { theme: Theme; background: Background; motion: boolean; glass:
   } catch {
     // Storage blocked: System, and the default background, moving, and everything else as it starts.
   }
-  return { theme, background, motion, glass, floats, barHides };
+  return { theme, background, motion, glass, floats, panelsFloat, barHides };
 }
 
-let current = typeof document === "undefined" ? { theme: "system" as Theme, background: DEFAULT_BACKGROUND, motion: true, glass: glassAtFirst(), floats: false, barHides: false } : kept();
+let current = typeof document === "undefined" ? { theme: "system" as Theme, background: DEFAULT_BACKGROUND, motion: true, glass: glassAtFirst(), floats: false, panelsFloat: true, barHides: false } : kept();
 
 export function theme(): Theme {
   return current.theme;
@@ -112,6 +116,11 @@ export function glassParts(): Record<GlassPart, boolean> {
 /** Whether the open sidebar is a card, as the panels across from it are; else it is flat, along the window's side. */
 export function sidebarFloats(): boolean {
   return current.floats;
+}
+
+/** Whether the panels beside a page, Customize and Apps, are cards; else they are flat, along the window's end. */
+export function panelsFloat(): boolean {
+  return current.panelsFloat;
 }
 
 /** Whether the top bar is out of sight until the pointer is at the window's top, where it can be (lib/top-bar.ts). */
@@ -195,6 +204,12 @@ export function setSidebarFloats(next: boolean): void {
   apply();
 }
 
+export function setPanelsFloat(next: boolean): void {
+  keep(PANELS_KEY, next ? null : "on");
+  current = { ...current, panelsFloat: next };
+  apply();
+}
+
 export function setTopBarHides(next: boolean): void {
   keep(BAR_KEY, next ? "on" : null);
   shift(() => {
@@ -213,7 +228,7 @@ if (typeof document !== "undefined") {
   apply();
   if (typeof matchMedia === "function") matchMedia(DARK).addEventListener("change", () => current.theme === "system" && apply());
   addEventListener("storage", (e: StorageEvent) => {
-    if (e.key !== null && ![THEME_KEY, BACKGROUND_KEY, MOTION_KEY, FLOATS_KEY, BAR_KEY, ...GLASS.map((g) => glassKey(g.value))].includes(e.key)) return;
+    if (e.key !== null && ![THEME_KEY, BACKGROUND_KEY, MOTION_KEY, FLOATS_KEY, PANELS_KEY, BAR_KEY, ...GLASS.map((g) => glassKey(g.value))].includes(e.key)) return;
     current = kept();
     apply();
   });

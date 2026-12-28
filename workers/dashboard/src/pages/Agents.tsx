@@ -246,7 +246,7 @@ function AgentsHead({ children }: { children?: ReactNode }) {
 /** Where the page is: in Settings, which opens over it. */
 function Crumbs({ className = "" }: { className?: string }) {
   return (
-    <nav className={`agents-crumbs flex gap-1.5 text-ui text-muted-foreground [&_a]:text-inherit [&_a]:no-underline [&_a]:hover:text-foreground ${className}`} aria-label="Where you are">
+    <nav className={`agents-crumbs flex gap-1.5 pl-(--nav-room) text-ui text-muted-foreground [&_a]:text-inherit [&_a]:no-underline [&_a]:hover:text-foreground ${className}`} aria-label="Where you are">
       <button type="button" className="h-auto p-0 border-0 [background:none] text-inherit [font:inherit] cursor-pointer hover:text-foreground" onClick={() => openSettings("agents")}>
         Settings
       </button>

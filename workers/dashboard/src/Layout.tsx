@@ -64,7 +64,7 @@ import { useGoHome } from "./lib/use-go-home";
 import { withParam } from "./tabs/navigation/location";
 import { abandonOpenings, cancelPreload, hover, openAt, preload, unhover } from "./lib/opening";
 import { going, pageShown } from "./lib/timing-watch";
-import { floatBar, glass, tabGlass, appMessage, pageWait } from "./components/looks";
+import { barInPanel, floatBar, glass, tabGlass, appMessage, pageWait } from "./components/looks";
 
 const appTabName = "app-tab-name overflow-hidden text-ellipsis whitespace-nowrap [.app-tab.has-error_&]:text-danger";
 
@@ -105,6 +105,9 @@ const ALL_TABS_KEY = "alt+shift+t";
 
 /** Countermelody opens a file in a web view under a bar of its own, and names itself in the user agent (apps/ios-chat FileView): the shell draws no header there, nor its sidebar, whose toggle is in it. */
 const NATIVE_BAR = /\bAltoAgents\//.test(navigator.userAgent);
+
+/** The room the sidebar's toggle, Back and Forward take on the page while the header is put away, in px: the three, and 6 after them. */
+const NAV_ROOM = 98;
 
 /** The draft whose page the route is (pages/Dev.tsx), if any: what is in front there. */
 const draftAt = (pathname: string) => /^\/dev\/(dev-[^/]+)/.exec(pathname)?.[1];
@@ -388,7 +391,7 @@ export function Layout() {
   // Put away (Customize), it is out over the window's top, and slides in over the page while the pointer rests there, a key is in it, or all tabs are open.
   const canHide = useTopBarCanHide();
   const barHides = useSyncExternalStore(onThemeChanged, topBarHides) && canHide;
-  const { peek: barPeek, onRest: onTop } = usePeek(barHides, ".header, .top-edge");
+  const { peek: barPeek, onRest: onTop } = usePeek(barHides, ".header, .top-edge, .nav-bar");
   // While it is in, the frames let the pointer through (below): over an app's, the page isn't told that it left the bar.
   const barOut = barHides && barPeek !== "in" && !allTabs;
   const barH = NATIVE_BAR ? "0px" : titleBar ? "40px" : "calc(43px + var(--safe-top))";
@@ -409,6 +412,14 @@ export function Layout() {
   const onPane = !!active && isPagePane(active) && !side && !panePanels.frame;
   /** An app is under the chat's floating panel: the one in front, beside it, or a draft's page or an app `alto dev` serves, which have no tab. */
   const appUnder = (inApp && !onPane) || location.pathname.startsWith("/dev/");
+  // While the header is put away, its first group is on the page instead, where Customize is at the other end, and the header leaves it that place as it slides in. An app has its own bar there, so over one only with the sidebar open, which is under it.
+  const navOut = barHides && !allTabs && (nav.open || !(appUnder || side));
+  const navGroup = (
+    <>
+      <NavToggle nav={nav} />
+      {!sidebar.phone && <HistoryButtons />}
+    </>
+  );
   /** There is one new tab at a time. While it is open the button is off, and the keys go to it. In front already, New has nowhere to go. */
   const newTab = () => {
     if (allTabs && tabs.includes(NEW_TAB_ID)) return zoom.current?.leave(NEW_TAB_ID);
@@ -428,7 +439,7 @@ export function Layout() {
   return (
     <AddMenu value={add}>
     <NavOpen value={nav.open || nav.peek || nav.sheet}>
-    <div data-deploy-check="shell" style={{ "--bar-h": barH, "--header-h": barHides ? "0px" : barH, "--beside": `${onPane ? panePanels.taken : homePanels.taken + pageBeside.taken}px` } as CSSProperties} className={`shell fixed top-[var(--vv-top,0px)] left-0 right-0 h-[var(--vv-height,100dvh)] flex flex-col overflow-hidden bg-background [--bar-surface:var(--kit-surface)] [--bar-shadow:var(--kit-shadow-pill)] [--bar-icon:var(--kit-icon)] [--bar-hover:var(--kit-hover)] [--bar-press:var(--kit-press)] [&:has(.panel-edge[data-sizing])_iframe]:pointer-events-none ${barPeek === "in" ? "[&_iframe]:pointer-events-none" : ""} ${inApp ? " in-app" : ""}`}>
+    <div data-deploy-check="shell" style={{ "--bar-h": barH, "--header-h": barHides ? "0px" : barH, "--nav-top": barHides ? barH : "0px", "--nav-room": navOut && !nav.open ? `${NAV_ROOM}px` : "0px", "--beside": `${onPane ? panePanels.taken : homePanels.covers + (pageBeside.covers ?? pageBeside.taken)}px` } as CSSProperties} className={`shell fixed top-[var(--vv-top,0px)] left-0 right-0 h-[var(--vv-height,100dvh)] flex flex-col overflow-hidden bg-background [--bar-surface:var(--kit-surface)] [--bar-shadow:var(--kit-shadow-pill)] [--bar-icon:var(--kit-icon)] [--bar-hover:var(--kit-hover)] [--bar-press:var(--kit-press)] [&:has(.panel-edge[data-sizing])_iframe]:pointer-events-none ${barPeek === "in" ? "[&_iframe]:pointer-events-none" : ""} ${inApp ? " in-app" : ""}`}>
         {/* The header is the window's top, from edge to edge, and under it are the page and the panels that open beside it, as an app's are under its bar (apps/pages): at the start the sidebar that goes places (NavSidebar.tsx), at the end the assistant (Sidebar.tsx). */}
         {/* Behind Home, a new tab's page and an app's start page, the whole window: the panels beside the page are over it too. */}
         {(onHome || (active && isPagePane(active) && !panePanels.frame)) && <Wallpaper />}
@@ -455,10 +466,7 @@ export function Layout() {
           <header className={`header absolute top-0 left-0 right-0 z-10 h-[var(--bar-h)] ${barHides ? "motion-safe:[transition:translate_300ms_var(--kit-ease)]" : ""} ${barOut ? "not-has-focus-visible:-translate-y-full" : ""} min-w-0 flex flex-col ${headerGlass ? glass : "bg-background"} [box-shadow:inset_0_-1px_color-mix(in_srgb,var(--fg)_8%,transparent)] [--bar-surface:transparent] [--bar-shadow:none] pt-[var(--safe-top)]`}>
             {/* A phone's open menu is under this row, over the page: any press here but the menu's own button puts it away, also one that goes nowhere (All tabs, the tab in front). */}
             <div onClickCapture={(e) => nav.sheet && !(e.target as Element).closest(".nav-toggle") && nav.setSheet(false)} className={`flex-1 min-h-0 min-w-0 flex items-center gap-1 pr-[max(8px,var(--safe-right))] pl-[max(8px,var(--safe-left))] ${titleBar ? windowBar : ""}`}>
-              <div className={sidebar.phone ? "flex-none flex items-center" : floatBar}>
-                <NavToggle nav={nav} />
-                {!sidebar.phone && <HistoryButtons />}
-              </div>
+              {navOut ? <div className="flex-none" style={{ width: NAV_ROOM - 6 }} /> : <div className={sidebar.phone ? "flex-none flex items-center" : floatBar}>{navGroup}</div>}
               <AppTabs side={side} onHome={onHome} face={sidebar.phone} onPick={allTabs ? (id) => zoom.current?.leave(id) : undefined} />
               {/* The tabs keep some of the row: past that the pinned agents' names give way. */}
               <div className="flex-none max-w-[60%] flex items-center gap-1 ml-auto">
@@ -538,6 +546,7 @@ export function Layout() {
             </LazyPart>
           </BesidePageContext>
         )}
+        {navOut && <div className={`nav-bar absolute z-11 motion-safe:[transition:left_300ms_var(--kit-ease),top_300ms_var(--kit-ease)] ${nav.open || nav.peek ? barInPanel : ""} ${nav.open ? `${sidebarFloating ? "top-2.5 left-[calc(var(--safe-left)_+_18px)]" : "top-[7px] left-[calc(var(--safe-left)_+_10px)]"}` : "top-[7px] left-[max(8px,var(--safe-left))]"} ${floatBar}`}>{navGroup}</div>}
         <NavPanel nav={nav} onHome={onHome} onNew={newTab} onPage={goPage} />
         <div className="contents" inert={nav.sheet}>
           <ChatPanel sidebar={sidebar} appUnder={appUnder} tab={active ?? draftAt(location.pathname) ?? pageTab ?? (onHome ? HOME_TAB_ID : undefined)} />

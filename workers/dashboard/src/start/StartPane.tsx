@@ -4,7 +4,7 @@ import { AppIcon } from "../components/AppIcon";
 import { Button, IconButton, ghostButton } from "../components/Button";
 import { AccountButton } from "../components/HeaderMenus";
 import { NavOpen } from "../components/NavSidebar";
-import { PagePanels, PanelButtons, PanelCard, TellPanePanels, usePagePanels, type PanelItem } from "../components/PagePanels";
+import { PageBar, PagePanels, PanelCard, TellPanePanels, usePagePanels, type PanelItem } from "../components/PagePanels";
 import { Wallpaper } from "../components/Wallpaper";
 import { Menu, MenuItem, MenuSeparator, MenuSub } from "../components/Menu";
 import { HostIcon } from "../components/Glyph";
@@ -98,6 +98,9 @@ function OwnStart({ id, app }: { id: string; app: InstalledApp }) {
   );
 }
 
+/** The room Alto's own two buttons take at the bar's end, in px: Customize and Apps, and 6 before them. */
+const BAR_ROOM = 68;
+
 /** A button with words in the page's toolbar: as tall as its icon buttons, and lit as they are. */
 const barWord = "h-7 flex items-center gap-1.5 py-0 pr-2 border-0 rounded-full bg-transparent text-kit-ink text-ui leading-ui font-normal whitespace-nowrap outline-none [transition:background-color_80ms_ease-out] [&:is(:hover,:focus-visible,[aria-expanded='true'],[aria-pressed='true']):not(:disabled)]:bg-(color:--bar-hover) disabled:opacity-60 [&>svg]:flex-none [&>svg]:text-(color:--bar-icon)";
 
@@ -167,8 +170,8 @@ export function StartPane({ id, active, side, onPick }: { id: string; active: bo
   const tell = useContext(TellPanePanels);
   const sheet = panels.phone && !!panels.open && !framed;
   useLayoutEffect(() => {
-    if (active && !side) tell({ taken: framed ? 0 : panels.taken, sheet, frame: framed });
-  }, [tell, active, side, framed, panels.taken, sheet]);
+    if (active && !side) tell({ taken: framed ? 0 : panels.covers, sheet, frame: framed });
+  }, [tell, active, side, framed, panels.covers, sheet]);
   /** The filter is open in the toolbar. */
   const [finding, setFinding] = useState(false);
   const find = (on: boolean) => {
@@ -488,15 +491,14 @@ export function StartPane({ id, active, side, onPick }: { id: string; active: bo
   const appPanels: PanelItem[] = !app
     ? []
     : [
-        { id: "info", label: "App info", icon: "information-circle", scroll: false, body: <LazyPart><AppInfoPanel app={app} tree={infoFiles} onOpen={(f) => run(() => openHomeFile(f))} /></LazyPart> },
-        ...(takesUpdates(app) ? [{ id: "updates", label: "Updates", icon: "refresh", scroll: false, body: <LazyPart><AppUpdatesPanel app={app} /></LazyPart> } as const] : []),
-        ...(serves ? [{ id: "tools", label: "Tools", icon: "wrench-01", scroll: false, body: <LazyPart><AppToolsPanel app={app} tree={infoFiles} /></LazyPart> } as const] : []),
+        { id: "info", label: "App info", scroll: false, body: <LazyPart><AppInfoPanel app={app} tree={infoFiles} onOpen={(f) => run(() => openHomeFile(f))} /></LazyPart> },
+        ...(takesUpdates(app) ? [{ id: "updates", label: "Updates", scroll: false, body: <LazyPart><AppUpdatesPanel app={app} /></LazyPart> } as const] : []),
+        ...(serves ? [{ id: "tools", label: "Tools", scroll: false, body: <LazyPart><AppToolsPanel app={app} tree={infoFiles} /></LazyPart> } as const] : []),
         ...(where && !needsAccount
           ? [
               {
                 id: "new",
                 label: "New file",
-                icon: "add-01",
                 body: <NewFilePanel app={app} hosts={where === DEVICE ? [DEVICE] : [where, ...newHosts().filter((h) => h !== where && (h !== CLOUD || account.status === "signed-in"))]} folders={folders} busy={busy} onMake={(at) => run(() => makeFile(app, at))} />,
               } as const,
             ]
@@ -506,7 +508,7 @@ export function StartPane({ id, active, side, onPick }: { id: string; active: bo
   return (
     // Over the shell's wallpaper and up under the header, as a new tab's page (NewTabPane.tsx, AppView.tsx .page-pane);
     // beside another tab over one of its own. Outside a tab (Developer's preview) it fills the stage.
-    <div ref={pane} className={`${onPick ? "start-inline relative flex-1 min-h-0 bg-background [--header-h:0px]" : `${appPane}${framed ? "" : " page-pane [&:not(.side)]:bg-transparent"}`} start-pane ${active ? " active [.app-host.active_&.app-pane]:visible" : ""}${side ? " side" : ""}`} data-app-id={id} inert={!active} onKeyDown={onKeyDown}>
+    <div ref={pane} className={`${onPick ? "start-inline relative flex-1 min-h-0 bg-background [--header-h:0px] [--nav-room:0px]" : `${appPane}${framed ? "" : " page-pane [&:not(.side)]:bg-transparent"}`} start-pane ${active ? " active [.app-host.active_&.app-pane]:visible" : ""}${side ? " side" : ""}`} data-app-id={id} inert={!active} onKeyDown={onKeyDown}>
       {side && !framed && <Wallpaper still={!active} />}
       {app === null ? (
         <div className={appMessage}>
@@ -520,20 +522,20 @@ export function StartPane({ id, active, side, onPick }: { id: string; active: bo
       ) : (
         app && (
           <>
-          {/* Its bar, in Canvas' and Pages' two groups (packages/ui/src/kit/kit.css .bar). Beside an open panel it moves over with the page. */}
+          {/* Its bar, in Canvas' and Pages' two groups (packages/ui/src/kit/kit.css .bar). Beside an open panel it moves over with the page; Alto's own two (PageBar) stay at the end. */}
           <div
             ref={bar}
-            className="absolute z-1 top-[calc(var(--header-h)_+_7px)] left-2 h-8 flex items-center justify-between gap-1.5 pointer-events-none [&>*]:pointer-events-auto motion-safe:[transition:right_300ms_var(--kit-ease)] [.shell:has(.panel-edge[data-sizing=drag])_&]:[transition:none]"
-            style={{ right: panels.taken + 8 }}
+            className="absolute top-[calc(var(--header-h)_+_7px)] left-[calc(8px_+_var(--nav-room))] h-8 flex items-center justify-between gap-1.5 pointer-events-none [&>*]:pointer-events-auto motion-safe:[transition:left_300ms_var(--kit-ease),right_300ms_var(--kit-ease)] [.shell:has(.panel-edge[data-sizing=drag])_&]:[transition:none]"
+            style={{ right: (panels.taken || (onPick ? 0 : BAR_ROOM)) + 8 }}
           >
-            <div className="float-bar flex-initial min-w-0 h-8 flex items-center px-0.5 rounded-full bg-(color:--bar-surface) [box-shadow:var(--bar-shadow)]">
+            <div className="float-bar relative z-1 flex-initial min-w-0 h-8 flex items-center px-0.5 rounded-full bg-(color:--bar-surface) [box-shadow:var(--bar-shadow)]">
               <button ref={(el) => void Object.assign(panels.buttons.current, { info: el, updates: el, tools: el })} type="button" className={`${barWord} min-w-0 pl-1.5 [--icon:18px]`} aria-label={`${app.name} menu`} aria-haspopup="menu" aria-expanded={!!appMenu} onClick={(e) => setAppMenu(appMenu ? null : e.currentTarget)}>
                 <AppIcon name={app.name} icon={app.icon} appKey={app.key} />
                 <span className="min-w-0 overflow-hidden text-ellipsis whitespace-nowrap">{app.name}</span>
                 <Icon name="arrow-down-01" size={14} />
               </button>
             </div>
-            <div className="flex-none flex items-center gap-1.5">
+            <div className="relative z-1 flex-none flex items-center gap-1.5">
               <div className={floatBar}>
                 <PinButton className={barFocus} pinned={pins.includes(pin)} name={app.name} onChange={(on) => setPinned(pin, on)} />
               </div>
@@ -580,10 +582,9 @@ export function StartPane({ id, active, side, onPick }: { id: string; active: bo
                   <span className="max-desk:hidden">{needsAccount ? "Sign in" : "New"}</span>
                 </button>
               </div>
-              {/* Alto's own two. */}
-              {!onPick && <PanelButtons panels={panels} />}
             </div>
           </div>
+          {!onPick && <PageBar panels={panels} />}
           {appMenu && (
             <Menu label={app.name} anchor={appMenu} align="start" onClose={() => setAppMenu(null)}>
               <MenuItem icon="information-circle" onClick={() => panels.show("info")}>

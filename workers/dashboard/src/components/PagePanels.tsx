@@ -1,8 +1,8 @@
 // What a page over Home's wallpaper has at its top right, Home (Layout.tsx), a new tab's page (start/NewTabPane.tsx) and an app's start page (start/StartPane.tsx):
 // a bar of two buttons, as Canvas and Pages have theirs, each with a panel beside the page, as Pages has its own
-// (Panels.tsx UnderPanel). The open ones share one card, as tabs across its top (PanelTabs.tsx). Customize changes Alto's theme, the background, which is one for them all, the top bar, the sidebar, what is of glass, and what is the
+// (Panels.tsx UnderPanel). The open ones share one card, whose tabs are those buttons, in its top row. Customize changes Alto's theme, the background, which is one for them all, the top bar, the sidebar, what is of glass, and what is the
 // page's own; Apps has every app there is. On a phone the card is a sheet over the page.
-import { createContext, useContext, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type ComponentProps, type MouseEvent, type ReactNode, type RefObject } from "react";
+import { createContext, useContext, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type ComponentProps, type MouseEvent, type ReactNode, type Ref, type RefObject } from "react";
 import { createPortal } from "react-dom";
 import { listApps, onAppsChanged, setAppsOrder, type AppSummary } from "../lib/apps";
 import { pickedApp, useAssistant } from "../lib/assistant";
@@ -17,11 +17,12 @@ import { isExploreApp } from "../lib/public-apps";
 import { removeSaid, useRemovals } from "../lib/remove-app";
 import { failed, say } from "../lib/say";
 import { useStorePlace } from "../lib/store-role";
-import { BACKGROUNDS, GLASS, THEMES, backgroundMotion, glassParts, onThemeChanged, setBackgroundMotion, setGlass, setSidebarFloats, setTheme, setTopBarHides, sidebarFloats, theme, topBarHides } from "../lib/theme";
+import { BACKGROUNDS, GLASS, THEMES, backgroundMotion, glassParts, onThemeChanged, panelsFloat, setBackgroundMotion, setGlass, setPanelsFloat, setSidebarFloats, setTheme, setTopBarHides, sidebarFloats, theme, topBarHides } from "../lib/theme";
 import { useTopBarCanHide } from "../lib/top-bar";
 import { useKept } from "../lib/use-kept";
 import { useOpenApp } from "../lib/use-open-app";
 import { useOthers, type Other } from "../lib/use-others";
+import { usePeek } from "alto-ui/kit/peek";
 import { useAppActs, type Opens } from "./AppActs";
 import { AppIcon } from "./AppIcon";
 import { BackgroundChoice } from "./BackgroundChoice";
@@ -30,10 +31,10 @@ import { ConfirmDialog } from "./HomeSheets";
 import { Icon, type IconName } from "./Icon";
 import { Menu, MenuItem, MenuSeparator } from "./Menu";
 import { UnderPanel, useIsMobile } from "./Panels";
-import { PanelTabs, type PanelTab } from "./PanelTabs";
 import type { Where } from "./QuickOpen";
 import { useHomeDrag } from "./useHomeDrag";
-import { barFocus, flatBar, floatBar, iconLift, switchToggle } from "./looks";
+import { barFocus, barInPanel, flatBar, floatBar, iconLift, switchToggle } from "./looks";
+import { Tooltip } from "./Tooltip";
 
 export type Thing = { key: string; name: string; picture: ReactNode; open: () => Promise<Where | undefined> };
 
@@ -87,7 +88,33 @@ const PANELS = [
 export type PanelId = (typeof PANELS)[number]["id"] | "info" | "updates" | "tools" | "new";
 
 /**
- * Which of `page`'s panels are open, as tabs of one card, which of them is in front, and how wide the card is. Apps stays open, and the card as
+ * A panel floats in over the page while the pointer rests on its button, as Alto's sidebar does on its toggle
+ * (NavSidebar.tsx), until it has left both; a press keeps it open, and the page moves over. The buttons are its tabs:
+ * a rest on another shows that one (`of`). `on`: no panel is open to stay.
+ */
+function usePanelPeek(on: boolean) {
+  const [shut, setShut] = useState(false);
+  useEffect(() => {
+    if (shut) setShut(false);
+  }, [shut]);
+  const { peek, onRest: rests } = usePeek(on && !shut, ".page-panel, .panel-buttons");
+  const [of, setOf] = useState<PanelId>("customize");
+  const rest = useRef<ReturnType<typeof setTimeout>>(undefined);
+  useEffect(() => () => clearTimeout(rest.current), [on]);
+  const onRest = (to: PanelId | undefined) => {
+    clearTimeout(rest.current);
+    if (to && peek === "in") rest.current = setTimeout(() => setOf(to), 200);
+    else if (to) setOf(to);
+    rests(!!to);
+  };
+  return { peeking: peek === "in", of, onRest, /** Its Close, or Escape. */ shut: () => setShut(true) };
+}
+
+/** The room a panel takes from the page beside it: a card has 8px on both its sides. */
+const roomOf = (width: number, floats: boolean) => width + (floats ? 16 : 0);
+
+/**
+ * Which of `page`'s panels is open, one at a time in one card, and how wide the card is. Apps stays open, and the card as
  * wide as it was left, on this device, as Pages keeps its own; on a phone, or where the page (`pane`) would be left too little, it is a sheet, which
  * never comes up by itself. `here`: the page is there.
  */
@@ -103,7 +130,7 @@ export function usePagePanels(page: "home" | "new-tab" | "start" | "preview", pa
   const mobile = useIsMobile();
   const phone = mobile || room < PANEL_LIMITS[0];
   const [stays, setStays] = useKept(`alto:${page}-apps`, false);
-  /** The tabs, and the one in front. A closed card keeps them: it shows them on its way out, and a drag can open it again. */
+  /** The ones opened since the card was, which keep what was done in them, and the one in front. A closed card keeps them: it shows them on its way out, and a drag can open it again. */
   const [{ tabs, front, earlier }, setTabs] = useState<{ tabs: PanelId[]; front: PanelId; earlier?: boolean }>({ tabs: ["apps"], front: "apps" });
   const [beside, setBeside] = useState(stays);
   const [sheet, setSheet] = useState(false);
@@ -111,25 +138,23 @@ export function usePagePanels(page: "home" | "new-tab" | "start" | "preview", pa
   const width = Math.min(kept, Math.max(PANEL_LIMITS[0], room));
   const up = here && (phone ? sheet : beside);
   const open = up ? front : undefined;
+  const { peeking, of, onRest, shut } = usePanelPeek(here && !phone && !up);
+  if (peeking && front !== of) setTabs({ tabs: [of], front: of });
+  const floats = useSyncExternalStore(onThemeChanged, panelsFloat);
   const buttons = useRef<Partial<Record<PanelId, HTMLButtonElement | null>>>({});
   const body = useRef<HTMLDivElement>(null);
   const put = (up: boolean, to: { tabs: PanelId[]; front: PanelId; earlier?: boolean } = { tabs, front }) => {
     setTabs(to);
     if (phone) return setSheet(up);
     setBeside(up);
-    setStays(up && to.tabs.includes("apps"));
+    setStays(up && to.front === "apps");
   };
-  /** Opens one: its tab, where it has one. Else it takes the place of a panel that is alone, and is one more beside several. `earlier`: at the way back to the earlier Home (HomeChoices). */
-  const show = (id: PanelId, earlier?: boolean) => put(true, { tabs: !up ? [id] : tabs.includes(id) ? tabs : tabs.length === 1 ? [id] : [...tabs, id], front: id, earlier });
+  /** Opens one, in the place of the one that is open. `earlier`: at the way back to the earlier Home (HomeChoices). */
+  const show = (id: PanelId, earlier?: boolean) => put(true, { tabs: !(up || peeking) ? [id] : tabs.includes(id) ? tabs : [...tabs, id], front: id, earlier });
   const close = () => {
+    if (peeking) return shut();
     put(false);
     buttons.current[front]?.focus({ preventScroll: true });
-  };
-  /** Closes one: the next is in front then, and with the last the card goes. */
-  const drop = (id: PanelId) => {
-    const left = tabs.filter((t) => t !== id);
-    if (!left.length) return close();
-    put(true, { tabs: left, front: front === id ? left[Math.min(tabs.indexOf(id), left.length - 1)]! : front });
   };
   return {
     phone,
@@ -141,93 +166,103 @@ export function usePagePanels(page: "home" | "new-tab" | "start" | "preview", pa
     /** Whether it is open, in front or not. */
     has: (id: PanelId) => up && tabs.includes(id),
     show,
-    /** Opens one as a tab beside the others. */
-    add: (id: PanelId) => put(true, { tabs: [...tabs, id], front: id }),
-    drop,
-    /** Closes all but this one, where it is open. */
-    only: (id: PanelId) => put(up && tabs.includes(id), up && tabs.includes(id) ? { tabs: [id], front: id } : undefined),
+    /** Closes any but this one. */
+    only: (id: PanelId) => put(up && front === id),
     /** A button's press opens its panel, and closes it once it is in front. Opened from the keyboard, it has the focus next. */
     press: (id: PanelId, detail: number) => {
-      if (open === id) return drop(id);
+      if (open === id) return close();
       show(id);
       if (detail === 0) requestAnimationFrame(() => body.current?.focus({ preventScroll: true }));
     },
     close,
     /** A drag of the card's edge shut it, or opened it again. */
-    slide: (up: boolean) => put(up),
+    slide: (up: boolean) => (peeking && !up ? shut() : put(up)),
+    /** Its bar has Customize and Apps: a preview's hasn't. */
+    hasBar: page !== "preview",
+    /** One is there for as long as the pointer is on it or its button. */
+    peeking,
+    onRest,
     width,
     limits: [PANEL_LIMITS[0], Math.min(PANEL_LIMITS[1], room)] as const,
     setWidth,
     /** The room the card takes from the page: none on a phone, where it is over it. */
-    taken: up && !phone ? width + 16 : 0,
+    taken: up && !phone ? roomOf(width, floats) : 0,
+    /** The room it is over or has taken, which the assistant's button in the corner keeps clear of. */
+    covers: peeking ? roomOf(width, true) : up && !phone ? roomOf(width, floats) : 0,
     buttons,
     body,
   };
 }
 export type OfPage = ReturnType<typeof usePagePanels>;
 
-/** The bar, where Canvas and Pages have theirs (packages/ui/src/kit/kit.css .bar): a button is lit while its panel is open. Beside an open panel it moves over with the page. */
+/** The bar, where Canvas and Pages have theirs (packages/ui/src/kit/kit.css .bar): a button is lit while its panel is open. It stays in its place, which is in an open panel's top row: its buttons are the panel's tabs. */
 export function PageBar({ panels }: { panels: OfPage }) {
   return (
-    <BarPlace taken={panels.taken}>
+    <BarPlace within={(!!panels.open || panels.peeking) && !panels.phone}>
       <PanelButtons panels={panels} />
     </BarPlace>
   );
 }
 
-/** Where a page's bar is. `taken`: the room its open panel has. */
-function BarPlace({ taken, children }: { taken: number; children: ReactNode }) {
+/** Where a page's bar is. `within`: in the open panel's top row (PanelHead). */
+function BarPlace({ within, children }: { within: boolean; children: ReactNode }) {
+  return <div className={`page-bar absolute z-1 desk:z-7 top-[calc(var(--header-h)_+_7px)] right-2 ${within ? barInPanel : ""}`}>{children}</div>;
+}
+
+/** A panel's top row: its name and its Close. `bar`: the page's bar is in it, at its end, so Close is first. */
+function PanelHead({ title, bar, onClose }: { title: string; bar: boolean; onClose: () => void }) {
   return (
-    <div
-      className="page-bar absolute z-1 top-[calc(var(--header-h)_+_7px)] motion-safe:[transition:right_300ms_var(--kit-ease)] [.shell:has(.panel-edge[data-sizing=drag])_&]:[transition:none]"
-      style={{ right: taken + 8 }}
-    >
-      {children}
-    </div>
+    <header className={`flex-none flex items-center gap-1 text-ui leading-ui font-book ${bar ? "h-9 mb-1 [[data-flat]_&]:h-[46px] [[data-flat]_&]:mb-0 pl-2 pr-20" : "h-11 flex-row-reverse justify-between pl-4 pr-2"}`}>
+      <div className={flatBar}>
+        <IconButton icon="cancel-01" label="Close" tip="Close" className={barFocus} onClick={onClose} />
+      </div>
+      {/* The buttons stay as the panel slides in under them, so the name comes once it is past them. */}
+      <span className={`min-w-0 overflow-hidden text-ellipsis whitespace-nowrap ${bar ? "[transition:opacity_120ms_ease-out_200ms] [[inert]_&]:opacity-0 [[inert]_&]:[transition:none]" : ""}`}>{title}</span>
+    </header>
   );
 }
 
 /** Customize and Apps, in a pill. */
-export function PanelButtons({ panels }: { panels: OfPage }) {
+function PanelButtons({ panels }: { panels: OfPage }) {
   return (
-    <div className={floatBar}>
-      {PANELS.map(({ id, label, icon }) => (
-        <IconButton
-          key={id}
-          ref={(el) => void (panels.buttons.current[id] = el)}
-          icon={icon}
-          label={label}
-          tip={label}
-          className={barFocus}
-          aria-pressed={panels.open === id}
-          onClick={(e) => panels.press(id, e.detail)}
-        />
+    <div className={`panel-buttons ${floatBar}`}>
+      {PANELS.map((p) => (
+        <PanelToggle key={p.id} ref={(el) => void (panels.buttons.current[p.id] = el)} of={p} open={(panels.open ?? (panels.peeking ? panels.front : undefined)) === p.id} onPress={(detail) => panels.press(p.id, detail)} onRest={panels.onRest} />
       ))}
     </div>
   );
 }
 
-/** Customize alone, for a page whose other panel opens from what is on it (Explore's): the bar's button, and the panel's body. */
-export function CustomizeButton({ open, onPress }: { open: boolean; onPress: () => void }) {
-  const { label, icon } = PANELS[0];
+/** A panel's button: the panel floats in while the pointer rests on it, and a press keeps it. */
+function PanelToggle({ ref, of: { id, label, icon }, open, onPress, onRest }: { ref?: Ref<HTMLButtonElement>; of: (typeof PANELS)[number]; open: boolean; onPress: (detail: number) => void; onRest: (on: PanelId | undefined) => void }) {
   return (
-    <div className={floatBar}>
-      <IconButton icon={icon} label={label} tip={label} className={barFocus} aria-pressed={open} onClick={onPress} />
-    </div>
-  );
-}
-export function CustomizeBody() {
-  return (
-    <div className={panelBody}>
-      <Customize />
-    </div>
+    <Tooltip
+      side="left"
+      off={open}
+      trigger={
+        <IconButton
+          ref={ref}
+          icon={icon}
+          label={label}
+          className={barFocus}
+          aria-pressed={open}
+          onClick={(e) => onPress(e.detail)}
+          onPointerEnter={(e) => e.pointerType === "mouse" && onRest(id)}
+          onPointerLeave={() => onRest(undefined)}
+        />
+      }
+    >
+      {label}
+    </Tooltip>
   );
 }
 
 const panelBody = "flex-1 min-h-0 overflow-y-auto [overscroll-behavior:contain] [scrollbar-width:thin] px-2 pb-2";
 
 /** One of a page's panels. `scroll` false: what is in it scrolls itself. */
-export interface PanelItem extends PanelTab<PanelId> {
+export interface PanelItem {
+  id: PanelId;
+  label: string;
   scroll?: false;
   body: ReactNode;
 }
@@ -242,39 +277,35 @@ export function PagePanels({ panels, own = [], open, children }: { panels: OfPag
   );
 }
 
-/** The card the open ones share, under their tabs and its Close. Escape closes it too. One behind another keeps what was done in it. */
+/** The card they share. Escape closes it too. One that another took the place of keeps what was done in it. */
 export function PanelCard({ panels, items }: { panels: OfPage; items: PanelItem[] }) {
   const clear = useSyncExternalStore(onThemeChanged, glassParts).panels;
+  const floats = useSyncExternalStore(onThemeChanged, panelsFloat);
   const tabs = panels.tabs.flatMap((id) => items.find((i) => i.id === id) ?? []);
   const label = tabs.find((t) => t.id === panels.front)?.label ?? "Panel";
-  // Switching between short and long panels must leave the tabs under the finger.
-  const fillSheet = panels.phone && tabs.length > 1;
   return (
-    <UnderPanel at="right" clear={clear} sheet={panels.phone} className={fillSheet ? "h-full" : ""} label={label} open={!!panels.open} onOpen={panels.slide} width={panels.width} limits={panels.limits} onWidth={panels.setWidth}>
-      <div
-        ref={panels.body}
-        className="flex-1 min-h-0 flex flex-col outline-none"
-        tabIndex={-1}
-        onKeyDown={(e) => {
-          // A dialog or a menu opened from it has the first Escape.
-          if (e.key !== "Escape" || e.defaultPrevented || (e.target as Element).closest("dialog, [popover]")) return;
-          e.preventDefault();
-          panels.close();
-        }}
-      >
-        <header className="flex-none h-11 flex items-center gap-1 px-2">
-          <PanelTabs tabs={tabs} value={panels.front} more={items.filter((i) => !panels.tabs.includes(i.id))} onChange={(id) => panels.show(id)} onAdd={panels.add} onClose={panels.drop} />
-          <div className={flatBar}>
-            <IconButton icon="cancel-01" label="Close" tip="Close" className={barFocus} onClick={panels.close} />
-          </div>
-        </header>
-        {tabs.map(({ id, label, scroll, body }) => (
-          <div key={id} role="tabpanel" aria-label={label} hidden={id !== panels.front} className={scroll === false ? "flex-1 min-h-0" : panelBody}>
-            {body}
-          </div>
-        ))}
-      </div>
-    </UnderPanel>
+    <div className="page-panel contents">
+      <UnderPanel at="right" clear={clear} sheet={panels.phone} floating={panels.peeking} flat={!panels.phone && !panels.peeking && !floats} label={label} open={!!panels.open || panels.peeking} onOpen={panels.slide} width={panels.width} limits={panels.limits} onWidth={panels.setWidth}>
+        <div
+          ref={panels.body}
+          className="flex-1 min-h-0 flex flex-col outline-none"
+          tabIndex={-1}
+          onKeyDown={(e) => {
+            // A dialog or a menu opened from it has the first Escape.
+            if (e.key !== "Escape" || e.defaultPrevented || (e.target as Element).closest("dialog, [popover]")) return;
+            e.preventDefault();
+            panels.close();
+          }}
+        >
+          <PanelHead title={label} bar={panels.hasBar && !panels.phone} onClose={panels.close} />
+          {tabs.map(({ id, label, scroll, body }) => (
+            <div key={id} role="tabpanel" aria-label={label} hidden={id !== panels.front} className={scroll === false ? "flex-1 min-h-0" : panelBody}>
+              {body}
+            </div>
+          ))}
+        </div>
+      </UnderPanel>
+    </div>
   );
 }
 
@@ -423,6 +454,7 @@ function Customize({ children }: { children?: ReactNode }) {
   const floats = useSyncExternalStore(onThemeChanged, sidebarFloats);
   const canHide = useTopBarCanHide();
   const barHides = useSyncExternalStore(onThemeChanged, topBarHides);
+  const cards = useSyncExternalStore(onThemeChanged, panelsFloat);
   const phone = useIsMobile();
   const shown = useSyncExternalStore(onThemeChanged, theme);
   return (
@@ -463,6 +495,17 @@ function Customize({ children }: { children?: ReactNode }) {
           onChange={(to) => setSidebarFloats(to === "floating")}
         />
       )}
+      {!phone && (
+        <Choice
+          label="Customize and Apps"
+          value={cards ? "floating" : "flat"}
+          options={[
+            { value: "flat", label: "Flat" },
+            { value: "floating", label: "Floating" },
+          ]}
+          onChange={(to) => setPanelsFloat(to === "floating")}
+        />
+      )}
       <section aria-labelledby={glassGroup}>
         <h3 id={glassGroup} className={sectionName}>Glass</h3>
         {GLASS.filter((part) => !(phone && part.value === "sidebar") && (own || part.value !== "ask")).map((part) => (
@@ -482,6 +525,8 @@ export const useHomePanels = () => useContext(HomePanelsContext);
 /** What the shell knows of the panels of the pane in front, where that is a page of its own (tab-ids.ts isPagePane): the room the open one takes, and whether it is a sheet. `frame`: the page is an app's own, which has none. */
 export interface PanePanels {
   taken: number;
+  /** What it is over too, while it floats over the page; `taken` where it says nothing. */
+  covers?: number;
   sheet: boolean;
   frame?: boolean;
 }
@@ -501,9 +546,10 @@ const BESIDE_LIMITS = [280, 560] as const;
 /**
  * One panel beside the page, as Home's are: the page moves over for it, a drag of its edge sizes it, and Close and Escape
  * put it away. On a phone, or where the page would be left too little, it is a sheet over the page's foot. How wide it
- * is is kept under `name`.
+ * is is kept under `name`. `customize`: the page has Customize's button at its top, which opens Customize in the same
+ * panel, in the place of the page's own, and the page's own takes it back as it opens.
  */
-export function BesidePage({ name, title, label, open, onClose, onOpen, bar, children }: { name: string; /** What its head says. */ title: string; label: string; open: boolean; onClose: () => void; /** A drag that shut it opened it again. */ onOpen: () => void; /** The page's bar, which moves over with it. */ bar?: ReactNode; children: ReactNode }) {
+export function BesidePage({ name, title, label, open, onClose, onOpen, customize = false, children }: { name: string; /** What its head says. */ title: string; label: string; open: boolean; onClose: () => void; /** A drag that shut it opened it again. */ onOpen: () => void; customize?: boolean; children: ReactNode }) {
   const at = useContext(BesidePageContext);
   const place = at?.place;
   const clear = useSyncExternalStore(onThemeChanged, glassParts).panels;
@@ -520,47 +566,71 @@ export function BesidePage({ name, title, label, open, onClose, onOpen, bar, chi
   }, [place]);
   const sheet = mobile || room < BESIDE_LIMITS[0];
   const width = Math.min(kept, Math.max(BESIDE_LIMITS[0], room));
-  const taken = open && !sheet ? width + 16 : 0;
+  /** Customize: `front` while it is what is drawn, also as it leaves; `kept` once it was pressed. */
+  const [own, setOwn] = useState({ front: false, kept: false });
+  const { peeking, onRest, shut } = usePanelPeek(customize && !!place && !sheet && !open && !own.kept);
+  if (open && own.front) setOwn({ front: false, kept: false });
+  else if (peeking && !own.front) setOwn({ front: true, kept: false });
+  const customizing = customize && own.kept;
+  const up = open || customizing;
+  const floats = useSyncExternalStore(onThemeChanged, panelsFloat);
+  const taken = up && !sheet ? roomOf(width, floats) : 0;
+  const covers = peeking ? roomOf(width, true) : taken;
   const tell = at?.tell;
-  useLayoutEffect(() => tell?.({ taken, sheet: open && sheet }), [tell, taken, open, sheet]);
+  useLayoutEffect(() => tell?.({ taken, covers, sheet: up && sheet }), [tell, taken, covers, up, sheet]);
   useLayoutEffect(() => () => tell?.({ taken: 0, sheet: false }), [tell]);
   // Opened from the keyboard, it has the focus next; closed, what opened it has it again.
   const body = useRef<HTMLDivElement>(null);
   const from = useRef<Element | null>(null);
   useEffect(() => {
-    if (!open) return;
+    if (!up) return;
     from.current = document.activeElement;
     if (from.current?.matches(":focus-visible")) body.current?.focus({ preventScroll: true });
-  }, [open]);
+  }, [up]);
+  const press = () => {
+    if (open) onClose();
+    setOwn({ front: true, kept: !own.kept });
+  };
+  const away = () => (peeking ? shut() : own.front ? setOwn({ front: true, kept: false }) : onClose());
   const close = () => {
-    onClose();
+    away();
+    if (peeking) return;
     if (from.current instanceof HTMLElement && from.current.isConnected) from.current.focus({ preventScroll: true });
   };
   if (!place) return null;
   return createPortal(
     <>
-      {bar && <BarPlace taken={taken}>{bar}</BarPlace>}
-      <UnderPanel at="right" clear={clear} sheet={sheet} label={label} open={open} onOpen={(on) => (on ? onOpen() : onClose())} width={width} limits={[BESIDE_LIMITS[0], Math.max(BESIDE_LIMITS[0], Math.min(BESIDE_LIMITS[1], room))]} onWidth={setWidth} className={sheet ? "h-[80%] max-h-[80%]!" : ""}>
-        <div
-          ref={body}
-          className="flex-1 min-h-0 flex flex-col outline-none"
-          tabIndex={-1}
-          onKeyDown={(e) => {
-            // A dialog or a menu opened from it has the first Escape.
-            if (e.key !== "Escape" || e.defaultPrevented || (e.target as Element).closest("dialog, [popover]")) return;
-            e.preventDefault();
-            close();
-          }}
-        >
-          <header className="flex-none h-11 flex items-center justify-between pl-4 pr-2 text-ui leading-ui font-book">
-            {title}
-            <div className={flatBar}>
-              <IconButton icon="cancel-01" label="Close" tip="Close" className={barFocus} onClick={close} />
-            </div>
-          </header>
-          {children}
-        </div>
-      </UnderPanel>
+      {customize && (
+        <BarPlace within={(up || peeking) && !sheet}>
+          <div className={`panel-buttons ${floatBar}`}>
+            <PanelToggle of={PANELS[0]} open={customizing || peeking} onPress={press} onRest={onRest} />
+          </div>
+        </BarPlace>
+      )}
+      <div className="page-panel contents">
+        <UnderPanel at="right" clear={clear} sheet={sheet} floating={peeking} flat={!sheet && !peeking && !floats} label={own.front ? PANELS[0].label : label} open={up || peeking} onOpen={(on) => (!on ? away() : own.front ? setOwn({ front: true, kept: true }) : onOpen())} width={width} limits={[BESIDE_LIMITS[0], Math.max(BESIDE_LIMITS[0], Math.min(BESIDE_LIMITS[1], room))]} onWidth={setWidth} className={sheet ? "h-[80%] max-h-[80%]!" : ""}>
+          <div
+            ref={body}
+            className="flex-1 min-h-0 flex flex-col outline-none"
+            tabIndex={-1}
+            onKeyDown={(e) => {
+              // A dialog or a menu opened from it has the first Escape.
+              if (e.key !== "Escape" || e.defaultPrevented || (e.target as Element).closest("dialog, [popover]")) return;
+              e.preventDefault();
+              close();
+            }}
+          >
+            <PanelHead title={own.front ? PANELS[0].label : title} bar={customize && !sheet} onClose={close} />
+            {own.front ? (
+              <div className={panelBody}>
+                <Customize />
+              </div>
+            ) : (
+              children
+            )}
+          </div>
+        </UnderPanel>
+      </div>
     </>,
     place,
   );

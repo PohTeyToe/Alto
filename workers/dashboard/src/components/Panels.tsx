@@ -297,14 +297,15 @@ const SLIDE = 300;
  * handle: a grip under the pointer, a drag that sizes it, and one past half its least width that snaps it shut, or
  * open again before it is let go; the arrow keys size it too. Shut by a drag, it is next as wide as before that drag.
  * What is in it stays till it has left. `floating`: over the page for a moment, which keeps its room, under a menu's shadow. `flat`: no card but a column, from the header to the
- * window's foot, against its left side, with a line where the page begins. `clear`: of glass, as the header is but clearer, so what is behind it shows through, blurred, and the grounds in it are washes of the ink and the blue. `sheet`: on a phone, a card at the foot of the page, as wide as it is, over
+ * window's foot, against its own side, with a line where the page begins. `under`: the room at its top for the buttons that open it, which stay in their place, in it. `clear`: of glass, as the header is but clearer, so what is behind it shows through, blurred, and the grounds in it are washes of the ink and the blue. `sheet`: on a phone, a card at the foot of the page, as wide as it is, over
  * what is there.
  */
-export function UnderPanel({ at = "left", sheet, floating, flat = false, clear, label, open, onOpen, width, limits: [min, max], onWidth, className = "", ref, children }: {
+export function UnderPanel({ at = "left", sheet, floating, flat = false, under = "0px", clear, label, open, onOpen, width, limits: [min, max], onWidth, className = "", ref, children }: {
   at?: "left" | "right";
   sheet?: boolean;
   floating?: boolean;
   flat?: boolean;
+  under?: string;
   clear?: boolean;
   label: string;
   open: boolean;
@@ -347,8 +348,8 @@ export function UnderPanel({ at = "left", sheet, floating, flat = false, clear, 
   if (!there) return null;
 
   const edge = column ? `var(--safe-${at})` : `max(8px, var(--safe-${at}))`;
-  const place: CSSProperties = sheet ? {} : column ? { left: 0, width: `calc(${width}px + ${edge})`, paddingLeft: edge } : { [at]: edge, width };
-  const away = column ? "-100% 0" : sheet ? "0 calc(100% + 8px)" : at === "left" ? "calc(-100% - 8px) 0" : "calc(100% + 8px) 0";
+  const place: CSSProperties = sheet ? {} : column ? { [at]: 0, width: `calc(${width}px + ${edge})`, [at === "left" ? "paddingLeft" : "paddingRight"]: edge } : { [at]: edge, width };
+  const away = column ? (at === "left" ? "-100% 0" : "100% 0") : sheet ? "0 calc(100% + 8px)" : at === "left" ? "calc(-100% - 8px) 0" : "calc(100% + 8px) 0";
   const fit = (to: number) => Math.round(Math.min(max, Math.max(min, to)));
   const letGo = () => {
     setHeld(false);
@@ -358,9 +359,10 @@ export function UnderPanel({ at = "left", sheet, floating, flat = false, clear, 
     <>
       <aside
         ref={ref}
-        className={`under-panel absolute z-5 ${column ? "top-[var(--header-h)] bottom-0 pb-[var(--safe-bottom)] [box-shadow:1px_0_color-mix(in_srgb,var(--fg)_8%,transparent)]" : `${sheet ? "inset-x-2 max-h-[60%] shadow-kit-menu" : `top-[calc(var(--header-h)_+_5px)] ${floating ? "shadow-kit-menu" : "shadow-kit-pill"}`} bottom-[max(8px,var(--safe-bottom))] rounded-[16px]`} flex flex-col overflow-hidden ${clear ? `${glass} [--glass:42%] [--kit-hover:color-mix(in_srgb,var(--fg)_7%,transparent)] [--kit-tint:color-mix(in_srgb,var(--kit-blue)_12%,transparent)]` : "bg-kit-surface"} [translate:0_0] starting:[translate:var(--away)] inert:[translate:var(--away)] motion-safe:[transition:translate_300ms_var(--kit-ease)] ${className}`}
-        style={{ "--away": away, ...place } as CSSProperties}
+        className={`under-panel absolute z-5 ${column ? `top-[var(--header-h)] pt-(--under) bottom-0 pb-[var(--safe-bottom)] ${at === "left" ? "[box-shadow:1px_0_color-mix(in_srgb,var(--fg)_8%,transparent)]" : "[box-shadow:-1px_0_color-mix(in_srgb,var(--fg)_8%,transparent)]"}` : `${sheet ? "inset-x-2 max-h-[60%] shadow-kit-menu" : `top-[calc(var(--header-h)_+_5px)] pt-(--under) ${floating ? "shadow-kit-menu" : "shadow-kit-pill"}`} bottom-[max(8px,var(--safe-bottom))] rounded-[16px]`} flex flex-col overflow-hidden ${clear ? `${glass} [--glass:42%] [--kit-hover:color-mix(in_srgb,var(--fg)_7%,transparent)] [--kit-tint:color-mix(in_srgb,var(--kit-blue)_12%,transparent)]` : "bg-kit-surface"} [translate:0_0] starting:[translate:var(--away)] inert:[translate:var(--away)] motion-safe:[transition:translate_300ms_var(--kit-ease)] ${className}`}
+        style={{ "--away": away, "--under": under, ...place } as CSSProperties}
         aria-label={label}
+        data-flat={column || undefined}
         inert={!open}
       >
         {children}

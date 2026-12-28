@@ -4,7 +4,7 @@
 import type { ReactElement, ReactNode } from "react";
 import { Tooltip as TooltipRoot, TooltipContent, TooltipShortcut, TooltipTrigger } from "@ui-sdk/react/tooltip";
 
-export function Tooltip({ trigger, children, shortcut, side = "top", offset = 6, delay = 400 }: {
+export function Tooltip({ trigger, children, shortcut, side = "top", offset = 6, delay = 400, off = false }: {
   /** The control it names: one element. */
   trigger: ReactElement;
   /** The control's name, two words at most. */
@@ -16,9 +16,11 @@ export function Tooltip({ trigger, children, shortcut, side = "top", offset = 6,
   offset?: number;
   /** How long the pointer rests on the control before it shows, in ms. */
   delay?: number;
+  /** It has no tip for now: what the control opened says its name. */
+  off?: boolean;
 }) {
   return (
-    <TooltipRoot delay={delay} shortcut={shortcut}>
+    <TooltipRoot delay={delay} shortcut={shortcut} disabled={off}>
       <TooltipTrigger render={trigger} />
       {/* The design system's tooltip. An ink pill; with a shortcut, its keys in a chip at the end. It fades in with a
          slight growth from its control, and moves between neighbouring controls at once. */}

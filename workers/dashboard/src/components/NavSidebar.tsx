@@ -85,7 +85,7 @@ export function useNavSidebar(phone: boolean, away = false) {
 }
 
 /**
- * The sidebar's toggle, first in the tabs' row, before Back and Forward (HistoryButtons.tsx): tinted while its panel is open, as a button that is on; shut, the panel floats in while the pointer rests on it. On a phone it is the
+ * The sidebar's toggle, first in the tabs' row, before Back and Forward (HistoryButtons.tsx): its icon and its name say whether the panel is open, with no tint; shut, the panel floats in while the pointer rests on it. On a phone it is the
  * header's menu button, first in that row, as Base's NavBar has one while it is collapsed: three lines, which a cross takes
  * the place of while the menu is open.
  */
@@ -107,7 +107,6 @@ export function NavToggle({ nav: { phone, open, onRest, sheet, toggle } }: { nav
           className="nav-toggle"
           label={label}
           icon={open ? "sidebar-left" : "layout-align-left"}
-          aria-pressed={open}
           onClick={toggle}
           onPointerEnter={(e) => e.pointerType === "mouse" && onRest(true)}
           onPointerLeave={() => onRest(false)}
@@ -138,7 +137,7 @@ export function NavPanel({ nav, onHome, onNew, onPage }: { nav: ReturnType<typeo
     <>
       {!phone && (
         <div className="nav-panel contents">
-          <UnderPanel label="Sidebar" open={open || peek} floating={peek} flat={!peek && !floats} clear={glass} onOpen={setOpen} width={width} limits={LIMITS} onWidth={setWidth}>
+          <UnderPanel label="Sidebar" open={open || peek} floating={peek} flat={!peek && !floats} under="var(--nav-top)" clear={glass} onOpen={setOpen} width={width} limits={LIMITS} onWidth={setWidth}>
             <div className={`${navLook} pt-2`}>
               <Places onHome={onHome} onNew={onNew} onPage={onPage} />
             </div>
