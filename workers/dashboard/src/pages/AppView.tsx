@@ -1420,6 +1420,7 @@ function showInUrl(id: string, path: string | undefined, navigate: ReturnType<ty
     if (url === pathname + search + hash) window.history.replaceState({ ...(window.history.state as object | null), usr }, "");
     else void navigate(url, { replace: true, state: usr });
   });
+  return false;
 }
 
 /** The step that shows, with what is still to be written to it (page-writes.ts). */
