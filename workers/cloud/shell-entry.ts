@@ -827,8 +827,10 @@ export class ShellEntry extends WorkerEntrypoint<Env> {
       if (over) return over;
       return json(await mintDeploy(this.ctx.exports, user, { app: q.get("app") ?? "", bytes, note: q.get("note") ?? undefined, store: q.get("store") ?? undefined }));
     } catch (e) {
-      if (e instanceof MintError) return fail(e.code, e.message, e.status);
-      throw e;
+      if (!(e instanceof MintError)) throw e;
+      // Something here didn't answer, which nobody else would see. Never who asked, nor for which app.
+      if (e.status === 503) log("mint-unavailable", { path, code: e.code, cause: e.cause });
+      return fail(e.code, e.message, e.status);
     }
   }
 

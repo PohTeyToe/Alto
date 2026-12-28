@@ -58,8 +58,9 @@ export class MintError extends Error {
     readonly code: string,
     message: string,
     readonly status = 400,
+    options?: ErrorOptions,
   ) {
-    super(message);
+    super(message, options);
   }
 }
 

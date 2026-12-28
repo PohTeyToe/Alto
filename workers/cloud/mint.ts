@@ -135,29 +135,32 @@ interface AppRow {
 
 /**
  * Errors cross Durable Object RPC as their message only, so the store's methods answer a refusal as { refused } and
- * the callers here throw it again as a MintError, with its code and status.
+ * the callers here throw it again as a MintError, with its code and status. `cause`: what failed under it, in its own
+ * words, for the log alone (ShellEntry #mint).
  */
-type Answer<T> = { ok: T } | { refused: { code: string; message: string; status: number } };
+type Answer<T> = { ok: T } | { refused: { code: string; message: string; status: number; cause?: string } };
+
+const causeOf = (e: Error): string | undefined => (e.cause instanceof Error ? (causeOf(e.cause) ?? e.cause.message) : undefined);
 
 async function answer<T>(work: () => T | Promise<T>): Promise<Answer<T>> {
   try {
     return { ok: await work() };
   } catch (e) {
-    if (e instanceof MintError) return { refused: { code: e.code, message: e.message, status: e.status } };
+    if (e instanceof MintError) return { refused: { code: e.code, message: e.message, status: e.status, cause: causeOf(e) } };
     throw e;
   }
 }
 
 async function unwrap<T>(a: Promise<Answer<T>>): Promise<T> {
   const r = await a;
-  if ("refused" in r) throw new MintError(r.refused.code, r.refused.message, r.refused.status);
+  if ("refused" in r) throw new MintError(r.refused.code, r.refused.message, r.refused.status, { cause: r.refused.cause });
   return r.ok;
 }
 
 /** Why a build Mint signed doesn't go back: its check said no, or couldn't be made now (503), which refuses nothing. */
 function keptBack(e: unknown): MintError {
-  const { code, message, status } = unchecked(e);
-  return status === 503 ? new MintError(code, message, status) : new MintError("refused", `Mint signed it, but it wouldn't run: ${message}`, 400);
+  const { code, message, status, cause } = unchecked(e);
+  return status === 503 ? new MintError(code, message, status, { cause }) : new MintError("refused", `Mint signed it, but it wouldn't run: ${message}`, 400);
 }
 
 /** Mint's origin: its public files, its DIDs' host and the page its links open. */
@@ -1252,7 +1255,7 @@ export class MintStore extends DurableObject<MintEnv> {
         ({ size } = await bucket.resumeMultipartUpload(u.key, u.upload).complete(step.etags.map((etag, i) => ({ partNumber: i + 1, etag }))));
       } catch (e) {
         await bucket.resumeMultipartUpload(u.key, u.upload).abort().catch(() => {});
-        throw new MintError("bad-parts", `Mint couldn't put the parts together (${e instanceof Error ? e.message : String(e)}). Try again.`, 503);
+        throw new MintError("bad-parts", `Mint couldn't put the parts together (${e instanceof Error ? e.message : String(e)}). Try again.`, 503, { cause: e });
       }
       if (size !== u.size) throw new MintError("bad-parts", `The parts make ${size} bytes, not the ${u.size} the upload began with.`);
       const staged = async (start: number, end: number) => {
@@ -1261,8 +1264,8 @@ export class MintStore extends DurableObject<MintEnv> {
         try {
           const o = await bucket.get(u.key, { range: { offset: start, length: stop - start } });
           return new Uint8Array(await o!.arrayBuffer());
-        } catch {
-          throw new MintError("unread", "Mint couldn't read the build back to sign it. Try again.", 503);
+        } catch (cause) {
+          throw new MintError("unread", "Mint couldn't read the build back to sign it. Try again.", 503, { cause });
         }
       };
       // The unsigned head: the section table, its hashes, the primary page and the manifest that names the app.

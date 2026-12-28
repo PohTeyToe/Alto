@@ -90,8 +90,9 @@ export class DeployError extends Error {
     message: string,
     readonly code = "deploy",
     readonly status = 400,
+    options?: ErrorOptions,
   ) {
-    super(message);
+    super(message, options);
   }
 }
 
@@ -173,8 +174,8 @@ export async function verifyDeployRange(
   const now = Date.now();
   const source: RangeSource = {
     read: (start, end) =>
-      stored.read(start, end).catch(() => {
-        throw new DeployError("Alto couldn't read this bundle back to check it. Try again.", "unread", 503);
+      stored.read(start, end).catch((cause) => {
+        throw new DeployError("Alto couldn't read this bundle back to check it. Try again.", "unread", 503, { cause });
       }),
   };
   const { head, did, label } = await deployHead(source);
