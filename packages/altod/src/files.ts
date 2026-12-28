@@ -7,7 +7,18 @@
 // evicted and its folders removed (server.ts finishDeletion), so an instance started for it after that creates nothing.
 import { AsyncLocalStorage } from "node:async_hooks";
 import { hash, randomBytes } from "node:crypto";
-import { existsSync, lstatSync, mkdirSync, readFileSync, readdirSync, renameSync, statSync, writeFileSync } from "node:fs";
+import {
+  accessSync,
+  constants,
+  existsSync,
+  lstatSync,
+  mkdirSync,
+  readFileSync,
+  readdirSync,
+  renameSync,
+  statSync,
+  writeFileSync,
+} from "node:fs";
 import { mkdtemp, readFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { basename, join } from "node:path";
@@ -574,13 +585,25 @@ function openFile(o: FilesOptions) {
     checkData(o, opened);
     const hostDb = join(own, HOST_DATABASE);
     let db = openHostDb(hostDb);
-    // Schedules and Blobs keep their state when a wake replaces a read-only connection.
+    // Schedules and Blobs keep their state when we replace a read-only connection.
     const getDb = () => db;
     const closeDb = () => {
       if (db.isOpen) db.close();
     };
     // Pinboard runs stop handlers in reverse order, including when setup fails during a migration.
     ctx.onStop(closeDb);
+    // SQLite can open read-only and stays that way even after write access returns.
+    const canWrite = () => {
+      try {
+        accessSync(hostDb, constants.W_OK);
+        return true;
+      } catch (e) {
+        const { code } = e as NodeJS.ErrnoException;
+        if (code === "EACCES" || code === "EPERM" || code === "EROFS") return false;
+        throw e;
+      }
+    };
+    let openedReadOnly = !canWrite();
     setDeleteJournal(db);
     db.exec("CREATE TABLE IF NOT EXISTS update_room (id INTEGER PRIMARY KEY CHECK (id = 1), build TEXT NOT NULL, bytes INTEGER NOT NULL)");
     /** The databases open here, by dataAt: the box's once it has started one. */
@@ -873,6 +896,8 @@ function openFile(o: FilesOptions) {
           ctx.abort();
           throw e;
         }
+        // An update can write before the first call reaches the box.
+        if (openedReadOnly && canWrite()) reopenHostDb(row);
         if (!current) {
           // Own the box before recording the upgrade so a failed write leaves it available for retry and shutdown.
           current = await start(row);
@@ -992,23 +1017,25 @@ function openFile(o: FilesOptions) {
       } catch (e) {
         if ((e as { errcode?: number }).errcode !== SQLITE_READONLY) throw e;
       }
-      // A connection opened read-only stays that way after permissions change. Keep it for the
-      // page until a new connection to the same database can acknowledge this schedule.
       const row = file();
       checkData(o, row, inUse);
+      return reopenHostDb(row, probe);
+    };
+    function reopenHostDb(row: FileRow, probe?: (connection: DatabaseSync) => boolean) {
       const next = openHostDb(hostDb);
       try {
         checkData(o, row, inUse);
         setDeleteJournal(next);
-        const pending = probe(next);
+        const pending = probe?.(next);
         db.close();
         db = next;
+        openedReadOnly = false;
         return pending;
       } catch (e) {
         next.close();
         throw e;
       }
-    };
+    }
     app.post("/control/wake", async () => {
       try {
         // A box that can't start is the host's trouble, not a try of the app's: its schedules wait as they are.
