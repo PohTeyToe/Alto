@@ -114,7 +114,19 @@ export const onSignIn = (fn: (now: SignIn) => void) => (hearing.add(fn), () => v
 function say(now: SignIn) {
   if (said === now) return;
   said = now;
-  for (const fn of hearing) fn(now);
+  tell(hearing, now);
+}
+/** Each hears it, whatever another does with it: one that throws is an error of its own, and never ends the read of the sign-in. */
+function tell<T extends unknown[]>(all: Iterable<(...said: T) => void>, ...said: T) {
+  for (const fn of all) {
+    try {
+      fn(...said);
+    } catch (e) {
+      queueMicrotask(() => {
+        throw e;
+      });
+    }
+  }
 }
 function holdForSignOut() {
   say("signing-out");
@@ -150,7 +162,7 @@ function set(next: Account) {
     if (was !== undefined) forgetTokens();
     accountChannel?.postMessage({ user: now });
   }
-  for (const fn of listeners) fn();
+  tell(listeners);
   if (now) firstHere ??= now;
   // Until a sign-out is over, a read may still find the sign-in that ends. For another person this page starts again
   // (next-person.ts), and its apps never hear of them.
