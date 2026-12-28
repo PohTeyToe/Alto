@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import type { Toast } from "./kit/toasts";
+import type { Toast } from "../kit/toasts";
 
 /**
  * Why this browser didn't keep a change: it has no room, or the document isn't kept here any more (it moved into an account

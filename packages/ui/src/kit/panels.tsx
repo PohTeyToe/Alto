@@ -5,7 +5,7 @@ import { LayoutAlignBottomIcon, LayoutAlignLeftIcon, LayoutAlignRightIcon, Sideb
 import { Dialog, DialogBackdrop, DialogContent, DialogTitle } from "@ui-sdk/react/dialog";
 import { createContext, useContext, useEffect, useRef, useState, type CSSProperties, type PointerEvent, type ReactNode, type RefObject } from "react";
 import { Group, Panel, Separator, usePanelRef, type Layout, type LayoutChangedMeta } from "react-resizable-panels";
-import { keep, kept } from "../kept";
+import { keep, kept } from "../storage/kept";
 import { cx, IconButton, useBack, useNarrow } from "./index";
 import { usePeek, type Peek } from "./peek";
 

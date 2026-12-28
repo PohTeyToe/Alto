@@ -5,7 +5,7 @@
 import { alto, CloudError, type LanguageModelMessage, type LanguageModelTool, type Linkable } from "@alto-os/sdk";
 import { useRef, useSyncExternalStore } from "react";
 import type { Attached } from "./attach";
-import { ownKept, type Follow, type Own } from "./own-kept";
+import { ownKept, type Follow, type Own } from "./storage/own-kept";
 
 /** A piece of an answer: its words, or something it did, said once it is done. `failed`: it couldn't. */
 export type Part = { text: string } | { did: string; failed?: true };

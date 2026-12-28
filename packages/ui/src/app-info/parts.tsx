@@ -4,7 +4,7 @@ import { AtIcon, BotIcon, ChatGptIcon, CheckmarkBadge01Icon, ClaudeIcon, Clipboa
 import type { IconSvgElement } from "@hugeicons/react";
 import { useId, useState, type ReactNode } from "react";
 import { Fold, Icon, Skeleton, Tip, type AnyIcon } from "../kit";
-import { keep, kept } from "../kept";
+import { keep, kept } from "../storage/kept";
 import { FROMS, type AppConnection, type From } from "./says";
 
 export const sentence = (s: string) => s.slice(0, 1).toUpperCase() + s.slice(1);

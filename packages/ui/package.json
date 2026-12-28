@@ -6,7 +6,7 @@
   "type": "module",
   "sideEffects": [
     "**/*.css",
-    "./src/kept.ts",
+    "./src/storage/kept.ts",
     "./src/kit/theme.tsx"
   ],
   "exports": {
@@ -24,7 +24,7 @@
     "./ask-alto": "./src/ask-alto.tsx",
     "./assistant": "./src/assistant.ts",
     "./attach": "./src/attach.ts",
-    "./begun": "./src/begun.ts",
+    "./begun": "./src/storage/begun.ts",
     "./since": "./src/since.ts",
     "./clipboard": "./src/clipboard.ts",
     "./diff": "./src/diff.tsx",
@@ -89,11 +89,11 @@
     "./kit/strip.css": "./src/kit/strip.css",
     "./kit/scroll-fade": "./src/kit/scroll-fade.tsx",
     "./kit/scroll-fade.css": "./src/kit/scroll-fade.css",
-    "./kept": "./src/kept.ts",
-    "./kept-names": "./src/kept-names.ts",
-    "./own-kept": "./src/own-kept.ts",
+    "./kept": "./src/storage/kept.ts",
+    "./kept-names": "./src/storage/kept-names.ts",
+    "./own-kept": "./src/storage/own-kept.ts",
     "./shared-draft": "./src/shared-draft.ts",
-    "./shared-kept": "./src/shared-kept.ts",
+    "./shared-kept": "./src/storage/shared-kept.ts",
     "./given-texts": "./src/given-texts.ts",
     "./lay": "./src/lay.ts",
     "./lay-blocks": "./src/lay-blocks.ts",

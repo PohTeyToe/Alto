@@ -3,7 +3,7 @@
 // command that never left and would send it once connected again, though the page said it failed: that one is taken back.
 import { useCallback, useEffect, useRef, useState } from "react";
 import { carriedOut, refusedAs } from "./error-text";
-import { keep, kept } from "./kept";
+import { keep, kept } from "./storage/kept";
 import { ONCE_MS } from "./once-host";
 
 /** useStatewire's `outbox`, the part read here: this package has no Statewire of its own. */

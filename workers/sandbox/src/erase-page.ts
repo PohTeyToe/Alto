@@ -5,14 +5,14 @@
 //   page   -> parent  alto:ready, to any page around it
 //   parent -> page    alto:erase { id, key? } its own copy of `id` (the label says whose: erase-copy.ts copyOf)
 //   parent -> page    alto:erase-unsent { id, key?, file } only what pages of live file `file` keep that its file doesn't have
-//                      (packages/ui/src/begun.ts), here and in the pages open on it. A type of its own: a page from before
+//                      (packages/ui/src/storage/begun.ts), here and in the pages open on it. A type of its own: a page from before
 //                      it leaves it unanswered, where it would take a narrower alto:erase for a whole one
 //   parent -> page    alto:erase-own { id, key?, before } only what the app's pages keep here for a person alone
-//                      (packages/ui/src/own-kept.ts), up to `before` (ms), when they signed out: whoever signs in since keeps theirs
+//                      (packages/ui/src/storage/own-kept.ts), up to `before` (ms), when they signed out: whoever signs in since keeps theirs
 //   page   -> parent  alto:erase-step { step } as it goes (erase-copy.ts EraseStep), the one the parent names if it
 //                      gives up waiting
 //   page   -> parent  alto:erased, or alto:error { message, code }
-import { BEGUN_CHANNEL, COPIES, KEPT, NOBODY, OWN, unsentKey } from "../../../packages/ui/src/kept-names";
+import { BEGUN_CHANNEL, COPIES, KEPT, NOBODY, OWN, unsentKey } from "../../../packages/ui/src/storage/kept-names";
 import { SALT_RE } from "../../dashboard/src/lib/swbn/identity";
 import { originLabel } from "./config";
 import { copyOf, eraseCopy } from "./erase-copy";

@@ -17,9 +17,9 @@
 // queue (Queue), so nothing done on it is lost or done out of turn. No other file's page has one.
 import { alto, CloudError, LiveWorker, type LiveFile } from "@alto-os/sdk";
 import { useEffect, useRef, useState } from "react";
-import { brokeOver, carriedOut, errorText, refusedAs } from "./error-text";
-import type { Connection, Toast } from "./kit/toasts";
-import { since, type Thing, type Things } from "./since";
+import { brokeOver, carriedOut, errorText, refusedAs } from "../error-text";
+import type { Connection, Toast } from "../kit/toasts";
+import { since, type Thing, type Things } from "../since";
 import { BEGUN_CHANNEL, UNSENT, unsentKey } from "./kept-names";
 
 type Unmade = { unmade?: true | "account" };

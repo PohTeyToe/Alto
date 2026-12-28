@@ -3,7 +3,7 @@
 // sidebar.css, so Alto's shell loads it without the rest of the kit.
 import { UnfoldMoreIcon } from "@hugeicons/core-free-icons";
 import { useId, useState, type ButtonHTMLAttributes, type CSSProperties, type MouseEvent, type PointerEvent, type ReactNode, type Ref } from "react";
-import { keep, kept } from "../kept";
+import { keep, kept } from "../storage/kept";
 import { Avatar } from "./avatar";
 import { cx } from "./cx";
 import { Icon, type AnyIcon } from "./icons";
