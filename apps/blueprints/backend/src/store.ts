@@ -590,6 +590,16 @@ export class Store {
 
   // Writes. Each is one synchronous turn, so it commits whole.
 
+  /** The blueprint that an edit of `text` changes, by its id or, without one, by its title's; undefined for a new one, and for one that was removed. */
+  changedBy(blueprint: unknown, text: unknown): Blueprint | undefined {
+    const title = typeof text === "string" ? titleOf(text) : undefined;
+    const named = typeof blueprint === "string" && blueprint.trim() ? blueprint.trim().toLowerCase() : undefined;
+    const id = named ?? (title && idOf(title));
+    const bp = id ? this.get(id) : undefined;
+    // Another title that makes the same id is no edit of it: edit says so.
+    return bp?.text && (named || (titleOf(bp.text) ?? bp.title) === title) ? bp : undefined;
+  }
+
   /**
    * An agent's change: a whole text, a reason and who, written against `base` (default: the version there is now). A
    * spec's applies at once as its next version (merged onto a newer version when they don't touch the same lines); a
@@ -617,7 +627,7 @@ export class Store {
     if (kind === "spec") {
       const current = bp?.text ?? "";
       const merged = !bp || base === bp.version ? text : merge3(this.versionText(id, base) ?? "", current, text);
-      if (merged === null) refuse(409, "conflict", `This was written against version ${base}, and version ${bp!.version} changed the same lines. Read it again and edit against version ${bp!.version}.`);
+      if (merged === null) refuse(409, "conflict", `This was written against version ${base}, and a newer version changed the same lines. Read it again, then edit against the version you read.`);
       if (merged === current) refuse(400, "no-change", `Version ${bp!.version} of ${id} already says that: nothing would change.`);
       this.room("proposals");
       const [row] = this.#sql(
@@ -663,7 +673,7 @@ export class Store {
       const base = o.base === undefined || o.base === null ? current : Number(o.base);
       if (!Number.isSafeInteger(base) || base < 1 || base > current) refuse(400, "bad-base", `base is a version of ${p.blueprint} (1 to ${current}).`);
       const merged = base === current ? text : merge3(this.versionText(p.blueprint, base) ?? "", bp!.text, text);
-      if (merged === null) refuse(409, "conflict", `This was written against version ${base}, and version ${current} changed the same lines. Read it again and revise against version ${current}.`);
+      if (merged === null) refuse(409, "conflict", `This was written against version ${base}, and a newer version changed the same lines. Read it again, then revise against the version you read.`);
       if (merged === bp!.text) refuse(400, "no-change", `Version ${current} already says that. If nothing should change, reply to the owner's comment instead.`);
       const [row] = this.#sql(`UPDATE proposals SET text = ?, reason = ?, base = ?, status = 'applied', revision = revision + 1, updated = ? WHERE id = ? RETURNING *`, merged, reason, current, now, id);
       const next = this.#apply(proposalOf(row!), merged as string, now);
