@@ -63,14 +63,14 @@ const refusal = (e: unknown) => (e instanceof StatewireSendError ? (e.failure as
 type Edit = { text: string; base: string; version: string; clash?: boolean; refused?: string };
 interface Writes {
   write: (id: string, text: string, version: string) => Promise<{ version: string }>;
-  /** A file's writes go unanswered, again and again, while it keeps trying; or no longer. */
+  /** Writes go unanswered again, while they keep being tried; or none does any longer. Said once each. */
   late: (yes: boolean) => void;
   /** Someone else removed a file with text typed in it that the project never had. */
   removed: (path: string, text: string) => void;
 }
 
-/** The toast that says a save is still being tried: one, however often it is said. */
-const LATE = -1;
+/** The toast that says saves are still being tried. The others count up from 1. */
+const LATE = 0;
 
 /**
  * What is typed in each file and isn't in the project yet: written 600ms after the last key. Text the project refused
@@ -92,6 +92,8 @@ function useEdits(project: Writes) {
     const writing = new Set<string>();
     /** The texts of each file's writes whose answers were lost: the project may have one of them. */
     const unsure = new Map<string, Set<string>>();
+    /** The files whose writes went unanswered more than once in a row. */
+    const late = new Set<string>();
     const paths = new Map<string, string>();
     /** The files this person removes, whose typing goes with them. */
     const removing = new Set<string>();
@@ -109,8 +111,8 @@ function useEdits(project: Writes) {
     async function write(id: string): Promise<boolean> {
       let lost = 0;
       const answered = () => {
-        if (lost > 1) latest.current.late(false);
         lost = 0;
+        if (late.delete(id) && !late.size) latest.current.late(false);
       };
       for (;;) {
         const edit = typed[id];
@@ -128,7 +130,7 @@ function useEdits(project: Writes) {
             // The page is going.
             if (e instanceof StatewireSendError && "cause" in e.failure && e.failure.cause === "unmount") return false;
             if (typed[id]) unsure.set(id, new Set(unsure.get(id)).add(edit.text));
-            if (++lost > 1) latest.current.late(true);
+            if (++lost === 2 && late.add(id).size === 1) latest.current.late(true);
             await new Promise((done) => setTimeout(done, Math.min(1000 * 2 ** (lost - 1), 15_000)));
             continue;
           }
@@ -227,12 +229,22 @@ function Project({ worker }: { worker: LiveWorker }) {
   const { state, commands, connection } = useStatewire<State | undefined, Commands>({ transport, optimistic });
   const canEdit = useCanWrite(worker);
   const [toasts, setToasts] = useState<Toast[]>([]);
-  const say = (e: unknown) => setToasts([{ id: Date.now(), text: errorText(e), problem: true }]);
+  const toastId = useRef(LATE);
+  /**
+   * Every toast is added by this, beside the others: one may hold the only copy of what someone typed (Bring back).
+   * Said again, the same words show once.
+   */
+  const tell = (text: string, more?: Partial<Toast>) => {
+    const toast: Toast = { id: ++toastId.current, text, problem: true, ...more };
+    setToasts((all) => [...all.filter((t) => t.action || t.text !== text), toast]);
+  };
+  const say = (e: unknown) => tell(errorText(e));
+  const untell = (id: number) => setToasts((all) => all.filter((t) => t.id !== id));
   const files = state?.files;
   const { edits, typed } = useEdits({
     write: (id, text, version) => commands.write(id, text, version),
-    late: (yes) => setToasts((all) => (yes ? [{ id: LATE, text: "It isn't clear yet whether your last changes are saved. Still trying.", problem: true }] : all.filter((t) => t.id !== LATE))),
-    removed: (path, text) => setToasts([{ id: Date.now(), text: `${nameOf(path)} was removed while you typed in it.`, problem: true, action: { label: "Bring back", run: () => void bringBack(path, text) } }]),
+    late: (yes) => (yes ? tell("It isn't clear yet whether your last changes are saved. Still trying.", { id: LATE }) : untell(LATE)),
+    removed: (path, text) => tell(`${nameOf(path)} was removed while you typed in it.`, { action: { label: "Bring back", run: () => void bringBack(path, text) } }),
   });
   useEffect(() => {
     if (files) edits.keep(files);
@@ -319,7 +331,7 @@ function Project({ worker }: { worker: LiveWorker }) {
       setTabs((now) => [...(now ?? ids), id]);
       setFront(id);
     } catch (e) {
-      setToasts([{ id: Date.now(), text: errorText(e), problem: true, action: { label: "Bring back", run: () => void bringBack(path, text) } }]);
+      tell(errorText(e), { action: { label: "Bring back", run: () => void bringBack(path, text) } });
     }
   }
 
@@ -427,7 +439,7 @@ function Project({ worker }: { worker: LiveWorker }) {
       >
         {compared && <Code title={compared.path} code={compared.text} language={compared.text.length <= MAX_COLORED ? compared.path.slice(compared.path.lastIndexOf(".") + 1) : ""} />}
       </Dialog>
-      <Toasts connection={connection} canEdit={canEdit} toasts={toasts} onClose={(id) => setToasts((all) => all.filter((t) => t.id !== id))} />
+      <Toasts connection={connection} canEdit={canEdit} toasts={toasts} onClose={untell} />
     </>
   );
 }
