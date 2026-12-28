@@ -8,6 +8,7 @@
 import { Marked } from "marked";
 import { highlightFence } from "alto-ui/highlight";
 import { hasMarks, showMarks } from "alto-ui/hidden-marks";
+import { htmlTooMuch, plainTags, tooMuch } from "alto-ui/markdown-limits";
 
 interface MarkdownHooks {
   /** The folder the document is in: relative links and images resolve against it. */
@@ -20,45 +21,10 @@ interface MarkdownHooks {
 
 /** Why a document isn't drawn as a page: its words are for the person. */
 export class TooMuch extends Error {}
-// What a page draws of one at most. Each is far past what people write, and a small file can ask for far more: a table's
-// rows are filled up to its header's columns, so 7 KB made 10 MB.
-const SOURCE_MAX = 512 * 1024;
-const CELLS_MAX = 20_000;
-const HTML_MAX = 2 * 1024 * 1024;
-const DEPTH_MAX = 100;
+const TOO_LARGE = "This file is too much to show as a page. This is its text.";
+/** The most elements a page draws of one, and how long its links' addresses may be together. */
 const ELEMENTS_MAX = 100_000;
-
-/** How many cells its tables come to at most: each line that could be the one under a header, times the lines up to a blank one. */
-function cellsIn(source: string): number {
-  // Lines as marked has them: it ends one at a lone \r too, and only spaces make a blank one (not a no-break space).
-  const lines = source.split(/\r\n?|\n/);
-  let cells = 0;
-  let columns = 0;
-  for (const line of lines) {
-    if (/^ *$/.test(line)) columns = 0;
-    else if (line.includes("|") && line.includes("-") && /^[\s>*+\d.)|:-]+$/.test(line)) columns = Math.max(columns, line.split("|").length);
-    cells += columns;
-  }
-  return cells;
-}
-
-/**
- * A tag that styles words, written as HTML and never closed, begins again in every block after it, once for each of its
- * kind with other attributes: 22 KB made a million elements. Without attributes a browser keeps three of a kind.
- * It cuts at the first `>`, one inside a value too, so a value can become HTML here: sanitize() has to come after it.
- */
-const STYLED = /<(b|big|code|em|font|i|nobr|s|small|strike|strong|tt|u)\b[^>]*(?:>|$)/gi;
-
-/** How deep its quotes and lists are in each other. A browser stops at 512, and shows nothing of what is further in. */
-function depthOf(html: string): number {
-  let depth = 0;
-  let most = 0;
-  for (const [, end] of html.matchAll(/<(\/?)(?:blockquote|[uo]l)\b/g)) {
-    depth = Math.max(0, depth + (end ? -1 : 1));
-    most = Math.max(most, depth);
-  }
-  return most;
-}
+const ADDRESSES_MAX = 2 * 1024 * 1024;
 
 /** Tags kept as they are. Anything else unknown keeps its text and loses the tag. */
 const KEEP = new Set(
@@ -228,8 +194,7 @@ function image(img: HTMLImageElement, hooks: MarkdownHooks) {
 
 /** Markdown as a sanitized fragment, ready to put in a `.markdown` element. Throws where it can't be one: TooMuch says why, and marked may run out of stack first. */
 export function renderMarkdown(source: string, hooks: MarkdownHooks): DocumentFragment {
-  if (source.length > SOURCE_MAX) throw new TooMuch("This file is too large to show as a page. This is its text.");
-  if (cellsIn(source) > CELLS_MAX) throw new TooMuch("A table in this file is too large to show. This is its text.");
+  if (tooMuch(source)) throw new TooMuch(TOO_LARGE);
   /** The ids given so far, and the next suffix to try for each base. */
   const used = new Set<string>();
   const ids = new Map<string, number>();
@@ -238,14 +203,14 @@ export function renderMarkdown(source: string, hooks: MarkdownHooks): DocumentFr
   let tooLong = false;
   const linked = (href: string) => {
     hrefs += href.length;
-    if (hrefs > HTML_MAX) tooLong = true;
+    if (hrefs > ADDRESSES_MAX) tooLong = true;
     if (tooLong) throw new TooMuch();
     return false as const;
   };
   const md = new Marked({
     gfm: true,
     renderer: {
-      html: ({ text }) => text.replace(STYLED, "<$1>"),
+      html: ({ text }) => plainTags(text),
       link: ({ href }) => linked(href),
       image: ({ href }) => linked(href),
       heading({ tokens, depth }) {
@@ -271,11 +236,10 @@ export function renderMarkdown(source: string, hooks: MarkdownHooks): DocumentFr
     // marked adds words of its own to what is thrown in it.
     if (!tooLong) throw e;
   }
-  if (tooLong || html.length > HTML_MAX) throw new TooMuch("This file is too large to show as a page. This is its text.");
-  if (depthOf(html) > DEPTH_MAX) throw new TooMuch("This file's quotes or lists go too deep to show as a page. This is its text.");
+  if (tooLong || htmlTooMuch(html)) throw new TooMuch(TOO_LARGE);
   template.innerHTML = html;
   // What a browser made of it, whatever it was asked for: made, but not drawn.
-  if (template.content.querySelectorAll("*").length > ELEMENTS_MAX) throw new TooMuch("This file is too large to show as a page. This is its text.");
+  if (template.content.querySelectorAll("*").length > ELEMENTS_MAX) throw new TooMuch(TOO_LARGE);
   // First, and by the prototype's own function: a form's fields stand in for its properties (<input name="remove">), so
   // nothing below can ask a form anything.
   for (const form of template.content.querySelectorAll("form")) Element.prototype.remove.call(form);
