@@ -1,6 +1,8 @@
 // What git's raw objects name: a commit its tree and parents, a tag what it is of (a folder's entries: tree.ts). git reads
 // them by place, not by word: a line further down that says "tree" or "parent" is kept and means nothing. The page and the
-// server read them here, so that neither counts a commit the other doesn't.
+// server read them here, so that neither counts a commit the other doesn't. Only Repo.readCommit (git.ts) has a commit's
+// from isomorphic-git, which reads by place too, with all else the commit says: a second read of each would count twice
+// towards what one request may read (backend/objects.ts).
 
 const ascii = new TextDecoder("ascii");
 const ID = /^[0-9a-f]{40}$/;
