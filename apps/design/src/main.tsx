@@ -13,7 +13,7 @@ import { createRoot } from "react-dom/client";
 import { useStatewire, type Statewire } from "statewire";
 import type { Commands, State, Wire } from "../backend/src/host";
 import type { Change, PageEdit } from "../backend/src/store";
-import type { Viewport } from "../../frame/src/model/types";
+import type { Viewport } from "../../shared/viewport";
 import { download } from "./project";
 import { DesignAssistant } from "./assistant";
 import { Bar } from "./bar";

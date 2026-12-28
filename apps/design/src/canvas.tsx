@@ -1,8 +1,7 @@
 import { IconButton, PEOPLE_COLORS, PersonBox, Tip } from "alto-ui/kit";
 import type { HerePerson } from "alto-ui/here";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type PointerEvent } from "react";
-import { fitRect, zoomAround } from "../../frame/src/model/viewport";
-import type { Viewport } from "../../frame/src/model/types";
+import { fitRect, zoomAround, type Viewport } from "../../shared/viewport";
 import type { State } from "../backend/src/host";
 import { container, locate, lockedBy, maxDimension, moveTo, type Frame, type Layer, type Op } from "./model";
 import { resolve } from "./output";

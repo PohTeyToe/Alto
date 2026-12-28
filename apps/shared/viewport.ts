@@ -1,4 +1,21 @@
-import type { Rect, Vec, Viewport } from "./types";
+export interface Vec {
+  x: number;
+  y: number;
+}
+
+export interface Rect {
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+}
+
+export interface Viewport {
+  /** Screen offset of the world origin, in CSS px. */
+  x: number;
+  y: number;
+  zoom: number;
+}
 
 const MIN_ZOOM = 0.02;
 const MAX_ZOOM = 256;

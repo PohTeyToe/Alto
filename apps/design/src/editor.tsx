@@ -6,7 +6,7 @@ import type { HerePerson } from "alto-ui/here";
 import { Confirm, CreateTiles, Dialog, FileInput, Icon, IconButton, Item, Line, Menu, Sub, useNarrow } from "alto-ui/kit";
 import { Code } from "alto-ui/kit/code";
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
-import type { Viewport } from "../../frame/src/model/types";
+import type { Viewport } from "../../shared/viewport";
 import type { PageEdit } from "../backend/src/store";
 import type { State } from "../backend/src/host";
 import { Bar } from "./bar";
