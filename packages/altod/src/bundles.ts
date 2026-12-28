@@ -124,7 +124,8 @@ async function recoverBundle(
   const key = bundlePath(dataDir, build.hash);
   let recovery = recoveries.get(key);
   const last = recovery ? undefined : blocked.get(key);
-  if (last && last.until > Date.now() && last.state === stateOf(dataDir, build.hash)) recovery = last.ended;
+  if (last && last.until > performance.now() && last.state === stateOf(dataDir, build.hash))
+    recovery = last.ended;
   if (!recovery) {
     recovery = restoreFiles(dataDir, build).finally(() => recoveries.delete(key));
     recoveries.set(key, recovery);
@@ -213,12 +214,12 @@ async function restoreFiles(dataDir: string, { hash, record, did }: BuildRow): P
     if (current) unusable = stamp;
     if (!file.isFile() || file.size > MAX_BUNDLE_BYTES) continue;
     const failed = failures.get(source);
-    if (failed?.stamp === stamp && failed.until > Date.now()) continue;
+    if (failed?.stamp === stamp && failed.until > performance.now()) continue;
 
     const bytes = await readFile(source).catch(ifDenied);
     if (bytes === "denied") continue;
     if (!(await verifies(bytes, hash, record))) {
-      failures.set(source, { stamp, until: Date.now() + RETRY_FAILED_MS });
+      failures.set(source, { stamp, until: performance.now() + RETRY_FAILED_MS });
       continue;
     }
     failures.delete(source);
@@ -234,7 +235,7 @@ async function restoreFiles(dataDir: string, { hash, record, did }: BuildRow): P
     const done = await ended.catch(() => undefined);
     const state =
       done && done.bundle === true && done.module === true ? undefined : stateOf(dataDir, hash);
-    if (state) blocked.set(bundle, { state, until: Date.now() + RETRY_WRITE_MS, ended });
+    if (state) blocked.set(bundle, { state, until: performance.now() + RETRY_WRITE_MS, ended });
     else blocked.delete(bundle);
     return ended;
   }
