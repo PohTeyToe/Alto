@@ -73,9 +73,6 @@ interface Writes {
   unmade: (id: string, path: string, text: string) => void;
 }
 
-/** What a notice says beside why a new file wasn't made. */
-const HERE = { detail: "What you typed is still here." };
-
 /** The toast that says saves are still being tried. The others count up from 1. */
 const LATE = 0;
 
@@ -191,6 +188,8 @@ function useEdits(project: Writes) {
       /** Writes everything typed now. Whether the project took it all. */
       flush: async () => (await Promise.all(Object.keys(typed).map(send))).every(Boolean),
       waiting: () => Object.keys(typed).length > 0,
+      /** Whether a new file with something in it isn't in the project yet. */
+      coming: () => [...coming.values()].some(({ text }) => text.trim()),
       /** Ends a clash with what is typed here on the lines both changed. The rest of their change is kept. */
       keepMine(file: File) {
         const edit = typed[file.id];
@@ -265,26 +264,45 @@ function Project({ worker }: { worker: LiveWorker }) {
     return toast.id;
   };
   const say = (e: unknown) => void tell(errorText(e));
-  // Words that are only in a notice, till it is closed: Alto restarting the page waits for it.
-  const offering = useRef(false);
-  offering.current = toasts.some((t) => t.action);
   const untell = (id: number) => setToasts((all) => all.filter((t) => t.id !== id));
-  const files = state?.files;
-  /** What was in the new files that weren't made, each with the notice that offers it. */
-  const [offered] = useState(() => new Map<string, { text: string; toast: number }>());
-  /** The text of the new file `id`, for a notice that says more, or the next try: the first notice goes. */
-  function takeBack(id: string): string | undefined {
-    const had = offered.get(id);
+  /**
+   * Words that no file has: typed in one that somebody removed, or that wasn't made. By its id, till they are sent in
+   * another, or the person closes the notice (`toast`) that offers them. The naming window takes them from here, and
+   * Alto restarting the page waits while there are any.
+   */
+  const [loose] = useState(() => new Map<string, { text: string; toast?: number }>());
+  /** Offers those of `id` in a notice. Its button takes them on: `run`. */
+  function offer(id: string, text: string, why: string, label: string, run: () => void, stays?: boolean) {
+    const had = loose.get(id)?.toast;
+    if (had !== undefined) untell(had);
+    const go = () => {
+      if (!stays) loose.set(id, { text });
+      run();
+    };
+    loose.set(id, { text, toast: tell(why, { detail: "What you typed is still here.", action: { label, run: go, stays } }) });
+  }
+  /** Those of `id`, for who sends or offers them next; of a new file that has just gone, what is in it. */
+  function takeLoose(id: string): string | undefined {
+    const had = loose.get(id);
     if (!had) return edits.take(id);
-    offered.delete(id);
-    untell(had.toast);
+    loose.delete(id);
+    if (had.toast !== undefined) untell(had.toast);
     return had.text;
   }
+  /** The person closes a notice, and with it what it offers. */
+  function dismiss(toast: number) {
+    for (const [id, words] of loose) if (words.toast === toast) loose.delete(id);
+    untell(toast);
+  }
+  const files = state?.files;
   const { edits, typed } = useEdits({
     write: (id, text, version) => commands.write(id, text, version),
     late: (yes) => (yes ? tell("It isn't clear yet whether your last changes are saved. Still trying.", { id: LATE }) : untell(LATE)),
-    unmade: (id, path, text) => offered.set(id, { text, toast: tell(`The new ${nameOf(path)} isn't in the project.`, { ...HERE, action: { label: "Name it", run: () => setNaming({ open: true, path, text }) } }) }),
-    removed: (path, text) => tell(`${nameOf(path)} was removed while you typed in it.`, { action: { label: "Bring back", run: () => void bringBack(path, text) } }),
+    unmade: (id, path, text) => offer(id, text, `The new ${nameOf(path)} isn't in the project.`, "Name it", () => setNaming({ open: true, path, loose: id })),
+    removed: (path, text) => {
+      const id = crypto.randomUUID();
+      offer(id, text, `${nameOf(path)} was removed while you typed in it.`, "Bring back", () => void bringBack(path, id));
+    },
   });
   useEffect(() => {
     if (files) edits.keep(files);
@@ -301,7 +319,7 @@ function Project({ worker }: { worker: LiveWorker }) {
     const leave = () => void edits.flush();
     document.addEventListener("keydown", onKey);
     addEventListener("pagehide", leave);
-    const stop = alto.onRestart(async () => (await edits.flush()) && !edits.waiting() && !offering.current);
+    const stop = alto.onRestart(async () => (await edits.flush()) && !edits.waiting() && !edits.coming() && !loose.size);
     return () => {
       document.removeEventListener("keydown", onKey);
       removeEventListener("pagehide", leave);
@@ -313,8 +331,8 @@ function Project({ worker }: { worker: LiveWorker }) {
   const [tabs, setTabs] = useState<string[]>();
   const [front, setFront] = useState<string>();
   const root = useMemo(() => tree(files ?? []), [files]);
-  /** The dialog that names a file, or a new one. `refused`: why the project didn't take `path`. `text`: what was typed in the new one before that. */
-  const [naming, setNaming] = useState<{ open: boolean; file?: File; path: string; refused?: string; text?: string }>({ open: false, path: "" });
+  /** The dialog that names a file, or a new one. `refused`: why the project didn't take `path`. `loose`: which words go into the new one. */
+  const [naming, setNaming] = useState<{ open: boolean; file?: File; path: string; refused?: string; loose?: string }>({ open: false, path: "" });
   const [removing, setRemoving] = useState<{ open: boolean; file?: File }>({ open: false });
   /** The file whose other version is shown, where someone else changed the lines typed here. */
   const [comparing, setComparing] = useState<{ open: boolean; id?: string }>({ open: false });
@@ -360,7 +378,9 @@ function Project({ worker }: { worker: LiveWorker }) {
   /** The dialog is closed with nothing done. What was typed in the new file it was to name goes back to a notice. */
   function leaveNaming() {
     setNaming((now) => ({ ...now, open: false }));
-    if (naming.open && naming.text) tell("The new file isn't made yet.", { ...HERE, action: { label: "Name it", run: () => setNaming({ ...naming, open: true }) } });
+    const { loose: id } = naming;
+    const text = id && loose.get(id)?.text;
+    if (naming.open && id && text) offer(id, text, "The new file isn't made yet.", "Name it", () => setNaming({ ...naming, open: true }));
   }
 
   /**
@@ -401,13 +421,14 @@ function Project({ worker }: { worker: LiveWorker }) {
     wentOn.current = false;
     const id = file?.id ?? crypto.randomUUID();
     if (!file) show(id);
+    let text = naming.loose && takeLoose(naming.loose);
     try {
-      await (file ? rename(file, path) : commands.create(id, path, naming.text));
+      await (file ? rename(file, path) : commands.create(id, path, text));
     } catch (e) {
       const code = refusedAs(e);
       // Nobody refused it: it may be there, or still go. If it isn't, `unmade` offers what was in it.
       if (code === undefined) return say(e);
-      const text = file ? undefined : (takeBack(id) ?? naming.text);
+      if (!file) text = takeLoose(id) ?? text;
       if (!file) {
         setTabs((now) => now?.filter((other) => other !== id));
         setFront((now) => (now === id ? current?.id : now));
@@ -418,10 +439,15 @@ function Project({ worker }: { worker: LiveWorker }) {
       const now = file && getState()?.files.find((f) => f.id === id);
       // Opened again meanwhile, over the name that was refused.
       if (now) setNaming((other) => (other.file?.id === id && other.file.path === path ? { ...other, file: now } : other));
-      if (code === "forbidden" && text) return tell(errorText(e), { ...HERE, action: { label: "Copy it", stays: true, run: () => void copyText(text).catch(say) } });
+      const words = text;
+      if (code === "forbidden" && words) return offer(id, words, errorText(e), "Copy it", () => void copyText(words).catch(say), true);
       if (code === "forbidden" || (file && !now)) return say(e);
-      const again = () => setNaming({ open: true, file: now, path, refused: errorText(e), text });
-      if (wentOn.current || !document.hasFocus()) return tell(errorText(e), { ...(text && HERE), action: { label: "Change the name", run: again } });
+      const again = () => setNaming({ open: true, file: now, path, refused: errorText(e), ...(words && { loose: id }) });
+      if (wentOn.current || !document.hasFocus()) {
+        if (words) return offer(id, words, errorText(e), "Change the name", again);
+        return void tell(errorText(e), { action: { label: "Change the name", run: again } });
+      }
+      if (words) loose.set(id, { text: words });
       // Another refusal doesn't take this one's place either.
       wentOn.current = true;
       again();
@@ -430,9 +456,10 @@ function Project({ worker }: { worker: LiveWorker }) {
 
   /**
    * Makes a removed file again, beside one that took its path meanwhile. Whether one did is the host's to say: the toast
-   * that calls this may be older than that file. One `id` for every try, so a try whose answer was lost adds no second file.
+   * that calls this may be older than that file. One `id`, that of its words (`loose`), for every try, so a try whose answer was lost adds no second file.
    */
-  async function bringBack(path: string, text: string, id: string = crypto.randomUUID()) {
+  async function bringBack(path: string, id: string) {
+    let text = takeLoose(id) ?? "";
     try {
       for (let n = 0; ; n++) {
         try {
@@ -440,14 +467,16 @@ function Project({ worker }: { worker: LiveWorker }) {
           break;
         } catch (e) {
           // What was typed in it since goes along.
-          text = takeBack(id) ?? text;
+          text = takeLoose(id) ?? text;
           if (refusal(e).code !== "taken") throw e;
         }
       }
       setTabs((now) => [...(now ?? ids), id]);
       setFront(id);
     } catch (e) {
-      tell(errorText(e), { action: { label: "Bring back", run: () => void bringBack(path, text, id) } });
+      // Nobody refused it: it may be there, or still go (name).
+      if (refusedAs(e) === undefined) return say(e);
+      offer(id, text, errorText(e), "Bring back", () => void bringBack(path, id));
     }
   }
 
@@ -552,7 +581,7 @@ function Project({ worker }: { worker: LiveWorker }) {
       >
         {compared && <Code title={compared.path} code={compared.text} language={compared.text.length <= MAX_COLORED ? compared.path.slice(compared.path.lastIndexOf(".") + 1) : ""} />}
       </Dialog>
-      <Toasts connection={connection} canEdit={canEdit} toasts={toasts} onClose={untell} />
+      <Toasts connection={connection} canEdit={canEdit} toasts={toasts} onClose={dismiss} />
     </>
   );
 }
