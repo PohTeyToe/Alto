@@ -154,6 +154,8 @@ function Inbox({ state, send, outbox, canEdit, connection }: { state: State; sen
   // stays. One that can't be ended now is tried again, by this page or the next that opens.
   const [tries, setTries] = useState(0);
   const [trying] = useState(() => new Set<string>());
+  /** Those the person was told of: once, and it stays said until it is done or they close it. */
+  const [told] = useState(() => new Set<string>());
   const over = canEdit ? (state.ending ?? []).flatMap(({ id }) => sessions.get(id) ?? []) : [];
   useEffect(() => {
     for (const { id, startedHere } of over) {
@@ -163,9 +165,14 @@ function Inbox({ state, send, outbox, canEdit, connection }: { state: State; sen
         // Not theirs to end after all: trying again wouldn't help.
         .catch((e: unknown) => (e instanceof CloudError && e.code === "forbidden" ? undefined : endedAlready(e)))
         .then(() => send.ended(id))
-        .then(() => void trying.delete(id))
+        .then(() => {
+          trying.delete(id);
+          told.delete(id);
+          if (!told.size) setToasts((all) => (all.some((t) => t.id === ENDING) ? all.filter((t) => t.id !== ENDING) : all));
+        })
         .catch((e: unknown) => {
-          setToasts((all) => [...all, { id: Date.now(), text: "The thread's session couldn't be ended yet", detail: `Its agent may go on. Inbox tries again while it is open. ${errorText(e)}`, problem: true }]);
+          if (!told.has(id)) setToasts((all) => [...all.filter((t) => t.id !== ENDING), { id: ENDING, text: "The thread's session couldn't be ended yet", detail: `Its agent may go on. Inbox tries again while it is open. ${errorText(e)}`, problem: true }]);
+          told.add(id);
           setTimeout(() => (trying.delete(id), setTries((n) => n + 1)), UNUSED_MS);
         });
     }
@@ -692,6 +699,8 @@ function ThreadView({ thread, messages, box: { text, sending }, onType, ending, 
 /** What stands in a thread's box. */
 type Box = { text: string; sending?: boolean };
 const EMPTY: Box = { text: "" };
+/** The id of the notice that a session couldn't be ended: there is one, however often it is tried. */
+const ENDING = -1;
 
 /** What the composer's session menu does with the open thread (Inbox's bindTo and release). */
 type SessionPick = { start: (t: Thread) => Promise<void>; attach: (t: Thread, id?: string) => Promise<void>; detach: (t: Thread) => Promise<void> };
