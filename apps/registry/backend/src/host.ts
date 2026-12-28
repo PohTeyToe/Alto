@@ -8,6 +8,7 @@
 //           remove { name }                 owner, editor; one already gone answers as removed
 import { resource } from "@assistant-ui/tap";
 import { canWrite, statewireFile, type Sql as FileSql } from "@alto-os/sdk/statewire";
+import { asSeen } from "alto-ui/as-seen";
 import { Once } from "alto-ui/once-host";
 import { StatewireReject, useStatewireCommands, useStatewireState } from "statewire/host";
 import { tool, useMcpServer } from "statewire/mcp";
@@ -21,7 +22,8 @@ export type Commands = {
    */
   add(id: string, draft: Draft, n?: number): { name: string; version: number };
   save(id: string, version: number, draft: Draft): { version: number };
-  remove(id: string): { removed: string };
+  /** `saw`: its version for whoever removes it (alto-ui/as-seen); one saved since stays. */
+  remove(id: string, saw?: number): { removed: string };
 };
 
 type Sql = (query: string, ...bindings: unknown[]) => Record<string, unknown>[];
@@ -126,8 +128,10 @@ const RegistryHost = resource((store: Store) => {
       state.components[i] = component;
       return { version: component.version };
     },
-    remove(id: string) {
+    remove(id: string, saw?: number) {
       if (!canWrite(this)) throw refuse("Only the registry's owner and editors remove components.", "forbidden");
+      const there = state.components.find((c) => c.id === id);
+      if (there && !asSeen(there.version, saw)) throw refuse("Someone has changed that component since, so it stays.", "changed");
       store.remove(String(id));
       state.components = state.components.filter((c) => c.id !== id);
       return { removed: id };

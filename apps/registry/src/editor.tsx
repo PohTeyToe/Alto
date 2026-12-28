@@ -2,7 +2,7 @@
 // others until Save, so what is written here is this page's own until then.
 import { ArrowLeft02Icon, Delete02Icon, PlayIcon } from "@hugeicons/core-free-icons";
 import { alto } from "@alto-os/sdk";
-import { errorText } from "alto-ui/error-text";
+import { errorText, refusedAs } from "alto-ui/error-text";
 import { Confirm, Field, Icon, IconButton, TextField, Toasts, type Toast } from "alto-ui/kit";
 import { useDark } from "alto-ui/kit/theme";
 import { mergeLines } from "alto-ui/merge-lines";
@@ -87,6 +87,20 @@ export function Editor({ component: opened, components, commands, once, connecti
   unsaved.current = dirty;
   useEffect(() => alto.onRestart(() => (unsaved.current ? false : undefined)), []);
 
+  /** Takes in what somebody else saved since, with what is written here over it. */
+  const takeIn = (theirs: Component) => {
+    const both = merged(base, latest.current, theirs);
+    setBase({ ...plain(theirs), version: theirs.version });
+    setDraft(both.draft);
+    return both;
+  };
+  /** A remove was refused for what somebody else saved: that is shown once it is here, so another press removes what was seen. */
+  const [stays, setStays] = useState(false);
+  useEffect(() => {
+    if (!stays || !now || now.version === base.version) return;
+    setStays(false);
+    if (takeIn(now).clash) say({ text: "Somebody else changed the same lines, so it stays", detail: "Yours are kept here. Look it over before you save.", problem: true });
+  }, [stays, now, base]);
   const [saving, setSaving] = useState(false);
   const save = async () => {
     if (saving) return;
@@ -96,9 +110,8 @@ export function Editor({ component: opened, components, commands, once, connecti
       let shown = draft;
       let version = base.version;
       if (component && now && now.version !== version) {
-        const both = merged(base, draft, now);
-        setBase({ ...plain(now), version: now.version });
-        setDraft((shown = both.draft));
+        const both = takeIn(now);
+        shown = both.draft;
         version = now.version;
         if (both.clash) return say({ text: "Somebody else changed the same lines", detail: "Yours are kept here. Look it over, then save again.", problem: true });
       }
@@ -120,9 +133,10 @@ export function Editor({ component: opened, components, commands, once, connecti
   const run = () => setRan((was) => ({ files: draft.files, runs: (was?.runs ?? 0) + 1 }));
   const remove = async () => {
     try {
-      await commands.remove(component!.id);
+      await commands.remove(component!.id, base.version);
       onClose();
     } catch (e) {
+      setStays(refusedAs(e) === "changed");
       say({ text: errorText(e), problem: true });
     }
   };
