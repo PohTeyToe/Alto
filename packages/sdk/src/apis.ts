@@ -7,14 +7,40 @@ import { dirname, isAbsolute, join, relative } from "node:path";
 import { fileURLToPath } from "node:url";
 import { APIS, type Api } from "../../app-bundle/src/swbn/manifest.ts";
 import { AI_GATEWAY_HOST } from "../../../workers/dashboard/src/lib/ai-gateway.ts";
-import { FILES_CALLS } from "./files-calls.ts";
-import { AGENTS_CALLS } from "./agents-calls.ts";
-import { DRAFTS_CALLS } from "./drafts-calls.ts";
 import { refuseOldKey } from "./default-manifest.ts";
+
+type Client = typeof import("./index.ts").alto;
+
+/** Each group lists exactly the calls on the page. The build reads the names without loading the browser SDK. */
+const calls = {
+  files: {
+    open: true,
+    links: true,
+    list: true,
+    recent: true,
+    create: true,
+    all: true,
+    openInApp: true,
+    closeOpenWeb: true,
+    rename: true,
+    move: true,
+    delete: true,
+    share: true,
+    fork: true,
+    trash: true,
+    restore: true,
+    newFile: true,
+    emptyTrash: true,
+    addToHome: true,
+    folders: true,
+  },
+  agents: { start: true, attach: true, list: true, detach: true, end: true, watch: true, show: true },
+  drafts: { create: true, read: true, write: true, open: true, logs: true },
+} satisfies { [K in "files" | "agents" | "drafts"]: Record<keyof Client[K], true> };
 
 /** env.alto.notify in a LiveWorker's code, as written or minified (`e.alto.notify(`). */
 const NOTIFY = /\balto\s*\.\s*notify\s*\(/;
-/** env.alto.files.fetch in a LiveWorker's code, as written or minified. alto.files on the page has no fetch (FILES_CALLS). */
+/** env.alto.files.fetch in a LiveWorker's code, as written or minified. alto.files on the page has no fetch. */
 const FILE_FETCH = /\balto\s*\.\s*files\s*\.\s*fetch\s*\(/;
 
 type Use = [Api, RegExp, string];
@@ -25,12 +51,12 @@ const USES: Use[] = [
   ["microphone", /\bvoice\s*\.\s*transcribe\b/, "alto.voice"],
   [
     "files",
-    new RegExp(`\\balto\\s*\\.\\s*files\\s*\\.\\s*(?:${FILES_CALLS.join("|")})\\b|\\b(?:newLiveFile|openLiveFile|shareFile)\\s*\\(`),
+    new RegExp(`\\balto\\s*\\.\\s*files\\s*\\.\\s*(?:${Object.keys(calls.files).join("|")})\\b|\\b(?:newLiveFile|openLiveFile|shareFile)\\s*\\(`),
     "alto.files",
   ],
   ["install", /\balto\s*\.\s*install\s*\(/, "alto.install"],
-  ["agents", new RegExp(`\\balto\\s*\\.\\s*agents\\s*\\.\\s*(?:${AGENTS_CALLS.join("|")})\\b`), "alto.agents"],
-  ["drafts", new RegExp(`\\balto\\s*\\.\\s*drafts\\s*\\.\\s*(?:${DRAFTS_CALLS.join("|")})\\b`), "alto.drafts"],
+  ["agents", new RegExp(`\\balto\\s*\\.\\s*agents\\s*\\.\\s*(?:${Object.keys(calls.agents).join("|")})\\b`), "alto.agents"],
+  ["drafts", new RegExp(`\\balto\\s*\\.\\s*drafts\\s*\\.\\s*(?:${Object.keys(calls.drafts).join("|")})\\b`), "alto.drafts"],
   ["sign-in", /\.\s*oauth\s*\(/, "liveWorker.oauth"],
   // A LiveWorker's notices, pushed once the person allows the app (the build reads its built module too: declare).
   ["notifications", NOTIFY, "env.alto.notify"],

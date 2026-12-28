@@ -2641,21 +2641,4 @@ export const alto = {
   agents,
 };
 
-// alto.files's calls are what the build tools look for (files-calls.ts): this fails to compile, naming the call,
-// while a call of alto.files isn't listed there, or a listed one isn't a call.
-type FilesCall = keyof typeof alto.files;
-type ListedFilesCall = (typeof import("./files-calls.ts").FILES_CALLS)[number];
-const filesCallsListed: [Exclude<FilesCall, ListedFilesCall>, Exclude<ListedFilesCall, FilesCall>] extends [never, never] ? true : [Exclude<FilesCall, ListedFilesCall>, Exclude<ListedFilesCall, FilesCall>] = true;
-void filesCallsListed;
-// So are alto.agents's (agents-calls.ts).
-type AgentsCall = keyof typeof alto.agents;
-type ListedAgentsCall = (typeof import("./agents-calls.ts").AGENTS_CALLS)[number];
-const agentsCallsListed: [Exclude<AgentsCall, ListedAgentsCall>, Exclude<ListedAgentsCall, AgentsCall>] extends [never, never] ? true : [Exclude<AgentsCall, ListedAgentsCall>, Exclude<ListedAgentsCall, AgentsCall>] = true;
-void agentsCallsListed;
-// So are alto.drafts's (drafts-calls.ts).
-type DraftsCall = keyof typeof alto.drafts;
-type ListedDraftsCall = (typeof import("./drafts-calls.ts").DRAFTS_CALLS)[number];
-const draftsCallsListed: [Exclude<DraftsCall, ListedDraftsCall>, Exclude<ListedDraftsCall, DraftsCall>] extends [never, never] ? true : [Exclude<DraftsCall, ListedDraftsCall>, Exclude<ListedDraftsCall, DraftsCall>] = true;
-void draftsCallsListed;
-
 export default alto;
