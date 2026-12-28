@@ -275,7 +275,9 @@ export function layBlocks<B extends { id: string }>(doc: { blocks: Record<string
   }
   for (const b of puts.values()) {
     const [now, then] = [doc.blocks[b.id], from.get(b.id)];
-    const both = !now || !then || of.same(now, then) || of.same(now, b) ? b : of.both(then, b, now);
+    // Two who began in one empty line wrote two texts, not one: each has a block of its own, as where both changed the same words.
+    const begun = !!now && !!then && !of.says(then).trim() && !!of.words(b)?.trim() && !!of.words(now)?.trim();
+    const both = !now || !then || of.same(now, then) || of.same(now, b) ? b : begun ? undefined : of.both(then, b, now);
     // Read before `b` takes its place: in a file's state `now` is that place, whatever it holds.
     const beside = now && { ...now };
     set(both ?? b);
