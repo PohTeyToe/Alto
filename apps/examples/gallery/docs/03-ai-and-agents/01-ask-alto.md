@@ -30,7 +30,7 @@ Remove unwanted selections or attachments first. Keep keys, private links and ot
 - **Ask** answers a question. **Plan** works through how an app should behave. Neither mode changes your draft.
 - **Build** can [make an app](04-make-an-app.md). Use **Edit** to change one you already made. Pick the app when prompted.
 
-**Inside an app**, the face in the corner can open that app’s own assistant. In [Pages](../02-projects/02-pages-comments.md#ask-alto-to-edit-the-page) it can edit the shared page. To open Chat instead, use the keyboard shortcut or the face beside **+** in Alto’s top bar on a phone.
+**Inside an app**, the face in the corner can open that app’s own assistant. In [Pages](../02-projects/02-pages-comments.md#ask-alto-to-edit-the-page) it can read the page and its comments, including resolved threads. If you have edit access, it can also change the page. To open Chat instead, use the keyboard shortcut or the face beside **+** in Alto’s top bar on a phone.
 
 ## Stop a reply or delete a conversation
 

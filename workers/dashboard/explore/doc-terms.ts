@@ -61,7 +61,7 @@ export const docTerms: Record<string, string[]> = {
   "community#who-can-post": ["announcements", "moderators", "make admin"],
   "community#remove-someone-or-let-them-back-in": ["let back in", "ban a member"],
   "community#hand-the-conversation-to-a-new-owner": ["community messages", "save chat history", "download a copy of a community"],
-  "pages-comments#ask-alto-to-edit-the-page": ["ask alto in pages", "pages assistant", "two ask alto buttons", "two faces", "bottom right face", "edit with ai"],
+  "pages-comments#ask-alto-to-edit-the-page": ["ask alto in pages", "pages assistant", "two ask alto buttons", "two faces", "bottom right face", "edit with ai", "can AI read comments", "resolved comments", "selected text", "Pages model context"],
   "pages-comments#write-a-skill-for-an-agent": ["skill", "skills", "SKILL.md", "agent instructions", "skill template", "download skill", "export as SKILL.md"],
   "ask-alto": ["assistant", "face icon", "chat"],
   "ask-alto#start-a-conversation": ["change model", "choose model", "ask or plan", "chat modes", "model picker"],

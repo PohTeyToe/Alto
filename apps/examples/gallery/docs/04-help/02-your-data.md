@@ -15,7 +15,7 @@ An app can learn your name, picture and handle when you add it or interact with 
 
 **Chat** keeps conversations and attachments in your account. The provider that answers gets what the app sends, including any attachments. [Check which provider gets a request](../03-ai-and-agents/03-ai-and-voice.md#use-another-provider) if you use AI Gateway. Voice input can send audio to your browser’s speech service or to ElevenLabs. [Check who bills you](../03-ai-and-agents/01-ask-alto.md#which-assistant-am-i-using) and [where you saved your key](../03-ai-and-agents/03-ai-and-voice.md#remove-a-key).
 
-**[The assistant in Pages](../02-projects/02-pages-comments.md#ask-alto-to-edit-the-page)** keeps its conversation in this browser. Your AI provider can receive the whole page, even if you select just a sentence. Anyone with access to the page sees edits the assistant makes.
+**[The assistant in Pages](../02-projects/02-pages-comments.md#ask-alto-to-edit-the-page)** keeps its conversation in this browser. Even a viewer can ask about the page. The person asking can send the whole page to their AI provider, including code files, comments and resolved threads. Selecting a sentence doesn’t limit that access. Anyone with access to the page sees edits the assistant makes.
 
 **Connections** let apps use services such as GitHub with your permission. To cut off access, [review app permissions and connections](../03-ai-and-agents/02-app-permissions.md). If you pasted a private key into a chat, app or public build, revoke the key with its provider.
 
