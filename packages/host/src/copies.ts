@@ -8,7 +8,7 @@ import { toBase64Url } from "../../app-bundle/src/swbn/keys.ts";
 import { confirmTrust, hiddenBootFrame, warmSandboxOrigin } from "../../../workers/dashboard/src/lib/sandbox-frame.ts";
 import { bytesHash, innerBundle } from "../../../workers/dashboard/src/lib/swbn/integrity.ts";
 import { sha256Hex } from "../../app-bundle/src/swbn/digest.ts";
-import { readManifest, type ManifestInfo } from "../../../workers/dashboard/src/lib/swbn/manifest.ts";
+import { readManifest, type ManifestInfo } from "../../app-bundle/src/swbn/manifest.ts";
 import { embedRecordKeys, manifestKept, readEmbedCache, writeEmbedRecord } from "./embed-cache.ts";
 import type { Release } from "../../app-bundle/src/swbn/release.ts";
 import { BOOT_PATH, KEEP_LABEL, LOCAL_HTTP_HOSTS } from "../../../workers/sandbox/src/config.ts";

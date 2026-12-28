@@ -6,7 +6,7 @@ import { listDevApps } from "./dev-store";
 import { createSigningKey, hasKey, signBuild } from "./signing";
 import { labelForId, parseDid, type MoveOp, type Trust } from "./swbn/identity";
 import { isSigned, isWebBundle, namedBundle, parseSignedBundle, toAppBundle } from "./swbn/integrity";
-import { manifestDid, readManifest, type Api, type Heritage, type ConnectionsInfo, type FramePermission, type ManifestInfo } from "./swbn/manifest";
+import { manifestDid, readManifest, type Api, type Heritage, type ConnectionsInfo, type FramePermission, type ManifestInfo } from "../../../../packages/app-bundle/src/swbn/manifest";
 import { compareReleases, releaseLabel } from "../../../../packages/app-bundle/src/swbn/release";
 import { bundleHash, verifyBundle, type VerifiedBundle } from "./swbn/verify";
 import type { UpdateEntry, UpdateMode } from "./swbn/updates";

@@ -29,7 +29,7 @@ import { noteHostApps, rememberHome } from "./live-files";
 import { innerBundle } from "./swbn/integrity";
 import { shellOnlyCall } from "./shell-calls";
 import { controlCall } from "../../../../packages/sdk/src/dbat";
-import { readManifest } from "./swbn/manifest";
+import { readManifest } from "../../../../packages/app-bundle/src/swbn/manifest";
 import type { McpEvent, McpListing, McpTool } from "../../../../packages/app-bundle/src/swbn/mcp-listing";
 import { withoutTryFiles } from "./try-list";
 

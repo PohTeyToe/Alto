@@ -7,7 +7,7 @@
 // This file is the rules, with no Workers imports: which requests a scope allows, which headers
 // go out and come back, and GitHub's OAuth calls (sign-in, refresh, revoke). `github` at the end is its row of the
 // provider table.
-import { parseGithub, type GithubScope } from "../dashboard/src/lib/swbn/manifest";
+import { parseGithub, type GithubScope } from "../../packages/app-bundle/src/swbn/manifest";
 import { ANSWER_MS, CONNECT_TTL_MS, MAX_REQUEST_BODY, PROVIDER_REFUSALS, Refusal, SIGN_IN_MS, needsRefresh, noAnswer, withCredential, type OAuthApp, type Provider, type ProviderEnv, type ProviderSession, type RefusalCode, type SessionStore, type Tokens } from "./connections";
 import { randomId } from "./b64";
 

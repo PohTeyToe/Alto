@@ -32,7 +32,7 @@
 //                 Chrome gave this page instead of the app (workers/dashboard/src/sandbox/frame-pinch.ts)
 import { ownSandbox, stageBundle, EmbedError, type StageOptions, type TrustStore } from "./copies.ts";
 import { loadApp, loadBundle, type EmbeddedApp, type RemoteSrc, type AppSource } from "./loader.ts";
-import { BASE_FRAME_ALLOW, frameAllow, type FramePermission } from "../../../workers/dashboard/src/lib/swbn/manifest.ts";
+import { BASE_FRAME_ALLOW, frameAllow, type FramePermission } from "../../app-bundle/src/swbn/manifest.ts";
 import { type ColorSchemePreference } from "../../../workers/dashboard/src/lib/color-scheme.ts";
 import { aiBudget, browserSpendStore, pageSpendLimit, serveAiPort, type AiService, type SpendStore } from "./ai.ts";
 import { type SpendLimit } from "../../../workers/dashboard/src/lib/ai-spend.ts";

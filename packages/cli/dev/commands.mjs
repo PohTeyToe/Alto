@@ -34,7 +34,7 @@ import { readWbn, wbnText } from "../../app-bundle/src/swbn/wbn.ts";
 import { buildFloorFromDidDocument, didKeyFor, labelIn, parseDid, updateFeedsFromDidDocument } from "../../../workers/dashboard/src/lib/swbn/identity.ts";
 import { bytesHash, isSigned, isWebBundle, signBundle as signApp } from "../../../workers/dashboard/src/lib/swbn/integrity.ts";
 import { compressP384, toMultikey } from "../../app-bundle/src/swbn/keys.ts";
-import { CHANNEL_NAME } from "../../../workers/dashboard/src/lib/swbn/manifest.ts";
+import { CHANNEL_NAME } from "../../app-bundle/src/swbn/manifest.ts";
 import { platformFields, withPlatformFields } from "../../app-bundle/src/swbn/platform-key.ts";
 import { MINT_HOST, MintRefused, signSecretsWithMint } from "../../../apps/mint/cli/sign-client.ts";
 import { SAFARI_BRIDGE_PATH, serveSafariBridge } from "./safari-bridge.mjs";

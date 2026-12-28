@@ -15,7 +15,7 @@ import { limited } from "./answer-limit";
 import { answeredJson, noAnswer, RefusalError as ConnectionError, type Again } from "./cloud-refusal";
 import { type ProviderCapability } from "./permissions";
 import { parseCustomUrl, readAnswer, type ConnectionAnswer, type ConnectionInfo } from "../../../cloud/connections";
-import { type ConnectionsInfo } from "./swbn/manifest";
+import { type ConnectionsInfo } from "../../../../packages/app-bundle/src/swbn/manifest";
 
 
 // The account's answer, as the cloud types it.

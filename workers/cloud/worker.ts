@@ -55,7 +55,7 @@ import { SignInRenewals } from "./renewals";
 import { invocationLine, logText, readerGone, routeOf, scheduleLine, type TracedInvocation } from "./invocation-log";
 import { readJson } from "./bodies";
 import { gatewayResponse, isAltoGatewayCall, refusalResponse, type CallBudget, type Refusal } from "./ai";
-import { declares, notDeclared, type Api } from "../dashboard/src/lib/swbn/manifest";
+import { declares, notDeclared, type Api } from "../../packages/app-bundle/src/swbn/manifest";
 import { AiAccount } from "./ai-account";
 import { appRunner, appStore, didBatch, storageDid, type StorageDid } from "./did-alias";
 import type { StoreAbout } from "./app-store";

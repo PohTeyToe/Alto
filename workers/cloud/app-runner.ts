@@ -15,7 +15,7 @@ import { ROLE_HEADER, isPlatformHeader } from "../dashboard/src/lib/cloud-header
 import { compareReleases, releaseLabel, sameRelease, type Release } from "../../packages/app-bundle/src/swbn/release";
 import { addedHosts, hostsText } from "../../packages/app-bundle/src/swbn/network";
 import { instanceName, type InstanceTarget } from "./routing";
-import { declares, notDeclared } from "../dashboard/src/lib/swbn/manifest";
+import { declares, notDeclared } from "../../packages/app-bundle/src/swbn/manifest";
 import { GrantError, liveWorkerId, parseLiveWorkerId, applyGrant, grantsFrom, isGrantRole, rolesOf, trashExpired, type GrantRole, type Grants, type Role } from "../dashboard/src/lib/live-workers/model";
 import { AgentGrants, PREFIX as AGENT_PREFIX, isRefusal, type AgentGrant, type AgentView, type Refusal as AgentRefusal } from "./agents";
 import { capRole, clientHeader, type ClientKind, type Via as OAuthVia } from "./oauth";

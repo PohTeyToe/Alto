@@ -50,7 +50,7 @@ import { checkUpdateUrl } from "../../../workers/dashboard/src/lib/swbn/updates.
 import { readBundleAt, type BundleAt } from "../../../workers/dashboard/src/lib/read-hosted.ts";
 import { type Release } from "../../app-bundle/src/swbn/release.ts";
 import { readBundleMeta } from "../../../workers/dashboard/src/lib/bundle-meta.ts";
-import { BASE_FRAME_ALLOW, frameAllow, readManifest, type FramePermission } from "../../../workers/dashboard/src/lib/swbn/manifest.ts";
+import { BASE_FRAME_ALLOW, frameAllow, readManifest, type FramePermission } from "../../app-bundle/src/swbn/manifest.ts";
 import { type ColorSchemePreference } from "../../../workers/dashboard/src/lib/color-scheme.ts";
 import { checkHostedHead, watchKeys, createSandboxFrame, confirmTrust, directOpenUrl } from "../../../workers/dashboard/src/lib/sandbox-frame.ts";
 

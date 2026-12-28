@@ -37,7 +37,7 @@ import { GrantList, useGrants } from "../permissions/GrantList";
 import { backendApp, mcpListing } from "../lib/backend";
 import type { McpListing } from "../../../../packages/app-bundle/src/swbn/mcp-listing";
 import type { UpdateMode } from "../lib/swbn/updates";
-import { heritageLine, type FramePermission } from "../lib/swbn/manifest";
+import { heritageLine, type FramePermission } from "../../../../packages/app-bundle/src/swbn/manifest";
 import {
   aheadOfFeed,
   channelOptions,

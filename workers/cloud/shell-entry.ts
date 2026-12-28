@@ -30,7 +30,7 @@ import { aiKeysSecret, isAiKey } from "./ai-keys";
 import { membersOnly, parseConnectionPolicy, type CustomInput } from "./connections-account";
 import { CUSTOM_ID, jsonAnswer, type ConnectionPolicy, type ConnectionResult, type ConnectionsSummary, type CustomSummary, type RefusalCode, type StreamedResult } from "./connections";
 import { providerOf } from "./providers";
-import { parseConnections } from "../dashboard/src/lib/swbn/manifest";
+import { parseConnections } from "../../packages/app-bundle/src/swbn/manifest";
 import { type AiDecision, type AiSummary, type SpendLimit } from "../dashboard/src/lib/ai-spend";
 import { MAX_UPLOAD_BYTES, SECRETS_TOO_BIG } from "./secrets";
 import { fromBase64 } from "../../packages/app-bundle/src/swbn/keys";

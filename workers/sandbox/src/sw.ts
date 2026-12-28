@@ -32,7 +32,7 @@ import { bundleBatch, cachedScript, cacheStorageBytes, checkedBundleUrl, isScrip
 import { canOpenCached, checkIdentity, IdentityError, KEYS_RECHECK_MS, labelIn, labelOnChain } from "../../dashboard/src/lib/swbn/identity";
 import { fetchOnAppServer } from "../../dashboard/src/lib/remote";
 import { findManifestAsync, findWbnManifest, type ManifestJson } from "../../../packages/app-bundle/src/swbn/boot-manifest";
-import { parseCompanion, parseServer } from "../../dashboard/src/lib/swbn/manifest";
+import { parseCompanion, parseServer } from "../../../packages/app-bundle/src/swbn/manifest";
 import { compile } from "../../../packages/sdk/src/next/routes";
 import { appPath } from "./app-path";
 import { dispositionName, type SavedFile } from "./downloads";

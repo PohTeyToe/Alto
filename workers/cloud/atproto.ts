@@ -23,7 +23,7 @@ import {
   WebDidDocumentResolver,
   WellKnownHandleResolver,
 } from "@atcute/identity-resolver";
-import { parseAtproto } from "../dashboard/src/lib/swbn/manifest";
+import { parseAtproto } from "../../packages/app-bundle/src/swbn/manifest";
 import { atprotoClientMetadata } from "./atproto-client";
 import { ANSWER_MS, CONNECT_TTL_MS, MAX_REQUEST_BODY, PROVIDER_REFUSALS, Refusal, SIGN_IN_MS, noAnswer, type CheckedRequest, type ProviderSession, type Provider, type RefusalCode, type SessionStore, type Who } from "./connections";
 

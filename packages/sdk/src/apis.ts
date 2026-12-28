@@ -1,11 +1,11 @@
 // The Alto APIs an app's code calls, as the build tools see them (vite.ts, next/adapter.ts), for its manifest's
-// alto.apis (workers/dashboard/src/lib/swbn/manifest.ts APIS): Alto refuses a call to an API the manifest doesn't
+// alto.apis (packages/app-bundle/src/swbn/manifest.ts APIS): Alto refuses a call to an API the manifest doesn't
 // list. The build adds what it finds and says what it added; a call it can't see (through a package it doesn't read,
 // or a name it doesn't know) fails in Alto with "not-declared", naming the entry to add. Node only.
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, isAbsolute, join, relative } from "node:path";
 import { fileURLToPath } from "node:url";
-import { APIS, type Api } from "../../../workers/dashboard/src/lib/swbn/manifest.ts";
+import { APIS, type Api } from "../../app-bundle/src/swbn/manifest.ts";
 import { AI_GATEWAY_HOST } from "../../../workers/dashboard/src/lib/ai-gateway.ts";
 import { FILES_CALLS } from "./files-calls.ts";
 import { AGENTS_CALLS } from "./agents-calls.ts";

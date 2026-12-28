@@ -22,7 +22,7 @@ import { existsSync, mkdirSync, readFileSync, rmSync, statSync, writeFileSync } 
 import { dirname, isAbsolute, join, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import type { Plugin, ResolvedConfig } from "vite";
-import { manifestPath } from "../../../workers/dashboard/src/lib/swbn/manifest.ts";
+import { manifestPath } from "../../app-bundle/src/swbn/manifest.ts";
 import { ApiUses } from "./apis.ts";
 import { bundleBackend } from "./backend-build.ts";
 import { SERVER_MAIN, declareServer, defaultManifest, refuseOldKey } from "./default-manifest.ts";

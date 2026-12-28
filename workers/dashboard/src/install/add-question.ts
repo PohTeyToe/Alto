@@ -15,7 +15,7 @@ import { authorLine, publisherLabel, type PublisherOf } from "../lib/publisher";
 import { promptQueue } from "../lib/prompt-queue";
 import { looksLike, shownName } from "../lib/shown-name";
 import { isSigned } from "../lib/swbn/integrity";
-import { declares, type AskedApi, type ManifestInfo } from "../lib/swbn/manifest";
+import { declares, type AskedApi, type ManifestInfo } from "../../../../packages/app-bundle/src/swbn/manifest";
 import { hostsText } from "../../../../packages/app-bundle/src/swbn/network";
 import { compareReleases, releaseLabel } from "../../../../packages/app-bundle/src/swbn/release";
 

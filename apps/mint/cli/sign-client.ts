@@ -10,7 +10,7 @@ import { deviceHeaders } from "../../../packages/cli/src/auth.ts";
 import { innerBundle, toAppBundle } from "../../../workers/dashboard/src/lib/swbn/integrity.ts";
 import { withSignatures } from "../../../packages/app-bundle/src/swbn/sections.ts";
 import { fromBase64 } from "../../../packages/app-bundle/src/swbn/keys.ts";
-import { readManifest } from "../../../workers/dashboard/src/lib/swbn/manifest.ts";
+import { readManifest } from "../../../packages/app-bundle/src/swbn/manifest.ts";
 
 export const MINT_HOST = process.env.MINT_HOST || "https://appos.assistant-ui.workers.dev";
 /** The biggest build signed in one request: the cloud's MAX_DEPLOY_BYTES (workers/cloud/mint-core.ts). */

@@ -40,7 +40,7 @@ import { loadRoles } from "../lib/roles-account";
 import { loadCloudConnections } from "../lib/connections-account";
 import { checkOther, PUBLISHER, listedAs, OTHER, otherBuild, otherLists, otherOnHome, otherSays, othersOf, type OtherApp } from "../lib/other-apps";
 import { publisherLabel } from "../lib/publisher";
-import { declares } from "../lib/swbn/manifest";
+import { declares } from "../../../../packages/app-bundle/src/swbn/manifest";
 import { storeOpen } from "../lib/catalog";
 import { say, sayWhile } from "../lib/say";
 import { fileName } from "../lib/shown-name";

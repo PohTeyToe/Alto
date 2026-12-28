@@ -16,7 +16,7 @@
 import { checkIdentity, type VerifiedIdentity } from "./identity.ts";
 import { bytesHash, isSigned, isWebBundle, parseSignedBundle, verifySignatures, type SignedBundle } from "./integrity.ts";
 import { type BootManifestInfo } from "../../../../../packages/app-bundle/src/swbn/boot-manifest.ts";
-import { readManifest, type ManifestInfo } from "./manifest.ts";
+import { readManifest, type ManifestInfo } from "../../../../../packages/app-bundle/src/swbn/manifest.ts";
 import { parseHead, verifyHead, type RangeHead } from "./range.ts";
 import { equal, hex, sha256 } from "../../../../../packages/app-bundle/src/swbn/digest.ts";
 import { VerifyError } from "../../../../../packages/app-bundle/src/swbn/verify-error.ts";

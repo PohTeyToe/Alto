@@ -29,7 +29,7 @@ import { loadAccount } from "./cloud";
 import { signedIn } from "./account-resource";
 import { notice } from "./stale-chunks";
 import { utcDay, type SpendLimit } from "./ai-spend";
-import { APIS, BASE_FRAME_ALLOW, declares, frameAllow, type Api, type ConnectionsInfo, type FramePermission } from "./swbn/manifest";
+import { APIS, BASE_FRAME_ALLOW, declares, frameAllow, type Api, type ConnectionsInfo, type FramePermission } from "../../../../packages/app-bundle/src/swbn/manifest";
 
 import type { Capability as AppCapability } from "@alto-os/sdk";
 /** The SDK's capabilities (alto.permissions), what an app may ask the shell for, and the ones Alto asks about itself. */

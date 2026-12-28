@@ -6,7 +6,7 @@ import { sha256Hex } from "../../packages/app-bundle/src/swbn/digest";
 import { allowedKeys, checkIdentity, labelForId, parseDid, type VerifiedIdentity } from "../dashboard/src/lib/swbn/identity";
 import { parseSignedBundle, verifyOne } from "../dashboard/src/lib/swbn/integrity";
 import { parseKey } from "../../packages/app-bundle/src/swbn/keys";
-import { manifestInfo, type Api, type BackendInfo, type Heritage, type ConnectionsInfo, type OpenWebInfo, type ServerInfo } from "../dashboard/src/lib/swbn/manifest";
+import { manifestInfo, type Api, type BackendInfo, type Heritage, type ConnectionsInfo, type OpenWebInfo, type ServerInfo } from "../../packages/app-bundle/src/swbn/manifest";
 import type { RoleName } from "../../packages/app-bundle/src/app-roles";
 import { checkAllFiles, RangeBundle, rangeManifest, readHead, truncated, verifyHead, type RangeHead, type RangeSource } from "../dashboard/src/lib/swbn/range";
 import { hex } from "../../packages/app-bundle/src/swbn/digest";
@@ -51,7 +51,7 @@ export interface Deployed {
   /** alto.network: the hosts listed, or "public" (any public host): workers/cloud/egress.ts. */
   network: "public" | string[];
   /**
-   * alto.apis: the Alto APIs the build may use (workers/dashboard/src/lib/swbn/manifest.ts APIS); its server's model
+   * alto.apis: the Alto APIs the build may use (packages/app-bundle/src/swbn/manifest.ts APIS); its server's model
    * calls are refused without "ai" (Gateway). Absent for a manifest without the field, and for a build kept before it:
    * every API but the few an app has only by listing them (declares, there).
    */

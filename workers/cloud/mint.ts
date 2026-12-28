@@ -59,7 +59,7 @@ import { BUNDLE_PART_BYTES, MAX_PARTS_BUNDLE_BYTES, signedByDid, unchecked, veri
 import { hex } from "../../packages/app-bundle/src/swbn/digest";
 import { didFetcher, type R2BucketLike } from "./worker";
 import { verifyBundle } from "../dashboard/src/lib/swbn/verify";
-import { readManifest } from "../dashboard/src/lib/swbn/manifest";
+import { readManifest } from "../../packages/app-bundle/src/swbn/manifest";
 import { findWbnManifest } from "../../packages/app-bundle/src/swbn/boot-manifest";
 import { platformFields } from "../../packages/app-bundle/src/swbn/platform-key";
 import { bundleMcpListingError } from "../../packages/app-bundle/src/swbn/mcp-listing";

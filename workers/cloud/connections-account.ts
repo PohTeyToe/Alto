@@ -45,7 +45,7 @@ import {
 import { CustomConnections, type CustomInput, type Sealed } from "./custom-connections";
 import { checkEgress } from "./egress";
 import { PROVIDERS, providerOf } from "./providers";
-import type { ConnectionsInfo } from "../dashboard/src/lib/swbn/manifest";
+import type { ConnectionsInfo } from "../../packages/app-bundle/src/swbn/manifest";
 
 /** How long a provider gets to end a sign-in the person disconnects. */
 const END_MS = 10_000;

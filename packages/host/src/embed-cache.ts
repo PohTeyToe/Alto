@@ -2,7 +2,7 @@
 // one build), written by the loader as it reads a bundle and by stageBundle as an update is applied.
 import { parseDid } from "../../../workers/dashboard/src/lib/swbn/identity.ts";
 import type { CachedBundleMeta } from "../../../workers/dashboard/src/lib/read-hosted.ts";
-import type { ManifestInfo } from "../../../workers/dashboard/src/lib/swbn/manifest.ts";
+import type { ManifestInfo } from "../../app-bundle/src/swbn/manifest.ts";
 import type { Release } from "../../app-bundle/src/swbn/release.ts";
 import { BUNDLE_HASH } from "../../../workers/dashboard/src/lib/swbn/integrity.ts";
 

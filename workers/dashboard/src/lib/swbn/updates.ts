@@ -16,7 +16,7 @@
 // Promoting a build means listing the same signed entry in another feed.
 import { isPublicHost } from "./identity.ts";
 import { readCapped } from "./did-fetch.ts";
-import { DEFAULT_CHANNEL } from "./manifest.ts";
+import { DEFAULT_CHANNEL } from "../../../../../packages/app-bundle/src/swbn/manifest.ts";
 import { compareReleases, parseBuild, releaseError, type Release } from "../../../../../packages/app-bundle/src/swbn/release.ts";
 import { BUNDLE_HASH } from "./integrity.ts";
 
