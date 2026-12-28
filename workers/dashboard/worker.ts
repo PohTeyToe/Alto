@@ -527,13 +527,16 @@ function firstHome(page: CachedAsset, request: Request): Response {
   return new Response(res.body, { headers, encodeBody: "manual" } as ResponseInit);
 }
 
+/** What sites and newsletters add to a link to say where it was: it asks nothing of Home. Any other name may (a store tab, a sign-in's error). */
+const CAMPAIGN = /^(?:utm_\w+|ref|fbclid|gclid|gbraid|wbraid|dclid|msclkid|twclid|ttclid|li_fat_id|igshid|igsh|mc_cid|mc_eid)$/;
+
 /**
  * Whether Home is asked for by a browser with no sign-in and no draft of a guest's (guest.ts): it may be a first visit, and
  * gets Home in the page. Whoever arranged their Home without an account has nothing here that says so: the page looks
  * at what this browser has and shows it to nobody it isn't for (src/first-home-page.ts).
  */
 const mayBeFirst = (request: Request, env: Env): boolean =>
-  new URL(request.url).search === "" && takesBrotli(request) && !hasTokenCookie(request, names(request, env)) && !guestIn(request) && !passed(request) && cookieOf(request.headers.get("cookie"), SIGNED_IN_COOKIE) === undefined;
+  [...new URL(request.url).searchParams.keys()].every((name) => CAMPAIGN.test(name)) && takesBrotli(request) && !hasTokenCookie(request, names(request, env)) && !guestIn(request) && !passed(request) && cookieOf(request.headers.get("cookie"), SIGNED_IN_COOKIE) === undefined;
 
 /** The shell's pages. Not apps nor explore, which files are under too: those have their own checks (appFile). */
 const KNOWN_SPA_ROUTE = new RegExp(`^/(?:${SHELL_PAGES.filter((p) => p !== "apps" && p !== "explore").join("|")})(?:/|$)`, "i");
