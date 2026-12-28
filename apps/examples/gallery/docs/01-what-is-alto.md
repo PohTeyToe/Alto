@@ -6,7 +6,7 @@ Alto is a desktop in your browser. Open an app to make something, then choose wh
 
 ## Find your way around
 
-[Open Alto](https://alto-os.com/). The big **Welcome** tile opens a sample board. **Canvas** is the app you use to draw on it.
+[Open Alto](https://alto-os.com/). On your first visit, choose **Continue as guest**. The big **Welcome** tile opens a sample board. **Canvas** is the app you use to draw on it.
 
 ![Alto Home. The wide Welcome tile opens a board. Canvas, Stickies and Library have smaller icons. Explore is in the sidebar or the phone menu.](screens/home.png)
 

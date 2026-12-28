@@ -4,7 +4,7 @@ Sketch a Saturday walk in Canvas. You can try it signed out in this browser. For
 
 ## Start a blank board
 
-[Open Alto](https://alto-os.com/). On Home, right-click **Canvas** and choose **New file**. On a phone, touch and hold the Canvas icon, then tap **New file**.
+[Open Alto](https://alto-os.com/). On your first visit, choose **Continue as guest**. On Home, right-click **Canvas** and choose **New file**. On a phone, touch and hold the Canvas icon, then tap **New file**.
 
 The tab may say **Canvas 2**. If you see **Welcome**, you’ve opened the sample board. Go back to Home and use **New file** on Canvas.
 
