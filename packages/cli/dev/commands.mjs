@@ -31,7 +31,7 @@ import { bundleMcpListingError } from "../../app-bundle/src/swbn/mcp-listing.ts"
 import { isBuildOutput, packedFolder, readPage } from "../../sdk/src/pack-walk.ts";
 import { manifestPath } from "../../app-bundle/src/swbn/boot-manifest.ts";
 import { readWbn, wbnText } from "../../app-bundle/src/swbn/wbn.ts";
-import { buildFloorFromDidDocument, didKeyFor, labelIn, parseDid, updateFeedsFromDidDocument } from "../../../workers/dashboard/src/lib/swbn/identity.ts";
+import { buildFloorFromDidDocument, didKeyFor, labelIn, parseDid, updateFeedsFromDidDocument } from "../../app-bundle/src/swbn/identity.ts";
 import { bytesHash, isSigned, isWebBundle, signBundle as signApp } from "../../app-bundle/src/swbn/integrity.ts";
 import { compressP384, toMultikey } from "../../app-bundle/src/swbn/keys.ts";
 import { CHANNEL_NAME } from "../../app-bundle/src/swbn/manifest.ts";
@@ -921,7 +921,7 @@ function keygen(target, opts) {
 
 /**
  * A did:web or did:plc document must be readable from a browser: the app's sandbox reads it there, straight from its
- * host, so no server of Alto's learns which app runs (workers/dashboard/src/lib/swbn/did-fetch.ts). Refuses a host that doesn't send
+ * host, so no server of Alto's learns which app runs (packages/app-bundle/src/swbn/did-fetch.ts). Refuses a host that doesn't send
  * the header; warns when nothing is served there yet. Returns the document's build floor (an AltoUpdates entry's
  * minimumBuild, identity.ts buildFloorFromDidDocument), for checkDidFloor, and its feeds (updateFeedsFromDidDocument).
  */

@@ -36,7 +36,7 @@
 //   toKey)), the chain naming the same parent. And the old publisher must have agreed: `proof` signed by a key it
 //   recorded when it last verified `from`, or `op`, a did:key's MoveOp signed by the DID itself (identity.ts verifyMove),
 //   or `from`'s document saying it moved to `to` now. A parent that names another `to` gets nothing.
-import { chainOf, isChain, labelIn, labelInChain, labelOnChain, legacyChainOf, legacyLabelInChain, movedFromDidDocument, movedToFromDidDocument, parseDid, readDidDocument, verifyMove } from "../../dashboard/src/lib/swbn/identity";
+import { chainOf, isChain, labelIn, labelInChain, labelOnChain, legacyChainOf, legacyLabelInChain, movedFromDidDocument, movedToFromDidDocument, parseDid, readDidDocument, verifyMove } from "../../../packages/app-bundle/src/swbn/identity";
 import { BOOT_LOCK, CARRY_PATH, originLabel, withLabel } from "./config";
 import { readOriginMeta } from "./store";
 import { clearAppData, missingHere, packOrigin, sandboxStore, unpackOrigin, type OriginData } from "./origin-data";

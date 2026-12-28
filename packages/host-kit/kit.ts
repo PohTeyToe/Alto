@@ -14,8 +14,8 @@
 // It also carries the shell's side (the host client with its PKCE and
 // DPoP, and the LiveWorker router) and test helpers (signing bundles), so a host
 // can test against the real client.
-export { didKeyFor, labelForId, parseDid } from "../../workers/dashboard/src/lib/swbn/identity";
-import { verifyMove } from "../../workers/dashboard/src/lib/swbn/identity";
+export { didKeyFor, labelForId, parseDid } from "../app-bundle/src/swbn/identity";
+import { verifyMove } from "../app-bundle/src/swbn/identity";
 import { DeployError, verifyDeploy as verifyCloudDeploy } from "../../workers/cloud/deploy";
 export { DeployError, releaseLess, releaseOf, type Deployed } from "../../workers/cloud/deploy";
 /** The cap on a signed bundle sent whole, in one request (workers/dashboard/src/lib/swbn/updates.ts BUNDLE_MAX_BYTES). */
@@ -132,7 +132,7 @@ export { checkEgress, isPrivateAddress, withoutKeys, type EgressVerdict, type Ne
 export { MAX_UPLOAD_BYTES, SecretsError, verifySecrets } from "../../workers/cloud/secrets";
 // How verifyDeploy's `fetcher` answers a `/__alto/did?id=<did>` request (no redirects, 64 KB, JSON, the DID's own
 // document), over the network fetch a host passes: on Node, one that keeps off private addresses.
-export { fetchDidDocument } from "../../workers/dashboard/src/lib/swbn/did-fetch";
+export { fetchDidDocument } from "../app-bundle/src/swbn/did-fetch";
 
 // DBAT (DID-Bound App Tokens; the spec's Section 4): a host's broker, its record and keys, and the checks on an app's
 // own calls to its backend, as Alto cloud runs them. The host signs tokens with a key of its own (never its app-token

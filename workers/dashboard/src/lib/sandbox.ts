@@ -1,7 +1,7 @@
 import { openSettings } from "../settings/open";
 import { getApp, noteShown, onAppsChanged, replaced, sameInstall, sandboxTrust, updateApp, type AppSummary, type InstalledApp, type VerifiedSummary } from "./apps";
 import { authorLine } from "./publisher";
-import { asTrust, canOpenCached, PUBLISHER_REQUIRED, type Trust } from "./swbn/identity";
+import { asTrust, canOpenCached, PUBLISHER_REQUIRED, type Trust } from "../../../../packages/app-bundle/src/swbn/identity";
 import { backendApp, serveBackend, tellAgreed, uploadedBuild, warmBackend } from "./backend";
 import { appHash, isHosted, readHosted, saveHosted, takeRead } from "./hosted";
 import { checkLoadedBuild } from "../sandbox/loaded-build";

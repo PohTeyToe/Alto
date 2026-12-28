@@ -2,7 +2,7 @@
 // (workers/sandbox/src/boot.ts): erase it, check or apply an update, and keep its salt. The sandbox
 // lets every page do these to its own copy, and only to its own (workers/sandbox/src/frame-policy.ts): the copy on the origin
 // made for this page's origin, and its salt when it brings one.
-import { asTrust, bundleUrlId, chainOf, copyKey, labelIn, labelInChain, parseDid, SALT_RE, takesSalt, type Trust } from "../../../workers/dashboard/src/lib/swbn/identity.ts";
+import { asTrust, bundleUrlId, chainOf, copyKey, labelIn, labelInChain, parseDid, SALT_RE, takesSalt, type Trust } from "../../app-bundle/src/swbn/identity.ts";
 import { normalizeAppUrl } from "../../../workers/dashboard/src/lib/remote.ts";
 import { toBase64Url } from "../../app-bundle/src/swbn/keys.ts";
 import { confirmTrust, hiddenBootFrame, warmSandboxOrigin } from "../../../workers/dashboard/src/lib/sandbox-frame.ts";

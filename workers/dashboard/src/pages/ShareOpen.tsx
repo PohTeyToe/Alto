@@ -15,7 +15,7 @@ import { CLOUD, parseLiveWorkerId } from "../lib/live-workers/model";
 import { loadHosts } from "../lib/live-workers/saved-hosts";
 import { pressedInAlto } from "../lib/first-open";
 import { launchLinks } from "../lib/sandbox";
-import { parseDid } from "../lib/swbn/identity";
+import { parseDid } from "../../../../packages/app-bundle/src/swbn/identity";
 import { fromDidFeeds } from "../lib/app-source";
 import { movedApp } from "../lib/did-moves";
 import { compareReleases } from "../../../../packages/app-bundle/src/swbn/release";

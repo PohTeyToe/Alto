@@ -10,7 +10,7 @@ import { forwardFramePinch } from "../sandbox/frame-pinch.ts";
 import { emptyReason, type EmptyReason } from "./empty-reason.ts";
 import { HttpRangeSource, KeptSource, rangeHash as rangeHashOf, readHead, verifyHead } from "../../../../packages/app-bundle/src/swbn/range.ts";
 import { hex } from "../../../../packages/app-bundle/src/swbn/digest.ts";
-import { checkIdentity, IdentityError, KEYS_RECHECK_MS, type Trust, type VerifiedIdentity } from "./swbn/identity.ts";
+import { checkIdentity, IdentityError, KEYS_RECHECK_MS, type Trust, type VerifiedIdentity } from "../../../../packages/app-bundle/src/swbn/identity.ts";
 
 /**
  * The iframe's sandbox flags: shared by Alto app frames, hidden boot frames, and @alto-os/host embeds.

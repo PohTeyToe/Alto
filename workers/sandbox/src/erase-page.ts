@@ -13,7 +13,7 @@
 //                      gives up waiting
 //   page   -> parent  alto:erased, or alto:error { message, code }
 import { BEGUN_CHANNEL, COPIES, KEPT, NOBODY, OWN, unsentKey } from "../../../packages/ui/src/storage/kept-names";
-import { SALT_RE } from "../../dashboard/src/lib/swbn/identity";
+import { SALT_RE } from "../../../packages/app-bundle/src/swbn/identity";
 import { originLabel } from "./config";
 import { copyOf, eraseCopy } from "./erase-copy";
 import { frameParent } from "./frame-policy";

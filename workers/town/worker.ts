@@ -33,7 +33,7 @@ const HEADERS = {
   "Strict-Transport-Security": "max-age=31536000; includeSubDomains",
   "X-Content-Type-Options": "nosniff",
   // Any browser reads a DID document and a feed, and their 404 too: one it can't read counts as an outage
-  // (dashboard/src/lib/swbn/identity.ts allowedKeys), and a taken down app would go on for days.
+  // (packages/app-bundle/src/swbn/identity.ts allowedKeys), and a taken down app would go on for days.
   "Access-Control-Allow-Origin": "*",
 };
 

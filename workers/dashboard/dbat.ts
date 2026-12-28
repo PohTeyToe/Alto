@@ -23,7 +23,7 @@ import { cookieOf } from "../cloud/cookies";
 import { fetchCimd } from "./src/lib/cimd";
 import { cleanText, shownName } from "./src/lib/shown-name";
 import { CLICK_ARMING_SCRIPT } from "./src/lib/click-arming";
-import { isChain, parseDid, provesOrigin } from "./src/lib/swbn/identity";
+import { isChain, parseDid, provesOrigin } from "../../packages/app-bundle/src/swbn/identity";
 import { isGuestApp } from "./src/lib/guest";
 import { loopback, webOrigin } from "./src/lib/web-origin";
 import { guestCookie, type GuestCloud } from "./guest";

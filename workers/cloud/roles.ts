@@ -24,7 +24,7 @@ import { type Call, log } from "./worker";
 import { AI_GATEWAY_PATH, AI_INSTEAD_HEADER, AI_INSTEAD_PATH, OLD_AI_GATEWAY_PATH, ROLES, isRole, lacksHome, mayHoldRole, type RoleName, type RolesState } from "../../packages/app-bundle/src/app-roles";
 import { MAX_AI_REQUEST } from "../dashboard/src/lib/ai-call";
 import { BUILT_IN, onlyClaude, otherThanClaude, withProvider, type InsteadAnswers, type OtherProvider } from "../dashboard/src/lib/ai-spend";
-import { parseDid } from "../dashboard/src/lib/swbn/identity";
+import { parseDid } from "../../packages/app-bundle/src/swbn/identity";
 import type { Deployed } from "./deploy";
 
 /** The person's roles, as their Workspace keeps them. */

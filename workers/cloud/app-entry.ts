@@ -6,7 +6,7 @@ import { NOT_OFFERED, isOffered } from "./offers";
 import { BUNDLE_HASH } from "../../packages/app-bundle/src/swbn/integrity";
 import { ipBucket } from "../dashboard/src/livefile/protocol";
 import { WorkerEntrypoint } from "cloudflare:workers";
-import { labelForId, parseDid } from "../dashboard/src/lib/swbn/identity";
+import { labelForId, parseDid } from "../../packages/app-bundle/src/swbn/identity";
 import { shellOnlyCall } from "../dashboard/src/lib/shell-calls";
 import { DBAT_TOKEN_TYPE, dbatVerifyingKey, verifyDbatToken } from "./dbat";
 import { type Deployed } from "./deploy";

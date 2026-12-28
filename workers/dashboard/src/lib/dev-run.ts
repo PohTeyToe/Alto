@@ -11,7 +11,7 @@ import { connectDevServer, type DevEvent, type DevLink, type DevTransport } from
 import { newPlacement } from "./origins";
 import { waited } from "./stale-chunks";
 import { sha256Hex } from "../../../../packages/app-bundle/src/swbn/digest";
-import { labelForId } from "./swbn/identity";
+import { labelForId } from "../../../../packages/app-bundle/src/swbn/identity";
 import { isSigned } from "../../../../packages/app-bundle/src/swbn/integrity";
 
 export type { DevLink } from "./dev-server";

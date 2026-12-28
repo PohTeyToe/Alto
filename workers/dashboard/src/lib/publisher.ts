@@ -2,7 +2,7 @@
 // Alto's dialogs that ask the person something for an app (PermissionPrompts), under the app's name.
 
 import type { AppSummary, InstalledApp } from "./apps";
-import { canOpenCached, isPlatformHost, parseDid } from "./swbn/identity.ts";
+import { canOpenCached, isPlatformHost, parseDid } from "../../../../packages/app-bundle/src/swbn/identity.ts";
 import { hostedBy } from "./remote.ts";
 import { readMintDid } from "../../../cloud/mint-did.ts";
 import { readTownDid, TOWN } from "../../../cloud/town-did.ts";

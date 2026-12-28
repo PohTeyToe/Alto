@@ -17,7 +17,7 @@
 // Mint keeps the keys it holds. No route returns it, nothing logs it, and it signs only this log's heads. To rotate it:
 // a new object with a new key and a new origin (RECOVERY_LOG_ORIGIN), and the hosts' pin changed with it.
 import { DurableObject, type DurableObjectState } from "cloudflare:workers";
-import { checkMove, keysFromDidDocument, parseDid, readDidDocument, verifyMoveProof } from "../dashboard/src/lib/swbn/identity";
+import { checkMove, keysFromDidDocument, parseDid, readDidDocument, verifyMoveProof } from "../../packages/app-bundle/src/swbn/identity";
 import { fromBase64, toBase64Url } from "../../packages/app-bundle/src/swbn/keys";
 import { aiKeysSecret, keysKey, openKey, sealKey } from "./ai-keys";
 import { b64 } from "./b64";

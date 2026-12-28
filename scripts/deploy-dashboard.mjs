@@ -27,7 +27,7 @@ import { promote, uploadedVersion } from "./promote.mjs";
 import { readJsonc } from "./jsonc.mjs";
 import { newestBuild } from "./app-store.mjs";
 import { builtFiles, builtFilesBucket, keepBuiltFiles } from "./built-files.mjs";
-import { buildFloorFromDidDocument } from "../workers/dashboard/src/lib/swbn/identity.ts";
+import { buildFloorFromDidDocument } from "../packages/app-bundle/src/swbn/identity.ts";
 import { newDocument } from "../workers/dashboard/app-moves.ts";
 
 const [mode = "deploy", dirArg, cliFlag, cliDir] = process.argv.slice(2);

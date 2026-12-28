@@ -28,7 +28,7 @@ import { failed, say } from "../lib/say";
 import { CloudError } from "../lib/cloud";
 import { shownName } from "../lib/shown-name";
 import { storeRole } from "../lib/store-role";
-import { parseDid } from "../lib/swbn/identity";
+import { parseDid } from "../../../../packages/app-bundle/src/swbn/identity";
 import { isSigned } from "../../../../packages/app-bundle/src/swbn/integrity";
 import { BUNDLE_MAX_BYTES, type UpdateEntry } from "../lib/swbn/updates";
 import { compareReleases } from "../../../../packages/app-bundle/src/swbn/release";

@@ -2,7 +2,7 @@
 // Kept by hand next to the source (TypeScript 7 can't emit one file); the end
 // of packages/host-kit/kit.ts holds it to the module at `pnpm typecheck`.
 
-// --- Identity (workers/dashboard/src/lib/swbn/identity.ts)
+// --- Identity (packages/app-bundle/src/swbn/identity.ts)
 export declare function didKeyFor(raw: Uint8Array): string;
 export declare function labelForId(id: string): Promise<string>;
 export declare function parseDid(id: unknown): { method: "key" | "web" | "plc"; id: string } | undefined;

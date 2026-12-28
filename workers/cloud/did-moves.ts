@@ -1,4 +1,4 @@
-// Alto's host for apps that move to another DID (AUI-1063; the document entries: dashboard/src/lib/swbn/identity.ts).
+// Alto's host for apps that move to another DID (AUI-1063; the document entries: packages/app-bundle/src/swbn/identity.ts).
 // An app's DID decides its origin and who signs it, so a move would let whoever holds the old did:web host hand every
 // install to another app. The host holds each move for 72 hours first, re-reading both documents, and devices follow
 // only what it commits (dashboard/src/lib/did-moves.ts): they already trust the host that serves them Alto.
@@ -46,7 +46,7 @@
 // A cancel is reported (did-move-failed, which nomOS's errors read), and so is a pending move unread for UNREAD_ALERT_MS.
 // One object for the host: moves are few, and the committed list is one read.
 import { DurableObject, type DurableObjectState } from "cloudflare:workers";
-import { canMoveFrom, canMoveTo, checkMove, movedFromDidDocument, movedToFromDidDocument, parseDid, readDidDocument, verifyMoveOp, type MoveOp } from "../dashboard/src/lib/swbn/identity";
+import { canMoveFrom, canMoveTo, checkMove, movedFromDidDocument, movedToFromDidDocument, parseDid, readDidDocument, verifyMoveOp, type MoveOp } from "../../packages/app-bundle/src/swbn/identity";
 import { setAside } from "./did-alias";
 import { MOVE_HOLD_MS } from "./move-times";
 import { countedFrom, firstPartyMove, type KnownHead, type LoggedEntry } from "./recovery-log";

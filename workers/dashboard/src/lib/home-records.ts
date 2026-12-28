@@ -17,7 +17,7 @@ import { firstPartyDids, newApp, newDid } from "../../app-moves";
 import type { HomePin, InstalledApp, SavedHome } from "./apps";
 import { goneMark, onOwnHost } from "./home-icons";
 import { SLOTS, STARTERS, TUCKED, standInKeys, starterKey } from "./public-apps";
-import { parseDid } from "./swbn/identity";
+import { parseDid } from "../../../../packages/app-bundle/src/swbn/identity";
 
 export interface Place {
   zone: "grid" | "dock";

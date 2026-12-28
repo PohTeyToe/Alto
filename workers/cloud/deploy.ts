@@ -3,7 +3,7 @@
 // backend out of the verified bytes. Nothing reaches the Worker Loader that
 // did not pass here.
 import { sha256Hex } from "../../packages/app-bundle/src/swbn/digest";
-import { allowedKeys, checkIdentity, labelForId, parseDid, type VerifiedIdentity } from "../dashboard/src/lib/swbn/identity";
+import { allowedKeys, checkIdentity, labelForId, parseDid, type VerifiedIdentity } from "../../packages/app-bundle/src/swbn/identity";
 import { parseSignedBundle, verifyOne } from "../../packages/app-bundle/src/swbn/integrity";
 import { parseKey } from "../../packages/app-bundle/src/swbn/keys";
 import { manifestInfo, type Api, type BackendInfo, type Heritage, type ConnectionsInfo, type OpenWebInfo, type ServerInfo } from "../../packages/app-bundle/src/swbn/manifest";

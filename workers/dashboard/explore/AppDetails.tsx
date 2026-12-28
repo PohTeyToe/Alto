@@ -13,7 +13,7 @@ export type App = (typeof apps)[number];
 /** A tool an app's files serve agents. */
 export type Tool = { name: string; description?: string };
 
-/** Where a did:web DID's document is (as src/lib/swbn/identity.ts reads it). A did:key is its own key, with no document. */
+/** Where a did:web DID's document is (as packages/app-bundle/src/swbn/identity.ts reads it). A did:key is its own key, with no document. */
 function didDocument(did: string): string | undefined {
   const [, method, host, ...path] = did.split(":");
   if (method !== "web" || !host) return undefined;

@@ -1,5 +1,5 @@
 // The AltoMovedTo entry an app's old DID document carries to move the app to another DID (AUI-1063,
-// workers/dashboard/src/lib/swbn/identity.ts), with its proof: a P-384 (or legacy Ed25519) signature by one of the old
+// packages/app-bundle/src/swbn/identity.ts), with its proof: a P-384 (or legacy Ed25519) signature by one of the old
 // DID's assertion keys over moveStatement(old, new) (identity.ts). Alto's host takes no move without it
 // (workers/cloud/did-moves.ts): it lets every install's old copy check the move after the old document is gone, so the
 // old host can be retired once the move commits.
@@ -10,7 +10,7 @@
 // documents starts the 72 hours, and is the publisher's call.
 import { createPrivateKey, createPublicKey, sign } from "node:crypto";
 import { readFileSync } from "node:fs";
-import { moveStatement } from "../workers/dashboard/src/lib/swbn/identity.ts";
+import { moveStatement } from "../packages/app-bundle/src/swbn/identity.ts";
 import { parseJwk, toMultikey } from "../packages/app-bundle/src/swbn/keys.ts";
 
 const args = process.argv.slice(2);

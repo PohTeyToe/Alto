@@ -29,7 +29,7 @@ import { BundleRangeError, HttpRangeSource, keptParts, NULL_BODY, outage, parseH
 import { hex, sha256Hex, sha512Hex } from "../../../packages/app-bundle/src/swbn/digest";
 import { platformFields } from "../../../packages/app-bundle/src/swbn/platform-key.ts";
 import { bundleBatch, cachedScript, cacheStorageBytes, checkedBundleUrl, isScript, keepOnly, migrateRangeCache } from "./range";
-import { canOpenCached, checkIdentity, IdentityError, KEYS_RECHECK_MS, labelIn, labelOnChain } from "../../dashboard/src/lib/swbn/identity";
+import { canOpenCached, checkIdentity, IdentityError, KEYS_RECHECK_MS, labelIn, labelOnChain } from "../../../packages/app-bundle/src/swbn/identity";
 import { fetchOnAppServer } from "../../dashboard/src/lib/remote";
 import { findManifestAsync, findWbnManifest, type ManifestJson } from "../../../packages/app-bundle/src/swbn/boot-manifest";
 import { parseCompanion, parseServer } from "../../../packages/app-bundle/src/swbn/manifest";

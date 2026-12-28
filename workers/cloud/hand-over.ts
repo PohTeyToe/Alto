@@ -17,7 +17,7 @@
 // stays the file's (drive.ts MOVED). It is closed to the web unless the new owner says it stays open. What an app itself
 // kept of its owner's in the file goes with it: Alto can't see that, and says so before.
 import { appRunner, didBatch, storageDid } from "./did-alias";
-import { parseDid } from "../dashboard/src/lib/swbn/identity";
+import { parseDid } from "../../packages/app-bundle/src/swbn/identity";
 import { parseLiveWorkerId } from "../dashboard/src/lib/live-workers/model";
 import { fileName } from "../dashboard/src/lib/shown-name";
 import { fail, json } from "./answers";

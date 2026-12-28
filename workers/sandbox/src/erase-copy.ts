@@ -1,6 +1,6 @@
 // A page's copy of an app, as the boot page (boot.ts) and the erase page (erase-page.ts) both know it: whether this
 // origin is that copy for its parent, and erasing it whole.
-import { chainOf, labelIn, labelInChain, legacyChainOf, legacyLabelInChain, takesSalt } from "../../dashboard/src/lib/swbn/identity";
+import { chainOf, labelIn, labelInChain, legacyChainOf, legacyLabelInChain, takesSalt } from "../../../packages/app-bundle/src/swbn/identity";
 import { eraseCompanion } from "./companion";
 import { eraseOrigin } from "./erase";
 

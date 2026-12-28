@@ -1,5 +1,5 @@
-import { asTrust, bundleUrlId, canOpenCached, checkIdentity, PUBLISHER_REQUIRED, PUBLISHER_UNREACHED, PublisherUnavailableError, IdentityError, labelIn, SALT_RE, type Trust, type VerifiedIdentity } from "../../dashboard/src/lib/swbn/identity";
-import { browserDidFetch, DID_CORS_HEADER, prefetchDid } from "../../dashboard/src/lib/swbn/did-fetch";
+import { asTrust, bundleUrlId, canOpenCached, checkIdentity, PUBLISHER_REQUIRED, PUBLISHER_UNREACHED, PublisherUnavailableError, IdentityError, labelIn, SALT_RE, type Trust, type VerifiedIdentity } from "../../../packages/app-bundle/src/swbn/identity";
+import { browserDidFetch, DID_CORS_HEADER, prefetchDid } from "../../../packages/app-bundle/src/swbn/did-fetch";
 import { BUNDLE_HASH, isSigned, isWebBundle } from "../../../packages/app-bundle/src/swbn/integrity";
 import { formatKey } from "../../../packages/app-bundle/src/swbn/keys";
 import { normalizeAppUrl } from "../../dashboard/src/lib/remote";

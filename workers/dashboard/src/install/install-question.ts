@@ -5,7 +5,7 @@
 // of its own, so the URL can't write the question's words or hide its query.
 
 import { promptQueue } from "../lib/prompt-queue";
-import { isPublicHost } from "../lib/swbn/identity";
+import { isPublicHost } from "../../../../packages/app-bundle/src/swbn/identity";
 
 /** Where an install from a URL may come from: https, or http on this machine. Anything else (data:, blob:, javascript:) isn't asked about. */
 export function installSource(url: string): URL | undefined {

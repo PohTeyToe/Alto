@@ -18,7 +18,7 @@ import { CLOUD } from "./live-workers/model";
 import { mayListFiles } from "./public-apps";
 import { shownName } from "./shown-name";
 import { asTheyCome } from "../files/partial-results";
-import { parseDid } from "./swbn/identity";
+import { parseDid } from "../../../../packages/app-bundle/src/swbn/identity";
 import { toBase64Url } from "../../../../packages/app-bundle/src/swbn/keys";
 
 

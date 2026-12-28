@@ -40,7 +40,7 @@
 //   app  -> host  alto:painted, alto:hold { hold }, alto:release { hold }   FCP and alto.delayShow() holds before onPainted
 //   app  -> host  alto:location { path }, alto:restart (it opens again where it was)
 //   app  -> host  anything else: onMessage
-import { asTrust, canOpenCached, PUBLISHER_REQUIRED, parseDid, type Trust } from "../../../workers/dashboard/src/lib/swbn/identity.ts";
+import { asTrust, canOpenCached, PUBLISHER_REQUIRED, parseDid, type Trust } from "../../app-bundle/src/swbn/identity.ts";
 import { browserTrustStore, checkPage, checkSalt, copyId, copyOf, eraseCopy, keepTrust, preconnectSandbox, readTrust, EmbedError, type TrustStore } from "./copies.ts";
 import { dropEmbedRecord, EMBED_CACHE_PREFIX, manifestKept, readEmbedCache, readEmbedKey, writeEmbedRecord, type EmbedCacheEntry } from "./embed-cache.ts";
 import { bytesHash, isSigned, isWebBundle, parseSignedBundle, verifySignatures } from "../../app-bundle/src/swbn/integrity.ts";

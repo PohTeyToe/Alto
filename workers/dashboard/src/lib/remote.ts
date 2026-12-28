@@ -6,7 +6,7 @@
 // signature: its sandbox origin's service worker serves whatever that server
 // serves now, read straight from it in the browser (AUI-889: no proxy), so the
 // server must send REMOTE_CORS_HEADER on every file, as must its manifest and icon.
-import { isPlatformHost, isPublicHost } from "./swbn/identity.ts";
+import { isPlatformHost, isPublicHost } from "../../../../packages/app-bundle/src/swbn/identity.ts";
 
 /** The header an app's server must send for Alto to read it (AUI-889: no proxy). */
 export const REMOTE_CORS_HEADER = "Access-Control-Allow-Origin: *";

@@ -4,7 +4,7 @@ import { readBundleMeta } from "./bundle-meta";
 import { APPS, committed, done, KEYS, LIVE_FILES, META, PUBLISHED_PREFIX, REMOVED_PREFIX, req, store, transaction } from "./db";
 import { listDevApps } from "./dev-store";
 import { createSigningKey, hasKey, signBuild } from "./signing";
-import { labelForId, parseDid, type MoveOp, type Trust } from "./swbn/identity";
+import { labelForId, parseDid, type MoveOp, type Trust } from "../../../../packages/app-bundle/src/swbn/identity";
 import { isSigned, isWebBundle, namedBundle, parseSignedBundle, toAppBundle } from "../../../../packages/app-bundle/src/swbn/integrity";
 import { manifestDid, readManifest, type Api, type Heritage, type ConnectionsInfo, type FramePermission, type ManifestInfo } from "../../../../packages/app-bundle/src/swbn/manifest";
 import { compareReleases, releaseLabel } from "../../../../packages/app-bundle/src/swbn/release";

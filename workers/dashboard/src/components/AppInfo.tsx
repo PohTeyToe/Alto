@@ -18,7 +18,7 @@ import { ago } from "alto-ui/ago";
 import { bundleless, downloadApp, setPinned, sourceLabel, type AppSummary } from "../lib/apps";
 import { publisherLabel } from "../lib/publisher";
 import { pinnableKey, pinOf } from "../lib/app-source";
-import { parseDid } from "../lib/swbn/identity";
+import { parseDid } from "../../../../packages/app-bundle/src/swbn/identity";
 import { fileLocation, hostInSentence, stillComing, unlisted, type FileTree, type HomeFile } from "../lib/files";
 import { hostsThat } from "../lib/use-files";
 import { getApp, movedFromOf, type InstalledApp } from "../lib/apps";

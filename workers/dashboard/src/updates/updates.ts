@@ -50,7 +50,7 @@ import { appHash, appManifest, isHosted, readHosted, saveHosted, servedFrom } fr
 import { addedHosts, hostsText } from "../../../../packages/app-bundle/src/swbn/network";
 import { askNetworkUpdate } from "../lib/network-question";
 import { shownName } from "../lib/shown-name";
-import { asTrust, followedFeed, PublisherUnavailableError } from "../lib/swbn/identity";
+import { asTrust, followedFeed, PublisherUnavailableError } from "../../../../packages/app-bundle/src/swbn/identity";
 import { bundleHash, bytesHash, identitySummary, type VerifiedBundle } from "../lib/swbn/verify";
 import { sha256Hex, sha512Hex } from "../../../../packages/app-bundle/src/swbn/digest";
 import { confirmTrust, hiddenBootFrame } from "../lib/sandbox-frame";
@@ -59,7 +59,7 @@ import { DEV_ORIGINS } from "../lib/remote-apps";
 import { readBundleMeta } from "../lib/bundle-meta";
 import { isSigned, namedBundle, parseSignedBundle, type SignedBundle } from "../../../../packages/app-bundle/src/swbn/integrity";
 import { didFeeds, pinRefuses } from "../lib/app-source";
-import { readCapped } from "../lib/swbn/did-fetch";
+import { readCapped } from "../../../../packages/app-bundle/src/swbn/did-fetch";
 import { readCbor } from "../../../../packages/app-bundle/src/swbn/cbor";
 import { DEFAULT_CHANNEL, readManifest, type ManifestInfo } from "../../../../packages/app-bundle/src/swbn/manifest";
 import { compareReleases, releaseLabel, type Release } from "../../../../packages/app-bundle/src/swbn/release";

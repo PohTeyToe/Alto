@@ -6,7 +6,7 @@ import { getSalt, runsOn } from "./origins";
 import { frameAllowFor } from "./permissions";
 import { sandboxOrigin } from "./sandbox";
 import { createSandboxFrame, type SandboxFrame, type SandboxFrameOptions } from "./sandbox-frame";
-import { chainOf, copyKey, labelInChain } from "./swbn/identity";
+import { chainOf, copyKey, labelInChain } from "../../../../packages/app-bundle/src/swbn/identity";
 
 export interface StoreBoot {
   iframe: HTMLIFrameElement;

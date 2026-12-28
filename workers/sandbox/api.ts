@@ -3,7 +3,7 @@
 //
 //   No DID documents: the boot page reads them itself, straight from the
 //   publisher, which must send Access-Control-Allow-Origin: * (AUI-856; the
-//   sandbox's server never learns which app runs). workers/dashboard/src/lib/swbn/did-fetch.ts.
+//   sandbox's server never learns which app runs). packages/app-bundle/src/swbn/did-fetch.ts.
 //   No update proxy: a page reads an app's update feed and bundle straight
 //   from their host, which must send Access-Control-Allow-Origin: * (AUI-856;
 //   workers/dashboard/src/lib/swbn/updates.ts fetchPublished). A proxy any page may use is one

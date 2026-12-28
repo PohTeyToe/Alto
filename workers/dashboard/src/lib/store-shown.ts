@@ -5,7 +5,7 @@ import { isExploreApp } from "./public-apps";
 import { CloudError } from "./cloud";
 import type { InstalledApp } from "./apps";
 import { storeRole } from "./store-role";
-import { parseDid } from "./swbn/identity";
+import { parseDid } from "../../../../packages/app-bundle/src/swbn/identity";
 import { sideNow } from "./windows";
 
 export interface StoreShown {

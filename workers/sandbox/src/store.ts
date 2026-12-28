@@ -1,4 +1,4 @@
-import type { VerifiedIdentity } from "../../dashboard/src/lib/swbn/identity";
+import type { VerifiedIdentity } from "../../../packages/app-bundle/src/swbn/identity";
 import { bundlePaths, rangeAnswer } from "../../../packages/app-bundle/src/swbn/range";
 import { sha256Hex } from "../../../packages/app-bundle/src/swbn/digest";
 import { asRanBuilds, withFloor, type RanBuilds } from "../../../packages/app-bundle/src/swbn/release";

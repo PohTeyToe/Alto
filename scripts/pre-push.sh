@@ -145,7 +145,7 @@ while read -r _ local_sha remote_ref remote_sha; do
   # stops parsing leaves the catalog and stops opening for everyone who has it.
   node --input-type=module -e '
     import { readFileSync } from "node:fs";
-    import { parseDid } from "./workers/dashboard/src/lib/swbn/identity.ts";
+    import { parseDid } from "./packages/app-bundle/src/swbn/identity.ts";
     import { UNLISTED } from "./workers/dashboard/unlisted-apps.ts";
     const ids = [...JSON.parse(readFileSync("workers/dashboard/public/apps/catalog.json", "utf8")).apps, ...UNLISTED].map((a) => a.id);
     const bad = ids.filter((id) => !parseDid(id));

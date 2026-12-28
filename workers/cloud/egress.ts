@@ -16,7 +16,7 @@
 // A host that can connect to the address it checked (nomOS, on Node) passes its own `lookup` and connects only to the
 // addresses the verdict answers, so no second answer is ever used.
 
-import { isPlatformHost, isPublicHost } from "../dashboard/src/lib/swbn/identity";
+import { isPlatformHost, isPublicHost } from "../../packages/app-bundle/src/swbn/identity";
 
 export type Network = "public" | readonly string[];
 
@@ -121,7 +121,7 @@ const isIpLiteral = (host: string) => v4(host) !== undefined || v6(host) !== und
 /**
  * Whether app code may send this request. `host` checks come first and need no network; the name is looked up only for
  * a host the rules allow (`lookup`: DNS over HTTPS unless the host passes its own), and the verdict names the addresses.
- * `isPublicHost` and `isPlatformHost` are Alto's name rules (workers/dashboard/src/lib/swbn/identity.ts).
+ * `isPublicHost` and `isPlatformHost` are Alto's name rules (packages/app-bundle/src/swbn/identity.ts).
  */
 export async function checkEgress(url: URL, network: Network, lookup: (host: string) => Promise<string[]> = resolve): Promise<EgressVerdict> {
   const host = url.hostname;
