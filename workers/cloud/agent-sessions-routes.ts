@@ -165,7 +165,7 @@ export async function agentsRoute(request: Request, path: string, user: string, 
       if ((await ws.noteSession(id)) === false) {
         const { sessions, unread } = await liveSessions(exports, user);
         const live = sessions.length + unread.length;
-        if ((await ws.noteSession(id)) === false) return fail("too-many", `You have ${live} agent sessions open, as many as Alto keeps. End one you no longer need on the Agents page, then start a new one.`, 409);
+        if ((await ws.noteSession(id)) === false) return fail("too-many", `You have ${live} agent sessions open, as many as Alto keeps. End one you no longer need in Alto's Settings, under Agents, then start a new one.`, 409);
       }
       const created: boolean = await session(id).create({ id, owner: user, name, origin, url: `${origin}${sessionPath(id)}`, ...(placed ? { agentsOpen: false } : {}), ...(open ? { startedBy: { app: open.app, lw: open.lw } } : {}) });
       // The page's id is a session already (the same start sent twice): that one stays as it is.
@@ -225,7 +225,7 @@ export async function agentsRoute(request: Request, path: string, user: string, 
   }
   if (rest === "/restore" && request.method === "POST") {
     const restored: boolean | "full" = await stub.restore(user);
-    if (restored === "full") return fail("too-many", "You have as many agent sessions open as Alto keeps. End one on the Agents page, then put this one back.", 409);
+    if (restored === "full") return fail("too-many", "You have as many agent sessions open as Alto keeps. End one in Alto's Settings, under Agents, then put this one back.", 409);
     return restored ? await changed() : fail("no-session", "No such session in Trash.", 404);
   }
   if (rest === "" && request.method === "PATCH") {
@@ -388,7 +388,7 @@ export async function agentsRoute(request: Request, path: string, user: string, 
   return fail("not-found", "No such call.", 404);
 }
 
-const browserOnly = () => fail("browser-only", "Your computers and their sessions are changed from Alto's Agents page in a browser, not a CLI's sign-in.", 403);
+const browserOnly = () => fail("browser-only", "Your computers and their sessions are changed in a browser, in Alto's Settings, under Agents, not with a CLI's sign-in.", 403);
 
 /** What to open in a session: a file by its app and LiveWorker, or by its address (path); the rest is optional. */
 export interface FileAsk {
