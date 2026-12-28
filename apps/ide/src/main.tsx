@@ -9,6 +9,7 @@ import { Add01Icon, Delete02Icon, Edit02Icon, MoreHorizontalIcon } from "@hugeic
 import { alto, type LiveWorker } from "@alto-os/sdk";
 import { cloudTransport } from "@alto-os/sdk/statewire";
 import { AppName } from "alto-ui/app-name";
+import { markOf } from "alto-ui/as-seen";
 import { errorText } from "alto-ui/error-text";
 import { Confirm, Dialog, IconButton, Item, Menu, Notice, Sidebar, SidebarItem, SidebarSection, TabStrip, Toasts, Waiting, type Toast } from "alto-ui/kit";
 import { Code } from "alto-ui/kit/code";
@@ -88,8 +89,8 @@ function useEdits(project: Writes) {
     const timers = new Map<string, ReturnType<typeof setTimeout>>();
     /** Each file's writes, one after another: the next is over the text the last one left. */
     const sending = new Map<string, Promise<boolean>>();
-    /** The files with a write on its way. */
-    const writing = new Set<string>();
+    /** The files with a write on its way, and the text it brings. */
+    const writing = new Map<string, string>();
     /** The texts of each file's writes whose answers were lost: the project may have one of them. */
     const unsure = new Map<string, Set<string>>();
     /** The files whose writes went unanswered more than once in a row. */
@@ -121,7 +122,7 @@ function useEdits(project: Writes) {
           return true;
         }
         let version: string;
-        writing.add(id);
+        writing.set(id, edit.text);
         try {
           ({ version } = await latest.current.write(id, edit.text, edit.version));
         } catch (e) {
@@ -191,11 +192,11 @@ function useEdits(project: Writes) {
       },
       /** Ends a clash with the file as the project has it. */
       takeTheirs: (file: File) => drop(file.id),
-      /** Removes a file by `remove`, and what is typed in it. */
-      async remove(id: string, remove: () => Promise<unknown>) {
+      /** Removes a file by `remove`, and what is typed in it. `text`: what the project has; with a write of this page's on its way, it will have that. */
+      async remove(id: string, text: string, remove: (text: string) => Promise<unknown>) {
         removing.add(id);
         try {
-          await remove();
+          await remove(writing.get(id) ?? text);
         } finally {
           removing.delete(id);
         }
@@ -226,7 +227,7 @@ function useEdits(project: Writes) {
 
 function Project({ worker }: { worker: LiveWorker }) {
   const [transport] = useState(() => cloudTransport<State, Commands>(worker));
-  const { state, commands, connection } = useStatewire<State | undefined, Commands>({ transport, optimistic });
+  const { state, getState, commands, connection } = useStatewire<State | undefined, Commands>({ transport, optimistic });
   const canEdit = useCanWrite(worker);
   const [toasts, setToasts] = useState<Toast[]>([]);
   const toastId = useRef(LATE);
@@ -277,7 +278,14 @@ function Project({ worker }: { worker: LiveWorker }) {
   const [removing, setRemoving] = useState<{ open: boolean; file?: File }>({ open: false });
   /** The file whose other version is shown, where someone else changed the lines typed here. */
   const [comparing, setComparing] = useState<{ open: boolean; id?: string }>({ open: false });
-  const sending = useRef(false);
+  const sending = useRef<string>(undefined);
+  /** The name each file is being given here, by its id: another one given meanwhile is changed from that. */
+  const [given] = useState(() => new Map<string, string>());
+  // A dialog that waits for the project would cover the notice that says it is disconnected, and its Try again.
+  const stopped = connection.status === "stopped";
+  useEffect(() => {
+    if (stopped) setNaming((now) => ({ ...now, open: false }));
+  }, [stopped]);
 
   if (!files) return <Waiting connection={connection} worker={worker} what="project" />;
 
@@ -303,23 +311,38 @@ function Project({ worker }: { worker: LiveWorker }) {
   const compared = files.find((f) => f.id === comparing.id);
   const newFile = () => setNaming({ open: true, path: "" });
 
+  /** A file as it is now, with what was done to it here a moment ago. */
+  const fileNow = (file: File) => getState()?.files.find((f) => f.id === file.id) ?? file;
+  const remove = (file: File) => edits.remove(file.id, fileNow(file).text, (text) => commands.remove(file.id, markOf(text))).catch(say);
+
   async function name(e: FormEvent) {
     e.preventDefault();
     const path = naming.path.trim();
-    if (!path || sending.current) return;
-    sending.current = true;
+    // Pressed twice, it goes once; another name, or another file's, goes too while the last is on its way.
+    const asked = `${naming.file?.id ?? ""}:${path}`;
+    if (!path || sending.current === asked) return;
+    sending.current = asked;
     try {
-      if (naming.file) await commands.rename(naming.file.id, path);
-      else {
+      if (naming.file) {
+        const { id } = naming.file;
+        const saw = given.get(id) ?? naming.file.path;
+        given.set(id, path);
+        try {
+          await commands.rename(id, path, saw);
+        } finally {
+          if (given.get(id) === path) given.delete(id);
+        }
+      } else {
         const id = crypto.randomUUID();
         await commands.create(id, path);
         show(id);
       }
-      setNaming((now) => ({ ...now, open: false }));
+      // Still open with another name typed: the file has this one by then.
+      setNaming((now) => (now === naming ? { ...now, open: false } : now.file && now.file.id === naming.file?.id ? { ...now, file: { ...now.file, path } } : now));
     } catch (e) {
       say(e);
     } finally {
-      sending.current = false;
+      if (sending.current === asked) sending.current = undefined;
     }
   }
 
@@ -425,7 +448,7 @@ function Project({ worker }: { worker: LiveWorker }) {
         onOpenChange={(open) => setRemoving((now) => ({ ...now, open }))}
         title={`Remove ${removing.file ? nameOf(removing.file.path) : "this file"}?`}
         action="Remove"
-        onAction={() => edits.remove(removing.file!.id, () => commands.remove(removing.file!.id)).catch(say)}
+        onAction={() => void remove(removing.file!)}
       >
         It's gone for everyone on the project.
       </Confirm>

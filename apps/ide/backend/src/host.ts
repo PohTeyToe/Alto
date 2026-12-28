@@ -25,6 +25,7 @@
 import { resource } from "@assistant-ui/tap";
 import { canWrite, statewireFile, type FileEvents, type Sql as FileSql } from "@alto-os/sdk/statewire";
 import { StatewireReject, useStatewireCommands, useStatewireState } from "statewire/host";
+import { asSeen, markOf } from "alto-ui/as-seen";
 import { GivenTexts } from "alto-ui/given-texts";
 import { useEffect } from "react";
 import { tool, useMcpEvent, useMcpServer } from "statewire/mcp";
@@ -36,8 +37,10 @@ export type Commands = {
   create(id: string, path: string, text?: string): { id: string; path: string; version: string };
   /** `version`: the one `text` was changed from. Refused as `stale`, with a Stale, when the file has another. */
   write(id: string, text: string, version: string): { id: string; path: string; version: string };
-  rename(id: string, path: string): { id: string; path: string };
-  remove(id: string): { removed: string };
+  /** `saw`: the path it had on the page; a file somebody else has renamed since keeps its name. */
+  rename(id: string, path: string, saw?: string): { id: string; path: string };
+  /** `saw`: a mark (alto-ui/as-seen) of the text it had on the page; one with another text by then stays. */
+  remove(id: string, saw?: string): { removed: string };
 };
 /** A `stale` refusal's payload: the file as it is. */
 export type Stale = { text: string; version: string };
@@ -158,12 +161,13 @@ const IdeHost = resource((project: Project) => {
       project.events.emit("changed", { path: file.path, change: "written" }, this.caller);
       return { id, path: file.path, version: file.version };
     },
-    rename(id: string, path: string) {
+    rename(id: string, path: string, saw?: string) {
       if (!canWrite(this)) throw new StatewireReject("Only the project's owner and editors rename files.", { code: "forbidden" });
       const file = byId(id);
       if (!file) throw new StatewireReject("No such file.", { code: "not-found" });
       const to = pathOf(path);
       if (file.path === to) return { id, path: to };
+      if (!asSeen(file.path, saw)) throw new StatewireReject(`Someone has renamed that file since, so it stays ${file.path}.`, { code: "changed" });
       if (state.files.some((f) => f.path === to)) throw new StatewireReject(`${to} is here already.`, { code: "taken" });
       const from = file.path;
       project.files.rename(id, to);
@@ -171,12 +175,13 @@ const IdeHost = resource((project: Project) => {
       project.events.emit("changed", { path: to, change: "renamed", from }, this.caller);
       return { id, path: to };
     },
-    remove(id: string) {
+    remove(id: string, saw?: string) {
       if (!canWrite(this)) throw new StatewireReject("Only the project's owner and editors remove files.", { code: "forbidden" });
       // A file already gone answers as removed: the tool is idempotent, so a retry after a lost answer isn't an error.
       const file = byId(id);
       if (!file) return { removed: String(id) };
       const { id: removed, path } = file;
+      if (!asSeen(markOf(file.text), saw)) throw new StatewireReject(`Someone has changed ${path} since, so it stays.`, { code: "changed" });
       project.files.remove(removed);
       state.files = state.files.filter((f) => f.id !== removed);
       project.events.emit("changed", { path, change: "removed" }, this.caller);
