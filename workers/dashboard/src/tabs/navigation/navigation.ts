@@ -137,7 +137,8 @@ export function tabNavigation(id: string, stepKey: string, route: () => Route) {
       frame?.iframe.contentWindow?.postMessage({ type: "alto:own-history", own: route().active, pages: true }, frame.origin);
     },
     renamed() {
-      showInUrl(id, handoff || coming ? undefined : at, route().navigate, false);
+      // With no frame (the app is on its way back), or one still on its way to the step, the step's own page is the right one.
+      showInUrl(id, !frame || handoff || coming ? undefined : at, route().navigate, false);
     },
   };
 }
