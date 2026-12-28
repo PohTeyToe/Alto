@@ -6,19 +6,29 @@
   width: var(--size);
   height: var(--size);
   border-radius: 999px;
-  background: var(--press);
-  color: var(--ink);
+  background: var(--kit-press);
+  color: var(--kit-ink);
 }
 button.agent-dots:is(:hover, :focus-visible) {
-  background: color-mix(in srgb, var(--press), var(--ink) 7%);
+  background: color-mix(in srgb, var(--kit-press), var(--kit-ink) 7%);
 }
-.agent-dots > span {
+/* Over the page: as a pill is (controls.css, which has its look under the pointer too). */
+.agent-dots.is-pill {
+  background: var(--kit-surface);
+  box-shadow: var(--kit-shadow-pill);
+}
+/* On glass, which has the ground and the light (glass.css). */
+button.agent-dots.is-clear {
+  display: grid;
+  background: none;
+}
+.agent-dots > .agent-eyes {
   display: flex;
   gap: calc(var(--size) * 0.11);
   transition: translate 120ms ease-out;
 }
-.agent-dots.is-looking > span {
-  transition: translate 300ms var(--ease);
+.agent-dots.is-looking > .agent-eyes {
+  transition: translate 300ms var(--kit-ease);
 }
 .agent-dots i {
   width: calc(var(--size) * 0.17);
@@ -54,7 +64,7 @@ button.agent-dots:is(:hover, :focus-visible) {
   .agent-dots i {
     animation: none !important;
   }
-  .agent-dots > span {
+  .agent-dots > .agent-eyes {
     transition: none;
   }
 }

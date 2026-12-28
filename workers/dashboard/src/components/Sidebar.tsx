@@ -17,7 +17,7 @@ const WIDTH = 336;
 const LIMITS = [224, 588] as const;
 
 /**
- * Where the chat is. It opens over the page (`popup`: a floating panel over Alto's face, at any width), and from
+ * Where the chat is. It opens over the page (`popup`: a floating panel over Alto's eyes, at any width), and from
  * there a wide screen can put it in the sidebar instead (`dock`), where it stays, kept for this device as its width is, until it is
  * closed.
  */
@@ -79,7 +79,7 @@ export function AssistantButton({ open, always }: { open: boolean; always?: bool
 /**
  * The sidebar, in a panel under the header at the window's end (Panels.tsx UnderPanel): the person's assistant
  * (AssistantPanel.tsx), once it is docked there. A drag of its
- * edge sizes it. Until then the chat floats over Alto's face on Home, in a panel whose header has the button
+ * edge sizes it. Until then the chat floats over Alto's eyes on Home, in a panel whose header has the button
  * that docks it (not on a phone, which has no sidebar); Escape closes that. The chat is loaded when it first opens, and stays from then on.
  */
 export function ChatPanel({ sidebar, appUnder, tab }: { sidebar: ReturnType<typeof useSidebar>; /** An app is under the floating panel. */ appUnder: boolean; /** The tab in front, for the assistant. */ tab: string | undefined }) {
@@ -107,8 +107,8 @@ export function ChatPanel({ sidebar, appUnder, tab }: { sidebar: ReturnType<type
     <>
       {!phone && <UnderPanel at="right" clear={glass} label={label} open={panel} onOpen={setPanel} width={width} limits={LIMITS} onWidth={setWidth} className="chat-side" ref={card} />}
       {popup && !panel && (
-        // The chat before it is docked: a panel floating over the page's bottom right corner, above Alto's face on
-        // Home (36px, 14px up, 12px under the panel). It is a pane of glass under a fine edge, which shows where what is
+        // The chat before it is docked: a panel floating over the page's bottom right corner, above Alto's eyes on
+        // Home (32px, 18px up, 12px under the panel). It is a pane of glass under a fine edge, which shows where what is
         // over it is clear (AssistantPanel.tsx `glass`). Its 520px is cut to what fits
         // under the header.
         <div

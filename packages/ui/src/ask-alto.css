@@ -1,31 +1,11 @@
-/* Ask Alto (ask-alto.tsx), after aiellie.apps' Decks: its bubble in the window's lower right corner, and the card it opens
+/* Ask Alto (ask-alto.tsx), after aiellie.apps' Decks: its bubble (the kit's AgentDots) in the window's lower right corner, and the card it opens
    there. In a narrow window the card is as wide as the window. An app with a panel at the right moves both aside for it. */
 .chat-bubble {
   position: absolute;
   right: 16px;
   bottom: 16px;
   z-index: 20;
-  display: grid;
-  place-items: center;
-  width: 36px;
-  height: 36px;
-  border-radius: 999px;
-  background: var(--surface);
-  box-shadow: var(--shadow-card);
-  color: var(--ink);
   transition: right 300ms var(--ease);
-}
-/* Alto's face is all of it: its eyes are the ground under it. */
-.chat-bubble > svg {
-  transition: scale 200ms var(--ease);
-}
-.chat-bubble:is(:hover, :focus-visible) > svg {
-  scale: 1.06;
-}
-@media (prefers-reduced-motion: reduce) {
-  .chat-bubble > svg {
-    transition: none;
-  }
 }
 /* It has answered meanwhile: a dot. It is working: a spinner in the dot's place. */
 .chat-news {

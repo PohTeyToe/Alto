@@ -17,13 +17,15 @@ import { closeSide, isWide, openDraftBeside, openFromApp, pruneSide, setMain, si
 import { appManifest } from "./lib/hosted";
 import { BesidePageContext, HomeBar, HomePanelsProvider, TellPanePanels, usePagePanels, type PanePanels } from "./components/PagePanels";
 import { loadMenus } from "./components/Menu";
+import { AgentDots } from "alto-ui/kit/agent-dots";
 import { AltoFace } from "./components/AltoFace";
+import { Tooltip } from "./components/Tooltip";
 import { TabMenu, showAgent } from "./tabs/TabMenu";
 import { TabIcon, tabHref, useCloseTab } from "./tabs/TabParts";
 import { AllTabs, type AllTabsHandle } from "./tabs/AllTabs";
 import { useLeftPages } from "./components/LiveTab";
 import { PEEK_OUT_MS, TabPreview, type Peek } from "./tabs/TabPreview";
-import { AgentDots } from "./components/AgentDots";
+import { AgentDots as AgentMark } from "./components/AgentDots";
 import { PinnedAgents } from "./components/PinnedAgents";
 import { useFileAgents, useTabFile } from "./lib/file-agents";
 import { AssistantButton, ChatPanel, useSidebar } from "./components/Sidebar";
@@ -129,6 +131,9 @@ export function Layout() {
   dockNow.current = sidebar.dock;
   // Alto's own sidebar, in a panel under the header at the window's start: where to go (NavSidebar.tsx).
   const nav = useNavSidebar(sidebar.phone, NATIVE_BAR);
+  /** The assistant's button in the corner, whoever it is. */
+  const face = { className: "p-0 border-0 outline-none", "aria-expanded": sidebar.popup, onClick: sidebar.toggle };
+  const clear = useSyncExternalStore(onThemeChanged, glassParts);
   const [wide, setWide] = useState(isWide);
   useEffect(() => {
     const resize = () => setWide(isWide());
@@ -379,7 +384,7 @@ export function Layout() {
   // As the window's title bar the header is 40px, as high as the browser's and macOS's own, so what is in it is level with the window's buttons.
   const titleBar = useTitleBar();
   const headerH = NATIVE_BAR ? "0px" : titleBar ? "40px" : "calc(43px + var(--safe-top))";
-  const headerGlass = useSyncExternalStore(onThemeChanged, glassParts).header;
+  const headerGlass = clear.header;
   const sidebarFloating = useSyncExternalStore(onThemeChanged, sidebarFloats);
   // Beside an open panel the page keeps to the room that is left: up to a flat sidebar's line, and 8px from a card.
   const beside = { marginLeft: nav.open ? nav.width + (sidebarFloating ? 16 : 0) : 0, marginRight: sidebar.panel ? sidebar.width + 16 : 0 };
@@ -527,18 +532,26 @@ export function Layout() {
         <div className="contents" inert={nav.sheet}>
           <ChatPanel sidebar={sidebar} appUnder={appUnder} tab={active ?? draftAt(location.pathname) ?? pageTab ?? (onHome ? HOME_TAB_ID : undefined)} />
         </div>
-      {/* The assistant in the bottom right corner of the shell's own pages, a new tab's and a start page among them, Alto's face or the app's icon, which opens the app in its small panel over it (Sidebar.tsx). Not over an open app, nor while the panel is docked. */}
+      {/* The assistant in the bottom right corner of the shell's own pages, a new tab's and a start page among them, Alto's eyes or the app's icon, as high as the person's pill, which opens the app in its small panel over it (Sidebar.tsx). Not over an open app, nor while the panel is docked. */}
       {(!inApp || onPane) && !thisMac && !sidebar.panel && !allTabs && !homeSheet && !pageBeside.sheet && !(onPane && panePanels.sheet) && (
-        <button
-          type="button"
-          inert={nav.sheet}
-          className="chat-face fixed right-[calc(16px_+_var(--beside))] motion-safe:[transition:right_300ms_var(--kit-ease)] [.shell:has(.panel-edge[data-sizing=drag])_&]:[transition:none] bottom-[calc(14px_+_var(--safe-bottom))] z-30 size-10 [--icon:40px] [&_.icon-tile]:rounded-full p-0 border-0 rounded-full bg-transparent [box-shadow:var(--kit-shadow-pill)] outline-none"
-          aria-label={askName(assistant)}
-          aria-expanded={sidebar.popup}
-          onClick={sidebar.toggle}
-        >
-          {picked ? <AppIcon name={picked.name} icon={picked.icon} appKey={picked.key} /> : <AltoFace size={40} />}
-        </button>
+        <div className="chat-face fixed flex right-[calc(16px_+_var(--beside))] motion-safe:[transition:right_300ms_var(--kit-ease)] [.shell:has(.panel-edge[data-sizing=drag])_&]:[transition:none] bottom-[calc(18px_+_var(--safe-bottom))] z-30" inert={nav.sheet}>
+          {/* Beside it: over it is the panel. */}
+          <Tooltip
+            side="left"
+            shortcut={assistant ? "mod+." : undefined}
+            trigger={
+              picked ? (
+                <button type="button" {...face} className={`${face.className} size-8 rounded-full bg-transparent shadow-kit-pill [--icon:32px] [&_.icon-tile]:rounded-full`} aria-label={askName(assistant)}>
+                  <AppIcon name={picked.name} icon={picked.icon} appKey={picked.key} />
+                </button>
+              ) : (
+                <AgentDots pill glass={clear.ask} label={askName(assistant)} {...face} />
+              )
+            }
+          >
+            {askName(assistant)}
+          </Tooltip>
+        </div>
       )}
       {/* The person, or a guest's Sign in, in the other corner of the same pages. A new tab's page and a start page have it themselves. */}
       {!NATIVE_BAR && !thisMac && !inApp && (
@@ -872,7 +885,7 @@ function AppTab({ id, active, reorder, onPick, peeked, onPeek, onMenu }: { id: s
           onPointerDown={(e) => e.stopPropagation()}
           onClick={() => showAgent(agent.id)}
         >
-          <AgentDots />
+          <AgentMark />
         </button>
       )}
       {file && appManifest(file.app).mcp === true && !guestOf(accountNow()) && (

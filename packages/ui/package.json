@@ -56,6 +56,8 @@
     "./keys": "./src/keys.ts",
     "./refused-caret": "./src/refused-caret.ts",
     "./kit": "./src/kit/index.tsx",
+    "./kit/agent-dots": "./src/kit/agent-dots.tsx",
+    "./kit/agent-dots.css": "./src/kit/agent-dots.css",
     "./kit/activity-graph": "./src/kit/activity-graph.tsx",
     "./kit/calendar": "./src/kit/calendar.tsx",
     "./kit/chart": "./src/kit/chart.tsx",

@@ -5,7 +5,7 @@
 import { createContext, useContext, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type ComponentProps, type MouseEvent, type ReactNode, type RefObject } from "react";
 import { createPortal } from "react-dom";
 import { listApps, onAppsChanged, setAppsOrder, type AppSummary } from "../lib/apps";
-import { useAssistant } from "../lib/assistant";
+import { pickedApp, useAssistant } from "../lib/assistant";
 import { mine } from "../lib/brought";
 import { useStoreAccess } from "../lib/catalog";
 import { openApp } from "../lib/files";
@@ -387,6 +387,8 @@ export function Choice<T extends string>({ label, value, options, onChange }: { 
 function Customize({ children }: { children: ReactNode }) {
   const group = useId();
   const motion = useSyncExternalStore(onThemeChanged, backgroundMotion);
+  // An app in Alto's place shows its own icon there, which is not of glass.
+  const own = !pickedApp(useAssistant());
   const glassGroup = useId();
   const glass = useSyncExternalStore(onThemeChanged, glassParts);
   const floats = useSyncExternalStore(onThemeChanged, sidebarFloats);
@@ -418,7 +420,7 @@ function Customize({ children }: { children: ReactNode }) {
       )}
       <section aria-labelledby={glassGroup}>
         <h3 id={glassGroup} className={sectionName}>Glass</h3>
-        {GLASS.filter((part) => !(phone && part.value === "sidebar")).map((part) => (
+        {GLASS.filter((part) => !(phone && part.value === "sidebar") && (own || part.value !== "ask")).map((part) => (
           <SwitchRow key={part.value} label={part.label} on={glass[part.value]} onChange={(on) => setGlass(part.value, on)} />
         ))}
       </section>

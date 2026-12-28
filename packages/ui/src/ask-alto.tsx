@@ -10,7 +10,7 @@ import { ACCEPT, attach } from "./attach";
 import { canDictate, dictate } from "./dictate";
 import { errorText } from "./error-text";
 import { commitFirst, composing, escapes } from "./keys";
-import { ComposerFiles, Icon, IconButton, keep, Notice, ShimmerText, Tip, Trace, TraceStep, type ComposerFile } from "./kit";
+import { AgentDots, ComposerFiles, Icon, IconButton, keep, Notice, ShimmerText, Tip, Trace, TraceStep, type ComposerFile } from "./kit";
 import { AltoLogo } from "./kit/logos";
 import { Float, linkIcon, menuKey, useAt, type SignRow } from "./kit/sign-menu";
 import { useFoot } from "./use-foot";
@@ -59,10 +59,9 @@ export const AskAlto = memo(function AskAlto({ assistant, about, starts, placeho
   if (!open)
     return (
       <Tip label={busy ? "Alto is working" : "Ask Alto"} side="left">
-        <button ref={bubble} type="button" className="chat-bubble" aria-label={busy ? "Ask Alto: working" : news ? "Ask Alto: answered" : "Ask Alto"} onClick={() => assistant.set({ open: true, news: false })}>
-          <Icon name={AltoLogo} size={36} />
+        <AgentDots ref={bubble} pill looking={busy} className="chat-bubble" label={busy ? "Ask Alto: working" : news ? "Ask Alto: answered" : "Ask Alto"} onClick={() => assistant.set({ open: true, news: false })}>
           {(busy || news) && <span className="chat-news">{busy && <span className="spin chat-spin" />}</span>}
-        </button>
+        </AgentDots>
       </Tip>
     );
   const away = (keys: boolean) => {

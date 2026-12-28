@@ -7,9 +7,9 @@
 // tips off.
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type CSSProperties, type ReactNode } from "react";
 import { createPortal } from "react-dom";
+import { AgentDots } from "alto-ui/kit/agent-dots";
 import { pickedApp, useAssistant } from "../lib/assistant";
 import { setHomeView } from "../lib/home-view";
-import { AltoFace } from "./AltoFace";
 import { Icon } from "./Icon";
 
 const homeTips = "home-tips fixed z-15 w-62 h-47 p-0 border-0 rounded-lg [background:none] text-ink [font-family:inherit] [font-weight:inherit] [font-style:inherit] text-ui leading-ui text-start cursor-pointer outline-none [-webkit-tap-highlight-color:transparent] opacity-0 invisible [translate:0_8px] [scale:0.96] [transition:opacity_80ms_ease-out,translate_80ms_ease-out,scale_80ms_ease-out,visibility_0s_80ms] data-on:opacity-100 data-on:visible data-on:[translate:none] data-on:[scale:none] data-on:[transition:opacity_150ms_var(--kit-ease),translate_150ms_var(--kit-ease),scale_150ms_var(--kit-ease)] motion-reduce:[transition:none]! motion-reduce:[animation:none]!";
@@ -188,11 +188,11 @@ function tips(touch: boolean): Tip[] {
     },
     {
       title: "Ask Alto",
-      text: "Alto's face, in the corner, opens a chat with the assistant.",
+      text: "Alto's eyes, in the corner, opens a chat with the assistant.",
       art: (
-        // Ask Alto: its face, and what it asks.
+        // Ask Alto: its eyes, and what it asks.
         <span className={`${tipArt} tip-alto gap-2`}>
-          <AltoFace size={32} />
+          <AgentDots pill label="Alto" />
           <span className="tip-bubble h-7 py-0 px-3 rounded-full bg-kit-surface shadow-kit-pill text-caption leading-[28px] [transform-origin:0_50%] [.home-tips[data-on]_.home-tip:not([aria-hidden])_&]:[--from-o:0] [.home-tips[data-on]_.home-tip:not([aria-hidden])_&]:[--from-s:0.9] [.home-tips[data-on]_.home-tip:not([aria-hidden])_&]:[animation:tip-in_200ms_var(--kit-ease)_600ms_both]">What do you want to make?</span>
         </span>
       ),
@@ -246,7 +246,7 @@ export const useTipsLeft = () =>
  * `onShows`: told what the top tip has Home put up (a tip's `shows`), and nothing once it is no more the top one or the tips are off.
  */
 export function Tips({ on, onShows }: { on: boolean; onShows?: (what: TipShows) => void }) {
-  // Ask Alto's is about its face, which an assistant of the person's own replaces.
+  // Ask Alto's is about its eyes, which an assistant of the person's own replaces.
   const own = !!pickedApp(useAssistant());
   const list = useMemo(() => tips(matchMedia("(pointer: coarse)").matches).filter((t) => !own || t.title !== "Ask Alto"), [own]);
   const [gone, setTop] = useState(0);

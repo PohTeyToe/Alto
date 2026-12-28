@@ -66,7 +66,7 @@ function Pin({ pin: { session, here }, file, app }: { pin: PinnedAgent; file: Ta
     <>
       <button
         type="button"
-        className={`${barButton} pinned-agent max-w-40 min-w-0 aria-pressed:bg-kit-tint aria-pressed:text-kit-on-tint [&[aria-pressed='true']_.agent-dots>span]:bg-current aria-busy:opacity-60`}
+        className={`${barButton} pinned-agent max-w-40 min-w-0 aria-pressed:bg-kit-tint aria-pressed:text-kit-on-tint [&[aria-pressed='true']_.agent-mark>span]:bg-current aria-busy:opacity-60`}
         aria-label={label}
         title={where ? `${label} (${where})` : label}
         aria-pressed={file ? here : undefined}

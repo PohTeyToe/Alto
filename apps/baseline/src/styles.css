@@ -180,7 +180,7 @@
 
 /* Ask Alto (alto-ui/ask-alto.css): level with what adds a note, and the notes make room for it once it is open. */
 body .chat-bubble {
-  bottom: 22px;
+  bottom: 24px;
 }
 @media (min-width: 721px) {
   body:has(.chat) .page {

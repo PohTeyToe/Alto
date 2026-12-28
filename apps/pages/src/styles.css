@@ -9,7 +9,7 @@
   --glass: color-mix(in srgb, var(--surface) 62%, transparent);
   --glass-blur: blur(24px) saturate(1.6);
 }
-[data-glass] :is(.pill, .panel, .dialog, .confirm, .pop, .toast:not(.is-problem)) {
+[data-glass] :is(.pill, .agent-dots.is-pill, .panel, .dialog, .confirm, .pop, .toast:not(.is-problem)) {
   background: var(--glass);
   -webkit-backdrop-filter: var(--glass-blur);
   backdrop-filter: var(--glass-blur);
@@ -86,8 +86,7 @@
   left: 16px;
   z-index: 20;
   justify-content: center;
-  width: 36px;
-  height: 36px;
+  width: 32px;
   padding: 0;
   transition: left 300ms var(--ease);
 }

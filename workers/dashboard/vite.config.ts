@@ -58,7 +58,7 @@ export default defineConfig(() => ({
     // Before Tailwind, which would put a kit sheet's @imports in it.
     scopedCss,
     // The CSS a piece of the kit imports is for apps. The shell names the kit's sheets it takes (src/tailwind.css), and has
-    // classes by the same names (settings, agent-dots), which the dev server, where every piece is loaded, would restyle.
+    // classes by the same names (settings), which the dev server, where every piece is loaded, would restyle.
     {
       name: "alto:no-piece-css",
       enforce: "pre",

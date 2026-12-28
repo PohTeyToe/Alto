@@ -49,6 +49,7 @@ export const GLASS = [
   { value: "sidebar", label: "Sidebar", glass: true },
   { value: "chat", label: "Chat", glass: false },
   { value: "panels", label: "Customize and Apps", glass: false },
+  { value: "ask", label: "Ask Alto", glass: false },
 ] as const;
 export type GlassPart = (typeof GLASS)[number]["value"];
 /** Where it keeps the choice for each: "on" or "off", none being what it starts as. */

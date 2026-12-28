@@ -15,6 +15,8 @@
   --kit-press: #ebebeb;
   --kit-shadow-pill: 0 0 0 1px #0000000d, 0 4px 16px #0000000d;
   --kit-shadow-menu: 0 8px 12px #00000014, 0 0 0 0.5px #00000012;
+  /* The light at the edge of glass, and its shadow. */
+  --kit-shadow-glass: inset 1px 1px 1px -0.5px #ffffffe6, inset -1px -1px 1px -0.5px #ffffffb3, inset 0 0 8px #ffffff59, 0 0 0 0.5px #0000001a, 0 8px 24px #0000001f;
   /* A menu's corners, and what its glass does to what is under it. */
   --kit-menu-radius: 18px;
   --kit-menu-blur: blur(24px) saturate(1.4);
@@ -47,6 +49,7 @@
     --kit-press: #ffffff21;
     --kit-shadow-pill: 0 0 0 1px #ffffff12, 0 4px 16px #00000047;
     --kit-shadow-menu: 0 8px 20px #00000066, 0 0 0 0.5px #ffffff2b;
+    --kit-shadow-glass: inset 1px 1px 1px -0.5px #ffffff73, inset -1px -1px 1px -0.5px #ffffff40, inset 0 0 8px #ffffff14, 0 0 0 0.5px #00000066, 0 8px 24px #00000066;
     --kit-ink: #f3f3f3;
     --kit-ink-2: #b0b0b0;
     --kit-ink-4: #6a6a6a;
@@ -70,6 +73,7 @@
   --kit-press: #ffffff21;
   --kit-shadow-pill: 0 0 0 1px #ffffff12, 0 4px 16px #00000047;
   --kit-shadow-menu: 0 8px 20px #00000066, 0 0 0 0.5px #ffffff2b;
+  --kit-shadow-glass: inset 1px 1px 1px -0.5px #ffffff73, inset -1px -1px 1px -0.5px #ffffff40, inset 0 0 8px #ffffff14, 0 0 0 0.5px #00000066, 0 8px 24px #00000066;
   --kit-ink: #f3f3f3;
   --kit-ink-2: #b0b0b0;
   --kit-ink-4: #6a6a6a;

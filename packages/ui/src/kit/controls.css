@@ -14,7 +14,8 @@
   background: var(--kit-surface);
   box-shadow: var(--kit-shadow-pill);
 }
-button.pill:is(:hover, :focus-visible, [data-open]) {
+button.pill:is(:hover, :focus-visible, [data-open]),
+button.agent-dots.is-pill:is(:hover, :focus-visible, [aria-expanded="true"]) {
   background: light-dark(#f3f3f3, #333333);
 }
 button.pill[aria-disabled="true"] {
