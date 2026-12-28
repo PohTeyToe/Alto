@@ -31,7 +31,7 @@ import { fileName } from "./shown-name";
 import { say } from "./say";
 import { SO_FAR_MS } from "../files/partial-results";
 import { parseUpdateManifest, pickUpdate } from "../../../../packages/app-bundle/src/swbn/updates";
-import { canMakeOnHosts, classesOf, createFile, lastPlace, newHosts, newOnHost, rememberPlace } from "./picker";
+import { canMakeOnHosts, classesOf, createFile, lastPlace, newHosts, newOnHost, rememberPlace } from "../files/picker";
 import { noteDraft, startsAsDraft, takeBlank } from "../drafts/drafts";
 import { getTabs } from "./tabs";
 import { startId } from "./tab-ids";

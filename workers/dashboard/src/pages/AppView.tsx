@@ -82,7 +82,7 @@ import { stepTo } from "../start/become";
 import { ConfirmDialog } from "../components/HomeSheets";
 import { ForkButton } from "../fork/ForkButton";
 import { Button, ghostButton } from "../components/Button";
-import { accountNeeded } from "../lib/picker";
+import { accountNeeded } from "../files/picker";
 import { Icon } from "../components/Icon";
 import { background } from "../lib/stale-chunks";
 import { OpenedBar } from "../components/OpenedBar";

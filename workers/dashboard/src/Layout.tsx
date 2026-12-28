@@ -41,7 +41,7 @@ import { OPEN_DRAFT, type DraftShown } from "./lib/shell-actions";
 import { anyPrompt, onAnyPrompt } from "./lib/prompt-kinds";
 import { glassParts, onThemeChanged, sidebarFloats, toggleTheme } from "./lib/theme";
 import { onThisMac, useTitleBar, windowBar } from "./lib/alto-desktop";
-import { currentPick, onPicks } from "./lib/picker";
+import { currentPick, onPicks } from "./files/picker";
 import { saveTab } from "./drafts/drafts";
 import { SaveDraft } from "./drafts/SaveDraft";
 import { Said } from "./components/Said";
@@ -70,7 +70,7 @@ function DraftsLeft() {
 const TabTools = lazy(() => import("./tabs/TabTools").then((m) => ({ default: m.TabTools })));
 const DraftBeside = lazy(() => import("./pages/DraftBeside").then((m) => ({ default: m.DraftBeside })));
 const StoreInfo = lazy(() => import("./components/StoreInfo").then((m) => ({ default: m.StoreInfo })));
-const FilePicker = lazy(() => import("./components/FilePicker").then((m) => ({ default: m.FilePicker })));
+const FilePicker = lazy(() => import("./files/FilePicker").then((m) => ({ default: m.FilePicker })));
 const ShareSheet = lazy(() => import("./share/ShareSheet").then((m) => ({ default: m.ShareSheet })));
 const SignInProblem = lazy(() => import("./components/SignInProblem").then((m) => ({ default: m.SignInProblem })));
 const PermissionPrompts = lazy(() => import("./permissions/PermissionPrompts").then((m) => ({ default: m.PermissionPrompts })));
