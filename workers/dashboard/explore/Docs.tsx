@@ -308,7 +308,8 @@ function Body({ doc, chapter, onDrawn }: { doc: Doc; chapter: ReturnType<typeof 
       from.current = document.activeElement;
       return;
     }
-    toHeading(location.hash, from.current);
+    // With a cached chapter there was no wait. Focus is still on the control that opened the section.
+    toHeading(location.hash, from.current ?? document.activeElement);
     onDrawn(doc);
   }, [doc, onDrawn, pages]);
   return pages ? <ArticleBody html={pages[doc.slug]!} enhance={decorateBlock} /> : <Waiting />;
