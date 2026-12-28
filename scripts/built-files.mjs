@@ -63,9 +63,12 @@ async function each(items, n, work) {
   if (failed) throw failed.reason;
 }
 
-/** The hashed files of the build in `dist`, by the path they're served at (their key in the bucket). */
+/**
+ * The hashed files of the build in `dist`, by the path they're served at (their key in the bucket). Not their compressed
+ * copies (scripts/brotli.ts): a version answers with its own, and another's file comes from here as it is.
+ */
 export function builtFiles(dist) {
-  return ["assets", "explore/assets"].flatMap((dir) => readdirSync(join(dist, dir)).map((name) => `${dir}/${name}`)).map((key) => {
+  return ["assets", "explore/assets"].flatMap((dir) => readdirSync(join(dist, dir)).filter((name) => !name.endsWith(".br")).map((name) => `${dir}/${name}`)).map((key) => {
     if (!HASHED_FILE.test(`/${key}`) || !TYPES[extname(key)]) throw new Error(`built-files: ${key} isn't a hashed file of a known type (scripts/built-files.mjs TYPES, workers/dashboard/built-files.ts).`);
     return key;
   });
