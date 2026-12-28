@@ -23,7 +23,7 @@
 // checks that origin, and has no salt.
 import { getApp, movedFromOf, updateApp, type InstalledApp } from "./apps";
 import { META, done, req, transaction } from "./db";
-import { toBase64Url } from "./swbn/keys";
+import { toBase64Url } from "../../../../packages/app-bundle/src/swbn/keys";
 import { copyKey, labelIn, labelInSalted, legacyCopyKey, legacyLabelInSalted, SALT_RE, takesSalt } from "./swbn/identity";
 import { sandboxOrigin } from "./sandbox";
 import { hiddenBootFrame } from "./sandbox-frame";

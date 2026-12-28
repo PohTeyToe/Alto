@@ -1,4 +1,4 @@
-import { toBase64Url } from "../dashboard/src/lib/swbn/keys";
+import { toBase64Url } from "../../packages/app-bundle/src/swbn/keys";
 import { isPlatformHeader } from "../dashboard/src/lib/cloud-headers";
 // Signed URLs: an app's LiveWorker asks for a URL of one path under its own file's
 // address (env.alto.signUrl), and the edge lets GET and HEAD of exactly that path through until it expires, with no

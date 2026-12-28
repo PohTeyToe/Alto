@@ -12,7 +12,7 @@
 // A `key` beside them (CLIs before Dec 13 send their public key) is not needed and not read.
 // They come with no sign-in, so a network sends 30 an hour and 200 a day at most (livefile.ts FileQuota).
 // Each upload replaces every secret and answers { rev, names, removed? } (names only); its iat must be newer than the last. The cloud keeps them sealed (AppStore.secrets).
-import { fromBase64 } from "../dashboard/src/lib/swbn/keys";
+import { fromBase64 } from "../../packages/app-bundle/src/swbn/keys";
 import { signedByDid } from "./deploy";
 
 const SECRETS_TYPE = "appos-secrets"; // signed by the CLI, so its "appos" stays from before the Alto rename

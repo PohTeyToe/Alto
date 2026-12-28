@@ -4,7 +4,7 @@
 // made for this page's origin, and its salt when it brings one.
 import { asTrust, bundleUrlId, chainOf, copyKey, labelIn, labelInChain, parseDid, SALT_RE, takesSalt, type Trust } from "../../../workers/dashboard/src/lib/swbn/identity.ts";
 import { normalizeAppUrl } from "../../../workers/dashboard/src/lib/remote.ts";
-import { toBase64Url } from "../../../workers/dashboard/src/lib/swbn/keys.ts";
+import { toBase64Url } from "../../app-bundle/src/swbn/keys.ts";
 import { confirmTrust, hiddenBootFrame, warmSandboxOrigin } from "../../../workers/dashboard/src/lib/sandbox-frame.ts";
 import { bytesHash, innerBundle } from "../../../workers/dashboard/src/lib/swbn/integrity.ts";
 import { sha256Hex } from "../../../workers/dashboard/src/lib/swbn/digest.ts";

@@ -16,7 +16,7 @@ import { accountResource, decisionPut, type Clicked } from "./account-resource";
 import { loadAccount, notifications, onAccount } from "./cloud";
 import { META, committed, req, store } from "./db";
 import { isIos, isStandalone } from "./pwa";
-import { fromBase64 } from "./swbn/keys";
+import { fromBase64 } from "../../../../packages/app-bundle/src/swbn/keys";
 import { standing } from "./ai-account";
 import { pushDeviceId, type PushDeviceSummary, type PushPolicy, type PushSummary } from "../../../cloud/push";
 import { cloudWord } from "./live-workers/hosts";

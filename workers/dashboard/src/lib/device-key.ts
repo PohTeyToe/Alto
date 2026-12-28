@@ -20,7 +20,7 @@ import { randomId } from "../../../cloud/b64";
 import { loadAccount } from "./cloud";
 import { keepShellPasskey, shellKey, shellPasskey, type ShellPasskey } from "./kept";
 import { newPasskey, passkeySign } from "./passkey";
-import { toBase64Url } from "./swbn/keys";
+import { toBase64Url } from "../../../../packages/app-bundle/src/swbn/keys";
 import { cloudWord } from "./live-workers/hosts";
 
 const personNow = async (): Promise<string> => {

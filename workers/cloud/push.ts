@@ -8,7 +8,7 @@
 // and says how to set it. Without it the cloud keeps notices and pushes none. A new key ends every device's
 // subscription: each gets nothing until its person turns notifications on there again.
 import { decide, stricterGrant, type By, type Ledger } from "./decided";
-import { fromBase64, toBase64Url } from "../dashboard/src/lib/swbn/keys.ts";
+import { fromBase64, toBase64Url } from "../../packages/app-bundle/src/swbn/keys.ts";
 
 /** The most plaintext one push carries: 4096 bytes, less aes128gcm's header (86), its tag (16) and its delimiter (RFC 8291 §4). */
 export const PUSH_MAX_BYTES = 3993;

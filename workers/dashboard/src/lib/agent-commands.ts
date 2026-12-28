@@ -16,7 +16,7 @@ import { loadAccount } from "./cloud";
 import { connection } from "./db.ts";
 import { deviceCode, deviceKey } from "./device-key";
 import { nameFor } from "./storage-move";
-import { toBase64Url } from "./swbn/keys";
+import { toBase64Url } from "../../../../packages/app-bundle/src/swbn/keys";
 import { cloudWord } from "./live-workers/hosts";
 
 export interface CommandFile {

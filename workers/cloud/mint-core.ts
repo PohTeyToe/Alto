@@ -18,7 +18,7 @@
 //   relist    the catalog and the feed offer it again, at production as it is then.
 import { BundleBuilder, Bundle } from "wbn";
 import { mintDid, SLUG } from "./mint-did";
-import { toMultikey, type PublicKey } from "../dashboard/src/lib/swbn/keys";
+import { toMultikey, type PublicKey } from "../../packages/app-bundle/src/swbn/keys";
 import { publicHeritage } from "../dashboard/src/lib/heritage";
 import { manifestPath } from "../dashboard/src/lib/swbn/manifest";
 import { pathOfUrl } from "../dashboard/src/lib/swbn/wbn";

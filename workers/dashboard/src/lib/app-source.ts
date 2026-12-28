@@ -19,7 +19,7 @@
 // (asDidSource), the DID from the bundle (bundleId) or, failing that, from the build's URL, which names it.
 import type { AppSource } from "./apps";
 import type { SignedBundle } from "./swbn/integrity.ts";
-import { parseKey } from "./swbn/keys.ts";
+import { parseKey } from "../../../../packages/app-bundle/src/swbn/keys.ts";
 import { BUNDLE_BY_HASH, BUNDLES_ORIGIN } from "./bundle-url.ts";
 import { browserDidFetch } from "./swbn/did-fetch.ts";
 import { didKeyFor, parseDid, updateFeedsFromDidDocument } from "./swbn/identity.ts";

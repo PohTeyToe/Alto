@@ -10,7 +10,7 @@ import { cleanText } from "../dashboard/src/lib/shown-name.ts";
 import { randomId } from "./b64.ts";
 import { cleanHandle } from "../dashboard/src/lib/handles.ts";
 import { isPublicHost } from "../dashboard/src/lib/swbn/identity.ts";
-import { fromBase64, toBase64Url } from "../dashboard/src/lib/swbn/keys.ts";
+import { fromBase64, toBase64Url } from "../../packages/app-bundle/src/swbn/keys.ts";
 import type { Role } from "../dashboard/src/lib/live-workers/model.ts";
 
 export const OAUTH = {

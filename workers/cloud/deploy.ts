@@ -5,7 +5,7 @@
 import { sha256Hex } from "../dashboard/src/lib/swbn/digest";
 import { allowedKeys, checkIdentity, labelForId, parseDid, type VerifiedIdentity } from "../dashboard/src/lib/swbn/identity";
 import { parseSignedBundle, verifyOne } from "../dashboard/src/lib/swbn/integrity";
-import { parseKey } from "../dashboard/src/lib/swbn/keys";
+import { parseKey } from "../../packages/app-bundle/src/swbn/keys";
 import { manifestInfo, type Api, type BackendInfo, type Heritage, type ConnectionsInfo, type OpenWebInfo, type ServerInfo } from "../dashboard/src/lib/swbn/manifest";
 import type { RoleName } from "../../packages/app-bundle/src/app-roles";
 import { checkAllFiles, RangeBundle, rangeManifest, readHead, truncated, verifyHead, type RangeHead, type RangeSource } from "../dashboard/src/lib/swbn/range";

@@ -32,7 +32,7 @@ import { liveWorkerId, purgeAt, trashExpired, type GrantRole, type Role } from "
 import { loggedAlarm } from "./alarm-error";
 import { aiKeysSecret, keysKey, openKey, sealKey } from "./ai-keys";
 import { readRequestCapped } from "./bodies";
-import { fromBase64 } from "../dashboard/src/lib/swbn/keys";
+import { fromBase64 } from "../../packages/app-bundle/src/swbn/keys";
 import { fail, json } from "./answers";
 import { mintBundlesInUse } from "./mint";
 import { SecretsError, verifySecrets } from "./secrets";

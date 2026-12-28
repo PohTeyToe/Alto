@@ -19,7 +19,7 @@ import { mayListFiles } from "./public-apps";
 import { shownName } from "./shown-name";
 import { asTheyCome } from "../files/partial-results";
 import { parseDid } from "./swbn/identity";
-import { toBase64Url } from "./swbn/keys";
+import { toBase64Url } from "../../../../packages/app-bundle/src/swbn/keys";
 
 
 /** An app file and the Home file it is, which never leaves the shell. */

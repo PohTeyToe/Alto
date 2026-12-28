@@ -9,7 +9,7 @@
 import { deviceHeaders } from "../../../packages/cli/src/auth.ts";
 import { innerBundle, toAppBundle } from "../../../workers/dashboard/src/lib/swbn/integrity.ts";
 import { withSignatures } from "../../../packages/app-bundle/src/swbn/sections.ts";
-import { fromBase64 } from "../../../workers/dashboard/src/lib/swbn/keys.ts";
+import { fromBase64 } from "../../../packages/app-bundle/src/swbn/keys.ts";
 import { readManifest } from "../../../workers/dashboard/src/lib/swbn/manifest.ts";
 
 export const MINT_HOST = process.env.MINT_HOST || "https://appos.assistant-ui.workers.dev";

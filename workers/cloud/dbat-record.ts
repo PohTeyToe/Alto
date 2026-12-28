@@ -21,7 +21,7 @@
 //
 // An app presents its token to this host's app backends itself (verifyDbatToken; workers/cloud/app-entry.ts), from the
 // origin it was handed to, so its calls never pass through the shell.
-import { toBase64Url, fromBase64 } from "../dashboard/src/lib/swbn/keys.ts";
+import { toBase64Url, fromBase64 } from "../../packages/app-bundle/src/swbn/keys.ts";
 import { parseDid } from "../dashboard/src/lib/swbn/identity.ts";
 import { TokenError, signPlatformJwt, verifyPlatformJwt, type SigningKey, type VerifyingKey } from "./token.ts";
 

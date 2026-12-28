@@ -33,7 +33,7 @@ import { providerOf } from "./providers";
 import { parseConnections } from "../dashboard/src/lib/swbn/manifest";
 import { type AiDecision, type AiSummary, type SpendLimit } from "../dashboard/src/lib/ai-spend";
 import { MAX_UPLOAD_BYTES, SECRETS_TOO_BIG } from "./secrets";
-import { fromBase64 } from "../dashboard/src/lib/swbn/keys";
+import { fromBase64 } from "../../packages/app-bundle/src/swbn/keys";
 import { ROOT, fileAtAddress, filesOnceAt } from "./drive";
 import { filePeople } from "./file-people";
 import { filesAsTheyCome, listFiles } from "./file-list";

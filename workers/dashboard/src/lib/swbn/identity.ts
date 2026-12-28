@@ -59,7 +59,7 @@ import {
   toMultikey,
   verifySignature,
   type PublicKey,
-} from "./keys.ts";
+} from "../../../../../packages/app-bundle/src/swbn/keys.ts";
 import { browserDidFetch } from "./did-fetch.ts";
 import { sha256 } from "./digest.ts";
 import { isUpdatesEntry } from "./platform-key.ts";

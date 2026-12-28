@@ -28,7 +28,7 @@ import { cleanHandle } from "../dashboard/src/lib/handles";
 import { fileName } from "../dashboard/src/lib/shown-name";
 import { isGrantRole, liveWorkerId, parseLiveWorkerId, type GrantRole } from "../dashboard/src/lib/live-workers/model";
 import { parseDid } from "../dashboard/src/lib/swbn/identity";
-import { fromBase64, toBase64Url } from "../dashboard/src/lib/swbn/keys";
+import { fromBase64, toBase64Url } from "../../packages/app-bundle/src/swbn/keys";
 import { sha256 } from "../dashboard/src/lib/swbn/digest";
 
 const LINK_MS = 15 * 60_000;

@@ -11,7 +11,7 @@
 import { createPrivateKey, createPublicKey, sign } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { moveStatement } from "../workers/dashboard/src/lib/swbn/identity.ts";
-import { parseJwk, toMultikey } from "../workers/dashboard/src/lib/swbn/keys.ts";
+import { parseJwk, toMultikey } from "../packages/app-bundle/src/swbn/keys.ts";
 
 const args = process.argv.slice(2);
 const at = args.indexOf("--key");

@@ -1,7 +1,7 @@
 // Signing and reading signed Alto bundles (sections.ts has the format, AUI-846): a .wbn whose signature section
 // signs its build hash. Verification uses only WebCrypto, so the sandbox runs it in the browser.
 import { equal, hex, sha512 } from "./digest.ts";
-import { compressP384, formatKey, parseMultikey, toMultikey, verifySignature, type PublicKey } from "./keys.ts";
+import { compressP384, formatKey, parseMultikey, toMultikey, verifySignature, type PublicKey } from "../../../../../packages/app-bundle/src/swbn/keys.ts";
 import { decodeResponse, FormatError, isB2, parseAppBundle, sectionNames, SIGNED_LINES, signedText, withSignatures, writeAppBundle, type AppBundleHead, type DecodedResponse, type Exchange } from "../../../../../packages/app-bundle/src/swbn/sections.ts";
 import { sha256Sync } from "../../../../../packages/app-bundle/src/swbn/sha256.ts";
 import { bootManifestInfo, findManifestAt, linkManifest, pageTitle, type ManifestJson } from "./boot-manifest.ts";

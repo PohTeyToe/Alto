@@ -5,7 +5,7 @@
 import { KEYS, committed, req, store } from "./db";
 import { didKeyFor } from "./swbn/identity";
 import { signBundle, webCryptoSigner, type Signer } from "./swbn/integrity";
-import { compressP384 } from "./swbn/keys";
+import { compressP384 } from "../../../../packages/app-bundle/src/swbn/keys";
 import { MAX_BUILD } from "./swbn/release";
 
 export interface StoredKey {

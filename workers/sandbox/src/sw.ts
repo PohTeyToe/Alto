@@ -24,7 +24,7 @@ import {
   type StoredResponse,
 } from "./store";
 import { verifyStoredHead } from "../../dashboard/src/lib/swbn/verify";
-import { formatKey } from "../../dashboard/src/lib/swbn/keys";
+import { formatKey } from "../../../packages/app-bundle/src/swbn/keys";
 import { BundleRangeError, HttpRangeSource, keptParts, NULL_BODY, outage, parseHead, RangeBundle, rangeHash, rangeManifest, type FileEntry, type RangeSource, type WaitUntil } from "../../dashboard/src/lib/swbn/range";
 import { hex, sha256Hex, sha512Hex } from "../../dashboard/src/lib/swbn/digest";
 import { platformFields } from "../../dashboard/src/lib/swbn/platform-key.ts";

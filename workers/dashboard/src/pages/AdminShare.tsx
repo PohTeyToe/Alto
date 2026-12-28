@@ -6,7 +6,7 @@ import { loadCatalog } from "../lib/catalog";
 import { UNREAD_WORDS, useAccount } from "../lib/cloud";
 import { maySetUp, newPasskey, passkeySign } from "../lib/passkey";
 import { signIn } from "../lib/sign-in";
-import { fromBase64 } from "../lib/swbn/keys";
+import { fromBase64 } from "../../../../packages/app-bundle/src/swbn/keys";
 import type { AdminChangeView, AdminRole } from "../../../cloud/admin-changes";
 import { useCloudSignIn } from "../lib/accounts";
 
