@@ -1219,6 +1219,8 @@ const TELL_GUEST_MS = 5_000;
 const GUEST_BURST_ROWS = 250;
 const GUEST_BURST_MESSAGES = 2_000;
 const GUEST_SPARE_ROWS = __GUEST_SPARE_ROWS__;
+/** What the facet before this one had been billed as it ended itself in the middle of a command (state.undo). This isolate is one file's alone, and outlives its facets. */
+let overran;
 /** How long an attached facet runs its WebSockets' events before it asks its supervisor again whether it may (#whenAttached). */
 const ASK_MS = 60_000;
 /** How long a facet's prop room is good for once its host gave it: less than the 10 s a facet is idle before it hibernates. */
@@ -1251,10 +1253,14 @@ function wrap(Base, name) {
         const now = DATE_NOW();
         if (!p || typeof p.short !== "function" || now - (state.shortAt ?? 0) < 100) return;
         state.shortAt = now;
-        p.short(state.billed ?? 0).catch(() => {});
+        p.short(state.billed ?? 0, state.nth).catch(() => {});
       };
-      // In the middle of a command: all of it goes, and this facet with it. Its supervisor finds it gone.
-      state.undo = () => call("abort", ctx, "abort", [new ERROR(FACET_AGAIN)]);
+      // In the middle of a command: all of it goes, and this facet with it. Nothing it says now would get out: the next
+      // facet tells the supervisor, as it is attached (__altoAttach).
+      state.undo = () => {
+        overran = state.billed ?? 0;
+        call("abort", ctx, "abort", [new ERROR(FACET_AGAIN)]);
+      };
       state.sql = () => this.#sql();
       // Hibernatable WebSockets carry their person, in tags only the platform writes (an app's own appos.* tags are
       // dropped), so __altoCloseUser and __altoCloseGrant find them and their events run as that person (#socket).
@@ -1479,7 +1485,7 @@ function wrap(Base, name) {
         state.toldHeard = state.heard;
         state.toldBilled = state.billed;
         const p = state.platform;
-        if (p && typeof p.changed === "function") p.changed(state.writes, state.heard, state.billed).catch(() => {});
+        if (p && typeof p.changed === "function") p.changed(state.writes, state.heard, state.billed, state.nth).catch(() => {});
       };
       const wait = (state.told ?? 0) + (guest ? TELL_GUEST_MS : TELL_CHANGED_MS) - Date.now();
       if (wait <= 0 || burst) return tell();
@@ -1555,9 +1561,12 @@ function wrap(Base, name) {
       this.#state.most = own(info, "most");
       this.#state.may = own(info, "may");
       this.#state.need = own(info, "need");
+      this.#state.nth = own(info, "nth");
       this.#state.asked = DATE_NOW();
       this.#state.attached?.();
-      return true;
+      const rows = overran;
+      overran = undefined;
+      return rows === undefined ? true : { overran: rows };
     }
     // Why the file may not grow past SMALL_BYTES now (its owner's storage is full), or undefined once it may again.
     __altoFull(why) {
@@ -1697,6 +1706,10 @@ function wrap(Base, name) {
       const sql = this.#sql();
       const cursor = call("exec", sql, "exec", ["SELECT total_changes() AS n"]);
       return own(call("one", cursor, "one", []), "n");
+    }
+    // The same in a guest's draft, and the rows Cloudflare bills for them (workers/cloud/guest-id.ts GUEST_COST).
+    __altoBilled() {
+      return [this.__altoWrites(), this.#state.billed ?? 0, this.#state.nth];
     }
     // Whether nothing was ever put in this file, and no WebSocket is open on it. Every table is empty, and so is the KV
     // store, but for what @alto-os/sdk/statewire writes as a page attaches: its client's row, whose lanes stay {} until

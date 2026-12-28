@@ -147,6 +147,8 @@ export interface Env {
   GUEST_NEW_LIMIT?: { limit(options: { key: string }): Promise<{ success: boolean }> };
   /** "1": people without an account may make drafts (guest.ts). Anything else: no new ones, and those there are go on. */
   ALTO_GUEST_DRAFTS?: string;
+  /** A secret, set only while drafts are tried on the live cloud before they are switched on: a create that brings it is let in (guest.ts). Once they are on it does nothing. */
+  ALTO_GUEST_TEST_KEY?: string;
   /** Alto's admins and their passkeys (admin-changes.ts adminPasskeys). */
   ALTO_ADMINS?: string;
   /** Who may connect a computer (agentbase.ts mayAddHost). */
@@ -1456,8 +1458,11 @@ export class Tail extends WorkerEntrypoint<Env> {
       for (const l of e.logs ?? []) {
         // An app's console.error is an `app-error` line, with its words and route, which error reports read. Its text is
         // one string: Workers Logs takes a line's `level` and `message` fields as its own, and an array message read as none.
-        if (l.level === "error") log("app-error", { app, message: logText(l.message), ...(route && { route }) });
-        else log("app-log", { app, level: l.level, message: logText(l.message) });
+        const message = logText(l.message);
+        // A guest's command refused for now or for good (guest-id.ts), which Statewire says as it can't note it down: no fault.
+        if (l.level === "error" && /^statewire: saving client watermarks failed .*\b(guest-fast|storage-full): This draft /s.test(message)) log("guest-command-refused", { app });
+        else if (l.level === "error") log("app-error", { app, message, ...(route && { route }) });
+        else log("app-log", { app, level: l.level, message });
       }
       // A stream that lost its connection (its client left, or the app's upstream dropped) is its own non-error line
       // (invocation-log.ts readerGone), carrying its CPU too; invocationLine decides whether it also gets an app-invocation line.
@@ -1488,11 +1493,11 @@ export class InstanceApi extends WorkerEntrypoint<Env> {
   removeNotification(message: unknown) {
     return this.#runner().platformRemoveNotification(message);
   }
-  changed(writes: number, heard?: number, billed?: number) {
-    return this.#runner().platformChanged(writes, heard, billed);
+  changed(writes: number, heard?: number, billed?: number, nth?: number) {
+    return this.#runner().platformChanged(writes, heard, billed, nth);
   }
-  short(billed: number) {
-    return this.#runner().platformGuestShort(billed);
+  short(billed: number, nth?: number) {
+    return this.#runner().platformGuestShort(billed, nth);
   }
   refused(what: unknown, caller: unknown, scheduled?: unknown, attachment?: unknown, before?: unknown) {
     return this.#runner().platformRefused(what, caller, scheduled === true, attachment === true, before);

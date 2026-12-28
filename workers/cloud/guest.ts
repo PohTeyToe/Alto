@@ -17,7 +17,7 @@ import { BUNDLE_HASH } from "../dashboard/src/lib/swbn/integrity";
 import { liveWorkerId } from "../dashboard/src/lib/live-workers/model";
 import { labelForId } from "../dashboard/src/lib/swbn/identity";
 import { fail, json } from "./answers";
-import { randomId } from "./b64";
+import { randomId, timingSafeEqual } from "./b64";
 import { sha256B64 } from "./oauth";
 import { ROOT } from "./drive";
 import { TOKEN_LIFETIME_S, isJkt, mintAppToken, type SigningKey } from "./token";
@@ -401,12 +401,24 @@ const CLOCKS_MS = 60_000;
 /** What there has to be for a new draft: its making, its first start and what it then holds, or it would be read-only as it is made. */
 const FIRST_USE = GUEST_COST.make + GUEST_COST.start + GUEST_COST.hold + GUEST_COST.command + 2 * GUEST_COST.batch;
 
-/** What the day (UTC) cost so far, as GUEST_COST counts. `closed`: it is spent. */
+/** What the day (UTC) cost so far, as GUEST_COST counts. Drafts give back what they don't use: whether it is spent is seen from this each time. */
 interface Day {
   day: number;
   all: number;
-  closed?: true;
 }
+/** A network's part of it, and how much of that was since GUEST_COST.tight of the day was spent. */
+interface Net {
+  all: number;
+  late: number;
+}
+/** What is kept of a network: a number alone, all of it, before `late`. Whatever isn't an amount counts as nothing, or it would refuse everybody there. */
+const netOf = (kept: unknown): Net => {
+  const amount = (n: unknown) => (typeof n === "number" && n > 0 ? n : 0);
+  const n = (typeof kept === "object" && kept) || { all: kept };
+  return { all: amount((n as Partial<Net>).all), late: amount((n as Partial<Net>).late) };
+};
+const isSpent = (d: Day) => d.all + FIRST_USE > GUEST_COST.day;
+const isTight = (d: Day) => d.all >= GUEST_COST.day * GUEST_COST.tight;
 
 /**
  * All guests' drafts there are, and what they cost today: how many may be, how much, and our word when either grows. A draft
@@ -415,7 +427,7 @@ interface Day {
 export class GuestCount extends DurableObject<Env> {
   /** Each draft's address (#key). */
   #live?: Map<string, string>;
-  #nets = new Map<string, number>();
+  #nets = new Map<string, Net>();
   #day?: Day;
   /** How many live drafts each network has. */
   #places = new Map<string, number>();
@@ -433,7 +445,7 @@ export class GuestCount extends DurableObject<Env> {
     const day = Math.floor((asked > Math.floor(now / 86_400_000) ? now + CLOCKS_MS : now) / 86_400_000);
     if (!this.#day) {
       this.#day = kv.get<Day>("day");
-      this.#nets = new Map([...kv.list<number>({ prefix: "net:" })].map(([k, n]) => [k.slice("net:".length), n]));
+      this.#nets = new Map([...kv.list({ prefix: "net:" })].map(([k, n]) => [k.slice("net:".length), netOf(n)]));
     }
     // Nor back again, for one whose clock is behind.
     if (this.#day && this.#day.day >= day) return this.#day;
@@ -446,21 +458,22 @@ export class GuestCount extends DurableObject<Env> {
   }
   #add(d: Day, net: string, cost: number) {
     const { kv } = this.ctx.storage;
-    d.all += cost;
-    const n = (this.#nets.get(net) ?? 0) + cost;
+    const was = this.#nets.get(net) ?? { all: 0, late: 0 };
+    const n = { all: Math.max(0, was.all + cost), late: Math.max(0, was.late + (isTight(d) ? cost : 0)) };
+    d.all = Math.max(0, d.all + cost);
     this.#nets.set(net, n);
     kv.put(`net:${net}`, n);
-    if (!d.closed && d.all + FIRST_USE > GUEST_COST.day) d.closed = true;
     kv.put("day", d);
+    if (cost < 0) return;
     const dollars = `$${(d.all / 1e6).toFixed(2)} of $${GUEST_COST.day / 1e6}`;
-    if (d.closed) this.#say("spent", `Drafts of people without an account cost all they may today (${dollars}): until midnight UTC they are read-only, and new visitors are asked to sign in`);
+    if (isSpent(d)) this.#say("spent", `Drafts of people without an account cost all they may today (${dollars}): they are read-only, and new visitors are asked to sign in, until midnight UTC or until enough is given back`);
     else if (d.all >= GUEST_COST.day * GUEST_COST.alarmAt) this.#say("dear", `Drafts of people without an account cost ${dollars} so far today. At all of it they are read-only until midnight UTC`);
   }
   /** How much more may be spent on a network's drafts today. */
   #left(d: Day, net: string): number {
-    if (d.closed) return 0;
-    const share = d.all < GUEST_COST.day * GUEST_COST.tight ? GUEST_COST.share : GUEST_COST.shareTight;
-    return Math.max(0, Math.min(GUEST_COST.day - d.all, share - (this.#nets.get(net) ?? 0)));
+    if (isSpent(d)) return 0;
+    const n = this.#nets.get(net) ?? { all: 0, late: 0 };
+    return Math.max(0, Math.min(GUEST_COST.day - d.all, GUEST_COST.share - n.all, isTight(d) ? GUEST_COST.shareTight - n.late : Infinity));
   }
   /** An address as it is kept here: nobody reads it back from this. */
   async #key(address: string): Promise<string> {
@@ -510,16 +523,16 @@ export class GuestCount extends DurableObject<Env> {
   }
   /**
    * Draft `id` wants `cost` more on `day`, and no less than `least`: how much it was `given`, which is counted from now on.
-   * None: it is only read from here on, today, and what that may cost is counted at once. `day`: the one it is by the clock
+   * None: it is only read from here on, and what that may cost is counted at once, unless it was (`counted`). `day`: the one it is by the clock
    * here; another than asked, and nothing was done.
    */
-  spend(id: string, cost: number, least: number, day: number): { day: number; given: number } {
+  spend(id: string, cost: number, least: number, day: number, counted = false): { day: number; given: number } {
     const net = this.#all().get(id);
     const d = this.#today(day);
     if (d.day !== day || net === undefined) return { day: d.day, given: 0 };
     const left = this.#left(d, net);
     const given = least <= left ? Math.min(cost, left) : 0;
-    this.#add(d, net, given || GUEST_COST.read + (least >= GUEST_COST.start ? GUEST_COST.start : 0));
+    if (given || !counted) this.#add(d, net, given || GUEST_COST.read + (least >= GUEST_COST.start ? GUEST_COST.start : 0));
     return { day, given };
   }
   /** Draft `id` didn't need `cost` of what it was given on `day`. */
@@ -527,11 +540,7 @@ export class GuestCount extends DurableObject<Env> {
     const net = this.#all().get(id);
     const d = this.#today();
     if (net === undefined || d.day !== day || !(cost > 0)) return;
-    d.all = Math.max(0, d.all - cost);
-    const n = Math.max(0, (this.#nets.get(net) ?? 0) - cost);
-    this.#nets.set(net, n);
-    this.ctx.storage.kv.put(`net:${net}`, n);
-    this.ctx.storage.kv.put("day", d);
+    this.#add(d, net, -cost);
   }
   /** New drafts in the last hour, in parts of ten minutes. */
   #pace() {
@@ -622,8 +631,17 @@ export async function guestRoute(request: Request, path: string, person: string 
   if (typeof did !== "string" || typeof hash !== "string" || !BUNDLE_HASH.test(hash) || !isJkt(jkt) || typeof once !== "string" || !ONCE.test(once)) return fail("bad-request", "Send { app, class, hash, jkt, once }.", 400);
   const about = await guestApp(exports, did);
   if (!about || about.className !== b!.class) return fail("guest", "Sign in to use this app.", 403);
-  if (env.ALTO_GUEST_DRAFTS !== "1") return refusal(off());
-  const address = request.headers.get(CLIENT_IP_HEADER) ?? "unknown";
+  // A check on the live cloud before drafts are on (ALTO_GUEST_TEST_KEY), never after.
+  const test = env.ALTO_GUEST_DRAFTS !== "1" && env.ALTO_GUEST_TEST_KEY && typeof b!.test === "object" && b!.test ? (b!.test as { key?: unknown; address?: unknown }) : undefined;
+  const tried = typeof test?.key === "string" && timingSafeEqual(await sha256B64(test.key), await sha256B64(env.ALTO_GUEST_TEST_KEY!));
+  if (env.ALTO_GUEST_DRAFTS !== "1" && !tried) return refusal(off());
+  let address = request.headers.get(CLIENT_IP_HEADER) ?? "unknown";
+  if (tried) {
+    // As if from another place: only addresses nobody has (RFC 5737).
+    const other = typeof test.address === "string" && /^192\.0\.2\.\d{1,3}$/.test(test.address) ? test.address : undefined;
+    log("guest-test-key", { app: about.did, address: other ?? (address === "unknown" ? "unknown" : "its own") });
+    address = other ?? address;
+  }
   if (env.GUEST_NEW_LIMIT && !(await env.GUEST_NEW_LIMIT.limit({ key: networkOf(address) })).success) return refusal({ error: "guest-limit", message: SIGN_IN_FOR_ONE, status: 429, retryAfter: 60 });
   const app = await storageDid(exports, did);
   const record: Deployed | null = await appStore(exports, app).get(hash);

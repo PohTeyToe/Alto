@@ -46,8 +46,8 @@ export const GUEST = {
  *
  * A draft spends only what it was given: GuestCount gives, and counts it at once; a draft (app-runner.ts #guestSpend) holds
  * enough for the largest command on its board and asks for more in time; what it still has as it goes to rest it gives back.
- * At `day` nothing more is given: no draft is made, and one that has used up what it holds is only read until the next day,
- * for `read` more, and can be claimed always. A draft that had `draft` itself, or whose network had its share, stops the same
+ * At `day` nothing more is given: no draft is made, and one that has used up what it holds is only read, until the next day
+ * or until others give enough back, for `read` more in all, and can be claimed always. A draft that had `draft` itself, or whose network had its share, stops the same
  * way, alone. So a day costs at worst `day`, and for each of GUEST.live drafts a `start` and a `read`: 29 + 5,000 x 0.004 = $49.
  */
 export const GUEST_COST = {
@@ -55,9 +55,9 @@ export const GUEST_COST = {
   alarmAt: 0.6,
   /** Of one network (an IPv4 address, or an IPv6 /48): 5 %. Ten busy minutes are some 6,000: 200 people can draw that long. */
   share: 1_450_000,
-  /** The same once `tight` of the day is spent, 1 %: whoever means to spend it all needs many networks. */
+  /** Of that, what one may have from when `tight` of the day is spent, 3 %: a class of 30 for 45 minutes, also one that had begun. Spending it all takes 20 networks. */
   tight: 0.5,
-  shareTight: 290_000,
+  shareTight: 870_000,
   draft: 100_000,
   read: 2_000,
   /** Given at a time, over what a draft has to hold. */
