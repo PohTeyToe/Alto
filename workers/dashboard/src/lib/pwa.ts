@@ -37,11 +37,15 @@ export function startPwa() {
   }
   if (!import.meta.env.PROD || !("serviceWorker" in navigator)) return;
   holdShell();
-  // Wait for first paint before registering. The worker schedules the lazy downloads separately.
+  // Wait for first paint before registering, and for an app that is opening: the worker fetches the whole shell as it
+  // installs, in Safari once more over the network, beside what the person waits for. A first visit to Home opens one by
+  // itself, Welcome's, a moment after the page. It schedules the lazy downloads separately.
   const schedule = () => {
     const idle = (window as Window & { requestIdleCallback?: (cb: () => void, opts?: { timeout: number }) => void }).requestIdleCallback;
-    if (idle) idle(() => void register(), { timeout: 2000 });
-    else setTimeout(() => void register(), 1000);
+    const start = () => (opening ? (afterOpening = () => void register()) : void register());
+    if (location.pathname === "/" && !navigator.serviceWorker.controller) return void setTimeout(start, FIRST_APP_MS);
+    if (idle) idle(start, { timeout: 2000 });
+    else setTimeout(start, 1000);
   };
   if (document.readyState === "complete") schedule();
   else window.addEventListener("load", schedule, { once: true });
@@ -49,6 +53,10 @@ export function startPwa() {
 
 let registration: ServiceWorkerRegistration | undefined;
 let opening: { did: string; timer: ReturnType<typeof setTimeout> } | undefined;
+/** How long after a first visit's page has loaded the app it opens by itself has begun to. */
+const FIRST_APP_MS = 2_000;
+/** The registration that waits for the opening's end. */
+let afterOpening: (() => void) | undefined;
 
 function signalOpening() {
   const type = opening ? "APP_OPENING" : "APP_VISIBLE";
@@ -74,6 +82,8 @@ export function appVisible(did: string) {
   clearTimeout(opening.timer);
   opening = undefined;
   signalOpening();
+  afterOpening?.();
+  afterOpening = undefined;
 }
 
 async function register() {
