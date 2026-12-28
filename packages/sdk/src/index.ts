@@ -30,7 +30,8 @@ import { upgradeSheet } from "./update-text.ts";
 import { cliInstallLine } from "./cli-line.ts";
 import { LanguageModel } from "./language-model.ts";
 import { NO_CHECKED_PARENT, parentOrigin } from "./parent-origin.ts";
-import { askBroker, callTarget, controlCall, DbatError, directFetch, directHost, directSocket, hostOrigin, withConnect, type BrokerInfo, type CallTarget, type DirectBackend } from "./dbat.ts";
+import { askBroker, callTarget, controlCall, backendUrlAt, DbatError, directFetch, directHeaders, directHost, directSocket, hostOrigin, withConnect, type BrokerInfo, type CallTarget, type DirectBackend } from "./dbat.ts";
+import { bytesOf, leaving, LEAVING_BYTES } from "./leaving.ts";
 import { oauthSnapshot, type OAuthClient, type OAuthState } from "./oauth.ts";
 
 export type { OAuthClient, OAuthState } from "./oauth.ts";
@@ -374,6 +375,8 @@ interface TargetState {
   /** A token asked for ahead of the first call that needs one (tokenAhead). */
   ahead?: Promise<void>;
   build?: Promise<string>;
+  /** The last call's way there, and the build it named: for a call that can't wait for either (leaving.fetch). */
+  last?: { h: Hello; direct: DirectBackend; hash?: string };
   connect?: Promise<boolean>;
 }
 const targets = new Map<string, TargetState>();
@@ -419,13 +422,16 @@ async function directBackend(h: Hello, path: string): Promise<DirectBackend> {
     throw new CloudError("wrong-host", "The shell named a broker on another host than the one this call goes to, so the app doesn't send it there.");
   }
   const st = stateOf(target);
-  return {
+  const direct: DirectBackend = {
     host: to.host,
     token: async (fresh) => (await dbatToken(fresh, target)).token,
     build: (again) => {
       if (again || !st.build) {
         const asked = ask<{ hash: string }>("alto:dbat-build", { ...targetAsk(target), ...(again ? { again: true } : {}) }, 120_000).then((r) => r.hash);
-        asked.catch(() => st.build === asked && (st.build = undefined));
+        asked.then(
+          (hash) => void (last.hash = hash),
+          () => st.build === asked && (st.build = undefined),
+        );
         st.build = asked;
       }
       return st.build;
@@ -434,7 +440,19 @@ async function directBackend(h: Hello, path: string): Promise<DirectBackend> {
     ...(h.build !== undefined ? { buildNumber: h.build } : {}),
     ...(h.embedded?.role === "viewer" ? { cap: "viewer" as const } : {}),
   };
+  const last = (st.last = { h, direct, ...(st.last?.hash && { hash: st.last.hash }) });
+  return direct;
 }
+
+leaving.fetch = (path, { method, headers, body }) => {
+  const id = /^\/actor\/([^/?#]+)/.exec(path)?.[1];
+  const st = id === undefined ? undefined : targets.get(decodeURIComponent(id));
+  const url = st?.last && backendUrlAt(st.last.direct.host, path);
+  // `until` is a minute before it runs out, for calls that wait; one that goes now has that minute too.
+  if (!url || !st.kept || st.kept.until + 60_000 <= Date.now() || (body && bytesOf(body) > LEAVING_BYTES)) return undefined;
+  const { direct, hash } = st.last!;
+  return fetch(url, { method, headers: directHeaders(direct, headers, st.kept.token, hash), body, keepalive: true, mode: "cors", credentials: "omit", cache: "no-store", redirect: "error" });
+};
 
 /**
  * Where the broker of a target's host is: the hello's for the shell's own host (or a site's), else the shell's
@@ -1207,6 +1225,10 @@ export const backend = {
     const headers = new Headers(init.headers ?? req?.headers);
     const signal = init.signal ?? req?.signal;
     signal?.throwIfAborted();
+    // A page that goes has no time to wait for anything, and the browser drops what it sends (WebKit, when it goes to
+    // another): sent so that it outlives the page (leaving.ts), once, or as ever where it can't be.
+    const last = leaving.now && !req && method !== "GET" && (init.body == null || typeof init.body === "string") && !controlCall(path, method) ? leaving.fetch?.(path, { method, headers, ...(init.body != null && { body: init.body }) }) : undefined;
+    if (last) return last;
     const encoded = await bodyBytes(
       init.body !== undefined ? init.body : req && !["GET", "HEAD"].includes(method) ? req.body : undefined,
       signal,

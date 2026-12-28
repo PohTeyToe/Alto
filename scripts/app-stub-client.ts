@@ -10,6 +10,7 @@
 // Anything else that asks the shell fails as it does outside Alto.
 import { alto, backend, CloudError, LiveWorker, type Connection, type LiveFile, type Selection } from "../packages/sdk/src/index.ts";
 import { controlCall } from "../packages/sdk/src/dbat.ts";
+import { leaving } from "../packages/sdk/src/leaving.ts";
 import "./app-stub-files.ts";
 
 export * from "../packages/sdk/src/index.ts";
@@ -108,7 +109,8 @@ backend.fetch = async (path: string | Request, init: RequestInit = {}) => {
     headers.set("x-alto-user", sharedWith);
     headers.set("x-alto-roles", shared);
   }
-  return fetch(`/__alto${path}`, { ...init, headers });
+  // As a page goes, as the SDK sends it then (packages/sdk/src/leaving.ts).
+  return fetch(`/__alto${path}`, { ...init, headers, ...(leaving.now && { keepalive: true }) });
 };
 backend.connect = async (path: string, protocols: string | string[] = []) => {
   const list = typeof protocols === "string" ? [protocols] : protocols;

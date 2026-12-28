@@ -261,18 +261,23 @@ export async function directSocket(b: DirectBackend, path: string, protocols: re
  * new token when the host refused the token, and once more after the shell put the build in the cloud again when the
  * host said it lost it. `body` is bytes, so it can go twice.
  */
+/** `own` with what the host reads of who calls: the app's token, and the build it runs. */
+export function directHeaders(b: Pick<DirectBackend, "version" | "buildNumber" | "cap">, own: Headers, token: string, hash: string | undefined): Headers {
+  const h = new Headers(own);
+  h.set("authorization", `Bearer ${token}`);
+  h.set("x-alto-client-version", encodeURIComponent(b.version));
+  if (b.buildNumber !== undefined) h.set("x-alto-client-build", String(b.buildNumber));
+  if (hash) h.set("x-alto-client-hash", hash);
+  if (b.cap) h.set("x-alto-role-cap", b.cap);
+  return h;
+}
+
 export async function directFetch(b: DirectBackend, path: string, init: { method: string; headers: Headers; body?: ArrayBuffer; signal?: AbortSignal | null }): Promise<Response> {
   const url = backendUrlAt(b.host, path);
   if (!url) throw new TypeError(`backend.fetch takes a path like "/actor/<id>/x", not ${JSON.stringify(path)}.`);
   const go = async (fresh: boolean, again: boolean) => {
     const [token, hash] = await Promise.all([b.token(fresh), b.build(again).catch((e: unknown) => (again ? Promise.reject(e) : undefined))]);
-    const h = new Headers(init.headers);
-    h.set("authorization", `Bearer ${token}`);
-    h.set("x-alto-client-version", encodeURIComponent(b.version));
-    if (b.buildNumber !== undefined) h.set("x-alto-client-build", String(b.buildNumber));
-    if (hash) h.set("x-alto-client-hash", hash);
-    if (b.cap) h.set("x-alto-role-cap", b.cap);
-    return fetch(url, { method: init.method, headers: h, body: init.body, signal: init.signal ?? null, mode: "cors", credentials: "omit", cache: "no-store", redirect: "manual" });
+    return fetch(url, { method: init.method, headers: directHeaders(b, init.headers, token, hash), body: init.body, signal: init.signal ?? null, mode: "cors", credentials: "omit", cache: "no-store", redirect: "manual" });
   };
   const errorOf = async (res: Response) => ((await res.clone().json().catch(() => null)) as { error?: unknown } | null)?.error;
   let res = await go(false, false);
