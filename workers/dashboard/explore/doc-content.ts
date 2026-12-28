@@ -1,36 +1,45 @@
-// The reader and full-text search share the same downloads. One that failed isn't kept: the next click into the chapter,
-// or the next opening of search, asks again. So the reader holds on to the promise it waits for (Explore.tsx Reader),
-// or each render after a failure would start another request.
-import { useEffect, useState } from "react";
+import { useEffect, useReducer } from "react";
 import chapters from "virtual:doc-articles";
 
-// Nested Suspense boundaries in the shell can delay a ready article by 300 ms. Show it as soon as
-// the request completes, unless the reader has moved on. A failure still goes to the nearest error boundary.
-export function useDownload<T>(pending: Promise<T>) {
-  const [result, setResult] = useState<{ pending: Promise<T> } & ({ value: T } | { error: unknown })>();
-  useEffect(() => {
-    let current = true;
-    pending.then(
-      (value) => { if (current) setResult({ pending, value }); },
-      (error) => { if (current) setResult({ pending, error }); },
-    );
-    return () => { current = false; };
-  }, [pending]);
-  if (result?.pending !== pending) return;
-  if ("error" in result) throw result.error;
-  return result.value;
+type Download<T> = { promise: Promise<T>; result?: { value: T } | { error: unknown } };
+
+// The next article in the same chapter can read it on the first render, without a loading screen.
+export function download<T>(promise: Promise<T>) {
+  const item: Download<T> = { promise };
+  void promise.then(
+    (value) => { item.result = { value }; },
+    (error) => { item.result = { error }; },
+  );
+  return item;
 }
 
-const loaded = new Map<string, Promise<Record<string, string>>>();
+// Nested Suspense boundaries in the shell can delay a ready article by 300 ms.
+// Wake the reader when the download finishes, unless it has moved on.
+export function useDownload<T>({ promise, result }: Download<T>) {
+  const [, redraw] = useReducer((n) => n + 1, 0);
+  useEffect(() => {
+    if (result) return;
+    let current = true;
+    const ready = () => { if (current) redraw(); };
+    void promise.then(ready, ready);
+    return () => { current = false; };
+  }, [promise, result]);
+  if (result && "error" in result) throw result.error;
+  return result?.value;
+}
+
+// Search and the reader share downloads. After a failure the reader keeps its error until
+// the next attempt, but a new visit or a new search asks for the chapter again.
+const loaded = new Map<string, Download<Record<string, string>>>();
 
 export function readChapter(name: string) {
   let body = loaded.get(name);
   if (!body) {
-    body = chapters[name]().then((m) => m.default);
+    body = download(chapters[name]().then((m) => m.default));
     loaded.set(name, body);
-    body.catch(() => loaded.delete(name));
+    body.promise.catch(() => loaded.delete(name));
   }
   return body;
 }
 
-export const readChapters = () => Promise.allSettled(Object.keys(chapters).map(readChapter));
+export const readChapters = () => Promise.allSettled(Object.keys(chapters).map((name) => readChapter(name).promise));

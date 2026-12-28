@@ -6,7 +6,7 @@ import { Button, Footer, Icon, IconButton, IconSwap, NavBar, SearchDialog } from
 import { AppDetails, AppSheet, type App } from "./AppDetails";
 import { AppIcon } from "./AppIcon";
 import { Apps } from "./Apps";
-import { readChapter, useDownload } from "./doc-content";
+import { download, readChapter, useDownload } from "./doc-content";
 import { chapterOf, docIcon, docName, docPath, plainPress, toHeading, type Doc } from "./doc-list";
 import { AltoForMac } from "./AltoForMac";
 import { MAC_TITLE } from "./mac-words";
@@ -19,8 +19,8 @@ import { FOR_GUESTS } from "../src/lib/public-apps";
 import { ErrorBoundary } from "../src/components/ErrorBoundary";
 import { SOURCE, SOURCE_OPEN, STORE_NAME } from "../src/name";
 
-let reader: Promise<typeof import("./Docs")> | undefined;
-const loadReader = () => (reader ??= import("./Docs"));
+let reader: ReturnType<typeof download<typeof import("./Docs")>> | undefined;
+const loadReader = () => (reader ??= download(import("./Docs")));
 
 /** Load the reader and just this chapter together. The sidebar works even while the article is on its way. */
 function Reader({ label, doc, missing, go }: { label: string; doc?: Doc; missing: boolean; go: (path: string) => void }) {
