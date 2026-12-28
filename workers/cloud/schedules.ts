@@ -119,21 +119,33 @@ export class Schedules {
     const n = exec(`SELECT count(*) AS n FROM schedules WHERE ${pending}${others}`, ...params, ...(key === null ? [] : [key]))[0]!.n as number;
     if (n >= SCHEDULE_LIMITS.pending) throw new Error(`schedule(): at most ${SCHEDULE_LIMITS.pending} pending.`);
     const id = crypto.randomUUID();
-    // One transaction: were the insert to fail alone (a full disk, say), the schedule it replaces would be gone too.
-    this.#rt.atomic(() => {
+    await this.#change(() => {
       if (key !== null) exec(`DELETE FROM schedules WHERE key = ? AND ${pending}`, key, ...params);
       exec(`INSERT INTO schedules (id, at, data, key) VALUES (?, ?, ?, ?)`, id, when, text, key);
     });
-    await this.arm();
     return id;
   }
 
   /** env.alto.cancelSchedule(id). */
   async cancel(id: unknown): Promise<boolean> {
     if (typeof id !== "string") return false;
-    this.#rt.exec(`DELETE FROM schedules WHERE id = ?`, id);
-    await this.arm();
+    await this.#change(() => this.#rt.exec(`DELETE FROM schedules WHERE id = ?`, id));
     return true;
+  }
+
+  /**
+   * Writes, and sets the wake that takes. One transaction, with the read of that wake: whatever fails in it (a full
+   * disk, a lock), nothing was changed, so an app that hears of it can try again without having a schedule twice. A
+   * Durable Object keeps that promise for the alarm too: it is set in the same turn as the transaction, with no await
+   * between them, and the runtime writes both or neither.
+   */
+  async #change(write: () => void): Promise<void> {
+    let next: number | null = null;
+    this.#rt.atomic(() => {
+      write();
+      next = this.#next();
+    });
+    await this.#wake(next);
   }
 
   /**
@@ -143,13 +155,21 @@ export class Schedules {
    * hold on a Durable Object, AUI-1091). The process dying under a handler still has it tried again that soon.
    */
   async arm(): Promise<void> {
+    await this.#wake(this.#next());
+  }
+
+  /** When the runtime's wake should come: null for none. */
+  #next(): number | null {
     const [pending, params] = this.#pending();
     const rows = this.#rt.exec(`SELECT min(at) AS at FROM schedules WHERE ${pending}`, ...params);
     const own = (rows[0]?.at as number | null | undefined) ?? null;
     const retry = this.#delivering.size ? this.#retryAt : null;
     const due = own === null ? retry : retry === null ? own : Math.min(own, retry);
     // The last wake is never later than now: on a machine whose clock was set back it would hold every schedule until then.
-    const next = due === null ? null : Math.max(due, Math.min(this.#wokeAt, this.#now()) + SCHEDULE_LIMITS.wakeGapMs);
+    return due === null ? null : Math.max(due, Math.min(this.#wokeAt, this.#now()) + SCHEDULE_LIMITS.wakeGapMs);
+  }
+
+  async #wake(next: number | null): Promise<void> {
     if (next === this.#armed) return;
     this.#armed = next;
     try {

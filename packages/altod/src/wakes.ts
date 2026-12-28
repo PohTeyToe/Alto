@@ -113,7 +113,7 @@ export function createWakes(o: {
   }
 
   return {
-    /** A read failed at startup or after a schedule committed. */
+    /** The read at startup failed. */
     retryRead(id: string, failed: NotWoken) {
       if (reads.has(id) || waking.get(id)?.asked === "gone") return;
       after(id, "read", failed, undefined);

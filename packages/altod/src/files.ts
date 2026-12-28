@@ -49,8 +49,6 @@ export interface BoxLimits {
 
 /** A file with an instance, so holding a box slot. */
 export interface ActiveFile {
-  /** Refreshes the wake with the same schedules the app uses. */
-  arm: () => Promise<void>;
   /** Stops it at once, for its deletion. */
   close: () => Promise<void>;
 }
@@ -74,8 +72,6 @@ export interface FilesOptions {
   onScheduleError?: (file: string, line: string) => void;
   /** Wakes the file (its /control/wake) at `at`, in place of any earlier time; null: not at all. */
   setWake: (file: string, at: number | null) => void;
-  /** The schedule committed but the kit couldn't set its wake. */
-  retryRead: (file: string, error: unknown) => void;
   /** Files whose schedules still need to be read on a retry or when the file opens. */
   unarmed: Set<string>;
   /** The file's box started and is up to date. */
@@ -213,14 +209,10 @@ const schedulesIn = (
   id: string,
   o: Pick<FilesOptions, "now" | "setWake">,
   log?: ScheduleRuntime["log"],
-  committed?: () => void,
 ) =>
   new Schedules({
     exec: (q, ...a) => db.prepare(q).all(...a),
-    atomic: (fn) => {
-      transaction(db, fn);
-      committed?.();
-    },
+    atomic: (fn) => transaction(db, fn),
     setAlarm: (at) => o.setWake(id, at),
     now: o.now,
     ...(log ? { log } : {}),
@@ -522,11 +514,9 @@ function openFile(o: FilesOptions) {
       }
       o.store.touch(id, editedAt);
     };
-    const logSchedule: ScheduleRuntime["log"] = (_, { attempt, attempts, retryInMs, message }) => {
+    const schedules = schedulesIn(db, id, o, (_, { attempt, attempts, retryInMs, message }) => {
       o.onScheduleError?.(id, retryInMs === undefined ? `onSchedule failed ${attempts} times, so this schedule is dropped: ${message}` : `onSchedule failed (try ${attempt}, the next in ${Number(retryInMs) / 1000} s): ${message}`);
-    };
-    let scheduleCommits = 0;
-    const schedules = schedulesIn(db, id, o, logSchedule, () => scheduleCommits++);
+    });
     if (o.unarmed.has(id)) {
       await schedules.arm();
       o.unarmed.delete(id);
@@ -541,16 +531,7 @@ function openFile(o: FilesOptions) {
       blobPart: (key: unknown, n: unknown) => blobs.part(key, n),
       blobDelete: (key: unknown) => blobWrite(blobs.delete(key)),
       blobList: (options?: { after?: unknown; limit?: unknown }) => blobs.list(options),
-      async schedule(at: unknown, data: unknown, options?: unknown) {
-        const before = scheduleCommits;
-        try {
-          return await schedules.schedule(at, data, options);
-        } catch (e) {
-          // A lock can keep the kit from reading the next wake after its transaction committed.
-          if (scheduleCommits !== before) o.retryRead(id, e);
-          throw e;
-        }
-      },
+      schedule: (at: unknown, data: unknown, options?: unknown) => schedules.schedule(at, data, options),
       cancelSchedule: (schedule: unknown) => schedules.cancel(schedule),
     } satisfies BoxPlatform;
     /** A call of `offered` as the box makes it: a file error stays in the log, as the app may pass on what a call says. */
@@ -812,15 +793,6 @@ function openFile(o: FilesOptions) {
       });
     };
     o.activeFiles.set(id, {
-      async arm() {
-        // A background retry mustn't hold up other files while SQLite is locked.
-        db.exec("PRAGMA busy_timeout = 0");
-        try {
-          await schedules.arm();
-        } finally {
-          db.exec(`PRAGMA busy_timeout = ${LOCK_MS}`);
-        }
-      },
       async close() {
         await stop();
         closeDb();
