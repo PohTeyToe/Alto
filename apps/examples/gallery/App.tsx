@@ -3,6 +3,7 @@ import { ErrorBoundary } from "../../../workers/dashboard/src/components/ErrorBo
 import { DownloadProject } from "./Download.tsx";
 import { markdownHtml } from "./markdown.ts";
 import type { Base } from "../scripts/base.ts";
+import { goToPlace } from "./arrival.ts";
 import { examples, linkHref, type Codebase, type Example, type HostModule, type SourceFile } from "./examples.ts";
 import { API, CONCEPTS, DOCS, REFERENCE_DOC, SECTIONS, type DocSection } from "./Docs.tsx";
 import { REFERENCE_LEGACY_SLUGS, REFERENCE_OUTLINE, REFERENCE_SLUG, ReferenceAgenda } from "./Reference.tsx";
@@ -69,10 +70,13 @@ export function App() {
   if (tab === "code") lastFile.current.set(`${example.slug}:${open.dir}`, current);
   // Resetting a hidden tree to the first file would navigate straight back to Code.
   const fileFor = (c: Codebase) => lastFile.current.get(`${example.slug}:${c.dir}`) ?? c.main;
+  const page = doc ?? example;
+  const drawn = useRef<object>(undefined);
   useLayoutEffect(() => {
     // A new article starts at the top. An explicit heading scrolls into view once the article is drawn.
-    window.scrollTo(0, 0);
-  }, [doc, example]);
+    if (!goToPlace() && page !== drawn.current) window.scrollTo(0, 0);
+    drawn.current = page;
+  }, [page, route.slug, route.file]);
   useEffect(() => {
     document.title = `${doc ? doc.title : example.title} · Alto examples`;
   }, [doc, example]);

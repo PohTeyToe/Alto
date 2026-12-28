@@ -1,6 +1,7 @@
 // The single-page Alto Reference specification (#/spec) and its sticky left-hand agenda.
 import { Marked } from "marked";
 import { useEffect, useState } from "react";
+import { goToPlace } from "./arrival.ts";
 import { breakableCode, headingId, REFERENCE_SLUG } from "./doc-names.ts";
 import webSandboxMd from "./api/web-sandbox.md?raw";
 
@@ -107,7 +108,7 @@ export function ReferenceAgenda({ section }: { section?: string }) {
   const jump = (e: React.MouseEvent<HTMLAnchorElement>, id: string) => {
     e.preventDefault();
     const nextHash = `#/${REFERENCE_SLUG}/${id}`;
-    if (location.hash !== nextHash) history.replaceState(null, "", nextHash);
+    if (location.hash !== nextHash) history.replaceState(history.state, "", nextHash);
     scrollToId(id, "smooth");
   };
   return (
@@ -150,7 +151,7 @@ export function ReferenceAgenda({ section }: { section?: string }) {
 /** The single-page Alto Reference document. */
 export function ReferencePage({ section }: { section?: string }) {
   useEffect(() => {
-    if (section) scrollToId(section, "auto");
+    if (section && !goToPlace()) scrollToId(section, "auto");
   }, [section]);
 
   return (

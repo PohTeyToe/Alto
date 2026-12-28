@@ -1,6 +1,7 @@
 // The guides, API reference and sandbox specification. Explore reads the same Markdown.
-import { useEffect, useState, type ComponentType } from "react";
+import { useEffect, useLayoutEffect, useState, type ComponentType } from "react";
 import { apiPagePath, guides, iconName, mapPages, render, type DocAssets } from "./doc-pages.ts";
+import { goToPlace } from "./arrival.ts";
 import { ArticleBody } from "./Article.tsx";
 import { examples } from "./examples.ts";
 import { DownloadProject, useDownload } from "./Download.tsx";
@@ -68,8 +69,8 @@ function loadMarkdownPages(sources: Record<string, Article>, prefix: string, sec
         article.then((body) => active && setHtml(body), (err) => active && setError(err));
         return () => { active = false; };
       }, []);
-      useEffect(() => {
-        if (html && heading) document.getElementById(heading)?.scrollIntoView();
+      useLayoutEffect(() => {
+        if (html && !goToPlace() && heading) document.getElementById(heading)?.scrollIntoView();
       }, [heading, html]);
       const pdf = useDownload(html?.includes(timetable) ? timetable : undefined);
       if (error) throw error;
