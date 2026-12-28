@@ -66,6 +66,18 @@ function alreadyOwned(name: string, data: string | undefined) {
 /** How much of a sign-in's hash names it in altod devices: enough to tell any two apart. */
 const DEVICE_ID = 12;
 
+function checkDataLink(folder: string) {
+  const target = statSync(folder, { throwIfNoEntry: false });
+  // A trailing / or /. makes even lstat follow the link.
+  const link = folder.replace(/(?:\/\.?)+$/, "");
+  if (!target && lstatSync(link, { throwIfNoEntry: false })?.isSymbolicLink()) {
+    throw new Error(
+      `The link ${JSON.stringify(folder)} points to a missing folder. Restore its target or pass --data to use another folder.`,
+    );
+  }
+  return target;
+}
+
 /**
  * XDG ignores a relative XDG_DATA_HOME on Linux. One data folder per host, used in place and never renamed: altod's,
  * else an older host's apposd folder where it has a database. An empty altod folder mustn't hide that host.
@@ -77,13 +89,8 @@ const defaultData = () => {
   const old = join(base, OLD_DATA_NAME);
   const hasDatabase = (folder: string) => ["apposd.sqlite", "altod.sqlite"].some((name) => databaseExists(join(folder, name)));
   if (hasDatabase(dir)) return dir;
-  const target = statSync(old, { throwIfNoEntry: false });
-  if (!target && lstatSync(old, { throwIfNoEntry: false })?.isSymbolicLink()) {
-    throw new Error(
-      `The link ${JSON.stringify(old)} points to a missing folder. Restore its target or pass --data to use another folder.`,
-    );
-  }
-  return target?.isDirectory() && hasDatabase(old) ? old : dir;
+  checkDataLink(dir);
+  return checkDataLink(old)?.isDirectory() && hasDatabase(old) ? old : dir;
 };
 /** The data folder's name before the rename to altod (Dec 2026). */
 const OLD_DATA_NAME = "apposd";
@@ -129,6 +136,7 @@ async function main(argv: string[]): Promise<number> {
   if (command === "start" && (!/^\d+$/.test(values.port) || port < 1 || port > 65535))
     throw new Usage(PORT_USAGE);
   if (command === "start" && values.listen?.trim() === "") throw new Usage(LISTEN_USAGE);
+  if (values.data !== undefined) checkDataLink(values.data);
   const dataDir = values.data ?? defaultData();
   const db = storePath(dataDir);
   const noOwner = new Usage(
