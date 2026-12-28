@@ -61,6 +61,7 @@
 //
 // A runner (runner/runner.ts) is an agent on the file like any other, signed in as its owner: it waits for `queued`,
 // claims a run, runs the agent in a container, and sends what came of it.
+import { DETAIL_PROTOCOL } from "../../shared/protocol";
 import { resource } from "@assistant-ui/tap";
 import { canWrite, statewireFile, type AltoClaims, type FileEvents, type Sql as FileSql } from "@alto-os/sdk/statewire";
 import { StatewireReject, getStateHost, useStatewireCommands, useStatewireState, type StatewireHost } from "statewire/host";
@@ -99,9 +100,6 @@ export type Commands = {
  * then end.
  */
 export type Piece = { run?: Run; commits?: Commit[]; log?: Entry[]; files?: File[]; trace?: TraceChunk[]; app?: { part: number; data: string }; end?: boolean };
-
-/** The protocol a run's Detail document is keyed under: Statewire's default, the one the page attaches with. */
-export const DETAIL_PROTOCOL = "default";
 
 /** The LiveWorker's blob storage (env.alto.blobs), as far as the host uses it. */
 export interface Blobs {
