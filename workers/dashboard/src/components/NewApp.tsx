@@ -8,7 +8,7 @@ import { useOpenApp } from "../lib/use-open-app";
 import { AGENTS_DOCS } from "../name";
 import { useAccount } from "../lib/cloud";
 import { signIn } from "../lib/sign-in";
-import { useAppFilePicker } from "./DropToInstall";
+import { useAppFilePicker } from "../install/DropToInstall";
 import type { IconName } from "./Icon";
 import { useForkFlow } from "./ForkFlow";
 

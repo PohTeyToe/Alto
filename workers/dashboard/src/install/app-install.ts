@@ -14,25 +14,25 @@
 // bundle installed (Play pressed again), or one that isn't newer, only opens the app. The asking app hears the same
 // whether the app was here or not, and on which release.
 import { addAsked, askToAdd, foundIn, haveOf, type Found } from "./add-question";
-import { fromDidFeeds } from "./app-source";
-import { installBundle, listApps, onAppsChanged, openedHere, type AppSource, type AppSummary, type InstalledApp } from "./apps";
-import { mine } from "./brought";
-import { loadCatalog, newestBuild } from "./catalog";
-import { appNamed } from "./did-moves";
-import { openApp } from "./files";
-import { addedByPerson, type Press } from "./first-open";
-import { installBuild, readBuild } from "./hosted";
-import { offered } from "./offered";
-import { findOrCreateLiveFile } from "./live-files";
-import { failed, say } from "./say";
-import { CloudError } from "./cloud";
-import { shownName } from "./shown-name";
-import { storeRole } from "./store-role";
-import { parseDid } from "./swbn/identity";
-import { isSigned } from "./swbn/integrity";
-import { BUNDLE_MAX_BYTES, type UpdateEntry } from "./swbn/updates";
-import { compareReleases } from "./swbn/release";
-import { storeChecked } from "./updates";
+import { fromDidFeeds } from "../lib/app-source";
+import { installBundle, listApps, onAppsChanged, openedHere, type AppSource, type AppSummary, type InstalledApp } from "../lib/apps";
+import { mine } from "../lib/brought";
+import { loadCatalog, newestBuild } from "../lib/catalog";
+import { appNamed } from "../lib/did-moves";
+import { openApp } from "../lib/files";
+import { addedByPerson, type Press } from "../lib/first-open";
+import { installBuild, readBuild } from "../lib/hosted";
+import { offered } from "../lib/offered";
+import { findOrCreateLiveFile } from "../lib/live-files";
+import { failed, say } from "../lib/say";
+import { CloudError } from "../lib/cloud";
+import { shownName } from "../lib/shown-name";
+import { storeRole } from "../lib/store-role";
+import { parseDid } from "../lib/swbn/identity";
+import { isSigned } from "../lib/swbn/integrity";
+import { BUNDLE_MAX_BYTES, type UpdateEntry } from "../lib/swbn/updates";
+import { compareReleases } from "../lib/swbn/release";
+import { storeChecked } from "../lib/updates";
 
 /** The bytes an app hands over, as what their signed bundle says. Throws CloudError for anything that isn't a bundle signed by a key its DID lists. */
 async function handed(bytes: unknown): Promise<Found> {

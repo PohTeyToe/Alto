@@ -3,8 +3,8 @@ import { useLocation, useNavigate, useSearchParams } from "react-router";
 import { installFromUrl } from "../lib/apps";
 import { openApp } from "../lib/files";
 import { openAt } from "../lib/opening";
-import { addFromLink } from "../lib/add-question";
-import { askToInstallFrom, installSource, isPrivateAddress } from "../lib/install-question";
+import { addFromLink } from "./add-question";
+import { askToInstallFrom, installSource, isPrivateAddress } from "./install-question";
 import { say } from "../lib/say";
 
 /**

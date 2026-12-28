@@ -1,5 +1,5 @@
 import { lazy, useEffect, useRef, useState } from "react";
-import { LazyPart } from "./ErrorBoundary";
+import { LazyPart } from "../components/ErrorBoundary";
 import { useLocation, useNavigate } from "react-router";
 import { installFromFile, openFile } from "../lib/apps";
 import { openApp } from "../lib/files";
@@ -18,7 +18,7 @@ function installFiles(files: File[]) {
 /** The longest the overlay stays once the app's tab is open: a slow one then shows as it loads, as any open does. */
 const COVER_MS = 5_000;
 
-const AppFileDialog = lazy(() => import("./AppFileDialog"));
+const AppFileDialog = lazy(() => import("../components/AppFileDialog"));
 
 /**
  * Add's "App file…" (Home's, Dev's): a dialog with a file dropper that takes what is dropped or picked like a drop

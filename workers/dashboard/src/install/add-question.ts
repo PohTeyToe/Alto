@@ -3,21 +3,21 @@
 // (PermissionPrompts' AddDialog), and all it says of the app is what Alto read in its signed bundle: its name and icon, who
 // made it, what it may ask for, and whether it is the app the person takes it for. Whoever asks gives none of its words but
 // their own name. What is asked about by its address first: install-question.ts.
-import { appNamed, committedMoves, movedApp } from "./did-moves";
-import { fetchBundle, installBundle, listApps, verifySigned, type AppSummary, type InstalledApp } from "./apps";
-import { mine } from "./brought";
-import { readBundleMeta } from "./bundle-meta";
-import { addedByPerson } from "./first-open";
-import { installFrom, readHosted, servedFrom } from "./hosted";
-import { offered } from "./offered";
-import { FOR_EVERYONE } from "./public-apps";
-import { authorLine, publisherLabel, type PublisherOf } from "./publisher";
-import { promptQueue } from "./prompt-queue";
-import { looksLike, shownName } from "./shown-name";
-import { isSigned } from "./swbn/integrity";
-import { declares, type AskedApi, type ManifestInfo } from "./swbn/manifest";
-import { hostsText } from "./swbn/network";
-import { compareReleases, releaseLabel } from "./swbn/release";
+import { appNamed, committedMoves, movedApp } from "../lib/did-moves";
+import { fetchBundle, installBundle, listApps, verifySigned, type AppSummary, type InstalledApp } from "../lib/apps";
+import { mine } from "../lib/brought";
+import { readBundleMeta } from "../lib/bundle-meta";
+import { addedByPerson } from "../lib/first-open";
+import { installFrom, readHosted, servedFrom } from "../lib/hosted";
+import { offered } from "../lib/offered";
+import { FOR_EVERYONE } from "../lib/public-apps";
+import { authorLine, publisherLabel, type PublisherOf } from "../lib/publisher";
+import { promptQueue } from "../lib/prompt-queue";
+import { looksLike, shownName } from "../lib/shown-name";
+import { isSigned } from "../lib/swbn/integrity";
+import { declares, type AskedApi, type ManifestInfo } from "../lib/swbn/manifest";
+import { hostsText } from "../lib/swbn/network";
+import { compareReleases, releaseLabel } from "../lib/swbn/release";
 
 /** What a signed bundle says it is, its keys checked against its DID. */
 export interface Found {
