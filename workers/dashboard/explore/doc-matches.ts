@@ -297,6 +297,8 @@ function resultsByName(query: string, index: Index, unbracketed = false): Match[
 }
 
 const removing = /^(?:delet|remov|uninstall|eras|clear|wip|discard|revok|disconnect|kick|ban)(?:e|ing|ning)?$/;
+/** What else is done to an account. "Close" and "cancel" are said of tabs and jobs too. */
+const ending = /^(?:clos|cancel|deactivat|disabl|terminat)(?:e|ing|ling)?$/;
 const removable = new Map(Object.entries(removals).flatMap(([at, things]) => things.split(" ").map((thing) => [thing, at] as const)));
 const removableAs = (word: string) => removable.get(word) ?? removable.get(word.replace(/s$/, ""));
 const closing = "your-data#close-your-account", leaving = "your-data#leave-a-shared-computer";
@@ -306,35 +308,49 @@ const place = / (?:from|on|off|in) (?:(?:this|that|my|the|a|an|our|your|shared|o
 const afterThing = /^(?:from|in|on|off|out|of|at|to|for|with|by|and|or|but|without|because|before|after|when|if|so|that|then|which|who|i|we|you|called|named)$/;
 /** What a person or a link that is about sharing can be called besides. Not an external link, or a code editor. */
 const shared = /^(?:guests?|invited?|invitation|shar(?:e|ed|ing)|edit|view|only|old|other|another|former|past|new|extra|wrong|public|expired|broken|files?|boards?|folders?|documents?|team|group|community|list)$/;
-const emphasis = new Set("all whole entire please now completely permanently forever help".split(" "));
+// Words that say when or how, not what: "today", "permanently".
+const emphasis = /ly$|^(?:all|whole|entire|please|help|today|tonight|tomorrow|now|asap|soon|forever|good|right|away|again|already|anymore|yet)$/;
+/** Whose data it is, or where: the one on Alto. An account can be called more. */
+const ours = /^(?:altos?|cloud|own|personal)$/, whichAccount = /^(?:altos?|cloud|own|personal|user|old|other|second|current|existing|servers?|site|website|platform)$/;
 
 /**
  * Where a request to remove something goes: the section for the thing named straight after the verb, which its last word
  * says (guest files are files). What it is in only tells which people or chat are meant ("remove someone from a
- * community"). `account`: closing the account may come up. That guide takes the most, so the whole request has to mean
- * it: not "clear Alto cache" or "delete everything in Trash". Undefined for anything else, as for what is gone already.
+ * community"). Undefined for anything else, as for what is gone already.
+ *
+ * Closing the account takes the most, so it is first only when the account, Alto or everything there is what goes:
+ * "delete my own account today", "remove my account from Alto", "erase my data", "cancel my account". Not for "delete
+ * everything in Trash", "clear Alto cache", "delete account picture", or a page that only has the word. Then it is
+ * lower down, never left out (results).
  */
-function removalOf(query: string): { at?: string; account: boolean } | undefined {
+function removalOf(query: string): { at?: string; then?: string } | undefined {
   const asked = " " + normalize(query).replace(/\b(?:get|getting) rid of\b/g, "remove");
   const words = asked.replace(place, "").trim().split(" "), here = place.test(asked);
-  const verb = words.findIndex((word) => removing.test(word));
+  const verb = words.findIndex((word) => removing.test(word) || ending.test(word));
   if (verb < 0 || words.some((word) => /^(?:restor|recover|undo)/.test(word) || word === "back")) return;
   const rest = words.slice(verb + 1), end = rest.findIndex((word) => afterThing.test(word));
-  const telling = (list: string[]) => list.filter((word) => !filler.has(word) && !questionWords.has(word) && !emphasis.has(word));
+  const telling = (list: string[]) => list.filter((word) => !filler.has(word) && !questionWords.has(word) && !emphasis.test(word));
   // "The app I want to delete": named before the verb.
-  const after = telling(end < 0 ? rest : rest.slice(0, end)), thing = after.length ? after : telling(words.slice(0, verb));
-  const last = thing.at(-1) ?? "", all = thing.join(" ");
-  const inside = /^(?:from|in|on|off|out|of|at)$/.test(rest[end] ?? "");
-  // The account, Alto itself, or everything, and nothing about what it would be in.
-  if (/^(?:(?:alto )?accounts?|alto|everything)$/.test(all) && !inside && /^(?:delet|remov|eras|wip)/.test(words[verb]))
-    return here ? { at: leaving, account: false } : { at: closing, account: true };
+  const named = end < 0 ? rest : rest.slice(0, end), after = telling(named), thing = after.length ? after : telling(words.slice(0, verb));
+  const last = thing.at(-1) ?? "";
+  // Where it is, up to the next half of the sentence.
+  const where = /^(?:from|in|on|off|out|of|at)$/.test(rest[end] ?? ""), on = rest.slice(end + 1), stop = on.findIndex((word) => afterThing.test(word));
+  const inside = where ? telling(stop < 0 ? on : on.slice(0, stop)) : [];
+  const account = /^accounts?$/.test(last), which = account ? whichAccount : ours;
+  // "Me" is a filler, but "delete me from Alto" isn't.
+  const what = account ? "account" : thing.filter((word) => !ours.test(word)).join(" ") || (thing.includes("alto") ? "alto" : named.includes("me") && inside.length ? "me" : "");
+  const mine = account ? thing.slice(0, -1).every((word) => which.test(word))
+    : /^(?:alto|everything|data|information|profile|me)$/.test(what) && !ending.test(words[verb]) && (!where || inside.length > 0);
+  if (mine && !/^(?:clear|uninstall|disconnect|revok)/.test(words[verb]) && inside.every((word) => which.test(word)))
+    return here ? { at: leaving, then: "accounts#close-your-account" } : { at: closing };
+  if (ending.test(words[verb])) return;
   let at = removableAs(last) ?? (last === "history" ? removableAs(thing.at(-2) ?? "") : undefined);
   const group = words.some((word) => /^(?:community|communities|groups?|channels?)$/.test(word));
   if (at?.startsWith("apps#") || /^drafts?$/.test(last)) at = thing.some((word) => /^drafts?$/.test(word)) && thing.some((word) => /^apps?$/.test(word)) ? "apps#delete-an-app-draft" : at;
   else if (at === removable.get("someone") && (rest[end] === "to" || !thing.every((word) => removableAs(word) === at || shared.test(word)))) at = undefined;
   else if (group && at === removable.get("someone")) at = "community#remove-someone-or-let-them-back-in";
   else if (group && at === removable.get("chat")) at = "community";
-  return { at: at === closing ? undefined : at, account: (!thing.length && !inside) || /^(?:data|profile|information)$/.test(all) };
+  return { at: at === closing ? undefined : at };
 }
 
 /**
@@ -375,8 +391,8 @@ export function results(query: string, index?: Index): Match[] {
   const asksRemoval = removalOf(asIs);
   const removal = asksRemoval && available.passages.some((p) => p.terms.includes(phrase) || phraseFor(p.heading ? p.label : p.title) === phrase) ? undefined : asksRemoval;
   const { words: every, asking, keywords } = wordsIn(phrase, available, requireAll);
-  // What is to be removed says where to go. The verb is in every guide about removing something else.
-  const things = removal ? every.filter(({ word }) => !removing.test(word) && word !== "everything") : [];
+  // What is to be removed says where to go. The verb is in every guide about removing something else ("uninstall" says an app).
+  const things = removal ? every.filter(({ word }) => (!removing.test(word) || word.startsWith("uninstall")) && word !== "everything") : [];
   const words = things.length ? things : every;
   // As typed, but for what ends it: "alto.ready()" is in the text as alto.ready(options?) too.
   const typed = raw.replace(/[^\p{L}\p{N}]+$/u, "");
@@ -401,7 +417,7 @@ export function results(query: string, index?: Index): Match[] {
     let score = rank(p, asked, asTyped, coverage.get(p.doc.slug));
     const at = p.doc.slug + (p.heading ? "#" + p.heading.id : "");
     if (removal?.at === at) score += 200;
-    else if (removal && !removal.account && at.endsWith("#close-your-account")) score = 0;
+    else if (removal?.then === at) score += 100;
     if (score > (best.get(p.doc.slug)?.score ?? 0)) {
       const show = !contains(p.title, phrase) && !contains(p.label, phrase);
       const mark = exact ? typedMark : wordMark;
@@ -415,8 +431,14 @@ export function results(query: string, index?: Index): Match[] {
     for (const { word, weight } of words) if (seen.has(word)) match.score += 2 * weight;
     if (match.doc.category === "use") match.score += 4;
   }
+  const ranked = [...best.values()].sort((a, b) => b.score - a.score);
+  // Someone who removes something else mustn't read first how to close the account. It moves down a place, no further.
+  if (removal && removal.at !== closing) {
+    const other = ranked.findIndex(({ heading }) => heading?.id !== "close-your-account");
+    if (other > 0) ranked.unshift(...ranked.splice(other, 1));
+  }
   // Only scan the winning sections for excerpts.
-  return [...best.values()].sort((a, b) => b.score - a.score).slice(0, 12).map(({ text, ...match }) => ({
+  return ranked.slice(0, 12).map(({ text, ...match }) => ({
     ...match, excerpt: text && match.mark ? excerpt(text, match.mark) : undefined,
   }));
 }

@@ -55,7 +55,7 @@ export const docTerms: Record<string, string[]> = {
   "sharing#stop-sharing": ["unshare", "revoke link", "wrong person", "stop sharing a file", "remove someone", "remove access", "remove edit access", "revoke access", "lock someone out", "stop editing", "change to viewer", "editor to viewer", "read only for someone", "view only for someone", "someone cant edit", "kick out", "kick someone off"],
   "your-data#who-can-read-a-file": ["privacy", "data access", "who can see", "what can alto see", "can Alto see"],
   "your-data#request-your-account-data": ["account export", "export my account", "account backup", "request my data", "all information", "personal information"],
-  "your-data#close-your-account": ["delete account", "remove account", "account deletion"],
+  "your-data#close-your-account": ["delete account", "remove account", "account deletion", "leave alto", "stop using alto", "gdpr", "right to be forgotten"],
   "your-data#leave-a-shared-computer": ["sign out", "signing out", "log out", "logout", "shared computer", "borrowed laptop", "shared browser", "browser profile", "switch users"],
   "stickies": ["sticky notes", "stickies", "post it", "grocery list", "packing list"],
   "pages-comments": ["pages", "comment", "comments", "leave comments", "add comment", "checklist"],
