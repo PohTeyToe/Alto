@@ -1715,7 +1715,8 @@ function Sheet({ file, state, canEdit, people, members, onMembers, cursors, onWh
     document.addEventListener("selectionchange", tell);
     return () => document.removeEventListener("selectionchange", tell);
   }, [onWhere, pickedWhole]);
-  const picked = whole ? blocks.filter((b) => chosen!.ids.includes(b.id)) : [];
+  const pickedIds = whole && new Set(chosen!.ids);
+  const picked = pickedIds ? blocks.filter((b) => pickedIds.has(b.id)) : [];
   const turned = whole ? picked.filter((b) => !SOLIDS.includes(b.kind)).map((b) => b.id) : chosen?.ids;
   const worded = !whole || picked.some((b) => !CODES.includes(b.kind) && !SOLIDS.includes(b.kind));
   // While a comment is being written about the words, they are the comment's: its card stands where their bar did.

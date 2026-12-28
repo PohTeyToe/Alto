@@ -673,6 +673,7 @@ export class Editor {
     /** The number the next numbered row gets, for each depth. */
     const counts: number[] = [];
     if (this.picks.some((id) => !this.#keys.has(id))) this.picks = this.picks.filter((id) => this.#keys.has(id));
+    const chosen = new Set(this.picks);
     for (const b of this.blocks) {
       const depth = b.indent ?? 0;
       if (b.kind === "number") {
@@ -682,7 +683,7 @@ export class Editor {
       const el = this.el(b.id);
       if (!el) continue;
       el.classList.add("blk");
-      el.classList.toggle("is-chosen", this.picks.includes(b.id));
+      el.classList.toggle("is-chosen", chosen.has(b.id));
       const data = { id: b.id, kind: b.kind, color: b.color, ink: b.ink, indent: depth || undefined, checked: b.checked ? "" : undefined, empty: b.kind !== "divider" && !b.text ? "" : undefined, n: b.kind === "number" ? String(counts[depth]) : undefined };
       for (const [name, value] of Object.entries(data)) {
         if (value === undefined) delete el.dataset[name];
@@ -811,7 +812,8 @@ export class Editor {
   /** What the selection is made of, for the controls. */
   chosen(): Chosen | undefined {
     if (this.picks.length) {
-      const picked = this.blocks.filter((b) => this.picks.includes(b.id));
+      const chosen = new Set(this.picks);
+      const picked = this.blocks.filter((b) => chosen.has(b.id));
       const runs = picked.flatMap((b) => (worded(b) ? runsOf(b) : []));
       const href = runs[0]?.href;
       return { collapsed: false, whole: true, marks: runs.length ? runs.reduce((all, run) => all & run.marks, ~0) : 0, href: runs.every((run) => run.href === href) ? href : undefined, kind: picked.every((b) => b.kind === picked[0]!.kind) ? picked[0]!.kind : undefined, ids: this.picks };
@@ -882,7 +884,8 @@ export class Editor {
   /** A change to the words of every block that is picked whole. They stay picked. */
   #whole(change: (runs: Run[]) => Run[]) {
     if (!this.#editable) return;
-    this.#rebuild(this.blocks.map((b) => (this.picks.includes(b.id) && worded(b) ? withRuns(b, change(runsOf(b))) : b)));
+    const chosen = new Set(this.picks);
+    this.#rebuild(this.blocks.map((b) => (chosen.has(b.id) && worded(b) ? withRuns(b, change(runsOf(b))) : b)));
     this.#root.focus({ preventScroll: true });
   }
 
@@ -907,7 +910,8 @@ export class Editor {
   /** Changes these callouts' look in what `change` names: their ground, their words' color, their icon. One named with nothing is the plain one again. */
   look(ids: string[], change: Look) {
     if (!this.#editable) return;
-    const next = this.blocks.map((b) => (ids.includes(b.id) && b.kind === "callout" && !sameLook(b, { ...lookOf(b), ...change }) ? made(b.id, b.kind, runsOf(b), { ...b, ...change }) : b));
+    const chosen = new Set(ids);
+    const next = this.blocks.map((b) => (chosen.has(b.id) && b.kind === "callout" && !sameLook(b, { ...lookOf(b), ...change }) ? made(b.id, b.kind, runsOf(b), { ...b, ...change }) : b));
     if (next.some((b, i) => b !== this.blocks[i])) this.#rebuild(next, this.picks.length ? undefined : this.#sel());
   }
 
@@ -930,10 +934,11 @@ export class Editor {
   /** Makes the blocks (those selected, unless named) a kind. `toggle`: back to text if they all are that already. */
   turn(kind: Kind, ids = this.chosen()?.ids ?? [], toggle = false) {
     if (!this.#editable || !ids.length || SOLIDS.includes(kind)) return;
-    const to = toggle && ids.every((id) => this.#block(id)?.kind === kind) ? "text" : kind;
+    const chosen = new Set(ids);
+    const to = toggle && this.blocks.filter((b) => chosen.has(b.id) && b.kind === kind).length === chosen.size ? "text" : kind;
     // Blocks picked whole stay picked, with no caret.
     const whole = this.picks.length > 0;
-    this.#rebuild(this.blocks.map((b) => (ids.includes(b.id) ? retype(b, to) : b)), whole ? undefined : (this.#sel() ?? caret(ids[0]!, 0)));
+    this.#rebuild(this.blocks.map((b) => (chosen.has(b.id) ? retype(b, to) : b)), whole ? undefined : (this.#sel() ?? caret(ids[0]!, 0)));
     if (whole) this.#root.focus({ preventScroll: true });
   }
 
@@ -959,9 +964,10 @@ export class Editor {
 
   /** Deletes these blocks. The caret goes to the end of the one before them. */
   remove(ids: string[]) {
-    const i = this.blocks.findIndex((b) => ids.includes(b.id));
+    const chosen = new Set(ids);
+    const i = this.blocks.findIndex((b) => chosen.has(b.id));
     if (i < 0 || !this.#editable) return;
-    const rest = this.blocks.filter((b) => !ids.includes(b.id));
+    const rest = this.blocks.filter((b) => !chosen.has(b.id));
     const near = rest[Math.max(i - 1, 0)];
     this.choose([]);
     this.#rebuild(rest, near && !SOLIDS.includes(near.kind) ? caret(near.id, i ? len(near) : 0) : undefined);
@@ -969,10 +975,11 @@ export class Editor {
 
   /** A copy of each of these blocks, together under the last of them. Copies of blocks picked whole are what is picked then. */
   duplicate(ids: string[]) {
-    const copies = this.blocks.filter((b) => ids.includes(b.id)).map((b) => ({ ...b, id: this.#opts.id() }));
+    const chosen = new Set(ids);
+    const copies = this.blocks.filter((b) => chosen.has(b.id)).map((b) => ({ ...b, id: this.#opts.id() }));
     const last = copies.at(-1);
     if (!last || !this.#editable) return;
-    const i = this.blocks.map((b) => ids.includes(b.id)).lastIndexOf(true);
+    const i = this.blocks.map((b) => chosen.has(b.id)).lastIndexOf(true);
     const whole = this.picks.length > 0;
     this.#rebuild([...this.blocks.slice(0, i + 1), ...copies, ...this.blocks.slice(i + 1)], whole || SOLIDS.includes(last.kind) ? undefined : caret(last.id, len(last)));
     if (whole) this.choose(copies.map((b) => b.id));
@@ -1076,9 +1083,12 @@ export class Editor {
    * keys are about the blocks (#pickedKey), and a press in the text or beside it lets go of them.
    */
   choose(ids: string[]) {
-    const next = this.#editable ? this.blocks.filter((b) => ids.includes(b.id)).map((b) => b.id) : [];
+    const chosen = new Set(this.#editable ? ids : []);
+    const next = chosen.size ? this.blocks.filter((b) => chosen.has(b.id)).map((b) => b.id) : [];
     if (next.length === this.picks.length && next.every((id, i) => id === this.picks[i])) return;
-    for (const id of new Set([...this.picks, ...next])) this.el(id)?.classList.toggle("is-chosen", next.includes(id));
+    const before = new Set(this.picks);
+    for (const id of before) if (!chosen.has(id)) this.el(id)?.classList.remove("is-chosen");
+    for (const id of next) if (!before.has(id)) this.el(id)?.classList.add("is-chosen");
     this.picks = next;
     if (next.length) {
       // The keys come here, with no selection for them to type at.
@@ -1275,15 +1285,15 @@ export class Editor {
   /** Blocks picked whole are what is copied, whole. What is selected in the text is Lexical's to copy. */
   #copy(e: ClipboardEvent, cutting: boolean) {
     if (!this.picks.length || !e.clipboardData) return;
-    const ids = this.picks;
-    const picked = this.blocks.filter((b) => ids.includes(b.id));
+    const chosen = new Set(this.picks);
+    const picked = this.blocks.filter((b) => chosen.has(b.id));
     e.preventDefault();
     e.stopImmediatePropagation();
     e.clipboardData.setData("text/plain", toText(picked));
     e.clipboardData.setData("text/html", toHtml(picked));
     if (!cutting) return;
     this.choose([]);
-    this.#rebuild(this.blocks.filter((b) => !ids.includes(b.id)));
+    this.#rebuild(this.blocks.filter((b) => !chosen.has(b.id)));
   }
 
   /** A place in the page from one in its elements, as the browser gives a press. */
