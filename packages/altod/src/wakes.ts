@@ -32,45 +32,31 @@ export function createWakes(o: {
   const next = new Map<string, number>();
   /** `asked`: what was asked for since that wake began: a new time, "none" when nothing is due any more, or "gone". */
   const waking = new Map<string, { asked?: number | "none" | "gone"; ended: Promise<void> }>();
-  /** Why, how many tries in a row failed, and when the next may come. */
+  /** Why, how many tries in a row failed, and when the next may come on the monotonic clock. */
   const failing = new Map<string, { why: string; tries: number; until: number }>();
   let timer: NodeJS.Timeout | undefined;
   let on = false;
-  let lastWall = 0;
-  let lastMonotonic = 0;
-
-  // Count the timer's full wait, or the time that passed before it was interrupted. If the wall clock fell
-  // behind, move only the retry deadlines back with it. The requested times in `next` stay put.
-  function checkClock(waitedMs = 0) {
-    const wall = o.now();
-    const monotonic = performance.now();
-    const elapsed = Math.floor(Math.max(waitedMs, monotonic - lastMonotonic));
-    const rollback = lastWall + elapsed - wall;
-    if (rollback > 0) {
-      for (const retry of failing.values()) retry.until -= rollback;
-    }
-    lastWall = wall;
-    lastMonotonic = monotonic;
-    return wall;
-  }
 
   /** Wakes the files that are due, the longest due first, and sets the timer for the one after them. */
-  function tick(waitedMs?: number) {
+  function tick() {
     clearTimeout(timer);
     if (!on) return;
-    if (failing.size) checkClock(waitedMs);
+    const wall = o.now();
+    const monotonic = performance.now();
     // Keep the requested time in `next` so starting the box can lift just the retry delay.
-    const queue = Array.from(next, ([id, at]) => ({
-      id,
-      at,
-      due: Math.max(at, failing.get(id)?.until ?? 0),
-    }));
-    for (const { id, at, due } of queue.sort((a, b) => a.due - b.due)) {
+    const queue = Array.from(next, ([id, at]) => {
+      const wallWait = at - wall;
+      const retry = failing.get(id);
+      return { id, at, wait: retry ? Math.max(wallWait, retry.until - monotonic) : wallWait };
+    });
+    for (const { id, at, wait } of queue.sort((a, b) => a.wait - b.wait)) {
       // The wake that ends next looks again.
       if (waking.size >= o.atOnce) return;
       if (waking.has(id)) continue;
-      const wait = Math.min(due - o.now(), CHECK_MS);
-      if (wait > 0) return void (timer = setTimeout(() => tick(wait), wait).unref());
+      if (wait > 0) {
+        timer = setTimeout(tick, Math.min(Math.ceil(wait), CHECK_MS)).unref();
+        return;
+      }
       next.delete(id);
       const ended = Promise.resolve(id)
         .then(o.wake)
@@ -106,7 +92,7 @@ export function createWakes(o: {
       else o.scheduleError(id, line);
     }
     const until =
-      checkClock() +
+      performance.now() +
       (failed.busy
         ? BUSY_MS
         : Math.min(SCHEDULE_LIMITS.retryMs * 2 ** tries, SCHEDULE_LIMITS.retryMaxMs));
