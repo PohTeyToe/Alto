@@ -1,6 +1,6 @@
 import type { Location, NavigateFunction } from "react-router";
-import { cleanAppPath, moveFor, otherLoad, pageAt, type AppPlace } from "../../lib/app-url";
-import { countWrite, showInUrl, shows, stepHere, stepNow, waiting } from "../../lib/page-writes";
+import { cleanAppPath, moveFor, otherLoad, pageAt, type AppPlace } from "./location";
+import { countWrite, showInUrl, shows, stepHere, stepNow, waiting } from "./history";
 import type { LocationHandler } from "../../sandbox/sandbox";
 import { setTabPath } from "../tabs";
 

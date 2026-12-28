@@ -2,7 +2,7 @@
 // place in the strip, and a step of its own in the history, so Back is the page again and Forward what was picked.
 import type { NavigateFunction } from "react-router";
 import { tabAt } from "../tabs/navigation/addresses";
-import { appUrl } from "../lib/app-url";
+import { appUrl } from "../tabs/navigation/location";
 import type { OpenAt } from "../lib/opening";
 import { markOpenStart } from "../sandbox/sandbox";
 import { getTabs, isHeld, replaceTab } from "../tabs/tabs";

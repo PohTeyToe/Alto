@@ -5,8 +5,8 @@
 //
 // The path comes from the app's page (alto:location) or from a URL anyone can write, so both ways it goes through the
 // sandbox's one check (workers/sandbox/src/app-path.ts), and Alto's own launch fragments stay out of the address bar.
-import { appPath } from "../../../sandbox/src/app-path";
-import { fileAddress, tabAt } from "../tabs/navigation/addresses";
+import { appPath } from "../../../../sandbox/src/app-path";
+import { fileAddress, tabAt } from "./addresses";
 
 const BASE = "https://app.invalid";
 

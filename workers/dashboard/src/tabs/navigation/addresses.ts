@@ -75,7 +75,7 @@ export function tabAt(pathname: string): { id: string; page?: string } | undefin
   return id === undefined ? undefined : { id, page };
 }
 
-/** The id of the app tab the route points at, if any: /apps/<id>, then the page its app is on (src/lib/app-url.ts). */
+/** The id of the app tab the route points at, if any: /apps/<id>, then the page its app is on (src/tabs/navigation/location.ts). */
 export function activeAppId(pathname: string): string | undefined {
   return tabAt(pathname)?.id;
 }

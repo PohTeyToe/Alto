@@ -33,7 +33,7 @@ import { Button } from "../components/Button";
 import { useArmed } from "../components/useArmed";
 import { Avatar } from "../components/Avatar";
 import { shownName } from "../lib/shown-name";
-import { appUrl, cleanAppPath } from "../lib/app-url";
+import { appUrl, cleanAppPath } from "../tabs/navigation/location";
 import { BUNDLE_HASH } from "../../../../packages/app-bundle/src/swbn/integrity";
 import { pageWait, shareOpen } from "../components/looks";
 import { useCloudSignIn } from "../lib/accounts";

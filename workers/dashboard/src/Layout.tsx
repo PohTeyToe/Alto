@@ -55,7 +55,7 @@ import { AppHost, markOpened } from "./pages/AppView";
 import { activeAppId } from "./tabs/navigation/addresses";
 import { PRODUCT_NAME } from "./name";
 import { useGoHome } from "./lib/use-go-home";
-import { withParam } from "./lib/app-url";
+import { withParam } from "./tabs/navigation/location";
 import { abandonOpenings, cancelPreload, hover, openAt, preload, unhover } from "./lib/opening";
 import { going, pageShown } from "./lib/timing-watch";
 import { floatBar, glass, appMessage, pageWait } from "./components/looks";
@@ -187,7 +187,7 @@ export function Layout() {
   useEffect(() => {
     const beside = side ?? draftBeside;
     if ((new URLSearchParams(location.search).get("side") ?? undefined) === beside) return;
-    // The app's own params stay as they were (src/lib/app-url.ts).
+    // The app's own params stay as they were (src/tabs/navigation/location.ts).
     navigate({ pathname: location.pathname, search: withParam(location.search, "side", beside), hash: location.hash }, { replace: true });
   }, [side, draftBeside, location.pathname, location.search, location.hash, navigate]);
   // An app opened another file (alto.newLiveFile(), alto.files.openInApp(), a

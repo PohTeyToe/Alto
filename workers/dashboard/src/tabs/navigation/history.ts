@@ -4,9 +4,9 @@
 // it takes the place of the last.
 
 import type { NavigateFunction } from "react-router";
-import { appUrl, pageAt, pageStep, withParam, type AppPlace, type PageStep } from "./app-url";
-import { activeAppId } from "../tabs/navigation/addresses";
-import { sideNow } from "./windows";
+import { appUrl, pageAt, pageStep, withParam, type AppPlace, type PageStep } from "./location";
+import { activeAppId } from "./addresses";
+import { sideNow } from "../../lib/windows";
 
 /** What a write in place puts on the step that shows. */
 type PageWrite = { url: string; usr: Record<string, unknown> };
@@ -85,7 +85,7 @@ window.addEventListener("pagehide", writeNow);
  * Puts the app's page in the URL while the URL names file `id`: a step of its own for the app's pushState
  * (`push`, once the shell owns the page's history), else in place of what's there. Before the app has said where it is, the
  * step keeps the page it names, under the file's address as it is now. The step records the page and
- * its history state (app-url.ts pageStep), so Back and Forward take the app there, or open it there once its frame is
+ * its history state (location.ts pageStep), so Back and Forward take the app there, or open it there once its frame is
  * gone. Read from the address bar itself, not a render: a page that reports as the person leaves (its first load, as
  * they go Home) must not take the URL back. The app in the side window (`side`) has its steps there too, under the
  * same URL. True when a step was added.
@@ -121,7 +121,7 @@ export function showInUrl(id: string, at: AppPlace, navigate: NavigateFunction, 
   return false;
 }
 
-/** The step that shows, with what is still to be written to it (page-writes.ts). */
+/** The step that shows, with what is still to be written to it. */
 export function stepNow(): { pathname: string; search: string; hash: string; state: Record<string, unknown> | undefined } {
   const to = waiting();
   const { pathname, search, hash } = to ? new URL(to.url, window.location.origin) : window.location;

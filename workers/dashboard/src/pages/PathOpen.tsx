@@ -7,7 +7,7 @@ import { noteOpened, startAsLast } from "../lib/last-opened";
 import { signIn } from "../lib/sign-in";
 import { isAddress } from "../lib/shell-paths";
 import { splitAddress, tabAt } from "../tabs/navigation/addresses";
-import { cleanAppPath, withParam } from "../lib/app-url";
+import { cleanAppPath, withParam } from "../tabs/navigation/location";
 import { AppRoute } from "./AppView";
 import { pageWait, shareOpen } from "../components/looks";
 import { useCloudSignIn } from "../lib/accounts";
