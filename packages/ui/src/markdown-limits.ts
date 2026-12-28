@@ -28,78 +28,158 @@ const APART = /^(?: {0,3}>)* {0,3}(?:[-+*][ \t]+\S|#{1,6}[ \t]|$)/;
 
 /** A line under words that makes them a heading, a rule, or an empty bullet: each looks back over the text before it. */
 const UNDERLINE = /^[ \t>]*[-=*_+](?:[ \t]*[-=*_+])*[ \t]*$/;
-/** An address by itself, for links to name: `[a]: https://…`. No emphasis or link is looked for in it. */
-const DEFINITION = /^\[[^[\]\\]+\]:[ \t]+[^\s<>()[\]\\]+[ \t]*$/;
-/** A table's header and the line under it, where every cell stands between two bars. */
-const HEADER = /^\|(?:[^|\\`]+\|)+$/;
-const DELIMITER = /^\|(?:[ \t]*:?-+:?[ \t]*\|)+$/;
 /** HTML that may go on past a blank line: "```" in it opens no code. */
 const LONG_HTML = /<(?:[!?]|pre|script|style|textarea)/i;
-const bars = (line: string) => line.split("|").length;
+
+/** What a parser stops at within a paragraph. */
+const STOP = /\\[^\n]|`+|\*+|_+|~+|!?\[|\]|<(?=[a-z/!?])|[&\n]/gi;
+const ENDS: Record<string, string> = { "<!--": "-->", "<?": "?>", "<![CDATA[": "]]>", "<": ">" };
+const space = (c: string | undefined) => !c || /\s/.test(c);
+const sign = (c: string | undefined) => !!c && /[\p{P}\p{S}]/u.test(c);
 
 /**
- * How much work it is, about. Within a paragraph each mark that emphasizes or links is held against the others, and each
- * address without brackets against all before it, which costs some sixteen times that. All over the text, each quote and
- * list is held against the others, and so is each line that underlines.
- * What surely isn't one paragraph counts apart: the items of a numbered list, a table's rows, a list of definitions; and
- * code between fences costs nothing. These only at the very start of a line and from a blank line on, where nothing before
- * can still go on.
+ * How much work a paragraph is: how many steps a parser takes back, or ahead, for nothing. What finds its other half costs
+ * the way there, so words somebody wrote are nearly free. The numbers make the kinds alike, and a step about 12 ns.
  */
+function inlineWork(text: string): number {
+  let work = 0;
+  // An address goes on to the next space: each that begins in the same word reads the rest of it, and signs at its end are tried one by one.
+  let addresses = 0;
+  for (const word of text.split(/\s+/)) {
+    const starts = word.match(/www\.|https?:|@/gi)?.length;
+    if (!starts) continue;
+    addresses += starts;
+    if (word.length < 50) continue;
+    work += 2.4 * starts * word.length;
+    for (const [run] of word.matchAll(/(?:[!"')*,.:;<?_~\]]|&[a-z]*;?)+/gi)) work += 0.4 * run.length * run.length;
+  }
+  /** Where the backticks are, by how many: code ends at as many as it began with. */
+  const ticks = new Map<number, number[]>();
+  for (const m of text.matchAll(/`+/g)) {
+    const same = ticks.get(m[0].length);
+    if (same) same.push(m.index);
+    else ticks.set(m[0].length, [m.index]);
+  }
+  /** Marks that may find a partner, by sign and by how many: which stop each was. */
+  const open: Record<string, Map<number, number[]>> = { "*": new Map(), _: new Map(), "~": new Map() };
+  let brackets = 0;
+  let stops = 0;
+  const ends = new Map<string, number>();
+  STOP.lastIndex = 0;
+  for (let m = STOP.exec(text); m; m = STOP.exec(text)) {
+    stops++;
+    const [what] = m;
+    const at = m.index;
+    const c = what[0]!;
+    if (c === "`") {
+      // None as long, where a backslash took the first of them.
+      const end = nextAfter(ticks.get(what.length) ?? [], at);
+      if (end === undefined) work += 1.4 * (text.length - at);
+      else STOP.lastIndex = end + what.length;
+    } else if (c === "<") {
+      // A comment and its like end at signs of their own.
+      const end = /^(?:<!--|<\?|<!\[CDATA\[)/.exec(text.slice(at, at + 9))?.[0] ?? "<";
+      let close = ends.get(end) ?? 0;
+      if (close <= at) ends.set(end, (close = text.indexOf(ENDS[end]!, at + 1) + 1 || text.length + 1));
+      work += 0.8 * (close - at);
+    } else if (c !== "\\" && what.endsWith("[")) brackets++;
+    else if (c === "]") {
+      work += brackets ? 0.8 : 8 * stops;
+      if (brackets) brackets--;
+    } else if (c in open) {
+      // A long run is taken apart two by two.
+      work += 2 * what.length * what.length;
+      const [before, after] = [text[at - 1], text[at + what.length]];
+      const left = !space(after) && (!sign(after) || space(before) || sign(before));
+      const right = !space(before) && (!sign(before) || space(after) || sign(after));
+      const mine = open[c]!;
+      if (right && (c !== "_" || !left || sign(after))) {
+        const partner = mine.get(what.length)?.at(-1);
+        work += 4 * (stops - (partner ?? 0));
+        if (partner !== undefined) {
+          // With it go those between the two.
+          for (const same of mine.values()) while (same.length && same[same.length - 1]! >= partner) same.pop();
+          continue;
+        }
+      }
+      if (left && (c !== "_" || !right || sign(before))) {
+        const same = mine.get(what.length);
+        if (same) same.push(stops);
+        else mine.set(what.length, [stops]);
+      }
+    }
+  }
+  // All of them are moved about together, too.
+  return work + 0.1 * stops * stops + 0.3 * (brackets * brackets + addresses * addresses);
+}
+
+/** The first of `places` (in order) after `at`. */
+function nextAfter(places: number[], at: number): number | undefined {
+  let low = 0;
+  let high = places.length;
+  while (low < high) {
+    const mid = (low + high) >> 1;
+    if (places[mid]! <= at) low = mid + 1;
+    else high = mid;
+  }
+  return places[low];
+}
+
+/** How much work a text is: its paragraphs', and all over it, each quote and list held against the others, and each line that underlines. */
 function workIn(source: string): number {
   let work = 0;
-  let marks = 0;
-  let addresses = 0;
-  let html = 0;
   let nested = 0;
   let underlines = 0;
+  let paragraph: string[] = [];
   const end = () => {
-    work += marks * marks + 16 * addresses * addresses + 3 * html * html;
-    marks = addresses = html = 0;
+    if (paragraph.length) work += inlineWork(paragraph.join("\n"));
+    paragraph = [];
   };
-  const lines = source.split(/\r\n?|\n/);
   const fences = !LONG_HTML.test(source);
   let fence: string | undefined;
-  /** What the line before surely was. */
-  let was: "blank" | "table" | "definition" | "." | ")" | undefined = "blank";
-  for (const [i, line] of lines.entries()) {
+  /** HTML goes on to a blank line. */
+  let html = false;
+  for (const line of source.split(/\r\n?|\n/)) {
     if (fence) {
       const close = /^ {0,3}(`{3,}|~{3,})[ \t]*$/.exec(line)?.[1];
-      if (close && close[0] === fence[0] && close.length >= fence.length) fence = was = undefined;
+      if (close && close[0] === fence[0] && close.length >= fence.length) fence = undefined;
       continue;
     }
     if (APART.test(line)) end();
     if (/^[ \t]*$/.test(line)) {
-      was = "blank";
+      html = false;
       continue;
     }
-    if (fences && was === "blank") fence = /^(?:(`{3,})[^`]*|(~{3,}).*)$/.exec(line)?.slice(1).find(Boolean);
-    if (fence) continue;
-    const item = /^(\d{1,9})([.)])[ \t]+\S/.exec(line);
-    const next = lines[i + 1] ?? "";
-    if (item && (was === "blank" || was === item[2] || item[1] === "1")) was = item[2] as "." | ")";
-    else if ((was === "blank" && HEADER.test(line) && DELIMITER.test(next) && bars(line) === bars(next)) || (was === "table" && line.startsWith("|"))) was = "table";
-    else if ((was === "blank" || was === "definition") && DEFINITION.test(line)) was = "definition";
-    else was = undefined;
-    if (was) end();
+    html ||= /^[ \t>*+\d.)-]*</.test(line);
+    // At a line's very start it ends whatever was before it, but HTML.
+    if (fences && !html) fence = /^(?:(`{3,})[^`]*|(~{3,}).*)$/.exec(line)?.slice(1).find(Boolean);
+    if (fence) {
+      end();
+      continue;
+    }
     if (UNDERLINE.test(line)) underlines++;
-    if (was === "definition") continue;
-    marks += line.match(/[*_~[\]]/g)?.length ?? 0;
-    addresses += line.match(/www\.|https?:|@/gi)?.length ?? 0;
-    html += line.match(/<[!?]/g)?.length ?? 0;
     nested += NESTED.exec(line)?.[0].match(/>|[-+*][ \t]|\d[.)]/g)?.length ?? 0;
+    paragraph.push(line);
   }
   end();
   return work + (nested * nested) / 2 + 3 * underlines * underlines;
 }
 /** About half a second of it; a short text gets less, as a page may show many. */
-const workFor = (length: number) => Math.min(4e7, Math.max(1e6, (length * length) / 32));
+const workFor = (length: number) => Math.min(4e7, Math.max(4e6, (length * length) / 32));
 
 /**
  * Whether `source` is more than a page draws. Its rows are filled up to the header's columns, so a table can ask for far
  * more cells than it has characters: one that somebody wrote never does.
  */
-export const tooMuch = (source: string): boolean =>
-  source.length > SOURCE_MAX || cellsIn(source) > Math.min(CELLS_MAX, Math.max(2000, source.length)) || DEEP.test(source) || workIn(source) > workFor(source.length);
+export function tooMuch(source: string): boolean {
+  if (source.length > SOURCE_MAX || cellsIn(source) > Math.min(CELLS_MAX, Math.max(2000, source.length)) || DEEP.test(source)) return true;
+  try {
+    return workIn(source) > workFor(source.length);
+  } catch {
+    // The count is only a guard: a fault in it keeps no text from being drawn.
+    return false;
+  }
+}
 
 /** What a step reads of a node of either tree. */
 type Node = { type: string; children?: unknown[]; identifier?: string; url?: string; title?: string | null };
