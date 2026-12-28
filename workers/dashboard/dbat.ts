@@ -229,6 +229,9 @@ async function mint(request: Request, deps: DbatDeps, via: "refresh" | "broker")
       r = (await once(next)) ?? r;
     }
   }
+  // The same for a refresh cookie of a sign-in that ended, with somebody signed in here since: the broker goes on to its
+  // broker cookie in the same ask, where that sign-in is checked, rather than tell the app that nobody is.
+  if (!r.ok && r.error === "login_required" && via === "refresh" && signedIn?.session) r = { ok: false, error: "no_refresh" };
   if (!r.ok) {
     // A refresh cookie that will never work again goes; a refusal of the shell keeps it (consent may come).
     const drop = via === "refresh" && (r.error === "no_refresh" || r.error === "login_required") ? [refreshCookie("", 0)] : [];
