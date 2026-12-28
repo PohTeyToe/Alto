@@ -1,4 +1,5 @@
 import { createElement, useLayoutEffect, useRef, type FocusEvent, type KeyboardEvent, type Ref } from 'react';
+import { carried, lay } from 'alto-ui/lay';
 
 export interface DocEditableProps {
   /** The element to render. Default `div`. */
@@ -30,10 +31,30 @@ export interface DocEditableProps {
 export function DocEditable({ as = 'div', value, onChange, placeholder, readOnly, label, className, onKeyDown, onFocus, onBlur, innerRef }: DocEditableProps) {
   const ref = useRef<HTMLElement | null>(null);
 
-  useLayoutEffect(() => {
+  /* What the element shows: `value`, but for a word being composed, when what someone else writes waits. */
+  const shown = useRef(value);
+  const composing = useRef(false);
+  const show = () => {
     const el = ref.current;
-    if (el && el.textContent !== value) el.textContent = value;
-  }, [value]);
+    if (!el || composing.current) return;
+    const was = el.textContent ?? '';
+    shown.current = value;
+    if (was === value) return;
+    const selection = window.getSelection();
+    const inside = selection?.rangeCount && el.contains(selection.anchorNode) && el.contains(selection.focusNode) ? selection.getRangeAt(0) : null;
+    const before = (node: Node, offset: number) => {
+      const range = document.createRange();
+      range.selectNodeContents(el);
+      range.setEnd(node, offset);
+      return carried(was, value, range.toString().length);
+    };
+    const places = inside && [before(inside.startContainer, inside.startOffset), before(inside.endContainer, inside.endOffset)];
+    el.textContent = value;
+    /* The caret stays where it is in the words. */
+    const words = el.firstChild ?? el;
+    if (places) selection?.setBaseAndExtent(words, places[0], words, places[1]);
+  };
+  useLayoutEffect(show, [value]);
 
   return createElement(as, {
     ref: (el: HTMLElement | null) => {
@@ -54,7 +75,14 @@ export function DocEditable({ as = 'div', value, onChange, placeholder, readOnly
       /* A browser leaves a lone <br> in an emptied element; the model holds "". */
       const text = el.textContent ?? '';
       if (text === '' && el.firstChild) el.textContent = '';
-      onChange?.(text);
+      const words = shown.current === value ? text : lay(shown.current, text, value).text;
+      shown.current = text;
+      onChange?.(words);
+    },
+    onCompositionStart: () => (composing.current = true),
+    onCompositionEnd: () => {
+      composing.current = false;
+      show();
     },
     onKeyDown,
     onFocus,

@@ -7,11 +7,12 @@ import "./styles.css";
 import { alto, type LiveWorker } from "@alto-os/sdk";
 import { errorText } from "alto-ui/error-text";
 import { Toasts } from "alto-ui/kit/toasts";
+import { carryCaret } from "alto-ui/lay-blocks";
 import { cloudTransport } from "@alto-os/sdk/statewire";
 import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
 import { createRoot } from "react-dom/client";
 import { useStatewire, type Statewire } from "statewire";
-import { apply, diff, readEdit, type Block, type Edit } from "../backend/src/doc";
+import { apply, BLOCKS, diff, readEdit, type Block, type Edit } from "../backend/src/doc";
 import type { Commands, State } from "../backend/src/host";
 import { DocEditor } from "./base/DocEditor";
 import { DocOutline, type DocOutlineHeading } from "./base/DocOutline";
@@ -27,6 +28,23 @@ function optimistic(draft: State, command: Statewire.Command<Commands>) {
 /** What a document with no blocks shows, so there is a line to type in. It is kept with the first edit. */
 const START: Block[] = [{ id: "b0", type: "paragraph", text: "" }];
 
+/** Where the caret is: a block, by its id, how many of its characters come before it, and the words it shows, which these are counted in. */
+function caretNow() {
+  const block = document.activeElement?.closest<HTMLElement>("[data-doc-block]");
+  const selection = window.getSelection();
+  if (!block?.dataset.docBlock || !selection?.focusNode || !block.contains(selection.focusNode)) return undefined;
+  const before = document.createRange();
+  before.selectNodeContents(block);
+  before.setEnd(selection.focusNode, selection.focusOffset);
+  return { id: block.dataset.docBlock, at: before.toString().length, words: block.textContent ?? "" };
+}
+/** Puts it there. */
+function putCaret({ id, at }: { id: string; at: number }) {
+  const block = document.querySelector<HTMLElement>(`[data-doc-block="${id}"]`);
+  block?.focus({ preventScroll: true });
+  if (block) window.getSelection()?.collapse(block.firstChild ?? block, at);
+}
+
 const LEVELS = { h1: 1, h2: 2, h3: 3 } as const;
 
 /** Wide enough for the outline beside the page. */
@@ -40,15 +58,8 @@ const useWide = () =>
     () => wide.matches,
   );
 
-/**
- * Whether what was sent before the connection stopped goes out once it is connected again (cloudTransport's
- * keepCommandsOnStop). Off until a block's text merges (AUI-1349): it is sent whole, over what somebody else
- * wrote there meanwhile.
- */
-const KEEPS_OVER_STOP = false;
-
 function Doc({ worker }: { worker: LiveWorker }) {
-  const [transport] = useState(() => cloudTransport<State, Commands>(worker, { keepCommandsOnStop: KEEPS_OVER_STOP }));
+  const [transport] = useState(() => cloudTransport<State, Commands>(worker));
   const { state, commands, connection } = useStatewire<State | undefined, Commands>({ transport, optimistic });
   const canEdit = worker.roles.includes("owner") || worker.roles.includes("editor");
   const [saving, setSaving] = useState(0);
@@ -65,9 +76,16 @@ function Doc({ worker }: { worker: LiveWorker }) {
   useLayoutEffect(() => {
     if (refused.block) document.querySelector(`[data-doc-block="${refused.block}"]`)?.scrollIntoView({ block: "nearest" });
   }, [refused]);
+  const blocks = state?.order.flatMap((id) => state.blocks[id] ?? []) ?? [];
+  // Someone else cut the block the caret is in, or their version stands in its place: it goes with the words it was in.
+  // Looked at before this draw, with the words on the screen then: after a key of this person's they are the new ones already.
+  const caret = state && caretNow();
+  useLayoutEffect(() => {
+    const to = caret && carryCaret(caret, { id: caret.id, type: "paragraph", text: caret.words }, blocks, BLOCKS);
+    if (to && to.id !== caret.id) putCaret(to);
+  });
   if (!state) return null;
 
-  const blocks = state.order.flatMap((id) => state.blocks[id] ?? []);
   const headings = blocks.flatMap((b): DocOutlineHeading[] => (b.type in LEVELS && b.text?.trim() ? [{ id: b.id, text: b.text, level: LEVELS[b.type as keyof typeof LEVELS] }] : []));
 
   /**
@@ -105,7 +123,7 @@ function Doc({ worker }: { worker: LiveWorker }) {
     if (!list) return;
     event.preventDefault();
     // Leave the paragraph under the caret. A concurrent edit to it should survive the paste.
-    send(diff(blocks, [...visible.slice(0, index), ...list, ...visible.slice(index)]));
+    send({ ...diff(blocks, [...visible.slice(0, index), ...list, ...visible.slice(index)]), ...(!blocks.length && { from: START }) });
     pasted.current = { list, under: target };
     // A long list moves the caret's paragraph out of sight.
     requestAnimationFrame(() => target.scrollIntoView({ block: "nearest" }));
@@ -113,11 +131,11 @@ function Doc({ worker }: { worker: LiveWorker }) {
   /** The browser's own Undo doesn't know the paste: it would take back what was typed before it. What someone else changed stays. */
   function undoPaste(event: React.KeyboardEvent) {
     if (event.key.toLowerCase() !== "z" || !(event.metaKey || event.ctrlKey) || event.shiftKey || event.altKey || event.target !== pasted.current?.under) return;
-    const remove = pasted.current.list.filter((b) => JSON.stringify(state!.blocks[b.id]) === JSON.stringify(b)).map((b) => b.id);
+    const from = pasted.current.list.filter((b) => JSON.stringify(state!.blocks[b.id]) === JSON.stringify(b));
     pasted.current = undefined;
-    if (!remove.length) return;
+    if (!from.length) return;
     event.preventDefault();
-    send({ remove });
+    send({ remove: from.map((b) => b.id), from });
   }
 
   const editor = (
@@ -126,7 +144,8 @@ function Doc({ worker }: { worker: LiveWorker }) {
       value={visible}
       onChange={(next) => {
         pasted.current = undefined;
-        send(diff(blocks, next));
+        // START has the same id for everyone: two who begin an empty document at once write in one block, each from nothing.
+        send({ ...diff(blocks, next), ...(!blocks.length && { from: START }) });
       }}
       title={state.title}
       onTitleChange={(title) => send({ title })}

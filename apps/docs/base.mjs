@@ -36,6 +36,63 @@ const ALTO = {
     ["if (event.key === 'Enter') {\n", "if (event.key === 'Enter') {\n            if (commitFirst(event)) return;\n"],
     ["else if (event.key === 'Escape') {", "else if (escapes(event)) {"],
   ],
+  // What someone else writes in the words a person is in: their caret stays, and a word being composed isn't touched.
+  "shared/docEditable.tsx": [
+    [
+`import { createElement, useLayoutEffect, useRef, type FocusEvent, type KeyboardEvent, type Ref } from 'react';
+`,
+`import { createElement, useLayoutEffect, useRef, type FocusEvent, type KeyboardEvent, type Ref } from 'react';
+import { carried, lay } from 'alto-ui/lay';
+`,
+    ],
+    [
+`  useLayoutEffect(() => {
+    const el = ref.current;
+    if (el && el.textContent !== value) el.textContent = value;
+  }, [value]);
+`,
+`  /* What the element shows: \`value\`, but for a word being composed, when what someone else writes waits. */
+  const shown = useRef(value);
+  const composing = useRef(false);
+  const show = () => {
+    const el = ref.current;
+    if (!el || composing.current) return;
+    const was = el.textContent ?? '';
+    shown.current = value;
+    if (was === value) return;
+    const selection = window.getSelection();
+    const inside = selection?.rangeCount && el.contains(selection.anchorNode) && el.contains(selection.focusNode) ? selection.getRangeAt(0) : null;
+    const before = (node: Node, offset: number) => {
+      const range = document.createRange();
+      range.selectNodeContents(el);
+      range.setEnd(node, offset);
+      return carried(was, value, range.toString().length);
+    };
+    const places = inside && [before(inside.startContainer, inside.startOffset), before(inside.endContainer, inside.endOffset)];
+    el.textContent = value;
+    /* The caret stays where it is in the words. */
+    const words = el.firstChild ?? el;
+    if (places) selection?.setBaseAndExtent(words, places[0], words, places[1]);
+  };
+  useLayoutEffect(show, [value]);
+`,
+    ],
+    [
+`      onChange?.(text);
+    },
+`,
+`      const words = shown.current === value ? text : lay(shown.current, text, value).text;
+      shown.current = text;
+      onChange?.(words);
+    },
+    onCompositionStart: () => (composing.current = true),
+    onCompositionEnd: () => {
+      composing.current = false;
+      show();
+    },
+`,
+    ],
+  ],
 };
 
 const base = process.argv[2] && resolve(process.argv[2]);

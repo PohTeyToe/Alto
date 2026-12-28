@@ -48,10 +48,12 @@ export class Store {
     return { title: this.title(), blocks, order: (JSON.parse(String(row?.ids ?? "[]")) as string[]).filter((id) => blocks[id]) };
   }
 
-  /** Keeps what an edit changed: `doc` is the document after it. */
-  write(doc: Doc, edit: Edit): void {
-    for (const block of edit.put ?? []) this.#sql(`INSERT OR REPLACE INTO blocks (id, data) VALUES (?, ?)`, block.id, JSON.stringify(block));
-    for (const id of edit.remove ?? []) this.#sql(`DELETE FROM blocks WHERE id = ?`, id);
+  /** Keeps what an edit changed: `doc` is the document after it, `touched` the blocks it changed or took away (apply). */
+  write(doc: Doc, touched: Set<string>): void {
+    for (const id of touched) {
+      if (doc.blocks[id]) this.#sql(`INSERT OR REPLACE INTO blocks (id, data) VALUES (?, ?)`, id, JSON.stringify(doc.blocks[id]));
+      else this.#sql(`DELETE FROM blocks WHERE id = ?`, id);
+    }
     const ids = JSON.stringify(doc.order);
     if (this.#kept === doc.title + ids) return;
     this.#sql(`INSERT OR REPLACE INTO doc (id, title, ids) VALUES (1, ?, ?)`, doc.title, ids);
@@ -99,8 +101,7 @@ const DocsHost = resource((file: DocsFile) => {
       } catch (e) {
         throw new StatewireReject((e as Error).message, { code: "invalid" });
       }
-      apply(state, edit);
-      file.doc.write(state, edit);
+      file.doc.write(state, apply(state, edit));
       file.changed(state, this.caller);
       return { blocks: state.order.length };
     },
