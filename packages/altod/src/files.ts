@@ -288,7 +288,7 @@ function settleBuild(db: DatabaseSync, store: Store, row: FileRow): DataNote | u
     selected &&
     releaseLess(releaseOf(selected.record), { version: note.version, build: note.number })
   ) {
-    if (!store.build(ran))
+    if (store.build(ran)?.did !== row.did)
       throw new FileError(
         "build-gone",
         "This file's data is from a newer build of the app than this host has. Open it from an Alto that runs that build; it sends the build.",

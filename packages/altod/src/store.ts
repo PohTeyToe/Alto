@@ -8,7 +8,14 @@ import { basename, dirname, join } from "node:path";
 import { pathToFileURL } from "node:url";
 import { DatabaseSync, type SQLInputValue } from "node:sqlite";
 import { altodCommand } from "./commands.ts";
-import { DBAT_TABLES, type DbatSql, type Deployed, type Login } from "./kit.ts";
+import {
+  DBAT_TABLES,
+  releaseLess,
+  releaseOf,
+  type DbatSql,
+  type Deployed,
+  type Login,
+} from "./kit.ts";
 
 export interface Owner {
   /** The user id LiveWorkers see as `user`: made once, never shown as a name. */
@@ -781,13 +788,28 @@ function initializeStore(db: DatabaseSync, onLog?: FileLog) {
       const r = db.prepare("SELECT * FROM builds WHERE hash = ?").get(hash);
       return r ? buildOf(r) : undefined;
     },
-    keepBuild(row: BuildRow) {
-      db.prepare("INSERT INTO builds (hash, did, record, kept) VALUES (?, ?, ?, ?) ON CONFLICT (hash) DO NOTHING").run(
-        row.hash,
-        row.did,
-        JSON.stringify(row.record),
-        row.kept,
-      );
+    keepBuild({ hash, did, record, kept }: BuildRow) {
+      transaction(db, () => {
+        const { changes } = db
+          .prepare(
+            "INSERT INTO builds (hash, did, record, kept) VALUES (?, ?, ?, ?) ON CONFLICT (hash) DO NOTHING",
+          )
+          .run(hash, did, JSON.stringify(record), kept);
+        if (!changes) return;
+
+        // At startup settleBuild can record a restored file's `ran` before we have that build.
+        // Finish the restore with the insert, since a resend skips a build we already keep.
+        const restored = db
+          .prepare("SELECT * FROM files WHERE did = ? AND ran = ? AND build <> ran")
+          .all(did, hash)
+          .map(fileOf);
+        for (const file of restored) {
+          const selected = this.build(file.build);
+          if (selected?.did === did && releaseLess(releaseOf(selected.record), releaseOf(record))) {
+            this.setBuild(file.id, hash);
+          }
+        }
+      });
     },
 
     file(id: string): FileRow | undefined {
