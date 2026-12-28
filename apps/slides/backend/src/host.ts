@@ -203,7 +203,7 @@ function oneSlide(markdown: unknown): string {
   const parts = split(markdown as string);
   if (parts.length > 1) reject("A slide can't hold a `---` line after a blank line: that starts another slide. Add each slide on its own, or write the whole deck.", "several-slides");
   const text = parts[0]?.text ?? "";
-  if (leftOpen(text)) reject("The slide's code block isn't closed: close its ``` (or ~~~), or it takes in every slide after it.", "open-fence");
+  if (leftOpen(text)) reject("The slide ends in a code block that isn't closed, so what follows would read as code. Close it with its ``` (or ~~~); in a list, indent that line, and the code, as the item's text is.", "open-fence");
   return text;
 }
 
