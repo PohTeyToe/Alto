@@ -218,9 +218,14 @@ async function traceOf(worker: LiveWorker, owner: string, repo: string, traceId:
   return traceDocument({ owner, repo }, traceId, sessions, new Date(latest));
 }
 
+/** A session's transcript, made and drawn here so that a Boundary round it has both. */
+function Transcript({ session }: { session: TraceSession }) {
+  const document = useMemo(() => fromTracehub(session), [session]);
+  return <TrajectoryTranscript document={document} />;
+}
+
 /** One session of a trace: who uploaded it (an Alto person) and when, then its trajectory as a chat. */
 function SessionView({ session, people }: { session: TraceSession; people: Person[] }) {
-  const document = useMemo(() => fromTracehub(session), [session]);
   const person = people.find((p) => p.id === session.uploader.id);
   return (
     <section aria-label={session.title ?? session.name} className="flex min-w-0 flex-col gap-6 pb-8">
@@ -230,8 +235,8 @@ function SessionView({ session, people }: { session: TraceSession; people: Perso
           {person?.name ?? session.uploader.name} · uploaded {when(session.uploadedAt)}
         </span>
       </p>
-      <Boundary of={document}>
-        <TrajectoryTranscript document={document} />
+      <Boundary of={session}>
+        <Transcript session={session} />
       </Boundary>
     </section>
   );
@@ -258,7 +263,9 @@ function Trace({ worker, host, owner, repo, trace }: { worker: LiveWorker; host:
   return (
     <div className="mx-auto flex max-w-4xl min-w-0 flex-col px-gutter pt-5">
       {doc.sessions.map((s) => (
-        <SessionView key={s.id} session={s} people={host.people} />
+        <Boundary key={s.id} of={s}>
+          <SessionView session={s} people={host.people} />
+        </Boundary>
       ))}
     </div>
   );
