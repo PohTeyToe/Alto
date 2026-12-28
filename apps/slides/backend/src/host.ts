@@ -31,7 +31,7 @@ import { readFilter, StatewireReject, useStatewireCommands, useStatewireState, t
 import { useEffect } from "react";
 import { tool, useMcpEvent, useMcpServer } from "statewire/mcp";
 import { mayGo, notDone } from "alto-ui/as-seen";
-import { SEPARATOR, slideRevs, split, titleOf, trimLeadingBlankLines } from "./deck";
+import { holdsBreak, leftOpen, SEPARATOR, slideRevs, split, titleOf, trimLeadingBlankLines } from "./deck";
 
 /**
  * The last version a save replaced (a page's typing won over a change made meanwhile): its revision, the one over it,
@@ -203,7 +203,7 @@ function oneSlide(markdown: unknown): string {
   const parts = split(markdown as string);
   if (parts.length > 1) reject("A slide can't hold a `---` line after a blank line: that starts another slide. Add each slide on its own, or write the whole deck.", "several-slides");
   const text = parts[0]?.text ?? "";
-  if (split(`${text}${SEPARATOR}next`).length !== 2) reject("The slide's code block isn't closed: close its ``` (or ~~~), or it takes in every slide after it.", "open-fence");
+  if (leftOpen(text) || split(`${text}${SEPARATOR}next`).length !== 2) reject("The slide's code block isn't closed: close its ``` (or ~~~), or it takes in every slide after it.", "open-fence");
   return text;
 }
 
@@ -241,14 +241,19 @@ function indexOf(slide: unknown, count: number): number {
   return (slide as number) - 1;
 }
 
+/** `slide`, which a command is about to replace or remove, when it is surely one. */
+function surelyOne(slide: { text: string }, number: number) {
+  if (holdsBreak(slide.text)) reject(`Slide ${number} has a \`---\` line inside a code block, so it may be several slides that a code block left open took in. Nothing was changed. Read the deck and write it whole, with every code block closed.`, "open-fence");
+}
+
 /**
- * `next`, once it reads back as `count` slides: a one-slide command answers a slide number, and the deck has to have
- * it. A code block left open elsewhere in the deck would take the change into it.
+ * `next`, once it reads back as `slides` (their texts): a one-slide command answers a slide number, and changes no other
+ * slide. A code block left open elsewhere in the deck would take the change into it.
  */
-function counted(next: string, count: number): string {
-  const got = split(next).length;
-  if (got === count) return next;
-  if (!got) reject("A deck's first slide needs something on it.", "invalid");
+function readsAs(next: string, slides: string[]): string {
+  const got = split(next);
+  if (got.length === slides.length && got.every(({ text }, i) => text === slides[i])) return next;
+  if (!got.length) reject("A deck's first slide needs something on it.", "invalid");
   return reject("A code block in the deck isn't closed (``` or ~~~), so it would take in this change. Close it first (set_slide on its slide), then try again.", "open-fence");
 }
 
@@ -334,9 +339,10 @@ const SlidesHost = resource((file: SlidesFile) => {
       const deck = state.text;
       const parts = split(deck);
       const i = indexOf(slide, parts.length);
+      surelyOne(parts[i]!, slide);
       const md = oneSlide(markdown);
       const body = `${i ? "\n" : ""}${md}${i === parts.length - 1 ? "\n" : "\n\n"}`;
-      return save(this, counted(splice(deck, parts[i]!.from, parts[i]!.to, body), parts.length));
+      return save(this, readsAs(splice(deck, parts[i]!.from, parts[i]!.to, body), parts.map(({ text }, j) => (j === i ? md : text))));
     },
     addSlide(markdown: string, after?: number) {
       mustWrite(this);
@@ -352,13 +358,14 @@ const SlidesHost = resource((file: SlidesFile) => {
           : at === parts.length
             ? `${deck.trimEnd()}${SEPARATOR}${md}\n`
             : splice(deck, parts[at]!.from, parts[at]!.from, `\n${md}\n\n---\n`);
-      return { ...save(this, counted(next, parts.length + 1)), slide: at + 1 };
+      return { ...save(this, readsAs(next, parts.map(({ text }) => text).toSpliced(at, 0, md))), slide: at + 1 };
     },
     removeSlide(slide: number) {
       mustWrite(this);
       const deck = state.text;
       const parts = split(deck);
       const i = indexOf(slide, parts.length);
+      surelyOne(parts[i]!, slide);
       const next =
         parts.length === 1
           ? ""
@@ -367,7 +374,7 @@ const SlidesHost = resource((file: SlidesFile) => {
             : i === parts.length - 1
               ? `${deck.slice(0, parts[i - 1]!.to).trimEnd()}\n`
               : splice(deck, parts[i - 1]!.to, parts[i]!.to, "");
-      return save(this, counted(next, parts.length - 1));
+      return save(this, readsAs(next, parts.map(({ text }) => text).toSpliced(i, 1)));
     },
   });
 
