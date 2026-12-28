@@ -20,7 +20,7 @@ const loose = (kind: Kind, runs: Run[], more: { checked?: boolean; indent?: numb
 });
 
 const FENCE = /^\s*(`{3,})/;
-/** A fence's first line that says what it holds is a sandbox's: the word after its ticks, alone or after a language, and after it the file's path where the sandbox has several. */
+/** A sandbox fence can name a language before the word sandbox and a file path after it. */
 const SANDBOX = /^\s*```.*\bsandbox(?:\s+(\S+))?\s*$/;
 /** Whether a fence is a sandbox's, another app's page, an example or plain code. */
 export const fenceKind = (line: string): Kind => (SANDBOX.test(line) ? "sandbox" : /^\s*```+\s*app\s*$/.test(line) ? "app" : /^\s*```+\s*[jt]sx\s+example\s*$/.test(line) ? "example" : "code");
@@ -50,7 +50,7 @@ export function filesOf(text: string): SandboxFile[] {
 /**
  * The fence that starts at line `i` as a block, and the line it closes on: plain code, or a sandbox. A sandbox of
  * several files is a fence a file, one right after another, each naming its file's path after the word sandbox; one
- * with no path is a sandbox of one page. Undefined where the fence never closes. Throws if the named files can't
+ * with no path is a page or an older file list. Undefined where the fence never closes. Throws if the named files can't
  * all be kept in one sandbox.
  */
 export function fenceAt(lines: string[], i: number): { block: Loose; end: number } | undefined {
@@ -85,7 +85,14 @@ export function fenceAt(lines: string[], i: number): { block: Loose; end: number
   }
   // One whose words aren't an app's page is code.
   if (fenceKind(lines[i]!) === "app" && !appPage(held(i, close))) return { block: { kind: "code", text: held(i, close) }, end: close };
-  if (!path) return { block: { kind: fenceKind(lines[i]!), text: fenceKind(lines[i]!) === "sandbox" ? sandboxText(filesOf(held(i, close))) : held(i, close) }, end: close };
+  if (!path) {
+    const kind = fenceKind(lines[i]!);
+    const text = held(i, close);
+    if (kind !== "sandbox") return { block: { kind, text }, end: close };
+    // Older fences can hold a list of [path, text] pairs. An empty or flat array is page text.
+    const files = /^\s*\[\s*\[/.test(text) ? sandboxFiles(text) : [{ path: "index.html", text }];
+    return { block: { kind, text: sandboxText(files) }, end: close };
+  }
   const files: SandboxFile[] = [];
   for (let at = i, next: string | undefined = path; next; ) {
     if (files.length === SANDBOX_LIMITS.files) {
@@ -119,11 +126,12 @@ function fenced(text: string, info = ""): string {
   return `${ticks}${info}\n${text}\n${ticks}`;
 }
 
-/** A sandbox as fences: one that only says sandbox for a single page, as other apps read as HTML, or one a file with its path. */
+/** Name even a lone index.html when its text could be read back as a list of files. */
 const sandboxFences = (files: SandboxFile[]) =>
   files
     .map(({ path, text }) => {
-      const name = files.length === 1 && path === "index.html" ? "" : path;
+      const page = files.length === 1 && path === "index.html";
+      const name = page && !text.trimStart().startsWith("[") ? "" : path;
       return fenced(text, [fenceWord(path), "sandbox", name].filter(Boolean).join(" "));
     })
     .join("\n");

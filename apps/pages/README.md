@@ -33,7 +33,9 @@ block's words are inline Markdown (`backend/src/doc.ts` says how).
   When you import Markdown or paste plain text, adjacent code fences labeled
   with paths like `js sandbox src/main.js` form one sandbox. If a path is invalid
   or repeated, or the group has more than 24 files, Pages shows the line number
-  and leaves the page unchanged.
+  and leaves the page unchanged. Markdown exports name a lone `index.html` if its
+  text starts with `[` after any whitespace. That keeps the text intact even if
+  it looks like an older sandbox's list of `[path, text]` pairs.
 - **Sandbox pages.** A page with files of its own (`Page.files`) is a sandbox
   page: its Code tab shows them, and each example block (`src/example.tsx`) is
   one of their components, live. A design system written as a document.
