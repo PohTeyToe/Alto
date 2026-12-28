@@ -6,7 +6,7 @@
 // draft under the name it was made with, open in no window. One the person saved or named is theirs, and stays.
 import type { InstalledApp } from "./apps";
 import { backendApp, discardByDid, newLiveWorker } from "./backend";
-import { cloudTree, CloudError, dropCloudTreeCache, hasFile, loadAccount } from "./cloud";
+import { cloudFile, CloudError, dropCloudTreeCache, loadAccount } from "./cloud";
 import type { LiveFile } from "./live-files";
 import { cloudSignIn } from "./live-workers/hosts";
 import { CLOUD } from "./live-workers/model";
@@ -31,7 +31,7 @@ async function remove(file: TryFile): Promise<void> {
   if (account.status !== "signed-in" || account.user.id !== file.user) return;
   // Read afresh: it may have been saved a moment ago, here or elsewhere.
   dropCloudTreeCache();
-  const there = (await cloudTree(file.user, hasFile(file.id))).files.find((f) => f.id === file.id);
+  const there = await cloudFile(file.user, file.id);
   if (there?.draft && there.title === TITLE) {
     await discardByDid(file.did, file.id).catch((e: unknown) => {
       if (!(e instanceof CloudError && e.code === "no-actor")) throw e;

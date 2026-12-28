@@ -782,6 +782,7 @@ interface TreeRead {
   user: string;
   /** Undefined until the folders are in. */
   now?: CloudTreeSoFar;
+  byId?: Map<string, HostFile>;
   /** Every app's. Throws when the tree, or an app's store, didn't answer. */
   whole: Promise<CloudTree>;
   /** When it ended, whole. */
@@ -872,6 +873,13 @@ function currentTree(user: string): TreeRead {
     user,
     heard,
     whole: readTree((now) => {
+      // Each part appends files. Only single file lookups need the index.
+      if (read.byId) {
+        for (let i = read.now?.files.length ?? 0; i < now.files.length; i++) {
+          const file = now.files[i]!;
+          if (!read.byId.has(file.id)) read.byId.set(file.id, file);
+        }
+      }
       read.now = now;
       for (const hear of [...heard]) hear();
     }).then(
@@ -883,14 +891,16 @@ function currentTree(user: string): TreeRead {
     ),
   };
   // One that failed isn't kept: the next caller asks again.
-  read.whole.catch(() => treeRead === read && (treeRead = undefined));
+  read.whole.catch(() => {
+    if (treeRead === read) treeRead = undefined;
+  }).finally(() => heard.clear());
   return (treeRead = read);
 }
 
 /** The person's tree as it comes: `now()` is undefined until the folders are in, `got` hears of each part, and `whole` settles once every app is in. */
 export function cloudTreeSoFar(user: string, got?: () => void): { now(): CloudTreeSoFar | undefined; whole: Promise<unknown> } {
   const read = currentTree(user);
-  if (got) read.heard.add(got);
+  if (got && read.at === undefined) read.heard.add(got);
   return { now: () => read.now, whole: read.whole };
 }
 
@@ -906,7 +916,32 @@ export const filesOfApp = (did: string): Enough => (t) => {
   const app = appIn(t, did);
   return app === null || (app !== undefined && !t.waiting.has(app) && !t.silent.has(app));
 };
-export const hasFile = (id: string): Enough => (t) => t.files.some((f) => f.id === id);
+
+function waitForTree(read: TreeRead, enough: Enough): Promise<CloudTree> {
+  if (read.at !== undefined || enough === WHOLE) return read.whole;
+  if (read.now && enough(read.now)) return Promise.resolve(read.now);
+  return new Promise<CloudTree>((resolve, reject) => {
+    const look = () => {
+      if (!read.now || !enough(read.now)) return;
+      read.heard.delete(look);
+      resolve(read.now);
+    };
+    read.heard.add(look);
+    read.whole.then(resolve, reject);
+  });
+}
+
+/** A hit can return before other stores answer. A miss needs the whole tree. */
+export async function cloudFile(user: string, id: string): Promise<HostFile | undefined> {
+  const read = currentTree(user);
+  if (!read.byId) {
+    read.byId = new Map();
+    for (const file of read.now?.files ?? []) if (!read.byId.has(file.id)) read.byId.set(file.id, file);
+  }
+  const files = read.byId;
+  await waitForTree(read, () => files.has(id));
+  return files.get(id);
+}
 
 /**
  * The signed-in person's cloud LiveWorkers of every app, each with its app (src: its newest build here), its name
@@ -914,17 +949,7 @@ export const hasFile = (id: string): Enough => (t) => t.files.some((f) => f.id =
  * empty tree is no answer to a lookup).
  */
 export async function cloudTree(user: string, enough: Enough): Promise<CloudTree> {
-  const read = currentTree(user);
-  const tree = await new Promise<CloudTree>((resolve, reject) => {
-    const look = () => {
-      if (!read.now || !enough(read.now)) return;
-      read.heard.delete(look);
-      resolve(read.now);
-    };
-    read.heard.add(look);
-    look();
-    read.whole.then(resolve, reject);
-  });
+  const tree = await waitForTree(currentTree(user), enough);
   return { files: tree.files.slice(), folders: tree.folders.slice(), trash: tree.trash.slice(), sessions: tree.sessions && tree.sessions.slice() };
 }
 
@@ -963,6 +988,21 @@ export function cloudPeople(user: string): PeopleRead {
 }
 export const peopleComing = (read: PeopleRead): boolean => read.ended === undefined && Date.now() - read.began < PEOPLE_WAIT_MS;
 
+async function ownListing<T>(load: (user: string) => Promise<T>) {
+  const acct = await loadAccount().catch(() => ({ status: "unavailable" as const, unreachable: true }));
+  if (acct.status !== "signed-in") return { signedIn: false, unread: acct.status === "unavailable" && !!acct.unreachable, value: undefined };
+  try {
+    return { signedIn: true, unread: false, value: await load(acct.user.id) };
+  } catch {
+    return { signedIn: true, unread: true, value: undefined };
+  }
+}
+
+export async function ownCloudFile(id: string) {
+  const { value: file, unread } = await ownListing((user) => cloudFile(user, id));
+  return { file, unread };
+}
+
 /**
  * The signed-in person's cloud tree, or an empty one (signed out, or when it can't be read just now: a lookup that must
  * tell "not there" from "not reached" reads cloudTree instead), with each file's
@@ -978,11 +1018,8 @@ export async function ownCloudTree(enough: Enough): Promise<{
   hostFolders: (CloudFolder & { host: typeof CLOUD })[];
   trash: CloudTrashed[];
 }> {
-  const acct = await loadAccount().catch(() => ({ status: "unavailable" as const, unreachable: true }));
-  const signedIn = acct.status === "signed-in";
-  const none: CloudTree = { files: [], folders: [], trash: [], sessions: [] };
-  let unread = acct.status === "unavailable" && !!acct.unreachable;
-  const { files, folders, trash } = signedIn ? await cloudTree(acct.user.id, enough).catch(() => ((unread = true), none)) : none;
+  const { signedIn, unread, value } = await ownListing((user) => cloudTree(user, enough));
+  const { files = [], folders = [], trash = [] } = value ?? {};
   return {
     signedIn,
     unread,

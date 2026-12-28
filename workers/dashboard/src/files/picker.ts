@@ -15,7 +15,7 @@ import { createLiveFile, findLiveWorkerLiveFile, liveFilesOf, updateLiveFile, ty
 import { appManifest } from "../lib/hosted";
 import { mayListFiles } from "../lib/public-apps";
 import { dropTryFile } from "../lib/try-list";
-import { CloudError, driveChange, filesUnread, dropCloudTreeCache, filesOfApp, hasFile, loadAccount, ownCloudTree, WHOLE, type CloudFolder } from "../lib/cloud";
+import { CloudError, driveChange, filesUnread, dropCloudTreeCache, filesOfApp, ownCloudFile, loadAccount, ownCloudTree, WHOLE, type CloudFolder } from "../lib/cloud";
 
 export interface PickRequest {
   id: number;
@@ -183,12 +183,15 @@ export async function saveOnHost(app: InstalledApp, liveWorker: string, { name, 
   return { name: savedName, folder: savedFolder };
 }
 
-/** Whether a LiveWorker is a draft, which only the cloud has. Throws filesUnread while the cloud can't be read. */
-export async function isCloudDraft(liveWorker: string): Promise<boolean> {
-  if (parseLiveWorkerId(liveWorker)?.host !== CLOUD) return false;
-  const { named, unread } = await ownCloudTree(hasFile(liveWorker));
+async function fileToSave(liveWorker: string) {
+  if (parseLiveWorkerId(liveWorker)?.host !== CLOUD) return;
+  const { file, unread } = await ownCloudFile(liveWorker);
   if (unread) throw filesUnread();
-  return named.get(liveWorker)?.draft === true;
+  return file;
+}
+
+export async function isCloudDraft(liveWorker: string): Promise<boolean> {
+  return (await fileToSave(liveWorker))?.draft === true;
 }
 
 /**
@@ -201,8 +204,8 @@ export async function saveFile(
   liveWorker: string,
   { name, heading }: { name?: string; heading?: string } = {},
 ): Promise<{ name: string; folder: string } | null> {
-  if (!(await isCloudDraft(liveWorker))) {
-    const f = (await ownCloudTree(hasFile(liveWorker))).named.get(liveWorker);
+  const f = await fileToSave(liveWorker);
+  if (!f?.draft) {
     return { name: f?.title ?? name ?? app.name, folder: f?.folder ?? "" };
   }
   const last = lastPlace(app.bundleId);

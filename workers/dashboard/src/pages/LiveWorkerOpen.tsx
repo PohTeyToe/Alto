@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { SkeletonWait } from "../components/SkeletonReveal";
 import { useLocation, useNavigate } from "react-router";
 import { listApps, openedHere } from "../lib/apps";
-import { CloudError, cloudTree, hasFile, loadAccount } from "../lib/cloud";
+import { CloudError, cloudFile, loadAccount } from "../lib/cloud";
 import { signIn } from "../lib/sign-in";
 import { hostInSentence, installRef, liveFileForLiveWorker } from "../lib/files";
 import { listLiveFiles } from "../lib/live-files";
@@ -46,13 +46,13 @@ export function LiveWorkerOpen({ id, page }: { id: string; page?: string }) {
       const had = (await listLiveFiles()).find((g) => g.actor === id && !g.actors);
       if (had) return go(had.id);
       // Only the host's answer says a file isn't there: a lookup that failed (a network error, an outage) is tried again.
-      let files: HostFile[];
+      let file: HostFile | undefined;
       if (ref.host === CLOUD) {
         const account = await loadAccount(attempt > 0);
         if (account.status === "unavailable") return account.unreachable ? { kind: "unreachable", host: CLOUD } : { kind: "error", message: "The Alto cloud is not available here." };
         if (account.status !== "signed-in") return { kind: "sign-in" };
         try {
-          files = (await cloudTree(account.user.id, hasFile(id))).files;
+          file = await cloudFile(account.user.id, id);
         } catch (e) {
           if (e instanceof CloudError && e.code === "signed-out") return { kind: "sign-in" };
           return { kind: "unreachable", host: CLOUD };
@@ -61,14 +61,13 @@ export function LiveWorkerOpen({ id, page }: { id: string; page?: string }) {
         const saved = (await loadHosts()).hosts.find((h) => h.id === ref.host);
         if (!saved) return { kind: "add-host", host: ref.host };
         try {
-          files = await hostClient(saved).files();
+          file = (await hostClient(saved).files()).find((f) => f.id === id);
         } catch (e) {
           const status = (e as { status?: number }).status;
           if (status === 401 || status === 403) return { kind: "error", host: ref.host, message: `${ref.host} no longer takes this device's sign-in.` };
           return { kind: "unreachable", host: ref.host };
         }
       }
-      const file = files.find((f) => f.id === id);
       if (!file) return { kind: "error", message: `Nothing at this link on ${hostInSentence(ref.host)}, or it isn't yours.` };
       const here = (await listApps()).find((a) => a.bundleId === file.app.did);
       if (here) await openedHere(here.id, "link");

@@ -1,5 +1,5 @@
 // What the cloud's listing says of a tab's file: its name, its address, whether it is a draft.
-import { DRIVE_CHANGED, hasFile, ownCloudTree } from "./cloud";
+import { DRIVE_CHANGED, ownCloudFile } from "./cloud";
 import type { HostFile } from "./live-workers/hosts";
 
 /** How soon it is asked again while the cloud can't be read. */
@@ -17,10 +17,10 @@ export function followEntry(liveWorker: string, asks: () => (entry: HostFile | u
     clearTimeout(again);
     const mine = ++turn;
     const got = asks();
-    void ownCloudTree(hasFile(liveWorker)).then(({ files, unread }) => {
+    void ownCloudFile(liveWorker).then(({ file, unread }) => {
       if (mine !== turn) return;
       if (unread) again = setTimeout(read, AGAIN_MS);
-      else got(files.find((f) => f.id === liveWorker));
+      else got(file);
     });
   };
   // Back in this browser tab the focus may go to the app's frame, which this window doesn't hear of.
