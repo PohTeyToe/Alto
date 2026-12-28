@@ -365,12 +365,18 @@ const FORK_PARTS = 100;
 /** A fork left unfinished this long is deleted. */
 const FORK_ABANDONED_MS = 86400_000;
 /** A share link that opens nothing: never made, turned off, expired, or its file gone. One answer, so none says which, nor that there is a file. */
-const noLink = () => fail("bad-key", "This share link doesn't work. It may be cut short, turned off or expired. Ask for a new one.", 403);
+const NO_LINK: AdminRefusal = { code: "bad-key", message: "This share link doesn't work. It may be cut short, turned off or expired. Ask for a new one.", status: 403 };
+const refusal = (r: AdminRefusal) => fail(r.code, r.message, r.status);
+const noLink = () => refusal(NO_LINK);
 const REMOVED = "The file's owner removed you. Only they can add you again.";
 /** Their account is being deleted, or was (#closed), which isn't the owner's to hear. */
 const CANT_SHARE: AdminRefusal = { code: "cant-share", message: "This file can't be shared with them, so nothing was changed.", status: 409 };
 /** They left, or were taken off, while their role was being changed (#setMember). */
 const NOT_ON_IT: AdminRefusal = { code: "changed", message: "They aren't on this file any more, so nothing was changed.", status: 409 };
+const NO_INVITE: AdminRefusal = { code: "no-invite", message: "That invite isn't open any more.", status: 404 };
+/** What the role to give somebody is, said in the turn it is written in (#setRole), or why there is none. */
+type Granted = { role: GrantRole; via?: string };
+type Refused = { refused: AdminRefusal };
 /** The most characters of a file's name the question before a join shows. */
 const NAME_SHOWN = 80;
 
@@ -3713,21 +3719,40 @@ export class AppRunner extends DurableObject<Env> {
     await this.ctx.storage.setAlarm(next);
   }
 
-  /** Writes one person's role (null: none), and tells the app's index and the app. */
-  async #setRole(meta: Meta, user: string, role: GrantRole | null, how: { type?: AccessType; via?: string } = {}) {
+  /** Why nobody new, or no new role, can be written here now: the file is in Trash or gone, or it is full. */
+  #cantGrant(user: string): Refused | undefined {
+    if (!this.#isHere()) return { refused: { code: "no-actor", message: new FileGone().message, status: 404 } };
+    const { grants } = this.#grants();
+    if (user in grants || Object.keys(grants).length < LIMITS.membersPerLiveWorker) return undefined;
+    return { refused: { code: "quota", message: `This file has reached its limit of ${LIMITS.membersPerLiveWorker} people.`, status: 507 } };
+  }
+
+  /**
+   * Writes one person's role (null: none), and tells the app's index and the app. A role is given only by a function, which
+   * looks at the file in the same turn as the write: what its caller saw before it waited for anything may be over (an
+   * invite withdrawn, a link turned off, the person taken off). It may write along; refused, nothing is written.
+   */
+  async #setRole(meta: Meta, user: string, give: null | (() => Granted | Refused), how: { type?: AccessType } = {}): Promise<{ role: GrantRole | null } | Refused> {
+    const given: { role: GrantRole | null; via?: string } | Refused = give === null ? { role: null } : (this.#cantGrant(user) ?? give());
+    if ("refused" in given) return given;
+    const { role, via } = given;
     const g = this.#grants();
     const was = g.grants[user];
     const grants = { ...g.grants };
     if (role === null) delete grants[user];
     else grants[user] = role;
     this.#setGrants({ owner: g.owner, grants });
+    // In, by whichever way: an invite they had waiting is spent.
+    const { [user]: invite, ...invites } = this.#kv.get<InviteRecords>("invites") ?? {};
+    const spent = role !== null && invite !== undefined;
+    if (spent) this.#kv.put("invites", invites);
     // Out: being on it again later doesn't bring the ask back.
     if (role === null && this.#kv.get<HandOver>("hand-over")?.to === user) this.#dropHandOver(meta);
     // In the same write: a restart before the index has it leaves this to say so.
     this.#pendingIndex.add({ user });
     const vias = this.#vias();
     if (role === null) delete vias[user];
-    else if (!was || how.via) vias[user] = { via: how.via ?? "direct" };
+    else if (!was || via) vias[user] = { via: via ?? "direct" };
     this.#kv.put("grant-via", vias);
     if ((role !== null || was) && !this.#ever()[user]) this.#kv.put("ever", { ...this.#ever(), [user]: Date.now() });
     const rev = this.#bump();
@@ -3750,9 +3775,9 @@ export class AppRunner extends DurableObject<Env> {
     // No longer an editor: the connections they added for the file come off it now (#connectionsNow checks again
     // on every use).
     if (role !== "editor") await this.#sweepConnections(meta);
-    // In by another way (a link): an invite they had waiting is spent.
-    if (role !== null && user in this.#invites()) await this.#endInvite(meta, user);
+    if (spent) await this.#endInvite(meta, user);
     if (changed) await this.#deliverAccess();
+    return { role };
   }
 
   /** The invites waiting on their people (#membersCall), past INVITE_MS left out. */
@@ -3801,7 +3826,7 @@ export class AppRunner extends DurableObject<Env> {
       directory.handleOf(who),
       this.ctx.exports.Inbox.getByName(who).profile().catch(() => null),
     ]);
-    if (await this.#closed(who)) return fail(CANT_SHARE.code, CANT_SHARE.message, CANT_SHARE.status);
+    if (await this.#closed(who)) return refusal(CANT_SHARE);
     const now = Date.now();
     const at = had?.at ?? now;
     const expiresAt = had?.expiresAt ?? now + INVITE_MS;
@@ -3831,6 +3856,12 @@ export class AppRunner extends DurableObject<Env> {
       // Deleted meanwhile, which ended the invites it knew.
       await inbox.removeInvite(meta.app, id);
       throw new FileGone();
+    }
+    // They answered it, came by a link, or it was withdrawn meanwhile: put back, it would let them in, or lower them, later.
+    const on = who in this.#grants().grants;
+    if (on || (had && !(who in this.#invites()))) {
+      await inbox.removeInvite(meta.app, id);
+      return fail("changed", on ? "They joined this file meanwhile, so nothing was changed." : "That invite was answered or withdrawn meanwhile, so nothing was changed.", 409);
     }
     this.#kv.put("invites", { ...this.#invites(), [who]: { role, at, expiresAt, ...(handle ? { handle } : {}), ...(profile?.name ? { name: profile.name } : {}) } });
     if (!had) await inbox.add({ app: meta.app, key: inviteNoticeKey(meta.app, id), title: `${ownerHandle ? `@${ownerHandle}` : "Someone"} invited you to ${fileName(title) ? `“${fileName(title)}”` : "a file"}`, body: "Accept or decline it in Alto Home.", path: "/", at: now } satisfies Notice);
@@ -3873,25 +3904,40 @@ export class AppRunner extends DurableObject<Env> {
   /**
    * The invited person's answer, from their Home (ShellEntry POST /invites): accepted, they get the role the owner
    * picked, as an owner's grant gives it; declined, it is gone for both sides. An invite past INVITE_MS answers no-invite.
+   * Until the role is written the invite stays: one that couldn't be accepted can be answered again.
    */
   async platformAnswerInvite(user: string, accept: boolean): Promise<{ ok: true } | { error: string; message: string; status: number }> {
     if (await this.#shut()) return { error: "restoring", message: new FileRestoring().message, status: 503 };
+    const no = ({ code, message, status }: AdminRefusal) => ({ error: code, message, status });
     const meta = this.#meta();
-    const invite = this.#isHere() ? this.#invites()[user] : undefined;
-    if (!meta || !invite) {
+    const invite = () => (this.#isHere() ? this.#invites()[user] : undefined);
+    const role = () => this.#grants().grants[user];
+    if (!meta || !invite()) {
       if (meta) await this.#endInvite(meta, user);
-      return { error: "no-invite", message: "That invite was withdrawn or expired.", status: 404 };
+      // Accepted already, by another device say.
+      if (!this.#isHere() || !role()) return no(NO_INVITE);
+      return accept ? { ok: true } : no({ ...NO_INVITE, message: "You're on this file already, so there was no invite to decline." });
     }
-    await this.#endInvite(meta, user);
-    if (!accept) return { ok: true };
-    if (Object.keys(this.#grants().grants).length >= LIMITS.membersPerLiveWorker) return { error: "quota", message: `This file has reached its limit of ${LIMITS.membersPerLiveWorker} people.`, status: 507 };
-    // As the owner's grant does (#membersCall): an editor role lifts a cap they had from before.
-    const caps = this.#joinCaps();
-    if (invite.role === "editor") delete caps[user];
-    else if (user in caps) caps[user] = invite.role;
-    this.#kv.put("join-cap", caps);
+    if (!accept) {
+      await this.#endInvite(meta, user);
+      return { ok: true };
+    }
+    const cant = this.#cantGrant(user);
+    if (cant) return no(cant.refused);
     await this.#agree(user);
-    await this.#setRole(meta, user, invite.role);
+    const done = await this.#setRole(meta, user, () => {
+      const now = invite();
+      const on = role();
+      if (!now) return on ? { role: on } : { refused: NO_INVITE };
+      // As the owner's grant does (#membersCall): an editor role lifts a cap they had from before.
+      const caps = this.#joinCaps();
+      if (now.role === "editor") delete caps[user];
+      else if (user in caps) caps[user] = now.role;
+      this.#kv.put("join-cap", caps);
+      return { role: now.role };
+    });
+    // In Trash or gone, its invites are too.
+    if ("refused" in done) return no(this.#isHere() ? done.refused : NO_INVITE);
     // Their answer links them to the owner: the owner's next share to them is instant (#linked).
     this.#store(meta.app).acceptInvite(meta.owner, user);
     return { ok: true };
@@ -3948,14 +3994,15 @@ export class AppRunner extends DurableObject<Env> {
       // pending: who was invited by this call (invited, the owner's view, lists every one).
       return refused ?? json({ ...(await view()), pending: who });
     }
-    if (role !== null && !(who in g.grants) && (await this.#closed(who))) return fail(CANT_SHARE.code, CANT_SHARE.message, CANT_SHARE.status);
+    if (role !== null && !(who in g.grants) && (await this.#closed(who))) return refusal(CANT_SHARE);
     if (role === null && !(who in g.grants)) {
       // Out already: their lists hear it again, for a removal from before the runner kept what the index hadn't heard.
       await this.#index(meta, { user: who });
       return json(await view());
     }
+    // Still its owner's: the file doesn't change hands during this call (#ownerCalls).
     const done = await this.#setMember(meta, who, role);
-    if ("refused" in done) return fail(done.refused.code, done.refused.message, done.refused.status);
+    if ("refused" in done) return refusal(done.refused);
     const { rotated } = done;
     // The link made in place of one this removal ended, with its key: the Share sheet's to show, never an app's.
     return json({ ...(await view()), ...(rotated && call.shell ? { rotated } : {}) });
@@ -3992,23 +4039,30 @@ export class AppRunner extends DurableObject<Env> {
       made = await Promise.all(lost.filter((l) => linkState(l, Date.now()) === "live").map((l) => makeLink(this.#linkSecret(), l.role, meta.owner, Date.now(), l)));
       // Another change came in while the keys were made: from the start.
     } while (ids(this.#linksLost(who, role, left)) !== ids(lost));
-    // Off it meanwhile: a changed role would put them back.
-    const refused = role !== null && wasOn && !on() ? NOT_ON_IT : before?.();
-    if (refused) return { refused };
-    const was = this.#grants().grants[who];
-    if (lost.length) {
-      this.#kv.put("links", { ...this.#kv.get<Record<string, Link>>("links"), ...Object.fromEntries([...lost.map((l) => ({ ...l, revokedAt: Date.now() })), ...made.map((m) => m.link)].map((l) => [l.id, l])) });
-      this.#pendingIndex.add("links");
-    }
-    // What the owner takes away stays away (#joinCaps). Leaving on one's own changes nothing here.
-    if (!left) {
-      const caps = this.#joinCaps();
-      if (role === "editor") delete caps[who];
-      else if (role === null || was === "editor" || who in caps) caps[who] = role;
-      this.#kv.put("join-cap", caps);
-    }
-    // It writes the role before it waits for anything.
-    await this.#setRole(meta, who, role, left ? { type: "left" } : {});
+    // All one write with the role, in the turn it is given in (#setRole).
+    const write = (): Refused | undefined => {
+      // Off it meanwhile: a changed role would put them back.
+      const refused = role !== null && wasOn && !on() ? NOT_ON_IT : before?.();
+      if (refused) return { refused };
+      const was = this.#grants().grants[who];
+      if (lost.length) {
+        this.#kv.put("links", { ...this.#kv.get<Record<string, Link>>("links"), ...Object.fromEntries([...lost.map((l) => ({ ...l, revokedAt: Date.now() })), ...made.map((m) => m.link)].map((l) => [l.id, l])) });
+        this.#pendingIndex.add("links");
+      }
+      // What the owner takes away stays away (#joinCaps). Leaving on one's own changes nothing here.
+      if (!left) {
+        const caps = this.#joinCaps();
+        if (role === "editor") delete caps[who];
+        else if (role === null || was === "editor" || who in caps) caps[who] = role;
+        this.#kv.put("join-cap", caps);
+      }
+      return undefined;
+    };
+    // Taking somebody off is never refused for how the file is (#cantGrant).
+    const no = role === null ? write() : undefined;
+    if (no) return no;
+    const done = await this.#setRole(meta, who, role === null ? null : () => write() ?? { role }, left ? { type: "left" } : {});
+    if ("refused" in done) return done;
     if (lost.length) await this.#index(meta, "links");
     const [one] = made;
     return one ? { rotated: { id: one.link.id, key: one.key, role: one.link.role } } : {};
@@ -4525,30 +4579,34 @@ export class AppRunner extends DurableObject<Env> {
     const body = (await jsonBody(request)) as { key?: unknown } | null;
     const given = typeof body?.key === "string" ? body.key : "";
     const link = await linkForKey(await this.#links(), given);
-    const state = link && linkState(link, Date.now());
-    if (isMember) {
-      // A member who opens a link of a higher role is raised to it, as leaving and joining again would; a link never
-      // lowers anyone, and what the owner took away (#joinCaps) stays away.
-      const meta = this.#meta()!;
-      const now = this.#grants().grants[user];
-      if (link && state === "live" && link.role === "editor" && now === "viewer" && this.#joinCaps()[user] === undefined) {
-        await this.#setRole(meta, user, "editor", { via: link.id });
-        log("joined", { app: meta.app, role: "editor", raised: true });
-        return json({ joined: true, role: "editor" });
-      }
-      return json({ joined: true, ...(now ? { role: now } : {}) });
-    }
-    if (!link || state !== "live") return noLink();
-    const cap = this.#joinCaps()[user];
-    if (cap === null) return fail("forbidden", REMOVED, 403);
-    const role = cap ?? link.role;
+    const role = () => this.#grants().grants[user];
+    // What the link gives them now: it may be turned off, or they taken off the file, while this waits.
+    const gives = (): Granted | Refused => {
+      const now = link && this.#kv.get<Record<string, Link>>("links")?.[link.id];
+      if (!now || linkState(now, Date.now()) !== "live") return { refused: NO_LINK };
+      const cap = this.#joinCaps()[user];
+      if (cap === null) return { refused: { code: "forbidden", message: REMOVED, status: 403 } };
+      return { role: cap ?? now.role, via: now.id };
+    };
+    // A member who opens a link of a higher role is raised to it, as leaving and joining again would; a link never
+    // lowers anyone, and what the owner took away (#joinCaps) stays away.
+    const raises = (to: Granted) => role() === "viewer" && to.role === "editor";
+    const was = role();
+    const first = gives();
+    if (isMember && ("refused" in first || !raises(first))) return json({ joined: true, ...(was ? { role: was } : {}) });
+    const cant = "refused" in first ? first : this.#cantGrant(user);
+    if (cant) return refusal(cant.refused);
     const meta = this.#meta()!;
-    const g = this.#grants();
-    if (Object.keys(g.grants).length >= LIMITS.membersPerLiveWorker) return fail("quota", `This file has reached its limit of ${LIMITS.membersPerLiveWorker} people.`, 507);
-    await this.#agree(user);
-    await this.#setRole(meta, user, role, { via: link.id });
-    log("joined", { app: meta.app, role });
-    return json({ joined: true, role });
+    if (!isMember) await this.#agree(user);
+    const done = await this.#setRole(meta, user, () => {
+      const to = gives();
+      const on = role();
+      // On it by another way meanwhile.
+      return on && ("refused" in to || !raises(to)) ? { role: on } : to;
+    });
+    if ("refused" in done) return refusal(done.refused);
+    log("joined", { app: meta.app, role: done.role, ...(was ? { raised: true } : {}) });
+    return json({ joined: true, role: done.role });
   }
 
   /** Anyone who ever held a role here, as { id, role (null once gone), name?, image? }: old authors keep a name. */
