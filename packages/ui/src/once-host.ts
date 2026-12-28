@@ -1,6 +1,5 @@
 // What a file did for each id its pages sent (alto-ui/once), in its SQLite: an id sent again gets the same answer, and
 // nothing is done twice. Of presses that ask for different things under one id, the last one pressed wins (newest).
-import { markOf } from "./as-seen";
 
 /**
  * How long an id is one try: on the page from its first press, and in the file from when it was done, which is later, so
@@ -9,6 +8,17 @@ import { markOf } from "./as-seen";
 export const ONCE_MS = 31 * 86_400_000;
 
 type Sql = (query: string, ...bindings: unknown[]) => Record<string, unknown>[];
+
+/** A digest of `text`, 64 bits: enough to tell what was asked for from something else, and none of its words stay. */
+function digest(text: string): string {
+  return [0x811c9dc5, 0x9e3779b9]
+    .map((seed) => {
+      let h = seed;
+      for (let i = 0; i < text.length; i++) h = Math.imul(h ^ text.charCodeAt(i), 0x01000193) ^ (h >>> 15);
+      return (h >>> 0).toString(16).padStart(8, "0");
+    })
+    .join("");
+}
 
 export class Once {
   readonly #sql: Sql;
@@ -43,7 +53,7 @@ export class Once {
    */
   do<T>(id: string | null | undefined, sent: unknown, work: () => T, changed: (answer: T) => T): T {
     if (typeof id !== "string") return work();
-    const asked = markOf(JSON.stringify(sent));
+    const asked = digest(JSON.stringify(sent));
     const [had] = this.#sql(`SELECT sent, answer FROM once_done WHERE id = ?`, id);
     if (had) {
       const answer = JSON.parse(String(had.answer)) as T;

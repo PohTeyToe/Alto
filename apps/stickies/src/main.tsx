@@ -9,6 +9,7 @@ import "./styles.css";
 import { Add01Icon, ColorsIcon, Delete02Icon, DragDropHorizontalIcon, StickyNote02Icon } from "@hugeicons/core-free-icons";
 import { alto, CloudError, type LiveFile, type LiveWorker } from "@alto-os/sdk";
 import { cloudTransport } from "@alto-os/sdk/statewire";
+import { asSeen } from "alto-ui/as-seen";
 import { AppName } from "alto-ui/app-name";
 import { beginning, draftOf, keptBegun, madeForKept, startsHere, useBegun, type Begun } from "alto-ui/begun";
 import { carriedOut, errorText, refusedAs } from "alto-ui/error-text";
@@ -21,7 +22,7 @@ import { MoveQuestion } from "alto-ui/move-question";
 import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent, type MouseEvent, type PointerEvent } from "react";
 import { createRoot } from "react-dom/client";
 import { useStatewire, type Statewire } from "statewire";
-import { COLORS, MAX_CHARS, MAX_NOTES, SIZE, asSeen, freeSpot, place, written, type Color, type Note, type State } from "../backend/src/board";
+import { COLORS, MAX_CHARS, MAX_NOTES, SIZE, freeSpot, place, written, type Color, type Note, type State } from "../backend/src/board";
 import type { Commands } from "../backend/src/host";
 
 
@@ -42,7 +43,7 @@ function optimistic(draft: State, command: Statewire.Command<Commands>, sent: { 
     if (!draft.notes.some((n) => n.id === id)) draft.notes.push({ id, color, text, ...place(x, y), at: Date.now() });
     return;
   }
-  if (command.method === "remove") return void (draft.notes = draft.notes.filter((n) => n.id !== id || !asSeen(n, command.params[1])));
+  if (command.method === "remove") return void (draft.notes = draft.notes.filter((n) => n.id !== id || !asSeen(n.text, command.params[1])));
   const note = draft.notes.find((n) => n.id === id);
   if (!note) return;
   if (command.method === "write") note.text = written(note, command.params[1], command.params[2]) ?? note.text;
@@ -165,7 +166,7 @@ function LocalBoard({ storage }: { storage: string }) {
       write: async (id, text, from) => change((notes) => notes.map((n) => (n.id === id ? { ...n, text: written(n, text, from) ?? n.text } : n))),
       paint: async (id, color) => edit(id, { color }),
       move: async (id, x, y) => edit(id, place(x, y)),
-      remove: async (id, saw) => change((notes) => notes.filter((n) => n.id !== id || !asSeen(n, saw))),
+      remove: async (id, saw) => change((notes) => notes.filter((n) => n.id !== id || !asSeen(n.text, saw))),
     };
   });
   return <Board state={state} send={send} canEdit note={note} onCloseNote={close} />;

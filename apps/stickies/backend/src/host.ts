@@ -23,7 +23,8 @@ import { StatewireReject, useStatewireCommands, useStatewireState } from "statew
 import { useEffect } from "react";
 import { tool, useMcpEvent, useMcpServer } from "statewire/mcp";
 
-import { COLORS, FAR, MAX_CHARS, MAX_NOTES, TOP, asSeen, freeSpot, place, written, type Color, type Note, type State } from "./board";
+import { asSeen } from "alto-ui/as-seen";
+import { COLORS, FAR, MAX_CHARS, MAX_NOTES, TOP, freeSpot, place, written, type Color, type Note, type State } from "./board";
 
 export type { State };
 export type Commands = {
@@ -168,7 +169,7 @@ const StickiesHost = resource((file: StickiesFile) => {
       // A sticky already gone answers as removed: the tool is idempotent, so a retry after a lost answer isn't an error.
       const note = typeof id === "string" ? state.notes.find((n) => n.id === id) : undefined;
       if (!note) return { removed: String(id) };
-      if (!asSeen(note, saw)) throw new StatewireReject("Someone has written on that sticky since, so it stays.", { code: "changed" });
+      if (!asSeen(note.text, saw)) throw new StatewireReject("Someone has written on that sticky since, so it stays.", { code: "changed" });
       file.notes.remove(id);
       state.notes = state.notes.filter((n) => n.id !== id);
       return { removed: id };

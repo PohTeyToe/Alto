@@ -6,7 +6,7 @@ import { useStatewire, type Statewire } from "statewire";
 import { alto, CloudError, type LiveWorker } from "@alto-os/sdk";
 import { cloudTransport } from "@alto-os/sdk/statewire";
 import { useAppName } from "alto-ui/app-name";
-import { thoseSeen } from "alto-ui/as-seen";
+import { sawOf, thoseSeen } from "alto-ui/as-seen";
 import { errorText } from "alto-ui/error-text";
 import { Confirm, Icon, IconButton, Pop, Tip, Toasts, Waiting, useNarrow, type Toast } from "alto-ui/kit";
 import { radioKeys } from "alto-ui/keys";
@@ -192,7 +192,7 @@ function Board({ board, kept }: { board: LiveWorker; kept?: Picked["kept"] }) {
   // Clear takes every stroke, everyone's, and Undo can't bring them back: it asks first.
   const [clearing, setClearing] = useState(false);
   /** The strokes on the board as it shows, by id. */
-  const seen = () => getState()?.strokes.map((s) => s.id);
+  const seen = () => sawOf({ getState }, optimistic)((now) => now.strokes.map((s) => s.id));
   const canvas = useRef<HTMLCanvasElement>(null);
   const drawing = useRef<Stroke | null>(null);
   const lastSent = useRef(0);

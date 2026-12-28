@@ -1,7 +1,9 @@
 import { alto, CloudError, LiveWorker } from "@alto-os/sdk";
 import { useEffect, useRef, useState } from "react";
+import { markOf } from "./as-seen";
 import { carriedOut, errorText, refusedAs } from "./error-text";
 import type { Toast } from "./kit/toasts";
+export { markOf };
 
 // What a person made in this browser (signed out, or on a file still on this device), on its way into a file of theirs.
 // It leaves this browser once the file has said yes to all of it. A move cut short goes on the next time the same file
@@ -148,21 +150,6 @@ function keep(name: string, it: Move | Audience) {
   } catch {
     // No room: a move cut short is then asked about again, and adds only what the file lacks.
   }
-}
-
-/** A short mark of a value: 53 bits, enough to tell one text from its next version (cyrb53). */
-export function markOf(what: unknown): string {
-  const text = JSON.stringify(what) ?? "";
-  let a = 0xdeadbeef;
-  let b = 0x41c6ce57;
-  for (let i = 0; i < text.length; i++) {
-    const c = text.charCodeAt(i);
-    a = Math.imul(a ^ c, 2654435761);
-    b = Math.imul(b ^ c, 1597334677);
-  }
-  a = Math.imul(a ^ (a >>> 16), 2246822507) ^ Math.imul(b ^ (b >>> 13), 3266489909);
-  b = Math.imul(b ^ (b >>> 16), 2246822507) ^ Math.imul(a ^ (a >>> 13), 3266489909);
-  return (4294967296 * (2097151 & b) + (a >>> 0)).toString(36);
 }
 
 /** Whether two values are the same, whatever the order of their fields. */

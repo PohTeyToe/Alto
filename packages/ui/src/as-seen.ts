@@ -16,13 +16,44 @@ export function thoseSeen<T extends { id: string | number }>(all: readonly T[], 
   return all.filter(({ id }) => ids.has(id));
 }
 
-/** A mark of `text`, 64 bits: enough to tell it from another, and none of its words are in it. For a `saw` that would be long. */
-export function markOf(text: string): string {
-  return [0x811c9dc5, 0x9e3779b9]
-    .map((seed) => {
-      let h = seed;
-      for (let i = 0; i < text.length; i++) h = Math.imul(h ^ text.charCodeAt(i), 0x01000193) ^ (h >>> 15);
-      return (h >>> 0).toString(16).padStart(8, "0");
-    })
-    .join("");
+/** The part of useStatewire read here: this package has no Statewire of its own. */
+interface Page<S> {
+  getState(): S | undefined;
+}
+/** What the page does to its state before the file answers (useStatewire's `optimistic`). */
+type Foresees<S, C> = (draft: S, command: C, ...rest: never[]) => unknown;
+
+/**
+ * On the page: what the person sees of a thing, read as they take it away. `optimistic` is the page's own: without it
+ * the state is short of what they did a moment ago, which would then count as somebody else's, or Undo would be for the
+ * thing before. It has to foresee every command that changes what `look` reads.
+ */
+export const sawOf =
+  <S, C>(page: Page<S>, _optimistic: Foresees<NonNullable<S>, C>) =>
+  <T>(look: (state: NonNullable<S>) => T): T | undefined => {
+    const state = page.getState();
+    return state ? look(state) : undefined;
+  };
+
+/** For a page that shows only what the file has: `state` as `foresee` makes it with the commands on their way (useStatewire's `outbox`). */
+export function foreseen<S, C>(state: S, entries: readonly { command: unknown }[], foresee: Foresees<NonNullable<S>, C>): S {
+  if (!state || !entries.length) return state;
+  const draft = structuredClone(state);
+  for (const { command } of entries) foresee(draft, command as C);
+  return draft;
+}
+
+/** A short mark of a value: 53 bits, enough to tell one text from its next version (cyrb53). */
+export function markOf(what: unknown): string {
+  const text = JSON.stringify(what) ?? "";
+  let a = 0xdeadbeef;
+  let b = 0x41c6ce57;
+  for (let i = 0; i < text.length; i++) {
+    const c = text.charCodeAt(i);
+    a = Math.imul(a ^ c, 2654435761);
+    b = Math.imul(b ^ c, 1597334677);
+  }
+  a = Math.imul(a ^ (a >>> 16), 2246822507) ^ Math.imul(b ^ (b >>> 13), 3266489909);
+  b = Math.imul(b ^ (b >>> 16), 2246822507) ^ Math.imul(a ^ (a >>> 13), 3266489909);
+  return (4294967296 * (2097151 & b) + (a >>> 0)).toString(36);
 }
