@@ -278,8 +278,8 @@ export function layBlocks<B extends { id: string }>(doc: { blocks: Record<string
     // Two who began in one empty line wrote two texts, not one: each has a block of its own, as where both changed the same words.
     const begun = !!now && !!then && !of.says(then).trim() && !!of.words(b)?.trim() && !!of.words(now)?.trim();
     const both = !now || !then || of.same(now, then) || of.same(now, b) ? b : begun ? undefined : of.both(then, b, now);
-    // Read before `b` takes its place: in a file's state `now` is that place, whatever it holds.
-    const beside = now && { ...now };
+    // Copied before `b` takes its place, a table's rows too: in a file's state `now` and all in it is that place, whatever it holds.
+    const beside = now && (JSON.parse(JSON.stringify(now)) as B);
     set(both ?? b);
     if (both || !beside || !of.says(beside).trim()) continue;
     // Both changed the same words. `b` stands, as whoever writes it is in it, and the block as it was goes right below,
