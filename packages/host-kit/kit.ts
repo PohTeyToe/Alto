@@ -202,7 +202,10 @@ export { Refusal as ConnectionRefusal, type ConnectionAnswer, type ConnectionInf
 /** The web shim apps run on (ALTO_SANDBOXES' default): `{key}` is an app's label. */
 export const APP_SANDBOXES = ["https://{key}.apps.auiusercontent.com"] as const;
 
-/** Bumped when the kit's API or wire changes; a host may check it. */
+/**
+ * Bumped when the kit's API or wire changes; a host may check it. "Kit N:" in a comment is the version whose code brought
+ * what it describes (git log -S on that code), not the one that first wrote it down.
+ */
 export const KIT_VERSION = 67;
 
 /**
