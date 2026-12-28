@@ -8,7 +8,7 @@
 // Nothing is kept here but how the person likes to look at it, and where they were. Drawn with the kit (alto-ui/kit,
 // .claude/skills/alto-app/design.md).
 import "./styles.css";
-import { Add01Icon, ArrowLeft02Icon, ArrowRight02Icon, Delete02Icon, DiscoverCircleIcon, FilterIcon, Home01Icon, Robot01Icon, Search01Icon, Settings01Icon, SortByDown02Icon } from "@hugeicons/core-free-icons";
+import { Add01Icon, ArrowLeft02Icon, ArrowRight02Icon, Delete02Icon, DiscoverCircleIcon, FilterIcon, Home01Icon, Search01Icon, Settings01Icon, SortByDown02Icon } from "@hugeicons/core-free-icons";
 import { alto, CloudError, type FileIndex, type IndexedFile, type TrashedFile } from "@alto-os/sdk";
 import { copyText } from "alto-ui/clipboard";
 import { composing, escapes } from "alto-ui/keys";
@@ -337,7 +337,6 @@ function AltoItems() {
   const pages = [
     ...(index && opensPages(index) ? [["page:home", "Home", Home01Icon], ["page:new-tab", "New tab", Add01Icon]] as const : []),
     ...(index && hasStore(index) ? [["app:store", STORE_NAME, DiscoverCircleIcon]] as const : []),
-    ...(index && opensPages(index) ? [["page:agents", "Agents", Robot01Icon]] as const : []),
   ];
   return (
     <>

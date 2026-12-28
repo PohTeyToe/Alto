@@ -64,7 +64,7 @@ const APP = "app:";
 export const NEW_APP = "app:new";
 /** What Browse's New › Location opens, before the address typed there. `newLocation` in alto.files.all() says this shell has it. */
 export const NEW_LOCATION = "location:";
-/** Alto's own pages, by what Browse's menu under Alto's name opens them by: each one's tab. `pages` in alto.files.all() says this shell has them. */
+/** Alto's own pages, by what Browse's menu under Alto's name opens them by (Agents: a build of it from before Dec 28, 2026): each one's tab. `pages` in alto.files.all() says this shell has them. */
 const PAGES: Readonly<Record<string, string>> = { "page:home": HOME_TAB_ID, "page:new-tab": NEW_TAB_ID, "page:agents": "page-agents" };
 /** An app on this device, as alto.files.all() lists it. Read by Browse alone (apps/browse/src/files.ts), in no SDK type yet. */
 interface ListedApp {

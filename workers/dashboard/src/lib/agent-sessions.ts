@@ -398,7 +398,7 @@ export const addLine = (hello: AgentbaseHostView["hello"], shown: string): strin
 
 /** Where on a computer with a window the person types a browser's code, as the start of a sentence. */
 export const whereToAdd = (hello: AgentbaseHostView["hello"]): string =>
-  appOn(hello) === "Alto" ? "In Alto's app on that computer, open Agents and find Devices" : "In Agentbase on that computer, open Settings, Devices";
+  appOn(hello) === "Alto" ? "In Alto's app on that computer, open Agents from Settings and find Devices" : "In Agentbase on that computer, open Settings, Devices";
 
 /**
  * A new session whose agent (`provider`, Claude Code when none) the host starts, with `prompt` as its first message, on `model` and `effort`.

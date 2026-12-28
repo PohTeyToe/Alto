@@ -56,7 +56,7 @@ function CheckCount() {
         name: "Check attendance",
         brief: "Use get_count to report the number of arrivals. Leave the count unchanged.",
       });
-      setMessage(session ? "Session started. Open Agents to follow it." : "Cancelled.");
+      setMessage(session ? "Session started. Open Agents from Settings to follow it." : "Cancelled.");
     } catch (error) {
       setMessage(error.code === "denied"
         ? "Agent access is off for this app."

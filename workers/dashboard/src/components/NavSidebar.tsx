@@ -205,10 +205,7 @@ function NavMenu({ onClose, onHome, onNew, onPage }: { onClose: () => void; onHo
         </a>
         {pages.map((p) => (
           <a key={p.href} className={menuLink} aria-current={p.selected ? "page" : undefined} {...to(p.href, () => onPage(p.href))}>
-            <span className="flex items-center gap-2">
-              {p.name}
-              {p.badge && <span className="sidebar-badge">{p.badge}</span>}
-            </span>
+            {p.name}
           </a>
         ))}
         {/* What a fold has is the kit's sidebar rows (sidebar.css), at the size Base's menu has what is under a row: 40px, 16px words, 10px corners; a row that is a button is plain here as in the sidebar, whose own rule for that this isn't in. A pick of one puts the menu away; a button that opens a menu isn't one. */}
@@ -289,7 +286,7 @@ function Places({ onHome, onNew, onPage }: { onHome: boolean; onNew: () => void;
             Home
           </SidebarItem>
           {pages.map((p) => (
-            <SidebarItem key={p.href} media={p.media} selected={p.selected} badge={p.badge} {...to(p.href, () => onPage(p.href))}>
+            <SidebarItem key={p.href} media={p.media} selected={p.selected} {...to(p.href, () => onPage(p.href))}>
               {p.name}
             </SidebarItem>
           ))}

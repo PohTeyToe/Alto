@@ -8,7 +8,7 @@ import { AppIcon } from "./AppIcon";
 import { FileGlyph } from "./Glyph";
 import { Icon, type IconName } from "./Icon";
 
-/** The icons of the shell's pages that open as tabs, as the pages have them where they are listed (HeaderNav.tsx). */
+/** The icons of the shell's pages that open as tabs, as they have them where they are listed (HeaderNav.tsx, and Agents in lib/settings-panes.ts). */
 const PAGE_ICONS: Record<string, IconName> = { "page-agents": "robot-01", "page-explore": "discover-circle" };
 
 /** A tab's picture: its app's icon, or for a file of the app the icon of its kind, as the sidebar and Search draw a file (Glyph.tsx). */

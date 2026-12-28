@@ -23,7 +23,7 @@ const route: Place[] = [
   { label: "Sticky note", description: "Choose Sticky note or press N, then tap the board where you want a note.", desktop: [747, 512, 36, 36], phone: [255, 522, 36, 36] },
   { label: "Arrow", description: "Choose Arrow or press A, then drag from inside Station to inside Lake.", desktop: [687, 512, 36, 36], phone: [195, 522, 36, 36] },
   { label: "Select", description: "Choose Select or press V, then drag Lake. Look for the arrow to move with it.", desktop: [497, 512, 36, 36], phone: [35, 522, 36, 36] },
-  { label: "Rename", picture: "rename", description: "In Recents, open … beside the board. Choose Rename and enter Saturday route.", desktop: [258, 356, 172, 32], phone: [206, 416, 172, 32] },
+  { label: "Rename", picture: "rename", description: "In Recents, open … beside the board. Choose Rename and enter Saturday route.", desktop: [258, 322, 172, 32], phone: [206, 360, 172, 32] },
   { ...library[0], label: "Reopen", picture: "library", description: "In Library, double-click Saturday route.canvas or tap it on a phone. Check for both stops." },
   { label: "Share", description: "To invite someone, choose Share and enter their handle. Signed out, sign in there first.", desktop: [960, 47, 91, 38], phone: [348, 48, 36, 36] },
 ];

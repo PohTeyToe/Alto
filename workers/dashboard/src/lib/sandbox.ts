@@ -111,7 +111,7 @@ export const OPEN_LIVE_FILE = "alto:open-live-file";
 /** Asks the shell to open Settings: detail is the pane to show (Layout listens). */
 export const OPEN_SETTINGS = "alto:open-settings";
 /** Settings' panes (src/components/Settings.tsx). */
-export type SettingsPane = "ai" | "roles" | "connections" | "notifications" | "permissions" | "accounts";
+export type SettingsPane = "ai" | "roles" | "connections" | "notifications" | "permissions" | "accounts" | "agents";
 /** Opens Settings, a dialog over the page that is open, at a pane, and with a setting in it in view (by the name the pane shows it under). */
 export const openSettings = (pane: SettingsPane = "ai", setting?: string) => void window.dispatchEvent(new CustomEvent(OPEN_SETTINGS, { detail: { pane, setting } }));
 /** Asks the shell for Quick open, its search of apps, drafts, files and places (Layout listens). */

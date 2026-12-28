@@ -13,7 +13,6 @@ import { signInProblem } from "./lib/sign-in-problem";
 import { closeTab, getTabInfo, getTabs, openTab, reorderTabs, setTabInfo, setTabPath, useIsAwake, useTabBadge, useTabInfo, useTabInfoVersion, useTabs } from "./lib/tabs";
 import { closeSide, isWide, openDraftBeside, openFromApp, pruneSide, setMain, sideId, useWindows } from "./lib/windows";
 import { appManifest } from "./lib/hosted";
-import { usePages } from "./components/HeaderNav";
 import { BesidePageContext, HomeBar, HomePanelsProvider, TellPanePanels, usePagePanels, type PanePanels } from "./components/PagePanels";
 import { loadMenus } from "./components/Menu";
 import { AltoFace } from "./components/AltoFace";
@@ -49,7 +48,7 @@ import { HOME_TAB_ID, NEW_TAB_ID, PAGE_TABS, STORE_ID, STORE_PATH, isBuiltinId, 
 import { accountNow, guestOf, useAccount } from "./lib/cloud";
 import { useBrought } from "./lib/brought";
 import { EXPLORE_ENTRY, isExploreApp } from "./lib/public-apps";
-import { storeRole } from "./lib/store-role";
+import { storeRole, useStorePlace } from "./lib/store-role";
 import { AppHost, activeAppId, markOpened } from "./pages/AppView";
 import { PRODUCT_NAME } from "./name";
 import { useGoHome } from "./lib/use-go-home";
@@ -152,11 +151,12 @@ export function Layout() {
   // it, however they came, and the tab remembers where in the page they were. Explore is a page only while no app that is
   // here has the store's role: that app opens in a tab of its own, in this one's place (pages/StoreOpen.tsx). While
   // everyone's is the app, there is no tab until it is known who has it.
-  const pages = usePages();
+  const storeName = useStorePlace().name;
   const store = storeRole.use();
   const storeIsApp = (store === undefined && !!EXPLORE_ENTRY) || !!store?.app;
   const pageTab = pageTabAt(location.pathname);
-  const pageName = pages.find((p) => p.href === PAGE_TABS[pageTab ?? ""])?.name;
+  const nameOfPage = (id: string | undefined) => (id === "page-explore" ? storeName : id === "page-agents" ? "Agents" : undefined);
+  const pageName = nameOfPage(pageTab);
   const pageAt = location.pathname + location.search;
   useEffect(() => {
     if (!pageTab || !pageName || (pageTab === "page-explore" && storeIsApp)) return;
@@ -167,7 +167,7 @@ export function Layout() {
   // Each of those tabs says its page's name, also one kept from an earlier visit, which no page is open to say it for.
   useEffect(() => {
     for (const id of tabs) {
-      const name = pages.find((p) => p.href === PAGE_TABS[id])?.name;
+      const name = nameOfPage(id);
       if (name && getTabInfo(id)?.name !== name) setTabInfo(id, { name, appKey: id, title: name });
     }
   });

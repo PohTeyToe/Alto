@@ -4,13 +4,14 @@ import { ROLES } from "./roles";
 import type { SettingsPane } from "./sandbox";
 
 /** Settings' panes, in the order its dialog names them (components/Settings.tsx). */
-export const SETTINGS_PANES: { id: SettingsPane; title: string; icon: IconName }[] = [
+export const SETTINGS_PANES: { id: SettingsPane; title: string; icon: IconName; badge?: string }[] = [
   { id: "ai", title: "AI & voice", icon: "ai-magic" },
   { id: "roles", title: "Roles", icon: "briefcase-01" },
   { id: "connections", title: "Connections", icon: "link-01" },
   ...(PUSH_READY ? [{ id: "notifications" as const, title: "Notifications", icon: "notification-03" as const }] : []),
   { id: "permissions", title: "App permissions", icon: "square-lock-02" },
   { id: "accounts", title: "Accounts", icon: "user" },
+  { id: "agents", title: "Agents", icon: "robot-01", badge: "Beta" },
 ];
 
 /**
@@ -24,13 +25,14 @@ const HAS: Record<SettingsPane, string[]> = {
   notifications: ["This device", "Your devices", "Lost a device?"],
   permissions: [],
   accounts: ["Manage accounts", "Add account", "Storage", "Close account", "Privacy policy", "Terms"],
+  agents: [],
 };
 
-/** A pane, or something in one (`within`, the pane's name). */
-export type SettingsFind = { key: string; pane: SettingsPane; name: string; icon: IconName; within?: string };
+/** A pane, with the word beside its name (`badge`), or something in one (`within`, the pane's name). */
+export type SettingsFind = { key: string; pane: SettingsPane; name: string; icon: IconName; badge?: string; within?: string };
 
 /** Everything Settings' own field finds, and Search's (components/QuickOpen.tsx): each pane, then what is in it. */
 export const SETTINGS_FINDS: SettingsFind[] = SETTINGS_PANES.flatMap((p) => [
-  { key: p.id, pane: p.id, name: p.title, icon: p.icon },
+  { key: p.id, pane: p.id, name: p.title, icon: p.icon, badge: p.badge },
   ...HAS[p.id].map((name) => ({ key: `${p.id}:${name}`, pane: p.id, name, icon: p.icon, within: p.title })),
 ]);

@@ -4,7 +4,7 @@ Home holds your shortcuts. Tabs hold what’s open. Library lets you find a file
 
 ## Get back to something
 
-- **Home** brings back your desktop. The Alto logo at the top does the same thing. On a phone, the menu at the top left has **Home**, **Explore**, **Agents**, **Recents**, **Help & docs** and **Trash**.
+- **Home** brings back your desktop. The Alto logo at the top does the same thing. On a phone, the menu at the top left has **Home**, **Explore**, **Recents**, **Help & docs** and **Trash**.
 - **All tabs** shows what’s still open. Closing an Alto tab leaves the file in place. If an app says it’s saving or offline, keep its tab open until it catches up.
 - **Recents** in the sidebar takes you straight to things you’ve opened here. For an older file, open **Library** from Home.
 

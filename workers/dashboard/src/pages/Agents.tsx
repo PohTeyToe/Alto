@@ -23,6 +23,7 @@ import { COMING_SOON, MAC_PAGE, onMac, useMacApp } from "../lib/mac-app";
 import { THIS_MAC_PATH, altoDesktop } from "../lib/alto-desktop";
 import { CLOUD, SIGN_IN_ENDED, parseLiveWorkerId, purgeAt } from "../lib/live-workers/model";
 import { OTHER_ACCOUNT, closeFile, endBoth, inPlace, noAnswer, openBeside, openedWith, useOther, whyNot, type Placed } from "../lib/session-pair";
+import { openSettings } from "../lib/sandbox";
 import { signIn } from "../lib/sign-in";
 import { type HostFile } from "../lib/live-workers/hosts";
 import type { HostLogin } from "../lib/live-workers/host-client";
@@ -236,13 +237,22 @@ function AgentsHead({ children }: { children?: ReactNode }) {
   return (
     // The Agents tab: agent sessions, their files and the agents connected to them.
     <header className="agents-head mb-4 [&_h1]:mt-2 [&_h1]:mx-0 [&_h1]:mb-1 [&_h1]:text-[length:22px] [&_h1]:font-book">
-      <nav className="agents-crumbs flex gap-1.5 text-ui text-muted-foreground [&_a]:text-inherit [&_a]:no-underline [&_a]:hover:text-foreground" aria-label="Where you are">
-        <Link to="/">Home</Link>
-        <span aria-hidden>/</span>
-        <Link to="/agents">Agents</Link>
-      </nav>
+      <Crumbs />
       {children}
     </header>
+  );
+}
+
+/** Where the page is: in Settings, which opens over it. */
+function Crumbs({ className = "" }: { className?: string }) {
+  return (
+    <nav className={`agents-crumbs flex gap-1.5 text-ui text-muted-foreground [&_a]:text-inherit [&_a]:no-underline [&_a]:hover:text-foreground ${className}`} aria-label="Where you are">
+      <button type="button" className="h-auto p-0 border-0 [background:none] text-inherit [font:inherit] cursor-pointer hover:text-foreground" onClick={() => openSettings("agents")}>
+        Settings
+      </button>
+      <span aria-hidden>/</span>
+      <Link to="/agents">Agents</Link>
+    </nav>
   );
 }
 
@@ -290,7 +300,7 @@ function GetMacApp({ mayAdd = false }: { mayAdd?: boolean }) {
       {mayAdd && (
         <ol className="m-0 pl-5 flex flex-col gap-1 [&_li]:pl-1">
           <li>Open Alto and choose Sign in: your browser opens and brings you back signed in.</li>
-          <li>Open Agents and choose Use this Mac. It says what is still missing, such as Claude Code, and installs it.</li>
+          <li>Open Agents from Settings and choose Use this Mac. It says what is still missing, such as Claude Code, and installs it.</li>
         </ol>
       )}
       {!mayAdd && <p className="text-muted-foreground">{HOSTS_CLOSED}</p>}
@@ -330,6 +340,7 @@ function DesktopAgents({ host }: { host: string | undefined }) {
   );
   return (
     <div className="agents agents-desktop fills flex-1 min-w-0 min-h-0 flex flex-col pt-2">
+      <Crumbs className="mx-6" />
       <h1 className="mt-2 mx-6 mb-2 text-[length:22px] font-book">Agents</h1>
       <Tabs
         label="Your computers"
@@ -633,7 +644,7 @@ function SetUpBrowser({ host, why }: { host: AgentbaseHostView; why: string }) {
       <OwnCode
         host={host}
         lead="This browser is on that computer's list, and each of its starts is asked about there. You can change that."
-        where="In Alto's app on that computer, open Agents. Under Devices, use the switch of the one with exactly this code:"
+        where="In Alto's app on that computer, open Agents from Settings. Under Devices, use the switch of the one with exactly this code:"
         shown={own.shown}
       />
     ),
