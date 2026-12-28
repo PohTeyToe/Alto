@@ -1319,6 +1319,9 @@ function takeOut(chat: string, { text, files }: Extract<Message, { from: "person
   return true;
 }
 
+/** Whether a box was there since the page opened. */
+let boxShown = false;
+
 /** Focuses the box, with the caret after its words. */
 function atEnd(box: TagBox) {
   box.focus();
@@ -1372,9 +1375,19 @@ function Composer({ known, chat, empty, running, waiting, model, gateway, onMode
   const picker = useRef<HTMLInputElement>(null);
   const box = useRef<TagBox>(null);
 
-  // Ready to type, where the page has the focus already: a frame may not take it.
+  // Ready to type, where the page has the focus: a frame may not take it. Alto gives it a moment after the page is drawn.
+  // Not where a press brings it, which goes where they pressed. And not as Chat opens on a phone, which would bring up its
+  // keyboard: Alto doesn't tell an app whether somebody was writing in the page before this one.
   useEffect(() => {
-    if (document.hasFocus()) atEnd(box.current!);
+    const opens = !boxShown;
+    boxShown = true;
+    if (opens && matchMedia("(pointer: coarse)").matches) return;
+    if (document.hasFocus()) return void atEnd(box.current!);
+    const end = () => (window.removeEventListener("focus", came), window.removeEventListener("pointerdown", end, true));
+    const came = () => (end(), document.activeElement === document.body && atEnd(box.current!));
+    window.addEventListener("focus", came);
+    window.addEventListener("pointerdown", end, true);
+    return () => void end();
   }, []);
 
   const add = async (list: Iterable<File>) => {
