@@ -75,7 +75,9 @@ export function layOn(base: string, sent: string, mine: string, theirs: string):
   const was = stretch(base, sent);
   const [start, end] = lines(sent, was.from, was.toB);
   const [typed, put] = [stretch(sent, mine), sent.slice(start, end)];
-  if (theirs === sent || !put.trim() || !theirs.endsWith(`\n\n${put}`) || (mine !== sent && (typed.from < start || typed.to > end))) return lay(sent, mine, theirs);
+  // Theirs may end in the same lines by itself: then nothing was put below (below).
+  const itself = end < sent.length && sent.endsWith(`\n\n${put}`);
+  if (theirs === sent || itself || !put.trim() || !theirs.endsWith(`\n\n${put}`) || (mine !== sent && (typed.from < start || typed.to > end))) return lay(sent, mine, theirs);
   const at = theirs.length - put.length;
   return { text: theirs.slice(0, at) + mine.slice(start, end + mine.length - sent.length), move: (i) => (i < start ? carried(sent, theirs, i) : at + Math.min(i, end + mine.length - sent.length) - start) };
 }
