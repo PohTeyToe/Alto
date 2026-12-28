@@ -95,6 +95,7 @@ const openingFailed = (e: unknown, dir: string) =>
   noRoomToOpen(e, dir) ? new Error(`${(e as Error).message}: the disk with ${JSON.stringify(dir)} is full. Free some space there, then try again.`, { cause: e }) : e;
 
 export type Store = ReturnType<typeof openStore>;
+type FileLog = (id: string, line: string) => void;
 
 export const fileMinute = (at: number) => Math.floor(at / 60_000) * 60_000;
 
@@ -454,7 +455,7 @@ export function holdFolder(dataDir: string): DatabaseSync {
  * pass their error for a missing host. A command waits up to a second for another process's write. The running host
  * (`serving`) doesn't, once it is open: DatabaseSync would hold up every request.
  */
-export function openStore(path: string, ifMissing?: Error, serving = false) {
+export function openStore(path: string, ifMissing?: Error, serving = false, onLog?: FileLog) {
   checkPlace(path, ifMissing);
   const dir = dirname(path);
   const present = (name: string) => lstatSync(join(dir, name), { throwIfNoEntry: false });
@@ -486,7 +487,7 @@ export function openStore(path: string, ifMissing?: Error, serving = false) {
   }
   try {
     checkPages(path, db);
-    const store = initializeStore(db);
+    const store = initializeStore(db, onLog);
     if (serving) db.exec("PRAGMA busy_timeout = 0");
     return store;
   } catch (e) {
@@ -523,7 +524,7 @@ function migrate(db: DatabaseSync) {
 /** The owner's password hash, in a statement that makes a sign-in only while it is the one that was typed. */
 const OWNER_PASSWORD = "(SELECT json_extract(v, '$.password') FROM meta WHERE k = 'owner')";
 
-function initializeStore(db: DatabaseSync) {
+function initializeStore(db: DatabaseSync, onLog?: FileLog) {
   try {
     db.exec("PRAGMA journal_mode = WAL");
   } catch (e) {
@@ -570,6 +571,39 @@ function initializeStore(db: DatabaseSync) {
     kept: r.kept as number,
   });
 
+  // A file can lose its box slot while another writer still holds this database.
+  const pendingEdits = new Map<string, number>();
+  function touch(id: string, at?: number) {
+    const pending = pendingEdits.get(id);
+    // Keep the first commit in the newest minute, just as the UPDATE does.
+    if (pending !== undefined && (at === undefined || pending >= fileMinute(at))) at = pending;
+    if (at === undefined) return;
+    try {
+      db.prepare("UPDATE files SET updated = ? WHERE id = ? AND updated < ?").run(
+        at,
+        id,
+        fileMinute(at),
+      );
+      pendingEdits.delete(id);
+    } catch (e) {
+      if (!onLog) throw e;
+      pendingEdits.set(id, at);
+      const why = e instanceof Error ? e.message : String(e);
+      onLog(id, `Could not record the modification time: ${why}`);
+    }
+  }
+
+  function listedFile(row: Row) {
+    const file = fileOf(row);
+    const at = pendingEdits.get(file.id);
+    if (at !== undefined) {
+      touch(file.id);
+      // The shell can see the edit even if the database is still locked.
+      if (file.updated < fileMinute(at)) file.updated = at;
+    }
+    return file;
+  }
+
   /** What an agent's sign-in keeps under `k`, or undefined once `password` isn't the owner's hash. */
   const agentRecord = <T>(password: string, k: string): T | undefined => {
     const r = db.prepare(`SELECT v FROM meta WHERE k = ? AND ${OWNER_PASSWORD} = ?`).get(k, password);
@@ -577,7 +611,14 @@ function initializeStore(db: DatabaseSync) {
   };
 
   return {
-    close: () => db.close(),
+    close() {
+      try {
+        for (const id of pendingEdits.keys()) touch(id);
+      } finally {
+        pendingEdits.clear();
+        db.close();
+      }
+    },
 
     /** This database for the kit's DbatRecord. */
     dbat: {
@@ -742,6 +783,7 @@ function initializeStore(db: DatabaseSync) {
     },
 
     file(id: string): FileRow | undefined {
+      touch(id);
       const r = db.prepare("SELECT * FROM files WHERE id = ?").get(id);
       return r ? fileOf(r) : undefined;
     },
@@ -750,11 +792,11 @@ function initializeStore(db: DatabaseSync) {
         did === undefined
           ? db.prepare("SELECT * FROM files ORDER BY created").all()
           : db.prepare("SELECT * FROM files WHERE did = ? ORDER BY created").all(did);
-      return rows.map(fileOf);
+      return rows.map(listedFile);
     },
     homeFile(did: string): FileRow | undefined {
       const r = db.prepare("SELECT * FROM files WHERE did = ? AND home = 1").get(did);
-      return r ? fileOf(r) : undefined;
+      return r ? listedFile(r) : undefined;
     },
     addFile(row: FileRow) {
       db.prepare("INSERT INTO files (id, did, class, build, ran, home, created, updated) VALUES (?, ?, ?, ?, ?, ?, ?, ?)").run(
@@ -775,10 +817,7 @@ function initializeStore(db: DatabaseSync) {
     setRan(id: string, ran: string, mark: string) {
       db.prepare("UPDATE files SET ran = ?, ran_mark = ? WHERE id = ?").run(ran, mark, id);
     },
-    touch(id: string, at: number) {
-      // The shell lists whole minutes. The first commit in a newer minute must survive a restart.
-      db.prepare("UPDATE files SET updated = ? WHERE id = ? AND updated < ?").run(at, id, fileMinute(at));
-    },
+    touch,
     beginFileDeletion(id: string, did: string): boolean {
       // The trigger records the cleanup in the same transaction that takes the file out of view.
       const remove = () => db.prepare("DELETE FROM files WHERE id = ? AND did = ?").run(id, did).changes !== 0;
@@ -791,13 +830,18 @@ function initializeStore(db: DatabaseSync) {
         db.exec("PRAGMA wal_checkpoint");
         removed = remove();
       }
-      if (removed) return true;
+      if (removed) {
+        pendingEdits.delete(id);
+        return true;
+      }
       return db.prepare("SELECT 1 FROM file_deletions WHERE id = ? AND did = ?").get(id, did) !== undefined;
     },
     pendingFileDeletions(): string[] {
       return db.prepare("SELECT id FROM file_deletions").all().map((r) => r.id as string);
     },
     finishFileDeletion(id: string) {
+      // The box may have reported a last edit as it stopped, after the row went away.
+      pendingEdits.delete(id);
       db.prepare("DELETE FROM file_deletions WHERE id = ?").run(id);
     },
 

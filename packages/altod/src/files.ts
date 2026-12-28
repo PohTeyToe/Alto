@@ -500,27 +500,11 @@ function openFile(o: FilesOptions) {
     db.exec("CREATE TABLE IF NOT EXISTS update_room (id INTEGER PRIMARY KEY CHECK (id = 1), build TEXT NOT NULL, bytes INTEGER NOT NULL)");
     /** The databases open here, by dataAt: the box's once it has started one. */
     const inUse: DatabaseIdentities = { host: dataAt(join(own, HOST_DATABASE)) };
-    let pendingAt: number | undefined;
-    const persistChange = () => {
-      if (pendingAt === undefined) return;
-      o.store.touch(id, pendingAt);
-      pendingAt = undefined;
-    };
-    const tryPersistChange = () => {
-      try {
-        persistChange();
-      } catch (e) {
-        o.onLog?.(id, `Could not record the modification time: ${messageOf(e)}`);
-      }
-    };
     const blobs = fileBlobs(db, join(own, "blobs"), (line) => o.onLog?.(id, line));
     // A put or a delete that went through changes the file.
     async function blobWrite<T>(operation: Promise<T>) {
       const result = await operation;
-      if (result) {
-        pendingAt = o.now();
-        tryPersistChange();
-      }
+      if (result) o.store.touch(id, o.now());
       return result;
     }
     const people = [{ id: owner.id, role: "owner" as const, name: owner.name }];
@@ -530,12 +514,13 @@ function openFile(o: FilesOptions) {
     let seenCommits = commitsOf(boxDb);
     const sawCommits = () => {
       const commits = commitsOf(boxDb);
+      let editedAt: number | undefined;
       // Its loss isn't a change, nor another in its place (checkData).
       if (dataAt(boxDb) === inUse.box) {
-        if (hasNewCommit(seenCommits, commits)) pendingAt = o.now();
+        if (hasNewCommit(seenCommits, commits)) editedAt = o.now();
         seenCommits = commits;
       }
-      tryPersistChange();
+      o.store.touch(id, editedAt);
     };
     const logSchedule: ScheduleRuntime["log"] = (_, { attempt, attempts, retryInMs, message }) => {
       o.onScheduleError?.(id, retryInMs === undefined ? `onSchedule failed ${attempts} times, so this schedule is dropped: ${message}` : `onSchedule failed (try ${attempt}, the next in ${Number(retryInMs) / 1000} s): ${message}`);

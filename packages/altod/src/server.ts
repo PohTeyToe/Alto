@@ -164,7 +164,8 @@ async function startAltod(options: AltodOptions, startup: AsyncDisposableStack) 
   checkPlace(path, noOwner);
   const hold = holdFolder(dataDir);
   startup.defer(() => hold.close());
-  const store = openStore(path, noOwner, true);
+  const onLog = options.onLog ?? ((file: string, line: string) => log(`${file}: ${line}`));
+  const store = openStore(path, noOwner, true, onLog);
   startup.defer(() => store.close());
   if (!store.owner()) throw noOwner;
   const activeFiles = new Map<string, ActiveFile>();
@@ -233,7 +234,7 @@ async function startAltod(options: AltodOptions, startup: AsyncDisposableStack) 
           limits,
           storageBytes: options.storageBytes ?? DEFAULT_STORAGE_MB * 1024 * 1024,
           ...(options.lookup ? { lookup: options.lookup } : {}),
-          onLog: options.onLog ?? ((file, line) => log(`${file}: ${line}`)),
+          onLog,
           onAppLog: options.onLog ?? appLog.line,
           onScheduleError: options.onLog ?? scheduleError,
           setWake: wakes.set,
@@ -262,7 +263,6 @@ async function startAltod(options: AltodOptions, startup: AsyncDisposableStack) 
   });
   startup.defer(() => worker.close());
   worker.start();
-  const onLog = options.onLog ?? ((file: string, line: string) => log(`${file}: ${line}`));
   const scheduleOptions = { store, dataDir, now, setWake: wakes.set, unarmed, onLog };
   for (const file of store.files()) {
     const failed = await readSchedules(file);
