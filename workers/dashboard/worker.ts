@@ -57,7 +57,7 @@ import { guestAnswer, guestIn, namingGuest, takesGuest, type GuestCloud } from "
 import { appPreflight, directAppOrigin, withAppCors } from "./app-direct";
 import { FORM_TO, APP_SITE_ASSOCIATION, handoffRoute } from "./handoff";
 import { beforeSignIn, discordAuthRoute, discordGateOn, discordRefusal, sharedFilePage, SIGN_IN_TAKES, type DiscordCloud } from "./discord-gate";
-import { DISCORD_GATE } from "../cloud/discord";
+import { DISCORD_GATE, DISCORD_INVITE } from "../cloud/discord";
 import { HASHED_FILE } from "./built-files";
 
 interface Env {
@@ -1601,6 +1601,9 @@ async function answer(request: Request, env: Env, ctx: Ctx): Promise<Response> {
       status: 404,
       headers: { "Content-Type": "text/plain; charset=utf-8" },
     });
+  } else if (/^\/discord\/?$/i.test(pathname)) {
+    // Alto's Discord, for whoever reads or types the address: a file's address has a name after the handle.
+    res = new Response(null, { status: 302, headers: { Location: DISCORD_INVITE, "Cache-Control": "no-store" } });
   } else if (pathname === "/llms.txt") {
     // For agents: what Alto is, how to start, and the docs as Markdown (explore/guides.ts makes it with the docs).
     res = await env.ASSETS.fetch(new Request(new URL(`${EXPLORE}llms.txt`, request.url)));
