@@ -203,19 +203,23 @@ function Traces({ worker, host, owner, repo }: { worker: LiveWorker; host: HostS
 }
 
 /** A trace's document, built here from its sessions (each read on its own: a request through Alto carries 1 MB). */
-async function traceOf(worker: LiveWorker, owner: string, repo: string, traceId: string): Promise<TraceDocument> {
+async function traceOf(worker: LiveWorker, owner: string, repo: string, traceId: string): Promise<{ doc: TraceDocument; unread: string[] }> {
   const { names } = await read<{ names: string[] }>(worker, `/repos/${owner}/${repo}/traces/${traceId}`);
   // No rows at all: never uploaded, or its owner deleted it. A retraction keeps tombstones, so it has names.
   if (!names.length) throw new Error("This trace isn't here. It may have been deleted.");
-  const sessions = await Promise.all(
+  const reads = await Promise.allSettled(
     names.map(async (name) => {
       const res = await worker.fetch(`api/repos/${owner}/${repo}/traces/${traceId}/sessions/${encodeURIComponent(name)}`);
       if (!res.ok) throw new Error(`The host answered ${res.status} for ${name}.`);
       return JSON.parse((await gunzip(new Uint8Array(await res.arrayBuffer())))!) as StoredTrace;
     }),
   );
+  // One that can't be read leaves the others on the page.
+  const sessions = reads.flatMap((r) => (r.status === "fulfilled" ? [r.value] : []));
+  const failed = reads.find((r) => r.status === "rejected");
+  if (failed && !sessions.length) throw failed.reason;
   const latest = sessions.map((s) => ("retractedAt" in s ? (s.retractedAt as string) : s.uploadedAt)).sort().at(-1) ?? new Date().toISOString();
-  return traceDocument({ owner, repo }, traceId, sessions, new Date(latest));
+  return { doc: traceDocument({ owner, repo }, traceId, sessions, new Date(latest)), unread: names.filter((_, i) => reads[i]!.status === "rejected") };
 }
 
 /** A session's transcript, made and drawn here so that a Boundary round it has both. */
@@ -243,15 +247,15 @@ function SessionView({ session, people }: { session: TraceSession; people: Perso
 }
 
 function Trace({ worker, host, owner, repo, trace }: { worker: LiveWorker; host: HostSummary; owner: string; repo: string; trace: string }) {
-  const [doc, setDoc] = useState<TraceDocument>();
+  const [found, setFound] = useState<{ doc: TraceDocument; unread: string[] }>();
   const [problem, setProblem] = useState<string>();
   useEffect(() => {
     // A read for a trace the page has since left is dropped: only the current one's answer shows.
     let live = true;
-    setDoc(undefined);
+    setFound(undefined);
     setProblem(undefined);
     traceOf(worker, owner, repo, trace).then(
-      (d) => live && (d.sessions.length ? setDoc(d) : setProblem("Its author retracted this trace.")),
+      (r) => live && (r.doc.sessions.length || r.unread.length ? setFound(r) : setProblem("Its author retracted this trace.")),
       (e) => live && setProblem(errorText(e)),
     );
     return () => {
@@ -259,13 +263,18 @@ function Trace({ worker, host, owner, repo, trace }: { worker: LiveWorker; host:
     };
   }, [worker, owner, repo, trace]);
   if (problem) return <p className="mx-auto max-w-3xl px-gutter py-6 text-destructive">{problem}</p>;
-  if (!doc) return <p className={`py-10 text-center ${MUTED}`}>Reading the trace…</p>;
+  if (!found) return <p className={`py-10 text-center ${MUTED}`}>Reading the trace…</p>;
   return (
     <div className="mx-auto flex max-w-4xl min-w-0 flex-col px-gutter pt-5">
-      {doc.sessions.map((s) => (
+      {found.doc.sessions.map((s) => (
         <Boundary key={s.id} of={s}>
           <SessionView session={s} people={host.people} />
         </Boundary>
+      ))}
+      {found.unread.map((name) => (
+        <p key={name} className={`pb-8 text-meta ${MUTED}`}>
+          The session {name} couldn't be read. Reload to try again.
+        </p>
       ))}
     </div>
   );
