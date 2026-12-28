@@ -90,7 +90,9 @@ export async function buildName(o: BundleStore, hash: string): Promise<string | 
 // bundle's path. A .wbn that passed isn't read again unless it changes or the module needs repair. A copy that
 // failed isn't read again until it changes or RETRY_FAILED_MS passes. No copy is ever removed, only replaced by one that
 // passed.
-type Recovery = false | { bundle: boolean; module: true | NodeJS.ErrnoException };
+type Recovery =
+  | false
+  | { bundle: boolean | NodeJS.ErrnoException; module: true | NodeJS.ErrnoException };
 const recoveries = new Map<string, Promise<Recovery>>();
 const verified = new Map<string, string>();
 const failures = new Map<string, { stamp: string; until: number }>();
@@ -130,9 +132,9 @@ async function recoverBundle(
   // Runs and downloads can each use one repaired file. A resend needs both.
   const result = await recovery;
   if (!result) return false;
-  if (need === "bundle") return result.bundle;
-  if (result.module !== true) throw result.module;
-  return need === "module" || result.bundle;
+  if (need !== "module" && typeof result.bundle !== "boolean") throw result.bundle;
+  if (need !== "bundle" && result.module !== true) throw result.module;
+  return need === "module" || result.bundle === true;
 }
 
 const stampOf = (path: string, file: Stats) =>
@@ -166,6 +168,12 @@ function ifDenied(e: NodeJS.ErrnoException): "denied" {
   return "denied";
 }
 
+function writeError(e: unknown): NodeJS.ErrnoException {
+  const error = e as NodeJS.ErrnoException;
+  if (!error?.syscall) throw e;
+  return error;
+}
+
 /**
  * Earlier hosts kept signed bundles as .swbn. If the .wbn is missing, damaged or unreadable, try that copy
  * on the same request.
@@ -183,8 +191,7 @@ async function restoreFiles(dataDir: string, { hash, record, did }: BuildRow): P
       await writeAtomic(module, code);
       return true;
     } catch (e) {
-      const moduleError = e as NodeJS.ErrnoException;
-      if (!moduleError.syscall) throw e;
+      const moduleError = writeError(e);
       console.warn(`[altod] Could not restore builds/${hash}.js (${moduleError.code}).`);
       return moduleError;
     }
@@ -219,14 +226,14 @@ async function restoreFiles(dataDir: string, { hash, record, did }: BuildRow): P
     const write = async (): Promise<Recovery> => {
       const result = await restoreModule(bytes);
       if (!result) return false;
-      // A verified .swbn can repair the module even when a folder blocks the download.
-      const published =
-        current || (!isFolder(bundle) && (await publishBundle(bundle, bytes, record, unusable)));
+      if (current || isFolder(bundle)) return { bundle: current, module: result };
+      const published = await publishBundle(bundle, bytes, record, unusable).catch(writeError);
       return { bundle: published, module: result };
     };
     const ended = write();
     const done = await ended.catch(() => undefined);
-    const state = done && done.bundle && done.module === true ? undefined : stateOf(dataDir, hash);
+    const state =
+      done && done.bundle === true && done.module === true ? undefined : stateOf(dataDir, hash);
     if (state) blocked.set(bundle, { state, until: Date.now() + RETRY_WRITE_MS, ended });
     else blocked.delete(bundle);
     return ended;

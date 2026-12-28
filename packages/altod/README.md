@@ -69,9 +69,11 @@ Anything else is refused at `start`, before altod serves.
   With write access to `builds/`, altod restores a missing, damaged or unreadable module from the verified
   bundle on the next run, download or resend. If neither signed copy passes, the run returns `bundle-unknown`
   (409) and the shell sends the build again.
-  Even if a folder named `<hash>.wbn` blocks the download, altod can still repair `<hash>.js` from a verified
-  `<hash>.swbn` on the first run. altod leaves the folder and its contents alone. Downloads return 404 and
-  resends fail until you move the folder aside.
+  If altod restores `<hash>.js` from a verified `<hash>.swbn` but can't write `<hash>.wbn`, the first run
+  uses the repaired module. Downloads and resends fail with the write error, including those that share
+  the repair or arrive during the retry delay.
+  If a folder named `<hash>.wbn` blocks the download, altod still repairs the module and leaves the folder
+  and its contents alone. Downloads return 404 and resends fail until you move the folder aside.
   If altod can verify `<hash>.wbn` but can't write `<hash>.js`, GET (including a byte range) and HEAD still
   work. altod prints the filesystem error code. Runs and resends fail with that error.
   Restore access to `builds/` or move a directory named `<hash>.js` aside. altod leaves that directory alone
