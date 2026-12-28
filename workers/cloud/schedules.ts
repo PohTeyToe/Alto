@@ -9,7 +9,8 @@
 // Delivery is at least once: a schedule's row goes only after its handler
 // resolved. A handler that throws, or a process that dies under it, is tried again after 5 s, doubling up to
 // 5 min, LIMITS.attempts times in all; then the schedule is dropped. A handler can run twice for one schedule
-// and must be idempotent; `id` is the same on every try and `attempt` counts from 1.
+// and must be idempotent; `id` is the same on every try and `attempt` counts from 1. An app that can't be started is
+// no try (NotReached): the schedule waits as it is, however long, and the host says when to look again.
 //
 // The schedule being delivered isn't pending: it doesn't count toward the cap, so a handler that re-arms itself
 // can always do so, and a key doesn't replace it. `schedule(when, data, { key })` replaces every pending
@@ -53,14 +54,23 @@ export interface ScheduleOptions {
   key?: string;
 }
 
-/** What delivers one schedule to the app: resolves when onSchedule resolved, throws when it threw. */
-export type Deliver = (id: string, data: unknown, info: { attempt: number }) => Promise<unknown>;
+/** The app's code couldn't be started for a schedule (its onUpgrade fails, say), so its handler never ran. `why`: the error. */
+export class NotReached {
+  readonly why: unknown;
+  constructor(why: unknown) {
+    this.why = why;
+  }
+}
+
+/** What delivers one schedule to the app: resolves when onSchedule resolved, throws when it threw, and answers NotReached when it was never called. */
+export type Deliver = (id: string, data: unknown, info: { attempt: number }) => Promise<void | NotReached>;
 
 /**
- * How a wake ended. "done": the next one is armed. "waiting": the LiveWorker can't run or was stopped, so what is due
- * waits and no wake is armed for it. The host arms or wakes again once it can run.
+ * How a wake ended. "done": the next one is armed. "waiting": the LiveWorker can't run or was stopped, and NotReached:
+ * its code couldn't be started; then what is due waits, on the same try, and no wake is armed for it. The host arms or
+ * wakes again once it can run, or to look whether it can.
  */
-export type WakeEnd = "done" | "waiting";
+export type WakeEnd = "done" | "waiting" | NotReached;
 
 export class Schedules {
   readonly #rt: ScheduleRuntime;
@@ -189,7 +199,8 @@ export class Schedules {
    * The runtime's wake: delivers what is due, then arms the next wake. `deliver` undefined: the LiveWorker can't
    * run right now (no build started); its schedules wait. `canRun`, asked before each delivery and after one that
    * failed: false (the LiveWorker went to Trash or its host stops) ends the batch there, "waiting" as with
-   * `deliver` undefined. A handler that this cut off didn't fail: its schedule stays due, on the same try.
+   * `deliver` undefined. A handler that this cut off didn't fail: its schedule stays due, on the same try. So does one
+   * `deliver` couldn't reach, which ends the batch too: the next one would find the app the same.
    */
   async run(deliver: Deliver | undefined, canRun: () => boolean): Promise<WakeEnd> {
     // The wake that called this is spent: none is set now.
@@ -208,7 +219,8 @@ export class Schedules {
         this.#delivering.add(row.id as string);
         this.#retryAt = this.#now() + SCHEDULE_LIMITS.retryMs;
         try {
-          await deliver(row.id as string, JSON.parse(row.data as string), { attempt });
+          const answer = await deliver(row.id as string, JSON.parse(row.data as string), { attempt });
+          if (answer instanceof NotReached) return canRun() ? answer : "waiting";
           exec(`DELETE FROM schedules WHERE id = ?`, row.id as string);
         } catch (e) {
           if (!canRun()) return "waiting";

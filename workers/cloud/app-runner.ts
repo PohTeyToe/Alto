@@ -22,7 +22,7 @@ import { capRole, clientHeader, type ClientKind, type Via as OAuthVia } from "./
 import { LIMITS_ACL, linkForKey, linkKey, linkState, linkUntil, liveLinks, makeLink, type AccessEvent, type AccessType, type Link, type Via } from "./acl";
 import { loggedAlarm } from "./alarm-error";
 import { CLOUD_BACKEND, COMPATIBILITY_DATE, COMPATIBILITY_FLAGS, FACET_ATTACHER, GUEST_FULL, GUEST_SPARE_ROWS, backendModules, configVersion, isUnattached, noMethod } from "./runtime";
-import { Schedules } from "./schedules";
+import { NotReached, SCHEDULE_LIMITS, Schedules } from "./schedules";
 import { DAY_OVER, GUEST, GUEST_COST, GUEST_NO_MS, askAgainAt, isGuest, nextDay } from "./guest-id";
 import { refusedNotice, refusedNoticeKey, storageNotice, storageNoticeKey, storageWarning, type RefusedKind } from "./storage-warning";
 import { appNoticeKey, noticeRecipient, noticeText } from "./push";
@@ -133,7 +133,7 @@ async function bodyBytes(request: Request): Promise<BodyInit | null | undefined>
 const FEED_MEMO_MS = 60_000;
 /** The shortest wait before a build's keys are asked about again while a stream is open (AppRunner #watchKeys), or for a wake (alarm). */
 const KEYS_RETRY_MS = 60_000;
-/** How long schedules wait before a build that may not run is asked about again (alarm). */
+/** How long schedules wait before a build that may not run is asked about again, and at most before one that doesn't start is tried again (alarm). */
 const SCHEDULES_REFUSED_MS = 3600_000;
 /** How often a running facet's secrets are compared with the app's newest (AppStore.secretsRev). */
 const SECRETS_RECHECK_MS = 60_000;
@@ -212,6 +212,11 @@ class FacetUnattached extends Error {}
 const RESET_EVERY_MS = 60_000;
 /** How long an object that starts anew waits for its answers to go out. */
 const LEAVE_MS = 100;
+
+/** How often in a row the app didn't start for its schedules, and when it is tried for them again: the supervisor's "not-started". */
+type NotStarted = { tries: number; until: number };
+/** The try from which AppStore says so as an error (schedulesWait): the app hasn't started for about an hour. */
+const NOT_STARTED_SAID = 10;
 
 /** The build that last ran a LiveWorker's facet (its onUpgrade done): the supervisor's "ran". */
 type Ran = { bundleHash: string; version: string; build?: number };
@@ -578,11 +583,40 @@ export class AppRunner extends DurableObject<Env> {
       atomic: (fn) => storage.transactionSync(fn),
       setAlarm: (at) => {
         const maker = this.#kv.get<Maker>("maker");
-        const next = Math.min(at ?? Infinity, maker ? maker.at + BLANK_KNOWN_MS : Infinity, this.#kv.get<Unindexed>("unindexed")?.at ?? Infinity, this.#kv.get<number>("sockets-until") ?? Infinity);
+        // While the app doesn't start, whatever arms this: a schedule its failing onUpgrade makes, say.
+        const own = at === null ? Infinity : Math.max(at, this.#kv.get<NotStarted>("not-started")?.until ?? 0);
+        const next = Math.min(own, maker ? maker.at + BLANK_KNOWN_MS : Infinity, this.#kv.get<Unindexed>("unindexed")?.at ?? Infinity, this.#kv.get<number>("sockets-until") ?? Infinity);
         return next === Infinity ? storage.deleteAlarm() : storage.setAlarm(next);
       },
       log: (event, fields) => log(event, { app: this.#meta()?.app, ...fields }),
     }));
+  }
+
+  /** Whether the app started here since schedules last found that it didn't: then none of them wait for that ("not-started"). */
+  #starts = false;
+
+  /** The app started, or it has another build to start: schedules that waited for that are due at once. */
+  #endWait() {
+    if (!this.#kv.get("not-started")) return;
+    this.#kv.delete("not-started");
+    this.#schedules.forget();
+    this.ctx.waitUntil(this.#schedules.arm().catch(() => {}));
+  }
+
+  /**
+   * A schedule was due and the app didn't start (its onUpgrade or its constructor throws, its bundle can't be read): what
+   * is due waits, and the app is tried again after a wait that doubles each time, up to an hour. A call that starts it
+   * ends the wait (#endWait), and so does a new build.
+   */
+  async #notStarted(why: unknown): Promise<void> {
+    this.#starts = false;
+    const tries = (this.#kv.get<NotStarted>("not-started")?.tries ?? 0) + 1;
+    const wait = Math.min(SCHEDULE_LIMITS.retryMs * 2 ** (tries - 1), SCHEDULES_REFUSED_MS);
+    this.#kv.put("not-started", { tries, until: Date.now() + wait } satisfies NotStarted);
+    if (tries >= NOT_STARTED_SAID) this.ctx.waitUntil(this.#store(this.#meta()!.app).schedulesWait(this.#meta()!.app).catch(() => {}));
+    log("schedules-not-started", { app: this.#meta()?.app, tries, retryInMs: wait, message: (why instanceof Error ? why.message : String(why)).slice(0, 200) });
+    this.#schedules.forget();
+    await this.#schedules.arm();
   }
 
   /** The file is deleted for good (#purge). Calls that were under way then go on in this object, which nothing starts again. */
@@ -2120,6 +2154,7 @@ export class AppRunner extends DurableObject<Env> {
     const next: Deployed = { ...record, identity, highest: releaseOf(record) };
     this.#kv.put("running", next);
     this.#kv.delete("pending");
+    this.#endWait();
     log("upgraded", { app: record.did, from: running.version, to: record.version, reason });
     return true;
   }
@@ -2917,6 +2952,10 @@ export class AppRunner extends DurableObject<Env> {
       this.#busy++;
       try {
         await this.#upgraded(facet, running);
+        if (!this.#starts) {
+          this.#starts = true;
+          this.#endWait();
+        }
         const answer = await fn(facet);
         if (!isUnattached(answer)) {
           if (call > this.#guestFailed) this.#guestFailed = 0;
@@ -5192,16 +5231,30 @@ export class AppRunner extends DurableObject<Env> {
     }
     await loggedAlarm("AppRunner", async () => {
       // "waiting" needs nothing here: the file is in Trash, and its restore arms the wake (#finishRestore), or has no build.
-      await this.#schedules.run(
+      const end = await this.#schedules.run(
         this.#running() && live()
           ? async (id, data, info) => {
               await this.#scheduleRuns();
-              await this.#orEnd(this.#withFacet((facet) => facet.__altoScheduled(id, data, info)));
+              let reached = false;
+              try {
+                await this.#orEnd(
+                  this.#withFacet(async (facet) => {
+                    reached = true;
+                    const answer: unknown = await facet.__altoScheduled(id, data, info);
+                    reached = !isUnattached(answer);
+                    return answer;
+                  }),
+                );
+              } catch (e) {
+                if (reached) throw e;
+                return new NotReached(e);
+              }
             }
           : undefined,
         // Moved to Trash while the batch runs: the handler that cut off and what is left wait for the restore.
         live,
       );
+      if (end instanceof NotReached) await this.#notStarted(end.why);
     });
     await this.wakeForMaker();
   }

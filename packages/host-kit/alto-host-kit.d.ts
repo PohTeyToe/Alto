@@ -493,14 +493,20 @@ export interface ScheduleRuntime {
   now?(): number;
   log?(event: string, fields: Record<string, unknown>): void;
 }
-export type Deliver = (id: string, data: unknown, info: { attempt: number }) => Promise<unknown>;
+/** Kit 65: the app's code couldn't be started for a schedule, so its handler never ran. `why`: the error. */
+export declare class NotReached {
+  constructor(why: unknown);
+  readonly why: unknown;
+}
+/** Resolves when onSchedule resolved, throws when it threw, and answers NotReached when it was never called: that is no try of the schedule's. */
+export type Deliver = (id: string, data: unknown, info: { attempt: number }) => Promise<void | NotReached>;
 export declare const SCHEDULE_LIMITS: { readonly pending: number; readonly dataBytes: number; readonly aheadMs: number; readonly attempts: number; readonly retryMs: number; readonly retryMaxMs: number; readonly batch: number; readonly keyChars: number };
 export interface ScheduleOptions {
   /** Replaces any pending schedule of this actor with the same key. */
   key?: string;
 }
-/** How a wake ended. "waiting": the actor can't run or was stopped, so what is due waits and no wake is set for it: the host arms or wakes again once it can run. */
-export type WakeEnd = "done" | "waiting";
+/** How a wake ended. "waiting" (the actor can't run or was stopped) and NotReached: what is due waits and no wake is set for it: the host arms or wakes again once it can run. */
+export type WakeEnd = "done" | "waiting" | NotReached;
 export declare class Schedules {
   constructor(runtime: ScheduleRuntime);
   /** The schedule being delivered isn't pending: it doesn't count toward the cap and no key replaces it. */

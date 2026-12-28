@@ -142,7 +142,7 @@ For a replacement, upload to a fresh key and change the record only after the la
 - **Replace** a pending job by scheduling with the same optional `key`. Save the **new ID** with the file’s settings. This leaves a running job alone.
 - **Cancel** with `await this.env.alto.cancelSchedule(id)`. Use the ID even if you set a key. A `true` result also covers an ID that’s already gone. It won’t interrupt a running handler.
 - **Repeat** by scheduling the next run from the handler.
-- **Handle retries** using `id` to recognize work you already did. `attempt` starts at 1. Throwing triggers a retry with the same ID. The wait starts at five seconds and doubles up to five minutes. Alto stops after 300 attempts.
+- **Handle retries** using `id` to recognize work you already did. `attempt` starts at 1. Throwing triggers a retry with the same ID. The wait starts at five seconds and doubles up to five minutes. Alto stops after 300 attempts. While the app itself can’t start, for example because its `onUpgrade` fails, the job waits and uses none.
 
 Allow up to 100 pending jobs per file, 366 days ahead, 16 KiB of JSON per job and keys of 1–256 characters. A job can arrive late if a host was offline or a file was in Trash.
 

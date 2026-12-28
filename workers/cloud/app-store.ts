@@ -724,6 +724,14 @@ export class AppStore extends DurableObject<Env> {
     return s ? JSON.parse(await openKey(await keysKey(aiKeysSecret(this.env)), this.#secretsBound(), s.sealed)) : {};
   }
 
+  /** One of the app's files has waited about an hour to run its schedules, as the app doesn't start (AppRunner #notStarted). An error line, for all its files once a day; the files' own schedules-not-started lines say why. */
+  schedulesWait(app: string): void {
+    const kv = this.ctx.storage.kv;
+    if (Date.now() - (kv.get<number>("schedules-wait-said") ?? 0) < 86400_000) return;
+    kv.put("schedules-wait-said", Date.now());
+    log("schedules-wait-error", { app, message: "The app doesn't start, so its files' schedules wait (schedules-not-started)." });
+  }
+
   /** The secrets' revision alone (0: none), for a running LiveWorker to see they changed (AppRunner #facet). */
   secretsRev(): number {
     return this.ctx.storage.kv.get<StoredSecrets>("secrets")?.rev ?? 0;

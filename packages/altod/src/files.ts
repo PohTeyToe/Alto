@@ -18,7 +18,7 @@ import { Hono } from "hono";
 import { codePath, runnableBuild } from "./bundles.ts";
 import { altodCommand } from "./commands.ts";
 import { HOP, boxOutbound, type Lookup } from "./egress.ts";
-import { BOX_PLATFORM, Blobs, FILE_STORAGE_BYTES, NoMethodError, Schedules, boxModules, boxPlatform, boxedLiveWorker, fileBlobObjects, releaseLess, releaseOf, type BoxPlatform, type BoxedLiveWorker, type Deployed, type ScheduleRuntime } from "./kit.ts";
+import { BOX_PLATFORM, Blobs, FILE_STORAGE_BYTES, NoMethodError, NotReached, Schedules, boxModules, boxPlatform, boxedLiveWorker, fileBlobObjects, releaseLess, releaseOf, type BoxPlatform, type BoxedLiveWorker, type Deployed, type ScheduleRuntime } from "./kit.ts";
 import {
   LinkedBoxDatabase,
   MIN_PAGE_BYTES,
@@ -849,21 +849,24 @@ function openFile(o: FilesOptions) {
         // A box that can't start is the host's trouble, not a try of the app's: its schedules wait as they are.
         await withWorker(async () => {});
         // A build switch between deliveries can fail before the next handler is called.
-        let startError: unknown;
         const end = await schedules.run(
-          (...due) => {
+          async (...due) => {
             let called = false;
-            return withWorker((worker) => {
-              called = true;
-              return worker.scheduled(...due);
-            }).catch((e: unknown) => {
-              if (!called) startError = e;
-              throw e;
-            });
+            try {
+              await withWorker((worker) => {
+                called = true;
+                return worker.scheduled(...due);
+              });
+            } catch (e) {
+              if (called) throw e;
+              return new NotReached(e);
+            }
           },
-          () => !stopped && startError === undefined,
+          () => !stopped,
         );
-        if (end === "waiting") throw stopped ? boxStopped() : startError;
+        // This instance ended under a handler, and altod may go on without it: a wake that failed is tried again (wakes.ts).
+        if (end === "waiting") throw boxStopped();
+        if (end instanceof NotReached) throw end.why;
         return new Response(null, { status: 204 });
       } catch (e) {
         return answer(e, "wake-failed", 500);
