@@ -2,7 +2,7 @@
 // it in a panel beside what is open (components/Sidebar.tsx): from the corner, the top bar and a key. With none picked,
 // signed out, or where the app isn't on this device, it is Chat, which comes with Alto (public-apps.ts CHAT_ENTRY).
 import { useMemo } from "react";
-import { mayChange } from "./draft-changers";
+import { mayChange } from "../drafts/draft-changers";
 import type { EmbeddedSelection } from "./embeds";
 import { ROLES } from "./roles";
 import { CHAT_ENTRY } from "./public-apps";

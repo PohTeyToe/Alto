@@ -46,7 +46,7 @@ import { assistantNow, toggleChat, type Front } from "./assistant";
 import { requestStorage } from "./storage";
 import { agentsCall, appDids, OPEN_AGENT_SESSION, watchAgents, type AgentsWatch } from "./agent-start";
 import { listDevApps } from "./dev-store";
-import { modelAnswers } from "./draft-writes";
+import { modelAnswers } from "../drafts/draft-writes";
 import { OPEN_DRAFT, type DraftShown } from "./shell-actions";
 import { MAX_FILE_BYTES, byteLength, liveFileUrl } from "../livefile/protocol";
 import { serveLiveFile } from "../livefile/serve";
@@ -461,9 +461,9 @@ async function cloudRequest(
     case "alto:drafts-write":
     case "alto:drafts-open":
     case "alto:drafts-logs":
-      // alto.drafts: apps the person's assistant makes for them (src/lib/app-drafts.ts). Not from inside another app's page: a draft takes the shell's own page.
+      // alto.drafts: apps the person's assistant makes for them (src/drafts/app-drafts.ts). Not from inside another app's page: a draft takes the shell's own page.
       if (embed) throw new CloudError("unavailable", "Drafts are made in the app itself, not in a page another app shows.");
-      return (await import("./app-drafts")).draftsCall(current, msg, looking);
+      return (await import("../drafts/app-drafts")).draftsCall(current, msg, looking);
     case "alto:storage": {
       // alto.requestStorage(bytes): more room for this frame's file's blobs, within what its host gives, once its owner
       // allows it in Alto's own prompt.
