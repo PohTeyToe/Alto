@@ -122,6 +122,17 @@ const hash = (text: string) => [...text].reduce((h, c) => (Math.imul(h, 31) + c.
 const END = "\0";
 const CUT = "\x01";
 /**
+ * Whether a block's `words` were cut into the first of `pieces` and the last, with others between them or not (Enter, a
+ * paste): together they are what it said, or the last one ends with all that the first gave up. A letter or two at the end,
+ * and an end the first one still has, can be another block's by chance ("Buy milk." and "Call Bob.").
+ */
+function isCut(words: string, pieces: string[]): boolean {
+  if (pieces.length < 2) return false;
+  if (pieces.join("") === words) return true;
+  const gone = words.slice(stretch(words, pieces[0]!).from);
+  return gone.length > 2 && pieces.at(-1)!.endsWith(gone) && !pieces[0]!.endsWith(gone);
+}
+/**
  * The blocks the words of `was` are in now that somebody else changed it: the one put beside it, which has them all; it
  * and the ones after it, where it was cut into those; or the one it was made part of. Undefined where they are in none.
  */
@@ -147,9 +158,9 @@ function went<B extends { id: string }>(was: B, order: readonly string[], blocks
     cut.push(b);
     const all = cut.map((piece) => of.words(piece)!);
     const d = stretch(words, all.join(END));
-    if (all.join("") === words || (d.to === d.from && words.length - d.from > 2)) return cut;
-    // Or written in at a few places besides, by a third one: nothing of it is gone, and it still ends as it did.
-    if (words.length > 8 && all.at(-1)!.endsWith(words.slice(-3))) {
+    if (all.join("") === words || (d.to === d.from && isCut(words, all))) return cut;
+    // Or written in at a few places besides, by a third one: nothing of it is gone, and it ends as it did, but no more in the first.
+    if (words.length > 8 && all.at(-1)!.endsWith(words.slice(-3)) && !all[0]!.endsWith(words.slice(-3))) {
       const hunks = hunksOf(words.split(""), all.join(END).split(""));
       if (hunks.length < 5 && hunks.every((h) => h.from === h.to)) return cut;
     }
@@ -227,7 +238,7 @@ export function layBlocks<B extends { id: string }>(doc: { blocks: Record<string
       continue;
     }
     if (theirs === base) continue;
-    // The new blocks right after it, the last with what it said to its end: it was cut there, with more put in between or not (Enter, a paste).
+    // The new blocks right after it.
     const made: { block: B; put: { id: string; after: string | null } }[] = [];
     for (let put = at; put; ) {
       const block = puts.get(put.id);
@@ -235,9 +246,7 @@ export function layBlocks<B extends { id: string }>(doc: { blocks: Record<string
       made.push({ block, put });
       put = place.find((p) => p.after === block.id);
     }
-    const tail = made.length ? of.words(made.at(-1)!.block)! : "";
-    const kept = stretch(base, mine).from;
-    const cut = kept < base.length && tail.endsWith(base.slice(kept));
+    const cut = isCut(base, [mine, ...made.map((m) => of.words(m.block)!)]);
     if (!cut && !pieces) continue;
     const all = pieces ?? [now];
     const laid = rebase(base, cut ? [mine, ...made.map((m) => of.words(m.block))].join(CUT) : mine, all.map((piece) => of.words(piece)).join(END));

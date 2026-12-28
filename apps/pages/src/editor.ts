@@ -376,7 +376,19 @@ const RULE: ElementTransformer = {
   type: "element",
 };
 
-type Step = { before: Block[]; after: Block[]; was?: Sel; now?: Sel; group?: string; at: number; /** What it changed beside the blocks: the page's title, icon, tags and so on, as they were and as they became. */ page?: { before: Edit; after: Edit } };
+/** The blocks at a moment and what was selected in them, always both: a selection is a count of characters, right only in these. */
+type Shown = { blocks: Block[]; sel?: Sel };
+/** What is selected in blocks somebody changed since: each end with the words it was in. Undefined where they are gone. */
+function carrySel({ blocks, sel }: Shown, now: Block[]): Sel | undefined {
+  const [anchor, focus] = [sel?.anchor, sel?.focus].map((at) => at && carryCaret(at, blocks.find((b) => b.id === at.id), now, BLOCKS, (b) => plain(runsOf(b))));
+  return anchor && focus ? { anchor, focus } : undefined;
+}
+/** The same moment, had `edit` been made before it. */
+const had = (shown: Shown, edit: Edit): Shown => {
+  const blocks = edited(shown.blocks, edit);
+  return { blocks, sel: carrySel(shown, blocks) };
+};
+type Step = { before: Shown; after: Shown; group?: string; at: number; /** What it changed beside the blocks: the page's title, icon, tags and so on, as they were and as they became. */ page?: { before: Edit; after: Edit } };
 
 /**
  * What turns a step's page fields from what it left (`from`) to `to`, on the page as it is now: a field someone changed
@@ -634,9 +646,10 @@ export class Editor {
       const last = this.#undo.at(-1);
       const now = Date.now();
       // What somebody else wrote between two of its keys is before it too, or Undo would take their words as well.
-      const before = one && last?.group === one && now - last.at < 1000 ? (last.after === prev ? last.before : edited(last.before, diff(last.after, prev))) : undefined;
-      if (last && before?.every((b) => prev.some((p) => p.id === b.id))) Object.assign(last, { before, after: next, now: this.#at, at: now });
-      else this.#undo.push({ before: prev, after: next, was, now: this.#at, group: one, at: now });
+      const before = one && last?.group === one && now - last.at < 1000 ? (last.after.blocks === prev ? last.before : had(last.before, diff(last.after.blocks, prev))) : undefined;
+      const after = { blocks: next, sel: this.#at };
+      if (last && before?.blocks.every((b) => prev.some((p) => p.id === b.id))) Object.assign(last, { before, after, at: now });
+      else this.#undo.push({ before: { blocks: prev, sel: was }, after, group: one, at: now });
       if (this.#undo.length > 200) this.#undo.shift();
       this.#redo = [];
     }
@@ -837,18 +850,15 @@ export class Editor {
     const step = (again ? this.#redo : this.#undo).pop();
     if (!step || !this.#editable) return;
     (again ? this.#undo : this.#redo).push(step);
-    const change = back(again ? diff(step.before, step.after) : diff(step.after, step.before));
-    const had = new Set((again ? step.before : step.after).map((b) => b.id));
+    const [from, to] = again ? [step.before, step.after] : [step.after, step.before];
+    const change = back(diff(from.blocks, to.blocks));
+    const ids = new Set(from.blocks.map((b) => b.id));
     // A block somebody else deleted since stays deleted: that is their change, not this person's.
-    const gone = new Set(change.from?.filter((b) => had.has(b.id) && !carryCaret({ id: b.id, at: 0 }, b, this.blocks, BLOCKS)).map((b) => b.id));
+    const gone = new Set(change.from?.filter((b) => ids.has(b.id) && !carryCaret({ id: b.id, at: 0 }, b, this.blocks, BLOCKS)).map((b) => b.id));
     if (change.put && gone.size) change.put = change.put.filter((b) => !gone.has(b.id));
     if (Object.keys(change).length) {
       const next = edited(this.blocks, change);
-      const sel = again ? step.now : step.was;
-      // Where it was in the words then: somebody else may have written before it since.
-      const then = again ? step.after : step.before;
-      const [anchor, focus] = [sel?.anchor, sel?.focus].map((at) => at && carryCaret(at, then.find((b) => b.id === at.id), next, BLOCKS, (b) => plain(runsOf(b))));
-      this.#rebuild(next, anchor && focus ? { anchor, focus } : undefined, UNDOING);
+      this.#rebuild(next, carrySel(to, next), UNDOING);
     }
     if (step.page) {
       const back = again ? turned(step.page.before, step.page.after, this.#opts.page()) : turned(step.page.after, step.page.before, this.#opts.page());
@@ -1040,7 +1050,7 @@ export class Editor {
     const drew = this.#undo.at(-1);
     if (drew && drew !== last) drew.page = step;
     else {
-      this.#undo.push({ before: this.blocks, after: this.blocks, at: Date.now(), page: step });
+      this.#undo.push({ before: { blocks: this.blocks }, after: { blocks: this.blocks }, at: Date.now(), page: step });
       this.#redo = [];
     }
     this.#opts.onChange(page);
