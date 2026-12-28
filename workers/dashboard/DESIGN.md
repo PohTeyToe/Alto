@@ -116,10 +116,11 @@ What `src/tailwind.css` keeps as CSS, and why:
 - The one state the code sets on the root, `.app-reordering` while something is dragged: it holds the grabbing cursor
   on every element, which no element's utilities can say for the others.
 
-## Tab motion
+## Selection and hover motion
 
-The open app tabs and pill tabs share a reflection on hover. When the selection changes, only the fill slides.
-Labels, close buttons and focus stay in place. Keyboard selection and reduced motion skip the slide.
+Open app tabs and pill tabs share a reflection on hover. Only the selected fill slides, over 240ms.
+Labels and close buttons stay in place. A drag or a tab beyond the faded edge skips the slide.
+Keyboard selection and reduced motion skip the slide.
 
 ## Where the shell keeps its own
 

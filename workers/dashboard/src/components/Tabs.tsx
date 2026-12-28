@@ -18,11 +18,13 @@ export function lightTab(e: PointerEvent<HTMLElement>) {
   tab.style.setProperty("--light-x", `${e.clientX - tab.getBoundingClientRect().left}px`);
 }
 
-export function TabSelection() {
+const pillSurface = "-z-1 bg-overlay [background-image:linear-gradient(light-dark(#ffffff63,#ffffff12),transparent_65%)] [box-shadow:inset_0_1px_light-dark(#fff,#ffffff38),inset_0_0_0_1px_var(--tile-edge)]";
+
+export function TabSelection({ className = pillSurface }: { className?: string }) {
   return (
     <span
       aria-hidden
-      className="tab-selection absolute inset-0 -z-1 pointer-events-none rounded-[inherit] bg-overlay [background-image:linear-gradient(light-dark(#ffffff63,#ffffff12),transparent_65%)] [box-shadow:inset_0_1px_light-dark(#fff,#ffffff38),inset_0_0_0_1px_var(--tile-edge)] opacity-0 [[aria-selected=true]>&]:opacity-100"
+      className={`tab-selection absolute inset-0 pointer-events-none rounded-[inherit] opacity-0 [[aria-selected=true]>&]:opacity-100 ${className}`}
     />
   );
 }
@@ -31,18 +33,24 @@ export function TabSelection() {
 export function useTabSlide(list: RefObject<HTMLElement | null>, value: string | undefined) {
   const last = useRef<HTMLElement>(null);
   useLayoutEffect(() => {
+    const strip = list.current;
     const from = last.current;
-    const to =
-      list.current?.querySelector<HTMLElement>(":scope > [aria-selected=true] > .tab-selection") ??
-      null;
+    const to = strip?.querySelector<HTMLElement>(":scope > [aria-selected=true] > .tab-selection") ?? null;
     last.current = to;
-    if (!to || !from?.isConnected || from === to) return;
+    if (!from?.isConnected || from === to) return;
     const a = from.getBoundingClientRect();
     from.getAnimations().forEach((animation) => animation.cancel());
-    if (list.current?.matches(":has(:focus-visible), .reordering") || reducedMotion?.matches)
-      return;
+    if (!strip || !to || strip.matches(":has(:focus-visible), .reordering") || reducedMotion?.matches) return;
     const b = to.getBoundingClientRect();
     if (!a.width || !b.width) return;
+    // At a faded edge, let scrolling bring the tab into view without a slide through the mask.
+    if (strip.scrollWidth > strip.clientWidth) {
+      const bounds = strip.getBoundingClientRect();
+      const style = getComputedStyle(strip);
+      const left = bounds.left + parseFloat(style.paddingLeft);
+      const right = bounds.right - parseFloat(style.paddingRight);
+      if (Math.min(a.left, b.left) < left || Math.max(a.right, b.right) > right) return;
+    }
     const dx = a.left + a.width / 2 - b.left - b.width / 2;
     const middle = (a.width + b.width) / 2 + Math.min(18, Math.abs(dx) * 0.16);
     to.animate(

@@ -1,4 +1,5 @@
 import { Suspense, lazy, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type CSSProperties, type MouseEvent } from "react";
+import { TabSelection, lightTab, useTabSlide } from "./components/Tabs";
 import { useReorder } from "./components/useReorder";
 import { NavLink, Outlet, useLocation, useNavigate, useNavigationType } from "react-router";
 import { AppIcon } from "./components/AppIcon";
@@ -58,7 +59,7 @@ import { useGoHome } from "./lib/use-go-home";
 import { withParam } from "./tabs/navigation/location";
 import { abandonOpenings, cancelPreload, hover, openAt, preload, unhover } from "./lib/opening";
 import { going, pageShown } from "./lib/timing-watch";
-import { floatBar, glass, appMessage, pageWait } from "./components/looks";
+import { floatBar, glass, tabGlass, appMessage, pageWait } from "./components/looks";
 
 const appTabName = "app-tab-name overflow-hidden text-ellipsis whitespace-nowrap [.app-tab.has-error_&]:text-danger";
 
@@ -683,6 +684,7 @@ function AppTabs({ side, onHome, face, onPick }: { side: string | undefined; onH
     },
     onReorder: reorderTabs,
   });
+  useTabSlide(reorder.gridRef, active);
   return (
     <>
     <HomeTab active={active === HOME_TAB_ID} face={face} onPick={onPick} peeked={peeked?.id === HOME_TAB_ID && !peeked.out} onPeek={onPeek} />
@@ -691,7 +693,7 @@ function AppTabs({ side, onHome, face, onPick }: { side: string | undefined; onH
        Its padding at its sides, which its margin takes back, is where tabs that scroll by fade out, so a press there
        is what is beside the strip's; over and under them it is room for the shown one's line, which the strip would cut off. */}
     <ul
-      className="app-tabs relative flex items-center gap-1 flex-initial min-w-0 -mx-4 px-4 -my-1 py-1 pointer-events-none! [&>*]:pointer-events-auto [mask-image:linear-gradient(to_right,transparent,#000_16px,#000_calc(100%_-_16px),transparent)] list-none overflow-x-auto [overscroll-behavior-x:contain] [scroll-padding:0_16px] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden [&[hidden]]:hidden"
+      className="app-tabs relative isolate flex items-center gap-1 flex-initial min-w-0 -mx-4 px-4 -my-1 py-1 pointer-events-none! [&>*]:pointer-events-auto [mask-image:linear-gradient(to_right,transparent,#000_16px,#000_calc(100%_-_16px),transparent)] list-none overflow-x-auto [overscroll-behavior-x:contain] [scroll-padding:0_16px] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden [&[hidden]]:hidden"
       ref={reorder.gridRef}
       role="tablist"
       aria-label="Open apps"
@@ -711,10 +713,11 @@ function AppTabs({ side, onHome, face, onPick }: { side: string | undefined; onH
 
 // A tab's ground and ink, over whatever the header shows through: the one shown is white and flat, in a
 // thin line that tells it from a white page's header; under the pointer, or while its preview shows, one has a little of the ink.
+const tabSurface = "bg-kit-surface [box-shadow:0_0_0_1px_var(--line)]";
 const tabTone = (active: boolean, peeked: boolean) =>
   active
-    ? " active bg-kit-surface [box-shadow:0_0_0_1px_var(--line)] [&.app-tab]:text-ink"
-    : ` hover:bg-[color-mix(in_srgb,var(--fg)_6%,transparent)] [&.app-tab]:hover:text-ink ${peeked ? "bg-[color-mix(in_srgb,var(--fg)_6%,transparent)] [&.app-tab]:text-ink" : ""}`;
+    ? "active [&.app-tab]:text-ink"
+    : `[&.app-tab]:hover:text-ink ${peeked ? "bg-[color-mix(in_srgb,var(--fg)_6%,transparent)] [&.app-tab]:text-ink" : ""}`;
 
 /** Home, as the first tab: Alto, drawn as the tabs after it are. It is always there, so it has no Close and no menu, doesn't move, and stays as they scroll by. */
 function HomeTab({ active, face, onPick, peeked, onPeek }: { active: boolean; face: boolean; onPick?: (id: string) => void; peeked: boolean; onPeek: (next?: Peek, now?: boolean) => void }) {
@@ -722,13 +725,14 @@ function HomeTab({ active, face, onPick, peeked, onPeek }: { active: boolean; fa
   return (
     <a
       href="/"
-      className={`app-tab home-tab-link flex-none h-7 flex items-center gap-1.5 rounded-full text-(color:--kit-ink-2) text-[length:13px] leading-[18px] no-underline outline-none select-none focus-visible:bg-[color-mix(in_srgb,var(--fg)_6%,transparent)] motion-safe:[transition:background-color_150ms_var(--kit-ease),color_150ms_var(--kit-ease)] ${face ? "w-9 justify-center" : "pl-2 pr-3"}${tabTone(active, peeked)}`}
+      className={`app-tab home-tab-link isolate ${tabGlass} flex-none h-7 flex items-center gap-1.5 rounded-full text-(color:--kit-ink-2) text-[length:13px] leading-[18px] no-underline outline-none select-none focus-visible:bg-[color-mix(in_srgb,var(--fg)_6%,transparent)] motion-safe:[transition:background-color_150ms_var(--kit-ease),color_150ms_var(--kit-ease)] ${face ? "w-9 justify-center" : "pl-2 pr-3"} ${active ? tabSurface : ""} ${tabTone(active, peeked)}`}
       aria-label={`${PRODUCT_NAME}: Home`}
       aria-current={active ? "page" : undefined}
       draggable={false}
       onPointerEnter={(e) => {
         if (e.pointerType === "mouse" && e.buttons === 0) onPeek(active ? undefined : { id: HOME_TAB_ID, tab: e.currentTarget });
       }}
+      onPointerMove={lightTab}
       onPointerLeave={() => onPeek()}
       onPointerDown={() => onPeek(undefined, true)}
       onClick={(e) => {
@@ -785,7 +789,7 @@ function AppTab({ id, active, reorder, onPick, peeked, onPeek, onMenu }: { id: s
     // place after the name: Save, its agent, its tools, and Close.
     <li
       ref={ref}
-      className={`app-tab relative max-w-40 min-w-22 shrink grow-0 h-7 inline-flex items-center rounded-full text-(color:--kit-ink-2) [--icon:14px] [&_.icon-tile]:rounded-xs [-webkit-touch-callout:none] select-none motion-safe:[transition:background-color_150ms_var(--kit-ease),color_150ms_var(--kit-ease)] [&:has(.dev-tag)]:min-w-31 [&:has(.app-tab-tools)]:min-w-30 [&:has(.save-draft)]:min-w-34 [&:has(.save-draft):has(.app-tab-agent)]:min-w-40 [.app-tabs.reordering>&]:[transition:transform_0.2s_cubic-bezier(0.2,0.8,0.2,1)] motion-reduce:[.app-tabs.reordering>&]:[transition:none]! [.app-tabs.reordering>&.is-dragging]:z-2 [.app-tabs.reordering>&.is-dragging]:bg-background [.app-tabs.reordering>&.is-dragging]:[box-shadow:0_0_0_1px_var(--border)] [.app-tabs.reordering>&.is-dragging]:[transition:none] [&.is-settling]:z-2 [&.is-settling]:bg-background [&.is-settling]:[box-shadow:0_0_0_1px_var(--border)] [&.is-lifted]:bg-selected ${tabTone(active, peeked)}${info?.error ? " has-error" : ""}`}
+      className={`app-tab ${tabGlass} max-w-40 min-w-22 shrink grow-0 h-7 inline-flex items-center rounded-full text-(color:--kit-ink-2) [--icon:14px] [&_.icon-tile]:rounded-xs [-webkit-touch-callout:none] select-none motion-safe:[transition:background-color_150ms_var(--kit-ease),color_150ms_var(--kit-ease)] [&:has(.dev-tag)]:min-w-31 [&:has(.app-tab-tools)]:min-w-30 [&:has(.save-draft)]:min-w-34 [&:has(.save-draft):has(.app-tab-agent)]:min-w-40 [.app-tabs.reordering>&]:[transition:transform_0.2s_cubic-bezier(0.2,0.8,0.2,1)] motion-reduce:[.app-tabs.reordering>&]:[transition:none]! [.app-tabs.reordering>&.is-dragging]:z-2 [.app-tabs.reordering>&.is-dragging]:bg-background [.app-tabs.reordering>&.is-dragging]:[box-shadow:0_0_0_1px_var(--border)] [.app-tabs.reordering>&.is-dragging]:[transition:none] [&.is-settling]:z-2 [&.is-settling]:bg-background [&.is-settling]:[box-shadow:0_0_0_1px_var(--border)] [&.is-lifted]:bg-selected ${tabTone(active, peeked)}${info?.error ? " has-error" : ""}`}
       role="tab"
       aria-selected={active}
       data-id={id}
@@ -793,6 +797,7 @@ function AppTab({ id, active, reorder, onPick, peeked, onPeek, onMenu }: { id: s
         if (e.pointerType === "mouse" && e.buttons === 0) onPeek(active ? undefined : { id, tab: e.currentTarget });
       }}
       onPointerMove={(e) => {
+        lightTab(e);
         if (e.pointerType === "mouse" && e.buttons === 0 && !active) hover(id, () => id);
       }}
       onPointerLeave={(e) => {
@@ -819,6 +824,7 @@ function AppTab({ id, active, reorder, onPick, peeked, onPeek, onMenu }: { id: s
       // The others have their preview, which this would lie over.
       title={active ? info?.title : undefined}
     >
+      <TabSelection className={`-z-2 ${tabSurface} [:is(.is-dragging,.is-settling,.is-lifted)>&]:hidden`} />
       <NavLink
         to={tabHref(id)}
         className="app-tab-link flex-1 min-w-0 h-7 flex items-center gap-1.5 py-0 pr-1 pl-2.5 rounded-full text-inherit text-[length:13px] leading-[18px] no-underline outline-none focus-visible:bg-[color-mix(in_srgb,var(--fg)_6%,transparent)] focus-visible:text-ink"
