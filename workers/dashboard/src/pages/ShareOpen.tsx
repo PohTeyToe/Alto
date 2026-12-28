@@ -7,6 +7,7 @@ import {
   cloudBundleInfo,
   fetchCloudBundle,
   latestCloudBundle,
+  loadAccount,
   liveWorkerStartPath,
 } from "../lib/cloud";
 import { findOrCreateLiveFile } from "../lib/live-files";
@@ -24,18 +25,22 @@ import { installCloudBuild } from "../lib/updates";
 import { appHash, installBuild } from "../lib/hosted";
 import { offered, offeredWith } from "../lib/offered";
 import { bundleUrl } from "../lib/bundle-url";
-import { backendApp, callByDid, noteShellJoin, shareCall } from "../lib/backend";
+import { askLink, joinByLink, noteShellJoin, type LinkGives } from "../lib/backend";
 import { copyOf } from "../../app-moves";
 import { isTeamOnly } from "../../team-apps";
 import { signIn } from "../lib/sign-in";
 import { Button } from "../components/Button";
 import { useArmed } from "../components/useArmed";
+import { Avatar } from "../components/Avatar";
+import { shownName } from "../lib/shown-name";
 import { appUrl, cleanAppPath } from "../lib/app-url";
 import { BUNDLE_HASH } from "../lib/swbn/integrity";
 import { pageWait, shareOpen } from "../components/looks";
 
 // A share link: /a/<app DID>/<LiveWorker id>?h=<bundle hash>#k=<invite key>
 //
+// The person is told what the link gives before they join: the file's name, its owner and their role (askLink). Only
+// someone signed in who holds a link that works hears it; signed out, the page names the app alone.
 // Joining is the person's yes, asked here and joined by the shell (never by the app, which the cloud refuses): then
 // the app opens on it, and its own join with the link's key (liveWorkers.launched()) is answered as done
 // (backend.ts noteShellJoin). Opening it runs it: the LiveWorker becomes a live file
@@ -156,9 +161,10 @@ export function ShareOpen() {
   const location = useLocation();
   const navigate = useNavigate();
   const [error, setError] = useState<{ text: string; signedOut: boolean } | null>(null);
-  // A share link's question: join the file, as the app it opens in. `answer` says yes or no.
-  const [asking, setAsking] = useState<{ app: string; answer: (yes: boolean) => void } | null>(null);
-  const [signedOut, setSignedOut] = useState(false);
+  // A share link's question: join the file, as the app it opens in (none known yet for a team app). `answer` says yes or no.
+  // `less`: they joined, and got a lower role than the question said: told before the file opens.
+  const [asking, setAsking] = useState<{ app?: string; gives: LinkGives & { member?: undefined }; less?: true; answer: (yes: boolean) => void } | null>(null);
+  const [signedOut, setSignedOut] = useState<{ app?: string } | null>(null);
   const armed = useArmed();
 
   const hint = new URLSearchParams(location.search).get("h") ?? undefined;
@@ -192,30 +198,38 @@ export function ShareOpen() {
       // nothing asks the host anything before.
       const host = parseLiveWorkerId(id)?.host;
       if (host && host !== CLOUD && !(await loadHosts()).hosts.some((h) => h.id === host)) return void navigate(`/apps/${encodeURIComponent(id)}`, { replace: true });
-      // Asks, then joins by `call`; whether they are in.
-      const join = async (name: string, call: () => Promise<unknown>) => {
-        if (dead) return false;
-        const yes = await new Promise<boolean>((answer) => setAsking({ app: name, answer }));
-        setAsking(null);
-        if (!yes) {
-          void navigate("/", { replace: true });
-          return false;
-        }
+      // Says what the link gives, asks, then joins; whether they are in. `app`: the app it opens in, once it is known.
+      const join = async (key: string, app?: string) => {
+        const out = () => (setSignedOut({ app }), false);
+        if ((await loadAccount()).status === "signed-out") return out();
         try {
-          await call();
+          const gives = await askLink(did, id, key);
+          // On it already, and the link gives no more.
+          if (gives.member) return true;
+          const ask = async (less?: true, role = gives.role) => {
+            if (dead) return false;
+            const yes = await new Promise<boolean>((answer) => setAsking({ app, gives: { ...gives, role }, less, answer }));
+            setAsking(null);
+            return yes;
+          };
+          if (!(await ask())) {
+            if (!dead) void navigate("/", { replace: true });
+            return false;
+          }
+          // The owner may have changed the link meanwhile: what the file says now counts.
+          const { role } = await joinByLink(did, id, key);
+          return gives.role === "editor" && role === "viewer" ? await ask(true, "viewer") : true;
         } catch (e) {
           if (!(e instanceof CloudError && e.code === "signed-out")) throw e;
-          setSignedOut(true);
-          return false;
+          return out();
         }
-        return true;
       };
       // An app for the team alone comes only with a file that is theirs, so they join that first, by the app's DID.
       const first = !!key && !!id && isTeamOnly(did) && !copyOf(await listApps(), did);
-      if (first && !(await join("its app", () => callByDid(did, id, "_join", { key })))) return;
+      if (first && !(await join(key))) return;
       const app = await appForLink(did, hint, link, id ? offeredWith(id) : offered, justNow);
       if (key && id) {
-        if (!first && !(await join(app.name ?? "this app", async () => shareCall(backendApp((await getApp(app.id))!), id, "_join", "POST", { key })))) return;
+        if (!first && !(await join(key, shownName(app.name ?? "", did)))) return;
         noteShellJoin(id, key);
         await pressedInAlto(app.id);
       }
@@ -244,7 +258,7 @@ export function ShareOpen() {
     return (
       <div className={shareOpen} role="alert">
         <h2>Sign in to join this file</h2>
-        <p>Someone shared it with you through Alto.</p>
+        <p>{signedOut.app ? `It opens in ${signedOut.app}.` : "Someone shared it with you through Alto."}</p>
         <button type="button" onClick={() => signIn()}>
           Sign in
         </button>
@@ -252,16 +266,30 @@ export function ShareOpen() {
     );
   }
   if (asking) {
+    const { app, gives, less, answer } = asking;
+    const can = gives.role === "editor" ? "You can edit" : "You can view";
     return (
-      <div className={shareOpen} role="dialog" aria-labelledby="share-open-ask">
-        <h2 id="share-open-ask">Join this shared file?</h2>
-        <p>It opens in {asking.app}, and you get the role its link gives. People on the file will see your name, handle and picture. Only join links from people you know.</p>
+      <div className={shareOpen} role="dialog" aria-labelledby="share-open-ask" aria-describedby="share-open-file">
+        <h2 id="share-open-ask">{less ? "You joined, to view only" : "Join this shared file?"}</h2>
+        {/* The file's name is its owner's words: in a frame of its own, cut to a line or two, apart from Alto's. */}
+        <div id="share-open-file" className="flex items-center gap-3 w-full max-w-100 min-w-0 py-3 px-4 border border-border rounded-md bg-background text-left">
+          <Avatar label={gives.owner.handle ?? "?"} image={gives.owner.image} />
+          <span className="grid min-w-0 flex-1">
+            <bdi className="text-ui font-book wrap-anywhere line-clamp-2">{gives.name ? `“${gives.name}”` : "A file"}</bdi>
+            {gives.owner.handle && <span className="text-caption text-muted-foreground wrap-anywhere">Owned by @{gives.owner.handle}</span>}
+            {app && <span className="text-caption text-muted-foreground wrap-anywhere">Opens in {app}</span>}
+          </span>
+          <span className="text-ui whitespace-nowrap">{can}</span>
+        </div>
+        <p>{less ? "The link gave less by the time you joined. Ask the owner if you need to edit." : "People on the file will see your name, handle and picture. Only join files from people you know."}</p>
         <div className="flex gap-2 mt-1">
-          <Button className="secondary" onClick={() => asking.answer(false)}>
-            Not now
-          </Button>
-          <Button disabled={!armed} onClick={() => asking.answer(true)}>
-            Join
+          {!less && (
+            <Button className="secondary" onClick={() => answer(false)}>
+              Not now
+            </Button>
+          )}
+          <Button disabled={!armed} onClick={() => answer(true)}>
+            {less ? "Open file" : "Join"}
           </Button>
         </div>
       </div>

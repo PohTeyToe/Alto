@@ -655,17 +655,25 @@ export async function liveWorkerRequest(app: BackendApp, id: string, path: strin
 
 /**
  * The shell's call to a cloud file by its app's DID alone: Delete now on a file in Trash (_purge), closing a file to
- * the web (_openweb { open: false }), leaving someone else's (DELETE _members { user: the person }), joining one by a
- * link's key before its app is here (_join { key }, pages/ShareOpen.tsx), or a copy to download (fileCopy). None runs app
+ * the web (_openweb { open: false }), leaving someone else's (DELETE _members { user: the person }), what a share link
+ * gives and joining by it (askLink, joinByLink), or a copy to download (fileCopy). None runs app
  * code (the cloud's runner answers them before it picks a build, workers/cloud/app-runner.ts), so they need no build, no
  * bundle and no app on this device. Nor do sharing a file, copying it, and moving it to Trash and back, which take the
  * app as it is here, or its DID (FileApp). Limited, and throws, as shareCall does; the download alone has no limit.
  */
 export async function callByDid(did: string, id: string, call: "_purge", body: { deleted: number }): Promise<void>;
-export async function callByDid(did: string, id: string, call: "_openweb" | "_members" | "_join", body: unknown, method?: "POST" | "DELETE", still?: string): Promise<void>;
-export async function callByDid(did: string, id: string, call: "_purge" | "_openweb" | "_members" | "_join", body: unknown, method: "POST" | "DELETE" = "POST", still?: string): Promise<void> {
+export async function callByDid(did: string, id: string, call: "_openweb" | "_members", body: unknown, method?: "POST" | "DELETE", still?: string): Promise<void>;
+export async function callByDid(did: string, id: string, call: "_purge" | "_openweb" | "_members", body: unknown, method: "POST" | "DELETE" = "POST", still?: string): Promise<void> {
   await limitedCall(did, id, method, still, (signal) => sendByDid(did, id, call, method, body, signal));
 }
+/**
+ * What a share link gives, before the person joins (pages/ShareOpen.tsx): the role, the file's name and who owns it; or
+ * that they are on it already. It joins no one. The key goes in the body, never in an address.
+ */
+export type LinkGives = { member: true } | { member?: undefined; role: "editor" | "viewer"; name?: string; owner: { handle?: string; image?: string } };
+export const askLink = (did: string, id: string, key: string) => limitedCall<LinkGives>(did, id, "POST", undefined, (signal) => sendByDid(did, id, "_invitation", "POST", { key }, signal));
+/** Joins a file by its link's key, and answers the role they got, which may be less than askLink said a moment before. */
+export const joinByLink = (did: string, id: string, key: string) => limitedCall<{ role?: string }>(did, id, "POST", undefined, (signal) => sendByDid(did, id, "_join", "POST", { key }, signal));
 /**
  * Deletes for good a cloud file Alto made and nobody has yet: half an upload, a file to try an app on. The cloud deletes
  * for good only what is in Trash, as of when it went there, so it goes there first. Stopped between the two, it is in
@@ -704,7 +712,7 @@ export async function fileCopy(did: string, id: string, signal?: AbortSignal): P
 }
 
 /** The shell's Share sheet: a file's people, links and info, as its host answers them (limitedCall). */
-export async function shareCall<T>(app: FileApp, id: string, call: "_info" | "_members" | "_links" | "_people" | "_openweb" | "_agents" | "_storage" | "_join", method = "GET", body?: unknown, still?: string): Promise<T> {
+export async function shareCall<T>(app: FileApp, id: string, call: "_info" | "_members" | "_links" | "_people" | "_openweb" | "_agents" | "_storage", method = "GET", body?: unknown, still?: string): Promise<T> {
   return limitedCall<T>(app.did, id, method, still, (signal) => actorCall(app, id, call, method, body, signal));
 }
 
