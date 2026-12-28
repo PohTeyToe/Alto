@@ -392,12 +392,13 @@ const readLeft = (): Left | undefined => {
   const it = JSON.parse(localStorage.getItem(LEFT) ?? "null") as Left | number | null;
   return typeof it === "number" ? { at: it, tries: 0 } : (it ?? undefined);
 };
-const forgetWritten = () => import("./agent-commands").then((m) => m.forgetWords());
+const forgetWritten = (but?: string) => import("./agent-commands").then((m) => m.forgetWords(but));
 const forgetLeft = async (written?: Promise<void>) => {
   const left = readLeft();
   if (!left) return;
-  // What was written to agents, once: whoever is here later writes there too.
-  const words = written ?? (left.tries ? undefined : forgetWritten());
+  // What was written to agents, once (`apps`: a pass has ended), and never that of who is here now: they may have written
+  // it since. The page of the sign-out itself clears everybody's.
+  const words = written ?? (left.apps ? undefined : forgetWritten(personNow() ?? undefined));
   const [, apps] = await Promise.all([words, import("./left-in-apps").then((m) => m.forgetInApps(left.at, left.apps))]);
   // Another sign-out since has a note of its own.
   if (readLeft()?.at !== left.at) return;
