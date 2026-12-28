@@ -23,7 +23,7 @@ let reader: ReturnType<typeof download<typeof import("./Docs")>> | undefined;
 const loadReader = () => (reader ??= download(import("./Docs")));
 
 /** Load the reader and just this chapter together. The sidebar works even while the article is on its way. */
-function Reader({ label, doc, missing, go }: { label: string; doc?: Doc; missing: boolean; go: (path: string) => void }) {
+function Reader({ label, doc, missing, go, focusOnOpen }: { label: string; doc?: Doc; missing: boolean; go: (path: string) => void; focusOnOpen: boolean }) {
   const [tries, setTries] = useState(0);
   const Docs = useDownload(loadReader())?.default;
   const article = useMemo(() => doc && {
@@ -32,7 +32,7 @@ function Reader({ label, doc, missing, go }: { label: string; doc?: Doc; missing
     retry: () => setTries(tries + 1),
   }, [doc, tries]);
   if (!Docs) return <div className="ex-explore" role="status">{label}</div>;
-  return <Docs article={article} missing={missing} go={go} />;
+  return <Docs article={article} missing={missing} go={go} focusOnOpen={focusOnOpen} />;
 }
 
 /** The docs were Explore's until Dec 2026, at #docs and #docs/<slug>: links to them go on to their own pages. */
@@ -57,6 +57,8 @@ const HOME = "/";
 export interface InShell {
   /** Its address, one of its own pages' (pages.ts). */
   path: string;
+  /** Whether the reader was opened by an in-app navigation. The shell remounts this page on leaving Explore. */
+  fromLink: boolean;
   member: boolean;
   dark: boolean;
   setDark: (dark: boolean) => void;
@@ -119,8 +121,11 @@ export function Explore({ shell }: { shell?: InShell }) {
   const path = shell ? shell.path : ownPath;
   const page = pageAt(path) ?? "explore";
   const doc = docs.find((d) => d.slug === docAt(path));
+  // An article selected in Explore should get focus on arrival. Leave a direct visit alone.
+  const [focusOnOpen, setFocusOnOpen] = useState(false);
   /** To another of them, without a page load. */
   const turnTo = (to: string, replace = false) => {
+    if (!shell && page !== "docs") setFocusOnOpen(!replace && pageAt(to) === "docs");
     // When only the anchor changes the reader stays mounted. Other anchors are handled by the new page.
     if (to.includes("#") && to.split("#")[0] === path) toHeading(to.slice(to.indexOf("#")));
     if (shell) return shell.go(to, replace);
@@ -235,7 +240,7 @@ export function Explore({ shell }: { shell?: InShell }) {
               </div>
             )}
           >
-            <Reader label={doc?.title ?? t.docs} doc={doc} missing={!doc && !!docAt(path)} go={turnTo} />
+            <Reader label={doc?.title ?? t.docs} doc={doc} missing={!doc && !!docAt(path)} go={turnTo} focusOnOpen={shell?.fromLink ?? focusOnOpen} />
           </ErrorBoundary>
         ) : isLegal(page) ? (
           // In English in every language: the one text there is.

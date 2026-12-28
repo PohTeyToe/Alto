@@ -375,10 +375,10 @@ function Article({ doc, chapter, retry, go }: Reading & { go: Go }) {
   );
 }
 
-export default function Docs({ article, go, missing }: { article?: Reading; go: Go; missing: boolean }) {
+export default function Docs({ article, go, missing, focusOnOpen }: { article?: Reading; go: Go; missing: boolean; focusOnOpen: boolean }) {
   const root = useRef<HTMLDivElement>(null);
   const doc = article?.doc;
-  const previous = useRef(doc);
+  const previous = useRef(focusOnOpen ? null : doc);
   useLayoutEffect(() => {
     // An article handles its own anchor when the chapter arrives. On a change of page without
     // an anchor, continue from its title, even when the link in the sidebar is still mounted.

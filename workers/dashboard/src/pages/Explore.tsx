@@ -11,7 +11,7 @@ import "../../explore/docs.css?scoped";
 import "../../../../apps/examples/gallery/diagram.css?scoped";
 import "../../explore/dark.css?scoped";
 import { lazy, Suspense, useEffect, useRef, useState, useSyncExternalStore } from "react";
-import { useLocation, useNavigate } from "react-router";
+import { useLocation, useNavigate, useNavigationType } from "react-router";
 import { copyOf } from "../../app-moves";
 import { Explore as LandingPage, GUEST_APPS } from "../../explore/Explore";
 import type { App } from "../../explore/AppDetails";
@@ -37,6 +37,7 @@ export function Explore() {
   const { pathname: path } = useLocation();
   useEffect(() => shown(path), [path]);
   const navigate = useNavigate();
+  const fromLink = useNavigationType() === "PUSH";
   const member = useAccount().status === "signed-in";
   const store = useStore();
   const toHome = ({ did }: App) => {
@@ -73,7 +74,7 @@ export function Explore() {
         data-ds-root
         data-theme={dark ? "dark" : "light"}
       >
-        <LandingPage shell={{ path, member, dark, setDark: (on) => setTheme(on ? "dark" : "light"), go: (to, replace) => void navigate(to, { replace }), toHome, needsAccount: setWanted, store, detailed: opened ? info.did : undefined, details: (app) => show({ did: app.did, app }) }} />
+        <LandingPage shell={{ path, fromLink, member, dark, setDark: (on) => setTheme(on ? "dark" : "light"), go: (to, replace) => void navigate(to, { replace }), toHome, needsAccount: setWanted, store, detailed: opened ? info.did : undefined, details: (app) => show({ did: app.did, app }) }} />
       </div>
       <BesidePage name="explore-app" title="Info" label={info?.app?.name ?? "App"} open={opened} onClose={close} onOpen={() => info && show(info)}>
         {info && (
