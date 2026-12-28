@@ -126,16 +126,8 @@ function read(deck: string): { slides: Slide[]; open: boolean } {
  */
 export const split = (deck: string): Slide[] => (deck.trim() ? read(deck).slides : []);
 
-/**
- * Whether a slide's code block is still open at its end, as split reads it or as Markdown does. Split takes a closing
- * fence that isn't indented as its list is; in Markdown that one opens a block, and the page draws the rest as code.
- */
-export function leftOpen(slide: string): boolean {
-  if (read(slide).open) return true;
-  if (tooMuch(slide)) return false;
-  // A block open at the end takes in a rule put after it.
-  return new Lexer({ gfm: true }).blockTokens(`${slide.replace(/\r\n?/g, "\n")}\n\n---`).at(-1)?.type === "code";
-}
+/** Whether a slide's code block is still open at its end, as split reads it. */
+export const leftOpen = (slide: string): boolean => read(slide).open;
 
 /**
  * A `rev` for each slide, for an agent that changes or removes one by its number: the number alone may be another slide's
