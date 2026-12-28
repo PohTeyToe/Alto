@@ -4,6 +4,12 @@
 /** A page's file, relative to gallery/docs or gallery/api: [<nn>-<folder>/]<nn>-<slug>.md, its slug its route (#/<slug>). */
 export const PAGE_FILE = /^(?:([\w-]+)\/)?\d+-([\w-]+)\.md$/;
 
+export function docTitle(source: string, file: string): string {
+  const title = /^# (.+)$/m.exec(source)?.[1];
+  if (!title) throw new Error(`docs: ${file} has no "# " title`);
+  return title;
+}
+
 /** The SDK and shell source link to frame-protocol.md by its original path. Order it with the platform pages. */
 export function apiPagePath(file: string) {
   return file === "frame-protocol.md" ? "06-platform/02-frame-protocol.md" : file;

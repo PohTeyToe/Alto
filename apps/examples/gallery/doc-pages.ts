@@ -8,7 +8,7 @@
 // The gallery owns this: its page (Docs.tsx) and Explore's docs (workers/dashboard/explore/guides.ts) both call it,
 // with the files' text and their diagrams and icons. Plain: no import.meta.glob, so Node runs it too.
 import { Marked } from "marked";
-import { PAGE_FILE, breakableCode, headingId } from "./doc-names.ts";
+import { PAGE_FILE, breakableCode, docTitle, headingId } from "./doc-names.ts";
 
 /** Assets come from the build that displays the page, either the gallery or the website. */
 export interface DocAssets {
@@ -141,11 +141,15 @@ export const groupTitle = (folder: string) =>
     .map((w) => ACRONYMS[w] ?? w.charAt(0).toUpperCase() + w.slice(1))
     .join(" ");
 
-/**
- * A section's pages, from its files' text by their paths under its folder ("01-what-is-alto.md",
- * "02-essays/01-….md"): its top-level pages, then its folders' pages, each in order.
- */
 export function docPages(sources: Record<string, string>, assets: DocAssets): { top: DocHtml[]; grouped: DocHtml[] } {
+  return mapPages(sources, (text, slugs, file) => ({ title: docTitle(text, file), html: render(text, slugs, file, assets) }));
+}
+
+/** Index all routes first. Explore builds every page at once. The gallery loads one article at a time. */
+export function mapPages<S, T extends { title: string }>(
+  sources: Record<string, S>,
+  content: (source: S, slugs: ReadonlyMap<string, string>, file: string) => T,
+) {
   const files = Object.keys(sources).sort((a, b) => Number(a.includes("/")) - Number(b.includes("/")) || a.localeCompare(b));
   const slugs = new Map(
     files.map((f) => {
@@ -154,12 +158,9 @@ export function docPages(sources: Record<string, string>, assets: DocAssets): { 
       return [f, m[2]] as const;
     }),
   );
-  const pages = files.map((f): DocHtml => {
-    const source = sources[f];
-    const title = /^# (.+)$/m.exec(source)?.[1];
-    if (!title) throw new Error(`docs: ${f} has no "# " title`);
-    const folder = PAGE_FILE.exec(f)![1];
-    return { slug: slugs.get(f)!, title, ...(folder && { group: groupTitle(folder) }), file: f, html: render(source, slugs, f, assets) };
+  const pages = files.map((file) => {
+    const folder = PAGE_FILE.exec(file)![1];
+    return { file, slug: slugs.get(file)!, group: folder && groupTitle(folder), ...content(sources[file], slugs, file) };
   });
   return { top: pages.filter((p) => !p.group), grouped: pages.filter((p) => p.group) };
 }
@@ -180,8 +181,8 @@ const SECTIONS = [
   ["build", "Embed in a website", "embed-an-app", "host-options", "provide-ai"],
 ] as const;
 
-export function guides(pages: ReturnType<typeof docPages>) {
-  const remaining = new Map<string, DocHtml>();
+export function guides<T extends Omit<DocHtml, "html">>(pages: { top: T[]; grouped: T[] }) {
+  const remaining = new Map<string, T>();
   for (const page of [...pages.top, ...pages.grouped]) {
     if (page.file.startsWith("02-essays/")) continue; // Gallery-only working notes
     if (remaining.has(page.slug)) throw new Error(`docs: duplicate guide ${page.slug}`);

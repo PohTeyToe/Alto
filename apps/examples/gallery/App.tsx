@@ -1,5 +1,6 @@
 import { AltoApp } from "@alto-os/host/react";
 import { Component, Fragment, lazy, memo, Suspense, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
+import { ErrorBoundary } from "../../../workers/dashboard/src/components/ErrorBoundary.tsx";
 import type { Base } from "../scripts/base.ts";
 import { examples, linkHref, type Example, type HostModule, type SourceFile } from "./examples.ts";
 import { API, CONCEPTS, DOCS, REFERENCE_DOC, SECTIONS, type DocSection } from "./Docs.tsx";
@@ -147,7 +148,13 @@ export function App() {
       </nav>
       {doc ? (
         <main className="content" key={doc.slug}>
-          <doc.Page section={docSection} />
+          <ErrorBoundary fallback={() => (
+            <p role="alert">Couldn’t open {doc.title}. <button onClick={() => location.reload()}>Reload</button></p>
+          )}>
+            <Suspense fallback={<p role="status">Opening {doc.title}…</p>}>
+              <doc.Page section={docSection} />
+            </Suspense>
+          </ErrorBoundary>
         </main>
       ) : (
         <main className="content example-content" key={example.slug}>
