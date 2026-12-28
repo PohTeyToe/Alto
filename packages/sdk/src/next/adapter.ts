@@ -52,7 +52,7 @@ import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync,
 import { createRequire } from "node:module";
 import { dirname, extname, join, relative, resolve, sep } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
-import { inHead, linkManifest, manifestPath } from "../../../../workers/dashboard/src/lib/swbn/boot-manifest.ts";
+import { inHead, linkManifest, manifestPath } from "../../../app-bundle/src/swbn/boot-manifest.ts";
 import { ApiUses } from "../apis.ts";
 import { SERVER_MAIN, declareServer, defaultManifest, unescapeHtml } from "../default-manifest.ts";
 import { pack } from "../pack.ts";

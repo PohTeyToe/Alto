@@ -5,7 +5,7 @@ import { reactSource } from "./react-runtime";
 import { createSigningKey, deleteKey, signBuild } from "./signing";
 import { labelForId } from "./swbn/identity";
 import { innerBundle } from "./swbn/integrity";
-import { readWbn } from "./swbn/wbn";
+import { readWbn } from "../../../../packages/app-bundle/src/swbn/wbn";
 import { codeKey, DEV_ICON, newDevAppId, notify, store, type DevApp } from "./dev-store";
 import { endGrants } from "./permissions";
 import { forgetKept } from "./use-kept";

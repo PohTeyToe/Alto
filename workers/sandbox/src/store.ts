@@ -2,7 +2,7 @@ import type { VerifiedIdentity } from "../../dashboard/src/lib/swbn/identity";
 import { bundlePaths, rangeAnswer } from "../../dashboard/src/lib/swbn/range";
 import { sha256Hex } from "../../../packages/app-bundle/src/swbn/digest";
 import { asRanBuilds, withFloor, type RanBuilds } from "../../../packages/app-bundle/src/swbn/release";
-import { primaryPath, readWbn } from "../../dashboard/src/lib/swbn/wbn";
+import { primaryPath, readWbn } from "../../../packages/app-bundle/src/swbn/wbn";
 
 /** One HTTP response from an unsigned bundle, keyed by its URL path. */
 export interface StoredResponse {

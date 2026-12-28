@@ -20,7 +20,7 @@ import { manifestInfo, readManifest, type ManifestInfo } from "./swbn/manifest";
 import { parseMcpListing, type McpListing } from "./swbn/mcp-listing";
 import { compareReleases, releaseLabel } from "../../../../packages/app-bundle/src/swbn/release";
 import { HttpRangeSource, KeptSource, RangeBundle, rangeHash, rangeManifest, readHead, verifyHead, type KeptPart } from "./swbn/range";
-import { readWbn } from "./swbn/wbn";
+import { readWbn } from "../../../../packages/app-bundle/src/swbn/wbn";
 import { hex } from "../../../../packages/app-bundle/src/swbn/digest";
 import { packedFiles } from "./pack";
 import { OPENING_MS, hostSilent, readBundleAt, type BundleAt } from "./read-hosted";

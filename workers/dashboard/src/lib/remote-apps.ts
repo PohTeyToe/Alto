@@ -12,7 +12,7 @@ import { committed, store } from "./db";
 import { removalLock } from "./remove-app";
 import { createLiveFile, liveFilesOf, type LiveFile } from "./live-files";
 import { fetchOnAppServer, normalizeAppUrl, onAppServer } from "./remote";
-import { openingTags } from "./swbn/boot-manifest";
+import { openingTags } from "../../../../packages/app-bundle/src/swbn/boot-manifest";
 import { checkUpdateUrl, devUpdateOrigins } from "./swbn/updates";
 import { labelForUrl, labelIn } from "./swbn/identity";
 import { readHosted, saveHosted } from "./hosted";

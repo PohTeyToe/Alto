@@ -15,7 +15,7 @@
 // backend. WebCrypto only, no IndexedDB.
 import { checkIdentity, type VerifiedIdentity } from "./identity.ts";
 import { bytesHash, isSigned, isWebBundle, parseSignedBundle, verifySignatures, type SignedBundle } from "./integrity.ts";
-import { type BootManifestInfo } from "./boot-manifest.ts";
+import { type BootManifestInfo } from "../../../../../packages/app-bundle/src/swbn/boot-manifest.ts";
 import { readManifest, type ManifestInfo } from "./manifest.ts";
 import { parseHead, verifyHead, type RangeHead } from "./range.ts";
 import { equal, hex, sha256 } from "../../../../../packages/app-bundle/src/swbn/digest.ts";

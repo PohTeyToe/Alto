@@ -12,9 +12,9 @@
 import { equal, hex, sha256, sha256Hex } from "../../../../../packages/app-bundle/src/swbn/digest.ts";
 import { FormatError, isWebBundle, parseSignedBundle, verifySignatures, type SignedBundle } from "./integrity.ts";
 import { decodeResponse } from "../../../../../packages/app-bundle/src/swbn/sections.ts";
-import { bootManifestInfo, findManifestAsync, type ManifestJson } from "./boot-manifest.ts";
+import { bootManifestInfo, findManifestAsync, type ManifestJson } from "../../../../../packages/app-bundle/src/swbn/boot-manifest.ts";
 import { releaseError } from "../../../../../packages/app-bundle/src/swbn/release.ts";
-import { pathOfUrl } from "./wbn.ts";
+import { pathOfUrl } from "../../../../../packages/app-bundle/src/swbn/wbn.ts";
 
 /** The first read of a bundle: enough for the head of most apps. */
 export const HEAD_READ = 64 * 1024;

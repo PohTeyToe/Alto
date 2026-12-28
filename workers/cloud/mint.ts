@@ -28,7 +28,7 @@ import { appStore, movedTo, storageDid } from "./did-alias";
 import { DurableObject, type DurableObjectState } from "cloudflare:workers";
 import { FormatError, parseAppHead, signatures, signBundle, webCryptoSigner, innerBundle } from "../dashboard/src/lib/swbn/integrity";
 import { resignedLayout } from "../../packages/app-bundle/src/swbn/sections";
-import { bootManifestInfo } from "../dashboard/src/lib/swbn/boot-manifest";
+import { bootManifestInfo } from "../../packages/app-bundle/src/swbn/boot-manifest";
 import { HEAD_READ, MAX_HEAD } from "../dashboard/src/lib/swbn/range";
 import { bundleObject, bundleUrl } from "../dashboard/src/lib/bundle-url";
 import {
@@ -60,7 +60,7 @@ import { hex } from "../../packages/app-bundle/src/swbn/digest";
 import { didFetcher, type R2BucketLike } from "./worker";
 import { verifyBundle } from "../dashboard/src/lib/swbn/verify";
 import { readManifest } from "../dashboard/src/lib/swbn/manifest";
-import { findWbnManifest } from "../dashboard/src/lib/swbn/boot-manifest";
+import { findWbnManifest } from "../../packages/app-bundle/src/swbn/boot-manifest";
 import { platformFields } from "../../packages/app-bundle/src/swbn/platform-key";
 import { bundleMcpListingError } from "../dashboard/src/lib/swbn/mcp-listing";
 import { partsProof } from "../dashboard/src/lib/swbn/parts";

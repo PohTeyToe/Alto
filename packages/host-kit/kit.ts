@@ -22,8 +22,8 @@ export { DeployError, releaseLess, releaseOf, type Deployed } from "../../worker
 export { BUNDLE_MAX_BYTES as MAX_BUNDLE_BYTES } from "../../workers/dashboard/src/lib/swbn/updates";
 export { rangeAnswer } from "../../workers/dashboard/src/lib/swbn/range";
 export { verifyStoredBundle } from "../../workers/dashboard/src/lib/swbn/verify";
-import { findManifestAt, type ManifestJson } from "../../workers/dashboard/src/lib/swbn/boot-manifest";
-import { pathOfUrl, readWbn } from "../../workers/dashboard/src/lib/swbn/wbn";
+import { findManifestAt, type ManifestJson } from "../app-bundle/src/swbn/boot-manifest";
+import { pathOfUrl, readWbn } from "../app-bundle/src/swbn/wbn";
 
 /** Kit 41: the file at `path` in a bundle verifyStoredBundle checked (its LiveWorker module, say), or undefined. */
 export function bundleFile(bytes: Uint8Array, path: string): Uint8Array | undefined {

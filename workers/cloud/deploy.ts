@@ -12,7 +12,7 @@ import { checkAllFiles, RangeBundle, rangeManifest, readHead, truncated, verifyH
 import { hex } from "../../packages/app-bundle/src/swbn/digest";
 import { asRelease, compareReleases, type Release } from "../../packages/app-bundle/src/swbn/release";
 import { verifyBundle, verifyRangeHead, type VerifiedBundle } from "../dashboard/src/lib/swbn/verify";
-import { pathOfUrl, readWbn } from "../dashboard/src/lib/swbn/wbn";
+import { pathOfUrl, readWbn } from "../../packages/app-bundle/src/swbn/wbn";
 import { BUNDLE_MAX_BYTES } from "../dashboard/src/lib/swbn/updates";
 
 /** A backend module is one bundled ES module; this is its cap. */

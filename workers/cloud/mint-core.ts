@@ -21,7 +21,7 @@ import { mintDid, SLUG } from "./mint-did";
 import { toMultikey, type PublicKey } from "../../packages/app-bundle/src/swbn/keys";
 import { publicHeritage } from "../dashboard/src/lib/heritage";
 import { manifestPath } from "../dashboard/src/lib/swbn/manifest";
-import { pathOfUrl } from "../dashboard/src/lib/swbn/wbn";
+import { pathOfUrl } from "../../packages/app-bundle/src/swbn/wbn";
 import { platformFields, UPDATES_TYPE, withPlatformFields } from "../../packages/app-bundle/src/swbn/platform-key.ts";
 
 /** A deployment's id: d_ and 20 base32 characters (100 random bits). */

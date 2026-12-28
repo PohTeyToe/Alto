@@ -5,7 +5,7 @@
 // Node only.
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { pageTitle } from "../../../workers/dashboard/src/lib/swbn/boot-manifest.ts";
+import { pageTitle } from "../../app-bundle/src/swbn/boot-manifest.ts";
 
 interface DefaultManifest {
   name: string;
