@@ -553,6 +553,9 @@ async function connectionsRoute(request: Request, path: string, user: string, en
 /** The DBAT key (KeyStore "dbat"): kept once read, as keyCache is (workers/cloud/worker.ts platformKeys). */
 let dbatKeyCache: { signing: SigningKey; jwk: JsonWebKey } | undefined;
 
+/** What an access token says of itself. Only of one that #person has just verified. */
+const claimsIn = (accessToken: string) => JSON.parse(new TextDecoder().decode(fromBase64(accessToken.split(".")[1]!))) as { iat: number; sid?: string };
+
 export class ShellEntry extends WorkerEntrypoint<Env> {
   // --- DBAT (workers/cloud/dbat.ts): the dashboard's broker routes (workers/dashboard/dbat.ts) call these.
 
@@ -577,10 +580,26 @@ export class ShellEntry extends WorkerEntrypoint<Env> {
     return { keys: [(await this.#dbatKey()).jwk] };
   }
 
-  /** A new broker cookie for the sign-in `sid` whose access token this is; undefined when it names nobody. */
+  /** A new broker cookie for the sign-in `sid` whose access token this is; undefined when it names nobody, or is from before they signed out. */
   async dbatOpen(accessToken: string, sid: string, members?: string): Promise<string | undefined> {
     const sub = await this.#dbatPerson(accessToken, members).catch(() => undefined);
-    return sub ? openBroker(this.#dbatStore, sub, sid) : undefined;
+    if (!sub) return undefined;
+    const store = this.#dbatStore(sub);
+    const { iat } = claimsIn(accessToken);
+    let opened = false;
+    const value = await openBroker(() => ({ open: async (hash, sid) => void (opened = await store.openFor(hash, sid, iat)) }), sub, sid);
+    return opened ? value : undefined;
+  }
+
+  /**
+   * Somebody signed out, with this access token of the sign-in. Until their browser has the answer it still sends that
+   * token's cookie, which would open a new broker (workers/dashboard/dbat.ts mint). Not by the broker cookie: a browser may
+   * have none.
+   */
+  async dbatSignOut(accessToken: string): Promise<void> {
+    const sub = await this.#dbatPerson(accessToken).catch(() => undefined);
+    const { sid, iat } = claimsIn(accessToken);
+    if (sub && sid) await this.#dbatStore(sub).signedOut(sid, iat);
   }
 
   /** Sign-out, or the sign-in gone: ends the broker cookie's sign-in and its refresh cookies. */

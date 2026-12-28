@@ -303,7 +303,7 @@ export function checkingSessions(store: DbatSessionStore, live: (sid: string) =>
 }
 
 /** A new broker cookie's value for sign-in `sid` of `sub`, written down in their store. */
-export async function openBroker(store: (sub: string) => DbatStoreLike, sub: string, sid: string, now = Date.now()): Promise<string> {
+export async function openBroker(store: (sub: string) => Pick<DbatStoreLike, "open">, sub: string, sid: string, now = Date.now()): Promise<string> {
   const s = secret();
   await store(sub).open(await hashOf(s), sid);
   return ["b1", subOut(sub), await sidTag(sid), String(Math.floor(now / 1000)), s].join(".");

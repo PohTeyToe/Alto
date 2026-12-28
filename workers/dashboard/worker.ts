@@ -316,6 +316,8 @@ async function authRoute(request: Request, env: Env, ctx: Ctx): Promise<Response
   if (guest) ctx.waitUntil(Promise.resolve(env.CLOUD?.guestSeen?.(guest)).catch(() => {}));
   // Signed out (aui-auth answered its redirect): the broker cookie's sign-in ends too, its refresh cookies with it.
   if (env.CLOUD && request.method === "POST" && new URL(request.url).pathname === "/api/auth/logout" && res.status === 303) {
+    const token = cookieOf(request.headers.get("cookie"), names(request, env).accessToken);
+    if (token) await env.CLOUD.dbatSignOut?.(token).catch(() => {});
     setCookies.push(...(await endBrokerCookie(request, env.CLOUD)));
   }
   // Another sign-in, or none: the next page is looked at whole. One that has ended takes the broker's with it: the page didn't wait to do that.

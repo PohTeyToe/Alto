@@ -40,6 +40,8 @@ export interface DbatCloud {
   dbatJwks(): Promise<{ keys: JsonWebKey[] }>;
   dbatOpen(accessToken: string, sid: string, members?: string): Promise<string | undefined>;
   dbatClose(value: string): Promise<void>;
+  /** Somebody signed out with this access token: it opens no broker any more. */
+  dbatSignOut?(accessToken: string): Promise<void>;
   dbatApprove(accessToken: string, origin: string, members?: string): Promise<boolean>;
   dbatApproved(accessToken: string, origin: string, members?: string): Promise<boolean>;
   /** The sign-in `sid` whose access token this is proved live now (a top-level visit): the cloud's DBAT_SEEN_MS. */
