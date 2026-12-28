@@ -3,13 +3,13 @@ import { useLocation, useNavigate } from "react-router";
 import { Group, Panel, Separator } from "react-resizable-panels";
 import { findByName } from "alto-ui/find";
 import { composing, escapes } from "alto-ui/keys";
-import { Accounts } from "./Accounts";
-import { Dialog } from "./Dialog";
-import { Menu, MenuItem } from "./Menu";
-import { useIsMobile } from "./Panels";
-import { GrantList, useGrants } from "./GrantList";
-import { useAiGateway } from "./useAiGateway";
-import { useArmed } from "./useArmed";
+import { Accounts } from "../components/Accounts";
+import { Dialog } from "../components/Dialog";
+import { Menu, MenuItem } from "../components/Menu";
+import { useIsMobile } from "../components/Panels";
+import { GrantList, useGrants } from "../components/GrantList";
+import { useAiGateway } from "../components/useAiGateway";
+import { useArmed } from "../components/useArmed";
 import { dropKeyCopy, loadCloudAi, onCloudAiChanged, removeCloudKey, saveCloudKey, type CloudAi } from "../lib/ai-account";
 import { isUnread, UNREAD_WORDS, useAccount } from "../lib/cloud";
 import { signIn } from "../lib/sign-in";
@@ -41,17 +41,16 @@ import { CHAT_ENTRY, EXPLORE_ENTRY } from "../lib/public-apps";
 import { ROLES, canHoldRole, type RoleName, type RolesState } from "../lib/roles";
 import { loadRoles, onRolesChanged, setRoleHolder } from "../lib/roles-account";
 import { shownName } from "../lib/shown-name";
-import type { SettingsPane } from "../lib/sandbox";
-import { SETTINGS_FINDS, type SettingsFind } from "../lib/settings-panes";
+import { type SettingsPane, SETTINGS_FINDS, type SettingsFind } from "./panes";
 import { AI_BILLING_DOCS } from "../name";
-import { Icon } from "./Icon";
+import { Icon } from "../components/Icon";
 import { DEVICE_PUSH_TEXT, PUSH_READY, loadCloudPush, loadPushDevices, removePushDevice, thisPushDeviceId, turnOffPush, turnOnPush, useDevicePush } from "../lib/push";
 import type { PushDeviceSummary } from "../../../cloud/push";
-import { ghostButton } from "./Button";
-import { SignInAgain } from "./SignInAgain";
+import { ghostButton } from "../components/Button";
+import { SignInAgain } from "../components/SignInAgain";
 import { SESSION_APP } from "../lib/agent-sessions";
-import { ConfirmDialog } from "./HomeSheets";
-import { findTokens, panelHandle, settingsDialog, settingsHead, settingsHint, settingsLead, settingsSaved } from "./looks";
+import { ConfirmDialog } from "../components/HomeSheets";
+import { findTokens, panelHandle, settingsDialog, settingsHead, settingsHint, settingsLead, settingsSaved } from "../components/looks";
 import { useCloudSignIn } from "../lib/accounts";
 
 
@@ -76,7 +75,7 @@ function showing(pane: Element, name: string): Element | undefined {
 
 /**
  * Settings, one dialog over whatever page is open: AI & voice (the user's own keys), how Alto looks, roles, connections, what each app
- * may use, the accounts Alto is signed in to, and the way to Agents. Layout opens it at a pane, and Search at a setting in one (openSettings, src/lib/sandbox.ts).
+ * may use, the accounts Alto is signed in to, and the way to Agents. Layout opens it at a pane, and Search at a setting in one (openSettings, src/settings/open.ts).
  * Laid out as Search is (QuickOpen.tsx): a field across the top, which finds a pane or a setting by name, over the panes'
  * names and the pane that shows, with a handle between them to drag. On a phone the names run across, over the pane.
  */

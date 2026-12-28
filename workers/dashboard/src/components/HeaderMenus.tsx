@@ -9,7 +9,7 @@ import { CLOUD } from "../lib/live-workers/model";
 import { grantsOf, requestPermission } from "../lib/permissions";
 import { shownName } from "../lib/shown-name";
 import { applyUpdate, usePwa } from "../lib/pwa";
-import { openSettings } from "../lib/sandbox";
+import { openSettings } from "../settings/open";
 import { THEMES, onThemeChanged, setTheme, theme } from "../lib/theme";
 import { PRODUCT_NAME, PRODUCT_VERSION } from "../name";
 import { Avatar } from "./Avatar";

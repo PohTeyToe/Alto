@@ -33,7 +33,9 @@ import { AccountButton } from "./components/HeaderMenus";
 import { TipsBar } from "./components/Help";
 import { SkeletonWait } from "./components/SkeletonReveal";
 import { AddMenu, useNewApp } from "./components/NewApp";
-import { OPEN_FORK, OPEN_LIVE_FILE, OPEN_NEW_APP, OPEN_QUICK, OPEN_SETTINGS, OPEN_SHARE, type ForkAsk, type SettingsPane, type ShareAsk } from "./lib/sandbox";
+import { OPEN_FORK, OPEN_LIVE_FILE, OPEN_NEW_APP, OPEN_QUICK, OPEN_SHARE, type ForkAsk, type ShareAsk } from "./lib/sandbox";
+import { OPEN_SETTINGS } from "./settings/open";
+import type { SettingsPane } from "./settings/panes";
 import { OPEN_AGENT_SESSION } from "./lib/agent-start";
 import { OPEN_DRAFT, type DraftShown } from "./lib/shell-actions";
 import { anyPrompt, onAnyPrompt } from "./lib/prompt-kinds";
@@ -76,7 +78,7 @@ const VoiceNotice = lazy(() => import("./components/VoiceNotice").then((m) => ({
 const AgentBridge = lazy(() => import("./components/AgentBridge").then((m) => ({ default: m.AgentBridge })));
 const loadQuickOpen = () => import("./components/QuickOpen");
 const QuickOpen = lazy(() => loadQuickOpen().then((m) => ({ default: m.QuickOpen })));
-const SettingsDialog = lazy(() => import("./components/Settings").then((m) => ({ default: m.SettingsDialog })));
+const SettingsDialog = lazy(() => import("./settings/Settings").then((m) => ({ default: m.SettingsDialog })));
 
 /**
  * The pane an address opens Settings at, over Home. Settings has no page, but sign-ins still come back to these: a
