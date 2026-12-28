@@ -1381,13 +1381,16 @@ async function start(): Promise<{ worker?: LiveWorker; first?: First; problem?: 
     // Without a file, signed out say, Alto says over the page what it takes, with Sign in.
     const id = (await alto.liveFile())?.actor ?? (await alto.files.open({ kind: "Chat" }))?.ids[0];
     if (!id) return { problem: "Open Chat from Alto's Home." };
+    const theirs = ownKept();
     const opens = alto.liveWorkers.open(id);
     const chat = named() ?? justMade();
     const first = chat ? { chat, got: readChat(new LiveWorker(id), chat) } : undefined;
     // One that fails is read again once the list is here, which says why.
     first?.got.catch(() => {});
-    mine = await ownKept();
-    return { worker: await opens, first };
+    // First, as it may fail, and nobody would hear of that while the other is awaited.
+    const worker = await opens;
+    mine = await theirs;
+    return { worker, first };
   } catch (e) {
     return { problem: e instanceof CloudError && e.code === "signed-out" ? "Sign in to chat: your conversations are kept in your account." : errorText(e) };
   }
