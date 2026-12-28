@@ -6,7 +6,7 @@
 // under a native dialog (slow-spots.ts wasAway), nor one the computer slept through (waited).
 import { composing } from "alto-ui/keys";
 import { OPEN_AGENT_SESSION } from "./agent-start";
-import { tabAt } from "./file-addresses";
+import { tabAt } from "../tabs/navigation/addresses";
 import { OPEN_LIVE_FILE } from "../sandbox/sandbox";
 import { OPEN_DRAFT } from "./shell-actions";
 import { NEW_TAB_ID, isStartId } from "../tabs/tab-ids";

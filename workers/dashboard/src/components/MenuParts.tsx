@@ -18,7 +18,7 @@ import {
   DropdownMenuSubTrigger,
 } from "alto-ui/dropdown-menu";
 import { cn } from "alto-ui/cn";
-import { tabAt } from "../lib/file-addresses";
+import { tabAt } from "../tabs/navigation/addresses";
 import { Icon, type IconName } from "./Icon";
 
 /** The kit's glass, corners and type (--kit-*), at least as wide as its button. */

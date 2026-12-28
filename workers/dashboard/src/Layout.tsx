@@ -52,7 +52,7 @@ import { useBrought } from "./lib/brought";
 import { EXPLORE_ENTRY, isExploreApp } from "./lib/public-apps";
 import { storeRole, useStorePlace } from "./lib/store-role";
 import { AppHost, markOpened } from "./pages/AppView";
-import { activeAppId } from "./lib/file-addresses";
+import { activeAppId } from "./tabs/navigation/addresses";
 import { PRODUCT_NAME } from "./name";
 import { useGoHome } from "./lib/use-go-home";
 import { withParam } from "./lib/app-url";

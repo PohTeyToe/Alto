@@ -1,7 +1,7 @@
 // A start page or the new tab's page becoming what was picked on it (StartPane.tsx, NewTabPane.tsx): the same tab, in its
 // place in the strip, and a step of its own in the history, so Back is the page again and Forward what was picked.
 import type { NavigateFunction } from "react-router";
-import { tabAt } from "../lib/file-addresses";
+import { tabAt } from "../tabs/navigation/addresses";
 import { appUrl } from "../lib/app-url";
 import type { OpenAt } from "../lib/opening";
 import { markOpenStart } from "../sandbox/sandbox";

@@ -34,7 +34,7 @@ import { copyOf } from "./app-moves";
 import { page, SIGN_IN_SCRIPT } from "./members-only";
 import { isConfirmed } from "./store";
 import { UNCONFIRMED } from "../cloud/auth";
-import { splitAddress } from "./src/lib/file-addresses";
+import { splitAddress } from "./src/tabs/navigation/addresses";
 import { CLOUD, parseLiveWorkerId } from "./src/lib/live-workers/model";
 import { cookieOf } from "../cloud/cookies";
 import { parseResourcePath } from "../cloud/oauth";

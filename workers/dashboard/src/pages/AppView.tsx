@@ -1,5 +1,5 @@
 import { shownExtension } from "alto-ui/file-kinds";
-import { activeAppId, setFileAddress } from "../lib/file-addresses";
+import { activeAppId, setFileAddress } from "../tabs/navigation/addresses";
 import { fileAppErrorReport, fileShellError, noLongerOpens, reportOpenRefusal } from "../lib/error-filing";
 import { removeApps } from "../lib/remove-app";
 import { errorMessage } from "../lib/error-reports";
@@ -930,7 +930,7 @@ function AppPane({ id, active, side, behind, reopens }: PaneProps) {
   // app's, by that update's name and icon.
   const shown = app ?? installed;
   const verified = identity ?? shown?.sandbox?.identity;
-  // A cloud file's tab shows its own name and address (src/lib/file-addresses.ts), once the cloud says them.
+  // A cloud file's tab shows its own name and address (src/tabs/navigation/addresses.ts), once the cloud says them.
   const actor = liveFile?.actor;
   const extension = shown?.extension;
   useEffect(() => {

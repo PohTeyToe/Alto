@@ -5,7 +5,7 @@
 
 import type { NavigateFunction } from "react-router";
 import { appUrl, pageAt, pageStep, withParam, type AppPlace, type PageStep } from "./app-url";
-import { activeAppId } from "./file-addresses";
+import { activeAppId } from "../tabs/navigation/addresses";
 import { sideNow } from "./windows";
 
 /** What a write in place puts on the step that shows. */

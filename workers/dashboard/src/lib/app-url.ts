@@ -1,12 +1,12 @@
 // An open file's URL in the shell: /apps/<file id>, then the page its app is on, so the address bar shows that page
 // (Bakeoff's run 3: /apps/<id>/runs/3) and a copied link, a reload or back and forward land on it. The app's root is the file's own URL, /apps/<id>, which also means "the file, on whatever page it
-// shows". A cloud file shows its own address instead (src/lib/file-addresses.ts). The query is the app's, except `side`,
+// shows". A cloud file shows its own address instead (src/tabs/navigation/addresses.ts). The query is the app's, except `side`,
 // the shell's own (src/lib/windows.ts).
 //
 // The path comes from the app's page (alto:location) or from a URL anyone can write, so both ways it goes through the
 // sandbox's one check (workers/sandbox/src/app-path.ts), and Alto's own launch fragments stay out of the address bar.
 import { appPath } from "../../../sandbox/src/app-path";
-import { fileAddress, tabAt } from "./file-addresses";
+import { fileAddress, tabAt } from "../tabs/navigation/addresses";
 
 const BASE = "https://app.invalid";
 
@@ -35,7 +35,7 @@ export function withParam(search: string, name: string, value: string | undefine
 /** The shell's URL for file `id` on the app's page `path` (a cleaned one), with the shell's `side` param if open. */
 export function appUrl(id: string, path: string, side?: string): string {
   const url = new URL(path, BASE);
-  // A cloud file: its own address, the page after "/-" (src/lib/file-addresses.ts).
+  // A cloud file: its own address, the page after "/-" (src/tabs/navigation/addresses.ts).
   const address = fileAddress(id);
   const base = address ? `${address}${url.pathname === "/" ? "" : "/-"}` : `/apps/${id}`;
   return `${base}${url.pathname === "/" ? "" : url.pathname}${withParam(url.search, "side", side)}${url.hash}`;

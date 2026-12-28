@@ -6,7 +6,7 @@ import { committedMoves } from "../lib/did-moves";
 import { noteOpened, startAsLast } from "../lib/last-opened";
 import { signIn } from "../lib/sign-in";
 import { isAddress } from "../lib/shell-paths";
-import { splitAddress, tabAt } from "../lib/file-addresses";
+import { splitAddress, tabAt } from "../tabs/navigation/addresses";
 import { cleanAppPath, withParam } from "../lib/app-url";
 import { AppRoute } from "./AppView";
 import { pageWait, shareOpen } from "../components/looks";
@@ -34,7 +34,7 @@ export function PathOpen() {
   const account = useAccount();
   const { named, signInLabel } = useCloudSignIn();
   const [error, setError] = useState<string | null>(null);
-  // An open cloud file's own address (src/lib/file-addresses.ts): its tab.
+  // An open cloud file's own address (src/tabs/navigation/addresses.ts): its tab.
   const tab = tabAt(pathname)?.id;
   const address = !tab && isAddress(pathname);
 
