@@ -55,7 +55,11 @@ Their files, in Trash or not, with attachments, invites, connections and the Goo
 it answers); their GitHub, Atmosphere and server connections (the same); AI key and spending; agent sessions, in Trash too,
 their logs, and agent hosts; webhook relays; notices, invites and push devices; their handle in other people's notices of an admin's change; the file tree, Home, email, name, picture
 and Discord link; in each app, which id it knew them by and the hosts they allowed. They leave other people's files, which
-forget their name and picture. A key Mint holds for an app of theirs is deleted when nobody else signs with it; else it
+forget their name and picture. What they had in one for themselves alone, which nobody else on it could see (changes in a Forge
+repository that they hadn't committed), is deleted there, also in files they had left and in Trash; which tables that is, says
+`SKIPPED` in `fork-copy.ts`. If a restore brings such rows back later, they go before it is done. A log line
+`private-left-error` names an app whose table couldn't be done, and `restore-forget-error` a restore that deleted nobody's
+because it didn't know the file's owner: look at that one by hand. A key Mint holds for an app of theirs is deleted when nobody else signs with it; else it
 passes to the one they named, or stays with those it is shared with, and has no owner.
 
 ## What stays
@@ -65,7 +69,7 @@ reason in "Why we use it", and in "Who else gets it" when someone else is told o
 Whoever adds a kind of data searches the policy for "error reports" and decides at each hit whether it belongs there too.
 And whoever writes a person's handle or name into somebody else's Inbox takes it out again in `forgetSender` (worker.ts Inbox).
 
-- What they wrote in other people's files. It is the files' owners'. The plan counts these files.
+- What they wrote in other people's files, but for what only they could see there (above). It is the files' owners'. The plan counts these files.
 - What an app sent elsewhere, and copies others made of their files.
 - Apps they published, out of the store but not deleted: other people's files run on them. The store keeps the account's
   id and their notes on each build.

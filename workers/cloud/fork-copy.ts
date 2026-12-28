@@ -6,10 +6,9 @@
 // nothing while it is (one snapshot). The new file's facet starts the same way, so none of the fork's code runs
 // before its data is there.
 //
-// What is copied: every table, index, trigger and view the app made, every row, and the KV API's entries. Never the
-// vault: _alto_oauth (_appos_oauth before the Alto rename), where the host keeps the file's sign-ins (runtime.ts),
-// stays behind, and so does anything else of the platform's (_cf_*). What the app itself sealed (env.alto.sealKey()) is
-// copied as bytes, and opens only under the same app's key.
+// What is copied: every table, index, trigger and view the app made, every row, and the KV API's entries, but for what
+// SKIPPED below says: the platform's own, and what a person has there for themselves alone. What the app itself sealed
+// (env.alto.sealKey()) is copied as bytes, and opens only under the same app's key.
 //
 // Every value arrives as it was. A Durable Object's SQL gives a JS number for an integer, which past 2^53 is another one,
 // and binds one as a real, which a column with no type keeps. So such integers travel as text with a mark (CODE).
@@ -57,6 +56,8 @@ export interface CopierStub {
   size(): Promise<number>;
   /** Deletes what is there for the person `user` alone (SKIPPED), by their id in the app: how many rows, and how many such tables it couldn't do. */
   forget(user: string): Promise<{ rows: number; left: number }>;
+  /** Deletes what is there for anybody but the people `known`, by their ids in the app: after a restore, those whose account went since. */
+  forgetOthers(known: string[]): Promise<{ rows: number; left: number }>;
 }
 
 /** What a copy is read from, and what it goes into (copyDatabase). */
@@ -67,14 +68,18 @@ export type CopySink = Pick<CopierStub, "create" | "write" | "put" | "finish">;
 export const COPIER_CLASS = "Copier";
 
 /**
- * What is never read or written by what copies a file, a fork (this) or a download (export.ts): the platform's own tables in a
- * facet's storage, the vault's and Cloudflare's, and those named _private_…, in any case.
+ * What is in no copy of a file, neither a fork (this) nor a download (export.ts). This is the one place that says it:
  *
- * A table named so holds what each person on the file has for themselves alone, and its app gives it to nobody else: Forge's
- * uncommitted changes. The file's owner gets these copies, so it is in neither. Each such table has a column named "user", the
- * person's id as the app knows them: by that the platform deletes their rows as their account goes (Copier forget), in
- * the files that ran code which names such a table (namesPrivate). For our
- * own apps for now: not in the reference, and no promise to anybody else's.
+ * - The platform's own tables in a facet's storage: the vault, _alto_oauth (_appos_oauth before the Alto rename), where the host
+ *   keeps the file's sign-ins (runtime.ts), and Cloudflare's and SQLite's.
+ * - Private tables: those named _private_…, in any case. Such a table holds what each person on the file has for themselves
+ *   alone, and its app gives it to nobody else: Forge's uncommitted changes. The file's owner gets these copies, so it isn't in them.
+ *
+ * What a private table keeps to: its name is written out in the app's code (namesPrivate), it has a column named "user", the
+ * person's id as the app knows them, and no trigger is on it or names it. By that column the platform deletes a person's rows
+ * itself, in the files that ran such code: as their account goes, whether they are on the file or were, in Trash too
+ * (app-runner.ts #forgetPrivate), and as a restore brings back rows of somebody whose account went since (platformRestored).
+ * For our own apps for now: not in the reference, and no promise to anybody else's.
  */
 export const SKIPPED = String.raw`const isPrivate = (name) => name.toLowerCase().startsWith("_private_");
 const skipped = (name) => isPrivate(name) || name.startsWith("sqlite_") || name.startsWith("_cf_") || name === "_alto_oauth" || name === "_appos_oauth";`;
@@ -271,6 +276,16 @@ export class Copier extends DurableObject {
   }
 
   forget(user) {
+    return this.#forget((u) => u === user);
+  }
+
+  forgetOthers(known) {
+    const people = new Set(known);
+    return this.#forget((u) => !people.has(u));
+  }
+
+  // One statement a person: a list of all of them could be more values than a statement takes.
+  #forget(goes) {
     let rows = 0;
     let left = 0;
     for (const { name } of this.#all("SELECT name FROM pragma_table_list WHERE schema = 'main' AND type <> 'shadow' AND type <> 'view'")) {
@@ -278,7 +293,11 @@ export class Copier extends DurableObject {
       // Any app can name a table so. One with no such column, or whose own trigger fails, keeps nobody's account from going.
       try {
         if (!this.#all("SELECT 1 FROM pragma_table_xinfo(?) WHERE name = 'user' COLLATE NOCASE", name).length) throw new Error("No user column.");
-        rows += this.ctx.storage.transactionSync(() => this.#all("DELETE FROM " + q(name) + " WHERE user = ? RETURNING 1", user).length);
+        rows += this.ctx.storage.transactionSync(() => {
+          let n = 0;
+          for (const { of: user } of this.#all("SELECT DISTINCT user AS of FROM " + q(name))) if (goes(user)) n += this.#all("DELETE FROM " + q(name) + " WHERE user IS ? RETURNING 1", user).length;
+          return n;
+        });
       } catch {
         left++;
       }

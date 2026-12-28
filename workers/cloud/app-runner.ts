@@ -1584,12 +1584,21 @@ export class AppRunner extends DurableObject<Env> {
    */
   async #forgetPrivate(user: string): Promise<boolean> {
     if (!this.#kv.get("private")) return false;
-    const id = this.#kv.get<Record<string, string>>("ids")?.[user] ?? (this.#kv.get<string[]>("old-people")?.includes(user) ? user : undefined);
+    const id = this.#appIds()[user];
     // The app never heard of them.
     if (id === undefined) return false;
-    const { rows, left } = await this.#asCopier((copier) => copier.forget(id));
-    if (left) log("private-left-error", { app: this.#meta()?.app, message: `${left} private tables kept the rows of somebody whose account goes.` });
-    return rows > 0;
+    return (await this.#forgetRows((copier) => copier.forget(id))) > 0;
+  }
+
+  /** The id in the app of everybody the app ever heard of here, by account: one from before apps had ids of their own has the account's. Nobody is looked up. */
+  #appIds(): Record<string, string> {
+    return { ...Object.fromEntries((this.#kv.get<string[]>("old-people") ?? []).map((u) => [u, u])), ...this.#kv.get<Record<string, string>>("ids") };
+  }
+
+  async #forgetRows(forget: (copier: CopierStub) => Promise<{ rows: number; left: number }>): Promise<number> {
+    const { rows, left } = await this.#asCopier(forget);
+    if (left) log("private-left-error", { app: this.#meta()?.app, message: `${left} private tables kept the rows of somebody whose account is gone.` });
+    return rows;
   }
 
   /** One call into the facet that does nothing but start it, so a new build's onUpgrade runs (#upgraded): false in Trash. */
@@ -1784,12 +1793,27 @@ export class AppRunner extends DurableObject<Env> {
       const waiting = this.#sessionEvents();
       this.#keepSessionEvents([...waiting, ...told.filter((e) => !waiting.some((w) => sameEvent(w, e)))]);
       const now = this.#grants().grants;
+      // Somebody whose account went since: telling the app of them would have the file, and the app's store, know them anew.
+      const ids = this.#appIds();
+      const gone = (user: string) => !now[user] && !ids[user] && this.#meta()?.owner !== user;
+      // What waited then to be told is from then too, and so is whose picture was looked up when.
+      kv.put("access-queue", (kv.get<AccessEvent[]>("access-queue") ?? []).filter((e) => !gone(e.user)));
+      kv.delete("profile-lookups");
       for (const user of new Set([...Object.keys(was), ...Object.keys(now)])) {
         const [had, has] = [was[user], now[user]];
+        if (gone(user)) continue;
         if (had !== has) this.#queueAccess({ type: !has ? "revoked" : had ? "role" : "granted", user, ...(has ? { role: has } : {}), ...(had ? { was: had } : {}), rev: this.#bump(), at: Date.now() });
       }
     });
     log("restore-access-back", { id });
+    // The app's rows are from then, and with them what somebody whose account went since had there for themselves alone. The
+    // file doesn't know their id any more, so nobody could find it later: it goes before the restore is done.
+    if (kv.get("private")) {
+      const ids = this.#appIds();
+      // Without the owner among them the list can't be right, and everybody's rows would go, for good.
+      if (ids[this.#meta()?.owner ?? ""]) log("restore-forgot", { id, rows: await this.#forgetRows((copier) => copier.forgetOthers(Object.values(ids))) });
+      else log("restore-forget-error", { id, message: "The file doesn't know its owner's id in the app, so nobody's private rows were deleted. See DELETING-ACCOUNTS.md if somebody on it had their account deleted since." });
+    }
     // The build it ran then may have been pruned since: the one it ran last takes over, and its onUpgrade runs from "ran".
     const running = this.#running();
     if (record.running && !(running && (await this.#store(record.file.app).get(running.bundleHash)))) kv.put("running", record.running);

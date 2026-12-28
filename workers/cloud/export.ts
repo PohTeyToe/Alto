@@ -10,8 +10,7 @@
 // Only the file's owner, and only from Alto's own page (shellOnlyCall): a file's data can hold more than its app shows
 // a viewer or an editor. Not of an app that works with an outside service (worksOutside): its files may hold keys to it.
 //
-// What a copy never has: the vault (the file's sign-ins, SKIPPED), what a person has there for themselves alone (SKIPPED,
-// _private_…), who the file is shared with, its links, invites,
+// What a copy never has: the tables that no copy of a file has (fork-copy.ts SKIPPED), who the file is shared with, its links, invites,
 // agents, connections, schedules and webhook URL. None of those are in the app's storage, and nothing here reads them. Nor
 // what the SDK keeps there for itself (EXPORTER, left).
 // What the app itself wrote is there as it wrote it: names people typed, and other people's ids in this app.

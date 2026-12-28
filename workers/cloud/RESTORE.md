@@ -47,6 +47,7 @@ In an up-to-date Alto checkout with packages installed, signed in to Cloudflare 
 | **Sign-ins the app keeps in the file** | As they were then. One ended since may need doing again; one made since is gone from the file, and still valid at its provider. |
 | **Who may open the file:** people, links, invites, agents, open to the web, webhook URL, connections | **As now.** Someone removed since stays out. |
 | **Rights the app keeps in its own data** | As they were then: Alto can't tell them from other data. Example: a name an agent session had on the Board and its owner took back returns. Take it away again. |
+| **What a person has in the file for themselves alone** (a Forge repository's uncommitted changes; `SKIPPED` in `fork-copy.ts`) | As it was then, for everybody the file knows now. Of somebody whose account was deleted since, nothing: their rows go before the restore is done (`restore-forgot`, with how many). |
 | **Name, folder, Trash** | As now. |
 | **The app's build** | The one of that moment, or the last one if that was pruned. It then updates as any file does, and `onUpgrade` runs again. |
 | **Attachments** | **Not brought back.** One deleted since is listed, and reading it fails. One replaced since may show its newer content. One added since isn't listed, and stays in `appos-blobs` until the file is deleted for good: `undo` needs it. |
@@ -55,7 +56,7 @@ In an up-to-date Alto checkout with packages installed, signed in to Cloudflare 
 
 ## In the logs
 
-`restore-started`, `restore-rewound`, `restore-access-back`, `restore-done`. Between the second and the third the file has the old list of who may open it, and answers nobody. If the bucket takes over a second to answer the file as it starts then, or fails (`restore-shut-unread`), the file opens with the old list until the bucket answers or the restore is done. Both cut off whoever got in, but what they wrote stays: look for it. The record, `restores/<id>.json` in `appos-blobs`, stays: `undo` needs it.
+`restore-started`, `restore-rewound`, `restore-access-back`, for a file with private tables `restore-forgot`, `restore-done`. Between the second and the third the file has the old list of who may open it, and answers nobody. If the bucket takes over a second to answer the file as it starts then, or fails (`restore-shut-unread`), the file opens with the old list until the bucket answers or the restore is done. Both cut off whoever got in, but what they wrote stays: look for it. The record, `restores/<id>.json` in `appos-blobs`, stays: `undo` needs it.
 
 **Expect error lines while a restore or undo runs,** for a few seconds, from that file and from the entry in front of it (AppEntry, which names no file): "A critical section within this Durable Object awaited a Promise that apparently will never complete", "The LiveWorker restarted; try again.", and answers with 503. They are the file ending itself on purpose, and none of the calls cut off by the first one ran. At any other time the first one is a real error, of ours or of an app whose own code hangs. The other two also come from ordinary restarts and deploys (`runner-cut`, `facet-restarted`; `runner-reset.ts` says when): look into them only if they go on.
 
@@ -63,4 +64,5 @@ In an up-to-date Alto checkout with packages installed, signed in to Cloudflare 
 
 - **In production,** on a made-up Stickies file: three notes, then one overwritten, two removed and one added. `run` to 21 seconds before the damage gave back exactly what was there, and `undo` exactly the damaged state. 8 and 7 seconds each; the file failed or was shut for 2.5 and 2 seconds; the old list was in it for 122 and 99 ms.
 - **In a Worker of its own,** deleted since, with a second person, attachments, a schedule, WebSockets and a CLI's sign-in under way: the person removed since never got in, also with a restore held half done for 20 seconds, and the rest was as in the table.
+- **On a local cloud, Dec 28, 2026,** with the file's earlier database files put in place by hand where Cloudflare would rewind it: a file with private tables, one account deleted since and one person taken off. The deleted one's rows stayed gone, and neither the file nor the app's store knew them anew; the others' came back.
 - **Not tried:** a moment more than a few minutes back, a large file, a file with an app's sign-in in it, and people at it in Alto's page.
