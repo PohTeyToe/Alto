@@ -87,6 +87,7 @@ import { ERASE_PATH, KEEP_LABEL } from "../../../sandbox/src/config";
 import { SDK_REQUESTS } from "./sdk-requests";
 import { Signs, signWords } from "./sign-words";
 import { serveEmbeds, type EmbeddedSelection, type EmbedOf, type EmbedShell } from "../lib/embeds";
+import { placeGoneIn } from "../lib/place-gone";
 import { fileToEmbed } from "../lib/embed-file";
 import { addShellPart, askToLeave } from "../lib/dbcr";
 import { brokerHello, brokerHelloFor, connectHost, hostOffline } from "../lib/dbat";
@@ -961,10 +962,11 @@ function takeOpenStart() {
 /**
  * A frame shown outside a tab's pane (a page another app shows, a widget on Home), kept on its app's build as a pane is
  * (AppView): `start` runs it on `target`, and again on a newer build once one is applied and nothing in it waits.
- * `shows`: it only shows a file, and nobody works in it. `onPause`: it went for a moment (release-app-tabs.ts). Answers what takes
+ * `shows`: it only shows a file, and nobody works in it. `onPause`: it went for a moment (release-app-tabs.ts). `placeGone`: it went
+ * for its newer page, or for a moment, with the person's place in it (place-gone.ts). Answers what takes
  * it away.
  */
-async function keepOnBuild(target: InstalledApp, start: (app: InstalledApp, hold: () => () => void) => Promise<{ frame: HTMLIFrameElement; stop: () => void }>, { hold, onPause, shows = false }: { hold?: () => () => void; onPause?: () => void; shows?: boolean } = {}): Promise<() => void> {
+async function keepOnBuild(target: InstalledApp, start: (app: InstalledApp, hold: () => () => void) => Promise<{ frame: HTMLIFrameElement; stop: () => void }>, { hold, onPause, placeGone, shows = false }: { hold?: () => () => void; onPause?: () => void; placeGone?: (name: string) => void; shows?: boolean } = {}): Promise<() => void> {
   let work = 0;
   const counted = () => {
     const release = hold?.();
@@ -1002,7 +1004,8 @@ async function keepOnBuild(target: InstalledApp, start: (app: InstalledApp, hold
       frames: () => (at ? [at.frame] : []),
       working: () => work > 0,
       looked,
-      move: () => {
+      move: (placed) => {
+        if (placed) placeGone?.(next.name);
         stop();
         run(next);
       },
@@ -1014,7 +1017,8 @@ async function keepOnBuild(target: InstalledApp, start: (app: InstalledApp, hold
     appId: target.id,
     running: () => !!at,
     ...(shows ? {} : { use: { frames: () => (at ? [at.frame] : []), working: () => work > 0, looked } }),
-    pause: () => {
+    pause: (placed) => {
+      if (placed) placeGone?.(target.name);
       waiting?.();
       stop();
       onPause?.();
@@ -1030,8 +1034,12 @@ async function keepOnBuild(target: InstalledApp, start: (app: InstalledApp, hold
   };
 }
 
-/** How a frame outside a tab's pane is doing: shown or not, or not opening and why. */
-type InBox = { loaded(on: boolean): void; fail(why: string): void };
+/**
+ * How a frame outside a tab's pane is doing: shown or not, or not opening and why. `placeGone`: its newer page of the app
+ * `name` comes without the caret or the menu the person had in it, so its owner doesn't give it the keyboard, and says so
+ * (place-gone.ts).
+ */
+type InBox = { loaded(on: boolean): void; fail(why: string): void; placeGone(name: string): void };
 
 /**
  * `app` in a frame of its own in `box`, with its grants, kept on its build: a page another app shows (`embed`), or with
@@ -1052,7 +1060,7 @@ const frameIn = (box: HTMLElement, app: InstalledApp, embed: EmbedOf | undefined
       const onAccess = opts.front && ((_: AccessProblem | null, unread: boolean) => unread && on.fail("Alto can't open this file here."));
       return { frame, stop: launch(frame, target, { onError: on.fail, onAppLoaded: () => on.loaded(true), onHide: () => on.loaded(false), ...(on.restart && { onRestart: on.restart }), onAccess, onAssistantKey: on.key }, { ...opts, ...(opts.liveFile && { liveFile: { ...opts.liveFile, did: target.bundleId } }), embed, hold }) };
     },
-    { hold, onPause: () => on.loaded(false) },
+    { hold, onPause: () => on.loaded(false), placeGone: on.placeGone },
   );
 
 /** The live file `find` names, opened in `box` as its tab runs it, with the person's role: Browse's file to use or app to try, and the assistant's home file. */
@@ -1125,6 +1133,15 @@ const TRY = "try:";
  * A page that didn't show goes to `app`'s log.
  */
 function embedShell(app: InstalledApp, hold?: () => () => void): EmbedShell<InstalledApp> {
+  /** What `show` starts in `box`, which says it when the person's place in it is gone (place-gone.ts). */
+  const shownIn = async <On extends Omit<InBox, "placeGone">>(box: HTMLElement, show: (on: On & InBox) => Promise<() => void>, on: On) => {
+    const place = placeGoneIn(box);
+    const stop = await show({ ...on, placeGone: place.gone });
+    return () => {
+      place.end();
+      stop();
+    };
+  };
   return {
     async find(did) {
       // By its DID, or one it moved from or is to move to (did-moves.ts): the page names the app as it knew it.
@@ -1133,12 +1150,12 @@ function embedShell(app: InstalledApp, hold?: () => () => void): EmbedShell<Inst
     },
     async mount(box, target, path, embed, on) {
       void noteShown(app.id, target.bundleId).catch(() => {});
-      return frameIn(box, target, embed, on, { startPath: path, liveFile: (await liveFilesOf(target.id))[0], hold });
+      return shownIn(box, async (on) => frameIn(box, target, embed, on, { startPath: path, liveFile: (await liveFilesOf(target.id))[0], hold }), on);
     },
     async openFile(box, address, embed, on) {
       if (isBrowseApp(app.bundleId) && address.startsWith(USE)) {
         const id = await liveFileToOpen(address.slice(USE.length));
-        return openToUse(box, async () => (id === undefined ? undefined : getLiveFile(id)), on, { hold });
+        return shownIn(box, (on) => openToUse(box, async () => (id === undefined ? undefined : getLiveFile(id)), on, { hold }), on);
       }
       if (isBrowseApp(app.bundleId) && address.startsWith(SEE)) {
         const f = await findFile(address.slice(SEE.length));
@@ -1149,7 +1166,7 @@ function embedShell(app: InstalledApp, hold?: () => () => void): EmbedShell<Inst
         return showFileIn(box, appId, liveFile, on);
       }
       if (isBrowseApp(app.bundleId) && address.startsWith(TRY)) {
-        return tryApp(box, address.slice(TRY.length), on, hold);
+        return shownIn(box, (on) => tryApp(box, address.slice(TRY.length), on, hold), on);
       }
       const file = await fileToEmbed(address, {
         origin: location.origin,
@@ -1168,7 +1185,7 @@ function embedShell(app: InstalledApp, hold?: () => () => void): EmbedShell<Inst
       void noteShown(app.id, target.bundleId).catch(() => {});
       const kept = (await liveFilesOf(target.id)).find((g) => g.actor === file.actor);
       const liveFile: LiveFile = kept ?? { id: crypto.randomUUID(), app: target.id, did: target.bundleId, kind: "cloud", actor: file.actor, from: "file", createdAt: Date.now() };
-      return frameIn(box, target, embed, on, { liveFile, hold });
+      return shownIn(box, (on) => frameIn(box, target, embed, on, { liveFile, hold }), on);
     },
     cleanText,
     report: (text) => pushLog(app.id, { level: "error", text, time: Date.now() }),

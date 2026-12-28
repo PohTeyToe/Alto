@@ -15,6 +15,7 @@ import { PageSkeleton } from "./SkeletonReveal";
 import { Tooltip } from "./Tooltip";
 import { useArmed } from "./useArmed";
 import { alone, appLoading, appMessage, panelTitle } from "./looks";
+import { PlaceGoneNotice, usePlaceGone } from "./PlaceGone";
 import { addChat, front as newFront, useGlance, type Assistant, type Glance } from "../lib/assistant";
 import { useAccount } from "../lib/cloud";
 import type { AppAgentSession } from "../lib/agent-start";
@@ -163,6 +164,7 @@ export default function AssistantPanel({ assistant, glass, tab, slot, open, byPr
   const [loaded, setLoaded] = useState(false);
   const [error, setError] = useState<string>();
   const [turn, setTurn] = useState(0);
+  const place = usePlaceGone(() => box.current?.querySelector("iframe"), open);
   // Told before the next paint: nothing once the panel closes.
   const glance = useGlance(tab, assistant);
   const { context } = glance;
@@ -205,7 +207,7 @@ export default function AssistantPanel({ assistant, glass, tab, slot, open, byPr
     const fail = (why: string) => !ended && setError(why);
     setLoaded(false);
     setError(undefined);
-    void showAssistant(box.current!, app.id, front, { loaded: (on) => !ended && setLoaded(on), fail, file: (id) => !ended && setHomeId(id), key: () => close.current() }).then(
+    void showAssistant(box.current!, app.id, front, { loaded: (on) => !ended && setLoaded(on), fail, placeGone: (of) => !ended && place.gone(of), file: (id) => !ended && setHomeId(id), key: () => close.current() }).then(
       (end) => (ended ? end() : void (stop = end)),
       (e: unknown) => fail(e instanceof Error ? e.message : String(e)),
     );
@@ -244,8 +246,9 @@ export default function AssistantPanel({ assistant, glass, tab, slot, open, byPr
     layer.current?.focus({ preventScroll: true });
   }, [shows, byPress]);
   useEffect(() => {
+    if (!shows) return place.away();
     const frame = box.current?.querySelector("iframe");
-    if (shows && loaded && frame && byPress.current) focusFrame(frame);
+    if (loaded && frame && (byPress.current || place.is())) place.give(() => focusFrame(frame));
   }, [shows, loaded, byPress]);
 
   return (
@@ -278,6 +281,7 @@ export default function AssistantPanel({ assistant, glass, tab, slot, open, byPr
       {/* The app's page: a box of its own, which clips all the frame shows, the pages of other apps it embeds too. */}
       <div className="assistant-page relative flex-1 min-h-0 overflow-hidden border-t border-t-line">
         <div ref={box} className={`absolute inset-0 [&>iframe]:block [&>iframe]:w-full [&>iframe]:h-full [&>iframe]:[border:none] [&>iframe]:[color-scheme:light_dark] ${loaded && !error ? "" : "invisible"}`} />
+        {place.name && loaded && !error && <PlaceGoneNotice name={place.name} onClose={place.back} />}
         {signedOut ? (
           <div className={`${alone} h-full text-balance`}>
             <p>{signInLabel} to talk to {assistant.own ? "Alto" : name}. Your conversations are kept in your account.</p>

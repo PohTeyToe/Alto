@@ -44,7 +44,7 @@ The page can paint before a hosted file connects. Use [`alto.ready()`](#/app-sdk
 ### Updates and restarts
 
 - `alto:check-update` asks the shell to check for a release. The response can include a status, version, build or error. A restart can replace the requesting page.
-- `alto:use` and `alto:use:reply` let the parent check recent activity, pending work and whether the app wants a chance to save.
+- `alto:use` and `alto:use:reply` let the parent check recent activity, pending work and whether the app wants a chance to save. Sent with `keys`, a number of milliseconds, to a page that replaces one the person was typing in, it keeps their letters from the app’s shortcuts for that long, until the page has a caret in a field or they press in it, and answers `keys: true`.
 - `alto:may-restart` and `alto:may-restart:reply` let the app’s [restart callbacks](#/app-sdk/updates-and-restarts) answer. The optional `saved` boolean can indicate whether it’s safe to continue.
 - `alto:restart` requests an immediate reload, for example to apply a new browser permission. On success the document goes away. `alto:restart:reply` can report failure instead.
 

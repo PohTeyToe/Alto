@@ -32,6 +32,8 @@ import { startWork } from "../lib/work";
 import { Dialog, dialogActions } from "./Dialog";
 import { ConfirmDialog } from "./HomeSheets";
 import { appFieldError, nameField, sheetLook } from "./looks";
+import { usePlaceGone } from "./PlaceGone";
+import { placeGoneText } from "../lib/place-gone";
 
 answerWith(async (key) => {
   const said = await appSays(key, true);
@@ -125,6 +127,7 @@ function filesOf(tree: FileTree | Error | undefined, { did }: ListedApp, open: (
 function Live({ app }: { app: string }) {
   const box = useRef<HTMLDivElement>(null);
   const [problem, setProblem] = useState<string>();
+  const place = usePlaceGone(() => box.current?.querySelector("iframe"), true, { keyboard: false });
   useEffect(() => {
     let gone = false;
     let stop: (() => void) | undefined;
@@ -135,7 +138,7 @@ function Live({ app }: { app: string }) {
     };
     const start = setTimeout(() => {
       setProblem(undefined);
-      void tryApp(box.current!, app, { loaded: () => {}, fail }, startWork).then(
+      void tryApp(box.current!, app, { loaded: () => {}, fail, placeGone: (of) => !gone && place.gone(of) }, startWork).then(
         (off) => (gone ? off() : void (stop = off)),
         (e: unknown) => fail(words(e)),
       );
@@ -149,7 +152,7 @@ function Live({ app }: { app: string }) {
   return (
     <>
       <div ref={box} hidden={!!problem} className="preview-live [&>iframe]:block [&>iframe]:size-full [&>iframe]:border-0 [&>iframe]:rounded-[8px]" />
-      {problem && <p className="max-w-full wrap-anywhere">{problem}</p>}
+      {problem ? <p className="max-w-full wrap-anywhere">{problem}</p> : place.name && <p role="status">{placeGoneText(place.name)}</p>}
     </>
   );
 }

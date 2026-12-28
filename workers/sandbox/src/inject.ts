@@ -239,6 +239,20 @@ function altoAgent(parent: string | null, cleanPath: typeof appPath, tokenKey: s
       // Detached; nothing to do.
     }
   };
+  // The person's caret was in the page before this one (alto:use's `keys`, for so many ms): their next letters are no
+  // shortcuts, and go nowhere until this page has its own caret in a field, or they press in it.
+  let wordsTill = 0;
+  window.addEventListener(
+    "keydown",
+    (e) => {
+      const at = e.composedPath()[0];
+      if (performance.now() >= wordsTill || e.metaKey || e.ctrlKey || (at instanceof HTMLElement && (at.isContentEditable || at.matches("input, textarea")))) return;
+      e.preventDefault();
+      e.stopImmediatePropagation();
+    },
+    { capture: true },
+  );
+  window.addEventListener("pointerdown", () => (wordsTill = 0), { capture: true, passive: true });
   const pressed = (e: Event) => {
     if (!e.isTrusted) return;
     if (e.type === "keydown") {
@@ -608,8 +622,10 @@ function altoAgent(parent: string | null, cleanPath: typeof appPath, tokenKey: s
   const onRestart = () => (window as unknown as Record<string, unknown>)["alto:on-restart"];
   window.addEventListener("message", (e) => {
     if (e.source !== window.parent || e.origin !== target) return;
-    const d = e.data as { type?: unknown; id?: unknown } | null;
-    if (d && d.type === "alto:use" && typeof d.id === "string") post({ type: "alto:use:reply", id: d.id, ...inUse(), loading: undefined, asks: typeof onRestart() === "function" });
+    const d = e.data as { type?: unknown; id?: unknown; keys?: unknown } | null;
+    const holds = d?.type === "alto:use" && typeof d.keys === "number";
+    if (holds) wordsTill = performance.now() + Math.min(d.keys as number, 10_000);
+    if (d && d.type === "alto:use" && typeof d.id === "string") post({ type: "alto:use:reply", id: d.id, ...inUse(), ...(holds && { keys: true }), loading: undefined, asks: typeof onRestart() === "function" });
     if (d && d.type === "alto:may-restart" && typeof d.id === "string") {
       const { id } = d;
       const answer = (saved?: unknown) => post({ type: "alto:may-restart:reply", id, ...(typeof saved === "boolean" && { saved }) });

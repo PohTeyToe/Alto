@@ -24,8 +24,8 @@ const ANSWER_MS = 1000;
 /** How long Update waits for the app to save. */
 const LAST_WORD_MS = 3000;
 
-/** Asks the page in `frame` one thing (`type`), which its agent answers; undefined when it doesn't in `ms`. */
-function askPage(frame: HTMLIFrameElement, type: string, ms: number): Promise<Record<string, unknown> | undefined> {
+/** Asks the page in `frame` one thing (`type`, with `more`), which its agent answers; undefined when it doesn't in `ms`. */
+function askPage(frame: HTMLIFrameElement, type: string, ms: number, more?: Record<string, unknown>): Promise<Record<string, unknown> | undefined> {
   return new Promise((resolve) => {
     const id = crypto.randomUUID();
     let origin: string;
@@ -45,7 +45,7 @@ function askPage(frame: HTMLIFrameElement, type: string, ms: number): Promise<Re
     };
     const timer = setTimeout(done, ms);
     window.addEventListener("message", heard);
-    frame.contentWindow?.postMessage({ type, id }, origin);
+    frame.contentWindow?.postMessage({ type, id, ...more }, origin);
   });
 }
 
@@ -58,6 +58,28 @@ async function askUse(frame: HTMLIFrameElement): Promise<Use | undefined> {
   // One from before it could say what it owes its host doesn't know: it stays.
   if (typeof d?.owes !== "boolean") return undefined;
   return { idle: Number(d.idle), asks: d.asks === true, text: d.text === true, placed: d.placed === true, untouched: d.untouched === true, ...(d.owes && { owes: d.dropped === true ? "dropped" : "unsent" }), ...(typeof d.waiting === "string" && { waiting: d.waiting as Waits }) };
+}
+
+/** How long the new page of an app has to put its own caret back in a field, as one does that keeps what was written; some first read their file. */
+const PLACE_BACK_MS = 3000;
+const PLACE_ASK_MS = 300;
+
+/**
+ * The page in `frame` is new, and the one before had the person's caret: `give` gives it the keyboard, and it has
+ * PLACE_BACK_MS to put a caret in a field itself. True: it did, or had one. Till then the letters that come don't reach it
+ * (inject.ts), where they would be its shortcuts. `over`: nobody waits for it any more.
+ */
+export async function placesCaret(frame: HTMLIFrameElement, give: () => void, over: () => boolean): Promise<boolean> {
+  const till = Date.now() + PLACE_BACK_MS;
+  // One of a sandbox from before this doesn't hold them back (`keys` in its answer), so it isn't given the keyboard.
+  if ((await askPage(frame, "alto:use", ANSWER_MS, { keys: PLACE_BACK_MS + PLACE_ASK_MS + ANSWER_MS }))?.keys !== true) return false;
+  if (over()) return false;
+  give();
+  while (!over() && Date.now() < till) {
+    await new Promise((go) => setTimeout(go, PLACE_ASK_MS));
+    if ((await askUse(frame))?.placed) return true;
+  }
+  return false;
 }
 
 /** The app's own word (alto.onRestart), after it had a moment to save: true, all is saved; false, not now; undefined, it leaves it to Alto. */
