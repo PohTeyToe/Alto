@@ -1,7 +1,7 @@
 // A thread of comments, and the field one is written in. From Pages.
-import { ArrowUp02Icon, Delete02Icon, MoreHorizontalIcon, PencilEdit02Icon, SmileIcon, SparklesIcon, Tick02Icon, UndoIcon } from "@hugeicons/core-free-icons";
+import { ArrowUp02Icon, Delete02Icon, MoreHorizontalIcon, PencilEdit02Icon, SmileIcon, SparklesIcon, Tick02Icon, UndoIcon, UserIcon } from "@hugeicons/core-free-icons";
 import { useLayoutEffect, useRef, useState, type FormEvent } from "react";
-import { ago } from "../ago";
+import { agoShort } from "../ago";
 import { commitFirst, composing, escapes } from "../keys";
 import { Avatar } from "./avatar";
 import { Confirm, IconButton, Item, Menu, Pop } from "./index";
@@ -10,10 +10,10 @@ import "./comments.css";
 const REACTIONS = ["👍", "❤️", "😄", "🎉", "👀", "🙏", "🔥", "✅"];
 const WHEN = new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "short" });
 
-/** `by`: who wrote it, and `mine` that it was this person, who can change it. `agent`: their assistant wrote it. `at`: when, in ms. `reactions`: for each one given, how many gave it and whether this person did. */
+/** `by`: who wrote it, without a `name` where nobody knows it, and `mine` that it was this person, who can change it. `agent`: their assistant wrote it. `at`: when, in ms. `reactions`: for each one given, how many gave it and whether this person did. */
 export interface ThreadComment {
   id: string;
-  by: { name: string; image?: string };
+  by: { name?: string; image?: string };
   mine?: boolean;
   agent?: boolean;
   at: number;
@@ -22,8 +22,20 @@ export interface ThreadComment {
   reactions?: { emoji: string; count: number; mine?: boolean }[];
 }
 
-/** Enter sends it, Shift Enter starts a line, Escape gives up, and it grows with its lines. `was`: the words it starts with. */
-export function CommentField({ label, was = "", focus, onSend, onCancel }: { label: string; was?: string; focus?: boolean; onSend: (text: string) => void; onCancel?: () => void }) {
+/** Who wrote it, as it is said: an agent's is its person's assistant. */
+export const commentAuthor = ({ by, mine, agent }: Pick<ThreadComment, "by" | "mine" | "agent">): string => (agent ? (mine ? "Your assistant" : by.name ? `${by.name}'s assistant` : "Assistant") : mine ? "You" : (by.name ?? "Someone"));
+/** The face of who wrote it. */
+export const CommentFace = ({ by, agent, size = 24 }: Pick<ThreadComment, "by" | "agent"> & { size?: number }) => <Avatar name={by.name} image={by.image} icon={agent ? SparklesIcon : by.name || by.image ? undefined : UserIcon} size={size} />;
+/** When it was written, and whether it was changed since. */
+export const CommentTime = ({ at, edited }: Pick<ThreadComment, "at" | "edited">) => (
+  <time dateTime={new Date(at).toISOString()} title={WHEN.format(at)}>
+    {agoShort(at)}
+    {edited && " · edited"}
+  </time>
+);
+
+/** Enter sends it, Shift Enter starts a line, Escape gives up, and it grows with its lines. `was`: the words it starts with. `most`: how many characters it holds. */
+export function CommentField({ label, was = "", focus, most, onSend, onCancel }: { label: string; was?: string; focus?: boolean; most?: number; onSend: (text: string) => void; onCancel?: () => void }) {
   const [text, setText] = useState(was);
   const field = useRef<HTMLTextAreaElement>(null);
   useLayoutEffect(() => {
@@ -49,6 +61,7 @@ export function CommentField({ label, was = "", focus, onSend, onCancel }: { lab
         rows={1}
         aria-label={label}
         placeholder={label}
+        maxLength={most}
         value={text}
         onChange={(e) => setText(e.target.value)}
         onKeyDown={(e) => {
@@ -62,11 +75,13 @@ export function CommentField({ label, was = "", focus, onSend, onCancel }: { lab
   );
 }
 
-/** The first comment, its answers, and a field to answer in. Each `on` is there for who can do it: with none of them it is only read. The first one's tick settles the thread, or opens it again. `me`: this person, whose face stands by the field. */
-export function CommentThread({ comments, resolved, me, onReply, onResolve, onReact, onEdit, onRemove }: {
+/** The first comment, its answers, and a field to answer in. Each `on` is there for who can do it: with none of them it is only read. The first one's tick settles the thread, or opens it again. `me`: this person, whose face stands by the field. `on`: what it is about, as "the page", for the question before a delete. `most`: how many characters a comment holds. */
+export function CommentThread({ comments, resolved, me, on, most, onReply, onResolve, onReact, onEdit, onRemove }: {
   comments: ThreadComment[];
   resolved?: boolean;
-  me: { name: string; image?: string };
+  me: ThreadComment["by"];
+  on?: string;
+  most?: number;
   onReply?: (text: string) => void;
   onResolve?: (resolved: boolean) => void;
   onReact?: (id: string, emoji: string) => void;
@@ -80,14 +95,11 @@ export function CommentThread({ comments, resolved, me, onReply, onResolve, onRe
     <div className="talk" role="group" aria-label="Comments">
       {comments.map(({ id, by, mine, agent, at, edited, text, reactions = [] }, i) => (
         <article key={id} className="talk-note">
-          <Avatar name={by.name} image={by.image} icon={agent ? SparklesIcon : undefined} size={24} />
+          <CommentFace by={by} agent={agent} />
           <div>
             <header>
-              <strong>{agent ? (mine ? "Your assistant" : `${by.name}'s assistant`) : mine ? "You" : by.name}</strong>
-              <time dateTime={new Date(at).toISOString()} title={WHEN.format(at)}>
-                {ago(at)}
-                {edited && " · edited"}
-              </time>
+              <strong>{commentAuthor({ by, mine, agent })}</strong>
+              <CommentTime at={at} edited={edited} />
               <span className="talk-acts">
                 {i === 0 && onResolve && <IconButton icon={resolved ? UndoIcon : Tick02Icon} label={resolved ? "Open again" : "Resolve"} onClick={() => onResolve(!resolved)} />}
                 {onReact && (
@@ -111,7 +123,7 @@ export function CommentThread({ comments, resolved, me, onReply, onResolve, onRe
                 )}
               </span>
             </header>
-            {editing === id ? <CommentField label="Comment" was={text} focus onSend={(to) => (setEditing(undefined), onEdit!(id, to))} onCancel={() => setEditing(undefined)} /> : <p>{text}</p>}
+            {editing === id ? <CommentField label="Comment" was={text} focus most={most} onSend={(to) => (setEditing(undefined), onEdit!(id, to))} onCancel={() => setEditing(undefined)} /> : <p>{text}</p>}
             {reactions.length > 0 && (
               <div className="talk-given">
                 {reactions.map(({ emoji, count, mine }) => (
@@ -127,12 +139,12 @@ export function CommentThread({ comments, resolved, me, onReply, onResolve, onRe
       ))}
       {onReply && !resolved && (
         <div className="talk-note">
-          <Avatar name={me.name} image={me.image} size={24} />
-          <CommentField label="Reply" onSend={onReply} />
+          <CommentFace by={me} />
+          <CommentField label="Reply…" most={most} onSend={onReply} />
         </div>
       )}
       <Confirm open={removing !== undefined} onOpenChange={(to) => !to && setRemoving(undefined)} title={thread ? "Delete this thread?" : "Delete this comment?"} action="Delete" onAction={() => onRemove!(removing!)}>
-        {thread ? "The comment and its replies go for everyone, and can't be brought back." : "It goes for everyone, and can't be brought back."}
+        {`${thread ? "The comment and its replies go" : "It goes"} for everyone${on ? ` on ${on}` : ""}, and can't be brought back.`}
       </Confirm>
     </div>
   );

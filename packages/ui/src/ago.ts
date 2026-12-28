@@ -13,6 +13,17 @@ const UNITS: [Intl.RelativeTimeFormatUnit, number, number][] = [
   ["year", 365 * 86400, Infinity],
 ];
 
+const DAY = new Intl.DateTimeFormat(undefined, { dateStyle: "medium" });
+/** The same in a few letters, where there is little room: "5m ago", "3d ago", and the day itself after a week. */
+export function agoShort(ms: number): string {
+  const s = (Date.now() - ms) / 1000;
+  if (s < 45) return "just now";
+  if (s < 3600) return `${Math.max(1, Math.round(s / 60))}m ago`;
+  if (s < 86400) return `${Math.round(s / 3600)}h ago`;
+  if (s < 7 * 86400) return `${Math.round(s / 86400)}d ago`;
+  return DAY.format(ms);
+}
+
 /** "5 minutes ago", "yesterday", "last week": how long ago `ms` (a time in ms) was; under a minute, "just now". */
 export function ago(ms: number): string {
   const s = Math.round((ms - Date.now()) / 1000);

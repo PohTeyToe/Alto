@@ -3,11 +3,11 @@
 // card right there: its comments with what is done to each, and a field to answer in. A new one is written in a card
 // at the words too. The Comments panel is the list of the threads, which goes to one. The comments are the file's
 // (doc.ts's Comment); main.tsx hands them over and sends what is done here as commands.
-import { ArrowUp02Icon, Delete02Icon, MoreHorizontalIcon, PencilEdit02Icon, Search01Icon, SmileIcon, SparklesIcon, Tick02Icon, UndoIcon, UserIcon } from "@hugeicons/core-free-icons";
-import { commitFirst, composing, escapes } from "alto-ui/keys";
-import { Avatar, Confirm, Icon, IconButton, Item, Menu, Pop } from "alto-ui/kit";
-import { useEffect, useLayoutEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
-import { COMMENTS, REACTIONS, type Comment } from "../backend/src/doc";
+import { Search01Icon } from "@hugeicons/core-free-icons";
+import { escapes } from "alto-ui/keys";
+import { commentAuthor, CommentFace, CommentField, CommentThread, CommentTime, Icon, type ThreadComment } from "alto-ui/kit";
+import { useEffect, useRef, useState, type ReactNode } from "react";
+import { COMMENTS, type Comment } from "../backend/src/doc";
 import { usePlaced } from "./placed";
 import "./comments.css";
 
@@ -16,94 +16,27 @@ export type Writer = { id: string; name?: string; image?: string; me: boolean };
 /** The words a new thread is about: some of a block's, which the person selected, and how far into the block they begin. */
 export type About = { block: string; quote?: string; from?: number };
 
-/** Who a comment is by, as it is said: an agent's is its person's assistant. */
-const nameOf = (c: Comment, by: Writer) => (c.agent ? (by.me ? "Your assistant" : by.name ? `${by.name}'s assistant` : "Assistant") : by.me ? "You" : (by.name ?? "Someone"));
-/** A day and its time, in full, for the moment a comment says only roughly. */
-const WHEN = new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "short" });
-const DAY = new Intl.DateTimeFormat(undefined, { dateStyle: "medium" });
-/** How long ago, in a few letters: a thread's head has little room beside its name and what is done to it. */
-function short(ms: number): string {
-  const s = (Date.now() - ms) / 1000;
-  if (s < 45) return "just now";
-  if (s < 3600) return `${Math.max(1, Math.round(s / 60))}m ago`;
-  if (s < 86400) return `${Math.round(s / 3600)}h ago`;
-  if (s < 7 * 86400) return `${Math.round(s / 86400)}d ago`;
-  return DAY.format(ms);
-}
-
-const Face = ({ comment, by, size }: { comment?: Comment; by: Writer; size: number }) =>
-  comment?.agent ? <Avatar icon={SparklesIcon} size={size} /> : <Avatar name={by.name} image={by.image} icon={by.name || by.image ? undefined : UserIcon} size={size} />;
-
-/** Who wrote a comment and how long ago. */
-const Head = ({ comment, by }: { comment: Comment; by: Writer }) => (
-  <>
-    <span className="comment-name">{nameOf(comment, by)}</span>
-    <time className="comment-time" dateTime={new Date(comment.at).toISOString()} title={WHEN.format(comment.at)}>
-      {short(comment.at)}
-      {comment.edited ? " · edited" : ""}
-    </time>
-  </>
-);
-
-/**
- * The field a comment is written in: Enter sends it, Shift Enter starts a line, Escape gives up (`onCancel`), and it
- * grows with its lines. `was`: the words it starts with, for a comment being changed. `focus`: the keyboard starts here.
- */
-function Field({ placeholder, was = "", focus, onSend, onCancel }: { placeholder: string; was?: string; focus?: boolean; onSend: (text: string) => void; onCancel?: () => void }) {
-  const [text, setText] = useState(was);
-  const node = useRef<HTMLTextAreaElement>(null);
-  useLayoutEffect(() => {
-    const el = node.current!;
-    el.style.height = "auto";
-    el.style.height = `${Math.min(el.scrollHeight, 126)}px`;
-  }, [text]);
-  useLayoutEffect(() => {
-    if (!focus) return;
-    const el = node.current!;
-    el.focus({ preventScroll: true });
-    el.setSelectionRange(el.value.length, el.value.length);
-  }, [focus]);
-  const send = (e?: FormEvent) => {
-    e?.preventDefault();
-    if (!text.trim() || text.trim() === was) return onCancel?.();
-    onSend(text.trim());
-    setText("");
-  };
-  return (
-    <form className="comment-field" onSubmit={send}>
-      <textarea
-        ref={node}
-        rows={1}
-        aria-label={placeholder}
-        placeholder={placeholder}
-        maxLength={COMMENTS.text}
-        value={text}
-        onChange={(e) => setText(e.target.value)}
-        onKeyDown={(e) => {
-          if (composing(e)) return;
-          if (e.key === "Enter" && !e.shiftKey) commitFirst(e) || (e.preventDefault(), send());
-          else if (escapes(e) && onCancel) (e.stopPropagation(), onCancel());
-        }}
-      />
-      <IconButton type="submit" icon={ArrowUp02Icon} label="Send" className="send" disabled={!text.trim()} />
-    </form>
-  );
-}
+/** A comment as the kit shows it. `me`: this page's own person, whose reactions are marked. */
+const shownOf = (c: Comment, by: Writer, me?: string): ThreadComment => ({
+  id: c.id,
+  by,
+  mine: by.me,
+  agent: c.agent,
+  at: c.at,
+  edited: !!c.edited,
+  text: c.text,
+  reactions: Object.entries(c.reactions ?? {}).flatMap(([emoji, from]) => (from.length ? [{ emoji, count: from.length, mine: !!me && from.includes(me) }] : [])),
+});
 
 /** The card a new comment is written in, at the words it is about. */
 export const Composer = ({ onSend, onClose }: { onSend: (text: string) => void; onClose: () => void }) => (
   <div className="pop comment-card" role="dialog" aria-label="New comment">
-    <Field placeholder="Add a comment…" focus onSend={onSend} onCancel={onClose} />
+    <CommentField label="Add a comment…" focus most={COMMENTS.text} onSend={onSend} onCancel={onClose} />
   </div>
 );
 
-/**
- * A thread, in the card at the words it is about: its comments in order, each with who wrote it and when, what
- * people answered it with, and what can be done to it; then the field to answer in. `me`: this page's own person, whose
- * face stands by that field. `canEdit`: a viewer reads it, and does nothing to it. The first comment's tick settles
- * the thread, or opens it again.
- */
-export function Thread({ first, answers, who, me, canEdit, onReply, onResolve, onReact, onEdit, onRemove }: {
+/** A thread, in the card at the words it is about. `me`: this page's own person. `canEdit`: a viewer reads it, and does nothing to it. */
+export const Thread = ({ first, answers, who, me, canEdit, onReply, onResolve, onReact, onEdit, onRemove }: {
   first: Comment;
   answers: Comment[];
   who: (author: string) => Writer;
@@ -114,85 +47,11 @@ export function Thread({ first, answers, who, me, canEdit, onReply, onResolve, o
   onReact: (id: string, reaction: string) => void;
   onEdit: (id: string, text: string) => void;
   onRemove: (id: string) => void;
-}) {
-  /** The comment whose words are being changed, and the one being deleted once the person has said so. */
-  const [editing, setEditing] = useState<string>();
-  const [deleting, setDeleting] = useState<Comment>();
-  return (
-    <div className="pop comment-card" role="dialog" aria-label="Comments">
-      {[first, ...answers].map((c) => {
-        const by = who(c.author);
-        const given = Object.entries(c.reactions ?? {}).filter(([, from]) => from.length);
-        return (
-          <div key={c.id} className="comment-msg">
-            <Face comment={c} by={by} size={24} />
-            <div className="comment-main">
-              <div className="comment-head">
-                <Head comment={c} by={by} />
-                {canEdit && (
-                  <span className="comment-acts">
-                    {c === first && <IconButton icon={first.resolved ? UndoIcon : Tick02Icon} label={first.resolved ? "Open again" : "Resolve"} size={16} onClick={() => onResolve(!first.resolved)} />}
-                    <Pop label="React" align="end" trigger={<IconButton icon={SmileIcon} label="React" size={16} />}>
-                      {(close) => (
-                        <div className="comment-reacts" role="group" aria-label="React">
-                          {REACTIONS.map((r) => (
-                            <button key={r} type="button" aria-label={r} aria-pressed={c.reactions?.[r]?.includes(me.id) ?? false} onClick={() => (close(), onReact(c.id, r))}>
-                              {r}
-                            </button>
-                          ))}
-                        </div>
-                      )}
-                    </Pop>
-                    {by.me && (
-                      <Menu label="More" width={180} align="end" trigger={<IconButton icon={MoreHorizontalIcon} label="More" size={16} />}>
-                        <Item icon={PencilEdit02Icon} onSelect={() => setEditing(c.id)}>
-                          Edit comment
-                        </Item>
-                        <Item icon={Delete02Icon} danger onSelect={() => setDeleting(c)}>
-                          {c === first ? "Delete thread" : "Delete comment"}
-                        </Item>
-                      </Menu>
-                    )}
-                  </span>
-                )}
-              </div>
-              {editing === c.id ? (
-                <Field placeholder="Comment" was={c.text} focus onSend={(text) => (setEditing(undefined), onEdit(c.id, text))} onCancel={() => setEditing(undefined)} />
-              ) : (
-                <p className="comment-text">{c.text}</p>
-              )}
-              {given.length > 0 && (
-                <div className="comment-given">
-                  {given.map(([r, from]) => (
-                    <button key={r} type="button" className="comment-reaction" aria-label={`${r} ${from.length}`} aria-pressed={from.includes(me.id)} disabled={!canEdit} onClick={() => onReact(c.id, r)}>
-                      {r}
-                      <span>{from.length}</span>
-                    </button>
-                  ))}
-                </div>
-              )}
-            </div>
-          </div>
-        );
-      })}
-      {canEdit && !first.resolved && (
-        <div className="comment-msg">
-          <Face by={me} size={24} />
-          <Field key={first.id} placeholder="Reply…" onSend={onReply} />
-        </div>
-      )}
-      <Confirm
-        open={!!deleting}
-        onOpenChange={(to) => !to && setDeleting(undefined)}
-        title={deleting?.parent ? "Delete this comment?" : "Delete this thread?"}
-        action="Delete"
-        onAction={() => deleting && onRemove(deleting.id)}
-      >
-        {deleting?.parent ? "It goes for everyone on the page, and can't be brought back." : "The comment and its replies go for everyone on the page, and can't be brought back."}
-      </Confirm>
-    </div>
-  );
-}
+}) => (
+  <div className="pop comment-card" role="dialog" aria-label="Comments">
+    <CommentThread key={first.id} comments={[first, ...answers].map((c) => shownOf(c, who(c.author), me.id))} resolved={first.resolved} me={me} on="the page" most={COMMENTS.text} {...(canEdit && { onReply, onResolve, onReact, onEdit, onRemove })} />
+  </div>
+);
 
 /** Where some words are in a block's element, as a range over its text: the place they are found nearest to `from`. */
 function rangeIn(row: HTMLElement, quote: string, from = 0): Range | undefined {
@@ -336,8 +195,8 @@ export function Marks({ root, el, threads, about, active, who, narrow, card, onO
         [...lines].map(([top, on]) => {
           const by = who(on[0]!.author);
           return (
-            <button key={on[0]!.id} type="button" className="comment-marker" aria-label={on.length > 1 ? `${on.length} comment threads` : `Comment by ${nameOf(on[0]!, by)}`} aria-pressed={on.some((t) => t.id === active)} style={{ top }} onClick={() => onOpen((on.find((t) => t.id !== active) ?? on[0]!).id)}>
-              <Face comment={on[0]} by={by} size={22} />
+            <button key={on[0]!.id} type="button" className="comment-marker" aria-label={on.length > 1 ? `${on.length} comment threads` : `Comment by ${commentAuthor(shownOf(on[0]!, by))}`} aria-pressed={on.some((t) => t.id === active)} style={{ top }} onClick={() => onOpen((on.find((t) => t.id !== active) ?? on[0]!).id)}>
+              <CommentFace by={by} agent={on[0]!.agent} size={22} />
               {on.length > 1 && <span>{on.length}</span>}
             </button>
           );
@@ -362,7 +221,7 @@ export function Threads({ comments, who, canEdit, finding, onOpen }: { comments:
   const firsts = comments.filter((c) => !c.parent);
   const answers = (first: Comment) => comments.filter((c) => c.parent === first.id);
   const said = finding ? find.trim().toLowerCase() : "";
-  const found = (first: Comment) => !said || [first, ...answers(first)].some((c) => `${c.text}\n${c.quote ?? ""}\n${nameOf(c, who(c.author))}`.toLowerCase().includes(said));
+  const found = (first: Comment) => !said || [first, ...answers(first)].some((c) => `${c.text}\n${c.quote ?? ""}\n${commentAuthor(shownOf(c, who(c.author)))}`.toLowerCase().includes(said));
   const shown = firsts.filter(found).reverse();
   const rows = (list: Comment[]) =>
     list.map((first) => {
@@ -371,10 +230,11 @@ export function Threads({ comments, who, canEdit, finding, onOpen }: { comments:
       return (
         <li key={first.id}>
           <button type="button" className="comments-row" data-settled={first.resolved ? "" : undefined} onClick={() => onOpen(first.id)}>
-            <Face comment={first} by={by} size={24} />
+            <CommentFace by={by} agent={first.agent} />
             <span className="comments-body">
               <span className="comment-head">
-                <Head comment={first} by={by} />
+                <span className="comment-name">{commentAuthor(shownOf(first, by))}</span>
+                <CommentTime at={first.at} edited={!!first.edited} />
               </span>
               {first.quote && <span className="comments-quote">{first.quote}</span>}
               <span className="comments-text">{first.text}</span>

@@ -88,129 +88,40 @@
     translate: 0 4px;
   }
 }
-.comment-msg {
-  display: flex;
-  gap: 10px;
+/* The thread in it is the kit's (alto-ui/kit/comments), with these of its own. */
+.comment-card > .talk {
+  padding: 0;
 }
-.comment-msg > .avatar {
-  flex: none;
-}
-.comments-body,
-.comment-main {
+.comment-card .talk-note > div {
   display: flex;
-  flex: 1;
   flex-direction: column;
   gap: 2px;
-  min-width: 0;
 }
-/* Beside a 24px face, its writer's name sits at the face's middle: the name, when, and at the end what is done. */
-.comment-head {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  min-width: 0;
-  height: 24px;
-}
-.comment-name {
-  overflow: hidden;
-  font-weight: 500;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.comment-time {
-  flex: none;
+.comment-card .talk-note time {
   color: var(--ink-2);
 }
-.comment-acts {
-  display: flex;
-  flex: none;
-  margin: 0 -4px 0 auto;
-}
-.comment-acts > .ib {
-  width: 24px;
-  height: 24px;
-  border-radius: 8px;
-  color: var(--ink-2);
-}
-.comment-text {
-  margin: 0;
-  overflow-wrap: anywhere;
-  white-space: pre-wrap;
-  user-select: text;
-  -webkit-user-select: text;
-}
-/* What a comment was answered with: a pill each, with how many gave it; this person's own has the blue edge. */
-.comment-given {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 4px;
+/* What a comment was answered with: this person's own has the blue edge. */
+.comment-card .talk-given {
   margin-top: 4px;
 }
-.comment-reaction {
-  display: flex;
-  align-items: center;
+.comment-card .talk-given > button {
   gap: 3px;
   height: 22px;
   padding: 0 7px 0 5px;
-  border-radius: 999px;
-  background: var(--track);
-  color: var(--ink-2);
-  font: 500 12px/16px var(--font);
 }
-.comment-reaction[aria-pressed="true"] {
+.comment-card .talk-given > button[aria-pressed="true"] {
   background: color-mix(in srgb, var(--blue) 12%, transparent);
   box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--blue) 55%, transparent);
   color: var(--ink);
 }
-.comment-reaction:not(:disabled):is(:hover, :focus-visible) {
+.comment-card .talk-given > button:not(:disabled):is(:hover, :focus-visible) {
   background: var(--press);
 }
-/* The row of what to answer with. */
-.comment-reacts {
-  display: flex;
-  gap: 2px;
-  padding: 4px;
-}
-.comment-reacts > button {
+.pop .talk-reacts > button {
   width: 30px;
   height: 30px;
   border-radius: 8px;
-  font-size: 17px;
   line-height: 1;
-}
-.comment-reacts > button:is(:hover, :focus-visible, [aria-pressed="true"]) {
-  background: var(--hover);
-}
-
-/* Where a comment is written: a field with 16px corners that grows with its lines, its send button at its foot. */
-.comment-field {
-  display: flex;
-  flex: 1;
-  align-items: flex-end;
-  gap: 6px;
-  min-width: 0;
-  padding: 4px 4px 4px 12px;
-  border-radius: 16px;
-  background: var(--surface);
-  box-shadow: inset 0 0 0 1px var(--line-2);
-}
-.comment-field > textarea {
-  flex: 1;
-  min-width: 0;
-  padding: 3px 0;
-  border: 0;
-  outline: 0;
-  overflow-y: auto;
-  background: none;
-  color: var(--ink);
-  font: inherit;
-  resize: none;
-  user-select: text;
-  -webkit-user-select: text;
-}
-.comment-field > .send {
-  width: 24px;
-  height: 24px;
 }
 
 /* The Comments panel: the threads, a row each with 8px around it and 10px corners. */
@@ -276,6 +187,31 @@
 }
 .comments-row > .avatar {
   flex: none;
+}
+.comments-body {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+/* Beside a 24px face, its writer's name sits at the face's middle: the name, and when. */
+.comment-head {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  height: 24px;
+}
+.comment-name {
+  overflow: hidden;
+  font-weight: 500;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.comment-head > time {
+  flex: none;
+  color: var(--ink-2);
 }
 /* The words a thread is about: one line of them, behind a rule of the color they are marked in on the page. */
 .comments-quote {

@@ -21,6 +21,7 @@
 // as tap's react-shim, so a hook inside the resource below runs as tap's.
 import { resource } from "@assistant-ui/tap";
 import { canWrite, statewireFile, type AltoClaims, type FileEvents, type Sql as FileSql } from "@alto-os/sdk/statewire";
+import { Here, type OpenIn } from "alto-ui/here-host";
 import { StatewireReject, useStatewireCommands, useStatewireState, type StatewireHost } from "statewire/host";
 import { useEffect, useState } from "react";
 import { tool, useMcpEvent, useMcpServer } from "statewire/mcp";
@@ -33,7 +34,7 @@ import { COMMENT, EDIT, GUIDE, READ, RESOLVE } from "./tools";
  * open twice is two of these. `where`: their caret and selection in the page, as their page last said it. None of it is
  * kept: it is who is attached.
  */
-export type Peer = { id: string; user: string; color: string; write: boolean; where?: Where };
+export type Peer = OpenIn & { color: string; where?: Where };
 export type State = Page & { comments: Comment[]; peers: Peer[] };
 /** What a list of the person's pages shows of one: the LiveWorker's `about`. */
 export type About = Pick<Page, "title" | "icon" | "pinned" | "parent">;
@@ -131,38 +132,27 @@ interface PagesFile {
 
 const PagesHost = resource((file: PagesFile) => {
   const [state] = useStatewireState<State>(() => ({ ...file.page.read(), comments: file.page.comments(), peers: [] }));
-  // Who has the page open, from each page saying so as it attaches (Statewire's context, not a command: nothing of it
-  // is kept, and it goes when the page does). The state's list is brought in step a moment later, once for all that
-  // came together.
-  const [here] = useState(() => ({ peers: new Map<StatewireHost.Attach, Peer>(), timer: undefined as ReturnType<typeof setTimeout> | undefined }));
-  const tell = () => {
-    here.timer ??= setTimeout(() => {
-      here.timer = undefined;
-      const now = [...here.peers.values()];
-      for (let i = state.peers.length - 1; i >= 0; i--) if (!now.some((p) => p.id === state.peers[i]!.id)) state.peers.splice(i, 1);
-      for (const peer of now) {
-        const was = state.peers.find((p) => p.id === peer.id);
-        if (!was) state.peers.push(peer);
-        // Where they are moves with every key: only that is brought in step, and only when it differs.
-        else if (JSON.stringify(was.where) !== JSON.stringify(peer.where)) {
-          if (peer.where) was.where = peer.where;
-          else delete was.where;
+  const [here] = useState(
+    () =>
+      new Here<Pick<Peer, "color" | "where">>((now) => {
+        for (let i = state.peers.length - 1; i >= 0; i--) if (!now.some((p) => p.id === state.peers[i]!.id)) state.peers.splice(i, 1);
+        for (const peer of now) {
+          const was = state.peers.find((p) => p.id === peer.id);
+          if (!was) state.peers.push(peer);
+          // Where they are moves with every key: only that is brought in step, and only when it differs.
+          else if (JSON.stringify(was.where) !== JSON.stringify(peer.where)) {
+            if (peer.where) was.where = peer.where;
+            else delete was.where;
+          }
         }
-      }
-    }, 0);
-  };
-  const contextChanged = (_protocol: string, said: Readonly<Record<string, unknown>>, attach: StatewireHost.Attach) => {
-    const was = here.peers.get(attach);
-    const taken = [...here.peers.values()].map((p) => p.color);
-    const color = was?.color ?? PEER_COLORS.map((c) => ({ c, n: taken.filter((t) => t === c).length })).reduce((a, b) => (b.n < a.n ? b : a)).c;
-    const id = was?.id ?? (typeof said.tab === "string" && /^[\w-]{1,64}$/.test(said.tab) && ![...here.peers.values()].some((p) => p.id === said.tab) ? said.tab : crypto.randomUUID());
-    const where = readWhere(said.where);
-    here.peers.set(attach, { id, user: attach.caller.auth ?? "", color, write: canWrite((attach.caller.claims as AltoClaims).roles), ...(where && { where }) });
-    tell();
-  };
-  const detached = (attach: StatewireHost.Attach) => {
-    if (here.peers.delete(attach)) tell();
-  };
+      }),
+  );
+  const contextChanged = (_protocol: string, said: Readonly<Record<string, unknown>>, attach: StatewireHost.Attach) =>
+    here.came(said, attach, canWrite((attach.caller.claims as AltoClaims).roles), (was, all) => {
+      const where = readWhere(said.where);
+      return { color: was?.color ?? PEER_COLORS.map((c) => ({ c, n: all.filter((p) => p.color === c).length })).reduce((a, b) => (b.n < a.n ? b : a)).c, ...(where && { where }) };
+    });
+  const detached = (attach: StatewireHost.Attach) => here.left(attach);
   const changed = useMcpEvent({
     description: "The page or its comments changed, in a browser or by an agent. Once a second at most: read it again.",
     payload: { type: "object", properties: { title: { type: "string" }, blocks: { type: "integer", description: "How many blocks it has now." } }, required: ["title", "blocks"] },

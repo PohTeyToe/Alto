@@ -2,14 +2,11 @@
 // icon as the file keeps it: an emoji as itself, a glyph as "glyph:" and its name. Under them, with an icon picked
 // already, the way to take it off.
 import { Delete02Icon } from "@hugeicons/core-free-icons";
-import { Icon, Segments, Tip } from "alto-ui/kit";
+import { EMOJI, Icon, Segments, Tip } from "alto-ui/kit";
 import { useState } from "react";
 import { GLYPHS } from "../backend/src/glyphs";
 import { Glyph, GLYPH, glyphOf } from "./glyphs";
 import "./icon-picker.css";
-
-/** The emoji a page's icon is picked from: faces, marks, work, places, nature, food, play, animals. */
-const EMOJI = "😀 😊 😎 🥳 🤔 👋 🤝 🙌 ❤️ 🔥 ⭐ ✨ 🎉 💡 📌 🎯 📝 📚 📖 📅 ✅ 📈 💼 💰 💻 🛠️ 🔬 🧪 🔒 🔑 💬 📣 🚀 🧭 🗺️ ✈️ 🏠 🏝️ ⛰️ 🌍 🌱 🌸 🌳 🌈 ☀️ 🌙 ❄️ 🌊 ☕ 🍕 🍎 🥑 🍰 🍷 🎵 🎨 🎬 📷 🎮 ⚽ 🏃 🧘 🐶 🐱 🦊 🐻 🐝 🦋 🐢 🐳 🦉 🌵".split(" ");
 
 const TABS = [{ value: "emojis", label: "Emojis" }, { value: "icons", label: "Icons" }] satisfies { value: string; label: string }[];
 

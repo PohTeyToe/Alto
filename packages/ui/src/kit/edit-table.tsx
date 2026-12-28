@@ -8,14 +8,17 @@ import "./edit-table.css";
 type At = { r: number; c: number };
 const MOST = { rows: 200, columns: 20 };
 
-/** `rows`: its cells, as many in each, the first row its headings. Without `onChange` it is only read. The row and the column the keyboard is in have a grip, whose menu inserts, moves and deletes, and Tab past the last cell makes a row. */
-export function EditTable({ label, rows, onChange }: { label: string; rows: string[][]; onChange?: (rows: string[][]) => void }) {
+/** `rows`: its cells, as many in each, the first row its headings. Without `onChange` it is only read. The row and the column the keyboard is in have a grip, whose menu inserts, moves and deletes, and Tab past the last cell makes a row. `focus`: the keyboard starts in its first cell. `onChange` answers false for rows it doesn't take. */
+export function EditTable({ label, rows, focus, onChange }: { label: string; rows: string[][]; focus?: boolean; onChange?: (rows: string[][]) => void | boolean }) {
   const node = useRef<HTMLDivElement>(null);
   /** The cell the keyboard is in, whose row and column show their grips. */
   const [at, setAt] = useState<At>();
   /** The cell the keyboard goes to once the rows are drawn again. */
   const next = useRef<At | undefined>(undefined);
   const cell = ({ r, c }: At) => node.current?.querySelector<HTMLTextAreaElement>(`[data-cell="${r}:${c}"]`);
+  useLayoutEffect(() => {
+    if (focus) cell({ r: 0, c: 0 })?.focus({ preventScroll: true });
+  }, [focus]);
   useLayoutEffect(() => {
     const to = next.current && cell(next.current);
     if (!to) return;
@@ -26,8 +29,7 @@ export function EditTable({ label, rows, onChange }: { label: string; rows: stri
   const wide = rows[0]!.length;
   /** `to`: where the keyboard goes then. */
   const change = (made: string[][], to?: At) => {
-    next.current = to;
-    onChange?.(made);
+    if (onChange?.(made) !== false) next.current = to;
   };
   const type = (r: number, c: number, words: string) => change(rows.map((row, i) => (i === r ? row.map((was, j) => (j === c ? words : was)) : row)));
   const moved = <T,>(list: T[], from: number, to: number) => {

@@ -75,6 +75,7 @@ import { AskAlto } from "alto-ui/ask-alto";
 import { commitFirst, composing } from "alto-ui/keys";
 import { copyText } from "alto-ui/clipboard";
 import { errorText } from "alto-ui/error-text";
+import { useProfiles } from "alto-ui/here";
 import { Avatar, ChoiceField, Confirm, Dialog, Fold, Icon, IconButton, Item, keep, keys, LikeButton, Line, Menu, Panel, Pop, SidebarItem, SidebarSection, Skeleton, SkeletonReveal, Sub, Switch, Tip, Toasts, useBack, useNarrow, Waiting, type AnyIcon, type Toast } from "alto-ui/kit";
 import { Bg } from "alto-ui/kit/bg";
 import { BgChoice } from "alto-ui/kit/bg-choice";
@@ -2578,22 +2579,9 @@ function Page({ worker, onSettled }: { worker: LiveWorker; onSettled: () => void
     },
     [setContext, tab],
   );
-  // Their names and pictures, asked of Alto when someone comes whose name isn't known yet. Asked once each: one Alto
-  // has no name for stays without.
-  const [known, setKnown] = useState<Record<string, { name?: string; image?: string }>>({});
   const peers = state?.peers ?? [];
-  // And the page's author's, who may not be here.
-  const unknown = [...new Set([...peers.map((p) => p.user), state?.author ?? "", ...(state?.comments ?? []).map((c) => c.author)])].filter((u) => u && !(u in known)).join(" ");
-  useEffect(() => {
-    if (!unknown) return;
-    let gone = false;
-    const asked = Object.fromEntries(unknown.split(" ").map((u) => [u, {}]));
-    worker.profiles().then(
-      (list) => !gone && setKnown((k) => ({ ...asked, ...k, ...Object.fromEntries(list.map((p) => [p.id, { name: p.name, image: p.image }])) })),
-      () => !gone && setKnown((k) => ({ ...asked, ...k })),
-    );
-    return () => void (gone = true);
-  }, [unknown, worker]);
+  // Their names and pictures, and the page's author's and its comments', who may not be here.
+  const known = useProfiles(worker, [...peers.map((p) => p.user), state?.author ?? "", ...(state?.comments ?? []).map((c) => c.author)]);
   /** Everyone the page is shared with, here now or not, for its "@" menu: read as that opens. */
   const [members, setMembers] = useState<LiveWorkerProfile[]>();
   const readMembers = useCallback(() => void worker.profiles().then(setMembers, () => setMembers((m) => m ?? [])), [worker]);

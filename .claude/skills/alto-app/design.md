@@ -154,7 +154,8 @@ Every icon button has a `label`, which is its tooltip. Give it its `shortcut` to
 `title` attribute. Something that isn't built yet is left out; only if it was asked for by name is it an `Item` with `soon`.
 
 If a piece is missing, build it in the app from the tokens. Once a second app needs it, move it to
-the kit, with an example in `apps/kit`. Its CSS is a file beside it that it imports after its other imports, so only apps
+the kit, with an example in `apps/kit`. The app it came from uses it from there in the same change, and
+keeps only what is its own. Its CSS is a file beside it that it imports after its other imports, so only apps
 that use it load it, and `all.css` lists it. Without its component a piece's classes have no look.
 
 ## Tokens

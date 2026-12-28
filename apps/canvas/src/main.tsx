@@ -12,6 +12,7 @@ import { alto, CloudError, type LiveFile, type LiveText, type LiveWorker } from 
 import { cloudTransport } from "@alto-os/sdk/statewire";
 import { useAppName } from "alto-ui/app-name";
 import { errorText } from "alto-ui/error-text";
+import { useProfiles } from "alto-ui/here";
 import { Icon, Skeleton, SkeletonReveal, Waiting, type Connection, type Toast } from "alto-ui/kit";
 import { fullNote, goneNote, sameItems, useKept } from "alto-ui/shared-kept";
 import { useCanWrite } from "alto-ui/live";
@@ -132,34 +133,7 @@ function LiveBoard({ worker, moveIn }: { worker: LiveWorker; moveIn: string[] })
   const sendMove = useMoveSend({ invoke, outbox });
   const canEdit = useCanWrite(worker);
   const [tab] = useState(() => newId());
-  const [profileNames, setProfileNames] = useState<Record<string, string>>({});
-  const peerUsers = (state?.peers ?? [])
-    .map((p) => p.user)
-    .filter((u) => u && !(u in profileNames))
-    .join(" ");
-  useEffect(() => {
-    if (!peerUsers) return;
-    let live = true;
-    void worker
-      .profiles()
-      .then((profiles) => {
-        if (!live) return;
-        const found: Record<string, string> = {};
-        for (const u of peerUsers.split(" ")) {
-          found[u] = profiles.find((p) => p.id === u)?.name ?? "";
-        }
-        setProfileNames((was) => ({ ...was, ...found }));
-      })
-      .catch(() => {
-        if (!live) return;
-        const empty: Record<string, string> = {};
-        for (const u of peerUsers.split(" ")) empty[u] = "";
-        setProfileNames((was) => ({ ...was, ...empty }));
-      });
-    return () => {
-      live = false;
-    };
-  }, [worker, peerUsers]);
+  const profiles = useProfiles(worker, (state?.peers ?? []).map((p) => p.user));
   // What the agents call themselves, where this person may see it (Canvas.agentNames); the others are an agent, unnamed.
   const [agentNames, setAgentNames] = useState<AgentNames>({});
   const agents = (state?.peers ?? []).flatMap((p) => (p.agent ? [p.id] : [])).join(" ");
@@ -203,8 +177,8 @@ function LiveBoard({ worker, moveIn }: { worker: LiveWorker; moveIn: string[] })
   const moved = useMoveIn(!!state && !shownInside, () => moveIn.map((key) => moveOf(key, worker.id, getState as () => State, sendMove)), MOVE_WORDS);
   // The others, by the names their accounts have; one whose account shows none is a guest. An agent, by its own.
   const others = useMemo(
-    () => (state?.peers ?? []).filter((p) => p.tab !== tab).map((p) => (p.agent ? { ...p, name: agentNames[p.id]?.name ?? p.name, unverified: agentNames[p.id]?.unverified } : { ...p, name: profileNames[p.user] || p.name })),
-    [state?.peers, profileNames, agentNames, tab],
+    () => (state?.peers ?? []).filter((p) => p.tab !== tab).map((p) => (p.agent ? { ...p, name: agentNames[p.id]?.name ?? p.name, unverified: agentNames[p.id]?.unverified } : { ...p, name: profiles[p.user]?.name || p.name })),
+    [state?.peers, profiles, agentNames, tab],
   );
   if (!state) return connection.degraded ? <><Waiting connection={connection} worker={worker} what="board" /><Name /></> : <Opening />;
   return (
