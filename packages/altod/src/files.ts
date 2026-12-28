@@ -613,6 +613,9 @@ function openFile(o: FilesOptions) {
         if (await runnableBuild(o, from.build)) return start(file());
         throw new FileError("build-gone", "This file's data is from a newer build of the app than this host has. Open it from an Alto that runs that build; it sends the build.", 409);
       }
+      // Another call can switch builds while server.ts reads the body after checking the class.
+      if (!record.backend?.classes.includes(row.className))
+        throw new FileError("no-class", `This app's backend has no class ${row.className}.`, 404);
       const code = await readFile(codePath(o.dataDir, row.build), "utf8");
       // A rollback journal can repair a short last page. The box opens SQLite before it accepts its first call.
       const recovering = !!row.ran && rollsBack(boxDb);
