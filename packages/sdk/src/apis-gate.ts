@@ -3,24 +3,43 @@
 // ("not-declared"), so a build whose code calls one it doesn't list fails. alto() (vite.ts) adds it instead. No export
 // of the package.
 import type { Plugin } from "vite";
-import { ApiUses } from "./apis.ts";
+import { ApiUses, type Uncommented } from "./apis.ts";
+
+/** By Vite's own parser, which says where each comment is: the rest stays as it was written. */
+export const uncommented: Uncommented = async (code, file) => {
+  const { parseSync } = await import("vite");
+  const [path, query = ""] = file.split("?");
+  const ext = /\.([cm]?[jt]sx?)$/.exec(path!)?.[1] ?? /\.([cm]?[jt]sx?)$/.exec(query)?.[1];
+  if (!ext) return code;
+  // Plain .js may hold JSX. In .ts it would be a type assertion.
+  const lang = ext.endsWith("tsx") ? "tsx" : ext.includes("t") ? "ts" : "jsx";
+  const { comments, errors } = parseSync(path!, code, { lang });
+  if (errors.length) return code;
+  let out = "";
+  let at = 0;
+  for (const { start, end } of comments) {
+    out += `${code.slice(at, start)} `;
+    at = end;
+  }
+  return out + code.slice(at);
+};
 
 /**
  * `listed` reads the manifest's alto.apis, `manifest` names the file to add to, and `done` gets what this build's code
  * calls, once it passed.
  */
 export function apisGate(name: string, { root, manifest, listed, done }: { root: string; manifest: string; listed: () => readonly string[]; done?: (uses: ApiUses) => void }): Plugin {
-  let uses = new ApiUses(root);
+  let uses = new ApiUses(root, uncommented);
   return {
     name: `${name}-apis`,
     apply: "build",
     buildStart() {
-      uses = new ApiUses(root);
+      uses = new ApiUses(root, uncommented);
     },
     transform: {
       order: "pre",
-      handler(code, id) {
-        uses.scan(code, id);
+      async handler(code, id) {
+        await uses.scan(code, id);
         return undefined;
       },
     },

@@ -24,6 +24,7 @@ import { fileURLToPath } from "node:url";
 import type { Plugin, ResolvedConfig } from "vite";
 import { manifestPath } from "../../app-bundle/src/swbn/manifest.ts";
 import { ApiUses } from "./apis.ts";
+import { uncommented } from "./apis-gate.ts";
 import { bundleBackend } from "./backend-build.ts";
 import { SERVER_MAIN, declareServer, defaultManifest, refuseOldKey } from "./default-manifest.ts";
 import { pack } from "./pack.ts";
@@ -154,13 +155,13 @@ export function alto({ out, manifest: writeManifest = true, server }: AltoPlugin
     buildStart() {
       written = false;
       generated = undefined;
-      uses = new ApiUses(config.root);
+      uses = new ApiUses(config.root, uncommented);
     },
     // The source as the app wrote it, before other plugins change it.
     transform: {
       order: "pre",
-      handler(code, id) {
-        uses?.scan(code, id);
+      async handler(code, id) {
+        await uses?.scan(code, id);
         return undefined;
       },
     },

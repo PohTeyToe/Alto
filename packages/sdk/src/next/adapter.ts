@@ -46,14 +46,14 @@
 //   as in pack()), `dist/app.wbn` by default.
 // - The bundling runs on esbuild-wasm, a dependency of @alto-os/sdk:
 //   esbuild's WebAssembly build, which has no install script to approve.
-import { build } from "esbuild-wasm";
+import { build, transform } from "esbuild-wasm";
 import type { Loader, Plugin } from "esbuild-wasm";
 import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { dirname, extname, join, relative, resolve, sep } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { inHead, linkManifest, manifestPath } from "../../../app-bundle/src/swbn/boot-manifest.ts";
-import { ApiUses } from "../apis.ts";
+import { ApiUses, type Uncommented } from "../apis.ts";
 import { SERVER_MAIN, declareServer, defaultManifest, unescapeHtml } from "../default-manifest.ts";
 import { pack } from "../pack.ts";
 import { definedValues, skippedTransforms, type NextConfig } from "./config.ts";
@@ -138,6 +138,14 @@ const nextShims: Plugin = {
     b.onResolve({ filter: /^(server-only|client-only)$/ }, () => ({ path: "empty", namespace: "alto-empty" }));
     b.onLoad({ filter: /.*/, namespace: "alto-empty" }, () => ({ contents: "", loader: "js" }));
   },
+};
+
+/** By esbuild, which writes a module without its comments once it leaves the whitespace out. */
+const uncommented: Uncommented = async (code, file) => {
+  const ext = /\.([cm]?[jt]sx?)$/.exec(file)?.[1];
+  if (!ext) return code;
+  const loader = ext.endsWith("tsx") ? "tsx" : ext.includes("t") ? "ts" : "jsx";
+  return transform(code, { loader, jsx: "preserve", minifyWhitespace: true, legalComments: "none", logLevel: "silent" }).then((r) => r.code, () => code);
 };
 
 /** What the adapter uses of @assistant-ui/x-generative-compiler. */
@@ -490,8 +498,8 @@ async function writeApp(
   }
   if (routes.length) declareServer(join(out, linked), routes.map((r) => r.pathname));
   // The Alto APIs the app's source calls, in the manifest's alto.apis: what it adds, said.
-  const uses = new ApiUses(projectDir);
-  for (const file of sourceFiles(projectDir, resolve(ctx.distDir))) uses.scan(readFileSync(file, "utf8"), file);
+  const uses = new ApiUses(projectDir, uncommented);
+  for (const file of sourceFiles(projectDir, resolve(ctx.distDir))) await uses.scan(readFileSync(file, "utf8"), file);
   const said = uses.declare(join(out, linked), out);
   if (said) warnings.push(said);
 

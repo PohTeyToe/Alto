@@ -19,6 +19,9 @@ Versions below 0.0.1 (0.0.50 and down) were published as `@assistant-ui/appos`, 
   meanwhile. It needs statewire 0.38.4: with an earlier one such a command fails with "lost", as before.
 - `backend.fetch` and `liveWorker.fetch`: a call that changes something and starts as the page goes (`pagehide`) now
   outlives the page, so an app's last save there arrives: Safari cancelled it. Up to 64 KB in all; what is longer goes as before.
+- `alto()` and `withAlto`: a comment that names an Alto API is no call of it any more. The build added the API to the
+  manifest's `alto.apis`, and people were asked for something the app doesn't use. An entry an earlier build told you to
+  add for a comment alone can go.
 
 ## 0.0.12
 

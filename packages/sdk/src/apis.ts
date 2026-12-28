@@ -46,25 +46,32 @@ const SERVER_AI = new RegExp(`${AI_GATEWAY_HOST.replace(/\./g, "\\.")}|\\bLangua
 /**
  * This package's own folder: its code names every API, and isn't the app's. Not `new URL("..", import.meta.url)`:
  * Vite's library build inlines that as a data: URL, which fileURLToPath rejects. In Alto's repo, where apps import
- * source, the host package, the bundle format (packages/app-bundle) and the shell's library both packages import from
- * are Alto's own too (a site that embeds apps imports @alto-os/host, which imports the bundle format; comments in both
- * name the APIs). Installed, NOT_APP's node_modules paths say the same.
+ * source, the host package and the shell's library both packages import from are Alto's own too (a site that embeds
+ * apps imports @alto-os/host). Installed, NOT_APP's node_modules paths say the same.
  */
 const OWN = join(dirname(fileURLToPath(import.meta.url)), "../");
-const OWN_IN_REPO = [OWN, join(OWN, "../host/"), join(OWN, "../app-bundle/"), join(OWN, "../../workers/dashboard/src/")];
+const OWN_IN_REPO = [OWN, join(OWN, "../host/"), join(OWN, "../../workers/dashboard/src/")];
 const NOT_APP = /[\\/]node_modules[\\/](?:@assistant-ui[\\/]appos(?:-host)?|@alto-os[\\/](?:sdk|host))[\\/]/;
 
 /** A module that runs: JavaScript or TypeScript, or a framework's single-file component. */
 const SCRIPT = /\.(?:[cm]?[jt]sx?|vue|svelte|astro)$/;
 
+/**
+ * A module's code without its comments, by a parser the build has: a comment that names an API calls nothing. The code
+ * as it is when the parser can't read it (a .vue file, say), so that no call is missed.
+ */
+export type Uncommented = (code: string, file: string) => string | Promise<string>;
+
 /** The APIs an app's code uses, each with where it was first seen. */
 export class ApiUses {
   readonly found = new Map<Api, { call: string; file: string }>();
   readonly root: string;
+  readonly uncommented: Uncommented;
 
   /** `root`: what the files it names are relative to. */
-  constructor(root: string) {
+  constructor(root: string, uncommented: Uncommented) {
     this.root = root;
+    this.uncommented = uncommented;
   }
 
   /**
@@ -72,12 +79,13 @@ export class ApiUses {
    * text (Vite's `?raw`), and any module that isn't script (JSON, Markdown, CSS: a transcript or doc that names an API
    * doesn't call it). An inline <script>'s module (index.html?html-proxy&index=0.js) is script.
    */
-  scan(code: string, file: string): void {
+  async scan(code: string, file: string): Promise<void> {
     if (/\?(?:.*&)?raw\b/.test(file) || !(SCRIPT.test(file) || SCRIPT.test(file.split("?")[0]))) return;
     if (file.startsWith("\0") || !isAbsolute(file) || OWN_IN_REPO.some((dir) => file.startsWith(dir)) || NOT_APP.test(file)) return;
-    for (const [api, re, call] of USES) {
-      if (!this.found.has(api) && re.test(code)) this.found.set(api, { call, file: relative(this.root, file.split("?")[0]) });
-    }
+    const uses = (text: string) => USES.filter(([api, re]) => !this.found.has(api) && re.test(text));
+    // Few modules name an API at all: only those are parsed.
+    if (!uses(code).length) return;
+    for (const [api, , call] of uses(await this.uncommented(code, file))) this.found.set(api, { call, file: relative(this.root, file.split("?")[0]) });
   }
 
   /** "ai for alto.LanguageModel in src/chat.ts", for each of `apis`. */
