@@ -1,9 +1,8 @@
-// More, a panel beside whatever page or app is open, which the top bar's last button opens (Layout.tsx): the open tabs, to go to
+// More's panel, beside whatever page or app is open, at what was picked in the menu of the top bar's last button (Layout.tsx): the open tabs, to go to
 // and to close; Customize, which changes Alto's theme, the background, which is one for them all, the top bar, the sidebar, the panels, what is of glass,
 // and what is the page's own; and Settings' panes, which open over the page. It is a sheet on a phone. Its code comes as it first opens.
 import { useEffect, useId, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import { SidebarItem } from "alto-ui/kit/sidebar";
-import { Strip } from "alto-ui/kit/strip";
 import { onAppsChanged } from "../lib/apps";
 import { pickedApp, useAssistant } from "../lib/assistant";
 import { earlierHome, restoreEarlier } from "../lib/home-sync";
@@ -30,10 +29,9 @@ const LIMITS = [272, 480] as const;
  * `tabs`: the open ones, Home first. `front`: the one shown, if a tab is. `onHome`: Home is the page, so Customize has its choices
  * (`earlier`: at the way back to the earlier Home); another page draws its own in `slot`. `over`: it lies over the page, which has no room to give it.
  */
-export function MorePanel({ open, view, onView, sheet, over, width, onWidth, onOpen, onClose, tabs, front, onPick, onHome, earlier, slot }: {
+export function MorePanel({ open, view, sheet, over, width, onWidth, onOpen, onClose, tabs, front, onPick, onHome, earlier, slot }: {
   open: boolean;
   view: MoreView;
-  onView: (view: MoreView) => void;
   sheet: boolean;
   over: boolean;
   width: number;
@@ -51,13 +49,14 @@ export function MorePanel({ open, view, onView, sheet, over, width, onWidth, onO
 }) {
   const clear = useSyncExternalStore(onThemeChanged, glassParts).panels;
   const floats = useSyncExternalStore(onThemeChanged, panelsFloat);
-  // Opened from the keyboard, it has the focus next.
+  // Opened from the keyboard, or at another view, it has the focus next.
   const body = useRef<HTMLDivElement>(null);
   useEffect(() => {
     if (open && document.activeElement?.matches(":focus-visible")) body.current?.focus({ preventScroll: true });
-  }, [open]);
+  }, [open, view]);
+  const name = MORE_VIEWS.find((v) => v.id === view)!.label;
   return (
-    <UnderPanel at="right" clear={clear} sheet={sheet} floating={over && !sheet} flat={!sheet && !over && !floats} label="More" open={open} onOpen={onOpen} width={width} limits={LIMITS} onWidth={onWidth} className={sheet ? "h-[70%] max-h-[70%]!" : ""}>
+    <UnderPanel at="right" clear={clear} sheet={sheet} floating={over && !sheet} flat={!sheet && !over && !floats} label={name} open={open} onOpen={onOpen} width={width} limits={LIMITS} onWidth={onWidth} className={sheet ? "h-[70%] max-h-[70%]!" : ""}>
       <div
         ref={body}
         className="flex-1 min-h-0 flex flex-col outline-none"
@@ -69,11 +68,8 @@ export function MorePanel({ open, view, onView, sheet, over, width, onWidth, onO
           onClose();
         }}
       >
-        <PanelHead title="More" bar={0} onClose={onClose} />
-        <div className="flex-none flex px-2 pb-2">
-          <Strip named label="More" value={view} onChange={(id) => onView(id as MoreView)} tabs={MORE_VIEWS.map((v) => ({ id: v.id, fixed: true, body: <span>{v.label}</span> }))} />
-        </div>
-        <div key={view} role="tabpanel" aria-label={MORE_VIEWS.find((v) => v.id === view)?.label} className={panelBody}>
+        <PanelHead title={name} bar={0} onClose={onClose} />
+        <div key={view} className={panelBody}>
           {view === "customize" ? (
             <Customize>
               {onHome && <HomeChoices earlier={earlier} />}

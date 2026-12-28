@@ -16,7 +16,7 @@ import { closeTab, getTabInfo, getTabs, openTab, reorderTabs, setTabInfo, setTab
 import { closeSide, isWide, openDraftBeside, openFromApp, pruneSide, setMain, sideId, useWindows } from "./lib/windows";
 import { appManifest } from "./lib/hosted";
 import { BesidePageContext, CustomizeSlot, HomeBar, TellPanePanels, roomOf, usePagePanels, type PanePanels } from "./components/PagePanels";
-import { loadMenus } from "./components/Menu";
+import { Menu, MenuItem, loadMenus } from "./components/Menu";
 import { AgentDots } from "alto-ui/kit/agent-dots";
 import { Tooltip } from "./components/Tooltip";
 import { TabMenu, showAgent } from "./tabs/TabMenu";
@@ -52,7 +52,7 @@ import { SaveDraft } from "./drafts/SaveDraft";
 import { Said } from "./components/Said";
 import { useShortcut } from "./lib/use-shortcut";
 import { useKept } from "./lib/use-kept";
-import { OPEN_MORE, type MoreView } from "./lib/more";
+import { MORE_VIEWS, OPEN_MORE, openMore, type MoreView } from "./lib/more";
 import { HOME_TAB_ID, NEW_TAB_ID, PAGE_TABS, STORE_ID, STORE_PATH, isBuiltinId, isDraftId, isPageId, isPagePane, pageTabAt } from "./tabs/tab-ids";
 import { accountNow, guestOf, useAccount } from "./lib/cloud";
 import { useBrought } from "./lib/brought";
@@ -412,7 +412,7 @@ export function Layout() {
   const barH = NATIVE_BAR ? "0px" : titleBar ? "40px" : "calc(43px + var(--safe-top))";
   const headerGlass = clear.header;
   const sidebarFloating = useSyncExternalStore(onThemeChanged, sidebarFloats);
-  // More (components/MorePanel.tsx), before the docked chat: it is there again after a reload, but on a phone, where it is a sheet, it never comes up by itself.
+  // More's panel (components/MorePanel.tsx), before the docked chat, which its menu opens: it is there again after a reload, but on a phone, where it is a sheet, it never comes up by itself.
   const [more, setMore] = useKept<{ open: boolean; view: MoreView }>("alto:more", { open: false, view: "tabs" });
   const [moreWidth, setMoreWidth] = useKept("alto:more-width", 296);
   const [moreSheet, setMoreSheet] = useState(false);
@@ -420,6 +420,7 @@ export function Layout() {
   const moreOpen = sidebar.phone ? moreSheet : more.open;
   const showMore = (open: boolean) => (setToEarlier(false), sidebar.phone ? setMoreSheet(open) : setMore((was) => ({ ...was, open })));
   const moreButton = useRef<HTMLButtonElement>(null);
+  const [moreMenu, setMoreMenu] = useState(false);
   const [moreEver, setMoreEver] = useState(moreOpen);
   if (moreOpen && !moreEver) setMoreEver(true);
   const [customizeSlot, setCustomizeSlot] = useState<HTMLElement | null>(null);
@@ -506,7 +507,7 @@ export function Layout() {
            Close (HomeTab); the open apps' tabs, the shell's own pages among them (tabs/tab-ids.ts PAGE_TABS); after the last
            one a new tab, whose page is where one goes from and searches (start/NewTabPane.tsx), so the pages have no links
            here beside their own tabs; and at its end, while there are any, Update (a new version waits), the agents pinned
-           to it (PinnedAgents) and Home's Tips; then Search (QuickOpen.tsx), all tabs (AllTabs.tsx) and More (MorePanel.tsx) as one group. It has,
+           to it (PinnedAgents) and Home's Tips; then Search (QuickOpen.tsx), all tabs (AllTabs.tsx) and More, a menu of panels (MorePanel.tsx), as one group. It has,
            with a keyboard, no button for the assistant: over an open app its keys open it (lib/assistant.ts);
            nor for the person, who is in the page's corner and the sidebar. A phone's is the same
            made for a finger: the toggle is a menu button (NavSidebar.tsx NavMenu), which has the pages too, Home's tab is
@@ -538,7 +539,16 @@ export function Layout() {
                   {/* Not over an app on a phone, where the tabs need the room. */}
                   {!(sidebar.phone && inApp && !onPane) && <IconButton icon="search-01" label="Search" tip="Search" shortcut="mod+k" aria-expanded={finding} onClick={() => !finding && setFinding(true)} />}
                   <IconButton icon="copy-01" label="All tabs" tip="All tabs" shortcut={ALL_TABS_KEY} aria-expanded={allTabs} onClick={toggleAllTabs} />
-                  <IconButton ref={moreButton} icon="more-horizontal" label="More" tip="More" aria-expanded={moreOpen} onClick={() => showMore(!moreOpen)} />
+                  <IconButton ref={moreButton} icon="more-horizontal" label="More" tip="More" aria-haspopup="menu" aria-expanded={moreMenu} onClick={() => setMoreMenu((was) => !was)} />
+                  {moreMenu && (
+                    // The panel that is open is checked, and a pick of it puts it away.
+                    <Menu label="More" anchor={moreButton.current} align="end" sideOffset={10} onClose={() => setMoreMenu(false)}>
+                      {MORE_VIEWS.map((v) => {
+                        const on = moreOpen && more.view === v.id;
+                        return <MenuItem key={v.id} icon={v.icon} checked={on} onClick={() => (on ? showMore(false) : openMore(v.id))}>{v.label}</MenuItem>;
+                      })}
+                    </Menu>
+                  )}
                 </div>
               </div>
             </div>
@@ -601,7 +611,6 @@ export function Layout() {
               <MorePanel
                 open={moreOpen}
                 view={more.view}
-                onView={(view) => setMore((was) => ({ ...was, view }))}
                 sheet={sidebar.phone}
                 over={!moreFits}
                 width={moreWidth}

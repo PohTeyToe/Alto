@@ -1,11 +1,13 @@
-/** What More has (components/MorePanel.tsx), each a tab across its top. */
+import type { IconName } from "../components/Icon";
+
+/** What More's menu has (Layout.tsx), each a panel of its own (components/MorePanel.tsx). */
 export const MORE_VIEWS = [
-  { id: "tabs", label: "Tabs" },
-  { id: "customize", label: "Customize" },
-  { id: "settings", label: "Settings" },
-] as const;
+  { id: "tabs", label: "Tabs", icon: "left-to-right-list-bullet" },
+  { id: "customize", label: "Customize", icon: "magic-wand-01" },
+  { id: "settings", label: "Settings", icon: "settings-01" },
+] as const satisfies readonly { id: string; label: string; icon: IconName }[];
 export type MoreView = (typeof MORE_VIEWS)[number]["id"];
 
 export const OPEN_MORE = "alto:open-more";
-/** Opens More, beside the page that is open, at `view`. `earlier`: at Customize's way back to the earlier Home. */
+/** Opens More's panel, beside the page that is open, at `view`. `earlier`: at Customize's way back to the earlier Home. */
 export const openMore = (view: MoreView, earlier?: boolean) => void window.dispatchEvent(new CustomEvent(OPEN_MORE, { detail: { view, earlier } }));

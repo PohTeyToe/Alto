@@ -4,19 +4,18 @@ import { abandon } from "../lib/opening";
 import { HOME_TAB_ID, NEW_TAB_ID, PAGE_TABS, isPageTabId } from "./tab-ids";
 import { closeTab, getTabPath, lastUsedTab, type useTabInfo } from "./tabs";
 import { AppIcon } from "../components/AppIcon";
-import { FileGlyph } from "../components/Glyph";
 import { Icon, type IconName } from "../components/Icon";
 
 /** The icons of the shell's pages that open as tabs, as they have them where they are listed (HeaderNav.tsx, and Agents in settings/panes.ts). */
 const PAGE_ICONS: Record<string, IconName> = { "page-agents": "robot-01", "page-explore": "discover-circle" };
 
-/** A tab's picture: its app's icon, or for a file of the app the icon of its kind, as the sidebar and Search draw a file (Glyph.tsx). */
+/** A tab's picture: its app's icon, on a file of the app too, as a browser has a site's on each of its pages. */
 export function TabIcon({ info, name, id, size }: { info: ReturnType<typeof useTabInfo>; name: string; id: string; size: number }) {
   if (id === HOME_TAB_ID) return <Icon name="home-01" size={size} />;
   // A new tab's is a plus, as Base's TabStrip has it, and a page of the shell's its own icon.
   if (id === NEW_TAB_ID) return <Icon name="add-01" size={size} />;
   if (isPageTabId(id)) return <Icon name={PAGE_ICONS[id]!} size={size} />;
-  return info?.file ? <FileGlyph app={info.file} name={name} size={size} /> : <AppIcon name={name} icon={info?.icon} appKey={info?.appKey ?? id} />;
+  return <AppIcon name={name} icon={info?.icon} appKey={info?.appKey ?? id} />;
 }
 
 /** Where a tab's link goes: an app's tab, or for one of the shell's pages the page, where the person last was in it. */

@@ -200,7 +200,7 @@ function tabInfoOf(
     name,
     icon: shown.icon,
     appKey: shown.key,
-    ...(liveFile && !isAppItself(shown, liveFile, all) && { file: { bundleId: shown.bundleId, extension: shown.extension } }),
+    file: !!liveFile && !isAppItself(shown, liveFile, all),
     error: extra?.error ?? undefined,
     dev: isDevBuild(shown),
     app: { did: shown.bundleId, name: shown.name },
