@@ -118,6 +118,8 @@ function resting(worker: Pick<LiveWorker, "info">) {
   return {
     keepCommandsOnStop: false as const,
     onChange: (connection: { status: string; message?: string }) => {
+      // Said again without a message before each new try, before `rest` looks.
+      if (connection.status === "retrying" && connection.message === undefined) return;
       refused = connection.status === "retrying" && connection.message === "HTTP 429";
       if (connection.status === "connected") dayOver = false;
     },
@@ -137,7 +139,7 @@ function resting(worker: Pick<LiveWorker, "info">) {
           document.removeEventListener("visibilitychange", over);
           done();
         };
-        const timer = setTimeout(done, dayOver ? REST_MS : Math.min(60_000, Math.max(5_000, until)));
+        const timer = setTimeout(done, (dayOver ? REST_MS : Math.min(60_000, Math.max(5_000, until))) + Math.random() * 5_000);
         if (!dayOver) return;
         addEventListener("focus", over);
         document.addEventListener("visibilitychange", over);
@@ -158,7 +160,8 @@ export async function openFile(id: string, draft: string | undefined): Promise<L
       return await alto.liveWorkers.open(id);
     } catch (e) {
       if (!draft || !(e instanceof CloudError) || e.code !== "try-again" || Date.now() + wait > until) throw e;
-      await new Promise((done) => setTimeout(done, wait));
+      // Not all pages at once: whoever can't tell may have too much to do.
+      await new Promise((done) => setTimeout(done, wait * (0.5 + Math.random())));
     }
   }
 }
