@@ -248,7 +248,11 @@ function Deck({ worker }: { worker: LiveWorker }) {
     if (!s || s.rev <= base.current.rev) return;
     const now = lf(s.text);
     // A backend from before it counted saves (a page just updated, or after a rollback) says nothing of them: then the text has to tell.
-    const took = unsure.current.findLast((sent) => (s.saves ? sent.n === s.saves[PAGE] : holds(base.current.text, sent.text, now)));
+    const took = [...unsure.current]
+      .reverse()
+      .find((sent) =>
+        s.saves ? sent.n === s.saves[PAGE] : holds(base.current.text, sent.text, now),
+      );
     const was = took?.text ?? base.current.text;
     unsure.current = [];
     const over = base.current.rev;
