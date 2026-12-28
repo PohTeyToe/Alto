@@ -60,6 +60,7 @@ export class Store {
     // So did ended (a thread's session that ended, endedSession).
     if (!sql(`PRAGMA table_info(threads)`).some((c) => c.name === "ended")) sql(`ALTER TABLE threads ADD COLUMN ended TEXT`);
     sql(`CREATE TABLE IF NOT EXISTS messages (id TEXT PRIMARY KEY, thread TEXT NOT NULL, at INTEGER NOT NULL, from_ TEXT NOT NULL, by_ TEXT, text TEXT NOT NULL, reply_to TEXT)`);
+    sql(`CREATE TABLE IF NOT EXISTS ending (id TEXT PRIMARY KEY, session TEXT NOT NULL)`);
   }
 
   state(): State {
@@ -81,7 +82,16 @@ export class Store {
       text: String(r.text),
       ...(r.reply_to !== null ? { replyTo: String(r.reply_to) } : {}),
     }));
-    return { threads, messages };
+    const ending = this.#sql(`SELECT session FROM ending ORDER BY rowid`).map((r) => JSON.parse(String(r.session)) as ThreadSession);
+    return { threads, messages, ending };
+  }
+
+  addEnding(s: ThreadSession): void {
+    this.#sql(`INSERT OR IGNORE INTO ending (id, session) VALUES (?, ?)`, s.id, JSON.stringify(s));
+  }
+
+  removeEnding(id: string): void {
+    this.#sql(`DELETE FROM ending WHERE id = ?`, id);
   }
 
   /** The session a thread is bound to, read straight from the file (the message event's filter checks it). */
@@ -243,6 +253,19 @@ const InboxHost = resource((file: InboxFile) => {
   const sameSession = (thread: Thread, saw?: string) => {
     if (thread.session && !asSeen(thread.session.id, saw)) throw new StatewireReject("That thread got another session since, so it keeps it.", { code: "changed" });
   };
+  /** A thread goes, or is archived: its session is to end, unless another thread uses it. */
+  const leave = ({ id, session }: Thread) => {
+    if (!session || state.ending.some((s) => s.id === session.id) || state.threads.some((t) => t.id !== id && t.session?.id === session.id)) return;
+    const s = { ...session };
+    file.store.addEnding(s);
+    state.ending.push(s);
+  };
+  /** One of those has ended, or is let go. */
+  const left = (id: string) => {
+    if (!state.ending.some((s) => s.id === id)) return;
+    file.store.removeEnding(id);
+    state.ending = state.ending.filter((s) => s.id !== id);
+  };
   /** The person's own call: the page or a CLI, never an agent session. */
   const person = (ctx: StatewireHost.Ctx, what: string) => {
     if (!canWrite(ctx) || sessionOf(ctx.caller)) throw new StatewireReject(`Only the inbox's person ${what}.`, { code: "forbidden" });
@@ -264,8 +287,10 @@ const InboxHost = resource((file: InboxFile) => {
     remove(id: string, saw?: string[]) {
       person(this, "deletes a thread");
       // A thread already gone answers as removed.
-      if (typeof id !== "string" || !state.threads.some((t) => t.id === id)) return { removed: String(id) };
+      const thread = state.threads.find((t) => t.id === id);
+      if (!thread) return { removed: String(id) };
       unchanged(id, saw);
+      leave(thread);
       file.store.removeThread(id);
       state.threads = state.threads.filter((t) => t.id !== id);
       state.messages = state.messages.filter((m) => m.thread !== id);
@@ -276,7 +301,8 @@ const InboxHost = resource((file: InboxFile) => {
       const thread = find(threadId);
       if (thread.archived) return { id: thread.id };
       unchanged(thread.id, saw);
-      // An archived thread has no session: the page ended or let go of it first.
+      // An archived thread has no session.
+      leave(thread);
       thread.archived = Date.now();
       delete thread.session;
       delete thread.endedSession;
@@ -296,6 +322,7 @@ const InboxHost = resource((file: InboxFile) => {
       const thread = live(find(threadId));
       const str = (v: unknown, max: number) => (typeof v === "string" ? v.slice(0, max) : "");
       if (!session || typeof session.id !== "string" || !/^as_[A-Za-z0-9_-]{22}$/.test(session.id)) throw new StatewireReject("Send the session alto.agents gave.", { code: "bad-session" });
+      if (state.ending.some((s) => s.id === session.id)) throw new StatewireReject("That session is ending. Pick another one, or start a new one.", { code: "ending" });
       const handed = thread.session?.id !== session.id;
       if (handed) sameSession(thread, saw);
       thread.session = { id: session.id, name: str(session.name, 80), host: str(session.host, 80), provider: str(session.provider, 80), by: String(this.caller.auth), at: Date.now() };
@@ -326,9 +353,10 @@ const InboxHost = resource((file: InboxFile) => {
       const me = String(this.caller.auth);
       const owner = (this.caller.claims as AltoClaims).roles.includes("owner");
       const unbound: string[] = [];
+      const over = (s: ThreadSession) => !live.includes(s.id) && (s.by !== undefined ? s.by === me : owner) && (s.at ?? 0) <= Date.now() - SETTLE_MS;
+      for (const s of [...state.ending]) if (over(s)) left(s.id);
       for (const thread of state.threads) {
-        const s = thread.session;
-        if (!s || live.includes(s.id) || (s.by !== undefined ? s.by !== me : !owner) || (s.at ?? 0) > Date.now() - SETTLE_MS) continue;
+        if (!thread.session || !over(thread.session)) continue;
         letGo(thread);
         unbound.push(thread.id);
       }
@@ -341,6 +369,7 @@ const InboxHost = resource((file: InboxFile) => {
      */
     ended(id: string) {
       if (this.caller !== commands.self) person(this, "says a session ended");
+      left(id);
       const unbound: string[] = [];
       for (const thread of state.threads) {
         if (thread.session?.id !== id) continue;

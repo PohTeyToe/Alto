@@ -15,8 +15,12 @@ export type ThreadSession = { id: string; name: string; host: string; provider: 
 export type Thread = { id: string; title: string; at: number; lastAt: number; session?: ThreadSession; archived?: number; endedSession?: ThreadSession };
 /** One message: the person's (say) or the agent's (reply), with the agent's name (`by`: "Claude Code", else its session's). */
 export type Message = { id: string; thread: string; at: number; from: "person" | "agent"; by?: string; text: string; replyTo?: string };
-/** Threads as they were made, newest first; messages oldest first. */
-export type State = { threads: Thread[]; messages: Message[] };
+/**
+ * Threads as they were made, newest first; messages oldest first. `ending`: sessions whose thread was deleted or archived,
+ * which nothing uses any more. A page of whoever bound one ends it, or lets go of one Inbox didn't start, and then says so
+ * (ended); until that is done it stands here, for the next page that opens.
+ */
+export type State = { threads: Thread[]; messages: Message[]; ending: ThreadSession[] };
 
 /** How many of a thread's newest messages a page names: with fewer, it named them all. */
 const NAMED = 20;

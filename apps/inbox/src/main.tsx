@@ -65,6 +65,7 @@ function optimistic(draft: State, command: Statewire.Command<Commands>) {
   }
   if (command.method === "ended") {
     const [id] = command.params;
+    if (draft.ending) draft.ending = draft.ending.filter((s) => s.id !== id);
     for (const t of draft.threads) {
       if (t.session?.id !== id) continue;
       t.endedSession = t.session;
@@ -138,7 +139,7 @@ function Inbox({ state, send, outbox, canEdit, connection }: { state: State; sen
   // lists the viewer's own sessions, not the file's, so one missing from it may be another editor's, still live); and
   // one that ended while the file couldn't be told is settled as the page starts (settle).
   const sessions = useSessions(
-    state.threads.some((t) => t.session),
+    state.threads.some((t) => t.session) || !!state.ending?.length,
     (id) => void run(send.ended(id)),
     async (live) => void (await send.settle(live)),
   );
@@ -149,6 +150,27 @@ function Inbox({ state, send, outbox, canEdit, connection }: { state: State; sen
     return () => timers.forEach(clearTimeout);
   }, [unused.join(" ")]);
 
+  // One whose thread was deleted or archived: the file has said yes by then, so its agent never stops for a thread that
+  // stays. One that can't be ended now is tried again, by this page or the next that opens.
+  const [tries, setTries] = useState(0);
+  const [trying] = useState(() => new Set<string>());
+  const over = canEdit ? (state.ending ?? []).flatMap(({ id }) => sessions.get(id) ?? []) : [];
+  useEffect(() => {
+    for (const { id, startedHere } of over) {
+      if (trying.has(id)) continue;
+      trying.add(id);
+      void (startedHere ? alto.agents.end(id) : alto.agents.detach(id))
+        // Not theirs to end after all: trying again wouldn't help.
+        .catch((e: unknown) => (e instanceof CloudError && e.code === "forbidden" ? undefined : endedAlready(e)))
+        .then(() => send.ended(id))
+        .then(() => void trying.delete(id))
+        .catch((e: unknown) => {
+          setToasts((all) => [...all, { id: Date.now(), text: "The thread's session couldn't be ended yet", detail: `Its agent may go on. Inbox tries again while it is open. ${errorText(e)}`, problem: true }]);
+          setTimeout(() => (trying.delete(id), setTries((n) => n + 1)), UNUSED_MS);
+        });
+    }
+  }, [over.map((s) => s.id).join(" "), tries]);
+
   const problem = (e: unknown) => setToasts([{ id: Date.now(), text: errorText(e), problem: true }]);
   /** Whether it worked; what went wrong is said. */
   const run = (work: Promise<unknown>) =>
@@ -157,8 +179,8 @@ function Inbox({ state, send, outbox, canEdit, connection }: { state: State; sen
       (e: unknown) => (problem(e), false),
     );
 
-  /** What is written in each thread's box and not sent. */
-  const [typed] = useState(() => new Map<string, string>());
+  /** What is written in each thread's box and not sent, or on its way (`sending`): it is there again when the person comes back to the thread. */
+  const [boxes, setBoxes] = useState<Record<string, Box>>({});
   /** The threads this page deleted, and those it made that the file doesn't have yet: what stands in their boxes stays there. */
   const [apart] = useState(() => new Set<string>());
   /** The thread shown last. */
@@ -166,17 +188,17 @@ function Inbox({ state, send, outbox, canEdit, connection }: { state: State; sen
   // One deleted somewhere else: what was being written there goes to a new one.
   useEffect(() => {
     if (!canEdit) return;
-    for (const [id, text] of typed) {
+    for (const [id, { text }] of Object.entries(boxes)) {
       if (apart.has(id) || !text.trim() || state.threads.some((t) => t.id === id)) continue;
-      typed.delete(id);
+      setBoxes(({ [id]: _, ...rest }) => rest);
       newThread(text, id === shown.current);
-      setToasts([{ id: Date.now(), text: "That thread was deleted since, so what you wrote is in a new one.", problem: true }]);
+      setToasts((all) => [...all, { id: Date.now(), text: "That thread was deleted since, so what you wrote is in a new one.", problem: true }]);
     }
     shown.current = thread?.id;
   });
   function newThread(text?: string, open = true) {
     const id = crypto.randomUUID();
-    if (text) typed.set(id, text);
+    if (text) setBoxes((all) => ({ ...all, [id]: { text } }));
     apart.add(id);
     void run(send.newThread(id)).then((made) => made && apart.delete(id));
     if (!open) return;
@@ -224,26 +246,28 @@ function Inbox({ state, send, outbox, canEdit, connection }: { state: State; sen
     }
   }
 
+  /** Sends what stands in `t`'s box. Once sent, the box empties, unless something new was typed in it meanwhile. */
+  async function submit(t: Thread) {
+    const sent = boxes[t.id]?.text ?? "";
+    if (!sent.trim() || boxes[t.id]?.sending) return;
+    setBoxes((all) => ({ ...all, [t.id]: { text: sent, sending: true } }));
+    const ok = await say(t, sent);
+    setBoxes((all) => {
+      const now = all[t.id];
+      return now ? { ...all, [t.id]: { text: ok && now.text === sent ? "" : now.text } } : all;
+    });
+  }
+
   /**
    * Whether `t`'s session is the viewer's own and Inbox started it, so they may end it: one of their sessions with this
    * file (alto.agents lists only theirs) that it started. Another editor's stays theirs to end.
    */
   const mayEnd = (t?: Thread) => !!t?.session && sessions.get(t.session.id)?.startedHere === true;
 
-  /** Deletes a thread; the session it started ends with it (the viewer's own: mayEnd), and is in their Trash. */
+  /** Deletes a thread; once the file has, its session ends too (state.ending), and is in the viewer's Trash. */
   async function remove(t: Thread) {
-    const s = t.session;
-    // As it is when pressed: what comes while its session ends was not seen.
-    const saw = seenIn(state, t.id);
-    if (s && mayEnd(t)) {
-      try {
-        await alto.agents.end(s.id).catch(endedAlready);
-      } catch (e) {
-        return problem(e);
-      }
-    }
     apart.add(t.id);
-    if (!(await run(send.remove(t.id, saw)))) apart.delete(t.id);
+    if (!(await run(send.remove(t.id, seenIn(state, t.id))))) apart.delete(t.id);
   }
   /** Ends `t`'s session; one already gone just lets go of the thread. */
   async function end(t: Thread) {
@@ -300,8 +324,8 @@ function Inbox({ state, send, outbox, canEdit, connection }: { state: State; sen
   const pick: SessionPick = { start: startFor, attach: attachTo, detach };
 
   /**
-   * Archives `t`, and its session ends with it: Inbox's own is ended, one it joined is let go (detached), and one
-   * another thread still uses stays. Ending one whose agent works, or may work on a computer that is offline, waits for the person to say stop it (`stop`); the
+   * Archives `t`, and once the file has, its session ends too (state.ending): Inbox's own is ended, one it joined is let
+   * go (detached), and one another thread still uses stays. Ending one whose agent works, or may work on a computer that is offline, waits for the person to say stop it (`stop`); the
    * others archive at once, since their agent goes on.
    */
   async function archive(t: Thread, stop = false) {
@@ -314,11 +338,16 @@ function Inbox({ state, send, outbox, canEdit, connection }: { state: State; sen
         const ends = !shared && live?.startedHere === true;
         // Offline: what it said before its computer went is no longer known, and it may still be at work there.
         if (ends && (live?.state === "working" || live?.state === "offline") && !stop) return setArchiving({ thread: t, offline: live.state === "offline" });
-        if (ends) await alto.agents.end(s.id).catch(endedAlready);
-        else if (!shared && live) await alto.agents.detach(s.id);
       }
-      if (t.id === thread?.id) setPicked(undefined);
-      await send.archive(t.id, saw);
+      const open = t.id === thread?.id;
+      if (open) setPicked(undefined);
+      try {
+        await send.archive(t.id, saw);
+      } catch (e) {
+        // It stays: the person is back where they were, unless they went on.
+        if (open) setPicked((now) => now ?? t.id);
+        throw e;
+      }
     } catch (e) {
       problem(e);
     }
@@ -366,7 +395,7 @@ function Inbox({ state, send, outbox, canEdit, connection }: { state: State; sen
             </div>
           </div>
         ) : (
-          thread && <ThreadView key={thread.id} thread={thread} messages={state.messages.filter((m) => m.thread === thread.id)} typed={typed} canEdit={canEdit} focus={fresh} pick={pick} state={thread.session ? sessions.get(thread.session.id)?.state : undefined} ended={!thread.session && thread.endedSession ? sessionWords(thread.endedSession) : undefined} onSay={(text) => say(thread, text)} onUnarchive={() => void run(send.unarchive(thread.id))} />
+          thread && <ThreadView key={thread.id} thread={thread} messages={state.messages.filter((m) => m.thread === thread.id)} box={boxes[thread.id] ?? EMPTY} onType={(text) => setBoxes((all) => ({ ...all, [thread.id]: { ...all[thread.id], text } }))} ending={state.ending ?? []} canEdit={canEdit} focus={fresh} pick={pick} state={thread.session ? sessions.get(thread.session.id)?.state : undefined} ended={!thread.session && thread.endedSession ? sessionWords(thread.endedSession) : undefined} onSend={() => void submit(thread)} onUnarchive={() => void run(send.unarchive(thread.id))} />
         )}
       </Panels>
       <Confirm open={!!deleting} onOpenChange={(open) => !open && setDeleting(undefined)} title="Delete this thread?" action="Delete" onAction={() => void remove(deleting!)}>
@@ -571,23 +600,21 @@ function Bar({ thread, canEdit, mayEnd, state, onAdd, onDelete, onEnd, onDetach,
  * One thread: its messages in a column that scrolls under the header, the person's on a sheet as a sticky is and the
  * agent's on the ground, and the composer floating at its foot. A thread with nothing in it yet shows its orb.
  */
-function ThreadView({ thread, messages, typed, canEdit, focus, pick, state, ended, onSay, onUnarchive }: {
+function ThreadView({ thread, messages, box: { text, sending }, onType, ending, canEdit, focus, pick, state, ended, onSend, onUnarchive }: {
   thread: Thread;
   messages: Message[];
-  /** What stands in each thread's box: it is there again when the person comes back to it. */
-  typed: Map<string, string>;
+  box: Box;
+  onType: (text: string) => void;
+  ending: ThreadSession[];
   canEdit: boolean;
   focus: number;
   pick: SessionPick;
   state?: AgentSession["state"];
   /** Its session ended: what it was called. */
   ended?: string;
-  onSay: (text: string) => Promise<boolean>;
+  onSend: () => void;
   onUnarchive: () => void;
 }) {
-  const [text, setText] = useState(() => typed.get(thread.id) ?? "");
-  useEffect(() => void (text ? typed.set(thread.id, text) : typed.delete(thread.id)), [text]);
-  const [sending, setSending] = useState(false);
   const box = useRef<HTMLTextAreaElement>(null);
   const end = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -600,18 +627,7 @@ function ThreadView({ thread, messages, typed, canEdit, focus, pick, state, ende
 
   function submit(e?: FormEvent) {
     e?.preventDefault();
-    const sent = text;
-    if (!sent.trim() || sending) return;
-    setSending(true);
-    // Once sent, the box empties, unless something new was typed in it meanwhile.
-    void onSay(sent)
-      .then((ok) => {
-        if (!ok) return;
-        setText((now) => (now === sent ? "" : now));
-        // Another thread may be open by now, and this box gone.
-        if (typed.get(thread.id) === sent) typed.delete(thread.id);
-      })
-      .finally(() => setSending(false));
+    onSend();
   }
   const onKey = (e: KeyboardEvent<HTMLTextAreaElement>) => {
     if (e.key === "Enter" && !e.shiftKey && !composing(e) && !commitFirst(e)) submit(e);
@@ -664,14 +680,18 @@ function ThreadView({ thread, messages, typed, canEdit, focus, pick, state, ende
         </div>
       ) : canEdit && (
         <form className="field composer" aria-label="Write" onSubmit={submit}>
-          <textarea ref={box} aria-label="Message" rows={1} placeholder="Write a message" maxLength={MAX_CHARS} value={text} onChange={(e) => setText(e.target.value)} onKeyDown={onKey} />
-          <SessionMenu thread={thread} pick={pick} state={state} />
+          <textarea ref={box} aria-label="Message" rows={1} placeholder="Write a message" maxLength={MAX_CHARS} value={text} onChange={(e) => onType(e.target.value)} onKeyDown={onKey} />
+          <SessionMenu thread={thread} pick={pick} state={state} ending={ending} />
           <IconButton type="submit" icon={ArrowUp02Icon} label="Send" className="send" disabled={!text.trim() || sending} />
         </form>
       )}
     </div>
   );
 }
+
+/** What stands in a thread's box. */
+type Box = { text: string; sending?: boolean };
+const EMPTY: Box = { text: "" };
 
 /** What the composer's session menu does with the open thread (Inbox's bindTo and release). */
 type SessionPick = { start: (t: Thread) => Promise<void>; attach: (t: Thread, id?: string) => Promise<void>; detach: (t: Thread) => Promise<void> };
@@ -681,14 +701,14 @@ type SessionPick = { start: (t: Thread) => Promise<void>; attach: (t: Thread, id
  * this file open (read as it opens), New session…, Another session… (Alto's picker of the person's live sessions), and
  * Detach.
  */
-function SessionMenu({ thread, pick, state }: { thread: Thread; pick: SessionPick; state?: AgentSession["state"] }) {
+function SessionMenu({ thread, pick, state, ending }: { thread: Thread; pick: SessionPick; state?: AgentSession["state"]; /** Those that can't be picked any more. */ ending: ThreadSession[] }) {
   const [open, setOpen] = useState<AgentSession[]>();
   const read = (shown: boolean) => {
     if (!shown) return;
     alto.agents.list().then(setOpen, () => setOpen([]));
   };
   const bound = thread.session;
-  const others = (open ?? []).filter((s) => s.id !== bound?.id);
+  const others = (open ?? []).filter((s) => s.id !== bound?.id && !ending.some((e) => e.id === s.id));
   return (
     <Menu
       label="Session"
