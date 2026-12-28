@@ -323,15 +323,24 @@ function Project({ worker }: { worker: LiveWorker }) {
     }
   }
 
-  /** Makes a removed file again, beside one that took its path meanwhile. */
-  async function bringBack(path: string, text: string) {
-    const id = crypto.randomUUID();
+  /**
+   * Makes a removed file again, beside one that took its path meanwhile. Whether one did is the host's to say: the toast
+   * that calls this may be older than that file. One `id` for every try, so a try whose answer was lost adds no second file.
+   */
+  async function bringBack(path: string, text: string, id: string = crypto.randomUUID()) {
     try {
-      await commands.create(id, files!.some((f) => f.path === path) ? `${path}.yours` : path, text);
+      for (let n = 0; ; n++) {
+        try {
+          await commands.create(id, n ? `${path}.yours${n > 1 ? n : ""}` : path, text);
+          break;
+        } catch (e) {
+          if (refusal(e).code !== "taken") throw e;
+        }
+      }
       setTabs((now) => [...(now ?? ids), id]);
       setFront(id);
     } catch (e) {
-      tell(errorText(e), { action: { label: "Bring back", run: () => void bringBack(path, text) } });
+      tell(errorText(e), { action: { label: "Bring back", run: () => void bringBack(path, text, id) } });
     }
   }
 
