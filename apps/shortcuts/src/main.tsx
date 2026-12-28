@@ -102,7 +102,7 @@ type FileProps = {
   state: Library;
   worker?: LiveWorker;
   connection?: Connection;
-  edit: (input: Edit) => Promise<{ rev: number }>;
+  edit: (input: Edit, leaving?: boolean) => Promise<{ rev: number }>;
   problem: string;
   /** What this device kept for the file, on its way into it. */
   moved?: Moved;
@@ -147,11 +147,11 @@ function App({ state, worker, connection, edit, problem, moved }: FileProps) {
     };
   }, [pending, unsaved, drafts.length, dialog]);
 
-  async function send(input: Edit, recover?: Shortcut | ((reason: string) => void)) {
+  async function send(input: Edit, recover?: Shortcut | ((reason: string) => void), leaving = false) {
     setPending((n) => n + 1);
     try {
       edited(state, input);
-      await edit(input);
+      await edit(input, leaving);
       return true;
     } catch (e) {
       if (typeof recover === "function") recover(message(e));
@@ -179,7 +179,7 @@ function App({ state, worker, connection, edit, problem, moved }: FileProps) {
     setDrafts((all) => put(all, { base: draft?.base ?? saved, values: { ...draft?.values, ...values } }));
   }
 
-  async function saveTyped() {
+  async function saveTyped(leaving = false) {
     if (!draft || !editable || draft.problem) return false;
     const { input, ...others } = typed;
     const values: Values = input === undefined || oversize ? others : typed;
@@ -195,7 +195,7 @@ function App({ state, worker, connection, edit, problem, moved }: FileProps) {
         const kept = newer && !newer.problem ? { ...values, ...newer.values } : { ...newer?.values, ...values };
         return put(all, { base: { ...(newer?.base ?? base), ...Object.fromEntries(Object.keys(values).map((key) => [key, base[key as keyof Values]])) }, values: kept, problem });
       });
-    });
+    }, leaving);
     return true;
   }
 

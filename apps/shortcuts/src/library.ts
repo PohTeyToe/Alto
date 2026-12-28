@@ -88,7 +88,7 @@ export function useHosted(id: string, worker: LiveWorker, moveIn: boolean) {
   // Shown once what is here went in or the person is asked: a change made before that would count as the file's own.
   const [shown, setShown] = useState(!moveIn);
   if (!shown && state && !moved.moving) setShown(true);
-  return { state: shown ? state : undefined, connection, edit: commands.edit, problem: "", moved };
+  return { state: shown ? state : undefined, connection, edit: (change: Edit) => commands.edit(change), problem: "", moved };
 }
 
 /** A file with no host yet. Serialize edits across tabs and always read the latest copy inside the lock. */
@@ -114,16 +114,18 @@ export function useDevice(id: string, local: Library) {
     return () => window.removeEventListener("storage", onStorage);
   }, [id]);
 
-  async function edit(input: Edit) {
+  /** `leaving`: the page is going, and what waits for the lock is never carried out. */
+  async function edit(input: Edit, leaving = false) {
     // Show each keystroke before the lock is granted. The last writer picks up other tabs' edits too.
     setState(edited(state, input));
     pending.current++;
     try {
-      return await navigator.locks.request(key(id), () => {
+      const save = () => {
         const next = edited(cached(id) ?? initial, input);
         localStorage.setItem(key(id), JSON.stringify(next));
         return { rev: next.rev };
-      });
+      };
+      return leaving ? save() : await navigator.locks.request(key(id), save);
     } finally {
       pending.current--;
       refresh();

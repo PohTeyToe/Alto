@@ -210,7 +210,7 @@ function Field({
   placeholder?: string;
   max?: number;
 }) {
-  const draft = useDraft(value, save);
+  const draft = useDraft(value, (_, leaving) => save(leaving));
   return (
     <div className="field">
       <input
@@ -351,7 +351,7 @@ function Parameter({
 
 type Change = (values: Partial<Shortcut>) => void;
 /** What is being typed: `type` shows it at once, for Run and Export too, and `save`, which the kit's useDraft times, sends it. */
-export type Typing = { type: Change; save: () => Promise<boolean> };
+export type Typing = { type: Change; save: (leaving?: boolean) => Promise<boolean> };
 type Editor = { shortcut: Shortcut; editable: boolean; change: Change; typing: Typing };
 
 export function tooLong(text: string) {
@@ -364,7 +364,7 @@ export function tooLong(text: string) {
 
 function Source({ shortcut, change, editable, report, typing }: Editor & { report: (toast: Toast) => void }) {
   // The kit schedules the save. Run and export need the exact, untrimmed words before it fires.
-  const draft = useDraft(shortcut.input, typing.save);
+  const draft = useDraft(shortcut.input, (_, leaving) => typing.save(leaving));
   const picker = useRef<HTMLInputElement>(null);
   const [reading, setReading] = useState(false);
   const [remove, setRemove] = useState<Change>();
