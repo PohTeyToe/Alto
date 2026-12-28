@@ -389,9 +389,10 @@ export function ShareSheet({ app, liveWorker, title: given, onClose }: { app: Ap
         </div>
       )}
       {state?.isOwner && (
-        <div className="sharing-invite-block grid gap-1.5">
-          <form className="sharing-invite flex items-center justify-stretch gap-2" onSubmit={invite} noValidate>
-            <div className={`sharing-field flex-1 min-w-0 h-8.5 flex items-center pr-1 border border-border rounded-sm bg-background focus-within:border-focus-line [&_input]:flex-1 [&_input]:h-full [&_input]:py-0 [&_input]:pr-0 [&_input]:pl-[11px] [&_input]:[border:none] [&_input]:[background:none] [&.sharing-field]:[&_input:focus-visible]:[outline:none] ${inviteError ? " invalid [&.invalid]:border-danger" : ""}`}>
+        <div className="sharing-invite-block grid grid-cols-[minmax(0,1fr)] gap-1.5">
+          {/* Where the text is large, Invite goes under the field: the field gives up its room only down to a few letters. */}
+          <form className="sharing-invite flex flex-wrap items-center justify-end gap-2" onSubmit={invite} noValidate>
+            <div className={`sharing-field flex-1 min-w-min max-w-full h-8.5 flex items-center pr-1 border border-border rounded-sm bg-background focus-within:border-focus-line [&_input]:flex-1 [&_input]:w-0 [&_input]:min-w-22 [&_input]:h-full [&_input]:py-0 [&_input]:pr-0 [&_input]:pl-[11px] [&_input]:[border:none] [&_input]:[background:none] [&.sharing-field]:[&_input:focus-visible]:[outline:none] ${inviteError ? " invalid [&.invalid]:border-danger" : ""}`}>
               <input
                 ref={whoField}
                 value={who}
