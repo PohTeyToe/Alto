@@ -13,6 +13,7 @@ import { refusedSignIn, type HostLogin } from "../lib/live-workers/host-client";
 import { AGENT_SCOPES, AGENT_VIA } from "../lib/agent-scopes";
 import { connectAddedHost, takeConnectReturn } from "../lib/dbat";
 import { ghostButton } from "./Button";
+import { SharedFilesOwned } from "./HandOver";
 import { LegalLinks } from "./LegalLinks";
 import { settingsHead, settingsHint, settingsLead } from "./looks";
 
@@ -190,6 +191,7 @@ function CloseAccount() {
             <li>Files you shared go for everyone on them. Copies others made stay, and so does what you wrote in their files.</li>
             <li>Apps you published can leave the store, but aren't deleted: other people's files run on them.</li>
           </ul>
+          {open && <SharedFilesOwned />}
           <p>
             We do it by hand, so send an email{email && <> from {email}</>}. Your sign-in also opens assistant-ui's other products: say whether to keep it.
           </p>

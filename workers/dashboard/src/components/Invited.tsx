@@ -4,6 +4,8 @@ import { useArmed } from "./useArmed";
 import { answerInvite, invites, type Invite } from "../lib/cloud";
 import { dropLiveWorkersCache } from "../lib/backend";
 import { ghostButton } from "./Button";
+import { TakeOverDialog, useHandOverAsks } from "./HandOver";
+import type { HandOverAsk } from "../lib/hand-over";
 
 const invitedError = "error text-danger mt-3 mx-0 mb-0 basis-full [.home-invited_&]:mt-0 [.home-invited_&]:mx-3 [.home-invited_&]:mb-2 [.home-invited_&]:text-ui";
 
@@ -27,6 +29,9 @@ export function Invited({ account, onAccept }: { account: string; onAccept: () =
   const armed = useArmed();
   const [error, setError] = useState<{ key: string; message: string } | null>(null);
   const keyOf = (i: Invite) => `${i.app} ${i.id}`;
+  // Files somebody asks them to take over (hand-over.ts), above the invites.
+  const [asks, answeredAsk] = useHandOverAsks(account === "signed-in", visit);
+  const [taking, setTaking] = useState<HandOverAsk>();
 
   useEffect(() => {
     // Signed out there are none to ask for (the cloud answers 401).
@@ -48,7 +53,7 @@ export function Invited({ account, onAccept }: { account: string; onAccept: () =
   }, [account, visit]);
 
   // With the last one gone, why it didn't open still shows.
-  if (list.length === 0 && !error) return null;
+  if (list.length === 0 && asks.length === 0 && !error) return null;
 
   const answer = async (i: Invite, accept: boolean) => {
     const key = keyOf(i);
@@ -85,6 +90,26 @@ export function Invited({ account, onAccept }: { account: string; onAccept: () =
     <section className="home-invited my-6 mx-0 [&_h3]:mt-0 [&_h3]:mx-0 [&_h3]:mb-2 [&_h3]:text-ui [&_h3]:font-book [&_h3]:text-muted-foreground" aria-labelledby="home-invited-title">
       <h3 id="home-invited-title">Invited</h3>
       <ul className="files list-none m-0 p-0" aria-label="Invited">
+        {asks.map((a) => {
+          const title = a.title ?? "A file";
+          return (
+            <li key={a.id} className="file-row flex items-center gap-1 rounded-sm hover:bg-subtle flex-wrap [-webkit-touch-callout:none] select-none" data-hand-over={a.file}>
+              <span className="file-row-open cursor-default focus-visible:[box-shadow:0_0_0_2px_var(--muted)]">
+                <span className="file-row-text min-w-0 grid">
+                  <span className="file-row-title overflow-hidden text-ellipsis whitespace-nowrap text-ui font-normal">{title}</span>
+                  <span className="file-row-meta overflow-hidden text-ellipsis whitespace-nowrap text-caption text-muted-foreground">
+                    {a.byHandle ? `@${a.byHandle}` : "Someone"} wants to hand this file over to you
+                  </span>
+                </span>
+              </span>
+              <span className="home-invited-actions flex gap-1.5 pr-2">
+                <button type="button" aria-haspopup="dialog" onClick={() => setTaking(a)} aria-label={`Look at ${title}`}>
+                  Look…
+                </button>
+              </span>
+            </li>
+          );
+        })}
         {list.map((i) => {
           const key = keyOf(i);
           const title = i.title ?? "A file";
@@ -116,6 +141,17 @@ export function Invited({ account, onAccept }: { account: string; onAccept: () =
           );
         })}
       </ul>
+      {taking && (
+        <TakeOverDialog
+          ask={taking}
+          onClose={() => setTaking(undefined)}
+          onDeclined={() => answeredAsk(taking)}
+          onTaken={() => {
+            answeredAsk(taking);
+            dropLiveWorkersCache(taking.app);
+          }}
+        />
+      )}
       {error && !list.some((i) => keyOf(i) === error.key) && (
         <p className={invitedError} role="alert">
           {error.message}
