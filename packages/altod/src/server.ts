@@ -330,9 +330,10 @@ async function startAltod(options: AltodOptions, startup: AsyncDisposableStack) 
   /** The cloud's check (app-runner.ts): a build whose backend dropped the file's class runs nothing for it. */
   function classGone(id: string): Response | undefined {
     const row = store.file(id);
-    const record = row && store.build(row.build)?.record;
-    if (row && record?.backend?.classes.includes(row.className)) return undefined;
-    return fail(404, "no-class", `This app's backend has no class ${row?.className ?? ""}.`);
+    if (!row) return fail(404, "no-actor", "There's no such live file here.");
+    const record = store.build(row.build)?.record;
+    if (record?.backend?.classes.includes(row.className)) return undefined;
+    return fail(404, "no-class", `This app's backend has no class ${row.className}.`);
   }
 
   async function actor(request: Request, app: string, segments: string[]): Promise<Response> {
