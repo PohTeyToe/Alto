@@ -114,6 +114,12 @@ These are diagnostic details for shell authors. The identifiers below can change
 
 For a streamed open, the boot page can send `alto:stream-range` to its service worker. `alto:stream-ended` and `alto:stream-report` let the app page collect the result. `alto:gone` can trigger an update check if the server no longer has the requested build.
 
+### Download a file from an app
+
+Use a regular link such as `<a href="/sample.txt" download="notes.txt">Save notes</a>`. Include `sample.txt` in the bundle or serve it from the app. A filename in `Content-Disposition` takes precedence over the one in the link.
+
+When someone follows a same-origin download link, the sandbox asks its service worker for the file with `alto:save-file`. The reply on the message port contains the bytes as a `Blob` and an optional filename, or an error. The browser’s **Save link as** command can skip the page script that handles the click.
+
 ### Updates and removal
 
 `alto:stage` asks the sandbox to check an update and optionally store it. `alto:staged` reports the version, build when available and whether it was applied. It doesn’t replace the current document. [Stage an update](#/host-loader/stageapp).
@@ -134,7 +140,7 @@ A change in app identity normally starts a new copy. For a verified identity mov
 
 ## Reserved paths
 
-Keep these paths out of app routes. The sandbox handles the entire `/__alto/` prefix. A network trace can show the following requests during opening, updates and removal.
+Keep these paths out of app routes. The sandbox handles the entire `/__alto/` prefix. A network trace can show the following requests during opening, downloads, updates and removal.
 
 | Path | Purpose |
 | --- | --- |
@@ -145,6 +151,7 @@ Keep these paths out of app routes. The sandbox handles the entire `/__alto/` pr
 | `/__alto/open` | Open a stored app directly |
 | `/__alto/proof` | Read an origin proof when available |
 | `/__alto/warm` | Warm a connection. A 204 response is expected. |
+| `/__alto/not-saved` | Signal a failed download to the browser. Check the app’s console for the original path and error. |
 | `/__alto/assets/` and `/__alto/fonts/` | Sandbox scripts and fonts |
 | `/__alto/companion` and `/__alto/companion-relay.js` | Start a companion and forward its bundle |
 | `/__alto/carry.html` | Transfer a copy’s data during a move |
