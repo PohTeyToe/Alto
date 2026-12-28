@@ -6,7 +6,7 @@
 // the changes the person made (path → new bytes, a blob already stored, or
 // null to delete), so stock git clones it.
 import { isGenerated, lineCounts, tooLargeToDiff } from "alto-ui/diff-counts";
-import git, { type CommitObject, type ReadCommitResult, type TagObject, type TreeEntry, type TreeObject } from "isomorphic-git";
+import git, { type CommitObject, type ReadCommitResult, type TreeEntry } from "isomorphic-git";
 import { buildBundle, parseBundle } from "./bundle";
 import { asText } from "./content";
 import type { RepoFs } from "./fs";
@@ -235,6 +235,8 @@ const infoOf = (c: Commit): CommitInfo => {
   const { name, ...rest } = madeBy(c);
   return { oid: c.oid, subject: c.commit.message.trim().split("\n")[0] ?? "", author: name, ...rest };
 };
+/** What a tag names: its first line, "object " and the id. */
+const taggedBy = (tag: Uint8Array) => new TextDecoder().decode(tag.subarray(7, 47));
 /** When it was committed, for the order of a walk: one that doesn't say comes last. */
 const committed = (c: Commit) => c.commit.committer?.timestamp || 0;
 /** One person across their commits: by email, else by name. */
@@ -645,7 +647,13 @@ export class Repo<F extends GitFs = GitFs> {
       const heads = (end < 0 ? text : text.slice(0, end)).split("\n");
       const tree = /^tree ([0-9a-f]{40})$/.exec(heads[0]!)?.[1];
       if (!tree) throw e;
-      const parent = heads.flatMap((h) => /^parent ([0-9a-f]{40})$/.exec(h)?.[1] ?? []);
+      // Only those right after the tree are its parents to git; one further down is a line it keeps and doesn't read.
+      const parent: string[] = [];
+      for (const h of heads.slice(1)) {
+        const oid = /^parent ([0-9a-f]{40})$/.exec(h)?.[1];
+        if (!oid) break;
+        parent.push(oid);
+      }
       const who = (key: string) => {
         const m = new RegExp(`^${key} (?:(.*) )?<(.*)> (\\d+) ([-+]\\d{4})$`).exec(heads.find((h) => h.startsWith(`${key} `)) ?? "");
         if (!m) return undefined;
@@ -947,15 +955,15 @@ export class Repo<F extends GitFs = GitFs> {
     const walk = async (oid: string): Promise<void> => {
       if (seen.has(oid)) return;
       seen.add(oid);
-      const obj = await git.readObject({ ...this.o, oid, format: "parsed" });
-      if (obj.type === "commit") {
-        const c = obj.object as CommitObject;
-        await walk(c.tree);
-        for (const p of c.parent) await walk(p);
-      } else if (obj.type === "tag") {
-        await walk((obj.object as TagObject).object);
-      } else if (obj.type === "tree") {
-        for (const e of obj.object as TreeObject) {
+      const { type, bytes } = await this.readObject(oid);
+      if (type === "commit") {
+        const { commit } = await this.readCommit(oid);
+        await walk(commit.tree);
+        for (const p of commit.parent) await walk(p);
+      } else if (type === "tag") {
+        await walk(taggedBy(bytes));
+      } else if (type === "tree") {
+        for (const e of readTree(bytes)) {
           if (e.type === "tree") await walk(e.oid);
           else if (e.type === "blob") seen.add(e.oid);
         }
@@ -1010,9 +1018,9 @@ export class Repo<F extends GitFs = GitFs> {
       if (seen.has(oid)) continue;
       seen.add(oid);
       if (want.has(oid)) found.add(oid);
-      const obj = await git.readObject({ ...this.o, oid, format: "parsed" }).catch(() => undefined);
-      if (obj?.type === "commit") stack.push(...(obj.object as CommitObject).parent);
-      else if (obj?.type === "tag") stack.push((obj.object as TagObject).object);
+      const type = await this.typeOf(oid);
+      if (type === "commit") stack.push(...((await this.readCommit(oid).catch(() => undefined))?.commit.parent ?? []));
+      else if (type === "tag") stack.push(taggedBy((await this.readObject(oid)).bytes));
     }
     return found;
   }
