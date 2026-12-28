@@ -7,6 +7,7 @@
 // fenced code is highlighted.
 import { Marked } from "marked";
 import { highlightFence } from "alto-ui/highlight";
+import { hasMarks, showMarks } from "alto-ui/hidden-marks";
 
 interface MarkdownHooks {
   /** The folder the document is in: relative links and images resolve against it. */
@@ -15,6 +16,39 @@ interface MarkdownHooks {
   open(path: string, section?: string): void;
   /** An image in the repository, as a URL to show it; undefined when there's none. */
   image(path: string): Promise<string | undefined>;
+}
+
+/** Why a document isn't drawn as a page: its words are for the person. */
+export class TooMuch extends Error {}
+// What a page draws of one at most. Each is far past what people write, and a small file can ask for far more: a table's
+// rows are filled up to its header's columns, so 7 KB made 10 MB.
+const SOURCE_MAX = 256 * 1024;
+const CELLS_MAX = 20_000;
+const HTML_MAX = 2 * 1024 * 1024;
+const DEPTH_MAX = 100;
+
+/** How many cells its tables come to at most: each line that could be the one under a header, times the lines up to a blank one. */
+function cellsIn(source: string): number {
+  const lines = source.split("\n");
+  let cells = 0;
+  let columns = 0;
+  for (const line of lines) {
+    if (!line.trim()) columns = 0;
+    else if (line.includes("|") && line.includes("-") && /^[\s>*+\d.)|:-]+$/.test(line)) columns = Math.max(columns, line.split("|").length);
+    cells += columns;
+  }
+  return cells;
+}
+
+/** How deep its quotes and lists are in each other. A browser stops at 512, and shows nothing of what is further in. */
+function depthOf(html: string): number {
+  let depth = 0;
+  let most = 0;
+  for (const [, end] of html.matchAll(/<(\/?)(?:blockquote|[uo]l)\b/g)) {
+    depth = Math.max(0, depth + (end ? -1 : 1));
+    most = Math.max(most, depth);
+  }
+  return most;
 }
 
 /** Tags kept as they are. Anything else unknown keeps its text and loses the tag. */
@@ -183,8 +217,10 @@ function image(img: HTMLImageElement, hooks: MarkdownHooks) {
   });
 }
 
-/** Markdown as a sanitized fragment, ready to put in a `.markdown` element. */
+/** Markdown as a sanitized fragment, ready to put in a `.markdown` element. Throws where it can't be one: TooMuch says why, and marked may run out of stack first. */
 export function renderMarkdown(source: string, hooks: MarkdownHooks): DocumentFragment {
+  if (source.length > SOURCE_MAX) throw new TooMuch("This file is too large to show as a page. This is its text.");
+  if (cellsIn(source) > CELLS_MAX) throw new TooMuch("A table in this file is too large to show. This is its text.");
   /** The ids given so far, and the next suffix to try for each base. */
   const used = new Set<string>();
   const ids = new Map<string, number>();
@@ -207,7 +243,13 @@ export function renderMarkdown(source: string, hooks: MarkdownHooks): DocumentFr
   });
   const template = document.createElement("template");
   // Parsed inert: nothing in a template runs or loads.
-  template.innerHTML = md.parse(source, { async: false });
+  const html = md.parse(source, { async: false });
+  if (html.length > HTML_MAX) throw new TooMuch("This file is too large to show as a page. This is its text.");
+  if (depthOf(html) > DEPTH_MAX) throw new TooMuch("This file's quotes or lists go too deep to show as a page. This is its text.");
+  template.innerHTML = html;
+  // First, and by the prototype's own function: a form's fields stand in for its properties (<input name="remove">), so
+  // nothing below can ask a form anything.
+  for (const form of template.content.querySelectorAll("form")) Element.prototype.remove.call(form);
   sanitize(template.content, hooks);
   // Tables scroll sideways on narrow screens.
   for (const t of template.content.querySelectorAll("table")) {
@@ -216,6 +258,9 @@ export function renderMarkdown(source: string, hooks: MarkdownHooks): DocumentFr
     t.replaceWith(wrap);
     wrap.append(t);
   }
+  // What people copy into a terminal says what is in it.
+  for (const which of ["code, kbd, samp", "pre"])
+    for (const code of template.content.querySelectorAll(which)) if (hasMarks(code.textContent ?? "")) code.textContent = showMarks(code.textContent!);
   for (const code of template.content.querySelectorAll<HTMLElement>("pre > code[class^='language-']")) {
     const lang = code.className.slice("language-".length);
     const text = code.textContent ?? "";

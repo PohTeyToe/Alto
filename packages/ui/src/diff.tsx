@@ -7,6 +7,7 @@ import { diffWordsWithSpace, structuredPatch } from "diff";
 import { memo, useMemo, useState, type CSSProperties, type ReactNode } from "react";
 import { cn } from "./cn";
 import { tooLargeToDiff } from "./diff-counts";
+import { hasMarks, MARKS_NOTE, showMarks } from "./hidden-marks";
 
 export interface DiffLine {
   kind: "hunk" | "add" | "del" | "same";
@@ -236,9 +237,11 @@ export const DIFF_ROWS = 2000;
  * hunk under a header saying where it starts, each line with both its numbers, tinted, a changed line's changed words
  * marked (wordsIn), long lines wrapped. Every row says its kind (data-kind: hunk, add, del, same); a line says its place
  * in the new text (data-line; a removed line, the place it left), which Blueprints quotes a selection by. No rows at all
- * say "No line changes."
+ * say "No line changes." Hidden direction marks are shown (alto-ui/hidden-marks), and a line above says so.
  */
-export function DiffRows({ lines }: { lines: readonly DiffLine[] }) {
+export function DiffRows({ lines: given }: { lines: readonly DiffLine[] }) {
+  const marked = useMemo(() => given.some((l) => hasMarks(l.text)), [given]);
+  const lines = useMemo(() => (marked ? given.map((l) => ({ ...l, text: showMarks(l.text) })) : given), [given, marked]);
   const [chunks, setChunks] = useState(1);
   // Another diff opens at its first chunk again.
   const [shownLines, setShownLines] = useState(lines);
@@ -257,6 +260,7 @@ export function DiffRows({ lines }: { lines: readonly DiffLine[] }) {
   const left = lines.length - shown;
   return (
     <div className="font-mono text-meta leading-5" style={{ "--diff-num": width } as CSSProperties}>
+      {marked && <p className="border-b px-3 py-2 font-sans text-muted-foreground">{MARKS_NOTE}</p>}
       {Array.from({ length: Math.ceil(shown / DIFF_ROWS) }, (_, c) => (
         <Rows key={c} lines={lines} from={c * DIFF_ROWS} />
       ))}

@@ -19,4 +19,7 @@ export function formatSize(n: number): string {
 const IMAGES: Record<string, string> = { png: "image/png", jpg: "image/jpeg", jpeg: "image/jpeg", gif: "image/gif", webp: "image/webp", svg: "image/svg+xml", ico: "image/x-icon" };
 
 /** An image type to preview the file as, by its extension. */
-export const imageType = (path: string) => IMAGES[path.slice(path.lastIndexOf(".") + 1).toLowerCase()];
+export const imageType = (path: string): string | undefined => {
+  const ext = path.slice(path.lastIndexOf(".") + 1).toLowerCase();
+  return Object.hasOwn(IMAGES, ext) ? IMAGES[ext] : undefined;
+};

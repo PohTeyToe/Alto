@@ -360,7 +360,7 @@ export class Repo<F extends GitFs = GitFs> {
       // From an earlier commit's answer: what each newer commit changed in the folder, oldest first, the newest winning.
       const since = await this.since<Record<string, CommitInfo>>(commit, key);
       if (since) {
-        const out = { ...since.base };
+        const out: Record<string, CommitInfo> = Object.assign(Object.create(null), since.base);
         let before = await folder(since.after[0].commit.parent[0]);
         for (const c of since.after) {
           const mine = await folder(c.oid);
@@ -370,7 +370,8 @@ export class Repo<F extends GitFs = GitFs> {
         return Object.fromEntries(Object.entries(out).filter(([name]) => before?.entries.has(name)));
       }
       const left = new Set((await folder(commit))?.entries.keys());
-      const out: Record<string, CommitInfo> = {};
+      // With no prototype: a file may be named __proto__.
+      const out: Record<string, CommitInfo> = Object.create(null);
       // Each commit's names still looked for in it: past a parent an entry is the same in, only that parent (git's
       // history simplification), so a merge that kept one side's version never credits the other side's.
       // Only commits passed on to are queued, each with its names (again, if more come after it was looked at: clock

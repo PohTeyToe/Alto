@@ -142,6 +142,7 @@ written under it.
 | let people try an app, and read its code | `Sandbox` from `alto-ui/kit/sandbox`, with the app's `icon` and its `files`. Code that isn't trusted runs in an iframe with a `sandbox` of its own |
 | show how long each step of a run took | `TraceWaterfall` with a span for each step |
 | say something that stays true, in the page | `Notice`, its `tone` `info`, `good`, `warning` or `problem`, with one action, or two where each is a way on. One at a time where you can. For text a file refused, `Unsaved` (`alto-ui/unsaved`) |
+| draw what other people wrote (a file, a README, a row of theirs) | `Boundary` (`alto-ui/boundary`) round each: one that can't be drawn says so in its place, and the page stays. Without one, React takes the whole page away. Code and names from others go through `showMarks` (`alto-ui/hidden-marks`) |
 | give an assistant a face | `Orb` from `alto-ui/kit/orb`, with its name as the `seed` and half its size as the `radius`. One large one to a page |
 | let people pick a wallpaper (a cover, a card's picture) | `BgChoice` from `alto-ui/kit/bg-choice`, in a `Pop`; `bgGradient(bgColors(name, dark))` from `alto-ui/kit/bg-colors` draws the one picked, small |
 | put color behind a page, as a wallpaper | `Bg` from `alto-ui/kit/bg`, with its `name` (one of `BACKGROUNDS`, or any name) and `dark` for its dark look. It fills what it is put in. `motion` off holds it still. One to a page; `swatch` for a small picture of it |

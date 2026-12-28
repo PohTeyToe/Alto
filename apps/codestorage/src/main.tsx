@@ -93,13 +93,15 @@ import { highlight } from "alto-ui/highlight";
 import { ownKept, type Own } from "alto-ui/own-kept";
 import { filesFromPick, filesFromZip, nameFrom } from "./importer";
 import { CommitsChart, ContributorsList, LanguageBar } from "./insights";
-import { renderMarkdown, scrollToSection } from "./markdown";
+import { renderMarkdown, scrollToSection, TooMuch } from "./markdown";
 import { bringIn, MoveFailed } from "./move";
 import { ServerRepo, type GitToken } from "./server";
 import { channel, deleteRepo, getMeta, hasRepo, loadFiles, openFs, putMeta, type RepoMeta } from "./store";
 import { blobId, claim, DOUBT, isNothing, movedOut, nothing, notTheirs, pageLock, part, same, since, unclaimed, write, type Kept, type Staged } from "./staged";
 import { ago } from "alto-ui/ago";
-import { Avatar, fullDate, plural, When } from "./ui";
+import { Boundary } from "alto-ui/boundary";
+import { hasMarks, MARKS_NOTE, showMarks } from "alto-ui/hidden-marks";
+import { Avatar, dayOf, fullDate, isTime, plural, When } from "./ui";
 
 type View = "code" | "history" | "branches" | "insights" | "clone" | "repos";
 /** Changes not committed yet: a path's new bytes, or null for deleted. */
@@ -193,7 +195,7 @@ function redraw() {
 }
 
 function say(text: string, ms = 2400) {
-  status = text;
+  status = showMarks(text);
   redraw();
   clearTimeout(statusTimer);
   if (ms) statusTimer = setTimeout(() => ((status = ""), redraw()), ms);
@@ -447,7 +449,7 @@ async function movedUnder(tip: string | undefined): Promise<Map<string, string |
   return new Map(now.filter(([p, oid]) => oid !== bases.get(p)));
 }
 
-const named = (paths: string[]) => (paths.length > 3 ? `${paths.slice(0, 3).join(", ")} and ${paths.length - 3} more` : paths.join(", "));
+const named = (paths: string[]) => showMarks(paths.length > 3 ? `${paths.slice(0, 3).join(", ")} and ${paths.length - 3} more` : paths.join(", "));
 
 /** Counts edits kept, undone or dropped: one finishing after a later one (a slow ⌘S, then another) stages nothing. */
 let edits = 0;
@@ -800,7 +802,7 @@ const STATUS_BADGE: Record<Status, string> = {
 };
 const BADGE = "rounded-full bg-foreground/[0.06] px-2 py-px text-caption font-medium text-muted-foreground";
 
-const summary = (c: Commit) => c.commit.message.trim().split("\n")[0] || "(no message)";
+const summary = (c: Commit) => showMarks(c.commit.message.trim().split("\n")[0]!) || "(no message)";
 const Grow = () => <span className="flex-1" />;
 const Dot = () => <span aria-hidden>·</span>;
 
@@ -827,6 +829,34 @@ const Box = ({ head, children, label, className }: { head?: ReactNode; children?
   </section>
 );
 
+/** How many rows of a list are drawn at first, and with each press for more: a repository may hold any number of files. */
+const ROWS = 1000;
+/** Calls `row` where a Boundary round it is in time: one that throws in the list's own drawing takes the list with it. */
+const Drawn = ({ row }: { row: () => ReactNode }) => row();
+/** `of` as `row` draws each, ROWS at a time; one that can't be drawn says so in its own place. */
+function Rows<T>({ of, name, row, more }: { of: readonly T[]; name: (one: T) => string; row: (one: T) => ReactNode; more: (button: ReactNode) => ReactNode }) {
+  const [n, setN] = useState(ROWS);
+  const left = of.length - n;
+  return (
+    <>
+      {of.slice(0, n).map((one) => (
+        <Boundary key={name(one)} of={one}>
+          <Drawn row={() => row(one)} />
+        </Boundary>
+      ))}
+      {left > 0 &&
+        more(
+          <Button variant="ghost" size="sm" className="text-muted-foreground" onClick={() => setN(n + ROWS)}>
+            {left > ROWS ? `Show ${ROWS.toLocaleString("en")} more (${left.toLocaleString("en")} left)` : `Show the last ${left.toLocaleString("en")}`}
+          </Button>,
+        )}
+    </>
+  );
+}
+
+/** Above a text that has hidden direction marks. */
+const Marks = () => <p className={cn(NOTE, "border-b border-foreground/[0.06] px-4 py-2")}>{MARKS_NOTE}</p>;
+
 /** A box that says there's nothing here. */
 const Empty = ({ children }: { children: ReactNode }) => <div className={EMPTY}>{children}</div>;
 
@@ -852,7 +882,7 @@ function BranchPicker() {
       <PopoverTrigger asChild>
         <Button variant="outline" size="sm" title="Switch branches" className="max-w-56">
           <GitBranch />
-          <span className="truncate font-mono">{branch}</span>
+          <span className="truncate font-mono">{showMarks(branch)}</span>
           <ChevronDown className="text-muted-foreground" />
         </Button>
       </PopoverTrigger>
@@ -874,7 +904,7 @@ function BranchPicker() {
           {list.map((b) => (
             <button key={b} type="button" className={POP_ITEM} onClick={() => choose(b)}>
               {b === branch ? <Check /> : <span className="size-4 shrink-0" />}
-              <span className="truncate font-mono">{b}</span>
+              <span className="truncate font-mono">{showMarks(b)}</span>
               {b === defaultBranch && <span className={cn(BADGE, "ml-auto")}>default</span>}
             </button>
           ))}
@@ -896,7 +926,7 @@ function Crumbs({ p, file, tail }: { p: string; file: boolean; tail?: ReactNode 
   return (
     <nav aria-label="Path" className="flex min-w-0 flex-wrap items-center gap-1 text-body">
       <button type="button" className={cn(LINK, "font-semibold text-brand")} onClick={() => openPath("", false)}>
-        {meta.name}
+        {showMarks(meta.name)}
       </button>
       {segs.map((s, i) => {
         const last = i === segs.length - 1 && !tail;
@@ -904,10 +934,10 @@ function Crumbs({ p, file, tail }: { p: string; file: boolean; tail?: ReactNode 
           <span key={i} className="contents">
             {slash}
             {last ? (
-              <strong className={cn("font-semibold", file && "break-all")}>{s}</strong>
+              <strong className={cn("font-semibold", file && "break-all")}>{showMarks(s)}</strong>
             ) : (
               <button type="button" className={cn(LINK, "text-brand")} onClick={() => openPath(segs.slice(0, i + 1).join("/"), false)}>
-                {s}
+                {showMarks(s)}
               </button>
             )}
           </span>
@@ -935,7 +965,7 @@ function LatestLine({ target, file = false }: { target: string; file?: boolean }
   }, [at, target]);
   if (!at) return <span className="text-muted-foreground">No commits yet</span>;
   const history = (
-    <Button variant="ghost" size="sm" className="ml-auto" title={target ? `Commits that changed ${target}` : "Every commit on this branch"} onClick={() => openHistory(target, file)}>
+    <Button variant="ghost" size="sm" className="ml-auto" title={target ? `Commits that changed ${showMarks(target)}` : "Every commit on this branch"} onClick={() => openHistory(target, file)}>
       <History />
       {target ? (
         "History"
@@ -954,8 +984,8 @@ function LatestLine({ target, file = false }: { target: string; file?: boolean }
   return (
     <span className="flex min-w-0 flex-1 items-center gap-2">
       <Avatar name={a.name} email={a.email} />
-      <span className="shrink-0 font-medium">{a.name}</span>
-      <button type="button" className={cn(LINK, "min-w-0 truncate text-muted-foreground hover:text-foreground")} title={last.commit.message.trim()} onClick={() => openCommit(last.oid)}>
+      <span className="shrink-0 font-medium">{showMarks(a.name)}</span>
+      <button type="button" className={cn(LINK, "min-w-0 truncate text-muted-foreground hover:text-foreground")} title={showMarks(last.commit.message.trim())} onClick={() => openCommit(last.oid)}>
         {summary(last)}
       </button>
       <Grow />
@@ -1003,7 +1033,7 @@ async function listing(dir: string): Promise<Row[]> {
 
 function AddMenu({ dir }: { dir: string }) {
   if (!canWrite) return null;
-  const into = dir ? ` into ${dir}/` : "";
+  const into = dir ? ` into ${showMarks(dir)}/` : "";
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
@@ -1117,18 +1147,17 @@ function useLastCommits(dir: string) {
 
 function Files({ dir, rows }: { dir: string; rows: Row[] }) {
   const last = useLastCommits(dir);
-  const row = (key: string, name: ReactNode, open: () => void, msg: ReactNode, time: ReactNode, st?: Status) => (
-    <li key={key} className={cn("grid min-h-row grid-cols-[minmax(0,14rem)_minmax(0,1fr)_auto] items-center gap-4 px-4 py-1.5 max-sm:grid-cols-[minmax(0,1fr)_auto]", ITEM_CLICK)} onClick={(e) => !(e.target as Element).closest("button") && open()}>
+  const row = (name: ReactNode, open: () => void, msg: ReactNode, time: ReactNode, st?: Status) => (
+    <li className={cn("grid min-h-row grid-cols-[minmax(0,14rem)_minmax(0,1fr)_auto] items-center gap-4 px-4 py-1.5 max-sm:grid-cols-[minmax(0,1fr)_auto]", ITEM_CLICK)} onClick={(e) => !(e.target as Element).closest("button") && open()}>
       {name}
       <span className={cn("min-w-0 truncate", NOTE, "max-sm:hidden")}>{msg}</span>
       <span className={cn(NOTE, "text-right", st && "sm:hidden")}>{time}</span>
     </li>
   );
   return (
-    <ul aria-label={dir ? `Files in ${dir}` : "Files"} className={LIST}>
+    <ul aria-label={dir ? `Files in ${showMarks(dir)}` : "Files"} className={LIST}>
       {dir &&
         row(
-          "..",
           <span className="flex items-center gap-2.5">
             <Folder className="size-4 shrink-0 fill-brand/15 text-brand" />
             <button type="button" aria-label="Up to the parent folder" className={LINK} onClick={() => openPath(parentDir(dir), false)}>
@@ -1139,33 +1168,38 @@ function Files({ dir, rows }: { dir: string; rows: Row[] }) {
           "",
           "",
         )}
-      {rows.map((r) => {
-        const info = r.status ? undefined : last[r.name];
-        const Icon = r.folder ? Folder : FileIcon;
-        return row(
-          r.name,
-          <span className="flex min-w-0 items-center gap-2.5">
-            <Icon className={cn("size-4 shrink-0", r.folder ? "fill-brand/15 text-brand" : "text-muted-foreground")} />
-            <button type="button" title={r.path} className={cn(LINK, "truncate", r.status && STATUS_TEXT[r.status], r.status === "deleted" && "line-through")} onClick={() => openPath(r.path, !r.folder)}>
-              {r.name}
-            </button>
-          </span>,
-          () => openPath(r.path, !r.folder),
-          r.status ? (
-            <>
-              <StatusWord status={r.status} />, not committed
-            </>
-          ) : info ? (
-            <button type="button" title={info.subject} className={cn(LINK, "hover:text-foreground")} onClick={() => openCommit(info.oid)}>
-              {info.subject || "(no message)"}
-            </button>
-          ) : (
-            ""
-          ),
-          info ? <When ms={info.time} /> : r.status ? <StatusWord status={r.status} /> : "",
-          r.status,
-        );
-      })}
+      <Rows
+        of={rows}
+        name={(r) => r.name}
+        more={(button) => <li className="px-2 py-1.5">{button}</li>}
+        row={(r) => {
+          // A file may be named "constructor", which every object has.
+          const info = r.status || !Object.hasOwn(last, r.name) ? undefined : last[r.name];
+          const Icon = r.folder ? Folder : FileIcon;
+          return row(
+            <span className="flex min-w-0 items-center gap-2.5">
+              <Icon className={cn("size-4 shrink-0", r.folder ? "fill-brand/15 text-brand" : "text-muted-foreground")} />
+              <button type="button" title={showMarks(r.path)} className={cn(LINK, "truncate", r.status && STATUS_TEXT[r.status], r.status === "deleted" && "line-through")} onClick={() => openPath(r.path, !r.folder)}>
+                {showMarks(r.name)}
+              </button>
+            </span>,
+            () => openPath(r.path, !r.folder),
+            r.status ? (
+              <>
+                <StatusWord status={r.status} />, not committed
+              </>
+            ) : info ? (
+              <button type="button" title={showMarks(info.subject)} className={cn(LINK, "hover:text-foreground")} onClick={() => openCommit(info.oid)}>
+                {showMarks(info.subject) || "(no message)"}
+              </button>
+            ) : (
+              ""
+            ),
+            info ? <When ms={info.time} /> : r.status ? <StatusWord status={r.status} /> : "",
+            r.status,
+          );
+        }}
+      />
     </ul>
   );
 }
@@ -1203,10 +1237,18 @@ async function folderView(dir: string): Promise<ReactNode> {
         <AddMenu dir={dir} />
         {root && <CloneMenu />}
       </div>
-      <Box head={<LatestLine target={dir} />}>
-        <Files dir={dir} rows={rows} />
+      <Box
+        head={
+          <Boundary of={head} instead={<span className={NOTE}>This couldn't be shown.</span>}>
+            <LatestLine target={dir} />
+          </Boundary>
+        }
+      >
+        <Boundary of={rows}>
+          <Files dir={dir} rows={rows} />
+        </Boundary>
       </Box>
-      {readme ? await readmeBox(readme.path) : root && canWrite && <AddReadme />}
+      {readme ? await readmeBox(readme.path).catch(() => <Box label="README" head={<span className="font-medium">README</span>}>{hint("This couldn't be read.")}</Box>) : root && canWrite && <AddReadme />}
     </div>
   );
   if (!root) return <div className={PAGE}>{content}</div>;
@@ -1214,7 +1256,9 @@ async function folderView(dir: string): Promise<ReactNode> {
     <div className={PAGE}>
       <div className="grid gap-8 lg:grid-cols-[minmax(0,1fr)_18rem]">
         {content}
-        <About readmePath={readme?.path} />
+        <Boundary of={head}>
+          <About readmePath={readme?.path} />
+        </Boundary>
       </div>
     </div>
   );
@@ -1222,7 +1266,7 @@ async function folderView(dir: string): Promise<ReactNode> {
 
 const NotHere = ({ p }: { p: string }) => (
   <Empty>
-    <p>{`There is no ${p} on ${branch}.`}</p>
+    <p>{showMarks(`There is no ${p} on ${branch}.`)}</p>
     <Button variant="link" onClick={() => openPath("", false)}>
       Go to the top of the repository
     </Button>
@@ -1247,20 +1291,41 @@ function markdownHooks(dir: string) {
   };
 }
 
-/** A Markdown file, in alto-ui's prose (markdown.ts renders and sanitizes it, with its links and images). */
+/** A text file as it is written, wrapped. */
+const Plain = ({ text }: { text: string }) => <pre className="px-6 py-5 font-mono text-meta [overflow-wrap:anywhere] whitespace-pre-wrap">{showMarks(text)}</pre>;
+
+/** A Markdown file, in alto-ui's prose (markdown.ts renders and sanitizes it, with its links and images); its text, and why, where it can't be a page. */
 function Markdown({ text, p }: { text: string; p: string }) {
   const ref = useRef<HTMLDivElement>(null);
+  const [why, setWhy] = useState<string>();
   useEffect(() => {
     const doc = ref.current;
     if (!doc) return;
-    doc.replaceChildren(renderMarkdown(text, markdownHooks(parentDir(p))));
+    try {
+      doc.replaceChildren(renderMarkdown(text, markdownHooks(parentDir(p))));
+      setWhy(undefined);
+    } catch (e) {
+      doc.replaceChildren();
+      return setWhy(e instanceof TooMuch ? e.message : "This file couldn't be shown as a page. This is its text.");
+    }
     const linked = linkedSection;
     if (linked && (linked.path === p || linked.path === parentDir(p))) {
       linkedSection = undefined;
       scrollToSection(doc, linked.section);
     }
   }, [text, p]);
-  return <div ref={ref} className="markdown prose max-w-none px-6 pt-5 pb-7 max-sm:px-4" />;
+  return (
+    <>
+      {hasMarks(text) && <Marks />}
+      {why !== undefined && (
+        <>
+          <p className={cn(NOTE, "border-b border-foreground/[0.06] px-6 py-2 max-sm:px-4")}>{why}</p>
+          <Plain text={text} />
+        </>
+      )}
+      <div ref={ref} hidden={why !== undefined} className="markdown prose max-w-none px-6 pt-5 pb-7 max-sm:px-4" />
+    </>
+  );
 }
 
 async function readmeBox(p: string): Promise<ReactNode> {
@@ -1277,11 +1342,22 @@ async function readmeBox(p: string): Promise<ReactNode> {
             README
           </span>
           <Grow />
-          {canWrite && <IconButton icon={Pencil} label={`Edit ${baseName(p)}`} onClick={() => void go(() => ((path = p), (isFile = true), (editing = true)))} />}
+          {canWrite && <IconButton icon={Pencil} label={showMarks(`Edit ${baseName(p)}`)} onClick={() => void go(() => ((path = p), (isFile = true), (editing = true)))} />}
         </>
       }
     >
-      {isMarkdown(p) ? <Markdown text={text} p={p} /> : <pre className="px-6 py-5 font-mono text-meta whitespace-pre-wrap">{text}</pre>}
+      {data!.length > SHOW_MAX ? (
+        hint("Too large to show here.")
+      ) : isMarkdown(p) ? (
+        <Boundary of={text}>
+          <Markdown text={text} p={p} />
+        </Boundary>
+      ) : (
+        <>
+          {hasMarks(text) && <Marks />}
+          <Plain text={text} />
+        </>
+      )}
     </Box>
   );
 }
@@ -1373,7 +1449,7 @@ function About({ readmePath }: { readmePath?: string }) {
             </span>
           </form>
         ) : (
-          <p className="text-message">{desc || <span className="text-muted-foreground">{desc === undefined ? "" : canWrite ? "No description yet." : "No description."}</span>}</p>
+          <p className="text-message">{(desc && showMarks(desc)) || <span className="text-muted-foreground">{desc === undefined ? "" : canWrite ? "No description yet." : "No description."}</span>}</p>
         )}
         <ul className="grid gap-1.5">
           {readmePath && (
@@ -1410,7 +1486,7 @@ function About({ readmePath }: { readmePath?: string }) {
       </section>
       <section className="grid gap-3 border-t border-foreground/[0.06] pt-5">
         <h2 className="text-title">Languages</h2>
-        {counting(langs, langs && <LanguageBar langs={langs} />)}
+        <Boundary of={langs}>{counting(langs, langs && <LanguageBar langs={langs} />)}</Boundary>
       </section>
       <section className="grid gap-3 border-t border-foreground/[0.06] pt-5">
         <h2 className="flex items-center gap-2 text-title">
@@ -1439,14 +1515,15 @@ function About({ readmePath }: { readmePath?: string }) {
 
 const codeLines = (text: string) => (text.endsWith("\n") ? text.slice(0, -1) : text).split("\n");
 
-function CodeBlock({ text, html }: { text: string; html?: string }) {
+function CodeBlock({ text: written, html }: { text: string; html?: string }) {
+  const text = showMarks(written);
   const lines = codeLines(text);
   return (
     <div className="flex overflow-x-auto font-mono text-meta leading-5">
       <pre aria-hidden className="sticky left-0 shrink-0 bg-background py-3 pr-3 pl-4 text-right text-muted-foreground/70 select-none dark:bg-[color-mix(in_oklch,var(--background),var(--foreground)_2%)]">
         {lines.map((_, i) => i + 1).join("\n")}
       </pre>
-      {html !== undefined ? <pre className="flex-1 py-3 pr-4" dangerouslySetInnerHTML={{ __html: `<code>${html}</code>` }} /> : <pre className="flex-1 py-3 pr-4"><code>{text}</code></pre>}
+      {html !== undefined ? <pre className="flex-1 py-3 pr-4" dangerouslySetInnerHTML={{ __html: `<code>${showMarks(html)}</code>` }} /> : <pre className="flex-1 py-3 pr-4"><code>{text}</code></pre>}
     </div>
   );
 }
@@ -1508,7 +1585,15 @@ async function fileView(p: string): Promise<ReactNode> {
         <NotHere p={p} />
       ) : (
         <>
-          {st !== "added" && <Box head={<LatestLine target={p} file />} />}
+          {st !== "added" && (
+            <Box
+              head={
+                <Boundary of={head} instead={<span className={NOTE}>This couldn't be shown.</span>}>
+                  <LatestLine target={p} file />
+                </Boundary>
+              }
+            />
+          )}
           {await fileBox(p, data, st)}
         </>
       )}
@@ -1605,7 +1690,7 @@ async function fileBox(p: string, data: Uint8Array | null, st: Status | undefine
   if (data === null)
     return (
       <Box
-        label={p}
+        label={showMarks(p)}
         head={
           <>
             <span className={cn(BADGE, STATUS_BADGE.deleted)}>deleted</span>
@@ -1639,13 +1724,13 @@ async function fileBox(p: string, data: Uint8Array | null, st: Status | undefine
     };
     return (
       <Box
-        label={p}
+        label={showMarks(p)}
         head={
           <>
             <Editing>
               <Pencil />
               <span>
-                Editing <strong className="text-foreground">{baseName(p)}</strong>
+                Editing <strong className="text-foreground">{showMarks(baseName(p))}</strong>
               </span>
             </Editing>
             <Grow />
@@ -1659,13 +1744,14 @@ async function fileBox(p: string, data: Uint8Array | null, st: Status | undefine
           </>
         }
       >
+        {hasMarks(left?.text ?? text) && <p className={cn(NOTE, "border-b border-foreground/[0.06] px-4 py-2")}>This has hidden characters that change the order it reads in. They can't be shown while you edit it.</p>}
         <Editor
           ref={(e) => {
             area = e;
             if (e && began.get(e)?.path !== p) began.set(e, { path: p, text: left?.was ?? text.replace(/\r\n?/g, "\n") });
           }}
           text={left?.text ?? text}
-          label={`Edit ${p}`}
+          label={showMarks(`Edit ${p}`)}
           onDone={done}
           onInput={(value) => keepEdit(on, p, { was: from(), text: value })}
         />
@@ -1684,7 +1770,7 @@ async function fileBox(p: string, data: Uint8Array | null, st: Status | undefine
   let body: ReactNode;
   if (show && !text) body = <p className={cn(BOX_BODY, "text-muted-foreground")}>This file is empty.</p>;
   else if (md && !source) body = <Markdown text={text!} p={p} />;
-  else if (show && raw) body = <pre className="overflow-x-auto px-4 py-3 font-mono text-meta leading-5">{text}</pre>;
+  else if (show && raw) body = <pre className="overflow-x-auto px-4 py-3 font-mono text-meta leading-5">{showMarks(text!)}</pre>;
   else if (show) {
     const html = data.length <= HIGHLIGHT_MAX ? await highlight(text!, p).catch(() => undefined) : undefined;
     body = <CodeBlock text={text!} html={html} />;
@@ -1692,13 +1778,13 @@ async function fileBox(p: string, data: Uint8Array | null, st: Status | undefine
     const url = URL.createObjectURL(new Blob([data as Uint8Array<ArrayBuffer>], { type: imageType(p) }));
     body = (
       <div className="grid place-items-center bg-[repeating-conic-gradient(var(--muted)_0_25%,transparent_0_50%)] bg-[length:16px_16px] p-6">
-        <img className="max-h-[70vh] max-w-full" src={url} alt={p} onLoad={() => URL.revokeObjectURL(url)} />
+        <img className="max-h-[70vh] max-w-full" src={url} alt={showMarks(p)} onLoad={() => URL.revokeObjectURL(url)} />
       </div>
     );
   } else body = <p className={cn(BOX_BODY, "text-muted-foreground")}>{text === undefined ? "A binary file." : "Too large to show here."}</p>;
   return (
     <Box
-      label={p}
+      label={showMarks(p)}
       head={
         <>
           {md && (
@@ -1740,7 +1826,8 @@ async function fileBox(p: string, data: Uint8Array | null, st: Status | undefine
         </>
       }
     >
-      {body}
+      {show && hasMarks(text!) && (!md || source) && <Marks />}
+      <Boundary of={body}>{body}</Boundary>
     </Box>
   );
 }
@@ -1794,7 +1881,7 @@ function NewFile({ dir }: { dir: string }) {
           <>
             <Editing>
               <FileIcon />
-              {`New file${dir ? ` in ${dir}/` : ""}`}
+              {`New file${dir ? ` in ${showMarks(dir)}/` : ""}`}
             </Editing>
             <Grow />
             <Button variant="ghost" size="sm" onClick={() => void go(() => (creating = undefined))}>
@@ -1812,14 +1899,20 @@ function NewFile({ dir }: { dir: string }) {
   );
 }
 
+/** A branch as a word of a shell's line: git allows `;`, `$` and a quote in its name, and one that begins with a dash would be an option. */
+const shellWord = (name: string) => {
+  const ref = name.startsWith("-") ? `refs/heads/${name}` : name;
+  return /^[\w./-]+$/.test(ref) ? ref : `'${ref.replaceAll("'", "'\\''")}'`;
+};
+
 function Start() {
   const [empty, setEmpty] = useState(false);
   useEffect(() => void repo.branches().then((b) => setEmpty(b.length === 0)), []);
   const url = cloneUrl();
   return (
     <section className="mx-auto grid w-full max-w-2xl content-start gap-4 px-gutter pt-12 pb-10">
-      <h2 className={PAGE_TITLE}>{`${meta.name} is empty`}</h2>
-      <p className="text-muted-foreground">{head === undefined && branch !== DEFAULT_BRANCH ? `${branch} has no commits yet.` : "Start it with files. They're ready to commit once you add them."}</p>
+      <h2 className={PAGE_TITLE}>{showMarks(`${meta.name} is empty`)}</h2>
+      <p className="text-muted-foreground">{head === undefined && branch !== DEFAULT_BRANCH ? showMarks(`${branch} has no commits yet.`) : "Start it with files. They're ready to commit once you add them."}</p>
       {canWrite && (
         <div className="flex flex-wrap gap-2">
           <Button onClick={() => void startWithReadme()}>Start with a README</Button>
@@ -1841,7 +1934,7 @@ function Start() {
       </p>
       {url && (
         <Box head={<strong className="font-medium">Or push a repository you have</strong>}>
-          <pre className="overflow-x-auto px-4 pt-3 font-mono text-meta">{`git remote add origin ${url}\ngit push -u origin ${branch}`}</pre>
+          <pre className="overflow-x-auto px-4 pt-3 font-mono text-meta">{showMarks(`git remote add origin ${url}\ngit push -u origin ${shellWord(branch)}`)}</pre>
           <p className={cn(NOTE, "px-4 pt-2 pb-3")}>Git asks for a password: use a git access token from Clone.</p>
         </Box>
       )}
@@ -1895,10 +1988,14 @@ function FileBox({ f, oid, startOpen }: { f: FileChange; oid: string; startOpen:
             </>
           )
         )}
-        <span className="min-w-0 flex-1 truncate font-mono text-meta font-medium">{f.path}</span>
+        <span className="min-w-0 flex-1 truncate font-mono text-meta font-medium">{showMarks(f.path)}</span>
         <Mark st={f.status} />
       </summary>
-      {open && <FileDiff f={f} oid={oid} />}
+      {open && (
+        <Boundary of={f}>
+          <FileDiff f={f} oid={oid} />
+        </Boundary>
+      )}
     </details>
   );
 }
@@ -1939,13 +2036,13 @@ async function commitView(oid: string): Promise<ReactNode> {
       </div>
       <Box>
         <div className="grid gap-2 px-4 py-4">
-          <h2 className="text-title">{subject || "(no message)"}</h2>
-          {body && <pre className="font-sans text-body whitespace-pre-wrap text-muted-foreground">{body}</pre>}
+          <h2 className="text-title">{showMarks(subject!) || "(no message)"}</h2>
+          {body && <pre className="font-sans text-body whitespace-pre-wrap text-muted-foreground">{showMarks(body)}</pre>}
         </div>
         <div className={cn(META, "border-t border-foreground/[0.06] bg-foreground/[0.02] px-4 py-2.5")}>
           <Avatar name={a.name} email={a.email} />
-          <span className="font-medium text-foreground" title={a.email}>
-            {a.name}
+          <span className="font-medium text-foreground" title={showMarks(a.email)}>
+            {showMarks(a.name)}
           </span>
           <span>
             committed <When ms={a.timestamp * 1000} />
@@ -1980,14 +2077,41 @@ async function commitView(oid: string): Promise<ReactNode> {
           </>
         )}
       </p>
-      {files.map((f) => (
-        <FileBox key={`${oid}:${f.path}`} f={f} oid={oid} startOpen={open.has(f.path)} />
-      ))}
+      <Rows key={oid} of={files} name={(f) => f.path} more={(button) => <div>{button}</div>} row={(f) => <FileBox f={f} oid={oid} startOpen={open.has(f.path)} />} />
     </section>
   );
 }
 
-const dayOf = (ms: number) => new Date(ms).toLocaleDateString(undefined, { year: "numeric", month: "short", day: "numeric" });
+function CommitRow({ c }: { c: Commit }) {
+  const a = c.commit.author;
+  const body = c.commit.message.trim().split("\n").slice(1).join("\n").trim();
+  return (
+    <li className={cn(ITEM, ITEM_CLICK)} onClick={(e) => !(e.target as Element).closest("button") && openCommit(c.oid)}>
+      <span className="grid min-w-0 flex-1 gap-1">
+        <span className="flex min-w-0 items-center gap-1.5">
+          <button type="button" className={cn(LINK, "truncate font-medium")} title={showMarks(body) || summary(c)} onClick={() => openCommit(c.oid)}>
+            {summary(c)}
+          </button>
+          {body && (
+            <span title={showMarks(body)} className={cn(BADGE, "px-1.5")}>
+              …
+            </span>
+          )}
+        </span>
+        <span className={META}>
+          <Avatar name={a.name} email={a.email} size={16} />
+          <strong className="font-medium text-foreground">{showMarks(a.name)}</strong> committed <When ms={a.timestamp * 1000} />
+        </span>
+      </span>
+      <span className="flex items-center gap-0.5">
+        <Button variant="outline" size="sm" className={SHA} title="Open this commit" onClick={() => openCommit(c.oid)}>
+          {c.oid.slice(0, 7)}
+        </Button>
+        <IconButton icon={Copy} label="Copy the full commit id" onClick={() => void copy(c.oid, "commit id")} />
+      </span>
+    </li>
+  );
+}
 
 async function historyView(): Promise<ReactNode> {
   if (shownCommit) return commitView(shownCommit);
@@ -2011,13 +2135,14 @@ async function historyView(): Promise<ReactNode> {
       <div className={PAGE}>
         {top}
         <Empty>
-          <p>{historyPath ? `No commits on ${branch} changed ${historyPath}.` : `No commits on ${branch} yet.`}</p>
+          <p>{historyPath ? showMarks(`No commits on ${branch} changed ${historyPath}.`) : showMarks(`No commits on ${branch} yet.`)}</p>
         </Empty>
       </div>
     );
   const days: { day: string; commits: Commit[] }[] = [];
   for (const c of log) {
-    const day = dayOf(c.commit.author.timestamp * 1000);
+    // A pushed commit may have no author at all: its row says that it can't be shown.
+    const day = dayOf((c.commit.author?.timestamp ?? NaN) * 1000);
     if (days.at(-1)?.day !== day) days.push({ day, commits: [] });
     days.at(-1)!.commits.push(c);
   }
@@ -2031,36 +2156,11 @@ async function historyView(): Promise<ReactNode> {
             {`Commits on ${day}`}
           </h3>
           <ol aria-label={`Commits on ${day}`} className={cn(BOX, LIST)}>
-            {commits.map((c) => {
-              const a = c.commit.author;
-              const body = c.commit.message.trim().split("\n").slice(1).join("\n").trim();
-              return (
-                <li key={c.oid} className={cn(ITEM, ITEM_CLICK)} onClick={(e) => !(e.target as Element).closest("button") && openCommit(c.oid)}>
-                  <span className="grid min-w-0 flex-1 gap-1">
-                    <span className="flex min-w-0 items-center gap-1.5">
-                      <button type="button" className={cn(LINK, "truncate font-medium")} title={body || summary(c)} onClick={() => openCommit(c.oid)}>
-                        {summary(c)}
-                      </button>
-                      {body && (
-                        <span title={body} className={cn(BADGE, "px-1.5")}>
-                          …
-                        </span>
-                      )}
-                    </span>
-                    <span className={META}>
-                      <Avatar name={a.name} email={a.email} size={16} />
-                      <strong className="font-medium text-foreground">{a.name}</strong> committed <When ms={a.timestamp * 1000} />
-                    </span>
-                  </span>
-                  <span className="flex items-center gap-0.5">
-                    <Button variant="outline" size="sm" className={SHA} title="Open this commit" onClick={() => openCommit(c.oid)}>
-                      {c.oid.slice(0, 7)}
-                    </Button>
-                    <IconButton icon={Copy} label="Copy the full commit id" onClick={() => void copy(c.oid, "commit id")} />
-                  </span>
-                </li>
-              );
-            })}
+            {commits.map((c) => (
+              <Boundary key={c.oid} of={c}>
+                <CommitRow c={c} />
+              </Boundary>
+            ))}
           </ol>
         </div>
       ))}
@@ -2083,7 +2183,7 @@ async function branchesView(): Promise<ReactNode> {
           <span className="flex items-center gap-2">
             <button
               type="button"
-              title={`Show ${b}`}
+              title={showMarks(`Show ${b}`)}
               className="max-w-full truncate rounded-md bg-brand/10 px-1.5 py-0.5 font-mono text-meta text-brand outline-none hover:bg-brand/15 focus-visible:ring-2 focus-visible:ring-ring/50"
               onClick={async () => {
                 setBranch(b);
@@ -2091,14 +2191,14 @@ async function branchesView(): Promise<ReactNode> {
                 await go(() => ((view = "code"), (path = ""), (isFile = false)));
               }}
             >
-              {b}
+              {showMarks(b)}
             </button>
             {b === branch && <span className={BADGE}>showing</span>}
           </span>
           {top && a ? (
             <span className={META}>
               <Avatar name={a.name} email={a.email} size={16} />
-              Updated <When ms={a.timestamp * 1000} /> {`by ${a.name}`}
+              Updated <When ms={a.timestamp * 1000} /> {showMarks(`by ${a.name}`)}
               <Dot />
               <span className="min-w-0 truncate">{summary(top)}</span>
             </span>
@@ -2132,7 +2232,7 @@ async function branchesView(): Promise<ReactNode> {
                   } catch (e) {
                     // As git branch -d: commits no other branch or tag has would go with it, and nothing brings them back.
                     if (!(e instanceof CloudError && e.code === "unmerged")) throw e;
-                    if (!(await confirm({ title: `Delete ${b}?`, text: "Some of its commits may be on no other branch or tag. Those can't be brought back.", action: "Delete" }))) return;
+                    if (!(await confirm({ title: showMarks(`Delete ${b}?`), text: "Some of its commits may be on no other branch or tag. Those can't be brought back.", action: "Delete" }))) return;
                     await server!.deleteBranch(b, true);
                   }
                   if (branch === b) {
@@ -2187,7 +2287,7 @@ async function branchesView(): Promise<ReactNode> {
             <Input name="name" placeholder="new-branch" aria-label="New branch name" spellCheck={false} className="h-control w-44 font-mono text-meta" />
             <Button type="submit" size="sm" disabled={!head}>
               <GitBranch />
-              {`New branch from ${branch}`}
+              {showMarks(`New branch from ${branch}`)}
             </Button>
           </form>
         )}
@@ -2218,7 +2318,7 @@ async function insightsView(): Promise<ReactNode> {
       <div className={PAGE}>
         {top}
         <Empty>
-          <p>{`Insights start with the first commit on ${branch}.`}</p>
+          <p>{showMarks(`Insights start with the first commit on ${branch}.`)}</p>
         </Empty>
       </div>
     );
@@ -2236,14 +2336,16 @@ async function insightsView(): Promise<ReactNode> {
     <div className={PAGE}>
       {top}
       <div className="grid grid-cols-4 gap-3 max-md:grid-cols-2">
-        {tile("Commits", `${act.commits.toLocaleString("en")}${act.more ? "+" : ""}`, `on ${branch}`)}
+        {tile("Commits", `${act.commits.toLocaleString("en")}${act.more ? "+" : ""}`, showMarks(`on ${branch}`))}
         {tile("Contributors", act.contributors.length.toLocaleString("en"), "by email")}
-        {tile("First commit", Number.isFinite(first) ? dayOf(first) : "–", Number.isFinite(first) ? ago(first) : "")}
-        {tile("Latest commit", last ? ago(last) : "–", last ? fullDate(last) : "")}
+        {tile("First commit", Number.isFinite(first) ? dayOf(first) : "–", isTime(first) ? ago(first) : "")}
+        {tile("Latest commit", isTime(last) && last ? ago(last) : "–", last ? fullDate(last) : "")}
       </div>
       <Box head={<strong className="font-medium">Commits over time</strong>}>
         <div className={BOX_BODY}>
-          <CommitsChart activity={act} />
+          <Boundary of={act}>
+            <CommitsChart activity={act} />
+          </Boundary>
         </div>
       </Box>
       <Box
@@ -2255,7 +2357,9 @@ async function insightsView(): Promise<ReactNode> {
           </>
         }
       >
-        <ContributorsList people={act.contributors} total={act.commits} limit={50} detailed />
+        <Boundary of={act}>
+          <ContributorsList people={act.contributors} total={act.commits} limit={50} detailed />
+        </Boundary>
       </Box>
       <Box
         head={
@@ -2305,7 +2409,7 @@ function RepoRow({ f, kind }: { f: AppFile; kind: "changed" | "opened" }) {
         <span className="flex min-w-0 items-center gap-2">
           <BookMarked className="size-4 shrink-0 text-muted-foreground" />
           <button type="button" className={cn(LINK, "truncate font-medium")} onClick={(e) => (e.stopPropagation(), void open())}>
-            {f.name}
+            {showMarks(f.name)}
           </button>
           {f.shared && <span className={BADGE}>Shared</span>}
         </span>
@@ -2421,19 +2525,21 @@ function CommitBar({ items }: { items: { path: string; status: Status }[] }) {
             <ChevronRight className="size-3.5 transition-transform group-open:rotate-90" />
             {`${changes.size} ${changes.size === 1 ? "change" : "changes"} not committed`}
           </summary>
-          <ul className="mt-1.5 max-h-48 overflow-y-auto">
-            {items.map((c) => (
-              <li key={c.path} className="flex min-h-item items-center gap-2">
-                <Mark st={c.status} />
-                <button type="button" className={cn(LINK, "min-w-0 flex-1 truncate font-mono text-meta")} onClick={() => openPath(c.path, true)}>
-                  {c.path}
-                </button>
-                <Button variant="ghost" size="xs" title="Undo this change" className="text-muted-foreground" onClick={() => void undo(c.path)}>
-                  Undo
-                </Button>
-              </li>
-            ))}
-          </ul>
+          <Boundary>
+            <ul className="mt-1.5 max-h-48 overflow-y-auto">
+              {items.map((c) => (
+                <li key={c.path} className="flex min-h-item items-center gap-2">
+                  <Mark st={c.status} />
+                  <button type="button" className={cn(LINK, "min-w-0 flex-1 truncate font-mono text-meta")} onClick={() => openPath(c.path, true)}>
+                    {showMarks(c.path)}
+                  </button>
+                  <Button variant="ghost" size="xs" title="Undo this change" className="text-muted-foreground" onClick={() => void undo(c.path)}>
+                    Undo
+                  </Button>
+                </li>
+              ))}
+            </ul>
+          </Boundary>
           {more > 0 && <p className={NOTE}>{`and ${more} more`}</p>}
         </details>
         <div className={cn("flex flex-wrap gap-2", asking ? "items-start" : "items-center")}>
@@ -2480,7 +2586,7 @@ function CommitBar({ items }: { items: { path: string; status: Status }[] }) {
             >
               Discard
             </Button>
-            <Button size="lg" className="max-sm:flex-1" disabled={committing} onClick={run}>{`Commit to ${branch}`}</Button>
+            <Button size="lg" className="max-sm:flex-1" disabled={committing} onClick={run}>{showMarks(`Commit to ${branch}`)}</Button>
           </span>
         </div>
       </div>
@@ -2516,14 +2622,7 @@ async function render() {
               ? cloneView()
               : reposView());
   } catch (e) {
-    node = (
-      <div className={PAGE}>
-        <Empty>
-          <p>This page couldn't be shown.</p>
-          <p className={NOTE}>{e instanceof Error ? e.message : String(e)}</p>
-        </Empty>
-      </div>
-    );
+    node = <Broken why={e instanceof Error ? e.message : String(e)} />;
   }
   if (mine === renderSeq) {
     page = { place: JSON.stringify([view, branch, path, isFile, creating, editing, shownCommit, historyPath, historyIsFile]), node };
@@ -2565,7 +2664,7 @@ async function adopt() {
 
 const Moved = () => (
   <section className="mx-auto grid w-full max-w-2xl content-start gap-4 px-gutter pt-12 pb-10">
-    <h2 className={PAGE_TITLE}>{`${meta.name} moved to the server`}</h2>
+    <h2 className={PAGE_TITLE}>{showMarks(`${meta.name} moved to the server`)}</h2>
     <p className="text-muted-foreground">Its history and branches are in a repository on the server now. Nothing of it is left in this file: delete it in Files.</p>
     <div>
       <Button onClick={() => void alto.openLiveFile(meta.movedTo!).catch(() => say("Open it from Home."))}>Open it</Button>
@@ -2803,7 +2902,7 @@ function Header({ v }: { v: typeof shown }) {
               />
             ) : (
               <button type="button" title="Rename this repository" className={cn(LINK, "block max-w-full truncate")} onClick={() => setNaming(true)}>
-                {v.name}
+                {showMarks(v.name)}
               </button>
             )}
           </h1>
@@ -2881,7 +2980,7 @@ function UploadAsk({ paths, answer }: { paths: string[]; answer: (a: Answer) => 
     <AlertDialog open onOpenChange={(open) => !open && answer("cancel")}>
       <AlertDialogContent className="sm:max-w-md">
         <AlertDialogHeader>
-          <AlertDialogTitle>{one ? `Replace your changes to ${baseName(paths[0]!)}?` : `Replace your changes to ${paths.length} files?`}</AlertDialogTitle>
+          <AlertDialogTitle>{one ? showMarks(`Replace your changes to ${baseName(paths[0]!)}?`) : `Replace your changes to ${paths.length} files?`}</AlertDialogTitle>
           <AlertDialogDescription asChild>
             <div className="grid gap-2">
               <p>{one ? "This file has changes you haven't committed. The upload would replace them." : "These files have changes you haven't committed. The upload would replace them."}</p>
@@ -2889,7 +2988,7 @@ function UploadAsk({ paths, answer }: { paths: string[]; answer: (a: Answer) => 
                 <ul className="max-h-40 overflow-y-auto font-mono text-meta">
                   {paths.map((p) => (
                     <li key={p} className="truncate">
-                      {p}
+                      {showMarks(p)}
                     </li>
                   ))}
                 </ul>
@@ -2914,24 +3013,42 @@ function UploadAsk({ paths, answer }: { paths: string[]; answer: (a: Answer) => 
 
 const subscribe = (r: () => void) => (redraws.add(r), () => void redraws.delete(r));
 
+/** In place of a page that couldn't be drawn. The header, and the changes not committed yet, are outside it. */
+const Broken = ({ why }: { why?: string }) => (
+  <div className={PAGE}>
+    <Empty>
+      <p>This page couldn't be shown.</p>
+      {why && <p className={NOTE}>{showMarks(why)}</p>}
+    </Empty>
+  </div>
+);
+
 function Forge() {
   const v = useSyncExternalStore(subscribe, () => shown);
   return (
     <div className="flex h-dvh flex-col text-body">
-      <Header v={v} />
+      <Boundary of={v}>
+        <Header v={v} />
+      </Boundary>
       {v.started && local && !v.moved && <Notice />}
       {v.someones && <Someones said={v.someones} />}
       <main ref={(e) => void (scroller = e)} className="min-h-0 flex-1 overflow-y-auto">
         {/* Each place is a page of its own: nothing typed on one stays on the next. */}
         {v.page.node ? (
           <div key={v.page.place} className="contents">
-            {v.page.node}
+            <Boundary of={v.page.node} instead={<Broken />}>
+              {v.page.node}
+            </Boundary>
           </div>
         ) : (
           <Opening failed={v.openFailed} />
         )}
       </main>
-      {v.bar && <CommitBar key={v.bar.n} items={v.bar.items} />}
+      {v.bar && (
+        <Boundary key={v.bar.n}>
+          <CommitBar items={v.bar.items} />
+        </Boundary>
+      )}
       {v.asking && <UploadAsk paths={v.asking.paths} answer={v.asking.answer} />}
     </div>
   );
