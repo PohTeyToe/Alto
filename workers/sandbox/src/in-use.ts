@@ -18,14 +18,15 @@
  * shows text not known to be saved, which `waiting` leaves out while something else holds the page (sound, a recording).
  *
  * `placed`: the person has a place in the page that a new page loses: the caret in a field, or an open menu or dialog with
- * the keyboard. What they type next goes there, however long they think first.
+ * the keyboard. What they type next goes there, however long they think first. `idle` counts from when it came there, if
+ * that is later. `untouched`: the app put it there itself, and nobody has touched the page since it opened.
  *
  * `loading` (blank.ts, not the shell): the page waits for something from the network (`awaited`).
  *
  * Where it can't tell, it says something waits: the person has the notice's Update. Kept free of imports and of
  * anything outside it: it is stringified into the page (inject.ts), before the app's own scripts.
  */
-export function watchUse(painted: () => boolean): () => { idle: number; waiting?: string; owes: boolean; dropped?: true; text?: true; placed?: true; loading: boolean } {
+export function watchUse(painted: () => boolean): () => { idle: number; waiting?: string; owes: boolean; dropped?: true; text?: true; placed?: true; untouched?: true; loading: boolean } {
   /** A call not seen to end counts as running this long at most. */
   const CALL_MAX_MS = 10 * 60_000;
   /** An answer that started and has no record of its end after this long counts as over: not every load gets one. */
@@ -637,11 +638,17 @@ export function watchUse(painted: () => boolean): () => { idle: number; waiting?
     if (at instanceof HTMLTextAreaElement || (at instanceof HTMLElement && at.isContentEditable)) return true;
     return !!at?.closest("[role=menu], [role=listbox], [role=dialog], [role=alertdialog], dialog, [aria-haspopup][aria-expanded=true]");
   };
+  /** Since when: an app may put the caret there itself as it opens, and the person thinks about the first word. */
+  let placedAt = -Infinity;
+  on(["focusin", "focus"], () => void (placedAt = performance.now()));
   return () => {
     const now = performance.now();
     // First: it finds the fields that went, whose text owes() counts.
     const why = waiting(now);
     const held = owes(now);
-    return { idle: now - touched, waiting: why, owes: held, ...(held && !owed.size && { dropped: true as const }), ...(drafts().length > 0 && { text: true as const }), ...(placed() && { placed: true as const }), loading: loading() };
+    const place = placed();
+    // One that came without a word of it counts from now.
+    if (place && placedAt === -Infinity) placedAt = now;
+    return { idle: now - (place ? Math.max(touched, placedAt) : touched), waiting: why, owes: held, ...(held && !owed.size && { dropped: true as const }), ...(drafts().length > 0 && { text: true as const }), ...(place && { placed: true as const, ...(touched === -Infinity && { untouched: true as const }) }), loading: loading() };
   };
 }
