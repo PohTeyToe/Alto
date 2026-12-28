@@ -288,7 +288,7 @@ export function useCanvasInput(editor: Editor, ref: RefObject<HTMLDivElement | n
       const moved = apply(g.startDoc, g.ops).doc;
       g.drop = frameAt(moved, world, new Set(g.ids))?.id ?? null;
       const changesParent = g.ids.some((id) => owningFrame(moved, id) !== g.drop);
-      editor.showPreview(moved, { guides: snap.guides, dropTargetId: changesParent ? g.drop : null });
+      editor.showPreview({ ...moved, move: { base: g.startDoc, ids: g.ids } }, { guides: snap.guides, dropTargetId: changesParent ? g.drop : null });
     }
 
     function endMove(g: Extract<Gesture, { kind: "move" }>, e: PointerEvent, screen: Vec) {

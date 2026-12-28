@@ -58,7 +58,7 @@ export interface EditorState {
   /** The committed document. */
   doc: Doc;
   /** What a gesture in progress would produce; drawn instead of `doc` until committed or cancelled. */
-  preview: Doc | null;
+  preview: (Doc & { move?: { base: Doc; ids: readonly string[] } }) | null;
   history: History;
   selection: string[];
   tool: Tool;
@@ -179,7 +179,7 @@ export class Editor {
   }
 
   /** Shows `doc` in place of the committed document while a gesture runs. */
-  showPreview(doc: Doc | null, extra: Partial<Pick<EditorState, "guides" | "dropTargetId">> = {}) {
+  showPreview(doc: EditorState["preview"], extra: Partial<Pick<EditorState, "guides" | "dropTargetId">> = {}) {
     this.set({ preview: doc, guides: extra.guides ?? [], dropTargetId: extra.dropTargetId ?? null });
   }
 
