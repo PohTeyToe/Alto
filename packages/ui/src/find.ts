@@ -13,8 +13,10 @@ const wordChar = /[\p{L}\p{N}]/u;
  * into it matches as its start does; one that begins with it, or with it less its dot, comes after every match of a name (3).
  */
 export function nameMatch(name: string, query: string, ending = ""): number | undefined {
-  const n = fold(name);
-  const q = fold(query.trim());
+  return rank(fold(name), fold(query.trim()), ending);
+}
+
+function rank(n: string, q: string, ending = ""): number | undefined {
   const at = n.indexOf(q);
   if (at < 0) {
     const from = ending ? (n + fold(ending)).indexOf(q, Math.max(0, n.length - q.length + 1)) : -1;
@@ -29,10 +31,12 @@ export function nameMatch(name: string, query: string, ending = ""): number | un
 
 /** The items whose name has `query` in it, best match first; equal ones keep their order. All of them for an empty query. `ending`: what an item shows after its name (nameMatch). */
 export function findByName<T>(items: readonly T[], query: string, name: (item: T) => string, ending?: (item: T) => string | undefined): T[] {
-  if (!query.trim()) return [...items];
-  return items
-    .map((item) => ({ item, rank: nameMatch(name(item), query, ending?.(item)) }))
-    .filter((m): m is { item: T; rank: number } => m.rank !== undefined)
-    .sort((a, b) => a.rank - b.rank)
-    .map((m) => m.item);
+  const q = fold(query.trim());
+  if (!q) return [...items];
+  const matches: T[][] = [[], [], [], []];
+  for (const item of items) {
+    const at = rank(fold(name(item)), q, ending?.(item));
+    if (at !== undefined) matches[at]!.push(item);
+  }
+  return matches.flat();
 }

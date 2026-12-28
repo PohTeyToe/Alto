@@ -131,6 +131,7 @@ export interface Browse {
   several: Entry[];
   /** The ids of all that is selected, one or several. */
   marked: string[];
+  markedIds: ReadonlySet<string>;
   mark: (ids: string[]) => void;
   /** The view in use: a table and columns only on a page wide enough. */
   view: View;
@@ -973,7 +974,7 @@ function useOption(entry: Entry, lead: boolean, { column, tapPicks }: { column?:
   const b = useBrowse();
   const panels = usePanels();
   const narrow = useNarrow();
-  const on = b.marked.includes(entry.id);
+  const on = b.markedIds.has(entry.id);
   /** Whether a press opens it at once: a tap, on a touch screen. */
   const taps = touch && !tapPicks && entry.kind !== "trashed";
   /** Whether a press takes it in among the selected, or lets it go: with Shift or ⌘, and not in the gallery, which shows one. */
@@ -1122,7 +1123,7 @@ function MoreButton({ entry, lead, option }: { entry: Entry; lead: boolean; opti
         width={220}
         // A row that has the focus is selected (useOption): one let go of here, by Deselect, doesn't get it back.
         refocus={() => (option.current?.getAttribute("aria-selected") === "true" ? option.current : null)}
-        onOpenChange={(open) => void (open && !b.marked.includes(entry.id) && b.select(entry.id))}
+        onOpenChange={(open) => void (open && !b.markedIds.has(entry.id) && b.select(entry.id))}
         // The one in the tab order is the selected thing's, or the first one's: as the things' own.
         trigger={<IconButton icon={MoreHorizontalIcon} label={`More for ${name}`} tabIndex={lead ? 0 : -1} />}
       >
@@ -1173,7 +1174,7 @@ const letGo = () => void (document.activeElement?.matches(".row") && (document.a
 function Row({ entry, lead, columns, line }: { entry: Entry; lead: boolean; columns: Column[]; line?: boolean }) {
   const b = useBrowse();
   const option = useRef<HTMLDivElement>(null);
-  const on = b.marked.includes(entry.id);
+  const on = b.markedIds.has(entry.id);
   const again = backTo([entry]);
   return (
     <div className="row" data-namesake={b.namesakes?.has(entry.id) || undefined} ref={option} {...useOption(entry, lead)}>
@@ -1289,7 +1290,7 @@ function Rows() {
     return () => (self.removeEventListener("scroll", measure), watch.disconnect());
   }, []);
   const lead = leadOf(entries, b.selected);
-  const chosen = entries.filter((e) => b.marked.includes(e.id)).length;
+  const chosen = entries.filter((e) => b.markedIds.has(e.id)).length;
   // Another page starts at its top. The first one drawn may be scrolled still, after a reload.
   const was = useRef(at);
   useLayoutEffect(() => {
@@ -2032,6 +2033,7 @@ function Details({ entry, picked }: { entry: NotApp | undefined; picked: boolean
 
 /** The thing an arrow, Home or End goes to from `from`, as its view lays them out: on tiles and in the list, up and down go a row; a gallery's strip is one row. */
 function optionFrom(from: HTMLElement, key: string): HTMLElement | undefined {
+  if (!key.startsWith("Arrow") && key !== "Home" && key !== "End") return;
   const list = from.closest<HTMLElement>("[role=listbox]");
   if (!list) return;
   const all = [...list.querySelectorAll<HTMLElement>("[role=option]")];
@@ -2039,10 +2041,21 @@ function optionFrom(from: HTMLElement, key: string): HTMLElement | undefined {
   if (list.classList.contains("thumbs")) return { ArrowLeft: all[at - 1], ArrowRight: all[at + 1], Home: all[0], End: all.at(-1) }[key];
   if (!list.matches(".tiles, .list")) return { ArrowUp: all[at - 1], ArrowDown: all[at + 1], Home: all[0], End: all.at(-1) }[key];
   // Groups leave rows short, so the row above or below is the one drawn there: its tile over or under this one, else its last.
-  const row = (tiles: HTMLElement[], top?: number) => tiles.filter((o) => o.offsetTop === top && o.offsetLeft <= from.offsetLeft).at(-1);
-  const above = all.filter((o) => o.offsetTop < from.offsetTop);
-  const below = all.filter((o) => o.offsetTop > from.offsetTop);
-  return { ArrowLeft: all[at - 1], ArrowRight: all[at + 1], ArrowUp: row(above, above.at(-1)?.offsetTop), ArrowDown: row(below, below[0]?.offsetTop), Home: all[0], End: all.at(-1) }[key];
+  if (key !== "ArrowUp" && key !== "ArrowDown") return { ArrowLeft: all[at - 1], ArrowRight: all[at + 1], Home: all[0], End: all.at(-1) }[key];
+  const step = key === "ArrowUp" ? -1 : 1;
+  const top = from.offsetTop;
+  let i = at + step;
+  while (all[i]?.offsetTop === top) i += step;
+  const next = all[i]?.offsetTop;
+  if (next === undefined) return;
+  const left = from.offsetLeft;
+  let target: HTMLElement | undefined;
+  for (; all[i]?.offsetTop === next; i += step) {
+    if (all[i]!.offsetLeft > left) continue;
+    target = all[i];
+    if (step < 0) break;
+  }
+  return target;
 }
 
 /** The shape of what is on its way, in each view: as many as were here the last time, under a day or a kind when in that order. */
@@ -2276,7 +2289,7 @@ export function Pane() {
     if (!(target instanceof Element)) return;
     const on = target.closest<HTMLElement>("[data-id]");
     // On one of several, the menu is for them all.
-    if (on?.dataset.id && b.marked.includes(on.dataset.id)) return;
+    if (on?.dataset.id && b.markedIds.has(on.dataset.id)) return;
     // Its focus selects it, and in the columns goes to its column's folder.
     flushSync(() => {
       // The gallery's large one takes no focus.

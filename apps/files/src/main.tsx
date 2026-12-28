@@ -30,17 +30,17 @@ import {
 } from "alto-ui";
 import { commitFirst, composing, escapes } from "alto-ui/keys";
 import { ArrowUpDown, Cloud, Ellipsis, FilePlus, Folder, FolderPlus, LayoutGrid, List, Monitor, Search as SearchIcon, Server, Trash2, Users } from "lucide-react";
-import { useSyncExternalStore, type ReactNode } from "react";
+import { memo, useMemo, useSyncExternalStore, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { createRoot } from "react-dom/client";
 import { nameParts } from "alto-ui/file-kinds";
 import { canMove, canShare, daysLeft, dropMoves, fileKind, formatSize, isDraft, ownsFile, pathTo, sharesAgain, type BackTo } from "alto-ui/files";
-import { fileMeta, findFiles, hostMeta, hostTiles, itemsIn, moveTargets, where, type SortBy } from "./group";
+import { fileMeta, fileSearch, hostMeta, hostTiles, itemsIn, moveTargets, where, type SortBy } from "./group";
 import { ago } from "alto-ui/ago";
 
 type View = { level: "hosts" } | { level: "host"; host: string; folder: string } | { level: "trash"; host: string };
 /** Search's results, with where each file is. */
-type Found = ReturnType<typeof findFiles>;
+type Found = ReturnType<ReturnType<typeof fileSearch>>;
 type Item = { label: string; run: () => void; danger?: boolean };
 /** A question in the dialog: a name to type, a folder to pick, or a yes (Cancel first). */
 type Ask = { title: string; text?: string; name?: string; targets?: { id: string; path: string }[]; action: string; danger?: boolean };
@@ -383,11 +383,12 @@ const lead = (ids: string[], selected: string) => (ids.includes(selected) ? sele
 
 /** The option an arrow, Home or End goes to from `from`, as the pane lays them out: on tiles, up and down go a row. */
 function optionFrom(from: HTMLElement, key: string): HTMLElement | undefined {
+  if (!key.startsWith("Arrow") && key !== "Home" && key !== "End") return;
   const pane = from.closest<HTMLElement>("[role=listbox]");
   if (!pane) return;
   const all = [...pane.querySelectorAll<HTMLElement>("[role=option]")];
   const at = all.indexOf(from);
-  const row = pane.dataset.layout === "grid" ? getComputedStyle(pane).gridTemplateColumns.split(" ").length : 1;
+  const row = (key === "ArrowDown" || key === "ArrowUp") && pane.dataset.layout === "grid" ? getComputedStyle(pane).gridTemplateColumns.split(" ").length : 1;
   const to: Record<string, number> = { ArrowLeft: at - 1, ArrowRight: at + 1, ArrowUp: at - row, ArrowDown: at + row, Home: 0, End: all.length - 1 };
   return key in to ? all[to[key]!] : undefined;
 }
@@ -657,20 +658,25 @@ function Search({ v, found }: { v: typeof shown; found?: Found }) {
 function Results({ v, found }: { v: typeof shown; found: Found }) {
   if (!found.length) return <Empty>{`No files match “${v.query.trim()}”. Search looks at names, not what's in files.`}</Empty>;
   const at = pickIn(found, v.selected);
-  return found.map(({ file: f, place }, i) => (
+  return found.map((result, i) => (
+    <Result key={result.file.key} result={result} i={i} active={i === at} opened={v.layout === "list" && result.file.at !== undefined ? ago(result.file.at) : ""} />
+  ));
+}
+
+const Result = memo(function Result({ result: { file: f, place }, i, active, opened }: { result: Found[number]; i: number; active: boolean; opened: string }) {
+  return (
     <Entry
-      key={f.key}
       id={f.key}
       optionId={`found-${i}`}
       label={f.title}
       app={f.app}
       icon={<AppIcon name={f.app.name} icon={f.app.icon} />}
       meta={place}
-      cols={[place, fileKind(f), f.at !== undefined ? ago(f.at) : ""]}
+      cols={[place, fileKind(f), opened]}
       extra={<SharedMark f={f} />}
       title={place}
-      selected={i === at}
-      tabbable={i === at}
+      selected={active}
+      tabbable={active}
       open={() => openFile(f)}
       items={() => {
         const items = fileItems(f);
@@ -679,8 +685,8 @@ function Results({ v, found }: { v: typeof shown; found: Found }) {
       }}
       className="scroll-mt-32"
     />
-  ));
-}
+  );
+});
 
 function Hosts({ v }: { v: typeof shown }) {
   const tiles = hostTiles(v.index!);
@@ -706,7 +712,7 @@ function Hosts({ v }: { v: typeof shown }) {
 
 function Host({ v, view }: { v: typeof shown; view: Extract<View, { level: "host" }> }) {
   const index = v.index!;
-  const { folders, files } = itemsIn(index, view.host, view.folder, v.sort);
+  const { folders, files } = useMemo(() => itemsIn(index, view.host, view.folder, v.sort), [index, view.host, view.folder, v.sort]);
   if (!folders.length && !files.length) {
     const host = hostOf(view.host);
     return <Empty>{view.folder ? "This folder is empty." : host?.id === "device" ? "No files on this device." : `No files on ${host?.label ?? view.host} yet.`}</Empty>;
@@ -926,7 +932,9 @@ const subscribe = (r: () => void) => (redraws.add(r), () => void redraws.delete(
 
 function Files() {
   const v = useSyncExternalStore(subscribe, () => shown);
-  const found = v.index && v.query.trim() ? findFiles(v.index, v.query, v.sort) : undefined;
+  const searching = !!v.query.trim();
+  const search = useMemo(() => v.index && searching ? fileSearch(v.index, v.sort) : undefined, [v.index, searching, v.sort]);
+  const found = useMemo(() => search?.(v.query), [search, v.query]);
   return (
     <div className="min-h-dvh text-body">
       <header className="sticky top-0 z-10 border-b bg-background pt-[env(safe-area-inset-top)]">
