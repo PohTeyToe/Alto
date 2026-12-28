@@ -440,7 +440,11 @@ interface DatabaseIdentities {
  * refused for its sealing key alone, where makeSealKey didn't dare make another. Refuses one whose databases aren't the
  * ones in `open` (by dataAt) as well: what it has open is no longer the file's.
  */
-function checkData(o: FilesOptions, { id, ran }: FileRow, open?: DatabaseIdentities) {
+export function checkData(
+  o: Pick<FilesOptions, "dataDir" | "unarmed" | "onLog">,
+  { id, ran }: FileRow,
+  open?: DatabaseIdentities,
+) {
   const own = hostDir(o.dataDir, id);
   const dbPaths = ran ? [join(boxDir(o.dataDir, id), BOX_DATABASE), join(own, HOST_DATABASE)] : [];
   const identities = dbPaths.map(dataAt);

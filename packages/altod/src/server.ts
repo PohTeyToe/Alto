@@ -13,7 +13,7 @@ import { withPlainCookies } from "./cookies.ts";
 import { createAppTokens } from "./dbat.ts";
 import { b64url, replayStore } from "./dpop.ts";
 import { systemLookup, type Lookup } from "./egress.ts";
-import { AGENT_HEADER, CAPACITY_REFUSAL, DEFAULT_STORAGE_MB, REFUSAL_HEADER, armSchedules, boxDir, boxLog, fileObject, hostDir, type ActiveFile, type BoxLimits, type FilesOptions } from "./files.ts";
+import { AGENT_HEADER, CAPACITY_REFUSAL, DEFAULT_STORAGE_MB, FileError, REFUSAL_HEADER, armSchedules, boxDir, boxLog, checkData, fileObject, hostDir, type ActiveFile, type BoxLimits, type FilesOptions } from "./files.ts";
 import {
   APP_HEADER,
   BLOB_LIMITS,
@@ -310,8 +310,19 @@ async function startAltod(options: AltodOptions, startup: AsyncDisposableStack) 
   /** Every call to a file. One whose answer breaks off midway says so in the file's log. */
   async function callFile(id: string, request: Request): Promise<Response> {
     // The file can change while we check its build or read the body. Recheck before Pinboard takes a slot.
-    const gone = classGone(store.file(id));
+    const file = store.file(id);
+    const gone = classGone(file);
     if (gone) return gone;
+    // An open file must check its own database identities and stop its box if they changed.
+    if (file?.ran && !activeFiles.has(id)) {
+      try {
+        checkData({ dataDir, unarmed, onLog }, file);
+      } catch (e) {
+        if (e instanceof FileError) return fail(e.status, e.code, e.message);
+        // Leave filesystem errors to the normal open path.
+        if (!(e instanceof Error) || !("syscall" in e)) throw e;
+      }
+    }
     const res = await worker.fetch(request);
     if (!res.body) return res;
     const { readable, writable } = new TransformStream<Uint8Array, Uint8Array>();
