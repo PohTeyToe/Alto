@@ -37,6 +37,7 @@ import { compile } from "../../../packages/sdk/src/next/routes";
 import { appPath } from "./app-path";
 import { dispositionName, type SavedFile } from "./downloads";
 import { keepFloor } from "./floor";
+import type { EmptyMessage, EmptyReason } from "../../dashboard/src/lib/empty-reason";
 import { AI_GATEWAY_HOST } from "../../dashboard/src/lib/ai-gateway";
 
 declare const self: ServiceWorkerGlobalScope;
@@ -475,9 +476,9 @@ async function serveRange(
     }
     return bundle.respond(entry, rangeHeader, read);
   } catch (error) {
-    // A page whose files went from the cache (localOnlySource): the server's "no app here" page, so Alto boots it the
-    // long way and sends the bundle again.
-    if (navigate && error instanceof BundleRangeError && error.code === "missing") return fetch(request);
+    // A page whose files went from the cache (localOnlySource): Alto boots it the long way and sends the bundle again. On a
+    // companion origin the server's page answers: there companion.ts gets it from the app.
+    if (navigate && error instanceof BundleRangeError && error.code === "missing") return APP_ORIGIN ? fetch(request) : emptyPage("missing");
     // A file this device hasn't read yet, with the bundle's host out of reach: offline, say that plainly.
     if (outage(error) && !self.navigator.onLine) {
       return text(503, `You're offline, and ${entry.path} isn't on this device yet. Reconnect and try again.`);
@@ -868,6 +869,7 @@ function takeQuickOpen(event: Asker, url: URL): OriginMeta | undefined {
 }
 
 async function quickOpen(event: FetchEvent, url: URL): Promise<Response> {
+  let reason: EmptyReason = "other-build";
   const path = appPath(url.searchParams.get("path"));
   const want = url.searchParams.get("bundle");
   try {
@@ -887,13 +889,22 @@ async function quickOpen(event: FetchEvent, url: URL): Promise<Response> {
         waitUntil(routesOf(database).catch(() => {}));
         return Response.redirect(target.href, 302);
       }
+      if (meta.range && !(await rangeApp(database, true, meta))) reason = "unverified";
+      else if (!meta.range && !meta.urlBundle && !(await remoteApp(meta))) reason = "none";
     }
   } catch {
     // Unreadable: the long way.
   }
-  return new Response('<!doctype html><script>if(parent!==window)parent.postMessage({type:"alto:empty"},"*")</script>', {
-    headers: { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store", "Referrer-Policy": "no-referrer" },
-  });
+  return emptyPage(reason);
+}
+
+/** The page that tells a parent to boot the app the long way, and why (empty-reason.ts); opened by itself, it says what index.html does. */
+function emptyPage(reason: EmptyReason): Response {
+  const message = JSON.stringify({ type: "alto:empty", reason } satisfies EmptyMessage);
+  return new Response(
+    `<!doctype html><title>Alto sandbox</title><body><script>if(parent!==window)parent.postMessage(${message},"*");else document.body.textContent="No app is loaded in this sandbox. Open one from Alto."</script>`,
+    { headers: { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store", "Referrer-Policy": "no-referrer" } },
+  );
 }
 
 /**
@@ -934,6 +945,8 @@ async function serveApp(event: Asker, url: URL, save = false): Promise<Response>
       const range = navigate ? null : event.request.headers.get("range");
       const record = await verifiedLookup(database, meta, url.pathname, navigate && !APP_ORIGIN, range !== null);
       if (record && record !== "tampered") return save ? toResponse(record) : await serve(record, range, parent);
+      // Stored, but not to be served (rangeApp), or a page that was changed.
+      if (navigate && !APP_ORIGIN && (meta.range || record === "tampered")) return emptyPage("unverified");
       // Nothing stored for this origin, or a page that was changed and is now
       // dropped with the rest: let the server's "no app here" page answer,
       // which tells Alto to boot the app the long way (on a companion

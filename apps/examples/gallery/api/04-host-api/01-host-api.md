@@ -119,5 +119,7 @@ For a bundle, `app.release?.version` is a string (`"0"` when omitted). Compare b
 | `wrong-app`, `wrong-build` | Compare the deployment with the expected identity and build. Keep the check in place. |
 | `bad-signature`, `bad-identity` | Use a known good release and inspect the publisher’s packaging step. |
 | `no-sandbox` | Check your page’s own address first. It has to be on HTTPS, or on `http://localhost` or `http://127.0.0.1`. Then check connectivity and whether your page’s frame policy permits the sandbox. |
+| `not-kept` | The browser window doesn’t keep the app’s files, as some private windows do. Try a normal window. |
+| `not-opened` | The app was started four times and didn’t come up. Reload the page. If it stays, check the bundle and its signature. |
 
 See [Configure an embedded app](#/host-options) for a working status display and [debugging](#/debug-an-app) for app errors.

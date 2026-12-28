@@ -52,6 +52,7 @@ export function startStoreBoot(did: string, slot?: HTMLElement): () => void {
       },
       onBootLoaded: fail,
       onBootError: fail,
+      onStuck: fail,
     };
     const frame = createSandboxFrame(iframe, handlers);
     item.boot = {

@@ -7,6 +7,7 @@ import { watchColorScheme, type ColorSchemePreference } from "./color-scheme.ts"
 import { openExternal } from "./external-link.ts";
 import { BOOT_PATH, BOOT_VERSION, OPEN_PATH, WARM_PATH } from "../../../sandbox/src/config.ts";
 import { forwardFramePinch } from "./frame-pinch.ts";
+import { emptyReason, type EmptyReason } from "./empty-reason.ts";
 import { HttpRangeSource, KeptSource, rangeHash as rangeHashOf, readHead, verifyHead } from "./swbn/range.ts";
 import { hex } from "./swbn/digest.ts";
 import { checkIdentity, IdentityError, KEYS_RECHECK_MS, type Trust, type VerifiedIdentity } from "./swbn/identity.ts";
@@ -80,11 +81,12 @@ export function warmSandboxOrigin(keepOrigin: string): void {
 
 /** How often in a row a frame may answer that its origin holds no app, before it is an error (createSandboxFrame). */
 const MAX_EMPTY = 4;
-/** The error then: it was booted each time, and its files were gone again when it opened. */
-export const NOT_KEPT: BootErrorData = {
-  code: "not-kept",
-  message: "This browser window isn't keeping the app's files, so the app can't open here. Private windows can do that. Open Alto in a normal window, or reload this page to try again.",
-};
+/** The error then, in words for any page that frames an app (@alto-os/host too): the browser's doing only where the files were gone. */
+const stuck = (reason: EmptyReason | "unknown"): BootErrorData & { code: StuckCode } =>
+  reason === "missing"
+    ? { code: "not-kept", message: "This browser window isn't keeping the app's files, so the app can't open here. Private windows can do that. Open this page in a normal window, or reload it to try again." }
+    : { code: "not-opened", message: "This app couldn't be opened. Reload the page to try again." };
+export type StuckCode = "not-kept" | "not-opened";
 
 export interface BootErrorData {
   message?: string;
@@ -115,9 +117,10 @@ export interface SandboxFrameOptions {
   onBootError: (data: BootErrorData, post: FramePost) => void;
   /**
    * Direct open found nothing stored (or Firefox without ancestorOrigins); fall back to booting. The MAX_EMPTY-th time in
-   * a row, with no word from the app between, it is onBootError with NOT_KEPT instead: booting again would go on for ever.
+   * a row, with no word from the app between, it is onStuck instead: booting again would go on for ever.
    */
   onEmpty?: () => void;
+  onStuck: (error: BootErrorData & { code: StuckCode }, reason: EmptyReason | "unknown") => void;
   /** Fired on every iframe load event (before onAppLoad). */
   onDocumentLoad?: () => void;
   /** Fired when the app's own document finishes loading (direct open or after alto:loaded). */
@@ -296,7 +299,8 @@ export function createSandboxFrame(iframe: HTMLIFrameElement, options: SandboxFr
       if (++empties < MAX_EMPTY) options.onEmpty?.();
       else {
         empties = 0;
-        options.onBootError(NOT_KEPT, post);
+        const reason = emptyReason(data.reason);
+        options.onStuck(stuck(reason), reason);
       }
       return;
     }

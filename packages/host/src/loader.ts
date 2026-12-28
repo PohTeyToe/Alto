@@ -724,6 +724,10 @@ export function loadApp(iframe: HTMLIFrameElement, options: LoadOptions): Loaded
         });
       }
     },
+    onStuck: ({ code, message }) => {
+      clearTimeout(silent);
+      fail(new EmbedError(code, String(message)));
+    },
     onAppLoad: () => {
       clearTimeout(silent);
       appLoaded = true;

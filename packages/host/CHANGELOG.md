@@ -7,8 +7,8 @@ for the same things. 0.0.1 still had `<AppOSApp>` (`AppOSAppProps`) and the `app
 
 ## 0.0.10
 
-- An app whose files the browser doesn't keep (some private windows) no longer starts over and over: after four tries
-  `onError` gets `"not-kept"`.
+- An app that starts over and over stops after four tries, and `onError` gets `"not-kept"` where the browser doesn't
+  keep the app's files (some private windows do that), or `"not-opened"`.
 
 ## 0.0.9
 

@@ -5,6 +5,7 @@ import { watchPageReports } from "./page-reports.ts";
 import { watchUse } from "./in-use.ts";
 import { downloadsScript } from "./downloads.ts";
 import { atLinkClick } from "./link-click.ts";
+import type { EmptyMessage } from "../../dashboard/src/lib/empty-reason.ts";
 
 // A small script the service worker puts at the top of every HTML document
 // it serves. It forwards the app's console output and errors to the Alto
@@ -79,7 +80,7 @@ function altoAgent(parent: string | null, cleanPath: typeof appPath, tokenKey: s
     }
   }
   if (!target) {
-    window.parent.postMessage({ type: "alto:empty" }, "*");
+    window.parent.postMessage({ type: "alto:empty", reason: "parent" } satisfies EmptyMessage, "*");
     window.stop();
     document.documentElement.replaceChildren();
     throw new Error("Alto: this app's page runs only where Alto opened it.");
