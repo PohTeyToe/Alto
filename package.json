@@ -33,7 +33,7 @@
   "dependencies": {
     "@ai-sdk/anthropic": "4.0.126",
     "@alto-os/sdk": "workspace:*",
-    "@assistant-ui/react": "0.15.44",
+    "@assistant-ui/react": "0.16.0",
     "@assistant-ui/tap": "0.9.29",
     "@assistant-ui/trajectory": "0.1.4",
     "@atcute/identity-resolver": "3.0.1",
