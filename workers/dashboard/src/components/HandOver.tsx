@@ -9,7 +9,7 @@ import { acceptHandOver, askHandOver, declineHandOver, filePeople, handOvers, lo
 import { initials } from "../lib/share-access";
 import { shownName } from "../lib/shown-name";
 import { Avatar } from "./Avatar";
-import { ghostButton } from "./Button";
+import { Button, ghostButton } from "./Button";
 import { Dialog } from "./Dialog";
 import { useArmed } from "./useArmed";
 import { errorLine } from "./looks";
@@ -189,11 +189,11 @@ export function SharedFilesOwned() {
                 </small>
               </span>
               {r && "error" in r ? (
-                <button type="button" className={ghostButton} onClick={() => void read(f)}>Try again</button>
+                <Button outlined onClick={() => void read(f)}>Try again</Button>
               ) : ask ? (
-                <button type="button" className={ghostButton} disabled={busy === f.file} aria-label={`Take back ${f.title}`} onClick={() => back(f, ask.id)}>Take back</button>
+                <Button outlined disabled={busy === f.file} aria-label={`Take back ${f.title}`} onClick={() => back(f, ask.id)}>Take back</Button>
               ) : r && !r.look.cant ? (
-                <button type="button" className={ghostButton} aria-haspopup="dialog" aria-label={`Hand over ${f.title}`} onClick={() => setAsking(f)}>Hand over</button>
+                <Button outlined aria-haspopup="dialog" aria-label={`Hand over ${f.title}`} onClick={() => setAsking(f)}>Hand over</Button>
               ) : null}
             </li>
           );

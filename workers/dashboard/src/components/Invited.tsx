@@ -93,7 +93,7 @@ export function Invited({ account, onAccept }: { account: string; onAccept: () =
         {asks.map((a) => {
           const title = a.title ?? "A file";
           return (
-            <li key={a.id} className="file-row flex items-center gap-1 rounded-sm hover:bg-subtle flex-wrap [-webkit-touch-callout:none] select-none" data-hand-over={a.file}>
+            <li key={a.id} className="file-row flex items-center gap-x-3 gap-y-1 py-1 rounded-sm hover:bg-subtle flex-wrap [-webkit-touch-callout:none] select-none" data-hand-over={a.file}>
               <span className="file-row-open cursor-default focus-visible:[box-shadow:0_0_0_2px_var(--muted)]">
                 <span className="file-row-text min-w-0 grid">
                   <span className="file-row-title overflow-hidden text-ellipsis whitespace-nowrap text-ui font-normal">{title}</span>
@@ -102,7 +102,7 @@ export function Invited({ account, onAccept }: { account: string; onAccept: () =
                   </span>
                 </span>
               </span>
-              <span className="home-invited-actions flex gap-1.5 pr-2">
+              <span className="home-invited-actions flex items-center gap-1.5 pr-2">
                 <button type="button" aria-haspopup="dialog" onClick={() => setTaking(a)} aria-label={`Look at ${title}`}>
                   Look…
                 </button>
@@ -115,7 +115,7 @@ export function Invited({ account, onAccept }: { account: string; onAccept: () =
           const title = i.title ?? "A file";
           return (
             // A row's error wraps under it.
-            <li key={key} className="file-row flex items-center gap-1 rounded-sm hover:bg-subtle flex-wrap [-webkit-touch-callout:none] select-none" data-invite={key}>
+            <li key={key} className="file-row flex items-center gap-x-3 gap-y-1 py-1 rounded-sm hover:bg-subtle flex-wrap [-webkit-touch-callout:none] select-none" data-invite={key}>
               <span className="file-row-open cursor-default focus-visible:[box-shadow:0_0_0_2px_var(--muted)] [&_.icon-tile]:rounded-[24%] [&_.icon-tile.monogram]:text-body">
                 <span className="file-row-text min-w-0 grid">
                   <span className="file-row-title overflow-hidden text-ellipsis whitespace-nowrap text-ui font-normal">{title}</span>
@@ -124,7 +124,7 @@ export function Invited({ account, onAccept }: { account: string; onAccept: () =
                   </span>
                 </span>
               </span>
-              <span className="home-invited-actions flex gap-1.5 pr-2">
+              <span className="home-invited-actions flex items-center gap-1.5 pr-2">
                 <button type="button" disabled={!armed || !!busy[key]} onClick={() => armed && void answer(i, true)} aria-label={`Accept ${title}`}>
                   {busy[key] === "opening" ? "Opening…" : "Accept"}
                 </button>
