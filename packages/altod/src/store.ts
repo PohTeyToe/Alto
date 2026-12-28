@@ -58,6 +58,7 @@ export interface ReportRow {
 
 /** The most error reports kept per app; the oldest go first. */
 const REPORTS_PER_APP = 200;
+const STORE_LOCK_MS = 1_000;
 const SQLITE_BUSY = 5;
 const SQLITE_FULL = 13;
 const SQLITE_CANTOPEN = 14;
@@ -453,7 +454,7 @@ export function holdFolder(dataDir: string): DatabaseSync {
 /**
  * Only init may create a database, and only as altod.sqlite: apposd.sqlite opens only where it exists. Other callers
  * pass their error for a missing host. A command waits up to a second for another process's write. The running host
- * (`serving`) doesn't, once it is open: DatabaseSync would hold up every request.
+ * (`serving`) waits only at open and close because DatabaseSync would hold up every request.
  */
 export function openStore(path: string, ifMissing?: Error, serving = false, onLog?: FileLog) {
   checkPlace(path, ifMissing);
@@ -480,7 +481,7 @@ export function openStore(path: string, ifMissing?: Error, serving = false, onLo
   try {
     const at = pathToFileURL(path);
     if (!creating) at.searchParams.set("mode", "rw");
-    db = new DatabaseSync(at, { timeout: 1_000 });
+    db = new DatabaseSync(at, { timeout: STORE_LOCK_MS });
   } catch (e) {
     if (ifMissing && !existsSync(path)) throw ifMissing;
     throw openingFailed(e, dir);
@@ -613,7 +614,14 @@ function initializeStore(db: DatabaseSync, onLog?: FileLog) {
   return {
     close() {
       try {
-        for (const id of pendingEdits.keys()) touch(id);
+        if (!pendingEdits.size) return;
+        // A fresh timeout for each file could outlast the host's shutdown deadline.
+        const deadline = performance.now() + STORE_LOCK_MS;
+        for (const id of pendingEdits.keys()) {
+          const remainingMs = Math.max(0, Math.ceil(deadline - performance.now()));
+          db.exec(`PRAGMA busy_timeout = ${remainingMs}`);
+          touch(id);
+        }
       } finally {
         pendingEdits.clear();
         db.close();
