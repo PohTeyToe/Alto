@@ -524,7 +524,12 @@ export declare class Schedules {
   schedule(at: unknown, data: unknown, options?: unknown): Promise<string>;
   cancel(id: unknown): Promise<boolean>;
   arm(): Promise<void>;
-  /** The runtime's wake was set or deleted by someone else: the next arm(), schedule() or cancel() sets it whatever it was. */
+  /**
+   * The runtime's wake was set or deleted by someone else: the next arm(), schedule() or cancel() sets it whatever it was.
+   * Kit 67: run() takes the wake that called it as spent, with none set. So a host that wakes again on its own after a wake
+   * that failed, or that ended "waiting" or NotReached, calls forget() then, or cancelling the last schedule leaves that
+   * wake set. A host whose wake can be set between its coming and run() calls forget() and then arm() after "done".
+   */
   forget(): void;
   /** The runtime's wake. `deliver` undefined: the actor can't run now; its schedules wait. `canRun`, asked before each delivery and after one that failed: false (the actor was stopped) leaves what is due as it is, on the same try. */
   run(deliver: Deliver | undefined, canRun: () => boolean): Promise<WakeEnd>;
