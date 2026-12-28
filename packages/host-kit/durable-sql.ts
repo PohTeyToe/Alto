@@ -207,8 +207,11 @@ function namesPlatform(query: string, action: number, [first, second]: (string |
   return PLATFORM.test(first ?? "") || (!column && PLATFORM.test(second ?? ""));
 }
 
-/** `db` as a Durable Object's `ctx.storage.sql`. `cache`: each query prepared once (the bench's statements are many). */
-export function durableSql(db: DatabaseSync, opts: { cache?: boolean } = {}): DurableSql {
+/**
+ * `db` as a Durable Object's `ctx.storage.sql`. `cache`: each query prepared once (the bench's statements are many).
+ * `mayDropKv`: whether the app's SQL may drop the kv's table, asked before SQL that names it.
+ */
+export function durableSql(db: DatabaseSync, opts: { cache?: boolean; mayDropKv?: () => boolean } = {}): DurableSql {
   const changes = db.prepare("SELECT total_changes() AS n");
   changes.setReadBigInts(true);
   const totalChanges = () => changes.get()!.n as bigint;
@@ -230,7 +233,13 @@ export function durableSql(db: DatabaseSync, opts: { cache?: boolean } = {}): Du
   // The platform keeps the kv in a _cf_ table of the same database, which only the app's SQL is kept from. SQLite asks as
   // it compiles a statement, and again when a changed schema makes it compile one anew as it runs. Node 24.10 and later.
   let running: string | undefined;
-  db.setAuthorizer?.((action, ...names) => (running !== undefined && namesPlatform(running, action, names) ? constants.SQLITE_DENY : constants.SQLITE_OK));
+  let dropsKv = false;
+  db.setAuthorizer?.((action, ...names) => {
+    if (running === undefined || !namesPlatform(running, action, names)) return constants.SQLITE_OK;
+    // A drop asks to delete the table's rows too.
+    const drop = action === constants.SQLITE_DROP_TABLE || action === constants.SQLITE_DELETE;
+    return dropsKv && drop && names[0]?.toLowerCase() === "_cf_kv" ? constants.SQLITE_OK : constants.SQLITE_DENY;
+  });
   const run = (query: string, values: unknown[]) => {
     const bindings = values.map(boundValue);
     if (bindings.length > DO_MAX_BINDINGS) throw new Error("too many SQL variables: SQLITE_ERROR");
@@ -274,6 +283,7 @@ export function durableSql(db: DatabaseSync, opts: { cache?: boolean } = {}): Du
   };
   return {
     exec(query: string, ...values: unknown[]) {
+      dropsKv = /_cf_kv/i.test(query) && !!opts.mayDropKv?.();
       running = query;
       try {
         return run(query, values);
@@ -374,7 +384,15 @@ export function durableStorage(db: DatabaseSync) {
   };
   let activeList: WeakRef<ListIterator<unknown>> | undefined;
   return {
-    sql: durableSql(db),
+    sql: durableSql(db, {
+      // Hosts used to make the table for every file. An app that never used the kv and drops every table it finds may drop
+      // that one, if it is empty: the next put makes it again.
+      mayDropKv() {
+        if (!made.get() || db.prepare("SELECT 1 FROM _cf_KV LIMIT 1").get()) return false;
+        committed = false;
+        return true;
+      },
+    }),
     // Each key becomes text first, as in workerd: 7 is "7", and a Symbol throws. Bound as it is, 7 would be kept as "7.0"
     // and an object taken for named parameters.
     kv: {
