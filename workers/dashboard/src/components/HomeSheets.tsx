@@ -12,7 +12,7 @@ import { WIDGET_SLOT } from "./FileWidgets";
 import type { ReactNode } from "react";
 import type { HomeDrag } from "./useHomeDrag";
 import { chooses } from "alto-ui/marquee";
-import { appFieldError, appGrid, homeGridCells, iconTile, sheetLook, widgetCard } from "./looks";
+import { appFieldError, appGrid, homeGridCells, iconLift, iconTile, sheetLook, widgetCard } from "./looks";
 
 
 
@@ -33,12 +33,9 @@ const appLabel = "app-label max-w-full overflow-hidden text-ellipsis whitespace-
 const appIcon = [
   "app-icon [.home-grid>li.is-selected_&]:bg-[color-mix(in_srgb,var(--kit-blue)_14%,transparent)] [.home-grid>li.is-selected_&]:[box-shadow:inset_0_0_0_1px_color-mix(in_srgb,var(--kit-blue)_30%,transparent)]",
   "flex flex-col items-center gap-2 p-1 rounded-md text-foreground no-underline outline-none [-webkit-touch-callout:none] select-none [-webkit-tap-highlight-color:transparent]",
-  "motion-safe:[&_.icon-tile]:[transition:transform_160ms_var(--kit-ease),filter_120ms_var(--kit-ease),box-shadow_120ms_var(--kit-ease)] can-hover:[&:hover_.icon-tile]:[filter:brightness(1.04)] motion-safe:[&:active_.icon-tile]:[transform:scale(0.96)] [&:focus-visible_.icon-tile]:[box-shadow:0_0_0_2px_var(--bg),0_0_0_4px_var(--muted)]",
+  iconLift,
   "h-auto w-full border-none [background:none] [font-family:inherit] text-[length:inherit] [font-style:inherit] leading-[inherit] font-normal cursor-pointer",
-  "motion-safe:can-hover:[.home-grid:not(.reordering)_&:not(.app-widget):hover:not(:active)>.icon-tile]:[transform:translateY(-2px)_scale(1.045)]",
   "[.home-grid_&]:relative [.home-grid_&]:grid [.home-grid_&]:justify-items-center [.home-grid_&]:[align-content:start] [.home-grid_&]:gap-2.5 [.home-grid_&]:h-full [.home-grid_&]:pt-4 [.home-grid_&]:px-2 [.home-grid_&]:pb-3 [.home-grid_&]:rounded-[16px]",
-  "motion-safe:[&&.app-icon]:[.home-grid_&]:[transition:background-color_140ms_var(--kit-ease),box-shadow_140ms_var(--kit-ease)] [.home-grid_&:focus-visible]:bg-kit-hover",
-  "can-hover:[.home-grid:not(.reordering)>li:not(.is-selected)>&:hover:not(:active)]:bg-(color:--kit-glass) can-hover:[.home-grid:not(.reordering)>li:not(.is-selected)>&:hover:not(:active)]:[box-shadow:inset_0_1px_light-dark(#fff,#ffffff26),inset_0_0_0_1px_var(--tile-edge)]",
   "[&&.app-icon]:[.home-grid_&:active]:bg-kit-press max-sm:[.home-grid_&]:px-0",
 ].join(" ");
 

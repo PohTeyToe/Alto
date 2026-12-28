@@ -35,7 +35,7 @@ import { UnderPanel, useIsMobile } from "./Panels";
 import { PanelTabs, type PanelTab } from "./PanelTabs";
 import type { Where } from "./QuickOpen";
 import { useHomeDrag } from "./useHomeDrag";
-import { barFocus, flatBar, floatBar, switchToggle } from "./looks";
+import { barFocus, flatBar, floatBar, iconLift, switchToggle } from "./looks";
 
 export type Thing = { key: string; name: string; picture: ReactNode; open: () => Promise<Where | undefined> };
 
@@ -64,8 +64,7 @@ export function useApps(): AppSummary[] | undefined {
 }
 
 // A thing's tile: its picture, as large as the list around it says (--icon), over its name.
-const tile =
-  "w-full h-auto flex flex-col items-center gap-2 pt-3 pb-2 px-1 border-0 rounded-[14px] bg-transparent text-ink text-ui leading-ui [font-family:inherit] font-normal outline-none [transition:background-color_120ms_ease-out] [&:is(:hover,:focus-visible)]:bg-[color-mix(in_srgb,var(--kit-hover)_70%,transparent)] active:bg-kit-hover";
+const tile = `w-full h-auto flex flex-col items-center gap-2 pt-3 pb-2 px-1 border-0 rounded-[14px] bg-transparent text-ink text-ui leading-ui [font-family:inherit] font-normal outline-none active:bg-kit-press ${iconLift}`;
 
 export function Tile({ thing, onPick, ...button }: { thing: Pick<Thing, "name" | "picture">; onPick: (e: MouseEvent) => void } & Pick<ComponentProps<"button">, "onContextMenu" | "onPointerDown">) {
   return (

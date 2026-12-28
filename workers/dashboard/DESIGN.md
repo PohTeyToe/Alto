@@ -122,6 +122,9 @@ Open app tabs and pill tabs share a reflection on hover. Only the selected fill 
 Labels and close buttons stay in place. A drag or a tab beyond the faded edge skips the slide.
 Keyboard selection and reduced motion skip the slide.
 
+Home, Apps and New Tab lift the icon 2px in 160ms on hover. The label and click target stay put. Dragging and
+reduced motion suppress the lift.
+
 ## Where the shell keeps its own
 
 - The dark values are the shell's: Base's Alto set has light values only.
