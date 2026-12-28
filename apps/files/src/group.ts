@@ -46,8 +46,9 @@ export function itemsIn(index: FileIndex, host: string, folder: string, sort: So
  * shows, with its app's extension, counts too), best match first, then in the user's order; each with where it is, its host and folders
  * ("Alto cloud › Work › Plans"), so two of one name are told apart.
  */
-export function findFiles(index: FileIndex, query: string, sort: SortBy = "name"): { file: IndexedFile; place: string }[] {
-  return findByName([...index.files].sort(fileOrder(sort)), query, (f) => f.title, (f) => shownEnding(f.app, f.title)).map((file) => ({
+export function fileSearch(index: FileIndex, sort: SortBy) {
+  const files = [...index.files].sort(fileOrder(sort));
+  return (query: string) => findByName(files, query, (f) => f.title, (f) => shownEnding(f.app, f.title)).map((file) => ({
     file,
     // A folder the host doesn't list (someone else's file, shared with the user) is the top, as itemsIn has it.
     place: [file.hostLabel, ...pathTo(index, file.host, file.folder ?? "").map((p) => p.name)].join(" › "),

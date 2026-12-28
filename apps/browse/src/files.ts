@@ -257,8 +257,25 @@ const otherEntries = (index: FileIndex) => otherApps(index).map(appEntry);
 /** Every app there is: the ones here, the drafts not among them, and the rest of the store's and the repository's. */
 const everyApp = (index: FileIndex) => [...appEntries(index), ...draftEntries(index).filter((e) => e.kind === "draft" && !e.draft.added), ...otherEntries(index)];
 const draftEntries = (index: FileIndex) => (draftsOf(index) ?? []).map((draft): Entry => ({ id: draft.key, kind: "draft", name: draft.name, draft }));
+const counts = new WeakMap<FileIndex, Map<string, number>>();
+function count(index: FileIndex, key: string) {
+  let sizes = counts.get(index);
+  if (!sizes) {
+    const totals = new Map<string, number>();
+    const add = (id: string) => totals.set(id, (totals.get(id) ?? 0) + 1);
+    for (const d of index.folders) add(folderId(d.host, d.parent));
+    for (const f of index.files) {
+      add(folderId(f.host, folderOf(index, f)));
+      add(`app:${f.app.did}`);
+    }
+    counts.set(index, totals);
+    sizes = totals;
+  }
+  return sizes.get(key) ?? 0;
+}
+
 /** How many files an app has. */
-export const filesOf = (index: FileIndex, app: ListedApp) => index.files.filter((f) => f.app.did === app.did).length;
+export const filesOf = (index: FileIndex, app: ListedApp) => count(index, `app:${app.did}`);
 /** The files of an app, wherever each is, the last opened first. */
 export const appFiles = (index: FileIndex, app: ListedApp) => inOrder(index, index.files.filter((f) => f.app.did === app.did).map(fileEntry), { by: "date", back: false });
 
@@ -463,10 +480,16 @@ export interface Choices extends Pick<Facet, "by" | "label"> {
 /** What there is to choose from among these. */
 export function choicesIn(facets: Facet[], entries: Entry[]): Choices[] {
   return facets.map(({ by, label, of, order }) => {
-    const said = entries.map(of);
-    const choices = [...new Map(said.flat().map((c) => [c.value, c])).values()];
+    const values = new Map<string, Choice>();
+    let missing = false;
+    for (const entry of entries) {
+      const said = of(entry);
+      if (!said.length) missing = true;
+      for (const choice of said) values.set(choice.value, choice);
+    }
+    const choices = [...values.values()];
     choices.sort((a, b) => (order ? order.indexOf(a.value) - order.indexOf(b.value) : byName(a.label, b.label)));
-    return { by, label, choices, tells: choices.length > 1 || (choices.length === 1 && said.some((c) => !c.length)) };
+    return { by, label, choices, tells: choices.length > 1 || (choices.length === 1 && missing) };
   });
 }
 
@@ -501,7 +524,10 @@ export function groupsOf(index: FileIndex, entries: Entry[], by: SortBy): { labe
 }
 
 /** Search: the apps and drafts here, and the person's own folders and the files on every host, whose name has `query` in it, best match first. Names only, a file's with its ending or without. From Applications it finds every app there is. */
-export const findEntries = (index: FileIndex, query: string, place: Place): Entry[] => findByName([...(place.at === "apps" ? everyApp(index) : [...appEntries(index), ...draftEntries(index)]), ...index.folders.map(folderEntry), ...index.files.map(fileEntry)].sort((a, b) => byName(a.name, b.name)), query, (e) => e.name, (e) => (e.kind === "file" ? shownEnding(e.file.app, e.name) : undefined));
+export function entrySearch(index: FileIndex, place: Place) {
+  const entries = [...(place.at === "apps" ? everyApp(index) : [...appEntries(index), ...draftEntries(index)]), ...index.folders.map(folderEntry), ...index.files.map(fileEntry)].sort((a, b) => byName(a.name, b.name));
+  return (query: string) => findByName(entries, query, (e) => e.name, (e) => (e.kind === "file" ? shownEnding(e.file.app, e.name) : undefined));
+}
 
 /** Where each of these is, for the folders and files that go by one name among them, by id: where only names are shown, that tells them apart. */
 export function namesakes(index: FileIndex, entries: Entry[]): ReadonlyMap<string, string> {
@@ -509,7 +535,10 @@ export function namesakes(index: FileIndex, entries: Entry[]): ReadonlyMap<strin
   const all = new Map<string, Entry[]>();
   for (const e of entries) {
     const name = shown(e);
-    if (name !== undefined) all.set(name, [...(all.get(name) ?? []), e]);
+    if (name === undefined) continue;
+    const group = all.get(name);
+    if (group) group.push(e);
+    else all.set(name, [e]);
   }
   return new Map([...all.values()].filter((same) => same.length > 1).flatMap((same) => same.map((e) => [e.id, whereIs(index, holderOf(index, e)!)] as const)));
 }
@@ -683,7 +712,7 @@ export const hostOf = (index: FileIndex, entry: Entry): string | undefined =>
 
 /** How many things a folder holds. */
 export function countIn(index: FileIndex, d: IndexedFolder): number {
-  return folderEntries(index, d.host, d.id).length;
+  return count(index, folderId(d.host, d.id));
 }
 
 export const items = (n: number) => `${n} ${n === 1 ? "item" : "items"}`;

@@ -218,6 +218,10 @@ button.app-name {
 .tiles > .group > p {
   grid-column: 1 / -1;
 }
+.tile[role="option"]:nth-child(n + 41) {
+  content-visibility: auto;
+  contain-intrinsic-block-size: auto 96px;
+}
 .tile {
   display: grid;
   align-content: start;
@@ -305,6 +309,10 @@ wbr {
 }
 .list > .group + .group > p {
   padding-top: 28px;
+}
+.item[role="option"]:nth-child(n + 41) {
+  content-visibility: auto;
+  contain-intrinsic-block-size: auto 56px;
 }
 .item {
   display: grid;

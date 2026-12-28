@@ -4,14 +4,29 @@ import { plainWord } from "./file-kinds";
 import type { FileIndex, IndexedFile, IndexedFolder } from "@alto-os/sdk";
 
 /** Names in the order people read them: numbers by value ("2" before "10"), case and accents not counting. */
-export const byName = (a: string, b: string) => a.localeCompare(b, undefined, { numeric: true, sensitivity: "base" });
+export const byName = new Intl.Collator(undefined, { numeric: true, sensitivity: "base" }).compare;
+
+const byHost = new WeakMap<IndexedFolder[], Map<string, Map<string, IndexedFolder>>>();
+function folderAt(index: FileIndex, host: string, id: string) {
+  let hosts = byHost.get(index.folders);
+  if (!hosts) {
+    hosts = new Map();
+    for (const d of index.folders) {
+      const folders = hosts.get(d.host) ?? new Map<string, IndexedFolder>();
+      folders.set(d.id, d);
+      hosts.set(d.host, folders);
+    }
+    byHost.set(index.folders, hosts);
+  }
+  return hosts.get(host)?.get(id);
+}
 
 /** Files by name, or from the newest, where two that tie go by name. (Browse orders folders and apps with them, its own way.) */
 export const fileOrder = (sort: "name" | "date") => (a: IndexedFile, b: IndexedFile) =>
   (sort === "date" ? (b.at ?? 0) - (a.at ?? 0) : 0) || byName(a.title, b.title) || a.key.localeCompare(b.key);
 
 /** The folder a file is in on its host. One the host doesn't list (someone else's, shared with the person) is the top (""). */
-export const folderOf = (index: FileIndex, f: IndexedFile) => (f.folder && index.folders.some((d) => d.host === f.host && d.id === f.folder) ? f.folder : "");
+export const folderOf = (index: FileIndex, f: IndexedFile) => (f.folder && folderAt(index, f.host, f.folder) ? f.folder : "");
 
 /** The folders from the top of a host down to `folder`. */
 export function pathTo(index: FileIndex, host: string, folder: string): IndexedFolder[] {
@@ -19,7 +34,7 @@ export function pathTo(index: FileIndex, host: string, folder: string): IndexedF
   const seen = new Set<string>();
   for (let at = folder; at && !seen.has(at); ) {
     seen.add(at);
-    const d = index.folders.find((x) => x.host === host && x.id === at);
+    const d = folderAt(index, host, at);
     if (!d) break;
     out.unshift(d);
     at = d.parent;

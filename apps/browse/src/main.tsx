@@ -22,7 +22,7 @@ import { ownKept, type Follow, type Own } from "alto-ui/own-kept";
 import { choosesAll } from "alto-ui/marquee";
 import { folderPicture, type FolderLook } from "alto-ui/folder";
 import { readTools, canSay, customLimitText, askFor, onSaid, saidOf, toolCount, type Told } from "alto-ui/app-info/says";
-import { accountIn, addsLocations, allAnswered, appEntries, appsOf, awaited, choicesIn, countOf, draftsOf, dropWord, dropWordOf, entriesIn, entryOf, facetsOf, going, holderOf, isAway, namesakes, othersComing, pinsIn, filters, findEntries, folderId, gathers, hasStore, hostLabel, inOrder, isTimed, items, isComing, joining, keepingWhile, keepsLooks, seenAt, moveTargets, nearest, NO_FILTER, opensInTrash, opensPages, passes, peopleComing, placeName, samePlace, saysTools, settled, sharedTargets, says, silentApps, sortsOf, trashUnread, unlisted, unlistedOf, withPin, wayTo, type Entry, type FileEntry, type Filter, type Made, type Order, type Place, type SortBy, stopUpload, listsApps, takesUploads, upload as uploadTo, uploadShare, whereIs } from "./files";
+import { accountIn, addsLocations, allAnswered, appEntries, appsOf, awaited, choicesIn, countOf, draftsOf, dropWord, dropWordOf, entriesIn, entryOf, facetsOf, going, holderOf, isAway, namesakes, othersComing, pinsIn, filters, entrySearch, folderId, gathers, hasStore, hostLabel, inOrder, isTimed, items, isComing, joining, keepingWhile, keepsLooks, seenAt, moveTargets, nearest, NO_FILTER, opensInTrash, opensPages, passes, peopleComing, placeName, samePlace, saysTools, settled, sharedTargets, says, silentApps, sortsOf, trashUnread, unlisted, unlistedOf, withPin, wayTo, type Entry, type FileEntry, type Filter, type Made, type Order, type Place, type SortBy, stopUpload, listsApps, takesUploads, upload as uploadTo, uploadShare, whereIs } from "./files";
 import altoMark from "../../../workers/dashboard/public/icons/icon.svg";
 import { PRODUCT_NAME, STORE_NAME } from "../../../workers/dashboard/src/name";
 import { LookFields, LookPicture } from "./look";
@@ -702,7 +702,11 @@ function App() {
   const [binned, setBinned] = useState<TrashedFile[] | "failed">();
   const trash = Array.isArray(binned) ? binned : NO_TRASH;
   // What is in Trash isn't in its folder any more, though the list may have been read before.
-  const index = useMemo(() => listed && { ...listed, files: listed.files.filter((f) => !trash.some((t) => t.key === f.key)) }, [listed, trash]);
+  const index = useMemo(() => {
+    if (!listed) return;
+    const gone = new Set(trash.map((t) => t.key));
+    return { ...listed, files: listed.files.filter((f) => !gone.has(f.key)) };
+  }, [listed, trash]);
   const [failed, setFailed] = useState<string>();
   /** Where the person has been, for Back and Forward. */
   const [last] = useState(() => takenUp(theirs.kept<Visit>(VISIT)));
@@ -841,22 +845,27 @@ function App() {
   }
 
   // A host or folder that went away: the nearest place still there.
-  const place = index ? nearest(index, trail.places[trail.at]!) : trail.places[trail.at]!;
+  const here = trail.places[trail.at]!;
+  const place = useMemo(() => (index ? nearest(index, here) : here), [index, here]);
   // Recents and Trash have an order of their own, and every other page shares one: by name where it has no such order.
   const chosen = orderFrom(isTimed(place) ? timed : sort);
-  const held = index ? entriesIn(index, trash, place) : [];
+  const held = useMemo(() => index ? entriesIn(index, trash, place) : [], [index, trash, place]);
   const sorts = sortsOf(index, place, query.trim(), held);
   const order = sortsOf(index, place, "", held).some((s) => s.value === chosen.by) ? chosen : { by: isTimed(place) ? ("date" as const) : ("name" as const), back: false };
-  const all = !index ? [] : query.trim() ? findEntries(index, query, place) : inOrder(index, held, order);
+  const filteringByName = !!query.trim();
+  const search = useMemo(() => index && filteringByName ? entrySearch(index, place) : undefined, [index, filteringByName, place]);
+  const all = useMemo(() => !index ? [] : search ? search(query) : inOrder(index, held, order), [index, search, query, held, order.by, order.back]);
   const facets = index ? facetsOf(index, place, query.trim()) : [];
   const entries = filters(filter) ? all.filter((e) => passes(facets, filter, e)) : all;
   // What is selected is one of the things here: one that moved away or was deleted is selected no more.
-  const there = entries.filter((e) => marked.includes(e.id));
+  const markedIds = useMemo(() => new Set(marked), [marked]);
+  const there = markedIds.size ? entries.filter((e) => markedIds.has(e.id)) : [];
   // The gallery shows one thing large, so there it is one.
   const several = there.length > 1 && view !== "gallery" ? there : [];
   const selected = several.length ? "" : marked.length === 1 ? marked[0]! : (there[0]?.id ?? "");
-  const picked = entries.find((e) => e.id === selected);
-  const inTrash = place.at === "trash" && !query.trim();
+  const picked = selected ? there.find((e) => e.id === selected) : undefined;
+  const sameNames = useMemo(() => (index && filteringByName ? namesakes(index, entries) : undefined), [index, filteringByName, entries]);
+  const inTrash = place.at === "trash" && !filteringByName;
   const short = !index || (inTrash && !binned) || (place.at === "apps" && othersComing(index)) || awaited(index, place, query.trim()).length ? "waiting" : (inTrash && (binned === "failed" || trashUnread(trash))) || unlisted(index, place, query.trim()) ? "unread" : undefined;
   // Where New puts things: in this folder, else at the top of the host that keeps folders. This device takes neither.
   const own = place.at === "folder" ? index?.hosts.find((h) => h.id === place.host) : undefined;
@@ -873,7 +882,6 @@ function App() {
     setSearching(false);
   }
   // The address is the place's, and one that Alto gives a running Browse (a popstate, as Back's) is where it goes.
-  const here = trail.places[trail.at]!;
   useEffect(() => {
     if (addressOf(here) !== addressOf(placeAt())) history.replaceState(null, "", addressOf(here));
   }, [here]);
@@ -987,17 +995,21 @@ function App() {
   }, []);
   // Another place, search or view starts where what is selected is, or on the first page, which another order or filter always
   // does. What is newly selected is gone to, once it is listed: not one that stays selected as others are let go.
-  const paged = { at: JSON.stringify([here, query, size, view]), by: JSON.stringify([order, filter]), seen: marked };
+  const paged = { at: JSON.stringify([here, query, size, view]), by: JSON.stringify([order, filter]), seen: markedIds };
   const wasOn = useRef(paged);
   useLayoutEffect(() => {
     const { at, by, seen } = wasOn.current;
-    const i = entries.findIndex((e) => e.id === selected);
+    const i = selected ? entries.findIndex((e) => e.id === selected) : -1;
     if (cameWith.current !== undefined) setLeaf(cameWith.current);
     else if (paged.at !== at) setLeaf(i < 0 ? 0 : Math.floor(i / size));
     else if (paged.by !== by) setLeaf(0);
-    else if (i >= 0 && !seen.includes(selected)) setLeaf(Math.floor(i / size));
+    else if (i >= 0 && !seen.has(selected)) setLeaf(Math.floor(i / size));
     cameWith.current = undefined;
-    wasOn.current = { ...paged, seen: marked.filter((id) => seen.includes(id) || there.some((e) => e.id === id)) };
+    if (there.length !== markedIds.size) {
+      paged.seen = new Set(there.map((e) => e.id));
+      for (const id of markedIds) if (seen.has(id)) paged.seen.add(id);
+    }
+    wasOn.current = paged;
   });
   const remember = useRef(() => {});
   remember.current = () => {
@@ -1157,13 +1169,14 @@ function App() {
     place,
     query: query.trim(),
     entries,
-    namesakes: index && query.trim() ? namesakes(index, entries) : undefined,
+    namesakes: sameNames,
     total: all.length,
     short,
     selected,
     picked,
     several,
     marked: several.length ? several.map((e) => e.id) : selected ? [selected] : [],
+    markedIds: view === "gallery" && markedIds.size > 1 ? new Set(selected ? [selected] : []) : markedIds,
     mark: setMarked,
     view: narrow && WIDE.includes(view) ? "list" : view,
     setView,
