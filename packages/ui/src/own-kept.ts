@@ -34,7 +34,8 @@ export type Follow = {
   /**
    * It is known who it is, or it is somebody's else than before: the page shows what `kept` answers now. That is what the
    * page has, else what they had from before. An app that can join the two keeps that here. `before`: what they had under
-   * a key. `now`: what the page has, by its key.
+   * a key. `now`: what the page has, by its key. An app that keeps what it read somewhere, not what the person wrote, reads
+   * it again here after a `left`: nothing else asks for it, also when the same person is back.
    */
   known(before: <T>(key: string) => T | undefined, now: ReadonlyMap<string, unknown>): void;
 };

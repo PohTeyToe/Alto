@@ -484,17 +484,37 @@ const lists = (() => {
   let now: { pages?: Listed[]; failed?: string } = {};
   /** Counts the sign-outs: a list asked for before one is of the person before. */
   let turn = 0;
+  /** A list was asked for, and what it brought went with a sign-out: it is read again once somebody is there. */
+  let asked = false;
+  let lost = false;
   const showing = new Set<() => void>();
   const show = (next: typeof now) => {
     now = next;
     for (const fn of showing) fn();
   };
+  const reload = () => {
+    asked = true;
+    const then = turn;
+    listPages().then(
+      (pages) => {
+        if (then !== turn) return;
+        own.keep(LISTED, pages);
+        show({ pages });
+      },
+      (e: unknown) => then === turn && show({ ...now, failed: errorText(e) }),
+    );
+  };
   const own = ownKept({
     left() {
       turn++;
+      lost = asked;
       show({});
     },
     known(_, had) {
+      if (lost) {
+        lost = false;
+        reload();
+      }
       // Read already, before it was known whose it is: that is the later one.
       if (had.has(LISTED)) return own.keep(LISTED, had.get(LISTED));
       const kept = own.kept<Listed[]>(LISTED);
@@ -507,21 +527,7 @@ const lists = (() => {
   } catch {
     // Storage blocked: nothing was kept.
   }
-  return {
-    now: () => now,
-    on: (fn: () => void) => (showing.add(fn), () => void showing.delete(fn)),
-    reload: () => {
-      const asked = turn;
-      listPages().then(
-        (pages) => {
-          if (asked !== turn) return;
-          own.keep(LISTED, pages);
-          show({ pages });
-        },
-        (e: unknown) => asked === turn && show({ ...now, failed: errorText(e) }),
-      );
-    },
-  };
+  return { now: () => now, on: (fn: () => void) => (showing.add(fn), () => void showing.delete(fn)), reload };
 })();
 /** Pinned pages first, then the one opened or changed last. */
 async function listPages(): Promise<Listed[]> {
