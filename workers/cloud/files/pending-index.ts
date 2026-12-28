@@ -15,8 +15,8 @@ interface Unindexed {
   tries: number;
   at: number;
 }
-/** The wait before that is sent again: this, four times as long after each try, INDEX_WAIT_MAX_MS at most. */
-const INDEX_WAIT_MS = 10_000;
+/** The wait before that is sent again: this, four times as long after each try, INDEX_WAIT_MAX_MS at most. Longer than one send is waited for (AppRunner INDEX_SEND_MS), so a late answer can still spare the next. */
+const INDEX_WAIT_MS = 20_000;
 const INDEX_WAIT_MAX_MS = 6 * 3600_000;
 
 /** The runner's synchronous store changes when the file is deleted. Resolve it again after every await. */
@@ -41,6 +41,13 @@ export function pendingIndex(storage: () => DurableObject["ctx"]["storage"]["kv"
     revision++;
     for (const entry of entries) changed.set(key(entry), revision);
     return at;
+  }
+
+  /** Still to be sent, though it hasn't changed: a send under way still counts, unless another took the entry out meanwhile. */
+  function keep(what: Entry) {
+    const left = read();
+    if (typeof what === "string" ? left?.facts?.includes(what) : left?.users.includes(what.user)) return;
+    add(what);
   }
 
   async function send(what: Entry, deliver: () => Promise<void>) {
@@ -71,5 +78,5 @@ export function pendingIndex(storage: () => DurableObject["ctx"]["storage"]["kv"
     storage().put("unindexed", { ...left, tries, at } satisfies Unindexed);
   }
 
-  return { read, add, send, retry };
+  return { read, add, keep, send, retry };
 }

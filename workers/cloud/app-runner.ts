@@ -3667,7 +3667,7 @@ export class AppRunner extends DurableObject<Env> {
     if (!this.#meta()) throw new FileGone();
     this.#pendingIndex.add(what);
     if (await within(INDEX_SEND_MS, this.#indexed(meta, what)).catch(() => false)) return;
-    this.#pendingIndex.add(what);
+    this.#pendingIndex.keep(what);
     await this.#wakeForIndex();
   }
 

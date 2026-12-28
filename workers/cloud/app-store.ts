@@ -461,7 +461,8 @@ export class AppStore extends DurableObject<Env> {
   setGrant(className: string, name: string, user: string, role: GrantRole | null) {
     const sql = this.ctx.storage.sql;
     if (role !== null && !sql.exec(`SELECT 1 FROM rooms WHERE class = ? AND name = ?`, className, name).toArray().length) return;
-    this.#people.of(user);
+    // Out: somebody the app knew before it had ids keeps theirs (people.ts), and somebody it doesn't know is not written down.
+    if (role !== null || this.#knew(user)) this.#people.of(user);
     if (role === null) sql.exec(`DELETE FROM grants WHERE class = ? AND name = ? AND user = ?`, className, name, user);
     else sql.exec(`INSERT OR REPLACE INTO grants (class, name, user, role) VALUES (?, ?, ?, ?)`, className, name, user, role);
   }
