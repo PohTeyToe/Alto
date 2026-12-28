@@ -29,6 +29,7 @@ const own = ownKept({
     const typed = now.get(key()) as Drafts | undefined;
     if (typed) own.keep(key(), joined(before<Drafts>(key()) ?? {}, typed));
     drafts = own.kept<Drafts>(key()) ?? {};
+    if (person) olderDrafts(person);
     changed();
   },
 });
@@ -71,20 +72,53 @@ export const unsent = {
   /** All of it, for somebody who was removed. */
   all: (): string[] => [...unsent.sending.map((m) => m.text), ...Object.values(drafts), ...Object.values(typed.edit), ...Object.values(typed.post)].filter((t) => t.trim()),
 };
+// Drafts from before Dec 28, 2026, each under "<file>:<person>:<stream>". None is left after January 28, 2027 (alto-ui/kept).
+const OLDER = `${KEPT}${OWN}draft `;
+try {
+  // Under their first name neither a sign-out nor time reached them. All of the name goes along: whose they are, and where.
+  const first = "community:draft:";
+  for (const at of Object.keys(localStorage).filter((k) => k.startsWith(first))) {
+    const to = OLDER + at.slice(first.length);
+    localStorage.setItem(to, JSON.stringify({ value: both(olderAt(to), localStorage.getItem(at)!), at: Date.now() }));
+    localStorage.removeItem(at);
+  }
+} catch {
+  // Storage blocked or full: they stay as they are.
+}
+function olderAt(at: string): string {
+  try {
+    const { value } = JSON.parse(localStorage.getItem(at) ?? "{}") as { value?: unknown };
+    return typeof value === "string" ? value : "";
+  } catch {
+    return "";
+  }
+}
+/** The host in a file's id, "<host>-<Class>-<key>". */
+const hostOf = (id: string) => id.replace(/-[A-Z].*$/, "");
+let person: string | undefined;
+/** The older ones this page has among its drafts. */
+const taken = new Set<string>();
 /**
- * Drafts from before Dec 28, 2026, under the person (`me`) as the community knows them: theirs come along, anybody else's
- * go. None is left after January 28, 2027.
+ * Those of the person here, `me` as this community's host knows them, come along, and somebody else's of that host go. A
+ * person's id is their host's own: one in a draft of another host says nothing here, so that stays, as theirs in other files do.
  */
 export function olderDrafts(me: string) {
+  person = me;
   try {
-    for (const was of ["community:draft:", `${KEPT}${OWN}draft `])
-      for (const at of Object.keys(localStorage).filter((k) => k.startsWith(was))) {
-        const [of, person, ...stream] = at.slice(was.length).split(":");
-        if (person === me && of !== file) continue;
-        const raw = localStorage.getItem(at)!;
-        if (person === me) setDraft(stream.join(":"), both(was.startsWith(KEPT) ? String((JSON.parse(raw) as { value: unknown }).value) : raw, draftOf(stream.join(":"))));
-        localStorage.removeItem(at);
-      }
+    // Looked for whole: a host's name may have a port, "<host>:<port>-<Class>-<key>".
+    const theirs = `${OLDER}${file}:${me}:`;
+    const here = Object.keys(localStorage).filter((at) => at.startsWith(OLDER) && hostOf(at.slice(OLDER.length)) === hostOf(file));
+    for (const at of here) if (!at.includes(`:${me}:`)) localStorage.removeItem(at);
+    const mine = here.filter((at) => at.startsWith(theirs));
+    for (const at of mine) {
+      // Once: what this page made of it since, sent or changed, counts.
+      if (taken.has(at)) continue;
+      taken.add(at);
+      const stream = at.slice(theirs.length);
+      setDraft(stream, both(olderAt(at), draftOf(stream)));
+    }
+    // Only once they are kept under their new name: else again as it is known whose that is (known).
+    if (mine.length && keepDrafts()) for (const at of mine) localStorage.removeItem(at);
   } catch {
     // Storage blocked: there are none.
   }
