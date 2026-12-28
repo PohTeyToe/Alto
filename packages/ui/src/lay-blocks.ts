@@ -3,6 +3,7 @@
 // stand, one below the other: what becomes of those is decided here alone (layBlocks' `beside`). The file and every page
 // on it run the same edits through this, so they come to the same document.
 import { carried } from "./lay";
+import { hunksOf } from "./line-hunks";
 import { rebase, stretch } from "./rebase";
 
 /** What a document says of its blocks. */
@@ -145,6 +146,11 @@ function went<B extends { id: string }>(was: B, order: readonly string[], blocks
     const all = cut.map((piece) => of.words(piece)!);
     const d = stretch(words, all.join(END));
     if (all.join("") === words || (d.to === d.from && words.length - d.from > 2)) return cut;
+    // Or written in at a few places besides, by a third one: nothing of it is gone, and it still ends as it did.
+    if (words.length > 8 && all.at(-1)!.endsWith(words.slice(-3))) {
+      const hunks = hunksOf(words.split(""), all.join(END).split(""));
+      if (hunks.length < 5 && hunks.every((h) => h.from === h.to)) return cut;
+    }
   }
   return undefined;
 }
