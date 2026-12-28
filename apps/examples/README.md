@@ -205,9 +205,10 @@ An app alone: `pnpm build` in `app/` writes its bundle, `dist/app.wbn`, for any 
   to either package that breaks an example's use of it doesn't land. `pnpm typecheck` (the gallery, then each app and
   host by its own tsconfig.json) is there to run by hand.
 - `pnpm api-coverage` (or `--json`): verifies `gallery/api/` against the live codebase (Frame Protocol wire messages
-  and `/__alto/*` endpoints, plus `> **Sources:**` file citations), checks that Alto's code outside this app links only to
-  its pages (`#/<slug>`) and cites only its files that are there (`--links-only`: that alone, which Alto's pre-push
-  check runs), and reports coverage across Alto's four API surfaces.
+  and `/__alto/*` endpoints, plus `> **Sources:**` file citations), checks that Alto's code outside this app links
+  only to its pages (`#/<slug>`) and cites only its files that are there, and reports coverage across Alto's four API
+  surfaces. Alto's pre-push check runs the links on every push (`--push <from> <to>`), and names what the reference
+  lacks when a push touches the protocol's code or its two pages: a note, which stops no push.
 - `node scripts/shots.ts <dir> <base URL>`: screenshots of every example's App and Code tabs, desktop (Chromium) and
   phone (WebKit).
 

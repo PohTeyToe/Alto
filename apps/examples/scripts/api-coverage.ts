@@ -8,7 +8,10 @@
 //
 //   node scripts/api-coverage.ts          human-readable coverage report (exits 1 on drift in documented surfaces)
 //   node scripts/api-coverage.ts --json   machine-readable report for coding agents
-//   node scripts/api-coverage.ts --links-only   only the links into the examples app (Alto's pre-push check runs it)
+//   node scripts/api-coverage.ts --push <from> <to>   what Alto's pre-push check asks of the commits it pushes: the links
+//                                         into the examples app (exits 1 on a broken one), and, only when they touch what
+//                                         the protocol is read from, a note for each name the reference lacks or keeps
+import { spawnSync } from "node:child_process";
 import { existsSync, readFileSync, readdirSync, statSync } from "node:fs";
 import { join, relative, resolve } from "node:path";
 import { packageExports, parse, walk, type Node } from "./coverage.ts";
@@ -19,6 +22,8 @@ import { Marked } from "marked";
 const APP_ROOT = resolve(import.meta.dirname, "..");
 const REPO_ROOT = resolve(APP_ROOT, "../..");
 const API_DIR = join(APP_ROOT, "gallery/api");
+const FRAME_PAGE = join(API_DIR, "frame-protocol.md");
+const SANDBOX_PAGE = join(API_DIR, "web-sandbox.md");
 
 const PROTOCOL_FILES = [
   "workers/sandbox/src",
@@ -206,6 +211,51 @@ function compareSet(actual: Iterable<string>, documented: ReadonlySet<string>) {
   return { covered, undocumented, stale, total: actualSet.size };
 }
 
+/** The protocol's names in the code against those on the two pages. */
+function protocolDrift() {
+  const codeMessages = extractWireMessages();
+  const frameDocs = readMarkdownFile(FRAME_PAGE);
+  const shimDocs = readMarkdownFile(SANDBOX_PAGE);
+  const frameMessages = extractBackticked(frameDocs, WIRE_RE);
+  const shimMessages = extractBackticked(shimDocs, WIRE_RE);
+  return {
+    codeMessages,
+    frameMessages,
+    shimMessages,
+    messages: compareSet(codeMessages.keys(), new Set([...frameMessages, ...shimMessages])),
+    endpoints: compareSet(extractSandboxEndpoints(), extractBackticked(shimDocs, ENDPOINT_RE)),
+  };
+}
+
+/**
+ * The page a message belongs on, by who sends or hears it: the sandbox's own (its boot page, service worker, companion)
+ * on Web Sandbox; what an app's page and its parent say, which the SDK or the page's script (inject.ts, in-use.ts) names
+ * alone, on Frame messages.
+ */
+const pageFor = (sources: string[]) =>
+  !sources.some((f) => f.startsWith("packages/sdk/")) && sources.some((f) => /^workers\/sandbox\/src\/(?!inject\.ts|in-use\.ts)/.test(f)) ? SANDBOX_PAGE : FRAME_PAGE;
+
+/**
+ * What a push says of the protocol's reference: a line for each name it lacks, or still has, when the push touches what
+ * they are read from. Notes: they hold nothing up. pnpm land shows a "pre-push: note:" line after a push that went through.
+ */
+function noteProtocol(from: string, to: string): void {
+  const note = (text: string) => console.error(`pre-push: note: ${text}`);
+  const read = [...PROTOCOL_FILES, ...[FRAME_PAGE, SANDBOX_PAGE, import.meta.filename].map((f) => relative(REPO_ROOT, f))];
+  // Not 0: they differ, or git doesn't know one of the two.
+  if (spawnSync("git", ["diff", "--quiet", from, to, "--", ...read], { cwd: REPO_ROOT }).status === 0) return;
+  try {
+    const { codeMessages, frameMessages, messages, endpoints } = protocolDrift();
+    const page = (file: string) => relative(REPO_ROOT, file);
+    for (const m of messages.undocumented) note(`the reference lacks ${m} (${codeMessages.get(m)!.join(", ")}). It belongs in ${page(pageFor(codeMessages.get(m)!))}.`);
+    for (const e of endpoints.undocumented) note(`the reference lacks ${e} (workers/sandbox/src/config.ts). It belongs in ${page(SANDBOX_PAGE)}.`);
+    for (const m of messages.stale) note(`${page(frameMessages.has(m) ? FRAME_PAGE : SANDBOX_PAGE)} still names ${m}, which the code no longer has.`);
+    for (const e of endpoints.stale) note(`${page(SANDBOX_PAGE)} still names ${e}, which the code no longer has.`);
+  } catch (e) {
+    note(`the protocol's reference couldn't be checked: ${String(e).split("\n", 1)[0]}`);
+  }
+}
+
 function countPackageExports(pkgDir: string, docDir: string) {
   const { exports } = packageExports(resolve(REPO_ROOT, pkgDir));
   const all = [...new Set(Object.values(exports).flat())].sort();
@@ -216,26 +266,16 @@ function countPackageExports(pkgDir: string, docDir: string) {
 }
 
 function main() {
-  if (process.argv.includes("--links-only")) {
+  const push = process.argv.indexOf("--push");
+  if (push > 0) {
+    noteProtocol(process.argv[push + 1], process.argv[push + 2]);
     const broken = checkGalleryLinks();
     for (const b of broken) console.error(`api-coverage: ${b}`);
     if (broken.length) process.exit(1);
     return;
   }
   const asJson = process.argv.includes("--json");
-  const frameDocs = readMarkdownFile(join(API_DIR, "frame-protocol.md"));
-  const shimDocs = readMarkdownFile(join(API_DIR, "web-sandbox.md"));
-
-  const codeMessages = extractWireMessages();
-  const frameMessages = extractBackticked(frameDocs, WIRE_RE);
-  const shimMessages = extractBackticked(shimDocs, WIRE_RE);
-  const allDocMessages = new Set([...frameMessages, ...shimMessages]);
-  const messages = compareSet(codeMessages.keys(), allDocMessages);
-
-  const codeEndpoints = extractSandboxEndpoints();
-  const shimEndpoints = extractBackticked(shimDocs, ENDPOINT_RE);
-  const endpoints = compareSet(codeEndpoints, shimEndpoints);
-
+  const { codeMessages, frameMessages, shimMessages, messages, endpoints } = protocolDrift();
   const brokenLinks = checkGalleryLinks();
 
   const appSdk = countPackageExports("packages/sdk", "03-app-sdk");

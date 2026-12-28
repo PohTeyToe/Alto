@@ -18,7 +18,7 @@
 //      anything else meant that way with pnpm land --undo "<why>", which each landed commit keeps as an `Undo:` trailer.
 //   4. push what it rebased to main (HEAD moved meanwhile, by a branch switch or a commit, stops it). Main having moved
 //      meanwhile: fetch, rebase, look at the files and push again, up to 5 times, checking again only what came in
-//      touches, and whatever wasn't checked before
+//      touches, and whatever wasn't checked before. The pre-push hook's notes ("pre-push: note: …") are passed on
 //   5. say which landed files .github/CODEOWNERS gives to someone else, and to whom (noteOwners); it stops nothing
 // A land that fails at a step (fetch, rebase, install, the check, push) leaves a line in the machine's failure log,
 // ~/.local/state/alto/land-failures.log (nomOS Server reads it as error cases): the repo, the step and the error's
@@ -379,7 +379,11 @@ export async function land({ name, checks, argv = process.argv.slice(2) }) {
   async function push(sha) {
     step = "push";
     const r = await run("git", ["push", "--porcelain", "origin", `${sha}:refs/heads/main`]);
-    if (r.code === 0) return "landed";
+    if (r.code === 0) {
+      // What the pre-push hook has to say of a push it lets through.
+      for (const note of r.out.match(/^pre-push: note: .*$/gm) ?? []) console.log(note);
+      return "landed";
+    }
     if (/\[rejected\].*\((fetch first|non-fast-forward)\)|\[remote rejected\].*(cannot lock|incorrect old value|failed to update ref)/.test(r.out)) return "moved";
     throw new Error(`git push failed:\n${r.out.trim()}`);
   }

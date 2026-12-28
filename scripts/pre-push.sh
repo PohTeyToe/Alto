@@ -1,7 +1,7 @@
 #!/bin/sh
 # Refuses a push to main whose published exports differ from public-exports.json (scripts/check-exports.mjs), whose
 # examples stop using an export they used or leave apps/examples/coverage.json stale (apps/examples/scripts/coverage.ts),
-# whose links into the examples app name no page or file it has (apps/examples/scripts/api-coverage.ts --links-only),
+# whose links into the examples app name no page or file it has (apps/examples/scripts/api-coverage.ts --push),
 # whose Alto CLI has an edited copy of the Board CLI (packages/cli/scripts/sync-board.mjs --verify) or no longer packs, or where two
 # apps/*/vite.config.ts name the same dev port (staticApp's is strict, so the second app's dev server won't start), or
 # where the cloud names an app's AppStore or AppRunner other than through workers/cloud/did-alias.ts, or casts a DID from
@@ -64,8 +64,9 @@ while read -r _ local_sha remote_ref remote_sha; do
   # The working tree's (land pushes what it checked out): the examples against the packages' public-exports.json.
   node apps/examples/scripts/coverage.ts >/dev/null &
   coverage=$!
-  # Links into the examples app (#/<slug>, apps/examples/… paths) that name a page or file it has.
-  node apps/examples/scripts/api-coverage.ts --links-only &
+  # Links into the examples app (#/<slug>, apps/examples/… paths) that name a page or file it has. And a note, which
+  # refuses nothing, for each frame message or sandbox path the reference lacks, when this push touches what says them.
+  node apps/examples/scripts/api-coverage.ts --push "$remote_sha" "$local_sha" &
   links=$!
   # The pieces Registry serves, where this push changes the kit: each can be made an item and rendered on a server.
   pieces=
