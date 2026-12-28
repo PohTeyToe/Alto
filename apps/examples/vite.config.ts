@@ -30,6 +30,8 @@ function manifest(): Plugin {
 // with every example's bundle inside (public/apps/), which it embeds as apps inside an app, and the examples' /api
 // routes as its server (gallery/app-server.ts).
 export default defineConfig(({ mode }) => ({
+  // app:stub loads this config from the repository root and prints the IPv4 loopback address.
+  root: fileURLToPath(new URL(".", import.meta.url)),
   plugins: [react(), exampleRoutes(), manifest(), mode === "app" && alto({ out: "dist-app/gallery.wbn", server: { main: "gallery/app-server.ts", routes: ["/api/[route]"] } })],
   // The source viewer's grammars: only the examples' languages (gallery/shiki-langs.ts), not all of Shiki's.
   resolve: { alias: [{ find: /^shiki\/langs$/, replacement: fileURLToPath(new URL("gallery/shiki-langs.ts", import.meta.url)) }] },
@@ -39,6 +41,6 @@ export default defineConfig(({ mode }) => ({
     outDir: mode === "app" ? "dist-app" : "dist",
     rolldownOptions: { output: { chunkFileNames: (chunk) => `assets/${chunk.name.replace(/^\.+/, "")}-[hash].js` } },
   },
-  server: { port: 10195, strictPort: true },
+  server: { host: "127.0.0.1", port: 10195, strictPort: true },
   preview: { port: 10195, strictPort: true },
 }));
