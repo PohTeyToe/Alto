@@ -29,11 +29,12 @@ export class Once {
     sql(`DROP TABLE IF EXISTS once`);
     sql(`CREATE TABLE IF NOT EXISTS once_done (id TEXT PRIMARY KEY, sent TEXT NOT NULL, answer TEXT NOT NULL, at INTEGER NOT NULL)`);
     sql(`CREATE TABLE IF NOT EXISTS once_newest (id TEXT PRIMARY KEY, n INTEGER NOT NULL, at INTEGER NOT NULL)`);
+    sql(`CREATE TABLE IF NOT EXISTS once_made (id TEXT NOT NULL, made TEXT NOT NULL, at INTEGER NOT NULL)`);
     this.#dropOld();
   }
 
   #dropOld() {
-    for (const table of ["once_done", "once_newest"]) this.#sql(`DELETE FROM ${table} WHERE at < ?`, Date.now() - ONCE_MS);
+    for (const table of ["once_done", "once_newest", "once_made"]) this.#sql(`DELETE FROM ${table} WHERE at < ?`, Date.now() - ONCE_MS);
   }
 
   /**
@@ -44,6 +45,16 @@ export class Once {
     if (typeof id !== "string" || !Number.isSafeInteger(n)) return true;
     this.#dropOld();
     return this.#sql(`INSERT INTO once_newest (id, n, at) VALUES (?, ?, ?) ON CONFLICT (id) DO UPDATE SET n = excluded.n, at = excluded.at WHERE excluded.n >= n RETURNING id`, id, n, Date.now()).length > 0;
+  }
+
+  /** Notes that a press of `id` made the thing `what` (its id). */
+  makes(id: string | null | undefined, what: string | number): void {
+    if (typeof id === "string") this.#sql(`INSERT INTO once_made (id, made, at) VALUES (?, ?, ?)`, id, JSON.stringify(what), Date.now());
+  }
+
+  /** What presses of `id` made: a page that got no answer to one can't name it, and it counts as seen (as-seen). */
+  made<T extends string | number>(id: string | null | undefined): T[] {
+    return typeof id === "string" ? this.#sql(`SELECT made FROM once_made WHERE id = ?`, id).map((r) => JSON.parse(String(r.made)) as T) : [];
   }
 
   /**

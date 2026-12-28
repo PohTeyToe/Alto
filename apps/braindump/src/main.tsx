@@ -8,7 +8,7 @@ import { cloudTransport } from "@alto-os/sdk/statewire";
 import { AppName } from "alto-ui/app-name";
 import { Button, cn, confirm } from "alto-ui";
 import { leftOf } from "alto-ui/as-seen";
-import { carriedOut, errorText } from "alto-ui/error-text";
+import { carriedOut, errorText, refusedAs } from "alto-ui/error-text";
 import { radioKeys } from "alto-ui/keys";
 import { Offline, useCanWrite, Waiting } from "alto-ui/live";
 import { useMoveIn, useMoveSend, type MoveIn, type MoveWords } from "alto-ui/move-in";
@@ -623,7 +623,7 @@ function Dump({ state, commands, outbox, canEdit = true, unkept: stays }: Source
     setBusy(true);
     setProblem(undefined);
     setNote(undefined);
-    const saw = shown();
+    const saw = newest.current?.outputs.map((o) => o.id) ?? [];
     try {
       const text = latest.current.trim();
       const kept = unkept.current;
@@ -642,19 +642,19 @@ function Dump({ state, commands, outbox, canEdit = true, unkept: stays }: Source
 
   /** The versions there were when Clear was pressed, by id: gone from the page at once, though the file is told later. */
   const [cleared, setCleared] = useState<number[]>([]);
-  /** The versions the person has before them, by id: those make way for a new one, or go with Clear. One that comes while that is on its way stays. */
-  const shown = () => leftOf(newest.current?.outputs ?? [], cleared).map((o) => o.id);
 
   /** Start over: an empty box and no result. */
   async function clear() {
-    const saw = shown();
+    // Those there are now: one that comes while this is on its way stays.
+    const saw = newest.current?.outputs.map((o) => o.id) ?? [];
     setCleared((before) => [...before, ...saw]);
     stopVoice.current?.();
     fill("");
     setPartial("");
     setNote(undefined);
-    await save();
-    await once("result", (id, n) => commands.clear(id, n, saw), { lastWins: true }).catch((e: unknown) => {
+    // Its place among the presses is this one, also when the text's save takes long: a Format pressed since comes after it.
+    await once("result", async (id, n) => (await save(), commands.clear(id, n, saw)), { lastWins: true }).catch((e: unknown) => {
+      if (refusedAs(e) === "overtaken") return;
       setProblem(errorText(e));
       setCleared((all) => all.filter((id) => !saw.includes(id)));
     });

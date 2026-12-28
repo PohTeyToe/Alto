@@ -6,6 +6,9 @@
 // command that changes the thing (`optimistic`), with the function the backend has for it. Without that, what the person
 // did a moment ago counts as somebody else's. And once a command is foreseen, the ones pressed after it name what they
 // saw as well: when the backend refuses it, they were meant for a thing that isn't there.
+//
+// What a page sent itself and got no answer for counts as seen: it may have arrived, and the page can't name what it made.
+// The backend finds that by the id the press carried (once-host's made).
 
 /**
  * Whether a thing may go for somebody who saw it as `saw`: its text, its revision, how much was in it. `now` is the same

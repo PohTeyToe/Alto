@@ -158,9 +158,10 @@ const BrainDumpHost = resource((file: BrainDumpFile) => {
     return { kind, title: title.trim(), items: items.map((i) => i.trim()) };
   };
   /** Removes every version, or the ones somebody saw: one made since stays, as a press can arrive long after it (alto-ui/as-seen). */
-  const removeAll = (saw?: number[]) => {
-    for (const { id } of thoseSeen(state.outputs, saw)) file.store.remove(id);
-    state.outputs = leftOf(state.outputs, saw);
+  const removeAll = (once?: string, saw?: number[]) => {
+    const seen = Array.isArray(saw) ? [...saw, ...file.once.made<number>(once)] : undefined;
+    for (const { id } of thoseSeen(state.outputs, seen)) file.store.remove(id);
+    state.outputs = leftOf(state.outputs, seen);
   };
 
   const commands = useStatewireCommands({
@@ -205,9 +206,10 @@ const BrainDumpHost = resource((file: BrainDumpFile) => {
       if (!canWrite(this)) throw new StatewireReject("Only the file's owner and editors add to it.", { code: "forbidden" });
       const made = output(kind, title, items);
       inOrder(once, n);
-      if (alone === true) removeAll(saw);
+      if (alone === true) removeAll(once, saw);
       if (state.outputs.length >= MAX_OUTPUTS) throw new StatewireReject(`A file keeps at most ${MAX_OUTPUTS} formatted versions. Remove some first.`, { code: "full" });
       const added = file.store.add(made.kind, made.title, made.items);
+      file.once.makes(once, added.id);
       state.outputs.unshift(added);
       file.events.emit("changed", { what: "outputs" }, this.caller);
       return { id: added.id };
@@ -225,7 +227,7 @@ const BrainDumpHost = resource((file: BrainDumpFile) => {
       if (!canWrite(this)) throw new StatewireReject("Only the file's owner and editors remove from it.", { code: "forbidden" });
       inOrder(once, n);
       if (!state.outputs.length) return {};
-      removeAll(saw);
+      removeAll(once, saw);
       file.events.emit("changed", { what: "outputs" }, this.caller);
       return {};
     },
