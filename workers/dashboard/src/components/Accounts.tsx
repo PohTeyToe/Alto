@@ -13,7 +13,7 @@ import { refusedSignIn, type HostLogin } from "../lib/live-workers/host-client";
 import { AGENT_SCOPES, AGENT_VIA } from "../lib/agent-scopes";
 import { connectAddedHost, takeConnectReturn } from "../lib/dbat";
 import { ghostButton } from "./Button";
-import { SharedFilesOwned } from "./HandOver";
+import { SharedFilesOwned } from "../share/HandOver";
 import { LegalLinks } from "./LegalLinks";
 import { settingsHead, settingsHint, settingsLead } from "./looks";
 

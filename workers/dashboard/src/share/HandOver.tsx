@@ -1,18 +1,18 @@
-// Handing a file over (src/lib/hand-over.ts): the owner's question, the shared files a person owns under Close account
+// Handing a file over (src/share/hand-over.ts): the owner's question, the shared files a person owns under Close account
 // (Accounts.tsx), and the answer in Home of who is asked (Invited.tsx).
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Skeleton, SkeletonWait } from "./SkeletonReveal";
+import { Skeleton, SkeletonWait } from "../components/SkeletonReveal";
 import { amount } from "../../../cloud/person-storage";
 import { appWithBundleId } from "../lib/apps";
 import { useAccount } from "../lib/cloud";
-import { acceptHandOver, askHandOver, declineHandOver, filePeople, handOvers, lookHandOver, sharedFilesOwned, takeBackHandOver, type FilePerson, type HandOverAsk, type HandOverLook, type OwnedFile } from "../lib/hand-over";
-import { initials } from "../lib/share-access";
+import { acceptHandOver, askHandOver, declineHandOver, filePeople, handOvers, lookHandOver, sharedFilesOwned, takeBackHandOver, type FilePerson, type HandOverAsk, type HandOverLook, type OwnedFile } from "./hand-over";
+import { initials } from "./link-access";
 import { shownName } from "../lib/shown-name";
-import { Avatar } from "./Avatar";
-import { Button, ghostButton } from "./Button";
-import { Dialog } from "./Dialog";
-import { useArmed } from "./useArmed";
-import { errorLine } from "./looks";
+import { Avatar } from "../components/Avatar";
+import { Button, ghostButton } from "../components/Button";
+import { Dialog } from "../components/Dialog";
+import { useArmed } from "../components/useArmed";
+import { errorLine } from "../components/looks";
 
 const said = (e: unknown) => (e instanceof Error ? e.message : String(e));
 /** What a file takes of somebody's storage. */

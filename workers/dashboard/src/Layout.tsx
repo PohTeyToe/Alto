@@ -71,7 +71,7 @@ const TabTools = lazy(() => import("./components/TabTools").then((m) => ({ defau
 const DraftBeside = lazy(() => import("./pages/DraftBeside").then((m) => ({ default: m.DraftBeside })));
 const StoreInfo = lazy(() => import("./components/StoreInfo").then((m) => ({ default: m.StoreInfo })));
 const FilePicker = lazy(() => import("./components/FilePicker").then((m) => ({ default: m.FilePicker })));
-const ShareSheet = lazy(() => import("./components/ShareSheet").then((m) => ({ default: m.ShareSheet })));
+const ShareSheet = lazy(() => import("./share/ShareSheet").then((m) => ({ default: m.ShareSheet })));
 const SignInProblem = lazy(() => import("./components/SignInProblem").then((m) => ({ default: m.SignInProblem })));
 const PermissionPrompts = lazy(() => import("./components/PermissionPrompts").then((m) => ({ default: m.PermissionPrompts })));
 const VoiceNotice = lazy(() => import("./components/VoiceNotice").then((m) => ({ default: m.VoiceNotice })));

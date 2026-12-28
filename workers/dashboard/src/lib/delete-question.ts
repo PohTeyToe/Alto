@@ -38,7 +38,7 @@ export function deleteAsk(files: readonly HomeFile[]): { title: string; text: st
   return { title: `Delete ${what}?`, text: text.filter(Boolean).join(" "), action: "Delete" };
 }
 
-/** What Leave asks first, here and in the Share sheet (components/ShareSheet.tsx). */
+/** What Leave asks first, here and in the Share sheet (share/ShareSheet.tsx). */
 export const leaveAsk = (title: string) => ({
   title: title ? `Leave ${title}?` : "Leave this file?",
   text: "You lose access to it. To come back, the owner adds you again or sends you its link.",

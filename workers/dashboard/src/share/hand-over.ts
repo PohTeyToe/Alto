@@ -1,10 +1,10 @@
 // Handing a cloud file over to somebody on it (workers/cloud/hand-over.ts), as the shell asks for it: the shell's own calls,
 // never an app's. Off, or on a cloud from before it, there is none of it to see.
-import { CloudError, cloudJson, cloudTree, dropCloudTreeCache, WHOLE } from "./cloud";
-import { shareCall } from "./backend";
-import { limited } from "./answer-limit";
-import { fileName } from "./shown-name";
-import type { Role } from "./live-workers/model";
+import { CloudError, cloudJson, cloudTree, dropCloudTreeCache, WHOLE } from "../lib/cloud";
+import { shareCall } from "../lib/backend";
+import { limited } from "../lib/answer-limit";
+import { fileName } from "../lib/shown-name";
+import type { Role } from "../lib/live-workers/model";
 import type { Declined, HandOverLook } from "../../../cloud/hand-over";
 
 export type { Declined, HandOverLook };

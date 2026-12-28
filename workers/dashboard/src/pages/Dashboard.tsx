@@ -1,7 +1,7 @@
 import { lazy, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { LazyPart } from "../components/ErrorBoundary";
 import { useAddMenu } from "../components/NewApp";
-import { Invited } from "../components/Invited";
+import { Invited } from "../share/Invited";
 import { useNavigate, useSearchParams } from "react-router";
 import {
   AppGrid,
