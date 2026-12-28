@@ -795,10 +795,23 @@ let treeRead: TreeRead | undefined;
 let treeDrops = 0;
 export const cloudTreeDrops = () => treeDrops;
 
-/** Drops the short-lived `/api/cloud/actors` tree memo after a file, folder, handle, or sign-in change. */
-export function dropCloudTreeCache(): void {
+/** What a file or a folder is called, or where it is, was changed, in any window (driveChange): what goes by the tree reads it again. */
+export const DRIVE_CHANGED = "alto:drive-changed";
+const treeChannel = typeof BroadcastChannel === "undefined" ? undefined : new BroadcastChannel("alto-cloud-tree");
+function dropTree() {
   treeDrops++;
   treeRead = undefined;
+}
+treeChannel?.addEventListener("message", (e: MessageEvent<{ changed: boolean }>) => {
+  dropTree();
+  // A hidden window reads it once it is looked at (drive-entry.ts).
+  if (e.data.changed && document.visibilityState === "visible") window.dispatchEvent(new Event(DRIVE_CHANGED));
+});
+
+/** Drops the short-lived `/api/cloud/actors` tree memo after a file, folder, handle, or sign-in change, in every window. */
+export function dropCloudTreeCache(): void {
+  dropTree();
+  treeChannel?.postMessage({ changed: false });
 }
 
 /** A line of GET /actors?parts (workers/cloud/files/list.ts): the first has the folders, the agent sessions in Trash (null: unread) and the apps, each other one an app's files. */
@@ -1009,11 +1022,13 @@ export async function resolvePath(path: string): Promise<{ app: string; id: stri
 
 /** One change to the person's cloud files (workers/cloud/drive.ts): rename, move, mkdir, folder, rmdir. Throws the cloud's refusal. */
 export async function driveChange(op: Record<string, unknown>): Promise<{ file?: { name: string; folder: string }; folder?: CloudFolder }> {
-  dropCloudTreeCache();
+  dropTree();
   try {
     return await cloudJson("/drive", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(op) });
   } finally {
-    dropCloudTreeCache();
+    dropTree();
+    treeChannel?.postMessage({ changed: true });
+    window.dispatchEvent(new Event(DRIVE_CHANGED));
   }
 }
 

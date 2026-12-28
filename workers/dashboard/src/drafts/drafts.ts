@@ -4,7 +4,7 @@
 import { useEffect, useState } from "react";
 import { getApp, type InstalledApp } from "../lib/apps";
 import { backendApp, isBlank } from "../lib/backend";
-import { accountNow, dropCloudTreeCache, guestOf, loadAccount } from "../lib/cloud";
+import { accountNow, guestOf, loadAccount } from "../lib/cloud";
 import type { TabFile } from "../lib/file-agents";
 import { followEntry } from "../lib/drive-entry";
 import { classMovedTo } from "../lib/files";
@@ -106,13 +106,11 @@ export function useIsDraft(id: string, file: TabFile | null): boolean {
     const entry = followEntry(lw, () => (file) => {
       if (file || !guestOf(accountNow())) known(file?.draft === true);
     });
-    // Another window saved it, or made it: shown at once, and the cloud is asked afresh, as what this page read is older.
+    // Another window saved it, or made it: shown at once.
     const heard = (e: StorageEvent) => {
       const is = keptDrafts().includes(id);
       if (e.key !== KEPT || is === last) return;
       setDraft((last = is));
-      dropCloudTreeCache();
-      entry.read();
     };
     window.addEventListener("storage", heard);
     const offFiles = onLiveFilesChanged(entry.read);

@@ -23,7 +23,7 @@ import { openSettings } from "../settings/open";
 import { primeSalt, runsOn } from "../lib/origins";
 import { focusFrame, opening } from "../sandbox/frame-focus";
 import { APPS, LIVE_FILES, META, transaction } from "../lib/db";
-import { dropCloudTreeCache, loadAccount, useAccount, type Account } from "../lib/cloud";
+import { loadAccount, useAccount, type Account } from "../lib/cloud";
 import { followEntry } from "../lib/drive-entry";
 import { signIn } from "../lib/sign-in";
 import { CLOUD, CLOUD_NAME, parseLiveWorkerId } from "../lib/live-workers/model";
@@ -1069,21 +1069,11 @@ function AppPane({ id, active, side, behind, reopens }: PaneProps) {
     if (!actor || parseLiveWorkerId(actor)?.host !== CLOUD) return;
     /** Its name when last read: only another one than that is news. */
     let last: string | undefined;
-    /** The name it was given here since, until a listing has it, and whether the listing was asked for again as it didn't have that one. */
-    let given: string | undefined;
-    let again = false;
     const entry = followEntry(actor, () => {
       const before = getLiveFile(id);
       return (file) => {
         if (!file) return;
         const { title: name, path } = file;
-        // Renamed in another window: the listing this one had is from before.
-        if (given !== undefined && given !== name && !again) {
-          again = true;
-          dropCloudTreeCache();
-          return entry.read();
-        }
-        if (given === name) given = undefined;
         // A file goes by its owner's name for it, now and after they rename it anywhere, in its tab and wherever else it shows.
         // One of the person's own that was named here since the listing was asked for keeps that newer name.
         if (name) {
@@ -1102,22 +1092,7 @@ function AppPane({ id, active, side, behind, reopens }: PaneProps) {
         showInUrl(id, at.current, navigateNow.current, { push: false, state: atState.current, doc: atDoc.current });
       };
     });
-    // Its app names it as somebody writes (alto.setTitle), and people rename it here: its address is another one from then on.
-    let gone = false;
-    const off = onLiveFilesChanged(() => {
-      void getLiveFile(id).then((g) => {
-        // Against the name asked about last: one given back while the listing for another is on its way is news too.
-        if (gone || !g?.title || g.title === (given ?? last)) return;
-        given = g.title;
-        again = false;
-        entry.read();
-      });
-    });
-    return () => {
-      gone = true;
-      off();
-      entry.stop();
-    };
+    return entry.stop;
   }, [id, actor, extension]);
   useEffect(() => {
     if (!shown) return;
