@@ -113,7 +113,10 @@ export function createWakes(o: {
   }
 
   return {
-    /** The read at startup failed. */
+    /**
+     * At startup or when a file opens, retries failures to open the database, settle the build
+     * or read the next alarm. A pending schedule read keeps its delay.
+     */
     retryRead(id: string, failed: NotWoken) {
       if (reads.has(id) || waking.get(id)?.asked === "gone") return;
       after(id, "read", failed, undefined);

@@ -461,6 +461,8 @@ interface Live {
 
 function openError(o: FilesOptions, id: string, e: unknown) {
   if (e instanceof FileError) return e;
+  if (o.unarmed.has(id) && isRetryableScheduleReadError(e))
+    o.retryRead(id, `could not read its schedules: ${messageOf(e)}`);
   const full = noRoomToOpen(e, o.dataDir);
   o.onLog?.(id, `Could not open this file${full ? " (the disk is full)" : ""}: ${messageOf(e)}`);
   const message = full
