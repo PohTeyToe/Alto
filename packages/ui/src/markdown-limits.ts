@@ -1,6 +1,7 @@
 // How much Markdown a page draws of one text. Past it the text is shown as it was written.
 
-const SOURCE_MAX = 512 * 1024;
+/** As much as any app takes (Preview's files 1 MB, Markdown's documents 900 KB): most of a long one may be a picture in it. */
+const SOURCE_MAX = 1024 * 1024;
 const CELLS_MAX = 100_000;
 const ELEMENTS_MAX = 100_000;
 const DEPTH_MAX = 250;
@@ -20,6 +21,8 @@ function cellsIn(source: string): number {
 
 /** What stands for quotes and lists at the start of a line, or of a footnote's text. */
 const NESTED = /(?:(?:>|[-+*][ \t]|\d{1,9}[.)][ \t])[ \t]*)+/;
+/** The same where it counts: `*so*` in a line's middle is none. */
+const BEGINS = new RegExp(`^[ \\t]*(?:\\[\\^[^\\]]*\\]:[ \\t]*)?(${NESTED.source})`);
 const NEST_MAX = 100;
 const DEEP = new RegExp(NESTED.source.replace(/\+$/, `{${NEST_MAX}}`));
 
@@ -165,7 +168,7 @@ function workIn(source: string): number {
       continue;
     }
     if (UNDERLINE.test(line)) underlines++;
-    nested += NESTED.exec(line)?.[0].match(/>|[-+*][ \t]|\d[.)]/g)?.length ?? 0;
+    nested += BEGINS.exec(line)?.[1]!.match(/>|[-+*][ \t]|\d[.)]/g)?.length ?? 0;
     // What it begins with is no end of code within the paragraph.
     paragraph.push(passed ? line.replace(/`{3,}|~{3,}/, " ") : line);
   }
@@ -221,7 +224,7 @@ export const bounded = () => (tree: Node) => {
 
 // For an app whose parser makes HTML, not elements (marked: Forge, Markdown, PR Summary).
 
-const HTML_MAX = 2 * 1024 * 1024;
+const HTML_MAX = 4 * 1024 * 1024;
 const LISTS_MAX = 100;
 
 /** How deep its quotes and lists are in each other. A browser stops at 512, and shows nothing of what is further in. */

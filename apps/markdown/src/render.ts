@@ -77,16 +77,16 @@ export function render(source: string): string | undefined {
 
 /** The document's title: its first H1 as plain text, if it has one. Only that heading's text is read inline. */
 export function titleOf(source: string): string | undefined {
-  // One that isn't drawn has the first line that begins as one.
-  const written = () => /^ {0,3}#[ \t]+(\S.{0,200})/m.exec(source)?.[1]!.trim();
-  if (tooMuch(source)) return written();
+  // One that is too much to draw is read at its start; where that is, too, it has none, and the file keeps its name.
+  const read = [source, source.slice(0, 20_000), source.split(/\r?\n[ \t]*\r?\n/, 1)[0]!].find((text) => !tooMuch(text));
+  if (read === undefined) return undefined;
   try {
     const lexer = new Lexer({ gfm: true });
-    const h1 = lexer.blockTokens(source.replace(/\r\n?/g, "\n")).find((t): t is Tokens.Heading => t.type === "heading" && t.depth === 1);
+    const h1 = lexer.blockTokens(read.replace(/\r\n?/g, "\n")).find((t): t is Tokens.Heading => t.type === "heading" && t.depth === 1);
     const title = h1 && plain(lexer.inlineTokens(h1.text)).replace(/\s+/g, " ").trim();
     return title || undefined;
   } catch {
-    return written();
+    return undefined;
   }
 }
 
