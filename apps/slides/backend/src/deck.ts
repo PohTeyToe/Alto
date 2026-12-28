@@ -133,7 +133,11 @@ export function titleOf(slide: string): string | undefined {
  * page centers it; every other slide reads from the top left.
  */
 export function isTitle(slide: string): boolean {
-  const lines = slide.split(EOL).filter((l) => l.trim());
-  if (!lines.length || !/^ {0,3}#[ \t]/.test(lines[0]!)) return false;
-  return lines.length <= 3 && lines.slice(1).every((l) => !/^ {0,3}([-*+>|]|\d+[.)]|```|~~~|!\[)/.test(l));
+  if (tooMuch(slide)) return false;
+  const blocks = new Lexer({ gfm: true }).blockTokens(slide.replace(/\r\n?/g, "\n"));
+  const [heading, ...body] = blocks.filter((block) => block.type !== "space");
+  if (heading?.type !== "heading" || heading.depth !== 1 || !heading.text) return false;
+  if (body.some((block) => block.type !== "paragraph")) return false;
+  const lines = body.flatMap((block) => block.raw.trimEnd().split("\n"));
+  return lines.length <= 2 && lines.every((line) => !/^ {0,3}(?:\||!\[)/.test(line));
 }
