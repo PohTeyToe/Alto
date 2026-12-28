@@ -18,6 +18,7 @@ import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useSta
 import { createRoot } from "react-dom/client";
 import { canMove, dropMoves, isDraft, ownsFile, pathTo } from "alto-ui/files";
 import { keep, kept } from "alto-ui/kept";
+import { ownKept, type Own } from "alto-ui/own-kept";
 import { choosesAll } from "alto-ui/marquee";
 import { folderPicture, type FolderLook } from "alto-ui/folder";
 import { readTools, canSay, customLimitText, askFor, onSaid, saidOf, toolCount, type Told } from "alto-ui/app-info/says";
@@ -685,6 +686,9 @@ const NO_TRASH: TrashedFile[] = [];
 let asked = 0;
 let said = 0;
 
+/** Where the person was, and what they looked for: theirs alone. Here before the page is drawn. */
+let theirs!: Own;
+
 function App() {
   const [listed, setListed] = useState<FileIndex>();
   /** Undefined until it is read: it comes from the cloud, and the files already known don't wait for it. */
@@ -695,7 +699,7 @@ function App() {
   const [failed, setFailed] = useState<string>();
   /** Where the person has been, for Back and Forward. */
   const [last] = useState(() => {
-    const visit = kept<Visit>(VISIT);
+    const visit = theirs.kept<Visit>(VISIT);
     const at = placeAt();
     // Alto may have opened it somewhere else since: then only the right panel is as it was.
     return visit && { ...visit, here: samePlace(visit.places[visit.at]!, at) };
@@ -989,7 +993,7 @@ function App() {
   });
   const remember = useRef(() => {});
   remember.current = () =>
-    keep(VISIT, {
+    theirs.keep(VISIT, {
       places: trail.places,
       at: trail.at,
       marked,
@@ -1001,6 +1005,18 @@ function App() {
       had: had.current,
       page: leaf,
     } satisfies Visit);
+  // Signed out in another tab: the page goes on, without what they looked for.
+  useEffect(
+    () =>
+      theirs.onLeft(() => {
+        setQuery("");
+        setMarked([]);
+        setComing([]);
+        setBeside({ tabs: [], shown: [""] });
+        setTrail(({ places, at }) => ({ places: [places[at]!], at: 0 }));
+      }),
+    [],
+  );
   useEffect(() => remember.current(), [trail, marked, query, filter, beside, coming, view, leaf, index]);
   useEffect(() => {
     const scrolled = () => remember.current();
@@ -1563,4 +1579,7 @@ function App() {
   );
 }
 
-createRoot(document.getElementById("root")!).render(<App />);
+void ownKept().then((own) => {
+  theirs = own;
+  createRoot(document.getElementById("root")!).render(<App />);
+});

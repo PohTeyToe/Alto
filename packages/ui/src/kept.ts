@@ -1,7 +1,9 @@
-// Words typed and not sent yet, kept in the app's own storage (its origin's localStorage), so they come back when
-// Alto puts a background tab to sleep and later wakes it, or the page reloads. Each is kept a moment after the last
-// change (and at once as the page goes away), until the app drops it: once sent, or discarded. One left behind (its
-// page never opened again) goes after KEEP_DAYS.
+// How an app is set on this device: its panels, columns, a picked model. Whoever uses this browser next has it the same.
+// What a person wrote, asked or looked for is theirs alone, and goes in alto-ui/own-kept, never here.
+//
+// It is in the app's own storage (its origin's localStorage), so it comes back when Alto puts a background tab to sleep and
+// later wakes it, or the page reloads. Each is kept a moment after the last change (and at once as the page goes away),
+// until the app drops it. One left behind (its page never opened again) goes after KEEP_DAYS.
 
 const PREFIX = "appos-kept:"; // stored under its name from before the Alto rename, so it stays
 const WAIT_MS = 300;

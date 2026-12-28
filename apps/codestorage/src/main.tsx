@@ -90,7 +90,7 @@ import { fileDiff } from "./file-diff";
 import type { RepoFs } from "./fs";
 import { cleanPath, DEFAULT_BRANCH, isSubmodule, Repo, type Activity, type Author, type Commit, type Entry, type FileChange, type LanguageBytes } from "./git";
 import { highlight } from "alto-ui/highlight";
-import { keep, kept } from "alto-ui/kept";
+import { ownKept, type Own } from "alto-ui/own-kept";
 import { filesFromPick, filesFromZip, nameFrom } from "./importer";
 import { CommitsChart, ContributorsList, LanguageBar } from "./insights";
 import { renderMarkdown, scrollToSection } from "./markdown";
@@ -1415,12 +1415,13 @@ async function fileView(p: string): Promise<ReactNode> {
   );
 }
 
-/** The file being edited and its text, kept (alto-ui/kept) until Done or Cancel: one per repository. */
+/** The file being edited and its text, kept for the person alone (alto-ui/own-kept) until Done or Cancel: one per repository. */
+let own!: Own;
 type KeptEdit = { branch: string; path: string; was: string; text: string };
 const editKey = () => `codestorage:edit:${id}`;
-const keepEdit = (edit: KeptEdit | undefined) => keep(editKey(), edit);
+const keepEdit = (edit: KeptEdit | undefined) => own.keep(editKey(), edit);
 function keptEdit(p?: string): KeptEdit | undefined {
-  const k = kept<KeptEdit>(editKey());
+  const k = own.kept<KeptEdit>(editKey());
   return k && k.branch === branch && (p === undefined || k.path === p) ? k : undefined;
 }
 
@@ -2809,6 +2810,7 @@ document.addEventListener("visibilitychange", () => {
 });
 
 async function start() {
+  own = await ownKept();
   let file: Awaited<ReturnType<typeof alto.liveFile>>;
   try {
     file = await alto.liveFile();

@@ -28,7 +28,7 @@ import { EMPTY, Files } from "./files";
 import { ago } from "alto-ui/ago";
 import { errorText } from "alto-ui/error-text";
 import { useCanWrite, Waiting } from "alto-ui/live";
-import { keep, kept } from "alto-ui/kept";
+import { ownKept, type Own } from "alto-ui/own-kept";
 import { useOnce } from "alto-ui/once";
 import { baseLink, baseName, baseOfText, baseText, hostOf, makerOf, plural, size, titleOf, took } from "./words";
 
@@ -225,8 +225,9 @@ const offeredAgents = (said: readonly Agent[] | undefined): Partial<Record<Agent
 type Job = "build" | "craft";
 const JOBS: Record<Job, { label: string; icon: typeof Bot }> = { build: { label: "Build", icon: Bot }, craft: { label: "Craft", icon: Hammer } };
 
-/** The file open here, for the composer's kept words (alto-ui/kept): one for a new run, one per run to run again. */
+/** The file open here, and the person's own (alto-ui/own-kept), for the composer's kept words: one for a new run, one per run to run again. */
 let fileId = "";
+let own!: Own;
 const composerKey = (from?: number) => `bakeoff:new-run:${fileId}:${from ?? "new"}`;
 type KeptRun = { prompt: string; job: Job; target: string; base?: string; test?: Test };
 
@@ -241,7 +242,7 @@ function NewRun({ client, from }: { client: Client; from?: Run }) {
   const same = from?.agent === first;
   // What was typed and not run yet comes back after Alto put the tab to sleep; running it drops it.
   const key = composerKey(from?.id);
-  const [left] = useState(() => kept<KeptRun>(key));
+  const [left] = useState(() => own.kept<KeptRun>(key));
   const [prompt, setPrompt] = useState(left?.prompt ?? from?.prompt ?? "");
   const [agent, setAgent] = useState<Agent>(first);
   const [model, setModel] = useState(same ? askedOf(from!) : defaultModel(first));
@@ -271,7 +272,7 @@ function NewRun({ client, from }: { client: Client; from?: Run }) {
   useEffect(() => {
     if (sent.current) return;
     const typed = prompt !== (from?.prompt ?? "") || target !== (from?.craft?.target ?? "") || baseWords !== fromBase;
-    keep(key, typed && (prompt.trim() || target.trim() || baseWords.trim()) ? { prompt, job, target, base: baseWords, ...(test && { test }) } : undefined);
+    own.keep(key, typed && (prompt.trim() || target.trim() || baseWords.trim()) ? { prompt, job, target, base: baseWords, ...(test && { test }) } : undefined);
   }, [key, prompt, job, target, baseWords, test]);
   // An agent no runner runs any more (its runner came back without it) waits for another pick, never a stuck run.
   const gone = job === "build" && !(agent in offered);
@@ -299,7 +300,7 @@ function NewRun({ client, from }: { client: Client; from?: Run }) {
       .then(
         ({ id }) => {
           sent.current = true;
-          keep(key, undefined);
+          own.keep(key, undefined);
           if (location.pathname + location.search === at) go({ run: id });
         },
         (err: unknown) => setProblem(errorText(err)),
@@ -727,7 +728,7 @@ function Bakeoff({ worker }: { worker: LiveWorker }) {
   const [problem, setProblem] = useState<string>();
   // Open again on its run when words typed into it were kept (the tab slept).
   useEffect(() => {
-    setAgain(place.run !== undefined && !!kept(composerKey(place.run)));
+    setAgain(place.run !== undefined && !!own.kept(composerKey(place.run)));
     setProblem(undefined);
   }, [place.run]);
   const runs = client.state?.runs;
@@ -756,7 +757,7 @@ function Bakeoff({ worker }: { worker: LiveWorker }) {
               title="Run again"
               onClick={() => {
                 // Closed, what was typed in it goes, as before.
-                if (again) keep(composerKey(run.id), undefined);
+                if (again) own.keep(composerKey(run.id), undefined);
                 setAgain(!again);
               }}
             >
@@ -814,6 +815,7 @@ async function start(): Promise<{ worker?: LiveWorker; problem?: string }> {
   if (!id) return { problem: `Open a ${NAME} file from Alto's Home.` };
   fileId = id;
   try {
+    own = await ownKept();
     return { worker: await alto.liveWorkers.open(id) };
   } catch (e) {
     alto.reportError("file-didnt-open", e);

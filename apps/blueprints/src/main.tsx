@@ -24,7 +24,7 @@ import { Button, confirm, Textarea } from "alto-ui";
 import { History } from "lucide-react";
 import { DiffRows, LineCounts, lineDiff, patchLines, tally, type DiffLine } from "alto-ui/diff";
 import { errorText } from "alto-ui/error-text";
-import { keep, kept } from "alto-ui/kept";
+import { ownKept, type Own } from "alto-ui/own-kept";
 import { Offline } from "alto-ui/live";
 import { commitFirst, composing, escapes } from "alto-ui/keys";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
@@ -46,20 +46,21 @@ let reread: () => void = () => {};
 function patch(p: Partial<BlueprintShown>) {
   if (shown?.name !== "blueprint") return caughtUp();
   // What's typed to send back or reject with is kept until it's sent or cancelled: Alto may put the tab to sleep.
-  if ("asking" in p && shown.front) keep(askKey(shown.front.proposal.id), p.asking?.text.trim() ? p.asking : undefined);
+  if ("asking" in p && shown.front) own.keep(askKey(shown.front.proposal.id), p.asking?.text.trim() ? p.asking : undefined);
   setShown({ ...shown, ...p });
   caughtUp();
 }
 
-/** The file open here, for what's kept of a reply (alto-ui/kept), by proposal. */
+/** The file open here, and the person's own (alto-ui/own-kept), for what's kept of a reply, by proposal. */
 let fileId = "";
+let own!: Own;
 const askKey = (proposal: number) => `blueprints:ask:${fileId}:${proposal}`;
 
 /** `s` with the reply kept for its change in front, when it still takes one: what was typed before the tab slept. */
 function withKept(s: Shown): Shown {
   if (s.name !== "blueprint" || !s.front || s.asking) return s;
   const p = s.front.proposal;
-  const asking = kept<Asking>(askKey(p.id));
+  const asking = own.kept<Asking>(askKey(p.id));
   const open = p.status === "pending" || (p.edit && p.status === "applied" && asking?.kind === "comment");
   return asking && open ? { ...s, asking } : s;
 }
@@ -264,7 +265,7 @@ async function act(p: Proposal, path: string, body: unknown) {
   patch({ busy: true, failed: undefined });
   try {
     await post(`/proposals/${p.id}/${path}`, body);
-    keep(askKey(p.id), undefined);
+    own.keep(askKey(p.id), undefined);
     // Decided: it moves on even when reading what waits now fails (then, by what waited before), so it's never sent twice.
     const waiting = await call<{ waiting: Summary[] }>("/blueprints").then(
       (r) => r.waiting,
@@ -878,6 +879,7 @@ async function start() {
   if (!id) return root.render(<Problem text="Open a Blueprints file from Alto's Home." />);
   fileId = id;
   try {
+    own = await ownKept();
     setWorker(await alto.liveWorkers.open(id));
   } catch (e) {
     return root.render(<Problem text={errorText(e)} />);
