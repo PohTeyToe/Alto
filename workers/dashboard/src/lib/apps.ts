@@ -550,7 +550,8 @@ function followChannel(
  * would only break the app.
  * `staged`: a bundle the app's copy took already (updates.ts stage, which checks it against its floor and stores it),
  * with verifySigned's answer for it: neither verified nor put to the copy again.
- * `over`: the hash of the build it was made from; an app that has another by now keeps that one.
+ * `over`: the hash of the build it was made from; an app that has another by now keeps that one. When that is this very
+ * build (another window put it in first), there is nothing left to do.
  * `installing`: the person installs it, so it is a new install (InstalledApp.install); `opened`: it comes without
  * that (broughtMarks).
  */
@@ -573,8 +574,12 @@ export async function replaceBundle(
   // A pinned app takes only its key's builds (src/lib/app-source.ts), asked before its copy sees this one.
   const refused = isSigned(input) ? pinRefuses(existing, parseSignedBundle(input)) : undefined;
   if (refused) throw new Error(refused);
-  if (over !== undefined && existing.hash !== over) throw new Error(`${existing.name} got another build meanwhile; it keeps that one.`);
   const { fields, signedNow, name, manifest } = await prepare(input, existing.signedHere, staged);
+  const hasIt = (app: InstalledApp) => over !== undefined && app.hash === fields.hash && app.bundleId === fields.bundleId;
+  if (over !== undefined && existing.hash !== over) {
+    if (hasIt(existing)) return summarize(existing);
+    throw new Error(`${existing.name} got another build meanwhile; it keeps that one.`);
+  }
   // A build of a DID it moved from (one signed just before the move) would put it back on the copy it left.
   if (movedFromOf(existing).includes(fields.bundleId) || (existing.moving?.to === existing.bundleId && existing.moving.from === fields.bundleId)) {
     throw new Error(`${existing.name} moved to a new identity, and this build is signed as its old one.`);
@@ -627,6 +632,7 @@ export async function replaceBundle(
     const s = await store("readwrite");
     const current = (await req(s.get(id))) as InstalledApp | undefined;
     if (!current) throw new Error(`${existing.name} was removed while its new build was going in.`);
+    if (current.hash !== existing.hash && hasIt(current)) return summarize(current);
     if (current.hash !== existing.hash) throw new Error(`${existing.name} got another build while this one was going in; it keeps that one.`);
     const app = { ...of(current), ...placement };
     await committed(s.put(app));
