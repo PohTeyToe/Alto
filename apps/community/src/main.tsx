@@ -32,7 +32,7 @@ import { EVERYONE } from "../backend/src/mentions";
 import { AgentDialog, AgentFace, hearsWords, useAgents } from "./agents";
 import { CopyButton } from "alto-ui/kit/copy-button";
 import { clock, drawn, saw, sawAll, sent as sentHere, version } from "./saw";
-import { draftsOf, dropDrafts, keepDrafts, putBack, StreamView, takeDraft, unsent, when, type Pending } from "./stream";
+import { keepDrafts, olderDrafts, onDrafts, openDrafts, putBack, StreamView, takeDraft, unsent, when, type Pending } from "./stream";
 
 
 export type Send = { [K in keyof Commands]: (...args: Parameters<Commands[K]>) => Promise<Awaited<ReturnType<Commands[K]>>> };
@@ -174,10 +174,14 @@ function CommunityPage({ worker, state, send, outbox, documents, me, canEdit, co
   const [returned, setReturned] = useState(0);
   // Whose page it is comes a moment after it opens: their kept drafts then come into the composers.
   useLayoutEffect(() => {
+    onDrafts(() => setReturned((n) => n + 1));
+    return () => onDrafts(() => {});
+  }, []);
+  useLayoutEffect(() => {
     if (!me) return;
-    draftsOf(worker.id, me);
+    olderDrafts(me);
     setReturned((n) => n + 1);
-  }, [me, worker]);
+  }, [me]);
 
   const member = state.members.find((m) => m.id === me);
   const rank = me ? rankOf(member) : canEdit ? "member" : "guest";
@@ -1271,12 +1275,11 @@ async function start(): Promise<{ worker?: LiveWorker; problem?: string }> {
   try {
     const id = (await alto.liveFile())?.actor ?? (await alto.files.open({ kind: "Community" }))?.ids[0];
     if (!id) return { problem: "Open a community from Alto's Home." };
-    return { worker: await alto.liveWorkers.open(id) };
+    const worker = await alto.liveWorkers.open(id);
+    openDrafts(worker.id);
+    return { worker };
   } catch (e) {
-    if (e instanceof CloudError && e.code === "signed-out") {
-      dropDrafts();
-      return { problem: "Sign in to open a community: it lives in your account, with its members." };
-    }
+    if (e instanceof CloudError && e.code === "signed-out") return { problem: "Sign in to open a community: it lives in your account, with its members." };
     return { problem: errorText(e) };
   }
 }

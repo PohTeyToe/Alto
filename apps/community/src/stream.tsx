@@ -6,6 +6,7 @@ import { ArrowTurnBackwardIcon, ArrowUp02Icon, Attachment01Icon, BubbleChatIcon,
 import { type LiveWorker } from "@alto-os/sdk";
 import { commitFirst, composing, escapes } from "alto-ui/keys";
 import { KEPT, OWN } from "alto-ui/kept-names";
+import { ownKept } from "alto-ui/own-kept";
 import { Avatar, Fold, IconButton, Item, LearnMore, Menu, ShimmerText, TextReveal } from "alto-ui/kit";
 import { ago } from "alto-ui/ago";
 import { Markdown } from "alto-ui/markdown";
@@ -495,62 +496,53 @@ function EditField({ text, blank, onTyped, onSave, onCancel }: { text: string; b
   );
 }
 
-/** What the person writes in a stream, as this page has it. */
-const drafts = new Map<string, string>();
-// This browser keeps them too, so a restart of the page loses none: by the community's file and the person, whom the page
-// knows a moment after it opens (draftsOf). Nobody else's are ever shown. They go as the person signs out: here while a
-// community is open, else by Alto, which knows them by their name (alto-ui/kept-names OWN); and where the sign-in only ended,
-// once someone else opens a community on the same host, or one opens signed out (dropDrafts).
-const DRAFTS = `${KEPT}${OWN}draft `;
-/** Where this page's are kept: "<file>:<person>:". Unset until the person is known, and once they signed out. */
-let mine: string | undefined;
-const keptKeys = () => Object.keys(localStorage).filter((k) => k.startsWith(DRAFTS));
-const keepAt = (key: string, value: string) => localStorage.setItem(key, JSON.stringify({ value, at: Date.now() }));
-const keptAt = (key: string): string => {
-  try {
-    return String((JSON.parse(localStorage.getItem(key) ?? "null") as { value?: unknown } | null)?.value ?? "");
-  } catch {
-    return "";
-  }
-};
-try {
-  // Their name before Dec 28, 2026, which no sign-out cleared.
-  const was = "community:draft:";
-  for (const key of Object.keys(localStorage).filter((k) => k.startsWith(was))) {
-    keepAt(DRAFTS + key.slice(was.length), localStorage.getItem(key)!);
-    localStorage.removeItem(key);
-  }
-} catch {
-  // Storage blocked or full: they stay as they are.
-}
-let before: string | undefined;
-addEventListener("message", (e: MessageEvent<{ type?: unknown } | null>) => {
-  if (e.source !== window.parent) return;
-  if (e.data?.type === "alto:signing-out" && mine !== undefined) {
-    before = mine;
-    mine = undefined;
-    drafts.clear();
-    dropDrafts();
-  }
-  // Back: somebody else gets a page of their own.
-  if (e.data?.type === "alto:signed-in") mine ??= before;
+/** What the person writes in the streams of this community, by stream, as this page has it. */
+let drafts: Drafts = {};
+type Drafts = Record<string, string>;
+let file = "";
+/** Two drafts of one stream as one: neither twice. */
+const both = (one: string, two: string) => (one.includes(two) ? one : two.includes(one) ? two : `${one}\n${two}`);
+const joined = (one: Drafts, two: Drafts) => Object.entries(two).reduce((all, [stream, text]) => ({ ...all, [stream]: both(all[stream] ?? "", text) }), one);
+let changed = () => {};
+/** Calls `fn` when the drafts are others than the composers show: read back, or gone with a sign-out. */
+export const onDrafts = (fn: () => void) => void (changed = fn);
+// This browser keeps them too, so a restart of the page loses none, for the person alone (alto-ui/own-kept): a community's
+// together, under its file.
+const key = () => `drafts:${file}`;
+const own = ownKept({
+  left() {
+    drafts = {};
+    // Read again, so what is typed from here on is kept again.
+    own.kept(key());
+    changed();
+  },
+  known(before, now) {
+    if (!file) return;
+    const typed = now.get(key()) as Drafts | undefined;
+    if (typed) own.keep(key(), joined(before<Drafts>(key()) ?? {}, typed));
+    drafts = own.kept<Drafts>(key()) ?? {};
+    changed();
+  },
 });
-const draftOf = (stream: string) => drafts.get(stream) ?? "";
+/** The page is the community `id`'s: before it is drawn. */
+export function openDrafts(id: string) {
+  file = id;
+  drafts = own.kept<Drafts>(key()) ?? {};
+}
+const draftOf = (stream: string) => drafts[stream] ?? "";
 function setDraft(stream: string, text: string) {
-  drafts.set(stream, text);
-  if (mine === undefined) return;
-  try {
-    if (text) keepAt(DRAFTS + mine + stream, text);
-    else localStorage.removeItem(DRAFTS + mine + stream);
-  } catch {
-    // Storage full or blocked: keepDrafts says so.
-  }
+  const put = ({ [stream]: _, ...rest }: Drafts): Drafts => (text ? { ...rest, [stream]: text } : rest);
+  drafts = put(drafts);
+  // Another window's, in other streams, stay.
+  own.change<Drafts>(key(), (was) => {
+    const next = put(was ?? {});
+    return Object.keys(next).length ? next : undefined;
+  });
 }
 /** The draft of a stream that is gone, which goes with it. */
 export function takeDraft(stream: string): string {
   const text = draftOf(stream);
   setDraft(stream, "");
-  drafts.delete(stream);
   return text;
 }
 /** What the person wrote on this page that the file doesn't have: on its way, over a message, in a new post's dialog, and in the composers. */
@@ -558,51 +550,38 @@ export const unsent = {
   sending: [] as string[],
   edit: undefined as string | undefined,
   post: "",
-  all: () => [...unsent.sending, ...drafts.values(), unsent.edit ?? "", unsent.post].filter((t) => t.trim()),
+  all: () => [...unsent.sending, ...Object.values(drafts), unsent.edit ?? "", unsent.post].filter((t) => t.trim()),
 };
-/** Two drafts of one stream as one: neither twice. */
-const both = (one: string, two: string) => (one.includes(two) ? one : two.includes(one) ? two : `${one}\n${two}`);
-
 /**
- * The page is `person`'s, in the community `file`: the drafts this browser kept for them are here again, before what they
- * wrote since it opened, and anyone else's on this file's host go. The composers read theirs again after it.
+ * Drafts from before Dec 28, 2026, under the person (`me`) as the community knows them: theirs come along, anybody else's
+ * go. None is left after January 28, 2027.
  */
-export function draftsOf(file: string, person: string) {
-  const next = `${file}:${person}:`;
-  if (mine === next) return;
-  // Someone else signed in while the page stayed: what it has was theirs.
-  if (mine !== undefined) drafts.clear();
-  mine = next;
+export function olderDrafts(me: string) {
   try {
-    // "<host>-<class>-<key>": a person's id is the host's, so another host's drafts are left alone.
-    const host = `${DRAFTS}${file.replace(/-[A-Z].*$/, "")}-`;
-    for (const key of keptKeys()) {
-      if (key.startsWith(DRAFTS + mine)) {
-        const stream = key.slice((DRAFTS + mine).length);
-        setDraft(stream, both(keptAt(key), draftOf(stream)));
-      } else if ((key.startsWith(host) || key.startsWith(`${DRAFTS}${file}:`)) && !key.includes(`:${person}:`)) localStorage.removeItem(key);
-    }
+    for (const was of ["community:draft:", `${KEPT}${OWN}draft `])
+      for (const at of Object.keys(localStorage).filter((k) => k.startsWith(was))) {
+        const [of, person, ...stream] = at.slice(was.length).split(":");
+        if (person === me && of !== file) continue;
+        const raw = localStorage.getItem(at)!;
+        if (person === me) setDraft(stream.join(":"), both(was.startsWith(KEPT) ? String((JSON.parse(raw) as { value: unknown }).value) : raw, draftOf(stream.join(":"))));
+        localStorage.removeItem(at);
+      }
   } catch {
-    // Storage blocked: the page's own drafts are all there are.
-  }
-  for (const [stream, text] of drafts) setDraft(stream, text);
-}
-/** Nobody is signed in: every draft kept here goes. */
-export function dropDrafts() {
-  try {
-    for (const key of keptKeys()) localStorage.removeItem(key);
-  } catch {
-    // Storage blocked: none were kept.
+    // Storage blocked: there are none.
   }
 }
-/** Before the page restarts: whether this browser has every draft of this page. Another window's in the same stream is kept too. */
+/** Before the page restarts: whether this browser has every draft of this page. */
 export function keepDrafts(): boolean {
-  const written = [...drafts].filter(([, text]) => text.trim());
+  const written = Object.entries(drafts).filter(([, text]) => text.trim());
   if (!written.length) return true;
-  if (mine === undefined) return false;
+  // At once, and looked for: it isn't kept while it isn't known whose it is, nor where storage is full or blocked.
+  own.keep(key(), joined(own.kept<Drafts>(key()) ?? {}, drafts), "now");
   try {
-    for (const [stream, text] of written) keepAt(DRAFTS + mine + stream, both(keptAt(DRAFTS + mine + stream), text));
-    return true;
+    return Object.keys(localStorage).some((k) => {
+      if (!k.startsWith(KEPT + OWN) || !k.endsWith(` ${key()}`)) return false;
+      const there = (JSON.parse(localStorage.getItem(k)!) as { value?: Drafts }).value;
+      return written.every(([stream, text]) => there?.[stream]?.includes(text));
+    });
   } catch {
     return false;
   }
