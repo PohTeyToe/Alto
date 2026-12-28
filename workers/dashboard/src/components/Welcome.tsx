@@ -14,7 +14,7 @@ const LINES: { icon: IconName; title: string; text: string }[] = [
   { icon: "user", title: "No account needed to try it", text: guestDraftsOn() ? "What you make in Canvas and Stickies is a draft, deleted 24 hours after it was last open. Sign in to keep it." : "Your work stays in this browser, which may clear it. Sign in to keep it and share it." },
 ];
 /** The video, from the bucket alto-downloads (worker.ts siteVideo), and its `poster`, in public/static/. Only the picture loads before the press. */
-const video: { src: string; poster: string; length: string } | undefined = { src: "/static/video/welcome-4fb516014492.mp4", poster: "/static/welcome-video.jpg", length: "2:54" };
+const video: { src: string; poster: string; length: string } | undefined = { src: "/static/video/welcome-4fb516014492.mp4", poster: "/static/welcome-video-2.jpg", length: "2:54" };
 
 /** On a phone, for a finger. */
 const wide = "max-xs:w-full max-xs:[&.button]:min-h-11 max-xs:[&.button]:text-body";
