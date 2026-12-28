@@ -272,6 +272,14 @@ function Sticky({ note, canEdit, placed, focus, onWrite, onPaint, onMove, onRemo
   onRemove: () => void;
 }) {
   const draft = useDraft(note.text, onWrite);
+  // The kit saves at a pause and as the caret leaves; neither comes when the page goes.
+  const leave = useRef(draft.onBlur);
+  leave.current = draft.onBlur;
+  useEffect(() => {
+    const gone = () => leave.current();
+    addEventListener("pagehide", gone);
+    return () => removeEventListener("pagehide", gone);
+  }, []);
   const box = useRef<HTMLTextAreaElement>(null);
   useEffect(() => {
     if (focus) box.current?.focus();
