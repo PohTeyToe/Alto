@@ -84,6 +84,8 @@ const LOG_ERRORS = 32;
 const LOG_MS = 5 * 60_000;
 /** The most files woken at once for their schedules. One box slot is left to people's calls. */
 const WAKES_AT_ONCE = 4;
+const SQLITE_BUSY = 5;
+const SQLITE_LOCKED = 6;
 const CLASS_RE = /^[A-Z][A-Za-z0-9_]{0,63}$/;
 const INTERNAL = "http://altod.internal/file";
 /** The door for an app's own calls, with its app token (the spec: `/api/cloud/app/v1/…` on every host). */
@@ -171,6 +173,11 @@ async function startAltod(options: AltodOptions, startup: AsyncDisposableStack) 
   const wakes = createWakes({
     now,
     atOnce: Math.max(1, Math.min(WAKES_AT_ONCE, maxBoxes - 1)),
+    read: async (id) => {
+      const file = store.file(id);
+      // A retry runs while serving. Waiting for a SQLite lock would hold up every request.
+      if (file && unarmed.has(id)) return readSchedules(file, 0);
+    },
     wake: wakeFile,
     log,
     scheduleError,
@@ -252,11 +259,21 @@ async function startAltod(options: AltodOptions, startup: AsyncDisposableStack) 
   startup.defer(() => worker.close());
   worker.start();
   const onLog = options.onLog ?? ((file: string, line: string) => log(`${file}: ${line}`));
+  const scheduleOptions = { store, dataDir, now, setWake: wakes.set, unarmed, onLog };
   for (const file of store.files()) {
+    const failed = await readSchedules(file);
+    if (failed) wakes.retryRead(file.id, failed);
+  }
+
+  async function readSchedules(file: FileRow, timeoutMs?: number): Promise<NotWoken | undefined> {
     try {
-      await armSchedules({ store, dataDir, now, setWake: wakes.set, unarmed, onLog }, file);
+      await armSchedules(scheduleOptions, file, timeoutMs);
     } catch (e) {
-      log(`${file.id}: could not read its schedules: ${e instanceof Error ? e.message : String(e)}`);
+      // The low byte of an extended SQLite result is its primary code.
+      const code = ((e as { errcode?: number })?.errcode ?? 0) & 0xff;
+      const why = `could not read its schedules: ${e instanceof Error ? e.message : String(e)}`;
+      if (code === SQLITE_BUSY || code === SQLITE_LOCKED) return { why, busy: false };
+      log(`${file.id}: ${why}`);
     }
   }
 

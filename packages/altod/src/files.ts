@@ -72,7 +72,7 @@ export interface FilesOptions {
   onScheduleError?: (file: string, line: string) => void;
   /** Wakes the file (its /control/wake) at `at`, in place of any earlier time; null: not at all. */
   setWake: (file: string, at: number | null) => void;
-  /** The files whose schedules couldn't be read, so no wake is set for them: opening one sets it. */
+  /** Files whose schedules still need to be read on a retry or when the file opens. */
   unarmed: Set<string>;
   /** The file's box started and is up to date. */
   onStarted?: (file: string) => void;
@@ -248,9 +248,9 @@ function schedulesIn(
 }
 
 /** A file's host SQLite. In its journal mode a commit can be undone by a power cut unless the folder is synced too (EXTRA). */
-function openHostDb(path: string): DatabaseSync {
+function openHostDb(path: string, timeoutMs = LOCK_MS): DatabaseSync {
   if (existsSync(path) && !rollsBack(path)) checkPages(path);
-  const db = new DatabaseSync(pathToFileURL(path), { timeout: LOCK_MS });
+  const db = new DatabaseSync(pathToFileURL(path), { timeout: timeoutMs });
   try {
     db.exec("PRAGMA synchronous = EXTRA");
     checkPages(path, db);
@@ -315,7 +315,11 @@ function settleBuild(db: DatabaseSync, store: Store, row: FileRow): DataNote | u
  * The host's start, for each file: sets the wake for the next schedule it has kept, before anything runs it, and throws why
  * it can't. Then settles which build its data is from, so that a file nobody opens has its note too.
  */
-export async function armSchedules(o: Pick<FilesOptions, "store" | "dataDir" | "now" | "setWake" | "unarmed" | "onLog">, file: FileRow): Promise<void> {
+export async function armSchedules(
+  o: Pick<FilesOptions, "store" | "dataDir" | "now" | "setWake" | "unarmed" | "onLog">,
+  file: FileRow,
+  timeoutMs?: number,
+): Promise<void> {
   const { id, ran } = file;
   const path = join(hostDir(o.dataDir, id), HOST_DATABASE);
   // Until its wake is set, however that fails.
@@ -328,7 +332,7 @@ export async function armSchedules(o: Pick<FilesOptions, "store" | "dataDir" | "
       `expected a regular database file of at least ${MIN_PAGE_BYTES} bytes at ${path}. Schedules wait until the file's data is restored.`,
     );
   }
-  const db = openHostDb(path);
+  const db = openHostDb(path, timeoutMs);
   try {
     await schedulesIn(db, id, o).arm();
     o.unarmed.delete(id);
