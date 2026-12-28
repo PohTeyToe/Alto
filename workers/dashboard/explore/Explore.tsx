@@ -20,12 +20,17 @@ import { ErrorBoundary } from "../src/components/ErrorBoundary";
 import { SOURCE, SOURCE_OPEN, STORE_NAME } from "../src/name";
 
 let reader: ReturnType<typeof download<typeof import("./Docs")>> | undefined;
-const loadReader = () => (reader ??= download(import("./Docs")));
+function loadReader() {
+  if (!reader || (reader.result && "error" in reader.result)) reader = download(import("./Docs"));
+  return reader;
+}
 
 /** Load the reader and just this chapter together. The sidebar works even while the article is on its way. */
 function Reader({ label, doc, missing, go, focusOnOpen }: { label: string; doc?: Doc; missing: boolean; go: (path: string) => void; focusOnOpen: boolean }) {
   const [tries, setTries] = useState(0);
-  const Docs = useDownload(loadReader())?.default;
+  // Keep a failed download for this visit. A new visit can try again.
+  const [code] = useState(loadReader);
+  const Docs = useDownload(code)?.default;
   const article = useMemo(() => doc && {
     doc,
     chapter: readChapter(chapterOf(doc)),
