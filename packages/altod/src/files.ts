@@ -821,7 +821,17 @@ function openFile(o: FilesOptions) {
           reportedStop = e;
           logBoxError(e, detail);
         };
-        void wakeDetail.exit(() => box.stopped.then(onStop));
+        void wakeDetail.exit(() =>
+          box.stopped.then((e) => {
+            // A stream can write until the box exits. Intentional stops already check for those commits.
+            try {
+              if (current === live && !stopped && e.code !== "stopped") sawCommits();
+            } catch (error) {
+              o.onLog?.(id, `Could not check for edits when the box stopped: ${messageOf(error)}`);
+            }
+            onStop(e);
+          }),
+        );
         if (!row.ran) {
           noteData(db, o.store, row.build);
           finishUpgrade(row);
