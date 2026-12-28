@@ -185,7 +185,7 @@ export function alto({ out, manifest: writeManifest = true, server }: AltoPlugin
       await buildActors(config, outDir);
       // The APIs the code calls, in the manifest's alto.apis: what it adds, said.
       const manifestFile = linkedManifest(outDir);
-      const said = manifestFile && uses?.declare(manifestFile, outDir);
+      const said = manifestFile && (await uses?.declare(manifestFile, outDir));
       if (said) config.logger.warn(`alto: ${said}`);
       const r = await pack({ dir: outDir, out: target });
       config.logger.info(`alto: packed ${relative(root, outDir) || "."} into ${relative(root, r.out)} (${r.files} files, ${Math.round(r.size / 1024)} KB)`);

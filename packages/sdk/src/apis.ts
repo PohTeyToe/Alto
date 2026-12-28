@@ -82,10 +82,15 @@ export class ApiUses {
   async scan(code: string, file: string): Promise<void> {
     if (/\?(?:.*&)?raw\b/.test(file) || !(SCRIPT.test(file) || SCRIPT.test(file.split("?")[0]))) return;
     if (file.startsWith("\0") || !isAbsolute(file) || OWN_IN_REPO.some((dir) => file.startsWith(dir)) || NOT_APP.test(file)) return;
-    const uses = (text: string) => USES.filter(([api, re]) => !this.found.has(api) && re.test(text));
+    await this.#note(USES, code, file, relative(this.root, file.split("?")[0]));
+  }
+
+  /** Notes which of `among` the code of `file`, called `name` to the developer, calls: in its code alone, never in a comment. */
+  async #note(among: [Api, RegExp, string][], code: string, file: string, name: string): Promise<void> {
+    const uses = (text: string) => among.filter(([api, re]) => !this.found.has(api) && re.test(text));
     // Few modules name an API at all: only those are parsed.
     if (!uses(code).length) return;
-    for (const [api, , call] of uses(await this.uncommented(code, file))) this.found.set(api, { call, file: relative(this.root, file.split("?")[0]) });
+    for (const [api, , call] of uses(await this.uncommented(code, file))) this.found.set(api, { call, file: name });
   }
 
   /** "ai for alto.LanguageModel in src/chat.ts", for each of `apis`. */
@@ -105,7 +110,7 @@ export class ApiUses {
    * is a server the build has no module for, which it can't read. Returns what to tell the developer, or undefined
    * when the manifest already listed everything.
    */
-  declare(manifestFile: string, bundleDir: string): string | undefined {
+  async declare(manifestFile: string, bundleDir: string): Promise<string | undefined> {
     const manifest = JSON.parse(readFileSync(manifestFile, "utf8"));
     refuseOldKey(manifest, manifestFile);
     const alto: Record<string, unknown> = manifest.alto && typeof manifest.alto === "object" ? manifest.alto : {};
@@ -113,7 +118,7 @@ export class ApiUses {
     if (typeof main === "string" && !this.found.has("ai")) {
       const file = join(bundleDir, main.replace(/^\/+/, ""));
       if (!existsSync(file)) this.found.set("ai", { call: "alto.server, whose module the build doesn't have to read", file: main });
-      else if (SERVER_AI.test(readFileSync(file, "utf8"))) this.found.set("ai", { call: "a model call in the app's server", file: main.replace(/^\/+/, "") });
+      else await this.#note([["ai", SERVER_AI, "a model call in the app's server"]], readFileSync(file, "utf8"), file, main.replace(/^\/+/, ""));
     }
     // The app's LiveWorkers (alto.actors' main, in the built app), read whole as built: notify() there is
     // "notifications", files.fetch() "file-fetch".
@@ -125,10 +130,7 @@ export class ApiUses {
       for (const actor of Object.values(alto.actors as Record<string, { main?: unknown }>)) {
         const file = typeof actor?.main === "string" ? join(bundleDir, actor.main.replace(/^\/+/, "")) : undefined;
         if (!file || !existsSync(file)) continue;
-        const code = readFileSync(file, "utf8");
-        for (const [api, re, call] of inActors) {
-          if (!this.found.has(api) && re.test(code)) this.found.set(api, { call, file: (actor.main as string).replace(/^\/+/, "") });
-        }
+        await this.#note(inActors, readFileSync(file, "utf8"), file, (actor.main as string).replace(/^\/+/, ""));
       }
     }
     const listed: unknown = alto.apis;

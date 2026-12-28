@@ -500,7 +500,7 @@ async function writeApp(
   // The Alto APIs the app's source calls, in the manifest's alto.apis: what it adds, said.
   const uses = new ApiUses(projectDir, uncommented);
   for (const file of sourceFiles(projectDir, resolve(ctx.distDir))) await uses.scan(readFileSync(file, "utf8"), file);
-  const said = uses.declare(join(out, linked), out);
+  const said = await uses.declare(join(out, linked), out);
   if (said) warnings.push(said);
 
   // Every file here is public: anyone who can open the app can download it.
