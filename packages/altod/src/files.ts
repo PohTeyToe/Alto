@@ -576,17 +576,7 @@ function openFile(o: FilesOptions) {
       }
       o.store.touch(id, editedAt);
     };
-    // run() spends the kit's alarm. If it fails without setting another, wakes.ts retries the file on its own.
-    let retryWithoutAlarm = false;
-    const clock = {
-      now: o.now,
-      unarmed: o.unarmed,
-      setWake(file: string, at: number | null) {
-        o.setWake(file, at);
-        retryWithoutAlarm = false;
-      },
-    };
-    const schedules = schedulesIn(db, id, clock, (_, { attempt, attempts, retryInMs, message }) => {
+    const schedules = schedulesIn(db, id, o, (_, { attempt, attempts, retryInMs, message }) => {
       o.onScheduleError?.(id, retryInMs === undefined ? `onSchedule failed ${attempts} times, so this schedule is dropped: ${message}` : `onSchedule failed (try ${attempt}, the next in ${Number(retryInMs) / 1000} s): ${message}`);
     });
     const arm = async () => {
@@ -608,12 +598,7 @@ function openFile(o: FilesOptions) {
       blobDelete: (key: unknown) => blobWrite(blobs.delete(key)),
       blobList: (options?: { after?: unknown; limit?: unknown }) => blobs.list(options),
       schedule: (at: unknown, data: unknown, options?: unknown) => schedules.schedule(at, data, options),
-      cancelSchedule: async (schedule: unknown) => {
-        const cancelled = await schedules.cancel(schedule);
-        // With work left, cancel sets an alarm. With none, the kit sees no alarm to clear.
-        if (cancelled && retryWithoutAlarm) clock.setWake(id, null);
-        return cancelled;
-      },
+      cancelSchedule: (schedule: unknown) => schedules.cancel(schedule),
     } satisfies BoxPlatform;
     /** A call of `offered` as the box makes it: a file error stays in the log, as the app may pass on what a call says. */
     const pathless = ([name, call]: [string, (...args: never[]) => unknown]) => [
@@ -936,7 +921,6 @@ function openFile(o: FilesOptions) {
       try {
         // A box that can't start is the host's trouble, not a try of the app's: its schedules wait as they are.
         await withWorker(async () => {});
-        retryWithoutAlarm = true;
         // A build switch between deliveries can fail before the next handler is called.
         const end = await schedules.run(
           async (...due) => {
@@ -953,10 +937,13 @@ function openFile(o: FilesOptions) {
         // This instance ended under a handler, and altod may go on without it: a wake that failed is tried again (wakes.ts).
         if (end === "waiting") throw boxStopped();
         if (end instanceof NotReached) throw end.why;
-        // Settling the file on a retry can rearm the wake that run() spent. With nothing left, the kit skips setting null.
-        if (retryWithoutAlarm) clock.setWake(id, null);
+        // Settling the file as its box started can have set the wake that run() takes as spent.
+        schedules.forget();
+        await schedules.arm();
         return new Response(null, { status: 204 });
       } catch (e) {
+        // wakes.ts wakes the file again on its own: a schedule or a cancel until then sets the wake whatever it was.
+        schedules.forget();
         return answer(e, "wake-failed", 500);
       } finally {
         sawCommits();

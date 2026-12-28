@@ -75,7 +75,9 @@ export type Deliver = (id: string, data: unknown, info: { attempt: number }) => 
 /**
  * How a wake ended. "done": the next one is armed. "waiting": the LiveWorker can't run or was stopped, and NotReached:
  * its code couldn't be started; then what is due waits, on the same try, and no wake is armed for it. The host arms or
- * wakes again once it can run, or to look whether it can.
+ * wakes again once it can run, or to look whether it can. run() takes the host's wake as spent, so a host that wakes
+ * again on its own calls forget() after such an end, and one whose wake may be set between its coming and run() calls
+ * forget() and arm() after "done".
  */
 export type WakeEnd = "done" | "waiting" | NotReached;
 
