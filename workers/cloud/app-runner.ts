@@ -212,6 +212,15 @@ class FileRestoring extends Error {
   }
 }
 
+/** What was to be asked never reached the app (AppRunner #asked): why. */
+class Unreached extends Error {
+  readonly why: unknown;
+  constructor(why: unknown) {
+    super(why instanceof Error ? why.message : String(why));
+    this.why = why;
+  }
+}
+
 /** The facet answered __altoUpgrade with nothing attached (runtime.ts FACET_UNATTACHED): #withFacet attaches it and calls again. */
 class FacetUnattached extends Error {}
 
@@ -1387,10 +1396,13 @@ export class AppRunner extends DurableObject<Env> {
     if ((this.#guestAccount()?.paid ?? 0) <= Date.now() && (this.#guestAccount()?.facet || this.#attaching)) {
       try {
         // First whether it is still there: one that is gone may have used what would go back.
-        await within(GUEST_ANSWER_MS, this.#guestCounted());
-        open = this.#busy > 0 || this.#open.size > 0 || (await within(GUEST_ANSWER_MS, this.#withFacet((facet) => facet.__altoOpen()))) === true;
-      } catch {
-        deaf = true;
+        await this.#guestCounted(GUEST_ANSWER_MS);
+        open = this.#busy > 0 || this.#open.size > 0 || (await this.#asked((facet) => facet.__altoOpen(), GUEST_ANSWER_MS)) === true;
+      } catch (e) {
+        // Never asked, it isn't deaf: a page may be connected, so it is paid for, and asked at the next alarm. One that starts is
+        // looked at below; a build that is refused was ended with what it hadn't told.
+        if (!(e instanceof Unreached) || e.why instanceof BuildRefused) deaf = true;
+        else open = !this.#attaching && !!this.#guestAccount()?.facet;
       }
     }
     const meta = this.#meta();
@@ -1542,8 +1554,8 @@ export class AppRunner extends DurableObject<Env> {
     return true;
   }
   /** Counts what requests wrote, which no message tells of: after each, since a facet that ends takes its count with it. How many rows the facet changed. */
-  async #guestCounted(): Promise<number> {
-    const counts: [number, number, number, number] = await this.#withFacet((facet) => facet.__altoBilled());
+  async #guestCounted(ms?: number): Promise<number> {
+    const counts: [number, number, number, number] = await this.#asked((facet) => facet.__altoBilled(), ms);
     // It answers, so it is still there.
     const a = this.#guestAccount();
     if (a?.facet?.gone === "failed") {
@@ -3268,6 +3280,28 @@ export class AppRunner extends DurableObject<Env> {
   }
 
   /**
+   * As #withFacet, for who has to know whether the app was asked at all, and done within `ms`, if given: Unreached for all
+   * that fails or takes too long before that, our store not answering for one. Given up on, it isn't asked any more.
+   */
+  async #asked<T>(fn: (facet: FacetStub) => Promise<T>, ms?: number): Promise<T> {
+    let reached = false;
+    let over = false;
+    const run = this.#withFacet(async (facet) => {
+      if (over) return undefined as T;
+      reached = true;
+      const answer = await fn(facet);
+      reached = !isUnattached(answer);
+      return answer;
+    });
+    try {
+      return await (ms === undefined ? run : within(ms, run));
+    } catch (e) {
+      over = true;
+      throw reached ? e : new Unreached(e);
+    }
+  }
+
+  /**
    * After a call that may have written (an RPC, a request other than GET or HEAD): whether the facet wrote rows since the
    * last such call. If so, AppStore hears when the file changed, at most once a minute (alto.files.list() shows it).
    * After the answer, best effort. What a socket's messages wrote, the facet tells itself (platformChanged). A write
@@ -3314,7 +3348,7 @@ export class AppRunner extends DurableObject<Env> {
     try {
       return await work;
     } catch (e) {
-      if (e instanceof CallUnrun && this.#leaving) return await new Promise<never>(() => {});
+      if ((e instanceof Unreached ? e.why : e) instanceof CallUnrun && this.#leaving) return await new Promise<never>(() => {});
       throw e;
     }
   }
@@ -5883,27 +5917,24 @@ export class AppRunner extends DurableObject<Env> {
               // A guest's pays for its time as a call does, and has no longer: this wake is also what ends what isn't paid.
               const guest = isGuest(this.#meta()?.owner ?? "");
               if (guest && !(await this.#guestPays(Date.now() + GUEST_CALL_MS))) return new NotReached(new Error("Nothing is left of this draft's day."));
-              let reached = false;
+              let ended = this.#ended;
+              let done = false;
+              const run = async (facet: FacetStub): Promise<unknown> => {
+                // As it is asked: on the way here the facet may have been ended for a new one.
+                ended = this.#ended;
+                try {
+                  return await facet.__altoScheduled(id, data, info);
+                } finally {
+                  done = true;
+                }
+              };
               try {
-                const run = this.#orEnd(
-                  this.#withFacet(async (facet) => {
-                    reached = true;
-                    const answer: unknown = await facet.__altoScheduled(id, data, info);
-                    reached = !isUnattached(answer);
-                    return answer;
-                  }),
-                );
-                if (guest) {
-                  let done = false;
-                  await within(GUEST_CALL_MS, run.finally(() => (done = true))).catch((e) => {
-                    // It would run on, and keep the draft awake.
-                    if (!done) this.#endFacet(FACET_RESTARTED);
-                    throw e;
-                  });
-                } else await run;
+                await this.#orEnd(this.#asked(run, guest ? GUEST_CALL_MS : undefined));
               } catch (e) {
-                if (reached) throw e;
-                return new NotReached(e);
+                if (e instanceof Unreached) return new NotReached(e.why);
+                // It would run on, and keep the draft awake.
+                if (guest && !done && this.#ended === ended) this.#endFacet(FACET_RESTARTED);
+                throw e;
               }
             }
           : undefined,
