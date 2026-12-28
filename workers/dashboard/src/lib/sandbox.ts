@@ -77,6 +77,7 @@ import { identitySummary } from "./swbn/verify";
 import { onThemeChanged, theme } from "./theme";
 import { checkHostedHead, watchKeys, createSandboxFrame, confirmTrust, directOpenUrl, hiddenBootFrame, warmSandboxOrigin, type BootErrorData, type BootLoadedData, type SandboxFrameOptions } from "./sandbox-frame";
 import { takeStoreBoot, type StoreBoot } from "./store-boot";
+import type { BlankError } from "../../../sandbox/src/blank";
 import { ask as askKept, askKey, forgetKept, keep, keepKey } from "./kept";
 import { bootTarget, eraseTarget, formerOriginsOf, runsOn } from "./origins";
 import { ERASE_PATH, KEEP_LABEL } from "../../../sandbox/src/config";
@@ -859,6 +860,11 @@ interface LaunchHandlers {
    * when it stopped at an error of its own, with nothing left to see.
    */
   onDrawn?: (drawn: boolean) => void;
+  /**
+   * The app threw and its page stayed empty (workers/sandbox/src/blank.ts): the error, or null once the page shows
+   * something after all. Never while the shell still owes the app an answer: it may be waiting for that.
+   */
+  onBlank?: (error: BlankError | null) => void;
   /** The frame is the assistant's, in its panel: its key was pressed there, which closes the panel. */
   onAssistantKey?: () => void;
 }
@@ -914,6 +920,8 @@ interface LaunchOptions {
 const REVEAL_TIMEOUT_MS = 8000;
 /** After its page's load, how long the frame waits for the page's first paint (alto:painted) before it shows anyway. */
 const PAINT_WAIT_MS = 1500;
+/** An app that threw and is empty may still draw what it asked the shell for: this long after the last answer. */
+const BLANK_AFTER_ANSWER_MS = 3000;
 /** After its page's load, how long holds the page took (alto.delayShow()) keep the frame from showing at most. */
 const HOLD_MAX_MS = 5000;
 /** Grace window after iframe removal so cross-process `pagehide` writes (`alto:backend`, `alto:live-file`) finish before ports close. */
@@ -1205,7 +1213,7 @@ const movesGoing = new Map<string, Promise<boolean>>();
 export function launch(
   iframe: HTMLIFrameElement,
   app: InstalledApp,
-  { onError: shown, onAppLoaded, onHide, onLocation, onBadge, onRestart, onIdentity, onAccess, onOpenFile, onSelection, onDrawn, onAssistantKey }: LaunchHandlers,
+  { onError: shown, onAppLoaded, onHide, onLocation, onBadge, onRestart, onIdentity, onAccess, onOpenFile, onSelection, onDrawn, onBlank, onAssistantKey }: LaunchHandlers,
   { startPath, persist = true, covers = false, liveFile, embed, front, early, paints = false, hold, looked = () => document.visibilityState === "visible", seen: shows = Promise.resolve() }: LaunchOptions = {},
 ): () => void {
   // Settles once the person sees the frame (LaunchOptions.seen); stopped unseen, it is refused, ending every wait on it.
@@ -1438,6 +1446,26 @@ export function launch(
     appVisible(app.bundleId);
     console.info(`[alto] ${app.name} ready in ${ms} ms (${path})`);
     onAppLoaded({ ms, path });
+    tellBlank();
+  };
+  // The page's word that it threw and is empty (onBlank), held while the frame is covered or a request of the app's waits
+  // for its answer; after the last answer the page has BLANK_AFTER_ANSWER_MS to show something.
+  let blank: BlankError | undefined;
+  let blankTimer: ReturnType<typeof setTimeout> | undefined;
+  const asked = new Set<string>();
+  const tellBlank = () => {
+    clearTimeout(blankTimer);
+    if (!disposed && revealed && blank && !asked.size) onBlank?.(blank);
+  };
+  const answered = (id: string) => {
+    if (!asked.delete(id) || asked.size || !blank) return;
+    clearTimeout(blankTimer);
+    blankTimer = setTimeout(tellBlank, BLANK_AFTER_ANSWER_MS);
+  };
+  const notBlank = () => {
+    clearTimeout(blankTimer);
+    blank = undefined;
+    onBlank?.(null);
   };
   let timer = setTimeout(reveal, REVEAL_TIMEOUT_MS);
   // With `paints`, the app's page shows once it has painted after DOMContentLoaded (alto:painted, inject.ts) and every
@@ -1470,6 +1498,8 @@ export function launch(
     clearBadge();
     appLoaded = painted = held = false;
     holds.clear();
+    asked.clear();
+    notBlank();
     clearTimeout(wait);
     if (!revealed) return;
     revealed = false;
@@ -1731,6 +1761,16 @@ export function launch(
   const signs = declares(app.apis, "agents") && !embed ? new Signs() : undefined;
   const onMessage = async (type: string, data: Record<string, unknown>, event: MessageEvent, post: (msg: unknown, transfer?: Transferable[]) => void): Promise<void> => {
     presses.hear(event);
+    // Until the app has painted: after that its page is never said to be empty.
+    if (!painted && typeof data.id === "string" && data.id) {
+      const id = data.id;
+      const send = post;
+      asked.add(id);
+      post = (msg, transfer) => {
+        send(msg, transfer);
+        if ((msg as { id?: unknown } | null)?.id === id) answered(id);
+      };
+    }
     if (type === "alto:pressed") {
       toldAt = performance.now();
       maySwap = true;
@@ -1854,6 +1894,7 @@ export function launch(
     switch (type) {
       case "alto:painted":
         painted = true;
+        asked.clear();
         if (!isExploreApp(app.bundleId)) onDrawn?.(true);
         settle();
         break;
@@ -2248,6 +2289,15 @@ export function launch(
         // of the file it has open, or the cloud's log (src/lib/error-filing.ts).
         fileAppErrorReport(app, liveFile?.actor, (data as { report?: unknown }).report);
         break;
+      case "alto:blank": {
+        const { message, at } = (data.error ?? {}) as { message?: unknown; at?: unknown };
+        if (typeof message !== "string") notBlank();
+        else {
+          blank = { message: message.slice(0, 300), at: typeof at === "string" ? at.slice(0, 200) : "" };
+          tellBlank();
+        }
+        break;
+      }
       case "alto:perf-report":
         // The page's slow frames and web vitals (sandbox/src/slow-spots.ts), filed under this frame's app, as its errors.
         fileAppPerfReport(app, (data as { report?: unknown }).report);

@@ -59,6 +59,8 @@ import { holds } from "../lib/let-go";
 import { appForHostFile, appForOpen, matchBackend, takesUpdates, updateGone, updateToFloor, type FloorUpdate } from "../lib/updates";
 import { allowedKeys, parseDid } from "../lib/swbn/identity";
 import { takeStoreBoot } from "../lib/store-boot";
+import { listDevApps } from "../lib/dev-store";
+import type { BlankError } from "../../../sandbox/src/blank";
 import { isExploreApp } from "../lib/public-apps";
 import { STORE_WAIT_MS, giveUpStore, storeRole } from "../lib/store-role";
 import { STORE_PATH } from "../lib/tab-ids";
@@ -464,6 +466,8 @@ function AppPane({ id, active, side, behind, reopens }: PaneProps) {
   const [unread, setUnread] = useState(false);
   /** Whether it shows anything (LaunchHandlers onDrawn). */
   const [drawn, setDrawn] = useState<boolean>();
+  /** The app threw and shows nothing: where it can be edited on this device, with the error. */
+  const [blank, setBlank] = useState<{ error?: BlankError } | null>(null);
   const store = storeRole.use();
   const account = useAccount();
   // Signed in since, from another tab: an app that had no file starts over, and asks for one again.
@@ -755,6 +759,8 @@ function AppPane({ id, active, side, behind, reopens }: PaneProps) {
     setAccess(null);
     setUnread(false);
     setDrawn(undefined);
+    setBlank(null);
+    let blankNow: BlankError | null = null;
     // A share link's landing, else the page the open it is for asked for (it may still be behind what shows), else the
     // page the URL names (a reload, a copied link), else the page this tab was last on
     // before hibernating or reloading. After alto.restart(), the page the app was on.
@@ -825,6 +831,15 @@ function AppPane({ id, active, side, behind, reopens }: PaneProps) {
         },
         onBadge: (count) => setTabBadge(id, count),
         onDrawn: setDrawn,
+        onBlank: (error) => {
+          blankNow = error;
+          setBlank(error && {});
+          if (!error) return;
+          void listDevApps().then(
+            (devs) => blankNow === error && devs.some((d) => d.promotedAppId === app.id) && setBlank({ error }),
+            () => {},
+          );
+        },
         onSelection: (selection) => setTabSelection(id, selection),
         // The new frame's allow is read as it loads: the grants first, as they are now.
         // The build too, as it is now: its origin no longer opens the one before.
@@ -1036,6 +1051,18 @@ function AppPane({ id, active, side, behind, reopens }: PaneProps) {
         </div>
       ) : access && unread && app ? (
         <FileShut problem={liveFile?.guest && access !== "not-member" ? "guest-gone" : access} app={app.name} account={account} onNew={() => void newFile(app).then((made) => (closeTab(id), navigate(`/apps/${made}`)), failed)} onSignIn={() => signIn(launchLinks.get(id) ?? `/apps/${id}`)} onSwitch={() => openSettings("accounts")} />
+      ) : loaded && blank && !access ? (
+        <div className={appMessage} role="status">
+          <h2>{app?.name}</h2>
+          <p>This app ran into an error and didn't show anything.</p>
+          {blank.error && (
+            <p className="font-mono text-xs">
+              {blank.error.message}
+              {blank.error.at && <><br />{blank.error.at}</>}
+            </p>
+          )}
+          <Button onClick={() => setGeneration((g) => g + 1)}>Reload</Button>
+        </div>
       ) : (
         !loaded && (
           // Over the frame until the app has painted: a page's skeleton (PageSkeleton), never words. It fades in late,

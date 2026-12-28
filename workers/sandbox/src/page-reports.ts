@@ -12,10 +12,12 @@ export type PageCode = "uncaught" | "rejection" | "console-error" | "console-war
  * its own way (the shell's stale chunks). Console lines are still printed. React's word that it drew the page again
  * after an error (#520) names none: the error it came from (its cause) is reported in its place, with where it was thrown.
  *
+ * An uncaught error and a rejection come with where they were thrown (`at`), apart from the message.
+ *
  * Kept free of imports and of anything outside it: an app's page runs it stringified (inject.ts), the shell as it is
  * (workers/dashboard/src/lib/error-filing.ts).
  */
-export function watchPageReports(report: (code: PageCode, message: string) => void, skip: (reason: unknown) => boolean = () => false): void {
+export function watchPageReports(report: (code: PageCode, message: string, at?: string) => void, skip: (reason: unknown) => boolean = () => false): void {
   const text = (e: unknown) => {
     try {
       return e instanceof Error ? `${e.name}: ${e.message}` : String(e);
@@ -62,7 +64,7 @@ export function watchPageReports(report: (code: PageCode, message: string) => vo
       if (skip(reason) || foreign(e.filename) || foreign(firstFrame(reason))) return;
       // In parentheses: detail, which a case isn't told apart by.
       const at = place(again);
-      report("uncaught", again ? `${text(again).split("\n", 1)[0]!.slice(0, 180)} (React drew again after it${at && `; ${at}`})` : text(reason));
+      report("uncaught", again ? `${text(again).split("\n", 1)[0]!.slice(0, 180)} (React drew again after it${at && `; ${at}`})` : text(reason), place(reason) || (e.filename ? `${e.filename.split(/[?#]/, 1)[0]!.split("/").pop() || "inline"}:${e.lineno}:${e.colno}` : ""));
     },
     true,
   );
@@ -70,7 +72,7 @@ export function watchPageReports(report: (code: PageCode, message: string) => vo
   // context is going away", ER-3482): whatever was still awaited as the tab or frame left. Nothing is lost then.
   const goingAway = (r: unknown) => r instanceof DOMException && r.name === "AbortError" && /browsing context is going away/i.test(r.message);
   window.addEventListener("unhandledrejection", (e) => {
-    if (!skip(e.reason) && !goingAway(e.reason) && !foreign(firstFrame(e.reason))) report("rejection", text(e.reason));
+    if (!skip(e.reason) && !goingAway(e.reason) && !foreign(firstFrame(e.reason))) report("rejection", text(e.reason), place(e.reason));
   });
   window.addEventListener("securitypolicyviolation", (e) => {
     const blocked = e.blockedURI || "inline";

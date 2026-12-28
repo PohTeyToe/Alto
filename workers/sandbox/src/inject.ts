@@ -3,6 +3,7 @@ import { checkAppPath, type appPath } from "./app-path.ts";
 import { watchSlowSpots } from "./slow-spots.ts";
 import { watchPageReports } from "./page-reports.ts";
 import { watchUse } from "./in-use.ts";
+import { watchBlank } from "./blank.ts";
 import { downloadsScript } from "./downloads.ts";
 import { atLinkClick } from "./link-click.ts";
 import type { EmptyMessage } from "../../dashboard/src/lib/empty-reason.ts";
@@ -36,7 +37,7 @@ import type { EmptyMessage } from "../../dashboard/src/lib/empty-reason.ts";
  * as this one. That parent is this app's own running page, never a shell, so the agent does nothing there: no logs,
  * no path, no keys, nothing from above. Only the app's top page talks to Alto.
  */
-function altoAgent(parent: string | null, cleanPath: typeof appPath, tokenKey: string, slowSpots: typeof watchSlowSpots, pageReports: typeof watchPageReports, use: typeof watchUse, linkClick: typeof atLinkClick) {
+function altoAgent(parent: string | null, cleanPath: typeof appPath, tokenKey: string, slowSpots: typeof watchSlowSpots, pageReports: typeof watchPageReports, use: typeof watchUse, blank: typeof watchBlank, linkClick: typeof atLinkClick) {
   if (window.parent === window) return;
   try {
     // Throws for a parent on any other origin. Checked before the frame's name, which the parent chooses.
@@ -185,8 +186,24 @@ function altoAgent(parent: string | null, cleanPath: typeof appPath, tokenKey: s
   window.addEventListener("unhandledrejection", (e) => send("error", ["Unhandled rejection:", e.reason]));
   // The reports, by the rule the shell's own follow too (page-reports.ts), but an app's console.warn: its own log
   // panel's line (above), never a case (a dev tool's warning in an app, ER-3799, is the app's business).
-  pageReports((code, message) => {
+  // An app that threw and shows nothing (blank.ts): the shell says so over its frame (alto:blank).
+  const threw = blank(
+    (error) => post({ type: "alto:blank", error }),
+    () => paintSent,
+    async () => inUse().loading || (await filesLoading()),
+  );
+  /** Whether the service worker still reads a file for this page (sw.ts alto:loading): its scripts and what they import. */
+  const filesLoading = () =>
+    new Promise<boolean>((resolve) => {
+      const worker = navigator.serviceWorker?.controller;
+      if (!worker) return resolve(false);
+      const { port1, port2 } = new MessageChannel();
+      port1.onmessage = (m) => (port1.close(), resolve(m.data !== false));
+      worker.postMessage({ type: "alto:loading" }, [port2]);
+    });
+  pageReports((code, message, at) => {
     if (code !== "console-warn") report(code, message);
+    if (code === "uncaught" || code === "rejection") threw({ message: message.split("\n", 1)[0].slice(0, 300), at: at ?? "" });
   });
   // An app this page embeds (@alto-os/host's embedApp, <AltoApp>) that failed to load: its boot page, on an app origin
   // beside this one, says alto:error to this page. Filed as "embed-load-failed" with the boot page's own code (a fixed
@@ -478,7 +495,7 @@ function altoAgent(parent: string | null, cleanPath: typeof appPath, tokenKey: s
   window.addEventListener("message", (e) => {
     if (e.source !== window.parent || e.origin !== target) return;
     const d = e.data as { type?: unknown; id?: unknown } | null;
-    if (d && d.type === "alto:use" && typeof d.id === "string") post({ type: "alto:use:reply", id: d.id, ...inUse(), asks: typeof onRestart() === "function" });
+    if (d && d.type === "alto:use" && typeof d.id === "string") post({ type: "alto:use:reply", id: d.id, ...inUse(), loading: undefined, asks: typeof onRestart() === "function" });
     if (d && d.type === "alto:may-restart" && typeof d.id === "string") {
       const { id } = d;
       const answer = (saved?: unknown) => post({ type: "alto:may-restart:reply", id, ...(typeof saved === "boolean" && { saved }) });
@@ -570,7 +587,7 @@ export const companionRelayScript = (app: string) => `(${companionRelay.toString
  * the companionResponder, as one script's source. The links to the app's files (downloads.ts) come with it.
  */
 export function agentSource(parent: string | null, companion?: string): string {
-  const agent = `(${altoAgent.toString()})(${JSON.stringify(parent)}, (raw) => (${checkAppPath.toString()})(raw, ${JSON.stringify(RESERVED_PREFIX)}), ${JSON.stringify(FRAME_TOKEN_KEY)}, ${watchSlowSpots.toString()}, ${watchPageReports.toString()}, ${watchUse.toString()}, ${atLinkClick.toString()});`;
+  const agent = `(${altoAgent.toString()})(${JSON.stringify(parent)}, (raw) => (${checkAppPath.toString()})(raw, ${JSON.stringify(RESERVED_PREFIX)}), ${JSON.stringify(FRAME_TOKEN_KEY)}, ${watchSlowSpots.toString()}, ${watchPageReports.toString()}, ${watchUse.toString()}, ${watchBlank.toString()}, ${atLinkClick.toString()});`;
   // After the agent, which throws on a page it stops: that page answers nobody.
   const responder = companion ? `(${companionResponder.toString()})(${JSON.stringify(companion)}, ${JSON.stringify(COMPANION_PATH)});` : "";
   return agent + downloadsScript() + responder;

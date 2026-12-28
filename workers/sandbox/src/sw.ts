@@ -778,8 +778,21 @@ self.addEventListener("fetch", (event) => {
     return;
   }
 
-  event.respondWith(maybeServer ? toServer(url).then((yes) => (yes ? relayToPage(event) : serveApp(event, url))) : serveApp(event, url).then(asFile));
+  const answer = maybeServer ? toServer(url).then((yes) => (yes ? relayToPage(event) : serveApp(event, url))) : serveApp(event, url).then(asFile);
+  if (event.clientId) {
+    reading.set(event.clientId, (reading.get(event.clientId) ?? 0) + 1);
+    const read = () => {
+      const left = reading.get(event.clientId)! - 1;
+      if (left) reading.set(event.clientId, left);
+      else reading.delete(event.clientId);
+    };
+    answer.then(read, read);
+  }
+  event.respondWith(answer);
 });
+
+/** How many files are being read for each page: one that threw asks (alto:loading), and says it is empty only once none is (blank.ts). */
+const reading = new Map<string, number>();
 
 /**
  * A navigation to a file of no known type (application/octet-stream): every browser saves one, but WebKit takes that
@@ -1101,6 +1114,7 @@ self.addEventListener("message", (event) => {
     else port?.postMessage({});
     return;
   }
+  if (data?.type === "alto:loading") event.ports[0]?.postMessage(event.source instanceof Client && reading.has(event.source.id));
   // An app page asks whether this build's cold open streamed short (inject.ts), on load and when told: the count, taken
   // so no other page reports it again; 0 when it didn't.
   if (!APP_ORIGIN && data?.type === "alto:stream-report") {

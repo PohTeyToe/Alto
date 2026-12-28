@@ -16,10 +16,12 @@
  * all of it is text whose field went and that was never seen sent: the person may have thrown it away. `text`: a field
  * shows text not known to be saved, which `waiting` leaves out while something else holds the page (sound, a recording).
  *
+ * `loading` (blank.ts, not the shell): a request of any kind waits for its answer, or a socket for its first word.
+ *
  * Where it can't tell, it says something waits: the person has the notice's Update. Kept free of imports and of
  * anything outside it: it is stringified into the page (inject.ts), before the app's own scripts.
  */
-export function watchUse(): () => { idle: number; waiting?: string; owes: boolean; dropped?: true; text?: true } {
+export function watchUse(): () => { idle: number; waiting?: string; owes: boolean; dropped?: true; text?: true; loading: boolean } {
   /** A call not seen to end counts as running this long at most. */
   const CALL_MAX_MS = 10 * 60_000;
   /** What the person did this soon before the host went out of reach may not have got there either. */
@@ -368,9 +370,13 @@ export function watchUse(): () => { idle: number; waiting?: string; owes: boolea
   } catch {
     // Without it a streamed answer counts for CALL_MAX_MS.
   }
+  let asking = 0;
   window.fetch = new Proxy(window.fetch, {
     apply(target, self, args: Parameters<typeof fetch>) {
       const answer = Reflect.apply(target, self, args) as Promise<Response>;
+      asking++;
+      const answered = () => void asking--;
+      answer.then(answered, answered);
       try {
         const [input, init] = args;
         const req = input instanceof Request ? input : undefined;
@@ -421,10 +427,13 @@ export function watchUse(): () => { idle: number; waiting?: string; owes: boolea
     },
   });
   const sockets = new Set<WebSocket>();
+  const silent = new Set<WebSocket>();
   window.WebSocket = new Proxy(window.WebSocket, {
     construct(target, args, self) {
       const ws = Reflect.construct(target, args, self) as WebSocket;
       sockets.add(ws);
+      silent.add(ws);
+      for (const type of ["message", "close"]) ws.addEventListener(type, () => silent.delete(ws));
       ws.addEventListener("open", () => void (lost = undefined));
       ws.addEventListener("close", () => sockets.delete(ws));
       // What a socket sent got there once the host says anything after it: one whose network went still takes data.
@@ -508,6 +517,6 @@ export function watchUse(): () => { idle: number; waiting?: string; owes: boolea
     // First: it finds the fields that went, whose text owes() counts.
     const why = waiting(now);
     const held = owes(now);
-    return { idle: now - touched, waiting: why, owes: held, ...(held && !owed.size && { dropped: true as const }), ...(drafts().length > 0 && { text: true as const }) };
+    return { idle: now - touched, waiting: why, owes: held, ...(held && !owed.size && { dropped: true as const }), ...(drafts().length > 0 && { text: true as const }), loading: asking > 0 || silent.size > 0 };
   };
 }
