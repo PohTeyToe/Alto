@@ -1,4 +1,4 @@
-import { Suspense, lazy, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type CSSProperties, type MouseEvent } from "react";
+import { Suspense, lazy, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type CSSProperties, type MouseEvent } from "react";
 import { TabSelection, lightTab, useTabSlide } from "./components/Tabs";
 import { useReorder } from "./components/useReorder";
 import { NavLink, Outlet, useLocation, useNavigate, useNavigationType } from "react-router";
@@ -279,19 +279,18 @@ export function Layout() {
     return () => window.removeEventListener(OPEN_FORK, fork);
   }, [add.fork]);
   const [share, setShare] = useState<ShareAsk | null>(null);
-  // ⌘K or Ctrl+K: Search's dialog, and again to close it; not over another sheet. Only keys the shell's own page gets: one
+  // ⌘K or Ctrl+K: Search, and again to close it; not over another sheet. Only keys the shell's own page gets: one
   // pressed in an app's frame is the app's, and never reaches here.
   const [finding, setFinding] = useState(false);
+  /** It is there, its code loaded: until then the page stays in reach. */
+  const [findingOver, setFindingOver] = useState(false);
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if ((e.key !== "k" && e.key !== "K") || !(e.metaKey || e.ctrlKey) || e.altKey || e.shiftKey || e.defaultPrevented) return;
       e.preventDefault();
-      // Closed as Escape closes it, so focus goes back to where it was.
-      const shown = document.querySelector<HTMLDialogElement>("dialog.find");
-      if (shown) shown.close();
-      else if (!document.querySelector("dialog:modal")) setFinding(true);
+      if (!document.querySelector("dialog:modal")) setFinding((was) => !was);
     };
-    // A button for it: Developer's gooey plus.
+    // A button for it: beside Customize (PagePanels.tsx), and Developer's gooey plus.
     const asked = () => setFinding(true);
     document.addEventListener("keydown", onKey);
     window.addEventListener(OPEN_QUICK, asked);
@@ -300,6 +299,9 @@ export function Layout() {
       window.removeEventListener(OPEN_QUICK, asked);
     };
   }, []);
+  const closeFinding = useCallback(() => setFinding(false), []);
+  // Going anywhere puts it away.
+  useEffect(closeFinding, [location.key, closeFinding]);
   // ⌘. or Ctrl+.: the assistant's panel, and again to close it. One pressed in an app that does nothing with it comes from
   // its frame (sandbox.ts alto:assistant-key). Until it is known who the assistant is, the key is the browser's.
   useEffect(() => {
@@ -420,6 +422,8 @@ export function Layout() {
       {!sidebar.phone && <HistoryButtons />}
     </>
   );
+  /** Search or a phone's menu is over the window under the header. */
+  const covered = nav.sheet || findingOver;
   /** There is one new tab at a time. While it is open the button is off, and the keys go to it. In front already, New has nowhere to go. */
   const newTab = () => {
     if (allTabs && tabs.includes(NEW_TAB_ID)) return zoom.current?.leave(NEW_TAB_ID);
@@ -443,8 +447,8 @@ export function Layout() {
         {/* The header is the window's top, from edge to edge, and under it are the page and the panels that open beside it, as an app's are under its bar (apps/pages): at the start the sidebar that goes places (NavSidebar.tsx), at the end the assistant (Sidebar.tsx). */}
         {/* Behind Home, a new tab's page and an app's start page, the whole window: the panels beside the page are over it too. */}
         {(onHome || (active && isPagePane(active) && !panePanels.frame)) && <Wallpaper />}
-        {/* What a phone's open menu covers (`nav.sheet`) is inert, all of it: these tabs, the page and its panels, the chat and its face. The header isn't: its button closes the menu. */}
-        <div className="contents" inert={nav.sheet}>
+        {/* What Search or a phone's open menu covers (`covered`) is inert, all of it: these tabs, the page and its panels, the chat and its face. The header isn't: its button closes the menu, and a press of anything in it closes Search. */}
+        <div className="contents" inert={covered}>
           {allTabs && <AllTabs ref={zoom} tabs={allOpen} front={active ?? pageTab ?? (onHome ? HOME_TAB_ID : undefined)} beside={beside} onStay={() => (staying.current = true)} onNew={newTab} onClose={() => setAllTabs(false)} />}
         </div>
         {/* The header, as a site's: a pane of glass over a line, solid if Customize says so, so the page that scrolls
@@ -456,7 +460,7 @@ export function Layout() {
            its end, while there are any, Update (a new version waits), the agents pinned to it (PinnedAgents) and Home's
            Tips; then two buttons as one group: a new tab, whose page is where one goes from and searches (start/NewTabPane.tsx),
            so the pages have no links here beside their own tabs, and all tabs (AllTabs.tsx). It has,
-           with a keyboard, no button for the assistant: over an open app its keys open it (lib/assistant.ts); nor for Search, which is ⌘K,
+           with a keyboard, no button for the assistant: over an open app its keys open it (lib/assistant.ts); nor for Search, which is ⌘K and in the page's own bar,
            nor for the person, who is in the page's corner and the sidebar. A phone's is the same
            made for a finger: the toggle is a menu button (NavSidebar.tsx NavMenu), which has the pages too, Home's tab is
            its face alone, and what is in the row is 36px. */}
@@ -465,7 +469,7 @@ export function Layout() {
         {!NATIVE_BAR && (
           <header className={`header absolute top-0 left-0 right-0 z-10 h-[var(--bar-h)] ${barHides ? "motion-safe:[transition:translate_300ms_var(--kit-ease)]" : ""} ${barOut ? "not-has-focus-visible:-translate-y-full" : ""} min-w-0 flex flex-col ${headerGlass ? glass : "bg-background"} [box-shadow:inset_0_-1px_color-mix(in_srgb,var(--fg)_8%,transparent)] [--bar-surface:transparent] [--bar-shadow:none] pt-[var(--safe-top)]`}>
             {/* A phone's open menu is under this row, over the page: any press here but the menu's own button puts it away, also one that goes nowhere (All tabs, the tab in front). */}
-            <div onClickCapture={(e) => nav.sheet && !(e.target as Element).closest(".nav-toggle") && nav.setSheet(false)} className={`flex-1 min-h-0 min-w-0 flex items-center gap-1 pr-[max(8px,var(--safe-right))] pl-[max(8px,var(--safe-left))] ${titleBar ? windowBar : ""}`}>
+            <div onClickCapture={(e) => (setFinding(false), nav.sheet && !(e.target as Element).closest(".nav-toggle") && nav.setSheet(false))} className={`flex-1 min-h-0 min-w-0 flex items-center gap-1 pr-[max(8px,var(--safe-right))] pl-[max(8px,var(--safe-left))] ${titleBar ? windowBar : ""}`}>
               {navOut ? <div className="flex-none" style={{ width: NAV_ROOM - 6 }} /> : <div className={sidebar.phone ? "flex-none flex items-center" : floatBar}>{navGroup}</div>}
               <AppTabs side={side} onHome={onHome} face={sidebar.phone} onPick={allTabs ? (id) => zoom.current?.leave(id) : undefined} />
               {/* The tabs keep some of the row: past that the pinned agents' names give way. */}
@@ -496,7 +500,7 @@ export function Layout() {
            there is its own. */}
         {/* Beside an open panel it keeps to the room that is left (`beside`), so the card covers none of it: it gives way as the card comes in, and keeps up with a drag of the card's edge with no easing between. */}
         {/* Under all tabs it is inert, and lets the cards behind it be pressed: what is open lies over them (AllTabs.tsx). */}
-        <main ref={main} style={{ ...beside, marginRight: beside.marginRight + pageBeside.taken }} inert={allTabs || nav.sheet} data-all-tabs={allTabs || undefined} className={`main group/main data-all-tabs:overflow-hidden motion-safe:[transition:margin_300ms_var(--kit-ease)] [.shell:has(.panel-edge[data-sizing=drag])_&]:[transition:none] [&:has(.home-dashboard)]:[overscroll-behavior-y:none] relative flex-1 min-h-0 flex overflow-x-hidden overflow-y-auto [scrollbar-gutter:stable] [overscroll-behavior:contain] [-webkit-overflow-scrolling:touch] pt-[var(--header-h)] pr-[var(--safe-right)] pb-[var(--safe-bottom)] pl-[var(--safe-left)] [&:has(>_:is(.fills,.app-host.active))]:overflow-hidden [&:has(>_:is(.fills,.app-host.active))]:[scrollbar-gutter:auto]`}>
+        <main ref={main} style={{ ...beside, marginRight: beside.marginRight + pageBeside.taken }} inert={allTabs || covered} data-all-tabs={allTabs || undefined} className={`main group/main data-all-tabs:overflow-hidden motion-safe:[transition:margin_300ms_var(--kit-ease)] [.shell:has(.panel-edge[data-sizing=drag])_&]:[transition:none] [&:has(.home-dashboard)]:[overscroll-behavior-y:none] relative flex-1 min-h-0 flex overflow-x-hidden overflow-y-auto [scrollbar-gutter:stable] [overscroll-behavior:contain] [-webkit-overflow-scrolling:touch] pt-[var(--header-h)] pr-[var(--safe-right)] pb-[var(--safe-bottom)] pl-[var(--safe-left)] [&:has(>_:is(.fills,.app-host.active))]:overflow-hidden [&:has(>_:is(.fills,.app-host.active))]:[scrollbar-gutter:auto]`}>
           {/* A page that fails (a lazy page whose download failed) stops alone: the open apps beside it stay. Going elsewhere clears it. */}
           <ErrorBoundary
             resetOn={location.pathname}
@@ -532,7 +536,7 @@ export function Layout() {
         {/* A page's bar and panels, Home's or Explore's (BesidePage): over the page, not in it, where it would scroll, and between the sidebar and the docked chat. */}
         <div
           ref={setPlace}
-          inert={nav.sheet}
+          inert={covered}
           className="absolute inset-y-0 overflow-hidden pointer-events-none [&>:not([inert],.pointer-events-none)]:pointer-events-auto motion-safe:[transition:left_300ms_var(--kit-ease),right_300ms_var(--kit-ease)] [.shell:has(.panel-edge[data-sizing=drag])_&]:[transition:none]"
           style={{ left: beside.marginLeft, right: beside.marginRight }}
         >
@@ -547,13 +551,15 @@ export function Layout() {
           </BesidePageContext>
         )}
         {navOut && <div className={`nav-bar absolute z-11 motion-safe:[transition:left_300ms_var(--kit-ease),top_300ms_var(--kit-ease)] ${nav.open || nav.peek ? barInPanel : ""} ${nav.open ? `${sidebarFloating ? "top-2.5 left-[calc(var(--safe-left)_+_18px)]" : "top-[7px] left-[calc(var(--safe-left)_+_10px)]"}` : "top-[7px] left-[max(8px,var(--safe-left))]"} ${floatBar}`}>{navGroup}</div>}
-        <NavPanel nav={nav} onHome={onHome} onNew={newTab} onPage={goPage} />
-        <div className="contents" inert={nav.sheet}>
+        <div className="contents" inert={findingOver}>
+          <NavPanel nav={nav} onHome={onHome} onNew={newTab} onPage={goPage} />
+        </div>
+        <div className="contents" inert={covered}>
           <ChatPanel sidebar={sidebar} appUnder={appUnder} tab={active ?? draftAt(location.pathname) ?? pageTab ?? (onHome ? HOME_TAB_ID : undefined)} />
         </div>
       {/* The assistant in the bottom right corner of the shell's own pages, a new tab's and a start page among them, Alto's eyes or the app's icon, as high as the person's pill, which opens the app in its small panel over it (Sidebar.tsx). Not over an open app, nor while the panel is docked. */}
       {(!inApp || onPane) && !thisMac && !sidebar.panel && !allTabs && !homeSheet && !pageBeside.sheet && !(onPane && panePanels.sheet) && (
-        <div className="chat-face fixed flex right-[calc(16px_+_var(--beside))] motion-safe:[transition:right_300ms_var(--kit-ease)] [.shell:has(.panel-edge[data-sizing=drag])_&]:[transition:none] bottom-[calc(18px_+_var(--safe-bottom))] z-30" inert={nav.sheet}>
+        <div className="chat-face fixed flex right-[calc(16px_+_var(--beside))] motion-safe:[transition:right_300ms_var(--kit-ease)] [.shell:has(.panel-edge[data-sizing=drag])_&]:[transition:none] bottom-[calc(18px_+_var(--safe-bottom))] z-30" inert={covered}>
           {/* Beside it: over it is the panel. */}
           <Tooltip
             side="left"
@@ -574,7 +580,7 @@ export function Layout() {
       )}
       {/* The person, or a guest's Sign in, in the other corner of the same pages. A new tab's page and a start page have it themselves. */}
       {!NATIVE_BAR && !thisMac && !inApp && (
-        <AccountButton className="fixed left-[max(16px,var(--safe-left))] bottom-[calc(14px_+_var(--safe-bottom))] z-30" away={nav.open || nav.peek || nav.sheet || allTabs || homeSheet || pageBeside.sheet} onHome={onHome} />
+        <AccountButton className="fixed left-[max(16px,var(--safe-left))] bottom-[calc(14px_+_var(--safe-bottom))] z-30" away={nav.open || nav.peek || covered || allTabs || homeSheet || pageBeside.sheet} onHome={onHome} />
       )}
       <NoStoreTab />
       {add.dialogs}
@@ -622,8 +628,8 @@ export function Layout() {
         </LazyPart>
       )}
       {finding && (
-        <LazyPart>
-          <QuickOpen onClose={() => setFinding(false)} onCustomize={() => (goPage("/"), homePanels.show("customize"))} />
+        <LazyPart onFail={closeFinding}>
+          <QuickOpen onOver={setFindingOver} onClose={closeFinding} onCustomize={() => (goPage("/"), homePanels.show("customize"))} />
         </LazyPart>
       )}
     </div>

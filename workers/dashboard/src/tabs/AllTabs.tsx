@@ -362,7 +362,7 @@ export function AllTabs({ ref, tabs, front, beside, onStay, onNew, onClose }: {
 
   return (
     <>
-      {/* Search's and Settings' gray (QuickOpen.tsx). */}
+      {/* Settings' gray (Settings.tsx). */}
       <section className="all-tabs absolute inset-0 bg-[light-dark(#e9e7e8,#2b2b2c)]" aria-label="All tabs">
         <div
           ref={root}

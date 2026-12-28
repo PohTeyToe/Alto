@@ -76,7 +76,7 @@ function showing(pane: Element, name: string): Element | undefined {
 /**
  * Settings, one dialog over whatever page is open: AI & voice (the user's own keys), how Alto looks, roles, connections, what each app
  * may use, the accounts Alto is signed in to, and the way to Agents. Layout opens it at a pane, and Search at a setting in one (openSettings, src/settings/open.ts).
- * Laid out as Search is (QuickOpen.tsx): a field across the top, which finds a pane or a setting by name, over the panes'
+ * Laid out in two parts: a field across the top, which finds a pane or a setting by name, over the panes'
  * names and the pane that shows, with a handle between them to drag. On a phone the names run across, over the pane.
  */
 export function SettingsDialog({ pane, setting, onPane, onClose }: { pane: SettingsPane; setting?: string; onPane: (pane: SettingsPane) => void; onClose: () => void }) {

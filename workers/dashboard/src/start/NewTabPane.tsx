@@ -1,7 +1,7 @@
 // A new tab's page (tabs/tab-ids.ts NEW_TAB_ID), which the strip's plus opens: as a browser's new tab is, a field to
 // search from, what the person pinned, the shell's own pages, and what they may want next, the files and apps they used
 // last, over Home's wallpaper. Each is a tile: its picture over its name, as Home has its icons. A name typed in the field is searched for
-// here, in the page, as Search's dialog finds it (components/QuickOpen.tsx useFound).
+// here, in the page, as Search finds it (components/QuickOpen.tsx useFound).
 // Picking anything turns this tab into it, in its place, as an app's start page turns into the file picked there
 // (StartPane.tsx). At its top right are Customize and Apps, as on Home (components/PagePanels.tsx); Customize also says
 // which of its parts the page has. Among the shell's pages is Create, as a widget (components/CreateWidget.tsx).

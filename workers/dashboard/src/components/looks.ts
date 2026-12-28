@@ -3,7 +3,7 @@
 // explore page's build must not reach the shell's pages through a skeleton).
 
 /**
- * Search's and Settings' own colours: two grays, a dialog (its --bg) and the card on it, lighter than the shell's other
+ * Settings' own colours: two grays, a dialog (its --bg) and the card on it, lighter than the shell's other
  * raised surfaces in the dark. So their quiet text and red are lighter there too, for 4.5:1 on the lightest ground each
  * stands on: --muted and --danger on the card, --find-ink-2 on a picked row, --find-ink-3 on the dialog and the card.
  */

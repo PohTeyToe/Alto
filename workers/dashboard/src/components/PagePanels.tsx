@@ -1,5 +1,5 @@
 // What a page over Home's wallpaper has at its top right, Home (Layout.tsx), a new tab's page (start/NewTabPane.tsx) and an app's start page (start/StartPane.tsx):
-// a bar of two buttons, as Canvas and Pages have theirs, each with a panel beside the page, as Pages has its own
+// a bar of buttons, as Canvas and Pages have theirs: Search, which opens over the window (QuickOpen.tsx), and two more, each with a panel beside the page, as Pages has its own
 // (Panels.tsx UnderPanel). The open ones share one card, whose tabs are those buttons, in its top row. Customize changes Alto's theme, the background, which is one for them all, the top bar, the sidebar, what is of glass, and what is the
 // page's own; Apps has every app there is. On a phone the card is a sheet over the page.
 import { createContext, useContext, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type ComponentProps, type MouseEvent, type ReactNode, type Ref, type RefObject } from "react";
@@ -21,6 +21,7 @@ import { BACKGROUNDS, GLASS, THEMES, backgroundMotion, glassParts, onThemeChange
 import { useTopBarCanHide } from "../lib/top-bar";
 import { useKept } from "../lib/use-kept";
 import { useOpenApp } from "../lib/use-open-app";
+import { openQuickOpen } from "../sandbox/sandbox";
 import { useOthers, type Other } from "../lib/use-others";
 import { usePeek } from "alto-ui/kit/peek";
 import { useAppActs, type Opens } from "./AppActs";
@@ -179,6 +180,8 @@ export function usePagePanels(page: "home" | "new-tab" | "start" | "preview", pa
     slide: (up: boolean) => (peeking && !up ? shut() : put(up)),
     /** Its bar has Customize and Apps: a preview's hasn't. */
     hasBar: page !== "preview",
+    /** And Search before them: not on a new tab's page, which is a search itself. */
+    hasSearch: page !== "new-tab",
     /** One is there for as long as the pointer is on it or its button. */
     peeking,
     onRest,
@@ -209,10 +212,10 @@ function BarPlace({ within, children }: { within: boolean; children: ReactNode }
   return <div className={`page-bar absolute z-1 desk:z-7 top-[calc(var(--header-h)_+_7px)] right-2 ${within ? barInPanel : ""}`}>{children}</div>;
 }
 
-/** A panel's top row: its name and its Close. `bar`: the page's bar is in it, at its end, so Close is first. */
-function PanelHead({ title, bar, onClose }: { title: string; bar: boolean; onClose: () => void }) {
+/** A panel's top row: its name and its Close. `bar`: how many buttons the page's bar has in it, at its end, so Close is first; 0 where the bar isn't in it. */
+function PanelHead({ title, bar, onClose }: { title: string; bar: number; onClose: () => void }) {
   return (
-    <header className={`flex-none flex items-center gap-1 text-ui leading-ui font-book ${bar ? "h-9 mb-1 [[data-flat]_&]:h-[46px] [[data-flat]_&]:mb-0 pl-2 pr-20" : "h-11 flex-row-reverse justify-between pl-4 pr-2"}`}>
+    <header className={`flex-none flex items-center gap-1 text-ui leading-ui font-book ${bar ? "h-9 mb-1 [[data-flat]_&]:h-[46px] [[data-flat]_&]:mb-0 pl-2" : "h-11 flex-row-reverse justify-between pl-4 pr-2"}`} style={bar ? { paddingRight: 10 + 30 * bar } : undefined}>
       <div className={flatBar}>
         <IconButton icon="cancel-01" label="Close" tip="Close" className={barFocus} onClick={onClose} />
       </div>
@@ -222,10 +225,20 @@ function PanelHead({ title, bar, onClose }: { title: string; bar: boolean; onClo
   );
 }
 
-/** Customize and Apps, in a pill. */
+/** Search, over the window: no panel, so it stays shut while the pointer rests on it. */
+function SearchButton() {
+  return (
+    <Tooltip side="left" shortcut="mod+k" trigger={<IconButton icon="search-01" label="Search" className={barFocus} onClick={openQuickOpen} />}>
+      Search
+    </Tooltip>
+  );
+}
+
+/** Search, Customize and Apps, in a pill. */
 function PanelButtons({ panels }: { panels: OfPage }) {
   return (
     <div className={`panel-buttons ${floatBar}`}>
+      {panels.hasSearch && <SearchButton />}
       {PANELS.map((p) => (
         <PanelToggle key={p.id} ref={(el) => void (panels.buttons.current[p.id] = el)} of={p} open={(panels.open ?? (panels.peeking ? panels.front : undefined)) === p.id} onPress={(detail) => panels.press(p.id, detail)} onRest={panels.onRest} />
       ))}
@@ -297,7 +310,7 @@ export function PanelCard({ panels, items }: { panels: OfPage; items: PanelItem[
             panels.close();
           }}
         >
-          <PanelHead title={label} bar={panels.hasBar && !panels.phone} onClose={panels.close} />
+          <PanelHead title={label} bar={panels.hasBar && !panels.phone ? PANELS.length + (panels.hasSearch ? 1 : 0) : 0} onClose={panels.close} />
           {tabs.map(({ id, label, scroll, body }) => (
             <div key={id} role="tabpanel" aria-label={label} hidden={id !== panels.front} className={scroll === false ? "flex-1 min-h-0" : panelBody}>
               {body}
@@ -546,7 +559,7 @@ const BESIDE_LIMITS = [280, 560] as const;
 /**
  * One panel beside the page, as Home's are: the page moves over for it, a drag of its edge sizes it, and Close and Escape
  * put it away. On a phone, or where the page would be left too little, it is a sheet over the page's foot. How wide it
- * is is kept under `name`. `customize`: the page has Customize's button at its top, which opens Customize in the same
+ * is is kept under `name`. `customize`: the page has Search's button and Customize's at its top, which opens Customize in the same
  * panel, in the place of the page's own, and the page's own takes it back as it opens.
  */
 export function BesidePage({ name, title, label, open, onClose, onOpen, customize = false, children }: { name: string; /** What its head says. */ title: string; label: string; open: boolean; onClose: () => void; /** A drag that shut it opened it again. */ onOpen: () => void; customize?: boolean; children: ReactNode }) {
@@ -603,6 +616,7 @@ export function BesidePage({ name, title, label, open, onClose, onOpen, customiz
       {customize && (
         <BarPlace within={(up || peeking) && !sheet}>
           <div className={`panel-buttons ${floatBar}`}>
+            <SearchButton />
             <PanelToggle of={PANELS[0]} open={customizing || peeking} onPress={press} onRest={onRest} />
           </div>
         </BarPlace>
@@ -620,7 +634,7 @@ export function BesidePage({ name, title, label, open, onClose, onOpen, customiz
               close();
             }}
           >
-            <PanelHead title={own.front ? PANELS[0].label : title} bar={customize && !sheet} onClose={close} />
+            <PanelHead title={own.front ? PANELS[0].label : title} bar={customize && !sheet ? 2 : 0} onClose={close} />
             {own.front ? (
               <div className={panelBody}>
                 <Customize />
