@@ -35,8 +35,8 @@ import { type AiDecision, type AiSummary, type SpendLimit } from "../dashboard/s
 import { MAX_UPLOAD_BYTES, SECRETS_TOO_BIG } from "./secrets";
 import { fromBase64 } from "../../packages/app-bundle/src/swbn/keys";
 import { ROOT, fileAtAddress, filesOnceAt } from "./drive";
-import { filePeople } from "./file-people";
-import { filesAsTheyCome, listFiles } from "./file-list";
+import { filePeople } from "./files/people";
+import { filesAsTheyCome, listFiles } from "./files/list";
 import { homeWrites } from "./home-layout";
 import { cleanHandle } from "../dashboard/src/lib/handles";
 import { MAX_REPORTS_BYTES, SHELL_APP, errorReportLines, isReportApp, reportEvent, urlAppReportId } from "../dashboard/src/lib/error-reports";
@@ -1459,7 +1459,7 @@ export class ShellEntry extends WorkerEntrypoint<Env> {
     }
     if (path === "/actors" && request.method === "GET") {
       // The user's LiveWorkers of every app and their Trash, with their folders and their agent sessions in Trash
-      // (file-list.ts). Home and opening a file wait for this answer: who is in the shared ones is /actors/people.
+      // (files/list.ts). Home and opening a file wait for this answer: who is in the shared ones is /actors/people.
       const listed = await listFiles(this.ctx.exports, user, person!.handle);
       this.ctx.waitUntil(listed.logged);
       if (new URL(request.url).searchParams.has("parts")) return filesAsTheyCome(listed);
@@ -1469,7 +1469,7 @@ export class ShellEntry extends WorkerEntrypoint<Env> {
       if (all.some((p) => "silent" in p)) return fail("unavailable", "The Alto cloud didn't answer. Try again.", 503);
       return json({ ...head, files: all.flatMap((p) => ("files" in p ? p.files : [])), trash: all.flatMap((p) => ("files" in p ? p.trash : [])) });
     }
-    // Who is in each of the user's shared files, by the file's id: Browse alone asks (file-people.ts).
+    // Who is in each of the user's shared files, by the file's id: Browse alone asks (files/people.ts).
     if (path === "/actors/people" && request.method === "GET") return json({ files: await filePeople(this.ctx.exports, user) });
     // A change made under one account (the shell's grant outbox names it, ?as=) never lands in another's.
     const as = new URL(request.url).searchParams.get("as");

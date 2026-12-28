@@ -2,13 +2,13 @@
 // and the Drives name and place them. A store nobody asked for hours can take seconds to its first answer, so the listing
 // comes in parts (?parts): a line for the person's folders, their agent sessions in Trash (which are no app's) and the
 // apps to wait for, then one for each app, as it is in.
-import { errorKind, twice } from "./agentbase";
-import { appStore, didBatch, keptDid } from "./did-alias";
-import type { AppStore } from "./app-store";
-import { ROOT, type DriveFile } from "./drive";
-import { addressPath } from "../dashboard/src/lib/address";
-import { bundleUrl } from "../dashboard/src/lib/bundle-url";
-import { type Drive, log, type Workspace } from "./worker";
+import { errorKind, twice } from "../agentbase";
+import { appStore, didBatch, keptDid } from "../did-alias";
+import type { AppStore } from "../app-store";
+import { ROOT, type DriveFile } from "../drive";
+import { addressPath } from "../../dashboard/src/lib/address";
+import { bundleUrl } from "../../dashboard/src/lib/bundle-url";
+import { type Drive, log, type Workspace } from "../worker";
 
 /** How long an app's store may take before the listing goes without its files. */
 const STORE_MS = 15_000;

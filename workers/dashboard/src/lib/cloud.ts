@@ -801,7 +801,7 @@ export function dropCloudTreeCache(): void {
   treeRead = undefined;
 }
 
-/** A line of GET /actors?parts (workers/cloud/file-list.ts): the first has the folders, the agent sessions in Trash (null: unread) and the apps, each other one an app's files. */
+/** A line of GET /actors?parts (workers/cloud/files/list.ts): the first has the folders, the agent sessions in Trash (null: unread) and the apps, each other one an app's files. */
 type TreeLine = { folders: CloudFolder[]; trashedSessions: TrashedSession[] | null; apps: string[]; dids?: Record<string, string[]> } | { app: string; files: HostFile[]; trash: CloudTrashed[] } | { app: string; silent: true };
 /** The cloud gives up on a store before this: with nothing heard for so long, the connection is gone. */
 const TREE_QUIET_MS = 20_000;

@@ -1,9 +1,9 @@
 // Who is in each of a person's shared files (ShellEntry GET /actors/people), for Browse alone. A call of its own: it reads
 // one Inbox for each person in them, and nothing that opens a file waits for that.
-import { appStore, keptDid } from "./did-alias";
-import type { AppStore } from "./app-store";
-import type { Role } from "../dashboard/src/lib/live-workers/model";
-import { log, type Profile } from "./worker";
+import { appStore, keptDid } from "../did-alias";
+import type { AppStore } from "../app-store";
+import type { Role } from "../../dashboard/src/lib/live-workers/model";
+import { log, type Profile } from "../worker";
 
 /** The answer goes out by then, without the people not read yet. */
 const ANSWER_MS = 2_000;
