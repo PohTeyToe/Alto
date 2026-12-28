@@ -11,8 +11,13 @@ import { docPath, markdownPath, plainPress, SECTIONS, toHeading, type Category, 
 import { Button, CodeBlock, Icon, IconButton } from "./ds";
 import { PlacesHere } from "./places";
 import { ErrorBoundary } from "../src/components/ErrorBoundary";
+import { GitHubMark } from "../src/components/GitHubMark";
+import { SOURCE, SOURCE_OPEN } from "../src/name";
 
 type Go = (path: string) => void;
+
+/** Alto's source, over every page of the docs. */
+const Source = () => SOURCE_OPEN && <a className="ex-source" href={SOURCE} target="_blank" rel="noopener" aria-label="Alto on GitHub"><GitHubMark size={18} /><span>GitHub</span></a>;
 
 const sections = (Object.keys(SECTIONS) as Category[]).map((key) => {
   const groups = new Map<string, Doc[]>();
@@ -45,6 +50,7 @@ function Index({ go, missing }: { go: Go; missing: boolean }) {
             ? <p role="status">We couldn’t find that page. Search the docs or choose a guide below.</p>
             : <p>New to Alto? <a href="/docs/what-is-alto" data-doc>Take a tour</a> or <a href="/docs/troubleshooting" data-doc>get help</a>.</p>}
         </div>
+        <Source />
         <DocSearch go={go} />
       </header>
       <nav className="ex-doc-tasks" aria-label="Common questions">
@@ -90,6 +96,7 @@ function Sidebar({ doc, go, search }: { doc: Doc; go: Go; search: Ref<() => void
     }}>
       <a className="ex-skip-article" href="#article-start">Skip to article</a>
       <a className="ex-docs-back" href="/docs" data-doc><Icon name="arrow-left-02" size={16} /> All docs</a>
+      <Source />
       <button type="button" className="ex-browse" ref={toggle} aria-expanded={expanded} aria-controls={chapters} onClick={(e) => {
         e.currentTarget.focus({ preventScroll: true });
         setExpanded(!expanded);

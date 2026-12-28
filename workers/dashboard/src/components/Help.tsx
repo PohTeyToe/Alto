@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { setHomeView, useHomeView } from "../lib/home-view";
-import { DOCS, SOURCE, SOURCE_OPEN } from "../name";
+import { DOCS } from "../name";
 import { VideoDialog } from "./AltoVideo";
 import { IconButton } from "./Button";
 import type { GooeyAction } from "./GooeyPlus";
@@ -10,7 +10,7 @@ import { headerBar } from "./looks";
 /**
  * What Help has, as rows under Help in Alto's menu (HeaderMenus.tsx): what tells how Alto works. Tips turns Home's tour on (components/Tips.tsx), and is
  * left out away from Home (`tips`) and while they are on, when it is out in the header (TipsBar). Docs opens Alto's docs (/docs, readable signed out) in a
- * tab of its own; Video plays Alto's video in a dialog, `video`, to be rendered; Source on GitHub shows once the repository is open (name.ts SOURCE_OPEN).
+ * tab of its own; Video plays Alto's video in a dialog, `video`, to be rendered.
  */
 export function useHelp({ tips = true }: { tips?: boolean } = {}) {
   const view = useHomeView();
@@ -19,7 +19,6 @@ export function useHelp({ tips = true }: { tips?: boolean } = {}) {
     ...(view.tips || !tips ? [] : [{ icon: "bulb", label: "Tips", onClick: () => setHomeView({ tips: true }) } satisfies GooeyAction]),
     { icon: "book-open-01", label: "Docs", onClick: () => void window.open(DOCS, "_blank", "noopener,noreferrer") },
     { icon: "play-circle", label: "Video", onClick: () => setVideo(true) },
-    ...(SOURCE_OPEN ? [{ icon: "source-code", label: "Source on GitHub", onClick: () => void window.open(SOURCE, "_blank", "noopener,noreferrer") } satisfies GooeyAction] : []),
   ];
   return { actions, video: video && <VideoDialog onClose={() => setVideo(false)} /> };
 }

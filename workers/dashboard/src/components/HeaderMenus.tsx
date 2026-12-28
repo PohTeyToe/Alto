@@ -11,7 +11,8 @@ import { shownName } from "../lib/shown-name";
 import { applyUpdate, usePwa } from "../lib/pwa";
 import { openSettings } from "../settings/open";
 import { THEMES, onThemeChanged, setTheme, theme } from "../lib/theme";
-import { PRODUCT_NAME, PRODUCT_VERSION } from "../name";
+import { PRODUCT_NAME, PRODUCT_VERSION, SOURCE, SOURCE_OPEN } from "../name";
+import { GitHubMark } from "./GitHubMark";
 import { Avatar } from "./Avatar";
 import { Menu, MenuChoices, MenuItem, MenuLabel, MenuSeparator, MenuSub, MenuWords } from "./Menu";
 import type { GooeyAction } from "./GooeyPlus";
@@ -68,7 +69,7 @@ export function AccountButton({ away, onHome, className }: { away: boolean; onHo
  * Alto's menu, laid out after aiellie.apps' (apps/apps/src/me.tsx): in one section the accounts the shell is signed in
  * to, the default one checked, Sign in to the Alto Cloud while signed out of it, Manage accounts (in Settings), and Sign out
  * of it; then Reload to update (while a new version waits), Settings, and Help, a menu beside this one with `help`'s rows
- * and then the privacy policy and the terms; the notifications apps sent; and, beside the version, the theme. The page's
+ * and then the privacy policy and the terms, and GitHub, Alto's source; the notifications apps sent; and, beside the version, the theme. The page's
  * corner opens it (AccountButton), and the sidebar's foot (NavSidebar.tsx).
  */
 export function AltoMenu({ anchor, side, sideOffset, align = "end", onClose, help }: Pick<ComponentProps<typeof Menu>, "anchor" | "side" | "sideOffset" | "align"> & { onClose: () => void; help: GooeyAction[] }) {
@@ -127,6 +128,11 @@ export function AltoMenu({ anchor, side, sideOffset, align = "end", onClose, hel
           Terms
         </MenuItem>
       </MenuSub>
+      {SOURCE_OPEN && (
+        <MenuItem media={<GitHubMark />} onClick={() => void window.open(SOURCE, "_blank", "noopener,noreferrer")}>
+          GitHub
+        </MenuItem>
+      )}
       <MenuSeparator />
       {cloud.status === "signed-in" && <Notifications open={navigate} />}
       {/* The version, and the theme beside it. */}

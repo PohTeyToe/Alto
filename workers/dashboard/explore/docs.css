@@ -263,6 +263,32 @@
   text-decoration: underline;
   text-underline-offset: 3px;
 }
+/* Alto on GitHub: beside the search over the index, and in the row of All docs beside an article. */
+.ex-source {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  color: var(--ink-secondary);
+  text-decoration: none;
+  font: var(--text-ui-strong);
+}
+.ex-source::after {
+  content: "";
+  position: absolute;
+  inset: -11px -8px;
+}
+.ex-source:hover {
+  color: var(--ink);
+}
+.ex-library-head .ex-source {
+  margin-left: auto;
+}
+.ex-chapters > .ex-source {
+  position: absolute;
+  top: 0;
+  right: 0;
+}
 .ex-chapters summary {
   padding-block: 10px;
   font: var(--text-body-strong);
@@ -698,6 +724,17 @@
   .ex-chapters .ex-docs-back {
     align-self: center;
   }
+  /* The mark alone, after the search. */
+  .ex-chapters > .ex-source {
+    position: relative;
+    order: 1;
+  }
+  .ex-chapters > .ex-source span {
+    display: none;
+  }
+  .ex-chapters nav {
+    order: 2;
+  }
   /* No room of its own, so the page is as high with it as without. */
   .ex-reading {
     display: block;
@@ -815,8 +852,14 @@
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
   .ex-library-head {
+    position: relative;
     flex-direction: column;
     align-items: stretch;
+  }
+  .ex-library-head .ex-source {
+    position: absolute;
+    top: 10px;
+    right: 0;
   }
   .ex-library-head .ex-find-docs {
     width: 100%;
@@ -859,6 +902,9 @@
   }
   .ex-library-head h1, .ex-doc h1 {
     font-size: 28px;
+  }
+  .ex-library-head .ex-source span {
+    display: none;
   }
   .ex-reader {
     padding-inline: 18px;
