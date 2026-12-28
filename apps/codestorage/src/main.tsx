@@ -372,13 +372,18 @@ function saveStaged(committed?: ReadonlyMap<string, string | null>): Promise<boo
       // A message a moment after its last word, a file at once.
       if (of === era) togetherSoon(change.put.length || change.drop.length || committed ? 0 : 1000);
     }
-    mine.at = there;
+    // What the page has seen by now: with the turn over, only what it wrote itself.
+    mine.at = of === era ? there : was;
     if (of !== era) return false;
     const next = new Map(changes);
     let others = false;
     for (const p of new Set([...was.changes.keys(), ...there.changes.keys()])) {
-      // Changed again since: the next save's.
-      if (changes.has(p) !== was.changes.has(p) || changes.get(p) !== was.changes.get(p)) continue;
+      // Changed again since: the next save's, over what the page had. Another's text there it hasn't seen.
+      if (changes.has(p) !== was.changes.has(p) || changes.get(p) !== was.changes.get(p)) {
+        if (was.changes.has(p)) there.changes.set(p, was.changes.get(p)!);
+        else there.changes.delete(p);
+        continue;
+      }
       if (!there.changes.has(p)) others = next.delete(p) || others;
       else if (next.has(p) && same(next.get(p), there.changes.get(p)) && (!there.bases.has(p) || there.bases.get(p) === bases.get(p))) there.changes.set(p, next.get(p)!);
       else {
@@ -388,7 +393,8 @@ function saveStaged(committed?: ReadonlyMap<string, string | null>): Promise<boo
       }
     }
     if (others) changes = next;
-    if (message === was.message && message !== there.message) {
+    if (message !== was.message) there.message = was.message;
+    else if (message !== there.message) {
       message = there.message;
       others = true;
     }

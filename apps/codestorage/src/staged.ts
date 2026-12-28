@@ -36,6 +36,8 @@ export function since(was: Kept, now: Kept) {
     /** With what was there: another window's later change to one stays. */
     drop: [...was.changes].filter(([p]) => !now.changes.has(p)),
     message: now.message !== was.message ? now.message : undefined,
+    /** The message this page had before. */
+    said: was.message,
   };
 }
 /** `committed`: what each path is on the head since a commit of this page's. Whatever is changed there again was changed on that. */
@@ -80,7 +82,11 @@ export const write = (repo: string, at: string, change: Since): Promise<Kept> =>
       else now.bases.set(p, base);
     }
     for (const [p, base] of change.committed ?? []) if (now.changes.has(p)) now.bases.set(p, base);
-    if (change.message !== undefined) now.message = change.message;
+    if (change.message !== undefined) {
+      // Another's words that this page hasn't seen yet stay under its own.
+      const other = now.message === change.said || change.message.includes(now.message) ? "" : now.message;
+      now.message = other.includes(change.message) && other ? other : [change.message, other].filter(Boolean).join("\n");
+    }
     put(all, at, now);
     return now;
   });
