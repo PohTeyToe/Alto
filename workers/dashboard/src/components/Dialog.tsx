@@ -87,7 +87,8 @@ export function Dialog({
       className={`${dialogSurface} ${className}`.trim()}
       aria-labelledby={heading != null ? titleId : props["aria-labelledby"]}
       aria-describedby={description != null ? descriptionId : props["aria-describedby"]}
-      onClose={onClose}
+      // Its own close alone: React passes on that of a dialog opened from inside this one.
+      onClose={(e) => e.target === e.currentTarget && onClose()}
       onClick={(e) => dismissOnBackdrop && besideDialog(e) && e.currentTarget.close()}
     >
       {actions == null ? (
