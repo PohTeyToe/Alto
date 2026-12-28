@@ -740,6 +740,7 @@ function openFile(o: FilesOptions) {
         limits: o.limits,
         onLog: (line) => o.onAppLog?.(id, line),
       });
+      let startupWake = wakeDetail.getStore();
       try {
         if (recovering && !firstTry) await check();
         // Use the index SQLite rebuilt on open, even for an empty log. A module can write and close its own
@@ -775,11 +776,12 @@ function openFile(o: FilesOptions) {
           boxedLiveWorker(fetch, attachOf(record, row, owner.id, origins), { pieceMs: o.limits.callMs });
         const worker = attach(origins);
         const live: Live = { box, build: row.build, origins, attach, dead: false, updating, worker };
-        // Once, however many calls it ended.
-        void box.stopped.then((e) => {
+        // Once, however many calls it ended. The listener can outlive the wake that started the box.
+        const onStop = (e: SandboxError) => {
           live.dead = true;
-          if (e.code !== "stopped") logEnd(e);
-        });
+          if (e.code !== "stopped") logEnd(e, startupWake);
+        };
+        void wakeDetail.exit(() => box.stopped.then(onStop));
         if (!row.ran) {
           noteData(db, o.store, row.build);
           finishUpgrade(row);
@@ -800,6 +802,8 @@ function openFile(o: FilesOptions) {
       } catch (e) {
         await box.stop();
         throw e;
+      } finally {
+        startupWake = undefined;
       }
     };
 
