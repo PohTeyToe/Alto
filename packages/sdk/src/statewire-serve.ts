@@ -12,12 +12,24 @@ export interface Sql {
 interface CfServerSocket {
   accept(): void;
   send(data: string): void;
+  /** Bytes given to send() that haven't gone out yet. */
+  readonly bufferedAmount: number;
   close(code?: number, reason?: string): void;
   addEventListener(type: "message", fn: (ev: { data: unknown }) => void): void;
   addEventListener(type: "close", fn: (ev?: unknown) => void): void;
 }
 
-/** A Statewire handler's answer as a LiveWorker gives it: an attach over a WebSocket completed, any other as it came. */
+/**
+ * How much may wait for a page that takes its updates slower than they come, in bytes, besides as much as the state it
+ * started with: until then, reading on is less than starting over, and a large file still opens on a slow line.
+ */
+const MAX_WAITING = 4 * 1024 * 1024;
+
+/**
+ * A Statewire handler's answer as a LiveWorker gives it: an attach over a WebSocket completed, any other as it came.
+ * A page that is too far behind (MAX_WAITING) is let go: it attaches again and gets the state as it is by then, and
+ * sends the commands again that it has no answer for, as after any lost connection.
+ */
 export function withSocket(res: Response): Response {
   const up = upgradeOf(res);
   if (!up) return res;
@@ -33,8 +45,19 @@ export function withSocket(res: Response): Response {
   let onClose: ((ev?: unknown) => void) | null = null;
   server.addEventListener("message", (ev) => onMessage?.({ data: ev.data }));
   server.addEventListener("close", (ev) => onClose?.(ev));
+  // The size of the first message, the whole state, and of all so far.
+  let first = 0;
+  let sent = 0;
   up.attach({
-    send: (data) => server.send(data),
+    send: (data) => {
+      const waiting = server.bufferedAmount;
+      const updates = sent - waiting < first ? waiting - first : waiting;
+      // Statewire closes a socket whose send throws.
+      if (updates > MAX_WAITING + first) throw new Error("The page is too far behind.");
+      server.send(data);
+      sent += server.bufferedAmount - waiting;
+      first ||= sent;
+    },
     close: (code, reason) => {
       try {
         if (code === undefined) server.close();

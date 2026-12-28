@@ -8,6 +8,8 @@ Versions below 0.0.1 (0.0.50 and down) were published as `@assistant-ui/appos`, 
 
 ## Unreleased
 
+- `statewireFile`: a page that falls far behind its file loads the file afresh, by itself, instead of working through all it
+  missed. What it hadn't sent yet goes out once it is back, each command once.
 - `backend.fetch` and `liveWorker.fetch`: an answer without a body (204, 205, 304) arrives as one. For a person signed in to
   the Alto cloud it threw a TypeError.
 - Install `statewire` 0.38.3 beside it: before 0.38.2, sorting, reversing or moving objects in a host's state list could
