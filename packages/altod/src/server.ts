@@ -337,7 +337,8 @@ async function startAltod(options: AltodOptions, startup: AsyncDisposableStack) 
    * The build the shell runs (x-alto-client-hash) against the file's: a newer one the host keeps moves the file to it.
    * Once a file has run, it never moves to a build older than its own. Only the owner's call moves it (`isOwner`): a
    * view-only one waits, since the move runs the app's onUpgrade on the file's data. The cloud also moves a file, on
-   * anyone's call, to a build its trusted feed lists; altod reads no feeds.
+   * anyone's call, to a build its trusted feed lists; altod reads no feeds. `file` is settled (settle), as a row behind
+   * its file's data would be refused for a build the file isn't on.
    */
   async function gate(
     file: FileRow,
@@ -383,35 +384,40 @@ async function startAltod(options: AltodOptions, startup: AsyncDisposableStack) 
   }
 
   /**
-   * The file on the build its data is from, or why nothing of it can run. A startup read that failed can leave the row on
-   * an older build, whose classes, MCP or missing files say nothing about the file. So read it again before asking them,
-   * without waiting for a lock and unless a retry is due anyway. A file's start settles it too (files.ts), in its own database.
+   * The file on the build its data is from. A startup read that failed can leave the row on an older build, whose release,
+   * classes, MCP or missing files say nothing about the file. So read it again before asking them, without waiting for a
+   * lock and unless a retry is due anyway. A file's start settles it too (files.ts), in its own database.
    */
-  async function settledFile(id: string): Promise<FileRow | Response> {
+  async function settle(id: string): Promise<FileRow | undefined> {
     const file = store.file(id);
     if (file && needsRead(id) && !wakes.readPending(id)) {
       const failed = await readSchedules(file, 0);
       if (failed && store.file(id) && needsRead(id)) wakes.retryRead(id, failed);
     }
-    const row = store.file(id);
-    return classGone(row) ?? row!;
+    return store.file(id);
   }
 
+  /** The settled file for a caller that can't move it to another build, or why nothing of it can run. */
+  async function settledFile(id: string): Promise<FileRow | Response> {
+    const file = await settle(id);
+    return classGone(file) ?? file!;
+  }
+
+  /** Why the shell's call can't run. The settled build's own refusal comes after gate, which may move the file off it. */
   async function checkCall(
-    file: FileRow,
+    id: string,
     request: Request,
     isOwner: boolean,
   ): Promise<Response | undefined> {
-    const { id } = file;
     const hash = request.headers.get("x-alto-client-hash");
-    const refused = await gate(file, hash, isOwner);
+    const file = await settle(id);
+    const refused = file && (await gate(file, hash, isOwner));
     if (refused) return refused;
-    const settled = await settledFile(id);
     const current = store.file(id);
-    // This read or a concurrent one may have selected a build that gate hasn't checked.
-    if (current && current.build !== file.build && current.build !== hash)
-      return checkCall(current, request, isOwner);
-    return settled instanceof Response ? settled : undefined;
+    // Another call or a retried read may have selected a build that gate hasn't checked.
+    if (file && current && current.build !== file.build && current.build !== hash)
+      return checkCall(id, request, isOwner);
+    return classGone(current);
   }
 
   async function actor(request: Request, app: string, segments: string[]): Promise<Response> {
@@ -469,7 +475,7 @@ async function startAltod(options: AltodOptions, startup: AsyncDisposableStack) 
         }
         case "_rpc": {
           if (method !== "POST") return fail(405, "method", "POST.");
-          const refused = await checkCall(file, request, !cap);
+          const refused = await checkCall(id, request, !cap);
           if (refused) return refused;
           const bytes = await readBytes(request, RPC_BYTES);
           if (!bytes) return fail(413, "too-big", "Request bodies are capped at 1 MB.");
@@ -496,7 +502,7 @@ async function startAltod(options: AltodOptions, startup: AsyncDisposableStack) 
     }
     if (isMcpPath(first)) return fail(404, "no-mcp", "This host serves a file's MCP to signed-in agents only (alto attach).");
     if (isUpgrade(request)) return noSockets();
-    const refused = await checkCall(file, request, !cap);
+    const refused = await checkCall(id, request, !cap);
     if (refused) return refused;
     return toApp(request, id, rest, FETCH_BYTES);
   }
