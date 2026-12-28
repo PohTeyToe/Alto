@@ -213,7 +213,7 @@ export function StreamView({ place, start, documents, send, touched, read, me, m
     const el = top.current;
     if (!el || !more || resting) return;
     const seen = new IntersectionObserver(([entry]) => {
-      if (!entry?.isIntersecting || loading.current || !messages[0]) return;
+      if (!entry?.isIntersecting || loading.current || !search.current.over || !messages[0]) return;
       loading.current = true;
       void readMore().finally(() => {
         loading.current = false;
@@ -237,12 +237,19 @@ export function StreamView({ place, start, documents, send, touched, read, me, m
   // After a break (a reconnect), what came meanwhile is under the "New" line, and someone who had scrolled up is taken
   // back to the message they were at, or to the newest if it can't be read. To one they were changing without reading
   // anything: it is here, in the run or over it.
-  /** They scrolled on, by more than a trackpad's last bit, while their place was looked for: they are where they want to be. */
-  const went = useRef(false);
+  /**
+   * The search for their place, `over` once it was found, or they went somewhere themselves and are where they want to be:
+   * by scrolling, more than a trackpad's last bit, by a press in the list, by sending, or by a jump to a message. Another
+   * break ends it too, and may start the next.
+   */
+  const search = useRef({ over: true });
   const spot = useRef<{ id: string; n: number; top: number; writing: boolean }>(undefined);
   // Before the list, shorter now, scrolls by itself.
   useLayoutEffect(() => {
     if (!broke) return;
+    // Still looking: the list, shorter, may have put them at its foot by itself. That is not where they were.
+    const looking = !search.current.over;
+    search.current.over = true;
     setReadFrom(broke.after);
     if (!spot.current) return;
     const { id, n, top, writing } = spot.current;
@@ -255,20 +262,21 @@ export function StreamView({ place, start, documents, send, touched, read, me, m
       setRests(box.scrollTop);
       return;
     }
-    if (atBottom.current) return;
-    loading.current = true;
-    went.current = false;
+    if (atBottom.current && !looking) return;
+    const mine: { over: boolean } = { over: false };
+    search.current = mine;
     put.current = box.scrollTop;
     // The last one at or before it: that one, or the one before it if it was deleted.
-    void reach((rows) => rows.filter((row) => Number(row.dataset.n) <= n).at(-1), () => went.current).then((el) => {
-      loading.current = false;
-      if (went.current) return note();
+    void reach((rows) => rows.filter((row) => Number(row.dataset.n) <= n).at(-1), () => mine.over).then((el) => {
+      if (search.current !== mine) return;
+      if (mine.over) return note();
+      mine.over = true;
       scrollTo(box, el ? box.scrollTop + el.getBoundingClientRect().top - top : box.scrollHeight);
     });
   }, [broke]);
-  /** Notes where the person is. */
+  /** Notes where the person is: not while their place is looked for, until they go somewhere themselves. */
   const note = () => {
-    if (loading.current) return;
+    if (!search.current.over) return;
     const at = placeAt();
     if (at) spot.current = { id: at.dataset.id!, n: Number(at.dataset.n), top: at.getBoundingClientRect().top, writing: at === writingAt() };
   };
@@ -278,9 +286,12 @@ export function StreamView({ place, start, documents, send, touched, read, me, m
 
   /** Shows a message (one a reply answers, or a pinned one), reading older history until it is here. */
   async function jump(id: string) {
+    search.current.over = true;
     atBottom.current = false;
     const el = await reach((rows) => rows.find((row) => row.dataset.id === id));
     if (!el) return;
+    // The connection may have broken again while it was read.
+    search.current.over = true;
     el.scrollIntoView({ block: "center", behavior: "smooth" });
     setFlash(id);
     setTimeout(() => setFlash((f) => (f === id ? undefined : f)), 1600);
@@ -308,11 +319,13 @@ export function StreamView({ place, start, documents, send, touched, read, me, m
         onScroll={(e) => {
           const box = e.currentTarget;
           atBottom.current = footIn(box);
-          if (loading.current && Math.abs(box.scrollTop - put.current) > 50) went.current = true;
+          if (Math.abs(box.scrollTop - put.current) > 50) search.current.over = true;
           if (rests !== undefined && Math.abs(box.scrollTop - rests) > 2) setRests(undefined);
           note();
         }}
         // At the very top nothing scrolls, and they want what is over it all the same.
+        // A press on anything here says that they are where they want to be: Reply, a menu, a word to copy.
+        onPointerDown={() => void (search.current.over = true)}
         onWheel={() => setRests(undefined)}
         onTouchMove={() => setRests(undefined)}
       >
@@ -416,6 +429,7 @@ export function StreamView({ place, start, documents, send, touched, read, me, m
       {canPost ? (
         <Composer key={place.id} place={place} returned={returned} mentionable={mentionable} replying={replying} replyName={replying ? nameOf(replying.author) : ""} replyAgent={replyAgent} onCancelReply={() => setReplying(undefined)} uploads={uploads} dropping={dropping} onAttach={onAttach} onRetryUpload={onRetryUpload} onRemoveUpload={onRemoveUpload} onSend={(text) => {
           atBottom.current = true;
+          search.current.over = true;
           onSend(text, replying?.id);
           setReplying(undefined);
         }} />
