@@ -84,6 +84,9 @@
 .tabstrip.is-named > .scroll-fade.is-x > div {
   width: max-content;
 }
+.is-named [role="tablist"] {
+  isolation: isolate;
+}
 .is-named .doctab {
   font-size: 13px;
   line-height: 18px;
@@ -91,7 +94,6 @@
   width: auto;
   min-width: 0;
   color: var(--kit-ink-2);
-  transition: background-color 120ms ease-out;
 }
 .is-named .doctab:is(:hover, [data-open]) {
   color: var(--kit-ink);

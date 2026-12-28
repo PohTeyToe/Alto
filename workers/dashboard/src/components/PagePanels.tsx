@@ -221,8 +221,10 @@ export function PanelCard({ panels, items }: { panels: OfPage; items: PanelItem[
   const clear = useSyncExternalStore(onThemeChanged, glassParts).panels;
   const tabs = panels.tabs.flatMap((id) => items.find((i) => i.id === id) ?? []);
   const label = tabs.find((t) => t.id === panels.front)?.label ?? "Panel";
+  // Switching between short and long panels must leave the tabs under the finger.
+  const fillSheet = panels.phone && tabs.length > 1;
   return (
-    <UnderPanel at="right" clear={clear} sheet={panels.phone} label={label} open={!!panels.open} onOpen={panels.slide} width={panels.width} limits={panels.limits} onWidth={panels.setWidth}>
+    <UnderPanel at="right" clear={clear} sheet={panels.phone} className={fillSheet ? "h-full" : ""} label={label} open={!!panels.open} onOpen={panels.slide} width={panels.width} limits={panels.limits} onWidth={panels.setWidth}>
       <div
         ref={panels.body}
         className="flex-1 min-h-0 flex flex-col outline-none"

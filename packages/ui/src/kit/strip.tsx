@@ -1,5 +1,5 @@
 import { Tabs, TabsList, TabsTab } from "@ui-sdk/react/tabs";
-import { useLayoutEffect, useRef, type ReactNode } from "react";
+import { useLayoutEffect, useRef, type ComponentProps, type ReactNode } from "react";
 import { cx } from "./cx";
 import { ScrollFade } from "./scroll-fade";
 
@@ -10,6 +10,8 @@ export interface StripItem {
   label?: string;
   end?: ReactNode;
   fixed?: boolean;
+  /** The surface shared by the tab and its Close. */
+  frame?: Pick<ComponentProps<"div">, "ref" | "className" | "onPointerMove">;
 }
 
 // An entry of its own, with strip.css, so Alto's shell loads it without the rest of the kit.
@@ -30,7 +32,7 @@ export function Strip({ label, tabs, value, onChange, named, add }: { label: str
         <Tabs value={value} onValueChange={(id: string | null) => id !== null && onChange(id)}>
           <TabsList aria-label={label}>
             {tabs.map((tab) => (
-              <div key={tab.id} role="presentation" className={cx("doctab", tab.fixed && "is-fixed")} data-open={tab.id === value || undefined}>
+              <div key={tab.id} {...tab.frame} role="presentation" className={cx("doctab", tab.fixed && "is-fixed", tab.frame?.className)} data-open={tab.id === value || undefined}>
                 <TabsTab value={tab.id} aria-label={tab.label}>
                   {tab.body}
                 </TabsTab>
