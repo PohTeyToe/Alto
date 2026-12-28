@@ -22,7 +22,7 @@ import { cookieOf, cookiePairs } from "../cloud/cookies";
 import { DBCR_FLOW_HEADER, FLOW_COOKIE } from "../cloud/oauth-signin";
 import { createAuth, resolveEnvironment, tokenCookieNames, type AuiJson } from "aui-auth";
 import aui from "./aui.json";
-import { csp } from "./csp";
+import { csp, scriptHash } from "./csp";
 import { WorkerEntrypoint } from "cloudflare:workers";
 import { isStoreMember, isStorePath, isTeam, normalize, STORE_PAGE } from "./store";
 import { EXPLORE, isLandingFile, isLandingPage, isProgramFile, membersOnly, refusal } from "./members-only";
@@ -500,6 +500,29 @@ async function loadShellHtml(env: Env, url: string): Promise<CachedShellHtml | u
   }
 }
 
+/** Home in the page itself, as the build drew it (scripts/first-home.ts), and the hash of the script that shows it, for the page's policy. */
+let firstPage: (CachedAsset & { script: string }) | undefined;
+async function loadFirstPage(env: Env, url: string) {
+  if (firstPage) return firstPage;
+  // Without its ".html", which Workers static assets redirect.
+  const r = await env.ASSETS.fetch(new Request(new URL("/first-home", url))).catch(() => undefined);
+  const body = await r?.arrayBuffer();
+  const html = new TextDecoder().decode(body);
+  const script = /<script data-first-home>([\s\S]*?)<\/script>/.exec(html)?.[1];
+  // A build without it answers with the shell's page.
+  if (!r?.ok || !body || !script) return undefined;
+  const link = extractShellLinks(html);
+  return (firstPage = { body, contentType: "text/html; charset=utf-8", etag: r.headers.get("ETag") ?? undefined, headers: link ? { Link: link } : undefined, script: await scriptHash(script) });
+}
+
+/**
+ * Whether Home is asked for by a browser with no sign-in and no draft of a guest's (guest.ts): it may be a first visit, and
+ * gets Home in the page. Whoever arranged their Home without an account has nothing here that says so: the page looks
+ * at what this browser has and shows it to nobody it isn't for (src/first-home-page.ts).
+ */
+const mayBeFirst = (request: Request, env: Env): boolean =>
+  new URL(request.url).search === "" && !hasTokenCookie(request, names(request, env)) && !guestIn(request) && !passed(request) && cookieOf(request.headers.get("cookie"), SIGNED_IN_COOKIE) === undefined;
+
 /** The shell's pages. Not apps nor explore, which files are under too: those have their own checks (appFile). */
 const KNOWN_SPA_ROUTE = new RegExp(`^/(?:${SHELL_PAGES.filter((p) => p !== "apps" && p !== "explore").join("|")})(?:/|$)`, "i");
 const APP_TAB_SPA_ROUTE = /^\/apps\/(?:start-)?[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}(?:\/|$)/i;
@@ -718,7 +741,8 @@ async function shellFile(request: Request, env: Env, ctx: Ctx): Promise<Response
   const broker = env.CLOUD && isPageLoad(request) && signInReady(env) && !unsure ? await syncBrokerCookie(request, no ? null : dbatSession(session), env.CLOUD, extraMembers(env)) : [];
   // A page that is refused is the refusal's own plain page (members-only.ts page), as a file's is the refusal itself: not the landing page, which nobody signed out is shown in the shell's place.
   const answer = guest ? null : no;
-  const shell = answer ?? notFound(await appFile(request, env), nowhere);
+  const first = atHome && !answer && !session && signInReady(env) && mayBeFirst(request, env) ? await loadFirstPage(env, request.url) : undefined;
+  const shell = answer ?? (first ? cachedResponse(first, request) : notFound(await appFile(request, env), nowhere));
   const mark = session && isPageLoad(request) ? [passedCookie(!no)] : [];
   return withCookies(atLanding && words && !answer ? await withWords(shell, request, env, words) : shell, [...setCookies, ...broker, ...mark]);
 }
@@ -1591,7 +1615,7 @@ async function answer(request: Request, env: Env, ctx: Ctx): Promise<Response> {
     // the same on an agent's answers; the shell's page CSP would let scripts from 'self' run).
     h.set("Content-Security-Policy", "sandbox; default-src 'none'");
   } else if ((h.get("Content-Type") ?? "").startsWith("text/html")) {
-    h.set("Content-Security-Policy", csp(APPS_SRC, issuerOf(env, request), `${requestUrl.origin}/dbat/frame`, formTo ?? undefined));
+    h.set("Content-Security-Policy", csp(APPS_SRC, issuerOf(env, request), `${requestUrl.origin}/dbat/frame`, formTo ?? undefined, pathname === "/" ? firstPage?.script : undefined));
     // No other site's window keeps a handle on the shell's; the popups it opens itself (a connection's sign-in) keep theirs.
     h.set("Cross-Origin-Opener-Policy", "same-origin-allow-popups");
     // no-transform: no proxy rewrites the page, Cloudflare's own included (it put its analytics beacon into alto-os.com's

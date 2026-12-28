@@ -28,7 +28,7 @@ function serviceWorker(bundle: OutputBundle, publicDir: string): string {
   const publicFiles = walk(publicDir)
     .map((f) => relative(publicDir, f).split(sep).join("/"))
     .filter((f) => !f.startsWith("apps/") && !f.startsWith("static/") && !f.startsWith("explore/") && f !== "icons/preview.png");
-  const built = Object.keys(bundle).filter((f) => f !== "index.html" && !f.endsWith(".map"));
+  const built = Object.keys(bundle).filter((f) => f !== "index.html" && f !== "first-home.html" && !f.endsWith(".map"));
   // Install what index.html links first. Other chunks, icons, fonts and canvas textures wait for the page to go quiet.
   const index = bundle["index.html"]?.source;
   if (!index) throw new Error("Missing dashboard index.html");

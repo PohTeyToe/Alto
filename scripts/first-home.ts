@@ -1,0 +1,161 @@
+// Home in the page of a first visit. dist/first-home.html is index.html with Home already in it, as the shell's own
+// components draw it (workers/dashboard/src/first-home.tsx); the Worker answers a browser with it that has no sign-in
+// (workers/dashboard/worker.ts firstHome). Every build draws it, so nobody keeps a copy of anything: Home in each look,
+// the rules it uses of the shell's own stylesheet, and its icons. The whole stylesheet comes after it, so on a slow line
+// Home shows some seconds before the shell's scripts and styles are here.
+import { execFile } from "node:child_process";
+import { mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { promisify } from "node:util";
+import postcss, { type AtRule } from "postcss";
+import { appIcons } from "./app-icons.ts";
+import { build, type Plugin, type Rolldown } from "vite";
+
+const LOOKS = [
+  { name: "phone light", width: 390, scheme: "light" },
+  { name: "phone dark", width: 390, scheme: "dark" },
+  { name: "desk light", width: 1440, scheme: "light" },
+  { name: "desk dark", width: 1440, scheme: "dark" },
+];
+type Drawn = { html: string; script: string; font: { name: string; file: string }; icons: string[] };
+
+/** The shell's modules for Node: what a store gives a component is what it gives the server, and an open popup is nowhere. */
+const forNode: Plugin = {
+  name: "alto-first-home-node",
+  enforce: "pre",
+  resolveId(id, from) {
+    if (from?.startsWith("\0first-home:")) return;
+    if (id === "react" && from && !from.includes("node_modules")) return "\0first-home:react";
+    if (id === "react-dom" && !from?.includes("/react-dom/")) return "\0first-home:react-dom";
+  },
+  // Nothing loaded later is in the first picture.
+  resolveDynamicImport: () => ({ id: "node:never", external: true }),
+  load(id) {
+    if (id === "\0first-home:react") return `import React from "react"; export * from "react"; export default React; export const useSyncExternalStore = (listen, now, first) => React.useSyncExternalStore(listen, now, first ?? now);`;
+    if (id === "\0first-home:react-dom") return `import ReactDOM from "react-dom"; export * from "react-dom"; export const createPortal = () => null; export default { ...ReactDOM, createPortal };`;
+    if (/\.css$/.test(id)) return "";
+  },
+};
+
+/**
+ * The rules of `css` that `html` can use: those of every selector whose classes, ids and attributes it has. One it only
+ * may use stays: a rule too many costs some bytes, one too few a different picture.
+ */
+export function rulesFor(css: string, html: string): string {
+  const plain = html.replace(/&(?:amp|gt|lt|quot|#x27);/g, (c) => ({ "&amp;": "&", "&gt;": ">", "&lt;": "<", "&quot;": '"', "&#x27;": "'" })[c]!);
+  const classes = new Set([...plain.matchAll(/ class="((?:[^"\\]|\\.)*?)"(?=[ >])/g)].flatMap((m) => m[1]!.split(/\s+/)));
+  const tags = new Set([...html.matchAll(/<([a-z][\w-]*)/gi)].map((m) => m[1]!.toLowerCase()).concat("html", "body"));
+  /** A selector without what is in its brackets of :not(), :is(), :where() and :has(): that may be missing. */
+  const outer = (selector: string) => {
+    let [out, depth] = ["", 0];
+    for (let i = 0; i < selector.length; i++) {
+      const c = selector[i]!;
+      if (c === "\\") {
+        if (!depth) out += c + selector[i + 1];
+        i++;
+      } else if (c === "(") depth++;
+      else if (c === ")") depth--;
+      else if (!depth) out += c;
+    }
+    return out;
+  };
+  const used = (selector: string) => {
+    const s = outer(selector);
+    if (/:(?:hover|active|focus|focus-visible|focus-within|checked|open|popover-open|modal)\b|::(?:backdrop|selection|placeholder|file-selector-button|-webkit-(?!scrollbar))/.test(s.replace(/\\./g, ""))) return false;
+    for (const [, name] of s.matchAll(/\.((?:\\[0-9a-f]{1,6}\s?|\\.|[\w-]|[^\x00-\x7f])+)/gi))
+      if (!classes.has(name!.replace(/\\([0-9a-f]{1,6})\s?/gi, (_, hex) => String.fromCodePoint(parseInt(hex, 16))).replace(/\\(.)/g, "$1"))) return false;
+    // A selector of tags alone (a reset's) goes when none of them is there.
+    return !/^[a-z][\w-]*$/i.test(s.trim()) || tags.has(s.trim().toLowerCase());
+  };
+  const root = postcss.parse(css);
+  const inKeyframes = (node: { parent?: unknown }) => /keyframes$/.test((node.parent as AtRule | undefined)?.name ?? "");
+  root.walkComments((c) => void c.remove());
+  root.walkRules((rule) => {
+    if (inKeyframes(rule) || rule.parent?.type === "rule") return;
+    const kept = rule.selectors.filter(used);
+    if (kept.length) rule.selectors = kept;
+    else rule.remove();
+  });
+  root.walkAtRules("font-face", (at) => void at.remove());
+  // What nothing left names: a variable, its @property, an animation. Each may have been the last to name another.
+  for (let before = -1, text = ""; before !== text.length; ) {
+    before = text.length;
+    text = root.toString() + plain;
+    root.walkDecls(/^--/, (d) => void (text.includes(`(${d.prop}`) || d.remove()));
+    root.walkAtRules("property", (at) => void (text.includes(`(${at.params}`) || at.remove()));
+    root.walkAtRules(/keyframes$/, (at) => void (new RegExp(`animation[^;}]*[:\\s]${at.params}\\b`).test(text) || at.remove()));
+    root.walkRules((rule) => void (rule.nodes.length || rule.remove()));
+    root.walkAtRules((at) => void (at.nodes?.length === 0 && at.remove()));
+    text = root.toString() + plain;
+  }
+  return root.toString();
+}
+
+/** A press shows on what was pressed until the shell opens it; the shell itself stays out of the way until it takes over. */
+const OWN_CSS = `#first{position:fixed;inset:0;z-index:1}#first [aria-busy]{opacity:.5}#first~#root{visibility:hidden}`;
+/** Welcome's font comes after the picture, in the page too, and its words wait for it: in another they would stand elsewhere. */
+const FONT_CSS = `#first:not(:has(~[data-first-font])) [data-welcome] *{color:transparent!important}`;
+
+export function firstHome(): Plugin {
+  let root = "";
+  let publicDir = "";
+  let define: Record<string, unknown> = {};
+  return {
+    name: "alto-first-home",
+    apply: "build",
+    configResolved(config) {
+      ({ root, publicDir, define = {} } = config);
+    },
+    generateBundle: {
+      // After Vite's own plugins have added index.html to the bundle.
+      order: "post",
+      async handler(_options, bundle) {
+        const text = (file: Rolldown.OutputAsset | Rolldown.OutputChunk | undefined) => (file?.type === "asset" ? Buffer.from(file.source).toString() : undefined);
+        const index = text(bundle["index.html"]);
+        const link = index?.match(/<link rel="stylesheet"[^>]*href="\/([^"]+)"[^>]*>/);
+        const css = link && text(bundle[link[1]!]);
+        if (!index || !link || !css) throw new Error("first-home: index.html has no stylesheet of its own");
+        const dir = mkdtempSync(join(tmpdir(), "alto-first-home-"));
+        try {
+          await build({
+            configFile: false,
+            root,
+            logLevel: "error",
+            define: { ...define, "import.meta.env.ALTO_FIRST_HOME": "true", "process.env.NODE_ENV": '"production"' },
+            plugins: [forNode],
+            ssr: { noExternal: true },
+            build: { ssr: "src/first-home.tsx", outDir: dir, minify: false, copyPublicDir: false, rolldownOptions: { output: { codeSplitting: false } } },
+          });
+          const draw = async (look: (typeof LOOKS)[number]): Promise<Drawn> => {
+            const { stdout } = await promisify(execFile)(process.execPath, [join(import.meta.dirname, "first-home-draw.mjs"), join(dir, "first-home.js"), String(look.width), look.scheme], { maxBuffer: 1 << 26 });
+            return JSON.parse(stdout) as Drawn;
+          };
+          const drawn = await Promise.all(LOOKS.map(draw));
+          const { script, font, icons } = drawn[0]!;
+          const files = appIcons(publicDir);
+          const inPage = (html: string) =>
+            icons.reduce((all, icon) => {
+              // The shell says an icon's whole address.
+              const src = new RegExp(`src="(?:https://alto-os\\.com)?${icon.replaceAll(".", "\\.")}"`, "g");
+              if (!src.test(all)) throw new Error(`first-home: ${icon} isn't on Home`);
+              return all.replace(src, `src="data:image/svg+xml;base64,${readFileSync(files.get(icon) ?? join(publicDir, icon)).toString("base64")}"`);
+            }, html);
+          const file = bundle[font.file.slice(1)];
+          if (file?.type !== "asset") throw new Error(`first-home: the shell has no ${font.file}`);
+          const face = `@font-face{font-family:"${font.name}";src:url("data:font/woff2;base64,${Buffer.from(file.source).toString("base64")}");font-weight:100 900;font-display:block}`;
+          // What a part that loads later leaves in its place is for a server that goes on: nothing here does.
+          const pages = drawn.map((d) => inPage(d.html).replace(/<template\b[^>]*><\/template>|<!--.*?-->/g, ""));
+          const rules = rulesFor(css, pages.join("")) + OWN_CSS + FONT_CSS;
+          const page = index
+            .replace(link[0], () => `<style>${rules}</style>`)
+            .replace('<div id="root"></div>', () => `${pages.map((html, i) => `<template data-first="${LOOKS[i]!.name}">${html}</template>`).join("")}<div id="root"></div><script data-first-home>${script}</script><style data-first-font>${face}</style>${link[0]}`);
+          if (!page.includes("data-first-home")) throw new Error("first-home: index.html has no root");
+          this.emitFile({ type: "asset", fileName: "first-home.html", source: page });
+        } finally {
+          rmSync(dir, { recursive: true });
+        }
+      },
+    },
+  };
+}

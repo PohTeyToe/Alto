@@ -96,7 +96,7 @@ function unpublished(publicDir: string) {
 const UNPUBLISHED = "/apps/unpublished.json";
 
 /** Each icon's path on the site ("/apps/riff/icon.svg") and the file it is. */
-function appIcons(publicDir: string): Map<string, string> {
+export function appIcons(publicDir: string): Map<string, string> {
   const catalog = JSON.parse(readFileSync(join(publicDir, "apps/catalog.json"), "utf8")) as { apps: { icon?: string }[] };
   const names = new Set([
     ...catalog.apps.flatMap((a) => /^([a-z0-9-]+)\/icon\.svg$/.exec(a.icon ?? "")?.[1] ?? []),

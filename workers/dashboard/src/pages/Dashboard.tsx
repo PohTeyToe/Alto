@@ -67,6 +67,7 @@ import {
 } from "../lib/files";
 import { findOrCreateLiveFile, hiddenLiveWorkers, listLiveFiles, onLiveFilesChanged, removeAppsConfirm, type LiveFile } from "../lib/live-files";
 import { removeApps, takeRemoveFailure, useRemovals } from "../lib/remove-app";
+import { showHome } from "../lib/first-picture";
 import { useHomeView } from "../lib/home-view";
 import { useStorePlace } from "../lib/store-role";
 import { STORE_ID, STORE_PATH } from "../lib/tab-ids";
@@ -115,6 +116,8 @@ const starters = () => STARTERS.flatMap((raw) => catalogEntry(raw) ?? []);
 
 /** How long Home waits, the first time in a browser, to know whose it is, and for someone who signs in, what they have on it. Its icons show then all the same. */
 const [WHOSE_MS, THEIRS_MS] = [1_500, 3_000];
+/** The build draws Home into the page for a first visit (src/first-home.tsx), as it is while nobody knows yet whose it is. */
+const FIRST_PICTURE = !!import.meta.env.ALTO_FIRST_HOME;
 const FIRST_HOME = firstHome(CANVAS_ENTRY.id);
 
 /** Whether the person is on touch now (lib/input-mode.ts): which gesture a toast names. */
@@ -144,7 +147,7 @@ function withHidden(next: string[], saved: SavedHome, keep: (key: string) => boo
  * Add's menu; on an icon, the icon's, or with several picked and it one of them, theirs.
  */
 export function Dashboard() {
-  const [apps, setApps] = useState<Map<string, AppSummary> | null>(null);
+  const [apps, setApps] = useState<Map<string, AppSummary> | null>(FIRST_PICTURE ? new Map() : null);
   /** Home's layout as last saved (`saved`, below, names its icons as they are now), and, while an icon is dragged, as the drag has it. */
   const [keptHere, setSaved] = useState<SavedHome>({ order: [] });
   const view = useHomeView();
@@ -165,7 +168,7 @@ export function Dashboard() {
   const [widgetStates, setWidgetStates] = useState<Record<string, WidgetState | undefined>>({});
   const onWidgetState = useCallback((key: string, state: WidgetState | undefined) => setWidgetStates((was) => (was[key] === state ? was : { ...was, [key]: state })), []);
   /** Welcome has no file yet, or one nobody changed (LiveFile.unmade), as Home was first read: its card has the board's picture (components/WelcomeCard.tsx) until the frame is over it. */
-  const [pictured, setPictured] = useState<boolean>();
+  const [pictured, setPictured] = useState<boolean | undefined>(FIRST_PICTURE || undefined);
   const welcomeShown = widgetStates[FIRST_HOME.pin.key] === "shown";
   useEffect(() => {
     if (!welcomeShown) return;
@@ -239,7 +242,7 @@ export function Dashboard() {
   const guest = account !== "signed-in" && !unknown && !person;
   /** What Home starts with is there: no icon shows before, so that none moves when it comes. */
   const [settled, setSettled] = useState(false);
-  const [waited, setWaited] = useState(0);
+  const [waited, setWaited] = useState(FIRST_PICTURE ? WHOSE_MS : 0);
   useEffect(() => {
     const timers = [WHOSE_MS, THEIRS_MS].map((ms) => setTimeout(() => setWaited(ms), ms));
     return () => timers.forEach(clearTimeout);
@@ -731,6 +734,9 @@ export function Dashboard() {
   const [tipShows, setTipShows] = useState<TipShows>();
   /** The apps here are still being read. The page's skeleton stands for it (SkeletonReveal), and nothing says the page is empty meanwhile. */
   const waiting = (!apps || !begun || reloading) && !error;
+  useEffect(() => {
+    if (!waiting) showHome();
+  }, [waiting]);
   // A pull from Home's top loads it again in place, the whole of it: its apps and files, every host's, and with them
   // its widgets, which go while it waits. The skeleton stays long enough to be seen (SkeletonReveal shows it after
   // 300 ms), so the pull always says it did something.

@@ -30,7 +30,7 @@ const SLOW_MS = 8_000;
 //   startup.ts's stand-in, which a reload empties) nothing counts them, so there are none.
 // - Its stylesheet: the scripts run without it, so the sheet alone is asked for again, never the page. Drawn
 //   without its styles the page is a heap of links, so an animation hides it for HOLD_MS: it ends by itself, whatever
-//   becomes of the scripts.
+//   becomes of the scripts. Home in the page itself has its own styles, and stays.
 // - Its script takes long, or ran and drew nothing: after some seconds the page says so, with Reload, unless it says something
 //   already. It stays until the page draws.
 // Only what the page's HTML names, until the page has loaded: a lazy chunk is asked for again on its own
@@ -49,6 +49,8 @@ export const ENTRY_RETRY = `{
       button.textContent = "Reload";
       button.onclick = () => location.reload();
       box.append(text, button);
+      // The Home the page may have in itself (src/first-home-page.ts) would be over it, and nothing on it works.
+      document.getElementById("first")?.remove();
       // Beside the root, not in it: React empties the root as it starts, and the page may still be long in coming.
       document.querySelector("body > [data-waits]")?.remove();
       root.before(box);
@@ -75,7 +77,7 @@ export const ENTRY_RETRY = `{
     if (t instanceof HTMLLinkElement && t.rel === "stylesheet" && !t.onerror) {
       window.altoSheetFailed = true;
       const hold = document.createElement("style");
-      hold.textContent = "@keyframes alto-hold{from,to{visibility:hidden}}body{animation:alto-hold ${HOLD_MS}ms}";
+      hold.textContent = "@keyframes alto-hold{from,to{visibility:hidden}}body:not(:has(#first)){animation:alto-hold ${HOLD_MS}ms}";
       document.head.append(hold);
       return sheet(t, 0, hold);
     }

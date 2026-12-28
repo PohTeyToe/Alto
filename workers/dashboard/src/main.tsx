@@ -25,6 +25,7 @@ import { finishSignOut, loadAccount, onPerson } from "./lib/cloud";
 import { readGuestDrafts } from "./lib/files";
 import { resumeHandoff } from "./lib/sign-in";
 import { tellArrived } from "./lib/arrived";
+import { showHome } from "./lib/first-picture";
 import { backFromSignIn } from "./lib/sign-in-problem";
 import { syncAi } from "./lib/ai-account";
 import { fileShellError, tellEntryTries, watchShellErrors } from "./lib/error-filing";
@@ -184,6 +185,8 @@ function start() {
 
   // The entry and its imports ran. The inline startup check can leave this page alone.
   window.altoStarted = true;
+  // Whatever the shell draws in Home's place, the page's own doesn't stay over it.
+  setTimeout(showHome, 5_000);
 
   requestAnimationFrame(() => {
     startUpdateChecks();

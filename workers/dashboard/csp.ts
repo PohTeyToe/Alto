@@ -6,7 +6,8 @@ import { ENTRY_RETRY } from "./entry-retry";
 import { REMOTE_BROKER_PATH } from "./src/lib/broker-path";
 
 // Allow only the exact inline scripts the build put in index.html and explore/index.html.
-const inline = (await Promise.all([ENTRY_RETRY, STARTUP].map(async (script) => `'sha256-${btoa(String.fromCharCode(...await sha256(new TextEncoder().encode(script))))}'`))).join(" ");
+export const scriptHash = async (script: string): Promise<string> => `'sha256-${btoa(String.fromCharCode(...await sha256(new TextEncoder().encode(script))))}'`;
+const inline = (await Promise.all([ENTRY_RETRY, STARTUP].map(scriptHash))).join(" ");
 
 /**
  * `apps`: the app origins frames may load from. `issuer`: the accounts issuer
@@ -18,6 +19,8 @@ const inline = (await Promise.all([ENTRY_RETRY, STARTUP].map(async (script) => `
  * issuer's origin is listed; nothing else is, but on the sign-in page that posts to Alto Desktop (`formTo`: a port of
  * this computer's, handoff.ts).
  *
+ * `script`: the hash of one more inline script the build made (worker.ts loadFirstPage).
+ *
  * `broker`: this host's DBAT broker (dbat.ts, /dbat/frame), the one page of its own the shell frames.
  *
  * REMOTE_BROKERS: the brokers of the other hosts a person's files are on (src/lib/dbat.ts frameRemote), which the
@@ -28,7 +31,7 @@ const inline = (await Promise.all([ENTRY_RETRY, STARTUP].map(async (script) => `
  */
 const REMOTE_BROKERS = [`https://*${REMOTE_BROKER_PATH}`, `http://localhost:*${REMOTE_BROKER_PATH}`, `http://127.0.0.1:*${REMOTE_BROKER_PATH}`].join(" ");
 
-export function csp(apps: string, issuer?: string, broker?: string, formTo?: string): string {
+export function csp(apps: string, issuer?: string, broker?: string, formTo?: string, script?: string): string {
   let accounts = "";
   try {
     if (issuer) accounts = ` ${new URL(issuer).origin}`;
@@ -37,8 +40,10 @@ export function csp(apps: string, issuer?: string, broker?: string, formTo?: str
   }
   return [
     "default-src 'self'",
-    `script-src 'self' ${inline}`,
+    `script-src 'self' ${inline}${script ? ` ${script}` : ""}`,
     "style-src 'self' 'unsafe-inline'",
+    // data: Welcome's font, in the page of a first visit (scripts/first-home.ts).
+    "font-src 'self' data:",
     // https: for account avatars (Google, GitHub, …); connect-src allows as much.
     "img-src 'self' data: blob: https:",
     // Install from URL fetches bundles from anywhere over https. Hosts are
