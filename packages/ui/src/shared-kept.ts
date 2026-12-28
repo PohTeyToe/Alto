@@ -232,7 +232,7 @@ const GONE_ID = 2;
 
 /**
  * The note of what this browser hasn't kept (`unkept`), for the page's Toasts, and what closes it. Closed, it is back with
- * the next change that isn't kept: the page calls `refused` at each, or what is made after that would go unsaid. `what`: "board".
+ * the next change that isn't kept: the page calls `refused` at each, or what is made after that would go unsaid. The same change tried again is no new one. `what`: "board".
  */
 export function useUnkeptNote(what: string, unkept: Unkept | undefined): { note?: Toast; close: (id: number) => void; refused: () => void } {
   const [closed, setClosed] = useState(false);

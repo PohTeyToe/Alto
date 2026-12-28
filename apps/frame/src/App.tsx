@@ -104,7 +104,8 @@ function useAutosave(editor: Editor, storage: Storage, kept: Kept, onGone: () =>
         (error: unknown) => {
           console.error("[frame] save failed", error);
           setSaveError(error instanceof Gone ? "gone" : "failed");
-          if (error instanceof Gone) gone.current();
+          // Refused for good: only a new edit is told of again.
+          if (error instanceof Gone) return gone.current();
           // Not saved: the next flush (an edit, the page hiding) tries again from what a write confirmed, never from a
           // write still on its way. Two in flight (a document save, then a viewport patch) can both fail: the retry
           // is then a document save again. A failed viewport patch alone stays a viewport-only write, never this
