@@ -1,12 +1,16 @@
 // What an app keeps in this browser for one person (alto-ui/kept), as what they said to its assistant: whoever uses the
 // browser after them never gets it. It is under who they are to the app, by the app's token: the host that says so and
-// their id there. As the app opens, what is here of anybody else of that host goes, and so does the person's as they sign
-// out, in each page of the app that is open then (alto:signing-out). An app that isn't open doesn't hear of that: what it
-// has stays on the device, where no page shows it, until it opens for the next person.
+// their id there. Signed out it is under nobody, who is somebody of their own.
 //
-// Until it is known who they are, it is kept for as long as the page is there: after a first token that failed, asked for
-// again until one comes, and after a sign-out that led nowhere, or was the same person's way back (alto:signed-in). Then it
-// goes where theirs is. A page that somebody else signs in to is started again by Alto.
+// The shell says each change of the account while the page is open, and what is kept follows (workers/dashboard/src/lib/cloud.ts
+// onSignIn):
+//   alto:signing-out  theirs goes, from the device and the page. What is written until the next word is only in the page.
+//   alto:signed-in    somebody is there: they are asked for again, and get what the page has. Also after a sign-out that led
+//                     nowhere. For another person than before, Alto starts the page again.
+//   alto:signed-out   it is nobody's from now on. Where nobody signed out, and only the sign-in ended, it stays theirs.
+// As the app opens, what is here of anybody else of that host goes, and nobody's once somebody is there. An app that isn't
+// open as they sign out doesn't hear of it: what it has stays on the device, where no page shows it to anybody else, until
+// it opens for the next person. While it isn't known who it is (no token came), it is kept for as long as the page is there.
 import { backend, CloudError } from "@alto-os/sdk";
 import { forget, keep, kept } from "./kept";
 
@@ -17,8 +21,9 @@ export type Own = {
   /** Calls `fn` as the person signs out: nothing of theirs is kept any more, and what the page shows of it is to go. */
   onLeft(fn: () => void): () => void;
   /**
-   * Calls `fn` once it is known who they are after all, with what was kept in the page meanwhile, by its key: `kept` then
-   * answers what they had from before, for `fn` to keep both. What it keeps nothing under takes the place of that.
+   * Calls `fn` once it is somebody's else than before (they signed in, or a token came after all), with what the page kept
+   * meanwhile, by its key: `kept` then answers what they had from before, for `fn` to keep both. What it keeps nothing
+   * under takes the place of that.
    */
   onKnown(fn: (meanwhile: ReadonlyMap<string, unknown>) => void): () => void;
 };
@@ -33,63 +38,70 @@ const AGAIN_MS = [1000, 30_000] as const;
 
 async function open(): Promise<Own> {
   forget((key) => OLD.test(key));
-  /** Where theirs is, once it is known who they are, and whether they are signed in. */
-  let place: string | undefined;
-  let out = false;
-  const at = () => (out ? undefined : place);
+  /** Where it is kept: a person's place or nobody's. None while they sign out, or while it isn't known who it is. */
+  let at: string | undefined;
   let here = new Map<string, unknown>();
+  /** The keys this page kept something under. */
+  const touched = new Set<string>();
   const left = new Set<() => void>();
   const known = new Set<(meanwhile: ReadonlyMap<string, unknown>) => void>();
   /** The keys that `known` keeps something under, while it hears. */
   let settling: Set<string> | undefined;
-  const settle = () => {
-    const meanwhile = here;
+  /** It is kept at `place` from now on, with what the page has from where it was before. */
+  const settle = (place: string) => {
+    if (place === at) return;
+    const was = at;
+    const meanwhile = was ? new Map([...touched].map((key) => [key, kept(was + key)])) : here;
+    at = place;
     here = new Map();
     const both = (settling = new Set<string>());
     for (const fn of known) fn(meanwhile);
     settling = undefined;
-    for (const [key, value] of meanwhile) if (!both.has(key)) keep(at()! + key, value);
+    for (const [key, value] of meanwhile) if (!both.has(key)) keep(place + key, value);
   };
+  /** Counts what the shell said: an answer asked for before is of another time. */
+  let turn = 0;
   const ask = async (wait: number = AGAIN_MS[0]) => {
+    const now = turn;
     try {
       const { token } = await backend.token();
-      // Asked for before they signed out: it says who they were.
-      if (out) return;
+      if (now !== turn) return;
       const { iss, sub } = JSON.parse(atob(token.split(".")[1]!.replaceAll("-", "+").replaceAll("_", "/"))) as { iss: string; sub: string };
-      const theirs = (place = `${OWN}${iss} ${sub} `);
+      const theirs = `${OWN}${iss} ${sub} `;
+      settle(theirs);
       forget((key) => key.startsWith(NOBODY) || (key.startsWith(`${OWN}${iss} `) && !key.startsWith(theirs)));
-      settle();
     } catch (e) {
-      if (out) return;
-      if (e instanceof CloudError && e.status === 401) {
-        place = NOBODY;
-        forget((key) => key.startsWith(OWN) && !key.startsWith(NOBODY));
-        return settle();
-      }
+      if (now !== turn) return;
+      if (e instanceof CloudError && e.status === 401) return settle(NOBODY);
       // With these Alto has asked the person to sign in there, and would each time.
       if (e instanceof CloudError && (e.code === "login_required" || e.code === "consent_required")) return;
-      setTimeout(() => !out && !place && void ask(Math.min(wait * 2, AGAIN_MS[1])), wait);
+      setTimeout(() => now === turn && void ask(Math.min(wait * 2, AGAIN_MS[1])), wait);
     }
   };
   addEventListener("message", (e: MessageEvent<{ type?: unknown } | null>) => {
     if (e.source !== window.parent) return;
-    if (e.data?.type === "alto:signing-out") {
-      out = true;
+    const said = e.data?.type;
+    if (said !== "alto:signing-out" && said !== "alto:signed-in" && said !== "alto:signed-out") return;
+    const theirs = !!at && at !== NOBODY;
+    if (said === "alto:signing-out") {
+      turn++;
+      at = undefined;
       here.clear();
-      forget((key) => key.startsWith(OWN));
+      forget((key) => key.startsWith(OWN) && !key.startsWith(NOBODY));
       for (const fn of left) fn();
-    } else if (e.data?.type === "alto:signed-in" && out) {
-      out = false;
-      if (place) settle();
-      else void ask();
+    } else if (!theirs) {
+      turn++;
+      if (said === "alto:signed-in") void ask();
+      else settle(NOBODY);
     }
   });
   await ask();
   return {
-    kept: <T>(key: string) => (at() ? kept<T>(at() + key) : (here.get(key) as T | undefined)),
+    kept: <T>(key: string) => (at ? kept<T>(at + key) : (here.get(key) as T | undefined)),
     keep: (key, value, now) => {
       settling?.add(key);
-      if (at()) keep(at() + key, value, now);
+      touched.add(key);
+      if (at) keep(at + key, value, now);
       else here.set(key, value);
     },
     onLeft: (fn) => (left.add(fn), () => void left.delete(fn)),

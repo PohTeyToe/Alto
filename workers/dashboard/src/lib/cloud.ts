@@ -100,20 +100,35 @@ const accountChannel = globalThis.window?.altoHome?.changes ??
 /** A sign-out under way in some tab: no app token is minted meanwhile (or for SIGN_OUT_MS at most). */
 let signingOut: ReturnType<typeof setTimeout> | undefined;
 const SIGN_OUT_MS = 60_000;
-/** Whether a sign-out is under way: what a read says of the sign-in meanwhile may be over in a moment. */
-export const isSigningOut = () => signingOut !== undefined;
-const leaving = new Set<() => void>();
-/** Calls `fn` as the person signs out, in this tab or another, while their pages are still there. */
-export const onSigningOut = (fn: () => void) => (leaving.add(fn), () => void leaving.delete(fn));
+type SignIn = "signing-out" | "signed-in" | "signed-out";
+let said: SignIn | undefined;
+/** The first person signed in while this page is open. */
+let firstHere: string | undefined;
+const hearing = new Set<(now: SignIn) => void>();
+/**
+ * Calls `fn` with what an app may hear of the account while it is open: that the person signs out, in this tab or another,
+ * while their pages are still there; and once it is read who is there then, somebody or nobody, whether that is another
+ * than before or a sign-out that led nowhere.
+ */
+export const onSignIn = (fn: (now: SignIn) => void) => (hearing.add(fn), () => void hearing.delete(fn));
+function say(now: SignIn) {
+  if (said === now) return;
+  said = now;
+  for (const fn of hearing) fn(now);
+}
 function holdForSignOut() {
-  for (const fn of leaving) fn();
+  say("signing-out");
   forgetTokens();
   clearTimeout(signingOut);
   // A logout that never came back (its tab closed): read the sign-in again, and mint as it says.
-  signingOut = setTimeout(() => {
-    signingOut = undefined;
-    void loadAccount(true);
-  }, SIGN_OUT_MS);
+  signingOut = setTimeout(endHold, SIGN_OUT_MS);
+}
+/** The sign-out is over, however it ended: who is signed in now is read again, and minting may go on. */
+function endHold() {
+  clearTimeout(signingOut);
+  signingOut = undefined;
+  forgetTokens();
+  void loadAccount(true);
 }
 if (accountChannel) {
   accountChannel.onmessage = (e: MessageEvent<{ user?: unknown; signingOut?: unknown; guest?: unknown }>) => {
@@ -121,13 +136,8 @@ if (accountChannel) {
     if (typeof e.data?.guest === "string") return beGuest(e.data.guest, false);
     const user = e.data?.user;
     if (typeof user !== "string" && user !== null) return;
-    // Who is signed in now, as read after any sign-out: minting may go on.
-    clearTimeout(signingOut);
-    signingOut = undefined;
-    if (user !== userOf(account)) {
-      forgetTokens();
-      void loadAccount(true);
-    }
+    // Who is signed in now, as read after any sign-out.
+    if (signingOut !== undefined || user !== userOf(account)) endHold();
   };
 }
 
@@ -141,6 +151,10 @@ function set(next: Account) {
     accountChannel?.postMessage({ user: now });
   }
   for (const fn of listeners) fn();
+  if (now) firstHere ??= now;
+  // Until a sign-out is over, a read may still find the sign-in that ends. For another person this page starts again
+  // (next-person.ts), and its apps never hear of them.
+  if (now !== undefined && signingOut === undefined && (!now || now === firstHere)) say(now ? "signed-in" : "signed-out");
 }
 
 /** This browser is a guest's from now on: its first draft was made, here or (`tell` false) in another tab. */

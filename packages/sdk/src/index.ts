@@ -492,14 +492,16 @@ async function dbatToken(fresh = false, target?: CallTarget): Promise<{ token: s
     return b!;
   };
   const proof = await originProof();
+  const once = async () => askBroker(ok(await brokerOf(h, t)), proof);
   try {
     // A host that wants the person first: the shell asks them to connect it, then the ask goes again.
     const got = await withConnect(
-      async () => askBroker(ok(await brokerOf(h, t)), proof),
+      // The shell's own host refuses once what it gave out under a sign-in that ended since; the next ask is of the one there is.
+      () => once().catch((e: unknown) => (e instanceof DbatError && e.code === "login_required" && !h.site && t.host === hostOrigin(parentOrigin()) ? once() : Promise.reject(e))),
       () => connectedHost(h, t),
       async () => {
         st.broker = undefined;
-        return askBroker(ok(await brokerOf(h, t)), proof);
+        return once();
       },
     );
     keepToken(st, got);
