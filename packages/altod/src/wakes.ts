@@ -23,6 +23,8 @@ export interface WakeDetail {
   hostDetail?: string;
   /** The app log gets the full startup error. Only its key survives until the next try. */
   boxDetail?: { key: string; line: string };
+  /** For a resource limit the box key also identifies why the schedules wait. */
+  boxLimit?: boolean;
 }
 
 /** Why a file's schedules couldn't be read or run. Neither costs a handler a try. */
@@ -125,11 +127,14 @@ export function createWakes(o: {
     const before = retries.get(id);
     const tries = before?.tries ?? 0;
     const { boxDetail, ...retry } = failed;
+    const boxChanged = boxDetail?.key !== before?.boxKey;
+    const whyChanged =
+      failed.boxLimit || before?.boxLimit ? boxChanged : failed.why !== before?.why;
     // Once for each reason, however often it is tried again.
     if (failed.hostDetail && failed.hostDetail !== before?.hostDetail)
       o.onLog(id, failed.hostDetail);
-    if (boxDetail && boxDetail.key !== before?.boxKey) o.onAppLog(id, boxDetail.line);
-    if (failed.why !== before?.why) {
+    if (boxDetail && boxChanged) o.onAppLog(id, boxDetail.line);
+    if (whyChanged) {
       const line = at === "read" ? failed.why : `its due schedules wait: ${failed.why}`;
       if (at === "read" || failed.busy) o.log(`${id}: ${line}`);
       else o.scheduleError(id, line);

@@ -688,6 +688,12 @@ function openFile(o: FilesOptions) {
     const logEnd = (e: SandboxError, detail?: WakeDetail) => {
       const line = `its box ended: ${boxLog(e)}`;
       if (!detail) return o.onAppLog?.(id, line);
+      // Both log lines include the measured usage, which can change on every try.
+      detail.boxLimit = e.code === "memory-limit" || e.code === "cpu-limit";
+      if (detail.boxLimit) {
+        detail.boxDetail = { key: e.code, line };
+        return;
+      }
       // Each start puts a fresh temporary path in the stack. Pinboard gives us the whole message without it.
       const reason = [e.code, e.sentence, e.thrown?.name, e.thrown?.message];
       detail.boxDetail = { key: hash("sha256", JSON.stringify(reason)), line };
