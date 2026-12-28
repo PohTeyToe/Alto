@@ -113,15 +113,28 @@ function Outline({ doc, drawn, children }: { doc: Doc; drawn: boolean; children?
   useEffect(() => {
     const headings = [...doc.headings].reverse().map(({ id }) => document.getElementById(id)).filter((el): el is HTMLElement => !!el);
     if (!headings.length) return;
-    const scroller = headings[0].closest(".main") ?? window;
+    const main = headings[0].closest(".main");
+    const page = main ?? document.documentElement;
+    const scroller = main ?? window;
     const update = () => {
       // A few pixels under where a link to a heading puts it (docs.css), which the phone's status bar and its row move.
-      const line = (scroller instanceof Element ? scroller.getBoundingClientRect().top : 0) + parseFloat(getComputedStyle(headings[0]).scrollMarginTop) + 8;
+      const line = (main?.getBoundingClientRect().top ?? 0) + parseFloat(getComputedStyle(headings[0]).scrollMarginTop) + 8;
+      // Several short sections can land at the very same scroll position. Keep the one the reader chose.
+      if (page.scrollHeight - page.clientHeight - page.scrollTop <= 1) {
+        const linked = headings.find((h) => h === document.activeElement) ?? headings.find((h) => "#" + h.id === location.hash);
+        if (linked && linked.getBoundingClientRect().top >= line - 10) return setCurrent(linked.id);
+      }
       setCurrent(headings.find((h) => h.getBoundingClientRect().top <= line)?.id ?? "");
     };
     scroller.addEventListener("scroll", update, { passive: true });
+    window.addEventListener("hashchange", update);
+    for (const h of headings) h.addEventListener("focus", update);
     update();
-    return () => scroller.removeEventListener("scroll", update);
+    return () => {
+      scroller.removeEventListener("scroll", update);
+      window.removeEventListener("hashchange", update);
+      for (const h of headings) h.removeEventListener("focus", update);
+    };
   }, [doc, drawn]);
   if (!doc.headings.length && !children) return null;
   return (
