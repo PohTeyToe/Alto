@@ -100,7 +100,7 @@ export class DeployError extends Error {
 export function unchecked(e: unknown): DeployError {
   if (e instanceof DeployError) return e;
   const code = (e as { code?: string }).code ?? "verify";
-  return new DeployError(e instanceof Error ? e.message : String(e), code, code === "publisher-unavailable" ? 503 : code === "rollback" ? 409 : 400);
+  return new DeployError(e instanceof Error ? e.message : String(e), code, code === "publisher-unavailable" ? 503 : code === "rollback" ? 409 : 400, { cause: e instanceof Error ? e.cause : undefined });
 }
 
 /**

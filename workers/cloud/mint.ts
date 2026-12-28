@@ -140,7 +140,7 @@ interface AppRow {
  */
 type Answer<T> = { ok: T } | { refused: { code: string; message: string; status: number; cause?: string } };
 
-const causeOf = (e: Error): string | undefined => (e.cause instanceof Error ? (causeOf(e.cause) ?? e.cause.message) : undefined);
+const causeOf = ({ cause }: Error): string | undefined => (cause instanceof Error ? (causeOf(cause) ?? cause.message) : typeof cause === "string" ? cause : undefined);
 
 async function answer<T>(work: () => T | Promise<T>): Promise<Answer<T>> {
   try {
@@ -992,9 +992,9 @@ export class MintStore extends DurableObject<MintEnv> {
   async #current(h: Held, listed = false): Promise<HeldKey> {
     const keys = keysOf(h);
     if (keys.length === 1 && !listed) return keys[0]!;
-    const { keys: now, reached } = await allowedKeys(parseDid(h.did)!, this.#didFetcher());
-    if (!reached) throw new MintError("unread", `Mint couldn't read ${h.did}'s DID document, so it can't tell which of the app's keys is in use. Try again.`, 503);
-    const current = keys.find((k) => now.includes(formOf(k)));
+    const found = await allowedKeys(parseDid(h.did)!, this.#didFetcher());
+    if (!found.reached) throw new MintError("unread", `Mint couldn't read ${h.did}'s DID document, so it can't tell which of the app's keys is in use. Try again.`, 503, { cause: found.why });
+    const current = keys.find((k) => found.keys.includes(formOf(k)));
     if (!current && listed) throw new MintError("not-listed", `${h.did}'s DID document lists none of the keys Mint holds for it now.`, 403);
     return current ?? keys[h.next ? 1 : 0]!;
   }

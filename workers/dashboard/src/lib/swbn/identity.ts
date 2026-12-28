@@ -407,15 +407,17 @@ export function buildFloorFromDidDocument(doc: unknown, did: string): number | u
   return floor;
 }
 
-interface PublisherKeys {
-  keys: string[];
-  /** False when the publisher could not be asked (offline, down). */
-  reached: boolean;
-  /** The document's build floor (buildFloorFromDidDocument), from the same read. */
-  floor?: number;
-  /** The document's update feeds (updateFeedsFromDidDocument), from the same read. */
-  feeds?: string[];
-}
+type PublisherKeys =
+  | {
+      reached: true;
+      keys: string[];
+      /** The document's build floor (buildFloorFromDidDocument), from the same read. */
+      floor?: number;
+      /** The document's update feeds (updateFeedsFromDidDocument), from the same read. */
+      feeds?: string[];
+    }
+  /** The publisher could not be asked (offline, down). `why`: for a log, an HTTP status or an error's name, never the DID or its address. */
+  | { reached: false; keys: []; why: string; floor?: undefined; feeds?: undefined };
 
 /**
  * Which keys may sign for this DID right now. A did:key needs no network: the DID is the key. A did:web or did:plc
@@ -427,14 +429,14 @@ export async function allowedKeys(identity: AppIdentity, fetcher: (url: string) 
   try {
     const res = await fetcher(`/__alto/did?id=${encodeURIComponent(identity.id)}`);
     // 5xx: the publisher could not be asked. 4xx (no document) is an answer.
-    if (res.status >= 500) return { keys: [], reached: false };
+    if (res.status >= 500) return { keys: [], reached: false, why: ((await res.json().catch(() => null)) as { why?: string } | null)?.why ?? `status ${res.status}` };
     if (!res.ok) return { keys: [], reached: true };
     const doc = await res.json();
     const floor = buildFloorFromDidDocument(doc, identity.id);
     const feeds = updateFeedsFromDidDocument(doc, identity.id);
     return { keys: keysFromDidDocument(doc, identity.id), reached: true, ...(floor !== undefined ? { floor } : {}), ...(feeds.length ? { feeds } : {}) };
-  } catch {
-    return { keys: [], reached: false };
+  } catch (e) {
+    return { keys: [], reached: false, why: e instanceof Error ? e.name : "failed" };
   }
 }
 
@@ -541,8 +543,9 @@ export class IdentityError extends Error {
 /** Missing publisher keys are different from a publisher confirming that the signer is no longer listed. */
 export class PublisherUnavailableError extends Error {
   readonly code = "publisher-unavailable";
-  constructor(id: string) {
-    super(publisherUnreachable(id));
+  /** `why`: allowedKeys', for a log. */
+  constructor(id: string, why?: string) {
+    super(publisherUnreachable(id), { cause: why });
   }
 }
 
@@ -560,7 +563,7 @@ export async function checkIdentity(
   if (!did) throw new IdentityError(`"${id}" is not a supported DID (did:key, did:web or did:plc).`);
   const found = await allowedKeys(did, fetcher);
   // An outage, not a removed key: nothing is decided without the publisher.
-  if (!found.reached) throw new PublisherUnavailableError(id);
+  if (!found.reached) throw new PublisherUnavailableError(id, found.why);
   const { keys, floor, feeds } = found;
   if (!signers.some((s) => keys.includes(s))) {
     throw new IdentityError(

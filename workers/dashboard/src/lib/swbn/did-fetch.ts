@@ -73,13 +73,15 @@ const JSON_TYPE = /^application\/(did\+ld\+json|did\+json|ld\+json|json)\s*(;|$)
  * far (parseDid refuses ports, IP literals, localhost and other special-use
  * names); Workers can't reach private networks anyway. Answers 200 with
  * the JSON, 404 if there is none, 422 if it is for another DID, 400 for an
- * unsupported DID and 502 when the publisher could not be asked.
+ * unsupported DID and 502 when the publisher could not be asked, with `why` in a word or two for a log: it never names the
+ * DID or its address.
  */
 export async function fetchDidDocument(url: URL, fetcher: Fetch = fetch): Promise<Response> {
   const did = parseDid(url.searchParams.get("id") ?? "");
   if (!did || did.method === "key") return json({ error: "id must be a did:web or did:plc" }, 400);
   // parseDid wrote it: https, no port.
   const target = new URL(did.url);
+  const unread = (why: string, error: string) => json({ error, why }, 502);
   let res: Response;
   try {
     res = await fetcher(target.href, {
@@ -89,23 +91,23 @@ export async function fetchDidDocument(url: URL, fetcher: Fetch = fetch): Promis
       signal: AbortSignal.timeout(TIMEOUT_MS),
       headers: { accept: "application/did+json, application/json" },
     });
-  } catch {
-    return json({ error: `could not fetch ${target.href} (redirects are not followed)` }, 502);
+  } catch (e) {
+    return unread(e instanceof Error ? e.name : "failed", `could not fetch ${target.href} (redirects are not followed)`);
   }
   try {
-    if (res.status >= 300 && res.status < 400) return json({ error: "redirects are not followed" }, 502);
+    if (res.status >= 300 && res.status < 400) return unread(`status ${res.status}`, "redirects are not followed");
     if (res.status === 404 || res.status === 410) return json({ error: `no DID document at ${target.href}` }, 404);
-    if (!res.ok) return json({ error: `${target.host} answered ${res.status}` }, 502);
+    if (!res.ok) return unread(`status ${res.status}`, `${target.host} answered ${res.status}`);
     if (!JSON_TYPE.test(res.headers.get("content-type") ?? "")) {
-      return json({ error: "the DID document must be served as JSON" }, 502);
+      return unread("not served as JSON", "the DID document must be served as JSON");
     }
     const bytes = await readCapped(res, DOC_MAX_BYTES);
-    if (!bytes) return json({ error: "DID document is over 64 KB" }, 502);
+    if (!bytes) return unread("too big", "DID document is over 64 KB");
     let parsed: unknown;
     try {
       parsed = JSON.parse(new TextDecoder().decode(bytes));
     } catch {
-      return json({ error: "DID document is not valid JSON" }, 502);
+      return unread("not JSON", "DID document is not valid JSON");
     }
     if ((parsed as { id?: unknown } | null)?.id !== did.id) {
       // An answer, not an outage: the publisher serves no document for this DID.
