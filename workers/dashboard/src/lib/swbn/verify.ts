@@ -14,7 +14,7 @@
 // (cloud/), which runs these same checks before it stores or runs an app's
 // backend. WebCrypto only, no IndexedDB.
 import { checkIdentity, type VerifiedIdentity } from "./identity.ts";
-import { bytesHash, isSigned, isWebBundle, parseSignedBundle, verifySignatures, type SignedBundle } from "./integrity.ts";
+import { bytesHash, isSigned, isWebBundle, parseSignedBundle, verifySignatures, type SignedBundle } from "../../../../../packages/app-bundle/src/swbn/integrity.ts";
 import { type BootManifestInfo } from "../../../../../packages/app-bundle/src/swbn/boot-manifest.ts";
 import { readManifest, type ManifestInfo } from "../../../../../packages/app-bundle/src/swbn/manifest.ts";
 import { parseHead, verifyHead, type RangeHead } from "./range.ts";

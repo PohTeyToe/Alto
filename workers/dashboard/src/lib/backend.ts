@@ -26,7 +26,7 @@ import { deviceId } from "./account-resource";
 import { limited, maybeStill } from "./answer-limit";
 import { AI_REFUSED_HEADER, AI_SINCE_HEADER, DEVICE_HEADER, ROLE_CAP_HEADER, ROLE_CAP_PARAM, ROLE_HEADER, SHELL_CALL_HEADER, isPlatformHeader } from "./cloud-headers";
 import { noteHostApps, rememberHome } from "./live-files";
-import { innerBundle } from "./swbn/integrity";
+import { innerBundle } from "../../../../packages/app-bundle/src/swbn/integrity";
 import { shellOnlyCall } from "./shell-calls";
 import { controlCall } from "../../../../packages/sdk/src/dbat";
 import { readManifest } from "../../../../packages/app-bundle/src/swbn/manifest";

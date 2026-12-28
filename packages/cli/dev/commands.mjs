@@ -32,7 +32,7 @@ import { isBuildOutput, packedFolder, readPage } from "../../sdk/src/pack-walk.t
 import { manifestPath } from "../../app-bundle/src/swbn/boot-manifest.ts";
 import { readWbn, wbnText } from "../../app-bundle/src/swbn/wbn.ts";
 import { buildFloorFromDidDocument, didKeyFor, labelIn, parseDid, updateFeedsFromDidDocument } from "../../../workers/dashboard/src/lib/swbn/identity.ts";
-import { bytesHash, isSigned, isWebBundle, signBundle as signApp } from "../../../workers/dashboard/src/lib/swbn/integrity.ts";
+import { bytesHash, isSigned, isWebBundle, signBundle as signApp } from "../../app-bundle/src/swbn/integrity.ts";
 import { compressP384, toMultikey } from "../../app-bundle/src/swbn/keys.ts";
 import { CHANNEL_NAME } from "../../app-bundle/src/swbn/manifest.ts";
 import { platformFields, withPlatformFields } from "../../app-bundle/src/swbn/platform-key.ts";
@@ -311,7 +311,7 @@ function declaredDid(manifest) {
   return did;
 }
 
-// --- Signed bundles: workers/dashboard/src/lib/swbn/integrity.ts writes and reads them, identity.ts and keys.ts name their DIDs
+// --- Signed bundles: packages/app-bundle/src/swbn/integrity.ts writes and reads them, identity.ts and keys.ts name their DIDs
 // (imported above)
 
 /** Extracts Alto's PublicKey ({ type: "p384" | "ed25519", raw }) from a Node private key. */
@@ -348,7 +348,7 @@ function writeKey(file) {
 }
 
 /**
- * Signs a .wbn as `id` with the app's signBundle (workers/dashboard/src/lib/swbn/integrity.ts): every file hashed in
+ * Signs a .wbn as `id` with the app's signBundle (packages/app-bundle/src/swbn/integrity.ts): every file hashed in
  * the bundle, so it loads by range from any static host that answers Range requests.
  */
 async function signBundle(wbn, privateKey, id) {

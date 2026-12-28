@@ -21,7 +21,7 @@ import {
 import { bundleObject } from "../dashboard/src/lib/bundle-url";
 import { partsProofs, PROOF_MS, removalProof } from "../dashboard/src/lib/swbn/parts";
 import { MAX_HEAD, parseHead } from "../dashboard/src/lib/swbn/range";
-import { BUNDLE_HASH } from "../dashboard/src/lib/swbn/integrity";
+import { BUNDLE_HASH } from "../../packages/app-bundle/src/swbn/integrity";
 import { hex } from "../../packages/app-bundle/src/swbn/digest";
 import { compareReleases, releaseLabel } from "../../packages/app-bundle/src/swbn/release";
 import { canOpenCached, checkIdentity, IdentityError, KEYS_RECHECK_MS, PublisherUnavailableError, type VerifiedIdentity } from "../dashboard/src/lib/swbn/identity";

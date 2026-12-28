@@ -3,7 +3,7 @@
 import { appRunner, appStore, keptDid, storageDid, type StorageDid } from "./did-alias";
 import { randomId } from "./b64";
 import { NOT_OFFERED, isOffered } from "./offers";
-import { BUNDLE_HASH } from "../dashboard/src/lib/swbn/integrity";
+import { BUNDLE_HASH } from "../../packages/app-bundle/src/swbn/integrity";
 import { ipBucket } from "../dashboard/src/livefile/protocol";
 import { WorkerEntrypoint } from "cloudflare:workers";
 import { labelForId, parseDid } from "../dashboard/src/lib/swbn/identity";

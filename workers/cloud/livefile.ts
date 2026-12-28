@@ -49,7 +49,7 @@ import {
 import { hashKey, keyFromProtocols, randomToken } from "./room-keys";
 import { timingSafeEqual } from "./b64";
 import { fail, json } from "./answers";
-import { BUNDLE_HASH } from "../dashboard/src/lib/swbn/integrity";
+import { BUNDLE_HASH } from "../../packages/app-bundle/src/swbn/integrity";
 
 interface Meta {
   app: string;

@@ -7,7 +7,7 @@
 // The sign-in is the Alto CLI's device login (packages/cli/src/auth.ts), or MINT_TOKEN, an accounts access
 // token (a CI job's).
 import { deviceHeaders } from "../../../packages/cli/src/auth.ts";
-import { innerBundle, toAppBundle } from "../../../workers/dashboard/src/lib/swbn/integrity.ts";
+import { innerBundle, toAppBundle } from "../../../packages/app-bundle/src/swbn/integrity.ts";
 import { withSignatures } from "../../../packages/app-bundle/src/swbn/sections.ts";
 import { fromBase64 } from "../../../packages/app-bundle/src/swbn/keys.ts";
 import { readManifest } from "../../../packages/app-bundle/src/swbn/manifest.ts";

@@ -15,7 +15,7 @@ import { removalLock } from "./remove-app";
 import { prefetchDid } from "./swbn/did-fetch";
 import { labelForId, parseDid, type Trust } from "./swbn/identity";
 import { checkUpdateUrl, type UpdateEntry } from "./swbn/updates";
-import { innerBundle, isSigned, parseSignedBundle, verifySignatures } from "./swbn/integrity";
+import { innerBundle, isSigned, parseSignedBundle, verifySignatures } from "../../../../packages/app-bundle/src/swbn/integrity";
 import { manifestInfo, readManifest, type ManifestInfo } from "../../../../packages/app-bundle/src/swbn/manifest";
 import { parseMcpListing, type McpListing } from "../../../../packages/app-bundle/src/swbn/mcp-listing";
 import { compareReleases, releaseLabel } from "../../../../packages/app-bundle/src/swbn/release";

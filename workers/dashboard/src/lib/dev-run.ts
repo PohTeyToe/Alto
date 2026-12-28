@@ -12,7 +12,7 @@ import { newPlacement } from "./origins";
 import { waited } from "./stale-chunks";
 import { sha256Hex } from "../../../../packages/app-bundle/src/swbn/digest";
 import { labelForId } from "./swbn/identity";
-import { isSigned } from "./swbn/integrity";
+import { isSigned } from "../../../../packages/app-bundle/src/swbn/integrity";
 
 export type { DevLink } from "./dev-server";
 

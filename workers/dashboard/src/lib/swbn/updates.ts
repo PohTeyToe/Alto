@@ -18,7 +18,7 @@ import { isPublicHost } from "./identity.ts";
 import { readCapped } from "./did-fetch.ts";
 import { DEFAULT_CHANNEL } from "../../../../../packages/app-bundle/src/swbn/manifest.ts";
 import { compareReleases, parseBuild, releaseError, type Release } from "../../../../../packages/app-bundle/src/swbn/release.ts";
-import { BUNDLE_HASH } from "./integrity.ts";
+import { BUNDLE_HASH } from "../../../../../packages/app-bundle/src/swbn/integrity.ts";
 
 export interface UpdateEntry {
   /** Display version only. */

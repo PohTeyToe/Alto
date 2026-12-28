@@ -9,7 +9,7 @@
 // file (or workspace), or a new one.
 import { noteAppOpened } from "./opened-apps";
 import { deviceId } from "./account-resource";
-import { bytesHash } from "./swbn/integrity";
+import { bytesHash } from "../../../../packages/app-bundle/src/swbn/integrity";
 import { forksOf, mayFork } from "../files/file-fork";
 import { CLOUD, parseLiveWorkerId, type Role } from "./live-workers/model";
 import { signedOutOf } from "./live-workers/saved-hosts";

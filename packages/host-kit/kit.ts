@@ -62,8 +62,8 @@ export {
   redeemCode,
   revokeHostToken,
 } from "../../workers/dashboard/src/lib/live-workers/host-client";
-export { BUNDLE_HASH, bytesHash, innerBundle, signBundle, webCryptoSigner, type Signer } from "../../workers/dashboard/src/lib/swbn/integrity";
-import { parseSignedBundle } from "../../workers/dashboard/src/lib/swbn/integrity";
+export { BUNDLE_HASH, bytesHash, innerBundle, signBundle, webCryptoSigner, type Signer } from "../app-bundle/src/swbn/integrity";
+import { parseSignedBundle } from "../app-bundle/src/swbn/integrity";
 
 /**
  * The DID a signed bundle says it is (its manifest's alto.did), not yet verified: what a host looks up the app's newest kept build

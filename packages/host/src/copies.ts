@@ -6,7 +6,7 @@ import { asTrust, bundleUrlId, chainOf, copyKey, labelIn, labelInChain, parseDid
 import { normalizeAppUrl } from "../../../workers/dashboard/src/lib/remote.ts";
 import { toBase64Url } from "../../app-bundle/src/swbn/keys.ts";
 import { confirmTrust, hiddenBootFrame, warmSandboxOrigin } from "../../../workers/dashboard/src/lib/sandbox-frame.ts";
-import { bytesHash, innerBundle } from "../../../workers/dashboard/src/lib/swbn/integrity.ts";
+import { bytesHash, innerBundle } from "../../app-bundle/src/swbn/integrity.ts";
 import { sha256Hex } from "../../app-bundle/src/swbn/digest.ts";
 import { readManifest, type ManifestInfo } from "../../app-bundle/src/swbn/manifest.ts";
 import { embedRecordKeys, manifestKept, readEmbedCache, writeEmbedRecord } from "./embed-cache.ts";

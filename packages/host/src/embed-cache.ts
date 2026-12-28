@@ -4,7 +4,7 @@ import { parseDid } from "../../../workers/dashboard/src/lib/swbn/identity.ts";
 import type { CachedBundleMeta } from "../../../workers/dashboard/src/lib/read-hosted.ts";
 import type { ManifestInfo } from "../../app-bundle/src/swbn/manifest.ts";
 import type { Release } from "../../app-bundle/src/swbn/release.ts";
-import { BUNDLE_HASH } from "../../../workers/dashboard/src/lib/swbn/integrity.ts";
+import { BUNDLE_HASH } from "../../app-bundle/src/swbn/integrity.ts";
 
 export const EMBED_CACHE_PREFIX = "alto:embed:v1:";
 /** The prefix before the Alto rename (0.0.4 and older): its records are read when the new key has none, and written anew. */

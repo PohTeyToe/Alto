@@ -13,7 +13,7 @@ import { appRunner, appStore, keptDid, didBatch, storageDid, type StorageDid } f
 import { ipBucket } from "../dashboard/src/livefile/protocol";
 import { CLIENT_IP_HEADER, GUEST_HEADER, GUEST_SET_HEADER } from "../dashboard/src/lib/cloud-headers";
 import { DAY_OVER, type GuestClaim, type GuestClaimed, type GuestDelete, type GuestDeleted, type GuestDrafts, type GuestMade, type GuestMake, type GuestRefusal } from "../dashboard/src/lib/guest-calls";
-import { BUNDLE_HASH } from "../dashboard/src/lib/swbn/integrity";
+import { BUNDLE_HASH } from "../../packages/app-bundle/src/swbn/integrity";
 import { liveWorkerId } from "../dashboard/src/lib/live-workers/model";
 import { labelForId } from "../dashboard/src/lib/swbn/identity";
 import { fail, json } from "./answers";

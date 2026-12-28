@@ -4,7 +4,7 @@
 // did not pass here.
 import { sha256Hex } from "../../packages/app-bundle/src/swbn/digest";
 import { allowedKeys, checkIdentity, labelForId, parseDid, type VerifiedIdentity } from "../dashboard/src/lib/swbn/identity";
-import { parseSignedBundle, verifyOne } from "../dashboard/src/lib/swbn/integrity";
+import { parseSignedBundle, verifyOne } from "../../packages/app-bundle/src/swbn/integrity";
 import { parseKey } from "../../packages/app-bundle/src/swbn/keys";
 import { manifestInfo, type Api, type BackendInfo, type Heritage, type ConnectionsInfo, type OpenWebInfo, type ServerInfo } from "../../packages/app-bundle/src/swbn/manifest";
 import type { RoleName } from "../../packages/app-bundle/src/app-roles";

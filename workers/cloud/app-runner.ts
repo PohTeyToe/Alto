@@ -4,7 +4,7 @@ import { appRunner, appStore, keptDid, publicDid, storageDid, type StorageDid } 
 import { SESSION_ID } from "./agent-sessions";
 import { randomId, timingSafeEqual } from "./b64";
 import { aiKeysSecret } from "./ai-keys";
-import { BUNDLE_HASH } from "../dashboard/src/lib/swbn/integrity";
+import { BUNDLE_HASH } from "../../packages/app-bundle/src/swbn/integrity";
 import { DurableObject, type DurableObjectState, type FacetStub } from "cloudflare:workers";
 import { checkIdentity, IdentityError, parseDid, PublisherUnavailableError, updateFeedsFromDidDocument } from "../dashboard/src/lib/swbn/identity";
 import { BUNDLE_MAX_BYTES, type UpdateEntry } from "../dashboard/src/lib/swbn/updates";

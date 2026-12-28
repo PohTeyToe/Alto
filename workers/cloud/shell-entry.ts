@@ -2,7 +2,7 @@
 // Moved out of worker.ts as it was.
 import { WorkerEntrypoint } from "cloudflare:workers";
 import { appRunner, appStore, didBatch, forAccount, keptDid, movedTo, publicDid, storageDid, storeOf } from "./did-alias";
-import { BUNDLE_HASH } from "../dashboard/src/lib/swbn/integrity";
+import { BUNDLE_HASH } from "../../packages/app-bundle/src/swbn/integrity";
 import { MEMBERS_ONLY, NotAMember, SignInUnavailable, UNCONFIRMED, Unconfirmed, accountsAuth, sharedVerify, membershipOf } from "./auth";
 import { labelForId, labelForUrl, parseDid } from "../dashboard/src/lib/swbn/identity";
 import type { Upload } from "../dashboard/store-uploads";

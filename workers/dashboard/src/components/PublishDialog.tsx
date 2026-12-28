@@ -9,7 +9,7 @@ import { publishApp, publishing, unpublishApp, useAccount } from "../lib/cloud";
 import { appBytes } from "../lib/hosted";
 import { signIn } from "../lib/sign-in";
 import { publicHeritage } from "../lib/heritage";
-import { withFields } from "../lib/swbn/integrity";
+import { withFields } from "../../../../packages/app-bundle/src/swbn/integrity";
 import { useCopy } from "alto-ui/use-copy";
 import { ghostButton } from "./Button";
 import { Dialog, dialogActions } from "./Dialog";

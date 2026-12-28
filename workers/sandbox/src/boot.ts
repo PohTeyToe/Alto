@@ -1,6 +1,6 @@
 import { asTrust, bundleUrlId, canOpenCached, checkIdentity, PUBLISHER_REQUIRED, PUBLISHER_UNREACHED, PublisherUnavailableError, IdentityError, labelIn, SALT_RE, type Trust, type VerifiedIdentity } from "../../dashboard/src/lib/swbn/identity";
 import { browserDidFetch, DID_CORS_HEADER, prefetchDid } from "../../dashboard/src/lib/swbn/did-fetch";
-import { BUNDLE_HASH, isSigned, isWebBundle } from "../../dashboard/src/lib/swbn/integrity";
+import { BUNDLE_HASH, isSigned, isWebBundle } from "../../../packages/app-bundle/src/swbn/integrity";
 import { formatKey } from "../../../packages/app-bundle/src/swbn/keys";
 import { normalizeAppUrl } from "../../dashboard/src/lib/remote";
 import { BOOT_LOCK, BOOT_VERSION, FRAME_TOKEN_KEY, KEEP_LABEL, OPEN_PATH, SW_PATH, originLabel } from "./config";

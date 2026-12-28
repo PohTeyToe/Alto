@@ -43,7 +43,7 @@
 import { asTrust, canOpenCached, PUBLISHER_REQUIRED, parseDid, type Trust } from "../../../workers/dashboard/src/lib/swbn/identity.ts";
 import { browserTrustStore, checkPage, checkSalt, copyId, copyOf, eraseCopy, keepTrust, preconnectSandbox, readTrust, EmbedError, type TrustStore } from "./copies.ts";
 import { dropEmbedRecord, EMBED_CACHE_PREFIX, manifestKept, readEmbedCache, readEmbedKey, writeEmbedRecord, type EmbedCacheEntry } from "./embed-cache.ts";
-import { bytesHash, isSigned, isWebBundle, parseSignedBundle, verifySignatures } from "../../../workers/dashboard/src/lib/swbn/integrity.ts";
+import { bytesHash, isSigned, isWebBundle, parseSignedBundle, verifySignatures } from "../../app-bundle/src/swbn/integrity.ts";
 import { verifyHead } from "../../../workers/dashboard/src/lib/swbn/range.ts";
 import { sha256Hex, sha512Hex } from "../../app-bundle/src/swbn/digest.ts";
 import { checkUpdateUrl } from "../../../workers/dashboard/src/lib/swbn/updates.ts";

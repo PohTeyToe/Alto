@@ -57,7 +57,7 @@ import { confirmTrust, hiddenBootFrame } from "../lib/sandbox-frame";
 import { bootTarget } from "../lib/origins";
 import { DEV_ORIGINS } from "../lib/remote-apps";
 import { readBundleMeta } from "../lib/bundle-meta";
-import { isSigned, namedBundle, parseSignedBundle, type SignedBundle } from "../lib/swbn/integrity";
+import { isSigned, namedBundle, parseSignedBundle, type SignedBundle } from "../../../../packages/app-bundle/src/swbn/integrity";
 import { didFeeds, pinRefuses } from "../lib/app-source";
 import { readCapped } from "../lib/swbn/did-fetch";
 import { readCbor } from "../../../../packages/app-bundle/src/swbn/cbor";

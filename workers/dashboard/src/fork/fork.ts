@@ -13,7 +13,7 @@ import { fileApp } from "../lib/files";
 import { notifyLiveFilesChanged } from "../lib/live-files";
 import { CLOUD, parseLiveWorkerId } from "../lib/live-workers/model";
 import { shownName } from "../lib/shown-name";
-import { innerBundle } from "../lib/swbn/integrity";
+import { innerBundle } from "../../../../packages/app-bundle/src/swbn/integrity";
 
 /** The one confirm before a fork, on every screen that offers it. */
 export function forkConfirm(app: Pick<InstalledApp, "name" | "bundleId">): { title: string; text: string; action: string } {

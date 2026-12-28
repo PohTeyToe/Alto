@@ -26,7 +26,7 @@
 // documents, feeds, the store's catalog), which the dashboard worker passes on.
 import { appStore, movedTo, storageDid } from "./did-alias";
 import { DurableObject, type DurableObjectState } from "cloudflare:workers";
-import { FormatError, parseAppHead, signatures, signBundle, webCryptoSigner, innerBundle } from "../dashboard/src/lib/swbn/integrity";
+import { FormatError, parseAppHead, signatures, signBundle, webCryptoSigner, innerBundle } from "../../packages/app-bundle/src/swbn/integrity";
 import { resignedLayout } from "../../packages/app-bundle/src/swbn/sections";
 import { bootManifestInfo } from "../../packages/app-bundle/src/swbn/boot-manifest";
 import { HEAD_READ, MAX_HEAD } from "../dashboard/src/lib/swbn/range";

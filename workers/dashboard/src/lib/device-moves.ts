@@ -33,7 +33,7 @@ import { hiddenBootFrame } from "./sandbox-frame";
 import { deleteKey, getSigner, hasKey, newSigningKey, signBuild, signerOf } from "./signing";
 import { sha256Hex } from "../../../../packages/app-bundle/src/swbn/digest";
 import { parseDid, signMoveOp, type MoveOp } from "./swbn/identity";
-import { namedBundle } from "./swbn/integrity";
+import { namedBundle } from "../../../../packages/app-bundle/src/swbn/integrity";
 import { ERASE_PATH } from "../../../sandbox/src/config";
 
 /** Whether `did` is an Ed25519 did:key, as every app made on a device was before Dec 19, 2026. */

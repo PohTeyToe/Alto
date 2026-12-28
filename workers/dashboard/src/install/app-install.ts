@@ -29,7 +29,7 @@ import { CloudError } from "../lib/cloud";
 import { shownName } from "../lib/shown-name";
 import { storeRole } from "../lib/store-role";
 import { parseDid } from "../lib/swbn/identity";
-import { isSigned } from "../lib/swbn/integrity";
+import { isSigned } from "../../../../packages/app-bundle/src/swbn/integrity";
 import { BUNDLE_MAX_BYTES, type UpdateEntry } from "../lib/swbn/updates";
 import { compareReleases } from "../../../../packages/app-bundle/src/swbn/release";
 import { storeChecked } from "../updates/updates";

@@ -4,7 +4,7 @@
 // keeps its origin and its data.
 import { KEYS, committed, req, store } from "./db";
 import { didKeyFor } from "./swbn/identity";
-import { signBundle, webCryptoSigner, type Signer } from "./swbn/integrity";
+import { signBundle, webCryptoSigner, type Signer } from "../../../../packages/app-bundle/src/swbn/integrity";
 import { compressP384 } from "../../../../packages/app-bundle/src/swbn/keys";
 import { MAX_BUILD } from "../../../../packages/app-bundle/src/swbn/release";
 
