@@ -146,10 +146,18 @@ export function StreamView({ place, start, documents, send, touched, read, me, m
     stopEditing();
   }, [gone]);
 
+  /** How far the page itself scrolled the list last, to tell the person's scrolling from it. */
+  const put = useRef(0);
+  /** Every scroll of the page's own goes through here. Not one that is animated (jump): nobody's place is looked for then. */
+  const scrollTo = (box: HTMLElement, to: number) => {
+    box.scrollTop = to;
+    put.current = box.scrollTop;
+  };
+
   // The newest message in view as it comes, while the person is at the foot; the channel opens at its foot.
   useLayoutEffect(() => {
     const box = scroller.current;
-    if (box && atBottom.current) box.scrollTop = box.scrollHeight;
+    if (box && atBottom.current) scrollTo(box, box.scrollHeight);
   }, [newest?.id, waiting.length, !!stream]);
   // Read up to the newest while the page is in view.
   useEffect(() => {
@@ -164,8 +172,8 @@ export function StreamView({ place, start, documents, send, touched, read, me, m
   /** The row whose words the person is changing, while it is in view: that is where they are then. */
   const writingAt = () => {
     const row = editing && rowOf(editing.id);
-    if (!row) return undefined;
-    const [box, at] = [scroller.current!.getBoundingClientRect(), row.getBoundingClientRect()];
+    if (!scroller.current || !row) return undefined;
+    const [box, at] = [scroller.current.getBoundingClientRect(), row.getBoundingClientRect()];
     return at.bottom > box.top && at.top < box.bottom ? row : undefined;
   };
   /** Set as they were taken back to that row (below), over messages that aren't its neighbours: nothing is read for that. How far the list was scrolled for it, till they scroll. */
@@ -175,7 +183,9 @@ export function StreamView({ place, start, documents, send, touched, read, me, m
 
   /** What the person is at: the row they are writing in, or the one in the middle, or right under it where that is between two, or has a menu over it. */
   const placeAt = () => {
-    const box = scroller.current!;
+    const box = scroller.current;
+    // They left the channel, or closed the thread, while older ones were read.
+    if (!box) return undefined;
     const { left, top, width, height } = box.getBoundingClientRect();
     const middle = top + height / 2;
     const row = "[data-id]:not([data-apart])";
@@ -183,18 +193,16 @@ export function StreamView({ place, start, documents, send, touched, read, me, m
   };
   /** Whether they are at the foot, where new messages come. */
   const footIn = (box: HTMLElement) => box.scrollHeight - box.scrollTop - box.clientHeight < 48;
-  /** How far the list was scrolled by the page itself last, while it looks for the person's place. */
-  const put = useRef(0);
   /** Reads older messages into the run. What the person is at as they are drawn stays where it is; they may have scrolled since it was asked. */
   async function readMore(): Promise<boolean> {
     let at: HTMLElement | undefined;
     let was = 0;
     const came = await readOlder(() => {
-      at = scroller.current ? placeAt() : undefined;
+      at = placeAt();
       was = at?.getBoundingClientRect().top ?? 0;
     });
-    if (at?.isConnected) scroller.current!.scrollTop += at.getBoundingClientRect().top - was;
-    put.current = scroller.current?.scrollTop ?? 0;
+    const box = scroller.current;
+    if (box) scrollTo(box, box.scrollTop + (at?.isConnected ? at.getBoundingClientRect().top - was : 0));
     return came;
   }
 
@@ -238,10 +246,11 @@ export function StreamView({ place, start, documents, send, touched, read, me, m
     setReadFrom(broke.after);
     if (!spot.current) return;
     const { id, n, top, writing } = spot.current;
-    const box = scroller.current!;
+    const box = scroller.current;
+    if (!box) return;
     const back = writing && id === editing?.id ? rowOf(id) : undefined;
     if (back) {
-      box.scrollTop += back.getBoundingClientRect().top - top;
+      scrollTo(box, box.scrollTop + back.getBoundingClientRect().top - top);
       atBottom.current = footIn(box);
       setRests(box.scrollTop);
       return;
@@ -254,8 +263,7 @@ export function StreamView({ place, start, documents, send, touched, read, me, m
     void reach((rows) => rows.filter((row) => Number(row.dataset.n) <= n).at(-1), () => went.current).then((el) => {
       loading.current = false;
       if (went.current) return note();
-      if (el) box.scrollTop += el.getBoundingClientRect().top - top;
-      else box.scrollTop = box.scrollHeight;
+      scrollTo(box, el ? box.scrollTop + el.getBoundingClientRect().top - top : box.scrollHeight);
     });
   }, [broke]);
   /** Notes where the person is. */
