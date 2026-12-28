@@ -9,7 +9,7 @@
 import { getApp, listApps, type InstalledApp } from "./apps";
 import { CLOUD, CLOUD_NAME, parseLiveWorkerId } from "./live-workers/model";
 import { askHostsAgain, liveWorkerHosts, defaultLiveWorkerHost, type LiveWorkerEntry } from "./live-workers/hosts";
-import { asTheyCome } from "./so-far";
+import { asTheyCome } from "../files/partial-results";
 import { backendApp, fileTitle, listLiveWorkers, liveWorkersByHost, newLiveWorker } from "./backend";
 import { createLiveFile, findLiveWorkerLiveFile, liveFilesOf, updateLiveFile, type LiveFile } from "./live-files";
 import { appManifest } from "./hosted";

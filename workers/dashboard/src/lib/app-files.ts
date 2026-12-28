@@ -17,7 +17,7 @@ import type { LiveWorkerEntry } from "./live-workers/hosts";
 import { CLOUD } from "./live-workers/model";
 import { mayListFiles } from "./public-apps";
 import { shownName } from "./shown-name";
-import { asTheyCome } from "./so-far";
+import { asTheyCome } from "../files/partial-results";
 import { parseDid } from "./swbn/identity";
 import { toBase64Url } from "./swbn/keys";
 

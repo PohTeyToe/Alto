@@ -29,7 +29,7 @@ import { askWithout, tellOther, type WithoutQuestion } from "./home-question";
 import { firstPartyDids } from "../../app-moves";
 import { fileName } from "./shown-name";
 import { say } from "./say";
-import { SO_FAR_MS } from "./so-far";
+import { SO_FAR_MS } from "../files/partial-results";
 import { parseUpdateManifest, pickUpdate } from "./swbn/updates";
 import { canMakeOnHosts, classesOf, createFile, lastPlace, newHosts, newOnHost, rememberPlace } from "./picker";
 import { noteDraft, startsAsDraft, takeBlank } from "../drafts/drafts";
