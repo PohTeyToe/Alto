@@ -5,7 +5,7 @@
 // start where the user last made or picked a file of the app. The app gets only what the user picked or made.
 // Apps with alto.multiple may pick several: the shell saves them as a workspace, a file on this device that
 // names them. The Files app's New uses the same dialog, with the app to pick too.
-// One request at a time; FilePicker (src/components) answers it.
+// One request at a time; FilePicker answers it.
 import { getApp, listApps, type InstalledApp } from "../lib/apps";
 import { CLOUD, CLOUD_NAME, parseLiveWorkerId } from "../lib/live-workers/model";
 import { askHostsAgain, liveWorkerHosts, defaultLiveWorkerHost, type LiveWorkerEntry } from "../lib/live-workers/hosts";

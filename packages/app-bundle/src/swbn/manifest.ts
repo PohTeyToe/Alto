@@ -3,7 +3,7 @@
 //   "alto": { "did": "did:web:simonfarshid.com:apps:todo",
 //              "update": "https://simonfarshid.com/apps/todo/updates.json" }
 // A signed bundle names its app here: its signatures count only if this DID lists their keys.
-// "update" is where Alto looks for newer versions (src/updates/updates.ts).
+// "update" is where Alto looks for newer versions (workers/dashboard/src/updates/updates.ts).
 // It is signed with the rest of the bundle, so only the publisher can set
 // it; a newer signed version may change it.
 //
@@ -31,7 +31,7 @@
 // it for one in Settings. It grants nothing by itself.
 // "alto.startPage": true says a file-based app draws its own start page (src/start): opened without a file, it runs.
 // "alto.movesIn": true says this build moves in what its frame kept for a file on this device, so the shell may move
-// such a file to a host (src/lib/files.ts moveToHost). Without it the file stays on the device.
+// such a file to a host (workers/dashboard/src/lib/files.ts moveToHost). Without it the file stays on the device.
 // No DOMParser: this runs in the sandbox's boot page, workers and Node.
 import { bootManifestInfo, findWbnManifest, type BootManifestInfo, type ManifestJson } from "./boot-manifest.ts";
 import { parseRoles, type RoleName } from "../app-roles.ts";
@@ -101,7 +101,7 @@ export interface ManifestInfo extends BootManifestInfo {
   embeddableFiles?: true;
   /**
    * alto.movesIn: true when this build moves what its frame kept for a file on this device into the file's
-   * LiveWorker once the file is on a host, so the shell may move the file there (src/lib/files.ts moveToHost).
+   * LiveWorker once the file is on a host, so the shell may move the file there (workers/dashboard/src/lib/files.ts moveToHost).
    */
   movesIn?: true;
   /** alto.roles: the OS roles the app can fill (packages/app-bundle/src/app-roles.ts), which the person may give it in Settings. */
@@ -157,13 +157,13 @@ export interface ManifestInfo extends BootManifestInfo {
  *               files, the Files app's every-file calls), "install" (handing Alto an app to install, which asks
  *               the person itself) and "file-fetch" (env.alto.files.fetch: a LiveWorker calls another file of its
  *               app as the person whose request it serves, workers/cloud/app-runner.ts platformFileFetch), and "drafts"
- *               (alto.drafts: making apps, for the person's assistant alone, whom they pick, src/drafts/app-drafts.ts).
+ *               (alto.drafts: making apps, for the person's assistant alone, whom they pick, workers/dashboard/src/drafts/app-drafts.ts).
  *   "asked"     an optional permission, asked the first time a feature needs it: "ai" (alto.LanguageModel, and the app's
  *               server's model calls: the cloud's Gateway refuses them without it), "microphone" (alto.voice) and
  *               "notifications" (pushing what its LiveWorkers notify() to the person's devices: Alto asks as the app
- *               opens, signed in; src/lib/push.ts), and "agents" (alto.agents: agent sessions on the person's
+ *               opens, signed in; workers/dashboard/src/lib/push.ts), and "agents" (alto.agents: agent sessions on the person's
  *               Agentbase hosts with the app's file open; every start also takes the person's pick in Alto's own sheet,
- *               src/lib/agent-start.ts).
+ *               workers/dashboard/src/lib/agent-start.ts).
  * "notifications", "agents" and "drafts" count only where listed: a manifest from before alto.apis doesn't have them
  * (declares).
  * What other fields declare stays theirs: alto.network, alto.actors (and sharing a file), alto.server,
@@ -289,7 +289,7 @@ const EXTENSION_RE = /^[a-z0-9]{1,16}$/;
 export const BASE_FRAME_ALLOW = ["clipboard-write", "screen-wake-lock"] as const;
 
 /**
- * Declared permissions the frame gets only once the user allows the app this capability (src/lib/permissions.ts).
+ * Declared permissions the frame gets only once the user allows the app this capability (workers/dashboard/src/permissions/permissions.ts).
  * Chrome keys a delegated permission on the top-level origin, so after one browser grant every frame whose allow
  * names it would use it silently, whichever app runs there.
  */

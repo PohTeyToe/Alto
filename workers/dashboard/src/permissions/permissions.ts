@@ -5,7 +5,7 @@
 // the user's choice in Settings (src/lib/capabilities/).
 //
 // Unset means "ask": the first request shows the shell's own prompt
-// (PermissionPrompts in src/components). Grants are revoked in Settings and
+// (PermissionPrompts). Grants are revoked in Settings and
 // App info. Camera and location slot in as more entries of CAPABILITIES.
 //
 // "notifications" is the shell's alone: an app's frame can neither ask for it nor read it (sandbox.ts). Alto asks

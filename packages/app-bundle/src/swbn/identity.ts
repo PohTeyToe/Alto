@@ -45,7 +45,7 @@
 //   log: a key their document lists now signs for them, so a publisher who
 //   changes the key changes it on every device, with the app's data kept.
 //   Identities stored before carry pinnedKeys and keysChanged; asTrust drops
-//   them. A person's pin (src/lib/app-source.ts) is the shell's choice of
+//   them. A person's pin (workers/dashboard/src/lib/app-source.ts) is the shell's choice of
 //   which builds it installs: it only narrows, and no origin hears of it.
 import {
   base32,
@@ -150,7 +150,7 @@ export async function labelForId(id: string): Promise<string> {
 }
 
 /**
- * The own label of an app served from a URL (src/lib/remote.ts), as labelForId
+ * The own label of an app served from a URL (workers/dashboard/src/lib/remote.ts), as labelForId
  * is a DID's: the same hash, of its normalized URL. No origin's since AUI-856. A
  * URL starts with "https:" or "http:", a DID with "did:", so the two never collide.
  */
@@ -181,7 +181,7 @@ export async function labelIn(id: string, parent?: string): Promise<string> {
 export const takesSalt = (id: string): boolean => id.startsWith("did:");
 
 /**
- * The origin label of an app whose page brings a secret salt (Alto's per-install salt, src/lib/origins.ts; any site's
+ * The origin label of an app whose page brings a secret salt (Alto's per-install salt, workers/dashboard/src/lib/origins.ts; any site's
  * `salt`, @alto-os/host): labelInChain on the chain from the page's origin and the app's key from that salt
  * (chainOf, copyKey). Still bound to the page around it, which the sandbox checks against the origin the browser
  * reports; the salt only keeps the origin from naming the app, or the page, to anyone without it.

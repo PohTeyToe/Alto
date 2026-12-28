@@ -1,6 +1,6 @@
 // The Alto CLI as one file for machines without it installed: packages/cli (dev/one-file.mjs, its whole CLI with
-// the developer commands built in), with its dependencies and what the commands import from workers/dashboard/src (the
-// signing code, lib/swbn) built in, on Node 20 and later with nothing installed. The dev server serves it at
+// the developer commands built in), with its dependencies and the bundle code from packages/app-bundle
+// built in, on Node 20 and later with nothing installed. The dev server serves it at
 // /__alto/cli.mjs (scripts/relay.ts), and each deploy ships it in the CLI's package as dev-tool/alto.mjs
 // (packages/cli/scripts/site.mjs), where an install runs its developer commands from it (src/dev-tool.ts).
 import { readFileSync } from "node:fs";

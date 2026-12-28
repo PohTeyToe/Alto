@@ -83,7 +83,7 @@ export async function takeBlank(app: InstalledApp): Promise<string | undefined> 
   }
 }
 
-/** What asks to sign in to keep a draft made without an account (components/KeepDraft.tsx). */
+/** What asks to sign in to keep a draft made without an account (GuestDraft.tsx). */
 export const KEEP = "alto:keep-draft";
 const askToKeep = (id: string) => void window.dispatchEvent(new CustomEvent(KEEP, { detail: id }));
 
