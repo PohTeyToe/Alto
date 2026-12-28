@@ -42,6 +42,21 @@ type Csp = Record<string, string | undefined>;
  */
 const PAGE_CSP: Csp = { "script-src": "'self'", "object-src": "'none'", "base-uri": "'none'" };
 
+/**
+ * What a build does once it has written the page. Only then: closeBundle also runs after a failed build, without its
+ * error (Vite 8), and an error of `run`'s own would be the one shown (packages/sdk/src/vite.ts does the same).
+ */
+function afterBuild(name: string, run: () => Promise<void>): Plugin {
+  let written = false;
+  return {
+    name,
+    apply: "build",
+    buildStart: () => void (written = false),
+    writeBundle: () => void (written = true),
+    closeBundle: async () => void (written && (await run())),
+  };
+}
+
 export function staticApp(root: string, port: number, { backend, startup = [], csp = {} }: { backend?: string; startup?: string[]; csp?: Csp } = {}) {
   const name = basename(root);
   const env = (key: string) => process.env[`ALTO_${name.toUpperCase()}_${key}`];
@@ -80,18 +95,14 @@ export function staticApp(root: string, port: number, { backend, startup = [], c
   /** The app's LiveWorker, which runs in the cloud: backend.js. */
   function backendModule(backend: string): Plugin {
     const fileName = "backend.js";
-    return {
-      name: `${name}-${fileName}`,
-      apply: "build",
-      async closeBundle() {
-        // The one way Alto builds a backend (backend-build.ts), as alto() builds an app's LiveWorkers.
-        const path = resolve(root, backend);
-        await bundleBackend({ root, entry: statSync(path).isDirectory() ? join(path, "src/index.ts") : path, outDir, fileName, shimIn: (importer) => BACKEND_SRC.test(importer), plugins: [dependencies.plugin()] });
-        const uses = new ApiUses(root, uncommented);
-        await uses.scanBuilt(outDir, fileName, "actor");
-        uses.check(check.manifest, check.listed());
-      },
-    };
+    return afterBuild(`${name}-${fileName}`, async () => {
+      // The one way Alto builds a backend (backend-build.ts), as alto() builds an app's LiveWorkers.
+      const path = resolve(root, backend);
+      await bundleBackend({ root, entry: statSync(path).isDirectory() ? join(path, "src/index.ts") : path, outDir, fileName, shimIn: (importer) => BACKEND_SRC.test(importer), plugins: [dependencies.plugin()] });
+      const uses = new ApiUses(root, uncommented);
+      await uses.scanBuilt(outDir, fileName, "actor");
+      uses.check(check.manifest, check.listed());
+    });
   }
 
   /**
@@ -99,16 +110,12 @@ export function staticApp(root: string, port: number, { backend, startup = [], c
    * listing App info shows for an app with no file is what the server answers. A malformed path is left to the pack,
    * which refuses it.
    */
-  const listing: Plugin = {
-    name: `${name}-mcp-listing`,
-    apply: "build",
-    async closeBundle() {
-      const path = mcpListingPath((readManifest().alto as { mcpListing?: unknown }).mcpListing);
-      if (!path) return;
-      const { writeMcpListing } = await import("../scripts/mcp-listing.mjs");
-      await writeMcpListing(name, resolve(outDir, path));
-    },
-  };
+  const listing = afterBuild(`${name}-mcp-listing`, async () => {
+    const path = mcpListingPath((readManifest().alto as { mcpListing?: unknown }).mcpListing);
+    if (!path) return;
+    const { writeMcpListing } = await import("../scripts/mcp-listing.mjs");
+    await writeMcpListing(name, resolve(outDir, path));
+  });
 
   const directives = { ...PAGE_CSP, ...csp };
   const policy = Object.entries(directives)
