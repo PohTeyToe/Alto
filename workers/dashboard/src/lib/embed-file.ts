@@ -7,13 +7,14 @@
 // learns none of this. A file that won't open is a refusal, in words for the person, shown in the slot.
 import { splitAddress } from "./file-addresses";
 import { cleanHandle } from "./handles";
+import { cloudWord } from "./live-workers/hosts";
 
 /** The cloud's answer for an address (cloud.ts resolvePath): the file's app (DID), its LiveWorker, the person's role. */
 export type FileAt = { app: string; id: string; role: string; hash?: string };
 
 export const NOT_A_FILE = "This isn't the address of a file in Alto.";
 export const NOT_HERE = "Nothing is at this address, or it isn't shared with you.";
-export const SIGN_IN = "Sign in to Alto to see this file.";
+export const signInToSee = () => `Sign in to ${cloudWord()} to see this file.`;
 export const NOT_NOW = "This file can't be reached right now.";
 export const NOT_EMBEDDABLE = "This app doesn't allow its files to be shown in other apps.";
 
@@ -65,7 +66,7 @@ export async function fileToEmbed<App extends MayEmbed>(address: string, deps: E
     file = await deps.resolve(path);
   } catch (e) {
     const code = (e as { code?: unknown } | null)?.code;
-    return { refused: code === "not-found" ? NOT_HERE : code === "signed-out" ? SIGN_IN : NOT_NOW };
+    return { refused: code === "not-found" ? NOT_HERE : code === "signed-out" ? signInToSee() : NOT_NOW };
   }
   let app: App | null;
   try {

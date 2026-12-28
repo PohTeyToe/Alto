@@ -10,6 +10,7 @@ import type { HostFile } from "../lib/live-workers/hosts";
 import { CLOUD, parseLiveWorkerId } from "../lib/live-workers/model";
 import { addHost, hostClient, loadHosts } from "../lib/live-workers/saved-hosts";
 import { pageWait, shareOpen } from "../components/looks";
+import { useCloudSignIn } from "../lib/accounts";
 
 // A file's link by its LiveWorker id: /apps/<host>-<Class>-<key>[/<page>], as `alto host new` prints it and as an
 // agent or another device knows a file. /apps/ otherwise names this device's live file (src/lib/app-url.ts), which a
@@ -28,6 +29,7 @@ type State =
 const hostAddress = (host: string) => (/^(localhost|127\.0\.0\.1)(:\d+)?$/.test(host) ? `http://${host}` : host);
 
 export function LiveWorkerOpen({ id, page }: { id: string; page?: string }) {
+  const { signInLabel } = useCloudSignIn();
   const navigate = useNavigate();
   const { search, hash } = useLocation();
   const [state, setState] = useState<State>({ kind: "opening" });
@@ -104,7 +106,7 @@ export function LiveWorkerOpen({ id, page }: { id: string; page?: string }) {
         <h2>Sign in to open this file</h2>
         <p>It's in the Alto cloud.</p>
         <button type="button" onClick={() => signIn(here)}>
-          Sign in
+          {signInLabel}
         </button>
       </div>
     );

@@ -25,6 +25,7 @@ import { requestPermission } from "../lib/permissions";
 import { showAssistant } from "../lib/sandbox";
 import { signIn } from "../lib/sign-in";
 import { useTabInfo } from "../lib/tabs";
+import { useCloudSignIn } from "../lib/accounts";
 
 /** Keeps `layer` over `slot`, inside its border, until the returned function is called. */
 function follow(slot: HTMLElement, layer: HTMLElement): () => void {
@@ -156,6 +157,7 @@ export default function AssistantPanel({ assistant, glass, tab, slot, open, byPr
   const { name, app } = assistant;
   // Its conversations are in the account, so with nobody signed in there is only the way to sign in.
   const signedOut = useAccount().status === "signed-out";
+  const { signInLabel } = useCloudSignIn();
   const layer = useRef<HTMLDivElement>(null);
   const box = useRef<HTMLDivElement>(null);
   const [loaded, setLoaded] = useState(false);
@@ -278,9 +280,9 @@ export default function AssistantPanel({ assistant, glass, tab, slot, open, byPr
         <div ref={box} className={`absolute inset-0 [&>iframe]:block [&>iframe]:w-full [&>iframe]:h-full [&>iframe]:[border:none] [&>iframe]:[color-scheme:light_dark] ${loaded && !error ? "" : "invisible"}`} />
         {signedOut ? (
           <div className={`${alone} h-full text-balance`}>
-            <p>Sign in to talk to {assistant.own ? "Alto" : name}. Your conversations are kept in your account.</p>
+            <p>{signInLabel} to talk to {assistant.own ? "Alto" : name}. Your conversations are kept in your account.</p>
             {assistant.own && open && <EarlierChats />}
-            <Button onClick={() => signIn()}>Sign in</Button>
+            <Button onClick={() => signIn()}>{signInLabel}</Button>
           </div>
         ) : error ? (
           <div className={`${alone} h-full text-balance`} role="alert">
@@ -303,11 +305,12 @@ export default function AssistantPanel({ assistant, glass, tab, slot, open, byPr
 
 /** Signed out, that this browser still has conversations of Alto's earlier chat: Chat, which lists them, opens only signed in. */
 function EarlierChats() {
+  const { signInLabel } = useCloudSignIn();
   const [any, setAny] = useState(false);
   useEffect(() => {
     let current = true;
     import("../lib/old-chats").then(({ hasOldChats }) => hasOldChats()).then((has) => current && setAny(has), () => {});
     return () => void (current = false);
   }, []);
-  return any && <p>Your earlier conversations are still in this browser. Sign in to move them to your account.</p>;
+  return any && <p>Your earlier conversations are still in this browser. {signInLabel} to move them to your account.</p>;
 }

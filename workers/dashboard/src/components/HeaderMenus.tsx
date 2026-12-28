@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, useSyncExternalStore, type ComponentProps 
 import { useNavigate } from "react-router";
 import { isUnread, notifications, sawNotice, signOut, type CloudNotice } from "../lib/cloud";
 import { signIn } from "../lib/sign-in";
-import { useAccounts } from "../lib/accounts";
+import { useAccounts, useCloudSignIn } from "../lib/accounts";
 import { appWithBundleId, type InstalledApp } from "../lib/apps";
 import { setDefaultHost } from "../lib/live-workers/saved-hosts";
 import { CLOUD } from "../lib/live-workers/model";
@@ -73,6 +73,7 @@ export function AccountButton({ away, onHome, className }: { away: boolean; onHo
  */
 export function AltoMenu({ anchor, side, sideOffset, align = "end", onClose, help }: Pick<ComponentProps<typeof Menu>, "anchor" | "side" | "sideOffset" | "align"> & { onClose: () => void; help: GooeyAction[] }) {
   const { accounts, cloud, saved } = useAccounts();
+  const { signInLabel } = useCloudSignIn();
   const navigate = useNavigate();
   const { updateReady } = usePwa();
   const shown = useSyncExternalStore(onThemeChanged, theme);
@@ -91,7 +92,7 @@ export function AltoMenu({ anchor, side, sideOffset, align = "end", onClose, hel
       )}
       {cloud.status === "signed-out" && (
         <MenuItem icon="login-01" onClick={() => void signIn()}>
-          Sign in
+          {signInLabel}
         </MenuItem>
       )}
       <MenuItem icon="user-multiple" onClick={() => openSettings("accounts")}>

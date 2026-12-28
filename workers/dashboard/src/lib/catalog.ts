@@ -36,6 +36,7 @@ import { startStoreBoot } from "./store-boot";
 import { isStartId } from "./tab-ids";
 import { looksUp } from "./timing-watch";
 import { storeChecked } from "./updates";
+import { cloudWord } from "./live-workers/hosts";
 
 const CATALOG_URL = "/apps/catalog.json";
 const UNPUBLISHED_URL = "/apps/unpublished.json";
@@ -137,7 +138,7 @@ export async function loadUnpublished(): Promise<CatalogApp[]> {
 export async function loadCatalog(path = CATALOG_URL): Promise<CatalogApp[]> {
   const abs = new URL(path, location.href).href;
   const res = await fetch(abs, { cache: "no-cache" });
-  if (res.status === 401) throw new Error(`Sign in to Alto with your assistant-ui account to see ${STORE_NAME}.`);
+  if (res.status === 401) throw new Error(`Sign in to ${cloudWord()} with your assistant-ui account to see ${STORE_NAME}.`);
   if (res.status === 403) throw new Error(((await res.json().catch(() => null)) as { message?: string } | null)?.message ?? "This account can't add apps.");
   if (!res.ok) throw new Error(`Couldn't load the apps (${res.status}).`);
   return parseCatalog(await res.json(), abs);

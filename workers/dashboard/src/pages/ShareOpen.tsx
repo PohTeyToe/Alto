@@ -36,6 +36,7 @@ import { shownName } from "../lib/shown-name";
 import { appUrl, cleanAppPath } from "../lib/app-url";
 import { BUNDLE_HASH } from "../lib/swbn/integrity";
 import { pageWait, shareOpen } from "../components/looks";
+import { useCloudSignIn } from "../lib/accounts";
 
 // A share link: /a/<app DID>/<LiveWorker id>?h=<bundle hash>#k=<invite key>
 //
@@ -156,6 +157,7 @@ export const fileForLink = (app: Pick<AppSummary, "id" | "bundleId" | "name">, i
   findOrCreateLiveFile(app, (files) => files.find((g) => g.kind === "cloud" && g.actor === id), { kind: "cloud", actor: id, from: "link" });
 
 export function ShareOpen() {
+  const { signInLabel } = useCloudSignIn();
   // The router has decoded the segment already; a second decode would throw on a stray '%'.
   const { did = "", id = "" } = useParams();
   const location = useLocation();
@@ -255,7 +257,7 @@ export function ShareOpen() {
         <h2>Sign in to join this file</h2>
         <p>{signedOut.app ? `It opens in ${signedOut.app}.` : "Someone shared it with you through Alto."}</p>
         <button type="button" onClick={() => signIn()}>
-          Sign in
+          {signInLabel}
         </button>
       </div>
     );
@@ -293,7 +295,7 @@ export function ShareOpen() {
       <div className={shareOpen} role="alert">
         <h2>{error.signedOut ? "Sign in to open this link" : "Can't open this link"}</h2>
         <p>{error.text}</p>
-        {error.signedOut && <Button onClick={() => signIn()}>Sign in</Button>}
+        {error.signedOut && <Button onClick={() => signIn()}>{signInLabel}</Button>}
       </div>
     );
   }

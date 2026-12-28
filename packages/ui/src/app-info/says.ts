@@ -203,11 +203,11 @@ const publisherOf = (app: ListedApp) => keepSaid("publisher", app, ask(`publishe
 /** Whether Alto checked that its publisher signed it, and that the publisher's name is theirs. */
 export const isVerified = (app: ListedApp) => !!(app.verified || saidOf("publisher", app)?.verified);
 
-/** Whether there is a copy of it to try: on this device, or for an app whose files are in the cloud alone, on a temporary file there (`cloud`), which only someone signed in has (`signIn`: once they are). */
+/** Whether there is a copy of it to try: on this device, or for an app whose files are in the cloud alone, on a temporary file there (`cloud`), which only someone signed in has (`signIn`: once they are, in the words of the button that does it; true from an older Alto). */
 export interface Tries {
   preview: boolean;
   cloud?: true;
-  signIn?: true;
+  signIn?: true | string;
 }
 export const readTries = async (app: ListedApp) => (await ask(`sandbox:${app.key}`)) as Tries;
 /** A file of an app's build: its `text`, or a small picture or font as a data: address (`image`, `font`), or none of them. */

@@ -21,7 +21,7 @@ import { unpressed } from "./first-open";
 import { bundleHash } from "./swbn/verify";
 import { appBytes, isHosted } from "./hosted";
 import { CLOUD, isRole, parseLiveWorkerId, type Role } from "./live-workers/model";
-import { createLiveWorker, listOnHosts, liveWorkerHost, liveWorkerHosts, routeLiveWorker, type LiveWorkerEntry, type LiveWorkerList, type CloudSide } from "./live-workers/hosts";
+import { cloudWord, createLiveWorker, listOnHosts, liveWorkerHost, liveWorkerHosts, routeLiveWorker, type LiveWorkerEntry, type LiveWorkerList, type CloudSide } from "./live-workers/hosts";
 import { deviceId } from "./account-resource";
 import { limited, maybeStill } from "./answer-limit";
 import { AI_REFUSED_HEADER, AI_SINCE_HEADER, DEVICE_HEADER, ROLE_CAP_HEADER, ROLE_CAP_PARAM, ROLE_HEADER, SHELL_CALL_HEADER, isPlatformHeader } from "./cloud-headers";
@@ -105,7 +105,7 @@ async function checkSignedIn(guest?: string) {
   if (acct.status === "unavailable" && acct.unreachable) throw new CloudError("unreachable", "Alto can't reach your account right now.");
   // This Alto has no cloud at all (no sign-in configured): an app's server runs in its page, as outside Alto.
   if (acct.status === "unavailable") throw new CloudError("no-cloud", "The Alto cloud is not available here.");
-  if (acct.status !== "signed-in") throw new CloudError("signed-out", "Sign in to Alto first.");
+  if (acct.status !== "signed-in") throw new CloudError("signed-out", `Sign in to ${cloudWord()} first.`);
 }
 
 async function token(did: string, fresh = false) {

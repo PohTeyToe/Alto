@@ -22,7 +22,7 @@ import {
 import { fileHost } from "../../../../packages/sdk/src/dbat.ts";
 import { cleanText } from "./shown-name";
 import { CLOUD, parseLiveWorkerId, type Role } from "./live-workers/model";
-import { NO_ANSWER, liveWorkerHost } from "./live-workers/hosts";
+import { NO_ANSWER, cloudWord, liveWorkerHost } from "./live-workers/hosts";
 import { fileAppErrorReport, fileAppPerfReport, fileShellCount, fileShellError, noLongerOpens, reportOpenRefusal } from "./error-filing";
 import { ackRemoved, findLiveWorkerLiveFile, getLiveFile, liveFilesOf, liveFileTitle, peekRemoved, takeRemoved, updateLiveFile, type LiveFile } from "./live-files";
 import { beginsInPage, DEVICE, fileShown, findFile, hostLabel, keepsFilesOnHosts, loadTrash, makeBegun, moveToHost, newOf, openHomeFile, signInFrom } from "./files";
@@ -2196,7 +2196,7 @@ export function launch(
           if (provider ? !declared?.[provider] : !declared) {
             throw new ConnectionError("not-declared", provider ? PROVIDER_REFUSALS[provider]["not-declared"] : "This app doesn't declare alto.connections in its manifest, so Alto keeps no connections for it.");
           }
-          if ((await loadAccount()).status !== "signed-in") throw new ConnectionError("not-connected", words ? `Sign in to Alto and connect ${words.name} in Settings.` : "Sign in to Alto first.");
+          if ((await loadAccount()).status !== "signed-in") throw new ConnectionError("not-connected", words ? `Sign in to ${cloudWord()} and connect ${words.name} in Settings.` : `Sign in to ${cloudWord()} first.`);
           if (op === "list") {
             reply({ connections: await connectionList(a.bundleId, declared) });
           } else if (op === "add") {

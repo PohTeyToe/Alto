@@ -10,6 +10,8 @@ import { splitAddress, tabAt } from "../lib/file-addresses";
 import { cleanAppPath, withParam } from "../lib/app-url";
 import { AppRoute } from "./AppView";
 import { pageWait, shareOpen } from "../components/looks";
+import { useCloudSignIn } from "../lib/accounts";
+import { CLOUD_NAME } from "../lib/live-workers/model";
 
 /** `path` with each segment decoded once; undefined when one isn't valid percent-encoding. */
 function decodedOnce(path: string): string | undefined {
@@ -30,6 +32,7 @@ export function PathOpen() {
   const { pathname, search, hash } = useLocation();
   const navigate = useNavigate();
   const account = useAccount();
+  const { named, signInLabel } = useCloudSignIn();
   const [error, setError] = useState<string | null>(null);
   // An open cloud file's own address (src/lib/file-addresses.ts): its tab.
   const tab = tabAt(pathname)?.id;
@@ -95,9 +98,9 @@ export function PathOpen() {
     return (
       <div className={shareOpen} role="alert">
         <h2>Sign in to open this file</h2>
-        <p>Files open for the people they're shared with.</p>
+        <p>{named && `It's on ${CLOUD_NAME}. `}Files open for the people they're shared with.</p>
         <button type="button" onClick={() => signIn()}>
-          Sign in
+          {signInLabel}
         </button>
       </div>
     );

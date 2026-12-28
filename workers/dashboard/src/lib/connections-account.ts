@@ -32,6 +32,7 @@ import { answerAddPrompt } from "./shell-actions";
 import { standing } from "./ai-account";
 import { SIGN_IN_ENDED } from "./live-workers/model";
 import { hostSessionCall } from "./live-workers/saved-hosts";
+import { cloudWord } from "./live-workers/hosts";
 
 /** What every call here throws: the account's refusal or no answer (cloud-refusal.ts), or the shell's own no. */
 export { ConnectionError };
@@ -119,7 +120,7 @@ export function takePolicy(as: string, provider: ProviderCapability, did: string
 
 /** One call of an app frame's through connection `id`, made by the cloud as the user. Throws ConnectionError when Alto won't make it. */
 export async function connectionCall(did: string, declared: ConnectionsInfo | undefined, id: string, request: unknown): Promise<ConnectionAnswer> {
-  if (!(await signedIn())) throw new ConnectionError("not-connected", "Sign in to Alto first.");
+  if (!(await signedIn())) throw new ConnectionError("not-connected", `Sign in to ${cloudWord()} first.`);
   // The call's own method gives the words, not our POST's.
   const method = (request as { method?: unknown } | null | undefined)?.method;
   const again = typeof method === "string" && /^(get|head)$/i.test(method) ? "repeatable" : "once";
@@ -187,7 +188,7 @@ export function answerConnectionPrompt(id: number, added: { id: string } | undef
  * connection's id, or "denied". Null: not asked, as `mayAsk` said, or refused unseen (shell-actions.ts answerAddPrompt).
  */
 export async function requestConnection(app: PublisherOf & { name: string; icon?: string; key: string }, target: Omit<AddTarget, "app">, fileName: string | undefined, mayAsk: () => boolean): Promise<{ id: string } | undefined | null> {
-  if (!(await signedIn())) throw new ConnectionError("not-connected", "Sign in to Alto to add connections.");
+  if (!(await signedIn())) throw new ConnectionError("not-connected", `Sign in to ${cloudWord()} to add connections.`);
   const url = parseCustomUrl(target.url);
   if (!url) throw new ConnectionError("bad-request", "A connection's address is an https URL, such as https://mcp.example.com/mcp.");
   const full: AddTarget = { ...target, app: app.bundleId, url: url.href };

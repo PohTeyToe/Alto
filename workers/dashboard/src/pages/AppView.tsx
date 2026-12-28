@@ -25,7 +25,7 @@ import { APPS, LIVE_FILES, META, transaction } from "../lib/db";
 import { loadAccount, useAccount, type Account } from "../lib/cloud";
 import { followEntry } from "../lib/drive-entry";
 import { signIn } from "../lib/sign-in";
-import { CLOUD, parseLiveWorkerId } from "../lib/live-workers/model";
+import { CLOUD, CLOUD_NAME, parseLiveWorkerId } from "../lib/live-workers/model";
 import {
   clearTabBadges,
   bringTabsBack,
@@ -90,6 +90,7 @@ import { GuestDraft } from "../components/GuestDraft";
 import { DRAFT_GONE } from "../lib/guest";
 import { newFile } from "../lib/files";
 import { failed } from "../lib/say";
+import { useCloudSignIn } from "../lib/accounts";
 
 /** Reads a live file, its installed app, permissions and salt in one readonly IndexedDB transaction. */
 async function readPaneRecord(id: string): Promise<{
@@ -470,6 +471,7 @@ function AppPane({ id, active, side, behind, reopens }: PaneProps) {
   const [blank, setBlank] = useState<{ error?: BlankError } | null>(null);
   const store = storeRole.use();
   const account = useAccount();
+  const { signInLabel } = useCloudSignIn();
   // Signed in since, from another tab: an app that had no file starts over, and asks for one again.
   const retry = access === "needs-account" && account.status === "signed-in";
   useEffect(() => {
@@ -1041,7 +1043,7 @@ function AppPane({ id, active, side, behind, reopens }: PaneProps) {
         <div className={appMessage} role="status">
           <h2>{app.name}</h2>
           <p>{accountNeeded(app)}</p>
-          <Button onClick={() => signIn(`/apps/${startId(app.id)}`)}>Sign in</Button>
+          <Button onClick={() => signIn(`/apps/${startId(app.id)}`)}>{signInLabel}</Button>
         </div>
       ) : access === "needs-start" && app ? (
         <div className={appMessage} role="status">
@@ -1333,11 +1335,12 @@ function whoIs(account: Account) {
  * link without a key brings most people here, so it speaks to whoever got one.
  */
 function FileShut({ problem, app, account, onSignIn, onSwitch, onNew }: { problem: AccessProblem | "guest-gone"; app: string; account: Account; onSignIn: () => void; onSwitch: () => void; onNew: () => void }) {
+  const { named, signInLabel } = useCloudSignIn();
   const [title, text, action, act] =
     problem === "guest-gone"
       ? ["This draft was deleted", DRAFT_GONE, "New", onNew]
       : problem === "signed-out"
-      ? [`Sign in to open this ${app} file`, "It's in someone's account and opens for the people it's shared with. Sign in or create an account.", "Sign in", onSignIn]
+      ? [`Sign in to open this ${app} file`, named ? `It's in someone's ${CLOUD_NAME} account and opens for the people it's shared with. Sign in there or create an account.` : "It's in someone's account and opens for the people it's shared with. Sign in or create an account.", signInLabel, onSignIn]
       : problem === "not-member"
         ? [`This ${app} file isn't shared with you`, `You're signed in as ${whoIs(account)}. Ask the person who sent you the link to share the file with you, or switch to the account they shared it with.`, "Switch account", onSwitch]
         : [`This ${app} file isn't here`, "It was deleted, or the link is incomplete. Ask the person who sent it to send it again. If the file is yours, look in Trash."];
@@ -1375,11 +1378,12 @@ function AccessBar({
   onSwitch: () => void;
   onRetry: () => void;
 }) {
+  const { named, signInLabel } = useCloudSignIn();
   const [text, action, act] =
     problem === "signed-out"
-      ? ["You're signed out of Alto.", "Sign in", onSignIn]
+      ? [`You're signed out of ${named ? CLOUD_NAME : "Alto"}.`, signInLabel, onSignIn]
       : problem === "sign-in-required"
-        ? ["Sign in to use this app.", "Sign in", onSignIn]
+        ? [`${signInLabel} to use this app.`, signInLabel, onSignIn]
       : problem === "not-member"
           ? [`You're signed in as ${whoIs(account)}, who isn't on ${file}.`, "Switch account", onSwitch]
       : problem === "no-answer"

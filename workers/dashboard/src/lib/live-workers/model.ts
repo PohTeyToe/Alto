@@ -21,6 +21,8 @@ export const isGrantRole = (r: unknown): r is GrantRole => r === "editor" || r =
 
 /** The Alto cloud's host name in LiveWorker ids. */
 export const CLOUD = "cloud";
+/** The Alto cloud's name as people read it. */
+export const CLOUD_NAME = "Alto Cloud";
 /** "cloud", or a host's name: a lowercase DNS name, maybe with a port. */
 export const HOST_RE = /^(?=.{1,259}$)[a-z0-9](?:[a-z0-9.-]*[a-z0-9])?(?::\d{1,5})?$/;
 export const CLASS_RE = /^[A-Z][A-Za-z0-9_]{0,63}$/;

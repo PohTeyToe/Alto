@@ -79,6 +79,7 @@ import { maySetUp } from "../lib/passkey";
 import { deviceCode, makePasskey, NotConfirmed, tellHosts, thisDevice, type ThisDevice } from "../lib/device-key";
 import { pin } from "../lib/file-agents";
 import { iconTile, monogramTile, switchToggle, agentsError, agentsEmpty, homeLook, agentsHint, pageGrows } from "../components/looks";
+import { useCloudSignIn } from "../lib/accounts";
 
 const agentsOpenLook = "agents-open flex flex-wrap gap-2 items-center mt-3 [&_:is(input,_select)]:min-w-0 [&_:is(input,_select)]:[flex:1_1_160px] [&_:is(input,_select)]:py-1.5 [&_:is(input,_select)]:px-2.5 [&_:is(input,_select)]:border [&_:is(input,_select)]:border-input-line [&_:is(input,_select)]:rounded-sm [&_:is(input,_select)]:bg-transparent [&_:is(input,_select)]:text-inherit [&_:is(input,_select)]:[font-family:inherit] [&_:is(input,_select)]:text-[length:inherit] [&_:is(input,_select)]:[font-weight:inherit] [&_:is(input,_select)]:[font-style:inherit] [&_:is(input,_select)]:leading-[inherit]";
 
@@ -207,6 +208,7 @@ const useHostsAndSessions = () =>
 const placements = (hosts: AgentbaseHostView[] | undefined) => new Map((hosts ?? []).flatMap((h) => h.sessions.map((s) => [s.id, { host: h, session: s }] as const)));
 
 export function Agents() {
+  const { signInLabel } = useCloudSignIn();
   const { id, host } = useParams();
   const [query] = useSearchParams();
   const account = useAccount();
@@ -218,7 +220,7 @@ export function Agents() {
           <h1>Agents</h1>
           <p className={agentsHint}>
             Run coding agents on your Mac and follow them here.{" "}
-            {isUnread(account) ? UNREAD_WORDS : <>Sign in to start one. <button className={linkButton} onClick={() => signIn()}>Sign in</button>. Alto is new, so signing in means joining our Discord, to tell us what breaks.</>}
+            {isUnread(account) ? UNREAD_WORDS : <>{signInLabel} to start one. <button className={linkButton} onClick={() => signIn()}>{signInLabel}</button>. Alto is new, so signing in means joining our Discord, to tell us what breaks.</>}
           </p>
         </AgentsHead>
         <GetMacApp />

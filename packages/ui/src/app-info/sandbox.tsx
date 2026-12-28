@@ -125,7 +125,7 @@ export function Sandbox({ app, live }: { app: ListedApp; live: (away: boolean) =
               Try a copy
             </button>
           )}
-          {tries && !tries.preview && <p>{tries.signIn ? `${app.name} keeps its files in the cloud. Sign in to try a copy.` : `${app.name} has no copy to try here`}</p>}
+          {tries && !tries.preview && <p>{tries.signIn ? `${app.name} keeps its files in the cloud. ${tries.signIn === true ? "Sign in" : tries.signIn} to try a copy.` : `${app.name} has no copy to try here`}</p>}
         </div>
         {side === "code" &&
           (files === "failed" ? (

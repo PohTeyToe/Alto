@@ -9,7 +9,7 @@
 // through CloudSide). The others are backends the shell is signed in to
 // (host-client.ts); they plug in with registerLiveWorkerHost.
 import type { LazyBundle } from "../cloud";
-import { CLOUD, parseLiveWorkerId, type LiveWorkerRef, type Role } from "./model.ts";
+import { CLOUD, CLOUD_NAME, parseLiveWorkerId, type LiveWorkerRef, type Role } from "./model.ts";
 import type { ErrorReport } from "../error-reports";
 
 export interface LiveWorkerEntry {
@@ -136,6 +136,10 @@ export const liveWorkerHost = (id: string): LiveWorkerHost | undefined => hosts.
 export function liveWorkerHosts(): LiveWorkerHost[] {
   return [...hosts.values()];
 }
+
+/** What an error calls the Alto Cloud account that is missing: by its name for someone who has an account on another host (accounts.ts useCloudSignIn). */
+export const cloudWord = (): string => (hosts.size ? CLOUD_NAME : "Alto");
+export const cloudSignIn = (): string => (hosts.size ? `Sign in to ${CLOUD_NAME}` : "Sign in");
 
 /**
  * Whether a host is an always-on server: the Alto cloud, or a host whose sign-in metadata says so (alwaysOn). Any

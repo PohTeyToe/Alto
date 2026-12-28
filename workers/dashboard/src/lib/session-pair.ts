@@ -4,6 +4,7 @@ import { PAIR_MARK, closesWith } from "../../../cloud/agent-sessions";
 import { loadAccount } from "./cloud";
 import { CLOUD, SIGN_IN_ENDED, parseLiveWorkerId } from "./live-workers/model";
 import { sessionHosts } from "./live-workers/saved-hosts";
+import { cloudWord } from "./live-workers/hosts";
 
 /**
  * Two sessions that go together, one on each of two of the person's servers, so an agent can have files of both: the
@@ -47,7 +48,7 @@ class PairError extends Error {
 }
 const cloudAccount = async (): Promise<string> => {
   const account = await loadAccount();
-  if (account.status !== "signed-in") throw new PairError("signed-out", "Sign in to Alto first.");
+  if (account.status !== "signed-in") throw new PairError("signed-out", `Sign in to ${cloudWord()} first.`);
   return account.user.id;
 };
 

@@ -6,7 +6,7 @@ import { listApps } from "./apps";
 import type { CatalogApp } from "./catalog";
 import { CloudError, askOffered, hasFile, ownCloudTree, type Invite } from "./cloud";
 import type { FileAt } from "./embed-file";
-import type { AppRef } from "./live-workers/hosts";
+import { cloudWord, type AppRef } from "./live-workers/hosts";
 
 /** Throws for an app offered to the team alone (team-apps.ts) that isn't here, unless the cloud says it is this person's to add (workers/cloud/offers.ts). */
 export async function offered(did: string): Promise<void> {
@@ -15,7 +15,7 @@ export async function offered(did: string): Promise<void> {
     await askOffered(did);
   } catch (e) {
     // The cloud's own refusal says why; signed out, it can't tell who asks.
-    if (e instanceof CloudError && (e.code === "signed-out" || e.code === "sign-in-required")) throw new CloudError("signed-out", "Sign in to Alto to add this app.");
+    if (e instanceof CloudError && (e.code === "signed-out" || e.code === "sign-in-required")) throw new CloudError("signed-out", `Sign in to ${cloudWord()} to add this app.`);
     throw e;
   }
 }

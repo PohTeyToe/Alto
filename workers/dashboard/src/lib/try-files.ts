@@ -8,6 +8,7 @@ import type { InstalledApp } from "./apps";
 import { backendApp, discardByDid, newLiveWorker } from "./backend";
 import { cloudTree, CloudError, dropCloudTreeCache, hasFile, loadAccount } from "./cloud";
 import type { LiveFile } from "./live-files";
+import { cloudSignIn } from "./live-workers/hosts";
 import { CLOUD } from "./live-workers/model";
 import { classesOf, sandboxed, type Tried } from "./picker";
 import { mayListFiles } from "./public-apps";
@@ -56,7 +57,7 @@ export async function sweepTryFiles(): Promise<void> {
 /** A new file to try `app` on, and what ends it. Throws the cloud's refusal. */
 export async function newTryFile(app: InstalledApp): Promise<{ file: LiveFile; end(): void }> {
   const account = await loadAccount();
-  if (account.status !== "signed-in") throw new CloudError("signed-out", `Sign in to try ${app.name}.`);
+  if (account.status !== "signed-in") throw new CloudError("signed-out", `${cloudSignIn()} to try ${app.name}.`);
   const backend = backendApp(app);
   const { id } = await newLiveWorker(backend, classesOf(app)[0], { host: CLOUD, draft: true, title: TITLE });
   const made: TryFile = { id, did: backend.did, user: account.user.id, at: Date.now() };

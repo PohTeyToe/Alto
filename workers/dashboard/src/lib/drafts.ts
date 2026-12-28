@@ -9,6 +9,7 @@ import type { TabFile } from "./file-agents";
 import { followEntry } from "./drive-entry";
 import { classMovedTo } from "./files";
 import { getLiveFile, liveFilesOf, onLiveFilesChanged, takeSpare, updateLiveFile } from "./live-files";
+import { cloudSignIn } from "./live-workers/hosts";
 import { CLOUD, parseLiveWorkerId } from "./live-workers/model";
 import { classesOf, currentPick, saveFile } from "./picker";
 import { failed, say } from "./say";
@@ -141,7 +142,7 @@ export async function saveTab(id: string): Promise<void> {
     if (file.live) return say("Saved");
     if ((await loadAccount()).status !== "signed-out") return say("Saved on this device");
     // Signing in moves only some apps' files (files.ts moveToHost).
-    return say(file.kind === "local" && classMovedTo(app) ? "Saved in this browser. Sign in to keep it in your account." : "Saved in this browser");
+    return say(file.kind === "local" && classMovedTo(app) ? `Saved in this browser. ${cloudSignIn()} to keep it in your account.` : "Saved in this browser");
   }
   try {
     if (await saveFile(app, file.actor, { name: file.title && file.title !== "Untitled" ? file.title : app.name })) say("Saved");

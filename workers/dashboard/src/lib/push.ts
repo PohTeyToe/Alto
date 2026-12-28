@@ -19,6 +19,7 @@ import { isIos, isStandalone } from "./pwa";
 import { fromBase64 } from "./swbn/keys";
 import { standing } from "./ai-account";
 import { pushDeviceId, type PushDeviceSummary, type PushPolicy, type PushSummary } from "../../../cloud/push";
+import { cloudWord } from "./live-workers/hosts";
 
 /** Settings shows Notifications (it waited for apps to be able to ask for the grant). */
 export const PUSH_READY = true;
@@ -118,7 +119,7 @@ export function turnOnPush(): Promise<void> {
   return (async () => {
     if ((await asked) !== "granted") throw new Error("The browser didn't allow notifications for Alto. Try again, or allow them in this browser's settings.");
     const account = await loadAccount();
-    if (account.status !== "signed-in") throw new Error("Sign in to Alto to get notifications.");
+    if (account.status !== "signed-in") throw new Error(`Sign in to ${cloudWord()} to get notifications.`);
     const key = (await loadCloudPush())?.key;
     if (!key) throw new Error("Notifications aren't set up on this Alto yet.");
     const reg = await worker();

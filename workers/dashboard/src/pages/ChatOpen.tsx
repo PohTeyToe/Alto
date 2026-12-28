@@ -14,6 +14,8 @@ import { noteOpened, startAsLast } from "../lib/last-opened";
 import { getLiveFile } from "../lib/live-files";
 import { openAt } from "../lib/opening";
 import { signIn } from "../lib/sign-in";
+import { useCloudSignIn } from "../lib/accounts";
+import { CLOUD_NAME } from "../lib/live-workers/model";
 
 /** Where the last opening is kept (last-opened.ts). */
 const CHAT = "/chat";
@@ -23,6 +25,7 @@ export function ChatOpen() {
   const navigate = useNavigate();
   const assistant = useAssistant();
   const account = useAccount().status;
+  const { named, signInLabel } = useCloudSignIn();
   const [problem, setProblem] = useState<string>();
   const [turn, setTurn] = useState(0);
   // Chat's own frame starts meanwhile, for a person whose assistant it was the last time.
@@ -54,8 +57,8 @@ export function ChatOpen() {
       <div className={appMessage}>
         <AltoFace size={56} />
         <h2>Chat</h2>
-        <p>Say what you want to make, and Chat makes the app. It keeps your conversations in your account, so you need one.</p>
-        <Button onClick={() => signIn(location.pathname)}>Sign in</Button>
+        <p>Say what you want to make, and Chat makes the app. It keeps your conversations in your {named && `${CLOUD_NAME} `}account, so you need one.</p>
+        <Button onClick={() => signIn(location.pathname)}>{signInLabel}</Button>
       </div>
     );
   return problem ? (

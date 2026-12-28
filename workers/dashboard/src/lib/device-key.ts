@@ -21,10 +21,11 @@ import { loadAccount } from "./cloud";
 import { keepShellPasskey, shellKey, shellPasskey, type ShellPasskey } from "./kept";
 import { newPasskey, passkeySign } from "./passkey";
 import { toBase64Url } from "./swbn/keys";
+import { cloudWord } from "./live-workers/hosts";
 
 const personNow = async (): Promise<string> => {
   const account = await loadAccount();
-  if (account.status !== "signed-in") throw new Error("Sign in to Alto first.");
+  if (account.status !== "signed-in") throw new Error(`Sign in to ${cloudWord()} first.`);
   return account.user.id;
 };
 

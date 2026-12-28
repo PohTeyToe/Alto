@@ -8,6 +8,7 @@ import { maySetUp, newPasskey, passkeySign } from "../lib/passkey";
 import { signIn } from "../lib/sign-in";
 import { fromBase64 } from "../lib/swbn/keys";
 import type { AdminChangeView, AdminRole } from "../../../cloud/admin-changes";
+import { useCloudSignIn } from "../lib/accounts";
 
 // /admin/share/<id>: an admin of Alto confirms, with their passkey, a change of who somebody's file or an app's key is
 // shared with. An agent of theirs may have prepared it and handed them this link (scripts/admin-share.mjs), so the page
@@ -48,6 +49,7 @@ const Typed = ({ children }: { children: ReactNode }) => <span className="block 
 /** What there is before the page itself: the sign-in read, or asked for. */
 function useSignedIn(why: string): { user: string } | { instead: ReactNode } {
   const account = useAccount();
+  const { signInLabel } = useCloudSignIn();
   if (account.status === "signed-in") return { user: account.user.id };
   if (account.status === "loading") return { instead: <p className={consentNote}>Checking your sign-in…</p> };
   if (account.status === "unavailable") return { instead: <p className={consentNote}>{account.unreachable ? UNREAD_WORDS : "The Alto cloud is not available here."}</p> };
@@ -58,7 +60,7 @@ function useSignedIn(why: string): { user: string } | { instead: ReactNode } {
         <p className={consentNote}>{why}</p>
         <div className={consentActions}>
           <button type="button" onClick={() => signIn()}>
-            Sign in
+            {signInLabel}
           </button>
         </div>
       </>

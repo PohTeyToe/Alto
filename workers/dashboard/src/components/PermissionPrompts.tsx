@@ -40,6 +40,8 @@ import { NotConfirmed } from "../lib/device-key";
 import { useSetUpWords } from "../lib/mac-app";
 import { appOn, appsOn, cantStart, PROVIDER_NAMES } from "../../../cloud/agent-sessions";
 import { newFolderIn, readHosts, type AgentbaseHostView } from "../lib/agent-sessions";
+import { useCloudSignIn } from "../lib/accounts";
+import { CLOUD_NAME } from "../lib/live-workers/model";
 
 /** An address. As tall as the longest host (253 characters) needs on a small phone: its end, which says whose it is, is never below the fold. */
 const installAddress = "install-address block my-2 mx-0 py-2 px-2.5 border border-border rounded-sm not-italic font-normal text-caption leading-[1.5] font-mono wrap-anywhere whitespace-pre-wrap max-h-[18em] overflow-y-auto";
@@ -228,6 +230,8 @@ function ConnectionDialog({ prompt }: { prompt: ConnectionPrompt }) {
 
 /** "Draw wants to use AI. Set up AI in Settings." The app needs no code for it. */
 function SetupDialog({ notice }: { notice: SetupNotice }) {
+  const { named } = useCloudSignIn();
+  const cloud = named ? CLOUD_NAME : "Alto";
   // A provider to connect: its name, where a sentence starts and inside one.
   const provider = notice.kind && PROVIDERS[notice.kind];
   const open = () => {
@@ -244,7 +248,7 @@ function SetupDialog({ notice }: { notice: SetupNotice }) {
         {!provider
           ? "No AI key yet. Add your AI key in Settings → AI & voice, then try again."
           : notice.signedOut
-            ? `${provider.title} works through your Alto account. Sign in to Alto, connect ${provider.name} in Settings, then try again.`
+            ? `${provider.title} works through your ${cloud} account. Sign in to ${cloud}, connect ${provider.name} in Settings, then try again.`
             : `${provider.title} isn't connected yet. Connect it in Settings, then try again.`}
       </p>
       <div className={dialogActions}>

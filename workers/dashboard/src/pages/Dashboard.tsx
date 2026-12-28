@@ -47,7 +47,7 @@ import { guestDraftsOn } from "../lib/guest";
 import { signIn, signingIn } from "../lib/sign-in";
 import { Toasts, type Toast } from "alto-ui/kit/toasts";
 import { onHostsChanged } from "../lib/live-workers/saved-hosts";
-import type { LiveWorkerEntry, HostFile } from "../lib/live-workers/hosts";
+import { cloudSignIn, cloudWord, type HostFile, type LiveWorkerEntry } from "../lib/live-workers/hosts";
 import { CLOUD } from "../lib/live-workers/model";
 import type { TrashEntry } from "../lib/backend";
 import {
@@ -380,7 +380,7 @@ export function Dashboard() {
   const fail = (e: unknown) =>
     setError(
       e instanceof CloudError && e.code === "signed-out"
-        ? { title: "Sign in to use this", detail: "It needs your Alto account", action: { label: "Sign in", run: () => void signIn() } }
+        ? { title: `${cloudSignIn()} to use this`, detail: `It needs your ${cloudWord()} account`, action: { label: cloudSignIn(), run: () => void signIn() } }
         : { title: e instanceof Error ? e.message : String(e) },
     );
   // A removal that failed, here or while Home was away: its app is back, and this says why.

@@ -52,6 +52,7 @@ import { SignInAgain } from "./SignInAgain";
 import { SESSION_APP } from "../lib/agent-sessions";
 import { ConfirmDialog } from "./HomeSheets";
 import { findTokens, panelHandle, settingsDialog, settingsHead, settingsHint, settingsLead, settingsSaved } from "./looks";
+import { useCloudSignIn } from "../lib/accounts";
 
 
 const settingsRow = "settings-row [.settings-pane_&]:min-h-12 [.settings-pane_&]:m-0 [.settings-pane_&]:py-3 [.settings-pane_&]:px-0 [.settings-pane_&]:border-t [.settings-pane_&]:border-t-(color:--dialog-line) flex items-center justify-between gap-3 text-body mt-3";
@@ -206,19 +207,20 @@ export function SettingsDialog({ pane, setting, onPane, onClose }: { pane: Setti
 }
 
 /**
- * In a pane that needs the Alto account, while signed out: what signing in is for, in the pane's middle, and the way in
+ * In a pane that needs the Alto account, while signed out: what signing in is for (`children`, after "Sign in"), in the pane's middle, and the way in
  * where there is one. Nothing until the account is read, so it never shows to someone signed in.
  */
 function SignedOut({ children }: { children: ReactNode }) {
   const account = useAccount();
+  const { signInLabel } = useCloudSignIn();
   const { status } = account;
   if (status === "loading" || status === "signed-in") return null;
   return (
     <div className="settings-empty grid flex-1 place-content-center justify-items-center gap-3 p-6 text-muted-foreground text-center text-balance [&>p]:max-w-[44ch] [&>p]:m-0">
-      <p>{isUnread(account) ? UNREAD_WORDS : children}</p>
+      <p>{isUnread(account) ? UNREAD_WORDS : <>{signInLabel} {children}</>}</p>
       {status === "signed-out" && (
         <button type="button" onClick={() => void signIn()}>
-          Sign in
+          {signInLabel}
         </button>
       )}
     </div>
@@ -245,7 +247,7 @@ function ConnectionsPane() {
           <ConnectionsSection />
         </>
       ) : (
-        <SignedOut>Sign in to connect GitHub, Atmosphere and other servers.</SignedOut>
+        <SignedOut>to connect GitHub, Atmosphere and other servers.</SignedOut>
       )}
     </section>
   );
@@ -314,7 +316,7 @@ function NotificationsSection() {
         <p className={settingsLead}>Apps you allow notify each device where this is on, even with Alto closed. They can show on your lock screen. Recent notices also show in the avatar menu.</p>
       </header>
       {!signedIn ? (
-        <SignedOut>Sign in to get notifications.</SignedOut>
+        <SignedOut>to get notifications.</SignedOut>
       ) : (
         <>
           <div className={settingsRow}>
@@ -463,7 +465,7 @@ function RolesSection() {
         <p className={settingsLead}>Pick the app that does a job for all your apps, like serving AI calls. Only you can change it.</p>
       </header>
       {!signedIn ? (
-        <SignedOut>Sign in to pick one. Until then, Alto does each job.</SignedOut>
+        <SignedOut>to pick one. Until then, Alto does each job.</SignedOut>
       ) : (
         state &&
         (Object.keys(ROLES) as RoleName[]).map((role) => {

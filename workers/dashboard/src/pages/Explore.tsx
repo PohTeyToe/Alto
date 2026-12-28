@@ -31,6 +31,8 @@ import { NARROW } from "../components/Panels";
 import { useKept } from "../lib/use-kept";
 import { shown } from "../lib/timing-watch";
 import { onThemeChanged, setTheme, shellScheme } from "../lib/theme";
+import { useCloudSignIn } from "../lib/accounts";
+import { CLOUD_NAME } from "../lib/live-workers/model";
 
 const loadInfo = () => import("../components/ExploreInfo");
 const ExploreInfo = lazy(() => loadInfo().then((m) => ({ default: m.ExploreInfo })));
@@ -41,6 +43,7 @@ export function Explore() {
   const navigate = useNavigate();
   const fromLink = useNavigationType() === "PUSH";
   const member = useAccount().status === "signed-in";
+  const { named, signInLabel } = useCloudSignIn();
   const store = useStore();
   const toHome = ({ did }: App) => {
     // Off Home under what stands for it before it is here, or, hidden there since, under its own id.
@@ -101,7 +104,7 @@ export function Explore() {
       </BesidePage>
       {wanted && (
         // Out of the page above, whose own styles would restyle it.
-        <ConfirmDialog title={`Add ${wanted.name}`} text={`Adding ${wanted.name} takes an account. Sign in or create one.`} action="Sign in" harmless onClose={() => setWanted(undefined)} onConfirm={() => signIn("/explore")} />
+        <ConfirmDialog title={`Add ${wanted.name}`} text={named ? `Adding ${wanted.name} takes an ${CLOUD_NAME} account.` : `Adding ${wanted.name} takes an account. Sign in or create one.`} action={signInLabel} harmless onClose={() => setWanted(undefined)} onConfirm={() => signIn("/explore")} />
       )}
     </>
   );

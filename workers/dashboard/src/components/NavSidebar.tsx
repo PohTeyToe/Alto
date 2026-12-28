@@ -7,7 +7,7 @@ import { appPin, folderPin, pinnedThings, setPinned, usePinned } from "../lib/pi
 import { useLocation, useNavigate } from "react-router";
 import { Sidebar, SidebarAccount, SidebarGroup, SidebarItem, SidebarSection } from "alto-ui/kit/sidebar";
 import { usePeek } from "alto-ui/kit/peek";
-import { useAccounts } from "../lib/accounts";
+import { useAccounts, useCloudSignIn } from "../lib/accounts";
 import { useAssistant } from "../lib/assistant";
 import { listApps, onAppsChanged, type AppSummary } from "../lib/apps";
 import { glassParts, onThemeChanged, sidebarFloats } from "../lib/theme";
@@ -167,6 +167,7 @@ function NavMenu({ onClose, onHome, onNew, onPage }: { onClose: () => void; onHo
   const navigate = useNavigate();
   const { pathname } = useLocation();
   const signedOut = useAccounts().cloud.status === "signed-out";
+  const { signInLabel } = useCloudSignIn();
   const pages = usePages();
   const menu = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => {
@@ -230,7 +231,7 @@ function NavMenu({ onClose, onHome, onNew, onPage }: { onClose: () => void; onHo
         </Button>
         {signedOut && (
           <Button outlined className={wide} onClick={() => signIn()}>
-            Sign in
+            {signInLabel}
           </Button>
         )}
       </div>

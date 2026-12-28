@@ -14,6 +14,8 @@ import { ghostButton } from "./Button";
 import { Dialog, dialogActions } from "./Dialog";
 import { Skeleton } from "./SkeletonReveal";
 import { appFieldError, sheetLook } from "./looks";
+import { useCloudSignIn } from "../lib/accounts";
+import { CLOUD_NAME } from "../lib/live-workers/model";
 
 const message = (e: unknown) => (e instanceof Error ? e.message : String(e));
 
@@ -26,6 +28,7 @@ type Doing = "publish" | "unpublish";
 export default function PublishDialog({ app, onClose }: { app: Pick<AppSummary, "id" | "name" | "publishedAs">; onClose: () => void }) {
   const dialog = useRef<HTMLDialogElement>(null);
   const signedOut = useAccount().status === "signed-out";
+  const { named, signInLabel } = useCloudSignIn();
   const [state, setState] = useState<Publishing>();
   const [as, setAs] = useState(() => [app.publishedAs ?? []].flat());
   const [name, setName] = useState("");
@@ -105,11 +108,11 @@ export default function PublishDialog({ app, onClose }: { app: Pick<AppSummary, 
   if (signedOut) {
     body = (
       <>
-        <p className={hint}>Publishing needs an account, for the name you publish under.</p>
+        <p className={hint}>Publishing needs {named ? `an ${CLOUD_NAME} account` : "an account"}, for the name you publish under.</p>
         <div className={dialogActions}>
           {close("Cancel")}
           <button type="button" onClick={() => signIn("/")}>
-            Sign in
+            {signInLabel}
           </button>
         </div>
       </>

@@ -5,6 +5,7 @@ import { signIn } from "../lib/sign-in";
 import { listApps } from "../lib/apps";
 import { fileName, shownName } from "../lib/shown-name";
 import { ConsentCard, consentActions, consentFacts, consentNote, consentPath, consentSecondary, consentWarning } from "../components/ConsentCard";
+import { useCloudSignIn } from "../lib/accounts";
 
 // Alto's consent page for agents: /oauth/authorize, where an MCP client, a CLI or git sends the
 // person to let it act as them in one file. The cloud checks the request (POST /api/cloud/oauth/request) and keeps
@@ -61,6 +62,7 @@ async function post<T>(path: string, body: unknown): Promise<T> {
 /** `device`: the device page (/oauth/device), for a code a CLI showed. */
 export function Authorize({ device = false }: { device?: boolean }) {
   const account = useAccount();
+  const { signInLabel } = useCloudSignIn();
   const [code, setCode] = useState(() => (device ? (new URLSearchParams(location.search).get("user_code") ?? "") : ""));
   const [state, setState] = useState<State>(device && !code ? { step: "code" } : { step: "checking" });
   useEffect(() => {
@@ -102,10 +104,10 @@ export function Authorize({ device = false }: { device?: boolean }) {
     body = (
       <>
         <h1>Sign in to continue</h1>
-        <p className={consentNote}>An agent wants to act as you in one of your Alto files. Sign in to see what it asks.</p>
+        <p className={consentNote}>An agent wants to act as you in one of your Alto files. {signInLabel} to see what it asks.</p>
         <div className={consentActions}>
           <button type="button" onClick={() => signIn()}>
-            Sign in
+            {signInLabel}
           </button>
         </div>
       </>

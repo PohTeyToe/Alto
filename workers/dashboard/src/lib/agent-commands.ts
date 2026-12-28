@@ -17,6 +17,7 @@ import { connection } from "./db.ts";
 import { deviceCode, deviceKey } from "./device-key";
 import { nameFor } from "./storage-move";
 import { toBase64Url } from "./swbn/keys";
+import { cloudWord } from "./live-workers/hosts";
 
 export interface CommandFile {
   id: string;
@@ -76,7 +77,7 @@ async function run<T>(mode: IDBTransactionMode, fn: (s: IDBObjectStore) => IDBRe
  */
 const placeOf = async (session: string) => {
   const account = await loadAccount();
-  if (account.status !== "signed-in") throw new Error("Sign in to Alto first.");
+  if (account.status !== "signed-in") throw new Error(`Sign in to ${cloudWord()} first.`);
   return `${account.user.id} ${session} ${(await deviceCode()).kid}`;
 };
 const read = async (at: string): Promise<Chain> => (await run("readonly", (s) => s.get(at) as IDBRequest<Chain | undefined>)) ?? { n: 0, last: "", sent: [] };

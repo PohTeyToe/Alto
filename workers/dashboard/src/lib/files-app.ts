@@ -17,7 +17,7 @@ import { appFileText, builtListing, servesMcp, builtFiles, type BuiltFile } from
 import { DEPENDENCIES_PATH, parseDependencies, type Dependency } from "./dependency-list";
 import { callByDid, fileCopy } from "./backend";
 import { accountNow, CloudError, cloudPeople, driveChange, dropCloudTreeCache, filesUnread, FOLDERS, ownCloudTree, peopleComing, loadAccount } from "./cloud";
-import { liveWorkerHosts } from "./live-workers/hosts";
+import { cloudSignIn, liveWorkerHosts } from "./live-workers/hosts";
 import { parseHostInput } from "./live-workers/host-client";
 import { CLOUD, purgeAt } from "./live-workers/model";
 import { addHost, loadHosts } from "./live-workers/saved-hosts";
@@ -691,11 +691,11 @@ async function triedOf(key: string): Promise<Tried> {
   return { bundleId: key.slice(OTHER.length), remote: undefined, movesIn: manifest?.movesIn, placement: manifest?.placement, manifest, bundle: new ArrayBuffer(0) };
 }
 /** `cloud`: the copy is a temporary file in the cloud, which is someone's, so there is one once they are signed in (`signIn`). */
-export async function sandboxOf(key: string): Promise<{ preview: boolean; cloud?: true; signIn?: true }> {
+export async function sandboxOf(key: string): Promise<{ preview: boolean; cloud?: true; signIn?: string }> {
   const app = await triedOf(key);
   if (sandboxed(app)) return { preview: true };
   if (!triedInCloud(app)) return { preview: false };
-  return (await loadAccount()).status === "signed-in" ? { preview: true, cloud: true } : { preview: false, signIn: true };
+  return (await loadAccount()).status === "signed-in" ? { preview: true, cloud: true } : { preview: false, signIn: cloudSignIn() };
 }
 export const codeOf = async (key: string): Promise<{ files: BuiltFile[] }> => ({ files: await builtFiles(await (key.startsWith(OTHER) ? otherBuild(key) : listedApp(key))) });
 

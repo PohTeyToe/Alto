@@ -6,10 +6,7 @@
 import { useEffect, useState } from "react";
 import { useAccount, type Account } from "./cloud";
 import { loadHosts, onHostsChanged, type SavedHosts } from "./live-workers/saved-hosts";
-import { CLOUD } from "./live-workers/model";
-
-/** The Alto cloud's name as people read it. */
-export const CLOUD_NAME = "Alto Cloud";
+import { CLOUD, CLOUD_NAME } from "./live-workers/model";
 
 export interface ShellAccount {
   /** "cloud", or the host's name in file ids (its URL's host). */
@@ -67,4 +64,15 @@ export function useAccounts(): { accounts: ShellAccount[]; cloud: Account; saved
   const cloud = useAccount();
   const saved = useSavedHosts();
   return { accounts: accountsOf(cloud, saved), cloud, saved };
+}
+
+/**
+ * How a page asks someone signed out for the Alto Cloud account. `named`: they have an account on another host, so an
+ * account of theirs is there and "Sign in" alone doesn't say which one is missing: the words name Alto Cloud. Someone
+ * with no account at all reads just "Sign in" (cloudWord does the same for errors).
+ */
+export function useCloudSignIn(): { named: boolean; signInLabel: string } {
+  const { cloud, saved } = useAccounts();
+  const named = cloud.status === "signed-out" && !!saved?.hosts.length;
+  return { named, signInLabel: named ? `Sign in to ${CLOUD_NAME}` : "Sign in" };
 }

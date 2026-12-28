@@ -7,7 +7,7 @@
 // names them. The Files app's New uses the same dialog, with the app to pick too.
 // One request at a time; FilePicker (src/components) answers it.
 import { getApp, listApps, type InstalledApp } from "./apps";
-import { CLOUD, parseLiveWorkerId } from "./live-workers/model";
+import { CLOUD, CLOUD_NAME, parseLiveWorkerId } from "./live-workers/model";
 import { askHostsAgain, liveWorkerHosts, defaultLiveWorkerHost, type LiveWorkerEntry } from "./live-workers/hosts";
 import { asTheyCome } from "./so-far";
 import { backendApp, fileTitle, listLiveWorkers, liveWorkersByHost, newLiveWorker } from "./backend";
@@ -280,7 +280,8 @@ export async function createAnyFile(at: { host: string; folder: string }): Promi
 const titled = (app: Pick<InstalledApp, "name">, name?: string): { title?: string } => (name && name !== app.name ? { title: name } : {});
 
 /** What an app that keeps its files on hosts alone (files.ts keepsFilesOnHosts) says to someone signed out, beside Sign in. */
-export const accountNeeded = (app: Pick<InstalledApp, "name">) => `${app.name} keeps its files in your account. Sign in or create one.`;
+export const accountNeeded = (app: Pick<InstalledApp, "name">) =>
+  liveWorkerHosts().length ? `${app.name} needs an ${CLOUD_NAME} account for this.` : `${app.name} keeps its files in your account. Sign in or create one.`;
 
 /** Whether the person has nowhere to have a file but this device: no account and no host. */
 export const noHosts = async (): Promise<boolean> => !liveWorkerHosts().length && (await loadAccount()).status === "signed-out";
