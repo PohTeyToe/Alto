@@ -117,9 +117,9 @@ Anything else is refused at `start`, before altod serves.
     `kv.get("7.0")` reads one.
   - `ctx.storage.kv` lives in a table named `_cf_KV`, from the first `kv.put()` on. As in the cloud, an app's SQL that
     reads, changes or makes anything named `_cf_…` fails with `not authorized: SQLITE_AUTH`, though `sqlite_master`
-    lists the table. An app that resets itself by dropping every table there must skip those names. On Node 24.0 to
-    24.9, altod can't refuse such SQL: after a drop, the kv data is gone and each kv call fails until the file's box
-    starts again.
+    lists the table. An app that resets itself by dropping every table there must skip those names. An empty `_cf_KV`
+    may be dropped, though reading it is refused too; the next `kv.put()` makes it again. On Node 24.0 to 24.9, altod
+    can't refuse such SQL: after a drop, the kv data is gone and each kv call fails until the file's box starts again.
   - It has no sockets, and its `fetch()` goes through altod, which sends only https to hosts the app's
     `alto.network` lists. Every address must be public, and altod connects only to
     addresses it checked. It asks the machine's DNS servers for them and doesn't read `/etc/hosts`. When a redirect crosses origins, altod
