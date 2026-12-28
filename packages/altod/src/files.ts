@@ -472,9 +472,6 @@ export function checkData(
   );
 }
 
-// scheduled() can fail during the lazy attach, before it sends this delivery to the box.
-const delivery = new AsyncLocalStorage<{ sent: boolean }>();
-
 interface Live {
   box: Sandbox.Instance;
   worker: BoxedLiveWorker;
@@ -728,7 +725,6 @@ function openFile(o: FilesOptions) {
         let attaching: Promise<unknown> = Promise.resolve();
         const fetch = (r: Request) => {
           const call = r.headers.get("x-alto-call");
-          if (call === "scheduled") delivery.getStore()!.sent = true;
           if (call !== "attach") return send(r);
           const next = () => send(r);
           const response = attaching.then(next, next);
@@ -924,11 +920,15 @@ function openFile(o: FilesOptions) {
         // A build switch between deliveries can fail before the next handler is called.
         const end = await schedules.run(
           async (...due) => {
-            const attempt = { sent: false };
+            let admitted = false;
             try {
-              await withWorker((worker) => delivery.run(attempt, () => worker.scheduled(...due)));
+              const answer = await withWorker((worker) => {
+                admitted = true;
+                return worker.scheduled(...due);
+              });
+              return answer && new NotReached(forCaller(answer.why));
             } catch (e) {
-              if (attempt.sent) throw e;
+              if (admitted) throw e;
               return new NotReached(e);
             }
           },

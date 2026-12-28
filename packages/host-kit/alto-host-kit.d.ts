@@ -186,8 +186,11 @@ export interface BoxedLiveWorker {
    * stopped between the hook and its record of it runs it again. Make each step safe to repeat.
    */
   upgrade(from: string, to: string): Promise<unknown>;
-  /** Kit 46: the class's onSchedule(data, { id, attempt }), as the owner: what a host's Schedules delivers. Throws what it threw. */
-  scheduled(id: string, data: unknown, info: { attempt: number }): Promise<unknown>;
+  /**
+   * Kit 46: the class's onSchedule(data, { id, attempt }), as the owner: what a host's Schedules delivers. Throws what it
+   * threw. Kit 67: answers NotReached when the box couldn't be attached, so it was never called: pass that on to Schedules.
+   */
+  scheduled(id: string, data: unknown, info: { attempt: number }): Promise<void | NotReached>;
 }
 /**
  * The modules, for a box, that run `className` out of `code` (a verified bundle's backend module), with `mainModule`
