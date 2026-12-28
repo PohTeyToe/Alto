@@ -200,7 +200,7 @@ export function Team({ worker }: { worker: LiveWorker }) {
         )}
       </Bar>
       <TeamFull components={all} running={running} dark={dark} onRun={() => setRunning(true)} onCopy={copy} />
-      <KitFull />
+      {state && <KitFull />}
       <Toasts connection={connection} canEdit={canEdit} toasts={toasts} onClose={(id) => setToasts((now) => now.filter((t) => t.id !== id))} />
     </>
   );

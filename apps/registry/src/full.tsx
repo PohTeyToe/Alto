@@ -10,11 +10,34 @@ import { Looks } from "./bar";
 /** Not a cell's id by itself, which the browser would scroll to. */
 const START = "#view/";
 const now = () => (location.hash.startsWith(START) ? decodeURIComponent(location.hash.slice(START.length)) : undefined);
+/** Who hears of a step taken here, which the browser tells nobody of. */
+const told = new Set<() => void>();
+const tell = () => told.forEach((changed) => changed());
 const listen = (changed: () => void) => {
+  told.add(changed);
+  addEventListener("popstate", changed);
   addEventListener("hashchange", changed);
-  return () => removeEventListener("hashchange", changed);
+  return () => {
+    told.delete(changed);
+    removeEventListener("popstate", changed);
+    removeEventListener("hashchange", changed);
+  };
 };
-export const openFull = (id: string) => void (location.hash = START + encodeURIComponent(id));
+/** Its step says that the components are the one before it. */
+export function openFull(id: string) {
+  history.pushState({ fromList: true }, "", START + encodeURIComponent(id));
+  tell();
+}
+let left = -Infinity;
+/** Back to the components, so that Back doesn't open it again. One come to by a link has none before it, and gives its place to them. */
+function closeFull() {
+  // The step comes a moment later, and a second press before it would take another.
+  if (performance.now() - left < 500) return;
+  left = performance.now();
+  if ((history.state as { fromList?: boolean } | null)?.fromList) return history.back();
+  history.replaceState(null, "", location.pathname + location.search);
+  tell();
+}
 
 /** The one that is open, by its cell's id, and until it has faded the one that was. */
 export function useFull(): { id?: string; out: boolean; onGone: () => void } {
@@ -28,8 +51,7 @@ export function useFull(): { id?: string; out: boolean; onGone: () => void } {
 export function Full({ id, name, about, out, onGone, foot, children }: { id: string; name: string; about: string; out: boolean; onGone: () => void; foot: ReactNode; children: (view: View) => ReactNode }) {
   const root = useRef<HTMLElement>(null);
   const [view, setView] = useState<View>("preview");
-  const close = () => void (location.hash = "");
-  // What it lies over is out of reach. After it come only the toasts.
+  // What it lies over is out of reach: all of it has to be there before this is. After it come only the toasts.
   useLayoutEffect(() => {
     if (out) return;
     const under: Element[] = [];
@@ -43,7 +65,7 @@ export function Full({ id, name, about, out, onGone, foot, children }: { id: str
   }, [out, id]);
   // The key closes what is open in the piece first, a menu or a dialog: whether one is there is looked up before it hears of it.
   const onKey = useEffectEvent((e: KeyboardEvent, open: boolean) => {
-    if (!out && !open && escapes(e) && !e.defaultPrevented) close();
+    if (!out && !open && escapes(e) && !e.defaultPrevented) closeFull();
   });
   useEffect(() => {
     let open = false;
@@ -61,7 +83,7 @@ export function Full({ id, name, about, out, onGone, foot, children }: { id: str
       <header className="bar">
         <div className="bar-side">
           <div className="pill">
-            <IconButton icon={ArrowLeft02Icon} label="All components" shortcut="esc" onClick={close} />
+            <IconButton icon={ArrowLeft02Icon} label="All components" shortcut="esc" onClick={closeFull} />
           </div>
           <h2 id="full-name" className="pill is-words">
             <span>{name}</span>
