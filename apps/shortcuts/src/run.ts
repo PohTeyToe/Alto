@@ -25,8 +25,9 @@ function cleanLink(link: string) {
   return address.slice(0, query) + (kept.length ? "?" + kept.join("&") : "") + link.slice(address.length);
 }
 
-/** What ends an address in a text: white space, quotes, a table's bar, East Asian punctuation, and a comma before the next one. */
-const linkEnd = /[\s<>"“”„«»‹›`|\\。，、；：）」』】]|['’](?![\p{L}\p{N}])|[,;](?=https?:\/\/)/u;
+/** A comma or semicolon separates links only before an HTTP(S) scheme. With /iu, even httpſ:// would match. */
+const linkEnd =
+  /[\s<>"“”„«»‹›`|\\。，、；：）」』】]|['’](?![\p{L}\p{N}])|[,;](?=[Hh][Tt][Tt][Pp][Ss]?:\/\/)/u;
 
 function links(text: string): string[] {
   const source = text.trim();
