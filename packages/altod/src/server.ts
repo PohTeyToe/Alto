@@ -179,13 +179,14 @@ async function startAltod(options: AltodOptions, startup: AsyncDisposableStack) 
   const deletions = new Map<string, Promise<void>>();
   const unarmed = new Set<string>();
   const restores: FilesOptions["restores"] = new Map();
+  const needsRead = (id: string) => unarmed.has(id) || restores.get(id) === "unread";
   const wakes = createWakes({
     now,
     atOnce: Math.max(1, Math.min(WAKES_AT_ONCE, maxBoxes - 1)),
     read: async (id) => {
       const file = store.file(id);
       // A retry runs while serving. Waiting for a SQLite lock would hold up every request.
-      if (file && unarmed.has(id)) return readSchedules(file, 0);
+      if (file && needsRead(id)) return readSchedules(file, 0);
     },
     wake: wakeFile,
     log,
@@ -272,6 +273,7 @@ async function startAltod(options: AltodOptions, startup: AsyncDisposableStack) 
   worker.start();
   const scheduleOptions = { store, dataDir, now, setWake: wakes.set, unarmed, restores, onLog };
   for (const file of store.files()) {
+    unarmed.add(file.id);
     const failed = await readSchedules(file);
     if (failed) wakes.retryRead(file.id, failed);
   }
@@ -289,7 +291,7 @@ async function startAltod(options: AltodOptions, startup: AsyncDisposableStack) 
   /** Every call to a file. One whose answer breaks off midway says so in the file's log. */
   async function callFile(id: string, request: Request): Promise<Response> {
     // The file can change while we check its build or read the body. Recheck before Pinboard takes a slot.
-    const gone = classGone(id);
+    const gone = classGone(store.file(id));
     if (gone) return gone;
     const res = await worker.fetch(request);
     if (!res.body) return res;
@@ -303,6 +305,12 @@ async function startAltod(options: AltodOptions, startup: AsyncDisposableStack) 
 
   /** Runs a file's due schedules, on the build it has: only the owner's own call moves a file to a newer one (gate). */
   async function wakeFile(id: string): Promise<NotWoken | undefined> {
+    let file = store.file(id);
+    if (file && needsClassRead(file)) file = await recoverClass(file);
+    if (!file) return;
+    // Restoring the note can arm an overdue wake before the shell has checked the build's files.
+    if (!activeFiles.has(id) && !(await runnableBuild({ store, dataDir }, file.build)))
+      return { why: "This file's build isn't on this host any more.", busy: false };
     const call = new Request(`${INTERNAL}/${id}/control/wake`, { method: "POST" });
     const res = await callFile(id, call);
     if (res.ok) return;
@@ -360,12 +368,12 @@ async function startAltod(options: AltodOptions, startup: AsyncDisposableStack) 
   }
 
   /** The cloud's check (app-runner.ts): a build whose backend dropped the file's class runs nothing for it. */
-  function classGone(id: string): Response | undefined {
-    const row = store.file(id);
+  function classGone(row: FileRow | undefined): Response | undefined {
     if (!row) return fail(404, "no-actor", "There's no such live file here.");
+    const { id } = row;
     const record = store.build(row.build)?.record;
     const restoreError = restores.get(id);
-    if (restoreError && record) {
+    if (typeof restoreError === "function" && record) {
       const error = restoreError(record);
       if (error) return fail(error.status, error.code, error.message);
       // The owner selected a build at least as new as the missing one.
@@ -373,6 +381,37 @@ async function startAltod(options: AltodOptions, startup: AsyncDisposableStack) 
     }
     if (record?.backend?.classes.includes(row.className)) return undefined;
     return fail(404, "no-class", `This app's backend has no class ${row.className}.`);
+  }
+
+  // A missed startup read can leave the class list behind the file's data. The refusal
+  // would keep the file from opening, so try the same read without waiting for a lock.
+  function needsClassRead(file: FileRow) {
+    return needsRead(file.id) && !wakes.readPending(file.id) && classGone(file)?.status === 404;
+  }
+
+  async function recoverClass(file: FileRow) {
+    const { id } = file;
+    const failed = await readSchedules(file, 0);
+    const current = store.file(id);
+    if (current && failed && needsRead(id)) wakes.retryRead(id, failed);
+    return current;
+  }
+
+  async function checkCall(
+    file: FileRow,
+    request: Request,
+    isOwner: boolean,
+  ): Promise<Response | undefined> {
+    const { id } = file;
+    const hash = request.headers.get("x-alto-client-hash");
+    const refused = await gate(file, hash, isOwner);
+    if (refused) return refused;
+    let current = store.file(id);
+    if (current && needsClassRead(current)) current = await recoverClass(current);
+    // This read or a concurrent one may have selected a build that gate hasn't checked.
+    if (current && current.build !== file.build && current.build !== hash)
+      return checkCall(current, request, isOwner);
+    return classGone(current);
   }
 
   async function actor(request: Request, app: string, segments: string[]): Promise<Response> {
@@ -430,8 +469,7 @@ async function startAltod(options: AltodOptions, startup: AsyncDisposableStack) 
         }
         case "_rpc": {
           if (method !== "POST") return fail(405, "method", "POST.");
-          const refused =
-            (await gate(file, request.headers.get("x-alto-client-hash"), !cap)) ?? classGone(id);
+          const refused = await checkCall(file, request, !cap);
           if (refused) return refused;
           const bytes = await readBytes(request, RPC_BYTES);
           if (!bytes) return fail(413, "too-big", "Request bodies are capped at 1 MB.");
@@ -458,8 +496,7 @@ async function startAltod(options: AltodOptions, startup: AsyncDisposableStack) 
     }
     if (isMcpPath(first)) return fail(404, "no-mcp", "This host serves a file's MCP to signed-in agents only (alto attach).");
     if (isUpgrade(request)) return noSockets();
-    const refused =
-      (await gate(file, request.headers.get("x-alto-client-hash"), !cap)) ?? classGone(id);
+    const refused = await checkCall(file, request, !cap);
     if (refused) return refused;
     return toApp(request, id, rest, FETCH_BYTES);
   }
@@ -595,7 +632,7 @@ async function startAltod(options: AltodOptions, startup: AsyncDisposableStack) 
     if (!file || file.did !== agent.app || cliUrlApp(request.url) !== agent.app) return fail(404, "no-actor", "There's no such live file here.");
     const path = rest.join("/");
     if (path !== "agent" && !isMcpPath(rest[0] ?? "")) return fail(404, "not-on-host", "An agent reaches a file's /agent and /mcp on this host, nothing else of it.");
-    const gone = classGone(file.id);
+    const gone = classGone(file);
     if (gone) return gone;
     if ((path !== "agent" && path !== "mcp") || !store.build(file.build)?.record.mcp) return fail(404, "no-mcp", "This app serves no MCP here (alto.mcp, at /mcp).");
     if (path === "agent") return request.method === "GET" ? json({ surface: "mcp" }) : fail(405, "method", "GET.");

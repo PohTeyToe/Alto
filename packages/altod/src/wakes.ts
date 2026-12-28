@@ -113,6 +113,10 @@ export function createWakes(o: {
   }
 
   return {
+    /** A call must leave an already scheduled read to its timer. */
+    readPending(id: string) {
+      return reads.has(id);
+    },
     /**
      * At startup or when a file opens, retries failures to open the database, settle the build
      * or read the next alarm. A pending schedule read keeps its delay.

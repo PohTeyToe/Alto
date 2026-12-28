@@ -78,8 +78,8 @@ export interface FilesOptions {
   retryRead: (file: string, why: string) => void;
   /** Files whose schedules still need to be read on a retry or when the file opens. */
   unarmed: Set<string>;
-  /** For files restored from a build we lack, the error if the selected build is still older. */
-  restores: Map<string, (record: Deployed) => FileError | undefined>;
+  /** A note we couldn't settle, or the error if the selected build is older than a missing one. */
+  restores: Map<string, "unread" | ((record: Deployed) => FileError | undefined)>;
   /** The file's box started and is up to date. */
   onStarted?: (file: string) => void;
   /**
@@ -282,7 +282,10 @@ function settleBuild(
   if (!note && !left && row.ranMark)
     throw new FileError("data-unknown", 'This file\'s data was put back from a copy that doesn\'t say which build of the app it is from, so it can\'t open. altod\'s README says how to restore such a copy ("Attachment storage and backups").', 409);
   const ran = left?.build ?? (note && note.mark !== row.ranMark ? note.build : row.ran);
-  if (!ran) return undefined;
+  if (!ran) {
+    restores.delete(row.id);
+    return undefined;
+  }
   if (left || note?.build !== ran) note = noteData(db, store, ran);
   if (row.ran !== ran || row.ranMark !== note.mark) {
     store.setRan(row.id, ran, note.mark);
@@ -322,8 +325,6 @@ export async function armSchedules(
 ): Promise<void> {
   const { id, ran } = file;
   const path = join(hostDir(o.dataDir, id), HOST_DATABASE);
-  // Until its wake is set, however that fails.
-  o.unarmed.add(id);
   // As in checkData, don't let SQLite create a new database here.
   if (!dataAt(path)) {
     // One that never ran has none yet.
@@ -338,10 +339,14 @@ export async function armSchedules(
       settleBuild(db, o, file);
     } catch (e) {
       if (isRetryableScheduleReadError(e)) throw e;
+      if (!(e instanceof FileError)) o.restores.set(id, "unread");
       o.onLog?.(id, `Could not note which build its data is from; its next call tries again: ${messageOf(e)}`);
     }
-    await schedulesIn(db, id, o).arm();
-    o.unarmed.delete(id);
+    // A note can fail while its alarm is readable. Retrying just the note mustn't repeat a wake in progress.
+    if (o.unarmed.has(id)) {
+      await schedulesIn(db, id, o).arm();
+      o.unarmed.delete(id);
+    }
   } finally {
     db.close();
   }
